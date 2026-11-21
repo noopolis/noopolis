@@ -2,16 +2,25 @@
 
 ## Status
 
+The preset library ships two organizations and four individual teams. Codex
+implemented the shelf, preset contents and shared insertion path. The user can
+drag a preset onto the canvas or add it under a selected group.
+
 The local HTML society editor now uses an n8n-style canvas and character sheets
 inspired by The Sims. Codex owns the editor and this redesign. The folder
 launcher and original Spawnfile export build on the earlier Opus contribution.
 The previous design remains on the visual-builder branch.
 
-Ten automated tests pass. Headless checks covered keyboard connections, dragging,
-households, nested groups, favourites, trips, recall, 3D, mobile and offline use.
-The public Spawnfile CLI compiled a project exported from the redesigned UI.
+Sixteen automated tests pass. Headless checks covered desktop and mobile,
+keyboard insertion, native dragging, an empty canvas, saved societies, folder
+revisions and offline use. The public Spawnfile CLI compiled the exported
+project containing repeated teams and nested organizations.
 
 ## Decisions
+
+Each preset creates independent people and retains its internal roles, layouts
+and ties. A saved society becomes one organization on the destination canvas.
+User presets stay in this browser’s workspace.
 
 People have stable identities across teams, households and circles. Dragging a
 person into a second group adds a membership. Ports create directed, editable
