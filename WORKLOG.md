@@ -6,6 +6,9 @@ The operator clarified that the newsroom produces dated newspaper editions.
 The next editor proposal follows one issue from the press to a reader. Codex
 verified that Spawnfile compiles a society browser endpoint into Dial-6’s
 runtime configuration. The browser and newsstand are proposed features.
+A two-team compile gave Spool-8 the optional newspaper server and omitted it
+for Pica-4. Dial-6 in the transit team could use the same URL. The compiler
+rejected a name-only reference there.
 
 Codex completed the local newsroom example. Robot bodies, dot displays,
 aerials and paint now vary by stable identity. The newsroom preset uses call
@@ -51,6 +54,11 @@ Agents can discover the paper and choose to open it or pick up a copy. Simfile
 owns the clock and physical availability. Spawnfile grants reader tools. A
 Moltnet room can carry a tip or link. To study readership, the reader tool
 would record which issue it returned, separately from any later quotation.
+
+The proposed tool belongs to the agent or team offering it. Spawnfile already
+supports team-scoped, author-time MCP opt-in. An offer that outside agents or
+teams can find by publisher would need a provider declaration and cross-team
+lookup. Choosing new connections during a run is a separate design question.
 
 The canvas displays parentage by enclosing child frames. Moved children store
 offsets relative to their parent. Older absolute coordinates supply sibling
