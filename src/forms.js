@@ -1,3 +1,4 @@
+import { suggestCallSign } from "./callsigns.js";
 import {
   uid,
   entity,
@@ -137,10 +138,14 @@ export function personForm(s, p, parent, onSave, remove, bundles = []) {
     )
     .join("");
   const tools = p?.tools.map((t) => t.name + " " + t.url).join("\n") || "";
+  const existingNames = s.people.map((person) => person.name);
+  const initialName = p?.name ?? (robotFaces ? suggestCallSign(existingNames) : "");
+  const preview = robotFaces && !p ? { id: uid(initialName) } : p;
   const body =
-    field("Full name", "name", p?.name, { required: true }) +
+    field(robotFaces ? "Call sign or name" : "Full name", "name", initialName, { required: true }) +
+    (robotFaces ? '<button type="button" class="name-suggestion" data-suggest-name>Suggest a call sign</button>' : "") +
     field("Role", "role", p?.role) +
-    portraitPicker(p) +
+    portraitPicker(preview) +
     field("Personality traits, separated by commas", "traits", p ? traitsOf(p).join(", ") : "") +
     (checks ? `<fieldset><legend>Groups</legend>${checks}</fieldset>` : "") +
     field("Storyline", "story", p?.story, { area: true }) +
@@ -174,7 +179,7 @@ export function personForm(s, p, parent, onSave, remove, bundles = []) {
       const name = named(f);
       onSave(
         {
-          id: p?.id || uid(name),
+          id: preview?.id || uid(name),
           name,
           role: value(f, "role"),
           portrait: f.has("portrait") ? Number(f.get("portrait")) : p ? portraitOf(p) : -1,
@@ -198,6 +203,13 @@ export function personForm(s, p, parent, onSave, remove, bundles = []) {
     },
     p ? remove : null,
   );
+  const suggest = document.querySelector("#dialog [data-suggest-name]");
+  if (suggest)
+    suggest.onclick = () => {
+      const name = document.querySelector("#dialog [name=name]");
+      name.value = suggestCallSign([...existingNames, name.value]);
+      name.focus();
+    };
   const choice = document.querySelector("#dialog select[name=bundle]");
   if (choice)
     choice.onchange = () => {

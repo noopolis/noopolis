@@ -9,8 +9,10 @@ test("the example cast has distinguishable faces with all three mechanical head 
   assert.equal(new Set(cast.map((h) => JSON.stringify(h))).size, cast.length);
   assert.deepEqual(robotHardware("maya"), {
     head: 1,
-    finish: 0,
-    aerial: 3,
+    finish: 6,
+    aerial: 1,
+    chassis: "scout",
+    display: "optics",
     ears: 2,
     eye: 0,
     mouth: 0,

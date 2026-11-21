@@ -88,6 +88,12 @@ summary {
   padding: 3px 6px;
   border-radius: 4px;
 }
+.name-suggestion {
+  color: var(--lime);
+  font-size: 12px;
+  margin: -5px 0 12px;
+  padding: 2px 0;
+}
 .form-robot {
   display: flex;
   align-items: center;

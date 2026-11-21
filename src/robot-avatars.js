@@ -81,7 +81,7 @@ function watchGaze() {
 export function drawRobotAvatars(root) {
   if (!robotFaces) return;
   for (const canvas of root.querySelectorAll(selector)) {
-    const size = canvas.closest(".hero-art, .directory-card") ? 384 : 144;
+    const size = canvas.closest(".hero-art, .directory-card, .edition-portrait") ? 384 : 144;
     canvas.width = canvas.height = size;
     hardware.set(canvas, robotHardware(canvas.dataset.robot));
     paintNeutral(canvas);
