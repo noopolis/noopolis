@@ -1,0 +1,147 @@
+@font-face {
+  font-family: "DM Sans";
+  src: url("../node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+:root {
+  --ink: #1c3029;
+  --rail: #192923;
+  --paper: #f5f5ef;
+  --panel: #fdfdf7;
+  --line: #d5d9cb;
+  --muted: #5e6d60;
+  --lime: #d7efa1;
+  --serif: "Instrument Serif", Georgia, serif;
+  --sans: "DM Sans", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--sans);
+  font-size: 16px;
+  color-scheme: light;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+canvas:focus-visible {
+  outline: 2px solid #506bc3;
+  outline-offset: 3px;
+}
+button:hover {
+  filter: brightness(0.96);
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+b,
+strong {
+  font-weight: 650;
+}
+.icon {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.icon-btn {
+  padding: 4px;
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+}
+.icon-btn:hover,
+.quiet:hover,
+.small-action:hover {
+  background: #e7ebdf;
+}
+.button {
+  border-radius: 8px;
+  min-height: 39px;
+  padding: 8px 15px;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.button.ink {
+  color: #f7faed;
+  background: #233a2f;
+}
+.button.lime {
+  background: var(--lime);
+  border: 1px solid #bdce97;
+  box-shadow: 0 2px 0 #24382814;
+}
+.button.soft {
+  border: 1px solid #bac5b6;
+  background: #f4f6ee;
+}
+.quiet {
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 560;
+}
+.small-action,
+.text-link {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 4px 7px;
+  border-radius: 4px;
+}
+.kicker,
+.rail-section,
+.type-chip,
+.node-body > small,
+.root-node small,
+.avatar,
+.canvas-breadcrumb,
+.number {
+  font-family: var(--sans);
+}
+.kicker,
+.rail-section,
+.node-body > small,
+.root-node small {
+  font-size: 11px;
+  font-weight: 730;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}

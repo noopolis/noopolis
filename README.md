@@ -1,12 +1,25 @@
 # Noopolis
 
-Noopolis is a planned visual editor for designing agent societies.
+Open [the HTML builder](index.html). Create people and nested teams, edit relationships, or rotate the organization in 3D. Star a team to reuse it. The Memory tab opens a prepared Mneme packet for one person.
 
-Save favourite teams and combine them into larger teams. A project manager and
-three developers can share tools while keeping their own instructions. A team
-can specify who proposes work, who approves it, and whom to consult.
+## Folder launcher
 
-The same agent can belong to a workplace and a family. Set a commute, place a
-story on a bus or in a social feed, and trace whether it reaches another group.
+With Node.js 22 or later, open a local folder in the editor.
 
-The editor will use Spawnfile for teams and Simfile for the world around them.
+```sh
+cd /Users/apresmoi/Documents/noopolis-org/noopolis
+npm install --global .
+mkdir -p .local/my-society
+noopolis .local/my-society
+```
+
+Saves create revisions under `.noopolis/revisions`. Exported Spawnfiles target OpenClaw. Browser edits also work offline.
+
+## Development
+
+```sh
+cd /Users/apresmoi/Documents/noopolis-org/noopolis
+npm ci
+npm run build
+npm test
+```

@@ -1,0 +1,103 @@
+import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
+import { projectFiles } from "./spawnfile.js";
+import { validateSociety, FORMAT, STORAGE } from "./model.js";
+
+export function download(s, designOnly = false) {
+  const design = JSON.stringify({ format: FORMAT, society: s }, null, 2) + "\n";
+  const files = designOnly ? null : { ...projectFiles(s), "noopolis.json": design };
+  const data = files
+    ? zipSync(Object.fromEntries(Object.entries(files).map(([key, value]) => [key, strToU8(value)])))
+    : design;
+  const blob = new Blob([data], { type: files ? "application/zip" : "application/json" });
+  const url = URL.createObjectURL(blob),
+    a = document.createElement("a");
+  a.href = url;
+  a.download = s.id + (files ? "-spawnfile.zip" : ".noopolis.json");
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+export function pickFile(accept) {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = accept;
+    input.onchange = () => resolve(input.files[0] || null);
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
+export async function openDesign(file) {
+  if (file.size > 20_000_000) throw new Error("Choose a design smaller than 20 MB.");
+  let raw;
+  if (file.name.toLowerCase().endsWith(".zip")) {
+    const zipped = new Uint8Array(await file.arrayBuffer());
+    const files = unzipSync(zipped, {
+      filter: (entry) => entry.name === "noopolis.json" && entry.originalSize <= 5_000_000,
+    });
+    if (!files["noopolis.json"])
+      throw new Error("Choose a Noopolis design ZIP. Open other Spawnfile projects with the folder launcher.");
+    raw = strFromU8(files["noopolis.json"]);
+  } else raw = await file.text();
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    throw new Error("The design must contain valid JSON.");
+  }
+  if (data.format !== FORMAT) throw new Error("Choose a Noopolis design or an exported project ZIP.");
+  return validateSociety(data.society);
+}
+export async function readMemory(file, person) {
+  if (file.size > 3_000_000) throw new Error("Choose a prepared Mneme packet smaller than 3 MB.");
+  const packet = JSON.parse(await file.text());
+  const scope = packet?.principal?.scope,
+    expected = person.mnemeId || person.id;
+  if (packet?.principal?.agentId !== expected) throw new Error("Choose a memory packet for agent " + expected + ".");
+  if (
+    !["global", "team", "room", "pair", "task", "role", "artifact"].includes(scope) ||
+    !Array.isArray(packet.sections) ||
+    !packet.sections.every((s) => s && typeof s.heading === "string" && typeof s.text === "string")
+  )
+    throw new Error("Choose a Mneme MemoryPacket with prepared sections.");
+  return {
+    scope: scope + (packet.principal.qualifier ? " · " + packet.principal.qualifier : ""),
+    source: file.name,
+    sections: packet.sections.map(({ heading, text }) => ({ heading, text })),
+  };
+}
+export async function folderRead() {
+  if (!["127.0.0.1", "localhost", "[::1]"].includes(location.hostname) || location.protocol !== "http:") return null;
+  const response = await fetch("/api/workspace", { cache: "no-store" });
+  if (response.status === 404 || !response.headers.get("content-type")?.includes("json")) return null;
+  if (!response.ok) {
+    const problem = await response.json();
+    throw new Error(problem.error || "Could not open this folder.");
+  }
+  const data = await response.json();
+  if (data.society) validateSociety(data.society);
+  return data;
+}
+export async function folderWrite(folder, society) {
+  const response = await fetch("/api/workspace", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ revision: folder.revision, society }),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || data.message || "Could not save this folder.");
+  return data;
+}
+
+export function draftKey(folder) {
+  return STORAGE + ".folder." + folder.key;
+}
+
+export function readFolderDraft(folder) {
+  try {
+    const draft = JSON.parse(localStorage.getItem(draftKey(folder)));
+    if (draft) validateSociety(draft.society);
+    return draft;
+  } catch {
+    return null;
+  }
+}

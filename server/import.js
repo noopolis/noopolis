@@ -1,0 +1,160 @@
+import path from "node:path";
+import { parse } from "yaml";
+import { COLORS, FORMAT, teamFields, validateSociety, validToolUrl } from "../src/model.js";
+import { BoundaryError, cleanRelative, readContained, sha256 } from "./fsafe.js";
+
+const manifestNames = ["Spawnfile", "Spawnfile.yaml", "Spawnfile.yml", "spawnfile.yaml", "spawnfile.yml"];
+const text = (value) => (typeof value === "string" ? value : "");
+const digest = (entries) => sha256(JSON.stringify([...entries].sort(([a], [b]) => a.localeCompare(b))));
+
+export async function readSource(root) {
+  const designFile = await readContained(root, "noopolis.json", 5_000_000);
+  if (designFile) {
+    let saved;
+    try {
+      saved = JSON.parse(designFile);
+    } catch {
+      throw new BoundaryError("The Noopolis design contains invalid JSON.", 422);
+    }
+    if (saved?.format === FORMAT)
+      return { society: validateSociety(saved.society), revision: sha256(designFile), source: "imported", unmapped: [] };
+  }
+  const files = new Map(),
+    bySource = new Map(),
+    used = new Set(),
+    unmapped = new Set();
+  let total = 0;
+  function id(value) {
+    const base =
+      text(value)
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 48) || "member";
+    let candidate = base,
+      i = 2;
+    while (used.has(candidate)) candidate = base + "-" + i++;
+    used.add(candidate);
+    return candidate;
+  }
+  async function read(rel) {
+    const buf = await readContained(root, cleanRelative(rel));
+    if (buf && !files.has(rel)) {
+      total += buf.length;
+      if (total > 16_000_000 || files.size > 2000)
+        throw new BoundaryError("This project is too large for the local editor.", 413);
+      files.set(rel, sha256(buf));
+    }
+    return buf?.toString("utf8");
+  }
+  function ref(dir, input) {
+    if (!text(input) || input.includes("\\") || input.startsWith("/") || input.includes(":"))
+      throw new BoundaryError("The project contains an unsupported file reference.", 422);
+    const rel = path.posix.normalize(path.posix.join(dir, input));
+    return cleanRelative(rel);
+  }
+  async function manifest(dir, explicit) {
+    for (const name of explicit ? [explicit] : manifestNames.map((n) => path.posix.join(dir, n))) {
+      const raw = await read(name);
+      if (raw === undefined) continue;
+      let doc;
+      try {
+        doc = parse(raw, { maxAliasCount: 50 });
+      } catch {
+        throw new BoundaryError("Could not parse " + name + " as Spawnfile YAML.", 422);
+      }
+      if (!doc || !["agent", "team"].includes(doc.kind))
+        throw new BoundaryError("Expected an agent or team in " + name + ".", 422);
+      return { doc, file: name, dir: path.posix.dirname(name) };
+    }
+    return null;
+  }
+  const rootSource = await manifest(".");
+  if (!rootSource) return { society: null, revision: sha256("empty"), source: "empty", unmapped: [] };
+  const s = {
+    id: id((rootSource.doc.name || path.basename(root)) + "-society"),
+    name: text(rootSource.doc.name) || path.basename(root),
+    description: text(rootSource.doc.description),
+    teams: [],
+    people: [],
+    relations: [],
+  };
+  async function markdown(dir, filename) {
+    if (!filename) return "";
+    const rel = ref(dir, filename);
+    if (!/\.md$/i.test(rel)) {
+      unmapped.add("Non-Markdown workspace document");
+      return "";
+    }
+    return (await read(rel)) || "";
+  }
+  function tools(doc) {
+    const result = [];
+    for (const t of doc.environment?.mcp_servers || []) {
+      if (t?.transport === "streamable_http" && /^[a-z][a-z0-9_-]*$/.test(t.name) && validToolUrl(t.url) && !t.auth)
+        result.push({ name: t.name, url: t.url });
+      else unmapped.add("Runtime-specific tool configuration");
+    }
+    return result;
+  }
+  async function visit(source, parent, slot, trail) {
+    const { doc, file, dir } = source;
+    if (trail.has(file)) throw new BoundaryError("The Spawnfile team hierarchy contains a cycle.", 422);
+    const seen = bySource.get(file);
+    if (seen) {
+      if (doc.kind === "agent") {
+        if (parent && !seen.teamIds.includes(parent)) seen.teamIds.push(parent);
+      } else if (seen.parentId !== parent) unmapped.add("A team referenced from multiple parents");
+      return seen.id;
+    }
+    const key = id(doc.name || slot || "member"),
+      name = text(doc.name) || slot || key;
+    if (doc.kind === "agent") {
+      const instructions = await markdown(dir, doc.workspace?.docs?.system);
+      const p = {
+        id: key,
+        name,
+        role: text(doc.description),
+        story: "",
+        goal: "",
+        instructions,
+        tools: tools(doc),
+        mnemeId: text(doc.name),
+        teamIds: parent ? [parent] : [],
+      };
+      bySource.set(file, p);
+      s.people.push(p);
+      return key;
+    }
+    const t = {
+      ...teamFields(key, name, parent, COLORS[s.teams.length % COLORS.length]),
+      description: text(doc.description),
+      dynamics: await markdown(dir, doc.shared?.workspace?.docs?.system),
+    };
+    s.teams.push(t);
+    bySource.set(file, t);
+    if (!Array.isArray(doc.members)) throw new BoundaryError("Expected members in " + file + ".", 422);
+    const next = new Set(trail).add(file);
+    for (const m of doc.members) {
+      if (!m || typeof m.id !== "string") throw new BoundaryError("Invalid member in " + file + ".", 422);
+      let sub;
+      if (m.ref) {
+        const rel = ref(dir, m.ref);
+        sub = manifestNames.includes(path.posix.basename(rel))
+          ? await manifest(path.posix.dirname(rel), rel)
+          : await manifest(rel);
+        if (!sub) throw new BoundaryError("Member " + m.id + " has no readable Spawnfile.", 422);
+      } else sub = { file: file + "#" + m.id, dir, doc: { ...m, name: m.id, kind: "agent" } };
+      const child = await visit(sub, key, m.id, next);
+      if (doc.mode === "hierarchical" && doc.lead === m.id) {
+        t.mode = "hierarchical";
+        t.leadId = child;
+      }
+    }
+    return key;
+  }
+  await visit(rootSource, null, s.name, new Set());
+  unmapped.add("Runtime and deployment settings stay in the original Spawnfiles.");
+  return { society: validateSociety(s), revision: digest(files), source: "imported", unmapped: [...unmapped] };
+}
