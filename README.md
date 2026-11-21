@@ -4,6 +4,9 @@ Open [the HTML builder](index.html). Drag a portrait into a group to add a
 membership. Drag from one node’s right port to another node’s left port to
 define their relationship. You can also select the two ports with the keyboard.
 
+[Preview robot faces](index.html?faces=robots) on the canvas. The editor generates
+each face from the agent’s stable ID and follows the pointer with its eyes.
+
 Character sheets hold stories, goals, personality traits and daily trips.
 Use the Routine tab to set a departure time, travel duration and media along
 the way. These are authoring details in the local design. The Memory tab opens

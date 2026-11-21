@@ -88,6 +88,18 @@ summary {
   padding: 3px 6px;
   border-radius: 4px;
 }
+.form-robot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 13px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.form-robot .avatar {
+  width: 48px;
+  height: 48px;
+}
 .choice input,
 .portrait-picker input {
   accent-color: var(--lime);

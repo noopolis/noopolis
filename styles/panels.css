@@ -96,6 +96,18 @@
   mask-image: linear-gradient(to right, transparent, #000 22%);
   overflow: hidden;
 }
+.character:has(.robot-portrait) {
+  background: radial-gradient(ellipse at 62% 33%, #52625c, #384442 55%, #283134);
+}
+.hero-art:has(.robot-portrait) {
+  right: 2%;
+  top: 0;
+  height: 102%;
+  mask-image: none;
+}
+.hero-art .robot-portrait {
+  background: transparent;
+}
 .hero-art .initials {
   font-size: 69px;
 }

@@ -1,6 +1,5 @@
-import { btn, count, groupIcon, portraitTile } from "./elements.js";
+import { btn, count, groupIcon, actorPortrait } from "./elements.js";
 import { esc as e, icon } from "./visuals.js";
-import { portraitOf } from "./model.js";
 import { presets, presetParent } from "./presets.js";
 
 const rootOf = (f) => f.teams.find((t) => t.id === f.root);
@@ -58,7 +57,7 @@ function preview(f, root) {
     .slice(0, 4)
     .map(
       (p) =>
-        `<span title="${e(p.name)} · ${e(p.role)}"><i class="mini-face ${p.id === root.leadId ? "lead" : ""}">${portraitTile(portraitOf(p), p.name)}</i><b>${e(p.name.split(/\s+/)[0])}</b></span>`,
+        `<span title="${e(p.name)} · ${e(p.role)}"><i class="mini-face ${p.id === root.leadId ? "lead" : ""}">${actorPortrait(p)}</i><b>${e(p.name.split(/\s+/)[0])}</b></span>`,
     )
     .join("")}${f.people.length > 4 ? `<small>+${f.people.length - 4}</small>` : ""}</div>`;
 }

@@ -1,4 +1,5 @@
 import { initials, portraitOf, tone } from "./model.js";
+import { robotPreview } from "./robot-avatars.js";
 import { esc as e, icon } from "./visuals.js";
 
 export function btn(action, label, symbol, cls = "", id = "", only = false) {
@@ -11,7 +12,12 @@ export function portraitTile(i, name) {
     return `<span aria-hidden="true" class="portrait initials">${e(initials(name))}</span>`;
   return `<span aria-hidden="true" class="portrait photo" style="--px:${(i % 3) * 50}%;--py:${Math.floor(i / 3) * 50}%"></span>`;
 }
-export const avatar = (s, p) => `<span class="avatar ${tone(s, p)}">${portraitTile(portraitOf(p), p.name)}</span>`;
+export function actorPortrait(p) {
+  return robotPreview
+    ? `<canvas class="portrait robot-portrait" data-robot="${e(p.id)}" aria-hidden="true"></canvas>`
+    : portraitTile(portraitOf(p), p.name);
+}
+export const avatar = (s, p) => `<span class="avatar ${tone(s, p)}">${actorPortrait(p)}</span>`;
 export const groupIcon = (t) =>
   t.groupType === "Organization"
     ? "map"
