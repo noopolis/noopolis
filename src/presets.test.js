@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { demo, emptySociety, teamSnapshot, validateSociety, descendants } from "./model.js";
 import { presets } from "./presets.js";
 import { captureTemplate, placeTemplate } from "./templates.js";
-import { buildScene } from "./layout.js";
+import { absolute, buildScene } from "./layout.js";
 import { projectFiles } from "./spawnfile.js";
 
 const get = (id) => presets.find((p) => p.id === "preset-" + id);
@@ -35,7 +35,9 @@ test("two inserted organizations keep separate identities, leaders, shared membe
     before = structuredClone(template);
   const roots = [placeTemplate(s, template, "engineering", { x: 1800, y: 235 }), placeTemplate(s, template)];
   assert.equal(s.teams.find((t) => t.id === roots[0]).parentId, "engineering");
-  assert.deepEqual(s.teams.find((t) => t.id === roots[0]).position, { x: 1800, y: 235 });
+  const inserted = buildScene(s).byId.get(roots[0]);
+  assert.equal(absolute(inserted).x, 1800);
+  assert.equal(inserted.y, Math.max(235, inserted.parent.childTop));
   assert.equal(s.teams.find((t) => t.id === roots[1]).parentId, null);
   const members = roots.map((root) => {
     const groups = descendants(s, root),
@@ -109,12 +111,16 @@ test("a large preset keeps its internal spacing near the edge of the canvas", ()
   const s = emptySociety("At the edge"),
     template = get("product-studio");
   const id = placeTemplate(s, template, null, { x: 100000, y: 100000 });
-  const root = s.teams.find((t) => t.id === id),
-    source = template.teams.find((t) => t.id === template.root);
+  const built = buildScene(s),
+    original = buildScene({ ...template, id: "source" });
+  const root = absolute(built.byId.get(id)),
+    origin = absolute(original.byId.get(template.root));
   for (const t of s.teams) {
-    const original = template.teams.find((v) => v.name === t.name);
-    assert.equal(t.position.x - root.position.x, original.position.x - source.position.x);
-    assert.equal(t.position.y - root.position.y, original.position.y - source.position.y);
+    const at = absolute(built.byId.get(t.id));
+    const before = absolute(original.byId.get(template.teams.find((v) => v.name === t.name).id));
+    assert.equal(at.x - root.x, before.x - origin.x);
+    assert.equal(at.y - root.y, before.y - origin.y);
+    assert.ok(at.x <= 100000 && at.y <= 100000);
   }
   assert.doesNotThrow(() => validateSociety(s));
 });

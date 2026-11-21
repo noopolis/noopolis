@@ -234,7 +234,11 @@ export function repairLeads(s) {
 export function dropNode(s, node) {
   const type = kind(s, node);
   if (type === "team") {
-    for (const t of s.teams) if (t.parentId === node.id) t.parentId = node.parentId;
+    for (const t of s.teams) {
+      if (t.parentId !== node.id) continue;
+      t.parentId = node.parentId;
+      if (t.position?.space === "parent") delete t.position;
+    }
     for (const p of s.people) {
       if (!p.teamIds.includes(node.id)) continue;
       p.teamIds = p.teamIds.filter((id) => id !== node.id);

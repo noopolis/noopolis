@@ -1,7 +1,6 @@
 import { drawRobot, robotHardware } from "./robot-design.js";
 
-export const robotPreview =
-  typeof location !== "undefined" && new URLSearchParams(location.search).get("faces") === "robots";
+export const robotFaces = typeof location !== "undefined" && new URLSearchParams(location.search).get("faces") !== "portraits";
 
 const selector = "canvas[data-robot]";
 const neutralPortraits = new Map();
@@ -80,7 +79,7 @@ function watchGaze() {
 }
 
 export function drawRobotAvatars(root) {
-  if (!robotPreview) return;
+  if (!robotFaces) return;
   for (const canvas of root.querySelectorAll(selector)) {
     const size = canvas.closest(".hero-art, .directory-card") ? 384 : 144;
     canvas.width = canvas.height = size;

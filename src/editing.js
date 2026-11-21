@@ -13,7 +13,8 @@ export function createEditing({ society, ui, getData, reset, render, persist, to
     const s = society();
     if (previous) {
       node = { ...previous, ...node };
-      if (node.teamIds && node.teamIds[0] !== previous.teamIds[0]) delete node.position;
+      if ((node.teamIds && node.teamIds[0] !== previous.teamIds[0]) || node.parentId !== previous.parentId)
+        delete node.position;
     }
     if (!previous && !relation && ui.dropPosition) node.position = ui.dropPosition(node);
     if (previous) list[list.indexOf(previous)] = node;

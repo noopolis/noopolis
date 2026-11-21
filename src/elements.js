@@ -1,5 +1,5 @@
 import { initials, portraitOf, tone } from "./model.js";
-import { robotPreview } from "./robot-avatars.js";
+import { robotFaces } from "./robot-avatars.js";
 import { esc as e, icon } from "./visuals.js";
 
 export function btn(action, label, symbol, cls = "", id = "", only = false) {
@@ -13,7 +13,7 @@ export function portraitTile(i, name) {
   return `<span aria-hidden="true" class="portrait photo" style="--px:${(i % 3) * 50}%;--py:${Math.floor(i / 3) * 50}%"></span>`;
 }
 export function actorPortrait(p) {
-  return robotPreview
+  return robotFaces
     ? `<canvas class="portrait robot-portrait" data-robot="${e(p.id)}" aria-hidden="true"></canvas>`
     : portraitTile(portraitOf(p), p.name);
 }

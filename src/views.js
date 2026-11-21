@@ -52,22 +52,24 @@ function castStrip(s, u) {
   return `<footer class="cast-strip"><div class="cast-caption">${icon("people")}<span>Cast</span><small>${s.people.length}</small></div><div class="cast-people">${s.people.map((p) => `<button class="cast-btn ${p.id === u.selected ? "picked" : ""}" data-action="select" data-id="${e(p.id)}" aria-label="Inspect ${e(p.name)}" title="${e(p.name)}">${avatar(s, p)}</button>`).join("")}${btn("new-person", "Add person", "plus", "add-cast", s.id, true)}</div>${btn("page", "View all", "right", "view-all", "people")}</footer>`;
 }
 const pos = (b) => {
-  const p = absolute(b);
-  return `left:${p.x}px;top:${p.y}px;width:${b.w}px;height:${b.h}px`;
+  return `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px`;
 };
-function handle(id, side, name) {
-  const label = side === "out" ? "Connect from " : "Connect to ";
-  return `<button class="port ${side}" data-port="${side}" data-id="${e(id)}" aria-label="${label + e(name)}" title="${label + e(name)}"></button>`;
+function handles(box, name) {
+  return box.ports
+    .map(({ kind, side, offset }) => {
+      const label = (kind === "out" ? "Connect from " : "Connect to ") + name + " (" + side + ")";
+      return `<button class="port ${kind} flank-${side}" style="--pin-offset:${offset}px" data-port="${kind}" data-side="${side}" data-id="${e(box.id)}" aria-label="${e(label)}" title="${e(label)}"></button>`;
+    })
+    .join("");
 }
-function groupFrame(s, u, b) {
+function groupFrame(s, u, b, inner, position) {
   const t = b.node,
     name = t?.name || "Ungrouped",
     selected = u.selected === b.id;
-  return `<article class="group-frame ${t?.color || "gold"} ${selected ? "chosen" : ""}" style="${pos(b)}" data-frame="${e(b.id)}"><div class="group-head">
-    <button class="group-title" ${t ? 'data-drag="' + e(b.id) + '"' : ""} data-action="select" data-id="${e(b.id)}"><i>${icon(t ? groupIcon(t) : "people")}</i><b>${e(name)}</b><small>${e(t?.parentId ? "in " + entity(s, t.parentId).name : t?.groupType || (t ? "Team" : "People"))}</small></button>
-    <span class="group-count" title="${count(b.count, "member")}">${icon("people")}${b.count}</span></div>
-    ${b.nested ? btn("focus", count(b.nested, "subgroup"), "layers", "subgroup-link", b.id) : ""}
-    ${!b.count ? btn("new-person", "Add a member", "plus", "blank-group", b.id) : ""}${t ? handle(b.id, "in", name) + handle(b.id, "out", name) : ""}</article>`;
+  return `<article aria-label="${e(name)}" class="group-frame ${b.nested ? "container-frame" : ""} ${t?.color || "gold"} ${selected ? "chosen" : ""}" style="${pos(position)}" data-frame="${e(b.id)}"><div class="group-head" ${t ? 'data-drag="' + e(b.id) + '"' : ""}>
+    <button class="group-title" ${t ? 'data-drag="' + e(b.id) + '"' : ""} data-action="select" data-id="${e(b.id)}"><i>${icon(t ? groupIcon(t) : "people")}</i><b>${e(name)}</b><small>${e(t?.groupType || (t ? "Team" : "People"))}</small></button>
+    <div class="group-meta">${b.nested ? btn("focus", count(b.nested, "group"), "layers", "subgroup-link", b.id) : ""}${b.tiles.length || !b.nested ? `<span class="group-count" title="${count(b.tiles.length, "member")}">${icon("people")}${b.tiles.length}</span>` : ""}</div></div>
+    ${!b.count ? btn("new-person", "Add a member", "plus", "blank-group", b.id) : ""}${t ? handles(b, name) : ""}${inner}</article>`;
 }
 function actor(s, u, b) {
   const p = b.node,
@@ -76,13 +78,30 @@ function actor(s, u, b) {
   return `<div class="actor ${tone(s, p)} ${p.id === u.selected ? "chosen" : ""}" data-node="${id}" style="${pos(b)}">
     <button class="actor-select" data-drag="${id}" data-action="select" data-id="${id}" aria-label="Inspect ${e(p.name)}">
     <span class="actor-image">${avatar(s, p)}${lead ? '<i class="lead-marker" title="Group lead">◆</i>' : ""}</span><b>${e(p.name)}</b><small>${e(p.role || "Person")}</small></button>
-    ${handle(p.id, "in", p.name)}${handle(p.id, "out", p.name)}</div>`;
+    ${handles(b, p.name)}</div>`;
+}
+function sharedActor(s, b) {
+  return `<button class="shared-node ${tone(s, b.node)}" style="${pos(b)}" data-shared="${e(b.group.id + "/" + b.id)}" data-action="select" data-id="${e(b.id)}">${avatar(s, b.node)}<span><b>${e(b.node.name)}</b><small>Shared member</small></span>${icon("relation")}</button>`;
+}
+function framesView(s, u, scene) {
+  const html = new Map(),
+    roots = [];
+  // Build inside out so arbitrary group depth does not depend on the call stack.
+  for (let i = scene.frames.length - 1; i >= 0; i--) {
+    const frame = scene.frames[i];
+    const visibleParent = frame.parent && scene.byId.has(frame.parent.id);
+    const inner =
+      frame.tiles.map((t) => (t.shared ? sharedActor(s, t) : actor(s, u, t))).join("") +
+      frame.children.map((f) => html.get(f.id)).join("");
+    const markup = groupFrame(s, u, frame, inner, visibleParent ? frame : { ...frame, ...absolute(frame) });
+    html.set(frame.id, markup);
+    if (!visibleParent) roots.push(markup);
+  }
+  return roots.reverse().join("");
 }
 function mapContent(s, u, scene) {
   return `<div class="viewport ${u.tool === "pan" ? "pan-mode" : ""}" tabindex="0" aria-label="Society node editor"><div class="world">
-    ${scene.frames.map((b) => groupFrame(s, u, b)).join("")}
-    ${scene.shared.map((b) => `<button class="shared-node ${tone(s, b.node)}" style="${pos(b)}" data-shared="${e(b.group.id + "/" + b.id)}" data-action="select" data-id="${e(b.id)}">${avatar(s, b.node)}<span><b>${e(b.node.name)}</b><small>Shared member</small></span>${icon("relation")}</button>`).join("")}
-    ${scene.actors.map((b) => actor(s, u, b)).join("")}
+    ${framesView(s, u, scene)}
     <svg class="wires" aria-hidden="true" width="1" height="1"></svg><div class="wire-labels">${scene.edges
       .filter((v) => v.rel)
       .map(

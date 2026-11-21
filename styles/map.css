@@ -65,18 +65,8 @@
   stroke: #84af9e;
   stroke-width: 1.4px;
 }
-.wire.shared,
-.wire.parent {
+.wire.shared {
   stroke-dasharray: 4 5;
-}
-.wire.parent,
-.tip.parent {
-  stroke: #90a1bf;
-}
-.wire-anchor {
-  stroke: #bba9c7;
-  stroke-width: 1.3px;
-  fill: #29282d;
 }
 .wire.preview {
   stroke: var(--coral);
@@ -109,6 +99,18 @@
 .wire-label span {
   font: 14px/9px var(--sans);
   opacity: 0.75;
+}
+.wire-label[data-direction="left"] {
+  flex-direction: row-reverse;
+}
+.wire-label[data-direction="left"] span {
+  transform: rotate(180deg);
+}
+.wire-label[data-direction="up"] span {
+  transform: rotate(-90deg);
+}
+.wire-label[data-direction="down"] span {
+  transform: rotate(90deg);
 }
 .wire-label.active {
   background: #2b3128;

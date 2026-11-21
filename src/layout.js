@@ -2,164 +2,233 @@ import { descendants } from "./model.js";
 
 export const TILE = { w: 142, h: 126, portrait: 78 };
 const groupWidth = 340,
-  gutter = 128,
-  header = 56,
-  row = 148,
-  pad = 12;
-const columnX = (i) => pad + (i % 2) * 162;
-const rowY = (i) => header + Math.floor(i / 2) * row;
-const range = (v, low, high) => Math.max(low, Math.min(high, v));
+  header = 68,
+  row = 156,
+  inset = 24;
 
-function groupHeight(members, nested) {
-  const rows = Math.ceil(members / 2);
-  const h = rows ? header + (rows - 1) * row + TILE.h + 14 : 108;
-  return h + (nested && members ? 26 : 0);
-}
-function freeRow(start, height, blocks) {
-  let y = start;
-  for (const block of blocks) {
-    if (y + height + 14 <= block.y) break;
-    if (y < block.y + block.h + 14) y = block.y + block.h + 58;
+export function absolute(box) {
+  let x = box.x,
+    y = box.y;
+  for (let p = box.group || box.parent; p; p = p.parent) {
+    x += p.x;
+    y += p.y;
   }
-  return y;
+  return { x, y };
+}
+
+function pack(frames, left, top, gap, nested) {
+  const fixed = frames.filter((f) => f.node?.position),
+    automatic = frames.filter((f) => !f.node?.position);
+  const legacy = nested ? fixed.filter((f) => f.node.position.space !== "parent") : [];
+  const originX = Math.min(...legacy.map((f) => f.node.position.x)),
+    originY = Math.min(...legacy.map((f) => f.node.position.y));
+  const taken = [];
+  function freeY(x, y, w, h) {
+    for (const f of taken) {
+      if (f.y >= y + h + 14) break;
+      if (x < f.x + f.w + 14 && x + w + 14 > f.x && y < f.y + f.h + 14) y = f.y + f.h + (nested ? 32 : 58);
+    }
+    return y;
+  }
+  function place(f, x, y) {
+    f.x = x;
+    f.y = y;
+    const index = taken.findIndex((other) => other.y > y);
+    taken.splice(index < 0 ? taken.length : index, 0, f);
+  }
+  for (const f of fixed) {
+    const p = f.node.position;
+    if (!nested) {
+      place(f, p.x, p.y);
+      continue;
+    }
+    const x = Math.max(left, p.space === "parent" ? p.x : left + p.x - originX);
+    const y = Math.max(top, p.space === "parent" ? p.y : top + p.y - originY);
+    place(f, x, freeY(x, y, f.w, f.h));
+  }
+  const n = automatic.length > 4 ? 3 : Math.min(2, automatic.length);
+  const stride = Math.max(groupWidth, ...automatic.map((f) => f.w)) + gap;
+  const heights = Array(n).fill(top);
+  for (const f of automatic) {
+    const ys = heights.map((y, i) => freeY(left + i * stride, y, f.w, f.h));
+    const col = ys.indexOf(Math.min(...ys));
+    place(f, left + col * stride, ys[col]);
+    heights[col] = f.y + f.h + (nested ? 32 : 58);
+  }
+}
+
+function roster(frame, people, primary) {
+  const home = people.filter((p) => !frame.node || primary.get(p.id) === frame.id);
+  const guests = people.filter((p) => frame.node && primary.get(p.id) !== frame.id);
+  if (home.length > 1 && home[0].id === frame.node?.leadId) [home[0], home[1]] = [home[1], home[0]];
+  return [...home, ...guests].map((p, i) => {
+    const shared = i >= home.length;
+    const pos = !shared && (!frame.node || p.teamIds[0] === frame.id) ? p.position : null;
+    return {
+      id: p.id,
+      node: p,
+      group: frame,
+      shared,
+      x: pos?.x ?? 12 + (i % 2) * 162 + (shared ? 5 : 0),
+      y: pos?.y ?? header + Math.floor(i / 2) * row + (shared ? 26 : 0),
+      w: shared ? TILE.w - 10 : TILE.w,
+      h: shared ? 64 : TILE.h,
+    };
+  });
+}
+
+export function resizeFrame(f) {
+  f.w = Math.max(groupWidth, ...f.children.map((k) => k.x + k.w + inset));
+  f.h = Math.max(f.bodyHeight, ...f.children.map((k) => k.y + k.h + inset));
+}
+export function moveFrame(f, x, y) {
+  f.x = f.parent ? Math.max(inset, x) : x;
+  f.y = f.parent ? Math.max(f.parent.childTop, y) : y;
+  for (let p = f.parent; p; p = p.parent) resizeFrame(p);
+}
+export function savedPosition(f) {
+  return f.parent ? { x: f.x, y: f.y, space: "parent" } : { x: f.x, y: f.y };
 }
 
 export function buildScene(s, focus = s.id) {
   const allowed = focus === s.id ? null : descendants(s, focus);
-  const groups = s.teams.filter((t) => !allowed || allowed.has(t.id));
-  const primary = new Map(s.people.map((p) => [p.id, p.teamIds.find((id) => !allowed || allowed.has(id))]));
-  const rosters = new Map(groups.map((t) => [t.id, []]));
-  const nestedCount = new Map();
-  for (const t of groups) nestedCount.set(t.parentId, (nestedCount.get(t.parentId) || 0) + 1);
-  for (const p of s.people) for (const id of p.teamIds) rosters.get(id)?.push(p);
-  const entries = groups.map((node) => ({
-    node,
-    id: node.id,
-    people: rosters.get(node.id),
-    nested: nestedCount.get(node.id) || 0,
-  }));
-  const loose = s.people.filter((p) => !p.teamIds.length);
-  if (!allowed && loose.length) entries.push({ node: null, id: s.id, people: loose, nested: 0 });
-  const automatic = entries.filter(({ node }) => !node?.position).length;
-  const columns = automatic > 4 ? 3 : Math.min(2, Math.max(1, automatic));
-  const heights = Array(columns).fill(0);
-  const fixed = entries
-    .filter(({ node }) => node?.position)
-    .map(({ node, people, nested }) => ({ ...node.position, h: groupHeight(people.length, nested) }))
-    .sort((a, b) => a.y - b.y);
-  const obstacles = heights.map((_, i) => {
-    const x = i * (groupWidth + gutter);
-    return fixed.filter((f) => x + groupWidth + 12 > f.x && x < f.x + groupWidth + 12);
-  });
-  const byId = new Map(),
-    frames = [],
-    actors = [],
-    shared = [],
+  const primary = new Map(s.people.map((p) => [p.id, p.teamIds.find((id) => !allowed || allowed.has(id)) ?? p.teamIds[0]]));
+  const groups = new Map(),
+    members = new Map();
+  const entries = s.teams.slice();
+  if (s.people.some((p) => !p.teamIds.length)) entries.push(null);
+  for (const node of entries) {
+    const id = node?.id ?? s.id;
+    groups.set(id, { id, node, children: [], parent: null, x: 0, y: 0 });
+    members.set(id, []);
+  }
+  for (const p of s.people) for (const id of p.teamIds.length ? p.teamIds : [s.id]) members.get(id)?.push(p);
+  const roots = [];
+  for (const f of groups.values()) {
+    f.parent = groups.get(f.node?.parentId) || null;
+    (f.parent ? f.parent.children : roots).push(f);
+    f.tiles = roster(f, members.get(f.id), primary);
+    const slots = Math.ceil(f.tiles.length / 2);
+    f.bodyHeight = slots ? header + (slots - 1) * row + TILE.h + 22 : 108;
+    f.childTop = slots ? Math.max(f.bodyHeight, ...f.tiles.map((t) => t.y + t.h + 12)) + 12 : 64;
+  }
+  const order = [],
+    stack = roots.slice().reverse();
+  while (stack.length) {
+    const f = stack.pop();
+    order.push(f);
+    for (let i = f.children.length - 1; i >= 0; i--) stack.push(f.children[i]);
+  }
+  for (let i = order.length - 1; i >= 0; i--) {
+    const f = order[i];
+    f.nested = f.children.length;
+    f.count = f.tiles.length + f.nested;
+    if (f.nested) pack(f.children, inset, f.childTop, 96, true);
+    resizeFrame(f);
+  }
+  pack(roots, 0, 0, 128, false);
+  const frames = order.filter((f) => !allowed || allowed.has(f.id));
+  const tiles = frames.flatMap((f) => f.tiles),
+    actors = tiles.filter((t) => !t.shared),
+    shared = tiles.filter((t) => t.shared);
+  const byId = new Map([...frames, ...actors].map((n) => [n.id, n])),
     edges = [];
-  const memberships = new Map();
-  for (const { node, id, people, nested } of entries) {
-    const own = people.filter((p) => !node || primary.get(p.id) === id);
-    const guests = people.filter((p) => node && primary.get(p.id) !== id);
-    const leadIndex = own.findIndex((p) => p.id === node?.leadId);
-    if (leadIndex === 0 && own.length > 1) [own[0], own[1]] = [own[1], own[0]];
-    const h = groupHeight(people.length, nested);
-    const rows = node?.position ? null : heights.map((y, i) => freeRow(y, h, obstacles[i]));
-    const col = rows ? rows.indexOf(Math.min(...rows)) : 0;
-    const frame = {
-      id,
-      node,
-      w: groupWidth,
-      h,
-      nested,
-      x: node?.position?.x ?? col * (groupWidth + gutter),
-      y: node?.position?.y ?? rows[col],
-      count: people.length + nested,
-    };
-    if (rows) heights[col] = frame.y + h + 58;
-    frames.push(frame);
-    byId.set(id, frame);
-    own.forEach((p, i) => {
-      const pos = !node || p.teamIds[0] === id ? p.position : null;
-      const tile = { id: p.id, node: p, group: frame, x: pos?.x ?? columnX(i), y: pos?.y ?? rowY(i), w: TILE.w, h: TILE.h };
-      actors.push(tile);
-      byId.set(p.id, tile);
-    });
-    guests.forEach((p, i) => {
-      const index = i + own.length;
-      const tile = {
-        id: p.id,
-        node: p,
-        group: frame,
-        x: columnX(index) + 5,
-        y: rowY(index) + 26,
-        w: TILE.w - 10,
-        h: 64,
-        shared: true,
-      };
-      shared.push(tile);
-      memberships.set(id + "/" + p.id, tile);
-    });
-  }
   for (const rel of s.relations) {
-    if (byId.has(rel.from) && byId.has(rel.to)) edges.push({ a: byId.get(rel.from), b: byId.get(rel.to), rel });
+    const a = byId.get(rel.from),
+      b = byId.get(rel.to);
+    if (a && b) edges.push({ a, b, rel });
   }
-  for (const t of groups) {
-    if (t.parentId && byId.has(t.parentId)) edges.push({ a: byId.get(t.parentId), b: byId.get(t.id), kind: "parent" });
+  for (const b of shared) {
+    const a = byId.get(b.id);
+    if (a) edges.push({ a, b, kind: "shared" });
   }
-  for (const p of s.people) {
-    const a = byId.get(p.id);
-    if (!a) continue;
-    for (const id of p.teamIds) {
-      const b = memberships.get(id + "/" + p.id);
-      if (b) edges.push({ a, b, kind: "shared" });
-    }
+  for (const b of actors) {
+    const f = b.group;
+    if (f.node && (b.x + b.w < 0 || b.x > f.w || b.y + b.h < 0 || b.y > f.h)) edges.push({ a: f, b, kind: "shared" });
   }
-  for (const tile of actors) {
-    if (tile.group.node && (tile.x + tile.w < 0 || tile.x > tile.group.w || tile.y + tile.h < 0 || tile.y > tile.group.h))
-      edges.push({ a: tile.group, b: tile, kind: "parent" });
-  }
+  choosePorts([...frames, ...actors, ...shared], edges);
   return { frames, actors, shared, byId, edges };
 }
-export function absolute(box) {
-  return { x: box.x + (box.group?.x || 0), y: box.y + (box.group?.y || 0) };
-}
+
 export function bounds(scene) {
   const all = [...scene.frames, ...scene.actors, ...scene.shared];
   if (!all.length) return { x: 0, y: 0, w: 480, h: 250 };
-  const left = Math.min(...all.map((v) => absolute(v).x));
-  const top = Math.min(...all.map((v) => absolute(v).y));
-  return {
-    x: left,
-    y: top,
-    w: Math.max(...all.map((v) => absolute(v).x + v.w)) - left,
-    h: Math.max(...all.map((v) => absolute(v).y + v.h)) - top,
-  };
+  let left = Infinity,
+    top = Infinity,
+    right = -Infinity,
+    bottom = -Infinity;
+  for (const box of all) {
+    const { x, y } = absolute(box);
+    left = Math.min(left, x);
+    top = Math.min(top, y);
+    right = Math.max(right, x + box.w);
+    bottom = Math.max(bottom, y + box.h);
+  }
+  return { x: left, y: top, w: right - left, h: bottom - top };
 }
-export function port(box, side) {
-  const { x, y } = absolute(box);
+function choosePorts(nodes, edges) {
+  for (const n of nodes) n.ports = [];
+  function add(n, kind, side, approach = Infinity) {
+    const pin = n.ports.find((p) => p.kind === kind && p.side === side);
+    if (!pin) n.ports.push({ kind, side, offset: 0, approach });
+    else if (Math.abs(approach) < Math.abs(pin.approach)) pin.approach = approach;
+  }
+  for (const edge of edges) {
+    const { a, b } = edge,
+      pa = absolute(a),
+      pb = absolute(b),
+      dx = pb.x + b.w / 2 - pa.x - a.w / 2,
+      dy = pb.y + portHeight(b) - pa.y - portHeight(a);
+    if (Math.abs(dx) > TILE.portrait / 2) {
+      edge.startSide = dx > 0 ? "right" : "left";
+      edge.endSide = dx > 0 ? "left" : "right";
+    } else {
+      edge.startSide = edge.endSide = a.group && a.x + a.w / 2 < a.group.w / 2 ? "left" : "right";
+    }
+    add(a, "out", edge.startSide, dy);
+    add(b, "in", edge.endSide, -dy);
+  }
+  for (const n of nodes) {
+    for (const kind of ["in", "out"])
+      if (!n.ports.some((p) => p.kind === kind)) {
+        const preferred = kind === "in" ? "left" : "right",
+          other = preferred === "left" ? "right" : "left";
+        add(
+          n,
+          kind,
+          n.ports.some((p) => p.side === preferred) && !n.ports.some((p) => p.side === other) ? other : preferred,
+        );
+      }
+    for (const side of ["left", "right"]) {
+      const pins = n.ports.filter((p) => p.side === side);
+      if (pins.length === 2) {
+        // Keep a straight tie centred. Its neighbour gets a separate jack towards its source.
+        const offsetPin = Math.abs(pins[0].approach) > Math.abs(pins[1].approach) ? pins[0] : pins[1];
+        const direction =
+          Number.isFinite(offsetPin.approach) && offsetPin.approach !== 0
+            ? Math.sign(offsetPin.approach)
+            : offsetPin.kind === "out"
+              ? 1
+              : -1;
+        offsetPin.offset = direction * 16;
+      }
+    }
+  }
+}
+function portHeight(box) {
+  return box.group ? (box.shared ? box.h / 2 : TILE.portrait / 2) : 22;
+}
+export function port(box, kind, side) {
+  const pin = box.ports?.find((p) => p.kind === kind && (!side || p.side === side));
+  const right = (pin?.side ?? side ?? (kind === "out" ? "right" : "left")) === "right";
+  const { x, y } = absolute(box),
+    shift = pin?.offset ?? 0;
   if (box.group) {
     const edge = box.shared ? box.w : TILE.portrait;
     return {
-      x: x + box.w / 2 + (side === "out" ? edge / 2 : -edge / 2),
-      y: y + (box.shared ? box.h / 2 : TILE.portrait / 2),
+      x: x + box.w / 2 + (right ? edge / 2 : -edge / 2),
+      y: y + portHeight(box) + shift,
     };
   }
-  return { x: side === "out" ? x + box.w : x, y: y + 23 };
-}
-export function curve(edge) {
-  let a = port(edge.a, "out"),
-    b = port(edge.b, "in");
-  const pa = absolute(edge.a),
-    pb = absolute(edge.b);
-  let vertical = false;
-  if ((!edge.a.group && !edge.b.group && Math.abs(pa.x - pb.x) < edge.a.w * 0.82) || edge.kind === "shared") {
-    const dir = pb.y >= pa.y ? 1 : -1;
-    vertical = true;
-    a = { x: pa.x + (edge.a.group ? edge.a.w / 2 : edge.a.w - 48), y: pa.y + (dir > 0 ? edge.a.h : 0) };
-    b = { x: pb.x + (edge.b.group ? edge.b.w / 2 : edge.b.w - 48), y: pb.y + (dir > 0 ? 0 : edge.b.h) };
-    const bend = range(Math.abs(b.y - a.y) * 0.58, 18, 135) * dir;
-    return { a, b, c: { x: a.x, y: a.y + bend }, d: { x: b.x, y: b.y - bend }, vertical };
-  }
-  const bend = range(Math.abs(b.x - a.x) * 0.5, 28, 165);
-  return { a, b, c: { x: a.x + bend, y: a.y }, d: { x: b.x - bend, y: b.y }, vertical };
+  return { x: right ? x + box.w : x, y: y + 22 + shift };
 }
