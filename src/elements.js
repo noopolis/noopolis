@@ -13,8 +13,10 @@ export function portraitTile(i, name) {
 }
 export const avatar = (s, p) => `<span class="avatar ${tone(s, p)}">${portraitTile(portraitOf(p), p.name)}</span>`;
 export const groupIcon = (t) =>
-  t.groupType === "Household"
-    ? "home"
-    : t.groupType === "Circle"
-      ? "people"
-      : { blue: "code", coral: "pen", green: "compass", gold: "layers" }[t.color] || "layers";
+  t.groupType === "Organization"
+    ? "map"
+    : t.groupType === "Household"
+      ? "home"
+      : t.groupType === "Circle"
+        ? "people"
+        : { blue: "code", coral: "pen", green: "compass", gold: "layers" }[t.color] || "layers";

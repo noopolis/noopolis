@@ -1,7 +1,7 @@
 import { libraryAction } from "./library.js";
 import { createEditing } from "./editing.js";
 import { demo, prepareExample, uid, readWorkspace, STORAGE, entity, kind, emptySociety } from "./model.js";
-import { workspace } from "./views.js";
+import { workspace, bindWorkspace, syncPresetLink } from "./views.js";
 import { buildScene } from "./layout.js";
 import { mountCanvas } from "./canvas.js";
 import { drawIcons } from "./visuals.js";
@@ -57,18 +57,20 @@ function toast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove("show"), 4400);
 }
-function reset(s) {
+function reset(s, page = "map") {
   prepareExample(s);
   Object.assign(ui, {
     societyId: s.id,
     focus: s.id,
     selected: s.people[0]?.id || s.teams[0]?.id || s.id,
     tab: "about",
-    page: "map",
+    page,
     menu: false,
     query: "",
     navOpen: false,
     autoFit: true,
+    presetParent: null,
+    reveal: null,
     zoom: 1,
     view: "map",
     inspectorOpen: true,
@@ -79,6 +81,7 @@ function reset(s) {
 }
 function render() {
   const s = society();
+  syncPresetLink(ui.page === "library");
   ui.folder = folderId === s.id ? folderState : null;
   ui.societyId = s.id;
   if (!entity(s, ui.focus) || kind(s, entity(s, ui.focus)) === "person") ui.focus = s.id;
@@ -90,7 +93,7 @@ function render() {
   const prior = app.querySelector("#inspector")?.dataset;
   observer?.disconnect();
   cancelAnimationFrame(frame);
-  const scene = ui.page === "map" && ui.view === "map" ? buildScene(s, ui.focus) : null;
+  const scene = ui.page !== "people" && ui.view === "map" ? buildScene(s, ui.focus) : null;
   app.innerHTML = workspace(data, s, ui, scene);
   const sheet = app.querySelector("#inspector");
   if (sheet) {
@@ -105,6 +108,8 @@ function render() {
     ? mountCanvas(view, s, scene, ui, {
         persist,
         toast,
+        dropPreset: (id, parent, point) =>
+          action("use-template", id, { drop: true, parent, point }).catch((e) => toast(e.message)),
         connect: (from, to) => action("new-relation", from, { target: to }).catch((e) => toast(e.message)),
         drop: (type, parent, position) => action(type, parent, { position }).catch((e) => toast(e.message)),
       })
@@ -145,6 +150,7 @@ function persist(markDirty = true) {
 }
 function select(id, reveal = false) {
   if (!entity(society(), id)) return;
+  if (ui.page === "library") ui.page = "map";
   ui.selected = id;
   ui.tab = "about";
   ui.menu = false;
@@ -168,6 +174,7 @@ async function action(name, id, options = {}) {
   const s = society(),
     n = entity(s, id);
   if (/^(new|edit)-/.test(name)) {
+    if (ui.page === "library") ui.page = "map";
     ui.connectTarget = options.target;
     ui.dropPosition = options.position;
     ui.pendingPort = null;
@@ -196,10 +203,18 @@ async function action(name, id, options = {}) {
       break;
     case "page":
       ui.page = id;
+      ui.mobileInspector = false;
+      ui.pendingPort = null;
+      ui.presetParent = null;
+      if (id === "library" && ui.view !== "map") {
+        ui.view = "map";
+        ui.autoFit = true;
+      }
       ui.menu = false;
       ui.navOpen = false;
       ui.query = "";
       render();
+      if (id === "library") app.querySelector(".preset-filters .chosen")?.focus({ preventScroll: true });
       break;
     case "society":
       data.active = id;
@@ -235,6 +250,7 @@ async function action(name, id, options = {}) {
       render();
       break;
     case "view":
+      if (id === "3d" && ui.page === "library") ui.page = "map";
       ui.pendingPort = null;
       ui.view = id;
       ui.zoom = 1;
@@ -257,10 +273,11 @@ async function action(name, id, options = {}) {
       }
       break;
     }
+    case "preset-tab":
     case "favourite":
     case "use-template":
     case "remove-template":
-      return libraryAction(name, id, { data, s, n, ui, persist, toast });
+      return libraryAction(name, id, { data, s, n, ui, persist, toast, render }, options);
     case "export": {
       try {
         download(s);
@@ -324,38 +341,7 @@ async function action(name, id, options = {}) {
     }
   }
 }
-app.addEventListener("click", (event) => {
-  const b = event.target.closest("button[data-action]");
-  if (!b) {
-    if (ui.menu || ui.navOpen) {
-      ui.menu = false;
-      ui.navOpen = false;
-      render();
-    }
-    return;
-  }
-  action(b.dataset.action, b.dataset.id).catch((error) => toast(error.message));
-});
-app.addEventListener("input", (event) => {
-  if (event.target.id === "people-query") {
-    ui.query = event.target.value;
-    const pos = event.target.selectionStart;
-    render();
-    const field = app.querySelector("#people-query");
-    field.focus();
-    field.setSelectionRange(pos, pos);
-  }
-});
-document.addEventListener("keydown", (event) => {
-  if (dialog.open) return;
-  if (event.key === "Escape") graph?.clear();
-  if (event.key === "Escape" && (ui.menu || ui.navOpen || ui.mobileInspector)) {
-    ui.mobileInspector = false;
-    ui.menu = false;
-    ui.navOpen = false;
-    render();
-  }
-});
+bindWorkspace(app, dialog, ui, { action, render, clear: () => graph?.clear(), toast });
 window.addEventListener("storage", (event) => {
   if (event.key !== STORAGE || dialog.open) return;
   try {
@@ -365,7 +351,7 @@ window.addEventListener("storage", (event) => {
     render();
   } catch {}
 });
-reset(society());
+reset(society(), location.hash === "#presets" ? "library" : "map");
 render();
 document.fonts.ready.then(() => redraw());
 if (readError) toast(readError);
@@ -389,7 +375,7 @@ folderRead()
     if (local < 0) data.societies.push(s);
     else data.societies[local] = s;
     data.active = s.id;
-    reset(s);
+    reset(s, location.hash === "#presets" ? "library" : "map");
     persist(false);
   })
   .catch((error) => toast(error.message));

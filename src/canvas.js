@@ -1,3 +1,4 @@
+import { CANVAS_LIMIT, descendants } from "./model.js";
 import { absolute, bounds } from "./layout.js";
 import { drawEdges } from "./wires.js";
 
@@ -38,7 +39,16 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     const r = rect(),
       b = bounds(scene),
       compact = r.width < 530;
-    const slice = initial && compact && scene.frames.length ? scene.frames[0] : b;
+    let slice = initial && compact && scene.frames.length ? scene.frames[0] : b;
+    if (u.reveal && scene.byId.has(u.reveal)) {
+      const ids = descendants(s, u.reveal);
+      const frames = scene.frames.filter((f) => ids.has(f.id)),
+        within = (n) => ids.has(n.group.id);
+      slice = compact
+        ? scene.byId.get(u.reveal)
+        : bounds({ frames, actors: scene.actors.filter(within), shared: scene.shared.filter(within) });
+    }
+    u.reveal = null;
     const top = 64,
       bottom = 54;
     u.zoom = bounded(Math.min((r.width - (compact ? 22 : 48)) / slice.w, (r.height - top - bottom) / slice.h), 0.15, 1.16);
@@ -161,8 +171,8 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     }
     if (drag.mode === "link") edges.draft(drag.source, last);
     if (drag.mode === "node") {
-      drag.box.x = bounded(Math.round(drag.ox + dx / u.zoom), -100000, 100000);
-      drag.box.y = bounded(Math.round(drag.oy + dy / u.zoom), -100000, 100000);
+      drag.box.x = bounded(Math.round(drag.ox + dx / u.zoom), -CANVAS_LIMIT, CANVAS_LIMIT);
+      drag.box.y = bounded(Math.round(drag.oy + dy / u.zoom), -CANVAS_LIMIT, CANVAS_LIMIT);
       draw();
     }
   };
@@ -222,9 +232,13 @@ export function mountCanvas(view, s, scene, u, callbacks) {
   function addDrop(e) {
     e.preventDefault();
     const action = e.dataTransfer.getData("application/x-noopolis");
+    const p = point(e.clientX, e.clientY),
+      frame = groupAt(p);
+    if (action.startsWith("preset:")) {
+      callbacks.dropPreset(action.slice(7), frame?.id || (u.focus === s.id ? null : u.focus), frame ? null : p);
+      return;
+    }
     if (!["new-person", "new-team"].includes(action)) return;
-    const p = point(e.clientX, e.clientY);
-    const frame = groupAt(p);
     callbacks.drop(action, frame?.node?.id || s.id, (node) => {
       if (!node.teamIds) return { x: Math.round(p.x), y: Math.round(p.y) };
       const parent = scene.byId.get(node.teamIds[0] || s.id);
@@ -232,13 +246,16 @@ export function mountCanvas(view, s, scene, u, callbacks) {
       return { x: Math.round(p.x - parent.x - 71), y: Math.round(p.y - parent.y - 39) };
     });
   }
-  view.ondragover = (e) => {
-    if (e.dataTransfer.types.includes("application/x-noopolis")) {
+  const dropSurface = (e) => e.target.closest(".viewport, .empty-canvas");
+  stage.ondragover = (e) => {
+    if (dropSurface(e) && e.dataTransfer.types.includes("application/x-noopolis")) {
       e.preventDefault();
       e.dataTransfer.dropEffect = "copy";
     }
   };
-  view.ondrop = addDrop;
+  stage.ondrop = (e) => {
+    if (dropSurface(e)) addDrop(e);
+  };
   for (const el of stage.querySelectorAll("[data-new]"))
     el.ondragstart = (e) => {
       e.dataTransfer.setData("application/x-noopolis", el.dataset.new);

@@ -5,6 +5,7 @@ import {
   children,
   descendants,
   COLORS,
+  GROUP_TYPES,
   RELATIONS,
   validToolUrl,
   portraitOf,
@@ -80,7 +81,7 @@ export function teamForm(s, t, parent, onSave, remove) {
     select(
       "Group type",
       "groupType",
-      ["Team", "Household", "Circle"].map((v) => [v, v]),
+      GROUP_TYPES.map((v) => [v, v]),
       t?.groupType || "Team",
     ) +
     field("Purpose", "description", t?.description, { area: true }) +
@@ -221,14 +222,6 @@ export function relationForm(s, r, from, onSave, remove, target) {
       onSave({ id: r?.id || uid("tie"), from, to, type, note: value(f, "note") });
     },
     r ? remove : null,
-  );
-}
-export function templateForm(s, f, parent, apply) {
-  modal(
-    "Use " + f.name,
-    select("Add a copy under", "parent", [["", s.name], ...s.teams.map(option)], parent || ""),
-    "Add team",
-    (fd) => apply(value(fd, "parent") || null),
   );
 }
 export function confirmChange(title, description, label, done) {

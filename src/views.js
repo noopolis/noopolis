@@ -1,17 +1,18 @@
 import { entity, tone } from "./model.js";
 import { esc as e, icon, brand } from "./visuals.js";
 import { btn, count, avatar, groupIcon } from "./elements.js";
-import { inspector, catalogue } from "./panels.js";
+import { presetPanel, bindPresetPanel } from "./preset-panel.js";
+import { inspector, peopleDirectory } from "./panels.js";
 import { absolute } from "./layout.js";
 
 const navItems = [
   ["map", "nodes", "Society canvas"],
   ["people", "people", "People"],
-  ["library", "library", "Team library"],
+  ["library", "library", "Preset library"],
 ];
 const viewTab = (u, id, title, sym) => btn("view", title, sym, u.view === id ? "chosen" : "", id);
 function projectMenu(data, s) {
-  return `<div class="project-menu popover"><h3>Societies</h3>${data.societies.map((v) => btn("society", v.name, v.id === s.id ? "check" : "globe", "", v.id)).join("")}<hr>${btn("new-society", "New society", "plus")}${btn("import", "Open design", "open")}${btn("edit-society", "Society settings", "settings", "", s.id)}</div>`;
+  return `<div class="project-menu popover"><h3>Societies</h3>${data.societies.map((v) => btn("society", v.name, v.id === s.id ? "check" : "globe", "", v.id)).join("")}<hr>${btn("new-society", "New society", "plus")}${btn("favourite", "Save society as preset", "star", "", s.id)}${btn("import", "Open design", "open")}${btn("edit-society", "Society settings", "settings", "", s.id)}</div>`;
 }
 function palette() {
   const items = [
@@ -26,13 +27,14 @@ function rail(u, s) {
     <div class="rail-bottom">${btn("import", "Open design", "open", "rail-btn", "", true)}${btn("edit-society", "Society settings", "settings", "rail-btn", s.id, true)}</div></aside>`;
 }
 export function workspace(data, s, u, scene) {
-  return `<div class="shell ${u.inspectorOpen ? "inspect-open" : ""} ${u.mobileInspector ? "show-mobile-inspector" : ""}">
+  const library = u.page === "library";
+  return `<div class="shell ${u.inspectorOpen || library ? "inspect-open" : ""} ${u.mobileInspector || library ? "show-mobile-inspector" : ""}">
     <header class="topbar"><div class="brand">${brand}<b>Noopolis</b></div><i class="header-divider"></i><div class="society-chooser">
       <span class="crumb-root">Societies<span>/</span></span><button class="project-button" data-action="nav" aria-expanded="${u.navOpen}">${e(s.name)}${icon("down")}</button>${u.navOpen ? projectMenu(data, s) : ""}</div>
       <div class="header-actions"><span class="save-state"><i class="status-dot ${u.dirty ? "pending" : ""}"></i>${u.folder ? (u.dirty ? "Local draft" : "Folder connected") : "Local workspace"}</span>
       ${u.folder ? btn("save-folder", "Save to folder", "open", "button subtle save-button") : ""}${btn("export", "Export", "export", "button outline")}</div></header>
-    ${rail(u, s)}<main class="work-area">${u.page === "map" ? mapPanel(s, u, scene) : catalogue(s, data, u)}</main>
-    ${u.inspectorOpen ? inspector(s, data, u) : ""}</div>`;
+    ${rail(u, s)}<main class="work-area">${u.page === "people" ? peopleDirectory(s, u) : mapPanel(s, u, scene)}</main>
+    ${library ? presetPanel(data, s, u) : u.inspectorOpen ? inspector(s, data, u) : ""}</div>`;
 }
 function mapPanel(s, u, scene) {
   const f = entity(s, u.focus) || s;
@@ -41,7 +43,7 @@ function mapPanel(s, u, scene) {
     <p>${count(s.people.length, "person", "people")} <i></i> ${count(s.teams.length, "group")} <i></i> ${count(s.relations.length, "relationship")}</p></div>
     <div class="view-picker" aria-label="Canvas view">${viewTab(u, "map", "Canvas", "nodes")}${viewTab(u, "3d", "3D", "cube")}</div></header>
     <div class="map-stage"><div class="stage-tools">${one ? btn("tool", "Select and move nodes", "pointer", u.tool === "select" ? "on" : "", "select", true) + btn("tool", "Pan canvas", "hand", u.tool === "pan" ? "on" : "", "pan", true) + "<i></i>" : ""}${btn("fit", "Fit view", "fit", "", "", true)}</div>
-    <div class="add-wrap">${btn("add", "Add node", "plus", "button coral-action")}${u.menu ? palette() : ""}</div>
+    <div class="add-wrap"><div class="add-controls">${btn("page", "Presets", "library", "button preset-toggle " + (u.page === "library" ? "active" : ""), u.page === "library" ? "map" : "library")}${btn("add", "Add node", "plus", "button coral-action")}</div>${u.menu ? palette() : ""}</div>
     ${one ? mapContent(s, u, scene) : '<canvas id="orbit" tabindex="0" aria-label="3D organization. Drag or use arrow keys to rotate."></canvas>'}
     <div class="stage-bottom"><div class="canvas-tools">${btn("zoom-out", "Zoom out", "minus", "", "", true)}<button data-action="fit" data-zoom title="Fit view">${Math.round(u.zoom * 100)}%</button>${btn("zoom-in", "Zoom in", "plus", "", "", true)}</div>
     <span class="gesture-hint">${one ? "Drag a port to connect" : "Drag to rotate"}<i></i>Scroll to zoom</span></div></div>${castStrip(s, u)}</section>`;
@@ -89,4 +91,53 @@ function mapContent(s, u, scene) {
       )
       .join("")}</div></div></div>
     ${!scene.frames.length ? `<div class="empty-canvas"><i>${icon("nodes")}</i><h2>Build your society</h2><p>Start with a person or a group.</p>${btn("new-person", "Create a person", "plus", "button outline", s.id)}</div>` : ""}`;
+}
+
+export function syncPresetLink(open) {
+  if (open === (location.hash === "#presets")) return;
+  const url = new URL(location.href);
+  url.hash = open ? "presets" : "";
+  try {
+    history.replaceState(history.state, "", url);
+  } catch {}
+}
+export function bindWorkspace(app, dialog, ui, { action, render, clear, toast }) {
+  bindPresetPanel(app, ui);
+  window.addEventListener("hashchange", () => {
+    if (location.hash === "#presets") action("page", "library");
+    else if (ui.page === "library") action("page", "map");
+  });
+  app.addEventListener("click", (event) => {
+    const b = event.target.closest("button[data-action]");
+    if (!b) {
+      if (ui.menu || ui.navOpen) {
+        ui.menu = false;
+        ui.navOpen = false;
+        render();
+      }
+      return;
+    }
+    action(b.dataset.action, b.dataset.id).catch((error) => toast(error.message));
+  });
+  app.addEventListener("input", (event) => {
+    if (event.target.id === "people-query") {
+      ui.query = event.target.value;
+      const pos = event.target.selectionStart;
+      render();
+      const field = app.querySelector("#people-query");
+      field.focus();
+      field.setSelectionRange(pos, pos);
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (dialog.open) return;
+    if (event.key === "Escape") clear();
+    if (event.key === "Escape" && (ui.menu || ui.navOpen || ui.mobileInspector || ui.page === "library")) {
+      ui.mobileInspector = false;
+      if (ui.page === "library") ui.page = "map";
+      ui.menu = false;
+      ui.navOpen = false;
+      render();
+    }
+  });
 }

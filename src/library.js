@@ -1,84 +1,72 @@
-import { teamSnapshot, useSnapshot } from "./model.js";
-import { bounds, buildScene } from "./layout.js";
-import { modal, templateForm, confirmChange } from "./forms.js";
+import { descendants } from "./model.js";
+import { captureTemplate, placeTemplate } from "./templates.js";
+import { lookupTemplate, presetParent } from "./presets.js";
+import { modal, confirmChange } from "./forms.js";
 
-function capture(s, team) {
-  const template = teamSnapshot(s, team),
-    scene = buildScene(s);
-  const boxes = template.teams.map((t) => scene.byId.get(t.id));
-  const left = Math.min(...boxes.map((v) => v.x)),
-    top = Math.min(...boxes.map((v) => v.y));
-  template.teams.forEach((t, i) => {
-    t.position = { x: boxes[i].x - left, y: boxes[i].y - top };
-  });
-  return template;
-}
-function place(s, template, parent) {
-  const copy = structuredClone(template),
-    scene = buildScene(s),
-    extent = bounds(scene);
-  for (const t of copy.teams) {
-    if (!t.position) continue;
-    t.position.x = Math.min(100000, t.position.x + (scene.frames.length ? extent.x + extent.w + 120 : 0));
-    t.position.y = Math.min(100000, t.position.y + extent.y);
-  }
-  return useSnapshot(s, copy, parent);
-}
-
-export function libraryAction(name, id, { data, s, n, ui, persist, toast }) {
+export function libraryAction(name, id, { data, s, n, ui, persist, toast, render }, options = {}) {
   const dialog = document.querySelector("#dialog");
   switch (name) {
+    case "preset-tab":
+      ui.presetTab = id;
+      render();
+      break;
     case "favourite": {
+      if (n.id === s.id && !s.teams.length && !s.people.length)
+        throw new Error("Add a person or group before saving a society preset.");
+      ui.navOpen = false;
       const existing = data.favourites.find((f) => f.source === s.id + "/" + id);
+      const save = () => {
+        const f = captureTemplate(s, n, existing?.id);
+        if (existing) data.favourites[data.favourites.indexOf(existing)] = f;
+        else data.favourites.push(f);
+        ui.presetTab = "saved";
+        persist(false);
+        toast(n.name + " saved to the preset library.");
+      };
       if (existing)
         modal(
-          "Saved team",
-          "<p>Replace the saved copy with this team’s current members and dynamics.</p>",
-          "Update favourite",
-          () => {
-            Object.assign(existing, capture(s, n), { id: existing.id });
-            persist(false);
-            toast("Favourite updated.");
-          },
+          "Saved preset",
+          "<p>Replace the saved copy with the current people, groups and relationships.</p>",
+          "Update preset",
+          save,
           () => {
             data.favourites = data.favourites.filter((f) => f !== existing);
             dialog.close();
             persist(false);
-            toast("Favourite removed.");
+            toast("Preset removed from Saved.");
           },
         );
-      else {
-        data.favourites.push(capture(s, n));
-        persist(false);
-        toast(n.name + " saved to the team library.");
-      }
+      else save();
       break;
     }
     case "use-template": {
-      const f = data.favourites.find((v) => v.id === id);
-      templateForm(s, f, null, (parent) => {
-        const root = place(s, f, parent);
-        ui.page = "map";
-        ui.view = "map";
-        ui.autoFit = true;
-        ui.inspectorOpen = true;
-        ui.selected = root;
-        ui.focus = parent || s.id;
-        ui.tab = "about";
-        persist();
+      const preset = lookupTemplate(data, id);
+      const parent = options.drop ? options.parent : presetParent(s, ui);
+      const root = placeTemplate(s, preset, parent, options.point);
+      if (ui.focus !== s.id && !descendants(s, ui.focus).has(root)) ui.focus = parent || s.id;
+      Object.assign(ui, {
+        page: "map",
+        view: "map",
+        selected: root,
+        tab: "about",
+        inspectorOpen: true,
+        mobileInspector: false,
+        menu: false,
+        navOpen: false,
+        pendingPort: null,
+        presetParent: null,
+        autoFit: !options.point,
+        reveal: options.point ? null : root,
       });
+      persist();
+      toast(preset.name + " added to " + (s.teams.find((t) => t.id === parent)?.name || s.name) + ".");
       break;
     }
     case "remove-template":
-      confirmChange(
-        "Remove favourite?",
-        "Teams already added to societies keep their members and settings.",
-        "Remove favourite",
-        () => {
-          data.favourites = data.favourites.filter((f) => f.id !== id);
-          persist(false);
-        },
-      );
+      confirmChange("Remove saved preset?", "Remove this entry from your personal preset library?", "Remove preset", () => {
+        data.favourites = data.favourites.filter((f) => f.id !== id);
+        persist(false);
+      });
       break;
   }
 }
