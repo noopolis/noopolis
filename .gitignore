@@ -1,0 +1,5 @@
+.DS_Store
+.runtime/
+.spawn/
+.spawn-dev/
+.sim/
