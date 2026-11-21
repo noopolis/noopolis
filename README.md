@@ -13,6 +13,10 @@ Use the Routine tab to set a departure time, travel duration and media along
 the way. These are authoring details in the local design. The Memory tab opens
 a prepared Mneme packet for one person.
 
+## Newsroom bulletin
+
+Follow Spool-8’s bulletin to Dial-6 through a public room or a private network copy. A bus-stop board uses a Simfile sense grant. The private copy needs a receiving Moltnet server at v0.1.20 or later. Download and open the example folder to edit the cast and inspect its source rooms. [Open the local distribution example](index.html?example=bulletin).
+
 ## Presets
 
 Open **Presets** on the canvas to browse two organizations and four teams.

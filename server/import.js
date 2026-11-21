@@ -7,6 +7,28 @@ const manifestNames = ["Spawnfile", "Spawnfile.yaml", "Spawnfile.yml", "spawnfil
 const text = (value) => (typeof value === "string" ? value : "");
 const digest = (entries) => sha256(JSON.stringify([...entries].sort(([a], [b]) => a.localeCompare(b))));
 
+// Show declared access in the inspector without copying server credentials into a design.
+function roomSummaries(networks, teamId) {
+  const rooms = [];
+  for (const network of Array.isArray(networks) ? networks : []) {
+    if (network?.provider !== "moltnet" || !text(network.id) || !Array.isArray(network.rooms)) continue;
+    const auth = network.server?.mode === "managed" ? network.server.auth : null;
+    for (const room of network.rooms) {
+      if (!text(room?.id)) continue;
+      rooms.push({
+        teamId,
+        network: network.id,
+        room: room.id,
+        visibility: text(room.visibility),
+        publicRead: auth ? (auth.public_read ?? auth.mode === "open") === true : null,
+        writePolicy: text(room.write_policy),
+        members: Array.isArray(room.members) ? room.members.filter((id) => typeof id === "string") : [],
+      });
+    }
+  }
+  return rooms;
+}
+
 export async function readSource(root) {
   const designFile = await readContained(root, "noopolis.json", 5_000_000);
   if (designFile) {
@@ -16,13 +38,48 @@ export async function readSource(root) {
     } catch {
       throw new BoundaryError("The Noopolis design contains invalid JSON.", 422);
     }
-    if (saved?.format === FORMAT)
-      return { society: validateSociety(saved.society), revision: sha256(designFile), source: "imported", unmapped: [] };
+    if (saved?.format === FORMAT) {
+      const society = validateSociety(saved.society);
+      const view = { society, revision: sha256(designFile), source: "imported", unmapped: [] };
+      const companion = await originalRooms(root, society);
+      if (companion) {
+        view.outlets = companion.rooms;
+        if (companion.rooms.length) view.revision = sha256(view.revision + "/" + companion.revision);
+      }
+      return view;
+    }
   }
+  return readSpawnfile(root);
+}
+
+// Standard exports put the visual design beside its source. Match rooms to the original team IDs.
+export async function originalRooms(root, society) {
+  let native;
+  try {
+    native = await readSpawnfile(root);
+  } catch (error) {
+    // A valid design can still open when an optional adjacent source is incomplete.
+    if (error instanceof BoundaryError) return null;
+    throw error;
+  }
+  if (!native.society) return null;
+  if (native.society.id === society.id) return { rooms: native.outlets, revision: native.revision };
+  if (native.society.teams[0]?.name !== society.id) return null;
+  const names = new Map(native.society.teams.map((team) => [team.id, team.name]));
+  const ids = new Set([society.id, ...society.teams.map((team) => team.id)]);
+  const rooms = native.outlets.flatMap((room) => {
+    const teamId = names.get(room.teamId);
+    return ids.has(teamId) ? [{ ...room, teamId }] : [];
+  });
+  return { rooms, revision: native.revision };
+}
+
+async function readSpawnfile(root) {
   const files = new Map(),
     bySource = new Map(),
     used = new Set(),
-    unmapped = new Set();
+    unmapped = new Set(),
+    outlets = [];
   let total = 0;
   function id(value) {
     const base =
@@ -133,6 +190,7 @@ export async function readSource(root) {
       dynamics: await markdown(dir, doc.shared?.workspace?.docs?.system),
     };
     s.teams.push(t);
+    for (const room of roomSummaries(doc.networks, key)) outlets.push(room);
     bySource.set(file, t);
     if (!Array.isArray(doc.members)) throw new BoundaryError("Expected members in " + file + ".", 422);
     const next = new Set(trail).add(file);
@@ -156,5 +214,5 @@ export async function readSource(root) {
   }
   await visit(rootSource, null, s.name, new Set());
   unmapped.add("Runtime and deployment settings stay in the original Spawnfiles.");
-  return { society: validateSociety(s), revision: digest(files), source: "imported", unmapped: [...unmapped] };
+  return { society: validateSociety(s), revision: digest(files), source: "imported", outlets, unmapped: [...unmapped] };
 }

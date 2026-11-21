@@ -2,6 +2,17 @@
 
 ## Status
 
+Codex completed the local newsroom example. Robot bodies, dot displays,
+aerials and paint now vary by stable identity. The newsroom preset uses call
+signs. The local preview opens the editable example in its own folder.
+
+The downloaded Spawnfile compiled. On loopback, its pinned Moltnet v0.1.19
+served public history. A v0.1.20 receiver followed the empty bulletin into a
+private mirror. Dial-6 received 403 before membership and 200 after admission.
+No story was posted. Simfile validated the board sense. No commute or read
+was simulated. The example and actual source-room inspector passed headless
+desktop, mobile and offline checks.
+
 Codex added nested organization and team frames to the local canvas. Each
 parent carries its descendants when moved. The newsroom starter's five ties
 use facing ports and route around people and group headers. Headless checks
@@ -22,12 +33,18 @@ inspired by The Sims. Codex owns the editor and this redesign. The folder
 launcher and original Spawnfile export build on the earlier Opus contribution.
 The previous design remains on the visual-builder branch.
 
-Twenty-one automated tests pass. Headless checks covered desktop and mobile,
+Twenty-six automated tests pass. Headless checks covered desktop and mobile,
 keyboard insertion, native dragging, an empty canvas, saved societies, folder
 revisions and offline use. The public Spawnfile CLI compiled the exported
 project containing repeated teams and nested organizations.
 
 ## Decisions
+
+Spawnfile declares the publishing room. A receiving Moltnet network owns its
+follow. Simfile owns place, time and sensory access for a physical board.
+Source rooms can be inspected in the editor. General outlet authoring awaits
+the operator’s decision.
+
 
 The canvas displays parentage by enclosing child frames. Moved children store
 offsets relative to their parent. Older absolute coordinates supply sibling

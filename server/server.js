@@ -62,6 +62,7 @@ function publicView(view) {
     message: message ?? "",
     sourceChanged: Boolean(sourceChanged),
     unmapped: unmapped ?? [],
+    outlets: view.outlets,
   };
 }
 

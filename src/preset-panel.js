@@ -80,6 +80,7 @@ function templateCard(f, saved) {
     ${preview(f, root)}<div class="preset-info"><div class="preset-name"><h3>${e(f.name)}</h3>${saved ? btn("remove-template", "Remove " + f.name + " from saved presets", "x", "", f.id, true) : ""}</div>
     ${root.description ? `<p>${e(root.description)}</p>` : ""}<div class="preset-counts">${counts.join(" · ")}</div>
     <details><summary>Roles and dynamics</summary>${roleList ? "<p>" + roleList + "</p>" : ""}${root.dynamics ? "<p>" + e(root.dynamics) + "</p>" : ""}</details>
+    ${f.id === "preset-local-newsroom" ? '<a class="preset-bulletin" href="?example=bulletin">Explore bulletin distribution ' + icon("arrow") + '</a>' : ""}
     ${btn("use-template", "Add to canvas", "plus", "button preset-add", f.id)}</div></article>`;
 }
 

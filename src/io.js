@@ -2,19 +2,25 @@ import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import { projectFiles } from "./spawnfile.js";
 import { validateSociety, FORMAT, STORAGE } from "./model.js";
 
-export function download(s, designOnly = false) {
-  const design = JSON.stringify({ format: FORMAT, society: s }, null, 2) + "\n";
-  const files = designOnly ? null : { ...projectFiles(s), "noopolis.json": design };
-  const data = files
-    ? zipSync(Object.fromEntries(Object.entries(files).map(([key, value]) => [key, strToU8(value)])))
-    : design;
-  const blob = new Blob([data], { type: files ? "application/zip" : "application/json" });
-  const url = URL.createObjectURL(blob),
-    a = document.createElement("a");
+function saveDownload(filename, data, type) {
+  const blob = new Blob([data], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
   a.href = url;
-  a.download = s.id + (files ? "-spawnfile.zip" : ".noopolis.json");
+  a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+export function downloadZip(filename, files) {
+  const bytes = Object.fromEntries(Object.entries(files).map(([key, value]) => [key, strToU8(value)]));
+  saveDownload(filename, zipSync(bytes), "application/zip");
+}
+
+export function download(s, designOnly = false) {
+  const design = JSON.stringify({ format: FORMAT, society: s }, null, 2) + "\n";
+  if (designOnly) saveDownload(s.id + ".noopolis.json", design, "application/json");
+  else downloadZip(s.id + "-spawnfile.zip", { ...projectFiles(s), "noopolis.json": design });
 }
 export function pickFile(accept) {
   return new Promise((resolve) => {
