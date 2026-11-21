@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, readFile, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { bulletinFiles } from "../src/bulletin-example.js";
 import { demo, emptySociety } from "../src/model.js";
+import { startNoopolis } from "./server.js";
 import { loadWorkspace, saveWorkspace } from "./workspace.js";
 
 async function folder(t) {
@@ -39,4 +41,88 @@ test("existing native inline profiles and untouched source survive a folder edit
   assert.match(await readFile(path.join(root, next.target, "agents/architect/AGENTS.md"), "utf8"), /scale model/);
   assert.equal(await readFile(path.join(root, "Spawnfile"), "utf8"), native);
   assert.equal(await readFile(path.join(root, "profile.md"), "utf8"), "Build carefully.");
+});
+
+test("native room access in a nested team is read-only metadata for its source revision", async (t) => {
+  const root = await folder(t);
+  await writeFile(
+    path.join(root, "Spawnfile"),
+    [
+      'spawnfile_version: "0.1"',
+      "kind: team",
+      "name: newsroom",
+      "members:",
+      "  - id: desk",
+      "    ref: ./desk/Spawnfile",
+    ].join("\n"),
+  );
+  await mkdir(path.join(root, "desk"));
+  const native = [
+    'spawnfile_version: "0.1"',
+    "kind: team",
+    "name: desk",
+    "members:",
+    "  - id: kit",
+    "    runtime: openclaw",
+    "networks:",
+    "  - id: press",
+    "    provider: moltnet",
+    "    server:",
+    "      mode: managed",
+    "      auth:",
+    "        mode: bearer",
+    "        public_read: true",
+    "        tokens: [{id: producer, secret: PRIVATE_REF}]",
+    "    rooms:",
+    "      - {id: bulletin, visibility: public, write_policy: members, members: [kit]}",
+    "      - {id: notes, visibility: private, members: [kit]}",
+  ].join("\n");
+  await writeFile(path.join(root, "desk/Spawnfile"), native);
+  const { view } = await loadWorkspace(root);
+  const { server, url } = await startNoopolis({ folder: root, port: 0 });
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const response = await fetch(new URL("api/workspace", url));
+  assert.equal(response.status, 200);
+  const served = await response.json();
+  assert.deepEqual(served.outlets, view.outlets);
+  assert.equal(view.outlets.length, 2);
+  assert.deepEqual(view.outlets[0], {
+    teamId: "desk",
+    network: "press",
+    room: "bulletin",
+    visibility: "public",
+    publicRead: true,
+    writePolicy: "members",
+    members: ["kit"],
+  });
+  assert.equal(view.outlets[1].visibility, "private");
+  assert.ok(!JSON.stringify(view).includes("PRIVATE_REF"));
+  const saved = await saveWorkspace(root, { revision: view.revision, society: view.society });
+  assert.deepEqual(saved.outlets, view.outlets);
+  assert.equal(await readFile(path.join(root, "desk/Spawnfile"), "utf8"), native);
+});
+
+test("an exported design keeps call signs and shows rooms declared in its companion Spawnfile", async (t) => {
+  const root = await folder(t);
+  const files = bulletinFiles();
+  for (const [name, body] of Object.entries(files)) {
+    const file = path.join(root, name);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, body);
+  }
+  const { view } = await loadWorkspace(root);
+  assert.equal(view.society.people.find((p) => p.id === "kit").name, "Spool-8");
+  assert.deepEqual(
+    view.outlets.map((r) => [r.teamId, r.room]),
+    [["news-desk", "bulletin"]],
+  );
+  const desk = path.join(root, "teams/news-desk/Spawnfile");
+  await writeFile(desk, files["teams/news-desk/Spawnfile"].replace("visibility: public", "visibility: private"));
+  const next = (await loadWorkspace(root)).view;
+  assert.notEqual(next.revision, view.revision);
+  assert.equal(next.outlets[0].visibility, "private");
+  await assert.rejects(
+    saveWorkspace(root, { revision: view.revision, society: view.society }),
+    (err) => err.status === 409,
+  );
 });

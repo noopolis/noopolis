@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { validateSociety } from "../src/model.js";
 import { projectFiles } from "../src/spawnfile.js";
-import { readSource } from "./import.js";
+import { originalRooms, readSource } from "./import.js";
 import {
   BoundaryError,
   cleanRelative,
@@ -56,6 +56,7 @@ export async function loadWorkspace(root) {
       society,
       target,
       source: "design",
+      outlets: (await originalRooms(root, society))?.rooms,
       draft: marker.draft === true,
     },
   };
@@ -67,7 +68,8 @@ async function writeRevision(root, revision, design, files) {
   const existing = await inspectContained(root, target);
   if (existing.exists) {
     const prior = await readContained(root, target + "/society.json", 5_000_000);
-    if (!prior || sha256(prior) !== revision) throw new BoundaryError("The saved revision does not match this design.", 409);
+    if (!prior || sha256(prior) !== revision)
+      throw new BoundaryError("The saved revision does not match this design.", 409);
     return;
   }
   const scratch = await fs.mkdtemp(path.join(revisionsDir, ".saving-"));

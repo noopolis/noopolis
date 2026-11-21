@@ -1,5 +1,5 @@
 import { routineView } from "./routine.js";
-import { children, entity, kind, portraitOf, tone, traitsOf } from "./model.js";
+import { children, descendants, entity, kind, portraitOf, tone, traitsOf } from "./model.js";
 import { esc as e, icon } from "./visuals.js";
 import { btn, count, kicker, avatar, groupIcon, actorPortrait } from "./elements.js";
 
@@ -52,10 +52,36 @@ export function inspector(s, data, u) {
     ${person ? `<div class="hero-art">${actorPortrait(n)}</div><div class="hero-shade"></div><div class="hero-diamond" aria-hidden="true">${icon("diamond")}</div>` : `<i class="hero-glyph">${icon(team ? groupIcon(n) : "globe")}</i>`}
     <div class="identity-name"><h2>${e(n.name)}</h2><p>${e(person ? n.role || "Person" : team ? n.groupType || "Team" : "Society")}</p></div></div>
     <div class="tabs" aria-label="Inspector sections">${tabs.map(([id, label]) => `<button data-action="tab" data-id="${id}" class="${u.tab === id ? "current" : ""}">${label}${id === "relations" ? `<small>${rels.length}</small>` : ""}</button>`).join("")}</div>
-    <div class="inspect-content">${u.tab === "relations" ? relationshipList(s, n, rels) : u.tab === "memory" && person ? memoryView(n, u) : u.tab === "routine" && person ? routineView(n) : overview(s, n, type)}</div></div>
+    <div class="inspect-content">${u.tab === "relations" ? relationshipList(s, n, rels) : u.tab === "memory" && person ? memoryView(n, u) : u.tab === "routine" && person ? routineView(n) : overview(s, n, type, u.folder)}</div></div>
     <footer class="inspect-foot">${btn(team ? "edit-team" : person ? "edit-person" : "edit-society", person ? "Edit profile" : team ? "Edit group" : "Edit society", "settings", "button outline", n.id)}</footer></aside>`;
 }
-function overview(s, n, type) {
+function distribution(s, n, folder) {
+  const source = folder?.outlets;
+  const scope = descendants(s, n.id);
+  const rooms = source?.filter((r) => n === s || scope.has(r.teamId)) || [];
+  if (!rooms.length && n !== s && n.groupType !== "Organization") return "";
+  const rows = rooms.map((r) => {
+    const groupMembers = children(s, r.teamId);
+    const members = r.members.map((id) => {
+      const member = groupMembers.find((m) => m.id === id);
+      return member && member.name !== id ? member.name + " (" + id + ")" : id;
+    });
+    const access =
+      r.visibility === "public" && r.publicRead === true
+        ? "Anonymous readers can open the history."
+        : r.visibility === "private"
+          ? "Private room. Readers need access."
+          : r.visibility === "public"
+            ? "Public room. Reader access depends on the server."
+            : "Reader access follows the server’s room policy.";
+    return `<div class="outlet-room"><b>#${e(r.room)}</b><small>${e(r.network)} · ${e(entity(s, r.teamId)?.name || r.teamId)}</small>
+      <p>${e(access)}</p>${r.writePolicy ? "<p>Write policy <b>" + e(r.writePolicy) + "</b></p>" : ""}
+      ${r.members.length ? "<p>Declared members · " + e(members.join(", ")) + "</p>" : ""}</div>`;
+  });
+  return `<section class="outlet-summary">${kicker(source ? "Distribution in source folder" : "Distribution")}${rows.length ? rows.join("") : "<p>" + (source ? "No Moltnet rooms are declared here." : "This design export has no declared outlet.") + "</p>"}
+    <a href="?example=bulletin">Explore the newsroom bulletin ${icon("arrow")}</a></section>`;
+}
+function overview(s, n, type, folder) {
   if (type === "person") {
     const traits = traitsOf(n);
     return `${traits.length ? `<section>${kicker("Personality")}<div class="trait-list">${traits.map((t) => `<span>${e(t)}</span>`).join("")}</div></section>` : ""}
@@ -73,6 +99,7 @@ function overview(s, n, type) {
     <span class="mode-chip">${icon(n.leadId ? "map" : "people")}${e(n.leadId ? "Led by " + entity(s, n.leadId)?.name : "Peer-led")}</span></section>`
         : ""
     }
+    ${distribution(s, n, folder)}
     <section><div class="section-line">${kicker("Members")}${btn("new-person", "Add member", "plus", "", n.id, true)}</div>${group.map((m) => item(s, m)).join("") || "<p>No members yet.</p>"}</section>
     ${type === "team" ? btn("focus", "Focus on group", "fit", "button outline", n.id) + btn("new-team", "Add subgroup", "plus", "button subtle", n.id) : ""}`;
 }
