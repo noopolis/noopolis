@@ -7,8 +7,17 @@ define their relationship. You can also select the two ports with the keyboard.
 Character sheets hold stories, goals, personality traits and daily trips.
 Use the Routine tab to set a departure time, travel duration and media along
 the way. These are authoring details in the local design. The Memory tab opens
-a prepared Mneme packet for one person. Star a group to reuse its people,
-subgroups, layout and internal relationships.
+a prepared Mneme packet for one person.
+
+## Presets
+
+Open **Presets** on the canvas to browse two organizations and four teams.
+Drag a card onto open space to place it, or onto a group to nest it.
+**Add to canvas** uses the group selected under **Add inside**.
+Each copy has editable people, leadership and relationships.
+
+Star a group or choose **Save society as preset** from the society menu.
+Your copies appear under **Saved** across societies in the same local browser workspace.
 
 ## Folder launcher
 
