@@ -1,0 +1,155 @@
+dialog {
+  border: 1px solid #c4cfbc;
+  background: #fbfcf5;
+  border-radius: 14px;
+  color: var(--ink);
+  box-shadow: 0 20px 90px #18291d50;
+  padding: 0;
+  width: min(495px, calc(100% - 26px));
+  max-height: min(88dvh, 850px);
+}
+dialog::backdrop {
+  background: #14261e72;
+  backdrop-filter: blur(3px);
+}
+dialog form {
+  display: flex;
+  flex-direction: column;
+  max-height: min(88dvh, 850px);
+}
+.form-head,
+.form-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 21px;
+  border-bottom: 1px solid var(--line);
+}
+.form-head h2 {
+  font: 400 34px/1 var(--serif);
+}
+.form-body {
+  padding: 16px 21px;
+  overflow: auto;
+}
+.form-foot {
+  border-bottom: 0;
+  border-top: 1px solid var(--line);
+  justify-content: flex-end;
+  gap: 8px;
+}
+.field {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 14px;
+}
+.field > span,
+fieldset legend,
+summary {
+  font-size: 13px;
+  font-weight: 650;
+}
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  color: var(--ink);
+  background: #fffef8;
+  border: 1px solid #bbc6b8;
+  border-radius: 6px;
+  padding: 8px 9px;
+  line-height: 1.35;
+  font-size: 15px;
+}
+.field textarea {
+  resize: vertical;
+  min-height: 62px;
+}
+.form-body fieldset {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 10px;
+  margin: 0 0 13px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.form-body label.choice {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  background: #eaf0e4;
+  padding: 4px 7px;
+  border-radius: 5px;
+}
+.choice input {
+  accent-color: #4f7152;
+}
+.form-body details {
+  border-top: 1px solid var(--line);
+  padding: 11px 0 0;
+  margin: 4px 0 14px;
+}
+.form-body summary {
+  cursor: pointer;
+}
+.form-body details[open] summary {
+  margin-bottom: 12px;
+}
+.form-error {
+  color: #a04131;
+  font-size: 14px;
+  min-height: 0;
+}
+.danger {
+  margin-right: auto;
+  color: #9b473a;
+  font-size: 13px;
+}
+.form-note,
+.form-body > p {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.45;
+  margin: 0 0 13px;
+}
+.form-foot .danger .icon {
+  width: 14px;
+}
+.options-row {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.form-body .options-row button {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.form-body .options-row button:hover {
+  background: #f0f4e5;
+}
+#toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translate(-50%, 10px);
+  opacity: 0;
+  pointer-events: none;
+  background: #213b2d;
+  color: #fafdef;
+  border-radius: 8px;
+  box-shadow: 0 4px 22px #12281c30;
+  padding: 10px 16px;
+  font-size: 14px;
+  max-width: min(520px, 92vw);
+  transition:
+    opacity 0.12s,
+    transform 0.12s;
+  z-index: 100;
+}
+#toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}

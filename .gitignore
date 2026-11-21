@@ -3,3 +3,6 @@
 .spawn/
 .spawn-dev/
 .sim/
+node_modules/
+dist/
+.local/
