@@ -166,7 +166,7 @@ function changeZoom(step) {
     graph.zoom(step);
     return;
   }
-  ui.zoom = Math.max(0.35, Math.min(2.5, Math.round((ui.zoom + step) * 100) / 100));
+  ui.zoom = Math.max(0.35, Math.min(2.5, ui.zoom + step));
   const badge = app.querySelector("[data-zoom]");
   if (badge) badge.textContent = Math.round(ui.zoom * 100) + "%";
   redraw();
