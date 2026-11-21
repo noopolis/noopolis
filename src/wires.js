@@ -1,4 +1,5 @@
-import { absolute, curve, port, TILE } from "./layout.js";
+import { port } from "./layout.js";
+import { labelPosition, reserveRoute, roundedPath, wireObstacles, wireRoute } from "./wire-routing.js";
 
 const NS = "http://www.w3.org/2000/svg";
 function shape(svg, tag, cls) {
@@ -8,111 +9,72 @@ function shape(svg, tag, cls) {
   return el;
 }
 const xy = (p) => p.x + " " + p.y;
-const simple = ({ a, b, c, d }) => `M${xy(a)} C${xy(c)},${xy(d)},${xy(b)}`;
-function rowObstacles(actors) {
-  const index = new Map();
-  for (const node of actors) {
-    const p = absolute(node),
-      x = p.x + node.w / 2,
-      half = TILE.portrait / 2;
-    for (let bin = Math.floor(p.y / 32); bin <= Math.floor((p.y + TILE.portrait) / 32); bin++) {
-      if (!index.has(bin)) index.set(bin, []);
-      index.get(bin).push({ node, left: x - half, right: x + half });
-    }
-  }
-  return index;
-}
-function stackedTrack(edge, lane) {
-  if (!edge.a.group || !edge.b.group || edge.kind) return null;
-  const start = absolute(edge.a),
-    end = absolute(edge.b);
-  const gap = Math.abs(start.y - end.y) - TILE.h;
-  if (Math.abs(start.x - end.x) > TILE.portrait / 2 || gap < 14) return null;
-  return (Math.min(start.y, end.y) + TILE.h + Math.max(start.y, end.y)) / 2 + Math.min(gap / 3, lane * 12);
-}
-export function wirePath(edge, base, index, lane) {
-  const { a, b } = base;
-  if (base.vertical) {
-    const offset = (lane || 0) * 16;
-    return simple({ ...base, c: { x: base.c.x + offset, y: base.c.y }, d: { x: base.d.x + offset, y: base.d.y } });
-  }
-  const trackY = stackedTrack(edge, lane);
-  if (trackY !== null) {
-    const dir = Math.sign(b.y - a.y),
-      out = a.x + 33 + lane * 10,
-      into = b.x - 33 - lane * 10;
-    return `M${xy(a)} Q${out} ${a.y},${out} ${a.y + dir * 14} V${trackY - dir * 9} Q${out} ${trackY},${out - 9} ${trackY} H${into + 9} Q${into} ${trackY},${into} ${trackY + dir * 9} V${b.y - dir * 14} Q${into} ${b.y},${xy(b)}`;
-  }
-  const sameRow = edge.a.group && edge.b.group && Math.abs(a.y - b.y) < 24;
-  const blocked =
-    sameRow &&
-    index
-      .get(Math.floor(a.y / 32))
-      ?.some(({ node, left, right }) => node !== edge.a && node !== edge.b && left < b.x && right > a.x);
-  if (sameRow && (b.x < a.x || blocked || lane)) {
-    const track = Math.max(a.y, b.y) + TILE.h - TILE.portrait / 2 + 2 + lane * 15;
-    return `M${xy(a)} C${a.x + 32} ${a.y},${a.x + 10} ${track},${a.x + 38} ${track} L${b.x - 38} ${track} C${b.x - 10} ${track},${b.x - 32} ${b.y},${xy(b)}`;
-  }
-  return simple({ ...base, c: { x: base.c.x, y: base.c.y + lane * 30 }, d: { x: base.d.x, y: base.d.y + lane * 30 } });
+function arrow(points) {
+  const a = points.at(-2),
+    b = points.at(-1);
+  const angle = Math.atan2(b.y - a.y, b.x - a.x),
+    gap = Math.min(10, Math.hypot(b.x - a.x, b.y - a.y) / 2);
+  const q = { x: b.x - gap * Math.cos(angle), y: b.y - gap * Math.sin(angle) };
+  const back = (dir) => [q.x - 6 * Math.cos(angle + dir * 0.52), q.y - 6 * Math.sin(angle + dir * 0.52)];
+  return `M${back(-1).join(" ")} L${xy(q)} L${back(1).join(" ")}`;
 }
 export function drawEdges(root, scene, u) {
   const svg = root.querySelector(".wires");
   const labels = new Map([...root.querySelectorAll(".wire-label")].map((el) => [el.dataset.id, el]));
-  const pairCounts = new Map();
+  const pairs = new Map();
   const marks = scene.edges.map((edge) => {
     const key = edge.a.id + "/" + edge.b.id,
-      lane = pairCounts.get(key) || 0;
-    pairCounts.set(key, lane + 1);
-    const cls = edge.kind || ([edge.a.id, edge.b.id].includes(u.selected) ? "active" : "tie");
+      lane = pairs.get(key) || 0;
+    pairs.set(key, lane + 1);
+    const active = [edge.a.id, edge.b.id].includes(u.selected);
+    const cls = edge.kind || (active ? "active" : "tie");
+    const line = shape(svg, "path", "wire " + cls);
+    line.dataset.from = edge.a.id;
+    line.dataset.to = edge.b.id;
+    if (edge.rel) line.dataset.relation = edge.rel.id;
+    const label = labels.get(edge.rel?.id);
     return {
       edge,
       lane,
-      line: shape(svg, "path", "wire " + cls),
+      line,
       tip: shape(svg, "path", "tip " + cls),
-      anchors:
-        !edge.a.group && !edge.b.group ? [shape(svg, "circle", "wire-anchor"), shape(svg, "circle", "wire-anchor")] : [],
-      label: labels.get(edge.rel?.id),
+      label,
+      active,
     };
   });
   const preview = shape(svg, "path", "wire preview");
   return {
     draw() {
-      const index = rowObstacles(scene.actors);
-      for (const { edge, line, tip, anchors, label, lane } of marks) {
-        const base = curve(edge);
-        line.setAttribute("d", wirePath(edge, base, index, lane));
-        const length = line.getTotalLength(),
-          at = (t) => line.getPointAtLength(t * length);
-        const q = at(0.82),
-          p = at(0.8),
-          angle = Math.atan2(q.y - p.y, q.x - p.x);
-        const back = (dir) => [q.x - 6 * Math.cos(angle + dir * 0.52), q.y - 6 * Math.sin(angle + dir * 0.52)];
-        tip.setAttribute("d", `M${back(-1).join(" ")} L${xy(q)} L${back(1).join(" ")}`);
-        anchors.forEach((el, i) => {
-          const point = i ? base.b : base.a;
-          el.setAttribute("r", base.vertical ? "2.7" : "0");
-          el.setAttribute("cx", point.x);
-          el.setAttribute("cy", point.y);
-        });
-        if (label) {
-          const m = at(0.5);
-          label.style.left = m.x + "px";
-          const stack = stackedTrack(edge, lane);
-          if (stack !== null) label.style.left = (base.a.x + base.b.x) / 2 + "px";
-          label.style.top = (stack ?? m.y + (base.vertical ? 0 : -12)) + "px";
-          label.classList.toggle("active", edge.a.id === u.selected || edge.b.id === u.selected);
+      const obstacles = wireObstacles(scene),
+        used = [],
+        taken = [];
+      for (const m of marks)
+        if (m.label) {
+          m.width = m.label.offsetWidth;
+          m.height = m.label.offsetHeight;
+        }
+      for (const m of marks) {
+        const points = wireRoute(m.edge, obstacles, used, m.lane);
+        reserveRoute(points, used);
+        m.line.setAttribute("d", roundedPath(points));
+        m.tip.setAttribute("d", arrow(points));
+        if (m.label) {
+          const p = labelPosition(points, m.width, m.height, obstacles.blocks, taken);
+          m.label.style.left = p.x + "px";
+          m.label.style.top = p.y + "px";
+          m.label.dataset.direction = p.direction;
+          m.label.classList.toggle("active", m.active);
         }
       }
     },
-    draft(origin, point) {
-      if (!origin || !point) {
+    draft(origin, b) {
+      if (!origin || !b) {
         preview.removeAttribute("d");
         return;
       }
-      const a = port(scene.byId.get(origin.id), origin.side),
-        b = point;
-      const bend = Math.max(45, Math.abs(b.x - a.x) * 0.5) * (origin.side === "out" ? 1 : -1);
-      preview.setAttribute("d", simple({ a, b, c: { x: a.x + bend, y: a.y }, d: { x: b.x - bend, y: b.y } }));
+      const a = port(scene.byId.get(origin.id), origin.side, origin.flank);
+      const bend = Math.max(45, Math.abs(b.x - a.x) * 0.5) * (origin.flank === "right" ? 1 : -1);
+      preview.setAttribute("d", `M${xy(a)} C${a.x + bend} ${a.y},${b.x - bend} ${b.y},${xy(b)}`);
     },
   };
 }

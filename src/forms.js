@@ -12,7 +12,7 @@ import {
   traitsOf,
 } from "./model.js";
 import { actorPortrait, portraitTile } from "./elements.js";
-import { drawRobotAvatars, robotPreview } from "./robot-avatars.js";
+import { drawRobotAvatars, robotFaces } from "./robot-avatars.js";
 import { esc as e, icon, drawIcons } from "./visuals.js";
 
 const field = (title, name, value = "", opts = {}) => {
@@ -119,7 +119,7 @@ export function teamForm(s, t, parent, onSave, remove) {
   );
 }
 function portraitPicker(p) {
-  if (robotPreview) {
+  if (robotFaces) {
     return p ? `<div class="form-robot"><span class="avatar">${actorPortrait(p)}</span><span>Agent face</span></div>` : "";
   }
   return `<fieldset class="portrait-picker"><legend>Portrait</legend>${Array.from({ length: 10 }, (_, i) => {

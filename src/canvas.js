@@ -1,5 +1,5 @@
 import { CANVAS_LIMIT, descendants } from "./model.js";
-import { absolute, bounds } from "./layout.js";
+import { absolute, bounds, moveFrame, savedPosition } from "./layout.js";
 import { drawEdges } from "./wires.js";
 
 const bounded = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -24,9 +24,10 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     return { x: (x - r.left - camera.x) / u.zoom, y: (y - r.top - camera.y) / u.zoom };
   }
   function groupAt(p) {
-    return [...scene.frames]
-      .reverse()
-      .find((v) => v.node && p.x >= v.x && p.x <= v.x + v.w && p.y >= v.y && p.y <= v.y + v.h);
+    return [...scene.frames].reverse().find((v) => {
+      const { x, y } = absolute(v);
+      return v.node && p.x >= x && p.x <= x + v.w && p.y >= y && p.y <= y + v.h;
+    });
   }
   function applyCamera() {
     world.style.transform = `translate(${camera.x}px,${camera.y}px) scale(${u.zoom})`;
@@ -48,6 +49,7 @@ export function mountCanvas(view, s, scene, u, callbacks) {
         ? scene.byId.get(u.reveal)
         : bounds({ frames, actors: scene.actors.filter(within), shared: scene.shared.filter(within) });
     }
+    if (slice.node) slice = { ...slice, ...absolute(slice) };
     u.reveal = null;
     const top = 64,
       bottom = 54;
@@ -71,7 +73,11 @@ export function mountCanvas(view, s, scene, u, callbacks) {
   function draw() {
     for (const node of [...scene.frames, ...scene.actors, ...scene.shared]) {
       const el = node.shared ? sharedEls.get(node.group.id + "/" + node.id) : nodeEls.get(node.id);
-      const pos = absolute(node);
+      const pos = node.parent && !scene.byId.has(node.parent.id) ? absolute(node) : node;
+      if (node.children) {
+        el.style.width = node.w + "px";
+        el.style.height = node.h + "px";
+      }
       el.style.left = pos.x + "px";
       el.style.top = pos.y + "px";
     }
@@ -95,7 +101,9 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     clear();
     pending = u.pendingPort = origin;
     view.classList.add("connecting");
-    world.querySelector(`.port[data-id="${CSS.escape(origin.id)}"][data-port="${origin.side}"]`)?.classList.add("armed");
+    world
+      .querySelector(`.port[data-id="${CSS.escape(origin.id)}"][data-port="${origin.side}"][data-side="${origin.flank}"]`)
+      ?.classList.add("armed");
     callbacks.toast("Choose the other person or group to connect.");
   }
   const under = (e) =>
@@ -119,7 +127,7 @@ export function mountCanvas(view, s, scene, u, callbacks) {
       }
       if (el) {
         e.stopPropagation();
-        arm({ id: el.dataset.id, side: el.dataset.port });
+        arm({ id: el.dataset.id, side: el.dataset.port, flank: el.dataset.side });
       }
     },
     true,
@@ -142,7 +150,7 @@ export function mountCanvas(view, s, scene, u, callbacks) {
       id: e.pointerId,
       moved: false,
       mode,
-      source: portEl ? { id: portEl.dataset.id, side: portEl.dataset.port } : null,
+      source: portEl ? { id: portEl.dataset.id, side: portEl.dataset.port, flank: portEl.dataset.side } : null,
       ox: box?.x || 0,
       oy: box?.y || 0,
     };
@@ -171,8 +179,10 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     }
     if (drag.mode === "link") edges.draft(drag.source, last);
     if (drag.mode === "node") {
-      drag.box.x = bounded(Math.round(drag.ox + dx / u.zoom), -CANVAS_LIMIT, CANVAS_LIMIT);
-      drag.box.y = bounded(Math.round(drag.oy + dy / u.zoom), -CANVAS_LIMIT, CANVAS_LIMIT);
+      const x = bounded(Math.round(drag.ox + dx / u.zoom), -CANVAS_LIMIT, CANVAS_LIMIT);
+      const y = bounded(Math.round(drag.oy + dy / u.zoom), -CANVAS_LIMIT, CANVAS_LIMIT);
+      if (drag.box.children) moveFrame(drag.box, x, y);
+      else Object.assign(drag.box, { x, y });
       draw();
     }
   };
@@ -193,16 +203,20 @@ export function mountCanvas(view, s, scene, u, callbacks) {
       if (op.box.group && dest && dest.id !== (node.teamIds[0] || s.id)) {
         const placed = absolute(op.box);
         node.teamIds = [dest.id, ...node.teamIds.filter((id) => id !== dest.id)];
-        node.position = { x: Math.round(placed.x - dest.x), y: Math.round(placed.y - dest.y) };
+        const base = absolute(dest);
+        node.position = { x: Math.round(placed.x - base.x), y: Math.round(placed.y - base.y) };
         callbacks.toast(node.name + " placed in " + dest.node.name + ".");
+      } else if (op.box.parent) {
+        // Freeze sibling offsets together when an older canvas first gets a local group position.
+        for (const sibling of op.box.parent.children) sibling.node.position = savedPosition(sibling);
       } else node.position = { x: op.box.x, y: op.box.y };
       callbacks.persist();
     }
   };
   view.onpointercancel = () => {
     if (drag?.mode === "node") {
-      drag.box.x = drag.ox;
-      drag.box.y = drag.oy;
+      if (drag.box.children) moveFrame(drag.box, drag.ox, drag.oy);
+      else Object.assign(drag.box, { x: drag.ox, y: drag.oy });
       draw();
     }
     drag = null;
@@ -240,10 +254,17 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     }
     if (!["new-person", "new-team"].includes(action)) return;
     callbacks.drop(action, frame?.node?.id || s.id, (node) => {
-      if (!node.teamIds) return { x: Math.round(p.x), y: Math.round(p.y) };
+      if (!node.teamIds) {
+        const parent = scene.byId.get(node.parentId);
+        if (!parent) return { x: Math.round(p.x), y: Math.round(p.y) };
+        if (parent.id !== frame?.id) return undefined;
+        const base = absolute(parent);
+        return { x: Math.round(p.x - base.x), y: Math.round(p.y - base.y), space: "parent" };
+      }
       const parent = scene.byId.get(node.teamIds[0] || s.id);
       if (!parent || (node.teamIds[0] || s.id) !== (frame?.id || s.id)) return undefined;
-      return { x: Math.round(p.x - parent.x - 71), y: Math.round(p.y - parent.y - 39) };
+      const base = absolute(parent);
+      return { x: Math.round(p.x - base.x - 71), y: Math.round(p.y - base.y - 39) };
     });
   }
   const dropSurface = (e) => e.target.closest(".viewport, .empty-canvas");

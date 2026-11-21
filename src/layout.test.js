@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { demo, teamFields, validateSociety } from "./model.js";
-import { absolute, buildScene, port, curve } from "./layout.js";
-import { wirePath } from "./wires.js";
+import { absolute, buildScene, port } from "./layout.js";
+import { wireObstacles, wireRoute, reserveRoute } from "./wire-routing.js";
 
 test("one character can be reached from two frames or a focused group", () => {
   const s = demo(),
@@ -31,18 +31,30 @@ test("moving a group carries its local tiles and their wire endpoints", () => {
   assert.throws(() => validateSociety(s));
 });
 
-test("a team of teams has visible subgroups and a directed parent link", () => {
+test("a team of teams encloses its subgroup in a focused view", () => {
   const s = demo();
   s.teams.push(teamFields("studio", "Studio"));
   s.teams[0].parentId = "studio";
   const frame = buildScene(s, "studio");
   assert.equal(frame.byId.get("studio").nested, 1);
   assert.equal(frame.byId.get("studio").count, 1);
-  assert.ok(frame.edges.some((e) => e.kind === "parent" && e.a.id === "studio" && e.b.id === "engineering"));
+  const studio = frame.byId.get("studio"),
+    engineering = frame.byId.get("engineering");
+  assert.equal(engineering.parent, studio);
+  assert.ok(engineering.x > 0 && engineering.y >= studio.childTop);
+  assert.ok(engineering.x + engineering.w < studio.w && engineering.y + engineering.h < studio.h);
+  assert.equal(frame.edges.filter((e) => e.kind === "parent").length, 0);
 });
 
 test("additional ties between the same two actors can be selected separately", () => {
   const scene = buildScene(demo());
   const edge = scene.edges.find((e) => e.rel?.id === "maya-ada");
-  assert.notEqual(wirePath(edge, curve(edge), new Map(), 0), wirePath(edge, curve(edge), new Map(), 1));
+  const obstacles = wireObstacles(scene),
+    used = [],
+    first = wireRoute(edge, obstacles);
+  reserveRoute(first, used);
+  const second = wireRoute(edge, obstacles, used, 1);
+  assert.notDeepEqual(first, second);
+  assert.deepEqual(first[0], second[0]);
+  assert.deepEqual(first.at(-1), second.at(-1));
 });

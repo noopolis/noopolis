@@ -1,69 +1,61 @@
 import { CANVAS_LIMIT, teamFields, teamSnapshot, useSnapshot, validateSociety } from "./model.js";
-import { bounds, buildScene } from "./layout.js";
-
-const gap = 96;
+import { absolute, bounds, buildScene, savedPosition } from "./layout.js";
 
 export function captureTemplate(s, node, templateId) {
-  const scene = buildScene(s);
-  let source = s,
+  let scene = buildScene(s),
+    source = s,
     root = node;
   if (node.id === s.id) {
     root = { ...teamFields(s.id, s.name, null, "gold"), groupType: "Organization", description: s.description };
     source = {
       ...s,
       id: "",
-      teams: [root, ...s.teams.map((t) => (t.parentId ? t : { ...t, parentId: root.id }))],
+      teams: [
+        root,
+        ...s.teams.map((t) => (t.parentId ? t : { ...t, parentId: root.id, position: absolute(scene.byId.get(t.id)) })),
+      ],
       people: s.people.map((p) => (p.teamIds.length ? p : { ...p, teamIds: [root.id] })),
     };
+    scene = buildScene(source);
   }
   const snapshot = teamSnapshot(source, root, templateId);
   snapshot.source = s.id + "/" + root.id;
-  const extent = bounds(scene);
-  const boxes = snapshot.teams.map((t) => scene.byId.get(t.id) || { x: extent.x, y: extent.y - 175 });
-  const left = Math.min(...boxes.map((v) => v.x)),
-    top = Math.min(...boxes.map((v) => v.y));
-  snapshot.teams.forEach((t, i) => {
-    t.position = { x: boxes[i].x - left, y: boxes[i].y - top };
-  });
+  for (const t of snapshot.teams) t.position = t.id === root.id ? { x: 0, y: 0 } : savedPosition(scene.byId.get(t.id));
   return snapshot;
-}
-
-function origin(scene, local, root, parent, at) {
-  if (at) return { x: at.x - root.x, y: at.y - root.y };
-  if (!scene.frames.length) return { x: -local.x, y: -local.y };
-  const used = bounds(scene),
-    group = scene.byId.get(parent);
-  if (group) {
-    const x = group.x + group.w + gap,
-      y = group.y;
-    const clear = scene.frames.every(
-      (f) => f.x + f.w + 12 <= x || x + local.w + 12 <= f.x || f.y + f.h + 12 <= y || y + local.h + 12 <= f.y,
-    );
-    if (clear) return { x: x - local.x, y: y - local.y };
-  }
-  const right = used.x + used.w + gap;
-  const left = used.x - gap - local.w;
-  const x = (right + local.w > CANVAS_LIMIT && left >= -CANVAS_LIMIT ? left : right) - local.x;
-  return { x, y: used.y - local.y };
 }
 
 export function placeTemplate(s, template, parent = null, point = null) {
   if (!template) throw new Error("Choose a preset from your library.");
   if (parent && !s.teams.some((t) => t.id === parent)) throw new Error("Choose a group in this society.");
+  if (point && ![point.x, point.y].every(Number.isFinite))
+    throw new Error("This preset cannot fit at that canvas position.");
   const layout = buildScene({ ...template, id: "" });
   const root = layout.byId.get(template.root);
   if (!root?.node) throw new Error("This preset is missing its root group.");
-  const offset = origin(buildScene(s), bounds(layout), root, parent, point);
-  for (const axis of ["x", "y"]) {
-    const values = layout.frames.map((f) => f[axis]);
-    const low = -CANVAS_LIMIT - Math.min(...values),
-      high = CANVAS_LIMIT - Math.max(...values);
-    if (low > high || !Number.isFinite(offset[axis])) throw new Error("This preset cannot fit at that canvas position.");
-    offset[axis] = Math.max(low, Math.min(high, offset[axis]));
+  const target = buildScene(s),
+    used = bounds(target),
+    gap = 96;
+  let position;
+  if (parent && point) {
+    const base = absolute(target.byId.get(parent));
+    position = { x: Math.round(point.x - base.x), y: Math.round(point.y - base.y), space: "parent" };
+  } else if (!parent) {
+    let x = target.frames.length ? used.x + used.w + gap : 0;
+    if (x + root.w > CANVAS_LIMIT) x = used.x - gap - root.w;
+    position = { x: point?.x ?? x, y: point?.y ?? (target.frames.length ? used.y : 0) };
+    const origin = absolute(root);
+    for (const axis of ["x", "y"]) {
+      const offsets = layout.frames.map((f) => absolute(f)[axis] - origin[axis]);
+      const low = -CANVAS_LIMIT - Math.min(...offsets),
+        high = CANVAS_LIMIT - Math.max(...offsets);
+      if (low > high) throw new Error("This preset cannot fit at that canvas position.");
+      position[axis] = Math.round(Math.max(low, Math.min(high, position[axis])));
+    }
   }
   const teams = template.teams.map((t) => {
-    const { x, y } = layout.byId.get(t.id);
-    return { ...t, position: { x: Math.round(x + offset.x), y: Math.round(y + offset.y) } };
+    const { position: oldPosition, ...team } = t;
+    const at = t.id === root.id ? position : savedPosition(layout.byId.get(t.id));
+    return at ? { ...team, position: at } : team;
   });
   const next = { ...s, teams: [...s.teams], people: [...s.people], relations: [...s.relations] };
   const id = useSnapshot(next, { ...template, teams }, parent);
