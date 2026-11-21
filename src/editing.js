@@ -1,4 +1,5 @@
 import { entity, kind, emptySociety, repairLeads, dropNode } from "./model.js";
+import { tripForm } from "./routine.js";
 import { societyForm, teamForm, personForm, relationForm, confirmChange } from "./forms.js";
 
 export function createEditing({ society, ui, getData, reset, render, persist, toast }) {
@@ -10,6 +11,11 @@ export function createEditing({ society, ui, getData, reset, render, persist, to
   }
   function saveNode(list, node, previous, relation = false) {
     const s = society();
+    if (previous) {
+      node = { ...previous, ...node };
+      if (node.teamIds && node.teamIds[0] !== previous.teamIds[0]) delete node.position;
+    }
+    if (!previous && !relation && ui.dropPosition) node.position = ui.dropPosition(node);
     if (previous) list[list.indexOf(previous)] = node;
     else list.push(node);
     repairLeads(s);
@@ -20,9 +26,7 @@ export function createEditing({ society, ui, getData, reset, render, persist, to
     } else {
       ui.selected = node.id;
       ui.tab = "about";
-      if (!previous && ui.page === "map") {
-        ui.focus = node.teamIds ? node.teamIds[0] || s.id : node.parentId || s.id;
-      }
+      if (!previous && !ui.dropPosition) ui.autoFit = true;
     }
     persist();
     toast(previous ? "Changes saved." : relation ? "Relationship created." : node.name + " added.");
@@ -69,7 +73,7 @@ export function createEditing({ society, ui, getData, reset, render, persist, to
         teamForm(
           s,
           t,
-          ui.focus === s.id ? null : ui.focus,
+          n && kind(s, n) === "team" ? n.id : ui.focus === s.id ? null : ui.focus,
           (v) => saveNode(s.teams, v, t),
           () => removeNode(t),
         );
@@ -95,6 +99,13 @@ export function createEditing({ society, ui, getData, reset, render, persist, to
         );
         break;
       }
+      case "new-trip":
+      case "edit-trip": {
+        const person = entity(s, ui.selected);
+        if (!person?.teamIds) return;
+        tripForm(person, action === "edit-trip" ? person.trips?.find((t) => t.id === id) : null, persist);
+        break;
+      }
       case "new-relation":
       case "edit-relation": {
         const r = action === "edit-relation" ? s.relations.find((v) => v.id === id) : null;
@@ -108,6 +119,7 @@ export function createEditing({ society, ui, getData, reset, render, persist, to
               s.relations = s.relations.filter((v) => v.id !== id);
               persist();
             }),
+          ui.connectTarget,
         );
         break;
       }

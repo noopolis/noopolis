@@ -1,4 +1,16 @@
-import { uid, entity, entities, children, descendants, COLORS, RELATIONS, validToolUrl } from "./model.js";
+import {
+  uid,
+  entity,
+  entities,
+  children,
+  descendants,
+  COLORS,
+  RELATIONS,
+  validToolUrl,
+  portraitOf,
+  traitsOf,
+} from "./model.js";
+import { portraitTile } from "./elements.js";
 import { esc as e, icon, drawIcons } from "./visuals.js";
 
 const field = (title, name, value = "", opts = {}) => {
@@ -64,21 +76,27 @@ export function teamForm(s, t, parent, onSave, remove) {
   const parents = [["", s.name], ...s.teams.filter((n) => !exclude.has(n.id)).map(option)];
   const reports = t ? children(s, t.id) : [];
   const body =
-    field("Team name", "name", t?.name, { required: true }) +
+    field("Group name", "name", t?.name, { required: true }) +
+    select(
+      "Group type",
+      "groupType",
+      ["Team", "Household", "Circle"].map((v) => [v, v]),
+      t?.groupType || "Team",
+    ) +
     field("Purpose", "description", t?.description, { area: true }) +
     select("Parent group", "parent", parents, (t ? t.parentId : parent) || "") +
     select(
-      "Team colour",
+      "Group colour",
       "color",
-      COLORS.map((v, i) => [v, ["Blueprint blue", "Clay red", "Field green", "Ochre"][i]]),
+      COLORS.map((v, i) => [v, ["Lavender", "Apricot", "Mint", "Gold"][i]]),
       t?.color || COLORS[s.teams.length % 4],
     ) +
     (reports.length ? select("Who leads?", "lead", [["", "Peer-led"], ...reports.map(option)], t?.leadId || "") : "") +
-    field("Team dynamics", "dynamics", t?.dynamics, { area: true, rows: 3 });
+    field("Group dynamics", "dynamics", t?.dynamics, { area: true, rows: 3 });
   modal(
-    t ? "Edit team" : "New team",
+    t ? "Edit group" : "New group",
     body,
-    t ? "Save team" : "Create team",
+    t ? "Save group" : "Create group",
     (f) => {
       const name = named(f),
         lead = value(f, "lead");
@@ -86,6 +104,7 @@ export function teamForm(s, t, parent, onSave, remove) {
         id: t?.id || uid(name),
         name,
         description: value(f, "description"),
+        groupType: value(f, "groupType"),
         parentId: value(f, "parent") || null,
         color: value(f, "color"),
         mode: lead ? "hierarchical" : "swarm",
@@ -108,6 +127,12 @@ export function personForm(s, p, parent, onSave, remove, bundles = []) {
   const body =
     field("Full name", "name", p?.name, { required: true }) +
     field("Role", "role", p?.role) +
+    `<fieldset class="portrait-picker"><legend>Portrait</legend>${Array.from({ length: 10 }, (_, i) => {
+      const index = i - 1,
+        title = i ? "Portrait " + i : "Initials";
+      return `<label title="${title}"><input type="radio" name="portrait" value="${index}" aria-label="${title}" ${index === (p ? portraitOf(p) : -1) ? "checked" : ""}>${portraitTile(index, p?.name || "Aa")}</label>`;
+    }).join("")}</fieldset>` +
+    field("Personality traits, separated by commas", "traits", p ? traitsOf(p).join(", ") : "") +
     (checks ? `<fieldset><legend>Groups</legend>${checks}</fieldset>` : "") +
     field("Storyline", "story", p?.story, { area: true }) +
     field("Current goal", "goal", p?.goal, { area: true }) +
@@ -132,6 +157,9 @@ export function personForm(s, p, parent, onSave, remove, bundles = []) {
             ids.add(name);
             return { name, url };
           });
+      const picked = f.getAll("teams"),
+        prior = p?.teamIds || [];
+      const teamIds = [...prior.filter((id) => picked.includes(id)), ...picked.filter((id) => !prior.includes(id))];
       const bundleName = value(f, "bundleName");
       if (bundleName && !tools.length) throw new Error("Add a tool before saving a bundle.");
       const name = named(f);
@@ -140,12 +168,21 @@ export function personForm(s, p, parent, onSave, remove, bundles = []) {
           id: p?.id || uid(name),
           name,
           role: value(f, "role"),
+          portrait: Number(f.get("portrait") ?? -1),
+          traits: [
+            ...new Set(
+              value(f, "traits")
+                .split(",")
+                .map((t) => t.trim())
+                .filter(Boolean),
+            ),
+          ],
           story: value(f, "story"),
           goal: value(f, "goal"),
           instructions: value(f, "instructions"),
           mnemeId: value(f, "mneme"),
           tools,
-          teamIds: f.getAll("teams"),
+          teamIds,
         },
         bundleName ? { name: bundleName, tools } : null,
       );
@@ -162,11 +199,11 @@ export function personForm(s, p, parent, onSave, remove, bundles = []) {
           .join("\n");
     };
 }
-export function relationForm(s, r, from, onSave, remove) {
+export function relationForm(s, r, from, onSave, remove, target) {
   const nodes = entities(s).filter((n) => n.id !== s.id);
   if (nodes.length < 2) throw new Error("Add two people or teams to create a relationship.");
   const origin = r?.from || nodes.find((n) => n.id === from)?.id || nodes[0].id,
-    to = r?.to || nodes.find((n) => n.id !== origin).id;
+    to = r?.to || nodes.find((n) => n.id === target && n.id !== origin)?.id || nodes.find((n) => n.id !== origin).id;
   const body =
     select("From", "from", nodes.map(option), origin) +
     `<label class="field"><span>Relationship</span><input aria-label="Relationship" name="type" list="relation-types" value="${e(r?.type || "Consults")}" required><datalist id="relation-types">${RELATIONS.map((v) => "<option>" + e(v) + "</option>").join("")}</datalist></label>` +

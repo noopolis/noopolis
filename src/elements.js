@@ -1,4 +1,4 @@
-import { tone, initials } from "./model.js";
+import { initials, portraitOf, tone } from "./model.js";
 import { esc as e, icon } from "./visuals.js";
 
 export function btn(action, label, symbol, cls = "", id = "", only = false) {
@@ -6,4 +6,15 @@ export function btn(action, label, symbol, cls = "", id = "", only = false) {
 }
 export const count = (n, one, many = one + "s") => n + " " + (n === 1 ? one : many);
 export const kicker = (str) => `<div class="kicker">${e(str)}</div>`;
-export const avatar = (s, p) => `<span class="avatar ${tone(s, p)}">${e(initials(p.name))}</span>`;
+export function portraitTile(i, name) {
+  if (!Number.isInteger(i) || i < 0 || i > 8)
+    return `<span aria-hidden="true" class="portrait initials">${e(initials(name))}</span>`;
+  return `<span aria-hidden="true" class="portrait photo" style="--px:${(i % 3) * 50}%;--py:${Math.floor(i / 3) * 50}%"></span>`;
+}
+export const avatar = (s, p) => `<span class="avatar ${tone(s, p)}">${portraitTile(portraitOf(p), p.name)}</span>`;
+export const groupIcon = (t) =>
+  t.groupType === "Household"
+    ? "home"
+    : t.groupType === "Circle"
+      ? "people"
+      : { blue: "code", coral: "pen", green: "compass", gold: "layers" }[t.color] || "layers";
