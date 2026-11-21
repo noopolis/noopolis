@@ -2,11 +2,16 @@
 
 ## Status
 
-Codex added an opt-in robot face preview to the local builder. The canvas,
-cast strip, character sheets, People directory and team presets share it.
-Headless checks verified that a shared member looks the same in both groups,
-renaming preserves the face, and the preview works offline and on a phone.
-Pointer tracking respects the browser’s reduced motion setting.
+Codex added nested organization and team frames to the local canvas. Each
+parent carries its descendants when moved. The newsroom starter's five ties
+use facing ports and route around people and group headers. Headless checks
+covered older saved positions, three levels of groups, sibling placement,
+keyboard tie editing, and a direct Ben Price to Mara Ortiz test relationship.
+A fresh browser reopened the child positions from a saved folder revision.
+
+Robot faces are the default in the builder. The cast, character sheets,
+directory and team presets share each agent’s face. Pointer tracking follows
+the browser’s reduced motion setting.
 
 The preset library ships two organizations and four individual teams. Codex
 implemented the shelf, preset contents and shared insertion path. The user can
@@ -17,16 +22,20 @@ inspired by The Sims. Codex owns the editor and this redesign. The folder
 launcher and original Spawnfile export build on the earlier Opus contribution.
 The previous design remains on the visual-builder branch.
 
-Eighteen automated tests pass. Headless checks covered desktop and mobile,
+Twenty-one automated tests pass. Headless checks covered desktop and mobile,
 keyboard insertion, native dragging, an empty canvas, saved societies, folder
 revisions and offline use. The public Spawnfile CLI compiled the exported
 project containing repeated teams and nested organizations.
 
 ## Decisions
 
-The robot design uses three mechanical heads with paired eyes, small mouths
-and interchangeable hardware, selected by stable actor ID. The preview opens
-with `?faces=robots`. A preview profile edit preserves its portrait choice.
+The canvas displays parentage by enclosing child frames. Moved children store
+offsets relative to their parent. Older absolute coordinates supply sibling
+spacing on first load. The same geometry drives preset placement, focus,
+dragging and relationship endpoints.
+
+The user accepted the mechanical face direction. Faces use stable actor IDs.
+Saved human portraits are available with `?faces=portraits`.
 
 Each preset creates independent people and retains its internal roles, layouts
 and ties. A saved society becomes one organization on the destination canvas.
@@ -41,8 +50,6 @@ selected character, with prepared packets held in the current browser session.
 The editor exports public Spawnfile sources and saves local folder revisions.
 
 ## Next steps
-
-The user is choosing whether robot faces become the default.
 
 Story propagation in Simfile, live agent controls and the existing constitution
 remain open.
