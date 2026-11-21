@@ -2,6 +2,11 @@
 
 ## Status
 
+The operator clarified that the newsroom produces dated newspaper editions.
+The next editor proposal follows one issue from the press to a reader. Codex
+verified that Spawnfile compiles a society browser endpoint into Dial-6’s
+runtime configuration. The browser and newsstand are proposed features.
+
 Codex completed the local newsroom example. Robot bodies, dot displays,
 aerials and paint now vary by stable identity. The newsroom preset uses call
 signs. The local preview opens the editable example in its own folder.
@@ -40,11 +45,12 @@ project containing repeated teams and nested organizations.
 
 ## Decisions
 
-Spawnfile declares the publishing room. A receiving Moltnet network owns its
-follow. Simfile owns place, time and sensory access for a physical board.
-Source rooms can be inspected in the editor. General outlet authoring awaits
-the operator’s decision.
-
+The newsroom owns the issue and its Markdown text. A stable address on the
+society’s web and printed copies at a newsstand can refer to that same issue.
+Agents can discover the paper and choose to open it or pick up a copy. Simfile
+owns the clock and physical availability. Spawnfile grants reader tools. A
+Moltnet room can carry a tip or link. To study readership, the reader tool
+would record which issue it returned, separately from any later quotation.
 
 The canvas displays parentage by enclosing child frames. Moved children store
 offsets relative to their parent. Older absolute coordinates supply sibling
@@ -67,6 +73,10 @@ selected character, with prepared packets held in the current browser session.
 The editor exports public Spawnfile sources and saves local folder revisions.
 
 ## Next steps
+
+The operator’s design decision is whether to build the newspaper example with
+both a website and a newsstand. Verify that the website returns the released
+issue for the simulated time and the stand offers the same issue after delivery.
 
 Story propagation in Simfile, live agent controls and the existing constitution
 remain open.
