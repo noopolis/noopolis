@@ -22,11 +22,26 @@ function rowObstacles(actors) {
   }
   return index;
 }
+function stackedTrack(edge, lane) {
+  if (!edge.a.group || !edge.b.group || edge.kind) return null;
+  const start = absolute(edge.a),
+    end = absolute(edge.b);
+  const gap = Math.abs(start.y - end.y) - TILE.h;
+  if (Math.abs(start.x - end.x) > TILE.portrait / 2 || gap < 14) return null;
+  return (Math.min(start.y, end.y) + TILE.h + Math.max(start.y, end.y)) / 2 + Math.min(gap / 3, lane * 12);
+}
 export function wirePath(edge, base, index, lane) {
   const { a, b } = base;
   if (base.vertical) {
     const offset = (lane || 0) * 16;
     return simple({ ...base, c: { x: base.c.x + offset, y: base.c.y }, d: { x: base.d.x + offset, y: base.d.y } });
+  }
+  const trackY = stackedTrack(edge, lane);
+  if (trackY !== null) {
+    const dir = Math.sign(b.y - a.y),
+      out = a.x + 33 + lane * 10,
+      into = b.x - 33 - lane * 10;
+    return `M${xy(a)} Q${out} ${a.y},${out} ${a.y + dir * 14} V${trackY - dir * 9} Q${out} ${trackY},${out - 9} ${trackY} H${into + 9} Q${into} ${trackY},${into} ${trackY + dir * 9} V${b.y - dir * 14} Q${into} ${b.y},${xy(b)}`;
   }
   const sameRow = edge.a.group && edge.b.group && Math.abs(a.y - b.y) < 24;
   const blocked =
@@ -82,7 +97,9 @@ export function drawEdges(root, scene, u) {
         if (label) {
           const m = at(0.5);
           label.style.left = m.x + "px";
-          label.style.top = m.y + (base.vertical ? 0 : -12) + "px";
+          const stack = stackedTrack(edge, lane);
+          if (stack !== null) label.style.left = (base.a.x + base.b.x) / 2 + "px";
+          label.style.top = (stack ?? m.y + (base.vertical ? 0 : -12)) + "px";
           label.classList.toggle("active", edge.a.id === u.selected || edge.b.id === u.selected);
         }
       }

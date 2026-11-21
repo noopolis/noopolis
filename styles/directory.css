@@ -30,14 +30,12 @@
 .search-box:focus-within {
   outline: 2px solid var(--lime);
 }
-.people-grid,
-.library-grid {
+.people-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
   gap: 13px;
 }
-.directory-card,
-.template-card {
+.directory-card {
   border: 1px solid var(--line);
   border-radius: 11px;
   background: #24242b;
@@ -51,8 +49,7 @@
   align-items: flex-start;
   gap: 3px;
 }
-.directory-card:hover,
-.template-card:hover {
+.directory-card:hover {
   border-color: #575761;
 }
 .directory-card.is-selected {
@@ -64,8 +61,7 @@
   margin: 0 0 6px;
   border-radius: 6px;
 }
-.directory-card > b,
-.template-card h3 {
+.directory-card > b {
   font-size: 15px;
 }
 .directory-card > span:not(.avatar),
@@ -76,19 +72,4 @@
 .directory-card small {
   font-size: 10px;
   color: var(--faint);
-}
-.template-card > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 8px;
-}
-.template-card h3 {
-  margin-top: 8px;
-}
-.empty-state {
-  max-width: 350px;
-  padding: 40px 10px;
-  text-align: center;
-  margin: auto;
 }

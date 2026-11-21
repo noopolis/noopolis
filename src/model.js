@@ -1,4 +1,6 @@
 export const COLORS = ["blue", "coral", "green", "gold"];
+export const CANVAS_LIMIT = 100000;
+export const GROUP_TYPES = ["Team", "Organization", "Household", "Circle"];
 export const RELATIONS = ["Consults", "Mentors", "Reports to", "Trusts", "Works with", "Is family of"];
 export const STORAGE = "noopolis.societies.v1";
 export const FORMAT = "noopolis.design.v1";
@@ -246,7 +248,7 @@ export function dropNode(s, node) {
   repairLeads(s);
 }
 
-export function teamSnapshot(s, team) {
+export function teamSnapshot(s, team, id = uid("template")) {
   const ids = descendants(s, team.id);
   const teams = copy(s.teams.filter((t) => ids.has(t.id)));
   teams.find((t) => t.id === team.id).parentId = null;
@@ -260,7 +262,7 @@ export function teamSnapshot(s, team) {
   for (const t of teams) delete t.position;
   const inside = new Set([...ids, ...people.map((p) => p.id)]);
   return {
-    id: uid("template"),
+    id,
     source: s.id + "/" + team.id,
     root: team.id,
     name: team.name,
@@ -306,12 +308,13 @@ export function validateSociety(s) {
   if (ids.size !== nodes.length || nodes.some((n) => !n || !key(n.id) || !str(n.name) || !n.name.trim())) fail();
   for (const node of nodes) {
     const pos = node.position;
-    if (pos !== undefined && (!pos || ![pos.x, pos.y].every((v) => Number.isFinite(v) && Math.abs(v) <= 100000))) fail();
+    if (pos !== undefined && (!pos || ![pos.x, pos.y].every((v) => Number.isFinite(v) && Math.abs(v) <= CANVAS_LIMIT)))
+      fail();
   }
   const teamIds = new Set(s.teams.map((t) => t.id));
   for (const t of s.teams) {
     if (
-      (t.groupType !== undefined && !["Team", "Household", "Circle"].includes(t.groupType)) ||
+      (t.groupType !== undefined && !GROUP_TYPES.includes(t.groupType)) ||
       !COLORS.includes(t.color) ||
       !["swarm", "hierarchical"].includes(t.mode) ||
       !str(t.dynamics) ||

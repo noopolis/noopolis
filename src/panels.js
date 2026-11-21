@@ -6,8 +6,7 @@ import { btn, count, kicker, avatar, groupIcon, portraitTile } from "./elements.
 function item(s, n) {
   return `<button class="member-row" data-action="select" data-id="${e(n.id)}">${n.teamIds ? avatar(s, n) : `<i class="group-glyph ${tone(s, n)}">${icon(n === s ? "globe" : groupIcon(n))}</i>`}<span><b>${e(n.name)}</b><small>${e(n.role || n.groupType || (n === s ? "Society" : "Team"))}</small></span>${icon("right")}</button>`;
 }
-export function catalogue(s, data, u) {
-  const people = u.page === "people";
+export function peopleDirectory(s, u) {
   const roster = s.people.filter((p) => (p.name + " " + p.role).toLowerCase().includes(u.query.toLowerCase()));
   const cards = roster
     .map(
@@ -15,20 +14,8 @@ export function catalogue(s, data, u) {
         `<button class="directory-card ${p.id === u.selected ? "is-selected" : ""}" data-action="select" data-id="${e(p.id)}">${avatar(s, p)}<b>${e(p.name)}</b><span>${e(p.role || "Person")}</span><small>${e(p.teamIds.map((id) => entity(s, id)?.name).join(" · "))}</small></button>`,
     )
     .join("");
-  const library = data.favourites
-    .map(
-      (f) =>
-        `<article class="template-card"><i class="group-glyph ${f.teams.find((t) => t.id === f.root)?.color || "blue"}">${icon("layers")}</i><h3>${e(f.name)}</h3><p>${count(f.teams.length, "group")} · ${count(f.people.length, "person", "people")}</p><div>${btn("use-template", "Add copy", "plus", "button outline", f.id)}${btn("remove-template", "Remove favourite", "x", "", f.id, true)}</div></article>`,
-    )
-    .join("");
-  return `<section class="directory"><header><div><h1>${people ? "People" : "Team library"}</h1><p>${people ? count(s.people.length, "person", "people") + " in " + e(s.name) : count(data.favourites.length, "saved group")}</p></div>${people ? btn("new-person", "Add person", "plus", "button coral-action", s.id) : ""}</header>
-    ${
-      people
-        ? `<label class="search-box">${icon("search")}<input id="people-query" aria-label="Find a person or role" placeholder="Find a person or role" value="${e(u.query)}"></label><div class="people-grid">${cards || "<p>No matching people.</p>"}</div>`
-        : library
-          ? `<div class="library-grid">${library}</div>`
-          : `<div class="empty-state">${icon("library")}<h2>Keep a favourite team</h2><p>Open a group on the canvas and select its star to save the group and its relationships.</p>${btn("page", "Open canvas", "nodes", "button outline", "map")}</div>`
-    }</section>`;
+  return `<section class="directory"><header><div><h1>People</h1><p>${count(s.people.length, "person", "people")} in ${e(s.name)}</p></div>${btn("new-person", "Add person", "plus", "button coral-action", s.id)}</header>
+    <label class="search-box">${icon("search")}<input id="people-query" aria-label="Find a person or role" placeholder="Find a person or role" value="${e(u.query)}"></label><div class="people-grid">${cards || "<p>No matching people.</p>"}</div></section>`;
 }
 export function inspector(s, data, u) {
   const n = entity(s, u.selected) || s,
@@ -49,7 +36,14 @@ export function inspector(s, data, u) {
   ];
   const actions =
     (team
-      ? btn("favourite", saved ? "Update or remove favourite" : "Save favourite", "star", saved ? "starred" : "", n.id, true)
+      ? btn(
+          "favourite",
+          saved ? "Update or remove saved preset" : "Save group as preset",
+          "star",
+          saved ? "starred" : "",
+          n.id,
+          true,
+        )
       : "") + btn("close-inspector", "Close inspector", "x", "", "", true);
   const idx = person ? portraitOf(n) : -1;
   const group = team ? n : s.teams.find((t) => n.teamIds?.[0] === t.id);
