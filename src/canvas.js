@@ -1,6 +1,7 @@
 import { CANVAS_LIMIT, descendants } from "./model.js";
 import { absolute, bounds, moveFrame, savedPosition } from "./layout.js";
 import { drawEdges } from "./wires.js";
+import { wheelZoomStep } from "./zoom.js";
 
 const bounded = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 export function mountCanvas(view, s, scene, u, callbacks) {
@@ -64,7 +65,7 @@ export function mountCanvas(view, s, scene, u, callbacks) {
       cx = x ?? r.left + r.width / 2,
       cy = y ?? r.top + r.height / 2;
     const p = point(cx, cy);
-    u.zoom = bounded(Math.round((u.zoom + step) * 100) / 100, 0.15, 2.6);
+    u.zoom = bounded(u.zoom + step, 0.15, 2.6);
     camera.x = cx - r.left - p.x * u.zoom;
     camera.y = cy - r.top - p.y * u.zoom;
     u.autoFit = false;
@@ -225,7 +226,8 @@ export function mountCanvas(view, s, scene, u, callbacks) {
   };
   view.onwheel = (e) => {
     e.preventDefault();
-    zoom(e.deltaY < 0 ? 0.08 : -0.08, e.clientX, e.clientY);
+    const step = wheelZoomStep(u.zoom, e, view.clientHeight);
+    if (step) zoom(step, e.clientX, e.clientY);
   };
   view.onkeydown = (e) => {
     if (e.key === "Escape") {

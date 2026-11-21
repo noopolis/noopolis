@@ -1,5 +1,6 @@
 import { entities, kind, tone } from "./model.js";
 import { palettes } from "./visuals.js";
+import { wheelZoomStep } from "./zoom.js";
 
 export function orbit(canvas, s, u, select, zoomBy) {
   const ctx = canvas.getContext("2d"),
@@ -239,7 +240,8 @@ export function orbit(canvas, s, u, select, zoomBy) {
   };
   canvas.onwheel = (e) => {
     e.preventDefault();
-    zoomBy(e.deltaY < 0 ? 0.1 : -0.1);
+    const step = wheelZoomStep(u.zoom, e, canvas.clientHeight);
+    if (step) zoomBy(step);
   };
   canvas.onkeydown = (e) => {
     const rotations = { ArrowLeft: [-0.14, 0], ArrowRight: [0.14, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] };
