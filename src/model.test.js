@@ -37,3 +37,17 @@ test("incomplete projects remain editable drafts, and cycles fail validation", (
   s.teams[0].parentId = s.teams[0].id;
   assert.throws(() => validateSociety(s));
 });
+
+test("legacy designs load and an edited daily trip survives a design round trip", () => {
+  const s = demo(),
+    maya = s.people[0],
+    trip = maya.trips[0];
+  delete maya.traits;
+  delete maya.portrait;
+  delete maya.trips;
+  assert.doesNotThrow(() => validateSociety(s));
+  maya.trips = [{ ...trip, departure: "23:30", minutes: 90 }];
+  assert.deepEqual(validateSociety(JSON.parse(JSON.stringify(s))).people[0].trips, maya.trips);
+  maya.trips[0].departure = "24:13";
+  assert.throws(() => validateSociety(s));
+});
