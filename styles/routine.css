@@ -1,0 +1,55 @@
+.trip-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 5px;
+  width: 100%;
+  padding: 12px;
+  margin: 9px 0 0;
+  background: #292a2d;
+  border: 1px solid #414447;
+  border-radius: 8px;
+}
+.trip-row:hover {
+  border-color: #717a70;
+}
+.trip-times {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--lime);
+  font: 11px var(--mono);
+}
+.trip-times i {
+  width: 26px;
+  height: 1px;
+  background: #76856c;
+}
+.trip-row b {
+  font-size: 15px;
+}
+.trip-row b i {
+  font-style: normal;
+  color: var(--faint);
+}
+.trip-row small,
+.trip-media {
+  font-size: 11px;
+  color: var(--muted);
+}
+.trip-media {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+}
+.trip-media .icon {
+  width: 12px;
+  height: 12px;
+}
+.trip-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}

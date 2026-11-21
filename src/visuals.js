@@ -5,6 +5,16 @@ export const palettes = {
   gold: { ink: "#8e6a27", deep: "#735322", light: "#f6e9c6", mid: "#d3ba79", face: "#e8d49d" },
 };
 const paths = {
+  pointer: "M5 3L19 13L12 14L9 21Z",
+  hand: "M5 12V8A1.6 1.6 0 0 1 8 8V11V5A1.6 1.6 0 0 1 11.2 5V10V4A1.6 1.6 0 0 1 14.4 4V10V6A1.6 1.6 0 0 1 17.6 6V12L19 10Q22 8 21 12L18 18Q17 21 13 21H11Q8 21 6.5 18L3 13Q2 10 5 12Z",
+  code: "M8 7L3 12L8 17M16 7L21 12L16 17M14 4L10 20",
+  pen: "M4 20L6 13L16 3L21 8L11 18ZM6 13L11 18M14 5L19 10",
+  compass: "M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM15.5 8.5L13 13L8.5 15.5L11 11Z",
+  target: "M21 12A9 9 0 1 1 12 3M17 12A5 5 0 1 1 12 7M12 12L20 4M17 4H20V7",
+  diamond: "M12 2L19 12L12 22L5 12ZM12 2V22M5 12H19",
+  nodes: "M3 8H9V14H3ZM15 3H21V9H15ZM15 15H21V21H15ZM9 11C12 11 12 6 15 6M9 11C12 11 12 18 15 18",
+  book: "M3 4Q8 3 12 6Q16 3 21 4V19Q16 18 12 21Q8 18 3 19ZM12 6V21",
+  home: "M2 11L12 3L22 11M5 9V21H19V9M10 21V14H14V21",
   map: "M12 7V11M5 15V11H19V15M9 3H15V7H9ZM2 15H8V20H2ZM16 15H22V20H16Z",
   people:
     "M15.5 20H3V18A5 5 0 0 1 8 13H10.5A5 5 0 0 1 15.5 18ZM12.4 7A3.3 3.3 0 1 1 5.8 7A3.3 3.3 0 1 1 12.4 7ZM16 5A3 3 0 0 1 16 11M17 14A5 5 0 0 1 21 19",
@@ -49,7 +59,6 @@ export const esc = (value) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
 export const icon = (name) => '<canvas class="icon" data-icon="' + name + '" aria-hidden="true"></canvas>';
-export const emblem = (color) => '<canvas class="emblem" data-emblem="' + color + '" aria-hidden="true"></canvas>';
 export const brand = '<span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>';
 export function drawIcons(root = document) {
   for (const c of root.querySelectorAll("[data-icon]")) {
@@ -63,125 +72,5 @@ export function drawIcons(root = document) {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     if (paths[c.dataset.icon]) ctx.stroke(new Path2D(paths[c.dataset.icon]));
-  }
-  for (const canvas of root.querySelectorAll("[data-emblem]")) drawEmblem(canvas);
-}
-
-function drawEmblem(canvas) {
-  const p = palettes[canvas.dataset.emblem] || palettes.blue;
-  canvas.width = 560;
-  canvas.height = 200;
-  const c = canvas.getContext("2d");
-  c.scale(2, 2);
-  c.fillStyle = p.light;
-  c.fillRect(0, 0, 280, 100);
-  const line = (points, stroke = p.ink, w = 1) => {
-    c.strokeStyle = stroke;
-    c.lineWidth = w;
-    c.beginPath();
-    points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-    c.stroke();
-  };
-  const poly = (points, fill) => {
-    c.beginPath();
-    points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-    c.closePath();
-    c.fillStyle = fill;
-    c.fill();
-    c.strokeStyle = p.deep;
-    c.lineWidth = 1;
-    c.stroke();
-  };
-  const iso = (x, y, z) => [140 + (x - y) * 0.97, 68 + (x + y) * 0.38 - z];
-  c.globalAlpha = 0.16;
-  for (let n = -150; n <= 150; n += 12) {
-    line([iso(n, -150, 0), iso(n, 150, 0)], p.ink, 0.55);
-    line([iso(-150, n, 0), iso(150, n, 0)], p.ink, 0.55);
-  }
-  c.globalAlpha = 1;
-  const box = (x, y, w, d, h, z = 0) => {
-    const a = iso(x, y, z + h),
-      b = iso(x + w, y, z + h),
-      e = iso(x, y + d, z + h),
-      f = iso(x + w, y + d, z + h);
-    poly([e, f, iso(x + w, y + d, z), iso(x, y + d, z)], p.face);
-    poly([b, f, iso(x + w, y + d, z), iso(x + w, y, z)], p.mid);
-    for (let i = 3; i < w; i += 4) line([iso(x + i, y + d, z + h), iso(x + i, y + d, z)], p.ink, 0.58);
-    for (let i = 3; i < d; i += 4) line([iso(x + w, y + i, z + h), iso(x + w, y + i, z)], p.ink, 0.55);
-    poly([a, b, f, e], p.light);
-  };
-  if (canvas.dataset.emblem === "coral") {
-    const arch = (dx, dy, fill) => {
-      c.beginPath();
-      c.moveTo(101 + dx, 78 + dy);
-      c.lineTo(101 + dx, 55 + dy);
-      c.bezierCurveTo(101 + dx, 12 + dy, 156 + dx, 12 + dy, 156 + dx, 55 + dy);
-      c.lineTo(156 + dx, 78 + dy);
-      c.lineTo(141 + dx, 78 + dy);
-      c.lineTo(141 + dx, 55 + dy);
-      c.bezierCurveTo(141 + dx, 32 + dy, 116 + dx, 32 + dy, 116 + dx, 55 + dy);
-      c.lineTo(116 + dx, 78 + dy);
-      c.closePath();
-      c.fillStyle = fill;
-      c.fill();
-      c.strokeStyle = p.deep;
-      c.lineWidth = 0.9;
-      c.stroke();
-    };
-    for (let i = 20; i >= 0; i -= 2) arch(i, -i * 0.45, i % 4 ? p.mid : p.face);
-    for (let k = 0; k < 4; k++) {
-      c.beginPath();
-      c.moveTo(104 + k * 2, 76);
-      c.lineTo(104 + k * 2, 55);
-      c.bezierCurveTo(104 + k * 2, 17 + k * 2, 153 - k * 2, 17 + k * 2, 153 - k * 2, 55);
-      c.lineTo(153 - k * 2, 76);
-      c.strokeStyle = p.ink;
-      c.lineWidth = 0.55;
-      c.stroke();
-    }
-  } else if (canvas.dataset.emblem === "green") {
-    box(-27, -27, 54, 54, 6);
-    const ring = (r, z, a) => iso(r * Math.cos(a), r * Math.sin(a), z);
-    for (let j = 0; j < 6; j++) {
-      const a0 = (j * Math.PI) / 12,
-        a1 = ((j + 1) * Math.PI) / 12;
-      for (let i = 0; i < 18; i++) {
-        const b0 = (i * 2 * Math.PI) / 18,
-          b1 = ((i + 1) * 2 * Math.PI) / 18;
-        const pt = (a, b) => ring(33 * Math.cos(a), 6 + 44 * Math.sin(a), b);
-        if (Math.cos(b0) + Math.sin(b0) < -0.2) continue;
-        poly([pt(a0, b0), pt(a0, b1), pt(a1, b1), pt(a1, b0)], i % 2 ? p.face : p.light);
-      }
-    }
-    line([iso(0, 0, 49), iso(0, 0, 60)], p.deep, 1.4);
-  } else {
-    box(-33, -22, 57, 42, 5);
-    box(-28, -18, 19, 33, 19, 5);
-    box(-9, -18, 17, 33, 32, 5);
-    box(8, -18, 13, 33, 46, 5);
-    box(-30, 22, 29, 9, 7);
-    box(-30, 31, 29, 6, 4);
-  }
-  c.globalAlpha = 0.58;
-  for (const [x, y] of [
-    [15, 14],
-    [265, 86],
-  ]) {
-    line(
-      [
-        [x - 3, y],
-        [x + 3, y],
-      ],
-      p.ink,
-      0.7,
-    );
-    line(
-      [
-        [x, y - 3],
-        [x, y + 3],
-      ],
-      p.ink,
-      0.7,
-    );
   }
 }

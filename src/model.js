@@ -23,8 +23,22 @@ export function teamFields(id, name, parentId = null, color = "blue") {
   return { id, name, parentId, color, description: "", mode: "swarm", leadId: null, dynamics: "" };
 }
 
+const originalCast = [
+  ["maya", "Maya Reyes", "Resourceful", "Community-minded"],
+  ["leo", "Leo Hart", "Inventive", "Methodical"],
+  ["inez", "Inez Park", "Observant", "Patient"],
+  ["noah", "Noah Gray", "Creative", "Collaborative"],
+  ["ada", "Ada Quinn", "Curious", "Independent"],
+  ["eli", "Eli Moss", "Playful", "Practical"],
+  ["imani", "Imani Cole", "Attentive", "Persistent"],
+];
+const castIndex = (p) => originalCast.findIndex(([id, name]) => id === p.id && name === p.name);
+export const portraitOf = (p) => (Number.isInteger(p.portrait) ? p.portrait : castIndex(p));
+export const traitsOf = (p) => p.traits ?? originalCast[castIndex(p)]?.slice(2) ?? [];
+
 function member(id, name, role, teamIds, story, goal) {
-  return { id, name, role, teamIds, story, goal, instructions: "", tools: [], mnemeId: "" };
+  const person = { id, name, role, teamIds, story, goal, instructions: "", tools: [], mnemeId: "" };
+  return { ...person, portrait: portraitOf(person), traits: traitsOf(person) };
 }
 
 export function demo() {
@@ -127,7 +141,45 @@ export function demo() {
       { id: "inez-noah", from: "inez", to: "noah", type: "Mentors", note: "They pair on small releases every Friday." },
     ],
   };
+  society.people[0].trips = [
+    {
+      id: "evening-bus",
+      from: "Studio",
+      to: "Home",
+      departure: "18:00",
+      minutes: 120,
+      mode: "Bus",
+      channels: ["Transit ads", "Social feed"],
+    },
+  ];
   return society;
+}
+
+export function prepareExample(s) {
+  if (s.id !== "common-ground" || s.name !== "Common Ground") return;
+  const sample = demo();
+  for (const p of s.people) {
+    const match = sample.people.find((v) => v.id === p.id && v.name === p.name && v.story === p.story);
+    if (!match) continue;
+    p.portrait ??= match.portrait;
+    p.traits ??= match.traits;
+    if (match.trips) p.trips ??= match.trips;
+  }
+}
+
+export function validTrip(v) {
+  return (
+    !!v &&
+    typeof v.id === "string" &&
+    /^[a-z0-9][a-z0-9-]{0,63}$/.test(v.id) &&
+    [v.from, v.to, v.mode].every((t) => typeof t === "string" && t.trim()) &&
+    /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.departure) &&
+    Number.isInteger(v.minutes) &&
+    v.minutes > 0 &&
+    v.minutes <= 1440 &&
+    Array.isArray(v.channels) &&
+    v.channels.every((t) => typeof t === "string")
+  );
 }
 
 export function entities(s) {
@@ -155,7 +207,7 @@ export function descendants(s, id) {
   return found;
 }
 export function personColor(s, p) {
-  return s.teams.find((t) => p.teamIds.includes(t.id))?.color || "gold";
+  return s.teams.find((t) => p.teamIds[0] === t.id)?.color || "gold";
 }
 export function tone(s, n) {
   return n.color || (n.teamIds ? personColor(s, n) : "ink");
@@ -199,7 +251,13 @@ export function teamSnapshot(s, team) {
   const teams = copy(s.teams.filter((t) => ids.has(t.id)));
   teams.find((t) => t.id === team.id).parentId = null;
   const people = copy(s.people.filter((p) => p.teamIds.some((id) => ids.has(id))));
-  for (const p of people) p.teamIds = p.teamIds.filter((id) => ids.has(id));
+  for (const p of people) {
+    if (!ids.has(p.teamIds[0])) delete p.position;
+    p.teamIds = p.teamIds.filter((id) => ids.has(id));
+    p.portrait = portraitOf(p);
+    p.traits = traitsOf(p);
+  }
+  for (const t of teams) delete t.position;
   const inside = new Set([...ids, ...people.map((p) => p.id)]);
   return {
     id: uid("template"),
@@ -246,9 +304,14 @@ export function validateSociety(s) {
   const nodes = entities(s);
   const ids = new Set(nodes.map((n) => n?.id));
   if (ids.size !== nodes.length || nodes.some((n) => !n || !key(n.id) || !str(n.name) || !n.name.trim())) fail();
+  for (const node of nodes) {
+    const pos = node.position;
+    if (pos !== undefined && (!pos || ![pos.x, pos.y].every((v) => Number.isFinite(v) && Math.abs(v) <= 100000))) fail();
+  }
   const teamIds = new Set(s.teams.map((t) => t.id));
   for (const t of s.teams) {
     if (
+      (t.groupType !== undefined && !["Team", "Household", "Circle"].includes(t.groupType)) ||
       !COLORS.includes(t.color) ||
       !["swarm", "hierarchical"].includes(t.mode) ||
       !str(t.dynamics) ||
@@ -266,6 +329,10 @@ export function validateSociety(s) {
   }
   for (const p of s.people) {
     if (
+      (p.trips !== undefined &&
+        (!list(p.trips) || !p.trips.every(validTrip) || new Set(p.trips.map((t) => t.id)).size !== p.trips.length)) ||
+      (p.portrait !== undefined && (!Number.isInteger(p.portrait) || p.portrait < -1 || p.portrait > 8)) ||
+      (p.traits !== undefined && (!list(p.traits) || p.traits.some((t) => !str(t)))) ||
       !list(p.teamIds) ||
       p.teamIds.some((id) => !teamIds.has(id)) ||
       new Set(p.teamIds).size !== p.teamIds.length ||

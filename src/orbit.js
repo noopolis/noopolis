@@ -72,8 +72,8 @@ export function orbit(canvas, s, u, select, zoomBy) {
     };
     const platform = -64 - (maxDepth - 1) * 41;
     for (let i = -150; i <= 150; i += 20) {
-      line(project({ x: i, y: platform, z: -150 }), project({ x: i, y: platform, z: 150 }), "#a8bba74d", 0.85);
-      line(project({ x: -150, y: platform, z: i }), project({ x: 150, y: platform, z: i }), "#a8bba74d", 0.85);
+      line(project({ x: i, y: platform, z: -150 }), project({ x: i, y: platform, z: 150 }), "#70727d45", 0.85);
+      line(project({ x: -150, y: platform, z: i }), project({ x: 150, y: platform, z: i }), "#70727d45", 0.85);
     }
     for (const edge of [...edges, ...s.relations]) {
       const a = pos.get(edge.from),
@@ -83,7 +83,7 @@ export function orbit(canvas, s, u, select, zoomBy) {
       line(
         a,
         b,
-        edge.type ? (hot ? "#975977" : "#b78fa5") : hot ? "#516e54" : "#9bad99",
+        edge.type ? (hot ? "#bba0f4" : "#a58abc") : hot ? "#c9ef9a" : "#789288",
         hot ? 2.1 : 1.1,
         edge.type ? [4, 4] : [],
       );
@@ -92,7 +92,7 @@ export function orbit(canvas, s, u, select, zoomBy) {
           x = a.x + (b.x - a.x) * 0.68,
           y = a.y + (b.y - a.y) * 0.68;
         for (const dir of [-1, 1])
-          line({ x, y }, { x: x - 6 * Math.cos(angle + dir * 0.5), y: y - 6 * Math.sin(angle + dir * 0.5) }, "#93627d", 1.3);
+          line({ x, y }, { x: x - 6 * Math.cos(angle + dir * 0.5), y: y - 6 * Math.sin(angle + dir * 0.5) }, "#c19dee", 1.3);
       }
     }
     hits = [];
@@ -112,14 +112,14 @@ export function orbit(canvas, s, u, select, zoomBy) {
       if (active) {
         ctx.beginPath();
         ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2);
-        ctx.strokeStyle = color.ink;
+        ctx.strokeStyle = color.light;
         ctx.lineWidth = 1;
         ctx.stroke();
       }
       if (type === "person") {
         ctx.beginPath();
         ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = color.ink;
+        ctx.fillStyle = color.light;
         ctx.fill();
       } else {
         const poly = (pts, fill) => {
@@ -194,9 +194,9 @@ export function orbit(canvas, s, u, select, zoomBy) {
       const box = chosen || boxes[0];
       occupied.push(box);
       node.label = box;
-      ctx.fillStyle = node.type === "society" ? "#2a4134" : "#f7faf0ec";
+      ctx.fillStyle = node.type === "society" ? "#395342" : "#212329ec";
       ctx.fillRect(...box);
-      ctx.fillStyle = node.type === "society" ? "#f8faec" : "#293e32";
+      ctx.fillStyle = node.type === "society" ? "#e2f9b2" : "#f4f2f7";
       ctx.fillText(node.name, box[0] + 4, box[1] + font);
     }
   }

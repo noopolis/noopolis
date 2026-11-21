@@ -1,9 +1,12 @@
+import { libraryAction } from "./library.js";
 import { createEditing } from "./editing.js";
-import { demo, uid, readWorkspace, STORAGE, entity, kind, emptySociety, teamSnapshot, useSnapshot } from "./model.js";
-import { workspace, drawWires } from "./views.js";
+import { demo, prepareExample, uid, readWorkspace, STORAGE, entity, kind, emptySociety } from "./model.js";
+import { workspace } from "./views.js";
+import { buildScene } from "./layout.js";
+import { mountCanvas } from "./canvas.js";
 import { drawIcons } from "./visuals.js";
 import { orbit } from "./orbit.js";
-import { modal, templateForm, confirmChange } from "./forms.js";
+import { modal, confirmChange } from "./forms.js";
 import { download, pickFile, openDesign, readMemory, folderRead, folderWrite, readFolderDraft, draftKey } from "./io.js";
 
 let data,
@@ -32,8 +35,14 @@ const ui = {
   societyId: "",
   dirty: false,
   autoFit: true,
+  camera: { x: 0, y: 0 },
+  tool: "select",
+  inspectorOpen: true,
+  mobileInspector: false,
+  pendingPort: null,
 };
 let redraw = () => {},
+  graph,
   observer,
   frame,
   toastTimer,
@@ -49,10 +58,11 @@ function toast(message) {
   toastTimer = setTimeout(() => el.classList.remove("show"), 4400);
 }
 function reset(s) {
+  prepareExample(s);
   Object.assign(ui, {
     societyId: s.id,
     focus: s.id,
-    selected: s.teams[0]?.id || s.people[0]?.id || s.id,
+    selected: s.people[0]?.id || s.teams[0]?.id || s.id,
     tab: "about",
     page: "map",
     menu: false,
@@ -60,6 +70,11 @@ function reset(s) {
     navOpen: false,
     autoFit: true,
     zoom: 1,
+    view: "map",
+    inspectorOpen: true,
+    mobileInspector: false,
+    pendingPort: null,
+    camera: { x: 0, y: 0 },
   });
 }
 function render() {
@@ -68,37 +83,53 @@ function render() {
   ui.societyId = s.id;
   if (!entity(s, ui.focus) || kind(s, entity(s, ui.focus)) === "person") ui.focus = s.id;
   if (!entity(s, ui.selected)) ui.selected = ui.focus;
-  if (ui.tab === "memory" && kind(s, entity(s, ui.selected)) !== "person") ui.tab = "about";
+  if (["memory", "routine"].includes(ui.tab) && kind(s, entity(s, ui.selected)) !== "person") ui.tab = "about";
   const focused = document.activeElement?.closest("button[data-action]"),
     previous = focused && [focused.dataset.action, focused.dataset.id];
-  const scroll = app.querySelector(".map-scroll"),
-    scrollPos = scroll ? [scroll.scrollLeft, scroll.scrollTop] : null;
+  const scrollTop = app.querySelector(".inspect-scroll")?.scrollTop || 0;
+  const prior = app.querySelector("#inspector")?.dataset;
   observer?.disconnect();
   cancelAnimationFrame(frame);
-  app.innerHTML = workspace(data, s, ui);
+  const scene = ui.page === "map" && ui.view === "map" ? buildScene(s, ui.focus) : null;
+  app.innerHTML = workspace(data, s, ui, scene);
+  const sheet = app.querySelector("#inspector");
+  if (sheet) {
+    sheet.dataset.entity = ui.selected;
+    sheet.dataset.tab = ui.tab;
+    if (ui.selected === prior?.entity && ui.tab === prior?.tab) sheet.querySelector(".inspect-scroll").scrollTop = scrollTop;
+  }
   drawIcons(app);
-  const c = app.querySelector("#orbit");
-  redraw = c ? orbit(c, s, ui, (id) => select(id, true), changeZoom) : () => drawWires(s);
+  const c = app.querySelector("#orbit"),
+    view = app.querySelector(".viewport");
+  graph = view
+    ? mountCanvas(view, s, scene, ui, {
+        persist,
+        toast,
+        connect: (from, to) => action("new-relation", from, { target: to }).catch((e) => toast(e.message)),
+        drop: (type, parent, position) => action(type, parent, { position }).catch((e) => toast(e.message)),
+      })
+    : null;
+  redraw = c ? orbit(c, s, ui, (id) => select(id, true), changeZoom) : graph?.draw || (() => {});
   const panel = app.querySelector(".map-stage");
   if (panel) {
+    let width = panel.clientWidth,
+      height = panel.clientHeight;
     observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(redraw);
+      frame = requestAnimationFrame(() => {
+        if (graph && (width !== panel.clientWidth || height !== panel.clientHeight)) graph.fit(true);
+        else redraw();
+        width = panel.clientWidth;
+        height = panel.clientHeight;
+      });
     });
     observer.observe(panel);
   }
-  if (scrollPos) app.querySelector(".map-scroll")?.scrollTo(...scrollPos);
   if (previous)
     Array.from(app.querySelectorAll("button[data-action]"))
       .find((b) => b.dataset.action === previous[0] && b.dataset.id === previous[1])
       ?.focus({ preventScroll: true });
-  const tree = app.querySelector(".tree"),
-    sc = app.querySelector(".map-scroll");
-  if (ui.autoFit && tree && sc && matchMedia("(max-width:760px)").matches) {
-    ui.autoFit = false;
-    ui.zoom = Math.min(1, Math.max(0.7, (sc.clientWidth - 3) / tree.offsetWidth));
-    changeZoom(0);
-  } else redraw();
+  redraw();
 }
 function persist(markDirty = true) {
   if (markDirty && folderId === society().id) ui.dirty = true;
@@ -117,30 +148,49 @@ function select(id, reveal = false) {
   ui.selected = id;
   ui.tab = "about";
   ui.menu = false;
+  ui.inspectorOpen = true;
+  ui.mobileInspector = reveal;
+  ui.pendingPort = null;
   render();
-  if (reveal && matchMedia("(max-width:760px)").matches)
-    app.querySelector("#inspector").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 function changeZoom(step) {
-  ui.zoom = Math.max(0.45, Math.min(2.5, Math.round((ui.zoom + step) * 100) / 100));
+  if (graph) {
+    graph.zoom(step);
+    return;
+  }
+  ui.zoom = Math.max(0.35, Math.min(2.5, Math.round((ui.zoom + step) * 100) / 100));
   const badge = app.querySelector("[data-zoom]");
   if (badge) badge.textContent = Math.round(ui.zoom * 100) + "%";
-  const tree = app.querySelector(".tree");
-  if (tree) tree.style.setProperty("--zoom", ui.zoom);
   redraw();
 }
 const edit = createEditing({ society, ui, getData: () => data, reset, render, persist, toast });
-async function action(name, id) {
+async function action(name, id, options = {}) {
   const s = society(),
     n = entity(s, id);
   if (/^(new|edit)-/.test(name)) {
+    ui.connectTarget = options.target;
+    ui.dropPosition = options.position;
+    ui.pendingPort = null;
+    ui.navOpen = false;
     ui.menu = false;
     render();
     edit(name, id);
     return;
   }
   switch (name) {
+    case "tool":
+      ui.tool = id;
+      ui.pendingPort = null;
+      render();
+      break;
+    case "close-inspector":
+      ui.inspectorOpen = false;
+      ui.mobileInspector = false;
+      ui.autoFit = true;
+      render();
+      break;
     case "nav":
+      ui.menu = false;
       ui.navOpen = !ui.navOpen;
       render();
       break;
@@ -157,6 +207,7 @@ async function action(name, id) {
       persist(false);
       break;
     case "add":
+      ui.navOpen = false;
       ui.menu = !ui.menu;
       render();
       break;
@@ -164,6 +215,8 @@ async function action(name, id) {
       select(id, true);
       break;
     case "focus":
+      ui.page = "map";
+      ui.view = "map";
       ui.focus = id;
       ui.zoom = 1;
       ui.autoFit = true;
@@ -173,6 +226,7 @@ async function action(name, id) {
       const f = entity(s, ui.focus);
       ui.focus = f?.parentId || s.id;
       ui.zoom = 1;
+      ui.autoFit = true;
       select(ui.focus);
       break;
     }
@@ -181,6 +235,7 @@ async function action(name, id) {
       render();
       break;
     case "view":
+      ui.pendingPort = null;
       ui.view = id;
       ui.zoom = 1;
       ui.autoFit = true;
@@ -193,69 +248,19 @@ async function action(name, id) {
       changeZoom(-0.15);
       break;
     case "fit": {
-      ui.yaw = -0.56;
-      ui.tilt = 0.28;
-      ui.zoom = 1;
-      changeZoom(0);
-      const tree = app.querySelector(".tree"),
-        sc = app.querySelector(".map-scroll");
-      if (tree && sc) {
-        ui.zoom = Math.min(1, (sc.clientWidth - 3) / tree.offsetWidth, (sc.clientHeight - 2) / tree.offsetHeight);
-        changeZoom(0);
-        sc.scrollTo(0, 0);
-      }
-      break;
-    }
-    case "favourite": {
-      const existing = data.favourites.find((f) => f.source === s.id + "/" + id);
-      if (existing)
-        modal(
-          "Saved team",
-          "<p>Replace the saved copy with this team’s current members and dynamics.</p>",
-          "Update favourite",
-          () => {
-            Object.assign(existing, teamSnapshot(s, n), { id: existing.id });
-            persist(false);
-            toast("Favourite updated.");
-          },
-          () => {
-            data.favourites = data.favourites.filter((f) => f !== existing);
-            dialog.close();
-            persist(false);
-            toast("Favourite removed.");
-          },
-        );
+      if (graph) graph.fit();
       else {
-        data.favourites.push(teamSnapshot(s, n));
-        persist(false);
-        toast(n.name + " saved to the team library.");
+        ui.yaw = -0.56;
+        ui.tilt = 0.28;
+        ui.zoom = 1;
+        changeZoom(0);
       }
       break;
     }
-    case "use-template": {
-      const f = data.favourites.find((v) => v.id === id);
-      templateForm(s, f, null, (parent) => {
-        const root = useSnapshot(s, f, parent);
-        ui.page = "map";
-        ui.view = "map";
-        ui.selected = root;
-        ui.focus = parent || s.id;
-        ui.tab = "about";
-        persist();
-      });
-      break;
-    }
+    case "favourite":
+    case "use-template":
     case "remove-template":
-      confirmChange(
-        "Remove favourite?",
-        "Teams already added to societies keep their members and settings.",
-        "Remove favourite",
-        () => {
-          data.favourites = data.favourites.filter((f) => f.id !== id);
-          persist(false);
-        },
-      );
-      break;
+      return libraryAction(name, id, { data, s, n, ui, persist, toast });
     case "export": {
       try {
         download(s);
@@ -322,8 +327,9 @@ async function action(name, id) {
 app.addEventListener("click", (event) => {
   const b = event.target.closest("button[data-action]");
   if (!b) {
-    if (ui.menu) {
+    if (ui.menu || ui.navOpen) {
       ui.menu = false;
+      ui.navOpen = false;
       render();
     }
     return;
@@ -341,7 +347,10 @@ app.addEventListener("input", (event) => {
   }
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && (ui.menu || ui.navOpen)) {
+  if (dialog.open) return;
+  if (event.key === "Escape") graph?.clear();
+  if (event.key === "Escape" && (ui.menu || ui.navOpen || ui.mobileInspector)) {
+    ui.mobileInspector = false;
     ui.menu = false;
     ui.navOpen = false;
     render();

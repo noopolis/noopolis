@@ -1,0 +1,94 @@
+.directory {
+  height: 100%;
+  overflow: auto;
+  padding: 0 24px 24px;
+}
+.directory > header {
+  padding: 23px 0;
+  margin-bottom: 19px;
+  border: 0;
+}
+.search-box {
+  border: 1px solid #44444d;
+  background: #25252b;
+  color: var(--muted);
+  border-radius: 7px;
+  padding: 9px 11px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 17px;
+  max-width: 450px;
+}
+.search-box input {
+  width: 100%;
+  border: none;
+  color: var(--ink);
+  background: none;
+  outline: 0;
+}
+.search-box:focus-within {
+  outline: 2px solid var(--lime);
+}
+.people-grid,
+.library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+  gap: 13px;
+}
+.directory-card,
+.template-card {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #24242b;
+  overflow: hidden;
+  padding: 11px;
+  text-align: left;
+}
+.directory-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+.directory-card:hover,
+.template-card:hover {
+  border-color: #575761;
+}
+.directory-card.is-selected {
+  border-color: #9fbd7e;
+}
+.directory-card > .avatar {
+  width: 100%;
+  max-width: 200px;
+  margin: 0 0 6px;
+  border-radius: 6px;
+}
+.directory-card > b,
+.template-card h3 {
+  font-size: 15px;
+}
+.directory-card > span:not(.avatar),
+.directory-card small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.directory-card small {
+  font-size: 10px;
+  color: var(--faint);
+}
+.template-card > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+.template-card h3 {
+  margin-top: 8px;
+}
+.empty-state {
+  max-width: 350px;
+  padding: 40px 10px;
+  text-align: center;
+  margin: auto;
+}

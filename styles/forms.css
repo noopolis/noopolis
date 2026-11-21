@@ -1,15 +1,15 @@
 dialog {
-  border: 1px solid #c4cfbc;
-  background: #fbfcf5;
-  border-radius: 14px;
+  border: 1px solid #51505a;
+  background: #26262d;
+  border-radius: 12px;
   color: var(--ink);
-  box-shadow: 0 20px 90px #18291d50;
+  box-shadow: 0 20px 90px #0008;
   padding: 0;
-  width: min(495px, calc(100% - 26px));
+  width: min(480px, calc(100% - 26px));
   max-height: min(88dvh, 850px);
 }
 dialog::backdrop {
-  background: #14261e72;
+  background: #101015a6;
   backdrop-filter: blur(3px);
 }
 dialog form {
@@ -22,15 +22,19 @@ dialog form {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 21px;
+  padding: 14px 18px;
   border-bottom: 1px solid var(--line);
 }
 .form-head h2 {
-  font: 400 34px/1 var(--serif);
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  font-weight: 620;
 }
 .form-body {
-  padding: 16px 21px;
+  padding: 16px 18px;
   overflow: auto;
+  scrollbar-width: thin;
 }
 .form-foot {
   border-bottom: 0;
@@ -41,50 +45,75 @@ dialog form {
 .field {
   display: grid;
   gap: 5px;
-  margin-bottom: 14px;
+  margin-bottom: 13px;
 }
 .field > span,
 fieldset legend,
 summary {
-  font-size: 13px;
-  font-weight: 650;
+  font-size: 12px;
+  font-weight: 620;
+  color: #dcd9e1;
 }
 .field input,
 .field select,
 .field textarea {
   width: 100%;
   color: var(--ink);
-  background: #fffef8;
-  border: 1px solid #bbc6b8;
-  border-radius: 6px;
+  background: #1d1d22;
+  border: 1px solid #484850;
+  border-radius: 5px;
   padding: 8px 9px;
   line-height: 1.35;
-  font-size: 15px;
+  font-size: 14px;
 }
 .field textarea {
   resize: vertical;
-  min-height: 62px;
+  min-height: 54px;
 }
 .form-body fieldset {
   border: 1px solid var(--line);
   border-radius: 7px;
-  padding: 10px;
+  padding: 8px;
   margin: 0 0 13px;
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 6px;
 }
 .form-body label.choice {
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: 13px;
-  background: #eaf0e4;
-  padding: 4px 7px;
-  border-radius: 5px;
+  gap: 4px;
+  font-size: 12px;
+  background: #34343d;
+  padding: 3px 6px;
+  border-radius: 4px;
 }
-.choice input {
-  accent-color: #4f7152;
+.choice input,
+.portrait-picker input {
+  accent-color: var(--lime);
+}
+.portrait-picker label {
+  position: relative;
+  border-radius: 5px;
+  padding: 2px;
+  cursor: pointer;
+}
+.portrait-picker label:has(input:checked) {
+  outline: 2px solid var(--lime);
+}
+.portrait-picker label:focus-within {
+  box-shadow: 0 0 0 4px #a5b2e3;
+}
+.portrait-picker .portrait {
+  width: 29px;
+  height: 29px;
+  border-radius: 4px;
+}
+.portrait-picker input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
 }
 .form-body details {
   border-top: 1px solid var(--line);
@@ -97,52 +126,38 @@ summary {
 .form-body details[open] summary {
   margin-bottom: 12px;
 }
-.form-error {
-  color: #a04131;
-  font-size: 14px;
-  min-height: 0;
+.form-error,
+.form-foot .danger {
+  color: #ffaf9f;
+  font-size: 13px;
 }
 .danger {
   margin-right: auto;
-  color: #9b473a;
-  font-size: 13px;
 }
 .form-note,
 .form-body > p {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.45;
-  margin: 0 0 13px;
+  margin: 0 0 12px;
 }
 .form-foot .danger .icon {
   width: 14px;
 }
-.options-row {
-  display: flex;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-.form-body .options-row button {
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-.form-body .options-row button:hover {
-  background: #f0f4e5;
-}
 #toast {
   position: fixed;
-  bottom: 20px;
+  bottom: 18px;
   left: 50%;
-  transform: translate(-50%, 10px);
+  transform: translate(-50%, 9px);
   opacity: 0;
   pointer-events: none;
-  background: #213b2d;
-  color: #fafdef;
-  border-radius: 8px;
-  box-shadow: 0 4px 22px #12281c30;
-  padding: 10px 16px;
-  font-size: 14px;
+  background: #383c33;
+  color: #f1f5e8;
+  border: 1px solid #5a6251;
+  border-radius: 7px;
+  box-shadow: 0 5px 28px #0005;
+  padding: 8px 13px;
+  font-size: 13px;
   max-width: min(520px, 92vw);
   transition:
     opacity 0.12s,

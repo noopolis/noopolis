@@ -1,0 +1,251 @@
+import { absolute, bounds } from "./layout.js";
+import { drawEdges } from "./wires.js";
+
+const bounded = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+export function mountCanvas(view, s, scene, u, callbacks) {
+  const world = view.querySelector(".world"),
+    stage = view.parentElement,
+    edges = drawEdges(world, scene, u);
+  const nodeEls = new Map(
+    [...world.querySelectorAll("[data-node], [data-frame]")].map((el) => [el.dataset.node || el.dataset.frame, el]),
+  );
+  const sharedEls = new Map([...world.querySelectorAll("[data-shared]")].map((el) => [el.dataset.shared, el]));
+  const camera = u.camera;
+  let drag = null,
+    suppress = false,
+    last = { x: 0, y: 0 },
+    pending = u.pendingPort;
+  function rect() {
+    return view.getBoundingClientRect();
+  }
+  function point(x, y) {
+    const r = rect();
+    return { x: (x - r.left - camera.x) / u.zoom, y: (y - r.top - camera.y) / u.zoom };
+  }
+  function groupAt(p) {
+    return [...scene.frames]
+      .reverse()
+      .find((v) => v.node && p.x >= v.x && p.x <= v.x + v.w && p.y >= v.y && p.y <= v.y + v.h);
+  }
+  function applyCamera() {
+    world.style.transform = `translate(${camera.x}px,${camera.y}px) scale(${u.zoom})`;
+    view.style.backgroundPosition = `${camera.x}px ${camera.y}px`;
+    const unit = Math.max(8, 20 * u.zoom);
+    view.style.backgroundSize = `${unit}px ${unit}px`;
+    stage.querySelector("[data-zoom]").textContent = Math.round(u.zoom * 100) + "%";
+  }
+  function fit(initial = false) {
+    const r = rect(),
+      b = bounds(scene),
+      compact = r.width < 530;
+    const slice = initial && compact && scene.frames.length ? scene.frames[0] : b;
+    const top = 64,
+      bottom = 54;
+    u.zoom = bounded(Math.min((r.width - (compact ? 22 : 48)) / slice.w, (r.height - top - bottom) / slice.h), 0.15, 1.16);
+    camera.x = Math.round((r.width - slice.w * u.zoom) / 2 - slice.x * u.zoom);
+    camera.y = Math.round(top + (r.height - top - bottom - slice.h * u.zoom) / 2 - slice.y * u.zoom);
+    u.autoFit = false;
+    applyCamera();
+  }
+  function zoom(step, x, y) {
+    const r = rect(),
+      cx = x ?? r.left + r.width / 2,
+      cy = y ?? r.top + r.height / 2;
+    const p = point(cx, cy);
+    u.zoom = bounded(Math.round((u.zoom + step) * 100) / 100, 0.15, 2.6);
+    camera.x = cx - r.left - p.x * u.zoom;
+    camera.y = cy - r.top - p.y * u.zoom;
+    u.autoFit = false;
+    applyCamera();
+  }
+  function draw() {
+    for (const node of [...scene.frames, ...scene.actors, ...scene.shared]) {
+      const el = node.shared ? sharedEls.get(node.group.id + "/" + node.id) : nodeEls.get(node.id);
+      const pos = absolute(node);
+      el.style.left = pos.x + "px";
+      el.style.top = pos.y + "px";
+    }
+    edges.draw();
+    if (u.autoFit) fit(true);
+    else applyCamera();
+  }
+  function clear() {
+    pending = null;
+    u.pendingPort = null;
+    view.classList.remove("connecting");
+    for (const el of view.querySelectorAll(".port.armed")) el.classList.remove("armed");
+    edges.draft(null);
+  }
+  function connect(origin, id) {
+    clear();
+    if (!id || origin.id === id || id === s.id) return;
+    callbacks.connect(origin.side === "out" ? origin.id : id, origin.side === "out" ? id : origin.id);
+  }
+  function arm(origin) {
+    clear();
+    pending = u.pendingPort = origin;
+    view.classList.add("connecting");
+    world.querySelector(`.port[data-id="${CSS.escape(origin.id)}"][data-port="${origin.side}"]`)?.classList.add("armed");
+    callbacks.toast("Choose the other person or group to connect.");
+  }
+  const under = (e) =>
+    document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-port], [data-drag], [data-shared], [data-frame]");
+  const targetId = (el) => el?.dataset.id || el?.dataset.drag || el?.dataset.frame;
+  view.addEventListener(
+    "click",
+    (e) => {
+      if (suppress) {
+        suppress = false;
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      const el = e.target.closest("[data-port]");
+      if (pending) {
+        e.stopPropagation();
+        e.preventDefault();
+        connect(pending, targetId(e.target.closest("[data-port], [data-drag], [data-shared], [data-frame]")));
+        return;
+      }
+      if (el) {
+        e.stopPropagation();
+        arm({ id: el.dataset.id, side: el.dataset.port });
+      }
+    },
+    true,
+  );
+  view.onpointerdown = (e) => {
+    if (e.button !== 0 && e.button !== 1) return;
+    suppress = false;
+    const portEl = e.target.closest("[data-port]"),
+      grip = e.target.closest("[data-drag]");
+    const box = grip && scene.byId.get(grip.dataset.drag);
+    if (pending || (e.target.closest("button") && !box && !portEl && e.button === 0)) return;
+    const mode = e.button === 1 ? "pan" : portEl ? "link" : u.tool === "pan" || !box ? "pan" : "node";
+    if (mode === "pan" && e.button === 1) e.preventDefault();
+    drag = {
+      x: e.clientX,
+      y: e.clientY,
+      cx: camera.x,
+      cy: camera.y,
+      box,
+      id: e.pointerId,
+      moved: false,
+      mode,
+      source: portEl ? { id: portEl.dataset.id, side: portEl.dataset.port } : null,
+      ox: box?.x || 0,
+      oy: box?.y || 0,
+    };
+  };
+  view.onpointermove = (e) => {
+    last = point(e.clientX, e.clientY);
+    if (pending) edges.draft(pending, last);
+    if (!drag) return;
+    if (!e.buttons) {
+      view.onpointercancel();
+      return;
+    }
+    const dx = e.clientX - drag.x,
+      dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      view.setPointerCapture(e.pointerId);
+      view.classList.add("dragging");
+    }
+    if (drag.mode === "pan") {
+      camera.x = drag.cx + dx;
+      camera.y = drag.cy + dy;
+      u.autoFit = false;
+      applyCamera();
+    }
+    if (drag.mode === "link") edges.draft(drag.source, last);
+    if (drag.mode === "node") {
+      drag.box.x = bounded(Math.round(drag.ox + dx / u.zoom), -100000, 100000);
+      drag.box.y = bounded(Math.round(drag.oy + dy / u.zoom), -100000, 100000);
+      draw();
+    }
+  };
+  view.onpointerup = (e) => {
+    const op = drag;
+    drag = null;
+    view.classList.remove("dragging");
+    if (!op?.moved) return;
+    suppress = true;
+    if (view.hasPointerCapture(e.pointerId)) view.releasePointerCapture(e.pointerId);
+    if (op.mode === "link") {
+      edges.draft(null);
+      connect(op.source, targetId(under(e)));
+    }
+    if (op.mode === "node" && op.box.node) {
+      const node = op.box.node,
+        dest = groupAt(point(e.clientX, e.clientY));
+      if (op.box.group && dest && dest.id !== (node.teamIds[0] || s.id)) {
+        const placed = absolute(op.box);
+        node.teamIds = [dest.id, ...node.teamIds.filter((id) => id !== dest.id)];
+        node.position = { x: Math.round(placed.x - dest.x), y: Math.round(placed.y - dest.y) };
+        callbacks.toast(node.name + " placed in " + dest.node.name + ".");
+      } else node.position = { x: op.box.x, y: op.box.y };
+      callbacks.persist();
+    }
+  };
+  view.onpointercancel = () => {
+    if (drag?.mode === "node") {
+      drag.box.x = drag.ox;
+      drag.box.y = drag.oy;
+      draw();
+    }
+    drag = null;
+    view.classList.remove("dragging");
+    edges.draft(null);
+  };
+  view.onwheel = (e) => {
+    e.preventDefault();
+    zoom(e.deltaY < 0 ? 0.08 : -0.08, e.clientX, e.clientY);
+  };
+  view.onkeydown = (e) => {
+    if (e.key === "Escape") {
+      clear();
+      return;
+    }
+    if (e.target !== view) return;
+    const key = e.key;
+    if (["+", "=", "-", "Home", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)) e.preventDefault();
+    if (key === "Home") fit();
+    else if (["+", "=", "-"].includes(key)) zoom(key === "-" ? -0.12 : 0.12);
+    else if (key.startsWith("Arrow")) {
+      camera.x += key === "ArrowLeft" ? 40 : key === "ArrowRight" ? -40 : 0;
+      camera.y += key === "ArrowUp" ? 40 : key === "ArrowDown" ? -40 : 0;
+      applyCamera();
+    }
+  };
+  function addDrop(e) {
+    e.preventDefault();
+    const action = e.dataTransfer.getData("application/x-noopolis");
+    if (!["new-person", "new-team"].includes(action)) return;
+    const p = point(e.clientX, e.clientY);
+    const frame = groupAt(p);
+    callbacks.drop(action, frame?.node?.id || s.id, (node) => {
+      if (!node.teamIds) return { x: Math.round(p.x), y: Math.round(p.y) };
+      const parent = scene.byId.get(node.teamIds[0] || s.id);
+      if (!parent || (node.teamIds[0] || s.id) !== (frame?.id || s.id)) return undefined;
+      return { x: Math.round(p.x - parent.x - 71), y: Math.round(p.y - parent.y - 39) };
+    });
+  }
+  view.ondragover = (e) => {
+    if (e.dataTransfer.types.includes("application/x-noopolis")) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+    }
+  };
+  view.ondrop = addDrop;
+  for (const el of stage.querySelectorAll("[data-new]"))
+    el.ondragstart = (e) => {
+      e.dataTransfer.setData("application/x-noopolis", el.dataset.new);
+      e.dataTransfer.effectAllowed = "copy";
+    };
+  if (pending && scene.byId.has(pending.id)) view.classList.add("connecting");
+  else clear();
+  draw();
+  return { draw, fit, zoom, clear };
+}
