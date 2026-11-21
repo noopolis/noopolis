@@ -2,10 +2,22 @@
 
 ## Status
 
-The operator clarified that the newsroom produces dated newspaper editions.
-The next editor proposal follows one issue from the press to a reader. Codex
-verified that Spawnfile compiles a society browser endpoint into Dial-6’s
-runtime configuration. The browser and newsstand are proposed features.
+Codex fixed scroll zoom in the canvas and 3D views. Zoom now follows scroll
+distance. Six one-pixel events at the same starting scale previously moved the
+canvas from 105% to 57%. They now move it by 0.25 percentage points. Headless
+checks exercised the local folder and offline HTML, including the cursor
+anchor in 2D, pinching, wheel units, zoom limits, toolbar and keyboard.
+
+The operator wants one library of ready-made societies, organizations, teams,
+agent personalities, starting memories and infrastructure. A society or any
+group can attach a reusable service to a particular shared resource.
+In a temporary compile, three residents received the same web connection. Two
+households used the same list tool with different resource addresses. A
+newsroom colleague outside both households received only the web connection.
+This checks generated configurations. The library UI is still a proposal.
+
+The newsroom produces dated newspaper editions. Codex verified that Spawnfile
+compiles a society browser endpoint into Dial-6’s runtime configuration.
 A two-team compile gave Spool-8 the optional newspaper server and omitted it
 for Pica-4. Dial-6 in the transit team could use the same URL. The compiler
 rejected a name-only reference there.
@@ -41,7 +53,7 @@ inspired by The Sims. Codex owns the editor and this redesign. The folder
 launcher and original Spawnfile export build on the earlier Opus contribution.
 The previous design remains on the visual-builder branch.
 
-Twenty-six automated tests pass. Headless checks covered desktop and mobile,
+Twenty-nine automated tests pass. Headless checks covered desktop and mobile,
 keyboard insertion, native dragging, an empty canvas, saved societies, folder
 revisions and offline use. The public Spawnfile CLI compiled the exported
 project containing repeated teams and nested organizations.
@@ -55,10 +67,24 @@ owns the clock and physical availability. Spawnfile grants reader tools. A
 Moltnet room can carry a tip or link. To study readership, the reader tool
 would record which issue it returned, separately from any later quotation.
 
-The proposed tool belongs to the agent or team offering it. Spawnfile already
-supports team-scoped, author-time MCP opt-in. An offer that outside agents or
-teams can find by publisher would need a provider declaration and cross-team
-lookup. Choosing new connections during a run is a separate design question.
+Library entries describe reusable MCP services and optional skills. Each use
+chooses a resource, the society or group that shares it, and who can read or
+change it. For example, a team can connect its repository, an organization
+its archive or Confluence space, and a household its album, board or groceries.
+Different groups can use separate resources from one service. One person can
+access resources through both household and team memberships. Access must also
+be enforced by the service.
+
+The existing library supplies team and organization presets and can save a
+whole society. Proposed personality presets supply traits and instructions.
+A starting memory pack would give a selected agent its own authored history
+through Mneme. Prepared recall packets currently open in the inspector.
+
+A Markdown web can connect all residents. A publisher claims an in-world
+address and puts issues there. Readers use the same browsing tools for every
+paper. A civic service might expose rules and voting, with deadlines driven
+by Simfile ticks. Clock integration is optional. Spawnfile can wire the
+selected tools. Cross-team tool discovery remains a separate idea.
 
 The canvas displays parentage by enclosing child frames. Moved children store
 offsets relative to their parent. Older absolute coordinates supply sibling
@@ -82,9 +108,11 @@ The editor exports public Spawnfile sources and saves local folder revisions.
 
 ## Next steps
 
-The operator’s design decision is whether to build the newspaper example with
-both a website and a newsstand. Verify that the website returns the released
-issue for the simulated time and the stand offers the same issue after delivery.
+The proposed editor change extends the existing preset library with society
+starters, personalities, memory packs and infrastructure. Verify it by using
+one memory pack for two independently scoped agents and adding an arbitrary
+MCP service twice for two households with separate lists. The editor layout
+awaits operator sign-off. The newspaper and newsstand remain example content.
 
 Story propagation in Simfile, live agent controls and the existing constitution
 remain open.
