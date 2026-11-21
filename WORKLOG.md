@@ -2,13 +2,19 @@
 
 ## Status
 
-The user chose a new local project named `noopolis` beside Spawnfile and Simfile.
-Codex owns the initial setup.
+The local HTML builder and folder launcher are implemented. Codex owns the
+editor and integration. Opus contributed the Spawnfile export and launcher
+foundation. The user chose plain HTML for the first design. Headless browser
+checks covered editing, 3D, memories, favourites, bundles and folder saves.
+Spawnfile compiled the exported organization. The installed launcher opened it.
+
+## Decisions
+
+The map and 3D view share person identities, team memberships and directed
+relationships. Mneme packets are read per person in the current session.
+Folder edits produce local revisions. The original Spawnfiles remain available.
 
 ## Next steps
 
-The editor is at the design stage. A proposed first check is to save a favourite
-team, reopen it, and verify its roles, instructions, and tool bundles.
-
-The user is considering the future of the existing city's constitution and
-homepage separately.
+Live agent controls, Simfile travel and media scenarios, and the constitution’s
+place in the existing city are open.
