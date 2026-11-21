@@ -1,7 +1,7 @@
 import { routineView } from "./routine.js";
 import { children, entity, kind, portraitOf, tone, traitsOf } from "./model.js";
 import { esc as e, icon } from "./visuals.js";
-import { btn, count, kicker, avatar, groupIcon, portraitTile } from "./elements.js";
+import { btn, count, kicker, avatar, groupIcon, actorPortrait } from "./elements.js";
 
 function item(s, n) {
   return `<button class="member-row" data-action="select" data-id="${e(n.id)}">${n.teamIds ? avatar(s, n) : `<i class="group-glyph ${tone(s, n)}">${icon(n === s ? "globe" : groupIcon(n))}</i>`}<span><b>${e(n.name)}</b><small>${e(n.role || n.groupType || (n === s ? "Society" : "Team"))}</small></span>${icon("right")}</button>`;
@@ -49,7 +49,7 @@ export function inspector(s, data, u) {
   const group = team ? n : s.teams.find((t) => n.teamIds?.[0] === t.id);
   return `<aside class="inspector" id="inspector" aria-label="Inspector"><header class="inspect-bar"><div>${icon(person ? "person" : team ? "layers" : "globe")}<b>${person ? "Character sheet" : team ? "Group sheet" : "Society sheet"}</b></div><div>${actions}</div></header>
     <div class="inspect-scroll"><div class="identity ${person ? "character" : "group-identity"} ${group?.color || "gold"}" data-look="${idx}">
-    ${person ? `<div class="hero-art">${portraitTile(idx, n.name)}</div><div class="hero-shade"></div><div class="hero-diamond" aria-hidden="true">${icon("diamond")}</div>` : `<i class="hero-glyph">${icon(team ? groupIcon(n) : "globe")}</i>`}
+    ${person ? `<div class="hero-art">${actorPortrait(n)}</div><div class="hero-shade"></div><div class="hero-diamond" aria-hidden="true">${icon("diamond")}</div>` : `<i class="hero-glyph">${icon(team ? groupIcon(n) : "globe")}</i>`}
     <div class="identity-name"><h2>${e(n.name)}</h2><p>${e(person ? n.role || "Person" : team ? n.groupType || "Team" : "Society")}</p></div></div>
     <div class="tabs" aria-label="Inspector sections">${tabs.map(([id, label]) => `<button data-action="tab" data-id="${id}" class="${u.tab === id ? "current" : ""}">${label}${id === "relations" ? `<small>${rels.length}</small>` : ""}</button>`).join("")}</div>
     <div class="inspect-content">${u.tab === "relations" ? relationshipList(s, n, rels) : u.tab === "memory" && person ? memoryView(n, u) : u.tab === "routine" && person ? routineView(n) : overview(s, n, type)}</div></div>

@@ -11,7 +11,8 @@ import {
   portraitOf,
   traitsOf,
 } from "./model.js";
-import { portraitTile } from "./elements.js";
+import { actorPortrait, portraitTile } from "./elements.js";
+import { drawRobotAvatars, robotPreview } from "./robot-avatars.js";
 import { esc as e, icon, drawIcons } from "./visuals.js";
 
 const field = (title, name, value = "", opts = {}) => {
@@ -55,6 +56,7 @@ export function modal(title, body, submit, onSave, remove) {
   };
   d.showModal();
   drawIcons(d);
+  drawRobotAvatars(d);
   (d.querySelector("input:not([type=checkbox]),textarea,select") || d.querySelector('[type="submit"]')).focus();
 }
 const value = (f, key) => String(f.get(key) || "").trim();
@@ -116,6 +118,16 @@ export function teamForm(s, t, parent, onSave, remove) {
     t ? remove : null,
   );
 }
+function portraitPicker(p) {
+  if (robotPreview) {
+    return p ? `<div class="form-robot"><span class="avatar">${actorPortrait(p)}</span><span>Agent face</span></div>` : "";
+  }
+  return `<fieldset class="portrait-picker"><legend>Portrait</legend>${Array.from({ length: 10 }, (_, i) => {
+    const index = i - 1,
+      title = i ? "Portrait " + i : "Initials";
+    return `<label title="${title}"><input type="radio" name="portrait" value="${index}" aria-label="${title}" ${index === (p ? portraitOf(p) : -1) ? "checked" : ""}>${portraitTile(index, p?.name || "Aa")}</label>`;
+  }).join("")}</fieldset>`;
+}
 export function personForm(s, p, parent, onSave, remove, bundles = []) {
   const teamIds = p ? p.teamIds : parent ? [parent] : [];
   const checks = s.teams
@@ -128,11 +140,7 @@ export function personForm(s, p, parent, onSave, remove, bundles = []) {
   const body =
     field("Full name", "name", p?.name, { required: true }) +
     field("Role", "role", p?.role) +
-    `<fieldset class="portrait-picker"><legend>Portrait</legend>${Array.from({ length: 10 }, (_, i) => {
-      const index = i - 1,
-        title = i ? "Portrait " + i : "Initials";
-      return `<label title="${title}"><input type="radio" name="portrait" value="${index}" aria-label="${title}" ${index === (p ? portraitOf(p) : -1) ? "checked" : ""}>${portraitTile(index, p?.name || "Aa")}</label>`;
-    }).join("")}</fieldset>` +
+    portraitPicker(p) +
     field("Personality traits, separated by commas", "traits", p ? traitsOf(p).join(", ") : "") +
     (checks ? `<fieldset><legend>Groups</legend>${checks}</fieldset>` : "") +
     field("Storyline", "story", p?.story, { area: true }) +
@@ -169,7 +177,7 @@ export function personForm(s, p, parent, onSave, remove, bundles = []) {
           id: p?.id || uid(name),
           name,
           role: value(f, "role"),
-          portrait: Number(f.get("portrait") ?? -1),
+          portrait: f.has("portrait") ? Number(f.get("portrait")) : p ? portraitOf(p) : -1,
           traits: [
             ...new Set(
               value(f, "traits")

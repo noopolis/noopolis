@@ -4,6 +4,7 @@ import { demo, prepareExample, uid, readWorkspace, STORAGE, entity, kind, emptyS
 import { workspace, bindWorkspace, syncPresetLink } from "./views.js";
 import { buildScene } from "./layout.js";
 import { mountCanvas } from "./canvas.js";
+import { drawRobotAvatars } from "./robot-avatars.js";
 import { drawIcons } from "./visuals.js";
 import { orbit } from "./orbit.js";
 import { modal, confirmChange } from "./forms.js";
@@ -102,6 +103,7 @@ function render() {
     if (ui.selected === prior?.entity && ui.tab === prior?.tab) sheet.querySelector(".inspect-scroll").scrollTop = scrollTop;
   }
   drawIcons(app);
+  drawRobotAvatars(app);
   const c = app.querySelector("#orbit"),
     view = app.querySelector(".viewport");
   graph = view
