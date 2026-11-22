@@ -2,6 +2,13 @@
 
 ## Status
 
+All five newsroom desks are reversed around their original table centers.
+The robots keep their original facing direction. Each has the keyboard
+in reach and the lit side of the monitor in view. The chair, robot and
+name label share one seat position in both the cutaway and the floor plan.
+The orientation test caught the previous layout and now passes for all five
+agents. Headless Chrome also selected each robot directly in the local preview.
+
 Organizations now open and fit in true orthographic isometric projection.
 The camera gives the three spatial axes equal scale at different depths.
 Stored custom rotations are retained. All 68 builder tests passed.
