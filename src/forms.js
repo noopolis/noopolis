@@ -1,3 +1,5 @@
+import { bindAgentSettings, memorySettings, readAgentSettings, runtimes, runtimeName } from "./agent-settings.js";
+import { promptPreview } from "./spawnfile.js";
 import { suggestCallSign } from "./callsigns.js";
 import {
   uid,
@@ -8,7 +10,6 @@ import {
   COLORS,
   GROUP_TYPES,
   RELATIONS,
-  validToolUrl,
   portraitOf,
   traitsOf,
 } from "./model.js";
@@ -16,14 +17,14 @@ import { actorPortrait, portraitTile } from "./elements.js";
 import { drawRobotAvatars, robotFaces } from "./robot-avatars.js";
 import { esc as e, icon, drawIcons } from "./visuals.js";
 
-const field = (title, name, value = "", opts = {}) => {
+export const field = (title, name, value = "", opts = {}) => {
   const req = opts.required ? " required" : "";
   const input = opts.area
     ? `<textarea aria-label="${e(title)}" name="${name}" rows="${opts.rows || 2}"${req}>${e(value)}</textarea>`
     : `<input aria-label="${e(title)}" name="${name}" value="${e(value)}" maxlength="${opts.max || 240}"${req}>`;
   return `<label class="field"><span>${e(title)}</span>${input}</label>`;
 };
-const select = (title, name, choices, current) =>
+export const select = (title, name, choices, current) =>
   `<label class="field"><span>${e(title)}</span><select aria-label="${e(title)}" name="${name}">${choices.map(([id, label]) => `<option value="${e(id)}" ${id === current ? "selected" : ""}>${e(label)}</option>`).join("")}</select></label>`;
 const option = (n) => [n.id, n.name];
 export function modal(title, body, submit, onSave, remove) {
@@ -52,7 +53,8 @@ export function modal(title, body, submit, onSave, remove) {
   d.onclick = (event) => {
     if (event.target === d) {
       const r = d.getBoundingClientRect();
-      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) d.close();
+      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom)
+        d.close();
     }
   };
   d.showModal();
@@ -66,18 +68,30 @@ const named = (f) => {
   if (!name) throw new Error("Enter a name.");
   return name;
 };
+function promptField(file, name, existing, generated = "") {
+  return field(file, name, existing ?? generated, { area: true, rows: 7 });
+}
+function promptValue(f, key, old, generated = "") {
+  const raw = String(f.get(key) ?? "");
+  if (raw === (old ?? generated).replace(/\r\n?/g, "\n")) return old;
+  return raw;
+}
 export function societyForm(s, create, onSave) {
+  const generated = create ? "" : promptPreview(s, s.id);
   modal(
     create ? "New society" : "Edit society",
     field("Society name", "name", create ? "" : s.name, { required: true }) +
-      field("Description", "description", create ? "" : s.description, { area: true }),
+      field("Description", "description", create ? "" : s.description, { area: true }) +
+      promptField("TEAM.md", "prompt", create ? undefined : s.prompt, generated),
     create ? "Create society" : "Save changes",
-    (f) => onSave(named(f), value(f, "description")),
+    (f) =>
+      onSave(named(f), value(f, "description"), promptValue(f, "prompt", create ? undefined : s.prompt, generated)),
   );
 }
 export function teamForm(s, t, parent, onSave, remove) {
   const exclude = t ? descendants(s, t.id) : new Set();
   const parents = [["", s.name], ...s.teams.filter((n) => !exclude.has(n.id)).map(option)];
+  const generated = t ? promptPreview(s, t.id) : "";
   const reports = t ? children(s, t.id) : [];
   const body =
     field("Group name", "name", t?.name, { required: true }) +
@@ -96,7 +110,8 @@ export function teamForm(s, t, parent, onSave, remove) {
       t?.color || COLORS[s.teams.length % 4],
     ) +
     (reports.length ? select("Who leads?", "lead", [["", "Peer-led"], ...reports.map(option)], t?.leadId || "") : "") +
-    field("Group dynamics", "dynamics", t?.dynamics, { area: true, rows: 3 });
+    field("Group dynamics", "dynamics", t?.dynamics, { area: true, rows: 3 }) +
+    promptField("TEAM.md", "prompt", t?.prompt, generated);
   modal(
     t ? "Edit group" : "New group",
     body,
@@ -114,6 +129,7 @@ export function teamForm(s, t, parent, onSave, remove) {
         mode: lead ? "hierarchical" : "swarm",
         leadId: lead || null,
         dynamics: value(f, "dynamics"),
+        prompt: promptValue(f, "prompt", t?.prompt, generated),
       });
     },
     t ? remove : null,
@@ -121,7 +137,9 @@ export function teamForm(s, t, parent, onSave, remove) {
 }
 function portraitPicker(p) {
   if (robotFaces) {
-    return p ? `<div class="form-robot"><span class="avatar">${actorPortrait(p)}</span><span>Agent face</span></div>` : "";
+    return p
+      ? `<div class="form-robot"><span class="avatar">${actorPortrait(p)}</span><span>Agent face</span></div>`
+      : "";
   }
   return `<fieldset class="portrait-picker"><legend>Portrait</legend>${Array.from({ length: 10 }, (_, i) => {
     const index = i - 1,
@@ -129,7 +147,7 @@ function portraitPicker(p) {
     return `<label title="${title}"><input type="radio" name="portrait" value="${index}" aria-label="${title}" ${index === (p ? portraitOf(p) : -1) ? "checked" : ""}>${portraitTile(index, p?.name || "Aa")}</label>`;
   }).join("")}</fieldset>`;
 }
-export function personForm(s, p, parent, onSave, remove, bundles = []) {
+export function personForm(s, p, parent, onSave, remove) {
   const teamIds = p ? p.teamIds : parent ? [parent] : [];
   const checks = s.teams
     .map(
@@ -137,7 +155,10 @@ export function personForm(s, p, parent, onSave, remove, bundles = []) {
         `<label class="choice"><input type="checkbox" name="teams" value="${e(t.id)}" ${teamIds.includes(t.id) ? "checked" : ""}>${e(t.name)}</label>`,
     )
     .join("");
-  const tools = p?.tools.map((t) => t.name + " " + t.url).join("\n") || "";
+  const generated = p ? promptPreview(s, p.id) : "";
+  const memory = memorySettings(p);
+  const runtimeChoices = runtimes.map(([id, name, extra]) => [id, name + (extra ? " · adapter required" : "")]);
+  if (!runtimeChoices.some(([id]) => id === runtimeName(p))) runtimeChoices.push([runtimeName(p), runtimeName(p)]);
   const existingNames = s.people.map((person) => person.name);
   const initialName = p?.name ?? (robotFaces ? suggestCallSign(existingNames) : "");
   const preview = robotFaces && !p ? { id: uid(initialName) } : p;
@@ -145,61 +166,59 @@ export function personForm(s, p, parent, onSave, remove, bundles = []) {
     field(robotFaces ? "Call sign or name" : "Full name", "name", initialName, { required: true }) +
     (robotFaces ? '<button type="button" class="name-suggestion" data-suggest-name>Suggest a call sign</button>' : "") +
     field("Role", "role", p?.role) +
+    select("Runtime", "runtime", runtimeChoices, runtimeName(p)) +
+    '<p class="setting-note" data-runtime-note>Export saves this target. Compiling it requires a compatible Spawnfile adapter.</p>' +
+    '<fieldset class="agent-memory"><legend>Private memory</legend>' +
+    '<label class="choice"><input type="checkbox" name="memory" ' +
+    (memory.enabled ? "checked" : "") +
+    ">Use Mneme memory</label>" +
+    '<label class="choice"><input type="checkbox" name="dreams" ' +
+    (memory.dreams ? "checked" : "") +
+    ">Dream on a schedule</label>" +
+    field("Dream interval", "interval", memory.interval) +
+    '<p class="setting-note" data-dream-note>The Spawnfile records this schedule. Automatic dream jobs currently require OpenClaw or PicoClaw.</p></fieldset>' +
+    promptField("AGENTS.md", "prompt", p?.prompt, generated) +
+    '<details class="profile-details"><summary>Voice and story</summary>' +
+    promptField("SOUL.md", "soul", p?.soul) +
+    promptField("MEMORY.md", "seed", p?.seed) +
     portraitPicker(preview) +
     field("Personality traits, separated by commas", "traits", p ? traitsOf(p).join(", ") : "") +
-    (checks ? `<fieldset><legend>Groups</legend>${checks}</fieldset>` : "") +
     field("Storyline", "story", p?.story, { area: true }) +
     field("Current goal", "goal", p?.goal, { area: true }) +
-    `<details><summary>Agent instructions, tools and memory</summary>${field("Operating instructions", "instructions", p?.instructions, { area: true })}
-    ${bundles.length ? select("Use a saved tool bundle", "bundle", [["", "Choose a bundle"], ...bundles.map((b) => [b.name, b.name])], "") : ""}
-    ${field("Tool servers, one name and URL per line", "tools", tools, { area: true })}
-    ${field("Save these tools as a named bundle", "bundleName", "")}
-    ${field("Mneme agent ID", "mneme", p?.mnemeId)}<p class="form-note">Leave blank to use this person’s stable ID.</p></details>`;
+    "</details>" +
+    (checks ? `<fieldset><legend>Groups</legend>${checks}</fieldset>` : "");
   modal(
     p ? "Edit profile" : "New person",
     body,
     p ? "Save profile" : "Create person",
     (f) => {
-      const ids = new Set(),
-        tools = value(f, "tools")
-          .split(/\r?\n/)
-          .filter((line) => line.trim())
-          .map((line) => {
-            const [name, url, ...extra] = line.trim().split(/\s+/);
-            if (extra.length || !/^[a-z][a-z0-9_-]*$/.test(name) || ids.has(name) || !validToolUrl(url))
-              throw new Error("Use a unique lowercase name and an HTTP or HTTPS URL on each tool line.");
-            ids.add(name);
-            return { name, url };
-          });
       const picked = f.getAll("teams"),
         prior = p?.teamIds || [];
       const teamIds = [...prior.filter((id) => picked.includes(id)), ...picked.filter((id) => !prior.includes(id))];
-      const bundleName = value(f, "bundleName");
-      if (bundleName && !tools.length) throw new Error("Add a tool before saving a bundle.");
       const name = named(f);
-      onSave(
-        {
-          id: preview?.id || uid(name),
-          name,
-          role: value(f, "role"),
-          portrait: f.has("portrait") ? Number(f.get("portrait")) : p ? portraitOf(p) : -1,
-          traits: [
-            ...new Set(
-              value(f, "traits")
-                .split(",")
-                .map((t) => t.trim())
-                .filter(Boolean),
-            ),
-          ],
-          story: value(f, "story"),
-          goal: value(f, "goal"),
-          instructions: value(f, "instructions"),
-          mnemeId: value(f, "mneme"),
-          tools,
-          teamIds,
-        },
-        bundleName ? { name: bundleName, tools } : null,
-      );
+      onSave({
+        id: preview?.id || uid(name),
+        name,
+        role: value(f, "role"),
+        portrait: f.has("portrait") ? Number(f.get("portrait")) : p ? portraitOf(p) : -1,
+        traits: [
+          ...new Set(
+            value(f, "traits")
+              .split(",")
+              .map((t) => t.trim())
+              .filter(Boolean),
+          ),
+        ],
+        story: value(f, "story"),
+        goal: value(f, "goal"),
+        instructions: p?.instructions || "",
+        tools: p?.tools || [],
+        prompt: promptValue(f, "prompt", p?.prompt, generated),
+        soul: promptValue(f, "soul", p?.soul),
+        seed: promptValue(f, "seed", p?.seed),
+        ...readAgentSettings(f, p),
+        teamIds,
+      });
     },
     p ? remove : null,
   );
@@ -210,15 +229,7 @@ export function personForm(s, p, parent, onSave, remove, bundles = []) {
       name.value = suggestCallSign([...existingNames, name.value]);
       name.focus();
     };
-  const choice = document.querySelector("#dialog select[name=bundle]");
-  if (choice)
-    choice.onchange = () => {
-      const bundle = bundles.find((b) => b.name === choice.value);
-      if (bundle)
-        document.querySelector("#dialog textarea[name=tools]").value = bundle.tools
-          .map((t) => t.name + " " + t.url)
-          .join("\n");
-    };
+  bindAgentSettings(document.querySelector("#dialog form"));
 }
 export function relationForm(s, r, from, onSave, remove, target) {
   const nodes = entities(s).filter((n) => n.id !== s.id);

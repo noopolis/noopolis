@@ -72,15 +72,17 @@ export const board = {
 export const yamlText = (value) => stringify(value, { lineWidth: 0 });
 
 export function bulletinFiles() {
-  const files = projectFiles(bulletinSociety);
-  files["teams/news-desk/Spawnfile"] += "\n" + yamlText({ networks: [origin] });
-  files["agents/kit/Spawnfile"] +=
-    "\n" + yamlText({ surfaces: { moltnet: [{ network: origin.id, rooms: { [room.id]: { wake: "never" } } }] } });
+  const design = structuredClone(bulletinSociety);
+  design.teams.find((t) => t.id === "news-desk").networks = [origin];
+  design.people.find((p) => p.id === producer.id).surfaces = {
+    moltnet: [{ network: origin.id, rooms: { [room.id]: { wake: "never" } } }],
+  };
+  design.follows = [follow];
+  design.worldFiles = { "board/Simfile": yamlText(board), "reader/follows.yaml": yamlText({ follows: [follow] }) };
+  const files = projectFiles(design);
   return {
     ...files,
-    "noopolis.json": JSON.stringify({ format: FORMAT, society: bulletinSociety }, null, 2) + "\n",
-    "reader/follows.yaml": yamlText({ follows: [follow] }),
-    "board/Simfile": yamlText(board),
+    "noopolis.json": JSON.stringify({ format: FORMAT, society: design }, null, 2) + "\n",
     "README.md": [
       "# Evening bulletin",
       "",

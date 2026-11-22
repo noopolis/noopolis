@@ -1,16 +1,7 @@
-// Browser-only Spawnfile 0.1 source exporter for a Noopolis society.
-// projectFiles(society) returns { "relative/path": "UTF-8 text" } or throws.
-//
-// Layout (flat, so nesting depth never changes paths):
-//   Spawnfile, TEAM.md                     root team (always swarm)
-//   teams/<teamId>/Spawnfile, TEAM.md      one folder per team, nested by ref
-//   agents/<personId>/Spawnfile, AGENTS.md one canonical folder per person
-// A person in several teams is referenced from each team by the same ref, so
-// the compile graph holds one agent source and one runtime identity.
-
+import { filterArchive, filterTar } from "./tool-wiring.js";
+import { effectiveConnections, scopes } from "./access.js";
+import { agentSource, teamDirectory, worldFiles, yamlText } from "./project-config.js";
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
-const TOOL_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
-const RUNTIME = "openclaw";
 const MODES = new Set(["hierarchical", "swarm"]);
 
 export class SpawnfileExportError extends Error {
@@ -72,28 +63,12 @@ const header = (kind, name, description) => [
   ...(description ? [`description: ${q(description)}`] : []),
 ];
 
-const checkTool = (tool, where, seen) => {
-  if (!isRecord(tool)) fail(`${where} must be an object with name and url.`);
-  const name = text(tool.name, `${where}.name`, { required: true });
-  if (!TOOL_NAME_PATTERN.test(name)) fail(`${where}.name ${q(name)} must be letters, digits, underscores or hyphens.`);
-  if (/^mneme-/i.test(name)) fail(`${where}.name ${q(name)} uses the reserved "mneme-" prefix.`);
-  if (seen.has(name.toLowerCase())) fail(`${where}.name ${q(name)} is used twice by the same person.`);
-  seen.add(name.toLowerCase());
-  const url = manifestText(tool.url, `${where}.url`);
-  let parsed;
-  try {
-    parsed = new URL(url);
-  } catch {
-    fail(`${where}.url ${q(url)} is not a valid URL.`);
-  }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") fail(`${where}.url must use http or https.`);
-  if (parsed.username || parsed.password) fail(`${where}.url must not embed credentials.`);
-  return { name, url };
-};
-
 const normalize = (society) => {
   if (!isRecord(society)) fail("society must be an object.");
   const root = {
+    prompt: society.prompt,
+    networks: society.networks,
+    memory: society.memory,
     id: checkId(society.id, "society.id"),
     name: text(society.name, "society.name") || society.id,
     description: manifestText(society.description, "society.description"),
@@ -122,6 +97,9 @@ const normalize = (society) => {
     const leadId = raw.leadId ?? null;
     if (leadId !== null) checkId(leadId, `${at}.leadId`);
     teams.set(id, {
+      prompt: raw.prompt,
+      networks: raw.networks,
+      memory: raw.memory,
       id,
       parentId,
       mode,
@@ -143,7 +121,6 @@ const normalize = (society) => {
     const id = checkId(raw.id, `${where}.id`);
     claim(id, `person ${q(id)}`);
     const at = `person ${q(id)}`;
-    const seenTools = new Set();
     const teamIds = list(raw.teamIds, `${at}.teamIds`).map((teamId, i) => checkId(teamId, `${at}.teamIds[${i}]`));
     teamIds.forEach((teamId, i) => {
       if (!teams.has(teamId)) fail(`${at}.teamIds references unknown team ${q(teamId)}.`);
@@ -159,7 +136,22 @@ const normalize = (society) => {
       story: text(raw.story, `${at}.story`),
       goal: text(raw.goal, `${at}.goal`),
       instructions: text(raw.instructions, `${at}.instructions`),
-      tools: list(raw.tools, `${at}.tools`).map((tool, i) => checkTool(tool, `${at}.tools[${i}]`, seenTools)),
+      tools: effectiveConnections(society, raw),
+      toolNotes: [
+        ...new Set(
+          scopes(society, raw).flatMap((group) =>
+            (group.toolsets || []).filter((a) => a.notes?.trim()).map((a) => a.notes),
+          ),
+        ),
+      ].join("\n\n"),
+      runtime: raw.runtime,
+      execution: raw.execution,
+      schedule: raw.schedule,
+      surfaces: raw.surfaces,
+      memory: raw.memory,
+      prompt: raw.prompt ?? (raw.nativePrompt ? raw.instructions : undefined),
+      soul: raw.soul,
+      seed: raw.seed,
       relations: [],
     });
   });
@@ -173,7 +165,8 @@ const buildTree = (model) => {
   root.relations = [];
   for (const team of teams.values()) {
     if (team.parentId === null) root.children.push(team.id);
-    else if (!teams.has(team.parentId)) fail(`team ${q(team.id)}.parentId references unknown team ${q(team.parentId)}.`);
+    else if (!teams.has(team.parentId))
+      fail(`team ${q(team.id)}.parentId references unknown team ${q(team.parentId)}.`);
     else teams.get(team.parentId).children.push(team.id);
   }
   for (const team of teams.values()) {
@@ -248,7 +241,8 @@ const placeRelations = (model) => {
         found.set(scope, a.length - a.indexOf(scope));
       }
     const depth = Math.max(...found.values());
-    for (const [scope, d] of found) if (d === depth) (scope === null ? root : teams.get(scope)).relations.push(relation);
+    for (const [scope, d] of found)
+      if (d === depth) (scope === null ? root : teams.get(scope)).relations.push(relation);
     for (const end of [from, to]) if (people.has(end)) people.get(end).relations.push(relation);
   });
 };
@@ -305,18 +299,8 @@ const teamManifest = (team, isRoot, personRef, teamRef) => {
   lines.push("", "shared:", "  workspace:", "    docs:", "      system: TEAM.md", "", "members:");
   for (const id of team.people) lines.push(`  - id: ${q(id)}`, `    ref: ${q(personRef(id))}`);
   for (const id of team.children) lines.push(`  - id: ${q(id)}`, `    ref: ${q(teamRef(id))}`);
-  return lines.join("\n") + "\n";
-};
-
-const agentManifest = (person) => {
-  const lines = header("agent", person.id, person.summary);
-  lines.push("", `runtime: ${RUNTIME}`, "", "workspace:", "  docs:", "    system: AGENTS.md");
-  if (person.tools.length) {
-    lines.push("", "environment:", "  mcp_servers:");
-    for (const tool of person.tools) {
-      lines.push(`    - name: ${q(tool.name)}`, "      transport: streamable_http", `      url: ${q(tool.url)}`);
-    }
-  }
+  if (team.networks?.length) lines.push("", yamlText({ networks: team.networks }).trimEnd());
+  if (team.memory?.length) lines.push("", yamlText({ memory: team.memory }).trimEnd());
   return lines.join("\n") + "\n";
 };
 
@@ -326,7 +310,7 @@ const agentDoc = (model, person) => {
         .map((id) => `- ${label(model, id)}${model.teams.get(id).leadId === person.id ? ", as lead" : ""}`)
         .join("\n")
     : `- Direct member of the society \`${model.root.id}\` (${model.root.name.replace(/\n+/g, " ")})`;
-  const tools = person.tools.map((tool) => `- \`${tool.name}\`: ${tool.url}`).join("\n");
+  const tools = person.tools.map((tool) => `- \`${tool.name}\`: ${tool.url || tool.command}`).join("\n");
   return (
     [
       `# ${person.name.replace(/\n+/g, " ")}`,
@@ -360,20 +344,42 @@ export const projectFiles = (society) => {
       (id) => `./agents/${id}`,
       (id) => `./teams/${id}`,
     ),
-    "TEAM.md": teamDoc(model, rootTeam, true),
+    "TEAM.md": root.prompt ?? teamDoc(model, rootTeam, true),
+    ...worldFiles(society),
   };
   for (const team of teams.values()) {
-    files[`teams/${team.id}/Spawnfile`] = teamManifest(
+    const path = teamDirectory(society, team.id);
+    const up = "../".repeat(path.split("/").length);
+    files[path + "/Spawnfile"] = teamManifest(
       team,
       false,
-      (id) => `../../agents/${id}`,
-      (id) => `../${id}`,
+      (id) => up + "agents/" + id,
+      (id) => "./teams/" + id,
     );
-    files[`teams/${team.id}/TEAM.md`] = teamDoc(model, team, false);
+    files[path + "/TEAM.md"] = team.prompt ?? teamDoc(model, team, false);
   }
   for (const person of people.values()) {
-    files[`agents/${person.id}/Spawnfile`] = agentManifest(person);
-    files[`agents/${person.id}/AGENTS.md`] = agentDoc(model, person);
+    const path = "agents/" + person.id + "/";
+    const { source, filter } = agentSource(person);
+    files[path + "Spawnfile"] = source;
+    if (filter && !files[filterTar]) files[filterTar] = filterArchive();
+    files[path + "AGENTS.md"] = person.prompt ?? agentDoc(model, person);
+    if (person.soul !== undefined) files[path + "SOUL.md"] = person.soul;
+    if (person.seed) files[path + "MEMORY.md"] = person.seed;
+    if (person.toolNotes) files[path + "TOOLS.md"] = person.toolNotes;
   }
   return files;
 };
+export function promptPreview(s, id) {
+  try {
+    const model = normalize(s);
+    buildTree(model);
+    placeRelations(model);
+    const person = model.people.get(id);
+    if (person) return person.prompt ?? agentDoc(model, person);
+    const team = model.teams.get(id) || model.root;
+    return teamDoc(model, team, team === model.root);
+  } catch {
+    return "";
+  }
+}

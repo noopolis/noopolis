@@ -1,6 +1,6 @@
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import { projectFiles } from "./spawnfile.js";
-import { validateSociety, FORMAT, STORAGE } from "./model.js";
+import { validateSociety, FORMAT, STORAGE, uid, emptySociety } from "./model.js";
 
 function saveDownload(filename, data, type) {
   const blob = new Blob([data], { type });
@@ -13,7 +13,9 @@ function saveDownload(filename, data, type) {
 }
 
 export function downloadZip(filename, files) {
-  const bytes = Object.fromEntries(Object.entries(files).map(([key, value]) => [key, strToU8(value)]));
+  const bytes = Object.fromEntries(
+    Object.entries(files).map(([key, value]) => [key, typeof value === "string" ? strToU8(value) : value]),
+  );
   saveDownload(filename, zipSync(bytes), "application/zip");
 }
 
@@ -72,6 +74,7 @@ export async function readMemory(file, person) {
   };
 }
 export async function folderRead() {
+  if (!document.querySelector('meta[name="noopolis-folder"]')) return null;
   if (!["127.0.0.1", "localhost", "[::1]"].includes(location.hostname) || location.protocol !== "http:") return null;
   const response = await fetch("/api/workspace", { cache: "no-store" });
   if (response.status === 404 || !response.headers.get("content-type")?.includes("json")) return null;
@@ -106,4 +109,29 @@ export function readFolderDraft(folder) {
   } catch {
     return null;
   }
+}
+
+export function restoreFolder(folder, data, toast) {
+  let s = folder.society || { ...emptySociety(folder.name || "New society"), id: "folder-" + folder.key };
+  const draft = readFolderDraft(folder);
+  if (draft && draft.revision === folder.revision) {
+    if (folder.society) {
+      const nativeNodes = [s, ...s.teams, ...s.people];
+      const draftNodes = [draft.society, ...draft.society.teams, ...draft.society.people];
+      const byId = new Map(nativeNodes.map((n) => [n.id, n]));
+      for (const n of draftNodes)
+        for (const key of ["networks", "surfaces", "worldFiles", "follows"])
+          if (n[key] === undefined && byId.get(n.id)?.[key] !== undefined) n[key] = byId.get(n.id)[key];
+    }
+    s = draft.society;
+  } else if (draft) {
+    const recovered = { ...draft.society, id: uid("recovered"), name: draft.society.name + " (recovered)" };
+    data.societies.push(recovered);
+    toast("A local draft was recovered as a separate society.");
+    localStorage.removeItem(draftKey(folder));
+  }
+  const local = data.societies.findIndex((x) => x.id === s.id);
+  if (local < 0) data.societies.push(s);
+  else data.societies[local] = s;
+  return { s, dirty: !!draft && draft.revision === folder.revision };
 }

@@ -6,7 +6,13 @@ export function captureTemplate(s, node, templateId) {
     source = s,
     root = node;
   if (node.id === s.id) {
-    root = { ...teamFields(s.id, s.name, null, "gold"), groupType: "Organization", description: s.description };
+    root = {
+      ...teamFields(s.id, s.name, null, "gold"),
+      groupType: "Organization",
+      description: s.description,
+      prompt: s.prompt,
+      toolsets: s.toolsets,
+    };
     source = {
       ...s,
       id: "",
@@ -19,6 +25,7 @@ export function captureTemplate(s, node, templateId) {
     scene = buildScene(source);
   }
   const snapshot = teamSnapshot(source, root, templateId);
+  if (node.id === s.id) snapshot.societyPreset = structuredClone(s);
   snapshot.source = s.id + "/" + root.id;
   for (const t of snapshot.teams) t.position = t.id === root.id ? { x: 0, y: 0 } : savedPosition(scene.byId.get(t.id));
   return snapshot;

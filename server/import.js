@@ -1,6 +1,7 @@
+import { authoredNetworks, authoredTools, nativeWorldFiles, mergeCompanion } from "./native.js";
 import path from "node:path";
 import { parse } from "yaml";
-import { COLORS, FORMAT, teamFields, validateSociety, validToolUrl } from "../src/model.js";
+import { COLORS, FORMAT, teamFields, validateSociety } from "../src/model.js";
 import { BoundaryError, cleanRelative, readContained, sha256 } from "./fsafe.js";
 
 const manifestNames = ["Spawnfile", "Spawnfile.yaml", "Spawnfile.yml", "spawnfile.yaml", "spawnfile.yml"];
@@ -43,8 +44,9 @@ export async function readSource(root) {
       const view = { society, revision: sha256(designFile), source: "imported", unmapped: [] };
       const companion = await originalRooms(root, society);
       if (companion) {
+        mergeCompanion(society, companion.society);
         view.outlets = companion.rooms;
-        if (companion.rooms.length) view.revision = sha256(view.revision + "/" + companion.revision);
+        view.revision = sha256(view.revision + "/" + companion.revision);
       }
       return view;
     }
@@ -63,7 +65,8 @@ export async function originalRooms(root, society) {
     throw error;
   }
   if (!native.society) return null;
-  if (native.society.id === society.id) return { rooms: native.outlets, revision: native.revision };
+  if (native.society.id === society.id)
+    return { rooms: native.outlets, revision: native.revision, society: native.society };
   if (native.society.teams[0]?.name !== society.id) return null;
   const names = new Map(native.society.teams.map((team) => [team.id, team.name]));
   const ids = new Set([society.id, ...society.teams.map((team) => team.id)]);
@@ -71,7 +74,7 @@ export async function originalRooms(root, society) {
     const teamId = names.get(room.teamId);
     return ids.has(teamId) ? [{ ...room, teamId }] : [];
   });
-  return { rooms, revision: native.revision };
+  return { rooms, revision: native.revision, society: native.society };
 }
 
 async function readSpawnfile(root) {
@@ -146,17 +149,14 @@ async function readSpawnfile(root) {
     }
     return (await read(rel)) || "";
   }
-  function tools(doc) {
-    const result = [];
-    for (const t of doc.environment?.mcp_servers || []) {
-      if (t?.transport === "streamable_http" && /^[a-z][a-z0-9_-]*$/.test(t.name) && validToolUrl(t.url) && !t.auth)
-        result.push({ name: t.name, url: t.url });
-      else unmapped.add("Runtime-specific tool configuration");
-    }
-    return result;
-  }
-  async function visit(source, parent, slot, trail) {
+  async function visit(source, parent, slot, trail, shared = []) {
     const { doc, file, dir } = source;
+    if (
+      [...(doc.workspace?.resources || []), ...(doc.shared?.workspace?.resources || [])].some(
+        (r) => r.id !== "noopolis-tool-access" || r.source !== "../../infrastructure/tool-access.tar",
+      )
+    )
+      unmapped.add("External workspace resources and build inputs stay in the source folder.");
     if (trail.has(file)) throw new BoundaryError("The Spawnfile team hierarchy contains a cycle.", 422);
     const seen = bySource.get(file);
     if (seen) {
@@ -176,7 +176,16 @@ async function readSpawnfile(root) {
         story: "",
         goal: "",
         instructions,
-        tools: tools(doc),
+        tools: [],
+        toolsets: authoredTools(doc, shared, unmapped),
+        nativePrompt: !!doc.workspace?.docs?.system,
+        soul: doc.workspace?.docs?.soul ? await markdown(dir, doc.workspace.docs.soul) : undefined,
+        seed: doc.workspace?.docs?.memory ? await markdown(dir, doc.workspace.docs.memory) : undefined,
+        runtime: doc.runtime,
+        memory: doc.memory,
+        surfaces: doc.surfaces,
+        execution: doc.execution,
+        schedule: doc.schedule,
         mnemeId: text(doc.name),
         teamIds: parent ? [parent] : [],
       };
@@ -187,7 +196,10 @@ async function readSpawnfile(root) {
     const t = {
       ...teamFields(key, name, parent, COLORS[s.teams.length % COLORS.length]),
       description: text(doc.description),
-      dynamics: await markdown(dir, doc.shared?.workspace?.docs?.system),
+      dynamics: "",
+      memory: doc.memory,
+      prompt: doc.shared?.workspace?.docs?.system ? await markdown(dir, doc.shared.workspace.docs.system) : undefined,
+      networks: authoredNetworks(doc, unmapped),
     };
     s.teams.push(t);
     for (const room of roomSummaries(doc.networks, key)) outlets.push(room);
@@ -204,7 +216,7 @@ async function readSpawnfile(root) {
           : await manifest(rel);
         if (!sub) throw new BoundaryError("Member " + m.id + " has no readable Spawnfile.", 422);
       } else sub = { file: file + "#" + m.id, dir, doc: { ...m, name: m.id, kind: "agent" } };
-      const child = await visit(sub, key, m.id, next);
+      const child = await visit(sub, key, m.id, next, doc.shared?.environment?.mcp_servers || []);
       if (doc.mode === "hierarchical" && doc.lead === m.id) {
         t.mode = "hierarchical";
         t.leadId = child;
@@ -213,6 +225,7 @@ async function readSpawnfile(root) {
     return key;
   }
   await visit(rootSource, null, s.name, new Set());
-  unmapped.add("Runtime and deployment settings stay in the original Spawnfiles.");
+  await nativeWorldFiles(s, read, unmapped);
+  if (unmapped.size) s.sourceNotes = [...unmapped];
   return { society: validateSociety(s), revision: digest(files), source: "imported", outlets, unmapped: [...unmapped] };
 }

@@ -1,14 +1,18 @@
+import { pageUrl } from "./routes.js";
+import { libraryView } from "./library-view.js";
+import { home } from "./home.js";
 import { entity, tone } from "./model.js";
 import { esc as e, icon, brand } from "./visuals.js";
 import { btn, count, avatar, groupIcon } from "./elements.js";
-import { presetPanel, bindPresetPanel } from "./preset-panel.js";
+import { bindPresetPanel } from "./preset-panel.js";
 import { inspector, peopleDirectory } from "./panels.js";
 import { absolute } from "./layout.js";
 
 const navItems = [
+  ["home", "home", "Home"],
   ["map", "nodes", "Society canvas"],
   ["people", "people", "People"],
-  ["library", "library", "Preset library"],
+  ["library", "library", "Library"],
 ];
 const viewTab = (u, id, title, sym) => btn("view", title, sym, u.view === id ? "chosen" : "", id);
 function projectMenu(data, s) {
@@ -23,18 +27,20 @@ function palette() {
   return `<div class="node-palette popover"><div class="palette-head"><h3>Add to canvas</h3>${btn("add", "Close add menu", "x", "", "", true)}</div>${items.map(([a, sym, label, hint]) => `<button data-action="${a}" ${a !== "new-relation" ? 'draggable="true" data-new="' + a + '"' : ""}><i class="palette-symbol">${icon(sym)}</i><span><b>${label}</b><small>${hint}</small></span>${icon("plus")}</button>`).join("")}</div>`;
 }
 function rail(u, s) {
-  return `<aside class="rail"><nav aria-label="Workspace">${navItems.map(([id, sym, label]) => btn("page", label, sym, "rail-btn " + (u.page === id ? "active" : ""), id, true)).join("")}</nav>
+  return `<aside class="rail"><nav aria-label="Workspace">${navItems.map(([id, sym, label]) => `<a href="${e(pageUrl(id))}" class="rail-btn icon-btn ${u.page === id ? "active" : ""}" ${u.page === id ? 'aria-current="page"' : ""} aria-label="${e(label)}" title="${e(label)}">${icon(sym)}</a>`).join("")}</nav>
     <div class="rail-bottom">${btn("import", "Open design", "open", "rail-btn", "", true)}${btn("edit-society", "Society settings", "settings", "rail-btn", s.id, true)}</div></aside>`;
 }
 export function workspace(data, s, u, scene) {
+  if (u.page === "home") return home(data, s);
   const library = u.page === "library";
-  return `<div class="shell ${u.inspectorOpen || library ? "inspect-open" : ""} ${u.mobileInspector || library ? "show-mobile-inspector" : ""}">
-    <header class="topbar"><div class="brand">${brand}<b>Noopolis</b></div><i class="header-divider"></i><div class="society-chooser">
+  const shelf = u.page === "map" && u.shelf;
+  return `<div class="shell ${!library && (u.inspectorOpen || shelf) ? "inspect-open" : ""} ${!library && (u.mobileInspector || shelf) ? "show-mobile-inspector" : ""}">
+    <header class="topbar"><a class="brand" href="${e(pageUrl("home"))}">${brand}<b>Noopolis</b></a><i class="header-divider"></i><div class="society-chooser">
       <span class="crumb-root">Societies<span>/</span></span><button class="project-button" data-action="nav" aria-expanded="${u.navOpen}">${e(s.name)}${icon("down")}</button>${u.navOpen ? projectMenu(data, s) : ""}</div>
       <div class="header-actions"><span class="save-state"><i class="status-dot ${u.dirty ? "pending" : ""}"></i>${u.folder ? (u.dirty ? "Local draft" : "Folder connected") : "Local workspace"}</span>
       ${u.folder ? btn("save-folder", "Save to folder", "open", "button subtle save-button") : ""}${btn("export", "Export", "export", "button outline")}</div></header>
-    ${rail(u, s)}<main class="work-area">${u.page === "people" ? peopleDirectory(s, u) : mapPanel(s, u, scene)}</main>
-    ${library ? presetPanel(data, s, u) : u.inspectorOpen ? inspector(s, data, u) : ""}</div>`;
+    ${rail(u, s)}<main class="work-area">${library ? libraryView(data, s, u) : u.page === "people" ? peopleDirectory(s, u) : mapPanel(s, u, scene)}</main>
+    ${shelf ? libraryView(data, s, u, true) : !library && u.inspectorOpen ? inspector(s, data, u) : ""}</div>`;
 }
 function mapPanel(s, u, scene) {
   const f = entity(s, u.focus) || s;
@@ -43,13 +49,13 @@ function mapPanel(s, u, scene) {
     <p>${count(s.people.length, "person", "people")} <i></i> ${count(s.teams.length, "group")} <i></i> ${count(s.relations.length, "relationship")}</p></div>
     <div class="view-picker" aria-label="Canvas view">${viewTab(u, "map", "Canvas", "nodes")}${viewTab(u, "3d", "3D", "cube")}</div></header>
     <div class="map-stage"><div class="stage-tools">${one ? btn("tool", "Select and move nodes", "pointer", u.tool === "select" ? "on" : "", "select", true) + btn("tool", "Pan canvas", "hand", u.tool === "pan" ? "on" : "", "pan", true) + "<i></i>" : ""}${btn("fit", "Fit view", "fit", "", "", true)}</div>
-    <div class="add-wrap"><div class="add-controls">${btn("page", "Presets", "library", "button preset-toggle " + (u.page === "library" ? "active" : ""), u.page === "library" ? "map" : "library")}${btn("add", "Add node", "plus", "button coral-action")}</div>${u.menu ? palette() : ""}</div>
+    <div class="add-wrap"><div class="add-controls">${btn("shelf", "Library", "library", "button preset-toggle " + (u.shelf ? "active" : ""))}${btn("add", "Add node", "plus", "button coral-action")}</div>${u.menu ? palette() : ""}</div>
     ${one ? mapContent(s, u, scene) : '<canvas id="orbit" tabindex="0" aria-label="3D organization. Drag or use arrow keys to rotate."></canvas>'}
     <div class="stage-bottom"><div class="canvas-tools">${btn("zoom-out", "Zoom out", "minus", "", "", true)}<button data-action="fit" data-zoom title="Fit view">${Math.round(u.zoom * 100)}%</button>${btn("zoom-in", "Zoom in", "plus", "", "", true)}</div>
     <span class="gesture-hint">${one ? "Drag a port to connect" : "Drag to rotate"}<i></i>Scroll to zoom</span></div></div>${castStrip(s, u)}</section>`;
 }
 function castStrip(s, u) {
-  return `<footer class="cast-strip"><div class="cast-caption">${icon("people")}<span>Cast</span><small>${s.people.length}</small></div><div class="cast-people">${s.people.map((p) => `<button class="cast-btn ${p.id === u.selected ? "picked" : ""}" data-action="select" data-id="${e(p.id)}" aria-label="Inspect ${e(p.name)}" title="${e(p.name)}">${avatar(s, p)}</button>`).join("")}${btn("new-person", "Add person", "plus", "add-cast", s.id, true)}</div>${btn("page", "View all", "right", "view-all", "people")}</footer>`;
+  return `<footer class="cast-strip"><div class="cast-caption">${icon("people")}<span>Cast</span><small>${s.people.length}</small></div><div class="cast-people">${s.people.map((p) => `<button class="cast-btn ${p.id === u.selected ? "picked" : ""}" data-action="select" data-id="${e(p.id)}" aria-label="Inspect ${e(p.name)}" title="${e(p.name)}">${avatar(s, p)}</button>`).join("")}${btn("new-person", "Add person", "plus", "add-cast", s.id, true)}</div><a class="view-all" href="${e(pageUrl("people"))}">View all ${icon("right")}</a></footer>`;
 }
 const pos = (b) => {
   return `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px`;
@@ -112,19 +118,14 @@ function mapContent(s, u, scene) {
     ${!scene.frames.length ? `<div class="empty-canvas"><i>${icon("nodes")}</i><h2>Build your society</h2><p>Start with a person or a group.</p>${btn("new-person", "Create a person", "plus", "button outline", s.id)}</div>` : ""}`;
 }
 
-export function syncPresetLink(open) {
-  if (open === (location.hash === "#presets")) return;
-  const url = new URL(location.href);
-  url.hash = open ? "presets" : "";
-  try {
-    history.replaceState(history.state, "", url);
-  } catch {}
-}
 export function bindWorkspace(app, dialog, ui, { action, render, clear, toast }) {
   bindPresetPanel(app, ui);
-  window.addEventListener("hashchange", () => {
-    if (location.hash === "#presets") action("page", "library");
-    else if (ui.page === "library") action("page", "map");
+  app.addEventListener("change", (event) => {
+    const input = event.target.closest("[data-access]");
+    if (input)
+      action("access", input.dataset.access, { key: input.value, enabled: input.checked }).catch((err) =>
+        toast(err.message),
+      );
   });
   app.addEventListener("click", (event) => {
     const b = event.target.closest("button[data-action]");
@@ -151,9 +152,9 @@ export function bindWorkspace(app, dialog, ui, { action, render, clear, toast })
   document.addEventListener("keydown", (event) => {
     if (dialog.open) return;
     if (event.key === "Escape") clear();
-    if (event.key === "Escape" && (ui.menu || ui.navOpen || ui.mobileInspector || ui.page === "library")) {
+    if (event.key === "Escape" && (ui.menu || ui.navOpen || ui.mobileInspector || ui.shelf)) {
       ui.mobileInspector = false;
-      if (ui.page === "library") ui.page = "map";
+      ui.shelf = false;
       ui.menu = false;
       ui.navOpen = false;
       render();

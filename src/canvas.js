@@ -54,7 +54,11 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     u.reveal = null;
     const top = 64,
       bottom = 54;
-    u.zoom = bounded(Math.min((r.width - (compact ? 22 : 48)) / slice.w, (r.height - top - bottom) / slice.h), 0.15, 1.16);
+    u.zoom = bounded(
+      Math.min((r.width - (compact ? 22 : 48)) / slice.w, (r.height - top - bottom) / slice.h),
+      0.15,
+      1.16,
+    );
     camera.x = Math.round((r.width - slice.w * u.zoom) / 2 - slice.x * u.zoom);
     camera.y = Math.round(top + (r.height - top - bottom - slice.h * u.zoom) / 2 - slice.y * u.zoom);
     u.autoFit = false;
@@ -103,7 +107,9 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     pending = u.pendingPort = origin;
     view.classList.add("connecting");
     world
-      .querySelector(`.port[data-id="${CSS.escape(origin.id)}"][data-port="${origin.side}"][data-side="${origin.flank}"]`)
+      .querySelector(
+        `.port[data-id="${CSS.escape(origin.id)}"][data-port="${origin.side}"][data-side="${origin.flank}"]`,
+      )
       ?.classList.add("armed");
     callbacks.toast("Choose the other person or group to connect.");
   }
@@ -250,6 +256,11 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     const action = e.dataTransfer.getData("application/x-noopolis");
     const p = point(e.clientX, e.clientY),
       frame = groupAt(p);
+    if (action.startsWith("asset:")) {
+      const actor = e.target.closest("[data-node], [data-shared]");
+      callbacks.dropAsset(action.slice(6), actor?.dataset.node || actor?.dataset.id || frame?.node?.id || u.focus);
+      return;
+    }
     if (action.startsWith("preset:")) {
       callbacks.dropPreset(action.slice(7), frame?.id || (u.focus === s.id ? null : u.focus), frame ? null : p);
       return;

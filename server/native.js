@@ -1,0 +1,103 @@
+import { parse } from "yaml";
+import { connection, availableConnections } from "../src/access.js";
+
+// Browser designs may hold symbolic credential references but never materialized credentials.
+function portable(record, key = "") {
+  if (typeof record === "string") {
+    if (/_FILE$/i.test(key) && record.startsWith("/")) return true;
+    if (/password|token|secret|api[_-]?key/i.test(key))
+      return /^[A-Z_][A-Z0-9_]*$/.test(record) || /^\$\{[^}]+\}$/.test(record);
+    return true;
+  }
+  if (!record || typeof record !== "object") return true;
+  return Object.entries(record).every(([name, value]) => name !== "value" && portable(value, name));
+}
+export function authoredNetworks(doc, unmapped) {
+  return (doc.networks || []).filter((n) => {
+    const tokens = n.server?.auth?.tokens || [];
+    const valid =
+      n.provider === "moltnet" &&
+      tokens.every((t) => t.secret && !t.value && Array.isArray(t.scopes)) &&
+      portable(n.rooms) &&
+      portable(tokens.map((t) => ({ secret: t.secret })));
+    if (!valid) unmapped.add("Nonportable network credentials stay in the original folder.");
+    return valid;
+  });
+}
+export function authoredTools(doc, shared, unmapped) {
+  const declarations = doc.environment?.mcp_servers || [];
+  const explicit = new Map(declarations.map((v) => [v.name, v]));
+  const available = new Map(shared.map((v) => [v.name, v]));
+  const result = [];
+  for (const name of new Set([...available.keys(), ...explicit.keys()])) {
+    const base = available.get(name),
+      chosen = explicit.get(name);
+    if (base?.opt_in && !chosen) continue;
+    try {
+      const own = chosen?.transport
+        ? chosen
+        : { ...base, ...chosen, ...(base?.env || chosen?.env ? { env: { ...base?.env, ...chosen?.env } } : {}) };
+      if (!own.transport || !portable(own.env) || (own.auth && !portable(own.auth))) throw Error();
+      if (
+        own.transport === "stdio" &&
+        own.command === "node" &&
+        own.args?.[0] === "${workspace}/.noopolis-tools/tool-access.cjs" &&
+        own.args.length === 2
+      ) {
+        const original = connection(JSON.parse(own.args[1]));
+        if (original.name !== own.name || JSON.stringify(original.tools) !== JSON.stringify(own.tools)) throw Error();
+        result.push(original);
+      } else result.push(connection(own));
+    } catch {
+      unmapped.add("Unsupported MCP declarations stay in the original folder.");
+    }
+  }
+  return result.length ? [{ id: "native-tools", name: "Project tools", connections: result }] : undefined;
+}
+export async function nativeWorldFiles(s, read, unmapped) {
+  const worldFiles = {};
+  for (const name of ["Simfile", "board/Simfile", "reader/follows.yaml"]) {
+    const body = await read(name);
+    if (!body) continue;
+    try {
+      const doc = parse(body);
+      if (name === "reader/follows.yaml") {
+        if (
+          !Array.isArray(doc?.follows) ||
+          doc.follows.some((f) =>
+            Object.keys(f).some(
+              (k) => !["id", "remote_base_url", "remote_network_id", "rooms", "visibility"].includes(k),
+            ),
+          )
+        )
+          throw Error();
+        s.follows = doc.follows;
+      } else if (doc?.simfile_version !== "0.1" || doc.dynamics || doc.world_sidecar) throw Error();
+      worldFiles[name] = body;
+    } catch {
+      unmapped.add(name + " references additional source in the original folder.");
+    }
+  }
+  if (Object.keys(worldFiles).length) s.worldFiles = worldFiles;
+}
+export function mergeCompanion(design, native) {
+  if (!native) return;
+  for (const key of ["worldFiles", "follows"]) if (native[key] && !design[key]) design[key] = native[key];
+  const targets = new Map([design, ...design.teams, ...design.people].map((n) => [n.id, n]));
+  for (const source of [...native.teams, ...native.people]) {
+    const node = targets.get(source.name);
+    if (!node) continue;
+    for (const key of ["networks", "surfaces", "runtime", "memory", "execution", "schedule", "soul", "seed"])
+      if (source[key] !== undefined && node[key] === undefined) node[key] = source[key];
+    if (node.teamIds && source.toolsets?.length) {
+      const known = new Set(availableConnections(design, node).map((c) => c.name));
+      const extra = source.toolsets.flatMap((a) => a.connections).filter((c) => !known.has(c.name));
+      if (extra.length)
+        node.toolsets = [...(node.toolsets || []), { id: "native-tools", name: "Project tools", connections: extra }];
+    }
+    if (node.prompt === undefined && source.prompt && !/^# [^\n]+\n\n(?:Society|Team) id: /.test(source.prompt))
+      node.prompt = source.prompt;
+    if (node.prompt === undefined && source.nativePrompt && !/^# [^\n]+\n\nAgent id: /.test(source.instructions))
+      node.prompt = source.instructions;
+  }
+}
