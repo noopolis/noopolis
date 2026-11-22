@@ -15,7 +15,8 @@ the parent header moves its entire organization.
 The organization canvas opens with its immediate groups inside the parent
 frame. Each folded group shows its member count. Open a group to see who belongs.
 
-Choose **3D** to explore the same structure as places. Zoom toward a group or
+Choose **3D** to explore the same structure as places. Organizations open at
+an isometric angle. Zoom toward a group or
 click it to go inside. Zoom out one level or follow the path back. Small teams
 show their robot avatars in the overview. Drag to orbit, hold Command to pan,
 or select **Pan** below the scene. **Fit view** returns to the whole project.
