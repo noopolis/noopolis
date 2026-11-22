@@ -1,6 +1,7 @@
 import { entities, kind, tone } from "./model.js";
 import { palettes } from "./visuals.js";
 import { wheelZoomStep } from "./zoom.js";
+import { clampTilt, dragOrbit, projectOrbit } from "./orbit-camera.js";
 
 export function orbit(canvas, s, u, select, zoomBy) {
   const ctx = canvas.getContext("2d"),
@@ -52,13 +53,9 @@ export function orbit(canvas, s, u, select, zoomBy) {
     const scale = Math.min(w / 360, h / (275 + maxDepth * 29)) * u.zoom,
       yaw = u.yaw,
       tilt = u.tilt;
-    const project = ({ x, y, z }) => {
-      const xx = x * Math.cos(yaw) - z * Math.sin(yaw),
-        zz = x * Math.sin(yaw) + z * Math.cos(yaw);
-      const yy = y * Math.cos(tilt) - zz * Math.sin(tilt),
-        depth = y * Math.sin(tilt) + zz * Math.cos(tilt);
-      const k = 440 / (480 - depth);
-      return { x: w / 2 + xx * scale * k, y: h * 0.48 - yy * scale * k, z: depth, k };
+    const project = (point) => {
+      const p = projectOrbit(point, yaw, tilt);
+      return { ...p, x: w / 2 + p.x * scale, y: h * 0.48 + p.y * scale };
     };
     const pos = new Map([...positions].map(([k, v]) => [k, project(v)]));
     const line = (a, b, color, width = 1, dash = []) => {
@@ -217,8 +214,7 @@ export function orbit(canvas, s, u, select, zoomBy) {
       dy = y - down.y;
     if (Math.hypot(dx, dy) > 3) down.dragged = true;
     if (down.dragged) {
-      u.yaw = down.yaw + dx * 0.009;
-      u.tilt = Math.max(-0.85, Math.min(1, down.tilt - dy * 0.008));
+      dragOrbit(u, down, dx, dy);
       draw();
     }
   };
@@ -244,11 +240,11 @@ export function orbit(canvas, s, u, select, zoomBy) {
     if (step) zoomBy(step);
   };
   canvas.onkeydown = (e) => {
-    const rotations = { ArrowLeft: [-0.14, 0], ArrowRight: [0.14, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] };
+    const rotations = { ArrowLeft: [-0.14, 0], ArrowRight: [0.14, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] };
     if (rotations[e.key]) {
       e.preventDefault();
       u.yaw += rotations[e.key][0];
-      u.tilt = Math.max(-0.85, Math.min(1, u.tilt + rotations[e.key][1]));
+      u.tilt = clampTilt(u.tilt + rotations[e.key][1]);
       draw();
     }
     if (["+", "=", "-"].includes(e.key)) {

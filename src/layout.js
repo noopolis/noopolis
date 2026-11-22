@@ -1,4 +1,5 @@
 import { descendants } from "./model.js";
+import { groupScope } from "./group-scope.js";
 
 export const TILE = { w: 142, h: 126, portrait: 78 };
 const groupWidth = 340,
@@ -91,30 +92,10 @@ export function savedPosition(f) {
 }
 
 export function buildCanvasScene(s, focus = s.id) {
-  const parent = focus === s.id ? null : focus;
-  const children = s.teams.filter((t) => t.parentId === parent);
-  if (!children.length || s.people.length <= 36) return buildScene(s, focus);
-  const owner = new Map(), folded = new Map();
-  for (const t of children) {
-    const subtree = descendants(s, t.id);
-    for (const id of subtree) owner.set(id, t.id);
-    folded.set(t.id, { groups: subtree.size - 1, people: 0 });
-  }
-  let total = 0;
-  const overlaps = new Map();
-  for (const p of s.people) {
-    const memberships = [...new Set(p.teamIds.map((id) => owner.get(id)).filter(Boolean))].sort();
-    if (memberships.length) total++;
-    for (const [i, a] of memberships.entries()) {
-      folded.get(a).people++;
-      for (const b of memberships.slice(i + 1)) {
-        const pair = a + "/" + b;
-        overlaps.set(pair, (overlaps.get(pair) || 0) + 1);
-      }
-    }
-  }
-  if (total <= 36) return buildScene(s, focus);
-  const scene = buildScene(s, focus, folded);
+  if (s.people.length <= 36) return buildScene(s, focus);
+  const { summaries, overlaps, peopleInGroups } = groupScope(s, focus);
+  if (peopleInGroups <= 36) return buildScene(s, focus);
+  const scene = buildScene(s, focus, summaries);
   for (const [pair, people] of overlaps) {
     const [a, b] = pair.split("/").map((id) => scene.byId.get(id));
     scene.edges.push({ a, b, kind: "shared", overlap: people });
@@ -160,7 +141,7 @@ export function buildScene(s, focus = s.id, folded) {
   for (let i = order.length - 1; i >= 0; i--) {
     const f = order[i];
     f.nested = f.children.length;
-    f.count = f.tiles.length + f.nested;
+    f.count = f.summary ? f.summary.groups + f.summary.people : f.tiles.length + f.nested;
     if (f.nested) pack(f.children, inset, f.childTop, 96, true);
     resizeFrame(f);
   }
