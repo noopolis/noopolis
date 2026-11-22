@@ -4,7 +4,8 @@ import { posix } from "node:path";
 import { parse } from "yaml";
 import { canalWard, wardPopulation } from "./canal-ward.js";
 import { buildCanvasScene } from "./layout.js";
-import { FORMAT, validTrip, validateSociety } from "./model.js";
+import { FORMAT, teamFields, validTrip, validateSociety } from "./model.js";
+import { workspace } from "./views.js";
 import { projectFromTemplate, societyPresets } from "./projects.js";
 import { designFiles } from "./io.js";
 
@@ -77,4 +78,19 @@ test("a large canvas opens by district, then by household, then by resident", ()
   assert.deepEqual(home.edges.map((e) => e.rel.type), ["Cares for"]);
   const site = buildCanvasScene(s, "lockside-works");
   assert.ok(site.actors.length > 1 && site.actors.every((a) => a.node.teamIds.includes("lockside-works")));
+});
+
+test("only an empty workplace offers Add a member on its folded card", (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "location");
+  Object.defineProperty(globalThis, "location", { configurable: true, value: new URL("http://localhost/canvas.html") });
+  t.after(() => previous ? Object.defineProperty(globalThis, "location", previous) : delete globalThis.location);
+  const s = canalWard();
+  s.teams.push(teamFields("empty-desk", "Empty desk", "civic-life"));
+  const ui = { page: "map", view: "map", focus: "civic-life", zoom: 1 };
+  const scene = buildCanvasScene(s, ui.focus);
+  const html = workspace({ societies: [s], favourites: [] }, s, ui, scene);
+  const addButtons = [...html.matchAll(/class="blank-group" data-action="new-person" data-id="([^"]+)"/g)];
+  assert.deepEqual(addButtons.map((m) => m[1]), ["empty-desk"]);
+  assert.equal((html.match(/class="group-summary"/g) || []).length, 10);
+  assert.match(html, /aria-label="Open The Canal Ledger"><span>22 people<\/span>/);
 });

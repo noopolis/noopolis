@@ -2,6 +2,13 @@
 
 ## Status
 
+All ten folded school and workplace cards had an empty-roster action over
+their counts. Headless Chrome now measures zero overlaps at 1440 and 390
+pixels. A vertical drag moves the foreground in the same direction as the
+mouse and returns to its original position on the reverse drag.
+The requested 3D map follows the real organization hierarchy. The default
+behavior for selecting a branch is awaiting the operator's preference.
+
 Canal Ward opens with 50 families and 200 PicoClaw residents. The household
 count is adjustable. All 200 compiled in five residential districts. The
 125-resident version compiled together, with two private rooms per resident.
