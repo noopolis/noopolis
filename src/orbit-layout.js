@@ -1,6 +1,6 @@
 import { floorPoint } from "./orbit-camera.js";
 
-export function orbitLayout(scene, width, height, requestedPage = 0) {
+export function orbitLayout(scene, width, height, requestedPage = 0, camera) {
   const modelUnit = Math.max(0.7, Math.min(3.4, width / 345, height / 230));
   const unit = Math.max(modelUnit, height / 210, width / 620);
   const [owner, ...entries] = scene.nodes;
@@ -8,7 +8,7 @@ export function orbitLayout(scene, width, height, requestedPage = 0) {
   function place(entry, x, y, size = 1) {
     points.push({
       ...entry,
-      at: floorPoint((x - width / 2) / unit, (y - height / 2) / unit),
+      at: floorPoint((x - width / 2) / unit, (y - height / 2) / unit, camera),
       size: (size * modelUnit) / unit,
     });
   }

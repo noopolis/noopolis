@@ -16,7 +16,7 @@ export function paintOrbit(canvas, u, scene, layout, elements, hovered) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   function project(at) {
-    const p = projectOrbit(at, u.yaw, u.tilt);
+    const p = projectOrbit(at, u.yaw, u.tilt, u.orthographic);
     return {
       ...p,
       x: w / 2 + u.orbitPan.x + p.x * layout.unit * u.zoom,

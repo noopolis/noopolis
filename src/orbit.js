@@ -1,4 +1,4 @@
-import { homeOrbit } from "./orbit-camera.js";
+import { projectCamera } from "./orbit-camera.js";
 import { bindOrbitInput } from "./orbit-input.js";
 import { orbitLayout } from "./orbit-layout.js";
 import { paintOrbit } from "./orbit-paint.js";
@@ -8,6 +8,7 @@ import { drawRobotAvatars } from "./robot-avatars.js";
 import { drawIcons } from "./visuals.js";
 
 export function orbit(canvas, s, u, inspect) {
+  const home = projectCamera(s);
   const space = canvas.closest(".orbit-space"),
     pane = space.parentElement,
     stage = pane.parentElement;
@@ -42,7 +43,7 @@ export function orbit(canvas, s, u, inspect) {
     if (!layout || key !== sizeKey) {
       const focused = document.activeElement?.closest("[data-orbit-id]")?.dataset.orbitId;
       hovered = null;
-      layout = orbitLayout(scene, w, h, u.orbitPage);
+      layout = orbitLayout(scene, w, h, u.orbitPage, home);
       u.orbitPage = layout.page;
       sizeKey = w + "/" + h + "/" + layout.page;
       layer.innerHTML = layout.points.map((p, i) => nodeControl(s, p, i === 0)).join("");
@@ -117,7 +118,7 @@ export function orbit(canvas, s, u, inspect) {
     draw();
   }
   function fit() {
-    Object.assign(u, homeOrbit);
+    Object.assign(u, home);
     go(scene.root.id);
   }
   function highlight(e) {

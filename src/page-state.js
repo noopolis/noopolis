@@ -1,6 +1,6 @@
 import { documentPage } from "./routes.js";
 import { STORAGE } from "./model.js";
-import { homeOrbit } from "./orbit-camera.js";
+import { homeOrbit, projectCamera } from "./orbit-camera.js";
 export const page = documentPage(new URL(location.href), document.body.dataset.page);
 export const canvasViews = { "#2d": "map", "#3d": "3d" };
 const prefix = "noopolis.view.v2.";
@@ -42,6 +42,7 @@ export function newState(s) {
   if (page === "home" || !s) {
     return { page, societyId: s?.id, start: "welcome", starterType: "society", navOpen: false, dirty: false };
   }
+  const home = projectCamera(s);
   const state = {
     societyId: s.id,
     focus: s.id,
@@ -49,7 +50,8 @@ export function newState(s) {
     tab: "about",
     query: "",
     zoom: 1,
-    ...homeOrbit,
+    orthographic: false,
+    ...home,
     orbitPan: { x: 0, y: 0 },
     orbitTool: "orbit",
     orbitPage: 0,
@@ -66,13 +68,14 @@ export function newState(s) {
   };
   const stored = read(prefix + s.id);
   if (stored) for (const k of fields) if (Object.hasOwn(stored, k)) state[k] = stored[k];
+  if (home.orthographic && stored?.yaw === homeOrbit.yaw && stored.tilt === homeOrbit.tilt) Object.assign(state, home);
   if (stored && stored.canvasLayout !== 2) Object.assign(state, { canvasLayout: 2, autoFit: true });
   const openPalette = page === "map" && new URL(location.href).searchParams.get("add") === "1";
   const view = page === "map" && canvasViews[location.hash];
   return {
     ...state,
     page,
-    ...(view === "3d" && state.view !== view ? { view, zoom: 1, ...homeOrbit, orbitPan: { x: 0, y: 0 } } : {}),
+    ...(view === "3d" && state.view !== view ? { view, zoom: 1, ...home, orbitPan: { x: 0, y: 0 } } : {}),
     ...(view === "map" && state.view !== view ? { view, autoFit: true } : {}),
     ...(openPalette ? { view: "map", autoFit: true } : {}),
     shelf: openPalette,
