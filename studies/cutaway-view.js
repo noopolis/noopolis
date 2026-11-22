@@ -272,7 +272,8 @@ export function orbit(canvas, s, u, inspect) {
     draw();
   }
   if (plan) u.orbitTool = "pan";
-  bindOrbitInput(space, u, tools, { draw, open, zoom, up, fit }, signal);
+  // This camera's azimuth is the negative of the saved yaw.
+  bindOrbitInput(space, u, tools, { draw, open, zoom, up, fit, yawSign: -1 }, signal);
   space.addEventListener(
     "click",
     (e) => {

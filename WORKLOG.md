@@ -2,6 +2,10 @@
 
 ## Status
 
+The newsroom cutaway now tracks horizontal drag using its camera's own azimuth.
+The signed mouse regression reproduced the reversed movement. Both mouse axes,
+arrow keys, temporary Command-pan and the floor plan passed in headless Chrome.
+
 All five newsroom desks are reversed around their original table centers.
 The robots keep their original facing direction. Each has the keyboard
 in reach and the lit side of the monitor in view. The chair, robot and
