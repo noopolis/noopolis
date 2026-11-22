@@ -12,7 +12,7 @@ import { drawRobotAvatars } from "./robot-avatars.js";
 import { drawIcons } from "./visuals.js";
 import { orbit } from "./orbit.js";
 import { fileAction } from "./workspace-files.js";
-import { bindWelcome, chooseHouseholds, filterProjects, showStarter } from "./home.js";
+import { bindWelcome, chooseWardPreset, filterProjects, showStarter } from "./home.js";
 import { openReplay } from "./replay-panel.js";
 import { blankProject, projectFromTemplate, projectTemplates } from "./projects.js";
 import { draftKey, folderRead, folderDismissed, readFolderDraft, restoreFolder } from "./io.js";
@@ -235,9 +235,7 @@ async function action(name, id, options = {}) {
         for (let i = 2; data.societies.some((s) => s.name === name); i++) name = template.name + " " + i;
         openNew(projectFromTemplate(template, name));
       };
-      if (id === "society-canal-ward")
-        chooseHouseholds((societyPreset) => create({ ...preset, name: societyPreset.name, societyPreset }));
-      else create(preset);
+      if (!chooseWardPreset(preset, create)) create(preset);
       break;
     }
     case "group-palette":

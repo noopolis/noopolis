@@ -1,9 +1,10 @@
 import { buildFilter } from "./build-filter.js";
+import { buildHarness } from "./build-harness.js";
 import { build } from "esbuild";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { pageFiles } from "../src/routes.js";
 const common = { bundle: true, write: false, minify: true, legalComments: "inline" };
-await buildFilter();
+await Promise.all([buildFilter(), buildHarness()]);
 const [script, style, shell, license] = await Promise.all([
   build({ ...common, entryPoints: ["src/entry.js"], format: "iife", target: "es2021" }),
   build({ ...common, entryPoints: ["styles/main.css"], loader: { ".woff2": "dataurl", ".webp": "dataurl" } }),

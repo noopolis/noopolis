@@ -2,6 +2,22 @@
 
 ## Status
 
+Canal Ward Assembly is an organization preset with 200 scripted voices.
+Codex used Spawnfile's public adapter interface. Local Node processes read
+the compiled scripts and answer a cue for each round. The editable
+organization keeps its five district panels. Each panel fits the current
+native limit of 128 agents and produces a 40-voice Docker image. A resident
+who belongs to two compile units still has one turn per round.
+
+The offline builder downloaded the complete ZIP without an HTTP request.
+All 200 identities compiled from those exact files. All five images built
+locally. In a two-voice pilot, Relay-001 spoke the line edited in the
+builder. A second rehearsal produced the identical four turns. The native
+Docker image returned the same text with networking disabled. All 60 tests
+passed, including the public compiler integration. The local evidence is
+in `.local/scripted-assembly`. The full roll call awaits operator approval
+under the pilot-before-scale rule.
+
 All ten folded school and workplace cards had an empty-roster action over
 their counts. Headless Chrome now measures zero overlaps at 1440 and 390
 pixels. A vertical drag moves the foreground in the same direction as the
