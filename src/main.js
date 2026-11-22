@@ -1,14 +1,18 @@
+import { mergeWorkspace } from "./shared-state.js";
+import { page, newState, saveView, memoryPackets, savePackets, firstFolderVisit } from "./page-state.js";
+import { pageUrl } from "./routes.js";
+import { catalogAction, changeAccess } from "./catalog-ui.js";
 import { libraryAction } from "./library.js";
 import { createEditing } from "./editing.js";
-import { demo, prepareExample, uid, readWorkspace, STORAGE, entity, kind, emptySociety } from "./model.js";
-import { workspace, bindWorkspace, syncPresetLink } from "./views.js";
+import { demo, prepareExample, readWorkspace, STORAGE, entity, kind } from "./model.js";
+import { workspace, bindWorkspace } from "./views.js";
 import { buildScene } from "./layout.js";
 import { mountCanvas } from "./canvas.js";
 import { drawRobotAvatars } from "./robot-avatars.js";
 import { drawIcons } from "./visuals.js";
 import { orbit } from "./orbit.js";
 import { modal, confirmChange } from "./forms.js";
-import { download, pickFile, openDesign, readMemory, folderRead, folderWrite, readFolderDraft, draftKey } from "./io.js";
+import { download, pickFile, openDesign, readMemory, folderRead, folderWrite, restoreFolder, draftKey } from "./io.js";
 
 let data,
   readError = "";
@@ -18,30 +22,9 @@ try {
   readError = "Saved workspace could not be opened. Export a design to keep this session.";
   data = { version: 1, active: "common-ground", societies: [demo()], favourites: [] };
 }
+let lastSaved = structuredClone(data);
 const society = () => data.societies.find((s) => s.id === data.active) || data.societies[0];
-const ui = {
-  page: "map",
-  view: "map",
-  tab: "about",
-  focus: "",
-  selected: "",
-  query: "",
-  zoom: 1,
-  yaw: -0.56,
-  tilt: 0.28,
-  menu: false,
-  navOpen: false,
-  memories: new Map(),
-  folder: null,
-  societyId: "",
-  dirty: false,
-  autoFit: true,
-  camera: { x: 0, y: 0 },
-  tool: "select",
-  inspectorOpen: true,
-  mobileInspector: false,
-  pendingPort: null,
-};
+const ui = { memories: memoryPackets() };
 let redraw = () => {},
   graph,
   observer,
@@ -58,31 +41,17 @@ function toast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove("show"), 4400);
 }
-function reset(s, page = "map") {
+function reset(s) {
+  saveView(ui);
   prepareExample(s);
-  Object.assign(ui, {
-    societyId: s.id,
-    focus: s.id,
-    selected: s.people[0]?.id || s.teams[0]?.id || s.id,
-    tab: "about",
-    page,
-    menu: false,
-    query: "",
-    navOpen: false,
-    autoFit: true,
-    presetParent: null,
-    reveal: null,
-    zoom: 1,
-    view: "map",
-    inspectorOpen: true,
-    mobileInspector: false,
-    pendingPort: null,
-    camera: { x: 0, y: 0 },
-  });
+  Object.assign(ui, newState(s));
+}
+function navigate(next) {
+  saveView(ui);
+  location.assign(pageUrl(next));
 }
 function render() {
   const s = society();
-  syncPresetLink(ui.page === "library");
   ui.folder = folderId === s.id ? folderState : null;
   ui.societyId = s.id;
   if (!entity(s, ui.focus) || kind(s, entity(s, ui.focus)) === "person") ui.focus = s.id;
@@ -94,13 +63,14 @@ function render() {
   const prior = app.querySelector("#inspector")?.dataset;
   observer?.disconnect();
   cancelAnimationFrame(frame);
-  const scene = ui.page !== "people" && ui.view === "map" ? buildScene(s, ui.focus) : null;
+  const scene = page === "map" && ui.view === "map" ? buildScene(s, ui.focus) : null;
   app.innerHTML = workspace(data, s, ui, scene);
   const sheet = app.querySelector("#inspector");
   if (sheet) {
     sheet.dataset.entity = ui.selected;
     sheet.dataset.tab = ui.tab;
-    if (ui.selected === prior?.entity && ui.tab === prior?.tab) sheet.querySelector(".inspect-scroll").scrollTop = scrollTop;
+    if (ui.selected === prior?.entity && ui.tab === prior?.tab)
+      sheet.querySelector(".inspect-scroll").scrollTop = scrollTop;
   }
   drawIcons(app);
   drawRobotAvatars(app);
@@ -110,6 +80,7 @@ function render() {
     ? mountCanvas(view, s, scene, ui, {
         persist,
         toast,
+        dropAsset: (id, target) => action("assign-asset", id, { target }).catch((e) => toast(e.message)),
         dropPreset: (id, parent, point) =>
           action("use-template", id, { drop: true, parent, point }).catch((e) => toast(e.message)),
         connect: (from, to) => action("new-relation", from, { target: to }).catch((e) => toast(e.message)),
@@ -141,7 +112,12 @@ function render() {
 function persist(markDirty = true) {
   if (markDirty && folderId === society().id) ui.dirty = true;
   try {
-    if (!readError) localStorage.setItem(STORAGE, JSON.stringify(data));
+    if (!readError) {
+      const latest = readWorkspace();
+      data = mergeWorkspace(lastSaved, data, latest);
+      localStorage.setItem(STORAGE, JSON.stringify(data));
+      lastSaved = structuredClone(data);
+    }
     if (markDirty && ui.folder && folderId === society().id) {
       localStorage.setItem(draftKey(ui.folder), JSON.stringify({ revision: ui.folder.revision, society: society() }));
     }
@@ -152,7 +128,7 @@ function persist(markDirty = true) {
 }
 function select(id, reveal = false) {
   if (!entity(society(), id)) return;
-  if (ui.page === "library") ui.page = "map";
+  ui.shelf = false;
   ui.selected = id;
   ui.tab = "about";
   ui.menu = false;
@@ -171,12 +147,14 @@ function changeZoom(step) {
   if (badge) badge.textContent = Math.round(ui.zoom * 100) + "%";
   redraw();
 }
-const edit = createEditing({ society, ui, getData: () => data, reset, render, persist, toast });
+const edit = createEditing({ society, ui, getData: () => data, reset, render, persist, toast, navigate });
 async function action(name, id, options = {}) {
   const s = society(),
     n = entity(s, id);
+  if (["assign-asset", "choose-asset", "detach-asset", "create-asset", "configure-asset"].includes(name))
+    return catalogAction(name, id, { data, s, ui, persist, render, toast }, options.target);
   if (/^(new|edit)-/.test(name)) {
-    if (ui.page === "library") ui.page = "map";
+    ui.shelf = false;
     ui.connectTarget = options.target;
     ui.dropPosition = options.position;
     ui.pendingPort = null;
@@ -203,20 +181,24 @@ async function action(name, id, options = {}) {
       ui.navOpen = !ui.navOpen;
       render();
       break;
-    case "page":
-      ui.page = id;
-      ui.mobileInspector = false;
-      ui.pendingPort = null;
-      ui.presetParent = null;
-      if (id === "library" && ui.view !== "map") {
+    case "shelf":
+      ui.shelf = !ui.shelf;
+      if (ui.shelf && ui.view !== "map") {
         ui.view = "map";
         ui.autoFit = true;
       }
       ui.menu = false;
-      ui.navOpen = false;
-      ui.query = "";
       render();
-      if (id === "library") app.querySelector(".preset-filters .chosen")?.focus({ preventScroll: true });
+      break;
+    case "access":
+      changeAccess(s, entity(s, ui.selected), id, options.key, options.enabled);
+      persist();
+      break;
+    case "open-society":
+      data.active = id;
+      reset(society());
+      persist(false);
+      navigate("map");
       break;
     case "society":
       data.active = id;
@@ -232,12 +214,12 @@ async function action(name, id, options = {}) {
       select(id, true);
       break;
     case "focus":
-      ui.page = "map";
       ui.view = "map";
       ui.focus = id;
       ui.zoom = 1;
       ui.autoFit = true;
       select(id);
+      if (page !== "map") navigate("map");
       break;
     case "up": {
       const f = entity(s, ui.focus);
@@ -252,7 +234,7 @@ async function action(name, id, options = {}) {
       render();
       break;
     case "view":
-      if (id === "3d" && ui.page === "library") ui.page = "map";
+      ui.shelf = false;
       ui.pendingPort = null;
       ui.view = id;
       ui.zoom = 1;
@@ -277,9 +259,10 @@ async function action(name, id, options = {}) {
     }
     case "preset-tab":
     case "favourite":
+    case "use-society":
     case "use-template":
     case "remove-template":
-      return libraryAction(name, id, { data, s, n, ui, persist, toast, render }, options);
+      return libraryAction(name, id, { data, s, n, ui, persist, toast, render, reset, navigate }, options);
     case "export": {
       try {
         download(s);
@@ -301,6 +284,7 @@ async function action(name, id, options = {}) {
         data.active = imported.id;
         reset(imported);
         persist();
+        if (page === "home") navigate("map");
         toast("Design opened.");
       };
       if (existing)
@@ -317,6 +301,7 @@ async function action(name, id, options = {}) {
       const f = await pickFile(".json");
       if (!f) break;
       ui.memories.set(s.id + "/" + id, await readMemory(f, n));
+      savePackets(ui.memories);
       render();
       break;
     }
@@ -344,40 +329,46 @@ async function action(name, id, options = {}) {
   }
 }
 bindWorkspace(app, dialog, ui, { action, render, clear: () => graph?.clear(), toast });
-window.addEventListener("storage", (event) => {
-  if (event.key !== STORAGE || dialog.open) return;
+function reloadWorkspace() {
   try {
-    const current = data.active;
+    const prior = ui.societyId;
     data = readWorkspace();
-    if (data.societies.some((x) => x.id === current)) data.active = current;
+    lastSaved = structuredClone(data);
+    if (prior !== society().id) reset(society());
     render();
   } catch {}
+}
+window.addEventListener("storage", (event) => {
+  if (event.key === STORAGE && !dialog.open) reloadWorkspace();
 });
-reset(society(), location.hash === "#presets" ? "library" : "map");
-render();
-document.fonts.ready.then(() => redraw());
-if (readError) toast(readError);
+window.addEventListener("pagehide", () => saveView(ui));
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) {
+    Object.assign(ui, newState(society()), { memories: memoryPackets() });
+    reloadWorkspace();
+  }
+});
+reset(society());
+if (document.querySelector('meta[name="noopolis-folder"]')) app.textContent = "Opening workspace…";
 folderRead()
   .then((folder) => {
-    if (!folder) return;
-    folderState = folder;
-    let s = folder.society || { ...emptySociety(folder.name || "New society"), id: "folder-" + folder.key };
-    const draft = readFolderDraft(folder);
-    if (draft && draft.revision === folder.revision) {
-      s = draft.society;
-      ui.dirty = true;
-    } else if (draft) {
-      const recovered = { ...draft.society, id: uid("recovered"), name: draft.society.name + " (recovered)" };
-      data.societies.push(recovered);
-      toast("A local draft was recovered as a separate society.");
-      localStorage.removeItem(draftKey(folder));
+    if (!folder) {
+      render();
+      return;
     }
-    folderId = s.id;
-    const local = data.societies.findIndex((x) => x.id === s.id);
-    if (local < 0) data.societies.push(s);
-    else data.societies[local] = s;
-    data.active = s.id;
-    reset(s, location.hash === "#presets" ? "library" : "map");
+    folderState = folder;
+    const restored = restoreFolder(folder, data, toast);
+    folderId = restored.s.id;
+    if (firstFolderVisit(folder.key)) data.active = folderId;
+    if (ui.societyId !== data.active) reset(society());
+    ui.dirty = restored.dirty && data.active === folderId;
     persist(false);
   })
-  .catch((error) => toast(error.message));
+  .catch((error) => {
+    render();
+    toast(error.message);
+  })
+  .finally(() => {
+    document.fonts.ready.then(() => redraw());
+    if (readError) toast(readError);
+  });

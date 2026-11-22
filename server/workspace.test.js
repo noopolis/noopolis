@@ -116,8 +116,11 @@ test("an exported design keeps call signs and shows rooms declared in its compan
     view.outlets.map((r) => [r.teamId, r.room]),
     [["news-desk", "bulletin"]],
   );
-  const desk = path.join(root, "teams/news-desk/Spawnfile");
-  await writeFile(desk, files["teams/news-desk/Spawnfile"].replace("visibility: public", "visibility: private"));
+  const desk = path.join(root, "teams/local-newsroom/teams/news-desk/Spawnfile");
+  await writeFile(
+    desk,
+    files["teams/local-newsroom/teams/news-desk/Spawnfile"].replace("visibility: public", "visibility: private"),
+  );
   const next = (await loadWorkspace(root)).view;
   assert.notEqual(next.revision, view.revision);
   assert.equal(next.outlets[0].visibility, "private");

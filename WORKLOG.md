@@ -2,6 +2,30 @@
 
 ## Status
 
+Codex completed the four static workspace pages, agent prompts, runtime
+choice, private Mneme banks, dream schedules and the local component library.
+Clank & Slop supplied the AGENTS.md, SOUL.md and shared TEAM.md convention.
+The editor keeps stable agent IDs and lets scopes share attached toolsets.
+Source export nests group directories, keeps one source per agent, and carries
+world, room and follow declarations. The default Moltnet is a loopback
+configuration. Infrastructure cards describe connections to running services.
+
+The local Spawnfile adapters compile OpenClaw, PicoClaw and Daimon. Hermes,
+OpenCode and OpenFang require additional adapters. Native OpenClaw and
+PicoClaw output omits MCP tool lists, so their restricted connections use
+an offline MCP tool filter. Integration tests listed tools, called an enabled
+tool and refused a disabled call over both local process and HTTP connections.
+The downloaded six-agent newsroom compiled for all three active targets. Its
+PicoClaw job file contains the edited 12-hour dream interval. OpenClaw also
+emitted a dream job in the mixed-runtime pilot. The current Daimon adapter
+writes memory configuration without a dream timer. The editor labels this.
+
+Thirty-six tests pass. Headless checks covered real navigation, Back, Forward,
+refresh, cross-tab society selection, a custom MCP, toolset and bundle, native
+drag and drop, exact prompt text, and a complete ZIP reimport on a static
+subpath and from one offline file. Both world files and the receiver Moltnet
+validated. The current sample with follows requires Moltnet v0.1.20 or later.
+
 Codex fixed scroll zoom in the canvas and 3D views. Zoom now follows scroll
 distance. Six one-pixel events at the same starting scale previously moved the
 canvas from 105% to 57%. They now move it by 0.25 percentage points. Headless
@@ -14,7 +38,7 @@ group can attach a reusable service to a particular shared resource.
 In a temporary compile, three residents received the same web connection. Two
 households used the same list tool with different resource addresses. A
 newsroom colleague outside both households received only the web connection.
-This checks generated configurations. The library UI is still a proposal.
+The current library adds these connections at the society, group or agent scope.
 
 The newsroom produces dated newspaper editions. Codex verified that Spawnfile
 compiles a society browser endpoint into Dial-6’s runtime configuration.
@@ -53,7 +77,7 @@ inspired by The Sims. Codex owns the editor and this redesign. The folder
 launcher and original Spawnfile export build on the earlier Opus contribution.
 The previous design remains on the visual-builder branch.
 
-Twenty-nine automated tests pass. Headless checks covered desktop and mobile,
+The earlier set of 29 tests passed. Headless checks covered desktop and mobile,
 keyboard insertion, native dragging, an empty canvas, saved societies, folder
 revisions and offline use. The public Spawnfile CLI compiled the exported
 project containing repeated teams and nested organizations.
@@ -75,10 +99,10 @@ Different groups can use separate resources from one service. One person can
 access resources through both household and team memberships. Access must also
 be enforced by the service.
 
-The existing library supplies team and organization presets and can save a
-whole society. Proposed personality presets supply traits and instructions.
-A starting memory pack would give a selected agent its own authored history
-through Mneme. Prepared recall packets currently open in the inspector.
+The library supplies societies, teams, organizations, personalities, starting
+memory documents and reusable connections. Applying a personality edits
+SOUL.md. Applying a starting memory writes the agent's MEMORY.md. The private
+Mneme bank is runtime state. Prepared recall packets open in the inspector.
 
 A Markdown web can connect all residents. A publisher claims an in-world
 address and puts issues there. Readers use the same browsing tools for every
@@ -108,11 +132,6 @@ The editor exports public Spawnfile sources and saves local folder revisions.
 
 ## Next steps
 
-The proposed editor change extends the existing preset library with society
-starters, personalities, memory packs and infrastructure. Verify it by using
-one memory pack for two independently scoped agents and adding an arbitrary
-MCP service twice for two households with separate lists. The editor layout
-awaits operator sign-off. The newspaper and newsstand remain example content.
-
-Story propagation in Simfile, live agent controls and the existing constitution
-remain open.
+Story propagation in Simfile, live agent controls and runtime ingestion
+of curated Mneme ledger entries remain future work. The newsroom web and
+household board cards can connect to independently provided MCP services.

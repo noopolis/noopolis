@@ -10,6 +10,13 @@ import { loadWorkspace, saveWorkspace } from "./workspace.js";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PACKAGE_ROOT = path.resolve(HERE, "..");
 export const INDEX_HTML = path.join(PACKAGE_ROOT, "index.html");
+const assets = new Map([
+  ["/canvas.html", "text/html"],
+  ["/people.html", "text/html"],
+  ["/library.html", "text/html"],
+  ["/app.css", "text/css"],
+  ["/app.js", "text/javascript"],
+]);
 const MAX_BODY = 2 * 1024 * 1024;
 const BASE_HEADERS = {
   "Cache-Control": "no-store",
@@ -74,11 +81,16 @@ export function createNoopolisServer({ root, indexPath = INDEX_HTML }) {
         return send(res, 421, { error: "Host not allowed" });
       }
       const url = new URL(req.url, `http://127.0.0.1:${port}`);
-      if (url.pathname === "/" || url.pathname === "/index.html") {
+      const home = url.pathname === "/" || url.pathname === "/index.html";
+      if (home || assets.has(url.pathname)) {
         if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "Method not allowed" });
-        const html = await fs.readFile(indexPath).catch(() => null);
-        if (!html) return send(res, 500, { error: "index.html is missing from the package" });
-        return send(res, 200, req.method === "HEAD" ? "" : html, "text/html; charset=utf-8");
+        const type = home ? "text/html" : assets.get(url.pathname);
+        const file = home ? indexPath : path.join(path.dirname(indexPath), url.pathname.slice(1));
+        let body = await fs.readFile(file, "utf8").catch(() => null);
+        if (body === null) return send(res, 404, { error: "Missing packaged asset" });
+        if (type === "text/html")
+          body = body.replace("<head>", '<head><meta name="noopolis-folder" content="connected">');
+        return send(res, 200, req.method === "HEAD" ? "" : body, type + "; charset=utf-8");
       }
       if (url.pathname !== "/api/workspace") return send(res, 404, { error: "Not found" });
       if (req.method === "GET") {

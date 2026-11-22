@@ -2,7 +2,7 @@ import { entity, kind, emptySociety, repairLeads, dropNode } from "./model.js";
 import { tripForm } from "./routine.js";
 import { societyForm, teamForm, personForm, relationForm, confirmChange } from "./forms.js";
 
-export function createEditing({ society, ui, getData, reset, render, persist, toast }) {
+export function createEditing({ society, ui, getData, reset, render, persist, toast, navigate }) {
   function selectedParent() {
     const s = society(),
       n = entity(s, ui.selected);
@@ -57,14 +57,16 @@ export function createEditing({ society, ui, getData, reset, render, persist, to
       case "new-society":
       case "edit-society": {
         const create = action === "new-society";
-        societyForm(s, create, (name, description) => {
+        societyForm(s, create, (name, description, prompt) => {
           if (create) {
             const fresh = emptySociety(name, description);
+            fresh.prompt = prompt;
             data.societies.push(fresh);
             data.active = fresh.id;
             reset(fresh);
-          } else Object.assign(s, { name, description });
+          } else Object.assign(s, { name, description, prompt });
           persist();
+          if (create && ui.page === "home") navigate("map");
         });
         break;
       }
@@ -88,15 +90,8 @@ export function createEditing({ society, ui, getData, reset, render, persist, to
           s,
           p,
           parent,
-          (v, bundle) => {
-            if (bundle) {
-              data.toolBundles = (data.toolBundles || []).filter((b) => b.name !== bundle.name);
-              data.toolBundles.push(bundle);
-            }
-            saveNode(s.people, v, p);
-          },
+          (v) => saveNode(s.people, v, p),
           () => removeNode(p),
-          data.toolBundles || [],
         );
         break;
       }

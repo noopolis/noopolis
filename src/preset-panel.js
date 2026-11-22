@@ -1,10 +1,10 @@
 import { btn, count, groupIcon, actorPortrait } from "./elements.js";
 import { esc as e, icon } from "./visuals.js";
-import { presets, presetParent } from "./presets.js";
+import { bulletinUrl } from "./routes.js";
 
 const rootOf = (f) => f.teams.find((t) => t.id === f.root);
 const organization = (f) => rootOf(f)?.groupType === "Organization";
-function destinations(s) {
+export function destinations(s) {
   const names = new Map([[null, ""]]),
     byId = new Map(s.teams.map((t) => [t.id, t]));
   const path = (t) => {
@@ -38,9 +38,12 @@ export function bindPresetPanel(app, u) {
     if (event.target.id === "preset-parent") u.presetParent = event.target.value;
   });
   app.addEventListener("dragstart", (event) => {
-    const card = event.target.closest("[data-preset]");
+    const card = event.target.closest("[data-preset], [data-asset]");
     if (!card || !event.dataTransfer) return;
-    event.dataTransfer.setData("application/x-noopolis", "preset:" + card.dataset.preset);
+    event.dataTransfer.setData(
+      "application/x-noopolis",
+      card.dataset.asset ? "asset:" + card.dataset.asset : "preset:" + card.dataset.preset,
+    );
     event.dataTransfer.effectAllowed = "copy";
   });
 }
@@ -61,7 +64,7 @@ function preview(f, root) {
     )
     .join("")}${f.people.length > 4 ? `<small>+${f.people.length - 4}</small>` : ""}</div>`;
 }
-function templateCard(f, saved) {
+export function templateCard(f, saved, society = false) {
   const root = rootOf(f);
   if (!root) return "";
   const children = f.teams.length - 1;
@@ -80,22 +83,6 @@ function templateCard(f, saved) {
     ${preview(f, root)}<div class="preset-info"><div class="preset-name"><h3>${e(f.name)}</h3>${saved ? btn("remove-template", "Remove " + f.name + " from saved presets", "x", "", f.id, true) : ""}</div>
     ${root.description ? `<p>${e(root.description)}</p>` : ""}<div class="preset-counts">${counts.join(" · ")}</div>
     <details><summary>Roles and dynamics</summary>${roleList ? "<p>" + roleList + "</p>" : ""}${root.dynamics ? "<p>" + e(root.dynamics) + "</p>" : ""}</details>
-    ${f.id === "preset-local-newsroom" ? '<a class="preset-bulletin" href="?example=bulletin">Explore bulletin distribution ' + icon("arrow") + '</a>' : ""}
-    ${btn("use-template", "Add to canvas", "plus", "button preset-add", f.id)}</div></article>`;
-}
-
-export function presetPanel(data, s, u) {
-  const sections = [
-    ["organizations", "Organizations", presets.filter(organization)],
-    ["teams", "Teams", presets.filter((f) => !organization(f))],
-    ["saved", "Saved", data.favourites],
-  ];
-  const tab = u.presetTab || "organizations",
-    visible = sections.find(([id]) => id === tab)[2];
-  const parent = presetParent(s, u),
-    groups = destinations(s);
-  return `<aside class="inspector preset-panel" aria-label="Preset library"><header class="inspect-bar"><div>${icon("library")}<b>Preset library</b></div>${btn("page", "Close presets", "x", "", "map", true)}</header>
-    <div class="preset-filters" role="group" aria-label="Preset categories">${sections.map(([id, label, items]) => `<button data-action="preset-tab" data-id="${id}" aria-pressed="${id === tab}" class="${id === tab ? "chosen" : ""}">${label}<small>${items.length}</small></button>`).join("")}</div>
-    <div class="preset-list">${visible.map((f) => templateCard(f, tab === "saved")).join("") || `<div class="preset-empty">${icon("star")}<h3>Keep your own presets</h3><p>Star a group, or save a whole society from its menu.</p></div>`}</div>
-    <div class="preset-destination"><label for="preset-parent">Add inside</label><select id="preset-parent">${groups.map(([id, name]) => `<option value="${id === s.id ? "" : e(id)}" ${id === (parent || s.id) ? "selected" : ""}>${e(name)}</option>`).join("")}</select><p>Or drag a preset onto the canvas.</p></div></aside>`;
+    ${f.id === "preset-local-newsroom" ? '<a class="preset-bulletin" href="' + e(bulletinUrl()) + '">Explore bulletin distribution ' + icon("arrow") + "</a>" : ""}
+    ${btn(society ? "use-society" : "use-template", society ? "Create society" : "Add to canvas", "plus", "button preset-add", f.id)}</div></article>`;
 }

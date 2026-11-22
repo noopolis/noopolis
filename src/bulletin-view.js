@@ -1,3 +1,4 @@
+import { pageUrl } from "./routes.js";
 import { brand, drawIcons, esc as e, icon } from "./visuals.js";
 import { actorPortrait } from "./elements.js";
 import { drawRobotAvatars } from "./robot-avatars.js";
@@ -88,11 +89,6 @@ function castCard(p) {
   return `<li class="edition-bot${isReader ? " edition-reader" : ""}"><span class="edition-portrait avatar">${actorPortrait(p)}</span>
     <b>${e(p.name)}</b><span>${e(p.role)}</span><small>${e(team(p.teamIds[0]))}</small></li>`;
 }
-function builderUrl() {
-  const url = new URL(location.href);
-  url.searchParams.delete("example");
-  return url.href;
-}
 export function mountBulletin() {
   const app = document.getElementById("app");
   let active = "follow";
@@ -103,7 +99,7 @@ export function mountBulletin() {
         `<button id="edition-tab-${key}" role="tab" type="button" data-route="${key}" aria-controls="edition-panel">${icon(r.icon)}${e(r.label)}</button>`,
     )
     .join("");
-  app.innerHTML = `<div class="edition"><header class="edition-bar"><span class="brand">${brand}<b>Noopolis</b></span><a href="${e(builderUrl())}">${icon("left")} Back to builder</a></header>
+  app.innerHTML = `<div class="edition"><header class="edition-bar"><span class="brand">${brand}<b>Noopolis</b></span><a href="${e(pageUrl("map"))}">${icon("left")} Back to builder</a></header>
     <main class="edition-page"><div class="edition-mast"><div><p>${e(newsroom)} <span>/</span> Distribution example</p><h1>Evening bulletin</h1></div>
     <button class="button outline edition-download" type="button" data-source-download>${icon("export")} Download example</button></div>
     <div class="edition-layout"><section class="edition-routes" aria-label="Bulletin routes"><div class="edition-tabs" role="tablist" aria-label="Delivery method">${controls}</div><div id="edition-route"></div></section>

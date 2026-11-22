@@ -1,17 +1,34 @@
+import { buildFilter } from "./build-filter.js";
 import { build } from "esbuild";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-
+import { pageFiles } from "../src/routes.js";
 const common = { bundle: true, write: false, minify: true, legalComments: "inline" };
-const [script, style, page, sansLicense] = await Promise.all([
+await buildFilter();
+const [script, style, shell, license] = await Promise.all([
   build({ ...common, entryPoints: ["src/entry.js"], format: "iife", target: "es2021" }),
   build({ ...common, entryPoints: ["styles/main.css"], loader: { ".woff2": "dataurl", ".webp": "dataurl" } }),
   readFile("scripts/shell.html", "utf8"),
   readFile("node_modules/@fontsource-variable/dm-sans/LICENSE", "utf8"),
 ]);
-const html = page
-  .replace("<!-- styles -->", () => "<style>" + style.outputFiles[0].text + "</style>")
-  .replace("<!-- app -->", () => "<script>" + script.outputFiles[0].text.replace(/<\/script/gi, "<\\/script") + "</script>")
-  .replace("<!-- font licenses -->", () => "<!--\n" + sansLicense.replaceAll("--", "  ") + "\n-->");
+const js = script.outputFiles[0].text,
+  css = style.outputFiles[0].text;
+const files = { "app.js": js, "app.css": css };
+for (const [page, name] of Object.entries(pageFiles)) {
+  const offline = page === "home";
+  const title = { home: "Society builder", map: "Canvas", people: "People", library: "Library" }[page];
+  files[name] = shell
+    .replace("<body>", '<body data-page="' + page + '">')
+    .replace("Noopolis | Society builder", title + " | Noopolis")
+    .replace("<!-- styles -->", () =>
+      offline ? "<style>" + css + "</style>" : '<link rel="stylesheet" href="./app.css">',
+    )
+    .replace("<!-- app -->", () =>
+      offline ? "<script>" + js.replace(/<\/script/gi, "<\\/script") + "</script>" : '<script src="./app.js"></script>',
+    )
+    .replace("<!-- font licenses -->", () => "<!--\n" + license.replaceAll("--", "  ") + "\n-->");
+}
 await mkdir("dist", { recursive: true });
-await Promise.all([writeFile("index.html", html), writeFile("dist/index.html", html)]);
-console.log("Open index.html to use the local society builder.");
+await Promise.all(
+  ["", "dist/"].flatMap((dir) => Object.entries(files).map(([name, body]) => writeFile(dir + name, body))),
+);
+console.log("Built Home, Canvas, People and Library. Open index.html to use the editor offline.");

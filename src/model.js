@@ -1,3 +1,5 @@
+import { validateSociety } from "./validation.js";
+export { validateSociety, validToolUrl } from "./validation.js";
 export const COLORS = ["blue", "coral", "green", "gold"];
 export const CANVAS_LIMIT = 100000;
 export const GROUP_TYPES = ["Team", "Organization", "Household", "Circle"];
@@ -299,94 +301,16 @@ export function useSnapshot(s, snapshot, parentId) {
   return ids.get(snapshot.root);
 }
 
-export function validateSociety(s) {
-  const fail = () => {
-    throw new Error("This file contains an invalid society design.");
-  };
-  const list = (value) => Array.isArray(value) && value.length <= 8000;
-  const str = (v) => typeof v === "string";
-  const key = (v) => str(v) && /^[a-z0-9][a-z0-9-]{0,63}$/.test(v);
-  if (!s || !list(s.teams) || !list(s.people) || !list(s.relations) || !str(s.description)) fail();
-  const nodes = entities(s);
-  const ids = new Set(nodes.map((n) => n?.id));
-  if (ids.size !== nodes.length || nodes.some((n) => !n || !key(n.id) || !str(n.name) || !n.name.trim())) fail();
-  for (const node of nodes) {
-    const pos = node.position;
-    if (pos !== undefined && (!pos || ![pos.x, pos.y].every((v) => Number.isFinite(v) && Math.abs(v) <= CANVAS_LIMIT)))
-      fail();
-  }
-  const teamIds = new Set(s.teams.map((t) => t.id));
-  for (const t of s.teams) {
-    if (
-      (t.groupType !== undefined && !GROUP_TYPES.includes(t.groupType)) ||
-      !COLORS.includes(t.color) ||
-      !["swarm", "hierarchical"].includes(t.mode) ||
-      !str(t.dynamics) ||
-      !str(t.description) ||
-      (t.parentId !== null && !teamIds.has(t.parentId))
-    )
-      fail();
-    const seen = new Set([t.id]);
-    let parent = t.parentId;
-    while (parent) {
-      if (seen.has(parent)) fail();
-      seen.add(parent);
-      parent = s.teams.find((v) => v.id === parent).parentId;
-    }
-  }
-  for (const p of s.people) {
-    if (
-      (p.trips !== undefined &&
-        (!list(p.trips) || !p.trips.every(validTrip) || new Set(p.trips.map((t) => t.id)).size !== p.trips.length)) ||
-      (p.portrait !== undefined && (!Number.isInteger(p.portrait) || p.portrait < -1 || p.portrait > 8)) ||
-      (p.traits !== undefined && (!list(p.traits) || p.traits.some((t) => !str(t)))) ||
-      !list(p.teamIds) ||
-      p.teamIds.some((id) => !teamIds.has(id)) ||
-      new Set(p.teamIds).size !== p.teamIds.length ||
-      ![p.role, p.story, p.goal, p.instructions].every(str) ||
-      !(p.mnemeId == null || str(p.mnemeId)) ||
-      !list(p.tools)
-    )
-      fail();
-    for (const tool of p.tools)
-      if (!tool || !str(tool.name) || !/^[a-z][a-z0-9_-]*$/.test(tool.name) || !validToolUrl(tool.url)) fail();
-  }
-  for (const t of s.teams) if (t.mode === "hierarchical" && !children(s, t.id).some((n) => n.id === t.leadId)) fail();
-  const ties = new Set();
-  for (const r of s.relations) {
-    if (
-      !r ||
-      !key(r.id) ||
-      ties.has(r.id) ||
-      !ids.has(r.from) ||
-      !ids.has(r.to) ||
-      r.from === s.id ||
-      r.to === s.id ||
-      r.from === r.to ||
-      !str(r.type) ||
-      !r.type.trim() ||
-      !str(r.note)
-    )
-      fail();
-    ties.add(r.id);
-  }
-  return s;
-}
-
-export function validToolUrl(value) {
-  try {
-    const u = new URL(value);
-    return ["http:", "https:"].includes(u.protocol) && !u.username && !u.password;
-  } catch {
-    return false;
-  }
-}
-
 export function readWorkspace() {
   const raw = localStorage.getItem(STORAGE);
   if (raw) {
     const data = JSON.parse(raw);
-    if (data.version !== 1 || !Array.isArray(data.societies) || !data.societies.length || !Array.isArray(data.favourites))
+    if (
+      data.version !== 1 ||
+      !Array.isArray(data.societies) ||
+      !data.societies.length ||
+      !Array.isArray(data.favourites)
+    )
       throw new Error("Could not read the saved workspace.");
     data.societies.forEach(validateSociety);
     data.toolBundles ||= [];

@@ -33,7 +33,7 @@ test("call sign suggestions skip every occupied name, including case variants an
 
 test("the bulletin example connects a declared publisher to a separate native subscriber", () => {
   const ordinary = projectFiles(bulletinSociety);
-  const desk = "teams/news-desk/Spawnfile";
+  const desk = "teams/local-newsroom/teams/news-desk/Spawnfile";
   assert.equal(parse(ordinary[desk]).networks, undefined);
   const bundle = bulletinFiles();
   const [origin] = parse(bundle[desk]).networks;
@@ -61,5 +61,6 @@ test("the bulletin example connects a declared publisher to a separate native su
     affordances: [],
   });
   assert.ok(bundle["agents/" + reader.id + "/Spawnfile"]);
-  assert.deepEqual(JSON.parse(bundle["noopolis.json"]).society, bulletinSociety);
+  const restored = projectFiles(JSON.parse(bundle["noopolis.json"]).society);
+  for (const key of [desk, "reader/follows.yaml", "board/Simfile", "Moltnet"]) assert.equal(restored[key], bundle[key]);
 });

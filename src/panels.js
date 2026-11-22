@@ -1,3 +1,6 @@
+import { toolsPanel } from "./catalog-ui.js";
+import { runtimeLabel, runtimeName, memorySettings } from "./agent-settings.js";
+import { bulletinUrl } from "./routes.js";
 import { routineView } from "./routine.js";
 import { children, descendants, entity, kind, portraitOf, tone, traitsOf } from "./model.js";
 import { esc as e, icon } from "./visuals.js";
@@ -27,6 +30,7 @@ export function inspector(s, data, u) {
   const tabs = [
     ["about", person ? "Profile" : "Overview"],
     ["relations", "Ties"],
+    ["tools", "Tools"],
     ...(person
       ? [
           ["routine", "Routine"],
@@ -52,7 +56,7 @@ export function inspector(s, data, u) {
     ${person ? `<div class="hero-art">${actorPortrait(n)}</div><div class="hero-shade"></div><div class="hero-diamond" aria-hidden="true">${icon("diamond")}</div>` : `<i class="hero-glyph">${icon(team ? groupIcon(n) : "globe")}</i>`}
     <div class="identity-name"><h2>${e(n.name)}</h2><p>${e(person ? n.role || "Person" : team ? n.groupType || "Team" : "Society")}</p></div></div>
     <div class="tabs" aria-label="Inspector sections">${tabs.map(([id, label]) => `<button data-action="tab" data-id="${id}" class="${u.tab === id ? "current" : ""}">${label}${id === "relations" ? `<small>${rels.length}</small>` : ""}</button>`).join("")}</div>
-    <div class="inspect-content">${u.tab === "relations" ? relationshipList(s, n, rels) : u.tab === "memory" && person ? memoryView(n, u) : u.tab === "routine" && person ? routineView(n) : overview(s, n, type, u.folder)}</div></div>
+    <div class="inspect-content">${u.tab === "tools" ? toolsPanel(s, n) : u.tab === "relations" ? relationshipList(s, n, rels) : u.tab === "memory" && person ? memoryView(n, u) : u.tab === "routine" && person ? routineView(n) : overview(s, n, type, u.folder)}</div></div>
     <footer class="inspect-foot">${btn(team ? "edit-team" : person ? "edit-person" : "edit-society", person ? "Edit profile" : team ? "Edit group" : "Edit society", "settings", "button outline", n.id)}</footer></aside>`;
 }
 function distribution(s, n, folder) {
@@ -79,12 +83,13 @@ function distribution(s, n, folder) {
       ${r.members.length ? "<p>Declared members · " + e(members.join(", ")) + "</p>" : ""}</div>`;
   });
   return `<section class="outlet-summary">${kicker(source ? "Distribution in source folder" : "Distribution")}${rows.length ? rows.join("") : "<p>" + (source ? "No Moltnet rooms are declared here." : "This design export has no declared outlet.") + "</p>"}
-    <a href="?example=bulletin">Explore the newsroom bulletin ${icon("arrow")}</a></section>`;
+    <a href="${e(bulletinUrl())}">Explore the newsroom bulletin ${icon("arrow")}</a></section>`;
 }
 function overview(s, n, type, folder) {
   if (type === "person") {
     const traits = traitsOf(n);
-    return `${traits.length ? `<section>${kicker("Personality")}<div class="trait-list">${traits.map((t) => `<span>${e(t)}</span>`).join("")}</div></section>` : ""}
+    const m = memorySettings(n);
+    return `<section class="runtime-summary">${kicker("Agent settings")}<b>${e(runtimeLabel(n))}</b><p>Mneme ${m.enabled ? "on" : "off"} · ${m.dreams ? (runtimeName(n) === "daimon" ? "Dream request every " : "Dreams every ") + e(m.interval) : "Dreaming off"}</p></section>${traits.length ? `<section>${kicker("Personality")}<div class="trait-list">${traits.map((t) => `<span>${e(t)}</span>`).join("")}</div></section>` : ""}
     <section class="goal"><div class="section-label">${icon("target")}${kicker("Current goal")}</div><p>${e(n.goal || "Add a goal in this person’s profile.")}</p></section>
     <section>${kicker("Storyline")}<p>${e(n.story || "Add a storyline in this person’s profile.")}</p></section>
     <section>${kicker("Groups")}${n.teamIds.map((id) => item(s, entity(s, id))).join("") || "<p>Independent</p>"}</section>
@@ -99,6 +104,7 @@ function overview(s, n, type, folder) {
     <span class="mode-chip">${icon(n.leadId ? "map" : "people")}${e(n.leadId ? "Led by " + entity(s, n.leadId)?.name : "Peer-led")}</span></section>`
         : ""
     }
+    ${type === "society" && s.sourceNotes?.length ? `<section>${kicker("Source folder dependencies")}${s.sourceNotes.map((line) => "<p>" + e(line) + "</p>").join("")}</section>` : ""}
     ${distribution(s, n, folder)}
     <section><div class="section-line">${kicker("Members")}${btn("new-person", "Add member", "plus", "", n.id, true)}</div>${group.map((m) => item(s, m)).join("") || "<p>No members yet.</p>"}</section>
     ${type === "team" ? btn("focus", "Focus on group", "fit", "button outline", n.id) + btn("new-team", "Add subgroup", "plus", "button subtle", n.id) : ""}`;
@@ -109,6 +115,6 @@ function relationshipList(s, n, rels) {
 }
 function memoryView(n, u) {
   const record = u.memories.get(u.societyId + "/" + n.id);
-  return `<section>${kicker("Mneme recall")}${record ? `<div class="memory-scope">${icon("memory")}${e(record.scope)}</div><p>${e(record.source)}</p>${record.sections.map((b) => `<article class="memory-entry"><b>${e(b.heading)}</b><p>${e(b.text)}</p></article>`).join("") || "<p>No recalled sections.</p>"}` : `<p>Open a prepared Mneme memory packet for <b>${e(n.mnemeId || n.id)}</b> to see what this person could recall.</p>`}
+  return `<section>${kicker("Mneme recall")}<p>Memory ${memorySettings(n).enabled ? "enabled" : "disabled"} for this agent.</p>${record ? `<div class="memory-scope">${icon("memory")}${e(record.scope)}</div><p>${e(record.source)}</p>${record.sections.map((b) => `<article class="memory-entry"><b>${e(b.heading)}</b><p>${e(b.text)}</p></article>`).join("") || "<p>No recalled sections.</p>"}` : `<p>Open a prepared Mneme memory packet for <b>${e(n.name)}</b> to see what this person could recall.</p>`}
     ${btn("memory-file", record ? "Open another packet" : "Open memory packet", "open", "button outline", n.id)}</section>`;
 }
