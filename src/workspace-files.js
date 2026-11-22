@@ -1,13 +1,24 @@
 import { download, pickFile, openDesign, readMemory, folderWrite, draftKey } from "./io.js";
 import { modal, confirmChange } from "./forms.js";
 import { savePackets } from "./page-state.js";
+import { kindOfProject } from "./projects.js";
 
 export async function fileAction(
   name,
   id,
-  { data, s, n, ui, dialog, render, reset, persist, navigate, toast, setFolder },
+  { data, s, n, ui, dialog, render, reset, persist, navigate, toast, setFolder, removeProject },
 ) {
   switch (name) {
+    case "delete-project": {
+      const project = data.societies.find((p) => p.id === id);
+      if (!project) break;
+      const kind = kindOfProject(project);
+      const detail = "This deletes the " + kind + " and its contents from this browser." +
+        (ui.folder?.society?.id === id ? " You can reopen the saved folder copy." : "");
+      confirmChange("Delete “" + project.name + "”?", detail, "Delete " + kind, () => removeProject(id));
+      dialog.querySelector("button.cancel.button").focus();
+      break;
+    }
     case "export": {
       try {
         download(s);

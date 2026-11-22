@@ -30,7 +30,8 @@ const option = (n) => [n.id, n.name];
 export function modal(title, body, submit, onSave, remove) {
   const d = document.querySelector("#dialog");
   if (d.open) d.close();
-  d.innerHTML = `<form><header class="form-head"><h2>${e(title)}</h2><button type="button" class="icon-btn cancel" aria-label="Close">${icon("x")}</button></header>
+  d.setAttribute("aria-labelledby", "form-title");
+  d.innerHTML = `<form><header class="form-head"><h2 id="form-title">${e(title)}</h2><button type="button" class="icon-btn cancel" aria-label="Close">${icon("x")}</button></header>
     <div class="form-body">${body}<p class="form-error" role="alert"></p></div>
     <footer class="form-foot">${remove ? '<button type="button" class="danger">' + icon("trash") + "Remove</button>" : ""}<button type="button" class="button quiet cancel">Cancel</button>
       <button type="submit" class="button ink">${e(submit)}</button></footer></form>`;

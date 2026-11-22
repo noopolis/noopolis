@@ -1,6 +1,7 @@
 import { btn, count, groupIcon, actorPortrait } from "./elements.js";
 import { esc as e, icon } from "./visuals.js";
 import { bulletinUrl } from "./routes.js";
+import { societyPreview } from "./society-preview.js";
 
 const rootOf = (f) => f.teams.find((t) => t.id === f.root);
 export function destinations(s) {
@@ -48,6 +49,7 @@ export function bindPresetPanel(app, u) {
 }
 
 function preview(f, root) {
+  if (f.societyPreset) return `<div class="preset-preview society-card-preview">${societyPreview(f.societyPreset)}</div>`;
   const teams = f.teams.filter((t) => t.parentId === root.id);
   if (teams.length)
     return `<div class="preset-preview tree-preview" aria-label="Subgroups">

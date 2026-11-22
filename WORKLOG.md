@@ -2,6 +2,18 @@
 
 ## Status
 
+Home now puts its title at the top of the canvas, followed by a short
+description and the four project actions. The title measured 144 pixels on a
+1440-pixel desktop and 53 pixels on a 390-pixel phone. Society previews draw
+the real groups, memberships and ties in the chooser, library and node palette.
+
+Saved projects can be deleted from the sidebar or the open project menu.
+Confirmation names the project. A folder copy can be reopened explicitly.
+All 50 tests passed. Headless checks covered cancellation, the last project,
+an edit in a stale tab, reopening the disk copy and using an empty folder for
+the next society. The offline file made zero HTTP requests. The previews and
+project actions also worked at 320 pixels wide.
+
 The G7 and G20 presets open editable rosters of 9 and 23 officeholders
 dated 20 October 2026. The G7 newsroom replay is the recommended showcase.
 It opens the historical Évian society with 27 agents and eight dispatches
@@ -24,7 +36,7 @@ delegation rooms. Actor files include their edited interests. The historical
 outcome references appear only in the evaluator download. Paideia validated both
 datasets and produced a training estimate without calling a model.
 
-Home opens on an empty canvas with the welcome title centered. New society
+Home opens on an empty canvas with the welcome introduction at the top. New society
 and New organization open separate, named creation forms. Use a preset opens
 the chooser. Open saved searches the projects on the left. Returning Home or
 refreshing it leaves any saved project available in the sidebar. A first
@@ -145,13 +157,13 @@ labels measure a particular passage. Simulation interests are editable
 assumptions, and the forecast uses only pre-summit material. The canonical
 dataset stays fixed as operators change their own society.
 
-Both start buttons live above the canvas. A project type is selected by its
+Both start buttons live below the welcome description. A project type is selected by its
 button and stays fixed throughout its form. The saved list and preset chooser
 are available before a project exists. A new organization starts with a root
 group and a new society starts with an empty world.
 
-Headless desktop and mobile checks measured the welcome title at the center
-of the canvas. The static subpath and standalone offline file created and
+Headless desktop and mobile checks verified the welcome layout. The static
+subpath and standalone offline file created and
 reopened projects, with zero HTTP requests from the offline file. A blank
 folder saved its new organization through a reload. Spawnfile compiled the
 twelve-agent newsroom ZIP and its placement in a society. Simfile validated

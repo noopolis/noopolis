@@ -4,11 +4,13 @@ import { destinations } from "./preset-panel.js";
 import { pageUrl } from "./routes.js";
 import { btn, count } from "./elements.js";
 import { icon, esc as e } from "./visuals.js";
+import { societyPreview } from "./society-preview.js";
 
-function entry(action, id, name, detail, symbol, drag, search = "") {
+function entry(action, id, name, detail, symbol, drag, search = "", society) {
   const payload = drag ? ` draggable="true" data-${drag}="${e(drag === "new" ? action : id)}"` : "";
+  const illustration = society ? societyPreview(society) : "<i>" + icon(symbol) + "</i>";
   return `<button type="button" class="palette-entry" data-action="${action}" data-id="${e(id)}"${payload} data-match="${e((name + " " + detail + " " + search).toLowerCase())}">
-    <i>${icon(symbol)}</i><span><strong>${e(name)}</strong><small>${e(detail)}</small></span>${icon("plus")}</button>`;
+    ${illustration}<span><strong>${e(name)}</strong><small>${e(detail)}</small></span>${icon("plus")}</button>`;
 }
 
 export function componentPalette(data, s, u) {
@@ -46,6 +48,7 @@ export function componentPalette(data, s, u) {
         projectKinds[type].icon,
         "preset",
         p.teams.find((t) => t.id === p.root)?.description || "",
+        p.societyPreset,
       ),
     );
   }

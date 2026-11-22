@@ -20,7 +20,10 @@ const navItems = [
 const viewTab = (u, id, title, sym) => btn("view", title, sym, u.view === id ? "chosen" : "", id);
 
 function projectMenu(data, s) {
-  return `<div class="project-menu popover"><h3>Projects</h3>${data.societies.map((v) => btn("open-society", v.name, v.id === s.id ? "check" : projectKinds[kindOfProject(v)].icon, "", v.id)).join("")}<hr>${btn("start-project", "New project", "plus")}${btn("favourite", "Save as preset", "star", "", s.rootGroupId || s.id)}${btn("import", "Import design", "open")}${btn("edit-society", "Project settings", "settings", "", s.id)}</div>`;
+  const choices = data.societies.map((v) =>
+    btn("open-society", v.name, v.id === s.id ? "check" : projectKinds[kindOfProject(v)].icon, "", v.id),
+  ).join("");
+  return `<div class="project-menu popover"><h3>Projects</h3>${choices}<hr>${btn("start-project", "New project", "plus")}${btn("favourite", "Save as preset", "star", "", s.rootGroupId || s.id)}${btn("import", "Import design", "open")}${btn("edit-society", "Project settings", "settings", "", s.id)}<hr>${btn("delete-project", "Delete " + kindOfProject(s), "trash", "project-delete", s.id)}</div>`;
 }
 function rail(u, s) {
   const items = navItems.map(([id, sym, label]) => {

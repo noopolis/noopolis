@@ -1,4 +1,5 @@
 import { documentPage } from "./routes.js";
+import { STORAGE } from "./model.js";
 export const page = documentPage(new URL(location.href), document.body.dataset.page);
 const prefix = "noopolis.view.v2.";
 const fields = [
@@ -75,6 +76,14 @@ export function memoryPackets() {
 export function savePackets(packets) {
   write(prefix + "packets", [...packets]);
 }
+export function forgetProjectView(ui, id) {
+  if (ui.societyId === id) ui.societyId = null;
+  try {
+    sessionStorage.removeItem(prefix + id);
+  } catch {}
+  for (const key of ui.memories.keys()) if (key.startsWith(id + "/")) ui.memories.delete(key);
+  savePackets(ui.memories);
+}
 export function firstFolderVisit(key) {
   try {
     const previous = localStorage.getItem(prefix + "folder");
@@ -85,4 +94,25 @@ export function firstFolderVisit(key) {
     write(prefix + "folder", key);
     return true;
   }
+}
+
+export function bindWorkspaceSession(dialog, ui, reload, society) {
+  let pending = false;
+  window.addEventListener("storage", (event) => {
+    if (event.key !== STORAGE) return;
+    if (dialog.open) pending = true;
+    else reload();
+  });
+  dialog.addEventListener("close", () => {
+    if (pending && !dialog.open) {
+      pending = false;
+      reload();
+    }
+  });
+  window.addEventListener("pagehide", () => saveView(ui));
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    Object.assign(ui, newState(society()), { memories: memoryPackets() });
+    reload();
+  });
 }
