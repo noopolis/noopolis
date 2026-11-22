@@ -1,0 +1,79 @@
+.map-stage:has(.city-pane) {
+  background-color: #1d292a;
+  background-image: radial-gradient(circle, #79969035 .8px, transparent 1px), radial-gradient(ellipse at 50% 47%, #354341 0, #273737 49%, #1b2528 95%);
+  background-size: 19px 19px, 100% 100%;
+}
+.city-pane .orbit-space { inset: 44px 6px 54px; }
+.city-pane .orbit-path { left: 73px; right: 138px; top: 52px; gap: 4px; }
+.city-pane .orbit-path button, .city-pane .orbit-path span { color: #e2e5d6; }
+.city-pane .orbit-path button { background: #243132eb; border-radius: 4px; }
+.city-pane .orbit-path button:hover { color: #e4f3ae; }
+.city-toolbar {
+  position: absolute; top: 13px; left: 72px; right: 145px; z-index: 5;
+  display: flex; align-items: center; gap: 7px; pointer-events: none;
+}
+.city-toolbar > *, .city-connections button {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; height: 32px;
+  color: #e2e7d9; border: 1px solid #62736c; border-radius: 7px;
+  background: #283533f5; box-shadow: 0 2px 7px #11212440; font: 550 12px var(--sans, sans-serif);
+}
+.city-toolbar button { padding: 0 9px; }
+.city-toolbar select { max-width: 155px; color-scheme: dark; color: #e2e7d9; font: inherit; }
+.city-toolbar > select { padding-inline: 4px; font-size: 12px; }
+.city-toolbar .city-locator { padding-inline: 7px 2px; }
+.city-locator select { width: 112px; border: 0; background: transparent; }
+.city-toolbar select option, .city-toolbar select optgroup { background: #263330; color: #e4e9dc; }
+.city-toolbar .icon, .city-connections .icon { width: 14px; height: 14px; color: #bdd6a4; }
+.city-toolbar [aria-pressed="true"] { background: #c9d9ac; color: #273329; }
+.city-toolbar [aria-pressed="true"] .icon { color: #3d593e; }
+.city-pane .orbit-nodes > * {
+  position: absolute; left: 0; top: 0; margin: 0; max-width: min(185px, 44%);
+  line-height: 1.1; white-space: nowrap; transform-origin: 50% 100%;
+}
+.city-pane .orbit-nodes button { pointer-events: auto; cursor: pointer; }
+.city-pane [hidden], .map-stage:has(.city-pane) [hidden] { display: none !important; }
+.city-district, .city-building, .city-room {
+  display: flex; gap: 5px; align-items: center; padding: 4px 7px; border-radius: 4px;
+  font: 600 11px var(--sans, sans-serif); color: #283532;
+  box-shadow: 0 1px 7px #23332f3d;
+}
+.city-district {
+  padding: 5px 9px 5px 7px; color: #eef1da; background: #334540eb; border: 1px solid #b7c5a3;
+  font-size: 12px; letter-spacing: .025em;
+}
+.city-district i { width: 6px; height: 6px; border-radius: 50%; background: #d5dcad; }
+.city-district:hover, .city-building:hover { outline: 2px solid #d5e3a9; outline-offset: 1px; }
+.city-building { color: #2b3e39; background: #ece7d9ed; border: 1px solid #b5b49c; }
+.city-building .icon { width: 12px; height: 12px; flex: none; color: #8a5b44; }
+.city-building.school .icon { color: #4a7775; }
+.city-building span, .city-connections span { overflow: hidden; text-overflow: ellipsis; }
+.city-room { pointer-events: none; background: #efe2c7de; color: #685d48; font-size: 10px; box-shadow: none; padding: 2px 5px; }
+.city-resident {
+  --face-size: 28px; display: grid; justify-items: center; gap: 0; padding: 0;
+  border: 0; background: none; color: #eff2df;
+}
+.city-resident .avatar { display: block; width: var(--face-size); height: var(--face-size); background: #526662; border: 1px solid #cbd6bc; border-radius: 30%; box-shadow: 0 2px 4px #29383260; }
+.city-resident .portrait { display: block; width: 100%; height: 100%; border-radius: inherit; }
+.city-resident b { padding: 2px 4px; border-radius: 3px; font-size: 10px; font-weight: 600; background: #304540ea; }
+.city-resident.compact:not(:focus):not(:hover) b { visibility: hidden; }
+.city-resident.chosen .avatar { outline: 2px solid #d9efa4; outline-offset: 1px; }
+.city-tip { position: absolute; z-index: 4; pointer-events: none; background: #1d302df5; border: 1px solid #a2b59e; border-radius: 5px; padding: 5px 8px; color: #f2f1de; font-size: 11px; }
+.city-connections { position: absolute; right: 12px; bottom: 56px; display: flex; gap: 4px; max-width: 55%; overflow-x: auto; z-index: 6; }
+.city-connections button { flex-shrink: 0; padding: 0 8px; max-width: 160px; }
+@container orbit-stage (max-width: 620px) {
+  .city-toolbar { top: 51px; left: 12px; right: 8px; gap: 4px; }
+  .city-toolbar > * { height: 29px; }
+  .city-pane .orbit-path { top: 85px; left: 12px; right: 8px; }
+  .city-pane .orbit-space, .city-pane:has(.orbit-path:not([hidden])) .orbit-space { inset: 81px 2px 50px; }
+  .city-pane:has(.orbit-path:not([hidden])) .orbit-space { top: 110px; }
+  .city-district { padding: 4px 5px; font-size: 10px; }
+  .city-building, .city-room { font-size: 9px; }
+  .city-connections { bottom: 46px; }
+}
+@media (max-height: 480px) and (min-width: 620px) {
+  .city-pane .orbit-space { top: 32px; bottom: 36px; }
+  .city-pane .orbit-path { top: 40px; }
+}
+@container orbit-stage (max-width: 375px) {
+  .city-toolbar .city-locator select { width: 83px; }
+}

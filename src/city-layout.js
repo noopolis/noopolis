@@ -1,0 +1,217 @@
+import { landmarkKind } from "./orbit-scope.js";
+import { buildingUse } from "./city-architecture.js";
+import { BUILDING_USES } from "./model.js";
+
+const buildingKinds = new Set(["house", "office", "school"]);
+export const isHousehold = (t) => t?.mapSymbol === "house" || t?.groupType === "Household";
+export const hasCity = (s) =>
+  !!s?.teams.some((t) =>
+    t.mapSymbol
+      ? buildingKinds.has(t.mapSymbol)
+      : isHousehold(t) ||
+        Object.hasOwn(BUILDING_USES, t.buildingUse) ||
+        (!s.rootGroupId && t.groupType === "Organization" && buildingKinds.has(landmarkKind(s, t))),
+  );
+export const householdRole = (p, relations) =>
+  p?.householdRole ||
+  (p?.role === "Student" && relations.some((r) => r.to === p.id && r.type === "Cares for") ? "child" : "adult");
+
+function bedrooms(members, relations) {
+  const adults = new Set(members.filter((p) => householdRole(p, relations) !== "child").map((p) => p.id));
+  const partners = new Map();
+  for (const { from, to, type } of relations) {
+    if (
+      type !== "Is partnered with" ||
+      !adults.has(from) ||
+      !adults.has(to) ||
+      partners.has(from) ||
+      partners.has(to)
+    )
+      continue;
+    partners.set(from, to);
+    partners.set(to, from);
+  }
+  const people = new Map(members.map((p) => [p.id, p])),
+    rooms = [];
+  for (const p of members) {
+    if (!people.has(p.id)) continue;
+    const partner = people.get(partners.get(p.id));
+    rooms.push({
+      type: "bedroom",
+      name: adults.has(p.id) ? "Bedroom" : "Child’s room",
+      people: partner ? [p, partner] : [p],
+    });
+    people.delete(p.id);
+    if (partner) people.delete(partner.id);
+  }
+  return rooms;
+}
+
+export function floorPlan(place, relations) {
+  const { kind, members } = place;
+  const rooms = [];
+  if (kind === "house") {
+    rooms.push(
+      { type: "living", name: "Living room", people: [] },
+      { type: "kitchen", name: "Kitchen", people: [] },
+    );
+    rooms.push({ type: "bath", name: "Bathroom", people: [] });
+    rooms.push(...bedrooms(members, relations));
+  } else {
+    const size = kind === "school" ? 8 : 4;
+    for (let i = 0; i < Math.max(1, members.length); i += size) {
+      const type = kind === "school" ? "classroom" : "office";
+      rooms.push({
+        type,
+        name: (type === "classroom" ? "Classroom " : "Office ") + (1 + i / size),
+        people: members.slice(i, i + size),
+      });
+    }
+  }
+  const perFloor = kind === "house" ? 6 : kind === "school" ? 2 : 3;
+  const floors = [];
+  for (let i = 0; i < rooms.length; i += perFloor) floors.push(rooms.slice(i, i + perFloor));
+  return {
+    rooms,
+    floors,
+    bedrooms: rooms.filter((r) => r.type === "bedroom").length,
+    desks: kind === "house" ? 0 : members.length,
+  };
+}
+
+export function cityLayout(s) {
+  const groups = new Map(s.teams.map((g) => [g.id, g]));
+  const places = new Map(),
+    districts = new Map();
+  function district(id) {
+    if (!districts.has(id)) districts.set(id, { id, name: groups.get(id)?.name || s.name, places: [] });
+    return districts.get(id);
+  }
+  function districtOf(t) {
+    for (let g = groups.get(t.parentId); g; g = groups.get(g.parentId))
+      if (landmarkKind(s, g) === "district") return g.id;
+    return null;
+  }
+  function addPlace(t, kind) {
+    places.set(t.id, {
+      id: t.id,
+      name: t.name,
+      group: t,
+      kind,
+      use: kind === "office" ? buildingUse(t) : kind,
+      members: [],
+    });
+    if (kind === "house" && districtOf(t)) district(districtOf(t));
+  }
+  for (const t of s.teams) {
+    const kind = !t.mapSymbol && !isHousehold(t) && t.buildingUse ? "office" : landmarkKind(s, t);
+    if (buildingKinds.has(kind)) addPlace(t, kind);
+  }
+  const workTeam = (t) => t && !t.mapSymbol && (!t.groupType || t.groupType === "Team");
+  for (const id of new Set(s.people.flatMap((p) => p.teamIds))) {
+    let team = groups.get(id);
+    if (!workTeam(team) || places.has(id)) continue;
+    let ancestor = groups.get(team.parentId);
+    while (workTeam(ancestor) && !places.has(ancestor.id)) {
+      team = ancestor;
+      ancestor = groups.get(ancestor.parentId);
+    }
+    while (ancestor && !places.has(ancestor.id)) ancestor = groups.get(ancestor.parentId);
+    if (!ancestor && !places.has(team.id)) addPlace(team, "office");
+  }
+  // A department can seat its members in its enclosing workplace.
+  const venue = new Map();
+  for (const t of s.teams) {
+    let g = t;
+    while (g && !places.has(g.id)) g = groups.get(g.parentId);
+    if (g) venue.set(t.id, g.id);
+  }
+  for (const p of s.people) {
+    for (const id of new Set(p.teamIds.map((id) => venue.get(id)).filter(Boolean))) places.get(id).members.push(p);
+  }
+  for (const p of places.values()) {
+    const t = p.group;
+    // Early Ward files store the district in the workplace description or school name.
+    const legacy = [...districts.values()].find(
+      (d) => t.description === "A local workplace in " + d.name + "." || t.name === d.name + " School",
+    );
+    p.district = (groups.has(t.cityDistrict) && t.cityDistrict) || legacy?.id || districtOf(t) || s.id;
+    district(p.district).places.push(p);
+    p.plan = floorPlan(p, s.relations);
+  }
+
+  const blocks = [];
+  for (const [id, d] of districts) if (!d.places.length) districts.delete(id);
+  for (const d of districts.values()) {
+    const homes = d.places.filter((p) => p.kind === "house");
+    const civic = d.places.filter((p) => p.kind !== "house");
+    const count = Math.max(Math.ceil(homes.length / 10), Math.ceil(civic.length / 2));
+    for (let i = 0; i < count; i++)
+      blocks.push({ district: d, homes: homes.slice(i * 10, i * 10 + 10), civic: civic.slice(i * 2, i * 2 + 2) });
+  }
+  const cols = Math.max(1, Math.round(Math.sqrt(blocks.length * 0.72)));
+  const rows = Math.max(1, Math.ceil(blocks.length / cols));
+  const width = 35,
+    depth = 18,
+    gap = 4,
+    channelWidth = 8;
+  const bank = Math.ceil(cols / 2);
+  const xs = Array.from({ length: cols }, (_, i) => i * (width + gap) + (i >= bank ? channelWidth : 0));
+  const zs = Array.from({ length: rows }, (_, i) => i * (depth + gap));
+  blocks.forEach((b, index) => {
+    b.x = xs[index % cols];
+    b.z = zs[Math.floor(index / cols)];
+    b.frontages = [-1, 1].map((side, row) => {
+      // Vary where the public building meets the street on each side of the block.
+      const civicSlot = (5 + index * 2 + row * 3) % 6;
+      const plots = [];
+      let edge = b.x - width / 2 + 0.3,
+        civicX;
+      for (let slot = 0; slot < 6; slot++) {
+        const civic = slot === civicSlot,
+          frontage = civic ? 8.85 : 5.1;
+        const x = edge + frontage / 2;
+        if (civic) civicX = x;
+        else plots.push(x);
+        edge += frontage;
+      }
+      const publicSite = b.civic[row];
+      if (publicSite) Object.assign(publicSite, { x: civicX, z: b.z + side * 4.5, side });
+      for (const [column, x] of plots.entries()) {
+        const home = b.homes[row * 5 + column];
+        if (home) Object.assign(home, { x, z: b.z + side * (4.05 + ((column + index) % 3) * 0.24), side });
+      }
+      return { side, plots, civicX };
+    });
+  });
+  for (const d of districts.values()) {
+    const local = blocks.filter((b) => b.district === d);
+    d.bounds = [
+      Math.min(...local.map((b) => b.x)) - width / 2,
+      Math.max(...local.map((b) => b.x)) + width / 2,
+      Math.min(...local.map((b) => b.z)) - depth / 2,
+      Math.max(...local.map((b) => b.z)) + depth / 2,
+    ];
+  }
+  const channelX = xs[bank - 1] + width / 2 + gap / 2 + channelWidth / 2;
+  const bounds = [
+    -width / 2 - gap,
+    Math.max(xs.at(-1) + width / 2 + gap, channelX + channelWidth / 2 + 2),
+    -depth / 2 - gap,
+    zs.at(-1) + depth / 2 + gap,
+  ];
+  return {
+    places,
+    districts,
+    blocks,
+    xs,
+    zs,
+    width,
+    depth,
+    gap,
+    channelX,
+    channelWidth,
+    bounds,
+    canal: s.cityLandscape !== "park",
+  };
+}

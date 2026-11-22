@@ -2,6 +2,8 @@ import { projectTemplates } from "./projects.js";
 import { descendants } from "./model.js";
 import { captureTemplate, placeTemplate } from "./templates.js";
 import { presetParent } from "./presets.js";
+import { cityUrl } from "./routes.js";
+import { cityLayout, hasCity } from "./city-layout.js";
 import { modal, confirmChange } from "./forms.js";
 
 export function libraryAction(name, id, { data, s, n, ui, persist, toast, render, navigate }, options = {}) {
@@ -45,10 +47,14 @@ export function libraryAction(name, id, { data, s, n, ui, persist, toast, render
       const preset = projectTemplates(data, s.id).find((a) => a.id === id);
       const parent = options.drop ? options.parent : presetParent(s, ui);
       const root = placeTemplate(s, preset, parent, options.point);
+      const city = ui.page === "map" && ui.view === "3d" && hasCity(s);
+      const place = city && (cityLayout(s).places.has(root) ? root : parent || s.id);
+      if (city) history.replaceState(null, "", cityUrl(place === s.id ? null : place));
       if (ui.focus !== s.id && !descendants(s, ui.focus).has(root)) ui.focus = parent || s.id;
       Object.assign(ui, {
         shelf: false,
-        view: "map",
+        view: city ? "3d" : "map",
+        ...(city ? { focus: place, zoom: 1, cityFloor: 0, orbitPan: { x: 0, y: 0 } } : {}),
         selected: root,
         tab: "about",
         inspectorOpen: true,

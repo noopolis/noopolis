@@ -2,6 +2,27 @@
 
 ## Status
 
+Residential societies now open in City. The [Canal Ward city](http://127.0.0.1:55567/canvas.html?place=canal-ward#city)
+shows 50 houses, five schools and five workplaces across five districts.
+The market, press, depot, library and workshop have distinct buildings.
+Select a district, a roof or a place in the menu to explore it. Street plan
+looks straight down on the same city. Canvas opens the structural editor.
+
+Homes have a kitchen, living room and bathroom. Each child has a bedroom.
+Adults with a recorded partnership share a bedroom. Other adults get their own.
+Offices add a desk per member, four seats per room and up to three rooms per
+floor. Schools use classrooms. A resident can be followed between buildings
+with the same ID, to the floor where their desk or bedroom is located.
+The library includes three reusable families. Drop one onto a district's
+street to place it there. Saving and reopening preserves the household and
+its ties. The city layout is generated locally and adds no runtime dependency.
+
+Codex checked the 200-resident design, all five district views, picking a
+roof, travel between buildings, adding a family by drag, changing a room
+assignment, reload, desktop and phone layouts. Offline Chrome followed a
+resident to the second office floor without WebGL or network requests.
+All 74 builder tests and both newsroom study tests passed.
+
 The newsroom cutaway now tracks horizontal drag using its camera's own azimuth.
 The signed mouse regression reproduced the reversed movement. Both mouse axes,
 arrow keys, temporary Command-pan and the floor plan passed in headless Chrome.

@@ -8,6 +8,7 @@ dialog {
   width: min(480px, calc(100% - 26px));
   max-height: min(88dvh, 850px);
 }
+.field[hidden] { display: none; }
 dialog::backdrop {
   background: #101015a6;
   backdrop-filter: blur(3px);

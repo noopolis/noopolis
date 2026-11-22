@@ -10,6 +10,7 @@ const categories = [
   ["societies", "Societies", "globe"],
   ["organizations", "Organizations", "org"],
   ["teams", "Teams", "people"],
+  ["families", "Families", "home"],
   ["server", "MCP servers", "code"],
   ["toolset", "Toolsets", "layers"],
   ["bundle", "Tool bundles", "library"],
@@ -24,10 +25,10 @@ export function libraryView(data, s, u) {
   const collections = Object.fromEntries(categories.map(([id]) => [id, assets.filter((a) => a.kind === id)]));
   collections.societies = [...societyPresets, ...data.favourites.filter((f) => f.societyPreset)];
   collections.organizations = presets.filter((f) => f.teams.find((t) => t.id === f.root)?.groupType === "Organization");
-  collections.teams = presets.filter((f) => !collections.organizations.includes(f));
   const own = reusableProjects(data, s?.id);
+  collections.families = [...presets, ...own].filter((f) => f.teams.find((t) => t.id === f.root)?.groupType === "Household");
+  collections.teams = [...presets, ...own].filter((f) => templateType(f) === "team" && !collections.families.includes(f));
   collections.organizations.push(...own.filter((p) => templateType(p) === "organization"));
-  collections.teams.push(...own.filter((p) => templateType(p) === "team"));
   collections.saved = data.favourites;
   const items = collections[tab];
   const menu = categories
