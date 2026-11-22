@@ -180,19 +180,24 @@ function table(m, x, z, w, d) {
       m.box(x + dx * (w / 2 - 0.13), 0.54, z + dz * (d / 2 - 0.13), 0.09, 0.86, 0.09, enamel);
 }
 
-function desk(m, x, z, index, chair) {
+function desk(m, x, z, index) {
   table(m, x, z, 1.92, 1.02);
-  m.box(x + 0.05, 1.105, z - 0.17, 0.53, 0.065, 0.29, dark);
-  m.box(x + 0.05, 1.28, z - 0.24, 0.11, 0.34, 0.075, enamel);
-  m.box(x + 0.05, 1.49, z - 0.27, 0.83, 0.49, 0.1, dark);
-  m.box(x + 0.05, 1.5, z - 0.209, 0.73, 0.395, 0.022, index % 2 ? "#8ab7a4" : "#92b3be");
-  m.box(x - 0.06, 1.088, z + 0.14, 0.64, 0.029, 0.215, "#657a70");
-  m.box(x + 0.58, 1.087, z + 0.17, 0.33, 0.024, 0.3, paper, index * 0.15);
-  m.tube(x - 0.65, 1.14, z - 0.06, 0.075, 0.16, index % 2 ? "#b77662" : "#5e8e81");
-  m.box(x, 0.68, z + 0.74, 0.67, 0.14, 0.61, chair);
-  m.box(x, 1.0, z + 1.0, 0.65, 0.54, 0.105, chair);
-  m.tube(x, 0.41, z + 0.73, 0.08, 0.46, dark);
-  for (let i = 0; i < 3; i++) m.box(x, 0.205, z + 0.73, 0.61, 0.052, 0.065, dark, (i * Math.PI) / 3);
+  const monitorX = x - 0.05,
+    monitorZ = z + 0.27;
+  m.box(monitorX, 1.105, monitorZ - 0.1, 0.53, 0.065, 0.29, dark);
+  m.box(monitorX, 1.28, monitorZ - 0.03, 0.11, 0.34, 0.075, enamel);
+  m.box(monitorX, 1.49, monitorZ, 0.83, 0.49, 0.1, dark);
+  m.box(monitorX, 1.5, monitorZ - 0.061, 0.73, 0.395, 0.022, index % 2 ? "#8ab7a4" : "#92b3be");
+  m.box(x + 0.06, 1.088, z - 0.14, 0.64, 0.029, 0.215, "#657a70");
+  m.box(x - 0.58, 1.087, z - 0.17, 0.33, 0.024, 0.3, paper, index * 0.15);
+  m.tube(x + 0.65, 1.14, z + 0.06, 0.075, 0.16, index % 2 ? "#b77662" : "#5e8e81");
+}
+
+function chair(m, x, z, color) {
+  m.box(x, 0.68, z, 0.67, 0.14, 0.61, color);
+  m.box(x, 1.0, z - 0.27, 0.65, 0.54, 0.105, color);
+  m.tube(x, 0.41, z, 0.08, 0.46, dark);
+  for (let i = 0; i < 3; i++) m.box(x, 0.205, z, 0.61, 0.052, 0.065, dark, (i * Math.PI) / 3);
 }
 
 function agent(m, p, x, z) {
@@ -249,6 +254,23 @@ function printCart(m, x, z) {
   m.box(x + 0.32, 1.086, z + 0.09, 0.34, 0.008, 0.052, enamel);
 }
 
+export function roomWorkstations(m, room, roomIndex, people) {
+  const roster = people.filter((p) => p.teamIds.includes(room.id)),
+    members = [];
+  for (const [j, [x, z]] of desks[roomIndex].entries()) {
+    const seatZ = z - 0.71,
+      person = roster[j];
+    m.tag(room.id);
+    desk(m, x, z, j + roomIndex);
+    chair(m, x, seatZ, roomIndex ? "#507f75" : "#b47660");
+    if (person) {
+      agent(m, person, x, seatZ);
+      members.push({ id: person.id, name: person.name, room: room.id, at: [x, 1.96, seatZ] });
+    }
+  }
+  return members;
+}
+
 export function newsroomModel(s, rooms) {
   const m = modelKit(),
     members = [];
@@ -261,16 +283,7 @@ export function newsroomModel(s, rooms) {
     if (i) cameraStand(m, 5.95, 2.15);
     else printCart(m, -5.42, 2.48);
     plant(m, i ? 6.32 : -6.38, 0.14, i ? -2.86 : 2.42, 0.86);
-    const roster = s.people.filter((p) => p.teamIds.includes(room.id));
-    for (const [j, seat] of desks[i].entries()) {
-      const [x, z] = seat;
-      m.tag(room.id);
-      desk(m, x, z, j + i, i ? "#507f75" : "#b47660");
-      if (roster[j]) {
-        agent(m, roster[j], x, z + 0.71);
-        members.push({ id: roster[j].id, name: roster[j].name, room: room.id, at: [x, 1.96, z + 0.71] });
-      }
-    }
+    members.push(...roomWorkstations(m, room, i, s.people));
   });
   m.tag(s.rootGroupId);
   m.panel(-4.55, 0.352, 3.929, 2.97, 0.35, (c, w, h) => {
