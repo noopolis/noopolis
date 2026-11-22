@@ -45,6 +45,22 @@ test(
     const cam = page.locator(".orbit-space"),
       area = await cam.boundingBox(),
       initial = await desk.boundingBox();
+    const roomSlope = async () => {
+      const [a, b] = await Promise.all([desk.boundingBox(), field.boundingBox()]);
+      return (b.y - a.y) / (b.x + b.width / 2 - a.x - a.width / 2);
+    };
+    const startSlope = await roomSlope();
+    await page.mouse.move(area.x + 50, area.y + 50);
+    await page.mouse.down();
+    for (const [dx, dy, sign] of [[24, 0, 1], [-24, 0, -1], [0, 18, 1], [0, -18, -1]]) {
+      await page.mouse.move(area.x + 50 + dx, area.y + 50 + dy);
+      assert.ok(sign * ((await roomSlope()) - startSlope) > 0.02, `orbit direction for ${dx},${dy}`);
+    }
+    await page.mouse.move(area.x + 50, area.y + 50);
+    await page.mouse.up();
+    await cam.press("ArrowRight");
+    assert.ok((await roomSlope()) > startSlope + 0.02);
+    await cam.press("ArrowLeft");
     await page.mouse.move(area.x + 20, area.y + 20);
     await page.mouse.down();
     await page.keyboard.down("Meta");
