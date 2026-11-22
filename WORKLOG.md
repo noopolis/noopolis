@@ -2,6 +2,17 @@
 
 ## Status
 
+Canal Ward opens with 50 families and 200 PicoClaw residents. The household
+count is adjustable. All 200 compiled in five residential districts. The
+125-resident version compiled together, with two private rooms per resident.
+Both Simfiles validated. All 53 tests passed. Headless Chrome verified the
+district and household views, commute, ties, ZIP export, reload and mobile
+import. The full root reached Spawnfile's 128-agent limit.
+
+Grok 4.7 judged the earlier builder at f790a9c using xhigh. Antigravity's
+restricted reviewer could not access its saved sign-in. The local Fable
+packet contains the same brief, browser observations, screenshots and build.
+
 Home now puts its title at the top of the canvas, followed by a short
 description and the four project actions. The title measured 144 pixels on a
 1440-pixel desktop and 53 pixels on a 390-pixel phone. Society previews draw
@@ -217,6 +228,11 @@ selected character, with prepared packets held in the current browser session.
 The editor exports public Spawnfile sources and saves local folder revisions.
 
 ## Next steps
+
+The operator is deciding whether to raise Spawnfile's single-organization
+limit and whether to add a reusable G20 forum alongside the G20 world.
+The operator owns the Fable review. The AGY review requires a supported
+sign-in for its isolated runner.
 
 Story propagation in Simfile, live agent controls and runtime ingestion
 of curated Mneme ledger entries remain future work. The newsroom web and
