@@ -111,7 +111,12 @@ export function readFolderDraft(folder) {
   }
 }
 
+export function folderDismissed(folder, data) {
+  return !!folder?.society && data.dismissedFolders?.[folder.key] === folder.society.id;
+}
+
 export function restoreFolder(folder, data, toast) {
+  if (folderDismissed(folder, data)) return { s: null, dirty: false };
   let s = folder.society;
   const draft = readFolderDraft(folder);
   if (draft && draft.revision === folder.revision) {

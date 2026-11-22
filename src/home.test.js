@@ -4,6 +4,8 @@ import { workspace } from "./views.js";
 import { bulletinDesign } from "./bulletin-example.js";
 import { emptyWorkspace, readWorkspace } from "./model.js";
 import { restoreFolder } from "./io.js";
+import { societyPresets } from "./projects.js";
+import { societyPreview } from "./society-preview.js";
 
 test("Home keeps the canvas empty and provides direct creation actions with or without saved projects", (t) => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "location");
@@ -24,6 +26,8 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   assert.match(sidebar, /Evening edition 2/);
   assert.doesNotMatch(sidebar, /Welcome to Noopolis/);
   assert.match(canvas, /Welcome to Noopolis/);
+  assert.match(canvas, /Welcome to Noopolis<\/h1>[\s\S]+A visual builder for societies of AI agents[\s\S]+class="welcome-tools"/);
+  assert.ok(sidebar.includes('data-action="delete-project" data-id="' + saved.id + '"'));
   assert.doesNotMatch(canvas, /Evening edition|data-frame=|data-node=|class="cast-strip"/i);
   for (const kind of ["society", "organization", "presets", "saved"])
     assert.ok(canvas.includes('data-action="starter" data-id="' + kind + '"'));
@@ -34,6 +38,21 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   ui.start = "presets";
   ui.starterType = "organization";
   assert.match(render(), /data-id="preset-clank-and-slop"/);
+});
+
+test("the society picker draws each preset's real groups, agents and connections", () => {
+  const diagrams = societyPresets.map(({ societyPreset: s }) => {
+    const svg = societyPreview(s);
+    assert.equal((svg.match(/<rect /g) || []).length, s.teams.length);
+    assert.equal((svg.match(/<circle /g) || []).length, s.people.reduce((n, p) => n + Math.max(1, p.teamIds.length), 0));
+    assert.ok((svg.match(/<path /g) || []).length >= s.relations.length);
+    assert.doesNotMatch(svg, /NaN|Infinity/);
+    return svg;
+  });
+  assert.equal(new Set(diagrams).size, societyPresets.length);
+  const solo = { id: "solo", teams: [], people: [{ id: "a", teamIds: [] }], relations: [] };
+  assert.doesNotMatch(societyPreview(solo), /<rect /);
+  assert.match(societyPreview(solo), /<circle /);
 });
 
 test("visiting a fresh static workspace or empty folder needs no seeded project", (t) => {

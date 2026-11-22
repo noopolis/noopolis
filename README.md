@@ -2,6 +2,11 @@
 
 Open [Noopolis](index.html) for an empty welcome canvas. Choose **New society**, **New organization**, **Use a preset**, or **Open saved**. The project sidebar also lets you start a standalone team or import a design. Home returns you to the welcome canvas.
 
+Each society preset shows a miniature of its groups, agents and connections.
+Use the trash button beside a saved project or choose **Delete society** in
+the open society’s menu to remove its browser copy. For a connected folder,
+**Reopen folder project** opens the saved files again.
+
 Drag a portrait into a group to add a
 membership. Connect two nodes to define their relationship. With a keyboard,
 select a “Connect from” port followed by a “Connect to” port. Teams sit inside their parent group. Dragging

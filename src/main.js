@@ -1,10 +1,10 @@
-import { mergeWorkspace } from "./shared-state.js";
-import { page, newState, saveView, memoryPackets, firstFolderVisit } from "./page-state.js";
+import { withoutProject, workspaceStorage } from "./shared-state.js";
+import { page, newState, saveView, memoryPackets, firstFolderVisit, forgetProjectView, bindWorkspaceSession } from "./page-state.js";
 import { pageUrl } from "./routes.js";
 import { catalogAction, changeAccess } from "./catalog-ui.js";
 import { libraryAction } from "./library.js";
 import { createEditing } from "./editing.js";
-import { emptyWorkspace, prepareExample, readWorkspace, STORAGE, entity, kind } from "./model.js";
+import { emptyWorkspace, prepareExample, readWorkspace, entity, kind } from "./model.js";
 import { workspace, bindWorkspace } from "./views.js";
 import { buildScene } from "./layout.js";
 import { mountCanvas } from "./canvas.js";
@@ -12,10 +12,10 @@ import { drawRobotAvatars } from "./robot-avatars.js";
 import { drawIcons } from "./visuals.js";
 import { orbit } from "./orbit.js";
 import { fileAction } from "./workspace-files.js";
-import { bindWelcome, showStarter } from "./home.js";
+import { bindWelcome, filterProjects, showStarter } from "./home.js";
 import { openReplay } from "./replay-panel.js";
 import { blankProject, projectFromTemplate, projectTemplates } from "./projects.js";
-import { draftKey, folderRead, readFolderDraft, restoreFolder } from "./io.js";
+import { draftKey, folderRead, folderDismissed, readFolderDraft, restoreFolder } from "./io.js";
 
 let data,
   readError = "";
@@ -25,7 +25,6 @@ try {
   readError = "Saved workspace could not be opened. Export a design to keep this session.";
   data = emptyWorkspace();
 }
-let lastSaved = structuredClone(data);
 const society = () => data.societies.find((s) => s.id === data.active) || data.societies[0];
 const ui = { memories: memoryPackets() };
 let redraw = () => {},
@@ -35,6 +34,13 @@ let redraw = () => {},
   toastTimer,
   folderId = "",
   folderState = null;
+const store = workspaceStorage(data, (id) => {
+  forgetProjectView(ui, id);
+  if (folderId !== id) return;
+  if (readFolderDraft(folderState)?.society.id === id) localStorage.removeItem(draftKey(folderState));
+  folderId = "";
+  ui.dirty = false;
+});
 const app = document.querySelector("#app"),
   dialog = document.querySelector("#dialog");
 function toast(message) {
@@ -74,6 +80,7 @@ function render() {
   cancelAnimationFrame(frame);
   const scene = page === "map" && ui.view === "map" ? buildScene(s, ui.focus) : null;
   app.innerHTML = workspace(data, s, ui, scene);
+  if (page === "home" && ui.start === "saved" && ui.savedQuery) filterProjects(app, ui.savedQuery);
   const sheet = app.querySelector("#inspector");
   if (sheet) {
     sheet.dataset.entity = ui.selected;
@@ -122,13 +129,8 @@ function persist(markDirty = true) {
   const editFolder = markDirty && folderState && folderId === society()?.id;
   if (editFolder) ui.dirty = true;
   try {
-    if (!readError) {
-      const latest = readWorkspace();
-      data = mergeWorkspace(lastSaved, data, latest);
-      localStorage.setItem(STORAGE, JSON.stringify(data));
-      lastSaved = structuredClone(data);
-    }
-    if (editFolder) {
+    if (!readError) data = store.write(data);
+    if (editFolder && folderId) {
       const project = data.societies.find((p) => p.id === folderId);
       localStorage.setItem(draftKey(folderState), JSON.stringify({ revision: folderState.revision, society: project }));
     }
@@ -166,7 +168,7 @@ function openNew(project) {
   persist(fillFolder);
   navigate("map");
 }
-bindWelcome(app, (name, type) => openNew(blankProject(name, type)));
+bindWelcome(app, ui, (name, type) => openNew(blankProject(name, type)));
 const edit = createEditing({ society, ui, persist, toast });
 async function action(name, id, options = {}) {
   const s = society(),
@@ -191,6 +193,12 @@ async function action(name, id, options = {}) {
     return;
   }
   switch (name) {
+    case "reopen-folder": {
+      if (!folderState?.society) return;
+      delete data.dismissedFolders[folderState.key];
+      folderId = restoreFolder(folderState, data, toast).s.id;
+      return action("open-society", folderId);
+    }
     case "summit-replay":
       return openReplay(society, persist);
     case "tool":
@@ -311,6 +319,7 @@ async function action(name, id, options = {}) {
     case "remove-template":
       return libraryAction(name, id, { data, s, n, ui, persist, toast, render, navigate }, options);
     case "export":
+    case "delete-project":
     case "import":
     case "memory-file":
     case "save-folder":
@@ -325,6 +334,17 @@ async function action(name, id, options = {}) {
         persist,
         navigate,
         toast,
+        removeProject: (id) => {
+          if (readError) throw Error(readError);
+          data = store.write(withoutProject(data, id, folderState));
+          ui.navOpen = false;
+          if (page !== "home") return navigate("home");
+          render();
+          dialog.addEventListener("close", () => {
+            const target = app.querySelector('#saved-search, .project-row:not([hidden]) .recent-project, .welcome-action');
+            target?.focus({ preventScroll: true });
+          }, { once: true });
+        },
         setFolder: (f) => {
           folderState = f;
         },
@@ -335,22 +355,16 @@ bindWorkspace(app, dialog, ui, { action, render, clear: () => graph?.clear(), to
 function reloadWorkspace() {
   try {
     const prior = ui.societyId;
-    data = readWorkspace();
-    lastSaved = structuredClone(data);
+    data = store.read();
+    if (!folderId && folderState && !folderDismissed(folderState, data)) {
+      const linked = readFolderDraft(folderState)?.society.id || folderState.society?.id;
+      if (data.societies.some((p) => p.id === linked)) folderId = linked;
+    }
     if (prior !== society()?.id) reset(society());
     render();
   } catch {}
 }
-window.addEventListener("storage", (event) => {
-  if (event.key === STORAGE && !dialog.open) reloadWorkspace();
-});
-window.addEventListener("pagehide", () => saveView(ui));
-window.addEventListener("pageshow", (event) => {
-  if (event.persisted) {
-    Object.assign(ui, newState(society()), { memories: memoryPackets() });
-    reloadWorkspace();
-  }
-});
+bindWorkspaceSession(dialog, ui, reloadWorkspace, society);
 reset(society());
 if (document.querySelector('meta[name="noopolis-folder"]')) app.textContent = "Opening workspace…";
 folderRead()

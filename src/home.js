@@ -1,14 +1,17 @@
 import { count, btn } from "./elements.js";
 import { projectKinds, kindOfProject, projectTemplates, templateType } from "./projects.js";
-import { brand, esc as e, icon } from "./visuals.js";
+import { folderDismissed } from "./io.js";
+import { societyPreview } from "./society-preview.js";
+import { esc as e, icon } from "./visuals.js";
 
-function option(action, id, sym, title, detail, extra = "") {
+function option(action, id, sym, title, detail, extra = "", illustration = "") {
   return `<button type="button" data-action="${action}" data-id="${e(id)}" class="starter-option ${extra}">
-    <i class="starter-symbol">${icon(sym)}</i><span><strong>${e(title)}</strong><small>${e(detail)}</small></span>${icon("right")}</button>`;
+    ${illustration || '<i class="starter-symbol">' + icon(sym) + "</i>"}<span><strong>${e(title)}</strong><small>${e(detail)}</small></span>${icon("right")}</button>`;
 }
 
 function projectsSidebar(data, u) {
   const browsing = u.start === "saved";
+  const query = browsing ? u.savedQuery || "" : "";
   const projects = [...data.societies].reverse();
   const active = projects.find((p) => p.id === data.active);
   if (active) {
@@ -18,11 +21,11 @@ function projectsSidebar(data, u) {
   return `<aside id="project-sidebar" class="welcome-dock ${browsing ? "is-browsing" : ""}" aria-labelledby="projects-title">
     <header class="projects-head"><h2 id="projects-title">Your projects</h2>
       ${browsing ? btn("starter", "Close saved projects", "x", "", "welcome", true) : ""}</header>
-    ${browsing ? `<label class="project-search">${icon("search")}<input id="saved-search" type="search" aria-label="Search saved projects" placeholder="Search projects" autocomplete="off"></label>` : ""}
+    ${browsing ? `<label class="project-search">${icon("search")}<input id="saved-search" type="search" aria-label="Search saved projects" placeholder="Search projects" value="${e(query)}" autocomplete="off"></label>` : ""}
     <div class="recent-list">${projects
       .map((p) => {
         const kind = projectKinds[kindOfProject(p)];
-        return option(
+        const open = option(
           "open-society",
           p.id,
           kind.icon,
@@ -30,10 +33,11 @@ function projectsSidebar(data, u) {
           kind.name + " · " + count(p.people.length, "agent"),
           "recent-project",
         );
+        return `<div class="project-row">${open}${btn("delete-project", "Delete " + p.name, "trash", "project-trash", p.id, true)}</div>`;
       })
       .join("")}
     <p class="no-projects" ${projects.length ? "hidden" : ""}>${projects.length ? "No matching projects." : "No saved projects yet."}</p></div>
-    <footer class="sidebar-actions">${btn("starter", "New team", "people", "sidebar-action", "team")}${btn("import", "Import project", "open", "sidebar-action")}</footer>
+    <footer class="sidebar-actions">${folderDismissed(u.folder, data) ? btn("reopen-folder", "Reopen folder project", "open", "sidebar-action") : ""}${btn("starter", "New team", "people", "sidebar-action", "team")}${btn("import", "Import project", "open", "sidebar-action")}</footer>
     </aside>`;
 }
 
@@ -56,7 +60,7 @@ function starters(data, type) {
         `<button data-action="starter-type" data-id="${id}" aria-pressed="${id === type}">${e(k.name)}</button>`,
     )
     .join("")}</div>
-    <div class="starter-presets">${
+    <div class="starter-presets ${type === "society" ? "society-presets" : ""}">${
       items
         .map((p) => {
           const root = p.teams.find((t) => t.id === p.root);
@@ -67,6 +71,7 @@ function starters(data, type) {
             p.name,
             root.description || count(p.people.length, "agent"),
             root.color,
+            p.societyPreset ? societyPreview(p.societyPreset) : "",
           );
         })
         .join("") || "<p>No presets for this type yet.</p>"
@@ -90,13 +95,11 @@ export function welcome(data, u) {
     .join("");
   return `${projectsSidebar(data, u)}
     <section class="viewport welcome-canvas" aria-label="Welcome canvas">
+    <div id="starter-content" class="welcome-center ${choosing ? "choosing" : ""}">
+    ${choosing ? "" : '<header class="canvas-greeting"><h1>Welcome to Noopolis</h1><p>A visual builder for societies of AI agents. Design their teams, relationships and shared world.</p></header>'}
     <div class="welcome-tools" role="group" aria-label="Project actions">${toolbar}</div>
-    <div id="starter-content" class="welcome-center ${choosing ? "choosing" : ""}">${
-      choosing
-        ? `<section class="starter-card" aria-labelledby="starter-title"><header><h1 id="starter-title" tabindex="-1">${type ? "New " + type : "Choose a preset"}</h1>${btn("starter", "Close chooser", "x", "", "welcome", true)}</header>
-        ${type ? blankForm(type) : starters(data, u.starterType)}</section>`
-        : `<div class="canvas-greeting"><div class="welcome-mark" aria-hidden="true">${brand}</div><h1>Welcome to Noopolis</h1></div>`
-    }</div>
+    ${choosing ? `<section class="starter-card ${type ? "" : "preset-chooser"}" aria-labelledby="starter-title"><header><h1 id="starter-title" tabindex="-1">${type ? "New " + type : "Choose a preset"}</h1>${btn("starter", "Close chooser", "x", "", "welcome", true)}</header>
+      ${type ? blankForm(type) : starters(data, u.starterType)}</section>` : ""}</div>
     </section>${u.start === "saved" ? '<button class="sidebar-shade" type="button" data-action="starter" data-id="welcome" aria-label="Return to welcome canvas"></button>' : ""}`;
 }
 
@@ -104,6 +107,7 @@ export function showStarter(id, ui, render, app) {
   const previous = ui.start;
   if (id === "presets" && Object.hasOwn(projectKinds, previous)) ui.starterType = previous;
   ui.start = id;
+  ui.savedQuery = "";
   ui.navOpen = false;
   render();
   const target =
@@ -120,7 +124,15 @@ export function showStarter(id, ui, render, app) {
   el?.focus({ preventScroll: true });
 }
 
-export function bindWelcome(app, launch) {
+export function filterProjects(app, query) {
+  const rows = [...app.querySelectorAll(".project-row")];
+  const needle = query.trim().toLowerCase();
+  for (const row of rows) row.hidden = !row.textContent.toLowerCase().includes(needle);
+  const empty = app.querySelector(".no-projects");
+  if (empty) empty.hidden = rows.some((row) => !row.hidden);
+}
+
+export function bindWelcome(app, ui, launch) {
   app.addEventListener("submit", (event) => {
     if (event.target.id !== "blank-project") return;
     event.preventDefault();
@@ -130,14 +142,12 @@ export function bindWelcome(app, launch) {
   app.addEventListener("keydown", (event) => {
     if (event.target.id === "saved-search" && event.key === "Enter") {
       event.preventDefault();
-      app.querySelector(".recent-project:not([hidden])")?.click();
+      app.querySelector(".project-row:not([hidden]) .recent-project")?.click();
     }
   });
   app.addEventListener("input", (event) => {
     if (event.target.id !== "saved-search") return;
-    const query = event.target.value.trim().toLowerCase();
-    const rows = [...app.querySelectorAll(".recent-project")];
-    for (const row of rows) row.hidden = !row.textContent.toLowerCase().includes(query);
-    app.querySelector(".no-projects").hidden = rows.some((row) => !row.hidden);
+    ui.savedQuery = event.target.value;
+    filterProjects(app, ui.savedQuery);
   });
 }
