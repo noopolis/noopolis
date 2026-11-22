@@ -187,8 +187,8 @@ export function catalogAction(name, id, { data, s, ui, persist, render, toast },
         ),
     );
   }
-  if (targetId) return apply(a, entity(s, targetId));
-  const targets = isProfileAsset(a) ? s.people : entities(s);
+  if (targetId) return apply(a, entity(s, targetId === s.id ? s.rootGroupId || s.id : targetId));
+  const targets = isProfileAsset(a) ? s.people : entities(s).filter((n) => !s.rootGroupId || n !== s);
   if (!targets.length) throw Error("Create an agent first.");
   return modal(
     "Add " + a.name,

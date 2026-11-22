@@ -3,7 +3,6 @@ import { esc as e, icon } from "./visuals.js";
 import { bulletinUrl } from "./routes.js";
 
 const rootOf = (f) => f.teams.find((t) => t.id === f.root);
-const organization = (f) => rootOf(f)?.groupType === "Organization";
 export function destinations(s) {
   const names = new Map([[null, ""]]),
     byId = new Map(s.teams.map((t) => [t.id, t]));
@@ -38,11 +37,11 @@ export function bindPresetPanel(app, u) {
     if (event.target.id === "preset-parent") u.presetParent = event.target.value;
   });
   app.addEventListener("dragstart", (event) => {
-    const card = event.target.closest("[data-preset], [data-asset]");
+    const card = event.target.closest("[data-preset], [data-asset], [data-new]");
     if (!card || !event.dataTransfer) return;
     event.dataTransfer.setData(
       "application/x-noopolis",
-      card.dataset.asset ? "asset:" + card.dataset.asset : "preset:" + card.dataset.preset,
+      card.dataset.new || (card.dataset.asset ? "asset:" + card.dataset.asset : "preset:" + card.dataset.preset),
     );
     event.dataTransfer.effectAllowed = "copy";
   });

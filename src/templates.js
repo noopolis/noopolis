@@ -2,6 +2,7 @@ import { CANVAS_LIMIT, teamFields, teamSnapshot, useSnapshot, validateSociety } 
 import { absolute, bounds, buildScene, savedPosition } from "./layout.js";
 
 export function captureTemplate(s, node, templateId) {
+  if (s.rootGroupId && node.id === s.id) node = s.teams.find((t) => t.id === s.rootGroupId);
   let scene = buildScene(s),
     source = s,
     root = node;
@@ -12,6 +13,8 @@ export function captureTemplate(s, node, templateId) {
       description: s.description,
       prompt: s.prompt,
       toolsets: s.toolsets,
+      networks: s.networks,
+      memory: s.memory,
     };
     source = {
       ...s,
@@ -33,6 +36,7 @@ export function captureTemplate(s, node, templateId) {
 
 export function placeTemplate(s, template, parent = null, point = null) {
   if (!template) throw new Error("Choose a preset from your library.");
+  parent ||= s.rootGroupId || null;
   if (parent && !s.teams.some((t) => t.id === parent)) throw new Error("Choose a group in this society.");
   if (point && ![point.x, point.y].every(Number.isFinite))
     throw new Error("This preset cannot fit at that canvas position.");

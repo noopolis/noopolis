@@ -34,11 +34,14 @@ test("existing native inline profiles and untouched source survive a folder edit
   await writeFile(path.join(root, "Spawnfile"), native);
   await writeFile(path.join(root, "profile.md"), "Build carefully.");
   const first = (await loadWorkspace(root)).view;
+  assert.equal(first.society.projectType, "team");
+  assert.equal(first.society.rootGroupId, first.society.teams[0].id);
   assert.equal(first.society.people[0].instructions, "Build carefully.");
   assert.equal(first.society.teams[0].leadId, first.society.people[0].id);
   first.society.people[0].instructions = "Make a scale model.";
   const next = await saveWorkspace(root, { revision: first.revision, society: first.society });
   assert.match(await readFile(path.join(root, next.target, "agents/architect/AGENTS.md"), "utf8"), /scale model/);
+  assert.match(await readFile(path.join(root, next.target, "Spawnfile"), "utf8"), /lead: "architect"/);
   assert.equal(await readFile(path.join(root, "Spawnfile"), "utf8"), native);
   assert.equal(await readFile(path.join(root, "profile.md"), "utf8"), "Build carefully.");
 });

@@ -2,6 +2,24 @@
 
 ## Status
 
+Codex completed the welcome panel on the live canvas. Home offers a blank
+project, an independent copy of a preset, or a saved project. Fresh static
+workspaces preview Evening edition. The first project started in an empty
+connected folder uses that folder. Projects and reusable presets stay local.
+
+Add node, the group plus button and the N shortcut open the same searchable
+library. Standalone teams and organizations appear in other projects' palettes.
+Each exports its own root Spawnfile, leadership, Markdown and nested groups.
+Societies also export their world and Moltnet files.
+
+Headless checks covered desktop and mobile, all three project types, actor
+and group editing, keyboard insertion, drag and drop, ZIP reimport and cross-tab
+changes. The static subpath and the offline file both reopened saved projects.
+The offline file issued zero HTTP requests. Four downloaded projects compiled
+with Spawnfile, both society Simfiles validated, and a society inserted as a
+group compiled with its remapped newsroom members. A fresh folder kept its
+team draft through reload and saved the expected root Spawnfile.
+
 Codex completed the four static workspace pages, agent prompts, runtime
 choice, private Mneme banks, dream schedules and the local component library.
 Clank & Slop supplied the AGENTS.md, SOUL.md and shared TEAM.md convention.
@@ -20,7 +38,7 @@ PicoClaw job file contains the edited 12-hour dream interval. OpenClaw also
 emitted a dream job in the mixed-runtime pilot. The current Daimon adapter
 writes memory configuration without a dream timer. The editor labels this.
 
-Thirty-six tests pass. Headless checks covered real navigation, Back, Forward,
+Forty tests pass. Headless checks covered real navigation, Back, Forward,
 refresh, cross-tab society selection, a custom MCP, toolset and bundle, native
 drag and drop, exact prompt text, and a complete ZIP reimport on a static
 subpath and from one offline file. Both world files and the receiver Moltnet

@@ -290,11 +290,6 @@ export function mountCanvas(view, s, scene, u, callbacks) {
   stage.ondrop = (e) => {
     if (dropSurface(e)) addDrop(e);
   };
-  for (const el of stage.querySelectorAll("[data-new]"))
-    el.ondragstart = (e) => {
-      e.dataTransfer.setData("application/x-noopolis", el.dataset.new);
-      e.dataTransfer.effectAllowed = "copy";
-    };
   if (pending && scene.byId.has(pending.id)) view.classList.add("connecting");
   else clear();
   draw();

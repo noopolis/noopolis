@@ -1,13 +1,13 @@
-import { entity, kind, emptySociety, repairLeads, dropNode } from "./model.js";
+import { entity, kind, repairLeads, dropNode } from "./model.js";
 import { tripForm } from "./routine.js";
 import { societyForm, teamForm, personForm, relationForm, confirmChange } from "./forms.js";
 
-export function createEditing({ society, ui, getData, reset, render, persist, toast, navigate }) {
+export function createEditing({ society, ui, persist, toast }) {
   function selectedParent() {
     const s = society(),
       n = entity(s, ui.selected);
     if (n && kind(s, n) === "team") return n.id;
-    return ui.focus !== s.id ? ui.focus : null;
+    return ui.focus !== s.id ? ui.focus : s.rootGroupId || null;
   }
   function saveNode(list, node, previous, relation = false) {
     const s = society();
@@ -19,8 +19,8 @@ export function createEditing({ society, ui, getData, reset, render, persist, to
     if (!previous && !relation && ui.dropPosition) node.position = ui.dropPosition(node);
     if (previous) list[list.indexOf(previous)] = node;
     else list.push(node);
+    if (node.id === s.rootGroupId) Object.assign(s, { name: node.name, description: node.description });
     repairLeads(s);
-    ui.menu = false;
     if (relation) {
       ui.selected = node.from;
       ui.tab = "relations";
@@ -50,23 +50,14 @@ export function createEditing({ society, ui, getData, reset, render, persist, to
     );
   }
   function edit(action, id) {
-    const data = getData();
     const s = society(),
       n = entity(s, id);
     switch (action) {
-      case "new-society":
       case "edit-society": {
-        const create = action === "new-society";
-        societyForm(s, create, (name, description, prompt) => {
-          if (create) {
-            const fresh = emptySociety(name, description);
-            fresh.prompt = prompt;
-            data.societies.push(fresh);
-            data.active = fresh.id;
-            reset(fresh);
-          } else Object.assign(s, { name, description, prompt });
+        if (s.rootGroupId) return edit("edit-team", s.rootGroupId);
+        societyForm(s, (name, description, prompt) => {
+          Object.assign(s, { name, description, prompt });
           persist();
-          if (create && ui.page === "home") navigate("map");
         });
         break;
       }
@@ -76,7 +67,7 @@ export function createEditing({ society, ui, getData, reset, render, persist, to
         teamForm(
           s,
           t,
-          n && kind(s, n) === "team" ? n.id : ui.focus === s.id ? null : ui.focus,
+          n && kind(s, n) === "team" ? n.id : ui.focus === s.id ? s.rootGroupId || null : ui.focus,
           (v) => saveNode(s.teams, v, t),
           () => removeNode(t),
         );
@@ -85,7 +76,7 @@ export function createEditing({ society, ui, getData, reset, render, persist, to
       case "new-person":
       case "edit-person": {
         const p = action === "edit-person" ? n : null,
-          parent = action === "new-person" && n ? (n.id === s.id ? null : n.id) : selectedParent();
+          parent = action === "new-person" && n ? (n.id === s.id ? s.rootGroupId || null : n.id) : selectedParent();
         personForm(
           s,
           p,

@@ -1,19 +1,23 @@
 import { mergeWorkspace } from "./shared-state.js";
-import { page, newState, saveView, memoryPackets, savePackets, firstFolderVisit } from "./page-state.js";
+import { page, newState, saveView, memoryPackets, firstFolderVisit } from "./page-state.js";
 import { pageUrl } from "./routes.js";
 import { catalogAction, changeAccess } from "./catalog-ui.js";
 import { libraryAction } from "./library.js";
 import { createEditing } from "./editing.js";
-import { demo, prepareExample, readWorkspace, STORAGE, entity, kind } from "./model.js";
+import { demo, prepareExample, readWorkspace as readSaved, STORAGE, entity, kind } from "./model.js";
 import { workspace, bindWorkspace } from "./views.js";
 import { buildScene } from "./layout.js";
 import { mountCanvas } from "./canvas.js";
 import { drawRobotAvatars } from "./robot-avatars.js";
 import { drawIcons } from "./visuals.js";
 import { orbit } from "./orbit.js";
-import { modal, confirmChange } from "./forms.js";
-import { download, pickFile, openDesign, readMemory, folderRead, folderWrite, restoreFolder, draftKey } from "./io.js";
+import { fileAction } from "./workspace-files.js";
+import { bulletinDesign } from "./bulletin-example.js";
+import { bindWelcome } from "./home.js";
+import { blankProject, projectFromTemplate, projectTemplates } from "./projects.js";
+import { draftKey, folderRead, readFolderDraft, restoreFolder } from "./io.js";
 
+const readWorkspace = () => readSaved(bulletinDesign);
 let data,
   readError = "";
 try {
@@ -63,7 +67,7 @@ function render() {
   const prior = app.querySelector("#inspector")?.dataset;
   observer?.disconnect();
   cancelAnimationFrame(frame);
-  const scene = page === "map" && ui.view === "map" ? buildScene(s, ui.focus) : null;
+  const scene = (page === "map" || page === "home") && ui.view === "map" ? buildScene(s, ui.focus) : null;
   app.innerHTML = workspace(data, s, ui, scene);
   const sheet = app.querySelector("#inspector");
   if (sheet) {
@@ -111,6 +115,7 @@ function render() {
 }
 function persist(markDirty = true) {
   if (markDirty && folderId === society().id) ui.dirty = true;
+  delete data.preview;
   try {
     if (!readError) {
       const latest = readWorkspace();
@@ -129,12 +134,15 @@ function persist(markDirty = true) {
 function select(id, reveal = false) {
   if (!entity(society(), id)) return;
   ui.shelf = false;
-  ui.selected = id;
+  ui.selected = id === society().id ? society().rootGroupId || id : id;
   ui.tab = "about";
-  ui.menu = false;
   ui.inspectorOpen = true;
   ui.mobileInspector = reveal;
   ui.pendingPort = null;
+  if (page === "home") {
+    saveView({ ...ui, page: "map", autoFit: true });
+    return navigate("map");
+  }
   render();
 }
 function changeZoom(step) {
@@ -147,19 +155,41 @@ function changeZoom(step) {
   if (badge) badge.textContent = Math.round(ui.zoom * 100) + "%";
   redraw();
 }
-const edit = createEditing({ society, ui, getData: () => data, reset, render, persist, toast, navigate });
+function openNew(project) {
+  const current = society();
+  const fillFolder = folderState?.source === "empty" && current.id === folderId && !readFolderDraft(folderState);
+  if (fillFolder) {
+    project.id = folderId;
+    data.societies[data.societies.indexOf(current)] = project;
+  } else {
+    if (data.preview) data.societies = [];
+    data.societies.push(project);
+  }
+  data.active = project.id;
+  reset(project);
+  persist(fillFolder);
+  navigate("map");
+}
+bindWelcome(app, (name, type) => openNew(blankProject(name, type)));
+const edit = createEditing({ society, ui, persist, toast });
 async function action(name, id, options = {}) {
   const s = society(),
     n = entity(s, id);
+  if (name === "choose-asset" && page === "map")
+    return action("group-palette", n?.teamIds ? n.teamIds[0] || s.id : id, { assetTarget: id });
   if (["assign-asset", "choose-asset", "detach-asset", "create-asset", "configure-asset"].includes(name))
-    return catalogAction(name, id, { data, s, ui, persist, render, toast }, options.target);
+    return catalogAction(
+      name,
+      id,
+      { data, s, ui, persist, render, toast },
+      options.target || (name === "assign-asset" && ui.shelf ? ui.assetTarget : undefined),
+    );
   if (/^(new|edit)-/.test(name)) {
     ui.shelf = false;
     ui.connectTarget = options.target;
     ui.dropPosition = options.position;
     ui.pendingPort = null;
     ui.navOpen = false;
-    ui.menu = false;
     render();
     edit(name, id);
     return;
@@ -177,18 +207,48 @@ async function action(name, id, options = {}) {
       render();
       break;
     case "nav":
-      ui.menu = false;
       ui.navOpen = !ui.navOpen;
       render();
       break;
+    case "starter":
+      ui.start = id;
+      ui.navOpen = false;
+      render();
+      if (id === "blank") app.querySelector("#blank-project input[name=name]")?.focus();
+      break;
+    case "starter-type":
+      ui.starterType = id;
+      render();
+      break;
+    case "start-project":
+      if (page === "home") return action("starter", "welcome");
+      navigate("home");
+      break;
+    case "start-template":
+    case "use-society": {
+      const preset = projectTemplates(data).find((p) => p.id === id);
+      if (!preset) throw Error("Choose a project preset.");
+      let name = preset.name;
+      for (let i = 2; !data.preview && data.societies.some((s) => s.name === name); i++) name = preset.name + " " + i;
+      openNew(projectFromTemplate(preset, name));
+      break;
+    }
+    case "group-palette":
     case "shelf":
-      ui.shelf = !ui.shelf;
+      ui.shelf = name === "group-palette" || !ui.shelf;
+      ui.presetParent = name === "group-palette" ? id : ui.focus;
+      ui.assetTarget = options.assetTarget;
       if (ui.shelf && ui.view !== "map") {
         ui.view = "map";
         ui.autoFit = true;
       }
-      ui.menu = false;
       render();
+      if (ui.shelf && options.assetTarget) {
+        const category = app.querySelector("#component-category");
+        category.value = "Infrastructure";
+        category.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      app.querySelector(ui.shelf ? "#component-search" : ".add-wrap button")?.focus({ preventScroll: true });
       break;
     case "access":
       changeAccess(s, entity(s, ui.selected), id, options.key, options.enabled);
@@ -200,16 +260,10 @@ async function action(name, id, options = {}) {
       persist(false);
       navigate("map");
       break;
-    case "society":
-      data.active = id;
-      reset(society());
-      persist(false);
-      break;
-    case "add":
-      ui.navOpen = false;
-      ui.menu = !ui.menu;
-      render();
-      break;
+    case "configure-node": {
+      if (!n) break;
+      return action("edit-" + kind(s, n), id);
+    }
     case "select":
       select(id, true);
       break;
@@ -259,73 +313,28 @@ async function action(name, id, options = {}) {
     }
     case "preset-tab":
     case "favourite":
-    case "use-society":
     case "use-template":
     case "remove-template":
-      return libraryAction(name, id, { data, s, n, ui, persist, toast, render, reset, navigate }, options);
-    case "export": {
-      try {
-        download(s);
-        toast("Spawnfile project exported.");
-      } catch (error) {
-        modal("Save an editable draft", "<p class='form-note'></p>", "Download design", () => download(s, true));
-        dialog.querySelector(".form-note").textContent = error.message;
-      }
-      break;
-    }
-    case "import": {
-      const f = await pickFile(".zip,.json");
-      if (!f) break;
-      const imported = await openDesign(f);
-      const existing = data.societies.find((x) => x.id === imported.id);
-      const apply = () => {
-        if (existing) data.societies[data.societies.indexOf(existing)] = imported;
-        else data.societies.push(imported);
-        data.active = imported.id;
-        reset(imported);
-        persist();
-        if (page === "home") navigate("map");
-        toast("Design opened.");
-      };
-      if (existing)
-        confirmChange(
-          "Replace this society?",
-          "A design with this identity is already open. Replace it with the imported version?",
-          "Replace design",
-          apply,
-        );
-      else apply();
-      break;
-    }
-    case "memory-file": {
-      const f = await pickFile(".json");
-      if (!f) break;
-      ui.memories.set(s.id + "/" + id, await readMemory(f, n));
-      savePackets(ui.memories);
-      render();
-      break;
-    }
-    case "save-folder": {
-      const save = async () => {
-        const result = await folderWrite(ui.folder, s);
-        folderState = result;
-        ui.dirty = false;
-        localStorage.removeItem(draftKey(result));
-        persist(false);
-        toast(result.message || "Saved to " + (result.target || result.name) + ".");
-      };
-      if (ui.folder.source === "imported" || ui.folder.source === "spawnfile")
-        confirmChange(
-          "Save editable copy?",
-          ui.folder.target
-            ? "Save this design to " + ui.folder.target + "."
-            : "Keep the original Spawnfiles and save an editable copy in this folder.",
-          "Save copy",
-          save,
-        );
-      else await save();
-      break;
-    }
+      return libraryAction(name, id, { data, s, n, ui, persist, toast, render, navigate }, options);
+    case "export":
+    case "import":
+    case "memory-file":
+    case "save-folder":
+      return fileAction(name, id, {
+        data,
+        s,
+        n,
+        ui,
+        dialog,
+        render,
+        reset,
+        persist,
+        navigate,
+        toast,
+        setFolder: (f) => {
+          folderState = f;
+        },
+      });
   }
 }
 bindWorkspace(app, dialog, ui, { action, render, clear: () => graph?.clear(), toast });
@@ -357,9 +366,10 @@ folderRead()
       return;
     }
     folderState = folder;
+    if (data.preview) data.societies = [];
     const restored = restoreFolder(folder, data, toast);
     folderId = restored.s.id;
-    if (firstFolderVisit(folder.key)) data.active = folderId;
+    if (firstFolderVisit(folder.key) || data.preview) data.active = folderId;
     if (ui.societyId !== data.active) reset(society());
     ui.dirty = restored.dirty && data.active === folderId;
     persist(false);

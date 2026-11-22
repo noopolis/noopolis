@@ -14,6 +14,11 @@ export function pageUrl(page, from = location.href) {
   if (local && page !== "home") url.searchParams.set("page", publicNames[page]);
   return url.href;
 }
+export function paletteUrl() {
+  const url = new URL(pageUrl("map"));
+  url.searchParams.set("add", "1");
+  return url.href;
+}
 export function bulletinUrl() {
   const url = new URL(pageUrl("home"));
   url.searchParams.set("example", "bulletin");

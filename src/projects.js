@@ -1,0 +1,66 @@
+import { demo, emptySociety, teamFields, uid, validateSociety } from "./model.js";
+import { bulletinDesign } from "./bulletin-example.js";
+import { presets } from "./presets.js";
+import { captureTemplate } from "./templates.js";
+
+export const projectKinds = {
+  society: { name: "Society", icon: "globe" },
+  organization: { name: "Organization", icon: "org" },
+  team: { name: "Team", icon: "people" },
+};
+export const kindOfProject = (s) => s.projectType || "society";
+export const projectRoot = (s) => s.teams.find((t) => t.id === s.rootGroupId) || s;
+
+export const societyPresets = [bulletinDesign(), demo()].map((s) => captureTemplate(s, s, "society-" + s.id));
+
+export function blankProject(name, type = "society") {
+  if (!Object.hasOwn(projectKinds, type)) throw Error("Choose a project type.");
+  const project = emptySociety(name);
+  project.projectType = type;
+  if (type !== "society") {
+    const root = { ...teamFields(uid(name), name), groupType: projectKinds[type].name };
+    project.teams.push(root);
+    project.rootGroupId = root.id;
+  }
+  return project;
+}
+
+export function templateType(template) {
+  if (template.societyPreset) return "society";
+  const root = template.teams.find((t) => t.id === template.root);
+  return root?.groupType === "Organization" ? "organization" : "team";
+}
+
+export function projectFromTemplate(template, name = template.name) {
+  const type = templateType(template);
+  if (type === "society") {
+    const s = structuredClone(template.societyPreset);
+    Object.assign(s, { id: uid(name), name, projectType: type });
+    validateSociety(s);
+    return s;
+  }
+  const { teams, people, relations } = structuredClone(template);
+  const root = teams.find((t) => t.id === template.root);
+  root.name = name;
+  delete root.position;
+  const s = {
+    ...emptySociety(name, root.description),
+    projectType: type,
+    rootGroupId: root.id,
+    teams,
+    people,
+    relations,
+  };
+  validateSociety(s);
+  return s;
+}
+
+export function reusableProjects(data, exclude) {
+  return data.societies
+    .filter((s) => s.id !== exclude && s.rootGroupId)
+    .map((s) => captureTemplate(s, projectRoot(s), "project:" + s.id));
+}
+
+export function projectTemplates(data, exclude) {
+  return [...societyPresets, ...presets, ...reusableProjects(data, exclude), ...data.favourites];
+}

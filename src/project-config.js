@@ -5,7 +5,7 @@ export function teamDirectory(s, id) {
   const teams = new Map(s.teams.map((t) => [t.id, t]));
   const parts = [],
     seen = new Set();
-  for (let t = teams.get(id); t; t = teams.get(t.parentId)) {
+  for (let t = teams.get(id); t && t.id !== s.rootGroupId; t = teams.get(t.parentId)) {
     if (seen.has(t.id)) throw Error("A group cannot contain itself.");
     seen.add(t.id);
     parts.unshift("teams/" + t.id);
