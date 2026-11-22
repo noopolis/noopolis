@@ -1,3 +1,4 @@
+import { roomSummaries } from "./rooms.js";
 import { toolsPanel } from "./catalog-ui.js";
 import { runtimeLabel, runtimeName, memorySettings } from "./agent-settings.js";
 import { bulletinUrl } from "./routes.js";
@@ -62,7 +63,11 @@ export function inspector(s, data, u) {
 function distribution(s, n, folder) {
   const source = folder?.outlets;
   const scope = descendants(s, n.id);
-  const rooms = source?.filter((r) => n === s || scope.has(r.teamId)) || [];
+  const groups = [s, ...s.teams].filter((g) => n === s || scope.has(g.id));
+  const authored = groups.flatMap((g) => roomSummaries(g.networks, g.id));
+  const imported = (source || []).filter((r) => n === s || scope.has(r.teamId));
+  const unique = new Map([...imported, ...authored].map((r) => [JSON.stringify([r.teamId, r.network, r.room]), r]));
+  const rooms = [...unique.values()];
   if (!rooms.length && n !== s && n.groupType !== "Organization") return "";
   const rows = rooms.map((r) => {
     const groupMembers = children(s, r.teamId);
@@ -82,7 +87,8 @@ function distribution(s, n, folder) {
       <p>${e(access)}</p>${r.writePolicy ? "<p>Write policy <b>" + e(r.writePolicy) + "</b></p>" : ""}
       ${r.members.length ? "<p>Declared members · " + e(members.join(", ")) + "</p>" : ""}</div>`;
   });
-  return `<section class="outlet-summary">${kicker(source ? "Distribution in source folder" : "Distribution")}${rows.length ? rows.join("") : "<p>" + (source ? "No Moltnet rooms are declared here." : "This design export has no declared outlet.") + "</p>"}
+  const list = rows.length > 1 ? `<details><summary>${rows.length} rooms</summary>${rows.join("")}</details>` : rows[0];
+  return `<section class="outlet-summary">${kicker("Distribution")}${list || "<p>No Moltnet rooms are declared here.</p>"}
     <a href="${e(bulletinUrl())}">Explore the newsroom bulletin ${icon("arrow")}</a></section>`;
 }
 function overview(s, n, type, folder) {

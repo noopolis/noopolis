@@ -33,6 +33,7 @@
     "src/validation.js",
     "src/spawnfile.js",
     "src/access.js",
+    "src/rooms.js",
     "src/project-config.js",
     "src/tool-wiring.js",
     "src/filter-payload.js"

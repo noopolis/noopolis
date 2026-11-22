@@ -1,4 +1,5 @@
 import { validateSociety } from "./validation.js";
+import { separateLocalRoomServers } from "./rooms.js";
 export { validateSociety, validToolUrl } from "./validation.js";
 export const COLORS = ["blue", "coral", "green", "gold"];
 export const CANVAS_LIMIT = 100000;
@@ -280,6 +281,7 @@ export function teamSnapshot(s, team, id = uid("template")) {
 }
 export function useSnapshot(s, snapshot, parentId) {
   const { teams, people, relations } = copy(snapshot);
+  separateLocalRoomServers(s, teams, people);
   const ids = new Map([...teams, ...people].map((n) => [n.id, uid(n.name)]));
   for (const t of teams) {
     t.parentId = t.id === snapshot.root ? parentId : ids.get(t.parentId);
@@ -309,14 +311,17 @@ export function useSnapshot(s, snapshot, parentId) {
   return ids.get(snapshot.root);
 }
 
-export function readWorkspace(example = demo) {
+export function emptyWorkspace() {
+  return { version: 1, active: null, societies: [], favourites: [], toolBundles: [] };
+}
+
+export function readWorkspace() {
   const raw = localStorage.getItem(STORAGE);
   if (raw) {
     const data = JSON.parse(raw);
     if (
       data.version !== 1 ||
       !Array.isArray(data.societies) ||
-      !data.societies.length ||
       !Array.isArray(data.favourites)
     )
       throw new Error("Could not read the saved workspace.");
@@ -324,6 +329,5 @@ export function readWorkspace(example = demo) {
     data.toolBundles ||= [];
     return data;
   }
-  const initial = example();
-  return { version: 1, preview: true, active: initial.id, societies: [initial], favourites: [], toolBundles: [] };
+  return emptyWorkspace();
 }

@@ -2,10 +2,19 @@
 
 ## Status
 
-Codex completed the welcome panel on the live canvas. Home offers a blank
-project, an independent copy of a preset, or a saved project. Fresh static
-workspaces preview Evening edition. The first project started in an empty
-connected folder uses that folder. Projects and reusable presets stay local.
+Home opens on an empty canvas with the welcome title centered. New society
+and New organization open separate, named creation forms. Use a preset opens
+the chooser. Open saved searches the projects on the left. Returning Home or
+refreshing it leaves any saved project available in the sidebar. A first
+visit to the static editor or an empty folder creates no project. The first
+new project in an empty connected folder uses that folder.
+
+Codex added Clank & Slop as a standalone or insertable organization. Its
+twelve people, Brass's leadership and six internal editorial room rosters
+match the source Spawnfile. Each copy owns its agent identities and private
+room server. The portable preset uses local rooms and editable role prompts.
+External participants, production services and publication belong to the
+source checkout.
 
 Add node, the group plus button and the N shortcut open the same searchable
 library. Standalone teams and organizations appear in other projects' palettes.
@@ -38,7 +47,7 @@ PicoClaw job file contains the edited 12-hour dream interval. OpenClaw also
 emitted a dream job in the mixed-runtime pilot. The current Daimon adapter
 writes memory configuration without a dream timer. The editor labels this.
 
-Forty tests pass. Headless checks covered real navigation, Back, Forward,
+Forty-three tests pass. Headless checks covered real navigation, Back, Forward,
 refresh, cross-tab society selection, a custom MCP, toolset and bundle, native
 drag and drop, exact prompt text, and a complete ZIP reimport on a static
 subpath and from one offline file. Both world files and the receiver Moltnet
@@ -86,7 +95,7 @@ Robot faces are the default in the builder. The cast, character sheets,
 directory and team presets share each agent’s face. Pointer tracking follows
 the browser’s reduced motion setting.
 
-The preset library ships two organizations and four individual teams. Codex
+The preset library ships three organizations and four individual teams. Codex
 implemented the shelf, preset contents and shared insertion path. The user can
 drag a preset onto the canvas or add it under a selected group.
 
@@ -101,6 +110,19 @@ revisions and offline use. The public Spawnfile CLI compiled the exported
 project containing repeated teams and nested organizations.
 
 ## Decisions
+
+Both start buttons live above the canvas. A project type is selected by its
+button and stays fixed throughout its form. The saved list and preset chooser
+are available before a project exists. A new organization starts with a root
+group and a new society starts with an empty world.
+
+Headless desktop and mobile checks measured the welcome title at the center
+of the canvas. The static subpath and standalone offline file created and
+reopened projects, with zero HTTP requests from the offline file. A blank
+folder saved its new organization through a reload. Spawnfile compiled the
+twelve-agent newsroom ZIP and its placement in a society. Simfile validated
+that society's world. A society containing two copies compiled with 24 agents
+and two separate room servers on distinct ports.
 
 The newsroom owns the issue and its Markdown text. A stable address on the
 society’s web and printed copies at a newsstand can refer to that same issue.

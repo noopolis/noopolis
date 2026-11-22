@@ -31,6 +31,9 @@ const write = (key, value) => {
   } catch {}
 };
 export function newState(s) {
+  if (page === "home" || !s) {
+    return { page, societyId: s?.id, start: "welcome", starterType: "society", navOpen: false, dirty: false };
+  }
   const state = {
     societyId: s.id,
     focus: s.id,
@@ -55,9 +58,6 @@ export function newState(s) {
   return {
     ...state,
     page,
-    ...(page === "home" ? { view: "map", focus: s.id, autoFit: true, camera: { x: 0, y: 0 }, reveal: null } : {}),
-    start: "welcome",
-    starterType: "society",
     ...(openPalette ? { view: "map", autoFit: true } : {}),
     shelf: openPalette,
     mobileInspector: false,

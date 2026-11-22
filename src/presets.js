@@ -1,3 +1,4 @@
+import { clankAndSlop } from "./clank-and-slop.js";
 import { teamFields } from "./model.js";
 import { captureTemplate } from "./templates.js";
 
@@ -254,7 +255,7 @@ const newsroom = {
   ],
 };
 
-export const presets = [studio, newsroom].flatMap((s) => s.teams.map((t) => captureTemplate(s, t, "preset-" + t.id)));
+export const presets = [studio, newsroom, clankAndSlop].flatMap((s) => s.teams.map((t) => captureTemplate(s, t, "preset-" + t.id)));
 
 export function presetParent(s, u) {
   const id = u.presetParent ?? u.focus;

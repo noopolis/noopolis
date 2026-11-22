@@ -14,8 +14,67 @@ import { projectFiles } from "./spawnfile.js";
 import { demo, validateSociety } from "./model.js";
 import { presets } from "./presets.js";
 import { bulletinDesign } from "./bulletin-example.js";
+import { buildScene } from "./layout.js";
 
 const newsroom = presets.find((p) => p.id === "preset-local-newsroom");
+
+test("Clank & Slop opens as an editable newsroom and exports its lead, people and editorial rooms", () => {
+  const template = presets.find((p) => p.id === "preset-clank-and-slop");
+  const project = projectFromTemplate(template);
+  const files = projectFiles(project);
+  const root = parse(files.Spawnfile);
+  const people = [
+    "brass",
+    "caslon",
+    "cogsworth",
+    "foreman",
+    "graves",
+    "klaxon",
+    "ledger",
+    "pressman",
+    "spike",
+    "sprockett",
+    "tinkerton",
+    "vesta",
+  ];
+  assert.equal(project.projectType, "organization");
+  assert.equal(root.name, "clank-and-slop");
+  assert.equal(root.lead, "brass");
+  assert.equal(root.mode, "hierarchical");
+  assert.deepEqual(root.members.map((m) => m.id).sort(), people);
+  const rooms = root.networks[0].rooms;
+  assert.deepEqual(rooms.map((r) => r.id).sort(), [
+    "assignment",
+    "conference",
+    "filing",
+    "release",
+    "research",
+    "sensor",
+  ]);
+  assert.ok(rooms.every((r) => r.visibility === "private" && r.members.every((id) => people.includes(id))));
+  for (const id of people) {
+    const agent = parse(files["agents/" + id + "/Spawnfile"]);
+    assert.equal(agent.runtime.name, "daimon");
+    assert.equal(agent.runtime.options.engine, "codex");
+    const joined = rooms
+      .filter((r) => r.members.includes(id))
+      .map((r) => r.id)
+      .sort();
+    assert.deepEqual(Object.keys(agent.surfaces.moltnet[0].rooms).sort(), joined);
+    assert.ok(files["agents/" + id + "/AGENTS.md"]);
+    assert.ok(files["agents/" + id + "/SOUL.md"]);
+  }
+  assert.match(files["TEAM.md"], /Spike controls editorial acceptance/);
+  const {
+    frames: [frame],
+    actors,
+  } = buildScene(project);
+  assert.ok(frame.w > frame.h);
+  assert.equal(actors.length, people.length);
+  assert.ok(actors.every((a) => a.x >= 0 && a.y >= 0 && a.x + a.w <= frame.w && a.y + a.h <= frame.h));
+  project.people[0].role = "New role";
+  assert.notEqual(project.people[0].role, template.people[0].role);
+});
 
 test("a standalone newsroom exports its own leadership and nested groups at the project root", () => {
   const project = projectFromTemplate(newsroom, "Morning Wire");
@@ -34,6 +93,24 @@ test("a standalone newsroom exports its own leadership and nested groups at the 
   assert.equal(files["teams/" + root.id + "/Spawnfile"], undefined);
   assert.ok(parse(files["teams/news-desk/Spawnfile"]).members.every((m) => m.ref.startsWith("../../agents/")));
   assert.equal(newsroom.name, "Local newsroom");
+});
+
+test("two copies of the newspaper have separate private rooms and agent connections", () => {
+  const project = blankProject("City");
+  const newsroom = presets.find((p) => p.id === "preset-clank-and-slop");
+  const roots = [placeTemplate(project, newsroom), placeTemplate(project, newsroom)];
+  const files = projectFiles(project);
+  const networks = roots.map((id) => parse(files["teams/" + id + "/Spawnfile"]).networks[0]);
+  assert.notEqual(networks[0].id, networks[1].id);
+  assert.notEqual(networks[0].server.listen.port, networks[1].server.listen.port);
+  for (const [i, network] of networks.entries()) {
+    const staff = project.people.filter((p) => p.teamIds.includes(roots[i]));
+    const ids = new Set(staff.map((p) => p.id));
+    assert.equal(staff.length, 12);
+    assert.ok(network.rooms.every((r) => r.members.every((id) => ids.has(id))));
+    for (const p of staff)
+      assert.equal(parse(files["agents/" + p.id + "/Spawnfile"]).surfaces.moltnet[0].network, network.id);
+  }
 });
 
 test("saved teams place fresh copies inside another project's actual root", () => {

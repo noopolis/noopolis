@@ -1,6 +1,6 @@
 # Noopolis
 
-Open [Noopolis](index.html) to see the live canvas. Choose **Start from scratch**, **Use a preset**, or reopen a project saved in this browser. You can build a society, an organization or a standalone team. The project menu takes you back to the starter.
+Open [Noopolis](index.html) for an empty welcome canvas. Choose **New society**, **New organization**, **Use a preset**, or **Open saved**. The project sidebar also lets you start a standalone team or import a design. Home returns you to the welcome canvas.
 
 Drag a portrait into a group to add a
 membership. Connect two nodes to define their relationship. With a keyboard,
@@ -30,6 +30,8 @@ Follow Spool-8’s bulletin to Dial-6 through a public room or a private network
 
 Choose **Add node**, press **N**, or use the plus on a group to open the searchable library. Click a result, press Enter in the search box, or drag an item onto the canvas. Drop a group inside another group to nest it. **Manage library** opens the component collections.
 Each copy has editable people, leadership and relationships.
+
+In the organization presets, **Clank & Slop** opens a portable editorial newsroom with Brass as chief, twelve Daimon agents and six local rooms. Its roles and handoffs follow the checked-in newsroom. Production services and human publication are managed in the source project.
 
 Standalone organizations and teams appear under **My projects** in the palette of other projects. Star a group or choose **Save as preset** in the project menu to keep a snapshot under **Saved presets**.
 

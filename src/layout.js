@@ -78,7 +78,7 @@ function roster(frame, people, primary) {
 }
 
 export function resizeFrame(f) {
-  f.w = Math.max(groupWidth, ...f.children.map((k) => k.x + k.w + inset));
+  f.w = Math.max(groupWidth, ...f.tiles.map((t) => t.x + t.w + inset), ...f.children.map((k) => k.x + k.w + inset));
   f.h = Math.max(f.bodyHeight, ...f.children.map((k) => k.y + k.h + inset));
 }
 export function moveFrame(f, x, y) {
@@ -109,7 +109,9 @@ export function buildScene(s, focus = s.id) {
     (f.parent ? f.parent.children : roots).push(f);
     f.tiles = roster(f, members.get(f.id), primary);
     const slots = Math.ceil(f.tiles.length / 2);
-    f.bodyHeight = slots ? header + (slots - 1) * row + TILE.h + 22 : 108;
+    const needsGrid = f.tiles.some((t) => t.shared || !t.node.position);
+    const gridHeight = needsGrid ? header + (slots - 1) * row + TILE.h + 22 : 108;
+    f.bodyHeight = Math.max(gridHeight, ...f.tiles.map((t) => t.y + t.h + 22));
     f.childTop = slots ? Math.max(f.bodyHeight, ...f.tiles.map((t) => t.y + t.h + 12)) + 12 : 64;
   }
   const order = [],

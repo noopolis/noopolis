@@ -1,3 +1,4 @@
+import { roomSummaries } from "../src/rooms.js";
 import { authoredNetworks, authoredTools, nativeWorldFiles, mergeCompanion } from "./native.js";
 import path from "node:path";
 import { parse } from "yaml";
@@ -7,28 +8,6 @@ import { BoundaryError, cleanRelative, readContained, sha256 } from "./fsafe.js"
 const manifestNames = ["Spawnfile", "Spawnfile.yaml", "Spawnfile.yml", "spawnfile.yaml", "spawnfile.yml"];
 const text = (value) => (typeof value === "string" ? value : "");
 const digest = (entries) => sha256(JSON.stringify([...entries].sort(([a], [b]) => a.localeCompare(b))));
-
-// Show declared access in the inspector without copying server credentials into a design.
-function roomSummaries(networks, teamId) {
-  const rooms = [];
-  for (const network of Array.isArray(networks) ? networks : []) {
-    if (network?.provider !== "moltnet" || !text(network.id) || !Array.isArray(network.rooms)) continue;
-    const auth = network.server?.mode === "managed" ? network.server.auth : null;
-    for (const room of network.rooms) {
-      if (!text(room?.id)) continue;
-      rooms.push({
-        teamId,
-        network: network.id,
-        room: room.id,
-        visibility: text(room.visibility),
-        publicRead: auth ? (auth.public_read ?? auth.mode === "open") === true : null,
-        writePolicy: text(room.write_policy),
-        members: Array.isArray(room.members) ? room.members.filter((id) => typeof id === "string") : [],
-      });
-    }
-  }
-  return rooms;
-}
 
 export async function readSource(root) {
   const designFile = await readContained(root, "noopolis.json", 5_000_000);
