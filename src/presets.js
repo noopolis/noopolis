@@ -1,4 +1,5 @@
 import { clankAndSlop } from "./clank-and-slop.js";
+import { wardAssembly } from "./ward-assembly.js";
 import { teamFields } from "./model.js";
 import { captureTemplate } from "./templates.js";
 
@@ -256,6 +257,8 @@ const newsroom = {
 };
 
 export const presets = [studio, newsroom, clankAndSlop].flatMap((s) => s.teams.map((t) => captureTemplate(s, t, "preset-" + t.id)));
+const assembly = wardAssembly();
+presets.push(captureTemplate(assembly, assembly.teams[0], "preset-ward-assembly"));
 
 export function presetParent(s, u) {
   const id = u.presetParent ?? u.focus;

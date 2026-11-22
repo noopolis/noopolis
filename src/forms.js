@@ -170,6 +170,8 @@ export function personForm(s, p, parent, onSave, remove) {
     (robotFaces ? '<button type="button" class="name-suggestion" data-suggest-name>Suggest a call sign</button>' : "") +
     field("Role", "role", p?.role) +
     select("Runtime", "runtime", runtimeChoices, runtimeName(p)) +
+    field("Speaking lines (one per round)", "lines",
+      runtimeName(p) === "scripted-voice" ? p.runtime.options.lines.join("\n") : "", { area: true, rows: 4 }) +
     '<p class="setting-note" data-runtime-note>Export saves this target. Compiling it requires a compatible Spawnfile adapter.</p>' +
     '<fieldset class="agent-memory"><legend>Private memory</legend>' +
     '<label class="choice"><input type="checkbox" name="memory" ' +

@@ -110,6 +110,10 @@ export function validateSociety(s) {
   for (const p of s.people) {
     const runtime = typeof p.runtime === "object" ? p.runtime?.name : p.runtime;
     if (p.runtime !== undefined && (typeof runtime !== "string" || !/^[a-z0-9][a-z0-9_-]*$/.test(runtime))) fail();
+    if (runtime === "scripted-voice") {
+      const lines = p.runtime?.options?.lines;
+      if (!list(lines) || !lines.length || lines.some((line) => !str(line) || !line.trim() || /[\r\n]/u.test(line))) fail();
+    }
     if (
       p.disabledTools !== undefined &&
       (!p.disabledTools ||

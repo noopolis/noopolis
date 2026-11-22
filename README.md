@@ -67,6 +67,14 @@ regular project export contains the news and agent instructions. [News archive](
 
 In the organization presets, **Clank & Slop** opens a portable editorial newsroom with Brass as chief, twelve Daimon agents and six local rooms. Its roles and handoffs follow the checked-in newsroom. Production services and human publication are managed in the source project.
 
+**Canal Ward Assembly** is an organization preset for rehearsing a public
+hearing. Choose up to 50 households for a cast of 200 voices. Open a
+resident's **Edit profile** and change **Speaking lines** to write their
+testimony and proposal. **Export** includes the scripts, nested Spawnfiles
+and a local Node harness. Open **REHEARSAL.md** in the ZIP to compile the
+district panels and run the roll call. Each transcript entry names the round,
+speaker and line. The rehearsal uses no model or account.
+
 Standalone organizations and teams appear under **My projects** in the palette of other projects. Star a group or choose **Save as preset** in the project menu to keep a snapshot under **Saved presets**.
 
 Create MCP servers, select their tools into toolsets, and group toolsets into
