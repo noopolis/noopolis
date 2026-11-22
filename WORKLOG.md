@@ -13,7 +13,9 @@ The offline builder downloaded the complete ZIP without an HTTP request.
 All 200 identities compiled from those exact files. All five images built
 locally. In a two-voice pilot, Relay-001 spoke the line edited in the
 builder. A second rehearsal produced the identical four turns. The native
-Docker image returned the same text with networking disabled. All 60 tests
+Docker image returned the same text with networking disabled. Two speakers
+sampled from the final 200-voice download also matched their four authored
+lines across the Lockside and Foundry panels. All 60 tests
 passed, including the public compiler integration. The local evidence is
 in `.local/scripted-assembly`. The full roll call awaits operator approval
 under the pilot-before-scale rule.
