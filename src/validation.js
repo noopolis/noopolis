@@ -1,5 +1,50 @@
 import { CANVAS_LIMIT, COLORS, GROUP_TYPES, children, entities, validTrip } from "./model.js";
 import { connection } from "./access.js";
+
+function validNewsReplay(replay) {
+  const record = (v) => v && typeof v === "object" && !Array.isArray(v);
+  const strings = (v) => Array.isArray(v) && v.length <= 8000 && v.every((x) => typeof x === "string");
+  const day = (v) =>
+    typeof v === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(v) &&
+    Number.isFinite(Date.parse(v)) &&
+    new Date(v).toISOString().startsWith(v);
+  if (
+    !record(replay) ||
+    typeof replay.edition !== "string" ||
+    !day(replay.cutoff) ||
+    !strings(replay.leaders) ||
+    !record(replay.interests) ||
+    !Object.values(replay.interests).every(strings) ||
+    !record(replay.forecasts) ||
+    !Array.isArray(replay.archive) ||
+    !replay.archive.length ||
+    replay.archive.length > 8000
+  )
+    return false;
+  return (
+    replay.archive.every(
+      (n) =>
+        record(n) &&
+        day(n.day) &&
+        n.day < replay.cutoff &&
+        strings(n.themes) &&
+        [n.id, n.title, n.summary, n.publisher].every((v) => typeof v === "string") &&
+        validToolUrl(n.url),
+    ) &&
+    Object.values(replay.forecasts).every(
+      (f) =>
+        record(f) &&
+        typeof f.statement === "string" &&
+        strings(f.themes) &&
+        f.themes.length >= 1 &&
+        f.themes.length <= 2 &&
+        strings(f.evidence) &&
+        typeof f.revealed === "boolean",
+    )
+  );
+}
+
 export function validateSociety(s) {
   const fail = () => {
     throw new Error("This file contains an invalid society design.");
@@ -8,6 +53,7 @@ export function validateSociety(s) {
   const str = (v) => typeof v === "string";
   const key = (v) => str(v) && /^[a-z0-9][a-z0-9-]{0,63}$/.test(v);
   if (!s || !list(s.teams) || !list(s.people) || !list(s.relations) || !str(s.description)) fail();
+  if (s.newsReplay !== undefined && !validNewsReplay(s.newsReplay)) fail();
   const nodes = entities(s);
   const ids = new Set(nodes.map((n) => n?.id));
   if (ids.size !== nodes.length || nodes.some((n) => !n || !key(n.id) || !str(n.name) || !n.name.trim())) fail();
