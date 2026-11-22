@@ -25,7 +25,7 @@ export function libraryView(data, s, u) {
   collections.societies = [...societyPresets, ...data.favourites.filter((f) => f.societyPreset)];
   collections.organizations = presets.filter((f) => f.teams.find((t) => t.id === f.root)?.groupType === "Organization");
   collections.teams = presets.filter((f) => !collections.organizations.includes(f));
-  const own = reusableProjects(data, s.id);
+  const own = reusableProjects(data, s?.id);
   collections.organizations.push(...own.filter((p) => templateType(p) === "organization"));
   collections.teams.push(...own.filter((p) => templateType(p) === "team"));
   collections.saved = data.favourites;
@@ -37,18 +37,23 @@ export function libraryView(data, s, u) {
     )
     .join("");
   const target = u.presetParent ?? u.focus;
-  const destination =
-    '<label class="library-target">Add groups inside <select id="preset-parent">' +
-    destinations(s)
-      .filter(([id]) => !s.rootGroupId || id !== s.id)
-      .map(
-        ([id, name]) =>
-          `<option value="${e(id === s.id ? "" : id)}" ${id === (target || s.id) ? "selected" : ""}>${e(name)}</option>`,
-      )
-      .join("") +
-    "</select></label>";
+  const destination = !s
+    ? ""
+    : '<label class="library-target">Add groups inside <select id="preset-parent">' +
+      destinations(s)
+        .filter(([id]) => !s.rootGroupId || id !== s.id)
+        .map(
+          ([id, name]) =>
+            `<option value="${e(id === s.id ? "" : id)}" ${id === (target || s.id) ? "selected" : ""}>${e(name)}</option>`,
+        )
+        .join("") +
+      "</select></label>";
   const list = items
-    .map((v) => (v.kind ? assetCard(v) : templateCard(v, tab === "saved", tab === "societies")))
+    .map((v) =>
+      v.kind
+        ? assetCard(v, !!s)
+        : templateCard(v, tab === "saved", !s ? templateType(v) : tab === "societies" ? "society" : null),
+    )
     .join("");
   const create = assetKinds[tab]
     ? btn("create-asset", "New " + assetKinds[tab].toLowerCase(), "plus", "button outline", tab)
@@ -68,6 +73,8 @@ export function libraryView(data, s, u) {
                 ? "Open a fresh, independent copy of a complete society."
                 : tab === "saved"
                   ? "Reuse the groups and societies you have saved."
-                  : "Add a ready-made group to your society.";
+                  : s
+                    ? "Add a ready-made group to your society."
+                    : "Start a project from a ready-made group.";
   return `<section class="library-page"><header class="library-head"><div>${icon("library")}<h1>Library</h1></div><p>Reusable pieces for your society</p></header><div class="collection-layout"><nav aria-label="Library categories" class="collection-tabs">${menu}</nav><div class="collection-content"><header><div><h2>${label}</h2><p>${intro}</p></div>${create}</header>${!assetKinds[tab] && tab !== "societies" ? destination : ""}<div class="collection-grid">${list || "<p>Star a group or save a society from its menu to keep a preset here.</p>"}</div></div></div></section>`;
 }

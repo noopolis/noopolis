@@ -1,6 +1,6 @@
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import { projectFiles } from "./spawnfile.js";
-import { validateSociety, FORMAT, STORAGE, uid, emptySociety } from "./model.js";
+import { validateSociety, FORMAT, STORAGE, uid } from "./model.js";
 
 function saveDownload(filename, data, type) {
   const blob = new Blob([data], { type });
@@ -112,7 +112,7 @@ export function readFolderDraft(folder) {
 }
 
 export function restoreFolder(folder, data, toast) {
-  let s = folder.society || { ...emptySociety(folder.name || "New society"), id: "folder-" + folder.key };
+  let s = folder.society;
   const draft = readFolderDraft(folder);
   if (draft && draft.revision === folder.revision) {
     if (folder.society) {
@@ -130,6 +130,7 @@ export function restoreFolder(folder, data, toast) {
     toast("A local draft was recovered as a separate society.");
     localStorage.removeItem(draftKey(folder));
   }
+  if (!s) return { s: null, dirty: false };
   const local = data.societies.findIndex((x) => x.id === s.id);
   if (local < 0) data.societies.push(s);
   else data.societies[local] = s;

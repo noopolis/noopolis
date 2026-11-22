@@ -4,7 +4,7 @@ import { pageUrl } from "./routes.js";
 import { catalogAction, changeAccess } from "./catalog-ui.js";
 import { libraryAction } from "./library.js";
 import { createEditing } from "./editing.js";
-import { demo, prepareExample, readWorkspace as readSaved, STORAGE, entity, kind } from "./model.js";
+import { emptyWorkspace, prepareExample, readWorkspace, STORAGE, entity, kind } from "./model.js";
 import { workspace, bindWorkspace } from "./views.js";
 import { buildScene } from "./layout.js";
 import { mountCanvas } from "./canvas.js";
@@ -12,19 +12,17 @@ import { drawRobotAvatars } from "./robot-avatars.js";
 import { drawIcons } from "./visuals.js";
 import { orbit } from "./orbit.js";
 import { fileAction } from "./workspace-files.js";
-import { bulletinDesign } from "./bulletin-example.js";
-import { bindWelcome } from "./home.js";
+import { bindWelcome, showStarter } from "./home.js";
 import { blankProject, projectFromTemplate, projectTemplates } from "./projects.js";
 import { draftKey, folderRead, readFolderDraft, restoreFolder } from "./io.js";
 
-const readWorkspace = () => readSaved(bulletinDesign);
 let data,
   readError = "";
 try {
   data = readWorkspace();
 } catch (error) {
   readError = "Saved workspace could not be opened. Export a design to keep this session.";
-  data = { version: 1, active: "common-ground", societies: [demo()], favourites: [] };
+  data = emptyWorkspace();
 }
 let lastSaved = structuredClone(data);
 const society = () => data.societies.find((s) => s.id === data.active) || data.societies[0];
@@ -47,7 +45,7 @@ function toast(message) {
 }
 function reset(s) {
   saveView(ui);
-  prepareExample(s);
+  if (s) prepareExample(s);
   Object.assign(ui, newState(s));
 }
 function navigate(next) {
@@ -56,18 +54,24 @@ function navigate(next) {
 }
 function render() {
   const s = society();
-  ui.folder = folderId === s.id ? folderState : null;
-  ui.societyId = s.id;
-  if (!entity(s, ui.focus) || kind(s, entity(s, ui.focus)) === "person") ui.focus = s.id;
-  if (!entity(s, ui.selected)) ui.selected = ui.focus;
-  if (["memory", "routine"].includes(ui.tab) && kind(s, entity(s, ui.selected)) !== "person") ui.tab = "about";
+  if (!s && page !== "home" && page !== "library") {
+    location.replace(pageUrl("home"));
+    return;
+  }
+  ui.folder = page === "home" || folderId === s?.id ? folderState : null;
+  ui.societyId = s?.id;
+  if (s && page !== "home") {
+    if (!entity(s, ui.focus) || kind(s, entity(s, ui.focus)) === "person") ui.focus = s.id;
+    if (!entity(s, ui.selected)) ui.selected = ui.focus;
+    if (["memory", "routine"].includes(ui.tab) && kind(s, entity(s, ui.selected)) !== "person") ui.tab = "about";
+  }
   const focused = document.activeElement?.closest("button[data-action]"),
     previous = focused && [focused.dataset.action, focused.dataset.id];
   const scrollTop = app.querySelector(".inspect-scroll")?.scrollTop || 0;
   const prior = app.querySelector("#inspector")?.dataset;
   observer?.disconnect();
   cancelAnimationFrame(frame);
-  const scene = (page === "map" || page === "home") && ui.view === "map" ? buildScene(s, ui.focus) : null;
+  const scene = page === "map" && ui.view === "map" ? buildScene(s, ui.focus) : null;
   app.innerHTML = workspace(data, s, ui, scene);
   const sheet = app.querySelector("#inspector");
   if (sheet) {
@@ -79,7 +83,7 @@ function render() {
   drawIcons(app);
   drawRobotAvatars(app);
   const c = app.querySelector("#orbit"),
-    view = app.querySelector(".viewport");
+    view = scene && app.querySelector(".viewport");
   graph = view
     ? mountCanvas(view, s, scene, ui, {
         persist,
@@ -114,8 +118,8 @@ function render() {
   redraw();
 }
 function persist(markDirty = true) {
-  if (markDirty && folderId === society().id) ui.dirty = true;
-  delete data.preview;
+  const editFolder = markDirty && folderState && folderId === society()?.id;
+  if (editFolder) ui.dirty = true;
   try {
     if (!readError) {
       const latest = readWorkspace();
@@ -123,8 +127,9 @@ function persist(markDirty = true) {
       localStorage.setItem(STORAGE, JSON.stringify(data));
       lastSaved = structuredClone(data);
     }
-    if (markDirty && ui.folder && folderId === society().id) {
-      localStorage.setItem(draftKey(ui.folder), JSON.stringify({ revision: ui.folder.revision, society: society() }));
+    if (editFolder) {
+      const project = data.societies.find((p) => p.id === folderId);
+      localStorage.setItem(draftKey(folderState), JSON.stringify({ revision: folderState.revision, society: project }));
     }
   } catch {
     toast("Browser storage is full or unavailable. Export your design to keep it.");
@@ -139,10 +144,6 @@ function select(id, reveal = false) {
   ui.inspectorOpen = true;
   ui.mobileInspector = reveal;
   ui.pendingPort = null;
-  if (page === "home") {
-    saveView({ ...ui, page: "map", autoFit: true });
-    return navigate("map");
-  }
   render();
 }
 function changeZoom(step) {
@@ -156,15 +157,9 @@ function changeZoom(step) {
   redraw();
 }
 function openNew(project) {
-  const current = society();
-  const fillFolder = folderState?.source === "empty" && current.id === folderId && !readFolderDraft(folderState);
-  if (fillFolder) {
-    project.id = folderId;
-    data.societies[data.societies.indexOf(current)] = project;
-  } else {
-    if (data.preview) data.societies = [];
-    data.societies.push(project);
-  }
+  const fillFolder = folderState?.source === "empty" && !folderId && !readFolderDraft(folderState);
+  if (fillFolder) folderId = project.id;
+  data.societies.push(project);
   data.active = project.id;
   reset(project);
   persist(fillFolder);
@@ -174,7 +169,7 @@ bindWelcome(app, (name, type) => openNew(blankProject(name, type)));
 const edit = createEditing({ society, ui, persist, toast });
 async function action(name, id, options = {}) {
   const s = society(),
-    n = entity(s, id);
+    n = s && entity(s, id);
   if (name === "choose-asset" && page === "map")
     return action("group-palette", n?.teamIds ? n.teamIds[0] || s.id : id, { assetTarget: id });
   if (["assign-asset", "choose-asset", "detach-asset", "create-asset", "configure-asset"].includes(name))
@@ -211,11 +206,7 @@ async function action(name, id, options = {}) {
       render();
       break;
     case "starter":
-      ui.start = id;
-      ui.navOpen = false;
-      render();
-      if (id === "blank") app.querySelector("#blank-project input[name=name]")?.focus();
-      break;
+      return showStarter(id, ui, render, app);
     case "starter-type":
       ui.starterType = id;
       render();
@@ -229,7 +220,7 @@ async function action(name, id, options = {}) {
       const preset = projectTemplates(data).find((p) => p.id === id);
       if (!preset) throw Error("Choose a project preset.");
       let name = preset.name;
-      for (let i = 2; !data.preview && data.societies.some((s) => s.name === name); i++) name = preset.name + " " + i;
+      for (let i = 2; data.societies.some((s) => s.name === name); i++) name = preset.name + " " + i;
       openNew(projectFromTemplate(preset, name));
       break;
     }
@@ -343,7 +334,7 @@ function reloadWorkspace() {
     const prior = ui.societyId;
     data = readWorkspace();
     lastSaved = structuredClone(data);
-    if (prior !== society().id) reset(society());
+    if (prior !== society()?.id) reset(society());
     render();
   } catch {}
 }
@@ -366,10 +357,10 @@ folderRead()
       return;
     }
     folderState = folder;
-    if (data.preview) data.societies = [];
     const restored = restoreFolder(folder, data, toast);
-    folderId = restored.s.id;
-    if (firstFolderVisit(folder.key) || data.preview) data.active = folderId;
+    folderId = restored.s?.id || "";
+    const firstVisit = firstFolderVisit(folder.key);
+    if (restored.s && (firstVisit || !data.societies.some((p) => p.id === data.active))) data.active = folderId;
     if (ui.societyId !== data.active) reset(society());
     ui.dirty = restored.dirty && data.active === folderId;
     persist(false);

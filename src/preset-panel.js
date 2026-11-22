@@ -63,7 +63,7 @@ function preview(f, root) {
     )
     .join("")}${f.people.length > 4 ? `<small>+${f.people.length - 4}</small>` : ""}</div>`;
 }
-export function templateCard(f, saved, society = false) {
+export function templateCard(f, saved, createType) {
   const root = rootOf(f);
   if (!root) return "";
   const children = f.teams.length - 1;
@@ -83,5 +83,5 @@ export function templateCard(f, saved, society = false) {
     ${root.description ? `<p>${e(root.description)}</p>` : ""}<div class="preset-counts">${counts.join(" · ")}</div>
     <details><summary>Roles and dynamics</summary>${roleList ? "<p>" + roleList + "</p>" : ""}${root.dynamics ? "<p>" + e(root.dynamics) + "</p>" : ""}</details>
     ${f.id === "preset-local-newsroom" ? '<a class="preset-bulletin" href="' + e(bulletinUrl()) + '">Explore bulletin distribution ' + icon("arrow") + "</a>" : ""}
-    ${btn(society ? "use-society" : "use-template", society ? "Create society" : "Add to canvas", "plus", "button preset-add", f.id)}</div></article>`;
+    ${btn(createType ? "start-template" : "use-template", createType ? "Create " + createType : "Add to canvas", "plus", "button preset-add", f.id)}</div></article>`;
 }

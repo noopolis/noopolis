@@ -22,9 +22,8 @@ export async function fileAction(
       const f = await pickFile(".zip,.json");
       if (!f) break;
       const imported = await openDesign(f);
-      const existing = !data.preview && data.societies.find((x) => x.id === imported.id);
+      const existing = data.societies.find((x) => x.id === imported.id);
       const apply = () => {
-        if (data.preview) data.societies = [];
         if (existing) data.societies[data.societies.indexOf(existing)] = imported;
         else data.societies.push(imported);
         data.active = imported.id;

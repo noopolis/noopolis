@@ -12,12 +12,12 @@ const rows = (text) =>
     .map((s) => s.trim())
     .filter(Boolean);
 const choices = (items) => items.map((n) => [n.id, n.name]);
-export function assetCard(a) {
+export function assetCard(a, canAssign = true) {
   const sym = isProfileAsset(a) ? (a.kind === "memory" ? "memory" : "person") : a.kind === "server" ? "code" : "layers";
   return `<article class="preset-card asset-card" draggable="true" data-asset="${e(a.id)}">
     <div class="asset-mark">${icon(sym)}<span>${e(assetKinds[a.kind])}</span></div>
     <div class="preset-info"><h3>${e(a.name)}</h3><p>${e(a.description || "")}</p>
-    <div class="asset-actions">${btn("assign-asset", "Add to…", "plus", "button preset-add", a.id)}${btn("configure-asset", "Edit " + a.name, "settings", "", a.id, true)}</div></div></article>`;
+    <div class="asset-actions">${canAssign ? btn("assign-asset", "Add to…", "plus", "button preset-add", a.id) : ""}${btn("configure-asset", "Edit " + a.name, "settings", "", a.id, true)}</div></div></article>`;
 }
 export function editAsset(data, entry, kind, done) {
   const title = assetKinds[kind];
