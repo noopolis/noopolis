@@ -55,8 +55,8 @@ export function createEditing({ society, ui, persist, toast }) {
     switch (action) {
       case "edit-society": {
         if (s.rootGroupId) return edit("edit-team", s.rootGroupId);
-        societyForm(s, (name, description, prompt) => {
-          Object.assign(s, { name, description, prompt });
+        societyForm(s, (name, description, prompt, cityLandscape) => {
+          Object.assign(s, { name, description, prompt, cityLandscape });
           persist();
         });
         break;

@@ -83,6 +83,8 @@ export function canalWard(householdCount = 50) {
         school ? "A neighborhood school for resident agents." : "A local workplace in " + name + ".",
         school ? "Students and staff share questions and plan school activities." : "Colleagues share observations and coordinate the day’s work.");
       site.mapSymbol = school ? "school" : "office";
+      site.cityDistrict = district;
+      if (!school) site.buildingUse = ["press", "market", "depot", "library", "workshop"][index];
       sites.set(id, site);
       s.teams.push(site);
     }
@@ -111,7 +113,7 @@ export function canalWard(householdCount = 50) {
       const departure = student ? "08:00" : elder ? "10:00" : "07:30";
       const homeward = student ? "15:15" : elder ? "13:00" : "18:00";
       const person = {
-        id, name, role, teamIds: [home.id, site.id], tools: [], traits: [trait],
+        id, name, role, householdRole: student ? "child" : "adult", teamIds: [home.id, site.id], tools: [], traits: [trait],
         story: name + " lives with the " + surname + " family at " + address + " in " + area + ". A favorite pastime is " + hobby + ".",
         goal: "This week, " + goal + ".",
         instructions: "Use your household room for family matters and your " + site.name + " room for daytime matters. Check where a claim came from before repeating it.",

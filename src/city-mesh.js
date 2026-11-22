@@ -1,0 +1,153 @@
+// All city and interior models use metres, with Y up. Owner IDs refer to the design.
+const colors = new Map();
+function pigment(hex, light) {
+  const key = hex + "/" + light;
+  if (!colors.has(key)) {
+    const n = parseInt(hex.slice(1), 16);
+    const rgb = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.min(255, Math.round(v * light)));
+    colors.set(key, { css: "rgb(" + rgb.join(",") + ")", rgb: rgb.map((v) => v / 255) });
+  }
+  return colors.get(key);
+}
+
+export function cityMesh() {
+  const faces = [],
+    vertices = [],
+    owners = new Map();
+  let owner = null;
+  function face(points, color, light = 1) {
+    const paint = pigment(color, light);
+    const surface = { points, paint, owner };
+    faces.push(surface);
+    if (owner) {
+      if (!owners.has(owner))
+        owners.set(owner, {
+          faces: [],
+          min: [Infinity, Infinity, Infinity],
+          max: [-Infinity, -Infinity, -Infinity],
+        });
+      const item = owners.get(owner);
+      item.faces.push(surface);
+      for (const p of points)
+        for (let j = 0; j < 3; j++) {
+          item.min[j] = Math.min(item.min[j], p[j]);
+          item.max[j] = Math.max(item.max[j], p[j]);
+        }
+    }
+    for (let i = 1; i + 1 < points.length; i++)
+      for (const p of [points[0], points[i], points[i + 1]]) vertices.push(...p, ...paint.rgb);
+  }
+  function ground(x, z, w, d, y, color) {
+    face(
+      [
+        [x - w / 2, y, z - d / 2],
+        [x + w / 2, y, z - d / 2],
+        [x + w / 2, y, z + d / 2],
+        [x - w / 2, y, z + d / 2],
+      ],
+      color,
+    );
+  }
+  function box(x, y, z, w, h, d, color) {
+    const x0 = x - w / 2,
+      x1 = x + w / 2,
+      z0 = z - d / 2,
+      z1 = z + d / 2,
+      top = y + h;
+    ground(x, z, w, d, top, color);
+    face(
+      [
+        [x0, y, z1],
+        [x1, y, z1],
+        [x1, top, z1],
+        [x0, top, z1],
+      ],
+      color,
+      0.85,
+    );
+    face(
+      [
+        [x0, y, z0],
+        [x1, y, z0],
+        [x1, top, z0],
+        [x0, top, z0],
+      ],
+      color,
+      0.68,
+    );
+    face(
+      [
+        [x0, y, z0],
+        [x0, y, z1],
+        [x0, top, z1],
+        [x0, top, z0],
+      ],
+      color,
+      0.73,
+    );
+    face(
+      [
+        [x1, y, z0],
+        [x1, y, z1],
+        [x1, top, z1],
+        [x1, top, z0],
+      ],
+      color,
+      0.9,
+    );
+  }
+  function roof(x, y, z, w, h, d, color, wall, hip = 0) {
+    const a = [x - w / 2, y, z - d / 2],
+      b = [x + w / 2, y, z - d / 2],
+      c = [x + w / 2, y, z + d / 2],
+      e = [x - w / 2, y, z + d / 2];
+    const l = [x - w / 2 + hip, y + h, z],
+      r = [x + w / 2 - hip, y + h, z];
+    face([a, b, r, l], color, 0.73);
+    face([e, c, r, l], color);
+    face([a, e, l], hip ? color : wall, 0.79);
+    face([b, c, r], hip ? color : wall, 0.9);
+  }
+  function oval(x, y, z, rx, rz, color, sides = 10) {
+    face(
+      Array.from({ length: sides }, (_, i) => [
+        x + rx * Math.cos((i * 2 * Math.PI) / sides),
+        y,
+        z + rz * Math.sin((i * 2 * Math.PI) / sides),
+      ]),
+      color,
+    );
+  }
+  function crown(x, y, z, r, h, color) {
+    const steps = 7;
+    const ring = (height, radius, twist) =>
+      Array.from({ length: steps }, (_, i) => {
+        const a = (i * 2 * Math.PI) / steps + twist;
+        return [x + Math.cos(a) * radius, y + height, z + Math.sin(a) * radius * 0.87];
+      });
+    const base = ring(0, 0.58 * r, 0),
+      middle = ring(0.44 * h, r, 0.23),
+      top = ring(0.83 * h, 0.66 * r, 0.09);
+    for (let i = 0; i < steps; i++) {
+      const next = (i + 1) % steps,
+        light = 0.82 + 0.13 * Math.cos((i * 2 * Math.PI) / steps - 0.8);
+      face([base[i], base[next], middle[next], middle[i]], color, light * 0.86);
+      face([middle[i], middle[next], top[next], top[i]], color, light);
+      face([top[i], top[next], [x, y + h, z]], color, light + 0.13);
+    }
+  }
+  return {
+    faces,
+    vertices,
+    owners,
+    face,
+    ground,
+    box,
+    roof,
+    oval,
+    crown,
+    tag(id) {
+      owner = id;
+    },
+  };
+}

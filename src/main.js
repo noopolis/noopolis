@@ -11,6 +11,8 @@ import { mountCanvas } from "./canvas.js";
 import { drawRobotAvatars } from "./robot-avatars.js";
 import { drawIcons } from "./visuals.js";
 import { orbit } from "./orbit.js";
+import { hasCity } from "./city-layout.js";
+import { mountCity } from "./city-view.js";
 import { fileAction } from "./workspace-files.js";
 import { bindWelcome, chooseWardPreset, filterProjects, showStarter } from "./home.js";
 import { openReplay } from "./replay-panel.js";
@@ -93,17 +95,17 @@ function render() {
   drawRobotAvatars(app);
   const c = app.querySelector("#orbit"),
     view = scene && app.querySelector(".viewport");
-  graph = view
-    ? mountCanvas(view, s, scene, ui, {
-        persist,
-        toast,
-        dropAsset: (id, target) => action("assign-asset", id, { target }).catch((e) => toast(e.message)),
-        dropPreset: (id, parent, point) =>
-          action("use-template", id, { drop: true, parent, point }).catch((e) => toast(e.message)),
-        connect: (from, to) => action("new-relation", from, { target: to }).catch((e) => toast(e.message)),
-        drop: (type, parent, position) => action(type, parent, { position }).catch((e) => toast(e.message)),
-      })
-    : c ? orbit(c, s, ui, select) : null;
+  const canvasActions = {
+    persist,
+    toast,
+    dropAsset: (id, target) => action("assign-asset", id, { target }).catch((e) => toast(e.message)),
+    dropPreset: (id, parent, point) =>
+      action("use-template", id, { drop: true, parent, point }).catch((e) => toast(e.message)),
+    connect: (from, to) => action("new-relation", from, { target: to }).catch((e) => toast(e.message)),
+    drop: (type, parent, position) => action(type, parent, { position }).catch((e) => toast(e.message)),
+  };
+  graph = view ? mountCanvas(view, s, scene, ui, canvasActions)
+    : c ? (hasCity(s) ? mountCity(c, s, ui, select, canvasActions) : orbit(c, s, ui, select)) : null;
   redraw = graph?.draw || (() => {});
   const panel = app.querySelector(".map-stage");
   if (panel) {
@@ -140,12 +142,12 @@ function persist(markDirty = true) {
   }
   render();
 }
-function select(id, reveal = false) {
+function select(id, reveal = false, showInspector = true) {
   if (!entity(society(), id)) return;
   ui.shelf = false;
   ui.selected = id === society().id ? society().rootGroupId || id : id;
   ui.tab = "about";
-  ui.inspectorOpen = true;
+  ui.inspectorOpen = showInspector;
   ui.mobileInspector = reveal;
   ui.pendingPort = null;
   render();
@@ -237,7 +239,7 @@ async function action(name, id, options = {}) {
       ui.shelf = name === "group-palette" || !ui.shelf;
       ui.presetParent = name === "group-palette" ? id : ui.focus;
       ui.assetTarget = options.assetTarget;
-      if (ui.shelf && ui.view !== "map") {
+      if (ui.shelf && ui.view !== "map" && !hasCity(s)) {
         ui.view = "map";
         ui.autoFit = true;
       }
@@ -264,6 +266,7 @@ async function action(name, id, options = {}) {
       return action("edit-" + kind(s, n), id);
     }
     case "select":
+      if (graph?.follow?.(id)) break;
       select(id, true);
       break;
     case "focus":
@@ -291,7 +294,12 @@ async function action(name, id, options = {}) {
       ui.shelf = false;
       ui.pendingPort = null;
       ui.view = id;
-      history.replaceState(null, "", location.pathname + location.search + (id === "3d" ? "#3d" : "#2d"));
+      {
+        const url = new URL(location.href);
+        url.hash = id === "3d" ? (hasCity(s) ? "city" : "3d") : "2d";
+        url.searchParams.delete("place");
+        history.replaceState(null, "", url);
+      }
       Object.assign(ui, { orbitMembers: false, orbitPage: 0, orbitPan: { x: 0, y: 0 } });
       ui.zoom = 1;
       ui.autoFit = true;

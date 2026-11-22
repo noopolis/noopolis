@@ -34,6 +34,8 @@ const shapes = [
     brow: "M31 84Q40 57 72 53Q111 43 139 56",
   },
 ];
+export const robotEnamel = (hardware) => enamel[hardware.finish][1];
+
 export function robotHardware(id) {
   let hash = 2166136261;
   for (const ch of id) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);

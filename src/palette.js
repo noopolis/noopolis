@@ -25,6 +25,7 @@ export function componentPalette(data, s, u) {
     Societies: [],
     Organizations: [],
     Teams: [],
+    Families: [],
     "My projects": [],
     "Saved presets": [],
     Infrastructure: [],
@@ -33,19 +34,20 @@ export function componentPalette(data, s, u) {
   const titles = { society: "Societies", organization: "Organizations", team: "Teams" };
   for (const p of projectTemplates(data, s.id)) {
     const type = templateType(p);
+    const family = p.teams.find((t) => t.id === p.root)?.groupType === "Household";
     const section = p.id.startsWith("project:")
       ? "My projects"
       : data.favourites.some((f) => f.id === p.id)
         ? "Saved presets"
-        : titles[type];
-    const detail = projectKinds[type].name + " · " + count(p.people.length, "agent");
+        : family ? "Families" : titles[type];
+    const detail = (family ? "Household" : projectKinds[type].name) + " · " + count(p.people.length, "agent");
     sections[section].push(
       entry(
         "use-template",
         p.id,
         p.name,
         detail,
-        projectKinds[type].icon,
+        family ? "home" : projectKinds[type].icon,
         "preset",
         p.teams.find((t) => t.id === p.root)?.description || "",
         p.societyPreset,

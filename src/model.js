@@ -2,9 +2,18 @@ import { validateSociety } from "./validation.js";
 import { separateLocalRoomServers } from "./rooms.js";
 export { validateSociety, validToolUrl } from "./validation.js";
 export const COLORS = ["blue", "coral", "green", "gold"];
+export const BUILDING_USES = {
+  office: "Office",
+  press: "Newsroom",
+  market: "Market",
+  depot: "Transit depot",
+  library: "Library",
+  workshop: "Workshop",
+};
+
 export const CANVAS_LIMIT = 100000;
 export const GROUP_TYPES = ["Team", "Organization", "Household", "Circle"];
-export const RELATIONS = ["Consults", "Mentors", "Reports to", "Trusts", "Works with", "Is family of"];
+export const RELATIONS = ["Consults", "Mentors", "Reports to", "Trusts", "Works with", "Is family of", "Is partnered with", "Cares for"];
 export const STORAGE = "noopolis.societies.v1";
 export const FORMAT = "noopolis.design.v1";
 export const copy = (value) => structuredClone(value);
@@ -239,6 +248,7 @@ export function dropNode(s, node) {
   const type = kind(s, node);
   if (type === "team") {
     for (const t of s.teams) {
+      if (t.cityDistrict === node.id) delete t.cityDistrict;
       if (t.parentId !== node.id) continue;
       t.parentId = node.parentId;
       if (t.position?.space === "parent") delete t.position;
@@ -267,7 +277,10 @@ export function teamSnapshot(s, team, id = uid("template")) {
     p.portrait = portraitOf(p);
     p.traits = traitsOf(p);
   }
-  for (const t of teams) delete t.position;
+  for (const t of teams) {
+    delete t.position;
+    if (!ids.has(t.cityDistrict)) delete t.cityDistrict;
+  }
   const inside = new Set([...ids, ...people.map((p) => p.id)]);
   return {
     id,
@@ -284,6 +297,7 @@ export function useSnapshot(s, snapshot, parentId) {
   separateLocalRoomServers(s, teams, people);
   const ids = new Map([...teams, ...people].map((n) => [n.id, uid(n.name)]));
   for (const t of teams) {
+    if (t.cityDistrict) t.cityDistrict = ids.get(t.cityDistrict);
     t.parentId = t.id === snapshot.root ? parentId : ids.get(t.parentId);
     t.id = ids.get(t.id);
     t.leadId = ids.get(t.leadId) || null;

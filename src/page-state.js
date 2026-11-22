@@ -1,8 +1,9 @@
 import { documentPage } from "./routes.js";
 import { STORAGE } from "./model.js";
 import { homeOrbit, projectCamera } from "./orbit-camera.js";
+import { hasCity } from "./city-layout.js";
 export const page = documentPage(new URL(location.href), document.body.dataset.page);
-export const canvasViews = { "#2d": "map", "#3d": "3d" };
+export const canvasViews = { "#2d": "map", "#3d": "3d", "#city": "3d" };
 const prefix = "noopolis.view.v2.";
 const fields = [
   "focus",
@@ -17,6 +18,10 @@ const fields = [
   "orbitPage",
   "orbitMembers",
   "view",
+  "cityFloor",
+  "cityVersion",
+  "cityPlan",
+  "cityPreviousTool",
   "camera",
   "canvasLayout",
   "autoFit",
@@ -42,11 +47,12 @@ export function newState(s) {
   if (page === "home" || !s) {
     return { page, societyId: s?.id, start: "welcome", starterType: "society", navOpen: false, dirty: false };
   }
-  const home = projectCamera(s);
+  const city = hasCity(s);
+  const home = city ? { yaw: -.65, tilt: .64 } : projectCamera(s);
   const state = {
     societyId: s.id,
     focus: s.id,
-    selected: s.rootGroupId || s.people[0]?.id || s.teams[0]?.id || s.id,
+    selected: s.rootGroupId || (city ? s.id : s.people[0]?.id || s.teams[0]?.id || s.id),
     tab: "about",
     query: "",
     zoom: 1,
@@ -56,27 +62,36 @@ export function newState(s) {
     orbitTool: "orbit",
     orbitPage: 0,
     orbitMembers: false,
-    view: "map",
+    view: city ? "3d" : "map",
+    cityFloor: 0,
+    cityVersion: 1,
+    cityPlan: false,
+    cityPreviousTool: null,
     camera: { x: 0, y: 0 },
     canvasLayout: 2,
     autoFit: true,
     tool: "select",
-    inspectorOpen: true,
+    inspectorOpen: !city,
     presetTab: "organizations",
     presetParent: null,
     reveal: null,
   };
   const stored = read(prefix + s.id);
   if (stored) for (const k of fields) if (Object.hasOwn(stored, k)) state[k] = stored[k];
+  if (city && stored && !stored.cityVersion && (!location.hash || location.hash === "#city"))
+    Object.assign(state, { view: "3d", focus: s.id, selected: s.id, inspectorOpen: false, zoom: 1, ...home, orbitPan: {x: 0, y: 0} });
   if (home.orthographic && stored?.yaw === homeOrbit.yaw && stored.tilt === homeOrbit.tilt) Object.assign(state, home);
   if (stored && stored.canvasLayout !== 2) Object.assign(state, { canvasLayout: 2, autoFit: true });
   const openPalette = page === "map" && new URL(location.href).searchParams.get("add") === "1";
   const view = page === "map" && canvasViews[location.hash];
+  const place = city && location.hash === "#city" && new URL(location.href).searchParams.get("place");
+  const linkedPlace = place && (place === s.id || s.teams.some((t) => t.id === place)) && place !== state.focus;
   return {
     ...state,
     page,
     ...(view === "3d" && state.view !== view ? { view, zoom: 1, ...home, orbitPan: { x: 0, y: 0 } } : {}),
     ...(view === "map" && state.view !== view ? { view, autoFit: true } : {}),
+    ...(linkedPlace ? { view: "3d", focus: place, selected: place, cityFloor: 0, cityPlan: false, orbitTool: "orbit", zoom: 1, ...home, orbitPan: {x: 0, y: 0} } : {}),
     ...(openPalette ? { view: "map", autoFit: true } : {}),
     shelf: openPalette,
     mobileInspector: false,

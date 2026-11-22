@@ -1,6 +1,7 @@
 import { bindAgentSettings, memorySettings, readAgentSettings, runtimes, runtimeName } from "./agent-settings.js";
 import { promptPreview } from "./spawnfile.js";
 import { mapSymbols } from "./orbit-scope.js";
+import { householdRole, isHousehold } from "./city-layout.js";
 import { suggestCallSign } from "./callsigns.js";
 import {
   uid,
@@ -10,6 +11,7 @@ import {
   descendants,
   COLORS,
   GROUP_TYPES,
+  BUILDING_USES,
   RELATIONS,
   portraitOf,
   traitsOf,
@@ -84,9 +86,10 @@ export function societyForm(s, onSave) {
     "Edit society",
     field("Society name", "name", s.name, { required: true }) +
       field("Description", "description", s.description, { area: true }) +
+      select("City landscape", "cityLandscape", [["canal", "Canal and bridges"], ["park", "Park and promenade"]], s.cityLandscape || "canal") +
       promptField("TEAM.md", "prompt", s.prompt, generated),
     "Save changes",
-    (f) => onSave(named(f), value(f, "description"), promptValue(f, "prompt", s.prompt, generated)),
+    (f) => onSave(named(f), value(f, "description"), promptValue(f, "prompt", s.prompt, generated), value(f, "cityLandscape")),
   );
 }
 export function teamForm(s, t, parent, onSave, remove) {
@@ -95,6 +98,7 @@ export function teamForm(s, t, parent, onSave, remove) {
   const parents = [...(s.rootGroupId ? [] : [["", s.name]]), ...s.teams.filter((n) => !exclude.has(n.id)).map(option)];
   const generated = t ? promptPreview(s, t.id) : "";
   const reports = t ? children(s, t.id) : [];
+  const districts = s.teams.filter((g) => g.id !== t?.id && (g.groupType === "Circle" || g.mapSymbol === "district" || g.id === t?.cityDistrict));
   const body =
     field("Group name", "name", t?.name, { required: true }) +
     (projectRoot
@@ -107,6 +111,8 @@ export function teamForm(s, t, parent, onSave, remove) {
         )) +
     field("Purpose", "description", t?.description, { area: true }) +
     select("3D landmark", "mapSymbol", [["", "Automatic"], ...Object.entries(mapSymbols)], t?.mapSymbol || "") +
+    select("Workplace building", "buildingUse", [["", "Automatic"], ...Object.entries(BUILDING_USES)], t?.buildingUse || "") +
+    (districts.length ? select("City district", "cityDistrict", [["", "Automatic"], ...districts.map(option)], t?.cityDistrict || "") : "") +
     (projectRoot ? "" : select("Parent group", "parent", parents, (t ? t.parentId : parent) || s.rootGroupId || "")) +
     select(
       "Group colour",
@@ -130,6 +136,8 @@ export function teamForm(s, t, parent, onSave, remove) {
         description: value(f, "description"),
         groupType: projectRoot ? t.groupType : value(f, "groupType"),
         mapSymbol: value(f, "mapSymbol") || undefined,
+        buildingUse: value(f, "buildingUse") || undefined,
+        cityDistrict: value(f, "cityDistrict") || undefined,
         parentId: projectRoot ? null : value(f, "parent") || s.rootGroupId || null,
         color: value(f, "color"),
         mode: lead ? "hierarchical" : "swarm",
@@ -140,6 +148,15 @@ export function teamForm(s, t, parent, onSave, remove) {
     },
     t && !projectRoot ? remove : null,
   );
+  const form = document.querySelector("#dialog form");
+  const buildingField = form.elements.buildingUse.closest("label");
+  function showBuildingUse() {
+    const landmark = form.elements.mapSymbol.value;
+    const group = form.elements.groupType?.value || t?.groupType;
+    buildingField.hidden = landmark ? landmark !== "office" : !["Organization", "Team"].includes(group);
+  }
+  form.addEventListener("change", showBuildingUse);
+  showBuildingUse();
 }
 function portraitPicker(p) {
   if (robotFaces) {
@@ -172,6 +189,7 @@ export function personForm(s, p, parent, onSave, remove) {
     field(robotFaces ? "Call sign or name" : "Full name", "name", initialName, { required: true }) +
     (robotFaces ? '<button type="button" class="name-suggestion" data-suggest-name>Suggest a call sign</button>' : "") +
     field("Role", "role", p?.role) +
+    (s.teams.some(isHousehold) ? select("Household role", "householdRole", [["adult", "Adult"], ["child", "Child"]], householdRole(p, s.relations)) : "") +
     select("Runtime", "runtime", runtimeChoices, runtimeName(p)) +
     field("Speaking lines (one per round)", "lines",
       runtimeName(p) === "scripted-voice" ? p.runtime.options.lines.join("\n") : "", { area: true, rows: 4 }) +
@@ -209,6 +227,7 @@ export function personForm(s, p, parent, onSave, remove) {
         id: preview?.id || uid(name),
         name,
         role: value(f, "role"),
+        householdRole: value(f, "householdRole") || p?.householdRole,
         portrait: f.has("portrait") ? Number(f.get("portrait")) : p ? portraitOf(p) : -1,
         traits: [
           ...new Set(

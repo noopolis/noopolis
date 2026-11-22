@@ -24,3 +24,11 @@ export function bulletinUrl() {
   url.searchParams.set("example", "bulletin");
   return url.href;
 }
+
+export function cityUrl(place) {
+  const url = new URL(location.href);
+  url.hash = "city";
+  if (place) url.searchParams.set("place", place);
+  else url.searchParams.delete("place");
+  return url.href;
+}
