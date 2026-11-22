@@ -1,5 +1,5 @@
 import { withoutProject, workspaceStorage } from "./shared-state.js";
-import { page, newState, saveView, memoryPackets, firstFolderVisit, forgetProjectView, bindWorkspaceSession } from "./page-state.js";
+import { page, canvasViews, newState, saveView, memoryPackets, firstFolderVisit, forgetProjectView, bindWorkspaceSession } from "./page-state.js";
 import { pageUrl } from "./routes.js";
 import { catalogAction, changeAccess } from "./catalog-ui.js";
 import { libraryAction } from "./library.js";
@@ -72,11 +72,12 @@ function render() {
     if (!entity(s, ui.selected)) ui.selected = ui.focus;
     if (["memory", "routine"].includes(ui.tab) && kind(s, entity(s, ui.selected)) !== "person") ui.tab = "about";
   }
-  const focused = document.activeElement?.closest("button[data-action]"),
-    previous = focused && [focused.dataset.action, focused.dataset.id];
+  const focusable = "button[data-action],button[data-orbit-id],.orbit-space";
+  const previous = document.activeElement?.closest(focusable)?.dataset;
   const scrollTop = app.querySelector(".inspect-scroll")?.scrollTop || 0;
   const prior = app.querySelector("#inspector")?.dataset;
   observer?.disconnect();
+  graph?.dispose?.();
   cancelAnimationFrame(frame);
   const scene = page === "map" && ui.view === "map" ? buildCanvasScene(s, ui.focus) : null;
   app.innerHTML = workspace(data, s, ui, scene);
@@ -102,8 +103,8 @@ function render() {
         connect: (from, to) => action("new-relation", from, { target: to }).catch((e) => toast(e.message)),
         drop: (type, parent, position) => action(type, parent, { position }).catch((e) => toast(e.message)),
       })
-    : null;
-  redraw = c ? orbit(c, s, ui, (id) => select(id, true), changeZoom) : graph?.draw || (() => {});
+    : c ? orbit(c, s, ui, select) : null;
+  redraw = graph?.draw || (() => {});
   const panel = app.querySelector(".map-stage");
   if (panel) {
     let width = panel.clientWidth,
@@ -120,8 +121,8 @@ function render() {
     observer.observe(panel);
   }
   if (previous)
-    Array.from(app.querySelectorAll("button[data-action]"))
-      .find((b) => b.dataset.action === previous[0] && b.dataset.id === previous[1])
+    Array.from(app.querySelectorAll(focusable))
+      .find(({ dataset: b }) => b.action === previous.action && b.id === previous.id && b.orbitId === previous.orbitId)
       ?.focus({ preventScroll: true });
   redraw();
 }
@@ -150,14 +151,7 @@ function select(id, reveal = false) {
   render();
 }
 function changeZoom(step) {
-  if (graph) {
-    graph.zoom(step);
-    return;
-  }
-  ui.zoom = Math.max(0.35, Math.min(2.5, ui.zoom + step));
-  const badge = app.querySelector("[data-zoom]");
-  if (badge) badge.textContent = Math.round(ui.zoom * 100) + "%";
-  redraw();
+  graph?.zoom(step);
 }
 function openNew(project) {
   const fillFolder = folderState?.source === "empty" && !folderId && !readFolderDraft(folderState);
@@ -273,8 +267,9 @@ async function action(name, id, options = {}) {
       select(id, true);
       break;
     case "focus":
-      ui.view = "map";
-      ui.focus = id;
+      if (page !== "map") ui.view = "map";
+      Object.assign(ui, { orbitMembers: false, orbitPage: 0, orbitPan: { x: 0, y: 0 } });
+      ui.focus = id === s.rootGroupId ? s.id : id;
       ui.zoom = 1;
       ui.autoFit = true;
       select(id);
@@ -282,7 +277,7 @@ async function action(name, id, options = {}) {
       break;
     case "up": {
       const f = entity(s, ui.focus);
-      ui.focus = f?.parentId || s.id;
+      ui.focus = f?.parentId && f.parentId !== s.rootGroupId ? f.parentId : s.id;
       ui.zoom = 1;
       ui.autoFit = true;
       select(ui.focus);
@@ -296,6 +291,8 @@ async function action(name, id, options = {}) {
       ui.shelf = false;
       ui.pendingPort = null;
       ui.view = id;
+      history.replaceState(null, "", location.pathname + location.search + (id === "3d" ? "#3d" : "#2d"));
+      Object.assign(ui, { orbitMembers: false, orbitPage: 0, orbitPan: { x: 0, y: 0 } });
       ui.zoom = 1;
       ui.autoFit = true;
       render();
@@ -306,16 +303,9 @@ async function action(name, id, options = {}) {
     case "zoom-out":
       changeZoom(-0.15);
       break;
-    case "fit": {
-      if (graph) graph.fit();
-      else {
-        ui.yaw = -0.56;
-        ui.tilt = 0.28;
-        ui.zoom = 1;
-        changeZoom(0);
-      }
+    case "fit":
+      graph?.fit();
       break;
-    }
     case "preset-tab":
     case "favourite":
     case "use-template":
@@ -354,7 +344,11 @@ async function action(name, id, options = {}) {
       });
   }
 }
-bindWorkspace(app, dialog, ui, { action, render, clear: () => graph?.clear(), toast });
+bindWorkspace(app, dialog, ui, { action, render, clear: () => graph?.clear?.(), toast });
+window.addEventListener("hashchange", () => {
+  const view = canvasViews[location.hash];
+  if (page === "map" && view && ui.view !== view) action("view", view);
+});
 function reloadWorkspace() {
   try {
     const prior = ui.societyId;

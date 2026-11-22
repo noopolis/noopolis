@@ -1,0 +1,59 @@
+import { avatar } from "./elements.js";
+import { tone } from "./model.js";
+import { esc, icon } from "./visuals.js";
+
+export function orbitView() {
+  return (
+    '<div class="orbit-pane"><nav class="orbit-path" aria-label="Group path" hidden></nav>' +
+    '<div class="orbit-space" tabindex="0" role="group" aria-label="3D hierarchy. Drag to orbit. Hold Command to pan. Scroll to explore.">' +
+    '<canvas id="orbit" aria-hidden="true"></canvas><div class="orbit-nodes"></div></div>' +
+    '<div class="orbit-pages" role="group" aria-label="More nodes" hidden><button data-orbit-page="-1" aria-label="Previous nodes">' +
+    icon("left") +
+    '</button><output aria-live="polite"></output><button data-orbit-page="1" aria-label="Next nodes">' +
+    icon("right") +
+    '</button></div></div><div class="orbit-tools" role="group" aria-label="3D camera">' +
+    '<button type="button" data-orbit-tool="orbit" aria-pressed="true" title="Drag to orbit">' +
+    icon("orbit") +
+    "Orbit</button>" +
+    '<button type="button" data-orbit-tool="pan" aria-pressed="false" title="Drag to pan. Hold Command for temporary pan.">' +
+    icon("hand") +
+    "Pan</button></div>"
+  );
+}
+
+export function nodeControl(s, n, owner) {
+  const person = n.type === "person";
+  const info = person ? n.node.role || "Member" : n.count + (n.count === 1 ? " member" : " members");
+  const verb = person || owner || (!n.count && !s.teams.some((t) => t.parentId === n.id)) ? "Inspect " : "Open ";
+  return (
+    '<button type="button" class="orbit-hit ' +
+    tone(s, n.node) +
+    (person ? " is-person" : "") +
+    '" data-orbit-id="' +
+    esc(n.id) +
+    '" data-landmark="' +
+    n.type +
+    '" aria-label="' +
+    esc(verb + n.node.name) +
+    '" title="' +
+    esc(n.node.name + " · " + info) +
+    '">' +
+    (person ? avatar(s, n.node) : "") +
+    '<span class="orbit-caption"><b>' +
+    esc(n.node.name) +
+    "</b><small>" +
+    esc(info) +
+    "</small></span></button>"
+  );
+}
+
+export function pathControls(scene) {
+  const trail = scene.membersOnly ? [...scene.trail, { name: "Direct members" }] : scene.trail;
+  return trail
+    .map((n, i) =>
+      i === trail.length - 1
+        ? '<span aria-current="page">' + esc(n.name) + "</span>"
+        : '<button type="button" data-orbit-path="' + esc(n.id) + '">' + esc(n.name) + "</button>",
+    )
+    .join(icon("right"));
+}

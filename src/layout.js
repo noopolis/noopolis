@@ -2,6 +2,7 @@ import { descendants } from "./model.js";
 import { groupScope } from "./group-scope.js";
 
 export const TILE = { w: 142, h: 126, portrait: 78 };
+export const compactCanvasWidth = 530;
 const groupWidth = 340,
   header = 68,
   row = 156,
@@ -17,7 +18,7 @@ export function absolute(box) {
   return { x, y };
 }
 
-function pack(frames, left, top, gap, nested, columns) {
+function pack(frames, left, top, gap, nested, columns, rowGap = nested ? 32 : 58) {
   const position = (f) => f.summary ? f.node.overviewPosition : f.node?.position;
   const fixed = frames.filter(position), automatic = frames.filter((f) => !position(f));
   const legacy = nested ? fixed.filter((f) => position(f).space !== "parent") : [];
@@ -27,7 +28,7 @@ function pack(frames, left, top, gap, nested, columns) {
   function freeY(x, y, w, h) {
     for (const f of taken) {
       if (f.y >= y + h + 14) break;
-      if (x < f.x + f.w + 14 && x + w + 14 > f.x && y < f.y + f.h + 14) y = f.y + f.h + (nested ? 32 : 58);
+      if (x < f.x + f.w + 14 && x + w + 14 > f.x && y < f.y + f.h + 14) y = f.y + f.h + rowGap;
     }
     return y;
   }
@@ -54,7 +55,7 @@ function pack(frames, left, top, gap, nested, columns) {
     const ys = heights.map((y, i) => freeY(left + i * stride, y, f.w, f.h));
     const col = ys.indexOf(Math.min(...ys));
     place(f, left + col * stride, ys[col]);
-    heights[col] = f.y + f.h + (nested ? 32 : 58);
+    heights[col] = f.y + f.h + rowGap;
   }
 }
 
@@ -114,17 +115,23 @@ export function arrangeOverview(scene, width, height) {
   const cards = scene.frames.filter((f) => f.summary);
   if (!cards.length || width <= 0 || height <= 0) return;
   const parent = cards[0].parent, gap = 20;
+  const compact = width < compactCanvasWidth, rowGap = compact ? 14 : parent ? 32 : 58;
+  for (const card of cards) {
+    card.bodyHeight = compact ? 86 : 106;
+    resizeFrame(card);
+  }
   let best = 0, columns = 1;
   for (let n = 1; n <= Math.min(cards.length, 6); n++) {
     const scale = Math.min((width - 28) / (n * (cards[0].w + gap) + inset),
-      (height - 110) / (Math.ceil(cards.length / n) * (cards[0].h + 32) + (parent?.childTop || 0)));
+      (height - 110) / (Math.ceil(cards.length / n) * (cards[0].h + rowGap) + (parent?.childTop || 0)));
     if (scale > best) { best = scale; columns = n; }
   }
   if (parent) {
-    pack(parent.children, inset, parent.childTop, gap, true, columns);
+    pack(parent.children, inset, parent.childTop, gap, true, columns, rowGap);
     resizeFrame(parent);
-  } else pack(scene.frames.filter((f) => !f.parent), 0, 0, gap, false, columns);
+  } else pack(scene.frames.filter((f) => !f.parent), 0, 0, gap, false, columns, rowGap);
   choosePorts([...scene.frames, ...scene.actors, ...scene.shared], scene.edges);
+  return true;
 }
 
 export function buildScene(s, focus = s.id, folded) {

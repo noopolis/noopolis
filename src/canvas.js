@@ -1,7 +1,8 @@
 import { CANVAS_LIMIT, descendants } from "./model.js";
-import { absolute, arrangeOverview, bounds, moveFrame, savedPosition } from "./layout.js";
+import { absolute, arrangeOverview, bounds, compactCanvasWidth, moveFrame, savedPosition } from "./layout.js";
 import { drawEdges } from "./wires.js";
 import { wheelZoomStep } from "./zoom.js";
+import { handles } from "./elements.js";
 
 const bounded = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 export function mountCanvas(view, s, scene, u, callbacks) {
@@ -40,7 +41,7 @@ export function mountCanvas(view, s, scene, u, callbacks) {
   function fit(initial = false) {
     const r = rect(),
       b = bounds(scene),
-      compact = r.width < 530;
+      compact = r.width < compactCanvasWidth;
     const overview = scene.frames.some((f) => f.summary);
     let slice = initial && compact && scene.frames.length && !overview ? scene.frames[0] : b;
     if (u.reveal && scene.byId.has(u.reveal)) {
@@ -103,15 +104,18 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     if (!id || origin.id === id || id === s.id) return;
     callbacks.connect(origin.side === "out" ? origin.id : id, origin.side === "out" ? id : origin.id);
   }
+  function showPending() {
+    const pins = [...world.querySelectorAll(`.port[data-id="${CSS.escape(pending.id)}"][data-port="${pending.side}"]`)];
+    const pin = pins.find((el) => el.dataset.side === pending.flank) || pins[0];
+    if (!pin) return clear();
+    pending.flank = pin.dataset.side;
+    view.classList.add("connecting");
+    pin.classList.add("armed");
+  }
   function arm(origin) {
     clear();
     pending = u.pendingPort = origin;
-    view.classList.add("connecting");
-    world
-      .querySelector(
-        `.port[data-id="${CSS.escape(origin.id)}"][data-port="${origin.side}"][data-side="${origin.flank}"]`,
-      )
-      ?.classList.add("armed");
+    showPending();
     callbacks.toast("Choose the other person or group to connect.");
   }
   const under = (e) =>
@@ -292,14 +296,25 @@ export function mountCanvas(view, s, scene, u, callbacks) {
   stage.ondrop = (e) => {
     if (dropSurface(e)) addDrop(e);
   };
-  if (pending && scene.byId.has(pending.id)) view.classList.add("connecting");
-  else clear();
+  function reflow() {
+    const overview = arrangeOverview(scene, view.clientWidth, view.clientHeight);
+    view.classList.toggle("compact-overview", !!overview && view.clientWidth < compactCanvasWidth);
+    if (overview) {
+      for (const b of [...scene.frames, ...scene.actors]) {
+        if (!b.node) continue;
+        const el = nodeEls.get(b.id);
+        for (const pin of el.querySelectorAll(":scope > .port")) pin.remove();
+        el.insertAdjacentHTML("beforeend", handles(b, b.node.name));
+      }
+    }
+    if (pending) showPending();
+  }
   function resize() {
-    arrangeOverview(scene, view.clientWidth, view.clientHeight);
+    reflow();
     u.autoFit = true;
     draw();
   }
-  arrangeOverview(scene, view.clientWidth, view.clientHeight);
+  reflow();
   draw();
   return { draw, fit, zoom, clear, resize };
 }

@@ -82,6 +82,7 @@ export function canalWard(householdCount = 50) {
       const site = group(id, school ? name + " School" : workplace, "civic-life", school ? "green" : "coral", "Organization",
         school ? "A neighborhood school for resident agents." : "A local workplace in " + name + ".",
         school ? "Students and staff share questions and plan school activities." : "Colleagues share observations and coordinate the day’s work.");
+      site.mapSymbol = school ? "school" : "office";
       sites.set(id, site);
       s.teams.push(site);
     }

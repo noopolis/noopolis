@@ -1,4 +1,5 @@
 import { pageUrl, paletteUrl } from "./routes.js";
+import { orbitView } from "./orbit-view.js";
 import { libraryView } from "./library-view.js";
 import { welcome } from "./home.js";
 import { isSummitReplay } from "./summit-replay.js";
@@ -6,7 +7,7 @@ import { componentPalette, bindPalette } from "./palette.js";
 import { kindOfProject, projectKinds } from "./projects.js";
 import { entity, tone } from "./model.js";
 import { esc as e, icon, brand } from "./visuals.js";
-import { btn, count, avatar, groupIcon } from "./elements.js";
+import { btn, count, avatar, groupIcon, handles } from "./elements.js";
 import { bindPresetPanel } from "./preset-panel.js";
 import { inspector, peopleDirectory } from "./panels.js";
 import { absolute } from "./layout.js";
@@ -52,15 +53,15 @@ export function workspace(data, s, u, scene) {
 }
 function mapPanel(s, u, scene) {
   const f = entity(s, u.focus) || s;
-  const one = u.view === "map";
-  return `<section class="map-panel"><header class="map-title"><div><div class="title-line"><h1 class="canvas-heading">${u.focus !== s.id && one ? e(f.name) : projectKinds[kindOfProject(s)].name + " canvas"}</h1>${u.focus !== s.id && one ? btn("up", "Back to society", "undo", "", "", true) : ""}</div>
+  const one = u.view === "map", parent = entity(s, f.parentId) || s;
+  return `<section class="map-panel"><header class="map-title"><div><div class="title-line"><h1 class="canvas-heading">${u.focus !== s.id && one ? e(f.name) : projectKinds[kindOfProject(s)].name + " canvas"}</h1>${u.focus !== s.id && one ? btn("up", "Back to " + parent.name, "undo", "", "", true) : ""}</div>
     <p>${count(s.people.length, "person", "people")} <i></i> ${count(s.teams.length, "group")} <i></i> ${count(s.relations.length, "relationship")}</p></div>
     <div class="view-picker" aria-label="Canvas view">${viewTab(u, "map", "Canvas", "nodes")}${viewTab(u, "3d", "3D", "cube")}</div></header>
     <div class="map-stage"><div class="stage-tools">${one ? btn("tool", "Select and move nodes", "pointer", u.tool === "select" ? "on" : "", "select", true) + btn("tool", "Pan canvas", "hand", u.tool === "pan" ? "on" : "", "pan", true) + "<i></i>" : ""}${btn("fit", "Fit view", "fit", "", "", true)}</div>
     <div class="add-wrap">${btn("shelf", "Add node", "plus", "button coral-action")}</div>
-    ${one ? mapContent(s, u, scene) : '<canvas id="orbit" tabindex="0" aria-label="3D organization. Drag or use arrow keys to rotate."></canvas>'}
+    ${one ? mapContent(s, u, scene) : orbitView()}
     <div class="stage-bottom"><div class="canvas-tools">${btn("zoom-out", "Zoom out", "minus", "", "", true)}<button data-action="fit" data-zoom title="Fit view">${Math.round(u.zoom * 100)}%</button>${btn("zoom-in", "Zoom in", "plus", "", "", true)}</div>
-    <span class="gesture-hint">${one ? "Drag a port to connect" : "Drag to rotate"}<i></i>Scroll to zoom</span></div></div>${castStrip(s, u)}</section>`;
+    <span class="gesture-hint">${one ? "Drag a port to connect" : "Hold ⌘ to pan"}<i></i>Scroll to zoom</span></div></div>${one ? castStrip(s, u) : ""}</section>`;
 }
 function castStrip(s, u) {
   return `<footer class="cast-strip"><div class="cast-caption">${icon("people")}<span>Cast</span><small>${s.people.length}</small></div><div class="cast-people">${s.people.map((p) => `<button class="cast-btn ${p.id === u.selected ? "picked" : ""}" data-action="select" data-id="${e(p.id)}" aria-label="Inspect ${e(p.name)}" title="${e(p.name)}">${avatar(s, p)}</button>`).join("")}${btn("new-person", "Add person", "plus", "add-cast", s.id, true)}</div><a class="view-all" href="${e(pageUrl("people"))}">View all ${icon("right")}</a></footer>`;
@@ -68,22 +69,16 @@ function castStrip(s, u) {
 const pos = (b) => {
   return `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px`;
 };
-function handles(box, name) {
-  return box.ports
-    .map(({ kind, side, offset }) => {
-      const label = (kind === "out" ? "Connect from " : "Connect to ") + name + " (" + side + ")";
-      return `<button class="port ${kind} flank-${side}" style="--pin-offset:${offset}px" data-port="${kind}" data-side="${side}" data-id="${e(box.id)}" aria-label="${e(label)}" title="${e(label)}"></button>`;
-    })
-    .join("");
-}
 function groupFrame(s, u, b, inner, position) {
   const t = b.node,
     name = t?.name || "Ungrouped",
+    type = t?.groupType || (t ? "Team" : "People"),
+    summary = b.summary && b.count,
     selected = u.selected === b.id;
   return `<article aria-label="${e(name)}" class="group-frame ${b.nested ? "container-frame" : ""} ${t?.color || "gold"} ${selected ? "chosen" : ""}" style="${pos(position)}" data-frame="${e(b.id)}"><div class="group-head" ${t ? 'data-drag="' + e(b.id) + '"' : ""}>
-    <button class="group-title" ${t ? 'data-drag="' + e(b.id) + '"' : ""} data-action="select" data-id="${e(b.id)}"><i>${icon(t ? groupIcon(t) : "people")}</i><b>${e(name)}</b><small>${e(t?.groupType || (t ? "Team" : "People"))}</small></button>
+    <button class="group-title" ${t ? 'data-drag="' + e(b.id) + '"' : ""} data-action="select" data-id="${e(b.id)}"><i>${icon(t ? groupIcon(t) : "people")}</i><b>${e(name)}</b>${summary ? "" : `<small>${e(type)}</small>`}</button>
     <div class="group-meta">${t && u.page === "map" ? btn("group-palette", "Add inside " + name, "plus", "group-add", b.id, true) : ""}${b.nested ? btn("focus", count(b.nested, "group"), "layers", "subgroup-link", b.id) : ""}${!b.summary && (b.tiles.length || !b.nested) ? `<span class="group-count" title="${count(b.tiles.length, "member")}">${icon("people")}${b.tiles.length}</span>` : ""}</div></div>
-    ${b.summary && b.count ? `<button class="group-summary" data-action="focus" data-id="${e(b.id)}" aria-label="Open ${e(name)}"><span>${[b.summary.groups && count(b.summary.groups, "group"), count(b.summary.people, "person", "people")].filter(Boolean).join(" · ")}</span>Open group ${icon("right")}</button>` : ""}
+    ${summary ? `<button class="group-summary" data-action="focus" data-id="${e(b.id)}" aria-label="Open ${e(name)}"><span>${[b.summary.groups && count(b.summary.groups, "group"), count(b.summary.people, "person", "people")].filter(Boolean).join(" · ")}</span>Open ${e(type.toLowerCase())} ${icon("right")}</button>` : ""}
     ${!b.count ? btn("new-person", "Add a member", "plus", "blank-group", b.id) : ""}${t ? handles(b, name) : ""}${inner}</article>`;
 }
 function actor(s, u, b) {

@@ -29,6 +29,11 @@
   color: #dddde3;
 }
 .group-summary:hover { background: #ffffff08; }
+.compact-overview .group-summary { height: 42px; }
+.compact-overview .container-frame > .group-head { gap: 4px; padding-inline: 10px; }
+.compact-overview .container-frame > .group-head .group-meta { gap: 6px; }
+.compact-overview .container-frame > .group-head .group-title small { display: none; }
+.compact-overview .subgroup-link { white-space: nowrap; }
 .container-frame {
   background-color: color-mix(in srgb, var(--group-fill) 46%, #1b1c21);
   background-image: radial-gradient(circle, #ffffff0f 0.8px, transparent 0.9px);
