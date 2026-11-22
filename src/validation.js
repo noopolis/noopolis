@@ -32,6 +32,17 @@ export function validateSociety(s) {
       fail();
   }
   const teamIds = new Set(s.teams.map((t) => t.id));
+  if (s.projectType !== undefined && !["society", "organization", "team"].includes(s.projectType)) fail();
+  if (s.projectType === "team" || s.projectType === "organization") {
+    const root = s.teams.find((t) => t.id === s.rootGroupId);
+    if (
+      !root ||
+      root.parentId !== null ||
+      s.teams.some((t) => t !== root && !t.parentId) ||
+      s.people.some((p) => !p.teamIds?.length)
+    )
+      fail();
+  } else if (s.rootGroupId !== undefined) fail();
   for (const t of s.teams) {
     if (
       (t.groupType !== undefined && !GROUP_TYPES.includes(t.groupType)) ||

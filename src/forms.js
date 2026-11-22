@@ -76,33 +76,35 @@ function promptValue(f, key, old, generated = "") {
   if (raw === (old ?? generated).replace(/\r\n?/g, "\n")) return old;
   return raw;
 }
-export function societyForm(s, create, onSave) {
-  const generated = create ? "" : promptPreview(s, s.id);
+export function societyForm(s, onSave) {
+  const generated = promptPreview(s, s.id);
   modal(
-    create ? "New society" : "Edit society",
-    field("Society name", "name", create ? "" : s.name, { required: true }) +
-      field("Description", "description", create ? "" : s.description, { area: true }) +
-      promptField("TEAM.md", "prompt", create ? undefined : s.prompt, generated),
-    create ? "Create society" : "Save changes",
-    (f) =>
-      onSave(named(f), value(f, "description"), promptValue(f, "prompt", create ? undefined : s.prompt, generated)),
+    "Edit society",
+    field("Society name", "name", s.name, { required: true }) +
+      field("Description", "description", s.description, { area: true }) +
+      promptField("TEAM.md", "prompt", s.prompt, generated),
+    "Save changes",
+    (f) => onSave(named(f), value(f, "description"), promptValue(f, "prompt", s.prompt, generated)),
   );
 }
 export function teamForm(s, t, parent, onSave, remove) {
   const exclude = t ? descendants(s, t.id) : new Set();
-  const parents = [["", s.name], ...s.teams.filter((n) => !exclude.has(n.id)).map(option)];
+  const projectRoot = !!t && t.id === s.rootGroupId;
+  const parents = [...(s.rootGroupId ? [] : [["", s.name]]), ...s.teams.filter((n) => !exclude.has(n.id)).map(option)];
   const generated = t ? promptPreview(s, t.id) : "";
   const reports = t ? children(s, t.id) : [];
   const body =
     field("Group name", "name", t?.name, { required: true }) +
-    select(
-      "Group type",
-      "groupType",
-      GROUP_TYPES.map((v) => [v, v]),
-      t?.groupType || "Team",
-    ) +
+    (projectRoot
+      ? ""
+      : select(
+          "Group type",
+          "groupType",
+          GROUP_TYPES.map((v) => [v, v]),
+          t?.groupType || "Team",
+        )) +
     field("Purpose", "description", t?.description, { area: true }) +
-    select("Parent group", "parent", parents, (t ? t.parentId : parent) || "") +
+    (projectRoot ? "" : select("Parent group", "parent", parents, (t ? t.parentId : parent) || s.rootGroupId || "")) +
     select(
       "Group colour",
       "color",
@@ -123,8 +125,8 @@ export function teamForm(s, t, parent, onSave, remove) {
         id: t?.id || uid(name),
         name,
         description: value(f, "description"),
-        groupType: value(f, "groupType"),
-        parentId: value(f, "parent") || null,
+        groupType: projectRoot ? t.groupType : value(f, "groupType"),
+        parentId: projectRoot ? null : value(f, "parent") || s.rootGroupId || null,
         color: value(f, "color"),
         mode: lead ? "hierarchical" : "swarm",
         leadId: lead || null,
@@ -132,7 +134,7 @@ export function teamForm(s, t, parent, onSave, remove) {
         prompt: promptValue(f, "prompt", t?.prompt, generated),
       });
     },
-    t ? remove : null,
+    t && !projectRoot ? remove : null,
   );
 }
 function portraitPicker(p) {
@@ -195,6 +197,7 @@ export function personForm(s, p, parent, onSave, remove) {
       const picked = f.getAll("teams"),
         prior = p?.teamIds || [];
       const teamIds = [...prior.filter((id) => picked.includes(id)), ...picked.filter((id) => !prior.includes(id))];
+      if (s.rootGroupId && !teamIds.length) teamIds.push(s.rootGroupId);
       const name = named(f);
       onSave({
         id: preview?.id || uid(name),

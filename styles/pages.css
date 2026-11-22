@@ -28,8 +28,7 @@ a.button,
 }
 .library-head > div,
 .collection-content > header,
-.asset-actions,
-.shelf-label {
+.asset-actions {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -52,8 +51,7 @@ a.button,
 .collection-content {
   min-width: 0;
 }
-.collection-content > header,
-.shelf-label {
+.collection-content > header {
   justify-content: space-between;
 }
 .collection-content > header {
@@ -69,16 +67,14 @@ a.button,
   gap: 3px;
   align-self: start;
 }
-.collection-tabs button,
-.shelf-tabs button {
+.collection-tabs button {
   justify-content: flex-start;
   text-align: left;
   color: var(--muted);
   border-radius: 6px;
   padding: 8px 9px;
 }
-.collection-tabs button.chosen,
-.shelf-tabs button.chosen {
+.collection-tabs button.chosen {
   background: #38363d;
   color: var(--ink);
 }
@@ -108,29 +104,18 @@ a.button,
   min-width: 0;
   max-width: 100%;
 }
+.library-page h2 {
+  font-size: 24px;
+  letter-spacing: -0.05em;
+}
+.library-page p {
+  color: var(--muted);
+}
 .collection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+  gap: 14px;
   align-items: start;
-}
-.shelf-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 8px;
-  border-bottom: 1px solid var(--line);
-}
-.shelf-tabs button {
-  font-size: 11px;
-  padding: 4px 6px;
-}
-.shelf-tabs .icon,
-.shelf-tabs small {
-  display: none;
-}
-.shelf-label {
-  padding: 8px 12px 0;
-}
-.shelf-label .button {
-  font-size: 11px;
 }
 .asset-mark {
   padding: 18px;
@@ -198,19 +183,6 @@ a.button,
   white-space: nowrap;
 }
 @media (max-width: 760px) {
-  .home-hero {
-    grid-template-columns: 1fr;
-    gap: 30px;
-  }
-  .home-preview {
-    min-height: 240px;
-  }
-  .home-hero h1 {
-    font-size: clamp(52px, 12vw, 78px);
-  }
-  .landing nav a {
-    padding: 5px;
-  }
   .collection-layout {
     display: block;
   }
@@ -229,24 +201,8 @@ a.button,
   .collection-tabs small {
     display: none;
   }
-  .saved-societies header {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
 }
 @media (max-width: 440px) {
-  .saved-societies header > div:last-child {
-    gap: 4px;
-  }
-  .home-preview {
-    padding-inline: 8px;
-  }
-  .landing > header {
-    height: 60px;
-  }
-  .landing nav a .icon {
-    display: none;
-  }
   .library-page {
     padding: 15px;
   }

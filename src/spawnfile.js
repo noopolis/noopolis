@@ -292,7 +292,7 @@ const teamDoc = (model, team, isRoot) => {
   );
 };
 
-const teamManifest = (team, isRoot, personRef, teamRef) => {
+const teamManifest = (team, personRef, teamRef) => {
   const lines = header("team", team.id, team.summary);
   lines.push("", `mode: ${team.mode}`);
   if (team.mode === "hierarchical") lines.push(`lead: ${q(team.leadId)}`);
@@ -337,26 +337,19 @@ export const projectFiles = (society) => {
   placeRelations(model);
   const { root, teams, people } = model;
   const rootTeam = { ...root, mode: "swarm", leadId: null, summary: root.description, dynamics: "" };
-  const files = {
-    Spawnfile: teamManifest(
-      rootTeam,
-      true,
-      (id) => `./agents/${id}`,
-      (id) => `./teams/${id}`,
-    ),
-    "TEAM.md": root.prompt ?? teamDoc(model, rootTeam, true),
-    ...worldFiles(society),
-  };
-  for (const team of teams.values()) {
-    const path = teamDirectory(society, team.id);
-    const up = "../".repeat(path.split("/").length);
-    files[path + "/Spawnfile"] = teamManifest(
+  const files = society.rootGroupId ? {} : worldFiles(society);
+  const groups = society.rootGroupId ? teams.values() : [rootTeam, ...teams.values()];
+  for (const team of groups) {
+    const isSociety = team === rootTeam;
+    const path = isSociety ? "" : teamDirectory(society, team.id);
+    const prefix = path ? path + "/" : "";
+    const up = path ? "../".repeat(path.split("/").length) : "./";
+    files[prefix + "Spawnfile"] = teamManifest(
       team,
-      false,
       (id) => up + "agents/" + id,
       (id) => "./teams/" + id,
     );
-    files[path + "/TEAM.md"] = team.prompt ?? teamDoc(model, team, false);
+    files[prefix + "TEAM.md"] = team.prompt ?? teamDoc(model, team, isSociety);
   }
   for (const person of people.values()) {
     const path = "agents/" + person.id + "/";

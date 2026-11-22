@@ -1,6 +1,8 @@
-import { pageUrl } from "./routes.js";
+import { pageUrl, paletteUrl } from "./routes.js";
 import { libraryView } from "./library-view.js";
-import { home } from "./home.js";
+import { welcome } from "./home.js";
+import { componentPalette, bindPalette } from "./palette.js";
+import { kindOfProject, projectKinds } from "./projects.js";
 import { entity, tone } from "./model.js";
 import { esc as e, icon, brand } from "./visuals.js";
 import { btn, count, avatar, groupIcon } from "./elements.js";
@@ -10,46 +12,48 @@ import { absolute } from "./layout.js";
 
 const navItems = [
   ["home", "home", "Home"],
-  ["map", "nodes", "Society canvas"],
+  ["map", "nodes", "Project canvas"],
   ["people", "people", "People"],
   ["library", "library", "Library"],
 ];
 const viewTab = (u, id, title, sym) => btn("view", title, sym, u.view === id ? "chosen" : "", id);
+
 function projectMenu(data, s) {
-  return `<div class="project-menu popover"><h3>Societies</h3>${data.societies.map((v) => btn("society", v.name, v.id === s.id ? "check" : "globe", "", v.id)).join("")}<hr>${btn("new-society", "New society", "plus")}${btn("favourite", "Save society as preset", "star", "", s.id)}${btn("import", "Open design", "open")}${btn("edit-society", "Society settings", "settings", "", s.id)}</div>`;
-}
-function palette() {
-  const items = [
-    ["new-person", "person", "Person", "Profile, story and goals"],
-    ["new-team", "layers", "Group", "Team, household or circle"],
-    ["new-relation", "relation", "Relationship", "A directed tie between two nodes"],
-  ];
-  return `<div class="node-palette popover"><div class="palette-head"><h3>Add to canvas</h3>${btn("add", "Close add menu", "x", "", "", true)}</div>${items.map(([a, sym, label, hint]) => `<button data-action="${a}" ${a !== "new-relation" ? 'draggable="true" data-new="' + a + '"' : ""}><i class="palette-symbol">${icon(sym)}</i><span><b>${label}</b><small>${hint}</small></span>${icon("plus")}</button>`).join("")}</div>`;
+  return `<div class="project-menu popover"><h3>Projects</h3>${data.societies.map((v) => btn("open-society", v.name, v.id === s.id ? "check" : projectKinds[kindOfProject(v)].icon, "", v.id)).join("")}<hr>${btn("start-project", "New project", "plus")}${btn("favourite", "Save as preset", "star", "", s.rootGroupId || s.id)}${btn("import", "Import design", "open")}${btn("edit-society", "Project settings", "settings", "", s.id)}</div>`;
 }
 function rail(u, s) {
-  return `<aside class="rail"><nav aria-label="Workspace">${navItems.map(([id, sym, label]) => `<a href="${e(pageUrl(id))}" class="rail-btn icon-btn ${u.page === id ? "active" : ""}" ${u.page === id ? 'aria-current="page"' : ""} aria-label="${e(label)}" title="${e(label)}">${icon(sym)}</a>`).join("")}</nav>
-    <div class="rail-bottom">${btn("import", "Open design", "open", "rail-btn", "", true)}${btn("edit-society", "Society settings", "settings", "rail-btn", s.id, true)}</div></aside>`;
+  const items = navItems.map(([id, sym, label]) => {
+    if (id === "library" && u.page === "map")
+      return btn("shelf", label, sym, "rail-btn" + (u.shelf ? " active" : ""), "", true);
+    const current = u.page === id;
+    return `<a href="${e(id === "library" && !current ? paletteUrl() : pageUrl(id))}" class="rail-btn icon-btn ${current ? "active" : ""}" ${current ? 'aria-current="page"' : ""} aria-label="${e(label)}" title="${e(label)}">${icon(sym)}</a>`;
+  });
+  return `<aside class="rail"><nav aria-label="Workspace">${items.join("")}</nav>
+    <div class="rail-bottom">${btn("import", "Open design", "open", "rail-btn", "", true)}${btn("edit-society", "Project settings", "settings", "rail-btn", s.id, true)}</div></aside>`;
 }
 export function workspace(data, s, u, scene) {
-  if (u.page === "home") return home(data, s);
-  const library = u.page === "library";
-  const shelf = u.page === "map" && u.shelf;
-  return `<div class="shell ${!library && (u.inspectorOpen || shelf) ? "inspect-open" : ""} ${!library && (u.mobileInspector || shelf) ? "show-mobile-inspector" : ""}">
+  const home = u.page === "home",
+    library = u.page === "library",
+    shelf = u.page === "map" && u.shelf;
+  const inspect = !home && !library && u.inspectorOpen;
+  return `<div class="shell ${inspect || shelf ? "inspect-open" : ""} ${!home && (u.mobileInspector || shelf) ? "show-mobile-inspector" : ""}">
     <header class="topbar"><a class="brand" href="${e(pageUrl("home"))}">${brand}<b>Noopolis</b></a><i class="header-divider"></i><div class="society-chooser">
-      <span class="crumb-root">Societies<span>/</span></span><button class="project-button" data-action="nav" aria-expanded="${u.navOpen}">${e(s.name)}${icon("down")}</button>${u.navOpen ? projectMenu(data, s) : ""}</div>
+      <span class="crumb-root">Projects<span>/</span></span><button class="project-button" data-action="nav" aria-expanded="${u.navOpen}">${e(s.name)}${icon("down")}</button>${u.navOpen ? projectMenu(data, s) : ""}</div>
       <div class="header-actions"><span class="save-state"><i class="status-dot ${u.dirty ? "pending" : ""}"></i>${u.folder ? (u.dirty ? "Local draft" : "Folder connected") : "Local workspace"}</span>
       ${u.folder ? btn("save-folder", "Save to folder", "open", "button subtle save-button") : ""}${btn("export", "Export", "export", "button outline")}</div></header>
-    ${rail(u, s)}<main class="work-area">${library ? libraryView(data, s, u) : u.page === "people" ? peopleDirectory(s, u) : mapPanel(s, u, scene)}</main>
-    ${shelf ? libraryView(data, s, u, true) : !library && u.inspectorOpen ? inspector(s, data, u) : ""}</div>`;
+    ${rail(u, s)}<main class="work-area ${home ? "welcome-workbench" : ""}">${home ? welcome(data, s, u) : ""}${library ? libraryView(data, s, u) : u.page === "people" ? peopleDirectory(s, u) : mapPanel(s, u, scene)}</main>
+    ${shelf ? componentPalette(data, s, u) : inspect ? inspector(s, data, u) : ""}</div>`;
 }
 function mapPanel(s, u, scene) {
   const f = entity(s, u.focus) || s;
-  const one = u.view === "map";
-  return `<section class="map-panel"><header class="map-title"><div><div class="title-line"><h1>${u.focus !== s.id && one ? e(f.name) : "Society canvas"}</h1>${u.focus !== s.id && one ? btn("up", "Back to society", "undo", "", "", true) : ""}</div>
+  const one = u.view === "map",
+    home = u.page === "home",
+    heading = home ? "h2" : "h1";
+  return `<section class="map-panel"><header class="map-title"><div><div class="title-line"><${heading} class="canvas-heading">${home ? e(s.name) : u.focus !== s.id && one ? e(f.name) : projectKinds[kindOfProject(s)].name + " canvas"}</${heading}>${u.focus !== s.id && one ? btn("up", "Back to society", "undo", "", "", true) : ""}</div>
     <p>${count(s.people.length, "person", "people")} <i></i> ${count(s.teams.length, "group")} <i></i> ${count(s.relations.length, "relationship")}</p></div>
-    <div class="view-picker" aria-label="Canvas view">${viewTab(u, "map", "Canvas", "nodes")}${viewTab(u, "3d", "3D", "cube")}</div></header>
+    ${home ? btn("open-society", "Open project", "arrow", "button outline", s.id) : `<div class="view-picker" aria-label="Canvas view">${viewTab(u, "map", "Canvas", "nodes")}${viewTab(u, "3d", "3D", "cube")}</div>`}</header>
     <div class="map-stage"><div class="stage-tools">${one ? btn("tool", "Select and move nodes", "pointer", u.tool === "select" ? "on" : "", "select", true) + btn("tool", "Pan canvas", "hand", u.tool === "pan" ? "on" : "", "pan", true) + "<i></i>" : ""}${btn("fit", "Fit view", "fit", "", "", true)}</div>
-    <div class="add-wrap"><div class="add-controls">${btn("shelf", "Library", "library", "button preset-toggle " + (u.shelf ? "active" : ""))}${btn("add", "Add node", "plus", "button coral-action")}</div>${u.menu ? palette() : ""}</div>
+    ${home ? "" : `<div class="add-wrap">${btn("shelf", "Add node", "plus", "button coral-action")}</div>`}
     ${one ? mapContent(s, u, scene) : '<canvas id="orbit" tabindex="0" aria-label="3D organization. Drag or use arrow keys to rotate."></canvas>'}
     <div class="stage-bottom"><div class="canvas-tools">${btn("zoom-out", "Zoom out", "minus", "", "", true)}<button data-action="fit" data-zoom title="Fit view">${Math.round(u.zoom * 100)}%</button>${btn("zoom-in", "Zoom in", "plus", "", "", true)}</div>
     <span class="gesture-hint">${one ? "Drag a port to connect" : "Drag to rotate"}<i></i>Scroll to zoom</span></div></div>${castStrip(s, u)}</section>`;
@@ -74,7 +78,7 @@ function groupFrame(s, u, b, inner, position) {
     selected = u.selected === b.id;
   return `<article aria-label="${e(name)}" class="group-frame ${b.nested ? "container-frame" : ""} ${t?.color || "gold"} ${selected ? "chosen" : ""}" style="${pos(position)}" data-frame="${e(b.id)}"><div class="group-head" ${t ? 'data-drag="' + e(b.id) + '"' : ""}>
     <button class="group-title" ${t ? 'data-drag="' + e(b.id) + '"' : ""} data-action="select" data-id="${e(b.id)}"><i>${icon(t ? groupIcon(t) : "people")}</i><b>${e(name)}</b><small>${e(t?.groupType || (t ? "Team" : "People"))}</small></button>
-    <div class="group-meta">${b.nested ? btn("focus", count(b.nested, "group"), "layers", "subgroup-link", b.id) : ""}${b.tiles.length || !b.nested ? `<span class="group-count" title="${count(b.tiles.length, "member")}">${icon("people")}${b.tiles.length}</span>` : ""}</div></div>
+    <div class="group-meta">${t && u.page === "map" ? btn("group-palette", "Add inside " + name, "plus", "group-add", b.id, true) : ""}${b.nested ? btn("focus", count(b.nested, "group"), "layers", "subgroup-link", b.id) : ""}${b.tiles.length || !b.nested ? `<span class="group-count" title="${count(b.tiles.length, "member")}">${icon("people")}${b.tiles.length}</span>` : ""}</div></div>
     ${!b.count ? btn("new-person", "Add a member", "plus", "blank-group", b.id) : ""}${t ? handles(b, name) : ""}${inner}</article>`;
 }
 function actor(s, u, b) {
@@ -115,11 +119,14 @@ function mapContent(s, u, scene) {
           `<button class="wire-label" data-action="edit-relation" data-id="${e(rel.id)}" aria-label="Edit ${e(rel.type)} relationship" title="${e(entity(s, rel.from).name)} → ${e(rel.type)} → ${e(entity(s, rel.to).name)}">${e(rel.type)}<span>›</span></button>`,
       )
       .join("")}</div></div></div>
-    ${!scene.frames.length ? `<div class="empty-canvas"><i>${icon("nodes")}</i><h2>Build your society</h2><p>Start with a person or a group.</p>${btn("new-person", "Create a person", "plus", "button outline", s.id)}</div>` : ""}`;
+    ${!scene.frames.length ? `<div class="empty-canvas"><i>${icon("nodes")}</i><h2>Empty canvas</h2>${u.page === "home" ? "" : btn("shelf", "Add your first node", "plus", "button outline")}</div>` : ""}`;
 }
 
 export function bindWorkspace(app, dialog, ui, { action, render, clear, toast }) {
   bindPresetPanel(app, ui);
+  bindPalette(app, ui);
+  let lastNodeClick;
+  const run = (name, id) => action(name, id).catch((error) => toast(error.message));
   app.addEventListener("change", (event) => {
     const input = event.target.closest("[data-access]");
     if (input)
@@ -130,14 +137,22 @@ export function bindWorkspace(app, dialog, ui, { action, render, clear, toast })
   app.addEventListener("click", (event) => {
     const b = event.target.closest("button[data-action]");
     if (!b) {
-      if (ui.menu || ui.navOpen) {
-        ui.menu = false;
+      if (ui.navOpen) {
         ui.navOpen = false;
         render();
       }
       return;
     }
-    action(b.dataset.action, b.dataset.id).catch((error) => toast(error.message));
+    if (b.matches(".viewport [data-action=select]") && event.detail > 0) {
+      const now = performance.now();
+      if (lastNodeClick?.id === b.dataset.id && now - lastNodeClick.at < 400) {
+        lastNodeClick = null;
+        run("configure-node", b.dataset.id);
+        return;
+      }
+      lastNodeClick = { id: b.dataset.id, at: now };
+    } else lastNodeClick = null;
+    run(b.dataset.action, b.dataset.id);
   });
   app.addEventListener("input", (event) => {
     if (event.target.id === "people-query") {
@@ -150,14 +165,29 @@ export function bindWorkspace(app, dialog, ui, { action, render, clear, toast })
     }
   });
   document.addEventListener("keydown", (event) => {
-    if (dialog.open) return;
+    if (dialog.open || event.ctrlKey || event.altKey || event.metaKey) return;
+    const typing = event.target.matches("input,textarea,select,[contenteditable=true]");
+    if (ui.page === "map" && !typing && !event.repeat) {
+      if (event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        if (ui.shelf) app.querySelector("#component-search")?.focus();
+        else run("shelf");
+      } else if (
+        event.key === "Enter" &&
+        (event.target.matches(".viewport") || event.target.closest(".viewport [data-action=select]"))
+      ) {
+        event.preventDefault();
+        run("configure-node", event.target.closest("[data-id]")?.dataset.id || ui.selected);
+      }
+    }
     if (event.key === "Escape") clear();
-    if (event.key === "Escape" && (ui.menu || ui.navOpen || ui.mobileInspector || ui.shelf)) {
+    if (event.key === "Escape" && (ui.navOpen || ui.mobileInspector || ui.shelf)) {
+      const wasOpen = ui.shelf;
       ui.mobileInspector = false;
       ui.shelf = false;
-      ui.menu = false;
       ui.navOpen = false;
       render();
+      if (wasOpen) app.querySelector(".add-wrap button")?.focus({ preventScroll: true });
     }
   });
 }

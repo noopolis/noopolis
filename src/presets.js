@@ -255,7 +255,6 @@ const newsroom = {
 };
 
 export const presets = [studio, newsroom].flatMap((s) => s.teams.map((t) => captureTemplate(s, t, "preset-" + t.id)));
-export const lookupTemplate = (data, id) => presets.find((p) => p.id === id) || data.favourites.find((p) => p.id === id);
 
 export function presetParent(s, u) {
   const id = u.presetParent ?? u.focus;

@@ -149,8 +149,7 @@
   border-radius: 5px;
   padding: 7px;
 }
-.project-menu button:hover,
-.node-palette > button:hover {
+.project-menu button:hover {
   background: #38383f;
 }
 .rail {

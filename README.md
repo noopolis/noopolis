@@ -1,6 +1,8 @@
 # Noopolis
 
-Open [Noopolis](index.html) and choose **Open canvas**. Home, Canvas, People and Library are static pages. They share the societies saved in this browser. Drag a portrait into a group to add a
+Open [Noopolis](index.html) to see the live canvas. Choose **Start from scratch**, **Use a preset**, or reopen a project saved in this browser. You can build a society, an organization or a standalone team. The project menu takes you back to the starter.
+
+Drag a portrait into a group to add a
 membership. Connect two nodes to define their relationship. With a keyboard,
 select a “Connect from” port followed by a “Connect to” port. Teams sit inside their parent group. Dragging
 the parent header moves its entire organization.
@@ -26,13 +28,10 @@ Follow Spool-8’s bulletin to Dial-6 through a public room or a private network
 
 ## Presets
 
-Open **Library** in the rail for all collections. The **Library** button on the canvas opens the drag shelf.
-Drag a card onto open space to place it, or onto a group to nest it.
-**Add to canvas** uses the group selected under **Add groups inside**.
+Choose **Add node**, press **N**, or use the plus on a group to open the searchable library. Click a result, press Enter in the search box, or drag an item onto the canvas. Drop a group inside another group to nest it. **Manage library** opens the component collections.
 Each copy has editable people, leadership and relationships.
 
-Star a group or choose **Save society as preset** from the society menu.
-Your copies appear under **Saved** across societies in the same local browser workspace.
+Standalone organizations and teams appear under **My projects** in the palette of other projects. Star a group or choose **Save as preset** in the project menu to keep a snapshot under **Saved presets**.
 
 Create MCP servers, select their tools into toolsets, and group toolsets into
 bundles. The starter endpoints describe services you supply. Drop an item on
@@ -52,8 +51,7 @@ noopolis .local/my-society
 ```
 
 Saves create revisions under `.noopolis/revisions`. Export downloads nested
-Spawnfiles, agent and team Markdown, MCP connections, a linked Simfile and a
-local Moltnet configuration. A society with network follows needs Moltnet
+Spawnfiles, agent and team Markdown, and MCP connections. A standalone team or organization exports its own root Spawnfile. Societies also include a linked Simfile and a local Moltnet configuration. A society with network follows needs Moltnet
 v0.1.20 or later. The ZIP also carries the editable society. Authored memory
 documents and session-only recall packets have separate roles.
 

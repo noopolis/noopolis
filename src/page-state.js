@@ -34,7 +34,7 @@ export function newState(s) {
   const state = {
     societyId: s.id,
     focus: s.id,
-    selected: s.people[0]?.id || s.teams[0]?.id || s.id,
+    selected: s.rootGroupId || s.people[0]?.id || s.teams[0]?.id || s.id,
     tab: "about",
     query: "",
     zoom: 1,
@@ -51,19 +51,23 @@ export function newState(s) {
   };
   const stored = read(prefix + s.id);
   if (stored) for (const k of fields) if (Object.hasOwn(stored, k)) state[k] = stored[k];
+  const openPalette = page === "map" && new URL(location.href).searchParams.get("add") === "1";
   return {
     ...state,
     page,
-    shelf: false,
+    ...(page === "home" ? { view: "map", focus: s.id, autoFit: true, camera: { x: 0, y: 0 }, reveal: null } : {}),
+    start: "welcome",
+    starterType: "society",
+    ...(openPalette ? { view: "map", autoFit: true } : {}),
+    shelf: openPalette,
     mobileInspector: false,
     pendingPort: null,
-    menu: false,
     navOpen: false,
     dirty: false,
   };
 }
 export function saveView(u) {
-  if (u.societyId) write(prefix + u.societyId, Object.fromEntries(fields.map((k) => [k, u[k]])));
+  if (u.societyId && u.page !== "home") write(prefix + u.societyId, Object.fromEntries(fields.map((k) => [k, u[k]])));
 }
 export function memoryPackets() {
   return new Map(read(prefix + "packets") || []);

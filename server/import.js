@@ -67,7 +67,7 @@ export async function originalRooms(root, society) {
   if (!native.society) return null;
   if (native.society.id === society.id)
     return { rooms: native.outlets, revision: native.revision, society: native.society };
-  if (native.society.teams[0]?.name !== society.id) return null;
+  if (native.society.teams[0]?.name !== (society.rootGroupId || society.id)) return null;
   const names = new Map(native.society.teams.map((team) => [team.id, team.name]));
   const ids = new Set([society.id, ...society.teams.map((team) => team.id)]);
   const rooms = native.outlets.flatMap((room) => {
@@ -224,8 +224,13 @@ async function readSpawnfile(root) {
     }
     return key;
   }
-  await visit(rootSource, null, s.name, new Set());
+  const groupId = await visit(rootSource, null, s.name, new Set());
   await nativeWorldFiles(s, read, unmapped);
+  if (rootSource.doc.kind === "team" && !s.worldFiles && !files.has("Simfile")) {
+    s.projectType = "team";
+    s.rootGroupId = groupId;
+    s.teams[0].groupType = "Team";
+  }
   if (unmapped.size) s.sourceNotes = [...unmapped];
   return { society: validateSociety(s), revision: digest(files), source: "imported", outlets, unmapped: [...unmapped] };
 }

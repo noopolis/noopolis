@@ -234,6 +234,7 @@ export function repairLeads(s) {
   }
 }
 export function dropNode(s, node) {
+  if (node.id === s.rootGroupId) throw new Error("The project root must stay on its canvas.");
   const type = kind(s, node);
   if (type === "team") {
     for (const t of s.teams) {
@@ -284,6 +285,13 @@ export function useSnapshot(s, snapshot, parentId) {
     t.parentId = t.id === snapshot.root ? parentId : ids.get(t.parentId);
     t.id = ids.get(t.id);
     t.leadId = ids.get(t.leadId) || null;
+    const memberId = (id) => ids.get(id) || id;
+    for (const network of t.networks || []) {
+      for (const room of network.rooms || [])
+        if (Array.isArray(room.members)) room.members = room.members.map(memberId);
+      for (const token of network.server?.auth?.tokens || [])
+        if (Array.isArray(token.agents)) token.agents = token.agents.map(memberId);
+    }
   }
   for (const p of people) {
     p.id = ids.get(p.id);
@@ -301,7 +309,7 @@ export function useSnapshot(s, snapshot, parentId) {
   return ids.get(snapshot.root);
 }
 
-export function readWorkspace() {
+export function readWorkspace(example = demo) {
   const raw = localStorage.getItem(STORAGE);
   if (raw) {
     const data = JSON.parse(raw);
@@ -316,5 +324,6 @@ export function readWorkspace() {
     data.toolBundles ||= [];
     return data;
   }
-  return { version: 1, active: "common-ground", societies: [demo()], favourites: [], toolBundles: [] };
+  const initial = example();
+  return { version: 1, preview: true, active: initial.id, societies: [initial], favourites: [], toolBundles: [] };
 }
