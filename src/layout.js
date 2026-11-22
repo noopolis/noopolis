@@ -90,12 +90,47 @@ export function savedPosition(f) {
   return f.parent ? { x: f.x, y: f.y, space: "parent" } : { x: f.x, y: f.y };
 }
 
-export function buildScene(s, focus = s.id) {
+export function buildCanvasScene(s, focus = s.id) {
+  const parent = focus === s.id ? null : focus;
+  const children = s.teams.filter((t) => t.parentId === parent);
+  if (!children.length || s.people.length <= 36) return buildScene(s, focus);
+  const owner = new Map(), folded = new Map();
+  for (const t of children) {
+    const subtree = descendants(s, t.id);
+    for (const id of subtree) owner.set(id, t.id);
+    folded.set(t.id, { groups: subtree.size - 1, people: 0 });
+  }
+  let total = 0;
+  const overlaps = new Map();
+  for (const p of s.people) {
+    const memberships = [...new Set(p.teamIds.map((id) => owner.get(id)).filter(Boolean))].sort();
+    if (memberships.length) total++;
+    for (const [i, a] of memberships.entries()) {
+      folded.get(a).people++;
+      for (const b of memberships.slice(i + 1)) {
+        const pair = a + "/" + b;
+        overlaps.set(pair, (overlaps.get(pair) || 0) + 1);
+      }
+    }
+  }
+  if (total <= 36) return buildScene(s, focus);
+  const scene = buildScene(s, focus, folded);
+  for (const [pair, people] of overlaps) {
+    const [a, b] = pair.split("/").map((id) => scene.byId.get(id));
+    scene.edges.push({ a, b, kind: "shared", overlap: people });
+  }
+  choosePorts([...scene.frames, ...scene.actors, ...scene.shared], scene.edges);
+  return scene;
+}
+
+export function buildScene(s, focus = s.id, folded) {
   const allowed = focus === s.id ? null : descendants(s, focus);
-  const primary = new Map(s.people.map((p) => [p.id, p.teamIds.find((id) => !allowed || allowed.has(id)) ?? p.teamIds[0]]));
+  const primary = new Map(s.people.map((p) => [p.id,
+    p.teamIds.find((id) => (!allowed || allowed.has(id)) && (!folded || id === focus)) ?? p.teamIds[0],
+  ]));
   const groups = new Map(),
     members = new Map();
-  const entries = s.teams.slice();
+  const entries = folded ? s.teams.filter((t) => t.id === focus || folded.has(t.id)) : s.teams.slice();
   if (s.people.some((p) => !p.teamIds.length)) entries.push(null);
   for (const node of entries) {
     const id = node?.id ?? s.id;
@@ -107,11 +142,12 @@ export function buildScene(s, focus = s.id) {
   for (const f of groups.values()) {
     f.parent = groups.get(f.node?.parentId) || null;
     (f.parent ? f.parent.children : roots).push(f);
-    f.tiles = roster(f, members.get(f.id), primary);
+    f.summary = folded?.get(f.id);
+    f.tiles = f.summary ? [] : roster(f, members.get(f.id), primary);
     const slots = Math.ceil(f.tiles.length / 2);
     const needsGrid = f.tiles.some((t) => t.shared || !t.node.position);
     const gridHeight = needsGrid ? header + (slots - 1) * row + TILE.h + 22 : 108;
-    f.bodyHeight = Math.max(gridHeight, ...f.tiles.map((t) => t.y + t.h + 22));
+    f.bodyHeight = f.summary ? 106 : Math.max(gridHeight, ...f.tiles.map((t) => t.y + t.h + 22));
     f.childTop = slots ? Math.max(f.bodyHeight, ...f.tiles.map((t) => t.y + t.h + 12)) + 12 : 64;
   }
   const order = [],

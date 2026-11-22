@@ -6,13 +6,13 @@ import { libraryAction } from "./library.js";
 import { createEditing } from "./editing.js";
 import { emptyWorkspace, prepareExample, readWorkspace, entity, kind } from "./model.js";
 import { workspace, bindWorkspace } from "./views.js";
-import { buildScene } from "./layout.js";
+import { buildCanvasScene } from "./layout.js";
 import { mountCanvas } from "./canvas.js";
 import { drawRobotAvatars } from "./robot-avatars.js";
 import { drawIcons } from "./visuals.js";
 import { orbit } from "./orbit.js";
 import { fileAction } from "./workspace-files.js";
-import { bindWelcome, filterProjects, showStarter } from "./home.js";
+import { bindWelcome, chooseHouseholds, filterProjects, showStarter } from "./home.js";
 import { openReplay } from "./replay-panel.js";
 import { blankProject, projectFromTemplate, projectTemplates } from "./projects.js";
 import { draftKey, folderRead, folderDismissed, readFolderDraft, restoreFolder } from "./io.js";
@@ -78,7 +78,7 @@ function render() {
   const prior = app.querySelector("#inspector")?.dataset;
   observer?.disconnect();
   cancelAnimationFrame(frame);
-  const scene = page === "map" && ui.view === "map" ? buildScene(s, ui.focus) : null;
+  const scene = page === "map" && ui.view === "map" ? buildCanvasScene(s, ui.focus) : null;
   app.innerHTML = workspace(data, s, ui, scene);
   if (page === "home" && ui.start === "saved" && ui.savedQuery) filterProjects(app, ui.savedQuery);
   const sheet = app.querySelector("#inspector");
@@ -230,9 +230,14 @@ async function action(name, id, options = {}) {
     case "use-society": {
       const preset = projectTemplates(data).find((p) => p.id === id);
       if (!preset) throw Error("Choose a project preset.");
-      let name = preset.name;
-      for (let i = 2; data.societies.some((s) => s.name === name); i++) name = preset.name + " " + i;
-      openNew(projectFromTemplate(preset, name));
+      const create = (template) => {
+        let name = template.name;
+        for (let i = 2; data.societies.some((s) => s.name === name); i++) name = template.name + " " + i;
+        openNew(projectFromTemplate(template, name));
+      };
+      if (id === "society-canal-ward")
+        chooseHouseholds((societyPreset) => create({ ...preset, name: societyPreset.name, societyPreset }));
+      else create(preset);
       break;
     }
     case "group-palette":

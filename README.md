@@ -17,7 +17,7 @@ Robot faces follow the pointer and stay with each agent across groups.
 
 Character sheets hold stories, goals, personality traits and daily trips.
 Use the Routine tab to set a departure time, travel duration and media along
-the way. These are authoring details in the local design. The Memory tab opens
+the way. The generated AGENTS.md includes these journeys. The Memory tab opens
 a prepared Mneme packet for one person. Edit a profile to choose its runtime,
 private Mneme bank and dream interval. AGENTS.md holds the instructions and
 SOUL.md sets the voice. Teams and societies have an editable TEAM.md.
@@ -35,6 +35,22 @@ Follow Spool-8’s bulletin to Dial-6 through a public room or a private network
 
 Choose **Add node**, press **N**, or use the plus on a group to open the searchable library. Click a result, press Enter in the search box, or drag an item onto the canvas. Drop a group inside another group to nest it. **Manage library** opens the component collections.
 Each copy has editable people, leadership and relationships.
+
+Choose **Use a preset**, then **Canal Ward**, for a fictional town with 200
+residents in 50 households. Set the household count before creating the town.
+Each resident belongs to a family and a school or
+workplace. Both memberships have private Moltnet rooms. Relay-001 at the Canal
+Ledger starts with the only copy of a notice about the East Footbridge.
+**Export** downloads the nested Spawnfiles, Simfile and editable design.
+To generate a smaller town from this checkout, run
+`node scripts/export-canal-ward.js ./my-ward 8`. The last argument selects
+1 to 50 households. Choose a new output directory.
+
+Spawnfile currently compiles up to 128 residents in a single organization.
+The 32-household version compiles together with 125 residents, both private
+rooms per resident and all school and workplace links. For the full design,
+each of the five residential district Spawnfiles compiles its 40 residents
+with their family rooms. Journeys describe local routines in agent prompts.
 
 From the welcome canvas, **Use a preset** offers **G7 world** and **G20 world**.
 Each opens with editable member delegations, named officeholders and dated

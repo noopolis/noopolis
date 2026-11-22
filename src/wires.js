@@ -31,6 +31,8 @@ export function drawEdges(root, scene, u) {
     const line = shape(svg, "path", "wire " + cls);
     line.dataset.from = edge.a.id;
     line.dataset.to = edge.b.id;
+    if (edge.overlap)
+      shape(line, "title", "").textContent = edge.overlap + (edge.overlap === 1 ? " shared member" : " shared members");
     if (edge.rel) line.dataset.relation = edge.rel.id;
     const label = labels.get(edge.rel?.id);
     return {
@@ -57,7 +59,7 @@ export function drawEdges(root, scene, u) {
         const points = wireRoute(m.edge, obstacles, used, m.lane);
         reserveRoute(points, used);
         m.line.setAttribute("d", roundedPath(points));
-        m.tip.setAttribute("d", arrow(points));
+        if (!m.edge.overlap) m.tip.setAttribute("d", arrow(points));
         if (m.label) {
           const p = labelPosition(points, m.width, m.height, obstacles.blocks, taken);
           m.label.style.left = p.x + "px";

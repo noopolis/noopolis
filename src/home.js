@@ -3,6 +3,23 @@ import { projectKinds, kindOfProject, projectTemplates, templateType } from "./p
 import { folderDismissed } from "./io.js";
 import { societyPreview } from "./society-preview.js";
 import { esc as e, icon } from "./visuals.js";
+import { modal } from "./forms.js";
+import { canalWard, wardPopulation } from "./canal-ward.js";
+
+export function chooseHouseholds(create) {
+  modal("Create Canal Ward",
+    '<label class="field"><span>Households</span><input name="households" type="number" min="1" max="50" step="1" required value="50" aria-describedby="ward-size"></label><p id="ward-size" class="form-note" aria-live="polite"></p>',
+    "Create society", (form) => create(canalWard(Number(form.get("households")))));
+  const input = document.querySelector('#dialog [name="households"]');
+  const output = document.querySelector("#ward-size");
+  input.oninput = () => {
+    if (!input.validity.valid) { output.textContent = "Choose 1 to 50 households."; return; }
+    const residents = wardPopulation(input.valueAsNumber);
+    output.textContent = count(residents, "resident") + " across the ward." +
+      (residents > 128 ? " Spawnfile supports up to 128 residents in a single compiled organization." : "");
+  };
+  input.oninput();
+}
 
 function option(action, id, sym, title, detail, extra = "", illustration = "") {
   return `<button type="button" data-action="${action}" data-id="${e(id)}" class="starter-option ${extra}">

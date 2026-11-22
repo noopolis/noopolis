@@ -82,7 +82,8 @@ function groupFrame(s, u, b, inner, position) {
     selected = u.selected === b.id;
   return `<article aria-label="${e(name)}" class="group-frame ${b.nested ? "container-frame" : ""} ${t?.color || "gold"} ${selected ? "chosen" : ""}" style="${pos(position)}" data-frame="${e(b.id)}"><div class="group-head" ${t ? 'data-drag="' + e(b.id) + '"' : ""}>
     <button class="group-title" ${t ? 'data-drag="' + e(b.id) + '"' : ""} data-action="select" data-id="${e(b.id)}"><i>${icon(t ? groupIcon(t) : "people")}</i><b>${e(name)}</b><small>${e(t?.groupType || (t ? "Team" : "People"))}</small></button>
-    <div class="group-meta">${t && u.page === "map" ? btn("group-palette", "Add inside " + name, "plus", "group-add", b.id, true) : ""}${b.nested ? btn("focus", count(b.nested, "group"), "layers", "subgroup-link", b.id) : ""}${b.tiles.length || !b.nested ? `<span class="group-count" title="${count(b.tiles.length, "member")}">${icon("people")}${b.tiles.length}</span>` : ""}</div></div>
+    <div class="group-meta">${t && u.page === "map" ? btn("group-palette", "Add inside " + name, "plus", "group-add", b.id, true) : ""}${b.nested ? btn("focus", count(b.nested, "group"), "layers", "subgroup-link", b.id) : ""}${!b.summary && (b.tiles.length || !b.nested) ? `<span class="group-count" title="${count(b.tiles.length, "member")}">${icon("people")}${b.tiles.length}</span>` : ""}</div></div>
+    ${b.summary ? `<button class="group-summary" data-action="focus" data-id="${e(b.id)}" aria-label="Open ${e(name)}"><span>${[b.summary.groups && count(b.summary.groups, "group"), count(b.summary.people, "person", "people")].filter(Boolean).join(" · ")}</span>Open group ${icon("right")}</button>` : ""}
     ${!b.count ? btn("new-person", "Add a member", "plus", "blank-group", b.id) : ""}${t ? handles(b, name) : ""}${inner}</article>`;
 }
 function actor(s, u, b) {
