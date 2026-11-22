@@ -73,9 +73,9 @@ export function validateSociety(s) {
     )
       fail();
     if (node.networks !== undefined && !list(node.networks)) fail();
-    const pos = node.position;
-    if (pos !== undefined && (!pos || ![pos.x, pos.y].every((v) => Number.isFinite(v) && Math.abs(v) <= CANVAS_LIMIT)))
-      fail();
+    for (const pos of [node.position, node.overviewPosition])
+      if (pos !== undefined && (!pos || ![pos.x, pos.y].every((v) => Number.isFinite(v) && Math.abs(v) <= CANVAS_LIMIT)))
+        fail();
   }
   const teamIds = new Set(s.teams.map((t) => t.id));
   if (s.projectType !== undefined && !["society", "organization", "team"].includes(s.projectType)) fail();

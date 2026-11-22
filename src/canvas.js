@@ -1,5 +1,5 @@
 import { CANVAS_LIMIT, descendants } from "./model.js";
-import { absolute, bounds, moveFrame, savedPosition } from "./layout.js";
+import { absolute, arrangeOverview, bounds, moveFrame, savedPosition } from "./layout.js";
 import { drawEdges } from "./wires.js";
 import { wheelZoomStep } from "./zoom.js";
 
@@ -41,7 +41,8 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     const r = rect(),
       b = bounds(scene),
       compact = r.width < 530;
-    let slice = initial && compact && scene.frames.length ? scene.frames[0] : b;
+    const overview = scene.frames.some((f) => f.summary);
+    let slice = initial && compact && scene.frames.length && !overview ? scene.frames[0] : b;
     if (u.reveal && scene.byId.has(u.reveal)) {
       const ids = descendants(s, u.reveal);
       const frames = scene.frames.filter((f) => ids.has(f.id)),
@@ -215,8 +216,9 @@ export function mountCanvas(view, s, scene, u, callbacks) {
         callbacks.toast(node.name + " placed in " + dest.node.name + ".");
       } else if (op.box.parent) {
         // Freeze sibling offsets together when an older canvas first gets a local group position.
-        for (const sibling of op.box.parent.children) sibling.node.position = savedPosition(sibling);
-      } else node.position = { x: op.box.x, y: op.box.y };
+        for (const sibling of op.box.parent.children)
+          sibling.node[sibling.summary ? "overviewPosition" : "position"] = savedPosition(sibling);
+      } else node[op.box.summary ? "overviewPosition" : "position"] = { x: op.box.x, y: op.box.y };
       callbacks.persist();
     }
   };
@@ -292,6 +294,12 @@ export function mountCanvas(view, s, scene, u, callbacks) {
   };
   if (pending && scene.byId.has(pending.id)) view.classList.add("connecting");
   else clear();
+  function resize() {
+    arrangeOverview(scene, view.clientWidth, view.clientHeight);
+    u.autoFit = true;
+    draw();
+  }
+  arrangeOverview(scene, view.clientWidth, view.clientHeight);
   draw();
-  return { draw, fit, zoom, clear };
+  return { draw, fit, zoom, clear, resize };
 }

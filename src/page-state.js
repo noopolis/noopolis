@@ -12,6 +12,7 @@ const fields = [
   "tilt",
   "view",
   "camera",
+  "canvasLayout",
   "autoFit",
   "tool",
   "inspectorOpen",
@@ -46,6 +47,7 @@ export function newState(s) {
     tilt: 0.28,
     view: "map",
     camera: { x: 0, y: 0 },
+    canvasLayout: 2,
     autoFit: true,
     tool: "select",
     inspectorOpen: true,
@@ -55,6 +57,7 @@ export function newState(s) {
   };
   const stored = read(prefix + s.id);
   if (stored) for (const k of fields) if (Object.hasOwn(stored, k)) state[k] = stored[k];
+  if (stored && stored.canvasLayout !== 2) Object.assign(state, { canvasLayout: 2, autoFit: true });
   const openPalette = page === "map" && new URL(location.href).searchParams.get("add") === "1";
   return {
     ...state,

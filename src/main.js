@@ -111,7 +111,7 @@ function render() {
     observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        if (graph && (width !== panel.clientWidth || height !== panel.clientHeight)) graph.fit(true);
+        if (graph && (width !== panel.clientWidth || height !== panel.clientHeight)) graph.resize();
         else redraw();
         width = panel.clientWidth;
         height = panel.clientHeight;
