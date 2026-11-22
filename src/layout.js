@@ -17,12 +17,12 @@ export function absolute(box) {
   return { x, y };
 }
 
-function pack(frames, left, top, gap, nested) {
-  const fixed = frames.filter((f) => f.node?.position),
-    automatic = frames.filter((f) => !f.node?.position);
-  const legacy = nested ? fixed.filter((f) => f.node.position.space !== "parent") : [];
-  const originX = Math.min(...legacy.map((f) => f.node.position.x)),
-    originY = Math.min(...legacy.map((f) => f.node.position.y));
+function pack(frames, left, top, gap, nested, columns) {
+  const position = (f) => f.summary ? f.node.overviewPosition : f.node?.position;
+  const fixed = frames.filter(position), automatic = frames.filter((f) => !position(f));
+  const legacy = nested ? fixed.filter((f) => position(f).space !== "parent") : [];
+  const originX = Math.min(...legacy.map((f) => position(f).x)),
+    originY = Math.min(...legacy.map((f) => position(f).y));
   const taken = [];
   function freeY(x, y, w, h) {
     for (const f of taken) {
@@ -38,7 +38,7 @@ function pack(frames, left, top, gap, nested) {
     taken.splice(index < 0 ? taken.length : index, 0, f);
   }
   for (const f of fixed) {
-    const p = f.node.position;
+    const p = position(f);
     if (!nested) {
       place(f, p.x, p.y);
       continue;
@@ -47,8 +47,8 @@ function pack(frames, left, top, gap, nested) {
     const y = Math.max(top, p.space === "parent" ? p.y : top + p.y - originY);
     place(f, x, freeY(x, y, f.w, f.h));
   }
-  const n = automatic.length > 4 ? 3 : Math.min(2, automatic.length);
-  const stride = Math.max(groupWidth, ...automatic.map((f) => f.w)) + gap;
+  const n = Math.min(columns || (automatic.length > 4 ? 3 : 2), automatic.length);
+  const stride = Math.max(0, ...automatic.map((f) => f.w)) + gap;
   const heights = Array(n).fill(top);
   for (const f of automatic) {
     const ys = heights.map((y, i) => freeY(left + i * stride, y, f.w, f.h));
@@ -79,7 +79,7 @@ function roster(frame, people, primary) {
 }
 
 export function resizeFrame(f) {
-  f.w = Math.max(groupWidth, ...f.tiles.map((t) => t.x + t.w + inset), ...f.children.map((k) => k.x + k.w + inset));
+  f.w = Math.max(f.summary ? 248 : groupWidth, ...f.tiles.map((t) => t.x + t.w + inset), ...f.children.map((k) => k.x + k.w + inset));
   f.h = Math.max(f.bodyHeight, ...f.children.map((k) => k.y + k.h + inset));
 }
 export function moveFrame(f, x, y) {
@@ -92,6 +92,11 @@ export function savedPosition(f) {
 }
 
 export function buildCanvasScene(s, focus = s.id) {
+  if (focus === s.id) {
+    const roots = s.teams.filter((t) => !t.parentId);
+    if (s.rootGroupId) focus = s.rootGroupId;
+    else if (roots.length === 1 && s.people.every((p) => p.teamIds.length)) focus = roots[0].id;
+  }
   if (s.people.length <= 36) return buildScene(s, focus);
   const { summaries, overlaps, peopleInGroups } = groupScope(s, focus);
   if (peopleInGroups <= 36) return buildScene(s, focus);
@@ -102,6 +107,24 @@ export function buildCanvasScene(s, focus = s.id) {
   }
   choosePorts([...scene.frames, ...scene.actors, ...scene.shared], scene.edges);
   return scene;
+}
+
+// A compact overview has its own positions. Expanded rosters may be thousands of pixels tall.
+export function arrangeOverview(scene, width, height) {
+  const cards = scene.frames.filter((f) => f.summary);
+  if (!cards.length || width <= 0 || height <= 0) return;
+  const parent = cards[0].parent, gap = 20;
+  let best = 0, columns = 1;
+  for (let n = 1; n <= Math.min(cards.length, 6); n++) {
+    const scale = Math.min((width - 28) / (n * (cards[0].w + gap) + inset),
+      (height - 110) / (Math.ceil(cards.length / n) * (cards[0].h + 32) + (parent?.childTop || 0)));
+    if (scale > best) { best = scale; columns = n; }
+  }
+  if (parent) {
+    pack(parent.children, inset, parent.childTop, gap, true, columns);
+    resizeFrame(parent);
+  } else pack(scene.frames.filter((f) => !f.parent), 0, 0, gap, false, columns);
+  choosePorts([...scene.frames, ...scene.actors, ...scene.shared], scene.edges);
 }
 
 export function buildScene(s, focus = s.id, folded) {

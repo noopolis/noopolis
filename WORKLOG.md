@@ -2,6 +2,12 @@
 
 ## Status
 
+The operator chose zoom-driven hierarchy exploration. Codex is updating the
+builder so a standalone assembly opens with its district panels, and the 3D
+camera reveals nearby groups and their members as the user zooms. Verify the
+five panels, avatar visibility, label priority, and Command-drag pan in the
+actual 200-person saved project.
+
 Canal Ward Assembly is an organization preset with 200 scripted voices.
 Codex used Spawnfile's public adapter interface. Local Node processes read
 the compiled scripts and answer a cue for each round. The editable
@@ -258,9 +264,8 @@ The editor exports public Spawnfile sources and saves local folder revisions.
 
 ## Next steps
 
-The operator is choosing the default 3D interaction before the preview
-is integrated. Focus branch opens the selected level. Keep siblings also
-shows neighboring groups.
+The chosen 3D interaction starts in Orbit, with a floating Pan control and
+temporary Command-drag panning. The current work replaces the older preview.
 
 The operator is deciding whether to raise Spawnfile's single-organization
 limit and whether to add a reusable G20 forum alongside the G20 world.
