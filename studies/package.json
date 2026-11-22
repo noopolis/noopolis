@@ -1,0 +1,7 @@
+{
+  "name": "noopolis-design-studies",
+  "private": true,
+  "type": "module",
+  "scripts": { "cutaway": "node build-cutaway.js", "test": "node build-cutaway.js && node --test cutaway.test.js" },
+  "dependencies": { "three": "0.180.0" }
+}

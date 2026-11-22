@@ -1,0 +1,123 @@
+.map-stage:has(.cutaway-pane) {
+  background-color: #243332;
+  background-image: radial-gradient(ellipse at 49% 51%, #415248 0, #2d3b37 46%, #202a2a 100%);
+}
+.cutaway-pane .orbit-space {
+  inset: 49px 7px 58px;
+}
+.cutaway-pane #orbit {
+  background: transparent;
+}
+.cutaway-modes {
+  position: absolute;
+  z-index: 7;
+  top: 13px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  padding: 3px;
+  border: 1px solid #657669;
+  border-radius: 9px;
+  background: #293733;
+  box-shadow: 0 3px 12px #10211c42;
+}
+.cutaway-modes button {
+  color: #d1dad0;
+  border-radius: 6px;
+  padding: 5px 12px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.cutaway-modes button[aria-pressed="true"] {
+  background: #e4dfc6;
+  color: #26342f;
+}
+.cutaway-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  pointer-events: auto;
+  min-height: 26px;
+  padding: 3px 8px;
+  gap: 6px;
+  border-radius: 5px;
+  background: #202d29f5;
+  color: #f7f1dd;
+  border: 1px solid #718178;
+  box-shadow: 0 2px 5px #19261a38;
+  font: 600 12px/1.1 var(--sans, "DM Sans", sans-serif);
+}
+.cutaway-label:hover,
+.cutaway-label:focus-visible,
+.cutaway-label.chosen {
+  background: #3f5242;
+  border-color: #d8e2b4;
+}
+.cutaway-label small {
+  color: #c6d3c4;
+  font: 11px var(--mono);
+}
+.cutaway-label i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hue, #81a993);
+}
+.cutaway-label .avatar,
+.cutaway-label .portrait {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+}
+.cutaway-label.resident {
+  padding: 2px 6px 2px 2px;
+}
+.cutaway-pane .orbit-path {
+  left: 64px;
+  right: auto;
+  top: 15px;
+}
+.cutaway-pane .orbit-path button {
+  color: #e2e7da;
+}
+@container orbit-stage (max-width: 590px) {
+  .cutaway-modes {
+    top: 52px;
+  }
+  .cutaway-pane .orbit-space,
+  .cutaway-pane:has(.orbit-path:not([hidden])) .orbit-space {
+    inset: 88px 4px 54px;
+  }
+  .cutaway-pane .orbit-path {
+    top: 15px;
+    left: 57px;
+    right: 117px;
+  }
+  .cutaway-label {
+    font-size: 11px;
+    min-height: 23px;
+    padding: 2px 5px;
+    gap: 4px;
+  }
+}
+@container orbit-stage (max-width: 375px) {
+  .cutaway-pane .orbit-path {
+    top: 58px;
+    left: 4px;
+    right: auto;
+  }
+  .cutaway-pane:has(.orbit-path:not([hidden])) .cutaway-modes {
+    left: auto;
+    right: 5px;
+    transform: none;
+  }
+}
+@media (max-height: 460px) and (min-width: 620px) {
+  .cutaway-pane .orbit-space {
+    inset: 40px 5px 38px;
+  }
+}

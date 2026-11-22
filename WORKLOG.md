@@ -2,6 +2,24 @@
 
 ## Status
 
+Organizations now open and fit in true orthographic isometric projection.
+The camera gives the three spatial axes equal scale at different depths.
+Stored custom rotations are retained. All 68 builder tests passed.
+
+The operator proposed opening organizations as cutaway office buildings on a
+street block. The local study uses the real Local newsroom preset in the builder.
+News desk seats Pica-4 and Spool-8. Field reporting seats Relay-3, Rivet-7 and
+Prism-2. The office floor, furniture and labels open the corresponding team.
+Inside a room, a seated agent opens its profile. The Floor plan control looks straight down
+on the same model. Streets, the bicycle and the newsstand are scenery.
+
+The [newsroom study](http://127.0.0.1:57249/canvas.html#3d) runs on loopback.
+Its WebGL library is scoped to the study. Headless Chrome verified both views
+at 320, 390, 720 and 1440 pixels, floor picking, all five identities, Command
+pan, Fit, keyboard controls, resize, remount and the offline file at DPR 2
+with zero network requests. From this repo's root, install the study with
+`npm ci --prefix studies`, then run `npm --prefix studies run cutaway -- --serve`.
+
 The 2D canvas opens the saved Canal Ward Assembly with all five named district
 panels inside the organization. Each shows 40 people. The folded cards fit
 the viewport independently of their expanded rosters and saved member positions.
@@ -276,6 +294,9 @@ selected character, with prepared packets held in the current browser session.
 The editor exports public Spawnfile sources and saves local folder revisions.
 
 ## Next steps
+
+The operator is choosing whether other organizations should use the newsroom's
+building treatment. The two-room floor layout is a proposal for that decision.
 
 The operator is deciding whether to raise Spawnfile's single-organization
 limit and whether to add a reusable G20 forum alongside the G20 world.
