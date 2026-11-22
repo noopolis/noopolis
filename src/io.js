@@ -19,10 +19,13 @@ export function downloadZip(filename, files) {
   saveDownload(filename, zipSync(bytes), "application/zip");
 }
 
+const designDocument = (society) => JSON.stringify({ format: FORMAT, society }, null, 2) + "\n";
+export function designFiles(society) {
+  return { ...projectFiles(society), "noopolis.json": designDocument(society) };
+}
 export function download(s, designOnly = false) {
-  const design = JSON.stringify({ format: FORMAT, society: s }, null, 2) + "\n";
-  if (designOnly) saveDownload(s.id + ".noopolis.json", design, "application/json");
-  else downloadZip(s.id + "-spawnfile.zip", { ...projectFiles(s), "noopolis.json": design });
+  if (designOnly) saveDownload(s.id + ".noopolis.json", designDocument(s), "application/json");
+  else downloadZip(s.id + "-spawnfile.zip", designFiles(s));
 }
 export function pickFile(accept) {
   return new Promise((resolve) => {

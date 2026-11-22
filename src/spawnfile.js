@@ -1,5 +1,6 @@
 import { filterArchive, filterTar } from "./tool-wiring.js";
 import { effectiveConnections, scopes } from "./access.js";
+import { validTrip } from "./model.js";
 import { agentSource, teamDirectory, worldFiles, yamlText } from "./project-config.js";
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
 const MODES = new Set(["hierarchical", "swarm"]);
@@ -136,6 +137,10 @@ const normalize = (society) => {
       story: text(raw.story, `${at}.story`),
       goal: text(raw.goal, `${at}.goal`),
       instructions: text(raw.instructions, `${at}.instructions`),
+      trips: list(raw.trips, `${at}.trips`).map((trip) => {
+        if (!validTrip(trip)) fail(`${at} has an invalid journey.`);
+        return trip;
+      }),
       tools: effectiveConnections(society, raw),
       toolNotes: [
         ...new Set(
@@ -311,6 +316,10 @@ const agentDoc = (model, person) => {
         .join("\n")
     : `- Direct member of the society \`${model.root.id}\` (${model.root.name.replace(/\n+/g, " ")})`;
   const tools = person.tools.map((tool) => `- \`${tool.name}\`: ${tool.url || tool.command}`).join("\n");
+  const journeys = person.trips.map((t) =>
+    `- ${t.departure} from ${t.from} to ${t.to} by ${t.mode} (${t.minutes} min).` +
+    (t.channels.length ? ` Along the way: ${t.channels.join(", ")}.` : ""),
+  ).join("\n");
   return (
     [
       `# ${person.name.replace(/\n+/g, " ")}`,
@@ -321,6 +330,7 @@ const agentDoc = (model, person) => {
       ...section("Personality", person.traits.join(", ")),
       ...section("Story", person.story),
       ...section("Goal", person.goal),
+      ...section("Daily journeys", journeys),
       ...section("Instructions", person.instructions),
       ...section("Teams", memberships),
       ...section("Relations", relationLines(model, person.relations)),

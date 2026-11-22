@@ -1,5 +1,6 @@
 import { demo, emptySociety, teamFields, uid, validateSociety } from "./model.js";
 import { bulletinDesign } from "./bulletin-example.js";
+import { canalWard } from "./canal-ward.js";
 import { summitWorlds } from "./summit-worlds.js";
 import { evianReplay } from "./summit-replay.js";
 import { presets } from "./presets.js";
@@ -13,7 +14,7 @@ export const projectKinds = {
 export const kindOfProject = (s) => s.projectType || "society";
 export const projectRoot = (s) => s.teams.find((t) => t.id === s.rootGroupId) || s;
 
-export const societyPresets = [evianReplay(), ...summitWorlds, bulletinDesign(), demo()].map((s) =>
+export const societyPresets = [evianReplay(), canalWard(), ...summitWorlds, bulletinDesign(), demo()].map((s) =>
   captureTemplate(s, s, "society-" + s.id),
 );
 
