@@ -31,6 +31,19 @@ Follow Spool-8’s bulletin to Dial-6 through a public room or a private network
 Choose **Add node**, press **N**, or use the plus on a group to open the searchable library. Click a result, press Enter in the search box, or drag an item onto the canvas. Drop a group inside another group to nest it. **Manage library** opens the component collections.
 Each copy has editable people, leadership and relationships.
 
+From the welcome canvas, **Use a preset** offers **G7 world** and **G20 world**.
+Each opens with editable member delegations, named officeholders and dated
+roster sources. The EU has both of its presidents. The G20 also includes the
+African Union and its Commission chair.
+
+**G7 newsroom replay** opens the Évian summit society on 15 June 2026.
+Choose **Open replay** to browse eight reports from the preceding seven days.
+Pick a speaker, edit the delegation’s interests and follow a representative’s
+brief through a modeled policy commission. Record a forecast before revealing
+themes from the leader’s public summit record. The editable baseline runs
+offline. **Training data** downloads Paideia cases from four summits. The
+regular project export contains the news and agent instructions. [News archive](https://data.gdeltproject.org/events/index.html)
+
 In the organization presets, **Clank & Slop** opens a portable editorial newsroom with Brass as chief, twelve Daimon agents and six local rooms. Its roles and handoffs follow the checked-in newsroom. Production services and human publication are managed in the source project.
 
 Standalone organizations and teams appear under **My projects** in the palette of other projects. Star a group or choose **Save as preset** in the project menu to keep a snapshot under **Saved presets**.

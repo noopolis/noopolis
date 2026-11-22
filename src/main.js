@@ -13,6 +13,7 @@ import { drawIcons } from "./visuals.js";
 import { orbit } from "./orbit.js";
 import { fileAction } from "./workspace-files.js";
 import { bindWelcome, showStarter } from "./home.js";
+import { openReplay } from "./replay-panel.js";
 import { blankProject, projectFromTemplate, projectTemplates } from "./projects.js";
 import { draftKey, folderRead, readFolderDraft, restoreFolder } from "./io.js";
 
@@ -190,6 +191,8 @@ async function action(name, id, options = {}) {
     return;
   }
   switch (name) {
+    case "summit-replay":
+      return openReplay(society, persist);
     case "tool":
       ui.tool = id;
       ui.pendingPort = null;

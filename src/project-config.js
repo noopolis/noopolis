@@ -14,6 +14,19 @@ export function teamDirectory(s, id) {
 }
 export function worldFiles(s) {
   const files = {};
+  if (s.newsReplay) {
+    files["briefing/news.jsonl"] = s.newsReplay.archive.map((row) => JSON.stringify(row)).join("\n") + "\n";
+    files["briefing/scenario.json"] =
+      JSON.stringify(
+        {
+          edition: s.newsReplay.edition,
+          cutoff: s.newsReplay.cutoff,
+          interests: s.newsReplay.interests,
+        },
+        null,
+        2,
+      ) + "\n";
+  }
   const native = s.worldFiles || {};
   if (s.sourceNotes?.length)
     files["SOURCE-NOTES.md"] =

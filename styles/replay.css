@@ -1,0 +1,224 @@
+.replay-open {
+  background: #384233;
+  color: #d1eaaa;
+  border: 1px solid #526344;
+  white-space: nowrap;
+}
+dialog:has(.replay-panel) {
+  width: min(715px, calc(100% - 24px));
+}
+.replay-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: min(88dvh, 800px);
+}
+.replay-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  padding: 20px 22px 14px;
+}
+.replay-header h2 {
+  font-size: clamp(22px, 3vw, 32px);
+  letter-spacing: -0.045em;
+  line-height: 1.14;
+}
+.replay-panel small,
+.replay-bottom span,
+.replay-splits span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.replay-header small {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--lime);
+}
+.replay-tabs,
+.replay-days,
+.replay-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.replay-tabs {
+  border-bottom: 1px solid var(--line);
+  padding: 0 20px;
+}
+.replay-tabs button {
+  padding: 10px 8px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+}
+.replay-tabs [aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--lime);
+}
+.replay-scroll {
+  display: grid;
+  gap: 15px;
+  overflow: auto;
+  padding: 18px 22px 22px;
+  overscroll-behavior: contain;
+}
+.replay-days button,
+.replay-checks label {
+  border: 1px solid #45454e;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+.replay-days button[aria-pressed="true"],
+.replay-checks label:has(:checked) {
+  background: #30392c;
+  color: #d1eaaa;
+  border-color: #637653;
+}
+.replay-dispatches,
+.replay-panel form {
+  display: grid;
+  gap: 12px;
+}
+.replay-panel form {
+  max-height: none;
+}
+.replay-dispatch,
+.replay-record,
+.replay-prior,
+.replay-advice section,
+.replay-splits section {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #212127;
+}
+.replay-dispatch h3,
+.replay-record h3 {
+  font-size: 19px;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  margin: 4px 0;
+}
+.replay-panel p {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #c4c4cd;
+  overflow-wrap: anywhere;
+}
+.replay-panel a {
+  color: var(--lime);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 12px;
+}
+.replay-dispatch footer,
+.replay-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.replay-dispatch footer {
+  margin-top: 12px;
+}
+.replay-bottom {
+  justify-content: space-between;
+}
+.replay-leader {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.replay-leader select,
+.replay-leader textarea {
+  border: 1px solid #51515c;
+  border-radius: 7px;
+  background: #19191e;
+  color: var(--ink);
+  padding: 8px;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+}
+.replay-leader textarea {
+  resize: vertical;
+  font-weight: 400;
+}
+.replay-prior summary {
+  cursor: pointer;
+}
+.replay-prior p {
+  margin: 6px 0;
+}
+.replay-checks label {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  cursor: pointer;
+}
+.replay-checks input {
+  accent-color: var(--lime);
+}
+.replay-advice,
+.replay-splits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.replay-advice small,
+.replay-record small {
+  color: var(--lime);
+}
+.replay-panel fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.replay-panel legend {
+  margin-bottom: 7px;
+}
+.replay-panel .replay-error {
+  color: #ffb09d;
+}
+.replay-error:empty {
+  display: none;
+}
+.replay-record {
+  display: grid;
+  gap: 6px;
+  border-color: #526344;
+}
+.replay-splits {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.replay-splits section {
+  display: grid;
+  gap: 6px;
+}
+.replay-splits strong {
+  font-size: 24px;
+}
+@media (max-width: 600px) {
+  .replay-header,
+  .replay-scroll {
+    padding: 12px;
+  }
+  .replay-tabs {
+    padding: 0 8px;
+  }
+  .replay-advice,
+  .replay-splits {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .replay-panel .button {
+    min-height: 35px;
+  }
+  .header-actions:has(.replay-open) .save-state {
+    display: none;
+  }
+  .replay-open {
+    padding-inline: 7px;
+  }
+}

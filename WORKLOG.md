@@ -2,6 +2,28 @@
 
 ## Status
 
+The G7 and G20 presets open editable rosters of 9 and 23 officeholders
+dated 20 October 2026. The G7 newsroom replay is the recommended showcase.
+It opens the historical Évian society with 27 agents and eight dispatches
+from 8 to 14 June. A reporter and editor brief the delegation representatives.
+Modeled policy commissions advise the nine national and EU leaders.
+
+The operator can edit the interests, record a forecast locally and then
+reveal a sourced account of that speaker’s remarks. The baseline ranks themes
+from the selected archive and editable interests. It matched both reference
+themes for Germany, one each for six leaders and neither for Japan or the UK
+on this small retrospective sample. Paideia’s optimizer has received no model
+calls. Its separate download has four training, two validation and nine test
+cases.
+
+All 47 tests passed. Desktop and mobile checks covered the full forecast,
+reload, an imported ZIP and the offline file with zero HTTP requests.
+Spawnfile compiled the three downloaded worlds and Simfile validated each
+one. The Évian build contains one local server, a press room and eight private
+delegation rooms. Actor files include their edited interests. The historical
+outcome references appear only in the evaluator download. Paideia validated both
+datasets and produced a training estimate without calling a model.
+
 Home opens on an empty canvas with the welcome title centered. New society
 and New organization open separate, named creation forms. Use a preset opens
 the chooser. Open saved searches the projects on the left. Returning Home or
@@ -110,6 +132,18 @@ revisions and offline use. The public Spawnfile CLI compiled the exported
 project containing repeated teams and nested organizations.
 
 ## Decisions
+
+The welcome canvas stays empty. The society picker lists the newsroom replay
+first, followed by the editable G7 and G20 rosters. The replay fixes its news
+cutoff at the end of 14 June UTC. Each day has a checked GDELT archive digest
+and each dispatch has a publisher link and a matching event ID. The UK leader
+at Évian is Keir Starmer. The later rosters use Andy Burnham.
+
+Earlier summits supply the training and validation cases. The held-out
+Évian cases use attributed public statements or official readouts. These
+labels measure a particular passage. Simulation interests are editable
+assumptions, and the forecast uses only pre-summit material. The canonical
+dataset stays fixed as operators change their own society.
 
 Both start buttons live above the canvas. A project type is selected by its
 button and stays fixed throughout its form. The saved list and preset chooser

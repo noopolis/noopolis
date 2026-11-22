@@ -1,6 +1,7 @@
 import { pageUrl, paletteUrl } from "./routes.js";
 import { libraryView } from "./library-view.js";
 import { welcome } from "./home.js";
+import { isSummitReplay } from "./summit-replay.js";
 import { componentPalette, bindPalette } from "./palette.js";
 import { kindOfProject, projectKinds } from "./projects.js";
 import { entity, tone } from "./model.js";
@@ -42,7 +43,7 @@ export function workspace(data, s, u, scene) {
     <header class="topbar"><a class="brand" href="${e(pageUrl("home"))}">${brand}<b>Noopolis</b></a><i class="header-divider"></i><div class="society-chooser">
       ${home || !s ? '<span class="workspace-name">Workspace</span>' : `<span class="crumb-root">Projects<span>/</span></span><button class="project-button" data-action="nav" aria-expanded="${u.navOpen}">${e(s.name)}${icon("down")}</button>${u.navOpen ? projectMenu(data, s) : ""}`}</div>
       <div class="header-actions"><span class="save-state"><i class="status-dot ${u.dirty ? "pending" : ""}"></i>${u.folder ? (u.dirty ? "Local draft" : "Folder connected") : "Local workspace"}</span>
-      ${!home && u.folder ? btn("save-folder", "Save to folder", "open", "button subtle save-button") : ""}${home || !s ? "" : btn("export", "Export", "export", "button outline")}</div></header>
+      ${!home && isSummitReplay(s) ? btn("summit-replay", "Open replay", "globe", "button replay-open") : ""}${!home && u.folder ? btn("save-folder", "Save to folder", "open", "button subtle save-button") : ""}${home || !s ? "" : btn("export", "Export", "export", "button outline")}</div></header>
     ${rail(u, s)}<main class="work-area ${home ? "welcome-workbench" : ""}">${home ? welcome(data, u) : library ? libraryView(data, s, u) : u.page === "people" ? peopleDirectory(s, u) : mapPanel(s, u, scene)}</main>
     ${shelf ? componentPalette(data, s, u) : inspect ? inspector(s, data, u) : ""}</div>`;
 }
