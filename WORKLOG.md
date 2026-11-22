@@ -6,8 +6,12 @@ All ten folded school and workplace cards had an empty-roster action over
 their counts. Headless Chrome now measures zero overlaps at 1440 and 390
 pixels. A vertical drag moves the foreground in the same direction as the
 mouse and returns to its original position on the reverse drag.
-The requested 3D map follows the real organization hierarchy. The default
-behavior for selecting a branch is awaiting the operator's preference.
+The local 3D proposal on `feat/organization-orbit-preview` uses named
+organizations, teams and member portraits. Both navigation choices are
+available in the [preview](http://127.0.0.1:63001/canvas.html#3d). Chrome
+opened all ten school and workplace rosters in both renderers, and a
+standalone enterprise containing a subsidiary and team. The preview also
+passed offline, keyboard and mobile checks. Its suite has 59 passing tests.
 
 Canal Ward opens with 50 families and 200 PicoClaw residents. The household
 count is adjustable. All 200 compiled in five residential districts. The
@@ -235,6 +239,10 @@ selected character, with prepared packets held in the current browser session.
 The editor exports public Spawnfile sources and saves local folder revisions.
 
 ## Next steps
+
+The operator is choosing the default 3D interaction before the preview
+is integrated. Focus branch opens the selected level. Keep siblings also
+shows neighboring groups.
 
 The operator is deciding whether to raise Spawnfile's single-organization
 limit and whether to add a reusable G20 forum alongside the G20 world.
