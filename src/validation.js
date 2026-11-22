@@ -92,6 +92,7 @@ export function validateSociety(s) {
   for (const t of s.teams) {
     if (
       (t.groupType !== undefined && !GROUP_TYPES.includes(t.groupType)) ||
+      (t.mapSymbol !== undefined && !str(t.mapSymbol)) ||
       !COLORS.includes(t.color) ||
       !["swarm", "hierarchical"].includes(t.mode) ||
       !str(t.dynamics) ||

@@ -1,0 +1,131 @@
+.map-stage:has(.orbit-pane) {
+  background: radial-gradient(ellipse at 52% 60%, #293534 0, #202729 45%, #191c20 85%);
+  container: orbit-stage / inline-size;
+}
+.orbit-pane { position: absolute; inset: 0; }
+.orbit-space {
+  position: absolute;
+  inset: 54px 5px 60px;
+  isolation: isolate;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  outline-offset: -3px;
+}
+.orbit-space #orbit { background: transparent; pointer-events: none; }
+.orbit-space[data-mode="pan"], .orbit-space[data-mode="pan"] .orbit-hit { cursor: move; }
+.orbit-space.dragging, .orbit-space.dragging * { cursor: grabbing; }
+.orbit-nodes { position: absolute; inset: 0; pointer-events: none; }
+.orbit-hit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.orbit-hit .avatar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 1px solid #b7ccbb80;
+  border-radius: 28%;
+  background: #313c3b;
+  box-shadow: 0 3px 6px #080c0e77;
+}
+.orbit-hit .portrait { width: 100%; height: 100%; border-radius: inherit; }
+.orbit-caption {
+  position: absolute;
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: #1c2525e8;
+  color: #f3f2e9;
+  line-height: 1.1;
+  text-align: center;
+}
+.orbit-caption b, .orbit-caption small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.orbit-caption b { font-size: 13px; font-weight: 650; }
+.orbit-caption small { font-size: 11px; color: #bec9bf; }
+.orbit-hit.is-person b { font-size: 12px; font-weight: 550; }
+.orbit-hit.is-person small { display: none; }
+.orbit-hit:is(:hover,.is-active,:focus-visible) .orbit-caption { color: #e1f3b8; background: #2b3931; }
+.orbit-path {
+  position: absolute;
+  z-index: 6;
+  top: 17px;
+  left: 72px;
+  right: 148px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: thin;
+  font-size: 12px;
+}
+.orbit-path > * { flex: none; }
+.orbit-path button { font: inherit; color: #b8c3bf; padding: 4px 5px; }
+.orbit-path button:hover { color: #edfad0; }
+.orbit-path .icon { width: 10px; height: 10px; color: #aab5a8; }
+.orbit-path [aria-current] { color: #f1f1e7; }
+.orbit-tools, .orbit-pages {
+  position: absolute;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  border: 1px solid #505858;
+  border-radius: 9px;
+  background: #24282a;
+  box-shadow: 0 4px 16px #0c10134d;
+}
+.orbit-tools { left: 50%; bottom: 12px; transform: translateX(-50%); gap: 2px; }
+.orbit-tools button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 31px;
+  padding: 3px 11px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #c5c7c5;
+}
+.orbit-tools button[aria-pressed="true"] { background: #c9dda7; color: #202a20; }
+.orbit-tools .icon { width: 16px; height: 16px; }
+.orbit-pages { right: 17px; bottom: 14px; padding: 1px; }
+.orbit-pages button { padding: 5px; }
+.orbit-pages .icon { width: 14px; height: 14px; }
+.orbit-pages output { font: 11px var(--mono); margin: 0 3px; color: #d1d7d1; }
+.orbit-pages button:disabled { opacity: 0.35; }
+.map-stage:has(.orbit-pages:not([hidden])) .gesture-hint { display: none; }
+@container orbit-stage (max-width: 570px) {
+  .map-stage:has(.orbit-pane) .gesture-hint { display: none; }
+  .orbit-path { top: 52px; left: 12px; right: 12px; }
+  .orbit-pane:has(.orbit-path:not([hidden])) .orbit-space { top: 76px; }
+  .orbit-pages { top: 10px; bottom: auto; right: 124px; }
+  .orbit-tools { bottom: 9px; }
+}
+@container orbit-stage (max-width: 375px) {
+  .stage-bottom:has(.canvas-tools) { top: 13px; left: 57px; right: auto; bottom: auto; }
+  .orbit-pages { top: auto; bottom: 55px; right: 5px; }
+  .orbit-pane:has(.orbit-pages:not([hidden])) .orbit-space { bottom: 85px; }
+}
+@media (max-height: 450px) and (min-width: 580px) {
+  .orbit-space { inset: 28px 5px 44px; }
+  .orbit-pane:has(.orbit-path:not([hidden])) .orbit-space { top: 39px; }
+  .orbit-tools { bottom: 5px; }
+}

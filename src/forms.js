@@ -1,5 +1,6 @@
 import { bindAgentSettings, memorySettings, readAgentSettings, runtimes, runtimeName } from "./agent-settings.js";
 import { promptPreview } from "./spawnfile.js";
+import { mapSymbols } from "./orbit-scope.js";
 import { suggestCallSign } from "./callsigns.js";
 import {
   uid,
@@ -105,6 +106,7 @@ export function teamForm(s, t, parent, onSave, remove) {
           t?.groupType || "Team",
         )) +
     field("Purpose", "description", t?.description, { area: true }) +
+    select("3D landmark", "mapSymbol", [["", "Automatic"], ...Object.entries(mapSymbols)], t?.mapSymbol || "") +
     (projectRoot ? "" : select("Parent group", "parent", parents, (t ? t.parentId : parent) || s.rootGroupId || "")) +
     select(
       "Group colour",
@@ -127,6 +129,7 @@ export function teamForm(s, t, parent, onSave, remove) {
         name,
         description: value(f, "description"),
         groupType: projectRoot ? t.groupType : value(f, "groupType"),
+        mapSymbol: value(f, "mapSymbol") || undefined,
         parentId: projectRoot ? null : value(f, "parent") || s.rootGroupId || null,
         color: value(f, "color"),
         mode: lead ? "hierarchical" : "swarm",

@@ -12,6 +12,15 @@ membership. Connect two nodes to define their relationship. With a keyboard,
 select a “Connect from” port followed by a “Connect to” port. Teams sit inside their parent group. Dragging
 the parent header moves its entire organization.
 
+The organization canvas opens with its immediate groups inside the parent
+frame. Each folded group shows its member count. Open a group to see who belongs.
+
+Choose **3D** to explore the same structure as places. Zoom toward a group or
+click it to go inside. Zoom out one level or follow the path back. Small teams
+show their robot avatars in the overview. Drag to orbit, hold Command to pan,
+or select **Pan** below the scene. **Fit view** returns to the whole project.
+Use **Edit group** to choose its building, house or meeting table.
+
 Robot faces follow the pointer and stay with each agent across groups.
 [Open portrait mode](index.html?faces=portraits) to use saved human portraits.
 

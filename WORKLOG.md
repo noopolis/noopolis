@@ -2,11 +2,26 @@
 
 ## Status
 
-The operator chose zoom-driven hierarchy exploration. Codex is updating the
-builder so a standalone assembly opens with its district panels, and the 3D
-camera reveals nearby groups and their members as the user zooms. Verify the
-five panels, avatar visibility, label priority, and Command-drag pan in the
-actual 200-person saved project.
+The 2D canvas opens the saved Canal Ward Assembly with all five named district
+panels inside the organization. Each shows 40 people. The folded cards fit
+the viewport independently of their expanded rosters and saved member positions.
+At 390 pixels wide the canvas fits the full assembly name and every panel at
+89% zoom. Chrome checked the names and counts on desktop and phone. Opening
+a panel reached its 40 people and Back returned to the five panels.
+
+The 3D canvas starts with the organization and its immediate groups. Zoom or
+click to enter a group, or zoom out one level. A society has a skyline. Groups
+can appear as campuses, offices, schools, homes, districts or meeting tables. Small casts of
+up to six people and ten groups include their avatars immediately. Shared
+members keep one identity. Orbit is the default. Holding Command temporarily
+pans, including halfway through a drag. The floating tools also allow touch
+and keyboard use. Label placement favors selected, nearby and central nodes.
+
+All 67 tests passed, including the browser controls and Spawnfile integration.
+Headless Chrome opened the actual assembly on four viewport sizes, reached
+all 40 people in a panel on each size, and found zero overlapping labels.
+Checks also covered the ten school and workplace models, shared household
+identities, touch gestures and the offline file with zero HTTP requests.
 
 Canal Ward Assembly is an organization preset with 200 scripted voices.
 Codex used Spawnfile's public adapter interface. Local Node processes read
@@ -30,12 +45,10 @@ All ten folded school and workplace cards had an empty-roster action over
 their counts. Headless Chrome now measures zero overlaps at 1440 and 390
 pixels. A vertical drag moves the foreground in the same direction as the
 mouse and returns to its original position on the reverse drag.
-The local 3D proposal on `feat/organization-orbit-preview` uses named
-organizations, teams and member portraits. Both navigation choices are
-available in the [preview](http://127.0.0.1:63001/canvas.html#3d). Chrome
-opened all ten school and workplace rosters in both renderers, and a
-standalone enterprise containing a subsidiary and team. The preview also
-passed offline, keyboard and mobile checks. Its suite has 59 passing tests.
+The earlier 3D proposal on `feat/organization-orbit-preview` tried two
+navigation choices. The operator selected zoom-driven exploration for the
+editor. The preview covered a standalone enterprise containing a subsidiary
+and team, school and workplace rosters, offline use, keyboard and mobile.
 
 Canal Ward opens with 50 families and 200 PicoClaw residents. The household
 count is adjustable. All 200 compiled in five residential districts. The
@@ -263,9 +276,6 @@ selected character, with prepared packets held in the current browser session.
 The editor exports public Spawnfile sources and saves local folder revisions.
 
 ## Next steps
-
-The chosen 3D interaction starts in Orbit, with a floating Pan control and
-temporary Command-drag panning. The current work replaces the older preview.
 
 The operator is deciding whether to raise Spawnfile's single-organization
 limit and whether to add a reusable G20 forum alongside the G20 world.

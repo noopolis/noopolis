@@ -1,256 +1,167 @@
-import { entities, kind, tone } from "./model.js";
-import { palettes } from "./visuals.js";
-import { wheelZoomStep } from "./zoom.js";
-import { clampTilt, dragOrbit, projectOrbit } from "./orbit-camera.js";
+import { homeOrbit } from "./orbit-camera.js";
+import { bindOrbitInput } from "./orbit-input.js";
+import { orbitLayout } from "./orbit-layout.js";
+import { paintOrbit } from "./orbit-paint.js";
+import { orbitScope } from "./orbit-scope.js";
+import { nodeControl, pathControls } from "./orbit-view.js";
+import { drawRobotAvatars } from "./robot-avatars.js";
+import { drawIcons } from "./visuals.js";
 
-export function orbit(canvas, s, u, select, zoomBy) {
-  const ctx = canvas.getContext("2d"),
-    positions = new Map(),
-    edges = [];
-  const all = entities(s);
-  const maxDepth = s.teams.reduce((max, t) => {
-    let d = 1,
-      parent = t.parentId;
-    while (parent) {
-      d++;
-      parent = s.teams.find((p) => p.id === parent)?.parentId;
-    }
-    return Math.max(max, d);
-  }, 1);
-  positions.set(s.id, { x: 0, y: 82, z: 0 });
-  const teams = (id) => s.teams.filter((t) => t.parentId === id);
-  const arrange = (groups, start, span, level) => {
-    groups.forEach((t, i) => {
-      const wedge = span / groups.length,
-        a = start + wedge * (i + 0.5),
-        r = 80 + 15 * level;
-      positions.set(t.id, { x: Math.cos(a) * r, z: Math.sin(a) * r, y: 55 - level * 48, angle: a, level });
-      edges.push({ from: t.parentId || s.id, to: t.id });
-      arrange(teams(t.id), start + wedge * i, wedge, level + 1);
-    });
-  };
-  arrange(teams(null), -0.4, 2 * Math.PI, 1);
-  for (const [i, p] of s.people.entries()) {
-    const primary = p.teamIds[0],
-      anchor = positions.get(primary),
-      group = s.people.filter((n) => n.teamIds[0] === primary);
-    const j = group.indexOf(p),
-      a = (anchor?.angle ?? i * 2.4) + (j - (group.length - 1) / 2) * Math.min(0.48, 2.2 / group.length);
-    const r = anchor ? 124 + 9 * (anchor.level - 1) : 116;
-    positions.set(p.id, { x: r * Math.cos(a), z: r * Math.sin(a), y: (anchor?.y ?? 24) - 42 - (j % 2) * 12 });
-    for (const parent of p.teamIds.length ? p.teamIds : [s.id]) edges.push({ from: parent, to: p.id });
+export function orbit(canvas, s, u, inspect) {
+  const space = canvas.closest(".orbit-space"),
+    pane = space.parentElement,
+    stage = pane.parentElement;
+  const layer = space.querySelector(".orbit-nodes"),
+    path = pane.querySelector(".orbit-path");
+  const pages = pane.querySelector(".orbit-pages"),
+    [prev, next] = pages.querySelectorAll("button");
+  const badge = stage.querySelector("[data-zoom]");
+  const abort = new AbortController(),
+    { signal } = abort;
+  let scene,
+    layout,
+    sizeKey,
+    hits = [],
+    elements = new Map(),
+    hovered;
+  function load() {
+    scene = orbitScope(s, u.focus, u.orbitMembers);
+    path.hidden = scene.trail.length === 1 && !scene.membersOnly;
+    path.innerHTML = pathControls(scene);
+    drawIcons(path);
+    path.scrollLeft = path.scrollWidth;
+    layout = null;
+    hovered = null;
   }
-  let hits = [],
-    down = null;
   function draw() {
-    const w = canvas.clientWidth,
-      h = canvas.clientHeight;
+    const w = space.clientWidth,
+      h = space.clientHeight;
     if (!w || !h) return;
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    ctx.scale(dpr, dpr);
-    const scale = Math.min(w / 360, h / (275 + maxDepth * 29)) * u.zoom,
-      yaw = u.yaw,
-      tilt = u.tilt;
-    const project = (point) => {
-      const p = projectOrbit(point, yaw, tilt);
-      return { ...p, x: w / 2 + p.x * scale, y: h * 0.48 + p.y * scale };
-    };
-    const pos = new Map([...positions].map(([k, v]) => [k, project(v)]));
-    const line = (a, b, color, width = 1, dash = []) => {
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.setLineDash(dash);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    };
-    const platform = -64 - (maxDepth - 1) * 41;
-    for (let i = -150; i <= 150; i += 20) {
-      line(project({ x: i, y: platform, z: -150 }), project({ x: i, y: platform, z: 150 }), "#70727d45", 0.85);
-      line(project({ x: -150, y: platform, z: i }), project({ x: 150, y: platform, z: i }), "#70727d45", 0.85);
+    const key = w + "/" + h + "/" + u.orbitPage;
+    let restoreFocus;
+    if (!layout || key !== sizeKey) {
+      const focused = document.activeElement?.closest("[data-orbit-id]")?.dataset.orbitId;
+      hovered = null;
+      layout = orbitLayout(scene, w, h, u.orbitPage);
+      u.orbitPage = layout.page;
+      sizeKey = w + "/" + h + "/" + layout.page;
+      layer.innerHTML = layout.points.map((p, i) => nodeControl(s, p, i === 0)).join("");
+      elements = new Map([...layer.children].map((el) => [el.dataset.orbitId, el]));
+      if (focused) restoreFocus = elements.get(focused) || space;
+      drawRobotAvatars(layer);
+      pages.hidden = layout.pages <= 1;
+      prev.disabled = !layout.page;
+      next.disabled = layout.page >= layout.pages - 1;
+      pages.querySelector("output").textContent =
+        layout.first + 1 + "–" + (layout.first + layout.points.length - 1) + " of " + layout.total;
     }
-    for (const edge of [...edges, ...s.relations]) {
-      const a = pos.get(edge.from),
-        b = pos.get(edge.to);
-      if (!a || !b) continue;
-      const hot = [edge.from, edge.to].includes(u.selected);
-      line(
-        a,
-        b,
-        edge.type ? (hot ? "#bba0f4" : "#a58abc") : hot ? "#c9ef9a" : "#789288",
-        hot ? 2.1 : 1.1,
-        edge.type ? [4, 4] : [],
-      );
-      if (edge.type) {
-        const angle = Math.atan2(b.y - a.y, b.x - a.x),
-          x = a.x + (b.x - a.x) * 0.68,
-          y = a.y + (b.y - a.y) * 0.68;
-        for (const dir of [-1, 1])
-          line({ x, y }, { x: x - 6 * Math.cos(angle + dir * 0.5), y: y - 6 * Math.sin(angle + dir * 0.5) }, "#c19dee", 1.3);
+    hits = paintOrbit(canvas, u, scene, layout, elements, hovered);
+    badge.textContent = Math.round(u.zoom * 100) + "%";
+    restoreFocus?.focus({ preventScroll: true });
+  }
+  function go(id, members = false, scale = 1) {
+    u.focus = id === scene.root.id ? s.id : id;
+    u.orbitMembers = members;
+    u.orbitPage = 0;
+    u.orbitPan = { x: 0, y: 0 };
+    u.zoom = scale;
+    load();
+    draw();
+  }
+  function up() {
+    if (scene.membersOnly) go(scene.owner.id, false, 1.12);
+    else if (scene.trail.length > 1) go(scene.trail.at(-2).id, false, 1.12);
+    else return false;
+    return true;
+  }
+  function expandable(n) {
+    return (
+      n && n.id !== scene.owner.id && n.type !== "person" && (n.count || s.teams.some((t) => t.parentId === n.id))
+    );
+  }
+  function enter(n) {
+    go(n.type === "members" ? scene.owner.id : n.id, n.type === "members");
+  }
+  function open(id) {
+    const n = scene.nodes.find((node) => node.id === id);
+    if (!n) return;
+    if (!expandable(n)) {
+      inspect(id, true);
+      return;
+    }
+    enter(n);
+    inspect(scene.owner.id, false);
+  }
+  function zoom(delta, pivot, targetId) {
+    if (!delta) return;
+    const w = space.clientWidth,
+      h = space.clientHeight;
+    const p = pivot || { x: w / 2, y: h / 2 };
+    const scale = Math.min(3.1, Math.max(0.48, u.zoom + delta));
+    if (delta < 0 && scale <= 0.8 && up()) return;
+    if (delta > 0 && scale >= 1.55 && !scene.tiny) {
+      const candidates = hits.filter(expandable);
+      const distance = (n) =>
+        Math.hypot(n.x - p.x, n.y - p.y) + 0.12 * Math.hypot(n.x - w / 2, n.y - h / 2) - 0.08 * n.z;
+      const target =
+        candidates.find((n) => n.id === targetId) || candidates.sort((a, b) => distance(a) - distance(b))[0];
+      if (target) {
+        enter(target);
+        return;
       }
     }
-    hits = [];
-    const ordered = all.slice().sort((a, b) => pos.get(a.id).z - pos.get(b.id).z);
-    for (const n of ordered) {
-      const p = pos.get(n.id),
-        type = kind(s, n),
-        active = n.id === u.selected;
-      const color = palettes[tone(s, n)] || {
-        ink: "#2b4835",
-        deep: "#253d2e",
-        face: "#90a98b",
-        light: "#cce0b6",
-        mid: "#59785c",
-      };
-      const r = (type === "person" ? 5 : type === "team" ? 10 : 13) * Math.min(Math.max(scale * p.k, 0.8), 1.6);
-      if (active) {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2);
-        ctx.strokeStyle = color.light;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
-      if (type === "person") {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = color.light;
-        ctx.fill();
-      } else {
-        const poly = (pts, fill) => {
-          ctx.beginPath();
-          pts.forEach(([x, y], i) => (i ? ctx.lineTo(p.x + x * r, p.y + y * r) : ctx.moveTo(p.x + x * r, p.y + y * r)));
-          ctx.closePath();
-          ctx.fillStyle = fill;
-          ctx.fill();
-          ctx.strokeStyle = color.deep;
-          ctx.lineWidth = 0.85;
-          ctx.stroke();
-        };
-        poly(
-          [
-            [-1, -0.42],
-            [0, 0.12],
-            [0, 1],
-            [-1, 0.47],
-          ],
-          color.face,
-        );
-        poly(
-          [
-            [0, 0.12],
-            [1, -0.42],
-            [1, 0.47],
-            [0, 1],
-          ],
-          color.mid,
-        );
-        poly(
-          [
-            [-1, -0.42],
-            [0, -1],
-            [1, -0.42],
-            [0, 0.12],
-          ],
-          color.light,
-        );
-      }
-      hits.push({ id: n.id, x: p.x, y: p.y, r: r + 6, label: null, name: n.name, type });
-    }
-    const occupied = hits.map((n) => [n.x - n.r, n.y - n.r, n.r * 2, n.r * 2]);
-    const intersects = (a, b) => a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1];
-    const priority = (n) => (n.id === u.selected ? 0 : n.type === "society" ? 1 : n.type === "team" ? 2 : 3);
-    for (const node of [...hits].sort((a, b) => priority(a) - priority(b))) {
-      const font = node.type === "person" ? 12 : 14;
-      ctx.font = (node.type === "person" ? "500 " : "650 ") + font + "px 'DM Sans', sans-serif";
-      const width = Math.ceil(ctx.measureText(node.name).width) + 8,
-        height = font + 6,
-        pad = node.r + 3;
-      const offsets = [
-        [pad, -height - 2],
-        [pad, 2],
-        [-width - pad, -height - 2],
-        [-width - pad, 2],
-        [-width / 2, -pad - height],
-        [-width / 2, pad],
-        [pad, -height - 21],
-        [pad, 22],
-        [-width - pad, -height - 21],
-        [-width - pad, 22],
-      ];
-      const boxes = offsets.map(([dx, dy]) => [
-        Math.max(2, Math.min(w - width - 2, node.x + dx)),
-        Math.max(2, Math.min(h - height - 2, node.y + dy)),
-        width,
-        height,
-      ]);
-      const chosen = boxes.find((box) => !occupied.some((b) => intersects(box, b)));
-      if (!chosen && node.type === "person" && node.id !== u.selected) continue;
-      const box = chosen || boxes[0];
-      occupied.push(box);
-      node.label = box;
-      ctx.fillStyle = node.type === "society" ? "#395342" : "#212329ec";
-      ctx.fillRect(...box);
-      ctx.fillStyle = node.type === "society" ? "#e2f9b2" : "#f4f2f7";
-      ctx.fillText(node.name, box[0] + 4, box[1] + font);
+    const ratio = scale / u.zoom;
+    u.orbitPan.x += (p.x - w / 2 - u.orbitPan.x) * (1 - ratio);
+    u.orbitPan.y += (p.y - h / 2 - u.orbitPan.y) * (1 - ratio);
+    u.zoom = scale;
+    draw();
+  }
+  function fit() {
+    Object.assign(u, homeOrbit);
+    go(scene.root.id);
+  }
+  function highlight(e) {
+    const id = e.target.closest("[data-orbit-id]")?.dataset.orbitId;
+    if (hovered !== id && !space.classList.contains("dragging")) {
+      hovered = id;
+      draw();
     }
   }
-  const coords = (e) => {
-    const r = canvas.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top];
-  };
-  canvas.onpointerdown = (e) => {
-    const [x, y] = coords(e);
-    down = { x, y, yaw: u.yaw, tilt: u.tilt, dragged: false };
-    canvas.setPointerCapture(e.pointerId);
-  };
-  canvas.onpointermove = (e) => {
-    if (!down) return;
-    const [x, y] = coords(e),
-      dx = x - down.x,
-      dy = y - down.y;
-    if (Math.hypot(dx, dy) > 3) down.dragged = true;
-    if (down.dragged) {
-      dragOrbit(u, down, dx, dy);
+  layer.addEventListener("pointerover", highlight, { signal });
+  layer.addEventListener("focusin", highlight, { signal });
+  function clearHighlight(e) {
+    if (!e.relatedTarget?.closest?.("[data-orbit-id]") && hovered) {
+      hovered = null;
       draw();
     }
-  };
-  canvas.onpointerup = (e) => {
-    if (!down) return;
-    const [x, y] = coords(e),
-      drag = down.dragged;
-    down = null;
-    if (!drag) {
-      const node = [...hits].reverse().find((n) => {
-        const [xx, yy, w, h] = n.label || [-99, -99, 0, 0];
-        return Math.hypot(n.x - x, n.y - y) <= n.r || (x >= xx && x <= xx + w && y >= yy && y <= yy + h);
-      });
-      if (node) select(node.id);
-    }
-  };
-  canvas.onpointercancel = () => {
-    down = null;
-  };
-  canvas.onwheel = (e) => {
-    e.preventDefault();
-    const step = wheelZoomStep(u.zoom, e, canvas.clientHeight);
-    if (step) zoomBy(step);
-  };
-  canvas.onkeydown = (e) => {
-    const rotations = { ArrowLeft: [-0.14, 0], ArrowRight: [0.14, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] };
-    if (rotations[e.key]) {
-      e.preventDefault();
-      u.yaw += rotations[e.key][0];
-      u.tilt = clampTilt(u.tilt + rotations[e.key][1]);
-      draw();
-    }
-    if (["+", "=", "-"].includes(e.key)) {
-      e.preventDefault();
-      zoomBy(e.key === "-" ? -0.1 : 0.1);
-    }
-  };
-  return draw;
+  }
+  layer.addEventListener("pointerout", clearHighlight, { signal });
+  layer.addEventListener("focusout", clearHighlight, { signal });
+  path.addEventListener(
+    "click",
+    (e) => {
+      const button = e.target.closest("[data-orbit-path]");
+      if (button) {
+        go(button.dataset.orbitPath);
+        space.focus({ preventScroll: true });
+      }
+    },
+    { signal },
+  );
+  pages.addEventListener(
+    "click",
+    (e) => {
+      const button = e.target.closest("[data-orbit-page]");
+      if (button && !button.disabled) {
+        u.orbitPage += Number(button.dataset.orbitPage);
+        draw();
+        (button.disabled ? (button === prev ? next : prev) : button).focus();
+      }
+    },
+    { signal },
+  );
+  bindOrbitInput(space, u, stage.querySelector(".orbit-tools"), { draw, zoom, open, fit, up }, signal);
+  load();
+  draw();
+  return { draw, zoom, fit, resize: draw, dispose: () => abort.abort() };
 }
