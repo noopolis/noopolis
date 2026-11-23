@@ -2,7 +2,7 @@ import { robotEnamel, robotHardware } from "./robot-design.js";
 import { cityMesh } from "./city-mesh.js";
 
 const textiles = ["#cc846f", "#80a4ad", "#b5aa72", "#82ad93", "#bf91a0", "#c69769"];
-function plant(m, x, z, y = 0, size = 1) {
+export function plant(m, x, z, y = 0, size = 1) {
   m.box(x, y, z, 0.43 * size, 0.42 * size, 0.43 * size, "#c48c6e");
   m.crown(x, y + 0.34 * size, z, 0.39 * size, 0.7 * size, "#74a080");
 }
@@ -11,7 +11,7 @@ function rug(m, x, z, w, d, col) {
   m.ground(x, z, w - 0.16, d - 0.16, 0.151, "#ead5ab");
   m.ground(x, z, w - 0.25, d - 0.25, 0.16, col);
 }
-function chair(m, x, z, col) {
+export function chair(m, x, z, col) {
   m.box(x, 0.14, z, 0.44, 0.4, 0.47, "#8a7c67");
   m.box(x, 0.51, z, 0.65, 0.14, 0.62, col);
   m.box(x, 0.62, z - 0.26, 0.65, 0.43, 0.11, col);
@@ -56,7 +56,7 @@ function kitchen(m, x, z) {
   m.box(x, 0.75, z + 0.48, 1.88, 0.13, 1.12, "#d7b47f");
   m.oval(x, 0.9, z + 0.49, 0.24, 0.18, "#a16e55");
 }
-function desk(m, x, z, school) {
+export function desk(m, x, z, school) {
   const w = school ? 1.08 : 1.61,
     top = 0.91;
   for (const side of [-1, 1]) m.box(x + side * (w / 2 - 0.13), 0.14, z, 0.12, top - 0.14, 0.67, "#847b69");
@@ -92,7 +92,7 @@ function windowPane(m, x, z) {
   m.box(x, 1.085, z + 0.047, 1.36, 0.7, 0.045, "#91b6b2");
   m.box(x, 1.09, z + 0.073, 0.07, 0.7, 0.04, "#e8d9b8");
 }
-export function interiorMesh(place, index) {
+export function interiorMesh(place, index, embedded = false) {
   const m = cityMesh(),
     rooms = place.plan.floors[index],
     house = place.kind === "house",
@@ -136,16 +136,16 @@ export function interiorMesh(place, index) {
       for (let j = 1; j < 8; j++) m.ground(x, far + (rd * j) / 8, rw - 0.13, 0.019, 0.143, "#caa981");
     }
     // Tall back walls and low cut walls leave the furniture in view.
-    if (!row) {
+    if (!row && !embedded) {
       m.box(x, 0.14, far, rw, 1.96, 0.13, house ? "#e5c7a5" : "#d6ceae");
       windowPane(m, x - 0.56, far + 0.085);
     }
-    m.box(outerLeft, 0.14, z, 0.13, col === 0 ? 0.4 : 0.63, rd, "#e4d8bd");
-    if (col === cols - 1) m.box(outerRight, 0.14, z, 0.14, 1.03, rd, "#dccbad");
+    if (!embedded || col > 0) m.box(outerLeft, 0.14, z, 0.13, col === 0 ? 0.4 : 0.63, rd, "#e4d8bd");
+    if (!embedded && col === cols - 1) m.box(outerRight, 0.14, z, 0.14, 1.03, rd, "#dccbad");
     const doorZ = row ? far : near;
     for (const side of [-1, 1])
       m.box(x + side * (rw / 4 + 0.29), 0.14, doorZ, rw / 2 - 0.61, 0.43, 0.15, "#e4d8be");
-    if (row) m.box(x, 0.14, near, rw, 0.32, 0.14, "#e4d8be");
+    if (row && !embedded) m.box(x, 0.14, near, rw, 0.32, 0.14, "#e4d8be");
     if (room.type === "bedroom") {
       rug(m, x + 0.77, z + 0.38, 2.07, 2.52, textiles[(index + i + 2) % textiles.length]);
       bed(m, x - 0.59, z - 0.24, room.people.length > 1, textiles[(index + i) % textiles.length]);
@@ -184,33 +184,43 @@ export function interiorMesh(place, index) {
     chair(m, x - 1.06, z + 0.52, "#b79769");
     labels.push({ name: "Terrace", at: [x, 0.15, z + rd / 2 - 0.4] });
   }
-  for (const seat of seats) {
-    const { p, x, z, seated } = seat;
-    m.tag(p.id);
-    const hardware = robotHardware(p.id),
-      enamel = robotEnamel(hardware);
-    const scale = seat.child ? 0.83 : 1,
-      hip = seated ? 0.71 : 0.46 * scale,
-      width = hardware.chassis === "armoured" ? 0.52 : 0.44;
-    for (const side of [-1, 1]) {
-      m.box(x + side * 0.14 * scale, 0.15, z + 0.06, 0.17 * scale, hip - 0.12, 0.21 * scale, "#677977");
-      m.box(x + side * 0.14 * scale, 0.14, z + 0.13, 0.21 * scale, 0.14, 0.31 * scale, enamel);
-      m.box(
-        x + side * (width / 2 + 0.04) * scale,
-        hip + 0.21 * scale,
-        z + 0.07,
-        0.15 * scale,
-        0.24 * scale,
-        seated ? 0.45 : 0.2,
-        enamel,
-      );
-    }
-    m.box(x, hip, z, width * scale, 0.43 * scale, 0.32 * scale, enamel);
-    m.box(x, hip + 0.11 * scale, z + 0.17 * scale, 0.27 * scale, 0.14 * scale, 0.04, "#536765");
-    const head = hip + 0.48 * scale;
-    m.box(x, head, z, 0.49 * scale, 0.37 * scale, 0.36 * scale, enamel);
-    m.box(x, head + 0.06 * scale, z + 0.185 * scale, 0.39 * scale, 0.22 * scale, 0.04, "#3f5656");
-    seat.at = [x, head + 0.35 * scale, z];
+  for (const seat of seats) furnishRobot(m, seat);
+  return {
+    mesh: m,
+    seats,
+    labels,
+    width: w,
+    depth: d,
+    bounds: [left - 0.5, right + 0.5, back - 0.5, d / 2 + 0.5],
+    height: 2.15,
+  };
+}
+
+export function furnishRobot(m, seat) {
+  const { p, x, z, seated } = seat;
+  m.tag(p.id);
+  const hardware = robotHardware(p.id),
+    enamel = robotEnamel(hardware);
+  const scale = seat.child ? 0.83 : 1,
+    hip = seated ? 0.71 : 0.46 * scale,
+    width = hardware.chassis === "armoured" ? 0.52 : 0.44;
+  for (const side of [-1, 1]) {
+    m.box(x + side * 0.14 * scale, 0.15, z + 0.06, 0.17 * scale, hip - 0.12, 0.21 * scale, "#677977");
+    m.box(x + side * 0.14 * scale, 0.14, z + 0.13, 0.21 * scale, 0.14, 0.31 * scale, enamel);
+    m.box(
+      x + side * (width / 2 + 0.04) * scale,
+      hip + 0.21 * scale,
+      z + 0.07,
+      0.15 * scale,
+      0.24 * scale,
+      seated ? 0.45 : 0.2,
+      enamel,
+    );
   }
-  return { mesh: m, seats, labels, bounds: [left - 0.5, right + 0.5, back - 0.5, d / 2 + 0.5], height: 2.15 };
+  m.box(x, hip, z, width * scale, 0.43 * scale, 0.32 * scale, enamel);
+  m.box(x, hip + 0.11 * scale, z + 0.17 * scale, 0.27 * scale, 0.14 * scale, 0.04, "#536765");
+  const head = hip + 0.48 * scale;
+  m.box(x, head, z, 0.49 * scale, 0.37 * scale, 0.36 * scale, enamel);
+  m.box(x, head + 0.06 * scale, z + 0.185 * scale, 0.39 * scale, 0.22 * scale, 0.04, "#3f5656");
+  seat.at = [x, head + 0.35 * scale, z];
 }
