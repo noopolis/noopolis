@@ -16,9 +16,14 @@ export const projectKinds = {
 export const kindOfProject = (s) => s.projectType || "society";
 export const projectRoot = (s) => s.teams.find((t) => t.id === s.rootGroupId) || s;
 
-export const societyPresets = [evianReplay(), canalWard(), ...summitWorlds, europeanDistrict(), bulletinDesign(), demo()].map((s) =>
-  captureTemplate(s, s, "society-" + s.id),
-);
+export const societyPresets = [
+  evianReplay(),
+  canalWard(),
+  ...summitWorlds,
+  europeanDistrict(),
+  bulletinDesign(),
+  demo(),
+].map((s) => captureTemplate(s, s, "society-" + s.id));
 
 export function blankProject(name, type = "society", skin = "") {
   if (!Object.hasOwn(projectKinds, type)) throw Error("Choose a project type.");
@@ -29,7 +34,7 @@ export function blankProject(name, type = "society", skin = "") {
     project.teams.push(root);
     project.rootGroupId = root.id;
   }
-  if(skin) setSkin(project,project,skin);
+  if (skin) setSkin(project, project, skin);
   return project;
 }
 
@@ -55,6 +60,7 @@ export function projectFromTemplate(template, name = template.name) {
     ...emptySociety(name, root.description),
     projectType: type,
     rootGroupId: root.id,
+    ...(root.cityLandscape ? { cityLandscape: root.cityLandscape } : {}),
     teams,
     people,
     relations,
@@ -65,7 +71,7 @@ export function projectFromTemplate(template, name = template.name) {
 
 export function reusableProjects(data, exclude) {
   return data.societies
-    .filter((s) => s.id !== exclude && s.rootGroupId)
+    .filter((s) => s.id !== exclude)
     .map((s) => captureTemplate(s, projectRoot(s), "project:" + s.id));
 }
 

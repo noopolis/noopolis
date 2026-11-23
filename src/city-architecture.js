@@ -28,33 +28,34 @@ export function workplaceDetails(m, p, w, d, roofY) {
     fz = z + (front * d) / 2;
   switch (p.use) {
     case "hospital": {
-      m.box(x,roofY+.19,z,w-.24,.12,d-.25,"#a6bdaf");
-      m.oval(x,roofY+.32,z,1.44,1.44,"#e8ebd7",20);
-      for(const side of [-1,1]) m.ground(x+side*.39,z,.19,1.24,roofY+.33,"#487768");
-      m.ground(x,z,.77,.19,roofY+.34,"#487768");
-      m.box(x,1.84,fz+front*.12,.76,.23,.13,"#578b79");
-      m.box(x,1.59,fz+front*.13,.24,.74,.14,"#578b79");
+      m.box(x, roofY + 0.19, z, w - 0.24, 0.12, d - 0.25, "#a6bdaf");
+      m.oval(x, roofY + 0.32, z, 1.44, 1.44, "#e8ebd7", 20);
+      for (const side of [-1, 1]) m.ground(x + side * 0.39, z, 0.19, 1.24, roofY + 0.33, "#487768");
+      m.ground(x, z, 0.77, 0.19, roofY + 0.34, "#487768");
+      m.box(x, 1.84, fz + front * 0.12, 0.76, 0.23, 0.13, "#578b79");
+      m.box(x, 1.59, fz + front * 0.13, 0.24, 0.74, 0.14, "#578b79");
       break;
     }
     case "airport": {
-      const tower=x+w*.29;
-      m.box(tower,roofY+.17,z,.81,1.7,.85,"#d5c8ad");
-      m.box(tower,roofY+1.68,z,1.35,.55,1.31,"#6d959a");
-      m.box(tower,roofY+2.21,z,1.47,.15,1.43,"#e5ddc1");
-      m.box(tower,roofY+2.34,z,.065,.62,.065,"#647579");
-      m.box(x-.6,1.55,fz+front*.35,w*.68,.17,.95,"#86a9a6");
-      m.box(x-w*.2,1.6,fz+front*.79,1.05,.53,1.42,"#afc3c2");
-      m.box(x-w*.2,.59,fz+front*1.28,.24,1.03,.3,"#6e8387");
+      const tower = x + w * 0.29;
+      m.box(tower, roofY + 0.17, z, 0.81, 1.7, 0.85, "#d5c8ad");
+      m.box(tower, roofY + 1.68, z, 1.35, 0.55, 1.31, "#6d959a");
+      m.box(tower, roofY + 2.21, z, 1.47, 0.15, 1.43, "#e5ddc1");
+      m.box(tower, roofY + 2.34, z, 0.065, 0.62, 0.065, "#647579");
+      m.box(x - 0.6, 1.55, fz + front * 0.35, w * 0.68, 0.17, 0.95, "#86a9a6");
+      m.box(x - w * 0.2, 1.6, fz + front * 0.79, 1.05, 0.53, 1.42, "#afc3c2");
+      m.box(x - w * 0.2, 0.59, fz + front * 1.28, 0.24, 1.03, 0.3, "#6e8387");
       break;
     }
     case "summit": {
-      m.box(x,roofY+.18,z,w+.32,.26,d+.31,"#cfbd96");
-      for (const dx of [-1.8,-.65,.65,1.8]) m.box(x+dx,.43,fz+front*.56,.22,1.54,.24,"#eee0bd");
-      m.roof(x,1.96,fz+front*.42,4.45,.58,1.32,"#aa9878","#e7d5ad");
-      for(const [i,color] of ["#568b84","#c69663","#8294ac","#ac7e7a"].entries()){
-        const xx=x+(i-1.5)*.9;
-        m.box(xx,.33,fz+front*.82,.07,2.35,.07,"#87958a");
-        m.box(xx+.22,2.17,fz+front*.82,.43,.45,.055,color);
+      m.box(x, roofY + 0.18, z, w + 0.32, 0.26, d + 0.31, "#cfbd96");
+      for (const dx of [-1.8, -0.65, 0.65, 1.8])
+        m.box(x + dx, 0.43, fz + front * 0.56, 0.22, 1.54, 0.24, "#eee0bd");
+      m.roof(x, 1.96, fz + front * 0.42, 4.45, 0.58, 1.32, "#aa9878", "#e7d5ad");
+      for (const [i, color] of ["#568b84", "#c69663", "#8294ac", "#ac7e7a"].entries()) {
+        const xx = x + (i - 1.5) * 0.9;
+        m.box(xx, 0.33, fz + front * 0.82, 0.07, 2.35, 0.07, "#87958a");
+        m.box(xx + 0.22, 2.17, fz + front * 0.82, 0.43, 0.45, 0.055, color);
       }
       break;
     }

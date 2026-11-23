@@ -11,7 +11,7 @@ import { btn, count, avatar, groupIcon, handles } from "./elements.js";
 import { bindPresetPanel } from "./preset-panel.js";
 import { inspector, peopleDirectory } from "./panels.js";
 import { absolute } from "./layout.js";
-import { sceneKind, sceneNames } from "./scene-kind.js";
+import { focusSkin, sceneNames } from "./scene-kind.js";
 
 const navItems = [
   ["home", "home", "Home"],
@@ -53,11 +53,11 @@ export function workspace(data, s, u, scene) {
     ${shelf ? componentPalette(data, s, u) : inspect ? inspector(s, data, u) : ""}</div>`;
 }
 function mapPanel(s, u, scene) {
-  const f = entity(s, u.focus) || s;
+  const f = entity(s, u.focus) || s, skin=focusSkin(s, u.focus);
   const one = u.view === "map", parent = entity(s, f.parentId) || s;
   return `<section class="map-panel"><header class="map-title"><div><div class="title-line"><h1 class="canvas-heading">${u.focus !== s.id && one ? e(f.name) : projectKinds[kindOfProject(s)].name + " canvas"}</h1>${u.focus !== s.id && one ? btn("up", "Back to " + parent.name, "undo", "", "", true) : ""}</div>
     <p>${count(s.people.length, "person", "people")} <i></i> ${count(s.teams.length, "group")} <i></i> ${count(s.relations.length, "relationship")}</p></div>
-    <div class="view-picker" aria-label="Canvas view">${sceneKind(s)!=="hierarchy" ? viewTab(u, "3d", sceneNames[sceneKind(s)], "cube") + viewTab(u, "map", "Canvas", "nodes") : viewTab(u, "map", "Canvas", "nodes") + viewTab(u, "3d", "3D", "cube")}</div></header>
+    <div class="view-picker" aria-label="Canvas view">${skin!=="hierarchy" ? viewTab(u, "3d", sceneNames[skin], "cube") + viewTab(u, "map", "Canvas", "nodes") : viewTab(u, "map", "Canvas", "nodes") + viewTab(u, "3d", "3D", "cube")}</div></header>
     <div class="map-stage"><div class="stage-tools">${one ? btn("tool", "Select and move nodes", "pointer", u.tool === "select" ? "on" : "", "select", true) + btn("tool", "Pan canvas", "hand", u.tool === "pan" ? "on" : "", "pan", true) + "<i></i>" : ""}${btn("fit", "Fit view", "fit", "", "", true)}</div>
     <div class="add-wrap">${btn("shelf", "Add node", "plus", "button coral-action")}</div>
     ${one ? mapContent(s, u, scene) : orbitView()}

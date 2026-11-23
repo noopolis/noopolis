@@ -3,7 +3,7 @@ import { descendants } from "./model.js";
 import { captureTemplate, placeTemplate } from "./templates.js";
 import { presetParent } from "./presets.js";
 import { sceneUrl } from "./routes.js";
-import { sceneKind } from "./scene-kind.js";
+import { sceneKind, sceneBranch, sceneHash } from "./scene-kind.js";
 import { cityLayout } from "./city-layout.js";
 import { modal, confirmChange } from "./forms.js";
 
@@ -48,10 +48,11 @@ export function libraryAction(name, id, { data, s, n, ui, persist, toast, render
       const preset = projectTemplates(data, s.id).find((a) => a.id === id);
       const parent = options.drop ? options.parent : presetParent(s, ui);
       const root = placeTemplate(s, preset, parent, options.point);
-      const scene = sceneKind(s),
+      const branch = sceneBranch(s, ui.focus);
+      const scene = sceneKind(branch),
         spatial = ui.page === "map" && ui.view === "3d" && scene !== "hierarchy";
-      const place = scene === "city" && !cityLayout(s).places.has(root) ? parent || s.id : root;
-      if (spatial) history.replaceState(null, "", sceneUrl(place === s.id ? null : place, scene));
+      const place = scene === "city" && !cityLayout(branch).places.has(root) ? parent || s.id : root;
+      if (spatial) history.replaceState(null, "", sceneUrl(place === s.id ? null : place, sceneHash(s, place)));
       if (ui.focus !== s.id && !descendants(s, ui.focus).has(root)) ui.focus = parent || s.id;
       Object.assign(ui, {
         shelf: false,

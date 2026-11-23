@@ -93,3 +93,11 @@
   .building-toolbar .city-locator select { width: 76px; }
   .building-pane .building-room { font-size: 9px; padding: 3px 5px; }
 }
+
+.title-line .skin-back { flex:none; max-width:26ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:4px 7px; border:1px solid #495152; border-radius:5px; background:transparent; color:#c2ccbd; font:500 12px var(--sans,sans-serif); }
+@container orbit-stage (max-width:620px) { .title-line .skin-back { max-width:15ch; } }
+
+.summit-floor { pointer-events:auto; display:inline-flex; align-items:center; padding:3px 8px; border:1px solid #83a698; background:#203c37f2; border-radius:4px; color:#eff4db; font:650 11px var(--sans,sans-serif); letter-spacing:.025em; }
+.summit-floor:hover,.summit-floor:focus-visible { outline:2px solid #d8eab3; }
+.building-pane .building-room.short-delegation { padding:2px 4px; font-size:10px; line-height:1.15; }
+.building-room.short-delegation::before { display:none; }

@@ -2,9 +2,13 @@ import { documentPage } from "./routes.js";
 import { STORAGE } from "./model.js";
 import { homeOrbit, isometric, projectCamera } from "./orbit-camera.js";
 import { cityLayout } from "./city-layout.js";
-import { sceneKind } from "./scene-kind.js";
+import { focusSkin, skinCatalog } from "./scene-kind.js";
 export const page = documentPage(new URL(location.href), document.body.dataset.page);
-export const canvasViews = { "#2d": "map", "#3d": "3d", "#city": "3d", "#building": "3d", "#summit": "3d" };
+export const canvasViews = {
+  "#2d": "map",
+  "#3d": "3d",
+  ...Object.fromEntries(skinCatalog.map((skin) => ["#" + skin.id, "3d"])),
+};
 const prefix = "noopolis.view.v2.";
 const fields = [
   "focus",
@@ -26,6 +30,8 @@ const fields = [
   "cityAnchor",
   "buildingFloor",
   "buildingRoom",
+  "summitCamera",
+  "mountedSkin",
   "cityVersion",
   "cityPlan",
   "cityPreviousTool",
@@ -54,7 +60,10 @@ export function newState(s) {
   if (page === "home" || !s) {
     return { page, societyId: s?.id, start: "welcome", starterType: "society", navOpen: false, dirty: false };
   }
-  const scene = sceneKind(s),
+  const stored = read(prefix + s.id);
+  const address = new URL(location.href).searchParams.get("place");
+  const focus = address || stored?.focus,
+    scene = focusSkin(s, focus),
     spatial = scene !== "hierarchy";
   const home = scene === "city" ? { yaw: -0.65, tilt: 0.64 } : spatial ? isometric : projectCamera(s);
   const state = {
@@ -79,6 +88,8 @@ export function newState(s) {
     cityAnchor: null,
     buildingFloor: null,
     buildingRoom: null,
+    mountedSkin: null,
+    summitCamera: null,
     cityPlan: false,
     cityPreviousTool: null,
     camera: { x: 0, y: 0 },
@@ -90,7 +101,6 @@ export function newState(s) {
     presetParent: null,
     reveal: null,
   };
-  const stored = read(prefix + s.id);
   if (stored) for (const k of fields) if (Object.hasOwn(stored, k)) state[k] = stored[k];
   if (spatial && stored && stored.cityVersion !== 2) {
     state.cityVersion = 2;
@@ -120,7 +130,7 @@ export function newState(s) {
   if (stored && stored.canvasLayout !== 2) Object.assign(state, { canvasLayout: 2, autoFit: true });
   const openPalette = page === "map" && new URL(location.href).searchParams.get("add") === "1";
   const view = page === "map" && canvasViews[location.hash];
-  const place = spatial && view === "3d" && new URL(location.href).searchParams.get("place");
+  const place = view === "3d" && new URL(location.href).searchParams.get("place");
   const linkedPlace = place && (place === s.id || s.teams.some((t) => t.id === place)) && place !== state.focus;
   return {
     ...state,

@@ -17,7 +17,7 @@ void main(){ gl_FragColor=vec4(ink,1.0); }`;
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-export function cityCamera(bounds, height, u, w, h, plan = false, pivot) {
+export function cityCamera(bounds, height, u, w, h, plan = false, pivot, frame) {
   const [l, r, b, t] = bounds;
   const yaw = plan ? 0 : u.yaw,
     tilt = plan ? Math.PI / 2 : Math.max(0.14, u.tilt);
@@ -33,8 +33,8 @@ export function cityCamera(bounds, height, u, w, h, plan = false, pivot) {
     : u.orthographic
       ? axes(isometric.yaw, isometric.tilt)
       : axes(-0.65, 0.64);
-  const points = [];
-  for (const x of [l, r]) for (const z of [b, t]) for (const y of [0, height]) points.push([x, y, z]);
+  const points = frame || [];
+  if(!frame) for (const x of [l, r]) for (const z of [b, t]) for (const y of [0, height]) points.push([x, y, z]);
   const span = (axis) =>
     Math.max(...points.map((p) => dot(p, axis))) - Math.min(...points.map((p) => dot(p, axis)));
   const fit = Math.min(

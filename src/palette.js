@@ -5,6 +5,7 @@ import { pageUrl } from "./routes.js";
 import { btn, count } from "./elements.js";
 import { icon, esc as e } from "./visuals.js";
 import { societyPreview } from "./society-preview.js";
+import { skinCatalog } from "./scene-kind.js";
 
 function entry(action, id, name, detail, symbol, drag, search = "", society) {
   const payload = drag ? ` draggable="true" data-${drag}="${e(drag === "new" ? action : id)}"` : "";
@@ -20,7 +21,15 @@ export function componentPalette(data, s, u) {
     Nodes: [
       entry("new-person", target, "Agent", "Profile, prompts and runtime", "person", "new", "person actor"),
       entry("new-team", target, "Group", "Team, organization, household or circle", "layers", "new"),
-      entry("new-relation", "", "Relationship", "A directed tie between two members", "relation", "", "connection"),
+      entry(
+        "new-relation",
+        "",
+        "Relationship",
+        "A directed tie between two members",
+        "relation",
+        "",
+        "connection",
+      ),
     ],
     Societies: [],
     Organizations: [],
@@ -30,6 +39,9 @@ export function componentPalette(data, s, u) {
     "Saved presets": [],
     Infrastructure: [],
     Profiles: [],
+    "Visual skins": skinCatalog.map((skin) =>
+      entry("apply-skin", skin.id, skin.name, skin.description, skin.icon, "skin-item"),
+    ),
   };
   const titles = { society: "Societies", organization: "Organizations", team: "Teams" };
   for (const p of projectTemplates(data, s.id)) {
@@ -39,7 +51,9 @@ export function componentPalette(data, s, u) {
       ? "My projects"
       : data.favourites.some((f) => f.id === p.id)
         ? "Saved presets"
-        : family ? "Families" : titles[type];
+        : family
+          ? "Families"
+          : titles[type];
     const detail = (family ? "Household" : projectKinds[type].name) + " · " + count(p.people.length, "agent");
     sections[section].push(
       entry(
@@ -75,7 +89,9 @@ export function componentPalette(data, s, u) {
       <select id="component-category" aria-label="Component category"><option>All components</option>${filled.map(([k]) => `<option>${e(k)}</option>`).join("")}</select></div>
     <div class="palette-results">${filled.map(([k, items]) => `<section data-section="${e(k)}"><h3>${e(k)}</h3>${items.join("")}</section>`).join("")}
       <p class="no-matches" hidden>No matching components.</p></div>
-    <footer class="palette-footer"><label>Add groups inside<select id="preset-parent">${destinations(s)
+    <footer class="palette-footer"><label><span data-palette-target>Add groups inside</span><select id="preset-parent">${destinations(
+      s,
+    )
       .filter(([id]) => !s.rootGroupId || id !== s.id)
       .map(([id, name]) => `<option value="${e(id)}" ${id === target ? "selected" : ""}>${e(name)}</option>`)
       .join("")}</select></label>
@@ -87,6 +103,8 @@ export function bindPalette(app, u) {
     const search = app.querySelector("#component-search"),
       category = app.querySelector("#component-category");
     if (!search || !category) return;
+    app.querySelector("[data-palette-target]").textContent =
+      category.value === "Visual skins" ? "Apply skin to" : "Add groups inside";
     const query = search.value.trim().toLowerCase();
     let hits = 0;
     for (const section of app.querySelectorAll("[data-section]")) {
