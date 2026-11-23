@@ -28,6 +28,7 @@ test(
     const folder = await mkdtemp(path.join(tmpdir(), "noopolis-canvas-"));
     t.after(() => rm(folder, { recursive: true, force: true }));
     const s = projectFromTemplate(presets.find((p) => p.id === "preset-ward-assembly"));
+    s.sceneRenderer = "hierarchy";
     await writeFile(path.join(folder, "noopolis.json"), JSON.stringify({ format: FORMAT, society: s }));
     const { server, url } = await startNoopolis({ folder });
     const { chromium } = await import(driver);

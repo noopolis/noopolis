@@ -9,7 +9,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { orbit as networkOrbit } from "../src/orbit.js";
+import { mountBuilding as standardBuilding } from "../src/building-view.js";
 import { bindOrbitInput } from "../src/orbit-input.js";
 import { projectCamera } from "../src/orbit-camera.js";
 import { drawRobotAvatars } from "../src/robot-avatars.js";
@@ -87,7 +87,7 @@ function aim(camera, u, room, plan, w, h) {
   camera.updateMatrixWorld();
 }
 
-export function orbit(canvas, s, u, inspect) {
+export function mountBuilding(canvas, s, u, inspect, actions) {
   const rooms = ["news-desk", "field-reporting"].map((id) =>
     s.teams.find((t) => t.id === id && t.parentId === s.rootGroupId),
   );
@@ -96,12 +96,12 @@ export function orbit(canvas, s, u, inspect) {
     s.teams.length !== 3 ||
     rooms.some((room, i) => s.people.filter((p) => p.teamIds.includes(room.id)).length > (i ? 3 : 2))
   )
-    return networkOrbit(canvas, s, u, inspect);
+    return standardBuilding(canvas, s, u, inspect, actions);
   let renderer;
   try {
     renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch {
-    return networkOrbit(canvas, s, u, inspect);
+    return standardBuilding(canvas, s, u, inspect, actions);
   }
   const space = canvas.parentElement,
     pane = space.parentElement,
@@ -273,7 +273,7 @@ export function orbit(canvas, s, u, inspect) {
   }
   if (plan) u.orbitTool = "pan";
   // This camera's azimuth is the negative of the saved yaw.
-  bindOrbitInput(space, u, tools, { draw, open, zoom, up, fit, yawSign: -1 }, signal);
+  bindOrbitInput(space, u, tools, { draw, open, zoom, up, fit }, signal);
   space.addEventListener(
     "click",
     (e) => {

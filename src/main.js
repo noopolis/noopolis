@@ -10,9 +10,8 @@ import { buildCanvasScene } from "./layout.js";
 import { mountCanvas } from "./canvas.js";
 import { drawRobotAvatars } from "./robot-avatars.js";
 import { drawIcons } from "./visuals.js";
-import { orbit } from "./orbit.js";
-import { hasCity } from "./city-layout.js";
-import { mountCity } from "./city-view.js";
+import { sceneHash, sceneKind } from "./scene-kind.js";
+import { sceneViews } from "./scene-views.js";
 import { fileAction } from "./workspace-files.js";
 import { bindWelcome, chooseWardPreset, filterProjects, showStarter } from "./home.js";
 import { openReplay } from "./replay-panel.js";
@@ -105,7 +104,7 @@ function render() {
     drop: (type, parent, position) => action(type, parent, { position }).catch((e) => toast(e.message)),
   };
   graph = view ? mountCanvas(view, s, scene, ui, canvasActions)
-    : c ? (hasCity(s) ? mountCity(c, s, ui, select, canvasActions) : orbit(c, s, ui, select)) : null;
+    : c ? sceneViews[sceneKind(s)](c, s, ui, select, canvasActions) : null;
   redraw = graph?.draw || (() => {});
   const panel = app.querySelector(".map-stage");
   if (panel) {
@@ -239,7 +238,7 @@ async function action(name, id, options = {}) {
       ui.shelf = name === "group-palette" || !ui.shelf;
       ui.presetParent = name === "group-palette" ? id : ui.focus;
       ui.assetTarget = options.assetTarget;
-      if (ui.shelf && ui.view !== "map" && !hasCity(s)) {
+      if (ui.shelf && ui.view !== "map" && sceneKind(s) === "hierarchy") {
         ui.view = "map";
         ui.autoFit = true;
       }
@@ -296,7 +295,7 @@ async function action(name, id, options = {}) {
       ui.view = id;
       {
         const url = new URL(location.href);
-        url.hash = id === "3d" ? (hasCity(s) ? "city" : "3d") : "2d";
+        url.hash = id === "3d" ? sceneHash(s) : "2d";
         url.searchParams.delete("place");
         history.replaceState(null, "", url);
       }

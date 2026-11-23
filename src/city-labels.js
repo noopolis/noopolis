@@ -1,14 +1,15 @@
+import { placeLabel } from "./scene-labels.js";
 import { avatar } from "./elements.js";
 import { drawRobotAvatars } from "./robot-avatars.js";
 import { drawIcons, esc, icon } from "./visuals.js";
 
 export const citySymbols = { house: "home", school: "book", office: "org" };
-export function cityLabels(layer, s, u, city, inside, whole, sectionPlaces) {
+export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
   const places = [...city.places.values()],
     symbols = citySymbols;
   let labels = [],
     mode = "";
-  function setLabels(nextMode) {
+  function setLabels(nextMode, inside) {
     mode = nextMode;
     labels = [];
     const add = (id, at, style, title, content, type, priority = 0) =>
@@ -25,8 +26,9 @@ export function cityLabels(layer, s, u, city, inside, whole, sectionPlaces) {
           seat.p.id === u.selected ? 5 : 3,
         );
       inside.labels.forEach((r) => add(null, r.at, "city-room", "", esc(r.name), "room", 1));
-    } else {
-      if (whole && city.districts.size > 1)
+    }
+    {
+      if (!inside && whole && city.districts.size > 1)
         for (const d of city.districts.values()) {
           if (d.id === s.id) continue;
           const [l, r, b, t] = d.bounds;
@@ -42,8 +44,9 @@ export function cityLabels(layer, s, u, city, inside, whole, sectionPlaces) {
         }
       const sites = whole ? places : sectionPlaces;
       for (const p of sites) {
+        if (p.id === inside?.id) continue;
         const style = "city-building " + p.kind,
-          priority = p.kind === "house" ? 2 : 3;
+          priority = inside ? 0 : p.kind === "house" ? 2 : 3;
         add(
           p.id,
           p.anchor,
@@ -76,13 +79,13 @@ export function cityLabels(layer, s, u, city, inside, whole, sectionPlaces) {
     drawIcons(layer);
     drawRobotAvatars(layer);
   }
-  function positionLabels(camera, w, h) {
+  function positionLabels(camera, w, h, inside) {
     const nextMode = inside
-      ? "inside"
+      ? "inside:" + inside.id + "/" + inside.index
       : whole && city.districts.size > 1 && u.zoom < 1.32
         ? "districts"
         : "places";
-    if (mode !== nextMode) setLabels(nextMode);
+    if (mode !== nextMode) setLabels(nextMode, inside);
     const accepted = [];
     const at = labels.map((n) => ({ ...n, ...camera.project(n.at) }));
     const distance = (n) => Math.hypot(n.x - w / 2, n.y - h / 2);
@@ -95,22 +98,11 @@ export function cityLabels(layer, s, u, city, inside, whole, sectionPlaces) {
         el.hidden = true;
         continue;
       }
-      el.hidden = false;
-      if (n.type === "person")
-        el.style.setProperty("--face-size", Math.min(38, Math.max(17, camera.scale * 0.9)) + "px");
-      const bw = el.offsetWidth,
-        bh = el.offsetHeight;
-      const x = Math.min(w - bw - 2, Math.max(2, n.x - bw / 2)),
-        y = Math.max(1, Math.min(h - bh - 1, n.y - (n.type === "room" ? 0 : bh * 0.82)));
-      if (accepted.some((v) => x < v.x + v.w + 4 && x + bw > v.x - 4 && y < v.y + v.h + 2 && y + bh > v.y - 2)) {
-        if (n.type !== "person") {
-          el.hidden = true;
-          continue;
-        }
-        el.classList.add("compact"); // The same resident remains selectable through the directory and the actual desk.
-      } else el.classList.remove("compact");
-      el.style.transform = "translate(" + x + "px," + y + "px)";
-      accepted.push({ x, y, w: bw, h: bh });
+      placeLabel(el, n, camera, accepted, {
+        person: n.type === "person",
+        anchor: n.type === "room" ? 0 : 0.82,
+        faceSize: Math.min(38, Math.max(17, camera.scale * (inside?.sy || 1) * 0.9)),
+      });
     }
   }
   return positionLabels;

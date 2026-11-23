@@ -51,6 +51,7 @@ export function buildingLayout(s) {
         floor = [];
         floors.push(floor);
       }
+      const office = parts > 1 ? (summit && isDelegation(group) ? "Room " : "Office ") + (part + 1) : "";
       const room = {
         groupId: group.id,
         key: group.id + "/" + (part + 1),
@@ -58,8 +59,8 @@ export function buildingLayout(s) {
         color: group.color,
         parents: paths.get(group.id),
         delegation: summit && isDelegation(group),
-        title: group.name + (parts > 1 ? " · " + (part + 1) : ""),
-        part,
+        title: group.name + (office ? " · " + office : ""),
+        office,
         floor: floors.length - 1,
         people: people.slice(part * 8, (part + 1) * 8),
       };

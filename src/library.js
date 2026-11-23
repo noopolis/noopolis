@@ -2,8 +2,9 @@ import { projectTemplates } from "./projects.js";
 import { descendants } from "./model.js";
 import { captureTemplate, placeTemplate } from "./templates.js";
 import { presetParent } from "./presets.js";
-import { cityUrl } from "./routes.js";
-import { cityLayout, hasCity } from "./city-layout.js";
+import { sceneUrl } from "./routes.js";
+import { sceneKind } from "./scene-kind.js";
+import { cityLayout } from "./city-layout.js";
 import { modal, confirmChange } from "./forms.js";
 
 export function libraryAction(name, id, { data, s, n, ui, persist, toast, render, navigate }, options = {}) {
@@ -47,14 +48,25 @@ export function libraryAction(name, id, { data, s, n, ui, persist, toast, render
       const preset = projectTemplates(data, s.id).find((a) => a.id === id);
       const parent = options.drop ? options.parent : presetParent(s, ui);
       const root = placeTemplate(s, preset, parent, options.point);
-      const city = ui.page === "map" && ui.view === "3d" && hasCity(s);
-      const place = city && (cityLayout(s).places.has(root) ? root : parent || s.id);
-      if (city) history.replaceState(null, "", cityUrl(place === s.id ? null : place));
+      const scene = sceneKind(s),
+        spatial = ui.page === "map" && ui.view === "3d" && scene !== "hierarchy";
+      const place = scene === "city" && !cityLayout(s).places.has(root) ? parent || s.id : root;
+      if (spatial) history.replaceState(null, "", sceneUrl(place === s.id ? null : place, scene));
       if (ui.focus !== s.id && !descendants(s, ui.focus).has(root)) ui.focus = parent || s.id;
       Object.assign(ui, {
         shelf: false,
-        view: city ? "3d" : "map",
-        ...(city ? { focus: place, zoom: 1, cityFloor: 0, orbitPan: { x: 0, y: 0 } } : {}),
+        view: spatial ? "3d" : "map",
+        ...(spatial
+          ? {
+              focus: place,
+              zoom: 1,
+              cityFloor: 0,
+              cityScope: null,
+              buildingFloor: null,
+              buildingRoom: null,
+              orbitPan: { x: 0, y: 0 },
+            }
+          : {}),
         selected: root,
         tab: "about",
         inspectorOpen: true,

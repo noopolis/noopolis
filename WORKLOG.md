@@ -2,6 +2,28 @@
 
 ## Status
 
+Organizations open as one isometric cutaway building. The saved teams supply
+its rooms and the roster supplies its occupants. An agent with several
+memberships gets one desk in their most specific team. The
+[200-person assembly](http://127.0.0.1:59512/canvas.html?place=ward-assembly#building)
+has five floors, one per panel, with five eight-seat offices on each.
+The floor menu exposes a level and Find a room opens its team and members.
+
+The [G7 summit hall](http://127.0.0.1:63488/canvas.html?place=g7-world#summit)
+has a plenary and eight delegation rooms. Both EU representatives share
+their room. G20 has 21 delegation rooms across three floors. The Évian
+replay also has offices for the newsroom and each country's policy commission.
+The room directory includes their parent groups.
+
+Zoom opens a [Canal Ward house](http://127.0.0.1:55567/canvas.html?place=home-anvil#city)
+on its own lot. The roof and walls facing the viewer recede with zoom.
+The same street, buildings and camera stay in view. Scrolling back restores
+the exterior. Horizontal orbit follows the drag. Command temporarily pans.
+
+Codex verified all 200 seats, the G7, G20 and Évian presets, both drag
+axes, continuous wheel zoom, saved views and the offline phone build.
+All 79 builder tests and both newsroom study tests passed in the local build.
+
 Residential societies now open in City. The [Canal Ward city](http://127.0.0.1:55567/canvas.html?place=canal-ward#city)
 shows 50 houses, five schools and five workplaces across five districts.
 The market, press, depot, library and workshop have distinct buildings.
@@ -326,9 +348,6 @@ selected character, with prepared packets held in the current browser session.
 The editor exports public Spawnfile sources and saves local folder revisions.
 
 ## Next steps
-
-The operator is choosing whether other organizations should use the newsroom's
-building treatment. The two-room floor layout is a proposal for that decision.
 
 The operator is deciding whether to raise Spawnfile's single-organization
 limit and whether to add a reusable G20 forum alongside the G20 world.

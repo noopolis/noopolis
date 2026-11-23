@@ -55,6 +55,7 @@
 .city-resident .avatar { display: block; width: var(--face-size); height: var(--face-size); background: #526662; border: 1px solid #cbd6bc; border-radius: 30%; box-shadow: 0 2px 4px #29383260; }
 .city-resident .portrait { display: block; width: 100%; height: 100%; border-radius: inherit; }
 .city-resident b { padding: 2px 4px; border-radius: 3px; font-size: 10px; font-weight: 600; background: #304540ea; }
+.city-resident.compact b { position: absolute; top: 100%; pointer-events: none; }
 .city-resident.compact:not(:focus):not(:hover) b { visibility: hidden; }
 .city-resident.chosen .avatar { outline: 2px solid #d9efa4; outline-offset: 1px; }
 .city-tip { position: absolute; z-index: 4; pointer-events: none; background: #1d302df5; border: 1px solid #a2b59e; border-radius: 5px; padding: 5px 8px; color: #f2f1de; font-size: 11px; }
@@ -76,4 +77,19 @@
 }
 @container orbit-stage (max-width: 375px) {
   .city-toolbar .city-locator select { width: 83px; }
+}
+
+.building-pane .building-room, .building-pane .building-plenary {
+  display: flex; gap: 5px; align-items: center; max-width: min(190px, 39%);
+  padding: 4px 7px; border-radius: 4px; font: 600 11px var(--sans, sans-serif);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.building-room { background: #fbf3e3f0; border: 1px solid #9d9c86; color: #384941; box-shadow: 0 2px 5px #2e46352b; }
+.building-room::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--room-color); }
+.building-room:hover, .building-room:focus-visible { outline: 2px solid #91bf91; outline-offset: 1px; }
+.building-plenary { color: #fff4d4; background: #495954e8; pointer-events: none; }
+@container orbit-stage (max-width: 420px) {
+  .building-toolbar > select { max-width: 85px; }
+  .building-toolbar .city-locator select { width: 76px; }
+  .building-pane .building-room { font-size: 9px; padding: 3px 5px; }
 }

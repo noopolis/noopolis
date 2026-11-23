@@ -25,9 +25,9 @@ export function bulletinUrl() {
   return url.href;
 }
 
-export function cityUrl(place) {
+export function sceneUrl(place, scene = "city") {
   const url = new URL(location.href);
-  url.hash = "city";
+  url.hash = scene;
   if (place) url.searchParams.set("place", place);
   else url.searchParams.delete("place");
   return url.href;
