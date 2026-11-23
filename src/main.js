@@ -10,8 +10,8 @@ import { buildCanvasScene } from "./layout.js";
 import { mountCanvas } from "./canvas.js";
 import { drawRobotAvatars } from "./robot-avatars.js";
 import { drawIcons } from "./visuals.js";
-import { sceneHash, sceneKind } from "./scene-kind.js";
-import { sceneViews } from "./scene-views.js";
+import { sceneHash, focusSkin, chosenSkin } from "./scene-kind.js";
+import { mountScene } from "./scene-views.js";
 import { fileAction } from "./workspace-files.js";
 import { bindWelcome, chooseWardPreset, filterProjects, showStarter } from "./home.js";
 import { openReplay } from "./replay-panel.js";
@@ -56,9 +56,9 @@ function reset(s) {
   if (s) prepareExample(s);
   Object.assign(ui, newState(s));
 }
-function navigate(next) {
+function navigate(next, view) {
   saveView(ui);
-  location.assign(pageUrl(next));
+  location.assign(pageUrl(next) + (view ? "#" + view : ""));
 }
 function render() {
   const s = society();
@@ -97,6 +97,7 @@ function render() {
   const canvasActions = {
     persist,
     toast,
+    dropSkin: (id, target) => action("apply-skin", id, { target }).catch((e) => toast(e.message)),
     dropAsset: (id, target) => action("assign-asset", id, { target }).catch((e) => toast(e.message)),
     dropPreset: (id, parent, point) =>
       action("use-template", id, { drop: true, parent, point }).catch((e) => toast(e.message)),
@@ -104,7 +105,7 @@ function render() {
     drop: (type, parent, position) => action(type, parent, { position }).catch((e) => toast(e.message)),
   };
   graph = view ? mountCanvas(view, s, scene, ui, canvasActions)
-    : c ? sceneViews[sceneKind(s)](c, s, ui, select, canvasActions) : null;
+    : c ? mountScene(c, s, ui, select, canvasActions) : null;
   redraw = graph?.draw || (() => {});
   const panel = app.querySelector(".map-stage");
   if (panel) {
@@ -161,13 +162,14 @@ function openNew(project) {
   data.active = project.id;
   reset(project);
   persist(fillFolder);
-  navigate("map");
+  navigate("map", chosenSkin(project) ? sceneHash(project) : "");
 }
-bindWelcome(app, ui, (name, type) => openNew(blankProject(name, type)));
+bindWelcome(app, ui, (name, type, skin) => openNew(blankProject(name, type, skin)));
 const edit = createEditing({ society, ui, persist, toast });
 async function action(name, id, options = {}) {
   const s = society(),
     n = s && entity(s, id);
+  if (name === "apply-skin") return edit(name, id, options.target);
   if (name === "choose-asset" && page === "map")
     return action("group-palette", n?.teamIds ? n.teamIds[0] || s.id : id, { assetTarget: id });
   if (["assign-asset", "choose-asset", "detach-asset", "create-asset", "configure-asset"].includes(name))
@@ -238,7 +240,7 @@ async function action(name, id, options = {}) {
       ui.shelf = name === "group-palette" || !ui.shelf;
       ui.presetParent = name === "group-palette" ? id : ui.focus;
       ui.assetTarget = options.assetTarget;
-      if (ui.shelf && ui.view !== "map" && sceneKind(s) === "hierarchy") {
+      if (ui.shelf && ui.view !== "map" && focusSkin(s, ui.focus) === "hierarchy") {
         ui.view = "map";
         ui.autoFit = true;
       }
@@ -295,7 +297,7 @@ async function action(name, id, options = {}) {
       ui.view = id;
       {
         const url = new URL(location.href);
-        url.hash = id === "3d" ? sceneHash(s) : "2d";
+        url.hash = id === "3d" ? sceneHash(s, ui.focus) : "2d";
         url.searchParams.delete("place");
         history.replaceState(null, "", url);
       }

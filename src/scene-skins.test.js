@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { blankProject, projectFromTemplate } from "./projects.js";
+import { blankProject, projectFromTemplate, reusableProjects } from "./projects.js";
 import { captureTemplate, placeTemplate } from "./templates.js";
 import { sceneKind, skinCatalog, sceneBranch } from "./scene-kind.js";
 import { summitWorld } from "./summit-worlds.js";
@@ -34,36 +34,72 @@ test("project defaults and explicit skins survive reuse inside a larger world", 
   assert.equal(sceneBranch(world, world.id), world);
 });
 
+test("a whole saved society composes as a group and carries its nested places to an independent copy", () => {
+  const outer = blankProject("World", "society", "city"),
+    inner = europeanDistrict();
+  outer.cityLandscape = "canal";
+  const [preset] = reusableProjects({ societies: [outer, inner] }, outer.id);
+  const id = placeTemplate(outer, preset);
+  const district = outer.teams.find((g) => g.parentId === id && g.sceneRenderer === "city");
+  const copy = sceneBranch(outer, district.id);
+  assert.equal(copy.cityLandscape, "park");
+  assert.equal(copy.people.length, 17);
+  const building = copy.teams.find((g) => g.sceneRenderer === "summit");
+  assert.equal(buildingLayout(sceneBranch(outer, building.id)).rooms.length, 8);
+  assert.equal(outer.cityLandscape, "canal");
+  assert.equal(new Set(outer.people.map((p) => p.id)).size, 17);
+});
+
 test("the neighborhood, its employers and its homes use the same people and their actual trips", () => {
   const world = europeanDistrict();
   const neighborhood = sceneBranch(world, "lakeside");
   const town = cityLayout(neighborhood);
-  assert.deepEqual([...town.places.values()].filter(p=>p.childSkin).map(p=>p.use).sort(), ["airport","hospital","summit"]);
-  const home=town.places.get("quill-household"), hospital=town.places.get("hospital");
-  const resident=home.members.find(p=>p.id==="quill-3");
+  assert.deepEqual(
+    [...town.places.values()]
+      .filter((p) => p.childSkin)
+      .map((p) => p.use)
+      .sort(),
+    ["airport", "hospital", "summit"],
+  );
+  const home = town.places.get("quill-household"),
+    hospital = town.places.get("hospital");
+  const resident = home.members.find((p) => p.id === "quill-3");
   assert.ok(hospital.members.includes(resident));
-  const wards=buildingLayout(sceneBranch(world,hospital.id));
-  assert.ok(wards.rooms.find(r=>r.groupId==="clinical-team").people.includes(resident));
-  assert.ok(home.plan.rooms.some(room=>room.people.includes(resident)));
-  assert.deepEqual(resident.trips.map(t=>t.to),[hospital.name,home.name]);
+  const wards = buildingLayout(sceneBranch(world, hospital.id));
+  assert.ok(wards.rooms.find((r) => r.groupId === "clinical-team").people.includes(resident));
+  assert.ok(home.plan.rooms.some((room) => room.people.includes(resident)));
+  assert.deepEqual(
+    resident.trips.map((t) => t.to),
+    [hospital.name, home.name],
+  );
   assert.ok(resident.trips.every(validTrip));
-  assert.deepEqual(summitWorld("G7").teams.map(g=>g.id),buildingLayout(sceneBranch(world,"summit-venue")).rooms.map(r=>r.groupId));
+  assert.deepEqual(
+    summitWorld("G7").teams.map((g) => g.id),
+    buildingLayout(sceneBranch(world, "summit-venue")).rooms.map((r) => r.groupId),
+  );
 });
 
 test("an explicitly skinned group stays a single entrance in its parent, including empty districts", () => {
-  const project=blankProject("Campus","organization","city");
-  const district={...teamFields("district","First quarter",project.rootGroupId,"green"),groupType:"Organization",sceneRenderer:"city"};
+  const project = blankProject("Campus", "organization", "city");
+  const district = {
+    ...teamFields("district", "First quarter", project.rootGroupId, "green"),
+    groupType: "Organization",
+    sceneRenderer: "city",
+  };
   project.teams.push(district);
-  const outside=cityLayout(project);
-  assert.equal(outside.places.size,0);
+  const outside = cityLayout(project);
+  assert.equal(outside.places.size, 0);
   assert.ok(outside.districts.get(district.id).bounds.every(Number.isFinite));
-  const world=summitWorld("G7");
-  project.sceneRenderer="building";
-  const venue=placeTemplate(project,captureTemplate(world,world),project.rootGroupId);
-  const exterior=buildingLayout(project);
-  assert.deepEqual(exterior.rooms.map(r=>r.groupId),[district.id,venue]);
-  assert.equal(buildingLayout(sceneBranch(project,venue)).rooms.length,8);
-  const commission=buildingLayout(evianReplay()).rooms.find(r=>r.groupId==="commission-canada");
-  assert.equal(commission.depth,2);
-  assert.deepEqual(commission.path,["canada","commission-canada"]);
+  const world = summitWorld("G7");
+  project.sceneRenderer = "building";
+  const venue = placeTemplate(project, captureTemplate(world, world), project.rootGroupId);
+  const exterior = buildingLayout(project);
+  assert.deepEqual(
+    exterior.rooms.map((r) => r.groupId),
+    [district.id, venue],
+  );
+  assert.equal(buildingLayout(sceneBranch(project, venue)).rooms.length, 8);
+  const commission = buildingLayout(evianReplay()).rooms.find((r) => r.groupId === "commission-canada");
+  assert.equal(commission.depth, 2);
+  assert.deepEqual(commission.path, ["canada", "commission-canada"]);
 });

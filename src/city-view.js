@@ -1,5 +1,6 @@
 import { sceneUrl } from "./routes.js";
 import { cityLayout } from "./city-layout.js";
+import { civicStyles } from "./city-architecture.js";
 import { streetMesh } from "./city-blocks.js";
 import { cutawayAmount, cutawayBuilder, placeBounds, pivotOn, zoomAt } from "./city-cutaway.js";
 import { cityCamera, cityPainter, placeAt } from "./city-painter.js";
@@ -45,6 +46,11 @@ export function mountCity(canvas, s, u, inspect, actions) {
   const sectionPlaces = currentDistrict?.places || places;
   const homes = sectionPlaces.filter((p) => p.kind === "house");
   const population = new Set((homes.length ? homes : sectionPlaces).flatMap((p) => p.members.map((a) => a.id)));
+  const placeCounts = new Map(Object.values(noun).map(name => [name, 0]));
+  for (const p of sectionPlaces) {
+    const type = civicStyles[p.use]?.noun || noun[p.kind];
+    placeCounts.set(type, (placeCounts.get(type) || 0) + 1);
+  }
   heading.textContent = place?.name || currentDistrict?.name || s.name;
   summary.textContent = place
     ? [
@@ -57,7 +63,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
         count(place.plan.floors.length, "floor"),
       ].join(" · ")
     : [
-        ...Object.keys(noun).map((kind) => count(sectionPlaces.filter((p) => p.kind === kind).length, noun[kind])),
+        ...[...placeCounts].filter(([, n]) => n).map(([name, n]) => count(n, name)),
         count(population.size, homes.length ? "resident" : "person", homes.length ? "residents" : "people"),
       ].join(" · ");
 
@@ -227,7 +233,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
       target = places.reduce((best, p) => (!best || centerDistance(p) < centerDistance(best) ? p : best), null);
     if (target && centerDistance(target) > Math.hypot(w, h) * 0.73) target = null;
     const level = floorOf(target);
-    overlay = cutaway(target, level, cutawayAmount(target, camera), u.cityPlan ? 0 : u.yaw);
+    overlay = cutaway(target, level, target?.childSkin ? 0 : cutawayAmount(target, camera), u.cityPlan ? 0 : u.yaw);
     pane.dataset.cutaway = overlay?.id || "";
     pane.dataset.cutDepth = String(overlay?.amount || 0);
     const floorSelect = toolbar.querySelector('[aria-label="Building floor"]');
@@ -355,6 +361,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
           null;
       if (payload.startsWith("preset:")) actions.dropPreset(payload.slice(7), parent === s.id ? null : parent);
       else if (payload.startsWith("asset:")) actions.dropAsset(payload.slice(6), hit || place?.id || s.id);
+      else if (payload.startsWith("skin:")) actions.dropSkin(payload.slice(5), at?.id || place?.id || parent || s.id);
       else actions.drop(payload, hit || place?.id || parent || s.id);
     },
     { signal },

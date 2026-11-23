@@ -262,6 +262,10 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     const action = e.dataTransfer.getData("application/x-noopolis");
     const p = point(e.clientX, e.clientY),
       frame = groupAt(p);
+    if (action.startsWith("skin:")) {
+      callbacks.dropSkin(action.slice(5), frame?.node?.id || u.focus);
+      return;
+    }
     if (action.startsWith("asset:")) {
       const actor = e.target.closest("[data-node], [data-shared]");
       callbacks.dropAsset(action.slice(6), actor?.dataset.node || actor?.dataset.id || frame?.node?.id || u.focus);

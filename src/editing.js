@@ -1,8 +1,25 @@
 import { entity, kind, repairLeads, dropNode } from "./model.js";
+import { chosenSkin, setSkin, sceneHash, skinCatalog } from "./scene-kind.js";
+import { pageUrl, sceneUrl } from "./routes.js";
 import { tripForm } from "./routine.js";
 import { societyForm, teamForm, personForm, relationForm, confirmChange } from "./forms.js";
 
 export function createEditing({ society, ui, persist, toast }) {
+  function changeSkin(s, node, skin) {
+    if ((chosenSkin(s, node) || "") === skin) return;
+    setSkin(s, node, skin);
+    if (ui.page !== "map") return;
+    ui.focus = node.id === s.rootGroupId ? s.id : node.id;
+    Object.assign(ui, {
+      view: "3d",
+      zoom: 1,
+      orbitPan: { x: 0, y: 0 },
+      cityPlan: false,
+      buildingFloor: null,
+      buildingRoom: null,
+    });
+    history.replaceState(null, "", sceneUrl(ui.focus === s.id ? null : ui.focus, sceneHash(s, ui.focus)));
+  }
   function selectedParent() {
     const s = society(),
       n = entity(s, ui.selected);
@@ -49,13 +66,24 @@ export function createEditing({ society, ui, persist, toast }) {
       },
     );
   }
-  function edit(action, id) {
+  function edit(action, id, target) {
     const s = society(),
       n = entity(s, id);
     switch (action) {
+      case "apply-skin": {
+        const group = entity(s, target ?? ui.presetParent ?? ui.focus) || s;
+        if (group.teamIds) throw Error("Choose a group to apply a visual skin.");
+        changeSkin(s, group, id);
+        ui.shelf = false;
+        persist();
+        toast(skinCatalog.find((skin) => skin.id === id).name + " applied to " + group.name + ".");
+        if (ui.page === "library") location.assign(sceneUrl(group.id, sceneHash(s, group.id), pageUrl("map")));
+        break;
+      }
       case "edit-society": {
         if (s.rootGroupId) return edit("edit-team", s.rootGroupId);
-        societyForm(s, (name, description, prompt, cityLandscape) => {
+        societyForm(s, (name, description, prompt, cityLandscape, skin) => {
+          changeSkin(s, s, skin);
           Object.assign(s, { name, description, prompt, cityLandscape });
           persist();
         });
@@ -68,7 +96,13 @@ export function createEditing({ society, ui, persist, toast }) {
           s,
           t,
           n && kind(s, n) === "team" ? n.id : ui.focus === s.id ? s.rootGroupId || null : ui.focus,
-          (v) => saveNode(s.teams, v, t),
+          (v, skin) => {
+            if (t) {
+              changeSkin(s, t, skin);
+              v.sceneRenderer = t.sceneRenderer;
+            } else if (skin) v.sceneRenderer = skin;
+            saveNode(s.teams, v, t);
+          },
           () => removeNode(t),
         );
         break;
@@ -76,7 +110,8 @@ export function createEditing({ society, ui, persist, toast }) {
       case "new-person":
       case "edit-person": {
         const p = action === "edit-person" ? n : null,
-          parent = action === "new-person" && n ? (n.id === s.id ? s.rootGroupId || null : n.id) : selectedParent();
+          parent =
+            action === "new-person" && n ? (n.id === s.id ? s.rootGroupId || null : n.id) : selectedParent();
         personForm(
           s,
           p,

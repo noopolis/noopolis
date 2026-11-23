@@ -3,7 +3,8 @@ import { projectKinds, kindOfProject, projectTemplates, templateType } from "./p
 import { folderDismissed } from "./io.js";
 import { societyPreview } from "./society-preview.js";
 import { esc as e, icon } from "./visuals.js";
-import { modal } from "./forms.js";
+import { skinChoices } from "./scene-kind.js";
+import { modal, select } from "./forms.js";
 import { canalWard, wardPopulation } from "./canal-ward.js";
 import { wardAssembly } from "./ward-assembly.js";
 import { captureTemplate } from "./templates.js";
@@ -82,6 +83,7 @@ function blankForm(kind) {
     team: "Build a team you can add to an organization or society.",
   };
   return `<form id="blank-project" data-kind="${kind}"><p class="form-hint">${hint[kind]}</p><label class="project-name">${projectKinds[kind].name} name<input name="name" autocomplete="off" placeholder="Untitled ${kind}" maxlength="120"></label>
+    ${select("Visual skin", "sceneRenderer", skinChoices, "")}
     <div class="create-actions"><button type="submit" class="button coral-action">${icon("plus")}Create ${kind}</button>
     ${btn("starter", "Choose a preset", "library", "button subtle", "presets")}</div></form>`;
 }
@@ -171,7 +173,7 @@ export function bindWelcome(app, ui, launch) {
     if (event.target.id !== "blank-project") return;
     event.preventDefault();
     const input = event.target.elements.name;
-    launch(input.value.trim() || input.placeholder, event.target.dataset.kind);
+    launch(input.value.trim() || input.placeholder, event.target.dataset.kind, event.target.elements.sceneRenderer.value);
   });
   app.addEventListener("keydown", (event) => {
     if (event.target.id === "saved-search" && event.key === "Enter") {

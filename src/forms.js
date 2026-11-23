@@ -1,3 +1,4 @@
+import { skinChoices, chosenSkin } from "./scene-kind.js";
 import { bindAgentSettings, memorySettings, readAgentSettings, runtimes, runtimeName } from "./agent-settings.js";
 import { promptPreview } from "./spawnfile.js";
 import { mapSymbols } from "./orbit-scope.js";
@@ -86,10 +87,11 @@ export function societyForm(s, onSave) {
     "Edit society",
     field("Society name", "name", s.name, { required: true }) +
       field("Description", "description", s.description, { area: true }) +
+      select("Visual skin", "sceneRenderer", skinChoices, chosenSkin(s) || "") +
       select("City landscape", "cityLandscape", [["canal", "Canal and bridges"], ["park", "Park and promenade"]], s.cityLandscape || "canal") +
       promptField("TEAM.md", "prompt", s.prompt, generated),
     "Save changes",
-    (f) => onSave(named(f), value(f, "description"), promptValue(f, "prompt", s.prompt, generated), value(f, "cityLandscape")),
+    (f) => onSave(named(f), value(f, "description"), promptValue(f, "prompt", s.prompt, generated), value(f, "cityLandscape"), value(f, "sceneRenderer")),
   );
 }
 export function teamForm(s, t, parent, onSave, remove) {
@@ -110,6 +112,7 @@ export function teamForm(s, t, parent, onSave, remove) {
           t?.groupType || "Team",
         )) +
     field("Purpose", "description", t?.description, { area: true }) +
+    select("Visual skin", "sceneRenderer", skinChoices, t ? chosenSkin(s, t) || "" : "") +
     select("3D landmark", "mapSymbol", [["", "Automatic"], ...Object.entries(mapSymbols)], t?.mapSymbol || "") +
     select("Workplace building", "buildingUse", [["", "Automatic"], ...Object.entries(BUILDING_USES)], t?.buildingUse || "") +
     (districts.length ? select("City district", "cityDistrict", [["", "Automatic"], ...districts.map(option)], t?.cityDistrict || "") : "") +
@@ -144,7 +147,7 @@ export function teamForm(s, t, parent, onSave, remove) {
         leadId: lead || null,
         dynamics: value(f, "dynamics"),
         prompt: promptValue(f, "prompt", t?.prompt, generated),
-      });
+      }, value(f, "sceneRenderer"));
     },
     t && !projectRoot ? remove : null,
   );

@@ -359,3 +359,6 @@
     padding-bottom: 10px;
   }
 }
+
+#blank-project > .field { display:grid; gap:5px; margin-top:12px; color:var(--muted); font-size:12px; }
+#blank-project [name=sceneRenderer] { width:100%; height:36px; padding:0 10px; border:1px solid #45484e; border-radius:6px; background:#25262a; color:#f1f1e9; font:inherit; color-scheme:dark; }

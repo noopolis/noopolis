@@ -1,5 +1,5 @@
 import { CANVAS_LIMIT, teamFields, teamSnapshot, useSnapshot, validateSociety } from "./model.js";
-import { chosenSkin, sceneKind } from "./scene-kind.js";
+import { chosenSkin, sceneKind, sceneLandscape } from "./scene-kind.js";
 import { absolute, bounds, buildScene, savedPosition } from "./layout.js";
 
 export function captureTemplate(s, node, templateId) {
@@ -22,20 +22,28 @@ export function captureTemplate(s, node, templateId) {
       id: "",
       teams: [
         root,
-        ...s.teams.map((t) => (t.parentId ? t : { ...t, parentId: root.id, position: absolute(scene.byId.get(t.id)) })),
+        ...s.teams.map((t) =>
+          t.parentId ? t : { ...t, parentId: root.id, position: absolute(scene.byId.get(t.id)) },
+        ),
       ],
       people: s.people.map((p) => (p.teamIds.length ? p : { ...p, teamIds: [root.id] })),
     };
     scene = buildScene(source);
   }
   const snapshot = teamSnapshot(source, root, templateId);
-  if (node.id === s.id || node.id===s.rootGroupId) {
-    const skin=chosenSkin(s) || (node.id===s.id && sceneKind(s)!=="hierarchy" ? sceneKind(s) : null);
-    if(skin) snapshot.teams.find(t=>t.id===root.id).sceneRenderer=skin;
+  const savedRoot = snapshot.teams.find((t) => t.id === root.id);
+  if (node.id === s.id || node.id === s.rootGroupId) {
+    const skin = chosenSkin(s) || (node.id === s.id && sceneKind(s) !== "hierarchy" ? sceneKind(s) : null);
+    if (skin) savedRoot.sceneRenderer = skin;
+  }
+  if (savedRoot.sceneRenderer === "city") {
+    const landscape = sceneLandscape(s, node);
+    if (landscape) savedRoot.cityLandscape = landscape;
   }
   if (node.id === s.id) snapshot.societyPreset = structuredClone(s);
   snapshot.source = s.id + "/" + root.id;
-  for (const t of snapshot.teams) t.position = t.id === root.id ? { x: 0, y: 0 } : savedPosition(scene.byId.get(t.id));
+  for (const t of snapshot.teams)
+    t.position = t.id === root.id ? { x: 0, y: 0 } : savedPosition(scene.byId.get(t.id));
   return snapshot;
 }
 

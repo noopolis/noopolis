@@ -84,6 +84,14 @@ export function skinOwner(s, focus) {
   return s;
 }
 
+export function sceneLandscape(s, node) {
+  if (node === s) return s.cityLandscape;
+  const byId = new Map(s.teams.map((group) => [group.id, group]));
+  for (let group = node; group; group = byId.get(group.parentId))
+    if (group.cityLandscape) return group.cityLandscape;
+  return s.cityLandscape;
+}
+
 export function sceneBranch(s, focus) {
   const owner = skinOwner(s, focus);
   if (owner === s) return s;
@@ -101,6 +109,7 @@ export function sceneBranch(s, focus) {
     name: owner.name,
     description: owner.description,
     sceneRenderer: owner.sceneRenderer,
+    cityLandscape: sceneLandscape(s, owner),
     rootGroupId: spatialRoot ? owner.id : undefined,
     teams: groups,
     people,

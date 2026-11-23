@@ -38,18 +38,24 @@ export function bindPresetPanel(app, u) {
     if (event.target.id === "preset-parent") u.presetParent = event.target.value;
   });
   app.addEventListener("dragstart", (event) => {
-    const card = event.target.closest("[data-preset], [data-asset], [data-new]");
+    const card = event.target.closest("[data-preset], [data-asset], [data-new], [data-skin-item]");
     if (!card || !event.dataTransfer) return;
     event.dataTransfer.setData(
       "application/x-noopolis",
-      card.dataset.new || (card.dataset.asset ? "asset:" + card.dataset.asset : "preset:" + card.dataset.preset),
+      card.dataset.new ||
+        (card.dataset.skinItem
+          ? "skin:" + card.dataset.skinItem
+          : card.dataset.asset
+            ? "asset:" + card.dataset.asset
+            : "preset:" + card.dataset.preset),
     );
     event.dataTransfer.effectAllowed = "copy";
   });
 }
 
 function preview(f, root) {
-  if (f.societyPreset) return `<div class="preset-preview society-card-preview">${societyPreview(f.societyPreset)}</div>`;
+  if (f.societyPreset)
+    return `<div class="preset-preview society-card-preview">${societyPreview(f.societyPreset)}</div>`;
   const teams = f.teams.filter((t) => t.parentId === root.id);
   if (teams.length)
     return `<div class="preset-preview tree-preview" aria-label="Subgroups">

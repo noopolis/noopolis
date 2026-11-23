@@ -22,6 +22,12 @@ export function placeLabel(
   };
   if (tryAt(0, 0)) return;
   if (room && (tryAt(0, -el.offsetHeight * 1.1) || tryAt(0, el.offsetHeight * 1.1))) return;
+  if (el.classList.contains("short-delegation")) {
+    const step = el.offsetWidth + 3,
+      height = el.offsetHeight + 3;
+    for (const offset of [-0.65, 0.65, -1.1, 1.1])
+      for (const rise of [0, -0.75, 0.75, -1.25, 1.25]) if (tryAt(offset * step, rise * height)) return;
+  }
   if (person) {
     el.classList.add("compact");
     const step = el.offsetWidth + 4;

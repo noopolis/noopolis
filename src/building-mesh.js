@@ -99,7 +99,7 @@ function plenary(m, b) {
   }
 }
 
-function upperFloor(m, b, index, yaw, plan) {
+export function upperFloor(m, b, index, yaw, plan) {
   const { width: w, depth: d, rw, rd, hall, summit } = b;
   const local = cityMesh(),
     seats = [],
@@ -108,7 +108,7 @@ function upperFloor(m, b, index, yaw, plan) {
   local.tag(b.root.id);
   local.box(0, -0.02, 0, w + 0.3, 0.16, d + 0.3, summit ? "#b4a488" : "#9cafa3");
   local.ground(0, 0, w, d, 0.142, summit ? "#e6d9bc" : "#d5d5bc");
-  if (summit) plenary(local, b);
+  if (summit && index===0) plenary(local, b);
   else {
     local.ground(0, 0, w - 0.1, hall - 0.13, 0.15, "#c5af8d");
     for (let i = -w / 2 + 0.45; i < w / 2; i += 1.1) local.ground(i, 0, 0.036, hall - 0.24, 0.155, "#b6a386");
