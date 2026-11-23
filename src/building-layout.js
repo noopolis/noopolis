@@ -1,4 +1,4 @@
-import { sceneKind, isDelegation } from "./scene-kind.js";
+import { sceneKind, isDelegation, knownSkin } from "./scene-kind.js";
 
 export function buildingLayout(s) {
   const summit = sceneKind(s) === "summit";
@@ -12,17 +12,28 @@ export function buildingLayout(s) {
     if (!children.has(parent)) children.set(parent, []);
     children.get(parent).push(group);
   }
-  const paths = new Map();
+  const paths = new Map(),
+    ancestors = new Map(),
+    containers = new Map();
   const depths = new Map(),
     ordered = [];
-  function visit(group, level, parents = []) {
+  function visit(group, level, parents = [], ids = [], container = null) {
     if (depths.has(group.id)) return;
     paths.set(group.id, parents);
-    ordered.push(group);
+    ancestors.set(group.id, ids);
+    if (container) containers.set(group.id, container);
+    else ordered.push(group);
     depths.set(group.id, level);
     members.set(group.id, []);
+    const childContainer = container || (group !== root && knownSkin(group.sceneRenderer) ? group.id : null);
     for (const child of children.get(group.id) || [])
-      visit(child, level + 1, group === root ? [] : [...parents, group.name]);
+      visit(
+        child,
+        level + 1,
+        group === root ? [] : [...parents, group.name],
+        group === root ? [] : [...ids, group.id],
+        childContainer,
+      );
   }
   visit(root, 0);
   for (const group of s.teams) if (!depths.has(group.id)) visit(group, 1);
@@ -32,15 +43,17 @@ export function buildingLayout(s) {
       (best, id) => ((depths.get(id) ?? -1) > (depths.get(best) ?? -1) ? id : best),
       root.id,
     );
-    members.get(id).push(person);
+    members.get(containers.get(id) || id).push(person);
   }
   const floors = [[]],
     rooms = [];
+  const declaredDelegations = ordered.some(isDelegation);
   const capacity = summit ? 8 : 6;
   for (const group of ordered) {
     const people = members.get(group.id);
-    if (!people.length && children.has(group.id) && !(summit && depths.get(group.id) === 1)) continue;
-    const parts = Math.max(1, Math.ceil(people.length / 8));
+    const portal = group !== root && knownSkin(group.sceneRenderer);
+    if (!portal && !people.length && children.has(group.id) && (!summit || group === root)) continue;
+    const parts = portal ? 1 : Math.max(1, Math.ceil(people.length / 8));
     let floor = floors.at(-1);
     if (floor.length && parts <= capacity && floor.length + parts > capacity) {
       floor = [];
@@ -58,11 +71,17 @@ export function buildingLayout(s) {
         name: group.name,
         color: group.color,
         parents: paths.get(group.id),
-        delegation: summit && isDelegation(group),
+        depth: depths.get(group.id),
+        path: [...ancestors.get(group.id), group.id],
+        delegation:
+          summit &&
+          (isDelegation(group) ||
+            (!declaredDelegations && depths.get(group.id) === 1 && group.summitRole !== "press")),
+        shortLabel: group.shortLabel,
         title: group.name + (office ? " · " + office : ""),
         office,
         floor: floors.length - 1,
-        people: people.slice(part * 8, (part + 1) * 8),
+        people: portal ? [] : people.slice(part * 8, (part + 1) * 8),
       };
       floor.push(room);
       rooms.push(room);

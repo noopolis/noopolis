@@ -17,25 +17,25 @@ const membership = {
 const rosterDate = "20 October 2026";
 const g7 = new Set(["Canada", "France", "Germany", "Italy", "Japan", "United Kingdom", "United States"]);
 const countries = [
-  ["Argentina", "Javier Milei", "President"],
-  ["Australia", "Anthony Albanese", "Prime Minister"],
-  ["Brazil", "Luiz Inácio Lula da Silva", "President"],
-  ["Canada", "Mark Carney", "Prime Minister"],
-  ["China", "Xi Jinping", "President"],
-  ["France", "Emmanuel Macron", "President"],
-  ["Germany", "Friedrich Merz", "Federal Chancellor"],
-  ["India", "Narendra Modi", "Prime Minister"],
-  ["Indonesia", "Prabowo Subianto", "President"],
-  ["Italy", "Giorgia Meloni", "Prime Minister"],
-  ["Japan", "Sanae Takaichi", "Prime Minister"],
-  ["Mexico", "Claudia Sheinbaum Pardo", "President"],
-  ["Russia", "Vladimir Putin", "President"],
-  ["Saudi Arabia", "Mohammed bin Salman", "Crown Prince and Prime Minister"],
-  ["South Africa", "Cyril Ramaphosa", "President"],
-  ["South Korea", "Lee Jae Myung", "President"],
-  ["Türkiye", "Recep Tayyip Erdoğan", "President"],
-  ["United Kingdom", "Andy Burnham", "Prime Minister"],
-  ["United States", "Donald Trump", "President"],
+  ["Argentina", "ARG", "Javier Milei", "President"],
+  ["Australia", "AUS", "Anthony Albanese", "Prime Minister"],
+  ["Brazil", "BRA", "Luiz Inácio Lula da Silva", "President"],
+  ["Canada", "CAN", "Mark Carney", "Prime Minister"],
+  ["China", "CHN", "Xi Jinping", "President"],
+  ["France", "FRA", "Emmanuel Macron", "President"],
+  ["Germany", "DEU", "Friedrich Merz", "Federal Chancellor"],
+  ["India", "IND", "Narendra Modi", "Prime Minister"],
+  ["Indonesia", "IDN", "Prabowo Subianto", "President"],
+  ["Italy", "ITA", "Giorgia Meloni", "Prime Minister"],
+  ["Japan", "JPN", "Sanae Takaichi", "Prime Minister"],
+  ["Mexico", "MEX", "Claudia Sheinbaum Pardo", "President"],
+  ["Russia", "RUS", "Vladimir Putin", "President"],
+  ["Saudi Arabia", "SAU", "Mohammed bin Salman", "Crown Prince and Prime Minister"],
+  ["South Africa", "ZAF", "Cyril Ramaphosa", "President"],
+  ["South Korea", "KOR", "Lee Jae Myung", "President"],
+  ["Türkiye", "TUR", "Recep Tayyip Erdoğan", "President"],
+  ["United Kingdom", "GBR", "Andy Burnham", "Prime Minister"],
+  ["United States", "USA", "Donald Trump", "President"],
 ];
 const europeanUnion = {
   name: "European Union",
@@ -73,15 +73,18 @@ export function summitWorld(
   } = {},
 ) {
   const seats = countries
-    .filter(([name]) => forum === "G20" || g7.has(name))
-    .map(([name, person, role]) => ({
+    .map(([name, shortLabel, person, role]) => ({
       name,
+      shortLabel,
       representatives: [[leaders[name] || person, role]],
-    }));
+    }))
+    .filter(({ name }) => forum === "G20" || g7.has(name));
   seats.push(europeanUnion);
   if (forum === "G20") seats.push(africanUnion);
   const coverage =
-    forum === "G7" ? "7 countries and the European Union" : "19 countries, the European Union and the African Union";
+    forum === "G7"
+      ? "7 countries and the European Union"
+      : "19 countries, the European Union and the African Union";
   const description = coverage + ". Officeholders on " + date + ".";
   const project = {
     sceneRenderer: "summit",
@@ -97,7 +100,9 @@ export function summitWorld(
         description,
         "Each delegation is a peer at a simulated leaders’ table. Use the listed public offices for the scenario. Summit attendance varies by meeting.",
         "## Roster sources",
-        [nationalSource, membershipSource, ...euSources, ...(forum === "G20" ? [auRoster, auSeats] : [])].join("\n\n"),
+        [nationalSource, membershipSource, ...euSources, ...(forum === "G20" ? [auRoster, auSeats] : [])].join(
+          "\n\n",
+        ),
       ].join("\n\n") + "\n",
   };
   const columns = forum === "G7" ? 3 : 5;
@@ -129,6 +134,7 @@ export function summitWorld(
       ...teamFields(id, seat.name, null, union ? "green" : "blue"),
       groupType: "Organization",
       summitRole: "delegation",
+      shortLabel: seat.shortLabel || (seat === europeanUnion ? "EU" : "AU"),
       description: status + " at the " + forum + " table. Roster of " + date + ".",
       dynamics,
       mode: seat === europeanUnion ? "swarm" : "hierarchical",
