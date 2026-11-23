@@ -349,6 +349,18 @@ The editor exports public Spawnfile sources and saves local folder revisions.
 
 ## Next steps
 
+The operator wants larger G7 delegations and direct G20 floor navigation.
+Codex checked both presets. The G7 world seats nine leaders. The G20 starts
+on the top floor with five accessible room labels for its 21 delegations.
+The proposed G20 overview exposes all three floors, with a direct click or
+tap to approach a room and a continuous zoom back out. The proposed G7 pairs
+each leader's office with a briefing room for role-based foreign affairs and
+finance advisers and a sherpa. The two EU presidents share their office.
+This would yield 33 agents, 16 delegation rooms and a shared plenary.
+The operator's sign-off on the two structural changes is pending.
+[Italian Foreign Ministry on G7 roles](https://www.esteri.it/en/temi/organizzazioni_internazionali/g7/)
+and [European Council on summit representation](https://www.consilium.europa.eu/en/european-council/international-summits-involving-the-eu/).
+
 The operator is deciding whether to raise Spawnfile's single-organization
 limit and whether to add a reusable G20 forum alongside the G20 world.
 The operator owns the Fable review. The AGY review requires a supported
