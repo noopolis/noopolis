@@ -4,6 +4,8 @@ import { canalWard } from "./canal-ward.js";
 import { summitWorlds } from "./summit-worlds.js";
 import { evianReplay } from "./summit-replay.js";
 import { presets } from "./presets.js";
+import { europeanDistrict } from "./european-district.js";
+import { setSkin } from "./scene-kind.js";
 import { captureTemplate } from "./templates.js";
 
 export const projectKinds = {
@@ -14,11 +16,11 @@ export const projectKinds = {
 export const kindOfProject = (s) => s.projectType || "society";
 export const projectRoot = (s) => s.teams.find((t) => t.id === s.rootGroupId) || s;
 
-export const societyPresets = [evianReplay(), canalWard(), ...summitWorlds, bulletinDesign(), demo()].map((s) =>
+export const societyPresets = [evianReplay(), canalWard(), ...summitWorlds, europeanDistrict(), bulletinDesign(), demo()].map((s) =>
   captureTemplate(s, s, "society-" + s.id),
 );
 
-export function blankProject(name, type = "society") {
+export function blankProject(name, type = "society", skin = "") {
   if (!Object.hasOwn(projectKinds, type)) throw Error("Choose a project type.");
   const project = emptySociety(name);
   project.projectType = type;
@@ -27,6 +29,7 @@ export function blankProject(name, type = "society") {
     project.teams.push(root);
     project.rootGroupId = root.id;
   }
+  if(skin) setSkin(project,project,skin);
   return project;
 }
 

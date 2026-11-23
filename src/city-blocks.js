@@ -1,5 +1,5 @@
 import { cityMesh } from "./city-mesh.js";
-import { workplaceDetails } from "./city-architecture.js";
+import { workplaceDetails, civicStyles } from "./city-architecture.js";
 
 const roofs = ["#b76b50", "#557e82", "#db9265", "#a25d55", "#71868a", "#c58a5c", "#7b8f79"];
 const plaster = ["#f1d9aa", "#edd1ac", "#d2d9bb", "#f3d7bf", "#e7ca9f"];
@@ -160,15 +160,16 @@ function workplace(m, p) {
     x = p.x,
     z = p.z,
     front = -p.side;
-  const w = school ? 6.15 : p.use === "depot" ? 6.3 : 5.3,
+  const civic = civicStyles[p.use];
+  const w = civic?.width ?? (school ? 6.15 : p.use === "depot" ? 6.3 : 5.3),
     d = school ? 3.59 : 3.92,
     y = 0.31;
   const floors = p.plan.floors.length,
     story = 1.43,
     h = 1.78 + (floors - 1) * story;
   p.shell = { width: w, depth: d, base: y + 0.21, height: h, first: m.vertices.length / 6 };
-  const trim = school ? "#dfb761" : "#c97d61",
-    wall = school ? "#ebcea1" : k % 2 ? "#c99379" : "#b88069";
+  const trim = civic?.trim ?? (school ? "#dfb761" : "#c97d61"),
+    wall = civic?.wall ?? (school ? "#ebcea1" : k % 2 ? "#c99379" : "#b88069");
   m.tag(p.id);
   m.ground(x + 0.58, z + 0.65, w + 1.46, d + 1.2, y + 0.009, "#979b85");
   m.ground(x + 0.21, z + 0.32, w + 1.02, d + 0.9, y + 0.018, "#a4a48d");
@@ -207,7 +208,9 @@ function workplace(m, p) {
     m.box(x + w * 0.55 + 0.31, 2.62, z - front * 1.32, 0.64, 0.34, 0.06, "#dfa85c");
   } else {
     m.box(x, roofY, z, w + 0.27, 0.17, d + 0.27, "#d8c8ae");
-    m.ground(x, z, w - 0.28, d - 0.25, roofY + 0.18, "#818a83");
+    m.ground(x, z, w - 0.28, d - 0.25, roofY + 0.18, civic?.roof || "#818a83");
+  }
+  if (!school && !civic) {
     m.box(x - w * 0.19, roofY + 0.18, z - 0.53, 1.71, 0.63, 1.26, "#a9b0a1");
     m.box(x - w * 0.19, roofY + 0.77, z - 0.53, 1.83, 0.12, 1.37, "#d0d0b5");
     m.box(x + w * 0.24, roofY + 0.18, z + 0.39, 0.78, 0.32, 0.81, "#b8bba7");

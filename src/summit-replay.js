@@ -110,6 +110,7 @@ export function evianReplay() {
   });
   const press = {
     ...teamFields("newsroom", "Summit newsroom", null, "coral"),
+    summitRole:"press",
     groupType: "Organization",
     description: "A simulated newsroom reporting on the seven days before Évian.",
     mode: "hierarchical",

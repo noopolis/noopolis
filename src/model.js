@@ -9,6 +9,9 @@ export const BUILDING_USES = {
   depot: "Transit depot",
   library: "Library",
   workshop: "Workshop",
+  hospital:"Hospital",
+  airport:"Airport terminal",
+  summit:"Summit venue",
 };
 
 export const CANVAS_LIMIT = 100000;

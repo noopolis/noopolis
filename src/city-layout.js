@@ -1,16 +1,9 @@
 import { landmarkKind } from "./orbit-scope.js";
 import { buildingUse } from "./city-architecture.js";
-import { BUILDING_USES } from "./model.js";
+import { isHousehold, knownSkin } from "./scene-kind.js";
+export { hasCity,isHousehold } from "./scene-kind.js";
 
-const buildingKinds = new Set(["house", "office", "school"]);
-export const isHousehold = (t) => t?.mapSymbol === "house" || t?.groupType === "Household";
-export const hasCity = (s) =>
-  !!s?.teams.some((t) =>
-    t.mapSymbol
-      ? buildingKinds.has(t.mapSymbol)
-      : isHousehold(t) ||
-        Object.hasOwn(BUILDING_USES, t.buildingUse),
-  );
+const buildingKinds = new Set(["house","office","school"]);
 export const householdRole = (p, relations) =>
   p?.householdRole ||
   (p?.role === "Student" && relations.some((r) => r.to === p.id && r.type === "Cares for") ? "child" : "adult");
@@ -88,7 +81,7 @@ export function cityLayout(s) {
   }
   function districtOf(t) {
     for (let g = groups.get(t.parentId); g; g = groups.get(g.parentId))
-      if (landmarkKind(s, g) === "district") return g.id;
+      if (g.id !== s.rootGroupId && (g.sceneRenderer === "city" || landmarkKind(s, g) === "district")) return g.id;
     return null;
   }
   function addPlace(t, kind) {
@@ -97,16 +90,23 @@ export function cityLayout(s) {
       name: t.name,
       group: t,
       kind,
-      use: kind === "office" ? buildingUse(t) : kind,
+      use: t.sceneRenderer==="summit" ? "summit" : kind === "office" ? buildingUse(t) : kind,
+      childSkin:t.id!==s.rootGroupId && knownSkin(t.sceneRenderer) && t.sceneRenderer!=="city" ? t.sceneRenderer : null,
       members: [],
     });
     if (kind === "house" && districtOf(t)) district(districtOf(t));
   }
   for (const t of s.teams) {
-    const kind = !t.mapSymbol && !isHousehold(t) && t.buildingUse ? "office" : landmarkKind(s, t);
+    let parent=groups.get(t.parentId);
+    while(parent && !(parent.id!==s.rootGroupId && knownSkin(parent.sceneRenderer) && parent.sceneRenderer!=="city")) parent=groups.get(parent.parentId);
+    if(parent) continue;
+    if (t.id === s.rootGroupId && !isHousehold(t) && s.teams.some(child => child.parentId === t.id)) continue;
+    if (t.id !== s.rootGroupId && t.sceneRenderer === "city" && !isHousehold(t)) { district(t.id); continue; }
+    const venue=knownSkin(t.sceneRenderer) && t.sceneRenderer!=="city" && t.id!==s.rootGroupId;
+    const kind = venue ? "office" : !t.mapSymbol && !isHousehold(t) && t.buildingUse ? "office" : landmarkKind(s, t);
     if (buildingKinds.has(kind)) addPlace(t, kind);
   }
-  const workTeam = (t) => t && !t.mapSymbol && (!t.groupType || t.groupType === "Team");
+  const workTeam = (t) => t && !t.mapSymbol && !knownSkin(t.sceneRenderer) && (!t.groupType || t.groupType === "Team");
   for (const id of new Set(s.people.flatMap((p) => p.teamIds))) {
     let team = groups.get(id);
     if (!workTeam(team) || places.has(id)) continue;
@@ -140,11 +140,11 @@ export function cityLayout(s) {
   }
 
   const blocks = [];
-  for (const [id, d] of districts) if (!d.places.length) districts.delete(id);
+  for (const [id, d] of districts) if (!d.places.length && groups.get(id)?.sceneRenderer !== "city") districts.delete(id);
   for (const d of districts.values()) {
     const homes = d.places.filter((p) => p.kind === "house");
     const civic = d.places.filter((p) => p.kind !== "house");
-    const count = Math.max(Math.ceil(homes.length / 10), Math.ceil(civic.length / 2));
+    const count = Math.max(1, Math.ceil(homes.length / 10), Math.ceil(civic.length / 2));
     for (let i = 0; i < count; i++)
       blocks.push({ district: d, homes: homes.slice(i * 10, i * 10 + 10), civic: civic.slice(i * 2, i * 2 + 2) });
   }
