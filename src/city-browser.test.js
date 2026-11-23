@@ -54,6 +54,44 @@ test(
     );
     const home = city.places.get("home-anvil"),
       at = camera.project(home.anchor);
+    const separation = () =>
+      page.evaluate(() => {
+        const x = (id) => {
+          const r = document.querySelector('[data-orbit-id="' + id + '"]').getBoundingClientRect();
+          return r.x + r.width / 2;
+        };
+        return x("lockside-school") - x("lockside-works");
+      });
+    const before = await separation();
+    await page.mouse.move(rect.x + 22, rect.y + 34);
+    await page.mouse.down();
+    await page.mouse.move(rect.x + 40, rect.y + 34, { steps: 3 });
+    await page.mouse.up();
+    assert.ok(
+      (await separation()) > before + 8,
+      "the front school moves right relative to the rear office when dragged right",
+    );
+    await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
+    const originalUrl = page.url();
+    await page.evaluate(() => (window.firstCityCanvas = document.querySelector("#orbit")));
+    await page.mouse.move(rect.x + at.x, rect.y + at.y + 6);
+    const wheelAtHome = async (delta, steps) => {
+      for (let i = 0; i < steps; i++) await page.mouse.wheel(0, delta);
+      await settle(page);
+    };
+    await wheelAtHome(-125, 30);
+    assert.ok(
+      await page.evaluate(() => document.querySelector("#orbit") === window.firstCityCanvas),
+      "wheel keeps the same city canvas",
+    );
+    assert.equal(page.url(), originalUrl);
+    assert.equal(await page.locator(".city-pane").getAttribute("data-cutaway"), home.id);
+    assert.ok(Number(await page.locator(".city-pane").getAttribute("data-cut-depth")) > 0.95);
+    assert.equal(await text(), "3 homes · 1 school · 1 workplace · 9 residents");
+    assert.equal(await page.locator(".city-resident").count(), 4);
+    await wheelAtHome(125, 30);
+    assert.ok(Number(await page.locator(".city-pane").getAttribute("data-cut-depth")) < 0.1);
+    await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
     let picked = false;
     for (const dx of [0, -6, 6, -12, 12])
       for (const dy of [5, 9, 12, 16]) {
@@ -168,6 +206,29 @@ test(
       return n / (pixels.length / 4);
     });
     assert.ok(occupancy > 0.04 && occupancy < 0.95);
+    await offline.evaluate(
+      ({ key, id }) => {
+        const sessionKey = "noopolis.view.v2." + key;
+        const old = {
+          view: "3d",
+          focus: id,
+          selected: id,
+          cityFloor: 1,
+          cityVersion: 1,
+          zoom: 2.8,
+          orbitPan: { x: 300, y: 450 },
+        };
+        window.addEventListener("pagehide", () => sessionStorage.setItem(sessionKey, JSON.stringify(old)), {
+          once: true,
+        });
+        history.replaceState(null, "", location.pathname + "?page=canvas#city");
+      },
+      { key: full.id, id: work.id },
+    );
+    await offline.reload();
+    assert.equal(await offline.locator(".city-pane").getAttribute("data-city-scope"), work.id);
+    assert.equal(await offline.getByLabel("Building floor").inputValue(), "1");
+    assert.equal(await offline.locator("[data-zoom]").innerText(), "100%");
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
   },

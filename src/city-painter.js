@@ -1,3 +1,5 @@
+import { isometric } from "./orbit-camera.js";
+
 const vertexSource = `attribute vec3 point;
 attribute vec3 color;
 uniform vec3 rightAxis, downAxis, frontAxis;
@@ -15,7 +17,7 @@ void main(){ gl_FragColor=vec4(ink,1.0); }`;
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-export function cityCamera(bounds, height, u, w, h, plan = false) {
+export function cityCamera(bounds, height, u, w, h, plan = false, pivot) {
   const [l, r, b, t] = bounds;
   const yaw = plan ? 0 : u.yaw,
     tilt = plan ? Math.PI / 2 : Math.max(0.14, u.tilt);
@@ -26,7 +28,11 @@ export function cityCamera(bounds, height, u, w, h, plan = false) {
       st = Math.sin(p);
     return { right: [c, 0, -s], down: [s * st, -ct, c * st], front: [s * ct, st, c * ct] };
   };
-  const home = plan ? axes(0, Math.PI / 2) : axes(-0.65, 0.64);
+  const home = plan
+    ? axes(0, Math.PI / 2)
+    : u.orthographic
+      ? axes(isometric.yaw, isometric.tilt)
+      : axes(-0.65, 0.64);
   const points = [];
   for (const x of [l, r]) for (const z of [b, t]) for (const y of [0, height]) points.push([x, y, z]);
   const span = (axis) =>
@@ -37,12 +43,14 @@ export function cityCamera(bounds, height, u, w, h, plan = false) {
   );
   const scale = fit * u.zoom,
     a = axes(yaw, tilt),
-    center = [(l + r) / 2, height * 0.43, (b + t) / 2];
+    center = pivot || [(l + r) / 2, height * 0.43, (b + t) / 2];
   const ox = w / 2 - dot(center, a.right) * scale + u.orbitPan.x,
     oy = h / 2 - dot(center, a.down) * scale + u.orbitPan.y;
   return {
     ...a,
     scale,
+    fit,
+    center,
     ox,
     oy,
     w,
@@ -74,12 +82,12 @@ function program(gl) {
 
 function fallback(canvas, mesh) {
   const ctx = canvas.getContext("2d");
-  function draw(cam, ratio) {
+  function draw(cam, ratio, overlay) {
     const w = canvas.width,
       h = canvas.height,
       image = ctx.createImageData(w, h),
       depth = new Float32Array(w * h).fill(-Infinity);
-    for (const face of mesh.faces) {
+    function paintFace(face) {
       const pts = face.points.map((point) => {
         const p = cam.project(point);
         return { x: p.x * ratio, y: p.y * ratio, z: p.depth };
@@ -111,9 +119,17 @@ function fallback(canvas, mesh) {
           }
       }
     }
+    for (const face of mesh.faces) if (!overlay || face.owner !== overlay.id) paintFace(face);
+    if (overlay) for (const face of overlay.mesh.faces) paintFace(face);
     ctx.putImageData(image, 0, 0);
   }
-  return { draw, dispose() {} };
+  return {
+    draw,
+    replace(next) {
+      mesh = next;
+    },
+    dispose() {},
+  };
 }
 
 export function cityPainter(canvas, mesh) {
@@ -124,13 +140,15 @@ export function cityPainter(canvas, mesh) {
   gl.useProgram(p);
   gl.bindBuffer(gl.ARRAY_BUFFER, array);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.vertices), gl.STATIC_DRAW);
-  for (const [key, offset] of [
-    ["point", 0],
-    ["color", 12],
-  ]) {
-    const id = gl.getAttribLocation(p, key);
-    gl.enableVertexAttribArray(id);
-    gl.vertexAttribPointer(id, 3, gl.FLOAT, false, 24, offset);
+  const dynamic = gl.createBuffer();
+  let uploaded;
+  const attrs = ["point", "color"].map((key) => gl.getAttribLocation(p, key));
+  function bind(buffer) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    attrs.forEach((id, i) => {
+      gl.enableVertexAttribArray(id);
+      gl.vertexAttribPointer(id, 3, gl.FLOAT, false, 24, i * 12);
+    });
   }
   const uniforms = Object.fromEntries(
     ["rightAxis", "downAxis", "frontAxis", "gain", "origin", "depthScale"].map((key) => [
@@ -139,17 +157,26 @@ export function cityPainter(canvas, mesh) {
     ]),
   );
   // Enclose every rotation, including a district at the far end of a large map.
-  const far =
-    mesh.faces.reduce(
-      (max, f) => Math.max(max, ...f.points.map((p) => Math.abs(p[0]) + Math.abs(p[1]) + Math.abs(p[2]))),
-      1,
-    ) + 2;
-  gl.uniform1f(uniforms.depthScale, 1 / far);
+  function depthRange() {
+    const far =
+      mesh.faces.reduce(
+        (max, f) => Math.max(max, ...f.points.map((v) => Math.abs(v[0]) + Math.abs(v[1]) + Math.abs(v[2]))),
+        1,
+      ) + 2;
+    gl.uniform1f(uniforms.depthScale, 1 / far);
+  }
+  depthRange();
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   gl.clearColor(0, 0, 0, 0);
   return {
-    draw(c) {
+    replace(next) {
+      mesh = next;
+      gl.bindBuffer(gl.ARRAY_BUFFER, array);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.vertices), gl.STATIC_DRAW);
+      depthRange();
+    },
+    draw(c, ratio, overlay) {
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform3fv(uniforms.rightAxis, c.right);
       gl.uniform3fv(uniforms.downAxis, c.down);
@@ -157,10 +184,23 @@ export function cityPainter(canvas, mesh) {
       gl.uniform2f(uniforms.gain, (2 * c.scale) / c.w, (-2 * c.scale) / c.h);
       gl.uniform2f(uniforms.origin, (2 * c.ox) / c.w - 1, 1 - (2 * c.oy) / c.h);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.drawArrays(gl.TRIANGLES, 0, mesh.vertices.length / 6);
+      bind(array);
+      const count = mesh.vertices.length / 6;
+      if (!overlay) gl.drawArrays(gl.TRIANGLES, 0, count);
+      else {
+        gl.drawArrays(gl.TRIANGLES, 0, overlay.first);
+        gl.drawArrays(gl.TRIANGLES, overlay.end, count - overlay.end);
+        bind(dynamic);
+        if (uploaded !== overlay.mesh) {
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(overlay.mesh.vertices), gl.DYNAMIC_DRAW);
+          uploaded = overlay.mesh;
+        }
+        gl.drawArrays(gl.TRIANGLES, 0, overlay.mesh.vertices.length / 6);
+      }
     },
     dispose() {
       gl.deleteBuffer(array);
+      gl.deleteBuffer(dynamic);
       gl.deleteProgram(p);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     },
@@ -168,39 +208,41 @@ export function cityPainter(canvas, mesh) {
 }
 
 // Picking uses the visible triangle's interpolated depth, also in the software renderer.
-export function placeAt(mesh, cam, x, y) {
+export function placeAt(mesh, cam, x, y, overlay) {
   let best = -Infinity,
     owner = null;
-  for (const item of mesh.owners.values()) {
-    const corners = [];
-    for (const xx of [item.min[0], item.max[0]])
-      for (const yy of [item.min[1], item.max[1]])
-        for (const zz of [item.min[2], item.max[2]]) corners.push(cam.project([xx, yy, zz]));
-    if (
-      corners.every((p) => p.x < x) ||
-      corners.every((p) => p.x > x) ||
-      corners.every((p) => p.y < y) ||
-      corners.every((p) => p.y > y)
-    )
-      continue;
-    for (const face of item.faces) {
-      const pts = face.points.map(cam.project),
-        a = pts[0];
-      for (let i = 1; i + 1 < pts.length; i++) {
-        const b = pts[i],
-          c = pts[i + 1],
-          det = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
-        if (Math.abs(det) < 0.001) continue;
-        const u = ((b.y - c.y) * (x - c.x) + (c.x - b.x) * (y - c.y)) / det,
-          v = ((c.y - a.y) * (x - c.x) + (a.x - c.x) * (y - c.y)) / det;
-        if (u < 0 || v < 0 || u + v > 1) continue;
-        const z = a.depth * u + b.depth * v + c.depth * (1 - u - v);
-        if (z > best) {
-          best = z;
-          owner = face.owner;
+  for (const source of overlay ? [mesh, overlay.mesh] : [mesh])
+    for (const [id, item] of source.owners) {
+      if (source === mesh && id === overlay?.id) continue;
+      const corners = [];
+      for (const xx of [item.min[0], item.max[0]])
+        for (const yy of [item.min[1], item.max[1]])
+          for (const zz of [item.min[2], item.max[2]]) corners.push(cam.project([xx, yy, zz]));
+      if (
+        corners.every((p) => p.x < x) ||
+        corners.every((p) => p.x > x) ||
+        corners.every((p) => p.y < y) ||
+        corners.every((p) => p.y > y)
+      )
+        continue;
+      for (const face of item.faces) {
+        const pts = face.points.map(cam.project),
+          a = pts[0];
+        for (let i = 1; i + 1 < pts.length; i++) {
+          const b = pts[i],
+            c = pts[i + 1],
+            det = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
+          if (Math.abs(det) < 0.001) continue;
+          const u = ((b.y - c.y) * (x - c.x) + (c.x - b.x) * (y - c.y)) / det,
+            v = ((c.y - a.y) * (x - c.x) + (a.x - c.x) * (y - c.y)) / det;
+          if (u < 0 || v < 0 || u + v > 1) continue;
+          const z = a.depth * u + b.depth * v + c.depth * (1 - u - v);
+          if (z > best) {
+            best = z;
+            owner = face.owner;
+          }
         }
       }
     }
-  }
   return owner;
 }

@@ -62,6 +62,7 @@ function house(m, p) {
   const col = plaster[k % plaster.length],
     roof = roofs[(k >>> 5) % roofs.length],
     y = 0.33;
+  p.shell = { width: w, depth: d, base: y + 0.18, height: h, first: m.vertices.length / 6 };
   const faceZ = z + front * (d / 2 + 0.018);
   m.tag(p.id);
   m.face(
@@ -150,6 +151,7 @@ function house(m, p) {
     m.box(x - 0.12, y + 0.03, z - front * 2.15, w + 0.43, 0.39, 0.23, "#86a46f");
     m.box(x + w * 0.56, y + 0.03, z - front * 1.04, 0.18, 0.35, 1.98, "#a6b589");
   }
+  p.shell.end = m.vertices.length / 6;
   p.anchor = [x, y + h + 1.05, z];
 }
 function workplace(m, p) {
@@ -161,9 +163,10 @@ function workplace(m, p) {
   const w = school ? 6.15 : p.use === "depot" ? 6.3 : 5.3,
     d = school ? 3.59 : 3.92,
     y = 0.31;
-  const floors = Math.min(6, p.plan.floors.length),
+  const floors = p.plan.floors.length,
     story = 1.43,
     h = 1.78 + (floors - 1) * story;
+  p.shell = { width: w, depth: d, base: y + 0.21, height: h, first: m.vertices.length / 6 };
   const trim = school ? "#dfb761" : "#c97d61",
     wall = school ? "#ebcea1" : k % 2 ? "#c99379" : "#b88069";
   m.tag(p.id);
@@ -183,7 +186,11 @@ function workplace(m, p) {
       for (let col = 0; col < 3; col++)
         m.box(x + side * (w / 2 + 0.025), wy + 0.06, z + (col - 1) * 1.04, 0.052, 0.5, 0.62, "#6e8c90");
     }
-    m.box(x, y + h + 0.14 - f * story, z, w + 0.11, 0.1, d + 0.12, "#e1cbb0");
+    const band = y + h + 0.14 - f * story;
+    for (const side of [-1, 1]) {
+      m.box(x, band, z + (side * d) / 2, w + 0.11, 0.1, 0.12, "#e1cbb0");
+      m.box(x + (side * w) / 2, band, z, 0.11, 0.1, d, "#e1cbb0");
+    }
   }
   const roofY = y + h + 0.23;
   if (school) {
@@ -210,6 +217,7 @@ function workplace(m, p) {
   m.box(x, y + 1.28, z + front * (d / 2 + 0.23), 1.65, 0.13, 0.66, trim);
   m.box(x, 0.32, z + front * (d / 2 + 0.51), 1.78, 0.13, 0.79, "#d9c9a7");
   if (!school) workplaceDetails(m, p, w, d, roofY);
+  p.shell.end = m.vertices.length / 6;
   p.anchor = [x, roofY + (school ? 1.35 : 0.8), z];
 }
 function crossing(m, x, z) {

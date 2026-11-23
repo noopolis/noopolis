@@ -1,7 +1,7 @@
-import { cityUrl } from "./routes.js";
+import { sceneUrl } from "./routes.js";
 import { cityLayout } from "./city-layout.js";
 import { streetMesh } from "./city-blocks.js";
-import { interiorMesh } from "./city-interiors.js";
+import { cutawayAmount, cutawayBuilder, placeBounds, pivotOn, zoomAt } from "./city-cutaway.js";
 import { cityCamera, cityPainter, placeAt } from "./city-painter.js";
 import { bindOrbitInput } from "./orbit-input.js";
 import { count } from "./elements.js";
@@ -16,10 +16,15 @@ export function mountCity(canvas, s, u, inspect, actions) {
   const place = city.places.get(u.focus) ?? (u.focus === s.id ? standalone : undefined);
   const district = city.districts.get(place?.district || u.focus);
   const currentDistrict = district?.id !== s.id ? district : null;
-  const floor = place ? Math.max(0, Math.min(u.cityFloor || 0, place.plan.floors.length - 1)) : 0;
-  const inside = place && interiorMesh(place, floor),
-    mesh = inside?.mesh || streetMesh(city);
-  const bounds = inside?.bounds || currentDistrict?.bounds || city.bounds;
+  const floorOf = (p) =>
+    p && (u.cityFloorPlace === p.id || (!u.cityFloorPlace && place === p))
+      ? Math.max(0, Math.min(u.cityFloor || 0, p.plan.floors.length - 1))
+      : 0;
+  const mesh = streetMesh(city),
+    cutaway = cutawayBuilder(mesh);
+  const bounds = place ? placeBounds(place) : currentDistrict?.bounds || city.bounds;
+  const scope = place?.id || currentDistrict?.id || s.id;
+  if (u.cityScope !== scope) Object.assign(u, { cityScope: scope, cityAnchor: null, cityTarget: place?.id });
   const space = canvas.parentElement,
     pane = space.parentElement,
     stage = pane.parentElement;
@@ -85,24 +90,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
         options +
         "</select></label>"
       : "") +
-    (place && place.plan.floors.length > 1
-      ? '<select aria-label="Building floor">' +
-        place.plan.floors
-          .map(
-            (_, i) =>
-              '<option value="' +
-              i +
-              '" ' +
-              (i === floor ? "selected" : "") +
-              ">Floor " +
-              (i + 1) +
-              " / " +
-              place.plan.floors.length +
-              "</option>",
-          )
-          .join("") +
-        "</select>"
-      : "") +
+    '<select aria-label="Building floor" hidden></select>' +
     '<button type="button" data-city-plan aria-pressed="' +
     !!u.cityPlan +
     '">' +
@@ -111,8 +99,9 @@ export function mountCity(canvas, s, u, inspect, actions) {
     "</button>";
   pane.append(toolbar);
   const travel = document.createElement("div");
-  const selected = place?.members.find((p) => p.id === u.selected);
-  const destinations = selected ? places.filter((p) => p !== place && p.members.includes(selected)) : [];
+  const selectedPlace = city.places.get(u.cityTarget) || place;
+  const selected = selectedPlace?.members.find((p) => p.id === u.selected);
+  const destinations = selected ? places.filter((p) => p !== selectedPlace && p.members.includes(selected)) : [];
   if (destinations.length) {
     travel.className = "city-connections";
     travel.innerHTML = destinations
@@ -142,8 +131,9 @@ export function mountCity(canvas, s, u, inspect, actions) {
   const painter = cityPainter(canvas, mesh),
     abort = new AbortController(),
     { signal } = abort;
-  const positionLabels = cityLabels(layer, s, u, city, inside, whole, sectionPlaces);
+  const positionLabels = cityLabels(layer, s, u, city, whole, sectionPlaces);
   let camera,
+    overlay,
     pending = 0,
     lastHover = null;
   const point = (e) => {
@@ -151,13 +141,21 @@ export function mountCity(canvas, s, u, inspect, actions) {
     return { x: e.clientX - b.left, y: e.clientY - b.top };
   };
   function resetCamera() {
-    Object.assign(u, { zoom: 1, orbitPan: { x: 0, y: 0 }, yaw: -0.65, tilt: 0.64 });
+    Object.assign(u, {
+      cityAnchor: null,
+      cityTarget: place?.id,
+      zoom: 1,
+      orbitPan: { x: 0, y: 0 },
+      yaw: -0.65,
+      tilt: 0.64,
+    });
   }
   function go(id, personId) {
     const next = city.places.get(id),
       area = city.districts.get(id);
     if (!next && !area && id !== s.id) return;
     u.focus = id;
+    u.cityFloorPlace = id;
     u.cityFloor =
       personId && next
         ? Math.max(
@@ -165,18 +163,18 @@ export function mountCity(canvas, s, u, inspect, actions) {
             next.plan.floors.findIndex((rooms) => rooms.some((r) => r.people.some((p) => p.id === personId))),
           )
         : 0;
-    // Each doorway opens in cutaway.
+    // Explicit navigation frames the destination on its street.
     u.cityPlan = false;
     if (u.cityPreviousTool) {
       u.orbitTool = u.cityPreviousTool;
       u.cityPreviousTool = null;
     }
     resetCamera();
-    history.replaceState(null, "", cityUrl(id === s.id ? null : id));
+    history.replaceState(null, "", sceneUrl(id === s.id ? null : id));
     inspect(personId || id, false, !!next);
   }
   function open(id) {
-    if (place?.members.some((p) => p.id === id)) return inspect(id, true);
+    if (s.people.some((p) => p.id === id)) return inspect(id, true);
     if (city.places.has(id) || city.districts.has(id)) go(id);
   }
   function up() {
@@ -190,20 +188,21 @@ export function mountCity(canvas, s, u, inspect, actions) {
     else draw();
   }
   function zoom(delta, pivot, target) {
-    const scale = Math.max(0.53, Math.min(4, u.zoom + delta)),
-      p = pivot || { x: space.clientWidth / 2, y: space.clientHeight / 2 };
-    if (delta < 0 && scale < 0.76 && up()) return;
-    if (!place && delta > 0 && scale >= 1.65 && camera) {
-      const id = target || placeAt(mesh, camera, p.x, p.y);
-      if (city.places.has(id) || (!currentDistrict && id !== s.id && city.districts.has(id))) {
-        open(id);
-        return;
-      }
+    if (!camera) return;
+    const p = pivot || { x: camera.w / 2, y: camera.h / 2 };
+    const id = target || placeAt(mesh, camera, p.x, p.y, overlay);
+    const next =
+      city.places.get(id) || (overlay?.inside.seats.some((n) => n.p.id === id) && city.places.get(overlay.id));
+    if (next && delta > 0 && (!u.cityAnchor || u.cityTarget !== next.id)) {
+      u.cityTarget = next.id;
+      pivotOn(camera, u, [next.x, next.shell.base + 0.35, next.z]);
     }
-    const ratio = scale / u.zoom;
-    u.orbitPan.x += (p.x - space.clientWidth / 2 - u.orbitPan.x) * (1 - ratio);
-    u.orbitPan.y += (p.y - space.clientHeight / 2 - u.orbitPan.y) * (1 - ratio);
-    u.zoom = scale;
+    const fullFit = cityCamera(city.bounds, 5.1, u, camera.w, camera.h, u.cityPlan).fit;
+    const scale = Math.max(
+      (0.48 * fullFit) / camera.fit,
+      Math.min(Math.max(3, 320 / camera.fit), u.zoom + delta * (pivot ? 1 : u.zoom)),
+    );
+    zoomAt(u, scale, camera, p);
     draw();
   }
   function draw() {
@@ -215,9 +214,34 @@ export function mountCity(canvas, s, u, inspect, actions) {
       canvas.width = Math.round(w * ratio);
       canvas.height = Math.round(h * ratio);
     }
-    camera = cityCamera(bounds, inside?.height || 5.1, u, w, h, u.cityPlan);
-    painter.draw(camera, ratio);
-    positionLabels(camera, w, h);
+    const height = place
+      ? place.shell.base + (place.shell.height / place.plan.floors.length) * (floorOf(place) + 0.7)
+      : 5.1;
+    camera = cityCamera(bounds, height, u, w, h, u.cityPlan, u.cityAnchor);
+    let target = city.places.get(u.cityTarget) || place;
+    const centerDistance = (p) => {
+      const q = camera.project([p.x, p.shell.base, p.z]);
+      return Math.hypot(q.x - w / 2, q.y - h / 2);
+    };
+    if (!target || centerDistance(target) > Math.hypot(w, h) * 0.66)
+      target = places.reduce((best, p) => (!best || centerDistance(p) < centerDistance(best) ? p : best), null);
+    if (target && centerDistance(target) > Math.hypot(w, h) * 0.73) target = null;
+    const level = floorOf(target);
+    overlay = cutaway(target, level, cutawayAmount(target, camera), u.cityPlan ? 0 : u.yaw);
+    pane.dataset.cutaway = overlay?.id || "";
+    pane.dataset.cutDepth = String(overlay?.amount || 0);
+    const floorSelect = toolbar.querySelector('[aria-label="Building floor"]');
+    const floors = target?.plan.floors.length || 0;
+    floorSelect.hidden = !(overlay?.amount > 0.72 && floors > 1);
+    if (!floorSelect.hidden && floorSelect.dataset.place !== target.id) {
+      floorSelect.innerHTML = target.plan.floors
+        .map((_, i) => '<option value="' + i + '">Floor ' + (i + 1) + " / " + floors + "</option>")
+        .join("");
+      floorSelect.dataset.place = target.id;
+    }
+    if (!floorSelect.hidden) floorSelect.value = String(level);
+    painter.draw(camera, ratio, overlay);
+    positionLabels(camera, w, h, overlay?.amount > 0.72 ? overlay.inside : null);
     badge.textContent = Math.round(u.zoom * 100) + "%";
   }
   function setPlan(value) {
@@ -233,6 +257,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
     toolbar.querySelector("[data-city-plan]").setAttribute("aria-pressed", String(value));
     const hint = stage.querySelector(".gesture-hint");
     hint.innerHTML = (value ? "Drag to pan" : "Hold ⌘ to pan") + "<i></i>Scroll to zoom";
+    u.cityAnchor = null;
     u.zoom = 1;
     u.orbitPan = { x: 0, y: 0 };
     draw();
@@ -251,7 +276,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
     }
     if (e.defaultPrevented || !space.contains(e.target) || e.target.closest("button") || !camera) return;
     const { x, y } = point(e),
-      id = placeAt(mesh, camera, x, y);
+      id = placeAt(mesh, camera, x, y, overlay);
     if (id && id !== place?.id && id !== currentDistrict?.id && id !== s.id) open(id);
   }
   pane.addEventListener("click", handleClick, { signal });
@@ -259,8 +284,16 @@ export function mountCity(canvas, s, u, inspect, actions) {
     "change",
     (e) => {
       if (e.target.getAttribute("aria-label") === "Building floor") {
+        u.cityFloorPlace = e.target.dataset.place;
         u.cityFloor = Number(e.target.value);
-        inspect(place.id, false);
+        const current = city.places.get(u.cityFloorPlace);
+        if (u.cityAnchor && current)
+          u.cityAnchor = [
+            current.x,
+            current.shell.base + ((u.cityFloor + 0.3) * current.shell.height) / current.plan.floors.length,
+            current.z,
+          ];
+        draw();
       } else if (e.target.value) go(e.target.value);
     },
     { signal },
@@ -275,7 +308,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
       }
       const { x, y } = point(e);
       pending = requestAnimationFrame(() => {
-        const id = camera && placeAt(mesh, camera, x, y),
+        const id = camera && placeAt(mesh, camera, x, y, overlay),
           p = city.places.get(id);
         tip.hidden = !p;
         if (!p) return;
@@ -311,7 +344,8 @@ export function mountCity(canvas, s, u, inspect, actions) {
       if (!payload) return;
       e.preventDefault();
       const { x, y } = point(e),
-        hit = e.target.closest("[data-orbit-id]")?.dataset.orbitId || (camera && placeAt(mesh, camera, x, y));
+        hit =
+          e.target.closest("[data-orbit-id]")?.dataset.orbitId || (camera && placeAt(mesh, camera, x, y, overlay));
       const at = city.places.get(hit),
         parent =
           place?.id ||

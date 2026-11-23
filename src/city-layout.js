@@ -9,8 +9,7 @@ export const hasCity = (s) =>
     t.mapSymbol
       ? buildingKinds.has(t.mapSymbol)
       : isHousehold(t) ||
-        Object.hasOwn(BUILDING_USES, t.buildingUse) ||
-        (!s.rootGroupId && t.groupType === "Organization" && buildingKinds.has(landmarkKind(s, t))),
+        Object.hasOwn(BUILDING_USES, t.buildingUse),
   );
 export const householdRole = (p, relations) =>
   p?.householdRole ||

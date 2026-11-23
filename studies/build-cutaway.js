@@ -34,8 +34,8 @@ const options = {
     {
       name: "newsroom-cutaway",
       setup(b) {
-        b.onResolve({ filter: /^\.\/orbit\.js$/ }, (args) =>
-          args.importer === path.join(root, "src", "main.js")
+        b.onResolve({ filter: /^\.\/building-view\.js$/ }, (args) =>
+          args.importer === path.join(root, "src", "scene-views.js")
             ? { path: path.join(studies, "cutaway-view.js") }
             : undefined,
         );

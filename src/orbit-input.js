@@ -2,7 +2,6 @@ import { clampTilt, dragOrbit } from "./orbit-camera.js";
 import { wheelZoomStep } from "./zoom.js";
 
 export function bindOrbitInput(space, u, controls, actions, signal) {
-  const yawSign = actions.yawSign ?? 1;
   let meta = false,
     drag,
     pinch,
@@ -104,7 +103,7 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
       if (drag.middle || tool() === "pan") {
         u.orbitPan.x += dx;
         u.orbitPan.y += dy;
-      } else dragOrbit(u, { yaw: u.yaw, tilt: u.tilt }, dx * yawSign, dy);
+      } else dragOrbit(u, { yaw: u.yaw, tilt: u.tilt }, -dx, dy);
       drag.x = e.clientX;
       drag.y = e.clientY;
       suppress = true;
@@ -150,7 +149,7 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
           u.orbitPan.x += d[0] * 30;
           u.orbitPan.y += d[1] * 30;
         } else {
-          u.yaw += d[0] * 0.14 * yawSign;
+          u.yaw -= d[0] * 0.14;
           u.tilt = clampTilt(u.tilt + d[1] * 0.1);
         }
         actions.draw();
