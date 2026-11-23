@@ -84,6 +84,7 @@ export function summitWorld(
     forum === "G7" ? "7 countries and the European Union" : "19 countries, the European Union and the African Union";
   const description = coverage + ". Officeholders on " + date + ".";
   const project = {
+    sceneRenderer: "summit",
     id: forum.toLowerCase() + "-world",
     name: forum + " world",
     description,
@@ -127,6 +128,7 @@ export function summitWorld(
     project.teams.push({
       ...teamFields(id, seat.name, null, union ? "green" : "blue"),
       groupType: "Organization",
+      summitRole: "delegation",
       description: status + " at the " + forum + " table. Roster of " + date + ".",
       dynamics,
       mode: seat === europeanUnion ? "swarm" : "hierarchical",

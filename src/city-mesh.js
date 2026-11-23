@@ -16,18 +16,20 @@ export function cityMesh() {
     owners = new Map();
   let owner = null;
   function face(points, color, light = 1) {
-    const paint = pigment(color, light);
-    const surface = { points, paint, owner };
-    faces.push(surface);
-    if (owner) {
-      if (!owners.has(owner))
-        owners.set(owner, {
+    surface(points, pigment(color, light), owner);
+  }
+  function surface(points, paint, id) {
+    const polygon = { points, paint, owner: id };
+    faces.push(polygon);
+    if (id) {
+      if (!owners.has(id))
+        owners.set(id, {
           faces: [],
           min: [Infinity, Infinity, Infinity],
           max: [-Infinity, -Infinity, -Infinity],
         });
-      const item = owners.get(owner);
-      item.faces.push(surface);
+      const item = owners.get(id);
+      item.faces.push(polygon);
       for (const p of points)
         for (let j = 0; j < 3; j++) {
           item.min[j] = Math.min(item.min[j], p[j]);
@@ -141,6 +143,7 @@ export function cityMesh() {
     vertices,
     owners,
     face,
+    surface,
     ground,
     box,
     roof,
