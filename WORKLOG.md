@@ -2,6 +2,31 @@
 
 ## Status
 
+The builder offers City, Office building, World Summit and Hierarchy.
+Choose a skin at creation, in group settings or from the component palette.
+Drop a skin onto a group to change how that part of the project is drawn.
+Saved societies, organizations and teams can be placed inside other projects.
+Each copy keeps its nested skins. Browser saves and ZIP exports retain them.
+
+The [European summit neighborhood](http://127.0.0.1:52948/canvas.html?place=european-summit-district#city)
+is a fictional district with a G7 venue, a hospital, an airport and three homes.
+Four of its eight residents have jobs and editable return commutes. The same
+resident can be followed between a household and a workplace. The summit uses
+the nine delegates from the standalone G7 world. The hospital and the airport
+each open onto their own team's floor plan.
+
+The [G20 summit](http://127.0.0.1:52949/canvas.html?place=g20-world#summit)
+opens all three floors together. All 21 delegations have readable, selectable
+labels on desktop and phone. Clicking a floor, delegation or briefing team
+frames it. Wheel zoom stays in the same scene. In the deeper Évian preset
+Canada's delegation opens onto its policy commission and its advisers.
+
+In headless Chrome, Codex followed a resident from home to work and back,
+changed a nested skin by dragging, reopened saved settings and downloaded
+the ZIP. Deep links and wheel zoom also passed. The exported neighborhood
+contains 17 distinct agent workspaces.
+All 87 builder tests and both newsroom study tests passed.
+
 Organizations open as one isometric cutaway building. The saved teams supply
 its rooms and the roster supplies its occupants. An agent with several
 memberships gets one desk in their most specific team. The
@@ -22,7 +47,7 @@ the exterior. Horizontal orbit follows the drag. Command temporarily pans.
 
 Codex verified all 200 seats, the G7, G20 and Évian presets, both drag
 axes, continuous wheel zoom, saved views and the offline phone build.
-All 79 builder tests and both newsroom study tests passed in the local build.
+The earlier building and city release passed all 79 builder tests and both newsroom study tests.
 
 Residential societies now open in City. The [Canal Ward city](http://127.0.0.1:55567/canvas.html?place=canal-ward#city)
 shows 50 houses, five schools and five workplaces across five districts.
@@ -349,15 +374,11 @@ The editor exports public Spawnfile sources and saves local folder revisions.
 
 ## Next steps
 
-The operator wants larger G7 delegations and direct G20 floor navigation.
-Codex checked both presets. The G7 world seats nine leaders. The G20 starts
-on the top floor with five accessible room labels for its 21 delegations.
-The proposed G20 overview exposes all three floors, with a direct click or
-tap to approach a room and a continuous zoom back out. The proposed G7 pairs
-each leader's office with a briefing room for role-based foreign affairs and
-finance advisers and a sherpa. The two EU presidents share their office.
-This would yield 33 agents, 16 delegation rooms and a shared plenary.
-The operator's sign-off on the two structural changes is pending.
+The operator is considering a larger standalone G7 roster. The proposed G7
+pairs each leader's office with a briefing room for foreign affairs and finance
+advisers and a sherpa. The two EU presidents share their office. This would
+yield 33 agents, 16 delegation rooms and a shared plenary. The roster decision
+is independent of the reusable World Summit skin and G20 navigation.
 [Italian Foreign Ministry on G7 roles](https://www.esteri.it/en/temi/organizzazioni_internazionali/g7/)
 and [European Council on summit representation](https://www.consilium.europa.eu/en/european-council/international-summits-involving-the-eu/).
 
