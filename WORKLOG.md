@@ -2,6 +2,12 @@
 
 ## Status
 
+Pan is the default 3D tool. Holding Command temporarily selects Orbit.
+On a town's first visit, the camera eases closer, pauses for two seconds and
+enters a furnished home on the same street. Drag to interrupt or replay from
+the toolbar. Reduced motion offers an immediate visit. Saved views and direct
+building links keep their position. The European tour ends at the Moss home.
+
 The builder offers City, Office building, World Summit and Hierarchy.
 Choose a skin at creation, in group settings or from the component palette.
 Drop a skin onto a group to change how that part of the project is drawn.
@@ -21,11 +27,11 @@ labels on desktop and phone. Clicking a floor, delegation or briefing team
 frames it. Wheel zoom stays in the same scene. In the deeper Évian preset
 Canada's delegation opens onto its policy commission and its advisers.
 
-In headless Chrome, Codex followed a resident from home to work and back,
-changed a nested skin by dragging, reopened saved settings and downloaded
-the ZIP. Deep links and wheel zoom also passed. The exported neighborhood
-contains 17 distinct agent workspaces.
-All 87 builder tests and both newsroom study tests passed.
+Chrome checked home-to-work travel, saved skins, deep links and the 17-agent ZIP.
+Desktop and phone checks covered the town pause, interruption, replay, saved
+camera positions and the offline cutaway in portrait and landscape. The tour
+opens the Iris household in the 200-resident Canal Ward.
+All 90 builder tests and both newsroom study tests passed.
 
 Organizations open as one isometric cutaway building. The saved teams supply
 its rooms and the roster supplies its occupants. An agent with several
@@ -41,9 +47,9 @@ replay also has offices for the newsroom and each country's policy commission.
 The room directory includes their parent groups.
 
 Zoom opens a [Canal Ward house](http://127.0.0.1:55567/canvas.html?place=home-anvil#city)
-on its own lot. The roof and walls facing the viewer recede with zoom.
-The same street, buildings and camera stay in view. Scrolling back restores
-the exterior. Horizontal orbit follows the drag. Command temporarily pans.
+on its own lot. The roof opens first, with solid rear walls and dashed
+outlines for the front walls and room partitions. Turning the camera changes
+which walls are outlined. Scrolling back restores the exterior.
 
 Codex verified all 200 seats, the G7, G20 and Évian presets, both drag
 axes, continuous wheel zoom, saved views and the offline phone build.
@@ -71,8 +77,8 @@ resident to the second office floor without WebGL or network requests.
 All 74 builder tests and both newsroom study tests passed.
 
 The newsroom cutaway now tracks horizontal drag using its camera's own azimuth.
-The signed mouse regression reproduced the reversed movement. Both mouse axes,
-arrow keys, temporary Command-pan and the floor plan passed in headless Chrome.
+The signed mouse regression reproduced the reversed movement. Headless Chrome
+checked both mouse axes, arrow keys, the temporary tool and the floor plan.
 
 All five newsroom desks are reversed around their original table centers.
 The robots keep their original facing direction. Each has the keyboard
@@ -94,8 +100,8 @@ on the same model. Streets, the bicycle and the newsstand are scenery.
 
 The [newsroom study](http://127.0.0.1:57249/canvas.html#3d) runs on loopback.
 Its WebGL library is scoped to the study. Headless Chrome verified both views
-at 320, 390, 720 and 1440 pixels, floor picking, all five identities, Command
-pan, Fit, keyboard controls, resize, remount and the offline file at DPR 2
+at 320, 390, 720 and 1440 pixels, floor picking, all five identities, the Command
+modifier, Fit, keyboard controls, resize, remount and the offline file at DPR 2
 with zero network requests. From this repo's root, install the study with
 `npm ci --prefix studies`, then run `npm --prefix studies run cutaway -- --serve`.
 
@@ -110,8 +116,8 @@ The 3D canvas starts with the organization and its immediate groups. Zoom or
 click to enter a group, or zoom out one level. A society has a skyline. Groups
 can appear as campuses, offices, schools, homes, districts or meeting tables. Small casts of
 up to six people and ten groups include their avatars immediately. Shared
-members keep one identity. Orbit is the default. Holding Command temporarily
-pans, including halfway through a drag. The floating tools also allow touch
+members keep one identity. Command switches between Pan and Orbit, including
+halfway through a drag. The floating tools also allow touch
 and keyboard use. Label placement favors selected, nearby and central nodes.
 
 All 67 tests passed, including the browser controls and Spawnfile integration.

@@ -105,7 +105,8 @@ export function interiorMesh(place, index, embedded = false) {
   const w = cols * rw,
     d = rows * rd + hall,
     seats = [],
-    labels = [];
+    labels = [],
+    partitions = [];
   const back = -d / 2,
     left = -w / 2,
     right = w / 2;
@@ -135,16 +136,31 @@ export function interiorMesh(place, index, embedded = false) {
     if (house && room.type !== "kitchen") {
       for (let j = 1; j < 8; j++) m.ground(x, far + (rd * j) / 8, rw - 0.13, 0.019, 0.143, "#caa981");
     }
-    // Tall back walls and low cut walls leave the furniture in view.
+    // Embedded floors share the exterior of their street building.
     if (!row && !embedded) {
       m.box(x, 0.14, far, rw, 1.96, 0.13, house ? "#e5c7a5" : "#d6ceae");
       windowPane(m, x - 0.56, far + 0.085);
     }
-    if (!embedded || col > 0) m.box(outerLeft, 0.14, z, 0.13, col === 0 ? 0.4 : 0.63, rd, "#e4d8bd");
+    if (!embedded || col > 0) {
+      const height = col === 0 ? 0.4 : 0.86;
+      m.box(outerLeft, 0.14, z, 0.13, height, rd, "#e4d8bd");
+      if (col > 0)
+        partitions.push([
+          [outerLeft, 0.14 + height, far],
+          [outerLeft, 0.14 + height, near],
+        ]);
+    }
     if (!embedded && col === cols - 1) m.box(outerRight, 0.14, z, 0.14, 1.03, rd, "#dccbad");
     const doorZ = row ? far : near;
-    for (const side of [-1, 1])
-      m.box(x + side * (rw / 4 + 0.29), 0.14, doorZ, rw / 2 - 0.61, 0.43, 0.15, "#e4d8be");
+    for (const side of [-1, 1]) {
+      const middle = x + side * (rw / 4 + 0.29),
+        width = rw / 2 - 0.61;
+      m.box(middle, 0.14, doorZ, width, 0.56, 0.15, "#e4d8be");
+      partitions.push([
+        [middle - width / 2, 0.7, doorZ],
+        [middle + width / 2, 0.7, doorZ],
+      ]);
+    }
     if (row && !embedded) m.box(x, 0.14, near, rw, 0.32, 0.14, "#e4d8be");
     if (room.type === "bedroom") {
       rug(m, x + 0.77, z + 0.38, 2.07, 2.52, textiles[(index + i + 2) % textiles.length]);
@@ -189,6 +205,7 @@ export function interiorMesh(place, index, embedded = false) {
     mesh: m,
     seats,
     labels,
+    partitions,
     width: w,
     depth: d,
     bounds: [left - 0.5, right + 0.5, back - 0.5, d / 2 + 0.5],

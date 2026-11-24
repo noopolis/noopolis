@@ -1,4 +1,4 @@
-import { isometric } from "./orbit-camera.js";
+import { cityHome, isometric } from "./orbit-camera.js";
 
 const vertexSource = `attribute vec3 point;
 attribute vec3 color;
@@ -13,7 +13,8 @@ void main(){
 }`;
 const fragmentSource = `precision mediump float;
 varying vec3 ink;
-void main(){ gl_FragColor=vec4(ink,1.0); }`;
+uniform float opacity;
+void main(){ gl_FragColor=vec4(ink,opacity); }`;
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
@@ -32,9 +33,9 @@ export function cityCamera(bounds, height, u, w, h, plan = false, pivot, frame) 
     ? axes(0, Math.PI / 2)
     : u.orthographic
       ? axes(isometric.yaw, isometric.tilt)
-      : axes(-0.65, 0.64);
+      : axes(cityHome.yaw, cityHome.tilt);
   const points = frame || [];
-  if(!frame) for (const x of [l, r]) for (const z of [b, t]) for (const y of [0, height]) points.push([x, y, z]);
+  if (!frame) for (const x of [l, r]) for (const z of [b, t]) for (const y of [0, height]) points.push([x, y, z]);
   const span = (axis) =>
     Math.max(...points.map((p) => dot(p, axis))) - Math.min(...points.map((p) => dot(p, axis)));
   const fit = Math.min(
@@ -87,7 +88,7 @@ function fallback(canvas, mesh) {
       h = canvas.height,
       image = ctx.createImageData(w, h),
       depth = new Float32Array(w * h).fill(-Infinity);
-    function paintFace(face) {
+    function paintFace(face, alpha = 1, backdrop) {
       const pts = face.points.map((point) => {
         const p = cam.project(point);
         return { x: p.x * ratio, y: p.y * ratio, z: p.depth };
@@ -112,15 +113,27 @@ function fallback(canvas, mesh) {
               j = y * w + x;
             if (z < depth[j]) continue;
             depth[j] = z;
-            image.data[j * 4] = rgb[0];
-            image.data[j * 4 + 1] = rgb[1];
-            image.data[j * 4 + 2] = rgb[2];
-            image.data[j * 4 + 3] = 255;
+            const k = j * 4;
+            if (backdrop) {
+              const behind = ((1 - alpha) * backdrop[k + 3]) / 255,
+                out = alpha + behind;
+              for (let n = 0; n < 3; n++) image.data[k + n] = (rgb[n] * alpha + backdrop[k + n] * behind) / out;
+              image.data[k + 3] = 255 * out;
+            } else {
+              image.data[k] = rgb[0];
+              image.data[k + 1] = rgb[1];
+              image.data[k + 2] = rgb[2];
+              image.data[k + 3] = 255;
+            }
           }
       }
     }
     for (const face of mesh.faces) if (!overlay || face.owner !== overlay.id) paintFace(face);
-    if (overlay) for (const face of overlay.mesh.faces) paintFace(face);
+    for (const layer of overlay?.layers || []) {
+      if (layer.alpha <= 0) continue;
+      const backdrop = layer.alpha < 1 ? image.data.slice() : null;
+      for (const face of layer.mesh.faces) paintFace(face, layer.alpha, backdrop);
+    }
     ctx.putImageData(image, 0, 0);
   }
   return {
@@ -140,8 +153,7 @@ export function cityPainter(canvas, mesh) {
   gl.useProgram(p);
   gl.bindBuffer(gl.ARRAY_BUFFER, array);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.vertices), gl.STATIC_DRAW);
-  const dynamic = gl.createBuffer();
-  let uploaded;
+  const sections = [];
   const attrs = ["point", "color"].map((key) => gl.getAttribLocation(p, key));
   function bind(buffer) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -151,7 +163,7 @@ export function cityPainter(canvas, mesh) {
     });
   }
   const uniforms = Object.fromEntries(
-    ["rightAxis", "downAxis", "frontAxis", "gain", "origin", "depthScale"].map((key) => [
+    ["rightAxis", "downAxis", "frontAxis", "gain", "origin", "depthScale", "opacity"].map((key) => [
       key,
       gl.getUniformLocation(p, key),
     ]),
@@ -168,7 +180,34 @@ export function cityPainter(canvas, mesh) {
   depthRange();
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
+  gl.uniform1f(uniforms.opacity, 1);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.clearColor(0, 0, 0, 0);
+  function drawSection({ mesh, alpha }, index) {
+    if (alpha <= 0 || !mesh.vertices.length) return;
+    const slot = (sections[index] ||= { buffer: gl.createBuffer() });
+    bind(slot.buffer);
+    if (slot.mesh !== mesh) {
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.vertices), gl.STATIC_DRAW);
+      slot.mesh = mesh;
+    }
+    const count = mesh.vertices.length / 6;
+    if (alpha === 1) {
+      gl.drawArrays(gl.TRIANGLES, 0, count);
+      return;
+    }
+    // Blend the nearest cover surface once, even where its trim overlaps a wall.
+    gl.colorMask(false, false, false, false);
+    gl.drawArrays(gl.TRIANGLES, 0, count);
+    gl.colorMask(true, true, true, true);
+    gl.depthFunc(gl.EQUAL);
+    gl.enable(gl.BLEND);
+    gl.uniform1f(uniforms.opacity, alpha);
+    gl.drawArrays(gl.TRIANGLES, 0, count);
+    gl.uniform1f(uniforms.opacity, 1);
+    gl.disable(gl.BLEND);
+    gl.depthFunc(gl.LEQUAL);
+  }
   return {
     replace(next) {
       mesh = next;
@@ -190,17 +229,12 @@ export function cityPainter(canvas, mesh) {
       else {
         gl.drawArrays(gl.TRIANGLES, 0, overlay.first);
         gl.drawArrays(gl.TRIANGLES, overlay.end, count - overlay.end);
-        bind(dynamic);
-        if (uploaded !== overlay.mesh) {
-          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(overlay.mesh.vertices), gl.DYNAMIC_DRAW);
-          uploaded = overlay.mesh;
-        }
-        gl.drawArrays(gl.TRIANGLES, 0, overlay.mesh.vertices.length / 6);
+        overlay.layers.forEach(drawSection);
       }
     },
     dispose() {
       gl.deleteBuffer(array);
-      gl.deleteBuffer(dynamic);
+      for (const slot of sections) if (slot) gl.deleteBuffer(slot.buffer);
       gl.deleteProgram(p);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     },
@@ -211,7 +245,8 @@ export function cityPainter(canvas, mesh) {
 export function placeAt(mesh, cam, x, y, overlay) {
   let best = -Infinity,
     owner = null;
-  for (const source of overlay ? [mesh, overlay.mesh] : [mesh])
+  const sources = overlay ? [mesh, ...overlay.layers.filter((l) => l.alpha >= 0.5).map((l) => l.mesh)] : [mesh];
+  for (const source of sources)
     for (const [id, item] of source.owners) {
       if (source === mesh && id === overlay?.id) continue;
       const corners = [];

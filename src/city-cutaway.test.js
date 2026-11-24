@@ -6,7 +6,7 @@ import { streetMesh } from "./city-blocks.js";
 import { cutawayBuilder, placeBounds } from "./city-cutaway.js";
 import { cityCamera, placeAt } from "./city-painter.js";
 
-test("zoom lowers the actual roof in place and the low wall stays on the viewer's side", () => {
+test("zoom removes the roof, preserves the far wall and traces the near wall and room partitions", () => {
   const city = cityLayout(canalWard(3)),
     street = streetMesh(city),
     home = city.places.get("home-anvil");
@@ -17,8 +17,12 @@ test("zoom lowers the actual roof in place and the low wall stays on the viewer'
   assert.equal(cut(home, 0, 0, yaw), null);
   const part = cut(home, 0, 0.4, yaw),
     full = cut(home, 0, 1, yaw);
-  assert.ok(original.max[1] > part.mesh.owners.get(home.id).max[1]);
-  assert.ok(part.mesh.owners.get(home.id).max[1] > full.mesh.owners.get(home.id).max[1]);
+  assert.ok(part.layers[2].alpha > 0 && part.layers[2].alpha < 1);
+  assert.equal(part.layers[1].alpha, 1);
+  assert.equal(full.layers[2].alpha, 0);
+  assert.equal(full.layers[1].alpha, 0);
+  assert.equal(part.mesh, full.mesh);
+  assert.ok(original.max[1] > full.mesh.owners.get(home.id).max[1]);
   assert.equal(
     full.end - full.first,
     original.faces.reduce((n, f) => n + 3 * (f.points.length - 2), 0),
@@ -27,13 +31,20 @@ test("zoom lowers the actual roof in place and the low wall stays on the viewer'
     const z = home.z + (side * home.shell.depth) / 2;
     const verts = layer.mesh.owners
       .get(home.id)
-      .faces.flatMap((f) => f.points)
-      .filter((p) => Math.abs(p[2] - z) < 0.00001);
+      .faces.filter((f) => f.points.every((p) => Math.abs(p[2] - z) < 0.00001))
+      .flatMap((f) => f.points);
     return Math.max(...verts.map((v) => v[1]));
   };
   assert.ok(edge(full, 1) < edge(full, -1));
+  assert.ok(edge(full, -1) >= home.shell.base + home.shell.height - 0.07);
+  const front = full.contours.filter((w) => w.exterior);
+  assert.equal(front.length, 1);
+  assert.ok(front[0].corners.every((v) => Math.abs(v[2] - home.z - home.shell.depth / 2) < 0.001));
+  assert.ok(full.contours.some((w) => !w.exterior));
   const reverse = cut(home, 0, 1, Math.PI);
   assert.ok(edge(reverse, -1) < edge(reverse, 1));
+  assert.ok(reverse.contours.filter((w) => w.exterior).every((w) => w.corners.every((p) => p[2] < home.z)));
+  assert.equal(cut(home, 0, 1, 0, true).contours.filter((w) => w.exterior).length, 0);
   assert.deepEqual(reverse.inside.seats, full.inside.seats);
   const camera = cityCamera(
     placeBounds(home),

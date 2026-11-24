@@ -10,84 +10,118 @@ export function cutawayAmount(place, camera) {
   if (!place) return 0;
   const span =
     camera.scale * (Math.abs(camera.right[0]) * place.shell.width + Math.abs(camera.right[2]) * place.shell.depth);
-  const start = Math.min(105, camera.w * 0.24),
-    full = Math.min(235, camera.w * 0.53);
+  const start = Math.min(105, camera.w * 0.24, camera.h * 0.27),
+    full = Math.min(235, camera.w * 0.53, camera.h * 0.6);
   const t = Math.max(0, Math.min(1, (span - start) / (full - start)));
   return t * t * (3 - 2 * t);
 }
 
-// Keep the part of each facade polygon below the sloping cut.
-function clip(points, distance) {
-  const result = [];
-  let a = points.at(-1),
-    da = distance(a);
+// Split a facade at an actual storey boundary. Each piece keeps its authored paint.
+function splitAt(points, y) {
+  if (points.every((p) => p[1] <= y)) return [points, []];
+  if (points.every((p) => p[1] >= y)) return [[], points];
+  const below = [],
+    above = [];
+  let a = points.at(-1);
   for (const b of points) {
-    const db = distance(b);
-    if (da > 0 !== db > 0) {
-      const t = da / (da - db);
-      result.push(a.map((v, i) => v + (b[i] - v) * t));
+    if ((a[1] < y && b[1] > y) || (a[1] > y && b[1] < y)) {
+      const t = (y - a[1]) / (b[1] - a[1]);
+      const cross = [a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t];
+      below.push(cross);
+      above.push(cross);
     }
-    if (db <= 0) result.push(b);
+    if (b[1] <= y) below.push(b);
+    if (b[1] >= y) above.push(b);
     a = b;
-    da = db;
   }
-  return result;
+  return [below, above];
+}
+
+function floorInWorld(place, index) {
+  const { shell, x, z } = place,
+    local = interiorMesh(place, index, true);
+  const sx = shell.width / (local.width + 0.32),
+    sz = shell.depth / (local.depth + 0.32);
+  const story = shell.height / place.plan.floors.length,
+    base = shell.base + index * story + 0.014;
+  const sy = Math.min(Math.sqrt(sx * sz), story / 2.3);
+  const project = ([dx, y, dz]) => [x + dx * sx, base + y * sy, z + dz * sz];
+  const move = (node) => ({ ...node, at: project(node.at) });
+  return {
+    id: place.id,
+    index,
+    base,
+    ceiling: base + story - 0.05,
+    sy,
+    faces: local.mesh.faces.map((f) => ({ ...f, points: f.points.map(project) })),
+    partitions: local.partitions.map((edge) => edge.map(project)),
+    seats: local.seats.map(move),
+    labels: local.labels.map(move),
+  };
+}
+
+function section(place, floor, owner, frontX, frontZ) {
+  const { shell, x, z } = place,
+    { base, ceiling } = floor;
+  const open = cityMesh(),
+    front = cityMesh(),
+    roof = cityMesh();
+  const contours = [];
+  function trace(a, b, exterior) {
+    contours.push({ exterior, corners: [a, [a[0], ceiling, a[2]], [b[0], ceiling, b[2]], b] });
+  }
+  const halfW = shell.width / 2,
+    halfD = shell.depth / 2,
+    sill = base + 0.12 * floor.sy;
+  for (const [a, b] of floor.partitions) trace(a, b, false);
+  if (frontX) trace([x + frontX * halfW, sill, z - halfD], [x + frontX * halfW, sill, z + halfD], true);
+  if (frontZ) trace([x - halfW, sill, z + frontZ * halfD], [x + halfW, sill, z + frontZ * halfD], true);
+  for (const face of owner.faces) {
+    const [wall, above] = splitAt(face.points, ceiling);
+    if (above.length >= 3) roof.surface(above, face.paint, place.id);
+    if (wall.length < 3) continue;
+    const near =
+      (frontX && wall.every((p) => frontX * (p[0] - x) >= halfW - 0.16)) ||
+      (frontZ && wall.every((p) => frontZ * (p[2] - z) >= halfD - 0.16));
+    if (near) {
+      const [lower, upper] = splitAt(wall, sill);
+      if (lower.length >= 3) open.surface(lower, face.paint, place.id);
+      if (upper.length >= 3) front.surface(upper, face.paint, place.id);
+    } else open.surface(wall, face.paint, place.id);
+  }
+  for (const f of floor.faces) open.surface(f.points, f.paint, f.owner);
+  return { mesh: open, front, roof, contours, id: place.id, first: shell.first, end: shell.end, inside: floor };
 }
 
 export function cutawayBuilder(street) {
-  let cachedFloor, cachedAngle, cachedAmount, overlay;
-  function floorInWorld(place, index) {
-    const { shell, x, z } = place;
-    const local = interiorMesh(place, index, true);
-    const sx = shell.width / (local.width + 0.32),
-      sz = shell.depth / (local.depth + 0.32);
-    const story = shell.height / place.plan.floors.length,
-      base = shell.base + index * story + 0.014;
-    const sy = Math.min(Math.sqrt(sx * sz), story / 2.3);
-    const project = ([dx, y, dz]) => [x + dx * sx, base + y * sy, z + dz * sz];
-    const faces = local.mesh.faces.map((f) => ({ ...f, points: f.points.map(project) }));
-    const move = (n) => ({ ...n, at: project(n.at) });
-    return {
-      id: place.id,
-      index,
-      faces,
-      base,
-      story,
-      sy,
-      seats: local.seats.map(move),
-      labels: local.labels.map(move),
-    };
-  }
-  return (place, index, amount, yaw) => {
+  let floor, model, sides;
+  const facing = (n) => (Math.abs(n) < 0.025 ? 0 : Math.sign(n));
+  return (place, index, amount, yaw, plan = false) => {
     if (!place || amount <= 0) return null;
-    if (cachedFloor?.id !== place.id || cachedFloor.index !== index) {
-      cachedFloor = floorInWorld(place, index);
-      overlay = null;
+    const frontX = plan ? 0 : facing(Math.sin(yaw)),
+      frontZ = plan ? 0 : facing(Math.cos(yaw));
+    const key = frontX + "/" + frontZ;
+    if (floor?.id !== place.id || floor.index !== index) {
+      floor = floorInWorld(place, index);
+      model = null;
     }
-    if (overlay && cachedAmount === amount && cachedAngle === yaw) return overlay;
-    const { shell } = place,
-      floor = cachedFloor;
-    const m = cityMesh(),
-      owner = street.owners.get(place.id);
-    const sx = Math.sin(yaw),
-      sz = Math.cos(yaw),
-      extent = Math.abs(sx) * shell.width + Math.abs(sz) * shell.depth;
-    const top = owner.max[1] + 0.05,
-      rise = Math.min(floor.story * 0.78, floor.sy * 2.2);
-    const distance = ([x, y, z]) => {
-      const near = ((x - place.x) * sx + (z - place.z) * sz) / extent;
-      const sill = floor.base + 0.035 + rise * (0.5 - near);
-      return y - (top + (sill - top) * amount);
+    if (!model || sides !== key) {
+      model = section(place, floor, street.owners.get(place.id), frontX, frontZ);
+      sides = key;
+    }
+    // First remove the ceiling, then let the near facades give way to their outline.
+    const roofAlpha = Math.max(0, 1 - amount / 0.5),
+      frontAlpha = Math.min(1, 2 * (1 - amount));
+    return {
+      ...model,
+      amount,
+      outlineOpacity: 1 - frontAlpha,
+      layers: [
+        { mesh: model.mesh, alpha: 1 },
+        { mesh: model.front, alpha: frontAlpha },
+        { mesh: model.roof, alpha: roofAlpha },
+      ],
     };
-    for (const face of owner.faces) {
-      const points = clip(face.points, distance);
-      if (points.length >= 3) m.surface(points, face.paint, place.id);
-    }
-    for (const face of floor.faces) m.surface(face.points, face.paint, face.owner);
-    cachedAngle = yaw;
-    cachedAmount = amount;
-    overlay = { id: place.id, mesh: m, first: shell.first, end: shell.end, inside: floor, amount };
-    return overlay;
   };
 }
 
