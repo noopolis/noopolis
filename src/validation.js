@@ -135,6 +135,7 @@ export function validateSociety(s) {
       (p.portrait !== undefined && (!Number.isInteger(p.portrait) || p.portrait < -1 || p.portrait > 8)) ||
       (p.traits !== undefined && (!list(p.traits) || p.traits.some((t) => !str(t)))) ||
       !list(p.teamIds) ||
+      (p.toolContext !== undefined && p.toolContext !== "@none" && !p.teamIds.includes(p.toolContext)) ||
       p.teamIds.some((id) => !teamIds.has(id)) ||
       new Set(p.teamIds).size !== p.teamIds.length ||
       ![p.role, p.story, p.goal, p.instructions].every(str) ||

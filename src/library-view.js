@@ -5,6 +5,7 @@ import { societyPresets, reusableProjects, templateType } from "./projects.js";
 import { btn } from "./elements.js";
 import { templateCard, destinations } from "./preset-panel.js";
 import { esc as e, icon } from "./visuals.js";
+import { worldPackages } from "./simulation.js";
 import { skinCatalog } from "./scene-kind.js";
 
 const categories = [
@@ -13,6 +14,7 @@ const categories = [
   ["teams", "Teams", "people"],
   ["families", "Families", "home"],
   ["skins", "Visual skins", "layers"],
+  ["simulation", "Simulation packages", "globe"],
   ["server", "MCP servers", "code"],
   ["toolset", "Toolsets", "layers"],
   ["bundle", "Tool bundles", "library"],
@@ -40,6 +42,7 @@ export function libraryView(data, s, u) {
   collections.organizations.push(...own.filter((p) => templateType(p) === "organization"));
   collections.saved = data.favourites;
   collections.skins = skinCatalog;
+  collections.simulation = worldPackages;
   const items = collections[tab];
   const menu = categories
     .map(
@@ -63,7 +66,9 @@ export function libraryView(data, s, u) {
       "</select></label>";
   const list = items
     .map((v) =>
-      tab === "skins"
+      tab === "simulation"
+        ? `<article class="preset-card"><div class="preset-info"><h3>${e(v.name)}</h3><p>${e(v.description)}</p>${s ? btn("world-package", "Add to simulation", "plus", "button preset-add", v.id) : ""}</div></article>`
+        : tab === "skins"
         ? `<article class="preset-card"><div class="preset-info"><h3>${icon(v.icon)} ${e(v.name)}</h3><p>${e(v.description)}</p>${s ? btn("apply-skin", "Apply skin", "layers", "button preset-add", v.id) : ""}</div></article>`
         : v.kind
           ? assetCard(v, !!s)
@@ -74,7 +79,7 @@ export function libraryView(data, s, u) {
     ? btn("create-asset", "New " + assetKinds[tab].toLowerCase(), "plus", "button outline", tab)
     : "";
   const intro =
-    tab === "skins"
+    tab === "simulation" ? "Add variables and generators to a project’s Simfile." : tab === "skins"
       ? "Choose how to draw a project or one of its groups."
       : tab === "server"
         ? "Connect a running MCP service. Edit a starter’s endpoint to match your service."
@@ -93,5 +98,5 @@ export function libraryView(data, s, u) {
                     : s
                       ? "Add a ready-made group to your society."
                       : "Start a project from a ready-made group.";
-  return `<section class="library-page"><header class="library-head"><div>${icon("library")}<h1>Library</h1></div><p>Reusable pieces for your society</p></header><div class="collection-layout"><nav aria-label="Library categories" class="collection-tabs">${menu}</nav><div class="collection-content"><header><div><h2>${label}</h2><p>${intro}</p></div>${create}</header>${!assetKinds[tab] && tab !== "societies" ? destination : ""}<div class="collection-grid">${list || "<p>Star a group or save a society from its menu to keep a preset here.</p>"}</div></div></div></section>`;
+  return `<section class="library-page"><header class="library-head"><div>${icon("library")}<h1>Library</h1></div><p>Reusable pieces for your society</p></header><div class="collection-layout"><nav aria-label="Library categories" class="collection-tabs">${menu}</nav><div class="collection-content"><header><div><h2>${label}</h2><p>${intro}</p></div>${create}</header>${!assetKinds[tab] && !["societies", "simulation"].includes(tab) ? destination : ""}<div class="collection-grid">${list || "<p>Star a group or save a society from its menu to keep a preset here.</p>"}</div></div></div></section>`;
 }

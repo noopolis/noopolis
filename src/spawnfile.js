@@ -80,7 +80,7 @@ const normalize = (society) => {
     const prior = taken.get(id.toLowerCase());
     if (prior)
       fail(
-        `ID ${q(id)} of ${owner} collides with ${prior}; IDs must be unique (case-insensitive) across the society, teams and people.`,
+        `ID ${q(id)} of ${owner} collides with ${prior}. IDs must be unique (case-insensitive) across the society, teams and agents.`,
       );
     taken.set(id.toLowerCase(), owner);
   };
@@ -118,11 +118,11 @@ const normalize = (society) => {
 
   const people = new Map();
   list(society.people, "society.people").forEach((raw, index) => {
-    const where = `person #${index + 1}`;
+    const where = `agent #${index + 1}`;
     if (!isRecord(raw)) fail(`${where} must be an object.`);
     const id = checkId(raw.id, `${where}.id`);
-    claim(id, `person ${q(id)}`);
-    const at = `person ${q(id)}`;
+    claim(id, `agent ${q(id)}`);
+    const at = `agent ${q(id)}`;
     const teamIds = list(raw.teamIds, `${at}.teamIds`).map((teamId, i) => checkId(teamId, `${at}.teamIds[${i}]`));
     teamIds.forEach((teamId, i) => {
       if (!teams.has(teamId)) fail(`${at}.teamIds references unknown team ${q(teamId)}.`);
@@ -186,11 +186,11 @@ const buildTree = (model) => {
     if (person.teamIds.length === 0) root.people.push(person.id);
     for (const teamId of person.teamIds) teams.get(teamId).people.push(person.id);
   }
-  if (root.people.length + root.children.length === 0) fail("the society has no people or teams to export.");
+  if (root.people.length + root.children.length === 0) fail("the society has no agents or teams to export.");
   for (const team of teams.values()) {
     const at = `team ${q(team.id)}`;
     if (team.people.length + team.children.length === 0)
-      fail(`${at} is empty; add a person or a sub-team before exporting.`);
+      fail(`${at} is empty. Add an agent or a subgroup before exporting.`);
     if (team.mode === "swarm" && team.leadId !== null) fail(`${at} is a swarm and must not have a lead.`);
     if (team.mode === "hierarchical") {
       if (team.leadId === null) fail(`${at} is hierarchical and needs a lead.`);
@@ -227,7 +227,7 @@ const placeRelations = (model) => {
         return ids.length ? ids.map((teamId) => chain(teams, teamId)) : [[null]];
       }
       if (teams.has(endpoint)) return [chain(teams, endpoint)];
-      return fail(`${at} points to unknown person or team ${q(endpoint)}.`);
+      return fail(`${at} points to unknown agent or team ${q(endpoint)}.`);
     };
     const fromChains = chainsFor(from);
     const toChains = chainsFor(to);
@@ -348,7 +348,7 @@ export const projectFiles = (society) => {
   placeRelations(model);
   const { root, teams, people } = model;
   const rootTeam = { ...root, mode: "swarm", leadId: null, summary: root.description, dynamics: "" };
-  const files = society.rootGroupId ? {} : worldFiles(society);
+  const files = society.rootGroupId && !society.worldFiles?.Simfile ? {} : worldFiles(society);
   const groups = society.rootGroupId ? teams.values() : [rootTeam, ...teams.values()];
   for (const team of groups) {
     const isSociety = team === rootTeam;

@@ -114,26 +114,24 @@ function starters(data, type) {
     }</div>`;
 }
 
-const canvasActions = [
-  ["society", "New society", "globe"],
-  ["organization", "New organization", "org"],
-  ["presets", "Use a preset", "library"],
-  ["saved", "Open saved", "open"],
+const starts = [
+  ["society", "New society", "Build a city of households and organizations."],
+  ["organization", "New organization", "Design teams, agents and how they work together."],
+  ["presets", "Use a preset", "Start with a newsroom, a summit or a whole neighborhood."],
 ];
 export function welcome(data, u) {
   const type = Object.hasOwn(projectKinds, u.start) ? u.start : null;
   const choosing = type || u.start === "presets";
-  const toolbar = canvasActions
-    .map(
-      ([id, label, sym]) =>
-        `<button type="button" class="welcome-action ${id}" data-action="starter" data-id="${id}" aria-pressed="${u.start === id}" aria-controls="${id === "saved" ? "project-sidebar" : "starter-content"}">${icon(sym)}${label}</button>`,
-    )
-    .join("");
+  const cards = starts.map(([id, label, detail]) =>
+    `<button type="button" class="welcome-action start-card ${id}" aria-label="${label}" data-action="starter" data-id="${id}" aria-controls="starter-content">
+      <span class="start-art" aria-hidden="true"></span><span class="start-copy"><strong>${label}${icon("right")}</strong><small>${detail}</small></span></button>`,
+  ).join("");
   return `${projectsSidebar(data, u)}
     <section class="viewport welcome-canvas" aria-label="Welcome canvas">
     <div id="starter-content" class="welcome-center ${choosing ? "choosing" : ""}">
-    ${choosing ? "" : '<header class="canvas-greeting"><h1>Welcome to Noopolis</h1><p>A visual builder for societies of AI agents. Design their teams, relationships and shared world.</p></header>'}
-    <div class="welcome-tools" role="group" aria-label="Project actions">${toolbar}</div>
+    ${choosing ? "" : `<header class="canvas-greeting"><h1>Welcome to Noopolis</h1><p>A visual builder for societies of AI agents. Shape the agents and teams in Spawnfile, and the world they share in Simfile.</p></header>
+    <div class="welcome-tools" role="group" aria-label="Start a project">${cards}</div>
+    <div class="welcome-secondary">${btn("starter", "Open saved", "open", "welcome-action", "saved")}</div>`}
     ${choosing ? `<section class="starter-card ${type ? "" : "preset-chooser"}" aria-labelledby="starter-title"><header><h1 id="starter-title" tabindex="-1">${type ? "New " + type : "Choose a preset"}</h1>${btn("starter", "Close chooser", "x", "", "welcome", true)}</header>
       ${type ? blankForm(type) : starters(data, u.starterType)}</section>` : ""}</div>
     </section>${u.start === "saved" ? '<button class="sidebar-shade" type="button" data-action="starter" data-id="welcome" aria-label="Return to welcome canvas"></button>' : ""}`;

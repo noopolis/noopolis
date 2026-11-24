@@ -5,6 +5,9 @@ import { cityLayout } from "./city-layout.js";
 import { focusSkin, skinCatalog } from "./scene-kind.js";
 export const page = documentPage(new URL(location.href), document.body.dataset.page);
 export const canvasViews = {
+  "#world": "3d",
+  "#canvas": "map",
+  "#split": "split",
   "#2d": "map",
   "#3d": "3d",
   ...Object.fromEntries(skinCatalog.map((skin) => ["#" + skin.id, "3d"])),
@@ -36,6 +39,8 @@ const fields = [
   "cityVersion",
   "cityPlan",
   "camera",
+  "canvasZoom",
+  "canvasSize",
   "canvasLayout",
   "autoFit",
   "tool",
@@ -69,10 +74,12 @@ export function newState(s) {
   const state = {
     societyId: s.id,
     focus: s.id,
-    selected: s.rootGroupId || (spatial ? s.id : s.people[0]?.id || s.teams[0]?.id || s.id),
+    selected: s.rootGroupId || s.id,
     tab: "about",
     query: "",
     zoom: 1,
+    canvasZoom: 1,
+    canvasSize: null,
     orthographic: false,
     ...home,
     orbitPan: { x: 0, y: 0 },
@@ -80,7 +87,7 @@ export function newState(s) {
     cityTourSeen: false,
     orbitPage: 0,
     orbitMembers: false,
-    view: spatial ? "3d" : "map",
+    view: "3d",
     cityFloor: 0,
     cityVersion: 2,
     cityScope: null,
@@ -96,12 +103,16 @@ export function newState(s) {
     canvasLayout: 2,
     autoFit: true,
     tool: "select",
-    inspectorOpen: !spatial,
+    inspectorOpen: false,
     presetTab: "organizations",
     presetParent: null,
     reveal: null,
   };
   if (stored) for (const k of fields) if (Object.hasOwn(stored, k)) state[k] = stored[k];
+  if (stored?.view === "map" && !stored.canvasZoom) {
+    state.canvasZoom = stored.zoom || 1;
+    state.zoom = 1;
+  }
   if (spatial && stored && stored.cityVersion !== 2) {
     state.cityVersion = 2;
     const oldCity = scene === "city" && stored.cityVersion === 1;
@@ -113,7 +124,7 @@ export function newState(s) {
         (places.has(stored.focus) || (stored.focus === s.id && places.has(s.rootGroupId)))
       )
         Object.assign(state, { zoom: 1, orbitPan: { x: 0, y: 0 } });
-    } else if (!location.hash || canvasViews[location.hash] === "3d") {
+    } else if ((!location.hash && stored.view !== "map") || canvasViews[location.hash] === "3d") {
       Object.assign(state, {
         view: "3d",
         focus: s.id,
@@ -130,16 +141,14 @@ export function newState(s) {
   if (stored && stored.canvasLayout !== 2) Object.assign(state, { canvasLayout: 2, autoFit: true });
   const openPalette = page === "map" && new URL(location.href).searchParams.get("add") === "1";
   const view = page === "map" && canvasViews[location.hash];
-  const place = view === "3d" && new URL(location.href).searchParams.get("place");
+  const place = page === "map" && new URL(location.href).searchParams.get("place");
   const linkedPlace = place && (place === s.id || s.teams.some((t) => t.id === place)) && place !== state.focus;
   return {
     ...state,
     page,
-    ...(view === "3d" && state.view !== view ? { view, zoom: 1, ...home, orbitPan: { x: 0, y: 0 } } : {}),
-    ...(view === "map" && state.view !== view ? { view, autoFit: true } : {}),
+    ...(view ? { view } : {}),
     ...(linkedPlace
       ? {
-          view: "3d",
           focus: place,
           selected: place,
           cityFloor: 0,
@@ -154,8 +163,8 @@ export function newState(s) {
           orbitPan: { x: 0, y: 0 },
         }
       : {}),
-    ...(openPalette ? { view: "map", autoFit: true } : {}),
     shelf: openPalette,
+    inspectorOpen: page === "library" ? false : state.inspectorOpen,
     mobileInspector: false,
     pendingPort: null,
     navOpen: false,

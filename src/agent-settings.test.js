@@ -7,7 +7,7 @@ import { memorySettings, readAgentSettings } from "./agent-settings.js";
 import { catalog, assetConnections } from "./catalog.js";
 import { attachAsset, effectiveConnections } from "./access.js";
 import { projectFiles } from "./spawnfile.js";
-import { pageUrl } from "./routes.js";
+import { documentPage, pageUrl } from "./routes.js";
 const input = (values) => {
   const f = new FormData();
   for (const [k, v] of Object.entries(values)) f.set(k, v);
@@ -86,7 +86,9 @@ test("real page links preserve a static base folder and offline documents share 
     pageUrl("library", "https://example.test/build/canvas.html?q=1"),
     "https://example.test/build/library.html",
   );
-  assert.equal(pageUrl("people", "file:///tmp/editor/index.html"), "file:///tmp/editor/index.html?page=people");
+  assert.equal(pageUrl("people", "file:///tmp/editor/index.html"), "file:///tmp/editor/index.html?page=agents");
+  for (const name of ["people", "agents"])
+    assert.equal(documentPage(new URL("file:///tmp/editor/index.html?page=" + name)), "people");
 });
 
 test("saving a profile from another tab preserves unrelated changes and removals", () => {

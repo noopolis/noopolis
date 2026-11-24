@@ -58,15 +58,15 @@ export function mountCity(canvas, s, u, inspect, actions) {
     ? [
         count(
           place.members.length,
-          place.kind === "house" ? "resident" : "person",
-          place.kind === "house" ? "residents" : "people",
+          place.kind === "house" ? "resident" : "agent",
+          place.kind === "house" ? "residents" : "agents",
         ),
         place.kind === "house" ? count(place.plan.bedrooms, "bedroom") : count(place.members.length, "desk"),
         count(place.plan.floors.length, "floor"),
       ].join(" · ")
     : [
         ...[...placeCounts].filter(([, n]) => n).map(([name, n]) => count(n, name)),
-        count(population.size, homes.length ? "resident" : "person", homes.length ? "residents" : "people"),
+        count(population.size, homes.length ? "resident" : "agent", homes.length ? "residents" : "agents"),
       ].join(" · ");
 
   const toolbar = document.createElement("div");
@@ -106,30 +106,36 @@ export function mountCity(canvas, s, u, inspect, actions) {
     "</button>";
   pane.append(toolbar);
   const travel = document.createElement("div");
-  const selectedPlace = city.places.get(u.cityTarget) || place;
-  const selected = selectedPlace?.members.find((p) => p.id === u.selected);
-  const destinations = selected ? places.filter((p) => p !== selectedPlace && p.members.includes(selected)) : [];
-  if (destinations.length) {
-    travel.className = "city-connections";
-    travel.innerHTML = destinations
-      .map(
-        (p) =>
-          '<button type="button" data-city-go="' +
-          esc(p.id) +
-          '" data-city-person="' +
-          esc(selected.id) +
-          '">' +
-          icon(symbols[p.kind]) +
-          "<span>" +
-          esc(p.name) +
-          "</span>" +
-          icon("right") +
-          "</button>",
-      )
-      .join("");
-    travel.setAttribute("aria-label", "Other places for " + selected.name);
-    pane.append(travel);
+  let selected, destinations;
+  function updateSelection() {
+    const selectedPlace = city.places.get(u.cityTarget) || place;
+    selected = selectedPlace?.members.find((p) => p.id === u.selected);
+    destinations = selected ? places.filter((p) => p !== selectedPlace && p.members.includes(selected)) : [];
+    travel.remove();
+    if (destinations.length) {
+      travel.className = "city-connections";
+      travel.innerHTML = destinations
+        .map(
+          (p) =>
+            '<button type="button" data-city-go="' +
+            esc(p.id) +
+            '" data-city-person="' +
+            esc(selected.id) +
+            '">' +
+            icon(symbols[p.kind]) +
+            "<span>" +
+            esc(p.name) +
+            "</span>" +
+            icon("right") +
+            "</button>",
+        )
+        .join("");
+      travel.setAttribute("aria-label", "Other places for " + selected.name);
+      pane.append(travel);
+      drawIcons(travel);
+    }
   }
+  updateSelection();
   const tip = document.createElement("output");
   tip.className = "city-tip";
   tip.hidden = true;
@@ -351,6 +357,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
   return {
     draw,
     resize: draw,
+    select: updateSelection,
     follow(id) {
       if (!destinations.some((p) => p.id === id)) return false;
       go(id, selected.id);

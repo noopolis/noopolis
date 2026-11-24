@@ -11,7 +11,7 @@ export function createEditing({ society, ui, persist, toast }) {
     if (ui.page !== "map") return;
     ui.focus = node.id === s.rootGroupId ? s.id : node.id;
     Object.assign(ui, {
-      view: "3d",
+      view: ui.view === "split" ? "split" : "3d",
       zoom: 1,
       orbitPan: { x: 0, y: 0 },
       cityPlan: false,
@@ -30,6 +30,7 @@ export function createEditing({ society, ui, persist, toast }) {
     const s = society();
     if (previous) {
       node = { ...previous, ...node };
+      if (node.teamIds && node.toolContext && !node.teamIds.includes(node.toolContext)) node.toolContext = "@none";
       if ((node.teamIds && node.teamIds[0] !== previous.teamIds[0]) || node.parentId !== previous.parentId)
         delete node.position;
     }
@@ -55,7 +56,7 @@ export function createEditing({ society, ui, persist, toast }) {
       "Remove " + node.name + "?",
       kind(s, node) === "team"
         ? "Its members move up one level. Its own relationships will be removed."
-        : "This removes the person from every team in this society and removes their relationships.",
+        : "This removes the agent from every team in this society and removes their relationships.",
       "Remove",
       () => {
         dropNode(s, node);

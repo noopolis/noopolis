@@ -2,6 +2,23 @@
 
 ## Status
 
+The static builder opens on three illustrated choices. World opens first.
+Canvas and Split share the project, selection, inspector and saved design.
+Each view retains its own camera, and the layout stacks on phones. Open and
+Settings live in the top bar. The directory is Agents and old bookmarks work.
+The local [builder](http://127.0.0.1:55520/) and
+[G20 split view](http://127.0.0.1:55520/canvas.html#split) use this build.
+
+Simulation settings edit native Simfile clock, variables, generators and
+rules. Local weather is an optional package. Standalone organizations opt
+into a Simfile when the author configures a world. An agent inherits society
+tools and its selected membership branch. Existing designs keep all memberships
+by default. Spawnfile receives a fixed grant at export. Switching roles from
+live simulation events belongs to a later runtime change.
+
+Codex owns verification of both views and the export. The framework migration
+is deferred by the operator until the HTML scaffold is settled.
+
 Street interiors, office buildings and summit halls share stair targets, floor
 controls, transition timing and wall outlines. Click a tread or its arrow, use
 the floor control or press Page Up or Page Down. Changing floors keeps the

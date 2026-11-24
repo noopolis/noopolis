@@ -1,18 +1,18 @@
 import { withoutProject, workspaceStorage } from "./shared-state.js";
 import { page, canvasViews, newState, saveView, memoryPackets, firstFolderVisit, forgetProjectView, bindWorkspaceSession } from "./page-state.js";
-import { pageUrl } from "./routes.js";
+import { pageUrl, syncPlace } from "./routes.js";
 import { catalogAction, changeAccess } from "./catalog-ui.js";
+import { installWorldPackage } from "./simulation.js";
+import { editSimulation } from "./simulation-panel.js";
+import { setToolContext } from "./access.js";
 import { libraryAction } from "./library.js";
 import { createEditing } from "./editing.js";
 import { emptyWorkspace, prepareExample, readWorkspace, entity, kind } from "./model.js";
-import { workspace, bindWorkspace } from "./views.js";
-import { refreshInspector } from "./panels.js";
-import { buildCanvasScene } from "./layout.js";
-import { mountCanvas } from "./canvas.js";
+import { workspace, bindWorkspace, updateWorkspaceChrome } from "./views.js";
+import { mountEditor } from "./editor-host.js";
 import { drawRobotAvatars } from "./robot-avatars.js";
 import { drawIcons } from "./visuals.js";
-import { sceneHash, focusSkin, chosenSkin } from "./scene-kind.js";
-import { mountScene } from "./scene-views.js";
+import { sceneHash, chosenSkin } from "./scene-kind.js";
 import { fileAction } from "./workspace-files.js";
 import { bindWelcome, chooseWardPreset, filterProjects, showStarter } from "./home.js";
 import { openReplay } from "./replay-panel.js";
@@ -28,11 +28,11 @@ try {
   data = emptyWorkspace();
 }
 const society = () => data.societies.find((s) => s.id === data.active) || data.societies[0];
+document.title = ({ map: "Workspace", people: "Agents", home: "Welcome", library: "Library" }[page]) + " | Noopolis";
 const ui = { memories: memoryPackets() };
 let redraw = () => {},
   graph,
-  observer,
-  frame,
+  revision = 0,
   toastTimer,
   folderId = "",
   folderState = null;
@@ -61,7 +61,7 @@ function navigate(next, view) {
   saveView(ui);
   location.assign(pageUrl(next) + (view ? "#" + view : ""));
 }
-function render() {
+function render(keepWorld = false) {
   const s = society();
   if (!s && page !== "home" && page !== "library") {
     location.replace(pageUrl("home"));
@@ -78,22 +78,26 @@ function render() {
   const previous = document.activeElement?.closest(focusable)?.dataset;
   const scrollTop = app.querySelector(".inspect-scroll")?.scrollTop || 0;
   const prior = app.querySelector("#inspector")?.dataset;
-  observer?.disconnect();
-  graph?.dispose?.();
-  cancelAnimationFrame(frame);
-  const scene = page === "map" && ui.view === "map" ? buildCanvasScene(s, ui.focus) : null;
-  app.innerHTML = workspace(data, s, ui, scene);
+  if (page === "map" && graph?.project === s) {
+    updateWorkspaceChrome(app, data, s, ui);
+  } else {
+    graph?.dispose();
+    graph = null;
+    app.innerHTML = workspace(data, s, ui);
+    drawIcons(app);
+    drawRobotAvatars(app);
+  }
   if (page === "home" && ui.start === "saved" && ui.savedQuery) filterProjects(app, ui.savedQuery);
   const sheet = app.querySelector("#inspector");
   if (sheet && ui.selected === prior?.entity && ui.tab === prior?.tab)
     sheet.querySelector(".inspect-scroll").scrollTop = scrollTop;
-  drawIcons(app);
-  drawRobotAvatars(app);
-  const c = app.querySelector("#orbit"),
-    view = scene && app.querySelector(".viewport");
   const canvasActions = {
     persist,
     toast,
+    focusChanged: () => {
+      syncPlace(s, ui.focus);
+      if (ui.view === "split") render(true);
+    },
     dropSkin: (id, target) => action("apply-skin", id, { target }).catch((e) => toast(e.message)),
     dropAsset: (id, target) => action("assign-asset", id, { target }).catch((e) => toast(e.message)),
     dropPreset: (id, parent, point) =>
@@ -101,31 +105,19 @@ function render() {
     connect: (from, to) => action("new-relation", from, { target: to }).catch((e) => toast(e.message)),
     drop: (type, parent, position) => action(type, parent, { position }).catch((e) => toast(e.message)),
   };
-  graph = view ? mountCanvas(view, s, scene, ui, canvasActions)
-    : c ? mountScene(c, s, ui, select, canvasActions) : null;
-  redraw = graph?.draw || (() => {});
-  const panel = app.querySelector(".map-stage");
-  if (panel) {
-    let width = panel.clientWidth,
-      height = panel.clientHeight;
-    observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        if (graph && (width !== panel.clientWidth || height !== panel.clientHeight)) graph.resize();
-        else redraw();
-        width = panel.clientWidth;
-        height = panel.clientHeight;
-      });
-    });
-    observer.observe(panel);
+  if (page === "map") {
+    graph ??= mountEditor(app.querySelector(".editor-deck"), s, ui, select, canvasActions);
+    graph.sync(revision, keepWorld);
+    syncPlace(s, ui.focus);
   }
+  redraw = graph?.draw || (() => {});
   if (previous)
     Array.from(app.querySelectorAll(focusable))
       .find(({ dataset: b }) => b.action === previous.action && b.id === previous.id && b.orbitId === previous.orbitId)
       ?.focus({ preventScroll: true });
-  redraw();
 }
 function persist(markDirty = true) {
+  revision++;
   const editFolder = markDirty && folderState && folderId === society()?.id;
   if (editFolder) ui.dirty = true;
   try {
@@ -147,11 +139,7 @@ function select(id, reveal = false, showInspector = true, keepScene = false) {
   ui.inspectorOpen = showInspector;
   ui.mobileInspector = reveal;
   ui.pendingPort = null;
-  if (keepScene) return refreshInspector(app, society(), data, ui);
-  render();
-}
-function changeZoom(step) {
-  graph?.zoom(step);
+  render(keepScene);
 }
 function openNew(project) {
   const fillFolder = folderState?.source === "empty" && !folderId && !readFolderDraft(folderState);
@@ -204,8 +192,19 @@ async function action(name, id, options = {}) {
     case "close-inspector":
       ui.inspectorOpen = false;
       ui.mobileInspector = false;
-      ui.autoFit = true;
       render();
+      break;
+    case "simulation-settings":
+      return editSimulation(s, persist);
+    case "world-package":
+      installWorldPackage(s, id);
+      Object.assign(ui, { selected: s.rootGroupId || s.id, tab: "simulation", inspectorOpen: true, mobileInspector: true, shelf: false });
+      persist();
+      if (page === "library") navigate("map");
+      break;
+    case "project-settings":
+      ui.navOpen = false;
+      select(s.rootGroupId || s.id, true);
       break;
     case "nav":
       ui.navOpen = !ui.navOpen;
@@ -238,10 +237,6 @@ async function action(name, id, options = {}) {
       ui.shelf = name === "group-palette" || !ui.shelf;
       ui.presetParent = name === "group-palette" ? id : ui.focus;
       ui.assetTarget = options.assetTarget;
-      if (ui.shelf && ui.view !== "map" && focusSkin(s, ui.focus) === "hierarchy") {
-        ui.view = "map";
-        ui.autoFit = true;
-      }
       render();
       if (ui.shelf && options.assetTarget) {
         const category = app.querySelector("#component-category");
@@ -252,6 +247,11 @@ async function action(name, id, options = {}) {
       break;
     case "access":
       changeAccess(s, entity(s, ui.selected), id, options.key, options.enabled);
+      persist();
+      break;
+    case "tool-context":
+      try { setToolContext(s, entity(s, ui.selected), id); }
+      catch (error) { render(); throw error; }
       persist();
       break;
     case "open-society":
@@ -265,7 +265,7 @@ async function action(name, id, options = {}) {
       return action("edit-" + kind(s, n), id);
     }
     case "select":
-      if (graph?.follow?.(id)) break;
+      if (!options.pane && graph?.follow(id)) break;
       select(id, true);
       break;
     case "focus":
@@ -290,28 +290,24 @@ async function action(name, id, options = {}) {
       render();
       break;
     case "view":
-      ui.shelf = false;
       ui.pendingPort = null;
       ui.view = id;
       {
         const url = new URL(location.href);
-        url.hash = id === "3d" ? sceneHash(s, ui.focus) : "2d";
-        url.searchParams.delete("place");
+        url.hash = id === "3d" ? sceneHash(s, ui.focus) : id === "split" ? "split" : "2d";
+        if (ui.focus !== s.id) url.searchParams.set("place", ui.focus);
+        else url.searchParams.delete("place");
         history.replaceState(null, "", url);
       }
-      Object.assign(ui, { orbitMembers: false, orbitPage: 0, orbitPan: { x: 0, y: 0 } });
-      ui.zoom = 1;
-      ui.autoFit = true;
+      saveView(ui);
       render();
       break;
     case "zoom-in":
-      changeZoom(0.15);
-      break;
     case "zoom-out":
-      changeZoom(-0.15);
+      graph?.zoom(name === "zoom-in" ? 0.15 : -0.15, options.pane);
       break;
     case "fit":
-      graph?.fit();
+      graph?.fit(options.pane);
       break;
     case "preset-tab":
     case "favourite":

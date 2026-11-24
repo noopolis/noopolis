@@ -77,7 +77,7 @@ export function templateCard(f, saved, createType) {
   const children = f.teams.length - 1;
   const counts = [
     ...(children ? [count(children, "subgroup")] : []),
-    count(f.people.length, "person", "people"),
+    count(f.people.length, "agent"),
     count(f.relations.length, "tie"),
   ];
   const roles = new Map();

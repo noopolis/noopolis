@@ -1,6 +1,11 @@
 import { wireTools } from "./tool-wiring.js";
 import { stringify } from "yaml";
 export const yamlText = (value) => stringify(value, { lineWidth: 0 });
+export function simulationSource(s) {
+  return s.worldFiles?.Simfile ?? yamlText({
+    simfile_version: "0.1", name: s.id, spawnfile: "./Spawnfile", clock: { seed: s.id, tick: "1s" },
+  });
+}
 export function teamDirectory(s, id) {
   const teams = new Map(s.teams.map((t) => [t.id, t]));
   const parts = [],
@@ -36,12 +41,7 @@ export function worldFiles(s) {
       throw Error("Unsupported world project file.");
     files[path] = body;
   }
-  files.Simfile ??= yamlText({
-    simfile_version: "0.1",
-    name: s.id,
-    spawnfile: "./Spawnfile",
-    clock: { seed: s.id, tick: "1s" },
-  });
+  files.Simfile ??= simulationSource(s);
   const receiver = {
     version: "moltnet.v1",
     network: { id: s.id, name: s.name },

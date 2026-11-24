@@ -12,6 +12,7 @@ export const PACKAGE_ROOT = path.resolve(HERE, "..");
 export const INDEX_HTML = path.join(PACKAGE_ROOT, "index.html");
 const assets = new Map([
   ["/canvas.html", "text/html"],
+  ["/agents.html", "text/html"],
   ["/people.html", "text/html"],
   ["/library.html", "text/html"],
   ["/app.css", "text/css"],

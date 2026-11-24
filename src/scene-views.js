@@ -76,6 +76,7 @@ export function mountScene(canvas, project, u, inspect, actions) {
   const pane = canvas.closest(".orbit-pane");
   pane.dataset.skin = skin;
   pane.dataset.skinOwner = branch.id;
+  let select = graph.select;
   if (branch !== project) {
     const group = project.teams.find((t) => t.id === branch.id);
     const parent = project.teams.find((t) => t.id === group.parentId) || project;
@@ -91,15 +92,20 @@ export function mountScene(canvas, project, u, inspect, actions) {
       inspect(person || id, false, !!person);
     };
     back.onclick = () => go(parent.id);
-    otherMemberships(pane, project, branch, u.selected, go);
+    select = () => {
+      pane.querySelector(".city-connections")?.remove();
+      graph.select?.();
+      otherMemberships(pane, project, branch, u.selected, go);
+    };
+    select();
   }
   if (
     branch !== project ||
     (location.hash &&
-      location.hash !== "#2d" &&
+      !["#world", "#split", "#2d"].includes(location.hash) &&
       location.hash !== "#3d" &&
       location.hash !== "#" + sceneHash(project, u.focus))
   )
     history.replaceState(null, "", sceneUrl(u.focus === project.id ? null : u.focus, sceneHash(project, u.focus)));
-  return graph;
+  return { ...graph, select };
 }

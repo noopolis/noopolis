@@ -130,9 +130,15 @@ export function toolsPanel(s, n) {
     return !off.includes("*") && !off.includes(key);
   };
   const row = (a, scope) =>
-    `<div class="access-row"><span>${e(a.name)}<small>${e(scope.name)}</small></span>${scope === n ? btn("detach-asset", "Remove " + a.name, "x", "", a.id, true) : ""}</div>`;
-  return `<section>${kicker("Connected tools")}${own.map((a) => row(a, n)).join("")}${inherited.map((g) => g.toolsets.map((a) => row(a, g)).join("")).join("")}
-    ${!own.length && !inherited.length && !available.length ? "<p>Add a server, toolset or bundle from Library.</p>" : ""}${btn("choose-asset", "Connect from library", "plus", "button outline", n.id)}</section>
+    `<div class="access-row"><span>${e(a.name)}<small>${scope === n ? "Installed here" : "Inherited from " + e(scope.name)}</small></span>${scope === n ? btn("detach-asset", "Remove " + a.name, "x", "", a.id, true) : ""}</div>`;
+  const context = n.teamIds?.length ? select("Group tools for export", "toolContext", [
+    ["", "All memberships"], ["@none", "No group tools"], ...n.teamIds.map((id) => [id, entity(s, id).name]),
+  ], n.toolContext || "") : "";
+  const hint = n === s ? "Every agent in this project inherits tools installed here."
+    : n.teamIds ? "Personal and society tools apply across memberships." : "Members of this group and its subgroups inherit these tools.";
+  return `<section>${kicker("Tool access")}<p>${hint}</p>${context}
+    ${own.map((a) => row(a, n)).join("")}${inherited.map((g) => g.toolsets.map((a) => row(a, g)).join("")).join("")}
+    ${!own.length && !inherited.length && !available.length ? "<p>No tools connected yet.</p>" : ""}${btn("choose-asset", "Connect from library", "plus", "button outline", n.id)}</section>
     ${n.teamIds ? available.map((c) => `<fieldset class="tool-list"><legend>${e(c.name)}</legend>${(c.tools || ["*"]).map((t) => `<label class="choice"><input type="checkbox" data-access="${e(c.name)}" value="${e(t)}" ${checked(enabled(c.name, t))}>${e(t === "*" ? "All server tools" : t)}</label>`).join("")}</fieldset>`).join("") : ""}`;
 }
 export function changeAccess(s, n, server, key, enabled) {

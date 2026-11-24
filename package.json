@@ -23,6 +23,7 @@
   "files": [
     "index.html",
     "canvas.html",
+    "agents.html",
     "people.html",
     "library.html",
     "app.js",

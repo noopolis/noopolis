@@ -1,6 +1,6 @@
-export const pageFiles = { home: "index.html", map: "canvas.html", people: "people.html", library: "library.html" };
-const publicNames = { home: "home", map: "canvas", people: "people", library: "library" };
-const byName = (value) => Object.keys(publicNames).find((key) => publicNames[key] === value);
+export const pageFiles = { home: "index.html", map: "canvas.html", people: "agents.html", library: "library.html" };
+const publicNames = { home: "home", map: "canvas", people: "agents", library: "library" };
+const byName = (value) => value === "people" ? "people" : Object.keys(publicNames).find((key) => publicNames[key] === value);
 export function documentPage(url, entry = "home") {
   if (url.hash === "#presets") return "library";
   if (url.protocol === "file:") return byName(url.searchParams.get("page")) || entry;
@@ -27,8 +27,15 @@ export function bulletinUrl() {
 
 export function sceneUrl(place, scene = "city", from = location.href) {
   const url = new URL(from);
-  url.hash = scene;
+  if (!["#split", "#world"].includes(url.hash)) url.hash = scene;
   if (place) url.searchParams.set("place", place);
   else url.searchParams.delete("place");
   return url.href;
+}
+
+export function syncPlace(project, focus) {
+  const url = new URL(location.href);
+  if (focus && focus !== project.id) url.searchParams.set("place", focus);
+  else url.searchParams.delete("place");
+  if (url.href !== location.href) history.replaceState(null, "", url);
 }

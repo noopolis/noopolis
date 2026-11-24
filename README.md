@@ -15,22 +15,30 @@ the parent header moves its entire organization.
 The organization canvas opens with its immediate groups inside the parent
 frame. Each folded group shows its member count. Open a group to see who belongs.
 
-Choose **3D** to explore the same structure as places. Organizations open at
+Projects open in **World**. Choose **Canvas** to edit the graph or **Split**
+to work in both views. The cameras are independent. **Settings** opens the
+project inspector. Selecting a group or agent shows its settings there.
+Organizations open at
 an isometric angle. Zoom toward a group or
 click it to go inside. Zoom out one level or follow the path back. Small teams
-show their robot avatars in the overview. Drag to orbit, hold Command to pan,
-or select **Pan** below the scene. **Fit view** returns to the whole project.
-Use **Edit group** to choose its building, house or meeting table.
+show their robot avatars in the overview. Drag to pan, hold Command to orbit,
+or choose either control below the scene. **Fit view** frames the active view.
+The group editor lets you choose its visual skin.
 
 Robot faces follow the pointer and stay with each agent across groups.
 [Open portrait mode](index.html?faces=portraits) to use saved human portraits.
 
-Character sheets hold stories, goals, personality traits and daily trips.
+Agent profiles hold stories, goals, personality traits and daily trips.
 Use the Routine tab to set a departure time, travel duration and media along
 the way. The generated AGENTS.md includes these journeys. The Memory tab opens
-a prepared Mneme packet for one person. Edit a profile to choose its runtime,
+a prepared Mneme packet for one agent. Edit a profile to choose its runtime,
 private Mneme bank and dream interval. AGENTS.md holds the instructions and
 SOUL.md sets the voice. Teams and societies have an editable TEAM.md.
+
+**Tools** shows each installation and which group supplied it. In an agent
+profile, **Group tools for export** selects the memberships used to build
+its Spawnfile. **Simulation** in project settings edits the clock, variables,
+generators and rules. Add **Local weather** there or in the component library.
 
 OpenClaw, PicoClaw and Daimon compile with the included Spawnfile adapters.
 Hermes Agent, OpenCode and OpenFang need additional adapters. OpenClaw and

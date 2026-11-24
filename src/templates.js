@@ -41,6 +41,10 @@ export function captureTemplate(s, node, templateId) {
     if (landscape) savedRoot.cityLandscape = landscape;
   }
   if (node.id === s.id) snapshot.societyPreset = structuredClone(s);
+  if (node.id === s.rootGroupId && s.worldFiles) {
+    snapshot.worldFiles = structuredClone(s.worldFiles);
+    if (s.follows) snapshot.follows = structuredClone(s.follows);
+  }
   snapshot.source = s.id + "/" + root.id;
   for (const t of snapshot.teams)
     t.position = t.id === root.id ? { x: 0, y: 0 } : savedPosition(scene.byId.get(t.id));

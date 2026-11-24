@@ -23,7 +23,7 @@ export function mountCanvas(view, s, scene, u, callbacks) {
   }
   function point(x, y) {
     const r = rect();
-    return { x: (x - r.left - camera.x) / u.zoom, y: (y - r.top - camera.y) / u.zoom };
+    return { x: (x - r.left - camera.x) / u.canvasZoom, y: (y - r.top - camera.y) / u.canvasZoom };
   }
   function groupAt(p) {
     return [...scene.frames].reverse().find((v) => {
@@ -32,11 +32,11 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     });
   }
   function applyCamera() {
-    world.style.transform = `translate(${camera.x}px,${camera.y}px) scale(${u.zoom})`;
+    world.style.transform = `translate(${camera.x}px,${camera.y}px) scale(${u.canvasZoom})`;
     view.style.backgroundPosition = `${camera.x}px ${camera.y}px`;
-    const unit = Math.max(8, 20 * u.zoom);
+    const unit = Math.max(8, 20 * u.canvasZoom);
     view.style.backgroundSize = `${unit}px ${unit}px`;
-    stage.querySelector("[data-zoom]").textContent = Math.round(u.zoom * 100) + "%";
+    stage.querySelector("[data-zoom]").textContent = Math.round(u.canvasZoom * 100) + "%";
   }
   function fit(initial = false) {
     const r = rect(),
@@ -56,14 +56,14 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     u.reveal = null;
     const top = 64,
       bottom = 54;
-    u.zoom = bounded(
+    u.canvasZoom = bounded(
       Math.min((r.width - (compact ? 22 : 48)) / slice.w, (r.height - top - bottom) / slice.h),
       0.15,
       1.16,
     );
-    camera.x = Math.round((r.width - slice.w * u.zoom) / 2 - slice.x * u.zoom);
-    camera.y = Math.round(top + (r.height - top - bottom - slice.h * u.zoom) / 2 - slice.y * u.zoom);
-    u.autoFit = false;
+    camera.x = Math.round((r.width - slice.w * u.canvasZoom) / 2 - slice.x * u.canvasZoom);
+    camera.y = Math.round(top + (r.height - top - bottom - slice.h * u.canvasZoom) / 2 - slice.y * u.canvasZoom);
+    u.autoFit = true;
     applyCamera();
   }
   function zoom(step, x, y) {
@@ -71,9 +71,9 @@ export function mountCanvas(view, s, scene, u, callbacks) {
       cx = x ?? r.left + r.width / 2,
       cy = y ?? r.top + r.height / 2;
     const p = point(cx, cy);
-    u.zoom = bounded(u.zoom + step, 0.15, 2.6);
-    camera.x = cx - r.left - p.x * u.zoom;
-    camera.y = cy - r.top - p.y * u.zoom;
+    u.canvasZoom = bounded(u.canvasZoom + step, 0.15, 2.6);
+    camera.x = cx - r.left - p.x * u.canvasZoom;
+    camera.y = cy - r.top - p.y * u.canvasZoom;
     u.autoFit = false;
     applyCamera();
   }
@@ -116,7 +116,7 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     clear();
     pending = u.pendingPort = origin;
     showPending();
-    callbacks.toast("Choose the other person or group to connect.");
+    callbacks.toast("Choose the other agent or group to connect.");
   }
   const under = (e) =>
     document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-port], [data-drag], [data-shared], [data-frame]");
@@ -191,8 +191,9 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     }
     if (drag.mode === "link") edges.draft(drag.source, last);
     if (drag.mode === "node") {
-      const x = bounded(Math.round(drag.ox + dx / u.zoom), -CANVAS_LIMIT, CANVAS_LIMIT);
-      const y = bounded(Math.round(drag.oy + dy / u.zoom), -CANVAS_LIMIT, CANVAS_LIMIT);
+      u.autoFit = false;
+      const x = bounded(Math.round(drag.ox + dx / u.canvasZoom), -CANVAS_LIMIT, CANVAS_LIMIT);
+      const y = bounded(Math.round(drag.oy + dy / u.canvasZoom), -CANVAS_LIMIT, CANVAS_LIMIT);
       if (drag.box.children) moveFrame(drag.box, x, y);
       else Object.assign(drag.box, { x, y });
       draw();
@@ -238,7 +239,7 @@ export function mountCanvas(view, s, scene, u, callbacks) {
   };
   view.onwheel = (e) => {
     e.preventDefault();
-    const step = wheelZoomStep(u.zoom, e, view.clientHeight);
+    const step = wheelZoomStep(u.canvasZoom, e, view.clientHeight);
     if (step) zoom(step, e.clientX, e.clientY);
   };
   view.onkeydown = (e) => {
@@ -252,6 +253,7 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     if (key === "Home") fit();
     else if (["+", "=", "-"].includes(key)) zoom(key === "-" ? -0.12 : 0.12);
     else if (key.startsWith("Arrow")) {
+      u.autoFit = false;
       camera.x += key === "ArrowLeft" ? 40 : key === "ArrowRight" ? -40 : 0;
       camera.y += key === "ArrowUp" ? 40 : key === "ArrowDown" ? -40 : 0;
       applyCamera();
@@ -313,12 +315,26 @@ export function mountCanvas(view, s, scene, u, callbacks) {
     }
     if (pending) showPending();
   }
+  function sync() {
+    view.classList.toggle("pan-mode", u.tool === "pan");
+    for (const button of stage.querySelectorAll("[data-action=tool]"))
+      button.classList.toggle("on", button.dataset.id === u.tool);
+    for (const [id, el] of nodeEls) el.classList.toggle("chosen", id === u.selected);
+    for (const el of stage.parentElement.querySelectorAll(".cast-btn"))
+      el.classList.toggle("picked", el.dataset.id === u.selected);
+    edges.draw();
+  }
   function resize() {
+    const size = { width: view.clientWidth, height: view.clientHeight };
+    if (!size.width || !size.height) return;
+    if (u.canvasSize && !u.autoFit) {
+      camera.x += (size.width - u.canvasSize.width) / 2;
+      camera.y += (size.height - u.canvasSize.height) / 2;
+    }
+    u.canvasSize = size;
     reflow();
-    u.autoFit = true;
     draw();
   }
-  reflow();
-  draw();
-  return { draw, fit, zoom, clear, resize };
+  resize();
+  return { draw, fit, zoom, clear, sync, resize };
 }
