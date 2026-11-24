@@ -42,6 +42,8 @@ test(
       { page, failures } = await openProject(browser, s);
     assert.equal(await page.locator(".building-room").count(), 8);
     assert.equal(await page.locator(".building-plenary").innerText(), "Plenary");
+    assert.equal(await page.locator(".orbit-space").getAttribute("data-mode"), "pan");
+    await page.getByRole("button", { name: "Orbit", exact: true }).click();
     const center = async (id) =>
       page.locator('[data-orbit-id="' + id + '"]').evaluate((el) => {
         const b = el.getBoundingClientRect();

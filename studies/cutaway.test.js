@@ -50,6 +50,8 @@ test(
       return (b.y - a.y) / (b.x + b.width / 2 - a.x - a.width / 2);
     };
     const startSlope = await roomSlope();
+    assert.equal(await cam.getAttribute("data-mode"), "pan");
+    await page.getByRole("button", { name: "Orbit", exact: true }).click();
     await page.mouse.move(area.x + 50, area.y + 50);
     await page.mouse.down();
     for (const [dx, dy, sign] of [[24, 0, 1], [-24, 0, -1], [0, 18, 1], [0, -18, -1]]) {

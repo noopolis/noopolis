@@ -62,7 +62,7 @@ function mapPanel(s, u, scene) {
     <div class="add-wrap">${btn("shelf", "Add node", "plus", "button coral-action")}</div>
     ${one ? mapContent(s, u, scene) : orbitView()}
     <div class="stage-bottom"><div class="canvas-tools">${btn("zoom-out", "Zoom out", "minus", "", "", true)}<button data-action="fit" data-zoom title="Fit view">${Math.round(u.zoom * 100)}%</button>${btn("zoom-in", "Zoom in", "plus", "", "", true)}</div>
-    <span class="gesture-hint">${one ? "Drag a port to connect" : "Hold ⌘ to pan"}<i></i>Scroll to zoom</span></div></div>${one ? castStrip(s, u) : ""}</section>`;
+    <span class="gesture-hint">${one ? "Drag a port to connect" : '<span data-camera-hint>Drag to pan</span>'}<i></i>Scroll to zoom</span></div></div>${one ? castStrip(s, u) : ""}</section>`;
 }
 function castStrip(s, u) {
   return `<footer class="cast-strip"><div class="cast-caption">${icon("people")}<span>Cast</span><small>${s.people.length}</small></div><div class="cast-people">${s.people.map((p) => `<button class="cast-btn ${p.id === u.selected ? "picked" : ""}" data-action="select" data-id="${e(p.id)}" aria-label="Inspect ${e(p.name)}" title="${e(p.name)}">${avatar(s, p)}</button>`).join("")}${btn("new-person", "Add person", "plus", "add-cast", s.id, true)}</div><a class="view-all" href="${e(pageUrl("people"))}">View all ${icon("right")}</a></footer>`;

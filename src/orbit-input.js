@@ -11,9 +11,12 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
     const r = space.getBoundingClientRect();
     return { x: x - r.left, y: y - r.top };
   };
-  const tool = () => (meta ? "pan" : u.orbitTool);
+  const other = () => u.cameraTool === "orbit" ? "pan" : "orbit";
+  const tool = () => actions.panOnly?.() ? "pan" : meta ? other() : u.cameraTool || "pan";
+  const hint = controls.closest(".map-stage")?.querySelector("[data-camera-hint]");
   function sync() {
     space.dataset.mode = tool();
+    if (hint) hint.textContent = actions.panOnly?.() ? "Drag to pan" : "Hold ⌘ to " + other();
     for (const button of controls.querySelectorAll("button"))
       button.setAttribute("aria-pressed", String(button.dataset.orbitTool === tool()));
   }
@@ -36,7 +39,7 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
     (e) => {
       const button = e.target.closest("[data-orbit-tool]");
       if (button) {
-        u.orbitTool = button.dataset.orbitTool;
+        u.cameraTool = button.dataset.orbitTool;
         sync();
       }
     },
@@ -162,4 +165,5 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
     { signal },
   );
   sync();
+  return sync;
 }
