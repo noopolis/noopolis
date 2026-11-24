@@ -17,11 +17,12 @@ Each copy keeps its nested skins. Browser saves and ZIP exports retain them.
 The [European summit neighborhood](http://127.0.0.1:52948/canvas.html?place=european-summit-district#city)
 is a fictional district with a G7 venue, a hospital, an airport and three homes.
 Four of its eight residents have jobs and editable return commutes. The same
-resident can be followed between a household and a workplace. Zooming over the
-G7 venue clears its roof in Lakeside. The street and the full hall use the same
-plenary, eight delegation rooms and nine delegates. Zooming out closes the roof.
-Clicking the venue opens the full hall. The hospital and the airport each open
-onto their own team's floor plan.
+resident can be followed between a household and a workplace. Zooming over any
+city building clears its roof in place. In Lakeside, the hospital shows the
+Clinical team, the airport shows Terminal operations and the G7 venue shows
+the plenary and eight delegation rooms. The street uses the same rooms and people
+as each building's own view. Zooming out closes the roof. Clicking a building
+opens its detailed view. Towns with only workplaces can also tour an interior.
 
 The [G20 summit](http://127.0.0.1:52949/canvas.html?place=g20-world#summit)
 opens all three floors together. All 21 delegations have readable, selectable
@@ -33,8 +34,9 @@ Chrome checked home-to-work travel, saved skins, deep links and the 17-agent ZIP
 Desktop and phone checks covered the town pause, interruption, replay, saved
 camera positions and the offline cutaway in portrait and landscape. The tour
 opens the Iris household in the 200-resident Canal Ward.
-Desktop scrolling and a simulated phone pinch both opened and closed the summit
-roof on the Lakeside link. All 92 builder tests and both newsroom study tests passed.
+Desktop scrolling and simulated phone pinches opened and closed all six buildings
+on the Lakeside link. Floor checks covered all 11 city building types.
+All 94 builder tests and both newsroom study tests passed.
 
 Organizations open as one isometric cutaway building. The saved teams supply
 its rooms and the roster supplies its occupants. An agent with several

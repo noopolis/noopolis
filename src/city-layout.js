@@ -152,7 +152,7 @@ export function cityLayout(s) {
     );
     p.district = (groups.has(t.cityDistrict) && t.cityDistrict) || legacy?.id || districtOf(t) || s.id;
     district(p.district).places.push(p);
-    p.plan = p.childSkin === "summit" ? buildingLayout(sceneBranch(s, p.id)) : floorPlan(p, s.relations);
+    p.plan = p.childSkin ? buildingLayout(sceneBranch(s, p.id)) : floorPlan(p, s.relations);
   }
 
   const blocks = [];

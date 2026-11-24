@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { unzipSync, strFromU8 } from "fflate";
-import { emptyWorkspace, STORAGE } from "./model.js";
+import { emptySociety, emptyWorkspace, STORAGE, teamFields } from "./model.js";
 import { europeanDistrict } from "./european-district.js";
+import { cityLayout } from "./city-layout.js";
+import { sceneBranch } from "./scene-kind.js";
 import { summitWorld } from "./summit-worlds.js";
 import { evianReplay } from "./summit-replay.js";
 
@@ -102,39 +104,58 @@ test(
   },
 );
 
-test("zooming over the Lakeside summit reveals its hall in the street and closes it on zoom out", options, async (t) => {
+test("every Lakeside roof reveals its rooms and occupants on zoom and closes again in the street", options, async (t) => {
   const project = europeanDistrict();
   const page = await open(t, project);
   await page.getByLabel("Find a place").selectOption("lakeside");
   const city = page.locator('.orbit-pane[data-skin-owner="lakeside"]');
-  const venue = page.getByRole("button", { name: "Open G7 summit venue", exact: true });
-  await venue.hover();
   const url = page.url();
-  assert.equal(await city.locator(".city-room").count(), 0);
 
   async function wheel(delta) {
     for (let i = 0; i < 30; i++) await page.mouse.wheel(0, delta);
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   }
-  await wheel(-180);
-  assert.equal(await city.getAttribute("data-cutaway"), "summit-venue");
-  assert.ok(Number(await city.getAttribute("data-cut-depth")) > 0.98);
-  const delegations = project.teams.filter((g) => g.parentId === "summit-venue");
-  assert.deepEqual(
-    (await city.locator(".city-room").allTextContents()).sort(),
-    ["Plenary", ...delegations.map((g) => g.name)].sort(),
-  );
-  assert.ok(await city.locator(".city-room:visible").count());
-  assert.equal(await city.locator(".city-resident").count(), 9);
-  assert.equal(page.url(), url);
+  for (const place of cityLayout(sceneBranch(project, "lakeside")).places.values()) {
+    const entrance = page.getByRole("button", { name: "Open " + place.name, exact: true });
+    await entrance.hover();
+    await wheel(-180);
+    assert.equal(await city.getAttribute("data-cutaway"), place.id, place.name);
+    assert.ok(Number(await city.getAttribute("data-cut-depth")) > 0.98, place.name);
+    const rooms = await city.locator(".city-room").allTextContents();
+    assert.ok(await city.locator(".city-room:visible").count(), place.name);
+    const occupants = await city.locator(".city-resident")
+      .evaluateAll((nodes) => nodes.map((n) => n.dataset.orbitId));
+    assert.deepEqual(occupants.sort(), place.members.map((p) => p.id).sort(), place.name);
+    assert.equal(page.url(), url);
 
-  await wheel(180);
-  assert.ok(Number(await city.getAttribute("data-cut-depth")) < 0.1);
-  assert.equal(await city.locator(".city-room").count(), 0);
-  assert.equal(page.url(), url);
-  await venue.click();
-  await page.locator('.building-pane[data-skin-owner="summit-venue"]').waitFor();
-  assert.equal(await page.locator(".building-room").count(), delegations.length);
+    await wheel(180);
+    assert.ok(Number(await city.getAttribute("data-cut-depth")) < 0.1, place.name);
+    assert.equal(await city.locator(".city-room").count(), 0);
+    assert.equal(page.url(), url);
+    if (place.childSkin) {
+      await entrance.click();
+      const hall = page.locator('.building-pane[data-skin-owner="' + place.id + '"]');
+      await hall.waitFor();
+      const hallRooms = await hall.locator(".building-room, .building-plenary").allTextContents();
+      assert.deepEqual(rooms.sort(), hallRooms.sort());
+      await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
+      await city.waitFor();
+    } else {
+      for (const room of place.plan.rooms) assert.ok(rooms.includes(room.name), place.name + " " + room.name);
+    }
+  }
+});
+
+test("Show interior opens a building in a town with no houses", options, async (t) => {
+  const town = { ...emptySociety("Clinic town"), sceneRenderer: "city" };
+  town.teams.push(
+    { ...teamFields("clinic", "Town clinic"), sceneRenderer: "building", buildingUse: "hospital" },
+    teamFields("staff", "Clinical team", "clinic"),
+  );
+  const page = await open(t, town);
+  await page.getByRole("button", { name: "Show interior", exact: true }).click();
+  const inside = page.locator('.city-pane[data-cutaway="clinic"][data-cut-depth="1"]');
+  await inside.getByText("Clinical team", { exact: true }).waitFor();
 });
 
 test("new projects, the skin palette and settings edit the saved design offline", options, async (t) => {
