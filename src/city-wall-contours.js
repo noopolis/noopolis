@@ -1,30 +1,37 @@
 const ns = "http://www.w3.org/2000/svg";
 
-// Project the upper, transparent part of a wall from the same corners as its solid base.
 export function cityWallContours(space) {
   const svg = document.createElementNS(ns, "svg");
   svg.classList.add("city-wall-contours");
   svg.setAttribute("aria-hidden", "true");
-  const paths = ["partition", "facade"].map((kind) => {
-    const path = document.createElementNS(ns, "path");
-    path.setAttribute("class", kind);
-    svg.append(path);
-    return path;
-  });
   space.insertBefore(svg, space.querySelector(".orbit-nodes"));
-  return (camera, overlay) => {
-    const opacity = overlay?.outlineOpacity || 0;
-    svg.style.display = opacity > 0 ? "" : "none";
-    if (!opacity) return;
-    svg.style.opacity = String(opacity);
-    const strokes = ["", ""];
-    for (const wall of overlay.contours) {
-      const points = wall.corners.map((v) => {
-        const { x, y } = camera.project(v);
-        return x.toFixed(1) + "," + y.toFixed(1);
-      });
-      strokes[wall.exterior ? 1 : 0] += "M" + points.join("L");
-    }
-    paths.forEach((path, i) => path.setAttribute("d", strokes[i]));
+  return (camera, sections) => {
+    const visible = (sections || []).filter((section) => section.outlineOpacity > 0);
+    svg.style.display = visible.length ? "" : "none";
+    const line = (points) =>
+      "M" +
+      points
+        .map((v) => {
+          const p = camera.project(v);
+          return p.x.toFixed(1) + "," + p.y.toFixed(1);
+        })
+        .join("L");
+    visible.forEach((section, i) => {
+      let group = svg.children[i];
+      if (!group) {
+        group = document.createElementNS(ns, "g");
+        for (const kind of ["partition", "facade", "perimeter"]) {
+          const path = document.createElementNS(ns, "path");
+          path.setAttribute("class", kind);
+          group.append(path);
+        }
+        svg.append(group);
+      }
+      group.style.opacity = String(section.outlineOpacity);
+      const strokes = ["", "", line(section.perimeter) + "Z"];
+      for (const wall of section.contours) strokes[wall.exterior ? 1 : 0] += line(wall.corners);
+      strokes.forEach((d, j) => group.children[j].setAttribute("d", d));
+    });
+    while (svg.children.length > visible.length) svg.lastChild.remove();
   };
 }

@@ -1,6 +1,7 @@
 import { cityMesh } from "./city-mesh.js";
 import { interiorMesh } from "./city-interiors.js";
 import { buildingFloor } from "./building-mesh.js";
+import { floorFacing, floorWalls } from "./floor-architecture.js";
 
 export function placeBounds(p) {
   const { width, depth } = p.shell;
@@ -44,7 +45,7 @@ function localFloor(place, index) {
   const floor = buildingFloor(plan, index, { embedded: true });
   const labels = floor.labels.map(({ room, at }) => ({ name: room.title, at }));
   if (floor.plenary) labels.push({ name: "Plenary", at: floor.plenary });
-  return { mesh: floor.mesh, seats: floor.seats, labels, partitions: [], width: plan.width, depth: plan.depth };
+  return { ...floor, labels, width: plan.width, depth: plan.depth };
 }
 
 function floorInWorld(place, index) {
@@ -66,6 +67,7 @@ function floorInWorld(place, index) {
     faces: local.mesh.faces.map((f) => ({ ...f, points: f.points.map(project) })),
     partitions: local.partitions.map((edge) => edge.map(project)),
     seats: local.seats.map(move),
+    stairs: local.stairs && move(local.stairs),
     labels: local.labels.map(move),
   };
 }
@@ -76,16 +78,10 @@ function section(place, floor, owner, frontX, frontZ) {
   const open = cityMesh(),
     front = cityMesh(),
     roof = cityMesh();
-  const contours = [];
-  function trace(a, b, exterior) {
-    contours.push({ exterior, corners: [a, [a[0], ceiling, a[2]], [b[0], ceiling, b[2]], b] });
-  }
   const halfW = shell.width / 2,
     halfD = shell.depth / 2,
     sill = base + 0.12 * floor.sy;
-  for (const [a, b] of floor.partitions) trace(a, b, false);
-  if (frontX) trace([x + frontX * halfW, sill, z - halfD], [x + frontX * halfW, sill, z + halfD], true);
-  if (frontZ) trace([x - halfW, sill, z + frontZ * halfD], [x + halfW, sill, z + frontZ * halfD], true);
+  const walls = floorWalls(x, z, shell.width, shell.depth, sill, ceiling, floor.partitions, frontX, frontZ);
   for (const face of owner.faces) {
     const [wall, above] = splitAt(face.points, ceiling);
     if (above.length >= 3) roof.surface(above, face.paint, place.id);
@@ -100,25 +96,40 @@ function section(place, floor, owner, frontX, frontZ) {
     } else open.surface(wall, face.paint, place.id);
   }
   for (const f of floor.faces) open.surface(f.points, f.paint, f.owner);
-  return { mesh: open, front, roof, contours, id: place.id, first: shell.first, end: shell.end, inside: floor };
+  return {
+    mesh: open,
+    front,
+    roof,
+    ...walls,
+    stairs: floor.stairs,
+    id: place.id,
+    first: shell.first,
+    end: shell.end,
+    inside: floor,
+  };
 }
 
 export function cutawayBuilder(street) {
-  let floor, model, sides;
-  const facing = (n) => (Math.abs(n) < 0.025 ? 0 : Math.sign(n));
+  let building, sides;
+  const floors = new Map(),
+    models = new Map();
   return (place, index, amount, yaw, plan = false) => {
     if (!place || amount <= 0) return null;
-    const frontX = plan ? 0 : facing(Math.sin(yaw)),
-      frontZ = plan ? 0 : facing(Math.cos(yaw));
+    const { frontX, frontZ } = floorFacing(yaw, plan);
     const key = frontX + "/" + frontZ;
-    if (floor?.id !== place.id || floor.index !== index) {
-      floor = floorInWorld(place, index);
-      model = null;
+    if (building !== place) {
+      floors.clear();
+      models.clear();
+      building = place;
     }
-    if (!model || sides !== key) {
-      model = section(place, floor, street.owners.get(place.id), frontX, frontZ);
+    if (sides !== key) {
+      models.clear();
       sides = key;
     }
+    if (!floors.has(index)) floors.set(index, floorInWorld(place, index));
+    if (!models.has(index))
+      models.set(index, section(place, floors.get(index), street.owners.get(place.id), frontX, frontZ));
+    const model = models.get(index);
     // First remove the ceiling, then let the near facades give way to their outline.
     const roofAlpha = Math.max(0, 1 - amount / 0.5),
       frontAlpha = Math.min(1, 2 * (1 - amount));

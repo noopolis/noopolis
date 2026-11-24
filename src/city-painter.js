@@ -47,19 +47,28 @@ export function cityCamera(bounds, height, u, w, h, plan = false, pivot, frame) 
     center = pivot || [(l + r) / 2, height * 0.43, (b + t) / 2];
   const ox = w / 2 - dot(center, a.right) * scale + u.orbitPan.x,
     oy = h / 2 - dot(center, a.down) * scale + u.orbitPan.y;
+  return projectedCamera({ ...a, scale, fit, center, ox, oy, w, h });
+}
+
+function projectedCamera(view) {
+  const { ox, oy, scale, right, down, front } = view;
   return {
-    ...a,
-    scale,
-    fit,
-    center,
-    ox,
-    oy,
-    w,
-    h,
+    ...view,
     project(p) {
-      return { x: ox + dot(p, a.right) * scale, y: oy + dot(p, a.down) * scale, depth: dot(p, a.front) };
+      return { x: ox + dot(p, right) * scale, y: oy + dot(p, down) * scale, depth: dot(p, front) };
     },
   };
+}
+
+export function moveCamera(from, to, fraction) {
+  if (!from || fraction >= 1) return to;
+  const mix = (a, b) => a + (b - a) * fraction;
+  return projectedCamera({
+    ...to,
+    ox: mix(from.ox, to.ox),
+    oy: mix(from.oy, to.oy),
+    scale: from.scale * Math.pow(to.scale / from.scale, fraction),
+  });
 }
 
 function program(gl) {
@@ -128,11 +137,13 @@ function fallback(canvas, mesh) {
           }
       }
     }
-    for (const face of mesh.faces) if (!overlay || face.owner !== overlay.id) paintFace(face);
+    if (!overlay?.replaceAll)
+      for (const face of mesh.faces) if (!overlay || face.owner !== overlay.id) paintFace(face);
     for (const layer of overlay?.layers || []) {
       if (layer.alpha <= 0) continue;
       const backdrop = layer.alpha < 1 ? image.data.slice() : null;
-      for (const face of layer.mesh.faces) paintFace(face, layer.alpha, backdrop);
+      for (let i = layer.faceStart ?? 0; i < (layer.faceEnd ?? layer.mesh.faces.length); i++)
+        paintFace(layer.mesh.faces[i], layer.alpha, backdrop);
     }
     ctx.putImageData(image, 0, 0);
   }
@@ -183,27 +194,30 @@ export function cityPainter(canvas, mesh) {
   gl.uniform1f(uniforms.opacity, 1);
   gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.clearColor(0, 0, 0, 0);
-  function drawSection({ mesh, alpha }, index) {
-    if (alpha <= 0 || !mesh.vertices.length) return;
-    const slot = (sections[index] ||= { buffer: gl.createBuffer() });
-    bind(slot.buffer);
-    if (slot.mesh !== mesh) {
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.vertices), gl.STATIC_DRAW);
-      slot.mesh = mesh;
+  function drawSection({ mesh: part, alpha, first = 0, end = part.vertices.length / 6 }, index) {
+    if (alpha <= 0 || end <= first) return;
+    if (part === mesh) bind(array);
+    else {
+      const slot = (sections[index] ||= { buffer: gl.createBuffer() });
+      bind(slot.buffer);
+      if (slot.mesh !== part) {
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(part.vertices), gl.STATIC_DRAW);
+        slot.mesh = part;
+      }
     }
-    const count = mesh.vertices.length / 6;
+    const count = end - first;
     if (alpha === 1) {
-      gl.drawArrays(gl.TRIANGLES, 0, count);
+      gl.drawArrays(gl.TRIANGLES, first, count);
       return;
     }
     // Blend the nearest cover surface once, even where its trim overlaps a wall.
     gl.colorMask(false, false, false, false);
-    gl.drawArrays(gl.TRIANGLES, 0, count);
+    gl.drawArrays(gl.TRIANGLES, first, count);
     gl.colorMask(true, true, true, true);
     gl.depthFunc(gl.EQUAL);
     gl.enable(gl.BLEND);
     gl.uniform1f(uniforms.opacity, alpha);
-    gl.drawArrays(gl.TRIANGLES, 0, count);
+    gl.drawArrays(gl.TRIANGLES, first, count);
     gl.uniform1f(uniforms.opacity, 1);
     gl.disable(gl.BLEND);
     gl.depthFunc(gl.LEQUAL);
@@ -227,8 +241,10 @@ export function cityPainter(canvas, mesh) {
       const count = mesh.vertices.length / 6;
       if (!overlay) gl.drawArrays(gl.TRIANGLES, 0, count);
       else {
-        gl.drawArrays(gl.TRIANGLES, 0, overlay.first);
-        gl.drawArrays(gl.TRIANGLES, overlay.end, count - overlay.end);
+        if (!overlay.replaceAll) {
+          gl.drawArrays(gl.TRIANGLES, 0, overlay.first);
+          gl.drawArrays(gl.TRIANGLES, overlay.end, count - overlay.end);
+        }
         overlay.layers.forEach(drawSection);
       }
     },

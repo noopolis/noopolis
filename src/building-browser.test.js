@@ -5,9 +5,10 @@ import { presets } from "./presets.js";
 import { projectFromTemplate } from "./projects.js";
 import { emptyWorkspace, STORAGE } from "./model.js";
 import { buildingLayout } from "./building-layout.js";
+import { europeanDistrict } from "./european-district.js";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-async function openProject(browser, s, { software = false, width = 1440 } = {}) {
+async function openProject(browser, s, { software = false, width = 1440, place } = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   const failures = [];
   page.on("pageerror", (e) => failures.push(e.message));
@@ -26,8 +27,12 @@ async function openProject(browser, s, { software = false, width = 1440 } = {}) 
   );
   const url = new URL("../index.html", import.meta.url);
   url.searchParams.set("page", "canvas");
+  if (place) {
+    url.searchParams.set("place", place);
+    url.hash = "city";
+  }
   await page.goto(url.href);
-  await page.locator(".building-pane").waitFor();
+  await page.locator(place ? ".city-pane" : ".building-pane").waitFor();
   return { page, failures };
 }
 
@@ -110,6 +115,112 @@ test(
 );
 
 test(
+  "assembly stairs, floor controls and keyboard can reverse an ongoing cut on one canvas",
+  { skip: !driver, timeout: 30000 },
+  async (t) => {
+    const { chromium } = await import(driver);
+    const browser = await chromium.launch({ headless: true, channel: "chrome" });
+    t.after(() => browser.close());
+    const s = projectFromTemplate(presets.find((p) => p.id === "preset-ward-assembly"));
+    const { page, failures } = await openProject(browser, s);
+    const pane = page.locator(".building-pane"),
+      stairs = page.getByRole("button", { name: "Take stairs down" });
+    const canvas = await page.locator("#orbit").elementHandle();
+    const seen = await pane.evaluate(
+      (el) =>
+        new Promise((resolve) => {
+          const observations = [];
+          const observer = new MutationObserver(() => {
+            const at = Number(el.dataset.floorPosition);
+            const groups = [...el.querySelectorAll(".city-wall-contours g")];
+            if (at > 3 && at < 4 && groups.length === 2 && !observations.length) {
+              observations.push({ at, weights: groups.map((g) => Number(g.style.opacity)) });
+              el.querySelector('.floor-stepper [data-step="1"]').click();
+            }
+            if (observations.length && at === 4 && groups.length === 1) {
+              observer.disconnect();
+              resolve(observations[0]);
+            }
+          });
+          observer.observe(el, { attributes: true, attributeFilter: ["data-floor-position"] });
+          el.querySelector('.floor-landing [data-step="-1"]').click();
+        }),
+    );
+    assert.ok(
+      seen.weights.every((a) => a > 0 && a < 1) && Math.abs(seen.weights[0] + seen.weights[1] - 1) < 0.001,
+    );
+    assert.ok(await stairs.isVisible());
+    await pane.locator(".orbit-space").focus();
+    await page.keyboard.press("PageDown");
+    await page.locator('[data-floor-position="3"] .city-wall-contours g:only-child').waitFor();
+    assert.equal(await canvas.evaluate((el) => el === document.querySelector("#orbit")), true);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await stairs.click();
+    assert.equal(await pane.getAttribute("data-floor-position"), "2");
+    assert.equal(await pane.locator(".city-wall-contours g").count(), 1);
+    assert.match(await pane.locator(".perimeter").getAttribute("d"), /^M.*Z$/);
+    const room = buildingLayout(s).floors[0][0];
+    await page.getByLabel("Find a room").selectOption(room.key);
+    assert.equal(await pane.getAttribute("data-floor-position"), "0");
+    assert.equal(await page.locator("#inspector").getAttribute("data-entity"), room.groupId);
+    await page.getByRole("button", {name:"Go up one floor"}).click();
+    assert.equal(await page.locator("#inspector").getAttribute("data-entity"), s.rootGroupId);
+    assert.equal(await canvas.evaluate((el) => el === document.querySelector("#orbit")), true);
+    assert.deepEqual(failures, []);
+  },
+);
+
+test(
+  "a street landing opens the same floor in a nested summit and leaves its other decks visible",
+  { skip: !driver, timeout: 45000 },
+  async (t) => {
+    const { chromium } = await import(driver);
+    const browser = await chromium.launch({ headless: true, channel: "chrome" });
+    t.after(() => browser.close());
+    const project = europeanDistrict();
+    const team = project.teams.find((g) => g.parentId === "summit-venue");
+    project.teams.push({
+      ...team,
+      id: "observers",
+      name: "Observer delegation",
+      mode: "swarm",
+      leadId: null,
+      shortLabel: "OBS",
+    });
+    const { page, failures } = await openProject(browser, project, { place: "lakeside", width: 320 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const venue = page.locator('[data-orbit-id="summit-venue"]');
+    await venue.hover();
+    for (let i = 0; i < 47; i++) await page.mouse.wheel(0, -180);
+    await page.locator(".floor-stepper:visible").waitFor();
+    const clipped = await page.locator(".city-toolbar > :visible, .floor-stepper:visible").evaluateAll(els =>
+      els.filter(el => {
+        const r = el.getBoundingClientRect();
+        return r.left < 0 || r.right > innerWidth;
+      }).map(el => el.textContent));
+    assert.deepEqual(clipped, []);
+    const canvas = await page.locator("#orbit").elementHandle();
+    await page.getByRole("button", { name: "Take stairs up" }).click();
+    assert.equal(await canvas.evaluate((el) => el === document.querySelector("#orbit")), true);
+    assert.ok(await page.getByText("Observer delegation", { exact: true }).isVisible());
+    await page.getByLabel("Find a place").selectOption("summit-venue");
+    const pane = page.locator('.building-pane[data-scene="summit"]');
+    assert.equal(await pane.getAttribute("data-floor"), "2");
+    assert.equal(await pane.locator(".summit-floor").count(), 2);
+    const standalone = await page.locator("#orbit").elementHandle();
+    await page.getByRole("button", { name: "Go down one floor" }).click();
+    const weights = await pane
+      .locator(".city-wall-contours g")
+      .evaluateAll((els) => els.map((el) => Number(el.style.opacity)));
+    assert.equal(weights.length, 2);
+    assert.ok(weights[0] === 1 && weights[1] > 0 && weights[1] < 1);
+    assert.equal(await pane.getByLabel("Building floor").count(), 0);
+    assert.equal(await standalone.evaluate((el) => el === document.querySelector("#orbit")), true);
+    assert.deepEqual(failures, []);
+  },
+);
+
+test(
   "all 200 assembly seats are accessible on the office floors, including offline mobile",
   { skip: !driver, timeout: 60000 },
   async (t) => {
@@ -125,6 +236,7 @@ test(
     for (const [i, floor] of b.floors.entries()) {
       await chooser.selectOption(String(i));
       assert.equal(await page.locator(".building-pane").getAttribute("data-floor"), String(i + 1));
+      await page.locator('[data-floor-position="' + i + '"]').waitFor();
       const ids = await page.locator(".city-resident").evaluateAll((els) => els.map((el) => el.dataset.orbitId));
       assert.deepEqual(new Set(ids), new Set(floor.flatMap((r) => r.people.map((p) => p.id))));
       ids.forEach((id) => all.add(id));

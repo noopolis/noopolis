@@ -12,6 +12,7 @@ import {
 import { mountBuilding as standardBuilding } from "../src/building-view.js";
 import { bindOrbitInput } from "../src/orbit-input.js";
 import { projectCamera } from "../src/orbit-camera.js";
+import { cityWallContours } from "../src/city-wall-contours.js";
 import { drawRobotAvatars } from "../src/robot-avatars.js";
 import { avatar } from "../src/elements.js";
 import { drawIcons, esc, icon } from "../src/visuals.js";
@@ -110,6 +111,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
   space.setAttribute("aria-label", "Newsroom cutaway. Choose a room on the model to inspect its team.");
   const scene = new Scene(),
     model = newsroomModel(s, rooms);
+  const outlines = cityWallContours(space);
   scene.add(model.group);
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 120),
     sun = lamps(scene);
@@ -190,6 +192,22 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     }
     aim(camera, u, room, plan, w, h);
     renderer.render(scene, camera);
+    const walls = model.walls;
+    outlines(
+      {
+        project(point) {
+          const p = new Vector3(...point).project(camera);
+          return { x: ((p.x + 1) * w) / 2, y: ((1 - p.y) * h) / 2 };
+        },
+      },
+      [
+        {
+          ...walls,
+          contours: plan ? walls.contours.filter((wall) => !wall.exterior) : walls.contours,
+          outlineOpacity: 1,
+        },
+      ],
+    );
     const positioned = [];
     labels.forEach((n, i) => {
       const el = layer.children[i],

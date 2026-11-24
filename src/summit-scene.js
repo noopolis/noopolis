@@ -1,6 +1,7 @@
 import { buildingMesh, upperFloor } from "./building-mesh.js";
 import { cityMesh } from "./city-mesh.js";
 import { isometric } from "./orbit-camera.js";
+import { moveWalls } from "./floor-architecture.js";
 
 export function roomCorners(label, b) {
   const [x, y, z] = label.center;
@@ -39,6 +40,7 @@ export function summitScene(b, yaw, plan, narrow) {
     labels = [],
     seats = [],
     decks = [],
+    levels = [],
     points = [];
   const c = Math.SQRT1_2,
     pitch = isometric.tilt;
@@ -58,7 +60,14 @@ export function summitScene(b, yaw, plan, narrow) {
     const move = ([x, y, z]) => [x + dx, y, z + dz];
     const part = index === 0 ? buildingMesh(b, 0, yaw, plan) : { mesh: cityMesh() };
     if (index > 0) Object.assign(part, upperFloor(part.mesh, b, index, yaw, plan));
+    const first = mesh.vertices.length / 6,
+      faceStart = mesh.faces.length;
     for (const f of part.mesh.faces) mesh.surface(f.points.map(move), f.paint, f.owner);
+    levels.push({
+      layer: { mesh, first, faceStart, end: mesh.vertices.length / 6, faceEnd: mesh.faces.length },
+      walls: moveWalls(part.walls, move),
+      stairs: part.stairs && { ...part.stairs, at: move(part.stairs.at) },
+    });
     for (const l of part.labels)
       labels.push({ ...l, at: move(l.at), center: move([l.room.x, base + 0.58, l.room.z]) });
     for (const seat of part.seats) seats.push({ ...seat, at: move(seat.at) });
@@ -83,6 +92,7 @@ export function summitScene(b, yaw, plan, narrow) {
     seats,
     layout: [plan, narrow, b.floors.length].join("/"),
     decks: b.floors.length > 1 ? decks : [],
+    levels,
     plenary,
     frame,
     ...frame,

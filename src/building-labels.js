@@ -136,5 +136,6 @@ export function buildingLabels(layer, s, u, b, scene, focus) {
         faceSize: Math.max(18, Math.min(33, cam.scale * 0.76)),
       });
     }
+    return accepted;
   };
 }

@@ -103,7 +103,7 @@ test(
     );
     assert.ok((await page.locator(".city-room:visible").count()) >= 4);
     const strokes = await page
-      .locator(".city-wall-contours path")
+      .locator(".city-wall-contours .facade, .city-wall-contours .partition")
       .evaluateAll((els) =>
         els.map((el) => [
           el.getAttribute("d"),
@@ -112,6 +112,7 @@ test(
         ]),
       );
     assert.equal(strokes.length, 2);
+    assert.match(await page.locator(".city-wall-contours .perimeter").getAttribute("d"), /^M.*Z$/);
     for (const [line, dashes, events] of strokes) {
       assert.ok(line.startsWith("M"));
       assert.notEqual(dashes, "none");

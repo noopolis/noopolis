@@ -1,4 +1,5 @@
 import { cityMesh } from "./city-mesh.js";
+import { floorFacing, floorWalls, moveWalls, staircase } from "./floor-architecture.js";
 import { chair, desk, furnishRobot, plant } from "./city-interiors.js";
 
 const colors = ["#6e9a96", "#b88160", "#8394ae", "#ac9666", "#9b8293", "#779680", "#ab8071", "#728e9f"];
@@ -100,13 +101,12 @@ function plenary(m, b) {
 }
 
 function perimeter(local, { width: w, depth: d, summit }, yaw, plan) {
-  const farX = Math.sin(yaw) > 0 ? -1 : 1,
-    farZ = Math.cos(yaw) > 0 ? -1 : 1;
+  const { frontX, frontZ } = floorFacing(yaw, plan);
   for (const side of [-1, 1])
     for (const east of [false, true]) {
       const span = east ? d : w,
         edge = (east ? w : d) / 2;
-      const back = !plan && side === (east ? farX : farZ),
+      const back = !plan && side !== (east ? frontX : frontZ),
         high = back ? (summit ? 2.45 : 2.1) : 0.27;
       local.box(
         east ? side * edge : 0,
@@ -150,7 +150,8 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
   const { width: w, depth: d, rw, rd, hall, summit } = b;
   const local = cityMesh(),
     seats = [],
-    labels = [];
+    labels = [],
+    partitions = [];
   local.tag(b.root.id);
   local.box(0, -0.02, 0, w + 0.3, 0.16, d + 0.3, summit ? "#b4a488" : "#9cafa3");
   local.ground(0, 0, w, d, 0.142, summit ? "#e6d9bc" : "#d5d5bc");
@@ -168,9 +169,22 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
     local.tag(owner);
     local.ground(x, z, rw - 0.21, rd - 0.19, 0.18, rooms[i % rooms.length]);
     const door = (side * hall) / 2;
-    for (const sign of [-1, 1])
-      local.box(x + sign * (rw / 4 + 0.34), 0.18, door, rw / 2 - 0.7, 0.48, 0.15, "#ecdfc2");
+    for (const sign of [-1, 1]) {
+      const mid = x + sign * (rw / 4 + 0.34),
+        span = rw / 2 - 0.7;
+      local.box(mid, 0.18, door, span, 0.48, 0.15, "#ecdfc2");
+      partitions.push([
+        [mid - span / 2, 0.66, door],
+        [mid + span / 2, 0.66, door],
+      ]);
+    }
     local.box(x + rw / 2 - 0.12, 0.18, z, 0.15, 0.74, rd - 0.16, "#e8ddc2");
+    const sideX = x + rw / 2 - 0.12;
+    if (sideX < w / 2 - 0.2)
+      partitions.push([
+        [sideX, 0.92, z - (rd - 0.16) / 2],
+        [sideX, 0.92, z + (rd - 0.16) / 2],
+      ]);
     local.box(x - rw * 0.28, 0.68, door, 1.28, 0.13, 0.16, tint);
     if (r.delegation) {
       local.oval(x, 0.19, z, rw * 0.33, rd * 0.33, tint, 18);
@@ -205,12 +219,10 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
     labels.push({ room: r, at: [x, 0.4, door + side * 0.51], color: teamColors[r.color] || tint });
   }
   local.tag(b.root.id);
-  if (b.floors.length > 1) {
-    const x = -w / 2 + 1.35;
-    for (let i = 0; i < 7; i++) local.box(x + (i - 3) * 0.28, 0.16, 0, 0.28, 0.12 + i * 0.14, 1.23, "#aa9478");
-    local.box(x, 0.98, -0.69, 2.22, 0.07, 0.08, "#647c72");
-  }
-  return { mesh: local, seats, labels, plenary: plenaryAt };
+  const stairs = staircase(local, b.root.id, -w / 2 + 1.35, 0.16, 0, index, b.floors.length);
+  const { frontX, frontZ } = floorFacing(yaw, plan);
+  const walls = floorWalls(0, 0, w, d, 0.42, summit ? 2.6 : 2.25, partitions, frontX, frontZ);
+  return { mesh: local, seats, labels, plenary: plenaryAt, stairs, partitions, walls };
 }
 
 export function upperFloor(m, b, index, yaw, plan) {
@@ -223,6 +235,8 @@ export function upperFloor(m, b, index, yaw, plan) {
     seats: floor.seats.map(move),
     labels: floor.labels.map(move),
     plenary: floor.plenary && raise(floor.plenary),
+    stairs: floor.stairs && move(floor.stairs),
+    walls: moveWalls(floor.walls, raise),
   };
 }
 
@@ -230,10 +244,18 @@ export function buildingMesh(b, floor, yaw, plan = false) {
   const mesh = cityMesh();
   mesh.tag(b.root.id);
   site(mesh, b);
-  for (let i = 0; i < floor; i++) facade(mesh, b, i);
+  let coverFirst = 0,
+    coverFace = 0;
+  for (let i = 0; i < floor; i++) {
+    coverFirst = mesh.vertices.length / 6;
+    coverFace = mesh.faces.length;
+    facade(mesh, b, i);
+  }
   const upper = upperFloor(mesh, b, floor, yaw, plan);
   return {
     mesh,
+    coverFirst,
+    coverFace,
     ...upper,
     height: 0.57 + floor * b.story + 2.35,
     bounds: [-b.width / 2 - 3.4, b.width / 2 + 3.4, -b.depth / 2 - 2.7, b.depth / 2 + 5.72],

@@ -105,6 +105,7 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
         faceSize: Math.min(38, Math.max(17, camera.scale * (inside?.sy || 1) * 0.9)),
       });
     }
+    return accepted;
   }
   return positionLabels;
 }

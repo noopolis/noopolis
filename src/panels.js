@@ -4,7 +4,8 @@ import { runtimeLabel, runtimeName, memorySettings } from "./agent-settings.js";
 import { bulletinUrl } from "./routes.js";
 import { routineView } from "./routine.js";
 import { children, descendants, entity, kind, portraitOf, tone, traitsOf } from "./model.js";
-import { esc as e, icon } from "./visuals.js";
+import { esc as e, icon, drawIcons } from "./visuals.js";
+import { drawRobotAvatars } from "./robot-avatars.js";
 import { btn, count, kicker, avatar, groupIcon, actorPortrait } from "./elements.js";
 
 function item(s, n) {
@@ -21,6 +22,19 @@ export function peopleDirectory(s, u) {
   return `<section class="directory"><header><div><h1>People</h1><p>${count(s.people.length, "person", "people")} in ${e(s.name)}</p></div>${btn("new-person", "Add person", "plus", "button coral-action", s.id)}</header>
     <label class="search-box">${icon("search")}<input id="people-query" aria-label="Find a person or role" placeholder="Find a person or role" value="${e(u.query)}"></label><div class="people-grid">${cards || "<p>No matching people.</p>"}</div></section>`;
 }
+export function refreshInspector(app, s, data, u) {
+  const shell = app.querySelector(".shell");
+  shell.querySelector(".inspector")?.remove();
+  shell.classList.toggle("inspect-open", u.inspectorOpen);
+  shell.classList.toggle("show-mobile-inspector", u.mobileInspector);
+  if (u.inspectorOpen) {
+    shell.insertAdjacentHTML("beforeend", inspector(s, data, u));
+    const sheet = shell.querySelector("#inspector");
+    drawIcons(sheet);
+    drawRobotAvatars(sheet);
+  }
+}
+
 export function inspector(s, data, u) {
   const n = entity(s, u.selected) || s,
     type = kind(s, n),
@@ -52,7 +66,7 @@ export function inspector(s, data, u) {
       : "") + btn("close-inspector", "Close inspector", "x", "", "", true);
   const idx = person ? portraitOf(n) : -1;
   const group = team ? n : s.teams.find((t) => n.teamIds?.[0] === t.id);
-  return `<aside class="inspector" id="inspector" aria-label="Inspector"><header class="inspect-bar"><div>${icon(person ? "person" : team ? "layers" : "globe")}<b>${person ? "Character sheet" : team ? "Group sheet" : "Society sheet"}</b></div><div>${actions}</div></header>
+  return `<aside class="inspector" id="inspector" data-entity="${e(u.selected)}" data-tab="${e(u.tab)}" aria-label="Inspector"><header class="inspect-bar"><div>${icon(person ? "person" : team ? "layers" : "globe")}<b>${person ? "Character sheet" : team ? "Group sheet" : "Society sheet"}</b></div><div>${actions}</div></header>
     <div class="inspect-scroll"><div class="identity ${person ? "character" : "group-identity"} ${group?.color || "gold"}" data-look="${idx}">
     ${person ? `<div class="hero-art">${actorPortrait(n)}</div><div class="hero-shade"></div><div class="hero-diamond" aria-hidden="true">${icon("diamond")}</div>` : `<i class="hero-glyph">${icon(team ? groupIcon(n) : "globe")}</i>`}
     <div class="identity-name"><h2>${e(n.name)}</h2><p>${e(person ? n.role || "Person" : team ? n.groupType || "Team" : "Society")}</p></div></div>

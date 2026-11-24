@@ -6,6 +6,7 @@ import { libraryAction } from "./library.js";
 import { createEditing } from "./editing.js";
 import { emptyWorkspace, prepareExample, readWorkspace, entity, kind } from "./model.js";
 import { workspace, bindWorkspace } from "./views.js";
+import { refreshInspector } from "./panels.js";
 import { buildCanvasScene } from "./layout.js";
 import { mountCanvas } from "./canvas.js";
 import { drawRobotAvatars } from "./robot-avatars.js";
@@ -84,12 +85,8 @@ function render() {
   app.innerHTML = workspace(data, s, ui, scene);
   if (page === "home" && ui.start === "saved" && ui.savedQuery) filterProjects(app, ui.savedQuery);
   const sheet = app.querySelector("#inspector");
-  if (sheet) {
-    sheet.dataset.entity = ui.selected;
-    sheet.dataset.tab = ui.tab;
-    if (ui.selected === prior?.entity && ui.tab === prior?.tab)
-      sheet.querySelector(".inspect-scroll").scrollTop = scrollTop;
-  }
+  if (sheet && ui.selected === prior?.entity && ui.tab === prior?.tab)
+    sheet.querySelector(".inspect-scroll").scrollTop = scrollTop;
   drawIcons(app);
   drawRobotAvatars(app);
   const c = app.querySelector("#orbit"),
@@ -142,7 +139,7 @@ function persist(markDirty = true) {
   }
   render();
 }
-function select(id, reveal = false, showInspector = true) {
+function select(id, reveal = false, showInspector = true, keepScene = false) {
   if (!entity(society(), id)) return;
   ui.shelf = false;
   ui.selected = id === society().id ? society().rootGroupId || id : id;
@@ -150,6 +147,7 @@ function select(id, reveal = false, showInspector = true) {
   ui.inspectorOpen = showInspector;
   ui.mobileInspector = reveal;
   ui.pendingPort = null;
+  if (keepScene) return refreshInspector(app, society(), data, ui);
   render();
 }
 function changeZoom(step) {

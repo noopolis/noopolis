@@ -2,11 +2,27 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { sceneKind } from "./scene-kind.js";
 import { buildingLayout } from "./building-layout.js";
+import { buildingMesh } from "./building-mesh.js";
+import { cityCamera, placeAt } from "./city-painter.js";
+import { summitScene } from "./summit-scene.js";
 import { summitWorld } from "./summit-worlds.js";
 import { evianReplay } from "./summit-replay.js";
 import { canalWard } from "./canal-ward.js";
 import { projectFromTemplate } from "./projects.js";
 import { presets } from "./presets.js";
+
+test("the lower and upper runs of the stairs pick the adjoining storeys in stacked and exploded buildings",()=>{
+  const assembly=projectFromTemplate(presets.find(p=>p.id==="preset-ward-assembly"));
+  const office=buildingMesh(buildingLayout(assembly),1,0,true);
+  const summit=summitScene(buildingLayout(summitWorld("G20")),0,true,false);
+  for (const [scene,stairs] of [[office,office.stairs],[summit,summit.levels[1].stairs]]) {
+    const view=cityCamera(scene.bounds,scene.height,{zoom:1,orbitPan:{x:0,y:0}},800,600,true);
+    for (const [offset,expected] of [[-.56,0],[.56,2]]) {
+      const [x,y,z]=stairs.at, at=view.project([x+offset,y,z]);
+      assert.equal(placeAt(scene.mesh,view,at.x,at.y),"@stairs/"+expected);
+    }
+  }
+});
 
 test("saved summit societies have real delegation rooms even after renaming", () => {
   for (const [forum, delegates, people] of [

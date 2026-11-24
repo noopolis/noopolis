@@ -2,13 +2,13 @@ import { sceneUrl } from "./routes.js";
 import { cityLayout } from "./city-layout.js";
 import { civicStyles } from "./city-architecture.js";
 import { streetMesh } from "./city-blocks.js";
-import { cutawayAmount, cutawayBuilder, placeBounds, pivotOn, zoomAt } from "./city-cutaway.js";
+import { placeBounds, pivotOn, zoomAt } from "./city-cutaway.js";
 import { cityCamera, cityPainter, placeAt } from "./city-painter.js";
 import { bindOrbitInput } from "./orbit-input.js";
 import { cityHome } from "./orbit-camera.js";
 import { count } from "./elements.js";
 import { cityLabels, citySymbols as symbols } from "./city-labels.js";
-import { cityWallContours } from "./city-wall-contours.js";
+import { cityFloorView } from "./city-floor-view.js";
 import { cityTour } from "./city-tour.js";
 import { drawIcons, esc, icon } from "./visuals.js";
 
@@ -24,8 +24,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
     p && (u.cityFloorPlace === p.id || (!u.cityFloorPlace && place === p))
       ? Math.max(0, Math.min(u.cityFloor || 0, p.plan.floors.length - 1))
       : 0;
-  const mesh = streetMesh(city),
-    cutaway = cutawayBuilder(mesh);
+  const mesh = streetMesh(city);
   const bounds = place ? placeBounds(place) : currentDistrict?.bounds || city.bounds;
   const scope = place?.id || currentDistrict?.id || s.id;
   if (u.cityScope !== scope) Object.assign(u, { cityScope: scope, cityAnchor: null, cityTarget: place?.id });
@@ -99,7 +98,6 @@ export function mountCity(canvas, s, u, inspect, actions) {
         options +
         "</select></label>"
       : "") +
-    '<select aria-label="Building floor" hidden></select>' +
     '<button type="button" data-city-plan aria-pressed="' +
     !!u.cityPlan +
     '">' +
@@ -141,7 +139,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
     abort = new AbortController(),
     { signal } = abort;
   const positionLabels = cityLabels(layer, s, u, city, whole, sectionPlaces);
-  const drawContours = cityWallContours(space);
+  const floors = cityFloorView(space, u, mesh, draw, signal);
   let camera,
     tour,
     overlay,
@@ -164,6 +162,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
     const next = city.places.get(id),
       area = city.districts.get(id);
     if (!next && !area && id !== s.id) return;
+    const enteredFloor = next && overlay?.id === id && overlay.amount > 0.72 ? floorOf(next) : null;
     u.focus = id;
     u.cityFloorPlace = id;
     u.cityFloor =
@@ -172,7 +171,9 @@ export function mountCity(canvas, s, u, inspect, actions) {
             0,
             next.plan.floors.findIndex((rooms) => rooms.some((r) => r.people.some((p) => p.id === personId))),
           )
-        : 0;
+        : enteredFloor ?? 0;
+    if (next?.childSkin && (enteredFloor !== null || personId))
+      u.floorEntry = { id, index: u.cityFloor };
     // Explicit navigation frames the destination on its street.
     u.cityPlan = false;
     resetCamera();
@@ -180,6 +181,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
     inspect(personId || id, false, !!next);
   }
   function open(id) {
+    if (floors.open(id)) return;
     if (s.people.some((p) => p.id === id)) return inspect(id, true);
     if (city.places.has(id) || city.districts.has(id)) go(id);
   }
@@ -220,8 +222,9 @@ export function mountCity(canvas, s, u, inspect, actions) {
       canvas.width = Math.round(w * ratio);
       canvas.height = Math.round(h * ratio);
     }
+    const cameraLevel = floors.cameraFloor(place, floorOf(place));
     const height = place
-      ? place.shell.base + (place.shell.height / place.plan.floors.length) * (floorOf(place) + 0.7)
+      ? place.shell.base + (place.shell.height / place.plan.floors.length) * (cameraLevel + 0.7)
       : 5.1;
     camera = cityCamera(bounds, height, u, w, h, u.cityPlan, u.cityAnchor);
     let target = city.places.get(u.cityTarget) || place;
@@ -233,22 +236,12 @@ export function mountCity(canvas, s, u, inspect, actions) {
       target = places.reduce((best, p) => (!best || centerDistance(p) < centerDistance(best) ? p : best), null);
     if (target && centerDistance(target) > Math.hypot(w, h) * 0.73) target = null;
     const level = floorOf(target);
-    overlay = cutaway(target, level, cutawayAmount(target, camera), u.yaw, u.cityPlan);
+    overlay = floors.drawFloor(target, level, camera);
     pane.dataset.cutaway = overlay?.id || "";
     pane.dataset.cutDepth = String(overlay?.amount || 0);
-    const floorSelect = toolbar.querySelector('[aria-label="Building floor"]');
-    const floors = target?.plan.floors.length || 0;
-    floorSelect.hidden = !(overlay?.amount > 0.72 && floors > 1);
-    if (!floorSelect.hidden && floorSelect.dataset.place !== target.id) {
-      floorSelect.innerHTML = target.plan.floors
-        .map((_, i) => '<option value="' + i + '">Floor ' + (i + 1) + " / " + floors + "</option>")
-        .join("");
-      floorSelect.dataset.place = target.id;
-    }
-    if (!floorSelect.hidden) floorSelect.value = String(level);
     painter.draw(camera, ratio, overlay);
-    drawContours(camera, overlay);
-    positionLabels(camera, w, h, overlay?.amount > 0.72 ? overlay.inside : null);
+    const occupied = positionLabels(camera, w, h, overlay?.amount > 0.72 ? overlay.inside : null);
+    floors.landings(camera, [overlay?.stairs], occupied);
     badge.textContent = Math.round(u.zoom * 100) + "%";
     tour?.ready();
   }
@@ -283,18 +276,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
   toolbar.addEventListener(
     "change",
     (e) => {
-      if (e.target.getAttribute("aria-label") === "Building floor") {
-        u.cityFloorPlace = e.target.dataset.place;
-        u.cityFloor = Number(e.target.value);
-        const current = city.places.get(u.cityFloorPlace);
-        if (u.cityAnchor && current)
-          u.cityAnchor = [
-            current.x,
-            current.shell.base + ((u.cityFloor + 0.3) * current.shell.height) / current.plan.floors.length,
-            current.z,
-          ];
-        draw();
-      } else if (e.target.value) go(e.target.value);
+      if (e.target.value) go(e.target.value);
     },
     { signal },
   );
