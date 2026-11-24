@@ -1,9 +1,9 @@
-import { summitScene } from "./summit-scene.js";
 import { summitCamera } from "./summit-camera.js";
 import { buildingLabels } from "./building-labels.js";
 import { buildingLayout } from "./building-layout.js";
-import { buildingMesh } from "./building-mesh.js";
-import { cityCamera, cityPainter, placeAt } from "./city-painter.js";
+import { buildingFloorView } from "./building-floor-view.js";
+import { floorNavigation } from "./floor-navigation.js";
+import { cityCamera, moveCamera, placeAt } from "./city-painter.js";
 import { zoomAt } from "./city-cutaway.js";
 import { isometric } from "./orbit-camera.js";
 import { bindOrbitInput } from "./orbit-input.js";
@@ -19,10 +19,10 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
   const b = buildingLayout(s),
     kind = b.summit ? "summit" : "building";
   const scoped = u.focus !== s.id && u.focus !== s.rootGroupId;
-  const focus =
+  let focus =
     b.rooms.find((r) => r.key === u.buildingRoom && r.groupId === u.focus) ||
     (scoped ? b.rooms.find((r) => r.groupId === u.focus) : null);
-  const level = focus
+  let level = focus
     ? focus.floor
     : Math.max(0, Math.min(b.floors.length - 1, u.buildingFloor ?? b.floors.length - 1));
   const space = canvas.parentElement,
@@ -36,28 +36,34 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
   const badge = stage.querySelector("[data-zoom]");
   pane.classList.add("city-pane", "building-pane");
   pane.dataset.scene = kind;
-  pane.dataset.floor = b.summit ? "all" : String(level + 1);
-  space.setAttribute(
-    "aria-label",
-    s.name +
-      (b.summit ? " summit hall" : " building") +
-      ", " +
-      (b.summit ? count(b.floors.length, "open floor") : floorName(b.floors[level], level)),
-  );
-  heading.textContent = focus?.title || s.name;
-  summary.textContent = focus
-    ? count(
-        focus.people.length,
-        focus.delegation ? "representative" : "person",
-        focus.delegation ? "representatives" : "people",
-      ) +
-      " · Floor " +
-      (level + 1)
-    : [
-        count(b.floors.length, "floor"),
-        count(b.rooms.length, b.rooms.every((r) => r.delegation) ? "delegation room" : "room"),
-        count(s.people.length, "person", "people"),
-      ].join(" · ");
+  let overview = b.summit && !focus && u.buildingFloor == null;
+  let cameraRoom = focus,
+    cameraFrom;
+  function describe() {
+    pane.dataset.floor = overview ? "all" : String(level + 1);
+    space.setAttribute(
+      "aria-label",
+      s.name +
+        (b.summit ? " summit hall" : " building") +
+        ", " +
+        (overview ? count(b.floors.length, "open floor") : floorName(b.floors[level], level)),
+    );
+    heading.textContent = focus?.title || s.name;
+    summary.textContent = focus
+      ? count(
+          focus.people.length,
+          focus.delegation ? "representative" : "person",
+          focus.delegation ? "representatives" : "people",
+        ) +
+        " · Floor " +
+        (level + 1)
+      : [
+          count(b.floors.length, "floor"),
+          count(b.rooms.length, b.rooms.every((r) => r.delegation) ? "delegation room" : "room"),
+          count(s.people.length, "person", "people"),
+        ].join(" · ");
+  }
+  describe();
   const toolbar = document.createElement("div");
   toolbar.className = "city-toolbar building-toolbar";
   const options = b.floors
@@ -82,22 +88,6 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     )
     .join("");
   toolbar.innerHTML =
-    (!b.summit && b.floors.length > 1
-      ? '<select aria-label="Building floor">' +
-        b.floors
-          .map(
-            (f, i) =>
-              '<option value="' +
-              i +
-              '"' +
-              (i === level ? " selected" : "") +
-              ">" +
-              esc(floorName(f, i)) +
-              "</option>",
-          )
-          .join("") +
-        "</select>"
-      : "") +
     '<label class="city-locator">' +
     icon("compass") +
     '<select aria-label="Find a room"><option value="">Find a room</option>' +
@@ -110,34 +100,67 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     "Floor plan</button>";
   pane.append(toolbar);
   drawIcons(toolbar);
-  crumb.hidden = !focus;
-  if (focus)
-    crumb.innerHTML =
-      '<button type="button" data-building-back>' +
-      esc(s.name) +
-      "</button>" +
-      icon("right") +
-      '<span aria-current="page">' +
-      esc([...focus.parents, focus.title].join(" / ")) +
-      "</span>";
-  drawIcons(crumb);
+  function showRoom() {
+    toolbar.querySelector("select").value = focus?.key || "";
+    crumb.hidden = !focus;
+    if (focus)
+      crumb.innerHTML =
+        '<button type="button" data-building-back>' +
+        esc(s.name) +
+        "</button>" +
+        icon("right") +
+        '<span aria-current="page">' +
+        esc([...focus.parents, focus.title].join(" / ")) +
+        "</span>";
+    drawIcons(crumb);
+  }
+  showRoom();
   const abort = new AbortController(),
     { signal } = abort;
-  let scene,
-    painter,
-    position,
-    geometryKey = "",
-    cam;
+  let scene, position, labelScene, labelFocus, cam;
+  const floors = buildingFloorView(canvas, b);
   const summitNav = b.summit && summitCamera(u, b, draw);
+  const nav = floorNavigation(pane, {
+    signal,
+    draw,
+    overview: b.summit,
+    change(index, visit) {
+      level = index;
+      overview = !!visit?.overview;
+      u.buildingFloor = overview ? null : level;
+      cameraFrom = !summitNav && (visit || (cameraFrom && nav.progress < 1)) ? cam : null;
+      if (visit || focus) {
+        const previousRoom = focus;
+        focus = visit?.room || null;
+        u.focus = focus?.groupId || s.id;
+        u.buildingRoom = focus?.key || null;
+        showRoom();
+        history.replaceState(null, "", sceneUrl(u.focus === u.societyId ? null : u.focus, kind));
+        if (visit) {
+          cameraRoom = focus;
+          if (!summitNav) Object.assign(u, { zoom: 1, orbitPan: { x: 0, y: 0 } });
+          pane.querySelector(".city-connections")?.remove();
+          inspect(focus?.groupId || b.root.id, false, !!focus, true);
+        } else if (u.selected === previousRoom?.groupId) inspect(b.root.id, false, u.inspectorOpen, true);
+      }
+      describe();
+      if (summitNav) summitNav.frame(overview ? "all" : focus?.key || "@floor/" + index, true, true);
+    },
+  });
   const roomByKey = new Map(b.rooms.map((r) => [r.key, r]));
   const roomFor = (id) => b.rooms.find((r) => r.groupId === id || r.people.some((p) => p.id === id));
   function resetCamera() {
     Object.assign(u, { zoom: 1, orbitPan: { x: 0, y: 0 }, ...isometric });
   }
   function navigate(room, person, chosenFloor = room?.floor ?? level) {
+    if (!person && actions.sameSkin(room?.groupId || s.id)) {
+      const all = b.summit && !room;
+      nav.request(all ? b.floors.length - 1 : chosenFloor, { room, overview: all });
+      return;
+    }
     u.focus = room?.groupId || s.id;
     u.buildingRoom = room?.key || null;
-    u.buildingFloor = chosenFloor;
+    u.buildingFloor = summitNav && !room ? null : chosenFloor;
     if (summitNav) u.summitCamera = { ...u.summitCamera, pending: room?.key || "all" };
     else resetCamera();
     history.replaceState(null, "", sceneUrl(room?.groupId, kind));
@@ -149,9 +172,10 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     return true;
   }
   function open(id) {
-    if (summitNav && scene.decks.some((d) => d.key === id)) {
-      summitNav.frame(id, true);
-      draw();
+    if (nav.open(id)) return;
+    const deck = summitNav && scene.decks.find((d) => d.key === id);
+    if (deck) {
+      if (!nav.request(deck.index)) summitNav.frame(id, true);
       return;
     }
     const room = roomByKey.get(id);
@@ -163,35 +187,49 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
       h = space.clientHeight,
       ratio = Math.min(2, devicePixelRatio || 1);
     if (!w || !h) return;
-    const narrow = w / h < 1.0;
-    const key = [!!u.cityPlan, Math.sin(u.yaw) > 0, Math.cos(u.yaw) > 0, b.summit && narrow].join("/");
-    if (key !== geometryKey) {
-      geometryKey = key;
-      scene = b.summit ? summitScene(b, u.yaw, u.cityPlan, narrow) : buildingMesh(b, level, u.yaw, u.cityPlan);
-      if (painter) painter.replace(scene.mesh);
-      else painter = cityPainter(canvas, scene.mesh);
+    nav.sync(s.id, level, b.floors.length, true, overview);
+    const section = floors.prepare(u, w < h, nav.position);
+    scene = section.scene;
+    if (scene !== labelScene || focus !== labelFocus) {
       position = buildingLabels(layer, s, u, b, scene, focus);
+      labelScene = scene;
+      labelFocus = focus;
     }
     if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
       canvas.width = Math.round(w * ratio);
       canvas.height = Math.round(h * ratio);
     }
-    const bounds = focus
-      ? [focus.x - b.rw * 0.73, focus.x + b.rw * 0.73, focus.z - b.rd * 0.83, focus.z + b.rd * 0.83]
+    const bounds = cameraRoom
+      ? [
+          cameraRoom.x - b.rw * 0.73,
+          cameraRoom.x + b.rw * 0.73,
+          cameraRoom.z - b.rd * 0.83,
+          cameraRoom.z + b.rd * 0.83,
+        ]
       : scene.bounds;
-    const pivot = focus ? [focus.x, 0.57 + level * b.story + 1, focus.z] : null;
+    const pivot = cameraRoom ? [cameraRoom.x, 0.57 + nav.position * b.story + 1, cameraRoom.z] : null;
     cam = summitNav
-      ? summitNav.draw(scene, w, h, focus)
-      : cityCamera(bounds, focus ? 2.8 : scene.height, u, w, h, u.cityPlan, pivot);
-    painter.draw(cam, ratio);
-    position(cam);
+      ? summitNav.draw(scene, w, h, focus, nav.progress)
+      : moveCamera(
+          cameraFrom,
+          cityCamera(bounds, cameraRoom ? 2.8 : 0.57 + nav.position * b.story + 2.35, u, w, h, u.cityPlan, pivot),
+          nav.progress,
+        );
+    floors.draw(cam, ratio, section);
+    layer.style.opacity = String(b.summit ? 1 : nav.labelOpacity);
+    nav.landings(cam, section.landings, position(cam));
     badge.textContent = Math.round(u.zoom * 100) + "%";
   }
   function fit() {
     if (focus) navigate(null);
     else {
+      cameraRoom = null;
       resetCamera();
       if (summitNav) {
+        overview = true;
+        level = b.floors.length - 1;
+        u.buildingFloor = null;
+        describe();
         summitNav.stop();
         u.summitCamera = null;
       }
@@ -205,7 +243,13 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
       draw();
     }
   }
-  const syncTools = bindOrbitInput(space, u, tools, { draw, open, up, fit, zoom, panOnly: () => u.cityPlan }, signal);
+  const syncTools = bindOrbitInput(
+    space,
+    u,
+    tools,
+    { draw, open, up, fit, zoom, panOnly: () => u.cityPlan },
+    signal,
+  );
   function planMode(on) {
     u.cityPlan = on;
     syncTools();
@@ -229,8 +273,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
   toolbar.addEventListener(
     "change",
     (e) => {
-      if (e.target.getAttribute("aria-label") === "Building floor") navigate(null, null, Number(e.target.value));
-      else if (e.target.value) open(e.target.value);
+      if (e.target.value) open(e.target.value);
     },
     { signal },
   );
@@ -285,7 +328,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     dispose() {
       abort.abort();
       if (summitNav) summitNav.stop();
-      painter?.dispose();
+      floors.dispose();
     },
     follow(id) {
       const r = roomFor(id);

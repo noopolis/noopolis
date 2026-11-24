@@ -78,7 +78,14 @@ test("the street uses the summit's saved rooms and seats on each floor", () => {
   assert.deepEqual(upper.inside.labels.map((n) => n.name), ["Observer delegation"]);
   assert.ok(upper.inside.base > ground.inside.ceiling);
   assert.equal(upper.inside.seats[0].p, guest);
-  assert.deepEqual([...upper.mesh.owners.keys()].sort(), [venue.id, guest.id].sort());
+  assert.deepEqual([...upper.mesh.owners.keys()].sort(), [venue.id, guest.id, "@stairs/0"].sort());
+  assert.ok(ground.mesh.owners.has("@stairs/1"));
+  assert.ok(upper.contours.some(w => !w.exterior));
+  const camera = cityCamera(placeBounds(venue),4,{zoom:1,orbitPan:{x:0,y:0}},800,600,true);
+  for (const [level,next] of [[ground,1],[upper,0]]) {
+    const at=camera.project(level.stairs.at);
+    assert.equal(placeAt(level.mesh,camera,at.x,at.y),"@stairs/"+next);
+  }
   assert.equal(upper.layers[2].alpha, 0);
 });
 

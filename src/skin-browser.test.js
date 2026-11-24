@@ -206,6 +206,15 @@ test("the G20 fits all floors and delegations on a phone, with direct zoom to an
   assert.equal(await floors.count(), 3);
   assert.equal(await page.getByLabel("Building floor").count(), 0);
   assert.equal(await page.locator(".building-room:visible").count(), 21);
+  assert.equal(await page.locator(".floor-landing:visible").count(), 3);
+  const covered = await page.locator(".building-room:visible, .summit-floor:visible").evaluateAll(labels => {
+    const stairs = [...document.querySelectorAll(".floor-landing:not([hidden])")].map(el => el.getBoundingClientRect());
+    return labels.filter(el => {
+      const r=el.getBoundingClientRect();
+      return stairs.some(s => r.left<s.right && r.right>s.left && r.top<s.bottom && r.bottom>s.top);
+    }).map(el => el.textContent);
+  });
+  assert.deepEqual(covered, []);
   await page.getByRole("button", { name: "Zoom to floor 3" }).click();
   assert.ok(Number.parseInt(await page.locator("[data-zoom]").first().textContent()) > 100);
   const au = page.getByRole("button", { name: "Open African Union", exact: true });

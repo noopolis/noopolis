@@ -6,10 +6,12 @@ export function summitCamera(state, b, refresh) {
   let animation = 0,
     current,
     home,
-    scene;
+    scene,
+    floorMove;
   const stop = () => {
     cancelAnimationFrame(animation);
     animation = 0;
+    floorMove = null;
   };
   function target(key) {
     const deck = scene.decks.find((d) => d.key === key),
@@ -31,7 +33,7 @@ export function summitCamera(state, b, refresh) {
       frame.points,
     );
   }
-  function frame(key, animate) {
+  function frame(key, animate, followStairs = false) {
     if (!home) return;
     stop();
     const f = target(key),
@@ -49,6 +51,10 @@ export function summitCamera(state, b, refresh) {
       finish(1);
       return;
     }
+    if (followStairs) {
+      floorMove = finish;
+      return;
+    }
     const start = performance.now();
     finish(0);
     const tick = (now) => {
@@ -59,7 +65,7 @@ export function summitCamera(state, b, refresh) {
     };
     animation = requestAnimationFrame(tick);
   }
-  function draw(next, w, h, room) {
+  function draw(next, w, h, room, floorProgress) {
     scene = next;
     const f = scene.frame;
     home = cityCamera(
@@ -72,9 +78,13 @@ export function summitCamera(state, b, refresh) {
       f.center,
       f.points,
     );
-    const key = room?.key || "all";
+    const key = room?.key || (state.buildingFloor == null ? "all" : "@floor/" + state.buildingFloor);
     if (!state.summitCamera || state.summitCamera.pending || state.summitCamera.layout !== scene.layout)
       frame(state.summitCamera?.pending || key, !!state.summitCamera?.pending);
+    if (floorMove) {
+      floorMove(floorProgress);
+      if (floorProgress === 1) floorMove = null;
+    }
     current = camera(f, state.zoom, state.orbitPan, state.summitCamera?.point);
     return current;
   }

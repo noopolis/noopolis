@@ -202,8 +202,10 @@
 .map-panel {
   height: 100%;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
+.map-title > div:first-child { min-width: 0; }
 .map-title,
 .directory > header {
   display: flex;

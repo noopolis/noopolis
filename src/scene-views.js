@@ -1,7 +1,7 @@
 import { mountCity } from "./city-view.js";
 import { mountBuilding } from "./building-view.js";
 import { orbit } from "./orbit.js";
-import { sceneBranch, sceneKind, sceneHash } from "./scene-kind.js";
+import { sceneBranch, sceneKind, sceneHash, skinOwner } from "./scene-kind.js";
 import { sceneUrl } from "./routes.js";
 import { cityHome, isometric, projectCamera } from "./orbit-camera.js";
 import { cityLayout } from "./city-layout.js";
@@ -63,14 +63,15 @@ export function mountScene(canvas, project, u, inspect, actions) {
       orbitPage: 0,
       orbitMembers: false,
     });
+  if (u.floorEntry?.id === branch.id && (skin === "building" || skin === "summit")) {
+    u.buildingFloor = u.floorEntry.index;
+    if (skin === "summit") u.summitCamera = { pending: "@floor/" + u.floorEntry.index };
+  }
+  delete u.floorEntry;
   u.mountedSkin = key;
-  const scopedActions =
-    branch === project
-      ? actions
-      : {
-          ...actions,
-          dropPreset: (id, parent, point) => actions.dropPreset(id, parent || branch.id, point),
-        };
+  const scopedActions = { ...actions, sameSkin: id => skinOwner(project, id).id === branch.id };
+  if (branch !== project)
+    scopedActions.dropPreset = (id, parent, point) => actions.dropPreset(id, parent || branch.id, point);
   const graph = views[skin](canvas, branch, u, inspect, scopedActions);
   const pane = canvas.closest(".orbit-pane");
   pane.dataset.skin = skin;

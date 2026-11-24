@@ -82,6 +82,9 @@ test(
     await page.locator("[data-building-back]").click();
     await plan.click();
     assert.equal(await plan.getAttribute("aria-pressed"), "true");
+    assert.match(await page.locator(".city-wall-contours .perimeter").getAttribute("d"), /^M.*Z$/);
+    assert.match(await page.locator(".city-wall-contours .partition").getAttribute("d"), /^M/);
+    assert.equal(await page.locator(".city-wall-contours .facade").getAttribute("d"), "");
     assert.equal(await cam.getAttribute("data-mode"), "pan");
     // Pick the field office floor through the camera, independently of the label buttons.
     const label = await field.boundingBox();

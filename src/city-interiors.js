@@ -1,5 +1,6 @@
 import { robotEnamel, robotHardware } from "./robot-design.js";
 import { cityMesh } from "./city-mesh.js";
+import { staircase } from "./floor-architecture.js";
 
 const textiles = ["#cc846f", "#80a4ad", "#b5aa72", "#82ad93", "#bf91a0", "#c69769"];
 export function plant(m, x, z, y = 0, size = 1) {
@@ -115,11 +116,7 @@ export function interiorMesh(place, index, embedded = false) {
   m.box(0, 0.035, 0, w + 0.31, 0.1, d + 0.31, "#dfcfab");
   const hallZ = back + rd + hall / 2;
   m.ground(0, hallZ, w, hall, 0.143, "#d7bd93");
-  if (place.plan.floors.length > 1) {
-    for (let step = 0; step < 7; step++)
-      m.box(right - 2.32 + step * 0.31, 0.145, hallZ, 0.31, 0.1 + step * 0.092, 0.84, "#b89970");
-    labels.push({ name: "Stairs", at: [right - 1.45, 0.41, hallZ] });
-  }
+  const stairs = staircase(m, place.id, right - 1.4, 0.145, hallZ, index, place.plan.floors.length, 0.88);
   for (let i = 0; i < rooms.length; i++) {
     const room = rooms[i],
       col = i % cols,
@@ -205,6 +202,7 @@ export function interiorMesh(place, index, embedded = false) {
     mesh: m,
     seats,
     labels,
+    stairs,
     partitions,
     width: w,
     depth: d,

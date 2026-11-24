@@ -1,4 +1,5 @@
 import { drawRobot, robotHardware } from "../src/robot-design.js";
+import { floorWalls } from "../src/floor-architecture.js";
 import { plant, streetBlock } from "./street-block.js";
 import { modelKit } from "./model-kit.js";
 
@@ -297,6 +298,22 @@ export function newsroomModel(s, rooms) {
   });
   return {
     group: m.build(),
+    walls: floorWalls(
+      0.02,
+      0.05,
+      14.04,
+      7.46,
+      0.62,
+      3.32,
+      [
+        [
+          [-0.7, 0.91, 1.04],
+          [-0.7, 0.91, 3.74],
+        ],
+      ],
+      1,
+      1,
+    ),
     dispose: m.dispose,
     members,
     rooms: rooms.map((r, i) => ({

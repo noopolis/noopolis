@@ -4,7 +4,7 @@ export function placeLabel(
   point,
   view,
   occupied,
-  { person = false, anchor = 0.82, faceSize = 26, room = false } = {},
+  { person = false, anchor = 0.82, faceSize = 26, room = false, landing = false } = {},
 ) {
   el.hidden = false;
   el.classList.remove("compact");
@@ -21,6 +21,12 @@ export function placeLabel(
     return true;
   };
   if (tryAt(0, 0)) return;
+  if (landing) {
+    const w = el.offsetWidth + 4,
+      h = el.offsetHeight + 4;
+    for (const dy of [1, -1, 0, 2, -2])
+      for (const dx of [0, -0.85, 0.85, -1.65, 1.65]) if (tryAt(dx * w, dy * h)) return;
+  }
   if (room && (tryAt(0, -el.offsetHeight * 1.1) || tryAt(0, el.offsetHeight * 1.1))) return;
   if (el.classList.contains("short-delegation")) {
     const step = el.offsetWidth + 3,

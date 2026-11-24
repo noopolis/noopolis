@@ -8,6 +8,26 @@
 .city-wall-contours path { stroke-linejoin:round; stroke-linecap:round; }
 .city-wall-contours .facade { fill:#e6efe009; stroke:#344f4cba; stroke-width:1.5; stroke-dasharray:6 5; }
 .city-wall-contours .partition { fill:#e5ead208; stroke:#5d655e86; stroke-width:1; stroke-dasharray:3 4; }
+.city-wall-contours .perimeter { fill:none; stroke:#354e48bf; stroke-width:1.35; }
+.floor-stepper, .floor-landing {
+  display:inline-flex; align-items:center; color:#f0f0df; background:#253b35f5;
+  border:1px solid #8caa91; border-radius:7px; box-shadow:0 2px 6px #0a191b55;
+  font:600 12px var(--sans,sans-serif); color-scheme:dark;
+}
+.floor-stepper { position:absolute; z-index:6; top:54px; right:14px; padding:2px; }
+.floor-stepper select, .floor-stepper output { font:inherit; color:inherit; padding:3px 5px; }
+.floor-stepper select { border:0; background:#253b35; cursor:pointer; }
+.floor-stepper button, .floor-landing button {
+  display:grid; place-items:center; width:29px; height:28px; padding:0; border:0; border-radius:4px;
+  font:600 17px/1 var(--sans,sans-serif); color:#e3edca; background:transparent; cursor:pointer;
+}
+.floor-stepper button:disabled { color:#86968a; opacity:.55; cursor:default; }
+.floor-stepper button:enabled:hover, .floor-landing button:hover { color:#203830; background:#c1d5a9; }
+.floor-stepper :focus-visible, .floor-landing :focus-visible { outline:2px solid #e0f3ac; outline-offset:1px; }
+.floor-landings { position:absolute; inset:0; pointer-events:none; }
+.floor-landing { position:absolute; left:0; top:0; pointer-events:auto; border-radius:5px; }
+.floor-landing button { width:23px; height:22px; font-size:14px; }
+.floor-landing::after { content:""; pointer-events:none; position:absolute; left:var(--stem-x); top:var(--stem-y); height:1px; width:var(--stem-length); background:#385447; box-shadow:0 1px #ced6b59e; transform-origin:0 0; transform:rotate(var(--stem-angle)); }
 .city-pane .orbit-path { left: 73px; right: 138px; top: 52px; gap: 4px; }
 .city-pane .orbit-path button, .city-pane .orbit-path span { color: #e2e5d6; }
 .city-pane .orbit-path button { background: #243132eb; border-radius: 4px; }
@@ -24,7 +44,6 @@
 .city-toolbar button { padding: 0 9px; }
 .city-pane:has([data-city-plan][aria-pressed="true"]) [data-city-tour-button] { display:none; }
 .city-toolbar select { max-width: 155px; color-scheme: dark; color: #e2e7d9; font: inherit; }
-.city-toolbar > select { padding-inline: 4px; font-size: 12px; }
 .city-toolbar .city-locator { padding-inline: 7px 2px; }
 .city-locator select { width: 112px; border: 0; background: transparent; }
 .city-toolbar select option, .city-toolbar select optgroup { background: #263330; color: #e4e9dc; }
@@ -67,6 +86,8 @@
 .city-connections { position: absolute; right: 12px; bottom: 56px; display: flex; gap: 4px; max-width: 55%; overflow-x: auto; z-index: 6; }
 .city-connections button { flex-shrink: 0; padding: 0 8px; max-width: 160px; }
 @container orbit-stage (max-width: 620px) {
+  .floor-stepper { top:auto; right:8px; bottom:48px; }
+  .city-pane:has(.city-connections) .floor-stepper { bottom:86px; }
   .city-toolbar { top: 51px; left: 12px; right: 8px; gap: 4px; }
   .city-toolbar > * { height: 29px; }
   .city-pane .orbit-path { top: 85px; left: 12px; right: 8px; }
@@ -81,7 +102,10 @@
   .city-pane .orbit-path { top: 40px; }
 }
 @container orbit-stage (max-width: 375px) {
-  .city-toolbar .city-locator select { width: 83px; }
+  .city-toolbar { gap:3px; }
+  .city-toolbar > button { padding-inline:6px; gap:4px; font-size:11px; }
+  .city-toolbar .city-locator { padding-inline:4px 1px; gap:3px; }
+  .city-toolbar .city-locator select { width:78px; }
 }
 
 .building-pane .building-room, .building-pane .building-plenary {
@@ -94,13 +118,16 @@
 .building-room:hover, .building-room:focus-visible { outline: 2px solid #91bf91; outline-offset: 1px; }
 .building-plenary { color: #fff4d4; background: #495954e8; pointer-events: none; }
 @container orbit-stage (max-width: 420px) {
-  .building-toolbar > select { max-width: 85px; }
   .building-toolbar .city-locator select { width: 76px; }
   .building-pane .building-room { font-size: 9px; padding: 3px 5px; }
 }
 
 .title-line .skin-back { flex:none; max-width:26ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:4px 7px; border:1px solid #495152; border-radius:5px; background:transparent; color:#c2ccbd; font:500 12px var(--sans,sans-serif); }
-@container orbit-stage (max-width:620px) { .title-line .skin-back { max-width:15ch; } }
+@media (max-width:620px) {
+  .title-line:has(.skin-back) { align-items:flex-start; flex-direction:column; gap:3px; }
+  .title-line .skin-back { max-width:min(100%,22ch); }
+  .canvas-heading { overflow-wrap:anywhere; }
+}
 
 .summit-floor { pointer-events:auto; display:inline-flex; align-items:center; padding:3px 8px; border:1px solid #83a698; background:#203c37f2; border-radius:4px; color:#eff4db; font:650 11px var(--sans,sans-serif); letter-spacing:.025em; }
 .summit-floor:hover,.summit-floor:focus-visible { outline:2px solid #d8eab3; }
