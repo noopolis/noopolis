@@ -16,7 +16,7 @@ const js = script.outputFiles[0].text,
 const files = { "app.js": js, "app.css": css };
 for (const [page, name] of Object.entries(pageFiles)) {
   const offline = page === "home";
-  const title = { home: "Welcome", map: "Canvas", people: "Agents", library: "Library" }[page];
+  const title = { home: "Welcome", map: "Canvas", agents: "Agents", library: "Library" }[page];
   files[name] = shell
     .replace("<body>", '<body data-page="' + page + '">')
     .replace("Noopolis | Society builder", title + " | Noopolis")

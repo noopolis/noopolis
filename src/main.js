@@ -28,7 +28,7 @@ try {
   data = emptyWorkspace();
 }
 const society = () => data.societies.find((s) => s.id === data.active) || data.societies[0];
-document.title = ({ map: "Workspace", people: "Agents", home: "Welcome", library: "Library" }[page]) + " | Noopolis";
+document.title = ({ map: "Workspace", agents: "Agents", home: "Welcome", library: "Library" }[page]) + " | Noopolis";
 const ui = { memories: memoryPackets() };
 let redraw = () => {},
   graph,
