@@ -171,10 +171,6 @@ export function mountCity(canvas, s, u, inspect, actions) {
         : 0;
     // Explicit navigation frames the destination on its street.
     u.cityPlan = false;
-    if (u.cityPreviousTool) {
-      u.orbitTool = u.cityPreviousTool;
-      u.cityPreviousTool = null;
-    }
     resetCamera();
     history.replaceState(null, "", sceneUrl(id === s.id ? null : id));
     inspect(personId || id, false, !!next);
@@ -252,23 +248,15 @@ export function mountCity(canvas, s, u, inspect, actions) {
   }
   function setPlan(value) {
     u.cityPlan = value;
-    if (value) {
-      u.cityPreviousTool = u.orbitTool;
-      tools.querySelector('[data-orbit-tool="pan"]').click();
-    } else {
-      tools.querySelector('[data-orbit-tool="' + (u.cityPreviousTool === "pan" ? "pan" : "orbit") + '"]').click();
-      u.cityPreviousTool = null;
-    }
+    syncTools();
     tools.hidden = value;
     toolbar.querySelector("[data-city-plan]").setAttribute("aria-pressed", String(value));
-    const hint = stage.querySelector(".gesture-hint");
-    hint.innerHTML = (value ? "Drag to pan" : "Hold ⌘ to pan") + "<i></i>Scroll to zoom";
     u.cityAnchor = null;
     u.zoom = 1;
     u.orbitPan = { x: 0, y: 0 };
     draw();
   }
-  bindOrbitInput(space, u, tools, { draw, open, up, zoom, fit }, signal);
+  const syncTools = bindOrbitInput(space, u, tools, { draw, open, up, zoom, fit, panOnly: () => u.cityPlan }, signal);
   tools.hidden = !!u.cityPlan;
   function handleClick(e) {
     const nav = e.target.closest("[data-city-go]");

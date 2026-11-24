@@ -86,13 +86,11 @@ test(
     close(tools.x + tools.width / 2, area.x + area.width / 2);
     const pan = page.getByRole("button", { name: "Pan", exact: true }),
       orbit = page.getByRole("button", { name: "Orbit", exact: true });
-    assert.equal(await orbit.getAttribute("aria-pressed"), "true");
+    assert.equal(await pan.getAttribute("aria-pressed"), "true");
     const x = area.x + 25,
       y = area.y + 24;
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.keyboard.down("Meta");
-    assert.equal(await pan.getAttribute("aria-pressed"), "true");
     await page.mouse.move(x + 41, y + 26, { steps: 3 });
     const panned = await bounds(page);
     for (const [id, rect] of Object.entries(initial)) {
@@ -100,10 +98,12 @@ test(
       close(panned[id].y, rect.y + 26);
       close(panned[id].w, rect.w);
     }
-    await page.keyboard.up("Meta");
+    await page.keyboard.down("Meta");
     assert.equal(await orbit.getAttribute("aria-pressed"), "true");
     await page.mouse.move(x + 85, y + 36, { steps: 4 });
     await page.mouse.up();
+    await page.keyboard.up("Meta");
+    assert.equal(await cam.getAttribute("data-mode"), "pan");
     const rotated = await bounds(page);
     const span = (view) => view.reedbank.x - view["ward-assembly"].x;
     assert.ok(Math.abs(span(rotated) - span(panned)) > 15);

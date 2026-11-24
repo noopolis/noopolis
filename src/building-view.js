@@ -205,17 +205,12 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
       draw();
     }
   }
-  bindOrbitInput(space, u, tools, { draw, open, up, fit, zoom }, signal);
+  const syncTools = bindOrbitInput(space, u, tools, { draw, open, up, fit, zoom, panOnly: () => u.cityPlan }, signal);
   function planMode(on) {
-    const previous = u.cityPreviousTool || "orbit";
-    if (on && !u.cityPreviousTool) u.cityPreviousTool = u.orbitTool;
     u.cityPlan = on;
-    tools.querySelector('[data-orbit-tool="' + (on ? "pan" : previous) + '"]').click();
+    syncTools();
     tools.hidden = on;
-    if (!on) u.cityPreviousTool = null;
     toolbar.querySelector("[data-building-plan]").setAttribute("aria-pressed", String(on));
-    stage.querySelector(".gesture-hint").innerHTML =
-      (on ? "Drag to pan" : "Hold ⌘ to pan") + "<i></i>Scroll to zoom";
   }
   if (summitNav) {
     space.addEventListener("pointerdown", summitNav.stop, { signal });

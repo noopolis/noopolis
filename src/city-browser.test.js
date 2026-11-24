@@ -63,6 +63,8 @@ test(
         return x("lockside-school") - x("lockside-works");
       });
     const before = await separation();
+    assert.equal(await space.getAttribute("data-mode"), "pan");
+    await page.getByRole("button", { name: "Orbit", exact: true }).click();
     await page.mouse.move(rect.x + 22, rect.y + 34);
     await page.mouse.down();
     await page.mouse.move(rect.x + 40, rect.y + 34, { steps: 3 });

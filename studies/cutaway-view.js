@@ -129,7 +129,6 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     crumb = pane.querySelector(".orbit-path");
   const tools = stage.querySelector(".orbit-tools"),
     badge = stage.querySelector("[data-zoom]");
-  const hint = stage.querySelector(".gesture-hint");
   const abort = new AbortController(),
     { signal } = abort;
   const highlighted = s.people.find((p) => p.id === u.selected);
@@ -148,7 +147,6 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     for (const b of toolbar.children)
       b.setAttribute("aria-pressed", String((b.dataset.buildingMode === "plan") === plan));
     tools.hidden = plan;
-    if (hint) hint.innerHTML = (plan ? "Drag to pan" : "Hold ⌘ to pan") + "<i></i>Scroll to zoom";
     crumb.hidden = !room;
     crumb.innerHTML = room
       ? '<button type="button" data-building-back>' + icon("left") + "Whole building</button>"
@@ -271,9 +269,8 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     u.zoom = next;
     draw();
   }
-  if (plan) u.orbitTool = "pan";
   // This camera's azimuth is the negative of the saved yaw.
-  bindOrbitInput(space, u, tools, { draw, open, zoom, up, fit }, signal);
+  const syncTools = bindOrbitInput(space, u, tools, { draw, open, zoom, up, fit, panOnly: () => plan }, signal);
   space.addEventListener(
     "click",
     (e) => {
@@ -295,11 +292,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
       if (!b || (b.dataset.buildingMode === "plan") === plan) return;
       plan = !plan;
       u.cutawayMode = plan ? "plan" : "cutaway";
-      if (plan) {
-        u.cutawayTool = u.orbitTool;
-        tools.querySelector('[data-orbit-tool="pan"]').click();
-      } else
-        tools.querySelector('[data-orbit-tool="' + (u.cutawayTool === "pan" ? "pan" : "orbit") + '"]').click();
+      syncTools();
       restart();
       items();
       draw();

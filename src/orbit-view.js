@@ -5,19 +5,19 @@ import { esc, icon } from "./visuals.js";
 export function orbitView() {
   return (
     '<div class="orbit-pane"><nav class="orbit-path" aria-label="Group path" hidden></nav>' +
-    '<div class="orbit-space" tabindex="0" role="group" aria-label="3D hierarchy. Drag to orbit. Hold Command to pan. Scroll to explore.">' +
+    '<div class="orbit-space" tabindex="0" role="group" aria-label="3D hierarchy. Choose Pan or Orbit. Scroll to explore.">' +
     '<canvas id="orbit" aria-hidden="true"></canvas><div class="orbit-nodes"></div></div>' +
     '<div class="orbit-pages" role="group" aria-label="More nodes" hidden><button data-orbit-page="-1" aria-label="Previous nodes">' +
     icon("left") +
     '</button><output aria-live="polite"></output><button data-orbit-page="1" aria-label="Next nodes">' +
     icon("right") +
     '</button></div></div><div class="orbit-tools" role="group" aria-label="3D camera">' +
-    '<button type="button" data-orbit-tool="orbit" aria-pressed="true" title="Drag to orbit">' +
-    icon("orbit") +
-    "Orbit</button>" +
-    '<button type="button" data-orbit-tool="pan" aria-pressed="false" title="Drag to pan. Hold Command for temporary pan.">' +
+    '<button type="button" data-orbit-tool="pan" aria-pressed="true" title="Drag to pan. Hold Command to orbit.">' +
     icon("hand") +
-    "Pan</button></div>"
+    "Pan</button>" +
+    '<button type="button" data-orbit-tool="orbit" aria-pressed="false" title="Drag to orbit. Hold Command to pan.">' +
+    icon("orbit") +
+    "Orbit</button></div>"
   );
 }
 

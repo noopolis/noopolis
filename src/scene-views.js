@@ -54,13 +54,11 @@ export function mountScene(canvas, project, u, inspect, actions) {
       cityAnchor: null,
       cityTarget: null,
       cityPlan: false,
-      cityPreviousTool: null,
       cityFloor: 0,
       cityFloorPlace: null,
       buildingFloor: null,
       buildingRoom: null,
       summitCamera: null,
-      orbitTool: "orbit",
       orbitPage: 0,
       orbitMembers: false,
     });
