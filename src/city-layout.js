@@ -1,6 +1,7 @@
 import { landmarkKind } from "./orbit-scope.js";
 import { buildingUse } from "./city-architecture.js";
-import { isHousehold, knownSkin } from "./scene-kind.js";
+import { buildingLayout } from "./building-layout.js";
+import { isHousehold, knownSkin, sceneBranch } from "./scene-kind.js";
 export { hasCity, isHousehold } from "./scene-kind.js";
 
 const buildingKinds = new Set(["house", "office", "school"]);
@@ -151,7 +152,7 @@ export function cityLayout(s) {
     );
     p.district = (groups.has(t.cityDistrict) && t.cityDistrict) || legacy?.id || districtOf(t) || s.id;
     district(p.district).places.push(p);
-    p.plan = floorPlan(p, s.relations);
+    p.plan = p.childSkin === "summit" ? buildingLayout(sceneBranch(s, p.id)) : floorPlan(p, s.relations);
   }
 
   const blocks = [];
