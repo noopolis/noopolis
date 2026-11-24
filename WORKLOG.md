@@ -385,6 +385,14 @@ The editor exports public Spawnfile sources and saves local folder revisions.
 
 ## Next steps
 
+Codex reviewed the two street cutaway changes in headless Chrome. Dropping the
+News desk preset in the Clinical team's room saved it under Lakeside. Clicking
+that room on the ground floor of a two-floor hospital opened Ward 7 upstairs.
+The G7 venue had two dashed exterior walls and no dashed room partitions.
+At the first fully open zoom on desktop, Japan was the only visible room label.
+At 320 pixels, opening a two-storey building added a floor selector that pushed
+Show interior past the right edge. These findings remain open.
+
 The operator is considering a larger standalone G7 roster. The proposed G7
 pairs each leader's office with a briefing room for foreign affairs and finance
 advisers and a sherpa. The two EU presidents share their office. This would
