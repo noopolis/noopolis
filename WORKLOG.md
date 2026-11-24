@@ -2,6 +2,19 @@
 
 ## Status
 
+Street interiors, office buildings and summit halls share stair targets, floor
+controls, transition timing and wall outlines. Click a tread or its arrow, use
+the floor control or press Page Up or Page Down. Changing floors keeps the
+same canvas. A second click can reverse the fade. Reduced motion steps directly
+to the chosen floor. Summit decks stay visible. The one-storey newsroom study
+also uses the shared perimeter and partition drawing.
+
+The [Lakeside street comparison](http://127.0.0.1:55169/) uses the six saved
+buildings and Quill-3's 15-minute walk to Lakeside Hospital. The proposed
+sidewalks connect the front doors, both blocks and the greenway. Switch designs
+in place, orbit or use Street plan. The operator owns the choice of adopting
+this street layout. Rebuild the local comparison with `npm --prefix studies run lakeside`.
+
 Pan is the default 3D tool. Holding Command temporarily selects Orbit.
 On a town's first visit, the camera eases closer, pauses for two seconds and
 enters a furnished home on the same street. Drag to interrupt or replay from
@@ -36,14 +49,15 @@ camera positions and the offline cutaway in portrait and landscape. The tour
 opens the Iris household in the 200-resident Canal Ward.
 Desktop scrolling and simulated phone pinches opened and closed all six buildings
 on the Lakeside link. Floor checks covered all 11 city building types.
-All 94 builder tests and both newsroom study tests passed.
+All 97 builder tests and three design study tests passed.
 
 Organizations open as one isometric cutaway building. The saved teams supply
 its rooms and the roster supplies its occupants. An agent with several
 memberships gets one desk in their most specific team. The
 [200-person assembly](http://127.0.0.1:59512/canvas.html?place=ward-assembly#building)
 has five floors, one per panel, with five eight-seat offices on each.
-The floor menu exposes a level and Find a room opens its team and members.
+The stairs and floor controls reveal each level. Find a room frames its team
+in the same canvas, including rooms on other floors.
 
 The [G7 summit hall](http://127.0.0.1:63488/canvas.html?place=g7-world#summit)
 has a plenary and eight delegation rooms. Both EU representatives share
@@ -385,13 +399,12 @@ The editor exports public Spawnfile sources and saves local folder revisions.
 
 ## Next steps
 
-Codex reviewed the two street cutaway changes in headless Chrome. Dropping the
-News desk preset in the Clinical team's room saved it under Lakeside. Clicking
-that room on the ground floor of a two-floor hospital opened Ward 7 upstairs.
-The G7 venue had two dashed exterior walls and no dashed room partitions.
-At the first fully open zoom on desktop, Japan was the only visible room label.
-At 320 pixels, opening a two-storey building added a floor selector that pushed
-Show interior past the right edge. These findings remain open.
+Two earlier street cutaway findings are open. Dropping the News desk preset in
+the Clinical team's room saved it under Lakeside. At the first fully open zoom
+on desktop, Japan was the only visible G7 room label in the street view.
+Entering a skinned building now carries over the floor seen from the street.
+Its real partitions draw dashed outlines. The street and floor controls fit at
+320 pixels. On a 390-pixel phone all 21 G20 labels clear the three stair landings.
 
 The operator is considering a larger standalone G7 roster. The proposed G7
 pairs each leader's office with a briefing room for foreign affairs and finance
