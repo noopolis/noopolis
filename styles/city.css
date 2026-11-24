@@ -4,6 +4,10 @@
   background-size: 19px 19px, 100% 100%;
 }
 .city-pane .orbit-space { inset: 44px 6px 54px; }
+.city-wall-contours { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.city-wall-contours path { stroke-linejoin:round; stroke-linecap:round; }
+.city-wall-contours .facade { fill:#e6efe009; stroke:#344f4cba; stroke-width:1.5; stroke-dasharray:6 5; }
+.city-wall-contours .partition { fill:#e5ead208; stroke:#5d655e86; stroke-width:1; stroke-dasharray:3 4; }
 .city-pane .orbit-path { left: 73px; right: 138px; top: 52px; gap: 4px; }
 .city-pane .orbit-path button, .city-pane .orbit-path span { color: #e2e5d6; }
 .city-pane .orbit-path button { background: #243132eb; border-radius: 4px; }
@@ -18,6 +22,7 @@
   background: #283533f5; box-shadow: 0 2px 7px #11212440; font: 550 12px var(--sans, sans-serif);
 }
 .city-toolbar button { padding: 0 9px; }
+.city-pane:has([data-city-plan][aria-pressed="true"]) [data-city-tour-button] { display:none; }
 .city-toolbar select { max-width: 155px; color-scheme: dark; color: #e2e7d9; font: inherit; }
 .city-toolbar > select { padding-inline: 4px; font-size: 12px; }
 .city-toolbar .city-locator { padding-inline: 7px 2px; }

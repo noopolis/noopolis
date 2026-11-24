@@ -1,5 +1,6 @@
 export const clampTilt = (angle) => Math.max(-0.85, Math.min(1, angle));
 export const homeOrbit = { yaw: -0.56, tilt: 0.56 };
+export const cityHome = { yaw: -0.65, tilt: 0.64 };
 export const isometric = { yaw: -Math.PI / 4, tilt: Math.atan(1 / Math.sqrt(2)), orthographic: true };
 
 export function projectCamera(s) {

@@ -100,6 +100,7 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
       }
       placeLabel(el, n, camera, accepted, {
         person: n.type === "person",
+        room: n.type === "room",
         anchor: n.type === "room" ? 0 : 0.82,
         faceSize: Math.min(38, Math.max(17, camera.scale * (inside?.sy || 1) * 0.9)),
       });

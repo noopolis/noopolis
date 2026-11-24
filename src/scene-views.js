@@ -3,7 +3,7 @@ import { mountBuilding } from "./building-view.js";
 import { orbit } from "./orbit.js";
 import { sceneBranch, sceneKind, sceneHash } from "./scene-kind.js";
 import { sceneUrl } from "./routes.js";
-import { isometric, projectCamera } from "./orbit-camera.js";
+import { cityHome, isometric, projectCamera } from "./orbit-camera.js";
 import { cityLayout } from "./city-layout.js";
 
 function otherMemberships(pane, project, branch, selected, go) {
@@ -43,12 +43,13 @@ export function mountScene(canvas, project, u, inspect, actions) {
   const branch = sceneBranch(project, u.focus),
     skin = sceneKind(branch),
     key = JSON.stringify([project.id, branch.id, skin]);
+  if (u.focus !== project.id) u.cityTourSeen = true;
   if (u.mountedSkin && u.mountedSkin !== key)
     Object.assign(u, {
       zoom: 1,
       orbitPan: { x: 0, y: 0 },
       ...isometric,
-      ...(skin === "city" ? { yaw: -0.65, tilt: 0.64, orthographic: false } : {}),
+      ...(skin === "city" ? { ...cityHome, orthographic: false } : {}),
       ...(skin === "hierarchy" ? { orthographic: false, ...projectCamera(branch) } : {}),
       cityScope: null,
       cityAnchor: null,

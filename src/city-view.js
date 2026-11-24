@@ -5,8 +5,11 @@ import { streetMesh } from "./city-blocks.js";
 import { cutawayAmount, cutawayBuilder, placeBounds, pivotOn, zoomAt } from "./city-cutaway.js";
 import { cityCamera, cityPainter, placeAt } from "./city-painter.js";
 import { bindOrbitInput } from "./orbit-input.js";
+import { cityHome } from "./orbit-camera.js";
 import { count } from "./elements.js";
 import { cityLabels, citySymbols as symbols } from "./city-labels.js";
+import { cityWallContours } from "./city-wall-contours.js";
+import { cityTour } from "./city-tour.js";
 import { drawIcons, esc, icon } from "./visuals.js";
 
 const noun = { house: "home", school: "school", office: "workplace" };
@@ -138,7 +141,9 @@ export function mountCity(canvas, s, u, inspect, actions) {
     abort = new AbortController(),
     { signal } = abort;
   const positionLabels = cityLabels(layer, s, u, city, whole, sectionPlaces);
+  const drawContours = cityWallContours(space);
   let camera,
+    tour,
     overlay,
     pending = 0,
     lastHover = null;
@@ -152,8 +157,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
       cityTarget: place?.id,
       zoom: 1,
       orbitPan: { x: 0, y: 0 },
-      yaw: -0.65,
-      tilt: 0.64,
+      ...cityHome,
     });
   }
   function go(id, personId) {
@@ -229,7 +233,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
       target = places.reduce((best, p) => (!best || centerDistance(p) < centerDistance(best) ? p : best), null);
     if (target && centerDistance(target) > Math.hypot(w, h) * 0.73) target = null;
     const level = floorOf(target);
-    overlay = cutaway(target, level, target?.childSkin ? 0 : cutawayAmount(target, camera), u.cityPlan ? 0 : u.yaw);
+    overlay = cutaway(target, level, target?.childSkin ? 0 : cutawayAmount(target, camera), u.yaw, u.cityPlan);
     pane.dataset.cutaway = overlay?.id || "";
     pane.dataset.cutDepth = String(overlay?.amount || 0);
     const floorSelect = toolbar.querySelector('[aria-label="Building floor"]');
@@ -243,8 +247,10 @@ export function mountCity(canvas, s, u, inspect, actions) {
     }
     if (!floorSelect.hidden) floorSelect.value = String(level);
     painter.draw(camera, ratio, overlay);
+    drawContours(camera, overlay);
     positionLabels(camera, w, h, overlay?.amount > 0.72 ? overlay.inside : null);
     badge.textContent = Math.round(u.zoom * 100) + "%";
+    tour?.ready();
   }
   function setPlan(value) {
     u.cityPlan = value;
@@ -354,6 +360,11 @@ export function mountCity(canvas, s, u, inspect, actions) {
     },
     { signal },
   );
+  if (!place)
+    tour = cityTour({
+      pane, toolbar, state: u, bounds, places: sectionPlaces, camera: () => camera, draw, signal,
+      autoplay: whole && u.focus === u.societyId && !u.shelf,
+    });
   draw();
   return {
     draw,
