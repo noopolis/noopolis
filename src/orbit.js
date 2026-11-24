@@ -7,7 +7,7 @@ import { nodeControl, pathControls } from "./orbit-view.js";
 import { drawRobotAvatars } from "./robot-avatars.js";
 import { drawIcons } from "./visuals.js";
 
-export function orbit(canvas, s, u, inspect) {
+export function orbit(canvas, s, u, inspect, actions) {
   const home = projectCamera(s);
   const space = canvas.closest(".orbit-space"),
     pane = space.parentElement,
@@ -68,6 +68,7 @@ export function orbit(canvas, s, u, inspect) {
     u.zoom = scale;
     load();
     draw();
+    actions.focusChanged();
   }
   function up() {
     if (scene.membersOnly) go(scene.owner.id, false, 1.12);

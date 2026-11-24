@@ -16,7 +16,7 @@ const js = script.outputFiles[0].text,
 const files = { "app.js": js, "app.css": css };
 for (const [page, name] of Object.entries(pageFiles)) {
   const offline = page === "home";
-  const title = { home: "Welcome", map: "Canvas", people: "People", library: "Library" }[page];
+  const title = { home: "Welcome", map: "Canvas", people: "Agents", library: "Library" }[page];
   files[name] = shell
     .replace("<body>", '<body data-page="' + page + '">')
     .replace("Noopolis | Society builder", title + " | Noopolis")
@@ -28,8 +28,9 @@ for (const [page, name] of Object.entries(pageFiles)) {
     )
     .replace("<!-- font licenses -->", () => "<!--\n" + license.replaceAll("--", "  ") + "\n-->");
 }
+files["people.html"] = files["agents.html"];
 await mkdir("dist", { recursive: true });
 await Promise.all(
   ["", "dist/"].flatMap((dir) => Object.entries(files).map(([name, body]) => writeFile(dir + name, body))),
 );
-console.log("Built Home, Canvas, People and Library. Open index.html to use the editor offline.");
+console.log("Built Home, Canvas, Agents and Library. Open index.html to use the editor offline.");

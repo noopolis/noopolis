@@ -5,7 +5,7 @@ import { parse } from "yaml";
 import { canalWard, wardPopulation } from "./canal-ward.js";
 import { buildCanvasScene } from "./layout.js";
 import { FORMAT, teamFields, validTrip, validateSociety } from "./model.js";
-import { workspace } from "./views.js";
+import { editorPane } from "./editor-view.js";
 import { projectFromTemplate, societyPresets } from "./projects.js";
 import { designFiles } from "./io.js";
 
@@ -88,9 +88,9 @@ test("only an empty workplace offers Add a member on its folded card", (t) => {
   s.teams.push(teamFields("empty-desk", "Empty desk", "civic-life"));
   const ui = { page: "map", view: "map", focus: "civic-life", zoom: 1 };
   const scene = buildCanvasScene(s, ui.focus);
-  const html = workspace({ societies: [s], favourites: [] }, s, ui, scene);
+  const html = editorPane(s, ui, "canvas", scene);
   const addButtons = [...html.matchAll(/class="blank-group" data-action="new-person" data-id="([^"]+)"/g)];
   assert.deepEqual(addButtons.map((m) => m[1]), ["empty-desk"]);
   assert.equal((html.match(/class="group-summary"/g) || []).length, 10);
-  assert.match(html, /aria-label="Open The Canal Ledger"><span>22 people<\/span>/);
+  assert.match(html, /aria-label="Open The Canal Ledger"><span>22 agents<\/span>/);
 });

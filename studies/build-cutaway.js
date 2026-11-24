@@ -87,7 +87,7 @@ await Promise.all([
   writeFile(path.join(site, "app.js"), js),
   writeFile(path.join(site, "app.css"), css),
   writeFile(path.join(site, "index.html"), offline),
-  ...["canvas.html", "people.html", "library.html"].map(async (f) => {
+  ...["canvas.html", "agents.html", "people.html", "library.html"].map(async (f) => {
     const html = await readFile(path.join(root, f), "utf8");
     await writeFile(path.join(site, f), html.replace("<title>", '<link rel="icon" href="data:,"><title>'));
   }),

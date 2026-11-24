@@ -259,12 +259,13 @@ export function dropNode(s, node) {
     for (const p of s.people) {
       if (!p.teamIds.includes(node.id)) continue;
       p.teamIds = p.teamIds.filter((id) => id !== node.id);
+      if (p.toolContext === node.id) p.toolContext = "@none";
       if (node.parentId && !p.teamIds.includes(node.parentId)) p.teamIds.push(node.parentId);
     }
     s.teams = s.teams.filter((t) => t.id !== node.id);
   } else if (type === "person") {
     s.people = s.people.filter((p) => p.id !== node.id);
-  } else throw new Error("Select a team or person.");
+  } else throw new Error("Select a team or agent.");
   s.relations = s.relations.filter((r) => r.from !== node.id && r.to !== node.id);
   repairLeads(s);
 }
@@ -277,6 +278,7 @@ export function teamSnapshot(s, team, id = uid("template")) {
   for (const p of people) {
     if (!ids.has(p.teamIds[0])) delete p.position;
     p.teamIds = p.teamIds.filter((id) => ids.has(id));
+    if (p.toolContext && !ids.has(p.toolContext)) p.toolContext = "@none";
     p.portrait = portraitOf(p);
     p.traits = traitsOf(p);
   }
@@ -315,6 +317,7 @@ export function useSnapshot(s, snapshot, parentId) {
   for (const p of people) {
     p.id = ids.get(p.id);
     p.teamIds = p.teamIds.map((id) => ids.get(id));
+    if (p.toolContext) p.toolContext = ids.get(p.toolContext) || "@none";
     p.mnemeId = "";
   }
   for (const r of relations) {

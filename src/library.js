@@ -16,7 +16,7 @@ export function libraryAction(name, id, { data, s, n, ui, persist, toast, render
       break;
     case "favourite": {
       if (n.id === s.id && !s.teams.length && !s.people.length)
-        throw new Error("Add a person or group before saving a society preset.");
+        throw new Error("Add an agent or group before saving a society preset.");
       ui.navOpen = false;
       const rootId = id === s.id ? s.rootGroupId || id : id;
       const existing = data.favourites.find((f) => f.source === s.id + "/" + rootId);
@@ -31,7 +31,7 @@ export function libraryAction(name, id, { data, s, n, ui, persist, toast, render
       if (existing)
         modal(
           "Saved preset",
-          "<p>Replace the saved copy with the current people, groups and relationships.</p>",
+          "<p>Replace the saved copy with the current agents, groups and relationships.</p>",
           "Update preset",
           save,
           () => {
@@ -50,13 +50,13 @@ export function libraryAction(name, id, { data, s, n, ui, persist, toast, render
       const root = placeTemplate(s, preset, parent, options.point);
       const branch = sceneBranch(s, ui.focus);
       const scene = sceneKind(branch),
-        spatial = ui.page === "map" && ui.view === "3d" && scene !== "hierarchy";
+        spatial = ui.page === "map" && ui.view !== "map" && scene !== "hierarchy";
       const place = scene === "city" && !cityLayout(branch).places.has(root) ? parent || s.id : root;
       if (spatial) history.replaceState(null, "", sceneUrl(place === s.id ? null : place, sceneHash(s, place)));
       if (ui.focus !== s.id && !descendants(s, ui.focus).has(root)) ui.focus = parent || s.id;
       Object.assign(ui, {
         shelf: false,
-        view: spatial ? "3d" : "map",
+        view: ui.page === "map" ? ui.view : "map",
         ...(spatial
           ? {
               focus: place,

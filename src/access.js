@@ -64,7 +64,8 @@ export function mergeConnections(inputs) {
 export function scopes(s, n) {
   const parents = new Map(s.teams.map((t) => [t.id, t]));
   const groups = new Set();
-  for (const start of n.teamIds || [n.parentId]) {
+  const memberships = n.teamIds && n.toolContext ? n.teamIds.filter((id) => id === n.toolContext) : n.teamIds;
+  for (const start of memberships || [n.parentId]) {
     let t = parents.get(start);
     while (t && !groups.has(t)) {
       groups.add(t);
@@ -72,6 +73,19 @@ export function scopes(s, n) {
     }
   }
   return [...new Set([s, ...groups, n])];
+}
+export function setToolContext(s, n, id) {
+  if (!n?.teamIds || (id && id !== "@none" && !n.teamIds.includes(id))) throw Error("Choose a current group.");
+  const previous = n.toolContext;
+  if (id) n.toolContext = id;
+  else delete n.toolContext;
+  try {
+    availableConnections(s, n);
+  } catch (error) {
+    if (previous) n.toolContext = previous;
+    else delete n.toolContext;
+    throw error;
+  }
 }
 export function availableConnections(s, n) {
   const attached = scopes(s, n).flatMap((group) => (group.toolsets || []).flatMap((asset) => asset.connections));

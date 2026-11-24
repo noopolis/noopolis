@@ -172,7 +172,8 @@ test("new projects, the skin palette and settings edit the saved design offline"
   await page.locator('.orbit-pane[data-skin="city"]').waitFor();
   await page.reload();
   await page.locator('.orbit-pane[data-skin="city"]').waitFor();
-  await page.getByRole("button", { name: "Project settings", exact: true }).first().click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Edit organization", exact: true }).click();
   assert.equal(await page.getByLabel("Visual skin").inputValue(), "city");
   await page.getByLabel("Visual skin").selectOption("");
   await page.locator("#dialog button[type=submit]").click();

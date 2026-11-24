@@ -41,7 +41,6 @@ export function drawEdges(root, scene, u) {
       line,
       tip: shape(svg, "path", "tip " + cls),
       label,
-      active,
     };
   });
   const preview = shape(svg, "path", "wire preview");
@@ -56,6 +55,11 @@ export function drawEdges(root, scene, u) {
           m.height = m.label.offsetHeight;
         }
       for (const m of marks) {
+        const active = [m.edge.a.id, m.edge.b.id].includes(u.selected);
+        if (!m.edge.kind) {
+          m.line.classList.toggle("active", active);
+          m.tip.classList.toggle("active", active);
+        }
         const points = wireRoute(m.edge, obstacles, used, m.lane);
         reserveRoute(points, used);
         m.line.setAttribute("d", roundedPath(points));
@@ -65,7 +69,7 @@ export function drawEdges(root, scene, u) {
           m.label.style.left = p.x + "px";
           m.label.style.top = p.y + "px";
           m.label.dataset.direction = p.direction;
-          m.label.classList.toggle("active", m.active);
+          m.label.classList.toggle("active", active);
         }
       }
     },

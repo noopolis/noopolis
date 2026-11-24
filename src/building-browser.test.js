@@ -108,7 +108,7 @@ test(
     );
     await page.getByRole("button", { name: "Canvas", exact: true }).click();
     await page.locator(".viewport").waitFor();
-    await page.getByRole("button", { name: "Summit hall", exact: true }).click();
+    await page.getByRole("button", { name: "World", exact: true }).click();
     assert.equal(await page.locator(".building-pane").getAttribute("data-scene"), "summit");
     assert.deepEqual(failures, []);
   },

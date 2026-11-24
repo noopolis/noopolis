@@ -138,7 +138,7 @@ test(
     assert.equal(await desk.isVisible(), true);
     for (let i = 0; i < 3; i++) {
       await page.getByRole("button", { name: "Canvas", exact: true }).click();
-      await page.getByRole("button", { name: "Building", exact: true }).click();
+      await page.getByRole("button", { name: "World", exact: true }).click();
       await desk.waitFor();
     }
     const offline = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });

@@ -40,7 +40,7 @@ test(
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
-    await page.goto(new URL("canvas.html", url).href);
+    await page.goto(new URL("canvas.html#2d", url).href);
     await page.locator(".group-summary").first().waitFor();
     for (const [width, height] of [
       [390, 844],
@@ -65,7 +65,7 @@ test(
               b.top >= view.top &&
               b.bottom <= view.bottom &&
               title.scrollWidth <= title.clientWidth + 1 &&
-              el.querySelector(".group-summary span").textContent === "40 people"
+              el.querySelector(".group-summary span").textContent === "40 agents"
             );
           }),
         ),
@@ -75,7 +75,7 @@ test(
     assert.equal(await page.locator(".actor").count(), 40);
     await page.getByRole("button", { name: "Back to Canal Ward Assembly", exact: true }).click();
     assert.equal(await page.locator(".group-summary").count(), 5);
-    await page.getByRole("button", { name: "3D", exact: true }).click();
+    await page.getByRole("button", { name: "World", exact: true }).click();
     const models = page.locator("[data-orbit-id]"),
       cam = page.locator(".orbit-space");
     assert.equal(await models.count(), 6);

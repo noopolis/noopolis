@@ -5,6 +5,7 @@ import { pageUrl } from "./routes.js";
 import { btn, count } from "./elements.js";
 import { icon, esc as e } from "./visuals.js";
 import { societyPreview } from "./society-preview.js";
+import { worldPackages } from "./simulation.js";
 import { skinCatalog } from "./scene-kind.js";
 
 function entry(action, id, name, detail, symbol, drag, search = "", society) {
@@ -19,7 +20,7 @@ export function componentPalette(data, s, u) {
     target = !parent || parent === s.id ? projectRoot(s).id : parent;
   const sections = {
     Nodes: [
-      entry("new-person", target, "Agent", "Profile, prompts and runtime", "person", "new", "person actor"),
+      entry("new-person", target, "Agent", "Profile, prompts and runtime", "agent", "new", "person actor"),
       entry("new-team", target, "Group", "Team, organization, household or circle", "layers", "new"),
       entry(
         "new-relation",
@@ -38,6 +39,7 @@ export function componentPalette(data, s, u) {
     "My projects": [],
     "Saved presets": [],
     Infrastructure: [],
+    "Simulation packages": worldPackages.map((item) => entry("world-package", item.id, item.name, item.description, "globe")),
     Profiles: [],
     "Visual skins": skinCatalog.map((skin) =>
       entry("apply-skin", skin.id, skin.name, skin.description, skin.icon, "skin-item"),

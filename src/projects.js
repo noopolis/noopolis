@@ -60,6 +60,8 @@ export function projectFromTemplate(template, name = template.name) {
     ...emptySociety(name, root.description),
     projectType: type,
     rootGroupId: root.id,
+    ...(template.worldFiles ? { worldFiles: structuredClone(template.worldFiles) } : {}),
+    ...(template.follows ? { follows: structuredClone(template.follows) } : {}),
     ...(root.cityLandscape ? { cityLandscape: root.cityLandscape } : {}),
     teams,
     people,

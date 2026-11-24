@@ -160,7 +160,7 @@ test(
     assert.equal(await text(), "4 residents · 4 bedrooms · 2 floors");
     await page.getByRole("button", { name: "Canvas", exact: true }).click();
     await page.locator(".viewport").waitFor();
-    await page.getByRole("button", { name: "City", exact: true }).click();
+    await page.getByRole("button", { name: "World", exact: true }).click();
     await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 740 });

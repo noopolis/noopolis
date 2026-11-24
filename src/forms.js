@@ -217,9 +217,9 @@ export function personForm(s, p, parent, onSave, remove) {
     "</details>" +
     (checks ? `<fieldset><legend>Groups</legend>${checks}</fieldset>` : "");
   modal(
-    p ? "Edit profile" : "New person",
+    p ? "Edit profile" : "New agent",
     body,
-    p ? "Save profile" : "Create person",
+    p ? "Save profile" : "Create agent",
     (f) => {
       const picked = f.getAll("teams"),
         prior = p?.teamIds || [];
@@ -264,7 +264,7 @@ export function personForm(s, p, parent, onSave, remove) {
 }
 export function relationForm(s, r, from, onSave, remove, target) {
   const nodes = entities(s).filter((n) => n.id !== s.id);
-  if (nodes.length < 2) throw new Error("Add two people or teams to create a relationship.");
+  if (nodes.length < 2) throw new Error("Add two agents or teams to create a relationship.");
   const origin = r?.from || nodes.find((n) => n.id === from)?.id || nodes[0].id,
     to = r?.to || nodes.find((n) => n.id === target && n.id !== origin)?.id || nodes.find((n) => n.id !== origin).id;
   const body =

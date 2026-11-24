@@ -81,7 +81,7 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
   }
   function positionLabels(camera, w, h, inside) {
     const nextMode = inside
-      ? "inside:" + inside.id + "/" + inside.index
+      ? "inside:" + inside.id + "/" + inside.index + "/" + u.selected
       : whole && city.districts.size > 1 && u.zoom < 1.32
         ? "districts"
         : "places";

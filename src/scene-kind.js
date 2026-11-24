@@ -29,7 +29,8 @@ export const skinCatalog = [
     tab: "City",
     icon: "home",
     description: "Neighborhoods with homes, workplaces and shared streets.",
-    matches: (s, root) => isHousehold(root) || (!root && s.projectType !== "organization" && hasCity(s)),
+    matches: (s, root) => isHousehold(root) || (!root && s.projectType !== "organization" &&
+      (hasCity(s) || (s.projectType === "society" && (s.teams.length || !s.people.length)))),
   },
   {
     id: "building",

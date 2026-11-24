@@ -1,11 +1,11 @@
+import { simulationPanel } from "./simulation-panel.js";
 import { roomSummaries } from "./rooms.js";
 import { toolsPanel } from "./catalog-ui.js";
 import { runtimeLabel, runtimeName, memorySettings } from "./agent-settings.js";
 import { bulletinUrl } from "./routes.js";
 import { routineView } from "./routine.js";
 import { children, descendants, entity, kind, portraitOf, tone, traitsOf } from "./model.js";
-import { esc as e, icon, drawIcons } from "./visuals.js";
-import { drawRobotAvatars } from "./robot-avatars.js";
+import { esc as e, icon } from "./visuals.js";
 import { btn, count, kicker, avatar, groupIcon, actorPortrait } from "./elements.js";
 
 function item(s, n) {
@@ -16,25 +16,12 @@ export function peopleDirectory(s, u) {
   const cards = roster
     .map(
       (p) =>
-        `<button class="directory-card ${p.id === u.selected ? "is-selected" : ""}" data-action="select" data-id="${e(p.id)}">${avatar(s, p)}<b>${e(p.name)}</b><span>${e(p.role || "Person")}</span><small>${e(p.teamIds.map((id) => entity(s, id)?.name).join(" · "))}</small></button>`,
+        `<button class="directory-card ${p.id === u.selected ? "is-selected" : ""}" data-action="select" data-id="${e(p.id)}">${avatar(s, p)}<b>${e(p.name)}</b><span>${e(p.role || "Agent")}</span><small>${e(p.teamIds.map((id) => entity(s, id)?.name).join(" · "))}</small></button>`,
     )
     .join("");
-  return `<section class="directory"><header><div><h1>People</h1><p>${count(s.people.length, "person", "people")} in ${e(s.name)}</p></div>${btn("new-person", "Add person", "plus", "button coral-action", s.id)}</header>
-    <label class="search-box">${icon("search")}<input id="people-query" aria-label="Find a person or role" placeholder="Find a person or role" value="${e(u.query)}"></label><div class="people-grid">${cards || "<p>No matching people.</p>"}</div></section>`;
+  return `<section class="directory"><header><div><h1>Agents</h1><p>${count(s.people.length, "agent")} in ${e(s.name)}</p></div>${btn("new-person", "Add agent", "plus", "button coral-action", s.id)}</header>
+    <label class="search-box">${icon("search")}<input id="people-query" aria-label="Find an agent or role" placeholder="Find an agent or role" value="${e(u.query)}"></label><div class="people-grid">${cards || "<p>No matching agents.</p>"}</div></section>`;
 }
-export function refreshInspector(app, s, data, u) {
-  const shell = app.querySelector(".shell");
-  shell.querySelector(".inspector")?.remove();
-  shell.classList.toggle("inspect-open", u.inspectorOpen);
-  shell.classList.toggle("show-mobile-inspector", u.mobileInspector);
-  if (u.inspectorOpen) {
-    shell.insertAdjacentHTML("beforeend", inspector(s, data, u));
-    const sheet = shell.querySelector("#inspector");
-    drawIcons(sheet);
-    drawRobotAvatars(sheet);
-  }
-}
-
 export function inspector(s, data, u) {
   const n = entity(s, u.selected) || s,
     type = kind(s, n),
@@ -46,6 +33,7 @@ export function inspector(s, data, u) {
     ["about", person ? "Profile" : "Overview"],
     ["relations", "Ties"],
     ["tools", "Tools"],
+    ...(n === s || n.id === s.rootGroupId ? [["simulation", "Simulation"]] : []),
     ...(person
       ? [
           ["routine", "Routine"],
@@ -64,15 +52,18 @@ export function inspector(s, data, u) {
           true,
         )
       : "") + btn("close-inspector", "Close inspector", "x", "", "", true);
+  const noun = person ? "agent" : team ? (n.groupType || "group").toLowerCase() : "society";
+  const edit = btn(team ? "edit-team" : person ? "edit-person" : "edit-society", person ? "Edit profile" : "Edit " + noun, "edit", "button outline", n.id);
   const idx = person ? portraitOf(n) : -1;
   const group = team ? n : s.teams.find((t) => n.teamIds?.[0] === t.id);
-  return `<aside class="inspector" id="inspector" data-entity="${e(u.selected)}" data-tab="${e(u.tab)}" aria-label="Inspector"><header class="inspect-bar"><div>${icon(person ? "person" : team ? "layers" : "globe")}<b>${person ? "Character sheet" : team ? "Group sheet" : "Society sheet"}</b></div><div>${actions}</div></header>
+  return `<aside class="inspector" id="inspector" data-entity="${e(u.selected)}" data-tab="${e(u.tab)}" aria-label="Inspector"><header class="inspect-bar"><div>${icon(person ? "agent" : team ? "layers" : "globe")}<b>${person ? "Agent profile" : team ? e(n.groupType || "Group") + " settings" : "Society settings"}</b></div><div>${actions}</div></header>
     <div class="inspect-scroll"><div class="identity ${person ? "character" : "group-identity"} ${group?.color || "gold"}" data-look="${idx}">
     ${person ? `<div class="hero-art">${actorPortrait(n)}</div><div class="hero-shade"></div><div class="hero-diamond" aria-hidden="true">${icon("diamond")}</div>` : `<i class="hero-glyph">${icon(team ? groupIcon(n) : "globe")}</i>`}
-    <div class="identity-name"><h2>${e(n.name)}</h2><p>${e(person ? n.role || "Person" : team ? n.groupType || "Team" : "Society")}</p></div></div>
+    <div class="identity-name"><h2>${e(n.name)}</h2><p>${e(person ? n.role || "Agent" : team ? n.groupType || "Team" : "Society")}</p></div></div>
+    <div class="inspect-edit">${edit}</div>
     <div class="tabs" aria-label="Inspector sections">${tabs.map(([id, label]) => `<button data-action="tab" data-id="${id}" class="${u.tab === id ? "current" : ""}">${label}${id === "relations" ? `<small>${rels.length}</small>` : ""}</button>`).join("")}</div>
-    <div class="inspect-content">${u.tab === "tools" ? toolsPanel(s, n) : u.tab === "relations" ? relationshipList(s, n, rels) : u.tab === "memory" && person ? memoryView(n, u) : u.tab === "routine" && person ? routineView(n) : overview(s, n, type, u.folder)}</div></div>
-    <footer class="inspect-foot">${btn(team ? "edit-team" : person ? "edit-person" : "edit-society", person ? "Edit profile" : team ? "Edit group" : "Edit society", "settings", "button outline", n.id)}</footer></aside>`;
+    <div class="inspect-content">${u.tab === "simulation" && (n === s || n.id === s.rootGroupId) ? simulationPanel(s) : u.tab === "tools" ? toolsPanel(s, n) : u.tab === "relations" ? relationshipList(s, n, rels) : u.tab === "memory" && person ? memoryView(n, u) : u.tab === "routine" && person ? routineView(n) : overview(s, n, type, u.folder)}</div></div>
+  </aside>`;
 }
 function distribution(s, n, folder) {
   const source = folder?.outlets;
@@ -110,8 +101,8 @@ function overview(s, n, type, folder) {
     const traits = traitsOf(n);
     const m = memorySettings(n);
     return `<section class="runtime-summary">${kicker("Agent settings")}<b>${e(runtimeLabel(n))}</b><p>Mneme ${m.enabled ? "on" : "off"} · ${m.dreams ? (runtimeName(n) === "daimon" ? "Dream request every " : "Dreams every ") + e(m.interval) : "Dreaming off"}</p></section>${traits.length ? `<section>${kicker("Personality")}<div class="trait-list">${traits.map((t) => `<span>${e(t)}</span>`).join("")}</div></section>` : ""}
-    <section class="goal"><div class="section-label">${icon("target")}${kicker("Current goal")}</div><p>${e(n.goal || "Add a goal in this person’s profile.")}</p></section>
-    <section>${kicker("Storyline")}<p>${e(n.story || "Add a storyline in this person’s profile.")}</p></section>
+    <section class="goal"><div class="section-label">${icon("target")}${kicker("Current goal")}</div><p>${e(n.goal || "Add a goal in this agent’s profile.")}</p></section>
+    <section>${kicker("Storyline")}<p>${e(n.story || "Add a storyline in this agent’s profile.")}</p></section>
     <section>${kicker("Groups")}${n.teamIds.map((id) => item(s, entity(s, id))).join("") || "<p>Independent</p>"}</section>
     ${n.instructions ? `<section>${kicker("Operating instructions")}<p>${e(n.instructions)}</p></section>` : ""}
     ${n.tools.length ? `<section>${kicker("Tools")}<p>${e(n.tools.map((t) => t.name).join(", "))}</p></section>` : ""}`;
@@ -121,7 +112,7 @@ function overview(s, n, type, folder) {
     ${
       type === "team"
         ? `<section>${kicker("Group dynamics")}<p>${e(n.dynamics || "Describe how this group works together.")}</p>
-    <span class="mode-chip">${icon(n.leadId ? "map" : "people")}${e(n.leadId ? "Led by " + entity(s, n.leadId)?.name : "Peer-led")}</span></section>`
+    <span class="mode-chip">${icon(n.leadId ? "map" : "agents")}${e(n.leadId ? "Led by " + entity(s, n.leadId)?.name : "Peer-led")}</span></section>`
         : ""
     }
     ${type === "society" && s.sourceNotes?.length ? `<section>${kicker("Source folder dependencies")}${s.sourceNotes.map((line) => "<p>" + e(line) + "</p>").join("")}</section>` : ""}
@@ -135,6 +126,6 @@ function relationshipList(s, n, rels) {
 }
 function memoryView(n, u) {
   const record = u.memories.get(u.societyId + "/" + n.id);
-  return `<section>${kicker("Mneme recall")}<p>Memory ${memorySettings(n).enabled ? "enabled" : "disabled"} for this agent.</p>${record ? `<div class="memory-scope">${icon("memory")}${e(record.scope)}</div><p>${e(record.source)}</p>${record.sections.map((b) => `<article class="memory-entry"><b>${e(b.heading)}</b><p>${e(b.text)}</p></article>`).join("") || "<p>No recalled sections.</p>"}` : `<p>Open a prepared Mneme memory packet for <b>${e(n.name)}</b> to see what this person could recall.</p>`}
+  return `<section>${kicker("Mneme recall")}<p>Memory ${memorySettings(n).enabled ? "enabled" : "disabled"} for this agent.</p>${record ? `<div class="memory-scope">${icon("memory")}${e(record.scope)}</div><p>${e(record.source)}</p>${record.sections.map((b) => `<article class="memory-entry"><b>${e(b.heading)}</b><p>${e(b.text)}</p></article>`).join("") || "<p>No recalled sections.</p>"}` : `<p>Open a prepared Mneme memory packet for <b>${e(n.name)}</b> to see what this agent could recall.</p>`}
     ${btn("memory-file", record ? "Open another packet" : "Open memory packet", "open", "button outline", n.id)}</section>`;
 }

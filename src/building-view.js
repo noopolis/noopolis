@@ -52,15 +52,15 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     summary.textContent = focus
       ? count(
           focus.people.length,
-          focus.delegation ? "representative" : "person",
-          focus.delegation ? "representatives" : "people",
+          focus.delegation ? "representative" : "agent",
+          focus.delegation ? "representatives" : "agents",
         ) +
         " · Floor " +
         (level + 1)
       : [
           count(b.floors.length, "floor"),
           count(b.rooms.length, b.rooms.every((r) => r.delegation) ? "delegation room" : "room"),
-          count(s.people.length, "person", "people"),
+          count(s.people.length, "agent"),
         ].join(" · ");
   }
   describe();
@@ -325,6 +325,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     zoom,
     fit,
     resize: draw,
+    select() { labelScene = null; },
     dispose() {
       abort.abort();
       if (summitNav) summitNav.stop();
