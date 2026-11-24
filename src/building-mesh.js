@@ -99,20 +99,7 @@ function plenary(m, b) {
   }
 }
 
-export function upperFloor(m, b, index, yaw, plan) {
-  const { width: w, depth: d, rw, rd, hall, summit } = b;
-  const local = cityMesh(),
-    seats = [],
-    labels = [];
-  const y = 0.57 + index * b.story;
-  local.tag(b.root.id);
-  local.box(0, -0.02, 0, w + 0.3, 0.16, d + 0.3, summit ? "#b4a488" : "#9cafa3");
-  local.ground(0, 0, w, d, 0.142, summit ? "#e6d9bc" : "#d5d5bc");
-  if (summit && index===0) plenary(local, b);
-  else {
-    local.ground(0, 0, w - 0.1, hall - 0.13, 0.15, "#c5af8d");
-    for (let i = -w / 2 + 0.45; i < w / 2; i += 1.1) local.ground(i, 0, 0.036, hall - 0.24, 0.155, "#b6a386");
-  }
+function perimeter(local, { width: w, depth: d, summit }, yaw, plan) {
   const farX = Math.sin(yaw) > 0 ? -1 : 1,
     farZ = Math.cos(yaw) > 0 ? -1 : 1;
   for (const side of [-1, 1])
@@ -156,10 +143,29 @@ export function upperFloor(m, b, index, yaw, plan) {
         );
       }
     }
+}
+
+// Both views furnish the same floor at local ground level. The city supplies its own outside walls.
+export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = false } = {}) {
+  const { width: w, depth: d, rw, rd, hall, summit } = b;
+  const local = cityMesh(),
+    seats = [],
+    labels = [];
+  local.tag(b.root.id);
+  local.box(0, -0.02, 0, w + 0.3, 0.16, d + 0.3, summit ? "#b4a488" : "#9cafa3");
+  local.ground(0, 0, w, d, 0.142, summit ? "#e6d9bc" : "#d5d5bc");
+  const plenaryAt = summit && index === 0 ? [0, 1.13, 0] : null;
+  if (plenaryAt) plenary(local, b);
+  else {
+    local.ground(0, 0, w - 0.1, hall - 0.13, 0.15, "#c5af8d");
+    for (let i = -w / 2 + 0.45; i < w / 2; i += 1.1) local.ground(i, 0, 0.036, hall - 0.24, 0.155, "#b6a386");
+  }
+  if (!embedded) perimeter(local, b, yaw, plan);
   for (const [i, r] of b.floors[index].entries()) {
     const tint = colors[i % colors.length],
       { x, z, side } = r;
-    local.tag(r.key);
+    const owner = embedded ? b.root.id : r.key;
+    local.tag(owner);
     local.ground(x, z, rw - 0.21, rd - 0.19, 0.18, rooms[i % rooms.length]);
     const door = (side * hall) / 2;
     for (const sign of [-1, 1])
@@ -192,11 +198,11 @@ export function upperFloor(m, b, index, yaw, plan) {
       }
       const seat = { p, x: sx, z: sz, seated: true };
       furnishRobot(local, seat);
-      seats.push({ ...seat, room: r.key, at: [sx, seat.at[1] + y, sz] });
+      seats.push({ ...seat, room: r.key });
     });
-    local.tag(r.key);
+    local.tag(owner);
     plant(local, x + rw / 2 - 0.54, z + side * (rd / 2 - 0.61), 0.17, 0.84);
-    labels.push({ room: r, at: [x, y + 0.4, door + side * 0.51], color: teamColors[r.color] || tint });
+    labels.push({ room: r, at: [x, 0.4, door + side * 0.51], color: teamColors[r.color] || tint });
   }
   local.tag(b.root.id);
   if (b.floors.length > 1) {
@@ -204,13 +210,20 @@ export function upperFloor(m, b, index, yaw, plan) {
     for (let i = 0; i < 7; i++) local.box(x + (i - 3) * 0.28, 0.16, 0, 0.28, 0.12 + i * 0.14, 1.23, "#aa9478");
     local.box(x, 0.98, -0.69, 2.22, 0.07, 0.08, "#647c72");
   }
-  for (const f of local.faces)
-    m.surface(
-      f.points.map(([x, dy, z]) => [x, y + dy, z]),
-      f.paint,
-      f.owner,
-    );
-  return { seats, labels };
+  return { mesh: local, seats, labels, plenary: plenaryAt };
+}
+
+export function upperFloor(m, b, index, yaw, plan) {
+  const floor = buildingFloor(b, index, { yaw, plan });
+  const y = 0.57 + index * b.story;
+  const raise = ([x, dy, z]) => [x, y + dy, z];
+  const move = (node) => ({ ...node, at: raise(node.at) });
+  for (const f of floor.mesh.faces) m.surface(f.points.map(raise), f.paint, f.owner);
+  return {
+    seats: floor.seats.map(move),
+    labels: floor.labels.map(move),
+    plenary: floor.plenary && raise(floor.plenary),
+  };
 }
 
 export function buildingMesh(b, floor, yaw, plan = false) {

@@ -64,7 +64,7 @@ export function summitScene(b, yaw, plan, narrow) {
     for (const seat of part.seats) seats.push({ ...seat, at: move(seat.at) });
     const label = move([-b.width * 0.5 - 0.65, base + 0.2, (narrow ? -1 : 1) * (b.depth * 0.5 + 0.45)]);
     decks.push({ key: "@floor/" + index, index, label });
-    if (!index) plenary = move([0, base + 1.13, 0]);
+    if (part.plenary) plenary = move(part.plenary);
     points.push(
       ...corners(
         dx,

@@ -102,6 +102,41 @@ test(
   },
 );
 
+test("zooming over the Lakeside summit reveals its hall in the street and closes it on zoom out", options, async (t) => {
+  const project = europeanDistrict();
+  const page = await open(t, project);
+  await page.getByLabel("Find a place").selectOption("lakeside");
+  const city = page.locator('.orbit-pane[data-skin-owner="lakeside"]');
+  const venue = page.getByRole("button", { name: "Open G7 summit venue", exact: true });
+  await venue.hover();
+  const url = page.url();
+  assert.equal(await city.locator(".city-room").count(), 0);
+
+  async function wheel(delta) {
+    for (let i = 0; i < 30; i++) await page.mouse.wheel(0, delta);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+  await wheel(-180);
+  assert.equal(await city.getAttribute("data-cutaway"), "summit-venue");
+  assert.ok(Number(await city.getAttribute("data-cut-depth")) > 0.98);
+  const delegations = project.teams.filter((g) => g.parentId === "summit-venue");
+  assert.deepEqual(
+    (await city.locator(".city-room").allTextContents()).sort(),
+    ["Plenary", ...delegations.map((g) => g.name)].sort(),
+  );
+  assert.ok(await city.locator(".city-room:visible").count());
+  assert.equal(await city.locator(".city-resident").count(), 9);
+  assert.equal(page.url(), url);
+
+  await wheel(180);
+  assert.ok(Number(await city.getAttribute("data-cut-depth")) < 0.1);
+  assert.equal(await city.locator(".city-room").count(), 0);
+  assert.equal(page.url(), url);
+  await venue.click();
+  await page.locator('.building-pane[data-skin-owner="summit-venue"]').waitFor();
+  assert.equal(await page.locator(".building-room").count(), delegations.length);
+});
+
 test("new projects, the skin palette and settings edit the saved design offline", options, async (t) => {
   const page = await open(t);
   await page.getByRole("button", { name: "New organization", exact: true }).click();

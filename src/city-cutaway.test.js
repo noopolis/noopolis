@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { canalWard } from "./canal-ward.js";
+import { europeanDistrict } from "./european-district.js";
+import { sceneBranch } from "./scene-kind.js";
 import { cityLayout } from "./city-layout.js";
 import { streetMesh } from "./city-blocks.js";
 import { cutawayBuilder, placeBounds } from "./city-cutaway.js";
@@ -57,4 +59,25 @@ test("zoom removes the roof, preserves the far wall and traces the near wall and
   assert.equal(placeAt(street, camera, p.x, p.y), neighbor.id);
   assert.equal(placeAt(street, camera, p.x, p.y, full), neighbor.id);
   assert.deepEqual(full.inside.seats.map((n) => n.p.id).sort(), home.members.map((p) => p.id).sort());
+});
+
+test("the street uses the summit's saved rooms and seats on each floor", () => {
+  const project = europeanDistrict();
+  const team = project.teams.find((g) => g.parentId === "summit-venue");
+  project.teams.push({ ...team, id: "observers", name: "Observer delegation" });
+  const guest = project.people.find((p) => p.teamIds.includes(team.id));
+  guest.teamIds = ["observers"];
+  const city = cityLayout(sceneBranch(project, "lakeside"));
+  const cut = cutawayBuilder(streetMesh(city));
+  const venue = city.places.get("summit-venue");
+  const ground = cut(venue, 0, 1, 0);
+  const upper = cut(venue, 1, 1, 0);
+
+  assert.equal(venue.plan.floors.length, 2);
+  assert.ok(ground.inside.labels.some((n) => n.name === "Plenary"));
+  assert.deepEqual(upper.inside.labels.map((n) => n.name), ["Observer delegation"]);
+  assert.ok(upper.inside.base > ground.inside.ceiling);
+  assert.equal(upper.inside.seats[0].p, guest);
+  assert.deepEqual([...upper.mesh.owners.keys()].sort(), [venue.id, guest.id].sort());
+  assert.equal(upper.layers[2].alpha, 0);
 });

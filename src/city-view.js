@@ -62,7 +62,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
           place.kind === "house" ? "resident" : "person",
           place.kind === "house" ? "residents" : "people",
         ),
-        place.kind === "house" ? count(place.plan.bedrooms, "bedroom") : count(place.plan.desks, "desk"),
+        place.kind === "house" ? count(place.plan.bedrooms, "bedroom") : count(place.members.length, "desk"),
         count(place.plan.floors.length, "floor"),
       ].join(" · ")
     : [
@@ -233,7 +233,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
       target = places.reduce((best, p) => (!best || centerDistance(p) < centerDistance(best) ? p : best), null);
     if (target && centerDistance(target) > Math.hypot(w, h) * 0.73) target = null;
     const level = floorOf(target);
-    overlay = cutaway(target, level, target?.childSkin ? 0 : cutawayAmount(target, camera), u.yaw, u.cityPlan);
+    overlay = cutaway(target, level, cutawayAmount(target, camera), u.yaw, u.cityPlan);
     pane.dataset.cutaway = overlay?.id || "";
     pane.dataset.cutDepth = String(overlay?.amount || 0);
     const floorSelect = toolbar.querySelector('[aria-label="Building floor"]');
