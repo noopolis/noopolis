@@ -38,7 +38,9 @@ function splitAt(points, y) {
   return [below, above];
 }
 
-function summitInterior(plan, index) {
+function localFloor(place, index) {
+  if (!place.childSkin) return interiorMesh(place, index, true);
+  const plan = place.plan;
   const floor = buildingFloor(plan, index, { embedded: true });
   const labels = floor.labels.map(({ room, at }) => ({ name: room.title, at }));
   if (floor.plenary) labels.push({ name: "Plenary", at: floor.plenary });
@@ -47,7 +49,7 @@ function summitInterior(plan, index) {
 
 function floorInWorld(place, index) {
   const { shell, x, z } = place,
-    local = place.plan.summit ? summitInterior(place.plan, index) : interiorMesh(place, index, true);
+    local = localFloor(place, index);
   const sx = shell.width / (local.width + 0.32),
     sz = shell.depth / (local.depth + 0.32);
   const story = shell.height / place.plan.floors.length,
@@ -105,7 +107,7 @@ export function cutawayBuilder(street) {
   let floor, model, sides;
   const facing = (n) => (Math.abs(n) < 0.025 ? 0 : Math.sign(n));
   return (place, index, amount, yaw, plan = false) => {
-    if (!place || amount <= 0 || (place.childSkin && !place.plan.summit)) return null;
+    if (!place || amount <= 0) return null;
     const frontX = plan ? 0 : facing(Math.sin(yaw)),
       frontZ = plan ? 0 : facing(Math.cos(yaw));
     const key = frontX + "/" + frontZ;

@@ -7,7 +7,7 @@ const ease = (n) => n * n * (3 - 2 * n);
 function tourStop(places, center) {
   const distance = (p) => Math.hypot(p.x - center[0], p.z - center[2]);
   const rank = (p) => (p.members.length ? 0 : 2) + (p.kind === "house" ? 0 : 1);
-  return places.filter((p) => !p.childSkin).sort((a, b) => rank(a) - rank(b) || distance(a) - distance(b))[0];
+  return [...places].sort((a, b) => rank(a) - rank(b) || distance(a) - distance(b))[0];
 }
 
 function interiorZoom(camera, place, tilt) {

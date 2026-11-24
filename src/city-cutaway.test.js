@@ -81,3 +81,16 @@ test("the street uses the summit's saved rooms and seats on each floor", () => {
   assert.deepEqual([...upper.mesh.owners.keys()].sort(), [venue.id, guest.id].sort());
   assert.equal(upper.layers[2].alpha, 0);
 });
+
+test("a building with a hierarchy view opens onto its team and staff in the city", () => {
+  const project = europeanDistrict();
+  project.teams.find((g) => g.id === "airport").sceneRenderer = "hierarchy";
+  const city = cityLayout(sceneBranch(project, "lakeside"));
+  const cut = cutawayBuilder(streetMesh(city));
+  const airport = city.places.get("airport");
+  const floor = cut(airport, 0, 1, 0);
+  assert.ok(floor, "the airport roof opens");
+  assert.equal(floor.layers[2].alpha, 0);
+  assert.deepEqual(floor.inside.labels.map((n) => n.name), ["Terminal operations"]);
+  assert.deepEqual(floor.inside.seats.map((n) => n.p.id).sort(), airport.members.map((p) => p.id).sort());
+});
