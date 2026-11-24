@@ -11,7 +11,7 @@ import { btn, count, kicker, avatar, groupIcon, actorPortrait } from "./elements
 function item(s, n) {
   return `<button class="member-row" data-action="select" data-id="${e(n.id)}">${n.teamIds ? avatar(s, n) : `<i class="group-glyph ${tone(s, n)}">${icon(n === s ? "globe" : groupIcon(n))}</i>`}<span><b>${e(n.name)}</b><small>${e(n.role || n.groupType || (n === s ? "Society" : "Team"))}</small></span>${icon("right")}</button>`;
 }
-export function peopleDirectory(s, u) {
+export function agentDirectory(s, u) {
   const roster = s.people.filter((p) => (p.name + " " + p.role).toLowerCase().includes(u.query.toLowerCase()));
   const cards = roster
     .map(

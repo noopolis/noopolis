@@ -16,8 +16,11 @@ tools and its selected membership branch. Existing designs keep all memberships
 by default. Spawnfile receives a fixed grant at export. Switching roles from
 live simulation events belongs to a later runtime change.
 
-Codex owns verification of both views and the export. The framework migration
-is deferred by the operator until the HTML scaffold is settled.
+Codex verified all 101 builder tests and three design-study tests, including
+headless desktop and mobile checks. The offline entry created and reopened a
+saved society without HTTP requests. Both public validators accepted a
+one-agent organization with weather and a temperature rule. The operator
+deferred the framework migration. The changes are on a local feature branch.
 
 Street interiors, office buildings and summit halls share stair targets, floor
 controls, transition timing and wall outlines. Click a tread or its arrow, use

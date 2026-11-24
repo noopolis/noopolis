@@ -1,12 +1,14 @@
-export const pageFiles = { home: "index.html", map: "canvas.html", people: "agents.html", library: "library.html" };
-const publicNames = { home: "home", map: "canvas", people: "agents", library: "library" };
-const byName = (value) => value === "people" ? "people" : Object.keys(publicNames).find((key) => publicNames[key] === value);
+export const pageFiles = { home: "index.html", map: "canvas.html", agents: "agents.html", library: "library.html" };
+const publicNames = { home: "home", map: "canvas", agents: "agents", library: "library" };
+const byName = (value) => value === "people" ? "agents" : Object.keys(publicNames).find((key) => publicNames[key] === value);
 export function documentPage(url, entry = "home") {
+  if (entry === "people") entry = "agents";
   if (url.hash === "#presets") return "library";
   if (url.protocol === "file:") return byName(url.searchParams.get("page")) || entry;
   return entry;
 }
 export function pageUrl(page, from = location.href) {
+  if (page === "people") page = "agents";
   const here = new URL(from);
   const local = here.protocol === "file:";
   const url = new URL(local ? "index.html" : pageFiles[page], here);

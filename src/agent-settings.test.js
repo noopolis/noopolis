@@ -88,7 +88,7 @@ test("real page links preserve a static base folder and offline documents share 
   );
   assert.equal(pageUrl("people", "file:///tmp/editor/index.html"), "file:///tmp/editor/index.html?page=agents");
   for (const name of ["people", "agents"])
-    assert.equal(documentPage(new URL("file:///tmp/editor/index.html?page=" + name)), "people");
+    assert.equal(documentPage(new URL("file:///tmp/editor/index.html?page=" + name)), "agents");
 });
 
 test("saving a profile from another tab preserves unrelated changes and removals", () => {

@@ -9,12 +9,12 @@ import { kindOfProject, projectKinds } from "./projects.js";
 import { esc as e, icon, brand, drawIcons } from "./visuals.js";
 import { btn } from "./elements.js";
 import { bindPresetPanel } from "./preset-panel.js";
-import { inspector, peopleDirectory } from "./panels.js";
+import { inspector, agentDirectory } from "./panels.js";
 
 const navItems = [
   ["home", "home", "Home"],
   ["map", "nodes", "Project canvas"],
-  ["people", "agent", "Agents"],
+  ["agents", "agent", "Agents"],
   ["library", "library", "Library"],
 ];
 
@@ -26,7 +26,7 @@ function projectMenu(data, s) {
 }
 function rail(u, s) {
   const items = navItems.map(([id, sym, label]) => {
-    if (!s && (id === "map" || id === "people"))
+    if (!s && (id === "map" || id === "agents"))
       return `<button class="rail-btn icon-btn" disabled aria-label="${e(label)}" title="Open a project to use ${e(label)}">${icon(sym)}</button>`;
     if (id === "library" && u.page === "map")
       return btn("shelf", label, sym, "rail-btn" + (u.shelf ? " active" : ""), "", true);
@@ -57,7 +57,7 @@ export function workspace(data, s, u) {
   const aside = workspaceAside(data, s, u);
   return `<div class="shell ${aside ? "inspect-open" : ""} ${!home && (u.mobileInspector || u.shelf) ? "show-mobile-inspector" : ""}" data-page="${u.page}">
     <header class="topbar">${workspaceHeader(data, s, u)}</header>${rail(u, s)}
-    <main class="work-area ${home ? "welcome-workbench" : ""}">${home ? welcome(data, u) : u.page === "library" ? libraryView(data, s, u) : u.page === "people" ? peopleDirectory(s, u) : editorLayout()}</main>${aside}</div>`;
+    <main class="work-area ${home ? "welcome-workbench" : ""}">${home ? welcome(data, u) : u.page === "library" ? libraryView(data, s, u) : u.page === "agents" ? agentDirectory(s, u) : editorLayout()}</main>${aside}</div>`;
 }
 
 export function updateWorkspaceChrome(app, data, s, u) {

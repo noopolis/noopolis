@@ -5,7 +5,7 @@ import { btn, count, avatar, groupIcon, handles } from "./elements.js";
 import { absolute } from "./layout.js";
 
 export function castStrip(s, u) {
-  return `<footer class="cast-strip"><div class="cast-caption">${icon("agent")}<span>Agents</span><small>${s.people.length}</small></div><div class="cast-people">${s.people.map((p) => `<button class="cast-btn ${p.id === u.selected ? "picked" : ""}" data-action="select" data-id="${e(p.id)}" aria-label="Inspect ${e(p.name)}" title="${e(p.name)}">${avatar(s, p)}</button>`).join("")}${btn("new-person", "Add agent", "plus", "add-cast", s.id, true)}</div><a class="view-all" href="${e(pageUrl("people"))}">View all ${icon("right")}</a></footer>`;
+  return `<footer class="cast-strip"><div class="cast-caption">${icon("agent")}<span>Agents</span><small>${s.people.length}</small></div><div class="cast-people">${s.people.map((p) => `<button class="cast-btn ${p.id === u.selected ? "picked" : ""}" data-action="select" data-id="${e(p.id)}" aria-label="Inspect ${e(p.name)}" title="${e(p.name)}">${avatar(s, p)}</button>`).join("")}${btn("new-person", "Add agent", "plus", "add-cast", s.id, true)}</div><a class="view-all" href="${e(pageUrl("agents"))}">View all ${icon("right")}</a></footer>`;
 }
 const pos = (b) => {
   return `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px`;
