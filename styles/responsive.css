@@ -68,9 +68,9 @@
   .brand b {
     font-size: 16px;
   }
-  .brand-mark {
-    width: 16px;
-    height: 20px;
+  .brand::before {
+    width: 25px;
+    height: 25px;
   }
   .header-divider,
   .crumb-root,

@@ -83,11 +83,6 @@ export function TopBar({ data, project, ui, children }) {
   return (
     <header className="topbar">
       <AppLink className="brand" href={pageUrl("home")} aria-label="Noopolis home">
-        <span className="brand-mark" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
         <b>Noopolis</b>
       </AppLink>
       {children}
