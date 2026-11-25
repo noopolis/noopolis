@@ -2,10 +2,11 @@
 
 ## Status
 
-The original Noopolis site header uses a white lowercase np with a shared
-stem. Codex compared it with a green skyline proposal at header size. The
-proposal adds a stepped tower to the n and a lower roof to the shared stem.
-The operator is choosing whether to use this design in the builder.
+The operator wants the green buildings themselves to form the original
+lowercase np. Codex drew a gatehouse and covered street for the n, a shared
+office tower for the long stem, and buildings around a courtyard for the p.
+The street stays open and the courtyard stays enclosed at 16, 24 and 32 pixels.
+The local vector and side-by-side preview are ready for the operator's choice.
 
 Clicking a place now eases the world camera from the visible position to
 the destination. The city keeps its canvas when entering a neighborhood or
