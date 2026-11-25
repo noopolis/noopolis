@@ -1,5 +1,9 @@
 import { withoutProject, workspaceStorage } from "./shared-state.js";
 import { canvasViews, newState, saveView, memoryPackets, forgetProjectView, bindWorkspaceSession } from "./page-state.js";
+import { createLibraryStore } from "./library-store.js";
+import { togglePalette } from "./palette.js";
+import { portableItems } from "./library-items.js";
+import { saveAgent, useLibraryItem } from "./library-actions.js";
 import { bindNavigation, openUrl } from "./navigation.js";
 import { pageUrl, projectForUrl, syncPlace } from "./routes.js";
 import { catalogAction, changeAccess } from "./catalog-ui.js";
@@ -15,7 +19,7 @@ import { sceneHash, chosenSkin } from "./scene-kind.js";
 import { fileAction } from "./workspace-files.js";
 import { chooseWardPreset, showStarter } from "./home.js";
 import { openReplay } from "./replay-panel.js";
-import { blankProject, projectFromTemplate, projectTemplates } from "./projects.js";
+import { availableProjectName, blankProject, projectFromTemplate, projectTemplates } from "./projects.js";
 import { draftKey, folderRead, folderDismissed, readFolderDraft, restoreFolder } from "./io.js";
 
 let data,
@@ -41,6 +45,13 @@ const store = workspaceStorage(data, (id) => {
   folderId = "";
   ui.dirty = false;
 });
+function writeLibrary(next) {
+  if (readError) throw Error(readError);
+  try { data = store.write(next); }
+  catch { throw Error("Browser storage is full or unavailable. The library was not saved."); }
+  render();
+}
+const libraries = createLibraryStore(() => data, writeLibrary);
 const app = document.querySelector("#app"),
   dialog = document.querySelector("#dialog");
 let page = bindNavigation(app, (next) => {
@@ -96,7 +107,7 @@ function render(keepWorld = false) {
   }
   ui.folder = page === "home" || folderId === s?.id ? folderState : null;
   ui.societyId = s?.id;
-  if (s && (page === "map" || page === "agents" || page === "marketplace")) {
+  if (s && (page === "map" || page === "agents" || page === "library")) {
     if (!entity(s, ui.focus) || kind(s, entity(s, ui.focus)) === "person") ui.focus = s.id;
     if (!entity(s, ui.selected)) ui.selected = ui.focus;
     if (["memory", "routine"].includes(ui.tab) && kind(s, entity(s, ui.selected)) !== "person") ui.tab = "about";
@@ -107,7 +118,7 @@ function render(keepWorld = false) {
   const scrollTop = app.querySelector(".inspect-scroll")?.scrollTop || 0;
   const prior = app.querySelector("#inspector")?.dataset;
   if (page === "map") syncPlace(s, ui.focus);
-  paint({ data, project: s, ui, onAction: action, onCreate: createBlank, editor: { tools: canvasActions, revision, keepWorld, inspect: select, onMount: attachEditor } });
+  paint({ data, libraries, project: s, ui, onAction: action, onCreate: createBlank, editor: { tools: canvasActions, revision, keepWorld, inspect: select, onMount: attachEditor } });
   const sheet = app.querySelector("#inspector");
   if (sheet && ui.selected === prior?.entity && ui.tab === prior?.tab)
     sheet.querySelector(".inspect-scroll").scrollTop = scrollTop;
@@ -157,13 +168,20 @@ function openNew(project) {
   data.societies.push(project);
   openProject(project, fillFolder, chosenSkin(project) ? sceneHash(project) : "");
 }
-function createBlank(name, type, skin) {
-  openNew(blankProject(name, type, skin));
-}
+const createBlank = (name, type, skin) => openNew(blankProject(name, type, skin));
 const edit = createEditing({ society, ui, persist, toast });
 async function action(name, id, options = {}) {
   const s = society(),
     n = s && entity(s, id);
+  if (name === "library-project") return navigate("library", null, id);
+  if (name === "save-agent") {
+    writeLibrary(saveAgent(data, s, n));
+    return toast(n.name + " saved to My library.");
+  }
+  if (["assign-asset", "use-template", "start-template"].includes(name)) {
+    const item = portableItems(data).find((entry) => entry.id === id);
+    if (item) return useLibraryItem(item, name, options, { getData: () => data, getProject: society, libraries, ui, openNew, navigate, persist, render, toast, select });
+  }
   if (name === "apply-skin") return edit(name, id, options.target);
   if (name === "choose-asset" && page === "map")
     return action("group-palette", n?.teamIds ? n.teamIds[0] || s.id : id, { assetTarget: id });
@@ -209,7 +227,7 @@ async function action(name, id, options = {}) {
       installWorldPackage(s, id);
       Object.assign(ui, { selected: s.rootGroupId || s.id, tab: "simulation", inspectorOpen: true, mobileInspector: true, shelf: false });
       persist();
-      if (page === "marketplace") navigate("map");
+      if (page === "library") navigate("map");
       break;
     case "project-settings":
       ui.navOpen = false;
@@ -233,27 +251,13 @@ async function action(name, id, options = {}) {
     case "use-society": {
       const preset = projectTemplates(data).find((p) => p.id === id);
       if (!preset) throw Error("Choose a project preset.");
-      const create = (template) => {
-        let name = template.name;
-        for (let i = 2; data.societies.some((s) => s.name === name); i++) name = template.name + " " + i;
-        openNew(projectFromTemplate(template, name));
-      };
+      const create = (template) => openNew(projectFromTemplate(template, availableProjectName(data, template.name)));
       if (!chooseWardPreset(preset, create)) create(preset);
       break;
     }
     case "group-palette":
     case "shelf":
-      ui.shelf = name === "group-palette" || !ui.shelf;
-      ui.presetParent = name === "group-palette" ? id : ui.focus;
-      ui.assetTarget = options.assetTarget;
-      render();
-      if (ui.shelf && options.assetTarget) {
-        const category = app.querySelector("#component-category");
-        category.value = "Infrastructure";
-        category.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-      app.querySelector(ui.shelf ? "#component-search" : ".add-wrap button")?.focus({ preventScroll: true });
-      break;
+      return togglePalette(name, id, options, ui, app, render);
     case "access":
       changeAccess(s, entity(s, ui.selected), id, options.key, options.enabled);
       persist();
@@ -317,8 +321,9 @@ async function action(name, id, options = {}) {
     case "preset-tab":
     case "favourite":
     case "use-template":
+    case "remove-agent":
     case "remove-template":
-      return presetAction(name, id, { data, s, n, ui, persist, toast, render, navigate }, options);
+      return presetAction(name, id, { data, s, n, ui, persist, toast, render, navigate, writeLibrary }, options);
     case "export":
     case "delete-project":
     case "import":

@@ -50,7 +50,7 @@ function Preview({ item, root }) {
   );
 }
 
-function TemplateCard({ item, tab, project }) {
+function TemplateCard({ item, personal, project }) {
   const root = item.teams.find((t) => t.id === item.root);
   const kind = templateType(item);
   const roles = new Map();
@@ -66,11 +66,11 @@ function TemplateCard({ item, tab, project }) {
       <div className="preset-info">
         <div className="preset-name">
           <h3>{item.name}</h3>
-          {tab === "saved" && (
+          {personal && (
             <Action
               action="remove-template"
               id={item.id}
-              label={"Remove " + item.name + " from saved presets"}
+              label={"Remove " + item.name + " from my library"}
               icon="x"
               only
             />
@@ -111,7 +111,37 @@ function TemplateCard({ item, tab, project }) {
   );
 }
 
-export function MarketCard({ item, tab, project }) {
+function SharedCard({ item, project, personal }) {
+  const asset = Object.hasOwn(assetKinds, item.kind);
+  const actor = item.kind === "agent";
+  const label = assetKinds[item.kind] || item.kind;
+  const symbol = { society: "globe", organization: "org", team: "people", family: "home",
+    agent: "agent", personality: "person", memory: "memory", server: "code" }[item.kind] || "layers";
+  const profile = (item.definition || item.cached)?.agent;
+  return (
+    <article className="preset-card shared-card" aria-label={item.name} draggable
+      {...(asset ? { "data-asset": item.id } : { "data-preset": item.id })}>
+      <div className="asset-mark">
+        {profile ? <span className="mini-face"><Portrait agent={profile} /></span> : <Icon name={symbol} />}
+        <span>{label}</span>
+      </div>
+      <div className="preset-info">
+        <div className="preset-name"><h3>{item.name}</h3>
+          {actor && personal && <Action action="remove-agent" id={item.id} label={"Remove " + item.name + " from my library"} icon="x" only />}
+        </div>
+        {item.description && <p>{item.description}</p>}
+        {project && item.kind !== "society" && <Action action={asset ? "assign-asset" : "use-template"}
+          id={item.id} label={asset ? "Add to…" : "Add to canvas"} icon="plus" className="button preset-add" />}
+        {!asset && (!actor || !project) && <Action action="start-template" id={item.id}
+          label={actor ? "Create team with agent" : "Create " + (item.kind === "family" ? "family team" : item.kind)}
+          icon="plus" className={"button " + (project && item.kind !== "society" ? "outline" : "preset-add")} />}
+      </div>
+    </article>
+  );
+}
+
+export function LibraryCard({ item, tab, project, personal }) {
+  if (item.shared || item.kind === "agent") return <SharedCard item={item} project={project} personal={personal} />;
   if (item.kind) {
     const symbol = isProfileAsset(item)
       ? item.kind === "memory"
@@ -120,8 +150,9 @@ export function MarketCard({ item, tab, project }) {
       : item.kind === "server"
         ? "code"
         : "layers";
+    const ref = personal ? item.id : "builtin:" + item.id;
     return (
-      <article className="preset-card asset-card" draggable data-asset={item.id}>
+      <article className="preset-card asset-card" draggable data-asset={ref}>
         <div className="asset-mark">
           <Icon name={symbol} />
           <span>{assetKinds[item.kind]}</span>
@@ -133,20 +164,20 @@ export function MarketCard({ item, tab, project }) {
             {project && (
               <Action
                 action="assign-asset"
-                id={item.id}
+                id={ref}
                 label="Add to…"
                 icon="plus"
                 className="button preset-add"
               />
             )}
-            <Action action="configure-asset" id={item.id} label={"Edit " + item.name} icon="settings" only />
+            <Action action="configure-asset" id={ref} label={(personal ? "Edit " : "Customize ") + item.name} icon="settings" only />
           </div>
         </div>
       </article>
     );
   }
   if (tab !== "skins" && tab !== "simulation")
-    return <TemplateCard item={item} tab={tab} project={project} />;
+    return <TemplateCard item={item} personal={personal} project={project} />;
   const skin = tab === "skins";
   return (
     <article className="preset-card">

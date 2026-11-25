@@ -3,7 +3,7 @@ import http from "node:http";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { legacyPages, pagePaths } from "../src/routes.js";
+import { isLibraryFile, legacyPages, pagePaths } from "../src/routes.js";
 import { BoundaryError } from "./fsafe.js";
 import { loadWorkspace, saveWorkspace } from "./workspace.js";
 
@@ -21,9 +21,9 @@ const BASE_HEADERS = {
   "Cross-Origin-Resource-Policy": "same-origin",
 };
 
-function send(res, status, body, type = "application/json; charset=utf-8") {
+function send(res, status, body, type = "application/json; charset=utf-8", headers = {}) {
   const data = typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body);
-  res.writeHead(status, { ...BASE_HEADERS, "Content-Type": type, "Content-Length": Buffer.byteLength(data) });
+  res.writeHead(status, { ...BASE_HEADERS, ...headers, "Content-Type": type, "Content-Length": Buffer.byteLength(data) });
   res.end(data);
 }
 
@@ -108,7 +108,8 @@ export function createNoopolisServer({ root, indexPath = INDEX_HTML }) {
     const pathname = req.url.split("?")[0];
     const name = pathname.slice(1).replace(/\/$/, "");
     const route = routes.has(name);
-    const asset = /^assets\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(name) || name === "marketplace.json";
+    const asset = /^assets\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(name)
+      || isLibraryFile(name) || name === "marketplace.json";
     if (!route && !(asset && mime[path.extname(name)])) return send(res, 404, { error: "Not found" });
     if (!["GET", "HEAD"].includes(req.method)) return send(res, 405, { error: "Method not allowed" });
     if (route && name && pathname.endsWith("/")) {
@@ -119,7 +120,8 @@ export function createNoopolisServer({ root, indexPath = INDEX_HTML }) {
     let body = await fs.readFile(file).catch(() => null);
     if (!body) return send(res, 404, { error: "Missing packaged asset" });
     if (route) body = body.toString().replace("<head>", '<head><meta name="noopolis-folder" content="connected">');
-    return send(res, 200, body, route ? "text/html; charset=utf-8" : mime[path.extname(name)]);
+    const headers = isLibraryFile(name) ? { "Access-Control-Allow-Origin": "*", "Cross-Origin-Resource-Policy": "cross-origin" } : {};
+    return send(res, 200, body, route ? "text/html; charset=utf-8" : mime[path.extname(name)], headers);
   }));
   server.requestTimeout = 30_000;
   server.headersTimeout = 10_000;

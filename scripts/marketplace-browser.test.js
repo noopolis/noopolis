@@ -24,7 +24,7 @@ async function checkout(t) {
 }
 
 test(
-  "a PR containing only a new organization becomes an editable static Marketplace listing",
+  "a checked-in official organization becomes an editable static library listing",
   { skip: !driver },
   async (t) => {
     const copy = await checkout(t);
@@ -68,14 +68,10 @@ test(
       if (/^https?:/.test(request.url())) requests.push(request.url());
     });
     await page.goto(pathToFileURL(path.join(copy, "dist/offline.html")).href);
-    await page.getByRole("link", { name: "Marketplace", exact: true }).click();
-    await page.getByRole("heading", { name: "Marketplace" }).waitFor();
-    await page.getByText("Submit an organization", { exact: true }).click();
-    assert.equal(await page.getByText("marketplace/organizations/", { exact: true }).isVisible(), true);
-    assert.equal(
-      await page.getByRole("link", { name: "Open a pull request" }).getAttribute("href"),
-      "https://github.com/example/noopolis/compare",
-    );
+    await page.getByRole("link", { name: "Library", exact: true }).click();
+    await page.getByRole("heading", { name: "Library" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Import library" }).isVisible(), true);
+    assert.equal(await page.getByRole("link", { name: "Open a pull request" }).count(), 0);
     await page.getByRole("searchbox", { name: "Search organizations" }).fill("signal-desk");
     const listing = page.getByRole("article", { name: "signal-desk" });
     await listing.getByRole("button", { name: "Create organization" }).click();
@@ -84,7 +80,7 @@ test(
     const org = (await saved()).societies[0];
     assert.equal(org.people[0].instructions, "Compare the two signal logs.\n");
     assert.equal(org.teams[0].leadId, org.people[0].id);
-    await page.getByRole("link", { name: "Marketplace", exact: true }).click();
+    await page.getByRole("link", { name: "Library", exact: true }).click();
     await page
       .getByRole("article", { name: "signal-desk" })
       .getByRole("button", { name: "Add to canvas" })
@@ -144,13 +140,13 @@ test("Vite runs the React source before a build, keeps browser history and refre
   await writeFile(agents, (await readFile(agents, "utf8")).replace("<h1>Agents</h1>", "<h1>Agent roster</h1>"));
   await page.getByRole("heading", { name: "Agent roster" }).waitFor();
   assert.equal(await filter.inputValue(), "relay");
-  await page.getByRole("link", { name: "Marketplace", exact: true }).click();
+  await page.getByRole("link", { name: "Library", exact: true }).click();
   await page.goBack();
   await page.getByRole("heading", { name: "Agent roster" }).waitFor();
   await page.goForward();
-  await page.getByRole("heading", { name: "Marketplace", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Library", exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.nameOfThisDocument), documentId);
   await page.reload();
-  await page.getByRole("heading", { name: "Marketplace", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Library", exact: true }).waitFor();
   assert.equal(await page.locator(".project-nameplate").innerText(), "Night shift");
 });

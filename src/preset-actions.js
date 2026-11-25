@@ -7,7 +7,7 @@ import { sceneKind, sceneBranch, sceneHash } from "./scene-kind.js";
 import { cityLayout } from "./city-layout.js";
 import { modal, confirmChange } from "./forms.js";
 
-export function presetAction(name, id, { data, s, n, ui, persist, toast, render, navigate }, options = {}) {
+export function presetAction(name, id, { data, s, n, ui, persist, toast, render, navigate, writeLibrary }, options = {}) {
   const dialog = document.querySelector("#dialog");
   switch (name) {
     case "preset-tab":
@@ -22,30 +22,26 @@ export function presetAction(name, id, { data, s, n, ui, persist, toast, render,
       const existing = data.favourites.find((f) => f.source === s.id + "/" + rootId);
       const save = () => {
         const f = captureTemplate(s, n, existing?.id);
-        if (existing) data.favourites[data.favourites.indexOf(existing)] = f;
-        else data.favourites.push(f);
-        ui.presetTab = "saved";
-        persist(false);
-        toast(n.name + " saved to your presets.");
+        writeLibrary({ ...data, favourites: [...data.favourites.filter((item) => item.id !== f.id), f] });
+        toast(n.name + " saved to My library.");
       };
       if (existing)
         modal(
-          "Saved preset",
+          "Saved library entry",
           "<p>Replace the saved copy with the current agents, groups and relationships.</p>",
-          "Update preset",
+          "Update saved entry",
           save,
           () => {
-            data.favourites = data.favourites.filter((f) => f !== existing);
+            writeLibrary({ ...data, favourites: data.favourites.filter((f) => f.id !== existing.id) });
             dialog.close();
-            persist(false);
-            toast("Preset removed from Saved.");
+            toast("Entry removed from My library.");
           },
         );
       else save();
       break;
     }
     case "use-template": {
-      const preset = projectTemplates(data, s.id).find((a) => a.id === id);
+      const preset = options.template || projectTemplates(data, s.id).find((a) => a.id === id);
       const parent = options.drop ? options.parent : presetParent(s, ui);
       const root = placeTemplate(s, preset, parent, options.point);
       const branch = sceneBranch(s, ui.focus);
@@ -83,14 +79,15 @@ export function presetAction(name, id, { data, s, n, ui, persist, toast, render,
       toast(preset.name + " added to " + (s.teams.find((t) => t.id === parent)?.name || s.name) + ".");
       break;
     }
+    case "remove-agent":
     case "remove-template":
       confirmChange(
-        "Remove saved preset?",
-        "Remove this entry from your saved presets?",
-        "Remove preset",
+        "Remove saved entry?",
+        "Remove this entry from My library?",
+        "Remove entry",
         () => {
-          data.favourites = data.favourites.filter((f) => f.id !== id);
-          persist(false);
+          const field = name === "remove-agent" ? "savedAgents" : "favourites";
+          writeLibrary({ ...data, [field]: data[field].filter((entry) => entry.id !== id) });
         },
       );
       break;

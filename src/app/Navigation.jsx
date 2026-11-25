@@ -5,54 +5,31 @@ import { Icon, Action } from "./Controls.jsx";
 import { kindOfProject, projectKinds } from "../projects.js";
 import { isSummitReplay } from "../summit-replay.js";
 
-const links = [
-  ["home", "home", "Home"],
-  ["map", "nodes", "Canvas"],
-  ["agents", "agent", "Agents"],
-  ["marketplace", "marketplace", "Marketplace"],
-];
+const workspaceLinks = [["home", "home", "Projects"], ["library", "library", "Library"]];
+const projectLinks = [["map", "nodes", "Project canvas"], ["agents", "agent", "Agents"]];
 
 export function WorkspaceNav({ page, hasProject }) {
   const labeled = page === "home";
-  return (
-    <nav className={labeled ? "welcome-nav" : "rail-nav"} aria-label="Workspace">
-      {links.map(([id, icon, label]) => {
-        const name = id === "map" && !labeled ? "Project canvas" : label;
-        const cls = labeled ? "welcome-nav-item" : "rail-btn icon-btn";
-        const content = (
-          <>
-            <Icon name={icon} />
-            {labeled && <span>{label}</span>}
-          </>
-        );
-        if (!hasProject && (id === "map" || id === "agents"))
-          return (
-            <button
-              key={id}
-              type="button"
-              className={cls}
-              disabled
-              aria-label={name}
-              title={"Open a project to use " + name}
-            >
-              {content}
-            </button>
-          );
-        return (
+  function menu(label, links) {
+    return (
+      <nav className={labeled ? "welcome-nav" : "rail-nav"} aria-label={label}>
+        {links.map(([id, icon, name]) => (
           <AppLink
             key={id}
             href={pageUrl(id)}
-            className={cls + (page === id ? " active" : "")}
+            className={(labeled ? "welcome-nav-item" : "rail-btn icon-btn") + (page === id ? " active" : "")}
             aria-current={page === id ? "page" : undefined}
             aria-label={name}
             title={name}
           >
-            {content}
+            <Icon name={icon} />
+            {labeled && <span>{name}</span>}
           </AppLink>
-        );
-      })}
-    </nav>
-  );
+        ))}
+      </nav>
+    );
+  }
+  return <>{menu("Workspace", workspaceLinks)}{hasProject && menu("Open project", projectLinks)}</>;
 }
 
 function ProjectMenu({ data, project }) {
@@ -70,7 +47,7 @@ function ProjectMenu({ data, project }) {
       ))}
       <hr />
       <Action action="start-project" label="New project" icon="plus" />
-      <Action action="favourite" label="Save as preset" icon="star" id={project.rootGroupId || project.id} />
+      <Action action="favourite" label="Save to my library" icon="star" id={project.rootGroupId || project.id} />
       <Action action="import" label="Import design" icon="open" />
       <Action action="project-settings" label="Project settings" icon="settings" id={project.id} />
       <hr />

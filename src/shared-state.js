@@ -13,7 +13,7 @@ function mergeValue(base, edited, latest, field) {
     const remoteById = new Map(latest.map((n) => [n.id, n]));
     const ids = new Set([...latest, ...edited].map((n) => n.id));
     return [...ids]
-      .filter((id) => field !== "societies" || !oldById.has(id) || (newById.has(id) && remoteById.has(id)))
+      .filter((id) => !["societies", "libraries"].includes(field) || !oldById.has(id) || (newById.has(id) && remoteById.has(id)))
       .map((id) => mergeValue(oldById.get(id), newById.get(id), remoteById.get(id)))
       .filter((v) => v !== undefined);
   }
