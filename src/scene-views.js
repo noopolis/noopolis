@@ -3,7 +3,7 @@ import { mountBuilding } from "./building-view.js";
 import { orbit } from "./orbit.js";
 import { sceneBranch, sceneKind, sceneHash, skinOwner } from "./scene-kind.js";
 import { sceneUrl } from "./routes.js";
-import { cityHome, isometric, projectCamera } from "./orbit-camera.js";
+import { rendererRegistry } from "./renderers/index.js";
 import { cityLayout } from "./city-layout.js";
 
 function otherMemberships(pane, project, branch, selected, go) {
@@ -37,20 +37,19 @@ function otherMemberships(pane, project, branch, selected, go) {
   }
 }
 
-const views = { city: mountCity, building: mountBuilding, summit: mountBuilding, hierarchy: orbit };
+const worldRenderer = rendererRegistry.bind({ city: mountCity, building: mountBuilding, hierarchy: orbit });
 
 export function mountScene(canvas, project, u, inspect, actions) {
   const branch = sceneBranch(project, u.focus),
-    skin = sceneKind(branch),
+    renderer = worldRenderer(branch),
+    skin = renderer.id,
     key = JSON.stringify([project.id, branch.id, skin]);
   if (u.focus !== project.id) u.cityTourSeen = true;
   if (u.mountedSkin && u.mountedSkin !== key)
     Object.assign(u, {
       zoom: 1,
       orbitPan: { x: 0, y: 0 },
-      ...isometric,
-      ...(skin === "city" ? { ...cityHome, orthographic: false } : {}),
-      ...(skin === "hierarchy" ? { orthographic: false, ...projectCamera(branch) } : {}),
+      ...renderer.camera(branch),
       cityScope: null,
       cityAnchor: null,
       cityTarget: null,
@@ -72,7 +71,7 @@ export function mountScene(canvas, project, u, inspect, actions) {
   const scopedActions = { ...actions, sameSkin: id => skinOwner(project, id).id === branch.id };
   if (branch !== project)
     scopedActions.dropPreset = (id, parent, point) => actions.dropPreset(id, parent || branch.id, point);
-  const graph = views[skin](canvas, branch, u, inspect, scopedActions);
+  const graph = renderer.mount(canvas, branch, u, inspect, scopedActions);
   const pane = canvas.closest(".orbit-pane");
   pane.dataset.skin = skin;
   pane.dataset.skinOwner = branch.id;

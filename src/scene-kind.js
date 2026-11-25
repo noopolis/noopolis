@@ -1,67 +1,20 @@
-import { BUILDING_USES, descendants } from "./model.js";
+import { descendants } from "./model.js";
+import { rendererRegistry } from "./renderers/index.js";
+export { hasCity, isDelegation, isHousehold } from "./renderers/index.js";
 
-export const isHousehold = (t) => t?.mapSymbol === "house" || t?.groupType === "Household";
-export const hasCity = (s) =>
-  !!s?.teams.some(
-    (t) =>
-      ["house", "school", "office", "district"].includes(t.mapSymbol) ||
-      isHousehold(t) ||
-      Object.hasOwn(BUILDING_USES, t.buildingUse) ||
-      t.sceneRenderer === "city",
-  );
-export const isDelegation = (g) =>
-  g.summitRole === "delegation" ||
-  /(?:member country|regional union(?: member)?) at the G(?:7|20) table\./i.test(g.description);
-
-// Ordered by specificity. An explicit skin takes precedence over automatic type matching.
-export const skinCatalog = [
-  {
-    id: "summit",
-    name: "World Summit",
-    tab: "Summit hall",
-    icon: "globe",
-    description: "A plenary with rooms for delegations and their briefing teams.",
-    matches: (s) => s.teams.some((t) => !t.parentId && isDelegation(t)),
-  },
-  {
-    id: "city",
-    name: "City",
-    tab: "City",
-    icon: "home",
-    description: "Neighborhoods with homes, workplaces and shared streets.",
-    matches: (s, root) => isHousehold(root) || (!root && s.projectType !== "organization" &&
-      (hasCity(s) || (s.projectType === "society" && (s.teams.length || !s.people.length)))),
-  },
-  {
-    id: "building",
-    name: "Office building",
-    tab: "Building",
-    icon: "org",
-    description: "A cutaway building with floors, offices and a desk for each member.",
-    matches: (s, root) => s.projectType === "organization" || root?.groupType === "Organization",
-  },
-  {
-    id: "hierarchy",
-    name: "Hierarchy",
-    tab: "3D",
-    icon: "relation",
-    description: "An orbiting graph of groups, members and their relationships.",
-    matches: () => true,
-  },
-];
-const byId = new Map(skinCatalog.map((skin) => [skin.id, skin]));
+export const skinCatalog = rendererRegistry.all;
 export const sceneNames = Object.fromEntries(skinCatalog.map((skin) => [skin.id, skin.tab]));
 export const skinChoices = [
   ["", "Automatic (match the project)"],
   ...skinCatalog.map((skin) => [skin.id, skin.name]),
 ];
-export const knownSkin = (id) => byId.has(id);
+export const knownSkin = (id) => !!rendererRegistry.get(id);
 export const chosenSkin = (s, node = s) =>
   node === s || node?.id === s.rootGroupId
     ? s.sceneRenderer || s.teams.find((t) => t.id === s.rootGroupId)?.sceneRenderer
     : node?.sceneRenderer;
 export function setSkin(s, node, id) {
-  if (id && !knownSkin(id)) throw Error("Choose a skin from the library.");
+  if (id && !knownSkin(id)) throw Error("Choose a skin from the Marketplace.");
   const at = node === s || node.id === s.rootGroupId ? s : node;
   if (id) at.sceneRenderer = id;
   else delete at.sceneRenderer;
@@ -71,19 +24,27 @@ export function setSkin(s, node, id) {
   }
 }
 export function sceneKind(s) {
-  if (!s) return "hierarchy";
-  const root = s.teams.find((t) => t.id === s.rootGroupId);
-  const explicit = s.sceneRenderer || root?.sceneRenderer;
-  return byId.get(explicit)?.id || skinCatalog.find((skin) => skin.matches(s, root)).id;
+  return rendererRegistry.resolve(s).id;
 }
 
-export function skinOwner(s, focus) {
-  if (!focus || focus === s.id || focus === s.rootGroupId) return s;
-  const groups = new Map(s.teams.map((t) => [t.id, t]));
-  for (let g = groups.get(focus); g && g.id !== s.rootGroupId; g = groups.get(g.parentId))
-    if (knownSkin(g.sceneRenderer)) return g;
-  return s;
+function scopedRenderer(s, focus) {
+  const projectRenderer = rendererRegistry.resolve(s);
+  const projectScope = { owner: s, renderer: projectRenderer };
+  if (!focus || focus === s.id || focus === s.rootGroupId) return projectScope;
+  const groups = new Map(s.teams.map(t => [t.id, t]));
+  let automatic;
+  for (let group = groups.get(focus); group && group.id !== s.rootGroupId; group = groups.get(group.parentId)) {
+    const explicit = rendererRegistry.get(group.sceneRenderer);
+    if (explicit) return { owner: group, renderer: explicit };
+    if (!automatic && projectRenderer.id === "hierarchy" && !chosenSkin(s)) {
+      const matched = rendererRegistry.forGroup(group);
+      if (matched) automatic = { owner: group, renderer: matched };
+    }
+  }
+  return automatic || projectScope;
 }
+
+export const skinOwner = (s, focus) => scopedRenderer(s, focus).owner;
 
 export function sceneLandscape(s, node) {
   if (node === s) return s.cityLandscape;
@@ -94,11 +55,10 @@ export function sceneLandscape(s, node) {
 }
 
 export function sceneBranch(s, focus) {
-  const owner = skinOwner(s, focus);
+  const { owner, renderer } = scopedRenderer(s, focus);
   if (owner === s) return s;
   const ids = descendants(s, owner.id);
-  const spatialRoot =
-    ["summit", "building"].includes(owner.sceneRenderer) || (owner.sceneRenderer === "city" && isHousehold(owner));
+  const spatialRoot = renderer.keepsRoot(owner);
   const groups = s.teams
     .filter((t) => ids.has(t.id) && (spatialRoot || t !== owner))
     .map((t) => (t === owner || (!spatialRoot && t.parentId === owner.id) ? { ...t, parentId: null } : t));
@@ -109,7 +69,7 @@ export function sceneBranch(s, focus) {
     id: owner.id,
     name: owner.name,
     description: owner.description,
-    sceneRenderer: owner.sceneRenderer,
+    sceneRenderer: renderer.id,
     cityLandscape: sceneLandscape(s, owner),
     rootGroupId: spatialRoot ? owner.id : undefined,
     teams: groups,
@@ -118,8 +78,7 @@ export function sceneBranch(s, focus) {
   };
 }
 export function focusSkin(s, focus) {
-  const g = skinOwner(s, focus);
-  return g === s ? sceneKind(s) : g.sceneRenderer;
+  return scopedRenderer(s, focus).renderer.id;
 }
 export const sceneHash = (s, focus) => {
   const k = focusSkin(s, focus);
