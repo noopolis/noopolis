@@ -14,6 +14,10 @@
   outline-offset: -3px;
 }
 .orbit-space #orbit { background: transparent; pointer-events: none; }
+.world-handoff { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .world-handoff { display: none; }
+}
 .orbit-space[data-mode="pan"], .orbit-space[data-mode="pan"] .orbit-hit { cursor: move; }
 .orbit-space.dragging, .orbit-space.dragging * { cursor: grabbing; }
 .orbit-nodes { position: absolute; inset: 0; pointer-events: none; }

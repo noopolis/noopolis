@@ -84,9 +84,10 @@ export function floorNavigation(pane, { signal, change, draw, overview = false }
     stop();
     const start = performance.now(),
       from = value;
-    const duration = motion.matches ? 0 : 360 + Math.min(3, Math.abs(level - from)) * 65;
+    const duration = motion.matches ? 0 : (visit ? 600 : 360) + Math.min(3, Math.abs(level - from)) * 65;
     target = level;
     all = !!visit?.overview;
+    progress = duration ? 0 : 1;
     change(level, visit);
     function tick(time) {
       const t = duration ? clamp((time - start) / duration, 0, 1) : 1,

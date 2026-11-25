@@ -2,6 +2,20 @@
 
 ## Status
 
+Clicking a place now eases the world camera from the visible position to
+the destination. The city keeps its canvas when entering a neighborhood or
+house. Entering a separate summit hall approaches its exterior first.
+Returning starts at that exterior and pulls back into the neighborhood.
+Room and group navigation also eases. Dragging, zooming or choosing another
+place takes over from the current frame. Reduced motion opens places instantly.
+Codex checked both World and Split views, including opening the inspector
+mid-transition, and checked the offline build.
+The 117 builder tests and three design studies passed.
+
+Noopolis now uses one green skyline with a house, an office tower and a shared
+arched entrance for the builder, bulletin and browser tab. Codex checked the
+mark at phone and desktop header sizes and at 16 pixels on light and dark tabs.
+
 Projects and Library now share one expanded sidebar. Library puts its sources,
 object types, destination and import action there. Its single header contains
 the title, selected type and search. On phones the same sidebar uses a type

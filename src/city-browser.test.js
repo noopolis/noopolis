@@ -108,6 +108,7 @@ test(
     assert.ok(picked, "picked real roof geometry independently of a label");
     await page.locator('[data-city-scope="home-anvil"]').waitFor();
     assert.equal(await text(), "4 residents · 3 bedrooms · 1 floor");
+    await page.locator(".city-room").first().waitFor({ state: "attached" });
     assert.equal(
       await page
         .locator(".city-room")
@@ -120,14 +121,17 @@ test(
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), child.id);
     await page.locator('.city-connections [data-city-go="lockside-school"]').click();
     assert.equal(await page.locator(".city-pane").getAttribute("data-city-scope"), "lockside-school");
+    await page.locator('[data-cutaway="lockside-school"] .city-resident.chosen').waitFor({ state: "attached" });
     assert.equal(await page.locator(".city-resident.chosen").getAttribute("data-orbit-id"), child.id);
     await page.getByRole("button", { name: "Floor plan", exact: true }).click();
     assert.equal(await space.getAttribute("data-mode"), "pan");
     await page.locator('.city-connections [data-city-go="home-anvil"]').click();
+    await page.locator('[data-cutaway="home-anvil"] .city-resident.chosen').waitFor({ state: "attached" });
     assert.equal(await page.locator(".city-resident.chosen").getAttribute("data-orbit-id"), child.id);
     assert.equal(await space.getAttribute("data-mode"), "orbit");
     await page.locator(".orbit-path button").first().click();
     await page.getByRole("button", { name: "Add node", exact: true }).click();
+    await page.locator('[data-pane="world"] [data-zoom]').filter({ hasText: /^100%$/ }).waitFor();
     await page.getByLabel("Component category").selectOption("Families");
     const family = page.getByRole("button", { name: /Lumen household/ });
     const targetArea = await space.boundingBox();
@@ -198,6 +202,7 @@ test(
     await offline.goto(file.href);
     await offline.locator('.city-resident[data-orbit-id="' + worker.id + '"]').click();
     await offline.locator('#inspector [data-action="select"][data-id="lockside-works"]').click();
+    await offline.locator('[data-cutaway="lockside-works"] .city-resident.chosen').waitFor({ state: "attached" });
     assert.equal(await offline.getByLabel("Building floor").inputValue(), "1");
     assert.equal(await offline.locator(".city-resident.chosen").getAttribute("data-orbit-id"), worker.id);
     assert.equal(await offline.locator(".city-resident").count(), 10);
