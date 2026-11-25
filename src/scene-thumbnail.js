@@ -5,12 +5,24 @@ import { cityMesh } from "./city-mesh.js";
 import { placeBounds } from "./city-cutaway.js";
 import { cityLayout } from "./city-layout.js";
 import { cityCamera, cityPainter } from "./city-painter.js";
-import { cityHome, isometric } from "./orbit-camera.js";
+import { cityHome } from "./orbit-camera.js";
+import { orbitLayout } from "./orbit-layout.js";
+import { drawOrbitScene } from "./orbit-paint.js";
+import { orbitScope } from "./orbit-scope.js";
+import { rendererRegistry } from "./renderers/index.js";
+import { neutralFace } from "./robot-avatars.js";
 import { sceneKind } from "./scene-kind.js";
 import { summitScene } from "./summit-scene.js";
 
 const pictures = new WeakMap();
 let surface, painter;
+
+function thumbnailCanvas() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 720;
+  canvas.height = 330;
+  return canvas;
+}
 
 function framedCamera(scene, pose, w, h) {
   const camera = () => cityCamera(scene.bounds, scene.height, pose, w, h, false, scene.center, scene.points);
@@ -49,14 +61,40 @@ export function coverKind(project, category) {
   return category === "organizations" ? "building" : "city";
 }
 
-// Snapshot the same geometry used by World. Every card shares one drawing context.
-export function sceneThumbnail(project, kind) {
-  const key = project.teams;
-  const prior = pictures.get(key);
-  if (prior?.kind === kind) return prior.url;
+function hierarchyThumbnail(project, skin) {
+  const canvas = thumbnailCanvas();
+  const ctx = canvas.getContext("2d");
+  const scale = 1.5, w = canvas.width / scale, h = canvas.height / scale;
+  ctx.scale(scale, scale);
+  const scene = orbitScope(project);
+  const pose = { ...skin.camera(project), zoom: 1, orbitPan: { x: 0, y: 0 } };
+  const layout = orbitLayout(scene, w, h, 0, pose);
+  const boxes = drawOrbitScene(ctx, pose, scene, layout, w, h).map(n => n.body);
+  if (boxes.length) {
+    const left = Math.min(...boxes.map(b => b.x)), right = Math.max(...boxes.map(b => b.x + b.w));
+    const top = Math.min(...boxes.map(b => b.y)), bottom = Math.max(...boxes.map(b => b.y + b.h));
+    pose.orbitPan = { x: (w - left - right) / 2, y: (h - top - bottom) / 2 };
+  }
+  ctx.clearRect(0, 0, w, h);
+  for (const { id, type, body } of drawOrbitScene(ctx, pose, scene, layout, w, h)) {
+    if (type !== "person") continue;
+    const { x, y, w, h } = body;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, w * .28);
+    ctx.fillStyle = "#313c3b";
+    ctx.fill();
+    ctx.clip();
+    ctx.drawImage(neutralFace(id, 144), x, y, w, h);
+    ctx.restore();
+  }
+  return canvas;
+}
+
+function worldThumbnail(project, kind, skin) {
   let scene;
-  const town = kind === "city" || kind === "house";
-  const pose = { ...(town ? cityHome : isometric), zoom: 1.04, orbitPan: { x: 0, y: 0 } };
+  const town = skin?.engine === "city" || kind === "house";
+  const pose = { ...(skin ? skin.camera(project) : cityHome), zoom: 1.04, orbitPan: { x: 0, y: 0 } };
   if (town) {
     const city = cityLayout(project);
     const home = kind === "house" && city.places.get(project.rootGroupId);
@@ -71,16 +109,25 @@ export function sceneThumbnail(project, kind) {
     scene = kind === "summit" ? summitScene(building, pose.yaw, false, false)
       : buildingMesh(building, building.floors.length - 1, pose.yaw);
   }
-  if (!surface) {
-    surface = document.createElement("canvas");
-    surface.width = 720;
-    surface.height = 330;
-  }
+  surface ??= thumbnailCanvas();
   if (painter) painter.replace(scene.mesh);
   else painter = cityPainter(surface, scene.mesh);
   const camera = framedCamera(scene, pose, surface.width, surface.height);
   painter.draw(camera, 1);
-  const url = surface.toDataURL("image/webp", .88);
-  pictures.set(key, { kind, url });
-  return url;
+  return surface;
+}
+
+// The cards and expanded previews reuse snapshots of the World drawing engines.
+export function sceneThumbnail(project, kind) {
+  let views = pictures.get(project.teams);
+  if (!views) {
+    views = new Map();
+    pictures.set(project.teams, views);
+  }
+  if (!views.has(kind)) {
+    const skin = rendererRegistry.get(kind);
+    const canvas = skin?.engine === "hierarchy" ? hierarchyThumbnail(project, skin) : worldThumbnail(project, kind, skin);
+    views.set(kind, canvas.toDataURL("image/webp", .88));
+  }
+  return views.get(kind);
 }

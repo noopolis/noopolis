@@ -6,6 +6,7 @@ import { projectRoot } from "../projects.js";
 import { pageUrl } from "../routes.js";
 import { societyPreview } from "../society-preview.js";
 import { Action, Icon } from "./Controls.jsx";
+import { SkinPreview } from "./WorldCover.jsx";
 
 function PaletteEntry({ item }) {
   const drag = item.drag
@@ -20,7 +21,7 @@ function PaletteEntry({ item }) {
       data-match={item.match}
       {...drag}
     >
-      {item.society ? (
+      {item.action === "apply-skin" ? <SkinPreview id={item.id} decorative /> : item.society ? (
         <span className="diagram-slot" dangerouslySetInnerHTML={{ __html: societyPreview(item.society) }} />
       ) : (
         <i>

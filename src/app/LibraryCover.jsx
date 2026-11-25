@@ -1,9 +1,8 @@
 import * as React from "react";
-import { coverKind, libraryDesign, sceneThumbnail } from "../scene-thumbnail.js";
+import { coverKind, libraryDesign } from "../scene-thumbnail.js";
 import { Icon } from "./Controls.jsx";
 import { Portrait } from "./Portrait.jsx";
-
-const scenes = { city: "Neighborhood", house: "Household", building: "Office building", summit: "Summit hall" };
+import { WorldCover } from "./WorldCover.jsx";
 
 function TeamChart({ design }) {
   const root = design.teams.find(t => t.id === design.rootGroupId) || design;
@@ -32,26 +31,6 @@ function TeamChart({ design }) {
       {others.length > 3 && <small>+{others.length - 3} more</small>}
     </div>}
     {root.dynamics && <p>{root.dynamics}</p>}
-  </div>;
-}
-
-function WorldCover({ project, kind }) {
-  const host = React.useRef(null);
-  const [url, setUrl] = React.useState("");
-  React.useEffect(() => {
-    if (!project) return;
-    const target = host.current;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
-      setUrl(sceneThumbnail(project, kind));
-    }, { rootMargin: "120px" });
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [project, kind]);
-  return <div ref={host} className={"world-cover " + kind} data-cover={kind}>
-    {url ? <img src={url} alt={scenes[kind] + " view of " + project.name} />
-      : <span className="cover-placeholder" aria-hidden="true" />}
   </div>;
 }
 

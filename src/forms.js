@@ -1,4 +1,5 @@
 import { skinChoices, chosenSkin } from "./scene-kind.js";
+import { bindSkinPreview } from "./skin-preview.js";
 import { bindAgentSettings, memorySettings, readAgentSettings, runtimes, runtimeName } from "./agent-settings.js";
 import { promptPreview } from "./spawnfile.js";
 import { mapSymbols } from "./orbit-scope.js";
@@ -93,6 +94,7 @@ export function societyForm(s, onSave) {
     "Save changes",
     (f) => onSave(named(f), value(f, "description"), promptValue(f, "prompt", s.prompt, generated), value(f, "cityLandscape"), value(f, "sceneRenderer")),
   );
+  bindSkinPreview(document.querySelector("#dialog form").elements.sceneRenderer);
 }
 export function teamForm(s, t, parent, onSave, remove) {
   const exclude = t ? descendants(s, t.id) : new Set();
@@ -152,6 +154,7 @@ export function teamForm(s, t, parent, onSave, remove) {
     t && !projectRoot ? remove : null,
   );
   const form = document.querySelector("#dialog form");
+  bindSkinPreview(form.elements.sceneRenderer);
   const buildingField = form.elements.buildingUse.closest("label");
   function showBuildingUse() {
     const landmark = form.elements.mapSymbol.value;

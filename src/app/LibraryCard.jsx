@@ -7,6 +7,7 @@ import { AppLink } from "./AppLink.jsx";
 import { Action, Icon } from "./Controls.jsx";
 import { LibraryCover } from "./LibraryCover.jsx";
 import { Portrait } from "./Portrait.jsx";
+import { SkinPreview } from "./WorldCover.jsx";
 
 const symbols = { agent: "agent", server: "code", toolset: "layers", bundle: "library",
   personality: "person", memory: "memory", simulation: "globe" };
@@ -14,6 +15,7 @@ const groupTabs = ["societies", "organizations", "teams", "families"];
 
 export function LibraryCard({ item, tab, project, personal, onOpen }) {
   const group = groupTabs.includes(tab);
+  const skin = tab === "skins";
   const agent = item.kind === "agent";
   const asset = Object.hasOwn(assetKinds, item.kind);
   const root = item.teams?.find(t => t.id === item.root);
@@ -28,14 +30,18 @@ export function LibraryCard({ item, tab, project, personal, onOpen }) {
   const drag = draggable ? { draggable: true, [asset ? "data-asset" : "data-preset"]: ref } : {};
   const counts = root && [item.teams.length > 1 && count(item.teams.length - 1, "subgroup"),
     count(item.people.length, "agent"), count(item.relations.length, "tie")].filter(Boolean).join(" · ");
-  return <article className={"preset-card " + (root?.color || (agent ? "shared-card green" : "gold"))} aria-label={item.name} {...drag}>
-    {group ? <LibraryCover tab={tab} item={item} /> :
+  const color = root?.color || (agent ? "shared-card green" : "gold");
+  return <article className={"preset-card " + color + (skin ? " skin-card" : "")} aria-label={item.name} {...drag}>
+    {group ? <LibraryCover tab={tab} item={item} /> : skin ? <SkinPreview id={item.id} /> :
       <div className="asset-mark">
         {profile ? <span className="mini-face"><Portrait agent={profile} /></span> : <Icon name={item.icon || symbols[kind] || "layers"} />}
         <span>{label}</span>
       </div>}
     <div className="preset-info">
       <div className="preset-name"><h2>{item.name}</h2>
+        {skin && <button type="button" className="skin-preview-action" aria-label={"Preview skin, " + item.name} onClick={() => onOpen(item)}>
+          <Icon name="search" />Preview skin
+        </button>}
         {personal && (agent || root) && <Action action={agent ? "remove-agent" : "remove-template"} id={ref}
           label={"Remove " + item.name + " from my library"} icon="x" only />}
       </div>
@@ -44,17 +50,17 @@ export function LibraryCard({ item, tab, project, personal, onOpen }) {
       {item.id === "preset-local-newsroom" && <AppLink className="preset-bulletin" href={bulletinUrl()}>
         Explore bulletin distribution <Icon name="arrow" /></AppLink>}
       <div className="card-actions">
-        <button type="button" className="button card-open" onClick={() => onOpen(item)}>
+        {!skin && <button type="button" className="button card-open" onClick={() => onOpen(item)}>
           {agent ? "Open agent" : "View details"}<Icon name="arrow" />
-        </button>
+        </button>}
         {project && (asset || ((group || agent) && kind !== "society")) &&
           <Action action={asset ? "assign-asset" : "use-template"} id={ref} label={asset ? "Add to…" : "Add to canvas"} icon="plus" className="button preset-add" />}
         {(group || agent) && (!project || kind === "society" || item.marketplaceSlug || (item.shared && !agent)) &&
           <Action action="start-template" id={ref} label={agent ? "Create team with agent" : "Create " + noun} icon="plus" className="button preset-add" />}
         {asset && !item.shared && <Action action="configure-asset" id={ref}
           label={(personal ? "Edit " : "Customize ") + item.name} icon="settings" only />}
-        {project && ["skins", "simulation"].includes(tab) && <Action action={tab === "skins" ? "apply-skin" : "world-package"}
-          id={ref} label={tab === "skins" ? "Apply skin" : "Add to simulation"} icon="plus" className="button preset-add" />}
+        {project && (skin || tab === "simulation") && <Action action={skin ? "apply-skin" : "world-package"}
+          id={ref} label={skin ? "Apply skin" : "Add to simulation"} icon="plus" className="button preset-add" />}
       </div>
     </div>
   </article>;
