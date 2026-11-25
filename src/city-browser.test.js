@@ -33,7 +33,7 @@ test(
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }),
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(new URL("canvas.html", url).href);
+    await page.goto(new URL("canvas", url).href);
     await page.locator(".city-pane").waitFor();
     const text = () => page.locator(".map-title p").innerText();
     assert.equal(await text(), "3 homes · 1 school · 1 workplace · 9 residents");
@@ -191,7 +191,7 @@ test(
       },
       { key: STORAGE, data: { ...emptyWorkspace(), active: full.id, societies: [full] } },
     );
-    const file = new URL("../index.html", import.meta.url);
+    const file = new URL("../dist/offline.html", import.meta.url);
     file.searchParams.set("page", "canvas");
     file.searchParams.set("place", worker.teamIds[0]);
     file.hash = "city";

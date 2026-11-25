@@ -1,24 +1,17 @@
-// Loopback-only HTTP server: GET / serves the packaged index.html,
-// /api/workspace reads and saves the selected folder.
+// The local folder API is shared by the packaged app and the Vite dev server.
 import http from "node:http";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { legacyPages, pagePaths } from "../src/routes.js";
 import { BoundaryError } from "./fsafe.js";
 import { loadWorkspace, saveWorkspace } from "./workspace.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PACKAGE_ROOT = path.resolve(HERE, "..");
-export const INDEX_HTML = path.join(PACKAGE_ROOT, "index.html");
-const assets = new Map([
-  ["/canvas.html", "text/html"],
-  ["/agents.html", "text/html"],
-  ["/people.html", "text/html"],
-  ["/marketplace.html", "text/html"],
-  ["/library.html", "text/html"],
-  ["/app.css", "text/css"],
-  ["/app.js", "text/javascript"],
-]);
+export const INDEX_HTML = path.join(PACKAGE_ROOT, "dist", "index.html");
+const routes = new Set([...Object.values(pagePaths), ...Object.keys(legacyPages)]);
+const mime = { ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json" };
 const MAX_BODY = 2 * 1024 * 1024;
 const BASE_HEADERS = {
   "Cache-Control": "no-store",
@@ -75,45 +68,26 @@ function publicView(view) {
   };
 }
 
-export function createNoopolisServer({ root, indexPath = INDEX_HTML }) {
-  const server = http.createServer(async (req, res) => {
+const loopback = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+function validHost(req) {
+  return loopback.has(req.socket.remoteAddress) && allowedHosts(req.socket.localPort).has(String(req.headers.host || "").toLowerCase());
+}
+
+export function folderApi(root) {
+  return async (req, res, next) => {
+    if (req.url.split("?")[0] !== "/api/workspace") return next();
+    if (!validHost(req)) return send(res, 421, { error: "Host not allowed" });
     try {
-      const port = server.address()?.port;
-      if (!allowedHosts(port).has(String(req.headers.host ?? "").toLowerCase())) {
-        return send(res, 421, { error: "Host not allowed" });
-      }
-      const url = new URL(req.url, `http://127.0.0.1:${port}`);
-      const home = url.pathname === "/" || url.pathname === "/index.html";
-      if (home || assets.has(url.pathname)) {
-        if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "Method not allowed" });
-        const type = home ? "text/html" : assets.get(url.pathname);
-        const file = home ? indexPath : path.join(path.dirname(indexPath), url.pathname.slice(1));
-        let body = await fs.readFile(file, "utf8").catch(() => null);
-        if (body === null) return send(res, 404, { error: "Missing packaged asset" });
-        if (type === "text/html")
-          body = body.replace("<head>", '<head><meta name="noopolis-folder" content="connected">');
-        return send(res, 200, req.method === "HEAD" ? "" : body, type + "; charset=utf-8");
-      }
-      if (url.pathname !== "/api/workspace") return send(res, 404, { error: "Not found" });
-      if (req.method === "GET") {
-        const state = await loadWorkspace(root);
-        return send(res, 200, publicView(state.view));
-      }
+      if (req.method === "GET") return send(res, 200, publicView((await loadWorkspace(root)).view));
       if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
-      if (!isAllowedOrigin(req.headers.origin, port))
+      if (!isAllowedOrigin(req.headers.origin, req.socket.localPort))
         return send(res, 403, { error: "Cross-origin or origin-less writes are rejected" });
       const site = req.headers["sec-fetch-site"];
       if (site && site !== "same-origin") return send(res, 403, { error: "Cross-site writes are rejected" });
-      if (
-        !String(req.headers["content-type"] ?? "")
-          .toLowerCase()
-          .startsWith("application/json")
-      ) {
+      if (!String(req.headers["content-type"] || "").toLowerCase().startsWith("application/json"))
         return send(res, 415, { error: "Content-Type must be application/json" });
-      }
       const body = await readBody(req);
-      const view = await saveWorkspace(root, body ?? {});
-      return send(res, 200, publicView(view));
+      return send(res, 200, publicView(await saveWorkspace(root, body ?? {})));
     } catch (err) {
       if (err instanceof BoundaryError) {
         const payload = { error: err.message };
@@ -124,7 +98,29 @@ export function createNoopolisServer({ root, indexPath = INDEX_HTML }) {
       process.stderr.write(`noopolis: ${err?.stack ?? err}\n`);
       return send(res, 500, { error: "Internal error" });
     }
-  });
+  };
+}
+
+export function createNoopolisServer({ root, indexPath = INDEX_HTML }) {
+  const api = folderApi(root);
+  const server = http.createServer((req, res) => api(req, res, async () => {
+    if (!validHost(req)) return send(res, 421, { error: "Host not allowed" });
+    const pathname = req.url.split("?")[0];
+    const name = pathname.slice(1).replace(/\/$/, "");
+    const route = routes.has(name);
+    const asset = /^assets\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(name) || name === "marketplace.json";
+    if (!route && !(asset && mime[path.extname(name)])) return send(res, 404, { error: "Not found" });
+    if (!["GET", "HEAD"].includes(req.method)) return send(res, 405, { error: "Method not allowed" });
+    if (route && name && pathname.endsWith("/")) {
+      res.writeHead(308, { ...BASE_HEADERS, Location: "/" + name + req.url.slice(pathname.length) });
+      return res.end();
+    }
+    const file = route ? indexPath : path.join(path.dirname(indexPath), name);
+    let body = await fs.readFile(file).catch(() => null);
+    if (!body) return send(res, 404, { error: "Missing packaged asset" });
+    if (route) body = body.toString().replace("<head>", '<head><meta name="noopolis-folder" content="connected">');
+    return send(res, 200, body, route ? "text/html; charset=utf-8" : mime[path.extname(name)]);
+  }));
   server.requestTimeout = 30_000;
   server.headersTimeout = 10_000;
   return server;

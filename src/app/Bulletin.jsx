@@ -1,5 +1,5 @@
+import { AppLink } from "./AppLink.jsx";
 import * as React from "react";
-import { createRoot } from "react-dom/client";
 import { pageUrl } from "../routes.js";
 import { downloadZip } from "../io.js";
 import { Icon } from "./Controls.jsx";
@@ -127,7 +127,7 @@ function RoutePanel({ name }) {
   );
 }
 
-function Bulletin() {
+export function Bulletin() {
   const [active, setActive] = React.useState("follow");
   const tabs = React.useRef(null);
   const keys = Object.keys(routes);
@@ -155,9 +155,9 @@ function Bulletin() {
           </span>
           <b>Noopolis</b>
         </span>
-        <a href={pageUrl("map")}>
+        <AppLink href={pageUrl("map")}>
           <Icon name="left" /> Back to builder
-        </a>
+        </AppLink>
       </header>
       <main className="edition-page">
         <div className="edition-mast">
@@ -250,9 +250,4 @@ function Bulletin() {
       </main>
     </div>
   );
-}
-
-export function mountBulletin() {
-  document.title = "Evening bulletin | Noopolis";
-  createRoot(document.getElementById("app")).render(<Bulletin />);
 }

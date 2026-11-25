@@ -1,6 +1,17 @@
 # Noopolis
 
-Open [Noopolis](index.html) for an empty welcome canvas. Choose **New society**, **New organization**, **Use a preset**, or **Open saved**. The project sidebar also lets you start a standalone team or import a design. Home returns you to the welcome canvas.
+Noopolis is a local React app for building agent societies, organizations and
+teams with Spawnfile and Simfile. From this checkout with Node.js 22 or later,
+start the Vite development server.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the address Vite prints. [Local Noopolis app](http://127.0.0.1:55520/)
+Choose **New society**, **New organization**, **Use a preset**, or **Open saved**.
+Projects are saved in this browser. Home returns to the welcome canvas.
 
 Each society preset shows a miniature of its groups, agents and connections.
 Use the trash button beside a saved project or choose **Delete society** in
@@ -26,7 +37,7 @@ or choose either control below the scene. **Fit view** frames the active view.
 The group editor lets you choose its visual skin.
 
 Robot faces follow the pointer and stay with each agent across groups.
-[Open portrait mode](index.html?faces=portraits) to use saved human portraits.
+[Open portrait mode](http://127.0.0.1:55520/?faces=portraits) to use saved human portraits.
 
 Agent profiles hold stories, goals, personality traits and daily trips.
 Use the Routine tab to set a departure time, travel duration and media along
@@ -47,7 +58,7 @@ the private bank and does not emit the requested dream timer.
 
 ## Newsroom bulletin
 
-Follow Spool-8’s bulletin to Dial-6 through a public room or a private network copy. A bus-stop board uses a Simfile sense grant. The private copy needs a receiving Moltnet server at v0.1.20 or later. Download and open the example folder to edit the cast and inspect its source rooms. [Open the local distribution example](index.html?example=bulletin).
+Follow Spool-8’s bulletin to Dial-6 through a public room or a private network copy. A bus-stop board uses a Simfile sense grant. The private copy needs a receiving Moltnet server at v0.1.20 or later. Download and open the example folder to edit the cast and inspect its source rooms. [Open the local distribution example](http://127.0.0.1:55520/bulletin).
 
 ## Contribute an organization
 
@@ -68,7 +79,7 @@ npm run build
 npm test
 ```
 
-Open `dist/index.html`, choose **Marketplace**, then **Organizations**.
+In the running app, choose **Marketplace**, then **Organizations**.
 **Create organization** opens an independent local copy. With a project open,
 **Add to canvas** nests a copy inside the selected group. Open a pull request
 with the example folder. The PR check builds the static catalog. The next site
@@ -133,6 +144,8 @@ With Node.js 22 or later, open a local folder in the editor.
 
 ```sh
 cd noopolis
+npm ci
+npm run build
 npm install --global .
 mkdir -p .local/my-society
 noopolis .local/my-society
@@ -143,16 +156,20 @@ Spawnfiles, agent and team Markdown, and MCP connections. A standalone team or o
 v0.1.20 or later. The ZIP also carries the editable society. Authored memory
 documents and session-only recall packets have separate roles.
 
-Any static server can serve the contents of `dist`, including under a subfolder.
-Opening the self-contained index file directly uses full-document links in
-that file so the browser can share its local storage between views.
+## Development and production
 
-## Development
+Vite serves the source with React Fast Refresh. `npm start` runs the same app.
+Use `npm start -- ./my-society` to edit an existing folder in development. The packaged
+folder launcher serves the production build on loopback.
 
-React owns the menus, page routes, palette, inspector and editor surface in
-`src/app/`. The existing esbuild pipeline bundles React for ordinary static
-pages and a self-contained offline entry. The canvas engines own their drawing
-and are mounted and disposed by the React editor surface.
+`npm run build` writes the static app to `dist/`. Run `npm run preview` to
+open that build locally. Static servers can serve it at the root or a subfolder,
+including direct visits to Canvas, Agents and Marketplace. For a standalone
+offline copy, open the generated `dist/offline.html`.
+
+React owns the menus, palette, inspector and editor surface in `src/app/`.
+Wouter handles client navigation. The editor surface mounts and disposes the
+canvas engines. The build compiles contributed folders into the Marketplace.
 
 `src/renderers/` registers the skin name, team-type matching rule, camera and
 drawing engine together. Office buildings and summits share an engine.

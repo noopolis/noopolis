@@ -30,7 +30,7 @@ async function open(t, project, width = 1440) {
     assert.deepEqual(errors, []);
     assert.deepEqual(requests, []);
   });
-  const url = new URL("../index.html", import.meta.url);
+  const url = new URL("../dist/offline.html", import.meta.url);
   if (project) {
     url.searchParams.set("page", "canvas");
     await page.addInitScript(
@@ -192,7 +192,7 @@ test("new projects, the skin palette and settings edit the saved design offline"
   await page.locator('.orbit-pane[data-skin="hierarchy"]').waitFor();
   await page.reload();
   await page.locator('.orbit-pane[data-skin="hierarchy"]').waitFor();
-  const home = new URL("../index.html", import.meta.url);
+  const home = new URL("../dist/offline.html", import.meta.url);
   await page.goto(home.href);
   await page.getByRole("button", { name: "New society", exact: true }).click();
   await page.getByLabel("Visual skin").selectOption("hierarchy");

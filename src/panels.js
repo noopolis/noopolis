@@ -48,7 +48,7 @@ function distribution(s, n, folder) {
   });
   const list = rows.length > 1 ? `<details><summary>${rows.length} rooms</summary>${rows.join("")}</details>` : rows[0];
   return `<section class="outlet-summary">${kicker("Distribution")}${list || "<p>No Moltnet rooms are declared here.</p>"}
-    <a href="${e(bulletinUrl())}">Explore the newsroom bulletin ${icon("arrow")}</a></section>`;
+    <a data-app-link href="${e(bulletinUrl())}">Explore the newsroom bulletin ${icon("arrow")}</a></section>`;
 }
 function overview(s, n, type, folder) {
   if (type === "person") {

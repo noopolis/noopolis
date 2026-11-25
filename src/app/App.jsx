@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Bulletin } from "./Bulletin.jsx";
 import { Agents } from "./Agents.jsx";
 import { EditorSurface } from "./EditorSurface.jsx";
 import { Marketplace } from "./Marketplace.jsx";
@@ -8,6 +9,7 @@ import { Inspector } from "./Inspector.jsx";
 import { Palette } from "./Palette.jsx";
 
 export function App({ data, project, ui, editor, onAction, onCreate }) {
+  if (ui.page === "bulletin") return <Bulletin />;
   const home = ui.page === "home";
   const palette = ui.page === "map" && ui.shelf;
   const aside = palette || (project && !home && ui.inspectorOpen);

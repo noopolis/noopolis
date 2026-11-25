@@ -1,3 +1,4 @@
+import { AppLink } from "./AppLink.jsx";
 import * as React from "react";
 import { paletteSections } from "../palette.js";
 import { destinations } from "../preset-panel.js";
@@ -129,9 +130,9 @@ export function Palette({ data, project, ui }) {
               ))}
           </select>
         </label>
-        <a href={pageUrl("marketplace")}>
+        <AppLink href={pageUrl("marketplace")}>
           Browse Marketplace <Icon name="arrow" />
-        </a>
+        </AppLink>
       </footer>
     </aside>
   );

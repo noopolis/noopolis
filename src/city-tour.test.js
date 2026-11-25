@@ -59,7 +59,7 @@ async function openTown(t, { phone = false, place, rotation } = {}) {
     { key: STORAGE, workspace: { ...emptyWorkspace(), active: s.id, societies: [s] }, phone, rotation },
   );
 
-  const url = new URL("../index.html", import.meta.url);
+  const url = new URL("../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas");
   if (place) url.searchParams.set("place", place);
   url.hash = "city";

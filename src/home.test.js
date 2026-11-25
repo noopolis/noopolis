@@ -54,7 +54,7 @@ test("welcome links preserve the editor and saved projects are searchable with t
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(6000);
-  const home = new URL("../index.html", import.meta.url).href;
+  const home = new URL("../dist/offline.html", import.meta.url).href;
   await page.goto(home);
   for (const [name, url] of [["Spawnfile", "https://spawnfile.com/"], ["Simfile", "https://simfile.org/"]]) {
     await page.context().route(url, (route) => route.fulfill({ body: name, contentType: "text/plain" }));
