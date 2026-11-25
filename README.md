@@ -64,9 +64,10 @@ Follow Spool-8’s bulletin to Dial-6 through a public room or a private network
 ## Share a library
 
 Open **Library** to browse the Noopolis examples, your saved definitions, or
-a library someone shared. Choose **Import library** and paste the URL of the
-author’s JSON index. Select a project to add entries to its canvas, or create
-a new project from an entry. Imported items also appear in the node palette.
+a library someone shared. The sidebar lists the object types in each source.
+Choose **Import library** there and paste the URL of the author’s JSON index.
+Select a project to add entries to its canvas, or create a new project from an
+entry. Imported items also appear in the node palette.
 
 The index names each entry and provides its definition inline or by URL.
 Relative links resolve against the index's final address, including redirects.

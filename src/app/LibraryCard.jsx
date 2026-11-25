@@ -65,7 +65,7 @@ function TemplateCard({ item, personal, project }) {
       <Preview item={item} root={root} />
       <div className="preset-info">
         <div className="preset-name">
-          <h3>{item.name}</h3>
+          <h2>{item.name}</h2>
           {personal && (
             <Action
               action="remove-template"
@@ -126,7 +126,7 @@ function SharedCard({ item, project, personal }) {
         <span>{label}</span>
       </div>
       <div className="preset-info">
-        <div className="preset-name"><h3>{item.name}</h3>
+        <div className="preset-name"><h2>{item.name}</h2>
           {actor && personal && <Action action="remove-agent" id={item.id} label={"Remove " + item.name + " from my library"} icon="x" only />}
         </div>
         {item.description && <p>{item.description}</p>}
@@ -158,7 +158,7 @@ export function LibraryCard({ item, tab, project, personal }) {
           <span>{assetKinds[item.kind]}</span>
         </div>
         <div className="preset-info">
-          <h3>{item.name}</h3>
+          <h2>{item.name}</h2>
           <p>{item.description}</p>
           <div className="asset-actions">
             {project && (
@@ -182,9 +182,9 @@ export function LibraryCard({ item, tab, project, personal }) {
   return (
     <article className="preset-card">
       <div className="preset-info">
-        <h3>
+        <h2>
           {skin && <Icon name={item.icon} />} {item.name}
-        </h3>
+        </h2>
         <p>{item.description}</p>
         {project && (
           <Action
