@@ -100,7 +100,7 @@ export function catalog(data) {
   return [...entries.values()];
 }
 export function assetConnections(data, asset, chain = []) {
-  if (!asset || chain.includes(asset.id)) throw Error("Choose an existing library item without circular references.");
+  if (!asset || chain.includes(asset.id)) throw Error("Choose an existing Marketplace item without circular references.");
   if (asset.connections) return mergeConnections(asset.connections);
   if (asset.kind === "server") return [connection(asset.server)];
   const items = catalog(data);

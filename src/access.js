@@ -53,7 +53,7 @@ export function mergeConnections(inputs) {
         throw Error(
           "Two different connections use the name " +
             server.name +
-            ". Give each endpoint a distinct server name in Library.",
+            ". Give each endpoint a distinct server name in Marketplace.",
         );
       if (!tools || !before) delete prior.tools;
       else prior.tools = [...new Set([...before, ...tools])];

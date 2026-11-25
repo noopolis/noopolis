@@ -84,8 +84,12 @@ test("project export keeps exact Markdown and native runtime wiring", () => {
 test("real page links preserve a static base folder and offline documents share one storage origin", () => {
   assert.equal(
     pageUrl("library", "https://example.test/build/canvas.html?q=1"),
-    "https://example.test/build/library.html",
+    "https://example.test/build/marketplace.html",
   );
+  for (const old of ["library", "marketplace"]) {
+    assert.equal(documentPage(new URL("file:///tmp/index.html?page=" + old)), "marketplace");
+    assert.equal(documentPage(new URL("https://example.test/library.html"), old), "marketplace");
+  }
   assert.equal(pageUrl("people", "file:///tmp/editor/index.html"), "file:///tmp/editor/index.html?page=agents");
   for (const name of ["people", "agents"])
     assert.equal(documentPage(new URL("file:///tmp/editor/index.html?page=" + name)), "agents");

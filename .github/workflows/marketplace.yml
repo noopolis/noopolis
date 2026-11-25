@@ -1,0 +1,23 @@
+name: Build static Marketplace
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  static-builder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npx playwright-core install --with-deps chrome
+      - name: Open a contributed organization in headless Chrome
+        run: node --test scripts/marketplace-browser.test.js
+        env:
+          NOOPOLIS_PLAYWRIGHT: playwright-core

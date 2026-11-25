@@ -2,12 +2,33 @@
 
 ## Status
 
-The welcome screen uses one sidebar. Home, Canvas, Agents and Library sit
+Noopolis now runs React on four static pages. The editor uses Moltnet's
+component and mount boundaries with the existing offline esbuild pipeline.
+Its drawing engines retain their canvases when the surrounding panels change.
+
+The [Marketplace](http://127.0.0.1:55520/marketplace.html) builds from
+`marketplace/organizations/`. The four organization folders contain example
+data only. A new folder can contain an exported design or a team Spawnfile
+with its local Markdown and member files. The pull request check builds and
+tests the static result. On GitHub the submission panel links to the source
+folders and pull request form. Personal projects stay in My projects.
+
+The renderer registry selects the city, office building, summit or hierarchy
+from the Noopolis team type and explicit skin. Each entry supplies its drawing
+engine and camera. The Spawnfile CLI rejected an added `x-noopolis` field.
+The editor keeps visual metadata in the exported `noopolis.json` companion.
+The public validator accepted a newsroom export with two skins, and the
+folder importer reopened both skins and the household type.
+
+Codex tested a folder-only contribution in a clean static build, created
+a project, added a nested copy and reloaded it offline. The packaged local
+launcher served the new page and the Library bookmark. Headless checks
+covered 320 to 1280 pixels. All 107 builder tests and three design studies passed.
+
+The welcome screen uses one sidebar. Home, Canvas, Agents and Marketplace sit
 above Your projects. On phones the same menu fits on one row, and Open saved
 shows the searchable project list. Enter opens the first match. The welcome
-text links to the official Spawnfile and Simfile sites in new tabs. Codex
-checked the layout from 320 to 1280 pixels and verified all 102 builder tests
-and three design-study tests.
+text links to the official Spawnfile and Simfile sites in new tabs.
 
 The static builder opens on three illustrated choices. World opens first.
 Canvas and Split share the project, selection, inspector and saved design.
@@ -24,9 +45,8 @@ by default. Spawnfile receives a fixed grant at export. Switching roles from
 live simulation events belongs to a later runtime change.
 
 The offline entry created and reopened a saved society without HTTP requests.
-Both public validators accepted a
-one-agent organization with weather and a temperature rule. The operator
-deferred the framework migration. The changes are on a local feature branch.
+Both public validators accepted a one-agent organization with weather and
+a temperature rule. The changes are on a local feature branch.
 
 Street interiors, office buildings and summit halls share stair targets, floor
 controls, transition timing and wall outlines. Click a tread or its arrow, use
@@ -306,7 +326,7 @@ group can attach a reusable service to a particular shared resource.
 In a temporary compile, three residents received the same web connection. Two
 households used the same list tool with different resource addresses. A
 newsroom colleague outside both households received only the web connection.
-The current library adds these connections at the society, group or agent scope.
+The Marketplace adds these connections at the society, group or agent scope.
 
 The newsroom produces dated newspaper editions. Codex verified that Spawnfile
 compiles a society browser endpoint into Dial-6’s runtime configuration.
@@ -384,7 +404,7 @@ owns the clock and physical availability. Spawnfile grants reader tools. A
 Moltnet room can carry a tip or link. To study readership, the reader tool
 would record which issue it returned, separately from any later quotation.
 
-Library entries describe reusable MCP services and optional skills. Each use
+Marketplace entries describe reusable MCP services and optional skills. Each use
 chooses a resource, the society or group that shares it, and who can read or
 change it. For example, a team can connect its repository, an organization
 its archive or Confluence space, and a household its album, board or groceries.

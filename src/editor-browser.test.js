@@ -58,7 +58,7 @@ test("two views share selection and exports while keeping separate cameras on de
   await button("Settings").click();
   assert.equal(await page.locator("#inspector").getAttribute("data-entity"), project.id);
   await button("Tools").click();
-  await button("Connect from library").click();
+  await button("Connect from Marketplace").click();
   await page.locator('.palette-entry[data-id="reader-kit"]').click();
   await page.locator(".access-row").filter({ hasText: "Reader tools" }).waitFor();
   await button("Simulation").click();

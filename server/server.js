@@ -14,6 +14,7 @@ const assets = new Map([
   ["/canvas.html", "text/html"],
   ["/agents.html", "text/html"],
   ["/people.html", "text/html"],
+  ["/marketplace.html", "text/html"],
   ["/library.html", "text/html"],
   ["/app.css", "text/css"],
   ["/app.js", "text/javascript"],

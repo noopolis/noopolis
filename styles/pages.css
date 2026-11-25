@@ -17,28 +17,28 @@ a.button,
 [hidden] {
   display: none !important;
 }
-.library-page {
+.marketplace-page {
   height: 100%;
   overflow: auto;
   padding: clamp(18px, 3vw, 44px);
 }
-.library-head {
+.marketplace-head {
   border-bottom: 1px solid var(--line);
   padding-bottom: 20px;
 }
-.library-head > div,
+.marketplace-head > div,
 .collection-content > header,
 .asset-actions {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.library-head > div > .icon {
+.marketplace-head > div > .icon {
   color: var(--coral);
   width: 24px;
   height: 24px;
 }
-.library-head h1 {
+.marketplace-head h1 {
   font-size: 34px;
   letter-spacing: -0.06em;
 }
@@ -87,7 +87,7 @@ a.button,
 .collection-tabs button:last-child {
   margin-top: 10px;
 }
-.library-target {
+.marketplace-target {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -95,7 +95,7 @@ a.button,
   font-size: 12px;
   margin-bottom: 16px;
 }
-.library-target select {
+.marketplace-target select {
   border-radius: 5px;
   background: #26262d;
   border: 1px solid var(--line);
@@ -104,11 +104,11 @@ a.button,
   min-width: 0;
   max-width: 100%;
 }
-.library-page h2 {
+.marketplace-page h2 {
   font-size: 24px;
   letter-spacing: -0.05em;
 }
-.library-page p {
+.marketplace-page p {
   color: var(--muted);
 }
 .collection-grid {
@@ -203,7 +203,7 @@ a.button,
   }
 }
 @media (max-width: 440px) {
-  .library-page {
+  .marketplace-page {
     padding: 15px;
   }
   .collection-content > header {
@@ -233,3 +233,21 @@ a.button,
   color: var(--muted);
   line-height: 1.5;
 }
+
+.marketplace-head { position: relative; }
+.marketplace-head > p { margin: 5px 0 12px; }
+.market-submit { color: var(--muted); font-size: 13px; max-width: 65ch; }
+.market-submit summary { width: fit-content; cursor: pointer; color: var(--lime); }
+.market-submit p { margin-top: 7px; line-height: 1.5; overflow-wrap: anywhere; }
+.market-search { max-width: 32rem; margin-bottom: 14px; }
+.diagram-slot { display: contents; }
+
+.market-category-select { display: none; }
+@media (max-width: 600px) {
+  .marketplace-page .collection-tabs { display: none; }
+  .market-category-select { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; font-size: 13px; color: var(--muted); }
+  .market-category-select select { flex: 1; min-width: 0; padding: 8px; border-radius: 5px; border: 1px solid var(--line); color: var(--ink); background: var(--panel); }
+}
+
+.contribution-links { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.contribution-links a { text-decoration: underline; text-underline-offset: 3px; }

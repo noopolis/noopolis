@@ -38,7 +38,7 @@ SOUL.md sets the voice. Teams and societies have an editable TEAM.md.
 **Tools** shows each installation and which group supplied it. In an agent
 profile, **Group tools for export** selects the memberships used to build
 its Spawnfile. **Simulation** in project settings edits the clock, variables,
-generators and rules. Add **Local weather** there or in the component library.
+generators and rules. Add **Local weather** there or in the Marketplace.
 
 OpenClaw, PicoClaw and Daimon compile with the included Spawnfile adapters.
 Hermes Agent, OpenCode and OpenFang need additional adapters. OpenClaw and
@@ -49,9 +49,35 @@ the private bank and does not emit the requested dream timer.
 
 Follow Spool-8’s bulletin to Dial-6 through a public room or a private network copy. A bus-stop board uses a Simfile sense grant. The private copy needs a receiving Moltnet server at v0.1.20 or later. Download and open the example folder to edit the cast and inspect its source rooms. [Open the local distribution example](index.html?example=bulletin).
 
+## Contribute an organization
+
+The Marketplace builds from `marketplace/organizations/`. Each subfolder holds one
+organization. A pull request can add just that folder. The directory name is its
+stable listing ID. Use lowercase words separated by hyphens.
+
+Include the `noopolis.json` from an exported organization, or a root team
+`Spawnfile` with its referenced local projects and Markdown documents.
+The build reads these as data and checks that the organization can export.
+Names, descriptions, roles and diagram previews come from the project itself.
+
+From a checkout with Node.js 22 or later:
+
+```sh
+npm ci
+npm run build
+npm test
+```
+
+Open `dist/index.html`, choose **Marketplace**, then **Organizations**.
+**Create organization** opens an independent local copy. With a project open,
+**Add to canvas** nests a copy inside the selected group. Open a pull request
+with the example folder. The PR check builds the static catalog. The next site
+build includes accepted examples. Builds on GitHub also link contributors to
+the source folders and the pull request form.
+
 ## Presets
 
-Choose **Add node**, press **N**, or use the plus on a group to open the searchable library. Click a result, press Enter in the search box, or drag an item onto the canvas. Drop a group inside another group to nest it. **Manage library** opens the component collections.
+Choose **Add node**, press **N**, or use the plus on a group to open the searchable component palette. Click a result, press Enter in the search box, or drag an item onto the canvas. Drop a group inside another group to nest it. **Browse Marketplace** opens the full catalog.
 Each copy has editable people, leadership and relationships.
 
 Choose **Use a preset**, then **Canal Ward**, for a fictional town with 200
@@ -98,7 +124,7 @@ Standalone organizations and teams appear under **My projects** in the palette o
 Create MCP servers, select their tools into toolsets, and group toolsets into
 bundles. The starter endpoints describe services you supply. Drop an item on
 a person, group or empty canvas. The **Tools** tab shows inherited connections
-and lets each agent enable individual tools. Reconnect a library item to
+and lets each agent enable individual tools. Reconnect a Marketplace item to
 apply a newer configuration to an existing placement.
 
 ## Folder launcher
@@ -122,6 +148,16 @@ Opening the self-contained index file directly uses full-document links in
 that file so the browser can share its local storage between views.
 
 ## Development
+
+React owns the menus, page routes, palette, inspector and editor surface in
+`src/app/`. The existing esbuild pipeline bundles React for ordinary static
+pages and a self-contained offline entry. The canvas engines own their drawing
+and are mounted and disposed by the React editor surface.
+
+`src/renderers/` registers the skin name, team-type matching rule, camera and
+drawing engine together. Office buildings and summits share an engine.
+An explicit skin takes priority. Team types and skins are editor metadata in the
+exported `noopolis.json` companion, alongside ordinary Spawnfiles.
 
 ```sh
 cd /Users/apresmoi/Documents/noopolis-org/noopolis

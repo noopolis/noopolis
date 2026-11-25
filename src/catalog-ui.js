@@ -2,7 +2,7 @@ import { assetConnections, assetKinds, catalog, isProfileAsset, saveAsset } from
 import { availableConnections, attachAsset, scopes } from "./access.js";
 import { field, modal, select } from "./forms.js";
 import { btn, kicker } from "./elements.js";
-import { esc as e, icon } from "./visuals.js";
+import { esc as e } from "./visuals.js";
 import { entities, entity, uid } from "./model.js";
 
 const checked = (value) => (value ? " checked" : "");
@@ -12,13 +12,6 @@ const rows = (text) =>
     .map((s) => s.trim())
     .filter(Boolean);
 const choices = (items) => items.map((n) => [n.id, n.name]);
-export function assetCard(a, canAssign = true) {
-  const sym = isProfileAsset(a) ? (a.kind === "memory" ? "memory" : "person") : a.kind === "server" ? "code" : "layers";
-  return `<article class="preset-card asset-card" draggable="true" data-asset="${e(a.id)}">
-    <div class="asset-mark">${icon(sym)}<span>${e(assetKinds[a.kind])}</span></div>
-    <div class="preset-info"><h3>${e(a.name)}</h3><p>${e(a.description || "")}</p>
-    <div class="asset-actions">${canAssign ? btn("assign-asset", "Add to…", "plus", "button preset-add", a.id) : ""}${btn("configure-asset", "Edit " + a.name, "settings", "", a.id, true)}</div></div></article>`;
-}
 export function editAsset(data, entry, kind, done) {
   const title = assetKinds[kind];
   const basics =
@@ -69,7 +62,7 @@ export function editAsset(data, entry, kind, done) {
     basics +
       (!isProfileAsset({ kind }) ? field("Usage notes (Markdown)", "notes", entry?.notes, { area: true }) : "") +
       (legacy ? "<p>This saved bundle keeps its original server list.</p>" : body),
-    "Save to library",
+    "Save to my items",
     (f) => {
       const a = {
         ...entry,
@@ -138,7 +131,7 @@ export function toolsPanel(s, n) {
     : n.teamIds ? "Personal and society tools apply across memberships." : "Members of this group and its subgroups inherit these tools.";
   return `<section>${kicker("Tool access")}<p>${hint}</p>${context}
     ${own.map((a) => row(a, n)).join("")}${inherited.map((g) => g.toolsets.map((a) => row(a, g)).join("")).join("")}
-    ${!own.length && !inherited.length && !available.length ? "<p>No tools connected yet.</p>" : ""}${btn("choose-asset", "Connect from library", "plus", "button outline", n.id)}</section>
+    ${!own.length && !inherited.length && !available.length ? "<p>No tools connected yet.</p>" : ""}${btn("choose-asset", "Connect from Marketplace", "plus", "button outline", n.id)}</section>
     ${n.teamIds ? available.map((c) => `<fieldset class="tool-list"><legend>${e(c.name)}</legend>${(c.tools || ["*"]).map((t) => `<label class="choice"><input type="checkbox" data-access="${e(c.name)}" value="${e(t)}" ${checked(enabled(c.name, t))}>${e(t === "*" ? "All server tools" : t)}</label>`).join("")}</fieldset>`).join("") : ""}`;
 }
 export function changeAccess(s, n, server, key, enabled) {
@@ -173,7 +166,7 @@ export function catalogAction(name, id, { data, s, ui, persist, render, toast },
   if (name === "configure-asset" || name === "create-asset")
     return editAsset(data, a, a?.kind || id, () => {
       persist(false);
-      toast("Saved to your library.");
+      toast("Saved to your local Marketplace items.");
     });
   if (name === "detach-asset") {
     const n = entity(s, ui.selected);
@@ -184,7 +177,7 @@ export function catalogAction(name, id, { data, s, ui, persist, render, toast },
     const assets = all.filter((a) => !isProfileAsset(a));
     return modal(
       "Connect to " + entity(s, id).name,
-      select("Library item", "item", choices(assets), ""),
+      select("Marketplace item", "item", choices(assets), ""),
       "Connect",
       (f) =>
         apply(
