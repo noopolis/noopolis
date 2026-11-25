@@ -21,7 +21,7 @@
   height: 60px;
   gap: 6px;
   padding: 0 16px;
-  font-size: 12px;
+  font-size: var(--text-label);
   color: var(--hue);
 }
 .group-summary span {
@@ -95,7 +95,7 @@
 }
 .group-title small {
   color: var(--hue);
-  font: 10px var(--mono);
+  font: var(--text-label) var(--mono);
   opacity: 0.82;
 }
 .group-count {
@@ -103,7 +103,7 @@
   align-items: center;
   gap: 4px;
   color: var(--hue);
-  font: 11px var(--mono);
+  font: var(--text-label) var(--mono);
 }
 .group-count .icon {
   width: 13px;
@@ -152,7 +152,7 @@
   bottom: 15px;
   z-index: 2;
   color: var(--hue);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 .actor {
   z-index: 4;
@@ -207,7 +207,7 @@
   letter-spacing: -0.02em;
 }
 .actor-select > small {
-  font-size: 11px;
+  font-size: var(--text-label);
   line-height: 1.25;
   margin: 3px 2px 0;
   color: #b4b1be;
@@ -242,7 +242,7 @@
   border: 1px solid #708b58;
   border-radius: 5px;
   font-style: normal;
-  font-size: 10px;
+  font-size: var(--text-label);
   line-height: 15px;
   text-align: center;
   width: 16px;
@@ -272,11 +272,11 @@
   text-overflow: ellipsis;
 }
 .shared-node b {
-  font-size: 11px;
+  font-size: var(--text-label);
   font-weight: 650;
 }
 .shared-node small {
-  font-size: 9px;
+  font-size: var(--text-label);
   color: #aec6b9;
   margin-top: 2px;
 }
@@ -293,7 +293,7 @@
   border: 1px solid var(--group-border);
   border-radius: 5px;
   padding: 3px 6px;
-  font-size: 11px;
+  font-size: var(--text-label);
 }
 .subgroup-link .icon {
   width: 13px;

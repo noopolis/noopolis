@@ -35,7 +35,7 @@
   padding: 5px 9px;
   border-radius: 6px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-label);
   font-weight: 600;
 }
 .workspace-link .icon { width: 16px; height: 16px; }
@@ -66,6 +66,6 @@
 }
 @media (max-width: 420px) {
   .workspace-links { gap: 1px; padding-inline: 4px; }
-  .workspace-link { gap: 4px; padding-inline: 2px; font-size: 12px; }
+  .workspace-link { gap: 4px; padding-inline: 2px; font-size: var(--text-label); }
   .workspace-link .icon { width: 14px; height: 14px; flex: none; }
 }

@@ -45,7 +45,7 @@
 .no-projects,
 .form-hint {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-label);
   line-height: 1.5;
 }
 .no-projects {
@@ -62,7 +62,7 @@
   color: var(--muted);
   border-radius: 6px;
   padding: 8px;
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 .sidebar-action:hover,
 .recent-project:hover {
@@ -130,7 +130,7 @@
   padding: 7px 12px;
   gap: 7px;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: var(--text-label);
   font-weight: 610;
   white-space: nowrap;
 }
@@ -215,7 +215,7 @@
 .project-name {
   display: grid;
   gap: 7px;
-  font-size: 13px;
+  font-size: var(--text-label);
   font-weight: 600;
 }
 .create-actions,
@@ -234,7 +234,7 @@
   border: 1px solid var(--line);
   border-radius: 6px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 .starter-tabs [aria-pressed="true"] {
   color: var(--lime);
@@ -268,10 +268,10 @@
   overflow-wrap: anywhere;
 }
 .starter-option strong {
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 .starter-option small {
-  font-size: 12px;
+  font-size: var(--text-label);
   margin-top: 2px;
   color: var(--muted);
 }
@@ -301,7 +301,7 @@
   background: transparent;
 }
 .recent-project small {
-  font-size: 11px;
+  font-size: var(--text-label);
 }
 @media (max-width: 540px) {
   .welcome-tools {
@@ -321,5 +321,5 @@
   }
 }
 
-#blank-project > .field { display:grid; gap:5px; margin-top:12px; color:var(--muted); font-size:12px; }
+#blank-project > .field { display:grid; gap:5px; margin-top:12px; color:var(--muted); font-size:var(--text-label); }
 #blank-project [name=sceneRenderer] { width:100%; height:36px; padding:0 10px; border:1px solid #45484e; border-radius:6px; background:#25262a; color:#f1f1e9; font:inherit; color-scheme:dark; }

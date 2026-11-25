@@ -39,7 +39,7 @@
 .start-copy { display: grid; gap: 6px; align-content: start; padding: 14px 15px 17px; }
 .start-copy strong { display: flex; justify-content: space-between; align-items: center; gap: 5px; font-size: clamp(15px, 1.7cqi, 19px); }
 .start-copy strong .icon { color: var(--accent); width: 14px; height: 14px; }
-.start-copy small { color: #b8bcb7; font-size: 12px; line-height: 1.45; font-weight: 430; }
+.start-copy small { color: #b8bcb7; font-size: var(--text-label); line-height: 1.45; font-weight: 430; }
 .welcome-tools .start-card:hover, .welcome-tools .start-card:focus-visible { border-color: var(--accent); background: #2b2e30; }
 .welcome-secondary .welcome-action { color: #d4d8cb; background: #282a2c; border: 1px solid #45494a; }
 @container (max-width: 570px) {

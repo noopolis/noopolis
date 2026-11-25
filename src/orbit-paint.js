@@ -53,6 +53,10 @@ export function paintOrbit(canvas, u, scene, layout, elements, hovered) {
   }
   ctx.setLineDash([]);
   const visible = [];
+  const caption = elements.values().next().value?.lastElementChild;
+  const type = getComputedStyle(caption || canvas);
+  const font = type.fontSize + " " + type.fontFamily;
+  const lineHeight = parseFloat(type.lineHeight) || parseFloat(type.fontSize) * 1.1;
   for (const n of sorted) {
     const el = elements.get(n.id);
     const owner = n.id === scene.owner.id,
@@ -83,16 +87,16 @@ export function paintOrbit(canvas, u, scene, layout, elements, hovered) {
     el.style.height = body.h + "px";
     el.style.zIndex = String(500 + Math.round(n.z));
     el.classList.toggle("is-active", active(n.id));
-    ctx.font = (person ? "550 12px" : "650 13px") + " 'DM Sans', sans-serif";
+    ctx.font = (person ? "550 " : "650 ") + font;
     const titleWidth = ctx.measureText(n.node.name).width + 12;
-    ctx.font = "11px 'DM Sans', sans-serif";
+    ctx.font = font;
     const detailsWidth = person ? 0 : ctx.measureText(el.lastElementChild.lastElementChild.textContent).width + 12;
     Object.assign(n, {
       body,
       owner,
       active: active(n.id),
       labelWidth: Math.min(w - 4, 158, Math.ceil(Math.max(titleWidth, detailsWidth))),
-      labelHeight: person ? 22 : 35,
+      labelHeight: Math.ceil(person ? lineHeight + 5 : 2 * lineHeight + 5),
     });
     visible.push(n);
   }

@@ -19,7 +19,7 @@
   align-items: center;
   gap: 7px;
   color: var(--lime);
-  font: 11px var(--mono);
+  font: var(--text-label) var(--mono);
 }
 .trip-times i {
   width: 26px;
@@ -35,7 +35,7 @@
 }
 .trip-row small,
 .trip-media {
-  font-size: 11px;
+  font-size: var(--text-label);
   color: var(--muted);
 }
 .trip-media {

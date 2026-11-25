@@ -2,6 +2,20 @@
 
 ## Status
 
+The Library work covers larger type and cards, opening definitions without a
+project, and creating or editing standalone agents in My library. Codex
+measured 9px preview names and 12px descriptions on the original Library.
+At 1440px wide it packed four 266px cards into a row. The operator also asked
+how servers, toolsets, bundles and personality presets fit together and
+suggested a sidebar organized by which parts of a society can use each item.
+The editor now uses a 14px default minimum for visible labels, relative to the
+reader's browser font setting. Headless measurements covered Projects, Library,
+the bulletin, agent lists and Canvas. World labels use the same size when
+computing how much space their captions need. The 12 city, building and skin
+checks passed. WCAG 2.2 AA specifies [200% text resizing](https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html),
+[reflow at 320 CSS pixels](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
+and [contrast thresholds](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html).
+
 The operator approved the gabled skyline from the [logo study](studies/logo.html).
 Its green roofline forms the joined lowercase np. The builder header, newsroom
 bulletin and browser tab share this mark. The study keeps the earlier skyline
