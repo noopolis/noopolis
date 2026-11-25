@@ -18,12 +18,16 @@
   --base: #19191e;
   --lime: #c2eb96;
   --coral: #ff927f;
-  font: 14px/1.4 var(--sans);
+  --text-label: 0.875rem;
+  font: 100%/1.45 var(--sans);
   color: var(--ink);
   background: var(--base);
 }
 * {
   box-sizing: border-box;
+}
+:where(small) {
+  font-size: var(--text-label);
 }
 body {
   margin: 0;
@@ -90,7 +94,7 @@ strong {
   padding: 7px 12px;
   border-radius: 7px;
   font-weight: 640;
-  font-size: 13px;
+  font-size: var(--text-label);
   white-space: nowrap;
 }
 .button.outline,
@@ -121,7 +125,7 @@ strong {
 }
 .kicker {
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--text-label);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   font-weight: 720;

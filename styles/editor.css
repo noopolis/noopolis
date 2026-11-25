@@ -4,7 +4,7 @@
 .topbar .brand b { font-size: 17px; }
 .project-nameplate {
   min-width: 0; max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  border-left: 1px solid var(--line); padding-left: 14px; color: #d2d3ca; font-size: 13px; font-weight: 600;
+  border-left: 1px solid var(--line); padding-left: 14px; color: #d2d3ca; font-size: var(--text-label); font-weight: 600;
 }
 .topbar .view-picker { margin-inline: auto; flex: none; }
 .topbar .view-picker button { min-height: 25px; }
@@ -29,8 +29,8 @@
 .editor-deck .canvas-heading, .editor-deck .map-title p {
   display: block; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.editor-deck .canvas-heading { font-size: 12px; font-weight: 620; letter-spacing: 0; }
-.editor-deck .map-title p { color: #aaaea9; font-size: 11px; }
+.editor-deck .canvas-heading { font-size: var(--text-label); font-weight: 620; letter-spacing: 0; }
+.editor-deck .map-title p { color: #aaaea9; font-size: var(--text-label); }
 .editor-deck .title-line { flex-shrink: 0; max-width: 62%; }
 .editor-deck .title-line > button { min-height: 21px; max-width: 50%; overflow: hidden; }
 .editor-deck .cast-strip { min-height: 43px; padding: 3px 12px; gap: 10px; }

@@ -54,12 +54,12 @@
 }
 .edition-bot > span:not(.avatar) {
   color: #d3d1d5;
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 .edition-bot small {
   color: var(--faint);
   margin-top: 3px;
-  font-size: 11px;
+  font-size: var(--text-label);
 }
 .edition-reader .edition-portrait {
   background: radial-gradient(ellipse at 48% 62%, #454358, #2b2b36 76%);
@@ -98,7 +98,7 @@
     justify-content: space-between;
   }
   .edition-tabs button {
-    font-size: 12px;
+    font-size: var(--text-label);
     gap: 4px;
   }
   .edition-reading {
@@ -108,7 +108,7 @@
     padding-left: 10px;
   }
   .edition-step b {
-    font-size: 12px;
+    font-size: var(--text-label);
   }
   .edition-context dl {
     gap: 10px;

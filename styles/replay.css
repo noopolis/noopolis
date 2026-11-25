@@ -27,7 +27,7 @@ dialog:has(.replay-panel) {
 .replay-panel small,
 .replay-bottom span,
 .replay-splits span {
-  font-size: 12px;
+  font-size: var(--text-label);
   color: var(--muted);
 }
 .replay-header small {
@@ -67,7 +67,7 @@ dialog:has(.replay-panel) {
   border: 1px solid #45454e;
   border-radius: 6px;
   padding: 5px 8px;
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 .replay-days button[aria-pressed="true"],
 .replay-checks label:has(:checked) {
@@ -110,7 +110,7 @@ dialog:has(.replay-panel) {
   color: var(--lime);
   text-decoration: underline;
   text-underline-offset: 3px;
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 .replay-dispatch footer,
 .replay-bottom {
@@ -128,7 +128,7 @@ dialog:has(.replay-panel) {
 .replay-leader {
   display: grid;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--text-label);
   font-weight: 600;
 }
 .replay-leader select,

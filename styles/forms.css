@@ -51,7 +51,7 @@ dialog form {
 .field > span,
 fieldset legend,
 summary {
-  font-size: 12px;
+  font-size: var(--text-label);
   font-weight: 620;
   color: #dcd9e1;
 }
@@ -84,14 +84,14 @@ summary {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--text-label);
   background: #34343d;
   padding: 3px 6px;
   border-radius: 4px;
 }
 .name-suggestion {
   color: var(--lime);
-  font-size: 12px;
+  font-size: var(--text-label);
   margin: -5px 0 12px;
   padding: 2px 0;
 }
@@ -101,7 +101,7 @@ summary {
   gap: 10px;
   margin-bottom: 13px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-label);
 }
 .form-robot .avatar {
   width: 48px;
@@ -148,14 +148,14 @@ summary {
 .form-error,
 .form-foot .danger {
   color: #ffaf9f;
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 .danger {
   margin-right: auto;
 }
 .form-note,
 .form-body > p {
-  font-size: 13px;
+  font-size: var(--text-label);
   color: var(--muted);
   line-height: 1.45;
   margin: 0 0 12px;
@@ -176,7 +176,7 @@ summary {
   border-radius: 7px;
   box-shadow: 0 5px 28px #0005;
   padding: 8px 13px;
-  font-size: 13px;
+  font-size: var(--text-label);
   max-width: min(520px, 92vw);
   transition:
     opacity 0.12s,

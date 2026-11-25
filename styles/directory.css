@@ -66,10 +66,10 @@
 }
 .directory-card > span:not(.avatar),
 .directory-card small {
-  font-size: 12px;
+  font-size: var(--text-label);
   color: var(--muted);
 }
 .directory-card small {
-  font-size: 10px;
+  font-size: var(--text-label);
   color: var(--faint);
 }
