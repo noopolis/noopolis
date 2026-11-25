@@ -1,4 +1,5 @@
 import { count, btn } from "./elements.js";
+import { workspaceNav } from "./workspace-nav.js";
 import { projectKinds, kindOfProject, projectTemplates, templateType } from "./projects.js";
 import { folderDismissed } from "./io.js";
 import { societyPreview } from "./society-preview.js";
@@ -46,18 +47,20 @@ function option(action, id, sym, title, detail, extra = "", illustration = "") {
 
 function projectsSidebar(data, u) {
   const browsing = u.start === "saved";
-  const query = browsing ? u.savedQuery || "" : "";
+  const query = u.savedQuery || "";
   const projects = [...data.societies].reverse();
   const active = projects.find((p) => p.id === data.active);
   if (active) {
     projects.splice(projects.indexOf(active), 1);
     projects.unshift(active);
   }
-  return `<aside id="project-sidebar" class="welcome-dock ${browsing ? "is-browsing" : ""}" aria-labelledby="projects-title">
+  return `<aside id="project-sidebar" class="welcome-dock ${browsing ? "is-browsing" : ""}" aria-label="Workspace sidebar">
+    ${workspaceNav(u, projects.length > 0)}
+    <section class="saved-projects" id="saved-projects" aria-labelledby="projects-title">
     <header class="projects-head"><h2 id="projects-title">Your projects</h2>
       ${browsing ? btn("starter", "Close saved projects", "x", "", "welcome", true) : ""}</header>
-    ${browsing ? `<label class="project-search">${icon("search")}<input id="saved-search" type="search" aria-label="Search saved projects" placeholder="Search projects" value="${e(query)}" autocomplete="off"></label>` : ""}
-    <div class="recent-list">${projects
+    ${projects.length || browsing ? `<label class="project-search">${icon("search")}<input id="saved-search" type="search" aria-label="Search saved projects" aria-controls="saved-project-list" placeholder="Search projects" value="${e(query)}" autocomplete="off"></label>` : ""}
+    <div class="recent-list" id="saved-project-list">${projects
       .map((p) => {
         const kind = projectKinds[kindOfProject(p)];
         const open = option(
@@ -73,7 +76,7 @@ function projectsSidebar(data, u) {
       .join("")}
     <p class="no-projects" ${projects.length ? "hidden" : ""}>${projects.length ? "No matching projects." : "No saved projects yet."}</p></div>
     <footer class="sidebar-actions">${folderDismissed(u.folder, data) ? btn("reopen-folder", "Reopen folder project", "open", "sidebar-action") : ""}${btn("starter", "New team", "people", "sidebar-action", "team")}${btn("import", "Import project", "open", "sidebar-action")}</footer>
-    </aside>`;
+    </section></aside>`;
 }
 
 function blankForm(kind) {
@@ -129,12 +132,12 @@ export function welcome(data, u) {
   return `${projectsSidebar(data, u)}
     <section class="viewport welcome-canvas" aria-label="Welcome canvas">
     <div id="starter-content" class="welcome-center ${choosing ? "choosing" : ""}">
-    ${choosing ? "" : `<header class="canvas-greeting"><h1>Welcome to Noopolis</h1><p>A visual builder for societies of AI agents. Shape the agents and teams in Spawnfile, and the world they share in Simfile.</p></header>
+    ${choosing ? "" : `<header class="canvas-greeting"><h1>Welcome to Noopolis</h1><p>A visual builder for societies of AI agents. Shape the agents and teams in <a href="https://spawnfile.com/" target="_blank" rel="noopener noreferrer" title="Open Spawnfile in a new tab">Spawnfile</a>, and the world they share in <a href="https://simfile.org/" target="_blank" rel="noopener noreferrer" title="Open Simfile in a new tab">Simfile</a>.</p></header>
     <div class="welcome-tools" role="group" aria-label="Start a project">${cards}</div>
-    <div class="welcome-secondary">${btn("starter", "Open saved", "open", "welcome-action", "saved")}</div>`}
+    <div class="welcome-secondary"><button type="button" class="welcome-action" data-action="starter" data-id="saved" aria-controls="saved-projects">${icon("open")}Open saved</button></div>`}
     ${choosing ? `<section class="starter-card ${type ? "" : "preset-chooser"}" aria-labelledby="starter-title"><header><h1 id="starter-title" tabindex="-1">${type ? "New " + type : "Choose a preset"}</h1>${btn("starter", "Close chooser", "x", "", "welcome", true)}</header>
       ${type ? blankForm(type) : starters(data, u.starterType)}</section>` : ""}</div>
-    </section>${u.start === "saved" ? '<button class="sidebar-shade" type="button" data-action="starter" data-id="welcome" aria-label="Return to welcome canvas"></button>' : ""}`;
+    </section>`;
 }
 
 export function showStarter(id, ui, render, app) {
@@ -174,7 +177,13 @@ export function bindWelcome(app, ui, launch) {
     launch(input.value.trim() || input.placeholder, event.target.dataset.kind, event.target.elements.sceneRenderer.value);
   });
   app.addEventListener("keydown", (event) => {
-    if (event.target.id === "saved-search" && event.key === "Enter") {
+    if (event.target.id !== "saved-search") return;
+    if (event.key === "Escape" && event.target.value) {
+      event.preventDefault();
+      event.stopPropagation();
+      event.target.value = ui.savedQuery = "";
+      filterProjects(app, "");
+    } else if (event.key === "Enter") {
       event.preventDefault();
       app.querySelector(".project-row:not([hidden]) .recent-project")?.click();
     }

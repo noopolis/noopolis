@@ -1,21 +1,3 @@
-.welcome-workbench {
-  display: grid;
-  grid-template-columns: clamp(210px, 20vw, 275px) minmax(0, 1fr);
-  position: relative;
-  isolation: isolate;
-}
-.workspace-name {
-  color: var(--muted);
-  font-size: 13px;
-}
-.welcome-dock {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding: 19px 12px 12px;
-  border-right: 1px solid var(--line);
-  background: var(--panel);
-}
 .projects-head,
 .starter-card > header {
   display: flex;
@@ -87,9 +69,6 @@
   background: #2c2c33;
   color: var(--ink);
 }
-.sidebar-shade {
-  display: none;
-}
 .project-search {
   display: flex;
   align-items: center;
@@ -99,6 +78,10 @@
   border: 1px solid #59624d;
   border-radius: 6px;
   background: var(--base);
+}
+.project-search:focus-within {
+  border-color: var(--lime);
+  box-shadow: 0 0 0 1px var(--lime);
 }
 .project-search .icon {
   color: var(--muted);
@@ -117,6 +100,7 @@
 .project-search input {
   border: 0;
   background: none;
+  outline: none;
 }
 .welcome-canvas {
   position: relative;
@@ -318,29 +302,6 @@
 }
 .recent-project small {
   font-size: 11px;
-}
-@media (max-width: 760px) {
-  .welcome-workbench {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .welcome-dock {
-    display: none;
-  }
-  .welcome-dock.is-browsing {
-    display: flex;
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: min(295px, 84%);
-    z-index: 3;
-    box-shadow: 6px 0 28px #0005;
-  }
-  .sidebar-shade {
-    display: block;
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    background: #0005;
-  }
 }
 @media (max-width: 540px) {
   .welcome-tools {

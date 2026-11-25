@@ -2,6 +2,13 @@
 
 ## Status
 
+The welcome screen uses one sidebar. Home, Canvas, Agents and Library sit
+above Your projects. On phones the same menu fits on one row, and Open saved
+shows the searchable project list. Enter opens the first match. The welcome
+text links to the official Spawnfile and Simfile sites in new tabs. Codex
+checked the layout from 320 to 1280 pixels and verified all 102 builder tests
+and three design-study tests.
+
 The static builder opens on three illustrated choices. World opens first.
 Canvas and Split share the project, selection, inspector and saved design.
 Each view retains its own camera, and the layout stacks on phones. Open and
@@ -16,9 +23,8 @@ tools and its selected membership branch. Existing designs keep all memberships
 by default. Spawnfile receives a fixed grant at export. Switching roles from
 live simulation events belongs to a later runtime change.
 
-Codex verified all 101 builder tests and three design-study tests, including
-headless desktop and mobile checks. The offline entry created and reopened a
-saved society without HTTP requests. Both public validators accepted a
+The offline entry created and reopened a saved society without HTTP requests.
+Both public validators accepted a
 one-agent organization with weather and a temperature rule. The operator
 deferred the framework migration. The changes are on a local feature branch.
 

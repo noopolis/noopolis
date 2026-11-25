@@ -87,7 +87,7 @@ function render(keepWorld = false) {
     drawIcons(app);
     drawRobotAvatars(app);
   }
-  if (page === "home" && ui.start === "saved" && ui.savedQuery) filterProjects(app, ui.savedQuery);
+  if (page === "home" && ui.savedQuery) filterProjects(app, ui.savedQuery);
   const sheet = app.querySelector("#inspector");
   if (sheet && ui.selected === prior?.entity && ui.tab === prior?.tab)
     sheet.querySelector(".inspect-scroll").scrollTop = scrollTop;

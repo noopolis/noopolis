@@ -1,5 +1,6 @@
 import { drawRobotAvatars } from "./robot-avatars.js";
-import { pageUrl, paletteUrl } from "./routes.js";
+import { pageUrl } from "./routes.js";
+import { workspaceNav } from "./workspace-nav.js";
 import { editorLayout, viewPicker } from "./editor-view.js";
 import { libraryView } from "./library-view.js";
 import { welcome } from "./home.js";
@@ -11,30 +12,11 @@ import { btn } from "./elements.js";
 import { bindPresetPanel } from "./preset-panel.js";
 import { inspector, agentDirectory } from "./panels.js";
 
-const navItems = [
-  ["home", "home", "Home"],
-  ["map", "nodes", "Project canvas"],
-  ["agents", "agent", "Agents"],
-  ["library", "library", "Library"],
-];
-
 function projectMenu(data, s) {
   const choices = data.societies.map((v) =>
     btn("open-society", v.name, v.id === s.id ? "check" : projectKinds[kindOfProject(v)].icon, "", v.id),
   ).join("");
   return `<div class="project-menu popover"><h3>Projects</h3>${choices}<hr>${btn("start-project", "New project", "plus")}${btn("favourite", "Save as preset", "star", "", s.rootGroupId || s.id)}${btn("import", "Import design", "open")}${btn("project-settings", "Project settings", "settings", "", s.id)}<hr>${btn("delete-project", "Delete " + kindOfProject(s), "trash", "project-delete", s.id)}</div>`;
-}
-function rail(u, s) {
-  const items = navItems.map(([id, sym, label]) => {
-    if (!s && (id === "map" || id === "agents"))
-      return `<button class="rail-btn icon-btn" disabled aria-label="${e(label)}" title="Open a project to use ${e(label)}">${icon(sym)}</button>`;
-    if (id === "library" && u.page === "map")
-      return btn("shelf", label, sym, "rail-btn" + (u.shelf ? " active" : ""), "", true);
-    const current = u.page === id;
-    return `<a href="${e(id === "library" && !current && u.page !== "home" ? paletteUrl() : pageUrl(id))}" class="rail-btn icon-btn ${current ? "active" : ""}" ${current ? 'aria-current="page"' : ""} aria-label="${e(label)}" title="${e(label)}">${icon(sym)}</a>`;
-  });
-  return `<aside class="rail"><nav aria-label="Workspace">${items.join("")}</nav>
-    </aside>`;
 }
 function projectAction(action, label, sym, cls = "") {
   return `<button type="button" class="button project-action ${cls}" data-action="${action}" aria-label="${label}" title="${label}">${icon(sym)}<span>${label}</span></button>`;
@@ -56,7 +38,7 @@ export function workspace(data, s, u) {
   const home = u.page === "home";
   const aside = workspaceAside(data, s, u);
   return `<div class="shell ${aside ? "inspect-open" : ""} ${!home && (u.mobileInspector || u.shelf) ? "show-mobile-inspector" : ""}" data-page="${u.page}">
-    <header class="topbar">${workspaceHeader(data, s, u)}</header>${rail(u, s)}
+    <header class="topbar">${workspaceHeader(data, s, u)}</header>${home ? "" : `<aside class="rail">${workspaceNav(u, !!s)}</aside>`}
     <main class="work-area ${home ? "welcome-workbench" : ""}">${home ? welcome(data, u) : u.page === "library" ? libraryView(data, s, u) : u.page === "agents" ? agentDirectory(s, u) : editorLayout()}</main>${aside}</div>`;
 }
 
@@ -64,7 +46,9 @@ export function updateWorkspaceChrome(app, data, s, u) {
   const shell = app.querySelector(".shell"), header = shell.querySelector(".topbar");
   header.innerHTML = workspaceHeader(data, s, u);
   drawIcons(header);
-  shell.querySelector(".rail [data-action=shelf]")?.classList.toggle("active", !!u.shelf);
+  const library = shell.querySelector(".rail [data-action=shelf]");
+  library.classList.toggle("active", !!u.shelf);
+  library.setAttribute("aria-expanded", String(!!u.shelf));
   shell.querySelector(".inspector")?.remove();
   const aside = workspaceAside(data, s, u);
   shell.classList.toggle("inspect-open", !!aside);

@@ -1,6 +1,13 @@
 .welcome-center:not(.choosing) { gap: clamp(20px, 3.7vh, 38px); padding-top: clamp(42px, 11vh, 120px); }
 .canvas-greeting h1 { font-size: clamp(45px, 7.8cqi, 99px); }
 .canvas-greeting p { max-width: 56ch; font-size: clamp(15px, 1.8cqi, 19px); margin-top: 17px; }
+.canvas-greeting a {
+  color: #d1e6b7;
+  text-decoration: underline;
+  text-decoration-color: #8a9f72;
+  text-underline-offset: .18em;
+}
+.canvas-greeting a:hover, .canvas-greeting a:focus-visible { color: var(--lime); text-decoration-color: currentColor; }
 .welcome-tools {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(9px, 1.5cqi, 17px);
   width: min(100%, 890px); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
