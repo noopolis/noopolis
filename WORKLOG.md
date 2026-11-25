@@ -6,7 +6,10 @@ The operator wants the green buildings themselves to form the original
 lowercase np. Codex drew a gatehouse and covered street for the n, a shared
 office tower for the long stem, and buildings around a courtyard for the p.
 The street stays open and the courtyard stays enclosed at 16, 24 and 32 pixels.
-The local vector and side-by-side preview are ready for the operator's choice.
+The operator asked to see the proposal in HTML. The [logo study](studies/logo.html)
+opens offline with the city block selected. It compares the three marks at
+header and tab sizes, with a close-up, light and dark backgrounds, and a
+silhouette view. The operator can choose the builder mark from this study.
 
 Clicking a place now eases the world camera from the visible position to
 the destination. The city keeps its canvas when entering a neighborhood or
