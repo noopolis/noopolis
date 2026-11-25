@@ -2,14 +2,14 @@
 
 ## Status
 
-The operator wants a green skyline seen straight on whose silhouette forms
-the original lowercase np. The [logo study](studies/logo.html) opens with a
-pitched house, a tall office and a lower roof beside the original monogram.
-A second option uses stepped towers in one green ink. Both keep the open n,
-the enclosed p and the shared descending stroke. The study shows each at
-header and tab sizes. Codex reopened the HTML and verified both letter openings
-and the descending stroke at 16, 24 and 32 pixels. The builder mark is awaiting
-the operator's choice.
+The operator approved the gabled skyline from the [logo study](studies/logo.html).
+Its green roofline forms the joined lowercase np. The builder header, newsroom
+bulletin and browser tab share this mark. The study keeps the earlier skyline
+and original monogram for comparison.
+The offline build now preserves SVGs that refer to their own gradients. A
+regression test covers that case. Codex verified the approved outline in the
+desktop and phone headers, the bulletin and the disconnected offline copy.
+Both letter openings stay clear at 16, 24 and 32 pixels.
 
 Clicking a place now eases the world camera from the visible position to
 the destination. The city keeps its canvas when entering a neighborhood or
@@ -20,10 +20,6 @@ place takes over from the current frame. Reduced motion opens places instantly.
 Codex checked both World and Split views, including opening the inspector
 mid-transition, and checked the offline build.
 The 117 builder tests and three design studies passed.
-
-Noopolis now uses one green skyline with a house, an office tower and a shared
-arched entrance for the builder, bulletin and browser tab. Codex checked the
-mark at phone and desktop header sizes and at 16 pixels on light and dark tabs.
 
 Projects and Library now share one expanded sidebar. Library puts its sources,
 object types, destination and import action there. Its single header contains
