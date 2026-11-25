@@ -191,11 +191,17 @@ test("new projects, the skin palette and settings edit the saved design offline"
   await page.getByRole("button", { name: "New organization", exact: true }).click();
   await page.getByLabel("Organization name").fill("Test summit");
   await page.getByLabel("Visual skin").selectOption("summit");
+  await page.getByRole("img", { name: "World Summit preview of G7 world" }).waitFor();
   await page.getByRole("button", { name: "Create organization", exact: true }).click();
   await page.locator('.orbit-pane[data-skin="summit"]').waitFor();
   await page.getByRole("button", { name: "Add node", exact: true }).click();
   await page.getByLabel("Component category").selectOption("Visual skins");
   assert.equal(await page.locator(".palette-entry:visible").count(), 4);
+  for (const entry of await page.locator(".palette-entry:visible").all()) {
+    await entry.scrollIntoViewIfNeeded();
+    const id = await entry.getAttribute("data-skin-item");
+    await entry.locator(`[data-cover="${id}"] img`).evaluate(img => img.decode());
+  }
   await page.locator('[data-skin-item="city"]').click();
   await page.locator('.orbit-pane[data-skin="city"]').waitFor();
   await page.reload();
@@ -203,7 +209,11 @@ test("new projects, the skin palette and settings edit the saved design offline"
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Edit organization", exact: true }).click();
   assert.equal(await page.getByLabel("Visual skin").inputValue(), "city");
+  await page.getByRole("dialog").getByRole("img", { name: "City preview of Canal Ward" }).waitFor();
+  await page.getByLabel("Visual skin").selectOption("hierarchy");
+  await page.getByRole("dialog").getByRole("img", { name: "Hierarchy preview of Local newsroom" }).waitFor();
   await page.getByLabel("Visual skin").selectOption("");
+  assert.equal(await page.getByRole("dialog").locator(".skin-sample").isVisible(), false);
   await page.locator("#dialog button[type=submit]").click();
   await page.locator('.orbit-pane[data-skin="building"]').waitFor();
   const s = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).societies[0], STORAGE);

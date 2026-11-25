@@ -2,9 +2,75 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyWorkspace, STORAGE } from "./model.js";
 import { personalLibrary } from "./library-items.js";
+import { skinCatalog } from "./scene-kind.js";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const offline = new URL("../dist/offline.html?page=library", import.meta.url).href;
+
+async function measureArt(img) {
+  await img.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(img, 0, 0);
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  let left = canvas.width, right = 0, top = canvas.height, bottom = 0;
+  const colors = new Set();
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128) continue;
+    colors.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+    const x = (i / 4) % canvas.width, y = Math.floor(i / 4 / canvas.width);
+    left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+  }
+  const margins = [left, canvas.width - 1 - right, top, canvas.height - 1 - bottom];
+  return { url: img.currentSrc, alt: img.alt, colors: colors.size, margins };
+}
+
+test("every visual skin has a distinct offline card preview that opens without a project", { skip: !driver }, async t => {
+  const { chromium } = await import(driver);
+  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1200, height: 850 }, offline: true });
+  await page.goto(offline);
+  await page.getByRole("button", { name: /Visual skins/ }).click();
+  const saved = () => page.evaluate(key => localStorage.getItem(key), STORAGE);
+  const before = await saved();
+  const images = new Set();
+  for (const [index, skin] of skinCatalog.entries()) {
+    if (index === 2) {
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.addStyleTag({ content: "html { font-size: 200% }" });
+    }
+    const card = page.getByRole("article", { name: skin.name, exact: true });
+    const cover = card.locator(`[data-cover="${skin.id}"]`);
+    assert.equal(await cover.count(), 1, skin.name);
+    await cover.scrollIntoViewIfNeeded();
+    const img = cover.getByRole("img", { name: new RegExp(skin.name) });
+    const image = await img.evaluate(measureArt);
+    assert.ok(image.colors > 40, skin.name);
+    const [left, right, top, bottom] = image.margins;
+    assert.ok(image.margins.every(n => n >= 5), skin.name);
+    assert.ok(Math.abs(left - right) <= 5 && Math.abs(top - bottom) <= 5, skin.name);
+    images.add(image.url);
+    const preview = card.getByRole("button", { name: "Preview skin" });
+    if (index === 0) {
+      const bounds = await img.boundingBox();
+      await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    } else {
+      await preview.focus();
+      await page.keyboard.press("Enter");
+    }
+    const dialog = page.getByRole("dialog", { name: skin.name, exact: true });
+    const enlarged = dialog.getByRole("img", { name: image.alt, exact: true });
+    assert.equal(await enlarged.getAttribute("src"), image.url);
+    assert.ok(await dialog.locator("figcaption").innerText());
+    assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await page.keyboard.press("Escape");
+    assert.ok(await preview.evaluate(el => el === document.activeElement));
+  }
+  assert.equal(images.size, skinCatalog.length);
+  assert.equal(await saved(), before);
+});
 
 test("Library illustrations fit their cards and entries open independently at large text sizes", { skip: !driver }, async t => {
   const { chromium } = await import(driver);
@@ -21,21 +87,7 @@ test("Library illustrations fit their cards and entries open independently at la
   assert.ok((await first.boundingBox()).width >= 350);
   assert.equal(await first.locator("h2").evaluate(el => getComputedStyle(el).fontSize), "22px");
   assert.equal(await first.locator(".preset-info p").first().evaluate(el => getComputedStyle(el).fontSize), "16px");
-  const margins = await art.evaluate(async img => {
-    await img.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(img, 0, 0);
-    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    let left = canvas.width, right = 0, top = canvas.height, bottom = 0;
-    for (let i = 3; i < data.length; i += 4) {
-      if (data[i] < 128) continue;
-      const x = ((i - 3) / 4) % canvas.width, y = Math.floor((i - 3) / (4 * canvas.width));
-      left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
-    }
-    return [left, canvas.width - 1 - right, top, canvas.height - 1 - bottom];
-  });
+  const { margins } = await art.evaluate(measureArt);
   assert.ok(margins.every(n => n >= 5));
   assert.ok(Math.abs(margins[0] - margins[1]) <= 2 && Math.abs(margins[2] - margins[3]) <= 2);
   const open = first.getByRole("button", { name: "View details" });

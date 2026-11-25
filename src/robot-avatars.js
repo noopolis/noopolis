@@ -8,12 +8,12 @@ const hardware = new WeakMap();
 let watching = false;
 
 // A neutral portrait can be reused by the cast, canvas and every group membership.
-function neutralFace(id, size, design) {
+export function neutralFace(id, size, design) {
   const key = size + "/" + id;
   if (neutralPortraits.has(key)) return neutralPortraits.get(key);
   const image = document.createElement("canvas");
   image.width = image.height = size;
-  drawRobot(image.getContext("2d"), design);
+  drawRobot(image.getContext("2d"), design || robotHardware(id));
   if (neutralPortraits.size >= 48) neutralPortraits.delete(neutralPortraits.keys().next().value);
   neutralPortraits.set(key, image);
   return image;

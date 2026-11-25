@@ -1,9 +1,9 @@
 import * as React from "react";
 import { assetConnections, assetKinds, catalog, isProfileAsset } from "../catalog.js";
-import { libraryGroups } from "../library-items.js";
 import { yamlText } from "../project-config.js";
-import { coverKind, libraryDesign } from "../scene-thumbnail.js";
+import { libraryDesign } from "../scene-thumbnail.js";
 import { LibraryCover } from "./LibraryCover.jsx";
+import { SkinPreview } from "./WorldCover.jsx";
 import { Icon } from "./Controls.jsx";
 
 function GroupDetails({ item, tab }) {
@@ -64,10 +64,8 @@ function AssetDetails({ asset, data }) {
 }
 
 function SkinDetails({ skin }) {
-  const tab = skin.id === "building" ? "organizations" : "societies";
-  const sample = libraryGroups({}, "official")[tab].find(item => coverKind(libraryDesign(item), tab) === skin.id);
-  return <section><h3>{skin.tab} view</h3>
-    {sample && <figure className="skin-sample"><LibraryCover tab={tab} item={sample} /><figcaption>{sample.name}</figcaption></figure>}
+  return <section>
+    <SkinPreview id={skin.id} caption />
     <p>{skin.description}</p></section>;
 }
 

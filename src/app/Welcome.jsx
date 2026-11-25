@@ -6,6 +6,7 @@ import { projectKinds, kindOfProject, projectTemplates, templateType } from "../
 import { skinChoices } from "../scene-kind.js";
 import { societyPreview } from "../society-preview.js";
 import { Action, Icon } from "./Controls.jsx";
+import { SkinPreview } from "./WorldCover.jsx";
 
 function Option({ action, id, icon, title, detail, className = "", society }) {
   return (
@@ -187,6 +188,7 @@ function StartChoices() {
 }
 
 function BlankForm({ kind, onCreate }) {
+  const [skin, setSkin] = React.useState("");
   function submit(event) {
     event.preventDefault();
     const { name, sceneRenderer } = event.currentTarget.elements;
@@ -206,7 +208,7 @@ function BlankForm({ kind, onCreate }) {
       </label>
       <label className="field">
         <span>Visual skin</span>
-        <select name="sceneRenderer" defaultValue="">
+        <select name="sceneRenderer" value={skin} onChange={e => setSkin(e.target.value)}>
           {skinChoices.map(([id, label]) => (
             <option key={id} value={id}>
               {label}
@@ -214,6 +216,7 @@ function BlankForm({ kind, onCreate }) {
           ))}
         </select>
       </label>
+      <SkinPreview id={skin} caption />
       <div className="create-actions">
         <button type="submit" className="button coral-action">
           <Icon name="plus" />
