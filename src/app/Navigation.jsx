@@ -1,3 +1,4 @@
+import { AppLink } from "./AppLink.jsx";
 import * as React from "react";
 import { pageUrl } from "../routes.js";
 import { Icon, Action } from "./Controls.jsx";
@@ -38,7 +39,7 @@ export function WorkspaceNav({ page, hasProject }) {
             </button>
           );
         return (
-          <a
+          <AppLink
             key={id}
             href={pageUrl(id)}
             className={cls + (page === id ? " active" : "")}
@@ -47,7 +48,7 @@ export function WorkspaceNav({ page, hasProject }) {
             title={name}
           >
             {content}
-          </a>
+          </AppLink>
         );
       })}
     </nav>
@@ -104,14 +105,14 @@ export function TopBar({ data, project, ui }) {
   const editing = project && ui.page !== "home";
   return (
     <header className="topbar">
-      <a className="brand" href={pageUrl("home")} aria-label="Noopolis home">
+      <AppLink className="brand" href={pageUrl("home")} aria-label="Noopolis home">
         <span className="brand-mark" aria-hidden="true">
           <i />
           <i />
           <i />
         </span>
         <b>Noopolis</b>
-      </a>
+      </AppLink>
       {editing && (
         <span className="project-nameplate" title={project.name}>
           {project.name}

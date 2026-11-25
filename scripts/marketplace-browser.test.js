@@ -1,26 +1,33 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { execFile } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createServer } from "vite";
+import { loadWorkspace } from "../server/workspace.js";
 import { STORAGE } from "../src/model.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const exec = promisify(execFile);
 
+async function checkout(t) {
+  const copy = await realpath(await mkdtemp(path.join(os.tmpdir(), "noopolis-app-")));
+  t.after(() => rm(copy, { recursive: true, force: true }));
+  for (const name of ["package.json", "index.html", "vite.config.js", "src", "server", "scripts", "harness", "styles", "marketplace"])
+    await cp(path.join(root, name), path.join(copy, name), { recursive: true, verbatimSymlinks: true });
+  await symlink(path.join(root, "node_modules"), path.join(copy, "node_modules"), "dir");
+  return copy;
+}
+
 test(
   "a PR containing only a new organization becomes an editable static Marketplace listing",
   { skip: !driver },
   async (t) => {
-    const copy = await mkdtemp(path.join(os.tmpdir(), "noopolis-contribution-"));
-    t.after(() => rm(copy, { recursive: true, force: true }));
-    for (const name of ["package.json", "src", "server", "scripts", "harness", "styles", "marketplace"])
-      await cp(path.join(root, name), path.join(copy, name), { recursive: true, verbatimSymlinks: true });
-    await symlink(path.join(root, "node_modules"), path.join(copy, "node_modules"), "dir");
+    const copy = await checkout(t);
     const addition = path.join(copy, "marketplace/organizations/signal-desk");
     await mkdir(addition);
     await writeFile(
@@ -42,7 +49,7 @@ test(
       ].join("\n"),
     );
     await writeFile(path.join(addition, "AGENT.md"), "Compare the two signal logs.\n");
-    await exec(process.execPath, ["scripts/build.js"], {
+    await exec("npm", ["run", "build"], {
       cwd: copy,
       env: { ...process.env, GITHUB_REPOSITORY: "example/noopolis", GITHUB_SERVER_URL: "https://github.com" },
     });
@@ -60,7 +67,7 @@ test(
     page.on("request", (request) => {
       if (/^https?:/.test(request.url())) requests.push(request.url());
     });
-    await page.goto(pathToFileURL(path.join(copy, "dist/index.html")).href);
+    await page.goto(pathToFileURL(path.join(copy, "dist/offline.html")).href);
     await page.getByRole("link", { name: "Marketplace", exact: true }).click();
     await page.getByRole("heading", { name: "Marketplace" }).waitFor();
     await page.getByText("Submit an organization", { exact: true }).click();
@@ -93,3 +100,57 @@ test(
     assert.deepEqual(requests, []);
   },
 );
+
+test("Vite runs the React source before a build, keeps browser history and refreshes edited components", { skip: !driver }, async (t) => {
+  let dev, browser;
+  t.after(async () => { await browser?.close(); await dev?.close(); });
+  const copy = await checkout(t);
+  const folder = path.join(copy, ".local", "draft");
+  await mkdir(folder, { recursive: true });
+  const previous = process.env.NOOPOLIS_FOLDER;
+  process.env.NOOPOLIS_FOLDER = folder;
+  try {
+    dev = await createServer({
+      root: copy, cacheDir: path.join(copy, ".vite"), logLevel: "error",
+      server: { port: 0, strictPort: false, fs: { allow: [copy, path.join(root, "node_modules")] } },
+    });
+  } finally {
+    if (previous === undefined) delete process.env.NOOPOLIS_FOLDER;
+    else process.env.NOOPOLIS_FOLDER = previous;
+  }
+  await dev.listen();
+  const { chromium } = await import(driver);
+  browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  page.setDefaultTimeout(8000);
+  const origin = "http://127.0.0.1:" + dev.httpServer.address().port;
+  const rejected = await fetch(origin + "/api/workspace", { method: "POST", body: "{}" });
+  assert.equal(rejected.status, 403);
+  await page.goto(origin);
+  await page.getByRole("button", { name: /^New organization/ }).click();
+  await page.locator('#blank-project [name="name"]').fill("Night shift");
+  await page.getByRole("button", { name: "Create organization" }).click();
+  await page.getByRole("button", { name: "Save to folder" }).click();
+  await page.waitForFunction(() => !document.querySelector(".save-button.pending"));
+  assert.equal((await loadWorkspace(folder)).view.society.name, "Night shift");
+  assert.equal(new URL(page.url()).pathname, "/canvas");
+  const documentId = await page.evaluate(() => window.nameOfThisDocument = crypto.randomUUID());
+  await page.getByRole("link", { name: "Agents", exact: true }).click();
+  await page.getByRole("heading", { name: "Agents", exact: true }).waitFor();
+  assert.equal(new URL(page.url()).pathname, "/agents");
+  const filter = page.getByRole("textbox", { name: "Find an agent or role" });
+  await filter.fill("relay");
+  const agents = path.join(copy, "src/app/Agents.jsx");
+  await writeFile(agents, (await readFile(agents, "utf8")).replace("<h1>Agents</h1>", "<h1>Agent roster</h1>"));
+  await page.getByRole("heading", { name: "Agent roster" }).waitFor();
+  assert.equal(await filter.inputValue(), "relay");
+  await page.getByRole("link", { name: "Marketplace", exact: true }).click();
+  await page.goBack();
+  await page.getByRole("heading", { name: "Agent roster" }).waitFor();
+  await page.goForward();
+  await page.getByRole("heading", { name: "Marketplace", exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.nameOfThisDocument), documentId);
+  await page.reload();
+  await page.getByRole("heading", { name: "Marketplace", exact: true }).waitFor();
+  assert.equal(await page.locator(".project-nameplate").innerText(), "Night shift");
+});

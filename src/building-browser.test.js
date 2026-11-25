@@ -25,7 +25,7 @@ async function openProject(browser, s, { software = false, width = 1440, place }
     },
     { s, key: STORAGE, w: emptyWorkspace(), software },
   );
-  const url = new URL("../index.html", import.meta.url);
+  const url = new URL("../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas");
   if (place) {
     url.searchParams.set("place", place);

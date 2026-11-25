@@ -34,7 +34,7 @@ test(
     const page = await browser.newPage({ viewport: { width: 1440, height: 920 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(new URL("canvas.html#3d", url).href);
+    await page.goto(new URL("canvas#3d", url).href);
     const cutaway = page.getByRole("button", { name: "Cutaway", exact: true });
     const plan = page.getByRole("button", { name: "Floor plan", exact: true });
     const desk = page.getByRole("button", { name: "Open News desk", exact: true });
@@ -148,7 +148,7 @@ test(
     });
     offline.on("pageerror", (e) => errors.push(e.message));
     await offline.addInitScript((key) => localStorage.setItem(key, "previous workspace"), STORAGE);
-    await offline.goto(pathToFileURL(site).href + "?page=canvas#3d");
+    await offline.goto(new URL("offline.html?page=canvas#3d", pathToFileURL(site)).href);
     await offline.getByRole("button", { name: "Open News desk", exact: true }).click();
     assert.equal(await offline.locator(".cutaway-label").count(), 2);
     assert.equal(await offline.evaluate((key) => localStorage.getItem(key), STORAGE), "previous workspace");

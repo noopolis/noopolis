@@ -1,27 +1,52 @@
-export const pageFiles = { home: "index.html", map: "canvas.html", agents: "agents.html", marketplace: "marketplace.html" };
-const publicNames = { home: "home", map: "canvas", agents: "agents", marketplace: "marketplace" };
-const byName = (value) => value === "library" ? "marketplace" : value === "people" ? "agents" : Object.keys(publicNames).find((key) => publicNames[key] === value);
-export function documentPage(url, entry = "home") {
-  if (entry === "library") entry = "marketplace";
-  if (entry === "people") entry = "agents";
+export const pagePaths = { home: "", map: "canvas", agents: "agents", marketplace: "marketplace", bulletin: "bulletin" };
+export const legacyPages = {
+  "index.html": "home", "canvas.html": "map", "agents.html": "agents", "people.html": "agents",
+  "marketplace.html": "marketplace", "library.html": "marketplace", people: "agents", library: "marketplace",
+};
+const byName = new Map([...Object.entries(legacyPages), ...Object.entries(pagePaths).map(([page, path]) => [path, page])]);
+
+function routeParts(url) {
+  const path = url.pathname.replace(/\/index\.html$/, "/").replace(/\/$/, "");
+  const slash = path.lastIndexOf("/");
+  const page = byName.get(path.slice(slash + 1));
+  return { page: page || "home", base: page ? path.slice(0, slash + 1) : path + "/" };
+}
+
+export function documentPage(url) {
   if (url.hash === "#presets") return "marketplace";
-  if (url.protocol === "file:") return byName(url.searchParams.get("page")) || entry;
-  return entry;
+  if (url.searchParams.get("example") === "bulletin") return "bulletin";
+  if (url.protocol === "file:") return byName.get(url.searchParams.get("page")) || "home";
+  return routeParts(url).page;
 }
+
 export function pageUrl(page, from = location.href) {
-  if (page === "library") page = "marketplace";
-  if (page === "people") page = "agents";
   const here = new URL(from);
-  const local = here.protocol === "file:";
-  const url = new URL(local ? "index.html" : pageFiles[page], here);
+  const key = legacyPages[page] || page;
+  const path = pagePaths[key];
+  if (path === undefined) throw Error("Unknown builder page: " + page);
+  const url = new URL(here);
+  url.search = "";
+  url.hash = "";
+  if (here.protocol === "file:") {
+    if (path) url.searchParams.set("page", path);
+  } else {
+    url.pathname = routeParts(here).base + path;
+  }
   if (here.searchParams.has("faces")) url.searchParams.set("faces", here.searchParams.get("faces"));
-  if (local && page !== "home") url.searchParams.set("page", publicNames[page]);
   return url.href;
 }
-export function bulletinUrl() {
-  const url = new URL(pageUrl("home"));
-  url.searchParams.set("example", "bulletin");
+
+export function canonicalUrl(here) {
+  if (here.protocol === "file:") return here.href;
+  const url = new URL(pageUrl(documentPage(here), here));
+  url.search = here.search;
+  if (url.searchParams.get("example") === "bulletin") url.searchParams.delete("example");
+  if (here.hash !== "#presets") url.hash = here.hash;
   return url.href;
+}
+
+export function bulletinUrl() {
+  return pageUrl("bulletin");
 }
 
 export function sceneUrl(place, scene = "city", from = location.href) {

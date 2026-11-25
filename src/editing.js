@@ -1,3 +1,4 @@
+import { openUrl } from "./navigation.js";
 import { entity, kind, repairLeads, dropNode } from "./model.js";
 import { chosenSkin, setSkin, sceneHash, skinCatalog } from "./scene-kind.js";
 import { pageUrl, sceneUrl } from "./routes.js";
@@ -78,7 +79,7 @@ export function createEditing({ society, ui, persist, toast }) {
         ui.shelf = false;
         persist();
         toast(skinCatalog.find((skin) => skin.id === id).name + " applied to " + group.name + ".");
-        if (ui.page === "marketplace") location.assign(sceneUrl(group.id, sceneHash(s, group.id), pageUrl("map")));
+        if (ui.page === "marketplace") openUrl(sceneUrl(group.id, sceneHash(s, group.id), pageUrl("map")));
         break;
       }
       case "edit-society": {

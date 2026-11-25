@@ -4,35 +4,35 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.js",
-    "test": "node --test src/*.test.js server/*.test.js scripts/*.test.js",
-    "start": "node bin/noopolis.js"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "node bin/start.js",
+    "prepack": "npm run build 1>&2",
+    "test": "node --test src/*.test.js server/*.test.js scripts/*.test.js"
   },
   "dependencies": {
     "fflate": "0.8.3",
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "wouter": "3.13.0",
     "yaml": "2.9.1"
   },
   "devDependencies": {
     "@fontsource-variable/dm-sans": "5.3.0",
     "@modelcontextprotocol/sdk": "1.30.0",
+    "@vitejs/plugin-react": "4.7.0",
     "esbuild": "0.28.2",
     "playwright-core": "1.65.1",
-    "tsx": "4.23.15"
+    "tsx": "4.23.15",
+    "vite": "6.4.6"
   },
   "bin": {
     "noopolis": "bin/noopolis.js"
   },
   "files": [
-    "index.html",
-    "canvas.html",
-    "agents.html",
-    "people.html",
-    "marketplace.html",
-    "library.html",
-    "app.js",
-    "app.css",
+    "dist/",
+    "src/routes.js",
     "bin/",
     "server/",
     "src/model.js",
@@ -50,9 +50,6 @@
     "node": ">=22"
   },
   "imports": {
-    "#marketplace-organizations": {
-      "browser": "./dist/marketplace.json",
-      "default": "./scripts/marketplace.js"
-    }
+    "#marketplace-organizations": "./scripts/marketplace.js"
   }
 }

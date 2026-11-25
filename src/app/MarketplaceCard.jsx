@@ -1,3 +1,4 @@
+import { AppLink } from "./AppLink.jsx";
 import * as React from "react";
 import { Portrait } from "./Portrait.jsx";
 import { assetKinds, isProfileAsset } from "../catalog.js";
@@ -83,9 +84,9 @@ function TemplateCard({ item, tab, project }) {
           {root.dynamics && <p>{root.dynamics}</p>}
         </details>
         {item.id === "preset-local-newsroom" && (
-          <a className="preset-bulletin" href={bulletinUrl()}>
+          <AppLink className="preset-bulletin" href={bulletinUrl()}>
             Explore bulletin distribution <Icon name="arrow" />
-          </a>
+          </AppLink>
         )}
         {project && kind !== "society" && (
           <Action

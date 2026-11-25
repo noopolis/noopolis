@@ -1,5 +1,6 @@
 import { withoutProject, workspaceStorage } from "./shared-state.js";
-import { page, canvasViews, newState, saveView, memoryPackets, firstFolderVisit, forgetProjectView, bindWorkspaceSession } from "./page-state.js";
+import { canvasViews, newState, saveView, memoryPackets, firstFolderVisit, forgetProjectView, bindWorkspaceSession } from "./page-state.js";
+import { bindNavigation, openUrl } from "./navigation.js";
 import { pageUrl, syncPlace } from "./routes.js";
 import { catalogAction, changeAccess } from "./catalog-ui.js";
 import { installWorldPackage } from "./simulation.js";
@@ -26,7 +27,6 @@ try {
   data = emptyWorkspace();
 }
 const society = () => data.societies.find((s) => s.id === data.active) || data.societies[0];
-document.title = ({ map: "Workspace", agents: "Agents", home: "Welcome", marketplace: "Marketplace" }[page]) + " | Noopolis";
 const ui = { memories: memoryPackets() };
 let redraw = () => {},
   graph,
@@ -43,6 +43,12 @@ const store = workspaceStorage(data, (id) => {
 });
 const app = document.querySelector("#app"),
   dialog = document.querySelector("#dialog");
+let page = bindNavigation(app, (next) => {
+  page = next;
+  reset(society());
+  if (dialog.open) dialog.close();
+  render();
+});
 function toast(message) {
   const el = document.querySelector("#toast");
   el.textContent = message;
@@ -53,11 +59,11 @@ function toast(message) {
 function reset(s) {
   saveView(ui);
   if (s) prepareExample(s);
-  Object.assign(ui, newState(s));
+  const dirty = ui.societyId === s?.id ? ui.dirty : folderState && folderId === s?.id && readFolderDraft(folderState);
+  Object.assign(ui, newState(s, page), { dirty: !!dirty });
 }
 function navigate(next, view) {
-  saveView(ui);
-  location.assign(pageUrl(next) + (view ? "#" + view : ""));
+  openUrl(pageUrl(next) + (view ? "#" + view : ""));
 }
 const paint = mountBuilder(app);
 function attachEditor(editor) {
@@ -80,13 +86,13 @@ const canvasActions = {
   };
 function render(keepWorld = false) {
   const s = society();
-  if (!s && page !== "home" && page !== "marketplace") {
-    location.replace(pageUrl("home"));
+  if (!s && (page === "map" || page === "agents")) {
+    openUrl(pageUrl("home"), true);
     return;
   }
   ui.folder = page === "home" || folderId === s?.id ? folderState : null;
   ui.societyId = s?.id;
-  if (s && page !== "home") {
+  if (s && (page === "map" || page === "agents" || page === "marketplace")) {
     if (!entity(s, ui.focus) || kind(s, entity(s, ui.focus)) === "person") ui.focus = s.id;
     if (!entity(s, ui.selected)) ui.selected = ui.focus;
     if (["memory", "routine"].includes(ui.tab) && kind(s, entity(s, ui.selected)) !== "person") ui.tab = "about";

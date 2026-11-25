@@ -2,11 +2,20 @@
 
 ## Status
 
-Noopolis now runs React on four static pages. The editor uses Moltnet's
-component and mount boundaries with the existing offline esbuild pipeline.
-Its drawing engines retain their canvases when the surrounding panels change.
+Noopolis runs locally as a React app served by Vite. The operator chose
+Moltnet’s development setup. Codex kept the existing loopback address so
+browser projects retain their storage origin. Home, Canvas, Agents, Marketplace
+and the bulletin use client-side routes and support Back, Forward and refresh.
+There is one HTML entry in the app source. Vite writes the production site and
+a separate portable offline copy into dist.
 
-The [Marketplace](http://127.0.0.1:55520/marketplace.html) builds from
+The local folder launcher and the development server share the folder API.
+The packaged launcher uses only the static build and production dependencies.
+The older running folder previews were restarted at their original addresses.
+Headless Chrome verified a source edit with React Fast Refresh, browser history,
+folder saves, direct static links under a subfolder and the installed package.
+
+The [Marketplace](http://127.0.0.1:55520/marketplace) builds from
 `marketplace/organizations/`. The four organization folders contain example
 data only. A new folder can contain an exported design or a team Spawnfile
 with its local Markdown and member files. The pull request check builds and
@@ -23,7 +32,7 @@ folder importer reopened both skins and the household type.
 Codex tested a folder-only contribution in a clean static build, created
 a project, added a nested copy and reloaded it offline. The packaged local
 launcher served the new page and the Library bookmark. Headless checks
-covered 320 to 1280 pixels. All 107 builder tests and three design studies passed.
+covered 320 to 1280 pixels. All 108 builder tests and three design studies passed.
 
 The welcome screen uses one sidebar. Home, Canvas, Agents and Marketplace sit
 above Your projects. On phones the same menu fits on one row, and Open saved
@@ -35,7 +44,7 @@ Canvas and Split share the project, selection, inspector and saved design.
 Each view retains its own camera, and the layout stacks on phones. Open and
 Settings live in the top bar. The directory is Agents and old bookmarks work.
 The local [builder](http://127.0.0.1:55520/) and
-[G20 split view](http://127.0.0.1:55520/canvas.html#split) use this build.
+[G20 split view](http://127.0.0.1:55520/canvas#split) use this build.
 
 Simulation settings edit native Simfile clock, variables, generators and
 rules. Local weather is an optional package. Standalone organizations opt

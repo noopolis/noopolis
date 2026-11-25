@@ -4,7 +4,6 @@ import { homeOrbit } from "./orbit-camera.js";
 import { rendererRegistry } from "./renderers/index.js";
 import { cityLayout } from "./city-layout.js";
 import { focusSkin, skinCatalog } from "./scene-kind.js";
-export const page = documentPage(new URL(location.href), document.body.dataset.page);
 export const canvasViews = {
   "#world": "3d",
   "#canvas": "map",
@@ -62,8 +61,8 @@ const write = (key, value) => {
     sessionStorage.setItem(key, JSON.stringify(value));
   } catch {}
 };
-export function newState(s) {
-  if (page === "home" || !s) {
+export function newState(s, page = documentPage(new URL(location.href))) {
+  if (page === "home" || page === "bulletin" || !s) {
     return { page, societyId: s?.id, start: "welcome", starterType: "society", navOpen: false, dirty: false };
   }
   const stored = read(prefix + s.id);
@@ -173,7 +172,7 @@ export function newState(s) {
   };
 }
 export function saveView(u) {
-  if (u.societyId && u.page !== "home")
+  if (u.societyId && u.page !== "home" && u.page !== "bulletin")
     write(prefix + u.societyId, Object.fromEntries(fields.map((k) => [k, u[k]])));
 }
 export function memoryPackets() {
