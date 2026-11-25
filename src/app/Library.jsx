@@ -1,24 +1,32 @@
 import * as React from "react";
+import { useSearch } from "wouter/use-browser-location";
+import { closeSkinPreview, openSkinPreview } from "../navigation.js";
+import { rendererRegistry } from "../renderers/index.js";
 import { categories, categoryHelp, libraryGroups } from "../library-items.js";
 import { destinations } from "../preset-panel.js";
 import { Icon } from "./Controls.jsx";
 import { LibraryCard } from "./LibraryCard.jsx";
 import { LibrarySources } from "./LibrarySources.jsx";
 import { LibraryEntryDialog } from "./LibraryEntryDialog.jsx";
+import { SkinWorldPreview } from "./SkinWorldPreview.jsx";
 import { editLibraryAgent } from "../library-agent-form.js";
 
 const sourceKey = "noopolis.library.source.v1";
 
 export function useLibraryBrowser(data, ui, onAction) {
+  const preview = rendererRegistry.get(new URLSearchParams(useSearch()).get("skin"));
+  const [initialTab] = React.useState(preview ? "skins" : "organizations");
   const [query, setQuery] = React.useState("");
   const [chosen, setChosen] = React.useState(() => {
+    if (preview) return "official";
     try { return sessionStorage.getItem(sourceKey) || "official"; } catch { return "official"; }
   });
   if (ui.page !== "library") return null;
-  const source = ["personal", "official"].includes(chosen) || data.libraries.some((l) => l.id === chosen) ? chosen : "official";
+  const source = !preview && (["personal", "official"].includes(chosen) || data.libraries.some((l) => l.id === chosen)) ? chosen : "official";
   const groups = libraryGroups(data, source);
   const types = categories.filter(([id]) => groups[id].length);
-  const [tab, label] = types.find(([id]) => id === (ui.presetTab || "organizations")) || types[0] || [];
+  const category = preview ? "skins" : (ui.presetTab || initialTab);
+  const [tab, label] = types.find(([id]) => id === category) || types[0] || [];
   const search = query.trim().toLowerCase();
   const items = (groups[tab] || []).filter((item) => {
     const root = item.teams?.find((t) => t.id === item.root);
@@ -34,7 +42,7 @@ export function useLibraryBrowser(data, ui, onAction) {
     setChosen(id);
     choose(category);
   }
-  return { source, groups, types, tab, label, items, query, setQuery, choose, chooseSource };
+  return { source, groups, types, tab, label, items, query, setQuery, choose, chooseSource, preview };
 }
 
 export function LibraryHeader({ library }) {
@@ -120,6 +128,7 @@ export function LibraryResults({ library, project, data, libraries }) {
       onSaved: () => library.chooseSource("personal", "agents") });
   }
   function open(item) {
+    if (tab === "skins") return openSkinPreview(item.id);
     const profile = (item.definition || item.cached)?.agent;
     if (item.kind === "agent" && profile) editor(profile, item);
     else setEntry(item);
@@ -136,6 +145,7 @@ export function LibraryResults({ library, project, data, libraries }) {
       {items.map((item) => <LibraryCard key={item.id} item={item} tab={tab} project={project} personal={source === "personal"} onOpen={open} />)}
     </section>
     ) : <p className="library-empty" role="status">{message}</p>}
+    {library.preview && <SkinWorldPreview key={library.preview.id} skin={library.preview} onClose={closeSkinPreview} />}
     {entry && <LibraryEntryDialog item={entry} tab={tab} data={source === "official" ? {} : data}
       libraries={libraries} onClose={() => setEntry(null)} onAgent={editor} />}
   </>;

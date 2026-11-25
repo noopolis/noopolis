@@ -3,7 +3,6 @@ import { assetConnections, assetKinds, catalog, isProfileAsset } from "../catalo
 import { yamlText } from "../project-config.js";
 import { libraryDesign } from "../scene-thumbnail.js";
 import { LibraryCover } from "./LibraryCover.jsx";
-import { SkinPreview } from "./WorldCover.jsx";
 import { Icon } from "./Controls.jsx";
 
 function GroupDetails({ item, tab }) {
@@ -63,12 +62,6 @@ function AssetDetails({ asset, data }) {
     </div>)}{asset.notes && <pre>{asset.notes}</pre>}</section>;
 }
 
-function SkinDetails({ skin }) {
-  return <section>
-    <SkinPreview id={skin.id} caption />
-    <p>{skin.description}</p></section>;
-}
-
 export function LibraryEntryDialog({ item, tab, data, libraries, onClose, onAgent }) {
   const dialog = React.useRef(null);
   const openAgent = React.useRef(onAgent);
@@ -107,7 +100,6 @@ export function LibraryEntryDialog({ item, tab, data, libraries, onClose, onAgen
       {error ? <><p role="alert">{error}</p><button type="button" className="button outline" onClick={retry}>Try again</button></>
         : !ready ? <p role="status">Loading definition…</p>
         : group ? <GroupDetails item={definition ? { ...item, definition } : item} tab={tab} />
-        : tab === "skins" ? <SkinDetails skin={item} />
         : <>{item.description && <p>{item.description}</p>}
           {Object.hasOwn(assetKinds, asset.kind) && <AssetDetails asset={asset} data={data} />}
           {tab === "simulation" && ["variables", "generators", "rules"].filter(k => item[k]).map(k =>

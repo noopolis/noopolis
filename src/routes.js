@@ -66,12 +66,26 @@ export function bulletinUrl() {
   return pageUrl("bulletin");
 }
 
+export function skinPreviewUrl(id, from = location.href) {
+  const here = new URL(from);
+  const url = documentPage(here) === "library" ? here : new URL(pageUrl("library", from, null));
+  url.searchParams.set("skin", id);
+  return url.href;
+}
+
 export function sceneUrl(place, scene = "city", from = location.href) {
   const url = new URL(from);
   if (!["#split", "#world"].includes(url.hash)) url.hash = scene;
   if (place) url.searchParams.set("place", place);
   else url.searchParams.delete("place");
   return url.href;
+}
+
+// On first mount a compatible view link already points at the right scene.
+export function visitScene(place, scene, onlyIfStale = false) {
+  const hash = location.hash;
+  if (onlyIfStale && (!hash || ["#world", "#split", "#2d", "#3d", "#" + scene].includes(hash))) return;
+  history.replaceState(history.state, "", sceneUrl(place, scene));
 }
 
 export function syncPlace(project, focus) {

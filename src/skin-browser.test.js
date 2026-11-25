@@ -192,11 +192,19 @@ test("new projects, the skin palette and settings edit the saved design offline"
   await page.getByLabel("Organization name").fill("Test summit");
   await page.getByLabel("Visual skin").selectOption("summit");
   await page.getByRole("img", { name: "World Summit preview of G7 world" }).waitFor();
+  const [preview] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.getByRole("link", { name: "Preview World Summit skin in a new tab" }).click(),
+  ]);
+  await preview.getByRole("dialog", { name: "World Summit" }).getByLabel("Find a room").waitFor();
+  await preview.close();
+  assert.equal(await page.getByLabel("Organization name").inputValue(), "Test summit");
   await page.getByRole("button", { name: "Create organization", exact: true }).click();
   await page.locator('.orbit-pane[data-skin="summit"]').waitFor();
   await page.getByRole("button", { name: "Add node", exact: true }).click();
   await page.getByLabel("Component category").selectOption("Visual skins");
   assert.equal(await page.locator(".palette-entry:visible").count(), 4);
+  assert.equal(new URL(await page.getByRole("link", { name: "Preview City skin in a new tab" }).getAttribute("href")).searchParams.get("skin"), "city");
   for (const entry of await page.locator(".palette-entry:visible").all()) {
     await entry.scrollIntoViewIfNeeded();
     const id = await entry.getAttribute("data-skin-item");
@@ -212,6 +220,7 @@ test("new projects, the skin palette and settings edit the saved design offline"
   await page.getByRole("dialog").getByRole("img", { name: "City preview of Canal Ward" }).waitFor();
   await page.getByLabel("Visual skin").selectOption("hierarchy");
   await page.getByRole("dialog").getByRole("img", { name: "Hierarchy preview of Local newsroom" }).waitFor();
+  assert.equal(new URL(await page.getByRole("dialog").getByRole("link", { name: "Preview Hierarchy skin in a new tab" }).getAttribute("href")).searchParams.get("skin"), "hierarchy");
   await page.getByLabel("Visual skin").selectOption("");
   assert.equal(await page.getByRole("dialog").locator(".skin-sample").isVisible(), false);
   await page.locator("#dialog button[type=submit]").click();
@@ -222,11 +231,18 @@ test("new projects, the skin palette and settings edit the saved design offline"
   await page.getByRole("button", { name: "Add node", exact: true }).click();
   await page.getByRole("link", { name: /Browse Library/ }).click();
   await page.getByRole("button", { name: /Visual skins/ }).click();
-  await page
-    .locator("article")
-    .filter({ hasText: "Hierarchy" })
-    .getByRole("button", { name: "Apply skin" })
-    .click();
+  const card = page.getByRole("article", { name: "Hierarchy", exact: true });
+  const libraryUrl = page.url();
+  const saved = () => page.evaluate(key => localStorage.getItem(key), STORAGE);
+  const original = await saved();
+  await card.getByRole("button", { name: /Preview skin/ }).click();
+  const viewer = page.getByRole("dialog", { name: "Hierarchy" });
+  await viewer.getByRole("button", { name: "Inspect Pica-4", exact: true }).click();
+  await viewer.getByRole("status").getByText("Pica-4").waitFor();
+  await viewer.getByRole("button", { name: "Back to Library" }).click();
+  await page.waitForURL(libraryUrl);
+  assert.equal(await saved(), original);
+  await card.getByRole("button", { name: "Apply skin" }).click();
   await page.locator('.orbit-pane[data-skin="hierarchy"]').waitFor();
   await page.reload();
   await page.locator('.orbit-pane[data-skin="hierarchy"]').waitFor();

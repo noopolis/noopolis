@@ -26,7 +26,7 @@ function lastWorldFrame(entry) {
 
 // Each surface owns its camera, listeners and resize observer. Opening the
 // inspector or adding the second view keeps the first surface mounted.
-export function mountEditor(deck, project, ui, inspect, actions) {
+export function mountEditor(deck, project, ui, inspect, actions, { previewTitle } = {}) {
   const mounted = new Map();
   function unmount(pane) {
     const entry = mounted.get(pane);
@@ -65,7 +65,7 @@ export function mountEditor(deck, project, ui, inspect, actions) {
       const outgoing = previousOwner && lastWorldFrame(entry);
       unmount(pane);
       const scene = canvas ? buildCanvasScene(project, ui.focus) : null;
-      panel.innerHTML = editorPane(project, ui, pane, scene);
+      panel.innerHTML = editorPane(project, ui, pane, scene, previewTitle);
       drawIcons(panel);
       drawRobotAvatars(panel);
       const graph = canvas ? mountCanvas(panel.querySelector(".viewport"), project, scene, ui, actions)

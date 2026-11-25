@@ -103,6 +103,9 @@
 .palette-entry .world-cover {
   width: 5.5rem; min-height: 0; border: 1px solid #464e49; border-radius: 6px; flex: none;
 }
+.palette-skin-entry { position: relative; }
+.palette-skin-entry .palette-entry { padding-bottom: 1.6rem; }
+.palette-skin-entry > .skin-preview-link { position: absolute; left: 7px; bottom: .2rem; text-align: center; width: 5.5rem; }
 .palette-entry strong,
 .palette-entry small {
   display: block;

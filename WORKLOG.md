@@ -4,13 +4,19 @@
 
 Each visual skin now names a built-in example. The Library renders G7 world for
 World Summit, Canal Ward for City, Canal Ward Assembly for Office building and
-Local newsroom for Hierarchy. Clicking a card opens a larger image without
-writing to the workspace. The node palette, project creation and group settings
-use the same examples. Hierarchy shares its graph drawing with World so the
-preview shows the real teams, relationships and robot faces.
-Codex checked pointer and keyboard opening, focus return, image centering and
-workspace storage. All four examples also opened in the offline build at 320px
-with doubled text and WebGL disabled. All 23 focused checks passed.
+Local newsroom for Hierarchy. Preview skin opens the full World renderer with
+its own camera and selection. The Library URL can open a skin directly. The
+node palette, project creation and group settings link to the same viewer in a
+new tab so an open form keeps its draft. Browsing requires no saved project.
+
+Canal Ward already supplies the requested society of 200 agents. The City
+preview opens all five districts, 50 homes, five schools and five workplaces.
+Codex followed Relay-001 from the Alder household to a desk at The Canal Ledger
+and back using the same agent ID. The real scene provides floors, room and place
+selection, pan, orbit and zoom. A compact 2D group title can also wrap to two
+lines at phone width.
+Headless checks covered browser Back and Forward, keyboard focus, phone camera
+dragging, building floors, summit rooms, agent selection and the offline build.
 
 The Library work covers larger type and cards, opening definitions without a
 project, and creating or editing standalone agents in My library. Codex

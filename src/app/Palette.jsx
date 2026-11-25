@@ -6,13 +6,14 @@ import { projectRoot } from "../projects.js";
 import { pageUrl } from "../routes.js";
 import { societyPreview } from "../society-preview.js";
 import { Action, Icon } from "./Controls.jsx";
-import { SkinPreview } from "./WorldCover.jsx";
+import { SkinPreview, SkinPreviewLink } from "./WorldCover.jsx";
 
 function PaletteEntry({ item }) {
   const drag = item.drag
     ? { draggable: true, ["data-" + item.drag]: item.drag === "new" ? item.action : item.id }
     : {};
-  return (
+  const isSkin = item.action === "apply-skin";
+  const button = (
     <button
       type="button"
       className="palette-entry"
@@ -21,7 +22,7 @@ function PaletteEntry({ item }) {
       data-match={item.match}
       {...drag}
     >
-      {item.action === "apply-skin" ? <SkinPreview id={item.id} decorative /> : item.society ? (
+      {isSkin ? <SkinPreview id={item.id} decorative /> : item.society ? (
         <span className="diagram-slot" dangerouslySetInnerHTML={{ __html: societyPreview(item.society) }} />
       ) : (
         <i>
@@ -35,6 +36,7 @@ function PaletteEntry({ item }) {
       <Icon name="plus" />
     </button>
   );
+  return isSkin ? <div className="palette-skin-entry">{button}<SkinPreviewLink id={item.id} name={item.name} /></div> : button;
 }
 
 export function Palette({ data, project, ui }) {
