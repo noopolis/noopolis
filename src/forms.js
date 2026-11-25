@@ -50,7 +50,7 @@ export function modal(title, body, submit, onSave, remove) {
       await onSave(fd);
       if (d.open && d.contains(submitButton)) d.close();
     } catch (error) {
-      d.querySelector(".form-error").textContent = error.message;
+      if (d.open && d.contains(submitButton)) d.querySelector(".form-error").textContent = error.message;
     } finally {
       submitButton.disabled = false;
     }
@@ -173,29 +173,31 @@ function portraitPicker(p) {
     return `<label title="${title}"><input type="radio" name="portrait" value="${index}" aria-label="${title}" ${index === (p ? portraitOf(p) : -1) ? "checked" : ""}>${portraitTile(index, p?.name || "Aa")}</label>`;
   }).join("")}</fieldset>`;
 }
-export function personForm(s, p, parent, onSave, remove) {
-  const teamIds = p ? p.teamIds : parent ? [parent] : [];
-  const checks = s.teams
+export function personForm(s, p, parent, onSave, remove, options = {}) {
+  const teamIds = p?.teamIds || (parent ? [parent] : []);
+  const teams = s?.teams || [];
+  const checks = teams
     .map(
       (t) =>
         `<label class="choice"><input type="checkbox" name="teams" value="${e(t.id)}" ${teamIds.includes(t.id) ? "checked" : ""}>${e(t.name)}</label>`,
     )
     .join("");
-  const generated = p ? promptPreview(s, p.id) : "";
+  const generated = p && s ? promptPreview(s, p.id) : p?.instructions || "";
   const memory = memorySettings(p);
   const runtimeChoices = runtimes.map(([id, name, extra]) => [id, name + (extra ? " · adapter required" : "")]);
   if (!runtimeChoices.some(([id]) => id === runtimeName(p))) runtimeChoices.push([runtimeName(p), runtimeName(p)]);
-  const existingNames = s.people.map((person) => person.name);
+  const existingNames = options.names || s.people.map((person) => person.name);
   const initialName = p?.name ?? (robotFaces ? suggestCallSign(existingNames) : "");
   const preview = robotFaces && !p ? { id: uid(initialName) } : p;
   const body =
+    (!s && robotFaces ? portraitPicker(preview) : "") +
     field(robotFaces ? "Call sign or name" : "Full name", "name", initialName, { required: true }) +
     (robotFaces ? '<button type="button" class="name-suggestion" data-suggest-name>Suggest a call sign</button>' : "") +
     field("Role", "role", p?.role) +
-    (s.teams.some(isHousehold) ? select("Household role", "householdRole", [["adult", "Adult"], ["child", "Child"]], householdRole(p, s.relations)) : "") +
+    (teams.some(isHousehold) ? select("Household role", "householdRole", [["adult", "Adult"], ["child", "Child"]], householdRole(p, s.relations)) : "") +
     select("Runtime", "runtime", runtimeChoices, runtimeName(p)) +
     field("Speaking lines (one per round)", "lines",
-      runtimeName(p) === "scripted-voice" ? p.runtime.options.lines.join("\n") : "", { area: true, rows: 4 }) +
+      p?.runtime?.options?.lines?.join("\n") || "", { area: true, rows: 4 }) +
     '<p class="setting-note" data-runtime-note>Export saves this target. Compiling it requires a compatible Spawnfile adapter.</p>' +
     '<fieldset class="agent-memory"><legend>Private memory</legend>' +
     '<label class="choice"><input type="checkbox" name="memory" ' +
@@ -210,23 +212,23 @@ export function personForm(s, p, parent, onSave, remove) {
     '<details class="profile-details"><summary>Voice and story</summary>' +
     promptField("SOUL.md", "soul", p?.soul) +
     promptField("MEMORY.md", "seed", p?.seed) +
-    portraitPicker(preview) +
+    (s || !robotFaces ? portraitPicker(preview) : "") +
     field("Personality traits, separated by commas", "traits", p ? traitsOf(p).join(", ") : "") +
     field("Storyline", "story", p?.story, { area: true }) +
     field("Current goal", "goal", p?.goal, { area: true }) +
     "</details>" +
     (checks ? `<fieldset><legend>Groups</legend>${checks}</fieldset>` : "");
   modal(
-    p ? "Edit profile" : "New agent",
+    options.title || (p ? "Edit profile" : "New agent"),
     body,
-    p ? "Save profile" : "Create agent",
+    options.submit || (p ? "Save profile" : "Create agent"),
     (f) => {
       const picked = f.getAll("teams"),
         prior = p?.teamIds || [];
       const teamIds = [...prior.filter((id) => picked.includes(id)), ...picked.filter((id) => !prior.includes(id))];
-      if (s.rootGroupId && !teamIds.length) teamIds.push(s.rootGroupId);
+      if (s?.rootGroupId && !teamIds.length) teamIds.push(s.rootGroupId);
       const name = named(f);
-      onSave({
+      return onSave({
         id: preview?.id || uid(name),
         name,
         role: value(f, "role"),
@@ -249,7 +251,7 @@ export function personForm(s, p, parent, onSave, remove) {
         seed: promptValue(f, "seed", p?.seed),
         ...readAgentSettings(f, p),
         teamIds,
-      });
+      }, f);
     },
     p ? remove : null,
   );

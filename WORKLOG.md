@@ -16,6 +16,23 @@ checks passed. WCAG 2.2 AA specifies [200% text resizing](https://www.w3.org/WAI
 [reflow at 320 CSS pixels](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
 and [contrast thresholds](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html).
 
+At 1440px the Library now shows three 356px cards per row, with 22px headings
+and 16px descriptions. The camera centers the actual visible geometry of each
+neighborhood, summit, office or household. Teams show a directed relationship,
+other members and the author's dynamics. Native dialogs show definitions from
+all sources before creating or adding anything. The agent editor creates and
+updates independent profiles in My library, with voice presets, starting memories
+and tool choices. Shared entries load on demand and work offline once cached.
+The Library explains how servers, toolsets and bundles compose and shows which
+toolsets belong to a bundle. The scope-based sidebar and a combined Toolsets shelf
+are proposals awaiting the operator's choice.
+
+Codex checked every Library category at 320px with text doubled, focus return,
+real preview margins, imported definitions, and creating, editing and exporting
+a personal agent offline. Automated accessibility checks found no AA violations
+in the sampled Library states. The lowest contrast for text over a chart
+gradient was 6.31 to 1.
+
 The operator approved the gabled skyline from the [logo study](studies/logo.html).
 Its green roofline forms the joined lowercase np. The builder header, newsroom
 bulletin and browser tab share this mark. The study keeps the earlier skyline

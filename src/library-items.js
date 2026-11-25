@@ -12,8 +12,15 @@ export const categories = [
   ["societies", "Societies", "globe"], ["organizations", "Organizations", "org"], ["teams", "Teams", "people"],
   ["families", "Families", "home"], ["agents", "Agents", "agent"], ["skins", "Visual skins", "layers"],
   ["simulation", "Simulation packages", "globe"], ["server", "MCP servers", "code"], ["toolset", "Toolsets", "layers"],
-  ["bundle", "Tool bundles", "library"], ["personality", "Personalities", "person"], ["memory", "Starting memories", "memory"],
+  ["bundle", "Tool bundles", "library"], ["personality", "Voice presets", "person"], ["memory", "Starting memories", "memory"],
 ];
+export const categoryHelp = {
+  server: "An MCP server provides tools. Connect it to a society, group or individual agent.",
+  toolset: "A toolset selects tools from MCP servers. Agents inherit toolsets installed on their society or group.",
+  bundle: "A bundle installs several toolsets together on a society, group or individual agent.",
+  personality: "A voice preset gives an agent speaking and behavior instructions. Applying it fills in SOUL.md.",
+  memory: "A starting memory fills in MEMORY.md with information an agent begins with.",
+};
 const newsroom = organizationExamples.find((example) => example.slug === "local-newsroom");
 const officialAgents = (newsroom?.design.people || []).map((agent) => ({
   id: "official:" + agent.id, kind: "agent", name: agent.name, description: agent.role, definition: agentDefinition(agent),
@@ -22,8 +29,12 @@ export function sharedItems(library) {
   return library.entries.map((entry) => ({ ...entry, id: entryRef(library, entry), shared: true, sourceName: library.name }));
 }
 
+function personalAgents(data) {
+  return (data.savedAgents || []).map(agent => agent.kind === "agent" ? agent : { ...agent, kind: "agent" });
+}
+
 export function portableItems(data) {
-  return [...officialAgents, ...(data.savedAgents || []), ...(data.libraries || []).flatMap(sharedItems)];
+  return [...officialAgents, ...personalAgents(data), ...(data.libraries || []).flatMap(sharedItems)];
 }
 const templateKind = (item) => item.teams.find((t) => t.id === item.root)?.groupType === "Household" ? "family" : templateType(item);
 
@@ -38,7 +49,7 @@ export function libraryGroups(data, source) {
     groups.simulation = worldPackages;
   } else if (source === "personal") {
     for (const template of data.favourites) put(templateKind(template), template);
-    for (const agent of data.savedAgents) put("agent", agent);
+    for (const agent of personalAgents(data)) put("agent", agent);
     for (const asset of personalAssets(data)) put(asset.kind, asset);
   } else {
     const library = data.libraries.find((item) => item.id === source);

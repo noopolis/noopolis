@@ -92,6 +92,10 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   assert.equal(await source.inputValue(), shared);
   assert.deepEqual(urls, ["/index", "/releases/library.json"]);
   assert.equal((await snapshot()).societies.length, 0);
+  await article(org.name).getByRole("button", { name: "View details" }).click();
+  await page.getByRole("dialog").getByRole("heading", { name: "Groups and agents" }).waitFor();
+  assert.equal((await snapshot()).societies.length, 0);
+  await page.keyboard.press("Escape");
   await page.reload();
   await article(org.name).getByRole("button", { name: "Create organization" }).click();
   await page.locator(".project-nameplate").getByText(org.name).waitFor();
@@ -101,6 +105,11 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   assert.equal(await page.locator("header:visible").count(), 1);
   assert.equal(await sidebar.getByRole("link", { name: "Project canvas" }).isVisible(), true);
   await sidebar.getByRole("navigation", { name: "Library categories" }).getByRole("button", { name: /Agents/ }).click();
+  await article("Relay").getByRole("button", { name: "Open agent" }).click();
+  const profileEditor = page.getByRole("dialog", { name: "Edit agent" });
+  assert.equal(await profileEditor.getByLabel("AGENTS.md").inputValue(), prompt);
+  await profileEditor.getByRole("button", { name: "Cancel" }).click();
+  assert.equal((await snapshot()).savedAgents.length, 0);
   await page.getByLabel("Add inside").selectOption("night");
   await article("Relay").getByRole("button", { name: "Add to canvas" }).click();
   await page.waitForURL((u) => u.pathname === "/canvas");

@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { emptyWorkspace, STORAGE } from "./model.js";
+import { personalLibrary } from "./library-items.js";
+
+const driver = process.env.NOOPOLIS_PLAYWRIGHT;
+const offline = new URL("../dist/offline.html?page=library", import.meta.url).href;
+
+test("Library illustrations fit their cards and entries open independently at large text sizes", { skip: !driver }, async t => {
+  const { chromium } = await import(driver);
+  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.goto(offline);
+  const first = page.locator(".library-grid article").first();
+  const art = first.locator(".world-cover img");
+  await art.waitFor();
+  assert.ok((await first.boundingBox()).width >= 350);
+  assert.equal(await first.locator("h2").evaluate(el => getComputedStyle(el).fontSize), "22px");
+  assert.equal(await first.locator(".preset-info p").first().evaluate(el => getComputedStyle(el).fontSize), "16px");
+  const margins = await art.evaluate(async img => {
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let left = canvas.width, right = 0, top = canvas.height, bottom = 0;
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] < 128) continue;
+      const x = ((i - 3) / 4) % canvas.width, y = Math.floor((i - 3) / (4 * canvas.width));
+      left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+    }
+    return [left, canvas.width - 1 - right, top, canvas.height - 1 - bottom];
+  });
+  assert.ok(margins.every(n => n >= 5));
+  assert.ok(Math.abs(margins[0] - margins[1]) <= 2 && Math.abs(margins[2] - margins[3]) <= 2);
+  const open = first.getByRole("button", { name: "View details" });
+  await open.click();
+  await page.getByRole("heading", { name: "Groups and agents" }).waitFor();
+  await page.keyboard.press("Escape");
+  assert.ok(await open.evaluate(el => el === document.activeElement));
+  await page.setViewportSize({ width: 320, height: 690 });
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  const picker = page.getByLabel("Library category");
+  await picker.selectOption("teams");
+  const team = page.getByRole("article", { name: "News desk", exact: true });
+  await team.locator(".chart-tie").getByText("Reports to").waitFor();
+  assert.ok(await team.locator(".team-chart p").isVisible());
+  await team.getByRole("button", { name: "View details" }).click();
+  await page.getByRole("dialog").locator("summary").filter({ hasText: "Relationships" }).click();
+  await page.getByRole("dialog").getByText("Pica-4 signs off", { exact: false }).waitFor();
+  for (const element of [page.locator("html"), page.locator("main"), team, page.getByRole("dialog")]) {
+    assert.ok(await element.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  }
+  assert.deepEqual(errors, []);
+});
+
+test("standalone agents accept voice, memory and tool presets and survive editing, export and reload", { skip: !driver }, async t => {
+  const { chromium } = await import(driver);
+  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 420, height: 850 }, offline: true });
+  const snapshot = () => page.evaluate(([key, empty]) => JSON.parse(localStorage.getItem(key)) || empty, [STORAGE, emptyWorkspace()]);
+  await page.goto(offline);
+  await page.getByLabel("Library category").selectOption("agents");
+  const builtIn = page.getByRole("article", { name: "Pica-4", exact: true });
+  await builtIn.getByRole("button", { name: "Open agent" }).click();
+  const editor = page.getByRole("dialog");
+  await editor.getByLabel("Call sign or name").fill("Daily Relay");
+  await editor.getByLabel("AGENTS.md").fill("Check two local sources.");
+  await editor.getByLabel("Runtime", { exact: true }).selectOption("daimon");
+  await editor.getByText("Voice and story", { exact: true }).click();
+  await editor.getByLabel("Voice preset", { exact: true }).selectOption("careful-observer");
+  await editor.locator(".preset-apply-row").filter({ has: page.getByLabel("Voice preset", { exact: true }) }).getByRole("button").click();
+  await editor.getByLabel("Starting memory preset", { exact: true }).selectOption("field-notebook");
+  await editor.locator(".preset-apply-row").filter({ has: page.getByLabel("Starting memory preset", { exact: true }) }).getByRole("button").click();
+  await editor.getByText("Tools and connections", { exact: true }).click();
+  await editor.getByRole("checkbox", { name: /Reader tools/ }).check();
+  await editor.getByRole("button", { name: "Save to My library" }).click();
+  const card = page.getByRole("article", { name: "Daily Relay", exact: true });
+  await card.waitFor();
+  const stored = await snapshot();
+  assert.equal(stored.societies.length, 0);
+  const { agent } = stored.savedAgents[0].definition;
+  assert.equal(agent.runtime, "daimon");
+  assert.equal(agent.teamIds, undefined);
+  assert.match(agent.soul, /firsthand/);
+  assert.match(agent.seed, /timetable/);
+  assert.deepEqual(agent.toolsets[0].connections[0].tools, ["search", "read"]);
+  assert.equal(personalLibrary(stored, "Local agents").entries[0].definition.agent.prompt, "Check two local sources.");
+  await page.reload();
+  await card.getByRole("button", { name: "Open agent" }).click();
+  await editor.getByLabel("Role", { exact: true }).fill("Fact checker");
+  await editor.getByRole("button", { name: "Save changes" }).click();
+  await card.getByText("Fact checker").waitFor();
+  assert.equal((await snapshot()).savedAgents.length, 1);
+  await page.getByRole("button", { name: "New agent" }).click();
+  await editor.getByLabel("Call sign or name").fill("Morning Relay");
+  await editor.getByRole("button", { name: "Save to My library" }).click();
+  await page.getByRole("article", { name: "Morning Relay" }).waitFor();
+  await page.getByLabel("Library source").selectOption("official");
+  await page.getByLabel("Library category").selectOption("agents");
+  await builtIn.waitFor();
+  assert.equal((await snapshot()).societies.length, 0);
+});

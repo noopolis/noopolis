@@ -48,7 +48,7 @@ function boat(m, x, z, col) {
     for (const offset of [-0.83, -0.18, 0.46])
       m.box(x + 0.47 * side, 0.38, z + offset, 0.024, 0.18, 0.38, "#a7d2cb");
 }
-function house(m, p) {
+export function house(m, p) {
   const k = seed(p.id),
     x = p.x,
     z = p.z,

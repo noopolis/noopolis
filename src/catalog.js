@@ -77,7 +77,7 @@ export const assetKinds = {
   server: "MCP server",
   toolset: "Toolset",
   bundle: "Tool bundle",
-  personality: "Personality",
+  personality: "Voice preset",
   memory: "Starting memory",
 };
 export const isProfileAsset = (a) => a?.kind === "personality" || a?.kind === "memory";

@@ -25,7 +25,7 @@ export function BrowseWorkspace({ data, project, ui, libraries, onAction, onCrea
         )}
       </aside>
       <main className="work-area" key={home ? "projects" : library.source + "/" + library.tab}>
-        {home ? <Welcome data={data} ui={ui} onCreate={onCreate} /> : <LibraryResults library={library} project={project} />}
+        {home ? <Welcome data={data} ui={ui} onCreate={onCreate} /> : <LibraryResults library={library} project={project} data={data} libraries={libraries} />}
       </main>
     </div>
   );

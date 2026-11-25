@@ -1,9 +1,11 @@
 import * as React from "react";
-import { categories, libraryGroups } from "../library-items.js";
+import { categories, categoryHelp, libraryGroups } from "../library-items.js";
 import { destinations } from "../preset-panel.js";
 import { Icon } from "./Controls.jsx";
 import { LibraryCard } from "./LibraryCard.jsx";
 import { LibrarySources } from "./LibrarySources.jsx";
+import { LibraryEntryDialog } from "./LibraryEntryDialog.jsx";
+import { editLibraryAgent } from "../library-agent-form.js";
 
 const sourceKey = "noopolis.library.source.v1";
 
@@ -27,10 +29,10 @@ export function useLibraryBrowser(data, ui, onAction) {
     setQuery("");
     onAction("preset-tab", id);
   }
-  function chooseSource(id) {
+  function chooseSource(id, category = "organizations") {
     try { sessionStorage.setItem(sourceKey, id); } catch {}
     setChosen(id);
-    choose("organizations");
+    choose(category);
   }
   return { source, groups, types, tab, label, items, query, setQuery, choose, chooseSource };
 }
@@ -109,17 +111,32 @@ export function LibrarySidebar({ data, project, ui, libraries, library, onAction
   );
 }
 
-export function LibraryResults({ library, project }) {
+export function LibraryResults({ library, project, data, libraries }) {
+  const [entry, setEntry] = React.useState(null);
   const { items, tab, source, label } = library;
-  if (!items.length) {
-    const message = label ? "No matches. Try another search."
-      : source === "personal" ? "Save an agent or group from its editor to start your library."
-      : "This library has no entries yet.";
-    return <p className="library-empty" role="status">{message}</p>;
+  function editor(profile, item) {
+    setEntry(null);
+    editLibraryAgent({ data, libraries, profile, original: source === "personal" ? item : null,
+      onSaved: () => library.chooseSource("personal", "agents") });
   }
-  return (
+  function open(item) {
+    const profile = (item.definition || item.cached)?.agent;
+    if (item.kind === "agent" && profile) editor(profile, item);
+    else setEntry(item);
+  }
+  const message = label ? "No matches. Try another search."
+    : source === "personal" ? "Save an agent or group here to start your library." : "This library has no entries yet.";
+  return <>
+    {categoryHelp[tab] && <p className="category-help">{categoryHelp[tab]}</p>}
+    {(tab === "agents" || source === "personal") && <div className="library-results-actions">
+      <button type="button" className="button outline" onClick={() => editor(null, null)}><Icon name="plus" />New agent</button>
+    </div>}
+    {items.length > 0 ? (
     <section className="library-grid" aria-label={label}>
-      {items.map((item) => <LibraryCard key={item.id} item={item} tab={tab} project={project} personal={source === "personal"} />)}
+      {items.map((item) => <LibraryCard key={item.id} item={item} tab={tab} project={project} personal={source === "personal"} onOpen={open} />)}
     </section>
-  );
+    ) : <p className="library-empty" role="status">{message}</p>}
+    {entry && <LibraryEntryDialog item={entry} tab={tab} data={source === "official" ? {} : data}
+      libraries={libraries} onClose={() => setEntry(null)} onAgent={editor} />}
+  </>;
 }

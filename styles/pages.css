@@ -17,9 +17,9 @@ a.button,
 [hidden] {
   display: none !important;
 }
-.asset-actions { display: flex; align-items: center; gap: 10px; }
 .asset-mark {
-  padding: 18px;
+  min-height: 6.75rem;
+  padding: 1.25rem;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -28,17 +28,11 @@ a.button,
   color: #cfdaa8;
 }
 .asset-mark > .icon {
-  width: 28px;
-  height: 28px;
+  width: 2.25rem;
+  height: 2.25rem;
 }
-.asset-mark span {
-  font: 11px var(--mono);
-}
-.asset-actions {
-  justify-content: space-between;
-}
-.asset-actions .preset-add {
-  flex: 1;
+.asset-mark > span:last-child {
+  font: var(--text-label) var(--mono);
 }
 .setting-note,
 .profile-details summary {
@@ -50,7 +44,7 @@ a.button,
 .field textarea[name="prompt"],
 .field textarea[name="soul"],
 .field textarea[name="seed"] {
-  font: 12px/1.6 var(--mono);
+  font: var(--text-label)/1.6 var(--mono);
   min-height: 120px;
   tab-size: 2;
 }
@@ -70,7 +64,7 @@ a.button,
   min-width: 0;
 }
 .tool-list legend {
-  font-size: 12px;
+  font-size: var(--text-label);
   padding: 0 5px;
   color: var(--muted);
 }
@@ -88,7 +82,7 @@ a.button,
   align-items: center;
   gap: 7px;
   min-height: 28px;
-  font: 12px var(--mono);
+  font: var(--text-label) var(--mono);
   overflow-wrap: anywhere;
 }
 .inspect-content .tool-list {
@@ -101,14 +95,14 @@ a.button,
 }
 .agent-memory .setting-note {
   width: 100%;
-  font-size: 12px;
+  font-size: var(--text-label);
   color: var(--muted);
   line-height: 1.5;
 }
 
 .diagram-slot { display: contents; }
 .shared-card .asset-mark > span:last-child { text-transform: capitalize; }
-.shared-card .mini-face { width: 44px; height: 44px; display: inline-flex; }
+.shared-card .mini-face { width: 3.5rem; height: 3.5rem; display: inline-flex; }
 .rail:has(nav + nav) { justify-content: flex-start; gap: 16px; }
 .rail nav + nav { border-top: 1px solid var(--line); padding-top: 14px; }
 @media (max-width: 600px) {

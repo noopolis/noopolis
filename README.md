@@ -66,8 +66,12 @@ Follow Spool-8’s bulletin to Dial-6 through a public room or a private network
 Open **Library** to browse the Noopolis examples, your saved definitions, or
 a library someone shared. The sidebar lists the object types in each source.
 Choose **Import library** there and paste the URL of the author’s JSON index.
-Select a project to add entries to its canvas, or create a new project from an
-entry. Imported items also appear in the node palette.
+Use **View details** to inspect a group, its agents and relationships, or a tool's
+definition. **Open agent** opens the profile editor. **New agent** starts an
+independent profile. Both save into **My library**. The editor can copy a voice
+preset into SOUL.md, set starting memories and attach tools. To use an entry in a
+project, select its destination or create a project from the card. Imported items
+also appear in the node palette.
 
 The index names each entry and provides its definition inline or by URL.
 Relative links resolve against the index's final address, including redirects.

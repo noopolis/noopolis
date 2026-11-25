@@ -95,6 +95,7 @@ test("a named personal JSON file round trips only saved entries and carries stan
   data.societies.push(project, blankProject("Unshared", "team"));
   data.favourites.push(captureTemplate(project, project.teams[0]));
   data.savedAgents.push({ id: "profile-relay", name: profile.name, description: profile.role, definition });
+  assert.equal(libraryGroups(data, "personal").agents[0].kind, "agent");
   data.catalog = [{ id: "my-reader", kind: "toolset", name: "My reader", members: [{ id: "society-web", tools: ["read"] }] }];
   const manifest = personalLibrary(data, "Night Shift");
   assert.equal(manifest.id, "night-shift");
