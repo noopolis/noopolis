@@ -2,14 +2,14 @@
 
 ## Status
 
-The operator wants the green buildings themselves to form the original
-lowercase np. Codex drew a gatehouse and covered street for the n, a shared
-office tower for the long stem, and buildings around a courtyard for the p.
-The street stays open and the courtyard stays enclosed at 16, 24 and 32 pixels.
-The operator asked to see the proposal in HTML. The [logo study](studies/logo.html)
-opens offline with the city block selected. It compares the three marks at
-header and tab sizes, with a close-up, light and dark backgrounds, and a
-silhouette view. The operator can choose the builder mark from this study.
+The operator wants a green skyline seen straight on whose silhouette forms
+the original lowercase np. The [logo study](studies/logo.html) opens with a
+pitched house, a tall office and a lower roof beside the original monogram.
+A second option uses stepped towers in one green ink. Both keep the open n,
+the enclosed p and the shared descending stroke. The study shows each at
+header and tab sizes. Codex reopened the HTML and verified both letter openings
+and the descending stroke at 16, 24 and 32 pixels. The builder mark is awaiting
+the operator's choice.
 
 Clicking a place now eases the world camera from the visible position to
 the destination. The city keeps its canvas when entering a neighborhood or
