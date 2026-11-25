@@ -57,7 +57,7 @@ function ProjectsSidebar({ data, ui }) {
       className={"welcome-dock" + (browsing ? " is-browsing" : "")}
       aria-label="Workspace sidebar"
     >
-      <WorkspaceNav page="home" hasProject={projects.length > 0} />
+      <WorkspaceNav page="home" />
       <section className="saved-projects" id="saved-projects" aria-labelledby="projects-title">
         <header className="projects-head">
           <h2 id="projects-title">Your projects</h2>

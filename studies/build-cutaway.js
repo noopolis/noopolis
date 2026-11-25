@@ -59,5 +59,5 @@ if (process.argv.includes("--serve")) {
     indexPath: path.join(site, "index.html"),
     port: Number(process.env.NOOPOLIS_STUDY_PORT || 0),
   });
-  console.log(new URL("canvas#3d", url).href);
+  console.log(new URL("canvas?project=" + project.id + "#3d", url).href);
 }

@@ -7,7 +7,7 @@ import { memorySettings, readAgentSettings } from "./agent-settings.js";
 import { catalog, assetConnections } from "./catalog.js";
 import { attachAsset, effectiveConnections } from "./access.js";
 import { projectFiles } from "./spawnfile.js";
-import { documentPage, pageUrl } from "./routes.js";
+import { documentPage, pageUrl, projectForUrl } from "./routes.js";
 const input = (values) => {
   const f = new FormData();
   for (const [k, v] of Object.entries(values)) f.set(k, v);
@@ -93,6 +93,21 @@ test("real page links preserve a static base folder and offline documents share 
   assert.equal(pageUrl("people", "file:///tmp/editor/index.html"), "file:///tmp/editor/index.html?page=agents");
   for (const name of ["people", "agents"])
     assert.equal(documentPage(new URL("file:///tmp/editor/index.html?page=" + name)), "agents");
+});
+
+test("an editor URL names its project, including unambiguous older place links", () => {
+  const projects = [
+    { id: "one", teams: [{ id: "desk" }, { id: "newsroom" }] },
+    { id: "two", teams: [{ id: "desk" }] },
+  ];
+  const find = (link) => projectForUrl(projects, new URL(link, "https://example.test/"));
+  for (const url of ["/canvas", "/agents", "/marketplace", "/?project=one", "/canvas?place=desk", "/canvas?project=gone&place=newsroom"])
+    assert.equal(find(url), undefined);
+  assert.equal(find("/canvas?place=newsroom"), projects[0]);
+  assert.equal(find("/agents?project=two"), projects[1]);
+  const canvas = pageUrl("map", "https://example.test/build/", "one");
+  assert.equal(pageUrl("agents", canvas), "https://example.test/build/agents?project=one");
+  assert.equal(pageUrl("home", canvas), "https://example.test/build/");
 });
 
 test("saving a profile from another tab preserves unrelated changes and removals", () => {

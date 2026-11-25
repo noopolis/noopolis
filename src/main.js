@@ -1,7 +1,7 @@
 import { withoutProject, workspaceStorage } from "./shared-state.js";
-import { canvasViews, newState, saveView, memoryPackets, firstFolderVisit, forgetProjectView, bindWorkspaceSession } from "./page-state.js";
+import { canvasViews, newState, saveView, memoryPackets, forgetProjectView, bindWorkspaceSession } from "./page-state.js";
 import { bindNavigation, openUrl } from "./navigation.js";
-import { pageUrl, syncPlace } from "./routes.js";
+import { pageUrl, projectForUrl, syncPlace } from "./routes.js";
 import { catalogAction, changeAccess } from "./catalog-ui.js";
 import { installWorldPackage } from "./simulation.js";
 import { editSimulation } from "./simulation-panel.js";
@@ -26,7 +26,7 @@ try {
   readError = "Saved workspace could not be opened. Export a design to keep this session.";
   data = emptyWorkspace();
 }
-const society = () => data.societies.find((s) => s.id === data.active) || data.societies[0];
+const society = () => projectForUrl(data.societies, new URL(location.href));
 const ui = { memories: memoryPackets() };
 let redraw = () => {},
   graph,
@@ -62,8 +62,10 @@ function reset(s) {
   const dirty = ui.societyId === s?.id ? ui.dirty : folderState && folderId === s?.id && readFolderDraft(folderState);
   Object.assign(ui, newState(s, page), { dirty: !!dirty });
 }
-function navigate(next, view) {
-  openUrl(pageUrl(next) + (view ? "#" + view : ""));
+function navigate(next, view, projectId) {
+  const target = pageUrl(next, location.href, projectId) + (view ? "#" + view : "");
+  if (target === location.href) render();
+  else openUrl(target);
 }
 const paint = mountBuilder(app);
 function attachEditor(editor) {
@@ -87,7 +89,9 @@ const canvasActions = {
 function render(keepWorld = false) {
   const s = society();
   if (!s && (page === "map" || page === "agents")) {
-    openUrl(pageUrl("home"), true);
+    const chooser = new URL(pageUrl("home"));
+    if (data.societies.length) chooser.hash = "saved-projects";
+    openUrl(chooser.href, true);
     return;
   }
   ui.folder = page === "home" || folderId === s?.id ? folderState : null;
@@ -102,8 +106,8 @@ function render(keepWorld = false) {
   const previous = previousElement?.dataset;
   const scrollTop = app.querySelector(".inspect-scroll")?.scrollTop || 0;
   const prior = app.querySelector("#inspector")?.dataset;
-  paint({ data, project: s, ui, onAction: action, onCreate: createBlank, editor: { tools: canvasActions, revision, keepWorld, inspect: select, onMount: attachEditor } });
   if (page === "map") syncPlace(s, ui.focus);
+  paint({ data, project: s, ui, onAction: action, onCreate: createBlank, editor: { tools: canvasActions, revision, keepWorld, inspect: select, onMount: attachEditor } });
   const sheet = app.querySelector("#inspector");
   if (sheet && ui.selected === prior?.entity && ui.tab === prior?.tab)
     sheet.querySelector(".inspect-scroll").scrollTop = scrollTop;
@@ -112,19 +116,22 @@ function render(keepWorld = false) {
       .find(({ dataset: b }) => b.action === previous.action && b.id === previous.id && b.orbitId === previous.orbitId)
       ?.focus({ preventScroll: true });
 }
-function persist(markDirty = true) {
+function writeChanges(project, markDirty) {
   revision++;
-  const editFolder = markDirty && folderState && folderId === society()?.id;
+  const editFolder = markDirty && project && folderId === project.id;
   if (editFolder) ui.dirty = true;
   try {
     if (!readError) data = store.write(data);
     if (editFolder && folderId) {
-      const project = data.societies.find((p) => p.id === folderId);
-      localStorage.setItem(draftKey(folderState), JSON.stringify({ revision: folderState.revision, society: project }));
+      const saved = data.societies.find((p) => p.id === folderId);
+      localStorage.setItem(draftKey(folderState), JSON.stringify({ revision: folderState.revision, society: saved }));
     }
   } catch {
     toast("Browser storage is full or unavailable. Export your design to keep it.");
   }
+}
+function persist(markDirty = true) {
+  writeChanges(society(), markDirty);
   render();
 }
 function select(id, reveal = false, showInspector = true, keepScene = false) {
@@ -137,14 +144,18 @@ function select(id, reveal = false, showInspector = true, keepScene = false) {
   ui.pendingPort = null;
   render(keepScene);
 }
+function openProject(project, dirty = false, view) {
+  if (!project) return;
+  ui.navOpen = false;
+  data.active = project.id;
+  writeChanges(project, dirty);
+  navigate("map", view, project.id);
+}
 function openNew(project) {
   const fillFolder = folderState?.source === "empty" && !folderId && !readFolderDraft(folderState);
   if (fillFolder) folderId = project.id;
   data.societies.push(project);
-  data.active = project.id;
-  reset(project);
-  persist(fillFolder);
-  navigate("map", chosenSkin(project) ? sceneHash(project) : "");
+  openProject(project, fillFolder, chosenSkin(project) ? sceneHash(project) : "");
 }
 function createBlank(name, type, skin) {
   openNew(blankProject(name, type, skin));
@@ -253,11 +264,7 @@ async function action(name, id, options = {}) {
       persist();
       break;
     case "open-society":
-      data.active = id;
-      reset(society());
-      persist(false);
-      navigate("map");
-      break;
+      return openProject(data.societies.find((project) => project.id === id));
     case "configure-node": {
       if (!n) break;
       return action("edit-" + kind(s, n), id);
@@ -324,9 +331,8 @@ async function action(name, id, options = {}) {
         ui,
         dialog,
         render,
-        reset,
+        openProject,
         persist,
-        navigate,
         toast,
         removeProject: (id) => {
           if (readError) throw Error(readError);
@@ -374,10 +380,8 @@ folderRead()
     folderState = folder;
     const restored = restoreFolder(folder, data, toast);
     folderId = restored.s?.id || "";
-    const firstVisit = firstFolderVisit(folder.key);
-    if (restored.s && (firstVisit || !data.societies.some((p) => p.id === data.active))) data.active = folderId;
-    if (ui.societyId !== data.active) reset(society());
-    ui.dirty = restored.dirty && data.active === folderId;
+    if (ui.societyId !== society()?.id) reset(society());
+    ui.dirty = restored.dirty && society()?.id === folderId;
     persist(false);
   })
   .catch((error) => {

@@ -11,7 +11,8 @@ npm run dev
 
 Open the address Vite prints. [Local Noopolis app](http://127.0.0.1:55520/)
 Choose **New society**, **New organization**, **Use a preset**, or **Open saved**.
-Projects are saved in this browser. Home returns to the welcome canvas.
+Projects are saved in this browser. Open a project to enter its canvas and agent roster.
+An editor bookmark opens that project. Home returns to the project list.
 
 Each society preset shows a miniature of its groups, agents and connections.
 Use the trash button beside a saved project or choose **Delete society** in

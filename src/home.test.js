@@ -52,8 +52,9 @@ test("welcome links preserve the editor and saved projects are searchable with t
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  page.setDefaultTimeout(6000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  context.setDefaultTimeout(6000);
   const home = new URL("../dist/offline.html", import.meta.url).href;
   await page.goto(home);
   for (const [name, url] of [["Spawnfile", "https://spawnfile.com/"], ["Simfile", "https://simfile.org/"]]) {
@@ -85,7 +86,8 @@ test("welcome links preserve the editor and saved projects are searchable with t
   await search.press("Escape");
   assert.equal(await page.locator(".recent-project:visible").count(), 2);
   await page.setViewportSize({ width: 320, height: 740 });
-  assert.equal(await nav.getByRole("link").count(), 4);
+  assert.equal(await nav.getByRole("link").count(), 2);
+  assert.equal(await nav.getByRole("button", { name: "Canvas", exact: true }).isDisabled(), true);
   assert.ok(await nav.getByRole("link").evaluateAll(links => links.every(link => link.scrollWidth <= link.clientWidth + 1)));
   assert.equal(await title.isVisible(), false);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
@@ -101,6 +103,13 @@ test("welcome links preserve the editor and saved projects are searchable with t
   await search.fill("Second");
   await search.press("Enter");
   await page.waitForURL((url) => url.searchParams.get("page") === "canvas");
+  assert.equal(await page.locator(".project-nameplate").innerText(), other.name);
+  assert.equal(new URL(page.url()).searchParams.get("project"), other.id);
+  const otherTab = await context.newPage();
+  await otherTab.goto(home);
+  await otherTab.locator(".recent-project").filter({ hasText: saved.name }).click();
+  await otherTab.waitForURL((url) => url.searchParams.get("project") === saved.id);
+  await page.reload();
   assert.equal(await page.locator(".project-nameplate").innerText(), other.name);
 });
 

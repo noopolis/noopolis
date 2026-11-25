@@ -6,7 +6,7 @@ import { kindOfProject } from "./projects.js";
 export async function fileAction(
   name,
   id,
-  { data, s, n, ui, dialog, render, reset, persist, navigate, toast, setFolder, removeProject },
+  { data, s, n, ui, dialog, render, openProject, persist, toast, setFolder, removeProject },
 ) {
   switch (name) {
     case "delete-project": {
@@ -37,10 +37,7 @@ export async function fileAction(
       const apply = () => {
         if (existing) data.societies[data.societies.indexOf(existing)] = imported;
         else data.societies.push(imported);
-        data.active = imported.id;
-        reset(imported);
-        persist();
-        if (ui.page === "home") navigate("map");
+        openProject(imported, true);
         toast("Design opened.");
       };
       if (existing)

@@ -27,6 +27,7 @@ async function openProject(browser, s, { software = false, width = 1440, place }
   );
   const url = new URL("../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas");
+  url.searchParams.set("project", s.id);
   if (place) {
     url.searchParams.set("place", place);
     url.hash = "city";

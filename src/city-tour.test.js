@@ -61,6 +61,7 @@ async function openTown(t, { phone = false, place, rotation } = {}) {
 
   const url = new URL("../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas");
+  url.searchParams.set("project", s.id);
   if (place) url.searchParams.set("place", place);
   url.hash = "city";
   await page.context().setOffline(true);

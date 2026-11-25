@@ -2,6 +2,25 @@
 
 ## Status
 
+Canvas and the agent roster now require an explicitly opened project. A bare
+editor link opens the project picker. Editors carry the chosen project ID in
+their URL. The shared recent-project value orders the list. Opening another
+project in a second tab preserves the first tab's project on reload. Headless
+checks covered the mobile picker and offline navigation. All 109 builder tests
+and three design studies passed.
+
+The proposed navigation has Projects and Library, with Canvas and the agent
+roster inside an open project. The proposed sharing format is a portable
+collection of editable definitions, imported from a file or an author-hosted
+URL. Only official definitions would live in the Noopolis repository. The
+operator's sign-off on the Library structure and sharing format is pending.
+
+The proposed collection ZIP contains one versioned manifest naming each entry,
+its kind and its source folder. An agent entry carries its Spawnfile and local
+Markdown. An organization carries its root team Spawnfile and nested members.
+The same archive can travel as a file or through an author-hosted HTTPS link
+that permits the browser to fetch it. Importing would keep a local copy.
+
 Noopolis runs locally as a React app served by Vite. The operator chose
 Moltnet’s development setup. Codex kept the existing loopback address so
 browser projects retain their storage origin. Home, Canvas, Agents, Marketplace
@@ -44,7 +63,7 @@ Canvas and Split share the project, selection, inspector and saved design.
 Each view retains its own camera, and the layout stacks on phones. Open and
 Settings live in the top bar. The directory is Agents and old bookmarks work.
 The local [builder](http://127.0.0.1:55520/) and
-[G20 split view](http://127.0.0.1:55520/canvas#split) use this build.
+[G20 split view](http://127.0.0.1:55520/canvas?project=g20-world#split) use this build.
 
 Simulation settings edit native Simfile clock, variables, generators and
 rules. Local weather is an optional package. Standalone organizations opt
@@ -172,7 +191,7 @@ Prism-2. The office floor, furniture and labels open the corresponding team.
 Inside a room, a seated agent opens its profile. The Floor plan control looks straight down
 on the same model. Streets, the bicycle and the newsstand are scenery.
 
-The [newsroom study](http://127.0.0.1:57249/canvas.html#3d) runs on loopback.
+The [newsroom study](http://127.0.0.1:57249/) runs on loopback.
 Its WebGL library is scoped to the study. Headless Chrome verified both views
 at 320, 390, 720 and 1440 pixels, floor picking, all five identities, the Command
 modifier, Fit, keyboard controls, resize, remount and the offline file at DPR 2

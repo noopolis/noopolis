@@ -33,7 +33,7 @@ test(
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }),
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(new URL("canvas", url).href);
+    await page.goto(new URL("canvas?project=" + s.id, url).href);
     await page.locator(".city-pane").waitFor();
     const text = () => page.locator(".map-title p").innerText();
     assert.equal(await text(), "3 homes · 1 school · 1 workplace · 9 residents");
@@ -223,7 +223,7 @@ test(
         window.addEventListener("pagehide", () => sessionStorage.setItem(sessionKey, JSON.stringify(old)), {
           once: true,
         });
-        history.replaceState(null, "", location.pathname + "?page=canvas#city");
+        history.replaceState(null, "", location.pathname + "?page=canvas&project=" + key + "#city");
       },
       { key: full.id, id: work.id },
     );
