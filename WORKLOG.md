@@ -2,6 +2,16 @@
 
 ## Status
 
+Projects and Library now share one expanded sidebar. Library puts its sources,
+object types, destination and import action there. Its single header contains
+the title, selected type and search. On phones the same sidebar uses a type
+picker. Import opens a dialog and returns focus to its button when dismissed.
+
+Codex verified that the sidebar keeps its position and width across both routes,
+the cards stay in place during import, and the lowest type is reachable on a
+short screen. All 114 builder tests and three design studies passed. The final
+static build also passed the seven targeted browser and navigation checks.
+
 Canvas and the agent roster now require an explicitly opened project. A bare
 editor link opens the project picker. Editors carry the chosen project ID in
 their URL. The shared recent-project value orders the list. Opening another

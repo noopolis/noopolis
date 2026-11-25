@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { tsImport } from "tsx/esm/api";
-const { Welcome } = await tsImport("./app/Welcome.jsx", import.meta.url);
+const { BrowseWorkspace } = await tsImport("./app/BrowseWorkspace.jsx", import.meta.url);
 import { bulletinDesign } from "./bulletin-example.js";
 import { emptyWorkspace, readWorkspace, STORAGE } from "./model.js";
 import { restoreFolder } from "./io.js";
@@ -16,7 +16,7 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   t.after(() => (original ? Object.defineProperty(globalThis, "location", original) : delete globalThis.location));
   const data = emptyWorkspace(),
     ui = { page: "home", start: "welcome", starterType: "society" };
-  const render = () => renderToStaticMarkup(createElement(Welcome, { data, ui }));
+  const render = () => renderToStaticMarkup(createElement(BrowseWorkspace, { data, ui }));
   const fresh = render();
   assert.match(fresh, /Welcome to Noopolis/);
   assert.doesNotMatch(fresh, /aria-label="(?:Canvas|Project canvas)"/);

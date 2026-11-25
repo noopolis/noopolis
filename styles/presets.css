@@ -145,7 +145,7 @@
   justify-content: space-between;
   gap: 4px;
 }
-.preset-name h3 {
+.preset-info h2 {
   font-size: 16px;
   line-height: 1.15;
   letter-spacing: -0.025em;

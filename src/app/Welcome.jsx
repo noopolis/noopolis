@@ -6,7 +6,6 @@ import { projectKinds, kindOfProject, projectTemplates, templateType } from "../
 import { skinChoices } from "../scene-kind.js";
 import { societyPreview } from "../society-preview.js";
 import { Action, Icon } from "./Controls.jsx";
-import { WorkspaceNav } from "./Navigation.jsx";
 
 function Option({ action, id, icon, title, detail, className = "", society }) {
   return (
@@ -27,7 +26,7 @@ function Option({ action, id, icon, title, detail, className = "", society }) {
   );
 }
 
-function ProjectsSidebar({ data, ui }) {
+export function SavedProjects({ data, ui }) {
   const browsing = ui.start === "saved";
   const [query, setQuery] = React.useState("");
   const search = query.trim().toLowerCase();
@@ -53,75 +52,68 @@ function ProjectsSidebar({ data, ui }) {
     }
   }
   return (
-    <aside
-      id="project-sidebar"
-      className={"welcome-dock" + (browsing ? " is-browsing" : "")}
-      aria-label="Workspace sidebar"
-    >
-      <WorkspaceNav page="home" />
-      <section className="saved-projects" id="saved-projects" aria-labelledby="projects-title">
-        <header className="projects-head">
-          <h2 id="projects-title">Your projects</h2>
-          {browsing && <Action action="starter" id="welcome" label="Close saved projects" icon="x" only />}
-        </header>
-        {(projects.length > 0 || browsing) && (
-          <label className="project-search">
-            <Icon name="search" />
-            <input
-              id="saved-search"
-              type="search"
-              aria-label="Search saved projects"
-              aria-controls="saved-project-list"
-              placeholder="Search projects"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={searchKeys}
-              autoComplete="off"
-            />
-          </label>
+    <section className="saved-projects" id="saved-projects" aria-labelledby="projects-title">
+      <header className="projects-head">
+        <h2 id="projects-title">Your projects</h2>
+        {browsing && <Action action="starter" id="welcome" label="Close saved projects" icon="x" only />}
+      </header>
+      {(projects.length > 0 || browsing) && (
+        <label className="project-search">
+          <Icon name="search" />
+          <input
+            id="saved-search"
+            type="search"
+            aria-label="Search saved projects"
+            aria-controls="saved-project-list"
+            placeholder="Search projects"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={searchKeys}
+            autoComplete="off"
+          />
+        </label>
+      )}
+      <div className="recent-list" id="saved-project-list">
+        {projects.map((project) => {
+          const kind = projectKinds[kindOfProject(project)];
+          return (
+            <div className="project-row" key={project.id} hidden={!matches(project)}>
+              <Option
+                action="open-society"
+                id={project.id}
+                icon={kind.icon}
+                title={project.name}
+                detail={kind.name + " · " + count(project.people.length, "agent")}
+                className="recent-project"
+              />
+              <Action
+                action="delete-project"
+                label={"Delete " + project.name}
+                icon="trash"
+                className="project-trash"
+                id={project.id}
+                only
+              />
+            </div>
+          );
+        })}
+        <p className="no-projects" hidden={projects.some(matches)}>
+          {projects.length ? "No matching projects." : "No saved projects yet."}
+        </p>
+      </div>
+      <footer className="sidebar-actions">
+        {folderDismissed(ui.folder, data) && (
+          <Action
+            action="reopen-folder"
+            label="Reopen folder project"
+            icon="open"
+            className="sidebar-action"
+          />
         )}
-        <div className="recent-list" id="saved-project-list">
-          {projects.map((project) => {
-            const kind = projectKinds[kindOfProject(project)];
-            return (
-              <div className="project-row" key={project.id} hidden={!matches(project)}>
-                <Option
-                  action="open-society"
-                  id={project.id}
-                  icon={kind.icon}
-                  title={project.name}
-                  detail={kind.name + " · " + count(project.people.length, "agent")}
-                  className="recent-project"
-                />
-                <Action
-                  action="delete-project"
-                  label={"Delete " + project.name}
-                  icon="trash"
-                  className="project-trash"
-                  id={project.id}
-                  only
-                />
-              </div>
-            );
-          })}
-          <p className="no-projects" hidden={projects.some(matches)}>
-            {projects.length ? "No matching projects." : "No saved projects yet."}
-          </p>
-        </div>
-        <footer className="sidebar-actions">
-          {folderDismissed(ui.folder, data) && (
-            <Action
-              action="reopen-folder"
-              label="Reopen folder project"
-              icon="open"
-              className="sidebar-action"
-            />
-          )}
-          <Action action="starter" id="team" label="New team" icon="people" className="sidebar-action" />
-          <Action action="import" label="Import project" icon="open" className="sidebar-action" />
-        </footer>
-      </section>
-    </aside>
+        <Action action="starter" id="team" label="New team" icon="people" className="sidebar-action" />
+        <Action action="import" label="Import project" icon="open" className="sidebar-action" />
+      </footer>
+    </section>
   );
 }
 
@@ -277,32 +269,29 @@ export function Welcome({ data, ui, onCreate }) {
   const type = Object.hasOwn(projectKinds, ui.start) ? ui.start : null;
   const choosing = type || ui.start === "presets";
   return (
-    <>
-      <ProjectsSidebar key={ui.start} data={data} ui={ui} />
-      <section className="viewport welcome-canvas" aria-label="Welcome canvas">
-        <div id="starter-content" className={"welcome-center" + (choosing ? " choosing" : "")}>
-          {choosing ? (
-            <section
-              className={"starter-card" + (type ? "" : " preset-chooser")}
-              aria-labelledby="starter-title"
-            >
-              <header>
-                <h1 id="starter-title" tabIndex={-1}>
-                  {type ? "New " + type : "Choose a preset"}
-                </h1>
-                <Action action="starter" id="welcome" label="Close chooser" icon="x" only />
-              </header>
-              {type ? (
-                <BlankForm key={type} kind={type} onCreate={onCreate} />
-              ) : (
-                <StarterPresets data={data} type={ui.starterType} />
-              )}
-            </section>
-          ) : (
-            <StartChoices />
-          )}
-        </div>
-      </section>
-    </>
+    <section className="viewport welcome-canvas" aria-label="Welcome canvas">
+      <div id="starter-content" className={"welcome-center" + (choosing ? " choosing" : "")}>
+        {choosing ? (
+          <section
+            className={"starter-card" + (type ? "" : " preset-chooser")}
+            aria-labelledby="starter-title"
+          >
+            <header>
+              <h1 id="starter-title" tabIndex={-1}>
+                {type ? "New " + type : "Choose a preset"}
+              </h1>
+              <Action action="starter" id="welcome" label="Close chooser" icon="x" only />
+            </header>
+            {type ? (
+              <BlankForm key={type} kind={type} onCreate={onCreate} />
+            ) : (
+              <StarterPresets data={data} type={ui.starterType} />
+            )}
+          </section>
+        ) : (
+          <StartChoices />
+        )}
+      </div>
+    </section>
   );
 }

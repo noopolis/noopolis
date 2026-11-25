@@ -8,16 +8,16 @@ import { isSummitReplay } from "../summit-replay.js";
 const workspaceLinks = [["home", "home", "Projects"], ["library", "library", "Library"]];
 const projectLinks = [["map", "nodes", "Project canvas"], ["agents", "agent", "Agents"]];
 
-export function WorkspaceNav({ page, hasProject }) {
-  const labeled = page === "home";
-  function menu(label, links) {
+export function WorkspaceNav({ page, hasProject, labeled = false, projectName }) {
+  function menu(label, links, title) {
     return (
-      <nav className={labeled ? "welcome-nav" : "rail-nav"} aria-label={label}>
+      <nav className={labeled ? "workspace-links" : "rail-nav"} aria-label={label}>
+        {title && <span className="project-nameplate">{title}</span>}
         {links.map(([id, icon, name]) => (
           <AppLink
             key={id}
             href={pageUrl(id)}
-            className={(labeled ? "welcome-nav-item" : "rail-btn icon-btn") + (page === id ? " active" : "")}
+            className={(labeled ? "workspace-link" : "rail-btn icon-btn") + (page === id ? " active" : "")}
             aria-current={page === id ? "page" : undefined}
             aria-label={name}
             title={name}
@@ -29,7 +29,7 @@ export function WorkspaceNav({ page, hasProject }) {
       </nav>
     );
   }
-  return <>{menu("Workspace", workspaceLinks)}{hasProject && menu("Open project", projectLinks)}</>;
+  return <>{menu("Workspace", workspaceLinks)}{hasProject && menu("Open project", projectLinks, projectName)}</>;
 }
 
 function ProjectMenu({ data, project }) {
@@ -78,8 +78,8 @@ function TopAction({ action, label, icon, className = "", ...props }) {
   );
 }
 
-export function TopBar({ data, project, ui }) {
-  const editing = project && ui.page !== "home";
+export function TopBar({ data, project, ui, children }) {
+  const editing = project && (ui.page === "map" || ui.page === "agents");
   return (
     <header className="topbar">
       <AppLink className="brand" href={pageUrl("home")} aria-label="Noopolis home">
@@ -90,6 +90,7 @@ export function TopBar({ data, project, ui }) {
         </span>
         <b>Noopolis</b>
       </AppLink>
+      {children}
       {editing && (
         <span className="project-nameplate" title={project.name}>
           {project.name}
