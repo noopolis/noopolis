@@ -33,6 +33,7 @@
 .compact-overview .container-frame > .group-head { gap: 4px; padding-inline: 10px; }
 .compact-overview .container-frame > .group-head .group-meta { gap: 6px; }
 .compact-overview .container-frame > .group-head .group-title small { display: none; }
+.compact-overview .group-title b { white-space: normal; overflow-wrap: anywhere; line-height: 1.1; max-height: 2.2em; }
 .compact-overview .subgroup-link { white-space: nowrap; }
 .container-frame {
   background-color: color-mix(in srgb, var(--group-fill) 46%, #1b1c21);
