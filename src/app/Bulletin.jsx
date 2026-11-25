@@ -148,11 +148,6 @@ export function Bulletin() {
     <div className="edition">
       <header className="edition-bar">
         <span className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
           <b>Noopolis</b>
         </span>
         <AppLink href={pageUrl("map")}>
