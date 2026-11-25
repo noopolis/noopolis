@@ -5,7 +5,10 @@ import { legacyPages, pagePaths } from "../src/routes.js";
 const assetType = { ".webp": "image/webp", ".woff2": "font/woff2" };
 
 function offlineCss(file, bundle, base) {
-  return file.source.replace(/url\((["']?)([^)'"]+)\1\)/g, (match, _quote, url) => {
+  // Read a quoted URL through its closing quote. Inline SVG can contain its own url(#id).
+  const cssUrl = /url\(\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|((?:\\.|[^\\\s()"'])+))\s*\)/gi;
+  return file.source.replace(cssUrl, (match, doubleQuoted, singleQuoted, unquoted) => {
+    const url = doubleQuoted ?? singleQuoted ?? unquoted;
     if (url.startsWith("data:")) return match;
     const ref = base && base !== "./" && url.startsWith(base)
       ? url.slice(base.length)
