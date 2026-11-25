@@ -1,3 +1,4 @@
+import { portableItems } from "./library-items.js";
 import { catalog, assetKinds } from "./catalog.js";
 import { projectKinds, projectTemplates, templateType } from "./projects.js";
 import { count } from "./elements.js";
@@ -27,8 +28,9 @@ export function paletteSections(data, s, target) {
     Organizations: [],
     Teams: [],
     Families: [],
+    Agents: [],
     "My projects": [],
-    "Saved presets": [],
+    "My library": [],
     Infrastructure: [],
     "Simulation packages": worldPackages.map((item) => entry("world-package", item.id, item.name, item.description, "globe")),
     Profiles: [],
@@ -43,7 +45,7 @@ export function paletteSections(data, s, target) {
     const section = p.id.startsWith("project:")
       ? "My projects"
       : data.favourites.some((f) => f.id === p.id)
-        ? "Saved presets"
+        ? "My library"
         : family
           ? "Families"
           : titles[type];
@@ -61,6 +63,15 @@ export function paletteSections(data, s, target) {
       ),
     );
   }
+  for (const item of portableItems(data)) {
+    const isAsset = Object.hasOwn(assetKinds, item.kind);
+    const section = isAsset ? (["personality", "memory"].includes(item.kind) ? "Profiles" : "Infrastructure")
+      : { ...titles, family: "Families", agent: "Agents" }[item.kind];
+    const symbol = { organization: "org", society: "globe", family: "home", agent: "agent", team: "people" }[item.kind] || "layers";
+    const detail = item.sourceName || (item.source ? "My library" : "Noopolis library");
+    sections[section].push(entry(isAsset ? "assign-asset" : "use-template", item.id, item.name, detail,
+      symbol, isAsset ? "asset" : "preset", item.description));
+  }
   for (const a of catalog(data)) {
     const profile = ["memory", "personality"].includes(a.kind);
     sections[profile ? "Profiles" : "Infrastructure"].push(
@@ -76,4 +87,17 @@ export function paletteSections(data, s, target) {
     );
   }
   return Object.entries(sections).filter(([, items]) => items.length);
+}
+
+export function togglePalette(name, id, options, ui, app, render) {
+  ui.shelf = name === "group-palette" || !ui.shelf;
+  ui.presetParent = name === "group-palette" ? id : ui.focus;
+  ui.assetTarget = options.assetTarget;
+  render();
+  if (ui.shelf && options.assetTarget) {
+    const category = app.querySelector("#component-category");
+    category.value = "Infrastructure";
+    category.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  app.querySelector(ui.shelf ? "#component-search" : ".add-wrap button")?.focus({ preventScroll: true });
 }

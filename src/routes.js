@@ -1,8 +1,10 @@
-export const pagePaths = { home: "", map: "canvas", agents: "agents", marketplace: "marketplace", bulletin: "bulletin" };
+export const pagePaths = { home: "", map: "canvas", agents: "agents", library: "library", bulletin: "bulletin" };
 export const legacyPages = {
   "index.html": "home", "canvas.html": "map", "agents.html": "agents", "people.html": "agents",
-  "marketplace.html": "marketplace", "library.html": "marketplace", people: "agents", library: "marketplace",
+  "marketplace.html": "library", "library.html": "library", people: "agents", marketplace: "library",
 };
+export const isLibraryFile = (name) => name === "library.json" || /^library-data\/[a-z0-9-]+\.json$/.test(name);
+
 const byName = new Map([...Object.entries(legacyPages), ...Object.entries(pagePaths).map(([page, path]) => [path, page])]);
 
 function routeParts(url) {
@@ -13,7 +15,7 @@ function routeParts(url) {
 }
 
 export function documentPage(url) {
-  if (url.hash === "#presets") return "marketplace";
+  if (url.hash === "#presets") return "library";
   if (url.searchParams.get("example") === "bulletin") return "bulletin";
   if (url.protocol === "file:") return byName.get(url.searchParams.get("page")) || "home";
   return routeParts(url).page;

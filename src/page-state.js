@@ -165,7 +165,7 @@ export function newState(s, page = documentPage(new URL(location.href))) {
         }
       : {}),
     shelf: openPalette,
-    inspectorOpen: page === "marketplace" ? false : state.inspectorOpen,
+    inspectorOpen: page === "library" ? false : state.inspectorOpen,
     mobileInspector: false,
     pendingPort: null,
     navOpen: false,

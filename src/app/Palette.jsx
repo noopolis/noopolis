@@ -130,8 +130,8 @@ export function Palette({ data, project, ui }) {
               ))}
           </select>
         </label>
-        <AppLink href={pageUrl("marketplace")}>
-          Browse Marketplace <Icon name="arrow" />
+        <AppLink href={pageUrl("library")}>
+          Browse Library <Icon name="arrow" />
         </AppLink>
       </footer>
     </aside>

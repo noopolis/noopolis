@@ -1,7 +1,7 @@
 import { navigate } from "wouter/use-browser-location";
 import { canonicalUrl, documentPage } from "./routes.js";
 
-const titles = { home: "Welcome", map: "Workspace", agents: "Agents", marketplace: "Marketplace", bulletin: "Evening bulletin" };
+const titles = { home: "Projects", map: "Workspace", agents: "Agents", library: "Library", bulletin: "Evening bulletin" };
 
 export function openUrl(href, replace = false) {
   if (location.href === href) return;

@@ -6,24 +6,24 @@ Canvas and the agent roster now require an explicitly opened project. A bare
 editor link opens the project picker. Editors carry the chosen project ID in
 their URL. The shared recent-project value orders the list. Opening another
 project in a second tab preserves the first tab's project on reload. Headless
-checks covered the mobile picker and offline navigation. All 109 builder tests
-and three design studies passed.
+checks covered the mobile picker and offline navigation.
 
-The proposed navigation has Projects and Library, with Canvas and the agent
-roster inside an open project. The proposed sharing format is a portable
-collection of editable definitions, imported from a file or an author-hosted
-URL. Only official definitions would live in the Noopolis repository. The
-operator's sign-off on the Library structure and sharing format is pending.
-
-The proposed collection ZIP contains one versioned manifest naming each entry,
-its kind and its source folder. An agent entry carries its Spawnfile and local
-Markdown. An organization carries its root team Spawnfile and nested members.
-The same archive can travel as a file or through an author-hosted HTTPS link
-that permits the browser to fetch it. Importing would keep a local copy.
+The operator chose two global destinations, Projects and Library. Canvas and
+Agents belong to an open project and disappear elsewhere. A shared library is
+one versioned JSON index, hosted by its author, with inline definitions or links
+relative to that index. The official examples stay in this repository. Imported
+libraries and explicitly saved personal entries belong to the local browser.
+Codex implemented the two links, a source picker, JSON URL and file import,
+a local cache for used entries, refresh, removal and named JSON export. Agents,
+groups and tools can be reused in a different project. Headless Chrome confirmed
+that creating a project downloads only the chosen definition, that an imported
+agent can be reused offline, and that sharing its library preserves its prompt
+in a fresh browser and a Spawnfile export. All 114 builder tests and three
+design studies passed. The local static build and development routes were verified.
 
 Noopolis runs locally as a React app served by Vite. The operator chose
 Moltnet’s development setup. Codex kept the existing loopback address so
-browser projects retain their storage origin. Home, Canvas, Agents, Marketplace
+browser projects retain their storage origin. Projects, Canvas, Agents, Library
 and the bulletin use client-side routes and support Back, Forward and refresh.
 There is one HTML entry in the app source. Vite writes the production site and
 a separate portable offline copy into dist.
@@ -34,12 +34,11 @@ The older running folder previews were restarted at their original addresses.
 Headless Chrome verified a source edit with React Fast Refresh, browser history,
 folder saves, direct static links under a subfolder and the installed package.
 
-The [Marketplace](http://127.0.0.1:55520/marketplace) builds from
-`marketplace/organizations/`. The four organization folders contain example
-data only. A new folder can contain an exported design or a team Spawnfile
-with its local Markdown and member files. The pull request check builds and
-tests the static result. On GitHub the submission panel links to the source
-folders and pull request form. Personal projects stay in My projects.
+The [Library](http://127.0.0.1:55520/library) includes official organizations
+built from the four example folders in `marketplace/organizations/`. The build
+exposes them and the newsroom agents through a public example JSON index.
+Remote authors host their own indexes. Private projects stay in Projects until
+their owner saves entries to My library.
 
 The renderer registry selects the city, office building, summit or hierarchy
 from the Noopolis team type and explicit skin. Each entry supplies its drawing
@@ -53,8 +52,7 @@ a project, added a nested copy and reloaded it offline. The packaged local
 launcher served the new page and the Library bookmark. Headless checks
 covered 320 to 1280 pixels. All 108 builder tests and three design studies passed.
 
-The welcome screen uses one sidebar. Home, Canvas, Agents and Marketplace sit
-above Your projects. On phones the same menu fits on one row, and Open saved
+The welcome screen uses one sidebar. Projects and Library sit above Your projects. On phones the same menu fits on one row, and Open saved
 shows the searchable project list. Enter opens the first match. The welcome
 text links to the official Spawnfile and Simfile sites in new tabs.
 

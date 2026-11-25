@@ -14,7 +14,7 @@ export const chosenSkin = (s, node = s) =>
     ? s.sceneRenderer || s.teams.find((t) => t.id === s.rootGroupId)?.sceneRenderer
     : node?.sceneRenderer;
 export function setSkin(s, node, id) {
-  if (id && !knownSkin(id)) throw Error("Choose a skin from the Marketplace.");
+  if (id && !knownSkin(id)) throw Error("Choose a skin from the Library.");
   const at = node === s || node.id === s.rootGroupId ? s : node;
   if (id) at.sceneRenderer = id;
   else delete at.sceneRenderer;

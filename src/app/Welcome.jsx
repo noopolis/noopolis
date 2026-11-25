@@ -1,4 +1,5 @@
 import * as React from "react";
+import { sharedItems } from "../library-items.js";
 import { count } from "../elements.js";
 import { folderDismissed } from "../io.js";
 import { projectKinds, kindOfProject, projectTemplates, templateType } from "../projects.js";
@@ -230,7 +231,7 @@ function BlankForm({ kind, onCreate }) {
           action="starter"
           id="presets"
           label="Choose a preset"
-          icon="marketplace"
+          icon="library"
           className="button subtle"
         />
       </div>
@@ -240,6 +241,7 @@ function BlankForm({ kind, onCreate }) {
 
 function StarterPresets({ data, type }) {
   const items = projectTemplates(data).filter((p) => templateType(p) === type);
+  const shared = (data.libraries || []).flatMap(sharedItems).filter((p) => p.kind === type || (p.kind === "family" && type === "team"));
   return (
     <>
       <div className="starter-tabs" role="group" aria-label="Preset type">
@@ -263,7 +265,9 @@ function StarterPresets({ data, type }) {
             />
           );
         })}
-        {!items.length && <p>No presets for this type yet.</p>}
+        {shared.map((p) => <Option key={p.id} action="start-template" id={p.id} icon={projectKinds[type].icon}
+          title={p.name} detail={p.sourceName} society={type === "society" ? (p.definition || p.cached)?.society : null} />)}
+        {!items.length && !shared.length && <p>No presets for this type yet.</p>}
       </div>
     </>
   );

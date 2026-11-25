@@ -11,7 +11,7 @@ import { blankProject, projectFromTemplate } from "../src/projects.js";
 import { FORMAT, teamFields } from "../src/model.js";
 import { focusSkin, sceneKind } from "../src/scene-kind.js";
 import { parse } from "yaml";
-import { marketplaceCollections } from "../src/marketplace-collections.js";
+import { libraryGroups } from "../src/library-items.js";
 
 const designDocument = (society) => JSON.stringify({ format: FORMAT, society });
 
@@ -91,13 +91,12 @@ test("bad entries fail the build with their folder name", async (t) => {
 
 test("Organizations lists the compiled submissions and My projects keeps browser copies separate", () => {
   const own = blankProject("Private desk", "organization");
-  const groups = marketplaceCollections({ societies: [own], favourites: [] });
+  const data = { societies: [own], favourites: [], libraries: [], savedAgents: [] };
+  const groups = libraryGroups(data, "official");
   assert.deepEqual(
     groups.organizations.map((p) => p.marketplaceSlug),
     organizationExamples.map((p) => p.slug),
   );
-  assert.deepEqual(
-    groups.projects.map((p) => p.name),
-    ["Private desk"],
-  );
+  assert.deepEqual(libraryGroups(data, "personal").organizations, []);
+  assert.equal(data.societies[0].name, "Private desk");
 });

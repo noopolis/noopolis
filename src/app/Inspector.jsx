@@ -14,7 +14,7 @@ export function Inspector({ data, project, ui }) {
     agent = type === "person",
     team = type === "team";
   const relations = project.relations.filter((r) => r.from === node.id || r.to === node.id);
-  const saved = data.favourites.some((f) => f.source === project.id + "/" + node.id);
+  const saved = (agent ? data.savedAgents : data.favourites).some((f) => f.source === project.id + "/" + node.id);
   const noun = agent ? "agent" : team ? (node.groupType || "group").toLowerCase() : "society";
   const group = team ? node : project.teams.find((t) => node.teamIds?.[0] === t.id);
   const tabs = [
@@ -47,16 +47,14 @@ export function Inspector({ data, project, ui }) {
           </b>
         </div>
         <div>
-          {team && (
-            <Action
-              action="favourite"
-              id={node.id}
-              icon="star"
-              label={saved ? "Update or remove saved preset" : "Save group as preset"}
-              className={saved ? "starred" : ""}
-              only
-            />
-          )}
+          <Action
+            action={agent ? "save-agent" : "favourite"}
+            id={node.id}
+            icon="star"
+            label={saved ? "Update saved " + noun : "Save " + noun + " to my library"}
+            className={saved ? "starred" : ""}
+            only
+          />
           <Action action="close-inspector" icon="x" label="Close inspector" only />
         </div>
       </header>

@@ -1,4 +1,4 @@
-name: Build static Marketplace
+name: Build static Library
 on: [pull_request]
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: npx playwright-core install --with-deps chrome
-      - name: Open a contributed organization in headless Chrome
-        run: node --test scripts/marketplace-browser.test.js
+      - name: Test official and shared libraries in headless Chrome
+        run: node --test scripts/marketplace-browser.test.js src/library-browser.test.js
         env:
           NOOPOLIS_PLAYWRIGHT: playwright-core

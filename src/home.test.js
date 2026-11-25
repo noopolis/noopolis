@@ -19,8 +19,8 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   const render = () => renderToStaticMarkup(createElement(Welcome, { data, ui }));
   const fresh = render();
   assert.match(fresh, /Welcome to Noopolis/);
-  assert.match(fresh, /disabled="" aria-label="Canvas"/);
-  assert.match(fresh, /disabled="" aria-label="Agents"/);
+  assert.doesNotMatch(fresh, /aria-label="(?:Canvas|Project canvas)"/);
+  assert.doesNotMatch(fresh, /aria-label="Agents"/);
   assert.doesNotMatch(fresh, /Evening edition|data-frame=|data-node=|data-action="export"/i);
   assert.match(fresh, /No saved projects yet/);
   const saved = { ...bulletinDesign(), name: "Evening edition 2" };
@@ -29,7 +29,7 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   const home = render();
   const [sidebar, canvas] = home.split('<section class="viewport welcome-canvas"');
   assert.equal((home.match(/<aside\b/g) || []).length, 1);
-  assert.match(sidebar, /aria-label="Workspace">[\s\S]+Home<\/span>[\s\S]+Canvas<\/span>[\s\S]+Agents<\/span>[\s\S]+Marketplace<\/span>[\s\S]+Your projects/);
+  assert.match(sidebar, /aria-label="Workspace">[\s\S]+Projects<\/span>[\s\S]+Library<\/span>[\s\S]+Your projects/);
   assert.match(sidebar, /Evening edition 2/);
   assert.doesNotMatch(sidebar, /Welcome to Noopolis/);
   assert.match(canvas, /Welcome to Noopolis/);
@@ -80,14 +80,14 @@ test("welcome links preserve the editor and saved projects are searchable with t
   await search.waitFor();
   const menu = await nav.boundingBox(), heading = await title.boundingBox();
   assert.ok(menu.y + menu.height <= heading.y);
-  assert.equal(await nav.getByRole("link", { name: "Home", exact: true }).getAttribute("aria-current"), "page");
+  assert.equal(await nav.getByRole("link", { name: "Projects", exact: true }).getAttribute("aria-current"), "page");
   await search.fill("Second");
   assert.equal(await page.locator(".recent-project:visible").count(), 1);
   await search.press("Escape");
   assert.equal(await page.locator(".recent-project:visible").count(), 2);
   await page.setViewportSize({ width: 320, height: 740 });
   assert.equal(await nav.getByRole("link").count(), 2);
-  assert.equal(await nav.getByRole("button", { name: "Canvas", exact: true }).isDisabled(), true);
+  assert.equal(await nav.getByRole("button").count(), 0);
   assert.ok(await nav.getByRole("link").evaluateAll(links => links.every(link => link.scrollWidth <= link.clientWidth + 1)));
   assert.equal(await title.isVisible(), false);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);

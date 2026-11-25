@@ -48,7 +48,7 @@
   .welcome-workbench { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
   .welcome-dock { padding: 0; border-right: 0; }
   .welcome-nav {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     margin: 0;
     padding: 3px 6px;
   }
@@ -60,7 +60,7 @@
 }
 
 @media (max-width: 420px) {
-  .welcome-nav { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr); gap: 1px; padding-inline: 4px; }
+  .welcome-nav { gap: 1px; padding-inline: 4px; }
   .welcome-nav-item { gap: 3px; padding-inline: 1px; font-size: 12px; }
   .welcome-nav-item .icon { width: 14px; height: 14px; flex: none; }
 }

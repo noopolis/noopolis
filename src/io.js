@@ -2,7 +2,7 @@ import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import { projectFiles } from "./spawnfile.js";
 import { validateSociety, FORMAT, STORAGE, uid } from "./model.js";
 
-function saveDownload(filename, data, type) {
+export function saveDownload(filename, data, type) {
   const blob = new Blob([data], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

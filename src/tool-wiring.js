@@ -11,7 +11,7 @@ export function wireTools(person, manifest) {
     for (const server of person.tools) {
       if (!server.tools?.length)
         throw Error(
-          person.name + " uses Daimon. List the available tools for " + server.name + " in Marketplace, then reconnect it.",
+          person.name + " uses Daimon. List the available tools for " + server.name + " in Library, then reconnect it.",
         );
       if (
         server.transport === "stdio" &&
@@ -19,7 +19,7 @@ export function wireTools(person, manifest) {
         !server.command.startsWith("${workspace}/")
       )
         throw Error(
-          person.name + " uses Daimon. Give " + server.name + " an absolute command in Marketplace, then reconnect it.",
+          person.name + " uses Daimon. Give " + server.name + " an absolute command in Library, then reconnect it.",
         );
     }
   const narrowed = (s) => ["openclaw", "picoclaw"].includes(target) && s.tools?.length;

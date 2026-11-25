@@ -45,6 +45,12 @@ export function templateType(template) {
   return root?.groupType === "Organization" ? "organization" : "team";
 }
 
+export function availableProjectName(data, base) {
+  let name = base;
+  for (let i = 2; data.societies.some((project) => project.name === name); i++) name = base + " " + i;
+  return name;
+}
+
 export function projectFromTemplate(template, name = template.name) {
   const type = templateType(template);
   if (type === "society") {
@@ -59,6 +65,7 @@ export function projectFromTemplate(template, name = template.name) {
   delete root.position;
   const s = {
     ...emptySociety(name, root.description),
+    ...structuredClone(template.projectSettings || {}),
     projectType: type,
     rootGroupId: root.id,
     ...(template.worldFiles ? { worldFiles: structuredClone(template.worldFiles) } : {}),

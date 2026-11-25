@@ -12,7 +12,7 @@ npm run dev
 Open the address Vite prints. [Local Noopolis app](http://127.0.0.1:55520/)
 Choose **New society**, **New organization**, **Use a preset**, or **Open saved**.
 Projects are saved in this browser. Open a project to enter its canvas and agent roster.
-An editor bookmark opens that project. Home returns to the project list.
+An editor bookmark opens that project. Projects returns to the project list.
 
 Each society preset shows a miniature of its groups, agents and connections.
 Use the trash button beside a saved project or choose **Delete society** in
@@ -50,7 +50,7 @@ SOUL.md sets the voice. Teams and societies have an editable TEAM.md.
 **Tools** shows each installation and which group supplied it. In an agent
 profile, **Group tools for export** selects the memberships used to build
 its Spawnfile. **Simulation** in project settings edits the clock, variables,
-generators and rules. Add **Local weather** there or in the Marketplace.
+generators and rules. Add **Local weather** there or in the Library.
 
 OpenClaw, PicoClaw and Daimon compile with the included Spawnfile adapters.
 Hermes Agent, OpenCode and OpenFang need additional adapters. OpenClaw and
@@ -61,35 +61,56 @@ the private bank and does not emit the requested dream timer.
 
 Follow Spool-8’s bulletin to Dial-6 through a public room or a private network copy. A bus-stop board uses a Simfile sense grant. The private copy needs a receiving Moltnet server at v0.1.20 or later. Download and open the example folder to edit the cast and inspect its source rooms. [Open the local distribution example](http://127.0.0.1:55520/bulletin).
 
-## Contribute an organization
+## Share a library
 
-The Marketplace builds from `marketplace/organizations/`. Each subfolder holds one
-organization. A pull request can add just that folder. The directory name is its
-stable listing ID. Use lowercase words separated by hyphens.
+Open **Library** to browse the Noopolis examples, your saved definitions, or
+a library someone shared. Choose **Import library** and paste the URL of the
+author’s JSON index. Select a project to add entries to its canvas, or create
+a new project from an entry. Imported items also appear in the node palette.
 
-Include the `noopolis.json` from an exported organization, or a root team
-`Spawnfile` with its referenced local projects and Markdown documents.
-The build reads these as data and checks that the organization can export.
-Names, descriptions, roles and diagram previews come from the project itself.
+The index names each entry and provides its definition inline or by URL.
+Relative links resolve against the index's final address, including redirects.
+For example, this index points to an organization and includes an agent.
 
-From a checkout with Node.js 22 or later:
-
-```sh
-npm ci
-npm run build
-npm test
+```json
+{
+  "format": "noopolis.library.v1",
+  "id": "night-shift",
+  "name": "Night Shift",
+  "entries": [
+    { "id": "desk", "kind": "organization", "name": "Night desk", "url": "./desk/noopolis.json" },
+    { "id": "relay", "kind": "agent", "name": "Relay", "definition": {
+      "format": "noopolis.agent.v1",
+      "agent": { "id": "relay", "name": "Relay", "role": "Editor", "prompt": "Check each source before filing." }
+    } }
+  ]
+}
 ```
 
-In the running app, choose **Marketplace**, then **Organizations**.
-**Create organization** opens an independent local copy. With a project open,
-**Add to canvas** nests a copy inside the selected group. Open a pull request
-with the example folder. The PR check builds the static catalog. The next site
-build includes accepted examples. Builds on GitHub also link contributors to
-the source folders and the pull request form.
+Society, organization, team and family entries use the exported
+`noopolis.design.v1` document. A family is a team with a Household root.
+An agent entry uses `noopolis.agent.v1`. Servers, toolsets, bundles,
+personalities and starting memories use `noopolis.asset.v1`. Their kind names
+are `server`, `toolset`, `bundle`, `personality` and `memory`. Tool entries
+carry their resolved MCP connections. Personality and memory entries carry
+Markdown in `asset.text`.
+
+Star a profile or group, or choose **Save to my library** in the project menu.
+In **My library**, **Export library** downloads a named, self-contained JSON
+file. Recipients can open that file directly or import its URL. A static host
+serving an index or definitions across origins must allow browser access
+through CORS. The browser saves the index locally and downloads a linked
+definition when you use it. **Refresh** reads a new index. Existing project
+copies keep their own edits.
+
+The official organization sources live in `marketplace/organizations/`.
+Each folder holds an exported organization design or a team Spawnfile with
+its Markdown and members. Vite includes these in the offline app and builds
+an example index with relative URLs. [Open the local example index](http://127.0.0.1:55520/library.json).
 
 ## Presets
 
-Choose **Add node**, press **N**, or use the plus on a group to open the searchable component palette. Click a result, press Enter in the search box, or drag an item onto the canvas. Drop a group inside another group to nest it. **Browse Marketplace** opens the full catalog.
+Choose **Add node**, press **N**, or use the plus on a group to open the searchable component palette. Click a result, press Enter in the search box, or drag an item onto the canvas. Drop a group inside another group to nest it. **Browse Library** opens the full catalog.
 Each copy has editable people, leadership and relationships.
 
 Choose **Use a preset**, then **Canal Ward**, for a fictional town with 200
@@ -131,12 +152,12 @@ and a local Node harness. Open **REHEARSAL.md** in the ZIP to compile the
 district panels and run the roll call. Each transcript entry names the round,
 speaker and line. The rehearsal uses no model or account.
 
-Standalone organizations and teams appear under **My projects** in the palette of other projects. Star a group or choose **Save as preset** in the project menu to keep a snapshot under **Saved presets**.
+Standalone organizations and teams appear under **My projects** in the palette of other projects. Star a group or choose **Save to my library** in the project menu to keep a reusable snapshot.
 
 Create MCP servers, select their tools into toolsets, and group toolsets into
 bundles. The starter endpoints describe services you supply. Drop an item on
 a person, group or empty canvas. The **Tools** tab shows inherited connections
-and lets each agent enable individual tools. Reconnect a Marketplace item to
+and lets each agent enable individual tools. Reconnect a Library item to
 apply a newer configuration to an existing placement.
 
 ## Folder launcher
@@ -165,12 +186,12 @@ folder launcher serves the production build on loopback.
 
 `npm run build` writes the static app to `dist/`. Run `npm run preview` to
 open that build locally. Static servers can serve it at the root or a subfolder,
-including direct visits to Canvas, Agents and Marketplace. For a standalone
+including direct visits to Canvas, Agents and Library. For a standalone
 offline copy, open the generated `dist/offline.html`.
 
 React owns the menus, palette, inspector and editor surface in `src/app/`.
 Wouter handles client navigation. The editor surface mounts and disposes the
-canvas engines. The build compiles contributed folders into the Marketplace.
+canvas engines. The build compiles the official organization folders into the Library.
 
 `src/renderers/` registers the skin name, team-type matching rule, camera and
 drawing engine together. Office buildings and summits share an engine.

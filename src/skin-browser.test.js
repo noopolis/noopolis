@@ -183,7 +183,7 @@ test("new projects, the skin palette and settings edit the saved design offline"
   assert.equal(s.name, "Test summit");
   assert.ok(!s.sceneRenderer);
   await page.getByRole("button", { name: "Add node", exact: true }).click();
-  await page.getByRole("link", { name: /Browse Marketplace/ }).click();
+  await page.getByRole("link", { name: /Browse Library/ }).click();
   await page.getByRole("button", { name: /Visual skins/ }).click();
   await page
     .locator("article")

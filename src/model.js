@@ -332,7 +332,7 @@ export function useSnapshot(s, snapshot, parentId) {
 }
 
 export function emptyWorkspace() {
-  return { version: 1, active: null, societies: [], favourites: [], toolBundles: [] };
+  return { version: 1, active: null, societies: [], favourites: [], toolBundles: [], libraries: [], savedAgents: [] };
 }
 
 export function readWorkspace() {
@@ -347,6 +347,9 @@ export function readWorkspace() {
       throw new Error("Could not read the saved workspace.");
     data.societies.forEach(validateSociety);
     data.toolBundles ||= [];
+    data.libraries ??= [];
+    data.savedAgents ??= [];
+    if (!Array.isArray(data.libraries) || !Array.isArray(data.savedAgents)) throw Error("Invalid saved library.");
     return data;
   }
   return emptyWorkspace();

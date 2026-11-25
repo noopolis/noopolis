@@ -79,7 +79,7 @@ export function createEditing({ society, ui, persist, toast }) {
         ui.shelf = false;
         persist();
         toast(skinCatalog.find((skin) => skin.id === id).name + " applied to " + group.name + ".");
-        if (ui.page === "marketplace") openUrl(sceneUrl(group.id, sceneHash(s, group.id), pageUrl("map")));
+        if (ui.page === "library") openUrl(sceneUrl(group.id, sceneHash(s, group.id), pageUrl("map")));
         break;
       }
       case "edit-society": {
