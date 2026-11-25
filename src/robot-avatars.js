@@ -78,16 +78,18 @@ function watchGaze() {
   reduceMotion.addEventListener("change", () => schedule(null));
 }
 
-export function drawRobotAvatars(root) {
+export function drawRobotAvatar(canvas) {
   if (!robotFaces) return;
-  for (const canvas of root.querySelectorAll(selector)) {
-    const size = canvas.closest(".hero-art, .directory-card, .edition-portrait") ? 384 : 144;
-    canvas.width = canvas.height = size;
-    hardware.set(canvas, robotHardware(canvas.dataset.robot));
-    paintNeutral(canvas);
-  }
+  const size = canvas.closest(".hero-art, .directory-card, .edition-portrait") ? 384 : 144;
+  canvas.width = canvas.height = size;
+  hardware.set(canvas, robotHardware(canvas.dataset.robot));
+  paintNeutral(canvas);
   if (!watching) {
     watchGaze();
     watching = true;
   }
+}
+
+export function drawRobotAvatars(root) {
+  for (const canvas of root.querySelectorAll(selector)) drawRobotAvatar(canvas);
 }

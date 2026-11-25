@@ -52,7 +52,7 @@ export function captureTemplate(s, node, templateId) {
 }
 
 export function placeTemplate(s, template, parent = null, point = null) {
-  if (!template) throw new Error("Choose a preset from your library.");
+  if (!template) throw new Error("Choose a preset from the Marketplace.");
   parent ||= s.rootGroupId || null;
   if (parent && !s.teams.some((t) => t.id === parent)) throw new Error("Choose a group in this society.");
   if (point && ![point.x, point.y].every(Number.isFinite))

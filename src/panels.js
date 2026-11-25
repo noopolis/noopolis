@@ -4,66 +4,20 @@ import { toolsPanel } from "./catalog-ui.js";
 import { runtimeLabel, runtimeName, memorySettings } from "./agent-settings.js";
 import { bulletinUrl } from "./routes.js";
 import { routineView } from "./routine.js";
-import { children, descendants, entity, kind, portraitOf, tone, traitsOf } from "./model.js";
+import { children, descendants, entity, tone, traitsOf } from "./model.js";
 import { esc as e, icon } from "./visuals.js";
-import { btn, count, kicker, avatar, groupIcon, actorPortrait } from "./elements.js";
+import { btn, kicker, avatar, groupIcon } from "./elements.js";
 
 function item(s, n) {
   return `<button class="member-row" data-action="select" data-id="${e(n.id)}">${n.teamIds ? avatar(s, n) : `<i class="group-glyph ${tone(s, n)}">${icon(n === s ? "globe" : groupIcon(n))}</i>`}<span><b>${e(n.name)}</b><small>${e(n.role || n.groupType || (n === s ? "Society" : "Team"))}</small></span>${icon("right")}</button>`;
 }
-export function agentDirectory(s, u) {
-  const roster = s.people.filter((p) => (p.name + " " + p.role).toLowerCase().includes(u.query.toLowerCase()));
-  const cards = roster
-    .map(
-      (p) =>
-        `<button class="directory-card ${p.id === u.selected ? "is-selected" : ""}" data-action="select" data-id="${e(p.id)}">${avatar(s, p)}<b>${e(p.name)}</b><span>${e(p.role || "Agent")}</span><small>${e(p.teamIds.map((id) => entity(s, id)?.name).join(" · "))}</small></button>`,
-    )
-    .join("");
-  return `<section class="directory"><header><div><h1>Agents</h1><p>${count(s.people.length, "agent")} in ${e(s.name)}</p></div>${btn("new-person", "Add agent", "plus", "button coral-action", s.id)}</header>
-    <label class="search-box">${icon("search")}<input id="people-query" aria-label="Find an agent or role" placeholder="Find an agent or role" value="${e(u.query)}"></label><div class="people-grid">${cards || "<p>No matching agents.</p>"}</div></section>`;
-}
-export function inspector(s, data, u) {
-  const n = entity(s, u.selected) || s,
-    type = kind(s, n),
-    person = type === "person",
-    team = type === "team";
-  const rels = s.relations.filter((r) => r.from === n.id || r.to === n.id);
-  const saved = data.favourites.some((f) => f.source === s.id + "/" + n.id);
-  const tabs = [
-    ["about", person ? "Profile" : "Overview"],
-    ["relations", "Ties"],
-    ["tools", "Tools"],
-    ...(n === s || n.id === s.rootGroupId ? [["simulation", "Simulation"]] : []),
-    ...(person
-      ? [
-          ["routine", "Routine"],
-          ["memory", "Memory"],
-        ]
-      : []),
-  ];
-  const actions =
-    (team
-      ? btn(
-          "favourite",
-          saved ? "Update or remove saved preset" : "Save group as preset",
-          "star",
-          saved ? "starred" : "",
-          n.id,
-          true,
-        )
-      : "") + btn("close-inspector", "Close inspector", "x", "", "", true);
-  const noun = person ? "agent" : team ? (n.groupType || "group").toLowerCase() : "society";
-  const edit = btn(team ? "edit-team" : person ? "edit-person" : "edit-society", person ? "Edit profile" : "Edit " + noun, "edit", "button outline", n.id);
-  const idx = person ? portraitOf(n) : -1;
-  const group = team ? n : s.teams.find((t) => n.teamIds?.[0] === t.id);
-  return `<aside class="inspector" id="inspector" data-entity="${e(u.selected)}" data-tab="${e(u.tab)}" aria-label="Inspector"><header class="inspect-bar"><div>${icon(person ? "agent" : team ? "layers" : "globe")}<b>${person ? "Agent profile" : team ? e(n.groupType || "Group") + " settings" : "Society settings"}</b></div><div>${actions}</div></header>
-    <div class="inspect-scroll"><div class="identity ${person ? "character" : "group-identity"} ${group?.color || "gold"}" data-look="${idx}">
-    ${person ? `<div class="hero-art">${actorPortrait(n)}</div><div class="hero-shade"></div><div class="hero-diamond" aria-hidden="true">${icon("diamond")}</div>` : `<i class="hero-glyph">${icon(team ? groupIcon(n) : "globe")}</i>`}
-    <div class="identity-name"><h2>${e(n.name)}</h2><p>${e(person ? n.role || "Agent" : team ? n.groupType || "Team" : "Society")}</p></div></div>
-    <div class="inspect-edit">${edit}</div>
-    <div class="tabs" aria-label="Inspector sections">${tabs.map(([id, label]) => `<button data-action="tab" data-id="${id}" class="${u.tab === id ? "current" : ""}">${label}${id === "relations" ? `<small>${rels.length}</small>` : ""}</button>`).join("")}</div>
-    <div class="inspect-content">${u.tab === "simulation" && (n === s || n.id === s.rootGroupId) ? simulationPanel(s) : u.tab === "tools" ? toolsPanel(s, n) : u.tab === "relations" ? relationshipList(s, n, rels) : u.tab === "memory" && person ? memoryView(n, u) : u.tab === "routine" && person ? routineView(n) : overview(s, n, type, u.folder)}</div></div>
-  </aside>`;
+export function panelContent(s, n, ui, type, relations) {
+  if (ui.tab === "simulation" && (n === s || n.id === s.rootGroupId)) return simulationPanel(s);
+  if (ui.tab === "tools") return toolsPanel(s, n);
+  if (ui.tab === "relations") return relationshipList(s, n, relations);
+  if (ui.tab === "memory" && type === "person") return memoryView(n, ui);
+  if (ui.tab === "routine" && type === "person") return routineView(n);
+  return overview(s, n, type, ui.folder);
 }
 function distribution(s, n, folder) {
   const source = folder?.outlets;

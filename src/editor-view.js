@@ -4,19 +4,6 @@ import { btn, count } from "./elements.js";
 import { orbitView } from "./orbit-view.js";
 import { esc, icon } from "./visuals.js";
 
-const modes = [
-  ["3d", "World", "cube"],
-  ["map", "Canvas", "nodes"],
-  ["split", "Split", "split"],
-];
-export function viewPicker(view) {
-  return `<div class="view-picker" role="group" aria-label="Workspace view">${modes.map(([id, label, symbol]) =>
-    `<button type="button" data-action="view" data-id="${id}" aria-pressed="${view === id}" class="${view === id ? "chosen" : ""}">${icon(symbol)}${label}</button>`,
-  ).join("")}</div>`;
-}
-export function editorLayout() {
-  return '<div class="editor-deck"><section class="map-panel" data-pane="world" aria-label="World view" hidden></section><section class="map-panel" data-pane="canvas" aria-label="Canvas view" hidden></section></div>';
-}
 export function editorPane(s, u, pane, scene) {
   const canvas = pane === "canvas", focus = entity(s, u.focus) || s;
   const parent = entity(s, focus.parentId) || s;

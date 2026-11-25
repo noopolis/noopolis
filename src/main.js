@@ -5,16 +5,14 @@ import { catalogAction, changeAccess } from "./catalog-ui.js";
 import { installWorldPackage } from "./simulation.js";
 import { editSimulation } from "./simulation-panel.js";
 import { setToolContext } from "./access.js";
-import { libraryAction } from "./library.js";
+import { presetAction } from "./preset-actions.js";
 import { createEditing } from "./editing.js";
 import { emptyWorkspace, prepareExample, readWorkspace, entity, kind } from "./model.js";
-import { workspace, bindWorkspace, updateWorkspaceChrome } from "./views.js";
-import { mountEditor } from "./editor-host.js";
-import { drawRobotAvatars } from "./robot-avatars.js";
-import { drawIcons } from "./visuals.js";
+import { bindWorkspace } from "./workspace-events.js";
+import { mountBuilder } from "./app/index.jsx";
 import { sceneHash, chosenSkin } from "./scene-kind.js";
 import { fileAction } from "./workspace-files.js";
-import { bindWelcome, chooseWardPreset, filterProjects, showStarter } from "./home.js";
+import { chooseWardPreset, showStarter } from "./home.js";
 import { openReplay } from "./replay-panel.js";
 import { blankProject, projectFromTemplate, projectTemplates } from "./projects.js";
 import { draftKey, folderRead, folderDismissed, readFolderDraft, restoreFolder } from "./io.js";
@@ -28,7 +26,7 @@ try {
   data = emptyWorkspace();
 }
 const society = () => data.societies.find((s) => s.id === data.active) || data.societies[0];
-document.title = ({ map: "Workspace", agents: "Agents", home: "Welcome", library: "Library" }[page]) + " | Noopolis";
+document.title = ({ map: "Workspace", agents: "Agents", home: "Welcome", marketplace: "Marketplace" }[page]) + " | Noopolis";
 const ui = { memories: memoryPackets() };
 let redraw = () => {},
   graph,
@@ -61,9 +59,28 @@ function navigate(next, view) {
   saveView(ui);
   location.assign(pageUrl(next) + (view ? "#" + view : ""));
 }
+const paint = mountBuilder(app);
+function attachEditor(editor) {
+  graph = editor;
+  redraw = editor?.draw || (() => {});
+}
+const canvasActions = {
+    persist,
+    toast,
+    focusChanged: () => {
+      syncPlace(society(), ui.focus);
+      if (ui.view === "split") render(true);
+    },
+    dropSkin: (id, target) => action("apply-skin", id, { target }).catch((e) => toast(e.message)),
+    dropAsset: (id, target) => action("assign-asset", id, { target }).catch((e) => toast(e.message)),
+    dropPreset: (id, parent, point) =>
+      action("use-template", id, { drop: true, parent, point }).catch((e) => toast(e.message)),
+    connect: (from, to) => action("new-relation", from, { target: to }).catch((e) => toast(e.message)),
+    drop: (type, parent, position) => action(type, parent, { position }).catch((e) => toast(e.message)),
+  };
 function render(keepWorld = false) {
   const s = society();
-  if (!s && page !== "home" && page !== "library") {
+  if (!s && page !== "home" && page !== "marketplace") {
     location.replace(pageUrl("home"));
     return;
   }
@@ -75,43 +92,16 @@ function render(keepWorld = false) {
     if (["memory", "routine"].includes(ui.tab) && kind(s, entity(s, ui.selected)) !== "person") ui.tab = "about";
   }
   const focusable = "button[data-action],button[data-orbit-id],.orbit-space";
-  const previous = document.activeElement?.closest(focusable)?.dataset;
+  const previousElement = document.activeElement?.closest(focusable);
+  const previous = previousElement?.dataset;
   const scrollTop = app.querySelector(".inspect-scroll")?.scrollTop || 0;
   const prior = app.querySelector("#inspector")?.dataset;
-  if (page === "map" && graph?.project === s) {
-    updateWorkspaceChrome(app, data, s, ui);
-  } else {
-    graph?.dispose();
-    graph = null;
-    app.innerHTML = workspace(data, s, ui);
-    drawIcons(app);
-    drawRobotAvatars(app);
-  }
-  if (page === "home" && ui.savedQuery) filterProjects(app, ui.savedQuery);
+  paint({ data, project: s, ui, onAction: action, onCreate: createBlank, editor: { tools: canvasActions, revision, keepWorld, inspect: select, onMount: attachEditor } });
+  if (page === "map") syncPlace(s, ui.focus);
   const sheet = app.querySelector("#inspector");
   if (sheet && ui.selected === prior?.entity && ui.tab === prior?.tab)
     sheet.querySelector(".inspect-scroll").scrollTop = scrollTop;
-  const canvasActions = {
-    persist,
-    toast,
-    focusChanged: () => {
-      syncPlace(s, ui.focus);
-      if (ui.view === "split") render(true);
-    },
-    dropSkin: (id, target) => action("apply-skin", id, { target }).catch((e) => toast(e.message)),
-    dropAsset: (id, target) => action("assign-asset", id, { target }).catch((e) => toast(e.message)),
-    dropPreset: (id, parent, point) =>
-      action("use-template", id, { drop: true, parent, point }).catch((e) => toast(e.message)),
-    connect: (from, to) => action("new-relation", from, { target: to }).catch((e) => toast(e.message)),
-    drop: (type, parent, position) => action(type, parent, { position }).catch((e) => toast(e.message)),
-  };
-  if (page === "map") {
-    graph ??= mountEditor(app.querySelector(".editor-deck"), s, ui, select, canvasActions);
-    graph.sync(revision, keepWorld);
-    syncPlace(s, ui.focus);
-  }
-  redraw = graph?.draw || (() => {});
-  if (previous)
+  if (previous && !previousElement.isConnected)
     Array.from(app.querySelectorAll(focusable))
       .find(({ dataset: b }) => b.action === previous.action && b.id === previous.id && b.orbitId === previous.orbitId)
       ?.focus({ preventScroll: true });
@@ -150,7 +140,9 @@ function openNew(project) {
   persist(fillFolder);
   navigate("map", chosenSkin(project) ? sceneHash(project) : "");
 }
-bindWelcome(app, ui, (name, type, skin) => openNew(blankProject(name, type, skin)));
+function createBlank(name, type, skin) {
+  openNew(blankProject(name, type, skin));
+}
 const edit = createEditing({ society, ui, persist, toast });
 async function action(name, id, options = {}) {
   const s = society(),
@@ -200,7 +192,7 @@ async function action(name, id, options = {}) {
       installWorldPackage(s, id);
       Object.assign(ui, { selected: s.rootGroupId || s.id, tab: "simulation", inspectorOpen: true, mobileInspector: true, shelf: false });
       persist();
-      if (page === "library") navigate("map");
+      if (page === "marketplace") navigate("map");
       break;
     case "project-settings":
       ui.navOpen = false;
@@ -313,7 +305,7 @@ async function action(name, id, options = {}) {
     case "favourite":
     case "use-template":
     case "remove-template":
-      return libraryAction(name, id, { data, s, n, ui, persist, toast, render, navigate }, options);
+      return presetAction(name, id, { data, s, n, ui, persist, toast, render, navigate }, options);
     case "export":
     case "delete-project":
     case "import":

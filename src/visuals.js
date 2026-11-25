@@ -4,7 +4,8 @@ export const palettes = {
   green: { ink: "#38755c", deep: "#295d49", light: "#d9eadd", mid: "#95bca1", face: "#b7d6bc" },
   gold: { ink: "#8e6a27", deep: "#735322", light: "#f6e9c6", mid: "#d3ba79", face: "#e8d49d" },
 };
-const paths = {
+export const iconPaths = {
+  marketplace: "M3 10L5 4H19L21 10M3 10C3 14 7.5 14 7.5 10C7.5 14 12 14 12 10C12 14 16.5 14 16.5 10C16.5 14 21 14 21 10M5 13V21H19V13M9 21V16H14V21",
   split: "M3 4H21V20H3ZM12 4V20",
   agent: "M8 5H16Q20 5 20 9V16Q20 19 16 19H8Q4 19 4 16V9Q4 5 8 5ZM12 2V5M1 10V14M23 10V14M8 10V12M16 10V12M10 15H14",
   orbit: "M19 6C13 3 4 6 3 12S9 20 16 17S23 9 19 6ZM14 11A2.5 2.5 0 1 1 9 11A2.5 2.5 0 1 1 14 11ZM18 3V7H22",
@@ -62,7 +63,6 @@ export const esc = (value) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
 export const icon = (name) => '<canvas class="icon" data-icon="' + name + '" aria-hidden="true"></canvas>';
-export const brand = '<span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>';
 export function drawIcons(root = document) {
   for (const c of root.querySelectorAll("[data-icon]")) {
     const size = 48;
@@ -74,6 +74,6 @@ export function drawIcons(root = document) {
     ctx.lineWidth = 1.65;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    if (paths[c.dataset.icon]) ctx.stroke(new Path2D(paths[c.dataset.icon]));
+    if (iconPaths[c.dataset.icon]) ctx.stroke(new Path2D(iconPaths[c.dataset.icon]));
   }
 }

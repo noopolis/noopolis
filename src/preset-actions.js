@@ -7,7 +7,7 @@ import { sceneKind, sceneBranch, sceneHash } from "./scene-kind.js";
 import { cityLayout } from "./city-layout.js";
 import { modal, confirmChange } from "./forms.js";
 
-export function libraryAction(name, id, { data, s, n, ui, persist, toast, render, navigate }, options = {}) {
+export function presetAction(name, id, { data, s, n, ui, persist, toast, render, navigate }, options = {}) {
   const dialog = document.querySelector("#dialog");
   switch (name) {
     case "preset-tab":
@@ -26,7 +26,7 @@ export function libraryAction(name, id, { data, s, n, ui, persist, toast, render
         else data.favourites.push(f);
         ui.presetTab = "saved";
         persist(false);
-        toast(n.name + " saved to the preset library.");
+        toast(n.name + " saved to your presets.");
       };
       if (existing)
         modal(
@@ -86,7 +86,7 @@ export function libraryAction(name, id, { data, s, n, ui, persist, toast, render
     case "remove-template":
       confirmChange(
         "Remove saved preset?",
-        "Remove this entry from your personal preset library?",
+        "Remove this entry from your saved presets?",
         "Remove preset",
         () => {
           data.favourites = data.favourites.filter((f) => f.id !== id);

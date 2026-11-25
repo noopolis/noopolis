@@ -58,3 +58,9 @@
   .welcome-dock.is-browsing .saved-projects { display: flex; padding: 14px; }
   .welcome-dock.is-browsing + .welcome-canvas { display: none; }
 }
+
+@media (max-width: 420px) {
+  .welcome-nav { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr); gap: 1px; padding-inline: 4px; }
+  .welcome-nav-item { gap: 3px; padding-inline: 1px; font-size: 12px; }
+  .welcome-nav-item .icon { width: 14px; height: 14px; flex: none; }
+}

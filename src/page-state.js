@@ -1,6 +1,7 @@
 import { documentPage } from "./routes.js";
 import { STORAGE } from "./model.js";
-import { cityHome, homeOrbit, isometric, projectCamera } from "./orbit-camera.js";
+import { homeOrbit } from "./orbit-camera.js";
+import { rendererRegistry } from "./renderers/index.js";
 import { cityLayout } from "./city-layout.js";
 import { focusSkin, skinCatalog } from "./scene-kind.js";
 export const page = documentPage(new URL(location.href), document.body.dataset.page);
@@ -70,7 +71,7 @@ export function newState(s) {
   const focus = address || stored?.focus,
     scene = focusSkin(s, focus),
     spatial = scene !== "hierarchy";
-  const home = scene === "city" ? cityHome : spatial ? isometric : projectCamera(s);
+  const home = rendererRegistry.get(scene).camera(s);
   const state = {
     societyId: s.id,
     focus: s.id,
@@ -164,7 +165,7 @@ export function newState(s) {
         }
       : {}),
     shelf: openPalette,
-    inspectorOpen: page === "library" ? false : state.inspectorOpen,
+    inspectorOpen: page === "marketplace" ? false : state.inspectorOpen,
     mobileInspector: false,
     pendingPort: null,
     navOpen: false,

@@ -40,6 +40,7 @@ export function blankProject(name, type = "society", skin = "") {
 
 export function templateType(template) {
   if (template.societyPreset) return "society";
+  if (template.marketplaceSlug) return "organization";
   const root = template.teams.find((t) => t.id === template.root);
   return root?.groupType === "Organization" ? "organization" : "team";
 }
