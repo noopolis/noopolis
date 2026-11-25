@@ -1,0 +1,72 @@
+import { BUILDING_USES } from "../model.js";
+import { cityHome, isometric, projectCamera } from "../orbit-camera.js";
+import { createRendererRegistry } from "./registry.js";
+
+export const isHousehold = (t) => t?.mapSymbol === "house" || t?.groupType === "Household";
+export const hasCity = (s) =>
+  !!s?.teams.some(
+    (t) =>
+      ["house", "school", "office", "district"].includes(t.mapSymbol) ||
+      isHousehold(t) ||
+      Object.hasOwn(BUILDING_USES, t.buildingUse) ||
+      t.sceneRenderer === "city",
+  );
+export const isDelegation = (g) =>
+  g.summitRole === "delegation" ||
+  /(?:member country|regional union(?: member)?) at the G(?:7|20) table\./i.test(g.description);
+
+export const rendererRegistry = createRendererRegistry(
+  [
+    {
+      id: "summit",
+      engine: "building",
+      camera: () => isometric,
+      keepsRoot: () => true,
+      name: "World Summit",
+      tab: "Summit hall",
+      icon: "globe",
+      description: "A plenary with rooms for delegations and their briefing teams.",
+      matches: (s, root) => s.teams.some((t) => (!t.parentId || t.parentId === root?.id) && isDelegation(t)),
+    },
+    {
+      id: "city",
+      engine: "city",
+      camera: () => ({ ...cityHome, orthographic: false }),
+      keepsRoot: isHousehold,
+      matchesGroup: isHousehold,
+      name: "City",
+      tab: "City",
+      icon: "home",
+      description: "Neighborhoods with homes, workplaces and shared streets.",
+      matches: (s, root) =>
+        isHousehold(root) ||
+        (!root &&
+          s.projectType !== "organization" &&
+          (hasCity(s) || (s.projectType === "society" && (s.teams.length || !s.people.length)))),
+    },
+    {
+      id: "building",
+      engine: "building",
+      camera: () => isometric,
+      keepsRoot: () => true,
+      matchesGroup: (t) => t.groupType === "Organization",
+      name: "Office building",
+      tab: "Building",
+      icon: "org",
+      description: "A cutaway building with floors, offices and a desk for each member.",
+      matches: (s, root) => s.projectType === "organization" || root?.groupType === "Organization",
+    },
+    {
+      id: "hierarchy",
+      engine: "hierarchy",
+      camera: (s) => ({ orthographic: false, ...projectCamera(s) }),
+      keepsRoot: () => false,
+      name: "Hierarchy",
+      tab: "3D",
+      icon: "relation",
+      description: "An orbiting graph of groups, members and their relationships.",
+      matches: () => false,
+    },
+  ],
+  "hierarchy",
+);

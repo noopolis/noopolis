@@ -103,3 +103,23 @@ test("an explicitly skinned group stays a single entrance in its parent, includi
   assert.equal(commission.depth, 2);
   assert.deepEqual(commission.path, ["canada", "commission-canada"]);
 });
+
+test("team types select their registered engine while an explicit parent skin keeps its scope", async () => {
+  const { createRendererRegistry } = await import("./renderers/registry.js");
+  const { rendererRegistry } = await import("./renderers/index.js");
+  const fakeMount = () => {};
+  const resolve = rendererRegistry.bind({ city: fakeMount, building: fakeMount, hierarchy: fakeMount });
+  const team = blankProject("Desk", "team");
+  team.teams.push({ ...teamFields("studio", "Studio", team.rootGroupId), groupType: "Organization" });
+  assert.equal(resolve(team).id, "hierarchy");
+  const branch = sceneBranch(team, "studio");
+  assert.equal(resolve(branch).id, "building");
+  assert.equal(resolve(branch).mount, fakeMount);
+  team.sceneRenderer = "hierarchy";
+  assert.equal(sceneBranch(team, "studio"), team);
+  team.teams[1].sceneRenderer = "summit";
+  assert.equal(resolve(sceneBranch(team, "studio")).id, "summit");
+  assert.throws(() => rendererRegistry.bind({}), /Missing drawing engine/);
+  const repeated = { id: "house", engine: "city", matches: () => true };
+  assert.throws(() => createRendererRegistry([repeated, repeated], "house"), /duplicate/);
+});
