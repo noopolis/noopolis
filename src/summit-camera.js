@@ -1,16 +1,16 @@
 import { cityCamera } from "./city-painter.js";
+import { cameraFlight, framingPose } from "./camera-flight.js";
 import { zoomAt } from "./city-cutaway.js";
 import { frameOf, roomCorners } from "./summit-scene.js";
 
-export function summitCamera(state, b, refresh) {
-  let animation = 0,
-    current,
+export function summitCamera(state, b, refresh, signal) {
+  const flight = cameraFlight(signal);
+  let current,
     home,
     scene,
     floorMove;
   const stop = () => {
-    cancelAnimationFrame(animation);
-    animation = 0;
+    flight.cancel();
     floorMove = null;
   };
   function target(key) {
@@ -36,17 +36,10 @@ export function summitCamera(state, b, refresh) {
   function frame(key, animate, followStairs = false) {
     if (!home) return;
     stop();
-    const f = target(key),
-      end = camera(f, 1, { x: 0, y: 0 }),
-      scale = end.fit / home.fit;
-    const old = current || camera(scene.frame, state.zoom, state.orbitPan, state.summitCamera?.point),
-      at = old.project(f.center);
-    const from = { x: at.x - home.w / 2, y: at.y - home.h / 2, zoom: state.zoom };
+    const f = target(key), end = camera(f, 1, { x: 0, y: 0 });
+    const old = current || camera(scene.frame, state.zoom, state.orbitPan, state.summitCamera?.point);
+    const finish = framingPose(state, old, end, home.fit);
     state.summitCamera = { key, point: f.center, layout: scene.layout };
-    const finish = (t) => {
-      state.zoom = from.zoom * Math.pow(scale / from.zoom, t);
-      state.orbitPan = { x: from.x * (1 - t), y: from.y * (1 - t) };
-    };
     if (!animate || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       finish(1);
       return;
@@ -55,15 +48,7 @@ export function summitCamera(state, b, refresh) {
       floorMove = finish;
       return;
     }
-    const start = performance.now();
-    finish(0);
-    const tick = (now) => {
-      const t = Math.min(1, (now - start) / 230);
-      finish(1 - (1 - t) ** 3);
-      refresh();
-      if (t < 1) animation = requestAnimationFrame(tick);
-    };
-    animation = requestAnimationFrame(tick);
+    flight.start(t => { finish(t); refresh(); });
   }
   function draw(next, w, h, room, floorProgress) {
     scene = next;

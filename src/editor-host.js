@@ -4,6 +4,25 @@ import { mountCanvas } from "./canvas.js";
 import { mountScene } from "./scene-views.js";
 import { drawIcons } from "./visuals.js";
 import { drawRobotAvatars } from "./robot-avatars.js";
+import { skinOwner } from "./scene-kind.js";
+
+function lastWorldFrame(entry) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const source = entry.panel.querySelector("#orbit");
+  if (!source?.width || !source.height) return;
+  // WebGL releases its drawing buffer after compositing. Copy the last pose
+  // before disposing the outgoing renderer and its graphics resources.
+  entry.graph.draw();
+  const frame = document.createElement("canvas");
+  frame.className = "world-handoff";
+  frame.setAttribute("aria-hidden", "true");
+  frame.width = source.width;
+  frame.height = source.height;
+  const context = frame.getContext("2d");
+  if (!context) return;
+  context.drawImage(source, 0, 0);
+  return frame;
+}
 
 // Each surface owns its camera, listeners and resize observer. Opening the
 // inspector or adding the second view keeps the first surface mounted.
@@ -12,6 +31,7 @@ export function mountEditor(deck, project, ui, inspect, actions) {
   function unmount(pane) {
     const entry = mounted.get(pane);
     if (!entry) return;
+    entry.panel.querySelector(".world-handoff")?.getAnimations().forEach(animation => animation.cancel());
     entry.observer.disconnect();
     entry.graph.dispose?.();
     entry.panel.replaceChildren();
@@ -40,13 +60,21 @@ export function mountEditor(deck, project, ui, inspect, actions) {
         entry.tool = ui.tool;
         continue;
       }
+      const previousOwner = !canvas && entry?.revision === revision && entry.focus !== ui.focus
+        && entry.graph.owner !== skinOwner(project, ui.focus).id ? entry.graph.owner : null;
+      const outgoing = previousOwner && lastWorldFrame(entry);
       unmount(pane);
       const scene = canvas ? buildCanvasScene(project, ui.focus) : null;
       panel.innerHTML = editorPane(project, ui, pane, scene);
       drawIcons(panel);
       drawRobotAvatars(panel);
       const graph = canvas ? mountCanvas(panel.querySelector(".viewport"), project, scene, ui, actions)
-        : mountScene(panel.querySelector("#orbit"), project, ui, inspect, actions);
+        : mountScene(panel.querySelector("#orbit"), project, ui, inspect, { ...actions, previousOwner });
+      if (outgoing) {
+        panel.querySelector(".orbit-space").append(outgoing);
+        const dissolve = outgoing.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: "ease-out" });
+        dissolve.onfinish = dissolve.oncancel = () => outgoing.remove();
+      }
       const stage = panel.querySelector(".map-stage");
       let width = stage.clientWidth, height = stage.clientHeight;
       function resize() {

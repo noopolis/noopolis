@@ -106,5 +106,5 @@ export function mountScene(canvas, project, u, inspect, actions) {
       location.hash !== "#" + sceneHash(project, u.focus))
   )
     history.replaceState(null, "", sceneUrl(u.focus === project.id ? null : u.focus, sceneHash(project, u.focus)));
-  return { ...graph, select };
+  return { ...graph, select, owner: branch.id };
 }

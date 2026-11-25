@@ -1,8 +1,9 @@
 import { sceneUrl } from "./routes.js";
 import { cityLayout } from "./city-layout.js";
-import { civicStyles } from "./city-architecture.js";
+import { cameraFlight, framingPose } from "./camera-flight.js";
+import { cityScope, showCityScope } from "./city-scope.js";
 import { streetMesh } from "./city-blocks.js";
-import { placeBounds, pivotOn, zoomAt } from "./city-cutaway.js";
+import { pivotOn, zoomAt } from "./city-cutaway.js";
 import { cityCamera, cityPainter, placeAt } from "./city-painter.js";
 import { bindOrbitInput } from "./orbit-input.js";
 import { cityHome } from "./orbit-camera.js";
@@ -12,73 +13,27 @@ import { cityFloorView } from "./city-floor-view.js";
 import { cityTour } from "./city-tour.js";
 import { drawIcons, esc, icon } from "./visuals.js";
 
-const noun = { house: "home", school: "school", office: "workplace" };
-
 export function mountCity(canvas, s, u, inspect, actions) {
   const city = cityLayout(s),
     standalone = city.places.get(s.rootGroupId);
-  const place = city.places.get(u.focus) ?? (u.focus === s.id ? standalone : undefined);
-  const district = city.districts.get(place?.district || u.focus);
-  const currentDistrict = district?.id !== s.id ? district : null;
+  const mesh = streetMesh(city);
+  const places = [...city.places.values()];
+  let scope = cityScope(city, s, u.focus);
+  let { place, currentDistrict, bounds, whole, sectionPlaces } = scope;
   const floorOf = (p) =>
     p && (u.cityFloorPlace === p.id || (!u.cityFloorPlace && place === p))
       ? Math.max(0, Math.min(u.cityFloor || 0, p.plan.floors.length - 1))
       : 0;
-  const mesh = streetMesh(city);
-  const bounds = place ? placeBounds(place) : currentDistrict?.bounds || city.bounds;
-  const scope = place?.id || currentDistrict?.id || s.id;
-  if (u.cityScope !== scope) Object.assign(u, { cityScope: scope, cityAnchor: null, cityTarget: place?.id });
+  if (u.cityScope !== scope.id) Object.assign(u, { cityScope: scope.id, cityAnchor: null, cityTarget: place?.id });
   const space = canvas.parentElement,
     pane = space.parentElement,
     stage = pane.parentElement;
   pane.classList.add("city-pane");
-  pane.dataset.cityScope = place?.id || currentDistrict?.id || s.id;
-  space.setAttribute(
-    "aria-label",
-    place ? place.name + " floor plan" : s.name + " city map. Choose a building to look inside.",
-  );
   const layer = space.querySelector(".orbit-nodes"),
     tools = stage.querySelector(".orbit-tools");
-  const crumb = pane.querySelector(".orbit-path"),
-    badge = stage.querySelector("[data-zoom]");
-  const heading = stage.parentElement.querySelector(".canvas-heading"),
-    summary = heading.closest("header").querySelector("p");
-  const whole = !(place || currentDistrict),
-    places = [...city.places.values()];
-  const sectionPlaces = currentDistrict?.places || places;
-  const homes = sectionPlaces.filter((p) => p.kind === "house");
-  const population = new Set((homes.length ? homes : sectionPlaces).flatMap((p) => p.members.map((a) => a.id)));
-  const placeCounts = new Map(Object.values(noun).map(name => [name, 0]));
-  for (const p of sectionPlaces) {
-    const type = civicStyles[p.use]?.noun || noun[p.kind];
-    placeCounts.set(type, (placeCounts.get(type) || 0) + 1);
-  }
-  heading.textContent = place?.name || currentDistrict?.name || s.name;
-  summary.textContent = place
-    ? [
-        count(
-          place.members.length,
-          place.kind === "house" ? "resident" : "agent",
-          place.kind === "house" ? "residents" : "agents",
-        ),
-        place.kind === "house" ? count(place.plan.bedrooms, "bedroom") : count(place.members.length, "desk"),
-        count(place.plan.floors.length, "floor"),
-      ].join(" · ")
-    : [
-        ...[...placeCounts].filter(([, n]) => n).map(([name, n]) => count(n, name)),
-        count(population.size, homes.length ? "resident" : "agent", homes.length ? "residents" : "agents"),
-      ].join(" · ");
-
+  const badge = stage.querySelector("[data-zoom]");
   const toolbar = document.createElement("div");
   toolbar.className = "city-toolbar";
-  const to = (id, name) => '<button type="button" data-city-go="' + esc(id) + '">' + esc(name) + "</button>";
-  crumb.hidden = whole || !!standalone;
-  crumb.innerHTML = [
-    to(s.id, s.name),
-    ...(currentDistrict ? [to(currentDistrict.id, currentDistrict.name)] : []),
-    ...(place ? ['<span aria-current="page">' + esc(place.name) + "</span>"] : []),
-  ].join(icon("right"));
-  if (!place && currentDistrict) crumb.lastElementChild?.setAttribute("aria-current", "page");
   const options = [...city.districts.values()]
     .map(
       (d) =>
@@ -102,7 +57,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
     !!u.cityPlan +
     '">' +
     icon("grid") +
-    (place ? "Floor plan" : "Street plan") +
+    "Street plan" +
     "</button>";
   pane.append(toolbar);
   const travel = document.createElement("div");
@@ -144,7 +99,9 @@ export function mountCity(canvas, s, u, inspect, actions) {
   const painter = cityPainter(canvas, mesh),
     abort = new AbortController(),
     { signal } = abort;
-  const positionLabels = cityLabels(layer, s, u, city, whole, sectionPlaces);
+  const flight = cameraFlight(signal);
+  let positionLabels, tourEvents;
+  signal.addEventListener("abort", () => tourEvents?.abort(), { once: true });
   const floors = cityFloorView(space, u, mesh, draw, signal);
   let camera,
     tour,
@@ -164,27 +121,69 @@ export function mountCity(canvas, s, u, inspect, actions) {
       ...cityHome,
     });
   }
-  function go(id, personId) {
-    const next = city.places.get(id),
-      area = city.districts.get(id);
-    if (!next && !area && id !== s.id) return;
-    const enteredFloor = next && overlay?.id === id && overlay.amount > 0.72 ? floorOf(next) : null;
-    u.focus = id;
+  function showScope(next) {
+    scope = next;
+    ({ place, currentDistrict, bounds, whole, sectionPlaces } = scope);
+    u.cityScope = scope.id;
+    showCityScope(space, s, scope, standalone, toolbar);
+    positionLabels = cityLabels(layer, s, u, city, whole, sectionPlaces);
+    tourEvents?.abort();
+    tour = null;
+    delete pane.dataset.tour;
+    if (!place) {
+      tourEvents = new AbortController();
+      tour = cityTour({
+        pane, toolbar, state: u, bounds, places: sectionPlaces, camera: () => camera, draw,
+        signal: tourEvents.signal, autoplay: whole && u.focus === u.societyId && !u.shelf,
+      });
+    }
+  }
+  function heightOf(p, floor) {
+    return p ? p.shell.base + (p.shell.height / p.plan.floors.length) * (floor + 0.7) : 5.1;
+  }
+  function go(id, personId, home = false) {
+    if (!camera || (!city.places.has(id) && !city.districts.has(id) && id !== s.id)) return;
+    const target = cityScope(city, s, id), next = target.place, from = camera;
+    const before = space.getBoundingClientRect();
+    const focusedOnMap = space.contains(document.activeElement);
+    const level = next && overlay?.id === id && overlay.amount > 0.72 ? floorOf(next) : null;
+    const local = actions.sameSkin(id);
+    flight.cancel();
+    tour?.stop();
+    tip.hidden = true;
     u.cityFloorPlace = id;
-    u.cityFloor =
-      personId && next
-        ? Math.max(
-            0,
-            next.plan.floors.findIndex((rooms) => rooms.some((r) => r.people.some((p) => p.id === personId))),
-          )
-        : enteredFloor ?? 0;
-    if (next?.childSkin && (enteredFloor !== null || personId))
-      u.floorEntry = { id, index: u.cityFloor };
-    // Explicit navigation frames the destination on its street.
+    u.cityFloor = personId && next ? Math.max(0, next.plan.floors.findIndex(rooms =>
+      rooms.some(r => r.people.some(p => p.id === personId)))) : level ?? 0;
+    u.cityTarget = next?.id;
     u.cityPlan = false;
-    resetCamera();
-    history.replaceState(null, "", sceneUrl(id === s.id ? null : id));
-    inspect(personId || id, false, !!next);
+    if (home) Object.assign(u, cityHome);
+    syncTools();
+    tools.hidden = false;
+    toolbar.querySelector("[data-city-plan]").setAttribute("aria-pressed", "false");
+    function enter() {
+      u.focus = id;
+      if (!local && next?.childSkin && (level !== null || personId))
+        u.floorEntry = { id, index: u.cityFloor };
+      history.replaceState(null, "", sceneUrl(id === s.id ? null : id));
+      inspect(personId || id, false, !!next, local);
+    }
+    if (local) {
+      u.focus = id;
+      u.cityAnchor = null;
+      showScope(target);
+      updateSelection();
+      enter();
+    } else {
+      inspect(personId || id, false, !!next, true);
+    }
+    const after = space.getBoundingClientRect();
+    const w = space.clientWidth || from.w, h = space.clientHeight || from.h;
+    const end = cityCamera(target.bounds, heightOf(next, u.cityFloor), u, w, h);
+    const baseFit = local ? end.fit : cityCamera(bounds, heightOf(place, floorOf(place)), u, w, h).fit;
+    if (!local) u.cityAnchor = end.center;
+    const pose = framingPose(u, from, end, baseFit, before.left - after.left, before.top - after.top);
+    flight.start(t => { pose(t); draw(); }, local ? undefined : enter);
+    if (focusedOnMap && document.activeElement === document.body) space.focus({ preventScroll: true });
   }
   function open(id) {
     if (floors.open(id)) return;
@@ -197,11 +196,14 @@ export function mountCity(canvas, s, u, inspect, actions) {
     return true;
   }
   function fit() {
-    resetCamera();
-    if (!standalone && !whole) go(s.id);
-    else draw();
+    flight.cancel();
+    tour?.stop();
+    if (!standalone && !whole) go(s.id, null, true);
+    else { resetCamera(); draw(); }
   }
   function zoom(delta, pivot, target) {
+    flight.cancel();
+    tour?.stop();
     if (!camera) return;
     const p = pivot || { x: camera.w / 2, y: camera.h / 2 };
     const id = target || placeAt(mesh, camera, p.x, p.y, overlay);
@@ -229,9 +231,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
       canvas.height = Math.round(h * ratio);
     }
     const cameraLevel = floors.cameraFloor(place, floorOf(place));
-    const height = place
-      ? place.shell.base + (place.shell.height / place.plan.floors.length) * (cameraLevel + 0.7)
-      : 5.1;
+    const height = heightOf(place, cameraLevel);
     camera = cityCamera(bounds, height, u, w, h, u.cityPlan, u.cityAnchor);
     let target = city.places.get(u.cityTarget) || place;
     const centerDistance = (p) => {
@@ -252,6 +252,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
     tour?.ready();
   }
   function setPlan(value) {
+    flight.cancel();
     u.cityPlan = value;
     syncTools();
     tools.hidden = value;
@@ -261,9 +262,10 @@ export function mountCity(canvas, s, u, inspect, actions) {
     u.orbitPan = { x: 0, y: 0 };
     draw();
   }
-  const syncTools = bindOrbitInput(space, u, tools, { draw, open, up, zoom, fit, panOnly: () => u.cityPlan }, signal);
+  const syncTools = bindOrbitInput(space, u, tools, { draw, open, up, zoom, fit, interrupt: flight.cancel, panOnly: () => u.cityPlan }, signal);
   tools.hidden = !!u.cityPlan;
   function handleClick(e) {
+    if (e.target.closest("[data-city-tour-button]")) flight.cancel();
     const nav = e.target.closest("[data-city-go]");
     if (nav) {
       go(nav.dataset.cityGo, nav.dataset.cityPerson);
@@ -276,7 +278,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
     if (e.defaultPrevented || !space.contains(e.target) || e.target.closest("button") || !camera) return;
     const { x, y } = point(e),
       id = placeAt(mesh, camera, x, y, overlay);
-    if (id && id !== place?.id && id !== currentDistrict?.id && id !== s.id) open(id);
+    if (id && id !== s.id) open(id);
   }
   pane.addEventListener("click", handleClick, { signal });
   toolbar.addEventListener(
@@ -348,12 +350,18 @@ export function mountCity(canvas, s, u, inspect, actions) {
     },
     { signal },
   );
-  if (!place)
-    tour = cityTour({
-      pane, toolbar, state: u, bounds, places: sectionPlaces, camera: () => camera, draw, signal,
-      autoplay: whole && u.focus === u.societyId && !u.shelf,
-    });
-  draw();
+  showScope(scope);
+  // A nested interior has its own geometry. On the return trip, start at its
+  // exterior in this city, then pull back into the requested neighborhood.
+  const previous = actions.previousOwner;
+  const w = space.clientWidth, h = space.clientHeight;
+  if (w && h && previous && previous !== scope.id && (city.places.has(previous) || city.districts.has(previous))) {
+    const origin = cityScope(city, s, previous);
+    const from = cityCamera(origin.bounds, heightOf(origin.place, 0), u, w, h);
+    const to = cityCamera(bounds, heightOf(place, floorOf(place)), u, w, h);
+    const pose = framingPose(u, from, to, to.fit);
+    flight.start(t => { pose(t); draw(); });
+  } else draw();
   return {
     draw,
     resize: draw,

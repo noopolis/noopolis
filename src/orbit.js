@@ -1,5 +1,6 @@
 import { projectCamera } from "./orbit-camera.js";
 import { bindOrbitInput } from "./orbit-input.js";
+import { cameraFlight } from "./camera-flight.js";
 import { orbitLayout } from "./orbit-layout.js";
 import { paintOrbit } from "./orbit-paint.js";
 import { orbitScope } from "./orbit-scope.js";
@@ -19,6 +20,7 @@ export function orbit(canvas, s, u, inspect, actions) {
   const badge = stage.querySelector("[data-zoom]");
   const abort = new AbortController(),
     { signal } = abort;
+  const flight = cameraFlight(signal);
   let scene,
     layout,
     sizeKey,
@@ -60,7 +62,8 @@ export function orbit(canvas, s, u, inspect, actions) {
     badge.textContent = Math.round(u.zoom * 100) + "%";
     restoreFocus?.focus({ preventScroll: true });
   }
-  function go(id, members = false, scale = 1) {
+  function go(id, members = false, scale = 1, origin) {
+    flight.cancel();
     u.focus = id === scene.root.id ? s.id : id;
     u.orbitMembers = members;
     u.orbitPage = 0;
@@ -68,6 +71,18 @@ export function orbit(canvas, s, u, inspect, actions) {
     u.zoom = scale;
     load();
     draw();
+    const owner = origin && hits.find(hit => hit.id === scene.owner.id);
+    if (owner) {
+      const startZoom = scale * origin.body.w / owner.body.w;
+      const cx = space.clientWidth / 2, cy = space.clientHeight / 2;
+      const dx = origin.x - cx - (owner.x - cx) * startZoom / scale;
+      const dy = origin.y - cy - (owner.y - cy) * startZoom / scale;
+      flight.start(t => {
+        u.zoom = startZoom * (scale / startZoom) ** t;
+        u.orbitPan = { x: dx * (1 - t), y: dy * (1 - t) };
+        draw();
+      });
+    }
     actions.focusChanged();
   }
   function up() {
@@ -81,20 +96,34 @@ export function orbit(canvas, s, u, inspect, actions) {
       n && n.id !== scene.owner.id && n.type !== "person" && (n.count || s.teams.some((t) => t.parentId === n.id))
     );
   }
-  function enter(n) {
-    go(n.type === "members" ? scene.owner.id : n.id, n.type === "members");
+  function enter(n, origin) {
+    go(n.type === "members" ? scene.owner.id : n.id, n.type === "members", 1, origin);
   }
   function open(id) {
     const n = scene.nodes.find((node) => node.id === id);
     if (!n) return;
+    const origin = hits.find(hit => hit.id === id);
+    if (origin && n.type !== "person" && n.type !== "members" && !actions.sameSkin(id)) {
+      const zoom = u.zoom, pan = { ...u.orbitPan };
+      const dx = origin.x - space.clientWidth / 2 - pan.x;
+      const dy = origin.y - space.clientHeight / 2 - pan.y;
+      flight.start(t => {
+        const gain = 1.6 ** t;
+        u.zoom = zoom * gain;
+        u.orbitPan = { x: pan.x * (1 - t) - dx * gain * t, y: pan.y * (1 - t) - dy * gain * t };
+        draw();
+      }, () => { u.focus = id; inspect(id, false); });
+      return;
+    }
     if (!expandable(n)) {
       inspect(id, true);
       return;
     }
-    enter(n);
-    inspect(scene.owner.id, false);
+    enter(n, origin);
+    inspect(scene.owner.id, false, true, true);
   }
   function zoom(delta, pivot, targetId) {
+    flight.cancel();
     if (!delta) return;
     const w = space.clientWidth,
       h = space.clientHeight;
@@ -162,7 +191,7 @@ export function orbit(canvas, s, u, inspect, actions) {
     },
     { signal },
   );
-  bindOrbitInput(space, u, stage.querySelector(".orbit-tools"), { draw, zoom, open, fit, up }, signal);
+  bindOrbitInput(space, u, stage.querySelector(".orbit-tools"), { draw, zoom, open, fit, up, interrupt: flight.cancel }, signal);
   load();
   draw();
   return { draw, zoom, fit, resize: draw, dispose: () => abort.abort() };

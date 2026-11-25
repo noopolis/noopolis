@@ -156,7 +156,7 @@ export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, a
     },
     { signal },
   );
-  signal.addEventListener("abort", stop, { once: true });
+  signal.addEventListener("abort", () => { stop(); button.remove(); }, { once: true });
   phase("idle");
-  return { ready };
+  return { ready, stop };
 }

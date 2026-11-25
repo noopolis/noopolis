@@ -105,6 +105,33 @@ test(
   },
 );
 
+test("entering and leaving a summit connects the hall to its place in the neighborhood", options, async t => {
+  const page = await open(t, europeanDistrict());
+  await page.getByLabel("Find a place").selectOption("lakeside");
+  const world = page.locator('[data-pane="world"]');
+  const owner = () => world.locator(".orbit-pane").getAttribute("data-skin-owner");
+  const zoom = async () => parseInt(await world.locator("[data-zoom]").innerText());
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const time = new Date("2026-03-01T12:00:00Z");
+  await page.clock.install({ time });
+  await page.clock.pauseAt(new Date(time.getTime() + 1000));
+  await world.getByRole("button", { name: "Open G7 summit venue" }).evaluate(b => b.click());
+  assert.equal(await owner(), "lakeside");
+  await page.clock.runFor(288);
+  assert.ok(await zoom() > 100);
+  assert.equal(await owner(), "lakeside");
+  await page.clock.runFor(512);
+  assert.equal(await owner(), "summit-venue");
+  await world.getByRole("button", { name: "Back to Lakeside neighborhood" }).evaluate(b => b.click());
+  assert.equal(await owner(), "lakeside");
+  const entrance = await zoom();
+  await page.clock.runFor(288);
+  const middle = await zoom();
+  assert.ok(entrance > middle && middle > 100, [entrance, middle]);
+  await page.clock.runFor(512);
+  assert.equal(await zoom(), 100);
+});
+
 test("every Lakeside roof reveals its rooms and occupants on zoom and closes again in the street", options, async (t) => {
   const project = europeanDistrict();
   const page = await open(t, project);

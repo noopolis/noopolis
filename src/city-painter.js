@@ -63,11 +63,13 @@ function projectedCamera(view) {
 export function moveCamera(from, to, fraction) {
   if (!from || fraction >= 1) return to;
   const mix = (a, b) => a + (b - a) * fraction;
+  const start = from.project(to.center), end = to.project(to.center);
+  const scale = from.scale * (to.scale / from.scale) ** fraction;
   return projectedCamera({
     ...to,
-    ox: mix(from.ox, to.ox),
-    oy: mix(from.oy, to.oy),
-    scale: from.scale * Math.pow(to.scale / from.scale, fraction),
+    ox: mix(start.x, end.x) - dot(to.center, to.right) * scale,
+    oy: mix(start.y, end.y) - dot(to.center, to.down) * scale,
+    scale,
   });
 }
 

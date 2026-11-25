@@ -62,6 +62,7 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
     "pointerdown",
     (e) => {
       if (e.button !== 0 && e.button !== 1) return;
+      actions.interrupt?.();
       modifier(e.metaKey);
       suppress = false;
       if (e.pointerType === "touch") {
@@ -148,6 +149,7 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
       const vectors = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
       const d = vectors[e.key];
       if (d) {
+        actions.interrupt?.();
         if (tool() === "pan") {
           u.orbitPan.x += d[0] * 30;
           u.orbitPan.y += d[1] * 30;
