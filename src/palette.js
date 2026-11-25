@@ -68,7 +68,7 @@ export function paletteSections(data, s, target) {
     const section = isAsset ? (["personality", "memory"].includes(item.kind) ? "Profiles" : "Infrastructure")
       : { ...titles, family: "Families", agent: "Agents" }[item.kind];
     const symbol = { organization: "org", society: "globe", family: "home", agent: "agent", team: "people" }[item.kind] || "layers";
-    const detail = item.sourceName || (item.source ? "My library" : "Noopolis library");
+    const detail = item.sourceName || (data.savedAgents?.some(a => a.id === item.id) ? "My library" : "Noopolis library");
     sections[section].push(entry(isAsset ? "assign-asset" : "use-template", item.id, item.name, detail,
       symbol, isAsset ? "asset" : "preset", item.description));
   }
