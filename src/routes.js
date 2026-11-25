@@ -19,7 +19,19 @@ export function documentPage(url) {
   return routeParts(url).page;
 }
 
-export function pageUrl(page, from = location.href) {
+// A legacy place link can identify a project only when that place is unambiguous.
+export function projectForUrl(projects, url) {
+  const page = documentPage(url);
+  if (page === "home" || page === "bulletin") return;
+  if (url.searchParams.has("project"))
+    return projects.find((project) => project.id === url.searchParams.get("project"));
+  const place = url.searchParams.get("place");
+  if (page !== "map" || !place) return;
+  const matches = projects.filter((project) => project.id === place || project.teams.some((team) => team.id === place));
+  if (matches.length === 1) return matches[0];
+}
+
+export function pageUrl(page, from = location.href, projectId) {
   const here = new URL(from);
   const key = legacyPages[page] || page;
   const path = pagePaths[key];
@@ -32,6 +44,8 @@ export function pageUrl(page, from = location.href) {
   } else {
     url.pathname = routeParts(here).base + path;
   }
+  const selected = projectId === undefined ? here.searchParams.get("project") : projectId;
+  if (selected && key !== "home") url.searchParams.set("project", selected);
   if (here.searchParams.has("faces")) url.searchParams.set("faces", here.searchParams.get("faces"));
   return url.href;
 }
@@ -40,6 +54,7 @@ export function canonicalUrl(here) {
   if (here.protocol === "file:") return here.href;
   const url = new URL(pageUrl(documentPage(here), here));
   url.search = here.search;
+  if (documentPage(here) === "home") url.searchParams.delete("project");
   if (url.searchParams.get("example") === "bulletin") url.searchParams.delete("example");
   if (here.hash !== "#presets") url.hash = here.hash;
   return url.href;
@@ -59,6 +74,7 @@ export function sceneUrl(place, scene = "city", from = location.href) {
 
 export function syncPlace(project, focus) {
   const url = new URL(location.href);
+  url.searchParams.set("project", project.id);
   if (focus && focus !== project.id) url.searchParams.set("place", focus);
   else url.searchParams.delete("place");
   if (url.href !== location.href) history.replaceState(null, "", url);

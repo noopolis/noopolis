@@ -37,6 +37,11 @@ export function chooseWardPreset(preset, create) {
 
 export function showStarter(id, ui, render, app) {
   const previous = ui.start;
+  if (location.hash === "#saved-projects" && id !== "saved") {
+    const url = new URL(location.href);
+    url.hash = "";
+    history.replaceState(history.state, "", url);
+  }
   if (id === "presets" && Object.hasOwn(projectKinds, previous)) ui.starterType = previous;
   ui.start = id;
   ui.navOpen = false;

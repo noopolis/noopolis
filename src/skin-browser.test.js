@@ -33,6 +33,7 @@ async function open(t, project, width = 1440) {
   const url = new URL("../dist/offline.html", import.meta.url);
   if (project) {
     url.searchParams.set("page", "canvas");
+    url.searchParams.set("project", project.id);
     await page.addInitScript(
       ({ key, workspace }) => {
         if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(workspace));

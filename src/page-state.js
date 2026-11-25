@@ -63,7 +63,8 @@ const write = (key, value) => {
 };
 export function newState(s, page = documentPage(new URL(location.href))) {
   if (page === "home" || page === "bulletin" || !s) {
-    return { page, societyId: s?.id, start: "welcome", starterType: "society", navOpen: false, dirty: false };
+    const start = page === "home" && location.hash === "#saved-projects" ? "saved" : "welcome";
+    return { page, societyId: s?.id, start, starterType: "society", navOpen: false, dirty: false };
   }
   const stored = read(prefix + s.id);
   const address = new URL(location.href).searchParams.get("place");
@@ -189,18 +190,6 @@ export function forgetProjectView(ui, id) {
   for (const key of ui.memories.keys()) if (key.startsWith(id + "/")) ui.memories.delete(key);
   savePackets(ui.memories);
 }
-export function firstFolderVisit(key) {
-  try {
-    const previous = localStorage.getItem(prefix + "folder");
-    localStorage.setItem(prefix + "folder", key);
-    return previous !== key;
-  } catch {
-    if (read(prefix + "folder") === key) return false;
-    write(prefix + "folder", key);
-    return true;
-  }
-}
-
 export function bindWorkspaceSession(dialog, ui, reload, society) {
   let pending = false;
   window.addEventListener("storage", (event) => {

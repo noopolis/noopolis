@@ -40,7 +40,7 @@ test(
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
-    await page.goto(new URL("canvas#2d", url).href);
+    await page.goto(new URL("canvas?project=" + s.id + "#2d", url).href);
     await page.locator(".group-summary").first().waitFor();
     for (const [width, height] of [
       [390, 844],
