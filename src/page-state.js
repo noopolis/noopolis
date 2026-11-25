@@ -61,18 +61,8 @@ const write = (key, value) => {
     sessionStorage.setItem(key, JSON.stringify(value));
   } catch {}
 };
-export function newState(s, page = documentPage(new URL(location.href))) {
-  if (page === "home" || page === "bulletin" || !s) {
-    const start = page === "home" && location.hash === "#saved-projects" ? "saved" : "welcome";
-    return { page, societyId: s?.id, start, starterType: "society", navOpen: false, dirty: false };
-  }
-  const stored = read(prefix + s.id);
-  const address = new URL(location.href).searchParams.get("place");
-  const focus = address || stored?.focus,
-    scene = focusSkin(s, focus),
-    spatial = scene !== "hierarchy";
-  const home = rendererRegistry.get(scene).camera(s);
-  const state = {
+export function initialView(s, home = rendererRegistry.resolve(s).camera(s)) {
+  return {
     societyId: s.id,
     focus: s.id,
     selected: s.rootGroupId || s.id,
@@ -109,6 +99,19 @@ export function newState(s, page = documentPage(new URL(location.href))) {
     presetParent: null,
     reveal: null,
   };
+}
+export function newState(s, page = documentPage(new URL(location.href))) {
+  if (page === "home" || page === "bulletin" || !s) {
+    const start = page === "home" && location.hash === "#saved-projects" ? "saved" : "welcome";
+    return { page, societyId: s?.id, start, starterType: "society", navOpen: false, dirty: false };
+  }
+  const stored = read(prefix + s.id);
+  const address = new URL(location.href).searchParams.get("place");
+  const focus = address || stored?.focus,
+    scene = focusSkin(s, focus),
+    spatial = scene !== "hierarchy";
+  const home = rendererRegistry.get(scene).camera(s);
+  const state = initialView(s, home);
   if (stored) for (const k of fields) if (Object.hasOwn(stored, k)) state[k] = stored[k];
   if (stored?.view === "map" && !stored.canvasZoom) {
     state.canvasZoom = stored.zoom || 1;

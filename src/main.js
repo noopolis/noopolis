@@ -5,7 +5,7 @@ import { togglePalette } from "./palette.js";
 import { portableItems } from "./library-items.js";
 import { saveAgent, useLibraryItem } from "./library-actions.js";
 import { bindNavigation, openUrl } from "./navigation.js";
-import { pageUrl, projectForUrl, syncPlace } from "./routes.js";
+import { pageUrl, projectForUrl, syncPlace, visitScene } from "./routes.js";
 import { catalogAction, changeAccess } from "./catalog-ui.js";
 import { installWorldPackage } from "./simulation.js";
 import { editSimulation } from "./simulation-panel.js";
@@ -84,7 +84,7 @@ function attachEditor(editor) {
   redraw = editor?.draw || (() => {});
 }
 const canvasActions = {
-    persist,
+    persist, visitScene,
     toast,
     focusChanged: () => {
       syncPlace(society(), ui.focus);

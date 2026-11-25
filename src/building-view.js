@@ -7,7 +7,6 @@ import { cityCamera, moveCamera, placeAt } from "./city-painter.js";
 import { zoomAt } from "./city-cutaway.js";
 import { isometric } from "./orbit-camera.js";
 import { bindOrbitInput } from "./orbit-input.js";
-import { sceneUrl } from "./routes.js";
 import { count } from "./elements.js";
 import { drawIcons, esc, icon } from "./visuals.js";
 
@@ -135,7 +134,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
         u.focus = focus?.groupId || s.id;
         u.buildingRoom = focus?.key || null;
         showRoom();
-        history.replaceState(null, "", sceneUrl(u.focus === u.societyId ? null : u.focus, kind));
+        actions.visitScene?.(u.focus === u.societyId ? null : u.focus, kind);
         if (visit) {
           cameraRoom = focus;
           if (!summitNav) Object.assign(u, { zoom: 1, orbitPan: { x: 0, y: 0 } });
@@ -163,7 +162,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     u.buildingFloor = summitNav && !room ? null : chosenFloor;
     if (summitNav) u.summitCamera = { ...u.summitCamera, pending: room?.key || "all" };
     else resetCamera();
-    history.replaceState(null, "", sceneUrl(room?.groupId, kind));
+    actions.visitScene?.(room?.groupId, kind);
     inspect(person || room?.groupId || b.root.id, false, !!room);
   }
   function up() {
@@ -307,7 +306,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
   space.addEventListener(
     "dragover",
     (e) => {
-      if (e.dataTransfer.types.includes("application/x-noopolis")) e.preventDefault();
+      if (actions.drop && e.dataTransfer.types.includes("application/x-noopolis")) e.preventDefault();
     },
     { signal },
   );
@@ -315,7 +314,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     "drop",
     (e) => {
       const payload = e.dataTransfer.getData("application/x-noopolis");
-      if (!payload) return;
+      if (!actions.drop || !payload) return;
       e.preventDefault();
       const id = hit(e),
         room = roomByKey.get(id) || roomFor(id),

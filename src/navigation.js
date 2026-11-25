@@ -1,5 +1,5 @@
 import { navigate } from "wouter/use-browser-location";
-import { canonicalUrl, documentPage } from "./routes.js";
+import { canonicalUrl, documentPage, skinPreviewUrl } from "./routes.js";
 
 const titles = { home: "Projects", map: "Workspace", agents: "Agents", library: "Library", bulletin: "Evening bulletin" };
 
@@ -13,6 +13,22 @@ export function openUrl(href, replace = false) {
   }
 }
 
+function libraryAddress() {
+  const url = new URL(location.href);
+  url.searchParams.delete("skin");
+  return url.href;
+}
+
+export function openSkinPreview(id) {
+  navigate(skinPreviewUrl(id), { state: { ...history.state, previewFrom: libraryAddress() } });
+}
+
+export function closeSkinPreview() {
+  const base = libraryAddress();
+  if (history.state?.previewFrom === base) history.back();
+  else navigate(base, { replace: true, state: history.state });
+}
+
 export function bindNavigation(app, changePage) {
   function readPage() {
     const here = new URL(location.href);
@@ -23,9 +39,14 @@ export function bindNavigation(app, changePage) {
     return page;
   }
   let current = readPage();
+  let library = current === "library" && libraryAddress();
   function update() {
     current = documentPage(new URL(location.href));
-    changePage(readPage());
+    const next = readPage();
+    const nextLibrary = next === "library" && libraryAddress();
+    if (nextLibrary && nextLibrary === library) return;
+    library = nextLibrary;
+    changePage(next);
   }
   window.addEventListener("replaceState", () => {
     if (documentPage(new URL(location.href)) !== current) update();

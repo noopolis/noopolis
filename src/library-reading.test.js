@@ -26,11 +26,13 @@ async function measureArt(img) {
   return { url: img.currentSrc, alt: img.alt, colors: colors.size, margins };
 }
 
-test("every visual skin has a distinct offline card preview that opens without a project", { skip: !driver }, async t => {
+test("each skin card opens its own interactive World renderer offline without a project", { skip: !driver }, async t => {
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 1200, height: 850 }, offline: true });
+  const page = await browser.newPage({ viewport: { width: 1200, height: 850 }, offline: true, reducedMotion: "reduce" });
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
   await page.goto(offline);
   await page.getByRole("button", { name: /Visual skins/ }).click();
   const saved = () => page.evaluate(key => localStorage.getItem(key), STORAGE);
@@ -61,15 +63,62 @@ test("every visual skin has a distinct offline card preview that opens without a
       await page.keyboard.press("Enter");
     }
     const dialog = page.getByRole("dialog", { name: skin.name, exact: true });
-    const enlarged = dialog.getByRole("img", { name: image.alt, exact: true });
-    assert.equal(await enlarged.getAttribute("src"), image.url);
-    assert.ok(await dialog.locator("figcaption").innerText());
+    const world = dialog.locator(`.orbit-pane[data-skin="${skin.id}"]`);
+    await world.waitFor();
+    const space = world.locator(".orbit-space");
+    assert.ok((await space.boundingBox()).height > 260, skin.name);
+    assert.equal(await dialog.getByRole("button", { name: "Add node" }).count(), 0);
+    const badge = dialog.locator("[data-zoom]");
+    const zoom = await badge.innerText();
+    await dialog.getByRole("button", { name: "Zoom in" }).click();
+    assert.notEqual(await badge.innerText(), zoom, skin.name);
+    await dialog.getByRole("button", { name: "Orbit", exact: true }).click();
+    assert.equal(await space.getAttribute("data-mode"), "orbit");
     assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     await page.keyboard.press("Escape");
+    await page.waitForURL(offline);
     assert.ok(await preview.evaluate(el => el === document.activeElement));
   }
   assert.equal(images.size, skinCatalog.length);
   assert.equal(await saved(), before);
+  assert.deepEqual(errors, []);
+});
+
+test("the City preview follows the same Canal Ward resident between home and work", { skip: !driver }, async t => {
+  const { chromium } = await import(driver);
+  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, offline: true, reducedMotion: "reduce" });
+  const address = new URL(offline);
+  address.searchParams.set("skin", "city");
+  await page.goto(address.href);
+  const viewer = page.getByRole("dialog", { name: "City", exact: true });
+  const summary = viewer.locator(".map-title p");
+  assert.equal(await summary.innerText(), "50 homes · 5 schools · 5 workplaces · 200 residents");
+  await viewer.getByLabel("Find a place").selectOption("home-alder");
+  await viewer.getByRole("button", { name: "Inspect Relay-001", exact: true }).click();
+  await viewer.getByRole("status").getByText("Community reporter").waitFor();
+  const resident = viewer.locator(".city-resident.chosen");
+  assert.equal(await resident.getAttribute("data-orbit-id"), "relay-001");
+  await viewer.getByRole("button", { name: "The Canal Ledger", exact: true }).click();
+  assert.equal(await summary.innerText(), "22 agents · 22 desks · 2 floors");
+  assert.equal(await resident.getAttribute("data-orbit-id"), "relay-001");
+  await viewer.getByRole("button", { name: "Alder household", exact: true }).click();
+  assert.equal(await viewer.getByLabel("Find a place").inputValue(), "home-alder");
+  assert.equal(await resident.getAttribute("data-orbit-id"), "relay-001");
+  assert.equal(page.url(), address.href);
+  await viewer.getByRole("button", { name: "Back to Library" }).click();
+  await page.waitForURL(offline);
+  const card = page.getByRole("article", { name: "City", exact: true });
+  await card.getByRole("button", { name: /Preview skin/ }).click();
+  await page.waitForURL(address.href);
+  await page.goBack();
+  await viewer.waitFor({ state: "detached" });
+  await page.goForward();
+  await viewer.waitFor();
+  assert.equal(await viewer.getByLabel("Find a place").inputValue(), "");
+  const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key))?.societies || [], STORAGE);
+  assert.equal(stored.length, 0);
 });
 
 test("Library illustrations fit their cards and entries open independently at large text sizes", { skip: !driver }, async t => {

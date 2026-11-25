@@ -1,4 +1,3 @@
-import { sceneUrl } from "./routes.js";
 import { cityLayout } from "./city-layout.js";
 import { cameraFlight, framingPose } from "./camera-flight.js";
 import { cityScope, showCityScope } from "./city-scope.js";
@@ -164,7 +163,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
       u.focus = id;
       if (!local && next?.childSkin && (level !== null || personId))
         u.floorEntry = { id, index: u.cityFloor };
-      history.replaceState(null, "", sceneUrl(id === s.id ? null : id));
+      actions.visitScene?.(id === s.id ? null : id, "city");
       inspect(personId || id, false, !!next, local);
     }
     if (local) {
@@ -323,7 +322,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
   space.addEventListener(
     "dragover",
     (e) => {
-      if (e.dataTransfer.types.includes("application/x-noopolis")) e.preventDefault();
+      if (actions.drop && e.dataTransfer.types.includes("application/x-noopolis")) e.preventDefault();
     },
     { signal },
   );
@@ -331,7 +330,7 @@ export function mountCity(canvas, s, u, inspect, actions) {
     "drop",
     (e) => {
       const payload = e.dataTransfer.getData("application/x-noopolis");
-      if (!payload) return;
+      if (!actions.drop || !payload) return;
       e.preventDefault();
       const { x, y } = point(e),
         hit =

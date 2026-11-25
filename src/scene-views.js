@@ -2,7 +2,6 @@ import { mountCity } from "./city-view.js";
 import { mountBuilding } from "./building-view.js";
 import { orbit } from "./orbit.js";
 import { sceneBranch, sceneKind, sceneHash, skinOwner } from "./scene-kind.js";
-import { sceneUrl } from "./routes.js";
 import { rendererRegistry } from "./renderers/index.js";
 import { cityLayout } from "./city-layout.js";
 
@@ -69,7 +68,7 @@ export function mountScene(canvas, project, u, inspect, actions) {
   delete u.floorEntry;
   u.mountedSkin = key;
   const scopedActions = { ...actions, sameSkin: id => skinOwner(project, id).id === branch.id };
-  if (branch !== project)
+  if (branch !== project && actions.dropPreset)
     scopedActions.dropPreset = (id, parent, point) => actions.dropPreset(id, parent || branch.id, point);
   const graph = renderer.mount(canvas, branch, u, inspect, scopedActions);
   const pane = canvas.closest(".orbit-pane");
@@ -87,7 +86,7 @@ export function mountScene(canvas, project, u, inspect, actions) {
     pane.closest(".map-panel").querySelector(".title-line").prepend(back);
     const go = (id, person) => {
       u.focus = id;
-      history.replaceState(null, "", sceneUrl(id === project.id ? null : id, sceneHash(project, id)));
+      actions.visitScene?.(id === project.id ? null : id, sceneHash(project, id));
       inspect(person || id, false, !!person);
     };
     back.onclick = () => go(parent.id);
@@ -98,13 +97,6 @@ export function mountScene(canvas, project, u, inspect, actions) {
     };
     select();
   }
-  if (
-    branch !== project ||
-    (location.hash &&
-      !["#world", "#split", "#2d"].includes(location.hash) &&
-      location.hash !== "#3d" &&
-      location.hash !== "#" + sceneHash(project, u.focus))
-  )
-    history.replaceState(null, "", sceneUrl(u.focus === project.id ? null : u.focus, sceneHash(project, u.focus)));
+  actions.visitScene?.(u.focus === project.id ? null : u.focus, sceneHash(project, u.focus), branch === project);
   return { ...graph, select, owner: branch.id };
 }

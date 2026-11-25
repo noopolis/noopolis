@@ -40,7 +40,7 @@ export function LibraryCard({ item, tab, project, personal, onOpen }) {
     <div className="preset-info">
       <div className="preset-name"><h2>{item.name}</h2>
         {skin && <button type="button" className="skin-preview-action" aria-label={"Preview skin, " + item.name} onClick={() => onOpen(item)}>
-          <Icon name="search" />Preview skin
+          <Icon name="orbit" />Preview skin
         </button>}
         {personal && (agent || root) && <Action action={agent ? "remove-agent" : "remove-template"} id={ref}
           label={"Remove " + item.name + " from my library"} icon="x" only />}
