@@ -14,7 +14,8 @@ import { editLibraryAgent } from "../library-agent-form.js";
 const sourceKey = "noopolis.library.source.v1";
 
 export function useLibraryBrowser(data, ui, onAction) {
-  const preview = rendererRegistry.get(new URLSearchParams(useSearch()).get("skin"));
+  const params = new URLSearchParams(useSearch());
+  const preview = rendererRegistry.get(params.get("skin"));
   const [initialTab] = React.useState(preview ? "skins" : "organizations");
   const [query, setQuery] = React.useState("");
   const [chosen, setChosen] = React.useState(() => {
@@ -42,7 +43,7 @@ export function useLibraryBrowser(data, ui, onAction) {
     setChosen(id);
     choose(category);
   }
-  return { source, groups, types, tab, label, items, query, setQuery, choose, chooseSource, preview };
+  return { source, groups, types, tab, label, items, query, setQuery, choose, chooseSource, preview, architecture: params.get("architecture") };
 }
 
 export function LibraryHeader({ library }) {
@@ -145,7 +146,7 @@ export function LibraryResults({ library, project, data, libraries }) {
       {items.map((item) => <LibraryCard key={item.id} item={item} tab={tab} project={project} personal={source === "personal"} onOpen={open} />)}
     </section>
     ) : <p className="library-empty" role="status">{message}</p>}
-    {library.preview && <SkinWorldPreview key={library.preview.id} skin={library.preview} onClose={closeSkinPreview} />}
+    {library.preview && <SkinWorldPreview key={library.preview.id} skin={library.preview} architecture={library.architecture} onClose={closeSkinPreview} />}
     {entry && <LibraryEntryDialog item={entry} tab={tab} data={source === "official" ? {} : data}
       libraries={libraries} onClose={() => setEntry(null)} onAgent={editor} />}
   </>;

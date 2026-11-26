@@ -1,5 +1,7 @@
 import { CANVAS_LIMIT, teamFields, teamSnapshot, useSnapshot, validateSociety } from "./model.js";
 import { chosenSkin, sceneKind, sceneLandscape } from "./scene-kind.js";
+import { sceneArchitecture } from "./architecture-kits.js";
+import { rendererRegistry } from "./renderers/index.js";
 import { absolute, bounds, buildScene, savedPosition } from "./layout.js";
 
 export function captureTemplate(s, node, templateId) {
@@ -40,6 +42,8 @@ export function captureTemplate(s, node, templateId) {
     const landscape = sceneLandscape(s, node);
     if (landscape) savedRoot.cityLandscape = landscape;
   }
+  if (rendererRegistry.get(savedRoot.sceneRenderer)?.architecture || node.cityArchitecture)
+    savedRoot.cityArchitecture = sceneArchitecture(s, node);
   if (node.id === s.id) snapshot.societyPreset = structuredClone(s);
   if (node.id === s.rootGroupId) {
     const { teams, people, relations, id, name, worldFiles, follows, ...settings } = s;

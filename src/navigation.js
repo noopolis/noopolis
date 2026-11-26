@@ -1,7 +1,7 @@
 import { navigate } from "wouter/use-browser-location";
 import { canonicalUrl, documentPage, skinPreviewUrl } from "./routes.js";
 
-const titles = { home: "Projects", map: "Workspace", agents: "Agents", library: "Library", bulletin: "Evening bulletin" };
+const titles = { home: "Projects", map: "Workspace", agents: "Agents", library: "Library", bulletin: "Evening bulletin", about: "About" };
 
 export function openUrl(href, replace = false) {
   if (location.href === href) return;
@@ -16,6 +16,7 @@ export function openUrl(href, replace = false) {
 function libraryAddress() {
   const url = new URL(location.href);
   url.searchParams.delete("skin");
+  url.searchParams.delete("architecture");
   return url.href;
 }
 

@@ -19,6 +19,7 @@
   background: #24262a; color: #f1f1e8; text-align: left;
 }
 .start-card.organization { --paper: #443838; --light: #a28068; --accent: #f0c2a6; }
+.society-presets .world-cover { width: 100%; aspect-ratio: 120 / 82; border-radius: 5px; }
 .start-card.presets { --paper: #343749; --light: #7c819c; --accent: #d4cbed; }
 .start-art {
   position: relative; display: block; aspect-ratio: 1.74; width: 100%;
@@ -42,6 +43,29 @@
 .start-copy small { color: #b8bcb7; font-size: var(--text-label); line-height: 1.45; font-weight: 430; }
 .welcome-tools .start-card:hover, .welcome-tools .start-card:focus-visible { border-color: var(--accent); background: #2b2e30; }
 .welcome-secondary .welcome-action { color: #d4d8cb; background: #282a2c; border: 1px solid #45494a; }
+.ecosystem-footer {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center;
+  gap: 3px 18px; flex: none; width: min(100%, 890px); margin-top: auto;
+  padding-top: 12px; border-top: 1px solid var(--line);
+  font-size: var(--text-label); color: var(--muted);
+}
+.ecosystem-footer nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 16px; }
+.ecosystem-footer a { display: inline-flex; align-items: center; min-height: 28px; color: var(--ink); }
+.ecosystem-footer a:hover, .ecosystem-footer a:focus-visible {
+  color: var(--lime); text-decoration: underline; text-underline-offset: .2em;
+}
+.welcome-github {
+  display: inline-flex; align-items: center; gap: 7px; margin-left: auto; padding: 3px 7px;
+  min-height: 32px; color: var(--muted); font-size: var(--text-label); white-space: nowrap;
+}
+.welcome-github .icon { width: 16px; height: 16px; }
+.welcome-github:hover, .welcome-github:focus-visible { color: var(--lime); }
+.browse-shell[data-page="about"] > main { display: block; overflow: auto; }
+.about-story { width: min(100%, 780px); margin-inline: auto; padding: clamp(28px, 6vw, 84px) clamp(20px, 4vw, 54px); }
+.about-story header { margin-bottom: 2rem; }
+.about-story h1 { font-size: clamp(2.5rem, 6vw, 4.5rem); line-height: 1; letter-spacing: -.055em; }
+.about-story p { max-width: 61ch; margin-block: .75rem; color: var(--muted); line-height: 1.6; }
+.about-story a { color: var(--lime); text-decoration: underline; text-underline-offset: .2em; }
 @container (max-width: 570px) {
   .welcome-center:not(.choosing) { padding: clamp(25px, 5vh, 55px) 15px 22px; gap: 21px; }
   .welcome-tools { grid-template-columns: minmax(0, 1fr); width: min(410px, 100%); gap: 8px; }

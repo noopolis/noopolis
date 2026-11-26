@@ -1,5 +1,5 @@
 import { BUILDING_USES } from "../model.js";
-import { cityHome, isometric, projectCamera } from "../orbit-camera.js";
+import { cityHome, isometric, projectCamera, romanEmpireHome } from "../orbit-camera.js";
 import { createRendererRegistry } from "./registry.js";
 
 export const isHousehold = (t) => t?.mapSymbol === "house" || t?.groupType === "Household";
@@ -45,6 +45,32 @@ export const rendererRegistry = createRendererRegistry(
         (!root &&
           s.projectType !== "organization" &&
           (hasCity(s) || (s.projectType === "society" && (s.teams.length || !s.people.length)))),
+    },
+    {
+      id: "metropolis",
+      engine: "metropolis",
+      camera: () => ({ ...cityHome, orthographic: false }),
+      keepsRoot: isHousehold,
+      architecture: true,
+      name: "Metropolis",
+      previewTemplate: "society-canal-metropolis",
+      tab: "Metropolis",
+      icon: "org",
+      description: "Explore apartment floors, workplaces and the streets between them.",
+      matches: () => false,
+    },
+    {
+      id: "roman-empire",
+      engine: "roman-empire",
+      camera: () => romanEmpireHome,
+      keepsRoot: () => false,
+      architecture: true,
+      name: "Roman Empire",
+      previewTemplate: "society-roman-empire",
+      tab: "Empire",
+      icon: "compass",
+      description: "Follow roads across provinces, then enter a city to meet its residents.",
+      matches: () => false,
     },
     {
       id: "building",

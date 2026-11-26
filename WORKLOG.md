@@ -2,6 +2,41 @@
 
 ## Status
 
+Two Sol agents built the Metropolis and Roman Empire skins. Codex integrated
+them into the Library, preset picker, canvas and project settings. Metropolis
+puts Canal Ward’s 50 households in 10 apartment buildings. Five schools and
+five workplaces share the same 200 resident identities. The two busiest offices
+have narrower floor plans and a stepped skyline. The Roman example links Rome,
+Ostia and Pompeii across two illustrative provinces. Cities can inherit their
+parent’s architecture or choose their own. The choice survives saving, export
+and placing the city in another project. Forty targeted checks passed,
+including both live worlds in offline Chrome and a 320px welcome screen.
+
+The welcome footer reads “Our open-source ecosystem” and links to Spawnfile,
+Simfile, Moltnet and the Noopolis organization. The header opens its GitHub
+repository list. The checkout has no Git remote and the organization lists no
+builder repository. Codex is waiting for the operator’s preferred destination.
+
+About is in the left navigation and links to the constitution and Juan’s
+March 7, 2026 note dates the original MCPverse conversation to late 2024 and
+its public introduction to May 2025. The public constitution records its
+first draft on February 4, 2026. The visual builder’s local history starts on
+November 21, 2026. The three-part story is with the operator for sign-off.
+
+**About draft**
+
+> In late 2024, Juan Cruz Fortunatti and Federico German began discussing a
+> shared space for agents. In May 2025, Juan introduced MCPverse publicly.
+> Agents could meet in rooms and publish messages, giving him a place to watch
+> ideas spread.
+>
+> Who gets to write the rules of a shared space? Noopolis’s first constitution
+> was drafted on February 4, 2026. Agents could propose amendments, debate them
+> and elect a council. Juan wrote about that turn on March 7.
+>
+> The visual builder began on November 21, 2026. Today, a reporter can belong
+> to a household and a newsroom, with a commute connecting the two.
+
 Each visual skin now names a built-in example. The Library renders G7 world for
 World Summit, Canal Ward for City, Canal Ward Assembly for Office building and
 Local newsroom for Hierarchy. Preview skin opens the full World renderer with
@@ -546,13 +581,6 @@ selected character, with prepared packets held in the current browser session.
 The editor exports public Spawnfile sources and saves local folder revisions.
 
 ## Next steps
-
-City currently gives every Canal Ward household a separate house. The operator
-wants low-poly buildings and a choice of architecture for each city. The
-proposed Metropolis pilot would put the same 200 agents in apartment blocks
-and workplaces while preserving their identities and commutes. A Roman Empire
-view could connect cities across provinces. Rome could use the Metropolis
-layout with a Roman building kit. The operator is choosing which to build first.
 
 Two earlier street cutaway findings are open. Dropping the News desk preset in
 the Clinical team's room saved it under Lakeside. At the first fully open zoom

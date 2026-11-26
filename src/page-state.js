@@ -101,7 +101,7 @@ export function initialView(s, home = rendererRegistry.resolve(s).camera(s)) {
   };
 }
 export function newState(s, page = documentPage(new URL(location.href))) {
-  if (page === "home" || page === "bulletin" || !s) {
+  if (page === "home" || page === "about" || page === "bulletin" || !s) {
     const start = page === "home" && location.hash === "#saved-projects" ? "saved" : "welcome";
     return { page, societyId: s?.id, start, starterType: "society", navOpen: false, dirty: false };
   }
@@ -176,7 +176,7 @@ export function newState(s, page = documentPage(new URL(location.href))) {
   };
 }
 export function saveView(u) {
-  if (u.societyId && u.page !== "home" && u.page !== "bulletin")
+  if (u.societyId && !["home", "about", "bulletin"].includes(u.page))
     write(prefix + u.societyId, Object.fromEntries(fields.map((k) => [k, u[k]])));
 }
 export function memoryPackets() {

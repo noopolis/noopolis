@@ -1,6 +1,7 @@
 import { demo, emptySociety, teamFields, uid, validateSociety } from "./model.js";
 import { bulletinDesign } from "./bulletin-example.js";
-import { canalWard } from "./canal-ward.js";
+import { canalWard, canalMetropolis } from "./canal-ward.js";
+import { romanEmpire } from "./roman-empire-preset.js";
 import { summitWorlds } from "./summit-worlds.js";
 import { evianReplay } from "./summit-replay.js";
 import { presets } from "./presets.js";
@@ -19,13 +20,15 @@ export const projectRoot = (s) => s.teams.find((t) => t.id === s.rootGroupId) ||
 export const societyPresets = [
   evianReplay(),
   canalWard(),
+  canalMetropolis(),
+  romanEmpire(),
   ...summitWorlds,
   europeanDistrict(),
   bulletinDesign(),
   demo(),
 ].map((s) => captureTemplate(s, s, "society-" + s.id));
 
-export function blankProject(name, type = "society", skin = "") {
+export function blankProject(name, type = "society", skin = "", architecture = "") {
   if (!Object.hasOwn(projectKinds, type)) throw Error("Choose a project type.");
   const project = emptySociety(name);
   project.projectType = type;
@@ -35,6 +38,7 @@ export function blankProject(name, type = "society", skin = "") {
     project.rootGroupId = root.id;
   }
   if (skin) setSkin(project, project, skin);
+  if (architecture) project.cityArchitecture = architecture;
   return project;
 }
 
@@ -71,6 +75,7 @@ export function projectFromTemplate(template, name = template.name) {
     ...(template.worldFiles ? { worldFiles: structuredClone(template.worldFiles) } : {}),
     ...(template.follows ? { follows: structuredClone(template.follows) } : {}),
     ...(root.cityLandscape ? { cityLandscape: root.cityLandscape } : {}),
+    ...(root.cityArchitecture ? { cityArchitecture: root.cityArchitecture } : {}),
     teams,
     people,
     relations,

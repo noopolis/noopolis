@@ -13,6 +13,8 @@ import { rendererRegistry } from "./renderers/index.js";
 import { neutralFace } from "./robot-avatars.js";
 import { sceneKind } from "./scene-kind.js";
 import { summitScene } from "./summit-scene.js";
+import { metropolisScene } from "./metropolis-view.js";
+import { romanEmpireScene } from "./roman-empire-scene.js";
 
 const pictures = new WeakMap();
 let surface, painter;
@@ -50,14 +52,15 @@ export function libraryDesign(item) {
     rootGroupId: root.id, teams: item.teams, people: item.people, relations: item.relations,
     sceneRenderer: root.sceneRenderer || item.projectSettings?.sceneRenderer,
     cityLandscape: root.cityLandscape || item.projectSettings?.cityLandscape,
+    cityArchitecture: root.cityArchitecture || item.projectSettings?.cityArchitecture,
   };
 }
 
 export function coverKind(project, category) {
   if (category === "families") return "house";
   if (category === "teams") return "chart";
-  if (project && sceneKind(project) === "summit") return "summit";
-  if (project?.sceneRenderer === "city" || project?.sceneRenderer === "building") return project.sceneRenderer;
+  const skin = project && sceneKind(project);
+  if (skin && skin !== "hierarchy") return skin;
   return category === "organizations" ? "building" : "city";
 }
 
@@ -95,7 +98,9 @@ function worldThumbnail(project, kind, skin) {
   let scene;
   const town = skin?.engine === "city" || kind === "house";
   const pose = { ...(skin ? skin.camera(project) : cityHome), zoom: 1.04, orbitPan: { x: 0, y: 0 } };
-  if (town) {
+  if (kind === "metropolis") scene = metropolisScene(project);
+  else if (kind === "roman-empire") scene = romanEmpireScene(project);
+  else if (town) {
     const city = cityLayout(project);
     const home = kind === "house" && city.places.get(project.rootGroupId);
     const mesh = home ? cityMesh() : streetMesh(city);
@@ -124,10 +129,11 @@ export function sceneThumbnail(project, kind) {
     views = new Map();
     pictures.set(project.teams, views);
   }
-  if (!views.has(kind)) {
+  const key = kind + "/" + (project.cityArchitecture || "");
+  if (!views.has(key)) {
     const skin = rendererRegistry.get(kind);
     const canvas = skin?.engine === "hierarchy" ? hierarchyThumbnail(project, skin) : worldThumbnail(project, kind, skin);
-    views.set(kind, canvas.toDataURL("image/webp", .88));
+    views.set(key, canvas.toDataURL("image/webp", .88));
   }
-  return views.get(kind);
+  return views.get(key);
 }

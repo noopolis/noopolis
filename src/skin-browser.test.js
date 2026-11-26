@@ -5,7 +5,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import { emptySociety, emptyWorkspace, STORAGE, teamFields } from "./model.js";
 import { europeanDistrict } from "./european-district.js";
 import { cityLayout } from "./city-layout.js";
-import { sceneBranch } from "./scene-kind.js";
+import { sceneBranch, skinCatalog } from "./scene-kind.js";
 import { summitWorld } from "./summit-worlds.js";
 import { evianReplay } from "./summit-replay.js";
 
@@ -45,6 +45,33 @@ async function open(t, project, width = 1440) {
   await page.goto(url.href);
   return page;
 }
+
+test("architecture previews and saves independently of the Metropolis layout", options, async t => {
+  const page = await open(t);
+  await page.getByRole("button", { name: "New society", exact: true }).click();
+  await page.getByLabel("Society name").fill("Courtyard city");
+  await page.getByLabel("Visual skin").selectOption("metropolis");
+  const image = page.getByRole("img", { name: "Metropolis preview of Canal Metropolis" });
+  await image.waitFor();
+  const before = await image.getAttribute("src");
+  await page.getByLabel("City architecture").selectOption("roman");
+  await page.waitForFunction(src => document.querySelector(".skin-sample img")?.src !== src, before);
+  const preview = page.getByRole("link", { name: "Preview Metropolis skin in a new tab" });
+  assert.equal(new URL(await preview.getAttribute("href")).searchParams.get("architecture"), "roman");
+  await page.getByRole("button", { name: "Create society", exact: true }).click();
+  const world = page.locator('.orbit-pane[data-skin="metropolis"]');
+  await world.waitFor();
+  await page.reload();
+  await world.waitFor();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Edit society", exact: true }).click();
+  assert.equal(await page.getByLabel("City architecture").inputValue(), "roman");
+  await page.getByLabel("City architecture").selectOption("modern");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).societies[0], STORAGE);
+  assert.equal(saved.sceneRenderer, "metropolis");
+  assert.equal(saved.cityArchitecture, "modern");
+});
 
 test(
   "the saved neighborhood opens each group's skin and keeps one resident across home and hospital",
@@ -203,7 +230,7 @@ test("new projects, the skin palette and settings edit the saved design offline"
   await page.locator('.orbit-pane[data-skin="summit"]').waitFor();
   await page.getByRole("button", { name: "Add node", exact: true }).click();
   await page.getByLabel("Component category").selectOption("Visual skins");
-  assert.equal(await page.locator(".palette-entry:visible").count(), 4);
+  assert.equal(await page.locator(".palette-entry:visible").count(), skinCatalog.length);
   assert.equal(new URL(await page.getByRole("link", { name: "Preview City skin in a new tab" }).getAttribute("href")).searchParams.get("skin"), "city");
   for (const entry of await page.locator(".palette-entry:visible").all()) {
     await entry.scrollIntoViewIfNeeded();

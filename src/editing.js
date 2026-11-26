@@ -84,9 +84,9 @@ export function createEditing({ society, ui, persist, toast }) {
       }
       case "edit-society": {
         if (s.rootGroupId) return edit("edit-team", s.rootGroupId);
-        societyForm(s, (name, description, prompt, cityLandscape, skin) => {
+        societyForm(s, (name, description, prompt, cityLandscape, skin, cityArchitecture) => {
           changeSkin(s, s, skin);
-          Object.assign(s, { name, description, prompt, cityLandscape });
+          Object.assign(s, { name, description, prompt, cityLandscape, cityArchitecture });
           persist();
         });
         break;
@@ -102,6 +102,10 @@ export function createEditing({ society, ui, persist, toast }) {
             if (t) {
               changeSkin(s, t, skin);
               v.sceneRenderer = t.sceneRenderer;
+              if (t.id === s.rootGroupId) {
+                s.cityArchitecture = v.cityArchitecture;
+                v.cityArchitecture = undefined;
+              }
             } else if (skin) v.sceneRenderer = skin;
             saveNode(s.teams, v, t);
           },

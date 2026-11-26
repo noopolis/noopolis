@@ -5,7 +5,7 @@ import { Icon, Action } from "./Controls.jsx";
 import { kindOfProject, projectKinds } from "../projects.js";
 import { isSummitReplay } from "../summit-replay.js";
 
-const workspaceLinks = [["home", "home", "Projects"], ["library", "library", "Library"]];
+const workspaceLinks = [["home", "home", "Projects"], ["library", "library", "Library"], ["about", "book", "About"]];
 const projectLinks = [["map", "nodes", "Project canvas"], ["agents", "agent", "Agents"]];
 
 export function WorkspaceNav({ page, hasProject, labeled = false, projectName }) {

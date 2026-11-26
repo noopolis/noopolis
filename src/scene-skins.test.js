@@ -9,6 +9,31 @@ import { buildingLayout } from "./building-layout.js";
 import { europeanDistrict } from "./european-district.js";
 import { evianReplay } from "./summit-replay.js";
 import { validTrip, teamFields } from "./model.js";
+import { romanEmpire } from "./roman-empire-preset.js";
+import { validateSociety } from "./validation.js";
+import { designFiles, openDesign } from "./io.js";
+import { strToU8, zipSync } from "fflate";
+
+test("each city inherits architecture and keeps its own override through ZIP export and reuse", async () => {
+  const world = romanEmpire();
+  const rome = world.teams.find(t => t.id === "rome");
+  const ostia = world.teams.find(t => t.id === "ostia");
+  assert.equal(sceneBranch(world, rome.id).cityArchitecture, "roman");
+  ostia.cityArchitecture = "modern";
+  const files = designFiles(world);
+  const bytes = zipSync(Object.fromEntries(Object.entries(files).map(([path, contents]) => [path, strToU8(contents)])));
+  const reopened = await openDesign(new File([bytes], "roman-empire.zip"));
+  assert.equal(sceneBranch(reopened, ostia.id).cityArchitecture, "modern");
+  assert.equal(sceneBranch(reopened, rome.id).cityArchitecture, "roman");
+  const outer = blankProject("Another world", "society", "metropolis", "modern");
+  const id = placeTemplate(outer, captureTemplate(world, rome));
+  assert.equal(sceneBranch(outer, id).cityArchitecture, "roman");
+  assert.equal(sceneBranch(outer, id).people.length, sceneBranch(world, rome.id).people.length);
+  delete world.cityArchitecture;
+  assert.equal(sceneBranch(world, rome.id).cityArchitecture, "roman");
+  ostia.cityArchitecture = "unknown";
+  assert.throws(() => validateSociety(world), /invalid society design/);
+});
 
 test("project defaults and explicit skins survive reuse inside a larger world", () => {
   const org = blankProject("Lab", "organization", "summit");
@@ -108,7 +133,7 @@ test("team types select their registered engine while an explicit parent skin ke
   const { createRendererRegistry } = await import("./renderers/registry.js");
   const { rendererRegistry } = await import("./renderers/index.js");
   const fakeMount = () => {};
-  const resolve = rendererRegistry.bind({ city: fakeMount, building: fakeMount, hierarchy: fakeMount });
+  const resolve = rendererRegistry.bind(Object.fromEntries(skinCatalog.map(skin => [skin.engine, fakeMount])));
   const team = blankProject("Desk", "team");
   team.teams.push({ ...teamFields("studio", "Studio", team.rootGroupId), groupType: "Organization" });
   assert.equal(resolve(team).id, "hierarchy");
