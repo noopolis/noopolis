@@ -112,6 +112,7 @@ export function metropolisLayout(project, architecture = sceneArchitecture(proje
       const wide = kind !== "house" && use !== "office";
       const storeyHeight = tower ? (tower === 1 ? 3.25 : 3.05) : kind === "house" ? 2.36 : 2.7;
       Object.assign(building, {
+        cityArchitecture: building.cityArchitecture || architecture,
         x: block.x + (index % 2 ? 1 : -1) * (blockWidth / 4 - .2),
         z: block.z + side * (blockDepth / 4 + .2),
         side,

@@ -55,6 +55,7 @@ export function buildingLabels(layer, s, u, b, scene, focus) {
       id: p.id,
       room: seat.room,
       title: "Inspect " + p.name,
+      station: seat.station,
       text: avatar(s, p) + "<b>" + esc(p.name) + "</b>",
       style: "city-resident" + (u.selected === p.id ? " chosen" : ""),
       person: true,
@@ -70,6 +71,7 @@ export function buildingLabels(layer, s, u, b, scene, focus) {
           '" aria-label="' +
           esc(n.title) +
           '"' +
+          (n.station ? ' aria-description="' + esc(n.station) + '" title="' + esc(n.station) + '"' : "") +
           (n.color ? ' style="--room-color:' + n.color + '"' : "") +
           ">" +
           n.text +

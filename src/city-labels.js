@@ -12,8 +12,8 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
   function setLabels(nextMode, inside) {
     mode = nextMode;
     labels = [];
-    const add = (id, at, style, title, content, type, priority = 0) =>
-      labels.push({ id, at, style, title, content, type, priority });
+    const add = (id, at, style, title, content, type, priority = 0, station) =>
+      labels.push({ id, at, style, title, content, type, priority, station });
     if (inside) {
       for (const seat of inside.seats)
         add(
@@ -24,6 +24,7 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
           avatar(s, seat.p) + "<b>" + esc(seat.p.name) + "</b>",
           "person",
           seat.p.id === u.selected ? 5 : 3,
+          seat.station,
         );
       inside.labels.forEach((r) => add(null, r.at, "city-room", "", esc(r.name), "room", 1));
     }
@@ -69,7 +70,7 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
             n.type +
             '" aria-label="' +
             esc(n.title) +
-            '">' +
+            '"' + (n.station ? ' aria-description="' + esc(n.station) + '" title="' + esc(n.station) + '"' : "") + '>' +
             n.content +
             "</button>"
           : '<span class="' + n.style + '">' + n.content + "</span>",

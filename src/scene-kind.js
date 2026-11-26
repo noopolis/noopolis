@@ -73,6 +73,7 @@ export function sceneBranch(s, focus) {
     sceneRenderer: renderer.id,
     cityLandscape: sceneLandscape(s, owner),
     cityArchitecture: sceneArchitecture(s, owner),
+    buildingUse: owner.buildingUse,
     rootGroupId: spatialRoot ? owner.id : undefined,
     teams: groups,
     people,

@@ -1,10 +1,12 @@
 import { landmarkKind } from "./orbit-scope.js";
 import { buildingUse } from "./city-architecture.js";
+import { sceneArchitecture } from "./architecture-kits.js";
 import { buildingLayout } from "./building-layout.js";
 import { isHousehold, knownSkin, sceneBranch } from "./scene-kind.js";
 export { hasCity, isHousehold } from "./scene-kind.js";
 
 const buildingKinds = new Set(["house", "office", "school"]);
+const workroomNames = new Map([["archive", "Records room"], ["granary", "Grain store"], ["textiles", "Textile workshop"]]);
 export const householdRole = (p, relations) =>
   p?.householdRole ||
   (p?.role === "Student" && relations.some((r) => r.to === p.id && r.type === "Cares for") ? "child" : "adult");
@@ -29,9 +31,11 @@ function bedrooms(members, relations) {
   for (const p of members) {
     if (!people.has(p.id)) continue;
     const partner = people.get(partners.get(p.id));
+    const child = !adults.has(p.id);
     rooms.push({
       type: "bedroom",
-      name: adults.has(p.id) ? "Bedroom" : "Child’s room",
+      name: child ? "Child’s room" : "Bedroom",
+      child,
       people: partner ? [p, partner] : [p],
     });
     people.delete(p.id);
@@ -56,7 +60,7 @@ export function floorPlan(place, relations) {
       const type = kind === "school" ? "classroom" : "office";
       rooms.push({
         type,
-        name: (type === "classroom" ? "Classroom " : "Office ") + (1 + i / size),
+        name: (type === "classroom" ? "Classroom" : workroomNames.get(place.use) || "Office") + " " + (1 + i / size),
         people: members.slice(i, i + size),
       });
     }
@@ -91,6 +95,7 @@ export function cityLayout(s) {
       name: t.name,
       group: t,
       kind,
+      cityArchitecture: sceneArchitecture(s, t, groups),
       use: t.sceneRenderer === "summit" ? "summit" : kind === "office" ? buildingUse(t) : kind,
       childSkin:
         t.id !== s.rootGroupId && knownSkin(t.sceneRenderer) && t.sceneRenderer !== "city"
