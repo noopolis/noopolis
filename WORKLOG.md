@@ -2,6 +2,30 @@
 
 ## Status
 
+Codex carried the city's architecture into household floors and individual
+workplaces. Ostia's house has a loom and hand mill. At its granary a clerk
+records deliveries, a steward measures grain, and a surveyor has measuring
+rods. The textile workshop in Pompeii has a dye vat and a cloth counter.
+These are scenes of the places where agents belong. New daily trips default
+to walking, and the editor also offers boats and carts. The static build and
+24 targeted checks passed, including reopening the offline editor after
+changing a journey and inspecting the same resident at home and work.
+
+**Active city proposal, awaiting the operator's choice of first Play mode**
+
+An editable day in Ostia would follow one resident from home, along an authored
+route, and into the granary. Spawnfile membership tells us where the agent
+belongs. For a run, Simfile's world clock and recorded events tell us where the
+agent actually is. A journey needs endpoints, a connected road or waterway,
+a permitted mode and a duration. The skin translates the chosen activity and
+mode into a pose, a tool or a moving vehicle.
+
+The acceptance check is to pause mid-journey, change view, and rewind. The
+same agent must appear once, at the same point at the same time in every view.
+Changing the architecture must preserve the journey. An editable schedule
+preview would be labeled as such. Replaying a recorded run would use Simfile's
+playback cursor. The operator has been asked which to implement first.
+
 Two Sol agents built the Metropolis and Roman Empire skins. Codex integrated
 them into the Library, preset picker, canvas and project settings. Metropolis
 puts Canal Ward’s 50 households in 10 apartment buildings. Five schools and

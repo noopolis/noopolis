@@ -1,0 +1,176 @@
+const wood = "#936343", timber = "#6e4b38", linen = "#eee0b6";
+
+// Open rings keep the mouths of jars, baskets and millstones visible from above.
+function vessel(m, x, y, z, profile, color, contents) {
+  const sides = 8;
+  const rings = profile.map(([height, radius]) =>
+    Array.from({ length: sides }, (_, i) => {
+      const a = i * Math.PI * 2 / sides;
+      return [x + Math.cos(a) * radius, y + height, z + Math.sin(a) * radius];
+    }));
+  for (let j = 1; j < rings.length; j++) {
+    for (let i = 0; i < sides; i++) {
+      const next = (i + 1) % sides;
+      m.face([rings[j-1][i], rings[j-1][next], rings[j][next], rings[j][i]], color, 0.84 + 0.14 * Math.cos(i * Math.PI / 4));
+    }
+  }
+  const [top, rim] = profile.at(-1);
+  m.oval(x, y + top, z, rim, rim, color, sides);
+  m.oval(x, y + top + 0.003, z, rim * 0.82, rim * 0.82, contents, sides);
+}
+
+function jar(m, x, z, size = 1) {
+  vessel(m, x, 0.15, z, [[0,.16], [.17,.31], [.47,.36], [.65,.13], [.76,.15]].map(
+    ([h,r]) => [h * size, r * size]), "#ba7451", "#775037");
+}
+
+function loom(m, x, z) {
+  for (const side of [-1,1]) {
+    m.box(x + side * .7, .14, z, .13, 1.55, .15, timber);
+    m.box(x + side * .7, .14, z, .28, .12, .64, wood);
+  }
+  m.box(x, 1.55, z, 1.66, .14, .17, wood);
+  for (let i = 0; i < 9; i++) {
+    const at = x + (i - 4) * .133;
+    m.box(at, .37, z - .04, .025, 1.18, .035, linen);
+    m.box(at, .27, z - .04, .09, .13, .095, "#af7756");
+  }
+  m.box(x, .76, z - .07, 1.17, .75, .07, "#ad5042");
+  for (const h of [.81, .91, 1.36]) m.box(x, h, z - .074, 1.18, .045, .085, linen);
+  m.box(x, .72, z - .16, 1.28, .05, .08, wood);
+}
+
+function hearth(m, x, z) {
+  m.box(x, .14, z, 1.48, .35, .99, "#a47d60");
+  m.box(x, .49, z + .39, 1.48, .41, .2, "#b87552");
+  m.oval(x, .5, z, .45, .28, "#594b40");
+  m.crown(x - .18, .5, z, .17, .26, "#d77846");
+  vessel(m, x + .14, .51, z, [[0,.18],[.18,.3],[.33,.24]], "#725142", "#c49062");
+}
+
+function mill(m, x, z) {
+  vessel(m, x, .14, z, [[0,.47],[.28,.5],[.39,.46]], "#b4a28c", "#9b8975");
+  vessel(m, x, .54, z, [[0,.45],[.16,.42],[.25,.22]], "#877c70", "#584d40");
+  m.box(x + .31, .73, z - .13, .52, .07, .09, timber);
+  m.box(x + .54, .76, z - .13, .09, .18, .09, wood);
+}
+
+function workbench(m, x, z) {
+  for (const side of [-1,1]) m.box(x + side * .53, .14, z, .12, .66, .6, timber);
+  m.box(x, .8, z, 1.4, .11, .83, wood);
+}
+
+function writingTable(m, x, z) {
+  workbench(m, x, z);
+  for (const side of [-1,1]) {
+    m.box(x + side * .17, .91, z - .1, .32, .04, .43, "#c69661");
+    m.ground(x + side * .17, z - .1, .25, .34, .953, "#635042");
+  }
+  m.box(x + .44, .92, z - .1, .025, .035, .31, linen);
+  m.box(x - .37, .92, z + .25, .48, .13, .14, "#e7c68e");
+  m.box(x, .14, z - .72, .34, .34, .33, timber);
+  m.box(x, .48, z - .72, .6, .11, .55, wood);
+  return { station: "Writing table", seated: true };
+}
+
+function grainMeasure(m, x, z) {
+  vessel(m, x - .22, .14, z, [[0,.32],[.18,.44],[.51,.46],[.67,.43]], "#ad8050", "#e8bd64");
+  m.crown(x - .22, .795, z, .28, .09, "#d7aa56");
+  m.box(x + .45, .14, z + .1, .14, 1.01, .14, wood);
+  m.box(x + .44, 1.09, z + .1, .8, .075, .09, "#70573d");
+  for (const side of [-1,1]) {
+    const at = x + .44 + side * .34;
+    m.box(at, .86, z + .1, .025, .24, .025, timber);
+    vessel(m, at, .79, z + .1, [[0,.07],[.08,.17]], "#b78e50", "#8e7346");
+  }
+  return { station: "Grain measure" };
+}
+
+function dyeVat(m, x, z) {
+  vessel(m, x - .19, .14, z, [[0,.35],[.48,.48],[.63,.46]], "#ab704f", "#734564");
+  m.box(x - .17, .66, z - .33, .16, .2, .45, "#985879");
+  for (const at of [x + .32, x + .83]) m.box(at, .14, z + .31, .07, 1.17, .09, wood);
+  m.box(x + .575, 1.24, z + .31, .63, .07, .09, timber);
+  m.box(x + .575, .61, z + .3, .42, .68, .095, "#99627e");
+  return { station: "Dye vat" };
+}
+
+function surveyRods(m, x, z) {
+  workbench(m, x, z);
+  m.box(x - .13, .91, z - .03, .84, .035, .55, linen);
+  for (const offset of [0, .15]) {
+    m.box(x + .04, .95, z + offset, 1.06, .06, .055, "#b58a52");
+    for (const tick of [-.39, -.13, .13, .39]) m.box(x + tick, 1.01, z + offset, .045, .01, .055, timber);
+  }
+  m.box(x + .53, .91, z + .24, .06, .89, .06, timber);
+  m.box(x + .53, 1.75, z + .24, .48, .06, .06, wood);
+  for (const side of [-1, 1]) {
+    const at = x + .53 + side * .21;
+    m.box(at, 1.33, z + .24, .018, .42, .018, linen);
+    m.crown(at, 1.24, z + .24, .065, .1, "#a67a43");
+  }
+  return { station: "Survey rods" };
+}
+
+function clothCounter(m, x, z) {
+  workbench(m, x, z);
+  for (const [i, color] of ["#a3594c", "#e6c58a", "#96637b"].entries()) {
+    m.box(x - .25, .91 + i * .085, z + .04, .68 - i * .04, .083, .56, color);
+    m.box(x - .25, .92 + i * .085, z - .245, .58, .017, .03, linen);
+  }
+  m.box(x + .35, .913, z - .06, .36, .045, .44, "#bf945c");
+  m.ground(x + .35, z - .06, .28, .34, .96, "#62503e");
+  return { station: "Cloth counter" };
+}
+
+const workstations = new Map([
+  ["archive", { common: writingTable, roles: new Map([["surveyor", surveyRods]]) }],
+  ["granary", { common: grainMeasure, roles: new Map([["harbor clerk", writingTable], ["surveyor", surveyRods]]) }],
+  ["textiles", { common: dyeVat, roles: new Map([["cloth merchant", clothCounter]]) }],
+]);
+export function romanWorkstation(mesh, x, z, use, role) {
+  const workplace = workstations.get(use);
+  const furnish = workplace?.roles.get(role?.trim().toLowerCase()) || workplace?.common || writingTable;
+  return furnish(mesh, x, z);
+}
+
+// Stage only residents on this floor. Their memberships and room plan stay authored.
+export function romanHouseRooms(rooms) {
+  const available = rooms.filter(r => r.type === "bedroom" && !r.child).flatMap(r => r.people);
+  const assignments = new Map();
+  for (const room of rooms) {
+    if ((room.type === "living" || room.type === "kitchen") && !room.people.length && available.length)
+      assignments.set(room, available.shift());
+  }
+  const assigned = new Set(assignments.values());
+  return rooms.map(room => ({
+    ...room, people: assignments.has(room) ? [assignments.get(room)] : room.people.filter(p => !assigned.has(p)),
+  }));
+}
+
+export function romanHouseRoom(m, room, x, z) {
+  switch (room.type) {
+    case "living":
+      loom(m, x, z + .08);
+      vessel(m, x + 1.03, .14, z + .3, [[0,.22],[.33,.34]], "#bd975f", linen);
+      return { label: "Weaving room", station: "Upright loom", z: -.46 };
+    case "kitchen":
+      hearth(m, x - 1.28, z + 1.02);
+      mill(m, x, z);
+      jar(m, x + 1.2, z + .85);
+      return { label: "Hearth and hand mill", station: "Hand mill", z: -.53 };
+    case "bath":
+      vessel(m, x, .14, z, [[0,.36],[.53,.32],[.65,.72],[.88,.69]], "#d3be9f", "#8ca9a3");
+      jar(m, x + 1.07, z + .23, .86);
+      return { label: "Washroom" };
+    case "bedroom":
+      for (const side of [-1,1]) m.box(x - .66, .15, z + side * .81, 1.45, .32, .14, timber);
+      m.box(x - .66, .47, z, 1.5, .16, 2.03, wood);
+      m.box(x - .66, .63, z, 1.43, .13, 1.94, linen);
+      m.box(x - .66, .76, z + .31, 1.46, .05, .98, "#ad604d");
+      m.box(x - .66, .76, z - .71, .86, .11, .32, "#e2c393");
+      m.box(x + .43, .15, z - .56, .5, .43, .5, wood);
+      vessel(m, x + .43, .58, z - .56, [[0,.1],[.1,.15]], "#b97f4d", "#88683d");
+      return { label: room.name, x: .57, z: .53 };
+  }
+}

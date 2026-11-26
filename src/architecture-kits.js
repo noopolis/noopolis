@@ -3,8 +3,9 @@ export const architectureKits = {
   roman: "Roman",
 };
 
-export function sceneArchitecture(project, node = project) {
-  const groups = new Map(project.teams.map(group => [group.id, group]));
+export function sceneArchitecture(
+  project, node = project, groups = new Map(project.teams.map(group => [group.id, group])),
+) {
   const lineage = [];
   for (let group = node; group && group !== project && group.id !== project.rootGroupId; group = groups.get(group.parentId))
     lineage.push(group);

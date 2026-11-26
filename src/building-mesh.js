@@ -1,6 +1,6 @@
 import { cityMesh } from "./city-mesh.js";
 import { floorFacing, floorWalls, moveWalls, staircase } from "./floor-architecture.js";
-import { chair, desk, furnishRobot, plant } from "./city-interiors.js";
+import { chair, furnishWorkstation, furnishRobot, plant } from "./city-interiors.js";
 
 const colors = ["#6e9a96", "#b88160", "#8394ae", "#ac9666", "#9b8293", "#779680", "#ab8071", "#728e9f"];
 const rooms = ["#b9cbbf", "#ddc6a4", "#bfccd2", "#ddd2a9", "#cfc1c9", "#c5ccad", "#e0c3ad", "#b8c9ce"];
@@ -198,6 +198,7 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
     r.people.forEach((p, k) => {
       local.tag(p.id);
       let sx, sz;
+      let pose = { seated: true };
       if (r.delegation) {
         const a = ((k % 4) / 4) * Math.PI * 2 + (r.people.length === 1 ? 0 : Math.PI / 4);
         sx = x + Math.sin(a) * (k >= 4 ? 2.06 : 1.4);
@@ -207,10 +208,10 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
         const cols = Math.min(4, Math.max(2, Math.ceil(r.people.length / 2)));
         sx = x + ((k % cols) - (cols - 1) / 2) * Math.min(1.85, (rw - 0.32) / cols);
         const dz = z + (Math.floor(k / cols) - 0.5) * 2.44 + 0.3;
-        desk(local, sx, dz, false);
+        pose = furnishWorkstation(local, sx, dz, r, p);
         sz = dz - 0.74;
       }
-      const seat = { p, x: sx, z: sz, seated: true };
+      const seat = { p, x: sx, z: sz, ...pose };
       furnishRobot(local, seat);
       seats.push({ ...seat, room: r.key });
     });

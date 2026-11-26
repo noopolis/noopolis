@@ -1,4 +1,6 @@
 import { sceneKind, isDelegation, knownSkin } from "./scene-kind.js";
+import { buildingUse } from "./city-architecture.js";
+import { sceneArchitecture } from "./architecture-kits.js";
 
 export function buildingLayout(s) {
   const summit = sceneKind(s) === "summit";
@@ -16,14 +18,16 @@ export function buildingLayout(s) {
     ancestors = new Map(),
     containers = new Map();
   const depths = new Map(),
-    ordered = [];
-  function visit(group, level, parents = [], ids = [], container = null) {
+    ordered = [],
+    uses = new Map();
+  function visit(group, level, parents = [], ids = [], container = null, parentUse) {
     if (depths.has(group.id)) return;
     paths.set(group.id, parents);
     ancestors.set(group.id, ids);
     if (container) containers.set(group.id, container);
     else ordered.push(group);
     depths.set(group.id, level);
+    uses.set(group.id, buildingUse(group, parentUse));
     members.set(group.id, []);
     const childContainer = container || (group !== root && knownSkin(group.sceneRenderer) ? group.id : null);
     for (const child of children.get(group.id) || [])
@@ -33,6 +37,7 @@ export function buildingLayout(s) {
         group === root ? [] : [...parents, group.name],
         group === root ? [] : [...ids, group.id],
         childContainer,
+        uses.get(group.id),
       );
   }
   visit(root, 0);
@@ -69,6 +74,8 @@ export function buildingLayout(s) {
         groupId: group.id,
         key: group.id + "/" + (part + 1),
         name: group.name,
+        use: uses.get(group.id),
+        cityArchitecture: sceneArchitecture(s, group, groups),
         color: group.color,
         parents: paths.get(group.id),
         depth: depths.get(group.id),

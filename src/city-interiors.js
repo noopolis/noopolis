@@ -1,6 +1,7 @@
 import { robotEnamel, robotHardware } from "./robot-design.js";
 import { cityMesh } from "./city-mesh.js";
 import { staircase } from "./floor-architecture.js";
+import { romanHouseRoom, romanHouseRooms, romanWorkstation } from "./roman-interiors.js";
 
 const textiles = ["#cc846f", "#80a4ad", "#b5aa72", "#82ad93", "#bf91a0", "#c69769"];
 export function plant(m, x, z, y = 0, size = 1) {
@@ -57,7 +58,7 @@ function kitchen(m, x, z) {
   m.box(x, 0.75, z + 0.48, 1.88, 0.13, 1.12, "#d7b47f");
   m.oval(x, 0.9, z + 0.49, 0.24, 0.18, "#a16e55");
 }
-export function desk(m, x, z, school) {
+function desk(m, x, z, school) {
   const w = school ? 1.08 : 1.61,
     top = 0.91;
   for (const side of [-1, 1]) m.box(x + side * (w / 2 - 0.13), 0.14, z, 0.12, top - 0.14, 0.67, "#847b69");
@@ -73,6 +74,11 @@ export function desk(m, x, z, school) {
     m.box(x, 1.047, z - 0.14, 0.62, 0.033, 0.21, "#738683");
   }
   chair(m, x, z - 0.73, school ? "#83a39a" : "#7f9b96");
+}
+export function furnishWorkstation(m, x, z, place, person) {
+  if (place.cityArchitecture === "roman") return romanWorkstation(m, x, z, place.use, person.role);
+  desk(m, x, z, place.kind === "school");
+  return { seated: true };
 }
 function bathroom(m, x, z) {
   m.ground(x, z, 5.24, 4.69, 0.148, "#b3c6b7");
@@ -95,9 +101,12 @@ function windowPane(m, x, z) {
 }
 export function interiorMesh(place, index, embedded = false) {
   const m = cityMesh(),
-    rooms = place.plan.floors[index],
     house = place.kind === "house",
     school = place.kind === "school";
+  const architecture = place.use === "apartments" ? place.unitSites[index].cityArchitecture : place.cityArchitecture;
+  const roman = architecture === "roman";
+  const plan = place.plan.floors[index];
+  const rooms = roman && house ? romanHouseRooms(plan) : plan;
   const cols = house ? Math.min(3, Math.ceil(rooms.length / 2) || 1) : Math.min(rooms.length, 3);
   const rows = Math.ceil(rooms.length / cols),
     rw = school ? 9.4 : house ? 5.45 : 6.8,
@@ -159,13 +168,21 @@ export function interiorMesh(place, index, embedded = false) {
       ]);
     }
     if (row && !embedded) m.box(x, 0.14, near, rw, 0.32, 0.14, "#e4d8be");
-    if (room.type === "bedroom") {
+    let label = room.name;
+    if (roman && house) {
+      const furnishing = romanHouseRoom(m, room, x, z);
+      label = furnishing.label;
+      room.people.forEach((p, k) => seats.push({
+        p, x: x + (furnishing.x ?? 0) + k * .74, z: z + (furnishing.z ?? 0),
+        station: furnishing.station, child: room.child,
+      }));
+    } else if (room.type === "bedroom") {
       rug(m, x + 0.77, z + 0.38, 2.07, 2.52, textiles[(index + i + 2) % textiles.length]);
       bed(m, x - 0.59, z - 0.24, room.people.length > 1, textiles[(index + i) % textiles.length]);
       m.box(outerRight - 0.54, 0.14, far + 0.85, 0.67, 1.17, 1.18, "#b18c68");
       m.box(outerRight - 0.54, 1.29, far + 0.85, 0.75, 0.1, 1.27, "#cfac80");
       room.people.forEach((p, k) =>
-        seats.push({ p, x: x + 0.42 + k * 1.04, z: z + 1.12 - k * 0.22, child: room.name === "Child’s room" }),
+        seats.push({ p, x: x + 0.42 + k * 1.04, z: z + 1.12 - k * 0.22, child: room.child }),
       );
     } else if (room.type === "living") living(m, x, z);
     else if (room.type === "kitchen") kitchen(m, x, z);
@@ -177,14 +194,14 @@ export function interiorMesh(place, index, embedded = false) {
         const dx = x + ((k % across) - (across - 1) / 2) * stride,
           dz = z + (Math.floor(k / across) - 0.5) * 2.25 + 0.41;
         m.tag(p.id);
-        desk(m, dx, dz, school);
-        seats.push({ p, x: dx, z: dz - 0.74, seated: true });
+        const pose = furnishWorkstation(m, dx, dz, place, p);
+        seats.push({ p, x: dx, z: dz - 0.74, ...pose });
       });
       m.tag(place.id);
-      if (school) m.box(x + 1.14, 1.05, far + 0.15, 2.95, 0.81, 0.085, "#527a70");
+      if (school && !roman) m.box(x + 1.14, 1.05, far + 0.15, 2.95, 0.81, 0.085, "#527a70");
       plant(m, outerRight - 0.57, far + 0.68, 0, 0.98);
     }
-    labels.push({ name: room.name, at: [x, 0.15, near - 0.4] });
+    labels.push({ name: label, at: [x, 0.15, near - 0.4] });
   }
   if (house && rooms.length < cols * rows) {
     const x = right - rw / 2,
@@ -225,10 +242,10 @@ export function furnishRobot(m, seat) {
     m.box(
       x + side * (width / 2 + 0.04) * scale,
       hip + 0.21 * scale,
-      z + 0.07,
+      z + (seat.station ? .22 : .07),
       0.15 * scale,
       0.24 * scale,
-      seated ? 0.45 : 0.2,
+      seated || seat.station ? 0.45 : 0.2,
       enamel,
     );
   }

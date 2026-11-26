@@ -6,7 +6,7 @@ export const civicStyles = {
   summit: { width: 6.4, wall: "#decaab", trim: "#bda071", roof: "#cfbd96", noun: "summit venue" },
 };
 
-export function buildingUse(team) {
+export function buildingUse(team, fallback = "office") {
   if (Object.hasOwn(BUILDING_USES, team.buildingUse)) return team.buildingUse;
   // Imported designs can carry only the public name and the organization roster.
   const uses = [
@@ -16,9 +16,12 @@ export function buildingUse(team) {
     ["market", /\bmarket\b/i],
     ["depot", /\b(transit|depot)\b/i],
     ["library", /\blibrary\b/i],
+    ["archive", /\barchives?\b/i],
+    ["granary", /\b(granary|granaries)\b/i],
+    ["textiles", /\b(textiles?|fullers?|dyehouse)\b/i],
     ["workshop", /\b(repair|workshop|works)\b/i],
   ];
-  return uses.find(([, pattern]) => pattern.test(team.name))?.[0] || "office";
+  return uses.find(([, pattern]) => pattern.test(team.name))?.[0] || fallback;
 }
 
 export function workplaceDetails(m, p, w, d, roofY) {

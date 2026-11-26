@@ -3,7 +3,7 @@ import { btn, kicker } from "./elements.js";
 import { esc as e, icon } from "./visuals.js";
 import { uid, validTrip } from "./model.js";
 
-const modes = ["Walk", "Bicycle", "Bus", "Train", "Car", "Other"];
+const modes = ["Walk", "Bicycle", "Bus", "Train", "Car", "Cart", "Boat", "Other"];
 function clock(minutes) {
   const day = minutes % 1440;
   return String(Math.floor(day / 60)).padStart(2, "0") + ":" + String(day % 60).padStart(2, "0");
@@ -40,12 +40,12 @@ export function tripForm(p, trip, persist) {
     field("From", "from", trip?.from || "", 'required maxlength="120"') +
     field("To", "to", trip?.to || "", 'required maxlength="120"') +
     `<div class="trip-fields">${field("Departure", "departure", trip?.departure || "18:00", 'type="time" required')}${field("Travel minutes", "minutes", trip?.minutes ?? 120, 'type="number" min="1" max="1440" required')}</div>` +
-    `<label class="field"><span>Transport</span><select name="mode" aria-label="Transport">${options.map((m) => `<option ${m === (trip?.mode || "Bus") ? "selected" : ""}>${e(m)}</option>`).join("")}</select></label>` +
+    `<label class="field"><span>Transport</span><select name="mode" aria-label="Transport">${options.map((m) => `<option ${m === (trip?.mode || "Walk") ? "selected" : ""}>${e(m)}</option>`).join("")}</select></label>` +
     field(
       "Media along the way, separated by commas",
       "channels",
       (trip?.channels || []).join(", "),
-      'placeholder="Transit ads, radio, social feed"',
+      'placeholder="Public notices, word of mouth"',
     );
   modal(
     trip ? "Edit daily trip" : "New daily trip",

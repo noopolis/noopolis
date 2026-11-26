@@ -2,11 +2,11 @@ import { teamFields } from "./model.js";
 
 const provinces = [
   ["latium", "Latium", [
-    ["rome", "Rome", "Forum Archives", "Valerii", "TESSERA-01", "STYLUS-02", "Archivist", "Surveyor"],
-    ["ostia", "Ostia", "Harbor Granary", "Claudii", "ANCHORA-03", "MODIUS-04", "Harbor clerk", "Grain steward"],
+    ["rome", "Rome", "Forum Archives", "Valerii", "TESSERA-01", "STYLUS-02", "Archivist", "Surveyor", "archive"],
+    ["ostia", "Ostia", "Harbor Granary", "Claudii", "ANCHORA-03", "MODIUS-04", "Harbor clerk", "Grain steward", "granary"],
   ]],
   ["campania", "Campania", [
-    ["pompeii", "Pompeii", "Fullers' Workshop", "Cornelii", "TINCTOR-05", "MERCATOR-06", "Dyer", "Cloth merchant"],
+    ["pompeii", "Pompeii", "Fullers' Workshop", "Cornelii", "TINCTOR-05", "MERCATOR-06", "Dyer", "Cloth merchant", "textiles"],
   ]],
 ];
 
@@ -23,14 +23,14 @@ export function romanEmpire() {
       ...teamFields(id, name, null, "gold"), groupType: "Circle", mapSymbol: "district",
       description: "An illustrative province containing " + cities.map((city) => city[1]).join(" and ") + ".",
     });
-    for (const [city, cityName, place, family, first, second, firstRole, secondRole] of cities) {
+    for (const [city, cityName, place, family, first, second, firstRole, secondRole, buildingUse] of cities) {
       const home = city + "-household", work = city + "-workplace";
       project.teams.push(
         { ...teamFields(city, cityName, id, "coral"), groupType: "Circle", mapSymbol: "district",
           sceneRenderer: "metropolis",
           description: "Explore the households and workplaces of " + cityName + "." },
         { ...teamFields(home, "House of the " + family, city, "gold"), groupType: "Household", mapSymbol: "house" },
-        { ...teamFields(work, place, city, "green"), groupType: "Organization", mapSymbol: "office" },
+        { ...teamFields(work, place, city, "green"), groupType: "Organization", mapSymbol: "office", buildingUse },
       );
       const residents = [[first, firstRole], [second, secondRole]].map(([resident, role]) => ({
         id: resident.toLowerCase().replaceAll(" ", "-"), name: resident, role, householdRole: "adult",
