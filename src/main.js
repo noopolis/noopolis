@@ -168,7 +168,7 @@ function openNew(project) {
   data.societies.push(project);
   openProject(project, fillFolder, chosenSkin(project) ? sceneHash(project) : "");
 }
-const createBlank = (name, type, skin) => openNew(blankProject(name, type, skin));
+const createBlank = (name, type, skin, kit) => openNew(blankProject(name, type, skin, kit));
 const edit = createEditing({ society, ui, persist, toast });
 async function action(name, id, options = {}) {
   const s = society(),

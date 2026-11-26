@@ -4,14 +4,19 @@ import { count } from "../elements.js";
 import { folderDismissed } from "../io.js";
 import { projectKinds, kindOfProject, projectTemplates, templateType } from "../projects.js";
 import { skinChoices } from "../scene-kind.js";
+import { architectureKits } from "../architecture-kits.js";
+import { rendererRegistry } from "../renderers/index.js";
 import { societyPreview } from "../society-preview.js";
 import { Action, Icon } from "./Controls.jsx";
-import { SkinPreview } from "./WorldCover.jsx";
+import { SkinPreview, WorldCover } from "./WorldCover.jsx";
 
 function Option({ action, id, icon, title, detail, className = "", society }) {
+  const skin = society && rendererRegistry.resolve(society);
   return (
     <button type="button" data-action={action} data-id={id} className={"starter-option " + className}>
-      {society ? (
+      {skin?.architecture ? (
+        <WorldCover project={society} kind={skin.id} label="" />
+      ) : society ? (
         <span className="diagram-slot" dangerouslySetInnerHTML={{ __html: societyPreview(society) }} />
       ) : (
         <i className="starter-symbol">
@@ -124,6 +129,26 @@ const starts = [
   ["presets", "Use a preset", "Start with a newsroom, a summit or a whole neighborhood."],
 ];
 
+const ecosystem = {
+  Spawnfile: "https://spawnfile.com/",
+  Simfile: "https://simfile.org/",
+  Moltnet: "https://moltnet.dev/",
+  "GitHub organization": "https://github.com/noopolis",
+};
+
+function EcosystemFooter() {
+  return (
+    <footer className="ecosystem-footer">
+      <span id="ecosystem-heading">Our open-source ecosystem</span>
+      <nav aria-labelledby="ecosystem-heading">
+        {Object.entries(ecosystem).map(([name, url]) => (
+          <a key={name} href={url} target="_blank" rel="noopener noreferrer">{name}</a>
+        ))}
+      </nav>
+    </footer>
+  );
+}
+
 function StartChoices() {
   return (
     <>
@@ -132,7 +157,7 @@ function StartChoices() {
         <p>
           A visual builder for societies of AI agents. Shape the agents and teams in{" "}
           <a
-            href="https://spawnfile.com/"
+            href={ecosystem.Spawnfile}
             target="_blank"
             rel="noopener noreferrer"
             title="Open Spawnfile in a new tab"
@@ -141,7 +166,7 @@ function StartChoices() {
           </a>
           , and the world they share in{" "}
           <a
-            href="https://simfile.org/"
+            href={ecosystem.Simfile}
             target="_blank"
             rel="noopener noreferrer"
             title="Open Simfile in a new tab"
@@ -183,16 +208,19 @@ function StartChoices() {
           aria-controls="saved-projects"
         />
       </div>
+      <EcosystemFooter />
     </>
   );
 }
 
 function BlankForm({ kind, onCreate }) {
   const [skin, setSkin] = React.useState("");
+  const [kit, setKit] = React.useState("");
+  const hasArchitecture = rendererRegistry.get(skin)?.architecture;
   function submit(event) {
     event.preventDefault();
     const { name, sceneRenderer } = event.currentTarget.elements;
-    onCreate(name.value.trim() || name.placeholder, kind, sceneRenderer.value);
+    onCreate(name.value.trim() || name.placeholder, kind, sceneRenderer.value, hasArchitecture ? kit : "");
   }
   const hints = {
     society: "Bring organizations together in a shared world.",
@@ -216,7 +244,14 @@ function BlankForm({ kind, onCreate }) {
           ))}
         </select>
       </label>
-      <SkinPreview id={skin} caption />
+      {hasArchitecture && <label className="field">
+        <span>City architecture</span>
+        <select name="cityArchitecture" value={kit} onChange={e => setKit(e.target.value)}>
+          <option value="">Skin default</option>
+          {Object.entries(architectureKits).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>}
+      <SkinPreview id={skin} architecture={hasArchitecture ? kit : undefined} caption />
       <div className="create-actions">
         <button type="submit" className="button coral-action">
           <Icon name="plus" />

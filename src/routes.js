@@ -1,4 +1,4 @@
-export const pagePaths = { home: "", map: "canvas", agents: "agents", library: "library", bulletin: "bulletin" };
+export const pagePaths = { home: "", map: "canvas", agents: "agents", library: "library", bulletin: "bulletin", about: "about" };
 export const legacyPages = {
   "index.html": "home", "canvas.html": "map", "agents.html": "agents", "people.html": "agents",
   "marketplace.html": "library", "library.html": "library", people: "agents", marketplace: "library",
@@ -66,10 +66,12 @@ export function bulletinUrl() {
   return pageUrl("bulletin");
 }
 
-export function skinPreviewUrl(id, from = location.href) {
+export function skinPreviewUrl(id, from = location.href, architecture) {
   const here = new URL(from);
   const url = documentPage(here) === "library" ? here : new URL(pageUrl("library", from, null));
   url.searchParams.set("skin", id);
+  if (architecture) url.searchParams.set("architecture", architecture);
+  else url.searchParams.delete("architecture");
   return url.href;
 }
 

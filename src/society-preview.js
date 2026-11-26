@@ -25,6 +25,6 @@ export function societyPreview(s) {
     const [cx, cy] = center(t);
     return `<circle class="${esc(t.group.node?.color || "gold")}" cx="${cx}" cy="${cy}" r="${radius}"${t.shared ? ' fill-opacity="0.35"' : ""}/>`;
   });
-  const summary = [count(s.teams.length, "group"), count(s.people.length, "agent"), count(s.relations.length, "relationship")].join(", ");
+  const summary = [s.name, count(s.teams.length, "group"), count(s.people.length, "agent"), count(s.relations.length, "relationship")].filter(Boolean).join(", ");
   return `<svg class="society-preview" viewBox="0 0 120 82" role="img" aria-label="${esc(summary)}">${frames.join("")}${wires.join("")}${dots.join("")}</svg>`;
 }

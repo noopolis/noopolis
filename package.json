@@ -37,6 +37,7 @@
     "server/",
     "src/model.js",
     "src/validation.js",
+    "src/architecture-kits.js",
     "src/spawnfile.js",
     "src/access.js",
     "src/rooms.js",

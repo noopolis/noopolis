@@ -6,13 +6,13 @@ import { initialView } from "../page-state.js";
 import { skinExample } from "../skin-preview.js";
 import { Portrait } from "./Portrait.jsx";
 
-export function SkinWorldPreview({ skin, onClose }) {
+export function SkinWorldPreview({ skin, architecture, onClose }) {
   const dialog = React.useRef(null);
   const deck = React.useRef(null);
   const [selection, setSelection] = React.useState(null);
   React.useLayoutEffect(() => {
     const box = dialog.current;
-    const project = structuredClone(skinExample(skin.id).project);
+    const project = structuredClone(skinExample(skin.id, architecture).project);
     project.sceneRenderer = skin.id;
     const ui = initialView(project);
     box.showModal();
@@ -40,7 +40,7 @@ export function SkinWorldPreview({ skin, onClose }) {
       editor.dispose();
       if (box.open) box.close();
     };
-  }, [skin]);
+  }, [skin, architecture]);
   function escape(event) {
     if (event.key !== "Escape") return;
     event.preventDefault();

@@ -59,7 +59,7 @@ test("welcome links preserve the editor and saved projects are searchable with t
   await page.goto(home);
   for (const [name, url] of [["Spawnfile", "https://spawnfile.com/"], ["Simfile", "https://simfile.org/"]]) {
     await page.context().route(url, (route) => route.fulfill({ body: name, contentType: "text/plain" }));
-    const link = page.getByRole("link", { name, exact: true });
+    const link = page.locator(".canvas-greeting").getByRole("link", { name, exact: true });
     assert.equal(await link.getAttribute("href"), url);
     const opened = page.waitForEvent("popup");
     await link.click();
@@ -69,6 +69,15 @@ test("welcome links preserve the editor and saved projects are searchable with t
     await external.close();
     assert.equal(page.url(), home);
   }
+  const ecosystem = page.getByRole("navigation", { name: "Our open-source ecosystem" });
+  assert.deepEqual(await ecosystem.getByRole("link").evaluateAll(links => links.map(link => link.href)), [
+    "https://spawnfile.com/", "https://simfile.org/", "https://moltnet.dev/", "https://github.com/noopolis",
+  ]);
+  await page.getByRole("link", { name: "About", exact: true }).click();
+  await page.getByRole("heading", { name: "About Noopolis" }).waitFor();
+  assert.equal(await page.getByRole("link", { name: "About", exact: true }).getAttribute("aria-current"), "page");
+  await page.getByRole("link", { name: "Projects", exact: true }).click();
+  await page.waitForURL(home);
   const saved = bulletinDesign(), other = { ...structuredClone(saved), id: "second-edition", name: "Second edition" };
   const data = { ...emptyWorkspace(), societies: [saved, other], active: saved.id };
   await page.evaluate(([key, data]) => localStorage.setItem(key, JSON.stringify(data)), [STORAGE, data]);
@@ -86,7 +95,7 @@ test("welcome links preserve the editor and saved projects are searchable with t
   await search.press("Escape");
   assert.equal(await page.locator(".recent-project:visible").count(), 2);
   await page.setViewportSize({ width: 320, height: 740 });
-  assert.equal(await nav.getByRole("link").count(), 2);
+  assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Projects", "Library", "About"]);
   assert.equal(await nav.getByRole("button").count(), 0);
   assert.ok(await nav.getByRole("link").evaluateAll(links => links.every(link => link.scrollWidth <= link.clientWidth + 1)));
   assert.equal(await title.isVisible(), false);

@@ -1,4 +1,5 @@
 import { skinChoices, chosenSkin } from "./scene-kind.js";
+import { architectureKits, sceneArchitecture } from "./architecture-kits.js";
 import { bindSkinPreview } from "./skin-preview.js";
 import { bindAgentSettings, memorySettings, readAgentSettings, runtimes, runtimeName } from "./agent-settings.js";
 import { promptPreview } from "./spawnfile.js";
@@ -82,6 +83,10 @@ function promptValue(f, key, old, generated = "") {
   if (raw === (old ?? generated).replace(/\r\n?/g, "\n")) return old;
   return raw;
 }
+function architectureField(value, nested) {
+  const fallback = nested ? "Inherit from parent" : "Skin default";
+  return select("City architecture", "cityArchitecture", [["", fallback], ...Object.entries(architectureKits)], value || "");
+}
 export function societyForm(s, onSave) {
   const generated = promptPreview(s, s.id);
   modal(
@@ -89,10 +94,11 @@ export function societyForm(s, onSave) {
     field("Society name", "name", s.name, { required: true }) +
       field("Description", "description", s.description, { area: true }) +
       select("Visual skin", "sceneRenderer", skinChoices, chosenSkin(s) || "") +
+      architectureField(s.cityArchitecture, false) +
       select("City landscape", "cityLandscape", [["canal", "Canal and bridges"], ["park", "Park and promenade"]], s.cityLandscape || "canal") +
       promptField("TEAM.md", "prompt", s.prompt, generated),
     "Save changes",
-    (f) => onSave(named(f), value(f, "description"), promptValue(f, "prompt", s.prompt, generated), value(f, "cityLandscape"), value(f, "sceneRenderer")),
+    (f) => onSave(named(f), value(f, "description"), promptValue(f, "prompt", s.prompt, generated), value(f, "cityLandscape"), value(f, "sceneRenderer"), value(f, "cityArchitecture") || undefined),
   );
   bindSkinPreview(document.querySelector("#dialog form").elements.sceneRenderer);
 }
@@ -115,6 +121,7 @@ export function teamForm(s, t, parent, onSave, remove) {
         )) +
     field("Purpose", "description", t?.description, { area: true }) +
     select("Visual skin", "sceneRenderer", skinChoices, t ? chosenSkin(s, t) || "" : "") +
+    architectureField(projectRoot ? s.cityArchitecture ?? t.cityArchitecture : t?.cityArchitecture, !projectRoot) +
     select("3D landmark", "mapSymbol", [["", "Automatic"], ...Object.entries(mapSymbols)], t?.mapSymbol || "") +
     select("Workplace building", "buildingUse", [["", "Automatic"], ...Object.entries(BUILDING_USES)], t?.buildingUse || "") +
     (districts.length ? select("City district", "cityDistrict", [["", "Automatic"], ...districts.map(option)], t?.cityDistrict || "") : "") +
@@ -143,6 +150,7 @@ export function teamForm(s, t, parent, onSave, remove) {
         mapSymbol: value(f, "mapSymbol") || undefined,
         buildingUse: value(f, "buildingUse") || undefined,
         cityDistrict: value(f, "cityDistrict") || undefined,
+        cityArchitecture: value(f, "cityArchitecture") || undefined,
         parentId: projectRoot ? null : value(f, "parent") || s.rootGroupId || null,
         color: value(f, "color"),
         mode: lead ? "hierarchical" : "swarm",
@@ -154,7 +162,8 @@ export function teamForm(s, t, parent, onSave, remove) {
     t && !projectRoot ? remove : null,
   );
   const form = document.querySelector("#dialog form");
-  bindSkinPreview(form.elements.sceneRenderer);
+  const parentGroup = s.teams.find(group => group.id === (t ? t.parentId : parent));
+  bindSkinPreview(form.elements.sceneRenderer, projectRoot ? undefined : sceneArchitecture(s, parentGroup || s));
   const buildingField = form.elements.buildingUse.closest("label");
   function showBuildingUse() {
     const landmark = form.elements.mapSymbol.value;

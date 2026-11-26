@@ -1,5 +1,6 @@
 import { CANVAS_LIMIT, COLORS, BUILDING_USES, GROUP_TYPES, children, entities, validTrip } from "./model.js";
 import { connection } from "./access.js";
+import { architectureKits } from "./architecture-kits.js";
 
 function validNewsReplay(replay) {
   const record = (v) => v && typeof v === "object" && !Array.isArray(v);
@@ -78,6 +79,8 @@ export function validateSociety(s) {
         fail();
   }
   const teamIds = new Set(s.teams.map((t) => t.id));
+  if ([s, ...s.teams].some(node => node.cityArchitecture !== undefined &&
+    (typeof node.cityArchitecture !== "string" || !Object.hasOwn(architectureKits, node.cityArchitecture)))) fail();
   if (s.cityLandscape !== undefined && !["park", "canal"].includes(s.cityLandscape)) fail();
   for (const t of s.teams) {
     if (t.cityDistrict !== undefined && (!teamIds.has(t.cityDistrict) || t.cityDistrict === t.id)) fail();

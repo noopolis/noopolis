@@ -9,7 +9,7 @@ import { Palette } from "./Palette.jsx";
 
 export function App({ data, project, ui, libraries, editor, onAction, onCreate }) {
   if (ui.page === "bulletin") return <Bulletin />;
-  if (ui.page === "home" || ui.page === "library")
+  if (["home", "library", "about"].includes(ui.page))
     return <BrowseWorkspace data={data} project={project} ui={ui} libraries={libraries} onAction={onAction} onCreate={onCreate} />;
 
   const palette = ui.page === "map" && ui.shelf;

@@ -4,6 +4,9 @@ import { orbit } from "./orbit.js";
 import { sceneBranch, sceneKind, sceneHash, skinOwner } from "./scene-kind.js";
 import { rendererRegistry } from "./renderers/index.js";
 import { cityLayout } from "./city-layout.js";
+import { mountMetropolis } from "./metropolis-view.js";
+import { metropolisLayout } from "./metropolis-layout.js";
+import { mountRomanEmpire } from "./roman-empire-view.js";
 
 function otherMemberships(pane, project, branch, selected, go) {
   const person = branch.people.find((p) => p.id === selected);
@@ -16,8 +19,9 @@ function otherMemberships(pane, project, branch, selected, go) {
     if (localGroups.has(id)) continue;
     let group = groups.get(id);
     const destination = sceneBranch(project, id);
-    if (sceneKind(destination) === "city") {
-      const places = cityLayout(destination).places;
+    const skin = sceneKind(destination);
+    if (skin === "city" || skin === "metropolis") {
+      const { places } = skin === "city" ? cityLayout(destination) : metropolisLayout(destination);
       while (group && !places.has(group.id)) group = groups.get(group.parentId);
     }
     if (!group || seen.has(group.id)) continue;
@@ -36,7 +40,10 @@ function otherMemberships(pane, project, branch, selected, go) {
   }
 }
 
-const worldRenderer = rendererRegistry.bind({ city: mountCity, building: mountBuilding, hierarchy: orbit });
+const worldRenderer = rendererRegistry.bind({
+  city: mountCity, metropolis: mountMetropolis, "roman-empire": mountRomanEmpire,
+  building: mountBuilding, hierarchy: orbit,
+});
 
 export function mountScene(canvas, project, u, inspect, actions) {
   const branch = sceneBranch(project, u.focus),

@@ -1,5 +1,6 @@
 import { descendants } from "./model.js";
 import { rendererRegistry } from "./renderers/index.js";
+import { sceneArchitecture } from "./architecture-kits.js";
 export { hasCity, isDelegation, isHousehold } from "./renderers/index.js";
 
 export const skinCatalog = rendererRegistry.all;
@@ -71,6 +72,7 @@ export function sceneBranch(s, focus) {
     description: owner.description,
     sceneRenderer: renderer.id,
     cityLandscape: sceneLandscape(s, owner),
+    cityArchitecture: sceneArchitecture(s, owner),
     rootGroupId: spatialRoot ? owner.id : undefined,
     teams: groups,
     people,

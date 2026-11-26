@@ -142,3 +142,13 @@ export function canalWard(householdCount = 50) {
     " Follow family ties, commutes, schools and workplaces in a canal town.";
   return s;
 }
+
+export function canalMetropolis() {
+  return {
+    ...canalWard(),
+    id: "canal-metropolis",
+    name: "Canal Metropolis",
+    description: "Follow Canal Ward’s 200 residents between apartments, schools and workplaces in five city districts.",
+    sceneRenderer: "metropolis",
+  };
+}
