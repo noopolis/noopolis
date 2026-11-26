@@ -547,6 +547,13 @@ The editor exports public Spawnfile sources and saves local folder revisions.
 
 ## Next steps
 
+City currently gives every Canal Ward household a separate house. The operator
+wants low-poly buildings and a choice of architecture for each city. The
+proposed Metropolis pilot would put the same 200 agents in apartment blocks
+and workplaces while preserving their identities and commutes. A Roman Empire
+view could connect cities across provinces. Rome could use the Metropolis
+layout with a Roman building kit. The operator is choosing which to build first.
+
 Two earlier street cutaway findings are open. Dropping the News desk preset in
 the Clinical team's room saved it under Lakeside. At the first fully open zoom
 on desktop, Japan was the only visible G7 room label in the street view.
