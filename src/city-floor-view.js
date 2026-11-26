@@ -3,7 +3,7 @@ import { floorSection } from "./floor-architecture.js";
 import { floorNavigation } from "./floor-navigation.js";
 import { cityWallContours } from "./city-wall-contours.js";
 
-export function cityFloorView(space, state, street, draw, signal) {
+export function cityFloorView(space, state, street, draw, signal, onChange) {
   const cut = cutawayBuilder(street),
     outlines = cityWallContours(space);
   const labels = space.querySelector(".orbit-nodes");
@@ -21,6 +21,7 @@ export function cityFloorView(space, state, street, draw, signal) {
         from: nav.position,
         height: place.shell.height / place.plan.floors.length,
       };
+      onChange?.(place, index);
     },
   });
   function cameraFloor(p, fallback) {
