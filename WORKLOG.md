@@ -2,6 +2,14 @@
 
 ## Status
 
+GPT-6.2-Astra reviewed 14 screenshots and four desktop and phone walkthrough
+logs of the static builder. Its first two priorities are showing a project's
+own bulletin delivery route and previewing which agents inherit a tool before
+installation. Codex verified the example link, all five agent exports, the
+43-entry first-group picker and the household versus project counts in Split.
+The local [review](ASTRA_REVIEW.md) includes the evidence and acceptance checks.
+These are proposals for the operator to consider.
+
 Codex replaced the separate Roman map and city screens with one physical world.
 City, Metropolis and Roman Empire share a camera and drawing engine. Each
 Roman settlement contributes its actual streets and buildings to the region.
