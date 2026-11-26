@@ -2,6 +2,21 @@
 
 ## Status
 
+Codex replaced the separate Roman map and city screens with one physical world.
+City, Metropolis and Roman Empire share a camera and drawing engine. Each
+Roman settlement contributes its actual streets and buildings to the region.
+Cutaways, residents, stairs and room labels use the coordinates of those
+buildings. Zoom and focus reveal the same floors from the editor or the Library.
+The zoom readout measures magnification against the whole world at every level.
+
+At Ostia the House of the Claudii has its workshop on the ground floor and
+bedrooms upstairs. The harbor pier ends at the street. Camera and roof motion
+are continuous on the return to town, including when leaving the upper floor.
+Headless Chrome verified the round trip, a shared graphics context, room links
+and saved floors. The static build and 71 targeted checks passed. The stairs
+were also checked at widths of 385, 700 and 1318 pixels. The separate decision
+about playing a day in the city remains open.
+
 Codex carried the city's architecture into household floors and individual
 workplaces. Ostia's house has a loom and hand mill. At its granary a clerk
 records deliveries, a steward measures grain, and a surveyor has measuring

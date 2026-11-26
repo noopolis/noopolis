@@ -8,12 +8,19 @@ export function placeBounds(p) {
   return [p.x - width * 0.77, p.x + width * 0.77, p.z - depth * 0.77, p.z + depth * 0.77];
 }
 
-export function cutawayAmount(place, camera) {
+export function roomBounds(place, room) {
+  const sx = place.shell.width / (place.plan.width + .32), sz = place.shell.depth / (place.plan.depth + .32);
+  const x = place.x + room.x * sx, z = place.z + room.z * sz;
+  const w = place.plan.rw * sx * .74, d = place.plan.rd * sz * .76;
+  return [x - w, x + w, z - d, z + d];
+}
+
+export function cutawayAmount(place, camera, streetScale = 0) {
   if (!place) return 0;
-  const span =
-    camera.scale * (Math.abs(camera.right[0]) * place.shell.width + Math.abs(camera.right[2]) * place.shell.depth);
-  const start = Math.min(105, camera.w * 0.24, camera.h * 0.27),
-    full = Math.min(235, camera.w * 0.53, camera.h * 0.6);
+  const width = Math.abs(camera.right[0]) * place.shell.width + Math.abs(camera.right[2]) * place.shell.depth;
+  const span = camera.scale * width;
+  const start = Math.max(streetScale * width, Math.min(105, camera.w * 0.24, camera.h * 0.27));
+  const full = Math.max(start * 1.65, Math.min(235, camera.w * 0.53, camera.h * 0.6));
   const t = Math.max(0, Math.min(1, (span - start) / (full - start)));
   return t * t * (3 - 2 * t);
 }
@@ -43,7 +50,10 @@ function localFloor(place, index) {
   if (!place.childSkin) return interiorMesh(place, index, true);
   const plan = place.plan;
   const floor = buildingFloor(plan, index, { embedded: true });
-  const labels = floor.labels.map(({ room, at }) => ({ name: room.title, at }));
+  const labels = floor.labels.map(({ room, at }) => ({
+    name: room.title, id: room.groupId, key: room.key,
+    shortLabel: room.delegation && !room.office && room.shortLabel, at,
+  }));
   if (floor.plenary) labels.push({ name: "Plenary", at: floor.plenary });
   return { ...floor, labels, width: plan.width, depth: plan.depth };
 }

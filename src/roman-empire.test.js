@@ -4,8 +4,11 @@ import { cityCamera, placeAt } from "./city-painter.js";
 import { emptySociety, teamFields } from "./model.js";
 import { romanCoast } from "./roman-empire-landscape.js";
 import { romanEmpire } from "./roman-empire-preset.js";
-import { romanEmpireScene, romanScope } from "./roman-empire-scene.js";
+import { romanEmpireScene } from "./roman-empire-scene.js";
+import { streetNavigation } from "./street-world-navigation.js";
+import { worldBranch } from "./scene-kind.js";
 import { validateSociety } from "./validation.js";
+import { cutawayBuilder } from "./city-cutaway.js";
 
 test("Roman Empire is a valid editable society with real nested cities, families and workplaces", () => {
   const project = romanEmpire();
@@ -23,20 +26,41 @@ test("Roman Empire is a valid editable society with real nested cities, families
   }
 });
 
+test("the empire contains the same pickable household shell and its occupied floors before any navigation", () => {
+  const project = romanEmpire();
+  const home = project.teams.find(t => t.id === "ostia-household");
+  project.teams.push({ ...home, id: "upper-home", name: "House of the Marcii" });
+  const neighbor = { ...project.people[0], id: "marcius", teamIds: ["upper-home"] };
+  project.people.push(neighbor);
+  const scene = romanEmpireScene(project), lower = scene.places.get(home.id), upper = scene.places.get("upper-home");
+  assert.ok(lower && upper, "authored households must already be placed on the regional map");
+  assert.equal(lower.building, upper.building);
+  assert.notEqual(lower.floor, upper.floor);
+  const building = lower.building, shell = scene.mesh.owners.get(building.id);
+  const cut = cutawayBuilder(scene.mesh)(building, upper.floor, 1, 0);
+  assert.equal(cut.end - cut.first, shell.faces.reduce((n, f) => n + (f.points.length - 2) * 3, 0));
+  assert.deepEqual(cut.inside.seats.map(s => s.p.id), [neighbor.id]);
+  assert.ok(cut.inside.seats.every(s => s.at[0] >= shell.min[0] && s.at[0] <= shell.max[0]));
+  const camera = cityCamera(scene.bounds, scene.height, { yaw: 0, tilt: .87, zoom: 1, orbitPan: { x: 0, y: 0 } }, 1100, 780);
+  const point = camera.project([building.x, building.shell.base + building.shell.height, building.z]);
+  assert.equal(placeAt(scene.mesh, camera, point.x, point.y), building.id);
+});
+
 test("the capital is inland, the port touches the coast, and region picks map to real group IDs", () => {
   const project = romanEmpire(), scene = romanEmpireScene(project);
-  const capital = scene.places.get("rome"), port = scene.places.get("ostia");
+  const capital = scene.regions.get("rome"), port = scene.regions.get("ostia");
   assert.equal(capital.type, "capital");
   assert.equal(port.type, "port");
-  assert.ok(capital.x - romanCoast(capital.z) > 20);
-  assert.ok(scene.mesh.owners.get(port.id).min[0] < romanCoast(port.z));
+  const coast = z => romanCoast(z / scene.scale) * scene.scale;
+  assert.ok(capital.x - coast(capital.z) > 20);
+  assert.ok(scene.mesh.owners.get(port.pickId).min[0] < coast(port.z));
   const camera = cityCamera(scene.bounds, scene.height,
     { yaw: -.24, tilt: .87, zoom: 1, orbitPan: { x: 0, y: 0 } }, 1000, 680);
-  const point = camera.project([capital.x - 4, 4, capital.z - 2]);
-  assert.equal(placeAt(scene.mesh, camera, point.x, point.y), "rome");
-  const province = romanScope(scene, project, "latium");
-  assert.deepEqual(province.groups, ["rome", "ostia"]);
-  assert.equal(province.residents.filter(person => person.id === "stylus-02").length, 1);
+  const point = camera.project(scene.places.get("rome-workplace").building.anchor);
+  assert.equal(placeAt(scene.mesh, camera, point.x, point.y), "rome-workplace");
+  const province = scene.regions.get("latium");
+  assert.deepEqual(province.settlements.map(p => p.id), ["rome", "ostia"]);
+  assert.deepEqual(scene.memberships.get("stylus-02").map(s => s.id).sort(), ["ostia-workplace", "rome-household", "rome-workplace"]);
   assert.ok(province.bounds[3] - province.bounds[2] < scene.bounds[3] - scene.bounds[2]);
 });
 
@@ -51,9 +75,32 @@ test("empty and existing societies render without borrowing preset geography or 
   const person = { ...romanEmpire().people[0], teamIds: ["last"] };
   project.people.push(person);
   const scene = romanEmpireScene(project);
-  assert.deepEqual([...scene.places.keys()], ["first", "second"]);
-  const scope = romanScope(scene, project, "third");
-  assert.equal(scope.marker.id, "second");
-  assert.deepEqual(scope.groups, ["last"]);
-  assert.deepEqual(scope.residents, [person]);
+  assert.deepEqual([...scene.regions.keys()], ["first", "second"]);
+  const site = scene.memberships.get(person.id)[0];
+  assert.deepEqual(site.members, [person]);
+  assert.equal(site.building.cityId, "second");
+  assert.equal(streetNavigation(scene, project).resolve("last").site, site);
+});
+
+test("an authored town keeps its households and a standalone venue keeps its named rooms", () => {
+  const p = emptySociety("Coast");
+  p.sceneRenderer = "roman-empire";
+  p.teams.push(
+    teamFields("town", "Seaside"),
+    { ...teamFields("home", "Courtyard", "town"), groupType: "Household" },
+    { ...teamFields("market", "Market", "town"), groupType: "Organization", mapSymbol: "office" },
+    { ...teamFields("hall", "Council hall"), groupType: "Organization", sceneRenderer: "building" },
+    { ...teamFields("archive", "Archive", "hall"), sceneRenderer: "building" },
+    teamFields("records", "Public records", "archive"),
+  );
+  const resident = { ...romanEmpire().people[0], teamIds: ["home", "records"] };
+  p.people.push(resident);
+  const scene = romanEmpireScene(p), navigation = streetNavigation(scene, p);
+  assert.deepEqual([...scene.regions.keys()], ["town", "hall"]);
+  assert.equal(scene.places.get("market").building.cityId, "town");
+  const { room, site } = navigation.resolve("records");
+  assert.equal(worldBranch(p, "records"), p);
+  assert.equal(site.id, "hall");
+  assert.deepEqual(room.people, [resident]);
+  assert.deepEqual(scene.memberships.get(resident.id).map(x => x.id), ["home", "hall"]);
 });

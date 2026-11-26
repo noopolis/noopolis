@@ -235,7 +235,9 @@ test(
     await offline.reload();
     assert.equal(await offline.locator(".city-pane").getAttribute("data-city-scope"), work.id);
     assert.equal(await offline.getByLabel("Building floor").inputValue(), "1");
-    assert.equal(await offline.locator("[data-zoom]").innerText(), "100%");
+    assert.ok(parseInt(await offline.locator("[data-zoom]").innerText()) > 100);
+    await offline.getByRole("button", { name: "Fit view", exact: true }).first().click();
+    await offline.locator("[data-zoom]").filter({ hasText: /^100%$/ }).waitFor();
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
   },

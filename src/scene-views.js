@@ -1,12 +1,10 @@
-import { mountCity } from "./city-view.js";
+import { mountStreetWorld } from "./street-world-view.js";
 import { mountBuilding } from "./building-view.js";
 import { orbit } from "./orbit.js";
-import { sceneBranch, sceneKind, sceneHash, skinOwner } from "./scene-kind.js";
+import { sceneBranch, sceneKind, sceneHash, skinOwner, worldBranch } from "./scene-kind.js";
 import { rendererRegistry } from "./renderers/index.js";
 import { cityLayout } from "./city-layout.js";
-import { mountMetropolis } from "./metropolis-view.js";
 import { metropolisLayout } from "./metropolis-layout.js";
-import { mountRomanEmpire } from "./roman-empire-view.js";
 
 function otherMemberships(pane, project, branch, selected, go) {
   const person = branch.people.find((p) => p.id === selected);
@@ -41,12 +39,12 @@ function otherMemberships(pane, project, branch, selected, go) {
 }
 
 const worldRenderer = rendererRegistry.bind({
-  city: mountCity, metropolis: mountMetropolis, "roman-empire": mountRomanEmpire,
+  street: mountStreetWorld,
   building: mountBuilding, hierarchy: orbit,
 });
 
 export function mountScene(canvas, project, u, inspect, actions) {
-  const branch = sceneBranch(project, u.focus),
+  const branch = worldBranch(project, u.focus),
     renderer = worldRenderer(branch),
     skin = renderer.id,
     key = JSON.stringify([project.id, branch.id, skin]);

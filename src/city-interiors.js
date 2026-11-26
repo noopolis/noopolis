@@ -103,7 +103,8 @@ export function interiorMesh(place, index, embedded = false) {
   const m = cityMesh(),
     house = place.kind === "house",
     school = place.kind === "school";
-  const architecture = place.use === "apartments" ? place.unitSites[index].cityArchitecture : place.cityArchitecture;
+  const architecture = place.use === "apartments"
+    ? (place.unitSites[index] || place.unitSites[0]).cityArchitecture : place.cityArchitecture;
   const roman = architecture === "roman";
   const plan = place.plan.floors[index];
   const rooms = roman && house ? romanHouseRooms(plan) : plan;

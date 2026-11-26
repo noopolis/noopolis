@@ -1,0 +1,64 @@
+import { sceneArchitecture } from "./architecture-kits.js";
+import { streetMesh } from "./city-blocks.js";
+import { cityLayout } from "./city-layout.js";
+import { metropolisLayout } from "./metropolis-layout.js";
+import { metropolisMesh } from "./metropolis-streets.js";
+
+export function metropolisScene(project) {
+  const architecture = sceneArchitecture(project);
+  const layout = metropolisLayout(project, architecture);
+  const mesh = metropolisMesh(layout, architecture === "roman");
+  const height = [...mesh.owners.values()].reduce((h, owner) => Math.max(h, owner.max[1]), 2.8);
+  return { ...layout, mesh, height };
+}
+
+export function neighborhoodScene(project) {
+  const layout = cityLayout(project), mesh = streetMesh(layout);
+  const buildings = layout.places, places = new Map(), memberships = new Map();
+  for (const building of buildings.values()) {
+    const site = { ...building, building, floor: 0 };
+    building.unitSites = [site];
+    places.set(site.id, site);
+    for (const p of site.members) {
+      if (!memberships.has(p.id)) memberships.set(p.id, []);
+      memberships.get(p.id).push(site);
+    }
+  }
+  return { ...layout, blocks: [], height: 5.1, mesh, buildings, places, memberships };
+}
+
+export function appendMesh(world, mesh, transform, groundOwner) {
+  for (const face of mesh.faces)
+    world.surface(face.points.map(transform), face.paint, face.owner ?? groundOwner);
+}
+
+// A city's geometry and its picking, stairs and cutaway metadata move together.
+export function placeCity(world, city, marker, elevation) {
+  const [l, r, n, f] = city.bounds;
+  const dx = marker.x - (l + r) / 2, dz = marker.z - (n + f) / 2;
+  const move = ([x, y, z]) => [x + dx, y + elevation, z + dz];
+  const offset = world.mesh.vertices.length / 6;
+  appendMesh(world.mesh, city.mesh, move, marker.pickId);
+  for (const b of city.buildings.values()) {
+    b.x += dx;
+    b.z += dz;
+    b.anchor = move(b.anchor);
+    b.shell.base += elevation;
+    b.shell.first += offset;
+    b.shell.end += offset;
+    b.cityId = marker.id;
+    world.buildings.set(b.id, b);
+  }
+  for (const [id, site] of city.places) world.places.set(id, site);
+  for (const [id, sites] of city.memberships)
+    world.memberships.set(id, [...(world.memberships.get(id) || []), ...sites]);
+  for (const district of city.districts.values()) {
+    if (district.id === marker.id) continue;
+    const sites = [...city.buildings.values()].filter(b => b.district === district.id);
+    const bounds = sites.length ? [
+      Math.min(...sites.map(b => b.x - b.shell.width)), Math.max(...sites.map(b => b.x + b.shell.width)),
+      Math.min(...sites.map(b => b.z - b.shell.depth)), Math.max(...sites.map(b => b.z + b.shell.depth)),
+    ] : marker.bounds;
+    world.districts.set(district.id, { ...district, parent: marker.id, bounds });
+  }
+}

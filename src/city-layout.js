@@ -2,10 +2,11 @@ import { landmarkKind } from "./orbit-scope.js";
 import { buildingUse } from "./city-architecture.js";
 import { sceneArchitecture } from "./architecture-kits.js";
 import { buildingLayout } from "./building-layout.js";
-import { isHousehold, knownSkin, sceneBranch } from "./scene-kind.js";
+import { isHousehold, knownSkin, sceneSubtree } from "./scene-kind.js";
 export { hasCity, isHousehold } from "./scene-kind.js";
 
 const buildingKinds = new Set(["house", "office", "school"]);
+const townSkin = group => group.sceneRenderer === "city" || group.sceneRenderer === "metropolis";
 const workroomNames = new Map([["archive", "Records room"], ["granary", "Grain store"], ["textiles", "Textile workshop"]]);
 export const householdRole = (p, relations) =>
   p?.householdRole ||
@@ -86,7 +87,7 @@ export function cityLayout(s) {
   }
   function districtOf(t) {
     for (let g = groups.get(t.parentId); g; g = groups.get(g.parentId))
-      if (g.id !== s.rootGroupId && (g.sceneRenderer === "city" || landmarkKind(s, g) === "district")) return g.id;
+      if (g.id !== s.rootGroupId && (townSkin(g) || landmarkKind(s, g) === "district")) return g.id;
     return null;
   }
   function addPlace(t, kind) {
@@ -98,7 +99,7 @@ export function cityLayout(s) {
       cityArchitecture: sceneArchitecture(s, t, groups),
       use: t.sceneRenderer === "summit" ? "summit" : kind === "office" ? buildingUse(t) : kind,
       childSkin:
-        t.id !== s.rootGroupId && knownSkin(t.sceneRenderer) && t.sceneRenderer !== "city"
+        t.id !== s.rootGroupId && knownSkin(t.sceneRenderer) && !townSkin(t)
           ? t.sceneRenderer
           : null,
       members: [],
@@ -109,16 +110,16 @@ export function cityLayout(s) {
     let parent = groups.get(t.parentId);
     while (
       parent &&
-      !(parent.id !== s.rootGroupId && knownSkin(parent.sceneRenderer) && parent.sceneRenderer !== "city")
+      !(parent.id !== s.rootGroupId && knownSkin(parent.sceneRenderer) && !townSkin(parent))
     )
       parent = groups.get(parent.parentId);
     if (parent) continue;
     if (t.id === s.rootGroupId && !isHousehold(t) && s.teams.some((child) => child.parentId === t.id)) continue;
-    if (t.id !== s.rootGroupId && t.sceneRenderer === "city" && !isHousehold(t)) {
+    if (t.id !== s.rootGroupId && townSkin(t) && !isHousehold(t)) {
       district(t.id);
       continue;
     }
-    const venue = knownSkin(t.sceneRenderer) && t.sceneRenderer !== "city" && t.id !== s.rootGroupId;
+    const venue = knownSkin(t.sceneRenderer) && !townSkin(t) && t.id !== s.rootGroupId;
     const kind = venue
       ? "office"
       : !t.mapSymbol && !isHousehold(t) && t.buildingUse
@@ -157,7 +158,7 @@ export function cityLayout(s) {
     );
     p.district = (groups.has(t.cityDistrict) && t.cityDistrict) || legacy?.id || districtOf(t) || s.id;
     district(p.district).places.push(p);
-    p.plan = p.childSkin ? buildingLayout(sceneBranch(s, p.id)) : floorPlan(p, s.relations);
+    p.plan = p.childSkin ? buildingLayout(sceneSubtree(s, t, p.childSkin), { embedRooms: true }) : floorPlan(p, s.relations);
   }
 
   const blocks = [];

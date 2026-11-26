@@ -127,7 +127,7 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
         return;
       }
       const node = e.target.closest("[data-orbit-id]");
-      if (node) actions.open(node.dataset.orbitId);
+      if (node) actions.open(node.dataset.orbitId, node.dataset.roomKey);
     },
     { signal, capture: true },
   );

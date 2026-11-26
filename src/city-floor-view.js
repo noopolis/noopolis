@@ -29,10 +29,10 @@ export function cityFloorView(space, state, street, draw, signal, onChange) {
       state.cityAnchor[1] = lift.y + (nav.position - lift.from) * lift.height;
     return p && place?.id === p.id ? nav.position : fallback;
   }
-  function drawFloor(target, level, camera) {
+  function drawFloor(target, level, camera, streetScale) {
     if (place !== target) lift = null;
     place = target;
-    const amount = cutawayAmount(target, camera);
+    const amount = cutawayAmount(target, camera, streetScale);
     nav.sync(target?.id, level, target?.plan.floors.length || 0, amount > 0.72);
     if (!amount) {
       outlines(camera, []);

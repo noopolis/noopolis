@@ -46,5 +46,5 @@ export function cameraFlight(signal) {
   }
   motion.addEventListener("change", () => { if (motion.matches) arrive?.(); }, { signal });
   signal.addEventListener("abort", cancel, { once: true });
-  return { start, cancel };
+  return { start, cancel, get active() { return !!arrive; } };
 }

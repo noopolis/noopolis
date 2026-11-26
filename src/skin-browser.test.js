@@ -74,21 +74,21 @@ test("architecture previews and saves independently of the Metropolis layout", o
 });
 
 test(
-  "the saved neighborhood opens each group's skin and keeps one resident across home and hospital",
+  "the same neighborhood contains its nested summit, hospital and residents",
   options,
   async (t) => {
     const page = await open(t, europeanDistrict());
-    const scope = (id) => page.locator('.orbit-pane[data-skin-owner="' + id + '"]');
+    const scope = (id) => page.locator('.city-pane[data-city-scope="' + id + '"]');
     const place = page.getByLabel("Find a place");
     await place.selectOption("lakeside");
     await scope("lakeside").waitFor();
     await page.getByRole("button", { name: "Open G7 summit venue", exact: true }).click();
     await scope("summit-venue").waitFor();
-    assert.equal(await page.locator(".building-room").count(), 8);
+    assert.equal(await page.getByLabel("Find a room").locator("option").count(), 9);
     await page.getByRole("button", { name: "Open European Union", exact: true }).click();
     assert.match(await page.locator(".map-title").innerText(), /2 representatives/);
     await page.reload();
-    await scope("summit-venue").waitFor();
+    await scope("european-union").waitFor();
     assert.equal(await page.getByLabel("Find a room").inputValue(), "european-union/1");
     await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
     await place.selectOption("quill-household");
@@ -136,34 +136,38 @@ test("entering and leaving a summit connects the hall to its place in the neighb
   const page = await open(t, europeanDistrict());
   await page.getByLabel("Find a place").selectOption("lakeside");
   const world = page.locator('[data-pane="world"]');
-  const owner = () => world.locator(".orbit-pane").getAttribute("data-skin-owner");
+  const canvas = await world.locator("#orbit").elementHandle();
+  const sameCanvas = () => canvas.evaluate(el => el === document.querySelector("#orbit"));
   const zoom = async () => parseInt(await world.locator("[data-zoom]").innerText());
+  const streetZoom = await zoom();
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const time = new Date("2026-03-01T12:00:00Z");
   await page.clock.install({ time });
   await page.clock.pauseAt(new Date(time.getTime() + 1000));
   await world.getByRole("button", { name: "Open G7 summit venue" }).evaluate(b => b.click());
-  assert.equal(await owner(), "lakeside");
+  const start = await zoom();
   await page.clock.runFor(288);
-  assert.ok(await zoom() > 100);
-  assert.equal(await owner(), "lakeside");
+  const entering = await zoom();
+  assert.ok(entering > start);
+  assert.ok(await sameCanvas());
   await page.clock.runFor(512);
-  assert.equal(await owner(), "summit-venue");
+  assert.equal(await world.locator(".city-pane").getAttribute("data-city-scope"), "summit-venue");
+  assert.ok(await zoom() > entering);
   await world.getByRole("button", { name: "Back to Lakeside neighborhood" }).evaluate(b => b.click());
-  assert.equal(await owner(), "lakeside");
+  assert.ok(await sameCanvas());
   const entrance = await zoom();
   await page.clock.runFor(288);
   const middle = await zoom();
-  assert.ok(entrance > middle && middle > 100, [entrance, middle]);
+  assert.ok(entrance > middle && middle > streetZoom, [entrance, middle, streetZoom]);
   await page.clock.runFor(512);
-  assert.equal(await zoom(), 100);
+  assert.equal(await zoom(), streetZoom);
 });
 
 test("every Lakeside roof reveals its rooms and occupants on zoom and closes again in the street", options, async (t) => {
   const project = europeanDistrict();
   const page = await open(t, project);
   await page.getByLabel("Find a place").selectOption("lakeside");
-  const city = page.locator('.orbit-pane[data-skin-owner="lakeside"]');
+  const city = page.locator('.orbit-pane[data-skin="city"]');
   const url = page.url();
 
   async function wheel(delta) {
@@ -189,9 +193,9 @@ test("every Lakeside roof reveals its rooms and occupants on zoom and closes aga
     assert.equal(page.url(), url);
     if (place.childSkin) {
       await entrance.click();
-      const hall = page.locator('.building-pane[data-skin-owner="' + place.id + '"]');
+      const hall = page.locator('.city-pane[data-city-scope="' + place.id + '"]');
       await hall.waitFor();
-      const hallRooms = await hall.locator(".building-room, .building-plenary").allTextContents();
+      const hallRooms = await hall.locator(".city-room").allTextContents();
       assert.deepEqual(rooms.sort(), hallRooms.sort());
       await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
       await city.waitFor();

@@ -2,7 +2,7 @@ import { sceneKind, isDelegation, knownSkin } from "./scene-kind.js";
 import { buildingUse } from "./city-architecture.js";
 import { sceneArchitecture } from "./architecture-kits.js";
 
-export function buildingLayout(s) {
+export function buildingLayout(s, { embedRooms = false } = {}) {
   const summit = sceneKind(s) === "summit";
   const groups = new Map(s.teams.map((t) => [t.id, t])),
     root = groups.get(s.rootGroupId) || s;
@@ -20,6 +20,8 @@ export function buildingLayout(s) {
   const depths = new Map(),
     ordered = [],
     uses = new Map();
+  const isPortal = group => group !== root && knownSkin(group.sceneRenderer) &&
+    !(embedRooms && (group.sceneRenderer === "building" || group.sceneRenderer === "summit"));
   function visit(group, level, parents = [], ids = [], container = null, parentUse) {
     if (depths.has(group.id)) return;
     paths.set(group.id, parents);
@@ -29,7 +31,7 @@ export function buildingLayout(s) {
     depths.set(group.id, level);
     uses.set(group.id, buildingUse(group, parentUse));
     members.set(group.id, []);
-    const childContainer = container || (group !== root && knownSkin(group.sceneRenderer) ? group.id : null);
+    const childContainer = container || (isPortal(group) ? group.id : null);
     for (const child of children.get(group.id) || [])
       visit(
         child,
@@ -56,7 +58,7 @@ export function buildingLayout(s) {
   const capacity = summit ? 8 : 6;
   for (const group of ordered) {
     const people = members.get(group.id);
-    const portal = group !== root && knownSkin(group.sceneRenderer);
+    const portal = isPortal(group);
     if (!portal && !people.length && children.has(group.id) && (!summit || group === root)) continue;
     const parts = portal ? 1 : Math.max(1, Math.ceil(people.length / 8));
     let floor = floors.at(-1);

@@ -1,5 +1,6 @@
 import { cityLayout, floorPlan } from "./city-layout.js";
 import { sceneArchitecture } from "./architecture-kits.js";
+import { romanHouseRooms } from "./roman-interiors.js";
 
 const blockWidth = 28;
 const blockDepth = 24;
@@ -38,13 +39,17 @@ export function metropolisLayout(project, architecture = sceneArchitecture(proje
         return shift ? balanced + (districtIndex % 2 ? 1 : -1) : balanced;
       };
       const households = homes.slice(boundary(i), boundary(i + 1));
+      const first = households[0];
+      const twoStorey = households.length === 1 && first.cityArchitecture === "roman" && first.plan.bedrooms >= 2;
+      const rooms = twoStorey && romanHouseRooms(first.plan.rooms);
       const building = {
         id: "@apartments/" + households[0].id,
-        name: district.name + (stackCount > 1 ? " apartments " + (i + 1) : " apartments"),
+        name: households.length === 1 ? first.name : district.name + (stackCount > 1 ? " apartments " + (i + 1) : " apartments"),
         kind: "house",
         use: "apartments",
         members: households.flatMap(home => home.members),
-        plan: { floors: households.map(home => home.plan.rooms) },
+        plan: { floors: twoStorey ? [rooms.filter(r => r.type !== "bedroom"), rooms.filter(r => r.type === "bedroom")]
+          : households.map(home => home.plan.rooms) },
         district: district.id,
         unitSites: [],
       };
@@ -140,7 +145,7 @@ export function metropolisLayout(project, architecture = sceneArchitecture(proje
 
 export function metropolisFloor(site, personId) {
   const building = site.building;
-  if (!personId || building.use === "apartments") return site.floor;
+  if (!personId || (building.use === "apartments" && building.unitSites.length > 1)) return site.floor;
   const floor = building.plan.floors.findIndex(rooms => rooms.some(room =>
     (room.people || []).some(person => person.id === personId)));
   return floor < 0 ? site.floor : floor;
