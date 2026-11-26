@@ -1,5 +1,6 @@
 const stone = "#f4ddaa", mortar = "#c19b6d", tile = "#a85036";
-const ground = 1.18;
+export const romanGround = 1.18;
+const ground = romanGround;
 const shore = z => -27 + 7 * Math.sin(z / 19) + 3.3 * Math.cos(z / 8);
 
 function polygon(mesh, points, y, color) {
@@ -28,12 +29,6 @@ function hills(mesh, x, z, radius, height) {
 function cypress(mesh, x, z, scale) {
   mesh.box(x, ground, z, .22 * scale, .9 * scale, .22 * scale, "#795b3d");
   mesh.crown(x, ground + .45 * scale, z, .72 * scale, 3.7 * scale, "#4f6746");
-}
-
-function farmhouse(mesh, x, z, w = 3.3, d = 3.1, h = 1.75) {
-  mesh.box(x, ground, z, w, h, d, stone);
-  mesh.roof(x, ground + h, z, w + .32, .98, d + .28, tile, stone);
-  mesh.box(x + w * .16, ground, z + d / 2 + .025, .59, 1.04, .065, "#6c4c38");
 }
 
 function temple(mesh, x, z, scale) {
@@ -80,6 +75,15 @@ function galley(mesh, x, z) {
 
 export function romanTerrain(mesh, bounds, provinces) {
   const [left, right, north, south] = bounds;
+  const settlements = provinces.flatMap(p => p.settlements);
+  const openGround = (x, z, rx, rz) => settlements.every(t =>
+    Math.abs(x - t.x) > t.halfWidth + rx || Math.abs(z - t.z) > t.halfDepth + rz);
+  const hill = (x, z, radius, height) => {
+    if (openGround(x, z, radius, radius * .78)) hills(mesh, x, z, radius, height);
+  };
+  const tree = (x, z, size) => {
+    if (openGround(x, z, size, size)) cypress(mesh, x, z, size);
+  };
   mesh.box((left + right) / 2, -2.7, (north + south) / 2, right - left, 2.7, south - north, "#446970");
   const stripes = Math.ceil((south - north) / 5);
   let region = 0;
@@ -109,21 +113,22 @@ export function romanTerrain(mesh, bounds, provinces) {
       road(mesh, rim, .6, ground + .009, "#aa8d67");
       road(mesh, rim, .17, ground + .018, "#e9d5a9");
     }
-    hills(mesh, right - 11, from + 13.5, 11.2, 5.9);
-    hills(mesh, right - 19, from + 10.3, 7.4, 4.4);
-    hills(mesh, right - 12, to - 12, 11.7, i % 2 ? 9.1 : 6.3);
-    hills(mesh, right - 23, to - 10, 7.5, 4.1);
+    hill(right - 11, from + 13.5, 11.2, 5.9);
+    hill(right - 19, from + 10.3, 7.4, 4.4);
+    hill(right - 12, to - 12, 11.7, i % 2 ? 9.1 : 6.3);
+    hill(right - 23, to - 10, 7.5, 4.1);
     for (let field = 0; field < 5; field++) {
       const fx = x - 11 + field * 2.5, fz = z + 7.8;
       if (to - fz < 4) break;
+      if (!openGround(fx + 1.45, fz + 2.2, 1.5, 2.7)) continue;
       polygon(mesh, [[fx, fz], [fx + 2.25, fz - .42], [fx + 2.85, fz + 4.2], [fx + .34, fz + 4.8]],
         ground + .02, field % 2 ? "#b2ad7a" : "#c3b684");
     }
-    for (let i = 0; i < 5; i++) cypress(mesh, right - 30 - i * 1.28, from + 13 + Math.sin(i) * 1.5, .53 + i * .1);
+    for (let i = 0; i < 5; i++) tree(right - 30 - i * 1.28, from + 13 + Math.sin(i) * 1.5, .53 + i * .1);
     const edge = shore(to - 11);
-    hills(mesh, edge + 13, to - 9, 6.5, 2.4);
-    hills(mesh, edge + 18, to - 7, 4.3, 1.7);
-    for (let n = 0; n < 5; n++) cypress(mesh, edge + 9 + n * 1.22, to - 14 + Math.cos(n) * 1.3, .51 + n * .07);
+    hill(edge + 13, to - 9, 6.5, 2.4);
+    hill(edge + 18, to - 7, 4.3, 1.7);
+    for (let n = 0; n < 5; n++) tree(edge + 9 + n * 1.22, to - 14 + Math.cos(n) * 1.3, .51 + n * .07);
     if (i % 2 === 0) {
       const end = from + 7;
       const river = [[shore(end), end], [-9, end + 1], [-2, end - 2], [9, end - 1], [18, end - 4], [31, end - 3]];
@@ -150,31 +155,25 @@ export function romanRoads(mesh, provinces) {
 
 export function romanSettlement(mesh, node) {
   const { x, z, type } = node;
-  mesh.tag(node.id);
+  mesh.tag(node.pickId);
   if (type === "province") {
     mesh.ground(x, z, 5.5, 4, ground + .06, "#b89f73");
     mesh.box(x, ground, z, 2.4, .62, 1.95, mortar);
     mesh.box(x, ground + .62, z, 1.28, 2.5, 1.23, stone);
     mesh.box(x, ground + 3.12, z, 1.62, .23, 1.52, mortar);
   } else {
-    const capital = type === "capital", port = type === "port";
-    mesh.ground(x, z, capital ? 19 : 11, capital ? 12 : 9, ground + .06, "#b89f73");
-    mesh.ground(x, z, capital ? 18.2 : 10.3, capital ? 11.2 : 8.3, ground + .065, "#dec695");
-    farmhouse(mesh, x - 3.8, z + 2.5);
-    farmhouse(mesh, x + 3.7, z + 2.4);
-    if (capital) {
-      temple(mesh, x - 4.05, z - 2.05, 1.04);
-      amphitheater(mesh, x + 4.2, z - 1.52);
-      farmhouse(mesh, x - 7.15, z + 2.65, 2.4, 3);
-      cypress(mesh, x - 8.7, z - 3.7, .83);
-    } else if (port) {
+    const forum = z - node.halfDepth - 3.9;
+    if (type === "capital") {
+      temple(mesh, x - 4.5, forum, .86);
+      amphitheater(mesh, x + 3.5, forum);
+    } else if (type === "port") {
       const coast = shore(z);
-      mesh.box((x + coast - 5) / 2, .05, z + .2, x - coast + 5, 1.33, 2, "#ae8a62");
-      mesh.box(coast - 4.5, .05, z - 2.3, 1.5, 1.33, 6.8, "#c49c6c");
-      farmhouse(mesh, x + 1, z - 2.2, 5.4, 3.45, 2.2);
+      const pier = coast - 4.5, gate = x - node.halfWidth + .12;
+      mesh.box((gate + pier) / 2, .05, z + .2, gate - pier, ground, 1.2, "#ae8a62");
+      mesh.box(pier, .05, z - 2.3, 1.5, ground, 6.8, "#c49c6c");
       galley(mesh, coast - 8.2, z + 3.7);
       galley(mesh, coast - 12.7, z - 3.05);
-    } else temple(mesh, x, z - 1.72, .73);
+    } else temple(mesh, x, forum + 1.6, .62);
   }
   mesh.tag(null);
 }

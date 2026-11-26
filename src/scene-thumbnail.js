@@ -13,7 +13,7 @@ import { rendererRegistry } from "./renderers/index.js";
 import { neutralFace } from "./robot-avatars.js";
 import { sceneKind } from "./scene-kind.js";
 import { summitScene } from "./summit-scene.js";
-import { metropolisScene } from "./metropolis-view.js";
+import { metropolisScene } from "./street-models.js";
 import { romanEmpireScene } from "./roman-empire-scene.js";
 
 const pictures = new WeakMap();
@@ -96,7 +96,7 @@ function hierarchyThumbnail(project, skin) {
 
 function worldThumbnail(project, kind, skin) {
   let scene;
-  const town = skin?.engine === "city" || kind === "house";
+  const town = skin?.id === "city" || kind === "house";
   const pose = { ...(skin ? skin.camera(project) : cityHome), zoom: 1.04, orbitPan: { x: 0, y: 0 } };
   if (kind === "metropolis") scene = metropolisScene(project);
   else if (kind === "roman-empire") scene = romanEmpireScene(project);

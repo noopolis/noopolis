@@ -123,11 +123,9 @@ export function newState(s, page = documentPage(new URL(location.href))) {
     if (oldCity) {
       // The old doorway had its own coordinate system. Reframe that address on the street.
       const places = cityLayout(s).places;
-      if (
-        stored.view === "3d" &&
-        (places.has(stored.focus) || (stored.focus === s.id && places.has(s.rootGroupId)))
-      )
-        Object.assign(state, { zoom: 1, orbitPan: { x: 0, y: 0 } });
+      const place = places.get(stored.focus === s.id ? s.rootGroupId : stored.focus);
+      if (stored.view === "3d" && place)
+        Object.assign(state, { cityFloorPlace: place.id, zoom: 1, orbitPan: { x: 0, y: 0 } });
     } else if ((!location.hash && stored.view !== "map") || canvasViews[location.hash] === "3d") {
       Object.assign(state, {
         view: "3d",
@@ -156,6 +154,7 @@ export function newState(s, page = documentPage(new URL(location.href))) {
           focus: place,
           selected: place,
           cityFloor: 0,
+          cityFloorPlace: null,
           buildingRoom: null,
           buildingFloor: null,
           cityTarget: null,

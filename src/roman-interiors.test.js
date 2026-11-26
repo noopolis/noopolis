@@ -3,7 +3,7 @@ import test from "node:test";
 import { buildingLayout } from "./building-layout.js";
 import { buildingFloor } from "./building-mesh.js";
 import { cutawayBuilder } from "./city-cutaway.js";
-import { metropolisScene } from "./metropolis-view.js";
+import { metropolisScene } from "./street-models.js";
 import { romanEmpire } from "./roman-empire-preset.js";
 import { sceneBranch } from "./scene-kind.js";
 

@@ -28,24 +28,32 @@ export function sceneKind(s) {
   return rendererRegistry.resolve(s).id;
 }
 
-function scopedRenderer(s, focus) {
+function scopedRenderer(s, focus, compose = false) {
   const projectRenderer = rendererRegistry.resolve(s);
   const projectScope = { owner: s, renderer: projectRenderer };
   if (!focus || focus === s.id || focus === s.rootGroupId) return projectScope;
   const groups = new Map(s.teams.map(t => [t.id, t]));
   let automatic;
+  const declared = [];
   for (let group = groups.get(focus); group && group.id !== s.rootGroupId; group = groups.get(group.parentId)) {
     const explicit = rendererRegistry.get(group.sceneRenderer);
-    if (explicit) return { owner: group, renderer: explicit };
+    if (explicit) {
+      if (!compose) return { owner: group, renderer: explicit };
+      declared.push({ owner: group, renderer: explicit });
+    }
     if (!automatic && projectRenderer.id === "hierarchy" && !chosenSkin(s)) {
       const matched = rendererRegistry.forGroup(group);
       if (matched) automatic = { owner: group, renderer: matched };
     }
   }
-  return automatic || projectScope;
+  if (!declared.length) return automatic || projectScope;
+  let world = projectScope;
+  for (const part of declared.reverse())
+    if (!world.renderer.embeds?.includes(part.renderer.id)) world = part;
+  return world;
 }
 
-export const skinOwner = (s, focus) => scopedRenderer(s, focus).owner;
+export const skinOwner = (s, focus) => scopedRenderer(s, focus, true).owner;
 
 export function sceneLandscape(s, node) {
   if (node === s) return s.cityLandscape;
@@ -57,12 +65,18 @@ export function sceneLandscape(s, node) {
 
 export function sceneBranch(s, focus) {
   const { owner, renderer } = scopedRenderer(s, focus);
+  return sceneSubtree(s, owner, renderer.id);
+}
+export function worldBranch(s, focus) {
+  const { owner, renderer } = scopedRenderer(s, focus, true);
+  return sceneSubtree(s, owner, renderer.id);
+}
+export function sceneSubtree(s, owner, skin, keepRoot = rendererRegistry.get(skin).keepsRoot(owner)) {
   if (owner === s) return s;
   const ids = descendants(s, owner.id);
-  const spatialRoot = renderer.keepsRoot(owner);
   const groups = s.teams
-    .filter((t) => ids.has(t.id) && (spatialRoot || t !== owner))
-    .map((t) => (t === owner || (!spatialRoot && t.parentId === owner.id) ? { ...t, parentId: null } : t));
+    .filter((t) => ids.has(t.id) && (keepRoot || t !== owner))
+    .map((t) => (t === owner || (!keepRoot && t.parentId === owner.id) ? { ...t, parentId: null } : t));
   const people = s.people.filter((p) => p.teamIds.some((id) => ids.has(id)));
   const visible = new Set([...ids, ...people.map((p) => p.id)]);
   return {
@@ -70,18 +84,18 @@ export function sceneBranch(s, focus) {
     id: owner.id,
     name: owner.name,
     description: owner.description,
-    sceneRenderer: renderer.id,
+    sceneRenderer: skin,
     cityLandscape: sceneLandscape(s, owner),
     cityArchitecture: sceneArchitecture(s, owner),
     buildingUse: owner.buildingUse,
-    rootGroupId: spatialRoot ? owner.id : undefined,
+    rootGroupId: keepRoot ? owner.id : undefined,
     teams: groups,
     people,
     relations: s.relations.filter((r) => visible.has(r.from) && visible.has(r.to)),
   };
 }
 export function focusSkin(s, focus) {
-  return scopedRenderer(s, focus).renderer.id;
+  return scopedRenderer(s, focus, true).renderer.id;
 }
 export const sceneHash = (s, focus) => {
   const k = focusSkin(s, focus);

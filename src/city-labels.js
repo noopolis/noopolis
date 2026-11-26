@@ -12,8 +12,8 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
   function setLabels(nextMode, inside) {
     mode = nextMode;
     labels = [];
-    const add = (id, at, style, title, content, type, priority = 0, station) =>
-      labels.push({ id, at, style, title, content, type, priority, station });
+    const add = (id, at, style, title, content, type, priority = 0, station, roomKey) =>
+      labels.push({ id, at, style, title, content, type, priority, station, roomKey });
     if (inside) {
       for (const seat of inside.seats)
         add(
@@ -26,7 +26,9 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
           seat.p.id === u.selected ? 5 : 3,
           seat.station,
         );
-      inside.labels.forEach((r) => add(null, r.at, "city-room", "", esc(r.name), "room", 1));
+      for (const r of inside.labels)
+        add(r.id, r.at, r.shortLabel ? "city-room short-delegation" : "city-room", "Open " + r.name,
+          esc(r.shortLabel || r.name), "room", r.id && !u.buildingRoom ? 4 : 1, null, r.key);
     }
     {
       if (!inside && whole && city.districts.size > 1)
@@ -70,7 +72,8 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
             n.type +
             '" aria-label="' +
             esc(n.title) +
-            '"' + (n.station ? ' aria-description="' + esc(n.station) + '" title="' + esc(n.station) + '"' : "") + '>' +
+            '"' + (n.roomKey ? ' data-room-key="' + esc(n.roomKey) + '"' : "") +
+            (n.station ? ' aria-description="' + esc(n.station) + '" title="' + esc(n.station) + '"' : "") + '>' +
             n.content +
             "</button>"
           : '<span class="' + n.style + '">' + n.content + "</span>",
@@ -82,7 +85,7 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
   }
   function positionLabels(camera, w, h, inside) {
     const nextMode = inside
-      ? "inside:" + inside.id + "/" + inside.index + "/" + u.selected
+      ? "inside:" + inside.id + "/" + inside.index + "/" + u.selected + "/" + (u.buildingRoom || "")
       : whole && city.districts.size > 1 && u.zoom < 1.32
         ? "districts"
         : "places";

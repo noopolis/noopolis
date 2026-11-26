@@ -172,7 +172,7 @@ test(
 );
 
 test(
-  "a street landing opens the same floor in a nested summit and leaves its other decks visible",
+  "street stairs and the building locator keep the same summit floor on the same canvas",
   { skip: !driver, timeout: 45000 },
   async (t) => {
     const { chromium } = await import(driver);
@@ -203,20 +203,16 @@ test(
     const canvas = await page.locator("#orbit").elementHandle();
     await page.getByRole("button", { name: "Take stairs up" }).click();
     assert.equal(await canvas.evaluate((el) => el === document.querySelector("#orbit")), true);
-    assert.ok(await page.getByText("Observer delegation", { exact: true }).isVisible());
+    assert.ok(await page.getByRole("button", { name: "Open Observer delegation", exact: true }).isVisible());
     await page.getByLabel("Find a place").selectOption("summit-venue");
-    const pane = page.locator('.building-pane[data-scene="summit"]');
-    assert.equal(await pane.getAttribute("data-floor"), "2");
-    assert.equal(await pane.locator(".summit-floor").count(), 2);
-    const standalone = await page.locator("#orbit").elementHandle();
-    await page.getByRole("button", { name: "Go down one floor" }).click();
-    const weights = await pane
-      .locator(".city-wall-contours g")
-      .evaluateAll((els) => els.map((el) => Number(el.style.opacity)));
-    assert.equal(weights.length, 2);
-    assert.ok(weights[0] === 1 && weights[1] > 0 && weights[1] < 1);
-    assert.equal(await pane.getByLabel("Building floor").count(), 0);
-    assert.equal(await standalone.evaluate((el) => el === document.querySelector("#orbit")), true);
+    const pane = page.locator('.city-pane[data-city-scope="summit-venue"]');
+    assert.equal(await pane.getByLabel("Building floor").inputValue(), "1");
+    assert.ok(await pane.getByRole("button", { name: "Open Observer delegation", exact: true }).isVisible());
+    assert.ok(await canvas.evaluate(el => el === document.querySelector("#orbit")));
+    await pane.getByRole("button", { name: "Go down one floor" }).click();
+    assert.equal(await pane.getByLabel("Building floor").inputValue(), "0");
+    assert.ok((await pane.locator(".city-room").allTextContents()).includes("Plenary"));
+    assert.ok(await canvas.evaluate(el => el === document.querySelector("#orbit")));
     assert.deepEqual(failures, []);
   },
 );

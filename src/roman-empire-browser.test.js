@@ -4,7 +4,7 @@ import { emptyWorkspace, STORAGE } from "./model.js";
 import { romanEmpire } from "./roman-empire-preset.js";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-test("the Roman regional map drills into two cities and finds residents by their stable ID",
+test("the same Roman canvas takes the camera through two cities, a household's stairs and a resident's workplace",
   { skip: !driver, timeout: 30000 }, async (t) => {
     const project = romanEmpire();
     const { chromium } = await import(driver);
@@ -23,8 +23,10 @@ test("the Roman regional map drills into two cities and finds residents by their
 
     const roman = page.locator('.orbit-pane[data-skin="roman-empire"]');
     const button = name => page.getByRole("button", { name, exact: true });
-    const city = id => page.locator('.orbit-pane[data-skin="metropolis"][data-skin-owner="' + id + '"]');
     await roman.waitFor();
+    const canvas = await roman.locator("#orbit").elementHandle();
+    const sameWorld = () => canvas.evaluate(el => el.isConnected && el === document.querySelector("#orbit"));
+    const focus = id => page.locator('.orbit-pane[data-skin="roman-empire"][data-city-scope="' + id + '"]').waitFor();
     await button("Zoom in").click();
     assert.notEqual(await page.locator("[data-zoom]").textContent(), "100%");
     await button("Latium").click();
@@ -32,19 +34,29 @@ test("the Roman regional map drills into two cities and finds residents by their
     await page.getByLabel("Find a place or resident").selectOption("stylus-02");
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "stylus-02");
     await button("Rome").click();
-    await city("rome").waitFor();
-    await page.locator("button.skin-back").click();
-    await roman.waitFor();
+    await focus("rome");
+    await roman.getByRole("button", { name: "Back to Latium" }).click();
     await button("Ostia").click();
-    await city("ostia").waitFor();
-    const places = city("ostia").getByLabel("Find a place");
-    const resident = city("ostia").getByRole("button", { name: "Inspect MODIUS-04", exact: true });
+    await focus("ostia");
+    const cityZoom = parseInt(await page.locator("[data-zoom]").textContent());
+    assert.ok(cityZoom > 100);
+    assert.ok(await sameWorld());
+    const places = roman.getByLabel("Find a place or resident");
+    const resident = roman.getByRole("button", { name: "Inspect MODIUS-04", exact: true });
     await places.selectOption("ostia-household");
     await resident.waitFor();
+    assert.ok(parseInt(await page.locator("[data-zoom]").textContent()) > cityZoom);
+    assert.equal(await resident.getAttribute("aria-description"), "Hand mill");
+    await button("Take stairs up").click();
+    assert.equal(await roman.getByLabel("Building floor").inputValue(), "1");
+    assert.ok((await roman.locator(".city-room").allTextContents()).includes("Bedroom"));
+    assert.ok(await sameWorld());
+    await button("Go down one floor").click();
     assert.equal(await resident.getAttribute("aria-description"), "Hand mill");
     await places.selectOption("ostia-workplace");
     await resident.waitFor();
     assert.equal(await resident.getAttribute("aria-description"), "Grain measure");
+    assert.ok(await sameWorld());
     await resident.click();
     await button("Routine").click();
     await button("Add daily trip").click();
@@ -60,8 +72,74 @@ test("the Roman regional map drills into two cities and finds residents by their
     await transport.selectOption("Cart");
     await button("Save trip").click();
     await page.reload();
-    await city("ostia").waitFor();
+    await focus("ostia-workplace");
     const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), STORAGE);
     assert.equal(saved.societies[0].people.find(p => p.id === "modius-04").trips[0].mode, "Cart");
     assert.deepEqual(errors, []);
+  });
+
+test("wheel zoom opens and closes the actual building in the Library world without a screen handoff",
+  { skip: !driver, timeout: 35000 }, async t => {
+    const { chromium } = await import(driver);
+    const browser = await chromium.launch({ headless: true, channel: "chrome" });
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 1060, height: 790 }, reducedMotion: "reduce" });
+    await page.context().setOffline(true);
+    await page.goto(new URL("../dist/offline.html?page=library&skin=roman-empire", import.meta.url).href);
+    const world = page.getByRole("dialog", { name: "Roman Empire" });
+    const pane = world.locator(".orbit-pane"), canvas = await world.locator("#orbit").elementHandle();
+    await canvas.evaluate(el => {
+      window.worldContext = el.getContext("webgl") || el.getContext("2d");
+      el.addEventListener("webglcontextlost", () => { window.lostWorld = true; });
+    });
+    const address = page.url();
+    await world.getByRole("button", { name: "Ostia", exact: true }).hover();
+    const home = world.getByRole("button", { name: "Open House of the Claudii", exact: true });
+    for (let i = 0; i < 65 && !await home.isVisible(); i++) await page.mouse.wheel(0, -200);
+    await home.hover();
+    for (let i = 0; i < 65 && Number(await pane.getAttribute("data-cut-depth")) < .99; i++)
+      await page.mouse.wheel(0, -200);
+    assert.equal(await pane.getAttribute("data-cutaway"), "@apartments/ostia-household");
+    await world.getByRole("button", { name: "Go up one floor" }).click();
+    assert.ok((await world.locator(".city-room").allTextContents()).includes("Bedroom"));
+    const floor = await world.locator(".orbit-space").boundingBox();
+    await page.mouse.move(floor.x + floor.width / 2, floor.y + floor.height / 2);
+    for (let i = 0; i < 95 && !await world.getByRole("button", { name: "Ostia", exact: true }).isVisible(); i++)
+      await page.mouse.wheel(0, 200);
+    await world.getByRole("button", { name: "Ostia", exact: true }).waitFor();
+    assert.equal(await pane.getAttribute("data-cut-depth"), "0");
+    assert.equal(page.url(), address);
+    assert.ok(await canvas.evaluate(el => el === document.querySelector("dialog #orbit") && !!window.worldContext
+      && !window.lostWorld && (el.getContext("webgl") || el.getContext("2d")) === window.worldContext));
+  });
+
+test("leaving the upper floor closes its roof progressively as the camera flies back to Ostia",
+  { skip: !driver, timeout: 30000 }, async t => {
+    const { chromium } = await import(driver);
+    const browser = await chromium.launch({ headless: true, channel: "chrome" });
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 1180, height: 820 }, reducedMotion: "reduce" });
+    await page.context().setOffline(true);
+    await page.goto(new URL("../dist/offline.html?page=library&skin=roman-empire", import.meta.url).href);
+    const world = page.getByRole("dialog", { name: "Roman Empire" }), pane = world.locator(".orbit-pane");
+    await world.getByLabel("Find a place or resident").selectOption("ostia-household");
+    await world.getByRole("button", { name: "Take stairs up" }).click();
+    const canvas = await world.locator("#orbit").elementHandle();
+    const depth = async () => Number(await pane.getAttribute("data-cut-depth"));
+    assert.equal(await depth(), 1);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const time = new Date("2026-01-01T10:00:00Z");
+    await page.clock.install({ time });
+    await page.clock.pauseAt(new Date(time.getTime() + 1000));
+    await world.getByRole("button", { name: "Back to Ostia", exact: true }).evaluate(b => b.click());
+    assert.equal(await depth(), 1);
+    assert.equal(await pane.getAttribute("data-floor-position"), "1");
+    const samples = [];
+    for (let i = 0; i < 11; i++) {
+      await page.clock.runFor(64);
+      samples.push(await depth());
+    }
+    assert.ok(samples.some(d => d > .01 && d < .99), samples.join(", "));
+    assert.equal(samples.at(-1), 0);
+    assert.ok(await canvas.evaluate(el => el === document.querySelector("#orbit") && el.isConnected));
   });

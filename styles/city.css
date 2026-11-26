@@ -50,7 +50,7 @@
 .city-toolbar .icon, .city-connections .icon { width: 14px; height: 14px; color: #bdd6a4; }
 .city-toolbar [aria-pressed="true"] { background: #c9d9ac; color: #273329; }
 .city-toolbar [aria-pressed="true"] .icon { color: #3d593e; }
-.city-pane .orbit-nodes > * {
+.city-pane .orbit-nodes > :not(.orbit-nodes) {
   position: absolute; left: 0; top: 0; margin: 0; max-width: min(185px, 44%);
   line-height: 1.1; white-space: nowrap; transform-origin: 50% 100%;
 }
@@ -72,6 +72,7 @@
 .city-building.school .icon { color: #4a7775; }
 .city-building span, .city-connections span { overflow: hidden; text-overflow: ellipsis; }
 .city-room { pointer-events: none; background: #efe2c7de; color: #685d48; font-size: var(--text-label); box-shadow: none; padding: 2px 5px; }
+button.city-room:hover, button.city-room:focus-visible { outline: 2px solid #354e46; }
 .city-resident {
   --face-size: 28px; display: grid; justify-items: center; gap: 0; padding: 0;
   border: 0; background: none; color: #eff2df;

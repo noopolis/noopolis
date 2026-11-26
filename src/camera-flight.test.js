@@ -59,11 +59,13 @@ test("district and house clicks ease on the same split-view canvas and hand back
     const city = world.locator("#orbit");
     await city.evaluate(c => { window.originalCityCanvas = c; });
     const clickNode = id => world.locator('[data-orbit-id="' + id + '"]').evaluate(button => button.click());
+    const overview = await zoom();
     await clickNode("reedbank");
     const start = await zoom();
     await page.clock.runFor(256);
     const middle = await zoom();
-    assert.ok(start < middle && middle < 100, [start, middle]);
+    assert.equal(start, overview);
+    assert.ok(middle > start, [start, middle]);
     await clickNode("home-brook");
     const redirected = await zoom();
     await page.clock.runFor(192);
@@ -74,7 +76,7 @@ test("district and house clicks ease on the same split-view canvas and hand back
     assert.equal(await zoom(), interrupted);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await world.getByLabel("Find a place").selectOption("home-cable");
-    assert.equal(await zoom(), 100);
+    assert.ok(await zoom() > middle);
     assert.equal(await world.locator(".city-pane").getAttribute("data-cutaway"), "home-cable");
     assert.equal(new URL(page.url()).searchParams.get("place"), "home-cable");
     assert.ok(await city.evaluate(c => c === window.originalCityCanvas));

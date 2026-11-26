@@ -15,6 +15,8 @@ export const isDelegation = (g) =>
   g.summitRole === "delegation" ||
   /(?:member country|regional union(?: member)?) at the G(?:7|20) table\./i.test(g.description);
 
+const streetModels = Object.freeze(["city", "metropolis", "building", "summit"]);
+
 export const rendererRegistry = createRendererRegistry(
   [
     {
@@ -31,7 +33,8 @@ export const rendererRegistry = createRendererRegistry(
     },
     {
       id: "city",
-      engine: "city",
+      engine: "street",
+      embeds: streetModels,
       camera: () => ({ ...cityHome, orthographic: false }),
       keepsRoot: isHousehold,
       matchesGroup: isHousehold,
@@ -48,7 +51,8 @@ export const rendererRegistry = createRendererRegistry(
     },
     {
       id: "metropolis",
-      engine: "metropolis",
+      engine: "street",
+      embeds: streetModels,
       camera: () => ({ ...cityHome, orthographic: false }),
       keepsRoot: isHousehold,
       architecture: true,
@@ -61,7 +65,8 @@ export const rendererRegistry = createRendererRegistry(
     },
     {
       id: "roman-empire",
-      engine: "roman-empire",
+      engine: "street",
+      embeds: streetModels,
       camera: () => romanEmpireHome,
       keepsRoot: () => false,
       architecture: true,

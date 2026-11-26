@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { canalWard } from "./canal-ward.js";
 import { metropolisFloor } from "./metropolis-layout.js";
-import { metropolisScene } from "./metropolis-view.js";
+import { metropolisScene } from "./street-models.js";
 import { emptySociety, emptyWorkspace, STORAGE } from "./model.js";
 
 test("Metropolis stacks the Ward households without changing a resident's real destinations", () => {
@@ -106,7 +106,7 @@ test("Apartment visits and cross-skin trips keep the real household and person i
     await world.locator('.city-resident[data-orbit-id="orbit-006"]').click();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "orbit-006");
     await world.locator('.city-connections [data-city-go="switchyard-works"]').click();
-    await world.locator('[data-skin="building"][data-skin-owner="switchyard-works"]').waitFor();
+    await world.locator('[data-skin="metropolis"][data-city-scope="switchyard-works"]').waitFor();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "orbit-006");
     await world.locator(".city-connections").getByRole("button", { name: "Anvil household" }).click();
     await world.locator('[data-skin="metropolis"][data-city-scope="home-anvil"]').waitFor();
