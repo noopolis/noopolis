@@ -3,9 +3,13 @@ import { cityHome, isometric } from "./orbit-camera.js";
 import { trafficAttributes, trafficGpu } from "./traffic-render.js";
 import { citySoftwarePainter } from "./city-software-painter.js";
 import { neutralLight, lamplight } from "./city-lighting.js";
+import { atmosphereOrder, solidAlpha } from "./city-atmosphere-order.js";
+import { atmosphereGpu } from "./city-atmosphere-gpu.js";
 
 const vertexSource = `attribute vec3 point;
 attribute vec3 color;
+attribute float particleAlpha;
+varying float coverage;
 ${trafficAttributes}
 uniform vec3 rightAxis, downAxis, frontAxis;
 uniform vec2 gain, origin;
@@ -16,6 +20,7 @@ varying vec3 ink;
 void main(){
   vec3 world=trafficPass?worldPoint(point):point;
   vec2 xy=vec2(dot(world,rightAxis),dot(world,downAxis))*gain+origin;
+  coverage=particleAlpha;
   gl_Position=vec4(xy,-dot(world,frontAxis)*depthScale,1.0);
   vec3 base=trafficPass && color.r<0.?itemInk*(-color.r):vec3(color.rg,color.b<0.?-1.-color.b:color.b);
   ink=mix(base*daylightGain,vec3(${lamplight.map(x=>x.toFixed(3)).join(",")}),color.b<0.?nightGlow:0.);
@@ -23,7 +28,13 @@ void main(){
 const fragmentSource = `precision mediump float;
 varying vec3 ink;
 uniform float opacity;
-void main(){ gl_FragColor=vec4(ink,opacity); }`;
+uniform int atmospherePass;
+varying float coverage;
+void main(){
+  if(atmospherePass==1 && coverage<${solidAlpha}) discard;
+  if(atmospherePass==2 && (coverage<=0. || coverage>=${solidAlpha})) discard;
+  gl_FragColor=vec4(ink,atmospherePass==2 ? coverage : opacity);
+}`;
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
@@ -125,16 +136,16 @@ export function cityPainter(canvas, mesh) {
       gl.getUniformLocation(p, key),
     ]),
   );
-  // Enclose every rotation, including a district at the far end of a large map.
-  function depthRange() {
-    const far =
-      mesh.faces.reduce(
-        (max, f) => Math.max(max, ...f.points.map((v) => Math.abs(v[0]) + Math.abs(v[1]) + Math.abs(v[2]))),
-        1,
-      ) + 2;
-    gl.uniform1f(uniforms.depthScale, 1 / far);
+  const order = atmosphereOrder(), weatherGpu = atmosphereGpu(gl, p, attrs, uniforms), extents = new WeakMap();
+  function extent(part) {
+    if (!extents.has(part)) {
+      let size = 1;
+      for (const face of part.faces) for (const [x, y, z] of face.points)
+        size = Math.max(size, Math.abs(x) + Math.abs(y) + Math.abs(z));
+      extents.set(part, size);
+    }
+    return extents.get(part);
   }
-  depthRange();
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   gl.uniform1f(uniforms.opacity, 1);
@@ -176,9 +187,16 @@ export function cityPainter(canvas, mesh) {
       mesh = next;
       gl.bindBuffer(gl.ARRAY_BUFFER, array);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.vertices), gl.STATIC_DRAW);
-      depthRange();
+      extents.delete(next);
     },
-    draw(c, ratio, overlay, traffic, lighting = neutralLight) {
+    draw(c, ratio, overlay, traffic, lighting = neutralLight, atmosphere) {
+      const scene = order.prepare(atmosphere, c);
+      let far = extent(mesh);
+      for (const layer of overlay?.layers || []) far = Math.max(far, extent(layer.mesh));
+      for (const slot of scene.slots) far = Math.max(far, slot.extent);
+      for (const body of traffic || []) far = Math.max(far,
+        Math.abs(body.at[0]) + Math.abs(body.at[1]) + Math.abs(body.at[2]) + 2 * body.mesh.radius * body.scale);
+      gl.uniform1f(uniforms.depthScale, 1 / (far + 2));
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform3fv(uniforms.daylightGain, lighting.gain);
       gl.uniform1f(uniforms.nightGlow, lighting.glow);
@@ -197,8 +215,10 @@ export function cityPainter(canvas, mesh) {
       }
       if (traffic?.length) vehicles.draw(c, traffic);
       overlay?.layers.forEach((part, i) => drawSection(part, i, part.hidden ?? overlay.hidden));
+      if (weatherGpu.draw(scene, lighting.gain)) bind(array);
     },
     dispose() {
+      weatherGpu.dispose(); order.clear();
       vehicles.dispose();
       gl.deleteBuffer(array);
       for (const slot of sections) if (slot) gl.deleteBuffer(slot.buffer);
