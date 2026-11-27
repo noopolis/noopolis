@@ -4,6 +4,7 @@ import { projectFiles } from "../spawnfile.js";
 import { sessionInput } from "../live-input.js";
 import { openWorldWorker } from "../live-engine.js";
 import { LiveSettings } from "./LiveSettings.jsx";
+import { LiveVehicles } from "./LiveVehicles.jsx";
 import { frameTransition } from "../live-motion.js";
 import { saveDownload } from "../io.js";
 
@@ -198,6 +199,7 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
         <label>Speed<select value={speed} onChange={e => setSpeed(Number(e.target.value))}>{[0.5, 1, 2, 4].map(n => <option value={n} key={n}>{n}×</option>)}</select></label>
         <label><input type="checkbox" checked={looping} onChange={e => setLooping(e.target.checked)} /> Loop</label>
       </div><p>Tick {output.frame.tick + 1} of {prepared.input.settings.ticks} · Pass {output.frame.loop + 1}</p>
+      <LiveVehicles project={project} input={prepared.input} target={target} frame={output.frame} close={close} />
       {w && <dl className="live-conditions">{["sun", "cloud", "rain", "wet", "wind"].map(key =>
         <div key={key}><dt>{key === "wet" ? "Wet ground" : key}</dt><dd>{Math.round(w[key] * 100)}%</dd></div>)}
         <div><dt>Wind direction</dt><dd>{Math.round(w.direction)}°</dd></div></dl>}

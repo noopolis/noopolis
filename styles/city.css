@@ -85,6 +85,7 @@ button.city-room:hover, button.city-room:focus-visible { outline: 2px solid #354
 .city-resident.compact:not(:focus):not(:hover) b { visibility: hidden; }
 .city-resident.chosen .avatar { outline: 2px solid #d9efa4; outline-offset: 1px; }
 .city-tip { position: absolute; z-index: 4; pointer-events: none; background: #1d302df5; border: 1px solid #a2b59e; border-radius: 5px; padding: 5px 8px; color: #f2f1de; font-size: var(--text-label); }
+.city-tip[data-vehicle] { max-width: min(360px, calc(100% - 8px)); overflow-wrap: anywhere; line-height: 1.35; }
 .city-route-warning { position: absolute; left: 12px; bottom: 54px; z-index: 4; padding: 5px 8px; background: #302e24f2; color: #f4dfab; border-radius: 5px; font-size: var(--text-label); }
 .city-connections { position: absolute; right: 12px; bottom: 56px; display: flex; gap: 4px; max-width: 55%; overflow-x: auto; z-index: 6; }
 .city-connections button { flex-shrink: 0; padding: 0 8px; max-width: 160px; }
