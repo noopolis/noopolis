@@ -54,10 +54,12 @@ test("the same Roman canvas takes the camera through two cities, a household's s
     await button("Go down one floor").click();
     assert.equal(await resident.getAttribute("aria-description"), "Hand mill");
     await places.selectOption("ostia-workplace");
-    await resident.waitFor();
-    assert.equal(await resident.getAttribute("aria-description"), "Grain measure");
+    const station = roman.locator('.city-resident[data-orbit-id="modius-04"]');
+    await station.waitFor({ state: "attached" });
+    assert.equal(await station.getAttribute("aria-description"), "Grain measure");
+    assert.equal(await station.isVisible(), false, "the agent is still at the household hand mill");
     assert.ok(await sameWorld());
-    await resident.click();
+    await places.selectOption("modius-04");
     await button("Routine").click();
     await button("Add daily trip").click();
     const transport = page.getByLabel("Transport", { exact: true });

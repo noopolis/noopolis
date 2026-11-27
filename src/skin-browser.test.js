@@ -98,6 +98,11 @@ test(
     await page.locator('.city-connections [data-city-go="hospital"]').click();
     await scope("hospital").waitFor();
     await page.getByLabel("Find a room").selectOption("clinical-team/1");
+    await resident.waitFor({ state: "attached" });
+    assert.equal(await resident.isVisible(), false, "opening the workplace leaves the agent at home");
+    await page.getByRole("button", { name: "Play live simulation" }).click();
+    await resident.waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "Pause live simulation" }).click();
     await resident.click();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "quill-3");
     await page.locator(".city-connections").getByRole("button", { name: "Quill household" }).click();

@@ -13,7 +13,7 @@ import { presets } from "./presets.js";
 import { projectFromTemplate } from "./projects.js";
 import { romanEmpire } from "./roman-empire-preset.js";
 import { romanEmpireScene } from "./roman-empire-scene.js";
-import { neighborhoodScene } from "./street-models.js";
+import { metropolisScene, neighborhoodScene } from "./street-models.js";
 import { streetNavigation } from "./street-world-navigation.js";
 import { summitScene } from "./summit-scene.js";
 import { summitWorld } from "./summit-worlds.js";
@@ -72,6 +72,28 @@ test("each seated robot is a separate figure in the opened floor and can be left
   const head = camera.project(seat.at);
   assert.equal(placeAt(scene.mesh, camera, head.x, head.y, cut), id);
   assert.notEqual(placeAt(scene.mesh, camera, head.x, head.y, { ...cut, hidden: new Set([id]) }), id);
+  const blending = { ...cut, layers: cut.layers.map(part => ({ ...part, hidden: new Set([id]) })) };
+  assert.notEqual(placeAt(scene.mesh, camera, head.x, head.y, blending), id);
+});
+
+test("commuters share each modeled entrance on either side of the street", () => {
+  const project = canalWard(3);
+  for (const model of [metropolisScene, neighborhoodScene]) {
+    const city = model(project);
+    const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
+    const facings = new Set();
+    for (const site of city.places.values()) {
+      const building = site.building;
+      const facing = model === metropolisScene ? building.side : -building.side;
+      const [x, , z] = locate(site.id, site.members[0].id).door;
+      const offset = model === neighborhoodScene && building.kind === "house" ? building.shell.width * 0.2 : 0;
+      assert.equal(x, building.x + offset);
+      assert.ok((z - building.z) * facing > building.shell.depth / 2);
+      assert.deepEqual(locate(site.id, "visitor").door, building.entrance);
+      facings.add(facing);
+    }
+    assert.equal(facings.size, 2);
+  }
 });
 
 test("street keys resolve to seats, rooms, doors and regions of the mounted Roman world", () => {

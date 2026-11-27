@@ -21,6 +21,11 @@ import { summitWorld } from "./summit-worlds.js";
 
 const designs = {
   city: () => canalWard(3),
+  metropolis: () => {
+    const design = canalWard(2);
+    design.people[0].teamIds.push("home-amber");
+    return { ...design, sceneRenderer: "metropolis" };
+  },
   "roman-empire": romanEmpire,
   building: () => ({ ...canalWard(3), sceneRenderer: "building" }),
   summit: () => summitWorld("G7"),
@@ -114,7 +119,7 @@ test("the Roman world keeps its canvas, moves avatars on trips and clears back t
   assert.equal(await page.evaluate(() => window.mainCanvas === document.querySelector("#orbit") && window.mainCanvas.isConnected), true);
   assert.deepEqual(still.order.slice(0, 2), ["orbit", "live-world-layer"]);
   assert.equal(still.live, "agents");
-  assert.equal(still.agents, 3);
+  assert.equal(still.agents, 2, "the two outdoor commuters are visible while the workplace roof covers its occupant");
   assert.ok(still.share > 0 && still.share < 0.03, "only the avatars are painted without weather");
   assert.equal(still.status, "Live preview. 2 agents travelling. 1 agent in place.");
   await frame(page, { tick: 3, loop: 0, agents, weather: storm });
@@ -160,6 +165,23 @@ test("an opened home hides the seat of an agent who left and keeps the rain outs
   await frame(page, null);
   assert.deepEqual(await read(page), baseline);
   assert.equal(await mesh(page), furnished);
+});
+
+test("a resident with two apartments appears only on the occupied floor", options, async (t) => {
+  const page = await open(t);
+  const design = await page.evaluate(() => window.mountWorld("metropolis"));
+  const id = design.people[0].id;
+  await frame(page, { tick: 0, agents: [{ id, place: "home-alder" }] });
+  await page.evaluate(() => window.world.graph.focus("home-alder"));
+  const seat = page.locator('.city-resident[data-orbit-id="' + id + '"]');
+  await seat.waitFor({ state: "visible" });
+  await page.evaluate(() => window.world.graph.focus("home-amber"));
+  await page.locator('.city-resident[data-orbit-id="' + design.people[2].id + '"]').waitFor({ state: "attached" });
+  assert.equal(await seat.isVisible(), false);
+  const unoccupied = await mesh(page);
+  await frame(page, { tick: 1, agents: [{ id, place: "home-amber" }] });
+  await seat.waitFor({ state: "visible" });
+  assert.notEqual(await mesh(page), unoccupied);
 });
 
 test("buildings, summits and the graph draw live agents without a second viewer", options, async (t) => {

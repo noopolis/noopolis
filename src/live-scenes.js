@@ -19,10 +19,15 @@ export function streetLive(canvas, city, project, resolve) {
       layer.set(frame);
       poses = layer.poses(locate);
     },
-    // Agents whose seat in the opened building is empty in this frame.
-    away(overlay) {
-      if (!layer.frame) return null;
-      return new Set(poses.filter((pose) => !(atSeat(pose) && pose.inside.id === overlay?.id)).map((pose) => pose.id));
+    // An agent who left this floor must also disappear from its furnished seats.
+    prepare(overlay) {
+      if (!layer.frame || !overlay) return;
+      const absent = floor => new Set(poses.filter(pose =>
+        !atSeat(pose) || pose.inside.id !== overlay.id || pose.inside.floor !== floor).map(pose => pose.id));
+      const floor = overlay.inside.index;
+      overlay.hidden = absent(floor);
+      for (const part of overlay.layers)
+        if (part.floor !== undefined && part.floor !== floor) part.hidden = absent(part.floor);
     },
     paint(camera, overlay) {
       if (!layer.frame) return;
@@ -34,11 +39,8 @@ export function streetLive(canvas, city, project, resolve) {
           sprites.push({ pose, at: pose.at, alpha: 1 });
           continue;
         }
-        const here = pose.inside.id === overlay?.id ? open : 0;
-        if (here && pose.inside.floor === overlay.inside.index && !atSeat(pose))
-          sprites.push({ pose, at: pose.at, alpha: here });
-        // A closed building shows the agents inside it at its door.
-        sprites.push({ pose, at: pose.door, alpha: 1 - here, size: avatarSize(camera) * 0.84 });
+        if (open && pose.inside.id === overlay.id && pose.inside.floor === overlay.inside.index && !atSeat(pose))
+          sprites.push({ pose, at: pose.at, alpha: open });
       }
       const masks = overlay && open > 0
         ? [{ points: raised(overlay.perimeter, overlay.inside.ceiling), alpha: open }] : [];

@@ -2,6 +2,20 @@
 
 ## Status
 
+Canal Metropolis showed residents outside while Simfile placed them at home.
+The shared street renderer projected every indoor occupant onto a closed
+building's doorstep. It now keeps occupants on their own floor and takes
+commuters through the entrance drawn by the building. In offline Chrome,
+all 200 residents were indoors at 07:20 on desktop and phone. Opening the
+Amber household revealed Spindle-003 on the second storey. A second agent
+verified the one-family pilot on the street at 07:35 and at the newsroom
+desk at 07:45. The European and Roman views also respect actual occupancy
+when an author navigates between a person's different memberships.
+
+Two independent browser checks also fail on the previous commit. The Library
+test expects the old two-link navigation, and the G20 phone heading hides the
+representative count while live playback controls are present.
+
 The operator chose scripted or seeded weighted decisions and a TypeScript
 in-memory room transport for the browser. Weather is optional world
 infrastructure. Rain, cloud, sunshine, wet ground and wind must have measured

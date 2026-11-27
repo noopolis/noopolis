@@ -123,7 +123,8 @@ export function house(m, p) {
     if (townhouse) m.box(x - w * 0.24, y + h + 0.52, z + front * d * 0.33, 0.77, 0.35, 0.55, col);
   }
   const doorX = x + w * 0.2;
-  m.box(doorX, y + 0.18, faceZ, 0.56, 0.99, 0.065, "#627971");
+  p.entrance = [doorX, y + 0.18, faceZ];
+  m.box(...p.entrance, 0.56, 0.99, 0.065, "#627971");
   m.box(doorX, y + 1.23, faceZ + front * 0.12, 0.83, 0.1, 0.39, roof);
   for (const wx of [-w * 0.28, -w * 0.02]) {
     m.box(x + wx, y + 0.66, faceZ, 0.46, 0.63, 0.061, "#fbdfa6");
@@ -216,7 +217,8 @@ function workplace(m, p) {
     m.box(x + w * 0.24, roofY + 0.18, z + 0.39, 0.78, 0.32, 0.81, "#b8bba7");
     for (let i = 0; i < 3; i++) m.box(x + w * 0.24, roofY + 0.5, z + 0.13 + i * 0.2, 0.59, 0.03, 0.06, "#748683");
   }
-  m.box(x, y + 0.22, z + front * (d / 2 + 0.063), 1.01, 0.99, 0.13, "#607b78");
+  p.entrance = [x, y + 0.22, z + front * (d / 2 + 0.063)];
+  m.box(...p.entrance, 1.01, 0.99, 0.13, "#607b78");
   m.box(x, y + 1.28, z + front * (d / 2 + 0.23), 1.65, 0.13, 0.66, trim);
   m.box(x, 0.32, z + front * (d / 2 + 0.51), 1.78, 0.13, 0.79, "#d9c9a7");
   if (!school) workplaceDetails(m, p, w, d, roofY);

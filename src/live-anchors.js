@@ -36,8 +36,7 @@ export function streetLocator(city, project, resolve) {
     const building = site.building,
       floors = building.plan.floors.length;
     const floor = Math.max(0, Math.min(floors - 1, room?.floor ?? metropolisFloor(site, agentId)));
-    const inside = interior(building, floor),
-      { shell } = building;
+    const inside = interior(building, floor);
     const seat = inside.seats.find((s) => s.p.id === agentId && (!room || !s.room || s.room === room.key));
     const labels = inside.labels.filter((label) => (room ? label.key === room.key : true));
     const spot = labels.length ? labels[Math.floor(liveNoise(agentId, site.id) * labels.length)].at : null;
@@ -48,7 +47,7 @@ export function streetLocator(city, project, resolve) {
         : [building.x, inside.base, building.z];
     return {
       at,
-      door: [building.x + scatter(agentId, building.id, shell.width * 0.3), shell.base, building.z + shell.depth / 2 + 0.85],
+      door: building.entrance,
       inside: { id: building.id, floor },
       seated: !!seat,
     };
