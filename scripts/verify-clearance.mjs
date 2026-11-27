@@ -47,3 +47,26 @@ export function verifyClearance(sample, sizes) {
     }
   }
 }
+
+// Each visit starts a single uninterrupted layover at the same pose.
+export function terminalVerifier(terminals) {
+  const vehicles = new Map();
+  return sample => {
+    if (!terminals) return;
+    for (const body of sample.bodies || []) {
+      const terminal = terminals[body.service];
+      if (!terminal) continue;
+      const atStation = body.stop === terminal.stop;
+      const previous = vehicles.get(body.id);
+      const arrival = atStation && !previous?.atStation;
+      const departure = previous?.atStation && !atStation;
+      const lap = (previous?.lap || 0) + (arrival && previous?.visited ? 1 : 0);
+      const until = arrival ? sample.tick + terminal.dwell : previous?.until;
+      if (body.lap !== lap || body.layoverUntil !== (atStation ? until : undefined) ||
+          (departure && sample.tick < until) ||
+          (atStation && previous?.atStation && body.at.some((v, i) => v !== previous.at[i])))
+        throw Error("Invalid terminal layover or lap for " + body.id + " at tick " + sample.tick);
+      vehicles.set(body.id, { atStation, visited: atStation || previous?.visited, at: body.at, lap, until });
+    }
+  };
+}

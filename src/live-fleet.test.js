@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { stringify } from "yaml";
+import { parse, stringify } from "yaml";
 import { pressShift } from "./press-shift.js";
 import { projectFiles } from "./spawnfile.js";
 import { sessionInput } from "./live-input.js";
@@ -290,7 +290,7 @@ for (const [name, build, verify] of [
     worker.onerror = event => { worker.terminate(); URL.revokeObjectURL(url); reject(Error(event.message)); };
     worker.postMessage({ type: "record", input });
   }), { input, source: engineSource() });
-  if (input.busStops) {
+  if (Object.values(parse(input.world).services || {}).some(line => line.mode === "bus")) {
     const replay = await page.evaluate(async ({ input, source }) => {
       const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
       const worker = new Worker(url);

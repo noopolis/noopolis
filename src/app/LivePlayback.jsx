@@ -5,7 +5,8 @@ import { sessionInput } from "../live-input.js";
 import { cityEnvironment } from "../city-environment.js";
 import { openWorldWorker } from "../live-engine.js";
 import { LiveSettings } from "./LiveSettings.jsx";
-import { LiveBuses, LiveVehicles } from "./LiveVehicles.jsx";
+import { LiveTransit, LiveVehicles } from "./LiveVehicles.jsx";
+import { readPublicTransport } from "../public-transport.js";
 import { frameTransition } from "../live-motion.js";
 import { mergeRoadChanges } from "../street-road-changes.js";
 import { saveDownload } from "../io.js";
@@ -208,6 +209,7 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
     if (invalid) throw Error(invalid);
     await pilot(input);
     const placesChanged = JSON.stringify(project.outdoorPlaces || []) !== JSON.stringify(next.outdoorPlaces || []);
+    const transportChanged = JSON.stringify(readPublicTransport(project)) !== JSON.stringify(readPublicTransport(next));
     for (const key of ["worldFiles", "liveSession", "liveWeather", "liveDecisions", "outdoorPlaces"]) {
       if (next[key] === undefined) delete project[key];
       else project[key] = next[key];
@@ -216,7 +218,7 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
       const current = project.people.find(person => person.id === updated.id);
       if (updated.trips && JSON.stringify(updated.trips) !== JSON.stringify(current.trips)) current.trips = updated.trips;
     }
-    persist(placesChanged);
+    persist(placesChanged || transportChanged);
     setRunning(true);
   }
   return createPortal(<div className="live-dock" aria-label="Live simulation" data-live-tick={output?.frame.tick} data-live-loop={output?.frame.loop}>
@@ -240,7 +242,7 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
         <label><input type="checkbox" checked={looping} onChange={e => setLooping(e.target.checked)} /> Loop</label>
       </div><p>Tick {output.frame.tick + 1} of {prepared.input.settings.ticks} · Pass {output.frame.loop + 1}</p>
       <LiveVehicles project={project} input={prepared.input} target={target} frame={output.frame} close={close} />
-      <LiveBuses frame={output.frame} stops={prepared.input.busStops} />
+      <LiveTransit frame={output.frame} stops={prepared.input.transitStops} minutesPerTick={prepared.input.minutesPerTick} />
       {w && <dl className="live-conditions">{["sun", "cloud", "rain", "wet", "wind"].map(key =>
         <div key={key}><dt>{key === "wet" ? "Wet ground" : key}</dt><dd>{Math.round(w[key] * 100)}%</dd></div>)}
         <div><dt>Wind direction</dt><dd>{Math.round(w.direction)}°</dd></div></dl>}
