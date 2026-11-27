@@ -1,4 +1,4 @@
-import { sampledPath, StreetGraph } from "./street-paths-graph.js";
+import { sampledPath } from "./street-paths-graph.js";
 
 const modes = new Map(
   Object.entries({
@@ -109,10 +109,9 @@ export function createStreetRouter(city) {
   route.walkways = network?.walk.edges || [];
   route.services = [];
   if (network) {
-    for (const c of network.circuits) {
-      const mode = network.roman ? "cart" : "drive";
-      const path = servicePath(c.points, network.road, mode);
-      if (path) route.services.push({ id: c.id, mode, path });
+    for (const { id, mode, points } of network.circuits) {
+      const path = servicePath(points, network.road, mode);
+      if (path) route.services.push({ id, mode, path });
     }
     const groups = new Map();
     for (const stop of network.stops.rail) {
@@ -127,55 +126,4 @@ export function createStreetRouter(city) {
       }
   }
   return route;
-}
-
-// Translate the network with its city, once, during scene composition.
-export function appendCityPaths(world, city, move, id) {
-  const net = city.streetPaths;
-  const out = (world.streetPaths ||= {
-    walk: new StreetGraph(),
-    road: new StreetGraph(true),
-    track: new StreetGraph(),
-    river: new StreetGraph(),
-    ports: new Map(),
-    stops: { bus: [], rail: [], boat: [] },
-    circuits: [],
-    roman: true,
-  });
-  for (const name of ["walk", "road", "track", "river"])
-    for (const edge of net[name].edges) out[name].link(move(edge.from), move(edge.to), edge.surface);
-  for (const [key, p] of net.ports) out.ports.set(key, { walk: move(p.walk), drive: move(p.drive) });
-  for (const [kind, stops] of Object.entries(net.stops))
-    for (const stop of stops)
-      out.stops[kind].push({ id: id + "/" + stop.id, city: id, ride: move(stop.ride), walk: move(stop.walk) });
-  for (const circuit of net.circuits)
-    out.circuits.push({ id: id + "/" + circuit.id, points: circuit.points.map(move) });
-  const gate = move(net.gate),
-    lanes = net.gateLanes.map(move);
-  out.ports.set(id, { walk: gate, drive: gate });
-  for (const lane of lanes) {
-    out.road.link(lane, gate, "junction");
-    out.road.link(gate, lane, "junction");
-  }
-}
-
-export function joinRegionalPaths(network, routes, scale, ground) {
-  if (!network) return;
-  for (const route of routes) {
-    const points = route.points.map(([x, z]) => [x * scale, ground * scale, z * scale]);
-    for (const [id, p] of [
-      [route.from, points[0]],
-      [route.to, points.at(-1)],
-    ]) {
-      if (id.startsWith("@province/") && !network.ports.has(id.slice(10)))
-        network.ports.set(id.slice(10), { walk: p, drive: p });
-    }
-    for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1],
-        b = points[i];
-      network.walk.link(a, b, "regional-road");
-      network.road.link(a, b, "regional-road");
-      network.road.link(b, a, "regional-road");
-    }
-  }
 }

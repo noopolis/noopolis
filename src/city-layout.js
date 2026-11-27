@@ -235,6 +235,7 @@ export function cityLayout(s) {
   return {
     places,
     districts,
+    architecture: sceneArchitecture(s, s, groups),
     blocks,
     xs,
     zs,

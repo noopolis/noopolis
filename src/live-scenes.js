@@ -1,4 +1,5 @@
 import { buildingLocator, graphLocator, streetLocator } from "./live-anchors.js";
+import { sceneArchitecture } from "./architecture-kits.js";
 import { smooth } from "./live-frame.js";
 import { liveLayer } from "./live-layer.js";
 import { projectOrbit } from "./orbit-camera.js";
@@ -16,8 +17,8 @@ export function streetLive(canvas, city, project, resolve) {
   const layer = liveLayer(canvas, project), lookup = streetLocator(city, project, resolve);
   const router = createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
   const locations = new Map(), stationary = new Map(), byId = new Map(), seats = new WeakMap();
-  const scale = city.blocks?.length || city.regions ? 1 : .7;
-  const architecture = project.cityArchitecture || (city.regions ? "roman" : "modern");
+  const scale = city.residentScale ?? 1;
+  const architecture = sceneArchitecture(project);
   const streetLevel = city.buildings.values().next().value?.shell.base || 0;
   let poses = [], outside = [], services = [], missing = "", paths = null;
   function locate(key, id) {
