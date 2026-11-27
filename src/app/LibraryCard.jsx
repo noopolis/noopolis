@@ -2,6 +2,7 @@ import * as React from "react";
 import { assetKinds } from "../catalog.js";
 import { count } from "../elements.js";
 import { templateType } from "../projects.js";
+import { transportAction } from "../simulation.js";
 import { bulletinUrl } from "../routes.js";
 import { AppLink } from "./AppLink.jsx";
 import { Action, Icon } from "./Controls.jsx";
@@ -16,6 +17,7 @@ const groupTabs = ["societies", "organizations", "teams", "families"];
 export function LibraryCard({ item, tab, project, personal, onOpen }) {
   const group = groupTabs.includes(tab);
   const skin = tab === "skins";
+  const transit = React.useMemo(() => tab === "simulation" && transportAction(project, item.id), [tab, project, item.id]);
   const agent = item.kind === "agent";
   const asset = Object.hasOwn(assetKinds, item.kind);
   const root = item.teams?.find(t => t.id === item.root);
@@ -59,8 +61,11 @@ export function LibraryCard({ item, tab, project, personal, onOpen }) {
           <Action action="start-template" id={ref} label={agent ? "Create team with agent" : "Create " + noun} icon="plus" className="button preset-add" />}
         {asset && !item.shared && <Action action="configure-asset" id={ref}
           label={(personal ? "Edit " : "Customize ") + item.name} icon="settings" only />}
-        {project && (skin || tab === "simulation") && <Action action={skin ? "apply-skin" : "world-package"}
-          id={ref} label={skin ? "Apply skin" : "Add to simulation"} icon="plus" className="button preset-add" />}
+        {transit?.note && <small>{transit.note}</small>}
+        {project && (skin || tab === "simulation") && !transit?.note &&
+          <Action action={skin ? "apply-skin" : transit?.action || "world-package"}
+            id={ref} label={skin ? "Apply skin" : transit?.label || "Add to simulation"}
+            icon={transit?.icon || "plus"} className="button preset-add" />}
       </div>
     </div>
   </article>;

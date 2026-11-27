@@ -3,6 +3,8 @@ import { simulationSource, yamlText } from "./project-config.js";
 import { defaultForecast, normalizeForecast, weatherDeclarations } from "./weather-package.js";
 import { daylightDeclarations } from "./daylight-package.js";
 import { daylightState, forecastState } from "./city-environment.js";
+import { authoredTransportModes, configurePublicTransport, effectivePublicTransport, transportCity, transportPackageKind, transportPackages } from "./public-transport.js";
+import { transitCapacity } from "./street-transit-capacity.js";
 
 export const simulationSections = ["variables", "generators", "rules"];
 export const worldPackages = [{
@@ -11,7 +13,7 @@ export const worldPackages = [{
 }, {
   id: "daylight", name: "Day and night", description: "Follow dawn, daylight, dusk and night on the simulation clock.",
   ...daylightDeclarations(),
-}];
+}, ...transportPackages];
 const duration = /^(?:0|[1-9]\d*)(?:\.\d+)?(?:ms|s|m|h|d|w)$/;
 function mapping(source, label) {
   const doc = parseDocument(source);
@@ -51,6 +53,14 @@ export function updateSimulation(s, values) {
 export function installWorldPackage(s, id) {
   const item = worldPackages.find((entry) => entry.id === id);
   if (!item) throw Error("Choose a simulation package.");
+  const kind = transportPackageKind(id);
+  if (kind) {
+    const next = effectivePublicTransport(s);
+    if (next[kind]) throw Error(item.name + " is already installed.");
+    next[kind] = kind === "buses" ? {} : { mode: "train" };
+    configurePublicTransport(s, next, editorTransitCapacity(s));
+    return;
+  }
   const { config } = simulationSettings(s);
   if (id === "daylight") {
     if (daylightState(config, s.liveSession?.startMinute) !== "off") throw Error("Daylight already exists in this simulation.");
@@ -59,6 +69,29 @@ export function installWorldPackage(s, id) {
     if (forecastState(s, config).mode !== "off") throw Error("Local weather already exists in this simulation.");
     configureWeather(s, defaultForecast);
   }
+}
+
+export function removeTransportPackage(project, id) {
+  const kind = transportPackageKind(id);
+  if (!kind) throw Error("Choose a public transport package.");
+  const next = effectivePublicTransport(project);
+  delete next[kind];
+  configurePublicTransport(project, next, editorTransitCapacity(project));
+}
+
+export function editorTransitCapacity(project) {
+  return transportCity(project) ? transitCapacity(project) : { maxBuses: 0, defaultBuses: 0, rail: false };
+}
+
+export function transportAction(project, id, capacity) {
+  const kind = transportPackageKind(id);
+  if (!project || !kind) return;
+  if (authoredTransportModes(project)[kind]) return { note: "Defined in your Simfile" };
+  if (effectivePublicTransport(project)[kind])
+    return { action: "remove-world-package", label: "Remove from city", icon: "minus" };
+  const available = capacity || editorTransitCapacity(project);
+  if (!(kind === "buses" ? available.maxBuses : available.rail)) return { note: "Needs a city with connected stops" };
+  return { action: "world-package", label: "Add to city", icon: "plus" };
 }
 
 export function configureDaylight(s, enabled) {

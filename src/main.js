@@ -7,7 +7,7 @@ import { saveAgent, useLibraryItem } from "./library-actions.js";
 import { bindNavigation, openUrl } from "./navigation.js";
 import { pageUrl, projectForUrl, syncPlace, visitScene } from "./routes.js";
 import { catalogAction, changeAccess } from "./catalog-ui.js";
-import { installWorldPackage } from "./simulation.js";
+import { installWorldPackage, removeTransportPackage } from "./simulation.js";
 import { editSimulation } from "./simulation-panel.js";
 import { setToolContext } from "./access.js";
 import { presetAction } from "./preset-actions.js";
@@ -217,14 +217,14 @@ async function action(name, id, options = {}) {
       render();
       break;
     case "close-inspector":
-      ui.inspectorOpen = false;
-      ui.mobileInspector = false;
+      Object.assign(ui, { inspectorOpen: false, mobileInspector: false });
       render();
       break;
     case "simulation-settings":
       return editSimulation(s, persist);
+    case "remove-world-package":
     case "world-package":
-      installWorldPackage(s, id);
+      (name === "world-package" ? installWorldPackage : removeTransportPackage)(s, id);
       Object.assign(ui, { selected: s.rootGroupId || s.id, tab: "simulation", inspectorOpen: true, mobileInspector: true, shelf: false });
       persist();
       if (page === "library") navigate("map");

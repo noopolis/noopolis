@@ -1,7 +1,7 @@
 import { btn, count, kicker } from "./elements.js";
 import { field, modal } from "./forms.js";
 import { esc } from "./visuals.js";
-import { simulationSettings, simulationSections, updateSimulation, worldPackages } from "./simulation.js";
+import { simulationSettings, simulationSections, transportAction, updateSimulation, worldPackages } from "./simulation.js";
 import { daylightState, forecastState } from "./city-environment.js";
 
 const labels = { variables: "Variables", generators: "Generators", rules: "Rules" };
@@ -13,6 +13,11 @@ export function simulationPanel(s) {
       const keys = Object.keys(config[key] || {});
       return `<div>${kicker(labels[key])}<p>${keys.length ? keys.map(esc).join(", ") : "None defined"}</p></div>`;
     }).join("")}</section><section>${kicker("Simulation packages")}${worldPackages.map((item) => {
+      const transit = transportAction(s, item.id);
+      if (transit) {
+        const action = transit.note ? "<small>" + esc(transit.note) + "</small>" : btn(transit.action, transit.label, transit.icon, "button outline", item.id);
+        return "<div><strong>" + esc(item.name) + "</strong><p>" + esc(item.description) + "</p>" + action + "</div>";
+      }
       const installed = item.id === "daylight" ? daylightState(config, s.liveSession?.startMinute) !== "off" : forecastState(s, config).mode !== "off";
       return `<p>${esc(item.description)}</p>${installed ? "<small>Defined in this simulation</small>" : btn("world-package", "Add " + item.name.toLowerCase(), "plus", "button outline", item.id)}`;
     }).join("")}</section>`;

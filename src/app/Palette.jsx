@@ -33,7 +33,7 @@ function PaletteEntry({ item }) {
         <strong>{item.name}</strong>
         <small>{item.detail}</small>
       </span>
-      <Icon name="plus" />
+      <Icon name={item.action === "remove-world-package" ? "minus" : "plus"} />
     </button>
   );
   return isSkin ? <div className="palette-skin-entry">{button}<SkinPreviewLink id={item.id} name={item.name} /></div> : button;
@@ -46,7 +46,7 @@ export function Palette({ data, project, ui }) {
   const [target, setTarget] = React.useState(
     !parent || parent === project.id ? projectRoot(project).id : parent,
   );
-  const sections = paletteSections(data, project, target);
+  const sections = React.useMemo(() => paletteSections(data, project, target), [data, project, target]);
   const matches = sections
     .filter(([name]) => category === "All components" || name === category)
     .map(([name, items]) => [name, items.filter((item) => item.match.includes(query.trim().toLowerCase()))])
