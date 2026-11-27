@@ -30,6 +30,7 @@ export async function buildProjectChecks() {
     weather: gzipSync(weather.outputFiles[0].contents, { level: 9 }).toString("base64"),
     weatherLicense: await readFile(new URL("node_modules/@modelcontextprotocol/sdk/LICENSE", root), "utf8"),
     liveRunner: await readFile(new URL("scripts/play-session.mjs", root), "utf8"),
+    clearanceCheck: await readFile(new URL("scripts/verify-clearance.mjs", root), "utf8"),
     suite: await readFile(new URL("scripts/project-wiring.mjs", root), "utf8"),
     native: await readFile(new URL("scripts/native-checks.mjs", root), "utf8"),
     probe: await readFile(new URL("scripts/tool-probe.mjs", root), "utf8"),
