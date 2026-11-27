@@ -1,5 +1,6 @@
 import { parse, stringify } from "yaml";
 import { simulationSource } from "./project-config.js";
+import { installStreetService } from "./street-service.js";
 
 const pretty = (value) => JSON.stringify(value, null, 2) + "\n";
 const minutesOf = (time) => {
@@ -14,11 +15,11 @@ function tickMinutes(clock) {
   return Number(match[1]) * units[match[2]] / 60;
 }
 
-function placeFor(label, person, teams) {
+function placeFor(label, person, sites) {
   const match = (s) => s?.toLowerCase() === label.toLowerCase();
-  const exact = teams.find((team) => match(team.id) || match(team.name));
+  const exact = sites.find(site => match(site.id)) || sites.find(site => match(site.name));
   if (exact) return exact.id;
-  const homes = teams.filter((team) => person.teamIds.includes(team.id) && team.groupType === "Household");
+  const homes = sites.filter(site => site.groupType === "Household" && person.teamIds.includes(site.id));
   return homes.length === 1 && (match("home") || person.story?.includes(" at " + label + " in ")) ? homes[0].id : null;
 }
 
@@ -33,24 +34,29 @@ function addRoutines(project, world, decisions, warnings) {
   const places = {};
   const presence = {};
   const routes = {};
-  const groups = new Map(project.teams.map((g) => [g.id, g]));
+  const sites = [...project.teams, ...(project.outdoorPlaces || [])];
+  const byPlace = new Map(sites.map(site => [site.id, site]));
+  const definition = id => {
+    const site = byPlace.get(id);
+    return { label: site?.name || project.name, ...(site?.kind === "park" ? { kind: "square" } : {}) };
+  };
   const people = [...project.people].sort((a, b) => a.id.localeCompare(b.id));
   const journeys = new Map();
   for (const person of people) {
     const trips = [];
     const ordered = [...(person.trips || [])].sort((a, b) => a.departure.localeCompare(b.departure));
     for (const trip of ordered) {
-      const from = placeFor(trip.from, person, project.teams), to = placeFor(trip.to, person, project.teams);
+      const from = placeFor(trip.from, person, sites), to = placeFor(trip.to, person, sites);
       if (!from || !to) {
-        warnings.push(person.name + ": map “" + (!from ? trip.from : trip.to) + "” to a group to show this trip.");
+        warnings.push(person.name + ": map “" + (!from ? trip.from : trip.to) + "” to a place to show this trip.");
         continue;
       }
       if (from !== to) trips.push({ ...trip, from, to });
     }
-    if (trips.length) journeys.set(person.id, trips);
+    if (trips.length) journeys.set(person, trips);
     const start = trips[0]?.from || person.teamIds[0] || project.rootGroupId || project.id;
     presence[person.id] = start;
-    places[start] = { label: groups.get(start)?.name || project.name };
+    places[start] = definition(start);
   }
   if (journeys.size && !project.worldFiles?.Simfile) world.clock.sim_per_tick = "5m";
   const step = tickMinutes(world.clock);
@@ -63,34 +69,39 @@ function addRoutines(project, world, decisions, warnings) {
     world.generators.commute_clock = { kind: "deterministic", variable: "local_minute", set_eq: "mod(" + startMinute + " + t / 60, 1440)" };
   }
   const travel = new Map();
-  const routeCounts = new Map(), moves = [];
+  const departures = new Map();
   let end = 0, sequence = 0;
-  for (const [id, trips] of journeys) {
+  for (const [person, trips] of journeys) {
     for (const trip of trips) {
       const duration = Math.max(1, Math.ceil(trip.minutes / step));
       const tick = Math.max(0, Math.ceil((minutesOf(trip.departure) - startMinute) / step));
       const key = "commute_" + ++sequence;
-      const routeKey = [trip.from, trip.to, duration].join("/");
+      const mode = trip.mode.trim().toLowerCase();
+      const privateVehicle = mode === "car" || mode === "cart";
+      const routeKey = JSON.stringify([trip.from, trip.to, duration, mode, trip.party || null, !trip.party && privateVehicle ? person.id : null]);
       const route = travel.get(routeKey) || key;
       travel.set(routeKey, route);
-      places[trip.to] ??= { label: groups.get(trip.to)?.name || trip.to };
-      const pair = trip.from + "/" + trip.to;
-      if (!routes[route]) {
-        routes[route] = { from: trip.from, to: trip.to, direction: "one_way", travel_ticks: duration };
-        routeCounts.set(pair, (routeCounts.get(pair) || 0) + 1);
-      }
-      world.variables ??= {};
-      world.rules ??= {};
-      if (Object.hasOwn(world.variables, key) || Object.hasOwn(world.rules, key)) throw Error("The commute name " + key + " is already in use.");
-      world.variables[key] = { scope: "global", range: "0..1", initial: 0, fed_by: id };
-      const move = { action: "move", agent: id, to: trip.to };
-      world.rules[key] = { fire: "once", when: { variable: key, above: 0.5 }, do: [move] };
-      moves.push({ move, route, pair });
-      decisions.push({ id: key, agent: id, tick, choices: decisionChoices({ type: "set", variable: key, value: 1 }, 100) });
+      places[trip.from] ??= definition(trip.from);
+      places[trip.to] ??= definition(trip.to);
+      routes[route] ??= { from: trip.from, to: trip.to, direction: "one_way", travel_ticks: duration, mode };
+      // Companions who leave together take one decision. Other riders choose independently.
+      const boarding = trip.party ? route + "/" + tick : key;
+      if (!departures.has(boarding)) departures.set(boarding, { key, route, tick, riders: [] });
+      departures.get(boarding).riders.push(person);
       end = Math.max(end, tick + duration);
     }
   }
-  for (const { move, route, pair } of moves) if (routeCounts.get(pair) > 1) move.route = route;
+  for (const { key, route, tick, riders } of departures.values()) {
+    const leader = riders.find(p => p.householdRole === "adult") || riders[0];
+    world.variables ??= {};
+    world.rules ??= {};
+    if (Object.hasOwn(world.variables, key) || Object.hasOwn(world.rules, key)) throw Error("The commute name " + key + " is already in use.");
+    world.variables[key] = { scope: "global", range: "0..1", initial: 0, fed_by: leader.id };
+    const companions = [...new Set(riders.filter(p => p !== leader).map(p => p.id))];
+    const move = { action: "move", agent: leader.id, to: routes[route].to, route, ...(companions.length ? { with: companions } : {}) };
+    world.rules[key] = { fire: "once", when: { variable: key, above: 0.5 }, do: [move] };
+    decisions.push({ id: key, agent: leader.id, tick, choices: decisionChoices({ type: "set", variable: key, value: 1 }, 100) });
+  }
   Object.assign(world, { places, presence, routes });
   return { startMinute, ticks: Math.max(30, end + 4) };
 }
@@ -110,6 +121,7 @@ export function liveSessionFiles(project, projectFiles) {
     if (world.spawnfile && !["./Spawnfile", "Spawnfile", "."].includes(world.spawnfile)) throw Error("Open the linked Spawnfile to include its agents.");
     delete world.spawnfile;
   } else if (!authored) timing = addRoutines(project, world, decisions, warnings);
+  const installedStreetService = installStreetService(project, world, authored);
   if (path !== "Simfile") world.spawnfile = "../" + (world.spawnfile || "Spawnfile").replace(/^\.\//, "");
   const settings = project.liveSession || {};
   const ticks = settings.ticks ?? timing.ticks;
@@ -124,10 +136,11 @@ export function liveSessionFiles(project, projectFiles) {
   if (worldOnly) session.worldOnly = true;
   if (["cloud", "rain", "wet", "sun", "wind", "direction"].every(key => world.variables?.["weather_" + key]?.scope === "global"))
     session.capabilities = ["weather"];
-  const groups = new Set([project.id, ...project.teams.map(team => team.id)]);
+  const sites = [...project.teams, ...(project.outdoorPlaces || [])];
+  const groups = new Set([project.id, ...sites.map(site => site.id)]);
   const anchors = {}, unmapped = [];
   for (const [id, place] of Object.entries(world.places || {})) {
-    const target = settings.anchors?.[id] || (groups.has(id) ? id : project.teams.find(t => t.name.toLowerCase() === place.label?.toLowerCase())?.id);
+    const target = settings.anchors?.[id] || (groups.has(id) ? id : sites.find(site => site.name.toLowerCase() === place.label?.toLowerCase())?.id);
     if (target && groups.has(target.split("/")[0])) { if (target !== id) anchors[id] = target; }
     else { unmapped.push(id); warnings.push("Choose a scene location for " + (place.label || id) + " in Session settings."); }
   }
@@ -135,7 +148,7 @@ export function liveSessionFiles(project, projectFiles) {
   if (unmapped.length) session.unmapped = unmapped;
   if (settings.checks?.length) session.checks = settings.checks;
   return {
-    ...(path === "Simfile" && !worldOnly ? {} : { [path]: stringify(world, { lineWidth: 0 }) }),
+    ...(path === "Simfile" && !worldOnly && !installedStreetService ? {} : { [path]: stringify(world, { lineWidth: 0 }) }),
     "browser-agents.json": pretty({ version: 1, decisions }),
     "live-session.json": pretty(session),
   };

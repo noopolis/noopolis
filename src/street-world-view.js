@@ -12,7 +12,7 @@ import { cityDescription } from "./city-scope.js";
 import { cityTour } from "./city-tour.js";
 import { streetNavigation, streetWorldLabels } from "./street-world-navigation.js";
 import { roomLocator } from "./street-rooms.js";
-import { streetLive } from "./live-scenes.js";
+import { streetPlaybackView } from "./street-playback-view.js";
 import { cityHome, romanEmpireHome } from "./orbit-camera.js";
 import { bindOrbitInput } from "./orbit-input.js";
 import { drawIcons, esc, icon } from "./visuals.js";
@@ -54,7 +54,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
   const abort = new AbortController(), { signal } = abort;
   const showRooms = roomLocator(toolbar, ui, go, signal);
   const painter = cityPainter(canvas, mesh), flight = cameraFlight(signal);
-  const live = streetLive(canvas, city, project, resolve);
+  const live = streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, draw);
   const floors = cityFloorView(space, ui, mesh, draw, signal, visitUnit);
   let camera, worldFit, overlay, target, site, district, room, tour, tourEvents, reframing = false;
   signal.addEventListener("abort", () => tourEvents?.abort(), { once: true });
@@ -97,9 +97,9 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
           target.unitSites.length > 1 ? "Floor " + (site.floor + 1) : count(target.plan.floors.length, "floor")]
       : [count(new Set(districtBuildings.flatMap(p => p.members.map(person => person.id))).size, "agent"),
           count(districtBuildings.length, "building")];
-    heading.closest("header").querySelector("p").textContent = classic
+    heading.closest("header").querySelector("p").textContent = target?.kind === "park" ? "Public park" : classic
       ? cityDescription({ place: target, room, sectionPlaces: districtBuildings }) : summary.join(" · ");
-    space.setAttribute("aria-label", target ? name + " floor plan" : name + " city map. Choose a building to look inside.");
+    space.setAttribute("aria-label", target?.kind === "park" ? name + " paths and benches" : target ? name + " floor plan" : name + " city map. Choose a building to look inside.");
     breadcrumb.hidden = !target && !district;
     breadcrumb.innerHTML = [
       navMarkup(project.id, project.name),
@@ -109,14 +109,14 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     ].join(icon("right"));
     drawIcons(breadcrumb);
     if (locator) locator.value = site?.id || district?.id || "";
-    planToggle.lastChild.textContent = target ? "Floor plan" : "Street plan";
+    planToggle.lastChild.textContent = target && target.kind !== "park" ? "Floor plan" : "Street plan";
     updateSelection();
     tourEvents?.abort();
     tour = null;
     delete pane.dataset.tour;
     if (classic && !target) {
       tourEvents = new AbortController();
-      tour = cityTour({ pane, toolbar, state: ui, bounds: scopeBounds, places: districtBuildings,
+      tour = cityTour({ pane, toolbar, state: ui, bounds: scopeBounds, places: districtBuildings.filter(b => b.kind !== "park"),
         camera: () => camera, draw, signal: tourEvents.signal, autoplay: !district && !ui.shelf && ui.focus === project.id });
     }
   }
@@ -186,14 +186,14 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     const leaving = flight.active && near === previous && near !== pointed && overlay?.amount;
     overlay = floors.drawFloor(near, leaving ? overlay.inside.index : floorIndex(near), camera, streetScale);
     const inside = overlay?.amount > .72 ? overlay.inside : null;
-    pane.dataset.cutaway = overlay?.id || "";
-    pane.dataset.cutDepth = String(overlay?.amount || 0);
-    live.prepare(overlay);
-    painter.draw(camera, ratio, overlay);
-    live.paint(camera, overlay);
-    const occupied = positionLabels(camera, inside, district, overlay?.hidden);
-    floors.landings(camera, [overlay?.stairs], occupied);
-    badge.textContent = Math.round(camera.scale / worldFit * 100) + "%";
+    if (pane.dataset.cutaway !== (overlay?.id || "")) pane.dataset.cutaway = overlay?.id || "";
+    if (pane.dataset.cutDepth !== String(overlay?.amount || 0)) pane.dataset.cutDepth = String(overlay?.amount || 0);
+    live.draw(camera, ratio, overlay, () => {
+      const occupied = positionLabels(camera, inside, district, overlay?.hidden);
+      floors.landings(camera, [overlay?.stairs], occupied);
+    });
+    const zoomText = Math.round(camera.scale / worldFit * 100) + "%";
+    if (badge.textContent !== zoomText) badge.textContent = zoomText;
     tour?.ready();
   }
 
@@ -213,9 +213,11 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     syncTools();
     const level = nextRoom?.floor ?? (next && overlay?.id === next.id && overlay.amount > .72 && !personId && next.unitSites.length === 1
       ? floorIndex(next) : destination ? metropolisFloor(destination, personId) : 0);
-    const local = !!building || actions.sameSkin(id);
+    const park = next?.kind === "park";
+    const local = park || !!building || actions.sameSkin(id);
     function enter() {
-      ui.focus = id;
+      ui.focus = park ? area?.id || project.id : id;
+      if (park) return;
       if (!local && next?.childSkin) ui.floorEntry = { id, index: level };
       if (local) actions.visitScene?.(id === project.id ? null : id, skin);
       if (notify) inspect(personId || id, false, !!next && !building, local);
@@ -279,7 +281,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     if (!camera) return;
     flight.cancel();
     const at = pivot || { x: camera.w / 2, y: camera.h / 2 };
-    const hit = id || placeAt(mesh, camera, at.x, at.y, overlay);
+    const hit = delta > 0 && (id || placeAt(mesh, camera, at.x, at.y, overlay));
     const building = buildings.get(hit) || places.get(hit)?.building;
     if (delta > 0 && building && (ui.cityTarget !== building.id || !ui.cityAnchor)) {
       ui.cityTarget = building.id;
@@ -287,10 +289,10 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     }
     const next = ui.zoom + delta * (pivot ? 1 : ui.zoom);
     zoomAt(ui, Math.min(Math.max(3.2, 280 / camera.fit), Math.max(worldFit * .5 / camera.fit, next)), camera, at);
-    draw();
+    live.moveCamera();
   }
   const syncTools = bindOrbitInput(space, ui, tools, {
-    draw, open, up, zoom, fit, interrupt: flight.cancel, panOnly: () => ui.cityPlan,
+    draw: live.moveCamera, open, up, zoom, fit, interrupt: flight.cancel, panOnly: () => ui.cityPlan,
   }, signal);
   tools.hidden = !!ui.cityPlan;
 
@@ -383,7 +385,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
       const destination = destinations.find(p => p.id === id);
       return !!destination && go(id, ui.selected);
     },
-    setLiveFrame(frame) { live.set(frame); draw(); },
+    setLiveFrame: live.set,
     dispose() {
       abort.abort();
       cancelAnimationFrame(hoverFrame);

@@ -42,9 +42,9 @@ export function floorNavigation(pane, { signal, change, draw, overview = false }
     frame = 0;
   }
   function display() {
-    control.hidden = !enabled;
-    down.disabled = target === 0;
-    up.disabled = target === count - 1;
+    if (control.hidden === enabled) control.hidden = !enabled;
+    if (down.disabled !== (target === 0)) down.disabled = target === 0;
+    if (up.disabled !== (target === count - 1)) up.disabled = target === count - 1;
     const label = overview ? (all ? "All " + count : "Floor " + (target + 1) + " / " + count) : String(target);
     if (center.value !== label) center.value = label;
     const position = String(value);

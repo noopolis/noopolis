@@ -1,3 +1,6 @@
+import { drawCityPark } from "./city-parks.js";
+import { buildStreetPaths } from "./street-paths-layout.js";
+import { paintStreetPaths } from "./street-paths-paint.js";
 import { cityMesh } from "./city-mesh.js";
 import { workplaceDetails, civicStyles } from "./city-architecture.js";
 
@@ -21,23 +24,6 @@ function bench(m, x, z) {
   m.box(x + 0.48, 0.29, z, 0.14, 0.32, 0.39, "#636f63");
   m.box(x, 0.57, z, 1.42, 0.12, 0.4, "#bf9264");
   m.box(x, 0.72, z - 0.18, 1.42, 0.23, 0.09, "#cca371");
-}
-function car(m, x, z, col, horizontal = false) {
-  const box = (dx, y, dz, w, h, d, color) =>
-    m.box(
-      x + (horizontal ? dz : dx),
-      y,
-      z + (horizontal ? dx : dz),
-      horizontal ? d : w,
-      h,
-      horizontal ? w : d,
-      color,
-    );
-  box(0, 0.075, 0, 0.93, 0.18, 1.85, "#485454");
-  box(0, 0.23, 0, 1.04, 0.29, 1.95, col);
-  box(0, 0.52, -0.06, 0.86, 0.31, 1.09, "#556d70");
-  box(0, 0.81, -0.06, 0.83, 0.065, 0.79, col);
-  for (const dx of [-0.32, 0.32]) box(dx, 0.34, 0.98, 0.18, 0.075, 0.045, "#efe2b2");
 }
 function boat(m, x, z, col) {
   m.box(x, -0.25, z, 1.05, 0.33, 3.7, "#554f49");
@@ -225,9 +211,6 @@ function workplace(m, p) {
   p.shell.end = m.vertices.length / 6;
   p.anchor = [x, roofY + (school ? 1.35 : 0.8), z];
 }
-function crossing(m, x, z) {
-  for (let i = -2; i <= 2; i++) m.ground(x + i * 0.43, z, 0.22, 1.56, 0.105, "#dacfb5");
-}
 function park(m, x, z, w, d) {
   m.box(x, 0.07, z, w, 0.22, d, "#aabc8c");
   m.ground(x, z, w - 0.55, 0.93, 0.315, "#ddcfaf");
@@ -315,13 +298,13 @@ export function streetMesh(city) {
           if (i % 2 === index % 2) tree(m, xx + 1.19, z + side * 7.06, i + index, 0.31, 0.82);
         }
       }
-      crossing(m, x - 2, z + d / 2 + 1.7);
-      car(m, x - 6.5, z + d / 2 + 1.16, index % 2 ? "#a4bcc1" : "#d48265", true);
       for (let i = 0; i < 4; i++) m.ground(x - 11 + i * 6.7, z + d / 2 + 2, 0.96, 0.075, 0.085, "#d7cfaf");
       block.homes.forEach((p) => house(m, p));
       m.tag(null);
-      block.civic.forEach((p) => workplace(m, p));
+      block.civic.forEach((p) => p.kind === "park" ? drawCityPark(m, p, false) : workplace(m, p));
       m.tag(null);
     }
+  city.streetPaths = buildStreetPaths(city, false);
+  paintStreetPaths(m, city.streetPaths);
   return m;
 }

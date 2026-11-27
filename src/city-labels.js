@@ -3,7 +3,7 @@ import { avatar } from "./elements.js";
 import { drawRobotAvatars } from "./robot-avatars.js";
 import { drawIcons, esc, icon } from "./visuals.js";
 
-export const citySymbols = { house: "home", school: "book", office: "org" };
+export const citySymbols = { house: "home", school: "book", office: "org", park: "park" };
 export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
   const places = [...city.places.values()],
     symbols = citySymbols;
@@ -15,7 +15,7 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
     const add = (id, at, style, title, content, type, priority = 0, station, roomKey) =>
       labels.push({ id, at, style, title, content, type, priority, station, roomKey });
     if (inside) {
-      for (const seat of inside.seats)
+      for (const seat of inside.seats) {
         add(
           seat.p.id,
           seat.at,
@@ -26,6 +26,8 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
           seat.p.id === u.selected ? 5 : 3,
           seat.station,
         );
+        labels.at(-1).bodyScale = seat.p.householdRole === "child" || seat.child ? .77 : 1;
+      }
       for (const r of inside.labels)
         add(r.id, r.at, r.shortLabel ? "city-room short-delegation" : "city-room", "Open " + r.name,
           esc(r.shortLabel || r.name), "room", r.id && !u.buildingRoom ? 4 : 1, null, r.key);
@@ -101,14 +103,14 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
       // A live agent away from this seat is drawn where it is now.
       const absent = n.type === "person" && away?.has(n.id);
       if (absent || !reveal || n.x < 2 || n.y < 2 || n.x > w - 2 || n.y > h - 2) {
-        el.hidden = true;
+        if (!el.hidden) el.hidden = true;
         continue;
       }
       placeLabel(el, n, camera, accepted, {
         person: n.type === "person",
         room: n.type === "room",
         anchor: n.type === "room" ? 0 : 0.82,
-        faceSize: Math.min(38, Math.max(17, camera.scale * (inside?.sy || 1) * 0.9)),
+        faceSize: camera.scale * (inside?.sy || 1) * .49 * (n.bodyScale || 1),
       });
     }
     return accepted;

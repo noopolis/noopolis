@@ -146,10 +146,9 @@ function perimeter(local, { width: w, depth: d, summit }, yaw, plan) {
 }
 
 // Both views furnish the same floor at local ground level. The city supplies its own outside walls.
-export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = false } = {}) {
+export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = false, mesh: local = cityMesh() } = {}) {
   const { width: w, depth: d, rw, rd, hall, summit } = b;
-  const local = cityMesh(),
-    seats = [],
+  const seats = [],
     labels = [],
     partitions = [];
   local.tag(b.root.id);

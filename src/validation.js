@@ -61,6 +61,7 @@ export function validateSociety(s) {
     const session = s.liveSession;
     if (!session || typeof session !== "object" || Array.isArray(session) ||
         (session.mode !== undefined && !["scripted", "weighted"].includes(session.mode)) ||
+        (session.streetTraffic !== undefined && typeof session.streetTraffic !== "boolean") ||
         (session.chance !== undefined && (!Number.isFinite(session.chance) || session.chance < 0 || session.chance > 100)) ||
         (session.ticks !== undefined && (!Number.isSafeInteger(session.ticks) || session.ticks < 1 || session.ticks > 100000)) ||
         (session.startMinute !== undefined && (!Number.isFinite(session.startMinute) || session.startMinute < 0 || session.startMinute >= 1440)) ||
@@ -71,6 +72,15 @@ export function validateSociety(s) {
   const nodes = entities(s);
   const ids = new Set(nodes.map((n) => n?.id));
   if (ids.size !== nodes.length || nodes.some((n) => !n || !key(n.id) || !str(n.name) || !n.name.trim())) fail();
+  if (s.outdoorPlaces !== undefined) {
+    if (!list(s.outdoorPlaces)) fail();
+    const used = new Set(ids);
+    for (const spot of s.outdoorPlaces) {
+      if (!spot || spot.kind !== "park" || !key(spot.id) || used.has(spot.id) || !str(spot.name) || !spot.name.trim() ||
+        !s.teams.some(t => t.id === spot.district)) fail();
+      used.add(spot.id);
+    }
+  }
   for (const node of nodes) {
     if ([node.prompt, node.soul, node.seed].some((v) => v !== undefined && !str(v))) fail();
     if (node.toolsets !== undefined) {

@@ -1,3 +1,4 @@
+import { joinRegionalPaths } from "./street-paths.js";
 import { cityMesh } from "./city-mesh.js";
 import { romanCoast, romanGround, romanRoads, romanSettlement, romanTerrain } from "./roman-empire-landscape.js";
 import { isHousehold, sceneSubtree } from "./scene-kind.js";
@@ -69,6 +70,8 @@ export function romanEmpireScene(project) {
       const x = type === "port" ? shore : Math.max(across, shore);
       const node = { id: town.id, name: town.name, x, z, halfDepth, halfWidth, type,
         parent: separate ? group.id : project.id, settlements: [] };
+      const gate = model.streetPaths.gate;
+      node.gate = [x + (gate[0] - (l+r)/2)/scale, z + (gate[2] - (n+f)/2)/scale];
       province.settlements.push(node);
       regions.set(town.id, node);
       index++;
@@ -76,7 +79,7 @@ export function romanEmpireScene(project) {
   }
 
   romanTerrain(terrain, bounds, provinces);
-  romanRoads(terrain, provinces);
+  const highways = romanRoads(terrain, provinces);
   for (const region of regions.values()) {
     region.pickId = "@region/" + region.id;
     romanSettlement(terrain, region);
@@ -95,6 +98,7 @@ export function romanEmpireScene(project) {
     districts.set(region.id, region);
     if (model) placeCity(world, model, region, (romanGround + .065) * scale);
   }
+  joinRegionalPaths(world.streetPaths, highways, scale, romanGround + .045);
   for (const b of world.buildings.values()) world.height = Math.max(world.height, b.anchor[1]);
   return world;
 }

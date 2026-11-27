@@ -99,9 +99,8 @@ function windowPane(m, x, z) {
   m.box(x, 1.085, z + 0.047, 1.36, 0.7, 0.045, "#91b6b2");
   m.box(x, 1.09, z + 0.073, 0.07, 0.7, 0.04, "#e8d9b8");
 }
-export function interiorMesh(place, index, embedded = false) {
-  const m = cityMesh(),
-    house = place.kind === "house",
+export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
+  const house = place.kind === "house",
     school = place.kind === "school";
   const architecture = place.use === "apartments"
     ? (place.unitSites[index] || place.unitSites[0]).cityArchitecture : place.cityArchitecture;
@@ -235,7 +234,7 @@ export function furnishRobot(m, seat) {
   m.figure(p.id);
   const hardware = robotHardware(p.id),
     enamel = robotEnamel(hardware);
-  const scale = seat.child ? 0.83 : 1,
+  const scale = seat.child || p.householdRole === "child" ? .77 : 1,
     hip = seated ? 0.71 : 0.46 * scale,
     width = hardware.chassis === "armoured" ? 0.52 : 0.44;
   for (const side of [-1, 1]) {

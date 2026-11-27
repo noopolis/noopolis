@@ -3,6 +3,9 @@ import { parseDocument } from "yaml";
 import { configureWeather } from "../simulation.js";
 import { simulationSource } from "../project-config.js";
 import { defaultForecast } from "../weather-package.js";
+import { TRAVEL_MODES } from "../model.js";
+import { canAddCanalRoutines } from "../canal-routines.js";
+import { adoptSavedCanalRoutines, streetTrafficSetting } from "../saved-street-settings.js";
 
 export function LiveSettings({ project, input, onSave, close }) {
   const [mode, setMode] = React.useState(project.liveSession?.mode || "scripted");
@@ -12,6 +15,7 @@ export function LiveSettings({ project, input, onSave, close }) {
   const [saving, setSaving] = React.useState(false);
   const config = project.liveWeather || defaultForecast;
   const world = React.useMemo(() => parseDocument(simulationSource(project)).toJS(), [project, input]);
+  const traffic = streetTrafficSetting(project, world, input);
   const routes = Object.entries(world.routes || {});
   const trips = project.people.flatMap(person => (person.trips || []).map(trip => ({ person, trip })));
   const [tripIndex, setTripIndex] = React.useState(0);
@@ -34,6 +38,12 @@ export function LiveSettings({ project, input, onSave, close }) {
       for (const [id, route] of routes) {
         const ticks = Number(val("route-" + id));
         if (ticks !== route.travel_ticks) { doc.setIn(["routes", id, "travel_ticks"], ticks); changed = true; }
+        const transport = val("route-mode-" + id);
+        if (transport !== (route.mode || "")) {
+          if (transport) doc.setIn(["routes", id, "mode"], transport);
+          else doc.deleteIn(["routes", id, "mode"]);
+          changed = true;
+        }
       }
       if (changed) {
         if (!next.worldFiles?.Simfile && trips.length) doc.setIn(["clock", "sim_per_tick"], "5m");
@@ -43,7 +53,11 @@ export function LiveSettings({ project, input, onSave, close }) {
         const trip = next.people.find(p => p.id === selected.person.id).trips.find(t => t.id === selected.trip.id);
         trip.departure = val("departure");
         trip.minutes = Number(val("duration"));
+        trip.mode = val("transport");
       }
+      if (form.has("canalRoutines")) adoptSavedCanalRoutines(next, world);
+      if ((traffic === "on" || traffic === "off") && val("streetTraffic") !== traffic)
+        next.liveSession.streetTraffic = val("streetTraffic") === "on";
       const forecast = ["off", "native"].includes(weather) ? null : { mode: weather,
         pattern: weather === "scripted" ? val("pattern").split(",").map(s => s.trim().toLowerCase()) : config.pattern,
         interval: Number(val("interval")), chance: weather === "weighted" ? Number(val("rain")) : config.chance };
@@ -62,16 +76,31 @@ export function LiveSettings({ project, input, onSave, close }) {
       <label>Session ticks<input name="ticks" type="number" min="1" max="100000" required defaultValue={input.settings.ticks} /></label></div>
     <label>Agent decisions<select aria-label="Agent decisions" value={mode} onChange={e => setMode(e.target.value)}><option value="scripted">Follow the script</option><option value="weighted">Draw with probabilities</option></select></label>
     {mode === "weighted" && <label>Chance of taking each scripted action (%)<input name="chance" type="number" min="0" max="100" defaultValue={project.liveSession?.chance ?? 70} required /></label>}
-    {!!routes.length && <details><summary>Travel times</summary>{routes.map(([id, route]) =>
-      <label key={id}>{world.places[route.from]?.label || route.from} to {world.places[route.to]?.label || route.to} (ticks)
-        <input name={"route-" + id} type="number" min="1" max="100000" defaultValue={route.travel_ticks} required /></label>)}</details>}
+    {!!routes.length && <details><summary>Travel times</summary>{routes.map(([id, route]) => {
+      const title = (world.places[route.from]?.label || route.from) + " to " + (world.places[route.to]?.label || route.to);
+      return <div className="live-fields" key={id}><label>{title} (ticks)
+        <input name={"route-" + id} type="number" min="1" max="100000" defaultValue={route.travel_ticks} required /></label>
+        <label>Transport for {title}<select name={"route-mode-" + id} defaultValue={route.mode || ""}>
+          <option value="">Unspecified</option>
+          {[...new Set([...TRAVEL_MODES.map(m => m.toLowerCase()), route.mode].filter(Boolean))].map(m => <option value={m} key={m}>{m}</option>)}
+        </select></label></div>;
+    })}</details>}
     {!!Object.keys(input.places).length && <details><summary>Places in the scene</summary>
       {Object.entries(input.places).map(([id, place]) => <label key={id}>{place.label || id}<select name={"anchor-" + id} defaultValue={project.liveSession?.anchors?.[id] || ""}>
-        <option value="">Use place ID ({id})</option>{project.teams.map(t => <option value={t.id} key={t.id}>{t.name}</option>)}</select></label>)}</details>}
+        <option value="">Use place ID ({id})</option>{[...project.teams, ...(project.outdoorPlaces || [])].map(t => <option value={t.id} key={t.id}>{t.name}</option>)}</select></label>)}</details>}
     {!!trips.length && <details><summary>Daily trips</summary><label>Journey<select aria-label="Journey" value={tripIndex} onChange={e => setTripIndex(Number(e.target.value))}>{trips.map(({ person, trip }, i) =>
       <option key={person.id + trip.id} value={i}>{person.name} · {trip.from} to {trip.to}</option>)}</select></label>
       <div className="live-fields" key={tripIndex}><label>Departure<input name="departure" type="time" defaultValue={selected.trip.departure} required /></label>
-        <label>Travel minutes<input name="duration" type="number" min="1" max="1440" defaultValue={selected.trip.minutes} required /></label></div></details>}
+        <label>Travel minutes<input name="duration" type="number" min="1" max="1440" defaultValue={selected.trip.minutes} required /></label>
+        <label>Transport<select name="transport" defaultValue={selected.trip.mode}>
+          {[...new Set([...TRAVEL_MODES, selected.trip.mode])].map(m => <option key={m}>{m}</option>)}
+        </select></label></div></details>}
+    {canAddCanalRoutines(project, world) && <div>
+      <div className="live-transport"><label><input type="checkbox" name="canalRoutines" />Add school runs and park breaks</label></div>
+      <small>Uses the original Canal timetables. Your edited trips are kept.</small>
+    </div>}
+    {traffic === "source" ? <p>Street traffic is set in your Simfile.</p> : traffic && <label>Street traffic
+      <select name="streetTraffic" defaultValue={traffic}><option value="on">On</option><option value="off">Off</option></select></label>}
     <label>Weather<select aria-label="Weather" value={weather} onChange={e => setWeather(e.target.value)}>{nativeWeather && <option value="native">From the Simfile</option>}<option value="off">No forecast package</option><option value="scripted">Scripted forecast</option><option value="weighted">Weighted forecast</option></select></label>
     {["scripted", "weighted"].includes(weather) && <><label>Ticks between forecasts<input name="interval" type="number" min="1" max="1440" defaultValue={config.interval} required /></label>
       {weather === "scripted" ? <label>Forecast sequence<input name="pattern" defaultValue={config.pattern.join(", ")} required /><small>Use sun, cloud, wind or rain, separated by commas.</small></label> :

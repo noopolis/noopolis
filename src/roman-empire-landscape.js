@@ -139,18 +139,25 @@ export function romanTerrain(mesh, bounds, provinces) {
 }
 
 export function romanRoads(mesh, provinces) {
-  const route = points => {
+  const routes = [];
+  function route(from, to, points) {
     road(mesh, points, 1.55, ground + .035, "#a98d66");
     road(mesh, points, .87, ground + .04, "#efe0b4");
-  };
-  for (const province of provinces) {
-    const { x, z, settlements } = province;
+    routes.push({ from, to, points });
+  }
+  for (const [i, province] of provinces.entries()) {
+    const { x, z, settlements } = province, hub = "@province/" + province.id;
     for (const node of settlements) {
-      const bend = (node.x + x) / 2;
-      route([[x, z], [bend, z], [bend - 3, node.z], [node.x, node.z]]);
+      const gate = node.gate;
+      const bend = (gate[0] + x) / 2;
+      route(hub, node.id, [[x,z],[bend,z],[Math.max(gate[0] + .8,bend - 3),gate[1]],gate]);
+    }
+    if (i) {
+      const previous = provinces[i - 1];
+      route("@province/" + previous.id, hub, [[previous.x, previous.z], [x, z]]);
     }
   }
-  if (provinces.length > 1) route(provinces.map(({ x, z }) => [x, z]));
+  return routes;
 }
 
 export function romanSettlement(mesh, node) {

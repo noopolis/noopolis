@@ -67,11 +67,12 @@ export function liveLayer(canvas, project) {
   let frame = null,
     surface,
     status,
-    font;
+    font, hasInk = false;
   function clear() {
     surface?.remove();
     status?.remove();
     surface = status = null;
+    hasInk = false;
     delete pane.dataset.live;
     delete pane.dataset.liveTick;
     delete pane.dataset.liveAgents;
@@ -90,8 +91,9 @@ export function liveLayer(canvas, project) {
       pane.append(status);
       font = getComputedStyle(space).fontFamily || "sans-serif";
     }
-    pane.dataset.live = frame.weather ? "weather" : "agents";
-    pane.dataset.liveTick = String(frame.tick);
+    const kind = frame.weather ? "weather" : "agents";
+    if (pane.dataset.live !== kind) pane.dataset.live = kind;
+    if (pane.dataset.liveTick !== String(frame.tick)) pane.dataset.liveTick = String(frame.tick);
     const summary = liveSummary(frame);
     if (status.textContent !== summary) status.textContent = summary;
   }
@@ -109,6 +111,11 @@ export function liveLayer(canvas, project) {
     if (surface.width !== width || surface.height !== height) {
       surface.width = width;
       surface.height = height;
+    }
+    const count = String(view.worldAgents ?? 0);
+    if (!frame.weather && !sprites.length && !hasInk) {
+      if (pane.dataset.liveAgents !== count) pane.dataset.liveAgents = count;
+      return;
     }
     const ctx = surface.getContext("2d");
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -133,7 +140,9 @@ export function liveLayer(canvas, project) {
       if (labelled && sprite.size >= 20) sprite.name = names.get(sprite.id);
       paintAvatar(ctx, sprite);
     }
-    pane.dataset.liveAgents = String(drawn.length);
+    hasInk = !!frame.weather || drawn.length > 0;
+    const visible = String((view.worldAgents || 0) + drawn.length);
+    if (pane.dataset.liveAgents !== visible) pane.dataset.liveAgents = visible;
   }
   return {
     set, poses, paint,

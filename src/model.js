@@ -19,6 +19,7 @@ export const BUILDING_USES = {
 
 export const CANVAS_LIMIT = 100000;
 export const GROUP_TYPES = ["Team", "Organization", "Household", "Circle"];
+export const TRAVEL_MODES = ["Walk", "Bicycle", "Bus", "Train", "Car", "Cart", "Boat", "Other"];
 export const RELATIONS = ["Consults", "Mentors", "Reports to", "Trusts", "Works with", "Is family of", "Is partnered with", "Cares for"];
 export const STORAGE = "noopolis.societies.v1";
 export const FORMAT = "noopolis.design.v1";
@@ -193,6 +194,7 @@ export function validTrip(v) {
     typeof v.id === "string" &&
     /^[a-z0-9][a-z0-9-]{0,63}$/.test(v.id) &&
     [v.from, v.to, v.mode].every((t) => typeof t === "string" && t.trim()) &&
+    (v.party === undefined || (typeof v.party === "string" && v.party.trim())) &&
     /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.departure) &&
     Number.isInteger(v.minutes) &&
     v.minutes > 0 &&

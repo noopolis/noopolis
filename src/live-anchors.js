@@ -1,4 +1,5 @@
 import { buildingFloor } from "./building-mesh.js";
+import { anchorsOnly } from "./city-mesh.js";
 import { floorInWorld } from "./city-cutaway.js";
 import { liveNoise } from "./live-frame.js";
 import { metropolisFloor } from "./metropolis-layout.js";
@@ -16,25 +17,22 @@ function roomGroup(key, groups) {
 export function streetLocator(city, project, resolve) {
   const groups = new Map(project.teams.map((t) => [t.id, t]));
   const interiors = new Map();
-  const [l, r, n, f] = city.bounds;
   function interior(building, floor) {
     const key = building.id + "/" + floor;
-    if (!interiors.has(key)) interiors.set(key, floorInWorld(building, floor));
+    if (!interiors.has(key)) interiors.set(key, floorInWorld(building, floor, anchorsOnly));
     return interiors.get(key);
   }
   function home(agentId) {
     const sites = city.memberships.get(agentId) || [];
     return sites.find((site) => site.kind === "house") || sites[0];
   }
-  function ground(id) {
-    const region = city.regions?.get(id);
-    if (region) return region.anchor[1] - 2.5 * city.scale;
-    for (const b of city.buildings.values()) if (!id || b.district === id || b.cityId === id) return b.shell.base;
-    return 0;
-  }
   function indoors(site, room, agentId) {
     const building = site.building,
       floors = building.plan.floors.length;
+    if (building.kind === "park") {
+      return { siteId: building.id, at: building.rest[Math.floor(liveNoise(agentId, site.id) * building.rest.length)],
+        door: building.stay, mode: "walk", heading: building.side * Math.PI / 2 };
+    }
     const floor = Math.max(0, Math.min(floors - 1, room?.floor ?? metropolisFloor(site, agentId)));
     const inside = interior(building, floor);
     const seat = inside.seats.find((s) => s.p.id === agentId && (!room || !s.room || s.room === room.key));
@@ -47,6 +45,7 @@ export function streetLocator(city, project, resolve) {
         : [building.x, inside.base, building.z];
     return {
       at,
+      siteId: building.id,
       door: building.entrance,
       inside: { id: building.id, floor },
       seated: !!seat,
@@ -57,18 +56,16 @@ export function streetLocator(city, project, resolve) {
     if (own) {
       const site = home(agentId);
       if (site) return indoors(site, null, agentId);
-      return { at: [(l + r) / 2 + scatter(agentId, "x", 1.5), ground(), (n + f) / 2 + scatter(agentId, "z", 1.5)] };
+      const gate = city.streetPaths?.ports.get(project.id)?.walk || city.streetPaths?.gate;
+      return gate ? { siteId: project.id, at: gate } : { offstage: true };
     }
     const group = roomGroup(key, groups);
     const { site, district, room } = resolve(group || key, group ? key : undefined);
     if (site) return indoors(site, room, agentId);
     const area = district || city.regions?.get(key);
-    if (area?.bounds) {
-      const [al, ar, an, af] = area.bounds;
-      const reach = Math.min(ar - al, af - an) * 0.12;
-      return {
-        at: [(al + ar) / 2 + scatter(agentId, "x", reach), ground(area.id), (an + af) / 2 + scatter(agentId, "z", reach)],
-      };
+    if (area) {
+      const port = city.streetPaths?.ports.get(area.id);
+      return port ? { siteId: area.id, at: port.walk } : { siteId: area.id, offstage: true };
     }
     return locate(null, agentId);
   };
@@ -80,7 +77,7 @@ export function buildingLocator(b, project, deckShift = () => [0, 0]) {
   const byKey = new Map(b.rooms.map((room) => [room.key, room]));
   const floors = new Map();
   const seats = (index) => {
-    if (!floors.has(index)) floors.set(index, buildingFloor(b, index).seats);
+    if (!floors.has(index)) floors.set(index, buildingFloor(b, index, { mesh: anchorsOnly }).seats);
     return floors.get(index);
   };
   const plaza = (agentId) => [scatter(agentId, "plaza", Math.min(2.6, b.width * 0.2)), 0.09, b.depth / 2 + 2 + scatter(agentId, "z", 0.5)];

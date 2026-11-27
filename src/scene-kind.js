@@ -92,6 +92,7 @@ export function sceneSubtree(s, owner, skin, keepRoot = rendererRegistry.get(ski
     teams: groups,
     people,
     relations: s.relations.filter((r) => visible.has(r.from) && visible.has(r.to)),
+    ...(s.outdoorPlaces && { outdoorPlaces: s.outdoorPlaces.filter(p => ids.has(p.district)) }),
   };
 }
 export function focusSkin(s, focus) {

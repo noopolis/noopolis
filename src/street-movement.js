@@ -1,0 +1,51 @@
+import { agentPose, liveNoise, mix } from "./live-frame.js";
+import { cityMesh } from "./city-mesh.js";
+
+export function streetPose(agent, locate, router, person, scale) {
+  if (agent.offstage) return { id: agent.id, offstage: true };
+  if (!agent.moving) return { ...locate(agent.place, agent.id), id: agent.id, mode: "walk", child: person?.householdRole === "child", scale };
+  const a = locate(agent.from, agent.id), b = locate(agent.to, agent.id);
+  if (a.inside && a.inside.id === b.inside?.id)
+    return { ...agentPose(agent, locate), mode: "walk", scale, child: person?.householdRole === "child" };
+  const path = router(a.siteId, b.siteId, agent.mode);
+  if (!path) return { id: agent.id, offstage: true, unrouted: true, moving: true, from: agent.from, to: agent.to, mode: agent.mode };
+  const t = agent.progress, lead = a.door ? .12 : 0, tail = b.door ? .12 : 0;
+  const child = person?.householdRole === "child";
+  let step;
+  if (t < lead || t > 1 - tail) {
+    const leaving = t < lead, end = leaving ? a : b;
+    const from = leaving ? end.at : end.door, to = leaving ? end.door : end.at;
+    const part = leaving ? t / lead : (t - 1 + tail) / tail;
+    step = { at: mix(from, to, part), inside: end.inside, mode: "walk",
+      heading: Math.atan2(to[2] - from[2], to[0] - from[0]), stride: part * Math.hypot(to[0] - from[0], to[2] - from[2]) };
+  } else {
+    const progress = (t - lead) / (1 - lead - tail);
+    const offset = (child ? .64 : liveNoise(agent.id, "spacing") * .16) * scale;
+    const fraction = agent.mode === "walk" ? progress - Math.sin(Math.PI * progress) * Math.min(.05, offset / path.length) : progress;
+    step = path.at(fraction);
+    step.stride = fraction * path.length;
+    if (step.mode !== "walk" && agent.route) step.rideId = agent.route + "/" + (agent.departedAt ?? "") + "/" + (step.rideId || step.mode);
+  }
+  return { ...step, id: agent.id, moving: true, child, scale };
+}
+
+export function streetServices(router, distance, scale) {
+  if (!Number.isFinite(distance)) return [];
+  return router.services.map(({ id, mode, path }) => {
+    const phase = distance / path.length + liveNoise(id);
+    return { ...path.at(phase - Math.floor(phase)), id, mode, scale };
+  });
+}
+
+// The optional overlay draws the same edges the path finder traverses, with scene depth.
+export function walkwayMesh(router) {
+  const mesh = cityMesh();
+  for (const { from, to, surface } of router.walkways) {
+    const dx = to[0] - from[0], dz = to[2] - from[2], length = Math.hypot(dx, dz);
+    if (!length) continue;
+    const x = -.10 * dz / length, z = .10 * dx / length;
+    const corner = (at, k) => [at[0] + k * x, at[1] + .045, at[2] + k * z];
+    mesh.face([corner(from, 1), corner(to, 1), corner(to, -1), corner(from, -1)], surface === "crossing" ? "#e5aa60" : "#78c9a5");
+  }
+  return mesh;
+}

@@ -83,7 +83,7 @@ function attachEditor(editor) {
   redraw = editor?.draw || (() => {});
 }
 const canvasActions = {
-    persist, visitScene, persistLive: () => { writeChanges(society(), true, false); render(true); },
+    persist, visitScene, persistLive: (placesChanged = false) => { writeChanges(society(), true, placesChanged); render(true); },
     toast,
     focusChanged: () => {
       syncPlace(society(), ui.focus);

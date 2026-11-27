@@ -1,4 +1,5 @@
 import { teamFields } from "./model.js";
+import { addCanalRoutines } from "./canal-routines.js";
 
 const neighborhoods = [
   ["lockside", "Lockside", "Lock Street", "The Canal Ledger", "Community reporter", "Copy editor"],
@@ -143,12 +144,15 @@ export function canalWard(householdCount = 50) {
   return s;
 }
 
-export function canalMetropolis() {
-  return {
-    ...canalWard(),
+export function canalMetropolis(households = 50) {
+  const base = canalWard(households);
+  const project = {
+    ...structuredClone(base),
     id: "canal-metropolis",
     name: "Canal Metropolis",
-    description: "Follow Canal Ward’s 200 residents between apartments, schools and workplaces in five city districts.",
+    description: "Follow " + base.people.length + " residents on school runs, bus journeys and park breaks in Canal Ward.",
     sceneRenderer: "metropolis",
   };
+  addCanalRoutines(project, base);
+  return project;
 }

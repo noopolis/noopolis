@@ -1,5 +1,11 @@
 // All city and interior models use metres, with Y up. Owner IDs refer to the design.
 const colors = new Map();
+// Seat lookup runs the same furnishing layout as the cutaway. A closed floor
+// needs only its anchors, so none of its furniture polygons are allocated.
+const skip = () => {};
+export const anchorsOnly = Object.freeze({
+  faces: Object.freeze([]), box: skip, ground: skip, crown: skip, oval: skip, face: skip, tag: skip, figure: skip,
+});
 function pigment(hex, light) {
   const key = hex + "/" + light;
   if (!colors.has(key)) {
