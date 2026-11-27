@@ -13,7 +13,7 @@ import { rendererRegistry } from "./renderers/index.js";
 import { neutralFace } from "./robot-avatars.js";
 import { sceneKind } from "./scene-kind.js";
 import { summitScene } from "./summit-scene.js";
-import { metropolisScene } from "./street-models.js";
+import { metropolisScene, neighborhoodScene } from "./street-models.js";
 import { romanEmpireScene } from "./roman-empire-scene.js";
 
 const pictures = new WeakMap();
@@ -101,9 +101,9 @@ function worldThumbnail(project, kind, skin) {
   if (kind === "metropolis") scene = metropolisScene(project);
   else if (kind === "roman-empire") scene = romanEmpireScene(project);
   else if (town) {
-    const city = cityLayout(project);
+    const city = kind === "house" ? cityLayout(project) : neighborhoodScene(project);
     const home = kind === "house" && city.places.get(project.rootGroupId);
-    const mesh = home ? cityMesh() : streetMesh(city);
+    const mesh = home ? cityMesh() : city.mesh || streetMesh(city);
     if (home) {
       mesh.box(home.x, 0, home.z, 5.2, .31, 6.5, "#afbe91");
       house(mesh, home);

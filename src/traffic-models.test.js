@@ -3,6 +3,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { trafficInstances } from "./traffic-models.js";
 import { trafficPoint, trafficVisible } from "./traffic-render.js";
+import { transitSize } from "./street-transit-fleet.js";
 
 const pose = (mode, extra = {}) => ({ id: "relay-001", mode, at: [3, 0, 5], heading: 0, ...extra });
 function dimensions(item) {
@@ -15,7 +16,7 @@ function dimensions(item) {
 
 test("street models face along the route and stay in scale with actual doors", () => {
   const instances = trafficInstances(["Walk", "Car", "Bicycle", "Train", "Bus", "Cart", "Horse", "Boat"].map(mode => pose(mode)));
-  assert.deepEqual(instances.map(item => item.mode), ["walk", "drive", "cycle", "rail", "bus", "cart", "horse", "boat"]);
+  assert.deepEqual(instances.map(item => item.mode), ["walk", "drive", "cycle", "train", "bus", "cart", "horse", "boat"]);
   const [walker, car] = instances, height = dimensions(walker)[1];
   assert.ok(height > 1 && height < 1.42);
   const [child, neighbor] = trafficInstances([pose("walk", { child: true }), pose("walk", { scale: .72 })]);
@@ -26,6 +27,16 @@ test("street models face along the route and stay in scale with actual doors", (
   const [step] = trafficInstances([pose("walk", { stride: .24 })]);
   assert.notDeepEqual(trafficPoint([0, .02, .14], walker), trafficPoint([0, .02, .14], step));
   assert.deepEqual(trafficPoint([0, 1.08, .14], walker), trafficPoint([0, 1.08, .14], step));
+});
+
+test("the regional train, streetcar and bus have distinct bodies inside their native clearance", () => {
+  const service = trafficInstances(["train","tram","bus"].map(mode => pose(mode)));
+  assert.equal(new Set(service.map(item => item.mesh)).size,3);
+  for (const item of service) {
+    const [length,height,width] = dimensions(item), clearance = transitSize(item.mode,1);
+    for (const [index,size] of [length,width,height].entries()) assert.ok(size <= clearance[index] && size > clearance[index]*.85);
+  }
+  assert.ok(dimensions(service[0])[0] > dimensions(service[1])[0]*1.35);
 });
 
 test("colors share vehicle meshes, joined passengers share their ride, and the camera culls distant bodies", () => {

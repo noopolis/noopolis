@@ -12,7 +12,7 @@ export function streetTooltip(space, signal, project, vehicleAt, buildingAt) {
     previous = performance.now();
     const car = vehicleAt(at.x, at.y);
     const item = car && vehicleDescription(car, names);
-    const text = item ? item.name + " · " + item.kind + " · " + item.activity : (base ??= buildingAt(at.x, at.y));
+    const text = item ? [item.name, !car.service && item.kind, item.activity].filter(Boolean).join(" · ") : (base ??= buildingAt(at.x, at.y));
     const changed = text !== tip.textContent;
     if (changed) tip.textContent = text;
     if (car) tip.dataset.vehicle = car.vehicleId;
@@ -35,7 +35,7 @@ export function streetTooltip(space, signal, project, vehicleAt, buildingAt) {
   }, { signal });
   space.addEventListener("pointerleave", hide, { signal });
   signal.addEventListener("abort", () => { hide(); tip.remove(); }, { once: true });
-  return { hide, refresh(cameraChanged) {
+  return { hide, showAt(x, y) { at = { x, y }; base = undefined; moved = true; update(); }, refresh(cameraChanged) {
     if (!at || requested) return;
     if (cameraChanged) base = undefined;
     if (performance.now() - previous >= 140) requested = requestAnimationFrame(update);
