@@ -5,8 +5,22 @@ import { europeanDistrict } from "./european-district.js";
 import { sceneBranch } from "./scene-kind.js";
 import { cityLayout } from "./city-layout.js";
 import { streetMesh } from "./city-blocks.js";
-import { cutawayBuilder, placeBounds } from "./city-cutaway.js";
+import { cutawayBuilder, floorInWorld, placeBounds } from "./city-cutaway.js";
 import { cityCamera, placeAt } from "./city-painter.js";
+import { anchorsOnly } from "./city-mesh.js";
+
+test("finding a resident on a closed floor allocates no polygons and matches the opened room", () => {
+  const city = cityLayout(canalWard(3));
+  streetMesh(city);
+  for (const id of ["home-anvil", "lockside-works"]) {
+    const building = city.places.get(id);
+    const landmarks = floorInWorld(building, 0, anchorsOnly), visible = floorInWorld(building, 0);
+    assert.equal(landmarks.faces.length, 0);
+    assert.ok(visible.faces.length > 50);
+    assert.deepEqual(landmarks.seats, visible.seats);
+    assert.deepEqual(landmarks.labels, visible.labels);
+  }
+});
 
 test("zoom removes the roof, preserves the far wall and traces the near wall and room partitions", () => {
   const city = cityLayout(canalWard(3)),

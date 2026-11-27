@@ -117,8 +117,9 @@ test("street keys resolve to seats, rooms, doors and regions of the mounted Roma
   const visitor = locate("ostia-household", "tessera-01");
   assert.equal(visitor.seated, false);
   assert.ok(inShell(visitor.at, scene.places.get("ostia-household").building));
-  const region = scene.regions.get("ostia"), field = locate("ostia", "tessera-01");
-  assert.ok(!field.inside && field.at[0] > region.bounds[0] && field.at[0] < region.bounds[1]);
+  const field = locate("ostia", "tessera-01");
+  assert.equal(field.inside, undefined);
+  assert.deepEqual(field.at, scene.streetPaths.ports.get("ostia").walk, "a region visit stops at its walkable gate");
 
   const trip = { id: "tessera-01", from: "rome-household", to: "ostia-workplace", bend: 0.25, moving: true };
   const start = agentPose({ ...trip, progress: 0.05 }, locate), middle = agentPose({ ...trip, progress: 0.5 }, locate);

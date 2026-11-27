@@ -1,7 +1,7 @@
 import { assetKinds } from "./catalog.js";
 import { catalogAction } from "./catalog-ui.js";
 import { uid, validateSociety } from "./model.js";
-import { availableProjectName, blankProject, projectRoot } from "./projects.js";
+import { availableProjectName, blankProject, copyProject, projectRoot } from "./projects.js";
 import { captureTemplate } from "./templates.js";
 import { presetAction } from "./preset-actions.js";
 import { presetParent } from "./presets.js";
@@ -46,9 +46,7 @@ export async function useLibraryItem(item, name, options, context) {
       openNew(team);
       select(agent.id, true);
     } else {
-      const copy = structuredClone(definition.society);
-      copy.name = availableProjectName(data, copy.name);
-      copy.id = uid(copy.name);
+      const copy = copyProject(definition.society, availableProjectName(data, definition.society.name));
       projectRoot(copy).name = copy.name;
       openNew(validateSociety(copy));
     }
