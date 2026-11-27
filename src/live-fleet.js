@@ -8,7 +8,7 @@ const vehicleId = (driver, mode) => mode + ":" + driver;
 
 export function vehicleDeclarations(world) {
   const routes = Object.entries(world.routes || {});
-  if (!routes.some(([, route]) => privateMode(route.mode))) return null;
+  if (!routes.some(([, route]) => !route.ride && privateMode(route.mode))) return null;
   const incoming = new Map();
   function edge(route, from, to, mode, clearance) {
     if (!incoming.has(to)) incoming.set(to, []);
@@ -17,7 +17,7 @@ export function vehicleDeclarations(world) {
   }
   // Unnamed native moves take the lexicographically first eligible route between their endpoints.
   for (const [id, spec] of routes.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
-    const mode = privateMode(spec.mode);
+    const mode = !spec.ride && privateMode(spec.mode);
     edge(id, spec.from, spec.to, mode, spec.clearance);
     if (spec.direction !== "one_way") edge(id, spec.to, spec.from, mode, spec.clearance);
   }
@@ -88,7 +88,7 @@ export function trackPrivateVehicles(plan, actors, anchor, unmapped, parking) {
           if (event.payload.motion) arrivals.set(id, event.payload.motion);
         }
         riding.delete(event.actor);
-      } else if (event.kind === "presence.left" && privateMode(event.payload.mode)) {
+      } else if (event.kind === "presence.left" && !event.payload.service && privateMode(event.payload.mode)) {
         const rule = fired.get(event.cause_event_ids?.[0]);
         const move = byRule.get(rule)?.find(m => m.driver === event.actor && m.route === event.payload.route &&
           m.from === event.payload.place && (!event.payload.body || event.payload.body === m.id));

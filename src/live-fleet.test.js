@@ -197,14 +197,85 @@ test("an unavailable private route does not create even a parked car for its blo
   } while (!observation.done);
 });
 
-test("an offline browser worker queues the same cars as its downloaded session", {
+function serviceFiles() {
+  const project = pressShift();
+  const stops = ["north", "east", "south", "west"].map((id, index) => ({
+    id, dwell_ticks: 1, travel_ticks: 2,
+    path: [0, .5, 1].map(p => {
+      const turn = (index + p) * Math.PI / 2;
+      return [p, 6 * Math.cos(turn), 0, 6 * Math.sin(turn), turn + Math.PI / 2];
+    }),
+  }));
+  project.worldFiles.Simfile = stringify({
+    simfile_version: "0.1", name: "scheduled-commute", spawnfile: "./Spawnfile", clock: { seed: "scheduled", tick: "1m" },
+    places: { desk: {}, press: {} }, presence: { mara: "desk", kit: "desk" },
+    services: { circle: { mode: "bus", stops } },
+    bodies: { "bus:circle": { at: stops[0].path[0].slice(1), size: [2, 1, 1], service: { line: "circle", start: "north" } } },
+    routes: { morning: { from: "desk", to: "press", travel_ticks: 1,
+      ride: { line: "circle", board: "east", alight: "west", access_ticks: 2, exit_ticks: 2 } } },
+    rules: { morning: { when: { event: "clock.sync" }, fire: "once", do: [
+      { action: "move", agent: "kit", to: "press", route: "morning", with: ["mara"] },
+    ] } },
+  });
+  project.liveSession = { ticks: 25 };
+  project.liveDecisions = [];
+  return projectFiles(project);
+}
+
+test("a new ride starts only at the observed departure, even when its bus is already waiting", () => {
+  const atHome = { id: "mara", place: "home" };
+  const boarded = { id: "mara", from: "home", to: "office", route: "work", service: "circle",
+    stage: "riding", vehicleId: "town-bus", progress: 0, stageProgress: 0, departedAt: 5, motion: [0, 0] };
+  const interpolate = frameTransition({ tick: 4, loop: 0, agents: [atHome] }, { tick: 5, loop: 0, agents: [boarded] });
+  assert.equal(interpolate(.999).agents[0], atHome);
+  assert.equal(interpolate(1).agents[0], boarded);
+  assert.equal(vehicleDeclarations({ routes: { work: { from: "home", to: "office", mode: "car",
+    ride: { line: "shared shuttle", board: "one", alight: "two" } } } }), null);
+});
+
+test("one bus persists between rides and the preview follows each physical boarding and alighting", () => {
+  const input = sessionInput(serviceFiles()), session = createSession(input);
+  const rows = Array.from({ length: input.settings.ticks }, () => session.step());
+  for (const { sample, frame } of rows) {
+    assert.equal(frame.vehicles.length, 1);
+    assert.deepEqual(frame.vehicles[0], sample.bodies[0]);
+    assert.deepEqual(frame.vehicles[0].passengers, frame.agents.filter(a => a.vehicleId === "bus:circle").map(a => a.id));
+  }
+  const between = (i, amount) => frameTransition(rows[i].frame, rows[i + 1].frame)(amount);
+  const state = t => rows[t].frame.agents[0];
+  assert.equal(state(0).stage, "access");
+  assert.equal(between(0, .5).agents[0].stageProgress, .25);
+  assert.equal(between(1, .5).agents[0].stageProgress, .75);
+  assert.equal(state(2).stage, "waiting");
+  assert.equal(between(2, .95).agents[0].vehicleId, undefined);
+  assert.equal(state(3).vehicleId, "bus:circle");
+  assert.equal(between(8, .95).agents[0].vehicleId, "bus:circle");
+  assert.equal(state(9).stage, "egress");
+  assert.equal(between(10, .5).agents[0].stageProgress, .75);
+  assert.equal(state(11).place, "press");
+  for (const tick of [0, 12, 24]) {
+    const bus = rows[tick].frame.vehicles[0];
+    assert.equal(bus.stop, "north"); assert.deepEqual(bus.passengers, []); assert.equal(bus.lap, tick / 12);
+  }
+  assert.deepEqual(createSession(input).step(1).frame.vehicles, rows[0].frame.vehicles);
+  assert.equal(frameTransition(rows.at(-1).frame, createSession(input).step(1).frame), null);
+  assert.equal(rows.flatMap(row => row.events).filter(event => event.kind === "service.alighted").length, 2);
+});
+
+for (const [name, build, verify] of [
+  ["conflicting private cars", crossingFiles, rows => assert.ok(rows.some(row => row.vehicles.some(car => car.waiting)))],
+  ["a circulating service and its riders", serviceFiles, rows => {
+    assert.equal(rows.at(-1).vehicles[0].lap, 2);
+    assert.equal(rows.flatMap(row => row.events).filter(e => e.kind === "service.boarded").length, 2);
+  }],
+]) test("browser, downloaded and native sessions agree on " + name, {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 40000,
 }, async t => {
   const { chromium } = await import(process.env.NOOPOLIS_PLAYWRIGHT);
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   t.after(() => browser.close());
   const page = await browser.newPage({ offline: true });
-  const files = crossingFiles(), input = sessionInput(files);
+  const files = build(), input = sessionInput(files);
   const rows = await page.evaluate(({ input, source }) => new Promise((resolve, reject) => {
     const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
     const worker = new Worker(url);
@@ -219,6 +290,31 @@ test("an offline browser worker queues the same cars as its downloaded session",
     worker.onerror = event => { worker.terminate(); URL.revokeObjectURL(url); reject(Error(event.message)); };
     worker.postMessage({ type: "record", input });
   }), { input, source: engineSource() });
+  if (input.busStops) {
+    const replay = await page.evaluate(async ({ input, source }) => {
+      const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+      const worker = new Worker(url);
+      const request = command => new Promise((resolve, reject) => {
+        worker.onmessage = ({ data }) => data.type === "frame" ? resolve(data.frame) : reject(Error(data.message));
+        worker.onerror = e => reject(Error(e.message));
+        worker.postMessage(command);
+      });
+      try {
+        const first = await request({ type: "open", input });
+        let unsolicited = 0;
+        worker.onmessage = () => unsolicited++;
+        await new Promise(resolve => setTimeout(resolve, 700));
+        const next = await request({ type: "step" });
+        const restart = await request({ type: "restart" });
+        const loop = await request({ type: "loop" });
+        return { unsolicited, nextTick: next.tick, first, restart, loop };
+      } finally { worker.terminate(); URL.revokeObjectURL(url); }
+    }, { input, source: engineSource() });
+    assert.equal(replay.unsolicited, 0);
+    assert.equal(replay.nextTick, replay.first.tick + 1);
+    assert.deepEqual(replay.restart, replay.first);
+    assert.deepEqual(replay.loop, { ...replay.first, loop: 1 });
+  }
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-driving-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   for (const [file, contents] of Object.entries({ ...files, ...liveChecks(files["live-session.json"]) })) {
@@ -230,12 +326,14 @@ test("an offline browser worker queues the same cars as its downloaded session",
   await run("preview/play.mjs", "--verify", "--record", "--acts");
   assert.equal(await readFile(path.join(dir, "session.jsonl"), "utf8"), rows);
   const observations = rows.trim().split("\n").map(line => JSON.parse(line));
-  assert.ok(observations.some(row => row.vehicles.some(car => car.waiting)));
+  verify(observations);
   if (process.env.NOOPOLIS_LIVE_SPAWNFILE && process.env.NOOPOLIS_LIVE_SIMFILE) {
     await run(process.env.NOOPOLIS_LIVE_SPAWNFILE, "compile", ".", "--out", "cast");
     await run(process.env.NOOPOLIS_LIVE_SIMFILE, "run", input.settings.world, "--local", "--ticks", String(input.settings.ticks),
       "--run-id", "noopolis-live", "--acts", "session-acts.json", "--spawnfile-report", "cast/spawnfile-report.json", "--out", "native");
     const native = JSON.parse(await readFile(path.join(dir, "native", "telemetry.json"), "utf8"));
     assert.deepEqual(native.samples, observations.map(row => row.sample));
+    const nativeLedger = (await readFile(path.join(dir, "native", "ledger.jsonl"), "utf8")).trim().split("\n").map(row => JSON.parse(row));
+    assert.deepEqual(nativeLedger.filter(e => e.kind.startsWith("service.")), observations.flatMap(row => row.events.filter(e => e.kind.startsWith("service."))));
   }
 });
