@@ -2,6 +2,7 @@ import { buildStreetPaths } from "./street-paths-layout.js";
 import { paintStreetPaths } from "./street-paths-paint.js";
 import { cityMesh } from "./city-mesh.js";
 import { metropolisBuilding } from "./metropolis-buildings.js";
+import { streetPavement } from "./street-light-surfaces.js";
 
 function tree(m, x, z, variant, roman) {
   const foliage = ["#769a74", "#739783", "#a2af74", "#588371"];
@@ -34,7 +35,7 @@ function canalMesh(m, city, roman) {
   for (const side of [-1, 1])
     m.box(x + side * (width / 2 + .09), .04, z, .47, .28, far - near, "#d7c6a9");
   for (const zz of new Set(blocks.flatMap(b => [-1, 1].map(side => b.z + side * (b.depth + streetWidth) / 2)))) {
-    m.box(x, .084, zz, width + .9, .2, streetWidth * (zz === near || zz === far ? .47 : .85), "#c1b59a");
+    streetPavement(m, "box", x, .084, zz, width + .9, .2, streetWidth * (zz === near || zz === far ? .47 : .85), "#c1b59a");
     for (const side of [-1, 1]) {
       const edge = zz + side * streetWidth * .39;
       if (edge <= near || edge >= far) continue;
@@ -52,11 +53,11 @@ export function metropolisMesh(city, roman) {
   const [l, r, b, t] = city.bounds;
   const x = (l + r) / 2, z = (b + t) / 2, width = r - l, depth = t - b;
   mesh.box(x, -1.12, z, width, 1.05, depth, roman ? "#b59573" : "#a69985");
-  mesh.box(x, -.07, z, width, .12, depth, roman ? "#baa689" : "#747e81");
+  streetPavement(mesh, "box", x, -.07, z, width, .12, depth, roman ? "#baa689" : "#747e81");
   canalMesh(mesh, city, roman);
   for (const [i, block] of city.blocks.entries()) {
     const { x, z, width: w, depth: d } = block;
-    mesh.box(x, .043, z, w, .23, d, roman ? "#e3c89e" : "#c9c7ad");
+    streetPavement(mesh, "box", x, .043, z, w, .23, d, roman ? "#e3c89e" : "#c9c7ad");
     mesh.ground(x, z, w - 1.55, d - 1.55, .277, roman ? "#dfbc91" : "#b7b9a7");
     mesh.ground(x, z, w - .16, 1.15, .281, roman ? "#d0ac85" : "#dad2b6");
     mesh.ground(x, z, 1.2, d - .15, .282, roman ? "#d0ac85" : "#dad2b6");
@@ -67,12 +68,6 @@ export function metropolisMesh(city, roman) {
         z + side * (d / 2 - .83), i + lot, roman);
     }
     for (const side of [-1, 1]) {
-      const foot = z + side * (d / 2 - .29), xx = x + side * w * .25;
-      mesh.box(xx, .28, foot, .13, 2.29, .14, roman ? "#917456" : "#576973");
-      mesh.box(xx, 2.44, foot + side * .17, .16, .11, .42, roman ? "#a88963" : "#617683");
-      mesh.box(xx, 2.36, foot + side * .32, .26, .092, .21, "#edd69b");
-    }
-    for (const side of [-1, 1]) {
       const street = z + side * (d / 2 + city.streetWidth / 2);
       if (street <= b || street >= t) continue;
       for (let mark = -2; mark <= 2; mark++) {
@@ -80,7 +75,7 @@ export function metropolisMesh(city, roman) {
           mesh.ground(x + mark * 4.5, street, .047, city.streetWidth - .17, .055, "#cdb498");
           mesh.ground(x + mark * 4.5 + 2.1, street + .8, 4.15, .05, .055, "#aa977b");
         } else {
-          mesh.ground(x + mark * 4.5, street, 1.5, .081, .064, "#cabd9c");
+          streetPavement(mesh, "ground", x + mark * 4.5, street, 1.5, .081, .064, "#cabd9c");
         }
       }
     }
@@ -88,6 +83,6 @@ export function metropolisMesh(city, roman) {
   // Each shell occupies one contiguous mesh span for the shared cutaway renderer.
   for (const p of city.buildings.values()) metropolisBuilding(mesh, p, roman);
   city.streetPaths = buildStreetPaths(city, true, roman);
-  paintStreetPaths(mesh, city.streetPaths);
+  paintStreetPaths(mesh, city.streetPaths, city, true);
   return mesh;
 }

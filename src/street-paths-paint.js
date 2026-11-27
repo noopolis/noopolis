@@ -1,3 +1,5 @@
+import { placeStreetLights } from "./street-light-placement.js";
+
 function strip(mesh, from, to, width, lift, color) {
   const dx = to[0] - from[0],
     dz = to[2] - from[2],
@@ -14,11 +16,12 @@ function strip(mesh, from, to, width, lift, color) {
     ],
     color,
   );
+  mesh.faces.at(-1).pavement = true;
 }
 const between = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 // Paint the very edges that the routing graph permits pedestrians and trains to use.
-export function paintStreetPaths(mesh, paths) {
+export function paintStreetPaths(mesh, paths, city, metro) {
   mesh.tag(null);
   for (const edge of paths.walk.edges) {
     const { from, to, surface, length } = edge;
@@ -70,4 +73,5 @@ export function paintStreetPaths(mesh, paths) {
         mesh.box(x + 0.52, y + 0.015, z + side * 0.22, 0.06, 0.78, 0.06, "#6b7471");
         mesh.box(x + 0.52, y + 0.67, z + side * 0.22, 0.29, 0.21, 0.06, kind === "bus" ? "#557c80" : "#8e7159");
       }
+  if (city) placeStreetLights(mesh, paths, city, metro);
 }
