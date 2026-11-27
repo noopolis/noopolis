@@ -162,8 +162,9 @@ export function sampledPath(source) {
     }
     return pose(legs[lo], step - (ends[lo - 1] || 0));
   }
-  const first = legs.findIndex(leg => leg.mode === "drive");
-  const last = legs.findLastIndex(leg => leg.mode === "drive");
+  const isPrivateVehicle = leg => leg.mode === "drive" || leg.mode === "cart";
+  const first = legs.findIndex(isPrivateVehicle);
+  const last = legs.findLastIndex(isPrivateVehicle);
   const driveRange = first < 0 ? null : {
     start: ends[first - 1] || 0, end: ends[last],
     entry: pose(legs[first], 0), exit: pose(legs[last], legs[last].length),
