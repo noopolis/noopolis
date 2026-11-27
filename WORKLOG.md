@@ -2,6 +2,38 @@
 
 ## Status
 
+Public transport is optional. Install city buses or rail in the library,
+palette or Session settings. Each city can combine buses with one rail mode.
+Stations and platforms share the coordinates used by Simfile and by walking
+passengers. The bus limit uses the spacing of that city's stops and junctions.
+A terminal's dwell sets its earliest departure. Only a return after leaving
+that terminal counts as a complete lap. Earlier worlds keep their timetable.
+
+The package owner verified saved settings and native folder imports. The
+streets owner ran the two-household pilot and then 200 residents through
+124 ticks of morning traffic. With one train, all six buses in the metropolis
+and all five in the neighborhood finished laps. The renderer owner verified
+station focus, vehicle picking, passengers and returns in the desktop and
+phone renderers. The runtime and editor owner checked real
+installation, reload, replacement by tram and removal in headless Chrome.
+The browser, downloaded runner and native Simfile produced the same 80-tick
+day. Downloaded checks cover terminal stops, stationary dwell and full laps.
+All 324 builder checks and 1,785 native Simfile checks passed, with none
+skipped. The native type checks passed. A clean offline package installation
+served its compiled editor from a local folder.
+
+Rainy night benchmarks with a closed avenue passed on the 45-resident pilot
+and the 200-resident metropolis. At 1280 by 800 on the M5 Pro, the large
+city averaged 60 fps during playback, camera movement, zoom and street
+hover. The 95th percentile frame took 16.7 to 16.8 ms. The two benchmark
+runs highlighted four and ten walkway sections. Pausing stopped world paints.
+
+Park names float above the trees as extruded letters with pale faces and
+green sides. Both city skins and composed settlements use the park's name
+and coordinates. Mesh tests hit the same park from three camera angles.
+The offline editor confirmed pointer picking, keyboard focus and lookup
+in the phone street plan.
+
 Close road and Close walkway now operate directly on the World map. Hover
 highlights the whole section. Click or tap toggles it, dragging the camera
 only moves the preview. Arrow keys and Enter also work. Barriers, picking
