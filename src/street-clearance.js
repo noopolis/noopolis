@@ -1,13 +1,7 @@
 import { vehicleDeclarations } from "./live-fleet.js";
-import { streetLocator } from "./live-anchors.js";
-import { romanEmpireScene } from "./roman-empire-scene.js";
-import { sceneKind } from "./scene-kind.js";
 import { streetClearancePath } from "./street-clearance-path.js";
-import { metropolisScene, neighborhoodScene } from "./street-models.js";
-import { createStreetRouter } from "./street-paths.js";
-import { streetNavigation } from "./street-world-navigation.js";
+import { streetContext } from "./street-paths-context.js";
 
-const cities = { city: neighborhoodScene, metropolis: metropolisScene, "roman-empire": romanEmpireScene };
 // Centered envelopes enclose the drawn vehicles, including wheels and the horse's head.
 const dimensions = { car: [2.44, 1.19, 0.96], cart: [3.18, 1.08, 1.58] };
 const poseAt = (slot) => [...slot.at, slot.heading].map((v) => Math.round(v * 1e5) / 1e5);
@@ -39,16 +33,14 @@ function overlapsSlot(slot, body) {
 
 // Compile from the same scene graph and native rule selection as the World view.
 // The native kernel owns admission, queueing, occupancy and the simulation clock.
-export function installStreetClearance(project, world, settings) {
+export function installStreetClearance(project, world, settings, getStreets = streetContext(project)) {
   const plans = vehicleDeclarations(world);
   if (!plans) return false;
-  const build = cities[sceneKind(project)];
-  if (!build) return false;
   const pending = plans.moves.filter((m) => !Object.hasOwn(world.routes[m.route].clearance || {}, m.driver));
   if (!pending.length) return false;
-  const city = build(project),
-    route = createStreetRouter(city);
-  const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
+  const streets = getStreets();
+  if (!streets) return false;
+  const { city, router: route, locate } = streets;
   const absent = new Set(settings.unmapped || []),
     counts = new Map(),
     occupied = new Set();

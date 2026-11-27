@@ -10,6 +10,9 @@ export class StreetGraph {
     this.edges = [];
     this.directed = directed;
   }
+  nodeAt(point) {
+    return this.nodes.get(keyOf(point));
+  }
   node(point) {
     const key = keyOf(point);
     if (!this.nodes.has(key)) this.nodes.set(key, { at: point, out: new Map() });
@@ -25,7 +28,7 @@ export class StreetGraph {
     this.edges.push(edge);
   }
   paths(startPoint) {
-    const start = this.nodes.get(keyOf(startPoint));
+    const start = this.nodeAt(startPoint);
     const costs = new Map(),
       via = new Map(),
       queue = [];
@@ -47,9 +50,9 @@ export class StreetGraph {
       }
     }
     return {
-      distance: (end) => costs.get(this.nodes.get(keyOf(end))) ?? Infinity,
+      distance: (end) => costs.get(this.nodeAt(end)) ?? Infinity,
       to: (end) => {
-        let node = this.nodes.get(keyOf(end));
+        let node = this.nodeAt(end);
         if (!costs.has(node)) return null;
         const legs = [];
         while (node !== start) {

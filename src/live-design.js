@@ -3,12 +3,8 @@ import { simulationSource, tickMinutes } from "./project-config.js";
 import { cityEnvironment, daylightState, forecastState, hasCityClock } from "./city-environment.js";
 import { installStreetService } from "./street-service.js";
 import { installStreetClearance } from "./street-clearance.js";
-import { streetLocator } from "./live-anchors.js";
-import { romanEmpireScene } from "./roman-empire-scene.js";
-import { sceneKind } from "./scene-kind.js";
-import { metropolisScene, neighborhoodScene } from "./street-models.js";
-import { createStreetRouter } from "./street-paths.js";
-import { streetNavigation } from "./street-world-navigation.js";
+import { installBusServices } from "./street-bus-service.js";
+import { streetContext } from "./street-paths-context.js";
 
 const pretty = (value) => JSON.stringify(value, null, 2) + "\n";
 const minutesOf = (time) => {
@@ -18,7 +14,7 @@ const minutesOf = (time) => {
 
 // Older downloads can have native body paths without the visual parking index.
 // Only restore a bay when the actual native positions and heading agree on it.
-function restoreParking(project, world, session) {
+function restoreParking(world, session, getStreets) {
   if (!world.bodies) return;
   const endpoints = new Map(), unmapped = new Set(session.unmapped);
   function add(body, driver, place, pose) {
@@ -46,11 +42,9 @@ function restoreParking(project, world, session) {
     }
   }
   if (!endpoints.size) return;
-  const cities = { city: neighborhoodScene, metropolis: metropolisScene, "roman-empire": romanEmpireScene };
-  const build = cities[sceneKind(project)];
-  if (!build) return;
-  const city = build(project), router = createStreetRouter(city);
-  const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
+  const streets = getStreets();
+  if (!streets) return;
+  const { router, locate } = streets;
   for (const [body, destinations] of endpoints) {
     for (const [place, { driver, poses }] of destinations) {
       const target = locate(place, driver);
@@ -208,10 +202,12 @@ export function liveSessionFiles(project, projectFiles) {
   if (unmapped.length) session.unmapped = unmapped;
   if (settings.checks?.length) session.checks = settings.checks;
   if (authored && settings.parking) session.parking = structuredClone(settings.parking);
-  if (authored && !worldOnly) restoreParking(project, world, session);
-  const hasClearance = !worldOnly && installStreetClearance(project, world, session);
+  const getStreets = streetContext(project);
+  if (authored && !worldOnly) restoreParking(world, session, getStreets);
+  const hasClearance = !worldOnly && installStreetClearance(project, world, session, getStreets);
+  const hasService = installBusServices(world, session, getStreets, () => tickMinutes(world.clock), authored);
   return {
-    ...(path === "Simfile" && !worldOnly && !installedStreetService && !hasClearance ? {} : { [path]: stringify(world, { lineWidth: 0 }) }),
+    ...(path === "Simfile" && !worldOnly && !installedStreetService && !hasClearance && !hasService ? {} : { [path]: stringify(world, { lineWidth: 0 }) }),
     "browser-agents.json": pretty({ version: 1, decisions }),
     "live-session.json": pretty(session),
   };

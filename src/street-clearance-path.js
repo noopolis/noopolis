@@ -9,6 +9,15 @@ export const indoorTripFraction = 0.12;
 // Measure position and heading at three places so inflections are represented too.
 export function streetClearancePath(path, fromDoor, toDoor) {
   if (!path?.driveRange) return null;
+  return stations(path, fromDoor, toDoor, path.driveRange);
+}
+
+// A public service follows the entire directed leg between two stops.
+export function serviceStations(path) {
+  return stations(path, false, false, { start: 0, end: path.length, entry: path.at(0), exit: path.at(1) });
+}
+
+function stations(path, fromDoor, toDoor, range) {
   const lead = fromDoor ? indoorTripFraction : 0;
   const span = 1 - lead - (toDoor ? indoorTripFraction : 0);
   const rows = [];
@@ -18,13 +27,13 @@ export function streetClearancePath(path, fromDoor, toDoor) {
     else rows.push(row);
   }
   const progress = (distance) => lead + (span * distance) / path.length;
-  const { entry, exit } = path.driveRange;
+  const { entry, exit } = range;
   add(0, pose(entry.at, entry.heading));
   let metres = 0;
   for (const leg of path.legs) {
     const begin = metres;
     metres += leg.length;
-    if (leg.mode !== "drive" && leg.mode !== "cart") continue;
+    if (begin >= range.end || metres <= range.start) continue;
     if (!leg.curve) {
       const heading = Math.atan2(leg.to[2] - leg.from[2], leg.to[0] - leg.from[0]);
       add(progress(begin), pose(leg.from, heading));

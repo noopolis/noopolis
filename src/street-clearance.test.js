@@ -17,7 +17,7 @@ test("the 200-resident preset fits all private trips in the public browser sourc
   const native = parse(files[session.world]);
   installStreetClearance(project, native, session);
   const routes = Object.values(native.routes).filter(route => route.mode === "car");
-  assert.equal(Object.keys(native.bodies).length, 10);
+  assert.equal(Object.values(native.bodies).filter(body => !body.service).length, 10);
   assert.equal(routes.length, 20);
   assert.ok(routes.every(route => Object.values(route.clearance).every(c => c.body && c.path.length > 1)));
   assert.ok(Buffer.byteLength(stringify(native, { lineWidth: 0 })) < 1024 * 1024);

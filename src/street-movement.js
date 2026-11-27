@@ -1,6 +1,27 @@
 import { agentPose, liveNoise, mix } from "./live-frame.js";
 import { cityMesh } from "./city-mesh.js";
 import { indoorTripFraction } from "./street-clearance-path.js";
+import { busFootPose } from "./street-bus-walk.js";
+
+function busPassenger(agent, a, b, router, child, scale) {
+  const base = { id: agent.id, moving: true, child, scale, stage: agent.stage };
+  if (agent.stage === "riding") {
+    const at = agent.vehicleAt;
+    return { ...base, mode: "bus", onboard: true, vehicleId: agent.vehicleId, rideId: agent.vehicleId,
+      ...(at ? { at: at.slice(0, 3), heading: at[3] } : { offstage: true }) };
+  }
+  const trip = router.busJourney(a.siteId, b.siteId, { line: agent.service, board: agent.board, alight: agent.alight });
+  if (!trip) return { ...base, offstage: true, unrouted: true, from: agent.from, to: agent.to, mode: "bus" };
+  const slot = agent.stage === "egress" ? null : router.busQueue(trip.board, agent.queueIndex);
+  if (agent.stage === "waiting") {
+    const { walk, ride } = trip.board;
+    return { ...base, mode: "walk", at: slot.at, heading: Math.atan2(ride[2] - walk[2], ride[0] - walk[0]),
+      surface: "bus-stop", stride: 0 };
+  }
+  const leaving = agent.stage === "access";
+  const pose = busFootPose(leaving ? a : b, leaving ? trip.access : trip.egress, leaving, agent.stageProgress, scale, slot);
+  return { ...base, ...pose };
+}
 
 export function streetPose(agent, locate, router, person, scale = 1) {
   if (agent.offstage) return { id: agent.id, offstage: true };
@@ -10,6 +31,8 @@ export function streetPose(agent, locate, router, person, scale = 1) {
       scale: Math.min(scale, place.interiorScale ?? scale) };
   }
   const a = locate(agent.from, agent.id), b = locate(agent.to, agent.id);
+  const child = person?.householdRole === "child";
+  if (agent.service && agent.stage) return busPassenger(agent, a, b, router, child, scale);
   if (a.inside && a.inside.id === b.inside?.id) {
     const here = a.indoor ? a.indoor(a, b)(agent.progress, scale) : agentPose(agent, locate);
     return { ...here, id: agent.id, moving: true, mode: "walk", scale: here.scale ?? scale, child: person?.householdRole === "child" };
@@ -17,7 +40,6 @@ export function streetPose(agent, locate, router, person, scale = 1) {
   const path = router(a.siteId, b.siteId, agent.mode, agent.vehicleId ? agent : undefined);
   if (!path) return { id: agent.id, offstage: true, unrouted: true, moving: true, from: agent.from, to: agent.to, mode: agent.mode };
   const t = agent.progress, lead = a.door ? indoorTripFraction : 0, tail = b.door ? indoorTripFraction : 0;
-  const child = person?.householdRole === "child";
   let step;
   if (t < lead || t > 1 - tail) {
     const leaving = t < lead, end = leaving ? a : b;
