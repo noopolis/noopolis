@@ -54,8 +54,8 @@ export function terminalVerifier(terminals) {
   return sample => {
     if (!terminals) return;
     for (const body of sample.bodies || []) {
+      if (!body.service || !Object.hasOwn(terminals, body.service)) continue;
       const terminal = terminals[body.service];
-      if (!terminal) continue;
       const atStation = body.stop === terminal.stop;
       const previous = vehicles.get(body.id);
       const arrival = atStation && !previous?.atStation;
