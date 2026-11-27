@@ -31,6 +31,7 @@ export function LiveBuses({ frame, stops }) {
     <ul>{buses.map((bus, i) => {
       const stop = bus.stop || bus.nextStop, label = stops?.[bus.service]?.[stop] || stop;
       return <li key={bus.id} data-bus={bus.id}><strong>Bus {i + 1} · Lap {1 + (bus.lap || 0)}</strong>
-        <span>{bus.stop ? "At " : bus.waiting ? "In traffic toward " : "Heading to "}{label} · {bus.passengers.length} aboard</span></li>;
+        <span>{bus.stop ? "At " : bus.waiting ? "In traffic toward " : "Heading to "}{label} · {bus.passengers.length} aboard
+          {bus.navigation === "detour" && " · On a detour"}{bus.navigation === "blocked" && " · Waiting for a road to reopen"}</span></li>;
     })}</ul></details>;
 }

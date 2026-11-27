@@ -31,12 +31,9 @@ try {
 }
 const society = () => projectForUrl(data.societies, new URL(location.href));
 const ui = { memories: memoryPackets() };
-let redraw = () => {},
-  graph,
-  revision = 0, liveRevision = 0,
-  toastTimer,
-  folderId = "",
-  folderState = null;
+let redraw = () => {}, graph, toastTimer;
+let revision = 0, liveRevision = 0;
+let folderId = "", folderState = null;
 const store = workspaceStorage(data, (id) => {
   forgetProjectView(ui, id);
   if (folderId !== id) return;
@@ -83,7 +80,10 @@ function attachEditor(editor) {
   redraw = editor?.draw || (() => {});
 }
 const canvasActions = {
-    persist, visitScene, persistLive: (placesChanged = false) => { writeChanges(society(), true, placesChanged); render(true); },
+    persist, visitScene, persistLive: (placesChanged = false, { keepPlaying = false } = {}) => {
+      writeChanges(society(), true, placesChanged, keepPlaying);
+      render(true);
+    },
     toast,
     focusChanged: () => {
       syncPlace(society(), ui.focus);
@@ -126,8 +126,8 @@ function render(keepWorld = false) {
       .find(({ dataset: b }) => b.action === previous.action && b.id === previous.id && b.orbitId === previous.orbitId)
       ?.focus({ preventScroll: true });
 }
-function writeChanges(project, markDirty, geometryChanged = true) {
-  liveRevision++;
+function writeChanges(project, markDirty, geometryChanged = true, keepPlaying = false) {
+  if (!keepPlaying) liveRevision++;
   if (geometryChanged) revision++;
   const editFolder = markDirty && project && folderId === project.id;
   if (editFolder) ui.dirty = true;

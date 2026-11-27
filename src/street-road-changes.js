@@ -4,7 +4,8 @@ export function roadSections(navigation) {
 
 export function validRoadChange(change) {
   return Number.isSafeInteger(change?.tick) && change.tick >= 0 &&
-    typeof change.section === "string" && change.section.length > 0 && typeof change.closed === "boolean";
+    typeof change.section === "string" && change.section.length > 0 && typeof change.closed === "boolean" &&
+    Object.keys(change).length === 3;
 }
 
 // A second edit at the same boundary replaces the first, even on a later pass through the day.
