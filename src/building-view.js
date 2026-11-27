@@ -217,8 +217,8 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
       if (nav.progress === 1) cameraFrom = null;
     }
     away = live.prepare(scene);
-    floors.draw(cam, ratio, section, away, live.lighting);
-    live.paint(cam, section.walls, nav.position, scene.bounds);
+    floors.draw(cam, ratio, section, away, live.lighting, live.atmosphere(cam));
+    live.paint(cam, nav.position);
     layer.style.opacity = String(b.summit ? 1 : nav.labelOpacity);
     nav.landings(cam, section.landings, position(cam, away));
     badge.textContent = Math.round(u.zoom * 100) + "%";

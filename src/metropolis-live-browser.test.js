@@ -38,16 +38,11 @@ test("a Canal Metropolis resident is visible in the apartment, on the commute an
   const pane = page.locator('[data-pane="world"] .orbit-pane[data-skin="metropolis"]');
   const place = pane.getByLabel("Find a place");
   const seat = person => pane.locator('.city-resident[data-orbit-id="' + person.id + '"]');
-  const overlayPainted = () => pane.locator(".live-world-layer").evaluate(canvas => {
-    const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
-    for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) return true;
-    return false;
-  });
   const street = pane.locator(".live-world-status");
   await street.waitFor({ state: "attached" });
   assert.match(await street.textContent(), /2 agents in place/);
   assert.equal(await pane.getAttribute("data-cut-depth"), "0");
-  assert.equal(await overlayPainted(), false, "residents underneath closed roofs leave no avatars on the street");
+  assert.equal(await pane.locator(".live-world-layer").count(), 0, "residents underneath closed roofs leave no avatars on the street");
   await capture("metropolis-closed-apartment");
 
   await place.selectOption(home);
@@ -63,7 +58,7 @@ test("a Canal Metropolis resident is visible in the apartment, on the commute an
     const world = document.querySelector('[data-pane="world"] .orbit-pane');
     return world?.dataset.liveAgents === "1" && world.querySelector(".live-world-status")?.textContent.includes("1 agent travelling");
   });
-  assert.equal(await overlayPainted(), false, "the commuter belongs to the depth-tested street scene");
+  assert.equal(await pane.locator(".live-world-layer").count(), 0, "the commuter belongs to the depth-tested street scene");
   assert.ok(Number(await pane.getAttribute("data-live-vehicles")) > 0, "traffic joins the live street");
   await capture("metropolis-commute");
   await page.waitForFunction(() => {

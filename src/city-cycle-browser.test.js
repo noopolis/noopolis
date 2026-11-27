@@ -43,11 +43,11 @@ test("the offline editor keeps its empty bus on the street across dusk, pause an
   assert.match(await sky.textContent(), /Night · (Rain|Drizzle)/);
   assert.equal(await bus.getAttribute("data-bus"), id);
   const held = await pane.getAttribute("data-live-tick");
-  const picture = () => page.locator(".live-world-layer").evaluate(canvas => canvas.toDataURL());
+  const picture = () => page.locator("#orbit").screenshot();
   const rainy = await picture();
   await page.waitForTimeout(800);
   assert.equal(await pane.getAttribute("data-live-tick"), held);
-  assert.equal(await picture(), rainy);
+  assert.deepEqual(await picture(), rainy);
   await page.getByRole("button", { name: "Restart" }).click();
   await page.waitForSelector('.orbit-pane[data-live-tick="0"][data-day-phase="dusk"][data-live-buses="1"]');
   assert.equal(await sky.textContent(), initial);

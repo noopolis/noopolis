@@ -1,11 +1,9 @@
 import { agentPose, liveSummary, normalizeLiveFrame } from "./live-frame.js";
-import { paintWeather } from "./live-weather.js";
 import { neutralFace } from "./robot-avatars.js";
 import { robotEnamel, robotHardware } from "./robot-design.js";
 import { cityLighting, neutralLight } from "./city-lighting.js";
 
-// One overlay for every world engine. It shares the mounted camera and holds no clock:
-// each picture comes from the latest frame and the camera of the current draw.
+// Building and graph views use these sprites for agents travelling between seats.
 function paintAvatar(ctx, sprite) {
   const { x, y, size: s, id } = sprite;
   const enamel = robotEnamel(robotHardware(id));
@@ -67,8 +65,8 @@ export function liveLayer(canvas, project) {
   const names = new Map(project.people.map((p) => [p.id, p.name]));
   const stage = pane.closest(".map-stage");
   let lighting = neutralLight;
-  function updateLighting(daylight) {
-    const next = cityLighting(daylight);
+  function updateLighting(daylight, weather) {
+    const next = cityLighting(daylight, weather);
     if (lighting !== next && stage) {
       for (const tone of ["center", "edge"]) {
         const key = "--world-sky-" + tone;
@@ -97,12 +95,8 @@ export function liveLayer(canvas, project) {
   function set(next) {
     frame = normalizeLiveFrame(next);
     if (!frame) return clear();
-    updateLighting(frame.daylight);
-    if (!surface) {
-      surface = document.createElement("canvas");
-      surface.className = "live-world-layer";
-      surface.setAttribute("aria-hidden", "true");
-      canvas.after(surface);
+    updateLighting(frame.daylight, frame.weather);
+    if (!status) {
       status = document.createElement("p");
       status.className = "live-world-status";
       status.setAttribute("role", "status");
@@ -120,9 +114,25 @@ export function liveLayer(canvas, project) {
     if (!frame) return [];
     return frame.agents.map((agent) => agentPose(agent, locate));
   }
-  // view: { w, h, project, ground, masks, outdoor, size }. sprites: [{ pose, at, alpha, trail }].
   function paint(view, sprites) {
-    if (!frame || !surface) return;
+    if (!frame) return;
+    if (!sprites.length) {
+      if (hasInk) {
+        const ctx = surface.getContext("2d");
+        ctx.resetTransform();
+        ctx.clearRect(0, 0, surface.width, surface.height);
+      }
+      hasInk = false;
+      const count = String(view.worldAgents ?? 0);
+      if (pane.dataset.liveAgents !== count) pane.dataset.liveAgents = count;
+      return;
+    }
+    if (!surface) {
+      surface = document.createElement("canvas");
+      surface.className = "live-world-layer";
+      surface.setAttribute("aria-hidden", "true");
+      canvas.after(surface);
+    }
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     const width = Math.round(view.w * ratio),
       height = Math.round(view.h * ratio);
@@ -130,17 +140,11 @@ export function liveLayer(canvas, project) {
       surface.width = width;
       surface.height = height;
     }
-    const count = String(view.worldAgents ?? 0);
-    if (!frame.weather && !sprites.length && !hasInk) {
-      if (pane.dataset.liveAgents !== count) pane.dataset.liveAgents = count;
-      return;
-    }
     const ctx = surface.getContext("2d");
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, view.w, view.h);
-    if (frame.weather) paintWeather(ctx, { ...view, daylight: frame.daylight }, frame.weather, frame.renderTick);
     const drawn = [],
-      place = view.place || view.project;
+      place = view.project;
     for (const sprite of sprites) {
       if (sprite.alpha <= 0.02) continue;
       const p = place(sprite.at);
@@ -158,7 +162,7 @@ export function liveLayer(canvas, project) {
       if (labelled && sprite.size >= 20) sprite.name = names.get(sprite.id);
       paintAvatar(ctx, sprite);
     }
-    hasInk = !!frame.weather || drawn.length > 0;
+    hasInk = drawn.length > 0;
     const visible = String((view.worldAgents || 0) + drawn.length);
     if (pane.dataset.liveAgents !== visible) pane.dataset.liveAgents = visible;
   }

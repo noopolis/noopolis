@@ -8,7 +8,6 @@ import { visibleSpans } from "./city-mesh.js";
 import { cityCamera, placeAt } from "./city-painter.js";
 import { buildingLocator, graphLocator, streetLocator } from "./live-anchors.js";
 import { agentPose, liveSummary, normalizeLiveFrame, routePoint, routeWaypoint } from "./live-frame.js";
-import { paintWeather, screenHull, weatherPlan } from "./live-weather.js";
 import { presets } from "./presets.js";
 import { projectFromTemplate } from "./projects.js";
 import { romanEmpire } from "./roman-empire-preset.js";
@@ -193,74 +192,4 @@ test("graph keys fall back to the nearest visible group and keep a member at its
   assert.ok(!visiting.seated && Math.hypot(visiting.at[0] - 300, visiting.at[2] - 90) < 60);
   assert.deepEqual(locate("inner/1", "a"), locate("inner", "a"));
   assert.equal(locate("inner", "a").seated, true, "a hidden subgroup is shown at its visible parent");
-});
-
-const view = (yaw = -0.65) => {
-  const camera = cityCamera([-40, 40, -30, 30], 5, { yaw, tilt: 0.64, zoom: 1, orbitPan: { x: 0, y: 0 } }, 900, 600);
-  return { w: 900, h: 600, project: camera.project, ground: 0 };
-};
-const sky = (values) => ({ cloud: 0, rain: 0, wet: 0, sun: 0, wind: 0, direction: 0, ...values });
-
-test("weather follows its inputs and repeats for the same tick", () => {
-  const calm = weatherPlan(sky({}), view(), 3);
-  assert.deepEqual([calm.streaks.length, calm.clouds.length, calm.puddles.length, calm.veil, calm.light], [0, 0, 0, 0, 0]);
-  const drizzle = weatherPlan(sky({ rain: 0.2 }), view(), 3), storm = weatherPlan(sky({ rain: 1, cloud: 1, wet: 1 }), view(), 3);
-  assert.ok(drizzle.streaks.length > 10 && storm.streaks.length > drizzle.streaks.length * 3);
-  assert.ok(storm.streak.dy > drizzle.streak.dy);
-  assert.equal(Math.abs(drizzle.streak.dx), 0, "still air lets rain fall straight down");
-  assert.ok(storm.veil > 0.3 && storm.clouds.length > 0);
-  assert.ok(weatherPlan(sky({ cloud: 1 }), view(), 3).clouds.length > weatherPlan(sky({ cloud: 0.25 }), view(), 3).clouds.length);
-  const damp = weatherPlan(sky({ wet: 0.3 }), view(), 3).puddles, soaked = storm.puddles;
-  assert.ok(damp.length > 0 && soaked.length > damp.length * 2);
-  assert.ok(damp.every((p) => p.ripple === 0) && soaked.some((p) => p.ripple > 0));
-  assert.ok(weatherPlan(sky({ sun: 1 }), view(), 3).light > 4 * weatherPlan(sky({ sun: 1, cloud: 1 }), view(), 3).light);
-  assert.deepEqual(weatherPlan(sky({ rain: 0.6, wet: 0.5, cloud: 0.5, wind: 0.5 }), view(), 7),
-    weatherPlan(sky({ rain: 0.6, wet: 0.5, cloud: 0.5, wind: 0.5 }), view(), 7));
-  assert.notDeepEqual(weatherPlan(sky({ rain: 0.6 }), view(), 7).streaks, weatherPlan(sky({ rain: 0.6 }), view(), 8).streaks);
-});
-
-test("rain leans with the wind in scene coordinates, whatever the camera heading", () => {
-  const dry = sky({ wind: 0.9, direction: 90 });
-  const windOnly = weatherPlan(dry, view(), 1);
-  assert.equal(windOnly.streaks.length, 0);
-  assert.ok(windOnly.leaves.length > 0);
-  assert.notDeepEqual(windOnly.leaves, weatherPlan(dry, view(), 2).leaves);
-  const east = weatherPlan(sky({ rain: 0.8, wind: 1, direction: 90 }), view(0), 1);
-  const west = weatherPlan(sky({ rain: 0.8, wind: 1, direction: 270 }), view(0), 1);
-  const light = weatherPlan(sky({ rain: 0.8, wind: 0.3, direction: 90 }), view(0), 1);
-  assert.ok(east.streak.dx > 5 && Math.abs(east.streak.dx + west.streak.dx) < 1e-9);
-  assert.ok(light.streak.dx > 0 && light.streak.dx < east.streak.dx / 2);
-  const turned = weatherPlan(sky({ rain: 0.8, wind: 1, direction: 90 }), view(Math.PI), 1);
-  assert.ok(turned.streak.dx < -5, "an eastward wind points left once the camera faces south");
-  const eastOnScreen = view(0).project([1, 0, 0]).x - view(0).project([0, 0, 0]).x;
-  assert.ok(eastOnScreen > 0 && east.lean.x > 0.99);
-});
-
-function recorder() {
-  const calls = [];
-  const gradient = { addColorStop() {} };
-  return new Proxy({ calls }, {
-    get(target, key) {
-      if (key in target) return target[key];
-      if (key === "createRadialGradient") return () => gradient;
-      return (...args) => calls.push([key, ...args, target.globalCompositeOperation || "source-over"]);
-    },
-    set(target, key, value) { target[key] = value; return true; },
-  });
-}
-
-test("the weather stays outside an opened interior and disappears at deep interior zoom", () => {
-  const hull = screenHull([{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 4 }, { x: 0, y: 4 }, { x: 2, y: 2 }]);
-  assert.equal(hull.length, 4);
-  const room = [[-3, 0, -3], [3, 0, -3], [3, 0, 3], [-3, 0, 3], [-3, 2, -3], [3, 2, 3]];
-  const ctx = recorder();
-  const plan = paintWeather(ctx, { ...view(), masks: [{ points: room, alpha: 0.8 }] }, sky({ rain: 1, cloud: 1, wet: 1, sun: 0.4 }), 2);
-  assert.ok(plan.streaks.length);
-  const cut = ctx.calls.filter((call) => call.at(-1) === "destination-out").map((call) => call[0]);
-  assert.deepEqual(cut.filter((name) => name === "fill"), ["fill"]);
-  assert.ok(ctx.calls.findLast((call) => call[0] === "stroke").at(-1) === "source-over");
-  assert.ok(ctx.calls.findIndex((call) => call.at(-1) === "destination-out") > ctx.calls.findLastIndex((call) => call[0] === "stroke"));
-  const indoors = recorder();
-  assert.equal(paintWeather(indoors, { ...view(), outdoor: 0 }, sky({ rain: 1 }), 2), null);
-  assert.equal(indoors.calls.length, 0);
 });

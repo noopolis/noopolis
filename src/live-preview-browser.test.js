@@ -31,7 +31,7 @@ test("offline World plays, records, edits and loops the same project that it dow
   assert.equal(await pane.getAttribute("data-live"), "weather");
   await button("Pause live simulation").click();
   const held = await dock.getAttribute("data-live-tick");
-  const picture = () => page.locator(".live-world-layer").evaluate(canvas => canvas.toDataURL());
+  const picture = () => page.locator("#orbit").screenshot();
   await page.waitForTimeout(725);
   assert.equal(await dock.getAttribute("data-live-tick"), held);
   await button("Show session activity").click();
@@ -94,7 +94,7 @@ test("offline World plays, records, edits and loops the same project that it dow
   const editedRows = edited.toString().trim().split("\n").map(s => JSON.parse(s));
   assert.deepEqual(editedRows[13].sample.occupancy.press, ["kit"]);
   assert.ok(editedRows.every(r => r.sample.variables.printed === 0 && r.sample.variables.weather_rain === 0));
-  assert.notEqual(await picture(), storm);
+  assert.notDeepEqual(await picture(), storm);
   await button("Edit live session").click();
   await page.getByLabel("Session ticks").fill("4");
   await button("Apply and restart").click();
