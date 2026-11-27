@@ -13,11 +13,12 @@ import { canalMetropolis } from "./canal-ward.js";
 import { metropolisScene } from "./street-models.js";
 import { cityCamera } from "./city-painter.js";
 
-const p = canalMetropolis(1), city = metropolisScene(p), ui = initialView(p);
+const p = canalMetropolis(2), city = metropolisScene(p), ui = initialView(p);
 const physical = city.streetPaths.roads;
 const [north, south, west] = physical;
 const paths = city.streetPaths.walkways.filter(s => s.surface === "sidewalk").slice(0, 2);
-const sections = [north, south, ...paths];
+const entrance = city.streetPaths.walkways.find(s => s.label === "Lockside apartments · entrance");
+const sections = [north, south, ...paths, entrance];
 const panel = document.querySelector(".map-panel");
 panel.innerHTML = editorPane(p, ui, "world", null);
 const canvas = panel.querySelector("#orbit"), space = canvas.parentElement;
@@ -110,7 +111,7 @@ test("direct street tools preview and toggle the physical road or walkway under 
     const status = page.getByRole("status", { name: "Street edit status" });
     const ack = (ids, nextPass = false) => page.evaluate(([a,b]) => window.pilot.observe(a,b), [ids,nextPass]);
     const intents = () => page.evaluate(() => window.pilot.events);
-    const [north,south,pathA,pathB] = await page.evaluate(() => window.pilot.sections);
+    const [north,south,pathA,pathB,entrance] = await page.evaluate(() => window.pilot.sections);
     const at = id => page.evaluate(value => window.pilot.at(value), id);
     const colors = id => page.evaluate(value => window.pilot.colors(value), id);
     const click = async p => { if (mobile) await page.touchscreen.tap(p.x,p.y); else await page.mouse.click(p.x,p.y); };
@@ -199,6 +200,17 @@ test("direct street tools preview and toggle the physical road or walkway under 
     assert.equal(await pane.getAttribute("data-live-tick"), "12");
     await activate(road);
     assert.deepEqual(await page.evaluate(() => window.pilot.difference()), [0,0]);
+    await activate(walk);
+    const beforeEntrance = (await intents()).length;
+    await click(await at(entrance.id));
+    assert.equal((await intents()).length, beforeEntrance, "The plan cannot select an entrance through its awning");
+    await button("Street plan").click();
+    await hover(entrance); await click(await at(entrance.id)); await ack([entrance.id]);
+    assert.deepEqual((await intents()).at(-1), { id: entrance.id, closed: true, fromCanvas: true });
+    assert.ok((await status.textContent()).includes("Lockside apartments · entrance is closed."));
+    await click(await at(entrance.id)); await ack([]);
+    assert.deepEqual((await intents()).at(-1), { id: entrance.id, closed: false, fromCanvas: true });
+    await activate(walk); await button("Street plan").click();
     if (!mobile) {
       await button("Street plan").click(); await activate(road); await hover(south);
       const position = await at(south.id), count = (await intents()).length;
