@@ -255,6 +255,9 @@ export function dropNode(s, node) {
   if (node.id === s.rootGroupId) throw new Error("The project root must stay on its canvas.");
   const type = kind(s, node);
   if (type === "team") {
+    for (const place of s.outdoorPlaces || []) {
+      if (place.district === node.id) place.district = node.parentId || s.id;
+    }
     for (const t of s.teams) {
       if (t.cityDistrict === node.id) delete t.cityDistrict;
       if (t.parentId !== node.id) continue;

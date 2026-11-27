@@ -57,11 +57,18 @@ export function availableProjectName(data, base) {
   return name;
 }
 
+export function copyProject(project, name) {
+  const copy = structuredClone(project);
+  Object.assign(copy, { id: uid(name), name });
+  for (const spot of copy.outdoorPlaces || []) if (spot.district === project.id) spot.district = copy.id;
+  return copy;
+}
+
 export function projectFromTemplate(template, name = template.name) {
   const type = templateType(template);
   if (type === "society") {
-    const s = structuredClone(template.societyPreset);
-    Object.assign(s, { id: uid(name), name, projectType: type });
+    const s = copyProject(template.societyPreset, name);
+    s.projectType = type;
     validateSociety(s);
     return s;
   }

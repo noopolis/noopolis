@@ -150,9 +150,10 @@ export function buildStreetPaths(city, metro, roman = false) {
         const footZ = metro ? z + side * (d / 2 - curb) : z + side * 1.08;
         const street = metro ? (side < 0 ? northRoad(z) : southRoad(z)) : z;
         const ride = transfer(xx, footZ, street, metro ? -side : side);
-        const walk = point(xx, footZ);
+        const walk = point(xx, footZ, .321);
         stops.bus.push({ id: "bus/" + col + "/" + row + "/" + side, walk, ride });
-        if (tile.district && !ports.has(tile.district)) ports.set(tile.district, { walk, drive: ride });
+        const district = metro ? tile.district : tile.district?.id;
+        if (district && !ports.has(district)) ports.set(district, { walk, drive: ride });
       }
     if (row === 0 && !roman)
       for (const delta of [-0.26, 0.26]) {

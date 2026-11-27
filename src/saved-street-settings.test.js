@@ -4,10 +4,11 @@ import { parse, stringify } from "yaml";
 import { canAddCanalRoutines } from "./canal-routines.js";
 import { canalWard } from "./canal-ward.js";
 import { sessionInput } from "./live-input.js";
-import { emptyWorkspace, STORAGE } from "./model.js";
+import { dropNode, emptyWorkspace, STORAGE, validateSociety } from "./model.js";
 import { simulationSource } from "./project-config.js";
 import { adoptSavedCanalRoutines, streetTrafficSetting } from "./saved-street-settings.js";
 import { projectFiles } from "./spawnfile.js";
+import { projectFromTemplate } from "./projects.js";
 
 const legacyCity = () => ({ ...canalWard(2), id: "my-saved-city", sceneRenderer: "metropolis" });
 const inputFor = project => sessionInput(projectFiles(project));
@@ -61,6 +62,24 @@ test("street traffic respects the city skin, the session switch and an authored 
   assert.equal(streetTrafficSetting(project, world, compiled), "source");
   assert.deepEqual(parse(compiled.world).variables.street_traffic_distance, world.variables.street_traffic_distance);
   assert.equal(parse(compiled.world).generators?.street_traffic_odometer, undefined);
+  delete world.variables.street_traffic_distance;
+  world.generators = { street_traffic_odometer: { kind: "deterministic", variable: "custom_distance", delta_eq: "1" } };
+  world.variables.custom_distance = { scope: "global", initial: 0, range: "0..10000" };
+  project.worldFiles.Simfile = stringify(world);
+  delete project.liveSession.streetTraffic;
+  assert.equal(parse(inputFor(project).world).variables.street_traffic_distance, undefined);
+});
+
+test("an edited district keeps its park and its trips when the city is saved as a preset", () => {
+  const project = legacyCity();
+  adoptSavedCanalRoutines(project, parse(simulationSource(project)));
+  const park = project.outdoorPlaces[0];
+  dropNode(project, project.teams.find(t => t.id === park.district));
+  validateSociety(project);
+  assert.equal(park.district, project.id);
+  const copy = projectFromTemplate({ societyPreset: project, name: "Cloned town" });
+  assert.equal(copy.outdoorPlaces[0].district, copy.id);
+  assert.ok(inputFor(copy).places[park.id]);
 });
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;

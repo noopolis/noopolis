@@ -6,9 +6,12 @@ export function installStreetService(project, world, authored) {
     !authored && project.sceneRenderer === "metropolis" && project.cityArchitecture !== "roman"
   );
   if (!enabled) return false;
+  if (world.generators?.street_traffic_odometer) {
+    if (project.liveSession?.streetTraffic === true) throw Error("The street traffic generator name is already in use.");
+    return false;
+  }
   world.variables ??= {};
   world.generators ??= {};
-  if (world.generators.street_traffic_odometer) throw Error("The street traffic generator name is already in use.");
   world.variables.street_traffic_distance = { scope: "global", initial: 0, range: "0..1000000000" };
   world.generators.street_traffic_odometer = { kind: "deterministic", variable: "street_traffic_distance", delta_eq: "6" };
   return true;

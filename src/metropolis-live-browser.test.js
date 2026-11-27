@@ -77,3 +77,47 @@ test("a Canal Metropolis resident is visible in the apartment, on the commute an
   assert.equal(await seat(worker).isVisible(), false);
   assert.deepEqual(errors, []);
 });
+
+test("the city preset opens from Welcome, shows walkable paths and sleeps when hidden", {
+  skip: !driver, timeout: 30000,
+}, async t => {
+  const { chromium } = await import(driver);
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 }, offline: true });
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.goto(new URL("../dist/offline.html", import.meta.url).href);
+  await page.getByRole("button", { name: "Use a preset", exact: true }).click();
+  await page.getByRole("button", { name: /Canal Metropolis/ }).click();
+  const city = page.locator('.orbit-pane[data-skin="metropolis"]');
+  const dock = page.locator(".live-dock");
+  await page.waitForFunction(() => document.querySelector(".live-dock")?.dataset.liveTick === "0");
+  assert.match(await city.locator(".live-world-status").textContent(), /200 agents in place/);
+  const walkways = city.getByRole("button", { name: "Walkways" });
+  const screenshot = () => city.locator("#orbit").screenshot();
+  const before = await screenshot();
+  await walkways.click();
+  assert.equal(await walkways.getAttribute("aria-pressed"), "true");
+  assert.notDeepEqual(await screenshot(), before);
+  const directory = process.env.NOOPOLIS_LIVE_ARTIFACTS;
+  if (directory) { await mkdir(directory, { recursive: true }); await page.screenshot({ path: path.join(directory, "canal-walkways.png") }); }
+  await city.getByLabel("Find a place").selectOption("lockside-park");
+  await city.getByLabel("Lockside Park paths and benches").waitFor();
+  assert.equal(await city.getByRole("button", { name: "Street plan", exact: true }).count(), 1);
+  await page.getByRole("button", { name: "Play live simulation" }).click();
+  await page.waitForFunction(() => Number(document.querySelector(".live-dock")?.dataset.liveTick) >= 1);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const held = await dock.getAttribute("data-live-tick");
+  await page.waitForTimeout(850);
+  assert.equal(await dock.getAttribute("data-live-tick"), held);
+  await page.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForFunction(n => Number(document.querySelector(".live-dock")?.dataset.liveTick) > Number(n), held);
+  assert.deepEqual(errors, []);
+});

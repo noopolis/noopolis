@@ -187,6 +187,7 @@ test("a supplied Simfile controls transport and background traffic even without 
   const start = { ...ticks[0].frame, weather: undefined }, next = { ...ticks[1].frame, weather: undefined };
   assert.ok(next.trafficDistance > start.trafficDistance);
   assert.equal(frameTransition(start, next)(0.5).trafficDistance, (start.trafficDistance + next.trafficDistance) / 2);
+  assert.equal(frameTransition(start, { ...next, trafficDistance: start.trafficDistance }), null, "a held street odometer sleeps between ticks");
 });
 
 test("an edited school run cannot take a child home without the adult at school", () => {

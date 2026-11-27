@@ -11,7 +11,7 @@ export function frameTransition(before, after) {
       return { ...old, end: agent.progress };
     return null;
   });
-  const traffic = Number.isFinite(before.trafficDistance) && Number.isFinite(after.trafficDistance);
+  const traffic = Number.isFinite(before.trafficDistance) && Number.isFinite(after.trafficDistance) && before.trafficDistance !== after.trafficDistance;
   if (!after.weather && !traffic && tracks.every(track => !track)) return null;
   return amount => {
     if (amount >= 1) return after;

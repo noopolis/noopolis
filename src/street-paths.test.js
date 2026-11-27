@@ -5,6 +5,8 @@ import { romanEmpire } from "./roman-empire-preset.js";
 import { romanEmpireScene } from "./roman-empire-scene.js";
 import { metropolisScene, neighborhoodScene } from "./street-models.js";
 import { createStreetRouter } from "./street-paths.js";
+import { streetLocator } from "./live-anchors.js";
+import { streetNavigation } from "./street-world-navigation.js";
 
 const samePoint = (a, b, epsilon = 0.0001) => a.every((n, i) => Math.abs(n - b[i]) < epsilon);
 const interpolate = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
@@ -112,6 +114,18 @@ test("the park gate and bench share a walkable path", () => {
     assert.ok(samePoint(p.legs.at(-1).from, park.entrance));
     for (const rest of park.rest)
       assert.ok(route.walkways.some((e) => samePoint(e.from, rest) || samePoint(e.to, rest)));
+  }
+});
+
+test("a district visit begins and ends on the same public sidewalk in both city skins", () => {
+  const project = canalMetropolis(3);
+  for (const make of [metropolisScene, neighborhoodScene]) {
+    const city = make(project), router = createStreetRouter(city);
+    const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
+    const here = locate("lockside", project.people[0].id);
+    const way = router("lockside-works", here.siteId, "Walk");
+    assert.ok(samePoint(way.at(1).at, here.at));
+    assert.ok(city.streetPaths.stops.bus.some(stop => samePoint(stop.walk, here.at)));
   }
 });
 
