@@ -1,3 +1,4 @@
+import { mountEntranceName } from "./city-signs.js";
 import { cityMesh } from "./city-mesh.js";
 import { floorFacing, floorWalls, moveWalls, staircase } from "./floor-architecture.js";
 import { chair, furnishWorkstation, furnishRobot, plant } from "./city-interiors.js";
@@ -250,6 +251,7 @@ export function buildingMesh(b, floor, yaw, plan = false) {
   const mesh = cityMesh();
   mesh.tag(b.root.id);
   site(mesh, b);
+  mountEntranceName(mesh, b);
   let coverFirst = 0,
     coverFace = 0;
   for (let i = 0; i < floor; i++) {
