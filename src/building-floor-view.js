@@ -51,8 +51,8 @@ export function buildingFloorView(canvas, building) {
   }
   return {
     prepare,
-    draw(camera, ratio, section) {
-      painter.draw(camera, ratio, { replaceAll: true, layers: section.layers });
+    draw(camera, ratio, section, hidden) {
+      painter.draw(camera, ratio, { replaceAll: true, layers: section.layers, hidden });
       outlines(camera, section.walls);
     },
     dispose() {

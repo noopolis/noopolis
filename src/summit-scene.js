@@ -62,7 +62,7 @@ export function summitScene(b, yaw, plan, narrow) {
     if (index > 0) Object.assign(part, upperFloor(part.mesh, b, index, yaw, plan));
     const first = mesh.vertices.length / 6,
       faceStart = mesh.faces.length;
-    for (const f of part.mesh.faces) mesh.surface(f.points.map(move), f.paint, f.owner);
+    for (const f of part.mesh.faces) mesh.surface(f.points.map(move), f.paint, f.owner, f.figure);
     levels.push({
       layer: { mesh, first, faceStart, end: mesh.vertices.length / 6, faceEnd: mesh.faces.length },
       walls: moveWalls(part.walls, move),

@@ -81,7 +81,7 @@ export function buildingLabels(layer, s, u, b, scene, focus) {
     .join("");
   nodes.forEach((n, i) => (n.el = layer.children[i]));
   drawRobotAvatars(layer);
-  return (cam) => {
+  return (cam, away) => {
     const accepted = [];
     const smallRooms = scene.decks?.length && cam.w < 600 && cam.scale * b.rw < 100;
     const items = nodes.map((n) => ({
@@ -121,6 +121,8 @@ export function buildingLabels(layer, s, u, b, scene, focus) {
       )
         continue;
       if (n.x < 3 || n.x > cam.w - 3 || n.y < 3 || n.y > cam.h - 3) continue;
+      // A live agent away from this desk is drawn where it is now.
+      if (n.person && away?.has(n.id)) continue;
       if (
         n.person &&
         !(

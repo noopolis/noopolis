@@ -1,3 +1,4 @@
+import { visibleSpans } from "./city-mesh.js";
 import { cityHome, isometric } from "./orbit-camera.js";
 
 const vertexSource = `attribute vec3 point;
@@ -144,8 +145,10 @@ function fallback(canvas, mesh) {
     for (const layer of overlay?.layers || []) {
       if (layer.alpha <= 0) continue;
       const backdrop = layer.alpha < 1 ? image.data.slice() : null;
-      for (let i = layer.faceStart ?? 0; i < (layer.faceEnd ?? layer.mesh.faces.length); i++)
-        paintFace(layer.mesh.faces[i], layer.alpha, backdrop);
+      for (let i = layer.faceStart ?? 0; i < (layer.faceEnd ?? layer.mesh.faces.length); i++) {
+        const face = layer.mesh.faces[i];
+        if (!face.figure || !overlay.hidden?.has(face.figure)) paintFace(face, layer.alpha, backdrop);
+      }
     }
     ctx.putImageData(image, 0, 0);
   }
@@ -196,8 +199,13 @@ export function cityPainter(canvas, mesh) {
   gl.uniform1f(uniforms.opacity, 1);
   gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.clearColor(0, 0, 0, 0);
+  let hidden = null;
   function drawSection({ mesh: part, alpha, first = 0, end = part.vertices.length / 6 }, index) {
     if (alpha <= 0 || end <= first) return;
+    const spans = hidden?.size && part.figures?.size ? visibleSpans(part.figures, hidden, first, end) : [[first, end]];
+    const drawSpans = () => {
+      for (const [from, to] of spans) gl.drawArrays(gl.TRIANGLES, from, to - from);
+    };
     if (part === mesh) bind(array);
     else {
       const slot = (sections[index] ||= { buffer: gl.createBuffer() });
@@ -207,19 +215,18 @@ export function cityPainter(canvas, mesh) {
         slot.mesh = part;
       }
     }
-    const count = end - first;
     if (alpha === 1) {
-      gl.drawArrays(gl.TRIANGLES, first, count);
+      drawSpans();
       return;
     }
     // Blend the nearest cover surface once, even where its trim overlaps a wall.
     gl.colorMask(false, false, false, false);
-    gl.drawArrays(gl.TRIANGLES, first, count);
+    drawSpans();
     gl.colorMask(true, true, true, true);
     gl.depthFunc(gl.EQUAL);
     gl.enable(gl.BLEND);
     gl.uniform1f(uniforms.opacity, alpha);
-    gl.drawArrays(gl.TRIANGLES, first, count);
+    drawSpans();
     gl.uniform1f(uniforms.opacity, 1);
     gl.disable(gl.BLEND);
     gl.depthFunc(gl.LEQUAL);
@@ -247,6 +254,7 @@ export function cityPainter(canvas, mesh) {
           gl.drawArrays(gl.TRIANGLES, 0, overlay.first);
           gl.drawArrays(gl.TRIANGLES, overlay.end, count - overlay.end);
         }
+        hidden = overlay.hidden;
         overlay.layers.forEach(drawSection);
       }
     },
@@ -279,6 +287,7 @@ export function placeAt(mesh, cam, x, y, overlay) {
       )
         continue;
       for (const face of item.faces) {
+        if (face.figure && overlay?.hidden?.has(face.figure)) continue;
         const pts = face.points.map(cam.project),
           a = pts[0];
         for (let i = 1; i + 1 < pts.length; i++) {

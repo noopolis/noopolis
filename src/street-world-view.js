@@ -12,6 +12,7 @@ import { cityDescription } from "./city-scope.js";
 import { cityTour } from "./city-tour.js";
 import { streetNavigation, streetWorldLabels } from "./street-world-navigation.js";
 import { roomLocator } from "./street-rooms.js";
+import { streetLive } from "./live-scenes.js";
 import { cityHome, romanEmpireHome } from "./orbit-camera.js";
 import { bindOrbitInput } from "./orbit-input.js";
 import { drawIcons, esc, icon } from "./visuals.js";
@@ -53,6 +54,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
   const abort = new AbortController(), { signal } = abort;
   const showRooms = roomLocator(toolbar, ui, go, signal);
   const painter = cityPainter(canvas, mesh), flight = cameraFlight(signal);
+  const live = streetLive(canvas, city, project, resolve);
   const floors = cityFloorView(space, ui, mesh, draw, signal, visitUnit);
   let camera, worldFit, overlay, target, site, district, room, tour, tourEvents, reframing = false;
   signal.addEventListener("abort", () => tourEvents?.abort(), { once: true });
@@ -186,8 +188,11 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     const inside = overlay?.amount > .72 ? overlay.inside : null;
     pane.dataset.cutaway = overlay?.id || "";
     pane.dataset.cutDepth = String(overlay?.amount || 0);
+    const away = live.away(overlay);
+    if (overlay) overlay.hidden = away;
     painter.draw(camera, ratio, overlay);
-    const occupied = positionLabels(camera, inside, district);
+    live.paint(camera, overlay);
+    const occupied = positionLabels(camera, inside, district, away);
     floors.landings(camera, [overlay?.stairs], occupied);
     badge.textContent = Math.round(camera.scale / worldFit * 100) + "%";
     tour?.ready();
@@ -379,9 +384,11 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
       const destination = destinations.find(p => p.id === id);
       return !!destination && go(id, ui.selected);
     },
+    setLiveFrame(frame) { live.set(frame); draw(); },
     dispose() {
       abort.abort();
       cancelAnimationFrame(hoverFrame);
+      live.dispose();
       painter.dispose();
     },
   };

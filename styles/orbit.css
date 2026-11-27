@@ -16,6 +16,9 @@
 .orbit-space #orbit { background: transparent; pointer-events: none; }
 .orbit-space[data-mode="pan"], .orbit-space[data-mode="pan"] .orbit-hit { cursor: move; }
 .orbit-space.dragging, .orbit-space.dragging * { cursor: grabbing; }
+.live-world-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.live-world-status { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.orbit-hit.live-away { opacity: .4; }
 .orbit-nodes { position: absolute; inset: 0; pointer-events: none; }
 .orbit-hit {
   position: absolute;

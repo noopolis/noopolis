@@ -13,14 +13,27 @@ function pigment(hex, light) {
 export function cityMesh() {
   const faces = [],
     vertices = [],
-    owners = new Map();
-  let owner = null;
+    owners = new Map(),
+    figures = new Map();
+  let owner = null,
+    body = null;
   function face(points, color, light = 1) {
-    surface(points, pigment(color, light), owner);
+    surface(points, pigment(color, light), owner, body);
   }
-  function surface(points, paint, id) {
+  // A figure is the standing or seated body of one agent. Its triangles can be left out of a draw.
+  function surface(points, paint, id, figure) {
     const polygon = { points, paint, owner: id };
     faces.push(polygon);
+    if (figure) {
+      polygon.figure = figure;
+      const start = vertices.length / 6,
+        spans = figures.get(figure) || [],
+        last = spans.at(-1);
+      const end = start + (points.length - 2) * 3;
+      if (last?.[1] === start) last[1] = end;
+      else spans.push([start, end]);
+      figures.set(figure, spans);
+    }
     if (id) {
       if (!owners.has(id))
         owners.set(id, {
@@ -142,6 +155,7 @@ export function cityMesh() {
     faces,
     vertices,
     owners,
+    figures,
     face,
     surface,
     ground,
@@ -152,5 +166,24 @@ export function cityMesh() {
     tag(id) {
       owner = id;
     },
+    figure(id) {
+      body = id || null;
+    },
   };
+}
+
+// Vertex ranges of a mesh section that remain after the hidden figures are removed.
+export function visibleSpans(figures, hidden, first, end) {
+  const cuts = [];
+  for (const id of hidden || []) for (const span of figures?.get(id) || []) cuts.push(span);
+  cuts.sort((a, b) => a[0] - b[0]);
+  const spans = [];
+  let at = first;
+  for (const [from, to] of cuts) {
+    if (to <= at || from >= end) continue;
+    if (from > at) spans.push([at, from]);
+    at = Math.max(at, to);
+  }
+  if (at < end) spans.push([at, end]);
+  return spans;
 }
