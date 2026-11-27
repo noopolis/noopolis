@@ -5,6 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { deepStrictEqual } from "node:assert";
 import { createSession, sessionInput, recordedTick } from "./engine.mjs";
+import { verifyClearance } from "./verify-clearance.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const read = relative => readFile(path.join(root, relative), "utf8");
@@ -39,6 +40,7 @@ async function run(record) {
   for (let tick = 0; tick < input.settings.ticks; tick++) {
     last = session.step();
     if (argv.includes("--verify")) {
+      verifyClearance(last.sample, input.bodySizes);
       const seen = [...Object.values(last.sample.occupancy).flat(), ...last.sample.transit.map(a => a.agent)];
       if (new Set(seen).size !== seen.length) throw Error("An agent occupies two places at tick " + tick);
       for (const check of settings.checks || []) {
