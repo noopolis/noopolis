@@ -1,7 +1,13 @@
 import { parse, stringify } from "yaml";
+import { isDeepStrictEqual } from "node:util";
 import { connection, availableConnections } from "../src/access.js";
 import { daylightState, forecastState } from "../src/city-environment.js";
 import { normalizeForecast } from "../src/weather-package.js";
+import { readPublicTransport } from "../src/public-transport.js";
+import { liveSessionFiles } from "../src/live-design.js";
+import { simulationSource } from "../src/project-config.js";
+
+const importedWorlds = new WeakMap();
 
 // Browser designs may hold symbolic credential references but never materialized credentials.
 function portable(record, key = "") {
@@ -97,8 +103,13 @@ export async function nativeWorldFiles(s, read, unmapped) {
       ...(config.checks && { checks: config.checks }),
       ...(config.parking && { parking: config.parking }),
     };
+    const transport = readPublicTransport({ liveSession: config });
+    if (transport) s.liveSession.publicTransport = transport;
+    const imported = { source: worldFiles.Simfile };
+    importedWorlds.set(s, imported);
     if (config.world === "preview/Simfile") {
-      const preview = parse(await read(config.world));
+      imported.preview = await read(config.world);
+      const preview = parse(imported.preview);
       if (preview?.simfile_version !== "0.1" || !preview.spawnfile?.startsWith("../")) throw Error("Invalid preview world link.");
       preview.spawnfile = "./" + preview.spawnfile.slice(3);
       s.worldFiles = { ...s.worldFiles, Simfile: stringify(preview) };
@@ -118,9 +129,27 @@ export async function nativeWorldFiles(s, read, unmapped) {
     }
   }
 }
+
+// A packaged timetable generated from this exact design remains editable.
+// When someone changes the native source, preserve their timetable instead.
+function transportWorld(design, native) {
+  const original = importedWorlds.get(native);
+  if (!original?.source || readPublicTransport(design) === undefined) return;
+  const source = simulationSource(design);
+  let expected;
+  try { expected = liveSessionFiles(design, { Simfile: source }); }
+  catch { return native.worldFiles; }
+  const same = (left, right) => left === right || (!!left && !!right && isDeepStrictEqual(parse(left), parse(right)));
+  if (original.preview && !same(original.preview, expected["preview/Simfile"])) return native.worldFiles;
+  if (!same(original.source, expected.Simfile || source))
+    return { ...native.worldFiles, Simfile: original.source };
+  return null;
+}
+
 export function mergeCompanion(design, native) {
   if (!native) return;
-  const adoptWorld = native.worldFiles?.Simfile && !design.worldFiles;
+  const managed = transportWorld(design, native);
+  const adoptWorld = managed !== null && native.worldFiles?.Simfile && (!design.worldFiles || managed);
   if (adoptWorld) {
     // A compiled world uses the decision schedule and clock shipped alongside it.
     if (native.liveDecisions?.length) {
@@ -138,7 +167,9 @@ export function mergeCompanion(design, native) {
     design.liveSession.parking = Object.fromEntries([...new Set([...Object.keys(imported), ...Object.keys(local)])]
       .map(id => [id, { ...imported[id], ...local[id] }]));
   }
-  for (const key of ["worldFiles", "follows"]) if (native[key] && !design[key]) design[key] = native[key];
+  if (managed) design.worldFiles = managed;
+  else if (managed === undefined && native.worldFiles && !design.worldFiles) design.worldFiles = native.worldFiles;
+  if (native.follows && !design.follows) design.follows = native.follows;
   const targets = new Map([design, ...design.teams, ...design.people].map((n) => [n.id, n]));
   for (const source of [...native.teams, ...native.people]) {
     const node = targets.get(source.name);

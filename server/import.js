@@ -37,7 +37,7 @@ export async function readSource(root) {
 export async function originalRooms(root, society) {
   let native;
   try {
-    native = await readSpawnfile(root);
+    native = await readSpawnfile(root, society);
   } catch (error) {
     // A valid design can still open when an optional adjacent source is incomplete.
     if (error instanceof BoundaryError) return null;
@@ -56,7 +56,7 @@ export async function originalRooms(root, society) {
   return { rooms, revision: native.revision, society: native.society };
 }
 
-async function readSpawnfile(root) {
+async function readSpawnfile(root, design) {
   const files = new Map(),
     bySource = new Map(),
     used = new Set(),
@@ -110,7 +110,19 @@ async function readSpawnfile(root) {
     return null;
   }
   const rootSource = await manifest(".");
-  if (!rootSource) return { society: null, revision: sha256("empty"), source: "empty", unmapped: [] };
+  if (!rootSource) {
+    if ((!design || (!design.people.length && design.liveSession?.publicTransport !== undefined)) && await read("Simfile")) {
+      const name = path.basename(root);
+      const native = { id: design?.id || id(name), name, description: "", projectType: "society", teams: [], people: [], relations: [] };
+      await nativeWorldFiles(native, read, unmapped);
+      const world = native.worldFiles?.Simfile && parse(native.worldFiles.Simfile);
+      if (world && (design || (!world.spawnfile && !Object.keys(world.presence || {}).length))) {
+        native.name = text(world.name) || name;
+        return { society: validateSociety(native), revision: digest(files), source: "imported", outlets, unmapped: [...unmapped] };
+      }
+    }
+    return { society: null, revision: sha256("empty"), source: "empty", unmapped: [] };
+  }
   const s = {
     id: id((rootSource.doc.name || path.basename(root)) + "-society"),
     name: text(rootSource.doc.name) || path.basename(root),
