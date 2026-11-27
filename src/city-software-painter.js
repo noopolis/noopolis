@@ -1,0 +1,123 @@
+import { trafficPoint, trafficVisible } from "./traffic-render.js";
+
+export function citySoftwarePainter(canvas, mesh) {
+  const ctx = canvas.getContext("2d");
+  let image, depth, basePixels, baseDepth, previous, previousOverlay, previousRatio, painted;
+  function restore(rect) {
+    for (let y = rect.top; y < rect.bottom; y++) {
+      const start = y * canvas.width + rect.left, end = y * canvas.width + rect.right;
+      image.data.set(basePixels.subarray(4 * start, 4 * end), 4 * start);
+      depth.set(baseDepth.subarray(start, end), start);
+    }
+  }
+  function draw(cam, ratio, overlay, traffic) {
+    const w = canvas.width, h = canvas.height;
+    if (!w || !h) return;
+    if (!image || image.width !== w || image.height !== h) {
+      image = ctx.createImageData(w, h);
+      depth = new Float32Array(w * h);
+      basePixels = new Uint8ClampedArray(w * h * 4);
+      baseDepth = new Float32Array(w * h);
+      previous = null;
+    }
+    function paintFace(face, alpha = 1, backdrop, item) {
+      const pts = face.points.map((point) => {
+        const p = cam.project(item ? trafficPoint(point, item) : point);
+        return { x: p.x * ratio, y: p.y * ratio, z: p.depth };
+      });
+      const a = pts[0],
+        rgb = item && face.tint ? item.ink.map(v => Math.round(v * face.tint * 255)) : face.paint.rgb.map(v => Math.round(v * 255));
+      for (let i = 1; i + 1 < pts.length; i++) {
+        const b = pts[i],
+          c = pts[i + 1],
+          det = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
+        if (Math.abs(det) < 0.00001) continue;
+        const l = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x))),
+          r = Math.min(w - 1, Math.ceil(Math.max(a.x, b.x, c.x)));
+        const top = Math.max(0, Math.floor(Math.min(a.y, b.y, c.y))),
+          bottom = Math.min(h - 1, Math.ceil(Math.max(a.y, b.y, c.y)));
+        for (let y = top; y <= bottom; y++)
+          for (let x = l; x <= r; x++) {
+            const u = ((b.y - c.y) * (x + 0.5 - c.x) + (c.x - b.x) * (y + 0.5 - c.y)) / det;
+            const v = ((c.y - a.y) * (x + 0.5 - c.x) + (a.x - c.x) * (y + 0.5 - c.y)) / det;
+            if (u < 0 || v < 0 || u + v > 1) continue;
+            const z = u * a.z + v * b.z + (1 - u - v) * c.z,
+              j = y * w + x;
+            if (z < depth[j]) continue;
+            depth[j] = z;
+            const k = j * 4;
+            if (backdrop) {
+              const behind = ((1 - alpha) * backdrop[k + 3]) / 255,
+                out = alpha + behind;
+              for (let n = 0; n < 3; n++) image.data[k + n] = (rgb[n] * alpha + backdrop[k + n] * behind) / out;
+              image.data[k + 3] = 255 * out;
+            } else {
+              image.data[k] = rgb[0];
+              image.data[k + 1] = rgb[1];
+              image.data[k + 2] = rgb[2];
+              image.data[k + 3] = 255;
+            }
+          }
+      }
+    }
+    const sameStreet = previousRatio === ratio && previous && previous.scale === cam.scale &&
+      previous.ox === cam.ox && previous.oy === cam.oy &&
+      cam.right.every((v, i) => v === previous.right[i]) && cam.down.every((v, i) => v === previous.down[i]) &&
+      previousOverlay?.id === overlay?.id && previousOverlay?.replaceAll === overlay?.replaceAll;
+    const full = !sameStreet || overlay || previousOverlay;
+    if (!sameStreet) {
+      image.data.fill(0);
+      depth.fill(-Infinity);
+      if (!overlay?.replaceAll)
+        for (const face of mesh.faces) if (!overlay || face.owner !== overlay.id) paintFace(face);
+      basePixels.set(image.data);
+      baseDepth.set(depth);
+    } else if (full) {
+      image.data.set(basePixels);
+      depth.set(baseDepth);
+    } else if (painted) restore(painted);
+    const dirty = painted;
+    painted = null;
+    for (const item of traffic || []) {
+      if (!trafficVisible(item, cam)) continue;
+      const at = cam.project(item.at), r = cam.scale * item.mesh.radius * item.scale;
+      const rect = { left: Math.max(0, Math.floor((at.x - r) * ratio) - 1),
+        top: Math.max(0, Math.floor((at.y - r) * ratio) - 1),
+        right: Math.min(w, Math.ceil((at.x + r) * ratio) + 1),
+        bottom: Math.min(h, Math.ceil((at.y + r) * ratio) + 1) };
+      painted = join(painted, rect);
+      for (const face of item.mesh.faces) paintFace(face, 1, null, item);
+    }
+    for (const layer of overlay?.layers || []) {
+      if (layer.alpha <= 0) continue;
+      const backdrop = layer.alpha < 1 ? image.data.slice() : null;
+      const hidden = layer.hidden ?? overlay.hidden;
+      for (let i = layer.faceStart ?? 0; i < (layer.faceEnd ?? layer.mesh.faces.length); i++) {
+        const face = layer.mesh.faces[i];
+        if (!face.figure || !hidden?.has(face.figure)) paintFace(face, layer.alpha, backdrop);
+      }
+    }
+    if (full) ctx.putImageData(image, 0, 0);
+    else {
+      const rect = join(dirty, painted);
+      if (rect) ctx.putImageData(image, 0, 0, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+    }
+    previous = cam;
+    previousOverlay = overlay;
+    previousRatio = ratio;
+  }
+  return {
+    draw,
+    replace(next) {
+      mesh = next;
+      previous = null;
+    },
+    dispose() { image = depth = basePixels = baseDepth = previous = previousOverlay = null; },
+  };
+}
+
+function join(a, b) {
+  if (!a || !b) return a || b;
+  return { left: Math.min(a.left, b.left), top: Math.min(a.top, b.top),
+    right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom) };
+}
