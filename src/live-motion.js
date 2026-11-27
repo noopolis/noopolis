@@ -50,6 +50,10 @@ export function frameTransition(before, after) {
       const track = vehicleTracks[i];
       const car = track ? along(track, amount) : old;
       const at = next.trail?.length ? sampleSteps(next.trail, amount, mixPose) : old.at;
+      if (track?.motion?.length > 1) {
+        const slice = Math.floor(amount * (track.motion.length - 1));
+        car.waiting = car.progress < 1 && track.motion[slice] === track.motion[slice + 1];
+      }
       return at ? { ...car, at } : car;
     });
     return { ...after, agents, ...(vehicles && { vehicles }), renderTick: before.tick + amount,
