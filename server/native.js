@@ -1,5 +1,7 @@
 import { parse, stringify } from "yaml";
 import { connection, availableConnections } from "../src/access.js";
+import { daylightState, forecastState } from "../src/city-environment.js";
+import { normalizeForecast } from "../src/weather-package.js";
 
 // Browser designs may hold symbolic credential references but never materialized credentials.
 function portable(record, key = "") {
@@ -101,6 +103,19 @@ export async function nativeWorldFiles(s, read, unmapped) {
       preview.spawnfile = "./" + preview.spawnfile.slice(3);
       s.worldFiles = { ...s.worldFiles, Simfile: stringify(preview) };
     }
+    if (config.environment && s.worldFiles?.Simfile) {
+      const world = parse(s.worldFiles.Simfile), { weather, daylight } = config.environment;
+      if (weather === false) s.liveSession.weather = false;
+      else if (weather) {
+        const forecast = normalizeForecast(weather);
+        if (forecastState({ liveWeather: forecast }, world).forecast) {
+          s.liveWeather = forecast;
+          s.liveSession.weather = true;
+        }
+      }
+      if (daylight === false || (daylight === true && daylightState(world, config.startMinute) === "on"))
+        s.liveSession.daylight = daylight;
+    }
   }
 }
 export function mergeCompanion(design, native) {
@@ -114,6 +129,8 @@ export function mergeCompanion(design, native) {
       design.liveDecisions = [...decisions.values()];
     }
     if (native.liveSession) design.liveSession = { ...native.liveSession, ...design.liveSession };
+    if (!design.liveWeather && native.liveWeather && design.liveSession?.weather !== false)
+      design.liveWeather = structuredClone(native.liveWeather);
   }
   if (native.liveSession?.parking) {
     design.liveSession ??= {};

@@ -2,6 +2,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { projectFiles } from "../spawnfile.js";
 import { sessionInput } from "../live-input.js";
+import { cityEnvironment } from "../city-environment.js";
 import { openWorldWorker } from "../live-engine.js";
 import { LiveSettings } from "./LiveSettings.jsx";
 import { LiveVehicles } from "./LiveVehicles.jsx";
@@ -10,7 +11,7 @@ import { saveDownload } from "../io.js";
 
 function inputFor(project) {
   try {
-    if (!project.people.length && !project.worldFiles?.Simfile) return {};
+    if (!project.people.length && !project.worldFiles?.Simfile && !cityEnvironment(project)) return {};
     const input = sessionInput(projectFiles(project));
     return { key: JSON.stringify(input), input };
   } catch (error) { return { error: error.message }; }

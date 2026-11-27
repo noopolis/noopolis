@@ -1,5 +1,6 @@
 import { parse, stringify } from "yaml";
-import { simulationSource } from "./project-config.js";
+import { simulationSource, tickMinutes } from "./project-config.js";
+import { cityEnvironment, daylightState, forecastState, hasCityClock } from "./city-environment.js";
 import { installStreetService } from "./street-service.js";
 import { installStreetClearance } from "./street-clearance.js";
 import { streetLocator } from "./live-anchors.js";
@@ -14,13 +15,6 @@ const minutesOf = (time) => {
   const [hours, minutes] = time.split(":").map(Number);
   return hours * 60 + minutes;
 };
-const units = { ms: 0.001, s: 1, m: 60, h: 3600, d: 86400, w: 604800 };
-
-function tickMinutes(clock) {
-  const match = /^(\d+(?:\.\d+)?)(ms|s|m|h|d|w)$/.exec(clock.sim_per_tick || clock.tick);
-  if (!match || !Number(match[1])) throw Error("World time per tick must be positive.");
-  return Number(match[1]) * units[match[2]] / 60;
-}
 
 // Older downloads can have native body paths without the visual parking index.
 // Only restore a bay when the actual native positions and heading agree on it.
@@ -116,7 +110,8 @@ function addRoutines(project, world, decisions, warnings) {
   if (journeys.size && !project.worldFiles?.Simfile) world.clock.sim_per_tick = "5m";
   const step = tickMinutes(world.clock);
   const earliest = [...journeys.values()].reduce((first, trips) => Math.min(first, minutesOf(trips[0].departure)), 1440);
-  const startMinute = journeys.size ? Math.max(0, earliest - step * 2) : 0;
+  const startMinute = project.liveSession?.startMinute ?? world.variables?.local_minute?.initial ??
+    (journeys.size ? Math.max(0, earliest - step * 2) : 0);
   if (journeys.size && !world.variables?.local_minute && !world.generators?.commute_clock) {
     world.variables ??= {};
     world.generators ??= {};
@@ -129,7 +124,7 @@ function addRoutines(project, world, decisions, warnings) {
   for (const [person, trips] of journeys) {
     for (const trip of trips) {
       const duration = Math.max(1, Math.ceil(trip.minutes / step));
-      const tick = Math.max(0, Math.ceil((minutesOf(trip.departure) - startMinute) / step));
+      const tick = Math.ceil(((minutesOf(trip.departure) - startMinute + 1440) % 1440) / step);
       const key = "commute_" + ++sequence;
       const mode = trip.mode.trim().toLowerCase();
       const privateVehicle = mode === "car" || mode === "cart";
@@ -169,7 +164,7 @@ export function liveSessionFiles(project, projectFiles) {
   const path = worldOnly || (authored && projectFiles.Simfile) ? "Simfile" : "preview/Simfile";
   const warnings = [];
   const decisions = structuredClone(project.liveDecisions || []);
-  let timing = { startMinute: 0, ticks: 30 };
+  let timing = { startMinute: world.variables?.local_minute?.initial ?? 0, ticks: 30 };
   if (worldOnly) {
     if (Object.keys(world.presence || {}).length || Object.keys(world.world?.grants || {}).length || decisions.length)
       throw Error("Add the agents named in this simulation to start their session.");
@@ -179,7 +174,8 @@ export function liveSessionFiles(project, projectFiles) {
   const installedStreetService = installStreetService(project, world);
   if (path !== "Simfile") world.spawnfile = "../" + (world.spawnfile || "Spawnfile").replace(/^\.\//, "");
   const settings = project.liveSession || {};
-  const ticks = settings.ticks ?? timing.ticks;
+  const daily = cityEnvironment(project) && (!project.worldFiles?.Simfile || (!authored && hasCityClock(world)));
+  const ticks = settings.ticks ?? (daily ? Math.max(timing.ticks, Math.ceil(1440 / tickMinutes(world.clock))) : timing.ticks);
   if (!Number.isSafeInteger(ticks) || ticks < 1 || ticks > 100000) throw Error("Use a session length of 1 to 100,000 ticks.");
   const chance = settings.mode === "weighted" ? Number(settings.chance ?? 70) : 100;
   if (!Number.isFinite(chance) || chance < 0 || chance > 100) throw Error("Action chance must be between 0 and 100.");
@@ -188,9 +184,18 @@ export function liveSessionFiles(project, projectFiles) {
     decision.choices = decisionChoices(decision.choices[0].action, chance);
   }
   const session = { version: 1, world: path, ticks, startMinute: settings.startMinute ?? timing.startMinute, warnings };
+  const forecast = forecastState(project, world).forecast;
+  const lighting = daylightState(world, session.startMinute);
+  const environment = {
+    ...(forecast ? { weather: forecast } : settings.weather === false && { weather: false }),
+    ...(lighting === "on" ? { daylight: true } : settings.daylight === false && { daylight: false }),
+  };
+  if (Object.keys(environment).length) session.environment = environment;
   if (worldOnly) session.worldOnly = true;
   if (["cloud", "rain", "wet", "sun", "wind", "direction"].every(key => world.variables?.["weather_" + key]?.scope === "global"))
     session.capabilities = ["weather"];
+  if (world.variables?.daylight_minute?.scope === "global" && world.variables?.daylight_light?.scope === "global")
+    (session.capabilities ??= []).push("daylight");
   const sites = [...project.teams, ...(project.outdoorPlaces || [])];
   const groups = new Set([project.id, ...sites.map(site => site.id)]);
   const anchors = {}, unmapped = [];

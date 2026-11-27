@@ -62,6 +62,8 @@ export function validateSociety(s) {
     if (!session || typeof session !== "object" || Array.isArray(session) ||
         (session.mode !== undefined && !["scripted", "weighted"].includes(session.mode)) ||
         (session.streetTraffic !== undefined && typeof session.streetTraffic !== "boolean") ||
+        (session.weather !== undefined && typeof session.weather !== "boolean") ||
+        (session.daylight !== undefined && typeof session.daylight !== "boolean") ||
         (session.canalRoutines !== undefined && typeof session.canalRoutines !== "boolean") ||
         (session.chance !== undefined && (!Number.isFinite(session.chance) || session.chance < 0 || session.chance > 100)) ||
         (session.ticks !== undefined && (!Number.isSafeInteger(session.ticks) || session.ticks < 1 || session.ticks > 100000)) ||
