@@ -1,5 +1,6 @@
 import { sampledPath } from "./street-paths-graph.js";
 import { prepareStreetParking } from "./street-parking.js";
+import { busCircuitNetwork } from "./street-paths-bus.js";
 
 const modes = new Map(
   Object.entries({
@@ -104,6 +105,15 @@ export function createStreetRouter(city) {
       const legs = leave.to(b.walk);
       return legs && sampledPath(feet(legs));
     }
+    if (mode === "bus") {
+      const trip = schedule().journey(start, end);
+      if (!trip) return null;
+      const { line, board, alight } = trip, ride = [];
+      for (let i = line.stops.indexOf(board); line.stops[i] !== alight; i = (i + 1) % line.stops.length)
+        for (const leg of line.stops[i].path.legs) ride.push({ ...leg, rideId: line.id });
+      const enter = from(network.walk, board.walk).to(board.ride), exit = from(network.walk, alight.ride).to(alight.walk);
+      return enter && exit && sampledPath([...trip.access.legs, ...feet(enter), ...ride, ...feet(exit), ...trip.egress.legs]);
+    }
     if (spaces) {
       const [aBay, bBay] = spaces;
       if (!aBay || !bBay || aBay === bBay) return null;
@@ -171,6 +181,11 @@ export function createStreetRouter(city) {
   };
   route.parking = parking;
   route.parkingSpaces = parkingSpaces;
+  let bus;
+  const schedule = () => bus ??= busCircuitNetwork(city, from, physicalSite);
+  Object.defineProperty(route, "busLines", { get: () => schedule().lines });
+  route.busJourney = (start, end, requested) => schedule().journey(start, end, requested);
+  route.busQueue = (stop, index) => schedule().queueAt(stop, index);
   route.walkways = network?.walk.edges || [];
   route.services = [];
   if (network) {
