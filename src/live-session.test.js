@@ -14,6 +14,7 @@ import { frameTransition } from "./live-motion.js";
 import { liveChecks } from "./export-checks.js";
 import { canalWard } from "./canal-ward.js";
 import { validateSociety } from "./model.js";
+import { blankProject } from "./projects.js";
 
 const dir = await mkdtemp(path.join(tmpdir(), "noopolis-live-test-"));
 test.after(() => rm(dir, { recursive: true, force: true }));
@@ -81,6 +82,17 @@ test("agent decisions see only public readings and messages in their room", () =
   assert.ok(ticks[8].sample.variables.weather_rain > 0.5);
   assert.deepEqual(ticks[1].messages, []);
   assert.deepEqual(ticks[9].messages, []);
+});
+
+test("an empty world can play and export weather before it has a cast", () => {
+  const project = blankProject("Rain garden");
+  configureWeather(project, { mode: "scripted", pattern: ["rain"], interval: 1 });
+  const files = projectFiles(project), { ticks, session } = run(project);
+  assert.equal(parse(files.Simfile).spawnfile, undefined);
+  assert.equal(files.Spawnfile, undefined);
+  assert.equal(session.organization, null);
+  assert.ok(ticks.at(-1).frame.weather.wet > 0.9);
+  assert.deepEqual(ticks[0].frame.agents, []);
 });
 
 test("a household shares its real members with the workplace and the authored commute keeps its duration", () => {

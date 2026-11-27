@@ -344,6 +344,11 @@ const agentDoc = (model, person) => {
 };
 
 export const projectFiles = (society) => {
+  if (society.people?.length === 0 && society.worldFiles?.Simfile) {
+    const files = worldFiles(society);
+    if (!society.follows?.length) delete files.Moltnet;
+    return { ...files, ...liveSessionFiles(society, files) };
+  }
   const model = normalize(society);
   buildTree(model);
   placeRelations(model);

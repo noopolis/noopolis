@@ -43,7 +43,7 @@ async function run(record) {
       if (new Set(seen).size !== seen.length) throw Error("An agent occupies two places at tick " + tick);
       for (const check of settings.checks || []) {
         const value = last.sample.variables[check.variable];
-        if (!Number.isFinite(value) || !Number.isFinite(check.risesAbove) || !session.organization.agentIds.includes(check.agent) || !Object.hasOwn(input.places, check.place))
+        if (!Number.isFinite(value) || !Number.isFinite(check.risesAbove) || !session.organization?.agentIds.includes(check.agent) || !Object.hasOwn(input.places, check.place))
           throw Error("Invalid place requirement for " + check.variable);
         if (value > check.risesAbove && !(previous[check.variable] > check.risesAbove) && !last.sample.occupancy[check.place]?.includes(check.agent))
           throw Error(check.variable + " changed while " + check.agent + " was away from " + check.place + " at tick " + tick);

@@ -29,6 +29,20 @@ export function liveChecks(settings) {
   };
 }
 
+export function worldOnlyChecks() {
+  return {
+    "checks/project.test.mjs": [
+      'import test from "node:test";',
+      'import { execFileSync } from "node:child_process";',
+      'import { fileURLToPath } from "node:url";',
+      'test("the standalone Simfile reproduces its recorded observations", () => {',
+      '  execFileSync(process.execPath, [fileURLToPath(new URL("../preview/play.mjs", import.meta.url)), "--verify"]);',
+      '});', "",
+    ].join("\n"),
+    "CHECKS.md": "# Check this world\n\nFrom the extracted folder with Node.js 22 or later, run `node --test checks/project.test.mjs`. LIVE.md describes playback and recording.\n",
+  };
+}
+
 export function projectChecks(hasToolFilter) {
   const compressed = Uint8Array.from(atob(payload.support), (character) => character.charCodeAt(0));
   return {
