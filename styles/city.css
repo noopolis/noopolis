@@ -110,6 +110,10 @@ button.city-room:hover, button.city-room:focus-visible { outline: 2px solid #354
   .city-toolbar .city-locator { padding-inline:4px 1px; gap:3px; }
   .city-toolbar .city-locator select { width:78px; }
 }
+@container orbit-stage (max-width: 500px) {
+  .city-toolbar :is(.street-layer-toggle, [data-city-plan]) { width: 30px; justify-content: center; flex: none; }
+  .city-toolbar :is(.street-layer-toggle, [data-city-plan]) span:not(.icon) { display: none; }
+}
 
 .building-pane .building-room, .building-pane .building-plenary {
   display: flex; gap: 5px; align-items: center; max-width: min(190px, 39%);

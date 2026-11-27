@@ -1,4 +1,5 @@
 import { streetLive } from "./live-scenes.js";
+import { drawIcons, icon } from "./visuals.js";
 
 // A moving resident needs another picture. Only a camera change or a resident
 // entering or leaving the open floor needs new label positions.
@@ -6,10 +7,13 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
   const live = streetLive(canvas, city, project, resolve);
   const paths = document.createElement("button");
   paths.type = "button";
-  paths.textContent = "Walkways";
+  paths.className = "street-layer-toggle";
+  paths.innerHTML = icon("walkway") + "<span>Walkways</span>";
+  paths.setAttribute("aria-label", "Walkways");
   paths.title = "Show walkable paths and crossings";
   paths.setAttribute("aria-pressed", String(!!ui.showWalkways));
   toolbar.append(paths);
+  drawIcons(paths);
   const warning = document.createElement("output");
   warning.className = "city-route-warning";
   warning.hidden = true;

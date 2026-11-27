@@ -42,7 +42,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
       '<select aria-label="' + lookup + '"><option value="">' + lookup + '</option>' +
       options + "</select></label>" : "") +
     '<button type="button" data-city-plan aria-pressed="' + !!ui.cityPlan + '">' + icon("grid") +
-    "Street plan</button>";
+    "<span>Street plan</span></button>";
   pane.append(toolbar);
   const locator = toolbar.querySelector("select"), planToggle = toolbar.querySelector("[data-city-plan]");
   drawIcons(toolbar);
@@ -110,6 +110,8 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     drawIcons(breadcrumb);
     if (locator) locator.value = site?.id || district?.id || "";
     planToggle.lastChild.textContent = target && target.kind !== "park" ? "Floor plan" : "Street plan";
+    planToggle.setAttribute("aria-label", planToggle.lastChild.textContent);
+    planToggle.title = planToggle.lastChild.textContent;
     updateSelection();
     tourEvents?.abort();
     tour = null;

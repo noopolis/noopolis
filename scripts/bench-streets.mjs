@@ -3,11 +3,14 @@ import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { canalMetropolis, canalWard } from "../src/canal-ward.js";
 import { emptyWorkspace, STORAGE } from "../src/model.js";
+import { configureWeather } from "../src/simulation.js";
 
 // Measure the morning rush in the offline build or the local development server.
 const households = Number(process.env.NOOPOLIS_BENCH_HOUSEHOLDS || 50);
 const project = process.env.NOOPOLIS_BENCH_LEGACY
   ? { ...canalWard(households), sceneRenderer: "metropolis" } : canalMetropolis(households);
+const weather = process.env.NOOPOLIS_BENCH_WEATHER;
+if (weather) configureWeather(project, { mode: "scripted", pattern: [weather], interval: 1 });
 const source = process.argv[2] || "dist/offline.html";
 const url = /^https?:/.test(source) ? new URL(source) : pathToFileURL(path.resolve(source));
 if (url.protocol === "file:") url.searchParams.set("page", "canvas");
@@ -99,7 +102,7 @@ try {
     const gl = c.getContext("webgl"), ext = gl?.getExtension("WEBGL_debug_renderer_info");
     return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "software";
   });
-  console.log(JSON.stringify({ source: url.protocol === "file:" ? "offline" : "dev", agents: project.people.length, viewport: [width, height], pixelRatio, slowdown, gpu, readyMsThroughTick3: ready, playback,
+  console.log(JSON.stringify({ source: url.protocol === "file:" ? "offline" : "dev", agents: project.people.length, weather, viewport: [width, height], pixelRatio, slowdown, gpu, readyMsThroughTick3: ready, playback,
     camera, zoom, paused, finalTick: await dock.getAttribute("data-live-tick"), errors }, null, 2));
   const smooth = [playback, camera, zoom].every(s => s.fps >= 58 && s.paintsPerSecond >= 58 && s.p95FrameMs <= 18.5)
     && playback.movingFramesPerSecond >= 58;
