@@ -15,12 +15,13 @@ import { editorPane } from "./editor-view.js";
 import { mountScene } from "./scene-views.js";
 import { initialView } from "./page-state.js";
 import { drawIcons } from "./visuals.js";
-import { canalWard } from "./canal-ward.js";
+import { canalMetropolis, canalWard } from "./canal-ward.js";
 import { romanEmpire } from "./roman-empire-preset.js";
 import { summitWorld } from "./summit-worlds.js";
 
 const designs = {
   city: () => canalWard(3),
+  "small-canal": () => canalMetropolis(1),
   metropolis: () => {
     const design = canalWard(2);
     design.people[0].teamIds.push("home-amber");
@@ -100,6 +101,54 @@ const read = (page) => page.evaluate(() => window.readWorld());
 const mesh = (page) => page.evaluate(() => { window.world.graph.draw(); return document.querySelector("#orbit").toDataURL(); });
 const storm = { cloud: 0.9, rain: 0.9, wet: 0.9, sun: 0.1, wind: 0.8, direction: 90 };
 const fair = { cloud: 0.15, rain: 0, wet: 0, sun: 1, wind: 0.2, direction: 200 };
+
+test("a recorded city day lights the same streets and windows through dusk and a rainy night", options, async t => {
+  const [{ canalMetropolis }, { projectFiles }, { engineModule }] = await Promise.all([
+    import("./canal-ward.js"), import("./spawnfile.js"), import("./live-engine.js"),
+  ]);
+  const { createSession, sessionInput } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
+  const design = canalMetropolis(1);
+  design.liveWeather = { mode: "scripted", pattern: ["sun", "rain"], interval: 8 };
+  const input = sessionInput(projectFiles(design)), session = createSession(input);
+  const frames = Array.from({ length: input.settings.ticks }, () => session.step().frame);
+  const day = frames.find(f => f.daylight.minute >= 720 && f.daylight.minute < 800 && f.weather.sun > .7);
+  const dusk = frames.find(f => f.daylight.phase === "dusk" && f.daylight.light < .6 && f.daylight.light > .35);
+  const night = frames.find(f => f.daylight.phase === "night" && f.weather.rain > .8 && f.weather.wet > .65);
+  assert.ok(day && dusk && night);
+  const page = await open(t);
+  await page.evaluate(() => window.mountWorld("small-canal"));
+  const readings = [];
+  for (const sample of [day, dusk, night]) {
+    await frame(page, sample);
+    readings.push(await page.evaluate(() => {
+      window.world.graph.draw();
+      const original = document.querySelector("#orbit"), copy = document.createElement("canvas");
+      copy.width = original.width; copy.height = original.height;
+      const context = copy.getContext("2d");
+      context.drawImage(original, 0, 0);
+      const pixels = context.getImageData(0, 0, copy.width, copy.height).data;
+      let total = 0, opaque = 0, litWindows = 0;
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3] > 230) {
+        total += .2126 * pixels[i] + .7152 * pixels[i+1] + .0722 * pixels[i+2];
+        if (pixels[i] >= 249 && Math.abs(pixels[i+1] - 201) < 4 && Math.abs(pixels[i+2] - 122) < 4) litWindows++;
+        opaque++;
+      }
+      return { luminance: total / opaque, litWindows, phase: original.closest(".orbit-pane").dataset.dayPhase };
+    }));
+    assert.equal(await page.locator(".orbit-pane").getAttribute("data-live-buses"), "1");
+    await keep(page, "canal-" + sample.daylight.phase);
+  }
+  assert.deepEqual(readings.map(r => r.phase), ["day", "dusk", "night"]);
+  assert.ok(readings[0].luminance > readings[1].luminance && readings[1].luminance > readings[2].luminance);
+  assert.ok(readings[2].luminance < .7 * readings[0].luminance && readings[2].litWindows > 20, JSON.stringify(readings));
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await frame(page, night);
+  await keep(page, "canal-night-narrow");
+  assert.equal((await read(page)).tick, String(night.tick));
+  await frame(page, null);
+  assert.equal(await page.locator(".orbit-pane").getAttribute("data-day-phase"), null);
+});
 
 test("the Roman world keeps its canvas, moves avatars on trips and clears back to the baseline", options, async (t) => {
   const page = await open(t);

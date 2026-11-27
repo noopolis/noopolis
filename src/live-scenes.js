@@ -7,12 +7,25 @@ import { createStreetRouter } from "./street-paths.js";
 import { streetPose, streetServices, walkwayMesh } from "./street-movement.js";
 import { trafficInstances } from "./traffic-models.js";
 import { streetFleet } from "./street-vehicles.js";
+import { streetWeatherGround } from "./street-weather-ground.js";
 
 // Each world engine keeps its own camera and scene. These adapters say where its places are,
 // which seated figures a live agent replaces, and where the weather has to stay outside.
 const atSeat = (pose) => pose.seated && !pose.moving;
 const avatarSize = camera => camera.scale * .55;
 const raised = (perimeter, top) => [...perimeter, ...perimeter.map(([x, , z]) => [x, top, z])];
+
+function curbQueue(agents) {
+  const sizes = new Map(), positions = new Map();
+  const atStop = agents.filter(a => a.stage === "waiting" || a.stage === "access");
+  atStop.sort((a, b) => Number(b.stage === "waiting") - Number(a.stage === "waiting") || a.id.localeCompare(b.id));
+  for (const agent of atStop) {
+    const key = agent.service + "/" + agent.board, index = sizes.get(key) || 0;
+    positions.set(agent.id, index);
+    sizes.set(key, index + 1);
+  }
+  return positions;
+}
 
 export function streetLive(canvas, city, project, resolve) {
   const layer = liveLayer(canvas, project), lookup = streetLocator(city, project, resolve);
@@ -21,6 +34,7 @@ export function streetLive(canvas, city, project, resolve) {
   const scale = city.residentScale ?? 1;
   const architecture = sceneArchitecture(project);
   const streetLevel = city.buildings.values().next().value?.shell.base || 0;
+  const ground = streetLevel + .02, groundFrom = streetWeatherGround(city, ground);
   const fleet = streetFleet(router, locate, scale);
   let poses = [], outside = [], traffic = [], missing = "", paths = null;
   function locate(key, id) {
@@ -33,11 +47,18 @@ export function streetLive(canvas, city, project, resolve) {
     set(frame) {
       layer.set(frame);
       const cars = fleet.prepare(layer.frame?.vehicles);
-      poses = (layer.frame?.agents || []).map(agent => {
+      const buses = new Map();
+      for (const bus of layer.frame?.vehicles || []) {
+        if (bus.mode === "bus" && bus.service && bus.at?.length === 4 && !bus.offstage) buses.set(bus.id, bus);
+      }
+      const agents = layer.frame?.agents || [], queue = curbQueue(agents);
+      poses = agents.map(agent => {
         const previous = stationary.get(agent.id);
         if (!agent.moving && !agent.offstage && previous?.place === agent.place && previous) return previous.pose;
         const legacy = cars.get(agent.vehicleId);
-        const rider = legacy?.origin ? { ...agent, fromParking: legacy.fromParking, toParking: legacy.toParking } : agent;
+        const aboard = buses.get(agent.vehicleId);
+        const rider = aboard ? { ...agent, vehicleAt: aboard.at } : queue.has(agent.id) ? { ...agent, queueIndex: queue.get(agent.id) }
+          : legacy?.origin ? { ...agent, fromParking: legacy.fromParking, toParking: legacy.toParking } : agent;
         const pose = streetPose(rider, locate, router, people.get(agent.id), scale);
         if (!agent.moving && !agent.offstage) stationary.set(agent.id, { place: agent.place, pose });
         return pose;
@@ -45,12 +66,15 @@ export function streetLive(canvas, city, project, resolve) {
       byId.clear();
       for (const pose of poses) byId.set(pose.id, pose);
       outside = poses.filter(p => !p.offstage && !p.inside);
-      const visible = outside.filter(p => !(cars.has(p.vehicleId) && (p.mode === "drive" || p.mode === "cart")));
-      traffic = visible.concat(fleet.poses(cars, byId), streetServices(router, layer.frame?.trafficDistance, scale));
+      const visible = outside.filter(p => !p.onboard && !(cars.has(p.vehicleId) && (p.mode === "drive" || p.mode === "cart")));
+      const serviceBodies = Array.from(buses.values(), bus => ({ ...bus, vehicleId: bus.id,
+        at: bus.at.slice(0, 3), heading: bus.at[3], scale }));
+      traffic = visible.concat(fleet.poses(cars, byId), serviceBodies, streetServices(router, layer.frame?.trafficDistance, scale));
       const gap = poses.find(p => p.unrouted);
       missing = gap ? "No mapped " + gap.mode + " route from " + gap.from + " to " + gap.to : "";
     },
     get warning() { return missing; },
+    get lighting() { return layer.lighting; },
     network(overlay, show) {
       if (!show) return overlay;
       paths ??= walkwayMesh(router);
@@ -87,7 +111,8 @@ export function streetLive(canvas, city, project, resolve) {
       const open = smooth(0.35, 0.8, overlay?.amount || 0);
       const masks = overlay && open > 0
         ? [{ points: raised(overlay.perimeter, overlay.inside.ceiling), alpha: open }] : [];
-      layer.paint({ w: camera.w, h: camera.h, project: camera.project, ground: streetLevel + 0.02, masks,
+      layer.paint({ w: camera.w, h: camera.h, project: camera.project, ground, masks,
+        visibleGround: layer.frame.weather?.wet >= .04 ? groundFrom(camera) : undefined,
         bounds: city.bounds, size: avatarSize(camera), worldAgents: outside.length +
           (open ? poses.filter(p => !atSeat(p) && p.inside?.id === overlay.id && p.inside.floor === overlay.inside.index).length : 0) }, []);
     },
@@ -103,6 +128,7 @@ export function buildingLive(canvas, b, project) {
   const locate = buildingLocator(b, project, b.summit ? (floor) => shifts.get(floor) || [0, 0] : undefined);
   return {
     set: layer.set,
+    get lighting() { return layer.lighting; },
     // Summit decks are drawn apart, so poses follow the scene that is about to be drawn.
     prepare(next) {
       if (!layer.frame) return null;

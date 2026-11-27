@@ -1,7 +1,7 @@
 import { drawCityPark } from "./city-parks.js";
 import { buildStreetPaths } from "./street-paths-layout.js";
 import { paintStreetPaths } from "./street-paths-paint.js";
-import { cityMesh } from "./city-mesh.js";
+import { cityMesh, illuminated } from "./city-mesh.js";
 import { workplaceDetails, civicStyles } from "./city-architecture.js";
 
 const roofs = ["#b76b50", "#557e82", "#db9265", "#a25d55", "#71868a", "#c58a5c", "#7b8f79"];
@@ -114,18 +114,18 @@ export function house(m, p) {
   m.box(doorX, y + 1.23, faceZ + front * 0.12, 0.83, 0.1, 0.39, roof);
   for (const wx of [-w * 0.28, -w * 0.02]) {
     m.box(x + wx, y + 0.66, faceZ, 0.46, 0.63, 0.061, "#fbdfa6");
-    m.box(x + wx, y + 0.71, faceZ + front * 0.04, 0.35, 0.49, 0.047, "#66868a");
+    m.box(x + wx, y + 0.71, faceZ + front * 0.04, 0.35, 0.49, 0.047, illuminated("#66868a", k % 4 !== 0 || wx < -w * .1));
     m.box(x + wx, y + 0.91, faceZ + front * 0.068, 0.38, 0.055, 0.04, "#decda3");
   }
   if (h > 2.5)
     for (const dx of [-0.55, 0.54]) {
       m.box(x + dx, y + h - 0.61, faceZ, 0.48, 0.59, 0.077, "#f3dfba");
-      m.box(x + dx, y + h - 0.55, faceZ + front * 0.055, 0.37, 0.46, 0.045, "#647f83");
+      m.box(x + dx, y + h - 0.55, faceZ + front * 0.055, 0.37, 0.46, 0.045, illuminated("#647f83", dx > 0));
     }
   for (const side of [-1, 1])
     for (const wz of [-0.68, 0.63]) {
       m.box(x + side * (w / 2 + 0.02), y + 0.66, z + wz, 0.05, 0.61, 0.54, "#f1dfb4");
-      m.box(x + side * (w / 2 + 0.06), y + 0.72, z + wz, 0.025, 0.47, 0.41, "#749396");
+      m.box(x + side * (w / 2 + 0.06), y + 0.72, z + wz, 0.025, 0.47, 0.41, illuminated("#749396", wz * side > 0));
     }
   if (k % 3 !== 1) {
     m.box(x - w * 0.23, y + h + 0.8, z - 0.26, 0.43, 0.89, 0.46, "#b77f65");
@@ -169,7 +169,7 @@ function workplace(m, p) {
         const xx = x + ((col - 2.5) * w) / 6.65,
           zz = z + side * (d / 2 + 0.025);
         m.box(xx, wy, zz, 0.57, 0.64, 0.06, "#eee0bd");
-        m.box(xx, wy + 0.06, zz + side * 0.037, 0.45, 0.48, 0.042, school ? "#648d8a" : "#617e83");
+        m.box(xx, wy + 0.06, zz + side * 0.037, 0.45, 0.48, 0.042, illuminated(school ? "#648d8a" : "#617e83", (col + f + k) % 4 === 0));
       }
       for (let col = 0; col < 3; col++)
         m.box(x + side * (w / 2 + 0.025), wy + 0.06, z + (col - 1) * 1.04, 0.052, 0.5, 0.62, "#6e8c90");

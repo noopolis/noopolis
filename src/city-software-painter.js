@@ -1,16 +1,19 @@
 import { trafficPoint, trafficVisible } from "./traffic-render.js";
+import { neutralLight, lamplight } from "./city-lighting.js";
 
 export function citySoftwarePainter(canvas, mesh) {
   const ctx = canvas.getContext("2d");
   let image, depth, basePixels, baseDepth, previous, previousOverlay, previousRatio, painted;
+  let emission, baseEmission, lit, previousLight, tables;
   function restore(rect) {
     for (let y = rect.top; y < rect.bottom; y++) {
       const start = y * canvas.width + rect.left, end = y * canvas.width + rect.right;
       image.data.set(basePixels.subarray(4 * start, 4 * end), 4 * start);
       depth.set(baseDepth.subarray(start, end), start);
+      emission.set(baseEmission.subarray(start, end), start);
     }
   }
-  function draw(cam, ratio, overlay, traffic) {
+  function draw(cam, ratio, overlay, traffic, lighting = neutralLight) {
     const w = canvas.width, h = canvas.height;
     if (!w || !h) return;
     if (!image || image.width !== w || image.height !== h) {
@@ -18,9 +21,12 @@ export function citySoftwarePainter(canvas, mesh) {
       depth = new Float32Array(w * h);
       basePixels = new Uint8ClampedArray(w * h * 4);
       baseDepth = new Float32Array(w * h);
+      emission = new Uint8Array(w * h);
+      baseEmission = new Uint8Array(w * h);
+      lit = null;
       previous = null;
     }
-    function paintFace(face, alpha = 1, backdrop, item) {
+    function paintFace(face, alpha = 1, backdrop, item, behindEmission) {
       const pts = face.points.map((point) => {
         const p = cam.project(item ? trafficPoint(point, item) : point);
         return { x: p.x * ratio, y: p.y * ratio, z: p.depth };
@@ -45,13 +51,16 @@ export function citySoftwarePainter(canvas, mesh) {
               j = y * w + x;
             if (z < depth[j]) continue;
             depth[j] = z;
+            const light = face.paint.emissive ? 255 : 0;
             const k = j * 4;
             if (backdrop) {
               const behind = ((1 - alpha) * backdrop[k + 3]) / 255,
                 out = alpha + behind;
               for (let n = 0; n < 3; n++) image.data[k + n] = (rgb[n] * alpha + backdrop[k + n] * behind) / out;
               image.data[k + 3] = 255 * out;
+              emission[j] = Math.round((light * alpha + behindEmission[j] * behind) / out);
             } else {
+              emission[j] = light;
               image.data[k] = rgb[0];
               image.data[k + 1] = rgb[1];
               image.data[k + 2] = rgb[2];
@@ -68,13 +77,16 @@ export function citySoftwarePainter(canvas, mesh) {
     if (!sameStreet) {
       image.data.fill(0);
       depth.fill(-Infinity);
+      emission.fill(0);
       if (!overlay?.replaceAll)
         for (const face of mesh.faces) if (!overlay || face.owner !== overlay.id) paintFace(face);
       basePixels.set(image.data);
       baseDepth.set(depth);
+      baseEmission.set(emission);
     } else if (full) {
       image.data.set(basePixels);
       depth.set(baseDepth);
+      emission.set(baseEmission);
     } else if (painted) restore(painted);
     const dirty = painted;
     painted = null;
@@ -91,17 +103,35 @@ export function citySoftwarePainter(canvas, mesh) {
     for (const layer of overlay?.layers || []) {
       if (layer.alpha <= 0) continue;
       const backdrop = layer.alpha < 1 ? image.data.slice() : null;
+      const behindEmission = backdrop && emission.slice();
       const hidden = layer.hidden ?? overlay.hidden;
       for (let i = layer.faceStart ?? 0; i < (layer.faceEnd ?? layer.mesh.faces.length); i++) {
         const face = layer.mesh.faces[i];
-        if (!face.figure || !hidden?.has(face.figure)) paintFace(face, layer.alpha, backdrop);
+        if (!face.figure || !hidden?.has(face.figure)) paintFace(face, layer.alpha, backdrop, undefined, behindEmission);
       }
     }
-    if (full) ctx.putImageData(image, 0, 0);
-    else {
-      const rect = join(dirty, painted);
-      if (rect) ctx.putImageData(image, 0, 0, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+    const rect = full || lighting !== previousLight ? { left: 0, top: 0, right: w, bottom: h } : join(dirty, painted);
+    if (rect) {
+      let output = image;
+      if (lighting.glow) {
+        lit ??= ctx.createImageData(w, h);
+        if (lighting !== previousLight) tables = toneTables(lighting);
+        const src = image.data, dest = lit.data;
+        for (let y = rect.top; y < rect.bottom; y++) {
+          const end = y * w + rect.right;
+          for (let p = y * w + rect.left; p < end; p++) {
+            const k = p * 4, coverage = emission[p], table = tables[coverage === 255 ? 1 : 0];
+            dest[k] = table[0][src[k]]; dest[k + 1] = table[1][src[k + 1]];
+            dest[k + 2] = table[2][src[k + 2]]; dest[k + 3] = src[k + 3];
+            if (coverage > 0 && coverage < 255) for (let i = 0; i < 3; i++)
+              dest[k + i] += (tables[1][i][src[k + i]] - dest[k + i]) * coverage / 255;
+          }
+        }
+        output = lit;
+      }
+      ctx.putImageData(output, 0, 0, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
     }
+    previousLight = lighting;
     previous = cam;
     previousOverlay = overlay;
     previousRatio = ratio;
@@ -112,8 +142,13 @@ export function citySoftwarePainter(canvas, mesh) {
       mesh = next;
       previous = null;
     },
-    dispose() { image = depth = basePixels = baseDepth = previous = previousOverlay = null; },
+    dispose() { image = depth = basePixels = baseDepth = emission = baseEmission = lit = previous = previousOverlay = null; },
   };
+}
+
+function toneTables({ gain, glow }) {
+  return [0, glow].map(strength => gain.map((channel, i) => Uint8ClampedArray.from({ length: 256 },
+    (_, value) => value * channel * (1 - strength) + 255 * lamplight[i] * strength)));
 }
 
 function join(a, b) {

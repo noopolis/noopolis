@@ -1,3 +1,5 @@
+import { blendAtmosphere } from "./live-atmosphere.js";
+
 // Interpolate only between consecutive observations from the same run.
 const mix = (a, b, amount) => a + (b - a) * amount;
 function sampleSteps(steps, amount, blend) {
@@ -20,6 +22,7 @@ function journey(old, next, tick) {
         next.departedAt === old.departedAt && next.progress >= old.progress)
       return { pose: old, end: next.progress, motion: next.motion };
   } else if (old.place === next.from && next.motion?.length) {
+    if (next.service && next.departedAt === tick) return { hold: old };
     return { pose: { ...next, progress: next.motion[0] }, end: next.progress, motion: next.motion };
   }
   return null;
@@ -32,23 +35,28 @@ export function frameTransition(before, after) {
   const cars = new Map((before.vehicles || []).map(car => [car.id, car]));
   const vehicleTracks = after.vehicles?.map(car => journey(cars.get(car.id), car, after.tick));
   const traffic = Number.isFinite(before.trafficDistance) && Number.isFinite(after.trafficDistance) && before.trafficDistance !== after.trafficDistance;
-  if (!after.weather && !traffic && !tracks.some(Boolean) && !vehicleTracks?.some(Boolean) &&
+  if (!after.weather && !after.daylight && !traffic && !tracks.some(Boolean) && !vehicleTracks?.some(Boolean) &&
       !after.vehicles?.some(car => car.trail?.length > 1)) return null;
 
-  const along = (track, amount) => ({
-    ...track.pose,
-    progress: track.motion?.length ? sampleSteps(track.motion, amount, mix) : mix(track.pose.progress, track.end, amount),
-  });
+  const along = (track, amount, next) => {
+    if (track.hold) return track.hold;
+    const start = track.pose;
+    const progress = track.motion?.length ? sampleSteps(track.motion, amount, mix) : mix(start.progress, track.end, amount);
+    if (!start.stage) return { ...start, progress };
+    const fraction = track.end > start.progress ? (progress - start.progress) / (track.end - start.progress) : amount;
+    const end = start.stage === next.stage ? next.stageProgress : start.stage === "waiting" ? 0 : 1;
+    return { ...start, progress, stageProgress: mix(start.stageProgress, end, fraction) };
+  };
   return amount => {
     if (amount >= 1) return after;
     // A browser frame's timestamp can precede the clock reading that scheduled it.
     amount = Math.max(0, amount);
-    const agents = after.agents.map((agent, i) => tracks[i] ? along(tracks[i], amount) : agent);
+    const agents = after.agents.map((agent, i) => tracks[i] ? along(tracks[i], amount, agent) : agent);
     const vehicles = after.vehicles?.flatMap((next, i) => {
       const old = cars.get(next.id);
       if (!old) return [];
       const track = vehicleTracks[i];
-      const car = track ? along(track, amount) : old;
+      const car = track ? along(track, amount, next) : old;
       const at = next.trail?.length ? sampleSteps(next.trail, amount, mixPose) : old.at;
       if (track?.motion?.length > 1) {
         const slice = Math.floor(amount * (track.motion.length - 1));
@@ -56,7 +64,7 @@ export function frameTransition(before, after) {
       }
       return at ? { ...car, at } : car;
     });
-    return { ...after, agents, ...(vehicles && { vehicles }), renderTick: before.tick + amount,
+    return { ...after, ...blendAtmosphere(before, after, amount), agents, ...(vehicles && { vehicles }), renderTick: before.tick + amount,
       ...(traffic ? { trafficDistance: mix(before.trafficDistance, after.trafficDistance, amount) } : {}) };
   };
 }

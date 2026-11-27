@@ -36,7 +36,11 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
     if (pane.dataset.liveCarsDriving !== String(driving)) pane.dataset.liveCarsDriving = String(driving);
     if (pane.dataset.liveCarsWaiting !== String(waiting)) pane.dataset.liveCarsWaiting = String(waiting);
     overlay = live.network(cut, ui.showWalkways);
-    painter.draw(camera, ratio, overlay, traffic);
+    const buses = traffic.filter(item => item.mode === "bus" && item.service);
+    const riders = buses.reduce((count, bus) => count + bus.passengers.length, 0);
+    if (pane.dataset.liveBuses !== String(buses.length)) pane.dataset.liveBuses = String(buses.length);
+    if (pane.dataset.liveBusRiders !== String(riders)) pane.dataset.liveBusRiders = String(riders);
+    painter.draw(camera, ratio, overlay, traffic, live.lighting);
     live.paint(camera, cut);
     if (warning.textContent !== live.warning) {
       warning.textContent = live.warning;

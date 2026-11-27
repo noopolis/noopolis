@@ -84,10 +84,10 @@ export function weatherPlan(weather, view, tick = 0) {
     .filter((c) => c.pick < 0.12 + cloud * 0.8)
     .map((c) => ({ x: c.x, z: c.z, radius: c.cell * (0.36 + 0.3 * c.a) * (0.6 + 0.4 * cloud) }));
   const puddles = (wet < 0.04 ? [] : groundCells(view, basis, 52, 1500))
-    .filter((c) => c.pick < wet * 0.85)
-    .map((c) => ({ x: c.x, z: c.z, radius: c.cell * (0.09 + 0.17 * c.a) * (0.45 + 0.55 * wet),
+    .filter((c) => c.pick < wet * 0.72 && (!view.visibleGround || view.visibleGround(c.x, c.z)))
+    .map((c) => ({ x: c.x, z: c.z, radius: c.cell * (0.06 + 0.12 * c.a) * (0.45 + 0.55 * wet),
       ripple: rain > 0.05 ? frac(c.b + tick * 0.45) : 0 }));
-  const light = sun * (1 - 0.78 * cloud);
+  const light = Math.min(sun, view.daylight?.light ?? 1) * (1 - 0.78 * cloud);
   return {
     basis, lean, streak, streaks, clouds, puddles, leaves, light,
     veil: Math.min(0.42, 0.3 * cloud + 0.1 * rain),
@@ -139,12 +139,14 @@ export function paintWeather(ctx, view, weather, tick) {
   }
   for (const p of plan.puddles) {
     onGround(ctx, plan.basis, view.project([p.x, g, p.z]), () => {
-      disc(ctx, p.radius, "rgba(128,170,196,.34)");
+      ctx.scale(1, .68);
+      disc(ctx, p.radius, "rgba(128,170,196,.32)");
       ctx.translate(-p.radius * 0.18, -p.radius * 0.18);
-      disc(ctx, p.radius * 0.52, "rgba(226,240,246,.3)");
+      disc(ctx, p.radius * 0.52, "rgba(226,240,246,.2)");
     });
     if (p.ripple) {
       onGround(ctx, plan.basis, view.project([p.x, g, p.z]), () => {
+        ctx.scale(1, .68);
         ctx.beginPath();
         ctx.arc(0, 0, p.radius * (0.25 + 0.75 * p.ripple), 0, Math.PI * 2);
         ctx.lineWidth = p.radius * 0.07;
@@ -165,7 +167,7 @@ export function paintWeather(ctx, view, weather, tick) {
     ctx.fillRect(0, 0, w, h);
   }
   // Rain clouds take on the cooler light of the same sky.
-  const cloudTone = Math.round(225 - 57 * weather.rain);
+  const cloudTone = Math.round((225 - 57 * weather.rain) * (.5 + .5 * (view.daylight?.light ?? 1)));
   const cloudColor = [cloudTone, cloudTone + 6, cloudTone + 12].join(",");
   for (const c of plan.clouds) {
     const lift = c.radius * 0.9,
@@ -181,19 +183,21 @@ export function paintWeather(ctx, view, weather, tick) {
   }
   if (plan.light > 0.02) {
     const reach = Math.max(w, h) * 0.95;
-    const glow = ctx.createRadialGradient(w * 0.08, -h * 0.06, reach * 0.04, w * 0.08, -h * 0.06, reach);
-    glow.addColorStop(0, "rgba(255,236,178," + (0.62 * plan.light).toFixed(3) + ")");
-    glow.addColorStop(0.3, "rgba(255,214,140," + (0.24 * plan.light).toFixed(3) + ")");
-    glow.addColorStop(1, "rgba(255,206,130," + (0.05 * plan.light).toFixed(3) + ")");
+    const arc = view.daylight ? Math.max(0, Math.min(1, (view.daylight.minute - 300) / 840)) : 0;
+    const x = w * (.08 + .84 * arc), y = -h * (.06 + .2 * Math.sin(arc * Math.PI));
+    const glow = ctx.createRadialGradient(x, y, reach * 0.04, x, y, reach);
+    glow.addColorStop(0, "rgba(255,236,178," + (0.30 * plan.light).toFixed(3) + ")");
+    glow.addColorStop(0.3, "rgba(255,214,140," + (0.13 * plan.light).toFixed(3) + ")");
+    glow.addColorStop(1, "rgba(255,206,130,0)");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "rgba(255,240,196," + (0.035 * plan.light).toFixed(3) + ")";
+    ctx.fillStyle = "rgba(255,240,196," + (0.016 * plan.light).toFixed(3) + ")";
     for (let i = 0; i < 3; i++) {
-      const a = 0.5 + i * 0.36;
+      const a = 0.5 + i * 0.36 + arc * 1.4;
       ctx.beginPath();
-      ctx.moveTo(w * 0.08, -h * 0.06);
-      ctx.lineTo(w * 0.08 + Math.cos(a) * reach * 1.4, -h * 0.06 + Math.sin(a) * reach * 1.4);
-      ctx.lineTo(w * 0.08 + Math.cos(a + 0.12) * reach * 1.4, -h * 0.06 + Math.sin(a + 0.12) * reach * 1.4);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(a) * reach * 1.4, y + Math.sin(a) * reach * 1.4);
+      ctx.lineTo(x + Math.cos(a + 0.12) * reach * 1.4, y + Math.sin(a + 0.12) * reach * 1.4);
       ctx.fill();
     }
   }
