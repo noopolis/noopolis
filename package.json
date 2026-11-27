@@ -42,6 +42,8 @@
     "src/access.js",
     "src/rooms.js",
     "src/project-config.js",
+    "src/live-design.js",
+    "src/weather-package.js",
     "src/tool-wiring.js",
     "src/filter-payload.js",
     "src/scripted-export.js",

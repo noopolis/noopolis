@@ -2,6 +2,7 @@ import { filterArchive, filterTar } from "./tool-wiring.js";
 import { effectiveConnections, scopes } from "./access.js";
 import { validTrip } from "./model.js";
 import { agentSource, teamDirectory, worldFiles, yamlText } from "./project-config.js";
+import { liveSessionFiles } from "./live-design.js";
 import { addScriptedHarness } from "./scripted-export.js";
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
 const MODES = new Set(["hierarchical", "swarm"]);
@@ -373,6 +374,7 @@ export const projectFiles = (society) => {
     if (person.toolNotes) files[path + "TOOLS.md"] = person.toolNotes;
   }
   addScriptedHarness(files, society, teams, teams.get(society.rootGroupId) || rootTeam);
+  Object.assign(files, liveSessionFiles(society, files));
   return files;
 };
 export function promptPreview(s, id) {

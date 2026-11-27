@@ -23,7 +23,12 @@ export async function buildProjectChecks() {
     write: false,
     banner: { js: "/* YAML parser\n" + license.trimEnd() + "\n*/" },
   });
+  const weather = await build({ entryPoints: [fileURLToPath(new URL("scripts/weather-mcp.ts", root))],
+    platform: "node", target: "node22", format: "cjs", bundle: true, minify: true, write: false });
   const payload = {
+    weather: gzipSync(weather.outputFiles[0].contents, { level: 9 }).toString("base64"),
+    weatherLicense: await readFile(new URL("node_modules/@modelcontextprotocol/sdk/LICENSE", root), "utf8"),
+    liveRunner: await readFile(new URL("scripts/play-session.mjs", root), "utf8"),
     suite: await readFile(new URL("scripts/project-wiring.mjs", root), "utf8"),
     native: await readFile(new URL("scripts/native-checks.mjs", root), "utf8"),
     probe: await readFile(new URL("scripts/tool-probe.mjs", root), "utf8"),

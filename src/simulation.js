@@ -1,11 +1,11 @@
 import { isMap, parseDocument } from "yaml";
 import { simulationSource, yamlText } from "./project-config.js";
+import { defaultForecast, normalizeForecast, weatherDeclarations } from "./weather-package.js";
 
 export const simulationSections = ["variables", "generators", "rules"];
 export const worldPackages = [{
-  id: "weather", name: "Local weather", description: "A shared outdoor temperature that varies each tick.",
-  variables: { temperature: { scope: "global", initial: 18, range: "-10..38" } },
-  generators: { temperature_drift: { kind: "stochastic", variable: "temperature", uniform: [-0.5, 0.5] } },
+  id: "weather", name: "Local weather", description: "Script a passing storm or draw a forecast. Rain soaks the ground, then sun and wind dry it.",
+  ...weatherDeclarations(defaultForecast),
 }];
 const duration = /^(?:0|[1-9]\d*)(?:\.\d+)?(?:ms|s|m|h|d|w)$/;
 function mapping(source, label) {
@@ -46,12 +46,29 @@ export function updateSimulation(s, values) {
 export function installWorldPackage(s, id) {
   const item = worldPackages.find((entry) => entry.id === id);
   if (!item) throw Error("Choose a simulation package.");
-  const { doc } = simulationSettings(s);
-  for (const section of simulationSections) {
-    for (const [name, value] of Object.entries(item[section] || {})) {
-      if (doc.hasIn([section, name])) throw Error(name + " already exists in this simulation.");
+  if (s.liveWeather) throw Error("Local weather already exists in this simulation.");
+  configureWeather(s, defaultForecast);
+}
+
+export function configureWeather(s, input) {
+  const next = input && normalizeForecast(input);
+  const { doc, config } = simulationSettings(s);
+  const previous = s.liveWeather && weatherDeclarations(s.liveWeather);
+  const added = next && weatherDeclarations(next);
+  if (!s.worldFiles?.Simfile && s.people.some(person => person.trips?.length)) doc.setIn(["clock", "sim_per_tick"], "5m");
+  for (const section of ["variables", "generators"]) {
+    for (const name of Object.keys(previous?.[section] || {}))
+      if (!added?.[section][name]) doc.deleteIn([section, name]);
+    for (const [name, value] of Object.entries(added?.[section] || {})) {
+      if (!previous?.[section][name] && doc.hasIn([section, name])) {
+        const legacy = ["temperature", "temperature_drift"].includes(name) &&
+          JSON.stringify(config[section][name]) === JSON.stringify(value);
+        if (!legacy) throw Error(name + " already exists in this simulation.");
+      }
       doc.setIn([section, name], doc.createNode(value));
     }
   }
   s.worldFiles = { ...s.worldFiles, Simfile: doc.toString() };
+  if (next) s.liveWeather = next;
+  else delete s.liveWeather;
 }
