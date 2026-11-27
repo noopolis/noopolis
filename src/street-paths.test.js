@@ -49,6 +49,7 @@ test("walkers and drivers stay clear of walls and open canal water in both city 
         "every street crossing is painted at its physical coordinates",
       );
     }
+    const trackBeds = city.mesh.faces.filter(face => face.paint.css === "rgb(133,140,130)");
     for (const edge of [...router.walkways, ...network.road.edges, ...network.track.edges]) {
       for (let i = 1; i <= 15; i++) {
         const [x, y, z] = interpolate(edge.from, edge.to, i / 16);
@@ -61,7 +62,9 @@ test("walkers and drivers stay clear of walls and open canal water in both city 
         );
         if (Math.abs(x - waterX) < half - 0.4 && edge.surface !== "pier") {
           assert.ok(
-            bridgeZ.some((row) => Math.abs(z - row) < (metro ? 2.17 : 1.4)),
+            edge.surface === "track" ? trackBeds.some(face => faceContains(face, x, z) &&
+              face.points.some(p => Math.abs(p[1] - y) < .03)) :
+              bridgeZ.some((row) => Math.abs(z - row) < (metro ? 2.17 : 1.4)),
             edge.surface + " goes through open water",
           );
           assert.ok(y > 0.26, "both traffic and walkers stay on top of the bridge deck");

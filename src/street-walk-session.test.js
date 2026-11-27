@@ -39,7 +39,9 @@ test("a school run can detour around a blocked sidewalk and waits for its only c
 });
 
 test("a closed entrance delays the bus rider and holds the driver's physical car in its home bay until the walk reopens", () => {
-  const input = sessionInput(projectFiles(canalMetropolis(3)));
+  const project = canalMetropolis(3);
+  delete project.liveSession.publicTransport; // A saved city with the original one-tick bus stop.
+  const input = sessionInput(projectFiles(project));
   const closed = morning(input, entrance, 7, 14);
   const cars = closed.map(frame => frame.vehicles.find(v => v.id === "car:spindle-003"));
   const rider = closed.map(frame => frame.agents.find(a => a.id === "orbit-006"));

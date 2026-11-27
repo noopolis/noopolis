@@ -69,7 +69,7 @@ export function walkingBindings(world, session, streets, authored, sameCourse) {
   }
   function signedService(ride, trip) {
     const service = world.services?.[ride.line];
-    return service?.mode === "bus" && [trip.board, trip.alight].every(stop => {
+    return service && ["bus", "rail", "tram", "train"].includes(service.mode) && [trip.board, trip.alight].every(stop => {
       const pose = service.stops.find(s => s.id === stop.id)?.path[0];
       return pose && stop.ride.every((n, i) => Math.abs(n - pose[i + 1]) < .001);
     });
@@ -97,7 +97,7 @@ export function walkingBindings(world, session, streets, authored, sameCourse) {
       }
     }
     const mode = route.mode?.trim().toLowerCase();
-    if (route.walk || !["walk", "walking", "bus"].includes(mode)) continue;
+    if (route.walk || !["walk", "walking", "bus", "rail", "train", "tram"].includes(mode)) continue;
     const agents = [...(actors.get(id) || [""])];
     const from = endpoint(route.from, agents[0]), to = endpoint(route.to, agents[0]);
     if (!from || !to || from.siteId === to.siteId) continue;
@@ -109,7 +109,7 @@ export function walkingBindings(world, session, streets, authored, sameCourse) {
       agents.every(actor => endpoint(id, actor).at?.every((v, k) => v === target.at[k])) && target;
     const before = !from.inside && sharedTarget(route.from, from);
     const after = !to.inside && sharedTarget(route.to, to);
-    if (mode !== "bus") {
+    if (mode === "walk" || mode === "walking") {
       if (route.clearance || route.ride) continue;
       const path = router(from.siteId, to.siteId, "walk");
       if (path) bind(route, "walk", path.legs, [from.door ? indoorTripFraction : 0, to.door ? 1 - indoorTripFraction : 1], { before, after });
@@ -118,7 +118,7 @@ export function walkingBindings(world, session, streets, authored, sameCourse) {
     }
     const ride = route.ride;
     if (!ride || ride.blocked) continue;
-    const trip = router.busJourney(from.siteId, to.siteId, ride);
+    const trip = router.transitJourney(world.services?.[ride.line]?.mode, from.siteId, to.siteId, ride);
     if (!trip || !signedService(ride, trip)) continue;
     if (ride.access_ticks > 0 && trip.access.length > 0) {
       const total = busFootDistance(from, trip.access, true);

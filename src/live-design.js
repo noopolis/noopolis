@@ -1,9 +1,11 @@
-import { parse, stringify } from "yaml";
+import { readPublicTransport } from "./public-transport.js";
+import { parse } from "yaml";
+import { streetWorldSource } from "./street-world-source.js";
 import { simulationSource, tickMinutes } from "./project-config.js";
 import { cityEnvironment, daylightState, forecastState, hasCityClock } from "./city-environment.js";
 import { installStreetService } from "./street-service.js";
 import { installStreetClearance } from "./street-clearance.js";
-import { installBusServices } from "./street-bus-service.js";
+import { installTransitServices } from "./street-transit-service.js";
 import { installStreetNavigation } from "./street-navigation.js";
 import { installRoadChanges, roadSections } from "./street-road-changes.js";
 import { streetContext } from "./street-paths-context.js";
@@ -182,6 +184,8 @@ export function liveSessionFiles(project, projectFiles) {
     decision.choices = decisionChoices(decision.choices[0].action, chance);
   }
   const session = { version: 1, world: path, ticks, startMinute: settings.startMinute ?? timing.startMinute, warnings };
+  const transport = readPublicTransport(project);
+  if (transport) session.publicTransport = transport;
   const forecast = forecastState(project, world).forecast;
   const lighting = daylightState(world, session.startMinute);
   const environment = {
@@ -209,8 +213,8 @@ export function liveSessionFiles(project, projectFiles) {
   const getStreets = streetContext(project);
   if (authored && !worldOnly) restoreParking(world, session, getStreets);
   const hasClearance = !worldOnly && installStreetClearance(project, world, session, getStreets);
-  const hasService = installBusServices(world, session, getStreets, () => tickMinutes(world.clock), authored);
-  const hasNavigation = installStreetNavigation(world, session, getStreets, authored);
+  const hasService = installTransitServices(world, session, getStreets, () => tickMinutes(world.clock), authored);
+  const hasNavigation = installStreetNavigation(world, session, getStreets, authored, !!session.publicTransport && hasService);
   if (world.navigation) {
     const paths = getStreets()?.city.streetPaths;
     const admitted = new Set(roadSections(world.navigation));
@@ -220,7 +224,7 @@ export function liveSessionFiles(project, projectFiles) {
   const roadsChanged = installRoadChanges(world, session, settings.roadChanges);
   return {
     ...(path === "Simfile" && !worldOnly && !installedStreetService && !hasClearance && !hasService && !hasNavigation && !roadsChanged
-      ? {} : { [path]: stringify(world, { lineWidth: 0 }) }),
+      ? {} : { [path]: streetWorldSource(world) }),
     "browser-agents.json": pretty({ version: 1, decisions }),
     "live-session.json": pretty(session),
   };

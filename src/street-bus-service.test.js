@@ -87,7 +87,9 @@ test("disconnected street circuits and Roman streets do not share a bus", () => 
 });
 
 test("an authored service name retains its bodies and binds only to matching physical stop endpoints", () => {
-  const project = canalMetropolis(3), world = parse(sessionInput(projectFiles(project)).world);
+  const project = canalMetropolis(3);
+  delete project.liveSession.publicTransport;
+  const world = parse(sessionInput(projectFiles(project)).world);
   const [generated, line] = Object.entries(world.services)[0], id = "Local 12";
   world.spawnfile = "./Spawnfile";
   world.services = { [id]: line };
@@ -106,6 +108,7 @@ test("an authored service name retains its bodies and binds only to matching phy
 
 test("two downloaded agents walk to a real curb, wait, share the physical bus and leave it circulating", async () => {
   const project = canalMetropolis(2), riders = project.people.slice(0, 2);
+  delete project.liveSession.publicTransport;
   const home = project.teams.find(g => g.id === "home-alder").name, work = project.teams.find(g => g.id === "lockside-works").name;
   for (const agent of project.people) agent.trips = [];
   const trip = { id: "out", from: home, to: work, departure: "08:00", minutes: 30, mode: "Bus", channels: [] };
