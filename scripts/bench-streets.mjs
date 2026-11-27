@@ -4,11 +4,23 @@ import path from "node:path";
 import { canalMetropolis, canalWard } from "../src/canal-ward.js";
 import { emptyWorkspace, STORAGE } from "../src/model.js";
 import { configureWeather } from "../src/simulation.js";
+import { generatedCityWorld } from "../src/city-environment.js";
 
 // Measure the morning rush in the offline build or the local development server.
 const households = Number(process.env.NOOPOLIS_BENCH_HOUSEHOLDS || 50);
 const project = process.env.NOOPOLIS_BENCH_LEGACY
   ? { ...canalWard(households), sceneRenderer: "metropolis" } : canalMetropolis(households);
+// Move the same authored rush hour twelve hours later to measure all lamps
+// and the same traffic load with the real Simfile clock after sunset.
+const night = process.env.NOOPOLIS_BENCH_NIGHT === "1";
+if (night) {
+  const clock = generatedCityWorld(project, { clock: {} }).variables.local_minute;
+  project.liveSession = { ...project.liveSession, startMinute: (clock.initial + 720) % 1440 };
+  for (const resident of project.people) for (const trip of resident.trips || []) {
+    const [hour, minute] = trip.departure.split(":");
+    trip.departure = String((Number(hour) + 12) % 24).padStart(2, "0") + ":" + minute;
+  }
+}
 const weather = process.env.NOOPOLIS_BENCH_WEATHER;
 if (weather) configureWeather(project, { mode: "scripted", pattern: [weather], interval: 1 });
 const source = process.argv[2] || "dist/offline.html";
@@ -32,13 +44,27 @@ try {
     window.streetPaints = [];
     window.streetMotion = [];
     const gl = WebGLRenderingContext.prototype, original = gl.clear, update = gl.bufferSubData;
+    const bind = gl.bindBuffer, allocate = gl.bufferData;
+    const arrayBuffers = new WeakMap(), trafficBuffers = new WeakSet();
     let previous = new Float32Array();
+    // Count only resident and vehicle transforms. Weather uploads also change
+    // while a city plays, even when its streets are empty.
+    gl.bindBuffer = function(target, buffer) {
+      if (target === this.ARRAY_BUFFER) arrayBuffers.set(this, buffer);
+      return bind.apply(this, arguments);
+    };
+    gl.bufferData = function(target, data, usage) {
+      const buffer = arrayBuffers.get(this);
+      if (target === this.ARRAY_BUFFER && buffer && usage === this.STREAM_DRAW) trafficBuffers.add(buffer);
+      return allocate.apply(this, arguments);
+    };
     gl.clear = function(...args) {
       if (this.canvas.id === "orbit") window.streetPaints.push(performance.now());
       return original.apply(this, args);
     };
     gl.bufferSubData = function(target, offset, data) {
-      if (this.canvas.id === "orbit" && data instanceof Float32Array && data.length >= 10) {
+      if (this.canvas.id === "orbit" && target === this.ARRAY_BUFFER && trafficBuffers.has(arrayBuffers.get(this))
+        && data instanceof Float32Array && data.length >= 10) {
         let changed = previous.length !== data.length;
         for (let i = 0; !changed && i < data.length; i += 10) {
           for (let j = 0; j < 7; j++) if (data[i + j] !== previous[i + j]) { changed = true; break; }
@@ -109,6 +135,8 @@ try {
       layouts: after.LayoutCount - before.LayoutCount,
       mainThreadPercent: +((after.TaskDuration - before.TaskDuration) * 100000 / timing.elapsed).toFixed(1) };
   };
+  const phase = await page.locator(".orbit-pane").getAttribute("data-day-phase");
+  if (night && phase !== "night") throw Error("The night shift must start with the lamps on.");
   const playback = await sample();
   const camera = await sample("pan");
   const zoom = await sample("zoom", 1500);
@@ -118,7 +146,7 @@ try {
     const gl = c.getContext("webgl"), ext = gl?.getExtension("WEBGL_debug_renderer_info");
     return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "software";
   });
-  console.log(JSON.stringify({ source: url.protocol === "file:" ? "offline" : "dev", agents: project.people.length, weather, viewport: [width, height], pixelRatio, slowdown, gpu, readyMsThroughTick3: ready, playback,
+  console.log(JSON.stringify({ source: url.protocol === "file:" ? "offline" : "dev", agents: project.people.length, weather, phase, viewport: [width, height], pixelRatio, slowdown, gpu, readyMsThroughTick3: ready, playback,
     camera, zoom, paused, finalTick: await dock.getAttribute("data-live-tick"), errors }, null, 2));
   const smooth = [playback, camera, zoom].every(s => s.fps >= 58 && s.paintsPerSecond >= 58 && s.p95FrameMs <= 18.5)
     && playback.movingFramesPerSecond >= 58;
