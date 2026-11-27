@@ -2,6 +2,27 @@
 
 ## Status
 
+Private cars now belong to the drivers declared by the simulation. A driver
+walks to the car, takes it around the corner, parks, and walks into the
+building. The nine-agent browser and native run agreed across 140 ticks,
+including the driver's walk to the park with the car still at work.
+The 200-agent Canal morning originally trapped four cars at one junction.
+Simfile now checks the space needed to finish a turn. Drivers on crossing
+paths yield, followers wait for the vehicle in front and parked cars retain
+their space. On the same morning all ten drivers arrived by 07:55. The
+18-tick browser and downloaded recordings matched byte for byte, and native
+Simfile matched every sample. The standalone Spawnfile compile covered the
+two-driver case. Its single-organization limit is 128 members.
+
+World identifies a car's driver, destination and parking place on hover and
+in Session activity. A headless offline editor showed a waiting driver and
+then all ten parked. The download's verification command checks the recorded
+body footprints during travel and parking. The street, session, editor and
+native runtime owners completed the movement and folder round-trip checks.
+On the M5 Pro at 1280 by 800, the offline rush-hour sample drew 60 changing
+frames per second with up to three private cars waiting. The main thread
+used 5.4 percent of the interval. Pausing produced zero city redraws.
+
 Canal Metropolis residents now follow connected sidewalks, marked crossings,
 canal bridges, traffic lanes and signed stops. Walkways shows the streets an
 agent can use. Children and adults fit the doors in each skin. Simfile supplies
@@ -691,8 +712,9 @@ project containing repeated teams and nested organizations.
 Each street skin draws and routes through the same physical path network.
 When a requested route is unavailable, World names the missing connection.
 Transit passengers walk to a stop and share a vehicle when their ride and
-position match. Ambient traffic follows a public Simfile odometer. A held
-reading holds its vehicles. A hidden World suspends local playback. Static
+position match. Private cars follow native body poses, including during stops
+and between trips. The optional automated rail service uses the public
+Simfile odometer. A hidden World suspends local playback. Static
 furniture and labels do no layout work for each moving resident.
 
 The welcome canvas stays empty. The society picker lists the newsroom replay
