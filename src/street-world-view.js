@@ -291,7 +291,8 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     }
     const next = ui.zoom + delta * (pivot ? 1 : ui.zoom);
     zoomAt(ui, Math.min(Math.max(3.2, 280 / camera.fit), Math.max(worldFit * .5 / camera.fit, next)), camera, at);
-    live.moveCamera();
+    if (pivot) live.moveCamera();
+    else draw();
   }
   const syncTools = bindOrbitInput(space, ui, tools, {
     draw: live.moveCamera, open, up, zoom, fit, interrupt: flight.cancel, panOnly: () => ui.cityPlan,
