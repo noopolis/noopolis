@@ -20,6 +20,11 @@ probabilities, the seed and the forecast. The weather package adds sun, clouds,
 rain, wind and ground wetness to the Simfile. A browser worker runs the actual
 Simfile and Spawnfile engines, including their local room transport.
 
+In **Canal Metropolis**, buses run a continuous loop through signed stops.
+Open the World clock and expand **Bus service** to see each bus's lap, next
+stop and passengers. City sessions start with a full local day. In **Session**
+you can switch daylight on or off and choose a scripted or weighted forecast.
+
 **Download session** records the seeded day as JSONL. **Export** includes the
 definitions, the same engines and a Node runner. In the extracted project,
 `node preview/play.mjs --verify --record` checks and records a full loop.
