@@ -113,7 +113,9 @@ test("a queued vehicle and its occupants wait for the same native substep and fi
   const sample = frameTransition(before, after);
   assert.deepEqual(sample(-.01), sample(0));
   assert.equal(sample(0.2).agents[0].progress, 0.5);
+  assert.equal(sample(0.2).vehicles[0].waiting, true);
   assert.equal(sample(0.5).agents[0].progress, 0.625);
+  assert.equal(sample(0.5).vehicles[0].waiting, false);
   assert.equal(sample(0.5).vehicles[0].progress, 0.625);
   assert.equal(sample(0.5).vehicles[0].at[0], 1.5);
   assert.ok(Math.abs(Math.abs(sample(0.5).vehicles[0].at[3]) - Math.PI) < 1e-6);
