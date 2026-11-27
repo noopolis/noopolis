@@ -33,7 +33,16 @@ export function busFootPose(place, path, leaving, progress, scale, queue, observ
     return observed && !place.inside ? observedFoot(step, observed) : step;
   }
   const metres = leaving ? distance - length : distance;
-  if (queue?.distance && metres > path.length) return { ...queue.path.atDistance(metres - path.length), stride: metres };
+  if (queue?.distance && metres > path.length) {
+    const slot = { ...queue.path.atDistance(metres - path.length), stride: metres };
+    if (!observed || progress >= 1) return slot;
+    const curb = path.at(1).at;
+    const gap = Math.hypot(observed[0] - curb[0], observed[1] - curb[1], observed[2] - curb[2]);
+    const spread = Math.max(0, 1 - gap / queue.distance);
+    const here = observedFoot(slot, observed);
+    here.at = here.at.map((v, i) => v + (slot.at[i] - curb[i]) * spread);
+    return here;
+  }
   const step = { ...path.at(path.length ? metres / path.length : 0), stride: Math.max(0, metres) };
   return observed ? observedFoot(step, observed) : step;
 }
