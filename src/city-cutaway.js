@@ -2,6 +2,7 @@ import { cityMesh } from "./city-mesh.js";
 import { interiorMesh } from "./city-interiors.js";
 import { buildingFloor } from "./building-mesh.js";
 import { floorFacing, floorWalls } from "./floor-architecture.js";
+import { projectWalkFloor } from "./indoor-walk.js";
 
 export function placeBounds(p) {
   const { width, depth } = p.shell;
@@ -70,18 +71,11 @@ export function floorInWorld(place, index, mesh) {
   const move = (node) => ({ ...node, at: project(node.at) });
   return {
     id: place.id,
-    index,
-    base,
+    ...projectWalkFloor(local, index, base, sy, project),
     ceiling: base + story - 0.05,
-    sy,
     faces: local.mesh.faces.map((f) => ({ ...f, points: f.points.map(project) })),
     partitions: local.partitions.map((edge) => edge.map(project)),
-    hallZ: z + local.hallZ * sz,
-    passages: local.passages.map(({ door, bounds: [left, right, back, front] }) => ({
-      door: project(door), bounds: [x + left * sx, x + right * sx, z + back * sz, z + front * sz],
-    })),
     seats: local.seats.map(seat => ({ ...move(seat), aisleX: x + seat.aisleX * sx })),
-    stairs: local.stairs && { ...move(local.stairs), foot: project(local.stairs.foot), top: project(local.stairs.top) },
     labels: local.labels.map(move),
   };
 }

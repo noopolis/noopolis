@@ -98,6 +98,8 @@ function plenary(m, b) {
     m.box(x - 0.11, 1.34, 0, 0.18, 0.25, 0.12, "#566963");
     for (const side of [-1, 1]) plant(m, x + 0.72, side * 1.28, 0.34, 0.86);
   }
+  // Walkers can circulate between the furniture and the four edges of the hall.
+  return [-w / 2 + .55, w / 2 - .55, -hall / 2 + .55, hall / 2 - .55];
 }
 
 function perimeter(local, { width: w, depth: d, summit }, yaw, plan) {
@@ -155,8 +157,8 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
   local.box(0, -0.02, 0, w + 0.3, 0.16, d + 0.3, summit ? "#b4a488" : "#9cafa3");
   local.ground(0, 0, w, d, 0.142, summit ? "#e6d9bc" : "#d5d5bc");
   const plenaryAt = summit && index === 0 ? [0, 1.13, 0] : null;
-  if (plenaryAt) plenary(local, b);
-  else {
+  const aisle = plenaryAt ? plenary(local, b) : null;
+  if (!plenaryAt) {
     local.ground(0, 0, w - 0.1, hall - 0.13, 0.15, "#c5af8d");
     for (let i = -w / 2 + 0.45; i < w / 2; i += 1.1) local.ground(i, 0, 0.036, hall - 0.24, 0.155, "#b6a386");
   }
@@ -226,7 +228,7 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
   const stairs = staircase(local, b.root.id, -w / 2 + 1.35, 0.16, 0, index, b.floors.length);
   const { frontX, frontZ } = floorFacing(yaw, plan);
   const walls = floorWalls(0, 0, w, d, 0.42, summit ? 2.6 : 2.25, partitions, frontX, frontZ);
-  return { mesh: local, seats, labels, plenary: plenaryAt, stairs, partitions, walls, hallZ: 0, passages };
+  return { mesh: local, seats, labels, plenary: plenaryAt, stairs, partitions, walls, hallZ: 0, passages, aisle };
 }
 
 export function upperFloor(m, b, index, yaw, plan) {

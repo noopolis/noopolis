@@ -86,6 +86,8 @@ export function agentPose(agent, locate) {
     b = locate(agent.to, agent.id);
   const t = agent.progress,
     id = agent.id;
+  if (a.indoor && a.inside.id === b.inside?.id)
+    return { ...a.indoor(a, b)(t), id, door: a.door, moving: true, seated: false, trail: [] };
   const along = (u) => {
     if (a.inside && b.inside && a.inside.id === b.inside.id)
       return { at: routePoint(a.at, b.at, u, agent.bend), inside: u < 0.5 ? a.inside : b.inside, door: a.door };
@@ -93,8 +95,10 @@ export function agentPose(agent, locate) {
       tail = b.inside ? 0.14 : 0;
     const start = a.door || a.at,
       end = b.door || b.at;
-    if (u < lead) return { at: mix(a.at, start, u / lead), inside: a.inside, door: a.door };
-    if (u > 1 - tail) return { at: mix(end, b.at, (u - 1 + tail) / tail), inside: b.inside, door: b.door };
+    if (u < lead) return a.indoor ? { ...a.indoor(a)(u / lead), door: a.door } :
+      { at: mix(a.at, start, u / lead), inside: a.inside, door: a.door };
+    if (u > 1 - tail) return b.indoor ? { ...b.indoor(undefined, b)((u - 1 + tail) / tail), door: b.door } :
+      { at: mix(end, b.at, (u - 1 + tail) / tail), inside: b.inside, door: b.door };
     return { at: routePoint(start, end, (u - lead) / (1 - lead - tail), agent.bend) };
   };
   const trail = [0.045, 0.09, 0.135].map((back) => along(Math.max(0, t - back))).filter((p) => !p.inside);

@@ -130,7 +130,7 @@ export function liveLayer(canvas, project) {
       drawn.push({
         id: sprite.pose.id, x: p.x, y: p.y, depth: p.depth ?? p.y, alpha: Math.min(1, sprite.alpha),
         size: sprite.size ?? view.size, moving: sprite.pose.moving, font,
-        stride: Math.hypot(sprite.at[0], sprite.at[2]),
+        stride: sprite.pose.stride ?? Math.hypot(sprite.at[0], sprite.at[2]),
         trail: sprite.pose.moving ? (sprite.pose.trail || []).map(place) : [],
       });
     }
