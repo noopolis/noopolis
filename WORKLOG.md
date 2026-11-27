@@ -2,6 +2,22 @@
 
 ## Status
 
+The operator chose live authoring in Noopolis World. Creating or opening a
+design should show its agents moving and using their workstations while the
+author shapes a route, adjusts its timing or changes an activity. A session or
+day can loop from its starting state. Spawnfile defines the participants and
+permissions. Simfile defines the clock, travel and effects. The skin uses
+those facts to draw movement in the existing city or building. At a decision,
+a script, seeded chance or an LLM may choose an allowed action. The acceptance
+check is to edit a route and compare the live arrival and work events with a
+local run exported from that same design and seed.
+
+Two read-only subagents checked the implementation surfaces. Simfile's trace
+runner already advances one tick at a time. The browser build check found
+Node-only dependencies in its current public entry points. Noopolis already
+has a draw pass for the mounted street scene. The browser runtime and its live
+agent positions still need to be connected, including across edits.
+
 Project ZIPs now carry offline checks for the cast, memberships, MCP access,
 room connections, world grants and routes. Native mode compiles the linked
 Spawnfile and gives its report to Simfile for validation. Filtered MCP grants
@@ -45,8 +61,7 @@ bedrooms upstairs. The harbor pier ends at the street. Camera and roof motion
 are continuous on the return to town, including when leaving the upper floor.
 Headless Chrome verified the round trip, a shared graphics context, room links
 and saved floors. The static build and 71 targeted checks passed. The stairs
-were also checked at widths of 385, 700 and 1318 pixels. The separate decision
-about playing a day in the city remains open.
+were also checked at widths of 385, 700 and 1318 pixels.
 
 Codex carried the city's architecture into household floors and individual
 workplaces. Ostia's house has a loom and hand mill. At its granary a clerk
@@ -57,7 +72,7 @@ to walking, and the editor also offers boats and carts. The static build and
 24 targeted checks passed, including reopening the offline editor after
 changing a journey and inspecting the same resident at home and work.
 
-**Active city proposal, awaiting the operator's choice of first Play mode**
+**Active city proposal, with live authoring as the first Play mode**
 
 An editable day in Ostia would follow one resident from home, along an authored
 route, and into the granary. Spawnfile membership tells us where the agent
@@ -68,9 +83,9 @@ mode into a pose, a tool or a moving vehicle.
 
 The acceptance check is to pause mid-journey, change view, and rewind. The
 same agent must appear once, at the same point at the same time in every view.
-Changing the architecture must preserve the journey. An editable schedule
-preview would be labeled as such. Replaying a recorded run would use Simfile's
-playback cursor. The operator has been asked which to implement first.
+Changing the architecture must preserve the journey. Noopolis presents current
+state from the running world while the author edits. Recording that same
+session supports later inspection and replay.
 
 Two Sol agents built the Metropolis and Roman Empire skins. Codex integrated
 them into the Library, preset picker, canvas and project settings. Metropolis
