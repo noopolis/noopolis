@@ -304,7 +304,7 @@ export function streetMesh(city) {
       block.civic.forEach((p) => p.kind === "park" ? drawCityPark(m, p, false) : workplace(m, p));
       m.tag(null);
     }
-  city.streetPaths = buildStreetPaths(city, false);
+  city.streetPaths = buildStreetPaths(city, false, city.architecture === "roman");
   paintStreetPaths(m, city.streetPaths);
   return m;
 }

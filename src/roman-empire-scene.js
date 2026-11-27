@@ -1,4 +1,4 @@
-import { joinRegionalPaths } from "./street-paths.js";
+import { joinRegionalPaths, streetNetwork } from "./street-network.js";
 import { cityMesh } from "./city-mesh.js";
 import { romanCoast, romanGround, romanRoads, romanSettlement, romanTerrain } from "./roman-empire-landscape.js";
 import { isHousehold, sceneSubtree } from "./scene-kind.js";
@@ -48,7 +48,7 @@ export function romanEmpireScene(project) {
   const mesh = cityMesh(), terrain = cityMesh(), districts = new Map();
   const world = {
     mesh, bounds: bounds.map(n => n * scale), height: 10 * scale, scale,
-    regions, districts, buildings: new Map(), places: new Map(), memberships: new Map(),
+    regions, districts, buildings: new Map(), places: new Map(), memberships: new Map(), streetPaths: streetNetwork(),
   };
   let nextProvince = bounds[2], index = 0;
   for (const row of rows.length ? rows : [{ settlements: [], length }]) {
@@ -98,7 +98,7 @@ export function romanEmpireScene(project) {
     districts.set(region.id, region);
     if (model) placeCity(world, model, region, (romanGround + .065) * scale);
   }
-  joinRegionalPaths(world.streetPaths, highways, scale, romanGround + .045);
+  joinRegionalPaths(world.streetPaths, highways, ([x, z]) => [x * scale, (romanGround + .045) * scale, z * scale]);
   for (const b of world.buildings.values()) world.height = Math.max(world.height, b.anchor[1]);
   return world;
 }

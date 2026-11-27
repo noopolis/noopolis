@@ -1,4 +1,5 @@
 import { addLine, axisNetwork, shifted, StreetGraph, trafficLanes } from "./street-paths-graph.js";
+import { streetNetwork } from "./street-network.js";
 
 const unique = (values) => [...new Set(values)].sort((a, b) => a - b);
 const within = (n, lo, hi) => n >= lo - 0.00001 && n <= hi + 0.00001;
@@ -151,7 +152,7 @@ export function buildStreetPaths(city, metro, roman = false) {
         const street = metro ? (side < 0 ? northRoad(z) : southRoad(z)) : z;
         const ride = transfer(xx, footZ, street, metro ? -side : side);
         const walk = point(xx, footZ, .321);
-        stops.bus.push({ id: "bus/" + col + "/" + row + "/" + side, walk, ride });
+        if (!roman) stops.bus.push({ id: "bus/" + col + "/" + row + "/" + side, walk, ride });
         const district = metro ? tile.district : tile.district?.id;
         if (district && !ports.has(district)) ports.set(district, { walk, drive: ride });
       }
@@ -183,6 +184,7 @@ export function buildStreetPaths(city, metro, roman = false) {
     roadPins.push([x, north], [x, south]);
     circuits.push({
       id: "block/" + col + "/" + row,
+      mode: roman ? "cart" : "drive",
       points: [shifted(atRoad(x, north), 1, 0, laneOffset), shifted(atRoad(x, south), -1, 0, laneOffset)],
     });
   }
@@ -242,5 +244,5 @@ export function buildStreetPaths(city, metro, roman = false) {
     for (let i = 1; i < marks.length; i++)
       river.link(point(channel, marks[i - 1], 0.14), point(channel, marks[i], 0.14), "water");
   }
-  return { walk, road, track, river, ports, stops, circuits, gate, gateLanes, roman, roadHeight };
+  return streetNetwork({ walk, road, track, river, ports, stops, circuits, gate, gateLanes, roman, roadHeight });
 }

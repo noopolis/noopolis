@@ -146,7 +146,7 @@ export function romanRoads(mesh, provinces) {
     routes.push({ from, to, points });
   }
   for (const [i, province] of provinces.entries()) {
-    const { x, z, settlements } = province, hub = "@province/" + province.id;
+    const { x, z, settlements } = province, hub = province.id;
     for (const node of settlements) {
       const gate = node.gate;
       const bend = (gate[0] + x) / 2;
@@ -154,7 +154,7 @@ export function romanRoads(mesh, provinces) {
     }
     if (i) {
       const previous = provinces[i - 1];
-      route("@province/" + previous.id, hub, [[previous.x, previous.z], [x, z]]);
+      route(previous.id, hub, [[previous.x, previous.z], [x, z]]);
     }
   }
   return routes;

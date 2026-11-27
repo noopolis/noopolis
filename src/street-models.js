@@ -1,4 +1,4 @@
-import { appendCityPaths } from "./street-paths.js";
+import { composeStreetNetwork, streetNetwork } from "./street-network.js";
 import { sceneArchitecture } from "./architecture-kits.js";
 import { streetMesh } from "./city-blocks.js";
 import { cityLayout } from "./city-layout.js";
@@ -10,7 +10,7 @@ export function metropolisScene(project) {
   const layout = metropolisLayout(project, architecture);
   const mesh = metropolisMesh(layout, architecture === "roman");
   const height = [...mesh.owners.values()].reduce((h, owner) => Math.max(h, owner.max[1]), 2.8);
-  return { ...layout, mesh, height };
+  return { ...layout, mesh, height, residentScale: 1 };
 }
 
 export function neighborhoodScene(project) {
@@ -25,7 +25,7 @@ export function neighborhoodScene(project) {
       memberships.get(p.id).push(site);
     }
   }
-  return { ...layout, blocks: [], height: 5.1, mesh, buildings, places, memberships };
+  return { ...layout, blocks: [], height: 5.1, residentScale: .7, mesh, buildings, places, memberships };
 }
 
 export function appendMesh(world, mesh, transform, groundOwner) {
@@ -38,7 +38,7 @@ export function placeCity(world, city, marker, elevation) {
   const [l, r, n, f] = city.bounds;
   const dx = marker.x - (l + r) / 2, dz = marker.z - (n + f) / 2;
   const move = ([x, y, z]) => [x + dx, y + elevation, z + dz];
-  appendCityPaths(world, city, move, marker.id);
+  composeStreetNetwork(world.streetPaths ||= streetNetwork(), city.streetPaths, marker.id, move);
   const offset = world.mesh.vertices.length / 6;
   appendMesh(world.mesh, city.mesh, move, marker.pickId);
   for (const b of city.buildings.values()) {
