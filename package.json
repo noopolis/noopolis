@@ -42,6 +42,7 @@
     "src/access.js",
     "src/rooms.js",
     "src/project-config.js",
+    "src/sim-time.js",
     "src/live-design.js",
     "src/live-anchors.js",
     "src/live-fleet.js",

@@ -1,6 +1,7 @@
 import { parse } from "yaml";
 import { vehicleDeclarations } from "./live-fleet.js";
 import { roadSections } from "./street-road-changes.js";
+import { tickMinutes } from "./sim-time.js";
 
 export function sessionInput(files) {
   const settings = JSON.parse(files["live-session.json"]);
@@ -25,12 +26,21 @@ export function sessionInput(files) {
     throw Error("The linked Spawnfile is missing from this project.");
   const publicVariables = Object.keys(parsed.variables || {}).filter(key => (parsed.variables[key].scope || "global") === "global");
   const bodySizes = parsed.bodies && Object.fromEntries(Object.entries(parsed.bodies).map(([id, body]) => [id, body.size]));
-  const busStops = Object.fromEntries(Object.entries(parsed.services || {}).filter(([, line]) => line.mode === "bus")
-    .map(([id, line]) => [id, Object.fromEntries(line.stops.map((stop, i) => [stop.id,
-      stop.id.startsWith("bus/") || stop.id.includes("/bus/") ? "Stop " + (i + 1) : stop.id]))]));
+  const services = Object.entries(parsed.services || {});
+  const transitStops = Object.fromEntries(services.map(([id, line]) => [id,
+    Object.fromEntries(line.stops.map((stop, i) => {
+      const label = settings.transitStopLabels?.[id]?.[stop.id];
+      const fallback = line.mode === "bus" && /(^|\/)bus\//.test(stop.id) ? "Stop " + (i + 1) : stop.id;
+      return [stop.id, typeof label === "string" && label.trim() ? label : fallback];
+    }))]));
+  const terminals = Object.fromEntries(services.flatMap(([id, line]) => {
+    const stop = line.stops.find(stop => stop.id === line.terminal);
+    return stop ? [[id, { stop: stop.id, dwell: stop.dwell_ticks }]] : [];
+  }));
   return { settings, world, manifests, seed: parsed.clock.seed, organizationRoot, publicVariables, places: parsed.places || {},
     ...(parsed.navigation && { roadSections: roadSections(parsed.navigation), roadChanges: parsed.navigation.changes ?? [] }),
     ...(bodySizes && { bodySizes }),
-    ...(Object.keys(busStops).length > 0 && { busStops }),
+    ...(Object.keys(transitStops).length > 0 && { transitStops, minutesPerTick: tickMinutes(parsed.clock) }),
+    ...(Object.keys(terminals).length > 0 && { terminals }),
     privateVehicles: vehicleDeclarations(parsed) };
 }

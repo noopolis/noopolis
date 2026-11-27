@@ -24,14 +24,30 @@ export function LiveVehicles({ project, input, target, frame, close }) {
   </details>;
 }
 
-export function LiveBuses({ frame, stops }) {
-  const buses = frame.vehicles?.filter(body => body.mode === "bus" && body.service);
-  if (!buses?.length) return null;
-  return <details className="live-transport-list live-buses"><summary>Bus service <span>{buses.length} {buses.length === 1 ? "bus" : "buses"}</span></summary>
-    <ul>{buses.map((bus, i) => {
-      const stop = bus.stop || bus.nextStop, label = stops?.[bus.service]?.[stop] || stop;
-      return <li key={bus.id} data-bus={bus.id}><strong>Bus {i + 1} · Lap {1 + (bus.lap || 0)}</strong>
-        <span>{bus.stop ? "At " : bus.waiting ? "In traffic toward " : "Heading to "}{label} · {bus.passengers.length} aboard
-          {bus.navigation === "detour" && " · On a detour"}{bus.navigation === "blocked" && " · Waiting for a road to reopen"}</span></li>;
-    })}</ul></details>;
+const services = { bus: ["Bus", "buses"], train: ["Train", "trains"], tram: ["Tram", "trams"] };
+
+function layoverText(body, tick, minutesPerTick) {
+  if (body.layoverUntil === undefined) return "";
+  const minutes = Math.max(0, body.layoverUntil - tick) * minutesPerTick;
+  if (!minutes) return " · Ready to depart";
+  return " · Layover, departs in " + (minutes < 1 ? Math.ceil(minutes * 60) + " sec" : Math.ceil(minutes) + " min");
+}
+
+export function LiveTransit({ frame, stops, minutesPerTick }) {
+  return Object.entries(services).map(([mode, [name, plural]]) => {
+    const vehicles = frame.vehicles?.filter(body => body.service && (body.mode === mode || mode === "train" && body.mode === "rail"));
+    if (!vehicles?.length) return null;
+    return <details key={mode} className={"live-transport-list live-" + plural}>
+      <summary>{name} service <span>{vehicles.length} {vehicles.length === 1 ? mode : plural}</span></summary>
+      <ul>{vehicles.map((body, i) => {
+        const stop = body.stop || body.nextStop, label = stops?.[body.service]?.[stop] || stop;
+        return <li key={body.id} data-service-vehicle={body.id} data-bus={mode === "bus" ? body.id : undefined}>
+          <strong>{name} {i + 1} · Lap {1 + (body.lap || 0)}</strong>
+          <span>{body.stop ? "At " : body.waiting ? "Waiting on the way to " : "Heading to "}{label}{layoverText(body, frame.tick, minutesPerTick)}
+            {" · " + body.passengers.length + " aboard"}{body.navigation === "detour" && " · On a detour"}
+            {body.navigation === "blocked" && " · Waiting for the route to reopen"}</span>
+        </li>;
+      })}</ul>
+    </details>;
+  });
 }

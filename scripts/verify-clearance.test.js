@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { verifyClearance } from "./verify-clearance.mjs";
+import { terminalVerifier, verifyClearance } from "./verify-clearance.mjs";
 
 test("the portable verifier catches a crossing between clear observations and a doubled parking bay", () => {
   const sizes = { east: [2, 1, 1], north: [2, 1, 1] };
@@ -22,4 +22,16 @@ test("the download verifies the passenger list while an empty bus keeps its iden
   assert.doesNotThrow(() => verifyClearance(sample(["Ada"], [rider]), sizes));
   assert.throws(() => verifyClearance(sample(["Ada", "Ada"], [rider]), sizes), /inconsistent seat/);
   assert.throws(() => verifyClearance(sample([], [rider]), sizes), /missing from the vehicle/);
+});
+
+test("portable terminal checks reject early departures, moving stations and partial first laps", () => {
+  const service = { ring: { stop: "depot", dwell: 2 } };
+  const frame = (tick, stop, lap = 0, until, x = 4) => ({ tick, bodies: [{ id: "shuttle", service: "ring", stop,
+    lap, layoverUntil: until, at: [x, 0, 0, 0] }] });
+  const arrival = [frame(0, "market"), frame(1), frame(2, "depot", 0, 4)];
+  const day = [...arrival, frame(3, "depot", 0, 4), frame(4), frame(5, "market"), frame(6, "depot", 1, 8)];
+  day.forEach(terminalVerifier(service));
+  for (const wrong of [frame(3), frame(3, "depot", 0, 4, 5), frame(3, "depot", 0, 5)])
+    assert.throws(() => [...arrival, wrong].forEach(terminalVerifier(service)), /shuttle at tick 3/);
+  assert.throws(() => [frame(0, "market"), frame(1, "depot", 1, 3)].forEach(terminalVerifier(service)), /shuttle at tick 1/);
 });
