@@ -99,7 +99,7 @@ export function LiveSettings({ project, input, onSave, close }) {
       <div className="live-transport"><label><input type="checkbox" name="canalRoutines" />Add school runs and park breaks</label></div>
       <small>Uses the original Canal timetables. Your edited trips are kept.</small>
     </div>}
-    {traffic === "source" ? <p>Street traffic is set in your Simfile.</p> : traffic && <label>Street traffic
+    {traffic === "source" ? <p>Automated rail service is set in your Simfile.</p> : traffic && <label>Automated rail service
       <select name="streetTraffic" defaultValue={traffic}><option value="on">On</option><option value="off">Off</option></select></label>}
     <label>Weather<select aria-label="Weather" value={weather} onChange={e => setWeather(e.target.value)}>{nativeWeather && <option value="native">From the Simfile</option>}<option value="off">No forecast package</option><option value="scripted">Scripted forecast</option><option value="weighted">Weighted forecast</option></select></label>
     {["scripted", "weighted"].includes(weather) && <><label>Ticks between forecasts<input name="interval" type="number" min="1" max="1440" defaultValue={config.interval} required /></label>

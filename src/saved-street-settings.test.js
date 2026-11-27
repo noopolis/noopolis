@@ -44,9 +44,9 @@ test("a saved Canal timetable upgrade keeps edited trips, custom residents, park
   assert.deepEqual(native, original);
 });
 
-test("street traffic respects the city skin, the session switch and an authored world odometer", () => {
+test("automated rail requires an enabled session or an authored world odometer", () => {
   const project = legacyCity(), world = parse(simulationSource(project));
-  assert.equal(streetTrafficSetting(project, world, inputFor(project)), "on");
+  assert.equal(streetTrafficSetting(project, world, inputFor(project)), "off");
   project.liveSession = { streetTraffic: false };
   assert.equal(streetTrafficSetting(project, world, inputFor(project)), "off");
   project.sceneRenderer = "city";
@@ -106,33 +106,33 @@ test("the Session upgrades a saved city in place and independently switches stre
   const apply = page.getByRole("button", { name: "Apply and restart" });
   const park = page.getByLabel("Find a place", { exact: true }).locator('option[value="lockside-park"]');
   const upgrade = page.getByRole("checkbox", { name: "Add school runs and park breaks" });
-  const traffic = page.getByRole("combobox", { name: "Street traffic" });
+  const traffic = page.getByRole("combobox", { name: "Automated rail service" });
   const saved = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).societies[0], STORAGE);
   await session.click();
   assert.equal(await park.count(), 0);
   assert.equal(await upgrade.isChecked(), false);
-  assert.equal(await traffic.inputValue(), "on");
+  assert.equal(await traffic.inputValue(), "off");
   await upgrade.check();
   await page.getByRole("button", { name: "Close session panel" }).click();
   assert.equal((await saved()).outdoorPlaces, undefined);
   await session.click();
   await upgrade.check();
-  await traffic.selectOption("off");
+  await traffic.selectOption("on");
   await apply.click();
   await park.waitFor({ state: "attached" });
   assert.equal(await park.textContent(), "Lockside Park");
   const updated = await saved();
   assert.deepEqual(updated.people[2].trips, project.people[2].trips);
   assert.ok(updated.people[0].trips.some(trip => trip.id === "school-run"));
-  assert.equal(inputFor(updated).publicVariables.includes("street_traffic_distance"), false);
+  assert.ok(inputFor(updated).publicVariables.includes("street_traffic_distance"));
   await session.click();
   assert.equal(await upgrade.count(), 0);
-  assert.equal(await traffic.inputValue(), "off");
+  assert.equal(await traffic.inputValue(), "on");
   await page.getByLabel("Find a place", { exact: true }).evaluate(el => { el.dataset.testSavedScene = "same"; });
-  await traffic.selectOption("on");
+  await traffic.selectOption("off");
   await apply.click();
   await page.getByRole("region", { name: "Session settings" }).waitFor({ state: "detached" });
   assert.equal(await page.getByLabel("Find a place", { exact: true }).getAttribute("data-test-saved-scene"), "same");
-  assert.ok(inputFor(await saved()).publicVariables.includes("street_traffic_distance"));
+  assert.equal(inputFor(await saved()).publicVariables.includes("street_traffic_distance"), false);
   assert.deepEqual(errors, []);
 });

@@ -19,7 +19,9 @@ export function normalizeLiveFrame(frame) {
     const place = moving ? undefined : text(a.place) || (progress >= 1 ? to || from : from || to);
     const bend = Number.isFinite(a.bend) ? Math.max(-2, Math.min(2, a.bend)) : 0;
     agents.push(moving ? { id, from, to, progress, bend, moving, mode: text(a.mode) || "walk",
-      ...(text(a.route) && { route: a.route }), ...(Number.isFinite(a.departedAt) && { departedAt: a.departedAt }) } : { id, place, moving });
+      ...(text(a.route) && { route: a.route }), ...(Number.isFinite(a.departedAt) && { departedAt: a.departedAt }),
+      ...(text(a.vehicleId) && { vehicleId: a.vehicleId, driver: text(a.driver), fromParking: text(a.fromParking),
+        toParking: text(a.toParking) }) } : { id, place, moving });
   }
   const w = frame.weather && typeof frame.weather === "object" ? frame.weather : null;
   return {
@@ -27,7 +29,7 @@ export function normalizeLiveFrame(frame) {
     renderTick: Number.isFinite(frame.renderTick) ? frame.renderTick : frame.tick || 0,
     loop: Number.isFinite(frame.loop) ? frame.loop : 0,
     trafficDistance: Number.isFinite(frame.trafficDistance) ? frame.trafficDistance : undefined,
-    agents,
+    agents, ...(Array.isArray(frame.vehicles) && { vehicles: frame.vehicles }),
     weather: w && {
       cloud: unit(w.cloud),
       rain: unit(w.rain),

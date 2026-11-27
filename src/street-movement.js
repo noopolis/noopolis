@@ -1,5 +1,6 @@
 import { agentPose, liveNoise, mix } from "./live-frame.js";
 import { cityMesh } from "./city-mesh.js";
+import { indoorTripFraction } from "./street-clearance-path.js";
 
 export function streetPose(agent, locate, router, person, scale = 1) {
   if (agent.offstage) return { id: agent.id, offstage: true };
@@ -13,9 +14,9 @@ export function streetPose(agent, locate, router, person, scale = 1) {
     const here = a.indoor ? a.indoor(a, b)(agent.progress, scale) : agentPose(agent, locate);
     return { ...here, id: agent.id, moving: true, mode: "walk", scale: here.scale ?? scale, child: person?.householdRole === "child" };
   }
-  const path = router(a.siteId, b.siteId, agent.mode);
+  const path = router(a.siteId, b.siteId, agent.mode, agent.vehicleId ? agent : undefined);
   if (!path) return { id: agent.id, offstage: true, unrouted: true, moving: true, from: agent.from, to: agent.to, mode: agent.mode };
-  const t = agent.progress, lead = a.door ? .12 : 0, tail = b.door ? .12 : 0;
+  const t = agent.progress, lead = a.door ? indoorTripFraction : 0, tail = b.door ? indoorTripFraction : 0;
   const child = person?.householdRole === "child";
   let step;
   if (t < lead || t > 1 - tail) {
@@ -33,7 +34,11 @@ export function streetPose(agent, locate, router, person, scale = 1) {
     step.stride = fraction * path.length;
     if (step.mode !== "walk" && agent.route) step.rideId = agent.route + "/" + (agent.departedAt ?? "") + "/" + (step.rideId || step.mode);
   }
-  return { ...step, id: agent.id, moving: true, child, scale: step.scale ?? scale };
+  const distance = (t - lead) / (1 - lead - tail) * path.length;
+  const bay = path.driveRange && (distance < path.driveRange.start ? agent.from :
+    distance > path.driveRange.end ? agent.to : undefined);
+  return { ...step, id: agent.id, moving: true, child, scale: step.scale ?? scale,
+    ...(agent.vehicleId && { vehicleId: agent.vehicleId, parkingPlace: bay }) };
 }
 
 export function streetServices(router, distance, scale) {

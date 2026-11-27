@@ -6,6 +6,7 @@ import { projectOrbit } from "./orbit-camera.js";
 import { createStreetRouter } from "./street-paths.js";
 import { streetPose, streetServices, walkwayMesh } from "./street-movement.js";
 import { trafficInstances } from "./traffic-models.js";
+import { streetFleet } from "./street-vehicles.js";
 
 // Each world engine keeps its own camera and scene. These adapters say where its places are,
 // which seated figures a live agent replaces, and where the weather has to stay outside.
@@ -20,7 +21,8 @@ export function streetLive(canvas, city, project, resolve) {
   const scale = city.residentScale ?? 1;
   const architecture = sceneArchitecture(project);
   const streetLevel = city.buildings.values().next().value?.shell.base || 0;
-  let poses = [], outside = [], services = [], missing = "", paths = null;
+  const fleet = streetFleet(router, locate, scale);
+  let poses = [], outside = [], traffic = [], missing = "", paths = null;
   function locate(key, id) {
     let byPlace = locations.get(id);
     if (!byPlace) locations.set(id, byPlace = new Map());
@@ -30,17 +32,21 @@ export function streetLive(canvas, city, project, resolve) {
   return {
     set(frame) {
       layer.set(frame);
+      const cars = fleet.prepare(layer.frame?.vehicles);
       poses = (layer.frame?.agents || []).map(agent => {
         const previous = stationary.get(agent.id);
         if (!agent.moving && !agent.offstage && previous?.place === agent.place && previous) return previous.pose;
-        const pose = streetPose(agent, locate, router, people.get(agent.id), scale);
+        const legacy = cars.get(agent.vehicleId);
+        const rider = legacy?.origin ? { ...agent, fromParking: legacy.fromParking, toParking: legacy.toParking } : agent;
+        const pose = streetPose(rider, locate, router, people.get(agent.id), scale);
         if (!agent.moving && !agent.offstage) stationary.set(agent.id, { place: agent.place, pose });
         return pose;
       });
       byId.clear();
       for (const pose of poses) byId.set(pose.id, pose);
       outside = poses.filter(p => !p.offstage && !p.inside);
-      services = streetServices(router, layer.frame?.trafficDistance, scale);
+      const visible = outside.filter(p => !(cars.has(p.vehicleId) && (p.mode === "drive" || p.mode === "cart")));
+      traffic = visible.concat(fleet.poses(cars, byId), streetServices(router, layer.frame?.trafficDistance, scale));
       const gap = poses.find(p => p.unrouted);
       missing = gap ? "No mapped " + gap.mode + " route from " + gap.from + " to " + gap.to : "";
     },
@@ -54,8 +60,7 @@ export function streetLive(canvas, city, project, resolve) {
     traffic(overlay) {
       const interior = overlay?.amount > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
         p.inside?.id === overlay.id && p.inside.floor === overlay.inside.index) : [];
-      const residents = interior.length ? outside.concat(interior) : outside;
-      return trafficInstances(residents.concat(services), architecture);
+      return trafficInstances(interior.length ? traffic.concat(interior) : traffic, architecture);
     },
     // An agent who left this floor must also disappear from its furnished seats.
     prepare(overlay) {
