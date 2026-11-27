@@ -2,6 +2,33 @@
 
 ## Status
 
+Street layouts now build circular services from connected, signed stops.
+Each bus has a permanent identity and occupies its lane while empty or full.
+Simfile advances the route, resolves traffic and records who boards and exits.
+In the 18-tick Canal morning, four buses ran a loop with 24 signed stops and
+up to six riders shared a bus. All ten private cars parked at work by 08:00.
+Authored worlds keep their own declared services. Roman streets do not generate
+modern buses.
+
+Generated city sessions cover 24 hours in 288 five-minute ticks by default.
+The city teams and street scenes share the same clock. Residents can wait on
+the sidewalk through rain, and house windows and headlights brighten at dusk.
+Session settings allow scripted or weighted weather and independent daylight.
+Offline settings survived reload and export, including explicitly disabling
+either package. The street, runtime, environment and editor owners completed
+their implementation and share a two-resident downloadable replay test.
+
+In the offline evening pilot both residents boarded the same bus. The bus
+completed at least two laps and continued empty after they stepped off. The
+downloaded recorder matched the browser byte for byte. The portable verifier
+checks physical spacing and passenger lists. An independent native CLI run
+matched the service events. All 252 editor checks passed with headless Chrome
+and the local CLIs enabled. All 1,766 native Simfile tests passed.
+
+The 200-resident morning reached 60 moving frames per second in fair weather
+and heavy rain at 1280 by 800 on the M5 Pro. The rainy sample used 7.6 percent
+of main-thread time and paused playback caused zero street redraws.
+
 Private cars now belong to the drivers declared by the simulation. A driver
 walks to the car, takes it around the corner, parks, and walks into the
 building. The nine-agent browser and native run agreed across 140 ticks,
@@ -9,8 +36,9 @@ including the driver's walk to the park with the car still at work.
 The 200-agent Canal morning originally trapped four cars at one junction.
 Simfile now checks the space needed to finish a turn. Drivers on crossing
 paths yield, followers wait for the vehicle in front and parked cars retain
-their space. On the same morning all ten drivers arrived by 07:55. The
-18-tick browser and downloaded recordings matched byte for byte, and native
+their space. In the earlier run with only private road vehicles, all ten
+drivers arrived by 07:55. The 18-tick browser and downloaded recordings
+matched byte for byte, and native
 Simfile matched every sample. The standalone Spawnfile compile covered the
 two-driver case. Its single-organization limit is 128 members.
 
