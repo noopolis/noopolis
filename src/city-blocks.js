@@ -1,6 +1,7 @@
 import { drawCityPark } from "./city-parks.js";
 import { buildStreetPaths } from "./street-paths-layout.js";
 import { paintStreetPaths } from "./street-paths-paint.js";
+import { streetPavement } from "./street-light-surfaces.js";
 import { cityMesh, illuminated } from "./city-mesh.js";
 import { workplaceDetails, civicStyles } from "./city-architecture.js";
 
@@ -243,7 +244,7 @@ export function streetMesh(city) {
     half = city.channelWidth / 2,
     ch = city.channelX;
   m.box(cx, -1.42, cz, r - l, 1.23, t - b, "#b4a58a");
-  m.box(cx, -0.25, cz, r - l + 0.08, 0.27, t - b + 0.08, road);
+  streetPavement(m, "box", cx, -0.25, cz, r - l + 0.08, 0.27, t - b + 0.08, road);
   // The recessed canal has its own bed, quays and crossings.
   m.ground(ch, cz, 2 * half, t - b, 0.044, city.canal ? "#6ba9a8" : "#a8be90");
   for (const side of [-1, 1]) {
@@ -265,7 +266,7 @@ export function streetMesh(city) {
   const crossZ = [b + 1.65, ...city.zs.map((z) => z + city.depth / 2 + city.gap / 2)];
   for (const z of crossZ) {
     m.box(ch, 0.085, z, city.channelWidth + 2.6, 0.25, 2.9, "#d6c7a8");
-    m.ground(ch, z, city.channelWidth + 2.62, 1.93, 0.345, road);
+    streetPavement(m, "ground", ch, z, city.channelWidth + 2.62, 1.93, 0.345, road);
     for (const side of [-1, 1]) {
       m.box(ch, 0.41, z + side * 1.34, city.channelWidth + 1.9, 0.19, 0.12, "#aeae96");
       for (let x = ch - half; x <= ch + half; x += 2) m.box(x, 0.31, z + side * 1.34, 0.17, 0.51, 0.17, "#ded1af");
@@ -284,10 +285,10 @@ export function streetMesh(city) {
         continue;
       }
       m.tag(block.district.id);
-      m.box(x, 0.04, z, w, 0.22, d, "#e0d2b6");
+      streetPavement(m, "box", x, 0.04, z, w, 0.22, d, "#e0d2b6");
       m.ground(x, z, w - 0.55, d - 0.56, 0.274, "#b9c69c");
-      m.ground(x, z, w - 0.1, 2.52, 0.283, "#d9ccb0");
-      m.ground(x, z, w + 0.12, 1.65, 0.29, road);
+      streetPavement(m, "ground", x, z, w - 0.1, 2.52, 0.283, "#d9ccb0");
+      streetPavement(m, "ground", x, z, w + 0.12, 1.65, 0.29, road);
       for (const { side, plots, civicX } of block.frontages) {
         m.ground(civicX, z + side * 4.7, 8.58, 6.47, 0.305, "#c7bfaa");
         tree(m, civicX + 3.55, z + side * 7.13, index + 5, 0.31, 1.06);
@@ -305,6 +306,6 @@ export function streetMesh(city) {
       m.tag(null);
     }
   city.streetPaths = buildStreetPaths(city, false, city.architecture === "roman");
-  paintStreetPaths(m, city.streetPaths);
+  paintStreetPaths(m, city.streetPaths, city, false);
   return m;
 }

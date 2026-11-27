@@ -1,6 +1,7 @@
 import { StreetGraph } from "./street-paths-graph.js";
 import { placeParking, prepareStreetParking } from "./street-parking.js";
 import { clearanceArea, parkingClearance } from "./street-parking-geometry.js";
+import { placeLamp } from "./street-light-surfaces.js";
 
 const composedClearance = new WeakMap();
 
@@ -27,7 +28,7 @@ export function streetNetwork({
   walk = new StreetGraph(), road = new StreetGraph(true), track = new StreetGraph(), river = new StreetGraph(),
   ports = new Map(), stops = {}, parking = new Map(), ...geometry
 } = {}) {
-  return { walk, road, track, river, ports, parking, stops: { bus: [], rail: [], boat: [], ...stops }, ...geometry };
+  return { walk, road, track, river, ports, parking, lamps: [], stops: { bus: [], rail: [], boat: [], ...stops }, ...geometry };
 }
 
 export function connectStreetGate(network, id, walk, lanes = []) {
@@ -57,6 +58,7 @@ export function composeStreetNetwork(target, source, scope, transform) {
     });
   }
   reserveBays(target, source, scope, transform);
+  for (const lamp of source.lamps || []) target.lamps.push(placeLamp(lamp, scope, transform));
   if (source.gate) {
     connectStreetGate(target, scope, transform(source.gate), source.gateLanes?.map(transform));
     if (source.parkingArea !== undefined) target.ports.get(scope).parkingArea = scope + "/" + source.parkingArea;
