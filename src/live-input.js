@@ -1,4 +1,5 @@
 import { parse } from "yaml";
+import { vehicleDeclarations } from "./live-fleet.js";
 
 export function sessionInput(files) {
   const settings = JSON.parse(files["live-session.json"]);
@@ -22,5 +23,6 @@ export function sessionInput(files) {
   if ((parsed.spawnfile || !settings.worldOnly) && !Object.hasOwn(manifests, [...segments, "Spawnfile"].join("/")))
     throw Error("The linked Spawnfile is missing from this project.");
   const publicVariables = Object.keys(parsed.variables || {}).filter(key => (parsed.variables[key].scope || "global") === "global");
-  return { settings, world, manifests, seed: parsed.clock.seed, organizationRoot, publicVariables, places: parsed.places || {} };
+  return { settings, world, manifests, seed: parsed.clock.seed, organizationRoot, publicVariables, places: parsed.places || {},
+    privateVehicles: vehicleDeclarations(parsed) };
 }

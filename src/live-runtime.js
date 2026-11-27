@@ -1,4 +1,6 @@
 import { sampleWeather } from "./weather-package.js";
+import { parse } from "yaml";
+import { trackPrivateVehicles, vehicleDeclarations } from "./live-fleet.js";
 
 // Both clocks advance once per step. The scene only receives observations.
 export function openLiveSession(input, engines) {
@@ -9,6 +11,8 @@ export function openLiveSession(input, engines) {
   const transitTimes = new Map();
   const anchor = id => settings.anchors?.[id] || id;
   const missing = new Set(settings.unmapped || []);
+  const plan = input.privateVehicles === undefined ? vehicleDeclarations(parse(source)) : input.privateVehicles;
+  const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking);
   let observed = {};
   function step(loop = 0) {
     const { actions, messages } = organization?.step(world.tick, observed) || { actions: [], messages: [] };
@@ -17,30 +21,38 @@ export function openLiveSession(input, engines) {
     if (world.done) events.push(...world.finish());
     const agents = [];
     const departing = new Set(events.filter(event => event.kind === "presence.left").map(event => event.actor));
+    const arrivals = new Map(events.filter(event => event.kind === "presence.arrived" && event.payload.motion)
+      .map(event => [event.actor, event.payload.motion]));
     for (const [place, ids] of Object.entries(sample.occupancy))
       for (const id of ids) {
         if (!actors.has(id)) throw Error("Simfile places unknown Spawnfile agent " + id + ".");
         transitTimes.delete(id);
-        agents.push({ id, place: anchor(place), ...(missing.has(place) ? { offstage: true } : {}) });
+        agents.push({ id, place: anchor(place), ...(arrivals.has(id) && { arrivalMotion: arrivals.get(id) }),
+          ...(missing.has(place) ? { offstage: true } : {}) });
       }
-    for (const { agent: id, from, to, route, mode, ticksRemaining } of sample.transit) {
+    for (const { agent: id, from, to, route, mode, ticksRemaining, progress, departedAt, motion, body, driver } of sample.transit) {
       if (!actors.has(id)) throw Error("Simfile moves unknown Spawnfile agent " + id + ".");
       const duration = departing.has(id) ? ticksRemaining : transitTimes.get(id) ?? ticksRemaining;
       transitTimes.set(id, duration);
-      agents.push({ id, from: anchor(from), to: anchor(to), progress: 1 - ticksRemaining / duration,
-        ...(route ? { route, departedAt: sample.tick - (duration - ticksRemaining) } : {}), ...(mode ? { mode: mode.toLowerCase() } : {}),
+      agents.push({ id, from: anchor(from), to: anchor(to), progress: progress ?? 1 - ticksRemaining / duration,
+        ...(route ? { route, departedAt: departedAt ?? sample.tick - (duration - ticksRemaining) } : {}),
+        ...(motion ? { motion } : {}), ...(arrivals.has(id) && { arrivalMotion: arrivals.get(id) }),
+        ...(mode ? { mode: mode.toLowerCase() } : {}),
+        ...(body && actors.has(driver) && { vehicleId: body, driver }),
         ...(missing.has(from) || missing.has(to) ? { offstage: true } : {}) });
     }
+    const vehicles = fleet?.(events, agents, sample);
     const trafficDistance = sample.variables.street_traffic_distance;
     const frame = { tick: sample.tick, loop, agents, weather: sampleWeather(sample.variables),
-      ...(Number.isFinite(trafficDistance) ? { trafficDistance } : {}) };
+      ...(vehicles?.length ? { vehicles } : {}), ...(Number.isFinite(trafficDistance) ? { trafficDistance } : {}) };
     return { frame, sample, events, actions, messages, actResults, done: world.done };
   }
   return { step, warnings: [...settings.warnings, ...world.warnings], organization };
 }
 
-export function recordedTick({ sample, events, actions, messages, actResults }) {
-  return JSON.stringify({ sample, events, actions, messages, actResults }) + "\n";
+export function recordedTick({ frame, sample, events, actions, messages, actResults }) {
+  const vehicles = frame?.vehicles?.map(({ at, trail, motion, arrivalMotion, ...vehicle }) => vehicle);
+  return JSON.stringify({ sample, events, actions, messages, actResults, ...(vehicles?.length && { vehicles }) }) + "\n";
 }
 
 export function attachLiveWorker(port, engines) {
