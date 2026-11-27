@@ -14,6 +14,17 @@ Choose **New society**, **New organization**, **Use a preset**, or **Open saved*
 Projects are saved in this browser. Open a project to enter its canvas and agent roster.
 An editor bookmark opens that project. Projects returns to the project list.
 
+Choose **Play the newsroom** to follow two agents through a morning shift.
+The World clock opens the activity log. **Session** edits travel times, scripts,
+probabilities, the seed and the forecast. The weather package adds sun, clouds,
+rain, wind and ground wetness to the Simfile. A browser worker runs the actual
+Simfile and Spawnfile engines, including their local room transport.
+
+**Download session** records the seeded day as JSONL. **Export** includes the
+definitions, the same engines and a Node runner. In the extracted project,
+`node preview/play.mjs --verify --record` checks and records a full loop.
+Worlds with weather also include a read-only `weather_current` MCP tool.
+
 Each society preset shows a miniature of its groups, agents and connections.
 Use the trash button beside a saved project or choose **Delete society** in
 the open society’s menu to remove its browser copy. For a connected folder,

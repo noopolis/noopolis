@@ -22,8 +22,7 @@ import { openReplay } from "./replay-panel.js";
 import { availableProjectName, blankProject, projectFromTemplate, projectTemplates } from "./projects.js";
 import { draftKey, folderRead, folderDismissed, readFolderDraft, restoreFolder } from "./io.js";
 
-let data,
-  readError = "";
+let data, readError = "";
 try {
   data = readWorkspace();
 } catch (error) {
@@ -34,7 +33,7 @@ const society = () => projectForUrl(data.societies, new URL(location.href));
 const ui = { memories: memoryPackets() };
 let redraw = () => {},
   graph,
-  revision = 0,
+  revision = 0, liveRevision = 0,
   toastTimer,
   folderId = "",
   folderState = null;
@@ -84,7 +83,7 @@ function attachEditor(editor) {
   redraw = editor?.draw || (() => {});
 }
 const canvasActions = {
-    persist, visitScene,
+    persist, visitScene, persistLive: () => { writeChanges(society(), true, false); render(true); },
     toast,
     focusChanged: () => {
       syncPlace(society(), ui.focus);
@@ -118,7 +117,7 @@ function render(keepWorld = false) {
   const scrollTop = app.querySelector(".inspect-scroll")?.scrollTop || 0;
   const prior = app.querySelector("#inspector")?.dataset;
   if (page === "map") syncPlace(s, ui.focus);
-  paint({ data, libraries, project: s, ui, onAction: action, onCreate: createBlank, editor: { tools: canvasActions, revision, keepWorld, inspect: select, onMount: attachEditor } });
+  paint({ data, libraries, project: s, ui, onAction: action, onCreate: createBlank, editor: { tools: canvasActions, revision, liveRevision, keepWorld, inspect: select, onMount: attachEditor } });
   const sheet = app.querySelector("#inspector");
   if (sheet && ui.selected === prior?.entity && ui.tab === prior?.tab)
     sheet.querySelector(".inspect-scroll").scrollTop = scrollTop;
@@ -127,8 +126,9 @@ function render(keepWorld = false) {
       .find(({ dataset: b }) => b.action === previous.action && b.id === previous.id && b.orbitId === previous.orbitId)
       ?.focus({ preventScroll: true });
 }
-function writeChanges(project, markDirty) {
-  revision++;
+function writeChanges(project, markDirty, geometryChanged = true) {
+  liveRevision++;
+  if (geometryChanged) revision++;
   const editFolder = markDirty && project && folderId === project.id;
   if (editFolder) ui.dirty = true;
   try {

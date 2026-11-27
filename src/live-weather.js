@@ -74,6 +74,12 @@ export function weatherPlan(weather, view, tick = 0) {
     streaks.push({ x: liveNoise("rain", i) * reach - (slope > 0 ? slope * view.h : 0) + slope * y, y });
   }
   const glide = tick * wind * 0.22;
+  const leaves = (wind < 0.3 ? [] : groundCells(view, basis, 95, 800))
+    .filter(c => c.pick < (wind - 0.25) * (1 - rain * 0.7) * 0.65)
+    .map(c => {
+      const phase = frac(c.b + tick * (0.12 + 0.18 * wind)), drift = (phase - 0.5) * c.cell;
+      return { x: c.x + heading[0] * drift, z: c.z + heading[1] * drift, lift: Math.sin(Math.PI * phase), turn: c.a };
+    });
   const clouds = (cloud < 0.04 ? [] : groundCells(view, basis, 300, 320, [heading[0] * glide, heading[1] * glide]))
     .filter((c) => c.pick < 0.12 + cloud * 0.8)
     .map((c) => ({ x: c.x, z: c.z, radius: c.cell * (0.36 + 0.3 * c.a) * (0.6 + 0.4 * cloud) }));
@@ -83,7 +89,7 @@ export function weatherPlan(weather, view, tick = 0) {
       ripple: rain > 0.05 ? frac(c.b + tick * 0.45) : 0 }));
   const light = sun * (1 - 0.78 * cloud);
   return {
-    basis, lean, streak, streaks, clouds, puddles, light,
+    basis, lean, streak, streaks, clouds, puddles, leaves, light,
     veil: Math.min(0.42, 0.3 * cloud + 0.1 * rain),
     sheen: 0.2 * wet,
     cloudAlpha: 0.1 + 0.2 * cloud,
@@ -158,15 +164,17 @@ export function paintWeather(ctx, view, weather, tick) {
     ctx.fillStyle = "rgba(60,70,84," + plan.veil.toFixed(3) + ")";
     ctx.fillRect(0, 0, w, h);
   }
-  // Each cloud floats above its own shadow.
+  // Rain clouds take on the cooler light of the same sky.
+  const cloudTone = Math.round(225 - 57 * weather.rain);
+  const cloudColor = [cloudTone, cloudTone + 6, cloudTone + 12].join(",");
   for (const c of plan.clouds) {
     const lift = c.radius * 0.9,
       at = view.project([c.x, g + lift, c.z]),
       r = c.radius * plan.basis.scale * 0.5;
     for (const [dx, dy, k] of [[-0.62, 0.1, 0.62], [0, -0.16, 0.86], [0.64, 0.12, 0.58]]) {
       const puff = ctx.createRadialGradient(at.x + dx * r, at.y + dy * r, r * k * 0.25, at.x + dx * r, at.y + dy * r, r * k);
-      puff.addColorStop(0, "rgba(236,240,238," + (plan.cloudAlpha * 1.5).toFixed(3) + ")");
-      puff.addColorStop(1, "rgba(236,240,238,0)");
+      puff.addColorStop(0, "rgba(" + cloudColor + "," + (plan.cloudAlpha * 1.1).toFixed(3) + ")");
+      puff.addColorStop(1, "rgba(" + cloudColor + ",0)");
       ctx.fillStyle = puff;
       ctx.fillRect(at.x + (dx - k) * r, at.y + (dy - k) * r, 2 * k * r, 2 * k * r);
     }
@@ -188,6 +196,19 @@ export function paintWeather(ctx, view, weather, tick) {
       ctx.lineTo(w * 0.08 + Math.cos(a + 0.12) * reach * 1.4, -h * 0.06 + Math.sin(a + 0.12) * reach * 1.4);
       ctx.fill();
     }
+  }
+  for (const leaf of plan.leaves) {
+    const at = view.project([leaf.x, g + 0.25 + leaf.lift * 0.8, leaf.z]);
+    ctx.save();
+    ctx.translate(at.x, at.y);
+    ctx.rotate(Math.atan2(plan.lean.y, plan.lean.x) + (leaf.turn - 0.5) * leaf.lift);
+    ctx.beginPath();
+    ctx.moveTo(-3, 0);
+    ctx.quadraticCurveTo(0, -2.7 * leaf.lift, 3.5, 0);
+    ctx.quadraticCurveTo(0, 2, -3, 0);
+    ctx.fillStyle = leaf.turn < 0.5 ? "rgba(209,181,118,.8)" : "rgba(170,190,137,.8)";
+    ctx.fill();
+    ctx.restore();
   }
   if (plan.streaks.length) {
     ctx.beginPath();

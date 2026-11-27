@@ -113,7 +113,7 @@ export function liveLayer(canvas, project) {
     const ctx = surface.getContext("2d");
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, view.w, view.h);
-    if (frame.weather) paintWeather(ctx, view, frame.weather, frame.tick);
+    if (frame.weather) paintWeather(ctx, view, frame.weather, frame.renderTick);
     const drawn = [],
       place = view.place || view.project;
     for (const sprite of sprites) {

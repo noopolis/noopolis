@@ -29,6 +29,7 @@ export function streetLive(canvas, city, project, resolve) {
       const open = smooth(0.35, 0.8, overlay?.amount || 0),
         sprites = [];
       for (const pose of poses) {
+        if (pose.offstage) continue;
         if (!pose.inside) {
           sprites.push({ pose, at: pose.at, alpha: 1 });
           continue;
@@ -73,7 +74,7 @@ export function buildingLive(canvas, b, project) {
       if (!layer.frame) return;
       const sprites = [];
       for (const pose of poses) {
-        if (atSeat(pose)) continue;
+        if (pose.offstage || atSeat(pose)) continue;
         const alpha = !pose.inside || b.summit ? 1 : 1 - Math.min(1, Math.abs(position - pose.inside.floor) * 1.6);
         sprites.push({ pose, at: pose.at, alpha });
       }

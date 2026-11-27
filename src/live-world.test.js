@@ -180,6 +180,11 @@ test("weather follows its inputs and repeats for the same tick", () => {
 });
 
 test("rain leans with the wind in scene coordinates, whatever the camera heading", () => {
+  const dry = sky({ wind: 0.9, direction: 90 });
+  const windOnly = weatherPlan(dry, view(), 1);
+  assert.equal(windOnly.streaks.length, 0);
+  assert.ok(windOnly.leaves.length > 0);
+  assert.notDeepEqual(windOnly.leaves, weatherPlan(dry, view(), 2).leaves);
   const east = weatherPlan(sky({ rain: 0.8, wind: 1, direction: 90 }), view(0), 1);
   const west = weatherPlan(sky({ rain: 0.8, wind: 1, direction: 270 }), view(0), 1);
   const light = weatherPlan(sky({ rain: 0.8, wind: 0.3, direction: 90 }), view(0), 1);

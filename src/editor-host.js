@@ -10,6 +10,7 @@ import { skinOwner } from "./scene-kind.js";
 // inspector or adding the second view keeps the first surface mounted.
 export function mountEditor(deck, project, ui, inspect, actions, { previewTitle } = {}) {
   const mounted = new Map();
+  let liveFrame = null;
   function unmount(pane) {
     const entry = mounted.get(pane);
     if (!entry) return;
@@ -63,11 +64,14 @@ export function mountEditor(deck, project, ui, inspect, actions, { previewTitle 
       const observer = new ResizeObserver(resize);
       observer.observe(stage);
       mounted.set(pane, { panel, graph, resize, observer, revision, focus: ui.focus, selected: ui.selected, tool: ui.tool });
+      if (!canvas && liveFrame) graph.setLiveFrame?.(liveFrame);
     }
   }
   const graphFor = (pane) => mounted.get(pane || (ui.view === "map" ? "canvas" : "world"))?.graph;
   return {
     project, sync,
+    liveMount: () => mounted.get("world")?.panel.querySelector(".live-mount") || null,
+    setLiveFrame: frame => { liveFrame = frame; graphFor("world")?.setLiveFrame?.(frame); },
     draw: () => { for (const { graph } of mounted.values()) graph.draw(); },
     clear: () => graphFor("canvas")?.clear(),
     follow: (id) => graphFor("world")?.follow?.(id),
