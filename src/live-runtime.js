@@ -2,6 +2,7 @@ import { sampleWeather } from "./weather-package.js";
 import { sampleDaylight } from "./daylight-package.js";
 import { parse } from "yaml";
 import { trackPrivateVehicles, vehicleDeclarations } from "./live-fleet.js";
+import { mergeRoadChanges } from "./street-road-changes.js";
 
 // Both clocks advance once per step. The scene only receives observations.
 export function openLiveSession(input, engines) {
@@ -49,11 +50,14 @@ export function openLiveSession(input, engines) {
     const trafficDistance = sample.variables.street_traffic_distance;
     const daylight = sampleDaylight(sample.variables);
     const frame = { tick: sample.tick, loop, agents, weather: sampleWeather(sample.variables),
+      ...(input.roadSections?.length && { roadSections: input.roadSections, closedRoads: sample.closedSections ?? [] }),
       ...(daylight && { daylight, simTime: sample.sim_time }),
       ...(vehicles?.length ? { vehicles } : {}), ...(Number.isFinite(trafficDistance) ? { trafficDistance } : {}) };
     return { frame, sample, events, actions, messages, actResults, done: world.done };
   }
-  return { step, warnings: [...settings.warnings, ...world.warnings], organization };
+  return { step, warnings: [...settings.warnings, ...world.warnings], organization,
+    get tick() { return world.tick; }, get done() { return world.done; },
+    scheduleNavigation: changes => world.scheduleNavigation(changes) };
 }
 
 export function recordedTick({ frame, sample, events, actions, messages, actResults }) {
@@ -62,11 +66,16 @@ export function recordedTick({ frame, sample, events, actions, messages, actResu
 }
 
 export function attachLiveWorker(port, engines) {
-  let session, input, loop = 0;
+  let session, input, nextPass, loop = 0, edits = [];
+  function fresh(source, changes) {
+    const take = openLiveSession(source, engines);
+    if (changes.length) take.scheduleNavigation(changes);
+    return take;
+  }
   port.onmessage = ({ data }) => {
     try {
       if (data.type === "record") {
-        const take = openLiveSession(data.input, engines);
+        const take = fresh(data.input, data.roadChanges || []);
         let chunk = "";
         for (let tick = 0; tick < data.input.settings.ticks; tick++) {
           chunk += recordedTick(take.step());
@@ -78,17 +87,28 @@ export function attachLiveWorker(port, engines) {
       }
       if (data.type === "open") {
         input = data.input;
+        edits = [];
+        nextPass = null;
         session = openLiveSession(input, engines);
         loop = 0;
+      } else if (data.type === "road") {
+        const target = session.done ? (nextPass ??= fresh(input, edits)) : session;
+        const change = { tick: target.tick, section: data.id, closed: data.closed };
+        const closedRoads = target.scheduleNavigation([change]);
+        edits = mergeRoadChanges(edits, [change]);
+        port.postMessage({ type: "road-changed", change, closedRoads, nextPass: target !== session });
+        return;
       } else if (data.type === "restart" || data.type === "loop") {
-        session = openLiveSession(input, engines);
+        session = nextPass ?? fresh(input, edits);
+        nextPass = null;
         loop = data.type === "loop" ? loop + 1 : 0;
       } else if (data.type !== "step") throw Error("Unknown live simulation command.");
       const { frame, sample, events, messages, actResults, done } = session.step(loop);
       port.postMessage({ type: "frame", frame, simTime: sample.sim_time, localMinute: frame.daylight?.minute ?? sample.variables.local_minute, events: events.filter((event) => event.kind !== "clock.sync"),
         messages, actResults, done, warnings: session.warnings });
     } catch (error) {
-      port.postMessage({ type: "error", message: error instanceof Error ? error.message : String(error) });
+      const failure = data?.type === "road" ? { type: "road-error", id: data.id } : { type: "error" };
+      port.postMessage({ ...failure, message: error instanceof Error ? error.message : String(error) });
     }
   };
 }

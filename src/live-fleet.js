@@ -114,7 +114,7 @@ export function trackPrivateVehicles(plan, actors, anchor, unmapped, parking) {
       const { id, driver, mode } = car;
       const body = physical.get(id), place = body?.place ?? car.place;
       const state = { id, driver, mode, ...(body?.at && { at: body.at }), ...(body?.trail && { trail: body.trail }),
-        ...(body?.waiting && { waiting: true }),
+        ...(body?.waiting && { waiting: true }), ...(body?.navigation && { navigation: body.navigation }),
         ...(arrivals.has(id) && { arrivalMotion: arrivals.get(id) }) };
       if (place !== undefined) return { ...state, place: anchor(place), ...(bay(id, place) && { parking: bay(id, place) }),
         ...(unmapped.has(place) && { offstage: true }) };

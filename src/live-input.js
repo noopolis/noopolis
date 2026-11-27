@@ -1,5 +1,6 @@
 import { parse } from "yaml";
 import { vehicleDeclarations } from "./live-fleet.js";
+import { roadSections } from "./street-road-changes.js";
 
 export function sessionInput(files) {
   const settings = JSON.parse(files["live-session.json"]);
@@ -28,6 +29,7 @@ export function sessionInput(files) {
     .map(([id, line]) => [id, Object.fromEntries(line.stops.map((stop, i) => [stop.id,
       stop.id.startsWith("bus/") || stop.id.includes("/bus/") ? "Stop " + (i + 1) : stop.id]))]));
   return { settings, world, manifests, seed: parsed.clock.seed, organizationRoot, publicVariables, places: parsed.places || {},
+    ...(parsed.navigation && { roadSections: roadSections(parsed.navigation), roadChanges: parsed.navigation.changes ?? [] }),
     ...(bodySizes && { bodySizes }),
     ...(Object.keys(busStops).length > 0 && { busStops }),
     privateVehicles: vehicleDeclarations(parsed) };
