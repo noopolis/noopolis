@@ -11,7 +11,7 @@ import { designFiles } from "./io.js";
 import { buildingLocator } from "./live-anchors.js";
 import { agentPose, normalizeLiveFrame } from "./live-frame.js";
 import { frameTransition } from "./live-motion.js";
-import { teamFields } from "./model.js";
+import { emptyWorkspace, STORAGE, teamFields, validateSociety } from "./model.js";
 import { blankProject } from "./projects.js";
 import { summitScene } from "./summit-scene.js";
 
@@ -25,11 +25,12 @@ async function visit(t, skin, count) {
   const names = ["binding", "copper", "dye", "foils", "lacquers", "pigments", "quills", "shells", "vellum"].slice(0, count);
   for (const id of names) {
     project.teams.push({ ...teamFields(id, "Workshop " + id, root.id), groupType: "Team" });
-    project.people.push({ id: "maker-" + id, name: "Maker " + id, role: "Cartographer", teamIds: [id], traits: [], tools: [], trips: [] });
+    project.people.push({ id: "maker-" + id, name: "Maker " + id, role: "Cartographer", teamIds: [id],
+      story: "", goal: "", instructions: "", traits: [], tools: [], trips: [] });
   }
   const person = project.people.at(-1), from = names.at(-1), to = names.at(-2);
   person.trips.push({ id: "review", from, to, departure: "09:00", minutes: 10, mode: "Walk", channels: [] });
-  const files = designFiles(project), dir = await mkdtemp(path.join(tmpdir(), "noopolis-building-walk-"));
+  const files = designFiles(validateSociety(project)), dir = await mkdtemp(path.join(tmpdir(), "noopolis-building-walk-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const engine = path.join(dir, "engine.mjs");
   await writeFile(engine, files["preview/engine.mjs"]);
@@ -113,4 +114,61 @@ test("summit delegates walk around the plenary table and keep their progress in 
       previous = view.at;
     }
   }
+
+  const driver = process.env.NOOPOLIS_PLAYWRIGHT;
+  await t.test("the offline editor keeps a paused delegate on screen through pointer-centered zoom",
+    { skip: !driver, timeout: 25000 }, async ui => {
+      const traveler = project.people.at(-1), trip = traveler.trips[0];
+      // Put a complete observed tick on the staircase so the normal Pause button can hold it.
+      const count = 20;
+      const physical = buildingLocator(layout, project);
+      const step = Array.from({ length: count }, (_, i) => i).find(i => {
+        const at = agentPose({ id: traveler.id, from: trip.from, to: trip.to, moving: true, progress: i / count }, physical).at;
+        return at[1] > 1.4 && at[1] < 3.5;
+      });
+      assert.ok(step > 0);
+      trip.minutes = count * 5;
+      const { chromium } = await import(driver);
+      const browser = await chromium.launch({ channel: "chrome", headless: true });
+      ui.after(() => browser.close());
+      const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 } });
+      await page.context().setOffline(true);
+      await page.addInitScript(({ key, saved }) => localStorage.setItem(key, JSON.stringify(saved)),
+        { key: STORAGE, saved: { ...emptyWorkspace(), active: project.id, societies: [project] } });
+      const url = new URL("../dist/offline.html", import.meta.url);
+      url.searchParams.set("page", "canvas"); url.searchParams.set("project", project.id);
+      await page.goto(url.href);
+      const pane = page.locator(".building-pane"), canvas = await pane.locator("canvas#orbit").elementHandle();
+      await page.getByRole("button", { name: "Play live simulation" }).click();
+      await page.waitForFunction(tick => document.querySelector(".building-pane")?.dataset.liveTick === String(tick), 2 + step);
+      await page.getByRole("button", { name: "Pause live simulation" }).click();
+      const marker = () => pane.locator(".live-world-layer").evaluate(field => {
+        const { width, height } = field, pixels = field.getContext("2d").getImageData(0, 0, width, height).data;
+        let count = 0, sx = 0, sy = 0;
+        for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 30) {
+          const index = (i - 3) / 4; count++; sx += index % width; sy += Math.floor(index / width);
+        }
+        const rect = field.getBoundingClientRect();
+        return { count, x: rect.x + sx / count * rect.width / width, y: rect.y + sy / count * rect.height / height };
+      });
+      const first = await marker();
+      assert.ok(first.count > 0);
+      await page.mouse.move(first.x, first.y);
+      const zoom = page.locator('[data-pane="world"] [data-zoom]');
+      const initialZoom = await zoom.textContent();
+      for (let i = 0; i < 6; i++) {
+        const before = parseInt(await zoom.textContent());
+        await page.mouse.wheel(0, -160);
+        await page.waitForFunction(n => parseInt(document.querySelector('[data-pane="world"] [data-zoom]').textContent) > n, before);
+      }
+      const last = await marker();
+      const drift = Math.hypot(last.x - first.x, last.y - first.y);
+      assert.ok(last.count > first.count, "the actor grows with the scene");
+      assert.ok(drift < 16, "zoom leaves the actor under the pointer");
+      assert.equal(await pane.getAttribute("data-live-tick"), String(2 + step));
+      assert.equal(await pane.getAttribute("data-live-agents"), "1");
+      assert.ok(await canvas.evaluate(el => el === document.querySelector(".building-pane canvas#orbit")));
+      ui.diagnostic(initialZoom + " to " + await zoom.textContent() + ", " + first.count + " to " + last.count +
+        " actor pixels, " + drift.toFixed(1) + " CSS pixels from the pointer at tick " + (2 + step));
+    });
 });
