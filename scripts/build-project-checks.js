@@ -1,7 +1,8 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
+import { writePayload } from "./write-payload.js";
 
 export async function buildProjectChecks() {
   const root = new URL("../", import.meta.url);
@@ -37,5 +38,5 @@ export async function buildProjectChecks() {
     newsroomDelivery: await readFile(new URL("harness/newsroom-delivery.mjs", root), "utf8"),
     support: gzipSync(support.outputFiles[0].contents, { level: 9 }).toString("base64"),
   };
-  await writeFile(new URL("src/project-check-payload.json", root), JSON.stringify(payload, null, 2) + "\n");
+  await writePayload(new URL("src/project-check-payload.json", root), JSON.stringify(payload, null, 2) + "\n");
 }

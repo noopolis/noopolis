@@ -2,9 +2,10 @@ import { build } from "esbuild";
 import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { writePayload } from "./write-payload.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dirs = process.argv.slice(2);
@@ -46,5 +47,5 @@ for (const file of Object.keys(result.metafile.inputs)) {
 }
 const licenses = [...notices].sort().join("\n");
 const artifact = { provenance, sha256, workerSha256, moduleFooter, licenses, gzip: gzipSync(source, { level: 9 }).toString("base64") };
-writeFileSync(path.join(root, "src/browser-engine-payload.json"), JSON.stringify(artifact) + "\n");
+await writePayload(new URL("../src/browser-engine-payload.json", import.meta.url), JSON.stringify(artifact) + "\n");
 console.log("Built public browser engines", sha256, source.length, "bytes");
