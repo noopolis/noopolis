@@ -11,6 +11,8 @@ test("a Canal Metropolis resident is visible in the apartment, on the commute an
   skip: !driver, timeout: 35000,
 }, async t => {
   const project = { ...canalWard(1), sceneRenderer: "metropolis" };
+  // Keep the weather layer clear so painted pixels can reveal a duplicate avatar.
+  project.liveSession = { ...project.liveSession, weather: false };
   const [worker, student] = project.people;
   const [home, workplace] = worker.teamIds;
   const { chromium } = await import(driver);

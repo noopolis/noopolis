@@ -43,6 +43,11 @@
 .live-transport-list li { display: grid; gap: 2px; padding: 6px 0; line-height: 1.4; }
 .live-transport-list li + li { border-top: 1px solid #394238; }
 .live-driver { padding: 2px 0; border: 0; background: transparent; color: #daf0d3; font: inherit; text-decoration: underline; cursor: pointer; }
-@container (max-width: 530px) { .map-panel:has(.live-dock) > .map-title p { display: none; } .map-panel:has(.live-dock) > .map-title .title-line { max-width: 100%; } }
+@container (max-width: 530px) {
+  .map-panel:has(.live-dock) > .map-title p {
+    position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .map-panel:has(.live-dock) > .map-title .title-line { max-width: 100%; }
+}
 @container (max-width: 335px) { .live-sky { display: none; } .map-panel:has(.live-dock) > .map-title { padding-right: 154px; } }
 @media (max-height: 650px) { .live-popover { max-height: 40vh; } }
