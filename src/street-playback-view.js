@@ -40,8 +40,8 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
     const riders = buses.reduce((count, bus) => count + bus.passengers.length, 0);
     if (pane.dataset.liveBuses !== String(buses.length)) pane.dataset.liveBuses = String(buses.length);
     if (pane.dataset.liveBusRiders !== String(riders)) pane.dataset.liveBusRiders = String(riders);
-    painter.draw(camera, ratio, overlay, traffic, live.lighting);
-    live.paint(camera, cut);
+    painter.draw(camera, ratio, overlay, traffic, live.lighting, live.atmosphere(camera));
+    live.paint(cut);
     if (warning.textContent !== live.warning) {
       warning.textContent = live.warning;
       warning.hidden = !live.warning;

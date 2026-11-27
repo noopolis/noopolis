@@ -2,18 +2,18 @@ import { buildingLocator, graphLocator, streetLocator } from "./live-anchors.js"
 import { sceneArchitecture } from "./architecture-kits.js";
 import { smooth } from "./live-frame.js";
 import { liveLayer } from "./live-layer.js";
-import { projectOrbit } from "./orbit-camera.js";
 import { createStreetRouter } from "./street-paths.js";
 import { streetPose, streetServices, walkwayMesh } from "./street-movement.js";
 import { trafficInstances } from "./traffic-models.js";
 import { streetFleet } from "./street-vehicles.js";
-import { streetWeatherGround } from "./street-weather-ground.js";
+import { createCityWeather } from "./city-weather.js";
+import { streetWeatherSurface, buildingWeatherSurface } from "./city-weather-surface.js";
+import { streetLampPools } from "./street-lights.js";
 
 // Each world engine keeps its own camera and scene. These adapters say where its places are,
 // which seated figures a live agent replaces, and where the weather has to stay outside.
 const atSeat = (pose) => pose.seated && !pose.moving;
 const avatarSize = camera => camera.scale * .55;
-const raised = (perimeter, top) => [...perimeter, ...perimeter.map(([x, , z]) => [x, top, z])];
 
 function curbQueue(agents) {
   const sizes = new Map(), positions = new Map();
@@ -33,8 +33,8 @@ export function streetLive(canvas, city, project, resolve) {
   const locations = new Map(), stationary = new Map(), byId = new Map(), seats = new WeakMap();
   const scale = city.residentScale ?? 1;
   const architecture = sceneArchitecture(project);
-  const streetLevel = city.buildings.values().next().value?.shell.base || 0;
-  const ground = streetLevel + .02, groundFrom = streetWeatherGround(city, ground);
+  const streetLamps = streetLampPools(city);
+  let weather;
   const fleet = streetFleet(router, locate, scale);
   let poses = [], outside = [], traffic = [], missing = "", paths = null;
   function locate(key, id) {
@@ -75,6 +75,14 @@ export function streetLive(canvas, city, project, resolve) {
     },
     get warning() { return missing; },
     get lighting() { return layer.lighting; },
+    atmosphere(camera) {
+      const frame = layer.frame;
+      if (!frame) return null;
+      if (frame.weather) weather ??= createCityWeather({ ...streetWeatherSurface(city), seed: project.id });
+      const sky = frame.weather ? weather(frame, camera) : null;
+      const lamps = streetLamps(frame.daylight);
+      return lamps.count ? { ...sky, lamps } : sky;
+    },
     network(overlay, show) {
       if (!show) return overlay;
       paths ??= walkwayMesh(router);
@@ -106,14 +114,10 @@ export function streetLive(canvas, city, project, resolve) {
         if (part.floor === overlay.inside.index) overlay.hidden = part.hidden;
       }
     },
-    paint(camera, overlay) {
+    paint(overlay) {
       if (!layer.frame) return;
       const open = smooth(0.35, 0.8, overlay?.amount || 0);
-      const masks = overlay && open > 0
-        ? [{ points: raised(overlay.perimeter, overlay.inside.ceiling), alpha: open }] : [];
-      layer.paint({ w: camera.w, h: camera.h, project: camera.project, ground, masks,
-        visibleGround: layer.frame.weather?.wet >= .04 ? groundFrom(camera) : undefined,
-        bounds: city.bounds, size: avatarSize(camera), worldAgents: outside.length +
+      layer.paint({ worldAgents: outside.length +
           (open ? poses.filter(p => !atSeat(p) && p.inside?.id === overlay.id && p.inside.floor === overlay.inside.index).length : 0) }, []);
     },
     dispose: layer.dispose,
@@ -123,12 +127,21 @@ export function streetLive(canvas, city, project, resolve) {
 export function buildingLive(canvas, b, project) {
   const layer = liveLayer(canvas, project);
   let shifts = new Map(),
-    scene,
+    scene, weather, weatherLayout,
     poses = [];
   const locate = buildingLocator(b, project, b.summit ? (floor) => shifts.get(floor) || [0, 0] : undefined);
   return {
     set: layer.set,
     get lighting() { return layer.lighting; },
+    atmosphere(camera) {
+      if (!layer.frame?.weather || !scene) return null;
+      const layout = scene.layout || "building";
+      if (weatherLayout !== layout) {
+        weatherLayout = layout;
+        weather = createCityWeather({ ...buildingWeatherSurface(b, scene), seed: project.id });
+      }
+      return weather(layer.frame, camera);
+    },
     // Summit decks are drawn apart, so poses follow the scene that is about to be drawn.
     prepare(next) {
       if (!layer.frame) return null;
@@ -142,7 +155,7 @@ export function buildingLive(canvas, b, project) {
       poses = layer.poses(locate);
       return new Set(poses.filter((pose) => !atSeat(pose)).map((pose) => pose.id));
     },
-    paint(camera, walls, position, bounds) {
+    paint(camera, position) {
       if (!layer.frame) return;
       const sprites = [];
       for (const pose of poses) {
@@ -150,12 +163,7 @@ export function buildingLive(canvas, b, project) {
         const alpha = !pose.inside || b.summit ? 1 : 1 - Math.min(1, Math.abs(position - pose.inside.floor) * 1.6);
         sprites.push({ pose, at: pose.at, alpha });
       }
-      const masks = walls.filter((wall) => wall.perimeter).map((wall) => ({
-        points: raised(wall.perimeter, wall.perimeter[0][1] + (b.summit ? 2.2 : 1.9)),
-        alpha: wall.outlineOpacity ?? 1,
-      }));
-      layer.paint({ w: camera.w, h: camera.h, project: camera.project, ground: 0.08, masks, bounds,
-        outdoor: 1 - smooth(0.5, 0.95, (camera.scale * b.rw) / camera.w), size: avatarSize(camera) }, sprites);
+      layer.paint({ w: camera.w, h: camera.h, project: camera.project, size: avatarSize(camera) }, sprites);
     },
     dispose: layer.dispose,
   };
@@ -165,22 +173,16 @@ export function graphLive(canvas, project) {
   const layer = liveLayer(canvas, project);
   return {
     set: layer.set,
-    paint(state, layout, visible, ownerId, elements) {
+    paint(state, visible, ownerId, elements) {
       const w = canvas.clientWidth,
         h = canvas.clientHeight;
       const poses = layer.poses(graphLocator(project, visible, ownerId));
       const away = new Set(poses.filter((pose) => !atSeat(pose)).map((pose) => pose.id));
       for (const [id, el] of elements) el.classList.toggle("live-away", away.has(id));
       if (!layer.frame) return;
-      const gain = layout.unit * state.zoom;
-      const project3d = ([x, y, z]) => {
-        const p = projectOrbit({ x, y, z }, state.yaw, state.tilt, state.orthographic);
-        return { x: w / 2 + state.orbitPan.x + p.x * gain, y: h / 2 + state.orbitPan.y + p.y * gain, depth: p.z };
-      };
       const sprites = poses.filter((pose) => !atSeat(pose) && !pose.offstage)
         .map((pose) => ({ pose, at: pose.at, alpha: 1 }));
-      layer.paint({ w, h, project: project3d, place: ([x, , y]) => ({ x, y, depth: y }), ground: -2,
-        bounds: [-184, 184, -184, 184], outdoor: 0.7,
+      layer.paint({ w, h, project: ([x, , y]) => ({ x, y, depth: y }),
         size: Math.max(20, Math.min(30, 24 * Math.sqrt(state.zoom))) }, sprites);
     },
     dispose: layer.dispose,

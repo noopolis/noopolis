@@ -61,7 +61,7 @@ export function orbit(canvas, s, u, inspect, actions) {
         layout.first + 1 + "–" + (layout.first + layout.points.length - 1) + " of " + layout.total;
     }
     hits = paintOrbit(canvas, u, scene, layout, elements, hovered);
-    live.paint(u, layout, hits, scene.owner.id, elements);
+    live.paint(u, hits, scene.owner.id, elements);
     badge.textContent = Math.round(u.zoom * 100) + "%";
     restoreFocus?.focus({ preventScroll: true });
   }
