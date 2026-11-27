@@ -2,6 +2,60 @@
 
 ## Status
 
+Canal Metropolis residents now follow connected sidewalks, marked crossings,
+canal bridges, traffic lanes and signed stops. Walkways shows the streets an
+agent can use. Children and adults fit the doors in each skin. Simfile supplies
+the journey, departure, transport mode and distance travelled by street traffic.
+Spawnfile supplies the decisions. Parents and children can depart as a group.
+The city offers school drop-offs, buses, cars, bicycles and lunchtime park visits.
+Existing projects can opt into the routines in Session. Edited trips are preserved.
+
+The paths, rendering and native journey contracts had separate owners. Noopolis
+combined them and checked actual street pixels, seat occupancy, pause and resume.
+Nine residents completed the same 140 ticks in the download and native CLIs.
+The 07:30 escort reached school at 07:40. The parent reached work at 08:15
+and returned from the park at 12:45. The missed-pickup case left the child
+at school. An authored odometer overrides the generated street traffic.
+
+The old 200-resident city painted 30.8 frames per second and recalculated
+layout 486 times in 2.6 seconds of playback. The offline rush-hour benchmark
+painted 60 with five layouts and 4.9 percent main-thread time. The sample
+included up to 107 residents outside and 70 vehicles. Panning also reached
+60 and pausing stopped redraws. Chrome on an M5 Pro repeated the playback at
+390 by 844 CSS pixels, at double pixel density and with 4x CPU throttling.
+These are bounded morning samples. The benchmark is in scripts/bench-streets.mjs.
+The rainy rush-hour sample also reached 60 fps. With WebGL disabled, a
+698 by 315 pixel world view sustained 60 fps during playback and panning.
+On the same M5 Pro, software rendering took about 20 percent of the main
+thread while watching and 68 percent while panning.
+The running Vite app also drew 60 changing frames per second at 1280 by 800.
+Its 200-agent rush hour used 3.7 percent of the main thread with a fixed
+camera, 5.4 percent while panning and 5.6 percent while zooming. Pausing
+stopped the city redraws. Each benchmark used a fresh browser workspace.
+
+The operator chose automatic waypoints. Authors choose destinations, transport
+and times. Skin components generate the entrances, walking surfaces, traffic
+lanes, stops and stairs from their placement. A new house and pottery studio
+connected in both city layouts, and moving the studio regenerated the walk
+to its new door. A pedestrian-only courtyard joined a regional path.
+Three towns in one region retained their own carts, roads and rail services.
+An unassigned visitor can walk or drive in from the city gate. A named,
+unmapped destination keeps the resident offstage.
+
+A seven-department office and a nine-department summit both completed a
+09:00 to 09:10 visit on their exported clocks. The routes used their room
+openings, stair landings and, at the summit, the aisle around the plenary
+table. Changing the deck spacing kept all 801 sampled positions at the same
+stage of the trip. The city cutaway uses the same indoor routing.
+
+Rebuilding the standalone app while a reader imported its voice harness
+exposed a partial JSON file. Export payloads now use atomic replacement
+and preserve the timestamp on identical content.
+The static build and 155 default checks passed. A separate headless Chrome
+run passed all 27 selected navigation, playback, export and rendering checks.
+The custom summit's offline zoom check followed its paused delegate on the
+stairs through six wheel steps with less than one pixel of pointer drift.
+
 Canal Metropolis showed residents outside while Simfile placed them at home.
 The shared street renderer projected every indoor occupant onto a closed
 building's doorstep. It now keeps occupants on their own floor and takes
@@ -633,6 +687,13 @@ revisions and offline use. The public Spawnfile CLI compiled the exported
 project containing repeated teams and nested organizations.
 
 ## Decisions
+
+Each street skin draws and routes through the same physical path network.
+When a requested route is unavailable, World names the missing connection.
+Transit passengers walk to a stop and share a vehicle when their ride and
+position match. Ambient traffic follows a public Simfile odometer. A held
+reading holds its vehicles. A hidden World suspends local playback. Static
+furniture and labels do no layout work for each moving resident.
 
 The welcome canvas stays empty. The society picker lists the newsroom replay
 first, followed by the editable G7 and G20 rosters. The replay fixes its news
