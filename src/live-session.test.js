@@ -163,7 +163,15 @@ test("a school carpool, a connecting bus and a park visit follow the selected na
     v.passengers?.includes(parent.id) && v.passengers.includes(neighbour.id)));
   assert.ok(sharedRide, "both commuters board the same circulating bus");
   const approach = frameTransition(ticks[3].frame, ticks[4].frame)(0.5);
-  assert.deepEqual(approach.agents.find(a => a.id === parent.id), { ...rider(3, parent), progress: 0.75 });
+  const arriving = approach.agents.find(a => a.id === parent.id);
+  for (const key of ["id", "route", "from", "to", "driver", "vehicleId", "mode", "departedAt"])
+    assert.equal(arriving[key], rider(3, parent)[key]);
+  assert.equal(arriving.progress, .75);
+  assert.equal(arriving.footStage, "egress");
+  assert.ok(arriving.footProgress > 0 && arriving.footProgress < 1);
+  const exit = rider(4, parent).arrivalFoot.footSegments.find(s => s.stage === "egress");
+  assert.ok(exit.from < .5 && exit.to > .5 && arriving.at.length === 4);
+  assert.notDeepEqual(arriving.at, exit.at);
   assert.equal(rider(15, parent).place, office);
   assert.equal(rider(16, parent).mode, "walk");
   assert.equal(rider(17, parent).place, park);

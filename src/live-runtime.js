@@ -4,6 +4,14 @@ import { parse } from "yaml";
 import { trackPrivateVehicles, vehicleDeclarations } from "./live-fleet.js";
 import { mergeRoadChanges } from "./street-road-changes.js";
 
+function footObservation({ at, trail, trailTimes, navigation, footStage, footProgress, footSegments }) {
+  if (!at && !footSegments?.length) return undefined;
+  return {
+    ...(at && { at }), ...(trail && { trail, trailTimes }), ...(navigation && { navigation }),
+    ...(footStage && { footStage, footProgress }), ...(footSegments?.length && { footSegments }),
+  };
+}
+
 // Both clocks advance once per step. The scene only receives observations.
 export function openLiveSession(input, engines) {
   const { world: source, manifests, seed, settings } = input;
@@ -23,23 +31,33 @@ export function openLiveSession(input, engines) {
     if (world.done) events.push(...world.finish());
     const agents = [];
     const departing = new Set(events.filter(event => event.kind === "presence.left").map(event => event.actor));
-    const arrivals = new Map(events.filter(event => event.kind === "presence.arrived" && event.payload.motion)
-      .map(event => [event.actor, event.payload.motion]));
+    const arrivals = new Map(), transfers = new Map();
+    for (const event of events) {
+      if (event.kind === "presence.arrived") arrivals.set(event.actor, event.payload);
+      else if (event.kind === "service.boarded") transfers.set(event.actor, event.payload);
+    }
+    function endOfLeg(id) {
+      const arrival = arrivals.get(id), transfer = transfers.get(id);
+      if (!arrival && !transfer) return;
+      const foot = footObservation(arrival || transfer);
+      return { ...(arrival?.motion && { arrivalMotion: arrival.motion }), ...(foot && { arrivalFoot: foot }) };
+    }
     for (const [place, ids] of Object.entries(sample.occupancy))
       for (const id of ids) {
         if (!actors.has(id)) throw Error("Simfile places unknown Spawnfile agent " + id + ".");
         transitTimes.delete(id);
-        agents.push({ id, place: anchor(place), ...(arrivals.has(id) && { arrivalMotion: arrivals.get(id) }),
+        agents.push({ id, place: anchor(place), ...endOfLeg(id),
           ...(missing.has(place) ? { offstage: true } : {}) });
       }
-    for (const { agent: id, from, to, route, mode, ticksRemaining, progress, departedAt, motion, body, driver,
-      service, board, alight, stage, stageProgress } of sample.transit) {
+    for (const trip of sample.transit) {
+      const { agent: id, from, to, route, mode, ticksRemaining, progress, departedAt, motion, body, driver,
+        service, board, alight, stage, stageProgress } = trip;
       if (!actors.has(id)) throw Error("Simfile moves unknown Spawnfile agent " + id + ".");
       const duration = departing.has(id) ? ticksRemaining : transitTimes.get(id) ?? ticksRemaining;
       transitTimes.set(id, duration);
       agents.push({ id, from: anchor(from), to: anchor(to), progress: progress ?? 1 - ticksRemaining / duration,
         ...(route ? { route, departedAt: departedAt ?? sample.tick - (duration - ticksRemaining) } : {}),
-        ...(motion ? { motion } : {}), ...(arrivals.has(id) && { arrivalMotion: arrivals.get(id) }),
+        ...(motion ? { motion } : {}), ...footObservation(trip), ...endOfLeg(id),
         ...(mode ? { mode: mode.toLowerCase() } : {}),
         ...(service && { service, board, alight, stage, stageProgress }),
         ...(body && (service ? { vehicleId: body } : actors.has(driver) && { vehicleId: body, driver })),

@@ -16,10 +16,13 @@ export function normalizeLiveFrame(frame) {
       progress = unit(a.progress);
     // A trip that has not started or has ended is a stay at one of its ends.
     const stage = text(a.stage);
-    const moving = !!from && !!to && from !== to && (!!stage || (progress > 0 && progress < 1));
+    const at = Array.isArray(a.at) && a.at.length === 4 && a.at.every(Number.isFinite) ? a.at : undefined;
+    const moving = !!from && !!to && from !== to && (!!at || !!stage || (progress > 0 && progress < 1));
     const place = moving ? undefined : text(a.place) || (progress >= 1 ? to || from : from || to);
     const bend = Number.isFinite(a.bend) ? Math.max(-2, Math.min(2, a.bend)) : 0;
     agents.push(moving ? { id, from, to, progress, bend, moving, mode: text(a.mode) || "walk",
+      ...(at && { at, ...(a.navigation && { navigation: a.navigation }),
+        ...(a.footStage && { footStage: a.footStage, footProgress: unit(a.footProgress) }) }),
       ...(text(a.route) && { route: a.route }), ...(Number.isFinite(a.departedAt) && { departedAt: a.departedAt }),
       ...(stage && { stage, stageProgress: unit(a.stageProgress), service: text(a.service), board: text(a.board), alight: text(a.alight) }),
       ...(text(a.vehicleId) && { vehicleId: a.vehicleId, driver: text(a.driver), fromParking: text(a.fromParking),
