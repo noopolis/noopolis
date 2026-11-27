@@ -92,7 +92,7 @@ test("a bus and a train board at marked stops and services close on connected la
       assert.equal(new Set(ride.map((l) => l.rideId)).size, 1);
     }
   }
-  assert.ok(route.services.some((s) => s.mode === "drive"));
+  assert.ok(route.services.every((s) => s.mode === "rail"));
   assert.ok(route.services.some((s) => s.mode === "rail"));
   for (const service of route.services) {
     assert.ok(samePoint(service.path.at(0).at, service.path.at(1).at));

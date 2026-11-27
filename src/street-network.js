@@ -1,12 +1,33 @@
 import { StreetGraph } from "./street-paths-graph.js";
+import { placeParking, prepareStreetParking } from "./street-parking.js";
+import { clearanceArea, parkingClearance } from "./street-parking-geometry.js";
+
+const composedClearance = new WeakMap();
+
+function reserveBays(target, source, scope, transform) {
+  if (!composedClearance.has(target)) {
+    const occupied = parkingClearance();
+    for (const s of target.parking.values()) occupied.reserve(...clearanceArea(s.at, s.heading, s.length, s.width, s.enter));
+    composedClearance.set(target, occupied);
+  }
+  const occupied = composedClearance.get(target);
+  for (const bay of source.parking.values()) {
+    const s = placeParking(bay, scope, transform);
+    const zone = clearanceArea(s.at, s.heading, s.length, s.width, s.enter);
+    if (occupied.clear(...zone)) {
+      target.parking.set(s.id, s);
+      occupied.reserve(...zone);
+    }
+  }
+}
 
 // A physical skin fills these networks from the parts it places. Foot-only
 // places can expose a walking entrance with no driveway, stops or services.
 export function streetNetwork({
   walk = new StreetGraph(), road = new StreetGraph(true), track = new StreetGraph(), river = new StreetGraph(),
-  ports = new Map(), stops = {}, circuits = [], ...geometry
+  ports = new Map(), stops = {}, parking = new Map(), ...geometry
 } = {}) {
-  return { walk, road, track, river, ports, stops: { bus: [], rail: [], boat: [], ...stops }, circuits, ...geometry };
+  return { walk, road, track, river, ports, parking, stops: { bus: [], rail: [], boat: [], ...stops }, ...geometry };
 }
 
 export function connectStreetGate(network, id, walk, lanes = []) {
@@ -19,11 +40,14 @@ export function connectStreetGate(network, id, walk, lanes = []) {
 }
 
 export function composeStreetNetwork(target, source, scope, transform) {
+  prepareStreetParking(target);
+  prepareStreetParking(source);
   for (const name of ["walk", "road", "track", "river"])
     for (const edge of source[name].edges)
       target[name].link(transform(edge.from), transform(edge.to), edge.surface);
   for (const [id, port] of source.ports) {
-    target.ports.set(id, { walk: transform(port.walk), ...(port.drive && { drive: transform(port.drive) }) });
+    target.ports.set(id, { walk: transform(port.walk), ...(port.drive && { drive: transform(port.drive) }),
+      ...(port.parkingArea !== undefined && { parkingArea: scope + "/" + port.parkingArea }) });
   }
   for (const [mode, stops] of Object.entries(source.stops)) {
     const placed = target.stops[mode] ||= [];
@@ -32,9 +56,11 @@ export function composeStreetNetwork(target, source, scope, transform) {
       walk: transform(stop.walk), ride: transform(stop.ride),
     });
   }
-  for (const service of source.circuits)
-    target.circuits.push({ ...service, id: scope + "/" + service.id, points: service.points.map(transform) });
-  if (source.gate) connectStreetGate(target, scope, transform(source.gate), source.gateLanes?.map(transform));
+  reserveBays(target, source, scope, transform);
+  if (source.gate) {
+    connectStreetGate(target, scope, transform(source.gate), source.gateLanes?.map(transform));
+    if (source.parkingArea !== undefined) target.ports.get(scope).parkingArea = scope + "/" + source.parkingArea;
+  }
 }
 
 // A skin supplies the very polylines it used to draw the regional roads.

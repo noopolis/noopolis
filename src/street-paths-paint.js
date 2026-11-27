@@ -22,7 +22,7 @@ export function paintStreetPaths(mesh, paths) {
   mesh.tag(null);
   for (const edge of paths.walk.edges) {
     const { from, to, surface, length } = edge;
-    if (surface === "boarding") continue;
+    if (surface === "boarding" || surface === "parking-access") continue;
     if (surface === "crossing") {
       if (length < 0.6) continue;
       const at = (t) => {
@@ -44,6 +44,16 @@ export function paintStreetPaths(mesh, paths) {
     }
     const bridge = surface === "bridge" || surface === "pier";
     strip(mesh, from, to, bridge ? 0.72 : 0.68, 0.008, bridge ? "#d4bd96" : paths.roman ? "#d9c39c" : "#d2ceb7");
+  }
+  for (const { at, heading, length, width } of paths.parking.values()) {
+    const dx = Math.cos(heading), dz = Math.sin(heading);
+    const mark = (along, side) => [at[0] + dx * along - dz * side, at[1] + .012, at[2] + dz * along + dx * side];
+    for (const sign of [-1, 1]) {
+      const end = sign * length / 2;
+      strip(mesh, mark(end, width * .38), mark(end, width / 2), .055, .002, paths.roman ? "#a99a7e" : "#cbc5ae");
+      strip(mesh, mark(end, width / 2), mark(end - sign * length * .12, width / 2),
+        .055, .002, paths.roman ? "#a99a7e" : "#cbc5ae");
+    }
   }
   for (const { from, to } of paths.track.edges) {
     for (const dz of [-0.32, 0.32]) {
