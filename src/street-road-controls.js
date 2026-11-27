@@ -40,7 +40,8 @@ export function streetRoadControls(canvas, toolbar, sections, redraw) {
       : selected.label + (nextPass ? " will be " + state + " on the next pass." : " is " + state + "."));
     if (status.textContent !== text) status.textContent = text;
     status.dataset.state = waiting ? "pending" : blocked ? "closed" : "open";
-    action.disabled = waiting;
+    // A pending native request keeps keyboard focus here so Escape still reaches the panel.
+    action.setAttribute("aria-disabled", String(waiting));
     action.textContent = blocked ? "Reopen road" : "Close road";
   }
 

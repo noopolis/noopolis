@@ -184,3 +184,40 @@ test(
     assert.equal(await rotated.page.locator("[data-zoom]").innerText(), "100%");
   },
 );
+
+test("every street tool remains tappable beside Add in a phone, landscape and split World view", options, async t => {
+  const { page } = await openTown(t, { phone: true });
+  const world = page.locator('[data-pane="world"]');
+  await world.getByRole("button", { name: "Roads", exact: true }).waitFor();
+  async function checkTools(width, height, extra) {
+    await page.setViewportSize({ width, height });
+    await world.getByLabel(extra, { exact: true }).or(world.getByRole("button", { name: extra, exact: true })).first().waitFor();
+    const result = await world.evaluate(root => {
+      const pane = root.querySelector(".street-pane").getBoundingClientRect();
+      const controls = [...root.querySelectorAll(".city-toolbar > *, .add-wrap > button, .stage-tools > button")]
+        .filter(el => el.getClientRects().length);
+      return controls.flatMap(el => {
+        const rect = el.getBoundingClientRect(), name = el.getAttribute("aria-label") ||
+          el.querySelector("select")?.getAttribute("aria-label") || el.textContent;
+        const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        if (!el.contains(hit) || rect.left < pane.left || rect.right > pane.right || rect.bottom > pane.bottom) return [name];
+        if (el.closest(".city-toolbar") && pane.width <= 850 && rect.height < 36) return [name + " is too short"];
+        return [];
+      });
+    });
+    assert.deepEqual(result, [], width + "×" + height);
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector(".street-pane #orbit");
+      return canvas.height === Math.round(canvas.parentElement.clientHeight * Math.min(devicePixelRatio, 2));
+    });
+  }
+  for (const [w, h] of [[320, 740], [390, 844], [720, 380]]) await checkTools(w, h, "Show interior");
+  await page.setViewportSize({ width: 1000, height: 680 });
+  await page.getByRole("button", { name: "Split", exact: true }).click();
+  await checkTools(1000, 680, "Show interior");
+  await world.getByLabel("Find a place").selectOption("summit-venue");
+  await checkTools(1000, 680, "Find a room");
+  await checkTools(320, 680, "Find a room");
+  const space = await world.locator(".orbit-space").boundingBox(), target = await world.getByRole("button", { name: "Roads" }).boundingBox();
+  assert.ok(space.height >= 2 * target.height, "Room labels need at least two rows of canvas in a narrow split view");
+});
