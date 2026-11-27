@@ -20,12 +20,20 @@ export function busFootDistance(place, path, leaving) {
   return path.length + (indoorLeg(place, leaving)?.length || 0);
 }
 
-export function busFootPose(place, path, leaving, progress, scale, queue) {
+export function observedFoot(step, pose, spread = 0) {
+  const [x, y, z, heading] = pose;
+  return { ...step, mode: "walk", at: [x - Math.sin(heading) * spread, y, z + Math.cos(heading) * spread], heading };
+}
+
+export function busFootPose(place, path, leaving, progress, scale, queue, observed) {
   const inside = indoorLeg(place, leaving), length = inside?.length || 0;
   const distance = Math.max(0, Math.min(1, progress)) * (path.length + length + (queue?.distance || 0));
-  if (length && (leaving ? distance < length : distance >= path.length))
-    return inside.at((leaving ? distance : distance - path.length) / length, scale);
+  if (length && (leaving ? distance < length : distance >= path.length)) {
+    const step = inside.at((leaving ? distance : distance - path.length) / length, scale);
+    return observed && !place.inside ? observedFoot(step, observed) : step;
+  }
   const metres = leaving ? distance - length : distance;
   if (queue?.distance && metres > path.length) return { ...queue.path.atDistance(metres - path.length), stride: metres };
-  return { ...path.at(path.length ? metres / path.length : 0), stride: Math.max(0, metres) };
+  const step = { ...path.at(path.length ? metres / path.length : 0), stride: Math.max(0, metres) };
+  return observed ? observedFoot(step, observed) : step;
 }

@@ -13,6 +13,35 @@ function mixPose(a, b, amount) {
   return [mix(a[0], b[0], amount), mix(a[1], b[1], amount), mix(a[2], b[2], amount),
     a[3] + Math.atan2(Math.sin(difference), Math.cos(difference)) * amount];
 }
+
+// Simfile records a walker's corners at the times they were reached.
+function footPose(part, time) {
+  const { trail, trailTimes: times } = part;
+  if (!trail?.length || times?.length !== trail.length) return part.at;
+  if (time <= times[0]) return trail[0];
+  let hi = times.length - 1, lo = 0;
+  if (time >= times[hi]) return trail[hi];
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >>> 1;
+    if (times[mid] <= time) lo = mid;
+    else hi = mid;
+  }
+  return mixPose(trail[lo], trail[hi], (time - times[lo]) / (times[hi] - times[lo]));
+}
+
+function walkerAt(picture, next, amount) {
+  const interval = next.arrivalFoot || next;
+  if (interval.footSegments?.length) {
+    const section = interval.footSegments.find(part => amount >= part.from && amount <= part.to);
+    if (!section) return { ...picture, at: undefined, footStage: undefined, navigation: undefined };
+    const t = section.to > section.from ? (amount - section.from) / (section.to - section.from) : 1;
+    return { ...picture, at: footPose(section, t), footStage: section.stage, navigation: interval.navigation,
+      ...(Number.isFinite(section.startProgress) && { footProgress: mix(section.startProgress, section.endProgress, t) }) };
+  }
+  if (!interval.at || picture.stage === "riding")
+    return picture.at ? { ...picture, at: undefined, footStage: undefined, navigation: undefined } : picture;
+  return { ...picture, at: footPose(interval, amount), navigation: interval.navigation };
+}
 function journey(old, next, tick) {
   if (!old) return null;
   if (old.from) {
@@ -51,7 +80,10 @@ export function frameTransition(before, after) {
     if (amount >= 1) return after;
     // A browser frame's timestamp can precede the clock reading that scheduled it.
     amount = Math.max(0, amount);
-    const agents = after.agents.map((agent, i) => tracks[i] ? along(tracks[i], amount, agent) : agent);
+    const agents = after.agents.map((agent, i) => {
+      const track = tracks[i];
+      return track ? walkerAt(along(track, amount, agent), agent, amount) : agent;
+    });
     const vehicles = after.vehicles?.flatMap((next, i) => {
       const old = cars.get(next.id);
       if (!old) return [];

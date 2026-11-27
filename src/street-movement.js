@@ -1,7 +1,7 @@
 import { agentPose, liveNoise, mix } from "./live-frame.js";
 import { cityMesh } from "./city-mesh.js";
 import { indoorTripFraction } from "./street-clearance-path.js";
-import { busFootPose } from "./street-bus-walk.js";
+import { busFootPose, observedFoot } from "./street-bus-walk.js";
 
 function busPassenger(agent, a, b, router, child, scale) {
   const base = { id: agent.id, moving: true, child, scale, stage: agent.stage };
@@ -19,7 +19,7 @@ function busPassenger(agent, a, b, router, child, scale) {
       surface: "bus-stop", stride: 0 };
   }
   const leaving = agent.stage === "access";
-  const pose = busFootPose(leaving ? a : b, leaving ? trip.access : trip.egress, leaving, agent.stageProgress, scale, slot);
+  const pose = busFootPose(leaving ? a : b, leaving ? trip.access : trip.egress, leaving, agent.stageProgress, scale, slot, agent.at);
   return { ...base, ...pose };
 }
 
@@ -38,7 +38,8 @@ export function streetPose(agent, locate, router, person, scale = 1) {
     return { ...here, id: agent.id, moving: true, mode: "walk", scale: here.scale ?? scale, child: person?.householdRole === "child" };
   }
   const path = router(a.siteId, b.siteId, agent.mode, agent.vehicleId ? agent : undefined);
-  if (!path) return { id: agent.id, offstage: true, unrouted: true, moving: true, from: agent.from, to: agent.to, mode: agent.mode };
+  if (!path) return agent.at ? observedFoot({ id: agent.id, moving: true, scale, child }, agent.at)
+    : { id: agent.id, offstage: true, unrouted: true, moving: true, from: agent.from, to: agent.to, mode: agent.mode };
   const t = agent.progress, lead = a.door ? indoorTripFraction : 0, tail = b.door ? indoorTripFraction : 0;
   let step;
   if (t < lead || t > 1 - tail) {
@@ -48,16 +49,22 @@ export function streetPose(agent, locate, router, person, scale = 1) {
     step = end.indoor ? end.indoor(leaving ? end : undefined, leaving ? undefined : end)(part, scale) :
       { at: mix(from, to, part), inside: end.inside, mode: "walk",
       heading: Math.atan2(to[2] - from[2], to[0] - from[0]), stride: part * Math.hypot(to[0] - from[0], to[2] - from[2]) };
+    if (agent.at && !end.inside) step = observedFoot(step, agent.at);
   } else {
     const progress = (t - lead) / (1 - lead - tail);
     const offset = (child ? .64 : liveNoise(agent.id, "spacing") * .16) * scale;
     const fraction = agent.mode === "walk" ? progress - Math.sin(Math.PI * progress) * Math.min(.05, offset / path.length) : progress;
     step = path.at(fraction);
     step.stride = fraction * path.length;
+    if (agent.at && (step.mode === "walk" || agent.footStage)) {
+      // Leave room for a child beside their escort on the same physical sidewalk.
+      const spread = child ? .24 * scale * Math.sin(Math.PI * progress) : 0;
+      step = observedFoot(step, agent.at, spread);
+    }
     if (step.mode !== "walk" && agent.route) step.rideId = agent.route + "/" + (agent.departedAt ?? "") + "/" + (step.rideId || step.mode);
   }
   const distance = (t - lead) / (1 - lead - tail) * path.length;
-  const bay = path.driveRange && (distance < path.driveRange.start ? agent.from :
+  const bay = agent.footStage ? (agent.footStage === "access" ? agent.from : agent.to) : path.driveRange && (distance < path.driveRange.start ? agent.from :
     distance > path.driveRange.end ? agent.to : undefined);
   return { ...step, id: agent.id, moving: true, child, scale: step.scale ?? scale,
     ...(agent.vehicleId && { vehicleId: agent.vehicleId, parkingPlace: bay }) };
