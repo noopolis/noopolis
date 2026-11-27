@@ -111,6 +111,7 @@ test("a queued vehicle and its occupants wait for the same native substep and fi
   const after = { tick: 4, loop: 0, agents: [{ id: "mara", place: "school", arrivalMotion: motion }],
     vehicles: [{ id: "car:mara", driver: "mara", mode: "car", place: "school", arrivalMotion: motion, at: trail.at(-1), trail }] };
   const sample = frameTransition(before, after);
+  assert.deepEqual(sample(-.01), sample(0));
   assert.equal(sample(0.2).agents[0].progress, 0.5);
   assert.equal(sample(0.5).agents[0].progress, 0.625);
   assert.equal(sample(0.5).vehicles[0].progress, 0.625);

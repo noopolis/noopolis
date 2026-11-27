@@ -41,6 +41,8 @@ export function frameTransition(before, after) {
   });
   return amount => {
     if (amount >= 1) return after;
+    // A browser frame's timestamp can precede the clock reading that scheduled it.
+    amount = Math.max(0, amount);
     const agents = after.agents.map((agent, i) => tracks[i] ? along(tracks[i], amount) : agent);
     const vehicles = after.vehicles?.flatMap((next, i) => {
       const old = cars.get(next.id);
