@@ -15,6 +15,7 @@ test("a live road edit replaces that boundary and preserves authored changes on 
   assert.match(notes.warnings[0], /removed/);
   assert.deepEqual(mergeRoadChanges([], [north, { ...north, closed: false }, north]), [north]);
   assert.throws(() => mergeRoadChanges([], [{ ...north, closed: "false" }]), /open or closed/);
+  assert.throws(() => mergeRoadChanges([], [{ ...north, unknown: 10 }]), /open or closed/);
 });
 
 test("two editor tabs can add different road changes to the same day", () => {

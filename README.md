@@ -29,6 +29,12 @@ lands on the roofs and pavement as you orbit or open a floor. Buildings carry
 their names in raised rooftop letters. Click a sign to enter its building.
 Street plan and the place picker also show the full names.
 
+In World, open **Roads** and click a street to close it. Click again to reopen
+it, or choose a named block from the list. Cars and buses already on that
+section can leave. Approaching vehicles take an open route or wait for one.
+Road edits work while paused and take effect before the next movement tick.
+The project saves their timing so you can replay the same day.
+
 **Download session** records the seeded day as JSONL. **Export** includes the
 definitions, the same engines and a Node runner. In the extracted project,
 `node preview/play.mjs --verify --record` checks and records a full loop.

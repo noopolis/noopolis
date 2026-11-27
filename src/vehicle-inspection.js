@@ -30,6 +30,8 @@ export function vehicleDescription(car, names) {
     if (parked && parked === car.from && car.to) activity += " · Driver walking to the " + kind.toLowerCase();
     else if (parked && parked === car.to && car.from) activity += " · Driver walking in";
   }
+  if (car.navigation === "blocked") activity = "Waiting for a road to reopen" + (car.to ? " on the way to " + place(car.to) : "");
+  if (car.navigation === "detour") activity += " · On a detour";
   return { name: names.driver(car.driver), kind, state, activity };
 }
 
@@ -55,10 +57,10 @@ export function vehicleDisplay(panel) {
         else driving++;
         let record = previous.get(item.vehicleId);
         const row = record?.row;
-        if (!row || row.state !== state || row.from !== item.from || row.to !== item.to ||
+        if (!row || row.state !== state || row.navigation !== item.navigation || row.from !== item.from || row.to !== item.to ||
             row.parkingPlace !== item.parkingPlace || row.driver !== item.driver || row.mode !== item.mode) {
           const { vehicleId: id, driver, mode, parkingPlace, from, to } = item;
-          record = { row: { id, driver, mode, parkingPlace, from, to, state } };
+          record = { row: { id, driver, mode, parkingPlace, from, to, state, navigation: item.navigation } };
           previous.set(id, record);
           changed = true;
         }

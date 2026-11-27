@@ -7,6 +7,7 @@ import { openWorldWorker } from "../live-engine.js";
 import { LiveSettings } from "./LiveSettings.jsx";
 import { LiveBuses, LiveVehicles } from "./LiveVehicles.jsx";
 import { frameTransition } from "../live-motion.js";
+import { mergeRoadChanges } from "../street-road-changes.js";
 import { saveDownload } from "../io.js";
 
 function inputFor(project) {
@@ -35,6 +36,8 @@ function eventLines(data, project, input) {
   for (const e of data.events) {
     if (e.kind === "presence.left") lines.push(name(e.actor) + " left " + place(e.target));
     else if (e.kind === "presence.arrived") lines.push(name(e.actor) + " arrived at " + place(e.target));
+    else if (e.kind === "navigation.closed" || e.kind === "navigation.opened")
+      lines.push((input.settings.roadLabels?.[e.target] || e.target) + (e.kind === "navigation.closed" ? " closed" : " reopened"));
     else if (e.kind === "world.dm" || e.kind === "world.message") lines.push("World · " + (e.payload.content || e.payload.value));
     else if (e.kind === "rule.fired") lines.push(e.actor.replaceAll("_", " "));
   }
@@ -57,6 +60,8 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
   const frameRef = React.useRef(null);
   const previousFrame = React.useRef(null);
   const playback = React.useRef({});
+  const roads = React.useRef({ edits: [], preview: null });
+  const panelRef = React.useRef(null);
   const [output, setOutput] = React.useState(null), [error, setError] = React.useState("");
   const [running, setRunning] = React.useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches), [looping, setLooping] = React.useState(true);
   const [visible, setVisible] = React.useState(() => !document.hidden);
@@ -71,7 +76,20 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
   const projectRef = React.useRef(project);
   projectRef.current = project;
   React.useEffect(() => {
+    const panel = target?.closest(".map-panel");
+    if (!panel) return;
+    panelRef.current = panel;
+    const changeRoad = ({ detail }) => worker.current?.postMessage({ type: "road", id: detail.id, closed: detail.closed });
+    panel.addEventListener("noopolis-road-change", changeRoad);
+    return () => { panel.removeEventListener("noopolis-road-change", changeRoad); panelRef.current = null; };
+  }, [target]);
+  function show(frame, animate) {
+    const preview = roads.current.preview;
+    handle.current?.setLiveFrame(frame && preview ? { ...frame, ...preview } : frame, animate);
+  }
+  React.useEffect(() => {
     setOutput(null); setError(""); setEntries([]); previousFrame.current = null; frameRef.current = null; playback.current = {};
+    roads.current = { edits: [], preview: null };
     if (!prepared.input) { handle.current?.setLiveFrame(null); return; }
     let engine;
     try { engine = openWorldWorker(); }
@@ -79,8 +97,23 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
     worker.current = engine;
     busy.current = true;
     engine.onmessage = ({ data }) => {
+      if (data.type === "road-error") {
+        panelRef.current?.querySelector("#orbit")?.dispatchEvent(new CustomEvent("noopolis-road-error", { detail: data }));
+        return;
+      }
+      if (data.type === "road-changed") {
+        roads.current.edits = mergeRoadChanges(roads.current.edits, [data.change]);
+        roads.current.preview = { closedRoads: data.closedRoads, roadsNextPass: data.nextPass };
+        show(playback.current.shown || frameRef.current);
+        const design = projectRef.current;
+        design.liveSession ??= {};
+        design.liveSession.roadChanges = mergeRoadChanges(design.liveSession.roadChanges, [data.change]);
+        persist(false, { keepPlaying: true });
+        return;
+      }
       busy.current = false;
       if (data.type === "error") { setError(data.message); setRunning(false); return; }
+      roads.current.preview = null;
       previousFrame.current = frameRef.current;
       frameRef.current = data.frame;
       const lines = eventLines(data, projectRef.current, prepared.input);
@@ -92,7 +125,7 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
     return () => { engine.terminate(); worker.current = null; recorder.current?.terminate(); recorder.current = null; };
   }, [prepared.key, project.id, handle]);
   React.useEffect(() => { setRecording(false); }, [prepared.key]);
-  React.useEffect(() => { if (target) handle.current?.setLiveFrame(playback.current.shown || frameRef.current); }, [target, handle]);
+  React.useEffect(() => { if (target) show(playback.current.shown || frameRef.current); }, [target, handle]);
   React.useLayoutEffect(() => {
     if (!target || !output || !visible) return;
     const state = playback.current;
@@ -101,13 +134,13 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
       state.fraction = 0;
       state.blend = !matchMedia("(prefers-reduced-motion: reduce)").matches && frameTransition(previousFrame.current, output.frame);
     } else if (!running && state.shown) {
-      handle.current?.setLiveFrame(state.shown);
+      show(state.shown);
       return;
     }
     if (!running || !state.blend || state.fraction >= 1) {
       state.shown = output.frame;
       state.fraction = 1;
-      handle.current?.setLiveFrame(output.frame);
+      show(output.frame);
       return;
     }
     let raf = 0, drawn = -Infinity;
@@ -117,7 +150,7 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
       if (part >= 1 || now - drawn >= 16) {
         state.fraction = part;
         state.shown = state.blend(part);
-        handle.current?.setLiveFrame(state.shown, true);
+        show(state.shown, true);
         drawn = now;
       }
       if (part < 1) raf = requestAnimationFrame(paint);
@@ -132,7 +165,10 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
   }
   React.useEffect(() => {
     if (!visible || !target || !running || !output || error) return;
-    if (output.done && !looping) { setRunning(false); return; }
+    if (output.done && !looping) {
+      if (!busy.current) setRunning(false);
+      return;
+    }
     const clock = setTimeout(() => command(output.done ? "loop" : "step"), 650 / speed);
     return () => clearTimeout(clock);
   }, [target, running, output, looping, speed, error, visible]);
@@ -160,7 +196,7 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
       finish();
     };
     runner.onerror = e => { setError(e.message || "The recording could not finish."); finish(); };
-    runner.postMessage({ type: "record", input: prepared.input });
+    runner.postMessage({ type: "record", input: prepared.input, roadChanges: roads.current.edits });
   }
   if (!target || (!prepared.input && !prepared.error)) return null;
   const failure = prepared.error || error;

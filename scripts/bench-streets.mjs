@@ -23,6 +23,8 @@ if (night) {
 }
 const weather = process.env.NOOPOLIS_BENCH_WEATHER;
 if (weather) configureWeather(project, { mode: "scripted", pattern: [weather], interval: 1 });
+const closedRoad = process.env.NOOPOLIS_BENCH_CLOSE_ROAD;
+if (closedRoad) project.liveSession = { ...project.liveSession, roadChanges: [{ tick: 1, section: closedRoad, closed: true }] };
 const source = process.argv[2] || "dist/offline.html";
 const url = /^https?:/.test(source) ? new URL(source) : pathToFileURL(path.resolve(source));
 if (url.protocol === "file:") url.searchParams.set("page", "canvas");
@@ -88,6 +90,8 @@ try {
     return Number(document.querySelector(".live-dock")?.dataset.liveTick) >= 3;
   });
   const ready = Date.now() - start;
+  if (closedRoad && await page.locator(".orbit-pane").getAttribute("data-closed-roads") !== "1")
+    throw Error("The benchmark street must be closed before measuring moving traffic.");
   // Departures include a walk inside the home. Begin the rush-hour measurement
   // once commuters are visible and their transforms are reaching the GPU.
   await page.waitForFunction(() => {
@@ -146,7 +150,7 @@ try {
     const gl = c.getContext("webgl"), ext = gl?.getExtension("WEBGL_debug_renderer_info");
     return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "software";
   });
-  console.log(JSON.stringify({ source: url.protocol === "file:" ? "offline" : "dev", agents: project.people.length, weather, phase, viewport: [width, height], pixelRatio, slowdown, gpu, readyMsThroughTick3: ready, playback,
+  console.log(JSON.stringify({ source: url.protocol === "file:" ? "offline" : "dev", agents: project.people.length, weather, closedRoad, phase, viewport: [width, height], pixelRatio, slowdown, gpu, readyMsThroughTick3: ready, playback,
     camera, zoom, paused, finalTick: await dock.getAttribute("data-live-tick"), errors }, null, 2));
   const smooth = [playback, camera, zoom].every(s => s.fps >= 58 && s.paintsPerSecond >= 58 && s.p95FrameMs <= 18.5)
     && playback.movingFramesPerSecond >= 58;

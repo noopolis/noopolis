@@ -210,6 +210,7 @@ export function trafficInstances(poses, architecture = "modern") {
     const scale = (Number.isFinite(pose.scale) && pose.scale > 0 ? pose.scale : 1) *
       (pose.child && (mode === "walk" || mode === "cycle") ? .77 : 1);
     instances.push({ id, mode, at: pose.at, heading, scale, turn,
+      ...(pose.navigation && { navigation: pose.navigation }),
       ...(pose.service && { service: pose.service, vehicleId: pose.vehicleId, passengers: pose.passengers || [],
         stop: pose.stop, nextStop: pose.nextStop, lap: pose.lap, waiting: pose.waiting }),
       ...(pose.driver && { driver: pose.driver, vehicleId: pose.vehicleId, parked: pose.parked,

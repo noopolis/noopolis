@@ -46,7 +46,7 @@ export function streetFleet(router, locate, scale) {
         : parked ? slot : driver?.mode === mode ? driver : null;
       if (!physical) continue;
       result.push({ id: car.id, vehicleId: car.id, driver: car.driver, mode, scale, parked, parkingPlace,
-        waiting: !!car.waiting, from: car.from, to: car.to, at: physical.at, heading: physical.heading });
+        waiting: !!car.waiting, navigation: car.navigation, from: car.from, to: car.to, at: physical.at, heading: physical.heading });
     }
     return result;
   }

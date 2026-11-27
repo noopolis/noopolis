@@ -35,12 +35,24 @@ async function publishWeather(step) {
 async function run(record) {
   const session = createSession(input), hash = createHash("sha256");
   const lines = [], acts = [];
+  const closed = new Set(), roadChanges = new Map();
+  for (const change of input.roadChanges || []) {
+    if (!roadChanges.has(change.tick)) roadChanges.set(change.tick, []);
+    roadChanges.get(change.tick).push(change);
+  }
   let delivered = 0, refused = 0, last;
   let previous = {};
   for (let tick = 0; tick < input.settings.ticks; tick++) {
     last = session.step();
     if (argv.includes("--verify")) {
       verifyClearance(last.sample, input.bodySizes);
+      if (input.roadSections?.length) {
+        for (const { section, closed: block } of roadChanges.get(tick) || []) {
+          if (block) closed.add(section);
+          else closed.delete(section);
+        }
+        deepStrictEqual(last.sample.closedSections ?? [], [...closed].sort(), "Road closures differ from the Simfile at tick " + tick);
+      }
       const seen = [...Object.values(last.sample.occupancy).flat(), ...last.sample.transit.map(a => a.agent)];
       if (new Set(seen).size !== seen.length) throw Error("An agent occupies two places at tick " + tick);
       for (const check of settings.checks || []) {
