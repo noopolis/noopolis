@@ -1,3 +1,4 @@
+import { drawCityPark } from "./city-parks.js";
 const modernWalls = ["#e0bc88", "#c3846f", "#b4cbc4", "#cfaa8f", "#c0b8a5", "#91aeba", "#c8a58f"];
 const romanWalls = ["#edc695", "#d39875", "#e0b48b", "#d9a17a", "#e6cba3"];
 const terracotta = ["#bd694b", "#b76349", "#cf805b", "#bc7354"];
@@ -139,6 +140,7 @@ function officeTower(m, p) {
 }
 
 export function metropolisBuilding(m, p, roman) {
+  if (p.kind === "park") return drawCityPark(m, p, true);
   const { x, z, side, variant, kind, shell } = p;
   const wallColors = roman ? romanWalls : modernWalls;
   const wall = wallColors[variant % wallColors.length];

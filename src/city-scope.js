@@ -1,11 +1,12 @@
 import { civicStyles } from "./city-architecture.js";
 import { count } from "./elements.js";
 
-const noun = { house: "home", school: "school", office: "workplace" };
+const noun = { house: "home", school: "school", office: "workplace", park: "park" };
 
 export function cityDescription({ place, room, sectionPlaces }) {
   if (room) return count(room.people.length, room.delegation ? "representative" : "agent") + " · Floor " + (room.floor + 1);
   if (place) {
+    if (place.kind === "park") return "Public park";
     const house = place.kind === "house";
     return [
       count(place.members.length, house ? "resident" : "agent"),

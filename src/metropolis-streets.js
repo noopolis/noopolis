@@ -1,3 +1,5 @@
+import { buildStreetPaths } from "./street-paths-layout.js";
+import { paintStreetPaths } from "./street-paths-paint.js";
 import { cityMesh } from "./city-mesh.js";
 import { metropolisBuilding } from "./metropolis-buildings.js";
 
@@ -18,20 +20,6 @@ function plaza(m, x, z, roman, seed) {
   m.oval(x, .94, z, .49, .41, "#eddbb4");
   for (const dx of [-4.3, 4.3])
     for (const dz of [-3.4, 3.4]) tree(m, x + dx, z + dz, seed, roman);
-}
-
-function vehicle(m, x, z, color, tram = false) {
-  const length = tram ? 5.6 : 2.24, width = tram ? 1.22 : .96;
-  m.box(x, .09, z, length * .89, .22, width * .84, "#4c5556");
-  m.box(x, .28, z, length, tram ? .89 : .45, width, color);
-  m.box(x - (tram ? 0 : .17), tram ? .91 : .57, z, length * (tram ? .87 : .54), .4, width * .83, "#4b6973");
-  m.box(x - (tram ? 0 : .19), tram ? 1.3 : .96, z, length * (tram ? .94 : .56), .095, width * .92, "#e1d7bc");
-  for (const side of [-1, 1]) {
-    for (const dx of [-1, 1])
-      m.box(x + dx * length * .28, .1, z + side * width * .42, .32, .28, .13, "#3e4d50");
-    if (tram) for (let i = -2; i <= 2; i++)
-      m.box(x + i * .84, .91, z + side * width * .43, .066, .39, .042, color);
-  }
 }
 
 function canalMesh(m, city, roman) {
@@ -66,7 +54,6 @@ export function metropolisMesh(city, roman) {
   mesh.box(x, -1.12, z, width, 1.05, depth, roman ? "#b59573" : "#a69985");
   mesh.box(x, -.07, z, width, .12, depth, roman ? "#baa689" : "#747e81");
   canalMesh(mesh, city, roman);
-  const tramAvenue = city.blocks[0].z + (city.blocks[0].depth + city.streetWidth) / 2;
   for (const [i, block] of city.blocks.entries()) {
     const { x, z, width: w, depth: d } = block;
     mesh.box(x, .043, z, w, .23, d, roman ? "#e3c89e" : "#c9c7ad");
@@ -94,30 +81,13 @@ export function metropolisMesh(city, roman) {
           mesh.ground(x + mark * 4.5 + 2.1, street + .8, 4.15, .05, .055, "#aa977b");
         } else {
           mesh.ground(x + mark * 4.5, street, 1.5, .081, .064, "#cabd9c");
-          mesh.ground(x - w / 2 + 1.1, street + mark * .35, 1.5, .16, .065, "#e1d7bd");
         }
       }
     }
-    if (roman) continue;
-    const avenue = z + d / 2 + city.streetWidth / 2;
-    if (avenue >= t) continue;
-    const tram = avenue === tramAvenue;
-    if (tram) {
-      for (const o of [-.39, .39])
-        mesh.ground(x, avenue + 1.1 + o, w + city.streetWidth, .072, .072, "#434f57");
-      for (let sleeper = -13; sleeper <= 13; sleeper++)
-        mesh.ground(x + sleeper * 1.15, avenue + 1.1, .14, 1.04, .071, "#9b8f81");
-      if (i % 2 === 0) vehicle(mesh, x - 4, avenue + 1.1, "#cc6854", true);
-    }
-    if (!tram) vehicle(mesh, x - 4, avenue + 1.16, "#7fa9a1");
-    vehicle(mesh, x + 7, avenue - 1.44, i % 2 ? "#d79562" : "#b7c8c9");
-  }
-  if (!roman && city.canalX !== null) {
-    const bridge = city.canalWidth + .55;
-    for (const o of [-.39, .39])
-      mesh.ground(city.canalX, tramAvenue + 1.1 + o, bridge, .077, .295, "#434f57");
   }
   // Each shell occupies one contiguous mesh span for the shared cutaway renderer.
   for (const p of city.buildings.values()) metropolisBuilding(mesh, p, roman);
+  city.streetPaths = buildStreetPaths(city, true, roman);
+  paintStreetPaths(mesh, city.streetPaths);
   return mesh;
 }

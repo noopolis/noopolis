@@ -1,3 +1,4 @@
+import { appendCityPaths } from "./street-paths.js";
 import { sceneArchitecture } from "./architecture-kits.js";
 import { streetMesh } from "./city-blocks.js";
 import { cityLayout } from "./city-layout.js";
@@ -37,6 +38,7 @@ export function placeCity(world, city, marker, elevation) {
   const [l, r, n, f] = city.bounds;
   const dx = marker.x - (l + r) / 2, dz = marker.z - (n + f) / 2;
   const move = ([x, y, z]) => [x + dx, y + elevation, z + dz];
+  appendCityPaths(world, city, move, marker.id);
   const offset = world.mesh.vertices.length / 6;
   appendMesh(world.mesh, city.mesh, move, marker.pickId);
   for (const b of city.buildings.values()) {
@@ -44,6 +46,7 @@ export function placeCity(world, city, marker, elevation) {
     b.z += dz;
     b.anchor = move(b.anchor);
     b.entrance = move(b.entrance);
+    if (b.stay) { b.stay = move(b.stay); b.rest = b.rest.map(move); }
     b.shell.base += elevation;
     b.shell.first += offset;
     b.shell.end += offset;

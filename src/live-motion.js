@@ -4,12 +4,15 @@ export function frameTransition(before, after) {
   const previous = new Map(before.agents.map(agent => [agent.id, agent]));
   const tracks = after.agents.map(agent => {
     const old = previous.get(agent.id);
-    if (old?.from && (agent.place === old.to || (agent.from === old.from && agent.to === old.to))) {
-      return { ...old, end: agent.place ? 1 : agent.progress };
-    }
+    if (!old?.from) return null;
+    if (agent.place === old.to || (agent.from === old.to && agent.progress === 0)) return { ...old, end: 1 };
+    if (agent.from === old.from && agent.to === old.to && agent.route === old.route &&
+        agent.departedAt === old.departedAt && agent.progress >= old.progress)
+      return { ...old, end: agent.progress };
     return null;
   });
-  if (!after.weather && tracks.every(track => !track)) return null;
+  const traffic = Number.isFinite(before.trafficDistance) && Number.isFinite(after.trafficDistance);
+  if (!after.weather && !traffic && tracks.every(track => !track)) return null;
   return amount => {
     if (amount >= 1) return after;
     const agents = after.agents.map((agent, i) => {
@@ -18,6 +21,7 @@ export function frameTransition(before, after) {
       const { end, ...move } = track;
       return { ...move, progress: move.progress + amount * (end - move.progress) };
     });
-    return { ...after, agents, renderTick: before.tick + amount };
+    return { ...after, agents, renderTick: before.tick + amount,
+      ...(traffic ? { trafficDistance: before.trafficDistance + amount * (after.trafficDistance - before.trafficDistance) } : {}) };
   };
 }

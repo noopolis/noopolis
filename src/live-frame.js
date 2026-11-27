@@ -18,13 +18,15 @@ export function normalizeLiveFrame(frame) {
     const moving = !!from && !!to && from !== to && progress > 0 && progress < 1;
     const place = moving ? undefined : text(a.place) || (progress >= 1 ? to || from : from || to);
     const bend = Number.isFinite(a.bend) ? Math.max(-2, Math.min(2, a.bend)) : 0;
-    agents.push(moving ? { id, from, to, progress, bend, moving } : { id, place, moving });
+    agents.push(moving ? { id, from, to, progress, bend, moving, mode: text(a.mode) || "walk",
+      ...(text(a.route) && { route: a.route }), ...(Number.isFinite(a.departedAt) && { departedAt: a.departedAt }) } : { id, place, moving });
   }
   const w = frame.weather && typeof frame.weather === "object" ? frame.weather : null;
   return {
     tick: Number.isFinite(frame.tick) ? frame.tick : 0,
     renderTick: Number.isFinite(frame.renderTick) ? frame.renderTick : frame.tick || 0,
     loop: Number.isFinite(frame.loop) ? frame.loop : 0,
+    trafficDistance: Number.isFinite(frame.trafficDistance) ? frame.trafficDistance : undefined,
     agents,
     weather: w && {
       cloud: unit(w.cloud),

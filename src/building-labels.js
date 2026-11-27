@@ -59,6 +59,7 @@ export function buildingLabels(layer, s, u, b, scene, focus) {
       text: avatar(s, p) + "<b>" + esc(p.name) + "</b>",
       style: "city-resident" + (u.selected === p.id ? " chosen" : ""),
       person: true,
+      bodyScale: p.householdRole === "child" || seat.child ? .77 : 1,
     });
   }
   layer.innerHTML = nodes
@@ -137,7 +138,7 @@ export function buildingLabels(layer, s, u, b, scene, focus) {
         person: n.person,
         room: !n.person && !!n.id,
         anchor: n.person ? 0.94 : 0.52,
-        faceSize: Math.max(18, Math.min(33, cam.scale * 0.76)),
+        faceSize: cam.scale * .49 * (n.bodyScale || 1),
       });
     }
     return accepted;

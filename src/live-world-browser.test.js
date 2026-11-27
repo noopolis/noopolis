@@ -109,6 +109,7 @@ test("the Roman world keeps its canvas, moves avatars on trips and clears back t
   assert.equal(before.layer, false);
   await page.evaluate(() => { window.mainCanvas = document.querySelector("#orbit"); });
   await keep(page, "roman-baseline");
+  const emptyStreet = await mesh(page);
   const agents = [
     { id: "tessera-01", from: "rome-household", to: "ostia-workplace", progress: 0.5, bend: 0.2 },
     { id: "stylus-02", place: "rome-workplace" },
@@ -120,7 +121,8 @@ test("the Roman world keeps its canvas, moves avatars on trips and clears back t
   assert.deepEqual(still.order.slice(0, 2), ["orbit", "live-world-layer"]);
   assert.equal(still.live, "agents");
   assert.equal(still.agents, 2, "the two outdoor commuters are visible while the workplace roof covers its occupant");
-  assert.ok(still.share > 0 && still.share < 0.03, "only the avatars are painted without weather");
+  assert.equal(still.share, 0, "the weather overlay stays clear when the street draws residents");
+  assert.notEqual(await mesh(page), emptyStreet, "commuters alter the actual street pixels");
   assert.equal(still.status, "Live preview. 2 agents travelling. 1 agent in place.");
   await frame(page, { tick: 3, loop: 0, agents, weather: storm });
   const wet = await read(page);

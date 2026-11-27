@@ -16,20 +16,24 @@ export function openLiveSession(input, engines) {
     observed = Object.fromEntries(input.publicVariables.map(key => [key, sample.variables[key]]));
     if (world.done) events.push(...world.finish());
     const agents = [];
+    const departing = new Set(events.filter(event => event.kind === "presence.left").map(event => event.actor));
     for (const [place, ids] of Object.entries(sample.occupancy))
       for (const id of ids) {
         if (!actors.has(id)) throw Error("Simfile places unknown Spawnfile agent " + id + ".");
         transitTimes.delete(id);
         agents.push({ id, place: anchor(place), ...(missing.has(place) ? { offstage: true } : {}) });
       }
-    for (const { agent: id, from, to, ticksRemaining } of sample.transit) {
+    for (const { agent: id, from, to, route, mode, ticksRemaining } of sample.transit) {
       if (!actors.has(id)) throw Error("Simfile moves unknown Spawnfile agent " + id + ".");
-      const duration = transitTimes.get(id) ?? ticksRemaining;
+      const duration = departing.has(id) ? ticksRemaining : transitTimes.get(id) ?? ticksRemaining;
       transitTimes.set(id, duration);
       agents.push({ id, from: anchor(from), to: anchor(to), progress: 1 - ticksRemaining / duration,
+        ...(route ? { route, departedAt: sample.tick - (duration - ticksRemaining) } : {}), ...(mode ? { mode: mode.toLowerCase() } : {}),
         ...(missing.has(from) || missing.has(to) ? { offstage: true } : {}) });
     }
-    const frame = { tick: sample.tick, loop, agents, weather: sampleWeather(sample.variables) };
+    const trafficDistance = sample.variables.street_traffic_distance;
+    const frame = { tick: sample.tick, loop, agents, weather: sampleWeather(sample.variables),
+      ...(Number.isFinite(trafficDistance) ? { trafficDistance } : {}) };
     return { frame, sample, events, actions, messages, actResults, done: world.done };
   }
   return { step, warnings: [...settings.warnings, ...world.warnings], organization };

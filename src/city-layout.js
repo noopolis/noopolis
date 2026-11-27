@@ -160,6 +160,11 @@ export function cityLayout(s) {
     district(p.district).places.push(p);
     p.plan = p.childSkin ? buildingLayout(sceneSubtree(s, t, p.childSkin), { embedRooms: true }) : floorPlan(p, s.relations);
   }
+  for (const spot of s.outdoorPlaces || []) {
+    const place = { ...spot, use: "park", members: [], plan: { floors: [[]], rooms: [] } };
+    places.set(spot.id, place);
+    district(spot.district).places.push(place);
+  }
 
   const blocks = [];
   for (const [id, d] of districts)

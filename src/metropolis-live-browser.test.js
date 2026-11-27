@@ -61,7 +61,9 @@ test("a Canal Metropolis resident is visible in the apartment, on the commute an
     const world = document.querySelector('[data-pane="world"] .orbit-pane');
     return world?.dataset.liveAgents === "1" && world.querySelector(".live-world-status")?.textContent.includes("1 agent travelling");
   });
-  assert.equal(await overlayPainted(), true, "the commute paints a real outdoor traveller");
+  assert.equal(await overlayPainted(), false, "the commuter belongs to the depth-tested street scene");
+  assert.ok(Number(await pane.getAttribute("data-live-vehicles")) > 0, "traffic joins the live street");
+  await capture("metropolis-commute");
   await page.waitForFunction(() => {
     const world = document.querySelector('[data-pane="world"] .orbit-pane');
     return Number(world?.dataset.liveTick) >= 5 && world?.dataset.liveAgents === "0";

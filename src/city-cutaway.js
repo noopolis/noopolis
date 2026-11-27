@@ -16,7 +16,7 @@ export function roomBounds(place, room) {
 }
 
 export function cutawayAmount(place, camera, streetScale = 0) {
-  if (!place) return 0;
+  if (!place || place.kind === "park") return 0;
   const width = Math.abs(camera.right[0]) * place.shell.width + Math.abs(camera.right[2]) * place.shell.depth;
   const span = camera.scale * width;
   const start = Math.max(streetScale * width, Math.min(105, camera.w * 0.24, camera.h * 0.27));
@@ -46,10 +46,10 @@ function splitAt(points, y) {
   return [below, above];
 }
 
-function localFloor(place, index) {
-  if (!place.childSkin) return interiorMesh(place, index, true);
+function localFloor(place, index, mesh) {
+  if (!place.childSkin) return interiorMesh(place, index, true, mesh);
   const plan = place.plan;
-  const floor = buildingFloor(plan, index, { embedded: true });
+  const floor = buildingFloor(plan, index, { embedded: true, mesh });
   const labels = floor.labels.map(({ room, at }) => ({
     name: room.title, id: room.groupId, key: room.key,
     shortLabel: room.delegation && !room.office && room.shortLabel, at,
@@ -58,9 +58,9 @@ function localFloor(place, index) {
   return { ...floor, labels, width: plan.width, depth: plan.depth };
 }
 
-export function floorInWorld(place, index) {
+export function floorInWorld(place, index, mesh) {
   const { shell, x, z } = place,
-    local = localFloor(place, index);
+    local = localFloor(place, index, mesh);
   const sx = shell.width / (local.width + 0.32),
     sz = shell.depth / (local.depth + 0.32);
   const story = shell.height / place.plan.floors.length,

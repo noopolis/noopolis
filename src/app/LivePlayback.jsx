@@ -53,15 +53,22 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
   const [recording, setRecording] = React.useState(false);
   const frameRef = React.useRef(null);
   const previousFrame = React.useRef(null);
+  const playback = React.useRef({});
   const [output, setOutput] = React.useState(null), [error, setError] = React.useState("");
   const [running, setRunning] = React.useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches), [looping, setLooping] = React.useState(true);
+  const [visible, setVisible] = React.useState(() => !document.hidden);
+  React.useEffect(() => {
+    const changed = () => setVisible(!document.hidden);
+    document.addEventListener("visibilitychange", changed);
+    return () => document.removeEventListener("visibilitychange", changed);
+  }, []);
   const [speed, setSpeed] = React.useState(1), [panel, setPanel] = React.useState("");
   const [entries, setEntries] = React.useState([]);
   const trigger = React.useRef(null), settingsTrigger = React.useRef(null), heading = React.useRef(null);
   const projectRef = React.useRef(project);
   projectRef.current = project;
   React.useEffect(() => {
-    setOutput(null); setError(""); setEntries([]); previousFrame.current = null; frameRef.current = null;
+    setOutput(null); setError(""); setEntries([]); previousFrame.current = null; frameRef.current = null; playback.current = {};
     if (!prepared.input) { handle.current?.setLiveFrame(null); return; }
     let engine;
     try { engine = openWorldWorker(); }
@@ -82,32 +89,50 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
     return () => { engine.terminate(); worker.current = null; recorder.current?.terminate(); recorder.current = null; };
   }, [prepared.key, project.id, handle]);
   React.useEffect(() => { setRecording(false); }, [prepared.key]);
-  React.useEffect(() => { if (target) handle.current?.setLiveFrame(frameRef.current); }, [target, handle]);
+  React.useEffect(() => { if (target) handle.current?.setLiveFrame(playback.current.shown || frameRef.current); }, [target, handle]);
   React.useLayoutEffect(() => {
-    if (!target || !output) return;
-    const transition = running && !matchMedia("(prefers-reduced-motion: reduce)").matches && frameTransition(previousFrame.current, output.frame);
-    if (!transition) { handle.current?.setLiveFrame(output.frame); return; }
+    if (!target || !output || !visible) return;
+    const state = playback.current;
+    if (state.frame !== output.frame) {
+      state.frame = output.frame;
+      state.fraction = 0;
+      state.blend = !matchMedia("(prefers-reduced-motion: reduce)").matches && frameTransition(previousFrame.current, output.frame);
+    } else if (!running && state.shown) {
+      handle.current?.setLiveFrame(state.shown);
+      return;
+    }
+    if (!running || !state.blend || state.fraction >= 1) {
+      state.shown = output.frame;
+      state.fraction = 1;
+      handle.current?.setLiveFrame(output.frame);
+      return;
+    }
     let raf = 0, drawn = -Infinity;
-    const start = performance.now();
+    const start = performance.now() - state.fraction * 650 / speed;
     const paint = now => {
-      const part = Math.min(1, (now - start) / (640 / speed));
-      if (part >= 1 || now - drawn >= 32) { handle.current?.setLiveFrame(transition(part)); drawn = now; }
+      const part = Math.min(1, (now - start) / (650 / speed));
+      if (part >= 1 || now - drawn >= 16) {
+        state.fraction = part;
+        state.shown = state.blend(part);
+        handle.current?.setLiveFrame(state.shown, true);
+        drawn = now;
+      }
       if (part < 1) raf = requestAnimationFrame(paint);
     };
-    paint(start);
+    raf = requestAnimationFrame(paint);
     return () => cancelAnimationFrame(raf);
-  }, [target, output, running, speed, handle]);
+  }, [target, output, running, speed, handle, visible]);
   function command(type) {
     if (busy.current || !worker.current) return;
     busy.current = true;
     worker.current.postMessage({ type });
   }
   React.useEffect(() => {
-    if (!target || !running || !output || error) return;
+    if (!visible || !target || !running || !output || error) return;
     if (output.done && !looping) { setRunning(false); return; }
     const clock = setTimeout(() => command(output.done ? "loop" : "step"), 650 / speed);
     return () => clearTimeout(clock);
-  }, [target, running, output, looping, speed, error]);
+  }, [target, running, output, looping, speed, error, visible]);
   React.useEffect(() => {
     if (!panel) return;
     heading.current?.focus({ preventScroll: true });
@@ -141,7 +166,8 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
     const { input, error: invalid } = inputFor(next);
     if (invalid) throw Error(invalid);
     await pilot(input);
-    for (const key of ["worldFiles", "liveSession", "liveWeather", "liveDecisions"]) {
+    const placesChanged = JSON.stringify(project.outdoorPlaces || []) !== JSON.stringify(next.outdoorPlaces || []);
+    for (const key of ["worldFiles", "liveSession", "liveWeather", "liveDecisions", "outdoorPlaces"]) {
       if (next[key] === undefined) delete project[key];
       else project[key] = next[key];
     }
@@ -149,7 +175,7 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
       const current = project.people.find(person => person.id === updated.id);
       if (updated.trips && JSON.stringify(updated.trips) !== JSON.stringify(current.trips)) current.trips = updated.trips;
     }
-    persist();
+    persist(placesChanged);
     setRunning(true);
   }
   return createPortal(<div className="live-dock" aria-label="Live simulation" data-live-tick={output?.frame.tick} data-live-loop={output?.frame.loop}>

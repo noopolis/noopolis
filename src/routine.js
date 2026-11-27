@@ -1,9 +1,8 @@
 import { modal, confirmChange } from "./forms.js";
 import { btn, kicker } from "./elements.js";
 import { esc as e, icon } from "./visuals.js";
-import { uid, validTrip } from "./model.js";
+import { TRAVEL_MODES, uid, validTrip } from "./model.js";
 
-const modes = ["Walk", "Bicycle", "Bus", "Train", "Car", "Cart", "Boat", "Other"];
 function clock(minutes) {
   const day = minutes % 1440;
   return String(Math.floor(day / 60)).padStart(2, "0") + ":" + String(day % 60).padStart(2, "0");
@@ -35,12 +34,13 @@ export function routineView(person) {
 export function tripForm(p, trip, persist) {
   const field = (label, name, value, options = "") =>
     `<label class="field"><span>${label}</span><input name="${name}" aria-label="${label}" value="${e(value)}" ${options}></label>`;
-  const options = [...new Set([...modes, trip?.mode].filter(Boolean))];
+  const options = [...new Set([...TRAVEL_MODES, trip?.mode].filter(Boolean))];
   const form =
     field("From", "from", trip?.from || "", 'required maxlength="120"') +
     field("To", "to", trip?.to || "", 'required maxlength="120"') +
     `<div class="trip-fields">${field("Departure", "departure", trip?.departure || "18:00", 'type="time" required')}${field("Travel minutes", "minutes", trip?.minutes ?? 120, 'type="number" min="1" max="1440" required')}</div>` +
     `<label class="field"><span>Transport</span><select name="mode" aria-label="Transport">${options.map((m) => `<option ${m === (trip?.mode || "Walk") ? "selected" : ""}>${e(m)}</option>`).join("")}</select></label>` +
+    field("Travel group (optional)", "party", trip?.party || "", 'placeholder="Shared name for people leaving together"') +
     field(
       "Media along the way, separated by commas",
       "channels",
@@ -60,6 +60,7 @@ export function tripForm(p, trip, persist) {
         departure: val("departure"),
         minutes: Number(val("minutes")),
         mode: val("mode"),
+        ...(val("party") ? { party: val("party") } : {}),
         channels: [
           ...new Set(
             val("channels")

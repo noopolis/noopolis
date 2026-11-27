@@ -2,50 +2,88 @@ import { buildingLocator, graphLocator, streetLocator } from "./live-anchors.js"
 import { smooth } from "./live-frame.js";
 import { liveLayer } from "./live-layer.js";
 import { projectOrbit } from "./orbit-camera.js";
+import { createStreetRouter } from "./street-paths.js";
+import { streetPose, streetServices, walkwayMesh } from "./street-movement.js";
+import { trafficInstances } from "./traffic-models.js";
 
 // Each world engine keeps its own camera and scene. These adapters say where its places are,
 // which seated figures a live agent replaces, and where the weather has to stay outside.
 const atSeat = (pose) => pose.seated && !pose.moving;
-const avatarSize = (camera) => Math.max(18, Math.min(38, camera.scale * 1.3));
+const avatarSize = camera => camera.scale * .55;
 const raised = (perimeter, top) => [...perimeter, ...perimeter.map(([x, , z]) => [x, top, z])];
 
 export function streetLive(canvas, city, project, resolve) {
-  const layer = liveLayer(canvas, project),
-    locate = streetLocator(city, project, resolve);
+  const layer = liveLayer(canvas, project), lookup = streetLocator(city, project, resolve);
+  const router = createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
+  const locations = new Map(), stationary = new Map(), byId = new Map(), seats = new WeakMap();
+  const scale = city.blocks?.length || city.regions ? 1 : .7;
+  const architecture = project.cityArchitecture || (city.regions ? "roman" : "modern");
   const streetLevel = city.buildings.values().next().value?.shell.base || 0;
-  let poses = [];
+  let poses = [], outside = [], services = [], missing = "", paths = null;
+  function locate(key, id) {
+    let byPlace = locations.get(id);
+    if (!byPlace) locations.set(id, byPlace = new Map());
+    if (!byPlace.has(key)) byPlace.set(key, lookup(key, id));
+    return byPlace.get(key);
+  }
   return {
     set(frame) {
       layer.set(frame);
-      poses = layer.poses(locate);
+      poses = (layer.frame?.agents || []).map(agent => {
+        const previous = stationary.get(agent.id);
+        if (!agent.moving && !agent.offstage && previous?.place === agent.place && previous) return previous.pose;
+        const pose = streetPose(agent, locate, router, people.get(agent.id), scale);
+        if (!agent.moving && !agent.offstage) stationary.set(agent.id, { place: agent.place, pose });
+        return pose;
+      });
+      byId.clear();
+      for (const pose of poses) byId.set(pose.id, pose);
+      outside = poses.filter(p => !p.offstage && !p.inside);
+      services = streetServices(router, layer.frame?.trafficDistance, scale);
+      const gap = poses.find(p => p.unrouted);
+      missing = gap ? "No mapped " + gap.mode + " route from " + gap.from + " to " + gap.to : "";
+    },
+    get warning() { return missing; },
+    network(overlay, show) {
+      if (!show) return overlay;
+      paths ??= walkwayMesh(router);
+      const section = overlay || { id: "@walkways", first: 0, end: 0, layers: [] };
+      return { ...section, layers: [...section.layers, { mesh: paths, alpha: 1 }] };
+    },
+    traffic(overlay) {
+      const interior = overlay?.amount > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
+        p.inside?.id === overlay.id && p.inside.floor === overlay.inside.index) : [];
+      const residents = interior.length ? outside.concat(interior) : outside;
+      return trafficInstances(residents.concat(services), architecture);
     },
     // An agent who left this floor must also disappear from its furnished seats.
     prepare(overlay) {
-      if (!layer.frame || !overlay) return;
-      const absent = floor => new Set(poses.filter(pose =>
-        !atSeat(pose) || pose.inside.id !== overlay.id || pose.inside.floor !== floor).map(pose => pose.id));
-      const floor = overlay.inside.index;
-      overlay.hidden = absent(floor);
-      for (const part of overlay.layers)
-        if (part.floor !== undefined && part.floor !== floor) part.hidden = absent(part.floor);
+      if (!overlay) return;
+      function absent(mesh, floor) {
+        if (!layer.frame || !mesh.figures?.size) return;
+        const previous = seats.get(mesh), hidden = [];
+        for (const id of mesh.figures.keys()) {
+          const pose = byId.get(id);
+          if (pose && (!atSeat(pose) || pose.inside?.id !== overlay.id || pose.inside.floor !== floor)) hidden.push(id);
+        }
+        if (previous && hidden.length === previous.size && hidden.every(id => previous.has(id))) return previous;
+        const next = new Set(hidden);
+        seats.set(mesh, next);
+        return next;
+      }
+      for (const part of overlay.layers) if (part.floor !== undefined) {
+        part.hidden = absent(part.mesh, part.floor);
+        if (part.floor === overlay.inside.index) overlay.hidden = part.hidden;
+      }
     },
     paint(camera, overlay) {
       if (!layer.frame) return;
-      const open = smooth(0.35, 0.8, overlay?.amount || 0),
-        sprites = [];
-      for (const pose of poses) {
-        if (pose.offstage) continue;
-        if (!pose.inside) {
-          sprites.push({ pose, at: pose.at, alpha: 1 });
-          continue;
-        }
-        if (open && pose.inside.id === overlay.id && pose.inside.floor === overlay.inside.index && !atSeat(pose))
-          sprites.push({ pose, at: pose.at, alpha: open });
-      }
+      const open = smooth(0.35, 0.8, overlay?.amount || 0);
       const masks = overlay && open > 0
         ? [{ points: raised(overlay.perimeter, overlay.inside.ceiling), alpha: open }] : [];
       layer.paint({ w: camera.w, h: camera.h, project: camera.project, ground: streetLevel + 0.02, masks,
-        bounds: city.bounds, size: avatarSize(camera) }, sprites);
+        bounds: city.bounds, size: avatarSize(camera), worldAgents: outside.length +
+          (open ? poses.filter(p => !atSeat(p) && p.inside?.id === overlay.id && p.inside.floor === overlay.inside.index).length : 0) }, []);
     },
     dispose: layer.dispose,
   };

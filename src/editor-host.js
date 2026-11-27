@@ -71,7 +71,7 @@ export function mountEditor(deck, project, ui, inspect, actions, { previewTitle 
   return {
     project, sync,
     liveMount: () => mounted.get("world")?.panel.querySelector(".live-mount") || null,
-    setLiveFrame: frame => { liveFrame = frame; graphFor("world")?.setLiveFrame?.(frame); },
+    setLiveFrame: (frame, animate) => { liveFrame = frame; graphFor("world")?.setLiveFrame?.(frame, animate); },
     draw: () => { for (const { graph } of mounted.values()) graph.draw(); },
     clear: () => graphFor("canvas")?.clear(),
     follow: (id) => graphFor("world")?.follow?.(id),
