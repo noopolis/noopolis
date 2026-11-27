@@ -1,10 +1,17 @@
 import { wireTools } from "./tool-wiring.js";
 import { stringify } from "yaml";
+import { cityEnvironment, generatedCityWorld } from "./city-environment.js";
 export const yamlText = (value) => stringify(value, { lineWidth: 0 });
+const seconds = { ms: .001, s: 1, m: 60, h: 3600, d: 86400, w: 604800 };
+export function tickMinutes(clock) {
+  const match = /^(\d+(?:\.\d+)?)(ms|s|m|h|d|w)$/.exec(clock.sim_per_tick || clock.tick);
+  if (!match || !Number(match[1])) throw Error("World time per tick must be positive.");
+  return Number(match[1]) * seconds[match[2]] / 60;
+}
 export function simulationSource(s) {
-  return s.worldFiles?.Simfile ?? yamlText({
-    simfile_version: "0.1", name: s.id, spawnfile: "./Spawnfile", clock: { seed: s.id, tick: "1s" },
-  });
+  if (s.worldFiles?.Simfile !== undefined) return s.worldFiles.Simfile;
+  const source = { simfile_version: "0.1", name: s.id, spawnfile: "./Spawnfile", clock: { seed: s.id, tick: "1s" } };
+  return yamlText(cityEnvironment(s) ? generatedCityWorld(s, source) : source);
 }
 export function teamDirectory(s, id) {
   const teams = new Map(s.teams.map((t) => [t.id, t]));

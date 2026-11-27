@@ -1,11 +1,16 @@
 import { isMap, parseDocument } from "yaml";
 import { simulationSource, yamlText } from "./project-config.js";
 import { defaultForecast, normalizeForecast, weatherDeclarations } from "./weather-package.js";
+import { daylightDeclarations } from "./daylight-package.js";
+import { daylightState, forecastState } from "./city-environment.js";
 
 export const simulationSections = ["variables", "generators", "rules"];
 export const worldPackages = [{
   id: "weather", name: "Local weather", description: "Script a passing storm or draw a forecast. Rain soaks the ground, then sun and wind dry it.",
   ...weatherDeclarations(defaultForecast),
+}, {
+  id: "daylight", name: "Day and night", description: "Follow dawn, daylight, dusk and night on the simulation clock.",
+  ...daylightDeclarations(),
 }];
 const duration = /^(?:0|[1-9]\d*)(?:\.\d+)?(?:ms|s|m|h|d|w)$/;
 function mapping(source, label) {
@@ -46,15 +51,44 @@ export function updateSimulation(s, values) {
 export function installWorldPackage(s, id) {
   const item = worldPackages.find((entry) => entry.id === id);
   if (!item) throw Error("Choose a simulation package.");
-  if (s.liveWeather) throw Error("Local weather already exists in this simulation.");
-  configureWeather(s, defaultForecast);
+  const { config } = simulationSettings(s);
+  if (id === "daylight") {
+    if (daylightState(config, s.liveSession?.startMinute) !== "off") throw Error("Daylight already exists in this simulation.");
+    configureDaylight(s, true);
+  } else {
+    if (forecastState(s, config).mode !== "off") throw Error("Local weather already exists in this simulation.");
+    configureWeather(s, defaultForecast);
+  }
+}
+
+export function configureDaylight(s, enabled) {
+  const { doc, config } = simulationSettings(s);
+  const start = s.liveSession?.startMinute ?? config.variables?.local_minute?.initial ?? 0;
+  const state = daylightState(config, start);
+  if (state === "native") throw Error("Edit the custom daylight variables in your Simfile.");
+  const { variables } = daylightDeclarations(config, start);
+  for (const [id, spec] of Object.entries(variables)) {
+    if (enabled) doc.setIn(["variables", id], doc.createNode(spec));
+    else doc.deleteIn(["variables", id]);
+  }
+  const sky = forecastState(s, config);
+  if (sky.forecast && sky.linked !== enabled) {
+    const spec = weatherDeclarations(sky.forecast, enabled);
+    doc.setIn(["variables", "weather_sun"], doc.createNode(spec.variables.weather_sun));
+    if (enabled) doc.deleteIn(["generators", "weather_05_sun"]);
+    else doc.setIn(["generators", "weather_05_sun"], doc.createNode(spec.generators.weather_05_sun));
+  }
+  s.liveSession = { ...s.liveSession, daylight: enabled };
+  s.worldFiles = { ...s.worldFiles, Simfile: doc.toString() };
 }
 
 export function configureWeather(s, input) {
   const next = input && normalizeForecast(input);
   const { doc, config } = simulationSettings(s);
-  const previous = s.liveWeather && weatherDeclarations(s.liveWeather);
-  const added = next && weatherDeclarations(next);
+  const state = forecastState(s, config);
+  if (state.mode === "native") throw Error("Edit the custom weather variables in your Simfile.");
+  const previous = state.forecast && weatherDeclarations(state.forecast, state.linked);
+  const added = next && weatherDeclarations(next, config.variables?.daylight_light?.scope === "global");
   if (!s.worldFiles?.Simfile && s.people.some(person => person.trips?.length)) doc.setIn(["clock", "sim_per_tick"], "5m");
   for (const section of ["variables", "generators"]) {
     for (const name of Object.keys(previous?.[section] || {}))
@@ -69,6 +103,7 @@ export function configureWeather(s, input) {
     }
   }
   s.worldFiles = { ...s.worldFiles, Simfile: doc.toString() };
+  s.liveSession = { ...s.liveSession, weather: !!next };
   if (next) s.liveWeather = next;
   else delete s.liveWeather;
 }

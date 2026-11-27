@@ -1,7 +1,8 @@
 import * as React from "react";
 import { parseDocument } from "yaml";
-import { configureWeather } from "../simulation.js";
-import { simulationSource } from "../project-config.js";
+import { configureDaylight, configureWeather } from "../simulation.js";
+import { daylightState, forecastState } from "../city-environment.js";
+import { simulationSource, tickMinutes } from "../project-config.js";
 import { defaultForecast } from "../weather-package.js";
 import { TRAVEL_MODES } from "../model.js";
 import { canAddCanalRoutines } from "../canal-routines.js";
@@ -9,12 +10,13 @@ import { adoptSavedCanalRoutines, streetTrafficSetting } from "../saved-street-s
 
 export function LiveSettings({ project, input, onSave, close }) {
   const [mode, setMode] = React.useState(project.liveSession?.mode || "scripted");
-  const nativeWeather = !project.liveWeather && input.publicVariables.includes("weather_rain");
-  const [weather, setWeather] = React.useState(project.liveWeather?.mode || (nativeWeather ? "native" : "off"));
+  const world = React.useMemo(() => parseDocument(simulationSource(project)).toJS(), [project, input]);
+  const sky = React.useMemo(() => forecastState(project, world), [project, world]);
+  const lighting = daylightState(world, input.settings.startMinute);
+  const [weather, setWeather] = React.useState(sky.mode);
   const [error, setError] = React.useState("");
   const [saving, setSaving] = React.useState(false);
-  const config = project.liveWeather || defaultForecast;
-  const world = React.useMemo(() => parseDocument(simulationSource(project)).toJS(), [project, input]);
+  const config = sky.forecast || defaultForecast;
   const traffic = streetTrafficSetting(project, world, input);
   const routes = Object.entries(world.routes || {});
   const trips = project.people.flatMap(person => (person.trips || []).map(trip => ({ person, trip })));
@@ -28,7 +30,9 @@ export function LiveSettings({ project, input, onSave, close }) {
       setSaving(true);
       const next = structuredClone(project);
       const chance = mode === "weighted" ? Number(val("chance")) : project.liveSession?.chance ?? 70;
-      next.liveSession = { ...next.liveSession, mode, chance, ticks: Number(val("ticks")) };
+      next.liveSession = { ...next.liveSession, mode, chance };
+      if (Number(val("ticks")) !== input.settings.ticks || project.liveSession?.ticks !== undefined)
+        next.liveSession.ticks = Number(val("ticks"));
       const anchors = Object.fromEntries(Object.keys(input.places).map(id => [id, val("anchor-" + id)]).filter(([, value]) => value));
       if (Object.keys(anchors).length) next.liveSession.anchors = anchors;
       else delete next.liveSession.anchors;
@@ -61,8 +65,8 @@ export function LiveSettings({ project, input, onSave, close }) {
       const forecast = ["off", "native"].includes(weather) ? null : { mode: weather,
         pattern: weather === "scripted" ? val("pattern").split(",").map(s => s.trim().toLowerCase()) : config.pattern,
         interval: Number(val("interval")), chance: weather === "weighted" ? Number(val("rain")) : config.chance };
-      if (nativeWeather && weather === "off") throw Error("Remove the custom weather declarations in Edit simulation.");
-      if (weather !== "native" && JSON.stringify(forecast) !== JSON.stringify(project.liveWeather || null)) configureWeather(next, forecast);
+      if (lighting !== "native" && val("daylight") !== lighting) configureDaylight(next, val("daylight") === "on");
+      if (weather !== "native" && JSON.stringify(forecast) !== JSON.stringify(sky.forecast || null)) configureWeather(next, forecast);
       const decisions = JSON.parse(val("decisions"));
       if (!Array.isArray(decisions)) throw Error("Agent decisions must be a JSON list.");
       if (decisions.length || next.liveDecisions) next.liveDecisions = decisions;
@@ -74,6 +78,7 @@ export function LiveSettings({ project, input, onSave, close }) {
   return <form className="live-settings" onSubmit={save}>
     <div className="live-fields"><label>Seed<input name="seed" required maxLength={160} defaultValue={input.seed} /></label>
       <label>Session ticks<input name="ticks" type="number" min="1" max="100000" required defaultValue={input.settings.ticks} /></label></div>
+    <small>Each tick advances {world.clock.sim_per_tick || world.clock.tick} of simulated time. A full day is {Math.ceil(1440 / tickMinutes(world.clock)).toLocaleString()} ticks.</small>
     <label>Agent decisions<select aria-label="Agent decisions" value={mode} onChange={e => setMode(e.target.value)}><option value="scripted">Follow the script</option><option value="weighted">Draw with probabilities</option></select></label>
     {mode === "weighted" && <label>Chance of taking each scripted action (%)<input name="chance" type="number" min="0" max="100" defaultValue={project.liveSession?.chance ?? 70} required /></label>}
     {!!routes.length && <details><summary>Travel times</summary>{routes.map(([id, route]) => {
@@ -101,7 +106,10 @@ export function LiveSettings({ project, input, onSave, close }) {
     </div>}
     {traffic === "source" ? <p>Automated rail service is set in your Simfile.</p> : traffic && <label>Automated rail service
       <select name="streetTraffic" defaultValue={traffic}><option value="on">On</option><option value="off">Off</option></select></label>}
-    <label>Weather<select aria-label="Weather" value={weather} onChange={e => setWeather(e.target.value)}>{nativeWeather && <option value="native">From the Simfile</option>}<option value="off">No forecast package</option><option value="scripted">Scripted forecast</option><option value="weighted">Weighted forecast</option></select></label>
+    {lighting === "native" ? <p>Daylight follows the custom variables in your Simfile.</p> : <label>Day and night
+      <select name="daylight" aria-label="Day and night" defaultValue={lighting}><option value="on">Follow the local clock</option><option value="off">Off</option></select>
+      {lighting === "on" && <small>Dawn starts at 05:00 and dusk at 17:00 local time.</small>}</label>}
+    {sky.mode === "native" ? <p>Weather follows the custom forecast in your Simfile.</p> : <label>Weather<select aria-label="Weather" value={weather} onChange={e => setWeather(e.target.value)}><option value="off">No forecast package</option><option value="scripted">Scripted forecast</option><option value="weighted">Weighted forecast</option></select></label>}
     {["scripted", "weighted"].includes(weather) && <><label>Ticks between forecasts<input name="interval" type="number" min="1" max="1440" defaultValue={config.interval} required /></label>
       {weather === "scripted" ? <label>Forecast sequence<input name="pattern" defaultValue={config.pattern.join(", ")} required /><small>Use sun, cloud, wind or rain, separated by commas.</small></label> :
         <label>Chance of rain per forecast (%)<input name="rain" type="number" min="0" max="100" defaultValue={config.chance} required /></label>}</>}

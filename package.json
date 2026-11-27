@@ -54,6 +54,7 @@
     "!src/**/*.test.js",
     "!server/**/*.test.js",
     "src/weather-package.js",
+    "src/daylight-package.js",
     "src/tool-wiring.js",
     "src/filter-payload.js",
     "src/scripted-export.js",

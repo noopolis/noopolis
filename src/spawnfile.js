@@ -3,6 +3,7 @@ import { effectiveConnections, scopes } from "./access.js";
 import { validTrip } from "./model.js";
 import { agentSource, teamDirectory, worldFiles, yamlText } from "./project-config.js";
 import { liveSessionFiles } from "./live-design.js";
+import { cityEnvironment } from "./city-environment.js";
 import { addScriptedHarness } from "./scripted-export.js";
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
 const MODES = new Set(["hierarchical", "swarm"]);
@@ -344,7 +345,7 @@ const agentDoc = (model, person) => {
 };
 
 export const projectFiles = (society) => {
-  if (society.people?.length === 0 && society.worldFiles?.Simfile) {
+  if (society.people?.length === 0 && (society.worldFiles?.Simfile || cityEnvironment(society))) {
     const files = worldFiles(society);
     if (!society.follows?.length) delete files.Moltnet;
     return { ...files, ...liveSessionFiles(society, files) };
