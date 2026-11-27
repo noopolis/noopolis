@@ -57,7 +57,7 @@ test("the offline city shows a real queue, then ten parked cars", { skip: !proce
   const project = canalMetropolis(50);
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 1360, height: 820 } });
+  const page = await browser.newPage({ viewport: { width: 1360, height: 820 }, reducedMotion: "reduce" });
   await page.context().setOffline(true);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -75,6 +75,8 @@ test("the offline city shows a real queue, then ten parked cars", { skip: !proce
   const fleet = page.locator(".live-fleet li");
   await fleet.first().waitFor();
   assert.equal(await fleet.count(), 10);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.getByRole("button", { name: "Play live simulation" }).click();
   await page.waitForSelector(".live-fleet li[data-vehicle-state='waiting']");
   assert.ok(Number(await pane.getAttribute("data-live-cars-waiting")) > 0);
   const artifacts = process.env.NOOPOLIS_LIVE_ARTIFACTS;

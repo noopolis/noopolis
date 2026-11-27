@@ -62,6 +62,13 @@ try {
     return Number(document.querySelector(".live-dock")?.dataset.liveTick) >= 3;
   });
   const ready = Date.now() - start;
+  // Departures include a walk inside the home. Begin the rush-hour measurement
+  // once commuters are visible and their transforms are reaching the GPU.
+  await page.waitForFunction(() => {
+    const motion = window.streetMotion, pane = document.querySelector(".orbit-pane");
+    return Number(pane?.dataset.liveAgents) > 0 && motion.length >= 4 &&
+      performance.now() - motion.at(-1) < 50 && motion.at(-1) - motion.at(-4) < 80;
+  });
   const metrics = async () => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map(m => [m.name, m.value]));
   const sample = async (gesture, duration = 2600) => {
     const before = await metrics();
@@ -87,15 +94,7 @@ try {
           clientX: rect.x + rect.width * .5, clientY: rect.y + rect.height * .5, bubbles: true, cancelable: true }));
         if (now - start < duration) { requestAnimationFrame(frame); return; }
         const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
-        // An arrival can leave every visible body stationary during part of the sample.
-        // Measure one sustained second of genuine movement as well as the whole interval.
-        const motion = window.streetMotion;
-        let left = 0, movingSecond = 0;
-        for (let right = 0; right < motion.length; right++) {
-          while (motion[right] - motion[left] >= 1000) left++;
-          movingSecond = Math.max(movingSecond, right - left + 1);
-        }
-        resolve({ elapsed: now - times[0], frames: gaps.length, paints: window.streetPaints.length, moves: motion.length, movingSecond,
+        resolve({ elapsed: now - times[0], frames: gaps.length, paints: window.streetPaints.length, moves: window.streetMotion.length,
           p95: gaps[Math.floor(gaps.length * 0.95)], longFrames: gaps.filter(dt => dt > 25).length,
           peakAgents, peakVehicles, peakParked, peakDriving, peakWaiting });
       }
@@ -104,7 +103,6 @@ try {
     const after = await metrics();
     return { fps: +(timing.frames * 1000 / timing.elapsed).toFixed(1),
       paintsPerSecond: +(timing.paints * 1000 / timing.elapsed).toFixed(1), movingFramesPerSecond: +(timing.moves * 1000 / timing.elapsed).toFixed(1),
-      mostMovingFramesInOneSecond: timing.movingSecond,
       p95FrameMs: +timing.p95.toFixed(1),
       longFrames: timing.longFrames, peakAgents: timing.peakAgents, peakVehicles: timing.peakVehicles,
       peakParked: timing.peakParked, peakDriving: timing.peakDriving, peakWaiting: timing.peakWaiting,
@@ -123,7 +121,7 @@ try {
   console.log(JSON.stringify({ source: url.protocol === "file:" ? "offline" : "dev", agents: project.people.length, weather, viewport: [width, height], pixelRatio, slowdown, gpu, readyMsThroughTick3: ready, playback,
     camera, zoom, paused, finalTick: await dock.getAttribute("data-live-tick"), errors }, null, 2));
   const smooth = [playback, camera, zoom].every(s => s.fps >= 58 && s.paintsPerSecond >= 58 && s.p95FrameMs <= 18.5)
-    && playback.mostMovingFramesInOneSecond >= 58;
+    && playback.movingFramesPerSecond >= 58;
   if (errors.length || !smooth || paused.paintsPerSecond) process.exitCode = 1;
 } finally {
   await browser.close();
