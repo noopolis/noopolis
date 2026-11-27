@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { frameTransition } from "./live-motion.js";
-import { weatherPlan } from "./live-weather.js";
-import { streetWeatherGround } from "./street-weather-ground.js";
+import { cityLighting } from "./city-lighting.js";
+import { cityMesh } from "./city-mesh.js";
+import { streetWeatherSurface, buildingWeatherSurface } from "./city-weather-surface.js";
 
 const sky = { cloud: .2, rain: 0, sun: .8, wind: .2, direction: 358, wet: .6 };
 const tick = (n, minute, light, weather) => ({ tick: n, loop: 0, simTime: n * 300, agents: [],
@@ -22,26 +23,47 @@ test("the local clock and wind cross midnight and north without jumping", () => 
   assert.equal(rewind(.5).daylight.minute, 62.5, "a custom clock can turn back without advancing through a whole day");
 });
 
-test("clear skies at midnight have no sun glow and rain continues in the dark", () => {
-  const weather = { ...sky, rain: .7, sun: 1, wind: .8 };
-  const view = { w: 360, h: 220, project: ([x,,z]) => ({ x: 4 * x, y: 4 * z }) };
-  const night = weatherPlan(weather, { ...view, daylight: { minute: 0, light: 0 } }, 4);
-  const day = weatherPlan(weather, { ...view, daylight: { minute: 720, light: 1 } }, 4);
-  assert.equal(night.light, 0);
-  assert.ok(day.light > .8);
-  assert.deepEqual(night.streaks, day.streaks);
-  assert.ok(night.streaks.length && night.puddles.length && night.leaves.length);
+test("cloud cover cools the daylight without switching on lamps in the afternoon", () => {
+  const sun = { ...sky, sun: 1, cloud: 0 }, rain = { ...sky, sun: 0, cloud: 1 };
+  const day = { light: 1 }, night = { light: 0 };
+  assert.deepEqual(cityLighting(night,sun), cityLighting(night,rain));
+  assert.equal(cityLighting(day,rain).glow, 0);
+  assert.ok(cityLighting(day,rain).gain[0] < cityLighting(day,sun).gain[0]);
+  assert.equal(cityLighting(night,sun).glow, 1);
 });
 
-test("puddles stay behind the city's roofs when its camera rotates", () => {
-  const house = { id: "home", x: 0, z: 0, shell: { width: 2, depth: 2, base: 0, height: 4 } };
-  const visible = streetWeatherGround({ buildings: new Map([["home", house]]), mesh: { owners: new Map() } }, 0);
-  const east = visible({ front: [.6, .8, 0] });
-  assert.equal(east(0, 0), false);
-  assert.equal(east(-3, 0), false);
-  assert.equal(east(3, 0), true);
-  const west = visible({ front: [-.6, .8, 0] });
-  assert.equal(west(-3, 0), true);
-  assert.equal(west(3, 0), false);
-  assert.equal(west(0, 2), true);
+test("rain hits the actual roof slope, raised sidewalk and ground mesh", () => {
+  const mesh = cityMesh();
+  mesh.ground(0,0,16,10,0,"#888888");
+  mesh.box(0,0,4,16,.28,1,"#bbbbbb");
+  mesh.tag("home");
+  mesh.roof(0,3,0,6,2,4,"#553333","#777777");
+  const city = { mesh, bounds: [-12,12,-6,6], buildings: new Map([["home", { shell: { base: 0 } }]]) };
+  const { inside, height, roofAt, groundAt } = streetWeatherSurface(city);
+  assert.equal(height, 5);
+  assert.equal(roofAt(0,0), 5);
+  assert.ok(roofAt(0,1) > 3 && roofAt(0,1) < 5);
+  assert.equal(groundAt(0,0), 0);
+  assert.equal(roofAt(0,4), .28);
+  assert.equal(groundAt(0,4), .28);
+  assert.equal(inside(0,4), true);
+  assert.equal(inside(10,0), false, "no rain pools past the edge of the diorama");
+});
+
+test("cutaway rooms shelter their full footprint on every floor and across summit decks", () => {
+  const level = (x, y) => ({ walls: {
+    perimeter: [[x-4,y,-3],[x+4,y,-3],[x+4,y,3],[x-4,y,3]],
+    contours: [{ corners: [[x-4,y,3],[x-4,y+2.45,3]] }],
+  } });
+  const building = { story: 3, floors: [[],[]] };
+  const mesh = cityMesh();
+  mesh.ground(0,0,12,10,.12,"#888888");
+  const site = { bounds: [-6,20,-5,5], mesh };
+  const groundFloor = { ...site, ...level(0,.57), floor: 0 };
+  const roof = buildingWeatherSurface(building,groundFloor);
+  assert.ok(roof.roofAt(3.99,2.99) > 6);
+  assert.equal(roof.roofAt(0,4), .12);
+  const decks = buildingWeatherSurface({ ...building, summit: true }, { ...site, levels: [level(0,.57),level(14,3.57)] });
+  assert.ok(decks.roofAt(13,2) > decks.roofAt(1,2));
+  assert.equal(decks.roofAt(9,0), decks.groundAt(9,0));
 });

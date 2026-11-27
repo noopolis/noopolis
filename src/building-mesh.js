@@ -263,6 +263,7 @@ export function buildingMesh(b, floor, yaw, plan = false) {
     coverFirst,
     coverFace,
     ...upper,
+    floor,
     height: 0.57 + floor * b.story + 2.35,
     bounds: [-b.width / 2 - 3.4, b.width / 2 + 3.4, -b.depth / 2 - 2.7, b.depth / 2 + 5.72],
   };
