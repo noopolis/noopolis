@@ -18,6 +18,8 @@ test("the local clock and wind cross midnight and north without jumping", () => 
   assert.deepEqual(at(0).weather, sky);
   assert.equal(at(1), b);
   assert.equal(frameTransition(a, { ...b, loop: 1 }), null);
+  const rewind = frameTransition(tick(4, 65, 0, sky), tick(5, 60, 0, sky));
+  assert.equal(rewind(.5).daylight.minute, 62.5, "a custom clock can turn back without advancing through a whole day");
 });
 
 test("clear skies at midnight have no sun glow and rain continues in the dark", () => {

@@ -17,8 +17,9 @@ export function blendAtmosphere(before, after, amount) {
   if (before.daylight && after.daylight) {
     const a = before.daylight, b = after.daylight;
     const elapsed = (after.simTime - before.simTime) / 60;
-    const span = wrap(b.minute - a.minute, 1440);
-    const advance = Number.isFinite(elapsed) && elapsed >= 0 && Math.abs(wrap(elapsed, 1440) - span) < 0.001 ? elapsed : span;
+    const delta = b.minute - a.minute;
+    const clockMatches = Number.isFinite(elapsed) && elapsed >= 0 && Math.abs(wrap(elapsed - delta + 720, 1440) - 720) < .001;
+    const advance = clockMatches ? elapsed : wrap(delta + 720, 1440) - 720;
     const minute = wrap(a.minute + advance * amount, 1440), light = blend(a.light, b.light, amount);
     fields.daylight = { minute, light, phase: daylightPhase(minute, light) };
   }
