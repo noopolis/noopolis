@@ -1,3 +1,4 @@
+import { mountRoofName } from "./city-signs.js";
 import { drawCityPark } from "./city-parks.js";
 import { buildStreetPaths } from "./street-paths-layout.js";
 import { paintStreetPaths } from "./street-paths-paint.js";
@@ -139,6 +140,7 @@ export function house(m, p) {
     m.box(x - 0.12, y + 0.03, z - front * 2.15, w + 0.43, 0.39, 0.23, "#86a46f");
     m.box(x + w * 0.56, y + 0.03, z - front * 1.04, 0.18, 0.35, 1.98, "#a6b589");
   }
+  mountRoofName(m, p);
   p.shell.end = m.vertices.length / 6;
   p.anchor = [x, y + h + 1.05, z];
 }
@@ -209,6 +211,7 @@ function workplace(m, p) {
   m.box(x, y + 1.28, z + front * (d / 2 + 0.23), 1.65, 0.13, 0.66, trim);
   m.box(x, 0.32, z + front * (d / 2 + 0.51), 1.78, 0.13, 0.79, "#d9c9a7");
   if (!school) workplaceDetails(m, p, w, d, roofY);
+  mountRoofName(m, p);
   p.shell.end = m.vertices.length / 6;
   p.anchor = [x, roofY + (school ? 1.35 : 0.8), z];
 }

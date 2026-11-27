@@ -29,8 +29,10 @@ export function neighborhoodScene(project) {
 }
 
 export function appendMesh(world, mesh, transform, groundOwner) {
-  for (const face of mesh.faces)
+  for (const face of mesh.faces) {
     world.surface(face.points.map(transform), face.paint, face.owner ?? groundOwner);
+    if (face.pavement) world.faces.at(-1).pavement = true;
+  }
 }
 
 // A city's geometry and its picking, stairs and cutaway metadata move together.
@@ -39,12 +41,16 @@ export function placeCity(world, city, marker, elevation) {
   const dx = marker.x - (l + r) / 2, dz = marker.z - (n + f) / 2;
   const move = ([x, y, z]) => [x + dx, y + elevation, z + dz];
   composeStreetNetwork(world.streetPaths ||= streetNetwork(), city.streetPaths, marker.id, move);
-  const offset = world.mesh.vertices.length / 6;
+  const offset = world.mesh.vertices.length / 6, faceOffset = world.mesh.faces.length;
   appendMesh(world.mesh, city.mesh, move, marker.pickId);
   for (const b of city.buildings.values()) {
     b.x += dx;
     b.z += dz;
     b.anchor = move(b.anchor);
+    if (b.roofSign) {
+      b.roofSign.at = move(b.roofSign.at);
+      b.roofSign.firstFace += faceOffset;
+    }
     b.entrance = move(b.entrance);
     if (b.stay) { b.stay = move(b.stay); b.rest = b.rest.map(move); }
     b.shell.base += elevation;

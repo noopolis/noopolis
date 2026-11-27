@@ -1,3 +1,4 @@
+import { mountRoofName } from "./city-signs.js";
 import { drawCityPark } from "./city-parks.js";
 import { illuminated } from "./city-mesh.js";
 const modernWalls = ["#e0bc88", "#c3846f", "#b4cbc4", "#cfaa8f", "#c0b8a5", "#91aeba", "#c8a58f"];
@@ -155,6 +156,7 @@ export function metropolisBuilding(m, p, roman) {
   m.tag(p.id);
   if (p.tower) {
     officeTower(m, p);
+    mountRoofName(m, p);
     m.tag(null);
     shell.end = m.vertices.length / 6;
     return;
@@ -189,6 +191,7 @@ export function metropolisBuilding(m, p, roman) {
   if (roman) romanRoof(m, p, top, wall);
   else modernRoof(m, p, top);
   civicFront(m, p, roman);
+  mountRoofName(m, p);
   m.tag(null);
   shell.end = m.vertices.length / 6;
   p.anchor = [x, top + (roman ? 1.75 : .42), z];
