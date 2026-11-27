@@ -1,6 +1,24 @@
 const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
+// A cutaway and a standalone floor use the same walkable openings and stair footprint.
+export function projectWalkFloor(local, index, base, sy, project) {
+  const bounds = ([l, r, n, f]) => {
+    const [left, , back] = project([l, 0, n]), [right, , front] = project([r, 0, f]);
+    return [left, right, back, front];
+  };
+  return {
+    index, base, sy, hallZ: project([0, 0, local.hallZ])[2],
+    aisle: local.aisle && bounds(local.aisle),
+    passages: local.passages.map(({ door, bounds: localBounds }) => {
+      const [x, , z] = project(door);
+      return { door: [x, base, z], bounds: bounds(localBounds) };
+    }),
+    stairs: local.stairs && { ...local.stairs, at: project(local.stairs.at),
+      foot: project(local.stairs.foot), top: project(local.stairs.top) },
+  };
+}
+
 function toHall(point, floor, outside) {
   const { at } = point, [x, , z] = at;
   const side = Math.sign(z - floor.hallZ);
@@ -27,8 +45,29 @@ function toHall(point, floor, outside) {
     add([room.door[0], floor.base, apron], "doorway");
     add(room.door, "doorway");
   }
-  add([room?.door[0] ?? x, floor.base, floor.hallZ], "hall");
+  const lane = floor.aisle ? floor.aisle[side < 0 ? 2 : 3] : floor.hallZ;
+  add([room?.door[0] ?? x, floor.base, lane], "hall");
   return { nodes, room, roomNodes };
+}
+
+// Join two points along the shorter side of the clear aisle around a furnished hall.
+function aroundHall(from, to, [left, right, back, front]) {
+  const w = right - left, d = front - back, perimeter = 2 * (w + d), y = from[1];
+  const corners = [[left, y, back], [right, y, back], [right, y, front], [left, y, front]];
+  const lengths = [0, w, w + d, 2 * w + d];
+  function closest(p) {
+    const x = clamp(p[0], left, right), z = clamp(p[2], back, front);
+    const projections = [[x, y, back], [right, y, z], [x, y, front], [left, y, z]];
+    const steps = [x - left, z - back, right - x, front - z];
+    const i = projections.reduce((best, q, i) => distance(q, p) < distance(projections[best], p) ? i : best, 0);
+    return { at: projections[i], along: lengths[i] + steps[i] };
+  }
+  const a = closest(from), b = closest(to);
+  const forward = (b.along - a.along + perimeter) % perimeter;
+  const sign = forward <= perimeter / 2 ? 1 : -1, span = Math.min(forward, perimeter - forward);
+  const turns = corners.map((at, i) => ({ at, offset: (sign * (lengths[i] - a.along) + perimeter) % perimeter }))
+    .filter(c => c.offset > .00001 && c.offset < span - .00001).sort((l, r) => l.offset - r.offset);
+  return [a.at, ...turns.map(c => c.at), b.at];
 }
 
 // One router per building. Every room opening, corridor and stair is read from its drawn floor.
@@ -43,6 +82,12 @@ export function indoorWalk(building, readFloor) {
     else if (first === last && depart.room && depart.room === arrive.room) {
       nodes = [...depart.nodes.slice(0, depart.roomNodes), ...arrive.nodes.slice(0, arrive.roomNodes).reverse()];
     } else {
+      function connect(next) {
+        const prev = nodes.at(-1), aisle = readFloor(prev.floor).aisle;
+        if (aisle) for (const at of aroundHall(prev.at, next.at, aisle))
+          nodes.push({ at, floor: prev.floor, scale: prev.scale, surface: "hall" });
+        nodes.push(next);
+      }
       const direction = Math.sign(last - first);
       for (let f = first; f !== last; f += direction) {
         const lower = readFloor(Math.min(f, f + direction));
@@ -53,9 +98,13 @@ export function indoorWalk(building, readFloor) {
           { at: base(lower.stairs.foot, lower), floor: lower.index, scale: lower.sy, surface: "stairs" },
           { at: base(upper.stairs.top, upper), floor: upper.index, scale: upper.sy, surface: "landing" },
         ];
-        nodes.push(...(first < last ? up : up.reverse()));
+        const [enter, leave] = first < last ? up : up.reverse();
+        connect(enter);
+        nodes.push(leave);
       }
-      nodes.push(...arrive.nodes.reverse());
+      const [entrance, ...room] = arrive.nodes.reverse();
+      connect(entrance);
+      nodes.push(...room);
     }
     let length = 0;
     const legs = [];

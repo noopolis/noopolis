@@ -3,7 +3,7 @@ import { anchorsOnly } from "./city-mesh.js";
 import { floorInWorld } from "./city-cutaway.js";
 import { liveNoise } from "./live-frame.js";
 import { metropolisFloor } from "./metropolis-layout.js";
-import { indoorWalk } from "./indoor-walk.js";
+import { indoorWalk, projectWalkFloor } from "./indoor-walk.js";
 
 // Design keys become points in the mounted scene. A location is
 // { at, door?, inside?: { id, floor }, seated } in that scene's own metres.
@@ -76,15 +76,35 @@ export function streetLocator(city, project, resolve) {
 }
 
 // A standalone building or summit. Decks of a summit are drawn apart, so each floor has an offset.
-export function buildingLocator(b, project, deckShift = () => [0, 0]) {
+export function buildingLocator(b, project, deckShift) {
   const groups = new Map(project.teams.map((t) => [t.id, t]));
   const byKey = new Map(b.rooms.map((room) => [room.key, room]));
-  const floors = new Map();
-  const seats = (index) => {
-    if (!floors.has(index)) floors.set(index, buildingFloor(b, index, { mesh: anchorsOnly }).seats);
+  const floors = new Map(), anchors = new Map(), originals = new WeakMap();
+  const entrance = [0, .09, b.depth / 2 + 1.75];
+  const readFloor = index => {
+    if (!floors.has(index)) {
+      const floor = buildingFloor(b, index, { embedded: true, mesh: anchorsOnly }), deck = .57 + index * b.story;
+      floors.set(index, { ...projectWalkFloor(floor, index, deck + .16, 1, ([x, y, z]) => [x, deck + y, z]), seats: floor.seats });
+    }
     return floors.get(index);
   };
+  const route = indoorWalk({ id: b.root.id, entrance }, readFloor);
   const plaza = (agentId) => [scatter(agentId, "plaza", Math.min(2.6, b.width * 0.2)), 0.09, b.depth / 2 + 2 + scatter(agentId, "z", 0.5)];
+  // The physical path is fixed. An exploded view interpolates its presentation offset on the stairs.
+  function display([x, y, z]) {
+    const level = Math.max(0, Math.min(b.floors.length - 1, (y - readFloor(0).base) / b.story));
+    const lower = Math.floor(level), part = level - lower, a = deckShift(lower);
+    const next = part ? deckShift(lower + 1) : a;
+    return [x + a[0] + (next[0] - a[0]) * part, y, z + a[1] + (next[1] - a[1]) * part];
+  }
+  function indoor(from, to) {
+    const along = route(originals.get(from) || from, originals.get(to) || to);
+    if (!deckShift) return along;
+    return (progress, scale) => {
+      const pose = along(progress, scale);
+      return { ...pose, at: display(pose.at) };
+    };
+  }
   function roomFor(key, agentId) {
     const sits = (room) => room.people.some((p) => p.id === agentId);
     if (!key || key === project.id || key === b.root.id) return b.rooms.find(sits);
@@ -93,21 +113,25 @@ export function buildingLocator(b, project, deckShift = () => [0, 0]) {
     const within = own.length ? own : b.rooms.filter((room) => room.path.includes(id));
     return byKey.get(key) || within.find(sits) || within[0];
   }
-  return function locate(key, agentId) {
+  function anchor(key, agentId) {
     const room = roomFor(key, agentId);
-    const [dx, dz] = deckShift(0);
-    const door = [dx + scatter(agentId, "door", 1.2), 0.09, dz + b.depth / 2 + 1.75];
-    if (!room) {
-      const at = plaza(agentId);
-      return { at: [at[0] + dx, at[1], at[2] + dz] };
-    }
-    const [rx, rz] = deckShift(room.floor),
-      y = 0.57 + room.floor * b.story + 0.16;
-    const seat = seats(room.floor).find((s) => s.p.id === agentId && s.room === room.key);
+    if (!room) return { at: plaza(agentId) };
+    const floor = readFloor(room.floor);
+    const seat = floor.seats.find((s) => s.p.id === agentId && s.room === room.key);
     const at = seat
-      ? [seat.x + rx, y, seat.z + rz]
-      : [room.x + rx + scatter(agentId, "x", b.rw * 0.24), y, room.z + rz - room.side * b.rd * 0.2 + scatter(agentId, "z", 0.5)];
-    return { at, door, inside: { id: b.root.id, floor: room.floor }, seated: !!seat };
+      ? [seat.x, floor.base, seat.z]
+      : [room.x + scatter(agentId, "x", b.rw * .24), floor.base, room.z - room.side * b.rd * .2 + scatter(agentId, "z", .5)];
+    return { at, door: entrance, inside: { id: b.root.id, floor: room.floor }, seated: !!seat, aisleX: seat?.aisleX, indoor };
+  }
+  return function locate(key, agentId) {
+    if (!anchors.has(agentId)) anchors.set(agentId, new Map());
+    const places = anchors.get(agentId);
+    if (!places.has(key)) places.set(key, anchor(key, agentId));
+    const origin = places.get(key);
+    if (!deckShift) return origin;
+    const view = { ...origin, at: display(origin.at), ...(origin.door && { door: display(entrance) }) };
+    originals.set(view, origin);
+    return view;
   };
 }
 

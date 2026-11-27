@@ -95,7 +95,7 @@ export function buildingLive(canvas, b, project) {
   let shifts = new Map(),
     scene,
     poses = [];
-  const locate = buildingLocator(b, project, (floor) => shifts.get(floor) || [0, 0]);
+  const locate = buildingLocator(b, project, b.summit ? (floor) => shifts.get(floor) || [0, 0] : undefined);
   return {
     set: layer.set,
     // Summit decks are drawn apart, so poses follow the scene that is about to be drawn.
