@@ -3,6 +3,7 @@ import test from "node:test";
 import { normalizeLiveFrame } from "./live-frame.js";
 import { frameTransition } from "./live-motion.js";
 import { streetPose } from "./street-movement.js";
+import { busFootPose } from "./street-bus-walk.js";
 
 const a = [0, .1, 0, 0], corner = [3, .1, 0, Math.PI / 2], curb = [3, .1, 2, Math.PI / 2];
 const trip = { id: "courier", from: "home", to: "square", mode: "walk", route: "market", departedAt: 1 };
@@ -38,4 +39,14 @@ test("a driver renders the foot approach and exit only in their observed parts o
   assert.deepEqual(between(.125).agents[0].at.slice(0, 3), [1.5, .1, 0]);
   assert.equal(normalizeLiveFrame(between(.5)).agents[0].at, undefined);
   assert.deepEqual(between(.875).agents[0].at.slice(0, 3), [3, .1, 1]);
+});
+
+test("a rider on a detour joins the curb queue only when physically near the stop", () => {
+  const sidewalk = { length: 10, at: fraction => ({ at: [fraction * 10, 0, 0] }) };
+  const queue = { distance: 2, path: { atDistance: metres => ({ at: [10, 0, metres] }) } };
+  const far = [4, 0, 3, 0];
+  assert.deepEqual(busFootPose({}, sidewalk, true, .98, 1, queue, far).at, far.slice(0, 3));
+  const near = busFootPose({}, sidewalk, true, .99, 1, queue, [9.9, 0, 0, 0]);
+  assert.ok(near.at[0] >= 9.9 && near.at[2] > 0 && near.at[2] < 2);
+  assert.deepEqual(busFootPose({}, sidewalk, true, 1, 1, queue, [10, 0, 0, 0]).at, [10, 0, 2]);
 });
