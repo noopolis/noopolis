@@ -1,16 +1,20 @@
 import { visibleSpans } from "./city-mesh.js";
 import { cityHome, isometric } from "./orbit-camera.js";
+import { trafficAttributes, trafficGpu } from "./traffic-render.js";
+import { citySoftwarePainter } from "./city-software-painter.js";
 
 const vertexSource = `attribute vec3 point;
 attribute vec3 color;
+${trafficAttributes}
 uniform vec3 rightAxis, downAxis, frontAxis;
 uniform vec2 gain, origin;
 uniform float depthScale;
 varying vec3 ink;
 void main(){
-  vec2 xy=vec2(dot(point,rightAxis),dot(point,downAxis))*gain+origin;
-  gl_Position=vec4(xy,-dot(point,frontAxis)*depthScale,1.0);
-  ink=color;
+  vec3 world=trafficPass?worldPoint(point):point;
+  vec2 xy=vec2(dot(world,rightAxis),dot(world,downAxis))*gain+origin;
+  gl_Position=vec4(xy,-dot(world,frontAxis)*depthScale,1.0);
+  ink=trafficPass && color.r<0.?itemInk*(-color.r):color;
 }`;
 const fragmentSource = `precision mediump float;
 varying vec3 ink;
@@ -93,78 +97,9 @@ function program(gl) {
   return p;
 }
 
-function fallback(canvas, mesh) {
-  const ctx = canvas.getContext("2d");
-  function draw(cam, ratio, overlay) {
-    const w = canvas.width,
-      h = canvas.height,
-      image = ctx.createImageData(w, h),
-      depth = new Float32Array(w * h).fill(-Infinity);
-    function paintFace(face, alpha = 1, backdrop) {
-      const pts = face.points.map((point) => {
-        const p = cam.project(point);
-        return { x: p.x * ratio, y: p.y * ratio, z: p.depth };
-      });
-      const a = pts[0],
-        rgb = face.paint.rgb.map((v) => Math.round(v * 255));
-      for (let i = 1; i + 1 < pts.length; i++) {
-        const b = pts[i],
-          c = pts[i + 1],
-          det = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
-        if (Math.abs(det) < 0.00001) continue;
-        const l = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x))),
-          r = Math.min(w - 1, Math.ceil(Math.max(a.x, b.x, c.x)));
-        const top = Math.max(0, Math.floor(Math.min(a.y, b.y, c.y))),
-          bottom = Math.min(h - 1, Math.ceil(Math.max(a.y, b.y, c.y)));
-        for (let y = top; y <= bottom; y++)
-          for (let x = l; x <= r; x++) {
-            const u = ((b.y - c.y) * (x + 0.5 - c.x) + (c.x - b.x) * (y + 0.5 - c.y)) / det;
-            const v = ((c.y - a.y) * (x + 0.5 - c.x) + (a.x - c.x) * (y + 0.5 - c.y)) / det;
-            if (u < 0 || v < 0 || u + v > 1) continue;
-            const z = u * a.z + v * b.z + (1 - u - v) * c.z,
-              j = y * w + x;
-            if (z < depth[j]) continue;
-            depth[j] = z;
-            const k = j * 4;
-            if (backdrop) {
-              const behind = ((1 - alpha) * backdrop[k + 3]) / 255,
-                out = alpha + behind;
-              for (let n = 0; n < 3; n++) image.data[k + n] = (rgb[n] * alpha + backdrop[k + n] * behind) / out;
-              image.data[k + 3] = 255 * out;
-            } else {
-              image.data[k] = rgb[0];
-              image.data[k + 1] = rgb[1];
-              image.data[k + 2] = rgb[2];
-              image.data[k + 3] = 255;
-            }
-          }
-      }
-    }
-    if (!overlay?.replaceAll)
-      for (const face of mesh.faces) if (!overlay || face.owner !== overlay.id) paintFace(face);
-    for (const layer of overlay?.layers || []) {
-      if (layer.alpha <= 0) continue;
-      const backdrop = layer.alpha < 1 ? image.data.slice() : null;
-      const hidden = layer.hidden ?? overlay.hidden;
-      for (let i = layer.faceStart ?? 0; i < (layer.faceEnd ?? layer.mesh.faces.length); i++) {
-        const face = layer.mesh.faces[i];
-        if (!face.figure || !hidden?.has(face.figure)) paintFace(face, layer.alpha, backdrop);
-      }
-    }
-    ctx.putImageData(image, 0, 0);
-  }
-  return {
-    draw,
-    replace(next) {
-      mesh = next;
-    },
-    dispose() {},
-  };
-}
-
 export function cityPainter(canvas, mesh) {
   const gl = canvas.getContext("webgl", { alpha: true, antialias: true, powerPreference: "low-power" });
-  if (!gl) return fallback(canvas, mesh);
+  if (!gl) return citySoftwarePainter(canvas, mesh);
   const p = program(gl),
     array = gl.createBuffer();
   gl.useProgram(p);
@@ -179,6 +114,7 @@ export function cityPainter(canvas, mesh) {
       gl.vertexAttribPointer(id, 3, gl.FLOAT, false, 24, i * 12);
     });
   }
+  const vehicles = trafficGpu(gl, p, bind);
   const uniforms = Object.fromEntries(
     ["rightAxis", "downAxis", "frontAxis", "gain", "origin", "depthScale", "opacity"].map((key) => [
       key,
@@ -238,7 +174,7 @@ export function cityPainter(canvas, mesh) {
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.vertices), gl.STATIC_DRAW);
       depthRange();
     },
-    draw(c, ratio, overlay) {
+    draw(c, ratio, overlay, traffic) {
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform3fv(uniforms.rightAxis, c.right);
       gl.uniform3fv(uniforms.downAxis, c.down);
@@ -249,15 +185,15 @@ export function cityPainter(canvas, mesh) {
       bind(array);
       const count = mesh.vertices.length / 6;
       if (!overlay) gl.drawArrays(gl.TRIANGLES, 0, count);
-      else {
-        if (!overlay.replaceAll) {
-          gl.drawArrays(gl.TRIANGLES, 0, overlay.first);
-          gl.drawArrays(gl.TRIANGLES, overlay.end, count - overlay.end);
-        }
-        overlay.layers.forEach((part, i) => drawSection(part, i, part.hidden ?? overlay.hidden));
+      else if (!overlay.replaceAll) {
+        gl.drawArrays(gl.TRIANGLES, 0, overlay.first);
+        gl.drawArrays(gl.TRIANGLES, overlay.end, count - overlay.end);
       }
+      if (traffic?.length) vehicles.draw(c, traffic);
+      overlay?.layers.forEach((part, i) => drawSection(part, i, part.hidden ?? overlay.hidden));
     },
     dispose() {
+      vehicles.dispose();
       gl.deleteBuffer(array);
       for (const slot of sections) if (slot) gl.deleteBuffer(slot.buffer);
       gl.deleteProgram(p);
