@@ -92,16 +92,12 @@ test(
     assert.equal(await pane.getAttribute("data-city-scope"), s.id);
     assert.equal(await pane.getAttribute("data-cutaway"), "moss-household");
     assert.equal(await pane.getAttribute("data-cut-depth"), "1");
+    await page.waitForFunction(() => Number(document.querySelector(".live-dock")?.dataset.liveTick) >= 5);
+    await page.getByRole("button", { name: "Pause live simulation" }).click();
     const residents = await page
       .locator(".city-resident:visible")
       .evaluateAll((els) => els.map((el) => el.dataset.orbitId));
-    assert.deepEqual(
-      residents.sort(),
-      s.people
-        .filter((p) => p.teamIds.includes("moss-household"))
-        .map((p) => p.id)
-        .sort(),
-    );
+    assert.deepEqual(residents, ["pip-8"], "Pip is home while Moss is at the clinic");
     assert.ok((await page.locator(".city-room:visible").count()) >= 4);
     const strokes = await page
       .locator(".city-wall-contours .facade, .city-wall-contours .partition")

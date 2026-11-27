@@ -148,7 +148,7 @@ export function cutawayBuilder(street) {
       amount,
       outlineOpacity: 1 - frontAlpha,
       layers: [
-        { mesh: model.mesh, alpha: 1 },
+        { mesh: model.mesh, alpha: 1, floor: index },
         { mesh: model.front, alpha: frontAlpha },
         { mesh: model.roof, alpha: roofAlpha },
       ],

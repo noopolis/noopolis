@@ -145,9 +145,10 @@ function fallback(canvas, mesh) {
     for (const layer of overlay?.layers || []) {
       if (layer.alpha <= 0) continue;
       const backdrop = layer.alpha < 1 ? image.data.slice() : null;
+      const hidden = layer.hidden ?? overlay.hidden;
       for (let i = layer.faceStart ?? 0; i < (layer.faceEnd ?? layer.mesh.faces.length); i++) {
         const face = layer.mesh.faces[i];
-        if (!face.figure || !overlay.hidden?.has(face.figure)) paintFace(face, layer.alpha, backdrop);
+        if (!face.figure || !hidden?.has(face.figure)) paintFace(face, layer.alpha, backdrop);
       }
     }
     ctx.putImageData(image, 0, 0);
@@ -199,8 +200,7 @@ export function cityPainter(canvas, mesh) {
   gl.uniform1f(uniforms.opacity, 1);
   gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.clearColor(0, 0, 0, 0);
-  let hidden = null;
-  function drawSection({ mesh: part, alpha, first = 0, end = part.vertices.length / 6 }, index) {
+  function drawSection({ mesh: part, alpha, first = 0, end = part.vertices.length / 6 }, index, hidden) {
     if (alpha <= 0 || end <= first) return;
     const spans = hidden?.size && part.figures?.size ? visibleSpans(part.figures, hidden, first, end) : [[first, end]];
     const drawSpans = () => {
@@ -254,8 +254,7 @@ export function cityPainter(canvas, mesh) {
           gl.drawArrays(gl.TRIANGLES, 0, overlay.first);
           gl.drawArrays(gl.TRIANGLES, overlay.end, count - overlay.end);
         }
-        hidden = overlay.hidden;
-        overlay.layers.forEach(drawSection);
+        overlay.layers.forEach((part, i) => drawSection(part, i, part.hidden ?? overlay.hidden));
       }
     },
     dispose() {
@@ -271,8 +270,8 @@ export function cityPainter(canvas, mesh) {
 export function placeAt(mesh, cam, x, y, overlay) {
   let best = -Infinity,
     owner = null;
-  const sources = overlay ? [mesh, ...overlay.layers.filter((l) => l.alpha >= 0.5).map((l) => l.mesh)] : [mesh];
-  for (const source of sources)
+  const sources = [{ mesh }, ...(overlay?.layers.filter(layer => layer.alpha >= 0.5) || [])];
+  for (const { mesh: source, hidden = overlay?.hidden } of sources)
     for (const [id, item] of source.owners) {
       if (source === mesh && id === overlay?.id) continue;
       const corners = [];
@@ -287,7 +286,7 @@ export function placeAt(mesh, cam, x, y, overlay) {
       )
         continue;
       for (const face of item.faces) {
-        if (face.figure && overlay?.hidden?.has(face.figure)) continue;
+        if (face.figure && hidden?.has(face.figure)) continue;
         const pts = face.points.map(cam.project),
           a = pts[0];
         for (let i = 1; i + 1 < pts.length; i++) {

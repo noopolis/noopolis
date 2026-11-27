@@ -68,7 +68,8 @@ function civicFront(m, p, roman) {
   const front = z + side * (depth / 2 + .06);
   if (roman) {
     const span = kind === "house" ? 4.35 : width - .55;
-    arches(m, x, front + side * 1.14, span);
+    p.entrance = [x, .5, front + side * 1.14];
+    arches(m, x, p.entrance[2], span);
     m.box(x, .29, front + side * .58, span + .47, .21, 1.27, "#d1b38c");
     m.box(x, 2.6, front + side * .62, span + .67, .18, 1.59, "#f2d9ab");
     if (kind !== "house")
@@ -80,7 +81,8 @@ function civicFront(m, p, roman) {
       : kind === "school" ? "#e1b75e" : "#87ada1";
   const span = kind === "house" ? 3.3 : width * .67;
   m.box(x, 2.04, front + side * .46, span, .19, 1.23, trim);
-  m.box(x, .5, front + side * .05, kind === "house" ? 1.16 : 2.15, 1.42, .21, "#436e74");
+  p.entrance = [x, .5, front + side * .05];
+  m.box(...p.entrance, kind === "house" ? 1.16 : 2.15, 1.42, .21, "#436e74");
   m.box(x, .54, front + side * .16, .08, 1.43, .05, "#b7c9b6");
   if (use === "hospital") {
     m.box(x, 2.48, front + side * .17, .36, .87, .16, "#c5ecda");

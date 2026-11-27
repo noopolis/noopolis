@@ -43,6 +43,7 @@ export function placeCity(world, city, marker, elevation) {
     b.x += dx;
     b.z += dz;
     b.anchor = move(b.anchor);
+    b.entrance = move(b.entrance);
     b.shell.base += elevation;
     b.shell.first += offset;
     b.shell.end += offset;

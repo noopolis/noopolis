@@ -188,11 +188,10 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     const inside = overlay?.amount > .72 ? overlay.inside : null;
     pane.dataset.cutaway = overlay?.id || "";
     pane.dataset.cutDepth = String(overlay?.amount || 0);
-    const away = live.away(overlay);
-    if (overlay) overlay.hidden = away;
+    live.prepare(overlay);
     painter.draw(camera, ratio, overlay);
     live.paint(camera, overlay);
-    const occupied = positionLabels(camera, inside, district, away);
+    const occupied = positionLabels(camera, inside, district, overlay?.hidden);
     floors.landings(camera, [overlay?.stairs], occupied);
     badge.textContent = Math.round(camera.scale / worldFit * 100) + "%";
     tour?.ready();
