@@ -10,7 +10,7 @@ export function corridor(a, b, radius) {
     length ? dz / length : 0, length / 2 + radius, radius);
 }
 
-function overlaps(a, b) {
+export function overlaps(a, b) {
   const dx = b.x - a.x, dz = b.z - a.z;
   const parallel = Math.abs(a.ux * b.ux + a.uz * b.uz);
   const normal = Math.abs(a.ux * b.uz - a.uz * b.ux);
