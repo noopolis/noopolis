@@ -9,6 +9,15 @@ export function streetNetwork({
   return { walk, road, track, river, ports, stops: { bus: [], rail: [], boat: [], ...stops }, circuits, ...geometry };
 }
 
+export function connectStreetGate(network, id, walk, lanes = []) {
+  const gate = network.walk.node(walk).at;
+  network.ports.set(id, { walk: gate, ...(lanes.length > 0 && { drive: gate }) });
+  for (const lane of lanes) {
+    network.road.link(lane, gate, "junction");
+    network.road.link(gate, lane, "junction");
+  }
+}
+
 export function composeStreetNetwork(target, source, scope, transform) {
   for (const name of ["walk", "road", "track", "river"])
     for (const edge of source[name].edges)
@@ -25,13 +34,7 @@ export function composeStreetNetwork(target, source, scope, transform) {
   }
   for (const service of source.circuits)
     target.circuits.push({ ...service, id: scope + "/" + service.id, points: service.points.map(transform) });
-  if (!source.gate) return;
-  const walk = transform(source.gate), lanes = (source.gateLanes || []).map(transform);
-  target.ports.set(scope, { walk, ...(lanes.length > 0 && { drive: walk }) });
-  for (const lane of lanes) {
-    target.road.link(lane, walk, "junction");
-    target.road.link(walk, lane, "junction");
-  }
+  if (source.gate) connectStreetGate(target, scope, transform(source.gate), source.gateLanes?.map(transform));
 }
 
 // A skin supplies the very polylines it used to draw the regional roads.

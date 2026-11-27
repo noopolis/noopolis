@@ -66,12 +66,9 @@ export function streetLocator(city, project, resolve) {
     const group = roomGroup(key, groups);
     const { site, district, room } = resolve(group || key, group ? key : undefined);
     if (site) return indoors(site, room, agentId);
-    const area = district || city.regions?.get(key);
-    if (area) {
-      const port = city.streetPaths?.ports.get(area.id);
-      return port ? { siteId: area.id, at: port.walk } : { siteId: area.id, offstage: true };
-    }
-    return locate(null, agentId);
+    const siteId = district?.id || key;
+    const port = city.streetPaths?.ports.get(siteId);
+    return port ? { siteId, at: port.walk } : { siteId, offstage: true };
   };
 }
 

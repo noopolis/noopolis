@@ -135,7 +135,7 @@ export function metropolisLayout(project, architecture = sceneArchitecture(proje
 
   const left = -stepX / 2 - 1.65, near = -stepZ / 2 - 1.65;
   return {
-    places, buildings, memberships, districts, blocks,
+    id: project.id, places, buildings, memberships, districts, blocks,
     canalX: hasCanal ? tileCenterX(canalAfter - 1) + (stepX + canalWidth) / 2 : null,
     canalWidth,
     streetWidth,

@@ -233,6 +233,7 @@ export function cityLayout(s) {
     zs.at(-1) + depth / 2 + gap,
   ];
   return {
+    id: s.id,
     places,
     districts,
     architecture: sceneArchitecture(s, s, groups),

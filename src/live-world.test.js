@@ -15,6 +15,8 @@ import { romanEmpire } from "./roman-empire-preset.js";
 import { romanEmpireScene } from "./roman-empire-scene.js";
 import { metropolisScene, neighborhoodScene } from "./street-models.js";
 import { streetNavigation } from "./street-world-navigation.js";
+import { createStreetRouter } from "./street-paths.js";
+import { streetPose } from "./street-movement.js";
 import { summitScene } from "./summit-scene.js";
 import { summitWorld } from "./summit-worlds.js";
 
@@ -108,7 +110,7 @@ test("street keys resolve to seats, rooms, doors and regions of the mounted Roma
   assert.ok(inShell(seat.at, home.building));
   assert.ok(!inShell(seat.door, home.building), "the door stands on the street");
   assert.deepEqual(locate(project.id, "tessera-01"), seat, "the project ID is the agent's home");
-  assert.deepEqual(locate("no-such-place", "tessera-01"), seat);
+  assert.equal(locate("no-such-place", "tessera-01").offstage, true);
   const desk = locate("rome-workplace", "tessera-01");
   assert.equal(desk.inside.id, work.building.id);
   assert.ok(desk.seated && inShell(desk.at, work.building));
@@ -133,6 +135,21 @@ test("street keys resolve to seats, rooms, doors and regions of the mounted Roma
   assert.ok(Math.abs(offset - 0.25 * length) < 1e-6, "the waypoint is a quarter of the trip to the side");
   assert.equal(middle.trail.length, 3);
   assert.deepEqual(agentPose({ id: "tessera-01", place: "rome-household", moving: false }, locate).at, seat.at);
+});
+
+test("a visitor enters through the city's gate and an unmapped destination stays outside the scene", () => {
+  const project = canalWard(2);
+  for (const build of [neighborhoodScene, metropolisScene]) {
+    const city = build(project), route = createStreetRouter(city);
+    const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
+    const worker = project.people[0], work = worker.teamIds[1];
+    const gate = locate(project.id, "visitor");
+    assert.deepEqual(route(gate.siteId, work, "Walk").at(0).at, gate.at);
+    assert.ok(route(gate.siteId, work, "Car").legs.some(leg => leg.mode === "drive"));
+    const absent = streetPose({ id: worker.id, from: work, to: "unplaced", moving: true, mode: "walk", progress: .5 }, locate, route);
+    assert.equal(absent.offstage, true);
+    assert.equal(absent.unrouted, true);
+  }
 });
 
 test("building keys resolve to desks, rooms on their floors and the plaza outside", () => {
