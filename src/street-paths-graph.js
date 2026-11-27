@@ -1,3 +1,5 @@
+import { roundRoadTurns, sampleTurn } from "./street-turns.js";
+
 // Nodes meet in the ground plane. Each point keeps the height of its sidewalk or road.
 const keyOf = ([x, , z]) => Math.round(x * 10000) + "/" + Math.round(z * 10000);
 const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
@@ -136,32 +138,35 @@ export function trafficLanes(centers, offset) {
   return lane;
 }
 
-export function sampledPath(legs) {
-  if (!legs.length) return null;
+export function sampledPath(source) {
+  if (!source.length) return null;
+  const legs = roundRoadTurns(source);
   let length = 0;
   const ends = legs.map((leg) => (length += leg.length));
-  return {
-    legs,
-    length,
-    at(progress) {
-      const step = Math.max(0, Math.min(1, progress)) * length;
-      let lo = 0,
-        hi = legs.length - 1;
-      while (lo < hi) {
-        const mid = (lo + hi) >>> 1;
-        if (ends[mid] < step) lo = mid + 1;
-        else hi = mid;
-      }
-      const leg = legs[lo],
-        t = Math.max(0, Math.min(1, 1 - (ends[lo] - step) / leg.length));
-      const { from, to, mode, surface, rideId } = leg;
-      return {
-        at: from.map((v, i) => v + (to[i] - v) * t),
-        heading: Math.atan2(to[2] - from[2], to[0] - from[0]),
-        mode,
-        surface,
-        ...(rideId && { rideId }),
-      };
-    },
+  function pose(leg, offset) {
+    const { from, to, mode, surface, rideId } = leg;
+    const amount = Math.max(0, Math.min(leg.length, offset));
+    const location = leg.curve ? sampleTurn(leg, amount) : {
+      at: amount === leg.length ? [...to] : from.map((v, i) => v + (to[i] - v) * (amount / leg.length)),
+      heading: Math.atan2(to[2] - from[2], to[0] - from[0]),
+    };
+    return { ...location, mode, surface, ...(rideId && { rideId }) };
+  }
+  function atDistance(metres) {
+    const step = Math.max(0, Math.min(length, metres));
+    let lo = 0, hi = legs.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (ends[mid] < step) lo = mid + 1;
+      else hi = mid;
+    }
+    return pose(legs[lo], step - (ends[lo - 1] || 0));
+  }
+  const first = legs.findIndex(leg => leg.mode === "drive");
+  const last = legs.findLastIndex(leg => leg.mode === "drive");
+  const driveRange = first < 0 ? null : {
+    start: ends[first - 1] || 0, end: ends[last],
+    entry: pose(legs[first], 0), exit: pose(legs[last], legs[last].length),
   };
+  return { legs, length, driveRange, atDistance, at: progress => atDistance(progress * length) };
 }
