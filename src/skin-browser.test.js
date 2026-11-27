@@ -11,7 +11,6 @@ import { evianReplay } from "./summit-replay.js";
 import { canalMetropolis } from "./canal-ward.js";
 import { metropolisScene } from "./street-models.js";
 import { cityCamera } from "./city-painter.js";
-
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const options = { skip: !driver, timeout: 60000 };
 async function signPoint(label) {
@@ -366,6 +365,9 @@ test("roof and park lettering can be found in the world, by keyboard and on the 
   const parkAt = camera.project([0,1,2].map(axis => letter.points.reduce((sum, p) => sum + p[axis], 0) / letter.points.length));
   await page.mouse.move(parkAt.x + bounds.x, parkAt.y + bounds.y);
   await pane.locator(".city-tip").filter({ hasText: "Lockside Park" }).waitFor();
+  await page.mouse.click(parkAt.x + bounds.x, parkAt.y + bounds.y);
+  await page.locator('[data-city-scope="' + parkBuilding.id + '"]').waitFor();
+  await fit.click();
   await park.focus();
   assert.deepEqual(await appearance(park), ["1", "none"]);
   await space.focus();

@@ -20,13 +20,17 @@ probabilities, the seed and the forecast. The weather package adds sun, clouds,
 rain, wind and ground wetness to the Simfile. A browser worker runs the actual
 Simfile and Spawnfile engines, including their local room transport.
 
-In **Canal Metropolis**, buses run a continuous loop through signed stops.
-Open the World clock and expand **Bus service** to see each bus's lap, next
-stop and passengers. City sessions start with a full local day. In **Session**
+In **Session**, open **Public transport** to add city buses, set the fleet
+size or choose a train or tram. Buses come with a signed station where they
+pause after each circuit. Rail vehicles run between platforms and return to
+their terminus. You can combine either rail service with buses. Open the
+World clock to see each vehicle's next stop, layover and passenger count.
+City sessions start with a full local day. In **Session**
 you can switch daylight on or off and choose a scripted or weighted forecast.
 Streetlights turn on at dusk. Clouds travel above the buildings, and rain
 lands on the roofs and pavement as you orbit or open a floor. Buildings carry
-their names in raised rooftop letters. Click a sign to enter its building.
+their names in raised rooftop letters. Park names float above the trees as
+3D letters. Click the lettering to focus on its building or park.
 Street plan and the place picker also show the full names.
 
 In World, choose **Close road** or **Close walkway**. Move the pointer over
