@@ -2,8 +2,27 @@
 
 ## Status
 
-World now has a Roads control. Click a street or select a named block to
-close or reopen it during the same session. Noopolis exports the directed
+Close road and Close walkway now operate directly on the World map. Hover
+highlights the whole section. Click or tap toggles it, dragging the camera
+only moves the preview. Arrow keys and Enter also work. Barriers, picking
+and the simulated routes share the physical streets in each city skin.
+Closing a sidewalk on the school run took the family around the block and
+added five simulated minutes. Closing their only entrance held them at the
+door until it reopened. The same mechanism covers trips to a parked car or
+bus. The car stays in its bay while its driver walks. A bus can leave a stop
+before someone reaches it. A rider on a detour only joins the visible curb
+queue when physically near the stop.
+
+Canal Metropolis has 38 road sections and 276 walkway sections for its 200
+residents. The controls, street mapping, Simfile and editor owners finished
+their changes. The headless offline editor, downloaded simulation and native
+CLI reproduced the same interventions. With rain, night lighting and one
+road closed, the pointer crossed four to eight distinct walkways per test
+while traffic played at 60 fps on the M5 Pro. The 95th percentile hover
+frame took 16.7 to 16.8 ms at 1280 by 800. All 304 editor checks and 1,784 native
+Simfile checks passed, with none skipped.
+
+The first road controls established live edits. Noopolis exports the directed
 links, the physical paths and a timed change for each edit. Simfile owns
 detours, queues and bus passengers. Incoming lanes carry barriers while
 vehicles already on a closed section can leave. Edits made at the end of a
