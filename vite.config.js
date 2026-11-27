@@ -4,6 +4,7 @@ import { marketplace } from "./scripts/vite-marketplace.js";
 import { staticPages } from "./scripts/vite-static.js";
 import { buildFilter } from "./scripts/build-filter.js";
 import { buildHarness } from "./scripts/build-harness.js";
+import { buildProjectChecks } from "./scripts/build-project-checks.js";
 import { folderApi, resolveFolder } from "./server/server.js";
 
 function developmentFolder(folder) {
@@ -26,7 +27,7 @@ export default defineConfig({
     react(),
     marketplace(),
     process.env.NOOPOLIS_FOLDER && developmentFolder(process.env.NOOPOLIS_FOLDER),
-    { name: "noopolis-export-tools", apply: "build", buildStart: () => Promise.all([buildFilter(), buildHarness()]) },
+    { name: "noopolis-export-tools", apply: "build", buildStart: () => Promise.all([buildFilter(), buildHarness(), buildProjectChecks()]) },
     staticPages(),
   ],
   build: {

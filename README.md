@@ -124,6 +124,10 @@ Each resident belongs to a family and a school or
 workplace. Both memberships have private Moltnet rooms. Relay-001 at the Canal
 Ledger starts with the only copy of a notice about the East Footbridge.
 **Export** downloads the nested Spawnfiles, Simfile and editable design.
+Each project ZIP includes offline wiring tests. From the extracted folder run
+`node --test checks/project.test.mjs`. The Evening bulletin example also includes
+a model-free press rehearsal. Run `node checks/newsroom.mjs --delivery --keep`
+with Spawnfile, Simfile and Moltnet installed to keep the world trace and delivery receipt.
 To generate a smaller town from this checkout, run
 `node scripts/export-canal-ward.js ./my-ward 8`. The last argument selects
 1 to 50 households. Choose a new output directory.

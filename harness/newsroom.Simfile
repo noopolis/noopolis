@@ -1,0 +1,31 @@
+simfile_version: "0.1"
+name: newsroom-press-check
+spawnfile: ../../Spawnfile
+clock: {seed: evening-edition, tick: 1m}
+places:
+  desk: {label: News desk, kind: room}
+  press: {label: Press room, kind: room}
+routes:
+  corridor: {from: desk, to: press, travel_ticks: 3}
+presence: {mara: desk, kit: desk}
+variables:
+  at_press: {scope: global, initial: 0, range: 0..1}
+  printed: {scope: global, initial: 0, range: 0..1}
+rules:
+  dispatch:
+    fire: once
+    when: {event: presence.arrived, actor: kit, target: desk}
+    do:
+      - {action: "moltnet:dm", to: "agent:kit", content: "Please print the evening edition."}
+      - {action: move, agent: kit, to: press}
+  start_press:
+    fire: once
+    when: {event: presence.arrived, actor: kit, target: press}
+    do:
+      - {action: "variable:set", variable: at_press, value: 1}
+  finish_edition:
+    fire: once
+    when: {variable: at_press, above: 0.5, for: 2m}
+    do:
+      - {action: "variable:set", variable: printed, value: 1}
+      - {action: "moltnet:dm", to: "agent:mara", content: "The evening edition is ready."}

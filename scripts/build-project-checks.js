@@ -1,0 +1,36 @@
+import { readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+import { build } from "esbuild";
+
+export async function buildProjectChecks() {
+  const root = new URL("../", import.meta.url);
+  const license = await readFile(new URL("node_modules/yaml/LICENSE", root), "utf8");
+  const support = await build({
+    stdin: {
+      contents: [
+        'export { parse, stringify } from "yaml";',
+        'export { effectiveConnections } from "./src/access.js";',
+        'export { teamDirectory } from "./src/project-config.js";',
+      ].join("\n"),
+      resolveDir: fileURLToPath(root),
+    },
+    platform: "node",
+    target: "node22",
+    format: "cjs",
+    bundle: true,
+    minify: true,
+    write: false,
+    banner: { js: "/* YAML parser\n" + license.trimEnd() + "\n*/" },
+  });
+  const payload = {
+    suite: await readFile(new URL("scripts/project-wiring.mjs", root), "utf8"),
+    native: await readFile(new URL("scripts/native-checks.mjs", root), "utf8"),
+    probe: await readFile(new URL("scripts/tool-probe.mjs", root), "utf8"),
+    newsroomWorld: await readFile(new URL("harness/newsroom.Simfile", root), "utf8"),
+    newsroomCheck: await readFile(new URL("harness/newsroom-check.mjs", root), "utf8"),
+    newsroomDelivery: await readFile(new URL("harness/newsroom-delivery.mjs", root), "utf8"),
+    support: gzipSync(support.outputFiles[0].contents, { level: 9 }).toString("base64"),
+  };
+  await writeFile(new URL("src/project-check-payload.json", root), JSON.stringify(payload, null, 2) + "\n");
+}
