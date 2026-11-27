@@ -24,6 +24,10 @@ In **Canal Metropolis**, buses run a continuous loop through signed stops.
 Open the World clock and expand **Bus service** to see each bus's lap, next
 stop and passengers. City sessions start with a full local day. In **Session**
 you can switch daylight on or off and choose a scripted or weighted forecast.
+Streetlights turn on at dusk. Clouds travel above the buildings, and rain
+lands on the roofs and pavement as you orbit or open a floor. Buildings carry
+their names in raised rooftop letters. Click a sign to enter its building.
+Street plan and the place picker also show the full names.
 
 **Download session** records the seeded day as JSONL. **Export** includes the
 definitions, the same engines and a Node runner. In the extracted project,

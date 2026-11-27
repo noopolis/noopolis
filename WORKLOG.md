@@ -2,6 +2,29 @@
 
 ## Status
 
+World now renders wind-driven cloud banks, rain, wet pavement and streetlights in the
+same physical scene as the buildings. A roof continues to shelter the room when
+the editor opens it. Canal Metropolis has 39 modern fixtures. Roman settlements
+use oil lamps. No weather canvas is mounted over a street scene.
+
+Raised building names use their authored spelling and follow roof slopes. Modern
+public signs light up at dusk. Houses use smaller, unlit letters. Opening a roof
+carries its sign away with the roof. Standalone cutaway buildings carry their
+names over the entrance. Street plan, keyboard focus and the place picker retain
+full names. Native browser fonts handle scripts outside the bundled typeface.
+The reference was the miniature city in the
+[yU+co opening titles](https://www.yuco.com/works/silicon-valley).
+
+The scene, weather, street and type owners finished their local changes. A two-agent
+recorded day, a nine-agent night shift and a bounded 200-agent night commute tested
+the same wiring. The night pilot also caught a scheduling bug for journeys that
+cross midnight. The first departure after the session starts now sets the initial
+place. The 200-agent city rendered 60 moving frames per second in heavy rain with
+the signs and lamps on at 1280 by 800 on the M5 Pro. The 95th percentile was
+16.8 ms. A paused scene caused zero street redraws. All 275 editor checks passed
+with offline Chrome and both native CLIs. Pixel checks cover software and WebGL,
+rain at night, keyboard and touch, and the same building through orbit and cutaway.
+
 Street layouts now build circular services from connected, signed stops.
 Each bus has a permanent identity and occupies its lane while empty or full.
 Simfile advances the route, resolves traffic and records who boards and exits.
