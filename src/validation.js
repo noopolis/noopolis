@@ -1,6 +1,7 @@
 import { CANVAS_LIMIT, COLORS, BUILDING_USES, GROUP_TYPES, children, entities, validTrip } from "./model.js";
 import { connection } from "./access.js";
 import { architectureKits } from "./architecture-kits.js";
+import { normalizeForecast } from "./weather-package.js";
 
 function validNewsReplay(replay) {
   const record = (v) => v && typeof v === "object" && !Array.isArray(v);
@@ -54,6 +55,18 @@ export function validateSociety(s) {
   const str = (v) => typeof v === "string";
   const key = (v) => str(v) && /^[a-z0-9][a-z0-9-]{0,63}$/.test(v);
   if (!s || !list(s.teams) || !list(s.people) || !list(s.relations) || !str(s.description)) fail();
+  if (s.liveWeather !== undefined) normalizeForecast(s.liveWeather);
+  if (s.liveDecisions !== undefined && (!Array.isArray(s.liveDecisions) || s.liveDecisions.length > 10000)) fail();
+  if (s.liveSession !== undefined) {
+    const session = s.liveSession;
+    if (!session || typeof session !== "object" || Array.isArray(session) ||
+        (session.mode !== undefined && !["scripted", "weighted"].includes(session.mode)) ||
+        (session.chance !== undefined && (!Number.isFinite(session.chance) || session.chance < 0 || session.chance > 100)) ||
+        (session.ticks !== undefined && (!Number.isSafeInteger(session.ticks) || session.ticks < 1 || session.ticks > 100000)) ||
+        (session.startMinute !== undefined && (!Number.isFinite(session.startMinute) || session.startMinute < 0 || session.startMinute >= 1440)) ||
+        (session.anchors !== undefined && (!session.anchors || typeof session.anchors !== "object" || Array.isArray(session.anchors) ||
+          !Object.values(session.anchors).every(value => str(value) && value.length <= 160)))) fail();
+  }
   if (s.newsReplay !== undefined && !validNewsReplay(s.newsReplay)) fail();
   const nodes = entities(s);
   const ids = new Set(nodes.map((n) => n?.id));

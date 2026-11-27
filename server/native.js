@@ -1,4 +1,4 @@
-import { parse } from "yaml";
+import { parse, stringify } from "yaml";
 import { connection, availableConnections } from "../src/access.js";
 
 // Browser designs may hold symbolic credential references but never materialized credentials.
@@ -79,6 +79,24 @@ export async function nativeWorldFiles(s, read, unmapped) {
     }
   }
   if (Object.keys(worldFiles).length) s.worldFiles = worldFiles;
+  const policy = await read("browser-agents.json");
+  if (policy) {
+    const data = JSON.parse(policy);
+    if (data.version !== 1 || !Array.isArray(data.decisions)) throw Error("Invalid browser agent decisions.");
+    s.liveDecisions = data.decisions;
+  }
+  const session = await read("live-session.json");
+  if (session) {
+    const config = JSON.parse(session);
+    if (config.version !== 1 || !["Simfile", "preview/Simfile"].includes(config.world)) throw Error("Unknown live session format.");
+    s.liveSession = { ticks: config.ticks, startMinute: config.startMinute, ...(config.anchors ? { anchors: config.anchors } : {}), ...(config.checks ? { checks: config.checks } : {}) };
+    if (config.world === "preview/Simfile") {
+      const preview = parse(await read(config.world));
+      if (preview?.simfile_version !== "0.1" || !preview.spawnfile?.startsWith("../")) throw Error("Invalid preview world link.");
+      preview.spawnfile = "./" + preview.spawnfile.slice(3);
+      s.worldFiles = { ...s.worldFiles, Simfile: stringify(preview) };
+    }
+  }
 }
 export function mergeCompanion(design, native) {
   if (!native) return;
