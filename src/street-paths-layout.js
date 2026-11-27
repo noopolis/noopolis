@@ -1,5 +1,5 @@
 import { addLine, axisNetwork, shifted, StreetGraph, trafficLanes } from "./street-paths-graph.js";
-import { streetNetwork } from "./street-network.js";
+import { connectStreetGate, streetNetwork } from "./street-network.js";
 
 const unique = (values) => [...new Set(values)].sort((a, b) => a - b);
 const within = (n, lo, hi) => n >= lo - 0.00001 && n <= hi + 0.00001;
@@ -244,5 +244,7 @@ export function buildStreetPaths(city, metro, roman = false) {
     for (let i = 1; i < marks.length; i++)
       river.link(point(channel, marks[i - 1], 0.14), point(channel, marks[i], 0.14), "water");
   }
-  return streetNetwork({ walk, road, track, river, ports, stops, circuits, gate, gateLanes, roman, roadHeight });
+  const network = streetNetwork({ walk, road, track, river, ports, stops, circuits, gate, gateLanes, roman, roadHeight });
+  if (!ports.has(city.id)) connectStreetGate(network, city.id, gate, gateLanes);
+  return network;
 }
