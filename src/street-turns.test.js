@@ -12,9 +12,9 @@ const leg = (from, to, mode, surface) => ({
 
 test("a car follows the pavement and eases through four real Canal Metropolis corners", () => {
   const city = metropolisScene(canalMetropolis(1)), route = createStreetRouter(city);
-  const path = route.services.find(s => s.mode === "drive").path;
+  const path = route("home-alder", "lockside-works", "car");
   const [l, r, n, f] = city.bounds;
-  let last = path.at(0), metres = 0, turns = 0;
+  let last = path.driveRange.entry, metres = 0, turns = 0;
   for (const part of path.legs) {
     if (part.surface === "junction") {
       turns++;
@@ -26,7 +26,7 @@ test("a car follows the pavement and eases through four real Canal Metropolis co
     metres += part.length;
   }
   assert.equal(turns, 4);
-  for (let step = .035; step < path.length; step += .035) {
+  for (let step = path.driveRange.start + .035; step < path.driveRange.end; step += .035) {
     const next = path.atDistance(step), [x, , z] = next.at;
     assert.ok(x >= l && x <= r && z >= n && z <= f);
     assert.ok(city.blocks.every(b => Math.abs(x-b.x) >= b.width / 2 || Math.abs(z-b.z) >= b.depth / 2));
@@ -34,7 +34,8 @@ test("a car follows the pavement and eases through four real Canal Metropolis co
     assert.ok(Math.hypot(next.at[0] - last.at[0], next.at[2] - last.at[2]) > .033, "steady distance along the curve");
     last = next;
   }
-  assert.deepEqual(path.at(0), path.at(1));
+  assert.deepEqual(path.at(0).at, city.places.get("home-alder").building.entrance);
+  assert.deepEqual(path.at(1).at, city.places.get("lockside-works").building.entrance);
 });
 
 test("real neighborhood U-turns are continuous and road routing remains cached", () => {

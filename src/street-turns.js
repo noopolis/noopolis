@@ -92,13 +92,24 @@ function bend(incoming, outgoing, junction) {
       // A marked end of a road joins opposite lanes with a half turn.
       approach = exit = 0;
     }
-  } else if (dot < -.98) return null;
+  } else if (dot < -.98) {
+    // An unseparated regional road can meet a named gate at its turnaround.
+    // Visit that point with two tangent arcs, then merge onto the same road.
+    const middle = incoming.to;
+    const normal = [-enter[2], 0, enter[0]];
+    const a = mix(middle, incoming.from, Math.min(.42, .9 / incoming.length));
+    const b = mix(outgoing.from, outgoing.to, Math.min(.42, .9 / outgoing.length));
+    const first = makeTurn(a, middle, enter, normal, 0, incoming, incoming.surface);
+    const last = makeTurn(middle, b, normal, leave, 0, outgoing, outgoing.surface);
+    return first && last ? [first, last] : null;
+  }
   const inLength = Math.hypot(incoming.to[0] - incoming.from[0], incoming.to[2] - incoming.from[2]);
   const outLength = Math.hypot(outgoing.to[0] - outgoing.from[0], outgoing.to[2] - outgoing.from[2]);
   const start = mix(incoming.to, incoming.from, Math.min(.46, approach / inLength));
   const end = mix(outgoing.from, outgoing.to, Math.min(.46, exit / outLength));
   const surface = junction ? "junction" : outgoing.surface === "parking" ? "parking" : incoming.surface;
-  return makeTurn(start, end, enter, leave, dot, incoming, surface);
+  const turn = makeTurn(start, end, enter, leave, dot, incoming, surface);
+  return turn ? [turn] : null;
 }
 
 // Build geometry once for the chosen trip. The public road graph still owns
@@ -115,14 +126,14 @@ export function roundRoadTurns(raw) {
       if (!legs[next] || legs[next].surface !== "lane") next = i + 1;
     }
     const outgoing = legs[next], junction = next > i + 1;
-    const turn = outgoing && roadModes.has(incoming.mode) && sameRide(incoming, outgoing)
+    const turns = outgoing && roadModes.has(incoming.mode) && sameRide(incoming, outgoing)
       ? bend(incoming, outgoing, junction) : null;
-    const end = turn?.from || incoming.to;
+    const end = turns?.[0].from || incoming.to;
     if (start === incoming.from && end === incoming.to) result.push(incoming);
     else if (span(start, end) > .000001) result.push({ ...incoming, from: start, to: end, length: span(start, end) });
-    if (turn) {
-      result.push(turn);
-      start = turn.to;
+    if (turns) {
+      result.push(...turns);
+      start = turns.at(-1).to;
       i = next - 1;
     } else start = legs[i + 1]?.from;
   }
