@@ -1,6 +1,7 @@
 import { addLine, axisNetwork, shifted, StreetGraph, trafficLanes } from "./street-paths-graph.js";
 import { connectStreetGate, streetNetwork } from "./street-network.js";
 import { prepareStreetParking } from "./street-parking.js";
+import { gridRoadSections } from "./street-road-sections.js";
 
 const unique = (values) => [...new Set(values)].sort((a, b) => a - b);
 const within = (n, lo, hi) => n >= lo - 0.00001 && n <= hi + 0.00001;
@@ -204,6 +205,15 @@ export function buildStreetPaths(city, metro, roman = false) {
     gateLanes = [-1, 1].map((dir) => shifted(atRoad(gateX, gz), 0, dir, laneOffset));
   }
   const center = axisNetwork(roads, roadPins, roadHeight);
+  const bridge = (points, vertical) =>
+    !vertical && channel !== null && points[0][0] < channel && points.at(-1)[0] > channel;
+  const sections = gridRoadSections(center, (points, vertical) => {
+    if (bridge(points, vertical)) return metro ? gap * .39 : 1.93 / 2;
+    if (!metro && !vertical && zs.includes(points[0][2])) return 1.65 / 2;
+    if (vertical && channel !== null && Math.abs(points[0][0] - channel) < halfCanal + gap)
+      return Math.max(laneOffset * 1.2, Math.abs(points[0][0] - channel) - halfCanal - .35);
+    return gap * .43;
+  }, (points, vertical) => bridge(points, vertical) && (water ? "Canal bridge" : "Park bridge"));
   const road = trafficLanes(center, laneOffset);
   const walkPins = links.flatMap((link) => [link.from, link.to]).map(([x, , z]) => [x, z]);
   for (const line of walks)
@@ -236,7 +246,7 @@ export function buildStreetPaths(city, metro, roman = false) {
     for (let i = 1; i < marks.length; i++)
       river.link(point(channel, marks[i - 1], 0.14), point(channel, marks[i], 0.14), "water");
   }
-  const network = streetNetwork({ walk, road, track, river, ports, stops, gate, gateLanes, roman, roadHeight });
+  const network = streetNetwork({ walk, road, roads: sections, track, river, ports, stops, gate, gateLanes, roman, roadHeight });
   if (!ports.has(city.id)) connectStreetGate(network, city.id, gate, gateLanes);
   prepareStreetParking(network, {
     scale: metro ? 1 : .7, area: city.id, bounds: city.bounds,

@@ -4,6 +4,8 @@ const round = (n, unit) => Math.round(n * unit) / unit;
 const yaw = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const pose = (at, angle) => [...at, angle];
 export const indoorTripFraction = 0.12;
+const navigationRanges = new WeakMap();
+export const nativeRoadRange = rows => navigationRanges.get(rows);
 
 // A native route advances linearly in progress. Only a turn needs extra samples.
 // Measure position and heading at three places so inflections are represented too.
@@ -29,11 +31,15 @@ function stations(path, fromDoor, toDoor, range) {
   const progress = (distance) => lead + (span * distance) / path.length;
   const { entry, exit } = range;
   add(0, pose(entry.at, entry.heading));
-  let metres = 0;
+  let metres = 0, start, end;
   for (const leg of path.legs) {
     const begin = metres;
     metres += leg.length;
     if (begin >= range.end || metres <= range.start) continue;
+    if (["lane", "road", "junction", "regional-road"].includes(leg.surface)) {
+      start ??= round(progress(begin), 1e8);
+      end = round(progress(metres), 1e8);
+    }
     if (!leg.curve) {
       const heading = Math.atan2(leg.to[2] - leg.from[2], leg.to[0] - leg.from[0]);
       add(progress(begin), pose(leg.from, heading));
@@ -68,5 +74,6 @@ function stations(path, fromDoor, toDoor, range) {
     fit(0, first, 1, at(1), 0);
   }
   add(1, pose(exit.at, exit.heading));
+  if (start !== undefined && end > start) navigationRanges.set(rows, [start, end]);
   return rows;
 }
