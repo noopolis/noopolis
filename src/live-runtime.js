@@ -4,14 +4,14 @@ import { sampleWeather } from "./weather-package.js";
 export function openLiveSession(input, engines) {
   const { world: source, manifests, seed, settings } = input;
   const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks });
-  const organization = engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
-  const actors = new Set(organization.agentIds);
+  const organization = settings.worldOnly ? null : engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
+  const actors = new Set(organization?.agentIds);
   const transitTimes = new Map();
   const anchor = id => settings.anchors?.[id] || id;
   const missing = new Set(settings.unmapped || []);
   let observed = {};
   function step(loop = 0) {
-    const { actions, messages } = organization.step(world.tick, observed);
+    const { actions, messages } = organization?.step(world.tick, observed) || { actions: [], messages: [] };
     const { sample, events, actResults } = world.step(actions);
     observed = Object.fromEntries(input.publicVariables.map(key => [key, sample.variables[key]]));
     if (world.done) events.push(...world.finish());

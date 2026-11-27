@@ -5,6 +5,8 @@ export function sessionInput(files) {
   const world = files[settings.world];
   const manifests = Object.fromEntries(Object.entries(files).filter(([path]) => path === "browser-agents.json" || path === "Spawnfile" || path.endsWith("/Spawnfile")));
   const parsed = parse(world);
+  if (settings.worldOnly && (parsed.spawnfile || manifests.Spawnfile || Object.keys(parsed.presence || {}).length))
+    throw Error("This world declares an organization. Include its Spawnfile in the session.");
   const segments = settings.world.split("/").slice(0, -1);
   const ref = parsed.spawnfile || (settings.world === "Simfile" ? "./Spawnfile" : "../Spawnfile");
   if (ref.startsWith("/") || /[:\\]/.test(ref)) throw Error("The linked Spawnfile must be inside this project.");
@@ -17,7 +19,8 @@ export function sessionInput(files) {
   }
   if (segments.at(-1) === "Spawnfile") segments.pop();
   const organizationRoot = segments.join("/");
-  if (!Object.hasOwn(manifests, [...segments, "Spawnfile"].join("/"))) throw Error("The linked Spawnfile is missing from this project.");
+  if ((parsed.spawnfile || !settings.worldOnly) && !Object.hasOwn(manifests, [...segments, "Spawnfile"].join("/")))
+    throw Error("The linked Spawnfile is missing from this project.");
   const publicVariables = Object.keys(parsed.variables || {}).filter(key => (parsed.variables[key].scope || "global") === "global");
   return { settings, world, manifests, seed: parsed.clock.seed, organizationRoot, publicVariables, places: parsed.places || {} };
 }

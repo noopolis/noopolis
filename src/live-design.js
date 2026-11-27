@@ -96,15 +96,20 @@ function addRoutines(project, world, decisions, warnings) {
 }
 
 export function liveSessionFiles(project, projectFiles) {
-  if (!project.people.length) return {};
   const source = projectFiles.Simfile || simulationSource(project);
   const world = parse(source);
+  const worldOnly = !project.people.length;
   const authored = Boolean(world.places || world.presence || world.routes);
-  const path = authored && projectFiles.Simfile ? "Simfile" : "preview/Simfile";
+  const path = worldOnly || (authored && projectFiles.Simfile) ? "Simfile" : "preview/Simfile";
   const warnings = [];
   const decisions = structuredClone(project.liveDecisions || []);
   let timing = { startMinute: 0, ticks: 30 };
-  if (!authored) timing = addRoutines(project, world, decisions, warnings);
+  if (worldOnly) {
+    if (Object.keys(world.presence || {}).length || Object.keys(world.world?.grants || {}).length || decisions.length)
+      throw Error("Add the agents named in this simulation to start their session.");
+    if (world.spawnfile && !["./Spawnfile", "Spawnfile", "."].includes(world.spawnfile)) throw Error("Open the linked Spawnfile to include its agents.");
+    delete world.spawnfile;
+  } else if (!authored) timing = addRoutines(project, world, decisions, warnings);
   if (path !== "Simfile") world.spawnfile = "../" + (world.spawnfile || "Spawnfile").replace(/^\.\//, "");
   const settings = project.liveSession || {};
   const ticks = settings.ticks ?? timing.ticks;
@@ -116,6 +121,7 @@ export function liveSessionFiles(project, projectFiles) {
     decision.choices = decisionChoices(decision.choices[0].action, chance);
   }
   const session = { version: 1, world: path, ticks, startMinute: settings.startMinute ?? timing.startMinute, warnings };
+  if (worldOnly) session.worldOnly = true;
   if (["cloud", "rain", "wet", "sun", "wind", "direction"].every(key => world.variables?.["weather_" + key]?.scope === "global"))
     session.capabilities = ["weather"];
   const groups = new Set([project.id, ...project.teams.map(team => team.id)]);
@@ -129,7 +135,7 @@ export function liveSessionFiles(project, projectFiles) {
   if (unmapped.length) session.unmapped = unmapped;
   if (settings.checks?.length) session.checks = settings.checks;
   return {
-    ...(path === "Simfile" ? {} : { [path]: stringify(world, { lineWidth: 0 }) }),
+    ...(path === "Simfile" && !worldOnly ? {} : { [path]: stringify(world, { lineWidth: 0 }) }),
     "browser-agents.json": pretty({ version: 1, decisions }),
     "live-session.json": pretty(session),
   };
