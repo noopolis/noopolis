@@ -346,7 +346,7 @@ test("a delegation reveals its own commission and lets you inspect an adviser", 
   assert.match(await page.locator(".orbit-path").innerText(), /Canada/);
 });
 
-test("rooftop names open from the real sign, keyboard and phone street plan", options, async t => {
+test("roof and park lettering can be found in the world, by keyboard and on the phone street plan", options, async t => {
   const project = canalMetropolis(1), id = "lockside-works", name = "East Canal Gazette";
   project.teams.find(t => t.id === id).name = name;
   const city = metropolisScene(project), sign = city.buildings.get(id).roofSign;
@@ -357,9 +357,18 @@ test("rooftop names open from the real sign, keyboard and phone street plan", op
   const appearance = el => el.evaluate(n => [getComputedStyle(n).opacity, getComputedStyle(n).pointerEvents]);
   await roof.waitFor();
   assert.deepEqual(await appearance(roof), ["0", "none"]);
-  assert.deepEqual(await appearance(button("Open Lockside Park")), ["1", "auto"]);
+  const park = button("Open Lockside Park");
+  assert.deepEqual(await appearance(park), ["0", "none"]);
   const space = pane.locator(".orbit-space"), bounds = await space.boundingBox();
   const camera = cityCamera(city.bounds, city.height, { yaw: -.65, tilt: .64, zoom: 1, orbitPan: {x:0,y:0} }, bounds.width, bounds.height);
+  const parkBuilding = [...city.buildings.values()].find(b => b.name === "Lockside Park");
+  const letter = city.mesh.faces[parkBuilding.parkSign.firstFace];
+  const parkAt = camera.project([0,1,2].map(axis => letter.points.reduce((sum, p) => sum + p[axis], 0) / letter.points.length));
+  await page.mouse.move(parkAt.x + bounds.x, parkAt.y + bounds.y);
+  await pane.locator(".city-tip").filter({ hasText: "Lockside Park" }).waitFor();
+  await park.focus();
+  assert.deepEqual(await appearance(park), ["1", "none"]);
+  await space.focus();
   const at = camera.project(sign.at), x = at.x + bounds.x, y = at.y + bounds.y;
   await page.mouse.move(x,y);
   await pane.locator(".city-tip").filter({ hasText: name + " ·" }).waitFor();
@@ -375,6 +384,7 @@ test("rooftop names open from the real sign, keyboard and phone street plan", op
   await fit.click();
   await page.setViewportSize({ width: 390, height: 760 });
   await button("Street plan").click();
+  assert.equal(await pane.getByLabel("Find a place").locator('option[value="' + parkBuilding.id + '"]').textContent(), parkBuilding.name);
   assert.deepEqual(await appearance(roof), ["1", "auto"]);
   assert.equal(await pane.getByLabel("Find a place").locator('option[value="' + id + '"]').textContent(), name);
   const label = await roof.boundingBox();
