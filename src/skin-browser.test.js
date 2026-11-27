@@ -8,16 +8,23 @@ import { cityLayout } from "./city-layout.js";
 import { sceneBranch, skinCatalog } from "./scene-kind.js";
 import { summitWorld } from "./summit-worlds.js";
 import { evianReplay } from "./summit-replay.js";
+import { canalMetropolis } from "./canal-ward.js";
+import { metropolisScene } from "./street-models.js";
+import { cityCamera } from "./city-painter.js";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const options = { skip: !driver, timeout: 60000 };
-async function open(t, project, width = 1440) {
+async function signPoint(label) {
+  const r = await label.boundingBox();
+  return { x: r.x + r.width / 2, y: r.y + r.height * .82 };
+}
+async function open(t, project, width = 1440, hasTouch = false) {
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
   t.after(() => browser.close());
   const page = await browser.newPage({
     viewport: { width, height: width < 600 ? 844 : 900 },
-    reducedMotion: "reduce",
+    reducedMotion: "reduce", hasTouch,
   });
   page.setDefaultTimeout(6500);
   const errors = [],
@@ -82,7 +89,7 @@ test(
     const place = page.getByLabel("Find a place");
     await place.selectOption("lakeside");
     await scope("lakeside").waitFor();
-    await page.getByRole("button", { name: "Open G7 summit venue", exact: true }).click();
+    await page.getByRole("button", { name: "Open G7 summit venue", exact: true }).press("Enter");
     await scope("summit-venue").waitFor();
     assert.equal(await page.getByLabel("Find a room").locator("option").count(), 9);
     await page.getByRole("button", { name: "Open European Union", exact: true }).click();
@@ -116,9 +123,11 @@ test(
     await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
     await page.getByRole("button", { name: "Add node", exact: true }).click();
     await page.getByLabel("Component category").selectOption("Visual skins");
-    await page
-      .locator('[data-skin-item="hierarchy"]')
-      .dragTo(page.getByRole("button", { name: "Open Regional Airport", exact: true }));
+    const airport = await signPoint(page.getByRole("button", { name: "Open Regional Airport", exact: true }));
+    const street = page.locator(".city-pane .orbit-space"), bounds = await street.boundingBox();
+    await page.locator('[data-skin-item="hierarchy"]').dragTo(street, {
+      targetPosition: { x: airport.x - bounds.x, y: airport.y - bounds.y },
+    });
     await page.locator('.orbit-pane[data-skin="hierarchy"][data-skin-owner="airport"]').waitFor();
     await page.reload();
     const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).societies[0], STORAGE);
@@ -181,7 +190,8 @@ test("every Lakeside roof reveals its rooms and occupants on zoom and closes aga
   }
   for (const place of cityLayout(sceneBranch(project, "lakeside")).places.values()) {
     const entrance = page.getByRole("button", { name: "Open " + place.name, exact: true });
-    await entrance.hover();
+    const roof = await signPoint(entrance);
+    await page.mouse.move(roof.x, roof.y);
     await wheel(-180);
     assert.equal(await city.getAttribute("data-cutaway"), place.id, place.name);
     assert.ok(Number(await city.getAttribute("data-cut-depth")) > 0.98, place.name);
@@ -197,7 +207,7 @@ test("every Lakeside roof reveals its rooms and occupants on zoom and closes aga
     assert.equal(await city.locator(".city-room").count(), 0);
     assert.equal(page.url(), url);
     if (place.childSkin) {
-      await entrance.click();
+      await entrance.press("Enter");
       const hall = page.locator('.city-pane[data-city-scope="' + place.id + '"]');
       await hall.waitFor();
       const hallRooms = await hall.locator(".city-room").allTextContents();
@@ -334,4 +344,44 @@ test("a delegation reveals its own commission and lets you inspect an adviser", 
   await page.getByRole("button", { name: "Inspect " + p.name, exact: true }).click();
   assert.equal(await page.locator("#inspector").getAttribute("data-entity"), p.id);
   assert.match(await page.locator(".orbit-path").innerText(), /Canada/);
+});
+
+test("rooftop names open from the real sign, keyboard and phone street plan", options, async t => {
+  const project = canalMetropolis(1), id = "lockside-works", name = "East Canal Gazette";
+  project.teams.find(t => t.id === id).name = name;
+  const city = metropolisScene(project), sign = city.buildings.get(id).roofSign;
+  assert.equal(sign?.name, name);
+  const page = await open(t, project, 1440, true), pane = page.locator(".city-pane");
+  const button = label => pane.getByRole("button", { name: label, exact: true });
+  const roof = button("Open " + name), fit = page.getByRole("button", { name: "Fit view", exact: true }).first();
+  const appearance = el => el.evaluate(n => [getComputedStyle(n).opacity, getComputedStyle(n).pointerEvents]);
+  await roof.waitFor();
+  assert.deepEqual(await appearance(roof), ["0", "none"]);
+  assert.deepEqual(await appearance(button("Open Lockside Park")), ["1", "auto"]);
+  const space = pane.locator(".orbit-space"), bounds = await space.boundingBox();
+  const camera = cityCamera(city.bounds, city.height, { yaw: -.65, tilt: .64, zoom: 1, orbitPan: {x:0,y:0} }, bounds.width, bounds.height);
+  const at = camera.project(sign.at), x = at.x + bounds.x, y = at.y + bounds.y;
+  await page.mouse.move(x,y);
+  await pane.locator(".city-tip").filter({ hasText: name + " ·" }).waitFor();
+  await page.mouse.click(x,y);
+  await page.locator('[data-city-scope="' + id + '"]').waitFor();
+  await fit.click();
+  await space.focus();
+  for (let i = 0; i < 12 && !(await roof.evaluate(n => n === document.activeElement)); i++) await page.keyboard.press("Tab");
+  assert.ok(await roof.evaluate(n => n === document.activeElement), "the authored name is in the normal tab order");
+  assert.deepEqual(await appearance(roof), ["1", "none"]);
+  await page.keyboard.press("Enter");
+  await page.locator('[data-city-scope="' + id + '"] .city-room').first().waitFor();
+  await fit.click();
+  await page.setViewportSize({ width: 390, height: 760 });
+  await button("Street plan").click();
+  assert.deepEqual(await appearance(roof), ["1", "auto"]);
+  assert.equal(await pane.getByLabel("Find a place").locator('option[value="' + id + '"]').textContent(), name);
+  const label = await roof.boundingBox();
+  assert.ok(label.x >= 0 && label.x + label.width <= 390);
+  await roof.tap();
+  await page.locator('[data-city-scope="' + id + '"]').waitFor();
+  await fit.click();
+  await pane.getByLabel("Find a place").selectOption(id);
+  await page.locator('[data-city-scope="' + id + '"]').waitFor();
 });

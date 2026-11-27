@@ -98,7 +98,8 @@ test("wheel zoom opens and closes the actual building in the Library world witho
     await world.getByRole("button", { name: "Ostia", exact: true }).hover();
     const home = world.getByRole("button", { name: "Open House of the Claudii", exact: true });
     for (let i = 0; i < 65 && !await home.isVisible(); i++) await page.mouse.wheel(0, -200);
-    await home.hover();
+    const label = await home.boundingBox();
+    await page.mouse.move(label.x + label.width / 2, label.y + label.height * .82);
     for (let i = 0; i < 65 && Number(await pane.getAttribute("data-cut-depth")) < .99; i++)
       await page.mouse.wheel(0, -200);
     assert.equal(await pane.getAttribute("data-cutaway"), "@apartments/ostia-household");
