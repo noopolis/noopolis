@@ -1,8 +1,10 @@
 import { trafficPoint, trafficVisible } from "./traffic-render.js";
 import { neutralLight, lamplight } from "./city-lighting.js";
+import { atmosphereSoftware } from "./city-atmosphere-software.js";
 
 export function citySoftwarePainter(canvas, mesh) {
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d"), weather = atmosphereSoftware();
+  let previousTraffic = false;
   let image, depth, basePixels, baseDepth, previous, previousOverlay, previousRatio, painted;
   let emission, baseEmission, lit, previousLight, tables;
   function restore(rect) {
@@ -13,7 +15,7 @@ export function citySoftwarePainter(canvas, mesh) {
       emission.set(baseEmission.subarray(start, end), start);
     }
   }
-  function draw(cam, ratio, overlay, traffic, lighting = neutralLight) {
+  function draw(cam, ratio, overlay, traffic, lighting = neutralLight, atmosphere) {
     const w = canvas.width, h = canvas.height;
     if (!w || !h) return;
     if (!image || image.width !== w || image.height !== h) {
@@ -74,6 +76,8 @@ export function citySoftwarePainter(canvas, mesh) {
       cam.right.every((v, i) => v === previous.right[i]) && cam.down.every((v, i) => v === previous.down[i]) &&
       previousOverlay?.id === overlay?.id && previousOverlay?.replaceAll === overlay?.replaceAll;
     const full = !sameStreet || overlay || previousOverlay;
+    const sky = weather.prepare(atmosphere, cam, ratio, w, h, sameStreet);
+    if (!full && !traffic?.length && !previousTraffic && !sky.changed && lighting === previousLight) return;
     if (!sameStreet) {
       image.data.fill(0);
       depth.fill(-Infinity);
@@ -110,10 +114,11 @@ export function citySoftwarePainter(canvas, mesh) {
         if (!face.figure || !hidden?.has(face.figure)) paintFace(face, layer.alpha, backdrop, undefined, behindEmission);
       }
     }
+    painted = join(painted, sky.rect);
     const rect = full || lighting !== previousLight ? { left: 0, top: 0, right: w, bottom: h } : join(dirty, painted);
     if (rect) {
       let output = image;
-      if (lighting.glow) {
+      if (lighting.glow || lighting.gain.some(channel => channel !== 1)) {
         lit ??= ctx.createImageData(w, h);
         if (lighting !== previousLight) tables = toneTables(lighting);
         const src = image.data, dest = lit.data;
@@ -129,8 +134,10 @@ export function citySoftwarePainter(canvas, mesh) {
         }
         output = lit;
       }
+      if (sky.rect) weather.draw(output.data, depth, w, h);
       ctx.putImageData(output, 0, 0, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
     }
+    previousTraffic = Boolean(traffic?.length);
     previousLight = lighting;
     previous = cam;
     previousOverlay = overlay;
@@ -142,7 +149,7 @@ export function citySoftwarePainter(canvas, mesh) {
       mesh = next;
       previous = null;
     },
-    dispose() { image = depth = basePixels = baseDepth = emission = baseEmission = lit = previous = previousOverlay = null; },
+    dispose() { weather.dispose(); image = depth = basePixels = baseDepth = emission = baseEmission = lit = previous = previousOverlay = null; },
   };
 }
 
