@@ -68,7 +68,7 @@ window.readWorld = () => {
 };
 `;
 
-async function open(t) {
+async function open(t, viewport = { width: 1180, height: 780 }) {
   const [{ chromium }, { build }] = await Promise.all([import(driver), import("esbuild")]);
   const bundle = await build({
     stdin: { contents: harness, resolveDir: fileURLToPath(new URL(".", import.meta.url)), sourcefile: "live-harness.js" },
@@ -78,7 +78,7 @@ async function open(t) {
   const file = (ext) => bundle.outputFiles.find((f) => f.path.endsWith(ext)).text;
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 1180, height: 780 }, reducedMotion: "reduce" });
+  const page = await browser.newPage({ viewport, reducedMotion: "reduce" });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   t.after(() => assert.deepEqual(errors, []));
@@ -141,11 +141,11 @@ test("a recorded city day lights the same streets and windows through dusk and a
   assert.deepEqual(readings.map(r => r.phase), ["day", "dusk", "night"]);
   assert.ok(readings[0].luminance > readings[1].luminance && readings[1].luminance > readings[2].luminance);
   assert.ok(readings[2].luminance < .7 * readings[0].luminance && readings[2].litWindows > 20, JSON.stringify(readings));
-  await page.setViewportSize({ width: 390, height: 640 });
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  await frame(page, night);
-  await keep(page, "canal-night-narrow");
-  assert.equal((await read(page)).tick, String(night.tick));
+  const narrow = await open(t, { width: 390, height: 640 });
+  await narrow.evaluate(() => window.mountWorld("small-canal"));
+  await frame(narrow, night);
+  await keep(narrow, "canal-night-narrow");
+  assert.equal((await read(narrow)).tick, String(night.tick));
   await frame(page, null);
   assert.equal(await page.locator(".orbit-pane").getAttribute("data-day-phase"), null);
 });

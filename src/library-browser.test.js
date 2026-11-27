@@ -72,7 +72,7 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   const header = page.getByRole("banner");
   assert.equal(await header.getByRole("heading", { name: "Library", level: 1 }).isVisible(), true);
   assert.equal(await header.getByRole("searchbox", { name: "Search organizations" }).isVisible(), true);
-  assert.deepEqual(await sidebar.getByRole("navigation", { name: "Workspace", exact: true }).getByRole("link").allInnerTexts(), ["Projects", "Library"]);
+  assert.deepEqual(await sidebar.getByRole("navigation", { name: "Workspace", exact: true }).getByRole("link").allInnerTexts(), ["Projects", "Library", "About"]);
   assert.equal(await page.locator('nav[aria-label="Open project"], main nav').count(), 0);
   const importButton = sidebar.getByRole("button", { name: "Import library" });
   const firstCard = page.getByRole("main").getByRole("article").first();
