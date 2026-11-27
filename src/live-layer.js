@@ -2,6 +2,7 @@ import { agentPose, liveSummary, normalizeLiveFrame } from "./live-frame.js";
 import { paintWeather } from "./live-weather.js";
 import { neutralFace } from "./robot-avatars.js";
 import { robotEnamel, robotHardware } from "./robot-design.js";
+import { cityLighting, neutralLight } from "./city-lighting.js";
 
 // One overlay for every world engine. It shares the mounted camera and holds no clock:
 // each picture comes from the latest frame and the camera of the current draw.
@@ -64,11 +65,27 @@ export function liveLayer(canvas, project) {
   const space = canvas.parentElement,
     pane = space.closest(".orbit-pane") || space.parentElement;
   const names = new Map(project.people.map((p) => [p.id, p.name]));
+  const stage = pane.closest(".map-stage");
+  let lighting = neutralLight;
+  function updateLighting(daylight) {
+    const next = cityLighting(daylight);
+    if (lighting !== next && stage) {
+      for (const tone of ["center", "edge"]) {
+        const key = "--world-sky-" + tone;
+        if (next[tone]) stage.style.setProperty(key, next[tone]);
+        else stage.style.removeProperty(key);
+      }
+    }
+    lighting = next;
+    if (!daylight) delete pane.dataset.dayPhase;
+    else if (pane.dataset.dayPhase !== daylight.phase) pane.dataset.dayPhase = daylight.phase;
+  }
   let frame = null,
     surface,
     status,
     font, hasInk = false;
   function clear() {
+    updateLighting(null);
     surface?.remove();
     status?.remove();
     surface = status = null;
@@ -80,6 +97,7 @@ export function liveLayer(canvas, project) {
   function set(next) {
     frame = normalizeLiveFrame(next);
     if (!frame) return clear();
+    updateLighting(frame.daylight);
     if (!surface) {
       surface = document.createElement("canvas");
       surface.className = "live-world-layer";
@@ -120,7 +138,7 @@ export function liveLayer(canvas, project) {
     const ctx = surface.getContext("2d");
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, view.w, view.h);
-    if (frame.weather) paintWeather(ctx, view, frame.weather, frame.renderTick);
+    if (frame.weather) paintWeather(ctx, { ...view, daylight: frame.daylight }, frame.weather, frame.renderTick);
     const drawn = [],
       place = view.place || view.project;
     for (const sprite of sprites) {
@@ -147,6 +165,7 @@ export function liveLayer(canvas, project) {
   return {
     set, poses, paint,
     get frame() { return frame; },
+    get lighting() { return lighting; },
     dispose: clear,
   };
 }

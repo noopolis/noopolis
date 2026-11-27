@@ -15,11 +15,13 @@ export function normalizeLiveFrame(frame) {
       to = text(a.to),
       progress = unit(a.progress);
     // A trip that has not started or has ended is a stay at one of its ends.
-    const moving = !!from && !!to && from !== to && progress > 0 && progress < 1;
+    const stage = text(a.stage);
+    const moving = !!from && !!to && from !== to && (!!stage || (progress > 0 && progress < 1));
     const place = moving ? undefined : text(a.place) || (progress >= 1 ? to || from : from || to);
     const bend = Number.isFinite(a.bend) ? Math.max(-2, Math.min(2, a.bend)) : 0;
     agents.push(moving ? { id, from, to, progress, bend, moving, mode: text(a.mode) || "walk",
       ...(text(a.route) && { route: a.route }), ...(Number.isFinite(a.departedAt) && { departedAt: a.departedAt }),
+      ...(stage && { stage, stageProgress: unit(a.stageProgress), service: text(a.service), board: text(a.board), alight: text(a.alight) }),
       ...(text(a.vehicleId) && { vehicleId: a.vehicleId, driver: text(a.driver), fromParking: text(a.fromParking),
         toParking: text(a.toParking) }) } : { id, place, moving });
   }
@@ -30,6 +32,8 @@ export function normalizeLiveFrame(frame) {
     loop: Number.isFinite(frame.loop) ? frame.loop : 0,
     trafficDistance: Number.isFinite(frame.trafficDistance) ? frame.trafficDistance : undefined,
     agents, ...(Array.isArray(frame.vehicles) && { vehicles: frame.vehicles }),
+    ...(Number.isFinite(frame.daylight?.minute) && Number.isFinite(frame.daylight.light) &&
+      { daylight: { minute: ((frame.daylight.minute % 1440) + 1440) % 1440, light: unit(frame.daylight.light), phase: frame.daylight.phase } }),
     weather: w && {
       cloud: unit(w.cloud),
       rain: unit(w.rain),
@@ -117,10 +121,11 @@ export function liveSummary(frame) {
     staying = frame.agents.length - moving;
   const count = (n, word) => n + " " + (n === 1 ? "agent" : "agents") + " " + word;
   const parts = ["Live preview", count(moving, "travelling"), count(staying, "in place")];
+  if (frame.daylight?.phase) parts.push(frame.daylight.phase);
   const w = frame.weather;
   if (w) {
     const sky = [
-      level(w.cloud, [[0.6, "overcast"], [0.2, "partly cloudy"], [0, w.sun >= 0.4 ? "sunny" : "clear"]]),
+      level(w.cloud, [[0.6, "overcast"], [0.2, "partly cloudy"], [0, w.sun >= 0.4 && frame.daylight?.phase !== "night" ? "sunny" : "clear"]]),
       level(w.rain, [[0.7, "heavy rain"], [0.35, "rain"], [0.05, "light rain"]]),
       w.rain < 0.05 && w.wet >= 0.3 ? "wet ground" : "",
       level(w.wind, [[0.6, "strong wind"], [0.25, "breeze"]]),

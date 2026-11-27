@@ -49,7 +49,8 @@ test("moving vehicles share city depth in WebGL, plain WebGL and the software re
   const [{ chromium }, { build }] = await Promise.all([import(driver), import("esbuild")]);
   const bundle = await build({ stdin: {
     contents: `
-      import { cityMesh } from "./city-mesh.js";
+      import { cityMesh, illuminated } from "./city-mesh.js";
+      import { cityLighting } from "./city-lighting.js";
       import { cityCamera, cityPainter } from "./city-painter.js";
       import { trafficInstances } from "./traffic-models.js";
       window.inspectTraffic = backend => {
@@ -81,11 +82,12 @@ test("moving vehicles share city depth in WebGL, plain WebGL and the software re
         const mesh = cityMesh();
         mesh.ground(0, 0, 14, 12, -.02, "#93846c");
         mesh.box(0, 0, 0, 5.2, 3.35, .85, "#a27665");
+        mesh.box(0, 1.2, .44, 1, .8, .03, illuminated("#527d89"));
         const painter = cityPainter(canvas, mesh);
         const camera = cityCamera([-7,7,-6,6], 3, { yaw:0,tilt:.44,zoom:1,orbitPan:{x:0,y:0} },
           canvas.width, canvas.height, false, [0, .8, 0]);
-        const picture = specs => {
-          painter.draw(camera, 1, null, trafficInstances(specs));
+        const picture = (specs, lighting) => {
+          painter.draw(camera, 1, null, trafficInstances(specs), lighting);
           read.clearRect(0,0,canvas.width,canvas.height);
           read.drawImage(canvas,0,0);
           return read.getImageData(0,0,canvas.width,canvas.height).data;
@@ -105,8 +107,15 @@ test("moving vehicles share city depth in WebGL, plain WebGL and the software re
         const parked = changed(picture([moving(2.4,2.3)]));
         const paired = changed(picture([moving(-2.4,2.3), {...moving(2.4,2.3), id:"other"}]));
         const cleared = changed(picture([]));
+        const night = picture([], cityLighting({ light: 0 }));
+        let amber = 0, dark = 0;
+        for (let i = 0; i < night.length; i += 4) if (night[i + 3] > 250) {
+          if (night[i] > 250 && Math.abs(night[i + 1] - 201) <= 2 && Math.abs(night[i + 2] - 122) <= 2) amber++;
+          if (night[i] < base[i] * .5) dark++;
+        }
+        const restored = changed(picture([])).pixels;
         painter.dispose();
-        return { behind, before, after, parked, paired, cleared, largestBatch, newUploads: uploads-loaded };
+        return { behind, before, after, parked, paired, cleared, largestBatch, newUploads: uploads-loaded, amber, dark, restored };
       };`,
     resolveDir: fileURLToPath(new URL(".", import.meta.url)),
   }, bundle: true, write: false, format: "iife", logLevel: "silent" });
@@ -123,6 +132,8 @@ test("moving vehicles share city depth in WebGL, plain WebGL and the software re
     assert.deepEqual(result.parked, result.after);
     assert.ok(result.paired.pixels > result.after.pixels * 1.7);
     assert.equal(result.cleared.pixels, 0);
+    assert.ok(result.amber > 30 && result.dark > 1000, backend + " lights the window and darkens the street");
+    assert.equal(result.restored, 0, backend + " restores the daylight colour without rebuilding the scene");
     assert.equal(result.newUploads, 0, "changing position or paint does not allocate another GPU model");
     if (backend === "instanced") assert.equal(result.largestBatch, 2);
   }

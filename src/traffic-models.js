@@ -1,4 +1,4 @@
-import { cityMesh } from "./city-mesh.js";
+import { cityMesh, illuminated } from "./city-mesh.js";
 import { robotEnamel, robotHardware } from "./robot-design.js";
 
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
@@ -63,7 +63,7 @@ function car(m, { body }) {
     const z = side * .506;
     for (const x of [-.72, .73]) wheel(m, x, .209, z, .207, .14);
     m.box(-.08, .5, side * .434, .046, .36, .022, body);
-    m.box(1.18, .31, side * .33, .035, .09, .2, "#fff2ba");
+    m.box(1.18, .31, side * .33, .035, .09, .2, illuminated("#fff2ba"));
     m.box(-1.18, .31, side * .33, .035, .075, .16, "#c55e50");
   }
 }
@@ -81,9 +81,9 @@ function transit(m, { mode }) {
     for (let x = -half + .14; x < half - .1; x += tram ? .73 : .68)
       m.box(x, .67, z, .065, .52, .033, cream);
     for (const axle of [-1, 1]) wheel(m, axle * half * .65, .216, side * (width / 2 - .055), .214, .13);
-    m.box(half + .023, .43, side * .38, .045, .085, .18, "#fff0b0");
+    m.box(half + .023, .43, side * .38, .045, .085, .18, illuminated("#fff0b0"));
   }
-  m.box(half + .002, 1.02, 0, .042, .12, width * .58, "#eabe73");
+  m.box(half + .002, 1.02, 0, .042, .12, width * .58, illuminated("#eabe73"));
   if (tram) {
     profile(m, [[-.46, 1.31], [-.12, 1.6], [.26, 1.57], [-.12, 1.49]], .065, "#475a55");
     m.box(-.08, 1.58, 0, .3, .047, .72, chrome);
@@ -210,6 +210,8 @@ export function trafficInstances(poses, architecture = "modern") {
     const scale = (Number.isFinite(pose.scale) && pose.scale > 0 ? pose.scale : 1) *
       (pose.child && (mode === "walk" || mode === "cycle") ? .77 : 1);
     instances.push({ id, mode, at: pose.at, heading, scale, turn,
+      ...(pose.service && { service: pose.service, vehicleId: pose.vehicleId, passengers: pose.passengers || [],
+        stop: pose.stop, nextStop: pose.nextStop, lap: pose.lap, waiting: pose.waiting }),
       ...(pose.driver && { driver: pose.driver, vehicleId: pose.vehicleId, parked: pose.parked,
         parkingPlace: pose.parkingPlace, waiting: pose.waiting, from: pose.from, to: pose.to }),
       step: mode === "walk" && Number.isFinite(pose.stride) ? Math.sin(pose.stride * 7 / scale) : 0,

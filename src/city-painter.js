@@ -2,6 +2,7 @@ import { visibleSpans } from "./city-mesh.js";
 import { cityHome, isometric } from "./orbit-camera.js";
 import { trafficAttributes, trafficGpu } from "./traffic-render.js";
 import { citySoftwarePainter } from "./city-software-painter.js";
+import { neutralLight, lamplight } from "./city-lighting.js";
 
 const vertexSource = `attribute vec3 point;
 attribute vec3 color;
@@ -9,12 +10,15 @@ ${trafficAttributes}
 uniform vec3 rightAxis, downAxis, frontAxis;
 uniform vec2 gain, origin;
 uniform float depthScale;
+uniform vec3 daylightGain;
+uniform float nightGlow;
 varying vec3 ink;
 void main(){
   vec3 world=trafficPass?worldPoint(point):point;
   vec2 xy=vec2(dot(world,rightAxis),dot(world,downAxis))*gain+origin;
   gl_Position=vec4(xy,-dot(world,frontAxis)*depthScale,1.0);
-  ink=trafficPass && color.r<0.?itemInk*(-color.r):color;
+  vec3 base=trafficPass && color.r<0.?itemInk*(-color.r):vec3(color.rg,color.b<0.?-1.-color.b:color.b);
+  ink=mix(base*daylightGain,vec3(${lamplight.map(x=>x.toFixed(3)).join(",")}),color.b<0.?nightGlow:0.);
 }`;
 const fragmentSource = `precision mediump float;
 varying vec3 ink;
@@ -116,7 +120,7 @@ export function cityPainter(canvas, mesh) {
   }
   const vehicles = trafficGpu(gl, p, bind);
   const uniforms = Object.fromEntries(
-    ["rightAxis", "downAxis", "frontAxis", "gain", "origin", "depthScale", "opacity"].map((key) => [
+    ["rightAxis", "downAxis", "frontAxis", "gain", "origin", "depthScale", "opacity", "daylightGain", "nightGlow"].map((key) => [
       key,
       gl.getUniformLocation(p, key),
     ]),
@@ -174,8 +178,10 @@ export function cityPainter(canvas, mesh) {
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.vertices), gl.STATIC_DRAW);
       depthRange();
     },
-    draw(c, ratio, overlay, traffic) {
+    draw(c, ratio, overlay, traffic, lighting = neutralLight) {
       gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.uniform3fv(uniforms.daylightGain, lighting.gain);
+      gl.uniform1f(uniforms.nightGlow, lighting.glow);
       gl.uniform3fv(uniforms.rightAxis, c.right);
       gl.uniform3fv(uniforms.downAxis, c.down);
       gl.uniform3fv(uniforms.frontAxis, c.front);

@@ -1,6 +1,6 @@
 .map-stage:has(.city-pane) {
   background-color: #1d292a;
-  background-image: radial-gradient(circle, #79969035 .8px, transparent 1px), radial-gradient(ellipse at 50% 47%, #354341 0, #273737 49%, #1b2528 95%);
+  background-image: radial-gradient(circle, #79969035 .8px, transparent 1px), radial-gradient(ellipse at 50% 47%, var(--world-sky-center, #354341) 0, var(--world-sky-edge, #1b2528) 95%);
   background-size: 19px 19px, 100% 100%;
 }
 .city-pane .orbit-space { inset: 44px 6px 54px; }

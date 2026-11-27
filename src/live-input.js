@@ -24,7 +24,11 @@ export function sessionInput(files) {
     throw Error("The linked Spawnfile is missing from this project.");
   const publicVariables = Object.keys(parsed.variables || {}).filter(key => (parsed.variables[key].scope || "global") === "global");
   const bodySizes = parsed.bodies && Object.fromEntries(Object.entries(parsed.bodies).map(([id, body]) => [id, body.size]));
+  const busStops = Object.fromEntries(Object.entries(parsed.services || {}).filter(([, line]) => line.mode === "bus")
+    .map(([id, line]) => [id, Object.fromEntries(line.stops.map((stop, i) => [stop.id,
+      stop.id.startsWith("bus/") || stop.id.includes("/bus/") ? "Stop " + (i + 1) : stop.id]))]));
   return { settings, world, manifests, seed: parsed.clock.seed, organizationRoot, publicVariables, places: parsed.places || {},
     ...(bodySizes && { bodySizes }),
+    ...(Object.keys(busStops).length > 0 && { busStops }),
     privateVehicles: vehicleDeclarations(parsed) };
 }

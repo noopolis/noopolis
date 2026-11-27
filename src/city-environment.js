@@ -5,7 +5,7 @@ import { cityForecast, weatherDeclarations } from "./weather-package.js";
 export function cityEnvironment(project) {
   if (!Array.isArray(project.teams) || !Array.isArray(project.people) || project.rootGroupId ||
       (project.projectType && project.projectType !== "society")) return false;
-  return ["city", "metropolis", "roman-empire"].includes(rendererRegistry.resolve(project).id);
+  return rendererRegistry.resolve(project).engine === "street";
 }
 
 export function generatedCityWorld(project, world) {

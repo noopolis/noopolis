@@ -1,17 +1,25 @@
 // All city and interior models use metres, with Y up. Owner IDs refer to the design.
 const colors = new Map();
+const lamps = new Map();
+// A luminaire keeps its normal glass colour by day, and emits light after dusk.
+export function illuminated(hex, on = true) {
+  if (!on) return hex;
+  if (!lamps.has(hex)) lamps.set(hex, { hex, emissive: true });
+  return lamps.get(hex);
+}
 // Seat lookup runs the same furnishing layout as the cutaway. A closed floor
 // needs only its anchors, so none of its furniture polygons are allocated.
 const skip = () => {};
 export const anchorsOnly = Object.freeze({
   faces: Object.freeze([]), box: skip, ground: skip, crown: skip, oval: skip, face: skip, tag: skip, figure: skip,
 });
-function pigment(hex, light) {
-  const key = hex + "/" + light;
+function pigment(material, light) {
+  const hex = material.hex || material, emissive = !!material.emissive;
+  const key = hex + "/" + light + (emissive ? "/lamp" : "");
   if (!colors.has(key)) {
     const n = parseInt(hex.slice(1), 16);
     const rgb = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.min(255, Math.round(v * light)));
-    colors.set(key, { css: "rgb(" + rgb.join(",") + ")", rgb: rgb.map((v) => v / 255) });
+    colors.set(key, { css: "rgb(" + rgb.join(",") + ")", rgb: rgb.map((v) => v / 255), emissive });
   }
   return colors.get(key);
 }
@@ -55,8 +63,11 @@ export function cityMesh() {
           item.max[j] = Math.max(item.max[j], p[j]);
         }
     }
+    const [r, g, b] = paint.rgb;
+    // A negative blue carries the lamp flag in the existing six-float vertex.
+    const blue = paint.emissive ? -1 - b : b;
     for (let i = 1; i + 1 < points.length; i++)
-      for (const p of [points[0], points[i], points[i + 1]]) vertices.push(...p, ...paint.rgb);
+      for (const p of [points[0], points[i], points[i + 1]]) vertices.push(...p, r, g, blue);
   }
   function ground(x, z, w, d, y, color) {
     face(

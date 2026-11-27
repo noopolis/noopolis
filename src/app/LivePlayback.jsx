@@ -5,7 +5,7 @@ import { sessionInput } from "../live-input.js";
 import { cityEnvironment } from "../city-environment.js";
 import { openWorldWorker } from "../live-engine.js";
 import { LiveSettings } from "./LiveSettings.jsx";
-import { LiveVehicles } from "./LiveVehicles.jsx";
+import { LiveBuses, LiveVehicles } from "./LiveVehicles.jsx";
 import { frameTransition } from "../live-motion.js";
 import { saveDownload } from "../io.js";
 
@@ -42,7 +42,8 @@ function eventLines(data, project, input) {
     if (act.status === "rejected") lines.push("Action refused · " + (act.reason || act.code));
   return lines.map(text => ({ tick: data.frame.tick, text }));
 }
-const weatherText = w => w.rain > 0.35 ? "Rain" : w.wind > 0.6 ? "Wind" : w.cloud > 0.45 ? "Cloud" : "Sun";
+const weatherText = (w, phase) => w.rain >= .35 ? "Rain" : w.rain >= .05 ? "Drizzle" : w.wind > .6 ? "Windy"
+  : w.cloud > .45 ? "Cloudy" : (phase === "night" || w.sun < .4) ? "Clear" : "Sunny";
 const timeText = localMinutes => {
   const minutes = Math.floor(localMinutes % 1440);
   return [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, "0")).join(":");
@@ -164,6 +165,8 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
   if (!target || (!prepared.input && !prepared.error)) return null;
   const failure = prepared.error || error;
   const w = output?.frame.weather;
+  const phase = output?.frame.daylight?.phase;
+  const sky = [phase && phase[0].toUpperCase() + phase.slice(1), w && weatherText(w, phase)].filter(Boolean).join(" · ");
   async function save(next) {
     const { input, error: invalid } = inputFor(next);
     if (invalid) throw Error(invalid);
@@ -188,7 +191,7 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
       }}><span aria-hidden="true">{running ? "Ⅱ" : "▶"}</span></button>}
       <button type="button" ref={trigger} aria-label="Show session activity" aria-expanded={panel === "activity"} onClick={() => setPanel(panel === "activity" ? "" : "activity")}>
         <span className={"live-dot" + (running && !failure ? " on" : "")} />{failure ? "Session issue" : output ? timeText(output.localMinute ?? prepared.input.settings.startMinute + output.simTime / 60) : "Opening"}
-        {w && <span className="live-sky">{weatherText(w)}</span>}</button>
+        {sky && <span className="live-sky">{sky}</span>}</button>
       <button type="button" ref={settingsTrigger} aria-label="Edit live session" aria-expanded={panel === "settings"} onClick={() => setPanel(panel === "settings" ? "" : "settings")}>Session</button>
     </div>
     {panel && <section className="live-popover" role="region" aria-label={panel === "activity" ? "Session activity" : "Session settings"}>
@@ -201,6 +204,7 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
         <label><input type="checkbox" checked={looping} onChange={e => setLooping(e.target.checked)} /> Loop</label>
       </div><p>Tick {output.frame.tick + 1} of {prepared.input.settings.ticks} · Pass {output.frame.loop + 1}</p>
       <LiveVehicles project={project} input={prepared.input} target={target} frame={output.frame} close={close} />
+      <LiveBuses frame={output.frame} stops={prepared.input.busStops} />
       {w && <dl className="live-conditions">{["sun", "cloud", "rain", "wet", "wind"].map(key =>
         <div key={key}><dt>{key === "wet" ? "Wet ground" : key}</dt><dd>{Math.round(w[key] * 100)}%</dd></div>)}
         <div><dt>Wind direction</dt><dd>{Math.round(w.direction)}°</dd></div></dl>}

@@ -1,4 +1,5 @@
 import { sampleWeather } from "./weather-package.js";
+import { sampleDaylight } from "./daylight-package.js";
 import { parse } from "yaml";
 import { trackPrivateVehicles, vehicleDeclarations } from "./live-fleet.js";
 
@@ -30,7 +31,8 @@ export function openLiveSession(input, engines) {
         agents.push({ id, place: anchor(place), ...(arrivals.has(id) && { arrivalMotion: arrivals.get(id) }),
           ...(missing.has(place) ? { offstage: true } : {}) });
       }
-    for (const { agent: id, from, to, route, mode, ticksRemaining, progress, departedAt, motion, body, driver } of sample.transit) {
+    for (const { agent: id, from, to, route, mode, ticksRemaining, progress, departedAt, motion, body, driver,
+      service, board, alight, stage, stageProgress } of sample.transit) {
       if (!actors.has(id)) throw Error("Simfile moves unknown Spawnfile agent " + id + ".");
       const duration = departing.has(id) ? ticksRemaining : transitTimes.get(id) ?? ticksRemaining;
       transitTimes.set(id, duration);
@@ -38,12 +40,16 @@ export function openLiveSession(input, engines) {
         ...(route ? { route, departedAt: departedAt ?? sample.tick - (duration - ticksRemaining) } : {}),
         ...(motion ? { motion } : {}), ...(arrivals.has(id) && { arrivalMotion: arrivals.get(id) }),
         ...(mode ? { mode: mode.toLowerCase() } : {}),
-        ...(body && actors.has(driver) && { vehicleId: body, driver }),
+        ...(service && { service, board, alight, stage, stageProgress }),
+        ...(body && (service ? { vehicleId: body } : actors.has(driver) && { vehicleId: body, driver })),
         ...(missing.has(from) || missing.has(to) ? { offstage: true } : {}) });
     }
-    const vehicles = fleet?.(events, agents, sample);
+    const vehicles = fleet?.(events, agents, sample) ?? [];
+    for (const body of sample.bodies ?? []) if (body.service) vehicles.push(body);
     const trafficDistance = sample.variables.street_traffic_distance;
+    const daylight = sampleDaylight(sample.variables);
     const frame = { tick: sample.tick, loop, agents, weather: sampleWeather(sample.variables),
+      ...(daylight && { daylight, simTime: sample.sim_time }),
       ...(vehicles?.length ? { vehicles } : {}), ...(Number.isFinite(trafficDistance) ? { trafficDistance } : {}) };
     return { frame, sample, events, actions, messages, actResults, done: world.done };
   }
@@ -79,7 +85,7 @@ export function attachLiveWorker(port, engines) {
         loop = data.type === "loop" ? loop + 1 : 0;
       } else if (data.type !== "step") throw Error("Unknown live simulation command.");
       const { frame, sample, events, messages, actResults, done } = session.step(loop);
-      port.postMessage({ type: "frame", frame, simTime: sample.sim_time, localMinute: sample.variables.local_minute, events: events.filter((event) => event.kind !== "clock.sync"),
+      port.postMessage({ type: "frame", frame, simTime: sample.sim_time, localMinute: frame.daylight?.minute ?? sample.variables.local_minute, events: events.filter((event) => event.kind !== "clock.sync"),
         messages, actResults, done, warnings: session.warnings });
     } catch (error) {
       port.postMessage({ type: "error", message: error instanceof Error ? error.message : String(error) });

@@ -1,4 +1,5 @@
 import { drawCityPark } from "./city-parks.js";
+import { illuminated } from "./city-mesh.js";
 const modernWalls = ["#e0bc88", "#c3846f", "#b4cbc4", "#cfaa8f", "#c0b8a5", "#91aeba", "#c8a58f"];
 const romanWalls = ["#edc695", "#d39875", "#e0b48b", "#d9a17a", "#e6cba3"];
 const terracotta = ["#bd694b", "#b76349", "#cf805b", "#bc7354"];
@@ -116,6 +117,9 @@ function officeTower(m, p) {
       const xx = x + side * (width / 2 + .04);
       m.box(x, y + .49, zz, width - .38, story - .74, .1, glass);
       m.box(xx, y + .49, z, .1, story - .74, depth - .38, glass);
+      const bay = ((floor + tower + side + 5) % 4 - 1.5) * .19;
+      m.box(x + bay * width, y + .49, zz + side * .055, width * .17, story - .74, .015, illuminated(glass));
+      m.box(xx + side * .055, y + .49, z - bay * depth, .015, story - .74, depth * .17, illuminated(glass));
       for (const mullion of [-.38, -.19, 0, .19, .38]) {
         m.box(x + mullion * width, y + .42, zz + side * .083, .125, story - .57, .07, dark);
         m.box(xx + side * .083, y + .42, z + mullion * depth, .07, story - .57, .125, dark);
@@ -168,7 +172,7 @@ export function metropolisBuilding(m, p, roman) {
         const xx = x + i * width / 8.1;
         m.box(xx, y + .68, fz, roman ? .8 : 1.16, 1.1, .073, stone);
         m.box(xx, y + .79, fz + face * .05, roman ? .57 : .94, .89, .06,
-          roman ? "#745747" : (f + i + variant) % 5 === 0 ? "#a1b7a8" : "#537987");
+          illuminated(roman ? "#745747" : (f + i + variant) % 5 === 0 ? "#a1b7a8" : "#537987", (f + i + variant + face) % (roman ? 5 : 3) === 0));
         if (kind === "house" && !roman && f && i % 3 === 0) {
           m.box(xx, y + .58, fz + face * .31, 1.42, .11, .63, "#dfceb2");
           m.box(xx, y + .68, fz + face * .58, 1.43, .32, .06, "#7a9188");
@@ -177,7 +181,8 @@ export function metropolisBuilding(m, p, roman) {
       for (const dz of [-.32, -.1, .13, .34]) {
         const xx = x + face * (width / 2 + .035);
         m.box(xx, y + .72, z + dz * depth, .088, .98, roman ? .63 : .97, stone);
-        m.box(xx + face * .05, y + .8, z + dz * depth, .067, .8, roman ? .46 : .79, roman ? "#8b6650" : "#658692");
+        m.box(xx + face * .05, y + .8, z + dz * depth, .067, .8, roman ? .46 : .79,
+          illuminated(roman ? "#8b6650" : "#658692", (f + Math.round(dz * 100) + variant + face) % 3 === 0));
       }
     }
   }
