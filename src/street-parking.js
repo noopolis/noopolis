@@ -50,7 +50,7 @@ function subdivide(graph, pins) {
   for (const edge of graph.edges) {
     const points = (pins.get(edge) || []).sort((a, b) => dist(edge.from, a) - dist(edge.from, b));
     let from = edge.from;
-    for (const to of [...points, edge.to]) { result.link(from, to, edge.surface); from = to; }
+    for (const to of [...points, edge.to]) { result.link(from, to, edge.surface, edge.section); from = to; }
   }
   return result;
 }

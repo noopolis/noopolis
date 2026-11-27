@@ -18,11 +18,11 @@ export class StreetGraph {
     if (!this.nodes.has(key)) this.nodes.set(key, { at: point, out: new Map() });
     return this.nodes.get(key);
   }
-  link(a, b, surface) {
+  link(a, b, surface, section) {
     const start = this.node(a),
       end = this.node(b);
     if (start === end || start.out.has(end)) return;
-    const edge = { from: start.at, to: end.at, surface, length: distance(start.at, end.at) };
+    const edge = { from: start.at, to: end.at, surface, length: distance(start.at, end.at), ...(section && { section }) };
     start.out.set(end, edge);
     if (!this.directed) end.out.set(start, { ...edge, from: end.at, to: start.at });
     this.edges.push(edge);
@@ -130,7 +130,7 @@ export function trafficLanes(centers, offset) {
     for (const next of neighbors) {
       const [dx, dz] = heading(node.at, next.at);
       const depart = shifted(node.at, dx, dz, offset);
-      lane.link(depart, shifted(next.at, dx, dz, offset), "lane");
+      lane.link(depart, shifted(next.at, dx, dz, offset), "lane", node.out.get(next).section);
       for (const prev of neighbors) {
         if (prev === next && neighbors.length > 1) continue;
         const [ix, iz] = heading(prev.at, node.at);

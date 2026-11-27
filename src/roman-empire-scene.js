@@ -98,7 +98,8 @@ export function romanEmpireScene(project) {
     districts.set(region.id, region);
     if (model) placeCity(world, model, region, (romanGround + .065) * scale);
   }
-  joinRegionalPaths(world.streetPaths, highways, ([x, z]) => [x * scale, (romanGround + .045) * scale, z * scale]);
+  joinRegionalPaths(world.streetPaths, highways, ([x, z]) => [x * scale, (romanGround + .045) * scale, z * scale],
+    id => regions.get(id)?.name || project.teams.find(group => group.id === id)?.name || id);
   for (const b of world.buildings.values()) world.height = Math.max(world.height, b.anchor[1]);
   return world;
 }

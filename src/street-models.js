@@ -40,7 +40,7 @@ export function placeCity(world, city, marker, elevation) {
   const [l, r, n, f] = city.bounds;
   const dx = marker.x - (l + r) / 2, dz = marker.z - (n + f) / 2;
   const move = ([x, y, z]) => [x + dx, y + elevation, z + dz];
-  composeStreetNetwork(world.streetPaths ||= streetNetwork(), city.streetPaths, marker.id, move);
+  composeStreetNetwork(world.streetPaths ||= streetNetwork(), city.streetPaths, marker.id, move, marker.name);
   const offset = world.mesh.vertices.length / 6, faceOffset = world.mesh.faces.length;
   appendMesh(world.mesh, city.mesh, move, marker.pickId);
   for (const b of city.buildings.values()) {
