@@ -1,12 +1,13 @@
 import * as React from "react";
 import { parseDocument } from "yaml";
-import { configureDaylight, configureWeather } from "../simulation.js";
+import { configureDaylight, configureWeather, editorTransitCapacity } from "../simulation.js";
 import { daylightState, forecastState } from "../city-environment.js";
 import { simulationSource, tickMinutes } from "../project-config.js";
 import { defaultForecast } from "../weather-package.js";
 import { TRAVEL_MODES } from "../model.js";
 import { canAddCanalRoutines } from "../canal-routines.js";
 import { adoptSavedCanalRoutines, streetTrafficSetting } from "../saved-street-settings.js";
+import { applyTransportFields, PublicTransportFields } from "./PublicTransportFields.jsx";
 
 export function LiveSettings({ project, input, onSave, close }) {
   const [mode, setMode] = React.useState(project.liveSession?.mode || "scripted");
@@ -17,7 +18,8 @@ export function LiveSettings({ project, input, onSave, close }) {
   const [error, setError] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const config = sky.forecast || defaultForecast;
-  const traffic = streetTrafficSetting(project, world, input);
+  const capacity = React.useMemo(() => editorTransitCapacity(project), [project, input]);
+  const traffic = project.liveSession?.publicTransport === undefined && streetTrafficSetting(project, world, input);
   const routes = Object.entries(world.routes || {});
   const trips = project.people.flatMap(person => (person.trips || []).map(trip => ({ person, trip })));
   const [tripIndex, setTripIndex] = React.useState(0);
@@ -60,6 +62,7 @@ export function LiveSettings({ project, input, onSave, close }) {
         trip.mode = val("transport");
       }
       if (form.has("canalRoutines")) adoptSavedCanalRoutines(next, world);
+      applyTransportFields(next, project, form, capacity);
       if ((traffic === "on" || traffic === "off") && val("streetTraffic") !== traffic)
         next.liveSession.streetTraffic = val("streetTraffic") === "on";
       const forecast = ["off", "native"].includes(weather) ? null : { mode: weather,
@@ -79,6 +82,7 @@ export function LiveSettings({ project, input, onSave, close }) {
     <div className="live-fields"><label>Seed<input name="seed" required maxLength={160} defaultValue={input.seed} /></label>
       <label>Session ticks<input name="ticks" type="number" min="1" max="100000" required defaultValue={input.settings.ticks} /></label></div>
     <small>Each tick advances {world.clock.sim_per_tick || world.clock.tick} of simulated time. A full day is {Math.ceil(1440 / tickMinutes(world.clock)).toLocaleString()} ticks.</small>
+    <PublicTransportFields project={project} capacity={capacity} />
     <label>Agent decisions<select aria-label="Agent decisions" value={mode} onChange={e => setMode(e.target.value)}><option value="scripted">Follow the script</option><option value="weighted">Draw with probabilities</option></select></label>
     {mode === "weighted" && <label>Chance of taking each scripted action (%)<input name="chance" type="number" min="0" max="100" defaultValue={project.liveSession?.chance ?? 70} required /></label>}
     {!!routes.length && <details><summary>Travel times</summary>{routes.map(([id, route]) => {
@@ -104,8 +108,10 @@ export function LiveSettings({ project, input, onSave, close }) {
       <div className="live-transport"><label><input type="checkbox" name="canalRoutines" />Add school runs and park breaks</label></div>
       <small>Uses the original Canal timetables. Your edited trips are kept.</small>
     </div>}
-    {traffic === "source" ? <p>Automated rail service is set in your Simfile.</p> : traffic && <label>Automated rail service
-      <select name="streetTraffic" defaultValue={traffic}><option value="on">On</option><option value="off">Off</option></select></label>}
+    {traffic && <details><summary>Legacy rail animation</summary>
+      {traffic === "source" ? <p>Automated rail service is set in your Simfile.</p> : <label>Automated rail service
+        <select name="streetTraffic" defaultValue={traffic}><option value="on">On</option><option value="off">Off</option></select>
+      </label>}<small>This saved city can animate rail traffic without a passenger timetable.</small></details>}
     {lighting === "native" ? <p>Daylight follows the custom variables in your Simfile.</p> : <label>Day and night
       <select name="daylight" aria-label="Day and night" defaultValue={lighting}><option value="on">Follow the local clock</option><option value="off">Off</option></select>
       {lighting === "on" && <small>Dawn starts at 05:00 and dusk at 17:00 local time.</small>}</label>}

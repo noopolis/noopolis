@@ -68,6 +68,7 @@ export function canalWard(householdCount = 50) {
     id: householdCount === 50 ? "canal-ward" : "canal-ward-" + householdCount,
     name: householdCount === 50 ? "Canal Ward" : `Canal Ward (${householdCount} ${householdCount === 1 ? "household" : "households"})`,
     projectType: "society", description: "",
+    liveSession: { publicTransport: { buses: {}, rail: { mode: "train" } } },
     teams: [], people: [], relations: [],
     prompt: "# Canal Ward\n\nA fictional canal town. Residents belong to a household and a daytime organization. Use the private local rooms for those memberships. When sharing a story, distinguish firsthand observations from what someone told you.\n",
   };

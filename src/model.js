@@ -19,7 +19,7 @@ export const BUILDING_USES = {
 
 export const CANVAS_LIMIT = 100000;
 export const GROUP_TYPES = ["Team", "Organization", "Household", "Circle"];
-export const TRAVEL_MODES = ["Walk", "Bicycle", "Bus", "Train", "Car", "Cart", "Boat", "Other"];
+export const TRAVEL_MODES = ["Walk", "Bicycle", "Bus", "Train", "Tram", "Car", "Cart", "Boat", "Other"];
 export const RELATIONS = ["Consults", "Mentors", "Reports to", "Trusts", "Works with", "Is family of", "Is partnered with", "Cares for"];
 export const STORAGE = "noopolis.societies.v1";
 export const FORMAT = "noopolis.design.v1";

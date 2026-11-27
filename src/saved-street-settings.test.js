@@ -10,7 +10,11 @@ import { adoptSavedCanalRoutines, streetTrafficSetting } from "./saved-street-se
 import { projectFiles } from "./spawnfile.js";
 import { projectFromTemplate } from "./projects.js";
 
-const legacyCity = () => ({ ...canalWard(2), id: "my-saved-city", sceneRenderer: "metropolis" });
+const legacyCity = () => {
+  const project = { ...canalWard(2), id: "my-saved-city", sceneRenderer: "metropolis" };
+  delete project.liveSession.publicTransport;
+  return project;
+};
 const inputFor = project => sessionInput(projectFiles(project));
 
 test("a saved Canal timetable upgrade keeps edited trips, custom residents, parks and native world settings", () => {
@@ -111,12 +115,14 @@ test("the Session upgrades a saved city in place and independently switches stre
   await session.click();
   assert.equal(await park.count(), 0);
   assert.equal(await upgrade.isChecked(), false);
+  await page.locator("summary", { hasText: "Legacy rail animation" }).click();
   assert.equal(await traffic.inputValue(), "off");
   await upgrade.check();
   await page.getByRole("button", { name: "Close session panel" }).click();
   assert.equal((await saved()).outdoorPlaces, undefined);
   await session.click();
   await upgrade.check();
+  await page.locator("summary", { hasText: "Legacy rail animation" }).click();
   await traffic.selectOption("on");
   await apply.click();
   await park.waitFor({ state: "attached" });
@@ -127,6 +133,7 @@ test("the Session upgrades a saved city in place and independently switches stre
   assert.ok(inputFor(updated).publicVariables.includes("street_traffic_distance"));
   await session.click();
   assert.equal(await upgrade.count(), 0);
+  await page.locator("summary", { hasText: "Legacy rail animation" }).click();
   assert.equal(await traffic.inputValue(), "on");
   await page.getByLabel("Find a place", { exact: true }).evaluate(el => { el.dataset.testSavedScene = "same"; });
   await traffic.selectOption("off");

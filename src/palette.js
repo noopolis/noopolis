@@ -2,7 +2,7 @@ import { portableItems } from "./library-items.js";
 import { catalog, assetKinds } from "./catalog.js";
 import { projectKinds, projectTemplates, templateType } from "./projects.js";
 import { count } from "./elements.js";
-import { worldPackages } from "./simulation.js";
+import { transportAction, worldPackages } from "./simulation.js";
 import { skinCatalog } from "./scene-kind.js";
 
 function entry(action, id, name, detail, symbol, drag, search = "", society) {
@@ -32,7 +32,13 @@ export function paletteSections(data, s, target) {
     "My projects": [],
     "My library": [],
     Infrastructure: [],
-    "Simulation packages": worldPackages.map((item) => entry("world-package", item.id, item.name, item.description, "globe")),
+    "Simulation packages": worldPackages.flatMap(item => {
+      const state = transportAction(s, item.id);
+      if (state?.note) return [];
+      const remove = state?.action === "remove-world-package";
+      return [entry(state?.action || "world-package", item.id, remove ? "Remove " + item.name : item.name,
+        item.description, item.icon || "globe")];
+    }),
     Profiles: [],
     "Visual skins": skinCatalog.map((skin) =>
       entry("apply-skin", skin.id, skin.name, skin.description, skin.icon, "skin-item"),

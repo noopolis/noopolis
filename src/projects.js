@@ -34,6 +34,7 @@ export function blankProject(name, type = "society", skin = "", architecture = "
   if (!Object.hasOwn(projectKinds, type)) throw Error("Choose a project type.");
   const project = emptySociety(name);
   project.projectType = type;
+  if (type === "society") project.liveSession = { publicTransport: {} };
   if (type !== "society") {
     const root = { ...teamFields(uid(name), name), groupType: projectKinds[type].name };
     project.teams.push(root);

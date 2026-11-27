@@ -21,6 +21,8 @@
 .live-popover p { margin: 8px 0; overflow-wrap: anywhere; }
 .live-popover label { display: grid; gap: 3px; min-width: 0; }
 .live-settings { display: grid; gap: 10px; }
+.public-transport-settings { display: grid; gap: 6px; margin: 0; min-width: 0; padding: 9px; border: 1px solid #536356; border-radius: 6px; }
+.public-transport-settings legend { padding-inline: 4px; color: #d5e8cf; font-weight: 650; }
 .live-settings details label { margin-top: 6px; }
 .live-popover details summary { cursor: pointer; }
 .live-popover :is(input:not([type="checkbox"]), select, textarea), .live-transport button { color: #eff4ec; background: #313932; border: 1px solid #647164; border-radius: 4px; min-height: 30px; box-sizing: border-box; padding: 3px 6px; min-width: 0; width: 100%; font: inherit; }

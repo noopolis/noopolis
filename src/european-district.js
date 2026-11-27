@@ -34,6 +34,7 @@ export function europeanDistrict() {
     id: "european-summit-district",
     name: "European summit neighborhood",
     projectType: "society",
+    liveSession: { publicTransport: { buses: {}, rail: { mode: "tram" } } },
     description:
       "A fictional European neighborhood hosts a G7 meeting. Its residents share households and workplaces.",
     sceneRenderer: "city",
@@ -62,7 +63,7 @@ export function europeanDistrict() {
     ["quill-3", clinic, "Nurse", "Walk", 15],
     ["moss-4", clinic, "Physician", "Bicycle", 12],
     ["dial-6", terminal, "Passenger services agent", "Bus", 35],
-    ["lumen-7", terminal, "Terminal supervisor", "Train", 25],
+    ["lumen-7", terminal, "Terminal supervisor", "Tram", 25],
   ]) {
     const p = world.people.find((p) => p.id === id);
     const home = world.teams.find((g) => g.id === p.teamIds[0]).name,
