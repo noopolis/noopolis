@@ -1,0 +1,53 @@
+// Ground-plane rectangles with an enclosing grid cell range for fast nearby checks.
+export function rectangle(x, z, ux, uz, half, side) {
+  const dx = Math.abs(ux) * half + Math.abs(uz) * side, dz = Math.abs(uz) * half + Math.abs(ux) * side;
+  return { x, z, ux, uz, half, side, bounds: [x - dx, x + dx, z - dz, z + dz] };
+}
+
+export function corridor(a, b, radius) {
+  const dx = b[0] - a[0], dz = b[2] - a[2], length = Math.hypot(dx, dz);
+  return rectangle((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, length ? dx / length : 1,
+    length ? dz / length : 0, length / 2 + radius, radius);
+}
+
+function overlaps(a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const parallel = Math.abs(a.ux * b.ux + a.uz * b.uz);
+  const normal = Math.abs(a.ux * b.uz - a.uz * b.ux);
+  return Math.abs(dx * a.ux + dz * a.uz) < a.half + b.half * parallel + b.side * normal &&
+    Math.abs(dz * a.ux - dx * a.uz) < a.side + b.half * normal + b.side * parallel &&
+    Math.abs(dx * b.ux + dz * b.uz) < b.half + a.half * parallel + a.side * normal &&
+    Math.abs(dz * b.ux - dx * b.uz) < b.side + a.half * normal + a.side * parallel;
+}
+
+export function parkingObstacles() {
+  const cells = new Map();
+  function keys({ bounds: [l, r, n, f] }) {
+    const ids = [];
+    for (let x = Math.floor(l / 7); x <= Math.floor(r / 7); x++)
+      for (let z = Math.floor(n / 7); z <= Math.floor(f / 7); z++) ids.push(x + "/" + z);
+    return ids;
+  }
+  return {
+    add(rect) { for (const key of keys(rect)) { if (!cells.has(key)) cells.set(key, []); cells.get(key).push(rect); } },
+    touches(rect) { return keys(rect).some(key => cells.get(key)?.some(other => overlaps(rect, other))); },
+  };
+}
+
+// Reserve a parked body and enough space to turn into the lane with other cars still parked.
+export function parkingClearance() {
+  const parked = parkingObstacles(), maneuvers = parkingObstacles();
+  return {
+    clear: (body, turn) => !maneuvers.touches(body) && !parked.touches(turn),
+    reserve(body, turn) { parked.add(body); maneuvers.add(turn); },
+  };
+}
+
+export function clearanceArea(at, heading, length, width, lane) {
+  const ux = Math.cos(heading), uz = Math.sin(heading), half = length / 2, side = width / 2;
+  const dx = lane[0] - at[0], dz = lane[2] - at[2];
+  const pull = Math.abs(dx * ux + dz * uz), cross = dz * ux - dx * uz;
+  const radius = Math.hypot(half, side);
+  return [rectangle(at[0], at[2], ux, uz, half, side),
+    rectangle(at[0] - uz * cross / 2, at[2] + ux * cross / 2, ux, uz, pull + radius, Math.abs(cross / 2) + radius)];
+}

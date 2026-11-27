@@ -1,4 +1,5 @@
 import { sampledPath } from "./street-paths-graph.js";
+import { prepareStreetParking } from "./street-parking.js";
 
 const modes = new Map(
   Object.entries({
@@ -21,6 +22,14 @@ const modes = new Map(
   }),
 );
 const coord = (p) => Math.round(p[0] * 10000) + "/" + Math.round(p[2] * 10000);
+const feet = (legs) => legs.map((e) => ({ ...e, mode: "walk" }));
+
+function maneuver(points, mode) {
+  return points.slice(1).map((to, i) => {
+    const from = points[i];
+    return { from, to, mode, surface: "parking", length: Math.hypot(...to.map((x, j) => x - from[j])) };
+  });
+}
 
 function servicePath(points, graph, mode) {
   const legs = [];
@@ -36,8 +45,12 @@ function servicePath(points, graph, mode) {
 // Resolves physical building IDs and regional gates. All distances are in scene metres.
 export function createStreetRouter(city) {
   const network = city.streetPaths;
+  if (network) prepareStreetParking(network, {
+    scale: city.residentScale ?? 1, area: city.id, bounds: city.bounds, buildings: city.buildings?.values(),
+  });
   const trips = new Map(),
-    searches = new Map();
+    searches = new Map(), bySite = new Map();
+  const physicalSite = id => network?.ports.has(id) ? id : city.places?.get(id)?.building?.id ?? id;
   function from(graph, at) {
     let sources = searches.get(graph);
     if (!sources) {
@@ -48,15 +61,57 @@ export function createStreetRouter(city) {
     if (!sources.has(id)) sources.set(id, graph.paths(at));
     return sources.get(id);
   }
-  function plan(start, end, mode) {
+  function parkingSpaces(siteId) {
+    siteId = physicalSite(siteId);
+    if (!bySite.has(siteId)) {
+      const port = network?.ports.get(siteId), slots = [];
+      if (port?.parkingArea !== undefined) {
+        const walk = from(network.walk, port.walk);
+        for (const slot of network.parking.values()) {
+          if (slot.area !== port.parkingArea) continue;
+          const distance = walk.distance(slot.at);
+          if (Number.isFinite(distance)) slots.push({ slot, distance });
+        }
+      }
+      slots.sort((a, b) => a.distance - b.distance || a.slot.id.localeCompare(b.slot.id));
+      bySite.set(siteId, slots.map(item => item.slot));
+    }
+    return bySite.get(siteId);
+  }
+  function parking(siteId, vehicleId, occupiedIds) {
+    const candidates = parkingSpaces(siteId);
+    const first = candidates.findIndex(slot => !occupiedIds?.has(slot.id));
+    if (first < 0) return null;
+    const walk = from(network.walk, network.ports.get(physicalSite(siteId)).walk);
+    const nearest = walk.distance(candidates[first].at), tied = [candidates[first]];
+    for (let i = first + 1; i < candidates.length && walk.distance(candidates[i].at) - nearest < .0001; i++)
+      if (!occupiedIds?.has(candidates[i].id)) tied.push(candidates[i]);
+    let hash = 0;
+    for (const char of String(vehicleId ?? "")) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+    return tied[hash % tied.length];
+  }
+  function assigned(siteId, choice, vehicleId, occupied) {
+    if (choice === undefined) return parking(siteId, vehicleId, occupied);
+    const slot = network?.parking.get(typeof choice === "string" ? choice : choice?.id);
+    return slot && slot.area === network.ports.get(siteId)?.parkingArea ? slot : null;
+  }
+  function plan(start, end, mode, spaces) {
     const a = network?.ports.get(start),
       b = network?.ports.get(end);
     if (!a || !b || !mode || start === end) return null;
     const leave = from(network.walk, a.walk);
-    const feet = (legs) => legs.map((e) => ({ ...e, mode: "walk" }));
     if (mode === "walk") {
       const legs = leave.to(b.walk);
       return legs && sampledPath(feet(legs));
+    }
+    if (spaces) {
+      const [aBay, bBay] = spaces;
+      if (!aBay || !bBay || aBay === bBay) return null;
+      const access = leave.to(aBay.at), street = from(network.road, aBay.leave).to(bBay.enter);
+      const exit = from(network.walk, bBay.at).to(b.walk);
+      if (!access || !street || !exit) return null;
+      return sampledPath([...feet(access), ...maneuver(aBay.departure, mode),
+        ...street.map(e => ({ ...e, mode })), ...maneuver(bBay.approach, mode), ...feet(exit)]);
     }
     const arrive = from(network.walk, b.walk);
     const transit = network.stops[mode];
@@ -100,19 +155,25 @@ export function createStreetRouter(city) {
       ...feet(from(network.walk, dest.ride).to(b.walk)),
     ]);
   }
-  const route = (start, end, value = "walk") => {
-    const mode = modes.get(String(value).toLowerCase()),
-      key = JSON.stringify([start, end, mode]);
-    if (!trips.has(key)) trips.set(key, plan(start, end, mode));
+  const route = (start, end, value = "walk", options) => {
+    start = physicalSite(start);
+    end = physicalSite(end);
+    const mode = modes.get(String(value).toLowerCase());
+    let spaces;
+    if (options && (mode === "drive" || mode === "cart")) {
+      const origin = assigned(start, options.fromParking, options.vehicleId);
+      const destination = assigned(end, options.toParking, options.vehicleId, origin && new Set([origin.id]));
+      spaces = [origin, destination];
+    }
+    const key = JSON.stringify([start, end, mode, spaces?.map(s => s?.id)]);
+    if (!trips.has(key)) trips.set(key, plan(start, end, mode, spaces));
     return trips.get(key);
   };
+  route.parking = parking;
+  route.parkingSpaces = parkingSpaces;
   route.walkways = network?.walk.edges || [];
   route.services = [];
   if (network) {
-    for (const { id, mode, points } of network.circuits) {
-      const path = servicePath(points, network.road, mode);
-      if (path) route.services.push({ id, mode, path });
-    }
     const groups = new Map();
     for (const stop of network.stops.rail) {
       const city = stop.city || "";

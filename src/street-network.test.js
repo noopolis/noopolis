@@ -59,7 +59,6 @@ test("nested settlements keep the transport supplied by their own street compone
   const routes = createStreetRouter({ streetPaths: world });
   assert.deepEqual(routes.services.filter(s => s.mode === "rail").map(s => s.id).sort(),
     ["rail-service/valley/orchard", "rail-service/valley/ridge"]);
-  assert.ok(routes.services.some(s => s.mode === "cart" && s.id.startsWith("valley/quay/")));
-  assert.ok(routes.services.some(s => s.mode === "drive" && s.id.startsWith("valley/ridge/")));
+  assert.ok(routes.services.every(s => s.mode === "rail"));
   assert.ok(world.stops.bus.every(stop => stop.city !== "valley/quay"));
 });

@@ -1,5 +1,6 @@
 import { addLine, axisNetwork, shifted, StreetGraph, trafficLanes } from "./street-paths-graph.js";
 import { connectStreetGate, streetNetwork } from "./street-network.js";
+import { prepareStreetParking } from "./street-parking.js";
 
 const unique = (values) => [...new Set(values)].sort((a, b) => a - b);
 const within = (n, lo, hi) => n >= lo - 0.00001 && n <= hi + 0.00001;
@@ -41,8 +42,7 @@ export function buildStreetPaths(city, metro, roman = false) {
   const railZ = southRoad(zs[0]) + (metro ? 1.1 : 0.72);
   const railStations = [],
     ports = new Map(),
-    stops = { bus: [], rail: [], boat: [] },
-    circuits = [];
+    stops = { bus: [], rail: [], boat: [] };
   const walks = [],
     roads = [],
     roadPins = [],
@@ -179,14 +179,6 @@ export function buildStreetPaths(city, metro, roman = false) {
         direct(dock, ride, "pier");
         stops.boat.push({ id: "pier/" + col + "/" + row, walk: dock, ride });
       }
-    const north = northRoad(z),
-      south = southRoad(z);
-    roadPins.push([x, north], [x, south]);
-    circuits.push({
-      id: "block/" + col + "/" + row,
-      mode: roman ? "cart" : "drive",
-      points: [shifted(atRoad(x, north), 1, 0, laneOffset), shifted(atRoad(x, south), -1, 0, laneOffset)],
-    });
   }
   // The gate joins the public street to the regional road when this city is embedded.
   const gateTile = tiles.find((b) => b.x === xs.at(-1) && b.z === zs[Math.floor((zs.length - 1) / 2)]);
@@ -244,7 +236,12 @@ export function buildStreetPaths(city, metro, roman = false) {
     for (let i = 1; i < marks.length; i++)
       river.link(point(channel, marks[i - 1], 0.14), point(channel, marks[i], 0.14), "water");
   }
-  const network = streetNetwork({ walk, road, track, river, ports, stops, circuits, gate, gateLanes, roman, roadHeight });
+  const network = streetNetwork({ walk, road, track, river, ports, stops, gate, gateLanes, roman, roadHeight });
   if (!ports.has(city.id)) connectStreetGate(network, city.id, gate, gateLanes);
+  prepareStreetParking(network, {
+    scale: metro ? 1 : .7, area: city.id, bounds: city.bounds,
+    buildings: (metro ? city.buildings : city.places).values(),
+    water: water ? [channel - halfCanal, channel + halfCanal] : undefined,
+  });
   return network;
 }
