@@ -191,8 +191,11 @@ test(
     const { page, failures } = await openProject(browser, project, { place: "lakeside", width: 320 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     const venue = page.locator('[data-orbit-id="summit-venue"]');
-    await venue.hover();
-    for (let i = 0; i < 47; i++) await page.mouse.wheel(0, -180);
+    const roof = await venue.boundingBox();
+    await page.mouse.move(roof.x + roof.width / 2, roof.y + roof.height * .82);
+    const stairsUp = page.getByRole("button", { name: "Take stairs up" });
+    for (let i = 0; i < 47 && !await stairsUp.isVisible(); i++) await page.mouse.wheel(0, -180);
+    await stairsUp.waitFor({ state: "visible" });
     await page.locator(".floor-stepper:visible").waitFor();
     const clipped = await page.locator(".city-toolbar > :visible, .floor-stepper:visible").evaluateAll(els =>
       els.filter(el => {
@@ -201,7 +204,7 @@ test(
       }).map(el => el.textContent));
     assert.deepEqual(clipped, []);
     const canvas = await page.locator("#orbit").elementHandle();
-    await page.getByRole("button", { name: "Take stairs up" }).click();
+    await stairsUp.click();
     assert.equal(await canvas.evaluate((el) => el === document.querySelector("#orbit")), true);
     assert.ok(await page.getByRole("button", { name: "Open Observer delegation", exact: true }).isVisible());
     await page.getByLabel("Find a place").selectOption("summit-venue");
