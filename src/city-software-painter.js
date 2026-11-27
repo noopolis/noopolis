@@ -75,16 +75,18 @@ export function citySoftwarePainter(canvas, mesh) {
       previous.ox === cam.ox && previous.oy === cam.oy &&
       cam.right.every((v, i) => v === previous.right[i]) && cam.down.every((v, i) => v === previous.down[i]) &&
       previousOverlay?.id === overlay?.id && previousOverlay?.replaceAll === overlay?.replaceAll &&
-      previousOverlay?.staticBackdrop === overlay?.staticBackdrop;
-    const full = !sameStreet || (overlay && !overlay.staticBackdrop) || (previousOverlay && !previousOverlay.staticBackdrop);
+      (previousOverlay?.staticBackdrop || null) === (overlay?.staticBackdrop || null);
+    const preview = overlay?.streetScenery ? overlay.preview : null;
+    const priorPreview = previousOverlay?.streetScenery ? previousOverlay.preview : null;
+    const full = !sameStreet || (overlay && !overlay.streetScenery) || (previousOverlay && !previousOverlay.streetScenery);
     const sky = weather.prepare(atmosphere, cam, ratio, w, h, sameStreet);
-    if (!full && !traffic?.length && !previousTraffic && !sky.changed && lighting === previousLight) return;
+    if (!full && !traffic?.length && !previousTraffic && !sky.changed && lighting === previousLight && preview === priorPreview) return;
     if (!sameStreet) {
       image.data.fill(0);
       depth.fill(-Infinity);
       emission.fill(0);
       if (!overlay?.replaceAll)
-        for (const face of mesh.faces) if (!overlay || face.owner !== overlay.id) paintFace(face);
+        for (const face of mesh.faces) if (!overlay || overlay.streetScenery || face.owner !== overlay.id) paintFace(face);
       for (const face of overlay?.staticBackdrop?.faces || []) paintFace(face);
       basePixels.set(image.data);
       baseDepth.set(depth);
@@ -106,7 +108,18 @@ export function citySoftwarePainter(canvas, mesh) {
       painted = join(painted, rect);
       for (const face of item.mesh.faces) paintFace(face, 1, null, item);
     }
-    for (const layer of overlay?.staticBackdrop ? [] : overlay?.layers || []) {
+    if (preview) {
+      const p = cam.project(preview.center), e = preview.extent;
+      const reach = axis => (Math.abs(axis[0])*e[0] + Math.abs(axis[1])*e[1] + Math.abs(axis[2])*e[2]) * cam.scale;
+      const rx = reach(cam.right), ry = reach(cam.down);
+      const rect = { left: Math.max(0, Math.floor((p.x-rx)*ratio)-1), top: Math.max(0, Math.floor((p.y-ry)*ratio)-1),
+        right: Math.min(w, Math.ceil((p.x+rx)*ratio)+1), bottom: Math.min(h, Math.ceil((p.y+ry)*ratio)+1) };
+      if (rect.left < rect.right && rect.top < rect.bottom) {
+        painted = join(painted, rect);
+        for (const face of preview.mesh.faces) paintFace(face, preview.alpha, basePixels, undefined, baseEmission);
+      }
+    }
+    for (const layer of overlay?.streetScenery ? [] : overlay?.layers || []) {
       if (layer.alpha <= 0) continue;
       const backdrop = layer.alpha < 1 ? image.data.slice() : null;
       const behindEmission = backdrop && emission.slice();

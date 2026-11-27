@@ -1,192 +1,201 @@
-import { roadAt, roadFurniture, roadShape } from "./street-road-furniture.js";
+import { roadAt, roadFurniture, roadShape, sectionPreview } from "./street-road-furniture.js";
 import { drawIcons, icon } from "./visuals.js";
 
-let nextPanel = 0;
+const tools = [
+  { kind: "road", collection: "roads", icon: "road" },
+  { kind: "walkway", collection: "walkways", icon: "footsteps" },
+];
+let nextHint = 0;
 const sameIds = (a, b) => a === b || (!!a && !!b && a.length === b.length && a.every((id, i) => id === b[i]));
 
-export function streetRoadControls(canvas, toolbar, sections, redraw) {
-  const pane = toolbar.parentElement, space = canvas.parentElement;
-  const physical = new Map((sections || []).filter(r => r.points?.length > 1 && r.halfWidth > 0)
-    .map(r => [r.id, roadShape(r)]));
-  const toggle = document.createElement("button"), panel = document.createElement("section");
-  toggle.type = "button";
-  toggle.dataset.cityRoads = "";
-  toggle.title = "Open road controls";
-  toggle.setAttribute("aria-label", "Roads");
-  toggle.setAttribute("aria-expanded", "false");
-  toggle.innerHTML = icon("road") + "<span>Roads</span>";
-  panel.id = "road-controls-" + ++nextPanel;
-  toggle.setAttribute("aria-controls", panel.id);
-  panel.className = "city-road-panel";
-  panel.setAttribute("aria-label", "Road controls");
-  panel.hidden = true;
-  panel.innerHTML = '<header><strong>Road closures</strong><button type="button" aria-label="Close road controls">' +
-    icon("x") + '</button></header><p>Click a street or choose one below to close or reopen it to cars, buses and carts.</p>' +
-    '<select aria-label="Road section"></select><output aria-live="polite" aria-atomic="true"></output>' +
-    '<button type="button" data-road-action></button>';
-  const select = panel.querySelector("select"), status = panel.querySelector("output");
-  const action = panel.querySelector("[data-road-action]"), done = panel.querySelector("header button");
-  const abort = new AbortController(), { signal } = abort;
-  let roads = [], ids, closures, selected, closed = new Set(), furniture;
-  let lastBase, composite, editing = false, nextPass = false, tick;
+export function streetRoadControls(canvas, toolbar, network, redraw) {
+  const pane = toolbar.parentElement, space = canvas.parentElement, description = space.getAttribute("aria-describedby");
+  const verb = matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";
+  const palette = document.createElement("div"), status = document.createElement("output");
+  palette.className = "street-tool-palette";
+  palette.setAttribute("role", "group"); palette.setAttribute("aria-label", "Close a section");
+  const prefix = document.createElement("span"); prefix.textContent = "Close"; prefix.setAttribute("aria-hidden", "true"); palette.append(prefix);
+  status.className = "street-edit-status"; status.id = "street-edit-status-" + ++nextHint;
+  status.setAttribute("aria-live", "polite"); status.setAttribute("aria-label", "Street edit status");
+  status.setAttribute("aria-atomic", "true"); status.hidden = true;
+  const definitions = tools.map(def => {
+    const button = document.createElement("button");
+    button.type = "button"; button.dataset.streetTool = def.kind;
+    const label = "Close " + def.kind;
+    button.setAttribute("aria-label", label);
+    button.setAttribute("aria-pressed", "false"); button.setAttribute("aria-describedby", status.id);
+    button.title = "Close or reopen a " + def.kind;
+    button.innerHTML = icon(def.icon) + "<span>" + label + "</span>";
+    const sections = (network?.[def.collection] || []).filter(s => s.points?.length > 1 && s.halfWidth > 0)
+      .map(s => roadShape({ ...s, kind: def.kind })).filter(s => s.length > 0);
+    const tool = { ...def, button, sections, allowed: [] };
+    button.onclick = () => activate(tool === active ? null : tool);
+    return tool;
+  });
   const pending = new Map(), errors = new Map(), inertLayers = new Set();
+  const abort = new AbortController(), { signal } = abort;
+  let active, selected, cursor, pointerDirty = false, sections = [], ids, closures, tick, nextPass = false;
+  let closed = new Set(), barriers, preview, lastBase, composite;
 
-  function updateStatus() {
-    if (!selected) return;
-    const id = selected.id, blocked = closed.has(id), waiting = pending.has(id);
-    const state = blocked ? "closed" : "open";
-    const text = errors.get(id) || (waiting
-      ? (pending.get(id) ? "Closing " : "Reopening ") + selected.label + "…"
-      : selected.label + (nextPass ? " will be " + state + " on the next pass." : " is " + state + "."));
+  function report() {
+    if (!active) return;
+    const id = selected?.id, blocked = closed.has(id), state = blocked ? "closed" : "open";
+    let text = verb + " a " + active.kind + " to close or reopen it. Arrow keys select, Enter applies.";
+    if (id) {
+      text = errors.get(id) || (pending.has(id) ? (pending.get(id) ? "Closing " : "Reopening ") + selected.label + "…"
+        : selected.label + (nextPass ? " will be " + state + " on the next pass." : " is " + state + ".") +
+          " " + verb + (blocked ? " or press Enter to reopen." : " or press Enter to close."));
+    }
+    status.dataset.state = !id ? "idle" : pending.has(id) ? "pending" : errors.has(id) ? "error" : state;
     if (status.textContent !== text) status.textContent = text;
-    status.dataset.state = waiting ? "pending" : blocked ? "closed" : "open";
-    // A pending native request keeps keyboard focus here so Escape still reaches the panel.
-    action.setAttribute("aria-disabled", String(waiting));
-    action.textContent = blocked ? "Reopen road" : "Close road";
   }
-
-  function geometry() {
-    furniture = roadFurniture(roads, editing ? selected : null, closed);
-    composite = null;
+  function select(section, paint = true) {
+    const next = section || null;
+    if (selected === next) return;
+    selected = next;
+    if (next) pane.dataset.highlightedSection = next.id;
+    else delete pane.dataset.highlightedSection;
+    preview = sectionPreview(next, next && closed.has(next.id)); composite = null;
+    report();
+    if (paint) redraw();
   }
-  function choose(road) {
-    if (!road || road === selected) return;
-    selected = road;
-    select.value = road.id;
-    updateStatus();
-    geometry();
-    redraw();
-  }
-  function request(road) {
-    if (!road) return;
-    choose(road);
-    if (pending.has(road.id)) return;
-    const desired = !closed.has(road.id);
-    errors.delete(road.id);
-    pending.set(road.id, desired);
-    updateStatus();
-    canvas.dispatchEvent(new CustomEvent("noopolis-road-change", {
-      bubbles: true, detail: { id: road.id, closed: desired },
-    }));
-  }
-  function position() {
-    if (!editing) return;
-    const anchor = toggle.getBoundingClientRect(), box = pane.getBoundingClientRect();
-    panel.style.left = Math.max(6, Math.min(anchor.left - box.left, box.width - panel.offsetWidth - 6)) + "px";
-    panel.style.top = anchor.bottom - box.top + 6 + "px";
-  }
-  const resize = new ResizeObserver(position);
-  function expand(next, focus = true) {
-    if (editing === next) return;
-    editing = next;
-    panel.hidden = !next;
-    pane.toggleAttribute("data-road-editing", next);
-    toggle.setAttribute("aria-expanded", String(next));
-    toggle.title = next ? "Close road controls" : "Open road controls";
-    drawIcons(toggle);
-    if (next) {
+  function activate(tool, focus = true) {
+    const before = active;
+    if (before === tool) return;
+    cursor = null; pointerDirty = false;
+    before?.button.setAttribute("aria-pressed", "false");
+    active = tool; select(null, false);
+    if (tool) {
+      pane.dataset.streetTool = tool.kind;
+      space.setAttribute("aria-describedby", [description, status.id].filter(Boolean).join(" "));
+      tool.button.setAttribute("aria-pressed", "true");
       for (const layer of space.querySelectorAll(".orbit-nodes, .floor-landings"))
         if (!layer.inert) { inertLayers.add(layer); layer.inert = true; }
-      position();
-      resize.observe(pane);
-      if (focus) select.focus({ preventScroll: true });
+      if (focus) space.focus({ preventScroll: true });
     } else {
-      resize.disconnect();
+      delete pane.dataset.streetTool;
+      if (description) space.setAttribute("aria-describedby", description); else space.removeAttribute("aria-describedby");
       for (const layer of inertLayers) layer.inert = false;
       inertLayers.clear();
-      if (focus) toggle.focus({ preventScroll: true });
+      if (focus) before?.button.focus({ preventScroll: true });
     }
-    geometry();
+    status.hidden = !tool;
+    if (before) drawIcons(before.button);
+    if (tool) { drawIcons(tool.button); report(); }
     redraw();
   }
-  toggle.onclick = () => expand(!editing);
-  done.onclick = () => expand(false);
-  action.onclick = () => request(selected);
-  select.onchange = () => choose(physical.get(select.value));
+  function request(section) {
+    if (!section || pending.has(section.id)) return;
+    const desired = !closed.has(section.id);
+    pending.set(section.id, desired); errors.delete(section.id); report();
+    canvas.dispatchEvent(new CustomEvent("noopolis-road-change", {
+      bubbles: true, detail: { id: section.id, closed: desired },
+    }));
+  }
+  function point(event) {
+    if (!active || event.target.closest("button")) return;
+    cursor = [event.clientX, event.clientY]; pointerDirty = true; redraw();
+  }
+  function clearPointer() {
+    if (!active || !cursor) return;
+    cursor = null; pointerDirty = false; select(null);
+  }
+  space.addEventListener("pointermove", point, { signal });
+  space.addEventListener("pointerdown", point, { signal });
+  space.addEventListener("pointerleave", clearPointer, { signal });
+  space.addEventListener("pointercancel", clearPointer, { signal });
   pane.addEventListener("keydown", event => {
-    if (editing && event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      expand(false);
-    }
-  }, { signal });
+    if (!active || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); activate(null); return; }
+    if (event.target !== space) return;
+    const keys = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"], key = keys.indexOf(event.key);
+    if (key < 0 && event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault(); event.stopPropagation();
+    cursor = null; pointerDirty = false;
+    const options = active.allowed;
+    if (!options.length) return;
+    if (key >= 0) {
+      const i = options.indexOf(selected), step = key < 2 ? 1 : -1;
+      select(options[i < 0 ? (step > 0 ? 0 : options.length - 1) : (i + step + options.length) % options.length]);
+    } else if (selected && !event.repeat) request(selected);
+  }, { signal, capture: true });
   canvas.addEventListener("noopolis-road-error", event => {
     const { id, message } = event.detail || {};
     if (!pending.delete(id)) return;
-    errors.set(id, message || "The simulation could not change this road.");
-    updateStatus();
+    errors.set(id, message || "The simulation could not apply this change.");
+    report();
   }, { signal });
-
+  function available(known) {
+    const allowed = new Set(known);
+    for (const def of definitions) {
+      def.allowed = def.sections.filter(s => allowed.has(s.id));
+      if (def.allowed.length) palette.append(def.button);
+      else def.button.remove();
+    }
+    sections = definitions.flatMap(def => def.allowed);
+    if (active && !active.allowed.length) activate(null, false);
+    else if (selected && !allowed.has(selected.id)) select(null, false);
+    for (const id of pending.keys()) if (!allowed.has(id)) pending.delete(id);
+    if (sections.length && !palette.isConnected) {
+      const plan = toolbar.querySelector("[data-city-plan]");
+      if (plan) plan.after(palette); else toolbar.append(palette);
+      pane.append(status);
+    } else if (!sections.length) { palette.remove(); status.remove(); }
+    drawIcons(palette);
+  }
   return {
-    get editing() { return editing; },
+    get editing() { return !!active; },
     observe(frame) {
-      const available = Array.isArray(frame?.closedRoads) && Array.isArray(frame.roadSections);
-      const nextIds = available ? frame.roadSections : undefined;
-      const nextClosed = available ? frame.closedRoads : undefined;
-      const rewound = pending.size && frame?.tick < tick;
-      tick = frame?.tick;
-      const upcoming = available && frame.roadsNextPass === true, phaseChanged = nextPass !== upcoming;
-      nextPass = upcoming;
-      if (sameIds(ids, nextIds) && sameIds(closures, nextClosed) && !rewound) {
-        if (phaseChanged) updateStatus();
-        return;
-      }
-      const changed = !sameIds(ids, nextIds);
-      ids = nextIds; closures = nextClosed;
-      closed = new Set(closures);
-      if (rewound || !available) { pending.clear(); errors.clear(); }
-      if (changed) {
-        const allowed = new Set(ids);
-        roads = [...physical.values()].filter(road => allowed.has(road.id));
-        selected = roads.find(road => road === selected) || roads[0];
-        select.replaceChildren(...roads.map(road => new Option(road.label, road.id)));
-        if (selected) select.value = selected.id;
-        for (const id of pending.keys()) if (!allowed.has(id)) pending.delete(id);
-        if (roads.length && !toggle.isConnected) {
-          const plan = toolbar.querySelector("[data-city-plan]");
-          if (plan) plan.after(toggle); else toolbar.append(toggle);
-          pane.append(panel);
-          drawIcons(toggle); drawIcons(panel);
-        }
-        if (!roads.length) {
-          const wasFocused = toggle === document.activeElement || panel.contains(document.activeElement);
-          expand(false, false);
-          toggle.remove(); panel.remove();
-          delete pane.dataset.closedRoads;
-          if (wasFocused) space.focus({ preventScroll: true });
-        }
-      }
-      if (!roads.length) { geometry(); return; }
+      const enabled = Array.isArray(frame?.roadSections) && Array.isArray(frame.closedRoads);
+      const nextIds = enabled ? frame.roadSections : undefined, nextClosed = enabled ? frame.closedRoads : undefined;
+      const rewound = pending.size && frame?.tick < tick, phase = enabled && frame.roadsNextPass === true;
+      const phaseChanged = phase !== nextPass;
+      tick = frame?.tick; nextPass = phase;
+      const newIds = !sameIds(ids, nextIds);
+      if (!newIds && sameIds(closures, nextClosed) && !rewound) { if (phaseChanged) report(); return; }
+      if (rewound || !enabled) { pending.clear(); errors.clear(); }
+      ids = nextIds; closures = nextClosed; closed = new Set(closures);
+      if (newIds) available(ids);
       for (const [id, desired] of pending) if (closed.has(id) === desired) pending.delete(id);
-      let count = 0;
-      for (const opt of select.options) {
-        const blocked = closed.has(opt.value);
-        const label = physical.get(opt.value).label + (blocked ? " · Closed" : " · Open");
-        if (opt.textContent !== label) opt.textContent = label;
-        if (blocked) count++;
+      for (const def of definitions) {
+        const key = def.kind === "road" ? "closedRoads" : "closedWalkways";
+        if (def.allowed.length) pane.dataset[key] = String(def.allowed.filter(s => closed.has(s.id)).length);
+        else delete pane.dataset[key];
       }
-      pane.dataset.closedRoads = String(count);
-      updateStatus();
-      geometry();
+      barriers = roadFurniture(sections, closed);
+      preview = sectionPreview(selected, selected && closed.has(selected.id)); composite = null;
+      report();
+    },
+    hover(scene, camera, base, movedCamera) {
+      if (!active || !cursor || (!pointerDirty && !movedCamera)) return;
+      pointerDirty = false;
+      const r = space.getBoundingClientRect(), x = cursor[0] - r.left, y = cursor[1] - r.top;
+      select(x >= 0 && y >= 0 && x <= r.width && y <= r.height
+        ? roadAt(active.allowed, barriers, scene, camera, x, y, base) : null, false);
+    },
+    tap(scene, camera, x, y, base) {
+      if (!active) return false;
+      const section = camera && roadAt(active.allowed, barriers, scene, camera, x, y, base);
+      select(section); request(section);
+      return true;
     },
     decorate(base) {
-      if (!furniture) return base;
+      if (!barriers && !preview) return base;
       if (composite && lastBase === base && composite.hidden === base?.hidden) return composite;
-      const source = base || { id: "@road-furniture", first: 0, end: 0, layers: [] };
+      const source = base || { first: 0, end: 0, layers: [] };
       lastBase = base;
-      composite = { ...source, ...(!base && { staticBackdrop: furniture }),
-        layers: [...source.layers, { mesh: furniture, alpha: 1 }] };
+      const layers = [...source.layers];
+      if (barriers) layers.push({ mesh: barriers, alpha: 1 });
+      if (preview) layers.push(preview);
+      composite = { ...source, ...(!base && { streetScenery: true, staticBackdrop: barriers }), preview, layers };
       return composite;
     },
-    hit: (scene, camera, x, y, base) => editing && camera ? roadAt(roads, furniture, scene, camera, x, y, base) : null,
-    describe: road => road ? road.label + (closed.has(road.id) ? " · Closed" : " · Open") + (nextPass ? " on the next pass" : "") : "",
-    request,
     dispose() {
-      abort.abort(); resize.disconnect();
+      abort.abort();
+      if (description) space.setAttribute("aria-describedby", description); else space.removeAttribute("aria-describedby");
       for (const layer of inertLayers) layer.inert = false;
-      pane.removeAttribute("data-road-editing");
-      delete pane.dataset.closedRoads;
-      toggle.remove(); panel.remove();
+      for (const key of ["streetTool", "highlightedSection", "closedRoads", "closedWalkways"]) delete pane.dataset[key];
+      palette.remove(); status.remove();
     },
   };
 }

@@ -30,7 +30,8 @@ export function roadShape(road) {
   lo[1] -= .1; hi[1] += 1.15;
   const center = lo.map((v, i) => (v + hi[i]) / 2);
   const extent = lo.map((v, i) => (hi[i] - v) / 2);
-  return { id: road.id, label: road.label, halfWidth: road.halfWidth, lanes: road.lanes ?? 2, spans, length, center, extent };
+  return { id: road.id, label: road.label, kind: road.kind || "road", halfWidth: road.halfWidth,
+    lanes: road.lanes ?? 2, spans, length, center, extent };
 }
 
 // Two feet, a striped rail and two amber reflectors. The top edge keeps the
@@ -74,26 +75,60 @@ function barricade(mesh, road, distance, direction) {
   }
 }
 
-export function roadFurniture(roads, selected, closed) {
-  if (!selected && !closed.size) return null;
+function walkwayMarker(mesh, section, distance) {
+  const s = section.spans.find(span => span.start + span.size >= distance);
+  if (!s) return;
+  const t = (distance - s.start) / s.size, width = section.halfWidth;
+  const depth = Math.min(.17, width * .45, section.length * .1) / s.size;
+  for (let i = 0; i < 5; i++) {
+    const lo = width * (-.9 + .36 * i), hi = lo + width * .36;
+    mesh.face([s.at(t - depth, lo, .026), s.at(t + depth, lo, .026),
+      s.at(t + depth, hi, .026), s.at(t - depth, hi, .026)], i % 2 ? "#fff3d4" : "#e58d45");
+  }
+  const at = s.at(t, width * .77), w = Math.min(.14, width * .34);
+  mesh.box(at[0], at[1], at[2], w, .34, w, "#d9823f");
+  mesh.box(at[0], at[1] + .23, at[2], w * 1.04, .075, w * 1.04, illuminated("#ffe4a6"));
+}
+
+export function roadFurniture(roads, closed) {
+  if (!closed.size) return null;
   const mesh = cityMesh();
   for (const road of roads) {
-    if (road !== selected && !closed.has(road.id)) continue;
-    mesh.tag(road.id);
-    if (road === selected) {
-      const color = closed.has(road.id) ? "#ffbd78" : "#a3dfc5";
-      for (const span of road.spans) for (const side of [-1, 1]) {
-        const edge = side * road.halfWidth * .84, inset = side * road.halfWidth * .12;
-        mesh.face([span.at(0, edge, .046), span.at(1, edge, .046),
-          span.at(1, edge - inset, .046), span.at(0, edge - inset, .046)], color);
-      }
-    }
     if (!closed.has(road.id) || !road.length) continue;
+    mesh.tag(road.id);
     const inset = Math.min(road.length * .22, road.halfWidth + .7);
-    barricade(mesh, road, inset, 1);
-    barricade(mesh, road, road.length - inset, -1);
+    const mark = road.kind === "walkway" ? walkwayMarker : barricade;
+    mark(mesh, road, inset, 1);
+    mark(mesh, road, road.length - inset, -1);
   }
   return mesh.faces.length ? mesh : null;
+}
+
+const previews = new WeakMap();
+// Each bank, bridge or paving curve keeps its own width and elevation. Occluding
+// trees, walls, moving bodies and opposite decks retain their ordinary depth.
+export function sectionPreview(section, closed) {
+  if (!section) return null;
+  if (!previews.has(section)) previews.set(section, new Map());
+  const cache = previews.get(section);
+  if (cache.has(closed)) return cache.get(closed);
+  const mesh = cityMesh(), width = section.halfWidth, edge = width * .86;
+  const ink = illuminated(closed ? "#ffb577" : "#acffde"), wash = closed ? "#d77f49" : "#4ab39b";
+  for (const span of section.spans) {
+    for (const [lo, hi, color] of [[-width, -edge, ink], [-edge, edge, wash], [edge, width, ink]])
+      mesh.face([span.at(0, lo, .05), span.at(1, lo, .05), span.at(1, hi, .05), span.at(0, hi, .05)], color);
+    if (!closed) continue;
+    const spacing = Math.max(1.2, width * 2);
+    const start = Math.ceil(span.start / spacing) * spacing - span.start;
+    for (let d = start; d < span.size - .1; d += spacing) {
+      const a = d / span.size, b = Math.min(1, (d + spacing * .18) / span.size);
+      const c = Math.min(1, b + .13 / span.size), f = Math.min(1, a + .13 / span.size);
+      mesh.face([span.at(a, -edge, .051), span.at(f, -edge, .051), span.at(c, edge, .051), span.at(b, edge, .051)], ink);
+    }
+  }
+  const layer = { mesh, alpha: .73, center: section.center, extent: section.extent };
+  cache.set(closed, layer);
+  return layer;
 }
 
 export function roadAt(roads, furniture, scene, camera, x, y, overlay) {

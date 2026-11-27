@@ -16,6 +16,8 @@ import { cityCamera } from "./city-painter.js";
 const p = canalMetropolis(1), city = metropolisScene(p), ui = initialView(p);
 const physical = city.streetPaths.roads;
 const [north, south, west] = physical;
+const paths = city.streetPaths.walkways.filter(s => s.surface === "sidewalk").slice(0, 2);
+const sections = [north, south, ...paths];
 const panel = document.querySelector(".map-panel");
 panel.innerHTML = editorPane(p, ui, "world", null);
 const canvas = panel.querySelector("#orbit"), space = canvas.parentElement;
@@ -28,7 +30,7 @@ const graph = mountScene(canvas, p, ui, id => inspected.push(id), { focusChanged
 const camera = () => cityCamera(city.bounds, city.height, ui, space.clientWidth, space.clientHeight, ui.cityPlan);
 const events = [];
 panel.addEventListener("noopolis-road-change", e => events.push({ ...e.detail, fromCanvas: e.target === canvas }));
-const admitted = [north.id, south.id];
+const admitted = sections.map(s => s.id);
 function observe(closure, nextPass = false) {
   graph.setLiveFrame({ tick: 12, agents: [], ...(closure && { roadSections: admitted, closedRoads: closure, roadsNextPass: nextPass }) });
 }
@@ -36,9 +38,9 @@ function canvasPoint(p) {
   const at = camera().project(p), box = space.getBoundingClientRect();
   return { x: box.left + at.x, y: box.top + at.y };
 }
-function center(road) {
-  const a = road.points[0], b = road.points.at(-1);
-  return canvasPoint(a.map((n, i) => (n + b[i]) / 2));
+function within(section, t = .5) {
+  const a = section.points[0], b = section.points.at(-1);
+  return a.map((n, i) => n + (b[i] - n) * t + (i === 1 ? .05 : 0));
 }
 async function snapshot() {
   await document.fonts.ready;
@@ -55,10 +57,19 @@ async function snapshot() {
 let image;
 const firstBuilding = [...city.buildings.values()].find(b => b.kind !== "park");
 window.pilot = {
-  admitted, target: south.id, label: south.label, events, observedBuildings: inspected, observe, center: () => center(south),
+  sections: sections.map(({id,label}) => ({id,label})), events, observedBuildings: inspected, observe,
+  at: id => canvasPoint(within(sections.find(s => s.id === id))),
+  camera: () => [ui.orbitPan.x,ui.orbitPan.y,ui.yaw],
   roof: () => canvasPoint([firstBuilding.x, firstBuilding.shell.base + firstBuilding.shell.height, firstBuilding.z]),
-  unavailable: () => center(west), baseline: async () => { image = await snapshot(); },
-  reject: () => canvas.dispatchEvent(new CustomEvent("noopolis-road-error", { detail: { id: south.id, message: "Road update declined." } })),
+  unavailable: () => canvasPoint(within(west)), baseline: async () => { image = await snapshot(); },
+  reject: id => canvas.dispatchEvent(new CustomEvent("noopolis-road-error", { detail: { id, message: "Change declined." } })),
+  async colors(id, fractions = [.17, .5, .83]) {
+    const sample = await snapshot(), ratio = canvas.width / space.clientWidth, section = sections.find(s => s.id === id);
+    return fractions.map(t => {
+      const p = camera().project(within(section,t)), k = (Math.floor(p.y*ratio)*canvas.width + Math.floor(p.x*ratio))*4;
+      return [...sample.pixels.slice(k,k+4)];
+    });
+  },
   async difference() {
     const { pixels: next, view } = await snapshot(), mid = canvas.width / 2;
     if (view.some((n, i) => n !== image.view[i])) throw Error("Road edit moved or resized the camera: " + JSON.stringify([image.view, view]));
@@ -72,7 +83,7 @@ window.pilot = {
   },
 };`;
 
-test("World closes a clicked physical road while paused and reopens it by name", { skip: !driver, timeout: 45000 }, async t => {
+test("direct street tools preview and toggle the physical road or walkway under the pointer", { skip: !driver, timeout: 45000 }, async t => {
   const [{ chromium }, { build }] = await Promise.all([import(driver), import("esbuild")]);
   const script = await build({
     stdin: { contents: harness, resolveDir: fileURLToPath(new URL(".", import.meta.url)) },
@@ -95,101 +106,128 @@ test("World closes a clicked physical road while paused and reopens it by name",
     await page.evaluate(value => { window.useSoftware = value; }, mobile);
     await page.addScriptTag({ content: file(".js") });
     const button = name => page.getByRole("button", { name, exact: true });
-    const roads = button("Roads"), pane = page.locator(".orbit-pane");
-    const controls = page.getByRole("region", { name: "Road controls" });
-    const status = controls.getByRole("status"), select = controls.getByRole("combobox", { name: "Road section" });
-    const ack = ids => page.evaluate(values => window.pilot.observe(values), ids);
+    const pane = page.locator(".orbit-pane"), road = button("Close road"), walk = button("Close walkway");
+    const status = page.getByRole("status", { name: "Street edit status" });
+    const ack = (ids, nextPass = false) => page.evaluate(([a,b]) => window.pilot.observe(a,b), [ids,nextPass]);
     const intents = () => page.evaluate(() => window.pilot.events);
-    const target = await page.evaluate(() => ({ id: window.pilot.target, name: window.pilot.label, admitted: window.pilot.admitted }));
-    const press = async ctl => { if (mobile) await ctl.tap(); else { await ctl.focus(); await ctl.press("Enter"); } };
-
+    const [north,south,pathA,pathB] = await page.evaluate(() => window.pilot.sections);
+    const at = id => page.evaluate(value => window.pilot.at(value), id);
+    const colors = id => page.evaluate(value => window.pilot.colors(value), id);
+    const click = async p => { if (mobile) await page.touchscreen.tap(p.x,p.y); else await page.mouse.click(p.x,p.y); };
+    const activate = async btn => { if (mobile) await btn.tap(); else await btn.click(); };
+    const hover = async s => { const p = await at(s.id); await page.mouse.move(p.x,p.y); await highlight(s.id); };
+    async function highlight(id) {
+      await page.waitForFunction(id => (document.querySelector(".orbit-pane").dataset.highlightedSection || null) === id, id);
+    }
     await ack(null);
-    assert.equal(await roads.count(), 0);
+    assert.equal(await road.count(), 0); assert.equal(await walk.count(), 0);
     await ack([]);
     await button("Street plan").click();
     await page.evaluate(() => window.pilot.baseline());
-    await press(roads);
-    assert.equal(await select.evaluate(el => el === document.activeElement), true);
-    assert.deepEqual(await select.locator("option").evaluateAll(a => a.map(x => x.value)), target.admitted);
-    const box = await controls.boundingBox();
-    assert.ok(box.x >= 0 && box.x + box.width <= page.viewportSize().width);
-    const hit = async p => { if (mobile) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); };
-    await hit(await page.evaluate(() => window.pilot.unavailable()));
+    await activate(road);
+    assert.equal(await road.getAttribute("aria-pressed"), "true");
+    assert.equal(await pane.getAttribute("data-street-tool"), "road");
+    assert.equal(await page.getByRole("combobox", { name: "Road section" }).count(), 0);
+    await click(await page.evaluate(() => window.pilot.unavailable()));
+    await click(await at(pathA.id));
     assert.deepEqual(await intents(), []);
-    const pt = await page.evaluate(() => window.pilot.center());
-    await hit(pt);
-    assert.equal(await select.inputValue(), target.id);
-    assert.equal(await status.getAttribute("data-state"), "pending");
-    assert.equal(await button("Close road").isDisabled(), true);
-    await hit(pt);
-    assert.deepEqual(await intents(), [{ id: target.id, closed: true, fromCanvas: true }]);
-    assert.equal(await pane.getAttribute("data-closed-roads"), "0");
-    await ack([target.id]);
-    assert.equal(await status.textContent(), target.name + " is closed.");
-    await page.evaluate(id => window.pilot.observe([id], true), target.id);
-    assert.equal(await status.textContent(), target.name + " will be closed on the next pass.");
-    await ack([target.id]);
-    assert.equal(await status.textContent(), target.name + " is closed.");
-    assert.equal(await pane.getAttribute("data-live-tick"), "12");
-    assert.equal(await pane.getAttribute("data-closed-roads"), "1");
-    if (mobile) await button("Close road controls").tap(); else await page.keyboard.press("Escape");
-    assert.equal(await controls.isVisible(), false);
-    assert.equal(await roads.evaluate(el => el === document.activeElement), true);
-    const differences = await page.evaluate(() => window.pilot.difference());
-    assert.ok(differences.every(v => v >= 8), JSON.stringify(differences));
-    t.diagnostic("Changed canvas pixels at the two ends of the closed block: " + differences.join(", "));
-    await ack(null);
-    assert.equal(await roads.count(), 0);
-    assert.deepEqual(await page.evaluate(() => window.pilot.difference()), [0, 0]);
-    await ack([target.id]);
-    await hit(pt);
-    assert.equal((await intents()).length, 1);
-
-    await press(roads);
-    await select.selectOption(target.admitted[0]);
-    await select.selectOption(target.id);
-    await press(button("Reopen road"));
-    assert.equal(await status.getAttribute("data-state"), "pending");
-    await page.evaluate(() => window.pilot.reject());
-    assert.equal(await status.textContent(), "Road update declined.");
-    await press(button("Reopen road"));
-    if (!mobile) {
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      assert.ok(await controls.evaluate(el => el.contains(document.activeElement)), "A pending action must keep Escape inside the road panel");
-      const count = (await intents()).length;
-      await page.keyboard.press("Enter");
-      assert.equal((await intents()).length, count, "A held or repeated Enter must not send another request");
+    {
+      const a = await colors(north.id), b = await colors(south.id);
+      await hover(north);
+      assert.ok((await colors(north.id)).every((v,i) => v.some((n,j) => n !== a[i][j])), "Preview spans the entire first road");
+      await hover(south);
+      assert.deepEqual(await colors(north.id), a);
+      assert.ok((await colors(south.id)).every((v,i) => v.some((n,j) => n !== b[i][j])), "Preview follows the next road");
+      await road.hover(); await highlight(null);
+      assert.deepEqual(await page.evaluate(() => window.pilot.difference()), [0,0]);
     }
-    await ack([]);
-    assert.equal(await status.textContent(), target.name + " is open.");
+    const p = await at(south.id);
+    await click(p);
+    assert.equal(await status.getAttribute("data-state"), "pending");
+    await click(p);
+    assert.deepEqual(await intents(), [{ id: south.id, closed:true, fromCanvas:true }]);
+    const beforeClosed = await colors(south.id);
+    await ack([south.id], true);
+    assert.ok((await status.textContent()).includes("closed on the next pass"));
+    await ack([south.id]);
+    assert.ok((await status.textContent()).includes("is closed."));
+    assert.notDeepEqual(await colors(south.id), beforeClosed);
+    assert.equal(await pane.getAttribute("data-closed-roads"), "1");
+    assert.equal(await pane.getAttribute("data-closed-walkways"), "0");
     assert.equal(await pane.getAttribute("data-live-tick"), "12");
-    if (mobile) await button("Close road controls").tap(); else await page.keyboard.press("Escape");
-    assert.equal(await controls.isVisible(), false);
-    assert.equal(await roads.evaluate(el => el === document.activeElement), true);
-    assert.deepEqual(await page.evaluate(() => window.pilot.difference()), [0, 0]);
+    await activate(road);
+    assert.equal(await pane.getAttribute("data-street-tool"), null);
+    const barricades = await page.evaluate(() => window.pilot.difference());
+    assert.ok(barricades.every(n => n >= 8), JSON.stringify(barricades));
+    await click(p); assert.equal((await intents()).length, 1);
+
+    await activate(walk);
+    await click(p); assert.equal((await intents()).length, 1);
+    {
+      const before = await colors(pathA.id), shelter = id => page.evaluate(id => window.pilot.colors(id,[.22]), id);
+      const hidden = await shelter(pathA.id);
+      await hover(pathA);
+      assert.ok((await colors(pathA.id)).every((v,i) => v.some((n,j) => n !== before[i][j])), "Preview spans the entire sidewalk");
+      assert.deepEqual(await shelter(pathA.id), hidden, "The street furniture in front of the path stays visible");
+      await hover(pathB); assert.deepEqual(await colors(pathA.id), before);
+      await walk.hover(); await highlight(null);
+    }
+    await click(await at(pathB.id)); await ack([south.id, pathB.id]);
+    assert.equal(await pane.getAttribute("data-closed-walkways"), "1");
+    assert.equal(await pane.getAttribute("data-closed-roads"), "1");
+    assert.equal((await intents()).at(-1).id, pathB.id);
     if (!mobile) {
-      await button("Street plan").click();
-      await press(roads);
-      const point = await page.evaluate(() => window.pilot.center());
-      await page.mouse.move(point.x, point.y);
-      await pane.locator(".city-tip").filter({ hasText: target.name }).waitFor();
-      await page.mouse.down(); await page.mouse.move(point.x + 9, point.y + 7); await page.mouse.up();
-      assert.equal((await intents()).length, 3, "Panning must never close a road");
-      await hit(await page.evaluate(() => window.pilot.center()));
+      await page.keyboard.press("ArrowLeft"); await highlight(pathA.id);
+      await page.keyboard.press("ArrowRight"); await highlight(pathB.id);
+      const count = (await intents()).length;
+      await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      assert.equal((await intents()).length, count + 1);
       assert.equal(await status.getAttribute("data-state"), "pending");
-      await ack([target.id]);
-      assert.deepEqual((await intents()).at(-1), { id: target.id, closed: true, fromCanvas: true });
+      await page.evaluate(id => window.pilot.reject(id), pathB.id);
+      assert.equal(await status.getAttribute("data-state"), "error");
+      await page.keyboard.press("Enter");
+    } else await click(await at(pathB.id));
+    await ack([south.id]);
+    assert.equal(await pane.getAttribute("data-closed-walkways"), "0");
+    if (!mobile) {
+      await page.keyboard.press("Escape");
+      assert.ok(await walk.evaluate(el => el === document.activeElement));
+    }
+    await activate(road);
+    await click(await at(south.id)); await ack([]);
+    assert.equal(await pane.getAttribute("data-live-tick"), "12");
+    await activate(road);
+    assert.deepEqual(await page.evaluate(() => window.pilot.difference()), [0,0]);
+    if (!mobile) {
+      await button("Street plan").click(); await activate(road); await hover(south);
+      const position = await at(south.id), count = (await intents()).length;
+      const first = await page.evaluate(() => window.pilot.camera());
+      await page.mouse.down(); await page.mouse.move(position.x + 22,position.y + 16,{steps:4});
+      await page.waitForFunction(first => window.pilot.camera().some((n,i) => n !== first[i]), first);
+      await highlight(south.id);
+      await page.mouse.move(1, 1, { steps: 3 }); await highlight(null);
+      await page.mouse.move(position.x + 22, position.y + 16, { steps: 3 }); await highlight(south.id);
+      await page.mouse.up();
+      assert.equal((await intents()).length, count, "Dragging on a highlighted section only moves the camera");
+      const origin = await at(south.id), yaw = await page.evaluate(() => window.pilot.camera()[2]);
+      await page.mouse.move(origin.x, origin.y); await page.keyboard.down("Meta"); await page.mouse.down();
+      await page.mouse.move(origin.x + 18, origin.y + 7, { steps: 4 });
+      await page.waitForFunction(old => window.pilot.camera()[2] !== old, yaw);
+      await page.mouse.up(); await page.keyboard.up("Meta");
+      assert.equal((await intents()).length, count, "Orbiting never edits the road beneath the drag");
+      await hover(south);
+      await click(await at(south.id)); await ack([south.id]);
       if (process.env.NOOPOLIS_LIVE_ARTIFACTS) {
-        await mkdir(process.env.NOOPOLIS_LIVE_ARTIFACTS, { recursive: true });
+        await mkdir(process.env.NOOPOLIS_LIVE_ARTIFACTS, { recursive:true });
         await page.screenshot({ path: process.env.NOOPOLIS_LIVE_ARTIFACTS + "/road-closure.png" });
       }
-      await page.keyboard.press("Escape");
-      await button("Street plan").click();
-      await hit(await page.evaluate(() => window.pilot.roof()));
-      assert.ok(await page.evaluate(() => window.pilot.observedBuildings.length), "Buildings must open normally with Roads closed");
+      await page.keyboard.press("Escape"); await button("Street plan").click();
+      await click(await page.evaluate(() => window.pilot.roof()));
+      assert.ok(await page.evaluate(() => window.pilot.observedBuildings.length));
     }
     await ack(null);
-    assert.equal(await roads.count(), 0);
+    assert.equal(await road.count(), 0); assert.equal(await walk.count(), 0);
     assert.deepEqual(errors, []);
   });
 });
