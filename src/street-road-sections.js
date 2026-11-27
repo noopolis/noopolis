@@ -49,10 +49,14 @@ export function gridRoadSections(center, widthAt, bridgeAt) {
       const id = kind.toLowerCase() + "/" + line + "/" + block;
       for (const edge of section.edges) edge.section = id;
       const label = (bridge ? bridge + " · " : "") + kind + " " + line + " · block " + block;
-      roads.push({ id, label, points: section.points, halfWidth: section.halfWidth });
+      roads.push({ id, label, kind: "road", points: section.points, halfWidth: section.halfWidth });
     }
   }
   return roads;
+}
+
+export function scopedSection(id, scope) {
+  return id.startsWith("walk/") ? "walk/" + scope + "/" + id.slice(5) : scope + "/" + id;
 }
 
 export function placeRoad(section, scope, transform, name) {
@@ -61,7 +65,7 @@ export function placeRoad(section, scope, transform, name) {
   const side = span ? [-dz / span, dx / span] : [1, 0];
   const margin = transform([p[0] + side[0] * section.halfWidth, p[1], p[2] + side[1] * section.halfWidth]);
   return {
-    ...section, id: scope + "/" + section.id, label: (name || scope) + " · " + section.label,
+    ...section, id: scopedSection(section.id, scope), label: (name || scope) + " · " + section.label,
     points, halfWidth: length(points[0], margin)
   };
 }

@@ -2,6 +2,7 @@ import { addLine, axisNetwork, shifted, StreetGraph, trafficLanes } from "./stre
 import { connectStreetGate, streetNetwork } from "./street-network.js";
 import { prepareStreetParking } from "./street-parking.js";
 import { gridRoadSections } from "./street-road-sections.js";
+import { prepareWalkways } from "./street-walkways.js";
 
 const unique = (values) => [...new Set(values)].sort((a, b) => a - b);
 const within = (n, lo, hi) => n >= lo - 0.00001 && n <= hi + 0.00001;
@@ -247,6 +248,7 @@ export function buildStreetPaths(city, metro, roman = false) {
       river.link(point(channel, marks[i - 1], 0.14), point(channel, marks[i], 0.14), "water");
   }
   const network = streetNetwork({ walk, road, roads: sections, track, river, ports, stops, gate, gateLanes, roman, roadHeight });
+  prepareWalkways(network, (metro ? city.buildings : city.places).values());
   if (!ports.has(city.id)) connectStreetGate(network, city.id, gate, gateLanes);
   prepareStreetParking(network, {
     scale: metro ? 1 : .7, area: city.id, bounds: city.bounds,
