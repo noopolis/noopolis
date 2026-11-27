@@ -8,6 +8,26 @@ const unique = (values) => [...new Set(values)].sort((a, b) => a - b);
 const within = (n, lo, hi) => n >= lo - 0.00001 && n <= hi + 0.00001;
 const point = (x, z, y = 0.32) => [x, y, z];
 
+function installedTrack(city, xs, width, legacyZ, managedZ) {
+  const platforms = xs.flatMap(x => [x - width * .26, x + width * .26]);
+  let embedded = false;
+  for (const line of Object.values(city.authoredServices || {})) {
+    if (!["train", "tram", "rail"].includes(line.mode)) continue;
+    for (const stop of line.stops || []) {
+      const pose = stop.path?.[0];
+      if (!pose) continue;
+      if (platforms.some(x => Math.abs(pose[1] - x) < .001)) {
+        if (Math.abs(pose[3] - legacyZ) < .001) return false;
+        if (Math.abs(pose[3] - managedZ) < .001) return true;
+      }
+      // A composed town receives its translation after local streets are
+      // built. A marked, town-qualified terminal identifies its native track.
+      if (line.terminal && stop.id.startsWith(city.id + "/rail/")) embedded = true;
+    }
+  }
+  return embedded || !!city.publicTransport?.rail;
+}
+
 export function buildStreetPaths(city, metro, roman = false) {
   const tiles = metro
     ? city.blocks
@@ -41,7 +61,12 @@ export function buildStreetPaths(city, metro, roman = false) {
   };
   const roadX = unique(xs.flatMap((x) => [sideRoad(x, -1), sideRoad(x, 1)]));
   const roadZ = unique(zs.flatMap((z) => [northRoad(z), southRoad(z)]));
-  const railZ = southRoad(zs[0]) + (metro ? 1.1 : 0.72);
+  // The selected rail package has its own right of way beside the roadway.
+  // Older saved layouts keep their original decorative track and walking nodes.
+  const legacyZ = southRoad(zs[0]) + (metro ? 1.1 : .72);
+  const managedZ = southRoad(zs[0]) - (metro ? 2.15 : 1.46);
+  const managedRail = installedTrack(city, xs, w, legacyZ, managedZ);
+  const railZ = managedRail ? managedZ : legacyZ;
   const railStations = [],
     ports = new Map(),
     stops = { bus: [], rail: [], boat: [] };
@@ -162,7 +187,7 @@ export function buildStreetPaths(city, metro, roman = false) {
       for (const delta of [-0.26, 0.26]) {
         const xx = x + w * delta,
           footZ = far;
-        const platform = point(xx, railZ + (metro ? 0.63 : 0.46), roadHeight(xx, railZ) + 0.09);
+        const platform = point(xx, railZ + (managedRail ? -1 : 1) * (metro ? 0.63 : 0.46), roadHeight(xx, railZ) + 0.09);
         direct(point(xx, footZ), platform, "crossing");
         const ride = railPoint(xx);
         direct(platform, ride, "boarding");

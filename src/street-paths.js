@@ -1,5 +1,6 @@
 import { sampledPath } from "./street-paths-graph.js";
 import { prepareStreetParking } from "./street-parking.js";
+import { railCircuitNetwork } from "./street-paths-rail.js";
 import { busCircuitNetwork } from "./street-paths-bus.js";
 import { prepareWalkways } from "./street-walkways.js";
 
@@ -183,8 +184,13 @@ export function createStreetRouter(city) {
   };
   route.parking = parking;
   route.parkingSpaces = parkingSpaces;
-  let bus;
+  let bus, rail;
   const schedule = () => bus ??= busCircuitNetwork(city, from, physicalSite);
+  const railSchedule = () => rail ??= railCircuitNetwork(city, from, physicalSite);
+  const transit = mode => mode === "bus" ? schedule() : ["rail", "train", "tram"].includes(mode) ? railSchedule() : null;
+  Object.defineProperty(route, "railLines", { get: () => railSchedule().lines });
+  route.transitJourney = (mode, start, end, requested) => transit(mode)?.journey(start, end, requested) ?? null;
+  route.transitQueue = (mode, stop, index) => transit(mode)?.queueAt(stop, index);
   Object.defineProperty(route, "busLines", { get: () => schedule().lines });
   route.busJourney = (start, end, requested) => schedule().journey(start, end, requested);
   route.busQueue = (stop, index) => schedule().queueAt(stop, index);
