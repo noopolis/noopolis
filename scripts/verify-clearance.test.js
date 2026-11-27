@@ -12,3 +12,14 @@ test("the portable verifier catches a crossing between clear observations and a 
   const bridge = { ...north, at: [0, 2, 4, Math.PI / 2], trail: north.trail.map(([x, , z, yaw]) => [x, 2, z, yaw]) };
   assert.doesNotThrow(() => verifyClearance(frame(east, bridge), sizes));
 });
+
+test("the download verifies the passenger list while an empty bus keeps its identity", () => {
+  const sizes = { bus: [4, 1, 2] };
+  const vehicle = { id: "bus", at: [1, 0, 2, 0], service: "loop", passengers: [] };
+  const rider = { agent: "Ada", service: "loop", stage: "riding", body: "bus" };
+  const sample = (passengers, transit) => ({ tick: 2, bodies: [{ ...vehicle, passengers }], transit });
+  assert.doesNotThrow(() => verifyClearance(sample([], [{ ...rider, stage: "waiting", body: undefined }]), sizes));
+  assert.doesNotThrow(() => verifyClearance(sample(["Ada"], [rider]), sizes));
+  assert.throws(() => verifyClearance(sample(["Ada", "Ada"], [rider]), sizes), /inconsistent seat/);
+  assert.throws(() => verifyClearance(sample([], [rider]), sizes), /missing from the vehicle/);
+});
