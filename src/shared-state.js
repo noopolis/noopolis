@@ -1,4 +1,5 @@
 import { readWorkspace, STORAGE } from "./model.js";
+import { mergeRoadChanges } from "./street-road-changes.js";
 
 // Apply just this tab's edits to the most recently saved workspace.
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -7,6 +8,12 @@ const identified = (v) => Array.isArray(v) && v.every((n) => record(n) && typeof
 function mergeValue(base, edited, latest, field) {
   if (equal(base, edited)) return latest;
   if (equal(base, latest) || equal(edited, latest)) return edited;
+  if (field === "liveSession" && base === undefined && record(edited) && record(latest)) base = {};
+  if (field === "roadChanges" && [base ?? [], edited, latest].every(Array.isArray)) {
+    const byBoundary = changes => Object.fromEntries(changes.map(c => [JSON.stringify([c.tick, c.section]), c]));
+    const merged = mergeValue(byBoundary(base ?? []), byBoundary(edited), byBoundary(latest));
+    return mergeRoadChanges([], Object.values(merged));
+  }
   if ([base, edited, latest].every(identified)) {
     const oldById = new Map(base.map((n) => [n.id, n]));
     const newById = new Map(edited.map((n) => [n.id, n]));

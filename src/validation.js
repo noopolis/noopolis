@@ -2,6 +2,7 @@ import { CANVAS_LIMIT, COLORS, BUILDING_USES, GROUP_TYPES, children, entities, v
 import { connection } from "./access.js";
 import { architectureKits } from "./architecture-kits.js";
 import { normalizeForecast } from "./weather-package.js";
+import { validRoadChange } from "./street-road-changes.js";
 
 function validNewsReplay(replay) {
   const record = (v) => v && typeof v === "object" && !Array.isArray(v);
@@ -65,6 +66,7 @@ export function validateSociety(s) {
         (session.weather !== undefined && typeof session.weather !== "boolean") ||
         (session.daylight !== undefined && typeof session.daylight !== "boolean") ||
         (session.canalRoutines !== undefined && typeof session.canalRoutines !== "boolean") ||
+        (session.roadChanges !== undefined && (!Array.isArray(session.roadChanges) || !session.roadChanges.every(validRoadChange))) ||
         (session.chance !== undefined && (!Number.isFinite(session.chance) || session.chance < 0 || session.chance > 100)) ||
         (session.ticks !== undefined && (!Number.isSafeInteger(session.ticks) || session.ticks < 1 || session.ticks > 100000)) ||
         (session.startMinute !== undefined && (!Number.isFinite(session.startMinute) || session.startMinute < 0 || session.startMinute >= 1440)) ||
