@@ -10,10 +10,11 @@ import { canalMetropolis } from "./canal-ward.js";
 import { emptyWorkspace, STORAGE } from "./model.js";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-test("the offline editor keeps its empty bus on the street across dusk, pause and restart", { skip: !driver, timeout: 30000 }, async t => {
+test("the offline editor keeps an older city's empty bus on the street across dusk, pause and restart", { skip: !driver, timeout: 30000 }, async t => {
   const { chromium } = await import(driver);
   const project = canalMetropolis(1);
   project.liveSession = { ...project.liveSession, startMinute: 1125, ticks: 22 };
+  delete project.liveSession.publicTransport;
   project.liveWeather = { mode: "scripted", pattern: ["sun", "rain"], interval: 3 };
   for (const person of project.people) person.trips = [{ id: "evening-bus", from: "home-alder", to: "lockside-works",
     departure: "18:50", minutes: 15, mode: "Bus", channels: [] }];
