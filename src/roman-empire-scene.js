@@ -3,6 +3,7 @@ import { cityMesh } from "./city-mesh.js";
 import { romanCoast, romanGround, romanRoads, romanSettlement, romanTerrain } from "./roman-empire-landscape.js";
 import { isHousehold, sceneSubtree } from "./scene-kind.js";
 import { appendMesh, metropolisScene, neighborhoodScene, placeCity } from "./street-models.js";
+import { furnishTransit } from "./street-transit-world.js";
 
 function isBuilding(group) {
   return isHousehold(group) || group.mapSymbol === "office" || group.mapSymbol === "school" ||
@@ -20,10 +21,10 @@ function settlementModel(project, group) {
     if (!isHousehold(group) && !root.sceneRenderer && branch.teams.some(t => t.parentId === group.id))
       root.sceneRenderer = "building";
   }
-  return village ? neighborhoodScene(branch) : metropolisScene(branch);
+  return village ? neighborhoodScene(branch,false) : metropolisScene(branch,false);
 }
 
-export function romanEmpireScene(project) {
+export function romanEmpireScene(project, furniture = true) {
   const children = new Map();
   for (const group of project.teams) {
     const parent = group.parentId || project.id;
@@ -101,5 +102,5 @@ export function romanEmpireScene(project) {
   joinRegionalPaths(world.streetPaths, highways, ([x, z]) => [x * scale, (romanGround + .045) * scale, z * scale],
     id => regions.get(id)?.name || project.teams.find(group => group.id === id)?.name || id);
   for (const b of world.buildings.values()) world.height = Math.max(world.height, b.anchor[1]);
-  return world;
+  return furniture ? furnishTransit(world,project) : world;
 }

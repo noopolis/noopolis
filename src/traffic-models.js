@@ -5,7 +5,7 @@ import { robotEnamel, robotHardware } from "./robot-design.js";
 const glass = "#385b64", tyres = "#34413f", chrome = "#b9cbc0", cream = "#f3e4be";
 const carColors = ["#e5805e", "#79a899", "#d2a45b", "#80a6b4", "#bc7c80", "#72988b", "#d6b884", "#8694ad", "#9db8ad"];
 const names = { walk: "walk", drive: "drive", car: "drive", bicycle: "cycle", cycle: "cycle",
-  bus: "bus", rail: "rail", train: "rail", tram: "rail", horse: "horse", mount: "horse", cart: "cart", boat: "boat" };
+  bus: "bus", rail: "rail", train: "train", tram: "tram", horse: "horse", mount: "horse", cart: "cart", boat: "boat" };
 const templates = new Map();
 const tintMaterial = "#ff00ff", inks = new Map();
 
@@ -68,9 +68,8 @@ function car(m, { body }) {
   }
 }
 
-function transit(m, { mode }) {
-  const tram = mode === "rail", length = tram ? 5.25 : 4.18, width = tram ? 1.19 : 1.12;
-  const half = length / 2, body = tram ? "#c16b52" : "#518f91";
+function bus(m) {
+  const length = 4.18, width = 1.12, half = length / 2, body = "#518f91";
   m.box(0, .13, 0, length - .16, .3, width - .12, tyres);
   m.box(0, .28, 0, length, .44, width, body);
   m.box(0, .69, 0, length - .07, .53, width - .035, glass);
@@ -78,16 +77,46 @@ function transit(m, { mode }) {
   for (const side of [-1, 1]) {
     const z = side * width / 2;
     m.box(0, .58, z, length, .09, .025, cream);
-    for (let x = -half + .14; x < half - .1; x += tram ? .73 : .68)
+    for (let x = -half + .14; x < half - .1; x += .68)
       m.box(x, .67, z, .065, .52, .033, cream);
     for (const axle of [-1, 1]) wheel(m, axle * half * .65, .216, side * (width / 2 - .055), .214, .13);
     m.box(half + .023, .43, side * .38, .045, .085, .18, illuminated("#fff0b0"));
   }
   m.box(half + .002, 1.02, 0, .042, .12, width * .58, illuminated("#eabe73"));
-  if (tram) {
-    profile(m, [[-.46, 1.31], [-.12, 1.6], [.26, 1.57], [-.12, 1.49]], .065, "#475a55");
-    m.box(-.08, 1.58, 0, .3, .047, .72, chrome);
-  } else m.box(-.59, 1.31, 0, .9, .1, .75, "#adc2b8");
+  m.box(-.59, 1.31, 0, .9, .1, .75, "#adc2b8");
+}
+
+function railcar(m, { mode }) {
+  const train = mode === "train", half = train ? 2.96 : 2.02, width = train ? 1 : .92;
+  const roof = train ? 1.43 : 1.13, cab = train ? .62 : .23;
+  const body = train ? "#d8dbd0" : "#d88a53", band = train ? "#507898" : "#933f3d";
+  // A regional driving cab tapers towards the headlamps. The streetcar has
+  // blunt ends, an articulated centre and an exposed diamond pantograph.
+  profile(m, [[-half,.32], [-half,.59], [-half+cab,roof], [half-cab,roof],
+    [half,.59], [half,.32]], width, body, [body,glass,body,glass,body,band]);
+  for (const side of [-1, 1]) {
+    const z = side * (width / 2 + .008);
+    m.box(0, .4, z, 2 * half - .05, .135, .018, band);
+    m.box(0, .64, z, 2 * (half - cab) + .06, roof - .79, .016, glass);
+    for (let x = -half + cab + .14; x < half - cab; x += train ? .68 : .57)
+      m.box(x, .63, z + side * .012, .055, roof - .76, .021, body);
+    for (const end of [-1, 1]) {
+      m.box(end * (half - cab - .34), .32, z + side * .02, .30, .88, .023, band);
+      m.box(end * (half - cab - .34), .68, z + side * .034, .19, .39, .018, glass);
+      m.box(end * (half - .035), .42, side * .34, .038, .09, .15, illuminated("#fff0b0"));
+      for (const axle of [-.15, .15]) wheel(m, end * (half - cab - .32) + axle, .173, side * .342, .17, .093);
+    }
+  }
+  m.box(0,.16,0,2 * half - .67,.21,width - .16,tyres);
+  if (train) {
+    m.box(0,roof,0,2 * (half - cab) - .22,.075,width * .77,"#8599a2");
+    for (const x of [-1.16, 1.16]) m.box(x,roof+.07,0,.61,.036,.56,"#9aacae");
+  } else {
+    m.box(0,.35,0,.17,.81,width + .055,"#635d58");
+    const elbow = [[-.25,roof+.02],[.02,roof+.205],[.26,roof+.105],[.015,roof+.16]];
+    profile(m, elbow, .056, "#425752");
+    m.box(.02,roof+.20,0,.14,.035,.53,chrome);
+  }
 }
 
 function robot(m, { hardware: h, enamel }, x = 0, y = 0, seated = false) {
@@ -162,7 +191,7 @@ function boat(m, { roman }) {
   }
 }
 
-const build = { drive: car, bus: transit, rail: transit, cycle, walk: robot, cart, boat,
+const build = { drive: car, bus, rail: railcar, train: railcar, tram: railcar, cycle, walk: robot, cart, boat,
   horse(m, style) { horse(m, 0); robot(m, style, -.10, .93, true); } };
 
 function template(mode, hardware, architecture, parked) {
@@ -212,7 +241,8 @@ export function trafficInstances(poses, architecture = "modern") {
     instances.push({ id, mode, at: pose.at, heading, scale, turn,
       ...(pose.navigation && { navigation: pose.navigation }),
       ...(pose.service && { service: pose.service, vehicleId: pose.vehicleId, passengers: pose.passengers || [],
-        stop: pose.stop, nextStop: pose.nextStop, lap: pose.lap, waiting: pose.waiting }),
+        stop: pose.stop, nextStop: pose.nextStop, lap: pose.lap, waiting: pose.waiting,
+        layoverUntil: pose.layoverUntil, stopName: pose.stopName, nextStopName: pose.nextStopName }),
       ...(pose.driver && { driver: pose.driver, vehicleId: pose.vehicleId, parked: pose.parked,
         parkingPlace: pose.parkingPlace, waiting: pose.waiting, from: pose.from, to: pose.to }),
       step: mode === "walk" && Number.isFinite(pose.stride) ? Math.sin(pose.stride * 7 / scale) : 0,

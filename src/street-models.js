@@ -4,17 +4,25 @@ import { streetMesh } from "./city-blocks.js";
 import { cityLayout } from "./city-layout.js";
 import { metropolisLayout } from "./metropolis-layout.js";
 import { metropolisMesh } from "./metropolis-streets.js";
+import { furnishTransit } from "./street-transit-world.js";
+import { authoredPublicServices } from "./public-transport.js";
 
-export function metropolisScene(project) {
+export function metropolisScene(project, furniture = true) {
   const architecture = sceneArchitecture(project);
   const layout = metropolisLayout(project, architecture);
+  layout.publicTransport = project.liveSession?.publicTransport;
+  layout.authoredServices = authoredPublicServices(project);
   const mesh = metropolisMesh(layout, architecture === "roman");
   const height = [...mesh.owners.values()].reduce((h, owner) => Math.max(h, owner.max[1]), 2.8);
-  return { ...layout, mesh, height, residentScale: 1 };
+  const city = { ...layout, mesh, height, residentScale: 1 };
+  return furniture ? furnishTransit(city,project) : city;
 }
 
-export function neighborhoodScene(project) {
-  const layout = cityLayout(project), mesh = streetMesh(layout);
+export function neighborhoodScene(project, furniture = true) {
+  const layout = cityLayout(project);
+  layout.publicTransport = project.liveSession?.publicTransport;
+  layout.authoredServices = authoredPublicServices(project);
+  const mesh = streetMesh(layout);
   const buildings = layout.places, places = new Map(), memberships = new Map();
   for (const building of buildings.values()) {
     const site = { ...building, building, floor: 0 };
@@ -25,7 +33,8 @@ export function neighborhoodScene(project) {
       memberships.get(p.id).push(site);
     }
   }
-  return { ...layout, blocks: [], height: 5.1, residentScale: .7, mesh, buildings, places, memberships };
+  const city = { ...layout, blocks: [], height: 5.1, residentScale: .7, mesh, buildings, places, memberships };
+  return furniture ? furnishTransit(city,project) : city;
 }
 
 export function appendMesh(world, mesh, transform, groundOwner) {

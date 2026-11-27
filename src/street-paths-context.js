@@ -15,7 +15,7 @@ export function streetContext(project) {
     const build = cities[sceneKind(project)];
     map = null;
     if (build) {
-      const city = build(project);
+      const city = build(project, false);
       map = { city, router: createStreetRouter(city),
         locate: streetLocator(city, project, streetNavigation(city, project).resolve) };
     }

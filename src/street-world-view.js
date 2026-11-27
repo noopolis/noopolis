@@ -11,6 +11,7 @@ import { sceneKind } from "./scene-kind.js";
 import { cityDescription } from "./city-scope.js";
 import { cityTour } from "./city-tour.js";
 import { streetNavigation, streetWorldLabels } from "./street-world-navigation.js";
+import { frameStation } from "./street-station-view.js";
 import { roomLocator } from "./street-rooms.js";
 import { streetPlaybackView } from "./street-playback-view.js";
 import { streetTooltip } from "./street-tooltip.js";
@@ -57,12 +58,14 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
   let camera, worldFit, overlay, target, site, district, room, tour, tourEvents, reframing = false;
   const tip = streetTooltip(space, signal, project, live.vehicleAt, (x, y) => {
     if (live.editingStreet) return "";
-    const b = !target && camera && buildings.get(placeAt(mesh, camera, x, y, overlay));
+    const id = !target && camera && placeAt(mesh,camera,x,y,overlay), stop = city.transit?.stations.get(id);
+    if (stop) return stop.name;
+    const b = buildings.get(id);
     return b ? b.name + " · " + (b.unitSites.length > 1 ? count(b.unitSites.length, "household") : count(b.members.length, "agent")) : "";
   });
   live.onPaint(tip.refresh);
   signal.addEventListener("abort", () => tourEvents?.abort(), { once: true });
-  let scopeBounds = city.bounds, scopeHeight = city.height, destinations = [];
+  let scopeBounds = city.bounds, scopeHeight = city.height, destinations = [], station;
   const localPoint = event => {
     const rect = space.getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
@@ -84,6 +87,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
   }
 
   function setScope(id, building) {
+    station = null;
     ({ site, district, room } = resolve(id, ui.buildingRoom));
     target = building || site?.building;
     showRooms(target, room);
@@ -142,7 +146,6 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     const member = unit.members.some(person => person.id === ui.selected);
     inspect(member ? ui.selected : unit.id, false, !!ui.inspectorOpen, true);
   }
-
   function floorIndex(building = target) {
     return building && ui.cityFloorPlace === building.id
       ? Math.max(0, Math.min(ui.cityFloor || 0, building.plan.floors.length - 1))
@@ -187,6 +190,11 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     if (!near || distance(near) > Math.hypot(w, h) * .55)
       near = [...buildings.values()].reduce((best, b) => !best || distance(b) < distance(best) ? b : best, null);
     if (near && distance(near) > Math.hypot(w, h) * .64) near = null;
+    if (station) {
+      const p = camera.project(station.walk);
+      if (flight.active || (Math.abs(p.x-w/2) < w*.4 && Math.abs(p.y-h/2) < h*.4)) near = null;
+      else { station = null; if (locator) locator.value = ""; }
+    }
     const street = near && districtViews.get(near.district);
     const streetScale = street ? cityCamera(street.bounds, street.height || city.height, ui, w, h, ui.cityPlan).fit : 0;
     const leaving = flight.active && near === previous && near !== pointed && overlay?.amount;
@@ -205,6 +213,12 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
 
   function go(id, personId, building, notify = true) {
     tour?.stop();
+    const stop = city.transit?.stations.get(id);
+    if (stop && camera) {
+      flight.cancel(); tip.hide(); setScope(project.id);
+      station = stop; if (locator) locator.value = id;
+      frameStation(stop,city,space,ui,camera,flight,draw); return true;
+    }
     const { site: destination, district: area, room: nextRoom } = resolve(id, ui.buildingRoom);
     if (!camera || (!building && !destination && !area && id !== project.id)) return false;
     const next = building || destination?.building;
@@ -275,6 +289,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
   }
   function fit() {
     tour?.stop();
+    if (station) setScope(project.id);
     if (target || district) go(project.id);
     else {
       flight.cancel();
@@ -290,6 +305,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     const hit = delta > 0 && (id || placeAt(mesh, camera, at.x, at.y, overlay));
     const building = buildings.get(hit) || places.get(hit)?.building;
     if (delta > 0 && building && (ui.cityTarget !== building.id || !ui.cityAnchor)) {
+      if (station) setScope(project.id);
       ui.cityTarget = building.id;
       pivotOn(camera, ui, [building.x, building.shell.base + .4, building.z]);
     }
@@ -307,6 +323,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     const nav = event.target.closest("[data-city-go]");
     if (nav) return go(nav.dataset.cityGo, nav.dataset.cityPerson);
     if (event.target.closest("[data-city-plan]")) {
+      if (station) setScope(project.id);
       flight.cancel();
       ui.cityPlan = !ui.cityPlan;
       tools.hidden = ui.cityPlan;
@@ -320,7 +337,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     const { x, y } = localPoint(event);
     if (live.roadTap(x, y)) return;
     const vehicle = live.vehicleAt(x, y);
-    if (vehicle) return inspectDriver(vehicle.driver);
+    if (vehicle) return vehicle.service ? tip.showAt(x,y) : inspectDriver(vehicle.driver);
     const id = placeAt(mesh, camera, x, y, overlay);
     if (id && id !== target?.id) open(id);
   }, { signal });

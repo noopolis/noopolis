@@ -20,6 +20,17 @@ function stateOf(car) {
 }
 
 export function vehicleDescription(car, names) {
+  if (car.service) {
+    const kind = car.mode[0].toUpperCase() + car.mode.slice(1);
+    const stop = car.stopName || car.stop, next = car.nextStopName || car.nextStop;
+    const passengers = car.passengers?.length || 0;
+    const state = car.navigation === "blocked" ? "blocked" : Number.isFinite(car.layoverUntil) ? "layover" : car.stop ? "stopped" : "moving";
+    const activity = state === "blocked" ? "Waiting for the line to reopen" : state === "layover" ? "Resting at " + stop
+      : state === "stopped" ? "At " + stop : next ? "Heading to " + next : "In service";
+    const number = car.vehicleId?.startsWith(car.mode + "/") && car.vehicleId.match(/\/(\d+)$/);
+    return { name: number ? kind + " " + number[1] : car.vehicleId, kind, state,
+      activity: activity + " · " + passengers + (passengers === 1 ? " rider" : " riders") };
+  }
   const place = names.place, state = car.state || stateOf(car), kind = car.mode === "cart" ? "Cart" : "Car";
   const parked = car.parkingPlace || car.place;
   const route = car.from && car.to ? " from " + place(car.from) + " to " + place(car.to) : "";

@@ -23,9 +23,11 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
   toolbar.parentElement.append(warning);
   const pane = canvas.closest(".orbit-pane");
   const roads = streetRoadControls(canvas, toolbar, city.streetPaths, () => queue());
+  const stationCount = [...(city.transit?.stations.values() || [])].filter(s => s.terminal).length;
+  pane.dataset.transitStations = String(stationCount);
   const fleet = vehicleDisplay(pane.closest(".map-panel"));
   fleet.inspect = inspectDriver;
-  let traffic = [], overlay, notify;
+  let traffic = [], overlay, notify, canInspect = false;
   let camera, ratio, cut, labels, lastHidden, scheduled = 0, cameraDirty = false;
 
   function paint(changedCamera = false) {
@@ -39,10 +41,15 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
     if (pane.dataset.liveCarsWaiting !== String(waiting)) pane.dataset.liveCarsWaiting = String(waiting);
     roads.hover(city.mesh, camera, cut, changedCamera);
     overlay = roads.decorate(live.network(cut, ui.showWalkways));
-    const buses = traffic.filter(item => item.mode === "bus" && item.service);
-    const riders = buses.reduce((count, bus) => count + bus.passengers.length, 0);
-    if (pane.dataset.liveBuses !== String(buses.length)) pane.dataset.liveBuses = String(buses.length);
-    if (pane.dataset.liveBusRiders !== String(riders)) pane.dataset.liveBusRiders = String(riders);
+    const counts = {liveBuses:0, liveTrains:0, liveTrams:0, liveBusRiders:0, liveRailRiders:0};
+    for (const item of traffic) if (item.service) {
+      if (item.mode === "bus") { counts.liveBuses++; counts.liveBusRiders+=item.passengers.length; }
+      else { if (item.mode === "train") counts.liveTrains++; else if (item.mode === "tram") counts.liveTrams++;
+        counts.liveRailRiders+=item.passengers.length; }
+    }
+    for (const [key,count] of Object.entries(counts))
+      if (pane.dataset[key] !== String(count)) pane.dataset[key] = String(count);
+    canInspect = parked + driving + waiting + counts.liveBuses + counts.liveTrams + counts.liveTrains > 0;
     painter.draw(camera, ratio, overlay, traffic, live.lighting, live.atmosphere(camera));
     live.paint(cut);
     if (warning.textContent !== live.warning) {
@@ -68,7 +75,7 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
   };
   return {
     onPaint: listener => { notify = listener; },
-    vehicleAt: (x, y) => !roads.editing && camera && fleet.read()?.rows.length ? streetVehicleAt(city.mesh, camera, x, y, overlay, traffic) : null,
+    vehicleAt: (x, y) => !roads.editing && camera && canInspect ? streetVehicleAt(city.mesh, camera, x, y, overlay, traffic) : null,
     get editingStreet() { return roads.editing; },
     roadTap: (x, y) => roads.tap(city.mesh, camera, x, y, cut),
     moveCamera: () => queue(true),

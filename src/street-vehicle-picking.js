@@ -77,6 +77,6 @@ export function streetVehicleAt(mesh, camera, x, y, overlay, traffic) {
       if (z > depth) { hit = item; depth = z; }
     }
   }
-  if (!hit?.vehicleId || !hit.driver || (hit.mode !== "drive" && hit.mode !== "cart")) return null;
+  if (!hit?.vehicleId || (!hit.service && (!hit.driver || (hit.mode !== "drive" && hit.mode !== "cart")))) return null;
   return streetOccludes(mesh, camera, x, y, depth, overlay) ? null : hit;
 }

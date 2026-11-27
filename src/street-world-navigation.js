@@ -41,6 +41,8 @@ export function streetNavigation(city, project) {
     options += group(d.name, district + sites.map(site => option(site.id, site.name)).join(""));
   }
   if (city.regions) options += group("Residents", project.people.map(p => option(p.id, p.name)).join(""));
+  const stations = [...(city.transit?.stations.values() || [])].filter(spot => spot.terminal);
+  options += group("Public transport",stations.map(spot => option(spot.id,spot.name)).join(""));
   return { districts, parents, resolve, options };
 }
 

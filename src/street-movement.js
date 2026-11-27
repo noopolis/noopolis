@@ -3,27 +3,31 @@ import { cityMesh } from "./city-mesh.js";
 import { indoorTripFraction } from "./street-clearance-path.js";
 import { busFootPose, observedFoot } from "./street-bus-walk.js";
 
-function busPassenger(agent, a, b, router, child, scale) {
+function transitPassenger(agent, a, b, router, child, scale, stops) {
   const base = { id: agent.id, moving: true, child, scale, stage: agent.stage };
+  const mode = agent.vehicleMode || String(agent.mode || "bus").toLowerCase();
   if (agent.stage === "riding") {
     const at = agent.vehicleAt;
-    return { ...base, mode: "bus", onboard: true, vehicleId: agent.vehicleId, rideId: agent.vehicleId,
+    return { ...base, mode, onboard: true, vehicleId: agent.vehicleId, rideId: agent.vehicleId,
       ...(at ? { at: at.slice(0, 3), heading: at[3] } : { offstage: true }) };
   }
-  const trip = router.busJourney(a.siteId, b.siteId, { line: agent.service, board: agent.board, alight: agent.alight });
-  if (!trip) return { ...base, offstage: true, unrouted: true, from: agent.from, to: agent.to, mode: "bus" };
-  const slot = agent.stage === "egress" ? null : router.busQueue(trip.board, agent.queueIndex);
+  const requested = { line: agent.service, board: agent.board, alight: agent.alight };
+  const trip = router.transitJourney(mode, a.siteId, b.siteId, requested) ||
+    (stops?.has(agent.board) && stops.has(agent.alight) &&
+      router.transitJourney(mode, a.siteId, b.siteId, { ...requested, board: stops.get(agent.board), alight: stops.get(agent.alight) }));
+  if (!trip) return agent.at ? observedFoot(base,agent.at) : { ...base, offstage: true, unrouted: true, from: agent.from, to: agent.to, mode };
+  const slot = agent.stage === "egress" ? null : router.transitQueue(mode, trip.board, agent.queueIndex);
   if (agent.stage === "waiting") {
     const { walk, ride } = trip.board;
     return { ...base, mode: "walk", at: slot.at, heading: Math.atan2(ride[2] - walk[2], ride[0] - walk[0]),
-      surface: "bus-stop", stride: 0 };
+      surface: mode === "bus" ? "bus-stop" : "platform", stride: 0 };
   }
   const leaving = agent.stage === "access";
   const pose = busFootPose(leaving ? a : b, leaving ? trip.access : trip.egress, leaving, agent.stageProgress, scale, slot, agent.at);
   return { ...base, ...pose };
 }
 
-export function streetPose(agent, locate, router, person, scale = 1) {
+export function streetPose(agent, locate, router, person, scale = 1, stops) {
   if (agent.offstage) return { id: agent.id, offstage: true };
   if (!agent.moving) {
     const place = locate(agent.place, agent.id);
@@ -32,7 +36,7 @@ export function streetPose(agent, locate, router, person, scale = 1) {
   }
   const a = locate(agent.from, agent.id), b = locate(agent.to, agent.id);
   const child = person?.householdRole === "child";
-  if (agent.service && agent.stage) return busPassenger(agent, a, b, router, child, scale);
+  if (agent.service && agent.stage) return transitPassenger(agent, a, b, router, child, scale, stops);
   if (a.inside && a.inside.id === b.inside?.id) {
     const here = a.indoor ? a.indoor(a, b)(agent.progress, scale) : agentPose(agent, locate);
     return { ...here, id: agent.id, moving: true, mode: "walk", scale: here.scale ?? scale, child: person?.householdRole === "child" };

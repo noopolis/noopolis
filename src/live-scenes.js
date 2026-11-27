@@ -9,6 +9,7 @@ import { streetFleet } from "./street-vehicles.js";
 import { createCityWeather } from "./city-weather.js";
 import { streetWeatherSurface, buildingWeatherSurface } from "./city-weather-surface.js";
 import { streetLampPools } from "./street-lights.js";
+import { publicMode } from "./street-transit-world.js";
 
 // Each world engine keeps its own camera and scene. These adapters say where its places are,
 // which seated figures a live agent replaces, and where the weather has to stay outside.
@@ -29,7 +30,7 @@ function curbQueue(agents) {
 
 export function streetLive(canvas, city, project, resolve) {
   const layer = liveLayer(canvas, project), lookup = streetLocator(city, project, resolve);
-  const router = createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
+  const router = city.streetRouter || createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
   const locations = new Map(), stationary = new Map(), byId = new Map(), seats = new WeakMap();
   const scale = city.residentScale ?? 1;
   const architecture = sceneArchitecture(project);
@@ -47,29 +48,38 @@ export function streetLive(canvas, city, project, resolve) {
     set(frame) {
       layer.set(frame);
       const cars = fleet.prepare(layer.frame?.vehicles);
-      const buses = new Map();
-      for (const bus of layer.frame?.vehicles || []) {
-        if (bus.mode === "bus" && bus.service && bus.at?.length === 4 && !bus.offstage) buses.set(bus.id, bus);
+      const vehicles = new Map(), managed = city.transit?.managed || new Set();
+      for (const body of layer.frame?.vehicles || []) {
+        if (!publicMode(body.mode) || !body.service || body.offstage || body.at?.length !== 4) continue;
+        if (city.transit?.explicit && !city.transit.modes.has(body.mode)) continue;
+        vehicles.set(body.id,body);
       }
       const agents = layer.frame?.agents || [], queue = curbQueue(agents);
       poses = agents.map(agent => {
         const previous = stationary.get(agent.id);
         if (!agent.moving && !agent.offstage && previous?.place === agent.place && previous) return previous.pose;
         const legacy = cars.get(agent.vehicleId);
-        const aboard = buses.get(agent.vehicleId);
-        const rider = aboard ? { ...agent, vehicleAt: aboard.at } : queue.has(agent.id) ? { ...agent, queueIndex: queue.get(agent.id) }
+        const aboard = vehicles.get(agent.vehicleId);
+        const rider = aboard ? { ...agent, vehicleAt: aboard.at, vehicleMode: aboard.mode } : queue.has(agent.id) ? { ...agent, queueIndex: queue.get(agent.id) }
           : legacy?.origin ? { ...agent, fromParking: legacy.fromParking, toParking: legacy.toParking } : agent;
-        const pose = streetPose(rider, locate, router, people.get(agent.id), scale);
+        const physical = agent.service && city.transit?.physicalStops.get(agent.service);
+        const pose = streetPose(rider, locate, router, people.get(agent.id), scale, physical);
         if (!agent.moving && !agent.offstage) stationary.set(agent.id, { place: agent.place, pose });
         return pose;
       });
       byId.clear();
       for (const pose of poses) byId.set(pose.id, pose);
       outside = poses.filter(p => !p.offstage && !p.inside);
-      const visible = outside.filter(p => !p.onboard && !(cars.has(p.vehicleId) && (p.mode === "drive" || p.mode === "cart")));
-      const serviceBodies = Array.from(buses.values(), bus => ({ ...bus, vehicleId: bus.id,
-        at: bus.at.slice(0, 3), heading: bus.at[3], scale }));
-      traffic = visible.concat(fleet.poses(cars, byId), serviceBodies, streetServices(router, layer.frame?.trafficDistance, scale));
+      const nativeRail = [...vehicles.values()].some(body => body.mode !== "bus");
+      const visible = outside.filter(p => !p.onboard && !(cars.has(p.vehicleId) && (p.mode === "drive" || p.mode === "cart")) &&
+        !(publicMode(p.mode) && (city.transit?.explicit || managed.has(p.mode) || (p.mode === "rail" && nativeRail))));
+      const serviceBodies = Array.from(vehicles.values(), body => {
+        const stops = city.transit?.names.get(body.service);
+        return { ...body, vehicleId: body.id, stopName: stops?.get(body.stop), nextStopName: stops?.get(body.nextStop),
+          at: body.at.slice(0, 3), heading: body.at[3], scale };
+      });
+      const ambient = !nativeRail && city.transit?.odometer !== false ? streetServices(router,layer.frame?.trafficDistance,scale) : [];
+      traffic = visible.concat(fleet.poses(cars,byId),serviceBodies,ambient);
       const gap = poses.find(p => p.unrouted);
       missing = gap ? "No mapped " + gap.mode + " route from " + gap.from + " to " + gap.to : "";
     },

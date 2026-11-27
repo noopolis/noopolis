@@ -20,7 +20,7 @@ function strip(mesh, from, to, width, lift, color) {
 }
 const between = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
-// Paint the very edges that the routing graph permits pedestrians and trains to use.
+// Paint the public foot network. Installed transit lines add their own track and stops.
 export function paintStreetPaths(mesh, paths, city, metro) {
   mesh.tag(null);
   for (const edge of paths.walk.edges) {
@@ -58,20 +58,5 @@ export function paintStreetPaths(mesh, paths, city, metro) {
         .055, .002, paths.roman ? "#a99a7e" : "#cbc5ae");
     }
   }
-  for (const { from, to } of paths.track.edges) {
-    for (const dz of [-0.32, 0.32]) {
-      const moved = (p) => [p[0], p[1], p[2] + dz];
-      strip(mesh, moved(from), moved(to), 0.075, 0.004, "#515e60");
-    }
-  }
-  if (!paths.roman)
-    for (const kind of ["bus", "rail"])
-      for (const stop of paths.stops[kind]) {
-        const [x, y, z] = stop.walk;
-        const side = Math.sign(z - stop.ride[2]) || 1;
-        mesh.ground(x, z, kind === "bus" ? 1.25 : 2.08, 0.39, y + 0.022, kind === "bus" ? "#aea998" : "#c5bb9f");
-        mesh.box(x + 0.52, y + 0.015, z + side * 0.22, 0.06, 0.78, 0.06, "#6b7471");
-        mesh.box(x + 0.52, y + 0.67, z + side * 0.22, 0.29, 0.21, 0.06, kind === "bus" ? "#557c80" : "#8e7159");
-      }
   if (city) placeStreetLights(mesh, paths, city, metro);
 }
