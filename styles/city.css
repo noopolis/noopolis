@@ -50,6 +50,29 @@
 .city-toolbar .icon, .city-connections .icon { width: 14px; height: 14px; color: #bdd6a4; }
 .city-toolbar [aria-pressed="true"] { background: #c9d9ac; color: #273329; }
 .city-toolbar [aria-pressed="true"] .icon { color: #3d593e; }
+.city-toolbar [data-city-roads][aria-expanded="true"] { background: #c9d9ac; color: #273329; }
+.city-toolbar [data-city-roads][aria-expanded="true"] .icon { color:#3d593e; }
+.city-road-panel {
+  position:absolute; z-index:9; box-sizing:border-box; width:min(286px, calc(100% - 12px));
+  max-height:calc(100% - 90px); overflow:auto; padding:12px; color:#f0f2e5; background:#24332ffb;
+  border:1px solid #819488; border-radius:9px; box-shadow:0 8px 28px #0d1c2570;
+  font:500 var(--text-label) var(--sans,sans-serif); line-height:1.4;
+}
+.city-road-panel header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.city-road-panel strong { font-size:var(--text-body,14px); }
+.city-road-panel p { margin:3px 0 10px; color:#cbd7cc; }
+.city-road-panel select { box-sizing:border-box; width:100%; min-height:36px; padding:4px 6px; color-scheme:dark;
+  color:#f0f2e5; background:#30413a; border:1px solid #829589; border-radius:5px; font:inherit; }
+.city-road-panel output { display:block; margin:8px 0; }
+.city-road-panel output[data-state="closed"] { color:#f3c996; }
+.city-road-panel button { border-radius:5px; font:inherit; cursor:pointer; }
+.city-road-panel [data-road-action] { padding:6px 12px; min-height:34px; border:1px solid #bacba8;
+  background:#d0dfb7; color:#25372b; font-weight:650; }
+.city-road-panel [data-road-action]:disabled { opacity:.65; cursor:wait; }
+.city-road-panel header button { padding:4px; width:30px; height:30px; background:transparent; color:#d5dfd4; border:0; }
+.city-road-panel header .icon { width:14px; height:14px; }
+.city-road-panel :focus-visible { outline:2px solid #ecf7be; outline-offset:2px; }
+.city-pane[data-road-editing] .orbit-space:not(.dragging) { cursor:crosshair; }
 .city-pane .orbit-nodes > :not(.orbit-nodes) {
   position: absolute; left: 0; top: 0; margin: 0; max-width: min(185px, 44%);
   line-height: 1.1; white-space: nowrap; transform-origin: 50% 100%;

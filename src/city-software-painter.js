@@ -74,8 +74,9 @@ export function citySoftwarePainter(canvas, mesh) {
     const sameStreet = previousRatio === ratio && previous && previous.scale === cam.scale &&
       previous.ox === cam.ox && previous.oy === cam.oy &&
       cam.right.every((v, i) => v === previous.right[i]) && cam.down.every((v, i) => v === previous.down[i]) &&
-      previousOverlay?.id === overlay?.id && previousOverlay?.replaceAll === overlay?.replaceAll;
-    const full = !sameStreet || overlay || previousOverlay;
+      previousOverlay?.id === overlay?.id && previousOverlay?.replaceAll === overlay?.replaceAll &&
+      previousOverlay?.staticBackdrop === overlay?.staticBackdrop;
+    const full = !sameStreet || (overlay && !overlay.staticBackdrop) || (previousOverlay && !previousOverlay.staticBackdrop);
     const sky = weather.prepare(atmosphere, cam, ratio, w, h, sameStreet);
     if (!full && !traffic?.length && !previousTraffic && !sky.changed && lighting === previousLight) return;
     if (!sameStreet) {
@@ -84,6 +85,7 @@ export function citySoftwarePainter(canvas, mesh) {
       emission.fill(0);
       if (!overlay?.replaceAll)
         for (const face of mesh.faces) if (!overlay || face.owner !== overlay.id) paintFace(face);
+      for (const face of overlay?.staticBackdrop?.faces || []) paintFace(face);
       basePixels.set(image.data);
       baseDepth.set(depth);
       baseEmission.set(emission);
@@ -104,7 +106,7 @@ export function citySoftwarePainter(canvas, mesh) {
       painted = join(painted, rect);
       for (const face of item.mesh.faces) paintFace(face, 1, null, item);
     }
-    for (const layer of overlay?.layers || []) {
+    for (const layer of overlay?.staticBackdrop ? [] : overlay?.layers || []) {
       if (layer.alpha <= 0) continue;
       const backdrop = layer.alpha < 1 ? image.data.slice() : null;
       const behindEmission = backdrop && emission.slice();

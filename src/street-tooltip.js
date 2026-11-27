@@ -25,6 +25,7 @@ export function streetTooltip(space, signal, project, vehicleAt, buildingAt) {
     moved = false;
   }
   function hide() { at = null; base = undefined; tip.hidden = true; cancelAnimationFrame(requested); requested = 0; }
+  space.addEventListener("pointerdown", hide, { signal });
   space.addEventListener("pointermove", event => {
     if (event.buttons || event.pointerType === "touch" || event.target.closest("button")) { hide(); return; }
     const rect = space.getBoundingClientRect();

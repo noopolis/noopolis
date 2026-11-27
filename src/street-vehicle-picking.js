@@ -23,7 +23,7 @@ function blocksOf(mesh) {
   return groups;
 }
 
-function depthAt(face, camera, x, y, instance) {
+export function streetFaceDepth(face, camera, x, y, instance) {
   let hit = -Infinity;
   const at = p => camera.project(instance ? trafficPoint(p, instance) : p);
   const a = at(face.points[0]);
@@ -52,11 +52,19 @@ function covers(mesh, camera, x, y, depth, first, end, hidden) {
     let vertex = b.first;
     for (let i = b.start; i < b.end; i++) {
       const f = mesh.faces[i];
-      if (vertex >= first && vertex < end && !hidden?.has(f.figure) && depthAt(f, camera, x, y) >= depth) return true;
+      if (vertex >= first && vertex < end && !hidden?.has(f.figure) && streetFaceDepth(f, camera, x, y) >= depth) return true;
       vertex += (f.points.length - 2) * 3;
     }
   }
   return false;
+}
+
+export function streetOccludes(mesh, camera, x, y, depth, overlay) {
+  if (!overlay) return covers(mesh, camera, x, y, depth, 0, Infinity);
+  if (!overlay.replaceAll && (covers(mesh, camera, x, y, depth, 0, overlay.first) ||
+      covers(mesh, camera, x, y, depth, overlay.end, Infinity))) return true;
+  return overlay.layers.some(layer => layer.alpha >= .5 &&
+    covers(layer.mesh, camera, x, y, depth, layer.first ?? 0, layer.end ?? Infinity, layer.hidden ?? overlay.hidden));
 }
 
 export function streetVehicleAt(mesh, camera, x, y, overlay, traffic) {
@@ -65,18 +73,10 @@ export function streetVehicleAt(mesh, camera, x, y, overlay, traffic) {
     const p = camera.project(item.at), radius = item.mesh.radius * item.scale;
     if (Math.abs(x - p.x) > radius * camera.scale || Math.abs(y - p.y) > radius * camera.scale || p.depth + radius < depth) continue;
     for (const face of item.mesh.faces) {
-      const z = depthAt(face, camera, x, y, item);
+      const z = streetFaceDepth(face, camera, x, y, item);
       if (z > depth) { hit = item; depth = z; }
     }
   }
   if (!hit?.vehicleId || !hit.driver || (hit.mode !== "drive" && hit.mode !== "cart")) return null;
-  if (!overlay) {
-    if (covers(mesh, camera, x, y, depth, 0, Infinity)) return null;
-  } else {
-    if (!overlay.replaceAll && (covers(mesh, camera, x, y, depth, 0, overlay.first) ||
-        covers(mesh, camera, x, y, depth, overlay.end, Infinity))) return null;
-    for (const layer of overlay.layers) if (layer.alpha >= .5 &&
-        covers(layer.mesh, camera, x, y, depth, layer.first ?? 0, layer.end ?? Infinity, layer.hidden ?? overlay.hidden)) return null;
-  }
-  return hit;
+  return streetOccludes(mesh, camera, x, y, depth, overlay) ? null : hit;
 }
