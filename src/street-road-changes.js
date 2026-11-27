@@ -12,7 +12,7 @@ export function validRoadChange(change) {
 export function mergeRoadChanges(existing = [], edits = []) {
   const ticks = new Map();
   for (const change of [...existing, ...edits]) {
-    if (!validRoadChange(change)) throw Error("A road change needs a tick, a street section and an open or closed state.");
+    if (!validRoadChange(change)) throw Error("A closure needs a tick, a street or walkway section and an open or closed state.");
     if (!ticks.has(change.tick)) ticks.set(change.tick, new Map());
     ticks.get(change.tick).set(change.section, change);
   }
@@ -28,7 +28,7 @@ export function installRoadChanges(world, session, changes) {
     if (known.has(change.section)) edits.push(change);
     else missing.add(change.section);
   }
-  if (missing.size) session.warnings.push("The current street layout has no road for " + [...missing].join(", ") + ".");
+  if (missing.size) session.warnings.push("The current map has no street or walkway matching " + [...missing].join(", ") + ".");
   if (!edits.length) return false;
   world.navigation.changes = mergeRoadChanges(world.navigation.changes, edits);
   return true;

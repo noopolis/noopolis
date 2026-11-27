@@ -51,7 +51,7 @@ async function run(record) {
           if (block) closed.add(section);
           else closed.delete(section);
         }
-        deepStrictEqual(last.sample.closedSections ?? [], [...closed].sort(), "Road closures differ from the Simfile at tick " + tick);
+        deepStrictEqual(last.sample.closedSections ?? [], [...closed].sort(), "Closed streets and walkways differ from the Simfile at tick " + tick);
       }
       const seen = [...Object.values(last.sample.occupancy).flat(), ...last.sample.transit.map(a => a.agent)];
       if (new Set(seen).size !== seen.length) throw Error("An agent occupies two places at tick " + tick);

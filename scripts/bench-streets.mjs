@@ -24,6 +24,8 @@ if (night) {
 const weather = process.env.NOOPOLIS_BENCH_WEATHER;
 if (weather) configureWeather(project, { mode: "scripted", pattern: [weather], interval: 1 });
 const closedRoad = process.env.NOOPOLIS_BENCH_CLOSE_ROAD;
+const streetTool = process.env.NOOPOLIS_BENCH_STREET_TOOL;
+if (streetTool && !["road", "walkway"].includes(streetTool)) throw Error("Choose road or walkway for the pointer test.");
 if (closedRoad) project.liveSession = { ...project.liveSession, roadChanges: [{ tick: 1, section: closedRoad, closed: true }] };
 const source = process.argv[2] || "dist/offline.html";
 const url = /^https?:/.test(source) ? new URL(source) : pathToFileURL(path.resolve(source));
@@ -108,6 +110,7 @@ try {
       let peakAgents = 0, peakVehicles = 0, peakParked = 0, peakDriving = 0, peakWaiting = 0;
       const pane = space.closest(".orbit-pane");
       const rect = space.getBoundingClientRect();
+      const highlighted = new Set();
       window.streetPaints.length = 0;
       window.streetMotion.length = 0;
       function frame(now) {
@@ -122,11 +125,18 @@ try {
         }));
         if (gesture === "zoom") space.dispatchEvent(new WheelEvent("wheel", { deltaY: times.length % 16 < 8 ? -16 : 16,
           clientX: rect.x + rect.width * .5, clientY: rect.y + rect.height * .5, bubbles: true, cancelable: true }));
+        if (gesture === "hover") {
+          if (pane.dataset.highlightedSection) highlighted.add(pane.dataset.highlightedSection);
+          const t = (now - start) / 240;
+          space.dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse", bubbles: true,
+            clientX: rect.x + rect.width * (.5 + .26 * Math.sin(t)),
+            clientY: rect.y + rect.height * (.52 + .25 * Math.cos(t * .77)) }));
+        }
         if (now - start < duration) { requestAnimationFrame(frame); return; }
         const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
         resolve({ elapsed: now - times[0], frames: gaps.length, paints: window.streetPaints.length, moves: window.streetMotion.length,
           p95: gaps[Math.floor(gaps.length * 0.95)], longFrames: gaps.filter(dt => dt > 25).length,
-          peakAgents, peakVehicles, peakParked, peakDriving, peakWaiting });
+          peakAgents, peakVehicles, peakParked, peakDriving, peakWaiting, highlighted: highlighted.size });
       }
       requestAnimationFrame(frame);
     }), { gesture, duration });
@@ -136,7 +146,7 @@ try {
       p95FrameMs: +timing.p95.toFixed(1),
       longFrames: timing.longFrames, peakAgents: timing.peakAgents, peakVehicles: timing.peakVehicles,
       peakParked: timing.peakParked, peakDriving: timing.peakDriving, peakWaiting: timing.peakWaiting,
-      layouts: after.LayoutCount - before.LayoutCount,
+      ...(gesture === "hover" && { highlighted: timing.highlighted }), layouts: after.LayoutCount - before.LayoutCount,
       mainThreadPercent: +((after.TaskDuration - before.TaskDuration) * 100000 / timing.elapsed).toFixed(1) };
   };
   const phase = await page.locator(".orbit-pane").getAttribute("data-day-phase");
@@ -144,6 +154,13 @@ try {
   const playback = await sample();
   const camera = await sample("pan");
   const zoom = await sample("zoom", 1500);
+  let hover;
+  if (streetTool) {
+    const tool = page.getByRole("button", { name: "Close " + streetTool, exact: true });
+    await tool.click();
+    hover = await sample("hover");
+    await tool.click();
+  }
   await page.getByRole("button", { name: "Pause live simulation" }).click();
   const paused = await sample(false, 800);
   const gpu = await page.locator("#orbit").evaluate(c => {
@@ -151,10 +168,10 @@ try {
     return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "software";
   });
   console.log(JSON.stringify({ source: url.protocol === "file:" ? "offline" : "dev", agents: project.people.length, weather, closedRoad, phase, viewport: [width, height], pixelRatio, slowdown, gpu, readyMsThroughTick3: ready, playback,
-    camera, zoom, paused, finalTick: await dock.getAttribute("data-live-tick"), errors }, null, 2));
-  const smooth = [playback, camera, zoom].every(s => s.fps >= 58 && s.paintsPerSecond >= 58 && s.p95FrameMs <= 18.5)
+    camera, zoom, ...(hover && { streetTool, hover }), paused, finalTick: await dock.getAttribute("data-live-tick"), errors }, null, 2));
+  const smooth = [playback, camera, zoom, ...(hover ? [hover] : [])].every(s => s.fps >= 58 && s.paintsPerSecond >= 58 && s.p95FrameMs <= 18.5)
     && playback.movingFramesPerSecond >= 58;
-  if (errors.length || !smooth || paused.paintsPerSecond) process.exitCode = 1;
+  if (errors.length || !smooth || paused.paintsPerSecond || (hover && hover.highlighted < 2)) process.exitCode = 1;
 } finally {
   await browser.close();
 }

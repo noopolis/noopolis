@@ -5,7 +5,7 @@ import { installStreetService } from "./street-service.js";
 import { installStreetClearance } from "./street-clearance.js";
 import { installBusServices } from "./street-bus-service.js";
 import { installStreetNavigation } from "./street-navigation.js";
-import { installRoadChanges } from "./street-road-changes.js";
+import { installRoadChanges, roadSections } from "./street-road-changes.js";
 import { streetContext } from "./street-paths-context.js";
 
 const pretty = (value) => JSON.stringify(value, null, 2) + "\n";
@@ -211,8 +211,12 @@ export function liveSessionFiles(project, projectFiles) {
   const hasClearance = !worldOnly && installStreetClearance(project, world, session, getStreets);
   const hasService = installBusServices(world, session, getStreets, () => tickMinutes(world.clock), authored);
   const hasNavigation = installStreetNavigation(world, session, getStreets, authored);
-  const roads = world.navigation && getStreets()?.city.streetPaths.roads;
-  if (roads?.length) session.roadLabels = Object.fromEntries(roads.map(road => [road.id, road.label]));
+  if (world.navigation) {
+    const paths = getStreets()?.city.streetPaths;
+    const admitted = new Set(roadSections(world.navigation));
+    const sections = [...(paths?.roads || []), ...(paths?.walkways || [])].filter(section => admitted.has(section.id));
+    if (sections.length) session.roadLabels = Object.fromEntries(sections.map(section => [section.id, section.label]));
+  }
   const roadsChanged = installRoadChanges(world, session, settings.roadChanges);
   return {
     ...(path === "Simfile" && !worldOnly && !installedStreetService && !hasClearance && !hasService && !hasNavigation && !roadsChanged

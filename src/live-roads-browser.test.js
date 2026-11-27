@@ -8,12 +8,17 @@ import { promisify } from "node:util";
 import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
 import { canalMetropolis } from "./canal-ward.js";
+import { cityCamera } from "./city-painter.js";
 import { emptyWorkspace, STORAGE } from "./model.js";
+import { streetContext } from "./street-paths-context.js";
 
-test("a street can close and reopen without restarting, and the downloaded day reproduces both interventions", {
+test("clicking a street and a walkway changes their traffic in the editor, the download and the native run", {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 60000,
 }, async t => {
-  const project = canalMetropolis(2), section = "avenue/2/1";
+  const project = canalMetropolis(2), { city } = streetContext(project)();
+  const road = city.streetPaths.roads.find(section => section.id === "avenue/2/1");
+  const walkway = city.streetPaths.walkways.find(section => section.id === "walk/sidewalk/-afu.0/-afu.8wa");
+  assert.ok(road && walkway);
   project.liveSession.ticks = 18;
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-road-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
@@ -33,22 +38,44 @@ test("a street can close and reopen without restarting, and the downloaded day r
   await page.goto(url.href);
   const button = name => page.getByRole("button", { name, exact: true });
   const pane = page.locator(".orbit-pane");
-  await button("Roads").click();
-  await page.getByRole("combobox", { name: "Road section" }).selectOption(section);
-  await button("Close road").click();
-  await page.waitForSelector('.orbit-pane[data-closed-roads="1"]');
+  async function planView() {
+    await button("Fit view").first().click();
+    const plan = button("Street plan");
+    if (await plan.getAttribute("aria-pressed") !== "true") await plan.click();
+  }
+  async function toggle(section, closed) {
+    const kind = section.kind;
+    const tool = button("Close " + kind);
+    if (await tool.getAttribute("aria-pressed") !== "true") await tool.click();
+    const box = await pane.locator("#orbit").boundingBox();
+    const camera = cityCamera(city.bounds, city.height, { zoom: 1, orbitPan: { x: 0, y: 0 } }, box.width, box.height, true);
+    const first = section.points[0], last = section.points.at(-1);
+    const point = camera.project(first.map((n, i) => (n + last[i]) / 2));
+    const x = box.x + point.x, y = box.y + point.y;
+    await page.mouse.move(x, y);
+    await page.waitForFunction(id => document.querySelector(".orbit-pane")?.dataset.highlightedSection === id, section.id);
+    await page.mouse.click(x, y);
+    const status = page.getByLabel("Street edit status");
+    await page.waitForFunction(({ cls, value }) => document.querySelector(".orbit-pane")?.getAttribute(cls) === value,
+      { cls: "data-closed-" + kind + "s", value: closed ? "1" : "0" });
+    return status;
+  }
+  await planView();
+  await toggle(road, true);
+  await toggle(walkway, true);
   assert.equal(await pane.getAttribute("data-live-tick"), "0");
   await button("Play live simulation").click();
   await page.waitForFunction(() => Number(document.querySelector(".live-dock")?.dataset.liveTick) >= 5);
   await button("Pause live simulation").click();
   const held = Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
-  await button("Reopen road").click();
-  await page.waitForSelector('.orbit-pane[data-closed-roads="0"]');
+  await toggle(road, false);
+  await toggle(walkway, false);
   assert.equal(Number(await pane.getAttribute("data-live-tick")), held);
-  const changes = [{ tick: 1, section, closed: true }, { tick: held + 1, section, closed: false }];
+  const changes = [[1, true], [held + 1, false]].flatMap(([tick, closed]) =>
+    [road, walkway].map(section => ({ tick, section: section.id, closed })));
   const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).societies[0], STORAGE);
   assert.deepEqual(stored.liveSession.roadChanges, changes);
-  await button("Close road controls").click();
+  await page.keyboard.press("Escape");
   await button("Show session activity").click();
   async function download(name) {
     const pending = page.waitForEvent("download");
@@ -61,7 +88,9 @@ test("a street can close and reopen without restarting, and the downloaded day r
   assert.deepEqual(parse(strFromU8(files[settings.world])).navigation.changes, changes);
   const rows = recording.toString().trim().split("\n").map(row => JSON.parse(row));
   assert.deepEqual(rows.map(row => row.sample.closedSections ?? []),
-    rows.map((_, tick) => tick >= 1 && tick <= held ? [section] : []));
+    rows.map((_, tick) => tick >= 1 && tick <= held ? [road.id, walkway.id] : []));
+  assert.ok(rows.some(row => row.sample.transit.some(trip => trip.agent === "relay-001" && trip.navigation === "detour")));
+  assert.ok(rows.some(row => row.sample.occupancy["lockside-school"]?.includes("relay-001")));
   assert.ok(rows.some(row => row.sample.bodies.some(body => body.service && body.navigation === "blocked")));
   assert.ok(rows.slice(held + 1).some(row => row.sample.bodies.some(body => body.service && body.lap > 0)));
   for (const [name, bytes] of Object.entries(files)) {
@@ -90,10 +119,8 @@ test("a street can close and reopen without restarting, and the downloaded day r
   await page.waitForSelector('.orbit-pane[data-closed-roads="0"]');
   await page.waitForSelector('.orbit-pane[data-live-tick="17"]');
   await button("Play live simulation").waitFor();
-  await button("Roads").click();
-  await page.getByRole("combobox", { name: "Road section" }).selectOption(section);
-  await button("Close road").click();
-  const status = page.getByRole("region", { name: "Road controls" }).locator("output");
+  await planView();
+  const status = await toggle(road, true);
   await status.filter({ hasText: "next pass" }).waitFor();
   assert.equal(Number(await pane.getAttribute("data-live-tick")), 17);
   await button("Play live simulation").click();
