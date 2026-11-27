@@ -51,7 +51,7 @@ function network({ nodes, links }) {
   return { out, check, avoid, sections };
 }
 const cars = world => Object.values(world.routes || {}).flatMap(route => Object.values(route.clearance || {})).filter(c => c.body);
-const buses = world => Object.values(world.services || {}).flatMap(line => line.stops);
+const buses = world => Object.values(world.services || {}).filter(line => line.mode === "bus").flatMap(line => line.stops);
 
 test("a single block has two lane directions and closing its only passage cannot invent a side street", () => {
   const project = canalMetropolis(1), { world } = compile(project), city = streetContext(project)().city;

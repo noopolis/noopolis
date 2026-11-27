@@ -1,4 +1,5 @@
 import { nativeRoadRange, serviceStations, streetClearancePath } from "./street-clearance-path.js";
+import { appendTransitNavigation } from "./street-transit-navigation.js";
 import { navigationGraph } from "./street-navigation-graph.js";
 import { appendWalkGraph } from "./street-walk-graph.js";
 import { walkingBindings } from "./street-walk-routes.js";
@@ -11,9 +12,12 @@ function sameCourse(rows, candidate) {
       row.every((n, k) => Math.abs(n - candidate[i][k]) < .000001));
 }
 
-export function installStreetNavigation(world, session, getStreets, authored) {
+export function installStreetNavigation(world, session, getStreets, authored, addedService = false) {
   const existing = world.navigation;
-  if (existing?.links?.some(([, , section]) => typeof section === "string" && section.startsWith("walk/"))) return false;
+  if (existing?.links?.some(([, , section]) => typeof section === "string" && section.startsWith("walk/"))) {
+    const streets = addedService && getStreets();
+    return streets ? appendTransitNavigation(world, session, streets) : false;
+  }
   const streets = getStreets();
   const network = streets?.city.streetPaths;
   if (!network?.walkways?.length && !network?.roads?.length) return false;

@@ -1,0 +1,150 @@
+import { busFootDistance } from "./street-bus-walk.js";
+import { serviceStations } from "./street-clearance-path.js";
+import { busDispatches, defaultBusCount, railDispatches, transitSize } from "./street-transit-fleet.js";
+
+const metresPerMinute = { bus: 12, train: 19, tram: 15 };
+const footSpeed = 4;
+
+function serviceKind(mode) {
+  const name = mode?.trim().toLowerCase();
+  return name === "bus" ? "bus" : ["rail", "train", "tram"].includes(name) ? "rail" : null;
+}
+
+function declareLine(world, line, mode, scale, minutes, starts, managed) {
+  const terminal = managed && line.terminal;
+  const stops = line.stops.map(stop => ({
+    id: stop.id, dwell_ticks: stop.id === terminal ? Math.max(2, Math.ceil(15 / minutes)) : 1,
+    travel_ticks: Math.max(1, Math.ceil(stop.path.length / (metresPerMinute[mode] * scale * minutes))),
+    path: stop.stations || serviceStations(stop.path),
+  }));
+  world.services ??= {};
+  if (Object.hasOwn(world.services, line.id)) throw Error("The service name " + line.id + " is already in use.");
+  world.services[line.id] = { mode, ...(terminal && { terminal }), stops };
+  world.bodies ??= {};
+  for (const [i, start] of starts.entries()) {
+    const id = line.id.replace(/^(bus|rail)-line\//, mode + "/") + "/" + (i + 1);
+    if (Object.hasOwn(world.bodies, id)) throw Error("The service vehicle name " + id + " is already in use.");
+    const stop = stops.find(s => s.id === start.id);
+    world.bodies[id] = { at: stop.path[0].slice(1), size: transitSize(mode, scale), service: { line: line.id, start: start.id } };
+  }
+}
+
+function legacyBuses(world, lines, scale, minutes) {
+  for (const line of lines) {
+    const count = Math.ceil(line.stops.length / 6);
+    const starts = Array.from({ length: count }, (_, i) => line.stops[Math.floor(i * line.stops.length / count)]);
+    declareLine(world, line, "bus", scale, minutes, starts, false);
+  }
+  return lines.length > 0;
+}
+
+function installSelected(world, options, router, scale, minutes) {
+  const existing = new Set(Object.values(world.services || {}).map(service => serviceKind(service.mode)));
+  let changed = false;
+  if (options.rail && !existing.has("rail")) {
+    const trains = railDispatches(router.railLines, options.rail.mode, scale, Object.values(world.bodies || {}));
+    if (!trains) throw Error("The rail platforms are occupied. Free a platform for the " + options.rail.mode + ".");
+    for (const { line, stop } of trains) {
+      declareLine(world, line, options.rail.mode, scale, minutes, [stop], true);
+      changed = true;
+    }
+  }
+  if (options.buses && !existing.has("bus")) {
+    const lines = router.busLines, launches = busDispatches(lines, scale, Object.values(world.bodies || {}));
+    const count = options.buses.count ?? defaultBusCount(lines, launches.length);
+    if (count > launches.length) throw Error("This street layout has space for up to " + launches.length + " buses.");
+    const byLine = new Map();
+    for (const { line, stop } of launches.slice(0, count)) {
+      if (!byLine.has(line)) byLine.set(line, []);
+      byLine.get(line).push(stop);
+    }
+    for (const [line, starts] of byLine) {
+      declareLine(world, line, "bus", scale, minutes, starts, true);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function sameStop(native, stop) {
+  const at = native?.path[0];
+  return !!at && stop.ride.every((v, i) => Math.abs(v - at[i + 1]) < .001);
+}
+
+function chooseService(services, router, kind, from, to) {
+  const lines = kind === "bus" ? router.busLines : router.railLines;
+  let best;
+  const candidates = services.filter(([, service]) => serviceKind(service.mode) === kind);
+  for (const line of lines) {
+    const trip = router.transitJourney(kind, from, to, { line: line.id });
+    if (!trip || (best && trip.cost >= best.trip.cost)) continue;
+    const matches = candidates.filter(([, service]) => [trip.board, trip.alight].every(stop =>
+      sameStop(service.stops.find(s => s.id === stop.id), stop)));
+    // A copied source can rename the line. If two renamed lines share
+    // endpoints, only an explicit native ride can tell them apart.
+    const match = matches.find(([id]) => id === line.id) || (matches.length === 1 && matches[0]);
+    if (match) best = { id: match[0], service: match[1], trip };
+  }
+  return best;
+}
+
+function recordStations(session, world, router) {
+  for (const [id, service] of Object.entries(world.services || {})) {
+    if (!service.terminal) continue;
+    const kind = serviceKind(service.mode);
+    const lines = kind === "bus" ? router.busLines : kind === "rail" ? router.railLines : [];
+    const line = lines.find(candidate => candidate.stops.every((stop, i) =>
+      stop.id === service.stops[i]?.id && sameStop(service.stops[i], stop)));
+    if (!line) continue;
+    const names = {}, platforms = new Map();
+    for (const stop of line.stops) {
+      if (!platforms.has(stop.physicalId)) platforms.set(stop.physicalId, platforms.size + 1);
+      const number = platforms.get(stop.physicalId);
+      names[stop.id] = stop.id === service.terminal ? service.mode[0].toUpperCase() + service.mode.slice(1) + " station"
+        : (kind === "bus" ? "Stop " : "Platform ") + number;
+    }
+    (session.transitStopLabels ??= {})[id] = names;
+  }
+}
+
+// A source owns its existing service timetable and bodies. An explicit
+// package can add another transport mode without changing that timetable.
+export function installTransitServices(world, session, getStreets, readTickMinutes, authored) {
+  const options = session.publicTransport, existing = world.services;
+  const pending = Object.entries(world.routes || {}).filter(([, route]) => {
+    const kind = serviceKind(route.mode);
+    return kind && !route.walk && !route.clearance && route.ride === undefined && (kind === "bus" || options || Object.values(existing || {}).some(s => serviceKind(s.mode) === kind));
+  });
+  if (!options && (authored || existing !== undefined) && !pending.length && !Object.values(existing || {}).some(s => s.terminal)) return false;
+  const streets = getStreets();
+  if (!streets) {
+    if (!options || !pending.length) return false;
+    for (const [, route] of pending) route.ride = { blocked: true };
+    return true;
+  }
+  const { city, router, locate } = streets, scale = city.residentScale || 1, minutes = readTickMinutes();
+  let changed = false;
+  if (options) changed = installSelected(world, options, router, scale, minutes);
+  else if (existing === undefined && (!authored || pending.length)) changed = legacyBuses(world, router.busLines, scale, minutes);
+  recordStations(session, world, router);
+  if (!pending.length) return changed;
+  const active = new Set(Object.values(world.bodies || {}).map(b => b.service?.line));
+  const services = Object.entries(world.services || {}).filter(([id]) => active.has(id));
+  const drivers = new Map(), unmapped = new Set(session.unmapped);
+  for (const rule of Object.values(world.rules || {}))
+    for (const action of rule.do || [])
+      if (action.action === "move" && action.route && !drivers.has(action.route)) drivers.set(action.route, action.agent);
+  for (const [id, route] of pending) {
+    const endpoint = place => !unmapped.has(place) && locate(session.anchors?.[place] || place, drivers.get(id) || "");
+    const from = endpoint(route.from), to = endpoint(route.to);
+    const choice = from?.siteId && !from.offstage && to?.siteId && !to.offstage &&
+      chooseService(services, router, serviceKind(route.mode), from.siteId, to.siteId);
+    if (!choice) { route.ride = { blocked: true }; continue; }
+    const { trip, service } = choice;
+    const ticks = length => Math.ceil(length / (footSpeed * scale * minutes));
+    if (options && !authored && serviceKind(service.mode) === "rail") route.mode = service.mode;
+    route.ride = { line: choice.id, board: trip.board.id, alight: trip.alight.id,
+      access_ticks: ticks(busFootDistance(from, trip.access, true)), exit_ticks: ticks(busFootDistance(to, trip.egress, false)) };
+  }
+  return true;
+}

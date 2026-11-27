@@ -20,7 +20,9 @@ function observe(input, change, ticks) {
 }
 
 test("an active Canal driver reaches the same bay by a different avenue after a live closure", () => {
-  const input = sessionInput(projectFiles(canalMetropolis()));
+  const project = canalMetropolis();
+  delete project.liveSession.publicTransport; // Original exported bay assignments.
+  const input = sessionInput(projectFiles(project));
   const open = observe(input, null, 12);
   const interrupted = observe(input, { tick: 3, section: "avenue/4/2", closed: true }, 12);
   const echo = frames => frames.map(frame => frame.vehicles.find(car => car.id === "car:echo-050"));
@@ -46,7 +48,9 @@ test("the scheduled buses detour and keep visiting their original signed stops",
   const open = observe(input, null, 22);
   const closed = observe(input, { tick: 2, section: "street/1/2", closed: true }, 22);
   const id = "bus/canal-metropolis/1", bus = frame => frame.vehicles.find(b => b.id === id);
-  assert.equal(bus(closed[2]).navigation, "detour");
+  assert.equal(bus(closed[2]).layoverUntil, 3);
+  assert.equal(bus(closed[3]).navigation, "detour");
+  assert.ok(closed.at(-1).vehicles.find(body => body.mode === "train").lap >= 1);
   const consecutiveStops = frames => frames.map(bus).map(b => b.stop).filter(Boolean)
     .filter((stop, i, all) => !i || stop !== all[i - 1]);
   const expected = consecutiveStops(open), observed = consecutiveStops(closed);

@@ -47,7 +47,8 @@ test("the school escort has a real sidewalk detour and no alternate entrance to 
   assert.ok(graph.reachable(start, side).has(end));
   assert.ok(!graph.reachable(start, door).has(end));
   assert.ok(graph.reachable(start, null).has(end));
-  const busNode = Object.values(world.services)[0].stops[0].via[0][1];
+  const bus = Object.values(world.services).find(line => line.mode === "bus");
+  const busNode = bus.stops[0].via[0][1];
   assert.ok(!graph.reachable(start, null).has(busNode), "a walker cannot jump from a crossing to the traffic network");
   assert.ok(!graph.reachable(busNode, null).has(start));
   const lunch = Object.values(world.routes).find(r => r.to === "lockside-park");
@@ -57,7 +58,7 @@ test("the school escort has a real sidewalk detour and no alternate entrance to 
   assert.ok(!graph.reachable(lunch.walk.via[0][1], benchPath).has(bench[1]));
 });
 
-test("sidewalk edits also cover signed bus transfers and the actual path to private bays", () => {
+test("sidewalk edits cover signed bus and rail transfers and the actual path to private bays", () => {
   const project = canalMetropolis(3), { world } = exportWorld(project), graph = streetGraph(world);
   const routes = Object.values(world.routes);
   const car = routes.flatMap(r => Object.values(r.clearance || {})).find(c => c.body);
@@ -74,7 +75,8 @@ test("sidewalk edits also cover signed bus transfers and the actual path to priv
   for (const { ride } of routes.filter(r => r.ride && !r.ride.blocked)) {
     for (const [field, stopId] of [["access", ride.board], ["exit", ride.alight]]) {
       const via = ride[field].via;
-      const stop = street.stops.bus.find(s => s.id === stopId);
+      const stops = world.services[ride.line].mode === "bus" ? street.stops.bus : street.stops.rail;
+      const stop = stops.find(s => s.id === stopId.replace(/\/return$/, ""));
       const at = graph.nodes[(field === "access" ? via.at(-1) : via[0])[1]];
       assert.ok(Math.hypot(...at.slice(0, 3).map((n, i) => n - stop.walk[i])) < .002);
       assert.ok(graph.sections(via).every(id => id?.startsWith("walk/")));
