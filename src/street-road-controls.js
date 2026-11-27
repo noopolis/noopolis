@@ -21,7 +21,7 @@ export function streetRoadControls(canvas, toolbar, sections, redraw) {
   panel.setAttribute("aria-label", "Road controls");
   panel.hidden = true;
   panel.innerHTML = '<header><strong>Road closures</strong><button type="button" aria-label="Close road controls">' +
-    icon("x") + '</button></header><p>Click a street to close or reopen it, or choose one below.</p>' +
+    icon("x") + '</button></header><p>Click a street or choose one below to close or reopen it to cars, buses and carts.</p>' +
     '<select aria-label="Road section"></select><output aria-live="polite" aria-atomic="true"></output>' +
     '<button type="button" data-road-action></button>';
   const select = panel.querySelector("select"), status = panel.querySelector("output");
