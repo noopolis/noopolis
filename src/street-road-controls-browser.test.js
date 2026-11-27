@@ -40,26 +40,32 @@ function center(road) {
   const a = road.points[0], b = road.points.at(-1);
   return canvasPoint(a.map((n, i) => (n + b[i]) / 2));
 }
-function pixels() {
+async function snapshot() {
+  await document.fonts.ready;
+  await new Promise(resolve => requestAnimationFrame(resolve));
   graph.draw();
+  const view = camera();
   const copy = document.createElement("canvas");
   copy.width = canvas.width; copy.height = canvas.height;
   const ctx = copy.getContext("2d");
   ctx.drawImage(canvas, 0, 0);
-  return ctx.getImageData(0, 0, copy.width, copy.height).data;
+  return { pixels: ctx.getImageData(0, 0, copy.width, copy.height).data,
+    view: [copy.width, copy.height, view.scale, view.ox, view.oy, ...view.right, ...view.down, ...view.front] };
 }
 let image;
 const firstBuilding = [...city.buildings.values()].find(b => b.kind !== "park");
 window.pilot = {
   admitted, target: south.id, label: south.label, events, observedBuildings: inspected, observe, center: () => center(south),
   roof: () => canvasPoint([firstBuilding.x, firstBuilding.shell.base + firstBuilding.shell.height, firstBuilding.z]),
-  unavailable: () => center(west), baseline: () => { image = pixels(); },
+  unavailable: () => center(west), baseline: async () => { image = await snapshot(); },
   reject: () => canvas.dispatchEvent(new CustomEvent("noopolis-road-error", { detail: { id: south.id, message: "Road update declined." } })),
-  difference() {
-    const next = pixels(), mid = canvas.width / 2;
+  async difference() {
+    const { pixels: next, view } = await snapshot(), mid = canvas.width / 2;
+    if (view.some((n, i) => n !== image.view[i])) throw Error("Road edit moved or resized the camera: " + JSON.stringify([image.view, view]));
+    const before = image.pixels;
     let left = 0, right = 0;
     for (let i = 0; i < next.length; i += 4) {
-      if (next[i] === image[i] && next[i+1] === image[i+1] && next[i+2] === image[i+2]) continue;
+      if (next[i] === before[i] && next[i+1] === before[i+1] && next[i+2] === before[i+2] && next[i+3] === before[i+3]) continue;
       if ((i / 4) % canvas.width < mid) left++; else right++;
     }
     return [left, right];
@@ -147,10 +153,19 @@ test("World closes a clicked physical road while paused and reopens it by name",
     await page.evaluate(() => window.pilot.reject());
     assert.equal(await status.textContent(), "Road update declined.");
     await press(button("Reopen road"));
+    if (!mobile) {
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.ok(await controls.evaluate(el => el.contains(document.activeElement)), "A pending action must keep Escape inside the road panel");
+      const count = (await intents()).length;
+      await page.keyboard.press("Enter");
+      assert.equal((await intents()).length, count, "A held or repeated Enter must not send another request");
+    }
     await ack([]);
     assert.equal(await status.textContent(), target.name + " is open.");
     assert.equal(await pane.getAttribute("data-live-tick"), "12");
     if (mobile) await button("Close road controls").tap(); else await page.keyboard.press("Escape");
+    assert.equal(await controls.isVisible(), false);
+    assert.equal(await roads.evaluate(el => el === document.activeElement), true);
     assert.deepEqual(await page.evaluate(() => window.pilot.difference()), [0, 0]);
     if (!mobile) {
       await button("Street plan").click();

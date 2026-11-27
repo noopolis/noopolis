@@ -53,16 +53,16 @@ export function mountEditor(deck, project, ui, inspect, actions, { previewTitle 
       drawRobotAvatars(panel);
       const graph = canvas ? mountCanvas(panel.querySelector(".viewport"), project, scene, ui, actions)
         : mountScene(panel.querySelector("#orbit"), project, ui, inspect, { ...actions, previousOwner });
-      const stage = panel.querySelector(".map-stage");
-      let width = stage.clientWidth, height = stage.clientHeight;
+      const surface = panel.querySelector(canvas ? ".map-stage" : ".orbit-space");
+      let width = surface.clientWidth, height = surface.clientHeight;
       function resize() {
-        if (panel.hidden || !panel.isConnected || (width === stage.clientWidth && height === stage.clientHeight)) return;
-        width = stage.clientWidth;
-        height = stage.clientHeight;
+        if (panel.hidden || !panel.isConnected || (width === surface.clientWidth && height === surface.clientHeight)) return;
+        width = surface.clientWidth;
+        height = surface.clientHeight;
         graph.resize();
       }
       const observer = new ResizeObserver(resize);
-      observer.observe(stage);
+      observer.observe(surface);
       mounted.set(pane, { panel, graph, resize, observer, revision, focus: ui.focus, selected: ui.selected, tool: ui.tool });
       if (!canvas && liveFrame) graph.setLiveFrame?.(liveFrame);
     }

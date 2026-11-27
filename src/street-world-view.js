@@ -30,7 +30,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
   const badge = stage.querySelector("[data-zoom]");
   const heading = pane.closest(".map-panel").querySelector(".canvas-heading");
   const breadcrumb = pane.querySelector(".orbit-path");
-  pane.classList.add("city-pane");
+  pane.classList.add("city-pane", "street-pane");
   if (city.regions) pane.classList.add("roman-empire-pane");
   const positionLabels = streetWorldLabels(layer, project, ui, city, districtViews);
   const navMarkup = (id, name) =>
@@ -39,7 +39,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
   toolbar.className = "city-toolbar";
   const lookup = city.regions ? "Find a place or resident" : "Find a place";
   toolbar.innerHTML =
-    (options && !(classic && places.has(project.rootGroupId)) ? '<label class="city-locator">' + icon("compass") +
+    (options && !(classic && places.has(project.rootGroupId)) ? '<label class="city-locator city-place-locator">' + icon("compass") +
       '<select aria-label="' + lookup + '"><option value="">' + lookup + '</option>' +
       options + "</select></label>" : "") +
     '<button type="button" data-city-plan aria-pressed="' + !!ui.cityPlan + '">' + icon("grid") +

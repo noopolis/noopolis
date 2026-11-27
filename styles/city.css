@@ -68,7 +68,7 @@
 .city-road-panel button { border-radius:5px; font:inherit; cursor:pointer; }
 .city-road-panel [data-road-action] { padding:6px 12px; min-height:34px; border:1px solid #bacba8;
   background:#d0dfb7; color:#25372b; font-weight:650; }
-.city-road-panel [data-road-action]:disabled { opacity:.65; cursor:wait; }
+.city-road-panel [data-road-action][aria-disabled="true"] { opacity:.65; cursor:wait; }
 .city-road-panel header button { padding:4px; width:30px; height:30px; background:transparent; color:#d5dfd4; border:0; }
 .city-road-panel header .icon { width:14px; height:14px; }
 .city-road-panel :focus-visible { outline:2px solid #ecf7be; outline-offset:2px; }
@@ -172,3 +172,25 @@ button.city-room:hover, button.city-room:focus-visible { outline: 2px solid #354
 .summit-floor:hover,.summit-floor:focus-visible { outline:2px solid #d8eab3; }
 .building-pane .building-room.short-delegation { padding:2px 4px; font-size:var(--text-label); line-height:1.15; }
 .building-room.short-delegation::before { display:none; }
+
+/* Let optional street tools take real rows. The canvas uses the remaining height. */
+@container orbit-stage (max-width: 850px) {
+  .street-pane { display:grid; grid-template: auto auto minmax(0,1fr) / minmax(0,1fr); }
+  .city-pane.street-pane > .city-toolbar {
+    position:relative; grid-area:1/1; inset:auto; margin:12px 144px 0 72px;
+    flex-wrap:wrap; gap:4px;
+  }
+  .street-pane .city-toolbar > * { flex:0 0 auto; min-height:36px; height:auto; white-space:nowrap; }
+  .street-pane .city-toolbar select { min-height:32px; }
+  .street-pane > .orbit-path { position:relative; grid-area:2/1; inset:auto; margin:3px 12px 0; }
+  .city-pane.street-pane > .orbit-space, .street-pane:has(.orbit-path:not([hidden])) > .orbit-space {
+    position:relative; grid-area:3/1; inset:auto; margin:3px 5px 48px; min-height:0;
+  }
+}
+@container orbit-stage (max-width: 620px) {
+  .city-pane.street-pane > .city-toolbar { margin:47px 8px 0; }
+  .street-pane .city-toolbar :is([data-city-plan], .street-layer-toggle) { min-width:36px; }
+}
+@container orbit-stage (min-width: 315px) and (max-width: 420px) {
+  .editor-deck[data-view="split"] .street-pane .city-place-locator { position:absolute; right:42px; top:-39px; }
+}
