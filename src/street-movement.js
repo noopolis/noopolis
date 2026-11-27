@@ -1,12 +1,18 @@
 import { agentPose, liveNoise, mix } from "./live-frame.js";
 import { cityMesh } from "./city-mesh.js";
 
-export function streetPose(agent, locate, router, person, scale) {
+export function streetPose(agent, locate, router, person, scale = 1) {
   if (agent.offstage) return { id: agent.id, offstage: true };
-  if (!agent.moving) return { ...locate(agent.place, agent.id), id: agent.id, mode: "walk", child: person?.householdRole === "child", scale };
+  if (!agent.moving) {
+    const place = locate(agent.place, agent.id);
+    return { ...place, id: agent.id, mode: "walk", child: person?.householdRole === "child",
+      scale: Math.min(scale, place.interiorScale ?? scale) };
+  }
   const a = locate(agent.from, agent.id), b = locate(agent.to, agent.id);
-  if (a.inside && a.inside.id === b.inside?.id)
-    return { ...agentPose(agent, locate), mode: "walk", scale, child: person?.householdRole === "child" };
+  if (a.inside && a.inside.id === b.inside?.id) {
+    const here = a.indoor ? a.indoor(a, b)(agent.progress, scale) : agentPose(agent, locate);
+    return { ...here, id: agent.id, moving: true, mode: "walk", scale: here.scale ?? scale, child: person?.householdRole === "child" };
+  }
   const path = router(a.siteId, b.siteId, agent.mode);
   if (!path) return { id: agent.id, offstage: true, unrouted: true, moving: true, from: agent.from, to: agent.to, mode: agent.mode };
   const t = agent.progress, lead = a.door ? .12 : 0, tail = b.door ? .12 : 0;
@@ -16,7 +22,8 @@ export function streetPose(agent, locate, router, person, scale) {
     const leaving = t < lead, end = leaving ? a : b;
     const from = leaving ? end.at : end.door, to = leaving ? end.door : end.at;
     const part = leaving ? t / lead : (t - 1 + tail) / tail;
-    step = { at: mix(from, to, part), inside: end.inside, mode: "walk",
+    step = end.indoor ? end.indoor(leaving ? end : undefined, leaving ? undefined : end)(part, scale) :
+      { at: mix(from, to, part), inside: end.inside, mode: "walk",
       heading: Math.atan2(to[2] - from[2], to[0] - from[0]), stride: part * Math.hypot(to[0] - from[0], to[2] - from[2]) };
   } else {
     const progress = (t - lead) / (1 - lead - tail);
@@ -26,7 +33,7 @@ export function streetPose(agent, locate, router, person, scale) {
     step.stride = fraction * path.length;
     if (step.mode !== "walk" && agent.route) step.rideId = agent.route + "/" + (agent.departedAt ?? "") + "/" + (step.rideId || step.mode);
   }
-  return { ...step, id: agent.id, moving: true, child, scale };
+  return { ...step, id: agent.id, moving: true, child, scale: step.scale ?? scale };
 }
 
 export function streetServices(router, distance, scale) {

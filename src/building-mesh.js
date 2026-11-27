@@ -150,7 +150,7 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
   const { width: w, depth: d, rw, rd, hall, summit } = b;
   const seats = [],
     labels = [],
-    partitions = [];
+    partitions = [], passages = [];
   local.tag(b.root.id);
   local.box(0, -0.02, 0, w + 0.3, 0.16, d + 0.3, summit ? "#b4a488" : "#9cafa3");
   local.ground(0, 0, w, d, 0.142, summit ? "#e6d9bc" : "#d5d5bc");
@@ -168,6 +168,7 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
     local.tag(owner);
     local.ground(x, z, rw - 0.21, rd - 0.19, 0.18, rooms[i % rooms.length]);
     const door = (side * hall) / 2;
+    passages.push({ door: [x, 0, door], bounds: [x - rw / 2, x + rw / 2, z - rd / 2, z + rd / 2] });
     for (const sign of [-1, 1]) {
       const mid = x + sign * (rw / 4 + 0.34),
         span = rw / 2 - 0.7;
@@ -196,21 +197,24 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
     }
     r.people.forEach((p, k) => {
       local.tag(p.id);
-      let sx, sz;
+      let sx, sz, aisleX;
       let pose = { seated: true };
       if (r.delegation) {
         const a = ((k % 4) / 4) * Math.PI * 2 + (r.people.length === 1 ? 0 : Math.PI / 4);
         sx = x + Math.sin(a) * (k >= 4 ? 2.06 : 1.4);
         sz = z - Math.cos(a) * (k >= 4 ? 1.87 : 1.17);
+        aisleX = x + (Math.sign(sx - x) || 1) * rw * .35;
         chair(local, sx, sz, tint);
       } else {
         const cols = Math.min(4, Math.max(2, Math.ceil(r.people.length / 2)));
-        sx = x + ((k % cols) - (cols - 1) / 2) * Math.min(1.85, (rw - 0.32) / cols);
+        const pitch = Math.min(1.85, (rw - 0.32) / cols);
+        sx = x + ((k % cols) - (cols - 1) / 2) * pitch;
+        aisleX = sx + (Math.sign(x - sx) || 1) * pitch / 2;
         const dz = z + (Math.floor(k / cols) - 0.5) * 2.44 + 0.3;
         pose = furnishWorkstation(local, sx, dz, r, p);
         sz = dz - 0.74;
       }
-      const seat = { p, x: sx, z: sz, ...pose };
+      const seat = { p, x: sx, z: sz, aisleX, ...pose };
       furnishRobot(local, seat);
       seats.push({ ...seat, room: r.key });
     });
@@ -222,7 +226,7 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
   const stairs = staircase(local, b.root.id, -w / 2 + 1.35, 0.16, 0, index, b.floors.length);
   const { frontX, frontZ } = floorFacing(yaw, plan);
   const walls = floorWalls(0, 0, w, d, 0.42, summit ? 2.6 : 2.25, partitions, frontX, frontZ);
-  return { mesh: local, seats, labels, plenary: plenaryAt, stairs, partitions, walls };
+  return { mesh: local, seats, labels, plenary: plenaryAt, stairs, partitions, walls, hallZ: 0, passages };
 }
 
 export function upperFloor(m, b, index, yaw, plan) {

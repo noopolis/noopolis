@@ -3,6 +3,7 @@ import { anchorsOnly } from "./city-mesh.js";
 import { floorInWorld } from "./city-cutaway.js";
 import { liveNoise } from "./live-frame.js";
 import { metropolisFloor } from "./metropolis-layout.js";
+import { indoorWalk } from "./indoor-walk.js";
 
 // Design keys become points in the mounted scene. A location is
 // { at, door?, inside?: { id, floor }, seated } in that scene's own metres.
@@ -16,7 +17,7 @@ function roomGroup(key, groups) {
 
 export function streetLocator(city, project, resolve) {
   const groups = new Map(project.teams.map((t) => [t.id, t]));
-  const interiors = new Map();
+  const interiors = new Map(), walks = new WeakMap();
   function interior(building, floor) {
     const key = building.id + "/" + floor;
     if (!interiors.has(key)) interiors.set(key, floorInWorld(building, floor, anchorsOnly));
@@ -43,11 +44,14 @@ export function streetLocator(city, project, resolve) {
       : spot
         ? [spot[0] + scatter(agentId, "x", 0.5), inside.base, spot[2] - 0.35 + scatter(agentId, "z", 0.3)]
         : [building.x, inside.base, building.z];
+    if (!walks.has(building)) walks.set(building, indoorWalk(building, index => interior(building, index)));
     return {
       at,
       siteId: building.id,
       door: building.entrance,
       inside: { id: building.id, floor },
+      indoor: walks.get(building),
+      interiorScale: inside.sy, aisleX: seat?.aisleX,
       seated: !!seat,
     };
   }

@@ -76,8 +76,12 @@ export function floorInWorld(place, index, mesh) {
     sy,
     faces: local.mesh.faces.map((f) => ({ ...f, points: f.points.map(project) })),
     partitions: local.partitions.map((edge) => edge.map(project)),
-    seats: local.seats.map(move),
-    stairs: local.stairs && move(local.stairs),
+    hallZ: z + local.hallZ * sz,
+    passages: local.passages.map(({ door, bounds: [left, right, back, front] }) => ({
+      door: project(door), bounds: [x + left * sx, x + right * sx, z + back * sz, z + front * sz],
+    })),
+    seats: local.seats.map(seat => ({ ...move(seat), aisleX: x + seat.aisleX * sx })),
+    stairs: local.stairs && { ...move(local.stairs), foot: project(local.stairs.foot), top: project(local.stairs.top) },
     labels: local.labels.map(move),
   };
 }

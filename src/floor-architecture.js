@@ -16,7 +16,8 @@ export function staircase(mesh, owner, x, y, z, index, count, scale = 1) {
   }
   mesh.tag(owner);
   mesh.box(x, y + 0.95 * scale, z - 0.62 * scale, 2.12 * scale, 0.07 * scale, 0.07 * scale, "#687d74");
-  return { index, at: [x, y + 1.05 * scale, z] };
+  return { index, at: [x, y + 1.05 * scale, z],
+    foot: [x - .98 * scale, y, z], top: [x + .98 * scale, y + .96 * scale, z] };
 }
 
 export function floorFacing(yaw, plan) {
