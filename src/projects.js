@@ -6,6 +6,7 @@ import { summitWorlds } from "./summit-worlds.js";
 import { evianReplay } from "./summit-replay.js";
 import { presets } from "./presets.js";
 import { europeanDistrict } from "./european-district.js";
+import { pressShift } from "./press-shift.js";
 import { setSkin } from "./scene-kind.js";
 import { captureTemplate } from "./templates.js";
 
@@ -18,6 +19,7 @@ export const kindOfProject = (s) => s.projectType || "society";
 export const projectRoot = (s) => s.teams.find((t) => t.id === s.rootGroupId) || s;
 
 export const societyPresets = [
+  pressShift(),
   evianReplay(),
   canalWard(),
   canalMetropolis(),

@@ -2,6 +2,23 @@
 
 ## Status
 
+The operator chose scripted or seeded weighted decisions and a TypeScript
+in-memory room transport for the browser. Weather is optional world
+infrastructure. Rain, cloud, sunshine, wet ground and wind must have measured
+world values. The browser and downloaded run must use the same declarations.
+Three implementation agents delivered the Simfile browser session, Spawnfile
+organization and renderer. The editor integrates their public entries and
+packages the same code with the project.
+
+The pilot uses Press shift. Spool-8 leaves at tick 2, reaches the press at 6
+and can operate it at 8. A late arrival leaves the edition unprinted. In the
+scripted storm, wetness lasts beyond rainfall. An agent may respond to a
+public reading or an earlier message in a room it can read. The TypeScript
+transport and every decision reset when the day loops. Simfile accepts an
+optional named route so a cyclist and a bus rider can share real endpoints.
+The editor loads a self-contained classic worker because Chrome refuses module
+workers on the portable file URL. The ZIP uses the same engine and declarations.
+
 The operator chose live authoring in Noopolis World. Creating or opening a
 design should show its agents moving and using their workstations while the
 author shapes a route, adjusts its timing or changes an activity. A session or
@@ -12,11 +29,20 @@ a script, seeded chance or an LLM may choose an allowed action. The acceptance
 check is to edit a route and compare the live arrival and work events with a
 local run exported from that same design and seed.
 
-Two read-only subagents checked the implementation surfaces. Simfile's trace
-runner already advances one tick at a time. The browser build check found
-Node-only dependencies in its current public entry points. Noopolis already
-has a draw pass for the mounted street scene. The browser runtime and its live
-agent positions still need to be connected, including across edits.
+Headless Chrome opened the standalone file offline and recorded the 30-tick
+shift. All 30 observations and 40 world events matched the native Simfile CLI
+after Spawnfile compiled the exact downloaded ZIP. Its three delivered room
+messages matched the Node recording. An 11-tick crossing missed the press
+operation. The browser preserved its camera across this edit, looped, and
+restored the edited project after reload. The optional weather MCP read the
+same completed tick through stdio. Canal Ward's 200 identities, 60 places and
+400 scheduled decisions loaded with no warnings. The full city day was not run.
+An empty design with a forecast can also play and export its standalone Simfile
+before an author adds the first agent.
+
+The Noopolis build and five headless browser checks passed, including a phone
+viewport and a completely offline run. Simfile passed 1,752 tests. Spawnfile's
+full suite passed, including 8,983 Vitest checks and its coverage gates.
 
 Project ZIPs now carry offline checks for the cast, memberships, MCP access,
 room connections, world grants and routes. Native mode compiles the linked
@@ -687,6 +713,6 @@ limit and whether to add a reusable G20 forum alongside the G20 world.
 The operator owns the Fable review. The AGY review requires a supported
 sign-in for its isolated runner.
 
-Story propagation in Simfile, live agent controls and runtime ingestion
+Story propagation in Simfile, deployed agent controls and runtime ingestion
 of curated Mneme ledger entries remain future work. The newsroom web and
 household board cards can connect to independently provided MCP services.

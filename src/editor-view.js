@@ -12,6 +12,7 @@ export function editorPane(s, u, pane, scene, previewTitle) {
   const previewNav = previewTitle ? `<button type="button" class="skin-preview-back" data-action="close-preview" aria-label="Back to Library">${icon("left")}<span>Library</span></button><strong class="skin-preview-title">${esc(previewTitle)}</strong>` : "";
   const add = previewTitle ? "" : `<div class="add-wrap">${btn("shelf", "Add node", "plus", "button coral-action")}</div>`;
   return `<header class="map-title">${previewNav}<div class="title-line">${back}<h1 class="canvas-heading">${esc(focus.name)}</h1></div><p>${summary}</p></header>
+    ${!canvas && !previewTitle ? '<div class="live-mount"></div>' : ""}
     <div class="map-stage"><div class="stage-tools">${canvas ? btn("tool", "Select and move nodes", "pointer", u.tool === "select" ? "on" : "", "select", true) + btn("tool", "Pan canvas", "hand", u.tool === "pan" ? "on" : "", "pan", true) + "<i></i>" : ""}${btn("fit", "Fit view", "fit", "", "", true)}</div>
     ${add}
     ${canvas ? mapContent(s, u, scene) : orbitView() + (!previewTitle && !s.teams.length && !s.people.length ?

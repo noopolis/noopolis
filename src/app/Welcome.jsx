@@ -199,6 +199,7 @@ function StartChoices() {
         ))}
       </div>
       <div className="welcome-secondary">
+        <Action action="start-template" id="society-press-shift" label="Play the newsroom" icon="globe" className="welcome-action" />
         <Action
           action="starter"
           id="saved"

@@ -10,6 +10,7 @@ export function normalizeLiveFrame(frame) {
     const id = text(a?.id);
     if (!id || seen.has(id)) continue;
     seen.add(id);
+    if (a.offstage) { agents.push({ id, moving: false, offstage: true }); continue; }
     const from = text(a.from),
       to = text(a.to),
       progress = unit(a.progress);
@@ -22,6 +23,7 @@ export function normalizeLiveFrame(frame) {
   const w = frame.weather && typeof frame.weather === "object" ? frame.weather : null;
   return {
     tick: Number.isFinite(frame.tick) ? frame.tick : 0,
+    renderTick: Number.isFinite(frame.renderTick) ? frame.renderTick : frame.tick || 0,
     loop: Number.isFinite(frame.loop) ? frame.loop : 0,
     agents,
     weather: w && {
@@ -73,6 +75,7 @@ export const smooth = (lo, hi, n) => {
 
 // Where an agent is now. A trip between buildings leaves by one door and enters by the other.
 export function agentPose(agent, locate) {
+  if (agent.offstage) return { id: agent.id, offstage: true, moving: false };
   if (!agent.moving) {
     const here = locate(agent.place, agent.id);
     return { ...here, id: agent.id, moving: false };
