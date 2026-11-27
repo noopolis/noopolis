@@ -85,9 +85,11 @@ function addRoutines(project, world, decisions, warnings) {
   };
   const people = [...project.people].sort((a, b) => a.id.localeCompare(b.id));
   const journeys = new Map();
+  const clockStart = project.liveSession?.startMinute ?? world.variables?.local_minute?.initial ?? 0;
+  const afterStart = time => (minutesOf(time) - clockStart + 1440) % 1440;
   for (const person of people) {
     const trips = [];
-    const ordered = [...(person.trips || [])].sort((a, b) => a.departure.localeCompare(b.departure));
+    const ordered = [...(person.trips || [])].sort((a, b) => afterStart(a.departure) - afterStart(b.departure));
     for (const trip of ordered) {
       const from = placeFor(trip.from, person, sites), to = placeFor(trip.to, person, sites);
       if (!from || !to) {
