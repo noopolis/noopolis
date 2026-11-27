@@ -1,27 +1,56 @@
-// Interpolate between two observed positions. The next world tick is never guessed.
+// Interpolate only between consecutive observations from the same run.
+const mix = (a, b, amount) => a + (b - a) * amount;
+function sampleSteps(steps, amount, blend) {
+  if (steps.length === 1) return steps[0];
+  const offset = amount * (steps.length - 1);
+  const lower = Math.min(steps.length - 2, Math.floor(offset));
+  return blend(steps[lower], steps[lower + 1], offset - lower);
+}
+function mixPose(a, b, amount) {
+  const difference = b[3] - a[3];
+  return [mix(a[0], b[0], amount), mix(a[1], b[1], amount), mix(a[2], b[2], amount),
+    a[3] + Math.atan2(Math.sin(difference), Math.cos(difference)) * amount];
+}
+function journey(old, next, tick) {
+  if (!old) return null;
+  if (old.from) {
+    const arrival = next.place === old.to || (next.from === old.to && (next.departedAt === tick || next.progress === 0));
+    if (arrival) return { pose: old, end: 1, motion: next.arrivalMotion };
+    if (next.from === old.from && next.to === old.to && next.route === old.route &&
+        next.departedAt === old.departedAt && next.progress >= old.progress)
+      return { pose: old, end: next.progress, motion: next.motion };
+  } else if (old.place === next.from && next.motion?.length) {
+    return { pose: { ...next, progress: next.motion[0] }, end: next.progress, motion: next.motion };
+  }
+  return null;
+}
+
 export function frameTransition(before, after) {
   if (!before || before.loop !== after.loop || before.tick + 1 !== after.tick) return null;
   const previous = new Map(before.agents.map(agent => [agent.id, agent]));
-  const tracks = after.agents.map(agent => {
-    const old = previous.get(agent.id);
-    if (!old?.from) return null;
-    if (agent.place === old.to || (agent.from === old.to && agent.progress === 0)) return { ...old, end: 1 };
-    if (agent.from === old.from && agent.to === old.to && agent.route === old.route &&
-        agent.departedAt === old.departedAt && agent.progress >= old.progress)
-      return { ...old, end: agent.progress };
-    return null;
-  });
+  const tracks = after.agents.map(agent => journey(previous.get(agent.id), agent, after.tick));
+  const cars = new Map((before.vehicles || []).map(car => [car.id, car]));
+  const vehicleTracks = after.vehicles?.map(car => journey(cars.get(car.id), car, after.tick));
   const traffic = Number.isFinite(before.trafficDistance) && Number.isFinite(after.trafficDistance) && before.trafficDistance !== after.trafficDistance;
-  if (!after.weather && !traffic && tracks.every(track => !track)) return null;
+  if (!after.weather && !traffic && !tracks.some(Boolean) && !vehicleTracks?.some(Boolean) &&
+      !after.vehicles?.some(car => car.trail?.length > 1)) return null;
+
+  const along = (track, amount) => ({
+    ...track.pose,
+    progress: track.motion?.length ? sampleSteps(track.motion, amount, mix) : mix(track.pose.progress, track.end, amount),
+  });
   return amount => {
     if (amount >= 1) return after;
-    const agents = after.agents.map((agent, i) => {
-      const track = tracks[i];
-      if (!track) return agent;
-      const { end, ...move } = track;
-      return { ...move, progress: move.progress + amount * (end - move.progress) };
+    const agents = after.agents.map((agent, i) => tracks[i] ? along(tracks[i], amount) : agent);
+    const vehicles = after.vehicles?.flatMap((next, i) => {
+      const old = cars.get(next.id);
+      if (!old) return [];
+      const track = vehicleTracks[i];
+      const car = track ? along(track, amount) : old;
+      const at = next.trail?.length ? sampleSteps(next.trail, amount, mixPose) : old.at;
+      return at ? { ...car, at } : car;
     });
-    return { ...after, agents, renderTick: before.tick + amount,
-      ...(traffic ? { trafficDistance: before.trafficDistance + amount * (after.trafficDistance - before.trafficDistance) } : {}) };
+    return { ...after, agents, ...(vehicles && { vehicles }), renderTick: before.tick + amount,
+      ...(traffic ? { trafficDistance: mix(before.trafficDistance, after.trafficDistance, amount) } : {}) };
   };
 }
