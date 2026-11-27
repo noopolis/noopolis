@@ -124,6 +124,7 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
   m.box(0, -0.42, 0, w + 0.61, 0.48, d + 0.61, "#837c6a");
   m.box(0, 0.035, 0, w + 0.31, 0.1, d + 0.31, "#dfcfab");
   const hallZ = back + rd + hall / 2;
+  const passages = [];
   m.ground(0, hallZ, w, hall, 0.143, "#d7bd93");
   const stairs = staircase(m, place.id, right - 1.4, 0.145, hallZ, index, place.plan.floors.length, 0.88);
   for (let i = 0; i < rooms.length; i++) {
@@ -158,6 +159,7 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
     }
     if (!embedded && col === cols - 1) m.box(outerRight, 0.14, z, 0.14, 1.03, rd, "#dccbad");
     const doorZ = row ? far : near;
+    passages.push({ door: [x, 0, doorZ], bounds: [outerLeft, outerRight, far, near] });
     for (const side of [-1, 1]) {
       const middle = x + side * (rw / 4 + 0.29),
         width = rw / 2 - 0.61;
@@ -174,7 +176,7 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
       label = furnishing.label;
       room.people.forEach((p, k) => seats.push({
         p, x: x + (furnishing.x ?? 0) + k * .74, z: z + (furnishing.z ?? 0),
-        station: furnishing.station, child: room.child,
+        station: furnishing.station, child: room.child, aisleX: x + rw * .3,
       }));
     } else if (room.type === "bedroom") {
       rug(m, x + 0.77, z + 0.38, 2.07, 2.52, textiles[(index + i + 2) % textiles.length]);
@@ -182,7 +184,7 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
       m.box(outerRight - 0.54, 0.14, far + 0.85, 0.67, 1.17, 1.18, "#b18c68");
       m.box(outerRight - 0.54, 1.29, far + 0.85, 0.75, 0.1, 1.27, "#cfac80");
       room.people.forEach((p, k) =>
-        seats.push({ p, x: x + 0.42 + k * 1.04, z: z + 1.12 - k * 0.22, child: room.child }),
+        seats.push({ p, x: x + 0.42 + k * 1.04, z: z + 1.12 - k * 0.22, child: room.child, aisleX: x + rw * .3 }),
       );
     } else if (room.type === "living") living(m, x, z);
     else if (room.type === "kitchen") kitchen(m, x, z);
@@ -195,7 +197,7 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
           dz = z + (Math.floor(k / across) - 0.5) * 2.25 + 0.41;
         m.tag(p.id);
         const pose = furnishWorkstation(m, dx, dz, place, p);
-        seats.push({ p, x: dx, z: dz - 0.74, ...pose });
+        seats.push({ p, x: dx, z: dz - 0.74, aisleX: dx + (Math.sign(x - dx) || 1) * stride / 2, ...pose });
       });
       m.tag(place.id);
       if (school && !roman) m.box(x + 1.14, 1.05, far + 0.15, 2.95, 0.81, 0.085, "#527a70");
@@ -220,6 +222,7 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
     seats,
     labels,
     stairs,
+    hallZ, passages,
     partitions,
     width: w,
     depth: d,
