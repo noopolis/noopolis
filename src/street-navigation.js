@@ -1,5 +1,7 @@
 import { nativeRoadRange, serviceStations, streetClearancePath } from "./street-clearance-path.js";
 import { navigationGraph } from "./street-navigation-graph.js";
+import { appendWalkGraph } from "./street-walk-graph.js";
+import { walkingBindings } from "./street-walk-routes.js";
 
 // Folder imports may predate road edits. Adopt a binding only when the native
 // course is identical to the one implied by the stored bays or signed bus line.
@@ -10,20 +12,22 @@ function sameCourse(rows, candidate) {
 }
 
 export function installStreetNavigation(world, session, getStreets, authored) {
-  if (world.navigation !== undefined) return false;
+  const existing = world.navigation;
+  if (existing?.links?.some(([, , section]) => typeof section === "string" && section.startsWith("walk/"))) return false;
   const streets = getStreets();
-  if (!streets?.city.streetPaths?.roads?.length) return false;
+  const network = streets?.city.streetPaths;
+  if (!network?.walkways?.length && !network?.roads?.length) return false;
   const { router, locate } = streets;
   const bindings = [];
   function attach(record, pathField, viaField, regenerate) {
     const rows = record[pathField];
-    if (!rows || record[viaField] !== undefined) return;
+    if (!rows || (!existing && record[viaField] !== undefined)) return;
     let range = nativeRoadRange(rows);
     if (!range) {
       const candidate = regenerate();
       if (sameCourse(rows, candidate)) range = nativeRoadRange(candidate);
     }
-    if (range) bindings.push({ rows, range, bind: marks => { record[viaField] = marks; } });
+    if (range) bindings.push({ rows, range, bind: marks => { if (!existing) record[viaField] = marks; } });
   }
   for (const route of Object.values(world.routes || {})) {
     for (const [driver, clearance] of Object.entries(route.clearance || {})) {
@@ -58,8 +62,19 @@ export function installStreetNavigation(world, session, getStreets, authored) {
       });
     }
   }
-  if (authored && !bindings.length) return false;
-  const graph = navigationGraph(streets.city.streetPaths, bindings);
+  const walks = walkingBindings(world, session, streets, authored, sameCourse);
+  if (authored && !existing && !bindings.length && !walks.length) return false;
+  const graph = navigationGraph(network, bindings);
+  if (existing) {
+    // An older Noopolis export can be extended only when its ordered driving
+    // graph matches exactly. Custom native indices and closures keep their meaning.
+    const unchanged = (a, b) => Array.isArray(a) && a.length === b.length &&
+      a.every((row, i) => row.length === b[i].length && row.every((n, k) => n === b[i][k]));
+    if (!unchanged(existing.nodes, graph.nodes) || !unchanged(existing.links, graph.links)) return false;
+    appendWalkGraph(existing, network, walks);
+    return existing.links.length > graph.links.length;
+  }
+  appendWalkGraph(graph, network, walks);
   if (!graph.links.length) return false;
   world.navigation = graph;
   return true;

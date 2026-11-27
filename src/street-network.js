@@ -2,7 +2,8 @@ import { StreetGraph } from "./street-paths-graph.js";
 import { placeParking, prepareStreetParking } from "./street-parking.js";
 import { clearanceArea, parkingClearance } from "./street-parking-geometry.js";
 import { placeLamp } from "./street-light-surfaces.js";
-import { placeRoad } from "./street-road-sections.js";
+import { placeRoad, scopedSection } from "./street-road-sections.js";
+import { prepareWalkways } from "./street-walkways.js";
 
 const composedClearance = new WeakMap();
 
@@ -29,7 +30,8 @@ export function streetNetwork({
   walk = new StreetGraph(), road = new StreetGraph(true), track = new StreetGraph(), river = new StreetGraph(),
   ports = new Map(), stops = {}, parking = new Map(), ...geometry
 } = {}) {
-  return { walk, road, track, river, ports, parking, lamps: [], roads: [], stops: { bus: [], rail: [], boat: [], ...stops }, ...geometry };
+  return { walk, road, track, river, ports, parking, lamps: [], roads: [], walkways: [],
+    stops: { bus: [], rail: [], boat: [], ...stops }, ...geometry };
 }
 
 export function connectStreetGate(network, id, walk, lanes = []) {
@@ -44,10 +46,12 @@ export function connectStreetGate(network, id, walk, lanes = []) {
 export function composeStreetNetwork(target, source, scope, transform, name) {
   prepareStreetParking(target);
   prepareStreetParking(source);
+  prepareWalkways(source);
   for (const name of ["walk", "road", "track", "river"])
     for (const edge of source[name].edges)
-      target[name].link(transform(edge.from), transform(edge.to), edge.surface, edge.section && scope + "/" + edge.section);
-  for (const section of source.roads || []) target.roads.push(placeRoad(section, scope, transform, name));
+      target[name].link(transform(edge.from), transform(edge.to), edge.surface, edge.section && scopedSection(edge.section, scope));
+  for (const kind of ["roads", "walkways"])
+    for (const section of source[kind] || []) target[kind].push(placeRoad(section, scope, transform, name));
   for (const [id, port] of source.ports) {
     target.ports.set(id, { walk: transform(port.walk), ...(port.drive && { drive: transform(port.drive) }),
       ...(port.parkingArea !== undefined && { parkingArea: scope + "/" + port.parkingArea }) });
@@ -78,13 +82,15 @@ export function joinRegionalPaths(network, routes, transform, name = id => Strin
     const across = transform(margin);
     const halfWidth = Math.hypot(across[0] - road[0][0], across[2] - road[0][2]);
     const label = from === to ? (name(from) || "Regional") + " settlement road" : [from,to].filter(Boolean).map(name).join(" to ");
-    network.roads.push({ id, label, lanes: 1,
+    network.roads.push({ id, label, lanes: 1, kind: "road",
       points: road, halfWidth: halfWidth || .775 });
+    network.walkways.push({ id: "walk/" + id, label: label + " · footway", kind: "walkway",
+      surface: "regional-road", points: road, halfWidth: (halfWidth || .775) * .55 });
     for (const [id, point] of [[from, road[0]], [to, road.at(-1)]])
       if (id && !network.ports.has(id)) network.ports.set(id, { walk: point, drive: point });
     for (let i = 1; i < road.length; i++) {
       const a = road[i - 1], b = road[i];
-      network.walk.link(a, b, "regional-road");
+      network.walk.link(a, b, "regional-road", "walk/" + id);
       network.road.link(a, b, "regional-road", id);
       network.road.link(b, a, "regional-road", id);
     }

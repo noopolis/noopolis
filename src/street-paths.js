@@ -1,6 +1,7 @@
 import { sampledPath } from "./street-paths-graph.js";
 import { prepareStreetParking } from "./street-parking.js";
 import { busCircuitNetwork } from "./street-paths-bus.js";
+import { prepareWalkways } from "./street-walkways.js";
 
 const modes = new Map(
   Object.entries({
@@ -49,6 +50,7 @@ export function createStreetRouter(city) {
   if (network) prepareStreetParking(network, {
     scale: city.residentScale ?? 1, area: city.id, bounds: city.bounds, buildings: city.buildings?.values(),
   });
+  if (network) prepareWalkways(network, city.buildings?.values());
   const trips = new Map(),
     searches = new Map(), bySite = new Map();
   const physicalSite = id => network?.ports.has(id) ? id : city.places?.get(id)?.building?.id ?? id;

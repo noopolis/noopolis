@@ -109,7 +109,7 @@ test("a real car and a scheduled bus can skirt a closed block and reconnect at t
 
 test("all 200-resident car and bus bindings agree with both the original motion and the selectable physical roads", () => {
   const project = canalMetropolis(), { world, bytes } = compile(project), { roads } = streetContext(project)().city.streetPaths;
-  assert.deepEqual(new Set(world.navigation.links.map(e => e[2]).filter(Boolean)), new Set(roads.map(r => r.id)));
+  assert.deepEqual(new Set(world.navigation.links.map(e => e[2]).filter(id => id && !id.startsWith("walk/"))), new Set(roads.map(r => r.id)));
   assert.equal(new Set(roads.map(r => r.label)).size, roads.length);
   const graph = network(world.navigation), vehicles = cars(world), service = buses(world);
   assert.equal(vehicles.length, 20); assert.equal(service.length, 24);
