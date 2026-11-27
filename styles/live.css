@@ -35,6 +35,14 @@
 .live-log { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid #465046; }
 .live-log li { display: flex; gap: 8px; border-bottom: 1px solid #394238; padding: 5px 0; line-height: 1.4; }
 .live-log li span { min-width: 19px; color: #b8cbad; font-variant-numeric: tabular-nums; }
+.live-fleet { margin: 8px 0 10px; border-block: 1px solid #465046; }
+.live-fleet summary { padding: 7px 0; font-weight: 650; }
+.live-fleet summary span, .live-fleet li span { color: #c2d1bd; font-weight: 450; }
+.live-fleet summary span { margin-left: 5px; }
+.live-fleet ul { list-style: none; padding: 0; margin: 0; max-height: 190px; overflow-y: auto; }
+.live-fleet li { display: grid; gap: 2px; padding: 6px 0; line-height: 1.4; }
+.live-fleet li + li { border-top: 1px solid #394238; }
+.live-driver { padding: 2px 0; border: 0; background: transparent; color: #daf0d3; font: inherit; text-decoration: underline; cursor: pointer; }
 @container (max-width: 530px) { .map-panel:has(.live-dock) > .map-title p { display: none; } .map-panel:has(.live-dock) > .map-title .title-line { max-width: 100%; } }
 @container (max-width: 335px) { .live-sky { display: none; } .map-panel:has(.live-dock) > .map-title { padding-right: 154px; } }
 @media (max-height: 650px) { .live-popover { max-height: 40vh; } }

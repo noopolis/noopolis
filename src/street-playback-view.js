@@ -1,9 +1,11 @@
 import { streetLive } from "./live-scenes.js";
 import { drawIcons, icon } from "./visuals.js";
+import { vehicleDisplay } from "./vehicle-inspection.js";
+import { streetVehicleAt } from "./street-vehicle-picking.js";
 
 // A moving resident needs another picture. Only a camera change or a resident
 // entering or leaving the open floor needs new label positions.
-export function streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, redrawCamera) {
+export function streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, redrawCamera, inspectDriver) {
   const live = streetLive(canvas, city, project, resolve);
   const paths = document.createElement("button");
   paths.type = "button";
@@ -19,15 +21,22 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
   warning.hidden = true;
   toolbar.parentElement.append(warning);
   const pane = canvas.closest(".orbit-pane");
+  const fleet = vehicleDisplay(pane.closest(".map-panel"));
+  fleet.inspect = inspectDriver;
+  let traffic = [], overlay, notify;
   let camera, ratio, cut, labels, lastHidden, scheduled = 0, cameraDirty = false;
 
   function paint(changedCamera = false) {
     if (!camera) return;
     live.prepare(cut);
-    const traffic = live.traffic(cut);
-    const vehicles = String(traffic.reduce((sum, item) => sum + (item.mode !== "walk" ? 1 : 0), 0));
-    if (pane.dataset.liveVehicles !== vehicles) pane.dataset.liveVehicles = vehicles;
-    painter.draw(camera, ratio, live.network(cut, ui.showWalkways), traffic);
+    traffic = live.traffic(cut);
+    const { vehicles, parked, driving, waiting } = fleet.update(traffic);
+    if (pane.dataset.liveVehicles !== String(vehicles)) pane.dataset.liveVehicles = String(vehicles);
+    if (pane.dataset.liveCarsParked !== String(parked)) pane.dataset.liveCarsParked = String(parked);
+    if (pane.dataset.liveCarsDriving !== String(driving)) pane.dataset.liveCarsDriving = String(driving);
+    if (pane.dataset.liveCarsWaiting !== String(waiting)) pane.dataset.liveCarsWaiting = String(waiting);
+    overlay = live.network(cut, ui.showWalkways);
+    painter.draw(camera, ratio, overlay, traffic);
     live.paint(camera, cut);
     if (warning.textContent !== live.warning) {
       warning.textContent = live.warning;
@@ -35,6 +44,7 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
     }
     if (changedCamera || (cut?.amount > .72 && cut.hidden !== lastHidden)) labels();
     lastHidden = cut?.hidden;
+    notify?.(changedCamera);
   }
   function queue(cameraChanged = false) {
     cameraDirty ||= cameraChanged;
@@ -50,6 +60,8 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
     paint();
   };
   return {
+    onPaint: listener => { notify = listener; },
+    vehicleAt: (x, y) => camera && fleet.read()?.rows.length ? streetVehicleAt(city.mesh, camera, x, y, overlay, traffic) : null,
     moveCamera: () => queue(true),
     draw(view, pixelRatio, overlay, position) {
       if (scheduled) cancelAnimationFrame(scheduled);
@@ -71,6 +83,8 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
     dispose() {
       cancelAnimationFrame(scheduled);
       warning.remove();
+      delete fleet.inspect;
+      fleet.clear();
       live.dispose();
     },
   };

@@ -13,6 +13,7 @@ import { cityTour } from "./city-tour.js";
 import { streetNavigation, streetWorldLabels } from "./street-world-navigation.js";
 import { roomLocator } from "./street-rooms.js";
 import { streetPlaybackView } from "./street-playback-view.js";
+import { streetTooltip } from "./street-tooltip.js";
 import { cityHome, romanEmpireHome } from "./orbit-camera.js";
 import { bindOrbitInput } from "./orbit-input.js";
 import { drawIcons, esc, icon } from "./visuals.js";
@@ -47,16 +48,18 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
   const locator = toolbar.querySelector("select"), planToggle = toolbar.querySelector("[data-city-plan]");
   drawIcons(toolbar);
   const travel = document.createElement("div");
-  const tip = document.createElement("output");
-  tip.className = "city-tip";
-  tip.hidden = true;
-  space.append(tip);
   const abort = new AbortController(), { signal } = abort;
   const showRooms = roomLocator(toolbar, ui, go, signal);
   const painter = cityPainter(canvas, mesh), flight = cameraFlight(signal);
-  const live = streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, draw);
+  const inspectDriver = id => inspect(id, true, true, true);
+  const live = streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, draw, inspectDriver);
   const floors = cityFloorView(space, ui, mesh, draw, signal, visitUnit);
   let camera, worldFit, overlay, target, site, district, room, tour, tourEvents, reframing = false;
+  const tip = streetTooltip(space, signal, project, live.vehicleAt, (x, y) => {
+    const b = !target && camera && buildings.get(placeAt(mesh, camera, x, y, overlay));
+    return b ? b.name + " · " + (b.unitSites.length > 1 ? count(b.unitSites.length, "household") : count(b.members.length, "agent")) : "";
+  });
+  live.onPaint(tip.refresh);
   signal.addEventListener("abort", () => tourEvents?.abort(), { once: true });
   let scopeBounds = city.bounds, scopeHeight = city.height, destinations = [];
   const localPoint = event => {
@@ -208,7 +211,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     const before = space.getBoundingClientRect();
     const focusOnMap = space.contains(document.activeElement);
     flight.cancel();
-    tip.hidden = true;
+    tip.hide();
     ui.cityPlan = false;
     planToggle.setAttribute("aria-pressed", "false");
     tools.hidden = false;
@@ -314,6 +317,8 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     }
     if (event.defaultPrevented || !camera || event.target.closest("button") || !space.contains(event.target)) return;
     const { x, y } = localPoint(event);
+    const vehicle = live.vehicleAt(x, y);
+    if (vehicle) return inspectDriver(vehicle.driver);
     const id = placeAt(mesh, camera, x, y, overlay);
     if (id && id !== target?.id) open(id);
   }, { signal });
@@ -322,29 +327,6 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     if (project.people.some(p => p.id === id)) inspect(id, true);
     else go(id);
   }, { signal });
-  let hoverFrame;
-  space.addEventListener("pointermove", event => {
-    cancelAnimationFrame(hoverFrame);
-    if (target || event.buttons || event.pointerType === "touch" || event.target.closest("button")) {
-      tip.hidden = true;
-      return;
-    }
-    const { x, y } = localPoint(event);
-    hoverFrame = requestAnimationFrame(() => {
-      const p = camera && buildings.get(placeAt(mesh, camera, x, y));
-      tip.hidden = !p;
-      if (!p) return;
-      tip.textContent = p.name + " · " + (p.unitSites.length > 1 ? count(p.unitSites.length, "household")
-        : count(p.members.length, "agent"));
-      tip.style.left = Math.max(4, Math.min(space.clientWidth - tip.offsetWidth - 4, x + 12)) + "px";
-      tip.style.top = Math.max(0, y - 32) + "px";
-    });
-  }, { signal });
-  space.addEventListener("pointerleave", () => {
-    cancelAnimationFrame(hoverFrame);
-    tip.hidden = true;
-  }, { signal });
-
   space.addEventListener("dragover", event => {
     if (actions.drop && event.dataTransfer.types.includes("application/x-noopolis")) event.preventDefault();
   }, { signal });
@@ -391,7 +373,6 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     setLiveFrame: live.set,
     dispose() {
       abort.abort();
-      cancelAnimationFrame(hoverFrame);
       live.dispose();
       painter.dispose();
     },
