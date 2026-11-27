@@ -212,3 +212,21 @@ test("an edited school run cannot take a child home without the adult at school"
   assert.deepEqual(ticks.at(-1).sample.occupancy[office], [adult.id]);
   assert.equal(ticks.some(t => t.sample.transit.some(a => a.mode === "car")), false);
 });
+
+
+test("a night-shift worker starts at home when the return journey falls after midnight", () => {
+  const ward = canalWard(1), worker = ward.people[0];
+  const [home, work] = worker.teamIds;
+  ward.liveSession = { startMinute: 19*60 + 20, ticks: 8 };
+  worker.trips = [
+    { id: "homeward", from: work, to: home, departure: "06:00", minutes: 10, mode: "Walk", channels: [] },
+    { id: "night-shift", from: home, to: work, departure: "19:30", minutes: 10, mode: "Walk", channels: [] },
+  ];
+  const session = createSession(sessionInput(projectFiles(ward)));
+  const frames = Array.from({length: 8}, () => session.step().frame);
+  const poses = frames.map(f => f.agents.find(a => a.id === worker.id));
+  assert.equal(poses[0].place,home);
+  assert.equal(frames[2].daylight.phase,"night");
+  assert.ok(poses.some(a => a.from === home && a.to === work));
+  assert.equal(poses.at(-1).place,work);
+});
