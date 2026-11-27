@@ -74,7 +74,7 @@ export function streetWorldLabels(layer, project, ui, city, districts) {
     }
     return nearest;
   }
-  return (camera, inside, district) => {
+  return (camera, inside, district, away) => {
     const local = city.regions ? townAt(camera) : district;
     const key = local?.id || "";
     if (previous !== key) {
@@ -84,7 +84,7 @@ export function streetWorldLabels(layer, project, ui, city, districts) {
         !city.regions && !local, sites);
     }
     cityLayer.hidden = !!city.regions && !local && !inside;
-    const occupied = cityLayer.hidden ? [] : position(camera, camera.w, camera.h, inside);
+    const occupied = cityLayer.hidden ? [] : position(camera, camera.w, camera.h, inside, away);
     for (const { region, el } of labels) {
       const p = camera.project(region.anchor);
       el.hidden = !!inside || local?.id === region.id || p.x < 0 || p.x > camera.w || p.y < 0 || p.y > camera.h;

@@ -231,7 +231,7 @@ export function upperFloor(m, b, index, yaw, plan) {
   const y = 0.57 + index * b.story;
   const raise = ([x, dy, z]) => [x, y + dy, z];
   const move = (node) => ({ ...node, at: raise(node.at) });
-  for (const f of floor.mesh.faces) m.surface(f.points.map(raise), f.paint, f.owner);
+  for (const f of floor.mesh.faces) m.surface(f.points.map(raise), f.paint, f.owner, f.figure);
   return {
     seats: floor.seats.map(move),
     labels: floor.labels.map(move),

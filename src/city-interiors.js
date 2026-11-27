@@ -232,6 +232,7 @@ export function interiorMesh(place, index, embedded = false) {
 export function furnishRobot(m, seat) {
   const { p, x, z, seated } = seat;
   m.tag(p.id);
+  m.figure(p.id);
   const hardware = robotHardware(p.id),
     enamel = robotEnamel(hardware);
   const scale = seat.child ? 0.83 : 1,
@@ -255,5 +256,6 @@ export function furnishRobot(m, seat) {
   const head = hip + 0.48 * scale;
   m.box(x, head, z, 0.49 * scale, 0.37 * scale, 0.36 * scale, enamel);
   m.box(x, head + 0.06 * scale, z + 0.185 * scale, 0.39 * scale, 0.22 * scale, 0.04, "#3f5656");
+  m.figure(null);
   seat.at = [x, head + 0.35 * scale, z];
 }

@@ -5,6 +5,7 @@ import { buildingFloorView } from "./building-floor-view.js";
 import { floorNavigation } from "./floor-navigation.js";
 import { cityCamera, moveCamera, placeAt } from "./city-painter.js";
 import { zoomAt } from "./city-cutaway.js";
+import { buildingLive } from "./live-scenes.js";
 import { isometric } from "./orbit-camera.js";
 import { bindOrbitInput } from "./orbit-input.js";
 import { count } from "./elements.js";
@@ -117,7 +118,9 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
   const abort = new AbortController(),
     { signal } = abort;
   let scene, position, labelScene, labelFocus, cam, roomCamera;
-  const floors = buildingFloorView(canvas, b);
+  const floors = buildingFloorView(canvas, b),
+    live = buildingLive(canvas, b, s);
+  let away = null;
   const summitNav = b.summit && summitCamera(u, b, draw, signal);
   const nav = floorNavigation(pane, {
     signal,
@@ -213,9 +216,11 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
       cam = moveCamera(cameraFrom, roomCamera, nav.progress);
       if (nav.progress === 1) cameraFrom = null;
     }
-    floors.draw(cam, ratio, section);
+    away = live.prepare(scene);
+    floors.draw(cam, ratio, section, away);
+    live.paint(cam, section.walls, nav.position, scene.bounds);
     layer.style.opacity = String(b.summit ? 1 : nav.labelOpacity);
-    nav.landings(cam, section.landings, position(cam));
+    nav.landings(cam, section.landings, position(cam, away));
     badge.textContent = Math.round(u.zoom * 100) + "%";
   }
   function fit() {
@@ -289,7 +294,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     const rect = space.getBoundingClientRect();
     return (
       e.target.closest("[data-orbit-id]")?.dataset.orbitId ||
-      (cam && placeAt(scene.mesh, cam, e.clientX - rect.left, e.clientY - rect.top))
+      (cam && placeAt(scene.mesh, cam, e.clientX - rect.left, e.clientY - rect.top, away && { layers: [], hidden: away }))
     );
   }
   pane.addEventListener(
@@ -334,9 +339,14 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     fit,
     resize: draw,
     select() { labelScene = null; },
+    setLiveFrame(frame) {
+      live.set(frame);
+      draw();
+    },
     dispose() {
       abort.abort();
       if (summitNav) summitNav.stop();
+      live.dispose();
       floors.dispose();
     },
     follow(id) {

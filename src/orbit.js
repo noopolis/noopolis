@@ -5,6 +5,7 @@ import { orbitLayout } from "./orbit-layout.js";
 import { paintOrbit } from "./orbit-paint.js";
 import { orbitScope } from "./orbit-scope.js";
 import { nodeControl, pathControls } from "./orbit-view.js";
+import { graphLive } from "./live-scenes.js";
 import { drawRobotAvatars } from "./robot-avatars.js";
 import { drawIcons } from "./visuals.js";
 
@@ -20,7 +21,8 @@ export function orbit(canvas, s, u, inspect, actions) {
   const badge = stage.querySelector("[data-zoom]");
   const abort = new AbortController(),
     { signal } = abort;
-  const flight = cameraFlight(signal);
+  const flight = cameraFlight(signal),
+    live = graphLive(canvas, s);
   let scene,
     layout,
     sizeKey,
@@ -59,6 +61,7 @@ export function orbit(canvas, s, u, inspect, actions) {
         layout.first + 1 + "–" + (layout.first + layout.points.length - 1) + " of " + layout.total;
     }
     hits = paintOrbit(canvas, u, scene, layout, elements, hovered);
+    live.paint(u, layout, hits, scene.owner.id, elements);
     badge.textContent = Math.round(u.zoom * 100) + "%";
     restoreFocus?.focus({ preventScroll: true });
   }
@@ -194,5 +197,15 @@ export function orbit(canvas, s, u, inspect, actions) {
   bindOrbitInput(space, u, stage.querySelector(".orbit-tools"), { draw, zoom, open, fit, up, interrupt: flight.cancel }, signal);
   load();
   draw();
-  return { draw, zoom, fit, resize: draw, dispose: () => abort.abort() };
+  return {
+    draw, zoom, fit, resize: draw,
+    setLiveFrame(frame) {
+      live.set(frame);
+      draw();
+    },
+    dispose() {
+      abort.abort();
+      live.dispose();
+    },
+  };
 }

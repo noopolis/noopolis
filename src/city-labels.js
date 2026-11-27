@@ -83,7 +83,7 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
     drawIcons(layer);
     drawRobotAvatars(layer);
   }
-  function positionLabels(camera, w, h, inside) {
+  function positionLabels(camera, w, h, inside, away) {
     const nextMode = inside
       ? "inside:" + inside.id + "/" + inside.index + "/" + u.selected + "/" + (u.buildingRoom || "")
       : whole && city.districts.size > 1 && u.zoom < 1.32
@@ -98,7 +98,9 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
       const el = n.el;
       const reveal =
         mode !== "districts" || n.type === "district" || (n.type === "office" && w > 640 && places.length <= 90);
-      if (!reveal || n.x < 2 || n.y < 2 || n.x > w - 2 || n.y > h - 2) {
+      // A live agent away from this seat is drawn where it is now.
+      const absent = n.type === "person" && away?.has(n.id);
+      if (absent || !reveal || n.x < 2 || n.y < 2 || n.x > w - 2 || n.y > h - 2) {
         el.hidden = true;
         continue;
       }

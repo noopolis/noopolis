@@ -58,7 +58,7 @@ function localFloor(place, index) {
   return { ...floor, labels, width: plan.width, depth: plan.depth };
 }
 
-function floorInWorld(place, index) {
+export function floorInWorld(place, index) {
   const { shell, x, z } = place,
     local = localFloor(place, index);
   const sx = shell.width / (local.width + 0.32),
@@ -105,7 +105,7 @@ function section(place, floor, owner, frontX, frontZ) {
       if (upper.length >= 3) front.surface(upper, face.paint, place.id);
     } else open.surface(wall, face.paint, place.id);
   }
-  for (const f of floor.faces) open.surface(f.points, f.paint, f.owner);
+  for (const f of floor.faces) open.surface(f.points, f.paint, f.owner, f.figure);
   return {
     mesh: open,
     front,
