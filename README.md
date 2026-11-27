@@ -30,8 +30,9 @@ their names in raised rooftop letters. Click a sign to enter its building.
 Street plan and the place picker also show the full names.
 
 In World, open **Roads** and click a street to close it. Click again to reopen
-it, or choose a named block from the list. Cars and buses already on that
-section can leave. Approaching vehicles take an open route or wait for one.
+it, or choose a named block from the list. Street closures apply to cars,
+buses and carts. Vehicles already on the section can leave. Approaching
+vehicles take an open route or wait for one.
 Road edits work while paused and take effect before the next movement tick.
 The project saves their timing so you can replay the same day.
 

@@ -2,6 +2,28 @@
 
 ## Status
 
+World now has a Roads control. Click a street or select a named block to
+close or reopen it during the same session. Noopolis exports the directed
+links, the physical paths and a timed change for each edit. Simfile owns
+detours, queues and bus passengers. Incoming lanes carry barriers while
+vehicles already on a closed section can leave. Edits made at the end of a
+completed day are labelled for the next pass. The street, runtime and editor
+owners have finished their changes.
+The two-household pilot closed an avenue while paused. Its car and bus
+waited, then resumed at tick 6. The browser download, extracted project and
+native CLI produced matching observations. In the 200-resident city,
+closing Avenue 4, block 2 during the morning trip sent Echo-050 down a
+different avenue. It parked at the same workplace five simulation minutes
+later. The larger city's 38 sections include both directions of travel.
+The offline 200-resident rainy night benchmark rendered 60 moving frames
+per second at 1280 by 800 on the M5 Pro with a road closed. The 95th
+percentile frame took 16.7 to 16.8 ms across two runs. Pausing stopped all
+street redraws.
+The phone controls stay reachable after rotating the device. The road action
+keeps keyboard focus during a paused change, so Escape closes the panel.
+Reopening a road restores the original street pixels in WebGL and software.
+All 293 editor checks and 1,777 native Simfile checks passed, with none skipped.
+
 World now renders wind-driven cloud banks, rain, wet pavement and streetlights in the
 same physical scene as the buildings. A roof continues to shelter the room when
 the editor opens it. Canal Metropolis has 39 modern fixtures. Roman settlements
