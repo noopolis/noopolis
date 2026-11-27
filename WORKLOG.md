@@ -2,6 +2,29 @@
 
 ## Status
 
+Project ZIPs now carry offline checks for the cast, memberships, MCP access,
+room connections, world grants and routes. Native mode compiles the linked
+Spawnfile and gives its report to Simfile for validation. Filtered MCP grants
+also get a local protocol test for allowed and refused calls.
+
+The Evening bulletin download contains a two-agent, model-free press rehearsal.
+The native Simfile owns the clock, corridor, travel, start of printing and
+completion. The operator reaches the press at tick 3 and finishes at tick 6.
+The same seed produces the same ledger. Removing the trip leaves the edition
+count at zero. The dispatch and completion cues are authored world events.
+The optional Moltnet test uses Spawnfile's compiled bulletin server on
+loopback. It rejects Dial-6's attempted write, accepts Spool-8's post and
+returns one public message after a duplicate request. The saved world trace
+and public history provide independent records. Offline Chrome downloaded the
+ZIP and the extracted copy passed all three commands.
+
+The next design choice concerns visible tool access in buildings. The
+proposal is to select an agent to reveal the permitted workstation, its
+service in the machine room, and a walking route when physical access is
+required. A read-only estimate could quote travel, waiting and work against
+one simulation's clock. The current rehearsal models the press as a number
+and has no agent-callable time estimate.
+
 GPT-6.2-Astra reviewed 14 screenshots and four desktop and phone walkthrough
 logs of the static builder. Its first two priorities are showing a project's
 own bulletin delivery route and previewing which agents inherit a tool before

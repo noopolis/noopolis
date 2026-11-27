@@ -90,6 +90,8 @@ test("two views share selection and exports while keeping separate cameras on de
   assert.equal(sim.clock.tick, "2s");
   assert.equal(sim.variables.temperature.scope, "global");
   assert.ok(archive["teams/japan/TEAM.md"]);
+  assert.ok(archive["checks/project.test.mjs"]);
+  assert.ok(archive["checks/tool-probe.mjs"]);
   await page.getByRole("link", { name: "Agents", exact: true }).click();
   assert.equal(new URL(page.url()).pathname, "/agents");
   await page.getByRole("heading", { name: "Agents", exact: true }).waitFor();

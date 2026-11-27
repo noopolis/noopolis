@@ -1,7 +1,8 @@
 import { stringify } from "yaml";
 import { presets } from "./presets.js";
-import { FORMAT, teamFields } from "./model.js";
-import { projectFiles } from "./spawnfile.js";
+import { teamFields } from "./model.js";
+import { designFiles } from "./io.js";
+import { newsroomChecks } from "./export-checks.js";
 
 const newsroom = presets.find((preset) => preset.id === "preset-local-newsroom");
 export const reader = {
@@ -84,10 +85,9 @@ export function bulletinDesign() {
 
 export function bulletinFiles() {
   const design = bulletinDesign();
-  const files = projectFiles(design);
   return {
-    ...files,
-    "noopolis.json": JSON.stringify({ format: FORMAT, society: design }, null, 2) + "\n",
+    ...designFiles(design),
+    ...newsroomChecks(),
     "README.md": [
       "# Evening bulletin",
       "",
@@ -99,6 +99,13 @@ export function bulletinFiles() {
       "",
       "The board/Simfile declares Dial-6's sight of a stop board. A world provider would supply posted content and position over time. This sample contains no bulletin or observation history.",
       "",
+      "## Run the press rehearsal", "",
+      "With Node.js 22, Spawnfile and Simfile installed, run this from the extracted folder.", "",
+      "```sh", "node checks/newsroom.mjs --keep", "```", "",
+      "The rehearsal compiles this organization, then runs a two-agent scene on Simfile's clock. Spool-8 walks to the press, printing takes time, and Pica-4 gets a simulated completion signal. It checks a second run with the same seed and a run where Spool-8 stays at the desk. The command prints the location of the recording for the Simfile viewer.", "",
+      "The two signals are authored world messages. The print tool is represented by a counter. CHECKS.md describes the separate permission tests.", "",
+      "To test delivery too, install Moltnet or set MOLTNET_BIN to its local executable. This starts a temporary loopback copy of the compiled bulletin server. It checks that the publisher can post, the reader cannot impersonate it, and retrying produces one publicly readable edition.", "",
+      "```sh", "node checks/newsroom.mjs --delivery --keep", "```", "",
     ].join("\n"),
   };
 }

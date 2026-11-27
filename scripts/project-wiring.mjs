@@ -1,0 +1,227 @@
+// Runs from the checks folder of an extracted Noopolis project.
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import support from "./wiring-support.cjs";
+import { native } from "./native.mjs";
+
+const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
+const { parse, effectiveConnections, teamDirectory } = support;
+const { society } = JSON.parse(readFileSync(path.join(root, "noopolis.json"), "utf8"));
+const groups = society.rootGroupId ? society.teams : [society, ...society.teams];
+const groupPath = (group) => group === society ? root : path.join(root, teamDirectory(society, group.id));
+const agentPath = (id) => path.join(root, "agents", id);
+const sorted = (values) => [...values].sort();
+
+function inside(base, ref) {
+  assert.equal(typeof ref, "string", "Expected a project reference");
+  assert.ok(ref.length && !path.isAbsolute(ref), "Expected a relative project reference");
+  const file = realpathSync(path.resolve(base, ref));
+  const relative = path.relative(root, file);
+  assert.ok(relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative),
+    "Reference leaves this project: " + ref);
+  return file;
+}
+
+function readYaml(base, name) {
+  return parse(readFileSync(inside(base, name), "utf8"));
+}
+
+function checkDocs(base, docs) {
+  for (const ref of Object.values(docs)) {
+    if (typeof ref === "object" && ref !== null) checkDocs(base, ref);
+    else assert.ok(statSync(inside(base, ref)).isFile(), "Missing document " + ref);
+  }
+}
+
+test("Every team contains its designed members and every shared agent resolves to one source", () => {
+  for (const group of groups) {
+    const dir = groupPath(group);
+    const native = readYaml(dir, "Spawnfile");
+    assert.equal(native.kind, "team", group.id);
+    assert.equal(native.name, group.id);
+    assert.equal(native.mode, group === society ? "swarm" : group.mode);
+    if (native.mode === "hierarchical") assert.equal(native.lead, group.leadId);
+    assert.ok(native.shared?.workspace?.docs?.system, "Missing team instructions for " + group.id);
+    checkDocs(dir, native.shared.workspace.docs);
+    const expected = new Map();
+    for (const child of society.teams)
+      if ((child.parentId ?? null) === (group === society ? null : group.id)) expected.set(child.id, groupPath(child));
+    for (const person of society.people) {
+      const memberships = person.teamIds || [];
+      if (group === society ? !memberships.length : memberships.includes(group.id)) expected.set(person.id, agentPath(person.id));
+    }
+    assert.deepEqual(sorted(native.members.map((m) => m.id)), sorted(expected.keys()), "Member list for " + group.id);
+    for (const { id, ref } of native.members)
+      assert.equal(inside(dir, ref), realpathSync(expected.get(id)), "Member source for " + id);
+  }
+});
+
+test("Each agent has its configured runtime, documents, schedule, memory and exact MCP grants", () => {
+  for (const person of society.people) {
+    const dir = agentPath(person.id);
+    const agent = readYaml(dir, "Spawnfile");
+    assert.equal(agent.kind, "agent", person.id);
+    assert.equal(agent.name, person.id);
+    assert.deepEqual(agent.runtime, person.runtime || "openclaw", "Runtime for " + person.id);
+    assert.deepEqual(agent.schedule, person.schedule, "Schedule for " + person.id);
+    assert.deepEqual(agent.memory || [], person.memory || [], "Memory for " + person.id);
+    assert.deepEqual(agent.execution, person.execution, "Execution settings for " + person.id);
+    assert.ok(agent.workspace?.docs?.system, "Missing agent instructions for " + person.id);
+    checkDocs(dir, agent.workspace.docs);
+    const grants = effectiveConnections(society, person);
+    const servers = agent.environment?.mcp_servers || [];
+    assert.deepEqual(sorted(servers.map((s) => s.name)), sorted(grants.map((s) => s.name)), "Tool servers for " + person.id);
+    const runtime = agent.runtime.name || agent.runtime;
+    for (const grant of grants) {
+      const server = servers.find((entry) => entry.name === grant.name);
+      const label = person.id + " / " + grant.name;
+      if (grant.tools?.length && ["openclaw", "picoclaw"].includes(runtime)) {
+        assert.equal(server.transport, "stdio", label);
+        assert.equal(server.command, "node", label);
+        assert.equal(server.args.length, 2, label);
+        assert.equal(server.args[0], "${workspace}/.noopolis-tools/tool-access.cjs", label);
+        assert.deepEqual(server.tools, grant.tools, label);
+        assert.deepEqual(JSON.parse(server.args[1]), grant, "Forwarded tool permissions for " + label);
+        const filter = agent.workspace.resources.find((r) => r.mount === "./.noopolis-tools");
+        assert.equal(filter?.mode, "readonly", label);
+        assert.ok(statSync(inside(dir, filter.source)).isFile(), "Missing tool filter for " + label);
+      } else {
+        assert.deepEqual(server, grant, label);
+      }
+    }
+  }
+});
+
+const filters = new Map();
+for (const person of society.people) {
+  const runtime = person.runtime?.name || person.runtime || "openclaw";
+  if (!["openclaw", "picoclaw"].includes(runtime)) continue;
+  for (const grant of effectiveConnections(society, person)) {
+    if (!grant.tools?.length) continue;
+    const tools = sorted(grant.tools);
+    const key = JSON.stringify(tools);
+    const filter = filters.get(key) || { tools, disabled: new Set() };
+    for (const tool of person.disabledTools?.[grant.name] || []) filter.disabled.add(tool);
+    filters.set(key, filter);
+  }
+}
+if (filters.size) test("The packaged MCP filter forwards allowed calls and blocks excluded tools", async () => {
+  const { probeToolFilter } = await import("./tool-probe.mjs");
+  const archive = inside(root, "infrastructure/tool-access.tar");
+  for (const { tools, disabled } of filters.values()) await probeToolFilter(archive, tools, [...disabled]);
+});
+
+test("Room members and agent subscriptions refer to declared Moltnet rooms", () => {
+  const rooms = new Map();
+  for (const group of groups) {
+    const team = readYaml(groupPath(group), "Spawnfile");
+    assert.deepEqual(team.networks || [], group.networks || [], "Networks for " + group.id);
+    const slots = new Set(team.members.map((m) => m.id));
+    for (const network of (team.networks || []).filter((n) => n.provider === "moltnet")) {
+      if (!rooms.has(network.id)) rooms.set(network.id, new Set());
+      for (const room of network.rooms || []) {
+        rooms.get(network.id).add(room.id);
+        for (const member of room.members || []) assert.ok(slots.has(member), "Unknown room member " + member + " in " + room.id);
+      }
+    }
+  }
+  for (const person of society.people) {
+    const { surfaces } = readYaml(agentPath(person.id), "Spawnfile");
+    assert.deepEqual(surfaces, person.surfaces, "Communication surfaces for " + person.id);
+    for (const link of surfaces?.moltnet || []) {
+      assert.ok(rooms.has(link.network), "Unknown network " + link.network + " for " + person.id);
+      for (const room of Object.keys(link.rooms || {}))
+        assert.ok(rooms.get(link.network).has(room), "Unknown room " + link.network + "/" + room);
+    }
+  }
+});
+
+const worldFiles = new Set(Object.keys(society.worldFiles || {}).filter((name) => path.basename(name) === "Simfile"));
+if (!society.rootGroupId) worldFiles.add("Simfile");
+
+function manifestPath(base, ref) {
+  const start = inside(base, ref);
+  return statSync(start).isDirectory() ? inside(start, "Spawnfile") : start;
+}
+
+function linkedAgents(base, ref) {
+  const agents = new Set(), visited = new Set();
+  const pending = [manifestPath(base, ref)];
+  while (pending.length) {
+    const file = pending.pop();
+    if (visited.has(file)) continue;
+    visited.add(file);
+    const member = parse(readFileSync(file, "utf8"));
+    if (member.kind === "agent") agents.add(member.name);
+    else {
+      assert.equal(member.kind, "team", "World reference must resolve to a Spawnfile");
+      for (const child of member.members) pending.push(manifestPath(path.dirname(file), child.ref));
+    }
+  }
+  return agents;
+}
+
+for (const name of worldFiles) test(name + " binds its clock and world grants to the intended organization", () => {
+  const world = readYaml(root, name);
+  const design = society.worldFiles?.[name] ? parse(society.worldFiles[name]) : {
+    spawnfile: "./Spawnfile", clock: { seed: society.id, tick: "1s" },
+  };
+  assert.deepEqual(world.clock, design.clock, "Simulation clock");
+  assert.deepEqual(world.world?.grants || {}, design.world?.grants || {}, "World grants changed");
+  for (const key of ["places", "presence", "routes"])
+    assert.deepEqual(world[key] || {}, design[key] || {}, "World " + key + " changed");
+  const places = new Set(Object.keys(world.places || {}));
+  for (const [id, route] of Object.entries(world.routes || {})) {
+    assert.ok(places.has(route.from) && places.has(route.to), "Unknown route endpoint for " + id);
+    assert.ok(Number.isSafeInteger(route.travel_ticks) && route.travel_ticks > 0, "Invalid travel time for " + id);
+  }
+  for (const place of Object.values(world.presence || {})) assert.ok(places.has(place), "Unknown starting place " + place);
+  assert.equal(world.spawnfile, design.spawnfile, "Linked organization changed");
+  if (world.spawnfile !== undefined) {
+    const agents = linkedAgents(path.dirname(inside(root, name)), world.spawnfile);
+    for (const id of Object.keys(world.world?.grants || {}))
+      assert.ok(agents.has(id), "World grant refers to an unknown agent: " + id);
+  }
+});
+
+if (worldFiles.size) test("The receiving Moltnet server has the designed network and follows", () => {
+  const receiver = readYaml(root, "Moltnet");
+  assert.equal(receiver.network.id, society.id);
+  assert.deepEqual(receiver.follows || [], society.follows || []);
+  if (society.worldFiles?.["reader/follows.yaml"])
+    assert.deepEqual(readYaml(root, "reader/follows.yaml").follows, receiver.follows);
+});
+
+if (process.argv.includes("--native")) {
+  const scripted = society.people.filter((p) => (p.runtime?.name || p.runtime) === "scripted-voice");
+  const adapter = scripted.length ? ["--adapter", "./harness/adapter.mjs"] : [];
+  test("Spawnfile accepts the exported organization or each declared rehearsal unit", () => {
+    const units = scripted.length && scripted.length === society.people.length
+      ? JSON.parse(readFileSync(inside(root, "rehearsal.json"), "utf8")).units.map((unit) => unit.source) : ["."];
+    assert.ok(units.length, "Missing compile units");
+    for (const unit of units) native(root, "spawnfile", [...adapter, "validate", inside(root, unit)]);
+  });
+  if (worldFiles.size) test("Simfile checks each world against its actual Spawnfile compile report", (t) => {
+    const temp = mkdtempSync(path.join(tmpdir(), "noopolis-checks-"));
+    t.after(() => rmSync(temp, { recursive: true, force: true }));
+    const reports = new Map();
+    for (const name of worldFiles) {
+      const world = readYaml(root, name);
+      const args = ["validate", name];
+      if (world.spawnfile !== undefined) {
+        const source = manifestPath(path.dirname(inside(root, name)), world.spawnfile);
+        if (!reports.has(source)) {
+          const out = path.join(temp, String(reports.size + 1));
+          native(root, "spawnfile", [...adapter, "compile", source, "--out", out]);
+          reports.set(source, path.join(out, "spawnfile-report.json"));
+        }
+        args.push("--spawnfile-report", reports.get(source));
+      }
+      native(root, "simfile", args);
+    }
+  });
+}

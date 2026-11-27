@@ -1,5 +1,7 @@
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import { projectFiles } from "./spawnfile.js";
+import { projectChecks } from "./export-checks.js";
+import { filterTar } from "./tool-wiring.js";
 import { validateSociety, FORMAT, STORAGE, uid } from "./model.js";
 
 export function saveDownload(filename, data, type) {
@@ -21,7 +23,8 @@ export function downloadZip(filename, files) {
 
 const designDocument = (society) => JSON.stringify({ format: FORMAT, society }, null, 2) + "\n";
 export function designFiles(society) {
-  return { ...projectFiles(society), "noopolis.json": designDocument(society) };
+  const files = projectFiles(society);
+  return { ...files, "noopolis.json": designDocument(society), ...projectChecks(Object.hasOwn(files, filterTar)) };
 }
 export function download(s, designOnly = false) {
   if (designOnly) saveDownload(s.id + ".noopolis.json", designDocument(s), "application/json");
