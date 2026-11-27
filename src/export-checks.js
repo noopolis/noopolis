@@ -20,7 +20,7 @@ export function liveChecks(settings) {
       "From this folder, Node.js 22 or later runs the same Simfile clock and Spawnfile decisions used by the Noopolis browser preview.", "",
       "```sh", "node preview/play.mjs --verify --record --acts", "```", "",
       "The command verifies two runs with the same seed, writes one observation per tick to session.jsonl and saves accepted and attempted inputs in session-acts.json. Room messages use the in-memory TypeScript transport. World signals appear separately.", "",
-      "For worlds with physical bodies, verification checks that they stay clear of one another during travel and while parked. An overlap reports both body IDs and the simulation tick.", "",
+      "For worlds with physical bodies, verification checks spacing during travel and parking. Each rider must appear on their vehicle's passenger list. A failure identifies the body or rider and the simulation tick.", "",
       "With the matching Simfile CLI installed, replay the recorded agent inputs against the native world.", "",
       "```sh", "simfile run ./" + world + " --local --ticks " + ticks + " --run-id noopolis-live --acts session-acts.json --out native-session", "```", "",
       "live-session.json selects the world. browser-agents.json contains the scripted and weighted choices. The package revisions are in preview/engine-versions.json.", "",

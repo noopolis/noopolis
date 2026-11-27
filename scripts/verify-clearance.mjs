@@ -29,6 +29,15 @@ export function verifyClearance(sample, sizes) {
   }
   for (const body of bodies) if (body.trail && body.trail.length !== steps)
     throw Error("Unequal body sampling at tick " + sample.tick);
+  const riders = new Map((sample.transit || []).filter(person => person.stage === "riding").map(person => [person.agent, person]));
+  for (const bus of bodies) if (bus.service) {
+    for (const id of bus.passengers) {
+      const rider = riders.get(id);
+      if (rider?.body !== bus.id || rider.service !== bus.service) throw Error(id + " has an inconsistent seat on " + bus.id + " at tick " + sample.tick);
+      riders.delete(id);
+    }
+  }
+  if (riders.size) throw Error("Rider " + riders.keys().next().value + " is missing from the vehicle at tick " + sample.tick);
   for (let i = 0; i < 2 * steps - 1; i++) {
     const k = Math.floor(i / 2);
     const positions = bodies.map(({ at, trail }) => !trail ? at : i % 2 ? halfway(trail[k], trail[k + 1]) : trail[k]);
