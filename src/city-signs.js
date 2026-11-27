@@ -11,13 +11,13 @@ const finishes = {
   office: ["#a8d7fd", "#445f83"], roman: ["#f4d28f", "#806146"],
 };
 
-function lettering(name, width, desired) {
+function lettering(name, width, desired, minimum = desired * .28) {
   const text = name?.trim().replace(/\s+/gu, " ");
   if (!text) return;
   const native = !measureSign(text);
   const measure = native ? measureNativeSign : measureSign;
   const length = measure(text);
-  if (!length || length * desired * .28 > width * 2) return;
+  if (!length || length * minimum > width * 2) return;
   let lines = [text], longest = length;
   // Prefer a single wordmark. A balanced break keeps longer names readable.
   if (length * desired > 1.27 * width) {
@@ -28,7 +28,7 @@ function lettering(name, width, desired) {
     }
   }
   const height = Math.min(desired * (lines.length === 1 ? 1 : .83), width / longest);
-  if (height < desired * .28) return;
+  if (height < minimum) return;
   return { lines, height, width: longest * height, measure, draw: native ? drawNativeSign : drawSignLine };
 }
 
@@ -56,6 +56,21 @@ function mountedName(mesh, name, x, z, type, topAt, finish, lit = false) {
   const height = h + (type.lines.length - 1) * pitch;
   return { name, at: [x, baseline + height * .52, z], width: span, height, firstFace: first,
     faceCount: mesh.faces.length - first };
+}
+
+export function floatParkName(mesh, place, canopy) {
+  const { width, depth } = place.shell;
+  const type = lettering(place.name, width * .9, width * .135, 0);
+  if (!type) return;
+  const { height: h, lines } = type, baseline = canopy + .22 + h * .32;
+  const z = place.z + depth * .08, pitch = h * 1.38, firstFace = mesh.faces.length;
+  for (const [i, line] of lines.entries()) {
+    type.draw(mesh, line, { x: place.x, y: baseline + (lines.length - 1 - i) * pitch, z,
+      width: type.measure(line) * h, height: h, depth: h * .19, face: illuminated("#e3f4b6"), side: "#34664e" });
+  }
+  const height = h + (lines.length - 1) * pitch;
+  place.parkSign = { name: place.name, at: [place.x, baseline + height / 2, z], width: type.width, height,
+    firstFace, faceCount: mesh.faces.length - firstFace };
 }
 
 export function mountRoofName(mesh, place) {

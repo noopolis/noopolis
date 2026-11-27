@@ -94,9 +94,9 @@
 .city-building .icon { width: 12px; height: 12px; flex: none; color: #8a5b44; }
 .city-building.school .icon { color: #4a7775; }
 .city-building span, .city-connections span { overflow: hidden; text-overflow: ellipsis; }
-.city-pane .orbit-nodes .city-roof-label span { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
-.city-pane .physical-roof-names .city-roof-label { pointer-events: none; opacity: 0; }
-.city-pane .physical-roof-names .city-roof-label:focus {
+.city-pane .orbit-nodes .city-world-label span { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.city-pane .physical-place-names .city-world-label { pointer-events: none; opacity: 0; }
+.city-pane .physical-place-names .city-world-label:focus {
   opacity: 1; z-index: 3; outline: 2px solid #d9efa4; outline-offset: 2px;
 }
 .city-room { pointer-events: none; background: #efe2c7de; color: #685d48; font-size: var(--text-label); box-shadow: none; padding: 2px 5px; }

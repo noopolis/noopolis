@@ -47,9 +47,10 @@ export function placeCity(world, city, marker, elevation) {
     b.x += dx;
     b.z += dz;
     b.anchor = move(b.anchor);
-    if (b.roofSign) {
-      b.roofSign.at = move(b.roofSign.at);
-      b.roofSign.firstFace += faceOffset;
+    const sign = b.parkSign || b.roofSign;
+    if (sign) {
+      sign.at = move(sign.at);
+      sign.firstFace += faceOffset;
     }
     b.entrance = move(b.entrance);
     if (b.stay) { b.stay = move(b.stay); b.rest = b.rest.map(move); }

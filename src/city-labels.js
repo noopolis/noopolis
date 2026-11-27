@@ -50,7 +50,8 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
       const sites = whole ? places : sectionPlaces;
       for (const p of sites) {
         if (p.id === inside?.id) continue;
-        const style = "city-building " + p.kind + (p.roofSign ? " city-roof-label" : ""),
+        const sign = p.parkSign || p.roofSign;
+        const style = "city-building " + p.kind + (sign ? " city-world-label" : ""),
           priority = inside ? 0 : p.kind === "house" ? 2 : 3;
         add(
           p.id,
@@ -62,6 +63,7 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
           priority,
         );
         labels.at(-1).place = p;
+        labels.at(-1).sign = sign;
       }
     }
     layer.innerHTML = labels
@@ -89,7 +91,7 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
   }
   function positionLabels(camera, w, h, inside, away) {
     const useSigns = !u.cityPlan;
-    layer.classList.toggle("physical-roof-names", useSigns);
+    layer.classList.toggle("physical-place-names", useSigns);
     const nextMode = inside
       ? "inside:" + inside.id + "/" + inside.index + "/" + u.selected + "/" + (u.buildingRoom || "")
       : whole && city.districts.size > 1 && u.zoom < 1.32
@@ -97,12 +99,12 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
         : "places";
     if (mode !== nextMode) setLabels(nextMode, inside);
     const accepted = [], focusOnly = [];
-    const at = labels.map((n) => ({ ...n, ...camera.project(useSigns && n.place?.roofSign ? n.place.roofSign.at : n.at) }));
+    const at = labels.map((n) => ({ ...n, ...camera.project(useSigns && n.sign ? n.sign.at : n.at) }));
     const distance = (n) => Math.hypot(n.x - w / 2, n.y - h / 2);
     at.sort((a, b) => b.priority - a.priority || distance(a) - distance(b));
     for (const n of at) {
       const el = n.el;
-      const sign = useSigns && n.place?.roofSign;
+      const sign = useSigns && n.sign;
       const reveal = sign || mode !== "districts" || n.type === "district" || (n.type === "office" && w > 640 && places.length <= 90);
       // A live agent away from this seat is drawn where it is now.
       const absent = n.type === "person" && away?.has(n.id);
@@ -111,7 +113,7 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
         continue;
       }
       // Pointer selection belongs to the lettering in the mesh. Its keyboard
-      // button appears on focus and leaves nearby park and district labels free.
+      // button appears on focus and leaves nearby district labels free.
       focusOnly.length = 0;
       placeLabel(el, n, camera, sign ? focusOnly : accepted, {
         person: n.type === "person",
