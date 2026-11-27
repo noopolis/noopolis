@@ -56,6 +56,8 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
   const floors = cityFloorView(space, ui, mesh, draw, signal, visitUnit);
   let camera, worldFit, overlay, target, site, district, room, tour, tourEvents, reframing = false;
   const tip = streetTooltip(space, signal, project, live.vehicleAt, (x, y) => {
+    const road = live.roadHint(x, y);
+    if (road !== undefined) return road;
     const b = !target && camera && buildings.get(placeAt(mesh, camera, x, y, overlay));
     return b ? b.name + " · " + (b.unitSites.length > 1 ? count(b.unitSites.length, "household") : count(b.members.length, "agent")) : "";
   });
@@ -317,6 +319,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     }
     if (event.defaultPrevented || !camera || event.target.closest("button") || !space.contains(event.target)) return;
     const { x, y } = localPoint(event);
+    if (live.roadTap(x, y)) return;
     const vehicle = live.vehicleAt(x, y);
     if (vehicle) return inspectDriver(vehicle.driver);
     const id = placeAt(mesh, camera, x, y, overlay);
