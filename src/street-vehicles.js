@@ -21,6 +21,8 @@ export function streetFleet(router, locate, scale) {
     const cars = new Map();
     for (const car of observation || []) {
       if (!car?.id || !car.driver || !privateModes.has(car.mode) || car.offstage || cars.has(car.id)) continue;
+      const start = car.place || car.from;
+      if (!start || locate(start, car.driver).offstage || (car.to && locate(car.to, car.driver).offstage)) continue;
       if (bodyPose(car.at)) cars.set(car.id, car);
       else {
         const origin = bay(car, car.place || car.from, car.parking || car.fromParking);

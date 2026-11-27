@@ -97,6 +97,7 @@ test("three households follow their exported school, work and park routines in C
   const people = new Map(project.people.map(p => [p.id, p]));
   const pose = (frame, id) => streetPose(resident(normalizeLiveFrame(frame), id), locate, route, people.get(id), 1);
   const fleet = streetFleet(route, locate, city.residentScale);
+  assert.equal(fleet.prepare([{ ...ticks[0].frame.vehicles[0], place: "outside-this-city" }]).size, 0);
   function renderedCar(frame) {
     const cars = fleet.prepare(normalizeLiveFrame(frame).vehicles);
     const instances = trafficInstances(fleet.poses(cars, new Map([[driver, pose(frame, driver)]])));
