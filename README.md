@@ -29,12 +29,17 @@ lands on the roofs and pavement as you orbit or open a floor. Buildings carry
 their names in raised rooftop letters. Click a sign to enter its building.
 Street plan and the place picker also show the full names.
 
-In World, open **Roads** and click a street to close it. Click again to reopen
-it, or choose a named block from the list. Street closures apply to cars,
-buses and carts. Vehicles already on the section can leave. Approaching
-vehicles take an open route or wait for one.
-Road edits work while paused and take effect before the next movement tick.
-The project saves their timing so you can replay the same day.
+In World, choose **Close road** or **Close walkway**. Move the pointer over
+the map to highlight a block, sidewalk or crossing. Click or tap to close
+it. Closed sections have barriers. Click again to reopen one. Drag to move
+the camera. With the tool active, arrow keys highlight a section, Enter
+toggles it and Escape returns to navigation.
+
+Road closures affect cars, buses and carts. Walkway closures affect people
+walking to a building, bus stop or parked car. Agents can finish crossing a
+section they already entered. They detour or wait if their way ahead is
+closed. Edits work while paused. The project saves their timing and exports
+them with the Simfile so the same day can be replayed.
 
 **Download session** records the seeded day as JSONL. **Export** includes the
 definitions, the same engines and a Node runner. In the extracted project,
