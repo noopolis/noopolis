@@ -89,7 +89,12 @@ export async function nativeWorldFiles(s, read, unmapped) {
   if (session) {
     const config = JSON.parse(session);
     if (config.version !== 1 || !["Simfile", "preview/Simfile"].includes(config.world)) throw Error("Unknown live session format.");
-    s.liveSession = { ticks: config.ticks, startMinute: config.startMinute, ...(config.anchors ? { anchors: config.anchors } : {}), ...(config.checks ? { checks: config.checks } : {}) };
+    s.liveSession = {
+      ticks: config.ticks, startMinute: config.startMinute,
+      ...(config.anchors && { anchors: config.anchors }),
+      ...(config.checks && { checks: config.checks }),
+      ...(config.parking && { parking: config.parking }),
+    };
     if (config.world === "preview/Simfile") {
       const preview = parse(await read(config.world));
       if (preview?.simfile_version !== "0.1" || !preview.spawnfile?.startsWith("../")) throw Error("Invalid preview world link.");
@@ -100,6 +105,22 @@ export async function nativeWorldFiles(s, read, unmapped) {
 }
 export function mergeCompanion(design, native) {
   if (!native) return;
+  const adoptWorld = native.worldFiles?.Simfile && !design.worldFiles;
+  if (adoptWorld) {
+    // A compiled world uses the decision schedule and clock shipped alongside it.
+    if (native.liveDecisions?.length) {
+      const decisions = new Map(native.liveDecisions.map(d => [d.id, d]));
+      for (const decision of design.liveDecisions || []) decisions.set(decision.id, decision);
+      design.liveDecisions = [...decisions.values()];
+    }
+    if (native.liveSession) design.liveSession = { ...native.liveSession, ...design.liveSession };
+  }
+  if (native.liveSession?.parking) {
+    design.liveSession ??= {};
+    const local = design.liveSession.parking || {}, imported = native.liveSession.parking;
+    design.liveSession.parking = Object.fromEntries([...new Set([...Object.keys(imported), ...Object.keys(local)])]
+      .map(id => [id, { ...imported[id], ...local[id] }]));
+  }
   for (const key of ["worldFiles", "follows"]) if (native[key] && !design[key]) design[key] = native[key];
   const targets = new Map([design, ...design.teams, ...design.people].map((n) => [n.id, n]));
   for (const source of [...native.teams, ...native.people]) {

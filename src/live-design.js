@@ -2,6 +2,12 @@ import { parse, stringify } from "yaml";
 import { simulationSource } from "./project-config.js";
 import { installStreetService } from "./street-service.js";
 import { installStreetClearance } from "./street-clearance.js";
+import { streetLocator } from "./live-anchors.js";
+import { romanEmpireScene } from "./roman-empire-scene.js";
+import { sceneKind } from "./scene-kind.js";
+import { metropolisScene, neighborhoodScene } from "./street-models.js";
+import { createStreetRouter } from "./street-paths.js";
+import { streetNavigation } from "./street-world-navigation.js";
 
 const pretty = (value) => JSON.stringify(value, null, 2) + "\n";
 const minutesOf = (time) => {
@@ -14,6 +20,54 @@ function tickMinutes(clock) {
   const match = /^(\d+(?:\.\d+)?)(ms|s|m|h|d|w)$/.exec(clock.sim_per_tick || clock.tick);
   if (!match || !Number(match[1])) throw Error("World time per tick must be positive.");
   return Number(match[1]) * units[match[2]] / 60;
+}
+
+// Older downloads can have native body paths without the visual parking index.
+// Only restore a bay when the actual native positions and heading agree on it.
+function restoreParking(project, world, session) {
+  if (!world.bodies) return;
+  const endpoints = new Map(), unmapped = new Set(session.unmapped);
+  function add(body, driver, place, pose) {
+    const anchor = session.anchors?.[place] || place;
+    if (!place || unmapped.has(place) || typeof session.parking?.[body]?.[anchor] === "string") return;
+    if (!endpoints.has(body)) endpoints.set(body, new Map());
+    const destinations = endpoints.get(body);
+    if (!destinations.has(anchor)) destinations.set(anchor, { driver, poses: [] });
+    destinations.get(anchor).poses.push(pose);
+  }
+  function routeEnds(body, driver, from, to, path) {
+    if (!Array.isArray(path) || path.length < 2) return;
+    const first = path[0], last = path.at(-1);
+    if (Array.isArray(first) && first[0] === 0) add(body, driver, from, first.slice(1));
+    if (Array.isArray(last) && last[0] === 1) add(body, driver, to, last.slice(1));
+  }
+  for (const route of Object.values(world.routes || {})) {
+    for (const [driver, clearance] of Object.entries(route.clearance || {})) {
+      const body = clearance?.body;
+      if (typeof body !== "string" || !Object.hasOwn(world.bodies, body)) continue;
+      const parked = world.bodies[body];
+      add(body, driver, parked.place, parked.at);
+      routeEnds(body, driver, route.from, route.to, clearance.path);
+      routeEnds(body, driver, route.to, route.from, clearance.reverse_path);
+    }
+  }
+  if (!endpoints.size) return;
+  const cities = { city: neighborhoodScene, metropolis: metropolisScene, "roman-empire": romanEmpireScene };
+  const build = cities[sceneKind(project)];
+  if (!build) return;
+  const city = build(project), router = createStreetRouter(city);
+  const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
+  for (const [body, destinations] of endpoints) {
+    for (const [place, { driver, poses }] of destinations) {
+      const target = locate(place, driver);
+      if (target.offstage) continue;
+      const matches = router.parkingSpaces(target.siteId).filter(slot => poses.every(pose =>
+        Array.isArray(pose) && slot.at.every((n, i) => Math.abs(n - pose[i]) < .001) &&
+        Math.cos(slot.heading - pose[3]) > .9999995));
+      if (matches.length === 1)
+        session.parking = { ...session.parking, [body]: { ...session.parking?.[body], [place]: matches[0].id } };
+    }
+  }
 }
 
 function placeFor(label, person, sites) {
@@ -148,6 +202,8 @@ export function liveSessionFiles(project, projectFiles) {
   if (Object.keys(anchors).length) session.anchors = anchors;
   if (unmapped.length) session.unmapped = unmapped;
   if (settings.checks?.length) session.checks = settings.checks;
+  if (authored && settings.parking) session.parking = structuredClone(settings.parking);
+  if (authored && !worldOnly) restoreParking(project, world, session);
   const hasClearance = !worldOnly && installStreetClearance(project, world, session);
   return {
     ...(path === "Simfile" && !worldOnly && !installedStreetService && !hasClearance ? {} : { [path]: stringify(world, { lineWidth: 0 }) }),
