@@ -50,29 +50,29 @@
 .city-toolbar .icon, .city-connections .icon { width: 14px; height: 14px; color: #bdd6a4; }
 .city-toolbar [aria-pressed="true"] { background: #c9d9ac; color: #273329; }
 .city-toolbar [aria-pressed="true"] .icon { color: #3d593e; }
-.city-toolbar [data-city-roads][aria-expanded="true"] { background: #c9d9ac; color: #273329; }
-.city-toolbar [data-city-roads][aria-expanded="true"] .icon { color:#3d593e; }
-.city-road-panel {
-  position:absolute; z-index:9; box-sizing:border-box; width:min(286px, calc(100% - 12px));
-  max-height:calc(100% - 90px); overflow:auto; padding:12px; color:#f0f2e5; background:#24332ffb;
-  border:1px solid #819488; border-radius:9px; box-shadow:0 8px 28px #0d1c2570;
-  font:500 var(--text-label) var(--sans,sans-serif); line-height:1.4;
+.city-toolbar .street-tool-palette { padding:2px 3px; gap:2px; }
+.street-tool-palette > span { display:none; padding-inline:3px; color:#c4cec2; }
+.city-toolbar .street-tool-palette button {
+  display:inline-flex; flex:none; gap:5px; align-items:center; justify-content:center; align-self:stretch;
+  min-height:26px; padding:2px 6px; color:#edf2e6; background:transparent; border:0; border-radius:4px;
+  font:inherit; cursor:pointer;
 }
-.city-road-panel header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.city-road-panel strong { font-size:var(--text-body,14px); }
-.city-road-panel p { margin:3px 0 10px; color:#cbd7cc; }
-.city-road-panel select { box-sizing:border-box; width:100%; min-height:36px; padding:4px 6px; color-scheme:dark;
-  color:#f0f2e5; background:#30413a; border:1px solid #829589; border-radius:5px; font:inherit; }
-.city-road-panel output { display:block; margin:8px 0; }
-.city-road-panel output[data-state="closed"] { color:#f3c996; }
-.city-road-panel button { border-radius:5px; font:inherit; cursor:pointer; }
-.city-road-panel [data-road-action] { padding:6px 12px; min-height:34px; border:1px solid #bacba8;
-  background:#d0dfb7; color:#25372b; font-weight:650; }
-.city-road-panel [data-road-action][aria-disabled="true"] { opacity:.65; cursor:wait; }
-.city-road-panel header button { padding:4px; width:30px; height:30px; background:transparent; color:#d5dfd4; border:0; }
-.city-road-panel header .icon { width:14px; height:14px; }
-.city-road-panel :focus-visible { outline:2px solid #ecf7be; outline-offset:2px; }
-.city-pane[data-road-editing] .orbit-space:not(.dragging) { cursor:crosshair; }
+.city-toolbar .street-tool-palette button:hover { background:#40554c; }
+.city-toolbar .street-tool-palette [aria-pressed="true"] { color:#23372d; background:#c5ddaf; }
+.street-tool-palette :focus-visible { outline:2px solid #ecf7be; }
+.street-edit-status {
+  position:absolute; z-index:6; left:9px; bottom:52px; padding:5px 9px; max-width:min(380px,calc(100% - 18px));
+  pointer-events:none; border:1px solid #8aab96; border-radius:5px; background:#243530f5;
+  color:#eff1df; font:550 var(--text-label) / 1.32 var(--sans,sans-serif);
+}
+.street-edit-status:is([data-state="closed"],[data-state="error"]) { border-color:#d1a575; color:#ffe1b1; }
+.city-pane[data-street-tool] .orbit-space:not(.dragging) { cursor:crosshair; }
+.city-pane[data-street-tool] .orbit-nodes { opacity:.52; }
+@container orbit-stage (max-width: 620px) {
+  .city-toolbar .street-tool-palette button { min-height:32px; }
+  .street-tool-palette button .icon { display:none; }
+  .city-toolbar .street-tool-palette { padding:0 2px; gap:0; }
+}
 .city-pane .orbit-nodes > :not(.orbit-nodes) {
   position: absolute; left: 0; top: 0; margin: 0; max-width: min(185px, 44%);
   line-height: 1.1; white-space: nowrap; transform-origin: 50% 100%;
@@ -174,13 +174,14 @@ button.city-room:hover, button.city-room:focus-visible { outline: 2px solid #354
 .building-room.short-delegation::before { display:none; }
 
 /* Let optional street tools take real rows. The canvas uses the remaining height. */
-@container orbit-stage (max-width: 850px) {
+@container orbit-stage (max-width: 1080px) {
   .street-pane { display:grid; grid-template: auto auto minmax(0,1fr) / minmax(0,1fr); }
   .city-pane.street-pane > .city-toolbar {
     position:relative; grid-area:1/1; inset:auto; margin:12px 144px 0 72px;
     flex-wrap:wrap; gap:4px;
   }
   .street-pane .city-toolbar > * { flex:0 0 auto; min-height:36px; height:auto; white-space:nowrap; }
+  .street-pane .city-toolbar .street-tool-palette button { min-height:36px; }
   .street-pane .city-toolbar select { min-height:32px; }
   .street-pane > .orbit-path { position:relative; grid-area:2/1; inset:auto; margin:3px 12px 0; }
   .city-pane.street-pane > .orbit-space, .street-pane:has(.orbit-path:not([hidden])) > .orbit-space {
@@ -193,4 +194,8 @@ button.city-room:hover, button.city-room:focus-visible { outline: 2px solid #354
 }
 @container orbit-stage (min-width: 315px) and (max-width: 420px) {
   .editor-deck[data-view="split"] .street-pane .city-place-locator { position:absolute; right:42px; top:-39px; }
+  .editor-deck[data-view="split"] .street-tool-palette > span { display:block; }
+  .editor-deck[data-view="split"] .street-tool-palette button { width:36px; padding:0; }
+  .editor-deck[data-view="split"] .street-tool-palette button .icon { display:block; }
+  .editor-deck[data-view="split"] .street-tool-palette button span { display:none; }
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { cityMesh } from "./city-mesh.js";
 import { cityCamera } from "./city-painter.js";
-import { roadAt, roadFurniture, roadShape } from "./street-road-furniture.js";
+import { roadAt, roadFurniture, roadShape, sectionPreview } from "./street-road-furniture.js";
 
 const road = (id, height, points = [[-8, height, 0], [8, height, 0]]) =>
   roadShape({ id, label: id, halfWidth: 1.5, points });
@@ -33,8 +33,8 @@ test("road picking follows grades, chooses the visible deck and respects a cutaw
 
 test("two physical barricades stand on their own road, face across its width and leave adjacent junctions clear", () => {
   const r = road("Mill Road", 0, [[2, .4, 3], [8, 1, 11], [14, 1.6, 19]]);
-  assert.equal(roadFurniture([r], null, new Set()), null);
-  const blockers = roadFurniture([r], null, new Set([r.id]));
+  assert.equal(roadFurniture([r], new Set()), null);
+  const blockers = roadFurniture([r], new Set([r.id]));
   const origin = r.spans[0].at(0);
   let before = 0, after = 0, reflectors = 0;
   for (const face of blockers.faces) {
@@ -56,9 +56,23 @@ test("two physical barricades stand on their own road, face across its width and
 
 test("a shared single-lane road keeps a car-width passage between the shoulder signs", () => {
   const road = roadShape({ id: "pass", label: "Hill pass", points: [[0, 2, 0], [12, 2, 0]], halfWidth: .775, lanes: 1 });
-  const blockers = roadFurniture([road], null, new Set([road.id]));
+  const blockers = roadFurniture([road], new Set([road.id]));
   for (const { points } of blockers.faces) for (const [x, , z] of points) {
     assert.ok(Math.abs(z) <= road.halfWidth);
     assert.ok(x < 6 ? z > .6 : z < -.6);
   }
+});
+
+test("a pedestrian preview covers the full path, changes pattern when closed and marks only its own paving", () => {
+  const path = roadShape({ id: "walk/pier", label: "Pier path", kind: "walkway", points: [[0,.34,0],[6,.34,0],[6,.7,5]], halfWidth: .34 });
+  const open = sectionPreview(path, false), closed = sectionPreview(path, true);
+  assert.equal(sectionPreview(path, true), closed);
+  assert.ok(open.alpha > 0 && open.alpha < 1);
+  assert.equal(open.mesh.faces.length, path.spans.length * 3);
+  assert.ok(closed.mesh.faces.length > open.mesh.faces.length);
+  assert.notDeepEqual(closed.mesh.faces[1].paint.rgb, open.mesh.faces[1].paint.rgb);
+  assert.deepEqual(open.mesh.faces[0].points.slice(0, 2), [path.spans[0].at(0,-.34,.05), path.spans[0].at(1,-.34,.05)]);
+  const barriers = roadFurniture([path], new Set([path.id]));
+  assert.ok(barriers.faces.every(f => f.owner === path.id));
+  assert.ok(barriers.faces.every(f => f.points.every(([x,,z]) => (z <= .34 && x < 2) || (x >= 5.66 && z > 3))));
 });
