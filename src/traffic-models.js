@@ -142,7 +142,7 @@ function cart(m, style) {
   }
   m.box(-.68, .49, 0, 1.37, .13, .85, "#a58157");
   for (const side of [-1, 1]) m.box(-.76, .62, side * .39, 1.22, .32, .085, "#bea078");
-  robot(m, style, -.36, .60, true);
+  if (!style.parked) robot(m, style, -.36, .60, true);
 }
 
 function boat(m, { roman }) {
@@ -165,15 +165,16 @@ function boat(m, { roman }) {
 const build = { drive: car, bus: transit, rail: transit, cycle, walk: robot, cart, boat,
   horse(m, style) { horse(m, 0); robot(m, style, -.10, .93, true); } };
 
-function template(mode, hardware, architecture) {
+function template(mode, hardware, architecture, parked) {
   const hasRider = mode === "walk" || mode === "cycle" || mode === "horse" || mode === "cart";
   const roman = architecture === "roman";
   const key = hasRider
-    ? [mode, hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0].join("/")
+    ? [mode, hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0,
+      mode === "cart" && !!parked].join("/")
     : mode === "boat" ? mode + roman : mode;
   if (!templates.has(key)) {
     const mesh = cityMesh();
-    build[mode](mesh, { mode, hardware, enamel: tintMaterial, body: tintMaterial, roman });
+    build[mode](mesh, { mode, hardware, enamel: tintMaterial, body: tintMaterial, roman, parked });
     // City materials already include face shading. Store the enamel's shading in
     // the local mesh so every finish can share one draw call and one vertex buffer.
     for (const face of mesh.faces) {
@@ -205,13 +206,15 @@ export function trafficInstances(poses, architecture = "modern") {
       if (rides.has(here)) continue;
       rides.add(here);
     }
-    const id = ride || pose.id, hardware = robotHardware(String(pose.id));
+    const id = ride || pose.id, hardware = robotHardware(String(pose.driver || pose.id));
     const scale = (Number.isFinite(pose.scale) && pose.scale > 0 ? pose.scale : 1) *
       (pose.child && (mode === "walk" || mode === "cycle") ? .77 : 1);
     instances.push({ id, mode, at: pose.at, heading, scale, turn,
+      ...(pose.driver && { driver: pose.driver, vehicleId: pose.vehicleId, parked: pose.parked,
+        parkingPlace: pose.parkingPlace, waiting: pose.waiting, from: pose.from, to: pose.to }),
       step: mode === "walk" && Number.isFinite(pose.stride) ? Math.sin(pose.stride * 7 / scale) : 0,
       ink: unitRgb(mode === "drive" ? carColors[hardware.finish] : robotEnamel(hardware)),
-      mesh: template(mode, hardware, pose.architecture || architecture) });
+      mesh: template(mode, hardware, pose.architecture || architecture, pose.parked) });
   }
   return instances;
 }

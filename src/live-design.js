@@ -1,6 +1,7 @@
 import { parse, stringify } from "yaml";
 import { simulationSource } from "./project-config.js";
 import { installStreetService } from "./street-service.js";
+import { installStreetClearance } from "./street-clearance.js";
 
 const pretty = (value) => JSON.stringify(value, null, 2) + "\n";
 const minutesOf = (time) => {
@@ -121,7 +122,7 @@ export function liveSessionFiles(project, projectFiles) {
     if (world.spawnfile && !["./Spawnfile", "Spawnfile", "."].includes(world.spawnfile)) throw Error("Open the linked Spawnfile to include its agents.");
     delete world.spawnfile;
   } else if (!authored) timing = addRoutines(project, world, decisions, warnings);
-  const installedStreetService = installStreetService(project, world, authored);
+  const installedStreetService = installStreetService(project, world);
   if (path !== "Simfile") world.spawnfile = "../" + (world.spawnfile || "Spawnfile").replace(/^\.\//, "");
   const settings = project.liveSession || {};
   const ticks = settings.ticks ?? timing.ticks;
@@ -147,8 +148,9 @@ export function liveSessionFiles(project, projectFiles) {
   if (Object.keys(anchors).length) session.anchors = anchors;
   if (unmapped.length) session.unmapped = unmapped;
   if (settings.checks?.length) session.checks = settings.checks;
+  const hasClearance = !worldOnly && installStreetClearance(project, world, session);
   return {
-    ...(path === "Simfile" && !worldOnly && !installedStreetService ? {} : { [path]: stringify(world, { lineWidth: 0 }) }),
+    ...(path === "Simfile" && !worldOnly && !installedStreetService && !hasClearance ? {} : { [path]: stringify(world, { lineWidth: 0 }) }),
     "browser-agents.json": pretty({ version: 1, decisions }),
     "live-session.json": pretty(session),
   };

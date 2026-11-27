@@ -14,6 +14,7 @@ import { frameTransition } from "./live-motion.js";
 import { metropolisScene } from "./street-models.js";
 import { streetPose } from "./street-movement.js";
 import { createStreetRouter } from "./street-paths.js";
+import { streetFleet } from "./street-vehicles.js";
 import { streetNavigation } from "./street-world-navigation.js";
 import { trafficInstances } from "./traffic-models.js";
 
@@ -95,6 +96,25 @@ test("three households follow their exported school, work and park routines in C
   const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
   const people = new Map(project.people.map(p => [p.id, p]));
   const pose = (frame, id) => streetPose(resident(normalizeLiveFrame(frame), id), locate, route, people.get(id), 1);
+  const fleet = streetFleet(route, locate, city.residentScale);
+  function renderedCar(frame) {
+    const cars = fleet.prepare(normalizeLiveFrame(frame).vehicles);
+    const instances = trafficInstances(fleet.poses(cars, new Map([[driver, pose(frame, driver)]])));
+    assert.equal(instances.length, 1);
+    const [car] = instances, [native] = frame.vehicles;
+    assert.equal(car.driver, driver);
+    assert.deepEqual([...car.at, car.heading], native.at);
+    return car;
+  }
+  const homeCar = renderedCar(ticks[0].frame), workCar = renderedCar(at("07:50").frame);
+  assert.ok(homeCar.parked && workCar.parked);
+  assert.deepEqual([homeCar.parkingPlace, workCar.parkingPlace], ["home-amber", office]);
+  assert.notDeepEqual(homeCar.at, workCar.at);
+  assert.equal(homeCar.id, workCar.id);
+  assert.deepEqual(homeCar.ink, workCar.ink);
+  for (const tick of ticks.slice(at("12:10").frame.tick)) {
+    assert.deepEqual(renderedCar(tick.frame), workCar, "the driver's lunch walk leaves the same car in its work bay");
+  }
   const pair = trafficInstances([parent, child].map(id => pose(at("07:35").frame, id)));
   assert.equal(pair.length, 2);
   assert.ok(pair[1].scale < pair[0].scale);
@@ -116,10 +136,17 @@ test("three households follow their exported school, work and park routines in C
     assert.equal(stages[0].inside.id, locate(home, id).siteId);
     assert.equal(stages.at(-1).inside.id, locate(office, id).siteId);
     const road = stages.filter(step => step.mode === riding);
-    assert.ok(road.every(step => ["lane", "junction"].includes(step.surface)));
+    assert.ok(road.every(step => ["lane", "junction", ...(riding === "drive" ? ["parking"] : [])].includes(step.surface)));
     assert.notDeepEqual(road[0].at, road.at(-1).at);
     assert.ok(road[0].rideId && road.every(step => step.rideId === road[0].rideId));
     assert.deepEqual(trafficInstances([road[0]]).map(model => model.mode), [riding]);
+    if (riding === "drive") {
+      const between = frameTransition(at("07:35").frame, at("07:40").frame);
+      const driving = Array.from({ length: 49 }, (_, i) => renderedCar(between(i / 48)));
+      assert.ok(driving.some(car => !car.parked));
+      assert.ok(driving.every(car => car.id === homeCar.id && car.mesh === homeCar.mesh));
+      assert.ok(road.some(step => step.surface === "parking"));
+    }
     if (riding === "bus") {
       assert.ok(stages.slice(0, stages.indexOf(road[0])).some(step => step.surface === "boarding"));
       assert.ok(stages.slice(stages.indexOf(road.at(-1)) + 1).some(step => step.surface === "boarding"));
