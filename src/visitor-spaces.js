@@ -105,6 +105,27 @@ export function outsideVisitorSpaces(city) {
 
 // Trace clear lanes through the same furniture the cutaway draws. A standing
 // place is a leaf: another visitor can always pass between it and the door.
+// A council stands in a ring around its table: the place farthest from the door
+// first, then each next place as far around the ring from the others as it can be.
+function aroundTable(nodes, [gx, gz, r], sy, step, entry) {
+  const angle = n => Math.atan2(n.at[2] - gz, n.at[0] - gx);
+  const onRing = n => Math.abs(Math.hypot(n.at[0] - gx, n.at[2] - gz) - r * sy) < step * 1.2;
+  const ring = nodes.filter(onRing), rest = nodes.filter(n => !onRing(n));
+  const apart = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  const reach = n => Math.hypot(n.at[0] - entry[0], n.at[2] - entry[2]);
+  const order = [];
+  ring.sort((a, b) => reach(b) - reach(a));
+  while (ring.length) {
+    let best = 0, score = -1;
+    ring.forEach((n, i) => {
+      const s = order.length ? Math.min(...order.map(o => apart(angle(n), angle(o)))) : reach(n);
+      if (s > score + 1e-9) { best = i; score = s; }
+    });
+    order.push(...ring.splice(best, 1));
+  }
+  return [...order, ...rest.sort((a, b) => a.branches - b.branches || b.depth - a.depth)];
+}
+
 export function floorVisitorSpaces(floor, geometry) {
   const { base, sy, passages, seats } = floor;
   const rooms = new Map();
@@ -147,7 +168,8 @@ export function floorVisitorSpaces(floor, geometry) {
     }
     const spots = [], lanes = [];
     const clearance = .8 * sy;
-    queue.sort((a, b) => a.branches - b.branches || b.depth - a.depth);
+    if (passage.gather) queue.splice(0, queue.length, ...aroundTable(queue, passage.gather, sy, step, entry));
+    else queue.sort((a, b) => a.branches - b.branches || b.depth - a.depth);
     for (const node of queue) {
       if (gap(node.at, entry) < clearance || lanes.some(p => gap(p, node.at) < clearance) ||
           spots.some(s => gap(s.at, node.at) < clearance)) continue;

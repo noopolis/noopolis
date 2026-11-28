@@ -24,9 +24,9 @@ export function projectWalkFloor(local, index, base, sy, project) {
   return {
     index, base, sy, stairAisle, hallZ: project([0, 0, local.hallZ])[2],
     aisle: local.aisle && bounds(local.aisle),
-    passages: local.passages.map(({ door, bounds: localBounds }) => {
-      const [x, , z] = project(door);
-      return { door: [x, base, z], bounds: bounds(localBounds) };
+    passages: local.passages.map(({ door, bounds: localBounds, gather }) => {
+      const [x, , z] = project(door), center = gather && project([gather[0], 0, gather[1]]);
+      return { door: [x, base, z], bounds: bounds(localBounds), ...(center && { gather: [center[0], center[2], gather[2]] }) };
     }),
     stairs: local.stairs && { ...local.stairs, at: project(local.stairs.at),
       foot: project(local.stairs.foot), top: project(local.stairs.top) },

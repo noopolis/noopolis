@@ -8,7 +8,8 @@ import { zoomAt } from "./city-cutaway.js";
 import { buildingLive } from "./live-scenes.js";
 import { pedestrianFlow, walkingLayerButton } from "./street-foot-flow.js";
 import { viewLayerButton } from "./street-world-navigation.js";
-import { isometric } from "./orbit-camera.js";
+import { isometric, mindHome } from "./orbit-camera.js";
+import { mindVoice } from "./mind-voice.js";
 import { bindOrbitInput } from "./orbit-input.js";
 import { count } from "./elements.js";
 import { drawIcons, esc, icon } from "./visuals.js";
@@ -19,7 +20,7 @@ function floorName(f, i) {
 }
 export function mountBuilding(canvas, s, u, inspect, actions) {
   const b = buildingLayout(s),
-    kind = b.summit ? "summit" : "building";
+    kind = b.summit ? "summit" : b.mind ? "mind" : "building";
   const scoped = u.focus !== s.id && u.focus !== s.rootGroupId;
   let focus =
     b.rooms.find((r) => r.key === u.buildingRoom && r.groupId === u.focus) ||
@@ -37,6 +38,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     summary = heading.closest("header").querySelector("p");
   const badge = stage.querySelector("[data-zoom]");
   pane.classList.add("city-pane", "building-pane");
+  const voice = b.mind ? mindVoice(space, b) : null;
   pane.dataset.scene = kind;
   let overview = b.summit && !focus && u.buildingFloor == null;
   let cameraRoom = focus,
@@ -46,7 +48,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     space.setAttribute(
       "aria-label",
       s.name +
-        (b.summit ? " summit hall" : " building") +
+        (b.summit ? " summit hall" : b.mind ? " robot mind" : " building") +
         ", " +
         (overview ? count(b.floors.length, "open floor") : floorName(b.floors[level], level)),
     );
@@ -153,7 +155,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
   const roomByKey = new Map(b.rooms.map((r) => [r.key, r]));
   const roomFor = (id) => b.rooms.find((r) => r.groupId === id || r.people.some((p) => p.id === id));
   function resetCamera() {
-    Object.assign(u, { zoom: 1, orbitPan: { x: 0, y: 0 }, ...isometric });
+    Object.assign(u, { zoom: 1, orbitPan: { x: 0, y: 0 }, ...(b.mind ? mindHome : isometric) });
   }
   function navigate(room, person, chosenFloor = room?.floor ?? level) {
     if (actions.sameSkin(room?.groupId || s.id)) {
@@ -222,6 +224,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     const figures = u.showWalkways ? pedestrianFlow(traffic) : traffic;
     const idle = floors.draw(cam, ratio, section, away, figures, live.lighting, live.atmosphere(cam), u.selected, live.motion);
     pane.toggleAttribute("data-idle-actors", idle);
+    voice?.place(cam);
     layer.style.opacity = String(b.summit ? 1 : nav.labelOpacity);
     nav.landings(cam, section.landings, position(cam, away));
     badge.textContent = Math.round(u.zoom * 100) + "%";
@@ -343,6 +346,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     setLiveFrame(frame) {
       flows.hidden = !frame?.physicalWalk;
       live.set(frame);
+      voice?.update(frame);
       draw();
     },
     dispose() {
@@ -350,6 +354,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
       if (summitNav) summitNav.stop();
       live.dispose();
       floors.dispose();
+      voice?.dispose();
     },
     follow(id) {
       const r = roomFor(id);
