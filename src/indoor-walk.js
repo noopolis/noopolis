@@ -67,6 +67,15 @@ function toHall(point, floor, outside) {
   return { nodes, room, roomNodes };
 }
 
+// A guest can stand beside a chair, provided the resident can still leave it.
+export function seatExitLanes(floor) {
+  return floor.seats.flatMap(seat => {
+    const at = [seat.at[0], floor.base, seat.at[2]];
+    const { nodes } = toHall({ at, aisleX: seat.aisleX }, floor, false);
+    return nodes.slice(1).map((node, i) => [nodes[i].at, node.at]);
+  });
+}
+
 // Join two points along the shorter side of the clear aisle around a furnished hall.
 function aroundHall(from, to, [left, right, back, front]) {
   const w = right - left, d = front - back, perimeter = 2 * (w + d), y = from[1];
