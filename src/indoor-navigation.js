@@ -97,8 +97,10 @@ export function extendWalk(graph, source, before, after) {
   return [...entrance.slice(0, -1), ...source, ...exit.slice(1)];
 }
 
-// A signed stop keeps its original boarding coordinate. The final fraction
-// of the timed access walk takes the rider along the platform to a free spot.
+const reverseVia = via => via.slice().reverse().map(([p, node]) => [round(1 - p, 1e8), node]);
+
+// The passenger can turn onto the waiting area at any shared junction.
+// Walking all the way to the vehicle door first would obstruct people leaving.
 export function platformWalk(graph, via, slot, mainLength, entering) {
   if (!slot?.distance || !slot.path || !via.length || !(mainLength > 0)) return via;
   const lastId = (entering ? via.at(-1) : via[0])[1];
@@ -114,9 +116,21 @@ export function platformWalk(graph, via, slot, mainLength, entering) {
     left -= length;
   }
   if (!segments.length) return via;
-  const part = slot.distance / (mainLength + slot.distance);
-  const resized = via.map(([p, n]) => [round((entering ? 0 : part) + p * (1 - part), 1e8), n]);
-  if (entering) return [...resized, ...graph.gates(segments, 1 - part, 1).slice(1)];
-  const reversed = segments.reverse().map(seg => ({ from: seg.to, to: seg.from, length: seg.length }));
-  return [...graph.gates(reversed, 0, part).slice(0, -1), ...resized];
+  const main = entering ? via : reverseVia(via), branch = graph.gates(segments, 0, 1);
+  const mainIndices = new Map();
+  main.forEach(([, node], i) => { if (!mainIndices.has(node)) mainIndices.set(node, i); });
+  let length = Infinity, turn, join;
+  for (const [j, [p, node]] of branch.entries()) {
+    const i = mainIndices.get(node);
+    if (i === undefined) continue;
+    const distance = main[i][0] * mainLength + (1 - p) * slot.distance;
+    if (distance < length) { length = distance; turn = i; join = j; }
+  }
+  if (!Number.isFinite(length) || length <= .000001) return via;
+  const trunk = main[turn][0] * mainLength;
+  const joined = main.slice(0, turn + 1).map(([p, n]) => [round(p * mainLength / length, 1e8), n]);
+  for (const [p, node] of branch.slice(join + 1)) {
+    joined.push([round((trunk + (p - branch[join][0]) * slot.distance) / length, 1e8), node]);
+  }
+  return entering ? joined : reverseVia(joined);
 }

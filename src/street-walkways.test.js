@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parse } from "yaml";
 import { canalMetropolis } from "./canal-ward.js";
+import { pedestrianGraph, platformWalk } from "./indoor-navigation.js";
 import { liveSessionFiles } from "./live-design.js";
 import { romanEmpire } from "./roman-empire-preset.js";
 import { installStreetNavigation } from "./street-navigation.js";
 import { installPedestrianNavigation } from "./street-pedestrian-navigation.js";
 import { streetContext } from "./street-paths-context.js";
+import { transitWaitingPlaces } from "./street-platform-crowd.js";
+import { moveAgents } from "./street-walk-routes.js";
 
 function exportWorld(project) {
   const files = liveSessionFiles(project, {});
@@ -72,14 +75,21 @@ test("sidewalk edits cover signed bus and rail transfers and the actual path to 
     assert.ok(segments.some(id => id?.startsWith("walk/")));
     assert.ok(segments.every(id => !id || id.startsWith("walk/")));
   }
-  const street = streetContext(project)().city.streetPaths;
-  for (const { ride } of routes.filter(r => r.ride && !r.ride.blocked)) {
+  const { city, router } = streetContext(project)(), street = city.streetPaths;
+  const waiting = transitWaitingPlaces(world, router), actors = moveAgents(world);
+  for (const [id, route] of Object.entries(world.routes)) {
+    const { ride } = route;
+    if (!ride?.line) continue;
     for (const [field, stopId] of [["access", ride.board], ["exit", ride.alight]]) {
-      const via = ride[field].via;
-      const stops = world.services[ride.line].mode === "bus" ? street.stops.bus : street.stops.rail;
+      const mode = world.services[ride.line].mode, stops = mode === "bus" ? street.stops.bus : street.stops.rail;
       const stop = stops.find(s => s.id === stopId.replace(/\/return$/, ""));
-      assert.ok(via.some(([, id]) => Math.hypot(...stop.walk.map((n, i) => n - graph.nodes[id][i])) < .002));
-      assert.ok(graph.sections(via).every(id => !id || id.startsWith("walk/")));
+      for (const actor of actors.get(id)) {
+        const via = (ride[field].by_agent?.[actor] || ride[field]).via;
+        const endpoint = field === "access" ? via.at(-1)[1] : via[0][1];
+        const expected = field === "exit" && route.direction !== "bidirectional" ? stop.walk : waiting(mode, stop, actor).at;
+        assert.ok(expected.every((n, i) => Math.abs(n - graph.nodes[endpoint][i]) < .002));
+        assert.ok(graph.sections(via).every(s => !s || s.startsWith("walk/")));
+      }
     }
   }
 });
@@ -140,4 +150,17 @@ test("a legacy Roman world can expose its physical footways before any walking t
   world.navigation.links = world.navigation.links.filter(([from, to]) => from < first && to < first);
   assert.ok(installStreetNavigation(world, session, streetContext(project), true));
   assert.ok(world.navigation.links.some(link => link[2] === "walk/route/latium/rome"));
+});
+
+test("a platform waiting bay joins the approach before the train door in both directions", () => {
+  const pts = [[0, .3, 0], [2, .3, 0], [3, .3, 0], [2, .3, 2]];
+  const nav = { nodes: pts.slice(0, 3).map(p => [...p, 0]), links: [[0, 1, "walk/sidewalk"], [1, 2, "walk/crossing"]] };
+  const graph = pedestrianGraph(nav, 1);
+  const slot = { distance: 3, path: { legs: [
+    { from: pts[2], to: pts[1], length: 1 }, { from: pts[1], to: pts[3], length: 2 },
+  ] } };
+  const walk = platformWalk(graph, [[0, 0], [2 / 3, 1], [1, 2]], slot, 3, true);
+  assert.deepEqual(walk, [[0, 0], [.5, 1], [1, 3]]);
+  const back = platformWalk(graph, [[0, 2], [1 / 3, 1], [1, 0]], slot, 3, false);
+  assert.deepEqual(back, [[0, 3], [.5, 1], [1, 0]]);
 });

@@ -85,7 +85,7 @@ test("a closed platform approach holds the rail passenger while the train comple
   const { ride } = Object.values(world.routes).find(r => r.mode === "train");
   const via = ride.access.via;
   const approach = via.slice(1).map(([, b], i) => world.navigation.links.find(edge => edge[0] === via[i][1] && edge[1] === b)?.[2]);
-  const section = approach.findLast(label => label?.startsWith("walk/crossing/"));
+  const section = approach.findLast(label => label?.startsWith("walk/sidewalk/"));
   assert.ok(section, "the platform has a signed approach before the passenger waiting spaces");
   const frames = runCity(input, 28, [{ tick: 0, section, closed: true }, { tick: 12, section, closed: false }]);
   const rider = frame => frame.agents.find(a => a.id === city.people[1].id);
