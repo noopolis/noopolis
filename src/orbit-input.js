@@ -105,6 +105,7 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
       }
       modifier(e.metaKey);
       if (drag.middle || tool() === "pan") {
+        actions.pan?.();
         u.orbitPan.x += dx;
         u.orbitPan.y += dy;
       } else dragOrbit(u, { yaw: u.yaw, tilt: u.tilt }, -dx, dy);
@@ -151,6 +152,7 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
       if (d) {
         actions.interrupt?.();
         if (tool() === "pan") {
+          actions.pan?.();
           u.orbitPan.x += d[0] * 30;
           u.orbitPan.y += d[1] * 30;
         } else {

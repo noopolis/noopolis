@@ -1,6 +1,6 @@
-import { cityLabels } from "./city-labels.js";
+import { cityLabels, citySymbols } from "./city-labels.js";
 import { placeLabel } from "./scene-labels.js";
-import { drawIcons, icon } from "./visuals.js";
+import { drawIcons, esc, icon } from "./visuals.js";
 import { roomIn } from "./street-rooms.js";
 
 function districtBounds(city, id) {
@@ -58,7 +58,7 @@ export function townAt(regions, camera) {
 }
 
 // Only labels change with distance. The streets, rooftops and landmarks always occupy the same mesh.
-export function streetWorldLabels(layer, project, ui, city, districts) {
+export function streetWorldLabels(layer, project, ui, city, districts, agentPose) {
   const cityLayer = document.createElement("div"), mapLayer = document.createElement("div");
   for (const el of [cityLayer, mapLayer]) el.className = "orbit-nodes";
   layer.replaceChildren(cityLayer, mapLayer);
@@ -79,7 +79,7 @@ export function streetWorldLabels(layer, project, ui, city, districts) {
       previous = key;
       const sites = [...city.buildings.values()].filter(b => !local || (city.regions ? b.cityId === key : b.district === key));
       position = cityLabels(cityLayer, project, ui, { places: city.buildings, districts, footprints: city.districtFootprints },
-        !city.regions && !local, sites);
+        !city.regions && !local, sites, agentPose);
     }
     cityLayer.hidden = !!city.regions && !local && !inside;
     const occupied = cityLayer.hidden ? [...(reserved || [])] : position(camera, camera.w, camera.h, inside, away, reserved);
@@ -93,4 +93,40 @@ export function streetWorldLabels(layer, project, ui, city, districts) {
     }
     return occupied;
   };
+}
+
+export function bindStreetDrop(space, project, city, actions, classic, context, signal) {
+  const buildings = city.buildings, districtViews = city.districts;
+  space.addEventListener("dragover", event => {
+    if (actions.drop && event.dataTransfer.types.includes("application/x-noopolis")) event.preventDefault();
+  }, { signal });
+  space.addEventListener("drop", event => {
+    const payload = event.dataTransfer.getData("application/x-noopolis");
+    if (!actions.drop || !payload) return;
+    event.preventDefault();
+    const { hit, target, site, district } = context(event);
+    const ground = target?.use === "apartments" && hit === target.id ? site : buildings.get(hit)?.unitSites[0];
+    const area = hit?.startsWith("@region/") ? hit.slice(8) : hit;
+    const parent = site?.id || (classic ? ground?.district : ground?.id) || (districtViews.has(area) && area)
+      || district?.id || project.rootGroupId || project.id;
+    const group = ground?.id || (project.teams.some(t => t.id === hit) && hit) || parent;
+    const entity = project.people.some(p => p.id === hit) ? hit : group;
+    if (payload.startsWith("preset:")) actions.dropPreset(payload.slice(7), parent === project.id ? null : parent);
+    else if (payload.startsWith("asset:")) actions.dropAsset(payload.slice(6), entity);
+    else if (payload.startsWith("skin:")) actions.dropSkin(payload.slice(5), group);
+    else actions.drop(payload, entity);
+  }, { signal });
+}
+
+export function renderMembershipLinks(travel, destinations, person, pane) {
+  travel.remove();
+  if (!destinations.length) return;
+  travel.className = "city-connections";
+  travel.setAttribute("aria-label", "Other places for " + person.name);
+  travel.innerHTML = destinations.map(p =>
+    '<button type="button" data-city-go="' + esc(p.id) +
+    '" data-city-person="' + esc(person.id) + '">' + icon(citySymbols[p.kind]) +
+    "<span>" + esc(p.name) + "</span>" + icon("right") + "</button>").join("");
+  pane.append(travel);
+  drawIcons(travel);
 }

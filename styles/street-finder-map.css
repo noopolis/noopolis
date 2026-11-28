@@ -49,6 +49,7 @@
 .atlas-terminal rect { fill: currentColor; stroke: #1f302a; stroke-width: 1.6; }
 .atlas-terminal path { stroke: #20312c; stroke-width: 2; fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .atlas-terminal .atlas-name { fill: #f7f3e7; }
+.atlas-symbol[data-kind="vehicle"] circle:not(.atlas-target) { fill:#efbe73; stroke:#344239; stroke-width:1.5; }
 .atlas-symbol[data-kind="agent"] circle:not(.atlas-target) { fill:#e0aa9d; stroke:#3c3935; stroke-width:1.1; }
 .atlas-symbol[data-kind="region"] circle:not(.atlas-target) { fill:#d5d9a6;stroke:#344438;stroke-width:1.6; }
 .atlas-symbol.is-active .atlas-name { fill: #fffacb; stroke: #172d23; }

@@ -17,7 +17,7 @@ function roomGroup(key, groups) {
 
 export function streetLocator(city, project, resolve) {
   const groups = new Map(project.teams.map((t) => [t.id, t]));
-  const interiors = new Map(), walks = new WeakMap();
+  const interiors = new Map(), walks = new WeakMap(), beds = new WeakMap();
   function interior(building, floor) {
     const key = building.id + "/" + floor;
     if (!interiors.has(key)) interiors.set(key, floorInWorld(building, floor, anchorsOnly));
@@ -48,6 +48,7 @@ export function streetLocator(city, project, resolve) {
     return {
       at,
       siteId: building.id,
+      ...(site.kind === "house" && site.members.some(p => p.id === agentId) && { household: site.id }),
       door: building.entrance,
       inside: { id: building.id, floor },
       indoor: walks.get(building),
@@ -55,7 +56,7 @@ export function streetLocator(city, project, resolve) {
       seated: !!seat,
     };
   }
-  return function locate(key, agentId) {
+  function locate(key, agentId) {
     const own = !key || key === project.id || (key === project.rootGroupId && !city.places.has(key));
     if (own) {
       const site = home(agentId);
@@ -69,7 +70,23 @@ export function streetLocator(city, project, resolve) {
     const siteId = district?.id || key;
     const port = city.streetPaths?.ports.get(siteId);
     return port ? { siteId, at: port.walk } : { siteId, offstage: true };
+  }
+  // Beds are addressed by actual household membership. Some homes have sleeping rooms upstairs.
+  locate.bed = (household, personId) => {
+    const site = city.places.get(household), building = site?.building;
+    if (!building) return;
+    if (!beds.has(site)) {
+      const residents = new Map();
+      for (let floor = 0; floor < building.plan.floors.length; floor++) {
+        if (building.unitSites.length > 1 && floor !== site.floor) continue;
+        for (const bed of interior(building, floor).beds || [])
+          residents.set(bed.id, { ...bed, inside: { id: building.id, floor } });
+      }
+      beds.set(site, residents);
+    }
+    return beds.get(site).get(personId);
   };
+  return locate;
 }
 
 // A standalone building or summit. Decks of a summit are drawn apart, so each floor has an offset.

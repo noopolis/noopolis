@@ -19,7 +19,7 @@ function symbol(entry) {
     atlasElement("rect", {x:-11,y:-11,width:22,height:22,rx:6}, g);
     atlasElement("path", {d:iconPaths[entry.mode === "bus" ? "bus" : "train"],transform:"translate(-8,-8) scale(.667)"}, g);
     atlasElement("circle", {r:14,fill:"transparent",stroke:"none",class:"atlas-target"},g);
-  } else if (entry.type === "agent" || entry.type === "transit" || entry.type === "region") {
+  } else if (entry.type === "agent" || entry.type === "vehicle" || entry.type === "transit" || entry.type === "region") {
     atlasElement("circle", {r:entry.type === "region" ? 4.3 : 3.2}, g);
     atlasElement("circle", {r:6,fill:"transparent",stroke:"none",class:"atlas-target"},g);
   }
@@ -32,13 +32,14 @@ const near = (a,b) => a.x < b.x + b.w + 3 && a.x + a.w + 3 > b.x && a.y < b.y + 
 
 // These symbols stay at reading size as the underlying geographic geometry zooms.
 // Hidden names remain available by search and in the keyboard results.
-export function finderSymbols(layer, getAgentPosition) {
+export function finderSymbols(layer, getAgentPosition, getVehiclePosition) {
   const items = new Map(), measures = new Map();
   const ruler = document.createElement("canvas").getContext("2d");
-  let visibleAgents = [], current;
+  let movingSymbols = [], current;
   function at(entry, projection) {
-    if (entry.type === "agent") {
-      const pose = getAgentPosition?.(entry.id);
+    if (entry.type === "agent" || entry.type === "vehicle") {
+      const pose = entry.type === "vehicle" ? getVehiclePosition?.(entry.vehicleId) : getAgentPosition?.(entry.id);
+      if (entry.type === "vehicle" && !pose) return null;
       if (pose?.offstage) return null;
       if (pose?.at) return projection.point(pose.at[0], pose.at[2]);
     }
@@ -93,7 +94,7 @@ export function finderSymbols(layer, getAgentPosition) {
       const active = entry.id === activeId;
       const main = entry.type === "transit" && entry.terminal;
       if (!active && (!matches.has(entry.id) || !(main || entry.type === "neighborhood" || entry.type === "region" ||
-          (!browsing && (entry.type === "transit" || entry.type === "agent"))))) continue;
+          (!browsing && (entry.type === "transit" || entry.type === "agent" || entry.type === "vehicle"))))) continue;
       if (!items.has(entry.id)) items.set(entry.id,symbol(entry));
       const item = items.get(entry.id);
       if (!item.g.parentNode) layer.append(item.g);
@@ -102,7 +103,7 @@ export function finderSymbols(layer, getAgentPosition) {
       if (locate(item,projection,width,height)) desired.push(item);
     }
     for (const [id,item] of items) if (!visible.has(id) && item.g.parentNode) item.g.remove();
-    visibleAgents = [...visible].map(id => items.get(id)).filter(item => item.entry.type === "agent");
+    movingSymbols = [...visible].map(id => items.get(id)).filter(item => item.entry.type === "agent" || item.entry.type === "vehicle");
     const priority = item => item.entry.id === activeId ? 0 : item.terminal ? 1 :
       item.entry.type === "region" || item.entry.type === "neighborhood" ? 2 : 3;
     desired.sort((a,b) => priority(a)-priority(b));
@@ -121,7 +122,7 @@ export function finderSymbols(layer, getAgentPosition) {
   function refresh() {
     if (!current) return;
     const {projection,width,height} = current;
-    for (const item of visibleAgents) locate(item,projection,width,height);
+    for (const item of movingSymbols) locate(item,projection,width,height);
   }
   return { render, refresh };
 }

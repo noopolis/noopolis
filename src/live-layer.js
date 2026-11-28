@@ -64,6 +64,7 @@ export function liveLayer(canvas, project) {
     pane = space.closest(".orbit-pane") || space.parentElement;
   const names = new Map(project.people.map((p) => [p.id, p.name]));
   const stage = pane.closest(".map-stage");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let lighting = neutralLight;
   function updateLighting(daylight, weather) {
     const next = cityLighting(daylight, weather);
@@ -170,6 +171,7 @@ export function liveLayer(canvas, project) {
     set, poses, paint,
     get frame() { return frame; },
     get lighting() { return lighting; },
+    get motion() { return frame && { tick: frame.renderTick, minute: frame.daylight?.minute ?? frame.localMinute, reducedMotion: reduced.matches }; },
     dispose: clear,
   };
 }

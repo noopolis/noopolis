@@ -31,6 +31,7 @@ export function normalizeLiveFrame(frame) {
   const w = frame.weather && typeof frame.weather === "object" ? frame.weather : null;
   return {
     tick: Number.isFinite(frame.tick) ? frame.tick : 0,
+    ...(Number.isFinite(frame.localMinute) && { localMinute: ((frame.localMinute % 1440) + 1440) % 1440 }),
     renderTick: Number.isFinite(frame.renderTick) ? frame.renderTick : frame.tick || 0,
     loop: Number.isFinite(frame.loop) ? frame.loop : 0,
     trafficDistance: Number.isFinite(frame.trafficDistance) ? frame.trafficDistance : undefined,

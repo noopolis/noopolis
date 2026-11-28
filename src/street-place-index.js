@@ -1,4 +1,6 @@
-const order = { region: 1, neighborhood: 2, building: 3, park: 4, transit: 5, agent: 6 };
+import { vehicleDescription, vehicleNames } from "./vehicle-inspection.js";
+
+const order = { region: 1, neighborhood: 2, building: 3, park: 4, transit: 5, agent: 6, vehicle: 7 };
 const alphabetic = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 const fold = text => String(text || "").normalize("NFKD").replace(/\p{M}/gu, "")
   .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -22,7 +24,18 @@ function districtAt(areas, x, z) {
   }
 }
 
-export function createPlaceIndex(city, project) {
+const plurals = { bus: "buses", car: "cars", drive: "cars", tram: "trams", train: "trains", cart: "carts" };
+
+export function vehiclePlace(vehicle, names) {
+  const { name, kind } = vehicleDescription(vehicle, names);
+  const vehicleId = vehicle.vehicleId;
+  return { id: "@vehicle/" + vehicleId, vehicleId, type: "vehicle", kind: kind.toLowerCase(), mode: vehicle.mode,
+    name: vehicle.service ? name : name + "’s " + kind.toLowerCase(),
+    detail: vehicle.service ? "Public " + kind.toLowerCase() + " service" : "Private vehicle",
+    x: vehicle.at[0], z: vehicle.at[2] };
+}
+
+export function createPlaceIndex(city, project, vehicles) {
   const entries = [], byId = new Map();
   const districts = city.districts, regions = city.regions;
   const areas = [...(city.districtFootprints?.values() || [])];
@@ -82,12 +95,17 @@ export function createPlaceIndex(city, project) {
       detail: detail(person.role, site?.name, districts.get(building?.district)?.name) });
   }
 
+  if (vehicles?.size) {
+    const names = vehicleNames(project);
+    for (const vehicle of vehicles.values()) add(vehiclePlace(vehicle, names));
+  }
+
   entries.sort((a, b) => rank(a) - rank(b) || alphabetic.compare(a.name, b.name));
   return { entries, byId };
 }
 
 const synonyms = { region: "regions settlement settlements", neighborhood: "neighborhoods neighbourhood neighbourhoods district districts",
-  building: "buildings", agent: "agents resident residents", park: "parks", transit: "public transport" };
+  building: "buildings", agent: "agents resident residents", park: "parks", transit: "public transport", vehicle: "vehicles" };
 
 export function searchPlaces(entries, query = "", type = "all") {
   const subset = !type || type === "all" ? entries : entries.filter(entry => entry.type === type);
@@ -97,8 +115,9 @@ export function searchPlaces(entries, query = "", type = "all") {
   const matches = [];
   for (const entry of subset) {
     const name = fold(entry.name);
+    const vehicle = entry.type === "vehicle" && plurals[entry.mode];
     const rail = entry.mode === "train" || entry.mode === "tram" ? "rail railway" : "";
-    const content = fold([name, entry.type, synonyms[entry.type], entry.kind, entry.mode, rail, entry.detail, entry.id].join(" "));
+    const content = fold([name, entry.type, synonyms[entry.type], entry.kind, entry.mode, vehicle || "", rail, entry.detail, entry.id].join(" "));
     if (!words.every(word => content.includes(word))) continue;
     const score = name === phrase ? 0 : name.startsWith(phrase) ? 1 : name.includes(phrase) ? 2 : 3;
     matches.push({ entry, score });
