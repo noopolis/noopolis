@@ -88,7 +88,8 @@ export const rendererRegistry = createRendererRegistry(
       tab: "Building",
       icon: "org",
       description: "A cutaway building with floors, offices and a desk for each member.",
-      matches: (s, root) => s.projectType === "organization" || root?.groupType === "Organization",
+      matches: (s, root) => s.projectType === "organization" || root?.groupType === "Organization" ||
+        (s.projectType === "team" && s.people.length > 0),
     },
     {
       id: "hierarchy",

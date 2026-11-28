@@ -1,0 +1,25 @@
+// The design identifies a shared area within an existing group. Simfile gets
+// a legal place ID and a scene anchor back to the same physical room.
+const suffix = "/common";
+export const commonArea = id => id + suffix;
+export const commonAreaGroup = key => typeof key === "string" && key.endsWith(suffix) ? key.slice(0, -suffix.length) : null;
+
+export function tripSites(project) {
+  const sites = [...project.teams, ...(project.outdoorPlaces || [])];
+  const groups = new Map(project.teams.map(g => [g.id, g]));
+  const taken = new Set([project.id, ...sites.map(s => s.id)]);
+  const referenced = new Set();
+  for (const person of project.people) for (const trip of person.trips || [])
+    for (const field of [trip.from, trip.to]) {
+      const group = commonAreaGroup(field);
+      if (groups.has(group)) referenced.add(group);
+    }
+  for (const group of [...referenced].sort()) {
+    const team = groups.get(group);
+    let id = "shared_room_" + group;
+    while (taken.has(id)) id += "_area";
+    taken.add(id);
+    sites.push({ id, anchor: commonArea(group), name: team.name + (team.groupType === "Household" ? " living room" : " meeting area") });
+  }
+  return sites;
+}

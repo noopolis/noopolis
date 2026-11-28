@@ -50,6 +50,13 @@
 .builder-controls input[type=checkbox] { accent-color: var(--lime); flex-shrink: 0; margin: 0; }
 .service-choice, .builder-routines { padding-block: 4px; }
 .builder-routines { align-items: baseline; }
+.builder-life { border-top: 1px solid var(--line); padding-top: 8px; }
+.builder-life summary { cursor: pointer; font-size: 15px; }
+.builder-facility { display: grid; gap: 5px; padding-top: 9px; font-size: var(--text-label); }
+.builder-facility label { display: flex; align-items: center; gap: 6px; }
+.builder-facility strong { color: var(--muted); font-weight: 500; }
+.live-popover .service-choice { display: flex; align-items: center; gap: 6px; }
+.live-popover .public-transport-settings .field { margin: 0; }
 .builder-placement {
   display: grid;
   gap: 8px;
@@ -76,8 +83,10 @@
 .builder-totals b { color: #edf1df; font-variant-numeric: tabular-nums; }
 .builder-notice { padding: 0 18px 10px; }
 .builder-notice.form-error { color: #ffaf9f; }
+.world-builder-launch .builder-short-label { display: none; }
 @media (max-width: 760px) {
-  .header-actions .world-builder-launch span { display: none; }
+  .world-builder-launch .builder-full-label { display: none; }
+  .world-builder-launch .builder-short-label { display: inline; }
 }
 @media (max-width: 540px) {
   .world-builder-body { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 12px; }

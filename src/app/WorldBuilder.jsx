@@ -4,10 +4,12 @@ import { checkWorldInput } from "../live-engine.js";
 import { sessionInput } from "../live-input.js";
 import { validateSociety } from "../model.js";
 import { projectFiles } from "../spawnfile.js";
+import { readWorldActivities } from "../world-activities.js";
 import { planWorldDraft, sizeWorldDraft } from "../world-builder.js";
 import { populationInfo } from "../world-population.js";
 import { readWorldTransport } from "../world-transport.js";
 import { Icon } from "./Controls.jsx";
+import { WorldDailyLife } from "./WorldDailyLife.jsx";
 import { WorldPlacement } from "./WorldPlacement.jsx";
 import { WorldTransportFields } from "./WorldTransportFields.jsx";
 
@@ -27,22 +29,25 @@ function WorldBuilder({ project, persist, close }) {
   current.current = project;
   const [counts, setCounts] = React.useState({});
   const [transport, setTransport] = React.useState({});
+  const [facilities, setFacilities] = React.useState({}), [activities, setActivities] = React.useState({});
   const [fillExisting, setFillExisting] = React.useState(false);
   const [issue, setIssue] = React.useState(""), [checking, setChecking] = React.useState(false);
   const deferred = React.useDeferredValue(counts);
   const initial = React.useMemo(() => populationInfo(project), [project]);
-  const populated = React.useMemo(() => attempt(() => sizeWorldDraft(project, deferred, initial)), [project, deferred, initial]);
+  const dailyLife = React.useMemo(() => readWorldActivities(project), [project]);
+  const populated = React.useMemo(() => attempt(() => sizeWorldDraft(project, deferred, initial, facilities)), [project, deferred, initial, facilities]);
   const base = populated.value;
   const capacity = React.useMemo(() => base && attempt(() => readWorldTransport(base, { capacity: true })), [base]);
-  const proposal = React.useMemo(() => base && attempt(() => planWorldDraft(project, base, transport, fillExisting)),
-    [project, base, transport, fillExisting]);
+  const proposal = React.useMemo(() => base && attempt(() => planWorldDraft(project, base, transport, fillExisting, activities)),
+    [project, base, transport, fillExisting, activities]);
   const proposed = proposal?.value;
   const preview = proposed || base || project;
   const totals = React.useMemo(() => populationInfo(preview), [preview]);
   const eligible = React.useMemo(() => routineCandidates(project).length, [project]);
   const issueText = populated.error || capacity?.error || proposal?.error || issue;
   const journeys = preview.people.reduce((sum, person) => sum + (person.trips?.length || 0), 0);
-  const removed = initial.agents - totals.agents;
+  const removed = [["houses", "house"], ["agents", "agent"]].map(([key, noun]) => [initial[key] - totals[key], noun])
+    .filter(([n]) => n > 0).map(([n, noun]) => n + " generated " + noun + (n === 1 ? "" : "s")).join(" and ");
   React.useLayoutEffect(() => {
     const el = dialog.current;
     el.showModal();
@@ -51,6 +56,11 @@ function WorldBuilder({ project, persist, close }) {
   function editCount(field, value) {
     setIssue("");
     setCounts(old => ({ ...old, [field]: value }));
+  }
+  function place(id, activity, enabled) {
+    setIssue("");
+    setFacilities(old => ({ ...old, [id]: enabled }));
+    if (!enabled) setActivities(old => { const next = { ...old }; delete next[activity]; return next; });
   }
   async function save(event) {
     event.preventDefault();
@@ -93,6 +103,9 @@ function WorldBuilder({ project, persist, close }) {
           </fieldset>
           {capacity?.value && <WorldTransportFields settings={capacity.value} patch={transport}
             update={patch => { setIssue(""); setTransport(old => ({ ...old, ...patch })); }} />}
+          {initial.supportsHouses && <WorldDailyLife installed={initial.facilities} additions={facilities}
+            settings={dailyLife} choices={activities} onPlace={place}
+            onRoutine={(id, enabled) => { setIssue(""); setActivities(old => ({ ...old, [id]: enabled })); }} />}
           {eligible > 0 && <label className="builder-routines"><input type="checkbox" checked={fillExisting}
             onChange={e => { setIssue(""); setFillExisting(e.target.checked); }} />
             <span>Add daily routines for {eligible} {eligible === 1 ? "agent" : "agents"} without trips</span></label>}
@@ -106,7 +119,7 @@ function WorldBuilder({ project, persist, close }) {
           </div>
         </section>
       </div>
-      {removed > 0 && <p className="builder-notice">Applying removes {removed} generated {removed === 1 ? "agent" : "agents"} from this project.</p>}
+      {removed && <p className="builder-notice">Applying removes {removed} from this project.</p>}
       {issueText && <p className="builder-notice form-error" role="alert">{issueText}</p>}
       <footer className="form-foot"><button className="button quiet" type="button" onClick={() => dialog.current.close()}>Cancel</button>
         <button className="button ink" type="submit" disabled={checking || !proposed || !!capacity?.error || deferred !== counts}>
@@ -126,7 +139,8 @@ export function WorldBuilderLauncher({ project, persist }) {
   }
   return <>
     <button type="button" className="button project-action world-builder-launch" aria-label="World builder"
-      title="World builder" aria-haspopup="dialog" onClick={() => toggle(true)}><Icon name="globe" /><span>World builder</span></button>
+      title="World builder" aria-haspopup="dialog" onClick={() => toggle(true)}><Icon name="globe" />
+      <span className="builder-full-label">World builder</span><span className="builder-short-label">Build</span></button>
     {open && <WorldBuilder key={project.id} project={project} persist={persist} close={() => toggle(false)} />}
   </>;
 }

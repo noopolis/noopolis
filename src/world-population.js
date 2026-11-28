@@ -1,7 +1,8 @@
 import { applyDailyRoutines } from "./daily-routines.js";
 import { transportCity } from "./public-transport.js";
 import { isHousehold } from "./scene-kind.js";
-import { fillPopulation } from "./world-population-placement.js";
+import { installCityFacilities, installedCityFacilities, requestedCityFacilities } from "./world-population-facilities.js";
+import { fillPopulation, identities } from "./world-population-placement.js";
 import { authoredPopulation, savePopulationRecords } from "./world-population-records.js";
 export { sealWorldPopulation } from "./world-population-records.js";
 
@@ -11,7 +12,9 @@ function protectedSeats(project, { mutable, records }) {
   const fixed = project.people.filter(person => !mutable.has(person.id));
   const occupied = new Set(fixed.flatMap(person => person.teamIds));
   const parents = new Set(project.teams.map(group => group.parentId));
-  const empty = project.teams.filter(group => records.teams && Object.hasOwn(records.teams, group.id) &&
+  // A placed school keeps one staff seat, so the world cannot shrink below its teacher.
+  const empty = project.teams.filter(group => (records.facilities?.school === group.id ||
+    records.teams && Object.hasOwn(records.teams, group.id)) &&
     !mutable.has(group.id) && !occupied.has(group.id) && !parents.has(group.id));
   return { people: fixed.length, homes: empty.filter(isHousehold).map(group => group.id),
     work: empty.filter(group => !isHousehold(group)).map(group => group.id) };
@@ -23,7 +26,7 @@ function describe(project, { mutable }, seats) {
     minHouses: homes.filter(group => !mutable.has(group.id)).length,
     minAgents: seats.people + Math.max(seats.homes.length, seats.work.length),
     supportsHouses: transportCity(project), maxHouses: Math.min(actorLimit, 8000 - (project.teams.length - homes.length)),
-    maxAgents: actorLimit,
+    maxAgents: actorLimit, facilities: installedCityFacilities(project, transportCity(project)),
   };
 }
 export function populationInfo(project) {
@@ -48,21 +51,32 @@ export function resizeWorldPopulation(project, options = {}) {
   let houses = options.houses === undefined ? info.houses : options.houses;
   if (options.houses === undefined && info.supportsHouses && !houses && !info.agents && !project.teams.length &&
       Number.isSafeInteger(options.agents) && options.agents > 0) houses = Math.ceil(options.agents / 4);
-  const needAgents = seats.people + Math.max(seats.homes.length + houses - info.minHouses, seats.work.length);
-  const agents = options.agents === undefined ? Math.max(info.agents, needAgents) : options.agents;
-  if (houses === info.houses && agents === info.agents) return project;
-  target("houses", houses, info.minHouses, info.maxHouses);
-  target("agents", agents, info.minAgents, info.maxAgents);
+  const requested = requestedCityFacilities(options.facilities, info);
+  const staff = requested.school ? 1 : 0;
+  const needAgents = seats.people + Math.max(seats.homes.length + houses - info.minHouses, seats.work.length + staff);
+  const agents = options.agents === undefined ? Math.max(info.agents + staff, needAgents) : options.agents;
+  if (staff && agents < needAgents)
+    throw Error("A school needs a teacher. Choose at least " + needAgents + " agents.");
+  const resized = houses !== info.houses || agents !== info.agents + staff;
+  if (!resized && !requested.school && !requested.park) return project;
+  if (resized) {
+    target("houses", houses, info.minHouses, info.maxHouses);
+    target("agents", agents, info.minAgents + staff, info.maxAgents);
+  }
   if (info.supportsHouses && agents < needAgents)
     throw Error("Each new house needs a resident. Choose at least " + needAgents +
       " agents for " + houses + " houses.");
 
   const next = structuredClone(project);
-  next.teams = next.teams.filter(node => !records.mutable.has(node.id));
-  next.people = next.people.filter(node => !records.mutable.has(node.id));
+  // Placing a school or park alone keeps every existing resident and only adds its staff.
+  if (resized) {
+    next.teams = next.teams.filter(node => !records.mutable.has(node.id));
+    next.people = next.people.filter(node => !records.mutable.has(node.id));
+  }
+  const installed = installCityFacilities(next, requested, identities(next));
   const previous = new Map(project.people.filter(node => records.mutable.has(node.id)).map(node => [node.id, node]));
   const { addedPeople, addedTeams } = fillPopulation(next, { houses, agents, city: info.supportsHouses, previous, seats });
   if (options.routines !== false) applyDailyRoutines(next, addedPeople);
-  savePopulationRecords(next, records.records, addedPeople, addedTeams);
+  savePopulationRecords(next, records.records, addedPeople, addedTeams, installed);
   return next;
 }

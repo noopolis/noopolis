@@ -9,6 +9,7 @@ import { europeanDistrict } from "./european-district.js";
 import { pressShift } from "./press-shift.js";
 import { setSkin } from "./scene-kind.js";
 import { captureTemplate } from "./templates.js";
+import { applyDailyRoutines } from "./daily-routines.js";
 
 export const projectKinds = {
   society: { name: "Society", icon: "globe" },
@@ -28,7 +29,11 @@ export const societyPresets = [
   europeanDistrict(),
   bulletinDesign(),
   demo(),
-].map((s) => captureTemplate(s, s, "society-" + s.id));
+].map((s) => {
+  s.projectType ??= "society";
+  applyDailyRoutines(s);
+  return captureTemplate(s, s, "society-" + s.id);
+});
 
 export function blankProject(name, type = "society", skin = "", architecture = "") {
   if (!Object.hasOwn(projectKinds, type)) throw Error("Choose a project type.");

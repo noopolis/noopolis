@@ -201,7 +201,7 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
     await checkWorldInput(input);
     const placesChanged = JSON.stringify(project.outdoorPlaces || []) !== JSON.stringify(next.outdoorPlaces || []);
     const transportChanged = JSON.stringify(readPublicTransport(project)) !== JSON.stringify(readPublicTransport(next));
-    for (const key of ["worldFiles", "liveSession", "liveWeather", "liveDecisions", "outdoorPlaces"]) {
+    for (const key of ["worldFiles", "liveSession", "liveWeather", "liveDecisions", "outdoorPlaces", "worldPopulation"]) {
       if (next[key] === undefined) delete project[key];
       else project[key] = next[key];
     }

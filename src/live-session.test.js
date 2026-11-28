@@ -32,7 +32,9 @@ test("the exported newsroom uses the same cast, weather, room transport and plac
   const project = validateSociety(pressShift());
   const { ticks, session } = run(project);
   assert.deepEqual(ticks, run(project).ticks);
-  assert.deepEqual(ticks[4].frame.agents.find(a => a.id === "kit"), { id: "kit", from: "desk", to: "press", progress: 0.5 });
+  const crossing = ticks[4].frame.agents.find(a => a.id === "kit");
+  assert.deepEqual([crossing.from, crossing.to, crossing.progress], ["desk", "press", 0.5]);
+  assert.ok(crossing.trail?.length > 1, "the press operator crosses on the native footway");
   assert.deepEqual(ticks[6].sample.occupancy.press, ["kit"]);
   assert.equal(ticks[8].sample.variables.printed, 1);
   assert.deepEqual(session.organization.read("kit", { network: "daily", room: "newsroom" }).messages.map(m => m.from), ["mara", "kit", "mara"]);

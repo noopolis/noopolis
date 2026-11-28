@@ -1,6 +1,10 @@
 import { teamFields } from "./model.js";
 import { configureWeather } from "./simulation.js";
 import { yamlText } from "./project-config.js";
+import { streetContext } from "./street-paths-context.js";
+import { installStreetNavigation } from "./street-navigation.js";
+import { installPedestrianNavigation } from "./street-pedestrian-navigation.js";
+import { streetWorldSource } from "./street-world-source.js";
 
 export function pressShift() {
   const group = (id, name, use, color) => ({
@@ -18,12 +22,12 @@ export function pressShift() {
     simfile_version: "0.1", name: "press-shift", spawnfile: "./Spawnfile", clock: { seed: "first-edition", tick: "1m" },
     places: { desk: { label: "Copy desk" }, press: { label: "Print works" } },
     presence: { mara: "desk", kit: "desk" },
-    routes: { crossing: { from: "desk", to: "press", travel_ticks: 4 } },
+    routes: { crossing: { from: "desk", to: "press", travel_ticks: 4, mode: "walk" } },
     variables: { dispatch: variable("kit"), press_button: variable("kit"), at_press: variable(), printed: variable(),
       local_minute: { scope: "global", initial: 420, range: "0..1440" } },
     generators: { local_clock: { kind: "deterministic", variable: "local_minute", set_eq: "mod(420 + t / 60, 1440)" } },
     rules: {
-      cross_to_press: once({ variable: "dispatch", above: 0.5 }, { action: "move", agent: "kit", to: "press" }),
+      cross_to_press: once({ variable: "dispatch", above: 0.5 }, { action: "move", agent: "kit", to: "press", route: "crossing" }),
       press_arrival: once({ event: "presence.arrived", actor: "kit", target: "press" }, change("at_press", 1)),
       print_edition: once({ all: [{ event: "world.act", actor: "kit", target: "press_button" }, { variable: "press_button", above: 0.5 },
         { variable: "at_press", above: 0.5 }] }, change("printed", 1),
@@ -52,6 +56,10 @@ export function pressShift() {
         when: { variable: "weather_rain", above: 0.5 } },
     ],
   };
+  const streets = streetContext(project), session = {};
+  installStreetNavigation(world, session, streets, false);
+  installPedestrianNavigation(project, world, session, streets);
+  project.worldFiles.Simfile = streetWorldSource(world);
   configureWeather(project, { mode: "scripted", interval: 3 });
   return project;
 }

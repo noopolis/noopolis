@@ -1,5 +1,6 @@
 import { canalWard } from "./canal-ward.js";
 import { teamFields } from "./model.js";
+import { commonArea } from "./routine-places.js";
 
 const requests = {
   Walk: "Post a map of the walking detour at both approaches.",
@@ -29,6 +30,17 @@ export function wardAssembly(households = 50) {
       ] } },
     };
   });
+  // One resident presents each panel's testimony while its other members
+  // remain seated. The original home journeys are the evidence for the hearing.
+  for (const panel of teams.slice(1)) {
+    const speaker = people.find(p => p.teamIds.includes(panel.id));
+    if (!speaker) continue;
+    const lectern = commonArea(panel.id);
+    speaker.trips.push(
+      { id: "hear-testimony", from: panel.id, to: lectern, departure: "10:00", minutes: 10, mode: "Walk", channels: [] },
+      { id: "return-from-hearing", from: lectern, to: panel.id, departure: "10:40", minutes: 10, mode: "Walk", channels: [] },
+    );
+  }
   return { id: "ward-hearing", name: root.name, description: root.description, projectType: "organization",
     rootGroupId: root.id, teams, people, relations: ward.relations };
 }

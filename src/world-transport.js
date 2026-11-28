@@ -4,6 +4,7 @@ import { authoredTransportModes, configurePublicTransport, effectivePublicTransp
 import { transitCapacity } from "./street-transit-capacity.js";
 import { streetContext } from "./street-paths-context.js";
 import { localTravelModes, permittedTripMode, readLocalTravelModes, travelModeId } from "./world-transport-modes.js";
+import { sealWorldPopulation } from "./world-population-records.js";
 
 const publicModes = { bus: "Bus", train: "Train", tram: "Tram" };
 const emptyCapacity = { maxBuses: 0, defaultBuses: 0, rail: false };
@@ -133,5 +134,6 @@ export function applyWorldTransport(project, patch = {}) {
     }
   }
   if (next === project) return project;
-  return { ...next, people: updateTrips(next, local, oldServices, selected) };
+  const people = updateTrips(next, local, oldServices, selected);
+  return sealWorldPopulation({ ...next, people }, people.map(person => person.id), project);
 }

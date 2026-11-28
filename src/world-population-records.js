@@ -3,7 +3,7 @@
 const baseline = project => project.worldPopulation?.version === 1 ? project.worldPopulation : {};
 
 // Project JSON may be pretty-printed or reordered by an external editor.
-function sameFields(a, b) {
+export function sameFields(a, b) {
   if (a === b) return true;
   if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
   const keys = Object.keys(a);
@@ -50,7 +50,7 @@ export function authoredPopulation(project) {
       }
     }
   }
-  const { teams, people, worldPopulation, ...other } = project;
+  const { teams, people, worldPopulation, worldActivities, ...other } = project;
   inspect(other);
   // Dependencies of a newly protected resident, room or organization are protected too.
   for (const node of fixed) inspect(node);
@@ -76,12 +76,17 @@ export function sealWorldPopulation(project, agentIds, beforeProject) {
   return agents ? { ...project, worldPopulation: { ...records, agents } } : project;
 }
 
-export function savePopulationRecords(project, previous, addedPeople, addedTeams) {
+export function savePopulationRecords(project, previous, addedPeople, addedTeams, installed) {
   const keep = (nodes, records) => Object.fromEntries(nodes.filter(node => records && Object.hasOwn(records, node.id))
     .map(node => [node.id, records[node.id]]));
   const agents = keep(project.people, previous.agents), teams = keep(project.teams, previous.teams);
   for (const person of addedPeople) agents[person.id] = structuredClone(person);
   for (const group of addedTeams) teams[group.id] = structuredClone(group);
-  if (Object.keys(agents).length || Object.keys(teams).length) project.worldPopulation = { version: 1, agents, teams };
+  const facilities = { ...previous.facilities, ...installed };
+  if (!project.teams.some(team => team.id === facilities.school)) delete facilities.school;
+  if (!project.outdoorPlaces?.some(place => place.id === facilities.park)) delete facilities.park;
+  const hasFacilities = Object.keys(facilities).length > 0;
+  if (Object.keys(agents).length || Object.keys(teams).length || hasFacilities)
+    project.worldPopulation = { version: 1, agents, teams, ...(hasFacilities && { facilities }) };
   else delete project.worldPopulation;
 }
