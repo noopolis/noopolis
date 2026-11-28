@@ -121,7 +121,7 @@ test(
     assert.match(await page.getByLabel("Find a room").innerText(), /Terminal operations/);
     await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
     await page.getByRole("button", { name: "Add node", exact: true }).click();
-    await page.getByLabel("Component category").selectOption("Visual skins");
+    await page.getByRole("tab", { name: "Skins" }).click();
     const airport = await signPoint(page.getByRole("button", { name: "Open Regional Airport", exact: true }));
     const street = page.locator(".city-pane .orbit-space"), bounds = await street.boundingBox();
     await page.locator('[data-skin-item="hierarchy"]').dragTo(street, {
@@ -247,7 +247,7 @@ test("new projects, the skin palette and settings edit the saved design offline"
   await page.getByRole("button", { name: "Create organization", exact: true }).click();
   await page.locator('.orbit-pane[data-skin="summit"]').waitFor();
   await page.getByRole("button", { name: "Add node", exact: true }).click();
-  await page.getByLabel("Component category").selectOption("Visual skins");
+  await page.getByRole("tab", { name: "Skins" }).click();
   assert.equal(await page.locator(".palette-entry:visible").count(), skinCatalog.length);
   assert.equal(new URL(await page.getByRole("link", { name: "Preview City skin in a new tab" }).getAttribute("href")).searchParams.get("skin"), "city");
   for (const entry of await page.locator(".palette-entry:visible").all()) {

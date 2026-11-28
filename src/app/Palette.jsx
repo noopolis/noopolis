@@ -1,6 +1,6 @@
 import { AppLink } from "./AppLink.jsx";
 import * as React from "react";
-import { paletteSections } from "../palette.js";
+import { paletteSections, paletteTabs } from "../palette.js";
 import { destinations } from "../preset-panel.js";
 import { projectRoot } from "../projects.js";
 import { pageUrl } from "../routes.js";
@@ -41,17 +41,39 @@ function PaletteEntry({ item }) {
 
 export function Palette({ data, project, ui }) {
   const [query, setQuery] = React.useState("");
-  const [category, setCategory] = React.useState("All components");
+  const [, refresh] = React.useReducer((n) => n + 1, 0);
   const parent = ui.presetParent ?? ui.focus;
   const [target, setTarget] = React.useState(
     !parent || parent === project.id ? projectRoot(project).id : parent,
   );
   const sections = React.useMemo(() => paletteSections(data, project, target), [data, project, target]);
-  const matches = sections
-    .filter(([name]) => category === "All components" || name === category)
-    .map(([name, items]) => [name, items.filter((item) => item.match.includes(query.trim().toLowerCase()))])
-    .filter(([, items]) => items.length);
+  const needle = query.trim().toLowerCase();
+  const found = sections.map(([name, items]) => [name, items.filter((item) => item.match.includes(needle))]);
+  const tabs = paletteTabs
+    .map((tab) => ({ ...tab, found: found.filter(([name]) => tab.sections.includes(name)) }))
+    .filter((tab) => sections.some(([name]) => tab.sections.includes(name)));
+  // The open tab lives on the shared UI state so other actions, such as picking a tool, can choose it.
+  const hits = (t) => t.found.reduce((sum, [, items]) => sum + items.length, 0);
+  const chosen = tabs.find((t) => t.id === ui.paletteTab) || tabs[0];
+  // A search filters the open tab and shows each tab's match count. When the open
+  // tab has none, the first tab that does takes its place.
+  const tab = needle && chosen && !hits(chosen) ? tabs.find(hits) || chosen : chosen;
+  const choose = (id) => { ui.paletteTab = id; refresh(); };
+  // Tabs holding several kinds offer pills that narrow the list to one of them.
+  const kinds = (tab?.found || []).filter(([, items]) => items.length);
+  const kind = kinds.some(([name]) => name === ui.paletteSection?.[tab.id]) ? ui.paletteSection[tab.id] : null;
+  const pick = (name) => { ui.paletteSection = { ...ui.paletteSection, [tab.id]: name }; refresh(); };
+  const matches = kinds.filter(([name]) => !kind || name === kind);
   function navigate(event) {
+    if (event.target.getAttribute("role") === "tab") {
+      if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
+      event.preventDefault();
+      const next = tabs.findIndex((t) => t.id === tab.id) + (event.key === "ArrowDown" ? 1 : -1);
+      const chosen = tabs[(next + tabs.length) % tabs.length];
+      choose(chosen.id);
+      event.currentTarget.querySelector('[data-tab="' + chosen.id + '"]')?.focus();
+      return;
+    }
     if (event.target.tagName === "SELECT") return;
     const entries = [...event.currentTarget.querySelectorAll(".palette-entry")];
     if (!entries.length) return;
@@ -86,19 +108,26 @@ export function Palette({ data, project, ui }) {
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
-        <select
-          id="component-category"
-          aria-label="Component category"
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-        >
-          <option>All components</option>
-          {sections.map(([name]) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
       </div>
-      <div className="palette-results">
+      <div className="palette-body">
+        <nav className="palette-tabs" role="tablist" aria-label="Component types" aria-orientation="vertical">
+          {tabs.map((t) => (
+            <button key={t.id} type="button" role="tab" data-tab={t.id} aria-selected={t.id === tab.id}
+              tabIndex={t.id === tab.id ? 0 : -1} aria-controls="palette-results" onClick={() => choose(t.id)}>
+              <Icon name={t.icon} />
+              <span>{t.name}</span>
+              {needle && hits(t) > 0 && <small aria-label={hits(t) + " matches"}>{hits(t)}</small>}
+            </button>
+          ))}
+        </nav>
+      <div className="palette-results" id="palette-results" role="tabpanel" aria-label={tab?.name}>
+        {kinds.length > 1 && (
+          <div className="palette-kinds" role="group" aria-label={"Filter " + tab.name}>
+            {[[null, "All"], ...kinds.map(([name]) => [name, name])].map(([name, label]) => (
+              <button key={label} type="button" aria-pressed={kind === name} onClick={() => pick(name)}>{label}</button>
+            ))}
+          </div>
+        )}
         {matches.map(([name, items]) => (
           <section key={name} data-section={name}>
             <h3>{name}</h3>
@@ -111,10 +140,11 @@ export function Palette({ data, project, ui }) {
           No matching components.
         </p>
       </div>
+      </div>
       <footer className="palette-footer">
         <label>
           <span data-palette-target>
-            {category === "Visual skins" ? "Apply skin to" : "Add groups inside"}
+            {tab?.id === "skins" ? "Apply skin to" : "Add groups inside"}
           </span>
           <select
             id="preset-parent"
