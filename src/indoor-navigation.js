@@ -1,4 +1,3 @@
-import { steppedBridge } from "./street-footbridge.js";
 import { pedestrianDiameter } from "./indoor-walk.js";
 
 const round = (n, scale) => Math.round(n * scale) / scale;
@@ -11,8 +10,9 @@ export function pedestrianGraph(navigation, streetScale) {
   const { nodes, links } = navigation;
   const points = new Map(), connected = new Map(links.map(edge => [edge[0] + "/" + edge[1], edge]));
   const single = new Set(navigation.single_file || []);
+  // Footbridge steps are as wide as the deck, so people pass each other there.
+  // Making them single file turned each bridge mouth into a two-way deadlock.
   for (const [a, b, section] of links) if (section?.startsWith("walk/")) {
-    if (section.includes("walk/bridge/") && steppedBridge(nodes[a], nodes[b])) single.add(section);
     points.set(pointKey(nodes[a]), a);
     points.set(pointKey(nodes[b]), b);
   }
