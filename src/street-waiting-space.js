@@ -47,6 +47,36 @@ function waitingGround(city, scale) {
   };
 }
 
+// Available standing bays beside connected public paths, ordered by walk distance.
+export function* publicWaitingBays(city, near) {
+  const scale = city.residentScale ?? 1, pitch = .88 * scale, floor = waitingGround(city, scale);
+  const network = footways(city.streetPaths.walk), paths = network.paths(near), candidates = [];
+  for (const edge of network.edges) {
+    if (!standing.has(edge.surface)) continue;
+    const a = paths.distance(edge.from), b = paths.distance(edge.to);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+    const from = a <= b ? edge.from : edge.to, to = a <= b ? edge.to : edge.from;
+    const length = gap(from, to);
+    if (length < pitch) continue;
+    const dx = (to[0] - from[0]) / length, dz = (to[2] - from[2]) / length;
+    const count = Math.floor(length / pitch);
+    for (let n = 0; n < count; n++) {
+      const m = (n + .5) * length / count, at = from.map((v, k) => v + (to[k] - v) * m / length);
+      for (const side of [-1, 1]) {
+        const x = at[0] - dz * pitch * side, z = at[2] + dx * pitch * side;
+        candidates.push({ from, at, x, z, cost: Math.min(a, b) + m + pitch });
+      }
+    }
+  }
+  candidates.sort((a, b) => a.cost - b.cost);
+  for (const c of candidates) {
+    const at = floor(c.x, c.at[1], c.z);
+    if (!at) continue;
+    const path = paths.to(c.from);
+    yield [near, ...path.map(edge => edge.to), c.at, at];
+  }
+}
+
 // Start at the signed stop. Aisles remain open and short side branches lead
 // to standing places on either side. All coordinates come from this city.
 export function waitingSpace(city, stop, signed) {
@@ -108,41 +138,12 @@ export function waitingSpace(city, stop, signed) {
   // When the apron fills, use bays beside connected public footways. Keep the
   // marked crossing, the track and the through path clear for moving people.
   let overflow;
-  function spill() {
-    const network = footways(walk), paths = network.paths(near), candidates = [];
-    for (const edge of network.edges) {
-      if (!standing.has(edge.surface)) continue;
-      const a = paths.distance(edge.from), b = paths.distance(edge.to);
-      if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
-      const from = a <= b ? edge.from : edge.to, to = a <= b ? edge.to : edge.from;
-      const length = gap(from, to);
-      if (length < pitch) continue;
-      const dx = (to[0] - from[0]) / length, dz = (to[2] - from[2]) / length;
-      const count = Math.floor(length / pitch);
-      for (let n = 0; n < count; n++) {
-        const m = (n + .5) * length / count, at = from.map((v, k) => v + (to[k] - v) * m / length);
-        for (const side of [-1, 1]) {
-          const x = at[0] - dz * pitch * side, z = at[2] + dx * pitch * side;
-          candidates.push({ from, at, x, z, cost: Math.min(a, b) + m + pitch });
-        }
-      }
-    }
-    candidates.sort((a, b) => a.cost - b.cost);
-    return (function* () {
-      for (const c of candidates) {
-        const at = floor(c.x, c.at[1], c.z);
-        if (!at) continue;
-        const path = paths.to(c.from);
-        yield [root, near, ...path.map(edge => edge.to), c.at, at];
-      }
-    })();
-  }
   return index => {
     while (slots.length <= index) {
-      overflow ??= spill();
+      overflow ??= publicWaitingBays(city, near);
       const next = overflow.next();
       if (next.done) return;
-      insert(next.value);
+      insert([root, ...next.value]);
     }
     return slots[index];
   };
