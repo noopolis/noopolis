@@ -1,6 +1,6 @@
 import { buildingLayout } from "./building-layout.js";
 import { pedestrianDiameter } from "./indoor-walk.js";
-import { extendWalk, indoorEdges, pedestrianGraph, platformWalk } from "./indoor-navigation.js";
+import { extendWalk, indoorEdges, pedestrianGraph, platformWalk, reverseWalkingGates } from "./indoor-navigation.js";
 import { buildingLocator } from "./live-anchors.js";
 import { sceneKind } from "./scene-kind.js";
 import { busFootDistance } from "./street-bus-walk.js";
@@ -22,15 +22,16 @@ function participants(world) {
 // A departure rule is shared by an escort and its companions. Each actor
 // keeps their own walk from their seat, including when the rule is shared.
 function individualCourse(target, key, riders, course) {
-  const original = target[key]?.via;
+  const original = target[key];
   let primary, signature;
   for (const id of riders) {
-    const via = course(id, original);
-    if (!via?.length) continue;
+    const result = course(id, original?.via, original?.reverse_via);
+    const binding = Array.isArray(result) ? { via: result } : result;
+    if (!binding?.via?.length) continue;
     if (!primary) {
-      target[key] = primary = { via };
-      signature = JSON.stringify(via);
-    } else if (signature !== JSON.stringify(via)) (primary.by_agent ??= {})[id] = { via };
+      target[key] = primary = binding;
+      signature = JSON.stringify(binding);
+    } else if (signature !== JSON.stringify(binding)) (primary.by_agent ??= {})[id] = binding;
   }
 }
 
@@ -68,10 +69,14 @@ export function installPedestrianNavigation(project, world, session, getStreets)
       for (const [driver, c] of Object.entries(route.clearance)) {
         const party = byDriver.get(driver);
         if (!c.body || !party) continue;
-        if (c.access) individualCourse(c, "access", party, (id, via) =>
-          extendWalk(graph, via, indoorEdges(place(route.from, id)), []));
-        if (c.exit) individualCourse(c, "exit", party, (id, via) =>
-          extendWalk(graph, via, [], indoorEdges(undefined, place(route.to, id))));
+        if (c.access) individualCourse(c, "access", party, (id, via, back) => ({
+          via: extendWalk(graph, via, indoorEdges(place(route.from, id)), []),
+          ...(back && { reverse_via: extendWalk(graph, back, [], indoorEdges(undefined, place(route.from, id))) }),
+        }));
+        if (c.exit) individualCourse(c, "exit", party, (id, via, back) => ({
+          via: extendWalk(graph, via, [], indoorEdges(undefined, place(route.to, id))),
+          ...(back && { reverse_via: extendWalk(graph, back, indoorEdges(place(route.to, id)), []) }),
+        }));
       }
     } else if (route.ride?.line && streets) {
       const ride = route.ride, mode = world.services[ride.line].mode;
@@ -84,9 +89,13 @@ export function installPedestrianNavigation(project, world, session, getStreets)
           if (!line) return via;
           const anchor = entering ? from : to;
           const course = extendWalk(graph, via, entering ? indoorEdges(from) : [], entering ? [] : indoorEdges(undefined, to));
-          if (!entering && route.direction !== "bidirectional") return course;
+          const both = route.direction === "bidirectional";
+          if (!entering && !both) return course;
           const slot = waiting(mode, entering ? line.board : line.alight, id);
-          return platformWalk(graph, course, slot, busFootDistance(anchor, entering ? line.access : line.egress, entering), entering);
+          const platform = platformWalk(graph, course, slot, busFootDistance(anchor, entering ? line.access : line.egress, entering), entering);
+          if (!both) return platform;
+          // Every boarding starts at its own bay. Every alighting starts at the vehicle door.
+          return { via: entering ? platform : course, reverse_via: reverseWalkingGates(entering ? course : platform) };
         });
       }
     } else if (!route.ride && !route.walk?.blocked && ["walk", "walking"].includes(route.mode?.toLowerCase() || "walk")) {

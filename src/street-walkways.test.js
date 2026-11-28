@@ -86,7 +86,7 @@ test("sidewalk edits cover signed bus and rail transfers and the actual path to 
       for (const actor of actors.get(id)) {
         const via = (ride[field].by_agent?.[actor] || ride[field]).via;
         const endpoint = field === "access" ? via.at(-1)[1] : via[0][1];
-        const expected = field === "exit" && route.direction !== "bidirectional" ? stop.walk : waiting(mode, stop, actor).at;
+        const expected = field === "exit" ? stop.walk : waiting(mode, stop, actor).at;
         assert.ok(expected.every((n, i) => Math.abs(n - graph.nodes[endpoint][i]) < .002));
         assert.ok(graph.sections(via).every(s => !s || s.startsWith("walk/")));
       }
@@ -163,4 +163,37 @@ test("a platform waiting bay joins the approach before the train door in both di
   assert.deepEqual(walk, [[0, 0], [.5, 1], [1, 3]]);
   const back = platformWalk(graph, [[0, 2], [1 / 3, 1], [1, 0]], slot, 3, false);
   assert.deepEqual(back, [[0, 3], [.5, 1], [1, 0]]);
+});
+
+test("a two-way train route boards from a waiting bay and alights at the train door in either direction", () => {
+  const project = canalMetropolis(3), { world, session } = exportWorld(project), streets = streetContext(project);
+  const entry = Object.entries(world.routes).find(([, r]) => r.mode === "train" && r.ride?.line);
+  const [id, route] = entry;
+  route.direction = "bidirectional";
+  delete route.ride.access;
+  delete route.ride.exit;
+  delete world.navigation;
+  world.routes = { [id]: route };
+  assert.ok(installStreetNavigation(world, session, streets, false));
+  assert.ok(installPedestrianNavigation(project, world, session, streets));
+  const { router, locate } = streets(), waits = transitWaitingPlaces(world, router);
+  const { ride } = route, { nodes } = world.navigation, mode = world.services[ride.line].mode;
+  for (const actor of moveAgents(world).get(id)) {
+    const from = locate(session.anchors?.[route.from] || route.from, actor);
+    const to = locate(session.anchors?.[route.to] || route.to, actor);
+    const journey = router.transitJourney(mode, from.siteId, to.siteId, ride);
+    const access = ride.access.by_agent?.[actor] || ride.access;
+    const exit = ride.exit.by_agent?.[actor] || ride.exit;
+    for (const [marks, origin, destination] of [
+      [access.via, from.at, waits(mode, journey.board, actor).at],
+      [exit.via, journey.alight.walk, to.at],
+      [exit.reverse_via, to.at, waits(mode, journey.alight, actor).at],
+      [access.reverse_via, journey.board.walk, from.at],
+    ]) {
+      assert.ok(marks?.length > 1);
+      for (const [node, at] of [[marks[0][1], origin], [marks.at(-1)[1], destination]])
+        assert.ok(at.every((n, i) => Math.abs(n - nodes[node][i]) < .002));
+      streetGraph(world).sections(marks);
+    }
+  }
 });

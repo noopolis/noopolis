@@ -97,7 +97,7 @@ export function extendWalk(graph, source, before, after) {
   return [...entrance.slice(0, -1), ...source, ...exit.slice(1)];
 }
 
-const reverseVia = via => via.slice().reverse().map(([p, node]) => [round(1 - p, 1e8), node]);
+export const reverseWalkingGates = via => via.slice().reverse().map(([p, node]) => [round(1 - p, 1e8), node]);
 
 // The passenger can turn onto the waiting area at any shared junction.
 // Walking all the way to the vehicle door first would obstruct people leaving.
@@ -116,7 +116,7 @@ export function platformWalk(graph, via, slot, mainLength, entering) {
     left -= length;
   }
   if (!segments.length) return via;
-  const main = entering ? via : reverseVia(via), branch = graph.gates(segments, 0, 1);
+  const main = entering ? via : reverseWalkingGates(via), branch = graph.gates(segments, 0, 1);
   const mainIndices = new Map();
   main.forEach(([, node], i) => { if (!mainIndices.has(node)) mainIndices.set(node, i); });
   let length = Infinity, turn, join;
@@ -132,5 +132,5 @@ export function platformWalk(graph, via, slot, mainLength, entering) {
   for (const [p, node] of branch.slice(join + 1)) {
     joined.push([round((trunk + (p - branch[join][0]) * slot.distance) / length, 1e8), node]);
   }
-  return entering ? joined : reverseVia(joined);
+  return entering ? joined : reverseWalkingGates(joined);
 }
