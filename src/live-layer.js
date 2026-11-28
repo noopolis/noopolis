@@ -1,4 +1,5 @@
-import { agentPose, liveCounts, liveSummary, normalizeLiveFrame } from "./live-frame.js";
+import { agentPose, liveSummary, normalizeLiveFrame } from "./live-frame.js";
+import { worldKpiPanel } from "./world-kpis.js";
 import { neutralFace } from "./robot-avatars.js";
 import { robotEnamel, robotHardware } from "./robot-design.js";
 import { cityLighting, neutralLight } from "./city-lighting.js";
@@ -82,14 +83,14 @@ export function liveLayer(canvas, project) {
   let frame = null,
     surface,
     status,
-    stats,
+    kpis,
     font, hasInk = false;
   function clear() {
     updateLighting(null);
     surface?.remove();
     status?.remove();
-    stats?.remove();
-    surface = status = stats = null;
+    kpis?.element.remove();
+    surface = status = kpis = null;
     hasInk = false;
     delete pane.dataset.live;
     delete pane.dataset.liveTick;
@@ -111,18 +112,12 @@ export function liveLayer(canvas, project) {
     if (pane.dataset.liveTick !== String(frame.tick)) pane.dataset.liveTick = String(frame.tick);
     const summary = liveSummary(frame);
     if (status.textContent !== summary) status.textContent = summary;
-    // The title card shows the same run at a glance.
+    // The world toolbox shows the same run at a glance, with each figure's hourly trend.
     const card = pane.querySelector(".world-card");
     if (card) {
-      if (!stats) {
-        stats = document.createElement("div");
-        stats.className = "world-stats";
-        stats.setAttribute("aria-hidden", "true");
-      }
-      if (!stats.isConnected) card.append(stats);
-      const { moving, staying } = liveCounts(frame);
-      const line = moving + " travelling · " + staying + " in place";
-      if (stats.textContent !== line) stats.textContent = line;
+      kpis ??= worldKpiPanel();
+      if (!kpis.element.isConnected) card.append(kpis.element);
+      kpis.update(frame);
     }
   }
   // Poses for the current scene. Call before drawing so duplicate static figures can be left out.

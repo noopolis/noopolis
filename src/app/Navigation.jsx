@@ -78,10 +78,11 @@ function TopAction({ action, label, icon, className = "", ...props }) {
   );
 }
 
-// Floats over the top center of the render, so the world fills the work area.
-export function ViewPicker({ ui }) {
+// Floats over the top center of the render, so the world fills the work area. Phones show
+// the header copy instead, since a floating picker would cover too much of a small render.
+export function ViewPicker({ ui, placement = "float" }) {
   return (
-    <div className="view-picker" role="group" aria-label="Workspace view">
+    <div className={"view-picker " + placement + "-picker"} role="group" aria-label="Workspace view">
       {[
         ["3d", "World", "cube"],
         ["map", "Canvas", "nodes"],
@@ -114,6 +115,7 @@ export function TopBar({ data, project, ui, children, worldBuilder }) {
           {project.name}
         </span>
       )}
+      {ui.page === "map" && <ViewPicker ui={ui} placement="header" />}
       {editing && (
         <div className="header-actions">
           {worldBuilder}
