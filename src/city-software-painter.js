@@ -1,12 +1,13 @@
 import { trafficPoint, trafficVisible } from "./traffic-render.js";
 import { neutralLight, lamplight } from "./city-lighting.js";
 import { atmosphereSoftware } from "./city-atmosphere-software.js";
+import { districtBackdrop } from "./city-district-backdrop.js";
 
 export function citySoftwarePainter(canvas, mesh) {
-  const ctx = canvas.getContext("2d"), weather = atmosphereSoftware();
+  const ctx = canvas.getContext("2d"), weather = atmosphereSoftware(), districtBase = districtBackdrop();
   let previousTraffic = false;
   let image, depth, basePixels, baseDepth, previous, previousOverlay, previousRatio, painted;
-  let emission, baseEmission, lit, previousLight, tables;
+  let emission, baseEmission, lit, previousLight, tables, previousTitles, surfaces;
   function restore(rect) {
     for (let y = rect.top; y < rect.bottom; y++) {
       const start = y * canvas.width + rect.left, end = y * canvas.width + rect.right;
@@ -15,7 +16,7 @@ export function citySoftwarePainter(canvas, mesh) {
       emission.set(baseEmission.subarray(start, end), start);
     }
   }
-  function draw(cam, ratio, overlay, traffic, lighting = neutralLight, atmosphere) {
+  function draw(cam, ratio, overlay, traffic, lighting = neutralLight, atmosphere, districts) {
     const w = canvas.width, h = canvas.height;
     if (!w || !h) return;
     if (!image || image.width !== w || image.height !== h) {
@@ -25,12 +26,14 @@ export function citySoftwarePainter(canvas, mesh) {
       baseDepth = new Float32Array(w * h);
       emission = new Uint8Array(w * h);
       baseEmission = new Uint8Array(w * h);
+      surfaces = [{base:basePixels,live:image.data,channels:4},{base:baseDepth,live:depth,channels:1},
+        {base:baseEmission,live:emission,channels:1}];
       lit = null;
       previous = null;
     }
     function paintFace(face, alpha = 1, backdrop, item, behindEmission) {
       const pts = face.points.map((point) => {
-        const p = cam.project(item ? trafficPoint(point, item) : point);
+        const p = item?.project ? item.project(point) : cam.project(item ? trafficPoint(point, item) : point);
         return { x: p.x * ratio, y: p.y * ratio, z: p.depth };
       });
       const a = pts[0],
@@ -71,7 +74,9 @@ export function citySoftwarePainter(canvas, mesh) {
           }
       }
     }
-    const sameStreet = previousRatio === ratio && previous && previous.scale === cam.scale &&
+    const titles = districts?.titles, boundary = districts?.highlight || null;
+    const sameStreet = (titles === previousTitles || !titles?.length && !previousTitles?.length) &&
+      previousRatio === ratio && previous && previous.scale === cam.scale &&
       previous.ox === cam.ox && previous.oy === cam.oy &&
       cam.right.every((v, i) => v === previous.right[i]) && cam.down.every((v, i) => v === previous.down[i]) &&
       previousOverlay?.id === overlay?.id && previousOverlay?.replaceAll === overlay?.replaceAll &&
@@ -80,7 +85,8 @@ export function citySoftwarePainter(canvas, mesh) {
     const priorPreview = previousOverlay?.streetScenery ? previousOverlay.preview : null;
     const full = !sameStreet || (overlay && !overlay.streetScenery) || (previousOverlay && !previousOverlay.streetScenery);
     const sky = weather.prepare(atmosphere, cam, ratio, w, h, sameStreet);
-    if (!full && !traffic?.length && !previousTraffic && !sky.changed && lighting === previousLight && preview === priorPreview) return;
+    if (!full && !traffic?.length && !previousTraffic && !sky.changed && lighting === previousLight &&
+      preview === priorPreview && boundary === districtBase.current) return;
     if (!sameStreet) {
       image.data.fill(0);
       depth.fill(-Infinity);
@@ -88,15 +94,25 @@ export function citySoftwarePainter(canvas, mesh) {
       if (!overlay?.replaceAll)
         for (const face of mesh.faces) if (!overlay || overlay.streetScenery || face.owner !== overlay.id) paintFace(face);
       for (const face of overlay?.staticBackdrop?.faces || []) paintFace(face);
+      for (const label of titles || []) for (const face of label.mesh.faces) paintFace(face,1,null,label);
       basePixels.set(image.data);
       baseDepth.set(depth);
       baseEmission.set(emission);
+      districtBase.reset();
     } else if (full) {
       image.data.set(basePixels);
       depth.set(baseDepth);
       emission.set(baseEmission);
     } else if (painted) restore(painted);
-    const dirty = painted;
+    let dirty = painted;
+    if (boundary !== districtBase.current) {
+      const changes=districtBase.update(boundary,cam,ratio,w,h,surfaces,() => {
+        for (const f of boundary.wash.faces) paintFace(f,boundary.alpha,basePixels,undefined,baseEmission);
+        for (const f of boundary.line.faces) paintFace(f);
+        if (boundary.title) for (const f of boundary.title.accent.faces) paintFace(f,1,null,boundary.title);
+      });
+      for (const rect of changes) dirty=join(dirty,rect);
+    }
     painted = null;
     for (const item of traffic || []) {
       if (!trafficVisible(item, cam)) continue;
@@ -156,6 +172,7 @@ export function citySoftwarePainter(canvas, mesh) {
     previousLight = lighting;
     previous = cam;
     previousOverlay = overlay;
+    previousTitles = titles;
     previousRatio = ratio;
   }
   return {
@@ -164,7 +181,8 @@ export function citySoftwarePainter(canvas, mesh) {
       mesh = next;
       previous = null;
     },
-    dispose() { weather.dispose(); image = depth = basePixels = baseDepth = emission = baseEmission = lit = previous = previousOverlay = null; },
+    dispose() { weather.dispose(); districtBase.reset(); surfaces = previousTitles = null;
+      image = depth = basePixels = baseDepth = emission = baseEmission = lit = previous = previousOverlay = null; },
   };
 }
 

@@ -13,7 +13,7 @@ varying float coverage;
 ${trafficAttributes}
 uniform vec3 rightAxis, downAxis, frontAxis;
 uniform vec2 gain, origin;
-uniform float depthScale;
+uniform vec2 depthScale;
 uniform vec3 daylightGain;
 uniform float nightGlow;
 varying vec3 ink;
@@ -21,7 +21,7 @@ void main(){
   vec3 world=trafficPass?worldPoint(point):point;
   vec2 xy=vec2(dot(world,rightAxis),dot(world,downAxis))*gain+origin;
   coverage=particleAlpha;
-  gl_Position=vec4(xy,-dot(world,frontAxis)*depthScale,1.0);
+  gl_Position=vec4(xy,-dot(world,frontAxis)*depthScale.x+depthScale.y,1.0);
   vec3 base=trafficPass && color.r<0.?itemInk*(-color.r):vec3(color.rg,color.b<0.?-1.-color.b:color.b);
   ink=mix(base*daylightGain,vec3(${lamplight.map(x=>x.toFixed(3)).join(",")}),color.b<0.?nightGlow:0.);
 }`;
@@ -121,6 +121,7 @@ export function cityPainter(canvas, mesh) {
   gl.bindBuffer(gl.ARRAY_BUFFER, array);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.vertices), gl.STATIC_DRAW);
   const sections = [];
+  const districtBuffers = new Map();
   const attrs = ["point", "color"].map((key) => gl.getAttribLocation(p, key));
   function bind(buffer) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -182,6 +183,23 @@ export function cityPainter(canvas, mesh) {
     gl.disable(gl.BLEND);
     gl.depthFunc(gl.LEQUAL);
   }
+  function districtMesh(part) {
+    let buffer = districtBuffers.get(part);
+    if (!buffer) {
+      districtBuffers.set(part, buffer=gl.createBuffer());
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(part.vertices),gl.STATIC_DRAW);
+    }
+    bind(buffer);
+    gl.drawArrays(gl.TRIANGLES,0,part.vertices.length/6);
+  }
+  function setAxes(camera, axes, x, y, depth, inverseFar) {
+    gl.uniform3fv(uniforms.rightAxis,axes.right);
+    gl.uniform3fv(uniforms.downAxis,axes.down);
+    gl.uniform3fv(uniforms.frontAxis,axes.front);
+    gl.uniform2f(uniforms.origin,(2*x)/camera.w-1,1-(2*y)/camera.h);
+    gl.uniform2f(uniforms.depthScale,inverseFar,-depth*inverseFar);
+  }
   return {
     replace(next) {
       mesh = next;
@@ -189,22 +207,19 @@ export function cityPainter(canvas, mesh) {
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.vertices), gl.STATIC_DRAW);
       extents.delete(next);
     },
-    draw(c, ratio, overlay, traffic, lighting = neutralLight, atmosphere) {
+    draw(c, ratio, overlay, traffic, lighting = neutralLight, atmosphere, districts) {
       const scene = order.prepare(atmosphere, c);
       let far = extent(mesh);
       for (const layer of overlay?.layers || []) far = Math.max(far, extent(layer.mesh));
       for (const slot of scene.slots) far = Math.max(far, slot.extent);
       for (const body of traffic || []) far = Math.max(far,
         Math.abs(body.at[0]) + Math.abs(body.at[1]) + Math.abs(body.at[2]) + 2 * body.mesh.radius * body.scale);
-      gl.uniform1f(uniforms.depthScale, 1 / (far + 2));
+      const inverseFar = 1 / (Math.max(far,districts?.extent || 0) + 2);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform3fv(uniforms.daylightGain, lighting.gain);
       gl.uniform1f(uniforms.nightGlow, lighting.glow);
-      gl.uniform3fv(uniforms.rightAxis, c.right);
-      gl.uniform3fv(uniforms.downAxis, c.down);
-      gl.uniform3fv(uniforms.frontAxis, c.front);
+      setAxes(c,c,c.ox,c.oy,0,inverseFar);
       gl.uniform2f(uniforms.gain, (2 * c.scale) / c.w, (-2 * c.scale) / c.h);
-      gl.uniform2f(uniforms.origin, (2 * c.ox) / c.w - 1, 1 - (2 * c.oy) / c.h);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       bind(array);
       const count = mesh.vertices.length / 6;
@@ -212,6 +227,24 @@ export function cityPainter(canvas, mesh) {
       else if (!overlay.replaceAll) {
         gl.drawArrays(gl.TRIANGLES, 0, overlay.first);
         gl.drawArrays(gl.TRIANGLES, overlay.end, count - overlay.end);
+      }
+      if (districts?.highlight) {
+        const { wash,line,alpha }=districts.highlight;
+        gl.enable(gl.BLEND);
+        gl.uniform1f(uniforms.opacity,alpha);
+        districtMesh(wash);
+        gl.uniform1f(uniforms.opacity,1);
+        gl.disable(gl.BLEND);
+        districtMesh(line);
+      }
+      if (districts?.titles.length) {
+        for (const title of districts.titles) {
+          const {mesh:letters,view}=title;
+          setAxes(c,view,view.x,view.y,view.depth,inverseFar);
+          districtMesh(letters);
+          if (title===districts.highlight?.title) districtMesh(title.accent);
+        }
+        setAxes(c,c,c.ox,c.oy,0,inverseFar);
       }
       if (traffic?.length) vehicles.draw(c, traffic);
       overlay?.layers.forEach((part, i) => drawSection(part, i, part.hidden ?? overlay.hidden));
@@ -222,6 +255,7 @@ export function cityPainter(canvas, mesh) {
       vehicles.dispose();
       gl.deleteBuffer(array);
       for (const slot of sections) if (slot) gl.deleteBuffer(slot.buffer);
+      for (const buffer of districtBuffers.values()) gl.deleteBuffer(buffer);
       gl.deleteProgram(p);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     },
