@@ -13,11 +13,13 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
   if (["home", "library", "about"].includes(ui.page))
     return <BrowseWorkspace data={data} project={project} ui={ui} libraries={libraries} onAction={onAction} onCreate={onCreate} />;
 
+  // The Add panel floats over the work area, so opening it never resizes the render.
   const palette = ui.page === "map" && ui.shelf;
   const aside = palette || (project && ui.inspectorOpen);
   return (
     <div
-      className={"shell" + (aside ? " inspect-open" : "") + (ui.mobileInspector || palette ? " show-mobile-inspector" : "")}
+      className={"shell" + (palette ? " palette-open" : aside ? " inspect-open" : "") +
+        (ui.mobileInspector || palette ? " show-mobile-inspector" : "")}
       data-page={ui.page}
     >
       <TopBar data={data} project={project} ui={ui} worldBuilder={ui.page === "map" &&
