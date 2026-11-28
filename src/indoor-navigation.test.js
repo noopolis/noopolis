@@ -11,7 +11,7 @@ import { engineModule } from "./live-engine.js";
 import { agentPose, normalizeLiveFrame } from "./live-frame.js";
 import { sessionInput } from "./live-input.js";
 import { frameTransition } from "./live-motion.js";
-import { teamFields } from "./model.js";
+import { teamFields, validateSociety } from "./model.js";
 import { blankProject } from "./projects.js";
 import { projectFiles } from "./spawnfile.js";
 import { streetContext } from "./street-paths-context.js";
@@ -24,13 +24,19 @@ function workshop() {
   const rooms = ["dispatch", "ink", "binding", "press", "proofs", "store", "upstairs"];
   for (const id of rooms) {
     project.teams.push({ ...teamFields(id, id, project.rootGroupId), groupType: "Team" });
-    if (id !== "upstairs") project.people.push({ id: "host-" + id, name: id + " host", teamIds: [id], traits: [], tools: [], trips: [] });
+    if (id !== "upstairs") project.people.push({
+      id: "host-" + id, name: id + " host", teamIds: [id], role: "Print operator",
+      story: "Runs the " + id + " room at Canal Print Works.", goal: "Prepare the next print run.",
+      instructions: "", traits: [], tools: [], trips: [],
+    });
   }
   for (const id of ["brass", "copper", "reed", "zinc"]) {
-    project.people.push({ id, name: id, teamIds: ["upstairs"], traits: [], tools: [],
+    project.people.push({ id, name: id, teamIds: ["upstairs"], role: "Print courier",
+      story: "Carries proofs between the two floors.", goal: "Deliver the next set of proofs.",
+      instructions: "", traits: [], tools: [],
       trips: [{ id: "delivery", from: "upstairs", to: "dispatch", departure: "09:00", minutes: 15, mode: "Walk", channels: [] }] });
   }
-  return project;
+  return validateSociety(project);
 }
 
 test("four workshop agents share the real stairs, yield for one another and reach distinct visitor spaces", () => {
