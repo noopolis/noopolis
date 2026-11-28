@@ -85,6 +85,7 @@ export function savePopulationRecords(project, previous, addedPeople, addedTeams
   const facilities = { ...previous.facilities, ...installed };
   if (!project.teams.some(team => team.id === facilities.school)) delete facilities.school;
   if (!project.outdoorPlaces?.some(place => place.id === facilities.park)) delete facilities.park;
+  for (const key of ["mall", "restaurant"]) if (!project.teams.some(team => team.id === facilities[key])) delete facilities[key];
   const hasFacilities = Object.keys(facilities).length > 0;
   if (Object.keys(agents).length || Object.keys(teams).length || hasFacilities)
     project.worldPopulation = { version: 1, agents, teams, ...(hasFacilities && { facilities }) };

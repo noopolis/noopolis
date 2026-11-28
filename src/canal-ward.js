@@ -1,5 +1,6 @@
 import { teamFields } from "./model.js";
 import { addCanalRoutines } from "./canal-routines.js";
+import { applyWorldActivities } from "./world-activities.js";
 
 const neighborhoods = [
   ["lockside", "Lockside", "Lock Street", "The Canal Ledger", "Community reporter", "Copy editor"],
@@ -28,6 +29,11 @@ const interests = [
 const patterns = [
   ["AY", "AA"], ["AAY", "AYE"], ["AAYY", "AAEY"], ["AAYYE", "AAAYY"], ["AAYYEA", "AAYYYE"],
 ];
+// Each neighborhood has its own place to eat; the mall sits in the most central one.
+const restaurants = {
+  lockside: "The Lock Kitchen", reedbank: "Reedbank Noodle Bar", switchyard: "Switchyard Diner",
+  lantern: "Lantern Hill Bistro", foundry: "Foundry Grill",
+};
 const travel = [
   ["Walk", 12, "Noticeboard"], ["Bicycle", 18, "Market posters"],
   ["Bus", 28, "Bus-stop bulletin"], ["Train", 37, "Station display"],
@@ -145,6 +151,24 @@ export function canalWard(householdCount = 50) {
   return s;
 }
 
+// A retired volunteer from the same neighborhood works the lunch shift at each venue,
+// walking over instead of crossing town to their old volunteer post.
+function staffVenues(project) {
+  const groups = new Map(project.teams.map(team => [team.id, team]));
+  const taken = new Set();
+  for (const venue of project.teams.filter(team => team.buildingUse === "restaurant" || team.buildingUse === "mall")) {
+    const volunteer = project.people.find(person => !taken.has(person.id) && person.role === "Community volunteer" &&
+      groups.get(person.teamIds[0])?.parentId === venue.cityDistrict && person.trips.length === 2);
+    if (!volunteer) continue;
+    taken.add(volunteer.id);
+    const [out, back] = volunteer.trips;
+    volunteer.teamIds = [volunteer.teamIds[0], venue.id];
+    volunteer.role = venue.buildingUse === "mall" ? "Shop assistant" : "Cook";
+    volunteer.story = volunteer.story.replace(/\.$/, ". " + volunteer.name.split("-")[0] + " works the lunch shift at " + venue.name + ".");
+    volunteer.trips = [{ ...out, to: venue.name, mode: "Walk", minutes: 12 }, { ...back, from: venue.name, mode: "Walk", minutes: 12 }];
+  }
+}
+
 export function canalMetropolis(households = 50) {
   const base = canalWard(households);
   const project = {
@@ -155,5 +179,14 @@ export function canalMetropolis(households = 50) {
     sceneRenderer: "metropolis",
   };
   addCanalRoutines(project, base);
-  return project;
+  const districts = project.teams.filter(team => !team.parentId && Object.hasOwn(restaurants, team.id));
+  const venue = (id, name, district, use, description) => project.teams.push({
+    ...group(id, name, "civic-life", "coral", "Organization", description, "Staff and guests meet over the day."),
+    mapSymbol: "office", buildingUse: use, cityDistrict: district });
+  for (const { id, name } of districts)
+    venue(id + "-restaurant", restaurants[id], id, "restaurant", "Where " + name + " eats out with colleagues, friends and family.");
+  const center = districts.find(d => d.id === "switchyard") || districts[0];
+  if (center) venue("canal-arcade", "Canal Arcade", center.id, "mall", "Shops and covered walks for afternoon strolls.");
+  staffVenues(project);
+  return applyWorldActivities(project, { restaurantMeals: true, mallVisits: true });
 }

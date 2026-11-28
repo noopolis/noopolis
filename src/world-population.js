@@ -13,7 +13,8 @@ function protectedSeats(project, { mutable, records }) {
   const occupied = new Set(fixed.flatMap(person => person.teamIds));
   const parents = new Set(project.teams.map(group => group.parentId));
   // A placed school keeps one staff seat, so the world cannot shrink below its teacher.
-  const empty = project.teams.filter(group => (records.facilities?.school === group.id ||
+  const opened = ["school", "mall", "restaurant"].map(key => records.facilities?.[key]);
+  const empty = project.teams.filter(group => (opened.includes(group.id) ||
     records.teams && Object.hasOwn(records.teams, group.id)) &&
     !mutable.has(group.id) && !occupied.has(group.id) && !parents.has(group.id));
   return { people: fixed.length, homes: empty.filter(isHousehold).map(group => group.id),
@@ -52,13 +53,14 @@ export function resizeWorldPopulation(project, options = {}) {
   if (options.houses === undefined && info.supportsHouses && !houses && !info.agents && !project.teams.length &&
       Number.isSafeInteger(options.agents) && options.agents > 0) houses = Math.ceil(options.agents / 4);
   const requested = requestedCityFacilities(options.facilities, info);
-  const staff = requested.school ? 1 : 0;
+  const staff = ["school", "mall", "restaurant"].filter(key => requested[key]).length;
   const needAgents = seats.people + Math.max(seats.homes.length + houses - info.minHouses, seats.work.length + staff);
   const agents = options.agents === undefined ? Math.max(info.agents + staff, needAgents) : options.agents;
   if (staff && agents < needAgents)
-    throw Error("A school needs a teacher. Choose at least " + needAgents + " agents.");
+    throw Error((requested.school && staff === 1 ? "A school needs a teacher." : "Each new place needs staff.") +
+      " Choose at least " + needAgents + " agents.");
   const resized = houses !== info.houses || agents !== info.agents + staff;
-  if (!resized && !requested.school && !requested.park) return project;
+  if (!resized && !Object.values(requested).some(Boolean)) return project;
   if (resized) {
     target("houses", houses, info.minHouses, info.maxHouses);
     target("agents", agents, info.minAgents + staff, info.maxAgents);
@@ -68,7 +70,7 @@ export function resizeWorldPopulation(project, options = {}) {
       " agents for " + houses + " houses.");
 
   const next = structuredClone(project);
-  // Placing a school or park alone keeps every existing resident and only adds its staff.
+  // Placing a facility alone keeps every existing resident and only adds a school's teacher.
   if (resized) {
     next.teams = next.teams.filter(node => !records.mutable.has(node.id));
     next.people = next.people.filter(node => !records.mutable.has(node.id));
