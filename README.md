@@ -33,6 +33,10 @@ their names in raised rooftop letters. Park names float above the trees as
 3D letters. Click the lettering to focus on its building or park.
 Street plan and the place picker also show the full names.
 
+Neighborhood names float above their own blocks. They face the camera as
+you orbit. Hover a name or reach it with Tab to outline that neighborhood.
+Click, tap or press Enter to explore it.
+
 In World, choose **Close road** or **Close walkway**. Move the pointer over
 the map to highlight a block, sidewalk or crossing. Click or tap to close
 it. Closed sections have barriers. Click again to reopen one. Drag to move
