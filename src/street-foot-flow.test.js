@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizeLiveFrame } from "./live-frame.js";
-import { pedestrianFlow } from "./street-foot-flow.js";
+import { footFlowState, pedestrianFlow } from "./street-foot-flow.js";
 import { trafficInstances } from "./traffic-models.js";
 
 test("walkway directions and queue rings follow the observed bodies on their own floors", () => {
@@ -9,7 +9,7 @@ test("walkway directions and queue rings follow the observed bodies on their own
   const actors = [pose("upstairs", 0, 4, "walking"), pose("crossing", 2, .3, "walking"),
     pose("platform", 4, .3, "waiting"), pose("home", 0, 0)];
   const traffic = trafficInstances(actors);
-  const marked = pedestrianFlow(traffic, id => actors.find(a => a.id === id));
+  const marked = pedestrianFlow(traffic);
   const signals = marked.slice(traffic.length);
   assert.deepEqual(marked.slice(0, traffic.length), traffic);
   assert.deepEqual(signals.map(s => s.id), ["@flow/upstairs", "@flow/crossing", "@flow/platform"]);
@@ -20,7 +20,16 @@ test("walkway directions and queue rings follow the observed bodies on their own
   }
   assert.equal(signals[0].mesh, signals[1].mesh);
   assert.notEqual(signals[0].mesh, signals[2].mesh);
-  assert.equal(signals[2].mesh, pedestrianFlow(traffic, () => ({ footFlow: "waiting" })).at(-1).mesh);
+  assert.equal(signals[2].mesh, pedestrianFlow(traffic).at(-1).mesh);
   assert.equal(normalizeLiveFrame({ physicalWalk: true, agents: [] }).physicalWalk, true);
   assert.equal(normalizeLiveFrame({ agents: [] }).physicalWalk, undefined);
+});
+
+test("street and building floors mark the observed part of a step and leave seated riders unmarked", () => {
+  const foot = { moving: true, at: [1, 2, 3, 0], navigation: "crowded" };
+  assert.equal(footFlowState(foot), "waiting");
+  assert.equal(footFlowState({ ...foot, footMoving: true }), "walking");
+  assert.equal(footFlowState({ ...foot, navigation: "detour", footMoving: false }), "waiting");
+  assert.equal(footFlowState({ ...foot, stage: "riding" }), undefined);
+  assert.equal(footFlowState({ moving: false, place: "home" }), undefined);
 });

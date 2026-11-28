@@ -234,7 +234,7 @@ export function trafficInstances(poses, architecture = "modern") {
       body = { id: pose.driver || pose.id, hardware, posture: "riding", at, carrierMesh: template(mode, hardware, style, false, true) };
     }
     instances.push({ id, mode, at: pose.at, heading, scale, turn,
-      ...(body && { body }), ...(pose.alpha !== undefined && { alpha: pose.alpha }),
+      ...(body && { body }), ...(pose.footFlow && { footFlow: pose.footFlow }), ...(pose.alpha !== undefined && { alpha: pose.alpha }),
       ...(pose.navigation && { navigation: pose.navigation }),
       ...(pose.service && { service: pose.service, vehicleId: pose.vehicleId, passengers: pose.passengers || [],
         stop: pose.stop, nextStop: pose.nextStop, lap: pose.lap, waiting: pose.waiting,

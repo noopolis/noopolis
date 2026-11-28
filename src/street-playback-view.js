@@ -1,25 +1,15 @@
 import { streetLive } from "./live-scenes.js";
-import { drawIcons, icon } from "./visuals.js";
 import { vehicleDisplay } from "./vehicle-inspection.js";
 import { streetActorAt, streetVehicleAt } from "./street-vehicle-picking.js";
 import { streetRoadControls } from "./street-road-controls.js";
 import { streetDistrictControls } from "./street-district-controls.js";
-import { pedestrianFlow } from "./street-foot-flow.js";
+import { pedestrianFlow, walkingLayerButton } from "./street-foot-flow.js";
 
 // A moving resident needs another picture. Only a camera change or a resident
 // entering or leaving the open floor needs new label positions.
 export function streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, redrawCamera, inspectDriver) {
   const live = streetLive(canvas, city, project, resolve);
-  const paths = document.createElement("button");
-  paths.type = "button";
-  paths.className = "street-layer-toggle";
-  paths.innerHTML = icon("walkway") + "<span>Show walkways</span>";
-  paths.setAttribute("aria-label", "Show walkways");
-  paths.title = "Arrows show walking direction. Rings mark pedestrians waiting for space or transport.";
-  paths.setAttribute("aria-description", paths.title);
-  paths.setAttribute("aria-pressed", String(!!ui.showWalkways));
-  toolbar.append(paths);
-  drawIcons(paths);
+  walkingLayerButton(toolbar, ui, () => paint(), "Show walkways");
   const warning = document.createElement("output");
   warning.className = "city-route-warning";
   warning.hidden = true;
@@ -55,7 +45,7 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
       if (pane.dataset[key] !== String(count)) pane.dataset[key] = String(count);
     canInspect = parked + driving + waiting + counts.liveBuses + counts.liveTrams + counts.liveTrains > 0;
     const names = districts.prepare(camera, cut, detail || cut?.amount > .72, roads.editing);
-    const figures = ui.showWalkways ? pedestrianFlow(traffic, live.agentPose) : traffic;
+    const figures = ui.showWalkways ? pedestrianFlow(traffic) : traffic;
     const idle = painter.draw(camera, ratio, overlay, figures, live.lighting, live.atmosphere(camera), names, ui.selected, live.motion);
     pane.toggleAttribute("data-idle-actors", idle);
     live.paint(cut);
@@ -75,11 +65,6 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
       else paint();
     });
   }
-  paths.onclick = () => {
-    ui.showWalkways = !ui.showWalkways;
-    paths.setAttribute("aria-pressed", String(ui.showWalkways));
-    paint();
-  };
   return {
     agentPose: live.agentPose,
     trackingPose: entry => live.trackingPose(entry),

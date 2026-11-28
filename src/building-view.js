@@ -6,6 +6,7 @@ import { floorNavigation } from "./floor-navigation.js";
 import { cityCamera, moveCamera, placeAt } from "./city-painter.js";
 import { zoomAt } from "./city-cutaway.js";
 import { buildingLive } from "./live-scenes.js";
+import { pedestrianFlow, walkingLayerButton } from "./street-foot-flow.js";
 import { isometric } from "./orbit-camera.js";
 import { bindOrbitInput } from "./orbit-input.js";
 import { count } from "./elements.js";
@@ -100,6 +101,8 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     "Floor plan</button>";
   pane.append(toolbar);
   drawIcons(toolbar);
+  const flows = walkingLayerButton(toolbar, u, draw, "Show pedestrian flow");
+  flows.hidden = true;
   function showRoom() {
     toolbar.querySelector("select").value = focus?.key || "";
     crumb.hidden = !focus;
@@ -217,7 +220,9 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
       if (nav.progress === 1) cameraFrom = null;
     }
     away = live.prepare(scene);
-    const idle = floors.draw(cam, ratio, section, away, live.traffic(nav.position), live.lighting, live.atmosphere(cam), u.selected, live.motion);
+    const traffic = live.traffic(nav.position);
+    const figures = u.showWalkways ? pedestrianFlow(traffic) : traffic;
+    const idle = floors.draw(cam, ratio, section, away, figures, live.lighting, live.atmosphere(cam), u.selected, live.motion);
     pane.toggleAttribute("data-idle-actors", idle);
     layer.style.opacity = String(b.summit ? 1 : nav.labelOpacity);
     nav.landings(cam, section.landings, position(cam, away));
@@ -340,6 +345,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     resize: draw,
     select() { labelScene = null; },
     setLiveFrame(frame) {
+      flows.hidden = !frame?.physicalWalk;
       live.set(frame);
       draw();
     },
