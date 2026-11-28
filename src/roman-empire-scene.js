@@ -10,7 +10,7 @@ function isBuilding(group) {
     group.groupType === "Organization" || group.sceneRenderer === "building" || group.sceneRenderer === "summit";
 }
 
-function settlementModel(project, group) {
+function settlementModel(project, group, includeDistricts) {
   const village = group.sceneRenderer === "city";
   const skin = village ? "city" : "metropolis";
   const branch = sceneSubtree(project, group, skin, isBuilding(group));
@@ -21,7 +21,7 @@ function settlementModel(project, group) {
     if (!isHousehold(group) && !root.sceneRenderer && branch.teams.some(t => t.parentId === group.id))
       root.sceneRenderer = "building";
   }
-  return village ? neighborhoodScene(branch,false) : metropolisScene(branch,false);
+  return village ? neighborhoodScene(branch, false, includeDistricts) : metropolisScene(branch, false, includeDistricts);
 }
 
 export function romanEmpireScene(project, furniture = true) {
@@ -37,7 +37,7 @@ export function romanEmpireScene(project, furniture = true) {
     const members = children.get(group.id) || [];
     const towns = !group.sceneRenderer && !isBuilding(group) && !members.some(isBuilding) && members;
     const settlements = towns?.length ? towns : [group];
-    for (const town of settlements) models.set(town.id, settlementModel(project, town));
+    for (const town of settlements) models.set(town.id, settlementModel(project, town, furniture));
     return { group, settlements, length: 49 + 21 * Math.floor((settlements.length - 1) / 3) };
   });
   // Keep buildings in their native metres. A larger city receives more map space.
