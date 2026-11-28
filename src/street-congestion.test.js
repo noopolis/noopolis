@@ -77,8 +77,10 @@ test("the offline city shows a real queue, then ten parked cars", { skip: !proce
   assert.equal(await fleet.count(), 10);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.getByRole("button", { name: "Play live simulation" }).click();
-  await page.waitForSelector(".live-fleet li[data-vehicle-state='waiting']");
-  assert.ok(Number(await pane.getAttribute("data-live-cars-waiting")) > 0);
+  await page.waitForFunction(() => {
+    const listed = document.querySelectorAll(".live-fleet li[data-vehicle-state='waiting']").length;
+    return listed > 0 && listed === Number(document.querySelector(".orbit-pane")?.dataset.liveCarsWaiting);
+  });
   const artifacts = process.env.NOOPOLIS_LIVE_ARTIFACTS;
   if (artifacts) {
     await mkdir(artifacts, { recursive: true });
