@@ -60,7 +60,7 @@ export function composeStreetNetwork(target, source, scope, transform, name) {
     const placed = target.stops[mode] ||= [];
     for (const stop of stops) placed.push({
       id: scope + "/" + stop.id, city: stop.city ? scope + "/" + stop.city : scope,
-      walk: transform(stop.walk), ride: transform(stop.ride),
+      walk: transform(stop.walk), ride: transform(stop.ride), ...(stop.forecourt && { forecourt: true }),
     });
   }
   reserveBays(target, source, scope, transform);

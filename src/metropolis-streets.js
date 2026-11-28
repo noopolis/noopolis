@@ -1,4 +1,4 @@
-import { buildStreetPaths } from "./street-paths-layout.js";
+import { buildStreetPaths, railRightOfWay } from "./street-paths-layout.js";
 import { paintStreetPaths } from "./street-paths-paint.js";
 import { cityMesh } from "./city-mesh.js";
 import { metropolisBuilding } from "./metropolis-buildings.js";
@@ -55,12 +55,25 @@ export function metropolisMesh(city, roman) {
   mesh.box(x, -1.12, z, width, 1.05, depth, roman ? "#b59573" : "#a69985");
   streetPavement(mesh, "box", x, -.07, z, width, .12, depth, roman ? "#baa689" : "#747e81");
   canalMesh(mesh, city, roman);
+  const firstRow = Math.min(...city.blocks.map(b => b.z)), blockDepth = city.blocks[0].depth;
+  const rail = !roman && railRightOfWay(city, [...new Set(city.blocks.map(b => b.x))], city.blocks[0].width,
+    firstRow + (blockDepth + city.streetWidth) / 2, true).dedicated;
   for (const [i, block] of city.blocks.entries()) {
     const { x, z, width: w, depth: d } = block;
     streetPavement(mesh, "box", x, .043, z, w, .23, d, roman ? "#e3c89e" : "#c9c7ad");
     mesh.ground(x, z, w - 1.55, d - 1.55, .277, roman ? "#dfbc91" : "#b7b9a7");
     mesh.ground(x, z, w - .16, 1.15, .281, roman ? "#d0ac85" : "#dad2b6");
     mesh.ground(x, z, 1.2, d - .15, .282, roman ? "#d0ac85" : "#dad2b6");
+    if (rail && z === firstRow) {
+      // Reserve the front of each trackside plot for the station. Each floor
+      // fits its building setback while the street and rear through path stay clear.
+      for (const b of block.sites) if (b.side === 1 && b.kind !== "park") {
+        b.shell.depth = Math.min(b.shell.depth, d * .306);
+        b.z = z + b.shell.depth / 2 + .67;
+      }
+      mesh.ground(x, z + d / 2 - 1.91, w - .42, 3.62, .292, "#d8d1b9");
+      mesh.ground(x, z + d / 2 - .18, w - .63, .09, .297, "#dbab60");
+    }
     for (let lot = 0; lot < 4; lot++) {
       const side = lot < 2 ? 1 : -1;
       if (!block.sites[lot]) plaza(mesh, x + (lot % 2 ? 1 : -1) * w / 4, z + side * d / 4, roman, lot);

@@ -28,6 +28,12 @@ function installedTrack(city, xs, width, legacyZ, managedZ) {
   return embedded || !!city.publicTransport?.rail;
 }
 
+export function railRightOfWay(city, xs, width, road, metro) {
+  const legacy = road + (metro ? 1.1 : .72), managed = road - (metro ? 2.15 : 1.46);
+  const dedicated = installedTrack(city, xs, width, legacy, managed);
+  return { dedicated, z: dedicated ? managed : legacy };
+}
+
 export function buildStreetPaths(city, metro, roman = false) {
   const tiles = metro
     ? city.blocks
@@ -63,10 +69,7 @@ export function buildStreetPaths(city, metro, roman = false) {
   const roadZ = unique(zs.flatMap((z) => [northRoad(z), southRoad(z)]));
   // The selected rail package has its own right of way beside the roadway.
   // Older saved layouts keep their original decorative track and walking nodes.
-  const legacyZ = southRoad(zs[0]) + (metro ? 1.1 : .72);
-  const managedZ = southRoad(zs[0]) - (metro ? 2.15 : 1.46);
-  const managedRail = installedTrack(city, xs, w, legacyZ, managedZ);
-  const railZ = managedRail ? managedZ : legacyZ;
+  const { dedicated: managedRail, z: railZ } = railRightOfWay(city, xs, w, southRoad(zs[0]), metro);
   const railStations = [],
     ports = new Map(),
     stops = { bus: [], rail: [], boat: [] };
@@ -190,7 +193,7 @@ export function buildStreetPaths(city, metro, roman = false) {
         direct(point(xx, footZ), platform, "crossing");
         const ride = railPoint(xx);
         direct(platform, ride, "boarding");
-        stops.rail.push({ id: "rail/" + col + "/" + delta, walk: platform, ride });
+        stops.rail.push({ id: "rail/" + col + "/" + delta, walk: platform, ride, ...(metro && managedRail && { forecourt: true }) });
         railStations.push(ride);
       }
     // A dock is reachable from its bank sidewalk at a signed, marked crossing.
