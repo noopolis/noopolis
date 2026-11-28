@@ -5,6 +5,7 @@ import { liveNoise } from "./live-frame.js";
 import { metropolisFloor } from "./metropolis-layout.js";
 import { indoorWalk, projectWalkFloor } from "./indoor-walk.js";
 import { floorVisitorSpaces, outsideVisitorSpaces, visitorReservations } from "./visitor-spaces.js";
+import { commonAreaGroup } from "./routine-places.js";
 
 // Design keys become points in the mounted scene. A location is
 // { at, door?, inside?: { id, floor }, seated } in that scene's own metres.
@@ -32,7 +33,15 @@ export function streetLocator(city, project, resolve) {
     const sites = city.memberships.get(agentId) || [];
     return sites.find((site) => site.kind === "house") || sites[0];
   }
-  function guestArea(site, room, id, checkMember = true) {
+  function floorOf(site, room, id, common) {
+    if (room) return room.floor;
+    if (common && site.kind === "house" && site.building.unitSites.length === 1) {
+      const living = site.building.plan.floors.findIndex(rooms => rooms.some(r => r.type === "living"));
+      if (living !== -1) return living;
+    }
+    return metropolisFloor(site, id);
+  }
+  function guestArea(site, room, id, checkMember = true, common = false) {
     const building = site.building;
     if (building.kind === "park") {
       if (!parks.has(building)) {
@@ -45,7 +54,7 @@ export function streetLocator(city, project, resolve) {
       return parks.get(building);
     }
     if (checkMember && (room ? room.people.some(p => p.id === id) : site.members.some(p => p.id === id))) return;
-    const floor = room?.floor ?? metropolisFloor(site, id), plan = building.plan.floors[floor];
+    const floor = floorOf(site, room, id, common), plan = building.plan.floors[floor];
     const index = room ? plan.indexOf(room) : plan.findIndex(r => r.type === "living");
     const inside = interior(building, floor);
     const area = inside.guestArea(inside.passages[Math.max(0, index)]);
@@ -54,9 +63,10 @@ export function streetLocator(city, project, resolve) {
   }
   const guestSpot = visitorReservations(project, (key, id) => {
     const group = roomGroup(key, groups), { site, room } = resolve(group || key, group ? key : undefined);
-    return site && guestArea(site, room, id);
+    const common = !!commonAreaGroup(key);
+    return site && guestArea(site, room, id, !common, common);
   });
-  function indoors(site, room, agentId) {
+  function indoors(site, room, agentId, common = false) {
     const building = site.building,
       floors = building.plan.floors.length;
     if (building.kind === "park") {
@@ -65,10 +75,10 @@ export function streetLocator(city, project, resolve) {
       return { siteId: building.id, ...visit,
         door: building.stay, mode: "walk", heading: building.side * Math.PI / 2 };
     }
-    const floor = Math.max(0, Math.min(floors - 1, room?.floor ?? metropolisFloor(site, agentId)));
+    const floor = Math.max(0, Math.min(floors - 1, floorOf(site, room, agentId, common)));
     const inside = interior(building, floor);
-    const seat = inside.seats.find((s) => s.p.id === agentId && (!room || !s.room || s.room === room.key));
-    const area = !seat && guestArea(site, room, agentId, false);
+    const seat = !common && inside.seats.find((s) => s.p.id === agentId && (!room || !s.room || s.room === room.key));
+    const area = !seat && guestArea(site, room, agentId, false, common);
     const visit = area && guestSpot(area, agentId);
     if (!seat && !visit) return { siteId: building.id, offstage: true };
     if (visit?.outside) return { ...visit, siteId: building.id, door: building.entrance };
@@ -77,7 +87,7 @@ export function streetLocator(city, project, resolve) {
     return {
       at,
       siteId: building.id,
-      ...(site.kind === "house" && site.members.some(p => p.id === agentId) && { household: site.id }),
+      ...(!common && site.kind === "house" && site.members.some(p => p.id === agentId) && { household: site.id }),
       door: building.entrance,
       inside: { id: building.id, floor },
       indoor: walks.get(building),
@@ -95,7 +105,7 @@ export function streetLocator(city, project, resolve) {
     }
     const group = roomGroup(key, groups);
     const { site, district, room } = resolve(group || key, group ? key : undefined);
-    if (site) return indoors(site, room, agentId);
+    if (site) return indoors(site, room, agentId, !!commonAreaGroup(key));
     const siteId = district?.id || key;
     const port = city.streetPaths?.ports.get(siteId);
     return port ? { siteId, at: port.walk } : { siteId, offstage: true };
@@ -177,13 +187,13 @@ export function buildingLocator(b, project, deckShift) {
   }
   const guestSpot = visitorReservations(project, (key, id) => {
     const room = roomFor(key, id);
-    return room && !room.people.some(p => p.id === id) && areaFor(room);
+    return room && (commonAreaGroup(key) || !room.people.some(p => p.id === id)) && areaFor(room);
   });
   function anchor(key, agentId) {
     const room = roomFor(key, agentId);
     if (!room) return guestSpot(plaza, agentId) || { offstage: true };
     const floor = readFloor(room.floor);
-    const seat = floor.seats.find((s) => s.p.id === agentId && s.room === room.key);
+    const seat = !commonAreaGroup(key) && floor.seats.find((s) => s.p.id === agentId && s.room === room.key);
     const visit = !seat && guestSpot(areaFor(room), agentId);
     if (!seat && !visit) return { offstage: true };
     if (visit?.outside) return visit;

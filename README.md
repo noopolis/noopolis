@@ -14,6 +14,19 @@ Choose **New society**, **New organization**, **Use a preset**, or **Open saved*
 Projects are saved in this browser. Open a project to enter its canvas and agent roster.
 An editor bookmark opens that project. Projects returns to the project list.
 
+Open **World builder** on any project to change its population and transport.
+Changing the house count alone gives each added home a resident. Changing the
+agent count in an office assigns staff to its rooms. A city's placement preview
+shows the actual buildings and stops. **Apply to world** checks the design
+with the browser engines before saving it. Edited profiles and places remain
+protected when reducing a generated population.
+
+The editable design is in `noopolis.json`. Group memberships connect residents
+to their homes and daytime places. Agent trips store their destinations, times
+and travel modes. Export writes the agents and teams as nested Spawnfiles.
+It writes routes, vehicles, stops and pedestrian paths to the Simfile used
+by both the World view and the downloaded runner.
+
 Choose **Play the newsroom** to follow two agents through a morning shift.
 The World clock opens the activity log. **Session** edits travel times, scripts,
 probabilities, the seed and the forecast. The weather package adds sun, clouds,

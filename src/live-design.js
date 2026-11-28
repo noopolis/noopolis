@@ -1,4 +1,5 @@
 import { readPublicTransport } from "./public-transport.js";
+import { tripSites } from "./routine-places.js";
 import { permittedTripMode, readLocalTravelModes } from "./world-transport-modes.js";
 import { parse } from "yaml";
 import { streetWorldSource } from "./street-world-source.js";
@@ -76,7 +77,7 @@ function addRoutines(project, world, decisions, warnings) {
   const places = {};
   const presence = {};
   const routes = {};
-  const sites = [...project.teams, ...(project.outdoorPlaces || [])];
+  const sites = tripSites(project);
   const byPlace = new Map(sites.map(site => [site.id, site]));
   const definition = id => {
     const site = byPlace.get(id);
@@ -194,11 +195,13 @@ export function liveSessionFiles(project, projectFiles) {
     session.capabilities = ["weather"];
   if (world.variables?.daylight_minute?.scope === "global" && world.variables?.daylight_light?.scope === "global")
     (session.capabilities ??= []).push("daylight");
-  const sites = [...project.teams, ...(project.outdoorPlaces || [])];
+  const sites = tripSites(project);
+  const byId = new Map(sites.map(site => [site.id, site]));
   const groups = new Set([project.id, ...sites.map(site => site.id)]);
   const anchors = {}, unmapped = [];
   for (const [id, place] of Object.entries(world.places || {})) {
-    const target = settings.anchors?.[id] || (groups.has(id) ? id : sites.find(site => site.name.toLowerCase() === place.label?.toLowerCase())?.id);
+    const target = settings.anchors?.[id] || byId.get(id)?.anchor ||
+      (groups.has(id) ? id : sites.find(site => site.name.toLowerCase() === place.label?.toLowerCase())?.id);
     if (target && groups.has(target.split("/")[0])) { if (target !== id) anchors[id] = target; }
     else { unmapped.push(id); warnings.push("Choose a scene location for " + (place.label || id) + " in Session settings."); }
   }

@@ -1,6 +1,7 @@
 import { organizationExamples } from "#marketplace-organizations";
 import { captureTemplate } from "./templates.js";
 import { familyPresets } from "./family-presets.js";
+import { applyDailyRoutines } from "./daily-routines.js";
 
 // These four teams were individually addressable in early versions of the editor.
 const originalOrganizations = new Set([
@@ -25,7 +26,13 @@ export const presets = organizationExamples
     const subteams = design.teams.filter((team) => originalTeams.has(slug + "/" + team.id));
     return [template, ...subteams.map((team) => captureTemplate(design, team, "preset-" + team.id))];
   })
-  .concat(familyPresets);
+  .concat(structuredClone(familyPresets))
+  .map(template => {
+    const project = { ...template.projectSettings, ...template, rootGroupId: template.root,
+      projectType: template.marketplaceSlug ? "organization" : "team" };
+    applyDailyRoutines(project);
+    return template;
+  });
 
 export function presetParent(s, u) {
   const id = u.presetParent ?? u.focus;

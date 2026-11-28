@@ -5,7 +5,7 @@ export { tickMinutes } from "./sim-time.js";
 export function tripPlace(label, person, sites) {
   if (!label) return null;
   const match = value => value?.toLowerCase() === label.toLowerCase();
-  const exact = sites.find(site => match(site.id)) || sites.find(site => match(site.name));
+  const exact = sites.find(site => match(site.id) || match(site.anchor)) || sites.find(site => match(site.name));
   if (exact) return exact.id;
   const homes = sites.filter(site => site.groupType === "Household" && person.teamIds.includes(site.id));
   return homes.length === 1 && (match("home") || person.story?.includes(" at " + label + " in ")) ? homes[0].id : null;

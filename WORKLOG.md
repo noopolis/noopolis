@@ -2,6 +2,23 @@
 
 ## Status
 
+Schools and parks are optional plugs in the World builder (2026-11-28,
+decided by the owner). Each plug has a fallback, so a world works with or
+without it. With a school, children study there and one adult per home can
+walk them over or drop them off by car. Without one, children stay home, and
+an optional home-lessons plug keeps a parent home until noon. With a park,
+every second commuter can take a lunch break there. Without one, lunch stays
+at work. Children never drive. Plugs rewrite only unedited routine trips, and
+switching one off restores them. A full day of an 18-agent town with every
+plug runs in the Simfile engine and each agent reaches every stop.
+
+Direction from the owner: every organization and city template should reach
+the same depth of behavior and rendering. The project is a library of skins,
+causal rules and physical constraints that compose into any simulation and
+society. Canal Metropolis still uses its own hard-coded school runs and park
+breaks; moving it and the other presets onto the shared plugs is next.
+The shopping mall example still awaits clarification.
+
 Simfile reserves space for each pedestrian through streets, parks, station
 forecourts, rooms, doorways and stairs. Spawnfile supplies the scripted
 residents. Noopolis draws their steps and elevations from the observations.

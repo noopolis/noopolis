@@ -8,7 +8,7 @@ const latinCalls = ["Cera", "Tessera", "Stilus", "Lapis", "Fusus", "Calamus", "F
 const latinHomes = ["Acacia", "Laurus", "Silva", "Ulmus", "Fagus", "Salix", "Oliva", "Quercus"];
 const traits = ["Curious", "Inventive", "Patient", "Practical", "Observant", "Methodical"];
 
-function identities(project) {
+export function identities(project) {
   const nodes = [project, ...project.teams, ...project.people, ...(project.outdoorPlaces || [])];
   const ids = new Set(nodes.map(node => node.id)), names = new Set(nodes.map(node => node.name.toLowerCase()));
   const counts = new Map();
@@ -42,15 +42,16 @@ function staffTeams(project) {
   return leaves.filter(group => !isHousehold(group) && group.groupType !== "Circle");
 }
 
-function createPerson(named, home, site, student, runtime) {
+function createPerson(named, home, site, student, runtime, teacher) {
   const { id, name, n } = named;
-  const role = student ? "Student" : site ? "Team member" : "Resident";
+  const role = teacher ? "Teacher" : student ? "Student" : site ? "Team member" : "Resident";
   return {
     id, name, role, teamIds: [...new Set([home?.id, site?.id].filter(Boolean))],
     ...(home && { householdRole: student ? "child" : "adult" }),
-    story: [home && name + " lives in " + home.name + ".", site && name + (student ? " studies at " : " works with ") + site.name + "."]
+    story: [home && name + " lives in " + home.name + ".", site && name + (student ? " studies at " : teacher ? " teaches at " : " works with ") + site.name + "."]
       .filter(Boolean).join(" "),
-    goal: student ? "Bring a question to class and share what you learn." : "Coordinate today's work with the people around you.",
+    goal: student ? "Bring a question to class and share what you learn." : teacher ? "Prepare today's lesson and welcome every student." :
+      "Coordinate today's work with the people around you.",
     instructions: "", runtime: runtime === "scripted-voice" ?
       { name: runtime, options: { lines: ["I am " + name + " from " + (site?.name || home?.name || "the neighborhood") + "."] } } :
       runtime, tools: [], traits: [traits[(n - 1) % traits.length]],
@@ -92,9 +93,15 @@ export function fillPopulation(project, { houses, agents, city, previous, seats 
   let work = city ? sites.filter(place => place.kind === "office") : staffTeams(project);
   const schools = sites.filter(place => place.kind === "school");
   if (!work.length && !city && project.rootGroupId) work = project.teams.filter(group => group.id === project.rootGroupId);
-  if (!work.length && !(schools.length && city) && !(project.rootGroupId && !city)) {
-    const { id, name } = named("workplace", n => (latin ? "Forum workshop" : "Community workshop") + (n === 1 ? "" : " " + n));
-    work = [addTeam({ ...teamFields(id, name), groupType: "Organization", mapSymbol: "office", buildingUse: "workshop" })];
+  // A school without adult staff takes the next resident as its teacher. A
+  // workshop appears only once an adult needs a daytime place outside a school.
+  const unstaffed = schools.filter(school => !project.people.some(p => p.householdRole !== "child" && p.teamIds.includes(school.id)));
+  function workplaces() {
+    if (!work.length) {
+      const { id, name } = named("workplace", n => (latin ? "Forum workshop" : "Community workshop") + (n === 1 ? "" : " " + n));
+      work = [addTeam({ ...teamFields(id, name), groupType: "Organization", mapSymbol: "office", buildingUse: "workshop" })];
+    }
+    return work;
   }
   const needsHome = new Set([...seats.homes, ...addedTeams.filter(isHousehold).map(t => t.id)]);
   const needsWork = new Set(seats.work);
@@ -105,15 +112,19 @@ export function fillPopulation(project, { houses, agents, city, previous, seats 
     const identity = named("agent", n => voices[(n - 1) % voices.length] + "-" + String(n).padStart(3, "0"));
     const needsResident = homes.filter(home => needsHome.has(home.id) && !load(home));
     const home = city && homes.length ? leastUsed(needsResident.length ? needsResident : homes, load) : undefined;
-    const needsMember = work.filter(place => needsWork.has(place.id) && !load(place));
-    const student = !needsMember.length && !!home && schools.length > 0 && load(home) >= 1 && identity.n % 3 === 0;
-    const pool = student || !work.length ? schools : work;
+    const teacher = unstaffed.shift();
+    const needsMember = teacher ? [] : work.filter(place => needsWork.has(place.id) && !load(place));
+    const student = !teacher && !needsMember.length && !!home && schools.length > 0 && load(home) >= 1 && identity.n % 3 === 0;
     const district = home && layout?.places.get(home.id)?.district;
-    const local = pool.filter(site => district && site.district === district);
-    const available = needsMember.length ? needsMember : local.length ? local : pool;
-    const site = available.length ? leastUsed(available, load) : undefined;
+    let site = teacher;
+    if (!site) {
+      const pool = student ? schools : workplaces();
+      const local = pool.filter(place => district && place.district === district);
+      const available = needsMember.length ? needsMember : local.length ? local : pool;
+      site = available.length ? leastUsed(available, load) : undefined;
+    }
     const person = isHousehold(site) ? createPerson(identity, site, undefined, false, runtime) :
-      createPerson(identity, home, site, student, runtime);
+      createPerson(identity, home, site, student, runtime, !!teacher);
     const old = previous.get(person.id);
     // Keep previously generated travel exactly when the same person keeps the same places.
     if (old?.trips && old.teamIds.join("/") === person.teamIds.join("/")) person.trips = structuredClone(old.trips);

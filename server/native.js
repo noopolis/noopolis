@@ -145,29 +145,32 @@ export async function nativeWorldFiles(s, read, unmapped) {
   }
 }
 
-// A packaged timetable generated from this exact design remains editable.
-// When someone changes the native source, preserve their timetable instead.
-function transportWorld(design, native) {
+// Regenerate a packaged preview when it still matches the design. A user can
+// edit the native world or its scripted cast independently in the same folder.
+function managedWorld(design, native) {
   const original = importedWorlds.get(native);
-  if (!original?.source || readPublicTransport(design) === undefined) return;
+  if (!original?.preview && (!original?.source || readPublicTransport(design) === undefined)) return;
   const source = simulationSource(design);
   let expected;
-  try { expected = liveSessionFiles(design, { Simfile: source }); }
+  try { expected = liveSessionFiles(design, original.source ? { Simfile: source } : {}); }
   catch { return native.worldFiles; }
   const same = (left, right) => left === right || (!!left && !!right && isDeepStrictEqual(parse(left), parse(right)));
+  original.editedCast = !!native.liveDecisions && !isDeepStrictEqual(native.liveDecisions, JSON.parse(expected["browser-agents.json"]).decisions);
   if (original.preview && !same(original.preview, expected["preview/Simfile"])) return native.worldFiles;
-  if (!same(original.source, expected.Simfile || source))
+  if (original.source && !same(original.source, expected.Simfile || source))
     return { ...native.worldFiles, Simfile: original.source };
+  if (original.editedCast) return native.worldFiles;
   return null;
 }
 
 export function mergeCompanion(design, native) {
   if (!native) return;
-  const managed = transportWorld(design, native);
+  const managed = managedWorld(design, native);
   const adoptWorld = managed !== null && native.worldFiles?.Simfile && (!design.worldFiles || managed);
   if (adoptWorld) {
     // A compiled world uses the decision schedule and clock shipped alongside it.
-    if (native.liveDecisions?.length) {
+    if (importedWorlds.get(native)?.editedCast) design.liveDecisions = native.liveDecisions;
+    else if (native.liveDecisions?.length) {
       const decisions = new Map(native.liveDecisions.map(d => [d.id, d]));
       for (const decision of design.liveDecisions || []) decisions.set(decision.id, decision);
       design.liveDecisions = [...decisions.values()];

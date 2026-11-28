@@ -1,5 +1,6 @@
 import { validateSociety } from "./validation.js";
 import { separateLocalRoomServers } from "./rooms.js";
+import { commonArea, commonAreaGroup } from "./routine-places.js";
 export { validateSociety, validToolUrl } from "./validation.js";
 export const COLORS = ["blue", "coral", "green", "gold"];
 export const BUILDING_USES = {
@@ -19,7 +20,7 @@ export const BUILDING_USES = {
 
 export const CANVAS_LIMIT = 100000;
 export const GROUP_TYPES = ["Team", "Organization", "Household", "Circle"];
-export const TRAVEL_MODES = ["Walk", "Bicycle", "Bus", "Train", "Tram", "Car", "Cart", "Boat", "Other"];
+export const TRAVEL_MODES = ["Walk", "Bicycle", "Bus", "Train", "Tram", "Car", "Horse", "Cart", "Boat", "Other"];
 export const RELATIONS = ["Consults", "Mentors", "Reports to", "Trusts", "Works with", "Is family of", "Is partnered with", "Cares for"];
 export const STORAGE = "noopolis.societies.v1";
 export const FORMAT = "noopolis.design.v1";
@@ -309,6 +310,12 @@ export function useSnapshot(s, snapshot, parentId) {
   const { teams, people, relations } = copy(snapshot);
   separateLocalRoomServers(s, teams, people);
   const ids = new Map([...teams, ...people].map((n) => [n.id, uid(n.name)]));
+  const groupIds = new Set(teams.map(t => t.id));
+  function remapPlace(place) {
+    if (groupIds.has(place)) return ids.get(place);
+    const group = commonAreaGroup(place);
+    return groupIds.has(group) ? commonArea(ids.get(group)) : place;
+  }
   for (const t of teams) {
     if (t.cityDistrict) t.cityDistrict = ids.get(t.cityDistrict);
     t.parentId = t.id === snapshot.root ? parentId : ids.get(t.parentId);
@@ -325,6 +332,10 @@ export function useSnapshot(s, snapshot, parentId) {
   for (const p of people) {
     p.id = ids.get(p.id);
     p.teamIds = p.teamIds.map((id) => ids.get(id));
+    for (const trip of p.trips || []) {
+      trip.from = remapPlace(trip.from);
+      trip.to = remapPlace(trip.to);
+    }
     if (p.toolContext) p.toolContext = ids.get(p.toolContext) || "@none";
     p.mnemeId = "";
   }

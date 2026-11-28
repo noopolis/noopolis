@@ -35,8 +35,8 @@ export function captureTemplate(s, node, templateId) {
   const snapshot = teamSnapshot(source, root, templateId);
   const savedRoot = snapshot.teams.find((t) => t.id === root.id);
   if (node.id === s.id || node.id === s.rootGroupId) {
-    const skin = chosenSkin(s) || (node.id === s.id && sceneKind(s) !== "hierarchy" ? sceneKind(s) : null);
-    if (skin) savedRoot.sceneRenderer = skin;
+    const skin = chosenSkin(s) || sceneKind(s);
+    if (skin !== "hierarchy" || chosenSkin(s)) savedRoot.sceneRenderer = skin;
   }
   if (savedRoot.sceneRenderer === "city") {
     const landscape = sceneLandscape(s, node);

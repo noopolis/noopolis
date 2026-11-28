@@ -135,6 +135,24 @@
             "channels": [
               "Noticeboard"
             ]
+          },
+          {
+            "id": "hear-testimony",
+            "from": "lockside",
+            "to": "lockside/common",
+            "departure": "10:00",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
+          },
+          {
+            "id": "return-from-hearing",
+            "from": "lockside/common",
+            "to": "lockside",
+            "departure": "10:40",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
           }
         ],
         "runtime": {
@@ -2136,6 +2154,24 @@
             "channels": [
               "Bus-stop bulletin"
             ]
+          },
+          {
+            "id": "hear-testimony",
+            "from": "reedbank",
+            "to": "reedbank/common",
+            "departure": "10:00",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
+          },
+          {
+            "id": "return-from-hearing",
+            "from": "reedbank/common",
+            "to": "reedbank",
+            "departure": "10:40",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
           }
         ],
         "runtime": {
@@ -4136,6 +4172,24 @@
             "channels": [
               "Noticeboard"
             ]
+          },
+          {
+            "id": "hear-testimony",
+            "from": "switchyard",
+            "to": "switchyard/common",
+            "departure": "10:00",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
+          },
+          {
+            "id": "return-from-hearing",
+            "from": "switchyard/common",
+            "to": "switchyard",
+            "departure": "10:40",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
           }
         ],
         "runtime": {
@@ -6136,6 +6190,24 @@
             "channels": [
               "Bus-stop bulletin"
             ]
+          },
+          {
+            "id": "hear-testimony",
+            "from": "lantern",
+            "to": "lantern/common",
+            "departure": "10:00",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
+          },
+          {
+            "id": "return-from-hearing",
+            "from": "lantern/common",
+            "to": "lantern",
+            "departure": "10:40",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
           }
         ],
         "runtime": {
@@ -8136,6 +8208,24 @@
             "channels": [
               "Noticeboard"
             ]
+          },
+          {
+            "id": "hear-testimony",
+            "from": "foundry",
+            "to": "foundry/common",
+            "departure": "10:00",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
+          },
+          {
+            "id": "return-from-hearing",
+            "from": "foundry/common",
+            "to": "foundry",
+            "departure": "10:40",
+            "minutes": 10,
+            "mode": "Walk",
+            "channels": []
           }
         ],
         "runtime": {

@@ -1,13 +1,14 @@
 import * as React from "react";
 import { parseDocument } from "yaml";
-import { configureDaylight, configureWeather, editorTransitCapacity } from "../simulation.js";
+import { configureDaylight, configureWeather } from "../simulation.js";
+import { applyWorldTransport, readWorldTransport } from "../world-transport.js";
 import { daylightState, forecastState } from "../city-environment.js";
 import { simulationSource, tickMinutes } from "../project-config.js";
 import { defaultForecast } from "../weather-package.js";
 import { TRAVEL_MODES } from "../model.js";
 import { canAddCanalRoutines } from "../canal-routines.js";
 import { adoptSavedCanalRoutines, streetTrafficSetting } from "../saved-street-settings.js";
-import { applyTransportFields, PublicTransportFields } from "./PublicTransportFields.jsx";
+import { PublicTransportFields } from "./PublicTransportFields.jsx";
 
 export function LiveSettings({ project, input, onSave, close }) {
   const [mode, setMode] = React.useState(project.liveSession?.mode || "scripted");
@@ -18,7 +19,8 @@ export function LiveSettings({ project, input, onSave, close }) {
   const [error, setError] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const config = sky.forecast || defaultForecast;
-  const capacity = React.useMemo(() => editorTransitCapacity(project), [project, input]);
+  const services = React.useMemo(() => readWorldTransport(project, { capacity: true }), [project, input]);
+  const [serviceChanges, setServiceChanges] = React.useState({});
   const traffic = project.liveSession?.publicTransport === undefined && streetTrafficSetting(project, world, input);
   const routes = Object.entries(world.routes || {});
   const trips = project.people.flatMap(person => (person.trips || []).map(trip => ({ person, trip })));
@@ -30,7 +32,7 @@ export function LiveSettings({ project, input, onSave, close }) {
     const val = name => String(form.get(name) ?? "").trim();
     try {
       setSaving(true);
-      const next = structuredClone(project);
+      let next = structuredClone(project);
       const chance = mode === "weighted" ? Number(val("chance")) : project.liveSession?.chance ?? 70;
       next.liveSession = { ...next.liveSession, mode, chance };
       if (Number(val("ticks")) !== input.settings.ticks || project.liveSession?.ticks !== undefined)
@@ -62,7 +64,7 @@ export function LiveSettings({ project, input, onSave, close }) {
         trip.mode = val("transport");
       }
       if (form.has("canalRoutines")) adoptSavedCanalRoutines(next, world);
-      applyTransportFields(next, project, form, capacity);
+      next = applyWorldTransport(next, serviceChanges);
       if ((traffic === "on" || traffic === "off") && val("streetTraffic") !== traffic)
         next.liveSession.streetTraffic = val("streetTraffic") === "on";
       const forecast = ["off", "native"].includes(weather) ? null : { mode: weather,
@@ -82,7 +84,10 @@ export function LiveSettings({ project, input, onSave, close }) {
     <div className="live-fields"><label>Seed<input name="seed" required maxLength={160} defaultValue={input.seed} /></label>
       <label>Session ticks<input name="ticks" type="number" min="1" max="100000" required defaultValue={input.settings.ticks} /></label></div>
     <small>Each tick advances {world.clock.sim_per_tick || world.clock.tick} of simulated time. A full day is {Math.ceil(1440 / tickMinutes(world.clock)).toLocaleString()} ticks.</small>
-    <PublicTransportFields project={project} capacity={capacity} />
+    {(services.buses.available || services.rail.available || services.buses.enabled || services.rail.mode) &&
+      <fieldset className="public-transport-settings"><legend>Public transport</legend>
+        <PublicTransportFields settings={services} patch={serviceChanges} update={patch => setServiceChanges(old => ({ ...old, ...patch }))} />
+      </fieldset>}
     <label>Agent decisions<select aria-label="Agent decisions" value={mode} onChange={e => setMode(e.target.value)}><option value="scripted">Follow the script</option><option value="weighted">Draw with probabilities</option></select></label>
     {mode === "weighted" && <label>Chance of taking each scripted action (%)<input name="chance" type="number" min="0" max="100" defaultValue={project.liveSession?.chance ?? 70} required /></label>}
     {!!routes.length && <details><summary>Travel times</summary>{routes.map(([id, route]) => {

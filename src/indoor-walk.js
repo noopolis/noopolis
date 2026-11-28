@@ -124,7 +124,13 @@ export function indoorWalk(building, readFloor) {
     let nodes = [...depart.nodes];
     if (first === last && distance(start.at, end.at) < .00001) nodes = [depart.nodes[0]];
     else if (first === last && depart.room && depart.room === arrive.room) {
-      nodes = [...depart.nodes.slice(0, depart.roomNodes), ...arrive.nodes.slice(0, arrive.roomNodes).reverse()];
+      if (start !== street && end !== street) {
+        // Follow each occupant's clear aisle to their nearest shared waypoint.
+        // A diagonal between two occupied desk rows can cross a seated member.
+        let i = depart.nodes.length - 2, j = arrive.nodes.length - 2;
+        while (i > 0 && j > 0 && distance(depart.nodes[i - 1].at, arrive.nodes[j - 1].at) < .00001) { i--; j--; }
+        nodes = [...depart.nodes.slice(0, i + 1), ...arrive.nodes.slice(0, j).reverse()];
+      } else nodes = [...depart.nodes.slice(0, depart.roomNodes), ...arrive.nodes.slice(0, arrive.roomNodes).reverse()];
     } else {
       function connect(next) {
         const prev = nodes.at(-1), floor = readFloor(prev.floor);

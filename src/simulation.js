@@ -3,8 +3,9 @@ import { simulationSource, yamlText } from "./project-config.js";
 import { defaultForecast, normalizeForecast, weatherDeclarations } from "./weather-package.js";
 import { daylightDeclarations } from "./daylight-package.js";
 import { daylightState, forecastState } from "./city-environment.js";
-import { authoredTransportModes, configurePublicTransport, effectivePublicTransport, transportCity, transportPackageKind, transportPackages } from "./public-transport.js";
+import { authoredTransportModes, effectivePublicTransport, modernTransitCity, transportPackageKind, transportPackages } from "./public-transport.js";
 import { transitCapacity } from "./street-transit-capacity.js";
+import { applyWorldTransport } from "./world-transport.js";
 
 export const simulationSections = ["variables", "generators", "rules"];
 export const worldPackages = [{
@@ -55,10 +56,8 @@ export function installWorldPackage(s, id) {
   if (!item) throw Error("Choose a simulation package.");
   const kind = transportPackageKind(id);
   if (kind) {
-    const next = effectivePublicTransport(s);
-    if (next[kind]) throw Error(item.name + " is already installed.");
-    next[kind] = kind === "buses" ? {} : { mode: "train" };
-    configurePublicTransport(s, next, editorTransitCapacity(s));
+    if (effectivePublicTransport(s)[kind]) throw Error(item.name + " is already installed.");
+    Object.assign(s, applyWorldTransport(s, { [kind]: kind === "buses" ? { enabled: true } : { mode: "train" } }));
     return;
   }
   const { config } = simulationSettings(s);
@@ -74,13 +73,11 @@ export function installWorldPackage(s, id) {
 export function removeTransportPackage(project, id) {
   const kind = transportPackageKind(id);
   if (!kind) throw Error("Choose a public transport package.");
-  const next = effectivePublicTransport(project);
-  delete next[kind];
-  configurePublicTransport(project, next, editorTransitCapacity(project));
+  Object.assign(project, applyWorldTransport(project, { [kind]: kind === "buses" ? { enabled: false } : { mode: null } }));
 }
 
 export function editorTransitCapacity(project) {
-  return transportCity(project) ? transitCapacity(project) : { maxBuses: 0, defaultBuses: 0, rail: false };
+  return modernTransitCity(project) ? transitCapacity(project) : { maxBuses: 0, defaultBuses: 0, rail: false };
 }
 
 export function transportAction(project, id, capacity) {

@@ -6,10 +6,12 @@ import test from "node:test";
 import { parse, stringify } from "yaml";
 import { canalMetropolis } from "../src/canal-ward.js";
 import { FORMAT } from "../src/model.js";
-import { blankProject } from "../src/projects.js";
+import { blankProject, projectFromTemplate } from "../src/projects.js";
 import { authoredTransportModes, configurePublicTransport, readPublicTransport } from "../src/public-transport.js";
 import { editorTransitCapacity, installWorldPackage } from "../src/simulation.js";
 import { projectFiles } from "../src/spawnfile.js";
+import { presets } from "../src/presets.js";
+import { applyDailyRoutines } from "../src/daily-routines.js";
 import { readSource } from "./import.js";
 
 async function projectFolder(t, project) {
@@ -60,4 +62,32 @@ test("a standalone city with no Spawnfile can reopen and keep native station edi
   const nativeOnly = (await readSource(folder)).society;
   assert.deepEqual(authoredTransportModes(nativeOnly), { rail: { mode: "train" } });
   assert.equal(Object.values(parse(projectFiles(nativeOnly).Simfile).services)[0].stops[0].dwell_ticks, 9);
+});
+
+test("a preview-only office can expand its roster, while a folder author's changed route or script survives", async t => {
+  const project = projectFromTemplate(presets.find(p => p.id === "preset-news-desk"));
+  const { folder, files, world, worldPath } = await projectFolder(t, project);
+  assert.equal(files.Simfile, undefined);
+  const reopened = (await readSource(folder)).society;
+  assert.equal(reopened.worldFiles?.Simfile, undefined);
+  assert.equal(reopened.liveDecisions, undefined);
+  const newEditor = { ...structuredClone(reopened.people[0]), name: "New editor", id: "new-editor", trips: [] };
+  reopened.people.push(newEditor);
+  assert.equal(applyDailyRoutines(reopened, [newEditor]), 1);
+  const expanded = projectFiles(reopened), nextWorld = parse(expanded["preview/Simfile"]);
+  assert.equal(nextWorld.presence["new-editor"], reopened.rootGroupId);
+  assert.ok(JSON.parse(expanded["browser-agents.json"]).decisions.some(row => row.agent === "new-editor"));
+
+  const scripts = JSON.parse(files["browser-agents.json"]);
+  scripts.decisions[0].tick += 1;
+  await writeFile(path.join(folder, "browser-agents.json"), JSON.stringify(scripts));
+  const handEdited = (await readSource(folder)).society;
+  assert.deepEqual(handEdited.liveDecisions, scripts.decisions);
+  assert.deepEqual(JSON.parse(projectFiles(handEdited)["browser-agents.json"]).decisions, scripts.decisions);
+  await writeFile(path.join(folder, "browser-agents.json"), files["browser-agents.json"]);
+  const route = Object.values(world.routes)[0];
+  route.travel_ticks += 6;
+  await writeFile(worldPath, stringify(world));
+  const changed = (await readSource(folder)).society;
+  assert.equal(Object.values(parse(projectFiles(changed).Simfile).routes)[0].travel_ticks, route.travel_ticks);
 });
