@@ -56,6 +56,7 @@ test("World identifies the same car in its parking space, on the road and at wor
   await page.mouse.down(); await page.mouse.up();
   const inspector = page.locator("#inspector[data-entity='" + original.driver + "']");
   await inspector.waitFor();
+  assert.ok(await pane.getByRole("button", { name: "Follow " + name + "’s car", exact: true }).isVisible());
   await button("Close inspector").click();
   await button("Show session activity").click();
   await page.locator(".live-fleet summary").click();

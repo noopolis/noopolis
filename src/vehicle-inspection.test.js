@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { vehicleDescription, vehicleDisplay, vehicleNames } from "./vehicle-inspection.js";
-import { streetVehicleAt } from "./street-vehicle-picking.js";
+import { streetActorAt, streetVehicleAt } from "./street-vehicle-picking.js";
 import { cityCamera } from "./city-painter.js";
 import { cityMesh } from "./city-mesh.js";
 import { trafficInstances } from "./traffic-models.js";
@@ -54,4 +54,15 @@ test("only the visible vehicle surface can identify a car in the street or a cut
   assert.equal(streetVehicleAt(closed, camera, cross.x, cross.y, null, [base]), null);
   assert.equal(streetVehicleAt(closed, camera, cross.x, cross.y,
     { first: 0, end: closed.vertices.length / 6, layers: [] }, [base]), base);
+});
+
+test("the street click picks a walking agent or a sleeper on an uncovered bed", () => {
+  const mesh = cityMesh();
+  const camera = cityCamera([-3,3,-3,3], 3, { yaw:0, tilt:1, zoom:1, orbitPan:{x:0,y:0} }, 400, 400, true);
+  const center = camera.project([0,0,0]);
+  for (const posture of ["standing", "sleeping"]) {
+    const [agent] = trafficInstances([{ id:"echo", at:[0,0,0], mode:"walk", posture }]);
+    assert.equal(streetActorAt(mesh, camera, center.x, center.y, null, [agent])?.body.id, "echo");
+    assert.equal(streetVehicleAt(mesh, camera, center.x, center.y, null, [agent]), null);
+  }
 });
