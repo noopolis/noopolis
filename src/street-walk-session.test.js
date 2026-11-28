@@ -1,12 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parse } from "yaml";
 import { canalMetropolis } from "./canal-ward.js";
 import { engineModule } from "./live-engine.js";
 import { sessionInput } from "./live-input.js";
 import { projectFiles } from "./spawnfile.js";
 
 const { createSession } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
-const entrance = "walk/entrance/-58w.884/-58w.8wa";
+function homeEntrance(input) {
+  const { navigation, routes } = parse(input.world);
+  const schoolRun = Object.values(routes).find(r => r.from === "home-alder" && r.to === "lockside-school");
+  const { via } = schoolRun.walk;
+  const sections = new Map(navigation.links.map(([a, b, section]) => [a + "/" + b, section]));
+  const door = via.slice(1).map(([, b], i) => sections.get(via[i][1] + "/" + b)).find(s => s?.startsWith("walk/entrance/"));
+  assert.ok(door, "the school run passes through the street entrance of the family home");
+  return door;
+}
 
 function morning(input, section, reopen, ticks) {
   const run = createSession(input), frames = [];
@@ -22,7 +31,7 @@ test("a school run can detour around a blocked sidewalk and waits for its only c
   const input = sessionInput(projectFiles(canalMetropolis(1)));
   const open = morning(input, null, null, 12);
   const detour = morning(input, "walk/sidewalk/-afu.0/-afu.8wa", null, 12);
-  const stopped = morning(input, entrance, 6, 12);
+  const stopped = morning(input, homeEntrance(input), 6, 12);
   for (const id of ["relay-001", "echo-002"]) {
     const agent = frame => frame.agents.find(a => a.id === id);
     const direct = open.map(agent), alternate = detour.map(agent), waiting = stopped.map(agent);
@@ -43,7 +52,7 @@ test("a closed entrance delays the bus rider and holds the driver's physical car
   const project = canalMetropolis(3);
   delete project.liveSession.publicTransport; // A saved city with the original one-tick bus stop.
   const input = sessionInput(projectFiles(project));
-  const closed = morning(input, entrance, 7, 24);
+  const closed = morning(input, homeEntrance(input), 7, 24);
   const cars = closed.map(frame => frame.vehicles.find(v => v.id === "car:spindle-003"));
   const rider = closed.map(frame => frame.agents.find(a => a.id === "orbit-006"));
   const driver = closed.map(frame => frame.agents.find(a => a.id === "spindle-003"));
