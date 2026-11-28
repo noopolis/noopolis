@@ -82,6 +82,8 @@ export function indoorEdges(from, to) {
       single = "walk/stairs/" + building;
     else if ((a.opening && b.surface === "hall") || (b.opening && a.surface === "hall"))
       single = "walk/door/" + building + "/" + pointKey(a.opening || b.opening);
+    else if (a.surface === "threshold" && b.surface === "threshold" && (a.facadeOpening || b.facadeOpening))
+      single = "walk/threshold/" + building + "/" + pointKey(a.facadeOpening || b.facadeOpening);
     return { from: a.at, to: b.at, fromScale: a.scale, toScale: b.scale, length: span, ...(single && { single }) };
   });
 }

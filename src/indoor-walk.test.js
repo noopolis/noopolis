@@ -3,6 +3,8 @@ import test from "node:test";
 import { canalMetropolis } from "./canal-ward.js";
 import { floorInWorld } from "./city-cutaway.js";
 import { anchorsOnly } from "./city-mesh.js";
+import { indoorEdges, pedestrianGraph } from "./indoor-navigation.js";
+import { indoorWalk } from "./indoor-walk.js";
 import { streetLocator } from "./live-anchors.js";
 import { metropolisScene, neighborhoodScene } from "./street-models.js";
 import { streetPose } from "./street-movement.js";
@@ -11,6 +13,28 @@ import { streetNavigation } from "./street-world-navigation.js";
 
 const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 const sequence = items => items.filter((value, i) => !i || items[i - 1] !== value);
+
+test("only the narrow side of a facade door shares a passage between arriving and departing walkers", () => {
+  const floor = { index: 0, sy: 1, base: .2, hallZ: 0, passages: [{ bounds: [0, 6, 1, 5], door: [3, .2, 1] }] };
+  function through(x) {
+    const entrance = [x, .13, 5.4], building = { id: "school", entrance };
+    const room = { at: [2, .2, 3], inside: { id: building.id, floor: 0 }, indoor: indoorWalk(building, () => floor) };
+    const enter = indoorEdges(undefined, room), leave = indoorEdges(room, undefined);
+    const nav = { nodes: [], links: [] }, graph = pedestrianGraph(nav, 1);
+    graph.gates(enter, 0, 1);
+    graph.gates(leave, 0, 1);
+    graph.finish();
+    return { nav, enter, leave };
+  }
+  const { nav, enter, leave } = through(0);
+  const section = enter[0].single;
+  assert.match(section || "", /^walk\/threshold\/school\//);
+  assert.equal(leave.at(-1).single, section);
+  assert.deepEqual(nav.single_file, [section]);
+  const [[a, b], [c, d]] = nav.links.filter(edge => edge[2] === section);
+  assert.deepEqual([a, b], [d, c]);
+  assert.equal(through(3).nav.single_file, undefined);
+});
 
 function trace(project, render, id, from, to) {
   const city = render(project), route = createStreetRouter(city);
