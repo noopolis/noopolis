@@ -35,7 +35,7 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
     {
       if (!inside && whole && city.districts.size > 1)
         for (const d of city.districts.values()) {
-          if (d.id === s.id) continue;
+          if (d.id === s.id || city.footprints?.has(d.id)) continue;
           const [l, r, b, t] = d.bounds;
           add(
             d.id,
@@ -89,7 +89,7 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
     drawIcons(layer);
     drawRobotAvatars(layer);
   }
-  function positionLabels(camera, w, h, inside, away) {
+  function positionLabels(camera, w, h, inside, away, reserved) {
     const useSigns = !u.cityPlan;
     layer.classList.toggle("physical-place-names", useSigns);
     const nextMode = inside
@@ -98,7 +98,7 @@ export function cityLabels(layer, s, u, city, whole, sectionPlaces) {
         ? "districts"
         : "places";
     if (mode !== nextMode) setLabels(nextMode, inside);
-    const accepted = [], focusOnly = [];
+    const accepted = [...(reserved || [])], focusOnly = [];
     const at = labels.map((n) => ({ ...n, ...camera.project(useSigns && n.sign ? n.sign.at : n.at) }));
     const distance = (n) => Math.hypot(n.x - w / 2, n.y - h / 2);
     at.sort((a, b) => b.priority - a.priority || distance(a) - distance(b));

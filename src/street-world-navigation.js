@@ -1,6 +1,6 @@
 import { cityLabels } from "./city-labels.js";
 import { placeLabel } from "./scene-labels.js";
-import { esc } from "./visuals.js";
+import { drawIcons, esc, icon } from "./visuals.js";
 import { roomIn } from "./street-rooms.js";
 
 function districtBounds(city, id) {
@@ -46,6 +46,33 @@ export function streetNavigation(city, project) {
   return { districts, parents, resolve, options };
 }
 
+export function streetToolbar(pane, options, regional, plan) {
+  const toolbar = document.createElement("div"), lookup = regional ? "Find a place or resident" : "Find a place";
+  toolbar.className = "city-toolbar";
+  toolbar.innerHTML = (options ? '<label class="city-locator city-place-locator">' + icon("compass") +
+    '<select aria-label="' + lookup + '"><option value="">' + lookup + '</option>' + options + "</select></label>" : "") +
+    '<button type="button" data-city-plan aria-pressed="' + !!plan + '">' + icon("grid") + "<span>Street plan</span></button>";
+  pane.append(toolbar);
+  drawIcons(toolbar);
+  return { toolbar, locator: toolbar.querySelector("select"), planToggle: toolbar.querySelector("[data-city-plan]") };
+}
+
+export function townAt(regions, camera) {
+  let nearest, distance = Infinity;
+  for (const region of regions.values()) {
+    if (region.type === "province") continue;
+    const span = (region.bounds[1] - region.bounds[0]) * camera.scale;
+    if (span < Math.min(185, camera.w * .32)) continue;
+    const p = camera.project(region.anchor);
+    const d = Math.hypot(p.x - camera.w / 2, p.y - camera.h / 2);
+    if (d < distance && d < Math.hypot(camera.w, camera.h) * .55 + span * .55) {
+      nearest = region;
+      distance = d;
+    }
+  }
+  return nearest;
+}
+
 // Only labels change with distance. The streets, rooftops and landmarks always occupy the same mesh.
 export function streetWorldLabels(layer, project, ui, city, districts) {
   const cityLayer = document.createElement("div"), mapLayer = document.createElement("div");
@@ -60,33 +87,18 @@ export function streetWorldLabels(layer, project, ui, city, districts) {
     mapLayer.append(el);
     return { region, el };
   });
-  const towns = labels.filter(({ region }) => region.type !== "province");
   let previous, position;
-  function townAt(camera) {
-    let nearest, distance = Infinity;
-    for (const { region } of towns) {
-      const span = (region.bounds[1] - region.bounds[0]) * camera.scale;
-      if (span < Math.min(185, camera.w * .32)) continue;
-      const p = camera.project(region.anchor);
-      const d = Math.hypot(p.x - camera.w / 2, p.y - camera.h / 2);
-      if (d < distance && d < Math.hypot(camera.w, camera.h) * .55 + span * .55) {
-        nearest = region;
-        distance = d;
-      }
-    }
-    return nearest;
-  }
-  return (camera, inside, district, away) => {
-    const local = city.regions ? townAt(camera) : district;
+  return (camera, inside, district, away, reserved) => {
+    const local = city.regions ? townAt(city.regions, camera) : district;
     const key = local?.id || "";
     if (previous !== key) {
       previous = key;
       const sites = [...city.buildings.values()].filter(b => !local || (city.regions ? b.cityId === key : b.district === key));
-      position = cityLabels(cityLayer, project, ui, { places: city.buildings, districts },
+      position = cityLabels(cityLayer, project, ui, { places: city.buildings, districts, footprints: city.districtFootprints },
         !city.regions && !local, sites);
     }
     cityLayer.hidden = !!city.regions && !local && !inside;
-    const occupied = cityLayer.hidden ? [] : position(camera, camera.w, camera.h, inside, away);
+    const occupied = cityLayer.hidden ? [...(reserved || [])] : position(camera, camera.w, camera.h, inside, away, reserved);
     for (const { region, el } of labels) {
       const p = camera.project(region.anchor);
       el.hidden = !!inside || local?.id === region.id || p.x < 0 || p.x > camera.w || p.y < 0 || p.y > camera.h;
