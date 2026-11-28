@@ -82,7 +82,9 @@ export function finderGeometry(city) {
   return {
     water: waterways(city), blocks: blocks.map(b => footprint([b.x,b.z,b.width,b.depth])).join(""),
     ...mapDetails(city), roads, walk, crossings, rail: installedTrack(city),
-    areas: Array.from(city.districtFootprints || [], ([id, a]) => ({ id, path: a.loops.map(loop => mapPath(loop, true)).join("") })),
+    // Place a regional town first so its neighborhoods can be picked through its footprint.
+    areas: Array.from(city.districtFootprints || [], ([id, a]) => ({ id, path: a.loops.map(loop => mapPath(loop, true)).join("") }))
+      .sort((a,b) => Number(!!city.regions?.has(b.id)) - Number(!!city.regions?.has(a.id))),
     buildings: Array.from(city.buildings?.values() || []).filter(b => b.shell?.width > 0 && b.shell.depth > 0)
       .map(b => ({ id: b.id, kind: b.kind, path: footprint([b.x,b.z,b.shell.width,b.shell.depth]) })),
   };

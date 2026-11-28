@@ -39,6 +39,9 @@ test("the 200-agent atlas preserves the real canal, each neighborhood and each s
   assert.equal(g.areas.length,5);
   const extra=[[[-20,-23],[-10,-23],[-12,25]]];
   assert.ok(finderGeometry({...city,waterPolygons:extra}).water.includes(mapPath(extra[0],true)));
+  const town={...city,regions:new Map([["town",{}]]),districtFootprints:new Map([...city.districtFootprints,
+    ["town",{loops:[...city.districtFootprints.values()].flatMap(a=>a.loops)}]])};
+  assert.equal(finderGeometry(town).areas[0].id,"town","town footprint leaves child neighborhoods clickable above it");
 });
 
 const driver=process.env.NOOPOLIS_PLAYWRIGHT;
