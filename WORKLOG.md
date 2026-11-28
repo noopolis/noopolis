@@ -18,6 +18,14 @@ controls block the pointer, so roads under them cannot be picked. Open
 follow-up: frame the camera inside the area the toolbox leaves free, so
 nothing starts hidden behind it.
 
+Open (2026-11-28): closing some roads strands a bus. Probing all 260 Canal
+Metropolis sections, 10 closures leave a bus waiting forever. Cause: its next
+stop sits on a one-way side of an edge block whose only way in is the closed
+road, and the engine (Simfile browser session) has no U-turn or stop skip, so
+`refreshNavigation` finds no route and holds the bus. Fix options waiting on
+the owner: skip an unreachable stop until it reopens, or allow a last-resort
+U-turn. The Add panel now floats over the render instead of docking.
+
 Schools and parks are optional plugs in the World builder (2026-11-28,
 decided by the owner). Each plug has a fallback, so a world works with or
 without it. With a school, children study there and one adult per home can
