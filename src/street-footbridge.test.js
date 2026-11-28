@@ -8,7 +8,7 @@ import { projectFiles } from "./spawnfile.js";
 import { steppedBridge } from "./street-footbridge.js";
 import { metropolisScene, neighborhoodScene } from "./street-models.js";
 
-test("the painted steps at each canal bank share the narrow bridge declared in the Simfile", () => {
+test("the painted steps at each canal bank are two-way walks the Simfile does not narrow", () => {
   for (const [skin, scene] of [["city", neighborhoodScene], ["metropolis", metropolisScene]]) {
     const project = canalMetropolis(7);
     project.sceneRenderer = skin;
@@ -28,7 +28,7 @@ test("the painted steps at each canal bank share the narrow bridge declared in t
         levels.add(y);
       }
       assert.equal(levels.size, count + 1);
-      assert.ok(navigation.single_file.includes(edge.section));
+      assert.ok(!(navigation.single_file || []).includes(edge.section), "people pass each other on bridge steps");
     }
   }
 });
