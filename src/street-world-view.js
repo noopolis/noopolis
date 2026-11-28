@@ -121,7 +121,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     drawIcons(breadcrumb);
     planToggle.lastChild.textContent = target && target.kind !== "park" ? "Floor plan" : "Street plan";
     planToggle.setAttribute("aria-label", planToggle.lastChild.textContent);
-    planToggle.title = planToggle.lastChild.textContent;
+    planToggle.title = "Show the " + planToggle.lastChild.textContent.toLowerCase() + " from above";
     updateSelection();
     tourEvents?.abort();
     tour = null;
@@ -326,21 +326,21 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
   }, signal);
   tools.hidden = !!ui.cityPlan;
 
+  // The plan toggle sits with the camera controls in the view dock.
+  planToggle.addEventListener("click", () => {
+    follow.stop();
+    if (landmark) setScope(project.id);
+    flight.cancel();
+    ui.cityPlan = !ui.cityPlan;
+    tools.hidden = ui.cityPlan;
+    planToggle.setAttribute("aria-pressed", String(ui.cityPlan));
+    syncTools();
+    Object.assign(ui, { cityAnchor: null, zoom: 1, orbitPan: { x: 0, y: 0 } });
+    draw();
+  }, { signal });
   pane.addEventListener("click", event => {
     const nav = event.target.closest("[data-city-go]");
     if (nav) return go(nav.dataset.cityGo, nav.dataset.cityPerson);
-    if (event.target.closest("[data-city-plan]")) {
-      follow.stop();
-      if (landmark) setScope(project.id);
-      flight.cancel();
-      ui.cityPlan = !ui.cityPlan;
-      tools.hidden = ui.cityPlan;
-      planToggle.setAttribute("aria-pressed", String(ui.cityPlan));
-      syncTools();
-      Object.assign(ui, { cityAnchor: null, zoom: 1, orbitPan: { x: 0, y: 0 } });
-      draw();
-      return;
-    }
     if (event.defaultPrevented || !camera || event.target.closest("button") || !space.contains(event.target)) return;
     const { x, y } = localPoint(event);
     if (live.roadTap(x, y)) return;

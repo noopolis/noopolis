@@ -191,6 +191,9 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
+/* The canvas shows a header only inside an opened group, so the stage always takes the flexible row. */
+.map-panel[data-pane="canvas"] > .map-stage { grid-row: 2; }
+.map-panel[data-pane="canvas"] > .cast-strip { grid-row: 3; }
 .map-title > div:first-child { min-width: 0; }
 .map-title,
 .directory > header {

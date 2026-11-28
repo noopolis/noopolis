@@ -31,32 +31,45 @@ export function streetNavigation(city, project) {
   return { districts, parents, resolve };
 }
 
-// Explore holds the ways to look around; Intervene holds the changes an author
-// makes to the running world, such as closing a road. Other views add to either panel.
-const toolbarTabs = [["explore", "Explore", "compass"], ["act", "Intervene", "edit"]];
+// The world toolbox: a search bar, the tools for what you are looking at, then the
+// changes an author can make to the running world (Intervene), grouped by what they touch.
+// Ways of showing the world (street plan, walkways) sit with the camera at the bottom.
 export function streetToolbar(pane, plan, ui = {}) {
   const bar = document.createElement("div");
   bar.className = "city-toolbar";
-  const chosen = toolbarTabs.some(([id]) => id === ui.cityTab) ? ui.cityTab : "explore";
-  bar.innerHTML = '<div class="city-toolbar-tabs" role="tablist" aria-label="World tools">' +
-    toolbarTabs.map(([id, label, symbol]) => '<button type="button" role="tab" data-city-tab="' + id + '" aria-selected="' +
-      (id === chosen) + '" aria-controls="city-panel-' + id + '">' + icon(symbol) + "<span>" + label + "</span></button>").join("") +
-    "</div>" + toolbarTabs.map(([id]) => '<div class="city-toolbar-panel" role="tabpanel" id="city-panel-' + id +
-      '" data-city-panel="' + id + '"' + (id === chosen ? "" : " hidden") + "></div>").join("");
-  const toolbar = bar.querySelector('[data-city-panel="explore"]');
-  toolbar.innerHTML = '<button type="button" class="city-place-locator" aria-haspopup="dialog">' + icon("compass") + '<span>Find a place</span></button>' +
-    '<button type="button" data-city-plan aria-pressed="' + !!plan + '">' + icon("grid") + "<span>Street plan</span></button>";
-  bar.querySelector(".city-toolbar-tabs").addEventListener("click", event => {
-    const tab = event.target.closest("[data-city-tab]");
-    if (!tab) return;
-    ui.cityTab = tab.dataset.cityTab;
-    for (const el of bar.querySelectorAll("[data-city-tab]")) el.setAttribute("aria-selected", el === tab);
-    for (const panel of bar.querySelectorAll("[data-city-panel]")) panel.hidden = panel.dataset.cityPanel !== ui.cityTab;
+  const open = ui.cityTab === "act";
+  bar.innerHTML = '<div class="city-toolbar-panel" data-city-panel="explore">' +
+    '<button type="button" class="city-place-locator city-search" aria-label="Find a place" title="Find a place, person or vehicle">' +
+    icon("search") + '<span>Search places and people</span></button></div>' +
+    '<section class="city-intervene"><button type="button" class="city-intervene-toggle" aria-label="Intervene" aria-expanded="' + open +
+    '" aria-controls="city-panel-act">' + icon("edit") + "<span>Intervene</span>" + icon("down") + "</button>" +
+    '<div class="city-toolbar-panel" id="city-panel-act" data-city-panel="act"' + (open ? "" : " hidden") + "></div></section>";
+  const toolbar = bar.querySelector('[data-city-panel="explore"]'), act = bar.querySelector('[data-city-panel="act"]');
+  bar.querySelector(".city-intervene-toggle").addEventListener("click", event => {
+    act.hidden = !act.hidden;
+    ui.cityTab = act.hidden ? "explore" : "act";
+    event.currentTarget.setAttribute("aria-expanded", String(!act.hidden));
   });
   (pane.querySelector(".world-hud") || pane).append(bar);
+  const planToggle = viewLayerButton(pane, "grid", "Street plan", plan);
+  planToggle.dataset.cityPlan = "";
   drawIcons(bar);
-  return { toolbar, actions: bar.querySelector('[data-city-panel="act"]'),
-    finderButton: toolbar.querySelector(".city-place-locator"), planToggle: toolbar.querySelector("[data-city-plan]") };
+  return { toolbar, actions: act, finderButton: toolbar.querySelector(".city-place-locator"), planToggle };
+}
+
+// A toggle in the view controls beside Pan and Orbit: it changes what the render shows.
+export function viewLayerButton(pane, symbol, label, pressed) {
+  const layers = pane.querySelector(".view-layers") || pane;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.setAttribute("aria-pressed", String(!!pressed));
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.innerHTML = icon(symbol) + "<span></span>";
+  button.lastChild.textContent = label;
+  layers.append(button);
+  drawIcons(button);
+  return button;
 }
 
 export function townAt(regions, camera) {

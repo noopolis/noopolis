@@ -1,3 +1,4 @@
+import { openIntervene } from "../scripts/world-toolbox-driver.js";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -150,7 +151,7 @@ test("city titles highlight their own physical neighborhood and preserve map nav
       await page.locator('.city-pane[data-city-scope="' + first.id + '"]').waitFor();
       await saveEvidence(page, "phone-open");
     } else {
-      await pane.getByRole("tab", { name: "Intervene" }).click();
+      await openIntervene(pane);
       const road = pane.getByRole("button", { name: "Close road", exact: true });
       await road.click();
       await page.waitForSelector(".city-pane[data-street-tool='road']");
@@ -173,9 +174,9 @@ test("city titles highlight their own physical neighborhood and preserve map nav
       await clear();
       assert.ok((await changedEdges(page, baseline, await snapshot(), a)).every(hits => hits === 0));
       if (variant === "town") {
-        await pane.getByRole("tab", { name: "Explore" }).click();
         const plan = pane.getByRole("button", { name: "Street plan", exact: true });
         await plan.click();
+        await clear(); // The plan toggle floats over the render; its hover tint is not a street edge.
         const planEdges = contourSamples(city.districtFootprints.get(first.id), camera(true));
         const normalPlan = await snapshot();
         await label(first).hover();
@@ -197,7 +198,6 @@ test("city titles highlight their own physical neighborhood and preserve map nav
         await page.mouse.move(...absolute(glyph(first)));
         await preview(null);
         assert.equal(await road.getAttribute("aria-pressed"), "true");
-        await pane.getByRole("tab", { name: "Explore" }).click();
         await pane.getByRole("button", { name: "Street plan", exact: true }).click();
         // Pick a road in the open middle of the render, clear of the floating title card and tools.
         const middle = item => camera(true).project(item.points[0].map((n, i) => (n + item.points.at(-1)[i]) / 2));

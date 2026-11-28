@@ -2,7 +2,8 @@ import { avatar } from "./elements.js";
 import { tone } from "./model.js";
 import { esc, icon } from "./visuals.js";
 
-// The HUD holds the title card and the view toolbar; the group path floats at the top center.
+// The HUD holds the title card and the toolbox; the group path floats at the top center.
+// The view dock at the bottom holds the camera mode and the layers the render can show.
 export function orbitView(card = "") {
   return (
     '<div class="orbit-pane"><div class="world-hud">' + card + '</div><nav class="orbit-path" aria-label="Group path" hidden></nav>' +
@@ -12,13 +13,13 @@ export function orbitView(card = "") {
     icon("left") +
     '</button><output aria-live="polite"></output><button data-orbit-page="1" aria-label="Next nodes">' +
     icon("right") +
-    '</button></div></div><div class="orbit-tools" role="group" aria-label="3D camera">' +
+    '</button></div><div class="view-dock"><div class="orbit-tools" role="group" aria-label="3D camera">' +
     '<button type="button" data-orbit-tool="pan" aria-pressed="true" title="Drag to pan. Hold Command to orbit.">' +
     icon("hand") +
     "Pan</button>" +
     '<button type="button" data-orbit-tool="orbit" aria-pressed="false" title="Drag to orbit. Hold Command to pan.">' +
     icon("orbit") +
-    "Orbit</button></div>"
+    'Orbit</button></div><div class="view-layers" role="group" aria-label="Show on the map"></div></div></div>'
   );
 }
 

@@ -7,6 +7,7 @@ import { cityCamera, moveCamera, placeAt } from "./city-painter.js";
 import { zoomAt } from "./city-cutaway.js";
 import { buildingLive } from "./live-scenes.js";
 import { pedestrianFlow, walkingLayerButton } from "./street-foot-flow.js";
+import { viewLayerButton } from "./street-world-navigation.js";
 import { isometric } from "./orbit-camera.js";
 import { bindOrbitInput } from "./orbit-input.js";
 import { count } from "./elements.js";
@@ -93,15 +94,12 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     icon("compass") +
     '<select aria-label="Find a room"><option value="">Find a room</option>' +
     options +
-    "</select></label>" +
-    '<button type="button" data-building-plan aria-pressed="' +
-    !!u.cityPlan +
-    '">' +
-    icon("grid") +
-    "Floor plan</button>";
+    "</select></label>";
   (pane.querySelector(".world-hud") || pane).append(toolbar);
   drawIcons(toolbar);
-  const flows = walkingLayerButton(toolbar, u, draw, "Show pedestrian flow");
+  const planButton = viewLayerButton(pane, "grid", "Floor plan", u.cityPlan);
+  planButton.dataset.buildingPlan = "";
+  const flows = walkingLayerButton(pane, u, draw, "Show pedestrian flow", "Pedestrian flow");
   flows.hidden = true;
   function showRoom() {
     toolbar.querySelector("select").value = focus?.key || "";
@@ -273,8 +271,9 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     u.cityPlan = on;
     syncTools();
     tools.hidden = on;
-    toolbar.querySelector("[data-building-plan]").setAttribute("aria-pressed", String(on));
+    planButton.setAttribute("aria-pressed", String(on));
   }
+  planButton.addEventListener("click", () => { planMode(!u.cityPlan); draw(); }, { signal });
   if (summitNav) {
     space.addEventListener(
       "keydown",
@@ -306,10 +305,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     "click",
     (e) => {
       if (e.target.closest("[data-building-back]")) up();
-      else if (e.target.closest("[data-building-plan]")) {
-        planMode(!u.cityPlan);
-        draw();
-      } else if (!e.defaultPrevented && space.contains(e.target) && !e.target.closest("button")) open(hit(e));
+      else if (!e.defaultPrevented && space.contains(e.target) && !e.target.closest("button")) open(hit(e));
     },
     { signal },
   );

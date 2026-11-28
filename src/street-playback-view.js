@@ -9,7 +9,7 @@ import { pedestrianFlow, walkingLayerButton } from "./street-foot-flow.js";
 // entering or leaving the open floor needs new label positions.
 export function streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, redrawCamera, inspectDriver) {
   const live = streetLive(canvas, city, project, resolve);
-  walkingLayerButton(toolbar, ui, () => paint(), "Show walkways");
+  walkingLayerButton(canvas.closest(".orbit-pane"), ui, () => paint(), "Show walkways", "Walkways");
   const warning = document.createElement("output");
   warning.className = "city-route-warning";
   warning.hidden = true;

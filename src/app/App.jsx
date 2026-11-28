@@ -3,7 +3,7 @@ import { Bulletin } from "./Bulletin.jsx";
 import { BrowseWorkspace } from "./BrowseWorkspace.jsx";
 import { Agents } from "./Agents.jsx";
 import { EditorSurface } from "./EditorSurface.jsx";
-import { TopBar, ViewPicker, WorkspaceNav } from "./Navigation.jsx";
+import { TopBar, WorkspaceNav } from "./Navigation.jsx";
 import { Inspector } from "./Inspector.jsx";
 import { Palette } from "./Palette.jsx";
 import { WorldBuilderLauncher } from "./WorldBuilder.jsx";
@@ -29,10 +29,7 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
         {ui.page === "agents" ? (
           <Agents project={project} ui={ui} />
         ) : (
-          <>
-            <EditorSurface project={project} ui={ui} {...editor} />
-            <ViewPicker ui={ui} />
-          </>
+          <EditorSurface project={project} ui={ui} {...editor} />
         )}
       </main>
       {palette ? (

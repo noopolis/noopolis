@@ -5,14 +5,18 @@
 The World view is a full-size render with soft floating controls (2026-11-28,
 owner direction). The world toolbox at the top left holds the name, live
 figures (travelling, in place, vehicles) with their change over the last
-simulated hour, and the Explore and Intervene tools. Explore holds the ways to
-look around; Intervene holds changes to the running world, such as closing
-roads, and is where future events like a fire belong. Add node stays at the
-top right for changing the design, the view picker floats at the top center
-(the header on phones, the canvas strip in split view), and playback sits at
-the bottom right. Floating controls block the pointer, so roads under them
-cannot be picked. Open follow-up: frame the camera inside the area the
-toolbox leaves free, so nothing starts hidden behind it.
+simulated hour and a Trends switch that charts each figure over the run, a
+search bar that opens the place finder, the tools for the place in view, and
+a folding Intervene list grouped by what it touches (Streets: close a road,
+close a walkway); future events like a fire belong there. Ways of showing the
+world (street or floor plan, walkways) are layer toggles beside Pan and Orbit
+at the bottom. No information repeats (2026-11-28, owner direction): the view
+picker lives only in the page header, there is one Add node button (the
+canvas half owns it in split view), and the canvas shows a title only inside
+an opened group, since the page header already names the project. Floating
+controls block the pointer, so roads under them cannot be picked. Open
+follow-up: frame the camera inside the area the toolbox leaves free, so
+nothing starts hidden behind it.
 
 Schools and parks are optional plugs in the World builder (2026-11-28,
 decided by the owner). Each plug has a fallback, so a world works with or

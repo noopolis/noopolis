@@ -1,3 +1,4 @@
+import { openIntervene } from "../scripts/world-toolbox-driver.js";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -115,10 +116,9 @@ test("direct street tools preview and toggle the physical road or walkway under 
       '<section class="map-panel" data-pane="world" aria-label="World view"></section></div>');
     await page.evaluate(value => { window.useSoftware = value; }, mobile);
     await page.addScriptTag({ content: file(".js") });
-    // Road tools live under Intervene and the street plan under Explore; state reads include the hidden tab.
+    // Road tools live under Intervene and the street plan beside the camera; state reads include a closed list.
     const button = name => page.getByRole("button", { name, exact: true, includeHidden: true });
-    const tab = name => page.getByRole("tab", { name }).click();
-    const plan = async () => { await tab("Explore"); await button("Street plan").click(); };
+    const plan = () => button("Street plan").click();
     const pane = page.locator(".orbit-pane"), road = button("Close road"), walk = button("Close walkway");
     const status = page.getByRole("status", { name: "Street edit status" });
     const ack = (ids, nextPass = false) => page.evaluate(([a,b]) => window.pilot.observe(a,b), [ids,nextPass]);
@@ -127,7 +127,8 @@ test("direct street tools preview and toggle the physical road or walkway under 
     const at = id => page.evaluate(value => window.pilot.at(value), id);
     const colors = id => page.evaluate(value => window.pilot.colors(value), id);
     const click = async p => { if (mobile) await page.touchscreen.tap(p.x,p.y); else await page.mouse.click(p.x,p.y); };
-    const activate = async btn => { await tab("Intervene"); if (mobile) await btn.tap(); else await btn.click(); };
+    // The list folds away after a pick, so the whole street stays reachable beside the toolbox.
+    const activate = async btn => { await openIntervene(page); if (mobile) await btn.tap(); else await btn.click(); await openIntervene(page, false); };
     const hover = async s => { const p = await at(s.id); await page.mouse.move(p.x,p.y); await highlight(s.id); };
     async function highlight(id) {
       await page.waitForFunction(id => (document.querySelector(".orbit-pane").dataset.highlightedSection || null) === id, id);
@@ -151,7 +152,7 @@ test("direct street tools preview and toggle the physical road or walkway under 
       await hover(south);
       assert.deepEqual(await colors(north.id), a);
       assert.ok((await colors(south.id)).every((v,i) => v.some((n,j) => n !== b[i][j])), "Preview follows the next road");
-      await tab("Intervene"); await road.hover(); await highlight(null);
+      await openIntervene(page); await road.hover(); await highlight(null);
       assert.deepEqual(await page.evaluate(() => window.pilot.difference()), [0,0]);
     }
     const p = await at(south.id);
@@ -183,7 +184,7 @@ test("direct street tools preview and toggle the physical road or walkway under 
       assert.ok((await colors(pathA.id)).every((v,i) => v.some((n,j) => n !== before[i][j])), "Preview spans the entire sidewalk");
       assert.deepEqual(await shelter(pathA.id), hidden, "The street furniture in front of the path stays visible");
       await hover(pathB); assert.deepEqual(await colors(pathA.id), before);
-      await walk.hover(); await highlight(null);
+      await openIntervene(page); await walk.hover(); await highlight(null);
     }
     await click(await at(pathB.id)); await ack([south.id, pathB.id]);
     assert.equal(await pane.getAttribute("data-closed-walkways"), "1");
@@ -233,7 +234,7 @@ test("direct street tools preview and toggle the physical road or walkway under 
       await page.waitForFunction(first => window.pilot.camera().some((n,i) => n !== first[i]), first);
       await highlight(south.id);
       // The render fills the page, so leaving it means moving onto a floating tool.
-      const off = await road.boundingBox();
+      const off = await page.locator(".city-search").boundingBox();
       await page.mouse.move(off.x + off.width / 2, off.y + off.height / 2, { steps: 3 }); await highlight(null);
       await page.mouse.move(position.x + 22, position.y + 16, { steps: 3 }); await highlight(south.id);
       await page.mouse.up();
