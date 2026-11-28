@@ -176,7 +176,7 @@ export function mergeCompanion(design, native) {
     if (!design.liveWeather && native.liveWeather && design.liveSession?.weather !== false)
       design.liveWeather = structuredClone(native.liveWeather);
   }
-  if (native.liveSession?.parking) {
+  if (managed !== null && native.liveSession?.parking) {
     design.liveSession ??= {};
     const local = design.liveSession.parking || {}, imported = native.liveSession.parking;
     design.liveSession.parking = Object.fromEntries([...new Set([...Object.keys(imported), ...Object.keys(local)])]
@@ -190,7 +190,8 @@ export function mergeCompanion(design, native) {
     const node = targets.get(source.name);
     if (!node) continue;
     for (const key of ["networks", "surfaces", "runtime", "memory", "execution", "schedule", "soul", "seed"])
-      if (source[key] !== undefined && node[key] === undefined) node[key] = source[key];
+      if (source[key] !== undefined && node[key] === undefined && (key !== "networks" || source[key].length))
+        node[key] = source[key];
     if (node.teamIds && source.toolsets?.length) {
       const known = new Set(availableConnections(design, node).map((c) => c.name));
       const extra = source.toolsets.flatMap((a) => a.connections).filter((c) => !known.has(c.name));

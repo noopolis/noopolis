@@ -11,6 +11,7 @@ import { installStreetNavigation } from "./street-navigation.js";
 import { installPedestrianNavigation } from "./street-pedestrian-navigation.js";
 import { installRoadChanges, roadSections } from "./street-road-changes.js";
 import { streetContext } from "./street-paths-context.js";
+import { addPopulationPresence, sourceWithPopulation } from "./world-population-presence.js";
 
 const pretty = (value) => JSON.stringify(value, null, 2) + "\n";
 const minutesOf = (time) => {
@@ -165,6 +166,7 @@ export function liveSessionFiles(project, projectFiles) {
     if (world.spawnfile && !["./Spawnfile", "Spawnfile", "."].includes(world.spawnfile)) throw Error("Open the linked Spawnfile to include its agents.");
     delete world.spawnfile;
   } else if (!authored) timing = addRoutines(project, world, decisions, warnings);
+  const addedPopulation = authored && !worldOnly && addPopulationPresence(project, world);
   const installedStreetService = installStreetService(project, world);
   if (path !== "Simfile") world.spawnfile = "../" + (world.spawnfile || "Spawnfile").replace(/^\.\//, "");
   const settings = project.liveSession || {};
@@ -217,9 +219,10 @@ export function liveSessionFiles(project, projectFiles) {
     if (sections.length) session.roadLabels = Object.fromEntries(sections.map(section => [section.id, section.label]));
   }
   const roadsChanged = installRoadChanges(world, session, settings.roadChanges);
+  const rebuildSource = path !== "Simfile" || worldOnly || installedStreetService || hasClearance || hasService || hasNavigation || roadsChanged;
+  const outputSource = rebuildSource ? streetWorldSource(world) : addedPopulation && sourceWithPopulation(source, addedPopulation);
   return {
-    ...(path === "Simfile" && !worldOnly && !installedStreetService && !hasClearance && !hasService && !hasNavigation && !roadsChanged
-      ? {} : { [path]: streetWorldSource(world) }),
+    ...(outputSource && { [path]: outputSource }),
     "browser-agents.json": pretty({ version: 1, decisions }),
     "live-session.json": pretty(session),
   };
