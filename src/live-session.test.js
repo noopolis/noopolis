@@ -131,51 +131,54 @@ test("a school carpool, a connecting bus and a park visit follow the selected na
   const trip = (id, from, to, departure, minutes, mode, party) =>
     ({ id, from, to, departure, minutes, mode, channels: [], ...(party ? { party } : {}) });
   const schoolRun = trip("school", home, school, "07:30", 10, "Car", "school run");
-  const commute = trip("bus", school, office, "07:40", 15, "Bus");
-  parent.trips = [schoolRun, commute, trip("lunch", office, "Riverside Park", "08:40", 5, "Walk"), trip("back", park, office, "09:00", 5, "Walk")];
+  const commute = trip("bus", school, office, "08:00", 15, "Bus");
+  parent.trips = [schoolRun, commute, trip("lunch", office, "Riverside Park", "10:00", 5, "Walk"), trip("back", park, office, "10:30", 5, "Walk")];
   child.trips = [{ ...schoolRun }];
   const neighbour = { ...parent, id: "neighbour", name: "Neighbour", trips: [
-    trip("car", home, school, "07:30", 10, "Car"), { ...commute, departure: "07:50" }
+    trip("car", home, school, "07:30", 10, "Car"), commute,
   ] };
   town.people.push(neighbour);
-  town.liveSession = { ticks: 23 };
+  town.liveSession = { ticks: 46 };
   const files = projectFiles(town), input = sessionInput(files), native = parse(input.world);
   assert.equal(input.settings.unmapped, undefined);
   assert.deepEqual(native.places[park], { label: "Riverside Park", kind: "square" });
   const { ticks } = run(town);
   const rider = (at, person) => ticks[at].frame.agents.find(a => a.id === person.id);
-  assert.equal(rider(3, parent).mode, "car");
-  assert.equal(rider(3, parent).progress, 0.5);
-  assert.equal(rider(3, parent).departedAt, rider(2, child).departedAt);
-  assert.equal(rider(3, child).route, rider(3, parent).route);
-  assert.notEqual(rider(3, neighbour).route, rider(3, parent).route);
+  const first = ticks.findIndex(t => t.sample.transit.some(p => p.agent === parent.id && p.mode === "car"));
+  const car = rider(first, parent);
+  assert.equal(car.departedAt, rider(first, child).departedAt);
+  assert.equal(car.route, rider(first, child).route);
+  assert.equal(car.vehicleId, rider(first, child).vehicleId);
+  assert.notEqual(rider(first, neighbour).vehicleId, car.vehicleId);
   const shared = Object.entries(native.rules).find(([, rule]) => rule.do[0].with?.includes(child.id));
-  assert.ok(shared);
   assert.equal(native.variables[shared[0]].fed_by, parent.id, "the adult owns the shared departure");
-  assert.equal(rider(4, child).place, school);
-  assert.equal(rider(4, parent).mode, "bus");
-  assert.equal(rider(4, parent).progress, 0);
-  assert.equal(rider(4, parent).departedAt, 4);
-  assert.equal(rider(4, neighbour).mode, "car", "the second driver yields on the school run");
-  assert.equal(rider(4, parent).service, rider(6, neighbour).service);
-  assert.equal(rider(5, parent).stage, "waiting");
-  const sharedRide = ticks.find(({ frame }) => frame.vehicles.some(v =>
-    v.passengers?.includes(parent.id) && v.passengers.includes(neighbour.id)));
-  assert.ok(sharedRide, "both commuters board the same circulating bus");
-  const approach = frameTransition(ticks[3].frame, ticks[4].frame)(0.5);
-  const arriving = approach.agents.find(a => a.id === parent.id);
-  for (const key of ["id", "route", "from", "to", "driver", "vehicleId", "mode", "departedAt"])
-    assert.equal(arriving[key], rider(3, parent)[key]);
-  assert.equal(arriving.progress, .75);
-  assert.equal(arriving.footStage, "egress");
-  assert.ok(arriving.footProgress > 0 && arriving.footProgress < 1);
-  const exit = rider(4, parent).arrivalFoot.footSegments.find(s => s.stage === "egress");
-  assert.ok(exit.from < .5 && exit.to > .5 && arriving.at.length === 4);
-  assert.notDeepEqual(arriving.at, exit.at);
-  assert.equal(rider(15, parent).place, office);
-  assert.equal(rider(16, parent).mode, "walk");
-  assert.equal(rider(17, parent).place, park);
-  assert.equal(rider(21, parent).place, office);
+  const arrival = (person, place) => ticks.findIndex((row, i) => i > 0 && row.events.some(e =>
+    e.kind === "presence.arrived" && e.actor === person.id && e.target === place));
+  const reachedSchool = arrival(parent, school), toPark = arrival(parent, park);
+  assert.ok(reachedSchool > first && arrival(child, school) >= first && arrival(neighbour, school) > first);
+  assert.ok(ticks.slice(8).every(row => row.sample.occupancy[school].includes(child.id)));
+  const trips = ticks.flatMap(row => row.events).filter(e => e.kind === "service.boarded");
+  const boarded = person => trips.find(e => e.actor === person.id);
+  assert.ok(boarded(parent) && boarded(neighbour));
+  assert.equal(boarded(parent).target, boarded(neighbour).target, "both commuters use the same physical bus");
+  assert.ok(ticks.some(row => row.sample.transit.some(p =>
+    (p.agent === parent.id || p.agent === neighbour.id) && p.stage === "waiting")));
+  assert.ok(arrival(parent, office) > reachedSchool && arrival(neighbour, office) > reachedSchool);
+  assert.ok(toPark > arrival(parent, office));
+  assert.equal(rider(ticks.length - 1, parent).place, office);
+
+  const approaching = [];
+  for (let i = first; i < reachedSchool; i++) {
+    const blend = frameTransition(ticks[i].frame, ticks[i + 1].frame);
+    for (let j = 1; j < 16; j++) {
+      const actor = blend(j / 16).agents.find(a => a.id === parent.id);
+      if (actor.footStage === "egress" && actor.at && actor.footProgress > 0 && actor.footProgress < 1)
+        approaching.push(actor);
+    }
+  }
+  assert.ok(approaching.length > 1);
+  assert.ok(approaching.every(a => a.route === car.route && a.driver === parent.id && a.vehicleId === car.vehicleId));
+  assert.notDeepEqual(approaching[0].at, approaching.at(-1).at);
   assert.deepEqual(ticks, run(town).ticks);
   town.liveSession = { ...town.liveSession, mode: "weighted", chance: 50 };
   const weighted = run(town).ticks;

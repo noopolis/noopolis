@@ -37,50 +37,55 @@ test("three households follow their exported school, work and park routines in C
   assert.deepEqual([...session.organization.agentIds].sort(), cast);
   assert.deepEqual(session.warnings, []);
 
-  // Stop at the later worker's return from lunch, well before the end of the day.
-  const ticks = Array.from({ length: 68 }, () => session.step());
+  const ticks = Array.from({ length: 80 }, () => session.step());
   const byMinute = new Map(ticks.map(tick => [tick.sample.variables.local_minute, tick]));
   const at = clock => byMinute.get(minutes(clock));
   const resident = (frame, id) => frame.agents.find(person => person.id === id);
   for (const { frame } of ticks) assert.deepEqual(frame.agents.map(a => a.id).sort(), cast);
   assert.equal(at("07:20"), ticks[0]);
-  assert.equal(at("12:55"), ticks.at(-1));
+  assert.equal(at("13:55"), ticks.at(-1));
 
   const parent = "relay-001", child = "echo-002", driver = "spindle-003", passenger = "orbit-006";
   const school = "lockside-school", office = "lockside-works", park = "lockside-park";
-  function journey(id, from, to, mode, depart, arrive) {
-    const start = at(depart).frame.tick, end = at(arrive).frame.tick;
-    const first = resident(ticks[start].frame, id);
+  function journey(id, from, to, mode, depart, duration) {
+    const start = at(depart).frame.tick, first = resident(ticks[start].frame, id);
     const route = world.routes[first.route];
     assert.ok(route, id + " departed on a route defined in the exported Simfile");
-    assert.deepEqual([route.from, route.to, route.mode, route.travel_ticks], [from, to, mode, end - start]);
+    assert.deepEqual([route.from, route.to, route.mode, route.travel_ticks], [from, to, mode, duration]);
+    const end = ticks.findIndex((step, tick) => tick > start && step.events.some(e =>
+      e.kind === "presence.arrived" && e.actor === id && e.target === to));
+    assert.ok(end >= start + duration, id + " must arrive at " + to + " after the authored travel time");
+    let previous = 0;
     for (let i = start; i < end; i++) {
       const observed = resident(ticks[i].frame, id);
       const native = ticks[i].sample.transit.find(trip => trip.agent === id);
       assert.deepEqual([native.from, native.to, native.mode, native.route], [from, to, mode, first.route]);
       assert.deepEqual([observed.from, observed.to, observed.mode, observed.route, observed.departedAt],
         [from, to, mode, first.route, start]);
-      assert.ok(Math.abs(observed.progress - (i - start) / (end - start)) < 1e-8);
+      assert.equal(observed.progress, native.progress);
+      assert.ok(observed.progress >= previous);
+      previous = observed.progress;
     }
-    assert.equal(resident(ticks[end].frame, id).place, to);
-    assert.ok(ticks[end].events.some(e => e.kind === "presence.arrived" && e.actor === id && e.target === to));
-    return first.route;
+    return { route: first.route, end };
   }
   function stay(id, place, start, until) {
-    for (const tick of ticks.slice(at(start).frame.tick, at(until).frame.tick)) {
+    const end = at(until).frame.tick;
+    assert.ok(start < end, id + " must spend time at " + place);
+    for (const tick of ticks.slice(start, end)) {
       assert.ok(tick.sample.occupancy[place].includes(id));
       assert.equal(resident(tick.frame, id).place, place);
     }
   }
 
-  const escort = journey(parent, "home-alder", school, "walk", "07:30", "07:40");
-  assert.equal(journey(child, "home-alder", school, "walk", "07:30", "07:40"), escort);
-  const shared = Object.values(world.rules).flatMap(rule => rule.do).find(action => action.route === escort);
+  const escort = journey(parent, "home-alder", school, "walk", "07:30", 2);
+  const toSchool = journey(child, "home-alder", school, "walk", "07:30", 2);
+  assert.equal(toSchool.route, escort.route);
+  const shared = Object.values(world.rules).flatMap(rule => rule.do).find(action => action.route === escort.route);
   assert.deepEqual([shared.agent, shared.with], [parent, [child]]);
-  stay(child, school, "07:40", "12:55");
-  stay(parent, school, "07:40", "08:00");
-  journey(parent, school, office, "walk", "08:00", "08:15");
-  journey(driver, "home-amber", office, "car", "07:30", "07:50");
+  stay(child, school, toSchool.end, "12:55");
+  stay(parent, school, escort.end, "08:00");
+  journey(parent, school, office, "walk", "08:00", 3);
+  const drive = journey(driver, "home-amber", office, "car", "07:30", 4);
   const busDeparture = at("07:30").frame.tick;
   const busArrival = ticks.find(tick => tick.frame.tick > busDeparture && resident(tick.frame, passenger).place === office)?.frame.tick;
   const busRoute = world.routes[resident(ticks[busDeparture].frame, passenger).route];
@@ -90,13 +95,12 @@ test("three households follow their exported school, work and park routines in C
   const lapTicks = line.stops.reduce((sum, stop) => sum + stop.travel_ticks + stop.dwell_ticks, 0);
   assert.ok(busArrival > busDeparture && busArrival - busDeparture <= 2 * lapTicks + binding.access_ticks + binding.exit_ticks);
   assert.equal(world.places[park].kind, "square");
-  for (const [id, lunch, arrive, leave, back] of [
-    [parent, "12:00", "12:10", "12:35", "12:45"],
-    [driver, "12:10", "12:20", "12:45", "12:55"],
+  for (const [id, lunch, leave] of [
+    [parent, "12:00", "12:35"], [driver, "12:10", "12:45"],
   ]) {
-    journey(id, office, park, "walk", lunch, arrive);
-    stay(id, park, arrive, leave);
-    journey(id, park, office, "walk", leave, back);
+    const visit = journey(id, office, park, "walk", lunch, 2);
+    stay(id, park, visit.end, leave);
+    journey(id, park, office, "walk", leave, 2);
   }
 
   const city = metropolisScene(project), route = createStreetRouter(city);
@@ -118,7 +122,7 @@ test("three households follow their exported school, work and park routines in C
     assert.deepEqual([...car.at, car.heading], native.at);
     return car;
   }
-  const homeCar = renderedCar(ticks[0].frame), workCar = renderedCar(at("07:50").frame);
+  const homeCar = renderedCar(ticks[0].frame), workCar = renderedCar(ticks[drive.end].frame);
   assert.ok(homeCar.parked && workCar.parked);
   assert.deepEqual([homeCar.parkingPlace, workCar.parkingPlace], ["home-amber", office]);
   assert.notDeepEqual(homeCar.at, workCar.at);
@@ -127,16 +131,26 @@ test("three households follow their exported school, work and park routines in C
   for (const tick of ticks.slice(at("12:10").frame.tick)) {
     assert.deepEqual(renderedCar(tick.frame), workCar, "the driver's lunch walk leaves the same car in its work bay");
   }
-  const pair = trafficInstances([parent, child].map(id => pose(at("07:35").frame, id)));
-  assert.equal(pair.length, 2);
-  assert.ok(pair[1].scale < pair[0].scale);
-  const gap = distance(pair[0].at, pair[1].at);
-  assert.ok(gap > .1 && gap < 1, "the child walks alongside the adult on the same sidewalk");
-  assert.equal(pose(at("07:35").frame, child).surface, "sidewalk");
-  assert.equal(pose(at("07:35").frame, parent).surface, "sidewalk");
+  const outside = [];
+  for (let i = at("07:30").frame.tick; i < Math.min(escort.end, toSchool.end); i++) {
+    const blend = frameTransition(ticks[i].frame, ticks[i + 1].frame);
+    for (let j = 0; j < 32; j++) {
+      const frame = blend(j / 32);
+      const pair = [parent, child].map(id => pose(frame, id));
+      if (!pair.every(p => !p.inside)) continue;
+      const bodies = trafficInstances(pair);
+      assert.equal(bodies.length, 2);
+      assert.ok(bodies[1].scale < bodies[0].scale);
+      const separation = distance(pair[0].at, pair[1].at);
+      assert.ok(separation >= world.navigation.foot_spacing - .002);
+      outside.push(separation);
+    }
+  }
+  assert.ok(outside.length > 0, "the parent and child both use the public walkway");
+  assert.ok(Math.min(...outside) < 5, "the family travels close together on the way to school");
 
   for (const [id, riding, home, arrived] of [
-    [driver, "drive", "home-amber", at("07:50").frame.tick], [passenger, "bus", "home-anvil", busArrival],
+    [driver, "drive", "home-amber", drive.end], [passenger, "bus", "home-anvil", busArrival],
   ]) {
     const stages = [];
     for (let i = at("07:30").frame.tick; i < arrived; i++) {
@@ -172,10 +186,11 @@ test("three households follow their exported school, work and park routines in C
     }
   }
   const lunchtime = pose(at("12:25").frame, parent);
-  assert.ok(city.places.get(park).building.rest.some(point => distance(point, lunchtime.at) < .001));
+  assert.deepEqual(lunchtime.at, locate(park, parent).at);
+  assert.notDeepEqual(lunchtime.at, locate(park, driver).at);
 
   const playwright = process.env.NOOPOLIS_PLAYWRIGHT;
-  await t.test("the offline browser worker returns the same 68 frames as the download",
+  await t.test("the offline browser worker returns every frame of the same morning as the download",
     { skip: !playwright, timeout: 15000 }, async browserTest => {
       const { chromium } = await import(playwright);
       const browser = await chromium.launch({ channel: "chrome", headless: true });

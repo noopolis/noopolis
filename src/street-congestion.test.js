@@ -19,9 +19,10 @@ test("Canal rush hour clears the junction and every driver's car reaches a separ
   const owners = input.privateVehicles.parked;
   assert.equal(owners.length, 10);
   assert.equal(project.people.length, 200);
+  const trips = new Map(owners.map(owner => [owner.id, input.privateVehicles.moves.find(m => m.id === owner.id && m.from === owner.place)]));
   const delayed = new Set(), moved = new Set();
   let previous;
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 48; i++) {
     const { frame } = session.step();
     const draw = previous && frameTransition(previous, frame);
     const slices = Math.max(1, ...frame.vehicles.map(car => (car.trail?.length || 1) - 1));
@@ -38,12 +39,13 @@ test("Canal rush hour clears the junction and every driver's car reaches a separ
       if (car.motion?.some((n, i, all) => i > 0 && n === all[i - 1])) delayed.add(car.id);
     }
     previous = frame;
+    if (owners.every(owner => frame.vehicles.find(car => car.id === owner.id)?.place === trips.get(owner.id).to)) break;
   }
   assert.equal(moved.size, owners.length);
   assert.ok(delayed.size > 0, "the real morning journeys compete for space");
   const parked = new Set();
   for (const owner of owners) {
-    const trip = input.privateVehicles.moves.find(m => m.id === owner.id && m.from === owner.place);
+    const trip = trips.get(owner.id);
     const car = previous.vehicles.find(c => c.id === owner.id);
     assert.equal(car.place, trip.to, car.id + " must clear the intersection and arrive at work");
     assert.deepEqual(car.at, routes[trip.route].clearance[car.driver].path.at(-1).slice(1));
@@ -86,10 +88,13 @@ test("the offline city shows a real queue, then ten parked cars", { skip: !proce
     await mkdir(artifacts, { recursive: true });
     await page.screenshot({ path: path.join(artifacts, "canal-morning-queue.png") });
   }
-  await page.waitForFunction(() => {
+  const workplaces = project.teams.filter(t => t.id.endsWith("-works")).map(t => t.name);
+  await page.waitForFunction(workplaces => {
     const pane = document.querySelector(".orbit-pane");
-    return Number(pane?.dataset.liveTick) > 5 && Number(pane?.dataset.liveCarsParked) === 10;
-  });
+    const parked = [...document.querySelectorAll(".live-fleet li[data-vehicle-state='parked'] > span")];
+    return Number(pane?.dataset.liveCarsParked) === 10 && parked.length === 10 &&
+      parked.every(row => workplaces.some(name => row.textContent.startsWith("Parked at " + name)));
+  }, workplaces);
   await page.getByRole("button", { name: "Pause live simulation" }).click();
   assert.equal(await pane.getAttribute("data-live-cars-waiting"), "0");
   assert.equal(await pane.getAttribute("data-live-cars-driving"), "0");
