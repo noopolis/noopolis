@@ -1,9 +1,11 @@
+import { openPlaceFinder } from "./place-finder-driver.js";
 import { chromium } from "playwright-core";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { canalMetropolis, canalWard } from "../src/canal-ward.js";
 import { emptyWorkspace, STORAGE } from "../src/model.js";
 import { configureWeather } from "../src/simulation.js";
+import { trafficInstanceFloats } from "../src/traffic-render.js";
 import { generatedCityWorld } from "../src/city-environment.js";
 
 // Measure the morning rush in the offline build or the local development server.
@@ -44,7 +46,7 @@ try {
   else await page.route("**/*", route => new URL(route.request().url()).origin === url.origin ? route.continue() : route.abort());
   const errors = [];
   page.on("pageerror", e => errors.push(e.stack || e.message));
-  await page.addInitScript(({ key, workspace }) => {
+  await page.addInitScript(({ key, workspace, floats }) => {
     localStorage.setItem(key, JSON.stringify(workspace));
     window.streetPaints = [];
     window.streetMotion = [];
@@ -69,9 +71,9 @@ try {
     };
     gl.bufferSubData = function(target, offset, data) {
       if (this.canvas.id === "orbit" && target === this.ARRAY_BUFFER && trafficBuffers.has(arrayBuffers.get(this))
-        && data instanceof Float32Array && data.length >= 10) {
+        && data instanceof Float32Array && data.length >= floats) {
         let changed = previous.length !== data.length;
-        for (let i = 0; !changed && i < data.length; i += 10) {
+        for (let i = 0; !changed && i < data.length; i += floats) {
           for (let j = 0; j < 7; j++) if (data[i + j] !== previous[i + j]) { changed = true; break; }
         }
         if (changed) window.streetMotion.push(performance.now());
@@ -80,7 +82,7 @@ try {
       }
       return update.apply(this, arguments);
     };
-  }, { key: STORAGE, workspace: { ...emptyWorkspace(), active: project.id, societies: [project] } });
+  }, { key: STORAGE, floats: trafficInstanceFloats, workspace: { ...emptyWorkspace(), active: project.id, societies: [project] } });
   const cdp = await page.context().newCDPSession(page);
   if (slowdown > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: slowdown });
   await cdp.send("Performance.enable");
@@ -171,6 +173,15 @@ try {
     await tool.click();
   }
   const districts = hoverDistricts && await sample("district");
+  const followName = process.env.NOOPOLIS_BENCH_FOLLOW;
+  let following;
+  if (followName) {
+    const pane = page.locator(".street-pane"), finder = await openPlaceFinder(pane);
+    await finder.getByRole("combobox").fill(followName);
+    await finder.getByRole("button", { name: "Follow " + followName, exact: true }).click();
+    await pane.locator(".street-follow[aria-pressed=true]").waitFor();
+    following = await sample();
+  }
   await page.getByRole("button", { name: "Pause live simulation" }).click();
   const paused = await sample(false, 800);
   const gpu = await page.locator("#orbit").evaluate(c => {
@@ -178,8 +189,8 @@ try {
     return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "software";
   });
   console.log(JSON.stringify({ source: url.protocol === "file:" ? "offline" : "dev", agents: project.people.length, weather, closedRoad, phase, viewport: [width, height], pixelRatio, slowdown, gpu, readyMsThroughTick3: ready, playback,
-    camera, zoom, ...(hover && { streetTool, hover }), ...(districts && { districts }), paused, finalTick: await dock.getAttribute("data-live-tick"), errors }, null, 2));
-  const smooth = [playback, camera, zoom, hover, districts].filter(Boolean).every(s => s.fps >= 58 && s.paintsPerSecond >= 58 && s.p95FrameMs <= 18.5)
+    camera, zoom, ...(hover && { streetTool, hover }), ...(districts && { districts }), ...(following && { followName, following }), paused, finalTick: await dock.getAttribute("data-live-tick"), errors }, null, 2));
+  const smooth = [playback, camera, zoom, hover, districts, following].filter(Boolean).every(s => s.fps >= 58 && s.paintsPerSecond >= 58 && s.p95FrameMs <= 18.5)
     && playback.movingFramesPerSecond >= 58;
   if (errors.length || !smooth || paused.paintsPerSecond || [hover, districts].some(s => s && s.highlighted < 2)) process.exitCode = 1;
 } finally {

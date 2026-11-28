@@ -14,7 +14,6 @@ import { publicMode } from "./street-transit-world.js";
 // Each world engine keeps its own camera and scene. These adapters say where its places are,
 // which seated figures a live agent replaces, and where the weather has to stay outside.
 const atSeat = (pose) => pose.seated && !pose.moving;
-const avatarSize = camera => camera.scale * .55;
 
 function curbQueue(agents) {
   const sizes = new Map(), positions = new Map();
@@ -31,13 +30,13 @@ function curbQueue(agents) {
 export function streetLive(canvas, city, project, resolve) {
   const layer = liveLayer(canvas, project), lookup = streetLocator(city, project, resolve);
   const router = city.streetRouter || createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
-  const locations = new Map(), stationary = new Map(), byId = new Map(), seats = new WeakMap();
+  const locations = new Map(), stationary = new Map(), byId = new Map(), vehiclePoses = new Map(), seats = new WeakMap();
   const scale = city.residentScale ?? 1;
   const architecture = sceneArchitecture(project);
   const streetLamps = streetLampPools(city);
   let weather;
   const fleet = streetFleet(router, locate, scale);
-  let poses = [], outside = [], traffic = [], missing = "", paths = null;
+  let poses = [], outside = [], traffic = [], missing = "", paths = null, bedtime = false;
   function locate(key, id) {
     let byPlace = locations.get(id);
     if (!byPlace) locations.set(id, byPlace = new Map());
@@ -55,16 +54,22 @@ export function streetLive(canvas, city, project, resolve) {
         vehicles.set(body.id,body);
       }
       const agents = layer.frame?.agents || [], queue = curbQueue(agents);
+      const minute = layer.motion?.minute;
+      bedtime = minute !== undefined && (minute >= 22 * 60 || minute < 6 * 60);
       poses = agents.map(agent => {
         const previous = stationary.get(agent.id);
-        if (!agent.moving && !agent.offstage && previous?.place === agent.place && previous) return previous.pose;
+        if (!agent.moving && !agent.offstage && previous?.place === agent.place && previous?.bedtime === bedtime && previous) return previous.pose;
         const legacy = cars.get(agent.vehicleId);
         const aboard = vehicles.get(agent.vehicleId);
         const rider = aboard ? { ...agent, vehicleAt: aboard.at, vehicleMode: aboard.mode } : queue.has(agent.id) ? { ...agent, queueIndex: queue.get(agent.id) }
           : legacy?.origin ? { ...agent, fromParking: legacy.fromParking, toParking: legacy.toParking } : agent;
         const physical = agent.service && city.transit?.physicalStops.get(agent.service);
-        const pose = streetPose(rider, locate, router, people.get(agent.id), scale, physical);
-        if (!agent.moving && !agent.offstage) stationary.set(agent.id, { place: agent.place, pose });
+        let pose = streetPose(rider, locate, router, people.get(agent.id), scale, physical);
+        if (!agent.moving && !agent.offstage) {
+          const bed = bedtime && pose.household && lookup.bed(pose.household, agent.id);
+          if (bed) pose = { ...pose, ...bed, seated: false, posture: "sleeping" };
+          stationary.set(agent.id, { place: agent.place, bedtime, pose });
+        }
         return pose;
       });
       byId.clear();
@@ -80,12 +85,24 @@ export function streetLive(canvas, city, project, resolve) {
       });
       const ambient = !nativeRail && city.transit?.odometer !== false ? streetServices(router,layer.frame?.trafficDistance,scale) : [];
       traffic = visible.concat(fleet.poses(cars,byId),serviceBodies,ambient);
+      vehiclePoses.clear();
+      for (const item of traffic) if (item.vehicleId && (item.driver || item.service)) vehiclePoses.set(item.vehicleId, item);
       const gap = poses.find(p => p.unrouted);
       missing = gap ? "No mapped " + gap.mode + " route from " + gap.from + " to " + gap.to : "";
     },
-    agentPose: id => byId.get(id),
+    agentPose(id) {
+      const p = byId.get(id), driving = p?.vehicleId && !p.parkingPlace && (p.mode === "drive" || p.mode === "cart");
+      return driving ? vehiclePoses.get(p.vehicleId) || p : p;
+    },
+    get vehicles() { return vehiclePoses; },
+    trackingPose(entry) {
+      if (entry.type === "vehicle") return vehiclePoses.get(entry.vehicleId);
+      return layer.frame ? this.agentPose(entry.id) : locate(undefined, entry.id);
+    },
     get warning() { return missing; },
+    get bedtime() { return bedtime; },
     get lighting() { return layer.lighting; },
+    get motion() { return layer.motion; },
     atmosphere(camera) {
       const frame = layer.frame;
       if (!frame) return null;
@@ -136,7 +153,8 @@ export function streetLive(canvas, city, project, resolve) {
 }
 
 export function buildingLive(canvas, b, project) {
-  const layer = liveLayer(canvas, project);
+  const layer = liveLayer(canvas, project), architecture = sceneArchitecture(project);
+  const children = new Set(project.people.filter(p => p.householdRole === "child").map(p => p.id));
   let shifts = new Map(),
     scene, weather, weatherLayout,
     poses = [];
@@ -144,6 +162,7 @@ export function buildingLive(canvas, b, project) {
   return {
     set: layer.set,
     get lighting() { return layer.lighting; },
+    get motion() { return layer.motion; },
     atmosphere(camera) {
       if (!layer.frame?.weather || !scene) return null;
       const layout = scene.layout || "building";
@@ -166,15 +185,17 @@ export function buildingLive(canvas, b, project) {
       poses = layer.poses(locate);
       return new Set(poses.filter((pose) => !atSeat(pose)).map((pose) => pose.id));
     },
-    paint(camera, position) {
-      if (!layer.frame) return;
-      const sprites = [];
+    traffic(position) {
+      if (!layer.frame) return [];
+      const walkers = [];
       for (const pose of poses) {
         if (pose.offstage || atSeat(pose)) continue;
         const alpha = !pose.inside || b.summit ? 1 : 1 - Math.min(1, Math.abs(position - pose.inside.floor) * 1.6);
-        sprites.push({ pose, at: pose.at, alpha });
+        if (alpha > .02) walkers.push({ ...pose, mode: "walk", child: children.has(pose.id), alpha });
       }
-      layer.paint({ w: camera.w, h: camera.h, project: camera.project, size: avatarSize(camera) }, sprites);
+      const traffic = trafficInstances(walkers, architecture);
+      layer.paint({ worldAgents: traffic.length }, []);
+      return traffic;
     },
     dispose: layer.dispose,
   };

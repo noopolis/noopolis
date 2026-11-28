@@ -115,6 +115,7 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
       busy.current = false;
       if (data.type === "error") { setError(data.message); setRunning(false); return; }
       roads.current.preview = null;
+      if (!data.frame.daylight && Number.isFinite(data.localMinute)) data.frame = { ...data.frame, localMinute: data.localMinute };
       previousFrame.current = frameRef.current;
       frameRef.current = data.frame;
       const lines = eventLines(data, projectRef.current, prepared.input);
@@ -133,7 +134,8 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
     if (state.frame !== output.frame) {
       state.frame = output.frame;
       state.fraction = 0;
-      state.blend = !matchMedia("(prefers-reduced-motion: reduce)").matches && frameTransition(previousFrame.current, output.frame);
+      state.blend = !matchMedia("(prefers-reduced-motion: reduce)").matches && frameTransition(previousFrame.current, output.frame,
+        !!target.closest(".map-panel")?.querySelector("[data-idle-actors]"));
     } else if (!running && state.shown) {
       show(state.shown);
       return;

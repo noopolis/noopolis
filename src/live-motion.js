@@ -57,7 +57,7 @@ function journey(old, next, tick) {
   return null;
 }
 
-export function frameTransition(before, after) {
+export function frameTransition(before, after, idle = false) {
   if (!before || before.loop !== after.loop || before.tick + 1 !== after.tick) return null;
   const previous = new Map(before.agents.map(agent => [agent.id, agent]));
   const tracks = after.agents.map(agent => journey(previous.get(agent.id), agent, after.tick));
@@ -65,7 +65,10 @@ export function frameTransition(before, after) {
   const vehicleTracks = after.vehicles?.map(car => journey(cars.get(car.id), car, after.tick));
   const traffic = Number.isFinite(before.trafficDistance) && Number.isFinite(after.trafficDistance) && before.trafficDistance !== after.trafficDistance;
   if (!after.weather && !after.daylight && !traffic && !tracks.some(Boolean) && !vehicleTracks?.some(Boolean) &&
-      !after.vehicles?.some(car => car.trail?.length > 1)) return null;
+      !after.vehicles?.some(car => car.trail?.length > 1)) {
+    if (!idle) return null;
+    return fraction => fraction >= 1 ? after : { ...before, renderTick: before.tick + Math.max(0, fraction) };
+  }
 
   const along = (track, amount, next) => {
     if (track.hold) return track.hold;

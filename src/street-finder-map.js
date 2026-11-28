@@ -58,12 +58,12 @@ function zoomControls(parent, zoom, fit, signal) {
   parent.append(bar);
 }
 
-export function createFinderMap(host, city, entries, {onPick, onPreview, getAgentPosition} = {}) {
+export function createFinderMap(host, city, entries, {onPick, onPreview, getAgentPosition, getVehiclePosition} = {}) {
   const frame=document.createElement("div"); frame.className="finder-atlas"; host.append(frame);
   const root=svg("svg",{class:"atlas-drawing",role:"img","aria-label":"Overhead map",tabindex:0},frame);
   const ground=svg("g",{},root);
   const shapes=baseMap(ground,city,finderGeometry(city));
-  const symbols=finderSymbols(svg("g",{class:"atlas-symbols"},root),getAgentPosition);
+  const symbols=finderSymbols(svg("g",{class:"atlas-symbols"},root),getAgentPosition,getVehiclePosition);
   const north=svg("g",{class:"atlas-north","aria-hidden":true,transform:"translate(16,11)"},root);
   svg("text",{x:4,y:9,"text-anchor":"middle"},north).textContent="N";
   svg("path",{d:"M4 13 8 25 4 22 0 25Z"},north);

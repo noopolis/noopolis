@@ -22,6 +22,7 @@ import { summitWorld } from "./summit-worlds.js";
 const designs = {
   city: () => canalWard(3),
   "small-canal": () => canalMetropolis(1),
+  "tracking-canal": () => canalMetropolis(3),
   "canal-city": () => canalMetropolis(),
   metropolis: () => {
     const design = canalWard(2);
@@ -259,16 +260,22 @@ test("buildings, summits and the graph draw live agents without a second viewer"
     const agents = [{ id: first.id, place: "somewhere-outside" }, { id: second.id, from: second.teamIds[0], to: elsewhere, progress: 0.5, bend: 0.25 }];
     await frame(page, { tick: 5, loop: 2, agents, weather: storm });
     const live = await read(page);
-    assert.equal(live.layer, true, kind);
+    assert.equal(live.layer, kind === "hierarchy", kind);
     assert.equal(await page.locator("canvas#orbit").count(), 1, kind);
-    assert.equal(await page.locator(".live-world-layer").count(), 1, kind);
+    assert.equal(await page.locator(".live-world-layer").count(), Number(kind === "hierarchy"), kind);
     assert.ok(live.agents >= 1, kind + " draws a live avatar");
     assert.ok(live.share < .1, kind + " only paints the travelling avatars on its sprite canvas");
     const wet = await mesh(page);
-    const overlay = await page.locator(".live-world-layer").evaluate(c => c.toDataURL());
+    const sprites = page.locator(".live-world-layer");
+    const overlay = live.layer && await sprites.evaluate(c => c.toDataURL());
     await keep(page, kind + "-storm");
     await frame(page, { tick: 5, loop: 2, agents, weather: fair });
-    assert.equal(await page.locator(".live-world-layer").evaluate(c => c.toDataURL()), overlay);
+    if (live.layer) assert.equal(await sprites.evaluate(c => c.toDataURL()), overlay);
+    else {
+      const withActors = await mesh(page);
+      await frame(page, { tick: 5, loop: 2, agents: [], weather: fair });
+      assert.notEqual(await mesh(page), withActors, kind + " draws the agents in its 3D scene");
+    }
     if (kind !== "hierarchy") assert.notEqual(await mesh(page), wet, kind + " renders weather on the world canvas");
     await keep(page, kind + "-fair");
     await frame(page, null);
@@ -312,4 +319,77 @@ test("a rainy city keeps its weather during orbit, resize, pause and return to t
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.evaluate(() => window.world.graph.resize());
   assert.equal(await mesh(page), lights);
+});
+
+test("the camera follows a real commute from indoors onto a bus, and can follow the bus or car separately", options, async t => {
+  const [{ openPlaceFinder }, { canalMetropolis }, { projectFiles }, { engineModule }] = await Promise.all([
+    import("../scripts/place-finder-driver.js"), import("./canal-ward.js"), import("./spawnfile.js"), import("./live-engine.js"),
+  ]);
+  const { createSession, sessionInput } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
+  const design = canalMetropolis(3), session = createSession(sessionInput(projectFiles(design)));
+  const day = Array.from({ length: 18 }, () => session.step().frame);
+  const trip = day.find(f => f.agents.some(a => a.stage === "riding" && a.mode === "bus"));
+  const rider = trip.agents.find(a => a.stage === "riding" && a.mode === "bus");
+  const person = design.people.find(p => p.id === rider.id);
+  const car = day[0].vehicles.find(v => v.driver);
+  const bus = trip.vehicles.find(v => v.id === rider.vehicleId);
+  const page = await open(t);
+  await page.evaluate(() => window.mountWorld("tracking-canal"));
+  const pane = page.locator(".street-pane"), space = pane.locator(".orbit-space");
+  const position = () => page.evaluate(() => window.world.ui.cityAnchor);
+  const ground = at => [at[0], at[2]];
+  async function find(name, direct) {
+    const dialog = await openPlaceFinder(pane);
+    await dialog.getByRole("combobox").fill(name);
+    if (direct) await dialog.getByRole("button", { name: "Follow " + name, exact: true }).click();
+    else {
+      await dialog.getByRole("option", { name, exact: true }).click();
+      await pane.getByRole("button", { name: "Follow " + name, exact: true }).click();
+    }
+  }
+  await frame(page, day[0]);
+  await find(person.name, false);
+  assert.equal(await pane.getAttribute("data-following"), person.id);
+  assert.ok(await pane.getAttribute("data-cutaway"), "the camera opens the rider's home floor");
+  assert.equal(await pane.locator(".city-resident .avatar, .city-resident canvas").count(), 0);
+  const awake = await position();
+  const night = { ...day[0], daylight: { minute: 1380, phase: "night", light: .16 } };
+  await frame(page, night);
+  const sleeping = await position();
+  assert.notDeepEqual(ground(sleeping), ground(awake), "the resident has moved to their mattress");
+  assert.ok(await pane.getByRole("button", { name: "Inspect " + person.name, exact: true }).isVisible());
+  await keep(page, "follow-agent-in-bed");
+  const neighbor = { ...night, agents: night.agents.map(a => a.id === person.id ? { ...a, place: "home-alder" } : a) };
+  await frame(page, neighbor);
+  assert.notDeepEqual(ground(await position()), ground(sleeping), "a neighbor in the same building has a separate home");
+  await frame(page, day[0]);
+  assert.deepEqual(await position(), awake, "returning the clock to morning restores the original home location");
+  await frame(page, trip);
+  assert.deepEqual(ground(await position()), ground(bus.at));
+  assert.equal(await pane.getAttribute("data-cutaway"), "");
+  await keep(page, "follow-bus-passenger");
+  const arrived = day.find(f => f.tick > trip.tick && f.agents.some(a => a.id === person.id && a.place));
+  await frame(page, arrived);
+  assert.ok(await pane.getAttribute("data-cutaway"), "the same agent is now inside the destination");
+  await keep(page, "follow-agent-inside");
+  await find("Bus 1", true);
+  assert.equal(await pane.getAttribute("data-following"), bus.id);
+  for (const f of [trip, day[0], arrived]) {
+    await frame(page, f);
+    assert.deepEqual(ground(await position()), ground(f.vehicles.find(v => v.id === bus.id).at));
+  }
+  await pane.getByRole("button", { name: "Stop following Bus 1", exact: true }).click();
+  const frozen = await position();
+  await frame(page, trip);
+  assert.deepEqual(await position(), frozen);
+  await find(design.people.find(p => p.id === car.driver).name + "’s car", false);
+  const driving = day.find(f => f.vehicles.some(v => v.id === car.id && !v.place));
+  await frame(page, driving);
+  assert.deepEqual(ground(await position()), ground(driving.vehicles.find(v => v.id === car.id).at));
+  await frame(page, { ...driving, vehicles: [] });
+  assert.match(await pane.locator(".street-follow").innerText(), /Waiting for/);
+  await frame(page, day[0]);
+  assert.deepEqual(ground(await position()), ground(car.at));
+  await space.focus(); await page.keyboard.press("ArrowRight");
+  assert.equal(await pane.getAttribute("data-following"), null, "manual panning releases the camera");
 });

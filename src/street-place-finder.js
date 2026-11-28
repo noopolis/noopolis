@@ -4,7 +4,7 @@ import { esc, iconPaths } from "./visuals.js";
 
 const filters = [
   ["all", "All"], ["transit", "Transit"], ["neighborhood", "Neighborhoods"],
-  ["building", "Buildings"], ["agent", "Agents"], ["park", "Parks"], ["region", "Regions"],
+  ["building", "Buildings"], ["agent", "Agents"], ["vehicle", "Vehicles"], ["park", "Parks"], ["region", "Regions"],
 ];
 let serial = 0;
 
@@ -14,7 +14,8 @@ function glyph(name) {
 }
 
 function resultIcon(entry) {
-  if (entry.type === "transit") return entry.mode === "bus" ? "bus" : "train";
+  if (entry.type === "transit" || entry.type === "vehicle")
+    return entry.mode === "bus" ? "bus" : ["train", "tram"].includes(entry.mode) ? "train" : "car";
   if (entry.type === "building") return entry.kind === "house" ? "home" : "org";
   return { neighborhood: "layers", agent: "agent", park: "park", region: "globe" }[entry.type] || "compass";
 }
@@ -58,7 +59,7 @@ function fitDialog(dialog, pane) {
   dialog.style.top = Math.round(area.top + (area.height - h) / 2) + "px";
 }
 
-export function createStreetPlaceFinder({ pane, button, city, project, onOpen, onChoose, getAgentPosition }) {
+export function createStreetPlaceFinder({ pane, button, city, project, onOpen, onChoose, onFollow, getAgentPosition, getVehicles }) {
   const prefix = "street-finder-" + ++serial, dialog = document.createElement("dialog");
   const abort = new AbortController(), { signal } = abort;
   dialog.id = prefix;
@@ -70,36 +71,52 @@ export function createStreetPlaceFinder({ pane, button, city, project, onOpen, o
   dialog.innerHTML = '<header class="place-finder-header"><div class="place-finder-heading"><h2 id="' + prefix +
     '-title">Find a place</h2><small>' + esc(project.name) + '</small></div>' +
     '<div class="place-finder-search">' + glyph("search") + '<input type="search" role="combobox" ' +
-    'aria-label="Search places and agents" placeholder="Search places and agents" aria-autocomplete="list" ' +
+    'aria-label="Search places, agents and vehicles" placeholder="Search places, agents and vehicles" aria-autocomplete="list" ' +
     'autocomplete="off" spellcheck="false" aria-expanded="true" aria-controls="' + prefix + '-results">' +
     '<button type="button" aria-label="Clear search" hidden>' + glyph("x") + '</button></div>' +
     '<button type="button" class="place-finder-close" aria-label="Close finder">' + glyph("x") + '</button></header>' +
     '<div class="place-finder-filters" role="group" aria-label="Place types"></div>' +
     '<div class="place-finder-body"><div class="place-finder-map"></div><section class="place-finder-directory">' +
-    '<p class="place-finder-count" role="status"></p><div class="place-finder-list" id="' + prefix +
+    '<div class="place-finder-result-bar"><p class="place-finder-count" role="status"></p>' +
+    '<button type="button" class="place-finder-follow" hidden>' + glyph("target") + 'Follow</button></div><div class="place-finder-list" id="' + prefix +
     '-results" role="listbox" aria-label="Search results" tabindex="0"></div>' +
     '<div class="place-finder-empty" hidden><p></p><button type="button">Clear filters</button></div></section></div>';
 
   const find = selector => dialog.querySelector(selector);
   const input = find("input"), clearSearch = find(".place-finder-search button"), list = find("[role=listbox]");
   const filterBar = find(".place-finder-filters"), count = find("[role=status]"), empty = find(".place-finder-empty");
+  const follow = find(".place-finder-follow");
   const rows = new Map(), heading = find("h2");
   heading.tabIndex = -1;
   let entries, byId, matches = [], matched = new Set(), type = "all", active = null, keyboard = null;
-  let map, sizing;
+  let map, sizing, vehicleIds = new Set();
 
   function makeIndex() {
-    if (entries) return;
-    ({ entries, byId } = createPlaceIndex(city, project));
+    const fleet = getVehicles?.();
+    if (entries && (fleet?.size || 0) === vehicleIds.size &&
+        (!fleet || Array.from(fleet.keys()).every(id => vehicleIds.has(id)))) return false;
+    const index = createPlaceIndex(city, project, fleet);
+    // The map keeps this array while it is open. A new observation can add or remove a vehicle.
+    if (entries) entries.splice(0, entries.length, ...index.entries);
+    else entries = index.entries;
+    byId = index.byId;
+    vehicleIds = new Set(fleet?.keys());
+    rows.clear();
+    active = null;
     for (const [i, entry] of entries.entries()) {
       rows.set(entry.id, resultRow(entry, prefix + "-result-" + i));
     }
     const available = new Set(entries.map(entry => entry.type));
-    filterBar.innerHTML = filters.filter(([id]) => !["park", "region"].includes(id) || available.has(id))
+    filterBar.innerHTML = filters.filter(([id]) => !["park", "region", "vehicle"].includes(id) || available.has(id))
       .map(([id, label]) => '<button type="button" data-filter="' + id + '" aria-pressed="false">' + label + '</button>').join("");
+    return true;
   }
 
-  function drawMap() { map?.update({ matches, activeId: active, query: input.value.trim(), type }); }
+  function drawMap() {
+    const entry = byId?.get(active);
+    follow.hidden = !onFollow || !entry || (entry.type !== "vehicle" && entry.type !== "agent");
+    if (!follow.hidden) follow.setAttribute("aria-label", "Follow " + entry.name);
+    map?.update({ matches, activeId: active, query: input.value.trim(), type }); }
 
   function mark(id, reveal = false) {
     const next = matched.has(id) ? id : null;
@@ -184,7 +201,7 @@ export function createStreetPlaceFinder({ pane, button, city, project, onOpen, o
     button.setAttribute("aria-expanded", "true");
     (focusSearch ? input : heading).focus({ preventScroll: true });
     map = createFinderMap(find(".place-finder-map"), city, entries, {
-      onPick: choose, onPreview: id => mark(id ?? keyboard, id != null), getAgentPosition,
+      onPick: choose, onPreview: id => mark(id ?? keyboard, id != null), getAgentPosition, getVehiclePosition: id => getVehicles?.().get(id),
     });
     results();
     sizing = new ResizeObserver(resize);
@@ -229,19 +246,28 @@ export function createStreetPlaceFinder({ pane, button, city, project, onOpen, o
   input.addEventListener("keydown", navigate, { signal });
   list.addEventListener("keydown", navigate, { signal });
   clearSearch.addEventListener("click", () => { input.value = ""; results(); input.focus(); }, { signal });
+  follow.addEventListener("click", () => {
+    const entry = byId.get(active);
+    if (entry) { close(); onFollow(entry); }
+  }, { signal });
   filterBar.addEventListener("click", event => {
     const pill = event.target.closest("[data-filter]");
     if (pill) { type = pill.dataset.filter; results(); }
   }, { signal });
   const resultId = event => event.target.closest("[data-place-id]")?.dataset.placeId;
   list.addEventListener("pointermove", event => { if (event.pointerType !== "touch") mark(resultId(event) ?? keyboard); }, { signal });
-  list.addEventListener("pointerleave", () => mark(keyboard), { signal });
   list.addEventListener("click", event => choose(resultId(event)), { signal });
   empty.querySelector("button").addEventListener("click", () => { type = "all"; input.value = ""; results(); input.focus(); }, { signal });
 
   return {
     open, close,
-    refresh() { map?.refresh(); },
+    refresh() {
+      if (!map) return;
+      if (makeIndex()) {
+        if (type === "vehicle" && !vehicleIds.size) type = "all";
+        results();
+      } else map.refresh();
+    },
     dispose() { close(false); abort.abort(); dialog.remove(); },
   };
 }

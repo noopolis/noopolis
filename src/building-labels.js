@@ -1,6 +1,4 @@
 import { placeLabel } from "./scene-labels.js";
-import { avatar } from "./elements.js";
-import { drawRobotAvatars } from "./robot-avatars.js";
 import { esc } from "./visuals.js";
 
 export function buildingLabels(layer, s, u, b, scene, focus) {
@@ -56,10 +54,9 @@ export function buildingLabels(layer, s, u, b, scene, focus) {
       room: seat.room,
       title: "Inspect " + p.name,
       station: seat.station,
-      text: avatar(s, p) + "<b>" + esc(p.name) + "</b>",
+      text: "<b>" + esc(p.name) + "</b>",
       style: "city-resident" + (u.selected === p.id ? " chosen" : ""),
       person: true,
-      bodyScale: p.householdRole === "child" || seat.child ? .77 : 1,
     });
   }
   layer.innerHTML = nodes
@@ -81,7 +78,6 @@ export function buildingLabels(layer, s, u, b, scene, focus) {
     )
     .join("");
   nodes.forEach((n, i) => (n.el = layer.children[i]));
-  drawRobotAvatars(layer);
   return (cam, away) => {
     const accepted = [];
     const smallRooms = scene.decks?.length && cam.w < 600 && cam.scale * b.rw < 100;
@@ -138,7 +134,6 @@ export function buildingLabels(layer, s, u, b, scene, focus) {
         person: n.person,
         room: !n.person && !!n.id,
         anchor: n.person ? 0.94 : 0.52,
-        faceSize: cam.scale * .49 * (n.bodyScale || 1),
       });
     }
     return accepted;

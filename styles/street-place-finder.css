@@ -72,7 +72,11 @@
   display: grid; grid-template-rows: auto minmax(0,1fr); align-content: start;
   min-width: 0; min-height: 0; border-left: 1px solid var(--finder-line); background: #242f2c;
 }
-.place-finder-count { padding: 10px 15px 9px; border-bottom: 1px solid var(--finder-line); color: var(--finder-muted); font-size: var(--text-label, .875rem); }
+.place-finder-result-bar { display:flex; align-items:center; justify-content:space-between; min-height:39px; padding:0 9px 0 15px; border-bottom:1px solid var(--finder-line); }
+.place-finder-follow { display:inline-flex; align-items:center; gap:5px; min-height:30px; padding:2px 8px; color:#d8edbb; background:#34453b; border-radius:5px; font:inherit; }
+.place-finder-follow svg { width:16px; height:16px; }
+.place-finder-follow[hidden] { display:none; }
+.place-finder-count { padding: 6px 0; color: var(--finder-muted); font-size: var(--text-label, .875rem); }
 .place-finder-list { position: relative; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #657467 transparent; }
 .place-finder-result {
   --result-color: #d9c8ac;
@@ -83,7 +87,7 @@
 .place-finder-result[data-type=neighborhood], .place-finder-result[data-type=park] { --result-color: #b2d19a; }
 .place-finder-result[data-type=region] { --result-color: #9ed8bd; }
 .place-finder-result[data-type=agent] { --result-color: #c7b6dd; }
-.place-finder-result[data-type=transit] { --result-color: #efc27e; }
+.place-finder-result:is([data-type=transit],[data-type=vehicle]) { --result-color: #efc27e; }
 .place-finder-result:is([data-mode=train],[data-mode=tram]) { --result-color: #a8d2e4; }
 .place-finder-result[aria-selected=true] { background: #34463b; box-shadow: inset 3px 0 var(--result-color); }
 .finder-result-icon {

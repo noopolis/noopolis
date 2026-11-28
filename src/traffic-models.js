@@ -1,4 +1,6 @@
-import { cityMesh, illuminated } from "./city-mesh.js";
+import { cityMesh, illuminated, materialRgb } from "./city-mesh.js";
+import { robotSeatHeight, simpleSleepingRobot } from "./robot-body.js";
+import { finishTintedMesh, instanceEnamel } from "./robot-body-geometry.js";
 import { robotEnamel, robotHardware } from "./robot-design.js";
 
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
@@ -7,15 +9,8 @@ const carColors = ["#e5805e", "#79a899", "#d2a45b", "#80a6b4", "#bc7c80", "#7298
 const names = { walk: "walk", drive: "drive", car: "drive", bicycle: "cycle", cycle: "cycle",
   bus: "bus", rail: "rail", train: "train", tram: "tram", horse: "horse", mount: "horse", cart: "cart", boat: "boat" };
 const templates = new Map();
-const tintMaterial = "#ff00ff", inks = new Map();
-
-function unitRgb(hex) {
-  if (!inks.has(hex)) {
-    const bits = parseInt(hex.slice(1), 16);
-    inks.set(hex, [bits >> 16, (bits >> 8) & 255, bits & 255].map(n => n / 255));
-  }
-  return inks.get(hex);
-}
+// Local saddle/support coordinates. Their height is the support surface, in model metres.
+const saddles = { cycle: [-.13, .658], cart: [-.36, .62], horse: [-.10, .99] };
 
 function wheel(m, x, y, z, radius, depth, open = false, wood = false) {
   const ring = (r, side) => Array.from({ length: 8 }, (_, i) => {
@@ -149,7 +144,7 @@ function cycle(m, style) {
   profile(m, [[.40, .80], [.58, .29], [.53, .26], [.34, .79]], .066, "#516862");
   m.box(.37, .755, 0, .09, .055, .37, chrome);
   m.box(-.15, .605, 0, .28, .053, .18, "#594d40");
-  robot(m, style, -.1, .48, true);
+  if (!style.bare) robot(m, style, -.1, .48, true);
 }
 
 function horse(m, x) {
@@ -171,7 +166,7 @@ function cart(m, style) {
   }
   m.box(-.68, .49, 0, 1.37, .13, .85, "#a58157");
   for (const side of [-1, 1]) m.box(-.76, .62, side * .39, 1.22, .32, .085, "#bea078");
-  if (!style.parked) robot(m, style, -.36, .60, true);
+  if (!style.parked && !style.bare) robot(m, style, -.36, .60, true);
 }
 
 function boat(m, { roman }) {
@@ -192,29 +187,20 @@ function boat(m, { roman }) {
 }
 
 const build = { drive: car, bus, rail: railcar, train: railcar, tram: railcar, cycle, walk: robot, cart, boat,
-  horse(m, style) { horse(m, 0); robot(m, style, -.10, .93, true); } };
+  horse(m, style) { horse(m, 0); if (!style.bare) robot(m, style, -.10, .93, true); } };
 
-function template(mode, hardware, architecture, parked) {
+function template(mode, hardware, architecture, parked, bare = false) {
   const hasRider = mode === "walk" || mode === "cycle" || mode === "horse" || mode === "cart";
   const roman = architecture === "roman";
-  const key = hasRider
+  const key = bare ? mode + "/carrier" : hasRider
     ? [mode, hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0,
       mode === "cart" && !!parked].join("/")
     : mode === "boat" ? mode + roman : mode;
   if (!templates.has(key)) {
     const mesh = cityMesh();
-    build[mode](mesh, { mode, hardware, enamel: tintMaterial, body: tintMaterial, roman, parked });
-    // City materials already include face shading. Store the enamel's shading in
-    // the local mesh so every finish can share one draw call and one vertex buffer.
-    for (const face of mesh.faces) {
-      const [r, g, b] = face.paint.rgb;
-      if (r === b && g === 0) face.tint = r;
-    }
-    for (let i = 0; i < mesh.vertices.length; i += 6) {
-      if (mesh.vertices[i + 3] === mesh.vertices[i + 5] && mesh.vertices[i + 4] === 0)
-        mesh.vertices[i + 3] *= -1;
-    }
-    mesh.radius = .22 + mesh.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0);
+    build[mode](mesh, { mode, hardware, enamel: instanceEnamel, body: instanceEnamel, roman, parked, bare });
+    const radius = .22 + mesh.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0);
+    finishTintedMesh(mesh, radius);
     templates.set(key, mesh);
   }
   return templates.get(key);
@@ -237,8 +223,18 @@ export function trafficInstances(poses, architecture = "modern") {
     }
     const id = ride || pose.id, hardware = robotHardware(String(pose.driver || pose.id));
     const scale = (Number.isFinite(pose.scale) && pose.scale > 0 ? pose.scale : 1) *
-      (pose.child && (mode === "walk" || mode === "cycle") ? .77 : 1);
+      (pose.child && pose.posture !== "sleeping" && (mode === "walk" || mode === "cycle") ? .77 : 1);
+    const style = pose.architecture || architecture;
+    let body;
+    if (mode === "walk") body = { hardware, posture: pose.posture === "sleeping" ? "sleeping" : "standing",
+      idle: (!pose.moving && !pose.stride) || pose.stage === "waiting" };
+    else if (saddles[mode] && !pose.parked) {
+      const [x, surface] = saddles[mode];
+      const at = [pose.at[0] + x * scale * turn[0], pose.at[1] + (surface - robotSeatHeight) * scale, pose.at[2] + x * scale * turn[1]];
+      body = { hardware, posture: "riding", at, carrierMesh: template(mode, hardware, style, false, true) };
+    }
     instances.push({ id, mode, at: pose.at, heading, scale, turn,
+      ...(body && { body }), ...(pose.alpha !== undefined && { alpha: pose.alpha }),
       ...(pose.navigation && { navigation: pose.navigation }),
       ...(pose.service && { service: pose.service, vehicleId: pose.vehicleId, passengers: pose.passengers || [],
         stop: pose.stop, nextStop: pose.nextStop, lap: pose.lap, waiting: pose.waiting,
@@ -246,8 +242,8 @@ export function trafficInstances(poses, architecture = "modern") {
       ...(pose.driver && { driver: pose.driver, vehicleId: pose.vehicleId, parked: pose.parked,
         parkingPlace: pose.parkingPlace, waiting: pose.waiting, from: pose.from, to: pose.to }),
       step: mode === "walk" && Number.isFinite(pose.stride) ? Math.sin(pose.stride * 7 / scale) : 0,
-      ink: unitRgb(mode === "drive" ? carColors[hardware.finish] : robotEnamel(hardware)),
-      mesh: template(mode, hardware, pose.architecture || architecture, pose.parked) });
+      ink: materialRgb(mode === "drive" ? carColors[hardware.finish] : robotEnamel(hardware)),
+      mesh: body?.posture === "sleeping" ? simpleSleepingRobot(hardware) : template(mode, hardware, style, pose.parked) });
   }
   return instances;
 }

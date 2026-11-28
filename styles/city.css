@@ -110,16 +110,12 @@
 .city-room { pointer-events: none; background: #efe2c7de; color: #685d48; font-size: var(--text-label); box-shadow: none; padding: 2px 5px; }
 button.city-room:hover, button.city-room:focus-visible { outline: 2px solid #354e46; }
 .city-resident {
-  --face-size: 28px; display: grid; justify-items: center; gap: 0; padding: 0;
-  border: 0; background: none; color: #eff2df;
+  display:inline-flex; align-items:center; padding:2px 5px; border:1px solid transparent;
+  border-radius:4px; background:#293e38ed; color:#f1f4e7; font:600 var(--text-label) var(--sans,sans-serif);
 }
-.city-resident .avatar { display: block; width: var(--face-size); height: var(--face-size); background: #526662; border: 1px solid #cbd6bc; border-radius: 30%; box-shadow: 0 2px 4px #29383260; }
-.city-resident .portrait { display: block; width: 100%; height: 100%; border-radius: inherit; }
-.city-resident::before { content: ""; position: absolute; left: 50%; top: 0; width: max(24px,var(--face-size)); height: max(24px,var(--face-size)); transform: translateX(-50%); }
-.city-resident b { padding: 2px 4px; border-radius: 3px; font-size: var(--text-label); font-weight: 600; background: #304540ea; }
-.city-resident.compact b { position: absolute; top: 100%; pointer-events: none; }
-.city-resident.compact:not(:focus):not(:hover) b { visibility: hidden; }
-.city-resident.chosen .avatar { outline: 2px solid #d9efa4; outline-offset: 1px; }
+.city-resident b { overflow:hidden; text-overflow:ellipsis; font-weight:inherit; }
+.city-resident::before { content:""; position:absolute; inset:50% 0 auto; height:24px; transform:translateY(-50%); }
+.city-resident:is(.chosen,:hover,:focus-visible) { color:#e8f6c8; border-color:#c5dea1; }
 .city-tip {
   position: absolute; z-index: 4; pointer-events: none; max-width: min(360px, calc(100% - 8px));
   background: #1d302df5; border: 1px solid #a2b59e; border-radius: 5px; padding: 5px 8px;
@@ -207,3 +203,7 @@ button.city-room:hover, button.city-room:focus-visible { outline: 2px solid #354
   .editor-deck[data-view="split"] .street-tool-palette button .icon { display:block; }
   .editor-deck[data-view="split"] .street-tool-palette button span { display:none; }
 }
+
+.street-pane .city-toolbar .street-follow { max-width:min(210px,55cqw); cursor:pointer; }
+.street-follow span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.street-follow:focus-visible { outline:2px solid #e0f3ac; outline-offset:2px; }

@@ -30,7 +30,7 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
   const fleet = vehicleDisplay(pane.closest(".map-panel"));
   fleet.inspect = inspectDriver;
   let traffic = [], overlay, notify, canInspect = false;
-  let camera, ratio, cut, labels, detail, lastHidden, scheduled = 0, cameraDirty = false;
+  let camera, ratio, cut, labels, detail, lastHidden, lastBedtime, scheduled = 0, cameraDirty = false;
 
   function paint(changedCamera = false) {
     if (!camera) return;
@@ -53,14 +53,15 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
       if (pane.dataset[key] !== String(count)) pane.dataset[key] = String(count);
     canInspect = parked + driving + waiting + counts.liveBuses + counts.liveTrams + counts.liveTrains > 0;
     const names = districts.prepare(camera, cut, detail || cut?.amount > .72, roads.editing);
-    painter.draw(camera, ratio, overlay, traffic, live.lighting, live.atmosphere(camera), names);
+    const idle = painter.draw(camera, ratio, overlay, traffic, live.lighting, live.atmosphere(camera), names, ui.selected, live.motion);
+    pane.toggleAttribute("data-idle-actors", idle);
     live.paint(cut);
     if (warning.textContent !== live.warning) {
       warning.textContent = live.warning;
       warning.hidden = !live.warning;
     }
-    if (changedCamera || (cut?.amount > .72 && cut.hidden !== lastHidden)) labels(districts.reserved);
-    lastHidden = cut?.hidden;
+    if (changedCamera || (cut?.amount > .72 && (cut.hidden !== lastHidden || live.bedtime !== lastBedtime))) labels(districts.reserved);
+    lastHidden = cut?.hidden; lastBedtime = live.bedtime;
     notify?.(changedCamera);
   }
   function queue(cameraChanged = false) {
@@ -78,6 +79,8 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
   };
   return {
     agentPose: live.agentPose,
+    trackingPose: entry => live.trackingPose(entry),
+    vehicles: () => live.vehicles,
     onPaint: listener => { notify = listener; },
     vehicleAt: (x, y) => !roads.editing && camera && canInspect && !districts.hit(x, y)
       ? streetVehicleAt(city.mesh, camera, x, y, overlay, traffic) : null,
@@ -92,11 +95,12 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
       camera = view; ratio = pixelRatio; cut = overlay; labels = position; detail = detailFocus;
       paint(true);
     },
-    set(frame, animate) {
+    set(frame, animate, track) {
       roads.observe(frame);
       live.set(frame);
-      if (animate) queue();
-      else if (cameraDirty) redrawCamera();
+      const tracked = track?.();
+      if (animate) queue(tracked);
+      else if (cameraDirty || tracked) redrawCamera();
       else {
         cancelAnimationFrame(scheduled);
         scheduled = 0;
