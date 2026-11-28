@@ -102,21 +102,29 @@ window.placeTransit=(project,software) => {
 };
 `;
 
-test("at a focused station the physical service can be inspected at rest, departs and returns in both painters", {
-  skip:!process.env.NOOPOLIS_PLAYWRIGHT, timeout:45000,
-}, async t => {
+async function transitBrowser(t) {
   const [{chromium},{build}]=await Promise.all([import(process.env.NOOPOLIS_PLAYWRIGHT),import("esbuild")]);
   const bundle=await build({stdin:{contents:harness,resolveDir:fileURLToPath(new URL(".",import.meta.url))},bundle:true,
     write:false,outdir:"out",format:"iife",logLevel:"silent",loader:{".webp":"dataurl",".svg":"dataurl",".woff2":"dataurl"}});
   const file=ext=>bundle.outputFiles.find(f=>f.path.endsWith(ext)).text;
   const browser=await chromium.launch({channel:"chrome",headless:true});t.after(()=>browser.close());
-  const cases=[fixture("bus"),fixture("train"),fixture("tram"),fixture()];
-  for(const mobile of [false,true]) {
+  return async mobile => {
     const page=await browser.newPage({viewport:mobile?{width:390,height:720}:{width:1040,height:720},hasTouch:mobile,reducedMotion:"reduce"});
     t.after(()=>page.close());page.setDefaultTimeout(3500);await page.context().setOffline(true);
     await page.setContent('<style>'+file(".css")+'</style><div class="editor-deck" data-view="3d" style="position:fixed;inset:0">'+
       '<section class="map-panel" data-pane="world"></section></div>');
     await page.addScriptTag({content:file(".js")});
+    return page;
+  };
+}
+
+test("at a focused station the physical service can be inspected at rest, departs and returns in both painters", {
+  skip:!process.env.NOOPOLIS_PLAYWRIGHT, timeout:45000,
+}, async t => {
+  const open = await transitBrowser(t);
+  const cases=[fixture("bus"),fixture("train"),fixture("tram"),fixture()];
+  for(const mobile of [false,true]) {
+    const page=await open(mobile);
     for(const {project,frames} of cases) {
       await page.evaluate(([p,sw,f])=>{window.placeTransit(p,sw);window.street.draw(f);},[project,mobile,frames[0]]);
       const pane=page.locator(".orbit-pane"), stops=await openPlaceFinder(page);
@@ -148,5 +156,29 @@ test("at a focused station the physical service can be inspected at rest, depart
       await page.evaluate(f=>window.street.draw(f),aboard);
       assert.equal(await pane.getAttribute(body.mode==="bus"?"data-live-bus-riders":"data-live-rail-riders"),"1");
     }
+  }
+});
+
+test("finding the train station in Canal Metropolis brings its waiting riders into view", {
+  skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 45000,
+}, async t => {
+  const project = canalMetropolis(50), input = sessionInput(projectFiles(project));
+  const [line, service] = Object.entries(parse(input.world).services).find(([, s]) => s.mode === "train");
+  const run = createSession(input);
+  let crowd;
+  for (let i = 0; i < 30 && !crowd; i++) {
+    const frame = run.step().frame;
+    const agents = frame.agents.filter(a => a.stage === "waiting" && a.service === line && a.board === service.terminal);
+    if (agents.length >= 12) crowd = { ...frame, agents };
+  }
+  assert.ok(crowd, "morning commuters are waiting together at the terminal");
+  const open = await transitBrowser(t);
+  for (const mobile of [false, true]) {
+    const page = await open(mobile);
+    await page.evaluate(([p, sw, f]) => { window.placeTransit(p, sw); window.street.draw(f); }, [project, mobile, crowd]);
+    const finder = await openPlaceFinder(page);
+    await finder.getByRole("option", { name: "Train station", exact: true }).click();
+    const pixels = await page.evaluate(frame => window.street.changed({ ...frame, agents: [] }, frame), crowd);
+    assert.ok(pixels > 100, "the riders change visible platform pixels when the finder frames the station");
   }
 });
