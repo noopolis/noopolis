@@ -5,12 +5,13 @@ import path from "node:path";
 import { parse } from "yaml";
 import { canalMetropolis } from "./canal-ward.js";
 import { liveChecks } from "./export-checks.js";
+import { sessionInput } from "./live-input.js";
 import { frameTransition } from "./live-motion.js";
 import { projectFiles } from "./spawnfile.js";
 import { footprintsClear } from "../scripts/verify-clearance.mjs";
 import { emptyWorkspace, STORAGE } from "./model.js";
 
-test("Canal rush hour clears the junction and every driver's car reaches a separate work bay", async () => {
+test("Canal rush hour clears the junction and every driver's car reaches its assigned school or work bay", async () => {
   const project = canalMetropolis(50), files = projectFiles(project);
   const module = liveChecks(files["live-session.json"])["preview/engine.mjs"];
   const { createSession, sessionInput } = await import("data:text/javascript;base64," + Buffer.from(module).toString("base64"));
@@ -47,14 +48,14 @@ test("Canal rush hour clears the junction and every driver's car reaches a separ
   for (const owner of owners) {
     const trip = trips.get(owner.id);
     const car = previous.vehicles.find(c => c.id === owner.id);
-    assert.equal(car.place, trip.to, car.id + " must clear the intersection and arrive at work");
+    assert.equal(car.place, trip.to, car.id + " must reach the first scheduled destination");
     assert.deepEqual(car.at, routes[trip.route].clearance[car.driver].path.at(-1).slice(1));
     assert.ok(car.parking && !parked.has(car.parking));
     parked.add(car.parking);
   }
 });
 
-test("the offline city shows a real queue, then ten parked cars", { skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 45000 }, async t => {
+test("the offline city shows a real queue, then ten parked cars at their morning destinations", { skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 45000 }, async t => {
   const { chromium } = await import(process.env.NOOPOLIS_PLAYWRIGHT);
   const project = canalMetropolis(50);
   const browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -88,13 +89,17 @@ test("the offline city shows a real queue, then ten parked cars", { skip: !proce
     await mkdir(artifacts, { recursive: true });
     await page.screenshot({ path: path.join(artifacts, "canal-morning-queue.png") });
   }
-  const workplaces = project.teams.filter(t => t.id.endsWith("-works")).map(t => t.name);
-  await page.waitForFunction(workplaces => {
+  const input = sessionInput(projectFiles(project));
+  const firstStops = Object.fromEntries(input.privateVehicles.parked.map(owner => {
+    const trip = input.privateVehicles.moves.find(m => m.id === owner.id && m.from === owner.place);
+    return [owner.id, input.places[trip.to].label];
+  }));
+  await page.waitForFunction(stops => {
     const pane = document.querySelector(".orbit-pane");
-    const parked = [...document.querySelectorAll(".live-fleet li[data-vehicle-state='parked'] > span")];
+    const parked = [...document.querySelectorAll(".live-fleet li[data-vehicle-state='parked']")];
     return Number(pane?.dataset.liveCarsParked) === 10 && parked.length === 10 &&
-      parked.every(row => workplaces.some(name => row.textContent.startsWith("Parked at " + name)));
-  }, workplaces);
+      parked.every(row => row.querySelector("span").textContent.startsWith("Parked at " + stops[row.dataset.vehicle]));
+  }, firstStops);
   await page.getByRole("button", { name: "Pause live simulation" }).click();
   assert.equal(await pane.getAttribute("data-live-cars-waiting"), "0");
   assert.equal(await pane.getAttribute("data-live-cars-driving"), "0");
