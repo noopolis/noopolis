@@ -57,8 +57,8 @@ export function streetLive(canvas, city, project, resolve) {
         const physical = agent.service && city.transit?.physicalStops.get(agent.service);
         let pose = streetPose(rider, locate, router, people.get(agent.id), scale, physical, recordedPlaces);
         if (agent.moving && pose.mode === "walk" && !pose.offstage && (agent.at || agent.stage === "waiting")) {
-          pose.footFlow = agent.stage === "waiting" || agent.navigation === "crowded" || agent.navigation === "blocked"
-            ? "waiting" : "walking";
+          const advancing = agent.footMoving ?? (agent.navigation !== "crowded" && agent.navigation !== "blocked");
+          pose.footFlow = agent.stage === "waiting" || !advancing ? "waiting" : "walking";
         }
         if (!agent.moving && !agent.offstage) {
           const bed = bedtime && pose.household && lookup.bed(pose.household, agent.id);

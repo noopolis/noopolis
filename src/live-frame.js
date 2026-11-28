@@ -25,6 +25,7 @@ export function normalizeLiveFrame(frame) {
     const bend = Number.isFinite(a.bend) ? Math.max(-2, Math.min(2, a.bend)) : 0;
     agents.push(moving ? { id, from, to, progress, bend, moving, mode: text(a.mode) || "walk",
       ...(frame.physicalWalk && { physicalWalk: true }),
+      ...(typeof a.footMoving === "boolean" && { footMoving: a.footMoving }),
       ...(at && { at }), ...(a.awaitingEntry && { awaitingEntry: true }),
       ...(a.navigation && { navigation: a.navigation }),
       ...(a.footStage && { footStage: a.footStage, footProgress: unit(a.footProgress) }),

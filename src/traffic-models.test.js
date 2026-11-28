@@ -27,6 +27,9 @@ test("street models face along the route and stay in scale with actual doors", (
   const [step] = trafficInstances([pose("walk", { stride: .24 })]);
   assert.notDeepEqual(trafficPoint([0, .02, .14], walker), trafficPoint([0, .02, .14], step));
   assert.deepEqual(trafficPoint([0, 1.08, .14], walker), trafficPoint([0, 1.08, .14], step));
+  const [queued] = trafficInstances([pose("walk", { moving: true, stride: .24, footFlow: "waiting" })]);
+  assert.equal(queued.body.idle, true);
+  assert.equal(queued.step, 0);
 });
 
 test("the regional train, streetcar and bus have distinct bodies inside their native clearance", () => {
