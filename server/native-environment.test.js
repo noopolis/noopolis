@@ -12,6 +12,15 @@ async function open(files) {
   return target;
 }
 
+test("reopening the 200-agent pedestrian city preserves its compact source and route comments", async () => {
+  const files = projectFiles(canalMetropolis()), generated = files["preview/Simfile"];
+  const original = generated.replace("spawnfile: ../Spawnfile", "spawnfile: '../Spawnfile' # local cast");
+  assert.notEqual(original.length, generated.length);
+  const saved = await open({ ...files, "preview/Simfile": original }), moved = saved.worldFiles.Simfile;
+  assert.ok(Buffer.byteLength(moved) <= 1024 * 1024, "the opened city fits the browser engine");
+  assert.ok(moved === original.replace("'../Spawnfile'", "'./Spawnfile'"), "only the relative path changes");
+});
+
 test("a native-only export keeps its editable forecast, disabled choices and authored replacements", async () => {
   const city = canalMetropolis(1);
   configureWeather(city, { mode: "weighted", interval: 2, chance: 71 });
