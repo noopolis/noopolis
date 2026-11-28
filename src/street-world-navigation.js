@@ -31,14 +31,32 @@ export function streetNavigation(city, project) {
   return { districts, parents, resolve };
 }
 
-export function streetToolbar(pane, plan) {
-  const toolbar = document.createElement("div");
-  toolbar.className = "city-toolbar";
+// Explore holds the ways to look around; Intervene holds the changes an author
+// makes to the running world, such as closing a road. Other views add to either panel.
+const toolbarTabs = [["explore", "Explore", "compass"], ["act", "Intervene", "edit"]];
+export function streetToolbar(pane, plan, ui = {}) {
+  const bar = document.createElement("div");
+  bar.className = "city-toolbar";
+  const chosen = toolbarTabs.some(([id]) => id === ui.cityTab) ? ui.cityTab : "explore";
+  bar.innerHTML = '<div class="city-toolbar-tabs" role="tablist" aria-label="World tools">' +
+    toolbarTabs.map(([id, label, symbol]) => '<button type="button" role="tab" data-city-tab="' + id + '" aria-selected="' +
+      (id === chosen) + '" aria-controls="city-panel-' + id + '">' + icon(symbol) + "<span>" + label + "</span></button>").join("") +
+    "</div>" + toolbarTabs.map(([id]) => '<div class="city-toolbar-panel" role="tabpanel" id="city-panel-' + id +
+      '" data-city-panel="' + id + '"' + (id === chosen ? "" : " hidden") + "></div>").join("");
+  const toolbar = bar.querySelector('[data-city-panel="explore"]');
   toolbar.innerHTML = '<button type="button" class="city-place-locator" aria-haspopup="dialog">' + icon("compass") + '<span>Find a place</span></button>' +
     '<button type="button" data-city-plan aria-pressed="' + !!plan + '">' + icon("grid") + "<span>Street plan</span></button>";
-  pane.append(toolbar);
-  drawIcons(toolbar);
-  return { toolbar, finderButton: toolbar.querySelector(".city-place-locator"), planToggle: toolbar.querySelector("[data-city-plan]") };
+  bar.querySelector(".city-toolbar-tabs").addEventListener("click", event => {
+    const tab = event.target.closest("[data-city-tab]");
+    if (!tab) return;
+    ui.cityTab = tab.dataset.cityTab;
+    for (const el of bar.querySelectorAll("[data-city-tab]")) el.setAttribute("aria-selected", el === tab);
+    for (const panel of bar.querySelectorAll("[data-city-panel]")) panel.hidden = panel.dataset.cityPanel !== ui.cityTab;
+  });
+  (pane.querySelector(".world-hud") || pane).append(bar);
+  drawIcons(bar);
+  return { toolbar, actions: bar.querySelector('[data-city-panel="act"]'),
+    finderButton: toolbar.querySelector(".city-place-locator"), planToggle: toolbar.querySelector("[data-city-plan]") };
 }
 
 export function townAt(regions, camera) {

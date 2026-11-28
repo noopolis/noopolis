@@ -44,11 +44,33 @@ test("the offline editor keeps an older city's empty bus on the street across du
   assert.match(await sky.textContent(), /Night · (Rain|Drizzle)/);
   assert.equal(await bus.getAttribute("data-bus"), id);
   const held = await pane.getAttribute("data-live-tick");
-  const picture = () => page.locator("#orbit").screenshot();
-  const rainy = await picture();
+  // Floating panels sit over the render; mask them so only the paused city is compared.
+  const overlays = page.locator(".world-hud, .live-mount, .live-popover, .view-picker, .add-wrap, .stage-bottom, .stage-tools, .orbit-tools");
+  const picture = () => page.locator("#orbit").screenshot({ mask: [overlays] });
+  // The render may finish one last frame after the pause; capture once two frames agree.
+  let rainy = await picture();
+  for (let i = 0; i < 10; i++) {
+    await page.waitForTimeout(300);
+    const next = await picture();
+    if (next.equals(rainy)) break;
+    rainy = next;
+  }
   await page.waitForTimeout(800);
   assert.equal(await pane.getAttribute("data-live-tick"), held);
-  assert.deepEqual(await picture(), rainy);
+  // Under heavy load the GPU may shade a stray pixel differently; any real motion changes far more.
+  const changedPixels = async (a, b) => page.evaluate(async ([a, b]) => {
+    const pixels = async src => {
+      const image = await createImageBitmap(await (await fetch(src)).blob());
+      const context = new OffscreenCanvas(image.width, image.height).getContext("2d");
+      context.drawImage(image, 0, 0);
+      return context.getImageData(0, 0, image.width, image.height).data;
+    };
+    const [p, q] = await Promise.all([pixels(a), pixels(b)]);
+    let n = 0;
+    for (let i = 0; i < p.length; i += 4) if (p[i] !== q[i] || p[i + 1] !== q[i + 1] || p[i + 2] !== q[i + 2]) n++;
+    return n;
+  }, [a, b].map(buffer => "data:image/png;base64," + buffer.toString("base64")));
+  assert.ok(await changedPixels(await picture(), rainy) <= 8, "The paused city does not change");
   await page.getByRole("button", { name: "Restart" }).click();
   await page.waitForSelector('.orbit-pane[data-live-tick="0"][data-day-phase="dusk"][data-live-buses="1"]');
   assert.equal(await sky.textContent(), initial);

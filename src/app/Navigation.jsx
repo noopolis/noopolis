@@ -78,6 +78,29 @@ function TopAction({ action, label, icon, className = "", ...props }) {
   );
 }
 
+// Floats over the top center of the render, so the world fills the work area.
+export function ViewPicker({ ui }) {
+  return (
+    <div className="view-picker" role="group" aria-label="Workspace view">
+      {[
+        ["3d", "World", "cube"],
+        ["map", "Canvas", "nodes"],
+        ["split", "Split", "split"],
+      ].map(([id, label, icon]) => (
+        <Action
+          key={id}
+          action="view"
+          id={id}
+          label={label}
+          icon={icon}
+          aria-pressed={ui.view === id}
+          className={ui.view === id ? "chosen" : ""}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function TopBar({ data, project, ui, children, worldBuilder }) {
   const editing = project && (ui.page === "map" || ui.page === "agents");
   return (
@@ -90,25 +113,6 @@ export function TopBar({ data, project, ui, children, worldBuilder }) {
         <span className="project-nameplate" title={project.name}>
           {project.name}
         </span>
-      )}
-      {ui.page === "map" && (
-        <div className="view-picker" role="group" aria-label="Workspace view">
-          {[
-            ["3d", "World", "cube"],
-            ["map", "Canvas", "nodes"],
-            ["split", "Split", "split"],
-          ].map(([id, label, icon]) => (
-            <Action
-              key={id}
-              action="view"
-              id={id}
-              label={label}
-              icon={icon}
-              aria-pressed={ui.view === id}
-              className={ui.view === id ? "chosen" : ""}
-            />
-          ))}
-        </div>
       )}
       {editing && (
         <div className="header-actions">

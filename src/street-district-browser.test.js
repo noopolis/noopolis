@@ -150,6 +150,7 @@ test("city titles highlight their own physical neighborhood and preserve map nav
       await page.locator('.city-pane[data-city-scope="' + first.id + '"]').waitFor();
       await saveEvidence(page, "phone-open");
     } else {
+      await pane.getByRole("tab", { name: "Intervene" }).click();
       const road = pane.getByRole("button", { name: "Close road", exact: true });
       await road.click();
       await page.waitForSelector(".city-pane[data-street-tool='road']");
@@ -172,6 +173,7 @@ test("city titles highlight their own physical neighborhood and preserve map nav
       await clear();
       assert.ok((await changedEdges(page, baseline, await snapshot(), a)).every(hits => hits === 0));
       if (variant === "town") {
+        await pane.getByRole("tab", { name: "Explore" }).click();
         const plan = pane.getByRole("button", { name: "Street plan", exact: true });
         await plan.click();
         const planEdges = contourSamples(city.districtFootprints.get(first.id), camera(true));
@@ -195,10 +197,16 @@ test("city titles highlight their own physical neighborhood and preserve map nav
         await page.mouse.move(...absolute(glyph(first)));
         await preview(null);
         assert.equal(await road.getAttribute("aria-pressed"), "true");
+        await pane.getByRole("tab", { name: "Explore" }).click();
         await pane.getByRole("button", { name: "Street plan", exact: true }).click();
-        const section = city.streetPaths.roads.find(item => item.points.length >= 2);
-        const from = section.points[0], to = section.points.at(-1);
-        const point = absolute(camera(true).project(from.map((n, i) => (n + to[i]) / 2)));
+        // Pick a road in the open middle of the render, clear of the floating title card and tools.
+        const middle = item => camera(true).project(item.points[0].map((n, i) => (n + item.points.at(-1)[i]) / 2));
+        const section = city.streetPaths.roads.find(item => {
+          if (item.points.length < 2) return false;
+          const p = middle(item);
+          return p.x > viewport.width * 0.35 && p.x < viewport.width * 0.8 && p.y > viewport.height * 0.3 && p.y < viewport.height * 0.8;
+        });
+        const point = absolute(middle(section));
         await page.mouse.move(...point);
         await page.waitForSelector('.city-pane[data-highlighted-section="' + section.id + '"]');
         await page.mouse.click(...point);

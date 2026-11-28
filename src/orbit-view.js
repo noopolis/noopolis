@@ -2,9 +2,10 @@ import { avatar } from "./elements.js";
 import { tone } from "./model.js";
 import { esc, icon } from "./visuals.js";
 
-export function orbitView() {
+// The HUD stacks the title card, the view toolbar and the group path over the render.
+export function orbitView(card = "") {
   return (
-    '<div class="orbit-pane"><nav class="orbit-path" aria-label="Group path" hidden></nav>' +
+    '<div class="orbit-pane"><div class="world-hud">' + card + '<nav class="orbit-path" aria-label="Group path" hidden></nav></div>' +
     '<div class="orbit-space" tabindex="0" role="group" aria-label="3D hierarchy. Choose Pan or Orbit. Scroll to explore.">' +
     '<canvas id="orbit" aria-hidden="true"></canvas><div class="orbit-nodes"></div></div>' +
     '<div class="orbit-pages" role="group" aria-label="More nodes" hidden><button data-orbit-page="-1" aria-label="Previous nodes">' +

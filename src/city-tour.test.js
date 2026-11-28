@@ -189,14 +189,21 @@ test(
 test("every street tool remains tappable beside Add in a phone, landscape and split World view", options, async t => {
   const { page } = await openTown(t, { phone: true });
   const world = page.locator('[data-pane="world"]');
+  await world.getByRole("tab", { name: "Intervene" }).click();
   await world.getByRole("button", { name: "Close road", exact: true }).waitFor();
   async function checkTools(width, height, extra) {
     await page.setViewportSize({ width, height });
+    await world.getByRole("tab", { name: "Intervene" }).click();
+    await checkVisible(width, height);
+    await world.getByRole("tab", { name: "Explore" }).click();
     await world.getByLabel(extra, { exact: true }).or(world.getByRole("button", { name: extra, exact: true })).first().waitFor();
+    await checkVisible(width, height);
+  }
+  async function checkVisible(width, height) {
     const result = await world.evaluate(root => {
       const pane = root.querySelector(".street-pane").getBoundingClientRect();
-      const controls = [...root.querySelectorAll(".city-toolbar > :not(.street-tool-palette), .street-tool-palette button, .add-wrap > button, .stage-tools > button")]
-        .filter(el => el.getClientRects().length);
+      const controls = [...root.querySelectorAll(".city-toolbar-tabs > *, :is(.city-toolbar-panel, .building-toolbar) > :not(.street-tool-palette), .street-tool-palette button, .add-wrap > button, .stage-tools > button")]
+        .filter(el => el.getClientRects().length && !el.closest("[hidden]"));
       return controls.flatMap(el => {
         const rect = el.getBoundingClientRect(), name = el.getAttribute("aria-label") ||
           el.querySelector("select")?.getAttribute("aria-label") || el.textContent;
@@ -219,6 +226,7 @@ test("every street tool remains tappable beside Add in a phone, landscape and sp
   await choosePlace(world, "summit-venue");
   await checkTools(1000, 680, "Find a room");
   await checkTools(320, 680, "Find a room");
+  await world.getByRole("tab", { name: "Intervene" }).click();
   const space = await world.locator(".orbit-space").boundingBox(), target = await world.getByRole("button", { name: "Close road" }).boundingBox();
   assert.ok(space.height >= 2 * target.height, "Room labels need at least two rows of canvas in a narrow split view");
 });

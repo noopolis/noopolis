@@ -64,8 +64,8 @@ test(
     const initial = await separation(),
       near = await center("japan/1");
     const area = await page.locator(".orbit-space").boundingBox(),
-      x = area.x + 24,
-      y = area.y + 42;
+      x = area.x + area.width - 40,
+      y = area.y + area.height * 0.55;
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + 18, y, { steps: 3 });

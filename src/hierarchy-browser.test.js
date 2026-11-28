@@ -87,8 +87,8 @@ test(
     const pan = page.getByRole("button", { name: "Pan", exact: true }),
       orbit = page.getByRole("button", { name: "Orbit", exact: true });
     assert.equal(await pan.getAttribute("aria-pressed"), "true");
-    const x = area.x + 25,
-      y = area.y + 24;
+    const x = area.x + area.width - 140,
+      y = area.y + area.height * 0.55;
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + 41, y + 26, { steps: 3 });

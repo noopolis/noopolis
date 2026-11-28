@@ -66,9 +66,10 @@ test(
     const before = await separation();
     assert.equal(await space.getAttribute("data-mode"), "pan");
     await page.getByRole("button", { name: "Orbit", exact: true }).click();
-    await page.mouse.move(rect.x + 22, rect.y + 34);
+    const edge = rect.x + rect.width - 60, mid = rect.y + rect.height * 0.55;
+    await page.mouse.move(edge, mid);
     await page.mouse.down();
-    await page.mouse.move(rect.x + 40, rect.y + 34, { steps: 3 });
+    await page.mouse.move(edge + 18, mid, { steps: 3 });
     await page.mouse.up();
     assert.ok(
       (await separation()) > before + 8,
@@ -133,7 +134,8 @@ test(
     await page.locator(".orbit-path button").first().click();
     await page.getByRole("button", { name: "Add node", exact: true }).click();
     await page.locator('[data-pane="world"] [data-zoom]').filter({ hasText: /^100%$/ }).waitFor();
-    await page.getByLabel("Component category").selectOption("Families");
+    await page.getByRole("tab", { name: "Presets" }).click();
+    await page.getByRole("button", { name: "Families", exact: true }).click();
     const family = page.getByRole("button", { name: /Lumen household/ });
     const targetArea = await space.boundingBox();
     const streetCamera = cityCamera(
