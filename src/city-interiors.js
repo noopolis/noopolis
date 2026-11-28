@@ -1,6 +1,7 @@
 import { robotEnamel, robotHardware } from "./robot-design.js";
 import { robotSeatHeight } from "./robot-body.js";
 import { anchorsOnly, cityMesh, materialRgb } from "./city-mesh.js";
+import { bedPillows, modernBedding } from "./city-beds.js";
 import { staircase } from "./floor-architecture.js";
 import { romanHouseRoom, romanHouseRooms, romanWorkstation } from "./roman-interiors.js";
 
@@ -31,19 +32,19 @@ export function chair(m, x, z, col, heading = deskHeading) {
   box(x, 0.51, z, 0.65, chairTop - 0.51, 0.62, col);
   box(x, 0.62, z - 0.26, 0.65, 0.43, 0.11, col);
 }
-function bed(m, x, z, double, col) {
-  const w = double ? 2.08 : 1.35;
+function bed(m, x, z, room, col) {
+  const w = room.people.length > 1 ? 2.08 : 1.35;
   m.box(x, 0.14, z, w + 0.13, 0.29, 2.29, "#9a7258");
-  m.box(x, 0.4, z, w, 0.24, 2.18, "#f1dfbc");
-  m.box(x, 0.625, z + 0.32, w + 0.03, 0.095, 1.35, col);
+  m.box(x, 0.4, z, w, modernBedding.mattress - 0.4, modernBedding.depth, "#f1dfbc");
+  m.box(x, 0.625, z + 0.32, w + 0.03, modernBedding.quilt - 0.625, 1.35, col);
   m.box(x, 0.708, z - 0.21, w + 0.04, 0.03, 0.17, "#e6d5b5");
-  for (const dx of double ? [-0.49, 0.49] : [0])
-    m.box(x + dx, 0.64, z - 0.77, double ? 0.74 : 0.88, 0.12, 0.42, "#fff0ce");
+  const beds = bedPillows(m, room, x, z, w, modernBedding);
   m.box(x, 0.29, z - 1.13, w + 0.17, 0.68, 0.14, "#ac835e");
   const side = x + w / 2 + 0.45;
   m.box(side, 0.14, z - 0.79, 0.64, 0.49, 0.58, "#b98f64");
   m.box(side, 0.63, z - 0.79, 0.12, 0.23, 0.12, "#8d7759");
   m.box(side, 0.85, z - 0.79, 0.37, 0.27, 0.32, "#f1cf85");
+  return beds;
 }
 function living(m, x, z) {
   rug(m, x, z + 0.28, 3.65, 2.81, "#91aaa0");
@@ -128,7 +129,7 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
     hall = 1.22;
   const w = cols * rw,
     d = rows * rd + hall,
-    seats = [],
+    seats = [], beds = [],
     labels = [],
     partitions = [];
   const back = -d / 2,
@@ -188,13 +189,14 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
     if (roman && house) {
       const furnishing = romanHouseRoom(m, room, x, z);
       label = furnishing.label;
+      if (furnishing.beds) beds.push(...furnishing.beds);
       room.people.forEach((p, k) => seats.push({
         p, x: x + (furnishing.x ?? 0) + k * .74, z: z + (furnishing.z ?? 0),
         station: furnishing.station, child: room.child, aisleX: x + rw * .3,
       }));
     } else if (room.type === "bedroom") {
       rug(m, x + 0.77, z + 0.38, 2.07, 2.52, textiles[(index + i + 2) % textiles.length]);
-      bed(m, x - 0.59, z - 0.24, room.people.length > 1, textiles[(index + i) % textiles.length]);
+      beds.push(...bed(m, x - 0.59, z - 0.24, room, textiles[(index + i) % textiles.length]));
       m.box(outerRight - 0.54, 0.14, far + 0.85, 0.67, 1.17, 1.18, "#b18c68");
       m.box(outerRight - 0.54, 1.29, far + 0.85, 0.75, 0.1, 1.27, "#cfac80");
       room.people.forEach((p, k) =>
@@ -234,6 +236,7 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
   return {
     mesh: m,
     seats,
+    beds,
     labels,
     stairs,
     hallZ, passages,
