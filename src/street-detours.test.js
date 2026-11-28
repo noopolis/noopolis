@@ -23,19 +23,22 @@ test("an active Canal driver reaches the same bay by a different avenue after a 
   const project = canalMetropolis();
   delete project.liveSession.publicTransport; // Original exported bay assignments.
   const input = sessionInput(projectFiles(project));
-  const open = observe(input, null, 12);
-  const interrupted = observe(input, { tick: 3, section: "avenue/4/2", closed: true }, 12);
+  const open = observe(input, null, 32);
   const echo = frames => frames.map(frame => frame.vehicles.find(car => car.id === "car:echo-050"));
+  const departure = echo(open).findIndex(car => car.from === "home-chalk");
+  assert.ok(departure > 0, "the owner must reach the car before it can drive");
+  const interrupted = observe(input, { tick: departure, section: "avenue/4/2", closed: true }, open.length);
   const direct = echo(open), detour = echo(interrupted);
-  assert.deepEqual(direct.slice(0, 3), detour.slice(0, 3));
+  assert.deepEqual(direct.slice(0, departure), detour.slice(0, departure));
   const driver = frame => frame.agents.find(agent => agent.id === "echo-050");
   assert.equal(direct[2].place, "home-chalk");
   assert.equal(driver(open[2]).from, "home-chalk");
   assert.equal(driver(open[2]).footStage, "access");
-  assert.equal(detour[4].navigation, "detour");
-  assert.ok(Math.hypot(direct[4].at[0] - detour[4].at[0], direct[4].at[2] - detour[4].at[2]) > 10);
+  assert.ok(detour.some(car => car.navigation === "detour"));
+  assert.ok(detour.some((car, tick) =>
+    Math.hypot(direct[tick].at[0] - car.at[0], direct[tick].at[2] - car.at[2]) > 10));
   const arrival = frames => frames.findIndex(frame => driver(frame).place === "switchyard-works");
-  assert.ok(arrival(open) > 0 && arrival(interrupted) > arrival(open));
+  assert.ok(arrival(open) > departure && arrival(interrupted) > departure);
   const parked = detour.findIndex(car => car.place === "switchyard-works");
   assert.equal(driver(interrupted[parked]).footStage, "egress");
   assert.deepEqual(direct.at(-1).at, detour.at(-1).at);

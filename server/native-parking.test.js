@@ -75,12 +75,14 @@ for (const { label, visual, includeParking } of [
     const module = path.join(root, "engine.mjs");
     await writeFile(module, liveChecks(exported["live-session.json"])["preview/engine.mjs"]);
     const { createSession } = await import(pathToFileURL(module));
-    const run = createSession(input), frames = Array.from({ length: 4 }, () => run.step().frame);
+    const run = createSession(input), frames = Array.from({ length: 28 }, () => run.step().frame);
     assert.deepEqual(frames[0].vehicles.find(v => v.id === car).at, world.bodies[car].at);
     const driver = frames[2].agents.find(a => a.id === "spindle-003");
     assert.equal(driver.mode, "car");
     assert.deepEqual([driver.fromParking, driver.toParking], [parking[car][home], parking[car][work]]);
-    assert.notDeepEqual(frames[3].vehicles.find(v => v.id === car).at, world.bodies[car].at);
+    const parkedAtWork = frames.flatMap(f => f.vehicles).find(v => v.id === car && v.place === work);
+    assert.ok(parkedAtWork, "the driver walks to the car and parks it at work that morning");
+    assert.notDeepEqual(parkedAtWork.at, world.bodies[car].at);
   });
 }
 

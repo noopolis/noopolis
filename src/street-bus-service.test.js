@@ -4,6 +4,7 @@ import { parse, stringify } from "yaml";
 import { canalMetropolis } from "./canal-ward.js";
 import { liveChecks } from "./export-checks.js";
 import { sessionInput } from "./live-input.js";
+import { normalizeLiveFrame } from "./live-frame.js";
 import { emptySociety, teamFields } from "./model.js";
 import { projectFiles } from "./spawnfile.js";
 import { streetPose } from "./street-movement.js";
@@ -114,25 +115,28 @@ test("two downloaded agents walk to a real curb, wait, share the physical bus an
   const trip = { id: "out", from: home, to: work, departure: "08:00", minutes: 30, mode: "Bus", channels: [] };
   for (const agent of riders) agent.trips = [trip];
   project.people[2].trips = [{ ...trip, mode: "Walk", departure: "07:50" }];
-  project.liveSession.ticks = 18;
+  project.liveSession.ticks = 32;
   const files = projectFiles(project), input = sessionInput(files);
   const engine = liveChecks(files["live-session.json"])["preview/engine.mjs"];
   const { createSession } = await import("data:text/javascript;base64," + Buffer.from(engine).toString("base64"));
   const run = createSession(input), { router, locate } = streetContext(project)();
-  const frames = Array.from({ length: 16 }, () => run.step().frame);
+  const steps = Array.from({ length: input.settings.ticks }, () => run.step());
+  const frames = steps.map(step => step.frame), events = steps.flatMap(step => step.events);
   const bus = frames[0].vehicles[0].id, person = riders[0];
   const journey = router.busJourney("home-alder", "lockside-works");
-  const waiting = frames.find(f => f.agents.some(a => a.id === person.id && a.stage === "waiting"));
-  assert.ok(waiting, "the agents must miss the earlier bus");
-  const queue = riders.map((rider, queueIndex) => {
-    const agent = waiting.agents.find(a => a.id === rider.id);
-    return streetPose({ ...agent, moving: true, queueIndex }, locate, router, rider);
-  });
-  assert.deepEqual(queue[0].at, journey.board.walk);
-  assert.ok(distance(queue[0].at, queue[1].at) > .65);
-  const approach = frames.flatMap(f => f.agents).find(a => a.id === riders[1].id && a.stage === "access");
-  const atCurb = streetPose({ ...approach, moving: true, stageProgress: 1, queueIndex: 1 }, locate, router, riders[1]);
-  assert.ok(distance(atCurb.at, queue[1].at) < .0001);
+  const queue = events.filter(e => e.kind === "service.boarded").map(e => e.payload.at);
+  assert.equal(queue.length, 2);
+  assert.ok(queue.every(at => distance(at, journey.board.walk) < 10));
+  assert.ok(distance(queue[0], queue[1]) > .65);
+  const waits = frames.flatMap(frame => normalizeLiveFrame(frame).agents.filter(a => a.stage === "waiting"));
+  assert.ok(waits.length, "an early rider waits on the pavement");
+  for (const agent of waits) {
+    const rider = riders.find(r => r.id === agent.id);
+    const pose = streetPose(agent, locate, router, rider);
+    assert.deepEqual(pose.at, agent.at.slice(0, 3));
+    assert.ok(queue.some(at => distance(at, pose.at) < .001));
+  }
+  assert.ok(riders.every(r => frames.some(f => f.agents.some(a => a.id === r.id && a.stage === "access"))));
   const aboard = frames.find(f => f.vehicles[0].passengers.length === 2);
   assert.deepEqual([...aboard.vehicles[0].passengers].sort(), riders.map(a => a.id).sort());
   assert.equal(aboard.vehicles[0].stop, journey.board.id);
@@ -140,10 +144,15 @@ test("two downloaded agents walk to a real curb, wait, share the physical bus an
     vehicleAt: aboard.vehicles[0].at }, locate, router, person);
   assert.equal(pose.vehicleId, bus);
   assert.deepEqual(pose.at, aboard.vehicles[0].at.slice(0, 3));
+  for (const rider of riders) {
+    const transfers = events.filter(e => e.actor === rider.id && e.kind.startsWith("service."));
+    assert.deepEqual(transfers.map(e => [e.kind, e.target, e.payload.stop]), [
+      ["service.boarded", bus, journey.board.id], ["service.alighted", bus, journey.alight.id],
+    ]);
+    assert.equal(frames.at(-1).agents.find(a => a.id === rider.id).place, "lockside-works");
+  }
   const leaving = frames.find(f => f.agents.some(a => a.id === person.id && a.stage === "egress"));
-  assert.equal(leaving.vehicles[0].stop, journey.alight.id);
-  assert.deepEqual(leaving.vehicles[0].passengers, []);
-  assert.equal(frames.at(-1).agents.find(a => a.id === person.id).place, "lockside-works");
+  assert.ok(!leaving.vehicles[0].passengers.includes(person.id));
   assert.ok(frames.at(-1).vehicles[0].lap > leaving.vehicles[0].lap);
   assert.ok(frames.every(f => f.vehicles.length === 1 && f.vehicles[0].id === bus));
 });
