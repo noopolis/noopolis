@@ -1,4 +1,4 @@
-import { withoutProject, workspaceStorage } from "./shared-state.js";
+import { openWorkspaceData, withoutProject, workspaceStorage } from "./shared-state.js";
 import { canvasViews, newState, saveView, memoryPackets, forgetProjectView, bindWorkspaceSession } from "./page-state.js";
 import { createLibraryStore } from "./library-store.js";
 import { togglePalette } from "./palette.js";
@@ -12,7 +12,7 @@ import { editSimulation } from "./simulation-panel.js";
 import { setToolContext } from "./access.js";
 import { presetAction } from "./preset-actions.js";
 import { createEditing } from "./editing.js";
-import { emptyWorkspace, prepareExample, readWorkspace, entity, kind } from "./model.js";
+import { prepareExample, entity, kind } from "./model.js";
 import { bindWorkspace } from "./workspace-events.js";
 import { mountBuilder } from "./app/index.jsx";
 import { sceneHash, chosenSkin } from "./scene-kind.js";
@@ -22,13 +22,7 @@ import { openReplay } from "./replay-panel.js";
 import { availableProjectName, blankProject, projectFromTemplate, projectTemplates } from "./projects.js";
 import { draftKey, folderRead, folderDismissed, readFolderDraft, restoreFolder } from "./io.js";
 
-let data, readError = "";
-try {
-  data = readWorkspace();
-} catch (error) {
-  readError = "Saved workspace could not be opened. Export a design to keep this session.";
-  data = emptyWorkspace();
-}
+let { data, readError } = openWorkspaceData();
 const society = () => projectForUrl(data.societies, new URL(location.href));
 const ui = { memories: memoryPackets() };
 let redraw = () => {}, graph, toastTimer;
@@ -126,13 +120,19 @@ function render(keepWorld = false) {
       .find(({ dataset: b }) => b.action === previous.action && b.id === previous.id && b.orbitId === previous.orbitId)
       ?.focus({ preventScroll: true });
 }
-function writeChanges(project, markDirty, geometryChanged = true, keepPlaying = false) {
+function writeChanges(project, markDirty, geometryChanged = true, keepPlaying = false, draft) {
+  if (draft) {
+    if (readError) throw Error(readError);
+    if (draft.id !== project?.id) throw Error("Open this project again before saving.");
+    try { data = store.write({ ...data, societies: data.societies.map(p => p.id === draft.id ? draft : p) }); }
+    catch { throw Error("The world could not be saved in this browser. Check available storage."); }
+  }
   if (!keepPlaying) liveRevision++;
   if (geometryChanged) revision++;
   const editFolder = markDirty && project && folderId === project.id;
   if (editFolder) ui.dirty = true;
   try {
-    if (!readError) data = store.write(data);
+    if (!draft && !readError) data = store.write(data);
     if (editFolder && folderId) {
       const saved = data.societies.find((p) => p.id === folderId);
       localStorage.setItem(draftKey(folderState), JSON.stringify({ revision: folderState.revision, society: saved }));
@@ -141,8 +141,8 @@ function writeChanges(project, markDirty, geometryChanged = true, keepPlaying = 
     toast("Browser storage is full or unavailable. Export your design to keep it.");
   }
 }
-function persist(markDirty = true) {
-  writeChanges(society(), markDirty);
+function persist(markDirty = true, draft) {
+  writeChanges(society(), markDirty, true, false, draft);
   render();
 }
 function select(id, reveal = false, showInspector = true, keepScene = false) {

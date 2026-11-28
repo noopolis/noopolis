@@ -33,7 +33,7 @@ export function bindWorkspace(app, dialog, ui, { action, render, clear, toast })
     run(b.dataset.action, b.dataset.id, b.closest("[data-pane]")?.dataset.pane);
   });
   document.addEventListener("keydown", (event) => {
-    if (dialog.open || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (dialog.open || event.target.closest?.("dialog") || event.ctrlKey || event.altKey || event.metaKey) return;
     const typing = event.target.matches("input,textarea,select,[contenteditable=true]");
     if (ui.page === "map" && !typing && !event.repeat) {
       if (event.key.toLowerCase() === "n") {

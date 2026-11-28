@@ -78,7 +78,7 @@ function TopAction({ action, label, icon, className = "", ...props }) {
   );
 }
 
-export function TopBar({ data, project, ui, children }) {
+export function TopBar({ data, project, ui, children, worldBuilder }) {
   const editing = project && (ui.page === "map" || ui.page === "agents");
   return (
     <header className="topbar">
@@ -112,6 +112,7 @@ export function TopBar({ data, project, ui, children }) {
       )}
       {editing && (
         <div className="header-actions">
+          {worldBuilder}
           <div className="society-chooser">
             <TopAction
               action="nav"

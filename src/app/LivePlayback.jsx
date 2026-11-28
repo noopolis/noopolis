@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { projectFiles } from "../spawnfile.js";
 import { sessionInput } from "../live-input.js";
 import { cityEnvironment } from "../city-environment.js";
-import { openWorldWorker } from "../live-engine.js";
+import { checkWorldInput, openWorldWorker } from "../live-engine.js";
 import { LiveSettings } from "./LiveSettings.jsx";
 import { LiveTransit, LiveVehicles } from "./LiveVehicles.jsx";
 import { readPublicTransport } from "../public-transport.js";
@@ -17,17 +17,6 @@ function inputFor(project) {
     const input = sessionInput(projectFiles(project));
     return { key: JSON.stringify(input), input };
   } catch (error) { return { error: error.message }; }
-}
-
-function pilot(input) {
-  return new Promise((resolve, reject) => {
-    const worker = openWorldWorker();
-    const timer = setTimeout(() => finish(new Error("The session took too long to open.")), 15000);
-    function finish(error) { clearTimeout(timer); worker.terminate(); if (error) reject(error); else resolve(); }
-    worker.onerror = e => finish(new Error(e.message || "Could not start the simulation."));
-    worker.onmessage = ({ data }) => finish(data.type === "error" ? new Error(data.message) : null);
-    worker.postMessage({ type: "open", input });
-  });
 }
 
 function eventLines(data, project, input) {
@@ -209,7 +198,7 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
   async function save(next) {
     const { input, error: invalid } = inputFor(next);
     if (invalid) throw Error(invalid);
-    await pilot(input);
+    await checkWorldInput(input);
     const placesChanged = JSON.stringify(project.outdoorPlaces || []) !== JSON.stringify(next.outdoorPlaces || []);
     const transportChanged = JSON.stringify(readPublicTransport(project)) !== JSON.stringify(readPublicTransport(next));
     for (const key of ["worldFiles", "liveSession", "liveWeather", "liveDecisions", "outdoorPlaces"]) {
