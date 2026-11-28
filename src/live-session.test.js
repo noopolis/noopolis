@@ -238,3 +238,14 @@ test("a night-shift worker starts at home when the return journey falls after mi
   assert.ok(poses.some(a => a.from === home && a.to === work));
   assert.equal(poses.at(-1).place,work);
 });
+
+test("idle close-ups interpolate the observed clock while a still overview stays asleep", () => {
+  const before = { tick: 3, loop: 0, agents: [{ id: "reporter", place: "office" }] };
+  const after = { ...before, tick: 4 };
+  assert.equal(frameTransition(before, after), null);
+  const sample = frameTransition(before, after, true);
+  assert.deepEqual(sample(.25), { ...before, renderTick: 3.25 });
+  assert.equal(sample(.75).agents, before.agents);
+  assert.equal(sample(1), after);
+  assert.equal(frameTransition(before, { ...after, loop: 1 }, true), null);
+});

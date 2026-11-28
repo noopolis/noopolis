@@ -102,3 +102,18 @@ test("the 200-agent public skin preview exposes the same terminals, neighborhood
   };
   assert.deepEqual(snapshot(preview), snapshot(saved));
 });
+
+test("a resident, a private car and the public bus have separately searchable identities", () => {
+  const project = canalMetropolis(1), city = metropolisScene(project);
+  const driver = project.people[0], car = { vehicleId: driver.id, mode: "drive", driver: driver.id, at: [3, 0, 1] };
+  const bus = { vehicleId: "bus/river/1", mode: "bus", service: "river", at: [2, 0, 6] };
+  const vehicles = new Map([car, bus].map(v => [v.vehicleId, v]));
+  const { entries, byId } = createPlaceIndex(city, project, vehicles);
+  assert.equal(byId.get(driver.id).type, "agent");
+  const [found] = searchPlaces(entries, "cars " + driver.name, "vehicle");
+  assert.equal(found.vehicleId, driver.id);
+  assert.notEqual(found.id, driver.id);
+  assert.deepEqual([found.x, found.z], [3, 1]);
+  assert.equal(searchPlaces(entries, "buses", "vehicle")[0].name, "Bus 1");
+  assert.deepEqual(searchPlaces(createPlaceIndex(city, project).entries, "", "vehicle"), []);
+});

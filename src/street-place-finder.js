@@ -103,6 +103,8 @@ export function createStreetPlaceFinder({ pane, button, city, project, onOpen, o
     vehicleIds = new Set(fleet?.keys());
     rows.clear();
     active = null;
+    input.removeAttribute("aria-activedescendant");
+    list.removeAttribute("aria-activedescendant");
     for (const [i, entry] of entries.entries()) {
       rows.set(entry.id, resultRow(entry, prefix + "-result-" + i));
     }
@@ -201,7 +203,7 @@ export function createStreetPlaceFinder({ pane, button, city, project, onOpen, o
     button.setAttribute("aria-expanded", "true");
     (focusSearch ? input : heading).focus({ preventScroll: true });
     map = createFinderMap(find(".place-finder-map"), city, entries, {
-      onPick: choose, onPreview: id => mark(id ?? keyboard, id != null), getAgentPosition, getVehiclePosition: id => getVehicles?.().get(id),
+      onPick: choose, onPreview: id => mark(id ?? keyboard, id != null), getAgentPosition, getVehiclePosition: id => getVehicles?.()?.get(id),
     });
     results();
     sizing = new ResizeObserver(resize);

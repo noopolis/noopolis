@@ -92,7 +92,8 @@ export function streetLive(canvas, city, project, resolve) {
     },
     agentPose(id) {
       const p = byId.get(id), driving = p?.vehicleId && !p.parkingPlace && (p.mode === "drive" || p.mode === "cart");
-      return driving ? vehiclePoses.get(p.vehicleId) || p : p;
+      const car = driving && vehiclePoses.get(p.vehicleId);
+      return car ? { ...p, at: car.at, heading: car.heading } : p;
     },
     get vehicles() { return vehiclePoses; },
     trackingPose(entry) {
