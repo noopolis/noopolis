@@ -1,3 +1,4 @@
+import { choosePlace } from "../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -36,7 +37,6 @@ test("a Canal Metropolis resident is visible in the apartment, on the commute an
   url.searchParams.set("project", project.id);
   await page.goto(url.href);
   const pane = page.locator('[data-pane="world"] .orbit-pane[data-skin="metropolis"]');
-  const place = pane.getByLabel("Find a place");
   const seat = person => pane.locator('.city-resident[data-orbit-id="' + person.id + '"]');
   const street = pane.locator(".live-world-status");
   await street.waitFor({ state: "attached" });
@@ -45,14 +45,14 @@ test("a Canal Metropolis resident is visible in the apartment, on the commute an
   assert.equal(await pane.locator(".live-world-layer").count(), 0, "residents underneath closed roofs leave no avatars on the street");
   await capture("metropolis-closed-apartment");
 
-  await place.selectOption(home);
+  await choosePlace(pane, home);
   await seat(worker).waitFor({ state: "visible" });
   await seat(student).waitFor({ state: "visible" });
   await capture("metropolis-home");
-  await place.selectOption(workplace);
+  await choosePlace(pane, workplace);
   await seat(worker).waitFor({ state: "attached" });
   assert.equal(await seat(worker).isVisible(), false, "the worker has not reached their desk");
-  await place.selectOption("");
+  await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
   await page.getByRole("button", { name: "Play live simulation" }).click();
   await page.waitForFunction(() => {
     const world = document.querySelector('[data-pane="world"] .orbit-pane');
@@ -66,10 +66,10 @@ test("a Canal Metropolis resident is visible in the apartment, on the commute an
     return Number(world?.dataset.liveTick) >= 5 && world?.dataset.liveAgents === "0";
   });
   await page.getByRole("button", { name: "Pause live simulation" }).click();
-  await place.selectOption(workplace);
+  await choosePlace(pane, workplace);
   await seat(worker).waitFor({ state: "visible" });
   await capture("metropolis-workplace");
-  await place.selectOption(home);
+  await choosePlace(pane, home);
   await seat(student).waitFor({ state: "visible" });
   assert.equal(await seat(worker).isVisible(), false);
   assert.deepEqual(errors, []);
@@ -99,7 +99,7 @@ test("the city preset opens from Welcome, shows walkable paths and sleeps when h
   assert.notDeepEqual(await screenshot(), before);
   const directory = process.env.NOOPOLIS_LIVE_ARTIFACTS;
   if (directory) { await mkdir(directory, { recursive: true }); await page.screenshot({ path: path.join(directory, "canal-walkways.png") }); }
-  await city.getByLabel("Find a place").selectOption("lockside-park");
+  await choosePlace(city, "lockside-park");
   await city.getByLabel("Lockside Park paths and benches").waitFor();
   assert.equal(await city.getByRole("button", { name: "Street plan", exact: true }).count(), 1);
   await page.getByRole("button", { name: "Play live simulation" }).click();

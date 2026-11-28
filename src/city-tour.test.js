@@ -1,3 +1,4 @@
+import { choosePlace } from "../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { europeanDistrict } from "./european-district.js";
@@ -215,7 +216,7 @@ test("every street tool remains tappable beside Add in a phone, landscape and sp
   await page.setViewportSize({ width: 1000, height: 680 });
   await page.getByRole("button", { name: "Split", exact: true }).click();
   await checkTools(1000, 680, "Show interior");
-  await world.getByLabel("Find a place").selectOption("summit-venue");
+  await choosePlace(world, "summit-venue");
   await checkTools(1000, 680, "Find a room");
   await checkTools(320, 680, "Find a room");
   const space = await world.locator(".orbit-space").boundingBox(), target = await world.getByRole("button", { name: "Close road" }).boundingBox();

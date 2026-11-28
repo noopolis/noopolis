@@ -1,3 +1,4 @@
+import { choosePlace } from "../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { framingPose } from "./camera-flight.js";
@@ -75,7 +76,7 @@ test("district and house clicks ease on the same split-view canvas and hand back
     await page.clock.runFor(1000);
     assert.equal(await zoom(), interrupted);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await world.getByLabel("Find a place").selectOption("home-cable");
+    await choosePlace(world, "home-cable");
     assert.ok(await zoom() > middle);
     assert.equal(await world.locator(".city-pane").getAttribute("data-cutaway"), "home-cable");
     assert.equal(new URL(page.url()).searchParams.get("place"), "home-cable");

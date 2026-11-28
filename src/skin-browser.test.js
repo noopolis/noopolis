@@ -1,3 +1,4 @@
+import { choosePlace, openPlaceFinder } from "../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
@@ -85,8 +86,7 @@ test(
   async (t) => {
     const page = await open(t, europeanDistrict());
     const scope = (id) => page.locator('.city-pane[data-city-scope="' + id + '"]');
-    const place = page.getByLabel("Find a place");
-    await place.selectOption("lakeside");
+    await choosePlace(page, "lakeside");
     await scope("lakeside").waitFor();
     await page.getByRole("button", { name: "Open G7 summit venue", exact: true }).press("Enter");
     await scope("summit-venue").waitFor();
@@ -97,7 +97,7 @@ test(
     await scope("european-union").waitFor();
     assert.equal(await page.getByLabel("Find a room").inputValue(), "european-union/1");
     await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
-    await place.selectOption("quill-household");
+    await choosePlace(page, "quill-household");
     const resident = page.locator('[data-orbit-id="quill-3"]');
     await resident.click();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "quill-3");
@@ -114,9 +114,9 @@ test(
     await page.locator(".city-connections").getByRole("button", { name: "Quill household" }).click();
     assert.equal(await page.locator(".city-pane").getAttribute("data-city-scope"), "quill-household");
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "quill-3");
-    await place.selectOption("hospital");
+    await choosePlace(page, "hospital");
     await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
-    await place.selectOption("airport");
+    await choosePlace(page, "airport");
     await scope("airport").waitFor();
     assert.match(await page.getByLabel("Find a room").innerText(), /Terminal operations/);
     await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
@@ -147,7 +147,7 @@ test(
 
 test("entering and leaving a summit connects the hall to its place in the neighborhood", options, async t => {
   const page = await open(t, europeanDistrict());
-  await page.getByLabel("Find a place").selectOption("lakeside");
+  await choosePlace(page, "lakeside");
   const world = page.locator('[data-pane="world"]');
   const canvas = await world.locator("#orbit").elementHandle();
   const sameCanvas = () => canvas.evaluate(el => el === document.querySelector("#orbit"));
@@ -179,7 +179,7 @@ test("entering and leaving a summit connects the hall to its place in the neighb
 test("every Lakeside roof reveals its rooms and occupants on zoom and closes again in the street", options, async (t) => {
   const project = europeanDistrict();
   const page = await open(t, project);
-  await page.getByLabel("Find a place").selectOption("lakeside");
+  await choosePlace(page, "lakeside");
   const city = page.locator('.orbit-pane[data-skin="city"]');
   const url = page.url();
 
@@ -386,14 +386,16 @@ test("roof and park lettering can be found in the world, by keyboard and on the 
   await fit.click();
   await page.setViewportSize({ width: 390, height: 760 });
   await button("Street plan").click();
-  assert.equal(await pane.getByLabel("Find a place").locator('option[value="' + parkBuilding.id + '"]').textContent(), parkBuilding.name);
+  const finder = await openPlaceFinder(pane);
+  assert.equal(await finder.getByRole("option", { name: parkBuilding.name, exact: true }).count(), 1);
   assert.deepEqual(await appearance(roof), ["1", "auto"]);
-  assert.equal(await pane.getByLabel("Find a place").locator('option[value="' + id + '"]').textContent(), name);
+  assert.equal(await finder.getByRole("option", { name, exact: true }).count(), 1);
+  await finder.getByRole("button", { name: "Close finder" }).click();
   const label = await roof.boundingBox();
   assert.ok(label.x >= 0 && label.x + label.width <= 390);
   await roof.tap();
   await page.locator('[data-city-scope="' + id + '"]').waitFor();
   await fit.click();
-  await pane.getByLabel("Find a place").selectOption(id);
+  await choosePlace(pane, id);
   await page.locator('[data-city-scope="' + id + '"]').waitFor();
 });

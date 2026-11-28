@@ -1,3 +1,4 @@
+import { choosePlace } from "../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyWorkspace, STORAGE } from "./model.js";
@@ -31,9 +32,10 @@ test("the same Roman canvas takes the camera through two cities, a household's s
     assert.notEqual(await page.locator("[data-zoom]").textContent(), "100%");
     await button("Latium").click();
     await page.getByRole("heading", { name: "Latium", exact: true }).waitFor();
-    await page.getByLabel("Find a place or resident").selectOption("stylus-02");
+    await choosePlace(page, "stylus-02");
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "stylus-02");
-    await button("Rome").click();
+    await focus("rome-household");
+    await button("Back to Rome").click();
     await focus("rome");
     await roman.getByRole("button", { name: "Back to Latium" }).click();
     await button("Ostia").click();
@@ -41,9 +43,8 @@ test("the same Roman canvas takes the camera through two cities, a household's s
     const cityZoom = parseInt(await page.locator("[data-zoom]").textContent());
     assert.ok(cityZoom > 100);
     assert.ok(await sameWorld());
-    const places = roman.getByLabel("Find a place or resident");
     const resident = roman.getByRole("button", { name: "Inspect MODIUS-04", exact: true });
-    await places.selectOption("ostia-household");
+    await choosePlace(roman, "ostia-household");
     await resident.waitFor();
     assert.ok(parseInt(await page.locator("[data-zoom]").textContent()) > cityZoom);
     assert.equal(await resident.getAttribute("aria-description"), "Hand mill");
@@ -53,13 +54,14 @@ test("the same Roman canvas takes the camera through two cities, a household's s
     assert.ok(await sameWorld());
     await button("Go down one floor").click();
     assert.equal(await resident.getAttribute("aria-description"), "Hand mill");
-    await places.selectOption("ostia-workplace");
+    await choosePlace(roman, "ostia-workplace");
     const station = roman.locator('.city-resident[data-orbit-id="modius-04"]');
     await station.waitFor({ state: "attached" });
     assert.equal(await station.getAttribute("aria-description"), "Grain measure");
     assert.equal(await station.isVisible(), false, "the agent is still at the household hand mill");
     assert.ok(await sameWorld());
-    await places.selectOption("modius-04");
+    await choosePlace(roman, "modius-04");
+    await focus("ostia-household");
     await button("Routine").click();
     await button("Add daily trip").click();
     const transport = page.getByLabel("Transport", { exact: true });
@@ -74,7 +76,7 @@ test("the same Roman canvas takes the camera through two cities, a household's s
     await transport.selectOption("Cart");
     await button("Save trip").click();
     await page.reload();
-    await focus("ostia-workplace");
+    await focus("ostia-household");
     const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), STORAGE);
     assert.equal(saved.societies[0].people.find(p => p.id === "modius-04").trips[0].mode, "Cart");
     assert.deepEqual(errors, []);
@@ -125,7 +127,7 @@ test("leaving the upper floor closes its roof progressively as the camera flies 
     await page.context().setOffline(true);
     await page.goto(new URL("../dist/offline.html?page=library&skin=roman-empire", import.meta.url).href);
     const world = page.getByRole("dialog", { name: "Roman Empire" }), pane = world.locator(".orbit-pane");
-    await world.getByLabel("Find a place or resident").selectOption("ostia-household");
+    await choosePlace(world, "ostia-household");
     await world.getByRole("button", { name: "Take stairs up" }).click();
     const canvas = await world.locator("#orbit").elementHandle();
     const depth = async () => Number(await pane.getAttribute("data-cut-depth"));

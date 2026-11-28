@@ -1,3 +1,4 @@
+import { choosePlace } from "../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { canalWard } from "./canal-ward.js";
@@ -94,15 +95,14 @@ test("Apartment visits and cross-skin trips keep the real household and person i
     await page.context().setOffline(true);
     await page.goto(url.href);
     const world = page.locator('[data-pane="world"]');
-    const locator = world.getByLabel("Find a place");
-    await locator.waitFor();
+    await world.getByRole("button", { name: "Find a place", exact: true }).waitFor();
     assert.equal(await world.locator(".orbit-space").getAttribute("data-mode"), "pan");
-    await locator.selectOption("home-alder");
+    await choosePlace(world, "home-alder");
     assert.equal(await world.locator(".orbit-pane").getAttribute("data-cut-depth"), "1");
     await world.getByRole("button", { name: "Go up one floor" }).click();
-    assert.equal(await locator.inputValue(), "home-amber");
+    assert.equal(await world.locator(".city-pane").getAttribute("data-city-scope"), "home-amber");
     assert.equal(new URL(page.url()).searchParams.get("place"), "home-amber");
-    await locator.selectOption("home-anvil");
+    await choosePlace(world, "home-anvil");
     await world.locator('.city-resident[data-orbit-id="orbit-006"]').click();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "orbit-006");
     await world.locator('.city-connections [data-city-go="switchyard-works"]').click();
