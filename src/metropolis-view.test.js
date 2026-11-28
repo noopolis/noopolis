@@ -37,6 +37,8 @@ test("Roman architecture shares the layout and switches the exterior mesh", () =
   assert.deepEqual(roman.bounds, modern.bounds);
   assert.deepEqual([...roman.places].map(([id, p]) => [id, p.floor, p.building.x, p.building.z]),
     [...modern.places].map(([id, p]) => [id, p.floor, p.building.x, p.building.z]));
+  assert.ok(modern.streetPaths.stops.rail.length);
+  assert.equal(roman.streetPaths.stops.rail.length, 0);
   assert.notDeepEqual(roman.mesh.vertices, modern.mesh.vertices);
 });
 

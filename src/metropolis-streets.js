@@ -56,7 +56,7 @@ export function metropolisMesh(city, roman) {
   streetPavement(mesh, "box", x, -.07, z, width, .12, depth, roman ? "#baa689" : "#747e81");
   canalMesh(mesh, city, roman);
   const firstRow = Math.min(...city.blocks.map(b => b.z)), blockDepth = city.blocks[0].depth;
-  const rail = !roman && railRightOfWay(city, [...new Set(city.blocks.map(b => b.x))], city.blocks[0].width,
+  const rail = railRightOfWay(city, [...new Set(city.blocks.map(b => b.x))], city.blocks[0].width,
     firstRow + (blockDepth + city.streetWidth) / 2, true).dedicated;
   for (const [i, block] of city.blocks.entries()) {
     const { x, z, width: w, depth: d } = block;
@@ -65,14 +65,14 @@ export function metropolisMesh(city, roman) {
     mesh.ground(x, z, w - .16, 1.15, .281, roman ? "#d0ac85" : "#dad2b6");
     mesh.ground(x, z, 1.2, d - .15, .282, roman ? "#d0ac85" : "#dad2b6");
     if (rail && z === firstRow) {
-      // Reserve the front of each trackside plot for the station. Each floor
-      // fits its building setback while the street and rear through path stay clear.
+      // The installed right of way sets the lots in every architectural style.
+      // The Roman skin uses the same space as a paved forecourt.
       for (const b of block.sites) if (b.side === 1 && b.kind !== "park") {
         b.shell.depth = Math.min(b.shell.depth, d * .306);
         b.z = z + b.shell.depth / 2 + .67;
       }
-      mesh.ground(x, z + d / 2 - 1.91, w - .42, 3.62, .292, "#d8d1b9");
-      mesh.ground(x, z + d / 2 - .18, w - .63, .09, .297, "#dbab60");
+      mesh.ground(x, z + d / 2 - 1.91, w - .42, 3.62, .292, roman ? "#d3b893" : "#d8d1b9");
+      if (!roman) mesh.ground(x, z + d / 2 - .18, w - .63, .09, .297, "#dbab60");
     }
     for (let lot = 0; lot < 4; lot++) {
       const side = lot < 2 ? 1 : -1;
