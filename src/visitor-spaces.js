@@ -1,4 +1,5 @@
 import { citySurfaceIndex } from "./city-surfaces.js";
+import { seatExitLanes } from "./indoor-walk.js";
 import { nativeWorld } from "./public-transport.js";
 import { moveAgents } from "./street-walk-routes.js";
 import { publicWaitingBays } from "./street-waiting-space.js";
@@ -107,12 +108,13 @@ export function outsideVisitorSpaces(city) {
 export function floorVisitorSpaces(floor, geometry) {
   const { base, sy, passages, seats } = floor;
   const rooms = new Map();
-  let surface;
+  let surface, exits;
   function prepare(passage) {
     if (!surface) {
       const limits = passages.map(p => p.bounds);
       const bounds = [0, 1, 2, 3].map((_, i) => (i % 2 ? Math.max : Math.min)(...limits.map(b => b[i])));
       surface = citySurfaceIndex(bounds, geometry());
+      exits = seatExitLanes(floor);
     }
     const [left, right, back, front] = passage.bounds, [doorX, , doorZ] = passage.door;
     const side = Math.sign((front + back) / 2 - doorZ), step = .39 * sy, radius = .23 * sy;
@@ -149,6 +151,12 @@ export function floorVisitorSpaces(floor, geometry) {
     for (const node of queue) {
       if (gap(node.at, entry) < clearance || lanes.some(p => gap(p, node.at) < clearance) ||
           spots.some(s => gap(s.at, node.at) < clearance)) continue;
+      const blocksChair = exits.some(([a, b]) => {
+        const dx = b[0] - a[0], dz = b[2] - a[2];
+        const t = Math.max(0, Math.min(1, ((node.at[0] - a[0]) * dx + (node.at[2] - a[2]) * dz) / (dx * dx + dz * dz || 1)));
+        return Math.hypot(node.at[0] - a[0] - t * dx, node.at[2] - a[2] - t * dz) < clearance;
+      });
+      if (blocksChair) continue;
       const path = [];
       for (let n = node; n; n = n.prev) path.push(n.at);
       if (spots.some(s => path.some(p => gap(p, s.at) < clearance))) continue;
