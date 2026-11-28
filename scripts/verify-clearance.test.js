@@ -12,6 +12,22 @@ test("portable pedestrian checks keep a waiting or arrived agent in occupied spa
   assert.throws(() => verify(sample(0, "waiting"), [{ kind: "presence.arrived", actor: "a", payload: { at } }]), /overlaps a/);
 });
 
+test("a passenger stepping out of a car cannot cross another pedestrian between ticks", () => {
+  const walk = (a, b, from, to) => ({ stage: "egress", from, to, at: b, trail: [a, b], trailTimes: [0, 1] });
+  const west = [-1, .3, 0, 0], east = [1, .3, 0, 0], north = [0, .3, -1, 0], south = [0, .3, 1, 0];
+  function cross(from, to, height = .3) {
+    const leg = walk([north[0], height, north[2], 0], [south[0], height, south[2], 0], from, to);
+    const verify = pedestrianVerifier({ minimum: .5 });
+    verify({ tick: 9, transit: [] }, [
+      { kind: "presence.arrived", actor: "walker", payload: { at: east, trail: [west, east], trailTimes: [.25, .5] } },
+      { kind: "presence.arrived", actor: "driver", payload: { at: leg.at, footSegments: [leg] } },
+    ]);
+  }
+  assert.throws(() => cross(.25, .5), /on foot at tick 9/);
+  assert.doesNotThrow(() => cross(.50, .75));
+  assert.doesNotThrow(() => cross(.25, .5, 3));
+});
+
 test("the portable verifier catches a crossing between clear observations and a doubled parking bay", () => {
   const sizes = { east: [2, 1, 1], north: [2, 1, 1] };
   const east = { id: "east", at: [4, 0, 0, 0], trail: [[-4, 0, 0, 0], [4, 0, 0, 0]] };

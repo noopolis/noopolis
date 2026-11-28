@@ -48,13 +48,58 @@ export function verifyClearance(sample, sizes) {
   }
 }
 
-// Check the minimum declared personal space at each published tick, including
-// people standing at their last arrival after their foot course has ended.
+// Each recorded pedestrian segment is linear in time. Check the closest
+// approach during the part of the tick that both people are actually on foot.
+function verifyWalkingTrails(sample, events, stationary, minimum) {
+  const legs = [];
+  function add(id, a, b, start, end, stationary = false) {
+    if (end > start) legs.push({ id, a, b, start, end, stationary, x: Math.min(a[0], b[0]), right: Math.max(a[0], b[0]) });
+  }
+  function trace(id, record) {
+    for (const part of record.footSegments?.length ? record.footSegments : [record]) {
+      const { trail, trailTimes: times, from, to } = part;
+      if (!trail?.length || times?.length !== trail.length || part.awaitingEntry) continue;
+      // A full trip uses place names in from/to. Foot segments use tick fractions.
+      const offset = typeof from === "number" ? from : 0, span = typeof to === "number" ? to - offset : 1;
+      for (let i = 1; i < trail.length; i++)
+        add(id, trail[i - 1], trail[i], offset + span * times[i - 1], offset + span * times[i]);
+    }
+  }
+  const departed = new Set();
+  for (const e of events) {
+    if (e.kind === "presence.left") departed.add(e.actor);
+    if (e.kind === "presence.arrived" || e.kind === "service.boarded") trace(e.actor, e.payload);
+  }
+  for (const p of sample.transit || []) if (p.stage !== "riding") trace(p.agent, p);
+  if (!legs.length) return;
+  for (const [id, at] of stationary) if (!departed.has(id)) add(id, at, at, 0, 1, true);
+  legs.sort((a, b) => a.x - b.x);
+  for (let i = 0; i < legs.length; i++) {
+    const a = legs[i];
+    for (let j = i + 1; j < legs.length && legs[j].x < a.right + minimum; j++) {
+      const b = legs[j], start = Math.max(a.start, b.start), end = Math.min(a.end, b.end);
+      if (a.id === b.id || end <= start || (a.stationary && b.stationary)) continue;
+      let squared = 0, dot = 0, speed = 0;
+      for (let axis = 0; axis < 3; axis++) {
+        const va = (a.b[axis] - a.a[axis]) / (a.end - a.start), vb = (b.b[axis] - b.a[axis]) / (b.end - b.start);
+        const distance = a.a[axis] - b.a[axis] + va * (start - a.start) - vb * (start - b.start);
+        const delta = (va - vb) * (end - start);
+        squared += distance * distance; dot += distance * delta; speed += delta * delta;
+      }
+      const t = speed ? Math.max(0, Math.min(1, -dot / speed)) : 0;
+      if (squared + t * (2 * dot + t * speed) < minimum * minimum)
+        throw Error(a.id + " overlaps " + b.id + " on foot at tick " + sample.tick + ", fraction " + (start + t * (end - start)));
+    }
+  }
+}
+
+// Include people standing at their last arrival after their foot course has ended.
 export function pedestrianVerifier(declaration) {
   const stationary = new Map(Object.entries(declaration?.starts || {}));
   return (sample, events) => {
     if (!declaration) return;
     const size = declaration.minimum, limit = size * (1 - 1e-6), cells = new Map();
+    verifyWalkingTrails(sample, events, stationary, limit);
     for (const event of events) {
       if (event.kind === "presence.left") stationary.delete(event.actor);
       else if (event.kind === "presence.arrived" && event.payload.at) stationary.set(event.actor, event.payload.at);
