@@ -36,7 +36,7 @@ export function modernTransitCity(project) {
   return transportCity(project) && sceneArchitecture(project) === "modern";
 }
 
-function nativeWorld(project) {
+export function nativeWorld(project) {
   const source = project?.worldFiles?.Simfile;
   if (typeof source !== "string") return;
   const cached = nativeSources.get(project);

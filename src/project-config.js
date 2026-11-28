@@ -2,6 +2,14 @@ import { wireTools } from "./tool-wiring.js";
 import { stringify } from "yaml";
 import { cityEnvironment, generatedCityWorld } from "./city-environment.js";
 export { tickMinutes } from "./sim-time.js";
+export function tripPlace(label, person, sites) {
+  if (!label) return null;
+  const match = value => value?.toLowerCase() === label.toLowerCase();
+  const exact = sites.find(site => match(site.id)) || sites.find(site => match(site.name));
+  if (exact) return exact.id;
+  const homes = sites.filter(site => site.groupType === "Household" && person.teamIds.includes(site.id));
+  return homes.length === 1 && (match("home") || person.story?.includes(" at " + label + " in ")) ? homes[0].id : null;
+}
 export const yamlText = (value) => stringify(value, { lineWidth: 0 });
 export function simulationSource(s) {
   if (s.worldFiles?.Simfile !== undefined) return s.worldFiles.Simfile;

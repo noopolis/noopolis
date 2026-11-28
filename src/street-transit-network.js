@@ -1,5 +1,6 @@
 import { sampledPath } from "./street-paths-graph.js";
 import { curbQueue } from "./street-paths-curb.js";
+import { waitingSpace } from "./street-waiting-space.js";
 
 const byId = (a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 
@@ -72,12 +73,16 @@ export function transitNetwork(city, search, physicalSite, lines) {
     if (!cache.has(key)) cache.set(key, choose(a, b, requested));
     return cache.get(key);
   }
-  const queues = new WeakMap();
-  function queueAt(stop, index) {
-    if (!queues.has(stop)) queues.set(stop, curbQueue(stop, network.walk, signed, city.residentScale || 1));
-    const positions = queues.get(stop);
-    const assigned = Number.isSafeInteger(index) ? Math.max(0, index) : 0;
-    return positions[Math.min(assigned, positions.length - 1)];
+  const queues = new Map(), signs = [...signed].filter(Boolean).map(node => node.at);
+  function queueAt(stop, index = 0, individual = false) {
+    const origin = network.walk.nodeAt(stop.walk);
+    if (!individual && !index) return { at: stop.walk, distance: 0 };
+    if (!queues.has(origin)) {
+      const space = waitingSpace(city, stop, signs);
+      const curb = space ? null : curbQueue(stop, network.walk, signed, city.residentScale || 1);
+      queues.set(origin, space || (i => curb[i + 1]));
+    }
+    return queues.get(origin)(Math.max(0, individual ? index : index - 1));
   }
   return { lines, journey, queueAt };
 }

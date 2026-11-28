@@ -10,22 +10,11 @@ import { createCityWeather } from "./city-weather.js";
 import { streetWeatherSurface, buildingWeatherSurface } from "./city-weather-surface.js";
 import { streetLampPools } from "./street-lights.js";
 import { publicMode } from "./street-transit-world.js";
+import { recordedWaitingPlaces, waitingRiders } from "./street-platform-crowd.js";
 
 // Each world engine keeps its own camera and scene. These adapters say where its places are,
 // which seated figures a live agent replaces, and where the weather has to stay outside.
 const atSeat = (pose) => pose.seated && !pose.moving;
-
-function curbQueue(agents) {
-  const sizes = new Map(), positions = new Map();
-  const atStop = agents.filter(a => a.stage === "waiting" || a.stage === "access");
-  atStop.sort((a, b) => Number(b.stage === "waiting") - Number(a.stage === "waiting") || a.id.localeCompare(b.id));
-  for (const agent of atStop) {
-    const key = agent.service + "/" + agent.board, index = sizes.get(key) || 0;
-    positions.set(agent.id, index);
-    sizes.set(key, index + 1);
-  }
-  return positions;
-}
 
 export function streetLive(canvas, city, project, resolve) {
   const layer = liveLayer(canvas, project), lookup = streetLocator(city, project, resolve);
@@ -37,6 +26,7 @@ export function streetLive(canvas, city, project, resolve) {
   let weather;
   const fleet = streetFleet(router, locate, scale);
   let poses = [], outside = [], traffic = [], missing = "", paths = null, bedtime = false;
+  let recordedPlaces;
   function locate(key, id) {
     let byPlace = locations.get(id);
     if (!byPlace) locations.set(id, byPlace = new Map());
@@ -53,7 +43,8 @@ export function streetLive(canvas, city, project, resolve) {
         if (city.transit?.explicit && !city.transit.modes.has(body.mode)) continue;
         vehicles.set(body.id,body);
       }
-      const agents = layer.frame?.agents || [], queue = curbQueue(agents);
+      const agents = layer.frame?.agents || [], queue = layer.frame?.physicalWalk ? new Map() : waitingRiders(agents, city.transit);
+      if (queue.size) recordedPlaces ??= recordedWaitingPlaces(project, router);
       const minute = layer.motion?.minute;
       bedtime = minute !== undefined && (minute >= 22 * 60 || minute < 6 * 60);
       poses = agents.map(agent => {
@@ -64,7 +55,7 @@ export function streetLive(canvas, city, project, resolve) {
         const rider = aboard ? { ...agent, vehicleAt: aboard.at, vehicleMode: aboard.mode } : queue.has(agent.id) ? { ...agent, queueIndex: queue.get(agent.id) }
           : legacy?.origin ? { ...agent, fromParking: legacy.fromParking, toParking: legacy.toParking } : agent;
         const physical = agent.service && city.transit?.physicalStops.get(agent.service);
-        let pose = streetPose(rider, locate, router, people.get(agent.id), scale, physical);
+        let pose = streetPose(rider, locate, router, people.get(agent.id), scale, physical, recordedPlaces);
         if (!agent.moving && !agent.offstage) {
           const bed = bedtime && pose.household && lookup.bed(pose.household, agent.id);
           if (bed) pose = { ...pose, ...bed, seated: false, posture: "sleeping" };
