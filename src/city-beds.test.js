@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canalWard } from "./canal-ward.js";
+import { canalMetropolis, canalWard } from "./canal-ward.js";
 import { floorInWorld } from "./city-cutaway.js";
 import { anchorsOnly, materialRgb } from "./city-mesh.js";
 import { detailedRobotParts, robotPillowHeight, robotPillowOffset, simpleSleepingRobot } from "./robot-body.js";
@@ -8,6 +8,7 @@ import { robotHardware } from "./robot-design.js";
 import { romanEmpire } from "./roman-empire-preset.js";
 import { sceneBranch } from "./scene-kind.js";
 import { metropolisScene, neighborhoodScene } from "./street-models.js";
+import { streetContext } from "./street-paths-context.js";
 import { trafficPoint } from "./traffic-render.js";
 
 const sortedIds = list => list.map(p => p.id).sort();
@@ -92,5 +93,24 @@ test("Ostia keeps its workers downstairs by day and its own beds upstairs, inclu
     assert.deepEqual(night.seats.map(s => s.p.id), couple ? ["young-clerk"] : []);
     assert.ok(night.base > day.ceiling);
     assert.equal([...onBed.values()].some(berths => berths.length === 2), couple);
+  }
+});
+
+test("an occupied bedside leaves the apartment stair and every bedroom doorway clear", () => {
+  const project = canalMetropolis(50), { city, locate } = streetContext(project)();
+  for (const name of ["home-iris", "home-brook"]) {
+    const building = city.places.get(name).building;
+    const resident = new Map(building.unitSites.flatMap(site => site.members.map(p => [p.id, locate(site.id, p.id)])));
+    for (const [id, origin] of resident) for (const leg of origin.indoor(origin, undefined).legs) {
+      if (leg.a.floor !== leg.b.floor || ![leg.a.surface, leg.b.surface].includes("doorway")) continue;
+      const d = leg.b.at.map((v, i) => v - leg.a.at[i]);
+      for (const [other, rest] of resident) {
+        if (id === other || leg.a.floor !== rest.inside.floor) continue;
+        const rel = rest.at.map((v, i) => v - leg.a.at[i]);
+        const t = Math.max(0, Math.min(1, d.reduce((sum, n, i) => sum + n * rel[i], 0) / (leg.span ** 2)));
+        const gap = Math.hypot(...rel.map((v, i) => v - t * d[i]));
+        assert.ok(gap >= .65 * rest.interiorScale, id + " cannot pass the bedside occupied by " + other);
+      }
+    }
   }
 });
