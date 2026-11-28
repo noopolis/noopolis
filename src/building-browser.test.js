@@ -1,3 +1,4 @@
+import { choosePlace } from "../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { summitWorld } from "./summit-worlds.js";
@@ -207,7 +208,7 @@ test(
     await stairsUp.click();
     assert.equal(await canvas.evaluate((el) => el === document.querySelector("#orbit")), true);
     assert.ok(await page.getByRole("button", { name: "Open Observer delegation", exact: true }).isVisible());
-    await page.getByLabel("Find a place").selectOption("summit-venue");
+    await choosePlace(page, "summit-venue");
     const pane = page.locator('.city-pane[data-city-scope="summit-venue"]');
     assert.equal(await pane.getByLabel("Building floor").inputValue(), "1");
     assert.ok(await pane.getByRole("button", { name: "Open Observer delegation", exact: true }).isVisible());

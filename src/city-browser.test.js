@@ -1,3 +1,4 @@
+import { choosePlace } from "../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -37,7 +38,7 @@ test(
     await page.locator(".city-pane").waitFor();
     const text = () => page.locator(".map-title p").innerText();
     assert.equal(await text(), "3 homes · 1 school · 1 workplace · 9 residents");
-    await page.getByLabel("Find a place").selectOption("lockside");
+    await choosePlace(page, "lockside");
     await page.locator('[data-city-scope="lockside"] .city-building:visible').first().waitFor();
     assert.equal(await text(), "3 homes · 1 school · 1 workplace · 9 residents");
     await page.locator(".orbit-path button").first().click();
@@ -168,7 +169,7 @@ test(
     await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 740 });
-      await page.getByLabel("Find a place").selectOption("lockside-works");
+      await choosePlace(page, "lockside-works");
       await settle(page);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
       const toolbar = await page.locator(".city-toolbar").boundingBox();

@@ -1,3 +1,4 @@
+import { openPlaceFinder } from "../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -118,14 +119,15 @@ test("at a focused station the physical service can be inspected at rest, depart
     await page.addScriptTag({content:file(".js")});
     for(const {project,frames} of cases) {
       await page.evaluate(([p,sw,f])=>{window.placeTransit(p,sw);window.street.draw(f);},[project,mobile,frames[0]]);
-      const pane=page.locator(".orbit-pane"), stops=page.getByLabel("Find a place",{exact:true});
+      const pane=page.locator(".orbit-pane"), stops=await openPlaceFinder(page);
       const body=frames[0].vehicles?.find(v=>v.service);
       if(!body) {
         assert.equal(await pane.getAttribute("data-transit-stations"),"0");
-        assert.equal(await stops.locator("option").filter({hasText:/station$/}).count(),0); continue;
+        assert.equal(await stops.getByRole("option",{name:/station$/i}).count(),0);
+        await stops.getByRole("button",{name:"Close finder"}).click(); continue;
       }
       const kind=body.mode[0].toUpperCase()+body.mode.slice(1), name=kind+" station";
-      await stops.selectOption({label:name});
+      await stops.getByRole("option",{name,exact:true}).click();
       assert.equal(await pane.getAttribute("data-cutaway"),"", "Framing a transport station keeps the adjoining home closed");
       const at=await page.evaluate(at=>window.street.point([at[0],at[1]+1.04,at[2]]),body.at);
       if(mobile) await page.touchscreen.tap(at.x,at.y); else await page.mouse.move(at.x,at.y);

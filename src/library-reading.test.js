@@ -1,3 +1,4 @@
+import { choosePlace } from "../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyWorkspace, STORAGE } from "./model.js";
@@ -95,7 +96,7 @@ test("the City preview follows the same Canal Ward resident between home and wor
   const viewer = page.getByRole("dialog", { name: "City", exact: true });
   const summary = viewer.locator(".map-title p");
   assert.equal(await summary.innerText(), "50 homes · 5 schools · 5 workplaces · 200 residents");
-  await viewer.getByLabel("Find a place").selectOption("home-alder");
+  await choosePlace(viewer, "home-alder");
   await viewer.getByRole("button", { name: "Inspect Relay-001", exact: true }).click();
   await viewer.getByRole("status").getByText("Community reporter").waitFor();
   const resident = viewer.locator(".city-resident.chosen");
@@ -104,7 +105,7 @@ test("the City preview follows the same Canal Ward resident between home and wor
   assert.equal(await summary.innerText(), "22 agents · 22 desks · 2 floors");
   assert.equal(await resident.getAttribute("data-orbit-id"), "relay-001");
   await viewer.getByRole("button", { name: "Alder household", exact: true }).click();
-  assert.equal(await viewer.getByLabel("Find a place").inputValue(), "home-alder");
+  assert.equal(await viewer.locator(".city-pane").getAttribute("data-city-scope"), "home-alder");
   assert.equal(await resident.getAttribute("data-orbit-id"), "relay-001");
   assert.equal(page.url(), address.href);
   await viewer.getByRole("button", { name: "Back to Library" }).click();
@@ -116,7 +117,7 @@ test("the City preview follows the same Canal Ward resident between home and wor
   await viewer.waitFor({ state: "detached" });
   await page.goForward();
   await viewer.waitFor();
-  assert.equal(await viewer.getByLabel("Find a place").inputValue(), "");
+  assert.equal(await viewer.locator(".city-pane").getAttribute("data-city-scope"), "canal-ward");
   const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key))?.societies || [], STORAGE);
   assert.equal(stored.length, 0);
 });

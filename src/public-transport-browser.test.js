@@ -1,3 +1,4 @@
+import { openPlaceFinder } from "../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -33,11 +34,12 @@ test("a city can install a bus fleet, change rail, download its running day and 
   const stored = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).societies[0].liveSession.publicTransport, STORAGE);
   const counts = async (buses, trains, trams) => {
     await page.locator(`.city-pane[data-live-buses="${buses}"][data-live-trains="${trains}"][data-live-trams="${trams}"]`).waitFor();
-    const places = page.getByLabel("Find a place", { exact: true });
+    const places = await openPlaceFinder(page);
     for (const [mode, count] of [["Bus", buses], ["Train", trains], ["Tram", trams]]) {
-      const stations = places.locator("option").filter({ hasText: new RegExp("^" + mode + " station$") });
+      const stations = places.getByRole("option", { name: mode + " station", exact: true });
       assert.equal(await stations.count(), count > 0 ? 1 : 0);
     }
+    await places.getByRole("button", { name: "Close finder" }).click();
   };
   async function configure(buses, rail) {
     await button("Edit live session").click();
