@@ -2,8 +2,8 @@ import { roadAt, roadFurniture, roadShape, sectionPreview } from "./street-road-
 import { drawIcons, icon } from "./visuals.js";
 
 const tools = [
-  { kind: "road", collection: "roads", icon: "road" },
-  { kind: "walkway", collection: "walkways", icon: "footsteps" },
+  { kind: "road", collection: "roads", icon: "road", hint: "Traffic reroutes around it" },
+  { kind: "walkway", collection: "walkways", icon: "footsteps", hint: "People walk around it" },
 ];
 let nextHint = 0;
 const sameIds = (a, b) => a === b || (!!a && !!b && a.length === b.length && a.every((id, i) => id === b[i]));
@@ -14,7 +14,7 @@ export function streetRoadControls(canvas, toolbar, network, redraw) {
   const palette = document.createElement("div"), status = document.createElement("output");
   palette.className = "street-tool-palette";
   palette.setAttribute("role", "group"); palette.setAttribute("aria-label", "Close a section");
-  const prefix = document.createElement("span"); prefix.textContent = "Close"; prefix.setAttribute("aria-hidden", "true"); palette.append(prefix);
+  const heading = document.createElement("h3"); heading.textContent = "Streets"; heading.setAttribute("aria-hidden", "true"); palette.append(heading);
   status.className = "street-edit-status"; status.id = "street-edit-status-" + ++nextHint;
   status.setAttribute("aria-live", "polite"); status.setAttribute("aria-label", "Street edit status");
   status.setAttribute("aria-atomic", "true"); status.hidden = true;
@@ -25,7 +25,7 @@ export function streetRoadControls(canvas, toolbar, network, redraw) {
     button.setAttribute("aria-label", label);
     button.setAttribute("aria-pressed", "false"); button.setAttribute("aria-describedby", status.id);
     button.title = "Close or reopen a " + def.kind;
-    button.innerHTML = icon(def.icon) + "<span>" + label + "</span>";
+    button.innerHTML = icon(def.icon) + "<span><b>Close a " + def.kind + "</b><small>" + def.hint + "</small></span>";
     const sections = (network?.[def.collection] || []).filter(s => s.points?.length > 1 && s.halfWidth > 0)
       .map(s => roadShape({ ...s, kind: def.kind })).filter(s => s.length > 0);
     const tool = { ...def, button, sections, allowed: [] };

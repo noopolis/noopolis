@@ -49,15 +49,6 @@
 .city-toolbar .icon, .city-connections .icon { width: 14px; height: 14px; color: #bdd6a4; }
 .city-toolbar [aria-pressed="true"] { background: #c9d9ac; color: #273329; }
 .city-toolbar [aria-pressed="true"] .icon { color: #3d593e; }
-.city-toolbar .street-tool-palette { padding:2px 3px; gap:2px; }
-.street-tool-palette > span { display:none; padding-inline:3px; color:#c4cec2; }
-.city-toolbar .street-tool-palette button {
-  display:inline-flex; flex:none; gap:5px; align-items:center; justify-content:center; align-self:stretch;
-  min-height:26px; padding:2px 6px; color:#edf2e6; background:transparent; border:0; border-radius:4px;
-  font:inherit; cursor:pointer;
-}
-.city-toolbar .street-tool-palette button:hover { background:#40554c; }
-.city-toolbar .street-tool-palette [aria-pressed="true"] { color:#23372d; background:#c5ddaf; }
 .street-tool-palette :focus-visible { outline:2px solid #ecf7be; }
 .street-edit-status {
   position:absolute; z-index:6; left:9px; bottom:52px; padding:5px 9px; max-width:min(380px,calc(100% - 18px));
@@ -67,11 +58,6 @@
 .street-edit-status:is([data-state="closed"],[data-state="error"]) { border-color:#d1a575; color:#ffe1b1; }
 .city-pane[data-street-tool] .orbit-space:not(.dragging) { cursor:crosshair; }
 .city-pane[data-street-tool] .orbit-nodes { opacity:.52; }
-@container orbit-stage (max-width: 620px) {
-  .city-toolbar .street-tool-palette button { min-height:32px; }
-  .street-tool-palette button .icon { display:none; }
-  .city-toolbar .street-tool-palette { padding:0 2px; gap:0; }
-}
 .city-pane .orbit-nodes > :not(.orbit-nodes) {
   position: absolute; left: 0; top: 0; margin: 0; max-width: min(185px, 44%);
   line-height: 1.1; white-space: nowrap; transform-origin: 50% 100%;
@@ -168,12 +154,6 @@ button.city-room:hover, button.city-room:focus-visible { outline: 2px solid #354
 .building-pane .building-room.short-delegation { padding:2px 4px; font-size:var(--text-label); line-height:1.15; }
 .building-room.short-delegation::before { display:none; }
 
-@container orbit-stage (min-width: 315px) and (max-width: 420px) {
-  .editor-deck[data-view="split"] .street-tool-palette > span { display:block; }
-  .editor-deck[data-view="split"] .street-tool-palette button { width:36px; padding:0; }
-  .editor-deck[data-view="split"] .street-tool-palette button .icon { display:block; }
-  .editor-deck[data-view="split"] .street-tool-palette button span { display:none; }
-}
 
 .street-pane .city-toolbar .street-follow { max-width:min(210px,55cqw); cursor:pointer; }
 .street-follow span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

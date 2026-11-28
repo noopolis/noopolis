@@ -13,7 +13,7 @@
   --ink-soft: #c9d0c6;
   --ink-dim: #8e978c;
 }
-:is(.world-hud, .work-area > .view-picker, .map-stage:has(.orbit-pane) :is(.canvas-tools, .stage-tools, .orbit-tools),
+:is(.world-hud, .map-stage:has(.orbit-pane) :is(.canvas-tools, .stage-tools, .orbit-tools, .view-layers),
   .editor-deck [data-pane="world"] .live-strip) {
   border: 1px solid var(--glass-line, rgb(255 255 255 / 0.07));
   background: var(--glass, rgb(20 24 25 / 0.74));
@@ -21,19 +21,20 @@
   backdrop-filter: blur(14px) saturate(1.15);
 }
 
-/* View picker */
-.work-area > .view-picker {
-  position: absolute; z-index: 12; top: 12px; left: 50%; transform: translateX(-50%);
-  gap: 2px; padding: 4px; border-radius: 12px; background: rgb(20 24 25 / 0.74);
+/* View picker: one soft switch centered in the page header, the same in every view. */
+.topbar .header-picker {
+  margin-inline: auto; flex: none; gap: 2px; padding: 3px; border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.05);
 }
-.work-area > .view-picker button { min-height: 28px; border: 0; border-radius: 8px; color: #b9c1b6; background: transparent; }
-.work-area > .view-picker button:hover { color: #eef2ea; background: rgb(255 255 255 / 0.08); }
-.work-area > .view-picker .chosen { color: #f3f7ee; background: rgb(255 255 255 / 0.13); }
-/* In split view the picker sits compact in the canvas half's header strip, clear of the toolbox. */
-.work-area:has(.editor-deck[data-view="split"]) > .view-picker {
-  top: 2px; left: auto; right: 8px; transform: none; padding: 1px; border-radius: 8px; box-shadow: none;
+.topbar .header-picker button { min-height: 28px; border: 0; border-radius: 7px; color: #a9aeb8; background: transparent; }
+.topbar .header-picker button:hover { color: #eef2ea; background: rgb(255 255 255 / 0.07); }
+.topbar .header-picker .chosen { color: #f3f7ee; background: rgb(255 255 255 / 0.12); box-shadow: none; }
+.shell[data-page="map"] .topbar .header-actions { margin-left: 0; }
+@media (min-width: 1240px) {
+  .topbar .header-picker { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .shell[data-page="map"] .topbar .header-actions { margin-left: auto; }
 }
-.work-area:has(.editor-deck[data-view="split"]) > .view-picker button { min-height: 23px; padding-block: 0; }
+/* One Add button: in split view it belongs to the canvas half, on the right. */
+.editor-deck[data-view="split"] [data-pane="world"] .add-wrap { display: none; }
 
 /* World toolbox: one fixed-width dock so changing figures never resize it. */
 .world-hud {
@@ -51,58 +52,94 @@
 .world-card .title-line { max-width: 100%; }
 .world-card > p { margin-top: 2px; white-space: normal; color: var(--ink-dim); font-size: var(--text-label); }
 
+/* Live figures: fixed tiles, one change caption, and a Trends switch that turns the tiles into charts. */
 .world-kpis {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 12px 0 0;
 }
 .world-kpis > div { min-width: 0; padding: 8px 10px; border-radius: 11px; background: var(--soft); }
 .world-kpis dt { color: var(--ink-dim); font-size: var(--text-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.world-kpis dd { display: grid; margin: 2px 0 0; }
+.world-kpis dd { display: flex; align-items: baseline; gap: 6px; margin: 2px 0 0; white-space: nowrap; }
 .world-kpis b { color: #f3f5ef; font-size: 20px; font-weight: 640; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.world-kpis small { min-height: 1.2em; color: var(--ink-dim); font-size: var(--text-label); font-variant-numeric: tabular-nums; }
+.world-kpis small { color: var(--ink-dim); font-size: var(--text-label); font-weight: 600; font-variant-numeric: tabular-nums; }
 .world-kpis small[data-direction="up"] { color: #a9d79a; }
 .world-kpis small[data-direction="down"] { color: #e8a98f; }
+.world-kpi-chart, .world-kpi-range { display: none; }
+.world-kpis.expanded { grid-template-columns: minmax(0, 1fr); }
+.world-kpis.expanded > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; row-gap: 4px; }
+.world-kpis.expanded dd { display: contents; }
+.world-kpis.expanded dt { grid-row: 1; grid-column: 1; }
+.world-kpis.expanded b { grid-row: 1; grid-column: 2; justify-self: end; font-size: 16px; }
+.world-kpis.expanded small { grid-row: 2; grid-column: 2; justify-self: end; align-self: end; }
+.world-kpis.expanded .world-kpi-chart { display: block; grid-row: 2; grid-column: 1; width: 100%; height: 40px; margin-right: 10px; }
+.world-kpis.expanded .world-kpi-range { display: block; grid-row: 3; grid-column: 1 / -1; color: var(--ink-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+.world-kpi-chart .line { fill: none; stroke: #b9dca5; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.world-kpi-chart .area { fill: rgb(185 220 165 / 0.12); }
+[data-kpi="staying"] .world-kpi-chart .line { stroke: #9cc3e0; }
+[data-kpi="staying"] .world-kpi-chart .area { fill: rgb(156 195 224 / 0.12); }
+[data-kpi="vehicles"] .world-kpi-chart .line { stroke: #e3c38f; }
+[data-kpi="vehicles"] .world-kpi-chart .area { fill: rgb(227 195 143 / 0.12); }
+.world-kpis-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.world-kpis-foot span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-dim); font-size: 11px; }
+.world-kpis-expand {
+  flex: none; height: 24px; padding: 0 9px; border: 0; border-radius: 7px; color: var(--ink-soft); background: var(--soft);
+  font: 600 11px var(--sans, sans-serif); cursor: pointer;
+}
+.world-kpis-expand:hover { color: #f3f5ef; background: var(--soft-hover); }
 
-/* Tools: a soft segmented switch and borderless buttons. */
+/* Toolbox: a search bar, the tools for the place in view, then Intervene as a list of grouped actions. */
 .world-hud .city-toolbar {
-  position: static; display: grid; gap: 8px; justify-items: stretch;
-  grid-template-areas: "tabs" "panel"; padding-top: 12px; border-top: 1px solid var(--glass-line);
+  position: static; display: grid; gap: 10px; justify-items: stretch; padding-top: 12px; border-top: 1px solid var(--glass-line);
 }
-.city-toolbar-tabs {
-  grid-area: tabs; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px;
-  padding: 3px; border-radius: 11px; background: rgb(0 0 0 / 0.22);
-}
-.city-toolbar-tabs [role="tab"] {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 10px;
-  border: 0; border-radius: 8px; color: var(--ink-dim); background: transparent;
-  font: 600 var(--text-label) var(--sans, sans-serif); cursor: pointer; transition: background .15s, color .15s;
-}
-.city-toolbar-tabs [role="tab"]:hover { color: #eef2ea; }
-.city-toolbar-tabs [aria-selected="true"] { color: #f3f7ee; background: rgb(255 255 255 / 0.12); }
-.city-toolbar-tabs .icon { width: 14px; height: 14px; }
-.city-toolbar:not(:has([data-city-panel="act"] > *)) [data-city-tab="act"] { display: none; }
-/* Both panels share one cell, so the toolbox keeps the height of the taller one on every tab. */
-.city-toolbar-panel { grid-area: panel; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.city-pane .city-toolbar-panel[hidden] { display: flex !important; visibility: hidden; }
-
-.world-hud :is(.city-toolbar-panel, .building-toolbar) > *,
-.world-hud .street-tool-palette button {
+.city-toolbar-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.city-toolbar-panel[hidden] { display: none !important; }
+.world-hud .city-toolbar-panel > *,
+.world-hud .building-toolbar > * {
   height: 32px; padding: 0 11px; border: 0; border-radius: 9px; box-shadow: none;
   color: var(--ink-soft); background: var(--soft); font: 550 var(--text-label) var(--sans, sans-serif);
   transition: background .15s, color .15s;
 }
-.world-hud :is(.city-toolbar-panel, .building-toolbar) > button:hover,
-.world-hud .street-tool-palette button:hover { color: #f3f5ef; background: var(--soft-hover); }
-.world-hud :is(.city-toolbar-panel, .building-toolbar) [aria-pressed="true"],
-.world-hud .street-tool-palette [aria-pressed="true"] { color: #eaf6df; background: var(--soft-on); }
+.world-hud :is(.city-toolbar-panel, .building-toolbar) > button:hover { color: #f3f5ef; background: var(--soft-hover); }
+.world-hud :is(.city-toolbar-panel, .building-toolbar) > [aria-pressed="true"] { color: #eaf6df; background: var(--soft-on); }
 .world-hud :is(.city-toolbar-panel, .building-toolbar) .icon { color: currentColor; opacity: .8; }
-.world-hud .street-tool-palette { display: contents; }
+.world-hud .city-toolbar-panel > .city-search {
+  flex: 1 0 100%; display: flex; align-items: center; justify-content: flex-start; gap: 8px; height: 36px; padding: 0 12px;
+  border-radius: 10px; color: var(--ink-dim); background: rgb(0 0 0 / 0.24); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
+  font-weight: 500; text-align: left; cursor: text;
+}
+.world-hud .city-toolbar-panel > .city-search:hover { color: var(--ink-soft); background: rgb(0 0 0 / 0.3); }
+.world-hud .city-search span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .world-hud .city-locator { padding-inline: 10px 4px; }
 .world-hud .city-locator select { color: var(--ink-soft); }
 .world-hud .building-toolbar { position: static; display: flex; flex-wrap: wrap; gap: 6px; }
+.city-intervene { display: grid; gap: 6px; }
+.city-intervene-toggle {
+  display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 4px; border: 0; background: none;
+  color: var(--ink-soft); font: 640 var(--text-label) var(--sans, sans-serif); cursor: pointer;
+}
+.city-intervene-toggle span { flex: 1; text-align: left; }
+.city-intervene-toggle .icon { width: 14px; height: 14px; opacity: .7; transition: transform .15s; }
+.city-intervene-toggle[aria-expanded="true"] .icon:last-child { transform: rotate(180deg); }
+.city-intervene-toggle:hover { color: #f3f5ef; }
+.city-toolbar:not(:has([data-city-panel="act"] > *)) .city-intervene { display: none; }
+.world-hud [data-city-panel="act"] { display: grid; gap: 4px; }
+.world-hud .street-tool-palette { display: grid; gap: 4px; }
+.world-hud .street-tool-palette h3 {
+  margin: 2px 4px 2px; color: var(--ink-dim); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+}
+.world-hud [data-city-panel="act"] > .street-tool-palette { height: auto; padding: 0; background: none; }
+.world-hud .street-tool-palette button {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; padding: 6px 8px;
+  border: 0; border-radius: 10px; text-align: left; color: var(--ink-soft); background: transparent; cursor: pointer; transition: background .15s;
+}
+.world-hud .street-tool-palette button:hover { background: var(--soft); }
+.world-hud .street-tool-palette button[aria-pressed="true"] { background: var(--soft-on); color: #eaf6df; }
+.world-hud .street-tool-palette .icon { width: 28px; height: 28px; padding: 6px; border-radius: 8px; background: var(--soft); }
+.world-hud .street-tool-palette b { display: block; font-size: var(--text-label); font-weight: 600; color: inherit; }
+.world-hud .street-tool-palette small { display: block; color: var(--ink-dim); font-size: 11px; }
 
-/* Only the toolbox's own buttons catch the pointer; the gaps around them reach the city. */
-.world-hud > .city-toolbar, .world-hud .city-toolbar-panel { pointer-events: none; }
-.world-hud .city-toolbar-tabs, .world-hud .city-toolbar-panel:not([hidden]) > * { pointer-events: auto; }
+/* Only the toolbox's own controls catch the pointer; the gaps around them reach the city. */
+.world-hud > .city-toolbar, .world-hud .city-toolbar-panel, .city-intervene { pointer-events: none; }
+.world-hud .city-toolbar-panel:not([hidden]) > *, .city-intervene-toggle { pointer-events: auto; }
 /* Where you are: a soft location strip under the view picker. */
 .orbit-pane > .orbit-path {
   top: 60px; left: 50%; right: auto; transform: translateX(-50%); z-index: 9;
@@ -116,18 +153,43 @@
   .orbit-pane > .orbit-path { top: auto; bottom: 64px; max-width: calc(100% - 24px); }
 }
 
-/* Camera at the bottom left and center. */
-.map-stage:has(.orbit-pane) .stage-tools { top: auto; left: 12px; bottom: 12px; border-radius: 12px; }
-.map-stage:has(.orbit-pane) .stage-bottom { top: auto; left: 58px; right: auto; bottom: 12px; gap: 12px; }
+/* Camera at the bottom left; at the bottom center, the camera mode beside the layers the render shows. */
+.map-stage:has(.orbit-pane) { --dock-gap: 20px; }
+.map-stage:has(.orbit-pane) .stage-tools { top: auto; left: 16px; bottom: var(--dock-gap); border-radius: 12px; }
+.map-stage:has(.orbit-pane) .stage-bottom { top: auto; left: 62px; right: auto; bottom: var(--dock-gap); gap: 12px; }
 .map-stage:has(.orbit-pane) .canvas-tools { border-radius: 12px; }
 .map-stage:has(.orbit-pane) :is(.canvas-tools, .stage-tools) .icon-btn { border-radius: 8px; }
-.map-stage:has(.orbit-pane) .orbit-tools { padding: 4px; border-radius: 12px; }
-.map-stage:has(.orbit-pane) .orbit-tools button { border-radius: 8px; }
-.map-stage:has(.orbit-pane) .orbit-tools button[aria-pressed="true"] { color: #f3f7ee; background: rgb(255 255 255 / 0.13); }
+.view-dock {
+  position: absolute; z-index: 8; left: 50%; bottom: var(--dock-gap, 20px); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; pointer-events: none;
+}
+.view-dock > * { pointer-events: auto; }
+.map-stage:has(.orbit-pane) .view-dock .orbit-tools { position: static; transform: none; }
+.map-stage:has(.orbit-pane) :is(.orbit-tools, .view-layers) { padding: 4px; border-radius: 12px; }
+.view-layers { display: flex; align-items: center; gap: 2px; }
+.view-layers:empty { display: none; }
+.map-stage:has(.orbit-pane) :is(.orbit-tools, .view-layers) button {
+  display: flex; align-items: center; gap: 6px; min-height: 31px; padding: 3px 11px; border: 0; border-radius: 8px;
+  color: #c5c7c5; background: transparent; font-size: var(--text-label); white-space: nowrap; cursor: pointer;
+}
+.map-stage:has(.orbit-pane) :is(.orbit-tools, .view-layers) button:hover { background: rgb(255 255 255 / 0.07); }
+.map-stage:has(.orbit-pane) :is(.orbit-tools, .view-layers) button[aria-pressed="true"] { color: #f3f7ee; background: rgb(255 255 255 / 0.13); }
+.view-layers .icon { width: 16px; height: 16px; }
+.view-layers button[hidden] { display: none !important; }
 .map-stage:has(.orbit-pane) .gesture-hint { color: var(--ink-dim); }
+@container orbit-stage (max-width: 1180px) {
+  .map-stage:has(.orbit-pane) .gesture-hint { display: none; }
+}
+
+/* Road edit messages sit above the zoom row; a resident's other places above the playback dock. */
+.orbit-pane > .street-edit-status { left: 16px; bottom: 68px; border: 0; border-radius: 10px; background: rgb(20 24 25 / 0.88); backdrop-filter: blur(14px); }
+.orbit-pane > .city-connections { right: 16px; bottom: 84px; }
+@container orbit-stage (max-width: 820px) {
+  .orbit-pane > .city-connections { bottom: 124px; }
+}
 
 /* Playback dock: fixed width; play, the clock over the sky, then session settings. */
-.editor-deck [data-pane="world"] .live-mount { top: auto; right: 12px; bottom: 12px; }
+.editor-deck [data-pane="world"] .live-mount { top: auto; right: 16px; bottom: 20px; }
 .editor-deck [data-pane="world"] .live-strip {
   display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 4px;
   width: 280px; min-height: 52px; padding: 6px; border-radius: 16px; overflow: visible; background: rgb(20 24 25 / 0.74);
@@ -160,20 +222,32 @@
 
 /* Touch-size targets whenever the pane is narrower than a desktop. */
 @container orbit-stage (max-width: 1080px) {
-  .city-toolbar-tabs [role="tab"], .world-hud :is(.city-toolbar-panel, .building-toolbar) > *,
+  .world-hud :is(.city-toolbar-panel, .building-toolbar) > *, .city-intervene-toggle,
   .world-hud .street-tool-palette button { min-height: 36px; height: auto; white-space: nowrap; }
   .city-toolbar select { min-height: 32px; }
 }
 
+/* Narrow panes keep the view dock to icons, so it clears the zoom and playback. */
+@container orbit-stage (max-width: 820px) {
+  .map-stage:has(.orbit-pane) :is(.orbit-tools, .view-layers) button { font-size: 0; gap: 0; padding-inline: 9px; }
+  .view-layers button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 /* On narrow screens the toolbox takes its own rows above the render, so it never
-   covers the scene's own controls. Tabs become icons beside their tools. */
+   covers the scene's own controls. */
 @container orbit-stage (max-width: 620px) {
+  /* The bottom row keeps zoom on the left and the camera mode on the right; the layers
+     stack in the free column under Add, beside the toolbox. */
+  .view-dock { display: contents; }
+  .map-stage:has(.orbit-pane) .view-dock .orbit-tools { position: absolute; left: auto; right: 12px; bottom: var(--dock-gap, 20px); }
+  .view-layers {
+    position: absolute; z-index: 8; top: 56px; right: 6px; flex-direction: column; gap: 2px;
+  }
   .orbit-pane { display: flex; flex-direction: column; }
   .orbit-pane > .world-hud {
     position: relative; inset: auto; flex: none; width: auto; margin: 8px 48px 0 8px;
     gap: 6px; padding: 8px; border-radius: 14px;
   }
-  .orbit-pane > .orbit-path { position: relative; inset: auto; transform: none; flex: none; margin: 4px 8px 0; max-width: none; }
+  .orbit-pane > .orbit-path { position: relative; inset: auto; transform: none; flex: none; margin: 4px 48px 0 8px; max-width: none; }
   .orbit-pane > .orbit-space { position: relative; inset: auto; flex: 1; min-height: 0; margin-bottom: 58px; }
   /* Playback rises above the camera row; floor controls move to the left above the zoom. */
   .floor-stepper { right: auto; left: 8px; bottom: 64px; }
@@ -183,26 +257,35 @@
   .world-kpis { margin-top: 6px; }
   .world-kpis > div { padding: 4px 8px; }
   .world-kpis b { font-size: var(--text-label); }
-  .world-kpis small { display: none; }
-  .world-hud .city-toolbar { padding-top: 6px; grid-template: "tabs panel" / auto minmax(0, 1fr); align-items: start; }
-  .city-toolbar-tabs { grid-auto-flow: row; padding: 2px; }
-  .city-toolbar-tabs [role="tab"] { width: 36px; padding: 0; }
-  .city-toolbar-tabs [role="tab"] span {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  .world-kpis small, .world-kpis-foot { display: none; }
+  .world-hud .city-toolbar { padding-top: 6px; gap: 6px; }
+  /* Intervene opens over the render, so the render never resizes under the pointer. */
+  .orbit-pane > .world-hud { overflow: visible; max-height: none; z-index: 10; }
+  .world-hud [data-city-panel="act"] {
+    position: absolute; left: 0; right: 0; top: calc(100% + 6px); padding: 8px; border-radius: 14px;
+    border: 1px solid var(--glass-line); background: rgb(20 24 25 / 0.9); box-shadow: var(--glass-shadow); backdrop-filter: blur(14px);
   }
+  .world-hud [data-city-panel="act"]:not([hidden]) { pointer-events: auto; }
 }
 /* The smallest panes drop the live figures; a split phone view drops the card,
    since the canvas half right below already shows the name and totals. */
 @container orbit-stage (max-width: 420px) {
-  .world-kpis { display: none; }
+  .world-kpis-block { display: none; }
   .editor-deck[data-view="split"] .world-hud > .world-card { display: none; }
-  .orbit-tools { left: auto; right: 12px; transform: none; }
-  .orbit-tools button { font-size: 0; gap: 0; }
   .orbit-pane > .world-hud { padding: 5px; gap: 3px; }
-  .world-hud .street-tool-palette button .icon { display: block; }
   .world-hud .city-toolbar { padding-top: 4px; border-top: 0; }
-  .world-hud :is(.city-toolbar-panel > button, .street-tool-palette button) { width: 36px; padding: 0; justify-content: center; }
-  .world-hud :is(.city-toolbar-panel > button, .street-tool-palette button) span:not(.icon) {
+  .world-hud [data-city-panel="explore"] > button:not(.city-search) { width: 36px; padding: 0; justify-content: center; }
+  /* One row of icons: search, place tools, then Intervene, whose actions open as icons below. */
+  .world-hud .city-toolbar { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+  .world-hud .city-intervene { display: contents; }
+  .world-hud .city-intervene-toggle { grid-row: 1; grid-column: 2; width: 36px; padding: 0; justify-content: center; }
+  .world-hud .city-intervene-toggle :is(span, .icon:last-child) { display: none; }
+  .world-hud [data-city-panel="act"] { grid-column: 1 / -1; }
+  .world-hud .city-toolbar-panel > .city-search { flex: 1 1 0; min-width: 36px; height: 36px; }
+  .world-hud .street-tool-palette { display: flex; flex-wrap: wrap; gap: 6px; }
+  .world-hud .street-tool-palette h3, .world-hud .street-tool-palette button > span { display: none; }
+  .world-hud .street-tool-palette button { display: flex; width: 36px; height: 36px; padding: 4px; }
+  .world-hud [data-city-panel="explore"] > button:not(.city-search) span:not(.icon) {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
   .orbit-pane > .orbit-path { padding: 0 4px; margin-top: 3px; }
@@ -216,8 +299,11 @@
   .world-kpis { margin-top: 6px; }
   .world-kpis > div { padding: 4px 8px; }
   .world-kpis b { font-size: var(--text-label); }
-  .world-kpis small { display: none; }
-  .world-hud .city-toolbar { padding-top: 6px; }
+  .world-kpis small, .world-kpis-foot { display: none; }
+  .world-hud .city-toolbar { padding-top: 6px; gap: 6px; }
+  /* Intervene actions sit side by side, without their hints. */
+  .world-hud .street-tool-palette { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .world-hud .street-tool-palette :is(h3, small) { display: none; }
 }
 
 /* A phone-width world pane keeps a compact playback dock above the camera row. */
@@ -230,17 +316,15 @@
 /* The toolbox never reaches the camera row; very short screens drop the live figures. */
 .world-hud { max-height: calc(100% - 80px); overflow-y: auto; scrollbar-width: none; }
 @media (max-height: 420px) {
-  .world-kpis { display: none; }
+  .world-kpis-block { display: none; }
 }
-.topbar .header-picker { display: none; }
+.view-dock [hidden] { display: none !important; }
 @media (max-width: 620px) {
-  .work-area > .view-picker { display: none; }
   .shell[data-page="map"] { --header-height: 79px; }
   .shell[data-page="map"] .topbar { flex-wrap: wrap; align-content: center; row-gap: 2px; }
-  .shell[data-page="map"] .topbar .header-picker { display: flex; order: 2; margin: 0 auto; flex: none; }
+  .shell[data-page="map"] .topbar .header-picker { order: 2; margin: 0 auto; }
   .shell[data-page="map"] .header-actions { margin-left: auto; }
   .shell[data-page="map"] .topbar::after { content: ""; order: 1; flex-basis: 100%; height: 0; }
-  .topbar .header-picker .chosen { background: #374032; color: #dff0c6; }
 }
 /* A narrower world pane (split view, small laptops) lifts playback above the camera row. */
 @container (max-width: 820px) {

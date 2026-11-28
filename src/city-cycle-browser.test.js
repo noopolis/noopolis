@@ -45,7 +45,7 @@ test("the offline editor keeps an older city's empty bus on the street across du
   assert.equal(await bus.getAttribute("data-bus"), id);
   const held = await pane.getAttribute("data-live-tick");
   // Floating panels sit over the render; mask them so only the paused city is compared.
-  const overlays = page.locator(".world-hud, .live-mount, .live-popover, .view-picker, .add-wrap, .stage-bottom, .stage-tools, .orbit-tools");
+  const overlays = page.locator(".world-hud, .live-mount, .live-popover, .view-picker, .add-wrap, .stage-bottom, .stage-tools, .orbit-tools, .view-layers");
   const picture = () => page.locator("#orbit").screenshot({ mask: [overlays] });
   // The render may finish one last frame after the pause; capture once two frames agree.
   let rainy = await picture();

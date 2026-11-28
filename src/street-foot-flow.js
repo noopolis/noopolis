@@ -1,5 +1,5 @@
 import { cityMesh } from "./city-mesh.js";
-import { drawIcons, icon } from "./visuals.js";
+import { viewLayerButton } from "./street-world-navigation.js";
 
 export function footFlowState(agent) {
   if (!agent.moving || agent.stage === "riding" || (!agent.at && agent.stage !== "waiting")) return;
@@ -7,23 +7,16 @@ export function footFlowState(agent) {
   return agent.stage === "waiting" || !advancing ? "waiting" : "walking";
 }
 
-export function walkingLayerButton(toolbar, ui, redraw, label) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "street-layer-toggle";
-  button.innerHTML = icon("walkway") + "<span></span>";
-  button.querySelector("span").textContent = label;
+export function walkingLayerButton(pane, ui, redraw, label, short = label) {
+  const button = viewLayerButton(pane, "walkway", short, ui.showWalkways);
   button.setAttribute("aria-label", label);
   button.title = "Arrows show walking direction. Rings mark pedestrians waiting for space or transport.";
   button.setAttribute("aria-description", button.title);
-  button.setAttribute("aria-pressed", String(!!ui.showWalkways));
   button.onclick = () => {
     ui.showWalkways = !ui.showWalkways;
     button.setAttribute("aria-pressed", String(ui.showWalkways));
     redraw();
   };
-  toolbar.append(button);
-  drawIcons(button);
   return button;
 }
 

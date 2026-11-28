@@ -231,6 +231,14 @@ export function createStreetPlaceFinder({ pane, button, city, project, onOpen, o
     const touch = event.pointerType === "touch" || (event.detail > 0 && matchMedia("(pointer:coarse)").matches);
     open(!touch);
   }, { signal });
+  // The toolbox shows the finder as a search bar: typing on it starts the search.
+  button.addEventListener("keydown", event => {
+    if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey || event.key === " ") return;
+    event.preventDefault();
+    open(true);
+    input.value = event.key;
+    results();
+  }, { signal });
   find(".place-finder-close").addEventListener("click", () => close(), { signal });
   dialog.addEventListener("keydown", event => {
     if (event.key === "Escape" && !event.isComposing) {
