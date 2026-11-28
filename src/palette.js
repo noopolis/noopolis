@@ -9,6 +9,16 @@ function entry(action, id, name, detail, symbol, drag, search = "", society) {
   return { action, id, name, detail, symbol, drag, society, match: [name, detail, search].join(" ").toLowerCase() };
 }
 
+// The palette rail groups sections by what they add; a tab with nothing to add is hidden.
+export const paletteTabs = [
+  { id: "basics", name: "Basics", icon: "plus", sections: ["Nodes"] },
+  { id: "presets", name: "Presets", icon: "globe", sections: ["Societies", "Organizations", "Teams", "Families", "Agents"] },
+  { id: "mine", name: "Mine", icon: "star", sections: ["My projects", "My library"] },
+  { id: "tools", name: "Tools", icon: "code", sections: ["Infrastructure", "Profiles"] },
+  { id: "simulation", name: "Simulation", icon: "clock", sections: ["Simulation packages"] },
+  { id: "skins", name: "Skins", icon: "map", sections: ["Visual skins"] },
+];
+
 export function paletteSections(data, s, target) {
   const sections = {
     Nodes: [
@@ -99,11 +109,7 @@ export function togglePalette(name, id, options, ui, app, render) {
   ui.shelf = name === "group-palette" || !ui.shelf;
   ui.presetParent = name === "group-palette" ? id : ui.focus;
   ui.assetTarget = options.assetTarget;
+  if (options.assetTarget) ui.paletteTab = "tools";
   render();
-  if (ui.shelf && options.assetTarget) {
-    const category = app.querySelector("#component-category");
-    category.value = "Infrastructure";
-    category.dispatchEvent(new Event("change", { bubbles: true }));
-  }
   app.querySelector(ui.shelf ? "#component-search" : ".add-wrap button")?.focus({ preventScroll: true });
 }

@@ -34,7 +34,7 @@ test("the offline library and canvas palette install and remove public transport
   const palette = page.getByRole("complementary", { name: "Component palette" });
   async function choose(id) {
     await shelf.click();
-    await palette.getByLabel("Component category").selectOption("Simulation packages");
+    await palette.getByRole("tab", { name: "Simulation" }).click();
     await palette.locator('[data-id="' + id + '"]').click();
   }
   await choose("rail-service");
