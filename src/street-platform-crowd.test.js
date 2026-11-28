@@ -6,6 +6,28 @@ import { recordedWaitingPlaces, transitWaitingPlaces, waitingRiders } from "./st
 
 const groundGap = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
+function distanceToPath(p, { from: a, to: b }) {
+  const dx = b[0] - a[0], dz = b[2] - a[2];
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(p[0] - a[0] - t * dx, p[2] - a[2] - t * dz);
+}
+
+test("the Lockside train forecourt holds the recorded 19-person crowd beside the platform with an open boarding aisle", () => {
+  const city = metropolisScene(canalMetropolis(50)), router = city.streetRouter;
+  const stop = router.railLines[0].stops[0];
+  const spots = Array.from({ length: 19 }, (_, i) => router.waitingPlace("train", stop, i));
+  for (const [i, spot] of spots.entries()) {
+    const [x, , z] = spot.at;
+    assert.ok(Math.abs(x - stop.walk[0]) < 7 && z < stop.walk[2] && stop.walk[2] - z < 4,
+      "the whole crowd fits in the station forecourt");
+    assert.ok(city.streetPaths.walk.edges.every(e => distanceToPath(spot.at, e) >= .65),
+      "stationary riders leave entrances, sidewalks and the boarding edge clear");
+    for (const other of spots.slice(0, i))
+      assert.ok(other.path.legs.every(e => distanceToPath(spot.at, e) >= .65) &&
+        spot.path.legs.every(e => distanceToPath(other.at, e) >= .65), "occupied places leave a way to every other rider");
+  }
+});
+
 test("rail crowds fill distinct walkable places on the station side, then spill onto connected footways", () => {
   for (const build of [metropolisScene, neighborhoodScene]) {
     const city = build(canalMetropolis(2)), router = city.streetRouter;

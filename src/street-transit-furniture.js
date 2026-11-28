@@ -93,7 +93,7 @@ export function furnishStop(mesh, stop, mode, station, scale, id, occupied) {
   const nx=dx/gap, nz=dz/gap, rail=mode!=="bus";
   // Use the buffer between road and curb on broad streets. Narrow streets and
   // rail platforms have their shelters behind the walking and boarding line.
-  const inset = (rail || gap < 2.03*scale ? -.86 : .93)*scale;
+  const inset = (stop.forecourt ? -2.93 : rail || gap < 2.03*scale ? -.86 : .93)*scale;
   let along = 0;
   const at = ([u,h,v]) => [x+nx*(inset+v*scale)+nz*(u+along)*scale, y+h*scale, z+nz*(inset+v*scale)-nx*(u+along)*scale];
   if (station || rail) {

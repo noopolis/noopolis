@@ -177,7 +177,9 @@ test("finding the train station in Canal Metropolis brings its waiting riders in
     await page.evaluate(([p, sw, f]) => { window.placeTransit(p, sw); window.street.draw(f); }, [project, mobile, crowd]);
     const finder = await openPlaceFinder(page);
     await finder.getByRole("option", { name: "Train station", exact: true }).click();
-    const pixels = await page.evaluate(frame => window.street.changed({ ...frame, agents: [] }, frame), crowd);
-    assert.ok(pixels > 100, "the riders change visible platform pixels when the finder frames the station");
+    const pixels = await page.evaluate(frame => frame.agents.map(rider => window.street.changed(frame, {
+      ...frame, agents: frame.agents.filter(a => a.id !== rider.id),
+    })), crowd);
+    assert.ok(pixels.every(count => count > 12), "each recorded rider changes visible pixels at ordinary station focus");
   }
 });
