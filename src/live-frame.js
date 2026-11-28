@@ -10,7 +10,10 @@ export function normalizeLiveFrame(frame) {
     const id = text(a?.id);
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    if (a.offstage) { agents.push({ id, moving: false, offstage: true }); continue; }
+    if (a.offstage || (a.awaitingPlace && !a.at)) {
+      agents.push({ id, moving: !!a.awaitingPlace, offstage: true, ...(a.awaitingPlace && { awaitingPlace: true, navigation: "crowded" }) });
+      continue;
+    }
     const from = text(a.from),
       to = text(a.to),
       progress = unit(a.progress);
@@ -33,6 +36,7 @@ export function normalizeLiveFrame(frame) {
   const w = frame.weather && typeof frame.weather === "object" ? frame.weather : null;
   return {
     tick: Number.isFinite(frame.tick) ? frame.tick : 0,
+    ...(frame.physicalWalk && { physicalWalk: true }),
     ...(Number.isFinite(frame.localMinute) && { localMinute: ((frame.localMinute % 1440) + 1440) % 1440 }),
     renderTick: Number.isFinite(frame.renderTick) ? frame.renderTick : frame.tick || 0,
     loop: Number.isFinite(frame.loop) ? frame.loop : 0,

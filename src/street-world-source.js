@@ -4,18 +4,21 @@ const browserWorldLimit = 1024 * 1024;
 const options = { lineWidth: 0, flowCollectionPadding: false };
 
 // Several short tuples fit on a readable line in a large navigation graph.
-function compactRows(label, rows) {
-  const lines = ["  " + label + ": ["];
+function compactRows(label, values) {
+  const rows = Array.isArray(values) ? values.map(row => JSON.stringify(row)) :
+    Object.entries(values).map(([key, value]) => JSON.stringify(key) + ":" + JSON.stringify(value));
+  const map = !Array.isArray(values);
+  const lines = ["  " + label + ": " + (map ? "{" : "[")];
   let line = "    ";
   for (const [i, row] of rows.entries()) {
-    const cell = JSON.stringify(row) + (i + 1 < rows.length ? "," : "");
+    const cell = row + (i + 1 < rows.length ? "," : "");
     if (line.length > 4 && line.length + cell.length > 105) {
       lines.push(line.trimEnd());
       line = "    ";
     }
     line += cell + " ";
   }
-  lines.push(line.trimEnd(), "  ]");
+  lines.push(line.trimEnd(), map ? "  }" : "  ]");
   return lines.join("\n");
 }
 
@@ -40,9 +43,11 @@ export function streetWorldSource(world) {
   }
   const compact = document.toString(options);
   if (new TextEncoder().encode(compact).length <= browserWorldLimit) return compact;
-  const { nodes, links, ...attributes } = world.navigation;
+  const { nodes, links, foot_clearance, foot_starts, foot_places, ...attributes } = world.navigation;
   document.delete("navigation");
   const details = Object.keys(attributes).length
     ? stringify(attributes, options).trimEnd().split("\n").map(line => "  " + line).join("\n") + "\n" : "";
-  return document.toString(options) + "navigation:\n" + compactRows("nodes", nodes) + "\n" + compactRows("links", links) + "\n" + details;
+  const tables = Object.entries({ nodes, links, foot_clearance, foot_starts, foot_places })
+    .filter(([, values]) => values).map(([key, values]) => compactRows(key, values)).join("\n");
+  return document.toString(options) + "navigation:\n" + tables + "\n" + details;
 }

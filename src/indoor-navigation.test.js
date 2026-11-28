@@ -14,6 +14,7 @@ import { frameTransition } from "./live-motion.js";
 import { teamFields } from "./model.js";
 import { blankProject } from "./projects.js";
 import { projectFiles } from "./spawnfile.js";
+import { streetContext } from "./street-paths-context.js";
 
 const { createSession } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
 const gap = (a, b) => Math.hypot(...a.slice(0, 3).map((x, i) => x - b[i]));
@@ -141,4 +142,21 @@ test("two apartment residents can swap floors through a single switchback stairw
   const steps = Array.from({ length: 18 }, () => run.step());
   assert.ok(steps.some(s => s.sample.transit.some(a => a.navigation === "crowded")));
   for (const [id, , destination] of trips) assert.ok(steps.at(-1).sample.occupancy[destination].includes(id));
+});
+
+test("only scheduled unbound destinations get seats and a cyclist occupies the exact rendered desk", () => {
+  const project = europeanDistrict(), cyclist = "moss-4";
+  for (const person of project.people) if (person.id !== cyclist) person.trips = [];
+  const input = sessionInput(projectFiles(project)), world = parse(input.world);
+  assert.deepEqual(Object.keys(world.navigation.foot_places || {}), [cyclist]);
+  const slots = world.navigation.foot_places[cyclist];
+  const home = project.people.find(a => a.id === cyclist).teamIds[0];
+  assert.deepEqual(Object.keys(slots).sort(), [home, "hospital"].sort());
+  const run = createSession(input), steps = Array.from({ length: 16 }, () => run.step());
+  const arrived = steps.flatMap(s => s.events).find(e => e.kind === "presence.arrived" && e.actor === cyclist && e.target === "hospital");
+  assert.deepEqual(arrived.payload.at, world.navigation.nodes[slots.hospital]);
+  assert.ok(gap(arrived.payload.at, streetContext(project)().locate("hospital", cyclist).at) < .00001);
+  assert.equal(arrived.payload.footPlacement, true);
+  const frame = steps.find(s => s.events.includes(arrived)).frame;
+  assert.equal(frame.agents.find(a => a.id === cyclist).arrivalFoot, undefined, "a fixed desk supplies no intermediate cycling positions");
 });
