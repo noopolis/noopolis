@@ -1,3 +1,6 @@
+// Clearance between two adult robot bodies, scaled with the drawn world.
+export const pedestrianDiameter = .65;
+
 const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
@@ -7,8 +10,19 @@ export function projectWalkFloor(local, index, base, sy, project) {
     const [left, , back] = project([l, 0, n]), [right, , front] = project([r, 0, f]);
     return [left, right, back, front];
   };
+  let stairAisle;
+  if (local.stairs && local.passages.length) {
+    const { foot, top } = local.stairs, unit = Math.abs(top[0] - foot[0]) / 1.96;
+    const hall = Math.min(...local.passages.map(({ door }) => Math.abs(door[2] - local.hallZ)));
+    const outer = .57 * unit;
+    if (hall - outer >= pedestrianDiameter * unit) {
+      const z = local.hallZ + (outer + hall) / 2;
+      const left = project([foot[0] - .58 * unit, 0, z]), right = project([top[0] + .58 * unit, 0, z]);
+      stairAisle = { left: left[0], right: right[0], z: left[2] };
+    }
+  }
   return {
-    index, base, sy, hallZ: project([0, 0, local.hallZ])[2],
+    index, base, sy, stairAisle, hallZ: project([0, 0, local.hallZ])[2],
     aisle: local.aisle && bounds(local.aisle),
     passages: local.passages.map(({ door, bounds: localBounds }) => {
       const [x, , z] = project(door);
@@ -73,6 +87,22 @@ function aroundHall(from, to, [left, right, back, front]) {
   return [a.at, ...turns.map(c => c.at), b.at];
 }
 
+// Use the clear side of a stair when a hallway or another flight approaches
+// a landing from behind the treads. The return trip takes the same aisle.
+function aroundStairs(from, to, floor) {
+  const aisle = floor.stairAisle;
+  if (!aisle) return [];
+  const mouth = [from, to].find(n => n.surface === "stairs") || [from, to].find(n => n.surface === "landing");
+  if (!mouth) return [];
+  const entering = mouth === to, other = entering ? from : to;
+  const foot = mouth.surface === "stairs";
+  if (foot ? other.at[0] <= mouth.at[0] : other.at[0] >= mouth.at[0]) return [];
+  const x = foot ? Math.min(aisle.right, other.at[0]) : Math.max(aisle.left, other.at[0]);
+  const point = (x, z, surface) => ({ at: [x, floor.base, z], floor: floor.index, scale: floor.sy, surface });
+  const approach = [point(x, floor.hallZ, "hall"), point(x, aisle.z, "stair-aisle"), point(mouth.at[0], aisle.z, "stair-aisle")];
+  return entering ? approach : approach.reverse();
+}
+
 // One router per building. Every room opening, corridor and stair is read from its drawn floor.
 export function indoorWalk(building, readFloor) {
   const street = { at: building.entrance }, paths = new WeakMap();
@@ -86,10 +116,12 @@ export function indoorWalk(building, readFloor) {
       nodes = [...depart.nodes.slice(0, depart.roomNodes), ...arrive.nodes.slice(0, arrive.roomNodes).reverse()];
     } else {
       function connect(next) {
-        const prev = nodes.at(-1), aisle = readFloor(prev.floor).aisle;
-        if (aisle) for (const at of aroundHall(prev.at, next.at, aisle))
-          nodes.push({ at, floor: prev.floor, scale: prev.scale, surface: "hall" });
-        nodes.push(next);
+        const prev = nodes.at(-1), floor = readFloor(prev.floor);
+        const middle = floor.aisle ? aroundHall(prev.at, next.at, floor.aisle)
+          .map(at => ({ at, floor: prev.floor, scale: prev.scale, surface: "hall" })) : [];
+        const route = [prev, ...middle, next];
+        for (let i = 1; i < route.length; i++)
+          nodes.push(...aroundStairs(route[i - 1], route[i], floor), route[i]);
       }
       const direction = Math.sign(last - first);
       for (let f = first; f !== last; f += direction) {
@@ -131,8 +163,8 @@ export function indoorWalk(building, readFloor) {
     };
     // The compiler and the visualizer share the physical stair and aisle coordinates.
     along.legs = legs;
-    along.observed = (at, streetScale = 1) => {
-      let closest, gap = (.62 * streetScale) ** 2;
+    along.observed = (at, streetScale = 1, insideTrip = false) => {
+      let closest, gap = insideTrip ? Infinity : (.62 * streetScale) ** 2;
       for (const leg of legs) {
         const { a, b, span } = leg;
         const dx = b.at[0] - a.at[0], dy = b.at[1] - a.at[1], dz = b.at[2] - a.at[2];

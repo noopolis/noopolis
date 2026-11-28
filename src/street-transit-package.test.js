@@ -83,9 +83,10 @@ test("the maximum small fleet takes riders to work and every bus and train leave
 test("a closed platform approach holds the rail passenger while the train completes a circuit", () => {
   const city = smallCity({ rail: { mode: "train" } }), input = source(city), world = parse(input.world);
   const { ride } = Object.values(world.routes).find(r => r.mode === "train");
-  const [a, b] = ride.access.via.slice(-2).map(gate => gate[1]);
-  const section = world.navigation.links.find(edge => edge[0] === a && edge[1] === b)?.[2];
-  assert.ok(section?.startsWith("walk/"));
+  const via = ride.access.via;
+  const approach = via.slice(1).map(([, b], i) => world.navigation.links.find(edge => edge[0] === via[i][1] && edge[1] === b)?.[2]);
+  const section = approach.findLast(label => label?.startsWith("walk/crossing/"));
+  assert.ok(section, "the platform has a signed approach before the passenger waiting spaces");
   const frames = runCity(input, 28, [{ tick: 0, section, closed: true }, { tick: 12, section, closed: false }]);
   const rider = frame => frame.agents.find(a => a.id === city.people[1].id);
   assert.ok(frames.slice(0, 12).some(f => rider(f).navigation === "blocked" && rider(f).stage === "access"));

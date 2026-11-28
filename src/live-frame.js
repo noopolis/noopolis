@@ -17,12 +17,14 @@ export function normalizeLiveFrame(frame) {
     // A trip that has not started or has ended is a stay at one of its ends.
     const stage = text(a.stage);
     const at = Array.isArray(a.at) && a.at.length === 4 && a.at.every(Number.isFinite) ? a.at : undefined;
-    const moving = !!from && !!to && from !== to && (!!at || !!stage || (progress > 0 && progress < 1));
+    const moving = !!from && !!to && from !== to && (!!at || !!stage || !!a.awaitingEntry || (progress > 0 && progress < 1));
     const place = moving ? undefined : text(a.place) || (progress >= 1 ? to || from : from || to);
     const bend = Number.isFinite(a.bend) ? Math.max(-2, Math.min(2, a.bend)) : 0;
     agents.push(moving ? { id, from, to, progress, bend, moving, mode: text(a.mode) || "walk",
-      ...(at && { at, ...(a.navigation && { navigation: a.navigation }),
-        ...(a.footStage && { footStage: a.footStage, footProgress: unit(a.footProgress) }) }),
+      ...(frame.physicalWalk && { physicalWalk: true }),
+      ...(at && { at }), ...(a.awaitingEntry && { awaitingEntry: true }),
+      ...(a.navigation && { navigation: a.navigation }),
+      ...(a.footStage && { footStage: a.footStage, footProgress: unit(a.footProgress) }),
       ...(text(a.route) && { route: a.route }), ...(Number.isFinite(a.departedAt) && { departedAt: a.departedAt }),
       ...(stage && { stage, stageProgress: unit(a.stageProgress), service: text(a.service), board: text(a.board), alight: text(a.alight) }),
       ...(text(a.vehicleId) && { vehicleId: a.vehicleId, driver: text(a.driver), fromParking: text(a.fromParking),
@@ -96,8 +98,13 @@ export function agentPose(agent, locate) {
     b = locate(agent.to, agent.id);
   const t = agent.progress,
     id = agent.id;
-  if (a.indoor && a.inside.id === b.inside?.id)
-    return { ...a.indoor(a, b)(t), id, door: a.door, moving: true, seated: false, trail: [] };
+  if (agent.awaitingEntry && !agent.at)
+    return { ...a, id, moving: false, trail: [] };
+  if (a.indoor && a.inside.id === b.inside?.id) {
+    const route = a.indoor(a, b);
+    const native = agent.physicalWalk && agent.at && route.observed?.(agent.at, 1, true);
+    return { ...(native || route(t)), id, door: a.door, moving: true, seated: false, trail: [] };
+  }
   const along = (u) => {
     if (a.inside && b.inside && a.inside.id === b.inside.id)
       return { at: routePoint(a.at, b.at, u, agent.bend), inside: u < 0.5 ? a.inside : b.inside, door: a.door };

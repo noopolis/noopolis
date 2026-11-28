@@ -1,0 +1,107 @@
+import { buildingLayout } from "./building-layout.js";
+import { pedestrianDiameter } from "./indoor-walk.js";
+import { extendWalk, indoorEdges, pedestrianGraph, platformWalk } from "./indoor-navigation.js";
+import { buildingLocator } from "./live-anchors.js";
+import { sceneKind } from "./scene-kind.js";
+import { busFootDistance } from "./street-bus-walk.js";
+import { transitWaitingPlaces } from "./street-platform-crowd.js";
+import { moveParties } from "./street-walk-routes.js";
+
+function participants(world) {
+  const routes = new Map();
+  for (const action of moveParties(world)) {
+    if (!routes.has(action.route)) routes.set(action.route, new Map());
+    const byDriver = routes.get(action.route);
+    if (!byDriver.has(action.agent)) byDriver.set(action.agent, new Set());
+    const riders = byDriver.get(action.agent);
+    for (const id of [action.agent, ...(action.with || [])]) riders.add(id);
+  }
+  return routes;
+}
+
+// A departure rule is shared by an escort and its companions. Each actor
+// keeps their own walk from their seat, including when the rule is shared.
+function individualCourse(target, key, riders, course) {
+  const original = target[key]?.via;
+  let primary, signature;
+  for (const id of riders) {
+    const via = course(id, original);
+    if (!via?.length) continue;
+    if (!primary) {
+      target[key] = primary = { via };
+      signature = JSON.stringify(via);
+    } else if (signature !== JSON.stringify(via)) (primary.by_agent ??= {})[id] = { via };
+  }
+}
+
+export function installPedestrianNavigation(project, world, session, getStreets) {
+  const actors = participants(world);
+  if (!actors.size) return false;
+  const streets = getStreets(), kind = sceneKind(project);
+  let locate = streets?.locate;
+  if (!locate) {
+    if (kind !== "building" && kind !== "summit") return false;
+    locate = buildingLocator(buildingLayout(project), project);
+  }
+  const navigation = world.navigation || { nodes: [], links: [] };
+  const streetScale = streets?.city.residentScale ?? 1;
+  const graph = pedestrianGraph(navigation, streetScale);
+  const waiting = streets && transitWaitingPlaces(world, streets.router);
+  const unmapped = new Set(session.unmapped);
+  const cached = new Map();
+  function place(key, id) {
+    if (unmapped.has(key)) return;
+    if (!cached.has(key)) cached.set(key, new Map());
+    const people = cached.get(key);
+    if (!people.has(id)) people.set(id, locate(session.anchors?.[key] || key, id));
+    return people.get(id);
+  }
+  for (const [id, byDriver] of actors) {
+    const route = world.routes[id];
+    if (!route) continue;
+    const riders = new Set([...byDriver.values()].flatMap(group => [...group]));
+    if (route.clearance) {
+      for (const [driver, c] of Object.entries(route.clearance)) {
+        const party = byDriver.get(driver);
+        if (!c.body || !party) continue;
+        if (c.access) individualCourse(c, "access", party, (id, via) =>
+          extendWalk(graph, via, indoorEdges(place(route.from, id)), []));
+        if (c.exit) individualCourse(c, "exit", party, (id, via) =>
+          extendWalk(graph, via, [], indoorEdges(undefined, place(route.to, id))));
+      }
+    } else if (route.ride?.line && streets) {
+      const ride = route.ride, mode = world.services[ride.line].mode;
+      for (const entering of [true, false]) {
+        const field = entering ? "access" : "exit";
+        if (!ride[field]) continue;
+        individualCourse(ride, field, riders, (id, via) => {
+          const from = place(route.from, id), to = place(route.to, id);
+          const line = streets.router.transitJourney(mode, from?.siteId, to?.siteId, ride);
+          if (!line) return via;
+          const anchor = entering ? from : to;
+          const course = extendWalk(graph, via, entering ? indoorEdges(from) : [], entering ? [] : indoorEdges(undefined, to));
+          if (!entering && route.direction !== "bidirectional") return course;
+          const slot = waiting(mode, entering ? line.board : line.alight, id);
+          return platformWalk(graph, course, slot, busFootDistance(anchor, entering ? line.access : line.egress, entering), entering);
+        });
+      }
+    } else if (!route.ride && !route.walk?.blocked && ["walk", "walking"].includes(route.mode?.toLowerCase() || "walk")) {
+      individualCourse(route, "walk", riders, (id, via) => {
+        const from = place(route.from, id), to = place(route.to, id);
+        if (from?.inside && from.inside.id === to?.inside?.id) return graph.gates(indoorEdges(from, to), 0, 1);
+        return extendWalk(graph, via, indoorEdges(from), indoorEdges(undefined, to));
+      });
+    }
+  }
+  if (!navigation.links.length) return false;
+  navigation.foot_spacing = pedestrianDiameter * streetScale;
+  const starts = {};
+  for (const [id, origin] of Object.entries(world.presence || {})) {
+    const anchor = place(origin, id);
+    if ((anchor?.inside || anchor?.parkPath) && Array.isArray(anchor.at)) starts[id] = graph.index(anchor.at, anchor.interiorScale);
+  }
+  if (Object.keys(starts).length) navigation.foot_starts = starts;
+  graph.finish();
+  world.navigation = navigation;
+  return true;
+}

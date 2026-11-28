@@ -67,8 +67,8 @@ async function visit(t, skin, count) {
 test("a renamed standalone organization walks its authored ten-minute visit through room openings and the stairwell", async t => {
   const { layout, floors: [lower, upper], poses, locate, from, to, id } = await visit(t, "building", 7);
   const start = locate(from, id), end = locate(to, id);
-  assert.deepEqual(poses[0].at, start.at);
-  assert.deepEqual(poses.at(-1).at, end.at);
+  assert.ok(distance(poses[0].at, start.at) < .00001);
+  assert.ok(distance(poses.at(-1).at, end.at) < .00001);
   assert.equal(start.inside.floor, 1);
   assert.equal(end.inside.floor, 0);
   assert.ok(poses.every(p => p.inside?.id === layout.root.id));

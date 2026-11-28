@@ -1,6 +1,23 @@
-import { Document, isMap, isScalar, isSeq, stringify, visit } from "yaml";
+import { Document, isMap, isPair, isScalar, isSeq, stringify, visit } from "yaml";
 
 const browserWorldLimit = 1024 * 1024;
+const options = { lineWidth: 0, flowCollectionPadding: false };
+
+// Several short tuples fit on a readable line in a large navigation graph.
+function compactRows(label, rows) {
+  const lines = ["  " + label + ": ["];
+  let line = "    ";
+  for (const [i, row] of rows.entries()) {
+    const cell = JSON.stringify(row) + (i + 1 < rows.length ? "," : "");
+    if (line.length > 4 && line.length + cell.length > 105) {
+      lines.push(line.trimEnd());
+      line = "    ";
+    }
+    line += cell + " ";
+  }
+  lines.push(line.trimEnd(), "  ]");
+  return lines.join("\n");
+}
 
 // Large city sources have thousands of numeric waypoint tuples. Keep their
 // coordinates together on one line while retaining normal block YAML for
@@ -13,9 +30,19 @@ export function streetWorldSource(world) {
     const root = document.get(field, true);
     if (!isMap(root)) continue;
     visit(root, (_, node) => {
+      if (isPair(node) && isScalar(node.key) && ["via", "reverse_via"].includes(node.key.value) && isSeq(node.value)) {
+        node.value.flow = true;
+      }
       if (isSeq(node) && node.items.length >= 2 && node.items.length <= 5 &&
-          node.items.every(item => isScalar(item) && typeof item.value === "number")) node.flow = true;
+          node.items.every((item, i) => isScalar(item) && (typeof item.value === "number" ||
+            (i === 2 && node.items.length === 3 && typeof item.value === "string")))) node.flow = true;
     });
   }
-  return document.toString({ lineWidth: 0 });
+  const compact = document.toString(options);
+  if (new TextEncoder().encode(compact).length <= browserWorldLimit) return compact;
+  const { nodes, links, ...attributes } = world.navigation;
+  document.delete("navigation");
+  const details = Object.keys(attributes).length
+    ? stringify(attributes, options).trimEnd().split("\n").map(line => "  " + line).join("\n") + "\n" : "";
+  return document.toString(options) + "navigation:\n" + compactRows("nodes", nodes) + "\n" + compactRows("links", links) + "\n" + details;
 }

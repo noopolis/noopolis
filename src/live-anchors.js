@@ -155,8 +155,8 @@ export function buildingLocator(b, project, deckShift) {
       const pose = along(progress, scale);
       return { ...pose, at: display(pose.at) };
     };
-    shifted.observed = (at, scale) => {
-      const foot = along.observed(at, scale);
+    shifted.observed = (at, scale, insideTrip) => {
+      const foot = along.observed(at, scale, insideTrip);
       return foot && { ...foot, at: display(foot.at) };
     };
     return shifted;
