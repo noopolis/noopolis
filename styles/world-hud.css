@@ -1,0 +1,118 @@
+/* The world render fills its pane. Every control floats over it:
+   title card and tools at the top left, view picker at the top center,
+   node palette at the top right, camera at the bottom, playback at the bottom right. */
+.work-area { position: relative; }
+.editor-deck [data-pane="world"] { grid-template-rows: minmax(0, 1fr); }
+.work-area > .view-picker {
+  position: absolute; z-index: 12; top: 12px; left: 50%; transform: translateX(-50%);
+  padding: 3px; border: 1px solid #505858; border-radius: 9px;
+  background: #24282af0; box-shadow: 0 4px 16px #0c10134d;
+}
+.work-area > .view-picker button { min-height: 28px; }
+.work-area > .view-picker .chosen { background: #374032; color: #dff0c6; }
+
+.world-hud {
+  position: absolute; z-index: 9; top: 12px; left: 12px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  max-width: min(520px, calc(50% - 90px)); pointer-events: none;
+}
+.world-hud > * { pointer-events: auto; max-width: 100%; }
+.world-hud > .world-card { order: 0; }
+.world-hud > .city-toolbar { order: 1; }
+.world-hud > .orbit-path { order: 2; position: static; }
+.editor-deck .world-hud .map-title.world-card {
+  display: block; height: auto; padding: 11px 15px 12px; overflow: visible;
+  border: 1px solid #505858; border-radius: 11px;
+  background: #232826eb; box-shadow: 0 4px 16px #0c10134d;
+}
+.editor-deck .world-card .canvas-heading { font-size: 18px; font-weight: 640; letter-spacing: -0.01em; color: #f1f3ea; }
+.editor-deck .world-card p { margin-top: 3px; white-space: normal; color: #b8c2b6; }
+.editor-deck .world-card .title-line { max-width: 100%; }
+
+.world-hud .city-toolbar {
+  position: static; display: grid; gap: 6px; justify-items: start;
+  grid-template-areas: "tabs" "panel";
+}
+.city-toolbar-tabs { grid-area: tabs; }
+/* Both panels share one cell, so the toolbar keeps the height of the taller one on every tab. */
+.city-toolbar-panel { grid-area: panel; }
+.city-pane .city-toolbar-panel[hidden] { display: flex !important; visibility: hidden; }
+.city-toolbar-tabs {
+  display: inline-flex; gap: 2px; padding: 3px; border: 1px solid #505858; border-radius: 9px;
+  background: #24282af0; box-shadow: 0 4px 16px #0c10134d;
+}
+.city-toolbar-tabs [role="tab"] {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 0; border-radius: 6px;
+  color: #b9c4b6; background: transparent; font: 600 var(--text-label) var(--sans, sans-serif); cursor: pointer;
+}
+.city-toolbar-tabs [role="tab"]:hover { color: #eef3e6; }
+.city-toolbar-tabs [aria-selected="true"] { background: #374032; color: #dff0c6; }
+.city-toolbar-tabs .icon { width: 14px; height: 14px; }
+.city-toolbar:not(:has([data-city-panel="act"] > *)) [data-city-tab="act"] { display: none; }
+.city-toolbar-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* Camera controls sit at the bottom left, playback at the bottom right and opens upward. */
+.map-stage:has(.orbit-pane) .stage-tools { top: auto; left: 12px; bottom: 12px; }
+.map-stage:has(.orbit-pane) .stage-bottom { top: auto; left: 52px; right: auto; bottom: 12px; gap: 12px; }
+.editor-deck [data-pane="world"] .live-mount { top: auto; right: 12px; bottom: 12px; }
+.editor-deck [data-pane="world"] .live-strip { min-height: 34px; border-radius: 9px; }
+.editor-deck [data-pane="world"] .live-popover { top: auto; bottom: calc(100% + 6px); }
+.editor-deck .world-card .world-stats {
+  margin-top: 7px; padding-top: 7px; border-top: 1px solid #3f4741;
+  color: #cfe6c4; font-variant-numeric: tabular-nums;
+}
+/* In split view the picker centers over the world half, clear of the canvas header. */
+.work-area:has(.editor-deck[data-view="split"]) > .view-picker { left: 25%; }
+
+/* On narrow screens the card and tools take their own rows above the render,
+   so they never cover the scene's own controls. */
+@container orbit-stage (max-width: 620px) {
+  .orbit-pane { display: flex; flex-direction: column; }
+  .orbit-pane > .world-hud { position: relative; inset: auto; flex: none; margin: 8px 48px 0 8px; max-width: none; gap: 4px; }
+  .orbit-pane > .orbit-space { position: relative; inset: auto; flex: 1; min-height: 0; margin-bottom: 58px; }
+  .editor-deck .world-hud .map-title.world-card { padding: 5px 10px; }
+  .editor-deck .world-card .canvas-heading { font-size: var(--text-label); }
+  .editor-deck .world-card :is(p, .world-stats) { display: inline; margin: 0 0 0 6px; padding: 0; border: 0; }
+  .editor-deck .world-card .title-line { display: inline-flex; }
+  .work-area > .view-picker { top: auto; bottom: 56px; }
+}
+.world-hud .building-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* Touch-size targets whenever the pane is narrower than a desktop. */
+@container orbit-stage (max-width: 1080px) {
+  .city-toolbar-tabs [role="tab"], :is(.city-toolbar-panel, .building-toolbar) > * { min-height: 36px; height: auto; white-space: nowrap; }
+  .city-toolbar .street-tool-palette button { min-height: 36px; }
+  .city-toolbar select { min-height: 32px; }
+}
+/* Short screens get a one-line card so the stack never reaches the bottom controls. */
+@media (max-height: 520px) {
+  .editor-deck .world-hud .map-title.world-card { padding: 6px 11px; }
+  .editor-deck .world-card .canvas-heading { font-size: var(--text-label); }
+  .editor-deck .world-card :is(p, .world-stats) { display: inline; margin: 0 0 0 6px; padding: 0; border: 0; }
+  .editor-deck .world-card .title-line { display: inline-flex; }
+  .world-hud { gap: 5px; top: 8px; }
+}
+/* Phones put the tab switch and its tools on one row; tab names stay readable to assistive tech. */
+@container orbit-stage (max-width: 620px) {
+  .world-hud .city-toolbar { width: 100%; grid-template: "tabs panel" / auto minmax(0, 1fr); align-items: start; }
+  .city-toolbar-tabs { flex: none; padding: 2px; }
+  .city-toolbar-tabs [role="tab"] { width: 36px; justify-content: center; padding: 0; }
+  .city-toolbar-tabs [role="tab"] span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
+/* The smallest panes drop the live counts; a split phone view keeps only the name,
+   since the canvas half already lists the totals. */
+@container orbit-stage (max-width: 420px) {
+  .editor-deck .world-card .world-stats { display: none; }
+  .editor-deck[data-view="split"] .world-card p { display: none; }
+}
+/* Only the toolbar's own buttons catch the pointer; the gaps around them reach the city. */
+.world-hud > .city-toolbar, .world-hud .city-toolbar-panel { pointer-events: none; }
+.world-hud .city-toolbar-tabs, .world-hud .city-toolbar-panel:not([hidden]) > * { pointer-events: auto; }
+/* The narrowest views keep Pan and Orbit as icons at the bottom right, clear of the zoom;
+   the words stay as accessible names. Playback then rises above them. */
+@container orbit-stage (max-width: 420px) {
+  .orbit-tools { left: auto; right: 12px; transform: none; }
+  .orbit-tools button { font-size: 0; gap: 0; }
+  .editor-deck [data-pane="world"] .live-mount { bottom: 60px; }
+}

@@ -3,7 +3,6 @@
   background-image: radial-gradient(circle, #79969035 .8px, transparent 1px), radial-gradient(ellipse at 50% 47%, var(--world-sky-center, #354341) 0, var(--world-sky-edge, #1b2528) 95%);
   background-size: 19px 19px, 100% 100%;
 }
-.city-pane .orbit-space { inset: 44px 6px 54px; }
 .city-wall-contours { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .city-wall-contours path { stroke-linejoin:round; stroke-linecap:round; }
 .city-wall-contours .facade { fill:#e6efe009; stroke:#344f4cba; stroke-width:1.5; stroke-dasharray:6 5; }
@@ -36,7 +35,7 @@
   position: absolute; top: 13px; left: 72px; right: 145px; z-index: 5;
   display: flex; align-items: center; gap: 7px; pointer-events: none;
 }
-.city-toolbar > *, .city-connections button {
+:is(.city-toolbar-panel, .building-toolbar) > *, .city-connections button {
   pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; height: 32px;
   color: #e2e7d9; border: 1px solid #62736c; border-radius: 7px;
   background: #283533f5; box-shadow: 0 2px 7px #11212440; font: 550 var(--text-label) var(--sans, sans-serif);
@@ -127,22 +126,14 @@ button.city-room:hover, button.city-room:focus-visible { outline: 2px solid #354
 @container orbit-stage (max-width: 620px) {
   .floor-stepper { top:auto; right:8px; bottom:48px; }
   .city-pane:has(.city-connections) .floor-stepper { bottom:86px; }
-  .city-toolbar { top: 51px; left: 12px; right: 8px; gap: 4px; }
-  .city-toolbar > * { height: 29px; }
-  .city-pane .orbit-path { top: 85px; left: 12px; right: 8px; }
-  .city-pane .orbit-space, .city-pane:has(.orbit-path:not([hidden])) .orbit-space { inset: 81px 2px 50px; }
-  .city-pane:has(.orbit-path:not([hidden])) .orbit-space { top: 110px; }
+  :is(.city-toolbar-panel, .building-toolbar) > * { height: 29px; }
   .city-district { padding: 4px 5px; font-size: var(--text-label); }
   .city-building, .city-room { font-size: var(--text-label); }
   .city-connections { bottom: 46px; }
 }
-@media (max-height: 480px) and (min-width: 620px) {
-  .city-pane .orbit-space { top: 32px; bottom: 36px; }
-  .city-pane .orbit-path { top: 40px; }
-}
 @container orbit-stage (max-width: 375px) {
   .city-toolbar { gap:3px; }
-  .city-toolbar > button { padding-inline:6px; gap:4px; font-size:var(--text-label); }
+  :is(.city-toolbar-panel, .building-toolbar) > button { padding-inline:6px; gap:4px; font-size:var(--text-label); }
   .city-toolbar .city-locator { padding-inline:4px 1px; gap:3px; }
   .city-toolbar .city-locator select { width:78px; }
 }
@@ -177,27 +168,7 @@ button.city-room:hover, button.city-room:focus-visible { outline: 2px solid #354
 .building-pane .building-room.short-delegation { padding:2px 4px; font-size:var(--text-label); line-height:1.15; }
 .building-room.short-delegation::before { display:none; }
 
-/* Let optional street tools take real rows. The canvas uses the remaining height. */
-@container orbit-stage (max-width: 1080px) {
-  .street-pane { display:grid; grid-template: auto auto minmax(0,1fr) / minmax(0,1fr); }
-  .city-pane.street-pane > .city-toolbar {
-    position:relative; grid-area:1/1; inset:auto; margin:12px 144px 0 72px;
-    flex-wrap:wrap; gap:4px;
-  }
-  .street-pane .city-toolbar > * { flex:0 0 auto; min-height:36px; height:auto; white-space:nowrap; }
-  .street-pane .city-toolbar .street-tool-palette button { min-height:36px; }
-  .street-pane .city-toolbar select { min-height:32px; }
-  .street-pane > .orbit-path { position:relative; grid-area:2/1; inset:auto; margin:3px 12px 0; }
-  .city-pane.street-pane > .orbit-space, .street-pane:has(.orbit-path:not([hidden])) > .orbit-space {
-    position:relative; grid-area:3/1; inset:auto; margin:3px 5px 48px; min-height:0;
-  }
-}
-@container orbit-stage (max-width: 620px) {
-  .city-pane.street-pane > .city-toolbar { margin:47px 8px 0; }
-  .street-pane .city-toolbar :is([data-city-plan], .street-layer-toggle) { min-width:36px; }
-}
 @container orbit-stage (min-width: 315px) and (max-width: 420px) {
-  .editor-deck[data-view="split"] .street-pane .city-place-locator { position:absolute; right:42px; top:-39px; }
   .editor-deck[data-view="split"] .street-tool-palette > span { display:block; }
   .editor-deck[data-view="split"] .street-tool-palette button { width:36px; padding:0; }
   .editor-deck[data-view="split"] .street-tool-palette button .icon { display:block; }

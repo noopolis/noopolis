@@ -1,4 +1,4 @@
-import { agentPose, liveSummary, normalizeLiveFrame } from "./live-frame.js";
+import { agentPose, liveCounts, liveSummary, normalizeLiveFrame } from "./live-frame.js";
 import { neutralFace } from "./robot-avatars.js";
 import { robotEnamel, robotHardware } from "./robot-design.js";
 import { cityLighting, neutralLight } from "./city-lighting.js";
@@ -82,12 +82,14 @@ export function liveLayer(canvas, project) {
   let frame = null,
     surface,
     status,
+    stats,
     font, hasInk = false;
   function clear() {
     updateLighting(null);
     surface?.remove();
     status?.remove();
-    surface = status = null;
+    stats?.remove();
+    surface = status = stats = null;
     hasInk = false;
     delete pane.dataset.live;
     delete pane.dataset.liveTick;
@@ -109,6 +111,19 @@ export function liveLayer(canvas, project) {
     if (pane.dataset.liveTick !== String(frame.tick)) pane.dataset.liveTick = String(frame.tick);
     const summary = liveSummary(frame);
     if (status.textContent !== summary) status.textContent = summary;
+    // The title card shows the same run at a glance.
+    const card = pane.querySelector(".world-card");
+    if (card) {
+      if (!stats) {
+        stats = document.createElement("div");
+        stats.className = "world-stats";
+        stats.setAttribute("aria-hidden", "true");
+      }
+      if (!stats.isConnected) card.append(stats);
+      const { moving, staying } = liveCounts(frame);
+      const line = moving + " travelling · " + staying + " in place";
+      if (stats.textContent !== line) stats.textContent = line;
+    }
   }
   // Poses for the current scene. Call before drawing so duplicate static figures can be left out.
   function poses(locate) {

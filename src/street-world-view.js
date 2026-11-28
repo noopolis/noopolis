@@ -37,7 +37,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
   const positionLabels = streetWorldLabels(layer, project, ui, city, districtViews, id => live.agentPose(id));
   const navMarkup = (id, name) =>
     '<button type="button" data-city-go="' + esc(id) + '" aria-label="Back to ' + esc(name) + '">' + esc(name) + "</button>";
-  const { toolbar, finderButton, planToggle } = streetToolbar(pane, ui.cityPlan);
+  const { toolbar, finderButton, planToggle } = streetToolbar(pane, ui.cityPlan, ui);
   const travel = document.createElement("div");
   const abort = new AbortController(), { signal } = abort;
   const showRooms = roomLocator(toolbar, ui, go, signal);

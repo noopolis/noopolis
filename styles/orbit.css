@@ -5,7 +5,7 @@
 .orbit-pane { position: absolute; inset: 0; }
 .orbit-space {
   position: absolute;
-  inset: 54px 5px 60px;
+  inset: 0;
   isolation: isolate;
   overflow: hidden;
   touch-action: none;
@@ -119,17 +119,13 @@
 @container orbit-stage (max-width: 570px) {
   .map-stage:has(.orbit-pane) .gesture-hint { display: none; }
   .orbit-path { top: 52px; left: 12px; right: 12px; }
-  .orbit-pane:has(.orbit-path:not([hidden])) .orbit-space { top: 76px; }
   .orbit-pages { top: 10px; bottom: auto; right: 124px; }
   .orbit-tools { bottom: 9px; }
 }
 @container orbit-stage (max-width: 375px) {
   .stage-bottom:has(.canvas-tools) { top: 13px; left: 57px; right: auto; bottom: auto; }
   .orbit-pages { top: auto; bottom: 55px; right: 5px; }
-  .orbit-pane:has(.orbit-pages:not([hidden])) .orbit-space { bottom: 85px; }
 }
 @media (max-height: 450px) and (min-width: 580px) {
-  .orbit-space { inset: 28px 5px 44px; }
-  .orbit-pane:has(.orbit-path:not([hidden])) .orbit-space { top: 39px; }
   .orbit-tools { bottom: 5px; }
 }

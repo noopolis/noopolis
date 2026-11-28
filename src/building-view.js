@@ -99,7 +99,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     '">' +
     icon("grid") +
     "Floor plan</button>";
-  pane.append(toolbar);
+  (pane.querySelector(".world-hud") || pane).append(toolbar);
   drawIcons(toolbar);
   const flows = walkingLayerButton(toolbar, u, draw, "Show pedestrian flow");
   flows.hidden = true;

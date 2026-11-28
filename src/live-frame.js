@@ -132,9 +132,13 @@ function level(n, words) {
   return "";
 }
 
+export function liveCounts(frame) {
+  const moving = frame.agents.filter((a) => a.moving).length;
+  return { moving, staying: frame.agents.length - moving };
+}
+
 export function liveSummary(frame) {
-  const moving = frame.agents.filter((a) => a.moving).length,
-    staying = frame.agents.length - moving;
+  const { moving, staying } = liveCounts(frame);
   const count = (n, word) => n + " " + (n === 1 ? "agent" : "agents") + " " + word;
   const parts = ["Live preview", count(moving, "travelling"), count(staying, "in place")];
   if (frame.daylight?.phase) parts.push(frame.daylight.phase);

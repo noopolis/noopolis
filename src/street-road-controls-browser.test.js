@@ -17,9 +17,7 @@ import { streetFaceDepth } from "./street-vehicle-picking.js";
 const p = canalMetropolis(2), city = metropolisScene(p), ui = initialView(p);
 const physical = city.streetPaths.roads;
 const [north, south, west] = physical;
-const paths = city.streetPaths.walkways.filter(s => s.surface === "sidewalk").slice(0, 2);
 const entrance = city.streetPaths.walkways.find(s => s.label === "Lockside apartments · entrance");
-const sections = [north, south, ...paths, entrance];
 const panel = document.querySelector(".map-panel");
 panel.innerHTML = editorPane(p, ui, "world", null);
 const canvas = panel.querySelector("#orbit"), space = canvas.parentElement;
@@ -30,6 +28,8 @@ if (window.useSoftware) {
 const inspected = [];
 const graph = mountScene(canvas, p, ui, id => inspected.push(id), { focusChanged() {}, visitScene() {} });
 const camera = () => cityCamera(city.bounds, city.height, ui, space.clientWidth, space.clientHeight, ui.cityPlan);
+const paths = city.streetPaths.walkways.filter(s => s.surface === "sidewalk").slice(0, 2);
+const sections = [north, south, ...paths, entrance];
 const events = [];
 panel.addEventListener("noopolis-road-change", e => events.push({ ...e.detail, fromCanvas: e.target === canvas }));
 const admitted = sections.map(s => s.id);
@@ -115,7 +115,10 @@ test("direct street tools preview and toggle the physical road or walkway under 
       '<section class="map-panel" data-pane="world" aria-label="World view"></section></div>');
     await page.evaluate(value => { window.useSoftware = value; }, mobile);
     await page.addScriptTag({ content: file(".js") });
-    const button = name => page.getByRole("button", { name, exact: true });
+    // Road tools live under Intervene and the street plan under Explore; state reads include the hidden tab.
+    const button = name => page.getByRole("button", { name, exact: true, includeHidden: true });
+    const tab = name => page.getByRole("tab", { name }).click();
+    const plan = async () => { await tab("Explore"); await button("Street plan").click(); };
     const pane = page.locator(".orbit-pane"), road = button("Close road"), walk = button("Close walkway");
     const status = page.getByRole("status", { name: "Street edit status" });
     const ack = (ids, nextPass = false) => page.evaluate(([a,b]) => window.pilot.observe(a,b), [ids,nextPass]);
@@ -124,7 +127,7 @@ test("direct street tools preview and toggle the physical road or walkway under 
     const at = id => page.evaluate(value => window.pilot.at(value), id);
     const colors = id => page.evaluate(value => window.pilot.colors(value), id);
     const click = async p => { if (mobile) await page.touchscreen.tap(p.x,p.y); else await page.mouse.click(p.x,p.y); };
-    const activate = async btn => { if (mobile) await btn.tap(); else await btn.click(); };
+    const activate = async btn => { await tab("Intervene"); if (mobile) await btn.tap(); else await btn.click(); };
     const hover = async s => { const p = await at(s.id); await page.mouse.move(p.x,p.y); await highlight(s.id); };
     async function highlight(id) {
       await page.waitForFunction(id => (document.querySelector(".orbit-pane").dataset.highlightedSection || null) === id, id);
@@ -132,7 +135,7 @@ test("direct street tools preview and toggle the physical road or walkway under 
     await ack(null);
     assert.equal(await road.count(), 0); assert.equal(await walk.count(), 0);
     await ack([]);
-    await button("Street plan").click();
+    await plan();
     await page.evaluate(() => window.pilot.baseline());
     await activate(road);
     assert.equal(await road.getAttribute("aria-pressed"), "true");
@@ -148,7 +151,7 @@ test("direct street tools preview and toggle the physical road or walkway under 
       await hover(south);
       assert.deepEqual(await colors(north.id), a);
       assert.ok((await colors(south.id)).every((v,i) => v.some((n,j) => n !== b[i][j])), "Preview follows the next road");
-      await road.hover(); await highlight(null);
+      await tab("Intervene"); await road.hover(); await highlight(null);
       assert.deepEqual(await page.evaluate(() => window.pilot.difference()), [0,0]);
     }
     const p = await at(south.id);
@@ -215,21 +218,23 @@ test("direct street tools preview and toggle the physical road or walkway under 
     assert.ok(awning.covered, "The entrance canopy is above the chosen patch of walkway");
     await click(awning.point);
     assert.equal((await intents()).length, beforeEntrance, "The plan cannot select an entrance through its awning");
-    await button("Street plan").click();
+    await plan();
     await hover(entrance); await click(await at(entrance.id)); await ack([entrance.id]);
     assert.deepEqual((await intents()).at(-1), { id: entrance.id, closed: true, fromCanvas: true });
     assert.ok((await status.textContent()).includes("Lockside apartments · entrance is closed."));
     await click(await at(entrance.id)); await ack([]);
     assert.deepEqual((await intents()).at(-1), { id: entrance.id, closed: false, fromCanvas: true });
-    await activate(walk); await button("Street plan").click();
+    await activate(walk); await plan();
     if (!mobile) {
-      await button("Street plan").click(); await activate(road); await hover(south);
+      await plan(); await activate(road); await hover(south);
       const position = await at(south.id), count = (await intents()).length;
       const first = await page.evaluate(() => window.pilot.camera());
       await page.mouse.down(); await page.mouse.move(position.x + 22,position.y + 16,{steps:4});
       await page.waitForFunction(first => window.pilot.camera().some((n,i) => n !== first[i]), first);
       await highlight(south.id);
-      await page.mouse.move(1, 1, { steps: 3 }); await highlight(null);
+      // The render fills the page, so leaving it means moving onto a floating tool.
+      const off = await road.boundingBox();
+      await page.mouse.move(off.x + off.width / 2, off.y + off.height / 2, { steps: 3 }); await highlight(null);
       await page.mouse.move(position.x + 22, position.y + 16, { steps: 3 }); await highlight(south.id);
       await page.mouse.up();
       assert.equal((await intents()).length, count, "Dragging on a highlighted section only moves the camera");
@@ -245,7 +250,7 @@ test("direct street tools preview and toggle the physical road or walkway under 
         await mkdir(process.env.NOOPOLIS_LIVE_ARTIFACTS, { recursive:true });
         await page.screenshot({ path: process.env.NOOPOLIS_LIVE_ARTIFACTS + "/road-closure.png" });
       }
-      await page.keyboard.press("Escape"); await button("Street plan").click();
+      await page.keyboard.press("Escape"); await plan();
       await click(await page.evaluate(() => window.pilot.roof()));
       assert.ok(await page.evaluate(() => window.pilot.observedBuildings.length));
     }

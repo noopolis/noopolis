@@ -9,7 +9,7 @@ let nextHint = 0;
 const sameIds = (a, b) => a === b || (!!a && !!b && a.length === b.length && a.every((id, i) => id === b[i]));
 
 export function streetRoadControls(canvas, toolbar, network, redraw) {
-  const pane = toolbar.parentElement, space = canvas.parentElement, description = space.getAttribute("aria-describedby");
+  const space = canvas.parentElement, pane = space.parentElement, description = space.getAttribute("aria-describedby");
   const verb = matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";
   const palette = document.createElement("div"), status = document.createElement("output");
   palette.className = "street-tool-palette";
@@ -137,8 +137,7 @@ export function streetRoadControls(canvas, toolbar, network, redraw) {
     else if (selected && !allowed.has(selected.id)) select(null, false);
     for (const id of pending.keys()) if (!allowed.has(id)) pending.delete(id);
     if (sections.length && !palette.isConnected) {
-      const plan = toolbar.querySelector("[data-city-plan]");
-      if (plan) plan.after(palette); else toolbar.append(palette);
+      (toolbar.closest(".city-toolbar")?.querySelector('[data-city-panel="act"]') || toolbar).append(palette);
       pane.append(status);
     } else if (!sections.length) { palette.remove(); status.remove(); }
     drawIcons(palette);
@@ -169,8 +168,10 @@ export function streetRoadControls(canvas, toolbar, network, redraw) {
     hover(scene, camera, base, movedCamera) {
       if (!active || !cursor || (!pointerDirty && !movedCamera)) return;
       pointerDirty = false;
+      // Floating tools cover the render; a road under one of them is not under the pointer.
       const r = space.getBoundingClientRect(), x = cursor[0] - r.left, y = cursor[1] - r.top;
-      select(x >= 0 && y >= 0 && x <= r.width && y <= r.height
+      const under = document.elementFromPoint(cursor[0], cursor[1]);
+      select(under && space.contains(under) && x >= 0 && y >= 0 && x <= r.width && y <= r.height
         ? roadAt(active.allowed, barriers, scene, camera, x, y, base) : null, false);
     },
     tap(scene, camera, x, y, base) {

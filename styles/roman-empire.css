@@ -31,5 +31,4 @@
   outline-offset: 1px;
 }
 @container orbit-stage (max-width: 620px) {
-  .roman-empire-pane .orbit-space { top: 80px; }
 }

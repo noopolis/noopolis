@@ -40,11 +40,13 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   const pane = page.locator(".orbit-pane");
   async function planView() {
     await button("Fit view").first().click();
+    await page.getByRole("tab", { name: "Explore" }).click();
     const plan = button("Street plan");
     if (await plan.getAttribute("aria-pressed") !== "true") await plan.click();
   }
   async function toggle(section, closed) {
     const kind = section.kind;
+    await page.getByRole("tab", { name: "Intervene" }).click();
     const tool = button("Close " + kind);
     if (await tool.getAttribute("aria-pressed") !== "true") await tool.click();
     const box = await pane.locator("#orbit").boundingBox();

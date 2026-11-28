@@ -13,7 +13,7 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
   const warning = document.createElement("output");
   warning.className = "city-route-warning";
   warning.hidden = true;
-  toolbar.parentElement.append(warning);
+  toolbar.closest(".orbit-pane").append(warning);
   const pane = canvas.closest(".orbit-pane");
   const roads = streetRoadControls(canvas, toolbar, city.streetPaths, () => queue());
   const districts = streetDistrictControls(canvas, city, project, ui, () => queue());
