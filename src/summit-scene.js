@@ -1,5 +1,5 @@
 import { buildingMesh, upperFloor } from "./building-mesh.js";
-import { cityMesh } from "./city-mesh.js";
+import { appendFloorMesh, cityMesh } from "./city-mesh.js";
 import { isometric } from "./orbit-camera.js";
 import { moveWalls } from "./floor-architecture.js";
 
@@ -62,7 +62,7 @@ export function summitScene(b, yaw, plan, narrow) {
     if (index > 0) Object.assign(part, upperFloor(part.mesh, b, index, yaw, plan));
     const first = mesh.vertices.length / 6,
       faceStart = mesh.faces.length;
-    for (const f of part.mesh.faces) mesh.surface(f.points.map(move), f.paint, f.owner, f.figure);
+    appendFloorMesh(mesh, part.mesh, move);
     levels.push({
       layer: { mesh, first, faceStart, end: mesh.vertices.length / 6, faceEnd: mesh.faces.length },
       walls: moveWalls(part.walls, move),

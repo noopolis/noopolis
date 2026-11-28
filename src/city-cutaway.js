@@ -1,4 +1,4 @@
-import { cityMesh } from "./city-mesh.js";
+import { cityMesh, projectRobotBodies } from "./city-mesh.js";
 import { interiorMesh } from "./city-interiors.js";
 import { buildingFloor } from "./building-mesh.js";
 import { floorFacing, floorWalls } from "./floor-architecture.js";
@@ -74,6 +74,7 @@ export function floorInWorld(place, index, mesh) {
     ...projectWalkFloor(local, index, base, sy, project),
     ceiling: base + story - 0.05,
     faces: local.mesh.faces.map((f) => ({ ...f, points: f.points.map(project) })),
+    ...(local.mesh.robotBodies && { robotBodies: projectRobotBodies(local.mesh.robotBodies, project, sx, sy, sz) }),
     partitions: local.partitions.map((edge) => edge.map(project)),
     seats: local.seats.map(seat => ({ ...move(seat), aisleX: x + seat.aisleX * sx })),
     labels: local.labels.map(move),
@@ -104,6 +105,7 @@ function section(place, floor, owner, frontX, frontZ) {
     } else open.surface(wall, face.paint, place.id);
   }
   for (const f of floor.faces) open.surface(f.points, f.paint, f.owner, f.figure);
+  open.robotBodies.push(...floor.robotBodies);
   return {
     mesh: open,
     front,
