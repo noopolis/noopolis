@@ -2,6 +2,30 @@
 
 ## Status
 
+Find a place opens an overhead map of the active world with free text and
+filters. It shows actual roofs, paths, water and signed stops. Canal
+Metropolis has 312 results, including 200 agents. The bus terminal is on the
+north side of Lockside and the train terminal on the south. The directory
+lists both first. Choosing a station frames its shelter, while choosing an
+agent uses the observed position or the authored home in the static preview.
+The finder can zoom without moving the World camera. Escape restores focus.
+
+The index and map owners checked a two-household pilot, then the full city.
+The panel and editor owners checked keyboard, pointer and touch at desktop,
+phone and short landscape sizes, including the offline app and nested
+Library preview. The rainy-night 200-agent World held 60 fps on the M5 Pro.
+All 347 builder checks passed with the native CLIs and the offline browser.
+All 30 exported files and the complete 18-tick pilot session matched the
+previous build. The [local robot study](http://127.0.0.1:52835/) compares
+three actual avatars with shared, articulated body shapes. At 1280 by 800
+in WebGL on the M5 Pro, a deliberately crowded view of 200 detailed walkers
+held 60 fps. Median draw time increased from 2.1 to 2.4 ms. Below 24 pixels
+the study draws the current models. The same crowded view on the software
+renderer took 60.1 ms per draw with all 200 detailed, 9.6 ms with four
+detailed and 8.0 ms with the original bodies. The proposal caps software
+detail at four. Applying the look to the builder is an art decision for the
+user.
+
 Neighborhood names float over their own blocks. Their raised letters face
 45 degrees across the opening street grid and turn with the camera. Hover or
 keyboard focus underlines the name and traces its streets. The layout and
