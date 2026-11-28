@@ -3,6 +3,7 @@ import { drawIcons, icon } from "./visuals.js";
 import { vehicleDisplay } from "./vehicle-inspection.js";
 import { streetVehicleAt } from "./street-vehicle-picking.js";
 import { streetRoadControls } from "./street-road-controls.js";
+import { streetDistrictControls } from "./street-district-controls.js";
 
 // A moving resident needs another picture. Only a camera change or a resident
 // entering or leaving the open floor needs new label positions.
@@ -23,12 +24,13 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
   toolbar.parentElement.append(warning);
   const pane = canvas.closest(".orbit-pane");
   const roads = streetRoadControls(canvas, toolbar, city.streetPaths, () => queue());
+  const districts = streetDistrictControls(canvas, city, project, ui, () => queue());
   const stationCount = [...(city.transit?.stations.values() || [])].filter(s => s.terminal).length;
   pane.dataset.transitStations = String(stationCount);
   const fleet = vehicleDisplay(pane.closest(".map-panel"));
   fleet.inspect = inspectDriver;
   let traffic = [], overlay, notify, canInspect = false;
-  let camera, ratio, cut, labels, lastHidden, scheduled = 0, cameraDirty = false;
+  let camera, ratio, cut, labels, detail, lastHidden, scheduled = 0, cameraDirty = false;
 
   function paint(changedCamera = false) {
     if (!camera) return;
@@ -50,13 +52,14 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
     for (const [key,count] of Object.entries(counts))
       if (pane.dataset[key] !== String(count)) pane.dataset[key] = String(count);
     canInspect = parked + driving + waiting + counts.liveBuses + counts.liveTrams + counts.liveTrains > 0;
-    painter.draw(camera, ratio, overlay, traffic, live.lighting, live.atmosphere(camera));
+    const names = districts.prepare(camera, cut, detail || cut?.amount > .72, roads.editing);
+    painter.draw(camera, ratio, overlay, traffic, live.lighting, live.atmosphere(camera), names);
     live.paint(cut);
     if (warning.textContent !== live.warning) {
       warning.textContent = live.warning;
       warning.hidden = !live.warning;
     }
-    if (changedCamera || (cut?.amount > .72 && cut.hidden !== lastHidden)) labels();
+    if (changedCamera || (cut?.amount > .72 && cut.hidden !== lastHidden)) labels(districts.reserved);
     lastHidden = cut?.hidden;
     notify?.(changedCamera);
   }
@@ -75,15 +78,17 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
   };
   return {
     onPaint: listener => { notify = listener; },
-    vehicleAt: (x, y) => !roads.editing && camera && canInspect ? streetVehicleAt(city.mesh, camera, x, y, overlay, traffic) : null,
+    vehicleAt: (x, y) => !roads.editing && camera && canInspect && !districts.hit(x, y)
+      ? streetVehicleAt(city.mesh, camera, x, y, overlay, traffic) : null,
+    districtAt: districts.hit,
     get editingStreet() { return roads.editing; },
     roadTap: (x, y) => roads.tap(city.mesh, camera, x, y, cut),
     moveCamera: () => queue(true),
-    draw(view, pixelRatio, overlay, position) {
+    draw(view, pixelRatio, overlay, position, detailFocus) {
       if (scheduled) cancelAnimationFrame(scheduled);
       scheduled = 0;
       cameraDirty = false;
-      camera = view; ratio = pixelRatio; cut = overlay; labels = position;
+      camera = view; ratio = pixelRatio; cut = overlay; labels = position; detail = detailFocus;
       paint(true);
     },
     set(frame, animate) {
@@ -100,6 +105,7 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
     dispose() {
       cancelAnimationFrame(scheduled);
       roads.dispose();
+      districts.dispose();
       warning.remove();
       delete fleet.inspect;
       fleet.clear();

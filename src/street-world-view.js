@@ -10,7 +10,7 @@ import { romanEmpireScene } from "./roman-empire-scene.js";
 import { sceneKind } from "./scene-kind.js";
 import { cityDescription } from "./city-scope.js";
 import { cityTour } from "./city-tour.js";
-import { streetNavigation, streetWorldLabels } from "./street-world-navigation.js";
+import { streetNavigation, streetToolbar, streetWorldLabels } from "./street-world-navigation.js";
 import { frameStation } from "./street-station-view.js";
 import { roomLocator } from "./street-rooms.js";
 import { streetPlaybackView } from "./street-playback-view.js";
@@ -36,18 +36,8 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
   const positionLabels = streetWorldLabels(layer, project, ui, city, districtViews);
   const navMarkup = (id, name) =>
     '<button type="button" data-city-go="' + esc(id) + '" aria-label="Back to ' + esc(name) + '">' + esc(name) + "</button>";
-  const toolbar = document.createElement("div");
-  toolbar.className = "city-toolbar";
-  const lookup = city.regions ? "Find a place or resident" : "Find a place";
-  toolbar.innerHTML =
-    (options && !(classic && places.has(project.rootGroupId)) ? '<label class="city-locator city-place-locator">' + icon("compass") +
-      '<select aria-label="' + lookup + '"><option value="">' + lookup + '</option>' +
-      options + "</select></label>" : "") +
-    '<button type="button" data-city-plan aria-pressed="' + !!ui.cityPlan + '">' + icon("grid") +
-    "<span>Street plan</span></button>";
-  pane.append(toolbar);
-  const locator = toolbar.querySelector("select"), planToggle = toolbar.querySelector("[data-city-plan]");
-  drawIcons(toolbar);
+  const { toolbar, locator, planToggle } = streetToolbar(pane,
+    classic && places.has(project.rootGroupId) ? "" : options, !!city.regions, ui.cityPlan);
   const travel = document.createElement("div");
   const abort = new AbortController(), { signal } = abort;
   const showRooms = roomLocator(toolbar, ui, go, signal);
@@ -57,7 +47,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
   const floors = cityFloorView(space, ui, mesh, draw, signal, visitUnit);
   let camera, worldFit, overlay, target, site, district, room, tour, tourEvents, reframing = false;
   const tip = streetTooltip(space, signal, project, live.vehicleAt, (x, y) => {
-    if (live.editingStreet) return "";
+    if (live.editingStreet || live.districtAt(x, y)) return "";
     const id = !target && camera && placeAt(mesh,camera,x,y,overlay), stop = city.transit?.stations.get(id);
     if (stop) return stop.name;
     const b = buildings.get(id);
@@ -107,7 +97,8 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
           count(districtBuildings.length, "building")];
     heading.closest("header").querySelector("p").textContent = target?.kind === "park" ? "Public park" : classic
       ? cityDescription({ place: target, room, sectionPlaces: districtBuildings }) : summary.join(" · ");
-    space.setAttribute("aria-label", target?.kind === "park" ? name + " paths and benches" : target ? name + " floor plan" : name + " city map. Choose a building to look inside.");
+    space.setAttribute("aria-label", target?.kind === "park" ? name + " paths and benches" : target ? name + " floor plan" :
+      name + " city map. Choose a neighborhood to explore or a building to look inside.");
     breadcrumb.hidden = !target && !district;
     breadcrumb.innerHTML = [
       navMarkup(project.id, project.name),
@@ -202,10 +193,10 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     const inside = overlay?.amount > .72 ? overlay.inside : null;
     if (pane.dataset.cutaway !== (overlay?.id || "")) pane.dataset.cutaway = overlay?.id || "";
     if (pane.dataset.cutDepth !== String(overlay?.amount || 0)) pane.dataset.cutDepth = String(overlay?.amount || 0);
-    live.draw(camera, ratio, overlay, () => {
-      const occupied = positionLabels(camera, inside, district, overlay?.hidden);
+    live.draw(camera, ratio, overlay, reserved => {
+      const occupied = positionLabels(camera, inside, district, overlay?.hidden, reserved);
       floors.landings(camera, [overlay?.stairs], occupied);
-    });
+    }, !!target || !!station);
     const zoomText = Math.round(camera.scale / worldFit * 100) + "%";
     if (badge.textContent !== zoomText) badge.textContent = zoomText;
     tour?.ready();
@@ -302,7 +293,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     if (!camera) return;
     flight.cancel();
     const at = pivot || { x: camera.w / 2, y: camera.h / 2 };
-    const hit = delta > 0 && (id || placeAt(mesh, camera, at.x, at.y, overlay));
+    const hit = delta > 0 && (id || live.districtAt(at.x, at.y) || placeAt(mesh, camera, at.x, at.y, overlay));
     const building = buildings.get(hit) || places.get(hit)?.building;
     if (delta > 0 && building && (ui.cityTarget !== building.id || !ui.cityAnchor)) {
       if (station) setScope(project.id);
@@ -336,6 +327,8 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     if (event.defaultPrevented || !camera || event.target.closest("button") || !space.contains(event.target)) return;
     const { x, y } = localPoint(event);
     if (live.roadTap(x, y)) return;
+    const neighborhood = live.districtAt(x, y);
+    if (neighborhood) return open(neighborhood);
     const vehicle = live.vehicleAt(x, y);
     if (vehicle) return vehicle.service ? tip.showAt(x,y) : inspectDriver(vehicle.driver);
     const id = placeAt(mesh, camera, x, y, overlay);
@@ -354,7 +347,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     if (!actions.drop || !payload) return;
     event.preventDefault();
     const { x, y } = localPoint(event);
-    const hit = event.target.closest("[data-orbit-id]")?.dataset.orbitId ||
+    const hit = event.target.closest("[data-orbit-id]")?.dataset.orbitId || live.districtAt(x, y) ||
       (camera && placeAt(mesh, camera, x, y, overlay));
     const ground = target?.use === "apartments" && hit === target.id ? site : buildings.get(hit)?.unitSites[0];
     const area = hit?.startsWith("@region/") ? hit.slice(8) : hit;
