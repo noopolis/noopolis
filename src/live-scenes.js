@@ -11,6 +11,7 @@ import { streetWeatherSurface, buildingWeatherSurface } from "./city-weather-sur
 import { streetLampPools } from "./street-lights.js";
 import { publicMode } from "./street-transit-world.js";
 import { recordedWaitingPlaces, waitingRiders } from "./street-platform-crowd.js";
+import { footFlowState } from "./street-foot-flow.js";
 
 // Each world engine keeps its own camera and scene. These adapters say where its places are,
 // which seated figures a live agent replaces, and where the weather has to stay outside.
@@ -56,10 +57,7 @@ export function streetLive(canvas, city, project, resolve) {
           : legacy?.origin ? { ...agent, fromParking: legacy.fromParking, toParking: legacy.toParking } : agent;
         const physical = agent.service && city.transit?.physicalStops.get(agent.service);
         let pose = streetPose(rider, locate, router, people.get(agent.id), scale, physical, recordedPlaces);
-        if (agent.moving && pose.mode === "walk" && !pose.offstage && (agent.at || agent.stage === "waiting")) {
-          const advancing = agent.footMoving ?? (agent.navigation !== "crowded" && agent.navigation !== "blocked");
-          pose.footFlow = agent.stage === "waiting" || !advancing ? "waiting" : "walking";
-        }
+        if (pose.mode === "walk" && !pose.offstage) pose.footFlow = footFlowState(agent);
         if (!agent.moving && !agent.offstage) {
           const bed = bedtime && pose.household && lookup.bed(pose.household, agent.id);
           if (bed) pose = { ...pose, ...bed, seated: false, posture: "sleeping" };
@@ -179,6 +177,7 @@ export function buildingLive(canvas, b, project) {
             if (center && !shifts.has(room.floor)) shifts.set(room.floor, [center[0] - room.x, center[2] - room.z]);
       }
       poses = layer.poses(locate);
+      for (let i = 0; i < poses.length; i++) poses[i].footFlow = footFlowState(layer.frame.agents[i]);
       return new Set(poses.filter((pose) => !atSeat(pose)).map((pose) => pose.id));
     },
     traffic(position) {

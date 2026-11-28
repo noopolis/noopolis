@@ -1,4 +1,31 @@
 import { cityMesh } from "./city-mesh.js";
+import { drawIcons, icon } from "./visuals.js";
+
+export function footFlowState(agent) {
+  if (!agent.moving || agent.stage === "riding" || (!agent.at && agent.stage !== "waiting")) return;
+  const advancing = agent.footMoving ?? (agent.navigation !== "crowded" && agent.navigation !== "blocked");
+  return agent.stage === "waiting" || !advancing ? "waiting" : "walking";
+}
+
+export function walkingLayerButton(toolbar, ui, redraw, label) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "street-layer-toggle";
+  button.innerHTML = icon("walkway") + "<span></span>";
+  button.querySelector("span").textContent = label;
+  button.setAttribute("aria-label", label);
+  button.title = "Arrows show walking direction. Rings mark pedestrians waiting for space or transport.";
+  button.setAttribute("aria-description", button.title);
+  button.setAttribute("aria-pressed", String(!!ui.showWalkways));
+  button.onclick = () => {
+    ui.showWalkways = !ui.showWalkways;
+    button.setAttribute("aria-pressed", String(ui.showWalkways));
+    redraw();
+  };
+  toolbar.append(button);
+  drawIcons(button);
+  return button;
+}
 
 // Both marks sit on the walker's floor and participate in ordinary scene depth.
 // Their two shared meshes can be drawn with instancing even in a large crowd.
@@ -22,13 +49,11 @@ function mark(stopped) {
   return waiting = mesh;
 }
 
-export function pedestrianFlow(traffic, locate) {
+export function pedestrianFlow(traffic) {
   const result = [...traffic];
   for (const item of traffic) {
-    if (item.mode !== "walk") continue;
-    const pose = locate(item.id);
-    if (!pose?.footFlow) continue;
-    result.push({ id: "@flow/" + item.id, mode: "foot-flow", mesh: mark(pose.footFlow === "waiting"),
+    if (item.mode !== "walk" || !item.footFlow) continue;
+    result.push({ id: "@flow/" + item.id, mode: "foot-flow", mesh: mark(item.footFlow === "waiting"),
       at: item.at, scale: item.scale, turn: item.turn, heading: item.heading, ink: item.ink,
       step: 0, alpha: item.alpha });
   }
