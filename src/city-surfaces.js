@@ -32,7 +32,7 @@ export function citySurfaceIndex(bounds, faces, isPavement = () => false) {
   }
   for (const bin of bins) bin?.sort((a, b) => b.top - a.top);
 
-  function sample(x, z, groundOnly) {
+  function sample(x, z, groundOnly, ceiling = Infinity) {
     if (x < left || x > right || z < back || z > front) return -Infinity;
     let best = -Infinity;
     const bin = bins[row(z) * columns + column(x)];
@@ -42,7 +42,8 @@ export function citySurfaceIndex(bounds, faces, isPavement = () => false) {
       const dx = x - t.x, dz = z - t.z;
       const u = dx * t.ux + dz * t.uz, v = dx * t.vx + dz * t.vz;
       if (u < -1e-7 || v < -1e-7 || u + v > 1.0000001) continue;
-      best = Math.max(best, t.y + u * t.by + v * t.cy);
+      const y = t.y + u * t.by + v * t.cy;
+      if (y <= ceiling) best = Math.max(best, y);
     }
     return best;
   }

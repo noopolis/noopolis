@@ -183,6 +183,7 @@ export function createStreetRouter(city) {
     return trips.get(key);
   };
   route.parking = parking;
+  route.residentScale = city.residentScale ?? 1;
   route.parkingSpaces = parkingSpaces;
   let bus, rail;
   const schedule = () => bus ??= busCircuitNetwork(city, from, physicalSite);
@@ -191,6 +192,7 @@ export function createStreetRouter(city) {
   Object.defineProperty(route, "railLines", { get: () => railSchedule().lines });
   route.transitJourney = (mode, start, end, requested) => transit(mode)?.journey(start, end, requested) ?? null;
   route.transitQueue = (mode, stop, index) => transit(mode)?.queueAt(stop, index);
+  route.waitingPlace = (mode, stop, index) => transit(mode)?.queueAt(stop, index, true);
   Object.defineProperty(route, "busLines", { get: () => schedule().lines });
   route.busJourney = (start, end, requested) => schedule().journey(start, end, requested);
   route.busQueue = (stop, index) => schedule().queueAt(stop, index);
