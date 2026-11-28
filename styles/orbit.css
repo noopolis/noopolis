@@ -129,3 +129,11 @@
 @media (max-height: 450px) and (min-width: 580px) {
   .orbit-tools { bottom: 5px; }
 }
+/* A mind's face glows while its persona presides, the moment its public voice can speak. */
+.mind-voice {
+  position: absolute; z-index: 0; transform: translate(-50%, -50%); pointer-events: none; border-radius: 45%;
+  background: radial-gradient(ellipse at center, rgb(243 213 140 / .5), rgb(168 239 226 / .22) 48%, transparent 72%);
+  mix-blend-mode: screen; opacity: 0; transition: opacity .6s ease;
+}
+[data-persona-speaking] > .mind-voice { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .mind-voice { transition: none; } }

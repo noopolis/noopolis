@@ -1,8 +1,8 @@
 import { mountEntranceName } from "./city-signs.js";
-import { appendFloorMesh, cityMesh, illuminated } from "./city-mesh.js";
+import { appendFloorMesh, cityMesh } from "./city-mesh.js";
 import { floorFacing, floorWalls, moveWalls, staircase } from "./floor-architecture.js";
 import { chair, furnishWorkstation, furnishRobot, plant } from "./city-interiors.js";
-import { robotHead } from "./robot-head-mesh.js";
+import { councilTable, headRadii, mindPod, robotHead } from "./robot-head-mesh.js";
 
 const colors = ["#6e9a96", "#b88160", "#8394ae", "#ac9666", "#9b8293", "#779680", "#ab8071", "#728e9f"];
 const rooms = ["#b9cbbf", "#ddc6a4", "#bfccd2", "#ddd2a9", "#cfc1c9", "#c5ccad", "#e0c3ad", "#b8c9ce"];
@@ -165,7 +165,7 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
     local.ground(0, 0, w - 0.1, hall - 0.13, 0.15, "#c5af8d");
     for (let i = -w / 2 + 0.45; i < w / 2; i += 1.1) local.ground(i, 0, 0.036, hall - 0.24, 0.155, "#b6a386");
   }
-  if (!embedded) perimeter(local, b, yaw, plan);
+  if (!embedded && !b.mind) perimeter(local, b, yaw, plan);
   for (const [i, r] of b.floors[index].entries()) {
     const tint = colors[i % colors.length],
       { x, z, side } = r;
@@ -173,7 +173,8 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
     local.tag(owner);
     local.ground(x, z, rw - 0.21, rd - 0.19, roomSurface, rooms[i % rooms.length]);
     const door = (side * hall) / 2;
-    passages.push({ door: [x, 0, door], bounds: [x - rw / 2, x + rw / 2, z - rd / 2, z + rd / 2] });
+    const passage = { door: [x, 0, door], bounds: [x - rw / 2, x + rw / 2, z - rd / 2, z + rd / 2] };
+    passages.push(passage);
     for (const sign of [-1, 1]) {
       const mid = x + sign * (rw / 4 + 0.34),
         span = rw / 2 - 0.7;
@@ -200,13 +201,8 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
       local.box(x - rw * 0.29, 0.19, outer, 0.1, 1.9, 0.1, "#9d8664");
       local.box(x - rw * 0.29 + 0.29, 1.45, outer, 0.57, 0.54, 0.06, tint);
     }
-    if (r.chamber) {
-      // A mind's council chamber: a round table where the archetypes meet the persona.
-      local.oval(x, 0.19, z, rw * 0.3, rd * 0.3, tint, 24);
-      local.box(x, 0.2, z, 0.42, 0.44, 0.42, "#8b7963");
-      local.oval(x, 0.64, z, 1.25, 0.9, "#d2b184", 24);
-      local.oval(x, 0.645, z, 0.5, 0.36, illuminated("#a8efe2"), 18);
-    }
+    // A mind's council chamber: visitors gather in a ring around its round table.
+    if (r.chamber) passage.gather = councilTable(local, x, z, tint);
     r.people.forEach((p, k) => {
       local.tag(p.id);
       let sx, sz, aisleX, heading;
@@ -224,15 +220,22 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
         sx = x + ((k % cols) - (cols - 1) / 2) * pitch;
         aisleX = sx + (Math.sign(x - sx) || 1) * pitch / 2;
         const dz = z + (Math.floor(k / cols) - 0.5) * 2.44 + 0.3;
-        pose = furnishWorkstation(local, sx, dz, r, p);
-        sz = dz - 0.74;
+        if (b.mind) {
+          // Compartments hold one pod per occupant, facing the hall and the face beyond it.
+          heading = Math.PI / 2;
+          sz = z - side * 0.2;
+          mindPod(local, sx, sz, tint, p, heading);
+        } else {
+          pose = furnishWorkstation(local, sx, dz, r, p);
+          sz = dz - 0.74;
+        }
       }
       const seat = { p, x: sx, z: sz, aisleX, ...pose };
       furnishRobot(local, seat, heading, roomSurface);
       seats.push({ ...seat, room: r.key });
     });
     local.tag(owner);
-    plant(local, x + rw / 2 - 0.54, z + side * (rd / 2 - 0.61), 0.17, 0.84);
+    if (!b.mind) plant(local, x + rw / 2 - 0.54, z + side * (rd / 2 - 0.61), 0.17, 0.84);
     labels.push({ room: r, at: [x, 0.4, door + side * 0.51], color: teamColors[r.color] || tint });
   }
   local.tag(b.root.id);
@@ -279,8 +282,13 @@ export function buildingMesh(b, floor, yaw, plan = false) {
     coverFace,
     ...upper,
     floor,
-    height: 0.57 + floor * b.story + (b.mind ? 4.6 : 2.35),
-    bounds: b.mind ? [-b.width / 2 - 2.2, b.width / 2 + 2.2, -b.depth / 2 - 1.5, b.depth / 2 + 3.4]
-      : [-b.width / 2 - 3.4, b.width / 2 + 3.4, -b.depth / 2 - 2.7, b.depth / 2 + 5.72],
+    height: 0.57 + floor * b.story + (b.mind ? 6 : 2.35),
+    bounds: b.mind ? mindBounds(b) : [-b.width / 2 - 3.4, b.width / 2 + 3.4, -b.depth / 2 - 2.7, b.depth / 2 + 5.72],
   };
+}
+
+function mindBounds(b) {
+  const [a, c] = headRadii(b);
+  // Framing reaches below the cut so the face, neck and shoulders stay in view.
+  return [-a - 2.6, a + 2.6, -c - 1.5, c + 9.5];
 }

@@ -17,6 +17,8 @@ function mind(id, name, color) {
     "The " + id + "-council room, where the persona asks each archetype for one grounded point.");
   const persona = room("persona", "Persona", "gold", "The face. Only the representative speaks on the public commons room.");
   const compartments = archetypes.map(([key, label, tint, task]) => room(key, label, tint, task));
+  // As in the Spawnfile team, the self is hierarchical and the persona leads it.
+  Object.assign(root, { mode: "hierarchical", leadId: persona.id });
   const people = [
     ...archetypes.map(([key, label, , task], i) => ({
       id: id + "-" + key + "-agent", name: name + " " + label, role: label + " archetype",
