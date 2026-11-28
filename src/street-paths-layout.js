@@ -167,8 +167,7 @@ export function buildStreetPaths(city, metro, roman = false) {
       const lane = transfer(door[0], facingWalk, street, metro ? -side : side);
       if (b.stay) {
         direct(b.stay, door, "park-path");
-        const benchWalk = [b.stay, ...(b.rest || [])].sort((a, b) => a[0] - b[0]);
-        for (let i = 1; i < benchWalk.length; i++) direct(benchWalk[i - 1], benchWalk[i], "park-path");
+        for (const [from, to] of b.parkPaths) direct(from, to, "park-path");
       }
       ports.set(b.id, { walk: b.stay || door, drive: lane });
     }

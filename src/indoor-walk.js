@@ -34,6 +34,8 @@ function toHall(point, floor, outside) {
       // A facade door can straddle the end of a party wall. Enter through the clear side of that door.
       const clearance = Math.min(.22, (r - l) * .1, (f - n) * .1);
       add([clamp(x, l + clearance, r - clearance), floor.base, side > 0 ? f - clearance : n + clearance], "threshold");
+    } else if (point.guestPath) {
+      for (const waypoint of point.guestPath.slice(1, -1).reverse()) add(waypoint, "aisle");
     } else if (Number.isFinite(point.aisleX)) {
       // Leave the chair sideways, then follow its furniture aisle to the room opening.
       add([point.aisleX, floor.base, z], "aisle");
@@ -42,8 +44,9 @@ function toHall(point, floor, outside) {
     const apron = room.door[2] + side * Math.min((f - n) * .15, Math.abs(z - room.door[2]));
     if (!outside && Number.isFinite(point.aisleX))
       add([point.aisleX, floor.base, apron], "aisle");
-    add([room.door[0], floor.base, apron], "doorway");
+    if (!point.guestPath) add([room.door[0], floor.base, apron], "doorway");
     add(room.door, "doorway");
+    nodes.at(-1).opening = room.door;
   }
   const lane = floor.aisle ? floor.aisle[side < 0 ? 2 : 3] : floor.hallZ;
   add([room?.door[0] ?? x, floor.base, lane], "hall");
@@ -115,7 +118,7 @@ export function indoorWalk(building, readFloor) {
       legs.push({ a, b, span, heading, start: length });
       length += span;
     }
-    return (progress, streetScale = 1) => {
+    const along = (progress, streetScale = 1) => {
       const stride = clamp(progress, 0, 1) * length;
       const leg = legs.find(l => stride < l.start + l.span) || legs.at(-1);
       if (!leg) return { at: start.at, inside: { id: building.id, floor: first },
@@ -126,6 +129,22 @@ export function indoorWalk(building, readFloor) {
       return { at: a.at.map((v, i) => v + (b.at[i] - v) * t), mode: "walk", heading, stride,
         scale: fromScale + (toScale - fromScale) * t, surface: near.surface, inside: { id: building.id, floor: near.floor } };
     };
+    // The compiler and the visualizer share the physical stair and aisle coordinates.
+    along.legs = legs;
+    along.observed = (at, streetScale = 1) => {
+      let closest, gap = (.62 * streetScale) ** 2;
+      for (const leg of legs) {
+        const { a, b, span } = leg;
+        const dx = b.at[0] - a.at[0], dy = b.at[1] - a.at[1], dz = b.at[2] - a.at[2];
+        const x = at[0] - a.at[0], y = at[1] - a.at[1], z = at[2] - a.at[2];
+        const t = clamp((x * dx + y * dy + z * dz) / (span * span), 0, 1);
+        const d = (x - t * dx) ** 2 + (y - t * dy) ** 2 + (z - t * dz) ** 2;
+        if (d <= gap) { closest = (leg.start + span * t) / length; gap = d; }
+      }
+      if (closest === undefined) return;
+      return { ...along(closest, streetScale), at: at.slice(0, 3), heading: at[3] };
+    };
+    return along;
   }
   return (from = street, to = street) => {
     if (!paths.has(from)) paths.set(from, new WeakMap());
