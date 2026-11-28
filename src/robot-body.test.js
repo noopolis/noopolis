@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { detailedRobotParts, robotSeatHeight } from "./robot-body.js";
+import { robotHardware } from "./robot-design.js";
+
+const sample = robotHardware("spindle-003");
+const triangles = mesh => mesh.vertices.length / 18;
+const points = mesh => mesh.faces.flatMap(face => face.points);
+
+test("the approved cast keeps its twin lenses, signal display, dot matrix and antenna count", () => {
+  for (const [id, emitterCount, antennaCount] of [
+    ["spindle-003", 2, 1], ["dimple-008", 30, 2], ["patch-004", 15, 3],
+  ]) {
+    const [body, head, face, ears, aerial] = detailedRobotParts(robotHardware(id));
+    assert.equal(face.faces.filter(f => f.paint.emissive).length, emitterCount);
+    assert.equal(triangles(aerial), antennaCount * 80);
+    assert.ok(Math.min(...points(face).map(([x]) => x)) > .12, "the face looks along +X");
+    for (const mesh of [body, head, ears]) {
+      assert.ok(mesh.faces.some(f => f.tint > 0), "enamel carries an instance colour in software");
+      assert.ok(mesh.vertices.some((v, i) => i % 6 === 3 && v < 0), "enamel carries an instance colour in WebGL");
+    }
+    for (const mesh of [body, head, face, ears, aerial]) {
+      assert.ok(points(mesh).every(p => Math.hypot(...p) < mesh.radius), "the culling radius contains the model");
+    }
+  }
+});
+
+test("agents share components and assemblies across finishes, hardware and postures", () => {
+  const standing = detailedRobotParts(sample);
+  assert.equal(detailedRobotParts({ ...sample, finish: sample.finish + 1 }), standing);
+  assert.equal(detailedRobotParts({ ...sample }), standing);
+  const otherAerial = detailedRobotParts({ ...sample, aerial: (sample.aerial + 1) % 7 });
+  assert.notEqual(otherAerial[4], standing[4]);
+  for (let i = 0; i < 4; i++) assert.equal(otherAerial[i], standing[i]);
+  const otherFace = detailedRobotParts({ ...sample, display: "matrix" });
+  assert.notEqual(otherFace[2], standing[2]);
+  for (const i of [0, 1, 3, 4]) assert.equal(otherFace[i], standing[i]);
+  for (const posture of ["working", "seated", "riding"]) {
+    const posed = detailedRobotParts(sample, posture);
+    assert.equal(detailedRobotParts({ ...sample }, posture), posed);
+    assert.notEqual(posed[0], standing[0]);
+    for (let i = 1; i < standing.length; i++) assert.equal(posed[i], standing[i]);
+  }
+});
+
+test("sitting bends the thigh forward and drops the shin to the boot below the knee", () => {
+  const standing = points(detailedRobotParts(sample)[0]);
+  const seated = points(detailedRobotParts(sample, "seated")[0]);
+  const toe = body => Math.max(...body.filter(([, y]) => y < .11).map(([x]) => x));
+  assert.ok(Math.abs(toe(standing) - .173) < .001);
+  assert.ok(Math.abs(toe(seated) - .393) < .001);
+  assert.ok(seated.some(([x, y, z]) => x < 0 && y === .430 && z > .14), "upper thigh at the hip");
+  assert.ok(seated.some(([x, y]) => x > .26 && Math.abs(y - .36) < .001), "forward knee joint");
+  assert.ok(seated.some(([x, y]) => x > .225 && Math.abs(y - .10) < .001), "shin meets the boot");
+  assert.equal(Math.min(...seated.map(([, y]) => y)), .012);
+  const seat = detailedRobotParts(sample, "seated")[0].faces.find(face =>
+    face.points.length === 10 && face.points.every(([, y]) => y === robotSeatHeight));
+  assert.ok(seat, "the seat contact is an actual horizontal face under the pelvis");
+});
+
+test("working and riding wrists reach the worktop and grips at their specific heights", () => {
+  const body = pose => points(detailedRobotParts(sample, pose)[0]);
+  const ends = pose => body(pose).filter(([x]) => x > .46);
+  assert.equal(ends("standing").length, 0);
+  for (const pose of ["seated", "working", "riding"]) {
+    const wrists = ends(pose), height = pose === "riding" ? .509 : .776;
+    assert.ok(wrists.length > 0);
+    assert.ok(wrists.every(([, y]) => Math.abs(y - height) < .04));
+    assert.ok(wrists.some(([, , z]) => z < -.16) && wrists.some(([, , z]) => z > .16));
+  }
+  const feet = pose => body(pose).filter(([, y]) => y < .11);
+  assert.deepEqual(feet("working"), feet("standing"));
+  assert.deepEqual(feet("riding"), feet("seated"));
+});
