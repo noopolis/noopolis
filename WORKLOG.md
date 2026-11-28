@@ -2,9 +2,36 @@
 
 ## Status
 
+The approved robot bodies are in the World view. The same seeded hardware
+appears on sidewalks, bicycles, horses, carts and furnished floors. Names above
+the residents remain selectable. The body and renderer owners implemented
+small breaths, occasional glances and hand movements driven by the observed
+simulation tick. Pausing freezes them, and reduced motion keeps them still.
+The interiors owner fitted the desks and assigned each household member a
+mattress and pillow. At home, the visual bedtime is 22:00 to 06:00 local
+simulation time. A visit to a neighbor in the same building keeps the visitor
+awake. A workplace has its own daytime or night-shift pose.
+
+The editor owner added Follow to the finder and world toolbar. Clicking a
+visible agent or vehicle in the street also selects it. Tracking uses
+the same physical location that draws the agent or vehicle, including a rider
+aboard a bus, a driver after parking and a resident on another floor.
+Panning or Stop following releases the view. The headless browser checks
+covered the desktop, phone and short landscape layouts of the local editor.
+The two-household export matched all 30 previous files and all outputs from
+18 simulated ticks. The ecosystem boundaries passed. All 368 builder checks
+passed with the native Simfile and Spawnfile CLIs and headless Chrome.
+
+At 1280 by 800 on the M5 Pro, the rainy 200-agent city ran at 60 fps while
+following Bus 1. Frame time at the 95th percentile was 16.7 ms. Pause
+produced zero further paints. A separate close-up with 200 visible walkers
+also held 60 fps using instanced WebGL, plain WebGL and software. The latter
+two draw detailed bodies for up to 16 and four eligible agents, respectively.
+[Open the local Canal Metropolis editor](http://127.0.0.1:55327/canvas?project=canal-metropolis&place=home-alder#world).
+
 Find a place opens an overhead map of the active world with free text and
-filters. It shows actual roofs, paths, water and signed stops. Canal
-Metropolis has 312 results, including 200 agents. The bus terminal is on the
+filters. It shows actual roofs, paths, water and signed stops. The static Canal
+Metropolis preview has 312 results, including 200 agents. Running sessions add their live vehicles. The bus terminal is on the
 north side of Lockside and the train terminal on the south. The directory
 lists both first. Choosing a station frames its shelter, while choosing an
 agent uses the observed position or the authored home in the static preview.
@@ -23,8 +50,7 @@ held 60 fps. Median draw time increased from 2.1 to 2.4 ms. Below 24 pixels
 the study draws the current models. The same crowded view on the software
 renderer took 60.1 ms per draw with all 200 detailed, 9.6 ms with four
 detailed and 8.0 ms with the original bodies. The proposal caps software
-detail at four. Applying the look to the builder is an art decision for the
-user.
+detail at four. The user approved these bodies for the builder.
 
 Neighborhood names float over their own blocks. Their raised letters face
 45 degrees across the opening street grid and turn with the camera. Hover or
