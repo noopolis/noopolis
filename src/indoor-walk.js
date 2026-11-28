@@ -47,7 +47,9 @@ function toHall(point, floor, outside) {
     if (outside) {
       // A facade door can straddle the end of a party wall. Enter through the clear side of that door.
       const clearance = Math.min(.22, (r - l) * .1, (f - n) * .1);
-      add([clamp(x, l + clearance, r - clearance), floor.base, side > 0 ? f - clearance : n + clearance], "threshold");
+      const entryX = clamp(x, l + clearance, r - clearance);
+      add([entryX, floor.base, side > 0 ? f - clearance : n + clearance], "threshold");
+      if (Math.abs(entryX - x) > .00001) nodes.at(-1).facadeOpening = at;
     } else if (point.guestPath) {
       for (const waypoint of point.guestPath.slice(1, -1).reverse()) add(waypoint, "aisle");
     } else if (Number.isFinite(point.aisleX)) {
