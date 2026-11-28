@@ -162,16 +162,15 @@ test("at a focused station the physical service can be inspected at rest, depart
 test("finding the train station in Canal Metropolis brings its waiting riders into view", {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 45000,
 }, async t => {
-  const project = canalMetropolis(50), input = sessionInput(projectFiles(project));
-  const [line, service] = Object.entries(parse(input.world).services).find(([, s]) => s.mode === "train");
-  const run = createSession(input);
-  let crowd;
-  for (let i = 0; i < 30 && !crowd; i++) {
-    const frame = run.step().frame;
-    const agents = frame.agents.filter(a => a.stage === "waiting" && a.service === line && a.board === service.terminal);
-    if (agents.length >= 12) crowd = { ...frame, agents };
-  }
-  assert.ok(crowd, "morning commuters are waiting together at the terminal");
+  const project = canalMetropolis(50);
+  // Four riders from the recorded 08:25 morning at the Lockside terminal.
+  // A fixed frame keeps a change to the timetable independent of the camera.
+  const crowd = { tick: 13, agents: [
+    ["coil-010", "home-arbor", "lockside-school", 2], ["flux-167", "home-opal", "lockside-works", 2],
+    ["luma-005", "home-amber", "lockside-school", 8], ["luma-018", "home-ash", "lockside-school", 8],
+  ].map(([id, from, to, departedAt]) => ({ id, from, to, departedAt, stage: "waiting", stageProgress: 0,
+    mode: "train", service: "rail-line/canal-metropolis", board: "rail/0/-0.26", alight: "rail/0/0.26",
+    progress: 1 / 3, at: [-7.28, .169, 12.02, 1.5707963268] })) };
   const open = await transitBrowser(t);
   for (const mobile of [false, true]) {
     const page = await open(mobile);
