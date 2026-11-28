@@ -4,8 +4,7 @@ import { busDispatches, defaultBusCount, railDispatches } from "./street-transit
 
 // Read the potential tracks and signed curbs even when both packages are off.
 // An imported world's parked vehicles occupy real space at the first tick.
-export function transitCapacity(project) {
-  const streets = streetContext(project)();
+export function transitCapacity(project, streets = streetContext(project)()) {
   if (!streets) return { maxBuses: 0, defaultBuses: 0, rail: false };
   const { city, router } = streets, lines = router.busLines, scale = city.residentScale || 1;
   const bodies = authoredTransportBodies(project), selected = readPublicTransport(project);

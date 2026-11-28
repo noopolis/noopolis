@@ -1,4 +1,5 @@
 import { readPublicTransport } from "./public-transport.js";
+import { permittedTripMode, readLocalTravelModes } from "./world-transport-modes.js";
 import { parse } from "yaml";
 import { streetWorldSource } from "./street-world-source.js";
 import { simulationSource, tickMinutes, tripPlace } from "./project-config.js";
@@ -81,7 +82,7 @@ function addRoutines(project, world, decisions, warnings) {
     return { label: site?.name || project.name, ...(site?.kind === "park" ? { kind: "square" } : {}) };
   };
   const people = [...project.people].sort((a, b) => a.id.localeCompare(b.id));
-  const journeys = new Map();
+  const journeys = new Map(), travelModes = readLocalTravelModes(project);
   const clockStart = project.liveSession?.startMinute ?? world.variables?.local_minute?.initial ?? 0;
   const afterStart = time => (minutesOf(time) - clockStart + 1440) % 1440;
   for (const person of people) {
@@ -119,7 +120,7 @@ function addRoutines(project, world, decisions, warnings) {
       const duration = Math.max(1, Math.ceil(trip.minutes / step));
       const tick = Math.ceil(((minutesOf(trip.departure) - startMinute + 1440) % 1440) / step);
       const key = "commute_" + ++sequence;
-      const mode = trip.mode.trim().toLowerCase();
+      const mode = permittedTripMode(trip.mode, travelModes).trim().toLowerCase();
       const privateVehicle = mode === "car" || mode === "cart";
       const routeKey = JSON.stringify([trip.from, trip.to, duration, mode, trip.party || null, !trip.party && privateVehicle ? person.id : null]);
       const route = travel.get(routeKey) || key;
