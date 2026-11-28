@@ -1,4 +1,5 @@
 import { placeStreetLights } from "./street-light-placement.js";
+import { paintBridgeSteps, steppedBridge } from "./street-footbridge.js";
 
 function strip(mesh, from, to, width, lift, color) {
   const dx = to[0] - from[0],
@@ -43,6 +44,10 @@ export function paintStreetPaths(mesh, paths, city, metro) {
           0,
           paths.roman ? "#cbb48c" : "#e1dcc7",
         );
+      continue;
+    }
+    if (surface === "bridge" && steppedBridge(from, to)) {
+      paintBridgeSteps(mesh, from, to, .72);
       continue;
     }
     const bridge = surface === "bridge" || surface === "pier";
