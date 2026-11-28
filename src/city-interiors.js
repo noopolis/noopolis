@@ -202,7 +202,7 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
       m.box(outerRight - 0.54, 1.29, far + 0.85, 0.75, 0.1, 1.27, "#cfac80");
       // Each resident leaves their own side of the bed before joining the common aisle.
       room.people.forEach((p, k) => {
-        const sx = x + .42 + k * 1.04;
+        const sx = x + .94 + k * 1.04;
         seats.push({ p, x: sx, z: z + 1.12 - k * .22, child: room.child, aisleX: sx });
       });
     } else if (room.type === "living") living(m, x, z);
