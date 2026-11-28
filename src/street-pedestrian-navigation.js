@@ -3,6 +3,7 @@ import { pedestrianDiameter } from "./indoor-walk.js";
 import { extendWalk, indoorEdges, pedestrianGraph, platformWalk, reverseWalkingGates } from "./indoor-navigation.js";
 import { buildingLocator } from "./live-anchors.js";
 import { sceneKind } from "./scene-kind.js";
+import { isBuildingSkin } from "./renderers/index.js";
 import { busFootDistance } from "./street-bus-walk.js";
 import { transitWaitingPlaces } from "./street-platform-crowd.js";
 import { moveParties } from "./street-walk-routes.js";
@@ -41,7 +42,7 @@ export function installPedestrianNavigation(project, world, session, getStreets)
   const streets = getStreets(), kind = sceneKind(project);
   let locate = streets?.locate;
   if (!locate) {
-    if (kind !== "building" && kind !== "summit") return false;
+    if (!isBuildingSkin(kind)) return false;
     locate = buildingLocator(buildingLayout(project), project);
   }
   const navigation = world.navigation || { nodes: [], links: [] };

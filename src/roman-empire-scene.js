@@ -2,12 +2,13 @@ import { joinRegionalPaths, streetNetwork } from "./street-network.js";
 import { cityMesh } from "./city-mesh.js";
 import { romanCoast, romanGround, romanRoads, romanSettlement, romanTerrain } from "./roman-empire-landscape.js";
 import { isHousehold, sceneSubtree } from "./scene-kind.js";
+import { isBuildingSkin } from "./renderers/index.js";
 import { appendMesh, metropolisScene, neighborhoodScene, placeCity } from "./street-models.js";
 import { furnishTransit } from "./street-transit-world.js";
 
 function isBuilding(group) {
   return isHousehold(group) || group.mapSymbol === "office" || group.mapSymbol === "school" ||
-    group.groupType === "Organization" || group.sceneRenderer === "building" || group.sceneRenderer === "summit";
+    group.groupType === "Organization" || isBuildingSkin(group.sceneRenderer);
 }
 
 function settlementModel(project, group, includeDistricts) {

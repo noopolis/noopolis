@@ -31,4 +31,6 @@ export const groupIcon = (t) =>
       ? "home"
       : t.groupType === "Circle"
         ? "people"
+        : t.groupType === "Mind"
+          ? "agent"
         : { blue: "code", coral: "pen", green: "compass", gold: "layers" }[t.color] || "layers";

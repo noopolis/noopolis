@@ -20,6 +20,19 @@ const streetModels = Object.freeze(["city", "metropolis", "building", "summit"])
 export const rendererRegistry = createRendererRegistry(
   [
     {
+      id: "mind",
+      engine: "building",
+      camera: () => isometric,
+      keepsRoot: () => true,
+      matchesGroup: (t) => t.groupType === "Mind",
+      name: "Robot mind",
+      previewTemplate: "preset-luna-mind",
+      tab: "Mind",
+      icon: "agent",
+      description: "A robot head whose compartments hold the inner archetypes, with the persona speaking at the face.",
+      matches: (s, root) => root?.groupType === "Mind",
+    },
+    {
       id: "summit",
       engine: "building",
       camera: () => isometric,
@@ -106,3 +119,6 @@ export const rendererRegistry = createRendererRegistry(
   ],
   "hierarchy",
 );
+
+// Skins drawn by the cutaway building engine: offices, summit halls and minds.
+export const isBuildingSkin = (id) => rendererRegistry.get(id)?.engine === "building";

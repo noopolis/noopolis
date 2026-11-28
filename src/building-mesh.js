@@ -1,7 +1,8 @@
 import { mountEntranceName } from "./city-signs.js";
-import { appendFloorMesh, cityMesh } from "./city-mesh.js";
+import { appendFloorMesh, cityMesh, illuminated } from "./city-mesh.js";
 import { floorFacing, floorWalls, moveWalls, staircase } from "./floor-architecture.js";
 import { chair, furnishWorkstation, furnishRobot, plant } from "./city-interiors.js";
+import { robotHead } from "./robot-head-mesh.js";
 
 const colors = ["#6e9a96", "#b88160", "#8394ae", "#ac9666", "#9b8293", "#779680", "#ab8071", "#728e9f"];
 const rooms = ["#b9cbbf", "#ddc6a4", "#bfccd2", "#ddd2a9", "#cfc1c9", "#c5ccad", "#e0c3ad", "#b8c9ce"];
@@ -199,6 +200,13 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
       local.box(x - rw * 0.29, 0.19, outer, 0.1, 1.9, 0.1, "#9d8664");
       local.box(x - rw * 0.29 + 0.29, 1.45, outer, 0.57, 0.54, 0.06, tint);
     }
+    if (r.chamber) {
+      // A mind's council chamber: a round table where the archetypes meet the persona.
+      local.oval(x, 0.19, z, rw * 0.3, rd * 0.3, tint, 24);
+      local.box(x, 0.2, z, 0.42, 0.44, 0.42, "#8b7963");
+      local.oval(x, 0.64, z, 1.25, 0.9, "#d2b184", 24);
+      local.oval(x, 0.645, z, 0.5, 0.36, illuminated("#a8efe2"), 18);
+    }
     r.people.forEach((p, k) => {
       local.tag(p.id);
       let sx, sz, aisleX, heading;
@@ -252,8 +260,11 @@ export function upperFloor(m, b, index, yaw, plan) {
 export function buildingMesh(b, floor, yaw, plan = false) {
   const mesh = cityMesh();
   mesh.tag(b.root.id);
-  site(mesh, b);
-  mountEntranceName(mesh, b);
+  if (b.mind) robotHead(mesh, b);
+  else {
+    site(mesh, b);
+    mountEntranceName(mesh, b);
+  }
   let coverFirst = 0,
     coverFace = 0;
   for (let i = 0; i < floor; i++) {
@@ -268,7 +279,8 @@ export function buildingMesh(b, floor, yaw, plan = false) {
     coverFace,
     ...upper,
     floor,
-    height: 0.57 + floor * b.story + 2.35,
-    bounds: [-b.width / 2 - 3.4, b.width / 2 + 3.4, -b.depth / 2 - 2.7, b.depth / 2 + 5.72],
+    height: 0.57 + floor * b.story + (b.mind ? 4.6 : 2.35),
+    bounds: b.mind ? [-b.width / 2 - 2.2, b.width / 2 + 2.2, -b.depth / 2 - 1.5, b.depth / 2 + 3.4]
+      : [-b.width / 2 - 3.4, b.width / 2 + 3.4, -b.depth / 2 - 2.7, b.depth / 2 + 5.72],
   };
 }
