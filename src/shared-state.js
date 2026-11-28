@@ -1,10 +1,16 @@
-import { readWorkspace, STORAGE } from "./model.js";
+import { emptyWorkspace, readWorkspace, STORAGE } from "./model.js";
 import { mergeRoadChanges } from "./street-road-changes.js";
 
 // Apply just this tab's edits to the most recently saved workspace.
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const record = (v) => v != null && typeof v === "object" && !Array.isArray(v);
 const identified = (v) => Array.isArray(v) && v.every((n) => record(n) && typeof n.id === "string");
+
+export function openWorkspaceData() {
+  try { return { data: readWorkspace(), readError: "" }; }
+  catch { return { data: emptyWorkspace(), readError: "Saved workspace could not be opened. Export a design to keep this session." }; }
+}
+
 function mergeValue(base, edited, latest, field) {
   if (equal(base, edited)) return latest;
   if (equal(base, latest) || equal(edited, latest)) return edited;

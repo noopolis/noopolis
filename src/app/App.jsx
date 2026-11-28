@@ -6,6 +6,7 @@ import { EditorSurface } from "./EditorSurface.jsx";
 import { TopBar, WorkspaceNav } from "./Navigation.jsx";
 import { Inspector } from "./Inspector.jsx";
 import { Palette } from "./Palette.jsx";
+import { WorldBuilderLauncher } from "./WorldBuilder.jsx";
 
 export function App({ data, project, ui, libraries, editor, onAction, onCreate }) {
   if (ui.page === "bulletin") return <Bulletin />;
@@ -19,7 +20,8 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
       className={"shell" + (aside ? " inspect-open" : "") + (ui.mobileInspector || palette ? " show-mobile-inspector" : "")}
       data-page={ui.page}
     >
-      <TopBar data={data} project={project} ui={ui} />
+      <TopBar data={data} project={project} ui={ui} worldBuilder={ui.page === "map" &&
+        <WorldBuilderLauncher key={project.id} project={project} persist={editor.tools.persist} />} />
       <aside className="rail">
         <WorkspaceNav page={ui.page} hasProject={!!project} />
       </aside>
