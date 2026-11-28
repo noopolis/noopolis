@@ -4,10 +4,11 @@ import { parse } from "yaml";
 import { trackPrivateVehicles, vehicleDeclarations } from "./live-fleet.js";
 import { mergeRoadChanges } from "./street-road-changes.js";
 
-function footObservation({ at, awaitingEntry, trail, trailTimes, navigation, footStage, footProgress, footSegments }) {
-  if (!at && !awaitingEntry && !footSegments?.length) return undefined;
+function footObservation({ at, footPlacement, awaitingEntry, awaitingPlace, trail, trailTimes, navigation, footStage, footProgress, footSegments }) {
+  if (footPlacement || (!at && !awaitingEntry && !awaitingPlace && !footSegments?.length)) return undefined;
   return {
-    ...(at && { at }), ...(awaitingEntry && { awaitingEntry }), ...(trail && { trail, trailTimes }), ...(navigation && { navigation }),
+    ...(at && { at }), ...(awaitingEntry && { awaitingEntry }), ...(awaitingPlace && { awaitingPlace }),
+    ...(trail && { trail, trailTimes }), ...(navigation && { navigation }),
     ...(footStage && { footStage, footProgress }), ...(footSegments?.length && { footSegments }),
   };
 }

@@ -48,13 +48,17 @@ export function installPedestrianNavigation(project, world, session, getStreets)
   const graph = pedestrianGraph(navigation, streetScale);
   const waiting = streets && transitWaitingPlaces(world, streets.router);
   const unmapped = new Set(session.unmapped);
-  const cached = new Map();
+  const cached = new Map(), resting = Object.create(null);
   function place(key, id) {
     if (unmapped.has(key)) return;
     if (!cached.has(key)) cached.set(key, new Map());
     const people = cached.get(key);
     if (!people.has(id)) people.set(id, locate(session.anchors?.[key] || key, id));
     return people.get(id);
+  }
+  function standingNode(key, id) {
+    const point = place(key, id);
+    if ((point?.inside || point?.parkPath) && Array.isArray(point.at)) return graph.index(point.at, point.interiorScale);
   }
   for (const [id, byDriver] of actors) {
     const route = world.routes[id];
@@ -92,15 +96,24 @@ export function installPedestrianNavigation(project, world, session, getStreets)
         return extendWalk(graph, via, indoorEdges(from), indoorEdges(undefined, to));
       });
     }
+    // A timed ride without spatial gates can still end at a real, occupied desk.
+    if (!route.walk && !route.ride) for (const [driver, party] of byDriver) {
+      if (route.clearance?.[driver]) continue;
+      for (const actor of party) {
+        const node = standingNode(route.to, actor);
+        if (node !== undefined) (resting[actor] ??= Object.create(null))[route.to] = node;
+      }
+    }
   }
   if (!navigation.links.length) return false;
   navigation.foot_spacing = pedestrianDiameter * streetScale;
   const starts = {};
   for (const [id, origin] of Object.entries(world.presence || {})) {
-    const anchor = place(origin, id);
-    if ((anchor?.inside || anchor?.parkPath) && Array.isArray(anchor.at)) starts[id] = graph.index(anchor.at, anchor.interiorScale);
+    const node = standingNode(origin, id);
+    if (node !== undefined) starts[id] = node;
   }
   if (Object.keys(starts).length) navigation.foot_starts = starts;
+  if (Object.keys(resting).length) navigation.foot_places = resting;
   graph.finish();
   world.navigation = navigation;
   return true;
