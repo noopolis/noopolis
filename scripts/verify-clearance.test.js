@@ -1,6 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { terminalVerifier, verifyClearance } from "./verify-clearance.mjs";
+import { pedestrianVerifier, terminalVerifier, verifyClearance } from "./verify-clearance.mjs";
+
+test("portable pedestrian checks keep a waiting or arrived agent in occupied space until departure", () => {
+  const at = [1, 0, 2, 0], verify = pedestrianVerifier({ minimum: .65, starts: { a: at } });
+  const sample = (y, stage) => ({ tick: 7, transit: [{ agent: "b", at: [1.1, y, 2, 0], stage }] });
+  assert.throws(() => verify(sample(0, "waiting"), []), /b overlaps a on foot at tick 7/);
+  verify(sample(3, "waiting"), []);
+  verify(sample(0, "riding"), []);
+  verify(sample(0, "access"), [{ kind: "presence.left", actor: "a" }]);
+  assert.throws(() => verify(sample(0, "waiting"), [{ kind: "presence.arrived", actor: "a", payload: { at } }]), /overlaps a/);
+});
 
 test("the portable verifier catches a crossing between clear observations and a doubled parking bay", () => {
   const sizes = { east: [2, 1, 1], north: [2, 1, 1] };
