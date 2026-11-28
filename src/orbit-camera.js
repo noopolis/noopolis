@@ -3,6 +3,8 @@ export const homeOrbit = { yaw: -0.56, tilt: 0.56 };
 export const cityHome = { yaw: -0.65, tilt: 0.64 };
 export const romanEmpireHome = { yaw: -.24, tilt: .87, orthographic: false };
 export const isometric = { yaw: -Math.PI / 4, tilt: Math.atan(1 / Math.sqrt(2)), orthographic: true };
+// A mind faces the viewer three quarters on, so its face and open cranium both show.
+export const mindHome = { yaw: -0.42, tilt: 0.56, orthographic: true };
 
 export function projectCamera(s) {
   const root = s.teams.find((team) => team.id === s.rootGroupId);

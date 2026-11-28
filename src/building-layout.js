@@ -1,9 +1,10 @@
 import { sceneKind, isDelegation, knownSkin } from "./scene-kind.js";
 import { buildingUse } from "./city-architecture.js";
+import { isBuildingSkin } from "./renderers/index.js";
 import { sceneArchitecture } from "./architecture-kits.js";
 
 export function buildingLayout(s, { embedRooms = false } = {}) {
-  const summit = sceneKind(s) === "summit";
+  const kind = sceneKind(s), summit = kind === "summit", mind = kind === "mind";
   const groups = new Map(s.teams.map((t) => [t.id, t])),
     root = groups.get(s.rootGroupId) || s;
   const children = new Map(),
@@ -21,7 +22,7 @@ export function buildingLayout(s, { embedRooms = false } = {}) {
     ordered = [],
     uses = new Map();
   const isPortal = group => group !== root && knownSkin(group.sceneRenderer) &&
-    !(embedRooms && (group.sceneRenderer === "building" || group.sceneRenderer === "summit"));
+    !(embedRooms && isBuildingSkin(group.sceneRenderer));
   function visit(group, level, parents = [], ids = [], container = null, parentUse) {
     if (depths.has(group.id)) return;
     paths.set(group.id, parents);
@@ -86,6 +87,7 @@ export function buildingLayout(s, { embedRooms = false } = {}) {
           summit &&
           (isDelegation(group) ||
             (!declaredDelegations && depths.get(group.id) === 1 && group.summitRole !== "press")),
+        chamber: mind && !portal && !people.length,
         shortLabel: group.shortLabel,
         title: group.name + (office ? " · " + office : ""),
         office,
@@ -109,5 +111,23 @@ export function buildingLayout(s, { embedRooms = false } = {}) {
       room.side = i < columns ? -1 : 1;
       room.z = (room.side * (hall + rd)) / 2;
     });
-  return { summit, floors, rooms, columns, rw, rd, hall, width, depth, story, root };
+  if (mind) return mindLayout({ summit, mind, rooms, story, root });
+  return { summit, mind, floors, rooms, columns, rw, rd, hall, width, depth, story, root };
+}
+
+// A mind keeps one floor: archetype compartments across the back with the council
+// between them, and the lead's compartment (the persona) alone at the front, behind the face.
+function mindLayout({ rooms, root, ...rest }) {
+  const lead = (r) => r.groupId === root.leadId || r.people.some((p) => p.id === root.leadId);
+  const face = rooms.find(lead) || rooms.at(-1);
+  const back = rooms.filter((r) => r !== face);
+  const council = back.findIndex((r) => r.chamber);
+  if (council >= 0) back.splice(Math.floor((back.length - 1) / 2), 0, ...back.splice(council, 1));
+  const rw = 5.8, rd = 5.4, hall = 2.6, columns = Math.max(1, back.length);
+  const width = columns * rw, depth = rd * 2 + hall;
+  back.forEach((room, i) => Object.assign(room, { x: (i + 0.5) * rw - width / 2, side: -1, z: -(hall + rd) / 2 }));
+  Object.assign(face, { x: 0, side: 1, z: (hall + rd) / 2, face: true });
+  const floor = [...back, face];
+  for (const room of floor) room.floor = 0;
+  return { ...rest, root, floors: [floor], rooms: floor, columns, rw, rd, hall, width, depth };
 }
