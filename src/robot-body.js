@@ -2,8 +2,10 @@ import { cityMesh } from "./city-mesh.js";
 import { drawChassis } from "./robot-body-chassis.js";
 import { finishTintedMesh } from "./robot-body-geometry.js";
 import { drawAerial, drawEars, drawFace, drawHelmet } from "./robot-body-head.js";
+import { sleepingRobotParts } from "./robot-body-sleep.js";
 
 export { robotSeatHeight } from "./robot-body-chassis.js";
+export { robotPillowHeight, robotPillowOffset, simpleSleepingRobot } from "./robot-body-sleep.js";
 
 const chassis = new Map(), helmets = new Map(), faces = new Map(), ears = new Map(), aerials = new Map();
 const assemblies = new Map();
@@ -18,9 +20,11 @@ function part(cache, key, draw, ...args) {
   return cache.get(key);
 }
 
-// All parts share the same ground origin, +X forward and +Y up. Finishes
-// travel as instance colours. Changing posture only replaces the chassis.
+// Upright poses share a ground origin, face +X and only change the chassis.
+// Sleepers lie on their mattress with the head toward +X. All finishes travel
+// as instance colours.
 export function detailedRobotParts(hardware, posture = "standing") {
+  if (posture === "sleeping") return sleepingRobotParts(detailedRobotParts(hardware));
   if (!postures.has(posture)) posture = "standing";
   const { head, display, eye, aerial } = hardware;
   const body = posture + "/" + hardware.chassis;
