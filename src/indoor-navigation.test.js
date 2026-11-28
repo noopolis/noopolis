@@ -85,7 +85,7 @@ test("a resident leaves their side of a shared bedroom while their housemate sta
   assert.ok(steps.every(step => step.sample.occupancy[home].includes("dial-6")));
 });
 
-test("opposing office traffic waits at a landing before using the shared flight", () => {
+test("office walkers stop on the approach while opposing traffic clears the shared flight", () => {
   const project = workshop();
   const upward = project.people.find(p => p.id === "zinc");
   upward.teamIds = ["dispatch"];
@@ -93,10 +93,11 @@ test("opposing office traffic waits at a landing before using the shared flight"
   const layout = buildingLayout(project), locate = buildingLocator(layout, project);
   const bottom = locate("dispatch", upward.id).at[1], top = bottom + layout.story;
   const { foot, top: landing } = buildingFloor(layout, 0, { mesh: anchorsOnly }).stairs;
-  const run = createSession(sessionInput(projectFiles(project)));
+  const input = sessionInput(projectFiles(project)), { foot_spacing: diameter } = parse(input.world).navigation;
+  const run = createSession(input);
   const steps = Array.from({ length: 18 }, () => run.step());
   const traversed = new Set();
-  let landingWait = false;
+  let approachWait = false;
   for (let i = 1; i < steps.length; i++) {
     const between = frameTransition(steps[i - 1].frame, steps[i].frame, true);
     for (let k = 0; k < 48; k++) {
@@ -109,14 +110,14 @@ test("opposing office traffic waits at a landing before using the shared flight"
       for (const a of onStairs) traversed.add(a.id);
       assert.ok(onStairs.every(a => a.id === upward.id) || onStairs.every(a => a.id !== upward.id));
       if (agents.some(a => {
-        if (a.navigation !== "crowded" || !a.at) return false;
-        const mouth = Math.abs(a.at[1] - bottom) < .01 ? foot : Math.abs(a.at[1] - top) < .01 ? landing : null;
-        return mouth && Math.hypot(a.at[0] - mouth[0], a.at[2] - mouth[2]) < 2;
-      })) landingWait = true;
+        if (a.navigation !== "crowded" || a.footMoving !== false || !a.at || !a.from) return false;
+        const seat = locate(a.from, a.id).at;
+        return Math.abs(a.at[1] - seat[1]) < .01 && gap(a.at, seat) > diameter;
+      })) approachWait = true;
     }
   }
   assert.deepEqual([...traversed].sort(), ["brass", "copper", "reed", "zinc"]);
-  assert.ok(landingWait);
+  assert.ok(approachWait, "a walker who already left their seat is stationary on the origin floor while someone uses the stairs");
   const last = steps.at(-1).sample.occupancy;
   assert.ok(last.upstairs.includes(upward.id));
   for (const id of ["brass", "copper", "reed"]) assert.ok(last.dispatch.includes(id));
