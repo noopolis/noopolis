@@ -2,6 +2,7 @@ import { CANVAS_LIMIT, COLORS, BUILDING_USES, GROUP_TYPES, children, entities, v
 import { connection } from "./access.js";
 import { architectureKits } from "./architecture-kits.js";
 import { readPublicTransport } from "./public-transport.js";
+import { readLocalTravelModes } from "./world-transport-modes.js";
 import { normalizeForecast } from "./weather-package.js";
 import { validRoadChange } from "./street-road-changes.js";
 
@@ -62,6 +63,7 @@ export function validateSociety(s) {
   if (s.liveSession !== undefined) {
     const session = s.liveSession;
     readPublicTransport(s);
+    readLocalTravelModes(s);
     if (!session || typeof session !== "object" || Array.isArray(session) ||
         (session.mode !== undefined && !["scripted", "weighted"].includes(session.mode)) ||
         (session.streetTraffic !== undefined && typeof session.streetTraffic !== "boolean") ||
