@@ -69,8 +69,9 @@ function writingTable(m, x, z) {
   m.box(x + .44, .92, z - .1, .025, .035, .31, linen);
   m.box(x - .37, .92, z + .25, .48, .13, .14, "#e7c68e");
   m.box(x, .14, z - .72, .34, .34, .33, timber);
-  m.box(x, .48, z - .72, .6, .11, .55, wood);
-  return { station: "Writing table", seated: true };
+  const seatTop = .59;
+  m.box(x, .48, z - .72, .6, seatTop - .48, .55, wood);
+  return { station: "Writing table", seated: true, seatTop };
 }
 
 function grainMeasure(m, x, z) {

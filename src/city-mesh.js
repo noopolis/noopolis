@@ -24,6 +24,24 @@ function pigment(material, light) {
   return colors.get(key);
 }
 
+export function materialRgb(hex) {
+  return pigment(hex, 1).rgb;
+}
+
+// Furniture can be compressed to fit a city shell. Bodies keep their proportions
+// and the floor's vertical scale, facing their station in its projected position.
+export function projectRobotBodies(bodies, project, sx = 1, sy = 1, sz = 1) {
+  return bodies.map(body => ({
+    ...body, at: project(body.at), scale: body.scale * sy,
+    heading: sx === sz ? body.heading : Math.atan2(sz * Math.sin(body.heading), sx * Math.cos(body.heading)),
+  }));
+}
+
+export function appendFloorMesh(target, source, project) {
+  for (const face of source.faces) target.surface(face.points.map(project), face.paint, face.owner, face.figure);
+  target.robotBodies.push(...projectRobotBodies(source.robotBodies, project));
+}
+
 export function cityMesh() {
   const faces = [],
     vertices = [],
@@ -80,53 +98,26 @@ export function cityMesh() {
       color,
     );
   }
-  function box(x, y, z, w, h, d, color) {
+  function box(x, y, z, w, h, d, color, yaw = 0) {
     const x0 = x - w / 2,
       x1 = x + w / 2,
       z0 = z - d / 2,
-      z1 = z + d / 2,
-      top = y + h;
-    ground(x, z, w, d, top, color);
-    face(
-      [
-        [x0, y, z1],
-        [x1, y, z1],
-        [x1, top, z1],
-        [x0, top, z1],
-      ],
-      color,
-      0.85,
-    );
-    face(
-      [
-        [x0, y, z0],
-        [x1, y, z0],
-        [x1, top, z0],
-        [x0, top, z0],
-      ],
-      color,
-      0.68,
-    );
-    face(
-      [
-        [x0, y, z0],
-        [x0, y, z1],
-        [x0, top, z1],
-        [x0, top, z0],
-      ],
-      color,
-      0.73,
-    );
-    face(
-      [
-        [x1, y, z0],
-        [x1, y, z1],
-        [x1, top, z1],
-        [x1, top, z0],
-      ],
-      color,
-      0.9,
-    );
+      z1 = z + d / 2;
+    const base = [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]];
+    if (yaw) {
+      const c = Math.cos(yaw), s = Math.sin(yaw);
+      for (const point of base) {
+        const dx = point[0] - x, dz = point[2] - z;
+        point[0] = x + c * dx - s * dz;
+        point[2] = z + s * dx + c * dz;
+      }
+    }
+    const top = base.map(([px, , pz]) => [px, y + h, pz]);
+    face(top, color);
+    face([base[3], base[2], top[2], top[3]], color, 0.85);
+    face([base[0], base[1], top[1], top[0]], color, 0.68);
+    face([base[0], base[3], top[3], top[0]], color, 0.73);
+    face([base[1], base[2], top[2], top[1]], color, 0.9);
   }
   function roof(x, y, z, w, h, d, color, wall, hip = 0) {
     const a = [x - w / 2, y, z - d / 2],
@@ -173,6 +164,7 @@ export function cityMesh() {
     vertices,
     owners,
     figures,
+    robotBodies: [],
     face,
     surface,
     ground,

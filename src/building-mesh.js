@@ -1,11 +1,12 @@
 import { mountEntranceName } from "./city-signs.js";
-import { cityMesh } from "./city-mesh.js";
+import { appendFloorMesh, cityMesh } from "./city-mesh.js";
 import { floorFacing, floorWalls, moveWalls, staircase } from "./floor-architecture.js";
 import { chair, furnishWorkstation, furnishRobot, plant } from "./city-interiors.js";
 
 const colors = ["#6e9a96", "#b88160", "#8394ae", "#ac9666", "#9b8293", "#779680", "#ab8071", "#728e9f"];
 const rooms = ["#b9cbbf", "#ddc6a4", "#bfccd2", "#ddd2a9", "#cfc1c9", "#c5ccad", "#e0c3ad", "#b8c9ce"];
 const teamColors = { green: "#74987a", gold: "#b69a64", coral: "#bc8169", blue: "#7793a5" };
+const roomSurface = .18;
 
 function site(m, b) {
   const { width: w, depth: d, summit } = b;
@@ -169,7 +170,7 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
       { x, z, side } = r;
     const owner = embedded ? b.root.id : r.key;
     local.tag(owner);
-    local.ground(x, z, rw - 0.21, rd - 0.19, 0.18, rooms[i % rooms.length]);
+    local.ground(x, z, rw - 0.21, rd - 0.19, roomSurface, rooms[i % rooms.length]);
     const door = (side * hall) / 2;
     passages.push({ door: [x, 0, door], bounds: [x - rw / 2, x + rw / 2, z - rd / 2, z + rd / 2] });
     for (const sign of [-1, 1]) {
@@ -200,14 +201,15 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
     }
     r.people.forEach((p, k) => {
       local.tag(p.id);
-      let sx, sz, aisleX;
+      let sx, sz, aisleX, heading;
       let pose = { seated: true };
       if (r.delegation) {
         const a = ((k % 4) / 4) * Math.PI * 2 + (r.people.length === 1 ? 0 : Math.PI / 4);
         sx = x + Math.sin(a) * (k >= 4 ? 2.06 : 1.4);
         sz = z - Math.cos(a) * (k >= 4 ? 1.87 : 1.17);
         aisleX = x + (Math.sign(sx - x) || 1) * rw * .35;
-        chair(local, sx, sz, tint);
+        heading = Math.atan2(z - sz, x - sx);
+        chair(local, sx, sz, tint, heading);
       } else {
         const cols = Math.min(4, Math.max(2, Math.ceil(r.people.length / 2)));
         const pitch = Math.min(1.85, (rw - 0.32) / cols);
@@ -218,7 +220,7 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
         sz = dz - 0.74;
       }
       const seat = { p, x: sx, z: sz, aisleX, ...pose };
-      furnishRobot(local, seat);
+      furnishRobot(local, seat, heading, roomSurface);
       seats.push({ ...seat, room: r.key });
     });
     local.tag(owner);
@@ -237,7 +239,7 @@ export function upperFloor(m, b, index, yaw, plan) {
   const y = 0.57 + index * b.story;
   const raise = ([x, dy, z]) => [x, y + dy, z];
   const move = (node) => ({ ...node, at: raise(node.at) });
-  for (const f of floor.mesh.faces) m.surface(f.points.map(raise), f.paint, f.owner, f.figure);
+  appendFloorMesh(m, floor.mesh, raise);
   return {
     seats: floor.seats.map(move),
     labels: floor.labels.map(move),
