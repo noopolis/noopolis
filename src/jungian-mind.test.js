@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildingLayout } from "./building-layout.js";
 import { buildingMesh } from "./building-mesh.js";
+import { buildingLocator } from "./live-anchors.js";
+import { mindHome } from "./orbit-camera.js";
 import { engineModule } from "./live-engine.js";
 import { sessionInput } from "./live-input.js";
 import { presets } from "./presets.js";
@@ -26,10 +28,29 @@ test("each Jungian self is a team drawn as a robot head with a compartment per a
     assert.deepEqual(rooms.get(id + "-persona").people.map(p => p.id), [id + "-representative"]);
     assert.equal(rooms.get(id + "-council").people.length, 0);
     assert.ok(rooms.get(id + "-council").chamber && !rooms.get(id + "-shadow").chamber, "only the empty council is a chamber");
-    assert.equal(rooms.get(id + "-persona").side, 1, "the persona's compartment faces the front, behind the face");
-    const scene = buildingMesh(b, 0, 0);
-    assert.ok(scene.mesh.faces.length > 100 && scene.seats.length === 3);
+    const face = rooms.get(id + "-persona"), council = rooms.get(id + "-council");
+    assert.deepEqual([face.x, face.side, face.face], [0, 1, true], "the persona sits dead center behind the face");
+    assert.equal(council.x, 0, "the council sits between the archetype compartments");
+    const scene = buildingMesh(b, 0, mindHome.yaw);
+    assert.equal(scene.seats.length, 3);
+    // The cranium stands tall at the back of the skull and low at the brow above the face.
+    const top = side => Math.max(...scene.mesh.faces.flatMap(f => f.points).filter(p => side * p[2] > b.depth / 2).map(p => p[1]));
+    assert.ok(top(-1) > 4.5 && top(1) < 2, "back " + top(-1) + ", brow " + top(1));
   }
+});
+
+test("council members stand spread around the round table, not bunched in a corner", () => {
+  const project = luna(), b = buildingLayout(project), locate = buildingLocator(b, project);
+  const table = b.rooms.find(r => r.chamber);
+  const spots = project.people.map(p => locate("luna-council", p.id).at);
+  assert.equal(new Set(spots.map(String)).size, 3);
+  const angles = spots.map(([x, , z]) => {
+    const distance = Math.hypot(x - table.x, z - table.z);
+    assert.ok(distance > 1.4 && distance < 3.1, "a member stands at the table, not in a corner, " + distance.toFixed(2) + " away");
+    return Math.atan2(z - table.z, x - table.x);
+  });
+  for (const [i, a] of angles.entries()) for (const c of angles.slice(i + 1))
+    assert.ok(Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) > Math.PI / 3, "members spread around the ring");
 });
 
 test("a live day sends every archetype and the persona to the inner council and back to their compartment", () => {

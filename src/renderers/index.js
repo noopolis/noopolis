@@ -1,5 +1,5 @@
 import { BUILDING_USES } from "../model.js";
-import { cityHome, isometric, projectCamera, romanEmpireHome } from "../orbit-camera.js";
+import { cityHome, isometric, mindHome, projectCamera, romanEmpireHome } from "../orbit-camera.js";
 import { createRendererRegistry } from "./registry.js";
 
 export const isHousehold = (t) => t?.mapSymbol === "house" || t?.groupType === "Household";
@@ -22,7 +22,7 @@ export const rendererRegistry = createRendererRegistry(
     {
       id: "mind",
       engine: "building",
-      camera: () => isometric,
+      camera: () => mindHome,
       keepsRoot: () => true,
       matchesGroup: (t) => t.groupType === "Mind",
       name: "Robot mind",
