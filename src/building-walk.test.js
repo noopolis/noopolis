@@ -91,6 +91,48 @@ test("a renamed standalone organization walks its authored ten-minute visit thro
   assert.ok(distance(exit.at(-1).at, start.door) < .00001);
 });
 
+// Isolate the moving pass, then count its pixels that still survive the
+// room's depth test after the complete scene has been drawn.
+function captureMovingModel() {
+  const gl = WebGLRenderingContext.prototype;
+  const locate = gl.getUniformLocation, uniform = gl.uniform1i, clear = gl.clear, passes = new WeakSet();
+  let before, after, final, captured, generation = 0;
+  gl.clear = function(...args) { captured = false; generation++; return clear.apply(this, args); };
+  gl.getUniformLocation = function(program, key) {
+    const location = locate.call(this, program, key);
+    if (location && key === "trafficPass") passes.add(location);
+    return location;
+  };
+  gl.uniform1i = function(location, value) {
+    if (window.measureDelegate && !captured && passes.has(location)) {
+      const field = this.canvas, { width, height } = field, size = width * height * 4;
+      if (before?.length !== size) {
+        before = new Uint8Array(size); after = new Uint8Array(size); final = new Uint8Array(size);
+      }
+      const read = buffer => this.readPixels(0, 0, width, height, this.RGBA, this.UNSIGNED_BYTE, buffer);
+      read(value ? before : after);
+      if (!value) {
+        captured = true;
+        const current = generation;
+        queueMicrotask(() => {
+          if (current !== generation) return;
+          read(final);
+          let count = 0, sx = 0, sy = 0;
+          for (let i = 0; i < size; i += 4) {
+            if (before[i] === after[i] && before[i+1] === after[i+1] && before[i+2] === after[i+2]) continue;
+            if (final[i] !== after[i] || final[i+1] !== after[i+1] || final[i+2] !== after[i+2]) continue;
+            const index = i / 4;
+            count++; sx += index % width; sy += height - 1 - Math.floor(index / width);
+          }
+          const rect = field.getBoundingClientRect();
+          window.delegatePixels = { count, x: rect.x + sx / count * rect.width / width, y: rect.y + sy / count * rect.height / height };
+        });
+      }
+    }
+    return uniform.call(this, location, value);
+  };
+}
+
 test("summit delegates walk around the plenary table and keep their progress in every deck projection", async t => {
   const { project, layout, frames, poses } = await visit(t, "summit", 9);
   assert.ok(poses.some(p => p.inside.floor === 0 && Math.abs(p.at[0]) < .1 && Math.abs(p.at[2]) > 2.2));
@@ -133,6 +175,7 @@ test("summit delegates walk around the plenary table and keep their progress in 
       ui.after(() => browser.close());
       const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 } });
       await page.context().setOffline(true);
+      await page.addInitScript(captureMovingModel);
       await page.addInitScript(({ key, saved }) => localStorage.setItem(key, JSON.stringify(saved)),
         { key: STORAGE, saved: { ...emptyWorkspace(), active: project.id, societies: [project] } });
       const url = new URL("../dist/offline.html", import.meta.url);
@@ -142,15 +185,10 @@ test("summit delegates walk around the plenary table and keep their progress in 
       await page.getByRole("button", { name: "Play live simulation" }).click();
       await page.waitForFunction(tick => document.querySelector(".building-pane")?.dataset.liveTick === String(tick), 2 + step);
       await page.getByRole("button", { name: "Pause live simulation" }).click();
-      const marker = () => pane.locator(".live-world-layer").evaluate(field => {
-        const { width, height } = field, pixels = field.getContext("2d").getImageData(0, 0, width, height).data;
-        let count = 0, sx = 0, sy = 0;
-        for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 30) {
-          const index = (i - 3) / 4; count++; sx += index % width; sy += Math.floor(index / width);
-        }
-        const rect = field.getBoundingClientRect();
-        return { count, x: rect.x + sx / count * rect.width / width, y: rect.y + sy / count * rect.height / height };
-      });
+      await page.evaluate(() => { window.measureDelegate = true; });
+      await page.setViewportSize({ width: 1279, height: 850 });
+      await page.waitForFunction(() => window.delegatePixels);
+      const marker = () => page.evaluate(() => window.delegatePixels);
       const first = await marker();
       assert.ok(first.count > 0);
       await page.mouse.move(first.x, first.y);
@@ -164,7 +202,7 @@ test("summit delegates walk around the plenary table and keep their progress in 
       const last = await marker();
       const drift = Math.hypot(last.x - first.x, last.y - first.y);
       assert.ok(last.count > first.count, "the actor grows with the scene");
-      assert.ok(drift < 16, "zoom leaves the actor under the pointer");
+      assert.ok(drift < 16, "zoom leaves the actor under the pointer: " + JSON.stringify({ first, last, drift }));
       assert.equal(await pane.getAttribute("data-live-tick"), String(2 + step));
       assert.equal(await pane.getAttribute("data-live-agents"), "1");
       assert.ok(await canvas.evaluate(el => el === document.querySelector(".building-pane canvas#orbit")));
