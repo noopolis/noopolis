@@ -45,6 +45,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
   const inspectDriver = id => inspect(id, true, true, true);
   const live = streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, draw, inspectDriver);
   const finder = createStreetPlaceFinder({pane, button:finderButton, city, project, getAgentPosition:live.agentPose,
+    onOpen:() => { tour?.stop(); flight.cancel(); tip.hide(); },
     onChoose:entry => visitFoundPlace(entry, city, { open, go, inspect, showLandmark, agentPose:live.agentPose })});
   const floors = cityFloorView(space, ui, mesh, draw, signal, visitUnit);
   let camera, worldFit, overlay, target, site, district, room, tour, tourEvents, reframing = false;

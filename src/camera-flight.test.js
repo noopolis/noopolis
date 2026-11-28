@@ -1,4 +1,4 @@
-import { choosePlace } from "../scripts/place-finder-driver.js";
+import { choosePlace, openPlaceFinder } from "../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { framingPose } from "./camera-flight.js";
@@ -75,6 +75,13 @@ test("district and house clicks ease on the same split-view canvas and hand back
     const interrupted = await zoom();
     await page.clock.runFor(1000);
     assert.equal(await zoom(), interrupted);
+    await choosePlace(world, "lockside");
+    await page.clock.runFor(80);
+    const finder = await openPlaceFinder(world);
+    const held = await zoom();
+    await page.clock.runFor(1300);
+    await finder.getByRole("combobox").press("Escape");
+    assert.equal(await zoom(), held);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await choosePlace(world, "home-cable");
     assert.ok(await zoom() > middle);

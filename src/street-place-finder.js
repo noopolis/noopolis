@@ -58,7 +58,7 @@ function fitDialog(dialog, pane) {
   dialog.style.top = Math.round(area.top + (area.height - h) / 2) + "px";
 }
 
-export function createStreetPlaceFinder({ pane, button, city, project, onChoose, getAgentPosition }) {
+export function createStreetPlaceFinder({ pane, button, city, project, onOpen, onChoose, getAgentPosition }) {
   const prefix = "street-finder-" + ++serial, dialog = document.createElement("dialog");
   const abort = new AbortController(), { signal } = abort;
   dialog.id = prefix;
@@ -173,6 +173,7 @@ export function createStreetPlaceFinder({ pane, button, city, project, onChoose,
 
   function open(focusSearch = true) {
     if (dialog.open) { input.focus({ preventScroll: true }); return; }
+    onOpen?.();
     makeIndex();
     if (!dialog.isConnected) pane.append(dialog);
     type = "all"; input.value = "";

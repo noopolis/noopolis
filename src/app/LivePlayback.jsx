@@ -176,7 +176,7 @@ export function LivePlayback({ project, revision, target, handle, persist }) {
   React.useEffect(() => {
     if (!panel) return;
     heading.current?.focus({ preventScroll: true });
-    const escape = e => { if (e.key === "Escape" && !e.target.closest("dialog")) { e.stopPropagation(); close(); } };
+    const escape = e => { if (e.key === "Escape" && !e.target.closest?.("dialog")) { e.stopPropagation(); close(); } };
     document.addEventListener("keydown", escape, true);
     return () => document.removeEventListener("keydown", escape, true);
   }, [panel]);
