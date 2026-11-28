@@ -12,6 +12,7 @@ import { initialView } from "./page-state.js";
 import { canalMetropolis } from "./canal-ward.js";
 import { metropolisScene } from "./street-models.js";
 import { cityCamera } from "./city-painter.js";
+import { streetFaceDepth } from "./street-vehicle-picking.js";
 
 const p = canalMetropolis(2), city = metropolisScene(p), ui = initialView(p);
 const physical = city.streetPaths.roads;
@@ -60,6 +61,14 @@ const firstBuilding = [...city.buildings.values()].find(b => b.kind !== "park");
 window.pilot = {
   sections: sections.map(({id,label}) => ({id,label})), events, observedBuildings: inspected, observe,
   at: id => canvasPoint(within(sections.find(s => s.id === id))),
+  underAwning() {
+    const [door, curb] = entrance.points;
+    const at = within(entrance, .8 / Math.hypot(curb[0] - door[0], curb[2] - door[2]));
+    const view = camera(), { x, y, depth } = view.project(at);
+    const building = city.places.get("home-alder").building;
+    const covered = city.mesh.owners.get(building.id).faces.some(face => streetFaceDepth(face, view, x, y) > depth + 1);
+    return { point: canvasPoint(at), covered };
+  },
   camera: () => [ui.orbitPan.x,ui.orbitPan.y,ui.yaw],
   roof: () => canvasPoint([firstBuilding.x, firstBuilding.shell.base + firstBuilding.shell.height, firstBuilding.z]),
   unavailable: () => canvasPoint(within(west)), baseline: async () => { image = await snapshot(); },
@@ -202,7 +211,9 @@ test("direct street tools preview and toggle the physical road or walkway under 
     assert.deepEqual(await page.evaluate(() => window.pilot.difference()), [0,0]);
     await activate(walk);
     const beforeEntrance = (await intents()).length;
-    await click(await at(entrance.id));
+    const awning = await page.evaluate(() => window.pilot.underAwning());
+    assert.ok(awning.covered, "The entrance canopy is above the chosen patch of walkway");
+    await click(awning.point);
     assert.equal((await intents()).length, beforeEntrance, "The plan cannot select an entrance through its awning");
     await button("Street plan").click();
     await hover(entrance); await click(await at(entrance.id)); await ack([entrance.id]);
