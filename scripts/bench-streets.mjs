@@ -27,6 +27,7 @@ const weather = process.env.NOOPOLIS_BENCH_WEATHER;
 if (weather) configureWeather(project, { mode: "scripted", pattern: [weather], interval: 1 });
 const closedRoad = process.env.NOOPOLIS_BENCH_CLOSE_ROAD;
 const streetTool = process.env.NOOPOLIS_BENCH_STREET_TOOL;
+const walkways = process.env.NOOPOLIS_BENCH_WALKWAYS === "1";
 const hoverDistricts = process.env.NOOPOLIS_BENCH_DISTRICT_HOVER === "1";
 if (streetTool && !["road", "walkway"].includes(streetTool)) throw Error("Choose road or walkway for the pointer test.");
 if (closedRoad) project.liveSession = { ...project.liveSession, roadChanges: [{ tick: 1, section: closedRoad, closed: true }] };
@@ -95,6 +96,11 @@ try {
     return Number(document.querySelector(".live-dock")?.dataset.liveTick) >= 3;
   });
   const ready = Date.now() - start;
+  if (walkways) {
+    const layer = page.getByRole("button", { name: "Show walkways", exact: true });
+    await layer.click();
+    if (await layer.getAttribute("aria-pressed") !== "true") throw Error("The walking layer must be visible during the benchmark.");
+  }
   if (closedRoad && await page.locator(".orbit-pane").getAttribute("data-closed-roads") !== "1")
     throw Error("The benchmark street must be closed before measuring moving traffic.");
   // Departures include a walk inside the home. Begin the rush-hour measurement
@@ -188,7 +194,7 @@ try {
     const gl = c.getContext("webgl"), ext = gl?.getExtension("WEBGL_debug_renderer_info");
     return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "software";
   });
-  console.log(JSON.stringify({ source: url.protocol === "file:" ? "offline" : "dev", agents: project.people.length, weather, closedRoad, phase, viewport: [width, height], pixelRatio, slowdown, gpu, readyMsThroughTick3: ready, playback,
+  console.log(JSON.stringify({ source: url.protocol === "file:" ? "offline" : "dev", agents: project.people.length, weather, closedRoad, ...(walkways && { walkways }), phase, viewport: [width, height], pixelRatio, slowdown, gpu, readyMsThroughTick3: ready, playback,
     camera, zoom, ...(hover && { streetTool, hover }), ...(districts && { districts }), ...(following && { followName, following }), paused, finalTick: await dock.getAttribute("data-live-tick"), errors }, null, 2));
   const smooth = [playback, camera, zoom, hover, districts, following].filter(Boolean).every(s => s.fps >= 58 && s.paintsPerSecond >= 58 && s.p95FrameMs <= 18.5)
     && playback.movingFramesPerSecond >= 58;
