@@ -16,6 +16,8 @@ export const BUILDING_USES = {
   hospital:"Hospital",
   airport:"Airport terminal",
   summit:"Summit venue",
+  mall: "Shopping mall",
+  restaurant: "Restaurant",
 };
 
 export const CANVAS_LIMIT = 100000;
