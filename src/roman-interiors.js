@@ -1,3 +1,5 @@
+import { bedPillows, romanBedding } from "./city-beds.js";
+
 const wood = "#936343", timber = "#6e4b38", linen = "#eee0b6";
 
 // Open rings keep the mouths of jars, baskets and millstones visible from above.
@@ -145,7 +147,8 @@ export function romanHouseRooms(rooms) {
   }
   const assigned = new Set(assignments.values());
   return rooms.map(room => ({
-    ...room, people: assignments.has(room) ? [assignments.get(room)] : room.people.filter(p => !assigned.has(p)),
+    ...room, ...(room.type === "bedroom" && { sleepers: room.sleepers ?? room.people }),
+    people: assignments.has(room) ? [assignments.get(room)] : room.people.filter(p => !assigned.has(p)),
   }));
 }
 
@@ -164,14 +167,17 @@ export function romanHouseRoom(m, room, x, z) {
       vessel(m, x, .14, z, [[0,.36],[.53,.32],[.65,.72],[.88,.69]], "#d3be9f", "#8ca9a3");
       jar(m, x + 1.07, z + .23, .86);
       return { label: "Washroom" };
-    case "bedroom":
-      for (const side of [-1,1]) m.box(x - .66, .15, z + side * .81, 1.45, .32, .14, timber);
-      m.box(x - .66, .47, z, 1.5, .16, 2.03, wood);
-      m.box(x - .66, .63, z, 1.43, .13, 1.94, linen);
-      m.box(x - .66, .76, z + .31, 1.46, .05, .98, "#ad604d");
-      m.box(x - .66, .76, z - .71, .86, .11, .32, "#e2c393");
-      m.box(x + .43, .15, z - .56, .5, .43, .5, wood);
-      vessel(m, x + .43, .58, z - .56, [[0,.1],[.1,.15]], "#b97f4d", "#88683d");
-      return { label: room.name, x: .57, z: .53 };
+    case "bedroom": {
+      const cx = x - .66, width = (room.sleepers ?? room.people).length > 1 ? 2.08 : 1.43;
+      for (const side of [-1,1]) m.box(cx, .15, z + side * .81, width + .02, .32, .14, timber);
+      m.box(cx, .47, z, width + .07, .16, 2.03, wood);
+      m.box(cx, .63, z, width, romanBedding.mattress - .63, romanBedding.depth, linen);
+      m.box(cx, romanBedding.mattress, z + .31, width + .03, romanBedding.quilt - romanBedding.mattress, .98, "#ad604d");
+      const beds = bedPillows(m, room, cx, z, width, romanBedding);
+      const table = cx + width / 2 + .375;
+      m.box(table, .15, z - .56, .5, .43, .5, wood);
+      vessel(m, table, .58, z - .56, [[0,.1],[.1,.15]], "#b97f4d", "#88683d");
+      return { label: room.name, x: .57, z: .53, beds };
+    }
   }
 }

@@ -1,4 +1,5 @@
 import { cityMesh, projectRobotBodies } from "./city-mesh.js";
+import { projectBeds } from "./city-beds.js";
 import { interiorMesh } from "./city-interiors.js";
 import { buildingFloor } from "./building-mesh.js";
 import { floorFacing, floorWalls } from "./floor-architecture.js";
@@ -77,6 +78,7 @@ export function floorInWorld(place, index, mesh) {
     ...(local.mesh.robotBodies && { robotBodies: projectRobotBodies(local.mesh.robotBodies, project, sx, sy, sz) }),
     partitions: local.partitions.map((edge) => edge.map(project)),
     seats: local.seats.map(seat => ({ ...move(seat), aisleX: x + seat.aisleX * sx })),
+    beds: projectBeds(local.beds || [], project, sx, sy, sz),
     labels: local.labels.map(move),
   };
 }
