@@ -37,7 +37,13 @@ export function sessionInput(files) {
     const stop = line.stops.find(stop => stop.id === line.terminal);
     return stop ? [[id, { stop: stop.id, dwell: stop.dwell_ticks }]] : [];
   }));
+  const nav = parsed.navigation;
+  const pedestrianClearance = nav?.foot_spacing && {
+    minimum: Object.values(nav.foot_clearance || {}).reduce((min, size) => Math.min(min, size), nav.foot_spacing),
+    starts: Object.fromEntries(Object.entries(nav.foot_starts || {}).map(([id, node]) => [id, nav.nodes[node]])),
+  };
   return { settings, world, manifests, seed: parsed.clock.seed, organizationRoot, publicVariables, places: parsed.places || {},
+    ...(pedestrianClearance && { physicalWalk: true, pedestrianClearance }),
     ...(parsed.navigation && { roadSections: roadSections(parsed.navigation), roadChanges: parsed.navigation.changes ?? [] }),
     ...(bodySizes && { bodySizes }),
     ...(Object.keys(transitStops).length > 0 && { transitStops, minutesPerTick: tickMinutes(parsed.clock) }),

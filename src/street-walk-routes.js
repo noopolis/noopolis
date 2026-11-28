@@ -1,16 +1,21 @@
 import { busFootDistance } from "./street-bus-walk.js";
 import { indoorTripFraction, nativeRoadRange, streetClearancePath } from "./street-clearance-path.js";
 
-function moveAgents(world) {
-  const actors = new Map();
+export function* moveParties(world) {
   for (const rule of Object.values(world.rules || {})) {
     for (const action of rule.do || []) {
-      if (action.action !== "move" || !action.route || !action.agent) continue;
-      if (!actors.has(action.route)) actors.set(action.route, new Set());
-      const group = actors.get(action.route);
-      group.add(action.agent);
-      for (const member of action.with || []) group.add(member);
+      if (action.action === "move" && action.route && action.agent) yield action;
     }
+  }
+}
+
+export function moveAgents(world) {
+  const actors = new Map();
+  for (const {route, agent, with: companions} of moveParties(world)) {
+    if (!actors.has(route)) actors.set(route, new Set());
+    const group = actors.get(route);
+    group.add(agent);
+    for (const member of companions || []) group.add(member);
   }
   return actors;
 }
@@ -41,7 +46,7 @@ export function walkingBindings(world, session, streets, authored, sameCourse) {
     return locations.get(key);
   }
   function parkWalk(place, leaving) {
-    if (place?.inside || !Array.isArray(place?.at) || !Array.isArray(place.door)) return;
+    if (place?.inside || (!authored && place?.parkPath) || !Array.isArray(place?.at) || !Array.isArray(place.door)) return;
     const walk = streets.city.streetPaths.walk;
     const start = walk.nodeAt(leaving ? place.at : place.door);
     const end = walk.nodeAt(leaving ? place.door : place.at);

@@ -31,16 +31,25 @@ function footPose(part, time) {
 
 function walkerAt(picture, next, amount) {
   const interval = next.arrivalFoot || next;
+  const first = interval.trailTimes?.[0] ?? 0;
+  if (next.exitBody && picture.stage === "riding" && next.stage === "egress" && interval.at && interval.trail?.length && amount >= first) {
+    return { ...picture, stage: "egress", stageProgress: next.stageProgress * (amount - first) / (1 - first || 1),
+      at: footPose(interval, amount), awaitingEntry: undefined, vehicleId: undefined, navigation: interval.navigation };
+  }
+  if (interval.awaitingEntry || (picture.awaitingEntry && amount < first))
+    return { ...picture, at: undefined, awaitingEntry: true, navigation: "crowded" };
   if (interval.footSegments?.length) {
     const section = interval.footSegments.find(part => amount >= part.from && amount <= part.to);
     if (!section) return { ...picture, at: undefined, footStage: undefined, navigation: undefined };
     const t = section.to > section.from ? (amount - section.from) / (section.to - section.from) : 1;
-    return { ...picture, at: footPose(section, t), footStage: section.stage, navigation: interval.navigation,
+    if (section.awaitingEntry || t < (section.trailTimes?.[0] ?? 0))
+      return { ...picture, at: undefined, awaitingEntry: true, footStage: section.stage, navigation: "crowded" };
+    return { ...picture, at: footPose(section, t), awaitingEntry: section.awaitingEntry, footStage: section.stage, navigation: interval.navigation,
       ...(Number.isFinite(section.startProgress) && { footProgress: mix(section.startProgress, section.endProgress, t) }) };
   }
   if (!interval.at || picture.stage === "riding")
     return picture.at ? { ...picture, at: undefined, footStage: undefined, navigation: undefined } : picture;
-  return { ...picture, at: footPose(interval, amount), navigation: interval.navigation };
+  return { ...picture, at: footPose(interval, amount), awaitingEntry: interval.awaitingEntry, navigation: interval.navigation };
 }
 function journey(old, next, tick) {
   if (!old) return null;

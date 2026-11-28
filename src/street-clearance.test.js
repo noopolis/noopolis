@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parse, stringify } from "yaml";
+import { parse } from "yaml";
 import { canalMetropolis } from "./canal-ward.js";
 import { liveSessionFiles } from "./live-design.js";
 import { romanEmpire } from "./roman-empire-preset.js";
@@ -20,7 +20,7 @@ test("the 200-resident preset fits all private trips in the public browser sourc
   assert.equal(Object.values(native.bodies).filter(body => !body.service).length, 10);
   assert.equal(routes.length, 20);
   assert.ok(routes.every(route => Object.values(route.clearance).every(c => c.body && c.path.length > 1)));
-  assert.ok(Buffer.byteLength(stringify(native, { lineWidth: 0 })) < 1024 * 1024);
+  assert.ok(Buffer.byteLength(files[session.world]) < 1024 * 1024);
 });
 
 const home = "home-alder",

@@ -1,12 +1,13 @@
 import { readPublicTransport } from "./public-transport.js";
 import { parse } from "yaml";
 import { streetWorldSource } from "./street-world-source.js";
-import { simulationSource, tickMinutes } from "./project-config.js";
+import { simulationSource, tickMinutes, tripPlace } from "./project-config.js";
 import { cityEnvironment, daylightState, forecastState, hasCityClock } from "./city-environment.js";
 import { installStreetService } from "./street-service.js";
 import { installStreetClearance } from "./street-clearance.js";
 import { installTransitServices } from "./street-transit-service.js";
 import { installStreetNavigation } from "./street-navigation.js";
+import { installPedestrianNavigation } from "./street-pedestrian-navigation.js";
 import { installRoadChanges, roadSections } from "./street-road-changes.js";
 import { streetContext } from "./street-paths-context.js";
 
@@ -62,14 +63,6 @@ function restoreParking(world, session, getStreets) {
   }
 }
 
-function placeFor(label, person, sites) {
-  const match = (s) => s?.toLowerCase() === label.toLowerCase();
-  const exact = sites.find(site => match(site.id)) || sites.find(site => match(site.name));
-  if (exact) return exact.id;
-  const homes = sites.filter(site => site.groupType === "Household" && person.teamIds.includes(site.id));
-  return homes.length === 1 && (match("home") || person.story?.includes(" at " + label + " in ")) ? homes[0].id : null;
-}
-
 export function decisionChoices(action, chance) {
   return [
     ...(chance > 0 ? [{ weight: chance, action }] : []),
@@ -95,7 +88,7 @@ function addRoutines(project, world, decisions, warnings) {
     const trips = [];
     const ordered = [...(person.trips || [])].sort((a, b) => afterStart(a.departure) - afterStart(b.departure));
     for (const trip of ordered) {
-      const from = placeFor(trip.from, person, sites), to = placeFor(trip.to, person, sites);
+      const from = tripPlace(trip.from, person, sites), to = tripPlace(trip.to, person, sites);
       if (!from || !to) {
         warnings.push(person.name + ": map “" + (!from ? trip.from : trip.to) + "” to a place to show this trip.");
         continue;
@@ -215,6 +208,7 @@ export function liveSessionFiles(project, projectFiles) {
   const hasClearance = !worldOnly && installStreetClearance(project, world, session, getStreets);
   const hasService = installTransitServices(world, session, getStreets, () => tickMinutes(world.clock), authored);
   const hasNavigation = installStreetNavigation(world, session, getStreets, authored, !!session.publicTransport && hasService);
+  if (!authored && !worldOnly) installPedestrianNavigation(project, world, session, getStreets);
   if (world.navigation) {
     const paths = getStreets()?.city.streetPaths;
     const admitted = new Set(roadSections(world.navigation));

@@ -4,10 +4,10 @@ import { parse } from "yaml";
 import { trackPrivateVehicles, vehicleDeclarations } from "./live-fleet.js";
 import { mergeRoadChanges } from "./street-road-changes.js";
 
-function footObservation({ at, trail, trailTimes, navigation, footStage, footProgress, footSegments }) {
-  if (!at && !footSegments?.length) return undefined;
+function footObservation({ at, awaitingEntry, trail, trailTimes, navigation, footStage, footProgress, footSegments }) {
+  if (!at && !awaitingEntry && !footSegments?.length) return undefined;
   return {
-    ...(at && { at }), ...(trail && { trail, trailTimes }), ...(navigation && { navigation }),
+    ...(at && { at }), ...(awaitingEntry && { awaitingEntry }), ...(trail && { trail, trailTimes }), ...(navigation && { navigation }),
     ...(footStage && { footStage, footProgress }), ...(footSegments?.length && { footSegments }),
   };
 }
@@ -51,7 +51,7 @@ export function openLiveSession(input, engines) {
       }
     for (const trip of sample.transit) {
       const { agent: id, from, to, route, mode, ticksRemaining, progress, departedAt, motion, body, driver,
-        service, board, alight, stage, stageProgress } = trip;
+        service, board, alight, stage, stageProgress, exitBody } = trip;
       if (!actors.has(id)) throw Error("Simfile moves unknown Spawnfile agent " + id + ".");
       const duration = departing.has(id) ? ticksRemaining : transitTimes.get(id) ?? ticksRemaining;
       transitTimes.set(id, duration);
@@ -60,6 +60,7 @@ export function openLiveSession(input, engines) {
         ...(motion ? { motion } : {}), ...footObservation(trip), ...endOfLeg(id),
         ...(mode ? { mode: mode.toLowerCase() } : {}),
         ...(service && { service, board, alight, stage, stageProgress }),
+        ...(exitBody && { exitBody }),
         ...(body && (service ? { vehicleId: body } : actors.has(driver) && { vehicleId: body, driver })),
         ...(missing.has(from) || missing.has(to) ? { offstage: true } : {}) });
     }
@@ -68,6 +69,7 @@ export function openLiveSession(input, engines) {
     const trafficDistance = sample.variables.street_traffic_distance;
     const daylight = sampleDaylight(sample.variables);
     const frame = { tick: sample.tick, loop, agents, weather: sampleWeather(sample.variables),
+      ...(input.physicalWalk && { physicalWalk: true }),
       ...(input.roadSections?.length && { roadSections: input.roadSections, closedRoads: sample.closedSections ?? [] }),
       ...(daylight && { daylight, simTime: sample.sim_time }),
       ...(vehicles?.length ? { vehicles } : {}), ...(Number.isFinite(trafficDistance) ? { trafficDistance } : {}) };

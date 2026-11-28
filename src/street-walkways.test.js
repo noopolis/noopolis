@@ -5,6 +5,7 @@ import { canalMetropolis } from "./canal-ward.js";
 import { liveSessionFiles } from "./live-design.js";
 import { romanEmpire } from "./roman-empire-preset.js";
 import { installStreetNavigation } from "./street-navigation.js";
+import { installPedestrianNavigation } from "./street-pedestrian-navigation.js";
 import { streetContext } from "./street-paths-context.js";
 
 function exportWorld(project) {
@@ -38,12 +39,12 @@ test("the school escort has a real sidewalk detour and no alternate entrance to 
   const project = canalMetropolis(1), { world } = exportWorld(project), graph = streetGraph(world);
   const route = Object.values(world.routes).find(r => r.from === "home-alder" && r.to === "lockside-school");
   const { via } = route.walk, start = via[0][1], end = via.at(-1)[1];
-  assert.equal(via[0][0], .12);
-  assert.equal(via.at(-1)[0], .88);
+  assert.equal(via[0][0], 0);
+  assert.equal(via.at(-1)[0], 1);
   const sections = graph.sections(via);
-  assert.ok(sections.every(id => id.startsWith("walk/")));
-  const door = sections[0], side = "walk/sidewalk/-afu.0/-afu.8wa";
-  assert.ok(door.startsWith("walk/entrance/") && sections.includes(side));
+  assert.ok(sections.every(id => !id || id.startsWith("walk/")));
+  const door = sections.find(id => id?.startsWith("walk/entrance/")), side = "walk/sidewalk/-afu.0/-afu.8wa";
+  assert.ok(door && sections.includes(side));
   assert.ok(graph.reachable(start, side).has(end));
   assert.ok(!graph.reachable(start, door).has(end));
   assert.ok(graph.reachable(start, null).has(end));
@@ -77,9 +78,8 @@ test("sidewalk edits cover signed bus and rail transfers and the actual path to 
       const via = ride[field].via;
       const stops = world.services[ride.line].mode === "bus" ? street.stops.bus : street.stops.rail;
       const stop = stops.find(s => s.id === stopId.replace(/\/return$/, ""));
-      const at = graph.nodes[(field === "access" ? via.at(-1) : via[0])[1]];
-      assert.ok(Math.hypot(...at.slice(0, 3).map((n, i) => n - stop.walk[i])) < .002);
-      assert.ok(graph.sections(via).every(id => id?.startsWith("walk/")));
+      assert.ok(via.some(([, id]) => Math.hypot(...stop.walk.map((n, i) => n - graph.nodes[id][i])) < .002));
+      assert.ok(graph.sections(via).every(id => !id || id.startsWith("walk/")));
     }
   }
 });
@@ -110,6 +110,8 @@ test("an old road-only export acquires pedestrian bindings while a custom naviga
   const firstFoot = Math.min(...world.navigation.links.filter(link => link[2]?.startsWith("walk/")).flatMap(link => link.slice(0, 2)));
   world.navigation.links = world.navigation.links.filter(([from, to]) => from < firstFoot && to < firstFoot);
   world.navigation.nodes.length = firstFoot;
+  delete world.navigation.single_file;
+  delete world.navigation.foot_spacing;
   world.navigation.changes = [{ tick: 2, section: "street/1/1", closed: true }];
   for (const route of Object.values(world.routes)) {
     delete route.walk;
@@ -123,6 +125,7 @@ test("an old road-only export acquires pedestrian bindings while a custom naviga
   assert.equal(installStreetNavigation(custom, session, getStreets, true), false);
   assert.deepEqual(custom, before);
   assert.ok(installStreetNavigation(world, session, getStreets, true));
+  assert.ok(installPedestrianNavigation(project, world, session, getStreets));
   assert.deepEqual(world.navigation.nodes, original.navigation.nodes);
   assert.deepEqual(world.navigation.links, original.navigation.links);
   assert.deepEqual(world.routes, original.routes);

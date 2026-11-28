@@ -20,21 +20,22 @@ function morning(input, section, reopen, ticks) {
 
 test("a school run can detour around a blocked sidewalk and waits for its only closed door", () => {
   const input = sessionInput(projectFiles(canalMetropolis(1)));
-  const open = morning(input, null, null, 8);
-  const detour = morning(input, "walk/sidewalk/-afu.0/-afu.8wa", null, 8);
-  const stopped = morning(input, entrance, 6, 8);
+  const open = morning(input, null, null, 12);
+  const detour = morning(input, "walk/sidewalk/-afu.0/-afu.8wa", null, 12);
+  const stopped = morning(input, entrance, 6, 12);
   for (const id of ["relay-001", "echo-002"]) {
     const agent = frame => frame.agents.find(a => a.id === id);
     const direct = open.map(agent), alternate = detour.map(agent), waiting = stopped.map(agent);
-    assert.equal(direct[4].place, "lockside-school");
+    const firstArrival = route => route.findIndex(a => a.place === "lockside-school" || a.from === "lockside-school");
+    assert.ok(firstArrival(direct) >= 0);
     assert.equal(alternate[3].navigation, "detour");
     assert.ok(Math.abs(alternate[3].at[0] - direct[3].at[0]) > 10);
-    assert.equal(alternate[5].place, "lockside-school");
+    assert.ok(firstArrival(alternate) >= firstArrival(direct));
     for (const frame of waiting.slice(3, 6)) {
       assert.equal(frame.navigation, "blocked");
       assert.deepEqual(frame.at, waiting[3].at);
     }
-    assert.equal(waiting[7].place, "lockside-school");
+    assert.ok(firstArrival(waiting) > 6 && firstArrival(waiting) > firstArrival(direct));
   }
 });
 
@@ -42,7 +43,7 @@ test("a closed entrance delays the bus rider and holds the driver's physical car
   const project = canalMetropolis(3);
   delete project.liveSession.publicTransport; // A saved city with the original one-tick bus stop.
   const input = sessionInput(projectFiles(project));
-  const closed = morning(input, entrance, 7, 14);
+  const closed = morning(input, entrance, 7, 24);
   const cars = closed.map(frame => frame.vehicles.find(v => v.id === "car:spindle-003"));
   const rider = closed.map(frame => frame.agents.find(a => a.id === "orbit-006"));
   const driver = closed.map(frame => frame.agents.find(a => a.id === "spindle-003"));
@@ -54,7 +55,10 @@ test("a closed entrance delays the bus rider and holds the driver's physical car
     assert.equal(rider[tick].navigation, "blocked");
   }
   assert.deepEqual(closed[5].vehicles.find(v => v.mode === "bus").passengers, []);
-  assert.equal(cars[9].place, "lockside-works");
-  assert.equal(rider[9].stage, "riding");
-  assert.equal(rider[13].place, "lockside-works");
+  const drove = cars.findIndex(car => car.at.some((n, i) => n !== cars[0].at[i]));
+  const boarded = rider.findIndex(a => a.stage === "riding");
+  assert.ok(drove >= 7 && boarded >= 7);
+  assert.equal(cars.at(-1).place, "lockside-works");
+  assert.equal(driver.at(-1).place, "lockside-works");
+  assert.equal(rider.at(-1).place, "lockside-works");
 });

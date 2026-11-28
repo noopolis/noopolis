@@ -126,7 +126,7 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
   const rows = Math.ceil(rooms.length / cols),
     rw = school ? 9.4 : house ? 5.45 : 6.8,
     rd = school ? 6.85 : house ? 4.9 : 6.3,
-    hall = 1.22;
+    hall = place.plan.floors.length > 1 ? 2.55 : 1.22;
   const w = cols * rw,
     d = rows * rd + hall,
     seats = [], beds = [],
@@ -190,18 +190,21 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
       const furnishing = romanHouseRoom(m, room, x, z);
       label = furnishing.label;
       if (furnishing.beds) beds.push(...furnishing.beds);
-      room.people.forEach((p, k) => seats.push({
-        p, x: x + (furnishing.x ?? 0) + k * .74, z: z + (furnishing.z ?? 0),
-        station: furnishing.station, child: room.child, aisleX: x + rw * .3,
-      }));
+      room.people.forEach((p, k) => {
+        const sx = x + (furnishing.x ?? 0) + k * .74;
+        seats.push({ p, x: sx, z: z + (furnishing.z ?? 0), aisleX: room.people.length > 1 ? sx : x + rw * .3,
+          station: furnishing.station, child: room.child });
+      });
     } else if (room.type === "bedroom") {
       rug(m, x + 0.77, z + 0.38, 2.07, 2.52, textiles[(index + i + 2) % textiles.length]);
       beds.push(...bed(m, x - 0.59, z - 0.24, room, textiles[(index + i) % textiles.length]));
       m.box(outerRight - 0.54, 0.14, far + 0.85, 0.67, 1.17, 1.18, "#b18c68");
       m.box(outerRight - 0.54, 1.29, far + 0.85, 0.75, 0.1, 1.27, "#cfac80");
-      room.people.forEach((p, k) =>
-        seats.push({ p, x: x + 0.42 + k * 1.04, z: z + 1.12 - k * 0.22, child: room.child, aisleX: x + rw * .3 }),
-      );
+      // Each resident leaves their own side of the bed before joining the common aisle.
+      room.people.forEach((p, k) => {
+        const sx = x + .42 + k * 1.04;
+        seats.push({ p, x: sx, z: z + 1.12 - k * .22, child: room.child, aisleX: sx });
+      });
     } else if (room.type === "living") living(m, x, z);
     else if (room.type === "kitchen") kitchen(m, x, z);
     else if (room.type === "bath") bathroom(m, x, z);
