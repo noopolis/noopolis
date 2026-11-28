@@ -2,6 +2,24 @@
 
 ## Status
 
+Neighborhood names float over their own blocks. Their raised letters face
+45 degrees across the opening street grid and turn with the camera. Hover or
+keyboard focus underlines the name and traces its streets. The layout and
+renderer share the same block outlines, including separated parcels, canals
+and courtyards. The editor uses the same names for touch and keyboard entry.
+Street editing keeps priority over labels. Narrow views hide overlapping
+names. Find a place still lists each neighborhood.
+
+The layout, renderer and editor owners verified all five districts in the
+live Canal Metropolis library preview. Browser checks cover street plan,
+keyboard navigation, phone taps and the offline download. On the M5 Pro at
+1280 by 800 the 200-agent rainy night ran at 60 moving frames per second
+while hovering all five names. The 95th percentile frame took 16.7 ms and
+pausing stopped painting. All 30 exported files and the complete 18-tick
+browser session from the two-household pilot matched the previous build.
+All 337 builder checks passed, including the GPU and software renderers,
+the native CLIs and the offline editor. The ecosystem boundaries passed.
+
 Public transport is optional. Install city buses or rail in the library,
 palette or Session settings. Each city can combine buses with one rail mode.
 Stations and platforms share the coordinates used by Simfile and by walking
