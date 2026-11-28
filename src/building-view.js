@@ -19,7 +19,7 @@ function floorName(f, i) {
 }
 export function mountBuilding(canvas, s, u, inspect, actions) {
   const b = buildingLayout(s),
-    kind = b.summit ? "summit" : "building";
+    kind = b.summit ? "summit" : b.mind ? "mind" : "building";
   const scoped = u.focus !== s.id && u.focus !== s.rootGroupId;
   let focus =
     b.rooms.find((r) => r.key === u.buildingRoom && r.groupId === u.focus) ||
@@ -46,7 +46,7 @@ export function mountBuilding(canvas, s, u, inspect, actions) {
     space.setAttribute(
       "aria-label",
       s.name +
-        (b.summit ? " summit hall" : " building") +
+        (b.summit ? " summit hall" : b.mind ? " robot mind" : " building") +
         ", " +
         (overview ? count(b.floors.length, "open floor") : floorName(b.floors[level], level)),
     );

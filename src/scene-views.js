@@ -2,7 +2,7 @@ import { mountStreetWorld } from "./street-world-view.js";
 import { mountBuilding } from "./building-view.js";
 import { orbit } from "./orbit.js";
 import { sceneBranch, sceneKind, sceneHash, skinOwner, worldBranch } from "./scene-kind.js";
-import { rendererRegistry } from "./renderers/index.js";
+import { isBuildingSkin, rendererRegistry } from "./renderers/index.js";
 import { cityLayout } from "./city-layout.js";
 import { metropolisLayout } from "./metropolis-layout.js";
 
@@ -66,7 +66,7 @@ export function mountScene(canvas, project, u, inspect, actions) {
       orbitPage: 0,
       orbitMembers: false,
     });
-  if (u.floorEntry?.id === branch.id && (skin === "building" || skin === "summit")) {
+  if (u.floorEntry?.id === branch.id && isBuildingSkin(skin)) {
     u.buildingFloor = u.floorEntry.index;
     if (skin === "summit") u.summitCamera = { pending: "@floor/" + u.floorEntry.index };
   }
