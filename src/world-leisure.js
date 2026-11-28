@@ -66,11 +66,12 @@ export function familyDinners(households, venues, district) {
 export function mallAfternoons(households, venues) {
   if (!venues.mall) return;
   households.forEach((household, i) => {
-    const { home, members } = household, address = homeOf(household), leave = 870 + (i % 4) * 10;
+    // Small waves across the afternoon keep the mall doors from filling both ways at once.
+    const { home, members } = household, address = homeOf(household), leave = 810 + (i % 8) * 20;
     const strollers = members.filter(person => person.householdRole !== "child" && person.role === "Community volunteer" &&
       atHomeBy(person, address, leave));
     for (const person of strollers) person.trips = [...(person.trips || []),
       walk("to-mall", address, venues.mall, clock(leave), 20, home.id + "-mall"),
-      walk("home-from-mall", venues.mall, address, clock(leave + 110), 20, home.id + "-mall")];
+      walk("home-from-mall", venues.mall, address, clock(leave + 90), 20, home.id + "-mall")];
   });
 }

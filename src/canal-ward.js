@@ -151,21 +151,32 @@ export function canalWard(householdCount = 50) {
   return s;
 }
 
-// A retired volunteer from the same neighborhood works the lunch shift at each venue,
-// walking over instead of crossing town to their old volunteer post.
-function staffVenues(project) {
+// A retired volunteer from the same neighborhood works the lunch shift at each venue
+// instead of crossing town to their old volunteer post. A venue opens
+// only where a neighbor can staff it, so a small town may have none.
+function openVenues(project) {
   const groups = new Map(project.teams.map(team => [team.id, team]));
   const taken = new Set();
-  for (const venue of project.teams.filter(team => team.buildingUse === "restaurant" || team.buildingUse === "mall")) {
+  const districts = project.teams.filter(team => !team.parentId && Object.hasOwn(restaurants, team.id));
+  const center = districts.find(d => d.id === "switchyard") || districts[0];
+  const venues = districts.map(({ id, name }) => [id + "-restaurant", restaurants[id], id, "restaurant", "Cook",
+    "Where " + name + " eats out with colleagues, friends and family."]);
+  if (center) venues.push(["canal-arcade", "Canal Arcade", center.id, "mall", "Shop assistant", "Shops and covered walks for afternoon strolls."]);
+  for (const [id, name, district, use, role, description] of venues) {
+    // Walkers and cyclists only: moving a rider off the trains or buses would reshuffle the
+    // waiting places of everyone else on that platform.
     const volunteer = project.people.find(person => !taken.has(person.id) && person.role === "Community volunteer" &&
-      groups.get(person.teamIds[0])?.parentId === venue.cityDistrict && person.trips.length === 2);
+      groups.get(person.teamIds[0])?.parentId === district && person.trips.length === 2 &&
+      person.trips.every(trip => trip.mode === "Walk" || trip.mode === "Bicycle"));
     if (!volunteer) continue;
     taken.add(volunteer.id);
+    project.teams.push({ ...group(id, name, "civic-life", "coral", "Organization", description, "Staff and guests meet over the day."),
+      mapSymbol: "office", buildingUse: use, cityDistrict: district });
     const [out, back] = volunteer.trips;
-    volunteer.teamIds = [volunteer.teamIds[0], venue.id];
-    volunteer.role = venue.buildingUse === "mall" ? "Shop assistant" : "Cook";
-    volunteer.story = volunteer.story.replace(/\.$/, ". " + volunteer.name.split("-")[0] + " works the lunch shift at " + venue.name + ".");
-    volunteer.trips = [{ ...out, to: venue.name, mode: "Walk", minutes: 12 }, { ...back, from: venue.name, mode: "Walk", minutes: 12 }];
+    volunteer.teamIds = [volunteer.teamIds[0], id];
+    volunteer.role = role;
+    volunteer.story = volunteer.story.replace(/\.$/, ". " + volunteer.name.split("-")[0] + " works the lunch shift at " + name + ".");
+    volunteer.trips = [{ ...out, to: name }, { ...back, from: name }];
   }
 }
 
@@ -179,14 +190,6 @@ export function canalMetropolis(households = 50) {
     sceneRenderer: "metropolis",
   };
   addCanalRoutines(project, base);
-  const districts = project.teams.filter(team => !team.parentId && Object.hasOwn(restaurants, team.id));
-  const venue = (id, name, district, use, description) => project.teams.push({
-    ...group(id, name, "civic-life", "coral", "Organization", description, "Staff and guests meet over the day."),
-    mapSymbol: "office", buildingUse: use, cityDistrict: district });
-  for (const { id, name } of districts)
-    venue(id + "-restaurant", restaurants[id], id, "restaurant", "Where " + name + " eats out with colleagues, friends and family.");
-  const center = districts.find(d => d.id === "switchyard") || districts[0];
-  if (center) venue("canal-arcade", "Canal Arcade", center.id, "mall", "Shops and covered walks for afternoon strolls.");
-  staffVenues(project);
+  openVenues(project);
   return applyWorldActivities(project, { restaurantMeals: true, mallVisits: true });
 }

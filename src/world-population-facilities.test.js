@@ -10,7 +10,7 @@ test("three houses and nine residents can share a real school and park in the fi
   const original = blankProject("Lime village");
   const result = resizeWorldPopulation(original, { houses: 3, agents: 9, facilities, routines: false });
   validateSociety(result);
-  assert.deepEqual(populationInfo(result).facilities, facilities);
+  assert.deepEqual(populationInfo(result).facilities, { ...facilities, mall: false, restaurant: false });
   assert.equal(result.people.length, 9);
   const sites = [...cityLayout(result).places.values()];
   const parks = sites.filter(site => site.kind === "park"), schools = sites.filter(site => site.kind === "school");
@@ -46,7 +46,27 @@ test("a single school worker suffices and an empty park can stand alone", () => 
   assert.equal(one.teams.length, 2);
   assert.throws(() => resizeWorldPopulation(one, { agents: 0, houses: 0 }), /at least 1 agent/);
   const park = resizeWorldPopulation(blank, { facilities: { park: true } });
-  assert.deepEqual(populationInfo(park).facilities, { school: false, park: true });
+  assert.deepEqual(populationInfo(park).facilities, { school: false, park: true, mall: false, restaurant: false });
   assert.equal(park.people.length, 0);
   assert.equal(park.teams.length, 0);
+});
+
+test("a placed restaurant and mall each take a neighbor as staff, and their plugs bring guests", async () => {
+  const { applyWorldActivities } = await import("./world-activities.js");
+  const { applyDailyRoutines } = await import("./daily-routines.js");
+  const town = resizeWorldPopulation(blankProject("Quay town"), { houses: 4, agents: 12, facilities: { school: true, restaurant: true, mall: true }, routines: false });
+  validateSociety(town);
+  assert.deepEqual(populationInfo(town).facilities, { school: true, park: false, mall: true, restaurant: true });
+  const venues = town.teams.filter(team => ["restaurant", "mall"].includes(team.buildingUse));
+  assert.deepEqual(venues.map(team => team.buildingUse).sort(), ["mall", "restaurant"]);
+  for (const venue of venues) {
+    const staff = town.people.filter(person => person.teamIds.includes(venue.id));
+    // The first neighbor opens the place; later residents may join its staff.
+    assert.equal(staff[0]?.role, venue.buildingUse === "mall" ? "Shop assistant" : "Cook");
+  }
+  assert.throws(() => resizeWorldPopulation(blankProject("Empty quay"), { agents: 0, facilities: { restaurant: true, mall: true } }), /staff/);
+  applyDailyRoutines(town);
+  const lively = applyWorldActivities(town, { restaurantMeals: true });
+  const lunch = lively.people.flatMap(person => person.trips).filter(trip => trip.id === "lunch");
+  assert.ok(lunch.length >= 2 && lunch.every(trip => trip.to === venues.find(v => v.buildingUse === "restaurant").id));
 });
