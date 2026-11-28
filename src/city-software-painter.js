@@ -2,12 +2,13 @@ import { trafficPoint, trafficVisible } from "./traffic-render.js";
 import { neutralLight, lamplight } from "./city-lighting.js";
 import { atmosphereSoftware } from "./city-atmosphere-software.js";
 import { districtBackdrop } from "./city-district-backdrop.js";
+import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "./robot-body-render.js";
 
 export function citySoftwarePainter(canvas, mesh) {
   const ctx = canvas.getContext("2d"), weather = atmosphereSoftware(), districtBase = districtBackdrop();
   let previousTraffic = false;
   let image, depth, basePixels, baseDepth, previous, previousOverlay, previousRatio, painted;
-  let emission, baseEmission, lit, previousLight, tables, previousTitles, surfaces;
+  let emission, baseEmission, lit, previousLight, tables, previousTitles, previousFigures, previousBodies, previousTick, surfaces;
   function restore(rect) {
     for (let y = rect.top; y < rect.bottom; y++) {
       const start = y * canvas.width + rect.left, end = y * canvas.width + rect.right;
@@ -16,9 +17,9 @@ export function citySoftwarePainter(canvas, mesh) {
       emission.set(baseEmission.subarray(start, end), start);
     }
   }
-  function draw(cam, ratio, overlay, traffic, lighting = neutralLight, atmosphere, districts) {
+  function draw(cam, ratio, overlay, traffic, lighting = neutralLight, atmosphere, districts, selectedId, motion) {
     const w = canvas.width, h = canvas.height;
-    if (!w || !h) return;
+    if (!w || !h) return false;
     if (!image || image.width !== w || image.height !== h) {
       image = ctx.createImageData(w, h);
       depth = new Float32Array(w * h);
@@ -31,6 +32,9 @@ export function citySoftwarePainter(canvas, mesh) {
       lit = null;
       previous = null;
     }
+    const bodies = robotBodyFrame(cam, mesh, overlay, traffic, robotDetailBudget.software, selectedId, motion);
+    const baseHidden = !overlay?.replaceAll && mesh.figures?.size ? bodies.base?.hidden ?? overlay?.hidden : null;
+    const baseTick = bodies.base && !motion?.reducedMotion ? motion?.tick : undefined;
     function paintFace(face, alpha = 1, backdrop, item, behindEmission) {
       const pts = face.points.map((point) => {
         const p = item?.project ? item.project(point) : cam.project(item ? trafficPoint(point, item) : point);
@@ -74,25 +78,31 @@ export function citySoftwarePainter(canvas, mesh) {
           }
       }
     }
+    function paintBody(item, alpha = 1, backdrop, behindEmission) {
+      for (const face of item.mesh.faces) paintFace(face, alpha, backdrop, item, behindEmission);
+    }
     const titles = districts?.titles, boundary = districts?.highlight || null;
     const sameStreet = (titles === previousTitles || !titles?.length && !previousTitles?.length) &&
       previousRatio === ratio && previous && previous.scale === cam.scale &&
       previous.ox === cam.ox && previous.oy === cam.oy &&
       cam.right.every((v, i) => v === previous.right[i]) && cam.down.every((v, i) => v === previous.down[i]) &&
       previousOverlay?.id === overlay?.id && previousOverlay?.replaceAll === overlay?.replaceAll &&
-      (previousOverlay?.staticBackdrop || null) === (overlay?.staticBackdrop || null);
+      (previousOverlay?.staticBackdrop || null) === (overlay?.staticBackdrop || null) &&
+      sameFigures(previousFigures, baseHidden) && sameFigures(previousBodies, bodies.base?.ids);
     const preview = overlay?.streetScenery ? overlay.preview : null;
     const priorPreview = previousOverlay?.streetScenery ? previousOverlay.preview : null;
     const full = !sameStreet || (overlay && !overlay.streetScenery) || (previousOverlay && !previousOverlay.streetScenery);
     const sky = weather.prepare(atmosphere, cam, ratio, w, h, sameStreet);
     if (!full && !traffic?.length && !previousTraffic && !sky.changed && lighting === previousLight &&
-      preview === priorPreview && boundary === districtBase.current) return;
+      preview === priorPreview && boundary === districtBase.current && previousTick === baseTick) return bodies.idleVisible;
     if (!sameStreet) {
       image.data.fill(0);
       depth.fill(-Infinity);
       emission.fill(0);
-      if (!overlay?.replaceAll)
-        for (const face of mesh.faces) if (!overlay || overlay.streetScenery || face.owner !== overlay.id) paintFace(face);
+      if (!overlay?.replaceAll) {
+        for (const face of mesh.faces) if ((!overlay || overlay.streetScenery || face.owner !== overlay.id) &&
+          (!face.figure || !baseHidden?.has(face.figure))) paintFace(face);
+      }
       for (const face of overlay?.staticBackdrop?.faces || []) paintFace(face);
       for (const label of titles || []) for (const face of label.mesh.faces) paintFace(face,1,null,label);
       basePixels.set(image.data);
@@ -114,16 +124,22 @@ export function citySoftwarePainter(canvas, mesh) {
       for (const rect of changes) dirty=join(dirty,rect);
     }
     painted = null;
-    for (const item of traffic || []) {
-      if (!trafficVisible(item, cam)) continue;
-      const at = cam.project(item.at), r = cam.scale * item.mesh.radius * item.scale;
-      const rect = { left: Math.max(0, Math.floor((at.x - r) * ratio) - 1),
-        top: Math.max(0, Math.floor((at.y - r) * ratio) - 1),
-        right: Math.min(w, Math.ceil((at.x + r) * ratio) + 1),
-        bottom: Math.min(h, Math.ceil((at.y + r) * ratio) + 1) };
-      painted = join(painted, rect);
-      for (const face of item.mesh.faces) paintFace(face, 1, null, item);
+    function drawBodies(items, alpha) {
+      const backdrop = alpha < 1 ? image.data.slice() : null;
+      const behindEmission = backdrop && emission.slice();
+      for (const item of items) {
+        if (!trafficVisible(item, cam)) continue;
+        const at = cam.project(item.at), r = cam.scale * item.mesh.radius * item.scale;
+        const rect = { left: Math.max(0, Math.floor((at.x - r) * ratio) - 1),
+          top: Math.max(0, Math.floor((at.y - r) * ratio) - 1),
+          right: Math.min(w, Math.ceil((at.x + r) * ratio) + 1),
+          bottom: Math.min(h, Math.ceil((at.y + r) * ratio) + 1) };
+        painted = join(painted, rect);
+        paintBody(item, alpha, backdrop, behindEmission);
+      }
     }
+    if (bodies.base) drawBodies(bodies.base.parts, 1);
+    drawTrafficOpacity(bodies.traffic, drawBodies);
     if (preview) {
       const p = cam.project(preview.center), e = preview.extent;
       const reach = axis => (Math.abs(axis[0])*e[0] + Math.abs(axis[1])*e[1] + Math.abs(axis[2])*e[2]) * cam.scale;
@@ -139,11 +155,13 @@ export function citySoftwarePainter(canvas, mesh) {
       if (layer.alpha <= 0) continue;
       const backdrop = layer.alpha < 1 ? image.data.slice() : null;
       const behindEmission = backdrop && emission.slice();
-      const hidden = layer.hidden ?? overlay.hidden;
+      const detail = bodies.layers.get(layer);
+      const hidden = detail?.hidden ?? layer.hidden ?? overlay.hidden;
       for (let i = layer.faceStart ?? 0; i < (layer.faceEnd ?? layer.mesh.faces.length); i++) {
         const face = layer.mesh.faces[i];
         if (!face.figure || !hidden?.has(face.figure)) paintFace(face, layer.alpha, backdrop, undefined, behindEmission);
       }
+      for (const item of detail?.parts || []) paintBody(item, layer.alpha, backdrop, behindEmission);
     }
     painted = join(painted, sky.rect);
     const rect = full || lighting !== previousLight ? { left: 0, top: 0, right: w, bottom: h } : join(dirty, painted);
@@ -172,8 +190,12 @@ export function citySoftwarePainter(canvas, mesh) {
     previousLight = lighting;
     previous = cam;
     previousOverlay = overlay;
+    previousFigures = baseHidden;
+    previousBodies = bodies.base?.ids;
+    previousTick = baseTick;
     previousTitles = titles;
     previousRatio = ratio;
+    return bodies.idleVisible;
   }
   return {
     draw,
@@ -181,9 +203,16 @@ export function citySoftwarePainter(canvas, mesh) {
       mesh = next;
       previous = null;
     },
-    dispose() { weather.dispose(); districtBase.reset(); surfaces = previousTitles = null;
+    dispose() { weather.dispose(); districtBase.reset(); surfaces = previousTitles = previousFigures = previousBodies = null;
       image = depth = basePixels = baseDepth = emission = baseEmission = lit = previous = previousOverlay = null; },
   };
+}
+
+function sameFigures(a, b) {
+  if (a === b) return true;
+  if ((a?.size || 0) !== (b?.size || 0)) return false;
+  for (const id of a || []) if (!b?.has(id)) return false;
+  return true;
 }
 
 function toneTables({ gain, glow }) {

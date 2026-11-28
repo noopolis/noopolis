@@ -1,10 +1,18 @@
+import { robotMotionPoint, robotMotionShader } from "./robot-body-motion.js";
+
+export const trafficInstanceFloats = 13;
+const instanceBytes = trafficInstanceFloats * Float32Array.BYTES_PER_ELEMENT;
+
 // The identity transforms are also used for the street and building assets.
 export const trafficAttributes = `
 attribute vec4 itemAtScale;
 attribute vec3 itemTurnStep;
 attribute vec3 itemInk;
+attribute vec3 itemDeformation;
 uniform bool trafficPass;
+${robotMotionShader}
 vec3 worldPoint(vec3 p) {
+  p=robotMotionPoint(p,itemDeformation);
   float legs=clamp((.44-p.y)/.36,0.,1.);
   float arms=step(.235,abs(p.z))*step(.44,p.y)*clamp((.85-p.y)/.34,0.,1.);
   float swing=(legs-arms)*sign(p.z)*itemTurnStep.z;
@@ -14,7 +22,7 @@ vec3 worldPoint(vec3 p) {
 }`;
 
 export function trafficPoint(point, instance) {
-  let [x, y, z] = point;
+  let [x, y, z] = instance.deformation ? robotMotionPoint(point, instance.deformation) : point;
   const { at, scale, turn: [c, s], step } = instance;
   if (step) {
     const legs = Math.min(1, Math.max(0, (.44 - y) / .36));
@@ -37,8 +45,8 @@ export function trafficGpu(gl, program, bindGeometry) {
   const glInstances = gl.getExtension("ANGLE_instanced_arrays");
   const buffers = new Map(), groups = new Map(), active = [];
   const at = gl.getAttribLocation(program, "itemAtScale"), turn = gl.getAttribLocation(program, "itemTurnStep"),
-    ink = gl.getAttribLocation(program, "itemInk");
-  const attributes = [at, turn, ink];
+    ink = gl.getAttribLocation(program, "itemInk"), deform = gl.getAttribLocation(program, "itemDeformation");
+  const attributes = [at, turn, ink, deform], still = [0, 0, 0];
   const pass = gl.getUniformLocation(program, "trafficPass");
   let stream, slots = new Float32Array(0);
   function reset() {
@@ -49,6 +57,7 @@ export function trafficGpu(gl, program, bindGeometry) {
     gl.vertexAttrib4f(at, 0, 0, 0, 1);
     gl.vertexAttrib3f(turn, 1, 0, 0);
     gl.vertexAttrib3f(ink, 1, 1, 1);
+    gl.vertexAttrib3f(deform, 0, 0, 0);
   }
   reset();
   function geometry(mesh) {
@@ -75,17 +84,18 @@ export function trafficGpu(gl, program, bindGeometry) {
     if (glInstances) {
       stream ??= gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, stream);
-      if (slots.length < count * 10) {
-        slots = new Float32Array(10 * 2 ** Math.ceil(Math.log2(count)));
+      if (slots.length < count * trafficInstanceFloats) {
+        slots = new Float32Array(trafficInstanceFloats * 2 ** Math.ceil(Math.log2(count)));
         gl.bufferData(gl.ARRAY_BUFFER, slots.byteLength, gl.STREAM_DRAW);
       }
       let i = 0;
       for (const group of active) for (const item of group) {
         slots.set(item.at, i); slots[i + 3] = item.scale;
         slots.set(item.turn, i + 4); slots[i + 6] = item.step;
-        slots.set(item.ink, i + 7); i += 10;
+        slots.set(item.ink, i + 7);
+        slots.set(item.deformation || still, i + 10); i += trafficInstanceFloats;
       }
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, slots.subarray(0, count * 10));
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, slots.subarray(0, count * trafficInstanceFloats));
       for (const a of attributes) { gl.enableVertexAttribArray(a); glInstances.vertexAttribDivisorANGLE(a, 1); }
     }
     let offset = 0;
@@ -94,15 +104,17 @@ export function trafficGpu(gl, program, bindGeometry) {
       geometry(shape);
       if (glInstances) {
         gl.bindBuffer(gl.ARRAY_BUFFER, stream);
-        gl.vertexAttribPointer(at, 4, gl.FLOAT, false, 40, offset);
-        gl.vertexAttribPointer(turn, 3, gl.FLOAT, false, 40, offset + 16);
-        gl.vertexAttribPointer(ink, 3, gl.FLOAT, false, 40, offset + 28);
+        gl.vertexAttribPointer(at, 4, gl.FLOAT, false, instanceBytes, offset);
+        gl.vertexAttribPointer(turn, 3, gl.FLOAT, false, instanceBytes, offset + 16);
+        gl.vertexAttribPointer(ink, 3, gl.FLOAT, false, instanceBytes, offset + 28);
+        gl.vertexAttribPointer(deform, 3, gl.FLOAT, false, instanceBytes, offset + 40);
         glInstances.drawArraysInstancedANGLE(gl.TRIANGLES, 0, vertices, group.length);
-        offset += group.length * 40;
+        offset += group.length * instanceBytes;
       } else for (const item of group) {
         gl.vertexAttrib4f(at, ...item.at, item.scale);
         gl.vertexAttrib3f(turn, ...item.turn, item.step);
         gl.vertexAttrib3fv(ink, item.ink);
+        gl.vertexAttrib3fv(deform, item.deformation || still);
         gl.drawArrays(gl.TRIANGLES, 0, vertices);
       }
       group.length = 0;
@@ -111,8 +123,11 @@ export function trafficGpu(gl, program, bindGeometry) {
     reset();
     gl.uniform1i(pass, 0);
   }
-  return { draw, dispose() {
+  return { draw, instanced: Boolean(glInstances), dispose() {
     for (const buffer of buffers.values()) gl.deleteBuffer(buffer);
     if (stream) gl.deleteBuffer(stream);
+    buffers.clear();
+    groups.clear();
+    slots = new Float32Array(0);
   } };
 }

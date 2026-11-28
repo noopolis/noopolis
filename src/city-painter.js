@@ -5,6 +5,7 @@ import { citySoftwarePainter } from "./city-software-painter.js";
 import { neutralLight, lamplight } from "./city-lighting.js";
 import { atmosphereOrder, solidAlpha } from "./city-atmosphere-order.js";
 import { atmosphereGpu } from "./city-atmosphere-gpu.js";
+import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "./robot-body-render.js";
 
 const vertexSource = `attribute vec3 point;
 attribute vec3 color;
@@ -152,36 +153,47 @@ export function cityPainter(canvas, mesh) {
   gl.uniform1f(uniforms.opacity, 1);
   gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.clearColor(0, 0, 0, 0);
-  function drawSection({ mesh: part, alpha, first = 0, end = part.vertices.length / 6 }, index, hidden) {
-    if (alpha <= 0 || end <= first) return;
-    const spans = hidden?.size && part.figures?.size ? visibleSpans(part.figures, hidden, first, end) : [[first, end]];
-    const drawSpans = () => {
-      for (const [from, to] of spans) gl.drawArrays(gl.TRIANGLES, from, to - from);
-    };
-    if (part === mesh) bind(array);
-    else {
-      const slot = (sections[index] ||= { buffer: gl.createBuffer() });
-      bind(slot.buffer);
-      if (slot.mesh !== part) {
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(part.vertices), gl.STATIC_DRAW);
-        slot.mesh = part;
-      }
-    }
+  function withOpacity(alpha, draw) {
     if (alpha === 1) {
-      drawSpans();
+      draw();
       return;
     }
     // Blend the nearest cover surface once, even where its trim overlaps a wall.
     gl.colorMask(false, false, false, false);
-    drawSpans();
+    draw();
     gl.colorMask(true, true, true, true);
     gl.depthFunc(gl.EQUAL);
     gl.enable(gl.BLEND);
     gl.uniform1f(uniforms.opacity, alpha);
-    drawSpans();
+    draw();
     gl.uniform1f(uniforms.opacity, 1);
     gl.disable(gl.BLEND);
     gl.depthFunc(gl.LEQUAL);
+  }
+  function drawSpans(part, hidden, first, end) {
+    if (end <= first) return;
+    if (hidden?.size && part.figures?.size) {
+      for (const [from, to] of visibleSpans(part.figures, hidden, first, end))
+        gl.drawArrays(gl.TRIANGLES, from, to - from);
+    } else gl.drawArrays(gl.TRIANGLES, first, end - first);
+  }
+  function drawSection(camera, { mesh: part, alpha, first = 0, end = part.vertices.length / 6 }, index, hidden, detail) {
+    if (alpha <= 0 || end <= first) return;
+    let buffer = array;
+    if (part !== mesh) {
+      const slot = (sections[index] ||= { buffer: gl.createBuffer() });
+      buffer = slot.buffer;
+      if (slot.mesh !== part) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(part.vertices), gl.STATIC_DRAW);
+        slot.mesh = part;
+      }
+    }
+    withOpacity(alpha, () => {
+      bind(buffer);
+      drawSpans(part, detail?.hidden ?? hidden, first, end);
+      if (detail) vehicles.draw(camera, detail.parts);
+    });
   }
   function districtMesh(part) {
     let buffer = districtBuffers.get(part);
@@ -207,8 +219,10 @@ export function cityPainter(canvas, mesh) {
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.vertices), gl.STATIC_DRAW);
       extents.delete(next);
     },
-    draw(c, ratio, overlay, traffic, lighting = neutralLight, atmosphere, districts) {
+    draw(c, ratio, overlay, traffic, lighting = neutralLight, atmosphere, districts, selectedId, motion) {
       const scene = order.prepare(atmosphere, c);
+      const bodies = robotBodyFrame(c, mesh, overlay, traffic,
+        vehicles.instanced ? robotDetailBudget.instanced : robotDetailBudget.plain, selectedId, motion);
       let far = extent(mesh);
       for (const layer of overlay?.layers || []) far = Math.max(far, extent(layer.mesh));
       for (const slot of scene.slots) far = Math.max(far, slot.extent);
@@ -223,11 +237,13 @@ export function cityPainter(canvas, mesh) {
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       bind(array);
       const count = mesh.vertices.length / 6;
-      if (!overlay) gl.drawArrays(gl.TRIANGLES, 0, count);
+      const baseHidden = bodies.base?.hidden ?? overlay?.hidden;
+      if (!overlay) drawSpans(mesh, baseHidden, 0, count);
       else if (!overlay.replaceAll) {
-        gl.drawArrays(gl.TRIANGLES, 0, overlay.first);
-        gl.drawArrays(gl.TRIANGLES, overlay.end, count - overlay.end);
+        drawSpans(mesh, baseHidden, 0, overlay.first);
+        drawSpans(mesh, baseHidden, overlay.end, count);
       }
+      if (bodies.base) vehicles.draw(c, bodies.base.parts);
       if (districts?.highlight) {
         const { wash,line,alpha }=districts.highlight;
         gl.enable(gl.BLEND);
@@ -246,9 +262,10 @@ export function cityPainter(canvas, mesh) {
         }
         setAxes(c,c,c.ox,c.oy,0,inverseFar);
       }
-      if (traffic?.length) vehicles.draw(c, traffic);
-      overlay?.layers.forEach((part, i) => drawSection(part, i, part.hidden ?? overlay.hidden));
+      drawTrafficOpacity(bodies.traffic, (items, alpha) => withOpacity(alpha, () => vehicles.draw(c, items)));
+      overlay?.layers.forEach((part, i) => drawSection(c, part, i, part.hidden ?? overlay.hidden, bodies.layers.get(part)));
       if (weatherGpu.draw(scene, lighting.gain)) bind(array);
+      return bodies.idleVisible;
     },
     dispose() {
       weatherGpu.dispose(); order.clear();
