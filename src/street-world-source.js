@@ -64,15 +64,16 @@ export function shareMirroredWalks(world) {
   return next;
 }
 
-// Too large a city first uses the compact layouts below, then shares mirrored walks.
+// Too large a city first tries the readable compact layouts, then shares mirrored
+// walks and tries them again, and only then writes one flow value per entry.
 export function streetWorldSource(world) {
-  const source = compactSource(world);
-  if (fitsBrowser(source)) return source;
+  const readable = blockSource(world);
+  if (readable) return readable;
   const shared = shareMirroredWalks(world);
-  return shared === world ? source : compactSource(shared);
+  return (shared !== world && blockSource(shared)) || flowSource(shared);
 }
 
-function compactSource(world) {
+function blockSource(world) {
   const readable = stringify(world, { lineWidth: 0 });
   if (!world.navigation || fitsBrowser(readable)) return readable;
   const document = new Document(world, { lineWidth: 0 });
@@ -105,13 +106,16 @@ function compactSource(world) {
     const compactRoutes = document.toString(options) + "routes:\n" + rows.join("\n") + "\n" + navigation;
     if (fitsBrowser(compactRoutes)) return compactRoutes;
   }
-  // Dense worlds can also require flow values on their services and rules.
+}
+
+// Dense worlds can also require flow values on their services and rules.
+function flowSource(world) {
   const sections = [];
   for (const [key, value] of Object.entries(world)) {
     if (value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length) {
       sections.push(key + ":");
       for (const [id, entry] of Object.entries(value)) sections.push("  " + JSON.stringify(id) + ": " + JSON.stringify(entry));
-    } else sections.push(key + ": " + JSON.stringify(value));
+    } else sections.push(stringify({ [key]: value }, options).trimEnd());
   }
   const namedRows = sections.join("\n") + "\n";
   return fitsBrowser(namedRows) ? namedRows : JSON.stringify(world) + "\n";

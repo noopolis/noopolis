@@ -7,6 +7,7 @@ import { projectFiles } from "./spawnfile.js";
 import { canalMetropolis } from "./canal-ward.js";
 import { steppedBridge } from "./street-footbridge.js";
 import { verifyClearance } from "../scripts/verify-clearance.mjs";
+import { streetWorldSource } from "./street-world-source.js";
 
 const { createSession } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
 
@@ -16,9 +17,10 @@ function singleFileBridges(input) {
   const { navigation } = parse(input.world), single = new Set(navigation.single_file || []);
   for (const [a, b, section] of navigation.links)
     if (section?.includes("walk/bridge/") && steppedBridge(navigation.nodes[a], navigation.nodes[b])) single.add(section);
-  // The world is close to the engine's source size limit, so keep the list on one line.
-  const text = input.world, at = text.indexOf("\n  single_file:\n"), rest = text.slice(at + 1);
-  return { ...input, world: text.slice(0, at + 1) + "  single_file: [" + [...single].sort().join(", ") + "]" + rest.slice(rest.search(/\n  [a-z_]+:/)) };
+  // The world is close to the engine's source size limit; write it the way the editor does.
+  const world = parse(input.world);
+  world.navigation.single_file = [...single].sort();
+  return { ...input, world: streetWorldSource(world) };
 }
 
 test("evening crowds at single-file canal bridges clear by themselves within an hour", () => {
