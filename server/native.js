@@ -1,4 +1,4 @@
-import { parse, stringify } from "yaml";
+import { isScalar, parse, parseDocument } from "yaml";
 import { isDeepStrictEqual } from "node:util";
 import { connection, availableConnections } from "../src/access.js";
 import { daylightState, forecastState } from "../src/city-environment.js";
@@ -6,8 +6,26 @@ import { normalizeForecast } from "../src/weather-package.js";
 import { readPublicTransport } from "../src/public-transport.js";
 import { liveSessionFiles } from "../src/live-design.js";
 import { simulationSource } from "../src/project-config.js";
+import { streetWorldSource } from "../src/street-world-source.js";
 
 const importedWorlds = new WeakMap();
+
+// Moving a preview up one directory changes its cast reference. Keep the
+// compact navigation, formatting and comments in the rest of the document.
+function promotePreview(source) {
+  const document = parseDocument(source);
+  if (document.errors.length) throw document.errors[0];
+  const world = document.toJS();
+  if (world?.simfile_version !== "0.1" || typeof world.spawnfile !== "string" || !world.spawnfile.startsWith("../"))
+    throw Error("Invalid preview world link.");
+  const link = document.get("spawnfile", true);
+  if (isScalar(link) && !link.anchor && link.range) {
+    const [start, end] = link.range, token = source.slice(start, end);
+    const relative = token.replace(/^(['"]?)\.\.\//, "$1./");
+    if (relative !== token) return source.slice(0, start) + relative + source.slice(end);
+  }
+  return streetWorldSource({ ...world, spawnfile: "./" + world.spawnfile.slice(3) });
+}
 
 // Browser designs may hold symbolic credential references but never materialized credentials.
 function portable(record, key = "") {
@@ -109,10 +127,7 @@ export async function nativeWorldFiles(s, read, unmapped) {
     importedWorlds.set(s, imported);
     if (config.world === "preview/Simfile") {
       imported.preview = await read(config.world);
-      const preview = parse(imported.preview);
-      if (preview?.simfile_version !== "0.1" || !preview.spawnfile?.startsWith("../")) throw Error("Invalid preview world link.");
-      preview.spawnfile = "./" + preview.spawnfile.slice(3);
-      s.worldFiles = { ...s.worldFiles, Simfile: stringify(preview) };
+      s.worldFiles = { ...s.worldFiles, Simfile: promotePreview(imported.preview) };
     }
     if (config.environment && s.worldFiles?.Simfile) {
       const world = parse(s.worldFiles.Simfile), { weather, daylight } = config.environment;
