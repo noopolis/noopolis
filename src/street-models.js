@@ -1,3 +1,4 @@
+import { districtFootprints, placeDistrictFootprints } from "./street-district-footprints.js";
 import { composeStreetNetwork, streetNetwork } from "./street-network.js";
 import { sceneArchitecture } from "./architecture-kits.js";
 import { streetMesh } from "./city-blocks.js";
@@ -7,7 +8,7 @@ import { metropolisMesh } from "./metropolis-streets.js";
 import { furnishTransit } from "./street-transit-world.js";
 import { authoredPublicServices } from "./public-transport.js";
 
-export function metropolisScene(project, furniture = true) {
+export function metropolisScene(project, furniture = true, includeDistricts = furniture) {
   const architecture = sceneArchitecture(project);
   const layout = metropolisLayout(project, architecture);
   layout.publicTransport = project.liveSession?.publicTransport;
@@ -15,10 +16,11 @@ export function metropolisScene(project, furniture = true) {
   const mesh = metropolisMesh(layout, architecture === "roman");
   const height = [...mesh.owners.values()].reduce((h, owner) => Math.max(h, owner.max[1]), 2.8);
   const city = { ...layout, mesh, height, residentScale: 1 };
+  if (includeDistricts) city.districtFootprints = districtFootprints(city, layout.blocks);
   return furniture ? furnishTransit(city,project) : city;
 }
 
-export function neighborhoodScene(project, furniture = true) {
+export function neighborhoodScene(project, furniture = true, includeDistricts = furniture) {
   const layout = cityLayout(project);
   layout.publicTransport = project.liveSession?.publicTransport;
   layout.authoredServices = authoredPublicServices(project);
@@ -34,6 +36,7 @@ export function neighborhoodScene(project, furniture = true) {
     }
   }
   const city = { ...layout, blocks: [], height: 5.1, residentScale: .7, mesh, buildings, places, memberships };
+  if (includeDistricts) city.districtFootprints = districtFootprints(city, layout.blocks);
   return furniture ? furnishTransit(city,project) : city;
 }
 
@@ -49,6 +52,7 @@ export function placeCity(world, city, marker, elevation) {
   const [l, r, n, f] = city.bounds;
   const dx = marker.x - (l + r) / 2, dz = marker.z - (n + f) / 2;
   const move = ([x, y, z]) => [x + dx, y + elevation, z + dz];
+  placeDistrictFootprints(world, city, marker, move);
   composeStreetNetwork(world.streetPaths ||= streetNetwork(), city.streetPaths, marker.id, move, marker.name);
   const offset = world.mesh.vertices.length / 6, faceOffset = world.mesh.faces.length;
   appendMesh(world.mesh, city.mesh, move, marker.pickId);
