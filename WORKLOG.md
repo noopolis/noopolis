@@ -18,6 +18,29 @@ controls block the pointer, so roads under them cannot be picked. Open
 follow-up: frame the camera inside the area the toolbox leaves free, so
 nothing starts hidden behind it.
 
+Direction (2026-11-28, owner): every place needs a reason to exist, and the
+example catalog must be well organized. Proposed, awaiting sign-off: places
+declare the needs they serve (work, school, shopping, eating, leisure) and
+their opening hours, and routines come from those needs, including weekends.
+New places: a mall for afternoon and weekend strolls, restaurants for meals
+with friends or family. Catalog: a city society (families, offices, schools,
+parks, mall, restaurants), a standalone company building running 24/7 shifts,
+a standalone household with family dynamics, and a mind: Spawnfile's Jungian
+example (spawnfile/examples/jungian-daimon-org, archetype agents in an inner
+council, the representative as persona) drawn as a robot head whose
+compartments hold the inner robots. Each is an agent team with a skin, the
+same mechanism as a house or a building. Recommended fixes approved: buses
+skip an unreachable stop until it reopens.
+
+Transit depots are one simulation mechanism with skins (2026-11-28, owner
+direction). The engine gains service hours and per-vehicle parking stalls;
+outside its hours a service returns to its depot and parks off the street.
+The depot is a real place riders walk through. Each skin draws it its own way:
+a bus or tram terminal with bays and a turnaround loop in the metropolis, a
+relay station with post coaches (and river barges for rail) in the Roman
+Empire. Order: engine walker self-repair first (in progress), then service
+hours and stalls in Simfile, then the depot in noopolis.
+
 Open (2026-11-28): closing some roads strands a bus. Probing all 260 Canal
 Metropolis sections, 10 closures leave a bus waiting forever. Cause: its next
 stop sits on a one-way side of an edge block whose only way in is the closed
