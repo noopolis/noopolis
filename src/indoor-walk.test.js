@@ -104,3 +104,25 @@ test("visits between apartments stay inside, and a newsroom's departments connec
   for (const { door } of floor.passages)
     assert.ok(meeting.poses.some(p => distance(p.at, door) < .025), "visit passes through the center of the room's opening");
 });
+
+test("a student entering a classroom from the street keeps clear of every other desk on the way", () => {
+  const project = canalMetropolis(), city = metropolisScene(project);
+  const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
+  const clearOf = (p, a, b) => {
+    const dx = b[0] - a[0], dz = b[2] - a[2], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(p[0] - a[0] - t * dx, p[2] - a[2] - t * dz);
+  };
+  const students = project.people.filter(p => p.teamIds?.includes("lockside-school"));
+  const seats = students.map(p => ({ id: p.id, spot: locate("lockside-school", p.id) })).filter(s => s.spot.seated);
+  assert.ok(seats.length >= 8, "the school seats its students");
+  const tight = [];
+  for (const { id, spot } of seats) {
+    const body = .65 * spot.interiorScale;
+    for (const [from, to] of [[undefined, spot], [spot, undefined]])
+      for (const { a, b } of spot.indoor(from, to).legs)
+        for (const other of seats) if (other.id !== id && Math.abs(other.spot.at[1] - a.at[1]) < .5 &&
+          clearOf(other.spot.at, a.at, b.at) < body - 1e-6)
+          tight.push(id + " passes " + other.id);
+  }
+  assert.deepEqual(tight, [], "a seated classmate would hold everyone behind them at the door for hours");
+});
