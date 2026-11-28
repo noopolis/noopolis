@@ -15,18 +15,20 @@ function mixPose(a, b, amount) {
 }
 
 // Simfile records a walker's corners at the times they were reached.
-function footPose(part, time) {
+function footSample(part, time) {
   const { trail, trailTimes: times } = part;
-  if (!trail?.length || times?.length !== trail.length) return part.at;
-  if (time <= times[0]) return trail[0];
+  if (!trail?.length || times?.length !== trail.length) return { at: part.at };
+  if (time < times[0]) return { at: trail[0], footMoving: false };
   let hi = times.length - 1, lo = 0;
-  if (time >= times[hi]) return trail[hi];
+  if (time >= times[hi]) return { at: trail[hi], footMoving: false };
   while (hi - lo > 1) {
     const mid = (lo + hi) >>> 1;
     if (times[mid] <= time) lo = mid;
     else hi = mid;
   }
-  return mixPose(trail[lo], trail[hi], (time - times[lo]) / (times[hi] - times[lo]));
+  const a = trail[lo], b = trail[hi];
+  return { at: mixPose(a, b, (time - times[lo]) / (times[hi] - times[lo])),
+    footMoving: a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2] };
 }
 
 function walkerAt(picture, next, amount) {
@@ -34,7 +36,7 @@ function walkerAt(picture, next, amount) {
   const first = interval.trailTimes?.[0] ?? 0;
   if (next.exitBody && picture.stage === "riding" && next.stage === "egress" && interval.at && interval.trail?.length && amount >= first) {
     return { ...picture, stage: "egress", stageProgress: next.stageProgress * (amount - first) / (1 - first || 1),
-      at: footPose(interval, amount), awaitingEntry: undefined, vehicleId: undefined, navigation: interval.navigation };
+      ...footSample(interval, amount), awaitingEntry: undefined, vehicleId: undefined, navigation: interval.navigation };
   }
   if (interval.awaitingEntry || (picture.awaitingEntry && amount < first))
     return { ...picture, at: undefined, awaitingEntry: true, navigation: "crowded" };
@@ -44,12 +46,12 @@ function walkerAt(picture, next, amount) {
     const t = section.to > section.from ? (amount - section.from) / (section.to - section.from) : 1;
     if (section.awaitingEntry || t < (section.trailTimes?.[0] ?? 0))
       return { ...picture, at: undefined, awaitingEntry: true, footStage: section.stage, navigation: "crowded" };
-    return { ...picture, at: footPose(section, t), awaitingEntry: section.awaitingEntry, footStage: section.stage, navigation: interval.navigation,
+    return { ...picture, ...footSample(section, t), awaitingEntry: section.awaitingEntry, footStage: section.stage, navigation: interval.navigation,
       ...(Number.isFinite(section.startProgress) && { footProgress: mix(section.startProgress, section.endProgress, t) }) };
   }
   if (!interval.at || picture.stage === "riding")
     return picture.at ? { ...picture, at: undefined, footStage: undefined, navigation: undefined } : picture;
-  return { ...picture, at: footPose(interval, amount), awaitingEntry: interval.awaitingEntry, navigation: interval.navigation };
+  return { ...picture, ...footSample(interval, amount), awaitingEntry: interval.awaitingEntry, navigation: interval.navigation };
 }
 function journey(old, next, tick) {
   if (!old) return null;

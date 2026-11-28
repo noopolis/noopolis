@@ -227,7 +227,7 @@ export function trafficInstances(poses, architecture = "modern") {
     const style = pose.architecture || architecture;
     let body;
     if (mode === "walk") body = { id: pose.id, hardware, posture: pose.posture === "sleeping" ? "sleeping" : "standing",
-      idle: (!pose.moving && !pose.stride) || pose.stage === "waiting" };
+      idle: (!pose.moving && !pose.stride) || pose.stage === "waiting" || pose.footFlow === "waiting" };
     else if (saddles[mode] && !pose.parked) {
       const [x, surface] = saddles[mode];
       const at = [pose.at[0] + x * scale * turn[0], pose.at[1] + (surface - robotSeatHeight) * scale, pose.at[2] + x * scale * turn[1]];
@@ -241,7 +241,7 @@ export function trafficInstances(poses, architecture = "modern") {
         layoverUntil: pose.layoverUntil, stopName: pose.stopName, nextStopName: pose.nextStopName }),
       ...(pose.driver && { driver: pose.driver, vehicleId: pose.vehicleId, parked: pose.parked,
         parkingPlace: pose.parkingPlace, waiting: pose.waiting, from: pose.from, to: pose.to }),
-      step: mode === "walk" && Number.isFinite(pose.stride) ? Math.sin(pose.stride * 7 / scale) : 0,
+      step: mode === "walk" && !body.idle && Number.isFinite(pose.stride) ? Math.sin(pose.stride * 7 / scale) : 0,
       ink: materialRgb(mode === "drive" ? carColors[hardware.finish] : robotEnamel(hardware)),
       mesh: body?.posture === "sleeping" ? simpleSleepingRobot(hardware) : template(mode, hardware, style, pose.parked) });
   }

@@ -19,6 +19,7 @@ test("the street picture follows the time of each observed corner and waits at t
   for (const [t, expected] of [[0, [0, .1, 0]], [.25, [3, .1, 0]], [.5, [3, .1, 1]], [.9, curb.slice(0, 3)]]) {
     const agent = normalizeLiveFrame(between(t)).agents[0];
     assert.deepEqual(streetPose(agent, locate, router).at, expected);
+    assert.equal(agent.footMoving, t < .75);
   }
   assert.deepEqual(streetPose(normalizeLiveFrame(after).agents[0], locate, router).at, curb.slice(0, 3));
   const queued = frame(4, { ...trip, progress: .6, at: curb, navigation: "blocked" });
