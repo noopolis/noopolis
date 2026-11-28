@@ -2,6 +2,45 @@
 
 ## Status
 
+Simfile reserves space for each pedestrian through streets, parks, station
+forecourts, rooms, doorways and stairs. Spawnfile supplies the scripted
+residents. Noopolis draws their steps and elevations from the observations.
+Green arrows follow moving feet and amber rings mark people who are waiting.
+The city exposes these marks under Show walkways. A standalone building
+exposes them under Show pedestrian flow. Both use the same two instanced
+meshes, respect the visible floor and stop moving feet when a walker stops.
+
+Walkers share the sidewalk and stair approach in either direction. An
+upstairs-bound worker in the print workshop waits inside a doorway so the
+others can leave the flight. Sidewalk routes cross the canals on the actual
+graded bridge treads. Outbound and returning passengers share standing
+space on the same forecourt and keep their places while others board.
+The ordinary station finder shows all 19 riders at Lockside at 08:50.
+They board at 09:50 in one simulation tick. Across the first 60 ticks,
+pedestrians made 31 complete crossings on three bridges. The bridge
+recording follows Dimple-175 from the Quartz household to Reedbank Works.
+A passenger leaving a car can also wait on board for a
+walker to clear the sidewalk. The downloaded verifier checks the whole
+movement between observations, including the instant of a vehicle transfer.
+
+Canal Metropolis completed 407 departures and 407 arrivals over 288 ticks.
+All 200 residents reached a destination and ended the day stationary. The
+completed trips included 150 walks, 72 bicycle trips, 19 car trips, 90 bus
+trips and 76 train trips. The 553-file city ZIP passed its five structural
+checks and reproduced its full-day digest on a second run after extraction.
+Opening a project directly now preserves comments and compact path data.
+The print workshop and school carpool matched the native engine across all
+76 ticks in the browser and in their downloadable projects.
+
+The editor and the exported city use Simfile 2464959 and Spawnfile 4f4982b.
+All 391 Noopolis tests and 1,803 Simfile tests passed with these versions.
+An independent check of 187,600 pedestrian positions found no overlaps.
+Headless Chrome on an M5 Pro at 1280 by 800 measured a 60 Hz frame rate
+with rain and the walkway overlay, 58.5 moving frames per second and a
+16.8 ms 95th-percentile frame interval during playback. Panning and zooming
+also reached 60 Hz. Pausing left the canvas idle. Local recordings and the
+verified download are in `.local/platform-crowd`.
+
 The approved robot bodies are in the World view. The same seeded hardware
 appears on sidewalks, bicycles, horses, carts and furnished floors. Names above
 the residents remain selectable. The body and renderer owners implemented
