@@ -42,13 +42,13 @@ export function SkinWorldPreview({ skin, architecture, onClose }) {
     };
   }, [skin, architecture]);
   function escape(event) {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || event.target.closest("dialog") !== event.currentTarget) return;
     event.preventDefault();
     event.stopPropagation();
     dialog.current.close();
   }
   return createPortal(<dialog ref={dialog} className="skin-world-viewer" aria-label={skin.name}
-    onKeyDownCapture={escape} onClose={onClose}>
+    onKeyDownCapture={escape} onClose={event => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="editor-deck" ref={deck}>
       <section className="map-panel" data-pane="world" aria-label="World view" />
     </div>

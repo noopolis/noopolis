@@ -77,6 +77,7 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
     paint();
   };
   return {
+    agentPose: live.agentPose,
     onPaint: listener => { notify = listener; },
     vehicleAt: (x, y) => !roads.editing && camera && canInspect && !districts.hit(x, y)
       ? streetVehicleAt(city.mesh, camera, x, y, overlay, traffic) : null,

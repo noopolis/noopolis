@@ -83,6 +83,7 @@ export function streetLive(canvas, city, project, resolve) {
       const gap = poses.find(p => p.unrouted);
       missing = gap ? "No mapped " + gap.mode + " route from " + gap.from + " to " + gap.to : "";
     },
+    agentPose: id => byId.get(id),
     get warning() { return missing; },
     get lighting() { return layer.lighting; },
     atmosphere(camera) {

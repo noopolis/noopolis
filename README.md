@@ -31,7 +31,11 @@ Streetlights turn on at dusk. Clouds travel above the buildings, and rain
 lands on the roofs and pavement as you orbit or open a floor. Buildings carry
 their names in raised rooftop letters. Park names float above the trees as
 3D letters. Click the lettering to focus on its building or park.
-Street plan and the place picker also show the full names.
+**Find a place** opens an overhead street map. Type a name or filter by
+neighborhood, building, park, agent or transit. Click a pin or press Enter
+on a search result to visit it. The bus and train stations in Canal
+Metropolis are both in Lockside. During playback, agent pins use the same
+positions as the World view. Escape returns to your previous view.
 
 Neighborhood names float above their own blocks. They face the camera as
 you orbit. Hover a name or reach it with Tab to outline that neighborhood.

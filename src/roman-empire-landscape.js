@@ -86,10 +86,12 @@ export function romanTerrain(mesh, bounds, provinces) {
   };
   mesh.box((left + right) / 2, -2.7, (north + south) / 2, right - left, 2.7, south - north, "#446970");
   const stripes = Math.ceil((south - north) / 5);
+  const water = [[left, north], [shore(north), north]];
   let region = 0;
   for (let i = 0; i < stripes; i++) {
     const z0 = north + (south - north) * i / stripes, z1 = north + (south - north) * (i + 1) / stripes;
     const x0 = shore(z0), x1 = shore(z1);
+    water.push([x1,z1]);
     while (region < provinces.length - 1 && z0 >= provinces[region].to) region++;
     const bay = [[left, z0], [x0 - 1.8, z0], [x1 - 1.8, z1], [left, z1]];
     polygon(mesh, bay, .02, ["#527d81", "#557f81", "#547c80"][i % 3]);
@@ -136,6 +138,8 @@ export function romanTerrain(mesh, bounds, provinces) {
       road(mesh, river, .75, ground + .013, "#8da39a");
     }
   }
+  water.push([left,south]);
+  return water;
 }
 
 export function romanRoads(mesh, provinces) {

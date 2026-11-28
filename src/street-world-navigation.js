@@ -1,6 +1,6 @@
 import { cityLabels } from "./city-labels.js";
 import { placeLabel } from "./scene-labels.js";
-import { drawIcons, esc, icon } from "./visuals.js";
+import { drawIcons, icon } from "./visuals.js";
 import { roomIn } from "./street-rooms.js";
 
 function districtBounds(city, id) {
@@ -28,33 +28,17 @@ export function streetNavigation(city, project) {
     const room = id !== site?.id && roomIn(site?.building, id, key);
     return { site, district: district?.id !== project.id ? district : null, room };
   }
-  let options = "";
-  const option = (id, name) => '<option value="' + esc(id) + '">' + esc(name) + '</option>';
-  const group = (name, rows) => rows ? '<optgroup label="' + esc(name) + '">' + rows + '</optgroup>' : "";
-  if (city.regions) {
-    options += group("Regions and cities", [...city.regions.values()]
-      .filter(d => !city.places.has(d.id)).map(d => option(d.id, d.name)).join(""));
-  }
-  for (const d of districts.values()) {
-    const district = d.id === project.id || city.regions?.has(d.id) ? "" : option(d.id, d.name + " district");
-    const sites = [...city.places.values()].filter(site => site.building.district === d.id);
-    options += group(d.name, district + sites.map(site => option(site.id, site.name)).join(""));
-  }
-  if (city.regions) options += group("Residents", project.people.map(p => option(p.id, p.name)).join(""));
-  const stations = [...(city.transit?.stations.values() || [])].filter(spot => spot.terminal);
-  options += group("Public transport",stations.map(spot => option(spot.id,spot.name)).join(""));
-  return { districts, parents, resolve, options };
+  return { districts, parents, resolve };
 }
 
-export function streetToolbar(pane, options, regional, plan) {
-  const toolbar = document.createElement("div"), lookup = regional ? "Find a place or resident" : "Find a place";
+export function streetToolbar(pane, plan) {
+  const toolbar = document.createElement("div");
   toolbar.className = "city-toolbar";
-  toolbar.innerHTML = (options ? '<label class="city-locator city-place-locator">' + icon("compass") +
-    '<select aria-label="' + lookup + '"><option value="">' + lookup + '</option>' + options + "</select></label>" : "") +
+  toolbar.innerHTML = '<button type="button" class="city-place-locator" aria-haspopup="dialog">' + icon("compass") + '<span>Find a place</span></button>' +
     '<button type="button" data-city-plan aria-pressed="' + !!plan + '">' + icon("grid") + "<span>Street plan</span></button>";
   pane.append(toolbar);
   drawIcons(toolbar);
-  return { toolbar, locator: toolbar.querySelector("select"), planToggle: toolbar.querySelector("[data-city-plan]") };
+  return { toolbar, finderButton: toolbar.querySelector(".city-place-locator"), planToggle: toolbar.querySelector("[data-city-plan]") };
 }
 
 export function townAt(regions, camera) {
