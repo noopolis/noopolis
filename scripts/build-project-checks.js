@@ -12,7 +12,7 @@ export async function buildProjectChecks() {
       contents: [
         'export { parse, stringify } from "yaml";',
         'export { effectiveConnections } from "./src/access.js";',
-        'export { teamDirectory } from "./src/project-config.js";',
+        'export { simulationSource, teamDirectory } from "./src/project-config.js";',
       ].join("\n"),
       resolveDir: fileURLToPath(root),
     },

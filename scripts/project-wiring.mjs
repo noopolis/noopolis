@@ -9,7 +9,7 @@ import support from "./wiring-support.cjs";
 import { native } from "./native.mjs";
 
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
-const { parse, effectiveConnections, teamDirectory } = support;
+const { parse, effectiveConnections, simulationSource, teamDirectory } = support;
 const { society } = JSON.parse(readFileSync(path.join(root, "noopolis.json"), "utf8"));
 const groups = society.rootGroupId ? society.teams : [society, ...society.teams];
 const groupPath = (group) => group === society ? root : path.join(root, teamDirectory(society, group.id));
@@ -167,9 +167,7 @@ function linkedAgents(base, ref) {
 
 for (const name of worldFiles) test(name + " binds its clock and world grants to the intended organization", () => {
   const world = readYaml(root, name);
-  const design = society.worldFiles?.[name] ? parse(society.worldFiles[name]) : {
-    spawnfile: "./Spawnfile", clock: { seed: society.id, tick: "1s" },
-  };
+  const design = parse(society.worldFiles?.[name] ?? simulationSource(society));
   assert.deepEqual(world.clock, design.clock, "Simulation clock");
   assert.deepEqual(world.world?.grants || {}, design.world?.grants || {}, "World grants changed");
   for (const key of ["places", "presence", "routes"])

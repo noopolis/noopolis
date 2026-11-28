@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { parse, stringify } from "yaml";
 import { bulletinDesign, bulletinFiles } from "./bulletin-example.js";
+import { canalMetropolis } from "./canal-ward.js";
 import { designFiles } from "./io.js";
 import { wardAssembly } from "./ward-assembly.js";
 
@@ -89,6 +90,16 @@ test("An organization download works without a world or installed runtime", asyn
   const result = await run(dir);
   assert.match(result.stdout, /# fail 0/);
   assert.doesNotMatch(result.stdout, /binds its clock/);
+});
+
+test("a downloaded city's structural checks verify its authored simulation clock", async t => {
+  const files = designFiles(canalMetropolis(1)), folder = await extract(t, files);
+  assert.match((await run(folder)).stdout, /# fail 0/);
+  const world = parse(files.Simfile);
+  assert.equal(world.clock.sim_per_tick, "5m");
+  world.clock.sim_per_tick = "1m";
+  await writeFile(path.join(folder, "Simfile"), stringify(world));
+  await assert.rejects(run(folder), failsAt("Simulation clock"));
 });
 
 test("Native mode checks the bulletin's actual compile report and catches a broken rule scope",
