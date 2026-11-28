@@ -50,16 +50,21 @@ function toHall(point, floor, outside) {
       const entryX = clamp(x, l + clearance, r - clearance);
       add([entryX, floor.base, side > 0 ? f - clearance : n + clearance], "threshold");
       if (Math.abs(entryX - x) > .00001) nodes.at(-1).facadeOpening = at;
+      // A street door can open into a furnished room. Walk in along its wall to the
+      // strip in front of the room door instead of crossing the desks diagonally.
+      const strip = room.door[2] + side * Math.min((f - n) * .15, Math.abs(z - room.door[2]));
+      if (Math.abs(entryX - room.door[0]) > .00001) add([entryX, floor.base, strip], "aisle");
     } else if (point.guestPath) {
       for (const waypoint of point.guestPath.slice(1, -1).reverse()) add(waypoint, "aisle");
     } else if (Number.isFinite(point.aisleX)) {
       // Leave the chair sideways, then follow its furniture aisle to the room opening.
       add([point.aisleX, floor.base, z], "aisle");
     }
-    roomNodes = nodes.length;
     const apron = room.door[2] + side * Math.min((f - n) * .15, Math.abs(z - room.door[2]));
     if (!outside && Number.isFinite(point.aisleX))
       add([point.aisleX, floor.base, apron], "aisle");
+    // A seat reaches the street door of its own room along its aisle and the strip in front.
+    roomNodes = nodes.length;
     if (!point.guestPath) add([room.door[0], floor.base, apron], "doorway");
     add(room.door, "doorway");
     nodes.at(-1).opening = room.door;
