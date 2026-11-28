@@ -79,7 +79,8 @@ export function romanEmpireScene(project, furniture = true) {
     }
   }
 
-  romanTerrain(terrain, bounds, provinces);
+  const shore = romanTerrain(terrain, bounds, provinces);
+  if (furniture) world.waterPolygons = [shore.map(([x,z]) => [x * scale,z * scale])];
   const highways = romanRoads(terrain, provinces);
   for (const region of regions.values()) {
     region.pickId = "@region/" + region.id;
