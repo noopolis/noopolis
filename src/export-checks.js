@@ -21,6 +21,7 @@ export function liveChecks(settings) {
       "```sh", "node preview/play.mjs --verify --record --acts", "```", "",
       "The command verifies two runs with the same seed, writes one observation per tick to session.jsonl and saves accepted and attempted inputs in session-acts.json. Room messages use the in-memory TypeScript transport. World signals appear separately.", "",
       "For worlds with physical bodies, verification checks spacing during travel and parking. Each rider must appear on their vehicle's passenger list. A failure identifies the body or rider and the simulation tick.", "",
+      "Worlds with walking clearance also check the minimum distance between moving and stationary pedestrians at each tick.", "",
       "On lines with a terminal, vehicles must stay still for the scheduled layover and complete each lap on their return to the station.", "",
       "Street worlds also check which road sections were closed at each tick against the schedule in the Simfile.", "",
       "With the matching Simfile CLI installed, replay the recorded agent inputs against the native world.", "",

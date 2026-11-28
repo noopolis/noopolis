@@ -5,7 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { deepStrictEqual } from "node:assert";
 import { createSession, sessionInput, recordedTick } from "./engine.mjs";
-import { terminalVerifier, verifyClearance } from "./verify-clearance.mjs";
+import { pedestrianVerifier, terminalVerifier, verifyClearance } from "./verify-clearance.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const read = relative => readFile(path.join(root, relative), "utf8");
@@ -35,6 +35,7 @@ async function publishWeather(step) {
 async function run(record) {
   const session = createSession(input), hash = createHash("sha256");
   const verifyTerminals = terminalVerifier(input.terminals);
+  const verifyPedestrians = pedestrianVerifier(input.pedestrianClearance);
   const lines = [], acts = [];
   const closed = new Set(), roadChanges = new Map();
   for (const change of input.roadChanges || []) {
@@ -48,6 +49,7 @@ async function run(record) {
     if (argv.includes("--verify")) {
       verifyClearance(last.sample, input.bodySizes);
       verifyTerminals(last.sample);
+      verifyPedestrians(last.sample, last.events);
       if (input.roadSections?.length) {
         for (const { section, closed: block } of roadChanges.get(tick) || []) {
           if (block) closed.add(section);

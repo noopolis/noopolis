@@ -51,6 +51,7 @@
     "src/group-scope.js",
     "src/elements.js",
     "src/visuals.js",
+    "src/visitor-spaces.js",
     "src/{building,city,floor,indoor,metropolis,orbit,robot,roman,scene,street}-*.js",
     "src/renderers/*.js",
     "!src/**/*.test.js",

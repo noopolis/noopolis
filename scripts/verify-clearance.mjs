@@ -48,6 +48,34 @@ export function verifyClearance(sample, sizes) {
   }
 }
 
+// Check the minimum declared personal space at each published tick, including
+// people standing at their last arrival after their foot course has ended.
+export function pedestrianVerifier(declaration) {
+  const stationary = new Map(Object.entries(declaration?.starts || {}));
+  return (sample, events) => {
+    if (!declaration) return;
+    const size = declaration.minimum, limit = size * (1 - 1e-6), cells = new Map();
+    for (const event of events) {
+      if (event.kind === "presence.left") stationary.delete(event.actor);
+      else if (event.kind === "presence.arrived" && event.payload.at) stationary.set(event.actor, event.payload.at);
+    }
+    function place(id, at) {
+      const x = Math.floor(at[0] / size), z = Math.floor(at[2] / size);
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+        for (const [other, p] of cells.get((x + dx) + "/" + (z + dz)) || []) {
+          if (Math.hypot(at[0] - p[0], at[1] - p[1], at[2] - p[2]) < limit)
+            throw Error(id + " overlaps " + other + " on foot at tick " + sample.tick);
+        }
+      }
+      const key = x + "/" + z;
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push([id, at]);
+    }
+    for (const [id, at] of stationary) place(id, at);
+    for (const p of sample.transit || []) if (p.at && p.stage !== "riding") place(p.agent, p.at);
+  };
+}
+
 // Each visit starts a single uninterrupted layover at the same pose.
 export function terminalVerifier(terminals) {
   const vehicles = new Map();
