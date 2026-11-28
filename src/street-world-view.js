@@ -15,8 +15,6 @@ import { createStreetPlaceFinder } from "./street-place-finder.js";
 import { roomLocator } from "./street-rooms.js";
 import { streetPlaybackView } from "./street-playback-view.js";
 import { streetFollow } from "./street-follow.js";
-import { vehiclePlace } from "./street-place-index.js";
-import { vehicleNames } from "./vehicle-inspection.js";
 import { streetTooltip } from "./street-tooltip.js";
 import { cityHome, romanEmpireHome } from "./orbit-camera.js";
 import { bindOrbitInput } from "./orbit-input.js";
@@ -46,8 +44,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
   const painter = cityPainter(canvas, mesh), flight = cameraFlight(signal);
   const inspectDriver = id => inspect(id, true, true, true);
   const live = streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, draw, inspectDriver);
-  const names = vehicleNames(project);
-  const follow = streetFollow(pane, finderButton, ui, live, { signal, cancel: flight.cancel,
+  const follow = streetFollow(pane, finderButton, project, ui, live, { signal, cancel: flight.cancel,
     begin: () => { tour?.stop(); flight.cancel(); tip.hide(); setScope(project.id); },
     start: mark => frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
   const finder = createStreetPlaceFinder({pane, button:finderButton, city, project, getAgentPosition:live.agentPose, getVehicles:live.vehicles,
@@ -349,13 +346,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions) {
     if (live.roadTap(x, y)) return;
     const neighborhood = live.districtAt(x, y);
     if (neighborhood) return open(neighborhood);
-    const vehicle = live.vehicleAt(x, y);
-    if (vehicle) {
-      if (vehicle.service) tip.showAt(x,y);
-      else inspectDriver(vehicle.driver);
-      follow.select(vehiclePlace(vehicle, names));
-      return;
-    }
+    if (follow.pick(live.actorAt(x, y), inspectDriver, () => tip.showAt(x, y))) return;
     const id = placeAt(mesh, camera, x, y, overlay);
     if (id && id !== target?.id) open(id);
   }, { signal });

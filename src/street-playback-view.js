@@ -1,7 +1,7 @@
 import { streetLive } from "./live-scenes.js";
 import { drawIcons, icon } from "./visuals.js";
 import { vehicleDisplay } from "./vehicle-inspection.js";
-import { streetVehicleAt } from "./street-vehicle-picking.js";
+import { streetActorAt, streetVehicleAt } from "./street-vehicle-picking.js";
 import { streetRoadControls } from "./street-road-controls.js";
 import { streetDistrictControls } from "./street-district-controls.js";
 
@@ -84,6 +84,7 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
     onPaint: listener => { notify = listener; },
     vehicleAt: (x, y) => !roads.editing && camera && canInspect && !districts.hit(x, y)
       ? streetVehicleAt(city.mesh, camera, x, y, overlay, traffic) : null,
+    actorAt: (x, y) => !roads.editing && camera ? streetActorAt(city.mesh, camera, x, y, overlay, traffic) : null,
     districtAt: districts.hit,
     get editingStreet() { return roads.editing; },
     roadTap: (x, y) => roads.tap(city.mesh, camera, x, y, cut),

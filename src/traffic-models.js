@@ -226,12 +226,12 @@ export function trafficInstances(poses, architecture = "modern") {
       (pose.child && pose.posture !== "sleeping" && (mode === "walk" || mode === "cycle") ? .77 : 1);
     const style = pose.architecture || architecture;
     let body;
-    if (mode === "walk") body = { hardware, posture: pose.posture === "sleeping" ? "sleeping" : "standing",
+    if (mode === "walk") body = { id: pose.id, hardware, posture: pose.posture === "sleeping" ? "sleeping" : "standing",
       idle: (!pose.moving && !pose.stride) || pose.stage === "waiting" };
     else if (saddles[mode] && !pose.parked) {
       const [x, surface] = saddles[mode];
       const at = [pose.at[0] + x * scale * turn[0], pose.at[1] + (surface - robotSeatHeight) * scale, pose.at[2] + x * scale * turn[1]];
-      body = { hardware, posture: "riding", at, carrierMesh: template(mode, hardware, style, false, true) };
+      body = { id: pose.driver || pose.id, hardware, posture: "riding", at, carrierMesh: template(mode, hardware, style, false, true) };
     }
     instances.push({ id, mode, at: pose.at, heading, scale, turn,
       ...(body && { body }), ...(pose.alpha !== undefined && { alpha: pose.alpha }),

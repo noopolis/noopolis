@@ -1,7 +1,10 @@
+import { vehiclePlace } from "./street-place-index.js";
+import { vehicleNames } from "./vehicle-inspection.js";
 import { drawIcons, icon } from "./visuals.js";
 
 // The camera consumes the same interpolated pose as the model, including on a vehicle or stairs.
-export function streetFollow(pane, finderButton, ui, live, { begin, start, cancel, signal }) {
+export function streetFollow(pane, finderButton, project, ui, live, { begin, start, cancel, signal }) {
+  const names = vehicleNames(project);
   const button = document.createElement("button");
   button.type = "button";
   button.className = "street-follow";
@@ -73,5 +76,19 @@ export function streetFollow(pane, finderButton, ui, live, { begin, start, cance
     }
   }, { signal });
   signal.addEventListener("abort", () => { button.remove(); delete pane.dataset.following; }, { once: true });
-  return { select, sync, stop, follow, get active() { return active; } };
+  function pick(actor, inspect, show) {
+    if (!actor) return false;
+    if (actor.service || actor.driver) {
+      if (actor.service) show();
+      else inspect(actor.driver);
+      select(vehiclePlace(actor, names));
+    } else {
+      const person = project.people.find(p => p.id === actor.body?.id);
+      if (!person) return false;
+      inspect(person.id);
+      select({ id: person.id, name: person.name, type: "agent" });
+    }
+    return true;
+  }
+  return { select, sync, stop, follow, pick, get active() { return active; } };
 }

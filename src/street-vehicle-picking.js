@@ -67,7 +67,7 @@ export function streetOccludes(mesh, camera, x, y, depth, overlay) {
     covers(layer.mesh, camera, x, y, depth, layer.first ?? 0, layer.end ?? Infinity, layer.hidden ?? overlay.hidden));
 }
 
-export function streetVehicleAt(mesh, camera, x, y, overlay, traffic) {
+export function streetActorAt(mesh, camera, x, y, overlay, traffic, vehiclesOnly = false) {
   let hit, depth = -Infinity;
   for (const item of traffic) {
     const p = camera.project(item.at), radius = item.mesh.radius * item.scale;
@@ -77,6 +77,11 @@ export function streetVehicleAt(mesh, camera, x, y, overlay, traffic) {
       if (z > depth) { hit = item; depth = z; }
     }
   }
-  if (!hit?.vehicleId || (!hit.service && (!hit.driver || (hit.mode !== "drive" && hit.mode !== "cart")))) return null;
+  const vehicle = hit?.vehicleId && (hit.service || (hit.driver && (hit.mode === "drive" || hit.mode === "cart")));
+  if (!vehicle && (vehiclesOnly || !hit?.body)) return null;
   return streetOccludes(mesh, camera, x, y, depth, overlay) ? null : hit;
+}
+
+export function streetVehicleAt(mesh, camera, x, y, overlay, traffic) {
+  return streetActorAt(mesh, camera, x, y, overlay, traffic, true);
 }
