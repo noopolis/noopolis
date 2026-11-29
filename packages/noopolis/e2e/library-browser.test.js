@@ -5,9 +5,9 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { unzipSync, strFromU8 } from "fflate";
-import { startNoopolis } from "../../../noopolis/server/server.js";
-import { FORMAT, STORAGE, teamFields } from "../core/index.js";
-import { blankProject } from "../presets/index.js";
+import { startNoopolis } from "../server/server.js";
+import { FORMAT, STORAGE, teamFields } from "@noopolis/builder/core";
+import { blankProject } from "@noopolis/builder/presets";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 

@@ -11,7 +11,7 @@ import { liveSessionFiles, sessionInput } from "@noopolis/builder/live";
 import { FORMAT } from "@noopolis/builder/core";
 import { metropolisScene } from "@noopolis/builder/city";
 import { createStreetRouter, streetClearancePath } from "@noopolis/builder/street-network";
-import { mergeCompanion } from "./native.js";
+import { mergeCompanion } from "@noopolis/builder/folder";
 import { loadWorkspace, saveWorkspace } from "./workspace.js";
 
 const car = "car:spindle-003", home = "home-amber", work = "lockside-works";

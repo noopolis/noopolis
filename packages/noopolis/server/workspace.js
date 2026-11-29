@@ -3,16 +3,7 @@ import { promises as fs } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { validateSociety } from "@noopolis/builder/core";
 import { projectFiles } from "@noopolis/builder/export";
-import { originalRooms, readSource } from "./import.js";
-import {
-  BoundaryError,
-  cleanRelative,
-  ensureDirContained,
-  inspectContained,
-  readContained,
-  sha256,
-  withFolderLock,
-} from "./fsafe.js";
+import { originalRooms, readSource, BoundaryError, cleanRelative, ensureDirContained, inspectContained, readContained, sha256, withFolderLock } from "@noopolis/builder/folder";
 
 const pointer = ".noopolis/current.json";
 const versions = ".noopolis/revisions";

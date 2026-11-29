@@ -35,6 +35,7 @@
     "./core": "./src/core/index.js",
     "./editor": "./src/editor/index.js",
     "./export": "./src/export/index.js",
+    "./folder": "./src/folder/index.js",
     "./forms": "./src/forms/index.js",
     "./graphics": "./src/graphics/index.js",
     "./interiors": "./src/interiors/index.js",
@@ -50,7 +51,8 @@
     "./street-view": "./src/street-view/index.js",
     "./summit": "./src/summit/index.js",
     "./ui": "./src/ui/index.js",
-    "./world": "./src/world/index.js"
+    "./world": "./src/world/index.js",
+    "./drivers/*": "./scripts/*-driver.js"
   },
   "imports": {
     "#marketplace-organizations": "./scripts/marketplace.js"
@@ -58,6 +60,7 @@
   "files": [
     "dist/",
     "src/",
+    "scripts/*-driver.js",
     "!src/app/",
     "!src/assets/",
     "!src/**/*.test.js",

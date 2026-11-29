@@ -1,4 +1,4 @@
-import { roomSummaries, COLORS, FORMAT, teamFields, validateSociety } from "@noopolis/builder/core";
+import { roomSummaries, COLORS, FORMAT, teamFields, validateSociety } from "../core/index.js";
 import { authoredNetworks, authoredTools, nativeWorldFiles, mergeCompanion } from "./native.js";
 import path from "node:path";
 import { parse } from "yaml";

@@ -1,15 +1,14 @@
-import { choosePlace } from "../../scripts/place-finder-driver.js";
+import { choosePlace } from "@noopolis/builder/drivers/place-finder";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { startNoopolis } from "../../../noopolis/server/server.js";
-import { canalWard } from "../presets/index.js";
-import { FORMAT, STORAGE, emptyWorkspace } from "../core/index.js";
-import { cityLayout } from "./city-layout.js";
-import { cityCamera, placeAt } from "../render/index.js";
-import { streetMesh } from "./city-blocks.js";
+import { startNoopolis } from "../server/server.js";
+import { canalWard } from "@noopolis/builder/presets";
+import { FORMAT, STORAGE, emptyWorkspace } from "@noopolis/builder/core";
+import { cityLayout, streetMesh } from "@noopolis/builder/city";
+import { cityCamera, placeAt } from "@noopolis/builder/render";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const settle = (p) =>
@@ -198,7 +197,7 @@ test(
       },
       { key: STORAGE, data: { ...emptyWorkspace(), active: full.id, societies: [full] } },
     );
-    const file = new URL("../../dist/offline.html", import.meta.url);
+    const file = new URL(import.meta.resolve("@noopolis/builder/dist/offline.html"));
     file.searchParams.set("page", "canvas");
     file.searchParams.set("place", worker.teamIds[0]);
     file.hash = "city";

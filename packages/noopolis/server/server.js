@@ -4,7 +4,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isLibraryFile, legacyPages, pagePaths } from "@noopolis/builder/core";
-import { BoundaryError } from "./fsafe.js";
+import { BoundaryError } from "@noopolis/builder/folder";
 import { loadWorkspace, saveWorkspace } from "./workspace.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -154,4 +154,18 @@ export async function startNoopolis({ folder, port = 0, indexPath } = {}) {
     });
   });
   return { server, root, url: `http://127.0.0.1:${server.address().port}/` };
+}
+
+/** A Vite plugin that mounts the folder API on the builder's dev server. */
+export function developmentFolder(folder) {
+  return {
+    name: "noopolis-development-folder",
+    apply: "serve",
+    async configureServer(server) {
+      server.middlewares.use(folderApi(await resolveFolder(folder)));
+    },
+    transformIndexHtml() {
+      return [{ tag: "meta", attrs: { name: "noopolis-folder", content: "connected" }, injectTo: "head" }];
+    },
+  };
 }
