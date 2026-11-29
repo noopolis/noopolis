@@ -1,4 +1,4 @@
-import { CANVAS_LIMIT, COLORS, BUILDING_USES, GROUP_TYPES, children, entities, validTrip } from "./model.js";
+import { CANVAS_LIMIT, COLORS, BUILDING_USES, GROUP_TYPES, children, entities, validTrip } from "./model-schema.js";
 import { connection } from "./access.js";
 import { architectureKits } from "./architecture-kits.js";
 import { readPublicTransport } from "./public-transport.js";

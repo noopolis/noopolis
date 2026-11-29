@@ -1,4 +1,4 @@
-import { BUILDING_USES } from "../model.js";
+import { BUILDING_USES } from "../model-schema.js";
 import { cityHome, isometric, mindHome, projectCamera, romanEmpireHome } from "../orbit-camera.js";
 import { createRendererRegistry } from "./registry.js";
 
