@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parse, stringify } from "yaml";
-import { canalMetropolis } from "@noopolis/builder/canal-ward.js";
-import { configureDaylight, configureWeather } from "@noopolis/builder/simulation.js";
-import { projectFiles } from "@noopolis/builder/spawnfile.js";
+import { canalMetropolis } from "@noopolis/builder/presets";
+import { configureDaylight, configureWeather } from "@noopolis/builder/world";
+import { projectFiles } from "@noopolis/builder/export";
 import { nativeWorldFiles } from "./native.js";
 
 async function open(files) {

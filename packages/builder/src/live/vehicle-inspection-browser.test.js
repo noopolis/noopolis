@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { parse } from "yaml";
+import { canalMetropolis } from "../presets/index.js";
+import { cityCamera } from "../render/index.js";
+import { sessionInput } from "./live-input.js";
+import { emptyWorkspace, STORAGE } from "../core/index.js";
+import { projectFiles } from "../export/index.js";
+import { metropolisScene } from "../city/index.js";
+
+const driver = process.env.NOOPOLIS_PLAYWRIGHT;
+test("World identifies the same car in its parking space, on the road and at work", { skip: !driver, timeout: 30000 }, async t => {
+  const { chromium } = await import(driver);
+  const project = canalMetropolis(3), input = sessionInput(projectFiles(project)), native = parse(input.world);
+  const original = input.privateVehicles.parked[0], body = native.bodies[original.id];
+  const name = project.people.find(p => p.id === original.driver).name;
+  const city = metropolisScene(project);
+  const url = process.env.NOOPOLIS_VEHICLE_PROOF_URL ? new URL(process.env.NOOPOLIS_VEHICLE_PROOF_URL)
+    : new URL("../../dist/offline.html", import.meta.url);
+  if (url.protocol === "file:") url.searchParams.set("page", "canvas");
+  else assert.ok(["localhost", "127.0.0.1"].includes(url.hostname));
+  url.searchParams.set("project", project.id);
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1300, height: 840 } });
+  page.setDefaultTimeout(7000);
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  if (url.protocol === "file:") await page.context().setOffline(true);
+  else await page.route("**/*", req => new URL(req.request().url()).origin === url.origin ? req.continue() : req.abort());
+  await page.addInitScript(({ key, workspace }) => localStorage.setItem(key, JSON.stringify(workspace)), {
+    key: STORAGE, workspace: { ...emptyWorkspace(), active: project.id, societies: [project] },
+  });
+  await page.goto(url.href);
+  const button = name => page.getByRole("button", { name, exact: true });
+  const pane = page.locator("[data-pane=world] .orbit-pane");
+  await page.waitForSelector(".orbit-pane[data-live-cars-parked='1']");
+  await button("Show session activity").click();
+  await page.locator(".live-fleet summary").click();
+  const row = page.locator(".live-fleet li[data-vehicle='" + original.id + "']");
+  assert.match(await row.innerText(), new RegExp(name));
+  assert.ok((await row.innerText()).includes("Parked at " + input.places[body.place].label));
+  await button("Close session panel").click();
+  await button("Street plan").click();
+  const space = await pane.locator(".orbit-space").boundingBox();
+  const cam = cityCamera(city.bounds, city.height, { zoom: 1, orbitPan: { x: 0, y: 0 } }, space.width, space.height, true);
+  const tip = pane.locator(".city-tip[data-vehicle='" + original.id + "']");
+  // Leave the car's center clear of any nearby map label in the top-down plan.
+  for (const dx of [0, -.6, .65, -.9, .95]) {
+    const p = cam.project([body.at[0] + dx, body.at[1] + .6, body.at[2]]);
+    await page.mouse.move(space.x + p.x, space.y + p.y);
+    try { await tip.waitFor({ state: "visible", timeout: 320 }); break; } catch {}
+  }
+  assert.ok(await tip.isVisible());
+  assert.ok((await tip.innerText()).includes(name + " · Car · Parked at " + input.places[body.place].label));
+  await page.mouse.down(); await page.mouse.up();
+  const inspector = page.locator("#inspector[data-entity='" + original.driver + "']");
+  await inspector.waitFor();
+  assert.ok(await pane.getByRole("button", { name: "Follow " + name + "’s car", exact: true }).isVisible());
+  await button("Close inspector").click();
+  await button("Show session activity").click();
+  await page.locator(".live-fleet summary").click();
+  await button("Play live simulation").click();
+  await page.waitForSelector(".live-fleet li[data-vehicle-state='driving']");
+  assert.equal(await pane.getAttribute("data-live-cars-driving"), "1");
+  const destination = native.routes[input.privateVehicles.moves.find(m => m.from === body.place).route].to;
+  assert.ok((await row.innerText()).includes("Driving from " + input.places[body.place].label + " to " + input.places[destination].label));
+  await page.waitForFunction(({ id, text }) => {
+    const r = [...document.querySelectorAll(".live-fleet li")].find(e => e.dataset.vehicle === id);
+    return r?.dataset.vehicleState === "parked" && r.textContent.includes("Parked at " + text);
+  }, { id: original.id, text: input.places[destination].label });
+  assert.equal(await pane.getAttribute("data-live-cars-parked"), "1");
+  await button("Inspect " + name).click();
+  await inspector.waitFor();
+  assert.deepEqual(errors, []);
+});

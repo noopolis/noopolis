@@ -1,5 +1,5 @@
-import { agentDefinition, LIBRARY_FORMAT } from "../src/library-format.js";
-import { FORMAT } from "../src/model.js";
+import { agentDefinition, LIBRARY_FORMAT } from "../src/library/index.js";
+import { FORMAT } from "../src/core/index.js";
 
 export function officialLibraryFiles(examples) {
   const files = new Map();

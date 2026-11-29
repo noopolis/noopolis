@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Portrait } from "./Portrait.jsx";
-import { count } from "../elements.js";
-import { entity, tone } from "../model.js";
+import { count } from "../ui/index.js";
+import { entity, tone } from "../core/index.js";
 import { Action, Icon } from "./Controls.jsx";
 
 export function Agents({ project, ui }) {

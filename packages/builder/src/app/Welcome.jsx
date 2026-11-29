@@ -1,12 +1,9 @@
 import * as React from "react";
-import { sharedItems } from "../library-items.js";
-import { count } from "../elements.js";
-import { folderDismissed } from "../io.js";
-import { projectKinds, kindOfProject, projectTemplates, templateType } from "../projects.js";
-import { skinChoices } from "../scene-kind.js";
-import { architectureKits } from "../architecture-kits.js";
-import { rendererRegistry } from "../renderers/index.js";
-import { societyPreview } from "../society-preview.js";
+import { sharedItems } from "../library/index.js";
+import { count, societyPreview } from "../ui/index.js";
+import { folderDismissed } from "../export/index.js";
+import { projectKinds, kindOfProject, projectTemplates, templateType } from "../presets/index.js";
+import { skinChoices, architectureKits, rendererRegistry } from "../core/index.js";
 import { Action, Icon } from "./Controls.jsx";
 import { SkinPreview, WorldCover } from "./WorldCover.jsx";
 

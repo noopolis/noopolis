@@ -1,5 +1,5 @@
 import path from "node:path";
-import { isLibraryFile } from "../src/routes.js";
+import { isLibraryFile } from "../src/core/index.js";
 import { officialLibraryFiles } from "./official-library.js";
 import { loadOrganizations, marketplaceRepository } from "./marketplace-source.js";
 

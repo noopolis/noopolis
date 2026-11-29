@@ -1,9 +1,9 @@
 import * as React from "react";
-import { assetKinds } from "../catalog.js";
-import { count } from "../elements.js";
-import { templateType } from "../projects.js";
-import { transportAction } from "../simulation.js";
-import { bulletinUrl } from "../routes.js";
+import { assetKinds } from "../library/index.js";
+import { count } from "../ui/index.js";
+import { templateType } from "../presets/index.js";
+import { transportAction } from "../world/index.js";
+import { bulletinUrl } from "../core/index.js";
 import { AppLink } from "./AppLink.jsx";
 import { Action, Icon } from "./Controls.jsx";
 import { LibraryCover } from "./LibraryCover.jsx";

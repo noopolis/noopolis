@@ -1,8 +1,8 @@
 import path from "node:path";
 import { promises as fs } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { validateSociety } from "@noopolis/builder/model.js";
-import { projectFiles } from "@noopolis/builder/spawnfile.js";
+import { validateSociety } from "@noopolis/builder/core";
+import { projectFiles } from "@noopolis/builder/export";
 import { originalRooms, readSource } from "./import.js";
 import {
   BoundaryError,

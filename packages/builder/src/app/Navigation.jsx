@@ -1,9 +1,9 @@
 import { AppLink } from "./AppLink.jsx";
 import * as React from "react";
-import { pageUrl } from "../routes.js";
+import { pageUrl } from "../core/index.js";
 import { Icon, Action } from "./Controls.jsx";
-import { kindOfProject, projectKinds } from "../projects.js";
-import { isSummitReplay } from "../summit-replay.js";
+import { kindOfProject, projectKinds } from "../presets/index.js";
+import { isSummitReplay } from "../summit/index.js";
 
 const workspaceLinks = [["home", "home", "Projects"], ["library", "library", "Library"], ["about", "book", "About"]];
 const projectLinks = [["map", "nodes", "Project canvas"], ["agents", "agent", "Agents"]];

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { bulletinFiles } from "@noopolis/builder/bulletin-example.js";
-import { demo, emptySociety } from "@noopolis/builder/model.js";
+import { bulletinFiles } from "@noopolis/builder/presets";
+import { demo, emptySociety } from "@noopolis/builder/core";
 import { startNoopolis } from "./server.js";
 import { loadWorkspace, saveWorkspace } from "./workspace.js";
 

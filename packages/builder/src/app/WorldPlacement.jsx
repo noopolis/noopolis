@@ -1,8 +1,7 @@
 import * as React from "react";
-import { sceneKind } from "../scene-kind.js";
-import { createFinderMap } from "../street-finder-map.js";
-import { streetSceneModel } from "../street-paths-context.js";
-import { createPlaceIndex } from "../street-place-index.js";
+import { sceneKind } from "../core/index.js";
+import { createFinderMap, createPlaceIndex } from "../street-view/index.js";
+import { streetSceneModel } from "../street-places/index.js";
 import { WorldCover } from "./WorldCover.jsx";
 
 const layers = [["all", "Places"], ["agent", "Agents"], ["transit", "Stops"]];

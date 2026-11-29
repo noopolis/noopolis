@@ -4,14 +4,12 @@ import { mkdtemp, mkdir, writeFile, rm, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { loadOrganizations, organizationExamples } from "./marketplace.js";
-import { designFiles } from "../src/io.js";
+import { designFiles } from "../src/export/index.js";
 import { readSource } from "../../noopolis/server/import.js";
-import { captureTemplate } from "../src/templates.js";
-import { blankProject, projectFromTemplate } from "../src/projects.js";
-import { FORMAT, teamFields } from "../src/model.js";
-import { focusSkin, sceneKind } from "../src/scene-kind.js";
+import { captureTemplate, blankProject, projectFromTemplate } from "../src/presets/index.js";
+import { FORMAT, teamFields, focusSkin, sceneKind } from "../src/core/index.js";
 import { parse } from "yaml";
-import { libraryGroups } from "../src/library-items.js";
+import { libraryGroups } from "../src/library/index.js";
 
 const designDocument = (society) => JSON.stringify({ format: FORMAT, society });
 

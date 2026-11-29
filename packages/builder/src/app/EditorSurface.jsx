@@ -1,5 +1,5 @@
 import * as React from "react";
-import { mountEditor } from "../editor-host.js";
+import { mountEditor } from "../editor/index.js";
 import { LivePlayback } from "./LivePlayback.jsx";
 
 export function EditorSurface({ project, ui, tools, revision, liveRevision, keepWorld, inspect, onMount }) {

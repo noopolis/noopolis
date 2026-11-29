@@ -13,8 +13,8 @@ export async function buildProjectChecks() {
     stdin: {
       contents: [
         'export { parse, stringify } from "yaml";',
-        'export { effectiveConnections } from "./src/access.js";',
-        'export { simulationSource, teamDirectory } from "./src/project-config.js";',
+        'export { effectiveConnections } from "./src/core/access.js";',
+        'export { simulationSource, teamDirectory } from "./src/core/project-config.js";',
       ].join("\n"),
       resolveDir: fileURLToPath(root),
     },
@@ -41,5 +41,5 @@ export async function buildProjectChecks() {
     newsroomDelivery: await readFile(new URL("newsroom-delivery.mjs", exports), "utf8"),
     support: gzipSync(support.outputFiles[0].contents, { level: 9 }).toString("base64"),
   };
-  await writePayload(new URL("src/project-check-payload.json", root), JSON.stringify(payload, null, 2) + "\n");
+  await writePayload(new URL("src/export/project-check-payload.json", root), JSON.stringify(payload, null, 2) + "\n");
 }

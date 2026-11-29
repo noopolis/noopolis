@@ -1,5 +1,5 @@
 import * as React from "react";
-import { iconPaths } from "../visuals.js";
+import { iconPaths } from "../core/index.js";
 
 export function Icon({ name }) {
   return (

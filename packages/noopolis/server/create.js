@@ -2,9 +2,8 @@
 import { createRequire } from "node:module";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { FORMAT, uid, validateSociety } from "@noopolis/builder/model.js";
-import { projectFiles } from "@noopolis/builder/spawnfile.js";
-import { reidProject } from "@noopolis/builder/project-id.js";
+import { FORMAT, uid, validateSociety, reidProject } from "@noopolis/builder/core";
+import { projectFiles } from "@noopolis/builder/export";
 import { BoundaryError, cleanRelative } from "./fsafe.js";
 
 export const projectKinds = ["society", "organization", "team", "skin"];

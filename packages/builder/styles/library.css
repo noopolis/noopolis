@@ -88,9 +88,9 @@
 .world-cover img, .cover-placeholder { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; }
 .world-cover.building, .world-cover.summit { background: radial-gradient(ellipse at 50% 65%, #48453e, #292a2d 82%); }
 .world-cover.hierarchy { background: radial-gradient(ellipse at center, #36413e, #202929); }
-.cover-placeholder { background: url("../src/welcome-city.webp") center / contain no-repeat; }
-.building .cover-placeholder { background-image: url("../src/welcome-office.webp"); }
-.summit .cover-placeholder { background-image: url("../src/welcome-summit.webp"); }
+.cover-placeholder { background: url("../src/assets/welcome-city.webp") center / contain no-repeat; }
+.building .cover-placeholder { background-image: url("../src/assets/welcome-office.webp"); }
+.summit .cover-placeholder { background-image: url("../src/assets/welcome-summit.webp"); }
 .chart .cover-placeholder, .hierarchy .cover-placeholder { background-image: none; }
 .skin-card { position: relative; }
 .skin-card .preset-name { flex-wrap: wrap; }

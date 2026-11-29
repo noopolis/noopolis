@@ -43,7 +43,7 @@
   width: 32px;
   height: 32px;
   flex: none;
-  background: url("../src/noopolis-mark.svg?inline") center / contain no-repeat;
+  background: url("../src/assets/noopolis-mark.svg?inline") center / contain no-repeat;
 }
 .header-divider {
   height: 19px;

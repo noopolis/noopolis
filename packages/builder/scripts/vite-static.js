@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { packageFile } from "./package-file.js";
 import path from "node:path";
-import { legacyPages, pagePaths } from "../src/routes.js";
+import { legacyPages, pagePaths } from "../src/core/index.js";
 
 const assetType = { ".webp": "image/webp", ".woff2": "font/woff2" };
 

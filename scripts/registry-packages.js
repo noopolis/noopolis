@@ -1,9 +1,6 @@
 // Lists every registry package and the files it publishes, computed from the builder Library.
-import { FORMAT } from "../packages/builder/src/model.js";
-import { projectFromTemplate, societyPresets } from "../packages/builder/src/projects.js";
-import { presets } from "../packages/builder/src/presets.js";
-import { setSkin, skinCatalog } from "../packages/builder/src/scene-kind.js";
-import { reidProject } from "../packages/builder/src/project-id.js";
+import { FORMAT, setSkin, skinCatalog, reidProject } from "@noopolis/builder/core";
+import { projectFromTemplate, societyPresets, presets } from "@noopolis/builder/presets";
 
 export const REGISTRY_FORMAT = "noopolis.registry.v1";
 export const VERSION = "0.1.0";

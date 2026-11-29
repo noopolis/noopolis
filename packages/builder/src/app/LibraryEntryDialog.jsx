@@ -1,7 +1,7 @@
 import * as React from "react";
-import { assetConnections, assetKinds, catalog, isProfileAsset } from "../catalog.js";
-import { yamlText } from "../project-config.js";
-import { libraryDesign } from "../scene-thumbnail.js";
+import { assetConnections, assetKinds, catalog, isProfileAsset } from "../library/index.js";
+import { yamlText } from "../core/index.js";
+import { libraryDesign } from "../scene/index.js";
 import { LibraryCover } from "./LibraryCover.jsx";
 import { Icon } from "./Controls.jsx";
 

@@ -1,8 +1,7 @@
-import { roomSummaries } from "@noopolis/builder/rooms.js";
+import { roomSummaries, COLORS, FORMAT, teamFields, validateSociety } from "@noopolis/builder/core";
 import { authoredNetworks, authoredTools, nativeWorldFiles, mergeCompanion } from "./native.js";
 import path from "node:path";
 import { parse } from "yaml";
-import { COLORS, FORMAT, teamFields, validateSociety } from "@noopolis/builder/model.js";
 import { BoundaryError, cleanRelative, readContained, sha256 } from "./fsafe.js";
 
 const manifestNames = ["Spawnfile", "Spawnfile.yaml", "Spawnfile.yml", "spawnfile.yaml", "spawnfile.yml"];

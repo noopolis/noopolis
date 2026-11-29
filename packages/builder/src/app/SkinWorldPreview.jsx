@@ -1,9 +1,9 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { mountEditor } from "../editor-host.js";
-import { entity } from "../model.js";
-import { initialView } from "../page-state.js";
-import { skinExample } from "../skin-preview.js";
+import { mountEditor } from "../editor/index.js";
+import { entity } from "../core/index.js";
+import { initialView } from "./page-state.js";
+import { skinExample } from "../scene/index.js";
 import { Portrait } from "./Portrait.jsx";
 
 export function SkinWorldPreview({ skin, architecture, onClose }) {
