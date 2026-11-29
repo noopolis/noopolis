@@ -1024,6 +1024,30 @@ mounts it as a client-only page, with Starlight docs at `/docs` and a blog at
 browser. The design studies moved to `~/Documents/inspiration/noopolis-studies`.
 Not yet done: nothing is published; the React rewrite and three.js are later work.
 
+Builder feature folders (2026-11-29, owner direction). `packages/builder/src`
+is split into 23 feature folders, each behind an `index.js` barrel, in layers
+from bottom to top: core (model, schema, validation, project format, skin
+registry in `core/renderers/`), graphics, robot, render, street-network,
+interiors, ui, city, street-places, live, export, folder, world, summit,
+presets, orbit, building, street-view, scene, forms, library, editor, app,
+plus `assets/` for images. The prefixes guided the grouping, but files went
+where their imports put them, so the folder graph is acyclic (for example
+`city-mesh` sits in graphics, `vehicle-inspection` in live). Other workspaces
+import `@noopolis/builder/<feature>`; the `./*` export is gone. Consequences:
+the design schema moved to `core/model-schema.js`, ending the model and
+validation cycle; workspace storage merging moved to core; the unused
+`street-bus-service.js` was deleted. The builder no longer imports the CLI:
+the folder reader (`fsafe`, `import`, `native`) moved from the CLI's server to
+`@noopolis/builder/folder`, the dev folder plugin moved into the CLI
+(`npm start -- <folder>` passes it to Vite), and the browser tests that open a
+folder through the launcher moved to `packages/noopolis/e2e/`. Enforcement:
+`npm run lint:deps` (dependency-cruiser, `.dependency-cruiser.cjs`) runs
+first in `npm test` and fails on cycles, orphans, modules unreachable from an
+entry point, unresolvable imports, devDependencies in shipped code, relative
+imports across workspaces, builder imports of the CLI, code in the registry,
+imports that bypass a barrel, and imports of a higher layer from production
+code. Tests may reach higher layers for fixtures.
+
 Each street skin draws and routes through the same physical path network.
 When a requested route is unavailable, World names the missing connection.
 Transit passengers walk to a stop and share a vehicle when their ride and
