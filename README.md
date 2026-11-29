@@ -281,11 +281,13 @@ folder launcher serves the production build on loopback.
 including direct visits to Canvas, Agents and Library. For a standalone
 offline copy, open the generated `packages/builder/dist/offline.html`.
 
-React owns the menus, palette, inspector and editor surface in `packages/builder/src/app/`.
+Builder code lives in layered feature folders under `packages/builder/src/`, each
+behind an `index.js` barrel; `npm run lint:deps` checks the layers, cycles and
+package boundaries. React owns the menus, palette, inspector and editor surface in `packages/builder/src/app/`.
 Wouter handles client navigation. The editor surface mounts and disposes the
 canvas engines. The build compiles the official organization folders into the Library.
 
-`packages/builder/src/renderers/` registers the skin name, team-type matching rule, camera and
+`packages/builder/src/core/renderers/` registers the skin name, team-type matching rule, camera and
 drawing engine together. Office buildings and summits share an engine.
 An explicit skin takes priority. Team types and skins are editor metadata in the
 exported `noopolis.json` companion, alongside ordinary Spawnfiles.
