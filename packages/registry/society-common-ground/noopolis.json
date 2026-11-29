@@ -1,0 +1,327 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "id": "society-common-ground",
+    "name": "Common Ground",
+    "description": "A cooperative studio for engineering, design and field research.",
+    "teams": [
+      {
+        "id": "engineering",
+        "name": "Engineering",
+        "parentId": null,
+        "color": "blue",
+        "description": "Builds and maintains the studio’s shared systems.",
+        "mode": "hierarchical",
+        "leadId": "maya",
+        "dynamics": "Engineers propose changes. Maya approves scope and brings Design into decisions that affect people."
+      },
+      {
+        "id": "design",
+        "name": "Design",
+        "parentId": null,
+        "color": "coral",
+        "description": "Turns ideas from the field into tools people can use.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Sketch alternatives together. Ask Research to challenge assumptions before committing."
+      },
+      {
+        "id": "research",
+        "name": "Field Research",
+        "parentId": null,
+        "color": "green",
+        "description": "Listens to communities and brings their stories back to the studio.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Compare firsthand observations before drawing conclusions."
+      }
+    ],
+    "people": [
+      {
+        "id": "maya",
+        "name": "Maya Reyes",
+        "role": "Project manager",
+        "teamIds": [
+          "engineering"
+        ],
+        "story": "Maya coordinated neighbourhood repairs before she joined the studio. She knows who to call when plans stall.",
+        "goal": "Ship the next release without leaving the field team behind.",
+        "instructions": "",
+        "tools": [],
+        "mnemeId": "",
+        "portrait": 0,
+        "traits": [
+          "Resourceful",
+          "Community-minded"
+        ],
+        "trips": [
+          {
+            "id": "evening-bus",
+            "from": "Studio",
+            "to": "Home",
+            "departure": "18:00",
+            "minutes": 120,
+            "mode": "Bus",
+            "channels": [
+              "Transit ads",
+              "Social feed"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "leo",
+        "name": "Leo Hart",
+        "role": "Backend developer",
+        "teamIds": [
+          "engineering"
+        ],
+        "story": "Leo built the studio’s first server on a borrowed desk.",
+        "goal": "Make the shared services easier to maintain.",
+        "instructions": "",
+        "tools": [],
+        "mnemeId": "",
+        "portrait": 1,
+        "traits": [
+          "Inventive",
+          "Methodical"
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "engineering",
+            "to": "engineering/common",
+            "departure": "09:05",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "engineering/common",
+            "to": "engineering",
+            "departure": "09:55",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "inez",
+        "name": "Inez Park",
+        "role": "Backend developer",
+        "teamIds": [
+          "engineering"
+        ],
+        "story": "Inez learned systems design by mapping night buses.",
+        "goal": "Give field researchers reliable offline tools.",
+        "instructions": "",
+        "tools": [],
+        "mnemeId": "",
+        "portrait": 2,
+        "traits": [
+          "Observant",
+          "Patient"
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "engineering",
+            "to": "engineering/common",
+            "departure": "09:10",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "engineering/common",
+            "to": "engineering",
+            "departure": "10:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "noah",
+        "name": "Noah Gray",
+        "role": "Frontend developer",
+        "teamIds": [
+          "engineering"
+        ],
+        "story": "A former print designer, Noah builds interfaces that feel familiar on first use.",
+        "goal": "Turn the studio’s paper maps into a working prototype.",
+        "instructions": "",
+        "tools": [],
+        "mnemeId": "",
+        "portrait": 3,
+        "traits": [
+          "Creative",
+          "Collaborative"
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "engineering",
+            "to": "engineering/common",
+            "departure": "09:15",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "engineering/common",
+            "to": "engineering",
+            "departure": "10:05",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "ada",
+        "name": "Ada Quinn",
+        "role": "Design researcher",
+        "teamIds": [
+          "design",
+          "research"
+        ],
+        "story": "Ada divides her week between the design table and the neighbourhood archive.",
+        "goal": "Bring residents into the planning meeting.",
+        "instructions": "",
+        "tools": [],
+        "mnemeId": "",
+        "portrait": 4,
+        "traits": [
+          "Curious",
+          "Independent"
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "design",
+            "to": "research",
+            "departure": "09:20",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "research",
+            "to": "design",
+            "departure": "10:10",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "eli",
+        "name": "Eli Moss",
+        "role": "Product designer",
+        "teamIds": [
+          "design"
+        ],
+        "story": "Eli makes rough models of every idea before opening a design tool.",
+        "goal": "Translate Ada’s field notes into a testable design.",
+        "instructions": "",
+        "tools": [],
+        "mnemeId": "",
+        "portrait": 5,
+        "traits": [
+          "Playful",
+          "Practical"
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "design",
+            "to": "design/common",
+            "departure": "09:25",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "design/common",
+            "to": "design",
+            "departure": "10:15",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "imani",
+        "name": "Imani Cole",
+        "role": "Field researcher",
+        "teamIds": [
+          "research"
+        ],
+        "story": "Imani keeps an oral history of the city’s changing public spaces.",
+        "goal": "Understand how neighbours pass local news along.",
+        "instructions": "",
+        "tools": [],
+        "mnemeId": "",
+        "portrait": 6,
+        "traits": [
+          "Attentive",
+          "Persistent"
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "research",
+            "to": "research/common",
+            "departure": "09:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "research/common",
+            "to": "research",
+            "departure": "09:50",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "id": "design-research",
+        "from": "design",
+        "to": "research",
+        "type": "Consults",
+        "note": "Design checks new concepts against firsthand observations."
+      },
+      {
+        "id": "maya-ada",
+        "from": "maya",
+        "to": "ada",
+        "type": "Consults",
+        "note": "Maya asks Ada to represent the people using the studio’s tools."
+      },
+      {
+        "id": "inez-noah",
+        "from": "inez",
+        "to": "noah",
+        "type": "Mentors",
+        "note": "They pair on small releases every Friday."
+      }
+    ],
+    "projectType": "society"
+  }
+}

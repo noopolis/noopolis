@@ -1,0 +1,25 @@
+{
+  "name": "@noopolis/society-g7-world",
+  "version": "0.1.0",
+  "description": "7 countries and the European Union. Officeholders on 20 October 2026.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "noopolis",
+    "spawnfile",
+    "simfile",
+    "society"
+  ],
+  "exports": {
+    "./noopolis.json": "./noopolis.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "noopolis.json"
+  ],
+  "noopolis": {
+    "kind": "society",
+    "slug": "g7-world",
+    "format": "noopolis.design.v1"
+  }
+}

@@ -1,0 +1,209 @@
+import { isScalar, parse, parseDocument } from "yaml";
+import { isDeepStrictEqual } from "node:util";
+import { connection, availableConnections } from "@noopolis/builder/access.js";
+import { daylightState, forecastState } from "@noopolis/builder/city-environment.js";
+import { normalizeForecast } from "@noopolis/builder/weather-package.js";
+import { readPublicTransport } from "@noopolis/builder/public-transport.js";
+import { liveSessionFiles } from "@noopolis/builder/live-design.js";
+import { simulationSource } from "@noopolis/builder/project-config.js";
+import { streetWorldSource } from "@noopolis/builder/street-world-source.js";
+
+const importedWorlds = new WeakMap();
+
+// Moving a preview up one directory changes its cast reference. Keep the
+// compact navigation, formatting and comments in the rest of the document.
+function promotePreview(source) {
+  const document = parseDocument(source);
+  if (document.errors.length) throw document.errors[0];
+  const world = document.toJS();
+  if (world?.simfile_version !== "0.1" || typeof world.spawnfile !== "string" || !world.spawnfile.startsWith("../"))
+    throw Error("Invalid preview world link.");
+  const link = document.get("spawnfile", true);
+  if (isScalar(link) && !link.anchor && link.range) {
+    const [start, end] = link.range, token = source.slice(start, end);
+    const relative = token.replace(/^(['"]?)\.\.\//, "$1./");
+    if (relative !== token) return source.slice(0, start) + relative + source.slice(end);
+  }
+  return streetWorldSource({ ...world, spawnfile: "./" + world.spawnfile.slice(3) });
+}
+
+// Browser designs may hold symbolic credential references but never materialized credentials.
+function portable(record, key = "") {
+  if (typeof record === "string") {
+    if (/_FILE$/i.test(key) && record.startsWith("/")) return true;
+    if (/password|token|secret|api[_-]?key/i.test(key))
+      return /^[A-Z_][A-Z0-9_]*$/.test(record) || /^\$\{[^}]+\}$/.test(record);
+    return true;
+  }
+  if (!record || typeof record !== "object") return true;
+  return Object.entries(record).every(([name, value]) => name !== "value" && portable(value, name));
+}
+export function authoredNetworks(doc, unmapped) {
+  return (doc.networks || []).filter((n) => {
+    const tokens = n.server?.auth?.tokens || [];
+    const valid =
+      n.provider === "moltnet" &&
+      tokens.every((t) => t.secret && !t.value && Array.isArray(t.scopes)) &&
+      portable(n.rooms) &&
+      portable(tokens.map((t) => ({ secret: t.secret })));
+    if (!valid) unmapped.add("Nonportable network credentials stay in the original folder.");
+    return valid;
+  });
+}
+export function authoredTools(doc, shared, unmapped) {
+  const declarations = doc.environment?.mcp_servers || [];
+  const explicit = new Map(declarations.map((v) => [v.name, v]));
+  const available = new Map(shared.map((v) => [v.name, v]));
+  const result = [];
+  for (const name of new Set([...available.keys(), ...explicit.keys()])) {
+    const base = available.get(name),
+      chosen = explicit.get(name);
+    if (base?.opt_in && !chosen) continue;
+    try {
+      const own = chosen?.transport
+        ? chosen
+        : { ...base, ...chosen, ...(base?.env || chosen?.env ? { env: { ...base?.env, ...chosen?.env } } : {}) };
+      if (!own.transport || !portable(own.env) || (own.auth && !portable(own.auth))) throw Error();
+      if (
+        own.transport === "stdio" &&
+        own.command === "node" &&
+        own.args?.[0] === "${workspace}/.noopolis-tools/tool-access.cjs" &&
+        own.args.length === 2
+      ) {
+        const original = connection(JSON.parse(own.args[1]));
+        if (original.name !== own.name || JSON.stringify(original.tools) !== JSON.stringify(own.tools)) throw Error();
+        result.push(original);
+      } else result.push(connection(own));
+    } catch {
+      unmapped.add("Unsupported MCP declarations stay in the original folder.");
+    }
+  }
+  return result.length ? [{ id: "native-tools", name: "Project tools", connections: result }] : undefined;
+}
+export async function nativeWorldFiles(s, read, unmapped) {
+  const worldFiles = {};
+  for (const name of ["Simfile", "board/Simfile", "reader/follows.yaml"]) {
+    const body = await read(name);
+    if (!body) continue;
+    try {
+      const doc = parse(body);
+      if (name === "reader/follows.yaml") {
+        if (
+          !Array.isArray(doc?.follows) ||
+          doc.follows.some((f) =>
+            Object.keys(f).some(
+              (k) => !["id", "remote_base_url", "remote_network_id", "rooms", "visibility"].includes(k),
+            ),
+          )
+        )
+          throw Error();
+        s.follows = doc.follows;
+      } else if (doc?.simfile_version !== "0.1" || doc.dynamics || doc.world_sidecar) throw Error();
+      worldFiles[name] = body;
+    } catch {
+      unmapped.add(name + " references additional source in the original folder.");
+    }
+  }
+  if (Object.keys(worldFiles).length) s.worldFiles = worldFiles;
+  const policy = await read("browser-agents.json");
+  if (policy) {
+    const data = JSON.parse(policy);
+    if (data.version !== 1 || !Array.isArray(data.decisions)) throw Error("Invalid browser agent decisions.");
+    s.liveDecisions = data.decisions;
+  }
+  const session = await read("live-session.json");
+  if (session) {
+    const config = JSON.parse(session);
+    if (config.version !== 1 || !["Simfile", "preview/Simfile"].includes(config.world)) throw Error("Unknown live session format.");
+    s.liveSession = {
+      ticks: config.ticks, startMinute: config.startMinute,
+      ...(config.anchors && { anchors: config.anchors }),
+      ...(config.checks && { checks: config.checks }),
+      ...(config.parking && { parking: config.parking }),
+    };
+    const transport = readPublicTransport({ liveSession: config });
+    if (transport) s.liveSession.publicTransport = transport;
+    const imported = { source: worldFiles.Simfile };
+    importedWorlds.set(s, imported);
+    if (config.world === "preview/Simfile") {
+      imported.preview = await read(config.world);
+      s.worldFiles = { ...s.worldFiles, Simfile: promotePreview(imported.preview) };
+    }
+    if (config.environment && s.worldFiles?.Simfile) {
+      const world = parse(s.worldFiles.Simfile), { weather, daylight } = config.environment;
+      if (weather === false) s.liveSession.weather = false;
+      else if (weather) {
+        const forecast = normalizeForecast(weather);
+        if (forecastState({ liveWeather: forecast }, world).forecast) {
+          s.liveWeather = forecast;
+          s.liveSession.weather = true;
+        }
+      }
+      if (daylight === false || (daylight === true && daylightState(world, config.startMinute) === "on"))
+        s.liveSession.daylight = daylight;
+    }
+  }
+}
+
+// Regenerate a packaged preview when it still matches the design. A user can
+// edit the native world or its scripted cast independently in the same folder.
+function managedWorld(design, native) {
+  const original = importedWorlds.get(native);
+  if (!original?.preview && (!original?.source || readPublicTransport(design) === undefined)) return;
+  const source = simulationSource(design);
+  let expected;
+  try { expected = liveSessionFiles(design, original.source ? { Simfile: source } : {}); }
+  catch { return native.worldFiles; }
+  const same = (left, right) => left === right || (!!left && !!right && isDeepStrictEqual(parse(left), parse(right)));
+  original.editedCast = !!native.liveDecisions && !isDeepStrictEqual(native.liveDecisions, JSON.parse(expected["browser-agents.json"]).decisions);
+  if (original.preview && !same(original.preview, expected["preview/Simfile"])) return native.worldFiles;
+  if (original.source && !same(original.source, expected.Simfile || source))
+    return { ...native.worldFiles, Simfile: original.source };
+  if (original.editedCast) return native.worldFiles;
+  return null;
+}
+
+export function mergeCompanion(design, native) {
+  if (!native) return;
+  const managed = managedWorld(design, native);
+  const adoptWorld = managed !== null && native.worldFiles?.Simfile && (!design.worldFiles || managed);
+  if (adoptWorld) {
+    // A compiled world uses the decision schedule and clock shipped alongside it.
+    if (importedWorlds.get(native)?.editedCast) design.liveDecisions = native.liveDecisions;
+    else if (native.liveDecisions?.length) {
+      const decisions = new Map(native.liveDecisions.map(d => [d.id, d]));
+      for (const decision of design.liveDecisions || []) decisions.set(decision.id, decision);
+      design.liveDecisions = [...decisions.values()];
+    }
+    if (native.liveSession) design.liveSession = { ...native.liveSession, ...design.liveSession };
+    if (!design.liveWeather && native.liveWeather && design.liveSession?.weather !== false)
+      design.liveWeather = structuredClone(native.liveWeather);
+  }
+  if (managed !== null && native.liveSession?.parking) {
+    design.liveSession ??= {};
+    const local = design.liveSession.parking || {}, imported = native.liveSession.parking;
+    design.liveSession.parking = Object.fromEntries([...new Set([...Object.keys(imported), ...Object.keys(local)])]
+      .map(id => [id, { ...imported[id], ...local[id] }]));
+  }
+  if (managed) design.worldFiles = managed;
+  else if (managed === undefined && native.worldFiles && !design.worldFiles) design.worldFiles = native.worldFiles;
+  if (native.follows && !design.follows) design.follows = native.follows;
+  const targets = new Map([design, ...design.teams, ...design.people].map((n) => [n.id, n]));
+  for (const source of [...native.teams, ...native.people]) {
+    const node = targets.get(source.name);
+    if (!node) continue;
+    for (const key of ["networks", "surfaces", "runtime", "memory", "execution", "schedule", "soul", "seed"])
+      if (source[key] !== undefined && node[key] === undefined && (key !== "networks" || source[key].length))
+        node[key] = source[key];
+    if (node.teamIds && source.toolsets?.length) {
+      const known = new Set(availableConnections(design, node).map((c) => c.name));
+      const extra = source.toolsets.flatMap((a) => a.connections).filter((c) => !known.has(c.name));
+      if (extra.length)
+        node.toolsets = [...(node.toolsets || []), { id: "native-tools", name: "Project tools", connections: extra }];
+    }
+    if (node.prompt === undefined && source.prompt && !/^# [^\n]+\n\n(?:Society|Team) id: /.test(source.prompt))
+      node.prompt = source.prompt;
+    if (node.prompt === undefined && source.nativePrompt && !/^# [^\n]+\n\nAgent id: /.test(source.instructions))
+      node.prompt = source.instructions;
+  }
+}

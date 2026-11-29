@@ -1,0 +1,191 @@
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../../node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --sans: "DM Sans", system-ui, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --ink: #f3f2f5;
+  --muted: #b0afb9;
+  --faint: #93939f;
+  --line: #37373f;
+  --chrome: #1d1d22;
+  --panel: #202025;
+  --base: #19191e;
+  --lime: #c2eb96;
+  --coral: #ff927f;
+  --text-label: 0.875rem;
+  font: 100%/1.45 var(--sans);
+  color: var(--ink);
+  background: var(--base);
+}
+* {
+  box-sizing: border-box;
+}
+:where(small) {
+  font-size: var(--text-label);
+}
+body {
+  margin: 0;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 3px;
+}
+b,
+strong {
+  font-weight: 640;
+}
+.icon {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  padding: 6px;
+  color: var(--muted);
+}
+.icon-btn:hover,
+.button.subtle:hover {
+  background: #36363e;
+  color: var(--ink);
+}
+.button {
+  min-height: 34px;
+  padding: 7px 12px;
+  border-radius: 7px;
+  font-weight: 640;
+  font-size: var(--text-label);
+  white-space: nowrap;
+}
+.button.outline,
+.button.soft {
+  border: 1px solid #46464f;
+  background: #2b2b32;
+  color: #eeeef1;
+}
+.button.outline:hover,
+.button.soft:hover {
+  background: #36363c;
+  border-color: #62616a;
+}
+.button.subtle,
+.button.quiet {
+  color: var(--muted);
+}
+.button.ink,
+.button.coral-action {
+  background: var(--coral);
+  border: 1px solid #ffa391;
+  color: #2b1a1a;
+  box-shadow: 0 1px 3px #0003;
+}
+.button.ink:hover,
+.button.coral-action:hover {
+  background: #ffa593;
+}
+.kicker {
+  color: var(--muted);
+  font-size: var(--text-label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 720;
+  line-height: 1.4;
+}
+.blue {
+  --hue: #adabf4;
+  --group-fill: #25252e;
+  --group-border: #48485f;
+  --icon-bg: #37364c;
+}
+.coral {
+  --hue: #f4ab90;
+  --group-fill: #2b2626;
+  --group-border: #5c4741;
+  --icon-bg: #46362f;
+}
+.green {
+  --hue: #8fcbb8;
+  --group-fill: #212b29;
+  --group-border: #3e5950;
+  --icon-bg: #2e4039;
+}
+.gold,
+.ink {
+  --hue: #eac27f;
+  --group-fill: #2b2925;
+  --group-border: #5a5041;
+  --icon-bg: #433c30;
+}
+.portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.robot-portrait {
+  background: radial-gradient(ellipse at 53% 43%, #4c5b57, #323d3d 61%, #222b2d);
+}
+.photo {
+  background-image: url("../src/cast.webp");
+  background-size: 300% 300%;
+  background-position: var(--px) var(--py);
+}
+.initials {
+  display: grid;
+  place-items: center;
+  background: var(--icon-bg, #39413a);
+  color: var(--hue, var(--lime));
+  font-weight: 650;
+}
+.avatar {
+  display: block;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 6px;
+  overflow: hidden;
+}
+hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 6px 0;
+}

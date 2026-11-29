@@ -1,0 +1,25 @@
+{
+  "name": "@noopolis/society-evian-newsroom",
+  "version": "0.1.0",
+  "description": "Évian, 15 June 2026. Use a week of news to forecast what the leaders will say.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "noopolis",
+    "spawnfile",
+    "simfile",
+    "society"
+  ],
+  "exports": {
+    "./noopolis.json": "./noopolis.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "noopolis.json"
+  ],
+  "noopolis": {
+    "kind": "society",
+    "slug": "evian-newsroom",
+    "format": "noopolis.design.v1"
+  }
+}

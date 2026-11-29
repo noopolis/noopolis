@@ -1,0 +1,33 @@
+{
+  "name": "noopolis",
+  "version": "0.1.0",
+  "description": "Open the Noopolis builder on a local folder and create projects from the Noopolis registry.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "noopolis": "bin/noopolis.js"
+  },
+  "scripts": {
+    "start": "node bin/start.js",
+    "test": "node --test server/*.test.js scripts/*.test.js"
+  },
+  "dependencies": {
+    "@noopolis/builder": "0.1.0",
+    "@noopolis/registry": "0.1.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "vite": "6.4.6"
+  },
+  "files": [
+    "bin/",
+    "server/",
+    "exports/",
+    "!**/*.test.js",
+    "!**/AGENTS.md",
+    "!**/CLAUDE.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  }
+}

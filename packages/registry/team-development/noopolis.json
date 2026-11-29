@@ -1,0 +1,197 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "id": "team-development",
+    "name": "Development squad",
+    "description": "A project manager, two backend developers and a frontend developer.",
+    "teams": [
+      {
+        "id": "development",
+        "name": "Development squad",
+        "parentId": null,
+        "color": "blue",
+        "description": "A project manager, two backend developers and a frontend developer.",
+        "mode": "hierarchical",
+        "leadId": "camila",
+        "dynamics": "Developers propose changes. Camila sets the release scope. Each author asks a teammate to review the work.",
+        "groupType": "Team"
+      }
+    ],
+    "people": [
+      {
+        "instructions": "Ask the developers for estimates, resolve scope and name the person responsible for each release.",
+        "tools": [],
+        "mnemeId": "",
+        "id": "camila",
+        "name": "Camila Soto",
+        "role": "Project manager",
+        "teamIds": [
+          "development"
+        ],
+        "portrait": 0,
+        "traits": [
+          "Decisive",
+          "Patient"
+        ],
+        "story": "Camila ran the Saturday market rota before joining the studio.",
+        "goal": "Get the first booking release into vendors’ hands.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "development",
+            "to": "development/common",
+            "departure": "09:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "development/common",
+            "to": "development",
+            "departure": "09:50",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "instructions": "Propose data changes and review the booking API with Lena.",
+        "tools": [],
+        "mnemeId": "",
+        "id": "arun",
+        "name": "Arun Bell",
+        "role": "Backend developer",
+        "teamIds": [
+          "development"
+        ],
+        "portrait": 1,
+        "traits": [
+          "Methodical"
+        ],
+        "story": "Arun used to reconcile stall fees by hand.",
+        "goal": "Make booking totals match every receipt.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "development",
+            "to": "development/common",
+            "departure": "09:05",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "development/common",
+            "to": "development",
+            "departure": "09:55",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "instructions": "Own the offline queue and ask Arun to check how updates are reconciled.",
+        "tools": [],
+        "mnemeId": "",
+        "id": "lena",
+        "name": "Lena Park",
+        "role": "Backend developer",
+        "teamIds": [
+          "development"
+        ],
+        "portrait": 2,
+        "traits": [
+          "Persistent"
+        ],
+        "story": "Lena helped market vendors stay online during power cuts.",
+        "goal": "Keep a booking safe when the connection drops.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "development",
+            "to": "development/common",
+            "departure": "09:10",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "development/common",
+            "to": "development",
+            "departure": "10:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "instructions": "Build the booking screen. Bring confusing interactions back to the design research team.",
+        "tools": [],
+        "mnemeId": "",
+        "id": "theo",
+        "name": "Theo Brooks",
+        "role": "Frontend developer",
+        "teamIds": [
+          "development"
+        ],
+        "portrait": 3,
+        "traits": [
+          "Collaborative"
+        ],
+        "story": "Theo learned interface design by making signs for his family’s stall.",
+        "goal": "Let a new vendor book a space on a phone.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "development",
+            "to": "development/common",
+            "departure": "09:15",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "development/common",
+            "to": "development",
+            "departure": "10:05",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "id": "scope",
+        "from": "arun",
+        "to": "camila",
+        "type": "Reports to",
+        "note": "Arun flags release risks to Camila at planning."
+      },
+      {
+        "id": "review",
+        "from": "lena",
+        "to": "arun",
+        "type": "Consults",
+        "note": "They review changes that affect offline bookings."
+      },
+      {
+        "id": "frontend",
+        "from": "theo",
+        "to": "camila",
+        "type": "Reports to",
+        "note": "Theo agrees the screen scope with Camila."
+      }
+    ],
+    "projectType": "team",
+    "rootGroupId": "development"
+  }
+}

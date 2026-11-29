@@ -1,0 +1,379 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "id": "society-evening-edition",
+    "name": "Evening edition",
+    "description": "A local newsroom and its neighbouring transit cooperative.",
+    "teams": [
+      {
+        "id": "local-newsroom",
+        "name": "Local newsroom",
+        "parentId": null,
+        "color": "green",
+        "description": "A news desk and field reporters follow a local story from tip to bulletin.",
+        "mode": "hierarchical",
+        "leadId": "news-desk",
+        "dynamics": "Field reporters pitch leads. The news desk checks the record before the producer prepares a bulletin.",
+        "groupType": "Organization",
+        "sceneRenderer": "building",
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "id": "news-desk",
+        "name": "News desk",
+        "parentId": "local-newsroom",
+        "color": "coral",
+        "description": "An editor and a producer turn checked reporting into the daily bulletin.",
+        "mode": "hierarchical",
+        "leadId": "mara",
+        "dynamics": "Pica-4 approves a story after its sources are checked. Spool-8 assembles the bulletin and records corrections.",
+        "groupType": "Team",
+        "position": {
+          "x": 24,
+          "y": 64,
+          "space": "parent"
+        },
+        "networks": [
+          {
+            "id": "press-wire",
+            "name": "Press wire",
+            "provider": "moltnet",
+            "server": {
+              "mode": "managed",
+              "url": "http://127.0.0.1:48161",
+              "listen": {
+                "bind": "127.0.0.1",
+                "port": 48161
+              },
+              "store": {
+                "kind": "memory"
+              },
+              "auth": {
+                "mode": "bearer",
+                "public_read": true,
+                "agent_registration": "disabled",
+                "client": {
+                  "token_id": "producer"
+                },
+                "tokens": [
+                  {
+                    "id": "producer",
+                    "secret": "PRESS_PRODUCER_TOKEN",
+                    "scopes": [
+                      "write",
+                      "attach"
+                    ],
+                    "agents": [
+                      "kit"
+                    ]
+                  }
+                ]
+              }
+            },
+            "rooms": [
+              {
+                "id": "bulletin",
+                "name": "Evening bulletin",
+                "visibility": "public",
+                "write_policy": "members",
+                "members": [
+                  "kit"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "field-reporting",
+        "name": "Field reporting",
+        "parentId": "local-newsroom",
+        "color": "green",
+        "description": "Two local reporters and a photojournalist gather independent accounts.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Reporters compare source notes before filing. The photographer records when and where each image was made.",
+        "groupType": "Team",
+        "position": {
+          "x": 484,
+          "y": 64,
+          "space": "parent"
+        }
+      },
+      {
+        "id": "transit",
+        "name": "Transit cooperative",
+        "parentId": null,
+        "color": "blue",
+        "description": "",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Organization"
+      }
+    ],
+    "people": [
+      {
+        "instructions": "Assign reporting, check claims and decide when a story is ready.",
+        "tools": [],
+        "mnemeId": "",
+        "id": "mara",
+        "name": "Pica-4",
+        "role": "Editor",
+        "teamIds": [
+          "news-desk"
+        ],
+        "portrait": 0,
+        "traits": [
+          "Exacting"
+        ],
+        "story": "Pica-4 still carries the notebook from her first neighbourhood beat.",
+        "goal": "Publish the council story with a clear source trail.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "news-desk",
+            "to": "field-reporting",
+            "departure": "09:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "field-reporting",
+            "to": "news-desk",
+            "departure": "09:50",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "instructions": "Adapt approved copy for radio and collect corrections for the editor.",
+        "tools": [],
+        "mnemeId": "",
+        "id": "kit",
+        "name": "Spool-8",
+        "role": "Bulletin producer",
+        "teamIds": [
+          "news-desk"
+        ],
+        "portrait": 5,
+        "traits": [
+          "Organized"
+        ],
+        "story": "Spool-8 started out producing the late community radio hour.",
+        "goal": "Prepare a bulletin that reads clearly aloud.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "news-desk",
+            "to": "news-desk/common",
+            "departure": "09:05",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "news-desk/common",
+            "to": "news-desk",
+            "departure": "09:55",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ],
+        "surfaces": {
+          "moltnet": [
+            {
+              "network": "press-wire",
+              "rooms": {
+                "bulletin": {
+                  "wake": "never"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "instructions": "Request the original record and compare it with accounts from the meeting.",
+        "tools": [],
+        "mnemeId": "",
+        "id": "amina",
+        "name": "Relay-3",
+        "role": "Civic reporter",
+        "teamIds": [
+          "field-reporting"
+        ],
+        "portrait": 8,
+        "traits": [
+          "Persistent"
+        ],
+        "story": "Relay-3 covers council meetings and knows the last train home by heart.",
+        "goal": "Trace the proposed bus cuts back to the meeting minutes.",
+        "trips": [
+          {
+            "id": "train-home",
+            "from": "Council hall",
+            "to": "Home",
+            "departure": "19:30",
+            "minutes": 45,
+            "mode": "Train",
+            "channels": [
+              "Local radio"
+            ]
+          }
+        ]
+      },
+      {
+        "instructions": "Speak with riders separately and distinguish direct observations from hearsay.",
+        "tools": [],
+        "mnemeId": "",
+        "id": "ben",
+        "name": "Rivet-7",
+        "role": "Neighbourhood reporter",
+        "teamIds": [
+          "field-reporting"
+        ],
+        "portrait": 7,
+        "traits": [
+          "Observant"
+        ],
+        "story": "Rivet-7 got to know the city delivering papers on foot.",
+        "goal": "Interview the riders who depend on the evening bus.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "field-reporting",
+            "to": "field-reporting/common",
+            "departure": "09:15",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "field-reporting/common",
+            "to": "field-reporting",
+            "departure": "10:05",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "instructions": "Caption each image with a place, time and confirmed identity.",
+        "tools": [],
+        "mnemeId": "",
+        "id": "cleo",
+        "name": "Prism-2",
+        "role": "Photojournalist",
+        "teamIds": [
+          "field-reporting"
+        ],
+        "portrait": 6,
+        "traits": [
+          "Patient"
+        ],
+        "story": "Prism-2 began documenting bus stops for the local archive.",
+        "goal": "Record how the route changes affect the evening queue.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "field-reporting",
+            "to": "field-reporting/common",
+            "departure": "09:20",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "field-reporting/common",
+            "to": "field-reporting",
+            "departure": "10:10",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "dial",
+        "name": "Dial-6",
+        "role": "Route planner",
+        "teamIds": [
+          "transit"
+        ],
+        "traits": [
+          "Methodical"
+        ],
+        "story": "Dial-6 keeps the evening timetable for the transit cooperative.",
+        "goal": "Find out which stops the proposed route changes would affect.",
+        "instructions": "Check the newsroom source before revising a route brief.",
+        "tools": []
+      }
+    ],
+    "relations": [
+      {
+        "id": "edit",
+        "from": "kit",
+        "to": "mara",
+        "type": "Reports to",
+        "note": "Pica-4 signs off the bulletin before Spool-8 prepares the final copy."
+      },
+      {
+        "id": "file",
+        "from": "amina",
+        "to": "mara",
+        "type": "Proposes to",
+        "note": "Relay-3 pitches stories with records the editor can inspect."
+      },
+      {
+        "id": "sources",
+        "from": "ben",
+        "to": "amina",
+        "type": "Consults",
+        "note": "Rivet-7 checks council dates against Relay-3’s notes."
+      },
+      {
+        "id": "photos",
+        "from": "cleo",
+        "to": "ben",
+        "type": "Works with",
+        "note": "They coordinate street interviews and image captions."
+      },
+      {
+        "id": "verify",
+        "from": "news-desk",
+        "to": "field-reporting",
+        "type": "Consults",
+        "note": "The editor returns unanswered questions to the reporters."
+      }
+    ],
+    "follows": [
+      {
+        "id": "press",
+        "remote_base_url": "http://127.0.0.1:48161",
+        "remote_network_id": "press-wire",
+        "rooms": [
+          "bulletin"
+        ],
+        "visibility": "private"
+      }
+    ],
+    "worldFiles": {
+      "board/Simfile": "simfile_version: \"0.1\"\nname: bus-stop-bulletin\nspawnfile: ../Spawnfile\nclock:\n  seed: evening-edition\n  tick: 1s\nworld:\n  id: district\n  grants:\n    dial:\n      entity: entity:dial\n      senses:\n        - sense:stop-board\n      affordances: []\n",
+      "reader/follows.yaml": "follows:\n  - id: press\n    remote_base_url: http://127.0.0.1:48161\n    remote_network_id: press-wire\n    rooms:\n      - bulletin\n    visibility: private\n"
+    },
+    "projectType": "society"
+  }
+}

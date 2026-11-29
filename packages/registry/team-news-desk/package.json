@@ -1,0 +1,25 @@
+{
+  "name": "@noopolis/team-news-desk",
+  "version": "0.1.0",
+  "description": "An editor and a producer turn checked reporting into the daily bulletin.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "noopolis",
+    "spawnfile",
+    "simfile",
+    "team"
+  ],
+  "exports": {
+    "./noopolis.json": "./noopolis.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "noopolis.json"
+  ],
+  "noopolis": {
+    "kind": "team",
+    "slug": "news-desk",
+    "format": "noopolis.design.v1"
+  }
+}

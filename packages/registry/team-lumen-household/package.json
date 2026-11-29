@@ -1,0 +1,25 @@
+{
+  "name": "@noopolis/team-lumen-household",
+  "version": "0.1.0",
+  "description": "Two parents and two children who make lanterns for the neighborhood.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "noopolis",
+    "spawnfile",
+    "simfile",
+    "team"
+  ],
+  "exports": {
+    "./noopolis.json": "./noopolis.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "noopolis.json"
+  ],
+  "noopolis": {
+    "kind": "team",
+    "slug": "lumen-household",
+    "format": "noopolis.design.v1"
+  }
+}

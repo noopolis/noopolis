@@ -1,0 +1,25 @@
+{
+  "name": "@noopolis/team-field-reporting",
+  "version": "0.1.0",
+  "description": "Two local reporters and a photojournalist gather independent accounts.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "noopolis",
+    "spawnfile",
+    "simfile",
+    "team"
+  ],
+  "exports": {
+    "./noopolis.json": "./noopolis.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "noopolis.json"
+  ],
+  "noopolis": {
+    "kind": "team",
+    "slug": "field-reporting",
+    "format": "noopolis.design.v1"
+  }
+}

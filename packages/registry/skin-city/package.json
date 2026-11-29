@@ -1,0 +1,25 @@
+{
+  "name": "@noopolis/skin-city",
+  "version": "0.1.0",
+  "description": "Neighborhoods with homes, workplaces and shared streets.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "noopolis",
+    "spawnfile",
+    "simfile",
+    "skin"
+  ],
+  "exports": {
+    "./noopolis.json": "./noopolis.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "noopolis.json"
+  ],
+  "noopolis": {
+    "kind": "skin",
+    "slug": "city",
+    "format": "noopolis.design.v1"
+  }
+}

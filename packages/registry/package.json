@@ -1,0 +1,17 @@
+{
+  "name": "@noopolis/registry",
+  "version": "0.1.0",
+  "description": "Index of the Noopolis registry packages: societies, organizations, teams and skins.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./registry.json": "./registry.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "registry.json"
+  ],
+  "engines": {
+    "node": ">=22"
+  }
+}

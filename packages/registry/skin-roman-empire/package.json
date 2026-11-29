@@ -1,0 +1,25 @@
+{
+  "name": "@noopolis/skin-roman-empire",
+  "version": "0.1.0",
+  "description": "Follow roads across provinces, then enter a city to meet its residents.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "noopolis",
+    "spawnfile",
+    "simfile",
+    "skin"
+  ],
+  "exports": {
+    "./noopolis.json": "./noopolis.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "noopolis.json"
+  ],
+  "noopolis": {
+    "kind": "skin",
+    "slug": "roman-empire",
+    "format": "noopolis.design.v1"
+  }
+}
