@@ -1,12 +1,8 @@
 import { isScalar, parse, parseDocument } from "yaml";
 import { isDeepStrictEqual } from "node:util";
-import { connection, availableConnections } from "@noopolis/builder/access.js";
-import { daylightState, forecastState } from "@noopolis/builder/city-environment.js";
-import { normalizeForecast } from "@noopolis/builder/weather-package.js";
-import { readPublicTransport } from "@noopolis/builder/public-transport.js";
-import { liveSessionFiles } from "@noopolis/builder/live-design.js";
-import { simulationSource } from "@noopolis/builder/project-config.js";
-import { streetWorldSource } from "@noopolis/builder/street-world-source.js";
+import { connection, availableConnections, daylightState, forecastState, normalizeForecast, readPublicTransport, simulationSource } from "@noopolis/builder/core";
+import { liveSessionFiles } from "@noopolis/builder/live";
+import { streetWorldSource } from "@noopolis/builder/street-network";
 
 const importedWorlds = new WeakMap();
 

@@ -166,7 +166,7 @@ strong {
   background: radial-gradient(ellipse at 53% 43%, #4c5b57, #323d3d 61%, #222b2d);
 }
 .photo {
-  background-image: url("../src/cast.webp");
+  background-image: url("../src/assets/cast.webp");
   background-size: 300% 300%;
   background-position: var(--px) var(--py);
 }

@@ -1,8 +1,6 @@
 import * as React from "react";
-import { sceneThumbnail } from "../scene-thumbnail.js";
-import { skinPreviewUrl } from "../routes.js";
-import { skinExample } from "../skin-preview.js";
-import { rendererRegistry } from "../renderers/index.js";
+import { sceneThumbnail, skinExample } from "../scene/index.js";
+import { skinPreviewUrl, rendererRegistry } from "../core/index.js";
 
 const scenes = { city: "Neighborhood", house: "Household", summit: "Summit hall" };
 

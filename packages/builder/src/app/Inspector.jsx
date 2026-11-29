@@ -1,10 +1,9 @@
 import * as React from "react";
-import { entity, kind, portraitOf } from "../model.js";
-import { groupIcon } from "../elements.js";
-import { drawRobotAvatars } from "../robot-avatars.js";
+import { entity, kind, portraitOf, drawIcons } from "../core/index.js";
+import { groupIcon } from "../ui/index.js";
+import { drawRobotAvatars } from "../robot/index.js";
 import { Portrait } from "./Portrait.jsx";
-import { drawIcons } from "../visuals.js";
-import { panelContent } from "../panels.js";
+import { panelContent } from "../editor/index.js";
 import { Action, Icon } from "./Controls.jsx";
 
 export function Inspector({ data, project, ui }) {

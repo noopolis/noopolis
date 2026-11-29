@@ -1,10 +1,10 @@
 import { AppLink } from "./AppLink.jsx";
 import * as React from "react";
-import { paletteSections, paletteTabs } from "../palette.js";
-import { destinations } from "../preset-panel.js";
-import { projectRoot } from "../projects.js";
-import { pageUrl } from "../routes.js";
-import { societyPreview } from "../society-preview.js";
+import { paletteSections, paletteTabs } from "../editor/index.js";
+import { destinations } from "../library/index.js";
+import { projectRoot } from "../presets/index.js";
+import { pageUrl } from "../core/index.js";
+import { societyPreview } from "../ui/index.js";
 import { Action, Icon } from "./Controls.jsx";
 import { SkinPreview, SkinPreviewLink } from "./WorldCover.jsx";
 

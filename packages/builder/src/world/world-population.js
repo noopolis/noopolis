@@ -1,0 +1,83 @@
+import { applyDailyRoutines } from "./daily-routines.js";
+import { transportCity, isHousehold } from "../core/index.js";
+import { installCityFacilities, installedCityFacilities, requestedCityFacilities } from "./world-population-facilities.js";
+import { fillPopulation, identities } from "./world-population-placement.js";
+import { authoredPopulation, savePopulationRecords } from "./world-population-records.js";
+export { sealWorldPopulation } from "./world-population-records.js";
+
+// The Spawnfile browser compiler accepts at most 512 distinct actors per project.
+const actorLimit = 512;
+function protectedSeats(project, { mutable, records }) {
+  const fixed = project.people.filter(person => !mutable.has(person.id));
+  const occupied = new Set(fixed.flatMap(person => person.teamIds));
+  const parents = new Set(project.teams.map(group => group.parentId));
+  // A placed school keeps one staff seat, so the world cannot shrink below its teacher.
+  const opened = ["school", "mall", "restaurant"].map(key => records.facilities?.[key]);
+  const empty = project.teams.filter(group => (opened.includes(group.id) ||
+    records.teams && Object.hasOwn(records.teams, group.id)) &&
+    !mutable.has(group.id) && !occupied.has(group.id) && !parents.has(group.id));
+  return { people: fixed.length, homes: empty.filter(isHousehold).map(group => group.id),
+    work: empty.filter(group => !isHousehold(group)).map(group => group.id) };
+}
+function describe(project, { mutable }, seats) {
+  const homes = project.teams.filter(isHousehold);
+  return {
+    kind: project.projectType || "society", houses: homes.length, agents: project.people.length,
+    minHouses: homes.filter(group => !mutable.has(group.id)).length,
+    minAgents: seats.people + Math.max(seats.homes.length, seats.work.length),
+    supportsHouses: transportCity(project), maxHouses: Math.min(actorLimit, 8000 - (project.teams.length - homes.length)),
+    maxAgents: actorLimit, facilities: installedCityFacilities(project, transportCity(project)),
+  };
+}
+export function populationInfo(project) {
+  const records = authoredPopulation(project);
+  return describe(project, records, protectedSeats(project, records));
+}
+
+function target(key, value, min, max) {
+  if (!Number.isSafeInteger(value) || value < 0) throw Error("Choose a whole number of " + key + " at least zero.");
+  if (value < min) throw Error("Keep at least " + min + " " + (min === 1 ? key.slice(0, -1) : key) +
+    " to preserve authored or referenced members and places.");
+  if (value > max) throw Error("The project supports at most " + max + " " + key + ".");
+  return value;
+}
+
+export function resizeWorldPopulation(project, options = {}) {
+  if (!options || typeof options !== "object" || Array.isArray(options)) throw Error("Choose a population for this project.");
+  const records = authoredPopulation(project);
+  const seats = protectedSeats(project, records), info = describe(project, records, seats);
+  if (options.houses !== undefined && !info.supportsHouses && options.houses !== info.houses)
+    throw Error("Houses belong to a society with a city view.");
+  let houses = options.houses === undefined ? info.houses : options.houses;
+  if (options.houses === undefined && info.supportsHouses && !houses && !info.agents && !project.teams.length &&
+      Number.isSafeInteger(options.agents) && options.agents > 0) houses = Math.ceil(options.agents / 4);
+  const requested = requestedCityFacilities(options.facilities, info);
+  const staff = ["school", "mall", "restaurant"].filter(key => requested[key]).length;
+  const needAgents = seats.people + Math.max(seats.homes.length + houses - info.minHouses, seats.work.length + staff);
+  const agents = options.agents === undefined ? Math.max(info.agents + staff, needAgents) : options.agents;
+  if (staff && agents < needAgents)
+    throw Error((requested.school && staff === 1 ? "A school needs a teacher." : "Each new place needs staff.") +
+      " Choose at least " + needAgents + " agents.");
+  const resized = houses !== info.houses || agents !== info.agents + staff;
+  if (!resized && !Object.values(requested).some(Boolean)) return project;
+  if (resized) {
+    target("houses", houses, info.minHouses, info.maxHouses);
+    target("agents", agents, info.minAgents + staff, info.maxAgents);
+  }
+  if (info.supportsHouses && agents < needAgents)
+    throw Error("Each new house needs a resident. Choose at least " + needAgents +
+      " agents for " + houses + " houses.");
+
+  const next = structuredClone(project);
+  // Placing a facility alone keeps every existing resident and only adds a school's teacher.
+  if (resized) {
+    next.teams = next.teams.filter(node => !records.mutable.has(node.id));
+    next.people = next.people.filter(node => !records.mutable.has(node.id));
+  }
+  const installed = installCityFacilities(next, requested, identities(next));
+  const previous = new Map(project.people.filter(node => records.mutable.has(node.id)).map(node => [node.id, node]));
+  const { addedPeople, addedTeams } = fillPopulation(next, { houses, agents, city: info.supportsHouses, previous, seats });
+  if (options.routines !== false) applyDailyRoutines(next, addedPeople);
+  savePopulationRecords(next, records.records, addedPeople, addedTeams, installed);
+  return next;
+}

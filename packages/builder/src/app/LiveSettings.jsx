@@ -1,13 +1,8 @@
 import * as React from "react";
 import { parseDocument } from "yaml";
-import { configureDaylight, configureWeather } from "../simulation.js";
-import { applyWorldTransport, readWorldTransport } from "../world-transport.js";
-import { daylightState, forecastState } from "../city-environment.js";
-import { simulationSource, tickMinutes } from "../project-config.js";
-import { defaultForecast } from "../weather-package.js";
-import { TRAVEL_MODES } from "../model.js";
-import { canAddCanalRoutines } from "../canal-routines.js";
-import { adoptSavedCanalRoutines, streetTrafficSetting } from "../saved-street-settings.js";
+import { configureDaylight, configureWeather, applyWorldTransport, readWorldTransport } from "../world/index.js";
+import { daylightState, forecastState, simulationSource, tickMinutes, defaultForecast, TRAVEL_MODES } from "../core/index.js";
+import { canAddCanalRoutines, adoptSavedCanalRoutines, streetTrafficSetting } from "../presets/index.js";
 import { PublicTransportFields } from "./PublicTransportFields.jsx";
 
 export function LiveSettings({ project, input, onSave, close }) {

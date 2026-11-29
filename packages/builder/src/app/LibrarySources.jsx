@@ -1,7 +1,6 @@
 import * as React from "react";
-import { assetKinds } from "../catalog.js";
-import { exportLibrary } from "../library-actions.js";
-import { pageUrl } from "../routes.js";
+import { assetKinds, exportLibrary } from "../library/index.js";
+import { pageUrl } from "../core/index.js";
 import { Icon } from "./Controls.jsx";
 
 export function LibrarySources({ data, libraries, source, onSource, onCreate, hasPersonalEntries, children }) {

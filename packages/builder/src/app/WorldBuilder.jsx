@@ -1,13 +1,8 @@
 import * as React from "react";
-import { routineCandidates } from "../daily-routines.js";
-import { checkWorldInput } from "../live-engine.js";
-import { sessionInput } from "../live-input.js";
-import { validateSociety } from "../model.js";
-import { projectFiles } from "../spawnfile.js";
-import { readWorldActivities } from "../world-activities.js";
-import { planWorldDraft, sizeWorldDraft } from "../world-builder.js";
-import { populationInfo } from "../world-population.js";
-import { readWorldTransport } from "../world-transport.js";
+import { routineCandidates, readWorldActivities, planWorldDraft, sizeWorldDraft, populationInfo, readWorldTransport } from "../world/index.js";
+import { checkWorldInput, sessionInput } from "../live/index.js";
+import { validateSociety } from "../core/index.js";
+import { projectFiles } from "../export/index.js";
 import { Icon } from "./Controls.jsx";
 import { WorldDailyLife } from "./WorldDailyLife.jsx";
 import { WorldPlacement } from "./WorldPlacement.jsx";

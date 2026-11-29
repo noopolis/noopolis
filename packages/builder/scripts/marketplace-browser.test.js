@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createServer } from "vite";
 import { loadWorkspace } from "../../noopolis/server/workspace.js";
-import { STORAGE } from "../src/model.js";
+import { STORAGE } from "../src/core/index.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const repo = path.resolve(root, "../..");

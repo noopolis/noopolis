@@ -3,7 +3,7 @@ import http from "node:http";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isLibraryFile, legacyPages, pagePaths } from "@noopolis/builder/routes.js";
+import { isLibraryFile, legacyPages, pagePaths } from "@noopolis/builder/core";
 import { BoundaryError } from "./fsafe.js";
 import { loadWorkspace, saveWorkspace } from "./workspace.js";
 

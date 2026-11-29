@@ -1,15 +1,10 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { projectFiles } from "../spawnfile.js";
-import { sessionInput } from "../live-input.js";
-import { cityEnvironment } from "../city-environment.js";
-import { checkWorldInput, openWorldWorker } from "../live-engine.js";
+import { projectFiles, saveDownload } from "../export/index.js";
+import { sessionInput, checkWorldInput, openWorldWorker, frameTransition } from "../live/index.js";
+import { cityEnvironment, readPublicTransport, mergeRoadChanges } from "../core/index.js";
 import { LiveSettings } from "./LiveSettings.jsx";
 import { LiveTransit, LiveVehicles } from "./LiveVehicles.jsx";
-import { readPublicTransport } from "../public-transport.js";
-import { frameTransition } from "../live-motion.js";
-import { mergeRoadChanges } from "../street-road-changes.js";
-import { saveDownload } from "../io.js";
 
 function inputFor(project) {
   try {

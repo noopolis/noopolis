@@ -30,12 +30,12 @@
 .start-art::before, .start-card.presets .start-art::after {
   content: ""; position: absolute; inset: 0; background: center / 96% auto no-repeat;
 }
-.start-card.society .start-art::before { background-image: url("../src/welcome-city.webp"); }
-.start-card.organization .start-art::before { background-image: url("../src/welcome-office.webp"); }
-.start-card.presets .start-art::before { background-image: url("../src/welcome-summit.webp"); background-size: 90% auto; background-position: 118% 30%; }
+.start-card.society .start-art::before { background-image: url("../src/assets/welcome-city.webp"); }
+.start-card.organization .start-art::before { background-image: url("../src/assets/welcome-office.webp"); }
+.start-card.presets .start-art::before { background-image: url("../src/assets/welcome-summit.webp"); background-size: 90% auto; background-position: 118% 30%; }
 .start-card.presets .start-art::after {
   clip-path: polygon(0 0, 62% 0, 33% 100%, 0 100%); background-color: #3a504a;
-  background-image: url("../src/welcome-city.webp"); background-size: 94% auto; background-position: -235% 80%;
+  background-image: url("../src/assets/welcome-city.webp"); background-size: 94% auto; background-position: -235% 80%;
 }
 .start-copy { display: grid; gap: 6px; align-content: start; padding: 14px 15px 17px; }
 .start-copy strong { display: flex; justify-content: space-between; align-items: center; gap: 5px; font-size: clamp(15px, 1.7cqi, 19px); }

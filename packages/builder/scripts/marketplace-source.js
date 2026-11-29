@@ -2,8 +2,8 @@ import { readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { readSource } from "../../noopolis/server/import.js";
 import { inspectContained } from "../../noopolis/server/fsafe.js";
-import { projectFiles } from "../src/spawnfile.js";
-import { validateSociety } from "../src/model.js";
+import { projectFiles } from "../src/export/index.js";
+import { validateSociety } from "../src/core/index.js";
 
 // Each organization is a registry package named org-<slug>. Its editable source is in source/.
 export const registryDirectory = fileURLToPath(new URL("../../registry/", import.meta.url));

@@ -1,7 +1,7 @@
 import { AppLink } from "./AppLink.jsx";
 import * as React from "react";
-import { pageUrl } from "../routes.js";
-import { downloadZip } from "../io.js";
+import { pageUrl } from "../core/index.js";
+import { downloadZip } from "../export/index.js";
 import { Icon } from "./Controls.jsx";
 import { Portrait } from "./Portrait.jsx";
 import {
@@ -15,7 +15,7 @@ import {
   reader,
   room,
   yamlText,
-} from "../bulletin-example.js";
+} from "../presets/index.js";
 
 const team = (id) => bulletinSociety.teams.find((t) => t.id === id).name;
 const newsroom = team("local-newsroom");

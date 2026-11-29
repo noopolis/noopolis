@@ -10,7 +10,7 @@ const folders = ["scripts", "packages/builder/src", "packages/builder/scripts",
   "packages/noopolis/bin", "packages/noopolis/server", "packages/noopolis/scripts"];
 
 export const testFiles = () => folders.flatMap((folder) =>
-  readdirSync(path.join(repo, folder)).filter((name) => name.endsWith(".test.js")).map((name) => path.join(folder, name)));
+  readdirSync(path.join(repo, folder), { recursive: true }).filter((name) => name.endsWith(".test.js")).map((name) => path.join(folder, name)));
 
 const args = process.argv.slice(2);
 const env = { ...process.env };

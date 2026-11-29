@@ -1,15 +1,13 @@
 import * as React from "react";
 import { useSearch } from "wouter/use-browser-location";
-import { closeSkinPreview, openSkinPreview } from "../navigation.js";
-import { rendererRegistry } from "../renderers/index.js";
-import { categories, categoryHelp, libraryGroups } from "../library-items.js";
-import { destinations } from "../preset-panel.js";
+import { closeSkinPreview, openSkinPreview } from "../editor/index.js";
+import { rendererRegistry } from "../core/index.js";
+import { categories, categoryHelp, libraryGroups, destinations, editLibraryAgent } from "../library/index.js";
 import { Icon } from "./Controls.jsx";
 import { LibraryCard } from "./LibraryCard.jsx";
 import { LibrarySources } from "./LibrarySources.jsx";
 import { LibraryEntryDialog } from "./LibraryEntryDialog.jsx";
 import { SkinWorldPreview } from "./SkinWorldPreview.jsx";
-import { editLibraryAgent } from "../library-agent-form.js";
 
 const sourceKey = "noopolis.library.source.v1";
 

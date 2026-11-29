@@ -1,6 +1,6 @@
 import * as React from "react";
-import { drawRobotAvatar, robotFaces } from "../robot-avatars.js";
-import { initials, portraitOf } from "../model.js";
+import { drawRobotAvatar, robotFaces } from "../robot/index.js";
+import { initials, portraitOf } from "../core/index.js";
 
 export function Portrait({ agent }) {
   const canvas = React.useRef(null);
