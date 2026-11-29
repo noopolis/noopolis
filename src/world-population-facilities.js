@@ -5,22 +5,31 @@ import { landmarkKind } from "./orbit-scope.js";
 export function installedCityFacilities(project, city) {
   const park = !!project.outdoorPlaces?.some(place => place.kind === "park");
   const candidate = city && project.teams.some(team => landmarkKind(project, team) === "school");
-  const school = !!candidate && [...cityLayout(project).places.values()].some(place => place.kind === "school");
-  return { school, park };
+  const places = candidate || city ? [...cityLayout(project).places.values()] : [];
+  const school = !!candidate && places.some(place => place.kind === "school");
+  const venue = use => !!city && places.some(place => place.use === use);
+  return { school, park, mall: venue("mall"), restaurant: venue("restaurant") };
 }
 
 export function requestedCityFacilities(choices, info) {
   if (choices === undefined) return {};
   if (!choices || Array.isArray(choices) || typeof choices !== "object" || Object.entries(choices)
-    .some(([key, selected]) => !["school", "park"].includes(key) || typeof selected !== "boolean"))
-    throw Error("Choose a school or park for this city.");
+    .some(([key, selected]) => !FACILITIES.includes(key) || typeof selected !== "boolean"))
+    throw Error("Choose a school, park, mall or restaurant for this city.");
   const missing = Object.fromEntries(Object.entries(choices).filter(([key, selected]) => selected && !info.facilities[key]));
-  if (Object.keys(missing).length && !info.supportsHouses) throw Error("Schools and parks belong to a society with a city view.");
+  if (Object.keys(missing).length && !info.supportsHouses) throw Error("Schools, parks, malls and restaurants belong to a society with a city view.");
   return missing;
 }
 
+export const FACILITIES = ["school", "park", "mall", "restaurant"];
+// Visitor venues for the leisure plugs. Each has a reason to exist: shopping and strolls, or meals.
+const venues = {
+  mall: { use: "mall", name: (where, roman) => where ? where + (roman ? " Market Hall" : " Arcade") : roman ? "Forum Market Hall" : "City Arcade" },
+  restaurant: { use: "restaurant", name: (where, roman) => where ? where + (roman ? " Taberna" : " Kitchen") : roman ? "Forum Taberna" : "Corner Kitchen" },
+};
+
 export function installCityFacilities(project, requested, named) {
-  if (!requested.school && !requested.park) return {};
+  if (!FACILITIES.some(key => requested[key])) return {};
   // Match the neighborhood that has the most homes. A simple city can use
   // its root; a province-based world puts the site inside an actual town.
   const layout = cityLayout(project), districts = [...layout.districts.values()];
@@ -40,6 +49,13 @@ export function installCityFacilities(project, requested, named) {
     const { id, name } = named("park", n => n === 1 ? base : base + " " + n);
     project.outdoorPlaces = [...(project.outdoorPlaces || []), { id, name, kind: "park", district: parent?.id || project.id }];
     installed.park = id;
+  }
+  for (const [key, venue] of Object.entries(venues)) if (requested[key]) {
+    const base = venue.name(parent?.name, roman);
+    const { id, name } = named(key, n => n === 1 ? base : base + " " + n);
+    project.teams.push({ ...teamFields(id, name, parent?.id || null, "coral"), groupType: "Organization", mapSymbol: "office",
+      buildingUse: venue.use, ...(parent && { cityDistrict: parent.id }) });
+    installed[key] = id;
   }
   return installed;
 }
