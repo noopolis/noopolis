@@ -1,8 +1,7 @@
-import { openWorkspaceData, withoutProject, workspaceStorage } from "./shared-state.js";
+import { openWorkspaceData, withoutProject, workspaceStorage, pageUrl, projectForUrl, syncPlace, visitScene, setToolContext, prepareExample, entity, kind, sceneHash, chosenSkin } from "../core/index.js";
 import { canvasViews, newState, saveView, memoryPackets, forgetProjectView, bindWorkspaceSession } from "./page-state.js";
 import { createLibraryStore, portableItems, saveAgent, useLibraryItem, catalogAction, changeAccess, presetAction } from "../library/index.js";
 import { togglePalette, bindNavigation, openUrl, editSimulation, createEditing, openReplay } from "../editor/index.js";
-import { pageUrl, projectForUrl, syncPlace, visitScene, setToolContext, prepareExample, entity, kind, sceneHash, chosenSkin } from "../core/index.js";
 import { installWorldPackage, removeTransportPackage } from "../world/index.js";
 import { bindWorkspace } from "./workspace-events.js";
 import { mountBuilder } from "./index.jsx";

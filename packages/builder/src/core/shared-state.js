@@ -1,4 +1,5 @@
-import { emptyWorkspace, readWorkspace, STORAGE, mergeRoadChanges } from "../core/index.js";
+import { emptyWorkspace, readWorkspace, STORAGE } from "./model.js";
+import { mergeRoadChanges } from "./street-road-changes.js";
 
 // Apply just this tab's edits to the most recently saved workspace.
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);

@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emptyWorkspace, FORMAT } from "../core/index.js";
+import { emptyWorkspace, FORMAT, mergeWorkspace } from "../core/index.js";
 import { blankProject, captureTemplate } from "../presets/index.js";
 import { AGENT_FORMAT, ASSET_FORMAT, LIBRARY_FORMAT, readDefinition, readLibrary } from "./library-format.js";
 import { createLibraryStore, entryRef } from "./library-store.js";
 import { libraryGroups, personalLibrary } from "./library-items.js";
-import { mergeWorkspace } from "../app/shared-state.js";
 
 const url = "https://studio.example/library.json";
 const profile = { id: "relay", name: "Relay", role: "Editor", prompt: "Check the source.", seed: "The night shift meets at nine." };

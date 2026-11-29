@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { installRoadChanges, mergeRoadChanges } from "./street-road-changes.js";
-import { mergeWorkspace } from "../app/shared-state.js";
+import { mergeWorkspace } from "./shared-state.js";
 
 const close = (section, tick = 1) => ({ tick, section, closed: true });
 

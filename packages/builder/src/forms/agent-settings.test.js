@@ -1,8 +1,7 @@
-import { mergeWorkspace } from "../app/shared-state.js";
+import { mergeWorkspace, demo, validateSociety, attachAsset, effectiveConnections, documentPage, pageUrl, projectForUrl } from "../core/index.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parse } from "yaml";
-import { demo, validateSociety, attachAsset, effectiveConnections, documentPage, pageUrl, projectForUrl } from "../core/index.js";
 import { memorySettings, readAgentSettings } from "./agent-settings.js";
 import { catalog, assetConnections } from "../library/index.js";
 import { projectFiles } from "../export/index.js";
