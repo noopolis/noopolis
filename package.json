@@ -15,8 +15,9 @@
     "build": "npm run build -w @noopolis/builder && npm run build -w @noopolis/website",
     "start": "node packages/noopolis/bin/start.js",
     "registry": "node scripts/build-registry.js",
-    "test": "node scripts/test.js",
-    "test:browser": "node scripts/test.js --browser"
+    "lint:deps": "depcruise packages scripts website/src website/scripts website/astro.config.mjs",
+    "test": "npm run lint:deps && node scripts/test.js",
+    "test:browser": "npm run lint:deps && node scripts/test.js --browser"
   },
   "engines": {
     "node": ">=22"
