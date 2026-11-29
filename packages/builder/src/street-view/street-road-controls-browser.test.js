@@ -7,13 +7,13 @@ import test from "node:test";
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const harness = `
 import "../../styles/main.css";
-import { editorPane } from "../editor/index.js";
-import { mountScene } from "../scene/index.js";
+import {editorPane} from "../editor/editor-view.js";
+import {mountScene} from "../scene/scene-views.js";
 import { initialView } from "../app/page-state.js";
-import { canalMetropolis } from "../presets/index.js";
-import { metropolisScene } from "../city/index.js";
-import { cityCamera } from "../render/index.js";
-import { streetFaceDepth } from "../street-network/index.js";
+import {canalMetropolis} from "../presets/canal-ward.js";
+import {metropolisScene} from "../city/street-models.js";
+import {cityCamera} from "../render/city-painter.js";
+import {streetFaceDepth} from "../street-network/street-vehicle-picking.js";
 
 const p = canalMetropolis(2), city = metropolisScene(p), ui = initialView(p);
 const physical = city.streetPaths.roads;

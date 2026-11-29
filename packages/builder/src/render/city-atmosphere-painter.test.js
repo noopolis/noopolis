@@ -126,8 +126,8 @@ test("the same atmospheric pixels respect roofs, cars and cloud depth across all
   { skip: !process.env.NOOPOLIS_PLAYWRIGHT }, async t => {
     const [{ chromium },{ build }] = await Promise.all([import(process.env.NOOPOLIS_PLAYWRIGHT), import("esbuild")]);
     const bundle = await build({ stdin: { resolveDir: fileURLToPath(new URL(".", import.meta.url)), contents: [
-      'import {cityPainter} from "./city-painter.js";import {cityMesh} from "../graphics/index.js";',
-      'import {cityLighting} from "../graphics/index.js";import {trafficInstances} from "./traffic-models.js";',
+      'import {cityPainter} from "./city-painter.js";import {cityMesh} from "../graphics/city-mesh.js";',
+      'import {cityLighting} from "../graphics/city-lighting.js";import {trafficInstances} from "./traffic-models.js";',
       "window.probe = backend => ("+inspect.toString()+")(backend,cityPainter,cityMesh,cityLighting,trafficInstances);",
     ].join("\n") }, bundle: true, format: "iife", write: false });
     const browser = await chromium.launch({ channel: "chrome", headless: true });

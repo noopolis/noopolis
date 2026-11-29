@@ -93,7 +93,7 @@ test("a curved dimensional roof sign draws its bright face, shaded returns and a
     const { outputFiles } = await build({ stdin: { resolveDir: fileURLToPath(new URL(".",import.meta.url)),
       contents: `
         import { cityMesh } from "./city-mesh.js";
-        import { cityPainter } from "../render/index.js";
+        import {cityPainter} from "../render/city-painter.js";
         import { drawSignLine } from "./city-sign-type.js";
         window.signPilot = backend => {
           document.body.replaceChildren();
