@@ -16,7 +16,9 @@ try {
   } else {
     const { createServer } = await import("vite");
     const plugins = folder ? [developmentFolder(path.resolve(folder))] : [];
-    const dev = await createServer({ root: BUILDER_ROOT, configFile: config, plugins, server: port ? { port } : {} });
+    // An explicit --port, including 0 for any free port, overrides the config's fixed dev port.
+    const explicitPort = argv.some((a) => a === "--port" || a.startsWith("--port="));
+    const dev = await createServer({ root: BUILDER_ROOT, configFile: config, plugins, server: explicitPort ? { port } : {} });
     await dev.listen();
     dev.printUrls();
     dev.bindCLIShortcuts({ print: true });
