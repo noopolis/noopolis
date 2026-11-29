@@ -1,0 +1,115 @@
+// Run with `npm run lint:deps`. Every rule is an error; `npm test` runs this first.
+const SRC = "^packages/builder/src/";
+
+// Builder feature folders, lowest layer first. A folder imports only folders before it.
+const LAYERS = ["core", "graphics", "robot", "render", "street-network", "interiors", "ui", "city",
+  "street-places", "live", "export", "folder", "world", "summit", "presets", "orbit", "building",
+  "street-view", "scene", "forms", "library", "editor", "app"];
+
+const TEST = "\\.test\\.js$";
+// Files that run on their own rather than being imported.
+const ENTRY_POINTS = [
+  `${SRC}app/entry\\.js$`, // index.html
+  `${SRC}live/live-(runtime|input)\\.js$`, // bundled into the live engine worker by scripts/build-browser-engines.js
+  "^packages/noopolis/exports/", // copied into exported projects as text
+  "^packages/noopolis/bin/",
+  "^packages/builder/scripts/[^/]+\\.(mjs|ts)$", // command-line tools and harness files copied into exports
+  "^packages/builder/scripts/(build-browser-engines|tool-access)\\.js$",
+  "^scripts/(build-registry|test)\\.js$",
+  "(^|/)[^/]+\\.config\\.(js|mjs|cjs|ts)$",
+  "^website/src/content\\.config\\.ts$",
+  "^packages/builder/scripts/[^/]+-driver\\.js$", // UI drivers shared by browser tests
+  TEST,
+];
+// Copied into an exported project, where these siblings exist.
+const EXPORTED_RUNTIME = ["^packages/builder/scripts/(play-session|project-wiring)\\.mjs$", "^packages/noopolis/exports/"];
+const PRODUCTION = ["^packages/builder/src/", "^packages/noopolis/(bin|server|exports)/", "^website/src/"];
+
+const layerRules = LAYERS.slice(0, -1).map((folder, index) => ({
+  name: "layer-" + folder,
+  comment: `${folder} imports only the folders listed before it in LAYERS.`,
+  severity: "error",
+  from: { path: `${SRC}${folder}/`, pathNot: TEST },
+  to: { path: `${SRC}(${LAYERS.slice(index + 1).join("|")})/` },
+}));
+
+/** @type {import('dependency-cruiser').IConfiguration} */
+module.exports = {
+  forbidden: [
+    { name: "no-circular", severity: "error", from: {}, to: { circular: true } },
+    {
+      name: "no-orphans",
+      comment: "A module nothing imports and that imports nothing is dead.",
+      severity: "error",
+      from: { orphan: true, pathNot: [...ENTRY_POINTS, "\\.d\\.ts$", "\\.json$"] },
+      to: {},
+    },
+    {
+      name: "no-unused",
+      comment: "Every module is reachable from an entry point or the module a test covers.",
+      severity: "error",
+      from: { path: ENTRY_POINTS.filter((p) => p !== TEST), pathNot: TEST },
+      to: { path: "^(packages|scripts|website)/", pathNot: [...ENTRY_POINTS, "\\.json$"], reachable: false },
+    },
+    {
+      name: "no-unresolvable",
+      severity: "error",
+      from: { pathNot: EXPORTED_RUNTIME },
+      to: { couldNotResolve: true },
+    },
+    {
+      name: "not-to-dev-dep",
+      comment: "Shipped code may not rely on a devDependency.",
+      severity: "error",
+      from: { path: PRODUCTION, pathNot: [TEST, "^packages/noopolis/bin/start\\.js$"] },
+      to: { dependencyTypes: ["npm-dev"], dependencyTypesNot: ["type-only"] },
+    },
+    {
+      name: "no-deep-workspace-import",
+      comment: "Reach another workspace through its package name and package.json exports, never by relative path.",
+      severity: "error",
+      from: { path: "^(packages/[^/]+|scripts|website)/" },
+      to: { dependencyTypes: ["local"], dependencyTypesNot: ["aliased-workspace"], path: "^(packages/[^/]+|scripts|website)/", pathNot: "^$1/" },
+    },
+    {
+      name: "builder-not-to-cli",
+      comment: "The CLI depends on the builder, never the reverse.",
+      severity: "error",
+      from: { path: "^packages/builder/" },
+      to: { path: "^packages/noopolis/" },
+    },
+    {
+      name: "registry-data-only",
+      comment: "Registry packages hold generated data, no code.",
+      severity: "error",
+      from: { path: "^packages/registry/" },
+      to: {},
+    },
+    {
+      name: "feature-barrels",
+      comment: "Builder folders import each other only through the other folder's index.js.",
+      severity: "error",
+      from: { path: `${SRC}([^/]+)/` },
+      to: { path: SRC, pathNot: [`${SRC}$1/`, `${SRC}[^/]+/index\\.js$`] },
+    },
+    {
+      name: "outside-through-barrels",
+      comment: "Code outside the builder's src reaches it only through feature barrels.",
+      severity: "error",
+      from: { pathNot: SRC },
+      to: { path: SRC, pathNot: `${SRC}[^/]+/index\\.js$` },
+    },
+    ...layerRules,
+  ],
+  options: {
+    doNotFollow: { path: "node_modules" },
+    exclude: { path: "^(packages/[^/]+/dist|website/dist|website/\\.astro|\\.claude)/" },
+    combinedDependencies: false,
+    enhancedResolveOptions: {
+      exportsFields: ["exports"],
+      conditionNames: ["import", "require", "node", "default"],
+      mainFields: ["module", "main"],
+      extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".json"],
+    },
+  },
+};
