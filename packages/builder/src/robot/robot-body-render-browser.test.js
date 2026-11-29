@@ -103,9 +103,9 @@ const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("each city painter draws the actual avatar, seats, floor fades and occluding walls", { skip: !driver }, async t => {
   const [{ chromium }, { build }] = await Promise.all([import(driver), import("esbuild")]);
   const bundle = await build({ stdin: { contents: `
-    import {cityCamera, cityPainter, placeAt} from "../render/index.js";
-    import {cityMesh} from "../graphics/index.js";
-    import {trafficInstances} from "../render/index.js";
+    import {cityCamera,cityPainter,placeAt} from "../render/city-painter.js";
+    import {cityMesh} from "../graphics/city-mesh.js";
+    import {trafficInstances} from "../render/traffic-models.js";
     import {detailedRobotParts} from "./robot-body.js";
     window.sample = backend => (${compareBodies.toString()})(backend,cityPainter,cityCamera,cityMesh,trafficInstances,detailedRobotParts,placeAt);
   `, resolveDir: fileURLToPath(new URL(".", import.meta.url)) }, bundle: true, write: false, logLevel: "silent" });

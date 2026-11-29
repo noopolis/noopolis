@@ -11,12 +11,12 @@ const options = { skip: !driver, timeout: 90000 };
 
 const harness = `
 import "../../styles/main.css";
-import { editorPane } from "../editor/index.js";
-import { mountScene } from "../scene/index.js";
+import {editorPane} from "../editor/editor-view.js";
+import {mountScene} from "../scene/scene-views.js";
 import { initialView } from "../app/page-state.js";
-import { drawIcons } from "../core/index.js";
-import { canalMetropolis, canalWard, romanEmpire } from "../presets/index.js";
-import { summitWorld } from "../summit/index.js";
+import {drawIcons} from "../core/visuals.js";
+import {canalMetropolis,canalWard} from "../presets/canal-ward.js";import {romanEmpire} from "../presets/roman-empire-preset.js";
+import {summitWorld} from "../summit/summit-worlds.js";
 
 const designs = {
   city: () => canalWard(3),

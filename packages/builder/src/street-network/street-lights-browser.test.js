@@ -10,11 +10,11 @@ test("the actual lamp head and a bounded patch of pavement brighten in both nigh
       bundle: true, write: false, format: "iife", platform: "browser", stdin: {
         resolveDir: fileURLToPath(new URL(".", import.meta.url)),
         contents: [
-          'import { canalMetropolis } from "../presets/index.js";',
-          'import { metropolisScene } from "../city/index.js";',
+          'import {canalMetropolis} from "../presets/canal-ward.js";',
+          'import {metropolisScene} from "../city/street-models.js";',
           'import { streetLampPools } from "./street-lights.js";',
-          'import { cityLighting } from "../graphics/index.js";',
-          'import { cityPainter } from "../render/index.js";',
+          'import {cityLighting} from "../graphics/city-lighting.js";',
+          'import {cityPainter} from "../render/city-painter.js";',
           "window.lampTest = { canalMetropolis, metropolisScene, streetLampPools, cityLighting, cityPainter };",
         ].join("\n"),
       }

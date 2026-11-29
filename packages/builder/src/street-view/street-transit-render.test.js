@@ -63,10 +63,11 @@ test("stations, tracks and waiting riders occupy the actual signed terminal, inc
 
 const harness = `
 import "../../styles/main.css";
-import { editorPane } from "../editor/index.js";
-import { mountScene } from "../scene/index.js";
-import { cityCamera } from "../render/index.js";
+import {editorPane} from "../editor/editor-view.js";
+import {mountScene} from "../scene/scene-views.js";
+import {cityCamera} from "../render/city-painter.js";
 import { initialView } from "../app/page-state.js";
+import {metropolisScene} from "../city/street-models.js";
 let graph;
 window.placeTransit=(project,software) => {
   graph?.dispose();

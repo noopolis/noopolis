@@ -63,8 +63,8 @@ test("moving vehicles share city depth in WebGL, plain WebGL and the software re
   const [{ chromium }, { build }] = await Promise.all([import(driver), import("esbuild")]);
   const bundle = await build({ stdin: {
     contents: `
-      import { cityMesh, illuminated } from "../graphics/index.js";
-      import { cityLighting } from "../graphics/index.js";
+      import {cityMesh,illuminated} from "../graphics/city-mesh.js";
+      import {cityLighting} from "../graphics/city-lighting.js";
       import { cityCamera, cityPainter } from "./city-painter.js";
       import { trafficInstances } from "./traffic-models.js";
       window.inspectTraffic = backend => {

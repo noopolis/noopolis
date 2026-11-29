@@ -41,6 +41,8 @@ layers; a folder imports only folders listed before it.
 
 `.dependency-cruiser.cjs` at the repo root enforces the layers (its `LAYERS`
 list mirrors this table); run `npm run lint:deps`. Tests obey the barrel rule
-but may import higher layers for fixtures. A new folder needs an `index.js`, an
+but may import higher layers for fixtures. Harness code that a test bundles
+with esbuild names module files directly, so the bundle holds only what it
+exercises and never the Node-only marketplace loader behind `presets/`. A new folder needs an `index.js`, an
 `AGENTS.md` with a `CLAUDE.md` symlink, an entry in `LAYERS` and an `exports`
 entry in `package.json` if other workspaces use it.

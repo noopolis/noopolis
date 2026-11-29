@@ -176,7 +176,7 @@ test("WebGL and the software painter draw the same extrusions, footprints and re
 },async t => {
   const [{chromium},{build}]=await Promise.all([import(process.env.NOOPOLIS_PLAYWRIGHT),import("esbuild")]);
   const {outputFiles}=await build({stdin:{resolveDir:fileURLToPath(new URL(".",import.meta.url)),contents:
-    'import {cityMesh} from "../graphics/index.js"; import {cityCamera,cityPainter} from "../render/index.js";' +
+    'import {cityMesh} from "../graphics/city-mesh.js"; import {cityCamera,cityPainter} from "../render/city-painter.js";' +
     'import {createDistrictView} from "./city-district-view.js"; window.districtPilot=b=>('+
       renderPilot.toString()+')(b,cityMesh,cityCamera,cityPainter,createDistrictView,'+shape.toString()+','+fence.toString()+');'
   },bundle:true,write:false,format:"iife"});
