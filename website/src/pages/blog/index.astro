@@ -1,0 +1,17 @@
+---
+import { getCollection } from 'astro:content';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+
+const posts = (await getCollection('blog')).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+---
+<StarlightPage frontmatter={{ title: 'Blog', description: 'News from the Noopolis builder.' }}>
+  <ul>
+    {posts.map((post) => (
+      <li>
+        <a href={`/blog/${post.id}/`}>{post.data.title}</a>
+        <span> ({post.data.date.toISOString().slice(0, 10)})</span>
+        <p>{post.data.description}</p>
+      </li>
+    ))}
+  </ul>
+</StarlightPage>
