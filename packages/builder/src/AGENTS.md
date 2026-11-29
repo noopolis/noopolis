@@ -25,6 +25,7 @@ layers; a folder imports only folders listed before it.
 | `street-places/` | Where places meet streets: anchors, visitor spaces, path context, pedestrian routes. |
 | `live/` | Live session engine, input, runtime, frames drawn in the world and the exported live design. |
 | `export/` | Spawnfile and folder export, export checks and embedded harness payloads. |
+| `folder/` | Node-only project folder reading for the CLI and build scripts. |
 | `world/` | World builder: population, activities, transport and daily routines. |
 | `summit/` | Summit worlds, archive, replay and evaluation. |
 | `presets/` | Built-in examples, templates and project catalog. |
@@ -38,5 +39,8 @@ layers; a folder imports only folders listed before it.
 | `app/` | Boot (`entry.js`, `main.js`), page state and the React shell. |
 | `assets/` | Images referenced by styles and `index.html`. |
 
-`.dependency-cruiser.cjs` at the repo root enforces the layers; run
-`npm run lint:deps`.
+`.dependency-cruiser.cjs` at the repo root enforces the layers (its `LAYERS`
+list mirrors this table); run `npm run lint:deps`. Tests obey the barrel rule
+but may import higher layers for fixtures. A new folder needs an `index.js`, an
+`AGENTS.md` with a `CLAUDE.md` symlink, an entry in `LAYERS` and an `exports`
+entry in `package.json` if other workspaces use it.
