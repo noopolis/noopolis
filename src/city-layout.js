@@ -8,6 +8,8 @@ export { hasCity, isHousehold } from "./scene-kind.js";
 const buildingKinds = new Set(["house", "office", "school"]);
 const townSkin = group => group.sceneRenderer === "city" || group.sceneRenderer === "metropolis";
 const workroomNames = new Map([["archive", "Records room"], ["granary", "Grain store"], ["textiles", "Textile workshop"]]);
+// Venues for visitors get rooms for their guests, not only desks for their staff.
+const venueRooms = { mall: ["shop", "Shop", 6, 3], restaurant: ["dining", "Dining room", 2, 2] };
 export const householdRole = (p, relations) =>
   p?.householdRole ||
   (p?.role === "Student" && relations.some((r) => r.to === p.id && r.type === "Cares for") ? "child" : "adult");
@@ -55,6 +57,10 @@ export function floorPlan(place, relations) {
     );
     rooms.push({ type: "bath", name: "Bathroom", people: [] });
     rooms.push(...bedrooms(members, relations));
+  } else if (venueRooms[place.use]) {
+    const [type, name, count] = venueRooms[place.use];
+    for (let i = 0; i < count; i++)
+      rooms.push({ type, name: name + " " + (i + 1), people: i ? [] : members });
   } else {
     const size = kind === "school" ? 8 : 4;
     for (let i = 0; i < Math.max(1, members.length); i += size) {
@@ -66,7 +72,7 @@ export function floorPlan(place, relations) {
       });
     }
   }
-  const perFloor = kind === "house" ? 6 : kind === "school" ? 2 : 3;
+  const perFloor = venueRooms[place.use]?.[3] ?? (kind === "house" ? 6 : kind === "school" ? 2 : 3);
   const floors = [];
   for (let i = 0; i < rooms.length; i += perFloor) floors.push(rooms.slice(i, i + perFloor));
   return {

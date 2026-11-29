@@ -27,7 +27,53 @@ function compactRows(label, values) {
 // Large city sources have thousands of numeric waypoint tuples. Keep their
 // coordinates together on one line while retaining normal block YAML for
 // the services, routes, rules and all text an author edits.
+// The engine walks a bidirectional route backwards along its reversed gates. A
+// return walk that is exactly that mirror can share its outbound route.
+const mirrored = (a, b) => a.length === b.length && a.every(([p, node], i) => {
+  const [q, other] = b[a.length - 1 - i];
+  return node === other && Math.abs(p - (1 - q)) < 2e-8;
+});
+// Each walker of a shared outing may have their own gates; all of them must mirror.
+function mirroredWalk(out, back) {
+  if (out.reverse_via || back.reverse_via || !mirrored(out.via, back.via)) return false;
+  const people = Object.keys(out.by_agent || {});
+  if (people.join() !== Object.keys(back.by_agent || {}).join()) return false;
+  return people.every(id => {
+    const a = out.by_agent[id], b = back.by_agent[id];
+    return Object.keys(a).join() === "via" && Object.keys(b).join() === "via" && mirrored(a.via, b.via);
+  });
+}
+
+export function shareMirroredWalks(world) {
+  const routes = Object.entries(world.routes || {}), byEnds = new Map(), alias = new Map();
+  const ends = (from, to, route) => JSON.stringify([from, to, route.mode, route.travel_ticks]);
+  for (const [id, route] of routes) if (!byEnds.has(ends(route.from, route.to, route))) byEnds.set(ends(route.from, route.to, route), id);
+  for (const [id, route] of routes) {
+    if (route.mode !== "walk" || route.direction !== "one_way" || !route.walk?.via || alias.has(id)) continue;
+    const backId = byEnds.get(ends(route.to, route.from, route)), back = world.routes[backId];
+    if (!back || backId === id || alias.has(backId) || [...alias.values()].includes(backId) || back.direction !== "one_way" ||
+        Object.keys(back).join() !== Object.keys(route).join() || !mirroredWalk(route.walk, back.walk)) continue;
+    alias.set(backId, id);
+  }
+  if (!alias.size) return world;
+  const next = { ...world, routes: {}, rules: {} };
+  for (const [id, route] of routes) if (!alias.has(id))
+    next.routes[id] = [...alias.values()].includes(id) ? { ...route, direction: "bidirectional" } : route;
+  for (const [id, rule] of Object.entries(world.rules || {}))
+    next.rules[id] = { ...rule, do: rule.do?.map(action => alias.has(action.route) ? { ...action, route: alias.get(action.route) } : action) };
+  return next;
+}
+
+// Too large a city first tries the readable compact layouts, then shares mirrored
+// walks and tries them again, and only then writes one flow value per entry.
 export function streetWorldSource(world) {
+  const readable = blockSource(world);
+  if (readable) return readable;
+  const shared = shareMirroredWalks(world);
+  return (shared !== world && blockSource(shared)) || flowSource(shared);
+}
+
+function blockSource(world) {
   const readable = stringify(world, { lineWidth: 0 });
   if (!world.navigation || fitsBrowser(readable)) return readable;
   const document = new Document(world, { lineWidth: 0 });
@@ -60,13 +106,16 @@ export function streetWorldSource(world) {
     const compactRoutes = document.toString(options) + "routes:\n" + rows.join("\n") + "\n" + navigation;
     if (fitsBrowser(compactRoutes)) return compactRoutes;
   }
-  // Dense worlds can also require flow values on their services and rules.
+}
+
+// Dense worlds can also require flow values on their services and rules.
+function flowSource(world) {
   const sections = [];
   for (const [key, value] of Object.entries(world)) {
     if (value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length) {
       sections.push(key + ":");
       for (const [id, entry] of Object.entries(value)) sections.push("  " + JSON.stringify(id) + ": " + JSON.stringify(entry));
-    } else sections.push(key + ": " + JSON.stringify(value));
+    } else sections.push(stringify({ [key]: value }, options).trimEnd());
   }
   const namedRows = sections.join("\n") + "\n";
   return fitsBrowser(namedRows) ? namedRows : JSON.stringify(world) + "\n";

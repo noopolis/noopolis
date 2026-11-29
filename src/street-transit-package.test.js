@@ -206,6 +206,7 @@ test("the 200-resident neighborhood with physical rail and all passenger approac
   assert.ok(Buffer.byteLength(input.world) <= 1024 * 1024);
   const rail = Object.values(world.routes).filter(route => route.mode === "train");
   assert.ok(rail.length > 50 && rail.every(route => route.ride?.access?.via?.length > 1));
-  assert.ok(input.world.includes("dwell_ticks:") && input.world.includes("travel_ticks:"));
+  assert.match(input.world, /dwell_ticks"?:/);
+  assert.match(input.world, /travel_ticks"?:/);
   assert.equal(runCity(input, 1)[0].agents.length, 200);
 });

@@ -1,5 +1,6 @@
 import { teamFields } from "./model.js";
 import { addCanalRoutines } from "./canal-routines.js";
+import { applyWorldActivities } from "./world-activities.js";
 
 const neighborhoods = [
   ["lockside", "Lockside", "Lock Street", "The Canal Ledger", "Community reporter", "Copy editor"],
@@ -28,6 +29,11 @@ const interests = [
 const patterns = [
   ["AY", "AA"], ["AAY", "AYE"], ["AAYY", "AAEY"], ["AAYYE", "AAAYY"], ["AAYYEA", "AAYYYE"],
 ];
+// Each neighborhood has its own place to eat; the mall sits in the most central one.
+const restaurants = {
+  lockside: "The Lock Kitchen", reedbank: "Reedbank Noodle Bar", switchyard: "Switchyard Diner",
+  lantern: "Lantern Hill Bistro", foundry: "Foundry Grill",
+};
 const travel = [
   ["Walk", 12, "Noticeboard"], ["Bicycle", 18, "Market posters"],
   ["Bus", 28, "Bus-stop bulletin"], ["Train", 37, "Station display"],
@@ -145,6 +151,35 @@ export function canalWard(householdCount = 50) {
   return s;
 }
 
+// A retired volunteer from the same neighborhood works the lunch shift at each venue
+// instead of crossing town to their old volunteer post. A venue opens
+// only where a neighbor can staff it, so a small town may have none.
+function openVenues(project) {
+  const groups = new Map(project.teams.map(team => [team.id, team]));
+  const taken = new Set();
+  const districts = project.teams.filter(team => !team.parentId && Object.hasOwn(restaurants, team.id));
+  const center = districts.find(d => d.id === "switchyard") || districts[0];
+  const venues = districts.map(({ id, name }) => [id + "-restaurant", restaurants[id], id, "restaurant", "Cook",
+    "Where " + name + " eats out with colleagues, friends and family."]);
+  if (center) venues.push(["canal-arcade", "Canal Arcade", center.id, "mall", "Shop assistant", "Shops and covered walks for afternoon strolls."]);
+  for (const [id, name, district, use, role, description] of venues) {
+    // Walkers and cyclists only: moving a rider off the trains or buses would reshuffle the
+    // waiting places of everyone else on that platform.
+    const volunteer = project.people.find(person => !taken.has(person.id) && person.role === "Community volunteer" &&
+      groups.get(person.teamIds[0])?.parentId === district && person.trips.length === 2 &&
+      person.trips.every(trip => trip.mode === "Walk" || trip.mode === "Bicycle"));
+    if (!volunteer) continue;
+    taken.add(volunteer.id);
+    project.teams.push({ ...group(id, name, "civic-life", "coral", "Organization", description, "Staff and guests meet over the day."),
+      mapSymbol: "office", buildingUse: use, cityDistrict: district });
+    const [out, back] = volunteer.trips;
+    volunteer.teamIds = [volunteer.teamIds[0], id];
+    volunteer.role = role;
+    volunteer.story = volunteer.story.replace(/\.$/, ". " + volunteer.name.split("-")[0] + " works the lunch shift at " + name + ".");
+    volunteer.trips = [{ ...out, to: name }, { ...back, from: name }];
+  }
+}
+
 export function canalMetropolis(households = 50) {
   const base = canalWard(households);
   const project = {
@@ -155,5 +190,6 @@ export function canalMetropolis(households = 50) {
     sceneRenderer: "metropolis",
   };
   addCanalRoutines(project, base);
-  return project;
+  openVenues(project);
+  return applyWorldActivities(project, { restaurantMeals: true, mallVisits: true });
 }

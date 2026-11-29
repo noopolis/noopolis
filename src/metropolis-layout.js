@@ -29,7 +29,10 @@ export function metropolisLayout(project, architecture = sceneArchitecture(proje
 
   for (const [districtIndex, district] of [...districts.values()].entries()) {
     const homes = district.places.filter(p => p.kind === "house" && !p.childSkin);
-    const publicSites = district.places.filter(p => !homes.includes(p));
+    // Visitor venues share the park's block, so adding one never moves the street grid.
+    const venue = p => p.use === "mall" || p.use === "restaurant";
+    const publicSites = district.places.filter(p => !homes.includes(p) && !venue(p))
+      .concat(district.places.filter(venue));
     const stackCount = Math.ceil(homes.length / apartmentCapacity);
     const stacks = Array.from({ length: stackCount }, (_, i) => {
       const boundary = n => {

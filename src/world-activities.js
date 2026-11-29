@@ -3,11 +3,13 @@ import { transportCity } from "./public-transport.js";
 import { isHousehold } from "./scene-kind.js";
 import { pruneWorldActivities } from "./world-activities-records.js";
 import { sameFields } from "./world-population-records.js";
+import { familyDinners, leisureVenues, lunchWithColleagues, mallAfternoons } from "./world-leisure.js";
 
 // Each activity is an optional plug on top of the plain daily routine. A plug
 // whose place is missing does nothing, so the routine itself is the fallback:
-// with no school, children spend the day at home; with no park, lunch stays at work.
-export const WORLD_ACTIVITIES = ["schoolEscorts", "parkBreaks", "homeLessons"];
+// with no school, children spend the day at home; with no park, lunch stays at work;
+// with no restaurant, meals stay at home or work; with no mall, afternoons stay at home.
+export const WORLD_ACTIVITIES = ["schoolEscorts", "parkBreaks", "homeLessons", "restaurantMeals", "mallVisits"];
 const privateVehicles = new Set(["Car", "Bicycle", "Horse", "Cart", "Boat"]);
 const minute = clock => { const [h, m] = clock.split(":").map(Number); return h * 60 + m; };
 const clock = total => String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
@@ -25,8 +27,9 @@ function places(project) {
   const sites = [...cityLayout(project).places.values()];
   const schools = new Set(sites.filter(site => site.kind === "school").map(site => site.id));
   const parks = (project.outdoorPlaces || []).filter(place => place.kind === "park");
-  const district = new Map(sites.map(site => [site.id, site.district]));
-  return { schools, parks, district };
+  // Trips name a place by its id or its display name.
+  const district = new Map(sites.flatMap(site => [[site.id, site.district], [site.name, site.district]]));
+  return { schools, parks, district, venues: leisureVenues(sites) };
 }
 
 function households(project) {
@@ -37,6 +40,13 @@ function households(project) {
       entry[person.householdRole === "child" ? "children" : "adults"].push(person);
   }
   return [...homes.values()];
+}
+
+// Everyone who lives in each household, in design order, whatever their trips.
+function residents(project) {
+  const homes = new Map(project.teams.filter(isHousehold).map(home => [home.id, { home, members: [] }]));
+  for (const person of project.people) homes.get(person.teamIds[0])?.members.push(person);
+  return [...homes.values()].filter(entry => entry.members.length);
 }
 
 // A walking or transit commuter walks the children over; a driver drops them off
@@ -94,6 +104,10 @@ export function applyWorldActivities(project, choices = {}, { newRoutineIds = []
     if (settings.homeLessons) teachAtHome(household, sites);
   }
   if (settings.parkBreaks) next.people.filter(routine).forEach((person, i) => parkBreak(person, i, sites));
+  if (settings.restaurantMeals) lunchWithColleagues(next.people.filter(routine), sites.venues, sites.district);
+  const homes = residents(next);
+  if (settings.mallVisits) mallAfternoons(homes, sites.venues);
+  if (settings.restaurantMeals) familyDinners(homes, sites.venues, sites.district);
   const agents = {};
   for (const person of next.people) if (!sameFields(person.trips, before.get(person.id)))
     agents[person.id] = { before: before.get(person.id), after: structuredClone(person.trips) };
