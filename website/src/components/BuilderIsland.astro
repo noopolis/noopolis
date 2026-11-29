@@ -1,0 +1,21 @@
+---
+// Mounts the static builder build as a full-page, client-only island.
+// The server renders only the builder's mount points. Everything else runs in the browser,
+// including sample worlds, which use the Simfile and Spawnfile engines bundled in the build.
+import { builderPage } from '../../scripts/builder-assets.mjs';
+
+const { head, body } = await builderPage();
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Noopolis</title>
+    <meta name="description" content="Build societies, organizations and teams of agents in your browser." />
+    <Fragment set:html={head} />
+  </head>
+  <body>
+    <Fragment set:html={body} />
+  </body>
+</html>

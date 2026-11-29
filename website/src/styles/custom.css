@@ -1,0 +1,25 @@
+/* Dark only, matching the builder canvas. */
+:root,
+:root[data-theme='light'],
+:root[data-theme='dark'] {
+  --sl-color-accent-low: #2a2238;
+  --sl-color-accent: #d4a84a;
+  --sl-color-accent-high: #f0d58c;
+  --sl-color-white: #ecebf2;
+  --sl-color-gray-1: #d4d3dc;
+  --sl-color-gray-2: #a3a2ad;
+  --sl-color-gray-3: #6e6d78;
+  --sl-color-gray-4: #3a3942;
+  --sl-color-gray-5: #26252c;
+  --sl-color-gray-6: #1e1d23;
+  --sl-color-black: #19191e;
+  --sl-color-bg: #19191e;
+  --sl-color-bg-nav: #1e1d23;
+  --sl-color-bg-sidebar: #19191e;
+  color-scheme: dark;
+}
+
+html {
+  background: #19191e;
+  color-scheme: dark;
+}
