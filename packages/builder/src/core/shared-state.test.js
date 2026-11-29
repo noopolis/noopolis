@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { emptySociety, emptyWorkspace, STORAGE } from "../core/index.js";
+import { emptySociety, emptyWorkspace, STORAGE } from "./model.js";
 import { draftKey, folderDismissed, restoreFolder } from "../export/index.js";
 import { workspaceStorage, withoutProject } from "./shared-state.js";
 

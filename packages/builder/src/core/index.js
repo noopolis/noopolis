@@ -23,6 +23,7 @@ export * from "./rooms.js";
 export * from "./routes.js";
 export * from "./routine-places.js";
 export * from "./scene-kind.js";
+export * from "./shared-state.js";
 export * from "./sim-time.js";
 export * from "./street-road-changes.js";
 export * from "./tool-wiring.js";
