@@ -1,0 +1,25 @@
+{
+  "name": "@noopolis/team-quill-household",
+  "version": "0.1.0",
+  "description": "Two partners who restore old radios together.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "noopolis",
+    "spawnfile",
+    "simfile",
+    "team"
+  ],
+  "exports": {
+    "./noopolis.json": "./noopolis.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "noopolis.json"
+  ],
+  "noopolis": {
+    "kind": "team",
+    "slug": "quill-household",
+    "format": "noopolis.design.v1"
+  }
+}

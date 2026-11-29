@@ -1,0 +1,108 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "id": "team-news-desk",
+    "name": "News desk",
+    "description": "An editor and a producer turn checked reporting into the daily bulletin.",
+    "teams": [
+      {
+        "id": "news-desk",
+        "name": "News desk",
+        "parentId": null,
+        "color": "coral",
+        "description": "An editor and a producer turn checked reporting into the daily bulletin.",
+        "mode": "hierarchical",
+        "leadId": "mara",
+        "dynamics": "Pica-4 approves a story after its sources are checked. Spool-8 assembles the bulletin and records corrections.",
+        "groupType": "Team"
+      }
+    ],
+    "people": [
+      {
+        "instructions": "Assign reporting, check claims and decide when a story is ready.",
+        "tools": [],
+        "mnemeId": "",
+        "id": "mara",
+        "name": "Pica-4",
+        "role": "Editor",
+        "teamIds": [
+          "news-desk"
+        ],
+        "portrait": 0,
+        "traits": [
+          "Exacting"
+        ],
+        "story": "Pica-4 still carries the notebook from her first neighbourhood beat.",
+        "goal": "Publish the council story with a clear source trail.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "news-desk",
+            "to": "news-desk/common",
+            "departure": "09:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "news-desk/common",
+            "to": "news-desk",
+            "departure": "09:50",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "instructions": "Adapt approved copy for radio and collect corrections for the editor.",
+        "tools": [],
+        "mnemeId": "",
+        "id": "kit",
+        "name": "Spool-8",
+        "role": "Bulletin producer",
+        "teamIds": [
+          "news-desk"
+        ],
+        "portrait": 5,
+        "traits": [
+          "Organized"
+        ],
+        "story": "Spool-8 started out producing the late community radio hour.",
+        "goal": "Prepare a bulletin that reads clearly aloud.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "news-desk",
+            "to": "news-desk/common",
+            "departure": "09:05",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "news-desk/common",
+            "to": "news-desk",
+            "departure": "09:55",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "id": "edit",
+        "from": "kit",
+        "to": "mara",
+        "type": "Reports to",
+        "note": "Pica-4 signs off the bulletin before Spool-8 prepares the final copy."
+      }
+    ],
+    "projectType": "team",
+    "rootGroupId": "news-desk"
+  }
+}

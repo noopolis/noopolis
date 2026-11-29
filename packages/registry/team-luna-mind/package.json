@@ -1,0 +1,25 @@
+{
+  "name": "@noopolis/team-luna-mind",
+  "version": "0.1.0",
+  "description": "Luna's self: inner archetypes advise in council, and the persona gives the final public voice.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "noopolis",
+    "spawnfile",
+    "simfile",
+    "team"
+  ],
+  "exports": {
+    "./noopolis.json": "./noopolis.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "noopolis.json"
+  ],
+  "noopolis": {
+    "kind": "team",
+    "slug": "luna-mind",
+    "format": "noopolis.design.v1"
+  }
+}

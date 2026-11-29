@@ -1,0 +1,25 @@
+{
+  "name": "@noopolis/team-development",
+  "version": "0.1.0",
+  "description": "A project manager, two backend developers and a frontend developer.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "noopolis",
+    "spawnfile",
+    "simfile",
+    "team"
+  ],
+  "exports": {
+    "./noopolis.json": "./noopolis.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "noopolis.json"
+  ],
+  "noopolis": {
+    "kind": "team",
+    "slug": "development",
+    "format": "noopolis.design.v1"
+  }
+}

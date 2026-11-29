@@ -1,0 +1,1206 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "sceneRenderer": "summit",
+    "id": "society-g20-world",
+    "name": "G20 world",
+    "description": "19 countries, the European Union and the African Union. Officeholders on 20 October 2026.",
+    "teams": [
+      {
+        "id": "argentina",
+        "name": "Argentina",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "javier-milei",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "ARG",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "prompt": "# Argentina\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Javier Milei, President\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "australia",
+        "name": "Australia",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "anthony-albanese",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "AUS",
+        "position": {
+          "x": 380,
+          "y": 0
+        },
+        "prompt": "# Australia\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Anthony Albanese, Prime Minister\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "brazil",
+        "name": "Brazil",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "luiz-inacio-lula-da-silva",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "BRA",
+        "position": {
+          "x": 760,
+          "y": 0
+        },
+        "prompt": "# Brazil\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Luiz Inácio Lula da Silva, President\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "canada",
+        "name": "Canada",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "mark-carney",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "CAN",
+        "position": {
+          "x": 1140,
+          "y": 0
+        },
+        "prompt": "# Canada\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Mark Carney, Prime Minister\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "china",
+        "name": "China",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "xi-jinping",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "CHN",
+        "position": {
+          "x": 1520,
+          "y": 0
+        },
+        "prompt": "# China\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Xi Jinping, President\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "france",
+        "name": "France",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "emmanuel-macron",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "FRA",
+        "position": {
+          "x": 0,
+          "y": 250
+        },
+        "prompt": "# France\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Emmanuel Macron, President\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "germany",
+        "name": "Germany",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "friedrich-merz",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "DEU",
+        "position": {
+          "x": 380,
+          "y": 250
+        },
+        "prompt": "# Germany\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Friedrich Merz, Federal Chancellor\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "india",
+        "name": "India",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "narendra-modi",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "IND",
+        "position": {
+          "x": 760,
+          "y": 250
+        },
+        "prompt": "# India\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Narendra Modi, Prime Minister\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "indonesia",
+        "name": "Indonesia",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "prabowo-subianto",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "IDN",
+        "position": {
+          "x": 1140,
+          "y": 250
+        },
+        "prompt": "# Indonesia\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Prabowo Subianto, President\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "italy",
+        "name": "Italy",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "giorgia-meloni",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "ITA",
+        "position": {
+          "x": 1520,
+          "y": 250
+        },
+        "prompt": "# Italy\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Giorgia Meloni, Prime Minister\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "japan",
+        "name": "Japan",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "sanae-takaichi",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "JPN",
+        "position": {
+          "x": 0,
+          "y": 500
+        },
+        "prompt": "# Japan\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Sanae Takaichi, Prime Minister\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "mexico",
+        "name": "Mexico",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "claudia-sheinbaum-pardo",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "MEX",
+        "position": {
+          "x": 380,
+          "y": 500
+        },
+        "prompt": "# Mexico\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Claudia Sheinbaum Pardo, President\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "russia",
+        "name": "Russia",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "vladimir-putin",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "RUS",
+        "position": {
+          "x": 760,
+          "y": 500
+        },
+        "prompt": "# Russia\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Vladimir Putin, President\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "saudi-arabia",
+        "name": "Saudi Arabia",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "mohammed-bin-salman",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "SAU",
+        "position": {
+          "x": 1140,
+          "y": 500
+        },
+        "prompt": "# Saudi Arabia\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Mohammed bin Salman, Crown Prince and Prime Minister\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "south-africa",
+        "name": "South Africa",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "cyril-ramaphosa",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "ZAF",
+        "position": {
+          "x": 1520,
+          "y": 500
+        },
+        "prompt": "# South Africa\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Cyril Ramaphosa, President\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "south-korea",
+        "name": "South Korea",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "lee-jae-myung",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "KOR",
+        "position": {
+          "x": 0,
+          "y": 750
+        },
+        "prompt": "# South Korea\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Lee Jae Myung, President\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "turkiye",
+        "name": "Türkiye",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "recep-tayyip-erdogan",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "TUR",
+        "position": {
+          "x": 380,
+          "y": 750
+        },
+        "prompt": "# Türkiye\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Recep Tayyip Erdoğan, President\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "united-kingdom",
+        "name": "United Kingdom",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "andy-burnham",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "GBR",
+        "position": {
+          "x": 760,
+          "y": 750
+        },
+        "prompt": "# United Kingdom\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Andy Burnham, Prime Minister\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "united-states",
+        "name": "United States",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "donald-trump",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "USA",
+        "position": {
+          "x": 1140,
+          "y": 750
+        },
+        "prompt": "# United States\n\nMember country at the G20 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Donald Trump, President\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "european-union",
+        "name": "European Union",
+        "parentId": null,
+        "color": "green",
+        "description": "Regional union member at the G20 table. Roster of 20 October 2026.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "The two presidents represent the EU together within their respective mandates.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "EU",
+        "position": {
+          "x": 1520,
+          "y": 750
+        },
+        "prompt": "# European Union\n\nRegional union member at the G20 table on 20 October 2026.\n\nThe two presidents represent the EU together within their respective mandates.\n\n- António Costa, President of the European Council\n- Ursula von der Leyen, President of the European Commission\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[EU representation at international summits](https://www.consilium.europa.eu/en/european-council/international-summits-involving-the-eu/)\n\n[European Council and Commission presidents](https://www.consilium.europa.eu/en/meetings/international-summit/2026/06/15-17/)\n"
+      },
+      {
+        "id": "african-union",
+        "name": "African Union",
+        "parentId": null,
+        "color": "green",
+        "description": "Regional union member at the G20 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "evariste-ndayishimiye",
+        "dynamics": "The chairperson of the Union represents the AU at the leaders’ table with assistance from the Commission chairperson.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "AU",
+        "position": {
+          "x": 0,
+          "y": 1000
+        },
+        "prompt": "# African Union\n\nRegional union member at the G20 table on 20 October 2026.\n\nThe chairperson of the Union represents the AU at the leaders’ table with assistance from the Commission chairperson.\n\n- Évariste Ndayishimiye, Chairperson of the African Union\n- Mahmoud Ali Youssouf, Chairperson of the African Union Commission\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[African Union chairs for 2026](https://au.int/en/pressreleases/20260214/au-elects-new-chair-union-year-2026-and-prioritises-water-security)\n\n[African Union representation at the G20](https://au.int/en/pressreleases/20260428/au-member-states-convene-advance-africas-2026-g20-priorities-aligned-agenda-0)\n"
+      }
+    ],
+    "people": [
+      {
+        "id": "javier-milei",
+        "name": "Javier Milei",
+        "role": "President",
+        "teamIds": [
+          "argentina"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Javier Milei holds the office of President in the 20 October 2026 roster for Argentina.",
+        "goal": "Prepare a briefing for Argentina on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "argentina",
+            "to": "australia",
+            "departure": "09:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "australia",
+            "to": "argentina",
+            "departure": "09:50",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "anthony-albanese",
+        "name": "Anthony Albanese",
+        "role": "Prime Minister",
+        "teamIds": [
+          "australia"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Anthony Albanese holds the office of Prime Minister in the 20 October 2026 roster for Australia.",
+        "goal": "Prepare a briefing for Australia on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "australia",
+            "to": "brazil",
+            "departure": "10:25",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "brazil",
+            "to": "australia",
+            "departure": "11:15",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "luiz-inacio-lula-da-silva",
+        "name": "Luiz Inácio Lula da Silva",
+        "role": "President",
+        "teamIds": [
+          "brazil"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Luiz Inácio Lula da Silva holds the office of President in the 20 October 2026 roster for Brazil.",
+        "goal": "Prepare a briefing for Brazil on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "brazil",
+            "to": "canada",
+            "departure": "09:10",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "canada",
+            "to": "brazil",
+            "departure": "10:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "mark-carney",
+        "name": "Mark Carney",
+        "role": "Prime Minister",
+        "teamIds": [
+          "canada"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Mark Carney holds the office of Prime Minister in the 20 October 2026 roster for Canada.",
+        "goal": "Prepare a briefing for Canada on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "canada",
+            "to": "china",
+            "departure": "10:35",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "china",
+            "to": "canada",
+            "departure": "11:25",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "xi-jinping",
+        "name": "Xi Jinping",
+        "role": "President",
+        "teamIds": [
+          "china"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Xi Jinping holds the office of President in the 20 October 2026 roster for China.",
+        "goal": "Prepare a briefing for China on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "china",
+            "to": "france",
+            "departure": "09:20",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "france",
+            "to": "china",
+            "departure": "10:10",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "emmanuel-macron",
+        "name": "Emmanuel Macron",
+        "role": "President",
+        "teamIds": [
+          "france"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Emmanuel Macron holds the office of President in the 20 October 2026 roster for France.",
+        "goal": "Prepare a briefing for France on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "france",
+            "to": "germany",
+            "departure": "10:45",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "germany",
+            "to": "france",
+            "departure": "11:35",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "friedrich-merz",
+        "name": "Friedrich Merz",
+        "role": "Federal Chancellor",
+        "teamIds": [
+          "germany"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Friedrich Merz holds the office of Federal Chancellor in the 20 October 2026 roster for Germany.",
+        "goal": "Prepare a briefing for Germany on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "germany",
+            "to": "india",
+            "departure": "09:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "india",
+            "to": "germany",
+            "departure": "09:50",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "narendra-modi",
+        "name": "Narendra Modi",
+        "role": "Prime Minister",
+        "teamIds": [
+          "india"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Narendra Modi holds the office of Prime Minister in the 20 October 2026 roster for India.",
+        "goal": "Prepare a briefing for India on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "india",
+            "to": "indonesia",
+            "departure": "10:25",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "indonesia",
+            "to": "india",
+            "departure": "11:15",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "prabowo-subianto",
+        "name": "Prabowo Subianto",
+        "role": "President",
+        "teamIds": [
+          "indonesia"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Prabowo Subianto holds the office of President in the 20 October 2026 roster for Indonesia.",
+        "goal": "Prepare a briefing for Indonesia on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "indonesia",
+            "to": "italy",
+            "departure": "09:10",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "italy",
+            "to": "indonesia",
+            "departure": "10:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "giorgia-meloni",
+        "name": "Giorgia Meloni",
+        "role": "Prime Minister",
+        "teamIds": [
+          "italy"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Giorgia Meloni holds the office of Prime Minister in the 20 October 2026 roster for Italy.",
+        "goal": "Prepare a briefing for Italy on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "italy",
+            "to": "japan",
+            "departure": "10:35",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "japan",
+            "to": "italy",
+            "departure": "11:25",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "sanae-takaichi",
+        "name": "Sanae Takaichi",
+        "role": "Prime Minister",
+        "teamIds": [
+          "japan"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Sanae Takaichi holds the office of Prime Minister in the 20 October 2026 roster for Japan.",
+        "goal": "Prepare a briefing for Japan on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "japan",
+            "to": "mexico",
+            "departure": "09:20",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "mexico",
+            "to": "japan",
+            "departure": "10:10",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "claudia-sheinbaum-pardo",
+        "name": "Claudia Sheinbaum Pardo",
+        "role": "President",
+        "teamIds": [
+          "mexico"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Claudia Sheinbaum Pardo holds the office of President in the 20 October 2026 roster for Mexico.",
+        "goal": "Prepare a briefing for Mexico on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "mexico",
+            "to": "russia",
+            "departure": "10:45",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "russia",
+            "to": "mexico",
+            "departure": "11:35",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "vladimir-putin",
+        "name": "Vladimir Putin",
+        "role": "President",
+        "teamIds": [
+          "russia"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Vladimir Putin holds the office of President in the 20 October 2026 roster for Russia.",
+        "goal": "Prepare a briefing for Russia on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "russia",
+            "to": "saudi-arabia",
+            "departure": "09:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "saudi-arabia",
+            "to": "russia",
+            "departure": "09:50",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "mohammed-bin-salman",
+        "name": "Mohammed bin Salman",
+        "role": "Crown Prince and Prime Minister",
+        "teamIds": [
+          "saudi-arabia"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Mohammed bin Salman holds the office of Crown Prince and Prime Minister in the 20 October 2026 roster for Saudi Arabia.",
+        "goal": "Prepare a briefing for Saudi Arabia on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "saudi-arabia",
+            "to": "south-africa",
+            "departure": "10:25",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "south-africa",
+            "to": "saudi-arabia",
+            "departure": "11:15",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "cyril-ramaphosa",
+        "name": "Cyril Ramaphosa",
+        "role": "President",
+        "teamIds": [
+          "south-africa"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Cyril Ramaphosa holds the office of President in the 20 October 2026 roster for South Africa.",
+        "goal": "Prepare a briefing for South Africa on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "south-africa",
+            "to": "south-korea",
+            "departure": "09:10",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "south-korea",
+            "to": "south-africa",
+            "departure": "10:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "lee-jae-myung",
+        "name": "Lee Jae Myung",
+        "role": "President",
+        "teamIds": [
+          "south-korea"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Lee Jae Myung holds the office of President in the 20 October 2026 roster for South Korea.",
+        "goal": "Prepare a briefing for South Korea on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "south-korea",
+            "to": "turkiye",
+            "departure": "10:35",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "turkiye",
+            "to": "south-korea",
+            "departure": "11:25",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "recep-tayyip-erdogan",
+        "name": "Recep Tayyip Erdoğan",
+        "role": "President",
+        "teamIds": [
+          "turkiye"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Recep Tayyip Erdoğan holds the office of President in the 20 October 2026 roster for Türkiye.",
+        "goal": "Prepare a briefing for Türkiye on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "turkiye",
+            "to": "united-kingdom",
+            "departure": "09:20",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "united-kingdom",
+            "to": "turkiye",
+            "departure": "10:10",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "andy-burnham",
+        "name": "Andy Burnham",
+        "role": "Prime Minister",
+        "teamIds": [
+          "united-kingdom"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Andy Burnham holds the office of Prime Minister in the 20 October 2026 roster for United Kingdom.",
+        "goal": "Prepare a briefing for United Kingdom on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "united-kingdom",
+            "to": "united-states",
+            "departure": "10:45",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "united-states",
+            "to": "united-kingdom",
+            "departure": "11:35",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "donald-trump",
+        "name": "Donald Trump",
+        "role": "President",
+        "teamIds": [
+          "united-states"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Donald Trump holds the office of President in the 20 October 2026 roster for United States.",
+        "goal": "Prepare a briefing for United States on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "united-states",
+            "to": "european-union",
+            "departure": "09:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "european-union",
+            "to": "united-states",
+            "departure": "09:50",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "antonio-costa",
+        "name": "António Costa",
+        "role": "President of the European Council",
+        "teamIds": [
+          "european-union"
+        ],
+        "tools": [],
+        "story": "António Costa holds the office of President of the European Council in the 20 October 2026 roster for European Union.",
+        "goal": "Prepare a briefing for European Union on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "european-union",
+            "to": "african-union",
+            "departure": "10:25",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "african-union",
+            "to": "european-union",
+            "departure": "11:15",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "ursula-von-der-leyen",
+        "name": "Ursula von der Leyen",
+        "role": "President of the European Commission",
+        "teamIds": [
+          "european-union"
+        ],
+        "tools": [],
+        "story": "Ursula von der Leyen holds the office of President of the European Commission in the 20 October 2026 roster for European Union.",
+        "goal": "Prepare a briefing for European Union on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "european-union",
+            "to": "african-union",
+            "departure": "10:30",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "african-union",
+            "to": "european-union",
+            "departure": "11:20",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "evariste-ndayishimiye",
+        "name": "Évariste Ndayishimiye",
+        "role": "Chairperson of the African Union",
+        "teamIds": [
+          "african-union"
+        ],
+        "tools": [],
+        "story": "Évariste Ndayishimiye holds the office of Chairperson of the African Union in the 20 October 2026 roster for African Union.",
+        "goal": "Prepare a briefing for African Union on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "african-union",
+            "to": "argentina",
+            "departure": "11:55",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "argentina",
+            "to": "african-union",
+            "departure": "12:45",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "mahmoud-ali-youssouf",
+        "name": "Mahmoud Ali Youssouf",
+        "role": "Chairperson of the African Union Commission",
+        "teamIds": [
+          "african-union"
+        ],
+        "tools": [],
+        "story": "Mahmoud Ali Youssouf holds the office of Chairperson of the African Union Commission in the 20 October 2026 roster for African Union.",
+        "goal": "Prepare a briefing for African Union on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "african-union",
+            "to": "argentina",
+            "departure": "12:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "argentina",
+            "to": "african-union",
+            "departure": "12:50",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      }
+    ],
+    "relations": [],
+    "prompt": "# G20 world\n\n19 countries, the European Union and the African Union. Officeholders on 20 October 2026.\n\nEach delegation is a peer at a simulated leaders’ table. Use the listed public offices for the scenario. Summit attendance varies by meeting.\n\n## Roster sources\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n\n[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)\n\n[EU representation at international summits](https://www.consilium.europa.eu/en/european-council/international-summits-involving-the-eu/)\n\n[European Council and Commission presidents](https://www.consilium.europa.eu/en/meetings/international-summit/2026/06/15-17/)\n\n[African Union chairs for 2026](https://au.int/en/pressreleases/20260214/au-elects-new-chair-union-year-2026-and-prioritises-water-security)\n\n[African Union representation at the G20](https://au.int/en/pressreleases/20260428/au-member-states-convene-advance-africas-2026-g20-priorities-aligned-agenda-0)\n",
+    "projectType": "society"
+  }
+}

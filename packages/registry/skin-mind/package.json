@@ -1,0 +1,25 @@
+{
+  "name": "@noopolis/skin-mind",
+  "version": "0.1.0",
+  "description": "A robot head whose compartments hold the inner archetypes, with the persona speaking at the face.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "noopolis",
+    "spawnfile",
+    "simfile",
+    "skin"
+  ],
+  "exports": {
+    "./noopolis.json": "./noopolis.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "noopolis.json"
+  ],
+  "noopolis": {
+    "kind": "skin",
+    "slug": "mind",
+    "format": "noopolis.design.v1"
+  }
+}

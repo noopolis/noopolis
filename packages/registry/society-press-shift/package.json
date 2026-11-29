@@ -1,0 +1,25 @@
+{
+  "name": "@noopolis/society-press-shift",
+  "version": "0.1.0",
+  "description": "Two newsroom agents trade messages, cross the street and print the morning edition.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "noopolis",
+    "spawnfile",
+    "simfile",
+    "society"
+  ],
+  "exports": {
+    "./noopolis.json": "./noopolis.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "noopolis.json"
+  ],
+  "noopolis": {
+    "kind": "society",
+    "slug": "press-shift",
+    "format": "noopolis.design.v1"
+  }
+}

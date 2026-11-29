@@ -1,0 +1,476 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "sceneRenderer": "summit",
+    "id": "skin-summit",
+    "name": "G7 world",
+    "description": "7 countries and the European Union. Officeholders on 20 October 2026.",
+    "teams": [
+      {
+        "id": "canada",
+        "name": "Canada",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G7 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "mark-carney",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "CAN",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "prompt": "# Canada\n\nMember country at the G7 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Mark Carney, Prime Minister\n\n[G7 delegations](https://www.diplomatie.gouv.fr/en/priorites-et-actions/grands-dossiers/la-presidence-francaise-du-g7-2026)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "france",
+        "name": "France",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G7 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "emmanuel-macron",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "FRA",
+        "position": {
+          "x": 380,
+          "y": 0
+        },
+        "prompt": "# France\n\nMember country at the G7 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Emmanuel Macron, President\n\n[G7 delegations](https://www.diplomatie.gouv.fr/en/priorites-et-actions/grands-dossiers/la-presidence-francaise-du-g7-2026)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "germany",
+        "name": "Germany",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G7 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "friedrich-merz",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "DEU",
+        "position": {
+          "x": 760,
+          "y": 0
+        },
+        "prompt": "# Germany\n\nMember country at the G7 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Friedrich Merz, Federal Chancellor\n\n[G7 delegations](https://www.diplomatie.gouv.fr/en/priorites-et-actions/grands-dossiers/la-presidence-francaise-du-g7-2026)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "italy",
+        "name": "Italy",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G7 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "giorgia-meloni",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "ITA",
+        "position": {
+          "x": 0,
+          "y": 250
+        },
+        "prompt": "# Italy\n\nMember country at the G7 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Giorgia Meloni, Prime Minister\n\n[G7 delegations](https://www.diplomatie.gouv.fr/en/priorites-et-actions/grands-dossiers/la-presidence-francaise-du-g7-2026)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "japan",
+        "name": "Japan",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G7 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "sanae-takaichi",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "JPN",
+        "position": {
+          "x": 380,
+          "y": 250
+        },
+        "prompt": "# Japan\n\nMember country at the G7 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Sanae Takaichi, Prime Minister\n\n[G7 delegations](https://www.diplomatie.gouv.fr/en/priorites-et-actions/grands-dossiers/la-presidence-francaise-du-g7-2026)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "united-kingdom",
+        "name": "United Kingdom",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G7 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "andy-burnham",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "GBR",
+        "position": {
+          "x": 760,
+          "y": 250
+        },
+        "prompt": "# United Kingdom\n\nMember country at the G7 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Andy Burnham, Prime Minister\n\n[G7 delegations](https://www.diplomatie.gouv.fr/en/priorites-et-actions/grands-dossiers/la-presidence-francaise-du-g7-2026)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "united-states",
+        "name": "United States",
+        "parentId": null,
+        "color": "blue",
+        "description": "Member country at the G7 table. Roster of 20 October 2026.",
+        "mode": "hierarchical",
+        "leadId": "donald-trump",
+        "dynamics": "The national representative speaks for the delegation in the simulated discussion.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "USA",
+        "position": {
+          "x": 0,
+          "y": 500
+        },
+        "prompt": "# United States\n\nMember country at the G7 table on 20 October 2026.\n\nThe national representative speaks for the delegation in the simulated discussion.\n\n- Donald Trump, President\n\n[G7 delegations](https://www.diplomatie.gouv.fr/en/priorites-et-actions/grands-dossiers/la-presidence-francaise-du-g7-2026)\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n"
+      },
+      {
+        "id": "european-union",
+        "name": "European Union",
+        "parentId": null,
+        "color": "green",
+        "description": "Participating regional union at the G7 table. Roster of 20 October 2026.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "The two presidents represent the EU together within their respective mandates.",
+        "groupType": "Organization",
+        "summitRole": "delegation",
+        "shortLabel": "EU",
+        "position": {
+          "x": 380,
+          "y": 500
+        },
+        "prompt": "# European Union\n\nParticipating regional union at the G7 table on 20 October 2026.\n\nThe two presidents represent the EU together within their respective mandates.\n\n- António Costa, President of the European Council\n- Ursula von der Leyen, President of the European Commission\n\n[G7 delegations](https://www.diplomatie.gouv.fr/en/priorites-et-actions/grands-dossiers/la-presidence-francaise-du-g7-2026)\n\n[EU representation at international summits](https://www.consilium.europa.eu/en/european-council/international-summits-involving-the-eu/)\n\n[European Council and Commission presidents](https://www.consilium.europa.eu/en/meetings/international-summit/2026/06/15-17/)\n"
+      }
+    ],
+    "people": [
+      {
+        "id": "mark-carney",
+        "name": "Mark Carney",
+        "role": "Prime Minister",
+        "teamIds": [
+          "canada"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Mark Carney holds the office of Prime Minister in the 20 October 2026 roster for Canada.",
+        "goal": "Prepare a briefing for Canada on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "canada",
+            "to": "france",
+            "departure": "09:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "france",
+            "to": "canada",
+            "departure": "09:50",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "emmanuel-macron",
+        "name": "Emmanuel Macron",
+        "role": "President",
+        "teamIds": [
+          "france"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Emmanuel Macron holds the office of President in the 20 October 2026 roster for France.",
+        "goal": "Prepare a briefing for France on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "france",
+            "to": "germany",
+            "departure": "10:25",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "germany",
+            "to": "france",
+            "departure": "11:15",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "friedrich-merz",
+        "name": "Friedrich Merz",
+        "role": "Federal Chancellor",
+        "teamIds": [
+          "germany"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Friedrich Merz holds the office of Federal Chancellor in the 20 October 2026 roster for Germany.",
+        "goal": "Prepare a briefing for Germany on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "germany",
+            "to": "italy",
+            "departure": "09:10",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "italy",
+            "to": "germany",
+            "departure": "10:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "giorgia-meloni",
+        "name": "Giorgia Meloni",
+        "role": "Prime Minister",
+        "teamIds": [
+          "italy"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Giorgia Meloni holds the office of Prime Minister in the 20 October 2026 roster for Italy.",
+        "goal": "Prepare a briefing for Italy on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "italy",
+            "to": "japan",
+            "departure": "10:35",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "japan",
+            "to": "italy",
+            "departure": "11:25",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "sanae-takaichi",
+        "name": "Sanae Takaichi",
+        "role": "Prime Minister",
+        "teamIds": [
+          "japan"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Sanae Takaichi holds the office of Prime Minister in the 20 October 2026 roster for Japan.",
+        "goal": "Prepare a briefing for Japan on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "japan",
+            "to": "united-kingdom",
+            "departure": "09:20",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "united-kingdom",
+            "to": "japan",
+            "departure": "10:10",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "andy-burnham",
+        "name": "Andy Burnham",
+        "role": "Prime Minister",
+        "teamIds": [
+          "united-kingdom"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Andy Burnham holds the office of Prime Minister in the 20 October 2026 roster for United Kingdom.",
+        "goal": "Prepare a briefing for United Kingdom on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "united-kingdom",
+            "to": "united-states",
+            "departure": "10:45",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "united-states",
+            "to": "united-kingdom",
+            "departure": "11:35",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "donald-trump",
+        "name": "Donald Trump",
+        "role": "President",
+        "teamIds": [
+          "united-states"
+        ],
+        "tools": [],
+        "position": {
+          "x": 99,
+          "y": 68
+        },
+        "story": "Donald Trump holds the office of President in the 20 October 2026 roster for United States.",
+        "goal": "Prepare a briefing for United States on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "united-states",
+            "to": "european-union",
+            "departure": "09:00",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "european-union",
+            "to": "united-states",
+            "departure": "09:50",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "antonio-costa",
+        "name": "António Costa",
+        "role": "President of the European Council",
+        "teamIds": [
+          "european-union"
+        ],
+        "tools": [],
+        "story": "António Costa holds the office of President of the European Council in the 20 October 2026 roster for European Union.",
+        "goal": "Prepare a briefing for European Union on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "european-union",
+            "to": "canada",
+            "departure": "10:25",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "canada",
+            "to": "european-union",
+            "departure": "11:15",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "ursula-von-der-leyen",
+        "name": "Ursula von der Leyen",
+        "role": "President of the European Commission",
+        "teamIds": [
+          "european-union"
+        ],
+        "tools": [],
+        "story": "Ursula von der Leyen holds the office of President of the European Commission in the 20 October 2026 roster for European Union.",
+        "goal": "Prepare a briefing for European Union on the issue under discussion.",
+        "instructions": "Use the public mandate of the office. Cite available evidence, label scenario assumptions and keep deliberations inside the simulation.",
+        "trips": [
+          {
+            "id": "out",
+            "from": "european-union",
+            "to": "canada",
+            "departure": "10:30",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "canada",
+            "to": "european-union",
+            "departure": "11:20",
+            "mode": "Walk",
+            "minutes": 15,
+            "channels": []
+          }
+        ]
+      }
+    ],
+    "relations": [],
+    "prompt": "# G7 world\n\n7 countries and the European Union. Officeholders on 20 October 2026.\n\nEach delegation is a peer at a simulated leaders’ table. Use the listed public offices for the scenario. Summit attendance varies by meeting.\n\n## Roster sources\n\n[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)\n\n[G7 delegations](https://www.diplomatie.gouv.fr/en/priorites-et-actions/grands-dossiers/la-presidence-francaise-du-g7-2026)\n\n[EU representation at international summits](https://www.consilium.europa.eu/en/european-council/international-summits-involving-the-eu/)\n\n[European Council and Commission presidents](https://www.consilium.europa.eu/en/meetings/international-summit/2026/06/15-17/)\n",
+    "projectType": "society"
+  }
+}

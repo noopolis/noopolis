@@ -1,75 +1,24 @@
 {
-  "name": "noopolis-society-builder",
+  "name": "noopolis-monorepo",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "start": "node bin/start.js",
-    "prepack": "npm run build 1>&2",
-    "test": "node --test src/*.test.js server/*.test.js scripts/*.test.js"
-  },
-  "dependencies": {
-    "fflate": "0.8.3",
-    "react": "18.3.1",
-    "react-dom": "18.3.1",
-    "wouter": "3.13.0",
-    "yaml": "2.9.1"
-  },
-  "devDependencies": {
-    "@fontsource-variable/dm-sans": "5.3.0",
-    "@modelcontextprotocol/sdk": "1.30.0",
-    "@vitejs/plugin-react": "4.7.0",
-    "esbuild": "0.28.2",
-    "playwright-core": "1.65.1",
-    "tsx": "4.23.15",
-    "vite": "6.4.6"
-  },
-  "bin": {
-    "noopolis": "bin/noopolis.js"
-  },
-  "files": [
-    "dist/",
-    "src/routes.js",
-    "bin/",
-    "server/",
-    "src/model.js",
-    "src/validation.js",
-    "src/architecture-kits.js",
-    "src/spawnfile.js",
-    "src/access.js",
-    "src/rooms.js",
-    "src/project-config.js",
-    "src/sim-time.js",
-    "src/public-transport.js",
-    "src/world-transport-modes.js",
-    "src/world-population-presence.js",
-    "src/routine-places.js",
-    "src/live-design.js",
-    "src/live-anchors.js",
-    "src/live-fleet.js",
-    "src/live-frame.js",
-    "src/group-scope.js",
-    "src/elements.js",
-    "src/visuals.js",
-    "src/visitor-spaces.js",
-    "src/{building,city,floor,indoor,metropolis,orbit,robot,roman,scene,street}-*.js",
-    "src/renderers/*.js",
-    "!src/**/*.test.js",
-    "!server/**/*.test.js",
-    "src/weather-package.js",
-    "src/daylight-package.js",
-    "src/tool-wiring.js",
-    "src/filter-payload.js",
-    "src/scripted-export.js",
-    "src/voice-payload.json"
+  "workspaces": [
+    "packages/builder",
+    "packages/noopolis",
+    "packages/registry",
+    "packages/registry/*",
+    "website"
   ],
+  "scripts": {
+    "dev": "npm run dev -w @noopolis/builder",
+    "build": "npm run build -w @noopolis/builder && npm run build -w @noopolis/website",
+    "start": "node packages/noopolis/bin/start.js",
+    "registry": "node scripts/build-registry.js",
+    "test": "node scripts/test.js",
+    "test:browser": "node scripts/test.js --browser"
+  },
   "engines": {
     "node": ">=22"
-  },
-  "imports": {
-    "#marketplace-organizations": "./scripts/marketplace.js"
   }
 }

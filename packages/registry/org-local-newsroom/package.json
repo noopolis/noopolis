@@ -1,0 +1,25 @@
+{
+  "name": "@noopolis/org-local-newsroom",
+  "version": "0.1.0",
+  "description": "A news desk and field reporters follow a local story from tip to bulletin.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "noopolis",
+    "spawnfile",
+    "simfile",
+    "organization"
+  ],
+  "exports": {
+    "./noopolis.json": "./noopolis.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "noopolis.json"
+  ],
+  "noopolis": {
+    "kind": "organization",
+    "slug": "local-newsroom",
+    "format": "noopolis.design.v1"
+  }
+}
