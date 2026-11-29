@@ -81,7 +81,7 @@ test("reopening an extracted folder preserves adjustable actor counts and user c
   const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const path = await import("node:path");
-  const { readSource } = await import("../../../noopolis/server/import.js");
+  const { readSource } = await import("../folder/index.js");
   const { blankProject } = await import("../presets/index.js");
   for (const initial of [blankProject("Little city"), blankProject("Office", "organization"), pressShift()]) {
     const built = resizeWorldPopulation(initial, { agents: initial.people.length + 3 });

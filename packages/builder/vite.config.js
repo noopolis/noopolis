@@ -5,28 +5,13 @@ import { staticPages } from "./scripts/vite-static.js";
 import { buildFilter } from "./scripts/build-filter.js";
 import { buildHarness } from "./scripts/build-harness.js";
 import { buildProjectChecks } from "./scripts/build-project-checks.js";
-import { folderApi, resolveFolder } from "../noopolis/server/server.js";
 
-function developmentFolder(folder) {
-  return {
-    name: "noopolis-development-folder",
-    apply: "serve",
-    async configureServer(server) {
-      const root = await resolveFolder(folder);
-      server.middlewares.use(folderApi(root));
-    },
-    transformIndexHtml() {
-      return [{ tag: "meta", attrs: { name: "noopolis-folder", content: "connected" }, injectTo: "head" }];
-    },
-  };
-}
-
+// The CLI's `npm start -- <folder>` adds the folder API plugin; this config knows nothing of it.
 export default defineConfig({
   base: "./",
   plugins: [
     react(),
     marketplace(),
-    process.env.NOOPOLIS_FOLDER && developmentFolder(process.env.NOOPOLIS_FOLDER),
     { name: "noopolis-export-tools", apply: "build", buildStart: () => Promise.all([buildFilter(), buildHarness(), buildProjectChecks()]) },
     staticPages(),
   ],

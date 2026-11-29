@@ -3,9 +3,9 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { startNoopolis } from "../../../noopolis/server/server.js";
-import { FORMAT } from "../core/index.js";
-import { projectFromTemplate, presets } from "../presets/index.js";
+import { startNoopolis } from "../server/server.js";
+import { FORMAT } from "@noopolis/builder/core";
+import { projectFromTemplate, presets } from "@noopolis/builder/presets";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const bounds = (page) =>

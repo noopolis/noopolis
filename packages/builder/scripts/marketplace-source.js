@@ -1,7 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { readSource } from "../../noopolis/server/import.js";
-import { inspectContained } from "../../noopolis/server/fsafe.js";
+import { readSource, inspectContained } from "../src/folder/index.js";
 import { projectFiles } from "../src/export/index.js";
 import { validateSociety } from "../src/core/index.js";
 

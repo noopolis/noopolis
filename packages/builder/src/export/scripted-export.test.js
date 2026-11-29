@@ -6,7 +6,6 @@ import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 import { parse } from "yaml";
-import { checkLines, speak } from "../../../noopolis/exports/voice.mjs";
 import { readAgentSettings } from "../forms/index.js";
 import { designFiles } from "./io.js";
 import { validateSociety } from "../core/index.js";
@@ -60,6 +59,8 @@ test("speaking lines preserve literal text and invalid scripts fail in the edito
   for (const name of ["adapter.mjs", "voice.mjs", "rehearse.mjs"])
     assert.equal(files[name === "rehearse.mjs" ? name : "harness/" + name],
       await readFile(new URL("../../../noopolis/exports/" + name, import.meta.url), "utf8"));
+  // Run the harness the export ships, not the CLI's source copy.
+  const { checkLines, speak } = await import("data:text/javascript," + encodeURIComponent(files["harness/voice.mjs"]));
   const script = { speaker: "echo-002", lines: ['Say "hello" & read `date` literally.'] };
   assert.deepEqual(speak(script), [{ round: 1, speaker: script.speaker, text: script.lines[0] }]);
   for (const lines of [undefined, [], [null], [" "], ["two\nlines"]]) {

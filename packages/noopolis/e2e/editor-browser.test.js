@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
-import { startNoopolis } from "../../../noopolis/server/server.js";
-import { FORMAT, attachAsset } from "../core/index.js";
-import { summitWorld } from "../summit/index.js";
+import { startNoopolis } from "../server/server.js";
+import { FORMAT, attachAsset } from "@noopolis/builder/core";
+import { summitWorld } from "@noopolis/builder/summit";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("two views share selection and exports while keeping separate cameras on desktop and mobile", { skip: !driver }, async (t) => {

@@ -18,6 +18,6 @@ jobs:
       - run: npm test
       - run: npx playwright-core install --with-deps chrome
       - name: Test official and shared libraries in headless Chrome
-        run: node --test packages/builder/scripts/marketplace-browser.test.js packages/builder/src/library/library-browser.test.js
+        run: node --test packages/builder/scripts/marketplace-browser.test.js packages/noopolis/e2e/library-browser.test.js
         env:
           NOOPOLIS_PLAYWRIGHT: playwright-core

@@ -18,8 +18,11 @@ This is an npm workspaces monorepo. Install once at the root with `npm install`.
 
 ## Rules
 
-- The CLI imports builder modules by package name (`@noopolis/builder/<file>.js`).
-  Builder build and test tooling may reach `../noopolis/` by relative path.
+- Other workspaces import builder code by package name, one feature barrel at a
+  time (`@noopolis/builder/<feature>`). The builder never imports the CLI; its
+  build reads `packages/noopolis/exports/` as text.
+- `npm run lint:deps` checks cycles, orphans, workspace boundaries and the
+  builder's layers. `npm test` runs it first.
 - Registry package files are generated. Edit organizations in `org-*/source/`,
   then run `npm run registry`.
 - Everything ships static. The website has no server adapter.

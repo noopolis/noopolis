@@ -4,7 +4,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { FORMAT, uid, validateSociety, reidProject } from "@noopolis/builder/core";
 import { projectFiles } from "@noopolis/builder/export";
-import { BoundaryError, cleanRelative } from "./fsafe.js";
+import { BoundaryError, cleanRelative } from "@noopolis/builder/folder";
 
 export const projectKinds = ["society", "organization", "team", "skin"];
 

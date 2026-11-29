@@ -1,7 +1,7 @@
 // The npm entry accepts the same folder and port arguments as the installed launcher.
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { BUILDER_ROOT } from "../server/server.js";
+import { BUILDER_ROOT, developmentFolder } from "../server/server.js";
 import { main, parseArgs } from "./noopolis.js";
 
 try {
@@ -14,9 +14,9 @@ try {
   } else if (help) {
     console.log("Usage: npm start -- [folder] [--port N]");
   } else {
-    if (folder) process.env.NOOPOLIS_FOLDER = path.resolve(folder);
     const { createServer } = await import("vite");
-    const dev = await createServer({ root: BUILDER_ROOT, configFile: config, server: port ? { port } : {} });
+    const plugins = folder ? [developmentFolder(path.resolve(folder))] : [];
+    const dev = await createServer({ root: BUILDER_ROOT, configFile: config, plugins, server: port ? { port } : {} });
     await dev.listen();
     dev.printUrls();
     dev.bindCLIShortcuts({ print: true });

@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { parse, stringify } from "yaml";
-import { canalMetropolis, blankProject, projectFromTemplate, presets } from "@noopolis/builder/presets";
-import { FORMAT, authoredTransportModes, configurePublicTransport, readPublicTransport } from "@noopolis/builder/core";
-import { editorTransitCapacity, installWorldPackage, applyDailyRoutines } from "@noopolis/builder/world";
-import { projectFiles } from "@noopolis/builder/export";
+import { canalMetropolis, blankProject, projectFromTemplate, presets } from "../presets/index.js";
+import { FORMAT, authoredTransportModes, configurePublicTransport, readPublicTransport } from "../core/index.js";
+import { editorTransitCapacity, installWorldPackage, applyDailyRoutines } from "../world/index.js";
+import { projectFiles } from "../export/index.js";
 import { readSource } from "./import.js";
 
 async function projectFolder(t, project) {
