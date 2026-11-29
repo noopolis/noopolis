@@ -1,14 +1,40 @@
 # Noopolis
 
-Noopolis is a local React app for building agent societies, organizations and
-teams with Spawnfile and Simfile. From this checkout with Node.js 22 or later,
-start the Vite development server.
+Noopolis is a visual builder for agent societies, organizations and teams
+with Spawnfile and Simfile. It runs in the browser, opens local folders
+through the `noopolis` command and ships its presets as npm packages.
+
+```sh
+npx noopolis create society canal-ward ./canal-ward
+npx noopolis ./canal-ward
+```
+
+## Repository
+
+This is an npm workspaces monorepo. With Node.js 22 or later:
 
 ```sh
 npm ci
-npm run dev
+npm run build
+npm test
 ```
 
+| Path | Package | Role |
+|---|---|---|
+| `packages/builder/` | `@noopolis/builder` | The web app and its static build |
+| `packages/noopolis/` | `noopolis` | CLI: folder launcher, `create`, exported harness files |
+| `packages/registry/` | `@noopolis/registry` and `@noopolis/{society,org,team,skin}-*` | One package per Library preset |
+| `website/` | `@noopolis/website` | Static Astro site: builder at `/`, `/docs`, `/blog` |
+| `scripts/` | | Test runner and registry generator |
+
+`npm run build` builds the builder and the website. The website output in
+`website/dist` is fully static. Browser tests run with
+`NOOPOLIS_PLAYWRIGHT=playwright-core npm test` after a build.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Using the builder
+
+Start the Vite development server with `npm run dev`.
 Open the address Vite prints. [Local Noopolis app](http://127.0.0.1:55520/)
 Choose **New society**, **New organization**, **Use a preset**, or **Open saved**.
 Projects are saved in this browser. Open a project to enter its canvas and agent roster.
@@ -165,7 +191,7 @@ through CORS. The browser saves the index locally and downloads a linked
 definition when you use it. **Refresh** reads a new index. Existing project
 copies keep their own edits.
 
-The official organization sources live in `marketplace/organizations/`.
+The official organization sources live in `packages/registry/org-*/source/`.
 Each folder holds an exported organization design or a team Spawnfile with
 its Markdown and members. Vite includes these in the offline app and builds
 an example index with relative URLs. [Open the local example index](http://127.0.0.1:55520/library.json).
@@ -185,9 +211,8 @@ Each project ZIP includes offline wiring tests. From the extracted folder run
 `node --test checks/project.test.mjs`. The Evening bulletin example also includes
 a model-free press rehearsal. Run `node checks/newsroom.mjs --delivery --keep`
 with Spawnfile, Simfile and Moltnet installed to keep the world trace and delivery receipt.
-To generate a smaller town from this checkout, run
-`node scripts/export-canal-ward.js ./my-ward 8`. The last argument selects
-1 to 50 households. Choose a new output directory.
+To write the town to a folder, run
+`npx noopolis create society canal-ward ./my-ward`. Choose a new output directory.
 
 Spawnfile currently compiles up to 128 residents in a single organization.
 The 32-household version compiles together with 125 residents, both private
@@ -231,13 +256,14 @@ apply a newer configuration to an existing placement.
 With Node.js 22 or later, open a local folder in the editor.
 
 ```sh
-cd /Users/apresmoi/Documents/noopolis-org/noopolis
 npm ci
 npm run build
-npm install --global .
 mkdir -p .local/my-society
-noopolis .local/my-society
+node packages/noopolis/bin/noopolis.js .local/my-society
 ```
+
+`noopolis create <society|organization|team|skin> <name> [dir]` writes a
+project from a registry package into an empty folder.
 
 Saves create revisions under `.noopolis/revisions`. Export downloads nested
 Spawnfiles, agent and team Markdown, and MCP connections. A standalone team or organization exports its own root Spawnfile. Societies also include a linked Simfile and a local Moltnet configuration. A society with network follows needs Moltnet
@@ -250,23 +276,20 @@ Vite serves the source with React Fast Refresh. `npm start` runs the same app.
 Use `npm start -- ./my-society` to edit an existing folder in development. The packaged
 folder launcher serves the production build on loopback.
 
-`npm run build` writes the static app to `dist/`. Run `npm run preview` to
-open that build locally. Static servers can serve it at the root or a subfolder,
+`npm run build` writes the static app to `packages/builder/dist/`. Run
+`npm run preview -w @noopolis/builder` to open that build locally. Static servers can serve it at the root or a subfolder,
 including direct visits to Canvas, Agents and Library. For a standalone
-offline copy, open the generated `dist/offline.html`.
+offline copy, open the generated `packages/builder/dist/offline.html`.
 
-React owns the menus, palette, inspector and editor surface in `src/app/`.
+React owns the menus, palette, inspector and editor surface in `packages/builder/src/app/`.
 Wouter handles client navigation. The editor surface mounts and disposes the
 canvas engines. The build compiles the official organization folders into the Library.
 
-`src/renderers/` registers the skin name, team-type matching rule, camera and
+`packages/builder/src/renderers/` registers the skin name, team-type matching rule, camera and
 drawing engine together. Office buildings and summits share an engine.
 An explicit skin takes priority. Team types and skins are editor metadata in the
 exported `noopolis.json` companion, alongside ordinary Spawnfiles.
 
-```sh
-cd /Users/apresmoi/Documents/noopolis-org/noopolis
-npm ci
-npm run build
-npm test
-```
+## License
+
+[MIT](LICENSE)
