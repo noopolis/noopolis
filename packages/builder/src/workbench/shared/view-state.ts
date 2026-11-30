@@ -57,6 +57,9 @@ export interface ProjectView extends WorldUi, Partial<SkinCamera> {
   shelf?: boolean;
   pendingPort?: PendingPort | null;
   presetTab?: string;
+  // The Add panel's open tab, and the kind each tab narrows to.
+  paletteTab?: string;
+  paletteSection?: Record<string, string | null>;
   presetParent?: string | null;
   assetTarget?: string | undefined;
   connectTarget?: string | undefined;

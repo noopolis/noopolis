@@ -1,9 +1,8 @@
-// What workbench features share: page links, group icons, the society diagram, the form dialog with the
-// agent form, world covers, a project's initial view, and the string markup helpers of panes not yet ported
-// to React.
+// What workbench features share: page links and navigation, group icons, the society diagram, the form
+// dialog with the agent form, world covers, a project's initial view and the world slot the app hands in.
 export * from "./routes.ts";
+export { bindNavigation, closeSkinPreview, openSkinPreview, openUrl } from "./navigation.ts";
 export { groupIcon } from "./group-icon.ts";
-export { btn, handles } from "./markup.ts";
 export { SocietyPreview } from "./SocietyPreview.tsx";
 export { Portrait } from "./Portrait.tsx";
 export { Avatar, Kicker } from "./Kicker.tsx";
@@ -15,3 +14,4 @@ export { initialView } from "./initial-view.ts";
 export { SkinPreview, SkinPreviewLink, WorldCover, type FindSkinExample, type SkinPreviewExample } from "./WorldCover.tsx";
 export { personForm, type PersonFormOptions, type ProfileExtras } from "./PersonForm.tsx";
 export type * from "./view-state.ts";
+export type * from "./world-slot.ts";

@@ -47,6 +47,3 @@ export const streetMesh: (city: unknown) => unknown = drawnStreetMesh;
 export const cityCamera: (bounds: unknown, height: number, view: object, width: number, depth: number, plan?: boolean) => unknown =
   drawnCityCamera;
 export const placeAt: (...args: unknown[]) => string | null = drawnPlaceAt;
-
-// Portrait markup for panes still built as HTML strings.
-export { avatar } from "./shared/canvas2d/avatar-markup.ts";

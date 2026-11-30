@@ -11,7 +11,7 @@ const options = { skip: !driver, timeout: 90000 };
 
 const harness = `
 import "../../../styles/main.css";
-import {editorPane} from "../../editor/editor-view.js";
+import { renderWorldPane } from "../../workbench/world-pane/index.ts";
 import {mountScene} from "../manifest.ts";
 import { initialView } from "../../workbench/shared/index.ts";
 import {drawIcons} from "../../ui/index.ts";
@@ -37,7 +37,7 @@ const designs = {
 window.mountWorld = (kind) => {
   const project = designs[kind](), ui = initialView(project);
   const panel = document.querySelector("[data-pane=world]");
-  panel.innerHTML = editorPane(project, ui, "world", null);
+  renderWorldPane(panel, project, ui.focus);
   drawIcons(panel);
   let graph;
   const inspect = (id) => { ui.selected = id; graph?.select?.(); graph?.draw(); };

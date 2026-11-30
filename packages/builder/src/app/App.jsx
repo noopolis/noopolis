@@ -2,16 +2,17 @@ import * as React from "react";
 import { Bulletin } from "./Bulletin.jsx";
 import { BrowseWorkspace } from "./BrowseWorkspace.jsx";
 import { Agents } from "./Agents.jsx";
-import { EditorSurface } from "./EditorSurface.jsx";
+import { EditorSurface, WorldPreview } from "./EditorSurface.tsx";
 import { TopBar, WorkspaceNav } from "./Navigation.jsx";
 import { Inspector } from "../workbench/inspector/index.ts";
-import { Palette } from "./Palette.jsx";
+import { Palette } from "../workbench/editor/index.ts";
 import { WorldBuilderLauncher } from "./WorldBuilder.jsx";
 
 export function App({ data, project, ui, libraries, editor, onAction, onCreate }) {
   if (ui.page === "bulletin") return <Bulletin />;
   if (["home", "library", "about"].includes(ui.page))
-    return <BrowseWorkspace data={data} project={project} ui={ui} libraries={libraries} onAction={onAction} onCreate={onCreate} />;
+    return <BrowseWorkspace data={data} project={project} ui={ui} libraries={libraries} onAction={onAction} onCreate={onCreate}
+      world={(props) => <WorldPreview {...props} />} />;
 
   // The Add panel floats over the work area, so opening it never resizes the render.
   const palette = ui.page === "map" && ui.shelf;

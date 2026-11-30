@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { emptySociety, teamFields, validateSociety } from "@noopolis/model";
 import { absolute, buildScene, moveFrame, port, savedPosition, TILE } from "@noopolis/model";
 import type { CanvasBox, CanvasFrame, Point, Society } from "@noopolis/model";
-import { labelPosition, reserveRoute, wireObstacles, wireRoute } from "../../editor/index.js";
+import { labelPosition, reserveRoute, wireObstacles, wireRoute } from "../../workbench/editor/index.ts";
 import { presets } from "./presets.ts";
 import { captureTemplate, placeTemplate, templateProject } from "./templates.ts";
 import { at, frameIn, must } from "./catalog-test-support.ts";

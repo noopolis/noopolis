@@ -1,0 +1,121 @@
+// The editor deck: the world pane, the canvas pane or both side by side, with the live dock over the world.
+// Each pane owns its camera, listeners and resize observer; opening the inspector or adding the second
+// view keeps the first pane mounted.
+import * as React from "react";
+import type { Society } from "@noopolis/model";
+import { CanvasPane, type CanvasActions, type CanvasGraph } from "../workbench/editor/index.ts";
+import type { CanvasView, InspectNode, ProjectView, ViewState, WorldSlotProps } from "../workbench/shared/index.ts";
+import { WorldPane, type WorldMount } from "../workbench/world-pane/index.ts";
+import { LivePlayback } from "./LivePlayback.jsx";
+
+type Pane = "world" | "canvas";
+
+// What the app drives on the mounted panes.
+export interface EditorHandle {
+  project: Society;
+  liveMount(): HTMLElement | null;
+  setLiveFrame(frame: object | null, animate?: boolean): void;
+  draw(): void;
+  clear(): void;
+  follow(id: string): boolean;
+  zoom(step: number, pane?: Pane): void;
+  fit(pane?: Pane): void;
+}
+
+// The app actions the panes call.
+export interface EditorTools extends CanvasActions {
+  focusChanged(): void;
+  persistLive(placesChanged?: boolean, options?: { keepPlaying?: boolean }): void;
+}
+
+export interface EditorSurfaceProps {
+  project: Society;
+  ui: ViewState;
+  tools: EditorTools;
+  // The design revision redraws the panes; the live revision restarts the live session.
+  revision: number;
+  liveRevision: number;
+  keepWorld: boolean;
+  inspect: InspectNode;
+  onMount(editor: EditorHandle | null): void;
+}
+
+const hidden = (view: CanvasView | undefined, pane: Pane): boolean => view !== "split" && view !== (pane === "canvas" ? "map" : "3d");
+
+// A new project, view state or action set mounts both panes afresh.
+let decks = 0;
+
+export function EditorSurface({ project, ui, tools, revision, liveRevision, keepWorld, inspect, onMount }: EditorSurfaceProps): React.JSX.Element {
+  const deck = React.useMemo(() => String(++decks), [project, ui, inspect, tools, onMount]);
+  const panes = React.useRef<{ canvas: CanvasGraph | null; world: WorldMount | null; frame: object | null }>({ canvas: null, world: null, frame: null });
+  const handle = React.useRef<EditorHandle | null>(null);
+  const editor = React.useMemo((): EditorHandle => {
+    panes.current = { canvas: null, world: null, frame: null };
+    const target = (pane?: Pane): Pane => pane || (ui.view === "map" ? "canvas" : "world");
+    return {
+      project,
+      liveMount: () => panes.current.world?.liveMount ?? null,
+      setLiveFrame: (frame, animate) => {
+        panes.current.frame = frame;
+        panes.current.world?.graph.setLiveFrame(frame, animate);
+      },
+      draw: () => {
+        panes.current.world?.graph.draw();
+        panes.current.canvas?.draw();
+      },
+      clear: () => panes.current.canvas?.clear(),
+      follow: (id) => panes.current.world?.graph.follow(id) ?? false,
+      zoom: (step, pane) => {
+        if (target(pane) === "canvas") panes.current.canvas?.zoom(step);
+        else panes.current.world?.graph.zoom(step);
+      },
+      fit: (pane) => {
+        if (target(pane) === "canvas") panes.current.canvas?.fit();
+        else panes.current.world?.graph.fit();
+      },
+    };
+  }, [deck]);
+  const [liveMount, setLiveMount] = React.useState<HTMLElement | null>(null);
+  const onCanvas = React.useCallback((graph: CanvasGraph | null) => { panes.current.canvas = graph; }, []);
+  const onWorld = React.useCallback((mount: WorldMount | null) => {
+    panes.current.world = mount;
+    if (mount && panes.current.frame) mount.graph.setLiveFrame(panes.current.frame);
+  }, []);
+  React.useLayoutEffect(() => {
+    handle.current = editor;
+    onMount(editor);
+    return () => {
+      handle.current = null;
+      onMount(null);
+    };
+  }, [editor, onMount]);
+  React.useLayoutEffect(() => setLiveMount(editor.liveMount()));
+  const worldHidden = hidden(ui.view, "world"), canvasHidden = hidden(ui.view, "canvas");
+  return <>
+    <div className="editor-deck" data-view={ui.view}>
+      <section className="map-panel" data-pane="world" aria-label="World view" hidden={worldHidden}>
+        {!worldHidden && <WorldPane key={deck} project={project} ui={ui} revision={revision} keepWorld={keepWorld} inspect={inspect}
+          actions={tools} onMount={onWorld} />}
+      </section>
+      <section className="map-panel" data-pane="canvas" aria-label="Canvas view" hidden={canvasHidden}>
+        {!canvasHidden && <CanvasPane key={deck} project={project} ui={ui} revision={revision} actions={tools} onGraph={onCanvas} />}
+      </section>
+    </div>
+    <LivePlayback key={project.id} project={project} revision={liveRevision} handle={handle} target={liveMount} persist={tools.persistLive} />
+  </>;
+}
+
+// The world alone, as the Library previews a skin: the app hands it to the Library as a render prop.
+export function WorldPreview({ project, ui, previewTitle, inspect, actions, keepWorld, onMount }: WorldSlotProps): React.JSX.Element {
+  const view: ProjectView["view"] = ui.view;
+  const worldHidden = hidden(view, "world");
+  const report = React.useCallback((mount: WorldMount | null) => {
+    onMount(mount && { zoom: (step) => mount.graph.zoom(step), fit: () => mount.graph.fit() });
+  }, [onMount]);
+  return <div className="editor-deck" data-view={view}>
+    <section className="map-panel" data-pane="world" aria-label="World view" hidden={worldHidden}>
+      {!worldHidden && <WorldPane project={project} ui={ui} revision={0} keepWorld={keepWorld} inspect={inspect} actions={actions}
+        previewTitle={previewTitle} onMount={report} />}
+    </section>
+  </div>;
+}
