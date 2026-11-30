@@ -129,10 +129,22 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   await page.getByLabel("Loop", { exact: true }).uncheck();
   await page.getByLabel("Speed").selectOption("4");
   await button("Close session panel").click();
+  // At speed 4 the replay holds the closure for under a second, about one Playwright polling
+  // interval on a slow runner, so record every tick the pane shows instead of sampling it.
+  await page.waitForSelector('.orbit-pane[data-live-tick="0"]');
+  const replay = await page.evaluateHandle(() => {
+    const pane = document.querySelector<HTMLElement>(".orbit-pane"), seen: string[] = [];
+    const note = (): void => {
+      const shown = String(pane?.dataset["liveTick"]) + ":" + String(pane?.dataset["closedRoads"]);
+      if (seen.at(-1) !== shown) seen.push(shown);
+    };
+    note();
+    if (pane) new MutationObserver(note).observe(pane, { attributeFilter: ["data-live-tick", "data-closed-roads"] });
+    return seen;
+  });
   await button("Play live simulation").click();
-  await page.waitForSelector('.orbit-pane[data-closed-roads="1"]');
-  await page.waitForSelector('.orbit-pane[data-closed-roads="0"]');
   await page.waitForSelector('.orbit-pane[data-live-tick="17"]');
+  assert.deepEqual(await replay.jsonValue(), rows.map((_, tick) => tick + ":" + (tick >= 1 && tick <= held ? 1 : 0)));
   await button("Play live simulation").waitFor();
   await planView();
   const status = await toggle(road, true);
