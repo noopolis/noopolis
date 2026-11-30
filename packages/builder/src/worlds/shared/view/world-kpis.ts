@@ -107,14 +107,14 @@ let trendsOpen = false;
 export function worldKpiPanel(): { element: HTMLElement; update(frame: KpiFrame): void } {
   const element = node("div", "world-kpis-block");
   const list = node("dl", "world-kpis"), caption = node("span");
-  const toggle = node("button", "world-kpis-expand", "Trends");
+  const toggle = node("button", "world-kpis-expand hud-chip", "Trends");
   toggle.type = "button";
   toggle.setAttribute("aria-expanded", "false");
   const foot = node("div", "world-kpis-foot");
   foot.append(caption, toggle);
   element.append(list, foot);
   const cells = new Map(WORLD_KPIS.map(([key, label]) => {
-    const cell = node("div");
+    const cell = node("div", "stat-tile");
     cell.dataset["kpi"] = key;
     const value = node("b"), trend = node("small"), range = node("span", "world-kpi-range");
     const chart = document.createElementNS(svgNs, "svg"), area = path("area"), line = path("line");
