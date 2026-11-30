@@ -3,7 +3,7 @@ import * as React from "react";
 import { sharedItems } from "../library/index.js";
 import { count, societyPreview } from "../ui/index.js";
 import { folderDismissed } from "../export/index.js";
-import { projectKinds, kindOfProject, projectTemplates, templateType } from "../presets/index.js";
+import { projectKinds, kindOfProject, projectTemplates, libraryKind } from "../presets/index.js";
 import { architectureKits } from "@noopolis/model";
 import { Action, Icon } from "./Controls.jsx";
 import { SkinPreview, WorldCover } from "./WorldCover.jsx";
@@ -269,7 +269,7 @@ function BlankForm({ kind, onCreate }) {
 }
 
 function StarterPresets({ data, type }) {
-  const items = projectTemplates(data).filter((p) => templateType(p) === type);
+  const items = projectTemplates(data).filter((p) => libraryKind(p) === type);
   const shared = (data.libraries || []).flatMap(sharedItems).filter((p) => p.kind === type || (p.kind === "family" && type === "team"));
   return (
     <>

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { assetKinds } from "../library/index.js";
 import { count } from "../ui/index.js";
-import { templateType } from "../presets/index.js";
+import { libraryKind } from "../presets/index.js";
 import { transportAction } from "../world/index.js";
 import { bulletinUrl } from "../core/index.js";
 import { AppLink } from "./AppLink.jsx";
@@ -21,7 +21,7 @@ export function LibraryCard({ item, tab, project, personal, onOpen }) {
   const agent = item.kind === "agent";
   const asset = Object.hasOwn(assetKinds, item.kind);
   const root = item.teams?.find(t => t.id === item.root);
-  const kind = item.kind || (group ? templateType(item) : tab);
+  const kind = item.kind || (group ? libraryKind(item) : tab);
   const ref = asset && !personal && !item.shared ? "builtin:" + item.id : item.id;
   const definition = item.definition || item.cached;
   const profile = definition?.agent;

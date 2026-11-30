@@ -1,7 +1,19 @@
+import { parse, stringify } from "yaml";
 import { designFiles, newsroomChecks } from "../export/index.js";
 import { registryWorld } from "./presets.js";
 
-// The evening edition society (packages/registry/societies/evening-edition) as an exported folder.
+// The evening edition society (packages/registry/societies/evening-edition) and the parts the
+// Bulletin page explains: the newsroom's public room, its follower and the bus-stop board.
+export const bulletinSociety = registryWorld("society/evening-edition");
+export const origin = bulletinSociety.teams.find((t) => t.id === "news-desk").networks[0];
+export const room = origin.rooms[0];
+export const producer = bulletinSociety.people.find((p) => p.id === room.members[0]);
+export const follow = bulletinSociety.follows[0];
+export const mirror = follow.id + "." + room.id;
+export const board = parse(bulletinSociety.worldFiles["board/Simfile"]);
+export const reader = bulletinSociety.people.find((p) => Object.hasOwn(board.world.grants, p.id));
+export const yamlText = (value) => stringify(value, { lineWidth: 0 });
+
 export function bulletinFiles() {
   const design = registryWorld("society/evening-edition");
   return {
