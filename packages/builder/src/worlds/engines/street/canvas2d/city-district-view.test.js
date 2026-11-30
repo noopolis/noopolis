@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 import { cityMesh } from "../../../shared/canvas2d/city-mesh.js";
-import { cityCamera } from "../../../shared/canvas2d/city-painter.js";
+import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { metropolisScene } from "./street-models.js";
 import { cityHome } from "@noopolis/model";
@@ -97,28 +97,21 @@ test("five Canal neighborhoods fit the desktop street view without their pitched
   }
 });
 
-// This fixture uses the stock city painter and its real WebGL and software
+// This fixture uses the scene painter and the software painter with their real
 // depth, with an opaque wall that hides an entire name from the opening angle.
-function renderPilot(backend, cityMesh, cityCamera, cityPainter, createDistrictView, shape, fence) {
+function renderPilot(backend, cityMesh, cityCamera, testPainter, countGl, createDistrictView, shape, fence) {
   const area=shape(), view=createDistrictView(new Map([[area.id,area]])), w=530,h=309;
   const canvas=document.createElement("canvas"); canvas.width=w; canvas.height=h;
-  const context=canvas.getContext.bind(canvas);
-  const gl=backend==="software" ? null : context("webgl",{alpha:true,antialias:true});
-  if (!gl && backend!=="software") throw Error("WebGL unavailable");
-  canvas.getContext=(kind,...args)=>kind==="webgl"?gl:context(kind,...args);
   const reader=document.createElement("canvas"); reader.width=w; reader.height=h;
   const pixels=reader.getContext("2d",{willReadFrequently:true});
-  let puts=0, uploads=0, returned=0;
-  if (gl) {
-    const raw=gl.bufferData.bind(gl), release=gl.deleteBuffer.bind(gl);
-    gl.bufferData=(...args)=>{uploads++; return raw(...args);};
-    gl.deleteBuffer=(...args)=>{returned++; return release(...args);};
-  } else {
-    const ctx=context("2d"), put=ctx.putImageData.bind(ctx);
+  let puts=0;
+  const gl=backend==="software" ? null : countGl(), uploaded=() => gl ? gl.uploads+gl.rewrites : 0;
+  if (!gl) {
+    const ctx=canvas.getContext("2d"), put=ctx.putImageData.bind(ctx);
     ctx.putImageData=(...args)=>{puts++; return put(...args);};
   }
   const scene=cityMesh(); scene.ground(0,0,35,20,0,"#c5c5b5");
-  const paint=cityPainter(canvas,scene);
+  const paint=testPainter(backend,canvas,scene);
   const camera=(yaw,plan=false)=>cityCamera([-18,18,-11,11],7,{yaw,tilt:.64,zoom:1,orbitPan:{x:0,y:0}},w,h,plan);
   function picture(cam,marks) {
     paint.draw(cam,1,null,null,undefined,null,marks);
@@ -137,9 +130,9 @@ function renderPilot(backend, cityMesh, cityCamera, cityPainter, createDistrictV
       if(marked[i]+4<marked[i+1] && marked[i]<133 && marked[i+1]<155) rim++;
     }
     counts.push({mint,rim,ink:difference(marked,unmarked)});
-    titleBuffers ??=uploads;
+    titleBuffers ??=uploaded();
   }
-  const orbitUploads=uploads-titleBuffers, cam=camera(-.65), names=view.prepare(cam);
+  const orbitUploads=uploaded()-titleBuffers, cam=camera(-.65), names=view.prepare(cam);
   const alone=picture(cam,names), lit=view.prepare(cam,{hoverId:area.id});
   const underline=picture(cam,lit), active=lit.highlight.title;
   const t=active.accent.faces[0].points;
@@ -156,9 +149,9 @@ function renderPilot(backend, cityMesh, cityCamera, cityPainter, createDistrictV
   paint.replace(scene);
   const plan=camera(0,true), clean=view.prepare(plan,{plan:true}), marked=view.prepare(plan,{plan:true,hoverId:area.id});
   const baseline=picture(plan,clean), hover=picture(plan,marked);
-  const settledPuts=puts, settledBuffers=uploads;
+  const settledPuts=puts, settledBuffers=uploaded();
   const stable=difference(hover,picture(plan,marked));
-  const addedPuts=puts-settledPuts, addedBuffers=uploads-settledBuffers;
+  const addedPuts=puts-settledPuts, addedBuffers=uploaded()-settledBuffers;
   const at=(data,x,z) => {
     const p=plan.project([x,0,z]), k=4*(Math.floor(p.y)*w+Math.floor(p.x));
     return Array.from(data.subarray(k,k+3));
@@ -168,6 +161,8 @@ function renderPilot(backend, cityMesh, cityCamera, cityPainter, createDistrictV
   const clear=difference(baseline,picture(plan,clean));
   const repeat=difference(hover,picture(plan,marked));
   paint.dispose();
+  const returned=gl?.deleted ?? 0;
+  gl?.restore();
   return { counts,underlined,clearedUnderline,behind,topology,stable,clear,repeat,orbitUploads,addedPuts,addedBuffers,returned };
 }
 
@@ -176,9 +171,10 @@ test("WebGL and the software painter draw the same extrusions, footprints and re
 },async t => {
   const [{chromium},{build}]=await Promise.all([import(process.env.NOOPOLIS_PLAYWRIGHT),import("esbuild")]);
   const {outputFiles}=await build({stdin:{resolveDir:fileURLToPath(new URL(".",import.meta.url)),contents:
-    'import {cityMesh} from "../../../shared/canvas2d/city-mesh.js"; import {cityCamera,cityPainter} from "../../../shared/canvas2d/city-painter.js";' +
+    'import {cityMesh} from "../../../shared/canvas2d/city-mesh.js"; import {sceneCamera as cityCamera} from "../../../shared/layout/scene-camera.ts";' +
+    'import {countGl,testPainter} from "../../../shared/view/painter-test-support.ts";' +
     'import {createDistrictView} from "./city-district-view.js"; window.districtPilot=b=>('+
-      renderPilot.toString()+')(b,cityMesh,cityCamera,cityPainter,createDistrictView,'+shape.toString()+','+fence.toString()+');'
+      renderPilot.toString()+')(b,cityMesh,cityCamera,testPainter,countGl,createDistrictView,'+shape.toString()+','+fence.toString()+');'
   },bundle:true,write:false,format:"iife"});
   const browser=await chromium.launch({headless:true,channel:"chrome"}); t.onTestFinished(()=>browser.close());
   const page=await browser.newPage({offline:true});

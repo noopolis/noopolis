@@ -80,7 +80,6 @@ packages/builder/src/worlds/shared/canvas2d/building-mesh.js
 packages/builder/src/worlds/shared/canvas2d/camera-flight.js
 packages/builder/src/worlds/shared/canvas2d/camera-flight.test.js
 packages/builder/src/worlds/shared/canvas2d/city-atmosphere-batches.js
-packages/builder/src/worlds/shared/canvas2d/city-atmosphere-gpu.js
 packages/builder/src/worlds/shared/canvas2d/city-atmosphere-order.js
 packages/builder/src/worlds/shared/canvas2d/city-atmosphere-painter.test.js
 packages/builder/src/worlds/shared/canvas2d/city-atmosphere-software.js
@@ -94,7 +93,6 @@ packages/builder/src/worlds/shared/canvas2d/city-interiors.js
 packages/builder/src/worlds/shared/canvas2d/city-labels.js
 packages/builder/src/worlds/shared/canvas2d/city-lighting.js
 packages/builder/src/worlds/shared/canvas2d/city-mesh.js
-packages/builder/src/worlds/shared/canvas2d/city-painter.js
 packages/builder/src/worlds/shared/canvas2d/city-sign-font.js
 packages/builder/src/worlds/shared/canvas2d/city-sign-native.js
 packages/builder/src/worlds/shared/canvas2d/city-sign-native.test.js

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cityMesh } from "../../../shared/canvas2d/city-mesh.js";
-import { cityCamera } from "../../../shared/canvas2d/city-painter.js";
+import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { roadAt, roadFurniture, roadShape, sectionPreview } from "./street-road-furniture.js";
 
 const road = (id, height, points = [[-8, height, 0], [8, height, 0]]) =>

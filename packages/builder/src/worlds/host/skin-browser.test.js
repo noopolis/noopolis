@@ -9,7 +9,7 @@ import { registryWorld, canalMetropolis } from "../../simulation/catalog/index.t
 import { cityLayout } from "../shared/layout/city-layout.ts";
 import { metropolisScene } from "../engines/street/canvas2d/street-models.js";
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
-import { cityCamera } from "../shared/canvas2d/city-painter.js";
+import { sceneCamera as cityCamera } from "../shared/layout/scene-camera.ts";
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const options = { skip: !driver, timeout: 60000 };
 async function signPoint(label) {

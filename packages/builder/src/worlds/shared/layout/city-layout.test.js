@@ -5,7 +5,8 @@ import { hasCity } from "@noopolis/model";
 import { cityLayout, floorPlan } from "./city-layout.ts";
 import { streetMesh } from "../../engines/street/canvas2d/city-blocks.js";
 import { interiorMesh } from "../canvas2d/city-interiors.js";
-import { cityCamera, placeAt } from "../canvas2d/city-painter.js";
+import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
+import { placeAt } from "../view/scene-picking.ts";
 import { projectFiles } from "../../../simulation/export/index.ts";
 import { dropNode, teamFields, validateSociety } from "@noopolis/model";
 

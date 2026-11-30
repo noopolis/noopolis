@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { cityCamera, placeAt } from "../../../shared/canvas2d/city-painter.js";
+import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
+import { placeAt } from "../../../shared/view/scene-picking.ts";
 import { emptySociety, teamFields, worldBranch, validateSociety } from "@noopolis/model";
 import { romanCoast } from "../layout/roman-empire-landscape.ts";
 import { registryWorld } from "../../../../simulation/catalog/index.ts";

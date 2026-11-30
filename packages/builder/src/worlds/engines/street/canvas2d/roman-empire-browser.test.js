@@ -93,7 +93,7 @@ test("wheel zoom opens and closes the actual building in the Library world witho
     const world = page.getByRole("dialog", { name: "Roman Empire" });
     const pane = world.locator(".orbit-pane"), canvas = await world.locator("#orbit").elementHandle();
     await canvas.evaluate(el => {
-      window.worldContext = el.getContext("webgl") || el.getContext("2d");
+      window.worldContext = el.getContext("webgl2") || el.getContext("2d");
       el.addEventListener("webglcontextlost", () => { window.lostWorld = true; });
     });
     const address = page.url();
@@ -115,7 +115,7 @@ test("wheel zoom opens and closes the actual building in the Library world witho
     assert.equal(await pane.getAttribute("data-cut-depth"), "0");
     assert.equal(page.url(), address);
     assert.ok(await canvas.evaluate(el => el === document.querySelector("dialog #orbit") && !!window.worldContext
-      && !window.lostWorld && (el.getContext("webgl") || el.getContext("2d")) === window.worldContext));
+      && !window.lostWorld && (el.getContext("webgl2") || el.getContext("2d")) === window.worldContext));
   });
 
 test("leaving the upper floor closes its roof progressively as the camera flies back to Ostia",

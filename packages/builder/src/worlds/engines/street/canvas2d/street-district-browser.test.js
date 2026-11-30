@@ -4,7 +4,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { beforeAll, describe, test } from "vitest";
 import { canalMetropolis, registryWorld } from "../../../../simulation/catalog/index.ts";
-import { cityCamera } from "../../../shared/canvas2d/city-painter.js";
+import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { emptyWorkspace, STORAGE, cityHome } from "@noopolis/model";
 import { metropolisScene, neighborhoodScene } from "./street-models.js";
 

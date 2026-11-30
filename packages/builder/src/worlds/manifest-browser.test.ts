@@ -83,8 +83,7 @@ for (const id of engineIds) {
     assert.equal(report.picks.length, 3);
     assert.deepEqual(report.listenersAfterDispose, []);
     assert.equal(report.framesAfterDispose, 0);
-    // A three.js engine hands every geometry and texture back; a 2D engine has none to report.
-    if (report.gpuAfterDispose) assert.deepEqual(report.gpuAfterDispose, { geometries: 0, textures: 0 });
-    assert.equal(report.gpuAfterDispose !== null, id !== "street");
+    // Every engine draws with three.js and hands every geometry and texture back.
+    assert.deepEqual(report.gpuAfterDispose, { geometries: 0, textures: 0 });
   });
 }

@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
-import { cityCamera } from "../../../shared/canvas2d/city-painter.js";
+import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { streetContext } from "./street-paths-context.js";
 

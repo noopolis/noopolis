@@ -1,4 +1,4 @@
-import { cityCamera } from "../../../shared/canvas2d/city-painter.js";
+import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { framingPose } from "../../../shared/canvas2d/camera-flight.js";
 import { streetOccludes } from "./street-vehicle-picking.js";
 
