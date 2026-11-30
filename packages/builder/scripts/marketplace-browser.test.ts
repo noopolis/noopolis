@@ -1,4 +1,4 @@
-import { test } from "vitest";
+import { test, type TestContext } from "vitest";
 import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
@@ -13,12 +13,16 @@ const repo = path.resolve(root, "../..");
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const exec = promisify(execFile);
 
-async function checkout(t) {
+interface Workspace {
+  societies: { rootGroupId: string; people: { id: string; instructions: string }[]; teams: { leadId?: string; parentId?: string }[] }[];
+}
+
+async function checkout(t: TestContext): Promise<string> {
   const base = await realpath(await mkdtemp(path.join(os.tmpdir(), "noopolis-app-")));
   t.onTestFinished(() => rm(base, { recursive: true, force: true }));
   // The build embeds the CLI's export harness files, so the copy carries them as data.
   const parts = ["package.json", "packages/registry", "packages/noopolis/exports",
-    ...["package.json", "index.html", "vite.config.js", "src", "scripts", "styles"].map((name) => "packages/builder/" + name)];
+    ...["package.json", "index.html", "vite.config.ts", "src", "scripts", "styles"].map((name) => "packages/builder/" + name)];
   for (const name of parts)
     await cp(path.join(repo, name), path.join(base, name), { recursive: true, verbatimSymlinks: true });
   await symlink(path.join(repo, "node_modules"), path.join(base, "node_modules"), "dir");
@@ -30,6 +34,7 @@ test(
   "a checked-in official organization becomes an editable static library listing",
   { skip: !driver },
   async (t) => {
+    if (!driver) return;
     const copy = await checkout(t);
     const addition = path.join(copy, "../registry/org-signal-desk/source");
     await mkdir(addition, { recursive: true });
@@ -52,20 +57,21 @@ test(
       ].join("\n"),
     );
     await writeFile(path.join(addition, "AGENT.md"), "Compare the two signal logs.\n");
-    await exec("npm", ["run", "build"], {
+    // Run Vite itself: a package manager would relink the borrowed node_modules into this copy.
+    await exec(process.execPath, [path.join(repo, "packages/builder/node_modules/vite/bin/vite.js"), "build"], {
       cwd: copy,
       env: { ...process.env, GITHUB_REPOSITORY: "example/noopolis", GITHUB_SERVER_URL: "https://github.com" },
     });
-    const compiled = JSON.parse(await readFile(path.join(copy, "dist/marketplace.json"), "utf8"));
+    const compiled = JSON.parse(await readFile(path.join(copy, "dist/marketplace.json"), "utf8")) as { organizationExamples: { slug: string }[] };
     assert.ok(compiled.organizationExamples.some((e) => e.slug === "signal-desk"));
 
-    const { chromium } = await import(driver);
+    const { chromium } = await import(driver) as typeof import("playwright-core");
     const browser = await chromium.launch({ headless: true, channel: "chrome" });
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 390, height: 780 }, reducedMotion: "reduce" });
     page.setDefaultTimeout(7000);
-    const errors = [],
-      requests = [];
+    const errors: string[] = [],
+      requests: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("request", (request) => {
       if (/^https?:/.test(request.url())) requests.push(request.url());
@@ -79,10 +85,11 @@ test(
     const listing = page.getByRole("article", { name: "signal-desk" });
     await listing.getByRole("button", { name: "Create organization" }).click();
     await page.locator('[data-skin="building"]').waitFor();
-    const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORAGE);
+    const saved = () => page.evaluate((key: string) => JSON.parse(localStorage.getItem(key) ?? "null") as Workspace, STORAGE as string);
     const org = (await saved()).societies[0];
-    assert.equal(org.people[0].instructions, "Compare the two signal logs.\n");
-    assert.equal(org.teams[0].leadId, org.people[0].id);
+    assert.ok(org);
+    assert.equal(org.people[0]?.instructions, "Compare the two signal logs.\n");
+    assert.equal(org.teams[0]?.leadId, org.people[0]?.id);
     await page.getByRole("link", { name: "Library", exact: true }).click();
     await page
       .getByRole("article", { name: "signal-desk" })
@@ -90,11 +97,12 @@ test(
       .click();
     await page.waitForURL((url) => url.searchParams.get("page") === "canvas");
     const nested = (await saved()).societies[0];
+    assert.ok(nested);
     assert.equal(nested.people.length, 2);
     assert.equal(nested.teams.find((team) => team.parentId)?.parentId, org.rootGroupId);
-    assert.notEqual(nested.people[0].id, nested.people[1].id);
+    assert.notEqual(nested.people[0]?.id, nested.people[1]?.id);
     await page.reload();
-    assert.deepEqual((await saved()).societies[0].people, nested.people);
+    assert.deepEqual((await saved()).societies[0]?.people, nested.people);
     assert.deepEqual(errors, []);
     assert.deepEqual(requests, []);
   },

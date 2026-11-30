@@ -1,4 +1,4 @@
-import { choosePlace, openPlaceFinder } from "../../scripts/place-finder-driver.js";
+import { choosePlace, openPlaceFinder } from "../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { readFile } from "node:fs/promises";

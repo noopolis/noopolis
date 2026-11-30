@@ -1,4 +1,4 @@
-// Run with `npm run lint:deps`. Every rule is an error; `npm test` runs this first.
+// Run with `pnpm lint:deps`. Every rule is an error; `pnpm verify` runs it.
 const SRC = "^packages/builder/src/";
 
 // Builder feature folders, lowest layer first. A folder imports only folders before it.
@@ -6,19 +6,18 @@ const LAYERS = ["core", "graphics", "robot", "render", "street-network", "interi
   "street-places", "live", "export", "folder", "world", "summit", "presets", "orbit", "building",
   "street-view", "scene", "forms", "library", "editor", "app"];
 
-const TEST = "\\.test\\.js$";
+const TEST = "\\.test\\.[jt]s$";
 // Files that run on their own rather than being imported.
 const ENTRY_POINTS = [
   `${SRC}app/entry\\.js$`, // index.html
-  `${SRC}live/live-(runtime|input)\\.js$`, // bundled into the live engine worker by scripts/build-browser-engines.js
+  `${SRC}live/live-(runtime|input)\\.js$`, // bundled into the live engine worker by scripts/build-browser-engines.ts
   "^packages/noopolis/exports/", // copied into exported projects as text
   "^packages/noopolis/bin/",
-  "^packages/builder/scripts/[^/]+\\.(mjs|ts)$", // command-line tools and harness files copied into exports
-  "^packages/builder/scripts/(build-browser-engines|tool-access)\\.js$",
-  "^scripts/build-registry\\.js$",
+  "^packages/noopolis/e2e/[^/]+\\.ts$", // helpers shared by the launcher browser tests
+  "^packages/builder/scripts/[^/]+\\.(mjs|ts)$", // command-line tools, test drivers and harness files copied into exports
+  "^scripts/build-registry\\.ts$",
   "(^|/)[^/]+\\.config\\.(js|mjs|cjs|ts)$",
   "^website/src/content\\.config\\.ts$",
-  "^packages/builder/scripts/[^/]+-driver\\.js$", // UI drivers shared by browser tests
   TEST,
 ];
 // Copied into an exported project, where these siblings exist.
@@ -61,7 +60,7 @@ module.exports = {
       name: "not-to-dev-dep",
       comment: "Shipped code may not rely on a devDependency.",
       severity: "error",
-      from: { path: PRODUCTION, pathNot: [TEST, "^packages/noopolis/bin/start\\.js$"] },
+      from: { path: PRODUCTION, pathNot: [TEST, "^packages/noopolis/bin/start\\.ts$"] },
       to: { dependencyTypes: ["npm-dev"], dependencyTypesNot: ["type-only"] },
     },
     {
@@ -103,8 +102,10 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: "node_modules" },
-    exclude: { path: "^(packages/[^/]+/dist|website/dist|website/\\.astro|\\.claude)/" },
+    exclude: { path: "^(packages/[^/]+/(dist|types)|website/dist|website/\\.astro|\\.claude)/" },
     combinedDependencies: false,
+    // Count type-only imports, so a module that only declares types is not an orphan.
+    tsPreCompilationDeps: true,
     enhancedResolveOptions: {
       exportsFields: ["exports"],
       conditionNames: ["import", "require", "node", "default"],

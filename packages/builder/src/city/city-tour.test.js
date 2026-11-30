@@ -1,5 +1,5 @@
-import { openIntervene } from "../../scripts/world-toolbox-driver.js";
-import { choosePlace } from "../../scripts/place-finder-driver.js";
+import { openIntervene } from "../../scripts/world-toolbox-driver.ts";
+import { choosePlace } from "../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { europeanDistrict } from "../presets/index.js";

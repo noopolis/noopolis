@@ -7,30 +7,42 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { ListToolsRequestSchema, CallToolRequestSchema, ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
+import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 
-function transport(spec) {
+interface Spec {
+  name: string;
+  transport: "stdio" | "sse" | "streamable_http";
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+  url: string;
+  auth?: { secret: string; mode: string };
+  tools: string[];
+}
+
+function transport(spec: Spec): Transport {
   if (spec.transport === "stdio")
     return new StdioClientTransport({ command: spec.command, args: spec.args, env: spec.env });
   const url = new URL(spec.url);
-  const headers = {};
+  const headers: Record<string, string> = {};
   if (spec.auth) {
     const token = process.env[spec.auth.secret];
     if (!token) throw Error("Missing credential for " + spec.name);
     if (spec.auth.mode === "bearer") headers.Authorization = "Bearer " + token;
     else headers[spec.auth.secret] = token;
   }
-  const requestInit = { headers, redirect: "error" };
+  const requestInit: RequestInit = { headers, redirect: "error" };
   if (spec.transport === "sse")
     return new SSEClientTransport(url, {
       requestInit,
       eventSourceInit: {
-        fetch: (url, init) => fetch(url, { ...init, redirect: "error", headers: { ...init.headers, ...headers } }),
+        fetch: (url, init) => fetch(url, { ...init, redirect: "error", headers: { ...(init as RequestInit).headers, ...headers } }),
       },
     });
-  return new StreamableHTTPClientTransport(url, { requestInit });
+  return new StreamableHTTPClientTransport(url, { requestInit }) as Transport;
 }
 async function main() {
-  const spec = JSON.parse(process.argv[2]);
+  const spec = JSON.parse(process.argv[2] as string) as Spec;
   const allow = new Set(spec.tools);
   if (!allow.size) throw Error("This connection needs at least one allowed tool.");
   const identity = { name: "noopolis-tool-access", version: "1.0.0" };
@@ -52,6 +64,6 @@ async function main() {
   process.once("SIGINT", () => server.close());
 }
 main().catch((err) => {
-  process.stderr.write(err.message + "\n");
+  process.stderr.write((err as Error).message + "\n");
   process.exitCode = 1;
 });

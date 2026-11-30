@@ -1,4 +1,4 @@
-import { openPlaceFinder } from "../../scripts/place-finder-driver.js";
+import { openPlaceFinder } from "../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { openPlaceFinder } from "../../scripts/place-finder-driver.js";
+import { openPlaceFinder } from "../../scripts/place-finder-driver.ts";
 import { canalMetropolis } from "../presets/index.js";
 import { emptyWorkspace, STORAGE } from "../core/index.js";
 

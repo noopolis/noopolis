@@ -1,20 +1,41 @@
+// @ts-check
 import { readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { deepStrictEqual } from "node:assert";
-import { createSession, sessionInput, recordedTick } from "./engine.mjs";
+// @ts-expect-error engine.mjs exists only beside this file in an exported project.
+import * as engine from "./engine.mjs";
 import { pedestrianVerifier, terminalVerifier, verifyClearance } from "./verify-clearance.mjs";
 
+/** @typedef {import("./verify-clearance.mjs").Sample} ClearanceSample */
+/**
+ * @typedef {ClearanceSample & { sim_time: string, transit: { agent: string }[], occupancy: Record<string, string[]>,
+ *   variables: Record<string, number>, closedSections?: string[] }} TickSample
+ * @typedef {{ sample: TickSample, frame: { weather?: Record<string, unknown> }, events: import("./verify-clearance.mjs").WorldEvent[],
+ *   messages: { status: string }[], actions: unknown[], done: boolean }} Step
+ * @typedef {{ tick: number, section: string, closed: boolean }} RoadChange
+ * @typedef {{ settings: { ticks: number }, seed: unknown, terminals?: Parameters<typeof terminalVerifier>[0],
+ *   pedestrianClearance?: Parameters<typeof pedestrianVerifier>[0], bodySizes?: Parameters<typeof verifyClearance>[1],
+ *   roadChanges?: RoadChange[], roadSections?: string[], places: Record<string, unknown> }} SessionInput
+ * @typedef {{ step(): Step, organization?: { agentIds: string[] } }} Session
+ */
+const { createSession, sessionInput, recordedTick } = /** @type {{ createSession(input: SessionInput): Session,
+  sessionInput(files: Record<string, string>): SessionInput, recordedTick(step: Step): string }} */ (engine);
+
 const root = fileURLToPath(new URL("../", import.meta.url));
+/** @param {string} relative */
 const read = relative => readFile(path.join(root, relative), "utf8");
+/** @type {{ world: string, ticks: number, checks?: { variable: string, risesAbove: number, agent: string, place: string }[] }} */
 const settings = JSON.parse(await read("live-session.json"));
 if (!["Simfile", "preview/Simfile"].includes(settings.world)) throw Error("Unknown session world path.");
+/** @type {Record<string, string>} */
 const files = {
   "live-session.json": JSON.stringify(settings), "browser-agents.json": await read("browser-agents.json"),
   [settings.world]: await read(settings.world),
 };
+/** @param {string} folder */
 async function manifests(folder) {
   for (const entry of await readdir(path.join(root, folder), { withFileTypes: true })) {
     const filename = path.posix.join(folder, entry.name);
@@ -26,23 +47,33 @@ await manifests("");
 const input = sessionInput(files);
 const argv = process.argv.slice(2);
 if (argv.some(arg => !["--record", "--verify", "--acts", "--pace"].includes(arg))) throw Error("Use --record, --verify, --acts or --pace.");
+/** @param {Step} step */
 async function publishWeather(step) {
   const target = path.join(root, "weather-state.json"), temp = target + "." + randomUUID();
   const reading = { tick: step.sample.tick, sim_time: step.sample.sim_time, ...step.frame.weather };
   try { await writeFile(temp, JSON.stringify(reading) + "\n", { flag: "wx" }); await rename(temp, target); }
   finally { await rm(temp, { force: true }); }
 }
+/** @param {boolean} record */
 async function run(record) {
   const session = createSession(input), hash = createHash("sha256");
   const verifyTerminals = terminalVerifier(input.terminals);
   const verifyPedestrians = pedestrianVerifier(input.pedestrianClearance);
-  const lines = [], acts = [];
-  const closed = new Set(), roadChanges = new Map();
+  /** @type {string[]} */
+  const lines = [];
+  /** @type {unknown[]} */
+  const acts = [];
+  /** @type {Set<string>} */
+  const closed = new Set();
+  /** @type {Map<number, RoadChange[]>} */
+  const roadChanges = new Map();
   for (const change of input.roadChanges || []) {
-    if (!roadChanges.has(change.tick)) roadChanges.set(change.tick, []);
-    roadChanges.get(change.tick).push(change);
+    roadChanges.set(change.tick, [...roadChanges.get(change.tick) ?? [], change]);
   }
-  let delivered = 0, refused = 0, last;
+  let delivered = 0, refused = 0;
+  /** @type {Step | undefined} */
+  let last;
+  /** @type {Record<string, number>} */
   let previous = {};
   for (let tick = 0; tick < input.settings.ticks; tick++) {
     last = session.step();
@@ -60,10 +91,10 @@ async function run(record) {
       const seen = [...Object.values(last.sample.occupancy).flat(), ...last.sample.transit.map(a => a.agent)];
       if (new Set(seen).size !== seen.length) throw Error("An agent occupies two places at tick " + tick);
       for (const check of settings.checks || []) {
-        const value = last.sample.variables[check.variable];
+        const value = last.sample.variables[check.variable] ?? NaN;
         if (!Number.isFinite(value) || !Number.isFinite(check.risesAbove) || !session.organization?.agentIds.includes(check.agent) || !Object.hasOwn(input.places, check.place))
           throw Error("Invalid place requirement for " + check.variable);
-        if (value > check.risesAbove && !(previous[check.variable] > check.risesAbove) && !last.sample.occupancy[check.place]?.includes(check.agent))
+        if (value > check.risesAbove && !(/** @type {number} */ (previous[check.variable]) > check.risesAbove) && !last.sample.occupancy[check.place]?.includes(check.agent))
           throw Error(check.variable + " changed while " + check.agent + " was away from " + check.place + " at tick " + tick);
       }
       previous = last.sample.variables;
@@ -79,6 +110,7 @@ async function run(record) {
       if (!last.done) await delay(650);
     }
   }
+  if (!last) throw Error("The session has no ticks.");
   if (record && argv.includes("--record") && last.frame.weather && !argv.includes("--pace")) await publishWeather(last);
   return { digest: hash.digest("hex"), delivered, refused, last: last.sample, acts, lines };
 }

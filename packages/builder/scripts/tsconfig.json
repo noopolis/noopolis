@@ -1,0 +1,13 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "allowJs": true,
+    "checkJs": true,
+    "rootDir": "..",
+    "outDir": "../types/scripts"
+  },
+  "include": ["*.ts", "*.mjs", "../*.ts"],
+  "exclude": ["*-driver.ts"],
+  "references": [{ "path": ".." }, { "path": "../../../scripts" }]
+}

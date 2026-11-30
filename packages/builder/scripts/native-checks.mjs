@@ -1,5 +1,7 @@
+// @ts-check
 import { execFileSync } from "node:child_process";
 
+/** @param {string} project @param {string} tool @param {string[]} args */
 export function native(project, tool, args) {
   const cli = process.env[tool.toUpperCase() + "_BIN"] || tool;
   const js = /\.[cm]?js$/u.test(cli);

@@ -322,7 +322,7 @@ test("a rainy city keeps its weather during orbit, resize, pause and return to t
 
 test("the camera follows a real commute from indoors onto a bus, and can follow the bus or car separately", options, async t => {
   const [{ openPlaceFinder }, { canalMetropolis }, { projectFiles }, { engineModule }] = await Promise.all([
-    import("../../scripts/place-finder-driver.js"), import("../presets/index.js"), import("../export/index.js"), import("./live-engine.js"),
+    import("../../scripts/place-finder-driver.ts"), import("../presets/index.js"), import("../export/index.js"), import("./live-engine.js"),
   ]);
   const { createSession, sessionInput } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
   const design = canalMetropolis(3), session = createSession(sessionInput(projectFiles(design)));
