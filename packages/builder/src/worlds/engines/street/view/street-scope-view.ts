@@ -21,11 +21,13 @@ export interface ScopeFocus {
   // The buildings of the open district, or of the whole map.
   districtBuildings: readonly StreetBuilding[];
   classic: boolean;
+  // The skin's word for a district ("province" in the Roman Empire).
+  districtWord?: string | undefined;
 }
 
 export interface ScopeText { name: string; subtitle: string; label: string }
 
-export function describeScope({ mark, room, site, target, district, projectName, districtBuildings, classic }: ScopeFocus): ScopeText {
+export function describeScope({ mark, room, site, target, district, projectName, districtBuildings, classic, districtWord = "neighborhood" }: ScopeFocus): ScopeText {
   const roomName = room && "name" in room && typeof room.name === "string" ? room.name : undefined;
   const name = mark?.name || roomName || site?.name || target?.name || district?.name || projectName;
   const stack = target ?? site?.building;
@@ -37,7 +39,7 @@ export function describeScope({ mark, room, site, target, district, projectName,
   const subtitle = mark ? (mark.detail || (mark.mode ? "Public transport" : "Agent location")) : target?.kind === "park" ? "Public park" : classic
     ? cityDescription({ place: target, room, sectionPlaces: districtBuildings }) : summary.join(" · ");
   const label = mark ? name : target?.kind === "park" ? name + " paths and benches" : target ? name + " floor plan" :
-    name + " city map. Choose a neighborhood to explore or a building to look inside.";
+    name + " city map. Choose a " + districtWord + " to explore or a building to look inside.";
   return { name, subtitle, label };
 }
 

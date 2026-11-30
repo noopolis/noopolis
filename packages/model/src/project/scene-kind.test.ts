@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { sceneLayout, setSkin } from "./scene-kind.ts";
+import { dressedArchitecture, sceneLayout, setSkin } from "./scene-kind.ts";
 import type { Society } from "./schema.ts";
 
 const world = (sceneRenderer: string): Society =>
@@ -22,4 +22,14 @@ test("another skin on the same engine keeps the layout; another engine or a temp
   const fresh = world("city");
   setSkin(fresh, fresh, "metropolis", { keepLayout: false });
   assert.equal(sceneLayout(fresh), "metropolis");
+});
+
+test("a skin dressing another skin's layout draws in its own art set; the skin that laid it out keeps the project's", () => {
+  const s = world("metropolis");
+  assert.equal(dressedArchitecture(s, "modern"), undefined);
+  setSkin(s, s, "roman-empire");
+  assert.equal(dressedArchitecture(s, "roman"), "roman");
+  assert.equal(dressedArchitecture(s, "orbit"), undefined, "an art set that is no architecture kit draws as the layout does");
+  setSkin(s, s, "metropolis");
+  assert.equal(dressedArchitecture(s, "modern"), undefined);
 });

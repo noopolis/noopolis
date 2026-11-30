@@ -30,8 +30,16 @@ export const drawnNeighborhoodScene: DrawnSceneBuilder = (project, furniture, in
 // A neighborhood's lettered mesh alone, for tests that click on a drawn place.
 export const drawnNeighborhoodMesh = (city: NeighborhoodLayout): CityMesh => asMesh(streetMesh(city, streetLettering));
 
-// The scenes of a layout, drawn in a skin's network dressing.
-export function drawnStreetModel(kind: string, networks: Readonly<Partial<Record<TransportNetwork, NetworkDressing>>> = {}): DrawnSceneBuilder | undefined {
-  const build = streetSceneModel(kind), dressing: StreetDressing = { ...streetLettering, networks };
-  return build && ((project, furniture, includeDistricts) => drawnScene(build(project, furniture, includeDistricts, dressing)));
+// The scenes of a layout, drawn in a skin's network dressing and, when the skin dresses another skin's layout,
+// in its own architecture: roofs, walls, roads, signs and vehicles, over the same lots and paths.
+export function drawnStreetModel(kind: string, networks: Readonly<Partial<Record<TransportNetwork, NetworkDressing>>> = {},
+  architecture?: string): DrawnSceneBuilder | undefined {
+  const build = streetSceneModel(kind);
+  const dressing: StreetDressing = { ...streetLettering, networks, architecture,
+    roofName: (solids, place) => { mountRoofName(solids, place, architecture); } };
+  return build && ((project, furniture, includeDistricts) => {
+    const scene = drawnScene(build(project, furniture, includeDistricts, dressing));
+    if (architecture) scene.dressedAs = architecture;
+    return scene;
+  });
 }

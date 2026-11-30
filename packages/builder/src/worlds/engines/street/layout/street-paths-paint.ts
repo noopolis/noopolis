@@ -25,7 +25,8 @@ function strip(mesh: CitySolids, from: Point3, to: Point3, width: number, lift: 
 const between = (a: Point3, b: Point3, t: number): Point3 => [0, 1, 2].map((i) => a[i]! + (b[i]! - a[i]!) * t) as Point3;
 
 // Paint the public foot network. Installed transit lines add their own track and stops.
-export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: Parameters<typeof placeStreetLights>[2] | null, metro?: boolean): void {
+export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: Parameters<typeof placeStreetLights>[2] | null, metro?: boolean,
+  roman = !!paths.roman): void {
   mesh.tag(null);
   for (const edge of paths.walk.edges) {
     const { from, to, surface, length } = edge;
@@ -45,7 +46,7 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
           at((i + 0.58) / stripes),
           1.05,
           0,
-          paths.roman ? "#cbb48c" : "#e1dcc7",
+          roman ? "#cbb48c" : "#e1dcc7",
         );
       continue;
     }
@@ -54,16 +55,16 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
       continue;
     }
     const bridge = surface === "bridge" || surface === "pier";
-    strip(mesh, from, to, bridge ? 0.72 : 0.68, 0.008, bridge ? "#d4bd96" : paths.roman ? "#d9c39c" : "#d2ceb7");
+    strip(mesh, from, to, bridge ? 0.72 : 0.68, 0.008, bridge ? "#d4bd96" : roman ? "#d9c39c" : "#d2ceb7");
   }
   for (const { at, heading, length, width } of paths.parking.values()) {
     const dx = Math.cos(heading), dz = Math.sin(heading);
     const mark = (along: number, side: number): Point3 => [at[0] + dx * along - dz * side, at[1] + .012, at[2] + dz * along + dx * side];
     for (const sign of [-1, 1]) {
       const end = sign * length / 2;
-      strip(mesh, mark(end, width * .38), mark(end, width / 2), .055, .002, paths.roman ? "#a99a7e" : "#cbc5ae");
+      strip(mesh, mark(end, width * .38), mark(end, width / 2), .055, .002, roman ? "#a99a7e" : "#cbc5ae");
       strip(mesh, mark(end, width / 2), mark(end - sign * length * .12, width / 2),
-        .055, .002, paths.roman ? "#a99a7e" : "#cbc5ae");
+        .055, .002, roman ? "#a99a7e" : "#cbc5ae");
     }
   }
   if (city) placeStreetLights(mesh, paths, city, metro);

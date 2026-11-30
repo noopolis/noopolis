@@ -157,7 +157,8 @@ export function metropolisBuilding(m: CitySolids, p: StreetBuilding, roman: bool
   const story = height / p.plan.floors.length;
   shell.first = m.vertexCount;
   m.tag(p.id);
-  if (p.tower) {
+  // A Roman art set builds a laid-out tower as a tall stone block like any other.
+  if (p.tower && !roman) {
     officeTower(m, p);
     dressing?.roofName(m, p);
     m.tag(null);

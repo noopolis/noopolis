@@ -72,7 +72,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const locations = new Map<string, Map<string | undefined, Anchor>>(), stationary = new Map<string, { place: string | undefined; bedtime: boolean; pose: StreetPose }>();
   const byId = new Map<string, StreetPose>(), vehiclePoses = new Map<string, TrafficPose>(), seats = new WeakMap<CityMesh, Set<string>>();
   const scale = city.residentScale ?? 1;
-  const architecture = sceneArchitecture(project);
+  const architecture = city.dressedAs ?? sceneArchitecture(project);
   const streetLamps = streetLampPools(city);
   let weather: ReturnType<typeof createCityWeather> | undefined;
   // The fleet asks only where a site is and whether the driver has left the stage.
