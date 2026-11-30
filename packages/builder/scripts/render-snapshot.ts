@@ -41,7 +41,6 @@ export async function renderSkin(browser: Browser, skin: SkinSlug): Promise<Buff
   try {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    page.setDefaultTimeout(20_000);
     await page.clock.setFixedTime(wallClock);
     const url = new URL(offlineApp);
     url.searchParams.set("page", "canvas");
