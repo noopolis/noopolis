@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { emptyWorkspace, validateSociety } from "@noopolis/model";
+import type { Page } from "playwright-core";
+import { registryDocument } from "../../simulation/catalog/index.ts";
+import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
+
+// Text that runs past its own box or out of its surface, and the floating controls that meet each other.
+async function crowding(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found: string[] = [];
+    const hit = (a: DOMRect, b: DOMRect): boolean => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    for (const root of document.querySelectorAll(".component-palette, .world-hud, .live-strip")) {
+      const box = root.getBoundingClientRect();
+      for (const el of root.querySelectorAll<HTMLElement>("strong, small, b, dt, h1, p, .live-sky, .skin-preview-link")) {
+        const r = el.getBoundingClientRect(), style = getComputedStyle(el);
+        if (!r.width || el.closest(".palette-results") && (r.bottom < box.top || r.top > box.bottom)) continue;
+        if (style.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1) found.push("cut: " + el.textContent);
+        if (r.right > box.right + 1 || r.left < box.left - 1) found.push("escapes: " + el.textContent);
+      }
+    }
+    for (const card of document.querySelectorAll(".palette-skin-entry")) {
+      const art = card.querySelector(".dock-card-art"), link = card.querySelector(".skin-preview-link");
+      if (art && link && hit(art.getBoundingClientRect(), link.getBoundingClientRect())) found.push("link over art: " + card.textContent);
+    }
+    const floating = [...document.querySelectorAll(".world-hud, .view-dock > :not([hidden]), .live-strip, .stage-tools")];
+    for (const [i, a] of floating.entries()) for (const b of floating.slice(i + 1))
+      if (hit(a.getBoundingClientRect(), b.getBoundingClientRect())) found.push("meets: " + a.className + " / " + b.className);
+    return found;
+  });
+}
+
+test("the Add dock and world HUD fit long names at laptop sizes and show rendered models", { skip: !driver, timeout: 60000 }, async (t) => {
+  const society = validateSociety(registryDocument("skin/city"));
+  society.name = "A Society Name That Runs To Forty Chars.";
+  for (const person of society.people.slice(0, 4)) person.name += " Alexandrovna-Montgomery";
+  for (const team of society.teams.slice(0, 4)) team.name += " Department of Longer Names";
+  const browser = await launchChrome();
+  t.onTestFinished(() => browser.close());
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 1024, height: 700 }]) {
+    const page = await browser.newPage({ viewport, reducedMotion: "reduce", offline: true });
+    const url = new URL("../../../dist/offline.html", import.meta.url);
+    url.searchParams.set("page", "canvas");
+    url.searchParams.set("project", society.id);
+    url.hash = "world";
+    await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: society.id, societies: [society] });
+    await page.locator('.orbit-pane[data-live-tick="0"]').waitFor();
+    // The sky dial draws the observed hour beside the clock.
+    await page.locator(".live-strip .sky-dial").waitFor();
+    assert.deepEqual(await crowding(page), [], viewport.width + " world");
+    await page.getByRole("button", { name: "Add node", exact: true }).click();
+    const agent = page.locator('.palette-entry[data-action="new-person"] .model-portrait img');
+    await agent.waitFor();
+    assert.match(await agent.getAttribute("src") ?? "", /^data:image\/png/);
+    await page.getByRole("tab", { name: "Simulation" }).click();
+    await page.locator('.palette-entry[data-id="weather"] .dock-card-art svg').waitFor();
+    await page.locator('.palette-entry[data-id="bus-service"] .model-portrait img').waitFor();
+    assert.deepEqual(await crowding(page), [], viewport.width + " simulation");
+    await page.getByRole("tab", { name: "Skins" }).click();
+    assert.deepEqual(await crowding(page), [], viewport.width + " skins");
+    await page.close();
+  }
+});
