@@ -3,7 +3,7 @@ import { asMesh } from "../../../shared/three/city-mesh.ts";
 import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { drawSignLine } from "../../../shared/three/city-sign-type.ts";
 import { floatParkName, mountRoofName } from "../../../shared/three/city-signs.ts";
-import type { Society } from "@noopolis/model";
+import type { NetworkDressing, Society, TransportNetwork } from "@noopolis/model";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import type { StreetDressing } from "../layout/street-dressing.ts";
@@ -30,7 +30,8 @@ export const drawnNeighborhoodScene: DrawnSceneBuilder = (project, furniture, in
 // A neighborhood's lettered mesh alone, for tests that click on a drawn place.
 export const drawnNeighborhoodMesh = (city: NeighborhoodLayout): CityMesh => asMesh(streetMesh(city, streetLettering));
 
-export function drawnStreetModel(kind: string): DrawnSceneBuilder | undefined {
-  const build = streetSceneModel(kind);
-  return build && ((project, furniture, includeDistricts) => drawnScene(build(project, furniture, includeDistricts, streetLettering)));
+// The scenes of a layout, drawn in a skin's network dressing.
+export function drawnStreetModel(kind: string, networks: Readonly<Partial<Record<TransportNetwork, NetworkDressing>>> = {}): DrawnSceneBuilder | undefined {
+  const build = streetSceneModel(kind), dressing: StreetDressing = { ...streetLettering, networks };
+  return build && ((project, furniture, includeDistricts) => drawnScene(build(project, furniture, includeDistricts, dressing)));
 }
