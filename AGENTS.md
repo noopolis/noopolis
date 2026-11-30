@@ -41,13 +41,14 @@ prints each step's time.
 
 ## Rules
 
-- TypeScript everywhere except the builder's `src/`, which converts folder by
-  folder later. Strict base config (`tsconfig.base.json`), no `any`, explicit
-  or implicit. At a boundary with untyped builder JavaScript, name the shape
-  you rely on instead of reaching for `any`.
+- Strict TypeScript everywhere (`tsconfig.base.json`), no `any`, explicit or
+  implicit. The builder's world drawing code (`worlds/**/canvas2d/`) stays
+  JavaScript until three.js replaces it; at that boundary, name the shape you
+  rely on instead of reaching for `any`.
 - Ratchets only shrink: `scripts/ratchets/raw-html.txt` (files that still
   write raw HTML) and `scripts/ratchets/builder-js.txt` (builder JavaScript
-  files). A test fails if a listed file no longer needs its line.
+  files); both list only `worlds/` files now. A test fails if a listed file no
+  longer needs its line.
 - Other workspaces import builder code by package name, one feature barrel at
   a time (`@noopolis/builder/<feature>`). Design logic that needs no DOM lives
   in `@noopolis/model`, which imports no other workspace. The builder never imports the CLI;

@@ -74,10 +74,11 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 
 ## Builder layers
 
-- `packages/builder/src` is split into feature folders, each behind an
-  `index.js` barrel, in layers from bottom to top: core, ui, worlds, live,
-  export, world, summit, presets, forms, library, editor, app, plus
-  `assets/`. Every folder may import `@noopolis/model`.
+- `packages/builder/src` is layered from bottom to top: `ui/` (domain-free
+  design system), `worlds/`, `simulation/` (live, export, world, summit,
+  catalog), `workbench/` (React feature slices over `workbench/shared/`) and
+  `app/` (the shell), plus `assets/`. Every folder may import
+  `@noopolis/model`; every folder and feature sits behind an `index.ts`.
 - Files went where their imports put them, so the folder graph is acyclic.
   dependency-cruiser fails on cycles, orphans, unreachable modules,
   unresolvable imports, devDependencies in shipped code, relative imports
@@ -148,8 +149,8 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 - pnpm workspaces, a strict `tsconfig.base.json` (strict, `noImplicitAny`,
   `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) and one project
   per package, built together by `tsc -b`.
-- TypeScript everywhere except the builder's `src/`, which stays JavaScript
-  under `allowJs` and converts folder by folder. Its barrels emit declarations
+- TypeScript everywhere; the builder kept JavaScript under `allowJs` while it
+  converted folder by folder (finished in phase 5). Its barrels emit declarations
   into `types/`, and the package `exports` map carries a `types` condition, so
   TypeScript consumers see them.
 - Node 22.18+ runs repo scripts as `.ts` directly (type stripping, `.ts`
@@ -174,11 +175,32 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   minified identifiers follow the source text, so `checks/wiring-support.cjs`
   changes names whenever those files change.
 
+## React panes (phase 5 of the rewrite)
+
+- The builder is strict TypeScript; only the canvas2d drawing code in
+  `worlds/` stays JavaScript, on the ratchets, until three.js.
+- Every pane is a React component rendering the DOM the string panes used to
+  build, so the browser tests and golden renders held. Clicks still flow
+  through `data-action` delegation to the dispatcher in `app/`.
+- Dialog forms render through one host on `#dialog` and still read their
+  values with FormData on submit. Imperative controllers (canvas drag and
+  zoom, wires, engine mounting) stay imperative and typed, fed by refs.
+- Workbench features never import each other; `app/` composes them (the
+  Library gets its world preview as a slot). `workbench/shared/` holds what
+  two features need, including `ViewState`, the page's mutable view object.
+- `core/` dissolved: canvas layout, group scopes, workspace merge and the
+  Library file format moved to the model; skins and live-frame helpers to the
+  world contract; icons and text helpers to `ui/`; page routes to
+  `workbench/shared/`. `presets/` became `simulation/catalog/` and keeps its
+  `@noopolis/builder/presets` subpath.
+- Plain Node loads `simulation/` and `worlds/` behind the CLI server, so no
+  JSX may sit there; `ui/` splits its plain helpers (`index.ts`) from its
+  components (`components.ts`).
+
 ## Planned
 
 - Move `world/` into the model once street geometry no longer needs the
   scene meshes.
 - Feed behavior overrides into the simulation and the rest of the skin
   vocabulary into labels; today only vehicle and transit names use it.
-- Port the plain-JS panes to React.
 - Replace the canvas renderers with three.js.
