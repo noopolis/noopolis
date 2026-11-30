@@ -6,7 +6,7 @@ import { EditorSurface, WorldPreview } from "./EditorSurface.tsx";
 import { TopBar, WorkspaceNav } from "./Navigation.jsx";
 import { Inspector } from "../workbench/inspector/index.ts";
 import { Palette } from "../workbench/editor/index.ts";
-import { WorldBuilderLauncher } from "./WorldBuilder.jsx";
+import { WorldBuilderLauncher } from "../workbench/world-pane/index.ts";
 
 export function App({ data, project, ui, libraries, editor, onAction, onCreate }) {
   if (ui.page === "bulletin") return <Bulletin />;

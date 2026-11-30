@@ -1,10 +1,14 @@
+// The World builder's transport section: local travel modes, then buses and rail.
 import * as React from "react";
-import { PublicTransportFields } from "./PublicTransportFields.jsx";
+import type { WorldTransport } from "../../simulation/world/index.ts";
+import { PublicTransportFields, type ServicePatch } from "../shared/index.ts";
 
-export function WorldTransportFields({ settings, patch, update }) {
+export interface WorldTransportFieldsProps { settings: WorldTransport; patch: ServicePatch; update(patch: ServicePatch): void }
+
+export function WorldTransportFields({ settings, patch, update }: WorldTransportFieldsProps): React.JSX.Element {
   const local = settings.modes.filter(mode => !mode.packageId);
   const selected = patch.modes ?? local.filter(mode => mode.enabled).map(mode => mode.id);
-  function toggle(id) {
+  function toggle(id: string): void {
     update({ modes: selected.includes(id) ? selected.filter(mode => mode !== id) : [...selected, id] });
   }
   return <fieldset className="builder-section"><legend>Transport</legend>

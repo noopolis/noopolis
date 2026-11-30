@@ -10,7 +10,7 @@ export interface WorldContractFixture {
   ui: WorldUi;
   dressing: WorldDressing;
   frames: readonly LiveFrame[];
-  // The canvas the engine draws on, inside the world pane markup (worlds/manifest.ts orbitView).
+  // The canvas the engine draws on, inside the world pane markup (workbench/world-pane WorldMarkup).
   canvas: HTMLCanvasElement;
   actions?: WorldActions;
 }

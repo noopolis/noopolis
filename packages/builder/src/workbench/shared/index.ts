@@ -15,3 +15,4 @@ export { SkinPreview, SkinPreviewLink, WorldCover, type FindSkinExample, type Sk
 export { personForm, type PersonFormOptions, type ProfileExtras } from "./PersonForm.tsx";
 export type * from "./view-state.ts";
 export type * from "./world-slot.ts";
+export { PublicTransportFields, type PublicTransportFieldsProps, type ServicePatch } from "./PublicTransportFields.tsx";

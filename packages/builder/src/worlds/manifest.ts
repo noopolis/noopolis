@@ -32,8 +32,6 @@ export const mountScene: (canvas: HTMLCanvasElement, project: unknown, ui: unkno
 // A data URL of a project drawn in one skin (or cover kind), cached per project and architecture.
 export const sceneThumbnail: (project: unknown, kind: string) => string = createSceneThumbnail(worldEngines);
 
-export { orbitView } from "./host/world-pane.ts";
-
 // Robot portraits for every canvas[data-robot] below a root, or for one canvas.
 export const drawRobotAvatars: (root: ParentNode) => void = paintRobotAvatars;
 export const drawRobotAvatar: (canvas: HTMLCanvasElement, ...rest: unknown[]) => void = paintRobotAvatar;
