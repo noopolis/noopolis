@@ -4,7 +4,8 @@ import { bindSkinPreview } from "../scene/index.js";
 import { bindAgentSettings, memorySettings, readAgentSettings, runtimes, runtimeName } from "./agent-settings.js";
 import { householdRole } from "../city/index.js";
 import { actorPortrait, portraitTile } from "../ui/index.js";
-import { drawRobotAvatars, robotFaces } from "../robot/index.js";
+import { drawRobotAvatars } from "../robot/index.js";
+import { robotFaces } from "../core/index.js";
 
 export const field = (title, name, value = "", opts = {}) => {
   const req = opts.required ? " required" : "";

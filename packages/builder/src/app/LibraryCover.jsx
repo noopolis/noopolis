@@ -1,5 +1,5 @@
 import * as React from "react";
-import { coverKind, libraryDesign } from "../scene/index.js";
+import { coverKind, libraryDesign } from "../presets/index.js";
 import { Icon } from "./Controls.jsx";
 import { Portrait } from "./Portrait.jsx";
 import { WorldCover } from "./WorldCover.jsx";

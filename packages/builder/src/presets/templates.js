@@ -96,3 +96,26 @@ export function placeTemplate(s, template, parent = null, point = null) {
   Object.assign(s, { teams: next.teams, people: next.people, relations: next.relations });
   return id;
 }
+
+// The project a Library item shows: its saved society, or the teams it carries.
+export function libraryDesign(item) {
+  if (item.societyPreset) return item.societyPreset;
+  if (!item.teams) return (item.definition || item.cached)?.society;
+  const root = item.teams.find(t => t.id === item.root);
+  return {
+    ...item.projectSettings, id: item.id, name: item.name,
+    projectType: root.groupType === "Organization" || item.marketplaceSlug ? "organization" : "team",
+    rootGroupId: root.id, teams: item.teams, people: item.people, relations: item.relations,
+    sceneRenderer: root.sceneRenderer || item.projectSettings?.sceneRenderer,
+    cityLandscape: root.cityLandscape || item.projectSettings?.cityLandscape,
+    cityArchitecture: root.cityArchitecture || item.projectSettings?.cityArchitecture,
+  };
+}
+
+export function coverKind(project, category) {
+  if (category === "families") return "house";
+  if (category === "teams") return "chart";
+  const skin = project && sceneKind(project);
+  if (skin && skin !== "hierarchy") return skin;
+  return category === "organizations" ? "building" : "city";
+}

@@ -1,7 +1,7 @@
-import { registryTemplate } from "../presets/index.js";
+import { libraryDesign, registryTemplate } from "../presets/index.js";
 import { architectureKits } from "@noopolis/model";
 import { skinPreviewUrl, skins } from "../core/index.js";
-import { libraryDesign, sceneThumbnail } from "./scene-thumbnail.js";
+import { sceneThumbnail } from "./scene-thumbnail.js";
 
 export function skinExample(id, architecture) {
   const skin = skins.get(id);

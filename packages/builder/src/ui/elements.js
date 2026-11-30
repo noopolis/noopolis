@@ -1,6 +1,5 @@
 import { initials, portraitOf, tone } from "@noopolis/model";
-import { esc as e, icon } from "../core/index.js";
-import { robotFaces } from "../robot/index.js";
+import { esc as e, icon, robotFaces } from "../core/index.js";
 
 export function btn(action, label, symbol, cls = "", id = "", only = false) {
   return `<button type="button" class="${cls}${only ? " icon-btn" : ""}" data-action="${action}" data-id="${e(id)}"${only ? ' aria-label="' + e(label) + '" title="' + e(label) + '"' : ""}>${symbol ? icon(symbol) : ""}${only ? "" : e(label)}</button>`;

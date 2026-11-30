@@ -1,6 +1,5 @@
 import { drawRobot, robotHardware } from "./robot-design.js";
-
-export const robotFaces = typeof location !== "undefined" && new URLSearchParams(location.search).get("faces") !== "portraits";
+import { robotFaces } from "../core/index.js";
 
 const selector = "canvas[data-robot]";
 const neutralPortraits = new Map();

@@ -92,3 +92,6 @@ export function syncPlace(project, focus) {
   else url.searchParams.delete("place");
   if (url.href !== location.href) history.replaceState(null, "", url);
 }
+
+// Robot faces unless the page asks for photo portraits (?faces=portraits).
+export const robotFaces = typeof location !== "undefined" && new URLSearchParams(location.search).get("faces") !== "portraits";
