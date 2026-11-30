@@ -9,7 +9,8 @@ both consume it. Strict TypeScript; the tsconfig has no DOM library.
 |---|---|
 | `src/project/schema.ts` | The zod schemas of the design document. Every design type (`Society`, `Team`, `Person`, ...) is `z.infer` of a schema here. |
 | `src/project/simfile.ts` | The parts of a Simfile world the model reads and writes. |
-| `src/project/` | Graph queries, validation, access and tool wiring, world packages (weather, daylight, transport), routes, ids. |
+| `src/project/` | Graph queries, validation, access and tool wiring, world packages (weather, daylight, transport), routes, ids, the browser workspace merge and the Library file format. |
+| `src/canvas/` | The editor canvas layout (group frames, member tiles, ties and ports) and hierarchy scopes (`groupScope`, `orbitScope`, landmarks). |
 | `src/skins/` | Skin rules (engine, camera, kept root, group match) per skin id, the legacy detection for files saved without a skin, transport kinds, and `createSkinCatalog`, which joins the rules with registry skin entries. Engines live in the builder. |
 | `src/registry/` | The zod schema of each registry entry kind, entry references (`kind/slug@version`) and the index check. |
 | `src/export/` | `compileProject`, the documents it writes, the scripted voice harness and the Simfile serializer. |
