@@ -38,10 +38,6 @@
   "exports": {
     "./package.json": "./package.json",
     "./dist/*": "./dist/*",
-    "./editor": {
-      "types": "./types/src/editor/index.d.ts",
-      "default": "./src/editor/index.js"
-    },
     "./export": {
       "types": "./types/src/simulation/export/index.d.ts",
       "default": "./src/simulation/export/index.ts"

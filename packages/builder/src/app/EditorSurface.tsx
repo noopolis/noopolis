@@ -6,7 +6,7 @@ import type { Society } from "@noopolis/model";
 import { CanvasPane, type CanvasActions, type CanvasGraph } from "../workbench/editor/index.ts";
 import type { CanvasView, InspectNode, ProjectView, ViewState, WorldSlotProps } from "../workbench/shared/index.ts";
 import { WorldPane, type WorldMount } from "../workbench/world-pane/index.ts";
-import { LivePlayback } from "./LivePlayback.jsx";
+import { LivePlayback } from "../workbench/timeline/index.ts";
 
 type Pane = "world" | "canvas";
 
