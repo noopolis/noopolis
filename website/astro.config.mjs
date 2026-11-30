@@ -1,7 +1,7 @@
 // @ts-check
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
-import { builderAssets } from "./scripts/builder-assets.mjs";
+import { builderAssets } from "./scripts/builder-assets.ts";
 
 // Fully static: no server adapter. The builder runs in the browser at /.
 export default defineConfig({
