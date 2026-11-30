@@ -8,3 +8,4 @@ dist/
 .local/
 .astro/
 .claude/worktrees/
+WORKLOG.md
