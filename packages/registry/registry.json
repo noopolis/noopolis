@@ -52,6 +52,7 @@
         "city"
       ],
       "skin": "skin/roman-empire",
+      "behavior": "behavior/historical-rome",
       "world": {
         "file": "project.json"
       }
@@ -603,7 +604,7 @@
         "meeting": "inner council"
       },
       "transport": {},
-      "behavior": {}
+      "networks": {}
     },
     {
       "kind": "skin",
@@ -630,7 +631,7 @@
         "meeting": "plenary"
       },
       "transport": {},
-      "behavior": {}
+      "networks": {}
     },
     {
       "kind": "skin",
@@ -676,7 +677,7 @@
           "name": "Tram"
         }
       },
-      "behavior": {}
+      "networks": {}
     },
     {
       "kind": "skin",
@@ -722,7 +723,7 @@
           "name": "Tram"
         }
       },
-      "behavior": {}
+      "networks": {}
     },
     {
       "kind": "skin",
@@ -747,7 +748,8 @@
       "vocabulary": {
         "district": "province",
         "car": "cart",
-        "bicycle": "horse"
+        "bicycle": "horse",
+        "textiles": "fullery"
       },
       "transport": {
         "walk": {
@@ -763,13 +765,7 @@
           "name": "Roman boat"
         }
       },
-      "behavior": {
-        "placeKinds": {
-          "archive": "archive",
-          "granary": "granary",
-          "textiles": "fullery"
-        }
-      }
+      "networks": {}
     },
     {
       "kind": "skin",
@@ -795,7 +791,7 @@
         "team": "office"
       },
       "transport": {},
-      "behavior": {}
+      "networks": {}
     },
     {
       "kind": "skin",
@@ -818,7 +814,68 @@
       "preview": "organization/local-newsroom",
       "vocabulary": {},
       "transport": {},
-      "behavior": {}
+      "networks": {}
+    },
+    {
+      "kind": "behavior",
+      "slug": "modern-city",
+      "name": "Modern city",
+      "description": "Today's defaults: every travel mode, and buses, trains and trams at city speed with a fifteen minute layover.",
+      "version": "0.1.0",
+      "order": 10,
+      "tags": [
+        "modern"
+      ],
+      "settings": {
+        "transport": {
+          "bus": {
+            "speed": 12,
+            "dwell": 15
+          },
+          "train": {
+            "speed": 19,
+            "dwell": 15
+          },
+          "tram": {
+            "speed": 15,
+            "dwell": 15
+          }
+        }
+      }
+    },
+    {
+      "kind": "behavior",
+      "slug": "historical-rome",
+      "name": "Historical Rome",
+      "description": "Roman transport as it was: on foot, on horseback, by cart or by boat, and any line is slow, rare and long at rest.",
+      "version": "0.1.0",
+      "order": 20,
+      "tags": [
+        "historical"
+      ],
+      "settings": {
+        "travelModes": [
+          "walk",
+          "horse",
+          "cart",
+          "boat"
+        ],
+        "transport": {
+          "bus": {
+            "speed": 5,
+            "dwell": 45,
+            "fleet": 1
+          },
+          "train": {
+            "speed": 6,
+            "dwell": 45
+          },
+          "tram": {
+            "speed": 6,
+            "dwell": 45
+          }
+        }
+      }
     }
   ]
 }

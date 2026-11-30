@@ -1,0 +1,27 @@
+{
+  "kind": "behavior",
+  "slug": "modern-city",
+  "name": "Modern city",
+  "description": "Today's defaults: every travel mode, and buses, trains and trams at city speed with a fifteen minute layover.",
+  "version": "0.1.0",
+  "order": 10,
+  "tags": [
+    "modern"
+  ],
+  "settings": {
+    "transport": {
+      "bus": {
+        "speed": 12,
+        "dwell": 15
+      },
+      "train": {
+        "speed": 19,
+        "dwell": 15
+      },
+      "tram": {
+        "speed": 15,
+        "dwell": 15
+      }
+    }
+  }
+}

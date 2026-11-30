@@ -54,7 +54,7 @@ export function registryIndex(entries: RegistryEntry[]): RegistryIndex {
 export async function readRegistryProjects(root: string, entries: RegistryEntry[]): Promise<Record<string, Society>> {
   const projects: Record<string, Society> = {};
   for (const entry of entries) {
-    const world = entry.kind === "skin" ? undefined : entry.world;
+    const world = "world" in entry ? entry.world : undefined;
     if (!world || !("file" in world)) continue;
     const file = path.join(root, entryFolder(entry), world.file);
     const parsed = designSchema.safeParse(await readJson(file));

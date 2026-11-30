@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { createSkinCatalog } from "../skins/catalog.ts";
 import { skinRules } from "../skins/renderers.ts";
 import {
-  REGISTRY_FORMAT, organizationEntrySchema, parseEntryRef, parseRegistryIndex, skinEntrySchema, type SkinEntry,
+  REGISTRY_FORMAT, behaviorEntrySchema, organizationEntrySchema, parseEntryRef, parseRegistryIndex, skinEntrySchema, type SkinEntry,
 } from "./entries.ts";
 
 const common = { name: "Desk", description: "", version: "0.1.0", order: 1, tags: [] };
 const skin = (slug: string, engine: SkinEntry["look"]["engine"]): SkinEntry => skinEntrySchema.parse({
   kind: "skin", slug, ...common, look: { engine, artSet: "modern" }, picker: { tab: slug, icon: "home" },
   preview: "organization/desk", vocabulary: { bus: "chariot" }, transport: { bus: { name: "Chariot" } },
-  behavior: { transport: { bus: { capacity: 4 } }, openingHours: { market: { open: "08:00", close: "13:00" } } },
+  networks: { rail: { drawAs: "water" } },
 });
 
 test("references name a kind and slug, optionally pinned to a version", () => {
@@ -27,6 +27,16 @@ test("each kind's schema rejects what that kind cannot be", () => {
   assert.equal(organizationEntrySchema.safeParse({ ...org, source: "source", skin: "society/x" }).success, false);
   assert.equal(organizationEntrySchema.safeParse({ ...org, source: "source", extra: 1 }).success, false);
   assert.equal(skinEntrySchema.safeParse({ ...skin("city", "street"), transport: { hovercraft: { name: "Hover" } } }).success, false);
+  assert.equal(skinEntrySchema.safeParse({ ...skin("city", "street"), networks: { canal: { drawAs: "water" } } }).success, false);
+  assert.equal(skinEntrySchema.safeParse({ ...skin("city", "street"), networks: { rail: { drawAs: "lava" } } }).success, false);
+  assert.equal(skinEntrySchema.safeParse({ ...skin("city", "street"), behavior: {} }).success, false, "a skin carries no behavior");
+  const behavior = { kind: "behavior", slug: "slow", ...common, settings: { transport: { bus: { speed: 6, fleet: 1 } } } };
+  assert.ok(behaviorEntrySchema.safeParse(behavior).success);
+  assert.equal(behaviorEntrySchema.safeParse({ ...behavior, settings: { transport: { tram: { fleet: 2 } } } }).success, false);
+  assert.equal(behaviorEntrySchema.safeParse({ ...behavior, settings: { transport: { cart: { speed: 2 } } } }).success, false);
+  assert.equal(behaviorEntrySchema.safeParse({ ...behavior, settings: { travelModes: ["cart"] } }).success, false);
+  assert.ok(organizationEntrySchema.safeParse({ ...org, source: "source", behavior: "behavior/slow" }).success);
+  assert.equal(organizationEntrySchema.safeParse({ ...org, source: "source", behavior: "skin/city" }).success, false);
 });
 
 test("an index resolves every reference and honours version pins", () => {

@@ -21,7 +21,8 @@
   "vocabulary": {
     "district": "province",
     "car": "cart",
-    "bicycle": "horse"
+    "bicycle": "horse",
+    "textiles": "fullery"
   },
   "transport": {
     "walk": {
@@ -37,11 +38,5 @@
       "name": "Roman boat"
     }
   },
-  "behavior": {
-    "placeKinds": {
-      "archive": "archive",
-      "granary": "granary",
-      "textiles": "fullery"
-    }
-  }
+  "networks": {}
 }

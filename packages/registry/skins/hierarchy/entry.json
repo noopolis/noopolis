@@ -19,5 +19,5 @@
   "preview": "organization/local-newsroom",
   "vocabulary": {},
   "transport": {},
-  "behavior": {}
+  "networks": {}
 }

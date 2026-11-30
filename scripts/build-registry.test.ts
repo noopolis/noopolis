@@ -24,21 +24,24 @@ test("the registry is one package and each folder holds only its manifest and da
   const top = (await readdir(registryRoot)).sort();
   assert.deepEqual(top, ["AGENTS.md", "CLAUDE.md", ...Object.values(kindFolders), "package.json", "registry.json"].sort());
   for (const entry of entries) {
-    const world = entry.kind === "skin" ? undefined : entry.world;
+    const world = "world" in entry ? entry.world : undefined;
     const expected = ["entry.json", ...(world && "file" in world ? ["project.json"] : []),
       ...(entry.kind === "organization" && entry.source ? ["source"] : [])];
     assert.deepEqual((await readdir(path.join(registryRoot, entryFolder(entry)))).sort(), expected.sort(), entryRef(entry));
   }
 });
 
-test("every entry creates a valid project drawn in the skin it names", () => {
+test("every entry creates a valid project drawn in the skin it names and run by the behavior it names", () => {
   for (const entry of entries) {
+    if (entry.kind === "behavior") continue;
     const ref = entryRef(entry);
     const project = validateSociety(registryDocument(ref));
     assert.equal(project.id, entry.kind + "-" + entry.slug, ref);
     const skin = entry.kind === "skin" ? entry.slug : parseEntryRef(entry.skin).slug;
     assert.equal(sceneKind(project), skin, ref);
     assert.equal(chosenSkin(project), skin, ref + " names its skin instead of relying on detection");
+    const named = entry.kind === "skin" ? entries.find((e) => entryRef(e) === entry.preview) : entry;
+    assert.equal(project.behavior, named && "behavior" in named ? named.behavior : undefined, ref);
   }
 });
 

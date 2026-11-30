@@ -1,5 +1,5 @@
-// A transport kind is the network it rides times how it serves riders, tuned by frequency, capacity
-// and movement. Skins only dress a kind: the same road line is a bus, a freight truck or a chariot.
+// A transport kind is the network it rides times how it serves riders; a behavior preset tunes it.
+// Skins only dress a kind and its network: the same road line is a bus, a freight truck or a chariot.
 // Prior art: GTFS route types, and Cities: Skylines' split of vehicle AI from vehicle asset.
 import { z } from "zod";
 import { travelModeId } from "../project/world-transport-modes.ts";
@@ -7,26 +7,29 @@ import { travelModeId } from "../project/world-transport-modes.ts";
 export const transportNetworks = ["road", "rail", "water", "air", "foot"] as const;
 export const transportServices = ["line", "on-demand", "private"] as const;
 
+// How a line runs. Only what the compiled Simfile carries is here: a line's speed sets each stop's
+// travel ticks, its dwell the terminal layover, and its fleet the vehicles it starts with.
 export const transportTuningSchema = z.strictObject({
-  // Minutes between departures on a line.
-  frequency: z.number().positive().optional(),
-  // Riders per vehicle.
-  capacity: z.number().int().positive().optional(),
-  // Cruising speed in metres per second, acceleration in metres per second squared.
+  // Street metres a vehicle covers per simulated minute, at the street layout's scale.
   speed: z.number().positive().optional(),
-  acceleration: z.number().positive().optional(),
-  // Seconds spent at each stop.
-  dwell: z.number().nonnegative().optional(),
+  // Minutes a line vehicle lays over at its terminal before the next departure.
+  dwell: z.number().positive().optional(),
+  // Vehicles a road line starts with when the project names no fleet size. Rail runs one per track.
+  fleet: z.number().int().positive().optional(),
 });
 
 export const transportKindSchema = z.strictObject({
   network: z.enum(transportNetworks),
   service: z.enum(transportServices),
-  tuning: transportTuningSchema.optional(),
 });
 
+export type TransportNetwork = (typeof transportNetworks)[number];
 export type TransportTuning = z.infer<typeof transportTuningSchema>;
 export type TransportKind = z.infer<typeof transportKindSchema>;
+
+// How a skin draws a network: rail dressed as water is a canal along the same track.
+export const networkDressingSchema = z.strictObject({ drawAs: z.enum(transportNetworks) });
+export type NetworkDressing = z.infer<typeof networkDressingSchema>;
 
 const kind = (network: TransportKind["network"], service: TransportKind["service"]): TransportKind =>
   Object.freeze({ network, service });
@@ -60,3 +63,12 @@ export function serviceKinds(service: { buses?: unknown; rail?: { mode?: string 
   if (rail === "train" || rail === "tram") kinds.push(rail);
   return kinds;
 }
+
+// The kinds that run as lines on a timetable, and how they run when no behavior preset says otherwise.
+export const lineKindIds = ["bus", "train", "tram"] as const;
+export type LineKindId = (typeof lineKindIds)[number];
+export const lineDefaults: Readonly<Record<LineKindId, Readonly<{ speed: number; dwell: number }>>> = Object.freeze({
+  bus: Object.freeze({ speed: 12, dwell: 15 }),
+  train: Object.freeze({ speed: 19, dwell: 15 }),
+  tram: Object.freeze({ speed: 15, dwell: 15 }),
+});

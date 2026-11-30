@@ -23,5 +23,5 @@
     "meeting": "plenary"
   },
   "transport": {},
-  "behavior": {}
+  "networks": {}
 }
