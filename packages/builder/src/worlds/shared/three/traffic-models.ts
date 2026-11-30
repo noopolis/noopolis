@@ -1,5 +1,5 @@
 import { cityMesh, illuminated, materialRgb } from "./city-mesh.ts";
-import type { CityMesh, Material, MeshSink } from "./city-mesh.ts";
+import type { CityMesh, MeshSink } from "./city-mesh.ts";
 import type { Point } from "../layout/scene-camera.ts";
 import type { RobotHardware } from "../layout/robot-hardware.ts";
 import type { BodyTraffic, RobotBody } from "./robot-body-render.ts";
