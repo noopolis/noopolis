@@ -1,6 +1,6 @@
 import * as React from "react";
 import { sceneThumbnail } from "../worlds/manifest.ts";
-import { skinExample } from "../workbench/shared/index.ts";
+import { skinExample } from "../workbench/inspector/index.ts";
 
 import { skinPreviewUrl } from "../workbench/shared/index.ts";
 import { skins } from "../worlds/contract/index.ts";
