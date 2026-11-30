@@ -91,11 +91,15 @@ worlds/
 
 ## Writing browser tests
 
-Browser tests run against `dist/offline.html` (run `pnpm build` after a source change) on half the cores. Reproduce
-a slow CI runner with `NOOPOLIS_CPU_THROTTLE=4 pnpm test:browser` (and `NOOPOLIS_SWIFTSHADER=1` for software
-WebGL; golden renders then differ from the macOS baselines). Use the drivers in `scripts/`:
+Browser tests run against `dist/offline.html` (run `pnpm build` after a source change), one file per two cores less
+one, so a 4-core CI runner runs one at a time. Reproduce a slow CI runner with `NOOPOLIS_CPU_THROTTLE=4 pnpm
+test:browser` (and `NOOPOLIS_SWIFTSHADER=1` for software WebGL; golden renders then differ from the macOS baselines),
+or for real in an Ubuntu 24.04 container with Google Chrome on 4 cores at `--cpus=1.6`, which matches GitHub's
+`ubuntu-latest` and its Linux baselines. Under software GL every drawn frame is expensive: a page clock that runs
+animation frames draws each one, so run it only for the moment a test must freeze. Use the drivers in `scripts/`:
 
-- `launchChrome()` (`chrome-driver.ts`) starts Chrome; never call `chromium.launch` yourself.
+- `launchChrome()` (`chrome-driver.ts`) starts Chrome; never call `chromium.launch` yourself. It keeps `file://`
+  pages one origin: headless Linux Chrome otherwise reloads them with an earlier document's `localStorage`.
 - `openWithWorkspace(page, url, workspace)` (`workspace-driver.ts`) seeds the saved workspace once. A seed left in
   an init script runs again on every reload and in-app navigation and overwrites what the test saved.
 - Wait on what the page exposes: a role or label, `.orbit-pane` data attributes (`data-live-tick`,

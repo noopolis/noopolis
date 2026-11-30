@@ -8,4 +8,7 @@ process.env.NOOPOLIS_PLAYWRIGHT ||= "playwright-core";
 // Every browser test file runs its own Chrome (browser, GPU and renderer processes). One file per core
 // starved them on an 18-core Mac: page loads passed five seconds under 4x CPU throttling. Half the cores
 // keeps the suite as fast (62 s plain, 83 s throttled, against 55 to 62 s and 103 s) without the timeouts.
-export default mergeConfig(base, { test: { maxWorkers: Math.max(2, Math.floor(availableParallelism() / 2)) } });
+// One file less leaves room for Vitest and the Node-side tests. On a 4-core runner without a GPU that means one
+// file at a time: two Chromes drawing WebGL in software took 868 s there with the slowest tests at 90 to 96% of
+// their limits, against 793 s and at most 46% one at a time (a CI-speed container, 4 cores at a 1.6 CPU quota).
+export default mergeConfig(base, { test: { maxWorkers: Math.max(1, Math.floor(availableParallelism() / 2) - 1) } });
