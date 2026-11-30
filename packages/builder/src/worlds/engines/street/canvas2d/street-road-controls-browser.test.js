@@ -9,7 +9,7 @@ const harness = `
 import "../../../../../styles/main.css";
 import {editorPane} from "../../../../editor/editor-view.js";
 import {mountScene} from "../../../manifest.ts";
-import { initialView } from "../../../../app/page-state.js";
+import { initialView } from "../../../../workbench/shared/index.ts";
 import {canalMetropolis} from "../../../../simulation/catalog/canal-ward.ts";
 import {metropolisScene} from "./street-models.js";
 import {cityCamera} from "../../../shared/canvas2d/city-painter.js";

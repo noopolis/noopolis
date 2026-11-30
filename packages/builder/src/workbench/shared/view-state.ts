@@ -24,16 +24,19 @@ export interface FolderState {
   [field: string]: unknown;
 }
 
-export interface ViewState extends WorldUi, Partial<SkinCamera> {
+export interface ViewState extends ProjectView {
   page: BuilderPage;
-  societyId?: string | null | undefined;
   start?: string;
   starterType?: string;
   navOpen?: boolean;
   dirty?: boolean;
   folder?: FolderState | null;
   memories: Map<string, MemoryPacket>;
-  // The editor fields of a project page.
+}
+
+// The editor fields of a project page, which a world preview also mounts the editor with.
+export interface ProjectView extends WorldUi, Partial<SkinCamera> {
+  societyId?: string | null | undefined;
   focus: string;
   selected?: string | null;
   tab?: InspectorTab;

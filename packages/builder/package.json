@@ -46,10 +46,6 @@
       "types": "./types/src/simulation/export/index.d.ts",
       "default": "./src/simulation/export/index.ts"
     },
-    "./library": {
-      "types": "./types/src/library/index.d.ts",
-      "default": "./src/library/index.js"
-    },
     "./live": {
       "types": "./types/src/simulation/live/index.d.ts",
       "default": "./src/simulation/live/index.ts"

@@ -1,4 +1,4 @@
-import { bindPresetPanel } from "../library/index.js";
+import { bindPresetPanel } from "../workbench/library/index.ts";
 
 export function bindWorkspace(app, dialog, ui, { action, render, clear, toast }) {
   bindPresetPanel(app, ui);

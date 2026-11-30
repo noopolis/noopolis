@@ -163,3 +163,33 @@ export function presetParent(s: Society, u: PlacementFocus): string | null {
   const id = u.presetParent ?? u.focus;
   return s.teams.some((t) => t.id === id) ? id : null;
 }
+
+// The places a Library item can be added inside: the project, then each group by its path.
+export function destinations(s: Society): [id: string, name: string][] {
+  const names = new Map<string | null, string>([[null, ""]]),
+    byId = new Map(s.teams.map((t) => [t.id, t]));
+  const path = (t: Team): string => {
+    const chain: Team[] = [];
+    let next: Team | undefined = t;
+    while (next && !names.has(next.id)) {
+      chain.push(next);
+      next = next.parentId === null ? undefined : byId.get(next.parentId);
+    }
+    let label = next ? names.get(next.id) ?? "" : "";
+    for (const part of chain.reverse()) {
+      label = label ? label + " / " + part.name : part.name;
+      names.set(part.id, label);
+    }
+    return names.get(t.id) ?? "";
+  };
+  const seen = new Map<string, number>();
+  return [
+    [s.id, s.name],
+    ...s.teams.map((t): [string, string] => {
+      const label = path(t),
+        n = (seen.get(label) || 0) + 1;
+      seen.set(label, n);
+      return [t.id, n === 1 ? label : label + " (" + n + ")"];
+    }),
+  ];
+}

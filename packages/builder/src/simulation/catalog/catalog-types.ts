@@ -1,5 +1,5 @@
 // The shapes the Library catalog hands out: templates captured from a project or a registry entry.
-import type { RegistryEntry, RegistryKind, Society, TeamSnapshot } from "@noopolis/model";
+import type { LibraryDefinition, RegistryEntry, RegistryKind, Society, TeamSnapshot } from "@noopolis/model";
 
 // An organization entry read from its Spawnfile source/ folder.
 export interface OrganizationExample {
@@ -23,12 +23,24 @@ export interface Template extends TeamSnapshot {
   libraryKind?: RegistryKind;
 }
 
-// Anything the Library shows: a template, or a saved item whose definition carries a society.
+// Anything the Library shows: a template, a skin, a simulation package, or an entry whose definition
+// (or the copy cached from its URL) carries a design, an agent or an asset.
 export interface LibraryItem extends Partial<Template> {
   id: string;
   name: string;
-  definition?: { society?: Society | undefined } | undefined;
-  cached?: { society?: Society | undefined } | undefined;
+  kind?: string | undefined;
+  description?: string | undefined;
+  icon?: string | undefined;
+  definition?: LibraryDefinition | undefined;
+  cached?: LibraryDefinition | undefined;
+  // An entry of an imported library, and that library's name.
+  shared?: boolean | undefined;
+  sourceName?: string | undefined;
+  url?: string | undefined;
+  // A simulation package's declarations.
+  variables?: unknown;
+  generators?: unknown;
+  rules?: unknown;
 }
 
 // What `#registry` provides (scripts/marketplace.js in Node, a virtual module under Vite).

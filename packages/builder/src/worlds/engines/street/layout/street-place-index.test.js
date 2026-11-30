@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis, registryWorld } from "../../../../simulation/catalog/index.ts";
+import { canalMetropolis, registryWorld, skinExample } from "../../../../simulation/catalog/index.ts";
 import { romanEmpireScene } from "../canvas2d/roman-empire-scene.js";
 import { metropolisScene, neighborhoodScene } from "../canvas2d/street-models.js";
-import { skinExample } from "../../../../workbench/inspector/index.ts";
 import { createPlaceIndex, searchPlaces } from "./street-place-index.ts";
 
 test("the two-household pilot can find the two distinct floors and their agents at the same building", () => {

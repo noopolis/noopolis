@@ -83,7 +83,18 @@ function suggestName(names: string[]) {
   };
 }
 
-export interface PersonFormOptions { title?: string; submit?: string; names?: string[] }
+// What a Library profile adds: its voice and story come first, followed by tool choices, and preset pickers
+// sit above SOUL.md and MEMORY.md.
+export interface ProfileExtras {
+  className: string;
+  tools: React.ReactNode;
+  soulPreset?: React.ReactNode;
+  seedPreset?: React.ReactNode;
+  // Shown in an empty AGENTS.md field.
+  promptPlaceholder: string;
+}
+
+export interface PersonFormOptions { title?: string; submit?: string; names?: string[]; profile?: ProfileExtras }
 
 // Opens the agent form for a new agent (p null) or an existing one. Without a project (s null) it edits a
 // Library profile. onSave gets the agent's fields and the submitted form.
@@ -102,6 +113,20 @@ export function personForm(
   const initialName = p?.name ?? (robotFaces ? suggestCallSign(existingNames) : "");
   const preview: Face | null = robotFaces && !p ? { id: uid(initialName), name: initialName } : p;
   const households: Choices = [["adult", "Adult"], ["child", "Child"]];
+  const extras = options.profile;
+  const story = (
+    <details className="profile-details">
+      <summary>Voice and story</summary>
+      {extras?.soulPreset}
+      <PromptField file="SOUL.md" name="soul" value={p?.soul} />
+      {extras?.seedPreset}
+      <PromptField file="MEMORY.md" name="seed" value={p?.seed} />
+      {(s || !robotFaces) && <PortraitPicker person={preview} />}
+      <Field title="Personality traits, separated by commas" name="traits" value={p ? traitsOf(p).join(", ") : ""} />
+      <Field title="Storyline" name="story" value={p?.story} area />
+      <Field title="Current goal" name="goal" value={p?.goal} area />
+    </details>
+  );
   const body = (
     <>
       {!s && robotFaces && <PortraitPicker person={preview} />}
@@ -113,17 +138,12 @@ export function personForm(
       )}
       <Field title="Role" name="role" value={p?.role} />
       {s && teams.some(isHousehold) && <SelectField title="Household role" name="householdRole" choices={households} value={householdRole(p, s.relations)} />}
+      {extras && story}
+      {extras?.tools}
       <AgentSettings person={p} />
-      <PromptField file="AGENTS.md" name="prompt" value={p?.prompt} generated={generated} />
-      <details className="profile-details">
-        <summary>Voice and story</summary>
-        <PromptField file="SOUL.md" name="soul" value={p?.soul} />
-        <PromptField file="MEMORY.md" name="seed" value={p?.seed} />
-        {(s || !robotFaces) && <PortraitPicker person={preview} />}
-        <Field title="Personality traits, separated by commas" name="traits" value={p ? traitsOf(p).join(", ") : ""} />
-        <Field title="Storyline" name="story" value={p?.story} area />
-        <Field title="Current goal" name="goal" value={p?.goal} area />
-      </details>
+      <PromptField file="AGENTS.md" name="prompt" value={p?.prompt} generated={generated}
+        placeholder={(p?.prompt ?? generated) ? undefined : extras?.promptPlaceholder} />
+      {!extras && story}
       {teams.length > 0 && (
         <fieldset>
           <legend>Groups</legend>
@@ -163,5 +183,6 @@ export function personForm(
       return onSave(agent, f);
     },
     p ? remove : null,
+    extras?.className,
   );
 }
