@@ -289,7 +289,7 @@ package boundaries. React owns the menus, palette, inspector and editor surface 
 Wouter handles client navigation. The editor surface mounts and disposes the
 canvas engines. The build compiles the official organization folders into the Library.
 
-`packages/builder/src/core/renderers/` registers the skin name, team-type matching rule, camera and
+`packages/model/src/skins/renderers.ts` registers the skin name, team-type matching rule, camera and
 drawing engine together. Office buildings and summits share an engine.
 An explicit skin takes priority. Team types and skins are editor metadata in the
 exported `noopolis.json` companion, alongside ordinary Spawnfiles.

@@ -11,6 +11,7 @@ A pnpm workspace (Node.js 22.18 or later, pnpm from `packageManager`).
 
 | Path | Package | Holds |
 |---|---|---|
+| `packages/model/` | `@noopolis/model` | The project document: schema and types, validation, skin registry, Simfile packages, Spawnfile export and the Node-only folder reader. DOM-free strict TypeScript. |
 | `packages/builder/` | `@noopolis/builder` | The web app, its build scripts and golden render snapshots. Its guide has the source folder map. |
 | `packages/noopolis/` | `noopolis` | The CLI: folder launcher, `create`, and `exports/` harness files. TypeScript built with tsup. |
 | `packages/registry/` | `@noopolis/registry` and one package per preset | Generated registry packages and `registry.json`. |
@@ -27,7 +28,7 @@ pnpm install
 pnpm verify          # the one pass/fail check; CI runs exactly this
 pnpm verify:fast     # changed files only: types, ESLint and related tests
 pnpm test:browser    # every test plus headless Chrome tests and golden renders
-pnpm build           # builder, CLI and website
+pnpm build           # model, builder, CLI and website
 pnpm dev             # Vite dev server for the builder
 pnpm start [folder]  # dev server editing a project folder
 pnpm registry        # regenerate the registry packages
@@ -48,7 +49,8 @@ prints each step's time.
   write raw HTML) and `scripts/ratchets/builder-js.txt` (builder JavaScript
   files). A test fails if a listed file no longer needs its line.
 - Other workspaces import builder code by package name, one feature barrel at
-  a time (`@noopolis/builder/<feature>`). The builder never imports the CLI;
+  a time (`@noopolis/builder/<feature>`). Design logic that needs no DOM lives
+  in `@noopolis/model`, which imports no other workspace. The builder never imports the CLI;
   its build reads `packages/noopolis/exports/` as text.
 - Registry package files are generated. Edit organizations in
   `packages/registry/org-*/source/`, then run `pnpm registry`.
