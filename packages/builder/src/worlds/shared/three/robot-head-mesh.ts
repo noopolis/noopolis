@@ -1,5 +1,5 @@
 import { illuminated } from "./city-mesh.ts";
-import type { CityMesh } from "./city-mesh.ts";
+import type { CityMesh, MeshSink } from "./city-mesh.ts";
 import { chair } from "./city-interiors.ts";
 import { graphite, ringPoints, shell } from "./robot-body-geometry.ts";
 
@@ -93,7 +93,7 @@ export function robotHead(m: CityMesh, b: HeadBounds): { top: number; bottom: nu
 
 // Each mind compartment holds a pod suited to whoever sits in it, around an ordinary
 // seat so the robot sits exactly as it would on a chair.
-export function mindPod(m: CityMesh, x: number, z: number, tint: string, person: { role?: string | null | undefined },
+export function mindPod(m: MeshSink, x: number, z: number, tint: string, person: { role?: string | null | undefined },
   heading?: number): void {
   const role = (person.role || "").toLowerCase();
   const shadow = role.includes("shadow"), persona = role.includes("persona");
@@ -117,7 +117,7 @@ export function mindPod(m: CityMesh, x: number, z: number, tint: string, person:
 }
 
 // The council's round table, with the chamber's ring of standing places around it.
-export function councilTable(m: CityMesh, x: number, z: number, tint: string): [number, number, number] {
+export function councilTable(m: MeshSink, x: number, z: number, tint: string): [number, number, number] {
   m.oval(x, 0.19, z, 2.25, 1.95, tint, 32);
   m.box(x, 0.2, z, 0.42, 0.44, 0.42, "#8b7963");
   m.oval(x, 0.64, z, 1.2, 0.95, "#d2b184", 28);

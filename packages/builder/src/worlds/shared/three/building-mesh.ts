@@ -181,9 +181,6 @@ export function buildingFloor(b: BuildingLayout, index: number,
   const seats: (DrawnSeat & { room: string })[] = [],
     labels: FloorLabel[] = [],
     partitions: Edge[] = [], passages: LocalPassage[] = [];
-  // The council table and the mind pods name a built mesh, but also answer for the anchors-only sink,
-  // which skips every polygon and still reports where visitors gather.
-  const full = local as CityMesh;
   local.tag(b.root.id);
   local.box(0, -0.02, 0, w + 0.3, 0.16, d + 0.3, summit ? "#b4a488" : "#9cafa3");
   local.ground(0, 0, w, d, 0.142, summit ? "#e6d9bc" : "#d5d5bc");
@@ -230,7 +227,7 @@ export function buildingFloor(b: BuildingLayout, index: number,
       local.box(x - rw * 0.29 + 0.29, 1.45, outer, 0.57, 0.54, 0.06, tint);
     }
     // A mind's council chamber: visitors gather in a ring around its round table.
-    if (r.chamber) passage.gather = councilTable(full, x, z, tint);
+    if (r.chamber) passage.gather = councilTable(local, x, z, tint);
     r.people.forEach((p, k) => {
       local.tag(p.id);
       let sx: number, sz: number, aisleX: number, heading: number | undefined;
@@ -252,7 +249,7 @@ export function buildingFloor(b: BuildingLayout, index: number,
           // Compartments hold one pod per occupant, facing the hall and the face beyond it.
           heading = Math.PI / 2;
           sz = z - side * 0.2;
-          mindPod(full, sx, sz, tint, p, heading);
+          mindPod(local, sx, sz, tint, p, heading);
         } else {
           pose = furnishWorkstation(local, sx, dz, r, p);
           sz = dz - 0.74;
