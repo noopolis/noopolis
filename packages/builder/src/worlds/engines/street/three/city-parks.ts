@@ -47,7 +47,7 @@ export function drawCityPark(mesh: CityMesh, place: StreetBuilding, metropolis: 
   const width = metropolis ? 10.8 : 6.8, depth = metropolis ? 7.4 : 4.7;
   const base = .34, gate = z + side * depth / 2;
   const pathZ = z - side * depth * .08, reach = width * .31;
-  place.shell = { width, depth, base, height: 1.7, first: mesh.vertices.length / 6, end: 0 };
+  place.shell = { width, depth, base, height: 1.7, first: mesh.vertexCount, end: 0 };
   place.entrance = [x, base, gate];
   const stay: Point3 = [x, base, pathZ];
   place.stay = stay;
@@ -69,6 +69,6 @@ export function drawCityPark(mesh: CityMesh, place: StreetBuilding, metropolis: 
   }
   floatParkName(mesh, place, base + .7 + crownHeight);
   mesh.tag(null);
-  place.shell.end = mesh.vertices.length / 6;
+  place.shell.end = mesh.vertexCount;
   place.anchor = [x, base + 1, z];
 }

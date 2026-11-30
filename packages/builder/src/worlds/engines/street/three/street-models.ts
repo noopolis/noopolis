@@ -75,7 +75,7 @@ export function placeCity(world: StreetScene, city: StreetScene, marker: CityMar
   const move = ([x, y, z]: Point3): Point3 => [x + dx, y + elevation, z + dz];
   placeDistrictFootprints(world, footprintCity(city), marker, move);
   composeStreetNetwork(world.streetPaths ||= streetNetwork(), city.streetPaths, marker.id, move, marker.name);
-  const offset = world.mesh.vertices.length / 6, faceOffset = world.mesh.faces.length;
+  const offset = world.mesh.vertexCount, faceOffset = world.mesh.faces.length;
   appendMesh(world.mesh, city.mesh, move, marker.pickId);
   for (const b of city.buildings.values()) {
     b.x += dx;

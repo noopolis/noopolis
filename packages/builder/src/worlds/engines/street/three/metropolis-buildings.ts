@@ -155,13 +155,13 @@ export function metropolisBuilding(m: CityMesh, p: StreetBuilding, roman: boolea
   const { width, depth, base, height } = shell;
   const top = base + height;
   const story = height / p.plan.floors.length;
-  shell.first = m.vertices.length / 6;
+  shell.first = m.vertexCount;
   m.tag(p.id);
   if (p.tower) {
     officeTower(m, p);
     mountRoofName(m, p);
     m.tag(null);
-    shell.end = m.vertices.length / 6;
+    shell.end = m.vertexCount;
     return;
   }
   m.box(x, .27, z, width + .35, base - .27, depth + .35, roman ? "#d7b893" : "#b1b7a9");
@@ -196,6 +196,6 @@ export function metropolisBuilding(m: CityMesh, p: StreetBuilding, roman: boolea
   civicFront(m, p, roman);
   mountRoofName(m, p);
   m.tag(null);
-  shell.end = m.vertices.length / 6;
+  shell.end = m.vertexCount;
   p.anchor = [x, top + (roman ? 1.75 : .42), z];
 }
