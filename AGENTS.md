@@ -55,6 +55,7 @@ prints each step's time.
 - Everything ships static. The website has no server adapter.
 - Tests live beside the files they cover. Browser tests skip unless
   `NOOPOLIS_PLAYWRIGHT` is set; `pnpm test:browser` sets it. They are headless
-  and can flake under load: rerun a failing file alone before trusting it.
+  and must pass under load: a flake is a bug to fix, following "Writing browser
+  tests" in `packages/builder/AGENTS.md`.
 - Use local binaries (`node_modules/.bin/...` or `pnpm <script>`), never `npx`.
 - Files stay under 400 lines. Never publish packages or push from an agent session.

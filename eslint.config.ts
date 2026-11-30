@@ -34,6 +34,11 @@ export default tseslint.config(
     rules: {
       ...rawHtmlRule,
       "@typescript-eslint/no-explicit-any": "error",
+      // Browser tests wait on what the page shows, never on the wall clock (packages/builder/AGENTS.md).
+      "no-restricted-properties": ["error",
+        { property: "waitForTimeout", message: "Wait for a readiness signal, or use idleFor from scripts/time-driver.ts." },
+        { property: "setDefaultTimeout", message: "Keep Playwright's default; a fast-machine cap fails on slow runners." },
+      ],
     },
   },
   {

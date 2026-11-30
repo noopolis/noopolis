@@ -88,3 +88,22 @@ worlds/
 - Styles: dark canvas, directional wires, named group frames, character
   portraits, the same group colours and names across views, keyboard
   navigation, compact screens and a self-contained offline build.
+
+## Writing browser tests
+
+Browser tests run against `dist/offline.html` (run `pnpm build` after a source change) on half the cores. Reproduce
+a slow CI runner with `NOOPOLIS_CPU_THROTTLE=4 pnpm test:browser` (and `NOOPOLIS_SWIFTSHADER=1` for software
+WebGL; golden renders then differ from the macOS baselines). Use the drivers in `scripts/`:
+
+- `launchChrome()` (`chrome-driver.ts`) starts Chrome; never call `chromium.launch` yourself.
+- `openWithWorkspace(page, url, workspace)` (`workspace-driver.ts`) seeds the saved workspace once. A seed left in
+  an init script runs again on every reload and in-app navigation and overwrites what the test saved.
+- Wait on what the page exposes: a role or label, `.orbit-pane` data attributes (`data-live-tick`,
+  `data-cut-depth`, `data-cutaway`, `data-tour`, `data-closed-roads`), the live dock's `aria-busy="false"` before
+  reading a paused or hidden tick, and `painted(page)` (`time-driver.ts`) after input whose result is drawn on the
+  next frame. `wheelUntil` turns the wheel one drawn notch at a time.
+- To show that nothing happens for a while, install `page.clock` before the page loads and call `idleFor`.
+- Compare screenshots with a per-channel tolerance; the compositor may round a colour one level differently.
+
+Banned: `waitForTimeout` and `setDefaultTimeout` (ESLint), sleeps written as `setTimeout` promises, longer
+timeouts without a measurement, retries, and skipping or loosening an assertion to get green.
