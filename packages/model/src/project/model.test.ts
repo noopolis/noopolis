@@ -1,53 +1,64 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { demo, teamSnapshot, useSnapshot, validateSociety } from "@noopolis/model";
-import { projectFiles } from "../export/index.js";
+import { compileProject } from "../export/spawnfile.ts";
+import type { ProjectFiles, Society } from "./schema.ts";
+import { demo, teamSnapshot, useSnapshot } from "./model.ts";
+import { validateSociety } from "./validation.ts";
+
+// The common-ground demo draws as a hierarchy, so no street session is involved.
+const projectFiles = (s: Society): ProjectFiles => compileProject(s, () => ({}));
+const text = (files: ProjectFiles, name: string): string => String(files[name]);
 
 test("two team memberships refer to a single agent source", () => {
   const s = demo(),
     files = projectFiles(s);
   assert.equal(s.people.filter((p) => p.id === "ada").length, 1);
-  assert.match(files["teams/design/Spawnfile"], /\.\.\/\.\.\/agents\/ada/);
-  assert.match(files["teams/research/Spawnfile"], /\.\.\/\.\.\/agents\/ada/);
-  assert.match(files["agents/ada/AGENTS.md"], /neighbourhood archive/);
+  assert.match(text(files, "teams/design/Spawnfile"), /\.\.\/\.\.\/agents\/ada/);
+  assert.match(text(files, "teams/research/Spawnfile"), /\.\.\/\.\.\/agents\/ada/);
+  assert.match(text(files, "agents/ada/AGENTS.md"), /neighbourhood archive/);
 });
 
 test("a favourite is a reusable snapshot with internal leadership and relationships", () => {
   const s = demo(),
     team = s.teams.find((t) => t.id === "engineering");
+  assert.ok(team);
   const template = teamSnapshot(s, team);
   const original = structuredClone(template);
   const copy = useSnapshot(s, template, "design");
   validateSociety(s);
   const cloned = s.teams.find((t) => t.id === copy);
+  assert.ok(cloned);
   assert.notEqual(cloned.leadId, team.leadId);
-  assert.ok(s.people.find((p) => p.id === cloned.leadId).teamIds.includes(copy));
+  assert.ok(s.people.find((p) => p.id === cloned.leadId)?.teamIds.includes(copy));
   assert.ok(s.relations.some((r) => r.type === "Mentors" && r.from !== "inez"));
   assert.deepEqual(template, original);
 });
 
 test("incomplete projects remain editable drafts, and cycles fail validation", () => {
   const s = demo();
+  const [first] = s.teams;
+  assert.ok(first);
   s.people = s.people.filter((p) => !p.teamIds.includes("engineering"));
   s.relations = [];
-  s.teams[0].mode = "swarm";
-  s.teams[0].leadId = null;
+  first.mode = "swarm";
+  first.leadId = null;
   assert.doesNotThrow(() => validateSociety(s));
   assert.throws(() => projectFiles(s), /empty/);
-  s.teams[0].parentId = s.teams[0].id;
+  first.parentId = first.id;
   assert.throws(() => validateSociety(s));
 });
 
 test("legacy designs load and an edited daily trip survives a design round trip", () => {
   const s = demo(),
     maya = s.people[0],
-    trip = maya.trips[0];
+    trip = maya?.trips?.[0];
+  assert.ok(maya && trip);
   delete maya.traits;
   delete maya.portrait;
   delete maya.trips;
   assert.doesNotThrow(() => validateSociety(s));
   maya.trips = [{ ...trip, departure: "23:30", minutes: 90 }];
-  assert.deepEqual(validateSociety(JSON.parse(JSON.stringify(s))).people[0].trips, maya.trips);
-  maya.trips[0].departure = "24:13";
+  assert.deepEqual(validateSociety(JSON.parse(JSON.stringify(s))).people[0]?.trips, maya.trips);
+  maya.trips[0] = { ...trip, departure: "24:13" };
   assert.throws(() => validateSociety(s));
 });
