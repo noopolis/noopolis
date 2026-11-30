@@ -43,8 +43,9 @@ prints each step's time.
 
 - Strict TypeScript everywhere (`tsconfig.base.json`), no `any`, explicit or
   implicit. The builder's world drawing code (`worlds/**/canvas2d/`) stays
-  JavaScript until three.js replaces it; at that boundary, name the shape you
-  rely on instead of reaching for `any`.
+  JavaScript until three.js replaces it, one engine at a time
+  ([docs/three-migration.md](docs/three-migration.md)); at that boundary, name
+  the shape you rely on instead of reaching for `any`.
 - Ratchets only shrink: `scripts/ratchets/raw-html.txt` (files that still
   write raw HTML) and `scripts/ratchets/builder-js.txt` (builder JavaScript
   files); both list only `worlds/` files now. A test fails if a listed file no

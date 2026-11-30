@@ -101,7 +101,10 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   one manifest entry at a time.
 - Each engine splits `layout/` (pure geometry, strict TypeScript) from
   `canvas2d/` (drawing, JavaScript until three.js replaces it); `shared/`
-  holds what two engines use. Houses and offices are entered from streets, so
+  holds what two engines use. The hierarchy engine was the three.js pilot: a
+  DOM-free frame and renderer in `three/`, the DOM side in `view/`, and an
+  orbit camera built from the model's `projectOrbit` in `shared/three/`
+  ([three-migration.md](three-migration.md)). Houses and offices are entered from streets, so
   most interior and building geometry is shared, and the building engine's own
   layout is small.
 - The street scene models build layout and meshes in one pass, and the live
@@ -203,4 +206,5 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   scene meshes.
 - Feed behavior overrides into the simulation and the rest of the skin
   vocabulary into labels; today only vehicle and transit names use it.
-- Replace the canvas renderers with three.js.
+- Replace the street and building canvas renderers with three.js, following
+  the hierarchy pilot ([three-migration.md](three-migration.md)).
