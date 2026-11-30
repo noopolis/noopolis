@@ -65,7 +65,8 @@ export default tseslint.config(
   },
   {
     // The ported builder layers never cast through unknown; name the shape or narrow it instead.
-    files: ["packages/builder/src/{ui,simulation,workbench,app}/**/*.{ts,tsx}"],
+    files: ["packages/builder/src/{ui,simulation,workbench,app}/**/*.{ts,tsx}", "packages/builder/src/worlds/**/three/**/*.ts",
+      "packages/builder/src/worlds/engines/hierarchy/**/*.ts"],
     rules: {
       "no-restricted-syntax": ["error", ...rawHtmlSelectors,
         {

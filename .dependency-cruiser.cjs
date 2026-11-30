@@ -31,11 +31,13 @@ const ENTRY_POINTS = [
 const EXPORTED_RUNTIME = ["^packages/builder/scripts/(play-session|project-wiring)\\.mjs$", "^packages/noopolis/exports/"];
 const PRODUCTION = ["^packages/model/src/", "^packages/builder/src/", "^packages/noopolis/(bin|server|exports)/", "^website/src/"];
 
-// worlds/ is one folder with two public entries. Inside it, layout/ is pure geometry, canvas2d/
-// draws, engines never reach each other and shared/ serves every engine.
+// worlds/ is one folder with two public entries. Inside it, layout/ is pure geometry, canvas2d/ and
+// three/ draw, engines never reach each other and shared/ serves every engine.
 const WORLDS = `${SRC}worlds/`;
 const WORLD_ENTRIES = `${WORLDS}(contract/index\\.ts|manifest\\.ts)$`;
 const LAYOUT = `${WORLDS}(engines/[^/]+|shared)/layout/`;
+// three.js renderers: an engine's three/ folder and the pieces two engines share in shared/three/.
+const THREE = `${WORLDS}(engines/[^/]+|shared)/three/`;
 const DOM_MODULES = [`${SRC}(ui|simulation|workbench|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
 const worldRules = [
   {
@@ -50,7 +52,21 @@ const worldRules = [
     comment: "layout/ is geometry: no drawing (canvas2d/, host/, the manifest) and no DOM modules. ESLint bans DOM globals there.",
     severity: "error",
     from: { path: LAYOUT, pathNot: TEST },
-    to: { path: [`${WORLDS}(engines/[^/]+/canvas2d|shared/canvas2d|host)/`, `${WORLDS}manifest\\.ts$`, ...DOM_MODULES] },
+    to: { path: [`${WORLDS}(engines/[^/]+|shared)/(canvas2d|three)/`, `${WORLDS}host/`, `${WORLDS}manifest\\.ts$`, ...DOM_MODULES] },
+  },
+  {
+    name: "three-not-canvas2d",
+    comment: "A three/ renderer draws from layout/ and shared/three/, never from canvas2d/ code.",
+    severity: "error",
+    from: { path: THREE },
+    to: { path: `${WORLDS}(engines/[^/]+|shared)/canvas2d/` },
+  },
+  {
+    name: "three-inside-worlds",
+    comment: "Only the three/ folders under worlds/ import three.js; everything else uses the engines they build.",
+    severity: "error",
+    from: { pathNot: THREE },
+    to: { path: "(^|/)node_modules/three/" },
   },
   {
     name: "engines-stand-alone",
