@@ -1,9 +1,12 @@
+// @ts-check
 import { readFile } from "node:fs/promises";
 import { checkLines } from "./voice.mjs";
 
 const program = new URL("./voice.mjs", import.meta.url);
 const hint = { ecosystem: "node", installHint: "The compiled workspace includes the voice executable." };
 const nodeTag = "22.14.0-bookworm-slim";
+/** @typedef {{ role: string, content: string }} Doc */
+/** @typedef {{ name: string, runtime: { options: { lines?: unknown } }, docs: Doc[] }} Agent */
 const docs = new Map(Object.entries({ system: "AGENTS", soul: "SOUL", identity: "IDENTITY",
   memory: "MEMORY", heartbeat: "HEARTBEAT", "extras.tools": "TOOLS" }));
 
@@ -25,11 +28,13 @@ export const spawnfileAdapter = {
     },
     install: {
       hints: { source_repo: hint, container_image: hint, npm: hint, github_release_archive: hint },
+      /** @param {{ containerEnv: unknown, installRoot: string, runtimeName: string }} context */
       createRecipe({ containerEnv, installRoot, runtimeName }) {
         return { commands: [], copyCommands: [], env: containerEnv, runtimeRoot: installRoot, runtimeName };
       },
     },
     assertSupportedModelTarget() {},
+    /** @param {Agent} agent */
     async compileAgent(agent) {
       const lines = checkLines(agent.runtime.options.lines);
       return {

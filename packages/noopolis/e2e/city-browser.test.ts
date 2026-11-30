@@ -6,15 +6,32 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { startNoopolis } from "../server/server.js";
+import type { Page } from "playwright-core";
+import { startNoopolis } from "../server/server.ts";
+import type { Society, Team } from "../server/types.ts";
+import { closed, driver, launch } from "./browser.ts";
 import { canalWard } from "@noopolis/builder/presets";
 import { FORMAT, STORAGE, emptyWorkspace } from "@noopolis/builder/core";
 import { cityLayout, streetMesh } from "@noopolis/builder/city";
 import { cityCamera, placeAt } from "@noopolis/builder/render";
 
-const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-const settle = (p) =>
-  p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+// The builder's JavaScript signatures, narrowed to what this test passes.
+interface Point { x: number; y: number }
+interface Camera { project(at: number[]): Point }
+interface Resident { id: string; teamIds: string[]; householdRole?: string }
+interface Place { id: string; anchor: number[]; members: Resident[]; plan: { floors: { people: Resident[] }[][] } }
+interface City { bounds: unknown; places: Map<string, Place> }
+const layout = cityLayout as (society: unknown) => City;
+const camera = cityCamera as (bounds: unknown, height: number, view: object, width: number, depth: number) => Camera;
+const pick = placeAt as (mesh: unknown, view: Camera, x: number, y: number) => string | null;
+type Marked = Window & { firstCityCanvas?: Element | null };
+const settle = (p: Page) =>
+  p.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+function placed(city: City, id: string): Place {
+  const place = city.places.get(id);
+  assert.ok(place, id + " is in the city");
+  return place;
+}
 
 test(
   "the city opens from a saved design, and a resident can be followed through a real door to the right floor",
@@ -23,17 +40,16 @@ test(
     const dir = await mkdtemp(path.join(tmpdir(), "noopolis-city-"));
     t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
     // Three families establish the smallest town with a shared bedroom and two children.
-    const s = canalWard(3);
+    const s = canalWard(3) as Society;
     await writeFile(path.join(dir, "noopolis.json"), JSON.stringify({ format: FORMAT, society: s }));
     const { server, url } = await startNoopolis({ folder: dir });
-    const { chromium } = await import(driver),
-      browser = await chromium.launch({ headless: true, channel: "chrome" });
+    const browser = await launch();
     t.onTestFinished(async () => {
       await browser.close();
-      await new Promise((done) => server.close(done));
+      await closed(server);
     });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }),
-      errors = [];
+      errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(new URL("canvas?project=" + s.id, url).href);
     await page.locator(".city-pane").waitFor();
@@ -45,22 +61,23 @@ test(
     await page.locator(".orbit-path button").first().click();
     const space = page.locator(".orbit-space"),
       rect = await space.boundingBox();
-    const city = cityLayout(s),
+    assert.ok(rect);
+    const city = layout(s),
       mesh = streetMesh(city);
-    const camera = cityCamera(
+    const view = camera(
       city.bounds,
       5.1,
       { yaw: -0.65, tilt: 0.64, zoom: 1, orbitPan: { x: 0, y: 0 } },
       rect.width,
       rect.height,
     );
-    const home = city.places.get("home-anvil"),
-      at = camera.project(home.anchor);
+    const home = placed(city, "home-anvil"),
+      at = view.project(home.anchor);
     const separation = () =>
       page.evaluate(() => {
-        const x = (id) => {
-          const r = document.querySelector('[data-orbit-id="' + id + '"]').getBoundingClientRect();
-          return r.x + r.width / 2;
+        const x = (id: string) => {
+          const r = document.querySelector('[data-orbit-id="' + id + '"]')?.getBoundingClientRect();
+          return r ? r.x + r.width / 2 : NaN;
         };
         return x("lockside-school") - x("lockside-works");
       });
@@ -78,15 +95,15 @@ test(
     );
     await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
     const originalUrl = page.url();
-    await page.evaluate(() => (window.firstCityCanvas = document.querySelector("#orbit")));
+    await page.evaluate(() => ((window as Marked).firstCityCanvas = document.querySelector("#orbit")));
     await page.mouse.move(rect.x + at.x, rect.y + at.y + 6);
-    const wheelAtHome = async (delta, steps) => {
+    const wheelAtHome = async (delta: number, steps: number) => {
       for (let i = 0; i < steps; i++) await page.mouse.wheel(0, delta);
       await settle(page);
     };
     await wheelAtHome(-125, 30);
     assert.ok(
-      await page.evaluate(() => document.querySelector("#orbit") === window.firstCityCanvas),
+      await page.evaluate(() => document.querySelector("#orbit") === (window as Marked).firstCityCanvas),
       "wheel keeps the same city canvas",
     );
     assert.equal(page.url(), originalUrl);
@@ -100,10 +117,10 @@ test(
     let picked = false;
     for (const dx of [0, -6, 6, -12, 12])
       for (const dy of [5, 9, 12, 16]) {
-        if (picked || placeAt(mesh, camera, at.x + dx, at.y + dy) !== home.id) continue;
+        if (picked || pick(mesh, view, at.x + dx, at.y + dy) !== home.id) continue;
         const x = rect.x + at.x + dx,
           y = rect.y + at.y + dy;
-        if (await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest("button"), [x, y]))
+        if (await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest("button"), [x, y] as const))
           continue;
         await page.mouse.click(x, y);
         picked = true;
@@ -115,10 +132,11 @@ test(
     assert.equal(
       await page
         .locator(".city-room")
-        .evaluateAll((els) => els.filter((e) => e.textContent === "Child’s room").length),
+        .evaluateAll((els: Element[]) => els.filter((e) => e.textContent === "Child’s room").length),
       2,
     );
     const child = home.members.find((p) => p.householdRole === "child");
+    assert.ok(child);
     const person = page.locator('.city-resident[data-orbit-id="' + child.id + '"]');
     await person.click();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), child.id);
@@ -139,7 +157,8 @@ test(
     await page.getByRole("button", { name: "Families", exact: true }).click();
     const family = page.getByRole("button", { name: /Lumen household/ });
     const targetArea = await space.boundingBox();
-    const streetCamera = cityCamera(
+    assert.ok(targetArea);
+    const streetCamera = camera(
       city.bounds,
       5.1,
       { yaw: -0.65, tilt: 0.64, zoom: 1, orbitPan: { x: 0, y: 0 } },
@@ -147,13 +166,13 @@ test(
       targetArea.height,
     );
     const street = streetCamera.project([-3.45, 0.3, 0]);
-    assert.equal(placeAt(mesh, streetCamera, street.x, street.y), "lockside");
+    assert.equal(pick(mesh, streetCamera, street.x, street.y), "lockside");
     await family.dragTo(space, { targetPosition: { x: street.x, y: street.y } });
     const insertedParent = await page.evaluate(
-      (key) =>
-        JSON.parse(localStorage.getItem(key)).societies[0].teams.find((t) => t.name === "Lumen household")
-          ?.parentId,
-      STORAGE,
+      (key: string) =>
+        (JSON.parse(localStorage.getItem(key) ?? "null") as { societies: { teams: Team[] }[] })
+          .societies[0]?.teams.find((t) => t.name === "Lumen household")?.parentId,
+      STORAGE as string,
     );
     assert.equal(insertedParent, "lockside");
     assert.equal(await page.locator(".canvas-heading").innerText(), "Lumen household");
@@ -176,32 +195,33 @@ test(
       await settle(page);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
       const toolbar = await page.locator(".city-toolbar").boundingBox();
-      assert.ok(toolbar.x >= 0 && toolbar.x + toolbar.width <= width);
+      assert.ok(toolbar && toolbar.x >= 0 && toolbar.x + toolbar.width <= width);
     }
 
     const offline = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-    const requests = [];
+    const requests: string[] = [];
     offline.on("request", (r) => {
       if (/^https?:/.test(r.url())) requests.push(r.url());
     });
     offline.on("pageerror", (e) => errors.push(e.message));
-    const full = canalWard(),
-      work = cityLayout(full).places.get("lockside-works"),
-      worker = work.plan.floors[1][0].people[0];
+    const full = canalWard() as Society,
+      work = placed(layout(full), "lockside-works"),
+      worker = work.plan.floors[1]?.[0]?.people[0];
+    assert.ok(worker);
     await offline.addInitScript(
-      ({ key, data }) => {
+      ({ key, data }: { key: string; data: object }) => {
         localStorage.setItem(key, JSON.stringify(data));
         // The same scene must be selectable on a device without WebGL.
-        const context = HTMLCanvasElement.prototype.getContext;
-        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+        const context = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, type: string, ...args: unknown[]) => RenderingContext | null;
+        HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...args: unknown[]) {
           return /^webgl/.test(type) ? null : context.call(this, type, ...args);
-        };
+        } as typeof HTMLCanvasElement.prototype.getContext;
       },
-      { key: STORAGE, data: { ...emptyWorkspace(), active: full.id, societies: [full] } },
+      { key: STORAGE as string, data: { ...emptyWorkspace(), active: full.id, societies: [full] } },
     );
     const file = pathToFileURL(createRequire(import.meta.url).resolve("@noopolis/builder/dist/offline.html"));
     file.searchParams.set("page", "canvas");
-    file.searchParams.set("place", worker.teamIds[0]);
+    file.searchParams.set("place", worker.teamIds[0] ?? "");
     file.hash = "city";
     await offline.goto(file.href);
     await offline.locator('.city-resident[data-orbit-id="' + worker.id + '"]').click();
@@ -210,15 +230,15 @@ test(
     assert.equal(await offline.getByLabel("Building floor").inputValue(), "1");
     assert.equal(await offline.locator(".city-resident.chosen").getAttribute("data-orbit-id"), worker.id);
     assert.equal(await offline.locator(".city-resident").count(), 10);
-    const occupancy = await offline.locator("#orbit").evaluate((c) => {
-      const pixels = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    const occupancy = await offline.locator("#orbit").evaluate((c: HTMLCanvasElement) => {
+      const pixels = c.getContext("2d")?.getImageData(0, 0, c.width, c.height).data ?? [];
       let n = 0;
       for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) n++;
       return n / (pixels.length / 4);
     });
     assert.ok(occupancy > 0.04 && occupancy < 0.95);
     await offline.evaluate(
-      ({ key, id }) => {
+      ({ key, id }: { key: string; id: string }) => {
         const sessionKey = "noopolis.view.v2." + key;
         const old = {
           view: "3d",

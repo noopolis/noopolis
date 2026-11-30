@@ -5,16 +5,19 @@
 // a browser and never writes to the folder until you save.
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { startNoopolis } from "../server/server.js";
+import { startNoopolis } from "../server/server.ts";
 
+export interface CliArgs { folder: string | undefined; port: number; help?: boolean }
+
+const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <society|organization|team|skin> <name> [dir]\n";
 
-export function parseArgs(argv) {
-  const out = { folder: undefined, port: 0 };
+export function parseArgs(argv: string[]): CliArgs {
+  const out: CliArgs = { folder: undefined, port: 0 };
   for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
+    const a = argv[i] ?? "";
     if (a === "--help" || a === "-h") return { ...out, help: true };
-    let value = null;
+    let value: string | null | undefined = null;
     if (a === "--port") value = argv[++i];
     else if (a.startsWith("--port=")) value = a.slice(7);
     else if (a.startsWith("-")) throw new Error(`Unknown option: ${a}`);
@@ -28,34 +31,34 @@ export function parseArgs(argv) {
   return out;
 }
 
-export function parseCreate(argv) {
+export function parseCreate(argv: string[]): { kind: string; name: string; dir: string | undefined } {
   const [kind, name, dir, ...extra] = argv;
   if (!kind || !name || extra.length || argv.some((a) => a.startsWith("-")))
     throw new Error("Expected: create <kind> <name> [dir]");
   return { kind, name, dir };
 }
 
-async function create(argv) {
-  const { createProject } = await import("../server/create.js");
+async function create(argv: string[]): Promise<number> {
+  const { createProject } = await import("../server/create.ts");
   const { dir, entry, files } = await createProject(parseCreate(argv));
   process.stdout.write(`Created ${entry.kind} ${entry.name} from ${entry.package}\nFolder: ${dir}\nFiles: ${files.length}\n`);
   return 0;
 }
 
-export async function main(argv = process.argv.slice(2)) {
+export async function main(argv = process.argv.slice(2)): Promise<number | null> {
   if (argv[0] === "create") {
     try {
       return await create(argv.slice(1));
     } catch (err) {
-      process.stderr.write(`noopolis: ${err.message}\n${usage}`);
+      process.stderr.write(`noopolis: ${message(err)}\n${usage}`);
       return 1;
     }
   }
-  let args;
+  let args: CliArgs;
   try {
     args = parseArgs(argv);
   } catch (err) {
-    process.stderr.write(`noopolis: ${err.message}\n${usage}`);
+    process.stderr.write(`noopolis: ${message(err)}\n${usage}`);
     return 2;
   }
   if (args.help) {
@@ -70,14 +73,14 @@ export async function main(argv = process.argv.slice(2)) {
     process.once("SIGTERM", stop);
     return null;
   } catch (err) {
-    process.stderr.write(`noopolis: ${err.message}\n`);
+    process.stderr.write(`noopolis: ${message(err)}\n`);
     return 1;
   }
 }
 
-function invokedDirectly() {
+function invokedDirectly(): boolean {
   try {
-    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+    return import.meta.url === pathToFileURL(realpathSync(process.argv[1] ?? "")).href;
   } catch {
     return false;
   }

@@ -1,3 +1,4 @@
+// @ts-check
 import { execFile, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -7,10 +8,17 @@ import { promisify } from "node:util";
 const execute = promisify(execFile);
 const project = path.dirname(fileURLToPath(import.meta.url));
 const output = path.join(project, ".rehearsal");
+/** @typedef {{ source: string, speakers: string[] }} Unit */
+/** @typedef {{ speaker: string, lines: string[] }} Voice */
+/** @typedef {{ voice: Voice, config: string, program: string }} Member */
+/** @param {string} file @returns {Promise<unknown>} */
 const json = async (file) => JSON.parse(await readFile(file, "utf8"));
+/** @param {unknown} a @param {unknown} b */
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+/** @param {string} build @param {Unit[]} units */
 async function compiledVoices(build, units) {
+  /** @type {Map<string, Member>} */
   const found = new Map();
   for (const [index, unit] of units.entries()) {
     const folder = path.join(build, String(index + 1), "runtimes", "scripted-voice", "agents");
@@ -19,7 +27,7 @@ async function compiledVoices(build, units) {
       throw Error("The compiled speakers do not match the roster for " + unit.source);
     for (const id of names) {
       const config = path.join(folder, id, "voice.json");
-      const voice = await json(config);
+      const voice = /** @type {Voice} */ (await json(config));
       if (voice.speaker !== id) throw Error("Wrong identity in " + config);
       const prior = found.get(id);
       if (prior && !same(prior.voice, voice)) throw Error("Conflicting compiled scripts for " + id);
@@ -29,8 +37,9 @@ async function compiledVoices(build, units) {
   return found;
 }
 
+/** @param {string} cli */
 async function compile(cli) {
-  const { units } = await json(path.join(project, "rehearsal.json"));
+  const { units } = /** @type {{ units: Unit[] }} */ (await json(path.join(project, "rehearsal.json")));
   await mkdir(output, { recursive: true });
   const build = await mkdtemp(path.join(output, "build-"));
   try {
@@ -54,24 +63,25 @@ async function compile(cli) {
   }
 }
 
+/** @param {Member} member @param {number} round */
 async function perform({ program, config, voice }, round) {
   const { stdout } = await execute(process.execPath, [program, config, "--round", String(round)],
     { env: {}, maxBuffer: 8 * 1024 * 1024 });
-  const row = JSON.parse(stdout);
+  const row = /** @type {{ speaker: string, round: number, text: string }} */ (JSON.parse(stdout));
   if (row.speaker !== voice.speaker || row.round !== round || row.text !== voice.lines[round - 1])
     throw Error("Incorrect performance from " + voice.speaker + " in round " + round);
   return row;
 }
 
 async function run() {
-  const selected = await readFile(path.join(output, "current"), "utf8").catch((error) => {
+  const selected = await readFile(path.join(output, "current"), "utf8").catch((/** @type {NodeJS.ErrnoException} */ error) => {
     if (error.code === "ENOENT") throw Error("Compile the rehearsal first.");
     throw error;
   });
   if (!/^build-[a-zA-Z0-9]+$/u.test(selected)) throw Error("Invalid compiled rehearsal.");
   const build = path.join(output, selected);
-  const voices = await compiledVoices(build, await json(path.join(build, "roster.json")));
-  const cast = [...voices.keys()].sort().map((id) => voices.get(id));
+  const voices = await compiledVoices(build, /** @type {Unit[]} */ (await json(path.join(build, "roster.json"))));
+  const cast = [...voices.keys()].sort().map((id) => /** @type {Member} */ (voices.get(id)));
   const rounds = Math.max(...cast.map(({ voice }) => voice.lines.length));
   const rows = [];
   for (let round = 1; round <= rounds; round++) {
@@ -91,6 +101,6 @@ try {
   else if (action === "run" && !cli) await run();
   else throw Error("Use node rehearse.mjs compile [spawnfile executable] or node rehearse.mjs run.");
 } catch (error) {
-  console.error(error.message);
+  console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
 }

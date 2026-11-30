@@ -1,22 +1,25 @@
-import { test } from "vitest";
+import { test, type TestContext } from "vitest";
 import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
-import { developmentFolder } from "../server/server.js";
-import { loadWorkspace } from "../server/workspace.js";
+import type { AddressInfo } from "node:net";
+import type { Browser } from "playwright-core";
+import { createServer, type ViteDevServer } from "vite";
+import { driver, launch } from "../e2e/browser.ts";
+import { developmentFolder } from "../server/server.ts";
+import { loadWorkspace } from "../server/workspace.ts";
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
-const driver = process.env.NOOPOLIS_PLAYWRIGHT;
+type Named = Window & { nameOfThisDocument?: string };
 
 // A disposable copy of the builder sources, so the test can edit a component.
-async function checkout(t) {
+async function checkout(t: TestContext): Promise<string> {
   const base = await realpath(await mkdtemp(path.join(os.tmpdir(), "noopolis-app-")));
   t.onTestFinished(() => rm(base, { recursive: true, force: true, maxRetries: 5 }));
   const parts = ["package.json", "packages/registry", "packages/noopolis/exports",
-    ...["package.json", "index.html", "vite.config.js", "src", "scripts", "styles"].map((name) => "packages/builder/" + name)];
+    ...["package.json", "index.html", "vite.config.ts", "src", "scripts", "styles"].map((name) => "packages/builder/" + name)];
   for (const name of parts)
     await cp(path.join(repo, name), path.join(base, name), { recursive: true, verbatimSymlinks: true });
   await symlink(path.join(repo, "node_modules"), path.join(base, "node_modules"), "dir");
@@ -25,21 +28,21 @@ async function checkout(t) {
 }
 
 test("Vite runs the React source before a build, keeps browser history and refreshes edited components", { skip: !driver }, async (t) => {
-  let dev, browser;
-  t.onTestFinished(async () => { await browser?.close(); await dev?.close(); });
+  // Close the browser before the server, whichever of them started.
+  const open: { dev?: ViteDevServer; browser?: Browser } = {};
+  t.onTestFinished(async () => { await open.browser?.close(); await open.dev?.close(); });
   const copy = await checkout(t);
   const folder = path.join(copy, ".local", "draft");
   await mkdir(folder, { recursive: true });
-  dev = await createServer({
+  const dev = open.dev = await createServer({
     root: copy, cacheDir: path.join(copy, ".vite"), logLevel: "error", plugins: [developmentFolder(folder)],
     server: { port: 0, strictPort: false, fs: { allow: [copy, path.join(repo, "node_modules")] } },
   });
   await dev.listen();
-  const { chromium } = await import(driver);
-  browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const browser = open.browser = await launch();
   const page = await browser.newPage({ reducedMotion: "reduce" });
   page.setDefaultTimeout(8000);
-  const origin = "http://127.0.0.1:" + dev.httpServer.address().port;
+  const origin = "http://127.0.0.1:" + (dev.httpServer?.address() as AddressInfo).port;
   const rejected = await fetch(origin + "/api/workspace", { method: "POST", body: "{}" });
   assert.equal(rejected.status, 403);
   await page.goto(origin);
@@ -48,9 +51,9 @@ test("Vite runs the React source before a build, keeps browser history and refre
   await page.getByRole("button", { name: "Create organization" }).click();
   await page.getByRole("button", { name: "Save to folder" }).click();
   await page.waitForFunction(() => !document.querySelector(".save-button.pending"));
-  assert.equal((await loadWorkspace(folder)).view.society.name, "Night shift");
+  assert.equal((await loadWorkspace(folder)).view.society?.name, "Night shift");
   assert.equal(new URL(page.url()).pathname, "/canvas");
-  const documentId = await page.evaluate(() => window.nameOfThisDocument = crypto.randomUUID());
+  const documentId = await page.evaluate(() => (window as Named).nameOfThisDocument = crypto.randomUUID());
   await page.getByRole("link", { name: "Agents", exact: true }).click();
   await page.getByRole("heading", { name: "Agents", exact: true }).waitFor();
   assert.equal(new URL(page.url()).pathname, "/agents");
@@ -65,7 +68,7 @@ test("Vite runs the React source before a build, keeps browser history and refre
   await page.getByRole("heading", { name: "Agent roster" }).waitFor();
   await page.goForward();
   await page.getByRole("heading", { name: "Library", exact: true }).waitFor();
-  assert.equal(await page.evaluate(() => window.nameOfThisDocument), documentId);
+  assert.equal(await page.evaluate(() => (window as Named).nameOfThisDocument), documentId);
   await page.reload();
   await page.getByRole("heading", { name: "Library", exact: true }).waitFor();
   assert.equal(await page.locator(".project-nameplate").innerText(), "Night shift");

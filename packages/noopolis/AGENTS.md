@@ -1,8 +1,20 @@
 # noopolis CLI
 
-`bin/` parses arguments. `server/` holds the folder launcher and `create.js`.
-`exports/` holds the harness files that exported projects carry; the builder
-build embeds them as text. The launcher serves `@noopolis/builder/dist`.
-`e2e/` holds the browser tests of folders opened through the launcher.
-`scripts/folder-package.test.js` checks that the tarballs hold every module
-the installed CLI imports. The CLI depends on the builder, never the reverse.
+TypeScript, built with tsup into `dist/noopolis.js`, the published `noopolis` bin.
+The tarball holds `dist/` and `exports/`, never the sources. The CLI depends on
+the builder, never the reverse.
+
+| Folder | Holds |
+|---|---|
+| `bin/` | `noopolis.ts` parses `[folder] [--port N]` and `create <kind> <name> [dir]`; it never opens a browser. `start.ts` is the repo dev entry (`pnpm start [folder]`): Vite on the builder source in a checkout, the packaged launcher otherwise. Keep parsing here, folder logic in `server/`. |
+| `server/` | The loopback folder launcher (`server.ts`, serves `@noopolis/builder/dist`), the folder API also mounted on the Vite dev server (`developmentFolder`), revisioned saves (`workspace.ts`) and `create.ts`, which writes a registry package into an empty folder with a fresh identity. Path handling and Spawnfile input live in `@noopolis/builder/folder`. The browser never gets general filesystem access. |
+| `exports/` | Harness files copied as text into exported projects: the scripted voice adapter, the rehearsal command and the newsroom checks. Plain `.mjs` checked with `// @ts-check` and JSDoc, because they run with plain `node` and no build. Keep them dependency-free. |
+| `e2e/` | Headless Chrome tests of folders opened through `startNoopolis`, sharing `browser.ts`. Import builder code through `@noopolis/builder/<feature>` and drivers through `@noopolis/builder/drivers/<name>`. |
+| `scripts/` | `folder-package.test.ts` checks the tarballs hold the built CLI and every builder module it imports; `dev-folder-browser.test.ts` drives the dev server. |
+
+```sh
+pnpm --filter noopolis build   # dist/noopolis.js
+pnpm --filter noopolis test    # set NOOPOLIS_PLAYWRIGHT=playwright-core for the browser tests
+```
+
+The browser and tarball tests need the builder built first (`pnpm build`).

@@ -8,6 +8,9 @@
       "path": "packages/builder/scripts"
     },
     {
+      "path": "packages/noopolis"
+    },
+    {
       "path": "scripts"
     },
     {
