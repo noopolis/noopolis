@@ -8,7 +8,7 @@ const SIMULATION = ["live", "export", "world", "summit", "catalog"];
 // workbench/shared/ is a layer of its own below the workbench features.
 const layerPath = (folder) => (folder === "workbench" ? `${SRC}workbench/(?!shared/)` : `${SRC}${folder}/`);
 // A folder's public entry: its index barrel, or for simulation/ and workbench/ each feature's own barrel.
-const BARRELS = [`${SRC}[^/]+/index\\.(js|ts)$`, `${SRC}ui/components\\.ts$`, `${SRC}(simulation|workbench)/[^/]+/index\\.ts$`];
+const BARRELS = [`${SRC}[^/]+/index\\.ts$`, `${SRC}ui/components\\.ts$`, `${SRC}(simulation|workbench)/[^/]+/index\\.ts$`];
 
 const TEST = "\\.test\\.[jt]s$";
 // Files that run on their own rather than being imported.
@@ -99,6 +99,13 @@ const simulationRules = SIMULATION.slice(0, -1).map((feature, index) => ({
 }));
 
 const nestedRules = [
+  {
+    name: "no-jsx-behind-node",
+    comment: "Plain Node loads simulation/ and worlds/ behind the CLI server and cannot compile JSX.",
+    severity: "error",
+    from: { path: `${SRC}(simulation|worlds)/`, pathNot: TEST },
+    to: { path: ["\\.tsx$", `${SRC}ui/components\\.ts$`] },
+  },
   {
     name: "nested-barrels",
     comment: "Inside simulation/ and workbench/, a feature reaches another feature only through its index.ts.",
