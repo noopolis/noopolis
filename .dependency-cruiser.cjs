@@ -15,7 +15,7 @@ const ENTRY_POINTS = [
   "^packages/noopolis/bin/",
   "^packages/noopolis/e2e/[^/]+\\.ts$", // helpers shared by the launcher browser tests
   "^packages/builder/scripts/[^/]+\\.(mjs|ts)$", // command-line tools, test drivers and harness files copied into exports
-  "^scripts/build-registry\\.ts$",
+  "^scripts/(build-registry|verify)\\.ts$",
   "(^|/)[^/]+\\.config\\.(js|mjs|cjs|ts)$",
   "^website/src/content\\.config\\.ts$",
   TEST,
