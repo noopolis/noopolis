@@ -29,9 +29,9 @@ The second command prints a `127.0.0.1` address. Open it in your browser.
 ```sh
 git clone <this repository> noopolis
 cd noopolis
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
-`npm run dev` starts the Vite development server for the builder.
-`npm run build` builds the builder and this website.
+`pnpm dev` starts the Vite development server for the builder.
+`pnpm build` builds the builder and this website.

@@ -26,9 +26,9 @@ Organizations are authored as folders. Add
 team Spawnfile, then run:
 
 ```sh
-npm run registry
-npm test
+pnpm registry
+pnpm test
 ```
 
-`npm run registry` regenerates every package from the builder Library. The
+`pnpm registry` regenerates every package from the builder Library. The
 test suite fails when the checked-in registry differs from it.

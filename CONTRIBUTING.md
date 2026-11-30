@@ -2,33 +2,39 @@
 
 ## Setup
 
-Use Node.js 22 or later. Install once at the root; npm links the workspaces.
+Use Node.js 22.18 or later and the pnpm version in `packageManager`
+(`corepack enable` installs it). Install once at the root; pnpm links the
+workspaces.
 
 ```sh
-npm ci
-npm run build
-npm test
+pnpm install
+pnpm verify        # what CI runs: build, dependency rules, ESLint, types, tests
+pnpm verify:fast   # only the files changed on your branch
 ```
 
-Browser tests drive headless Chrome through `playwright-core`. Build first,
-then run:
+Browser tests and golden render snapshots drive headless Chrome through
+`playwright-core`:
 
 ```sh
-NOOPOLIS_PLAYWRIGHT=playwright-core npm test
+pnpm test:browser
 ```
+
+After an intended visual change, refresh the snapshots with
+`NOOPOLIS_UPDATE_SNAPSHOTS=1 pnpm test:browser`, look at the images and commit
+them.
 
 ## Where changes go
 
 - Editor behaviour and styles: `packages/builder/`.
 - Folder launcher, `noopolis create` and exported harness files: `packages/noopolis/`.
 - Presets: edit the builder preset modules, or an organization in
-  `packages/registry/org-*/source/`, then run `npm run registry`. The registry
+  `packages/registry/org-*/source/`, then run `pnpm registry`. The registry
   test fails when the generated packages are out of date.
 - Website, docs and blog: `website/`.
 
-Every implementation folder has an `AGENTS.md` and a `CLAUDE.md` symlink to it.
-Keep source files under 400 lines, use named exports and put tests beside the
-files they cover.
+The repository root and each package have an `AGENTS.md` and a `CLAUDE.md`
+symlink to it. New code is TypeScript with no `any`. Keep source files under
+400 lines, use named exports and put tests beside the files they cover.
 
 ## Commits
 
