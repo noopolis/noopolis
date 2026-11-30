@@ -132,6 +132,10 @@ test(
     const pane = page.locator(".building-pane"),
       stairs = page.getByRole("button", { name: "Take stairs down" });
     const canvas = await page.locator("#orbit").elementHandle();
+    // With motion on, the world plays its live session, and every tick blends through frames that each draw the
+    // whole building again in software GL. The cut needs no live frames, so hold the session still first.
+    await page.getByRole("button", { name: "Pause live simulation" }).click();
+    await page.locator('.live-dock[aria-busy="false"]').waitFor();
     // Reverse the cut part way down the stairs at a fixed moment, however slowly frames arrive.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await pane.locator('.floor-landing [data-step="-1"]').evaluate((el: HTMLElement) => el.click());
@@ -144,8 +148,8 @@ test(
     const seen = await midway();
     assert.ok(seen.at > 3 && seen.at < 4 && seen.weights.length === 2, JSON.stringify(seen));
     await pane.locator('.floor-stepper [data-step="1"]').evaluate((el: HTMLElement) => el.click());
-    // The rest of the cut plays in real time: every fake frame is a full software GL draw, and the live
-    // playback blends its own ticks through any window the clock runs.
+    // The rest of the cut plays in real time: every frame the clock runs is a full software GL draw, while
+    // real time skips the frames a slow runner cannot draw.
     await page.clock.resume();
     await page.waitForFunction(() =>
       Number.isInteger(Number(document.querySelector<HTMLElement>(".building-pane")?.dataset["floorPosition"])));
