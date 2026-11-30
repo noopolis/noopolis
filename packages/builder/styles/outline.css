@@ -77,7 +77,10 @@
 }
 .outline-name > .icon { width: 15px; height: 15px; color: var(--muted); }
 .outline-name > span { min-width: 0; display: grid; }
-.outline-name strong, .outline-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Long names wrap to two lines instead of being cut; the row title holds the rest. */
+.outline-name strong, .outline-name small {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+}
 .outline-name strong { font-size: var(--text-md); font-weight: var(--weight-medium); line-height: var(--leading-tight); }
 .outline-name small { color: var(--ink-dim); font-size: var(--text-xs); line-height: var(--leading-normal); }
 .outline-tool { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 6px; color: var(--faint); opacity: 0; }
