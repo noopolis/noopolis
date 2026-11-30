@@ -5,11 +5,12 @@ import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { sessionInput } from "../../../../simulation/live/index.ts";
-import { emptyWorkspace, STORAGE } from "@noopolis/model";
+import { emptyWorkspace } from "@noopolis/model";
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import { metropolisScene } from "./street-models.ts";
 import type { CameraPose } from "../../../shared/layout/scene-camera.ts";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("World identifies the same car in its parking space, on the road and at work", { skip: !driver, timeout: 30000 }, async t => {
@@ -31,10 +32,7 @@ test("World identifies the same car in its parking space, on the road and at wor
   page.on("pageerror", (e: Error) => errors.push(e.message));
   if (url.protocol === "file:") await page.context().setOffline(true);
   else await page.route("**/*", (req: { request(): { url(): string }; continue(): unknown; abort(): unknown }) => new URL(req.request().url()).origin === url.origin ? req.continue() : req.abort());
-  await page.addInitScript(({ key, workspace }: { key: string; workspace: unknown }) => localStorage.setItem(key, JSON.stringify(workspace)), {
-    key: STORAGE, workspace: { ...emptyWorkspace(), active: project.id, societies: [project] },
-  });
-  await page.goto(url.href);
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const pane = page.locator("[data-pane=world] .orbit-pane");
   await page.waitForSelector(".orbit-pane[data-live-cars-parked='1']");

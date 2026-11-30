@@ -1,4 +1,5 @@
 import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
+import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 import assert from "node:assert/strict";
 import type { Browser } from "playwright-core";
 import { test } from "vitest";
@@ -27,11 +28,8 @@ test("the same Roman canvas takes the camera through two cities, a household's s
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     const url = new URL("../../../../../dist/offline.html?page=canvas&project=roman-empire#roman-empire", import.meta.url);
-    await page.addInitScript(({ key, workspace }) => {
-      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(workspace));
-    }, { key: STORAGE, workspace: { ...emptyWorkspace(), active: project.id, societies: [project] } });
     await page.context().setOffline(true);
-    await page.goto(url.href);
+    await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
 
     const roman = page.locator('.orbit-pane[data-skin="roman-empire"]');
     const button = (name: string) => page.getByRole("button", { name, exact: true });

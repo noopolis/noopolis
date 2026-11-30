@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 import type { Browser } from "playwright-core";
-import { STORAGE, emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
+import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
+import { openWithWorkspace } from "./workspace-driver.ts";
 
 export const skins = ["city", "metropolis", "roman-empire", "building", "summit", "mind", "hierarchy"] as const;
 export type SkinSlug = (typeof skins)[number];
@@ -42,13 +43,11 @@ export async function renderSkin(browser: Browser, skin: SkinSlug): Promise<Buff
     page.on("pageerror", (error) => errors.push(error.message));
     page.setDefaultTimeout(20_000);
     await page.clock.setFixedTime(wallClock);
-    await page.addInitScript(({ key, workspace }) => localStorage.setItem(key, JSON.stringify(workspace)),
-      { key: STORAGE, workspace: { ...emptyWorkspace(), active: society.id, societies: [society] } });
     const url = new URL(offlineApp);
     url.searchParams.set("page", "canvas");
     url.searchParams.set("project", society.id);
     url.hash = "world";
-    await page.goto(url.href);
+    await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: society.id, societies: [society] });
     // The live layer stamps the first observed frame on the pane once the world has drawn it.
     const pane = page.locator(`.orbit-pane[data-skin="${skin}"][data-live-tick="0"]`);
     await pane.waitFor();

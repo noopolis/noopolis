@@ -8,8 +8,9 @@ import { liveChecks, projectFiles } from "../../../../simulation/export/index.ts
 import { sessionInput, frameTransition } from "../../../../simulation/live/index.ts";
 import type { FrameVehicle, LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
 import { footprintsClear } from "../../../../../scripts/verify-clearance.mjs";
-import { emptyWorkspace, STORAGE, type Workspace } from "@noopolis/model";
+import { emptyWorkspace } from "@noopolis/model";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 type Pose = Parameters<typeof footprintsClear>[0];
 type Size = Parameters<typeof footprintsClear>[1];
@@ -83,13 +84,10 @@ test("the offline city shows a real queue, then ten parked cars at their morning
   await page.context().setOffline(true);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.addInitScript(({ key, data }: { key: string; data: Workspace }) => localStorage.setItem(key, JSON.stringify(data)), {
-    key: STORAGE, data: { ...emptyWorkspace(), active: project.id, societies: [project] },
-  });
   const url = new URL("../../../../../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas");
   url.searchParams.set("project", project.id);
-  await page.goto(url.href);
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const pane = page.locator(".orbit-pane");
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveCarsParked"]) === 10);
   await page.getByRole("button", { name: "Show session activity" }).click();

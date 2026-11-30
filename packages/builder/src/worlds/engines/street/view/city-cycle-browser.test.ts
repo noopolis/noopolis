@@ -8,8 +8,9 @@ import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync } from "fflate";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
-import { emptyWorkspace, STORAGE } from "@noopolis/model";
+import { emptyWorkspace } from "@noopolis/model";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const launch = async (): Promise<Browser> => {
@@ -32,13 +33,10 @@ test("the offline editor keeps an older city's empty bus on the street across du
   const context = await browser.newContext({ offline: true, reducedMotion: "reduce", viewport: { width: 1120, height: 740 } });
   const page = await context.newPage(), errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.addInitScript(({ key, workspace }) => localStorage.setItem(key, JSON.stringify(workspace)), {
-    key: STORAGE, workspace: { ...emptyWorkspace(), active: project.id, societies: [project] },
-  });
   const url = new URL("../../../../../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas");
   url.searchParams.set("project", project.id);
-  await page.goto(url.href);
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const pane = page.locator(".orbit-pane"), sky = page.locator(".live-sky");
   await page.waitForSelector('.orbit-pane[data-day-phase="dusk"][data-live-buses="1"]');
   const initial = await sky.textContent();

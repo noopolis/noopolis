@@ -6,12 +6,13 @@ import { canAddCanalRoutines } from "./canal-routines.ts";
 import { canalWard } from "./canal-ward.ts";
 import { sessionInput } from "../live/index.ts";
 import { dropNode, emptyWorkspace, STORAGE, validateSociety, simulationSource } from "@noopolis/model";
-import type { Society, Workspace } from "@noopolis/model";
+import type { Society} from "@noopolis/model";
 import { adoptSavedCanalRoutines, streetTrafficSetting } from "./saved-street-settings.ts";
 import { projectFiles } from "../export/index.ts";
 import { projectFromTemplate } from "./projects.ts";
 import { at, must, textFile, tripOf, tripsOf } from "./catalog-test-support.ts";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
 const legacyCity = (): Society => {
   const project: Society = { ...canalWard(2), id: "my-saved-city", sceneRenderer: "metropolis" };
@@ -107,13 +108,10 @@ test("the Session upgrades a saved city in place and independently switches stre
   const errors: string[] = [];
   page.on("pageerror", err => errors.push(err.message));
   await page.context().setOffline(true);
-  await page.addInitScript(({ key, workspace }: { key: string; workspace: Workspace }) => {
-    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(workspace));
-  }, { key: STORAGE, workspace: { ...emptyWorkspace(), active: project.id, societies: [project] } });
   const url = new URL(process.env.NOOPOLIS_TEST_PAGE || "../../../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas");
   url.searchParams.set("project", project.id);
-  await page.goto(url.href);
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const session = page.getByRole("button", { name: "Edit live session" });
   const apply = page.getByRole("button", { name: "Apply and restart" });
   const trigger = page.getByRole("button", { name: "Find a place", exact: true });

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { canalMetropolis } from "./canal-ward.ts";
-import { emptyWorkspace, STORAGE, type Workspace } from "@noopolis/model";
+import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
 test("the offline library and canvas palette install and remove public transport on the saved city", {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 30000,
@@ -15,13 +16,10 @@ test("the offline library and canvas palette install and remove public transport
   page.setDefaultTimeout(5000);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.addInitScript(({ key, workspace }: { key: string; workspace: Workspace }) => {
-    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(workspace));
-  }, { key: STORAGE, workspace: { ...emptyWorkspace(), active: project.id, societies: [project] } });
   const url = new URL(process.env.NOOPOLIS_TEST_PAGE || "../../../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "library");
   url.searchParams.set("project", project.id);
-  await page.goto(url.href);
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   await page.getByRole("button", { name: /Simulation packages/ }).click();
   const buses = page.getByRole("article", { name: "City buses", exact: true });
   await buses.getByRole("button", { name: "View details" }).click();

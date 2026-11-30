@@ -3,15 +3,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { summitWorld } from "../../../../simulation/summit/index.ts";
 import { presets, projectFromTemplate, registryWorld } from "../../../../simulation/catalog/index.ts";
-import { emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
+import { emptyWorkspace, type Society } from "@noopolis/model";
 import type { Browser } from "playwright-core";
 import { buildingLayout } from "../../../shared/layout/building-layout.ts";
-import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
-
-const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-const launch = async (): Promise<Browser> => {
-  return launchChrome();
-};
+import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 interface Open { software?: boolean; width?: number; place?: string; clock?: boolean }
 async function openProject(browser: Browser, s: Society, { software = false, width = 1440, place, clock = false }: Open = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
@@ -20,9 +16,7 @@ async function openProject(browser: Browser, s: Society, { software = false, wid
   const failures: string[] = [];
   page.on("pageerror", (e) => failures.push(e.message));
   await page.addInitScript(
-    ({ s, key, w, software }) => {
-      if (!localStorage.getItem(key))
-        localStorage.setItem(key, JSON.stringify({ ...w, active: s.id, societies: [s] }));
+    ({ software }) => {
       // No WebGL at all: three.js asks for webgl2, the shared street painter for webgl.
       if (software) {
         const get: (this: HTMLCanvasElement, type: string, options?: unknown) => RenderingContext | null =
@@ -34,7 +28,7 @@ async function openProject(browser: Browser, s: Society, { software = false, wid
         });
       }
     },
-    { s, key: STORAGE, w: emptyWorkspace(), software },
+    { software },
   );
   const url = new URL("../../../../../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas");
@@ -43,7 +37,7 @@ async function openProject(browser: Browser, s: Society, { software = false, wid
     url.searchParams.set("place", place);
     url.hash = "city";
   }
-  await page.goto(url.href);
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: s.id, societies: [s] });
   await page.locator(place ? ".city-pane" : ".building-pane").waitFor();
   return { page, failures };
 }

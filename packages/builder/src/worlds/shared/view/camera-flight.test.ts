@@ -4,8 +4,9 @@ import { test } from "vitest";
 import { framingPose } from "./camera-flight.ts";
 import { canalWard } from "../../../simulation/catalog/index.ts";
 import { sceneCamera as cityCamera, moveCamera } from "../layout/scene-camera.ts";
-import { emptyWorkspace, STORAGE, type Workspace } from "@noopolis/model";
+import { emptyWorkspace } from "@noopolis/model";
 import { launchChrome } from "../../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../../scripts/workspace-driver.ts";
 
 declare global { interface Window { originalCityCanvas?: Element } }
 
@@ -45,15 +46,12 @@ test("district and house clicks ease on the same split-view canvas and hand back
     const page = await browser.newPage({ viewport: { width: 1500, height: 940 } });
     const s = canalWard(12), errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
-    await page.addInitScript(({ key, workspace }: { key: string; workspace: Workspace }) => {
-      localStorage.setItem(key, JSON.stringify(workspace));
-      sessionStorage.setItem("noopolis.view.v2." + workspace.active, JSON.stringify({ cityVersion: 2, cityTourSeen: true }));
-    }, { key: STORAGE, workspace: { ...emptyWorkspace(), active: s.id, societies: [s] } });
     const url = new URL("../../../../dist/offline.html", import.meta.url);
     url.search = new URLSearchParams({ page: "canvas", project: s.id }).toString();
     url.hash = "split";
     await page.context().setOffline(true);
-    await page.goto(url.href);
+    await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: s.id, societies: [s] },
+      { ["noopolis.view.v2." + s.id]: JSON.stringify({ cityVersion: 2, cityTourSeen: true }) });
     const world = page.locator('[data-pane="world"]');
     const zoom = async () => parseInt(await world.locator("[data-zoom]").innerText());
     const clock = new Date("2026-03-01T12:00:00Z");

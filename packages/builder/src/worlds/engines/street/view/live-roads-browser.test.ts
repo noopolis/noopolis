@@ -10,11 +10,12 @@ import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
-import { emptyWorkspace, STORAGE, type Society, type Workspace } from "@noopolis/model";
+import { emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
 import type { RoadSection } from "../layout/street-path-types.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { streetContext } from "../layout/street-paths-context.ts";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 // One line of a recorded session, as far as this test reads it.
 interface Row {
@@ -41,14 +42,11 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   const page = await browser.newPage({ offline: true, reducedMotion: "reduce", viewport: { width: 1240, height: 800 } });
   const errors: string[] = [];
   page.on("pageerror", err => errors.push(err.message));
-  await page.addInitScript(({ key, workspace }: { key: string; workspace: Workspace }) => {
-    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(workspace));
-  }, { key: STORAGE, workspace: { ...emptyWorkspace(), active: project.id, societies: [project] } });
   const url = new URL("../../../../../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas");
   url.searchParams.set("project", project.id);
   url.hash = "world";
-  await page.goto(url.href);
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const pane = page.locator(".orbit-pane");
   async function planView() {

@@ -1,13 +1,12 @@
 import { openIntervene } from "../../../../../scripts/world-toolbox-driver.ts";
 import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
-import type { Browser } from "playwright-core";
 import { test, type TestContext } from "vitest";
 import { registryWorld } from "../../../../simulation/catalog/index.ts";
-import { emptyWorkspace, STORAGE } from "@noopolis/model";
-import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { emptyWorkspace } from "@noopolis/model";
+import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
-const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const options = { skip: !driver, timeout: 60000 };
 
 // One recorded change of the tour's phase, read back from the page.
@@ -16,10 +15,6 @@ declare global {
   var tourPhases: TourPhase[];
 }
 interface TownOptions { phone?: boolean; place?: string; rotation?: { yaw: number; tilt: number } }
-
-const launch = async (): Promise<Browser> => {
-  return launchChrome();
-};
 
 async function openTown(t: TestContext, { phone = false, place, rotation }: TownOptions = {}) {
   const browser = await launch();
@@ -42,11 +37,7 @@ async function openTown(t: TestContext, { phone = false, place, rotation }: Town
 
   const s = registryWorld("society/european-summit-district");
   await page.addInitScript(
-    ({ key, workspace, phone, rotation }) => {
-      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(workspace));
-      const viewKey = "noopolis.view.v2." + workspace.active;
-      if (rotation && !sessionStorage.getItem(viewKey))
-        sessionStorage.setItem(viewKey, JSON.stringify({ view: "3d", cityVersion: 2, ...rotation }));
+    ({ phone }) => {
       if (phone) {
         const context: (this: HTMLCanvasElement, type: string, options?: unknown) => RenderingContext | null =
           HTMLCanvasElement.prototype.getContext;
@@ -74,7 +65,7 @@ async function openTown(t: TestContext, { phone = false, place, rotation }: Town
         });
       }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-tour"] });
     },
-    { key: STORAGE, workspace: { ...emptyWorkspace(), active: s.id, societies: [s] }, phone, rotation },
+    { phone },
   );
 
   const url = new URL("../../../../../dist/offline.html", import.meta.url);
@@ -83,7 +74,8 @@ async function openTown(t: TestContext, { phone = false, place, rotation }: Town
   if (place) url.searchParams.set("place", place);
   url.hash = "city";
   await page.context().setOffline(true);
-  await page.goto(url.href);
+  const view = rotation ? { ["noopolis.view.v2." + s.id]: JSON.stringify({ view: "3d", cityVersion: 2, ...rotation }) } : {};
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: s.id, societies: [s] }, view);
   return { page, s, url: url.href };
 }
 
