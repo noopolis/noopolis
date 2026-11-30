@@ -193,7 +193,7 @@ through CORS. The browser saves the index locally and downloads a linked
 definition when you use it. **Refresh** reads a new index. Existing project
 copies keep their own edits.
 
-The official organization sources live in `packages/registry/org-*/source/`.
+The official organization sources live in `packages/registry/organizations/*/source/`.
 Each folder holds an exported organization design or a team Spawnfile with
 its Markdown and members. Vite includes these in the offline app and builds
 an example index with relative URLs. [Open the local example index](http://127.0.0.1:55520/library.json).

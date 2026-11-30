@@ -1,34 +1,38 @@
 ---
 title: Registry
-description: Presets published as npm packages.
+description: Societies, organizations, teams and skins as data in one package.
 ---
 
-Every Library preset is an npm package under the `@noopolis` scope. Each
-package holds one `noopolis.json`: the project the Library creates from it.
+The Library's presets live in one npm package, `@noopolis/registry`, as data.
+Each entry is a folder with an `entry.json` manifest; `registry.json` indexes
+them all.
 
-| Kind | Package prefix | Example |
-|---|---|---|
-| Society | `@noopolis/society-` | `@noopolis/society-canal-ward` |
-| Organization | `@noopolis/org-` | `@noopolis/org-local-newsroom` |
-| Team | `@noopolis/team-` | `@noopolis/team-news-desk` |
-| Skin | `@noopolis/skin-` | `@noopolis/skin-roman-empire` |
+| Kind | Folder | What it is | Example |
+|---|---|---|---|
+| Society | `societies/` | A world with several organizations living in it | `society/canal-ward` |
+| Organization | `organizations/` | One chain of command, with a Spawnfile `source/` or a default world | `organization/local-newsroom` |
+| Team | `teams/` | One group with no world | `team/news-desk` |
+| Skin | `skins/` | A costume over the shared world: look, vocabulary, transport dressing and behavior | `skin/roman-empire` |
 
-`@noopolis/registry` publishes `registry.json`, the index the CLI reads to
-map a kind and name to a package.
+Entries reference each other as `kind/slug`, optionally pinned to a version
+(`organization/local-newsroom@0.1.0`). A society names its skin and includes
+organizations and teams by reference instead of copying them. Procedural
+worlds such as Canal Ward store only their generator name and inputs.
 
-A skin package holds the skin's built-in example project with that skin
-chosen, the same example the Library shows for it.
+A skin entry names the engine and art set that draw it, words it uses instead
+of the world model's (a bus can be a chariot), how each transport kind is
+dressed, and the entry the Library shows as its example.
 
 ## Contributing an organization
 
-Organizations are authored as folders. Add
-`packages/registry/org-<name>/source/` with an exported `noopolis.json` or a
-team Spawnfile, then run:
+Add `packages/registry/organizations/<name>/source/` with an exported
+`noopolis.json` or a team Spawnfile, and an `entry.json` beside it (copy one
+from another organization), then run:
 
 ```sh
 pnpm registry
 pnpm test
 ```
 
-`pnpm registry` regenerates every package from the builder Library. The
-test suite fails when the checked-in registry differs from it.
+`pnpm registry` rewrites `registry.json`. The test suite fails when the index
+is stale or an entry does not load.
