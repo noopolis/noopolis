@@ -2,32 +2,29 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { destinations, projectRoot, skinExample, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Action, Icon } from "../../ui/components.ts";
-import { AppLink, SkinPreview, SkinPreviewLink, SocietyPreview, pageUrl, type ViewState } from "../shared/index.ts";
+import { Action, DockCard, Icon, SkyArt } from "../../ui/components.ts";
+import { AppLink, ModelPortrait, SkinPreview, SkinPreviewLink, WorldCover, pageUrl, type ViewState } from "../shared/index.ts";
 import { paletteSections, paletteTabs, type PaletteEntry, type PaletteSection } from "./palette-sections.ts";
 
+function EntryPicture({ item }: { item: PaletteEntry }): React.JSX.Element {
+  const { art } = item;
+  const icon = <Icon name={item.symbol} />;
+  if (art.kind === "skin") return <SkinPreview id={item.id} findExample={skinExample} decorative />;
+  if (art.kind === "world") return <WorldCover project={art.society} kind={art.skin} label="" />;
+  if (art.kind === "sky") return <SkyArt kind={art.sky} />;
+  if (art.kind === "model") return <ModelPortrait art={art.model} fallback={icon} />;
+  return icon;
+}
+
 function PaletteButton({ item }: { item: PaletteEntry }): React.JSX.Element {
-  const drag = item.drag
-    ? { draggable: true, ["data-" + item.drag]: item.drag === "new" ? item.action : item.id }
-    : {};
-  const isSkin = item.action === "apply-skin";
-  const button = (
-    <button type="button" className="palette-entry" data-action={item.action} data-id={item.id} data-match={item.match} {...drag}>
-      {isSkin ? <SkinPreview id={item.id} findExample={skinExample} decorative /> : item.society ? (
-        <span className="diagram-slot"><SocietyPreview society={item.society} /></span>
-      ) : (
-        <i>
-          <Icon name={item.symbol} />
-        </i>
-      )}
-      <span>
-        <strong>{item.name}</strong>
-        <small>{item.detail}</small>
-      </span>
-      <Icon name={item.action === "remove-world-package" ? "minus" : "plus"} />
-    </button>
-  );
-  return isSkin ? <div className="palette-skin-entry">{button}<SkinPreviewLink id={item.id} name={item.name} /></div> : button;
+  const drag = item.drag ? { draggable: true } : {};
+  const data = { "data-action": item.action, "data-id": item.id, "data-match": item.match,
+    ...item.drag ? { ["data-" + item.drag]: item.drag === "new" ? item.action : item.id } : {} };
+  const wide = item.art.kind === "skin" || item.art.kind === "world";
+  const button = <DockCard className={"palette-entry" + (item.art.kind === "icon" ? " icon-art" : "")} {...drag} data={data}
+    art={<EntryPicture item={item} />} wide={wide} title={item.name} detail={item.detail}
+    mark={item.action === "remove-world-package" ? "minus" : "plus"} />;
+  return item.art.kind === "skin" ? <div className="palette-skin-entry">{button}<SkinPreviewLink id={item.id} name={item.name} /></div> : button;
 }
 
 interface Tab { id: string; name: string; icon: (typeof paletteTabs)[number]["icon"]; sections: string[]; found: PaletteSection[] }
@@ -129,7 +126,7 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
         )}
         {matches.map(([name, items]) => (
           <section key={name} data-section={name}>
-            <h3>{name}</h3>
+            <h3 className="t-caption">{name}</h3>
             {items.map((item) => (
               <PaletteButton key={item.action + "/" + item.id} item={item} />
             ))}

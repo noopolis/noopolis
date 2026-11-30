@@ -12,6 +12,7 @@ export * from "./agent-settings.ts";
 export { AppLink, type AppLinkProps } from "./AppLink.tsx";
 export { initialView } from "./initial-view.ts";
 export { SkinPreview, SkinPreviewLink, WorldCover, type FindSkinExample, type SkinPreviewExample } from "./WorldCover.tsx";
+export { ModelPortrait } from "./ModelPortrait.tsx";
 export { personForm, type PersonFormOptions, type ProfileExtras } from "./PersonForm.tsx";
 export type * from "./view-state.ts";
 export type * from "./world-slot.ts";

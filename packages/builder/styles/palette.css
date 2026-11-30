@@ -1,278 +1,97 @@
-.component-palette {
-  min-height: 0;
-  background: var(--panel);
-}
-.palette-filters,
-.palette-footer {
-  display: grid;
-  gap: 8px;
-  padding: 13px 14px;
-  flex: none;
-}
-.palette-filters {
-  border-bottom: 1px solid var(--line);
-}
-.palette-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 9px;
-  border: 1px solid #53535e;
-  border-radius: 7px;
-  background: #19191e;
-  color: var(--muted);
-}
-.palette-search:focus-within {
-  border-color: var(--lime);
-}
-.palette-search > .icon {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-.palette-search input {
-  background: none;
-  border: 0;
-  outline: 0;
-  min-width: 0;
-  width: 100%;
-  padding: 8px 0;
-  color: var(--ink);
-}
-.palette-search input:focus-visible {
-  outline: 0;
-}
-.palette-filters select,
-.palette-footer select {
-  width: 100%;
-  min-width: 0;
-  background: #19191e;
-  border: 1px solid #44444f;
-  color: var(--ink);
-  border-radius: 6px;
-  font-size: var(--text-label);
-  padding: 5px 7px;
-}
-.palette-results {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  scrollbar-width: thin;
-  overscroll-behavior: contain;
-  padding: 0 8px 12px;
-}
-.palette-results h3 {
-  margin: 14px 7px 4px;
-  color: var(--muted);
-  font-size: var(--text-label);
-  font-weight: 620;
-}
-.palette-entry {
-  width: 100%;
-  padding: 7px;
-  border-radius: 6px;
-  gap: 9px;
-  justify-content: flex-start;
-  text-align: left;
-}
-.palette-entry[draggable="true"] {
-  cursor: grab;
-}
-.palette-entry:hover,
-.palette-entry:focus-visible {
-  background: #303037;
-}
-.palette-entry i {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid #454450;
-  border-radius: 7px;
-  color: #ccbadf;
-  background: #303039;
-  flex: none;
-}
-.palette-entry i .icon {
-  width: 17px;
-  height: 17px;
-}
-.palette-entry span {
-  min-width: 0;
-}
-.palette-entry .world-cover {
-  width: 5.5rem; min-height: 0; border: 1px solid #464e49; border-radius: 6px; flex: none;
-}
-.palette-skin-entry { position: relative; }
-.palette-skin-entry .palette-entry { padding-bottom: 1.6rem; }
-.palette-skin-entry > .skin-preview-link { position: absolute; left: 7px; bottom: .2rem; text-align: center; width: 5.5rem; }
-.palette-entry strong,
-.palette-entry small {
-  display: block;
-  overflow-wrap: anywhere;
-}
-.palette-entry strong {
-  font-size: var(--text-label);
-  font-weight: 590;
-}
-.palette-entry small {
-  color: var(--muted);
-  font-size: var(--text-label);
-}
-.palette-entry > .icon {
-  width: 12px;
-  height: 12px;
-  margin-left: auto;
-  color: var(--faint);
-  flex: none;
-}
-.palette-results [hidden] {
-  display: none;
-}
-.no-matches {
-  padding: 18px 8px;
-  color: var(--muted);
-  font-size: var(--text-label);
-}
-.palette-footer {
-  border-top: 1px solid var(--line);
-}
-.palette-footer label,
-.palette-footer a {
-  font-size: var(--text-label);
-  color: var(--muted);
-}
-.palette-footer label {
-  display: grid;
-  gap: 7px;
-}
-.palette-footer a {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  justify-self: start;
-  text-decoration: none;
-}
-.palette-footer a:hover {
-  color: var(--lime);
-}
-.palette-footer a .icon {
-  width: 12px;
-  height: 12px;
-}
-.palette-body {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-}
-.palette-tabs {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 6px;
-  border-right: 1px solid var(--line);
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-.palette-tabs [role="tab"] {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  padding: 9px 2px 8px;
-  border-radius: 7px;
-  color: var(--muted);
-  font-size: var(--text-label);
-  line-height: 1.1;
-}
-.palette-tabs [role="tab"]:hover {
-  color: var(--ink);
-  background: #22222a;
-}
-.palette-tabs [role="tab"][aria-selected="true"] {
-  color: var(--ink);
-  background: #26262f;
-  box-shadow: inset 2px 0 0 var(--lime);
-}
-.palette-tabs [role="tab"] .icon {
-  width: 19px;
-  height: 19px;
-}
-.palette-tabs [role="tab"][aria-selected="true"] .icon {
-  color: var(--lime);
-}
-.palette-tabs small {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  min-width: 20px;
-  padding: 0 5px;
-  border-radius: 10px;
-  background: #33333d;
-  color: var(--ink);
-  font-size: var(--text-label);
-  line-height: 20px;
-}
-.palette-kinds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 12px 6px 2px;
-}
-.palette-kinds button {
-  padding: 3px 10px;
-  border: 1px solid #44444f;
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: var(--text-label);
-}
-.palette-kinds button:hover {
-  color: var(--ink);
-}
-.palette-kinds button[aria-pressed="true"] {
-  border-color: var(--lime);
-  color: var(--ink);
-  background: #2a2f24;
-}
-
-/* The Add panel floats as a soft glass card over the right of the work area, so the
-   render keeps its size. Add node hides beneath it while it is open. */
+/* The Add dock floats as one glass card over the right of the work area, so the render keeps its size.
+   Add node hides beneath it while it is open. Every size comes from the tokens in src/ui/tokens.css. */
 .shell.palette-open .add-wrap { visibility: hidden; }
 .shell .inspector.component-palette {
-  position: fixed; z-index: 13; top: calc(var(--header-height, 48px) + 12px); right: 12px; bottom: 12px;
-  width: min(480px, calc(100vw - 96px)); display: flex; overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 0.08); border-radius: 18px;
-  background: rgb(24 25 29 / 0.92); backdrop-filter: blur(18px) saturate(1.1);
+  position: fixed; z-index: 13; top: calc(var(--header-height, 48px) + var(--space-3)); right: var(--space-3); bottom: var(--space-3);
+  width: min(440px, calc(100vw - 96px)); display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  border: 1px solid var(--glass-line); border-radius: var(--radius-lg);
+  background: var(--glass-strong); backdrop-filter: blur(18px) saturate(1.1);
   box-shadow: 0 24px 60px rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.04) inset;
 }
-.component-palette .inspect-bar { height: 52px; padding: 0 12px 0 18px; border-bottom: 0; }
-.component-palette .inspect-bar b { font-size: 15px; font-weight: 640; }
-.component-palette .palette-filters { padding: 0 14px 12px; border-bottom: 1px solid rgb(255 255 255 / 0.06); }
-.component-palette .palette-search { height: 40px; border: 0; border-radius: 11px; background: rgb(0 0 0 / 0.28); }
-.component-palette .palette-search:focus-within { box-shadow: inset 0 0 0 1px rgb(214 238 190 / 0.4); }
-.component-palette .palette-body { grid-template-columns: 96px minmax(0, 1fr); }
-.component-palette .palette-tabs { gap: 4px; padding: 10px 8px; border-right: 1px solid rgb(255 255 255 / 0.06); }
-.component-palette .palette-tabs [role="tab"] { padding: 10px 4px; border-radius: 11px; }
-.component-palette .palette-tabs [role="tab"]:hover { background: rgb(255 255 255 / 0.05); }
-.component-palette .palette-tabs [role="tab"][aria-selected="true"] { background: rgb(255 255 255 / 0.09); box-shadow: none; }
-.component-palette .palette-results { padding: 0 12px 16px; }
-.component-palette .palette-kinds {
-  position: sticky; top: 0; z-index: 1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-  margin: 0 -12px; padding: 12px 12px 10px; background: rgb(24 25 29 / 0.96);
+.component-palette .inspect-bar { height: 52px; padding: 0 var(--space-3) 0 var(--space-4); border-bottom: 0; }
+.component-palette .inspect-bar b { font-size: var(--text-lg); font-weight: var(--weight-strong); }
+.component-palette .inspect-bar > div > .icon { width: 16px; height: 16px; color: var(--lime); }
+
+.palette-filters { flex: none; padding: 0 var(--space-4) var(--space-3); border-bottom: 1px solid var(--glass-line); }
+.palette-search {
+  display: flex; align-items: center; gap: var(--space-2); height: 40px; padding: 0 var(--space-3);
+  border-radius: var(--radius-md); color: var(--ink-dim); background: var(--well);
 }
-.component-palette .palette-kinds button { flex: none; padding: 5px 12px; border: 0; background: rgb(255 255 255 / 0.06); }
-.component-palette .palette-kinds button[aria-pressed="true"] { color: #eef6e6; background: rgb(214 238 190 / 0.18); }
-.component-palette .palette-results h3 { margin: 16px 4px 6px; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
-.component-palette .palette-entry { gap: 12px; padding: 9px 10px; border-radius: 12px; }
-.component-palette .palette-entry:hover, .component-palette .palette-entry:focus-visible { background: rgb(255 255 255 / 0.06); }
-.component-palette .palette-entry i { width: 36px; height: 36px; border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.07); }
-.component-palette .palette-entry strong { font-size: 14px; }
-.component-palette .palette-entry small { margin-top: 1px; overflow-wrap: normal; }
-.component-palette .palette-footer {
-  grid-template-columns: minmax(0, 1fr) auto; align-items: end; padding: 12px 14px; border-top: 1px solid rgb(255 255 255 / 0.06);
+.palette-search:focus-within { box-shadow: inset 0 0 0 1px rgb(214 238 190 / 0.4); }
+.palette-search > .icon { width: 16px; height: 16px; flex: none; }
+.palette-search input {
+  width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--ink-strong); font-size: var(--text-md);
 }
-.component-palette .palette-footer select { border: 0; border-radius: 10px; background: rgb(0 0 0 / 0.28); }
+.palette-search input:focus-visible { outline: 0; }
+
+.palette-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 88px minmax(0, 1fr); }
+.palette-tabs {
+  display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-2);
+  border-right: 1px solid var(--glass-line); overflow-y: auto; scrollbar-width: none;
+}
+.palette-tabs [role="tab"] {
+  position: relative; display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-1);
+  border-radius: var(--radius-md); color: var(--ink-dim); font-size: var(--text-xs); font-weight: var(--weight-medium); line-height: var(--leading-tight);
+}
+.palette-tabs [role="tab"] span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-tabs [role="tab"]:hover { color: var(--ink-strong); background: var(--soft); }
+.palette-tabs [role="tab"][aria-selected="true"] { color: var(--ink-strong); background: var(--soft-hover); }
+.palette-tabs [role="tab"] .icon { width: 18px; height: 18px; }
+.palette-tabs [role="tab"][aria-selected="true"] .icon { color: var(--lime); }
+.palette-tabs small {
+  position: absolute; top: 2px; right: 2px; min-width: 18px; padding: 0 var(--space-1); border-radius: 9px;
+  color: var(--ink-strong); background: rgb(255 255 255 / 0.14); font-size: var(--text-xs); line-height: 18px; text-align: center;
+}
+
+.palette-results { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; padding: 0 var(--space-3) var(--space-4); }
+.palette-results [hidden] { display: none; }
+/* The kind pills scroll sideways under a fade, so a cut pill reads as more to come. */
+.palette-kinds {
+  position: sticky; top: 0; z-index: 1; display: flex; gap: var(--space-2); overflow-x: auto; scrollbar-width: none;
+  margin: 0 calc(-1 * var(--space-3)); padding: var(--space-3) var(--space-3) var(--space-2);
+  background: var(--glass-strong); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+.palette-kinds button {
+  flex: none; padding: var(--space-1) var(--space-3); border-radius: 999px; color: var(--ink-soft); background: var(--soft);
+  font-size: var(--text-sm); font-weight: var(--weight-medium);
+}
+.palette-kinds button:hover { color: var(--ink-strong); background: var(--soft-hover); }
+.palette-kinds button[aria-pressed="true"] { color: #eef6e6; background: var(--soft-on); }
+.palette-results h3 { margin: var(--space-4) var(--space-2) var(--space-1); color: var(--ink-dim); }
+.palette-results section { display: grid; gap: 2px; }
+.palette-entry[draggable="true"] { cursor: grab; }
+/* Icon-only entries (tools and profiles) keep a smaller tile. */
+.palette-entry.icon-art .dock-card-art { width: 40px; height: 40px; margin-inline: var(--space-2); }
+.palette-entry .model-portrait { display: grid; place-items: center; width: 100%; height: 100%; }
+.palette-entry .model-portrait img { width: 100%; height: 100%; object-fit: contain; }
+.palette-entry .model-portrait .icon { width: 22px; height: 22px; }
+.palette-entry .world-cover { min-height: 0; aspect-ratio: auto; border: 0; }
+.palette-entry .world-cover img { object-fit: cover; transform: scale(1.35); }
+/* A skin entry keeps its preview link under its text, never over its picture. */
+.palette-skin-entry { position: relative; }
+.palette-skin-entry .dock-card { padding-bottom: calc(var(--space-2) + 22px); }
+.palette-skin-entry > .skin-preview-link {
+  position: absolute; left: calc(var(--space-2) + 84px + var(--space-3)); bottom: var(--space-2);
+  font-size: var(--text-sm); line-height: 18px; white-space: nowrap;
+}
+.no-matches { padding: var(--space-4) var(--space-2); color: var(--ink-dim); font-size: var(--text-md); }
+
+.palette-footer {
+  flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4); border-top: 1px solid var(--glass-line);
+}
+.palette-footer label { display: grid; gap: var(--space-1); min-width: 0; color: var(--ink-dim); font-size: var(--text-sm); }
+.palette-footer select {
+  width: 100%; min-width: 0; height: 36px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm);
+  color: var(--ink-strong); background: var(--well); font-size: var(--text-md); text-overflow: ellipsis;
+}
+.palette-footer a {
+  display: inline-flex; align-items: center; gap: var(--space-1); height: 36px; color: var(--ink-soft);
+  font-size: var(--text-sm); text-decoration: none; white-space: nowrap;
+}
+.palette-footer a:hover { color: var(--lime); }
+.palette-footer a .icon { width: 12px; height: 12px; }
 @media (max-width: 600px) {
   .shell .inspector.component-palette { top: calc(var(--header-height, 49px) + 6px); left: 6px; right: 6px; bottom: 49px; width: auto; border-radius: 16px; }
+  .component-palette .palette-body { grid-template-columns: 68px minmax(0, 1fr); }
 }

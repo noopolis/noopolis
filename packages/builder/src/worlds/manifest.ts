@@ -13,6 +13,8 @@ import { placeAt as pickPlace } from "./shared/view/scene-picking.ts";
 import { drawRobotAvatar as paintRobotAvatar, drawRobotAvatars as paintRobotAvatars } from "./shared/view/robot-avatars.ts";
 import { createFinderMap as finderMap } from "./engines/street/view/street-finder-map.ts";
 import { drawnNeighborhoodMesh } from "./engines/street/three/street-drawing.ts";
+import { LandmarkMeshes } from "./engines/hierarchy/three/landmark-mesh.ts";
+import { modelPortrait as portrait } from "./shared/three/model-portrait.ts";
 
 export const worldEngines = {
   street: streetEngine,
@@ -26,6 +28,18 @@ export const mountScene: MountScene = createMountScene(worldEngines);
 
 // A data URL of a project drawn in one skin (or cover kind), cached per project and architecture.
 export const sceneThumbnail: SceneThumbnail = createSceneThumbnail(worldEngines);
+
+// Portraits of the world's own models for cards outside the world: a robot, two robots, a vehicle of a
+// transport kind in an art set, or a group landmark in a group colour. "" when the browser has no WebGL.
+export type ModelArt =
+  | { kind: "robot"; id: string }
+  | { kind: "pair"; ids: readonly [string, string] }
+  | { kind: "vehicle"; mode: string; architecture?: string | undefined }
+  | { kind: "landmark"; model: string; color?: string | undefined };
+export function modelPortrait(art: ModelArt, size?: number): string {
+  if (art.kind !== "landmark") return portrait(art, size);
+  return portrait({ kind: "object", key: art.model + "/" + (art.color ?? ""), build: () => new LandmarkMeshes().create(art.model, art.color) }, size);
+}
 
 // Robot portraits for every canvas[data-robot] below a root, or for one canvas.
 export const drawRobotAvatars: typeof paintRobotAvatars = paintRobotAvatars;
