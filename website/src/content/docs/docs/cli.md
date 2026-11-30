@@ -4,7 +4,7 @@ description: The noopolis command opens folders and creates projects.
 ---
 
 The `noopolis` npm package serves the static builder on loopback and creates
-projects from registry packages. It never opens a browser by itself.
+projects from registry entries. It never opens a browser by itself.
 
 ## Open a folder
 

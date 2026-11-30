@@ -30,14 +30,45 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 
 ## Registry
 
-- Every Library preset is a publishable package: `@noopolis/society-*`,
-  `org-*`, `team-*` and `skin-*`, indexed by `@noopolis/registry`
-  (`registry.json`).
-- Organizations are authored in `org-*/source/`. All other package files are
-  generated from the builder Library by `pnpm registry`, and a test fails on
-  drift.
-- `noopolis create <kind> <name>` copies a registry package into a new folder
-  and gives the project a fresh identity.
+- `@noopolis/registry` is one data package and the source of truth for the
+  Library: `societies/`, `organizations/`, `teams/` and `skins/`, flat
+  within a kind, categories as `tags`. Each folder has an `entry.json` checked
+  by its kind's zod schema in `@noopolis/model`. `registry.json` is the
+  generated index (`pnpm registry`), and a test fails on drift.
+- Kinds: a society is a world with several organizations in it; an
+  organization is one chain of command, with a Spawnfile `source/` or a default
+  world and skin it is usually shown in (the single newsrooms Press shift and
+  the G7 newsroom replay); a team is one group with no world; a skin is a
+  costume.
+- Entries reference each other as `kind/slug` (optionally `@version`). A
+  composed world `includes` other entries and `overrides` fields of what it
+  included, instead of copying them. Every entry names its skin, and projects
+  created from it carry that skin explicitly.
+- Procedural worlds store their generator name and inputs. Expansion needs
+  builder code (world routines, street layouts), so the builder expands them at
+  load, in the browser and for the CLI; no expanded copy exists, in or out of
+  git.
+- `noopolis create <kind> <name>` resolves an entry in `registry.json`, builds
+  its project through `@noopolis/builder/presets` and gives it a fresh
+  identity. Old kind spellings, old package names and former societies still
+  resolve.
+
+## Skins and transport
+
+- A skin is a costume over one shared world model: its look (engine and art
+  set), vocabulary (bus becomes chariot), transport dressings keyed by
+  transport kind, and behavior overrides (transport tuning, place kinds,
+  opening hours). The entries are data; the model keeps only what must be code
+  per skin id (camera, kept root, group match) and joins the two with
+  `createSkinCatalog`.
+- A project chooses its skin explicitly (`sceneRenderer`). The ordered
+  detection that used to pick one survives only for files saved without a
+  skin and for the editor's "Automatic" choice.
+- A transport kind is the network it rides (road, rail, water, air, foot) times
+  how it serves riders (fixed line, on demand, private), tuned by frequency,
+  capacity, speed, acceleration and dwell; prior art is GTFS route types and
+  Cities: Skylines' vehicle AI versus asset. Today's walking, cycling, cars,
+  buses, trains and trams map onto kinds; a skin only dresses a kind.
 
 ## Builder layers
 
@@ -65,7 +96,7 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 - Each preset creates independent people and keeps its roles, layouts and
   ties. A saved society becomes one organization on the destination canvas.
   User presets stay in the browser's workspace.
-- Skins register once in the model's `skins/` registry. Every engine draws an observed
+- Skins are registry entries joined with the model's skin rules. Every engine draws an observed
   frame through `setLiveFrame(frame)` and keeps no clock. A camera change or a
   skin change uses the current observations from the same run.
 - Street skins draw and route through one physical path network. Rooms supply
@@ -121,6 +152,7 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 
 - Move `world/` into the model once street geometry no longer needs the
   scene meshes.
-- Turn the skin registry into data.
+- Feed skin vocabulary, transport dressings and behavior overrides into the
+  renderers and the simulation; today they are declared data only.
 - Port the plain-JS panes to React.
 - Replace the canvas renderers with three.js.
