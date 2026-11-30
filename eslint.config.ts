@@ -9,8 +9,7 @@ import tseslint from "typescript-eslint";
 export const rawHtmlAllowlist = readFileSync(new URL("./scripts/ratchets/raw-html.txt", import.meta.url), "utf8")
   .split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
 
-export const rawHtmlRule: Linter.RulesRecord = {
-  "no-restricted-syntax": ["error",
+const rawHtmlSelectors = [
     {
       selector: "AssignmentExpression > MemberExpression.left[property.name=/^(innerHTML|outerHTML)$/]",
       message: "Build DOM nodes or use React instead of assigning innerHTML or outerHTML.",
@@ -19,8 +18,8 @@ export const rawHtmlRule: Linter.RulesRecord = {
       selector: "CallExpression > MemberExpression.callee[property.name='insertAdjacentHTML']",
       message: "Build DOM nodes or use React instead of insertAdjacentHTML.",
     },
-  ],
-};
+];
+export const rawHtmlRule: Linter.RulesRecord = { "no-restricted-syntax": ["error", ...rawHtmlSelectors] };
 
 export default tseslint.config(
   { ignores: ["**/node_modules/", "**/dist/", "packages/builder/types/", "website/.astro/", "**/*-payload.js"] },
@@ -52,6 +51,29 @@ export default tseslint.config(
         "matchMedia", "ResizeObserver", "OffscreenCanvas", "Image"].map((name) => ({
         name, message: "World layout code is DOM-free; draw in canvas2d/.",
       }))],
+    },
+  },
+  {
+    // ui/ is the design system: it imports React and its own files, never a workspace package or another folder.
+    files: ["packages/builder/src/ui/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [
+        { group: ["@noopolis/*"], message: "ui/ knows no project document or registry." },
+        { group: ["../*"], message: "ui/ imports only its own files." },
+      ] }],
+    },
+  },
+  {
+    // The ported builder layers never cast through unknown; name the shape or narrow it instead.
+    files: ["packages/builder/src/{ui,simulation,workbench,app}/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": ["error", ...rawHtmlSelectors,
+        {
+          selector: "TSAsExpression > TSAsExpression.expression[typeAnnotation.type='TSUnknownKeyword']",
+          message: "Do not cast through unknown; narrow the value or name its shape.",
+        },
+        { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: "Render React elements, not HTML strings." },
+      ],
     },
   },
   ...(rawHtmlAllowlist.length ?[{ files: rawHtmlAllowlist, rules: { "no-restricted-syntax": "off" as const } }] : []),
