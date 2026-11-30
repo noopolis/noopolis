@@ -3,26 +3,50 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "workspaces": [
-    "packages/builder",
-    "packages/noopolis",
-    "packages/registry",
-    "packages/registry/*",
-    "website"
-  ],
+  "packageManager": "pnpm@11.22.0",
   "scripts": {
-    "dev": "npm run dev -w @noopolis/builder",
-    "build": "npm run build -w @noopolis/builder && npm run build -w @noopolis/website",
+    "dev": "pnpm --filter @noopolis/builder dev",
+    "build": "pnpm --filter @noopolis/builder build && pnpm --filter @noopolis/website build",
     "start": "node packages/noopolis/bin/start.js",
     "registry": "node scripts/build-registry.js",
     "lint:deps": "depcruise packages scripts website/src website/scripts website/astro.config.mjs",
-    "test": "npm run lint:deps && node scripts/test.js",
-    "test:browser": "npm run lint:deps && node scripts/test.js --browser"
+    "test": "pnpm lint:deps && node scripts/test.js",
+    "test:browser": "pnpm lint:deps && node scripts/test.js --browser"
   },
   "engines": {
     "node": ">=22"
   },
   "devDependencies": {
-    "dependency-cruiser": "^18.9.0"
+    "dependency-cruiser": "^18.9.0",
+    "@noopolis/org-clank-and-slop": "workspace:*",
+    "@noopolis/org-local-newsroom": "workspace:*",
+    "@noopolis/org-product-studio": "workspace:*",
+    "@noopolis/org-ward-assembly": "workspace:*",
+    "@noopolis/skin-building": "workspace:*",
+    "@noopolis/skin-city": "workspace:*",
+    "@noopolis/skin-hierarchy": "workspace:*",
+    "@noopolis/skin-metropolis": "workspace:*",
+    "@noopolis/skin-mind": "workspace:*",
+    "@noopolis/skin-roman-empire": "workspace:*",
+    "@noopolis/skin-summit": "workspace:*",
+    "@noopolis/society-canal-metropolis": "workspace:*",
+    "@noopolis/society-canal-ward": "workspace:*",
+    "@noopolis/society-common-ground": "workspace:*",
+    "@noopolis/society-european-summit-district": "workspace:*",
+    "@noopolis/society-evening-edition": "workspace:*",
+    "@noopolis/society-evian-newsroom": "workspace:*",
+    "@noopolis/society-g20-world": "workspace:*",
+    "@noopolis/society-g7-world": "workspace:*",
+    "@noopolis/society-press-shift": "workspace:*",
+    "@noopolis/society-roman-empire": "workspace:*",
+    "@noopolis/team-design-research": "workspace:*",
+    "@noopolis/team-development": "workspace:*",
+    "@noopolis/team-field-reporting": "workspace:*",
+    "@noopolis/team-lumen-household": "workspace:*",
+    "@noopolis/team-luna-mind": "workspace:*",
+    "@noopolis/team-moss-household": "workspace:*",
+    "@noopolis/team-news-desk": "workspace:*",
+    "@noopolis/team-quill-household": "workspace:*",
+    "@noopolis/team-selene-mind": "workspace:*"
   }
 }

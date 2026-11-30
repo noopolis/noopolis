@@ -22,6 +22,7 @@ async function checkout(t) {
   for (const name of parts)
     await cp(path.join(repo, name), path.join(base, name), { recursive: true, verbatimSymlinks: true });
   await symlink(path.join(repo, "node_modules"), path.join(base, "node_modules"), "dir");
+  await symlink(path.join(repo, "packages/builder/node_modules"), path.join(base, "packages/builder/node_modules"), "dir");
   return path.join(base, "packages/builder");
 }
 
