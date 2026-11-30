@@ -1,13 +1,16 @@
 import type { Forecast } from "./schema.ts";
+
+// A forecast with every field set, as normalizeForecast returns it.
+export interface FullForecast { mode: string; pattern: string[]; interval: number; chance: number; [key: string]: unknown }
 import type { SimDeclarations, SimGenerator, SimVariable } from "./simfile.ts";
 
 export const skyStates = ["sun", "cloud", "wind", "rain"];
-export const defaultForecast: Forecast = { mode: "scripted", pattern: ["sun", "cloud", "rain", "rain", "wind", "sun"], interval: 3, chance: 35 };
+export const defaultForecast: FullForecast = { mode: "scripted", pattern: ["sun", "cloud", "rain", "rain", "wind", "sun"], interval: 3, chance: 35 };
 // Each front lasts three simulated hours at the city's five-minute tick.
-export const cityForecast: Forecast = { mode: "scripted", pattern: ["sun", "cloud", "rain", "wind", "sun", "cloud", "wind", "cloud"], interval: 36, chance: 35 };
+export const cityForecast: FullForecast = { mode: "scripted", pattern: ["sun", "cloud", "rain", "wind", "sun", "cloud", "wind", "cloud"], interval: 36, chance: 35 };
 
-export function normalizeForecast(input: Partial<Forecast> = defaultForecast): Forecast {
-  const { mode, pattern, interval, chance } = { ...defaultForecast, ...input };
+export function normalizeForecast(input: Forecast = defaultForecast): FullForecast {
+  const { mode, pattern, interval, chance } = { ...defaultForecast, ...input } as FullForecast;
   if (!["scripted", "weighted"].includes(mode)) throw Error("Choose a scripted or weighted forecast.");
   if (!Array.isArray(pattern) || !pattern.length || pattern.length > 32 || pattern.some((sky) => !skyStates.includes(sky)))
     throw Error("Use 1 to 32 forecast steps with sun, cloud, wind or rain.");
@@ -21,7 +24,7 @@ const set = (variable: string, set_eq: string): SimGenerator => ({ kind: "determ
 const temperature = scalar(18, "-10..38");
 const drift: SimGenerator = { kind: "stochastic", variable: "temperature", uniform: [-0.5, 0.5] };
 
-export function weatherDeclarations(input: Partial<Forecast>, daylight = false): Required<SimDeclarations> {
+export function weatherDeclarations(input: Forecast, daylight = false): Required<SimDeclarations> {
   const { mode, pattern, interval, chance } = normalizeForecast(input);
   const variables: Record<string, SimVariable> & { weather_sun: SimVariable } = {
     temperature, weather_front: scalar(skyStates.indexOf(pattern[0] as string), "0..3"), weather_roll: scalar(),
