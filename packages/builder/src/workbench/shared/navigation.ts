@@ -1,9 +1,12 @@
+// Page navigation: opening builder URLs, the skin preview route and the page the history shows.
 import { navigate } from "wouter/use-browser-location";
-import { canonicalUrl, documentPage, skinPreviewUrl } from "../workbench/shared/index.ts";
+import { canonicalUrl, documentPage, skinPreviewUrl, type BuilderPage } from "./routes.ts";
 
-const titles = { home: "Projects", map: "Workspace", agents: "Agents", library: "Library", bulletin: "Evening bulletin", about: "About" };
+const titles: Record<BuilderPage, string> = {
+  home: "Projects", map: "Workspace", agents: "Agents", library: "Library", bulletin: "Evening bulletin", about: "About",
+};
 
-export function openUrl(href, replace = false) {
+export function openUrl(href: string, replace = false): void {
   if (location.href === href) return;
   if (location.protocol === "file:") {
     if (replace) location.replace(href);
@@ -13,25 +16,28 @@ export function openUrl(href, replace = false) {
   }
 }
 
-function libraryAddress() {
+function libraryAddress(): string {
   const url = new URL(location.href);
   url.searchParams.delete("skin");
   url.searchParams.delete("architecture");
   return url.href;
 }
 
-export function openSkinPreview(id) {
-  navigate(skinPreviewUrl(id), { state: { ...history.state, previewFrom: libraryAddress() } });
+const historyState = (): Record<string, unknown> =>
+  typeof history.state === "object" && history.state !== null ? { ...history.state } : {};
+
+export function openSkinPreview(id: string): void {
+  navigate(skinPreviewUrl(id), { state: { ...historyState(), previewFrom: libraryAddress() } });
 }
 
-export function closeSkinPreview() {
+export function closeSkinPreview(): void {
   const base = libraryAddress();
-  if (history.state?.previewFrom === base) history.back();
+  if (historyState()["previewFrom"] === base) history.back();
   else navigate(base, { replace: true, state: history.state });
 }
 
-export function bindNavigation(app, changePage) {
-  function readPage() {
+export function bindNavigation(app: HTMLElement, changePage: (page: BuilderPage) => void): BuilderPage {
+  function readPage(): BuilderPage {
     const here = new URL(location.href);
     const canonical = canonicalUrl(here);
     if (canonical !== here.href) history.replaceState(history.state, "", canonical);
@@ -41,7 +47,7 @@ export function bindNavigation(app, changePage) {
   }
   let current = readPage();
   let library = current === "library" && libraryAddress();
-  function update() {
+  function update(): void {
     current = documentPage(new URL(location.href));
     const next = readPage();
     const nextLibrary = next === "library" && libraryAddress();
@@ -54,9 +60,9 @@ export function bindNavigation(app, changePage) {
   });
   window.addEventListener("popstate", update);
   window.addEventListener("pushState", update);
-  // Static canvas and inspector markup use the same history as React links.
+  // Links rendered outside React's router share the same history as React links.
   app.addEventListener("click", (event) => {
-    const link = event.target.closest("a[data-app-link]");
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[data-app-link]") : null;
     if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (location.protocol === "file:") return;
     event.preventDefault();

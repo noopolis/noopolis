@@ -1,0 +1,61 @@
+// The world pane markup every engine draws into: the HUD with the title card, the canvas, node buttons,
+// node pages and the view dock, inside the stage with its camera tools. Engines query these classes and
+// data attributes, and fill the empty containers themselves.
+import * as React from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { flushSync } from "react-dom";
+import { entity, type Society } from "@noopolis/model";
+import { count } from "../../ui/index.ts";
+import { Action, CanvasIcon } from "../../ui/components.ts";
+
+// The HUD holds the title card and the toolbox; the group path floats at the top center.
+// The view dock at the bottom holds the camera mode and the layers the render can show.
+export function OrbitView({ card }: { card: React.ReactNode }): React.JSX.Element {
+  return <div className="orbit-pane"><div className="world-hud">{card}</div><nav className="orbit-path" aria-label="Group path" hidden />
+    <div className="orbit-space" tabIndex={0} role="group" aria-label="3D hierarchy. Choose Pan or Orbit. Scroll to explore.">
+      <canvas id="orbit" aria-hidden="true" /><div className="orbit-nodes" /></div>
+    <div className="orbit-pages" role="group" aria-label="More nodes" hidden>
+      <button data-orbit-page="-1" aria-label="Previous nodes"><CanvasIcon name="left" /></button><output aria-live="polite" />
+      <button data-orbit-page="1" aria-label="Next nodes"><CanvasIcon name="right" /></button></div>
+    <div className="view-dock"><div className="orbit-tools" role="group" aria-label="3D camera">
+      <button type="button" data-orbit-tool="pan" aria-pressed="true" title="Drag to pan. Hold Command to orbit."><CanvasIcon name="hand" />Pan</button>
+      <button type="button" data-orbit-tool="orbit" aria-pressed="false" title="Drag to orbit. Hold Command to pan."><CanvasIcon name="orbit" />Orbit</button>
+    </div><div className="view-layers" role="group" aria-label="Show on the map" /></div></div>;
+}
+
+export interface WorldMarkupProps {
+  society: Society;
+  focus: string;
+  // A Library skin preview names its skin and leads back to the Library instead of editing.
+  previewTitle?: string | undefined;
+  stage?: React.Ref<HTMLDivElement>;
+}
+
+export function WorldMarkup({ society: s, focus: focusId, previewTitle, stage }: WorldMarkupProps): React.JSX.Element {
+  const focus = entity(s, focusId) || s;
+  const card = <header className="map-title world-card">
+    {previewTitle && <><button type="button" className="skin-preview-back" data-action="close-preview" aria-label="Back to Library">
+      <CanvasIcon name="left" /><span>Library</span></button><strong className="skin-preview-title">{previewTitle}</strong></>}
+    <div className="title-line"><h1 className="canvas-heading">{focus.name}</h1></div>
+    <p>{[count(s.people.length, "agent"), count(s.teams.length, "group")].join(" · ")}</p></header>;
+  return <>
+    {!previewTitle && <div className="live-mount" />}
+    <div className="map-stage" ref={stage}><div className="stage-tools"><Action action="fit" label="Fit view" icon="fit" only canvas /></div>
+      {!previewTitle && <div className="add-wrap"><Action action="shelf" label="Add node" icon="plus" className="button coral-action" canvas /></div>}
+      <OrbitView card={card} />
+      {!previewTitle && !s.teams.length && !s.people.length && <div className="empty-canvas"><h2>Build your society</h2>
+        <Action action="shelf" label="Place your first group" icon="plus" className="button outline" canvas /></div>}
+      <div className="stage-bottom"><div className="canvas-tools"><Action action="zoom-out" label="Zoom out" icon="minus" only canvas />
+        <button data-action="fit" data-zoom="" title="Fit view">100%</button><Action action="zoom-in" label="Zoom in" icon="plus" only canvas /></div>
+        <span className="gesture-hint"><span data-camera-hint="">Drag to pan</span><i />Scroll to zoom</span></div></div>
+  </>;
+}
+
+// Draws fresh world pane markup into a panel at once, for harnesses that mount an engine on it directly.
+const roots = new WeakMap<HTMLElement, { root: Root; drawn: number }>();
+export function renderWorldPane(panel: HTMLElement, society: Society, focus: string = society.id): void {
+  const entry = roots.get(panel) ?? { root: createRoot(panel), drawn: 0 };
+  roots.set(panel, entry);
+  entry.drawn++;
+  flushSync(() => entry.root.render(<WorldMarkup key={entry.drawn} society={society} focus={focus} />));
+}

@@ -2,58 +2,65 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { entity, type GraphNode, type Person, type SkinDefinition } from "@noopolis/model";
-import { mountEditor } from "../../editor/index.js";
 import { skinExample } from "../../simulation/catalog/index.ts";
-import { Portrait, initialView } from "../shared/index.ts";
+import { Portrait, initialView, type WorldCamera, type WorldSlot } from "../shared/index.ts";
 
-// What the preview uses of the mounted editor (editor/editor-host.js).
-interface MountedEditor {
-  sync(delay: number, keepWorld?: boolean): void;
-  zoom(step: number): void;
-  fit(): void;
-  dispose(): void;
+export interface SkinWorldPreviewProps {
+  skin: SkinDefinition;
+  architecture: string | null;
+  // The world view the app hands the Library.
+  world: WorldSlot;
+  onClose: () => void;
 }
 
-export interface SkinWorldPreviewProps { skin: SkinDefinition; architecture: string | null; onClose: () => void }
-
-export function SkinWorldPreview({ skin, architecture, onClose }: SkinWorldPreviewProps): React.ReactPortal {
+export function SkinWorldPreview({ skin, architecture, world, onClose }: SkinWorldPreviewProps): React.ReactPortal {
   const dialog = React.useRef<HTMLDialogElement>(null);
-  const deck = React.useRef<HTMLDivElement>(null);
+  const camera = React.useRef<WorldCamera | null>(null);
   const [selection, setSelection] = React.useState<GraphNode | null>(null);
-  React.useLayoutEffect(() => {
-    const box = dialog.current;
+  // Each selection draws the world again; keepWorld says the world itself moved the focus.
+  const [view, setView] = React.useState({ keepWorld: false });
+  // The world mounts once the dialog is open, so it measures its real size.
+  const [open, setOpen] = React.useState(false);
+  const preview = React.useMemo(() => {
     const example = skinExample(skin.id, architecture);
-    if (!box || !example) return;
+    if (!example) return null;
     const project = structuredClone(example.project);
     project.sceneRenderer = skin.id;
-    const ui = initialView(project);
+    return { project, ui: initialView(project) };
+  }, [skin, architecture]);
+  const inspect = React.useCallback((id: string, reveal?: boolean, _showInspector?: boolean, keepWorld?: boolean): void => {
+    if (!preview) return;
+    const { project, ui } = preview;
+    ui.selected = id === project.id ? project.rootGroupId || id : id;
+    const node = entity(project, ui.selected);
+    setSelection(reveal || (node && isPerson(node)) ? node ?? null : null);
+    setView({ keepWorld: !!keepWorld });
+  }, [preview]);
+  React.useLayoutEffect(() => {
+    if (open) dialog.current?.querySelector<HTMLElement>("[data-action=close-preview]")?.focus({ preventScroll: true });
+  }, [open]);
+  const actions = React.useMemo(() => ({ focusChanged: () => setSelection(null) }), []);
+  const onMount = React.useCallback((mounted: WorldCamera | null) => { camera.current = mounted; }, []);
+  React.useLayoutEffect(() => {
+    const box = dialog.current;
+    if (!box || !preview) return;
     box.showModal();
-    function inspect(id: string, reveal?: boolean, _showInspector?: boolean, keepWorld?: boolean): void {
-      ui.selected = id === project.id ? project.rootGroupId || id : id;
-      const node = entity(project, ui.selected);
-      setSelection(reveal || (node && isPerson(node)) ? node ?? null : null);
-      editor.sync(0, keepWorld);
-    }
-    const actions = { focusChanged: () => setSelection(null) };
-    const editor: MountedEditor = mountEditor(deck.current, project, ui, inspect, actions, { previewTitle: skin.name });
-    editor.sync(0);
+    setOpen(true);
     function cameraAction(event: MouseEvent): void {
       const button = event.target instanceof Element ? event.target.closest<HTMLElement>("button[data-action]") : null;
-      switch (button?.dataset.action) {
+      switch (button?.dataset["action"]) {
         case "close-preview": box?.close(); break;
-        case "zoom-in": editor.zoom(.15); break;
-        case "zoom-out": editor.zoom(-.15); break;
-        case "fit": editor.fit(); break;
+        case "zoom-in": camera.current?.zoom(.15); break;
+        case "zoom-out": camera.current?.zoom(-.15); break;
+        case "fit": camera.current?.fit(); break;
       }
     }
     box.addEventListener("click", cameraAction);
-    box.querySelector<HTMLElement>("[data-action=close-preview]")?.focus({ preventScroll: true });
     return () => {
       box.removeEventListener("click", cameraAction);
-      editor.dispose();
       if (box.open) box.close();
     };
-  }, [skin, architecture]);
+  }, [preview]);
   function escape(event: React.KeyboardEvent<HTMLDialogElement>): void {
     if (event.key !== "Escape" || !(event.target instanceof Element) || event.target.closest("dialog") !== event.currentTarget) return;
     event.preventDefault();
@@ -63,9 +70,7 @@ export function SkinWorldPreview({ skin, architecture, onClose }: SkinWorldPrevi
   const person = selection && isPerson(selection) ? selection : null;
   return createPortal(<dialog ref={dialog} className="skin-world-viewer" aria-label={skin.name}
     onKeyDownCapture={escape} onClose={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="editor-deck" ref={deck}>
-      <section className="map-panel" data-pane="world" aria-label="World view" />
-    </div>
+    {preview && open && world({ project: preview.project, ui: preview.ui, previewTitle: skin.name, inspect, actions, keepWorld: view.keepWorld, onMount })}
     {selection && <div className="skin-world-selection" role="status">
       {person && <span className="mini-face"><Portrait agent={person} /></span>}
       <strong>{selection.name}</strong><span>{person?.role || text(selection.description)}</span>

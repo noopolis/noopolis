@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { parse, stringify } from "yaml";
 import { canalMetropolis, registryWorld, blankProject } from "../catalog/index.ts";
 import { emptyWorkspace, validateSociety, type PublicTransport, type Society } from "@noopolis/model";
-import { paletteSections } from "../../editor/index.js";
+import { paletteSections } from "../../workbench/editor/index.ts";
 import { authoredPublicServices, authoredStreetTraffic, configurePublicTransport, effectivePublicTransport, readPublicTransport } from "@noopolis/model";
 import { editorTransitCapacity, installWorldPackage, removeTransportPackage, transportAction } from "./index.ts";
 import { projectFiles } from "../export/index.ts";
@@ -43,7 +43,7 @@ test("the palette composes and removes each service independently, with real fle
   must(city.liveSession).publicTransport = {};
   const limits = editorTransitCapacity(city);
   assert.deepEqual(limits, { maxBuses: 2, defaultBuses: 1, rail: true });
-  const buttons = (): PaletteButton[] => must(paletteSections(emptyWorkspace(), city, city.id)
+  const buttons = (): PaletteButton[] => must(paletteSections({ ...emptyWorkspace(), favourites: [], libraries: [], savedAgents: [] }, city, city.id)
     .find(([label]) => label === "Simulation packages"))[1];
   assert.equal(find(buttons(), b => b.id === "bus-service").action, "world-package");
   installWorldPackage(city, "bus-service");

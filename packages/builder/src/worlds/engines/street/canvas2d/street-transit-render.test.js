@@ -64,7 +64,7 @@ test("stations, tracks and waiting riders occupy the actual signed terminal, inc
 
 const harness = `
 import "../../../../../styles/main.css";
-import {editorPane} from "../../../../editor/editor-view.js";
+import { renderWorldPane } from "../../../../workbench/world-pane/index.ts";
 import {mountScene} from "../../../manifest.ts";
 import {cityCamera} from "../../../shared/canvas2d/city-painter.js";
 import { initialView } from "../../../../workbench/shared/initial-view.ts";
@@ -73,7 +73,7 @@ let graph;
 window.placeTransit=(project,software) => {
   graph?.dispose();
   const panel=document.querySelector(".map-panel"), ui=initialView(project), city=metropolisScene(project);
-  panel.innerHTML=editorPane(project,ui,"world",null);
+  renderWorldPane(panel, project, ui.focus);
   const canvas=panel.querySelector("#orbit"), space=canvas.parentElement;
   if (software) {
     const get=canvas.getContext.bind(canvas); canvas.getContext=(type,opt)=>type==="2d"?get(type,opt):null;

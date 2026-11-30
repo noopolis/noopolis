@@ -5,7 +5,7 @@ import { LibraryHeader, LibraryResults, LibrarySidebar, useLibraryBrowser } from
 import { Icon } from "../ui/components.ts";
 import { About } from "./About.jsx";
 
-export function BrowseWorkspace({ data, project, ui, libraries, onAction, onCreate }) {
+export function BrowseWorkspace({ data, project, ui, libraries, onAction, onCreate, world }) {
   const home = ui.page === "home";
   const library = useLibraryBrowser(data, ui, onAction);
   const pickingProject = home && ui.start === "saved";
@@ -32,7 +32,7 @@ export function BrowseWorkspace({ data, project, ui, libraries, onAction, onCrea
       </aside>
       <main className="work-area" key={library ? library.source + "/" + library.tab : ui.page}>
         {home && <Welcome data={data} ui={ui} onCreate={onCreate} />}
-        {library && <LibraryResults library={library} project={project} data={data} libraries={libraries} />}
+        {library && <LibraryResults library={library} project={project} data={data} libraries={libraries} world={world} />}
         {ui.page === "about" && <About />}
       </main>
     </div>

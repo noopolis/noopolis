@@ -7,7 +7,7 @@ import { beforeAll, describe, test } from "vitest";
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const harness = `
 import "../../../../../styles/main.css";
-import {editorPane} from "../../../../editor/editor-view.js";
+import { renderWorldPane } from "../../../../workbench/world-pane/index.ts";
 import {mountScene} from "../../../manifest.ts";
 import { initialView } from "../../../../workbench/shared/index.ts";
 import {canalMetropolis} from "../../../../simulation/catalog/canal-ward.ts";
@@ -20,7 +20,7 @@ const physical = city.streetPaths.roads;
 const [north, south, west] = physical;
 const entrance = city.streetPaths.walkways.find(s => s.label === "Lockside apartments · entrance");
 const panel = document.querySelector(".map-panel");
-panel.innerHTML = editorPane(p, ui, "world", null);
+renderWorldPane(panel, p, ui.focus);
 const canvas = panel.querySelector("#orbit"), space = canvas.parentElement;
 if (window.useSoftware) {
   const context = canvas.getContext.bind(canvas);

@@ -1,11 +1,12 @@
 import { setToolContext, prepareExample, entity, kind, sceneHash, chosenSkin } from "@noopolis/model";
 import { openWorkspaceData, workspaceStorage } from "./workspace-storage.ts";
 import { withoutProject } from "@noopolis/model";
-import { pageUrl, projectForUrl, syncPlace, visitScene } from "../workbench/shared/index.ts";
+import { bindNavigation, openUrl, pageUrl, projectForUrl, syncPlace, visitScene } from "../workbench/shared/index.ts";
 import { canvasViews, newState, saveView, memoryPackets, forgetProjectView, bindWorkspaceSession } from "./page-state.js";
 import { createLibraryStore, saveAgent, useLibraryItem, catalogAction, presetAction } from "../workbench/library/index.ts";
 import { portableItems } from "../simulation/catalog/index.ts";
-import { togglePalette, bindNavigation, openUrl, openReplay } from "../editor/index.js";
+import { openReplay } from "../editor/index.js";
+import { togglePalette } from "../workbench/editor/index.ts";
 import { changeAccess, createEditing, editSimulation } from "../workbench/inspector/index.ts";
 import { installWorldPackage, removeTransportPackage } from "../simulation/world/index.ts";
 import { bindWorkspace } from "./workspace-events.js";

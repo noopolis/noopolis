@@ -1,0 +1,41 @@
+// The mounted world as the pane drives it: the engine view's members, each optional one narrowed once.
+import type { MountedScene } from "../../worlds/manifest.ts";
+
+export interface WorldGraph {
+  // The branch of the project the mounted skin draws.
+  owner: string;
+  draw(): void;
+  resize(): void;
+  zoom(step: number): void;
+  fit(): void;
+  // Whether the world can move to another focus without mounting again, and the move itself.
+  readonly canFocus: boolean;
+  focus(id: string): void;
+  select(): void;
+  setLiveFrame(frame: object | null, animate?: boolean): void;
+  // Follows an agent or vehicle; false when the world cannot.
+  follow(id: string): boolean;
+  dispose(): void;
+}
+
+function member(scene: MountedScene, name: string): ((...args: unknown[]) => unknown) | undefined {
+  const value = scene[name];
+  return typeof value === "function" ? (...args: unknown[]): unknown => Reflect.apply(value, scene, args) : undefined;
+}
+
+export function worldGraph(scene: MountedScene): WorldGraph {
+  const call = (name: string, ...args: unknown[]): unknown => member(scene, name)?.(...args);
+  return {
+    get owner() { return scene.owner; },
+    get canFocus() { return !!member(scene, "focus"); },
+    draw: () => scene.draw(),
+    resize: () => scene.resize(),
+    zoom: (step) => void call("zoom", step),
+    fit: () => void call("fit"),
+    focus: (id) => void call("focus", id),
+    select: () => void call("select"),
+    setLiveFrame: (frame, animate) => void call("setLiveFrame", frame, animate),
+    follow: (id) => !!call("follow", id),
+    dispose: () => void call("dispose"),
+  };
+}

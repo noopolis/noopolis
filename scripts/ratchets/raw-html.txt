@@ -2,8 +2,6 @@
 # Only remove lines: scripts/ratchets.test.ts fails when a listed file no longer offends.
 packages/builder/src/worlds/engines/building/canvas2d/building-labels.js
 packages/builder/src/worlds/engines/building/canvas2d/building-view.js
-packages/builder/src/editor/canvas.js
-packages/builder/src/editor/editor-host.js
 packages/builder/src/editor/replay-panel.js
 packages/builder/src/worlds/shared/canvas2d/city-labels.js
 packages/builder/src/worlds/shared/canvas2d/world-kpis.js

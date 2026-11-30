@@ -3,11 +3,10 @@
 import * as React from "react";
 import { useSearch } from "wouter/use-browser-location";
 import type { Person, SkinDefinition, Society } from "@noopolis/model";
-import { closeSkinPreview, openSkinPreview } from "../../editor/index.js";
 import { categories, categoryHelp, destinations, libraryGroups, type LibraryCategory, type LibraryItem, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Icon } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
-import type { ViewState } from "../shared/index.ts";
+import { closeSkinPreview, openSkinPreview, type ViewState, type WorldSlot } from "../shared/index.ts";
 import { LibraryCard } from "./LibraryCard.tsx";
 import { LibraryEntryDialog } from "./LibraryEntryDialog.tsx";
 import { editLibraryAgent } from "./LibraryAgentForm.tsx";
@@ -144,9 +143,16 @@ export function LibrarySidebar({ data, project, ui, libraries, library, onAction
   );
 }
 
-interface ResultsProps { library: LibraryBrowser; project: Society | null | undefined; data: LibraryWorkspace; libraries: LibraryStore }
+interface ResultsProps {
+  library: LibraryBrowser;
+  project: Society | null | undefined;
+  data: LibraryWorkspace;
+  libraries: LibraryStore;
+  // The world view the app hands in for skin previews.
+  world: WorldSlot;
+}
 
-export function LibraryResults({ library, project, data, libraries }: ResultsProps): React.JSX.Element {
+export function LibraryResults({ library, project, data, libraries, world }: ResultsProps): React.JSX.Element {
   const [entry, setEntry] = React.useState<LibraryItem | null>(null);
   const { items, tab = "", source, label } = library;
   function editor(profile: Person | null, item: LibraryItem | null): void {
@@ -175,7 +181,7 @@ export function LibraryResults({ library, project, data, libraries }: ResultsPro
       {items.map((item) => <LibraryCard key={item.id} item={item} tab={tab} project={project} personal={source === "personal"} onOpen={open} />)}
     </section>
     ) : <p className="library-empty" role="status">{message}</p>}
-    {library.preview && <SkinWorldPreview key={library.preview.id} skin={library.preview} architecture={library.architecture} onClose={closeSkinPreview} />}
+    {library.preview && <SkinWorldPreview key={library.preview.id} skin={library.preview} architecture={library.architecture} world={world} onClose={closeSkinPreview} />}
     {entry && <LibraryEntryDialog item={entry} tab={tab} data={source === "official" ? {} : data}
       libraries={libraries} onClose={() => setEntry(null)} onAgent={editor} />}
   </>;
