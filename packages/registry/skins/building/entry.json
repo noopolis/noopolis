@@ -22,5 +22,5 @@
     "team": "office"
   },
   "transport": {},
-  "behavior": {}
+  "networks": {}
 }

@@ -1,0 +1,34 @@
+{
+  "kind": "behavior",
+  "slug": "historical-rome",
+  "name": "Historical Rome",
+  "description": "Roman transport as it was: on foot, on horseback, by cart or by boat, and any line is slow, rare and long at rest.",
+  "version": "0.1.0",
+  "order": 20,
+  "tags": [
+    "historical"
+  ],
+  "settings": {
+    "travelModes": [
+      "walk",
+      "horse",
+      "cart",
+      "boat"
+    ],
+    "transport": {
+      "bus": {
+        "speed": 5,
+        "dwell": 45,
+        "fleet": 1
+      },
+      "train": {
+        "speed": 6,
+        "dwell": 45
+      },
+      "tram": {
+        "speed": 6,
+        "dwell": 45
+      }
+    }
+  }
+}

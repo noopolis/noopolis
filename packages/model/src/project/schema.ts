@@ -2,6 +2,7 @@
 // Objects stay loose: a design may carry fields this version does not read, and they survive a round trip.
 // validateSociety enforces the finer rules with friendly messages and then checks this shape.
 import { z } from "zod";
+import { behaviorRefSchema, behaviorSettingsSchema } from "../behavior/behavior.ts";
 
 const record = z.record(z.string(), z.unknown());
 
@@ -197,6 +198,9 @@ export const societySchema = z.looseObject({
   follows: z.array(z.unknown()).optional(),
   sourceNotes: z.array(z.string()).optional(),
   cityLandscape: z.string().optional(),
+  // How the world runs: a registry preset (behavior/<slug>), then the project's own settings over it.
+  behavior: behaviorRefSchema.optional(),
+  behaviorSettings: behaviorSettingsSchema.optional(),
 });
 
 export type Position = z.infer<typeof positionSchema>;

@@ -32,6 +32,8 @@ export * from "./skins/registry.ts";
 export * from "./skins/renderers.ts";
 export * from "./skins/catalog.ts";
 export * from "./skins/transport-kinds.ts";
+export * from "./behavior/behavior.ts";
+export * from "./behavior/catalog.ts";
 export * from "./registry/entries.ts";
 export * from "./export/spawnfile.ts";
 export * from "./export/street-world-source.ts";
