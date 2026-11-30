@@ -1,5 +1,6 @@
 import { test, type TestContext } from "vitest";
 import assert from "node:assert/strict";
+import { watch } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -27,11 +28,32 @@ async function checkout(t: TestContext): Promise<string> {
   return path.join(base, "packages/builder");
 }
 
+// macOS delivers the copy's file events late. A late event on index.html, a config or a barrel makes the dev
+// server reload the page mid-test, so start the server only once the copy has been quiet for a while.
+function settled(dir: string, quiet = 2000, limit = 20000): Promise<void> {
+  return new Promise((resolve) => {
+    const watcher = watch(dir, { recursive: true });
+    const finish = (): void => {
+      clearTimeout(timer);
+      clearTimeout(deadline);
+      watcher.close();
+      resolve();
+    };
+    let timer = setTimeout(finish, quiet);
+    const deadline = setTimeout(finish, limit);
+    watcher.on("change", () => {
+      clearTimeout(timer);
+      timer = setTimeout(finish, quiet);
+    });
+  });
+}
+
 test("Vite runs the React source before a build, keeps browser history and refreshes edited components", { skip: !driver }, async (t) => {
   // Close the browser before the server, whichever of them started.
   const open: { dev?: ViteDevServer; browser?: Browser } = {};
   t.onTestFinished(async () => { await open.browser?.close(); await open.dev?.close(); });
   const copy = await checkout(t);
+  await settled(copy);
   const folder = path.join(copy, ".local", "draft");
   await mkdir(folder, { recursive: true });
   const dev = open.dev = await createServer({
