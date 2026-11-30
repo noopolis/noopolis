@@ -13,8 +13,8 @@ organization sources) as data. The builder never imports the `noopolis` CLI pack
 
 ## Source folders
 
-Strict TypeScript and React throughout; only `worlds/**/canvas2d/` (and a few worlds tests) stay JavaScript
-until three.js replaces them (the hierarchy and building engines already draw with three.js; see `docs/three-migration.md`). Layers, lowest first; a folder imports only the ones above it in this table:
+Strict TypeScript and React throughout; the three world engines draw with three.js (`docs/three-migration.md`).
+Layers, lowest first; a folder imports only the ones above it in this table:
 
 | Folder | Holds |
 |---|---|
@@ -37,10 +37,14 @@ Node-only marketplace loader behind `simulation/catalog`, so `workbench/shared` 
 worlds/
   contract/    WorldEngine and its types, skin dressing, runWorldContractTests, typed DOM-free services
   engines/     street (city, metropolis, roman-empire), building (building, summit, mind), hierarchy
-    <id>/      index.ts (the engine as the contract sees it), layout/ (pure, strict TS), canvas2d/ (drawing, JS)
-               or, once moved, three/ (DOM-free frame and three.js renderer) and view/ (DOM, input, live overlay)
-  shared/      layout/, canvas2d/ and three/ code two engines use: meshes, painters, robots, interiors,
-               live anchors, the orbit camera, the WebGL surface and screen strokes
+    <id>/      index.ts (the engine as the contract sees it), and up to three folders:
+               layout/  pure geometry: no meshes, no DOM, no three.js
+               three/   DOM-free meshes (scene builders, robots, signs) and the three.js renderer
+               view/    the DOM side: buttons, labels, input, live overlay, thumbnails
+  shared/      the same three folders for what two engines use: layout/ (cameras, city and building layout,
+               walking, weather streams), three/ (cityMesh, interiors, robots, traffic, the scene renderer,
+               orbit and axis cameras, WebGL surface, strokes) and view/ (scene painter and picking, the
+               software painter, live layer, orbit input, camera flight, floor navigation, wall outlines)
   host/        mounts whichever engine the manifest hands it, thumbnails (the pane markup is workbench/world-pane)
   manifest.ts  worldEngines, `as const satisfies Record<EngineId, WorldEngine>`, plus DOM helpers
 ```
@@ -50,19 +54,20 @@ worlds/
 - An engine mounts with its skin's dressing (vocabulary and transport names) and returns a view with
   `draw`, `resize`, `zoom`, `fit`, `pick(point)`, `setLiveFrame(frame)` and `dispose`. It draws observed
   frames and keeps no clock. `manifest-browser.test.ts` runs the contract kit against every engine.
-- dependency-cruiser keeps `layout/` free of drawing and DOM modules, engines apart, `shared/` free of
-  engines and the host free of engine imports, `three/` away from `canvas2d/`, and three.js inside the
-  `three/` folders. ESLint bans DOM globals in `layout/`.
-- `canvas2d/` stays JavaScript on the ratchet until three.js replaces it, one engine at a time
-  (`docs/three-migration.md` has the checklist). Its public surface is typed where the contract names it
-  (`contract/services.ts`, `manifest.ts`).
+- dependency-cruiser keeps `layout/` free of `three/`, `view/` and DOM modules, `three/` below `view/` and the
+  layers above `worlds/`, engines apart, `shared/` free of engines and the host free of engine imports, and
+  three.js inside the `three/` folders. ESLint bans DOM globals in `layout/`. `three/` code that needs the DOM
+  reaches it only through `globalThis` at call time (native sign glyphs), so plain Node still loads it.
+- `contract/services.ts` hands the live session, the world builder and the CLI the street scene builders,
+  router and pedestrian navigation with their real types.
+- Helpers only tests import are named `*-test-support.ts`; the dependency rules treat them as tests.
 - A WebGL view reports `memory()`; the contract kit fails if GPU geometry or textures survive `dispose()`.
 
 ## Rules
 
-- Strict TypeScript: no `any`, no casts through `unknown`, no `dangerouslySetInnerHTML` (ESLint). Panes are React
-  components; dialogs render through the `#dialog` host in `workbench/shared`.
-- `scripts/ratchets/builder-js.txt` and `raw-html.txt` only shrink; every remaining entry is under `worlds/`.
+- Strict TypeScript: no `any`, no `@ts-nocheck`, no casts through `unknown` (street and shared world tests
+  excepted), no JavaScript files in `src/`, no raw HTML writes and no `dangerouslySetInnerHTML` (ESLint). Panes
+  are React components; dialogs render through the `#dialog` host in `workbench/shared`.
 - Plain Node (`pnpm start`, the CLI server) loads `simulation/` and `worlds/`: no `.tsx` there and no import of
   `ui/components.ts` (`packages/noopolis/server/node-load.test.ts`).
 - `scripts/*.mjs` (play session, project wiring, clearance, tool probe, native
