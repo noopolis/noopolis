@@ -7,9 +7,9 @@ import { execFileSync } from "node:child_process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { parse } from "yaml";
-import { projectFiles } from "../export/index.js";
-import { demo } from "@noopolis/model";
-import { filterTar } from "@noopolis/model";
+import { compileProject } from "../export/spawnfile.ts";
+import { demo } from "./model.ts";
+import { filterTar } from "./tool-wiring.ts";
 test("the exported local MCP lists and invokes only the tools enabled for the agent", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-access-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
@@ -27,6 +27,7 @@ test("the exported local MCP lists and invokes only the tools enabled for the ag
   );
   const s = demo();
   const p = s.people[0];
+  assert.ok(p);
   p.toolsets = [
     {
       id: "kit",
@@ -43,10 +44,13 @@ test("the exported local MCP lists and invokes only the tools enabled for the ag
     },
   ];
   p.disabledTools = { desk: ["write"] };
-  const files = projectFiles(s);
-  await writeFile(path.join(dir, "access.tar"), files[filterTar]);
+  // The demo draws as a hierarchy, so no street session is involved.
+  const files = compileProject(s, () => ({}));
+  const archive = files[filterTar];
+  assert.ok(archive instanceof Uint8Array);
+  await writeFile(path.join(dir, "access.tar"), archive);
   execFileSync("tar", ["-xf", "access.tar"], { cwd: dir });
-  const spec = parse(files["agents/maya/Spawnfile"]).environment.mcp_servers[0];
+  const spec = parse(String(files["agents/maya/Spawnfile"])).environment.mcp_servers[0];
   const client = new Client({ name: "test", version: "1" });
   await client.connect(
     new StdioClientTransport({ command: process.execPath, args: [path.join(dir, "tool-access.cjs"), spec.args[1]] }),
@@ -56,7 +60,7 @@ test("the exported local MCP lists and invokes only the tools enabled for the ag
     (await client.listTools()).tools.map((t) => t.name),
     ["read"],
   );
-  assert.equal((await client.callTool({ name: "read", arguments: {} })).content[0].text, "handled");
+  assert.deepEqual((await client.callTool({ name: "read", arguments: {} })).content, [{ type: "text", text: "handled" }]);
   await assert.rejects(client.callTool({ name: "write", arguments: {} }), /disabled/);
   assert.equal(await readFile(log, "utf8"), "read\n");
 });

@@ -75,7 +75,6 @@ packages/builder/src/core/index.js
 packages/builder/src/core/layout.js
 packages/builder/src/core/layout.test.js
 packages/builder/src/core/live-frame.js
-packages/builder/src/core/model.test.js
 packages/builder/src/core/orbit-scope.js
 packages/builder/src/core/place-purposes.test.js
 packages/builder/src/core/public-transport-browser.test.js
@@ -83,8 +82,6 @@ packages/builder/src/core/public-transport.test.js
 packages/builder/src/core/routes.js
 packages/builder/src/core/shared-state.js
 packages/builder/src/core/shared-state.test.js
-packages/builder/src/core/street-road-changes.test.js
-packages/builder/src/core/tool-wiring.test.js
 packages/builder/src/core/visuals.js
 packages/builder/src/editor/canvas-content.js
 packages/builder/src/editor/canvas.js

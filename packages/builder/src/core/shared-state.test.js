@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { emptySociety, emptyWorkspace, STORAGE } from "@noopolis/model";
 import { draftKey, folderDismissed, restoreFolder } from "../export/index.js";
-import { workspaceStorage, withoutProject } from "./shared-state.js";
+import { mergeWorkspace, workspaceStorage, withoutProject } from "./shared-state.js";
 
 function browserStorage(t, initial) {
   const items = new Map([[STORAGE, JSON.stringify(initial)]]);
@@ -58,4 +58,17 @@ test("a removed folder stays closed through reload and can be explicitly reopene
   items.delete(draftKey(folder));
   delete next.dismissedFolders.sample;
   assert.equal(restoreFolder(folder, next, assert.fail).s.name, "On disk");
+});
+
+const close = (section, tick = 1) => ({ tick, section, closed: true });
+
+test("two editor tabs can add different road changes to the same day", () => {
+  const project = { id: "town" }, base = { active: "town", societies: [project] };
+  const edit = changes => ({ ...base, societies: [{ ...project, liveSession: { roadChanges: changes } }] });
+  const first = close("high"), second = close("low");
+  const merged = mergeWorkspace(base, edit([first]), edit([second]));
+  assert.deepEqual(merged.societies[0].liveSession.roadChanges, [first, second]);
+  const reopen = { ...first, closed: false };
+  const next = mergeWorkspace(merged, edit([reopen, second]), edit([first, second, close("bridge", 5)]));
+  assert.deepEqual(next.societies[0].liveSession.roadChanges, [reopen, second, close("bridge", 5)]);
 });
