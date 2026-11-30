@@ -6,7 +6,8 @@ import {
 } from "@noopolis/model";
 import { Field, SelectField, type Choices } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
-import { PromptField, SkinSample, modal, promptValue, requiredName, textValue } from "../shared/index.ts";
+import { SkinSample } from "./SkinSample.tsx";
+import { PromptField, modal, promptValue, requiredName, textValue } from "../shared/index.ts";
 
 const option = (n: { id: string; name: string }): [string, string] => [n.id, n.name];
 const colourNames = ["Lavender", "Apricot", "Mint", "Gold"];

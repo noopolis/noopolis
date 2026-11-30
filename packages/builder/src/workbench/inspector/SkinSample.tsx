@@ -3,7 +3,7 @@ import { architectureKits, type SkinDefinition, type Society } from "@noopolis/m
 import { libraryDesign, registryTemplate } from "../../simulation/catalog/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { sceneThumbnail } from "../../worlds/manifest.ts";
-import { skinPreviewUrl } from "./routes.ts";
+import { skinPreviewUrl } from "../shared/index.ts";
 
 export interface SkinExample { skin: SkinDefinition; project: Society; label: string; caption: string }
 
