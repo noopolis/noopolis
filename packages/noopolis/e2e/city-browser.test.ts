@@ -48,7 +48,9 @@ test(
       await browser.close();
       await closed(server);
     });
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }),
+    // Reduced motion opens the live session paused at its first tick, so residents stay where the
+    // saved design seats them however long a slow runner takes to reach each step.
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }),
       errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(new URL("canvas?project=" + s.id, url).href);
@@ -198,7 +200,7 @@ test(
       assert.ok(toolbar && toolbar.x >= 0 && toolbar.x + toolbar.width <= width);
     }
 
-    const offline = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    const offline = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
     const requests: string[] = [];
     offline.on("request", (r) => {
       if (/^https?:/.test(r.url())) requests.push(r.url());
