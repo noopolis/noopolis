@@ -1,5 +1,5 @@
 // The new-, edit- and apply-skin actions: they open the forms and save what they return.
-import { chosenSkin, dropNode, entity, kind, repairLeads, sceneHash, setSkin, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
+import { chosenSkin, dropNode, entity, kind, repairLeads, sceneHash, setBehavior, setSkin, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
 import { skins } from "../../worlds/contract/index.ts";
 import { confirmChange, pageUrl, personForm, sceneUrl, type ViewState } from "../shared/index.ts";
 import { relationForm, societyForm, teamForm, type TeamEdit } from "./forms.tsx";
@@ -125,8 +125,9 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
       }
       case "edit-society": {
         if (s.rootGroupId) return edit("edit-team", s.rootGroupId);
-        societyForm(s, (name, description, prompt, cityLandscape, skin, cityArchitecture) => {
+        societyForm(s, (name, description, prompt, cityLandscape, skin, cityArchitecture, behavior) => {
           changeSkin(s, s, skin);
+          setBehavior(s, behavior);
           Object.assign(s, { name, description, prompt, cityLandscape, cityArchitecture });
           persist();
         });
@@ -139,9 +140,10 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
           s,
           t,
           n && kind(s, n) === "team" ? n.id : ui.focus === s.id ? s.rootGroupId || null : ui.focus,
-          (v, skin) => {
+          (v, skin, behavior) => {
             if (t) {
               changeSkin(s, t, skin);
+              if (behavior !== undefined) setBehavior(s, behavior);
               v.sceneRenderer = t.sceneRenderer;
               if (t.id === s.rootGroupId) {
                 Object.assign(s, { cityArchitecture: v.cityArchitecture });

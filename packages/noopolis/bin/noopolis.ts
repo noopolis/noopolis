@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Usage: noopolis [folder] [--port N]
-//        noopolis create <kind> <name> [dir]
+//        noopolis create <kind> <name> [dir] [--behavior <slug>]
 // Opens the editor on a local folder via a 127.0.0.1-only server. Never opens
 // a browser and never writes to the folder until you save.
 import { realpathSync } from "node:fs";
@@ -10,7 +10,7 @@ import { startNoopolis } from "../server/server.ts";
 export interface CliArgs { folder: string | undefined; port: number; help?: boolean }
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <society|organization|team|skin> <name> [dir]\n";
+const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <society|organization|team|skin> <name> [dir] [--behavior <slug>]\n";
 
 export function parseArgs(argv: string[]): CliArgs {
   const out: CliArgs = { folder: undefined, port: 0 };
@@ -31,11 +31,22 @@ export function parseArgs(argv: string[]): CliArgs {
   return out;
 }
 
-export function parseCreate(argv: string[]): { kind: string; name: string; dir: string | undefined } {
-  const [kind, name, dir, ...extra] = argv;
-  if (!kind || !name || extra.length || argv.some((a) => a.startsWith("-")))
-    throw new Error("Expected: create <kind> <name> [dir]");
-  return { kind, name, dir };
+export interface CreateArgs { kind: string; name: string; dir: string | undefined; behavior?: string }
+
+export function parseCreate(argv: string[]): CreateArgs {
+  const positional: string[] = [];
+  let behavior: string | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i] ?? "";
+    if (a === "--behavior") behavior = argv[++i] ?? "";
+    else if (a.startsWith("--behavior=")) behavior = a.slice(11);
+    else if (a.startsWith("-")) throw new Error(`Unknown option: ${a}`);
+    else positional.push(a);
+  }
+  const [kind, name, dir, ...extra] = positional;
+  if (!kind || !name || extra.length || behavior === "" || behavior?.startsWith("-"))
+    throw new Error("Expected: create <kind> <name> [dir] [--behavior <slug>]");
+  return { kind, name, dir, ...(behavior ? { behavior } : {}) };
 }
 
 async function create(argv: string[]): Promise<number> {

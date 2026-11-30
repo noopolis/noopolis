@@ -9,7 +9,8 @@ import {
 import { BoundaryError, cleanRelative } from "@noopolis/model/folder";
 import { liveSessionFiles } from "@noopolis/builder/live";
 
-export const projectKinds: readonly string[] = registryKinds;
+// Every kind but a behavior preset makes a project; a preset only says how one runs.
+export const projectKinds: readonly string[] = registryKinds.filter((kind) => kind !== "behavior");
 // Package names from when every preset was its own npm package.
 const oldPrefixes: Record<string, string> = { society: "society", organization: "org", team: "team", skin: "skin" };
 
@@ -37,6 +38,14 @@ export async function registryProject(entry: RegistryEntry): Promise<Society> {
   return reidProject(society, uid(society.name));
 }
 
+export function findBehavior(index: RegistryIndex, name: string): RegistryEntry {
+  const slug = name.replace(/^behaviors?\//, "");
+  const entry = index.entries.find((e) => e.kind === "behavior" && e.slug === slug);
+  if (entry) return entry;
+  const known = index.entries.filter((e) => e.kind === "behavior").map((e) => e.slug);
+  throw new BoundaryError(`No behavior named ${name}. Available: ${known.join(", ")}.`);
+}
+
 async function emptyTarget(dir: string): Promise<void> {
   const entries = await fs.readdir(dir).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return null;
@@ -47,11 +56,14 @@ async function emptyTarget(dir: string): Promise<void> {
 }
 
 /** Writes noopolis.json and the Spawnfile sources. Resolves { dir, entry, files }. */
-export interface CreateOptions { kind: string; name: string; dir?: string | undefined; cwd?: string }
+export interface CreateOptions { kind: string; name: string; dir?: string | undefined; cwd?: string; behavior?: string | undefined }
 
-export async function createProject({ kind, name, dir, cwd = process.cwd() }: CreateOptions): Promise<{ dir: string; entry: RegistryEntry; files: string[] }> {
-  const entry = findEntry(await registryIndex(), kind, name);
+export async function createProject({ kind, name, dir, cwd = process.cwd(), behavior }: CreateOptions): Promise<{ dir: string; entry: RegistryEntry; files: string[] }> {
+  const index = await registryIndex();
+  const entry = findEntry(index, kind, name);
   const society = await registryProject(entry);
+  // The project runs by the named preset in its own skin: behavior and costume combine freely.
+  if (behavior) society.behavior = entryRef(findBehavior(index, behavior));
   const target = path.resolve(cwd, dir ?? entry.slug);
   const files: ProjectFiles = {
     ...compileProject(society, liveSessionFiles),
