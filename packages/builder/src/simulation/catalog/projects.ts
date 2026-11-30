@@ -33,7 +33,7 @@ export function blankProject(name: string, type = "society", skin = "", architec
     project.teams.push(root);
     project.rootGroupId = root.id;
   }
-  if (skin) setSkin(project, project, skin);
+  if (skin) setSkin(project, project, skin, { keepLayout: false });
   if (architecture) project.cityArchitecture = architecture;
   return project;
 }

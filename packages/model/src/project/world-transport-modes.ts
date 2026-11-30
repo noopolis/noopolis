@@ -1,4 +1,3 @@
-import type { Society } from "./schema.ts";
 
 // Resident trip values retain their display spelling in the project and use
 // native lower-case modes in Simfile. Unrecognized authored modes stay intact.
@@ -12,7 +11,7 @@ export function travelModeId(value: unknown): string {
   return Object.hasOwn(aliases, name) ? aliases[name] as string : name;
 }
 
-export function readLocalTravelModes(project: Pick<Society, "liveSession">): string[] | undefined {
+export function readLocalTravelModes(project: { liveSession?: { travelModes?: unknown } | undefined }): string[] | undefined {
   const modes: unknown = project.liveSession?.travelModes;
   if (modes === undefined) return;
   if (!Array.isArray(modes) || !modes.includes("walk") || new Set(modes).size !== modes.length ||
