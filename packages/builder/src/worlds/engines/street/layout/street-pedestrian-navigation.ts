@@ -4,7 +4,7 @@ import { extendWalk, indoorEdges, pedestrianGraph, platformWalk, reverseWalkingG
 import type { GateMark, ParkingSlot, WalkAnchor, WalkLeg, WalkNavigation } from "./indoor-navigation.ts";
 import { buildingLocator } from "../../../shared/layout/live-anchors.ts";
 import type { Located } from "../../../shared/layout/live-anchor-types.ts";
-import { sceneKind, isBuildingSkin } from "@noopolis/model";
+import { sceneLayout, isBuildingSkin } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 import { busFootDistance } from "../../../shared/layout/street-bus-walk.ts";
 import type { BusPlace } from "../../../shared/layout/street-bus-walk.ts";
@@ -83,7 +83,7 @@ export function installPedestrianNavigation(project: Society, world: PedestrianW
   getStreets: () => PedestrianStreets | null | undefined): boolean {
   const actors = participants(world);
   if (!actors.size) return false;
-  const streets = getStreets(), kind = sceneKind(project);
+  const streets = getStreets(), kind = sceneLayout(project);
   let locate: PedestrianLocate | undefined = streets?.locate;
   if (!locate) {
     if (!isBuildingSkin(kind)) return false;

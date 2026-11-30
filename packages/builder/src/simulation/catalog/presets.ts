@@ -141,7 +141,7 @@ export function registryWorld(ref: string): Society {
 
 export const societyPresets: Template[] = registry.registryEntries.filter(hasWorld).map((entry) => {
   const s = registryWorld(entryRef(entry));
-  setSkin(s, s, skinId(entry));
+  setSkin(s, s, skinId(entry), { keepLayout: false });
   s.projectType ??= "society";
   applyDailyRoutines(s);
   const template = captureTemplate(s, s, "society-" + entry.slug);

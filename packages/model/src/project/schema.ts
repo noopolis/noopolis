@@ -86,6 +86,8 @@ const nodeFields = {
   overviewPosition: positionSchema.optional(),
   cityArchitecture: z.string().optional(),
   sceneRenderer: z.string().optional(),
+  // The skin whose layout the world's geometry follows, kept when another skin on the same engine dresses it.
+  worldLayout: z.string().optional(),
 };
 
 export const teamSchema = z.looseObject({

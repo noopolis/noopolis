@@ -3,7 +3,7 @@ import { citySolids } from "../../../shared/layout/city-solids.ts";
 import { romanCoast, romanGround, romanRoads, romanSettlement, romanTerrain } from "./roman-empire-landscape.ts";
 import type { RomanSettlement } from "./roman-empire-landscape.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
-import { isHousehold, sceneSubtree, isBuildingSkin } from "@noopolis/model";
+import { isHousehold, nodeLayout, sceneSubtree, isBuildingSkin } from "@noopolis/model";
 import type { Society, Team } from "@noopolis/model";
 import { appendMesh, metropolisScene, neighborhoodScene, placeCity } from "./street-models.ts";
 import type { ProvinceRegion, StreetBounds, StreetDistrict, StreetRegion, StreetScene, TownRegion } from "./street-scene.ts";
@@ -16,7 +16,7 @@ function isBuilding(group: Team): boolean {
 }
 
 function settlementModel(project: Society, group: Team, includeDistricts: boolean, dressing: StreetDressing | undefined): StreetScene {
-  const village = group.sceneRenderer === "city";
+  const village = nodeLayout(group) === "city";
   const skin = village ? "city" : "metropolis";
   const branch = sceneSubtree(project, group, skin, isBuilding(group));
   // A standalone venue still occupies its own lot when placed in a region.

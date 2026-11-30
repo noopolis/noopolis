@@ -1,4 +1,4 @@
-import { sceneArchitecture, sceneKind } from "@noopolis/model";
+import { sceneArchitecture, sceneLayout } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 import { addCanalRoutines, canAddCanalRoutines, type SavedWorld } from "./canal-routines.ts";
 import { canalWard } from "./canal-ward.ts";
@@ -23,7 +23,7 @@ export function adoptSavedCanalRoutines(project: Society, world?: SavedWorld | n
 export function streetTrafficSetting(
   project: Society, world: TrafficWorld, input: { publicVariables: string[] },
 ): "source" | "on" | "off" | null {
-  if (!["city", "metropolis"].includes(sceneKind(project)) || sceneArchitecture(project) !== "modern") return null;
+  if (!["city", "metropolis"].includes(sceneLayout(project)) || sceneArchitecture(project) !== "modern") return null;
   if (world.variables?.street_traffic_distance || world.generators?.street_traffic_odometer) return "source";
   return input.publicVariables.includes("street_traffic_distance") ? "on" : "off";
 }

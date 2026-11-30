@@ -1,4 +1,4 @@
-import { sceneKind } from "@noopolis/model";
+import { sceneLayout } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 import { streetLocator } from "../../../shared/layout/live-anchors.ts";
 import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
@@ -30,7 +30,7 @@ export function streetContext(project: Society): StreetContextReader {
   let map: StreetContext | null | undefined;
   return () => {
     if (map !== undefined) return map;
-    const build = streetSceneModel(sceneKind(project));
+    const build = streetSceneModel(sceneLayout(project));
     map = null;
     if (build) {
       const city = build(project, true, false);
