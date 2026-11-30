@@ -1,7 +1,7 @@
 import type { Society } from "@noopolis/model";
 import type { WorldDressing } from "../../../contract/world-engine.ts";
 import { createPlaceIndex, searchPlaces, type PlaceEntry, type TrackedVehicle } from "../layout/street-place-index.ts";
-import type { StreetScene } from "../three/street-scene.ts";
+import type { StreetScene } from "../layout/street-scene.ts";
 import { createFinderMap, type FinderMap } from "./street-finder-map.ts";
 import { filterPills, finderDialog, finderFilters, fitDialog, resultRow } from "./street-finder-dom.ts";
 import type { ActorPose } from "./street-view-types.ts";

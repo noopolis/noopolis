@@ -7,7 +7,7 @@ import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.t
 import { sessionInput } from "../../../../simulation/live/index.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { projectFiles } from "../../../../simulation/export/index.ts";
-import { metropolisScene } from "../three/street-models.ts";
+import { metropolisScene } from "./street-models.ts";
 import type { CameraPose } from "../../../shared/layout/scene-camera.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;

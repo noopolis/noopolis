@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptySociety, teamFields } from "@noopolis/model";
 import { composeStreetNetwork, joinRegionalPaths, streetNetwork } from "./street-network.ts";
-import { createStreetRouter } from "../three/street-paths.ts";
-import { metropolisScene, neighborhoodScene } from "../three/street-models.ts";
+import { createStreetRouter } from "./street-paths.ts";
+import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import type { Team } from "@noopolis/model";
 import type { Point3 } from "./street-path-types.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
-import type { RouterCity } from "../three/street-scene.ts";
+import type { RouterCity } from "./street-scene.ts";
 
 test("a new city's homes and offices generate routes from geometry after each layout edit", () => {
   const project = { ...emptySociety("Hill market"), projectType: "society" };

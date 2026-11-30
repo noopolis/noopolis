@@ -7,10 +7,12 @@ import { placeAt } from "../view/scene-picking.ts";
 import { mountRoofName } from "./city-signs.ts";
 import type { RoofPlace } from "./city-signs.ts";
 import type { Point } from "../layout/scene-camera.ts";
-import { drawCityPark } from "../../engines/street/three/city-parks.ts";
-import { metropolisScene, neighborhoodScene, placeCity } from "../../engines/street/three/street-models.ts";
+import { drawCityPark } from "../../engines/street/layout/city-parks.ts";
+import { placeCity } from "../../engines/street/layout/street-models.ts";
+import { drawnMetropolisScene as metropolisScene, drawnNeighborhoodScene as neighborhoodScene, streetLettering }
+  from "../../engines/street/three/street-drawing.ts";
 import { streetNetwork } from "../../engines/street/layout/street-network.ts";
-import type { StreetBuilding, StreetScene } from "../../engines/street/three/street-scene.ts";
+import type { StreetBuilding, StreetScene } from "../../engines/street/layout/street-scene.ts";
 
 // A point read as three numbers, NaN where one is missing so any comparison fails.
 const xyz = (p: Point): [number, number, number] => [p[0] ?? NaN, p[1] ?? NaN, p[2] ?? NaN];
@@ -50,7 +52,7 @@ test("park lettering floats above the trees and the real glyphs can be picked at
     const mesh = cityMesh(), park: StreetBuilding = { id: "garden", kind: "park", name: "Cedar Gardens", x: 2, z: -1, side: 1,
       use: "park", members: [], plan: { floors: [[]] }, district: "", unitSites: [],
       shell: { width: 0, depth: 0, base: 0, height: 0, first: 0, end: 0 }, entrance: [0, 0, 0], anchor: [0, 0, 0] };
-    drawCityPark(mesh, park, metropolis);
+    drawCityPark(mesh, park, metropolis, streetLettering);
     const sign = need(park.parkSign);
     assert.equal(sign.name, park.name);
     const trees = mesh.faces.slice(0, sign.firstFace), letters = mesh.faces.slice(sign.firstFace, sign.firstFace + sign.faceCount);

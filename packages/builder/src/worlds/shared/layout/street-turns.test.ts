@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { canalMetropolis } from "../../../simulation/catalog/index.ts";
-import { metropolisScene, neighborhoodScene } from "../../engines/street/three/street-models.ts";
-import { createStreetRouter } from "../../engines/street/three/street-paths.ts";
+import { metropolisScene, neighborhoodScene } from "../../engines/street/layout/street-models.ts";
+import { createStreetRouter } from "../../engines/street/layout/street-paths.ts";
 import { sampledPath } from "./street-paths-graph.ts";
 import type { Point3 } from "./street-turns.ts";
 import { must } from "./layout-test-support.ts";

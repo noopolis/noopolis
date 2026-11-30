@@ -1,23 +1,25 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { buildingLayout } from "../layout/building-layout.ts";
-import { metropolisScene, neighborhoodScene } from "../../engines/street/three/street-models.ts";
-import { buildingFloor, buildingMesh } from "./building-mesh.ts";
+import { metropolisScene, neighborhoodScene } from "../../engines/street/layout/street-models.ts";
+import { buildingMesh } from "./building-mesh.ts";
+import { buildingFloor } from "../layout/building-floor.ts";
 import { canalWard, registryWorld } from "../../../simulation/catalog/index.ts";
-import { cutawayBuilder, floorInWorld } from "./city-cutaway.ts";
+import { cutawayBuilder } from "./city-cutaway.ts";
+import { floorInWorld } from "../layout/city-floors.ts";
 import { anchorsOnly, materialRgb } from "./city-mesh.ts";
 import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
 import { placeAt } from "../view/scene-picking.ts";
-import { buildingLocator, streetLocator } from "./live-anchors.ts";
-import { robotSeatHeight } from "./robot-body-chassis.ts";
+import { buildingLocator, streetLocator } from "../layout/live-anchors.ts";
+import { robotSeatHeight } from "../layout/robot-measures.ts";
 import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
 import { sceneBranch } from "@noopolis/model";
 import { summitScene } from "../../engines/building/view/summit-scene.ts";
 import { summitWorld } from "../../../simulation/summit/index.ts";
 
-import type { CityMesh, MeshFace, SeatedBody } from "./city-mesh.ts";
-import type { CutawayPlace, Point3 } from "./interior-types.ts";
-import type { Anchor, Placed } from "./live-anchor-types.ts";
+import type { CityMesh, CitySolids, MeshFace, SeatedBody } from "./city-mesh.ts";
+import type { CutawayPlace, Point3 } from "../layout/interior-types.ts";
+import type { Anchor, Placed } from "../layout/live-anchor-types.ts";
 
 // A lookup that must hit: the test world always has the place, room or person it names.
 function need<T>(value: T | undefined | null, what: string): T {
@@ -33,7 +35,7 @@ const shape = (site: { building: object }): CutawayPlace => site.building as Cut
 const near = (a: number, b: number): void => assert.ok(Math.abs(a - b) < 1e-8, `${a} should equal ${b}`);
 // A robot body with its position as the three numbers it always has.
 type Body = Omit<SeatedBody, "at"> & { at: Point3 };
-const at = (scene: { mesh: CityMesh }, id: string): Body => {
+const at = (scene: { mesh: CitySolids }, id: string): Body => {
   const body = need(scene.mesh.robotBodies.find(body => body.id === id), id);
   return { ...body, at: [body.at[0] ?? NaN, body.at[1] ?? NaN, body.at[2] ?? NaN] };
 };

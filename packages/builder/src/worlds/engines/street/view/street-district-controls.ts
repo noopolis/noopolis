@@ -1,6 +1,6 @@
 import { createDistrictView } from "../three/city-district-view.ts";
 import type { DistrictFrame, DistrictOptions } from "../three/city-district-view.ts";
-import type { StreetScene } from "../three/street-scene.ts";
+import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { placeLabel } from "../../../shared/view/scene-labels.ts";
 import type { Occupied } from "../../../shared/view/scene-labels.ts";
@@ -25,7 +25,7 @@ interface Prepared { plan: boolean; focusId: string | null | undefined; interior
 
 // The World buttons provide keyboard access at the actual projected lettering.
 // Pointer picking goes through the mesh so a nearer building can cover a name.
-export function streetDistrictControls(canvas: HTMLCanvasElement, city: StreetScene, project: Society, ui: DistrictUi,
+export function streetDistrictControls(canvas: HTMLCanvasElement, city: DrawnStreetScene, project: Society, ui: DistrictUi,
   redraw: () => void): DistrictControls {
   const footprints = new Map([...(city.districtFootprints || [])].filter(([id]) => id !== project.id && !city.regions?.has(id)));
   if (!footprints.size) return { reserved: [], hit: () => null, prepare: () => undefined, dispose() {} };

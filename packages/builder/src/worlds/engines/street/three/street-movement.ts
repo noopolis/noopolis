@@ -6,9 +6,9 @@ import { indoorTripFraction } from "../../../shared/layout/street-clearance-path
 import { busFootPose, observedFoot } from "../../../shared/layout/street-bus-walk.ts";
 import type { FootQueue } from "../../../shared/layout/street-bus-walk.ts";
 import type { Location } from "../../../shared/layout/street-walk-routes.ts";
-import type { Located } from "../../../shared/three/live-anchor-types.ts";
+import type { Located } from "../../../shared/layout/live-anchor-types.ts";
 import type { Point3 } from "../layout/street-path-types.ts";
-import type { StreetRoute, TransitRequest, TransitSeat, TransitVisit } from "./street-router-types.ts";
+import type { StreetRoute, TransitRequest, TransitSeat, TransitVisit } from "../layout/street-router-types.ts";
 
 // A live agent on a trip, with the fields the street frame adds to it.
 export type StreetAgent = LiveAgent & { vehicleMode?: string | undefined; vehicleAt?: number[] | undefined; queueIndex?: number | undefined };

@@ -6,7 +6,7 @@ import type { FrameSampler } from "../../../../simulation/live/index.ts";
 import type { LiveFrame } from "../../../../simulation/live/index.ts";
 import { streetPose } from "./street-movement.ts";
 import type { StreetAgent, StreetLocate } from "./street-movement.ts";
-import type { StreetRoute } from "./street-router-types.ts";
+import type { StreetRoute } from "../layout/street-router-types.ts";
 import { busFootPose } from "../../../shared/layout/street-bus-walk.ts";
 import type { BusPlace, FootQueue } from "../../../shared/layout/street-bus-walk.ts";
 import type { SampledPath } from "../../../shared/layout/street-paths-graph.ts";

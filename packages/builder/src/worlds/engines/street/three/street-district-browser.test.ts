@@ -7,7 +7,7 @@ import { canalMetropolis, registryWorld } from "../../../../simulation/catalog/i
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { emptyWorkspace, STORAGE, cityHome } from "@noopolis/model";
-import { metropolisScene, neighborhoodScene } from "./street-models.ts";
+import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import { createDistrictView } from "./city-district-view.ts";
 import type { DistrictLabel } from "./city-district-view.ts";
 import type { DistrictFootprint } from "../layout/street-district-footprints.ts";

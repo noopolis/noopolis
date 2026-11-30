@@ -8,7 +8,7 @@ import { projectFiles } from "../../../../simulation/export/index.ts";
 import { steppedBridge } from "./street-footbridge.ts";
 import type { PathEdge } from "./street-path-types.ts";
 import type { MeshFace } from "../../../shared/three/city-mesh.ts";
-import { metropolisScene, neighborhoodScene } from "../three/street-models.ts";
+import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 
 test("the painted steps at each canal bank are two-way walks the Simfile does not narrow", () => {
   const skins: [string, typeof neighborhoodScene][] = [["city", neighborhoodScene], ["metropolis", metropolisScene]];

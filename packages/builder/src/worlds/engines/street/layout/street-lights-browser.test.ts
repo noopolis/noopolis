@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import type { cityLighting } from "../../../shared/layout/city-lighting.ts";
 import type { testPainter } from "../../../shared/view/painter-test-support.ts";
-import type { metropolisScene } from "../three/street-models.ts";
+import type { drawnMetropolisScene } from "../three/street-drawing.ts";
 import type { streetLampPools } from "./street-lights.ts";
 import type { Point, SceneCamera } from "../../../shared/layout/scene-camera.ts";
 
@@ -14,7 +14,7 @@ declare global {
 }
 interface LampTest {
   canalMetropolis: typeof canalMetropolis;
-  metropolisScene: typeof metropolisScene;
+  metropolisScene: typeof drawnMetropolisScene;
   streetLampPools: typeof streetLampPools;
   cityLighting: typeof cityLighting;
   testPainter: typeof testPainter;
@@ -29,7 +29,7 @@ test("the actual lamp head and a bounded patch of pavement brighten in both nigh
         resolveDir: fileURLToPath(new URL(".", import.meta.url)),
         contents: [
           'import {canalMetropolis} from "../../../../simulation/catalog/canal-ward.ts";',
-          'import {metropolisScene} from "../three/street-models.ts";',
+          'import {drawnMetropolisScene as metropolisScene} from "../three/street-drawing.ts";',
           'import { streetLampPools } from "./street-lights.ts";',
           'import {cityLighting} from "../../../shared/layout/city-lighting.ts";',
           'import {testPainter} from "../../../shared/view/painter-test-support.ts";',

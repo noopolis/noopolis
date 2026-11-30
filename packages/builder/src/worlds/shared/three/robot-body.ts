@@ -6,8 +6,8 @@ import { finishTintedMesh } from "./robot-body-geometry.ts";
 import { drawAerial, drawEars, drawFace, drawHelmet } from "./robot-body-head.ts";
 import { sleepingRobotParts } from "./robot-body-sleep.ts";
 
-export { robotSeatHeight } from "./robot-body-chassis.ts";
-export { robotPillowHeight, robotPillowOffset, simpleSleepingRobot } from "./robot-body-sleep.ts";
+export { robotPillowHeight, robotPillowOffset, robotSeatHeight } from "../layout/robot-measures.ts";
+export { simpleSleepingRobot } from "./robot-body-sleep.ts";
 
 type PartCache<K> = Map<K, CityMesh>;
 const chassis: PartCache<string> = new Map(), helmets: PartCache<number> = new Map(), faces: PartCache<string> = new Map();

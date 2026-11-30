@@ -3,7 +3,7 @@
 import type { BuildingLayout } from "../../../shared/layout/building-layout.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { LiveFrame } from "../../../contract/world-engine.ts";
-import { headRadii } from "../../../shared/three/robot-head-mesh.ts";
+import { headRadii } from "../../../shared/layout/mind-furniture.ts";
 
 export interface MindVoice {
   update(frame: LiveFrame | null): void;

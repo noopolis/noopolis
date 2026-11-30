@@ -1,6 +1,6 @@
 import { sceneCamera as cityCamera, type CameraPose, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { framingPose, type CameraFlight } from "../../../shared/view/camera-flight.ts";
-import type { StreetScene } from "../three/street-scene.ts";
+import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { streetOccludes } from "../three/street-vehicle-picking.ts";
 import type { FollowEntry, FrameTarget, Landmark, ActorPose, StreetUi } from "./street-view-types.ts";
 
@@ -8,7 +8,7 @@ interface PlatformView { yaw: number; tilt: number }
 
 // Start facing the track. In a street canyon, look further along it or from
 // higher up until the waiting area and the stopped vehicle clear the roofs.
-function platformView(walk: Point, ride: Point, city: StreetScene, cameraFor: (view?: PlatformView) => SceneCamera): PlatformView | undefined {
+function platformView(walk: Point, ride: Point, city: DrawnStreetScene, cameraFor: (view?: PlatformView) => SceneCamera): PlatformView | undefined {
   const [x = 0, y = 0, z = 0] = walk, scale = city.residentScale ?? 1;
   const facing = Math.atan2((ride[0] ?? 0) - x, (ride[2] ?? 0) - z);
   const points: Point[] = [-2, 0, 2].flatMap(offset => {
@@ -31,7 +31,7 @@ function platformView(walk: Point, ride: Point, city: StreetScene, cameraFor: (v
   return best;
 }
 
-export function frameStreetLandmark(place: FrameTarget, city: StreetScene, space: HTMLElement, ui: StreetUi, from: SceneCamera | undefined,
+export function frameStreetLandmark(place: FrameTarget, city: DrawnStreetScene, space: HTMLElement, ui: StreetUi, from: SceneCamera | undefined,
   flight: CameraFlight, draw: () => void): void {
   if (!from) return;
   const walk = place.walk || place.at;
@@ -58,7 +58,7 @@ export interface FoundPlaceSteps {
 // A place chosen in the finder, with where an agent's home site is.
 export interface FoundPlace extends FollowEntry { siteId?: string | undefined }
 
-export function visitFoundPlace(entry: FoundPlace, city: StreetScene, { open, go, inspect, showLandmark, agentPose }: FoundPlaceSteps): unknown {
+export function visitFoundPlace(entry: FoundPlace, city: DrawnStreetScene, { open, go, inspect, showLandmark, agentPose }: FoundPlaceSteps): unknown {
   if (entry.type !== "agent") return open(entry.id);
   const pose = agentPose(entry.id);
   const inside = pose?.inside;

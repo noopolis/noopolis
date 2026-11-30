@@ -1,5 +1,5 @@
-import { streetLocator } from "../../../shared/three/live-anchors.ts";
-import type { Anchor, ResolveSite } from "../../../shared/three/live-anchor-types.ts";
+import { streetLocator } from "../../../shared/layout/live-anchors.ts";
+import type { Anchor, ResolveSite } from "../../../shared/layout/live-anchor-types.ts";
 import { footFlowState } from "../../../shared/view/street-foot-flow.ts";
 import { sceneArchitecture, type Society } from "@noopolis/model";
 import { smooth } from "../../../contract/live-frame.ts";
@@ -9,7 +9,7 @@ import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { CityLight } from "../../../shared/layout/city-lighting.ts";
 import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import type { LiveAgent } from "../../../contract/live-frame.ts";
-import { createStreetRouter } from "../three/street-paths.ts";
+import { createStreetRouter } from "../layout/street-paths.ts";
 import { streetPose, streetServices, walkwayMesh, type PoseFields, type RecordedPlaces, type StreetPose } from "../three/street-movement.ts";
 import { streetFleet, type FleetCar } from "../layout/street-vehicles.ts";
 import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
@@ -17,8 +17,8 @@ import { waitingRiders, type WaitingAgent } from "../layout/street-platform-crow
 import { trafficInstances, type TrafficInstance, type TrafficPose } from "../../../shared/three/traffic-models.ts";
 import { createCityWeather, type WeatherStreams } from "../../../shared/layout/city-weather.ts";
 import { streetWeatherSurface } from "../../../shared/three/city-weather-surface.ts";
-import { publicMode } from "../three/street-transit-world.ts";
-import type { StreetScene } from "../three/street-scene.ts";
+import { publicMode } from "../layout/street-transit-world.ts";
+import type { StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { crowdPlaces } from "./street-crowd-places.ts";
 

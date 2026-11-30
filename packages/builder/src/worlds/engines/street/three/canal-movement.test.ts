@@ -7,17 +7,17 @@ import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { designFiles } from "../../../../simulation/export/index.ts";
-import { streetLocator } from "../../../shared/three/live-anchors.ts";
+import { streetLocator } from "../../../shared/layout/live-anchors.ts";
 import { engineSource, frameTransition } from "../../../../simulation/live/index.ts";
 import type { FleetCar } from "../layout/street-vehicles.ts";
 import type { LiveFrame, SessionInput, SimEvent, SimSample } from "../../../../simulation/live/index.ts";
 import { normalizeLiveFrame } from "../../../contract/live-frame.ts";
-import { metropolisScene } from "./street-models.ts";
+import { metropolisScene } from "../layout/street-models.ts";
 import { streetPose } from "./street-movement.ts";
 import type { StreetPose } from "./street-movement.ts";
-import { createStreetRouter } from "./street-paths.ts";
+import { createStreetRouter } from "../layout/street-paths.ts";
 import { streetFleet } from "../layout/street-vehicles.ts";
-import { streetNavigation } from "../../../shared/three/street-site-navigation.ts";
+import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
 import { trafficInstances } from "../../../shared/three/traffic-models.ts";
 
 // One step of the downloaded engine.

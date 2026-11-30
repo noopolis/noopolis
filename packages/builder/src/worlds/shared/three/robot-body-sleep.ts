@@ -6,8 +6,7 @@ import { alloy, finishTintedMesh, graphite, instanceEnamel } from "./robot-body-
 
 // The horizontal origin is on the mattress. The back of the helmet touches
 // the pillow here. Local +X goes from toes to pillow, and the visor looks up.
-export const robotPillowOffset = .34;
-export const robotPillowHeight = .09;
+import { robotPillowHeight, robotPillowOffset } from "../layout/robot-measures.ts";
 const bedCenter = .944 - robotPillowOffset;
 const torsoBack = .163, helmetBack = .191;
 const reclined = new WeakMap<CityMesh, CityMesh>(), assemblies = new WeakMap<readonly CityMesh[], readonly CityMesh[]>();

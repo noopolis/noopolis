@@ -3,8 +3,7 @@ import type { MeshSink, Posture } from "./city-mesh.ts";
 import type { Chassis } from "../layout/robot-hardware.ts";
 import { alloy, capsule, graphite, instanceEnamel as enamel, joint, panel, shell } from "./robot-body-geometry.ts";
 
-// The pelvis pivots at y=.43 and its underside rests here in the seated and riding poses.
-export const robotSeatHeight = .366;
+import { robotSeatHeight } from "../layout/robot-measures.ts";
 
 function boot(mesh: MeshSink, z: number, x: number): void {
   shell(mesh, "y", [

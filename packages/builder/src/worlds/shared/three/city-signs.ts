@@ -1,6 +1,6 @@
 import type { Point } from "../layout/scene-camera.ts";
 import { illuminated } from "./city-mesh.ts";
-import type { CityMesh } from "./city-mesh.ts";
+import type { CitySolids } from "./city-mesh.ts";
 import { citySurfaceIndex } from "../layout/city-surfaces.ts";
 import { drawSignLine, measureSign } from "./city-sign-type.ts";
 import type { SignDraw, SignMeasure } from "./city-sign-type.ts";
@@ -88,7 +88,7 @@ function lettering(name: string | null | undefined, width: number, desired: numb
   return { lines, height, width: longest * height, measure, draw: native ? drawNativeSign : drawSignLine };
 }
 
-function mountedName(mesh: CityMesh, name: string, x: number, z: number, type: Lettering,
+function mountedName(mesh: CitySolids, name: string, x: number, z: number, type: Lettering,
   topAt: (x: number) => number, finish: Finish, lit = false): PlacedSign {
   const h = type.height, span = type.width, depth = h * .16;
   const feet = [-.36, .36].map(offset => x + span * offset);
@@ -115,7 +115,7 @@ function mountedName(mesh: CityMesh, name: string, x: number, z: number, type: L
     faceCount: mesh.faces.length - first };
 }
 
-export function floatParkName(mesh: CityMesh, place: ParkPlace, canopy: number): void {
+export function floatParkName(mesh: CitySolids, place: ParkPlace, canopy: number): void {
   const { width, depth } = place.shell;
   const name = place.name, type = lettering(name, width * .9, width * .135, 0);
   if (!type || !name) return;
@@ -130,7 +130,7 @@ export function floatParkName(mesh: CityMesh, place: ParkPlace, canopy: number):
     firstFace, faceCount: mesh.faces.length - firstFace };
 }
 
-export function mountRoofName(mesh: CityMesh, place: RoofPlace): void {
+export function mountRoofName(mesh: CitySolids, place: RoofPlace): void {
   const owner = mesh.owners.get(place.id);
   if (!owner || !place.name || place.kind === "park") return;
   const { width, depth, base, height } = place.shell;
@@ -155,7 +155,7 @@ export function mountRoofName(mesh: CityMesh, place: RoofPlace): void {
 
 // Standalone organizations are displayed with the roof open. Their street-facing
 // cornice carries the name above the entrance, keeping the rooms visible.
-export function mountEntranceName(mesh: CityMesh, building: EntranceBuilding): void {
+export function mountEntranceName(mesh: CitySolids, building: EntranceBuilding): void {
   const name = building.root?.name;
   if (!name) return;
   const { width, depth } = building;

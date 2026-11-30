@@ -1,14 +1,14 @@
 // The DOM-free services the live session, the world builder and the CLI use from the street engine.
 import type { Society } from "@noopolis/model";
-import { createStreetRouter as router } from "../engines/street/three/street-paths.ts";
-import { installPedestrianNavigation as pedestrians } from "../engines/street/three/street-pedestrian-navigation.ts";
-import type { StreetScene } from "../engines/street/three/street-scene.ts";
-import { metropolisScene as metropolis, neighborhoodScene as neighborhood } from "../engines/street/three/street-models.ts";
-import { romanEmpireScene as romanEmpire } from "../engines/street/three/roman-empire-scene.ts";
-import { streetContext as context, streetSceneModel as sceneModel } from "../engines/street/view/street-paths-context.ts";
-import type { StreetContext, StreetContextReader, StreetRouter } from "../engines/street/view/street-paths-context.ts";
-import { transitCapacity as capacity } from "../engines/street/view/street-transit-capacity.ts";
-import type { TransitCapacity } from "../engines/street/view/street-transit-capacity.ts";
+import { createStreetRouter as router } from "../engines/street/layout/street-paths.ts";
+import { installPedestrianNavigation as pedestrians } from "../engines/street/layout/street-pedestrian-navigation.ts";
+import type { StreetScene } from "../engines/street/layout/street-scene.ts";
+import { metropolisScene as metropolis, neighborhoodScene as neighborhood } from "../engines/street/layout/street-models.ts";
+import { romanEmpireScene as romanEmpire } from "../engines/street/layout/roman-empire-scene.ts";
+import { streetContext as context, streetSceneModel as sceneModel } from "../engines/street/layout/street-paths-context.ts";
+import type { StreetContext, StreetContextReader, StreetRouter } from "../engines/street/layout/street-paths-context.ts";
+import { transitCapacity as capacity } from "../engines/street/layout/street-transit-capacity.ts";
+import type { TransitCapacity } from "../engines/street/layout/street-transit-capacity.ts";
 import { robotHardware as hardware, type RobotHardware } from "../shared/layout/robot-hardware.ts";
 import { wheelZoomStep as zoomStep } from "../shared/layout/zoom.ts";
 

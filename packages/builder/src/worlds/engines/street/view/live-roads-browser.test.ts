@@ -13,7 +13,7 @@ import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.t
 import { emptyWorkspace, STORAGE, type Society, type Workspace } from "@noopolis/model";
 import type { RoadSection } from "../layout/street-path-types.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
-import { streetContext } from "./street-paths-context.ts";
+import { streetContext } from "../layout/street-paths-context.ts";
 
 // One line of a recorded session, as far as this test reads it.
 interface Row {

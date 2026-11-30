@@ -1,11 +1,11 @@
 import { cutawayAmount, cutawayBuilder } from "../../../shared/three/city-cutaway.ts";
 import { floorNavigation } from "../../../shared/view/floor-navigation.ts";
-import { floorSection } from "../../../shared/three/floor-architecture.ts";
+import { floorSection } from "../../../shared/layout/floor-architecture.ts";
 import { cityWallContours } from "../../../shared/view/city-wall-contours.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import type { LocalStairs } from "../../../shared/layout/indoor-walk.ts";
-import type { StreetBuilding } from "../three/street-scene.ts";
+import type { StreetBuilding } from "../layout/street-scene.ts";
 import type { StreetUi } from "./street-view-types.ts";
 
 // The mesh builder numbers a floor's stairs, though the walking layout does not name the index.

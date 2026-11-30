@@ -1,7 +1,7 @@
 // The building engine's live adapter: where its rooms are, which seated figures a live agent
 // replaces, and where the weather has to stay outside.
 import { sceneArchitecture, type Society } from "@noopolis/model";
-import { buildingLocator } from "../../../shared/three/live-anchors.ts";
+import { buildingLocator } from "../../../shared/layout/live-anchors.ts";
 import { footFlowState } from "../../../shared/view/street-foot-flow.ts";
 import { liveLayer, type LiveLayer } from "../../../shared/view/live-layer.ts";
 import type { AgentPose } from "../../../contract/live-frame.ts";
