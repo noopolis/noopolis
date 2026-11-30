@@ -28,13 +28,13 @@ export function carriage(m: MeshSink): void {
 // A plank wagon (a plaustrum) on solid wheels with benches along its sides, behind a yoke of oxen. A train's wagon is
 // as long as a train car, a tram's as long as a tram.
 export function oxWagon(m: MeshSink, long: boolean): void {
-  const total = long ? 5.9 : 4.04, back = -total / 2, front = total / 2 - 1.95, middle = (back + front) / 2, length = front - back;
+  const total = long ? 5.86 : 4.04, back = -total / 2, front = total / 2 - 1.95, middle = (back + front) / 2, length = front - back;
   m.box(middle, .46, 0, length, .14, .86, plank);
   for (const side of [-1, 1]) {
     m.box(middle, .6, side * .4, length, .3, .06, "#bea078");
     m.box(middle, .72, side * .25, length - .3, .06, .16, timber);
     const axles = long ? [back + .55, middle, front - .55] : [back + .5, front - .5];
-    for (const x of axles) wheel(m, x, .44, side * .46, .44, .1, false, true, true);
+    for (const x of axles) wheel(m, x, .44, side * .44, .44, .1, false, true, true);
   }
   for (const end of [back, front]) m.box(end, .6, 0, .07, .3, .86, "#bea078");
   // Amphorae lashed down the middle.

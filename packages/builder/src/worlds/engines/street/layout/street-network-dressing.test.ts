@@ -26,3 +26,25 @@ test("a skin that dresses rail as water draws a canal along the same track, and 
   assert.ok(path(rails)?.length, "the trams run a line");
   assert.deepEqual(path(canal), path(rails));
 });
+
+test("a skin lays a track as cart ruts in stone on the same faces, and lists what it dressed", () => {
+  const project = canalMetropolis(2);
+  project.liveSession = { ...project.liveSession, publicTransport: { rail: { mode: "tram" }, buses: {} } };
+  const rails = metropolisScene(project, true, false, letters);
+  const inventory = new Set<string>();
+  const ruts = metropolisScene(project, true, false, { ...letters, inventory, networks: { rail: { drawAs: "road", surface: "cart-ruts" } } });
+  assert.deepEqual(track(ruts.mesh.faces).map((face) => face.points), track(rails.mesh.faces).map((face) => face.points));
+  const railPaint = new Set(track(rails.mesh.faces).map((face) => face.paint.css));
+  assert.ok(track(ruts.mesh.faces).every((face) => !railPaint.has(face.paint.css)), "no ballast or steel is left");
+  assert.ok(inventory.has("rail:cart-ruts") && inventory.has("road:asphalt") && inventory.has("lamp:lamp-post"));
+
+  // Stone furniture replaces the shelters and posts at the same stops; the session, built without a dressing, never sees it.
+  const stone = new Set<string>();
+  const roman = metropolisScene(project, true, false, { ...letters, inventory: stone,
+    furniture: { stop: "milestone", station: "portico", lamp: "torch", crossing: "stepping-stones" } });
+  for (const style of ["stop:milestone", "station:portico", "lamp:torch", "crossing:stepping-stones"]) assert.ok(stone.has(style), style);
+  const stops = (scene: typeof rails) => [...scene.transit?.stations.values() ?? []].map((s) => [s.id, s.walk, s.ride]);
+  assert.ok(stops(rails).length > 0);
+  assert.deepEqual(stops(roman), stops(rails));
+  assert.deepEqual(roman.streetPaths.lamps.map((lamp) => lamp.base), rails.streetPaths.lamps.map((lamp) => lamp.base));
+});

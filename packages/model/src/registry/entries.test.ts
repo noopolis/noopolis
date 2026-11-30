@@ -29,6 +29,14 @@ test("each kind's schema rejects what that kind cannot be", () => {
   assert.equal(skinEntrySchema.safeParse({ ...skin("city", "street"), transport: { hovercraft: { name: "Hover" } } }).success, false);
   assert.equal(skinEntrySchema.safeParse({ ...skin("city", "street"), networks: { canal: { drawAs: "water" } } }).success, false);
   assert.equal(skinEntrySchema.safeParse({ ...skin("city", "street"), networks: { rail: { drawAs: "lava" } } }).success, false);
+  // A skin dresses vehicles, surfaces and furniture only from the models and styles engines can draw.
+  const dressed = { ...skin("city", "street"), transport: { bus: { name: "Carriage", model: "carriage" } },
+    networks: { road: { surface: "stone-paving" }, rail: { surface: "cart-ruts" } }, furniture: { lamp: "torch", crossing: "stepping-stones" } };
+  assert.ok(skinEntrySchema.safeParse(dressed).success);
+  assert.equal(skinEntrySchema.safeParse({ ...dressed, transport: { bus: { name: "Bus", model: "zeppelin" } } }).success, false);
+  assert.equal(skinEntrySchema.safeParse({ ...dressed, networks: { road: { surface: "lava" } } }).success, false);
+  assert.equal(skinEntrySchema.safeParse({ ...dressed, furniture: { lamp: "neon" } }).success, false);
+  assert.equal(skinEntrySchema.safeParse({ ...dressed, furniture: { signal: "none" } }).success, false);
   assert.equal(skinEntrySchema.safeParse({ ...skin("city", "street"), behavior: {} }).success, false, "a skin carries no behavior");
   const behavior = { kind: "behavior", slug: "slow", ...common, settings: { transport: { bus: { speed: 6, fleet: 1 } } } };
   assert.ok(behaviorEntrySchema.safeParse(behavior).success);
