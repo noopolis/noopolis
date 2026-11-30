@@ -1,5 +1,6 @@
-import { cityHome, romanEmpireHome, sceneLayout, type Society } from "@noopolis/model";
+import { cityHome, dressedArchitecture, romanEmpireHome, sceneLayout, type Society } from "@noopolis/model";
 import type { WorldActions, WorldDressing, WorldInspect, WorldPoint, WorldUi, WorldView } from "../../../contract/world-engine.ts";
+import { word } from "../../../contract/dressing.ts";
 import { sceneCamera as cityCamera, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { Bounds4 } from "../../../shared/layout/indoor-walk.ts";
 import { cameraFlight, framingPose } from "../../../shared/view/camera-flight.ts";
@@ -33,7 +34,7 @@ export function mountStreetWorld(canvas: HTMLCanvasElement, project: Society, wo
   dressing: WorldDressing): WorldView {
   // The editor hands over its view state and callbacks as open records; this engine reads the fields it keeps in them.
   const ui = world as StreetUi, actions = shared as StreetActions;
-  const skin = sceneLayout(project), build = drawnStreetModel(skin, dressing.networks);
+  const skin = sceneLayout(project), build = drawnStreetModel(skin, dressing.networks, dressedArchitecture(project, dressing.artSet));
   if (!build) throw new Error("No street scene for " + skin);
   const city = build(project);
   const { buildings, places, memberships, mesh } = city;
@@ -118,7 +119,8 @@ export function mountStreetWorld(canvas: HTMLCanvasElement, project: Society, wo
     scopeBounds = (room && target && roomFocus(target, room)) || (target ? placeBounds(target) : area?.bounds || city.bounds);
     scopeHeight = target ? target.shell.base + target.shell.height + 1.8 : city.height;
     const districtBuildings = [...buildings.values()].filter(p => !area || parents(p.district).some(d => d.id === area.id));
-    const text = describeScope({ mark, room, site, target, district, projectName: project.name, districtBuildings, classic });
+    const text = describeScope({ mark, room, site, target, district, projectName: project.name, districtBuildings, classic,
+      districtWord: word(dressing, "district", "neighborhood") });
     heading.textContent = text.name;
     if (subtitle) subtitle.textContent = text.subtitle;
     space.setAttribute("aria-label", text.label);

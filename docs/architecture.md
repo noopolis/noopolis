@@ -70,6 +70,11 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   out), so a skin change never moves anything the simulation reads. Tests
   compile every registry project in every same-engine skin and require
   byte-identical output.
+- A skin dressing another skin's layout paints it in its own art set
+  (`dressedArchitecture`): Roman Empire on a Metropolis draws Roman walls,
+  roofs, roads, signs and carts over the same lots, paths and stops. The art
+  set reaches the street view only through its `StreetDressing`; the live
+  session builds scenes without one. A golden render guards that combination.
 - Behavior is configuration: a transport kind is the network it rides (road,
   rail, water, air, foot) times how it serves riders (line, on demand,
   private), tuned per line kind by speed, terminal dwell and fleet; travel
@@ -218,8 +223,7 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 
 - Move `world/` into the model, now that the live session reads street
   layout alone.
-- Feed the rest of the skin vocabulary into labels; today only vehicle and
-  transit names use it.
-- Draw art sets apart from layouts: today a skin's distinct look comes with the
-  layout it laid out, so another skin on the same engine changes its words,
-  dressing and camera but keeps that look.
+- Feed the rest of the skin vocabulary into labels; today vehicle and transit
+  names and the street view's district word use it.
+- Paint the neighborhood (city) layout and the building engine in a dressing
+  skin's art set too; today only the Metropolis layout repaints.

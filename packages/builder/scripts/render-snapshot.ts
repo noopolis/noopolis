@@ -6,11 +6,15 @@ import { fileURLToPath } from "node:url";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 import type { Browser } from "playwright-core";
-import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
+import { emptyWorkspace, setSkin, validateSociety, type Society } from "@noopolis/model";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 export const skins = ["city", "metropolis", "roman-empire", "building", "summit", "mind", "hierarchy"] as const;
 export type SkinSlug = (typeof skins)[number];
+// A skin dressing another skin's preset: the preset's layout drawn in the dressing skin's art set.
+export const dressings: readonly { name: string; preset: SkinSlug; skin: SkinSlug }[] = [
+  { name: "roman-empire-on-metropolis", preset: "metropolis", skin: "roman-empire" },
+];
 
 const baselines = new URL("./__snapshots__/", import.meta.url);
 // Mismatch output stays out of git so a failed run never edits a committed baseline.
@@ -25,7 +29,7 @@ const threshold = 0.1;
 const maxDiffRatio = 0.001;
 
 export const updating = process.env.NOOPOLIS_UPDATE_SNAPSHOTS === "1";
-export const baselineName = (skin: SkinSlug): string => `${skin}-${process.platform}.png`;
+export const baselineName = (skin: string): string => `${skin}-${process.platform}.png`;
 
 // The project the registry skin entry creates: its preview project in that skin, id skin-<slug>.
 async function preset(skin: SkinSlug): Promise<Society> {
@@ -33,10 +37,11 @@ async function preset(skin: SkinSlug): Promise<Society> {
   return validateSociety(registryDocument("skin/" + skin));
 }
 
-/** Renders the world pane of one skin preset and returns its PNG bytes. */
-export async function renderSkin(browser: Browser, skin: SkinSlug): Promise<Buffer> {
+/** Renders the world pane of one skin preset, optionally dressed in another skin, and returns its PNG bytes. */
+export async function renderSkin(browser: Browser, presetSkin: SkinSlug, dressedIn?: SkinSlug): Promise<Buffer> {
   if (!existsSync(offlineApp)) throw Error("Build the builder first: pnpm build");
-  const society = await preset(skin);
+  const society = await preset(presetSkin), skin = dressedIn ?? presetSkin;
+  if (dressedIn) setSkin(society, society, dressedIn);
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1, reducedMotion: "reduce", offline: true });
   try {
     const errors: string[] = [];
@@ -62,7 +67,7 @@ export async function renderSkin(browser: Browser, skin: SkinSlug): Promise<Buff
 }
 
 /** Throws when the render differs from the committed baseline, after writing the actual and diff images. */
-export async function matchBaseline(skin: SkinSlug, actual: Buffer): Promise<void> {
+export async function matchBaseline(skin: string, actual: Buffer): Promise<void> {
   const name = baselineName(skin), baseline = new URL(name, baselines);
   if (updating) {
     await mkdir(baselines, { recursive: true });

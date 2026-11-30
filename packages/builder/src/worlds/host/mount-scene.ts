@@ -106,6 +106,9 @@ function mountScene(worldRenderer: ReturnType<typeof skins.bind<EngineMount>>, c
   if (!pane) throw Error("The world canvas needs its pane");
   pane.dataset["skin"] = skin;
   pane.dataset["skinOwner"] = branch.id;
+  // The art set the skin dresses with and the skin whose layout it dresses: Roman on a Metropolis layout.
+  pane.dataset["artSet"] = renderer.artSet;
+  pane.dataset["worldLayout"] = sceneLayout(branch);
   let select: (() => void) | undefined = graph.select;
   if (branch !== project) {
     const group = project.teams.find((t) => t.id === branch.id);

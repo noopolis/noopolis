@@ -1,4 +1,4 @@
-import { plainDressing } from "../../../contract/dressing.ts";
+import { plainDressing, word } from "../../../contract/dressing.ts";
 import type { WorldDressing } from "../../../contract/world-engine.ts";
 import { vehicleDescription, vehicleNames, type VehicleNames, type VehicleState } from "./vehicle-inspection.ts";
 
@@ -91,6 +91,8 @@ export function createPlaceIndex(city: IndexedCity, project: IndexedProject, veh
   const entries: PlaceEntry[] = [], byId = new Map<string, PlaceEntry>();
   const districts = city.districts, regions = city.regions;
   const names = vehicleNames(project, null, dressing);
+  // The skin's word for a district: a Roman Empire neighborhood is a province.
+  const districtWord = word(dressing, "district", "neighborhood"), districtKind = districtWord.charAt(0).toUpperCase() + districtWord.slice(1);
   const areas = [...(city.districtFootprints?.values() || [])];
   // A regional city can contain smaller neighborhoods at the same point.
   if (regions) areas.sort((a, b) => Number(regions.has(a.id)) - Number(regions.has(b.id)));
@@ -110,7 +112,7 @@ export function createPlaceIndex(city: IndexedCity, project: IndexedProject, veh
     const parent = (area.parent && districts.get(area.parent)?.name) || project.name;
     add({ id: area.id, name: area.name, type: region ? "region" : "neighborhood", kind: region?.type || "district",
       x: Number.isFinite(x) ? x ?? null : null, z: Number.isFinite(z) ? z ?? null : null,
-      detail: detail(region ? label(region.type) : "Neighborhood", parent) });
+      detail: detail(region ? label(region.type) : districtKind, parent) });
   }
 
   for (const building of city.buildings.values()) {

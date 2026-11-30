@@ -15,4 +15,7 @@ export interface StreetDressing {
   // How the skin draws each network; rail drawn as water is a canal along the same track. Colour only:
   // the faces, and so everything the session measures, stay the same.
   networks?: Readonly<Partial<Record<TransportNetwork, NetworkDressing>>>;
+  // The architecture the skin's art set paints when it dresses another skin's layout ("roman" for the Roman
+  // Empire on a Metropolis). Paint only: lots, paths and stops keep the layout's own architecture.
+  architecture?: string | undefined;
 }

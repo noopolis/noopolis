@@ -1,7 +1,7 @@
 import { descendants } from "./model-schema.ts";
 import { rendererRegistry } from "../skins/renderers.ts";
 import type { SkinRule } from "../skins/registry.ts";
-import { sceneArchitecture } from "./architecture-kits.ts";
+import { architectureKits, sceneArchitecture } from "./architecture-kits.ts";
 import type { GraphNode, Society, Team } from "./schema.ts";
 export { hasCity, isDelegation, isHousehold } from "../skins/renderers.ts";
 
@@ -41,6 +41,12 @@ export function nodeLayout(node: { worldLayout?: string | undefined; sceneRender
 export function sceneLayout(s: Society | null | undefined): string {
   const skin = sceneKind(s), pinned = s?.worldLayout;
   return pinned && sameEngine(pinned, skin) ? pinned : skin;
+}
+// The architecture a skin's art set draws a world in when that skin only dresses another skin's layout:
+// Roman Empire on a Metropolis layout draws Roman buildings, roads and carts. Undefined when the skin laid
+// the world out itself, so the project's own architecture choice holds. Looks only: nothing compiled reads it.
+export function dressedArchitecture(s: Society | null | undefined, artSet: string): string | undefined {
+  return sceneLayout(s) !== sceneKind(s) && Object.hasOwn(architectureKits, artSet) ? artSet : undefined;
 }
 
 interface RendererScope { owner: Society | Team; renderer: SkinRule }

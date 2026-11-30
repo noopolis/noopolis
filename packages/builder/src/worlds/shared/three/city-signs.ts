@@ -130,13 +130,14 @@ export function floatParkName(mesh: CitySolids, place: ParkPlace, canopy: number
     firstFace, faceCount: mesh.faces.length - firstFace };
 }
 
-export function mountRoofName(mesh: CitySolids, place: RoofPlace): void {
+// `architecture` letters the sign in a dressing skin's art set instead of the place's own.
+export function mountRoofName(mesh: CitySolids, place: RoofPlace, architecture = place.cityArchitecture): void {
   const owner = mesh.owners.get(place.id);
   if (!owner || !place.name || place.kind === "park") return;
   const { width, depth, base, height } = place.shell;
   const { x, z } = place;
   const roof = base + height;
-  const home = place.kind === "house", isRoman = place.cityArchitecture === "roman";
+  const home = place.kind === "house", isRoman = architecture === "roman";
   const cap = Math.min(2.6, width * (home ? .105 : place.tower ? .23 : .16));
   const type = lettering(place.name, width * (home ? .86 : .92), cap);
   if (!type) return;

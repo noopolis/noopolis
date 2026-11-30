@@ -175,6 +175,8 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   canalX?: number | null;
   canalWidth?: number;
   streetWidth?: number;
+  // The architecture a dressing skin paints over this layout (StreetDressing.architecture), for vehicles.
+  dressedAs?: string;
   // Neighborhood: the grid of lots and its channel.
   architecture?: string;
   xs?: number[];

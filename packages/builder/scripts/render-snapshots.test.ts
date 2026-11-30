@@ -1,6 +1,6 @@
 import { beforeAll, describe, test } from "vitest";
 import type { Browser } from "playwright-core";
-import { matchBaseline, renderSkin, skins } from "./render-snapshot.ts";
+import { dressings, matchBaseline, renderSkin, skins } from "./render-snapshot.ts";
 import { launchChrome } from "./chrome-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
@@ -15,5 +15,9 @@ describe.skipIf(!driver)("each skin preset renders the same world as its committ
   for (const skin of skins)
     test(skin, { timeout: 60_000 }, async () => {
       await matchBaseline(skin, await renderSkin(browser, skin));
+    });
+  for (const { name, preset, skin } of dressings)
+    test(name, { timeout: 60_000 }, async () => {
+      await matchBaseline(name, await renderSkin(browser, preset, skin));
     });
 });

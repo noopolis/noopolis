@@ -51,8 +51,9 @@ function canalMesh(m: CitySolids, city: MetropolisLayout, roman: boolean): void 
   m.box(x + 1.1, .93, boatZ - .16, 1.13, .08, 2.57, "#e7d7aa");
 }
 
-export function metropolisMesh(city: MetropolisLayout, roman: boolean, dressing?: StreetDressing): CitySolids {
-  const mesh = citySolids();
+// `romanLayout` sets the paths and stops; a dressing's architecture may paint them in another art set.
+export function metropolisMesh(city: MetropolisLayout, romanLayout: boolean, dressing?: StreetDressing): CitySolids {
+  const mesh = citySolids(), roman = dressing?.architecture ? dressing.architecture === "roman" : romanLayout;
   const [l, r, b, t] = city.bounds;
   const x = (l + r) / 2, z = (b + t) / 2, width = r - l, depth = t - b;
   mesh.box(x, -1.12, z, width, 1.05, depth, roman ? "#b59573" : "#a69985");
@@ -98,7 +99,7 @@ export function metropolisMesh(city: MetropolisLayout, roman: boolean, dressing?
   }
   // Each shell occupies one contiguous mesh span for the shared cutaway renderer.
   for (const p of city.buildings.values()) metropolisBuilding(mesh, p, roman, dressing);
-  city.streetPaths = metropolisPaths(city, roman);
-  paintStreetPaths(mesh, city.streetPaths, city, true);
+  city.streetPaths = metropolisPaths(city, romanLayout);
+  paintStreetPaths(mesh, city.streetPaths, city, true, roman);
   return mesh;
 }
