@@ -46,20 +46,3 @@ export function robotMotionPoint(point, deformation) {
   const lift = breath * ribs * (1 - .8 * hand), stroke = wrist * hand * Math.sign(z);
   return [x + lift * .28 + .35 * stroke, y + lift + stroke, z];
 }
-
-export const robotMotionShader = `
-vec3 robotMotionPoint(vec3 p, vec3 motion) {
-  if (motion.x == 0. && motion.y == 0.) return p;
-  if (motion.z > .5) {
-    float ribs = clamp(1. - abs(p.x + .025) / .30, 0., 1.) * clamp(p.y / .23, 0., 1.);
-    p.y += motion.x * ribs;
-    return p;
-  }
-  float ribs = clamp((p.y - .48) / .23, 0., 1.);
-  float hand = clamp((p.x - .22) / .21, 0., 1.) * clamp((abs(p.z) - .08) / .06, 0., 1.)
-    * clamp((p.y - .45) / .14, 0., 1.);
-  float lift = motion.x * ribs * (1. - .8 * hand);
-  float stroke = motion.y * hand * sign(p.z);
-  p.xy += vec2(lift * .28 + .35 * stroke, lift + stroke);
-  return p;
-}`;

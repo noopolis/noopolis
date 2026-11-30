@@ -1,9 +1,9 @@
 import { visibleSpans } from "./city-mesh.js";
-import { neutralLight, lamplight } from "./city-lighting.js";
-import { atmosphereOrder, solidAlpha } from "./city-atmosphere-order.js";
+import { neutralLight } from "./city-lighting.js";
+import { atmosphereOrder } from "./city-atmosphere-order.js";
+import { sceneFragmentShader, sceneInkShader, trafficAttributes } from "../three/shader-chunks.ts";
 import { atmosphereGpu } from "./city-atmosphere-gpu.js";
-import { cityHome, isometric } from "@noopolis/model";
-import { trafficAttributes, trafficGpu } from "./traffic-render.js";
+import { trafficGpu } from "./traffic-render.js";
 import { citySoftwarePainter } from "./city-software-painter.js";
 import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "./robot-body-render.js";
 
@@ -12,87 +12,20 @@ attribute vec3 color;
 attribute float particleAlpha;
 varying float coverage;
 ${trafficAttributes}
+${sceneInkShader}
 uniform vec3 rightAxis, downAxis, frontAxis;
 uniform vec2 gain, origin;
 uniform vec2 depthScale;
-uniform vec3 daylightGain;
-uniform float nightGlow;
-varying vec3 ink;
 void main(){
   vec3 world=trafficPass?worldPoint(point):point;
   vec2 xy=vec2(dot(world,rightAxis),dot(world,downAxis))*gain+origin;
   coverage=particleAlpha;
   gl_Position=vec4(xy,-dot(world,frontAxis)*depthScale.x+depthScale.y,1.0);
-  vec3 base=trafficPass && color.r<0.?itemInk*(-color.r):vec3(color.rg,color.b<0.?-1.-color.b:color.b);
-  ink=mix(base*daylightGain,vec3(${lamplight.map(x=>x.toFixed(3)).join(",")}),color.b<0.?nightGlow:0.);
+  sceneInk(color);
 }`;
-const fragmentSource = `precision mediump float;
-varying vec3 ink;
-uniform float opacity;
-uniform int atmospherePass;
-varying float coverage;
-void main(){
-  if(atmospherePass==1 && coverage<${solidAlpha}) discard;
-  if(atmospherePass==2 && (coverage<=0. || coverage>=${solidAlpha})) discard;
-  gl_FragColor=vec4(ink,atmospherePass==2 ? coverage : opacity);
-}`;
+const fragmentSource = sceneFragmentShader;
 
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
-export function cityCamera(bounds, height, u, w, h, plan = false, pivot, frame) {
-  const [l, r, b, t] = bounds;
-  const yaw = plan ? 0 : u.yaw,
-    tilt = plan ? Math.PI / 2 : Math.max(0.14, u.tilt);
-  const axes = (a, p) => {
-    const c = Math.cos(a),
-      s = Math.sin(a),
-      ct = Math.cos(p),
-      st = Math.sin(p);
-    return { right: [c, 0, -s], down: [s * st, -ct, c * st], front: [s * ct, st, c * ct] };
-  };
-  const home = plan
-    ? axes(0, Math.PI / 2)
-    : u.orthographic
-      ? axes(isometric.yaw, isometric.tilt)
-      : axes(cityHome.yaw, cityHome.tilt);
-  const points = frame || [];
-  if (!frame) for (const x of [l, r]) for (const z of [b, t]) for (const y of [0, height]) points.push([x, y, z]);
-  const span = (axis) =>
-    Math.max(...points.map((p) => dot(p, axis))) - Math.min(...points.map((p) => dot(p, axis)));
-  const fit = Math.min(
-    (w * (w < 500 ? 0.96 : 0.94)) / Math.max(0.1, span(home.right)),
-    (h * 0.92) / Math.max(0.1, span(home.down)),
-  );
-  const scale = fit * u.zoom,
-    a = axes(yaw, tilt),
-    center = pivot || [(l + r) / 2, height * 0.43, (b + t) / 2];
-  const ox = w / 2 - dot(center, a.right) * scale + u.orbitPan.x,
-    oy = h / 2 - dot(center, a.down) * scale + u.orbitPan.y;
-  return projectedCamera({ ...a, scale, fit, center, ox, oy, w, h });
-}
-
-function projectedCamera(view) {
-  const { ox, oy, scale, right, down, front } = view;
-  return {
-    ...view,
-    project(p) {
-      return { x: ox + dot(p, right) * scale, y: oy + dot(p, down) * scale, depth: dot(p, front) };
-    },
-  };
-}
-
-export function moveCamera(from, to, fraction) {
-  if (!from || fraction >= 1) return to;
-  const mix = (a, b) => a + (b - a) * fraction;
-  const start = from.project(to.center), end = to.project(to.center);
-  const scale = from.scale * (to.scale / from.scale) ** fraction;
-  return projectedCamera({
-    ...to,
-    ox: mix(start.x, end.x) - dot(to.center, to.right) * scale,
-    oy: mix(start.y, end.y) - dot(to.center, to.down) * scale,
-    scale,
-  });
-}
+export { sceneCamera as cityCamera, moveCamera } from "../layout/scene-camera.ts";
 
 function program(gl) {
   const shaders = [

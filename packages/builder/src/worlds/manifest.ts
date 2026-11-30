@@ -7,6 +7,7 @@ import { streetEngine } from "./engines/street/index.ts";
 import { createMountScene } from "./host/mount-scene.js";
 import { createSceneThumbnail } from "./host/scene-thumbnail.js";
 import { cityCamera as drawnCityCamera, placeAt as drawnPlaceAt } from "./shared/canvas2d/city-painter.js";
+import type { sceneCamera } from "./shared/layout/scene-camera.ts";
 import { drawRobotAvatar as paintRobotAvatar, drawRobotAvatars as paintRobotAvatars } from "./shared/canvas2d/robot-avatars.js";
 import { createFinderMap as finderMap } from "./engines/street/canvas2d/street-finder-map.js";
 import { streetMesh as drawnStreetMesh } from "./engines/street/canvas2d/city-blocks.js";
@@ -42,6 +43,5 @@ export const createFinderMap: (host: HTMLElement, city: unknown, entries: unknow
 
 // Screen geometry of the street engine, for browser tests that click on a drawn place.
 export const streetMesh: (city: unknown) => unknown = drawnStreetMesh;
-export const cityCamera: (bounds: unknown, height: number, view: object, width: number, depth: number, plan?: boolean) => unknown =
-  drawnCityCamera;
+export const cityCamera: typeof sceneCamera = drawnCityCamera;
 export const placeAt: (...args: unknown[]) => string | null = drawnPlaceAt;
