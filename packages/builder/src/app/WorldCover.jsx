@@ -1,7 +1,7 @@
 import * as React from "react";
 import { sceneThumbnail, skinExample } from "../scene/index.js";
-import { rendererRegistry } from "@noopolis/model";
-import { skinPreviewUrl } from "../core/index.js";
+
+import { skinPreviewUrl, skins } from "../core/index.js";
 
 const scenes = { city: "Neighborhood", house: "Household", summit: "Summit hall" };
 
@@ -19,7 +19,7 @@ export function WorldCover({ project, kind, label }) {
     return () => observer.disconnect();
   }, [project, kind]);
   return <span ref={host} className={"world-cover " + kind} data-cover={kind}>
-    {url ? <img src={url} alt={label ?? ((scenes[kind] || rendererRegistry.get(kind).name) + " view of " + project.name)} draggable={false} />
+    {url ? <img src={url} alt={label ?? ((scenes[kind] || skins.get(kind).name) + " view of " + project.name)} draggable={false} />
       : <span className="cover-placeholder" aria-hidden="true" />}
   </span>;
 }

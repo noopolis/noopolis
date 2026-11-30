@@ -27,7 +27,7 @@ async function checkout(t: TestContext) {
   const base = await mkdtemp(path.join(os.tmpdir(), "noopolis-market-test-"));
   t.onTestFinished(() => rm(base, { recursive: true, force: true }));
   return { base, entry: async (slug: string) => {
-    const folder = path.join(base, "org-" + slug, "source");
+    const folder = path.join(base, "organizations", slug, "source");
     await mkdir(folder, { recursive: true });
     return folder;
   } };
@@ -90,12 +90,12 @@ test("folder-only contributions compile in stable order, from native Spawnfile a
 test("bad entries fail the build with their folder name", async (t) => {
   const { base, entry } = await checkout(t);
   const broken = await entry("broken");
-  await assert.rejects(loadOrganizations(base), /registry\/org-broken.*Spawnfile/);
+  await assert.rejects(loadOrganizations(base), /registry\/organizations\/broken.*Spawnfile/);
   await writeFile(path.join(broken, "noopolis.json"), designDocument(blank("Town", "society")));
-  await assert.rejects(loadOrganizations(base), /registry\/org-broken.*organization project/);
+  await assert.rejects(loadOrganizations(base), /registry\/organizations\/broken.*organization project/);
   await rm(path.dirname(broken), { recursive: true });
-  await symlink(base, path.join(base, "org-borrowed"));
-  await assert.rejects(loadOrganizations(base), /registry\/org-borrowed/);
+  await symlink(base, path.join(base, "organizations", "borrowed"));
+  await assert.rejects(loadOrganizations(base), /registry\/organizations\/borrowed/);
 });
 
 test("Organizations lists the compiled submissions and My projects keeps browser copies separate", () => {
@@ -103,7 +103,7 @@ test("Organizations lists the compiled submissions and My projects keeps browser
   const data = { societies: [own], favourites: [], libraries: [], savedAgents: [] };
   const groups = libraryGroups(data, "official");
   assert.deepEqual(
-    (groups.organizations as { marketplaceSlug?: string }[]).map((p) => p.marketplaceSlug),
+    (groups.organizations as { marketplaceSlug?: string }[]).flatMap((p) => p.marketplaceSlug ?? []),
     (organizationExamples as Example[]).map((p) => p.slug),
   );
   assert.deepEqual(libraryGroups(data, "personal").organizations, []);

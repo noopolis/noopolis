@@ -1,7 +1,8 @@
+import { skins } from "../core/index.js";
 import { mountStreetWorld } from "../street-view/index.js";
 import { mountBuilding } from "../building/index.js";
 import { orbit } from "../orbit/index.js";
-import { sceneBranch, sceneKind, sceneHash, skinOwner, worldBranch, isBuildingSkin, rendererRegistry } from "@noopolis/model";
+import { sceneBranch, sceneKind, sceneHash, skinOwner, worldBranch, isBuildingSkin } from "@noopolis/model";
 import { cityLayout, metropolisLayout } from "../city/index.js";
 
 function otherMemberships(pane, project, branch, selected, go) {
@@ -36,7 +37,7 @@ function otherMemberships(pane, project, branch, selected, go) {
   }
 }
 
-const worldRenderer = rendererRegistry.bind({
+const worldRenderer = skins.bind({
   street: mountStreetWorld,
   building: mountBuilding, hierarchy: orbit,
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { canalMetropolis, blankProject, romanEmpire } from "../presets/index.js";
+import { canalMetropolis, blankProject, registryWorld } from "../presets/index.js";
 import { engineModule, sessionInput } from "../live/index.js";
 import { projectFiles } from "../export/index.js";
 import { applyWorldTransport, createWorldTripModes, readWorldTransport, worldTripModes } from "./world-transport.js";
@@ -52,7 +52,7 @@ test("composed travel settings create real paths, bays, transit vehicles and sta
 });
 
 test("the historical period, actual waterways, and connected parking determine which commutes residents can take", () => {
-  const rome = romanEmpire(), traveler = rome.people[0], read = readWorldTransport(rome, { capacity: true });
+  const rome = registryWorld("society/roman-empire"), traveler = rome.people[0], read = readWorldTransport(rome, { capacity: true });
   assert.equal(read.modes.find(m => m.id === "boat").available, false);
   assert.deepEqual(createWorldTripModes(rome)(...traveler.teamIds, traveler.id), ["Walk", "Horse", "Cart"]);
   assert.throws(() => applyWorldTransport(rome, { buses: { enabled: true } }), /contemporary/);

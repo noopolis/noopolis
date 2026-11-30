@@ -1,14 +1,15 @@
+import { skins } from "../core/index.js";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { blankProject, projectFromTemplate, reusableProjects, captureTemplate, placeTemplate, europeanDistrict, romanEmpire } from "../presets/index.js";
-import { sceneKind, skinCatalog, sceneBranch, validTrip, teamFields, validateSociety } from "@noopolis/model";
+import { blankProject, projectFromTemplate, reusableProjects, captureTemplate, placeTemplate, registryWorld } from "../presets/index.js";
+import { sceneKind, sceneBranch, validTrip, teamFields, validateSociety } from "@noopolis/model";
 import { summitWorld, evianReplay } from "../summit/index.js";
 import { cityLayout, buildingLayout } from "../city/index.js";
 import { designFiles, openDesign } from "../export/index.js";
 import { strToU8, zipSync } from "fflate";
 
 test("each city inherits architecture and keeps its own override through ZIP export and reuse", async () => {
-  const world = romanEmpire();
+  const world = registryWorld("society/roman-empire");
   const rome = world.teams.find(t => t.id === "rome");
   const ostia = world.teams.find(t => t.id === "ostia");
   assert.equal(sceneBranch(world, rome.id).cityArchitecture, "roman");
@@ -34,7 +35,7 @@ test("project defaults and explicit skins survive reuse inside a larger world", 
   const lab = projectFromTemplate(captureTemplate(org, org.teams[0]));
   assert.equal(sceneKind(lab), "summit");
   assert.equal(sceneKind(blankProject("Office", "organization")), "building");
-  assert.ok(skinCatalog.some((s) => s.id === "hierarchy"));
+  assert.ok(skins.all.some((s) => s.id === "hierarchy"));
   const world = blankProject("Europe", "society", "city"),
     g7 = summitWorld("G7");
   const id = placeTemplate(world, captureTemplate(g7, g7));
@@ -54,7 +55,7 @@ test("project defaults and explicit skins survive reuse inside a larger world", 
 
 test("a whole saved society composes as a group and carries its nested places to an independent copy", () => {
   const outer = blankProject("World", "society", "city"),
-    inner = europeanDistrict();
+    inner = registryWorld("society/european-summit-district");
   outer.cityLandscape = "canal";
   const [preset] = reusableProjects({ societies: [outer, inner] }, outer.id);
   const id = placeTemplate(outer, preset);
@@ -69,7 +70,7 @@ test("a whole saved society composes as a group and carries its nested places to
 });
 
 test("the neighborhood, its employers and its homes use the same people and their actual trips", () => {
-  const world = europeanDistrict();
+  const world = registryWorld("society/european-summit-district");
   const neighborhood = sceneBranch(world, "lakeside");
   const town = cityLayout(neighborhood);
   assert.deepEqual(
@@ -124,9 +125,8 @@ test("an explicitly skinned group stays a single entrance in its parent, includi
 
 test("team types select their registered engine while an explicit parent skin keeps its scope", async () => {
   const { createRendererRegistry } = await import("@noopolis/model");
-  const { rendererRegistry } = await import("@noopolis/model");
   const fakeMount = () => {};
-  const resolve = rendererRegistry.bind(Object.fromEntries(skinCatalog.map(skin => [skin.engine, fakeMount])));
+  const resolve = skins.bind(Object.fromEntries(skins.all.map(skin => [skin.engine, fakeMount])));
   const team = blankProject("Desk", "team");
   team.teams.push({ ...teamFields("studio", "Studio", team.rootGroupId), groupType: "Organization" });
   assert.equal(resolve(team).id, "hierarchy");
@@ -137,7 +137,7 @@ test("team types select their registered engine while an explicit parent skin ke
   assert.equal(sceneBranch(team, "studio"), team);
   team.teams[1].sceneRenderer = "summit";
   assert.equal(resolve(sceneBranch(team, "studio")).id, "summit");
-  assert.throws(() => rendererRegistry.bind({}), /Missing drawing engine/);
-  const repeated = { id: "house", engine: "city", matches: () => true };
-  assert.throws(() => createRendererRegistry([repeated, repeated], "house"), /duplicate/);
+  assert.throws(() => skins.bind({}), /Missing drawing engine/);
+  const repeated = { id: "house", engine: "city", camera: () => ({ yaw: 0, tilt: 0 }), keepsRoot: () => false };
+  assert.throws(() => createRendererRegistry([repeated, repeated], "house", () => undefined), /duplicate/);
 });

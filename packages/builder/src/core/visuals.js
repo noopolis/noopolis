@@ -1,3 +1,9 @@
+import { registrySkinCatalog } from "@noopolis/model";
+import registry from "@noopolis/registry/registry.json" with { type: "json" };
+
+// The skins the editor offers: the registry's skin entries joined with the model's skin rules.
+export const skins = registrySkinCatalog(registry);
+
 export const palettes = {
   blue: { ink: "#4057bb", deep: "#2b408e", light: "#e2e7fb", mid: "#a9b8ee", face: "#c6d0f5" },
   coral: { ink: "#ae513d", deep: "#873b2e", light: "#f8dfd2", mid: "#e3ae96", face: "#f2c7ad" },

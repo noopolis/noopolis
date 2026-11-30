@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { beforeAll, describe, test } from "vitest";
-import { canalMetropolis, europeanDistrict } from "../presets/index.js";
+import { canalMetropolis, registryWorld } from "../presets/index.js";
 import { cityCamera } from "../render/index.js";
 import { emptyWorkspace, STORAGE, cityHome } from "@noopolis/model";
 import { metropolisScene, neighborhoodScene } from "../city/index.js";
@@ -98,7 +98,7 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
     return () => browser.close();
   }, 75000);
   for (const variant of ["town", "metropolis", "phone"]) test(variant, { timeout: 75000 }, async t => {
-    const mobile = variant === "phone", project = mobile ? europeanDistrict() : variant === "metropolis" ? canalMetropolis(50) : smallTown();
+    const mobile = variant === "phone", project = mobile ? registryWorld("society/european-summit-district") : variant === "metropolis" ? canalMetropolis(50) : smallTown();
     if (variant === "metropolis") assert.equal(project.people.length, 200);
     const city = project.sceneRenderer === "city" ? neighborhoodScene(project) : metropolisScene(project);
     const page = await browser.newPage({ viewport: mobile ? { width: 390, height: 760 } : { width: 1380, height: 860 },

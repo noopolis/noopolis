@@ -2,7 +2,7 @@ import { openIntervene } from "../../scripts/world-toolbox-driver.ts";
 import { choosePlace } from "../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { europeanDistrict } from "../presets/index.js";
+import { registryWorld } from "../presets/index.js";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
@@ -28,7 +28,7 @@ async function openTown(t, { phone = false, place, rotation } = {}) {
     assert.deepEqual(requests, []);
   });
 
-  const s = europeanDistrict();
+  const s = registryWorld("society/european-summit-district");
   await page.addInitScript(
     ({ key, workspace, phone, rotation }) => {
       if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(workspace));

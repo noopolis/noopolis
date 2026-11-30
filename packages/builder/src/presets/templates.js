@@ -1,5 +1,5 @@
-import { CANVAS_LIMIT, teamFields, teamSnapshot, useSnapshot, validateSociety, chosenSkin, sceneKind, sceneLandscape, sceneArchitecture, rendererRegistry } from "@noopolis/model";
-import { absolute, bounds, buildScene, savedPosition } from "../core/index.js";
+import { CANVAS_LIMIT, teamFields, teamSnapshot, useSnapshot, validateSociety, chosenSkin, sceneKind, sceneLandscape, sceneArchitecture } from "@noopolis/model";
+import { absolute, bounds, buildScene, savedPosition, skins } from "../core/index.js";
 
 export function captureTemplate(s, node, templateId) {
   if (s.rootGroupId && node.id === s.id) node = s.teams.find((t) => t.id === s.rootGroupId);
@@ -39,7 +39,7 @@ export function captureTemplate(s, node, templateId) {
     const landscape = sceneLandscape(s, node);
     if (landscape) savedRoot.cityLandscape = landscape;
   }
-  if (rendererRegistry.get(savedRoot.sceneRenderer)?.architecture || node.cityArchitecture)
+  if (skins.get(savedRoot.sceneRenderer)?.architecture || node.cityArchitecture)
     savedRoot.cityArchitecture = sceneArchitecture(s, node);
   if (node.id === s.id) snapshot.societyPreset = structuredClone(s);
   if (node.id === s.rootGroupId) {

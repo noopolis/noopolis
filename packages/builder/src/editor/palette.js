@@ -1,8 +1,8 @@
+import { skins } from "../core/index.js";
 import { portableItems, catalog, assetKinds } from "../library/index.js";
-import { projectKinds, projectTemplates, templateType } from "../presets/index.js";
+import { projectKinds, projectTemplates, libraryKind } from "../presets/index.js";
 import { count } from "../ui/index.js";
 import { transportAction, worldPackages } from "../world/index.js";
-import { skinCatalog } from "@noopolis/model";
 
 function entry(action, id, name, detail, symbol, drag, search = "", society) {
   return { action, id, name, detail, symbol, drag, society, match: [name, detail, search].join(" ").toLowerCase() };
@@ -49,13 +49,13 @@ export function paletteSections(data, s, target) {
         item.description, item.icon || "globe")];
     }),
     Profiles: [],
-    "Visual skins": skinCatalog.map((skin) =>
+    "Visual skins": skins.all.map((skin) =>
       entry("apply-skin", skin.id, skin.name, skin.description, skin.icon, "skin-item"),
     ),
   };
   const titles = { society: "Societies", organization: "Organizations", team: "Teams" };
   for (const p of projectTemplates(data, s.id)) {
-    const type = templateType(p);
+    const type = libraryKind(p);
     const family = p.teams.find((t) => t.id === p.root)?.groupType === "Household";
     const section = p.id.startsWith("project:")
       ? "My projects"

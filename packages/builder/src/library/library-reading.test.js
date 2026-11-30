@@ -1,7 +1,8 @@
+import { skins } from "../core/index.js";
 import { choosePlace } from "../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { emptyWorkspace, STORAGE, skinCatalog } from "@noopolis/model";
+import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { personalLibrary } from "./library-items.js";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
@@ -38,7 +39,7 @@ test("each skin card opens its own interactive World renderer offline without a 
   const saved = () => page.evaluate(key => localStorage.getItem(key), STORAGE);
   const before = await saved();
   const images = new Set();
-  for (const [index, skin] of skinCatalog.entries()) {
+  for (const [index, skin] of skins.all.entries()) {
     if (index === 2) {
       await page.setViewportSize({ width: 320, height: 700 });
       await page.addStyleTag({ content: "html { font-size: 200% }" });
@@ -79,7 +80,7 @@ test("each skin card opens its own interactive World renderer offline without a 
     await page.waitForURL(offline);
     assert.ok(await preview.evaluate(el => el === document.activeElement));
   }
-  assert.equal(images.size, skinCatalog.length);
+  assert.equal(images.size, skins.all.length);
   assert.equal(await saved(), before);
   assert.deepEqual(errors, []);
 });

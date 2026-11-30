@@ -1,7 +1,8 @@
+import { skins } from "../core/index.js";
 import * as React from "react";
 import { useSearch } from "wouter/use-browser-location";
 import { closeSkinPreview, openSkinPreview } from "../editor/index.js";
-import { rendererRegistry } from "@noopolis/model";
+
 import { categories, categoryHelp, libraryGroups, destinations, editLibraryAgent } from "../library/index.js";
 import { Icon } from "./Controls.jsx";
 import { LibraryCard } from "./LibraryCard.jsx";
@@ -13,7 +14,7 @@ const sourceKey = "noopolis.library.source.v1";
 
 export function useLibraryBrowser(data, ui, onAction) {
   const params = new URLSearchParams(useSearch());
-  const preview = rendererRegistry.get(params.get("skin"));
+  const preview = skins.get(params.get("skin"));
   const [initialTab] = React.useState(preview ? "skins" : "organizations");
   const [query, setQuery] = React.useState("");
   const [chosen, setChosen] = React.useState(() => {

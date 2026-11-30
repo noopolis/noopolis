@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { buildingLayout, romanEmpireScene, metropolisScene, neighborhoodScene } from "../city/index.js";
 import { buildingMesh, cutawayBuilder, summitScene } from "../interiors/index.js";
-import { canalWard, presets, projectFromTemplate, romanEmpire } from "../presets/index.js";
+import { canalWard, presets, projectFromTemplate, registryWorld } from "../presets/index.js";
 import { visibleSpans } from "../graphics/index.js";
 import { cityCamera, placeAt } from "../render/index.js";
 import { buildingLocator, graphLocator, streetLocator, streetNavigation } from "../street-places/index.js";
@@ -89,7 +89,7 @@ test("commuters share each modeled entrance on either side of the street", () =>
 });
 
 test("street keys resolve to seats, rooms, doors and regions of the mounted Roman world", () => {
-  const project = romanEmpire(), scene = romanEmpireScene(project);
+  const project = registryWorld("society/roman-empire"), scene = romanEmpireScene(project);
   const { resolve } = streetNavigation(scene, project);
   const locate = streetLocator(scene, project, resolve);
   const home = scene.places.get("rome-household"), work = scene.places.get("rome-workplace");

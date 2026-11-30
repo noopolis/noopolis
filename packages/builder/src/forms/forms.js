@@ -1,5 +1,5 @@
-import { isHousehold, promptPreview, skinChoices, chosenSkin, architectureKits, sceneArchitecture, suggestCallSign, uid, entity, entities, children, descendants, COLORS, GROUP_TYPES, BUILDING_USES, RELATIONS, portraitOf, traitsOf } from "@noopolis/model";
-import { mapSymbols, esc as e, icon, drawIcons } from "../core/index.js";
+import { isHousehold, promptPreview, chosenSkin, architectureKits, sceneArchitecture, suggestCallSign, uid, entity, entities, children, descendants, COLORS, GROUP_TYPES, BUILDING_USES, RELATIONS, portraitOf, traitsOf } from "@noopolis/model";
+import { mapSymbols, esc as e, icon, drawIcons, skins } from "../core/index.js";
 import { bindSkinPreview } from "../scene/index.js";
 import { bindAgentSettings, memorySettings, readAgentSettings, runtimes, runtimeName } from "./agent-settings.js";
 import { householdRole } from "../city/index.js";
@@ -76,7 +76,7 @@ export function societyForm(s, onSave) {
     "Edit society",
     field("Society name", "name", s.name, { required: true }) +
       field("Description", "description", s.description, { area: true }) +
-      select("Visual skin", "sceneRenderer", skinChoices, chosenSkin(s) || "") +
+      select("Visual skin", "sceneRenderer", skins.choices, chosenSkin(s) || "") +
       architectureField(s.cityArchitecture, false) +
       select("City landscape", "cityLandscape", [["canal", "Canal and bridges"], ["park", "Park and promenade"]], s.cityLandscape || "canal") +
       promptField("TEAM.md", "prompt", s.prompt, generated),
@@ -103,7 +103,7 @@ export function teamForm(s, t, parent, onSave, remove) {
           t?.groupType || "Team",
         )) +
     field("Purpose", "description", t?.description, { area: true }) +
-    select("Visual skin", "sceneRenderer", skinChoices, t ? chosenSkin(s, t) || "" : "") +
+    select("Visual skin", "sceneRenderer", skins.choices, t ? chosenSkin(s, t) || "" : "") +
     architectureField(projectRoot ? s.cityArchitecture ?? t.cityArchitecture : t?.cityArchitecture, !projectRoot) +
     select("3D landmark", "mapSymbol", [["", "Automatic"], ...Object.entries(mapSymbols)], t?.mapSymbol || "") +
     select("Workplace building", "buildingUse", [["", "Automatic"], ...Object.entries(BUILDING_USES)], t?.buildingUse || "") +

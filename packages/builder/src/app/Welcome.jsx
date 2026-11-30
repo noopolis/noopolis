@@ -1,14 +1,15 @@
+import { skins } from "../core/index.js";
 import * as React from "react";
 import { sharedItems } from "../library/index.js";
 import { count, societyPreview } from "../ui/index.js";
 import { folderDismissed } from "../export/index.js";
 import { projectKinds, kindOfProject, projectTemplates, templateType } from "../presets/index.js";
-import { skinChoices, architectureKits, rendererRegistry } from "@noopolis/model";
+import { architectureKits } from "@noopolis/model";
 import { Action, Icon } from "./Controls.jsx";
 import { SkinPreview, WorldCover } from "./WorldCover.jsx";
 
 function Option({ action, id, icon, title, detail, className = "", society }) {
-  const skin = society && rendererRegistry.resolve(society);
+  const skin = society && skins.resolve(society);
   return (
     <button type="button" data-action={action} data-id={id} className={"starter-option " + className}>
       {skin?.architecture ? (
@@ -214,7 +215,7 @@ function StartChoices() {
 function BlankForm({ kind, onCreate }) {
   const [skin, setSkin] = React.useState("");
   const [kit, setKit] = React.useState("");
-  const hasArchitecture = rendererRegistry.get(skin)?.architecture;
+  const hasArchitecture = skins.get(skin)?.architecture;
   function submit(event) {
     event.preventDefault();
     const { name, sceneRenderer } = event.currentTarget.elements;
@@ -235,7 +236,7 @@ function BlankForm({ kind, onCreate }) {
       <label className="field">
         <span>Visual skin</span>
         <select name="sceneRenderer" value={skin} onChange={e => setSkin(e.target.value)}>
-          {skinChoices.map(([id, label]) => (
+          {skins.choices.map(([id, label]) => (
             <option key={id} value={id}>
               {label}
             </option>

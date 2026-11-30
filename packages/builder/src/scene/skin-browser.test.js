@@ -1,10 +1,11 @@
+import { skins } from "../core/index.js";
 import { choosePlace, openPlaceFinder } from "../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { readFile } from "node:fs/promises";
 import { unzipSync, strFromU8 } from "fflate";
-import { emptySociety, emptyWorkspace, STORAGE, teamFields, sceneBranch, skinCatalog } from "@noopolis/model";
-import { europeanDistrict, canalMetropolis } from "../presets/index.js";
+import { emptySociety, emptyWorkspace, STORAGE, teamFields, sceneBranch } from "@noopolis/model";
+import { registryWorld, canalMetropolis } from "../presets/index.js";
 import { cityLayout, metropolisScene } from "../city/index.js";
 import { summitWorld, evianReplay } from "../summit/index.js";
 import { cityCamera } from "../render/index.js";
@@ -80,7 +81,7 @@ test(
   "the same neighborhood contains its nested summit, hospital and residents",
   options,
   async (t) => {
-    const page = await open(t, europeanDistrict());
+    const page = await open(t, registryWorld("society/european-summit-district"));
     const scope = (id) => page.locator('.city-pane[data-city-scope="' + id + '"]');
     await choosePlace(page, "lakeside");
     await scope("lakeside").waitFor();
@@ -142,7 +143,7 @@ test(
 );
 
 test("entering and leaving a summit connects the hall to its place in the neighborhood", options, async t => {
-  const page = await open(t, europeanDistrict());
+  const page = await open(t, registryWorld("society/european-summit-district"));
   await choosePlace(page, "lakeside");
   const world = page.locator('[data-pane="world"]');
   const canvas = await world.locator("#orbit").elementHandle();
@@ -173,7 +174,7 @@ test("entering and leaving a summit connects the hall to its place in the neighb
 });
 
 test("every Lakeside roof reveals its rooms and occupants on zoom and closes again in the street", options, async (t) => {
-  const project = europeanDistrict();
+  const project = registryWorld("society/european-summit-district");
   const page = await open(t, project);
   await choosePlace(page, "lakeside");
   const city = page.locator('.orbit-pane[data-skin="city"]');
@@ -244,7 +245,7 @@ test("new projects, the skin palette and settings edit the saved design offline"
   await page.locator('.orbit-pane[data-skin="summit"]').waitFor();
   await page.getByRole("button", { name: "Add node", exact: true }).click();
   await page.getByRole("tab", { name: "Skins" }).click();
-  assert.equal(await page.locator(".palette-entry:visible").count(), skinCatalog.length);
+  assert.equal(await page.locator(".palette-entry:visible").count(), skins.all.length);
   assert.equal(new URL(await page.getByRole("link", { name: "Preview City skin in a new tab" }).getAttribute("href")).searchParams.get("skin"), "city");
   for (const entry of await page.locator(".palette-entry:visible").all()) {
     await entry.scrollIntoViewIfNeeded();

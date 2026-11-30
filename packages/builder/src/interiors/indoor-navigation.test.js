@@ -4,7 +4,7 @@ import { parse } from "yaml";
 import { buildingLayout } from "../city/index.js";
 import { buildingFloor } from "./building-mesh.js";
 import { anchorsOnly } from "../graphics/index.js";
-import { canalMetropolis, europeanDistrict, blankProject } from "../presets/index.js";
+import { canalMetropolis, registryWorld, blankProject } from "../presets/index.js";
 import { buildingLocator, streetContext } from "../street-places/index.js";
 import { engineModule, sessionInput, frameTransition } from "../live/index.js";
 import { teamFields, validateSociety } from "@noopolis/model";
@@ -77,7 +77,7 @@ test("four workshop agents share the real stairs, yield for one another and reac
 });
 
 test("a resident leaves their side of a shared bedroom while their housemate stays home", () => {
-  const project = europeanDistrict();
+  const project = registryWorld("society/european-summit-district");
   for (const person of project.people) if (person.id !== "quill-3") person.trips = [];
   const input = sessionInput(projectFiles(project)), run = createSession(input);
   const steps = Array.from({ length: 14 }, () => run.step());
@@ -147,7 +147,7 @@ test("two apartment residents can swap floors through a single switchback stairw
 });
 
 test("only scheduled unbound destinations get seats and a cyclist occupies the exact rendered desk", () => {
-  const project = europeanDistrict(), cyclist = "moss-4";
+  const project = registryWorld("society/european-summit-district"), cyclist = "moss-4";
   for (const person of project.people) if (person.id !== cyclist) person.trips = [];
   const input = sessionInput(projectFiles(project)), world = parse(input.world);
   assert.deepEqual(Object.keys(world.navigation.foot_places || {}), [cyclist]);

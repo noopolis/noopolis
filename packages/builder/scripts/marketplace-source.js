@@ -1,28 +1,38 @@
 // @ts-check
 import { readdir } from "node:fs/promises";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readSource, inspectContained } from "@noopolis/model/folder";
+import { readSource, inspectContained, readRegistryEntries, readRegistryProjects } from "@noopolis/model/folder";
 import { liveSessionFiles } from "../src/live/index.js";
 import { projectFiles } from "../src/export/index.js";
 import { validateSociety } from "@noopolis/model";
 
-// Each organization is a registry package named org-<slug>. Its editable source is in source/.
+// The registry's data: packages/registry in a checkout, @noopolis/registry beside an installed builder.
 export const registryDirectory = fileURLToPath(new URL("../../registry/", import.meta.url));
-export const organizationPrefix = "org-";
+export const organizationFolder = "organizations";
+
+/** Every registry entry manifest and the authored project of each project.json entry. */
+export async function loadRegistry(registry = registryDirectory) {
+  const entries = await readRegistryEntries(registry);
+  return { entries, projects: await readRegistryProjects(registry, entries) };
+}
 
 /** @typedef {{ slug: string, design: import("@noopolis/model").Society }} OrganizationExample */
+/** Organizations whose registry folder holds a Spawnfile source/ folder, by slug. */
 /** @returns {Promise<OrganizationExample[]>} */
 export async function loadOrganizations(registry = registryDirectory) {
-  const entries = await readdir(registry, { withFileTypes: true });
+  const entries = await readdir(path.join(registry, organizationFolder), { withFileTypes: true }).catch(() => []);
   /** @type {OrganizationExample[]} */
   const examples = [];
   for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
-    if (!entry.name.startsWith(organizationPrefix)) continue;
-    const slug = entry.name.slice(organizationPrefix.length);
+    const slug = entry.name, at = organizationFolder + "/" + slug;
     try {
       if (!entry.isDirectory() || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))
         throw Error("Use one directory per organization with a lowercase, hyphenated name.");
-      const folder = (await inspectContained(registry, entry.name + "/source")).abs;
+      const source = await inspectContained(registry, at + "/source");
+      // An organization that carries a default world instead of a Spawnfile source.
+      if (!source.exists && (await inspectContained(registry, at + "/entry.json")).exists) continue;
+      const folder = source.abs;
       const { society, unmapped } = await readSource(folder, liveSessionFiles);
       if (!society) throw Error("Expected an exported noopolis.json or a team Spawnfile in source/.");
       const design = await inspectContained(folder, "noopolis.json");
@@ -38,7 +48,7 @@ export async function loadOrganizations(registry = registryDirectory) {
       projectFiles(society);
       examples.push({ slug, design: society });
     } catch (error) {
-      throw Error("packages/registry/" + entry.name + ": " + /** @type {Error} */ (error).message, { cause: error });
+      throw Error("packages/registry/" + organizationFolder + "/" + entry.name + ": " + /** @type {Error} */ (error).message, { cause: error });
     }
   }
   return examples;

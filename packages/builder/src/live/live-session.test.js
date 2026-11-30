@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { parse, stringify } from "yaml";
-import { pressShift, canalWard, blankProject } from "../presets/index.js";
+import { registryWorld, canalWard, blankProject } from "../presets/index.js";
 import { projectFiles, liveChecks } from "../export/index.js";
 import { sessionInput } from "./live-input.js";
 import { configureWeather } from "../world/index.js";
@@ -26,7 +26,7 @@ function run(p) {
 }
 
 test("the exported newsroom uses the same cast, weather, room transport and place-bound press on every loop", () => {
-  const project = validateSociety(pressShift());
+  const project = validateSociety(registryWorld("organization/press-shift"));
   const { ticks, session } = run(project);
   assert.deepEqual(ticks, run(project).ticks);
   const crossing = ticks[4].frame.agents.find(a => a.id === "kit");
@@ -49,7 +49,7 @@ test("the exported newsroom uses the same cast, weather, room transport and plac
 });
 
 test("probability endpoints and seed changes affect native draws and preserve replay", () => {
-  const project = pressShift();
+  const project = registryWorld("organization/press-shift");
   configureWeather(project, { mode: "weighted", chance: 0, interval: 2 });
   project.liveSession = { ...project.liveSession, mode: "weighted", chance: 0 };
   const dry = run(project).ticks;
@@ -73,7 +73,7 @@ test("probability endpoints and seed changes affect native draws and preserve re
 });
 
 test("agent decisions see only public readings and messages in their room", () => {
-  const project = pressShift(), world = parse(project.worldFiles.Simfile);
+  const project = registryWorld("organization/press-shift"), world = parse(project.worldFiles.Simfile);
   world.variables.weather_rain.scope = "agent:kit";
   project.worldFiles.Simfile = stringify(world);
   project.liveDecisions = project.liveDecisions.filter(d => d.id !== "editor-brief");
@@ -189,7 +189,7 @@ test("a school carpool, a connecting bus and a park visit follow the selected na
 });
 
 test("a supplied Simfile controls transport and background traffic even without moving commuters", () => {
-  const project = pressShift();
+  const project = registryWorld("organization/press-shift");
   const world = parse(project.worldFiles.Simfile);
   world.routes.crossing.mode = "bicycle";
   project.worldFiles.Simfile = stringify(world);

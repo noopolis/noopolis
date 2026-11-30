@@ -62,7 +62,7 @@ the Node-only marketplace loader behind `presets/`.
 - `scripts/*.mjs` (play session, project wiring, clearance, tool probe, native
   checks) are copied as text into exported projects: plain JavaScript with
   `// @ts-check` and JSDoc. `scripts/marketplace*.js` stay JavaScript because
-  the installed CLI loads them at runtime through `#marketplace-organizations`.
+  the installed CLI loads them at runtime through `#registry`.
 - The live engine payload is built from the compiled public browser exports of
   Simfile and Spawnfile: `node scripts/build-browser-engines.ts <simfile> <spawnfile>`.
 - Golden renders: `scripts/render-snapshots.test.ts` compares each skin preset

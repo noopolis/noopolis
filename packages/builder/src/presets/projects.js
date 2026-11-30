@@ -1,13 +1,6 @@
-import { demo, emptySociety, teamFields, uid, validateSociety, setSkin, reidProject } from "@noopolis/model";
-import { bulletinDesign } from "./bulletin-example.js";
-import { canalWard, canalMetropolis } from "./canal-ward.js";
-import { romanEmpire } from "./roman-empire-preset.js";
-import { summitWorlds, evianReplay } from "../summit/index.js";
-import { presets } from "./presets.js";
-import { europeanDistrict } from "./european-district.js";
-import { pressShift } from "./press-shift.js";
+import { emptySociety, teamFields, uid, validateSociety, setSkin, reidProject } from "@noopolis/model";
+import { presets, societyPresets, registryEntry, registryTemplate } from "./presets.js";
 import { captureTemplate } from "./templates.js";
-import { applyDailyRoutines } from "../world/index.js";
 
 export const projectKinds = {
   society: { name: "Society", icon: "globe" },
@@ -17,21 +10,8 @@ export const projectKinds = {
 export const kindOfProject = (s) => s.projectType || "society";
 export const projectRoot = (s) => s.teams.find((t) => t.id === s.rootGroupId) || s;
 
-export const societyPresets = [
-  pressShift(),
-  evianReplay(),
-  canalWard(),
-  canalMetropolis(),
-  romanEmpire(),
-  ...summitWorlds,
-  europeanDistrict(),
-  bulletinDesign(),
-  demo(),
-].map((s) => {
-  s.projectType ??= "society";
-  applyDailyRoutines(s);
-  return captureTemplate(s, s, "society-" + s.id);
-});
+// Where the Library lists a template: its registry kind, else its document type.
+export const libraryKind = (template) => template.libraryKind || templateType(template);
 
 export function blankProject(name, type = "society", skin = "", architecture = "") {
   if (!Object.hasOwn(projectKinds, type)) throw Error("Choose a project type.");
@@ -104,4 +84,12 @@ export function reusableProjects(data, exclude) {
 
 export function projectTemplates(data, exclude) {
   return [...societyPresets, ...presets, ...reusableProjects(data, exclude), ...data.favourites];
+}
+
+/** The project document a registry entry creates, with a stable id: <kind>-<slug>. A skin shows its preview. */
+export function registryDocument(ref) {
+  const entry = registryEntry(ref);
+  const project = projectFromTemplate(registryTemplate(entry.kind === "skin" ? entry.preview : ref));
+  if (entry.kind === "skin") setSkin(project, project, entry.slug);
+  return reidProject(project, entry.kind + "-" + entry.slug);
 }

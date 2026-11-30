@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 import type { Browser } from "playwright-core";
-import { STORAGE, emptyWorkspace } from "@noopolis/model";
+import { STORAGE, emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
 
 export const skins = ["city", "metropolis", "roman-empire", "building", "summit", "mind", "hierarchy"] as const;
 export type SkinSlug = (typeof skins)[number];
@@ -15,7 +15,6 @@ const baselines = new URL("./__snapshots__/", import.meta.url);
 // Mismatch output stays out of git so a failed run never edits a committed baseline.
 const failures = new URL("./__snapshots__/failures/", import.meta.url);
 const offlineApp = new URL("../dist/offline.html", import.meta.url);
-const registry = new URL("../../registry/", import.meta.url);
 
 // Everything that could move between runs is pinned: viewport, pixel ratio, motion and the wall clock.
 const viewport = { width: 1024, height: 700 };
@@ -27,11 +26,10 @@ const maxDiffRatio = 0.001;
 export const updating = process.env.NOOPOLIS_UPDATE_SNAPSHOTS === "1";
 export const baselineName = (skin: SkinSlug): string => `${skin}-${process.platform}.png`;
 
-interface RegistryDesign { society: { id: string } }
-
-async function preset(skin: SkinSlug): Promise<RegistryDesign["society"]> {
-  const file = new URL(`skin-${skin}/noopolis.json`, registry);
-  return (JSON.parse(await readFile(file, "utf8")) as RegistryDesign).society;
+// The project the registry skin entry creates: its preview project in that skin, id skin-<slug>.
+async function preset(skin: SkinSlug): Promise<Society> {
+  const { registryDocument } = await import("../src/presets/index.js");
+  return validateSociety(registryDocument("skin/" + skin));
 }
 
 /** Renders the world pane of one skin preset and returns its PNG bytes. */

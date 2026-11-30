@@ -2,8 +2,8 @@ import { buildingLayout, house, streetMesh, cityLayout, metropolisScene, neighbo
 import { buildingMesh, placeBounds, summitScene } from "../interiors/index.js";
 import { cityMesh } from "../graphics/index.js";
 import { cityCamera, cityPainter } from "../render/index.js";
-import { cityHome, rendererRegistry, sceneKind } from "@noopolis/model";
-import { orbitScope } from "../core/index.js";
+import { cityHome, sceneKind } from "@noopolis/model";
+import { orbitScope, skins } from "../core/index.js";
 import { orbitLayout, drawOrbitScene } from "../orbit/index.js";
 import { neutralFace } from "../robot/index.js";
 
@@ -122,7 +122,7 @@ export function sceneThumbnail(project, kind) {
   }
   const key = kind + "/" + (project.cityArchitecture || "");
   if (!views.has(key)) {
-    const skin = rendererRegistry.get(kind);
+    const skin = skins.get(kind);
     const canvas = skin?.engine === "hierarchy" ? hierarchyThumbnail(project, skin) : worldThumbnail(project, kind, skin);
     views.set(key, canvas.toDataURL("image/webp", .88));
   }

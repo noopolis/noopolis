@@ -8,14 +8,14 @@ import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { parse, stringify } from "yaml";
-import { pressShift } from "../presets/index.js";
+import { registryWorld } from "../presets/index.js";
 import { designFiles } from "../export/index.js";
 
 const execute = promisify(execFile);
 test("the optional weather MCP reads the exported world's exact observation and the portable test catches a misplaced tool", async t => {
   const root = await mkdtemp(path.join(tmpdir(), "noopolis-forecast-"));
   t.onTestFinished(() => rm(root, { force: true, recursive: true }));
-  const project = pressShift();
+  const project = registryWorld("organization/press-shift");
   project.liveSession.ticks = 11;
   const files = designFiles(project);
   for (const [name, data] of Object.entries(files)) {

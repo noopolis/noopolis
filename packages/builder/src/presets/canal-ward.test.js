@@ -6,7 +6,8 @@ import { canalWard, wardPopulation } from "./canal-ward.js";
 import { FORMAT, teamFields, validTrip, validateSociety } from "@noopolis/model";
 import { buildCanvasScene } from "../core/index.js";
 import { editorPane } from "../editor/index.js";
-import { projectFromTemplate, societyPresets } from "./projects.js";
+import { projectFromTemplate } from "./projects.js";
+import { societyPresets } from "./presets.js";
 import { designFiles } from "../export/index.js";
 
 test("the adjustable society has stable residents in households, schools and workplaces", () => {

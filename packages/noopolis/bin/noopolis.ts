@@ -41,7 +41,7 @@ export function parseCreate(argv: string[]): { kind: string; name: string; dir: 
 async function create(argv: string[]): Promise<number> {
   const { createProject } = await import("../server/create.ts");
   const { dir, entry, files } = await createProject(parseCreate(argv));
-  process.stdout.write(`Created ${entry.kind} ${entry.name} from ${entry.package}\nFolder: ${dir}\nFiles: ${files.length}\n`);
+  process.stdout.write(`Created ${entry.kind} ${entry.name} from @noopolis/registry ${entry.kind}/${entry.slug}\nFolder: ${dir}\nFiles: ${files.length}\n`);
   return 0;
 }
 
