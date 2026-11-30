@@ -2,7 +2,7 @@ import { organizationExamples } from "#marketplace-organizations";
 import { catalog, assetConnections, assetKinds, isProfileAsset } from "./catalog.js";
 import { presets, projectFromTemplate, societyPresets, templateType } from "../presets/index.js";
 import { worldPackages } from "../world/index.js";
-import { skinCatalog, FORMAT } from "../core/index.js";
+import { skinCatalog, FORMAT } from "@noopolis/model";
 import { AGENT_FORMAT, ASSET_FORMAT, LIBRARY_FORMAT, agentDefinition, kindCategory, readLibrary } from "./library-format.js";
 import { entryRef } from "./library-store.js";
 

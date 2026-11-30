@@ -9,7 +9,8 @@ import { buildingFloor, summitScene } from "../interiors/index.js";
 import { anchorsOnly } from "../graphics/index.js";
 import { designFiles } from "../export/index.js";
 import { buildingLocator } from "../street-places/index.js";
-import { agentPose, normalizeLiveFrame, emptyWorkspace, STORAGE, teamFields, validateSociety } from "../core/index.js";
+import { emptyWorkspace, STORAGE, teamFields, validateSociety } from "@noopolis/model";
+import { agentPose, normalizeLiveFrame } from "../core/index.js";
 import { frameTransition } from "../live/index.js";
 import { blankProject } from "../presets/index.js";
 

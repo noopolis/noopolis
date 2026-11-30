@@ -1,0 +1,218 @@
+// The project document's shape. The TypeScript types are inferred from these schemas.
+// Objects stay loose: a design may carry fields this version does not read, and they survive a round trip.
+// validateSociety enforces the finer rules with friendly messages and then checks this shape.
+import { z } from "zod";
+
+const record = z.record(z.string(), z.unknown());
+
+export const positionSchema = z.looseObject({ x: z.number(), y: z.number(), space: z.string().optional() });
+
+export const connectionSchema = z.looseObject({
+  name: z.string(),
+  transport: z.string().optional(),
+  url: z.string().optional(),
+  command: z.string().optional(),
+  args: z.array(z.string()).optional(),
+  tools: z.array(z.string()).optional(),
+  env: z.unknown().optional(),
+  auth: z.looseObject({ secret: z.string().optional() }).optional(),
+});
+
+export const toolsetSchema = z.looseObject({
+  id: z.string(),
+  name: z.string(),
+  kind: z.string().optional(),
+  notes: z.string().optional(),
+  connections: z.array(connectionSchema),
+});
+
+export const memoryBindingSchema = z.looseObject({ id: z.string(), store: z.looseObject({ kind: z.unknown() }) });
+
+const roomSchema = z.looseObject({
+  id: z.string().optional(),
+  visibility: z.string().optional(),
+  write_policy: z.string().optional(),
+  members: z.array(z.string()).optional(),
+});
+const tokenSchema = z.looseObject({ agents: z.array(z.string()).optional() });
+
+export const networkSchema = z.looseObject({
+  id: z.string(),
+  provider: z.string().optional(),
+  rooms: z.array(roomSchema).optional(),
+  server: z.looseObject({
+    mode: z.string().optional(),
+    listen: z.looseObject({ port: z.number().optional() }).optional(),
+    auth: z.looseObject({
+      mode: z.string().optional(),
+      public_read: z.boolean().optional(),
+      tokens: z.array(tokenSchema).optional(),
+    }).optional(),
+  }).optional(),
+});
+
+export const tripSchema = z.looseObject({
+  id: z.string(),
+  from: z.string(),
+  to: z.string(),
+  departure: z.string(),
+  minutes: z.number(),
+  mode: z.string(),
+  channels: z.array(z.string()),
+  party: z.string().optional(),
+});
+
+export const runtimeSchema = z.union([
+  z.string(),
+  z.looseObject({ name: z.string(), options: z.looseObject({ lines: z.array(z.string()).optional() }).optional() }),
+]);
+
+export const surfacesSchema = z.looseObject({
+  moltnet: z.array(z.looseObject({ network: z.string(), rooms: record.optional() })).optional(),
+});
+
+// Fields every node of the graph (the society, its teams and its people) may carry.
+const nodeFields = {
+  id: z.string(),
+  name: z.string(),
+  prompt: z.string().optional(),
+  soul: z.string().optional(),
+  seed: z.string().optional(),
+  toolsets: z.array(toolsetSchema).optional(),
+  memory: z.array(memoryBindingSchema).optional(),
+  networks: z.array(networkSchema).optional(),
+  position: positionSchema.optional(),
+  overviewPosition: positionSchema.optional(),
+  cityArchitecture: z.string().optional(),
+  sceneRenderer: z.string().optional(),
+};
+
+export const teamSchema = z.looseObject({
+  ...nodeFields,
+  parentId: z.string().nullable(),
+  color: z.string(),
+  description: z.string(),
+  mode: z.string(),
+  leadId: z.string().nullable().optional(),
+  dynamics: z.string(),
+  groupType: z.string().optional(),
+  mapSymbol: z.string().optional(),
+  buildingUse: z.string().optional(),
+  cityDistrict: z.string().optional(),
+  summitRole: z.string().optional(),
+  localRoomServers: z.boolean().optional(),
+});
+
+export const personSchema = z.looseObject({
+  ...nodeFields,
+  role: z.string(),
+  story: z.string(),
+  goal: z.string(),
+  instructions: z.string(),
+  teamIds: z.array(z.string()),
+  tools: z.array(connectionSchema),
+  mnemeId: z.string().nullable().optional(),
+  portrait: z.number().optional(),
+  traits: z.array(z.string()).optional(),
+  trips: z.array(tripSchema).optional(),
+  toolContext: z.string().optional(),
+  disabledTools: z.record(z.string(), z.array(z.string())).optional(),
+  householdRole: z.string().optional(),
+  runtime: runtimeSchema.optional(),
+  execution: z.unknown().optional(),
+  schedule: z.unknown().optional(),
+  surfaces: surfacesSchema.optional(),
+  nativePrompt: z.boolean().optional(),
+  toolNotes: z.string().optional(),
+});
+
+export const relationSchema = z.looseObject({
+  id: z.string(),
+  from: z.string(),
+  to: z.string(),
+  type: z.string(),
+  note: z.string(),
+});
+
+export const roadChangeSchema = z.object({ tick: z.number(), section: z.string(), closed: z.boolean() });
+
+export const forecastSchema = z.looseObject({
+  mode: z.string(),
+  pattern: z.array(z.string()),
+  interval: z.number(),
+  chance: z.number(),
+});
+
+export const publicTransportSchema = z.looseObject({
+  buses: z.looseObject({ count: z.number().optional() }).optional(),
+  rail: z.looseObject({ mode: z.string() }).optional(),
+});
+
+export const liveSessionSchema = z.looseObject({
+  mode: z.string().optional(),
+  streetTraffic: z.boolean().optional(),
+  weather: z.boolean().optional(),
+  daylight: z.boolean().optional(),
+  canalRoutines: z.boolean().optional(),
+  roadChanges: z.array(roadChangeSchema).optional(),
+  chance: z.number().optional(),
+  ticks: z.number().optional(),
+  startMinute: z.number().optional(),
+  anchors: z.record(z.string(), z.string()).optional(),
+  travelModes: z.array(z.string()).optional(),
+  publicTransport: publicTransportSchema.optional(),
+  parking: z.record(z.string(), record).optional(),
+  checks: z.array(z.unknown()).optional(),
+});
+
+export const outdoorPlaceSchema = z.looseObject({ id: z.string(), kind: z.string(), name: z.string(), district: z.string() });
+
+export const newsReplaySchema = z.looseObject({
+  edition: z.string(),
+  cutoff: z.string(),
+  leaders: z.array(z.string()),
+  interests: z.record(z.string(), z.array(z.string())),
+  forecasts: record,
+  archive: z.array(record),
+});
+
+export const societySchema = z.looseObject({
+  ...nodeFields,
+  description: z.string(),
+  teams: z.array(teamSchema),
+  people: z.array(personSchema),
+  relations: z.array(relationSchema),
+  projectType: z.string().optional(),
+  rootGroupId: z.string().optional(),
+  liveSession: liveSessionSchema.optional(),
+  liveWeather: forecastSchema.optional(),
+  liveDecisions: z.array(record).optional(),
+  worldFiles: z.record(z.string(), z.string()).optional(),
+  newsReplay: newsReplaySchema.optional(),
+  outdoorPlaces: z.array(outdoorPlaceSchema).optional(),
+  follows: z.array(z.unknown()).optional(),
+  sourceNotes: z.array(z.string()).optional(),
+  cityLandscape: z.string().optional(),
+});
+
+export type Position = z.infer<typeof positionSchema>;
+export type Connection = z.infer<typeof connectionSchema>;
+export type Toolset = z.infer<typeof toolsetSchema>;
+export type MemoryBinding = z.infer<typeof memoryBindingSchema>;
+export type Network = z.infer<typeof networkSchema>;
+export type Trip = z.infer<typeof tripSchema>;
+export type Runtime = z.infer<typeof runtimeSchema>;
+export type Team = z.infer<typeof teamSchema>;
+export type Person = z.infer<typeof personSchema>;
+export type Relation = z.infer<typeof relationSchema>;
+export type RoadChange = z.infer<typeof roadChangeSchema>;
+export type Forecast = z.infer<typeof forecastSchema>;
+export type PublicTransport = z.infer<typeof publicTransportSchema>;
+export type LiveSession = z.infer<typeof liveSessionSchema>;
+export type OutdoorPlace = z.infer<typeof outdoorPlaceSchema>;
+export type NewsReplay = z.infer<typeof newsReplaySchema>;
+export type Society = z.infer<typeof societySchema>;
+// Any node of the graph: the society itself, a team or a person.
+export type GraphNode = Society | Team | Person;
+// Generated project files: text, plus the binary tool filter archive.
+export type ProjectFiles = Record<string, string | Uint8Array>;

@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { demo, teamFields, validateSociety } from "./model.js";
+import { demo, teamFields, validateSociety } from "@noopolis/model";
 import { absolute, buildScene, port } from "./layout.js";
 import { wireObstacles, wireRoute, reserveRoute } from "../editor/index.js";
 

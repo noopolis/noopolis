@@ -1,6 +1,7 @@
-import { readPublicTransport, tripSites, permittedTripMode, readLocalTravelModes, simulationSource, tickMinutes, tripPlace, cityEnvironment, daylightState, forecastState, hasCityClock, installRoadChanges, roadSections } from "../core/index.js";
+import { readPublicTransport, tripSites, permittedTripMode, readLocalTravelModes, simulationSource, tickMinutes, tripPlace, cityEnvironment, daylightState, forecastState, hasCityClock, installRoadChanges, roadSections } from "@noopolis/model";
 import { parse } from "yaml";
-import { streetWorldSource, installStreetService, installTransitServices, installStreetNavigation } from "../street-network/index.js";
+import { streetWorldSource } from "@noopolis/model";
+import { installStreetService, installTransitServices, installStreetNavigation } from "../street-network/index.js";
 import { installStreetClearance } from "./street-clearance.js";
 import { installPedestrianNavigation, streetContext } from "../street-places/index.js";
 import { addPopulationPresence, sourceWithPopulation } from "./world-population-presence.js";

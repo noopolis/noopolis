@@ -7,9 +7,9 @@ import path from "node:path";
 import { unzipSync, strFromU8 } from "fflate";
 import type { AddressInfo } from "node:net";
 import { startNoopolis } from "../server/server.ts";
-import type { Person, Society } from "../server/types.ts";
+import type { Person, Society } from "@noopolis/model";
 import { closed, driver, launch } from "./browser.ts";
-import { FORMAT, STORAGE, teamFields } from "@noopolis/builder/core";
+import { FORMAT, STORAGE, teamFields } from "@noopolis/model";
 import { blankProject } from "@noopolis/builder/presets";
 
 interface Agent extends Person { prompt?: string }

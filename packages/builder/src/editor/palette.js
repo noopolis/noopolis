@@ -2,7 +2,7 @@ import { portableItems, catalog, assetKinds } from "../library/index.js";
 import { projectKinds, projectTemplates, templateType } from "../presets/index.js";
 import { count } from "../ui/index.js";
 import { transportAction, worldPackages } from "../world/index.js";
-import { skinCatalog } from "../core/index.js";
+import { skinCatalog } from "@noopolis/model";
 
 function entry(action, id, name, detail, symbol, drag, search = "", society) {
   return { action, id, name, detail, symbol, drag, society, match: [name, detail, search].join(" ").toLowerCase() };

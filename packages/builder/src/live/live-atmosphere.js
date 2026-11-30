@@ -1,4 +1,4 @@
-import { daylightPhase } from "../core/index.js";
+import { daylightPhase } from "@noopolis/model";
 
 const wrap = (value, period) => ((value % period) + period) % period;
 const blend = (a, b, amount) => a + (b - a) * amount;

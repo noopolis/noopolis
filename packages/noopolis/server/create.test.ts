@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { createProject, registryIndex, registryProject } from "./create.ts";
 import { loadWorkspace } from "./workspace.ts";
-import type { Society } from "./types.ts";
+import type { Society } from "@noopolis/model";
 
 async function opened(dir: string): Promise<Society> {
   const { society } = (await loadWorkspace(dir)).view;

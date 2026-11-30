@@ -1,5 +1,5 @@
 import * as React from "react";
-import { sceneKind } from "../core/index.js";
+import { sceneKind } from "@noopolis/model";
 import { createFinderMap, createPlaceIndex } from "../street-view/index.js";
 import { streetSceneModel } from "../street-places/index.js";
 import { WorldCover } from "./WorldCover.jsx";

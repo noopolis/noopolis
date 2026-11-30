@@ -4,7 +4,7 @@ import { test } from "vitest";
 import { canalWard } from "../presets/index.js";
 import { metropolisFloor } from "./metropolis-layout.js";
 import { metropolisScene } from "./street-models.js";
-import { emptySociety, emptyWorkspace, STORAGE } from "../core/index.js";
+import { emptySociety, emptyWorkspace, STORAGE } from "@noopolis/model";
 
 test("Metropolis stacks the Ward households without changing a resident's real destinations", () => {
   const project = canalWard();

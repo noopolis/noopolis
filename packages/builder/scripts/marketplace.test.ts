@@ -5,23 +5,20 @@ import os from "node:os";
 import path from "node:path";
 import { loadOrganizations, organizationExamples } from "./marketplace.js";
 import { designFiles } from "../src/export/index.js";
-import { readSource } from "../src/folder/index.js";
+import { readSource } from "@noopolis/model/folder";
+import { liveSessionFiles } from "../src/live/index.js";
 import { captureTemplate, blankProject, projectFromTemplate } from "../src/presets/index.js";
-import { FORMAT, teamFields, focusSkin, sceneKind } from "../src/core/index.js";
+import { FORMAT, teamFields, focusSkin, sceneKind, type Society, type Team } from "@noopolis/model";
 import { parse } from "yaml";
 import { libraryGroups } from "../src/library/index.js";
 import type { TestContext } from "vitest";
 
-// The builder model is plain JS; these are the fields the tests read and write.
-interface Team { id: string; parentId?: string | null; groupType?: string; leadId?: string | null; [field: string]: unknown }
-interface Person { id: string; instructions?: string; [field: string]: unknown }
-interface Society { name: string; projectType?: string; rootGroupId: string; teams: Team[]; people: Person[] }
 interface Example { slug: string; design: Society }
 const loaded = async (base: string): Promise<Example[]> => loadOrganizations(base);
 // Typed views of the plain JS builder functions these tests call.
 const view = <T>(value: unknown): T => value as T;
 const blank = view<(name: string, kind: string, skin?: string) => Society>(blankProject);
-const team = view<(id: string, name: string, parentId?: string | null) => Team>(teamFields);
+const team = teamFields;
 const capture = view<(society: Society, node?: Team) => unknown>(captureTemplate);
 
 const designDocument = (society: Society) => JSON.stringify({ format: FORMAT, society });
@@ -84,7 +81,8 @@ test("folder-only contributions compile in stable order, from native Spawnfile a
       assert.ok(!("groupType" in manifest) && !("sceneRenderer" in manifest));
     }
   }
-  const reopened = (await readSource(output)).society;
+  const reopened = (await readSource(output, liveSessionFiles)).society;
+  assert.ok(reopened);
   assert.equal(sceneKind(reopened), "summit");
   assert.equal(focusSkin(reopened, "home"), "city");
   assert.equal((reopened.teams as Team[]).find((t) => t.id === "home")?.groupType, "Household");

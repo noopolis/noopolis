@@ -5,7 +5,7 @@ import { cityMesh } from "../graphics/index.js";
 import { cityCamera } from "../render/index.js";
 import { canalMetropolis } from "../presets/index.js";
 import { metropolisScene } from "./street-models.js";
-import { cityHome } from "../core/index.js";
+import { cityHome } from "@noopolis/model";
 import { createDistrictView } from "./city-district-view.js";
 import { districtBoundary } from "./city-district-geometry.js";
 import { streetFaceDepth } from "../street-network/index.js";

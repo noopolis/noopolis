@@ -4,7 +4,7 @@ import { buildingLayout, metropolisScene } from "../city/index.js";
 import { buildingFloor } from "./building-mesh.js";
 import { cutawayBuilder } from "./city-cutaway.js";
 import { romanEmpire } from "../presets/index.js";
-import { sceneBranch } from "../core/index.js";
+import { sceneBranch } from "@noopolis/model";
 
 function interior(project, cityId, placeId) {
   const city = metropolisScene(sceneBranch(project, cityId));

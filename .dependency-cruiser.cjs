@@ -3,7 +3,7 @@ const SRC = "^packages/builder/src/";
 
 // Builder feature folders, lowest layer first. A folder imports only folders before it.
 const LAYERS = ["core", "graphics", "robot", "render", "street-network", "interiors", "ui", "city",
-  "street-places", "live", "export", "folder", "world", "summit", "presets", "orbit", "building",
+  "street-places", "live", "export", "world", "summit", "presets", "orbit", "building",
   "street-view", "scene", "forms", "library", "editor", "app"];
 
 const TEST = "\\.test\\.[jt]s$";
@@ -12,6 +12,8 @@ const ENTRY_POINTS = [
   `${SRC}app/entry\\.js$`, // index.html
   `${SRC}live/live-(runtime|input)\\.js$`, // bundled into the live engine worker by scripts/build-browser-engines.ts
   "^packages/noopolis/exports/", // copied into exported projects as text
+  "^packages/model/src/(folder/)?index\\.ts$", // the package entries; other workspaces load the built dist/
+  "^packages/model/scripts/[^/]+\\.ts$", // payload generator and the tool filter it bundles
   "^packages/noopolis/bin/",
   "^packages/noopolis/e2e/[^/]+\\.ts$", // helpers shared by the launcher browser tests
   "^packages/builder/scripts/[^/]+\\.(mjs|ts)$", // command-line tools, test drivers and harness files copied into exports
@@ -22,7 +24,7 @@ const ENTRY_POINTS = [
 ];
 // Copied into an exported project, where these siblings exist.
 const EXPORTED_RUNTIME = ["^packages/builder/scripts/(play-session|project-wiring)\\.mjs$", "^packages/noopolis/exports/"];
-const PRODUCTION = ["^packages/builder/src/", "^packages/noopolis/(bin|server|exports)/", "^website/src/"];
+const PRODUCTION = ["^packages/model/src/", "^packages/builder/src/", "^packages/noopolis/(bin|server|exports)/", "^website/src/"];
 
 const layerRules = LAYERS.slice(0, -1).map((folder, index) => ({
   name: "layer-" + folder,
@@ -76,6 +78,13 @@ module.exports = {
       severity: "error",
       from: { path: "^packages/builder/" },
       to: { path: "^packages/noopolis/" },
+    },
+    {
+      name: "model-stands-alone",
+      comment: "@noopolis/model imports no other workspace and nothing that needs a DOM or a UI framework.",
+      severity: "error",
+      from: { path: "^packages/model/" },
+      to: { path: ["^packages/(builder|noopolis|registry)/", "^website/", "(^|/)node_modules/(react|react-dom|wouter|vite|playwright-core|three)/"] },
     },
     {
       name: "registry-data-only",

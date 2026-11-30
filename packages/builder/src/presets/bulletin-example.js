@@ -1,6 +1,6 @@
 import { stringify } from "yaml";
 import { presets } from "./presets.js";
-import { teamFields } from "../core/index.js";
+import { teamFields } from "@noopolis/model";
 import { designFiles, newsroomChecks } from "../export/index.js";
 
 const newsroom = presets.find((preset) => preset.id === "preset-local-newsroom");

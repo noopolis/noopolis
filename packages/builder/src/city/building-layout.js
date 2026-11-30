@@ -1,4 +1,4 @@
-import { sceneKind, isDelegation, knownSkin, buildingUse, isBuildingSkin, sceneArchitecture } from "../core/index.js";
+import { sceneKind, isDelegation, knownSkin, buildingUse, isBuildingSkin, sceneArchitecture } from "@noopolis/model";
 
 export function buildingLayout(s, { embedRooms = false } = {}) {
   const kind = sceneKind(s), summit = kind === "summit", mind = kind === "mind";

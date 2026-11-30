@@ -1,6 +1,6 @@
 import * as React from "react";
 import { assetConnections, assetKinds, catalog, isProfileAsset } from "../library/index.js";
-import { yamlText } from "../core/index.js";
+import { yamlText } from "@noopolis/model";
 import { libraryDesign } from "../scene/index.js";
 import { LibraryCover } from "./LibraryCover.jsx";
 import { Icon } from "./Controls.jsx";

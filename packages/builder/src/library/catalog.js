@@ -1,4 +1,4 @@
-import { connection, mergeConnections } from "../core/index.js";
+import { connection, mergeConnections } from "@noopolis/model";
 
 const stock = [
   {

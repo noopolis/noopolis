@@ -1,5 +1,5 @@
 import { cityLayout, floorPlan } from "./city-layout.js";
-import { sceneArchitecture } from "../core/index.js";
+import { sceneArchitecture } from "@noopolis/model";
 import { romanHouseRooms } from "../interiors/index.js";
 
 const blockWidth = 28;

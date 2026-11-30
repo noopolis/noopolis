@@ -1,28 +1,42 @@
-import { filterArchive, filterTar, effectiveConnections, scopes, validTrip, agentSource, teamDirectory, worldFiles, yamlText, cityEnvironment } from "../core/index.js";
-import { liveSessionFiles } from "../live/index.js";
-import { addScriptedHarness } from "./scripted-export.js";
+import { effectiveConnections, scopes } from "../project/access.ts";
+import { cityEnvironment } from "../project/city-environment.ts";
+import { validTrip } from "../project/model-schema.ts";
+import { agentSource, teamDirectory, worldFiles, yamlText } from "../project/project-config.ts";
+import type { MemoryBinding, Network, Person, ProjectFiles, Society, Trip } from "../project/schema.ts";
+import { filterArchive, filterTar } from "../project/tool-wiring.ts";
+import { addScriptedHarness } from "./scripted-export.ts";
+import { agentDoc, teamDoc } from "./spawnfile-docs.ts";
+import type { ExportModel, ExportPerson, ExportRelation, ExportRoot, ExportTeam } from "./spawnfile-model.ts";
+export type { ExportModel, ExportPerson, ExportRelation, ExportRoot, ExportTeam } from "./spawnfile-model.ts";
+
+// Adds the browser preview session to the compiled files. The street skins supply it from their
+// geometry (liveSessionFiles in @noopolis/builder/live); it may rewrite the Simfile.
+export type LiveSessionFiles = (project: Society, files: ProjectFiles) => Record<string, string>;
+
+type Loose = Record<string, unknown>;
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
 const MODES = new Set(["hierarchical", "swarm"]);
 
 export class SpawnfileExportError extends Error {
-  constructor(message) {
+  constructor(message: string) {
     super(message);
     this.name = "SpawnfileExportError";
   }
 }
 
-const fail = (message) => {
+const fail: (message: string) => never = (message) => {
   throw new SpawnfileExportError(`Spawnfile export failed: ${message}`);
 };
 
-const isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Loose => typeof value === "object" && value !== null && !Array.isArray(value);
 
-const text = (value, where, { required = false } = {}) => {
+const text = (value: unknown, where: string, { required = false } = {}): string => {
   if (value === undefined || value === null) value = "";
-  if (typeof value !== "string") fail(`${where} must be a string.`);
+  if (typeof value !== "string") return fail(`${where} must be a string.`);
   if (/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(value)) {
     fail(`${where} contains an invalid Unicode character.`);
   }
+  // eslint-disable-next-line no-control-regex -- the check exists to reject control characters
   if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value)) {
     fail(`${where} contains a control character.`);
   }
@@ -32,21 +46,21 @@ const text = (value, where, { required = false } = {}) => {
 };
 
 // Manifest strings may be expanded as ${VAR} by a conforming compiler.
-const manifestText = (value, where) => {
+const manifestText = (value: unknown, where: string): string => {
   const clean = text(value, where).replace(/\s+/g, " ");
   if (clean.includes("${")) fail(`${where} must not contain "\${" because Spawnfile reads it as a variable.`);
   return clean;
 };
 
-const list = (value, where) => {
+const list = (value: unknown, where: string): unknown[] => {
   if (value === undefined || value === null) return [];
-  if (!Array.isArray(value)) fail(`${where} must be an array.`);
+  if (!Array.isArray(value)) return fail(`${where} must be an array.`);
   return value;
 };
 
-const checkId = (value, where) => {
+const checkId = (value: unknown, where: string): string => {
   if (typeof value !== "string" || !ID_PATTERN.test(value)) {
-    fail(
+    return fail(
       `${where} must be 1-64 letters, digits or hyphens, starting with a letter or digit (got ${JSON.stringify(value)}).`,
     );
   }
@@ -54,27 +68,30 @@ const checkId = (value, where) => {
 };
 
 // JSON strings are valid YAML 1.2 double-quoted scalars and escape everything.
-const q = (value) => JSON.stringify(value);
+export const q = (value: unknown): string => JSON.stringify(value);
 
-const header = (kind, name, description) => [
+const header = (kind: string, name: string, description: string) => [
   `spawnfile_version: "0.1"`,
   `kind: ${kind}`,
   `name: ${q(name)}`,
   ...(description ? [`description: ${q(description)}`] : []),
 ];
 
-const normalize = (society) => {
+const normalize = (society: Society): ExportModel => {
   if (!isRecord(society)) fail("society must be an object.");
-  const root = {
+  const root: ExportRoot = {
     prompt: society.prompt,
     networks: society.networks,
     memory: society.memory,
     id: checkId(society.id, "society.id"),
     name: text(society.name, "society.name") || society.id,
     description: manifestText(society.description, "society.description"),
+    people: [],
+    children: [],
+    relations: [],
   };
   const taken = new Map([[root.id.toLowerCase(), "the society"]]);
-  const claim = (id, owner) => {
+  const claim = (id: string, owner: string) => {
     const prior = taken.get(id.toLowerCase());
     if (prior)
       fail(
@@ -83,23 +100,21 @@ const normalize = (society) => {
     taken.set(id.toLowerCase(), owner);
   };
 
-  const teams = new Map();
+  const teams = new Map<string, ExportTeam>();
   list(society.teams, "society.teams").forEach((raw, index) => {
     const where = `team #${index + 1}`;
-    if (!isRecord(raw)) fail(`${where} must be an object.`);
+    if (!isRecord(raw)) return fail(`${where} must be an object.`);
     const id = checkId(raw.id, `${where}.id`);
     claim(id, `team ${q(id)}`);
     const at = `team ${q(id)}`;
     const mode = raw.mode;
-    if (!MODES.has(mode)) fail(`${at}.mode must be "hierarchical" or "swarm".`);
-    const parentId = raw.parentId ?? null;
-    if (parentId !== null) checkId(parentId, `${at}.parentId`);
-    const leadId = raw.leadId ?? null;
-    if (leadId !== null) checkId(leadId, `${at}.leadId`);
+    if (typeof mode !== "string" || !MODES.has(mode)) return fail(`${at}.mode must be "hierarchical" or "swarm".`);
+    const parentId = raw.parentId === undefined || raw.parentId === null ? null : checkId(raw.parentId, `${at}.parentId`);
+    const leadId = raw.leadId === undefined || raw.leadId === null ? null : checkId(raw.leadId, `${at}.leadId`);
     teams.set(id, {
-      prompt: raw.prompt,
-      networks: raw.networks,
-      memory: raw.memory,
+      prompt: raw.prompt as string | undefined,
+      networks: raw.networks as Network[] | undefined,
+      memory: raw.memory as MemoryBinding[] | undefined,
       id,
       parentId,
       mode,
@@ -114,10 +129,11 @@ const normalize = (society) => {
     });
   });
 
-  const people = new Map();
-  list(society.people, "society.people").forEach((raw, index) => {
+  const people = new Map<string, ExportPerson>();
+  list(society.people, "society.people").forEach((input, index) => {
     const where = `agent #${index + 1}`;
-    if (!isRecord(raw)) fail(`${where} must be an object.`);
+    if (!isRecord(input)) return fail(`${where} must be an object.`);
+    const raw = input as Person;
     const id = checkId(raw.id, `${where}.id`);
     claim(id, `agent ${q(id)}`);
     const at = `agent ${q(id)}`;
@@ -137,14 +153,14 @@ const normalize = (society) => {
       goal: text(raw.goal, `${at}.goal`),
       instructions: text(raw.instructions, `${at}.instructions`),
       trips: list(raw.trips, `${at}.trips`).map((trip) => {
-        if (!validTrip(trip)) fail(`${at} has an invalid journey.`);
-        return trip;
+        if (!validTrip(trip as Loose)) fail(`${at} has an invalid journey.`);
+        return trip as Trip;
       }),
       tools: effectiveConnections(society, raw),
       toolNotes: [
         ...new Set(
           scopes(society, raw).flatMap((group) =>
-            (group.toolsets || []).filter((a) => a.notes?.trim()).map((a) => a.notes),
+            (group.toolsets || []).filter((a) => a.notes?.trim()).map((a) => a.notes as string),
           ),
         ),
       ].join("\n\n"),
@@ -162,27 +178,26 @@ const normalize = (society) => {
   return { root, teams, people, relations: society.relations };
 };
 
-const buildTree = (model) => {
+const teamAt = (teams: Map<string, ExportTeam>, id: string): ExportTeam => teams.get(id) as ExportTeam;
+
+const buildTree = (model: ExportModel): void => {
   const { root, teams, people } = model;
-  root.people = [];
-  root.children = [];
-  root.relations = [];
   for (const team of teams.values()) {
     if (team.parentId === null) root.children.push(team.id);
     else if (!teams.has(team.parentId))
       fail(`team ${q(team.id)}.parentId references unknown team ${q(team.parentId)}.`);
-    else teams.get(team.parentId).children.push(team.id);
+    else teamAt(teams, team.parentId).children.push(team.id);
   }
   for (const team of teams.values()) {
     const seen = new Set([team.id]);
-    for (let cursor = team.parentId; cursor !== null; cursor = teams.get(cursor).parentId) {
+    for (let cursor: string | null = team.parentId; cursor !== null; cursor = teamAt(teams, cursor).parentId) {
       if (seen.has(cursor)) fail(`team ${q(team.id)} is part of a parent cycle; teams must form a tree.`);
       seen.add(cursor);
     }
   }
   for (const person of people.values()) {
     if (person.teamIds.length === 0) root.people.push(person.id);
-    for (const teamId of person.teamIds) teams.get(teamId).people.push(person.id);
+    for (const teamId of person.teamIds) teamAt(teams, teamId).people.push(person.id);
   }
   if (root.people.length + root.children.length === 0) fail("the society has no agents or teams to export.");
   for (const team of teams.values()) {
@@ -200,28 +215,29 @@ const buildTree = (model) => {
 };
 
 // Ancestor chain from a scope up to the root; null is the root scope.
-const chain = (teams, teamId) => {
-  const out = [];
-  for (let cursor = teamId; cursor !== null; cursor = teams.get(cursor).parentId) out.push(cursor);
+const chain = (teams: Map<string, ExportTeam>, teamId: string): (string | null)[] => {
+  const out: (string | null)[] = [];
+  for (let cursor: string | null = teamId; cursor !== null; cursor = teamAt(teams, cursor).parentId) out.push(cursor);
   out.push(null);
   return out;
 };
 
-const placeRelations = (model) => {
+const placeRelations = (model: ExportModel): void => {
   const { root, teams, people } = model;
-  const seen = new Set();
+  const seen = new Set<string>();
   list(model.relations, "society.relations").forEach((raw, index) => {
     const where = `relation #${index + 1}`;
-    if (!isRecord(raw)) fail(`${where} must be an object.`);
+    if (!isRecord(raw)) return fail(`${where} must be an object.`);
     const id = checkId(raw.id, `${where}.id`);
     const at = `relation ${q(id)}`;
     if (seen.has(id.toLowerCase())) fail(`${at} is defined twice.`);
     seen.add(id.toLowerCase());
     const from = checkId(raw.from, `${at}.from`);
     const to = checkId(raw.to, `${at}.to`);
-    const chainsFor = (endpoint) => {
-      if (people.has(endpoint)) {
-        const ids = people.get(endpoint).teamIds;
+    const chainsFor = (endpoint: string): (string | null)[][] => {
+      const person = people.get(endpoint);
+      if (person) {
+        const ids = person.teamIds;
         return ids.length ? ids.map((teamId) => chain(teams, teamId)) : [[null]];
       }
       if (teams.has(endpoint)) return [chain(teams, endpoint)];
@@ -230,7 +246,7 @@ const placeRelations = (model) => {
     const fromChains = chainsFor(from);
     const toChains = chainsFor(to);
     if (from === to) fail(`${at} connects ${q(from)} to itself.`);
-    const relation = {
+    const relation: ExportRelation = {
       id,
       from,
       to,
@@ -238,65 +254,20 @@ const placeRelations = (model) => {
       note: text(raw.note, `${at}.note`),
     };
     // Place it in the deepest team that can see both ends.
-    const found = new Map();
+    const found = new Map<string | null, number>();
     for (const a of fromChains)
       for (const b of toChains) {
-        const scope = a.find((s) => b.includes(s));
+        const scope = a.find((s) => b.includes(s)) ?? null;
         found.set(scope, a.length - a.indexOf(scope));
       }
     const depth = Math.max(...found.values());
     for (const [scope, d] of found)
-      if (d === depth) (scope === null ? root : teams.get(scope)).relations.push(relation);
-    for (const end of [from, to]) if (people.has(end)) people.get(end).relations.push(relation);
+      if (d === depth) (scope === null ? root : teamAt(teams, scope)).relations.push(relation);
+    for (const end of [from, to]) people.get(end)?.relations.push(relation);
   });
 };
 
-const label = (model, id) => {
-  const entry = model.people.get(id) ?? model.teams.get(id);
-  return entry ? `\`${id}\` (${entry.name})` : `\`${id}\``;
-};
-
-const section = (title, body) => (body ? [`## ${title}`, "", body, ""] : []);
-
-const relationLines = (model, relations) =>
-  relations
-    .map(
-      (r) =>
-        `- ${label(model, r.from)} -> ${label(model, r.to)}: ${r.type}${r.note ? `. ${r.note.replace(/\n+/g, " ")}` : ""} [relation \`${r.id}\`]`,
-    )
-    .join("\n");
-
-const teamDoc = (model, team, isRoot) => {
-  const { people, teams } = model;
-  const shape =
-    team.mode === "hierarchical"
-      ? `Hierarchical: ${label(model, team.leadId)} leads, delegates and speaks for the team.`
-      : "Swarm: all members are peers and coordinate directly.";
-  const members = [
-    ...team.people.map(
-      (id) => `- ${label(model, id)}${people.get(id).role ? `: ${people.get(id).role.replace(/\n+/g, " ")}` : ""}`,
-    ),
-    ...team.children.map(
-      (id) => `- ${label(model, id)}: sub-team${teams.get(id).summary ? `, ${teams.get(id).summary}` : ""}`,
-    ),
-  ].join("\n");
-  return (
-    [
-      `# ${team.name.replace(/\n+/g, " ")}`,
-      "",
-      `${isRoot ? "Society" : "Team"} id: \`${team.id}\`. ${shape}`,
-      "",
-      ...section("Purpose", team.description),
-      ...section("Members", members),
-      ...section("Dynamics", team.dynamics),
-      ...section("Relations", relationLines(model, team.relations)),
-    ]
-      .join("\n")
-      .trimEnd() + "\n"
-  );
-};
-
-const teamManifest = (team, personRef, teamRef) => {
+const teamManifest = (team: ExportTeam, personRef: (id: string) => string, teamRef: (id: string) => string): string => {
   const lines = header("team", team.id, team.summary);
   lines.push("", `mode: ${team.mode}`);
   if (team.mode === "hierarchical") lines.push(`lead: ${q(team.leadId)}`);
@@ -308,50 +279,20 @@ const teamManifest = (team, personRef, teamRef) => {
   return lines.join("\n") + "\n";
 };
 
-const agentDoc = (model, person) => {
-  const memberships = person.teamIds.length
-    ? person.teamIds
-        .map((id) => `- ${label(model, id)}${model.teams.get(id).leadId === person.id ? ", as lead" : ""}`)
-        .join("\n")
-    : `- Direct member of the society \`${model.root.id}\` (${model.root.name.replace(/\n+/g, " ")})`;
-  const tools = person.tools.map((tool) => `- \`${tool.name}\`: ${tool.url || tool.command}`).join("\n");
-  const journeys = person.trips.map((t) =>
-    `- ${t.departure} from ${t.from} to ${t.to} by ${t.mode} (${t.minutes} min).` +
-    (t.channels.length ? ` Along the way: ${t.channels.join(", ")}.` : ""),
-  ).join("\n");
-  return (
-    [
-      `# ${person.name.replace(/\n+/g, " ")}`,
-      "",
-      `Agent id: \`${person.id}\`.`,
-      "",
-      ...section("Role", person.role),
-      ...section("Personality", person.traits.join(", ")),
-      ...section("Story", person.story),
-      ...section("Goal", person.goal),
-      ...section("Daily journeys", journeys),
-      ...section("Instructions", person.instructions),
-      ...section("Teams", memberships),
-      ...section("Relations", relationLines(model, person.relations)),
-      ...section("Tools", tools),
-    ]
-      .join("\n")
-      .trimEnd() + "\n"
-  );
-};
-
-export const projectFiles = (society) => {
+// Compiles a design into its Spawnfile project: team and agent sources, documents, the Simfile and the
+// Moltnet receiver, plus the preview session that liveSession adds.
+export const compileProject = (society: Society, liveSession: LiveSessionFiles): ProjectFiles => {
   if (society.people?.length === 0 && (society.worldFiles?.Simfile || cityEnvironment(society))) {
     const files = worldFiles(society);
     if (!society.follows?.length) delete files.Moltnet;
-    return { ...files, ...liveSessionFiles(society, files) };
+    return { ...files, ...liveSession(society, files) };
   }
   const model = normalize(society);
   buildTree(model);
   placeRelations(model);
   const { root, teams, people } = model;
-  const rootTeam = { ...root, mode: "swarm", leadId: null, summary: root.description, dynamics: "" };
-  const files = society.rootGroupId && !society.worldFiles?.Simfile ? {} : worldFiles(society);
+  const rootTeam: ExportTeam = { ...root, parentId: null, mode: "swarm", leadId: null, summary: root.description, dynamics: "" };
+  const files: ProjectFiles = society.rootGroupId && !society.worldFiles?.Simfile ? {} : worldFiles(society);
   const groups = society.rootGroupId ? teams.values() : [rootTeam, ...teams.values()];
   for (const team of groups) {
     const isSociety = team === rootTeam;
@@ -375,11 +316,11 @@ export const projectFiles = (society) => {
     if (person.seed) files[path + "MEMORY.md"] = person.seed;
     if (person.toolNotes) files[path + "TOOLS.md"] = person.toolNotes;
   }
-  addScriptedHarness(files, society, teams, teams.get(society.rootGroupId) || rootTeam);
-  Object.assign(files, liveSessionFiles(society, files));
+  addScriptedHarness(files, society, teams, teams.get(society.rootGroupId ?? "") || rootTeam);
+  Object.assign(files, liveSession(society, files));
   return files;
 };
-export function promptPreview(s, id) {
+export function promptPreview(s: Society, id: string): string {
   try {
     const model = normalize(s);
     buildTree(model);

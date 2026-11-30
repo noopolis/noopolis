@@ -5,7 +5,7 @@ import { parse, stringify } from "yaml";
 import { canAddCanalRoutines } from "./canal-routines.js";
 import { canalWard } from "./canal-ward.js";
 import { sessionInput } from "../live/index.js";
-import { dropNode, emptyWorkspace, STORAGE, validateSociety, simulationSource } from "../core/index.js";
+import { dropNode, emptyWorkspace, STORAGE, validateSociety, simulationSource } from "@noopolis/model";
 import { adoptSavedCanalRoutines, streetTrafficSetting } from "./saved-street-settings.js";
 import { projectFiles } from "../export/index.js";
 import { projectFromTemplate } from "./projects.js";

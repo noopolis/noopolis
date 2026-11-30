@@ -5,9 +5,11 @@
     "allowJs": true,
     "checkJs": true,
     "rootDir": "..",
-    "outDir": "../types/scripts"
+    "outDir": "../types/scripts",
+    // project-wiring.mjs is copied into exports verbatim; its JSDoc still names the old ../src/core paths.
+    "rootDirs": ["../src/core", "../../model/src/project"]
   },
   "include": ["*.ts", "*.mjs", "../*.ts"],
   "exclude": ["*-driver.ts"],
-  "references": [{ "path": ".." }, { "path": "../../../scripts" }]
+  "references": [{ "path": "../../model" }, { "path": ".." }, { "path": "../../../scripts" }]
 }

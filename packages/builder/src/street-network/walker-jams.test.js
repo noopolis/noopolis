@@ -6,7 +6,7 @@ import { projectFiles } from "../export/index.js";
 import { canalMetropolis } from "../presets/index.js";
 import { steppedBridge } from "./street-footbridge.js";
 import { verifyClearance } from "../../scripts/verify-clearance.mjs";
-import { streetWorldSource } from "./street-world-source.js";
+import { streetWorldSource } from "@noopolis/model";
 
 const { createSession } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
 

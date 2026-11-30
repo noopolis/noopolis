@@ -1,4 +1,4 @@
-import { FORMAT, portraitOf, traitsOf, validateSociety, mergeConnections } from "../core/index.js";
+import { FORMAT, portraitOf, traitsOf, validateSociety, mergeConnections } from "@noopolis/model";
 import { assetKinds, isProfileAsset } from "./catalog.js";
 
 export const LIBRARY_FORMAT = "noopolis.library.v1";

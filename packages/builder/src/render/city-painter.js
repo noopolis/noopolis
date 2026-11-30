@@ -1,5 +1,5 @@
 import { visibleSpans, neutralLight, lamplight, atmosphereOrder, solidAlpha, atmosphereGpu } from "../graphics/index.js";
-import { cityHome, isometric } from "../core/index.js";
+import { cityHome, isometric } from "@noopolis/model";
 import { trafficAttributes, trafficGpu } from "./traffic-render.js";
 import { citySoftwarePainter } from "./city-software-painter.js";
 import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../robot/index.js";

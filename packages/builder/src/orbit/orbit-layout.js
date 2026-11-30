@@ -1,4 +1,4 @@
-import { floorPoint } from "../core/index.js";
+import { floorPoint } from "@noopolis/model";
 
 export function orbitLayout(scene, width, height, requestedPage = 0, camera) {
   const modelUnit = Math.max(0.7, Math.min(3.4, width / 345, height / 230));

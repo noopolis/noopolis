@@ -1,6 +1,6 @@
-import { landmarkKind, buildingUse, sceneArchitecture, isHousehold, knownSkin, sceneSubtree } from "../core/index.js";
+import { buildingUse, sceneArchitecture, isHousehold, knownSkin, sceneSubtree } from "@noopolis/model";
+import { landmarkKind } from "../core/index.js";
 import { buildingLayout } from "./building-layout.js";
-export { hasCity, isHousehold } from "../core/index.js";
 
 const buildingKinds = new Set(["house", "office", "school"]);
 const townSkin = group => group.sceneRenderer === "city" || group.sceneRenderer === "metropolis";

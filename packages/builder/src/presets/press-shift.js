@@ -1,7 +1,8 @@
-import { teamFields, yamlText } from "../core/index.js";
+import { teamFields, yamlText } from "@noopolis/model";
 import { configureWeather } from "../world/index.js";
 import { streetContext, installPedestrianNavigation } from "../street-places/index.js";
-import { installStreetNavigation, streetWorldSource } from "../street-network/index.js";
+import { streetWorldSource } from "@noopolis/model";
+import { installStreetNavigation } from "../street-network/index.js";
 
 export function pressShift() {
   const group = (id, name, use, color) => ({

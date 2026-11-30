@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
 import { societyPresets, projectFromTemplate } from "../presets/index.js";
-import { validateSociety } from "../core/index.js";
+import { validateSociety } from "@noopolis/model";
 import { projectFiles } from "../export/index.js";
 import { evianReplay, forecastBrief, setInterests, leadersIn } from "./summit-replay.js";
 import { newsWeek, archiveDigests, cutoff, publicBriefs } from "./summit-archive.js";

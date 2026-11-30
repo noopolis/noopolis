@@ -1,5 +1,6 @@
 import { avatar } from "../ui/index.js";
-import { tone, esc, icon } from "../core/index.js";
+import { tone } from "@noopolis/model";
+import { esc, icon } from "../core/index.js";
 
 // The HUD holds the title card and the toolbox; the group path floats at the top center.
 // The view dock at the bottom holds the camera mode and the layers the render can show.

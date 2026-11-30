@@ -1,7 +1,7 @@
 import { buildingLayout } from "../city/index.js";
 import { pedestrianDiameter, extendWalk, indoorEdges, pedestrianGraph, platformWalk, reverseWalkingGates } from "../interiors/index.js";
 import { buildingLocator } from "./live-anchors.js";
-import { sceneKind, isBuildingSkin } from "../core/index.js";
+import { sceneKind, isBuildingSkin } from "@noopolis/model";
 import { busFootDistance, transitWaitingPlaces, moveParties } from "../street-network/index.js";
 
 function participants(world) {

@@ -8,10 +8,10 @@ import { parse, stringify } from "yaml";
 import { canalMetropolis } from "@noopolis/builder/presets";
 import { liveChecks, projectFiles } from "@noopolis/builder/export";
 import { liveSessionFiles, sessionInput } from "@noopolis/builder/live";
-import { FORMAT } from "@noopolis/builder/core";
+import { FORMAT, type Society } from "@noopolis/model";
 import { metropolisScene } from "@noopolis/builder/city";
 import { createStreetRouter, streetClearancePath } from "@noopolis/builder/street-network";
-import { mergeCompanion } from "@noopolis/builder/folder";
+import { mergeCompanion } from "@noopolis/model/folder";
 import { loadWorkspace, saveWorkspace } from "./workspace.ts";
 
 type Pose = number[];
@@ -144,11 +144,12 @@ test("a different authored bay and a conflicting start are resolved by their rea
 
 test("a companion fills missing parking and decision declarations while keeping edited ones", () => {
   const choice = { id: "morning", tick: 4 }, edited = { ...choice, tick: 7 };
-  const design: { people: unknown[]; teams: unknown[]; liveSession: object; liveDecisions: object[] } = { people: [], teams: [], liveSession: { ticks: 25, parking: { [car]: { [work]: "my-bay" } } },
+  const empty = { id: "parking", name: "Parking", description: "", people: [], teams: [], relations: [] };
+  const design: Society = { ...empty, liveSession: { ticks: 25, parking: { [car]: { [work]: "my-bay" } } },
     liveDecisions: [edited] };
-  mergeCompanion(design, { worldFiles: { Simfile: "world" }, people: [], teams: [],
+  mergeCompanion(design, { ...empty, worldFiles: { Simfile: "world" },
     liveSession: { ticks: 80, startMinute: 400, parking: { [car]: { [home]: "home-bay", [work]: "work-bay" } } },
-    liveDecisions: [choice, { id: "return", tick: 20 }] });
+    liveDecisions: [choice, { id: "return", tick: 20 }] }, liveSessionFiles);
   assert.deepEqual(design.liveSession, { ticks: 25, startMinute: 400,
     parking: { [car]: { [home]: "home-bay", [work]: "my-bay" } } });
   assert.deepEqual(design.liveDecisions, [edited, { id: "return", tick: 20 }]);

@@ -1,5 +1,5 @@
 import { applyDailyRoutines } from "./daily-routines.js";
-import { transportCity, isHousehold } from "../core/index.js";
+import { transportCity, isHousehold } from "@noopolis/model";
 import { installCityFacilities, installedCityFacilities, requestedCityFacilities } from "./world-population-facilities.js";
 import { fillPopulation, identities } from "./world-population-placement.js";
 import { authoredPopulation, savePopulationRecords } from "./world-population-records.js";

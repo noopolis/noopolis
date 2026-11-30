@@ -36,4 +36,3 @@ export * from "./street-waiting-space.js";
 export * from "./street-walk-graph.js";
 export * from "./street-walk-routes.js";
 export * from "./street-walkways.js";
-export * from "./street-world-source.js";

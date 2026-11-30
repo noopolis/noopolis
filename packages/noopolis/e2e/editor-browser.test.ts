@@ -7,9 +7,9 @@ import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
 import type { Locator } from "playwright-core";
 import { startNoopolis } from "../server/server.ts";
-import type { Society } from "../server/types.ts";
+import type { Society } from "@noopolis/model";
 import { closed, driver, launch } from "./browser.ts";
-import { FORMAT, attachAsset } from "@noopolis/builder/core";
+import { FORMAT, attachAsset } from "@noopolis/model";
 import { summitWorld } from "@noopolis/builder/summit";
 
 interface Manifest { environment: { mcp_servers: { name: string }[] } }

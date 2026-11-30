@@ -1,5 +1,5 @@
 import { cityLayout } from "../city/index.js";
-import { transportCity, isHousehold } from "../core/index.js";
+import { transportCity, isHousehold } from "@noopolis/model";
 import { pruneWorldActivities } from "./world-activities-records.js";
 import { sameFields } from "./world-population-records.js";
 import { familyDinners, leisureVenues, lunchWithColleagues, mallAfternoons } from "./world-leisure.js";

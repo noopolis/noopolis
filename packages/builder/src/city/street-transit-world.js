@@ -1,4 +1,4 @@
-import { authoredPublicServices, authoredStreetTraffic, authoredTransportBodies, effectivePublicTransport, readPublicTransport } from "../core/index.js";
+import { authoredPublicServices, authoredStreetTraffic, authoredTransportBodies, effectivePublicTransport, readPublicTransport } from "@noopolis/model";
 import { createStreetRouter, frontageObstacles, furnishStop, furnishTrack, busDispatches, defaultBusCount, railDispatches } from "../street-network/index.js";
 
 const rail = mode => mode === "train" || mode === "tram" || mode === "rail";

@@ -1,4 +1,4 @@
-import { sceneArchitecture, sceneKind } from "../core/index.js";
+import { sceneArchitecture, sceneKind } from "@noopolis/model";
 import { addCanalRoutines, canAddCanalRoutines } from "./canal-routines.js";
 import { canalWard } from "./canal-ward.js";
 

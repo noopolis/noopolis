@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { emptySociety, teamFields } from "../core/index.js";
+import { emptySociety, teamFields } from "@noopolis/model";
 import { composeStreetNetwork, joinRegionalPaths, streetNetwork } from "./street-network.js";
 import { createStreetRouter } from "./street-paths.js";
 import { metropolisScene, neighborhoodScene } from "../city/index.js";

@@ -1,0 +1,35 @@
+// The normalized design a Spawnfile export walks: teams with their members, children and relations.
+import type { Connection, MemoryBinding, Network, Person, Relation, Trip } from "../project/schema.ts";
+
+export interface ExportRelation { id: string; from: string; to: string; type: string; note: string }
+export interface ExportTeam {
+  id: string;
+  parentId: string | null;
+  mode: string;
+  leadId: string | null;
+  name: string;
+  description: string;
+  summary: string;
+  dynamics: string;
+  prompt?: string | undefined;
+  networks?: Network[] | undefined;
+  memory?: MemoryBinding[] | undefined;
+  people: string[];
+  children: string[];
+  relations: ExportRelation[];
+}
+export type ExportPerson = Person & {
+  summary: string;
+  traits: string[];
+  trips: Trip[];
+  tools: Connection[];
+  toolNotes: string;
+  relations: ExportRelation[];
+};
+export type ExportRoot = Omit<ExportTeam, "parentId" | "mode" | "leadId" | "summary" | "dynamics">;
+export interface ExportModel {
+  root: ExportRoot;
+  teams: Map<string, ExportTeam>;
+  people: Map<string, ExportPerson>;
+  relations: Relation[];
+}

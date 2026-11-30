@@ -81,7 +81,8 @@ test("reopening an extracted folder preserves adjustable actor counts and user c
   const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const path = await import("node:path");
-  const { readSource } = await import("../folder/index.js");
+  const { readSource } = await import("@noopolis/model/folder");
+  const { liveSessionFiles } = await import("../live/index.js");
   const { blankProject } = await import("../presets/index.js");
   for (const initial of [blankProject("Little city"), blankProject("Office", "organization"), pressShift()]) {
     const built = resizeWorldPopulation(initial, { agents: initial.people.length + 3 });
@@ -94,7 +95,7 @@ test("reopening an extracted folder preserves adjustable actor counts and user c
       await mkdir(path.dirname(name), { recursive: true });
       await writeFile(name, contents);
     }
-    const { society } = await readSource(folder);
+    const { society } = await readSource(folder, liveSessionFiles);
     assert.equal(populationInfo(society).minAgents, expected.minAgents, initial.name);
     const reduced = resizeWorldPopulation(society, { agents: expected.minAgents });
     assert.ok(reduced.people.some(p => p.instructions === "Keep the visitor register."));

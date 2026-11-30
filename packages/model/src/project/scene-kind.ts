@@ -1,20 +1,22 @@
-import { descendants } from "./model.js";
-import { rendererRegistry } from "./renderers/index.js";
-import { sceneArchitecture } from "./architecture-kits.js";
-export { hasCity, isDelegation, isHousehold } from "./renderers/index.js";
+import { descendants } from "./model-schema.ts";
+import { rendererRegistry } from "../skins/renderers.ts";
+import type { RendererDefinition } from "../skins/registry.ts";
+import { sceneArchitecture } from "./architecture-kits.ts";
+import type { GraphNode, Society, Team } from "./schema.ts";
+export { hasCity, isDelegation, isHousehold } from "../skins/renderers.ts";
 
 export const skinCatalog = rendererRegistry.all;
 export const sceneNames = Object.fromEntries(skinCatalog.map((skin) => [skin.id, skin.tab]));
-export const skinChoices = [
+export const skinChoices: [string, string][] = [
   ["", "Automatic (match the project)"],
-  ...skinCatalog.map((skin) => [skin.id, skin.name]),
+  ...skinCatalog.map((skin): [string, string] => [skin.id, skin.name]),
 ];
-export const knownSkin = (id) => !!rendererRegistry.get(id);
-export const chosenSkin = (s, node = s) =>
+export const knownSkin = (id: string | null | undefined): boolean => !!rendererRegistry.get(id);
+export const chosenSkin = (s: Society, node: GraphNode | null | undefined = s): string | undefined =>
   node === s || node?.id === s.rootGroupId
     ? s.sceneRenderer || s.teams.find((t) => t.id === s.rootGroupId)?.sceneRenderer
     : node?.sceneRenderer;
-export function setSkin(s, node, id) {
+export function setSkin(s: Society, node: GraphNode, id: string | null | undefined): void {
   if (id && !knownSkin(id)) throw Error("Choose a skin from the Library.");
   const at = node === s || node.id === s.rootGroupId ? s : node;
   if (id) at.sceneRenderer = id;
@@ -24,17 +26,18 @@ export function setSkin(s, node, id) {
     if (root) delete root.sceneRenderer;
   }
 }
-export function sceneKind(s) {
+export function sceneKind(s: Society | null | undefined): string {
   return rendererRegistry.resolve(s).id;
 }
 
-function scopedRenderer(s, focus, compose = false) {
+interface RendererScope { owner: Society | Team; renderer: RendererDefinition }
+function scopedRenderer(s: Society, focus: string | null | undefined, compose = false): RendererScope {
   const projectRenderer = rendererRegistry.resolve(s);
-  const projectScope = { owner: s, renderer: projectRenderer };
+  const projectScope: RendererScope = { owner: s, renderer: projectRenderer };
   if (!focus || focus === s.id || focus === s.rootGroupId) return projectScope;
-  const groups = new Map(s.teams.map(t => [t.id, t]));
-  let automatic;
-  const declared = [];
+  const groups = new Map<string | null, Team>(s.teams.map(t => [t.id, t]));
+  let automatic: RendererScope | undefined;
+  const declared: RendererScope[] = [];
   for (let group = groups.get(focus); group && group.id !== s.rootGroupId; group = groups.get(group.parentId)) {
     const explicit = rendererRegistry.get(group.sceneRenderer);
     if (explicit) {
@@ -53,25 +56,25 @@ function scopedRenderer(s, focus, compose = false) {
   return world;
 }
 
-export const skinOwner = (s, focus) => scopedRenderer(s, focus, true).owner;
+export const skinOwner = (s: Society, focus: string | null | undefined): Society | Team => scopedRenderer(s, focus, true).owner;
 
-export function sceneLandscape(s, node) {
+export function sceneLandscape(s: Society, node: Society | Team): string | undefined {
   if (node === s) return s.cityLandscape;
-  const byId = new Map(s.teams.map((group) => [group.id, group]));
-  for (let group = node; group; group = byId.get(group.parentId))
-    if (group.cityLandscape) return group.cityLandscape;
+  const byId = new Map<string | null, Team>(s.teams.map((group) => [group.id, group]));
+  for (let group: Team | undefined = node as Team; group; group = byId.get(group.parentId))
+    if (typeof group.cityLandscape === "string") return group.cityLandscape;
   return s.cityLandscape;
 }
 
-export function sceneBranch(s, focus) {
+export function sceneBranch(s: Society, focus: string | null | undefined): Society {
   const { owner, renderer } = scopedRenderer(s, focus);
   return sceneSubtree(s, owner, renderer.id);
 }
-export function worldBranch(s, focus) {
+export function worldBranch(s: Society, focus: string | null | undefined): Society {
   const { owner, renderer } = scopedRenderer(s, focus, true);
   return sceneSubtree(s, owner, renderer.id);
 }
-export function sceneSubtree(s, owner, skin, keepRoot = rendererRegistry.get(skin).keepsRoot(owner)) {
+export function sceneSubtree(s: Society, owner: Society | Team, skin: string, keepRoot = !!rendererRegistry.get(skin)?.keepsRoot(owner as Team)): Society {
   if (owner === s) return s;
   const ids = descendants(s, owner.id);
   const groups = s.teams
@@ -95,10 +98,10 @@ export function sceneSubtree(s, owner, skin, keepRoot = rendererRegistry.get(ski
     ...(s.outdoorPlaces && { outdoorPlaces: s.outdoorPlaces.filter(p => ids.has(p.district)) }),
   };
 }
-export function focusSkin(s, focus) {
+export function focusSkin(s: Society, focus: string | null | undefined): string {
   return scopedRenderer(s, focus, true).renderer.id;
 }
-export const sceneHash = (s, focus) => {
+export const sceneHash = (s: Society, focus: string | null | undefined): string => {
   const k = focusSkin(s, focus);
   return k === "hierarchy" ? "3d" : k;
 };

@@ -1,5 +1,5 @@
 import { moveAgents } from "./street-walk-routes.js";
-import { tripPlace, nativeWorld } from "../core/index.js";
+import { tripPlace, nativeWorld } from "@noopolis/model";
 
 const positionKey = (at, mode) => (mode === "bus" ? "bus/" : "rail/") +
   at.slice(0, 3).map(v => Math.round(v * 1000)).join("/");

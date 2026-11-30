@@ -1,4 +1,4 @@
-import { teamFields } from "../core/index.js";
+import { teamFields } from "@noopolis/model";
 import { addCanalRoutines } from "./canal-routines.js";
 import { applyWorldActivities } from "../world/index.js";
 

@@ -1,6 +1,7 @@
 import { modal, confirmChange } from "../forms/index.js";
 import { btn, kicker } from "../ui/index.js";
-import { esc as e, icon, TRAVEL_MODES, uid, validTrip } from "../core/index.js";
+import { TRAVEL_MODES, uid, validTrip } from "@noopolis/model";
+import { esc as e, icon } from "../core/index.js";
 
 function clock(minutes) {
   const day = minutes % 1440;

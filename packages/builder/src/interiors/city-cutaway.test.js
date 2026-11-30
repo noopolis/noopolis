@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { canalWard, europeanDistrict } from "../presets/index.js";
-import { sceneBranch } from "../core/index.js";
+import { sceneBranch } from "@noopolis/model";
 import { cityLayout, streetMesh } from "../city/index.js";
 import { cutawayBuilder, floorInWorld, placeBounds } from "./city-cutaway.js";
 import { cityCamera, placeAt } from "../render/index.js";

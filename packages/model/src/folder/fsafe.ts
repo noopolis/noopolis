@@ -7,14 +7,15 @@ import path from "node:path";
 export const MAX_READ_BYTES = 1024 * 1024;
 
 export class BoundaryError extends Error {
-  constructor(message, status = 400) {
+  status: number;
+  constructor(message: string, status = 400) {
     super(message);
     this.name = "BoundaryError";
     this.status = status;
   }
 }
 
-export function sha256(data) {
+export function sha256(data: string | Uint8Array): string {
   return createHash("sha256").update(data).digest("hex");
 }
 
@@ -23,7 +24,7 @@ export function sha256(data) {
  * Rejects absolute paths, drive letters, NUL, backslashes, "." / ".." segments
  * and sensitive names. Returns the canonical "a/b.yaml" string.
  */
-export function cleanRelative(rel, { allowNoopolis = false } = {}) {
+export function cleanRelative(rel: unknown, { allowNoopolis = false } = {}): string {
   if (typeof rel !== "string" || rel.length === 0 || rel.length > 512) {
     throw new BoundaryError(`Invalid path: ${JSON.stringify(rel)}`);
   }
@@ -37,7 +38,7 @@ export function cleanRelative(rel, { allowNoopolis = false } = {}) {
     if (!allowNoopolis && seg.startsWith("."))
       throw new BoundaryError(`Hidden input path is outside the project format: ${rel}`);
   }
-  if (!allowNoopolis && segments[0].toLowerCase() === ".noopolis") {
+  if (!allowNoopolis && segments[0]?.toLowerCase() === ".noopolis") {
     throw new BoundaryError(`Reserved path: ${rel}`);
   }
   return segments.join("/");
@@ -47,16 +48,19 @@ export function cleanRelative(rel, { allowNoopolis = false } = {}) {
  * Check every existing component of root/rel with lstat. Symlinks anywhere
  * below root are refused. Returns { abs, exists, isFile }.
  */
-export async function inspectContained(root, rel) {
+export interface ContainedPath { abs: string; exists: boolean; isFile: boolean; isDir?: boolean }
+const code = (error: unknown): unknown => (error as NodeJS.ErrnoException | null)?.code;
+
+export async function inspectContained(root: string, rel: unknown): Promise<ContainedPath> {
   const segments = cleanRelative(rel, { allowNoopolis: true }).split("/");
   let cur = root;
   for (let i = 0; i < segments.length; i++) {
-    cur = path.join(cur, segments[i]);
+    cur = path.join(cur, segments[i] as string);
     let st;
     try {
       st = await fs.lstat(cur);
     } catch (err) {
-      if (err.code === "ENOENT") return { abs: path.join(root, ...segments), exists: false, isFile: false };
+      if (code(err) === "ENOENT") return { abs: path.join(root, ...segments), exists: false, isFile: false };
       throw err;
     }
     if (st.isSymbolicLink())
@@ -69,7 +73,7 @@ export async function inspectContained(root, rel) {
 }
 
 /** Read a regular, non-symlinked file inside root. Returns Buffer or null. */
-export async function readContained(root, rel, maxBytes = MAX_READ_BYTES) {
+export async function readContained(root: string, rel: unknown, maxBytes = MAX_READ_BYTES): Promise<Buffer | null> {
   const info = await inspectContained(root, rel);
   if (!info.exists) return null;
   if (!info.isFile) throw new BoundaryError(`Not a regular file: ${rel}`, 409);
@@ -84,7 +88,7 @@ export async function readContained(root, rel, maxBytes = MAX_READ_BYTES) {
 }
 
 /** mkdir -p below root, refusing symlinked or non-directory components. */
-export async function ensureDirContained(root, relDir) {
+export async function ensureDirContained(root: string, relDir: string): Promise<string> {
   if (!relDir) return root;
   let cur = root;
   for (const seg of relDir.split("/")) {
@@ -92,7 +96,7 @@ export async function ensureDirContained(root, relDir) {
     try {
       await fs.mkdir(cur, { mode: 0o755 });
     } catch (err) {
-      if (err.code !== "EEXIST") throw err;
+      if (code(err) !== "EEXIST") throw err;
     }
     const st = await fs.lstat(cur);
     if (st.isSymbolicLink() || !st.isDirectory()) {
@@ -106,7 +110,7 @@ export async function ensureDirContained(root, relDir) {
  * Cross-process lock: an O_EXCL file under .noopolis. Locks older than
  * `staleMs` are considered abandoned.
  */
-export async function withFolderLock(root, fn, staleMs = 30_000) {
+export async function withFolderLock<T>(root: string, fn: () => Promise<T>, staleMs = 30_000): Promise<T> {
   await ensureDirContained(root, ".noopolis");
   const lockAbs = path.join(root, ".noopolis", "lock");
   for (let attempt = 0; ; attempt++) {
@@ -116,7 +120,7 @@ export async function withFolderLock(root, fn, staleMs = 30_000) {
       await fh.close();
       break;
     } catch (err) {
-      if (err.code !== "EEXIST") throw err;
+      if (code(err) !== "EEXIST") throw err;
       const st = await fs.lstat(lockAbs).catch(() => null);
       const owner = st?.isFile() && !st.isSymbolicLink() ? Number(await fs.readFile(lockAbs, "utf8").catch(() => "")) : 0;
       let gone = false;
@@ -124,7 +128,7 @@ export async function withFolderLock(root, fn, staleMs = 30_000) {
         try {
           process.kill(owner, 0);
         } catch (error) {
-          gone = error.code === "ESRCH";
+          gone = code(error) === "ESRCH";
         }
       }
       if (gone && st && Date.now() - st.mtimeMs > staleMs) {

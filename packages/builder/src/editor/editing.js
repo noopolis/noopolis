@@ -1,5 +1,6 @@
 import { openUrl } from "./navigation.js";
-import { entity, kind, repairLeads, dropNode, chosenSkin, setSkin, sceneHash, skinCatalog, pageUrl, sceneUrl } from "../core/index.js";
+import { entity, kind, repairLeads, dropNode, chosenSkin, setSkin, sceneHash, skinCatalog } from "@noopolis/model";
+import { pageUrl, sceneUrl } from "../core/index.js";
 import { tripForm } from "./routine.js";
 import { societyForm, teamForm, personForm, relationForm, confirmChange } from "../forms/index.js";
 

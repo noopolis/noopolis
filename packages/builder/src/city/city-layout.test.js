@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { canalWard, familyPresets, blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../presets/index.js";
-import { cityLayout, floorPlan, hasCity } from "./city-layout.js";
+import { hasCity } from "@noopolis/model";
+import { cityLayout, floorPlan } from "./city-layout.js";
 import { streetMesh } from "./city-blocks.js";
 import { interiorMesh } from "../interiors/index.js";
 import { cityCamera, placeAt } from "../render/index.js";
 import { projectFiles } from "../export/index.js";
-import { dropNode, teamFields, validateSociety } from "../core/index.js";
+import { dropNode, teamFields, validateSociety } from "@noopolis/model";
 
 test("a home and school share the actual resident, including designs saved before household roles", () => {
   const s = canalWard(1),

@@ -8,10 +8,10 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Page } from "playwright-core";
 import { startNoopolis } from "../server/server.ts";
-import type { Society, Team } from "../server/types.ts";
+import type { Society, Team } from "@noopolis/model";
 import { closed, driver, launch } from "./browser.ts";
 import { canalWard } from "@noopolis/builder/presets";
-import { FORMAT, STORAGE, emptyWorkspace } from "@noopolis/builder/core";
+import { FORMAT, STORAGE, emptyWorkspace } from "@noopolis/model";
 import { cityLayout, streetMesh } from "@noopolis/builder/city";
 import { cityCamera, placeAt } from "@noopolis/builder/render";
 

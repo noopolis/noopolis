@@ -1,18 +1,20 @@
-export const architectureKits = {
+import type { GraphNode, Society } from "./schema.ts";
+
+export const architectureKits: Record<string, string> = {
   modern: "Contemporary",
   roman: "Roman",
 };
 
 export function sceneArchitecture(
-  project, node = project, groups = new Map(project.teams.map(group => [group.id, group])),
-) {
-  const lineage = [];
-  for (let group = node; group && group !== project && group.id !== project.rootGroupId; group = groups.get(group.parentId))
+  project: Society, node: GraphNode = project, groups = new Map<string | null | undefined, GraphNode>(project.teams.map(group => [group.id, group])),
+): string {
+  const lineage: GraphNode[] = [];
+  for (let group: GraphNode | undefined = node; group && group !== project && group.id !== project.rootGroupId; group = groups.get(group.parentId as string | null | undefined))
     lineage.push(group);
   lineage.push(project);
   const root = groups.get(project.rootGroupId);
   if (root) lineage.push(root);
   const chosen = lineage.find(group => group.cityArchitecture);
-  if (chosen) return chosen.cityArchitecture;
+  if (chosen?.cityArchitecture) return chosen.cityArchitecture;
   return lineage.some(group => group.sceneRenderer === "roman-empire") ? "roman" : "modern";
 }

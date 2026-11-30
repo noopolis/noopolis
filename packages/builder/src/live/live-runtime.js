@@ -1,4 +1,4 @@
-import { sampleWeather, sampleDaylight, mergeRoadChanges } from "../core/index.js";
+import { sampleWeather, sampleDaylight, mergeRoadChanges } from "@noopolis/model";
 import { parse } from "yaml";
 import { trackPrivateVehicles, vehicleDeclarations } from "./live-fleet.js";
 

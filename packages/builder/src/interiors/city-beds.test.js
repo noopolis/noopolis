@@ -4,7 +4,7 @@ import { canalMetropolis, canalWard, romanEmpire } from "../presets/index.js";
 import { floorInWorld } from "./city-cutaway.js";
 import { anchorsOnly, materialRgb } from "../graphics/index.js";
 import { detailedRobotParts, robotPillowHeight, robotPillowOffset, simpleSleepingRobot, robotHardware } from "../robot/index.js";
-import { sceneBranch } from "../core/index.js";
+import { sceneBranch } from "@noopolis/model";
 import { metropolisScene, neighborhoodScene } from "../city/index.js";
 import { streetContext } from "../street-places/index.js";
 import { trafficPoint } from "../render/index.js";

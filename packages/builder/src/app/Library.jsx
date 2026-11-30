@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useSearch } from "wouter/use-browser-location";
 import { closeSkinPreview, openSkinPreview } from "../editor/index.js";
-import { rendererRegistry } from "../core/index.js";
+import { rendererRegistry } from "@noopolis/model";
 import { categories, categoryHelp, libraryGroups, destinations, editLibraryAgent } from "../library/index.js";
 import { Icon } from "./Controls.jsx";
 import { LibraryCard } from "./LibraryCard.jsx";

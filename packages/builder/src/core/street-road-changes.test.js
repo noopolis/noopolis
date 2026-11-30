@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { installRoadChanges, mergeRoadChanges } from "./street-road-changes.js";
+import { installRoadChanges, mergeRoadChanges } from "@noopolis/model";
 import { mergeWorkspace } from "./shared-state.js";
 
 const close = (section, tick = 1) => ({ tick, section, closed: true });

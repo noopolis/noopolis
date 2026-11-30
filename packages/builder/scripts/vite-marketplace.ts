@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Plugin } from "vite";
-import { isLibraryFile } from "../src/core/index.js";
+import { isLibraryFile } from "@noopolis/model";
 import { officialLibraryFiles, type OrganizationExample } from "./official-library.ts";
 import { loadOrganizations, marketplaceRepository } from "./marketplace-source.js";
 

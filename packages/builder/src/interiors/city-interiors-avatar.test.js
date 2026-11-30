@@ -8,7 +8,7 @@ import { anchorsOnly, materialRgb } from "../graphics/index.js";
 import { cityCamera, placeAt } from "../render/index.js";
 import { buildingLocator, streetLocator } from "../street-places/index.js";
 import { robotSeatHeight, robotEnamel, robotHardware } from "../robot/index.js";
-import { sceneBranch } from "../core/index.js";
+import { sceneBranch } from "@noopolis/model";
 import { summitScene } from "./summit-scene.js";
 import { summitWorld } from "../summit/index.js";
 

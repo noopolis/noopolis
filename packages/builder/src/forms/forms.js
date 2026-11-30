@@ -1,8 +1,8 @@
-import { skinChoices, chosenSkin, architectureKits, sceneArchitecture, mapSymbols, suggestCallSign, uid, entity, entities, children, descendants, COLORS, GROUP_TYPES, BUILDING_USES, RELATIONS, portraitOf, traitsOf, esc as e, icon, drawIcons } from "../core/index.js";
+import { isHousehold, promptPreview, skinChoices, chosenSkin, architectureKits, sceneArchitecture, suggestCallSign, uid, entity, entities, children, descendants, COLORS, GROUP_TYPES, BUILDING_USES, RELATIONS, portraitOf, traitsOf } from "@noopolis/model";
+import { mapSymbols, esc as e, icon, drawIcons } from "../core/index.js";
 import { bindSkinPreview } from "../scene/index.js";
 import { bindAgentSettings, memorySettings, readAgentSettings, runtimes, runtimeName } from "./agent-settings.js";
-import { promptPreview } from "../export/index.js";
-import { householdRole, isHousehold } from "../city/index.js";
+import { householdRole } from "../city/index.js";
 import { actorPortrait, portraitTile } from "../ui/index.js";
 import { drawRobotAvatars, robotFaces } from "../robot/index.js";
 

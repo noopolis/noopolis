@@ -1,5 +1,5 @@
 import { cityLayout } from "../city/index.js";
-import { teamFields, isHousehold } from "../core/index.js";
+import { teamFields, isHousehold } from "@noopolis/model";
 
 const calls = ["Wick", "Beryl", "Clasp", "Tempo", "Glyph", "Folio", "Flute", "Skein", "Twill", "Vane", "Helix", "Reel"];
 const streets = ["Acacia", "Hazel", "Alder", "Aspen", "Sorrel", "Rowan", "Yarrow", "Clover"];

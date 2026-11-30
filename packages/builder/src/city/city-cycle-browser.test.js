@@ -7,7 +7,7 @@ import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync } from "fflate";
 import { canalMetropolis } from "../presets/index.js";
-import { emptyWorkspace, STORAGE } from "../core/index.js";
+import { emptyWorkspace, STORAGE } from "@noopolis/model";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("the offline editor keeps an older city's empty bus on the street across dusk, pause and restart", { skip: !driver, timeout: 30000 }, async t => {

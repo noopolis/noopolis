@@ -1,17 +1,44 @@
 import { isScalar, parse, parseDocument } from "yaml";
 import { isDeepStrictEqual } from "node:util";
-import { connection, availableConnections, daylightState, forecastState, normalizeForecast, readPublicTransport, simulationSource } from "../core/index.js";
-import { liveSessionFiles } from "../live/index.js";
-import { streetWorldSource } from "../street-network/index.js";
+import { availableConnections, connection, type ConnectionInput } from "../project/access.ts";
+import { daylightState, forecastState } from "../project/city-environment.ts";
+import { simulationSource } from "../project/project-config.ts";
+import { readPublicTransport } from "../project/public-transport.ts";
+import type { Connection, LiveSession, MemoryBinding, Network, Person, Runtime, Society, Toolset } from "../project/schema.ts";
+import type { SimWorld } from "../project/simfile.ts";
+import { normalizeForecast } from "../project/weather-package.ts";
+import type { LiveSessionFiles } from "../export/spawnfile.ts";
+import { streetWorldSource } from "../export/street-world-source.ts";
 
-const importedWorlds = new WeakMap();
+// The parts of a Spawnfile manifest the folder reader maps into a design.
+export interface SpawnfileDoc {
+  kind?: string;
+  name?: string;
+  description?: string;
+  mode?: string;
+  lead?: string;
+  members?: ({ id?: unknown; ref?: string; [key: string]: unknown } | null)[];
+  networks?: (Network & { server?: { auth?: { tokens?: { secret?: string; value?: unknown; scopes?: unknown }[] } } })[];
+  environment?: { mcp_servers?: McpDeclaration[] };
+  shared?: { workspace?: { docs?: { system?: string }; resources?: { id?: string; source?: string }[] }; environment?: { mcp_servers?: McpDeclaration[] } };
+  workspace?: { docs?: { system?: string; soul?: string; memory?: string }; resources?: { id?: string; source?: string }[] };
+  runtime?: Runtime;
+  memory?: MemoryBinding[];
+  surfaces?: Person["surfaces"];
+  [key: string]: unknown;
+}
+type McpDeclaration = ConnectionInput & { opt_in?: boolean; env?: Record<string, unknown> };
+export type ReadText = (rel: string) => Promise<string | undefined>;
+interface ImportedWorld { source: string | undefined; preview?: string | undefined; editedCast?: boolean }
+
+const importedWorlds = new WeakMap<Society, ImportedWorld>();
 
 // Moving a preview up one directory changes its cast reference. Keep the
 // compact navigation, formatting and comments in the rest of the document.
-function promotePreview(source) {
+function promotePreview(source: string): string {
   const document = parseDocument(source);
   if (document.errors.length) throw document.errors[0];
-  const world = document.toJS();
+  const world = document.toJS() as SimWorld | null;
   if (world?.simfile_version !== "0.1" || typeof world.spawnfile !== "string" || !world.spawnfile.startsWith("../"))
     throw Error("Invalid preview world link.");
   const link = document.get("spawnfile", true);
@@ -24,7 +51,7 @@ function promotePreview(source) {
 }
 
 // Browser designs may hold symbolic credential references but never materialized credentials.
-function portable(record, key = "") {
+function portable(record: unknown, key = ""): boolean {
   if (typeof record === "string") {
     if (/_FILE$/i.test(key) && record.startsWith("/")) return true;
     if (/password|token|secret|api[_-]?key/i.test(key))
@@ -34,7 +61,7 @@ function portable(record, key = "") {
   if (!record || typeof record !== "object") return true;
   return Object.entries(record).every(([name, value]) => name !== "value" && portable(value, name));
 }
-export function authoredNetworks(doc, unmapped) {
+export function authoredNetworks(doc: SpawnfileDoc, unmapped: Set<string>): Network[] {
   return (doc.networks || []).filter((n) => {
     const tokens = n.server?.auth?.tokens || [];
     const valid =
@@ -46,17 +73,17 @@ export function authoredNetworks(doc, unmapped) {
     return valid;
   });
 }
-export function authoredTools(doc, shared, unmapped) {
+export function authoredTools(doc: SpawnfileDoc, shared: McpDeclaration[], unmapped: Set<string>): Toolset[] | undefined {
   const declarations = doc.environment?.mcp_servers || [];
   const explicit = new Map(declarations.map((v) => [v.name, v]));
   const available = new Map(shared.map((v) => [v.name, v]));
-  const result = [];
+  const result: Connection[] = [];
   for (const name of new Set([...available.keys(), ...explicit.keys()])) {
     const base = available.get(name),
       chosen = explicit.get(name);
     if (base?.opt_in && !chosen) continue;
     try {
-      const own = chosen?.transport
+      const own: McpDeclaration = chosen?.transport
         ? chosen
         : { ...base, ...chosen, ...(base?.env || chosen?.env ? { env: { ...base?.env, ...chosen?.env } } : {}) };
       if (!own.transport || !portable(own.env) || (own.auth && !portable(own.auth))) throw Error();
@@ -66,7 +93,7 @@ export function authoredTools(doc, shared, unmapped) {
         own.args?.[0] === "${workspace}/.noopolis-tools/tool-access.cjs" &&
         own.args.length === 2
       ) {
-        const original = connection(JSON.parse(own.args[1]));
+        const original = connection(JSON.parse(String(own.args[1])));
         if (original.name !== own.name || JSON.stringify(original.tools) !== JSON.stringify(own.tools)) throw Error();
         result.push(original);
       } else result.push(connection(own));
@@ -76,8 +103,8 @@ export function authoredTools(doc, shared, unmapped) {
   }
   return result.length ? [{ id: "native-tools", name: "Project tools", connections: result }] : undefined;
 }
-export async function nativeWorldFiles(s, read, unmapped) {
-  const worldFiles = {};
+export async function nativeWorldFiles(s: Society, read: ReadText, unmapped: Set<string>): Promise<void> {
+  const worldFiles: Record<string, string> = {};
   for (const name of ["Simfile", "board/Simfile", "reader/follows.yaml"]) {
     const body = await read(name);
     if (!body) continue;
@@ -86,7 +113,7 @@ export async function nativeWorldFiles(s, read, unmapped) {
       if (name === "reader/follows.yaml") {
         if (
           !Array.isArray(doc?.follows) ||
-          doc.follows.some((f) =>
+          doc.follows.some((f: object) =>
             Object.keys(f).some(
               (k) => !["id", "remote_base_url", "remote_network_id", "rooms", "visibility"].includes(k),
             ),
@@ -111,47 +138,47 @@ export async function nativeWorldFiles(s, read, unmapped) {
   if (session) {
     const config = JSON.parse(session);
     if (config.version !== 1 || !["Simfile", "preview/Simfile"].includes(config.world)) throw Error("Unknown live session format.");
-    s.liveSession = {
+    const live: LiveSession = s.liveSession = {
       ticks: config.ticks, startMinute: config.startMinute,
       ...(config.anchors && { anchors: config.anchors }),
       ...(config.checks && { checks: config.checks }),
       ...(config.parking && { parking: config.parking }),
     };
     const transport = readPublicTransport({ liveSession: config });
-    if (transport) s.liveSession.publicTransport = transport;
-    const imported = { source: worldFiles.Simfile };
+    if (transport) live.publicTransport = transport;
+    const imported: ImportedWorld = { source: worldFiles.Simfile };
     importedWorlds.set(s, imported);
     if (config.world === "preview/Simfile") {
       imported.preview = await read(config.world);
-      s.worldFiles = { ...s.worldFiles, Simfile: promotePreview(imported.preview) };
+      s.worldFiles = { ...s.worldFiles, Simfile: promotePreview(imported.preview ?? "") };
     }
     if (config.environment && s.worldFiles?.Simfile) {
-      const world = parse(s.worldFiles.Simfile), { weather, daylight } = config.environment;
-      if (weather === false) s.liveSession.weather = false;
+      const world = parse(s.worldFiles.Simfile) as SimWorld, { weather, daylight } = config.environment, session = live;
+      if (weather === false) session.weather = false;
       else if (weather) {
         const forecast = normalizeForecast(weather);
         if (forecastState({ liveWeather: forecast }, world).forecast) {
           s.liveWeather = forecast;
-          s.liveSession.weather = true;
+          session.weather = true;
         }
       }
       if (daylight === false || (daylight === true && daylightState(world, config.startMinute) === "on"))
-        s.liveSession.daylight = daylight;
+        session.daylight = daylight;
     }
   }
 }
 
 // Regenerate a packaged preview when it still matches the design. A user can
 // edit the native world or its scripted cast independently in the same folder.
-function managedWorld(design, native) {
+function managedWorld(design: Society, native: Society, liveSession: LiveSessionFiles): Record<string, string> | null | undefined {
   const original = importedWorlds.get(native);
   if (!original?.preview && (!original?.source || readPublicTransport(design) === undefined)) return;
   const source = simulationSource(design);
-  let expected;
-  try { expected = liveSessionFiles(design, original.source ? { Simfile: source } : {}); }
+  let expected: Record<string, string>;
+  try { expected = liveSession(design, original.source ? { Simfile: source } : {}); }
   catch { return native.worldFiles; }
-  const same = (left, right) => left === right || (!!left && !!right && isDeepStrictEqual(parse(left), parse(right)));
-  original.editedCast = !!native.liveDecisions && !isDeepStrictEqual(native.liveDecisions, JSON.parse(expected["browser-agents.json"]).decisions);
+  const same = (left: string | undefined, right: string | undefined) => left === right || (!!left && !!right && isDeepStrictEqual(parse(left), parse(right)));
+  original.editedCast = !!native.liveDecisions && !isDeepStrictEqual(native.liveDecisions, JSON.parse(expected["browser-agents.json"] ?? "{}").decisions);
   if (original.preview && !same(original.preview, expected["preview/Simfile"])) return native.worldFiles;
   if (original.source && !same(original.source, expected.Simfile || source))
     return { ...native.worldFiles, Simfile: original.source };
@@ -159,9 +186,10 @@ function managedWorld(design, native) {
   return null;
 }
 
-export function mergeCompanion(design, native) {
+// Adopt what the original Spawnfile folder adds to a saved design: world files, rooms, tools and prompts.
+export function mergeCompanion(design: Society, native: Society | null | undefined, liveSession: LiveSessionFiles): void {
   if (!native) return;
-  const managed = managedWorld(design, native);
+  const managed = managedWorld(design, native, liveSession);
   const adoptWorld = managed !== null && native.worldFiles?.Simfile && (!design.worldFiles || managed);
   if (adoptWorld) {
     // A compiled world uses the decision schedule and clock shipped alongside it.
@@ -199,7 +227,8 @@ export function mergeCompanion(design, native) {
     }
     if (node.prompt === undefined && source.prompt && !/^# [^\n]+\n\n(?:Society|Team) id: /.test(source.prompt))
       node.prompt = source.prompt;
-    if (node.prompt === undefined && source.nativePrompt && !/^# [^\n]+\n\nAgent id: /.test(source.instructions))
-      node.prompt = source.instructions;
+    const instructions = typeof source.instructions === "string" ? source.instructions : "";
+    if (node.prompt === undefined && source.nativePrompt && !/^# [^\n]+\n\nAgent id: /.test(instructions))
+      node.prompt = instructions;
   }
 }

@@ -1,5 +1,5 @@
 import { agentDefinition, fetchLibraryJson, libraryUrl, readDefinition, readLibrary } from "./library-format.js";
-import { uid } from "../core/index.js";
+import { uid } from "@noopolis/model";
 
 export const entryRef = (library, entry) => library.key + ":" + entry.id;
 

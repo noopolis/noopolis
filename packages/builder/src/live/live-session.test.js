@@ -11,7 +11,7 @@ import { projectFiles, liveChecks } from "../export/index.js";
 import { sessionInput } from "./live-input.js";
 import { configureWeather } from "../world/index.js";
 import { frameTransition } from "./live-motion.js";
-import { validateSociety } from "../core/index.js";
+import { validateSociety } from "@noopolis/model";
 
 const dir = await mkdtemp(path.join(tmpdir(), "noopolis-live-test-"));
 afterAll(() => rm(dir, { recursive: true, force: true }));

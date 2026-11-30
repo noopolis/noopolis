@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 import type { Browser } from "playwright-core";
-import { STORAGE, emptyWorkspace } from "../src/core/index.js";
+import { STORAGE, emptyWorkspace } from "@noopolis/model";
 
 export const skins = ["city", "metropolis", "roman-empire", "building", "summit", "mind", "hierarchy"] as const;
 export type SkinSlug = (typeof skins)[number];

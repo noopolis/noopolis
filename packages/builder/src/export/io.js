@@ -1,7 +1,10 @@
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
-import { projectFiles } from "./spawnfile.js";
 import { liveChecks, projectChecks, worldOnlyChecks } from "./export-checks.js";
-import { filterTar, validateSociety, FORMAT, STORAGE, uid } from "../core/index.js";
+import { compileProject, filterTar, validateSociety, FORMAT, STORAGE, uid } from "@noopolis/model";
+import { liveSessionFiles } from "../live/index.js";
+
+// The Spawnfile project with the street skins' preview session, as the editor and the folder launcher write it.
+export const projectFiles = (society) => compileProject(society, liveSessionFiles);
 
 export function saveDownload(filename, data, type) {
   const blob = new Blob([data], { type });

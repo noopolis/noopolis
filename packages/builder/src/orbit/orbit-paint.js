@@ -1,4 +1,4 @@
-import { projectOrbit } from "../core/index.js";
+import { projectOrbit } from "@noopolis/model";
 import { paintLandmark } from "./orbit-landmarks.js";
 import { placeLabels } from "./orbit-layout.js";
 

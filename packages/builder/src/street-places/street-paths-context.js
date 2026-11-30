@@ -1,6 +1,6 @@
 import { streetLocator } from "./live-anchors.js";
 import { romanEmpireScene, metropolisScene, neighborhoodScene } from "../city/index.js";
-import { sceneKind } from "../core/index.js";
+import { sceneKind } from "@noopolis/model";
 import { createStreetRouter } from "../street-network/index.js";
 import { streetNavigation } from "./street-world-navigation.js";
 

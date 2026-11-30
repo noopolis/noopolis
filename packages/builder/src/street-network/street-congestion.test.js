@@ -7,7 +7,7 @@ import { canalMetropolis } from "../presets/index.js";
 import { liveChecks, projectFiles } from "../export/index.js";
 import { sessionInput, frameTransition } from "../live/index.js";
 import { footprintsClear } from "../../scripts/verify-clearance.mjs";
-import { emptyWorkspace, STORAGE } from "../core/index.js";
+import { emptyWorkspace, STORAGE } from "@noopolis/model";
 
 test("Canal rush hour clears the junction and every driver's car reaches its assigned school or work bay", async () => {
   const project = canalMetropolis(50), files = projectFiles(project);

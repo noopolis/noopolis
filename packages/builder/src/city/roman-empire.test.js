@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cityCamera, placeAt } from "../render/index.js";
-import { emptySociety, teamFields, worldBranch, validateSociety } from "../core/index.js";
+import { emptySociety, teamFields, worldBranch, validateSociety } from "@noopolis/model";
 import { romanCoast } from "./roman-empire-landscape.js";
 import { romanEmpire } from "../presets/index.js";
 import { romanEmpireScene } from "./roman-empire-scene.js";

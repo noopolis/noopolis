@@ -4,10 +4,10 @@ import { mkdir, mkdtemp, writeFile, readFile, readdir, rm } from "node:fs/promis
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { bulletinFiles } from "@noopolis/builder/presets";
-import { demo, emptySociety } from "@noopolis/builder/core";
+import { demo, emptySociety } from "@noopolis/model";
 import { startNoopolis } from "./server.ts";
 import { loadWorkspace, saveWorkspace, type WorkspaceView } from "./workspace.ts";
-import type { Outlet, Society } from "./types.ts";
+import type { RoomSummary as Outlet, Society } from "@noopolis/model";
 
 const conflict = (err: unknown): boolean => (err as { status?: number }).status === 409;
 function opened(view: WorkspaceView): Society {

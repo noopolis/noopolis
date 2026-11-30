@@ -1,6 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { absolute, buildScene, moveFrame, port, savedPosition, TILE, emptySociety, teamFields, validateSociety } from "../core/index.js";
+import { emptySociety, teamFields, validateSociety } from "@noopolis/model";
+import { absolute, buildScene, moveFrame, port, savedPosition, TILE } from "../core/index.js";
 import { labelPosition, reserveRoute, wireObstacles, wireRoute } from "../editor/index.js";
 import { presets } from "./presets.js";
 import { captureTemplate, placeTemplate } from "./templates.js";

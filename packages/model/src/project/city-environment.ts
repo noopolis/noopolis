@@ -1,42 +1,46 @@
-import { daylightDeclarations } from "./daylight-package.js";
-import { rendererRegistry } from "./renderers/index.js";
-import { cityForecast, weatherDeclarations } from "./weather-package.js";
+// The exported project checks bundle this module's runtime code (scripts/build-project-checks.ts),
+// so type changes here must not change the emitted JavaScript.
+import { daylightDeclarations } from "./daylight-package.ts";
+import { rendererRegistry } from "../skins/renderers.ts";
+import { cityForecast, weatherDeclarations } from "./weather-package.ts";
+import type { Forecast, Society } from "./schema.ts";
+import type { SimDeclarations, SimVariable, SimWorld } from "./simfile.ts";
 
-export function cityEnvironment(project) {
+export function cityEnvironment(project: Society): boolean {
   if (!Array.isArray(project.teams) || !Array.isArray(project.people) || project.rootGroupId ||
       (project.projectType && project.projectType !== "society")) return false;
   return rendererRegistry.resolve(project).engine === "street";
 }
 
-export function generatedCityWorld(project, world) {
+export function generatedCityWorld(project: Society, world: SimWorld): SimWorld {
   const times = project.people.flatMap(p => (p.trips || []).map(t => t.departure))
     .filter(t => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t)).map(t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)));
   const start = project.liveSession?.startMinute ?? (times.length ? Math.max(0, Math.min(...times) - 10) : 420);
   world.clock.sim_per_tick = "5m";
   world.variables = { local_minute: { scope: "global", range: "0..1440", initial: start,
     derive: { eq: "mod(" + start + " + t / 60, 1440)" } } };
-  if (project.liveSession?.daylight !== false) Object.assign(world.variables, daylightDeclarations(world, start).variables);
+  if (project.liveSession?.daylight !== false) Object.assign(world.variables as object, daylightDeclarations(world, start).variables);
   if (project.liveSession?.weather !== false) {
     const forecast = weatherDeclarations(project.liveWeather || cityForecast, !!world.variables.daylight_light);
-    Object.assign(world.variables, forecast.variables);
+    Object.assign(world.variables as object, forecast.variables);
     world.generators = forecast.generators;
   }
   return world;
 }
 
-export function hasCityClock(world) {
-  const time = world.variables?.local_minute;
+export function hasCityClock(world: Partial<SimWorld>): boolean {
+  const time = world.variables?.local_minute as SimVariable;
   return Number.isFinite(time?.initial) && time.derive?.eq === "mod(" + time.initial + " + t / 60, 1440)";
 }
 
 // Only an intact package can be removed or changed by the simple controls.
 // Hand-written fields continue to belong to the author's Simfile.
-const same = (a, b) => a === b || (a && b && typeof a === "object" && typeof b === "object" &&
-  Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => Object.hasOwn(b, k) && same(a[k], b[k])));
-export const containsPackage = (world, spec) => Object.entries(spec).every(([section, entries]) =>
-  Object.entries(entries).every(([id, value]) => same(world[section]?.[id], value)));
+const same = (a: unknown, b: unknown): unknown => a === b || (a && b && typeof a === "object" && typeof b === "object" &&
+  Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => Object.hasOwn(b, k) && same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])));
+export const containsPackage = (world: Partial<SimWorld>, spec: SimDeclarations): boolean => Object.entries(spec).every(([section, entries]) =>
+  Object.entries(entries as object).every(([id, value]) => same((world[section] as Record<string, unknown> | undefined)?.[id], value)));
 
-export function forecastState(project, world) {
+export function forecastState(project: Pick<Society, "liveWeather">, world: Partial<SimWorld>): { mode: string; forecast?: Forecast; linked?: boolean } {
   const forecast = project.liveWeather || cityForecast;
   const linked = !!world.variables?.weather_sun?.derive, spec = weatherDeclarations(forecast, linked);
   if (containsPackage(world, spec) && !Object.entries(world.generators || {}).some(([id, g]) =>
@@ -46,7 +50,7 @@ export function forecastState(project, world) {
   return { mode: native ? "native" : "off" };
 }
 
-export function daylightState(world, start = 0) {
+export function daylightState(world: Partial<SimWorld>, start = 0): "on" | "native" | "off" {
   if (containsPackage(world, daylightDeclarations(world, start))) return "on";
   return world.variables?.daylight_minute || world.variables?.daylight_light ? "native" : "off";
 }

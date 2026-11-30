@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { demo, teamSnapshot, useSnapshot, validateSociety } from "./model.js";
+import { demo, teamSnapshot, useSnapshot, validateSociety } from "@noopolis/model";
 import { projectFiles } from "../export/index.js";
 
 test("two team memberships refer to a single agent source", () => {

@@ -1,9 +1,12 @@
-export const skyStates = ["sun", "cloud", "wind", "rain"];
-export const defaultForecast = { mode: "scripted", pattern: ["sun", "cloud", "rain", "rain", "wind", "sun"], interval: 3, chance: 35 };
-// Each front lasts three simulated hours at the city's five-minute tick.
-export const cityForecast = { mode: "scripted", pattern: ["sun", "cloud", "rain", "wind", "sun", "cloud", "wind", "cloud"], interval: 36, chance: 35 };
+import type { Forecast } from "./schema.ts";
+import type { SimDeclarations, SimGenerator, SimVariable } from "./simfile.ts";
 
-export function normalizeForecast(input = defaultForecast) {
+export const skyStates = ["sun", "cloud", "wind", "rain"];
+export const defaultForecast: Forecast = { mode: "scripted", pattern: ["sun", "cloud", "rain", "rain", "wind", "sun"], interval: 3, chance: 35 };
+// Each front lasts three simulated hours at the city's five-minute tick.
+export const cityForecast: Forecast = { mode: "scripted", pattern: ["sun", "cloud", "rain", "wind", "sun", "cloud", "wind", "cloud"], interval: 36, chance: 35 };
+
+export function normalizeForecast(input: Partial<Forecast> = defaultForecast): Forecast {
   const { mode, pattern, interval, chance } = { ...defaultForecast, ...input };
   if (!["scripted", "weighted"].includes(mode)) throw Error("Choose a scripted or weighted forecast.");
   if (!Array.isArray(pattern) || !pattern.length || pattern.length > 32 || pattern.some((sky) => !skyStates.includes(sky)))
@@ -13,15 +16,15 @@ export function normalizeForecast(input = defaultForecast) {
   return { mode, pattern, interval, chance };
 }
 
-const scalar = (initial = 0, range = "0..1") => ({ scope: "global", initial, range });
-const set = (variable, set_eq) => ({ kind: "deterministic", variable, set_eq });
+const scalar = (initial = 0, range = "0..1"): SimVariable => ({ scope: "global", initial, range });
+const set = (variable: string, set_eq: string): SimGenerator => ({ kind: "deterministic", variable, set_eq });
 const temperature = scalar(18, "-10..38");
-const drift = { kind: "stochastic", variable: "temperature", uniform: [-0.5, 0.5] };
+const drift: SimGenerator = { kind: "stochastic", variable: "temperature", uniform: [-0.5, 0.5] };
 
-export function weatherDeclarations(input, daylight = false) {
+export function weatherDeclarations(input: Partial<Forecast>, daylight = false): Required<SimDeclarations> {
   const { mode, pattern, interval, chance } = normalizeForecast(input);
-  const variables = {
-    temperature, weather_front: scalar(skyStates.indexOf(pattern[0]), "0..3"), weather_roll: scalar(),
+  const variables: Record<string, SimVariable> & { weather_sun: SimVariable } = {
+    temperature, weather_front: scalar(skyStates.indexOf(pattern[0] as string), "0..3"), weather_roll: scalar(),
     weather_chance: scalar(chance / 100), weather_cloud: scalar(), weather_rain: scalar(),
     weather_wet: scalar(), weather_sun: scalar(1), weather_wind: scalar(0.12), weather_direction: scalar(50, "0..360"),
   };
@@ -33,7 +36,7 @@ export function weatherDeclarations(input, daylight = false) {
   const draw = "step(" + fair + " * 0.5, weather_roll) + step(" + fair + " * 0.8, weather_roll) + step(" + fair + ", weather_roll)";
   const forecast = mode === "scripted" ? scripted :
     "lerp(weather_front, " + draw + ", 1 - step(1, mod(tick, " + interval + ")))";
-  const is = (front) => "(1 - step(0.5, abs(weather_front - " + front + ")))";
+  const is = (front: number) => "(1 - step(0.5, abs(weather_front - " + front + ")))";
   const generators = {
     temperature_drift: drift,
     ...(mode === "weighted" ? {
@@ -51,7 +54,7 @@ export function weatherDeclarations(input, daylight = false) {
   return { variables, generators };
 }
 
-export function sampleWeather(variables) {
+export function sampleWeather(variables: Record<string, unknown>): Record<string, unknown> | undefined {
   const fields = ["cloud", "rain", "wet", "sun", "wind", "direction"];
   if (!fields.every((field) => Number.isFinite(variables["weather_" + field]))) return undefined;
   return Object.fromEntries(fields.map((field) => [field, variables["weather_" + field]]));

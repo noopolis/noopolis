@@ -1,5 +1,5 @@
 import { canalWard } from "./canal-ward.js";
-import { teamFields, commonArea } from "../core/index.js";
+import { teamFields, commonArea } from "@noopolis/model";
 
 const requests = {
   Walk: "Post a map of the walking detour at both approaches.",

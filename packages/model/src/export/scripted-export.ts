@@ -1,32 +1,37 @@
 import source from "./voice-payload.json" with { type: "json" };
-import { teamDirectory } from "../core/index.js";
+import { teamDirectory } from "../project/project-config.ts";
+import type { ProjectFiles, Society } from "../project/schema.ts";
+import type { ExportTeam } from "./spawnfile-model.ts";
+
+interface CompileUnit { source: string; speakers: string[] }
 
 // Spawnfile v0.1 accepts at most 128 distinct agents in a native organization.
 const nativeLimit = 128;
 const publicAdapter = "adapters:\n  scripted-voice: ./harness/adapter.mjs\n";
 
-function compileUnits(society, teams, root) {
-  const rosters = new Map();
-  function roster(group) {
+function compileUnits(society: Society, teams: Map<string, ExportTeam>, root: ExportTeam): CompileUnit[] {
+  const rosters = new Map<ExportTeam, Set<string>>();
+  const team = (id: string): ExportTeam => teams.get(id) as ExportTeam;
+  function roster(group: ExportTeam): Set<string> {
     const ids = new Set(group.people);
     for (const child of group.children)
-      for (const id of roster(teams.get(child))) ids.add(id);
+      for (const id of roster(team(child))) ids.add(id);
     rosters.set(group, ids);
     return ids;
   }
   roster(root);
-  const units = [];
-  function cut(group) {
-    const speakers = [...rosters.get(group)].sort();
+  const units: CompileUnit[] = [];
+  function cut(group: ExportTeam): void {
+    const speakers = [...rosters.get(group) ?? []].sort();
     if (speakers.length <= nativeLimit) {
       if (speakers.length) units.push({ source: group === root ? "." : teamDirectory(society, group.id), speakers });
       return;
     }
-    const covered = new Set();
+    const covered = new Set<string>();
     for (const id of group.children) {
-      const child = teams.get(id);
+      const child = team(id);
       cut(child);
-      for (const speaker of rosters.get(child)) covered.add(speaker);
+      for (const speaker of rosters.get(child) ?? []) covered.add(speaker);
     }
     for (const id of group.people.filter((speaker) => !covered.has(speaker)))
       units.push({ source: "agents/" + id, speakers: [id] });
@@ -35,10 +40,10 @@ function compileUnits(society, teams, root) {
   return units;
 }
 
-export function addScriptedHarness(files, society, teams, root) {
-  const scripted = society.people.filter((p) => (p.runtime?.name || p.runtime) === "scripted-voice");
+export function addScriptedHarness(files: ProjectFiles, society: Society, teams: Map<string, ExportTeam>, root: ExportTeam): void {
+  const scripted = society.people.filter((p) => (typeof p.runtime === "object" ? p.runtime.name : p.runtime) === "scripted-voice");
   if (!scripted.length) return;
-  files.Spawnfile += "\n" + publicAdapter;
+  files.Spawnfile = String(files.Spawnfile) + "\n" + publicAdapter;
   files["harness/adapter.mjs"] = source["adapter.mjs"];
   files["harness/voice.mjs"] = source["voice.mjs"];
   if (scripted.length !== society.people.length) return;

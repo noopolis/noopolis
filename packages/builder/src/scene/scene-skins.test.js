@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { blankProject, projectFromTemplate, reusableProjects, captureTemplate, placeTemplate, europeanDistrict, romanEmpire } from "../presets/index.js";
-import { sceneKind, skinCatalog, sceneBranch, validTrip, teamFields, validateSociety } from "../core/index.js";
+import { sceneKind, skinCatalog, sceneBranch, validTrip, teamFields, validateSociety } from "@noopolis/model";
 import { summitWorld, evianReplay } from "../summit/index.js";
 import { cityLayout, buildingLayout } from "../city/index.js";
 import { designFiles, openDesign } from "../export/index.js";
@@ -123,8 +123,8 @@ test("an explicitly skinned group stays a single entrance in its parent, includi
 });
 
 test("team types select their registered engine while an explicit parent skin keeps its scope", async () => {
-  const { createRendererRegistry } = await import("../core/index.js");
-  const { rendererRegistry } = await import("../core/index.js");
+  const { createRendererRegistry } = await import("@noopolis/model");
+  const { rendererRegistry } = await import("@noopolis/model");
   const fakeMount = () => {};
   const resolve = rendererRegistry.bind(Object.fromEntries(skinCatalog.map(skin => [skin.engine, fakeMount])));
   const team = blankProject("Desk", "team");

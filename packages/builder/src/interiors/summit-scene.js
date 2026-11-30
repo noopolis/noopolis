@@ -1,6 +1,6 @@
 import { buildingMesh, upperFloor } from "./building-mesh.js";
 import { appendFloorMesh, cityMesh, moveWalls } from "../graphics/index.js";
-import { isometric } from "../core/index.js";
+import { isometric } from "@noopolis/model";
 
 export function roomCorners(label, b) {
   const [x, y, z] = label.center;
