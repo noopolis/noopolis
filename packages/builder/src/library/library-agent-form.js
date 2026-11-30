@@ -1,7 +1,7 @@
 import { assetConnections, assetKinds, catalog, isProfileAsset } from "./catalog.js";
 import { mergeConnections } from "@noopolis/model";
 import { esc } from "../ui/index.ts";
-import { personForm, select } from "../forms/index.js";
+import { personForm } from "../workbench/shared/index.ts";
 import { sharedItems } from "./library-items.js";
 
 export function editLibraryAgent({ profile, original, data, libraries, onSaved }) {
@@ -46,7 +46,9 @@ export function editLibraryAgent({ profile, original, data, libraries, onSaved }
     const target = form.elements[key];
     const row = document.createElement("div");
     row.className = "preset-apply-row";
-    row.innerHTML = select(title, key + "Preset", [["", "Choose a preset"], ...choices.map(a => [a.id, a.name])], "") +
+    row.innerHTML = '<label class="field"><span>' + esc(title) + '</span><select aria-label="' + esc(title) + '" name="' + key + 'Preset">' +
+      [["", "Choose a preset"], ...choices.map(a => [a.id, a.name])].map(([id, label]) =>
+        '<option value="' + esc(id) + '" ' + (id === "" ? "selected" : "") + ">" + esc(label) + "</option>").join("") + "</select></label>" +
       '<button class="button outline" type="button" disabled>Use preset</button>';
     target.closest("label").before(row);
     const picker = row.querySelector("select"), button = row.querySelector("button");

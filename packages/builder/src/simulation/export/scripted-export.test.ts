@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { promisify } from "node:util";
 import { parse } from "yaml";
-import { readAgentSettings } from "../../forms/index.js";
+import { readAgentSettings } from "../../workbench/shared/index.ts";
 import { designFiles } from "./io.ts";
 import { validateSociety } from "@noopolis/model";
 import type { ProjectFiles, Society } from "@noopolis/model";

@@ -49,4 +49,4 @@ export const cityCamera: (bounds: unknown, height: number, view: object, width: 
 export const placeAt: (...args: unknown[]) => string | null = drawnPlaceAt;
 
 // Portrait markup for panes still built as HTML strings.
-export { actorPortrait, avatar, portraitTile } from "./shared/canvas2d/avatar-markup.ts";
+export { avatar } from "./shared/canvas2d/avatar-markup.ts";

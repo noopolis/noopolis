@@ -2,7 +2,8 @@ import { projectTemplates, captureTemplate, placeTemplate, presetParent } from "
 import { descendants, sceneKind, sceneBranch, sceneHash } from "@noopolis/model";
 import { sceneUrl } from "../workbench/shared/index.ts";
 import { cityLayout } from "../worlds/contract/index.ts";
-import { modal, confirmChange } from "../forms/index.js";
+import { createElement } from "react";
+import { modal, confirmChange } from "../workbench/shared/index.ts";
 
 export function presetAction(name, id, { data, s, n, ui, persist, toast, render, navigate, writeLibrary }, options = {}) {
   const dialog = document.querySelector("#dialog");
@@ -25,7 +26,7 @@ export function presetAction(name, id, { data, s, n, ui, persist, toast, render,
       if (existing)
         modal(
           "Saved library entry",
-          "<p>Replace the saved copy with the current agents, groups and relationships.</p>",
+          createElement("p", null, "Replace the saved copy with the current agents, groups and relationships."),
           "Update saved entry",
           save,
           () => {

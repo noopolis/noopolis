@@ -11,4 +11,3 @@ export function handles(box: Pick<CanvasBox, "id" | "ports">, name: string): str
     return `<button class="port ${kind} flank-${side}" style="--pin-offset:${offset}px" data-port="${kind}" data-side="${side}" data-id="${e(box.id)}" aria-label="${e(label)}" title="${e(label)}"></button>`;
   }).join("");
 }
-export const kicker = (str: string): string => `<div class="kicker">${e(str)}</div>`;

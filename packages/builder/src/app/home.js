@@ -1,12 +1,16 @@
 import { count } from "../ui/index.ts";
 import { projectKinds, canalWard, wardPopulation, wardAssembly, captureTemplate } from "../simulation/catalog/index.ts";
-import { modal } from "../forms/index.js";
+import { createElement as h, Fragment } from "react";
+import { modal } from "../workbench/shared/index.ts";
 
 export function chooseWardPreset(preset, create) {
   const assembly = preset.id === "preset-ward-assembly";
   if (!assembly && preset.id !== "society-canal-ward") return false;
   modal("Create " + (assembly ? "Canal Ward Assembly" : "Canal Ward"),
-    '<label class="field"><span>Households</span><input name="households" type="number" min="1" max="50" step="1" required value="50" aria-describedby="ward-size"></label><p id="ward-size" class="form-note" aria-live="polite"></p>',
+    h(Fragment, null,
+      h("label", { className: "field" }, h("span", null, "Households"),
+        h("input", { name: "households", type: "number", min: "1", max: "50", step: "1", required: true, defaultValue: "50", "aria-describedby": "ward-size" })),
+      h("p", { id: "ward-size", className: "form-note", "aria-live": "polite" })),
     assembly ? "Create organization" : "Create society", (form) => {
       const size = Number(form.get("households"));
       if (assembly) {

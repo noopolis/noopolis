@@ -124,8 +124,9 @@ export function LibraryResults({ library, project, data, libraries }) {
   const { items, tab, source, label } = library;
   function editor(profile, item) {
     setEntry(null);
-    editLibraryAgent({ data, libraries, profile, original: source === "personal" ? item : null,
-      onSaved: () => library.chooseSource("personal", "agents") });
+    // The form dialog renders synchronously, which React cannot do from inside an effect of this tree.
+    queueMicrotask(() => editLibraryAgent({ data, libraries, profile, original: source === "personal" ? item : null,
+      onSaved: () => library.chooseSource("personal", "agents") }));
   }
   function open(item) {
     if (tab === "skins") return openSkinPreview(item.id);

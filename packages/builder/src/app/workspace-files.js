@@ -1,5 +1,6 @@
 import { download, pickFile, openDesign, readMemory, folderWrite, draftKey } from "../simulation/export/index.ts";
-import { modal, confirmChange } from "../forms/index.js";
+import { createElement } from "react";
+import { modal, confirmChange } from "../workbench/shared/index.ts";
 import { savePackets } from "./page-state.js";
 import { kindOfProject } from "../simulation/catalog/index.ts";
 
@@ -24,8 +25,7 @@ export async function fileAction(
         download(s);
         toast("Spawnfile project exported.");
       } catch (error) {
-        modal("Save an editable draft", "<p class='form-note'></p>", "Download design", () => download(s, true));
-        dialog.querySelector(".form-note").textContent = error.message;
+        modal("Save an editable draft", createElement("p", { className: "form-note" }, error.message), "Download design", () => download(s, true));
       }
       break;
     }

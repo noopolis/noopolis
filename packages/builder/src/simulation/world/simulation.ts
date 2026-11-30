@@ -2,6 +2,7 @@ import { isMap, parseDocument, type Document } from "yaml";
 import { simulationSource, yamlText, defaultForecast, normalizeForecast, weatherDeclarations, daylightDeclarations, daylightState,
   forecastState, authoredTransportModes, effectivePublicTransport, modernTransitCity, transportPackageKind, transportPackages,
   type Forecast, type SimWorld, type Society } from "@noopolis/model";
+import type { IconName } from "../../ui/index.ts";
 import { transitCapacity, type TransitCapacity } from "../../worlds/contract/index.ts";
 import { applyWorldTransport } from "./world-transport.ts";
 
@@ -93,7 +94,7 @@ export function editorTransitCapacity(project: Society): TransitCapacity {
 }
 
 // The palette action for a transport package: add, remove, or a note on why neither applies.
-export type TransportAction = { note: string } | { action: string; label: string; icon: string };
+export type TransportAction = { note: string } | { action: string; label: string; icon: IconName };
 
 export function transportAction(project: Society | null | undefined, id: string, capacity?: TransitCapacity): TransportAction | undefined {
   const kind = transportPackageKind(id);

@@ -4,7 +4,7 @@ import { BrowseWorkspace } from "./BrowseWorkspace.jsx";
 import { Agents } from "./Agents.jsx";
 import { EditorSurface } from "./EditorSurface.jsx";
 import { TopBar, WorkspaceNav } from "./Navigation.jsx";
-import { Inspector } from "./Inspector.jsx";
+import { Inspector } from "../workbench/inspector/index.ts";
 import { Palette } from "./Palette.jsx";
 import { WorldBuilderLauncher } from "./WorldBuilder.jsx";
 

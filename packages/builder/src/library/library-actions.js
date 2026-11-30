@@ -4,7 +4,9 @@ import { uid, validateSociety } from "@noopolis/model";
 import { availableProjectName, blankProject, copyProject, projectRoot, captureTemplate, presetParent } from "../simulation/catalog/index.ts";
 import { presetAction } from "./preset-actions.js";
 import { agentDefinition } from "./library-format.js";
-import { field, modal } from "../forms/index.js";
+import { createElement } from "react";
+import { Field } from "../ui/components.ts";
+import { modal } from "../workbench/shared/index.ts";
 import { saveDownload } from "../simulation/export/index.ts";
 import { personalLibrary } from "./library-items.js";
 
@@ -16,7 +18,7 @@ export function saveAgent(data, project, node) {
 }
 
 export function exportLibrary(data) {
-  modal("Export my library", field("Library name", "name", "My library", { required: true }), "Download JSON", (form) => {
+  modal("Export my library", createElement(Field, { title: "Library name", name: "name", value: "My library", required: true }), "Download JSON", (form) => {
     const index = personalLibrary(data, form.get("name"));
     saveDownload(index.id + ".library.json", JSON.stringify(index, null, 2) + "\n", "application/json");
   });
