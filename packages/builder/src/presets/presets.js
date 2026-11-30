@@ -48,6 +48,8 @@ export const presets = registryEntries
   .filter((entry) => entry.kind === "team" || (entry.kind === "organization" && !entry.world))
   .map((entry) => {
     const template = groupTemplate(entry);
+    // A project created from this template names its skin; placing the template elsewhere does not.
+    template.skin = skinId(entry);
     pristine.set(entryRef(entry), structuredClone(template));
     return template;
   })

@@ -1,4 +1,4 @@
-import { emptySociety, teamFields, uid, validateSociety, setSkin, reidProject } from "@noopolis/model";
+import { chosenSkin, emptySociety, teamFields, uid, validateSociety, setSkin, reidProject } from "@noopolis/model";
 import { presets, societyPresets, registryEntry, registryTemplate } from "./presets.js";
 import { captureTemplate } from "./templates.js";
 
@@ -72,6 +72,7 @@ export function projectFromTemplate(template, name = template.name) {
     people,
     relations,
   };
+  if (template.skin && !chosenSkin(s)) setSkin(s, s, template.skin);
   validateSociety(s);
   return s;
 }
