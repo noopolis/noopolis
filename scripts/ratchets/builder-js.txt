@@ -8,11 +8,6 @@ packages/builder/src/worlds/engines/building/canvas2d/jungian-mind.test.js
 packages/builder/src/worlds/engines/building/canvas2d/mind-voice.js
 packages/builder/src/worlds/engines/building/canvas2d/summit-camera.js
 packages/builder/src/worlds/engines/building/canvas2d/summit-scene.js
-packages/builder/src/worlds/engines/hierarchy/canvas2d/orbit-hierarchy.test.js
-packages/builder/src/worlds/engines/hierarchy/canvas2d/orbit-landmarks.js
-packages/builder/src/worlds/engines/hierarchy/canvas2d/orbit-paint.js
-packages/builder/src/worlds/engines/hierarchy/canvas2d/orbit-view.js
-packages/builder/src/worlds/engines/hierarchy/canvas2d/orbit.js
 packages/builder/src/worlds/engines/street/canvas2d/canal-movement.test.js
 packages/builder/src/worlds/engines/street/canvas2d/city-blocks.js
 packages/builder/src/worlds/engines/street/canvas2d/city-cycle-browser.test.js

@@ -4,7 +4,6 @@ packages/builder/src/worlds/engines/building/canvas2d/building-labels.js
 packages/builder/src/worlds/engines/building/canvas2d/building-view.js
 packages/builder/src/worlds/shared/canvas2d/city-labels.js
 packages/builder/src/worlds/shared/canvas2d/world-kpis.js
-packages/builder/src/worlds/engines/hierarchy/canvas2d/orbit.js
 packages/builder/src/worlds/shared/canvas2d/street-rooms.js
 packages/builder/src/worlds/shared/canvas2d/street-world-navigation.js
 packages/builder/src/worlds/engines/street/canvas2d/street-follow.js

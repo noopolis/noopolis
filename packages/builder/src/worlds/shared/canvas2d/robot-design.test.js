@@ -28,11 +28,9 @@ test("the robot portrait uses the same identity after profile edits and across g
     if (previous) Object.defineProperty(globalThis, "location", previous);
     else delete globalThis.location;
   });
-  const { actorPortrait, avatar } = await import("./avatar-markup.ts");
-  const society = demo();
-  const ada = society.people.find((p) => p.id === "ada");
-  const portrait = actorPortrait(ada);
-  assert.match(portrait, /data-robot="ada"/);
-  assert.equal(actorPortrait({ ...ada, name: "Delta", portrait: 6, role: "Coordinator" }), portrait);
-  for (const id of ada.teamIds) assert.ok(avatar(society, { ...ada, teamIds: [id] }).includes(portrait));
+  const { portraitOfPerson } = await import("./avatar.ts");
+  const ada = demo().people.find((p) => p.id === "ada");
+  assert.deepEqual(portraitOfPerson(ada), { kind: "robot", id: "ada" });
+  assert.deepEqual(portraitOfPerson({ ...ada, name: "Delta", portrait: 6, role: "Coordinator" }), portraitOfPerson(ada));
+  for (const id of ada.teamIds) assert.deepEqual(portraitOfPerson({ ...ada, teamIds: [id] }), portraitOfPerson(ada));
 });
