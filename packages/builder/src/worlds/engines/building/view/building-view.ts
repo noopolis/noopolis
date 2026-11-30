@@ -8,7 +8,7 @@ import { zoomAt } from "../../../shared/canvas2d/city-cutaway.js";
 import { cityWallContours } from "../../../shared/canvas2d/city-wall-contours.js";
 import { floorNavigation } from "../../../shared/canvas2d/floor-navigation.js";
 import { bindOrbitInput } from "../../../shared/canvas2d/orbit-input.js";
-import { placeAt } from "../../../shared/canvas2d/city-painter.js";
+import { placeAt } from "../../../shared/view/scene-picking.ts";
 import { pedestrianFlow, walkingLayerButton } from "../../../shared/canvas2d/street-foot-flow.js";
 import { viewLayerButton } from "../../../shared/canvas2d/street-world-navigation.js";
 import { bindBuildingInput } from "./building-input.ts";
@@ -17,8 +17,8 @@ import { floorSections, type WallOutline } from "./floor-sections.ts";
 import { buildingLabels, type Occupied, type PlaceLabels } from "./labels.ts";
 import { buildingLive } from "./live.ts";
 import { mindVoice } from "./mind-voice.ts";
-import { scenePainter, type TrafficItem } from "./scene-painter.ts";
-import type { BuildingScene, SceneMesh, Stairs } from "./scene-types.ts";
+import { scenePainter, type TrafficItem } from "../../../shared/view/scene-painter.ts";
+import type { BuildingScene, Stairs } from "./scene-types.ts";
 import { summitCamera, type SummitFocus } from "./summit-camera.ts";
 
 // The view state fields this engine keeps its camera, floor and room in.
@@ -53,7 +53,6 @@ const find = (root: Element | null | undefined, selector: string): HTMLElement =
 const navigation: (pane: HTMLElement, options: { signal: AbortSignal; draw(): void; overview: boolean;
   change(index: number, visit?: Visit): void }) => FloorNavigation = floorNavigation;
 const contours: (space: HTMLElement) => (camera: SceneCamera, sections: WallOutline[]) => void = cityWallContours;
-const pickAt: (mesh: SceneMesh, camera: SceneCamera, x: number, y: number, overlay: unknown) => string | null = placeAt;
 const zoomTo: (state: CameraPose, next: number, camera: SceneCamera, at?: Point) => void = zoomAt;
 const layerButton: (pane: HTMLElement, symbol: string, label: string, pressed: unknown) => HTMLButtonElement = viewLayerButton;
 const walkingButton: (pane: HTMLElement, ui: BuildingUi, redraw: () => void, label: string, short: string) => HTMLButtonElement =
@@ -233,7 +232,7 @@ export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingU
     draw();
   }, { signal });
   const pick = ({ x, y }: Point): string | null =>
-    (cam && scene && pickAt(scene.mesh, cam, x, y, away && { layers: [], hidden: away })) || null;
+    (cam && scene && placeAt(scene.mesh, cam, x, y, away && { layers: [], hidden: away })) || null;
   if (u.cityPlan) planMode(true);
   bindBuildingInput(pane, space, select, s, b, actions, {
     hit(e) {

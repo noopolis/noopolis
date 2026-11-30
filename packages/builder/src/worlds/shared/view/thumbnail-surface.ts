@@ -1,6 +1,7 @@
 // One offscreen surface the street and building engines paint their thumbnails on.
 import { sceneCamera, type Bounds, type Point, type SceneCamera } from "../layout/scene-camera.ts";
-import { cityPainter } from "./city-painter.js";
+import { scenePainter, type ScenePainter } from "./scene-painter.ts";
+import type { SceneMesh } from "./scene-mesh.ts";
 
 export const thumbnailSize = { width: 720, height: 330 } as const;
 
@@ -14,7 +15,7 @@ export function thumbnailCanvas(): HTMLCanvasElement {
 export interface ThumbnailPose { yaw: number; tilt: number; zoom: number; orbitPan: { x: number; y: number }; [field: string]: unknown }
 // A drawn scene: its mesh and the box the camera frames.
 export interface ThumbnailScene {
-  mesh: { faces: { points: Point[] }[] };
+  mesh: SceneMesh;
   bounds: Bounds;
   height: number;
   center?: Point;
@@ -38,14 +39,12 @@ export function framedCamera(scene: ThumbnailScene, pose: ThumbnailPose, w: numb
   return camera();
 }
 
-interface Painter { replace(mesh: unknown): void; draw(camera: unknown, scale: number): void }
-let surface: HTMLCanvasElement | undefined, painter: Painter | undefined;
+let surface: HTMLCanvasElement | undefined, painter: ScenePainter | undefined;
 
 // Paints a scene framed to fill the surface and returns the surface. Callers copy it at once.
 export function paintThumbnail(scene: ThumbnailScene, pose: ThumbnailPose): HTMLCanvasElement {
   surface ??= thumbnailCanvas();
-  if (painter) painter.replace(scene.mesh);
-  else painter = cityPainter(surface, scene.mesh) as Painter;
-  painter.draw(framedCamera(scene, pose, surface.width, surface.height), 1);
+  painter ??= scenePainter(surface);
+  painter.paint({ camera: framedCamera(scene, pose, surface.width, surface.height), ratio: 1, mesh: scene.mesh });
   return surface;
 }

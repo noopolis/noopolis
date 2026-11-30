@@ -3,7 +3,7 @@
 import type { SkinDefinition, Society } from "@noopolis/model";
 import { orbitScope } from "@noopolis/model";
 import { neutralFace } from "../../../shared/canvas2d/robot-avatars.js";
-import { thumbnailCanvas } from "../../../shared/canvas2d/thumbnail-surface.ts";
+import { thumbnailCanvas } from "../../../shared/view/thumbnail-surface.ts";
 import { orbitLayout } from "../layout/orbit-layout.ts";
 import { orbitFrame } from "../three/orbit-frame.ts";
 import { orbitRenderer, type OrbitRenderer } from "../three/orbit-renderer.ts";

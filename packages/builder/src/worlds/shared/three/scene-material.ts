@@ -5,20 +5,21 @@ import {
   CustomBlending, DoubleSide, EqualDepth, FrontSide, LessEqualDepth, NoBlending, OneFactor, OneMinusSrcAlphaFactor,
   RawShaderMaterial, SrcAlphaFactor,
 } from "three";
-import { sceneFragmentShader, sceneInkShader, trafficAttributes } from "../../../shared/three/shader-chunks.ts";
-import type { SceneLighting } from "./building-frame.ts";
+import { sceneFragmentShader, sceneInkShader, trafficAttributes } from "./shader-chunks.ts";
+import type { SceneLighting } from "./scene-frame.ts";
 
 const vertexShader = `attribute vec3 position;
 attribute vec3 color;
 attribute float particleAlpha;
 uniform mat4 projectionMatrix;
+uniform mat4 modelMatrix;
 varying float coverage;
 ${trafficAttributes}
 ${sceneInkShader}
 void main(){
   vec3 world=trafficPass?worldPoint(position):position;
   coverage=particleAlpha;
-  gl_Position=projectionMatrix*vec4(world,1.0);
+  gl_Position=projectionMatrix*modelMatrix*vec4(world,1.0);
   sceneInk(color);
 }`;
 
@@ -42,19 +43,17 @@ export class SceneMaterials {
 
   // Models (traffic false) or instanced bodies (traffic true) in one pass; alpha is the blend opacity.
   model(traffic: boolean, pass: ModelPass, alpha = 1): RawShaderMaterial {
-    if (pass === "blend") {
-      const material = (this.blends[this.usedBlends++] ??= this.create({
-        depthFunc: EqualDepth, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor,
-        blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
-      }));
-      this.set(material, { trafficPass: traffic, opacity: alpha });
-      return material;
-    }
+    if (pass === "blend") return this.blend(EqualDepth, traffic, alpha);
     return this.cached(traffic + "/" + pass, () => {
       const material = this.create(pass === "depth" ? { colorWrite: false } : {});
       this.set(material, { trafficPass: traffic });
       return material;
     });
+  }
+
+  // A district wash: blended at alpha over what is drawn, writing depth like the line drawn after it.
+  wash(alpha: number): RawShaderMaterial {
+    return this.blend(LessEqualDepth, false, alpha);
   }
 
   // Weather: pass 1 draws solid particles (closed shells cull their back faces), pass 2 blends the rest
@@ -75,6 +74,17 @@ export class SceneMaterials {
     for (const material of [...this.fixed.values(), ...this.blends]) material.dispose();
     this.fixed.clear();
     this.blends.length = 0;
+  }
+
+  // A pooled blend material, handed out once per frame so each draw keeps its own opacity.
+  private blend(depthFunc: typeof EqualDepth | typeof LessEqualDepth, traffic: boolean, alpha: number): RawShaderMaterial {
+    const material = (this.blends[this.usedBlends++] ??= this.create({
+      blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor,
+      blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
+    }));
+    material.depthFunc = depthFunc;
+    this.set(material, { trafficPass: traffic, opacity: alpha });
+    return material;
   }
 
   private cached(key: string, make: () => RawShaderMaterial): RawShaderMaterial {

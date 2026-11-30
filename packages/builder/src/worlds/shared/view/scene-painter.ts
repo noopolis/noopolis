@@ -1,16 +1,18 @@
-// Paints a building scene: chooses the detailed robots, the visible spans of each model and the weather
-// order, hands them to the three.js renderer as one BuildingFrame, and reports whether an idle robot
+// Paints a street or building scene: chooses the detailed robots, the visible spans of each model and the weather
+// order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
-import type { Point, SceneCamera, Vec3 } from "../../../shared/layout/scene-camera.ts";
-import type { GpuMemory } from "../../../shared/three/surface.ts";
-import { visibleSpans } from "../../../shared/canvas2d/city-mesh.js";
-import { atmosphereOrder } from "../../../shared/canvas2d/city-atmosphere-order.js";
-import { citySoftwarePainter } from "../../../shared/canvas2d/city-software-painter.js";
-import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../../../shared/canvas2d/robot-body-render.js";
-import { trafficVisible } from "../../../shared/canvas2d/traffic-render.js";
-import type { AirSlot, Atmosphere, BodyBatch, BodyInstance, BuildingFrame, LayerDraw, SceneLighting, Span } from "../three/building-frame.ts";
-import { buildingRenderer } from "../three/building-renderer.ts";
-import type { MeshLayer, SceneMesh } from "./scene-types.ts";
+import type { Point, SceneCamera, Vec3 } from "../layout/scene-camera.ts";
+import type { GpuMemory } from "../three/surface.ts";
+import { visibleSpans } from "../canvas2d/city-mesh.js";
+import { atmosphereOrder } from "../canvas2d/city-atmosphere-order.js";
+import { citySoftwarePainter } from "../canvas2d/city-software-painter.js";
+import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../canvas2d/robot-body-render.js";
+import { trafficVisible } from "../canvas2d/traffic-render.js";
+import type {
+  AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, LayerDraw, SceneFrame, SceneLighting, Span,
+} from "../three/scene-frame.ts";
+import { sceneRenderer } from "../three/scene-renderer.ts";
+import type { MeshLayer, SceneMesh } from "./scene-mesh.ts";
 
 // A body the shared robot and traffic code places: its model, place, size, heading, stride and paint.
 export interface TrafficItem {
@@ -24,6 +26,14 @@ export interface TrafficItem {
   alpha?: number | undefined;
 }
 export interface Overlay { replaceAll?: boolean; layers: MeshLayer[]; hidden?: ReadonlySet<string> | null; first?: number; end?: number }
+// Street district names and the hovered district's outline, as the street's district view prepares them.
+export interface DistrictTitle { mesh: SceneMesh; accent: SceneMesh; matrix: readonly number[]; id: string }
+export interface DistrictScene {
+  titles: readonly DistrictTitle[];
+  highlight: { wash: SceneMesh; line: SceneMesh; alpha: number; title?: DistrictTitle } | null;
+  // The L1 reach every district drawing stays within, fixed so a hover never changes the depth range.
+  extent: number;
+}
 export interface PaintInput {
   camera: SceneCamera;
   ratio: number;
@@ -34,6 +44,7 @@ export interface PaintInput {
   atmosphere?: unknown;
   selected?: string | null | undefined;
   motion?: unknown;
+  districts?: DistrictScene | null | undefined;
 }
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
@@ -63,7 +74,7 @@ function lightingOf(value: unknown): SceneLighting {
 }
 
 export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
-  const renderer = buildingRenderer(canvas);
+  const renderer = sceneRenderer(canvas);
   if (!renderer) return softwarePainter(canvas);
   const order: { prepare(source: unknown, camera: SceneCamera): { slots: WeatherSlot[]; batches: Atmosphere["batches"] }; clear(): void } =
     atmosphereOrder();
@@ -92,7 +103,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay, traffic, lighting, atmosphere, selected, motion }) {
+    paint({ camera: c, ratio, mesh, overlay, traffic, lighting, atmosphere, selected, motion, districts }) {
       const weather = order.prepare(atmosphere, c);
       const bodies = bodyFrame(c, mesh, overlay, traffic, robotDetailBudget.instanced, selected, motion);
       let far = extent(mesh);
@@ -118,8 +129,15 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         layers.push({ vertices: vertices(model), alpha, spans: spans(model, detail?.hidden ?? part.hidden ?? overlay?.hidden, first, end),
           bodies: instances(detail?.parts, c) });
       }
-      const frame: BuildingFrame = {
-        view: c, reach: far + 2, ratio, lighting: lightingOf(lighting), base, traffic: moving, layers,
+      const titled: DistrictDraw | null = districts && (districts.highlight || districts.titles.length) ? {
+        highlight: districts.highlight && { wash: vertices(districts.highlight.wash), line: vertices(districts.highlight.line),
+          alpha: districts.highlight.alpha },
+        titles: districts.titles.map((title) => ({ letters: vertices(title.mesh), matrix: title.matrix,
+          accent: title === districts.highlight?.title ? vertices(title.accent) : null })),
+      } : null;
+      const frame: SceneFrame = {
+        view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lightingOf(lighting), base, districts: titled,
+        traffic: moving, layers,
         atmosphere: weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
       };
       renderer.paint(frame);
@@ -140,10 +158,10 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
       if (!painter) painter = citySoftwarePainter(canvas, input.mesh);
       else if (mesh !== input.mesh) painter.replace(input.mesh);
       mesh = input.mesh;
-      const { camera, ratio, overlay, traffic, lighting, atmosphere, selected, motion } = input;
+      const { camera, ratio, overlay, traffic, lighting, atmosphere, selected, motion, districts } = input;
       const width = Math.round(camera.w * ratio), height = Math.round(camera.h * ratio);
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
-      return painter.draw(camera, ratio, overlay, traffic, lighting, atmosphere, undefined, selected, motion);
+      return painter.draw(camera, ratio, overlay, traffic, lighting, atmosphere, districts, selected, motion);
     },
     memory: () => null,
     dispose: () => painter?.dispose(),

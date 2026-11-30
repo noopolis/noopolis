@@ -1,5 +1,5 @@
-// GLSL and constants that the street engine's canvas2d WebGL painter and the three.js renderers share,
-// so robots move, lamps glow and weather blends the same way in both. Plain strings: no three.js import.
+// GLSL and constants of the scene shader, shared with the software painter's lamps and weather so robots
+// move, lamps glow and weather blends the same way in both. Plain strings: no three.js import.
 
 // The colour a lit lamp takes at night.
 export const lamplight = [1, 0.79, 0.48] as const;

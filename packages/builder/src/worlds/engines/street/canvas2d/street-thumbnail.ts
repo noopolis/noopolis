@@ -4,7 +4,7 @@ import { cityLayout } from "../../../shared/layout/city-layout.ts";
 import type { Bounds } from "../../../shared/layout/scene-camera.ts";
 import { cityMesh } from "../../../shared/canvas2d/city-mesh.js";
 import { placeBounds } from "../../../shared/canvas2d/city-cutaway.js";
-import { paintThumbnail, type ThumbnailPose, type ThumbnailScene } from "../../../shared/canvas2d/thumbnail-surface.ts";
+import { paintThumbnail, type ThumbnailPose, type ThumbnailScene } from "../../../shared/view/thumbnail-surface.ts";
 import { house, streetMesh } from "./city-blocks.js";
 import { metropolisScene, neighborhoodScene } from "./street-models.js";
 import { romanEmpireScene } from "./roman-empire-scene.js";

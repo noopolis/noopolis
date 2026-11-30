@@ -2,8 +2,8 @@
 // shape's vertices plus a stream of 13 floats per instance (place and size, heading and stride, paint,
 // breathing). Nothing is shared between geometries, so any of them can be disposed alone.
 import { DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute } from "three";
-import { trafficInstanceFloats } from "../../../shared/three/shader-chunks.ts";
-import type { BodyInstance, Vertices } from "./building-frame.ts";
+import { trafficInstanceFloats } from "./shader-chunks.ts";
+import type { BodyInstance, Vertices } from "./scene-frame.ts";
 
 interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; capacity: number }
 const still = [0, 0, 0] as const;

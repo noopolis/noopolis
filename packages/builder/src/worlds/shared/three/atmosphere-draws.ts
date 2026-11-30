@@ -2,7 +2,7 @@
 // with depth, then blended ground and lamp films, then cloud and rain particles back to front in the
 // batches the frame sorted, without writing depth.
 import type { BufferGeometry, Material } from "three";
-import type { AirSlot, Atmosphere } from "./building-frame.ts";
+import type { AirSlot, Atmosphere } from "./scene-frame.ts";
 import type { SceneMaterials } from "./scene-material.ts";
 import { VertexRanges } from "./vertex-ranges.ts";
 
