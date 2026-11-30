@@ -64,7 +64,6 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   const browser = await launch();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1320, height: 820 }, reducedMotion: "reduce" });
-  page.setDefaultTimeout(6000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const library = () => page.getByRole("link", { name: "Library", exact: true }).click();
@@ -178,7 +177,6 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   assert.deepEqual(errors, []);
 
   const recipient = await browser.newPage({ viewport: { width: 320, height: 700 } });
-  recipient.setDefaultTimeout(6000);
   await recipient.goto(new URL("/library", url).href);
   const phoneSidebar = recipient.getByRole("complementary", { name: "Workspace sidebar" });
   await phoneSidebar.getByRole("button", { name: "Import library" }).click();

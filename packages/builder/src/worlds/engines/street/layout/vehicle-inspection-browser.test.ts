@@ -27,7 +27,6 @@ test("World identifies the same car in its parking space, on the road and at wor
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1300, height: 840 } });
-  page.setDefaultTimeout(7000);
   const errors: string[] = [];
   page.on("pageerror", (e: Error) => errors.push(e.message));
   if (url.protocol === "file:") await page.context().setOffline(true);

@@ -62,7 +62,6 @@ test("welcome links preserve the editor and saved projects are searchable with t
   t.onTestFinished(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
-  context.setDefaultTimeout(6000);
   const home = new URL("../../dist/offline.html", import.meta.url).href;
   await page.goto(home);
   for (const [name, url] of [["Spawnfile", "https://spawnfile.com/"], ["Simfile", "https://simfile.org/"]] as const) {

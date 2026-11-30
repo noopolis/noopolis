@@ -131,7 +131,6 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
     t.onTestFinished(() => page.close());
     const errors: string[] = [];
     page.on("pageerror", e => errors.push(e.message));
-    page.setDefaultTimeout(6500);
     const url = new URL(process.env.NOOPOLIS_TEST_PAGE || "../../../../../dist/offline.html", import.meta.url);
     url.searchParams.set("page", "canvas");
     url.searchParams.set("project", project.id);

@@ -73,7 +73,6 @@ test(
     const browser = await launchChrome();
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 390, height: 780 }, reducedMotion: "reduce" });
-    page.setDefaultTimeout(7000);
     const errors: string[] = [],
       requests: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

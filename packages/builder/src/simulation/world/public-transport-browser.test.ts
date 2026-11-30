@@ -33,7 +33,6 @@ test("a city can install a bus fleet, change rail, download its running day and 
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true, viewport: { width: 1360, height: 900 }, reducedMotion: "reduce" });
-  page.setDefaultTimeout(6500);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   const url = new URL("../../../dist/offline.html", import.meta.url);

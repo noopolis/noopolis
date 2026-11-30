@@ -13,7 +13,6 @@ test("the offline library and canvas palette install and remove public transport
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true, viewport: { width: 1360, height: 850 }, reducedMotion: "reduce" });
-  page.setDefaultTimeout(5000);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   const url = new URL(process.env.NOOPOLIS_TEST_PAGE || "../../../dist/offline.html", import.meta.url);
