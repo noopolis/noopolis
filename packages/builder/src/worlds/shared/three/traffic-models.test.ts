@@ -7,6 +7,7 @@ import { trafficPoint, trafficVisible } from "../layout/traffic-render.ts";
 import { transitSize } from "../../engines/street/layout/street-transit-fleet.ts";
 import type { TransitMode } from "../../engines/street/layout/street-transit-fleet.ts";
 import { launchChrome } from "../../../../scripts/chrome-driver.ts";
+import { must } from "../layout/layout-test-support.ts";
 
 const pose = (mode: string, extra: TrafficPose = {}): TrafficPose => ({ id: "relay-001", mode, at: [3, 0, 5], heading: 0, ...extra });
 // The bounding box of a model in the world: length, height and width.
@@ -59,6 +60,29 @@ test("the regional train, streetcar and bus have distinct bodies inside their na
   const [train, tram] = service;
   assert.ok(train && tram);
   assert.ok(dimensions(train)[0] > dimensions(tram)[0]*1.35);
+});
+
+test("a skin's vehicle models keep each mode's pose and fit the line's clearance", () => {
+  const vehicles = { car: "cart", bicycle: "horse", bus: "carriage", tram: "ox-wagon", train: "ox-wagon", boat: "sailboat" } as const;
+  const modes = ["Car", "Bicycle", "Bus", "Tram", "Train", "Boat", "Walk"];
+  const dressed = trafficInstances(modes.map(mode => pose(mode, { driver: "driver-1" })), "modern", vehicles);
+  assert.deepEqual(dressed.map(item => [item.mode, item.model]), [["drive", "cart"], ["cycle", "horse"], ["bus", "carriage"],
+    ["tram", "ox-wagon"], ["train", "ox-wagon"], ["boat", "sailboat"], ["walk", "robot"]]);
+  const plain = trafficInstances(modes.map(mode => pose(mode, { driver: "driver-1" })));
+  assert.deepEqual(plain.map(item => item.model), ["car", "bicycle", "bus", "tram", "train", "boat", "robot"]);
+  for (const [i, item] of dressed.entries()) {
+    assert.deepEqual([item.at, item.heading, item.scale], [plain[i]?.at, plain[i]?.heading, plain[i]?.scale]);
+    assert.notEqual(item.mesh, plain[i]?.mode === "walk" ? undefined : plain[i]?.mesh);
+  }
+  // A cart for a car and a horse for a bicycle carry their driver on the seat, as native carts and horses do.
+  assert.equal(dressed[0]?.body?.posture, "riding");
+  assert.equal(dressed[1]?.body?.posture, "riding");
+  for (const item of dressed.slice(2, 5)) {
+    const [length, , width] = dimensions(item), [limitLength = 0, limitWidth = 0] = transitSize(transit(item.mode), 1);
+    assert.ok(length <= limitLength && length > limitLength * .85, item.mode + " length " + length);
+    assert.ok(width <= limitWidth, item.mode + " width " + width);
+  }
+  assert.ok(dimensions(must(dressed[4]))[0] > dimensions(must(dressed[3]))[0] * 1.35, "a train's wagon is longer than a tram's");
 });
 
 test("colors share vehicle meshes, joined passengers share their ride, and the camera culls distant bodies", () => {

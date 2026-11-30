@@ -4,6 +4,20 @@ import { STORAGE, type Society } from "@noopolis/model";
 import { openPlaceFinder } from "../../../scripts/place-finder-driver.ts";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { options, open } from "./skin-browser-test-support.ts";
+import type { Locator } from "playwright-core";
+
+// The vehicle models and furniture a Roman costume may draw; anything else on the pane is a modern leftover.
+const romanModels = new Set(["cart", "horse", "carriage", "ox-wagon", "sailboat"]);
+const romanDressing = ["crossing:stepping-stones", "foot:packed-earth", "lamp:torch", "road:stone-paving"];
+const romanTransit = ["rail:cart-ruts", "station:portico", "stop:milestone"];
+
+// The pane's own inventory: what the scene was dressed in, and each drawn vehicle as mode:model.
+async function inventory(pane: Locator): Promise<{ dressing: string[]; vehicles: [string, string][] }> {
+  const dressing = String(await pane.getAttribute("data-dressing")).split(" ");
+  const vehicles = String(await pane.getAttribute("data-live-vehicle-models")).split(" ").filter(Boolean)
+    .map((pair): [string, string] => { const [mode = "", model = ""] = pair.split(":"); return [mode, model]; });
+  return { dressing, vehicles };
+}
 
 test("Roman Empire dropped on Canal Metropolis re-dresses the same layout in Roman art and words", options, async (t) => {
   const project = registryDocument("society/canal-metropolis");
@@ -11,6 +25,11 @@ test("Roman Empire dropped on Canal Metropolis re-dresses the same layout in Rom
   const modern = page.locator('.orbit-pane[data-skin="metropolis"]');
   await modern.waitFor();
   assert.equal(await modern.getAttribute("data-art-set"), "modern");
+  // Buses, the train and parked cars are on the streets from the first observed frame.
+  await page.locator('.orbit-pane[data-skin="metropolis"][data-live-vehicle-models*="bus:bus"][data-live-vehicle-models*="drive:car"]').waitFor();
+  const before = await inventory(modern);
+  assert.ok(before.dressing.includes("rail:ballast") && before.dressing.includes("station:shelter"), before.dressing.join(" "));
+  assert.ok(before.vehicles.every(([, model]) => !romanModels.has(model)), JSON.stringify(before.vehicles));
   await page.getByRole("button", { name: "Add node", exact: true }).click();
   await page.getByRole("tab", { name: "Skins" }).click();
   await page.locator('[data-skin-item="roman-empire"]').click();
@@ -19,6 +38,17 @@ test("Roman Empire dropped on Canal Metropolis re-dresses the same layout in Rom
   await page.getByText("Roman Empire applied to Canal Metropolis.").waitFor();
   await roman.getByLabel(/Canal Metropolis city map\. Choose a province to explore/).waitFor();
 
+  // Every vehicle on the same paths is now a Roman model, and every network and piece of furniture is Roman stone.
+  await page.locator('.orbit-pane[data-skin="roman-empire"][data-live-vehicle-models*="bus:carriage"]').waitFor();
+  const after = await inventory(roman);
+  for (const style of [...romanDressing, ...romanTransit]) assert.ok(after.dressing.includes(style), style + " in " + after.dressing.join(" "));
+  assert.equal(after.dressing.length, romanDressing.length + romanTransit.length, after.dressing.join(" "));
+  assert.ok(after.vehicles.length >= 3, JSON.stringify(after.vehicles));
+  for (const [mode, model] of after.vehicles) assert.ok(romanModels.has(model), mode + " is drawn as " + model);
+  assert.deepEqual(new Set(after.vehicles.map(([mode]) => mode)), new Set(before.vehicles.map(([mode]) => mode)),
+    "the same kinds run; only their models change");
+  assert.ok(after.vehicles.some(([mode, model]) => mode === "drive" && model === "cart"));
+
   const finder = await openPlaceFinder(roman);
   const lockside = finder.getByRole("option", { name: "Lockside", exact: true });
   assert.match(String(await lockside.getAttribute("aria-description")), /^Province/);
@@ -26,4 +56,15 @@ test("Roman Empire dropped on Canal Metropolis re-dresses the same layout in Rom
   const saved = await page.evaluate((key: string): Society => JSON.parse(localStorage.getItem(key) ?? "null").societies[0], STORAGE);
   assert.equal(saved.sceneRenderer, "roman-empire");
   assert.equal(saved.worldLayout, "metropolis", "the skin dresses the Metropolis layout; nothing the simulation reads moves");
+});
+
+test("the Roman Empire society draws its own roads, lamps and vehicles in the same Roman dressing", options, async (t) => {
+  const page = await open(t, registryDocument("society/roman-empire"));
+  const pane = page.locator('.orbit-pane[data-skin="roman-empire"][data-world-layout="roman-empire"][data-live-vehicle-models*=":"]');
+  await pane.waitFor();
+  const { dressing, vehicles } = await inventory(pane);
+  for (const style of romanDressing) assert.ok(dressing.includes(style), style + " in " + dressing.join(" "));
+  assert.ok(dressing.every((style) => [...romanDressing, ...romanTransit].includes(style)), dressing.join(" "));
+  assert.ok(vehicles.length > 0);
+  for (const [mode, model] of vehicles) assert.ok(romanModels.has(model), mode + " is drawn as " + model);
 });
