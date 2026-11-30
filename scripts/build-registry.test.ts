@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import {
-  entryFolder, entryRef, kindFolders, parseEntryRef, registryKinds, registrySkinCatalog, sceneKind, validateSociety,
+  chosenSkin, entryFolder, entryRef, kindFolders, parseEntryRef, registryKinds, registrySkinCatalog, sceneKind, validateSociety,
 } from "@noopolis/model";
 import { readRegistryEntries } from "@noopolis/model/folder";
 import { registryDocument } from "@noopolis/builder/presets";
@@ -38,6 +38,7 @@ test("every entry creates a valid project drawn in the skin it names", () => {
     assert.equal(project.id, entry.kind + "-" + entry.slug, ref);
     const skin = entry.kind === "skin" ? entry.slug : parseEntryRef(entry.skin).slug;
     assert.equal(sceneKind(project), skin, ref);
+    assert.equal(chosenSkin(project), skin, ref + " names its skin instead of relying on detection");
   }
 });
 
