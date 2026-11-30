@@ -4,9 +4,10 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { test } from "vitest";
 import { canalWard } from "../../../../simulation/catalog/index.ts";
-import { emptyWorkspace, STORAGE, type Person, type Society, type Workspace } from "@noopolis/model";
+import { emptyWorkspace, type Person, type Society } from "@noopolis/model";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 
@@ -30,13 +31,10 @@ test("a Canal Metropolis resident is visible in the apartment, on the commute an
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.context().setOffline(true);
-  await page.addInitScript(({ key, workspace }: { key: string; workspace: Workspace }) => localStorage.setItem(key, JSON.stringify(workspace)), {
-    key: STORAGE, workspace: { ...emptyWorkspace(), active: project.id, societies: [project] },
-  });
   const url = new URL("../../../../../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas");
   url.searchParams.set("project", project.id);
-  await page.goto(url.href);
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const pane = page.locator('[data-pane="world"] .orbit-pane[data-skin="metropolis"]');
   const seat = (person: Person) => pane.locator('.city-resident[data-orbit-id="' + person.id + '"]');
   const street = pane.locator(".live-world-status");

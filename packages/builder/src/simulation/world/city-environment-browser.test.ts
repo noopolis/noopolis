@@ -4,8 +4,9 @@ import { test } from "vitest";
 import { unzipSync } from "fflate";
 import { parse } from "yaml";
 import { canalMetropolis } from "../catalog/index.ts";
-import { emptyWorkspace, STORAGE, type Society, type Workspace } from "@noopolis/model";
+import { emptyWorkspace, type Society } from "@noopolis/model";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("the offline city editor saves daylight and weather independently and downloads the edited world", {
@@ -18,12 +19,9 @@ test("the offline city editor saves daylight and weather independently and downl
   const errors: string[] = [], remote: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("request", req => { if (/^https?:/.test(req.url())) remote.push(req.url()); });
-  await page.addInitScript(({ storage, workspace }: { storage: string; workspace: Workspace }) => {
-    if (!localStorage.getItem(storage)) localStorage.setItem(storage, JSON.stringify(workspace));
-  }, { storage: STORAGE, workspace: { ...emptyWorkspace(), active: project.id, societies: [project] } });
   const url = new URL("../../../dist/offline.html", import.meta.url);
   url.search = new URLSearchParams({ page: "canvas", project: project.id }).toString();
-  await page.goto(url.href);
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const field = (name: string) => page.getByRole("combobox", { name, exact: true });
   const session = page.getByRole("region", { name: "Session settings" });

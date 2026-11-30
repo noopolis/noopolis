@@ -6,7 +6,7 @@ import { beforeAll, describe, test } from "vitest";
 import { canalMetropolis, registryWorld } from "../../../../simulation/catalog/index.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
-import { emptyWorkspace, STORAGE, cityHome } from "@noopolis/model";
+import { emptyWorkspace, cityHome } from "@noopolis/model";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import { createDistrictView } from "./city-district-view.ts";
 import type { DistrictLabel } from "./city-district-view.ts";
@@ -16,6 +16,7 @@ import type { ScreenPoint } from "../../../shared/layout/scene-camera.ts";
 import type { Browser, Page } from "playwright-core";
 import type { Society } from "@noopolis/model";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 // A value the scene must hold for the test to go on.
 function must<T>(value: T | null | undefined, what = "value"): T {
@@ -131,13 +132,11 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
     const errors: string[] = [];
     page.on("pageerror", e => errors.push(e.message));
     page.setDefaultTimeout(6500);
-    await page.addInitScript(({ key, workspace }) => localStorage.setItem(key, JSON.stringify(workspace)),
-      { key: STORAGE, workspace: { ...emptyWorkspace(), active: project.id, societies: [project] } });
     const url = new URL(process.env.NOOPOLIS_TEST_PAGE || "../../../../../dist/offline.html", import.meta.url);
     url.searchParams.set("page", "canvas");
     url.searchParams.set("project", project.id);
     url.hash = "world";
-    await page.goto(url.href);
+    await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
     const pane = page.locator(".city-pane"), space = pane.locator(".orbit-space");
     await pane.locator(".city-district[data-orbit-id]").first().waitFor({ state: "attached" });
     await page.waitForSelector(".city-pane[data-live-tick]");

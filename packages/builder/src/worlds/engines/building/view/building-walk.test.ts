@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { test, type TestContext } from "vitest";
-import { emptyWorkspace, STORAGE, teamFields, validateSociety, type Society } from "@noopolis/model";
+import { emptyWorkspace, teamFields, validateSociety, type Society } from "@noopolis/model";
 import { buildingLayout, type BuildingLayout } from "../../../shared/layout/building-layout.ts";
 import { buildingFloor } from "../../../shared/layout/building-floor.ts";
 import { buildingLocator } from "../../../shared/layout/live-anchors.ts";
@@ -14,6 +14,7 @@ import { frameTransition, type LiveFrame, type SessionInput } from "../../../../
 import { blankProject } from "../../../../simulation/catalog/index.ts";
 import { summitScene } from "./summit-scene.ts";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 type Point = readonly number[];
 interface Tick {
@@ -274,12 +275,10 @@ test("the offline editor keeps a paused delegate on screen through pointer-cente
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 } });
   await page.context().setOffline(true);
   await page.addInitScript(captureMovingModel);
-  await page.addInitScript(({ key, saved }) => localStorage.setItem(key, JSON.stringify(saved)),
-    { key: STORAGE, saved: { ...emptyWorkspace(), active: project.id, societies: [project] } });
   const url = new URL("../../../../../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas");
   url.searchParams.set("project", project.id);
-  await page.goto(url.href);
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const pane = page.locator(".building-pane"), canvas = await pane.locator("canvas#orbit").elementHandle();
   assert.ok(canvas);
   await page.getByRole("button", { name: "Play live simulation" }).click();

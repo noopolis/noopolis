@@ -9,10 +9,11 @@ import { promisify } from "node:util";
 import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
 import { canalMetropolis } from "../catalog/index.ts";
-import { emptyWorkspace, STORAGE, type Society, type Workspace } from "@noopolis/model";
+import { emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
 import type { SimBody } from "../live/index.ts";
 import { must } from "./world-test-support.ts";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
 // The exported world parts this test reads.
 interface ExportedWorld {
@@ -35,12 +36,9 @@ test("a city can install a bus fleet, change rail, download its running day and 
   page.setDefaultTimeout(6500);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.addInitScript(({ key, state }: { key: string; state: Workspace }) => {
-    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(state));
-  }, { key: STORAGE, state: { ...emptyWorkspace(), active: project.id, societies: [project] } });
   const url = new URL("../../../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas"); url.searchParams.set("project", project.id); url.hash = "world";
-  await page.goto(url.href);
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const stored = () => page.evaluate((key: string): unknown => JSON.parse(localStorage.getItem(key) ?? "null").societies[0].liveSession.publicTransport, STORAGE);
   const counts = async (buses: number, trains: number, trams: number) => {

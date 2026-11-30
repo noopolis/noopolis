@@ -5,6 +5,7 @@ import { openPlaceFinder } from "../../../../../scripts/place-finder-driver.ts";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const launch = async (): Promise<Browser> => {
@@ -19,11 +20,8 @@ test("the finder takes a map pin, a typed name and a resident to their real plac
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   page.setDefaultTimeout(5500);
-  await page.addInitScript(({ key, data }) => localStorage.setItem(key, JSON.stringify(data)), {
-    key: STORAGE, data: { ...emptyWorkspace(), active: project.id, societies: [project] },
-  });
   const url = new URL("../../../../../dist/offline.html?page=canvas&project=canal-metropolis#world", import.meta.url);
-  await page.goto(url.href);
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const city = page.locator(".city-pane");
   await page.locator('.city-pane[data-live-tick="0"]').waitFor();
   let finder = await openPlaceFinder(city);

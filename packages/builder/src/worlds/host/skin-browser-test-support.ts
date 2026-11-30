@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import type { TestContext } from "vitest";
 import type { Locator, Page } from "playwright-core";
-import { emptyWorkspace, STORAGE, type Society, type Workspace } from "@noopolis/model";
+import { emptyWorkspace, type Society } from "@noopolis/model";
 import { must } from "../shared/layout/layout-test-support.ts";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
 export const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 export const options = { skip: !driver, timeout: 60000 };
@@ -30,17 +31,11 @@ export async function open(t: TestContext, project?: Society, width = 1440, hasT
     assert.deepEqual(requests, []);
   });
   const url = new URL("../../../dist/offline.html", import.meta.url);
+  await page.context().setOffline(true);
   if (project) {
     url.searchParams.set("page", "canvas");
     url.searchParams.set("project", project.id);
-    await page.addInitScript(
-      ({ key, workspace }: { key: string; workspace: Workspace }) => {
-        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(workspace));
-      },
-      { key: STORAGE, workspace: { ...emptyWorkspace(), active: project.id, societies: [project] } },
-    );
-  }
-  await page.context().setOffline(true);
-  await page.goto(url.href);
+    await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
+  } else await page.goto(url.href);
   return page;
 }

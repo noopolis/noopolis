@@ -10,6 +10,7 @@ import type { Page } from "playwright-core";
 import { startNoopolis } from "../server/server.ts";
 import type { Society, Team } from "@noopolis/model";
 import { closed, driver, launch } from "./browser.ts";
+import { openWithWorkspace } from "@noopolis/builder/drivers/workspace";
 import { canalWard } from "@noopolis/builder/presets";
 import { FORMAT, STORAGE, emptyWorkspace } from "@noopolis/model";
 import { cityLayout } from "@noopolis/builder/worlds";
@@ -211,21 +212,19 @@ test(
       worker = work.plan.floors[1]?.[0]?.people[0];
     assert.ok(worker);
     await offline.addInitScript(
-      ({ key, data }: { key: string; data: object }) => {
-        localStorage.setItem(key, JSON.stringify(data));
+      () => {
         // The same scene must be selectable on a device without WebGL.
         const context = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, type: string, ...args: unknown[]) => RenderingContext | null;
         HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...args: unknown[]) {
           return /^webgl/.test(type) ? null : context.call(this, type, ...args);
         } as typeof HTMLCanvasElement.prototype.getContext;
       },
-      { key: STORAGE as string, data: { ...emptyWorkspace(), active: full.id, societies: [full] } },
     );
     const file = pathToFileURL(createRequire(import.meta.url).resolve("@noopolis/builder/dist/offline.html"));
     file.searchParams.set("page", "canvas");
     file.searchParams.set("place", worker.teamIds[0] ?? "");
     file.hash = "city";
-    await offline.goto(file.href);
+    await openWithWorkspace(offline, file.href, { ...emptyWorkspace(), active: full.id, societies: [full] });
     await offline.locator('.city-resident[data-orbit-id="' + worker.id + '"]').click();
     await offline.locator('#inspector [data-action="select"][data-id="lockside-works"]').click();
     await offline.locator('[data-cutaway="lockside-works"] .city-resident.chosen').waitFor({ state: "attached" });
