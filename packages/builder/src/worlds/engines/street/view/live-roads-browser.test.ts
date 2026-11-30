@@ -128,10 +128,9 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   await page.getByLabel("Loop", { exact: true }).uncheck();
   await page.getByLabel("Speed").selectOption("4");
   await button("Close session panel").click();
-  // At speed 4 the replay holds the closure for under a second, about one Playwright polling
-  // interval on a slow runner, so record every tick the pane shows instead of sampling it.
-  await page.waitForSelector('.orbit-pane[data-live-tick="0"]');
-  const replay = await page.evaluateHandle(() => {
+  // At speed 4 a tick shows for under a second, about one Playwright polling interval on a slow runner, so record
+  // every tick and closure the pane shows instead of sampling them.
+  const record = () => page.evaluateHandle(() => {
     const pane = document.querySelector<HTMLElement>(".orbit-pane"), seen: string[] = [];
     const note = (): void => {
       const shown = String(pane?.dataset["liveTick"]) + ":" + String(pane?.dataset["closedRoads"]);
@@ -141,6 +140,8 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
     if (pane) new MutationObserver(note).observe(pane, { attributeFilter: ["data-live-tick", "data-closed-roads"] });
     return seen;
   });
+  await page.waitForSelector('.orbit-pane[data-live-tick="0"]');
+  const replay = await record();
   await button("Play live simulation").click();
   await page.waitForSelector('.orbit-pane[data-live-tick="17"]');
   assert.deepEqual(await replay.jsonValue(), rows.map((_, tick) => tick + ":" + (tick >= 1 && tick <= held ? 1 : 0)));
@@ -149,9 +150,11 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   const status = await toggle(road, true);
   await status.filter({ hasText: "next pass" }).waitFor();
   assert.equal(Number(await pane.getAttribute("data-live-tick")), 17);
+  const restart = await record();
   await button("Play live simulation").click();
-  await page.waitForSelector('.orbit-pane[data-live-tick="0"][data-closed-roads="1"]');
-  assert.doesNotMatch(String(await status.textContent()), /next pass/);
   await page.waitForSelector('.orbit-pane[data-live-tick="1"][data-closed-roads="1"]');
+  const restarted = await restart.jsonValue();
+  assert.ok(restarted.indexOf("0:1") > 0 && restarted.indexOf("0:1") < restarted.indexOf("1:1"), restarted.join(" "));
+  assert.doesNotMatch(String(await status.textContent()), /next pass/);
   assert.deepEqual(errors, []);
 });
