@@ -110,7 +110,8 @@ test("the Roman Empire runs by historical-rome, which keeps its output as it was
   assert.equal(entry.behavior, "behavior/historical-rome");
   const project = validateSociety(registryDocument("society/roman-empire"));
   assert.equal(project.behavior, "behavior/historical-rome");
-  const { behavior: _preset, ...plain } = project;
+  const plain = structuredClone(project);
+  delete plain.behavior;
   assert.deepEqual(text(compile(project)), text(compile(plain)));
 });
 
