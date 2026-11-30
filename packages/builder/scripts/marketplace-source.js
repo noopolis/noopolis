@@ -1,14 +1,14 @@
 // @ts-check
 import { readdir } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import { readSource, inspectContained, readRegistryEntries, readRegistryProjects } from "@noopolis/model/folder";
 import { liveSessionFiles } from "../src/live/index.js";
 import { projectFiles } from "../src/export/index.js";
 import { validateSociety } from "@noopolis/model";
 
-// The registry's data: packages/registry in a checkout, @noopolis/registry beside an installed builder.
-export const registryDirectory = fileURLToPath(new URL("../../registry/", import.meta.url));
+// The registry's data, wherever @noopolis/registry is installed (packages/registry in a checkout).
+export const registryDirectory = path.dirname(createRequire(import.meta.url).resolve("@noopolis/registry/package.json")) + path.sep;
 export const organizationFolder = "organizations";
 
 /** Every registry entry manifest and the authored project of each project.json entry. */
