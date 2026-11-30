@@ -15,7 +15,8 @@ import {editorPane} from "../editor/editor-view.js";
 import {mountScene} from "../scene/scene-views.js";
 import { initialView } from "../app/page-state.js";
 import {drawIcons} from "../core/visuals.js";
-import {canalMetropolis,canalWard} from "../presets/canal-ward.js";import {registryWorld} from "../presets/index.js";
+import {canalMetropolis,canalWard} from "../presets/canal-ward.js";
+import roman from "../../../registry/societies/roman-empire/project.json";
 import {summitWorld} from "../summit/summit-worlds.js";
 
 const designs = {
@@ -28,7 +29,7 @@ const designs = {
     design.people[0].teamIds.push("home-amber");
     return { ...design, sceneRenderer: "metropolis" };
   },
-  "roman-empire": () => registryWorld("society/roman-empire"),
+  "roman-empire": () => structuredClone(roman.society),
   building: () => ({ ...canalWard(3), sceneRenderer: "building" }),
   summit: () => summitWorld("G7"),
   hierarchy: () => ({ ...canalWard(3), sceneRenderer: "hierarchy" }),

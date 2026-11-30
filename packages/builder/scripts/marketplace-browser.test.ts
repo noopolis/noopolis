@@ -36,8 +36,12 @@ test(
   async (t) => {
     if (!driver) return;
     const copy = await checkout(t);
-    const addition = path.join(copy, "../registry/org-signal-desk/source");
+    const addition = path.join(copy, "../registry/organizations/signal-desk/source");
     await mkdir(addition, { recursive: true });
+    await writeFile(path.join(addition, "../entry.json"), JSON.stringify({
+      kind: "organization", slug: "signal-desk", name: "Signal desk", description: "Checks the district signal log.",
+      version: "0.1.0", order: 90, tags: [], skin: "skin/building", source: "source",
+    }));
     await writeFile(
       path.join(addition, "Spawnfile"),
       [
