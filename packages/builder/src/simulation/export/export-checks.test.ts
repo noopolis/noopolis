@@ -7,7 +7,7 @@ import { test, type TestContext } from "vitest";
 import { promisify } from "node:util";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { parse, stringify } from "yaml";
-import { registryWorld, bulletinFiles, canalMetropolis, wardAssembly } from "../../presets/index.js";
+import { registryWorld, bulletinFiles, canalMetropolis, wardAssembly } from "../catalog/index.ts";
 import type { ProjectFiles, Society } from "@noopolis/model";
 import { designFiles } from "./io.ts";
 

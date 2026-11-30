@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
-import { canalMetropolis } from "../../../../presets/index.js";
+import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { designFiles } from "../../../../simulation/export/index.ts";
 import { streetLocator } from "../../../shared/canvas2d/live-anchors.js";
 import { engineSource, frameTransition } from "../../../../simulation/live/index.ts";

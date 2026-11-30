@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis, registryWorld } from "../../presets/index.js";
+import { canalMetropolis, registryWorld } from "../catalog/index.ts";
 import { cityLayout } from "../../worlds/contract/index.ts";
 import { designFiles, projectFiles } from "../export/index.ts";
 import { sessionInput } from "../live/index.ts";
@@ -68,7 +68,7 @@ test("the original 200-agent Canal can grow past 50 houses and still open in the
 });
 
 test("extra staff in a scripted organization keep its downloadable rehearsal fully runnable", async () => {
-  const { wardAssembly } = await import("../../presets/index.js");
+  const { wardAssembly } = await import("../catalog/index.ts");
   const base: Society = wardAssembly(1);
   const extended = resizeWorldPopulation(base, { agents: base.people.length + 1, routines: false });
   const newcomer = at(extended.people, -1), files = projectFiles(extended), runtime = must(newcomer.runtime);
@@ -87,7 +87,7 @@ test("reopening an extracted folder preserves adjustable actor counts and user c
   const path = await import("node:path");
   const { readSource } = await import("@noopolis/model/folder");
   const { liveSessionFiles } = await import("../live/index.ts");
-  const { blankProject } = await import("../../presets/index.js");
+  const { blankProject } = await import("../catalog/index.ts");
   const initials: Society[] = [blankProject("Little city"), blankProject("Office", "organization"), registryWorld("organization/press-shift")];
   for (const initial of initials) {
     const built = resizeWorldPopulation(initial, { agents: initial.people.length + 3 });

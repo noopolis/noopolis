@@ -1,23 +1,25 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { arrangeOverview, buildCanvasScene, bounds } from "@noopolis/model";
-import { projectFromTemplate } from "./projects.js";
-import { presets } from "./presets.js";
+import { projectFromTemplate } from "./projects.ts";
+import { presets } from "./presets.ts";
+import { at, frameIn } from "./catalog-test-support.ts";
 
 test("the saved assembly opens with five readable panels inside the organization", () => {
   const assembly = projectFromTemplate(presets.find((p) => p.id === "preset-ward-assembly"));
   const saved = structuredClone(assembly);
-  for (const [width, height] of [
+  const sizes: [number, number][] = [
     [920, 560],
     [390, 510],
-  ]) {
+  ];
+  for (const [width, height] of sizes) {
     const scene = buildCanvasScene(assembly);
     arrangeOverview(scene, width, height);
-    const parent = scene.byId.get("ward-assembly");
+    const parent = frameIn(scene, "ward-assembly");
     assert.equal(parent.children.length, 5);
     assert.equal(scene.actors.length, 0);
     for (const child of parent.children) {
-      assert.equal(child.summary.people, 40);
+      assert.equal(child.summary?.people, 40);
       assert.equal(child.parent, parent);
       assert.ok(child.y + child.h <= parent.h);
     }
@@ -33,10 +35,10 @@ test("a single top-level organization in a society opens to its first level", ()
   const s = projectFromTemplate(presets.find((p) => p.id === "preset-ward-assembly"));
   delete s.rootGroupId;
   const scene = buildCanvasScene(s);
-  assert.equal(scene.byId.get("ward-assembly").children.length, 5);
+  assert.equal(frameIn(scene, "ward-assembly").children.length, 5);
   assert.equal(scene.frames.filter((f) => f.summary).length, 5);
-  s.people[0].teamIds = [];
+  at(s.people, 0).teamIds = [];
   const withResident = buildCanvasScene(s);
-  assert.equal(withResident.actors[0].id, s.people[0].id);
-  assert.equal(withResident.byId.get("ward-assembly").summary.people, 199);
+  assert.equal(at(withResident.actors, 0).id, at(s.people, 0).id);
+  assert.equal(frameIn(withResident, "ward-assembly").summary?.people, 199);
 });

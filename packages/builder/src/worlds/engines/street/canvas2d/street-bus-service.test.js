@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";
-import { canalMetropolis } from "../../../../presets/index.js";
+import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { liveChecks, projectFiles } from "../../../../simulation/export/index.ts";
 import { sessionInput, liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { emptySociety, teamFields } from "@noopolis/model";

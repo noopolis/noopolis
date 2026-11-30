@@ -4,7 +4,7 @@ import { buildingLayout } from "../layout/building-layout.ts";
 import { metropolisScene } from "../../engines/street/canvas2d/street-models.js";
 import { buildingFloor } from "./building-mesh.js";
 import { cutawayBuilder } from "./city-cutaway.js";
-import { registryWorld } from "../../../presets/index.js";
+import { registryWorld } from "../../../simulation/catalog/index.ts";
 import { sceneBranch } from "@noopolis/model";
 
 function interior(project, cityId, placeId) {

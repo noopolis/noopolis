@@ -1,4 +1,4 @@
-import { libraryDesign, registryTemplate } from "../presets/index.js";
+import { libraryDesign, registryTemplate } from "../simulation/catalog/index.ts";
 import { architectureKits } from "@noopolis/model";
 import { skinPreviewUrl } from "../workbench/shared/index.ts";
 import { skins } from "../worlds/contract/index.ts";

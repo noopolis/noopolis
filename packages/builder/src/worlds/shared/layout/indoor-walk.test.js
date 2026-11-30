@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis } from "../../../presets/index.js";
+import { canalMetropolis } from "../../../simulation/catalog/index.ts";
 import { floorInWorld } from "../canvas2d/city-cutaway.js";
 import { anchorsOnly } from "../canvas2d/city-mesh.js";
 import { indoorEdges, pedestrianGraph } from "../../engines/street/layout/indoor-navigation.ts";

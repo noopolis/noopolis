@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalWard, registryWorld } from "../../../presets/index.js";
+import { canalWard, registryWorld } from "../../../simulation/catalog/index.ts";
 import { sceneBranch } from "@noopolis/model";
 import { cityLayout } from "../layout/city-layout.ts";
 import { streetMesh } from "../../engines/street/canvas2d/city-blocks.js";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis } from "../../../presets/index.js";
+import { canalMetropolis } from "../../../simulation/catalog/index.ts";
 import { cityMesh } from "./city-mesh.js";
 import { cityCamera, placeAt } from "./city-painter.js";
 import { mountRoofName } from "./city-signs.js";

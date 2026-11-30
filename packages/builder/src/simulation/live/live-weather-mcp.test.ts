@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { parse, stringify } from "yaml";
-import { registryWorld } from "../../presets/index.js";
+import { registryWorld } from "../catalog/index.ts";
 import type { ProjectFiles, Society } from "@noopolis/model";
 import { designFiles } from "../export/index.ts";
 

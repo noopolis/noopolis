@@ -1,7 +1,7 @@
 import { skins } from "../worlds/contract/index.ts";
 import { organizationExamples } from "#registry";
 import { catalog, assetConnections, assetKinds, isProfileAsset } from "./catalog.js";
-import { presets, projectFromTemplate, societyPresets, libraryKind } from "../presets/index.js";
+import { presets, projectFromTemplate, societyPresets, libraryKind } from "../simulation/catalog/index.ts";
 import { worldPackages } from "../simulation/world/index.ts";
 import { FORMAT } from "@noopolis/model";
 import { AGENT_FORMAT, ASSET_FORMAT, LIBRARY_FORMAT, agentDefinition, kindCategory, readLibrary } from "./library-format.js";

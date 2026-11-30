@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { canalMetropolis } from "../../../../presets/index.js";
+import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { cityCamera } from "../../../shared/canvas2d/city-painter.js";
 import { sessionInput } from "../../../../simulation/live/index.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";

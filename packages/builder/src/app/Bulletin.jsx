@@ -15,7 +15,7 @@ import {
   reader,
   room,
   yamlText,
-} from "../presets/index.js";
+} from "../simulation/catalog/index.ts";
 
 const team = (id) => bulletinSociety.teams.find((t) => t.id === id).name;
 const newsroom = team("local-newsroom");

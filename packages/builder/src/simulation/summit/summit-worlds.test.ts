@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
-import { societyPresets, projectFromTemplate } from "../../presets/index.js";
+import { societyPresets, projectFromTemplate } from "../catalog/index.ts";
 import { validateSociety, type ProjectFiles, type Society } from "@noopolis/model";
 import { projectFiles } from "../export/index.ts";
 import { evianReplay, forecastBrief, setInterests, leadersIn } from "./summit-replay.ts";

@@ -28,7 +28,7 @@ export const baselineName = (skin: SkinSlug): string => `${skin}-${process.platf
 
 // The project the registry skin entry creates: its preview project in that skin, id skin-<slug>.
 async function preset(skin: SkinSlug): Promise<Society> {
-  const { registryDocument } = await import("../src/presets/index.js");
+  const { registryDocument } = await import("../src/simulation/catalog/index.ts");
   return validateSociety(registryDocument("skin/" + skin));
 }
 

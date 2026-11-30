@@ -8,7 +8,7 @@ import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
-import { canalMetropolis } from "../../../../presets/index.js";
+import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { cityCamera } from "../../../shared/canvas2d/city-painter.js";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { streetContext } from "./street-paths-context.js";

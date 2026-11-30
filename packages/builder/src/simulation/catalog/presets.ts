@@ -1,0 +1,165 @@
+// The Library's built-in templates, read from the registry (packages/registry) through #registry.
+import { organizationExamples, registryEntries, registryProjects } from "#registry";
+import { demo, entryRef, parseEntryRef, setSkin } from "@noopolis/model";
+import type {
+  AuthoredWorld, Include, OrganizationEntry, RegistryEntry, Relation, Society, SocietyEntry, Team, TeamEntry, World,
+} from "@noopolis/model";
+import { captureTemplate } from "./templates.ts";
+import { canalWard, canalMetropolis } from "./canal-ward.ts";
+import type { PlacementFocus, RegistrySource, Template } from "./catalog-types.ts";
+import { applyDailyRoutines } from "../world/index.ts";
+import { summitWorld, evianReplay } from "../summit/index.ts";
+
+const registry: RegistrySource = { organizationExamples, registryEntries, registryProjects };
+
+// A generator's small inputs, as the registry entry stores them.
+type GeneratorParams = Readonly<Record<string, unknown>> | undefined;
+const households = (params: GeneratorParams): number => {
+  const count = params?.households;
+  return typeof count === "number" ? count : 50;
+};
+function forum(params: GeneratorParams): "G7" | "G20" {
+  const name = params?.forum;
+  if (name !== "G7" && name !== "G20") throw Error("A summit world names its forum: G7 or G20.");
+  return name;
+}
+
+// Procedural worlds: the registry stores the generator name and its inputs, the builder expands them.
+const generators: Record<string, (params: GeneratorParams) => Society> = {
+  "canal-ward": (params) => canalWard(households(params)),
+  "canal-metropolis": (params) => canalMetropolis(households(params)),
+  "summit-world": (params) => summitWorld(forum(params)),
+  "evian-replay": () => evianReplay(),
+  "common-ground": () => demo(),
+};
+
+const byRef = new Map(registry.registryEntries.map((entry) => [entryRef(entry), entry]));
+const examples = new Map(registry.organizationExamples.map(({ slug, design }) => [slug, design]));
+export const registryEntry = (ref: string): RegistryEntry => {
+  const { kind, slug } = parseEntryRef(ref);
+  const entry = byRef.get(kind + "/" + slug);
+  if (!entry) throw Error("The registry has no " + ref + ".");
+  return entry;
+};
+type WorldEntry = SocietyEntry | (OrganizationEntry & { world: World });
+const hasWorld = (entry: RegistryEntry): entry is WorldEntry =>
+  entry.kind === "society" || (entry.kind === "organization" && !!entry.world);
+const skinId = (entry: SocietyEntry | OrganizationEntry | TeamEntry): string => parseEntryRef(entry.skin).slug;
+function teamIn(design: Society | undefined, id: string | undefined, label: string): [Society, Team] {
+  const team = design?.teams.find((t) => t.id === id);
+  if (!design || !team) throw Error(label + " has no group " + id + ".");
+  return [design, team];
+}
+
+function groupTemplate(entry: OrganizationEntry | TeamEntry): Template {
+  if (entry.kind === "organization") {
+    const design = examples.get(entry.slug);
+    if (!design) throw Error("organizations/" + entry.slug + " needs a source/ folder.");
+    const template = captureTemplate(...teamIn(design, design.rootGroupId, entryRef(entry)), "preset-" + entry.slug);
+    template.marketplaceSlug = entry.slug;
+    return template;
+  }
+  if (entry.subteam) {
+    const design = examples.get(registryEntry(entry.subteam.of).slug);
+    return captureTemplate(...teamIn(design, entry.subteam.id, entry.subteam.of), "preset-" + entry.slug);
+  }
+  const project = structuredClone(registry.registryProjects[entryRef(entry)]);
+  return captureTemplate(...teamIn(project, project?.teams.find((team) => !team.parentId)?.id, entryRef(entry)), "preset-" + entry.slug);
+}
+
+// Templates as captured, before daily routines: what a composed world includes.
+const pristine = new Map<string, Template>();
+export const presets: Template[] = registry.registryEntries
+  .filter((entry): entry is OrganizationEntry | TeamEntry =>
+    entry.kind === "team" || (entry.kind === "organization" && !entry.world))
+  .map((entry) => {
+    const template = groupTemplate(entry);
+    // A project created from this template names its skin; placing the template elsewhere does not.
+    template.skin = skinId(entry);
+    pristine.set(entryRef(entry), structuredClone(template));
+    return template;
+  })
+  .map((template) => {
+    const project: Society = { description: "", ...template.projectSettings, ...template, rootGroupId: template.root,
+      projectType: template.marketplaceSlug ? "organization" : "team" };
+    applyDailyRoutines(project);
+    return template;
+  });
+
+interface Part { teams: Team[]; people: Society["people"]; relations: Relation[] }
+// Another entry's teams, people and relations, placed into a composed world.
+function included({ ref, parent, relationPrefix }: Include): Part {
+  const entry = registryEntry(ref);
+  const kept = hasWorld(entry) ? undefined : pristine.get(entryRef(entry));
+  const template = kept && structuredClone(kept);
+  const source: Part = template || registryWorld(ref);
+  const teams = source.teams.map((team) => {
+    if (!parent || team.parentId) return team;
+    const moved = { ...team, parentId: parent };
+    if (template && team.id === template.root) delete moved.position;
+    return moved;
+  });
+  const relations = relationPrefix ? source.relations.map((r) => ({ ...r, id: relationPrefix + r.id })) : source.relations;
+  return { teams, people: source.people, relations };
+}
+
+function override<T extends { id: string }>(items: T[], values: Record<string, unknown> | undefined, kind: string): void {
+  for (const [id, fields] of Object.entries(values || {})) {
+    const item = items.find((x) => x.id === id);
+    if (!item) throw Error("The override names a missing " + kind + ": " + id + ".");
+    Object.assign(item, structuredClone(fields));
+  }
+}
+
+function compose(project: Society, { includes = [], overrides = {} }: AuthoredWorld): Society {
+  for (const include of includes) {
+    const part = included(include);
+    const join = <T>(own: T[], added: T[]): T[] => (include.at === "start" ? [...added, ...own] : [...own, ...added]);
+    project.teams = join(project.teams, part.teams);
+    project.people = join(project.people, part.people);
+    project.relations = join(project.relations, part.relations);
+  }
+  override(project.teams, overrides.teams, "team");
+  override(project.people, overrides.people, "person");
+  return project;
+}
+
+/** A fresh copy of an entry's world as its generator or project.json describes it, before routines. */
+export function registryWorld(ref: string): Society {
+  const entry = registryEntry(ref);
+  if (!hasWorld(entry)) throw Error(ref + " carries no world.");
+  const { world } = entry;
+  if ("generator" in world) {
+    const generate = generators[world.generator];
+    if (!generate) throw Error("No world generator named " + world.generator + ".");
+    return generate(world.params);
+  }
+  const project = registry.registryProjects[entryRef(entry)];
+  if (!project) throw Error(ref + " has no project.json.");
+  return compose(structuredClone(project), world);
+}
+
+export const societyPresets: Template[] = registry.registryEntries.filter(hasWorld).map((entry) => {
+  const s = registryWorld(entryRef(entry));
+  setSkin(s, s, skinId(entry));
+  s.projectType ??= "society";
+  applyDailyRoutines(s);
+  const template = captureTemplate(s, s, "society-" + entry.slug);
+  // Where the Library lists it: an organization may carry a default world.
+  template.libraryKind = entry.kind;
+  return template;
+});
+
+/** The Library template of a society, organization or team entry. */
+export function registryTemplate(ref: string): Template {
+  const entry = registryEntry(ref);
+  const id = (hasWorld(entry) ? "society-" : "preset-") + entry.slug;
+  const template = [...societyPresets, ...presets].find((t) => t.id === id);
+  if (!template) throw Error(ref + " has no Library template.");
+  return template;
+}
+
+export function presetParent(s: Society, u: PlacementFocus): string | null {
+  const id = u.presetParent ?? u.focus;
+  return s.teams.some((t) => t.id === id) ? id : null;
+}

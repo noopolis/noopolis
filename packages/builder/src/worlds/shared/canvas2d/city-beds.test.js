@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis, canalWard, registryWorld } from "../../../presets/index.js";
+import { canalMetropolis, canalWard, registryWorld } from "../../../simulation/catalog/index.ts";
 import { floorInWorld } from "./city-cutaway.js";
 import { anchorsOnly, materialRgb } from "./city-mesh.js";
 import { detailedRobotParts } from "./robot-body.js";

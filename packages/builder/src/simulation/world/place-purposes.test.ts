@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis } from "../../presets/index.js";
+import { canalMetropolis } from "../catalog/index.ts";
 import { cityLayout } from "../../worlds/contract/index.ts";
 import { isOpen, minuteOf, PLACE_NEEDS, placePurpose, type Person, type Society } from "@noopolis/model";
 

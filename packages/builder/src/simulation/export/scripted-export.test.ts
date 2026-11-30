@@ -9,8 +9,8 @@ import { parse } from "yaml";
 import { readAgentSettings } from "../../forms/index.js";
 import { designFiles } from "./io.ts";
 import { validateSociety } from "@noopolis/model";
-import type { ProjectFiles } from "@noopolis/model";
-import { projectFromTemplate, projectTemplates, templateType, wardAssembly } from "../../presets/index.js";
+import type { ProjectFiles, Society } from "@noopolis/model";
+import { projectFromTemplate, projectTemplates, templateType, wardAssembly } from "../catalog/index.ts";
 
 const exec = promisify(execFile);
 
@@ -18,6 +18,16 @@ interface Rehearsal { units: { source: string; speakers: string[] }[] }
 interface Manifest { name: string; adapters: Record<string, string>; members: { id: string; ref?: string }[]; runtime: unknown }
 const isFailure = (error: unknown): error is { stdout: string; code: number } =>
   !!error && typeof error === "object" && "stdout" in error && "code" in error && typeof error.code === "number";
+function must<T>(value: T | null | undefined): T {
+  assert.ok(value !== undefined && value !== null);
+  return value;
+}
+// The scripted voice options of the project's first person.
+function voiceOf(project: Society): { lines?: string[] | undefined } {
+  const runtime = project.people[0]?.runtime;
+  if (typeof runtime !== "object" || !runtime.options) throw Error("Expected a scripted voice runtime.");
+  return runtime.options;
+}
 function text(files: Readonly<ProjectFiles>, name: string): string {
   const body = files[name];
   assert.equal(typeof body, "string", name);
@@ -26,13 +36,14 @@ function text(files: Readonly<ProjectFiles>, name: string): string {
 const manifest = (files: Readonly<ProjectFiles>, name: string): Manifest => parse(text(files, name)) as Manifest;
 
 test("the assembly is one editable organization with 200 agents and five native team sources", () => {
-  const preset = projectTemplates({ societies: [], favourites: [] }).find((p) => p.id === "preset-ward-assembly");
+  const preset = must(projectTemplates({ societies: [], favourites: [] }).find((p) => p.id === "preset-ward-assembly"));
   assert.equal(templateType(preset), "organization");
   const project = projectFromTemplate(preset);
   const edit = new FormData();
   edit.set("runtime", "scripted-voice");
   edit.set("lines", "I checked the sign.\n\nPlease move it to the crossing.");
-  Object.assign(project.people[0], readAgentSettings(edit, project.people[0]));
+  const speaker = must(project.people[0]);
+  Object.assign(speaker, readAgentSettings(edit, speaker));
   validateSociety(project);
   const files = designFiles(project);
   const { units } = JSON.parse(text(files, "rehearsal.json")) as Rehearsal;
@@ -47,13 +58,13 @@ test("the assembly is one editable organization with 200 agents and five native 
   }
   const voice = parse(text(files, "agents/relay-001/Spawnfile")) as { runtime: { options: { lines: string[] } } };
   assert.deepEqual(voice.runtime.options.lines, ["I checked the sign.", "Please move it to the crossing."]);
-  assert.notDeepEqual(voice.runtime, preset.people[0].runtime);
+  assert.notDeepEqual(voice.runtime, preset.people[0]?.runtime);
   assert.deepEqual((JSON.parse(text(files, "noopolis.json")) as { society: unknown }).society, project);
 });
 
 test("a shared speaker has one script and mixed runtime exports retain the adapter", () => {
   const project = wardAssembly();
-  const agent = project.people[0];
+  const agent = must(project.people[0]);
   agent.teamIds.push("foundry");
   const files = designFiles(project);
   const units = (JSON.parse(text(files, "rehearsal.json")) as Rehearsal).units;
@@ -79,7 +90,7 @@ test("speaking lines preserve literal text and invalid scripts fail in the edito
   for (const lines of [undefined, [], [null], [" "], ["two\nlines"]]) {
     assert.throws(() => checkLines(lines));
     const project = wardAssembly(1);
-    project.people[0].runtime.options.lines = lines;
+    Object.assign(voiceOf(project), { lines });
     assert.throws(() => validateSociety(project));
   }
 });
@@ -90,14 +101,14 @@ test("the public CLI compiles and executes edited lines and a failed rebuild kee
     t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
     const project = wardAssembly(1);
     const edited = "The Saturday sign needs a larger arrow.";
-    project.people[0].runtime.options.lines = [edited];
+    voiceOf(project).lines = [edited];
     for (const [name, body] of Object.entries(designFiles(project))) {
       const target = path.join(dir, name);
       await mkdir(path.dirname(target), { recursive: true });
       await writeFile(target, body);
     }
     // Exercise overlapping native projects without launching a large cast.
-    const agent = project.people[0].id;
+    const agent = must(project.people[0]).id;
     const units = [{ source: ".", speakers: project.people.map((p) => p.id) },
       { source: "agents/" + agent, speakers: [agent] }];
     await writeFile(path.join(dir, "rehearsal.json"), JSON.stringify({ units }));

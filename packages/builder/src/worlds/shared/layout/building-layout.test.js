@@ -6,7 +6,7 @@ import { buildingMesh } from "../canvas2d/building-mesh.js";
 import { summitScene } from "../../engines/building/canvas2d/summit-scene.js";
 import { cityCamera, placeAt } from "../canvas2d/city-painter.js";
 import { summitWorld, evianReplay } from "../../../simulation/summit/index.ts";
-import { canalWard, projectFromTemplate, presets } from "../../../presets/index.js";
+import { canalWard, projectFromTemplate, presets } from "../../../simulation/catalog/index.ts";
 
 test("the lower and upper runs of the stairs pick the adjoining storeys in stacked and exploded buildings",()=>{
   const assembly=projectFromTemplate(presets.find(p=>p.id==="preset-ward-assembly"));

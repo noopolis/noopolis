@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { readFile } from "node:fs/promises";
 import { unzipSync, strFromU8 } from "fflate";
 import { emptySociety, emptyWorkspace, STORAGE, teamFields, sceneBranch } from "@noopolis/model";
-import { registryWorld, canalMetropolis } from "../../presets/index.js";
+import { registryWorld, canalMetropolis } from "../../simulation/catalog/index.ts";
 import { cityLayout } from "../shared/layout/city-layout.ts";
 import { metropolisScene } from "../engines/street/canvas2d/street-models.js";
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";

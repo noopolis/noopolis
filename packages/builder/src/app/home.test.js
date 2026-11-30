@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { tsImport } from "tsx/esm/api";
 const { BrowseWorkspace } = await tsImport("./BrowseWorkspace.jsx", import.meta.url);
-import { registryWorld, societyPresets } from "../presets/index.js";
+import { registryWorld, societyPresets } from "../simulation/catalog/index.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { readWorkspace } from "./workspace-storage.ts";
 import { restoreFolder } from "../simulation/export/index.ts";

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { canalMetropolis, registryWorld } from "../../presets/index.js";
+import { canalMetropolis, registryWorld } from "../catalog/index.ts";
 import { liveSessionFiles } from "./live-design.ts";
 import { romanEmpireScene, metropolisScene } from "../../worlds/contract/index.ts";
 import { installStreetClearance } from "./street-clearance.ts";
@@ -176,7 +176,7 @@ test("authored bodies and clearance declarations are kept and unmapped car moves
 
 test("a Roman cart follows the composed regional road and the turnaround at the provincial gate", () => {
   const design = registryWorld("society/roman-empire"),
-    lead = design.people[0].id,
+    lead = design.people[0]?.id ?? "",
     id = "cart:" + lead;
   const native = world([lead], "cart");
   native.routes.commute.direction = "one_way";

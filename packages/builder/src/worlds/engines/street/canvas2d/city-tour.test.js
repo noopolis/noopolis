@@ -2,7 +2,7 @@ import { openIntervene } from "../../../../../scripts/world-toolbox-driver.ts";
 import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { registryWorld } from "../../../../presets/index.js";
+import { registryWorld } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;

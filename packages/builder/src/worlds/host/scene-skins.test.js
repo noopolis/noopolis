@@ -1,7 +1,7 @@
 import { skins } from "../contract/skins.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { blankProject, projectFromTemplate, reusableProjects, captureTemplate, placeTemplate, registryWorld } from "../../presets/index.js";
+import { blankProject, projectFromTemplate, reusableProjects, captureTemplate, placeTemplate, registryWorld } from "../../simulation/catalog/index.ts";
 import { sceneKind, sceneBranch, validTrip, teamFields, validateSociety } from "@noopolis/model";
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
 import { cityLayout } from "../shared/layout/city-layout.ts";

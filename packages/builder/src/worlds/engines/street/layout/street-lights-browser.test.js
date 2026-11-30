@@ -10,7 +10,7 @@ test("the actual lamp head and a bounded patch of pavement brighten in both nigh
       bundle: true, write: false, format: "iife", platform: "browser", stdin: {
         resolveDir: fileURLToPath(new URL(".", import.meta.url)),
         contents: [
-          'import {canalMetropolis} from "../../../../presets/canal-ward.js";',
+          'import {canalMetropolis} from "../../../../simulation/catalog/canal-ward.ts";',
           'import {metropolisScene} from "../canvas2d/street-models.js";',
           'import { streetLampPools } from "./street-lights.ts";',
           'import {cityLighting} from "../../../shared/canvas2d/city-lighting.js";',

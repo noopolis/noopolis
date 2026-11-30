@@ -15,7 +15,7 @@ import {editorPane} from "../../editor/editor-view.js";
 import {mountScene} from "../manifest.ts";
 import { initialView } from "../../app/page-state.js";
 import {drawIcons} from "../../ui/index.ts";
-import {canalMetropolis,canalWard} from "../../presets/canal-ward.js";
+import {canalMetropolis,canalWard} from "../../simulation/catalog/canal-ward.ts";
 import roman from "../../../../registry/societies/roman-empire/project.json";
 import {summitWorld} from "../../simulation/summit/summit-worlds.ts";
 
@@ -106,7 +106,7 @@ const fair = { cloud: 0.15, rain: 0, wet: 0, sun: 1, wind: 0.2, direction: 200 }
 
 test("a recorded city day lights the same streets and windows through dusk and a rainy night", options, async t => {
   const [{ canalMetropolis }, { projectFiles }, { engineModule }] = await Promise.all([
-    import("../../presets/index.js"), import("../../simulation/export/index.ts"), import("../../simulation/live/index.ts"),
+    import("../../simulation/catalog/index.ts"), import("../../simulation/export/index.ts"), import("../../simulation/live/index.ts"),
   ]);
   const { createSession, sessionInput } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
   const design = canalMetropolis(1);
@@ -323,7 +323,7 @@ test("a rainy city keeps its weather during orbit, resize, pause and return to t
 
 test("the camera follows a real commute from indoors onto a bus, and can follow the bus or car separately", options, async t => {
   const [{ openPlaceFinder }, { canalMetropolis }, { projectFiles }, { engineModule }] = await Promise.all([
-    import("../../../scripts/place-finder-driver.ts"), import("../../presets/index.js"), import("../../simulation/export/index.ts"), import("../../simulation/live/index.ts"),
+    import("../../../scripts/place-finder-driver.ts"), import("../../simulation/catalog/index.ts"), import("../../simulation/export/index.ts"), import("../../simulation/live/index.ts"),
   ]);
   const { createSession, sessionInput } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
   const design = canalMetropolis(3), session = createSession(sessionInput(projectFiles(design)));

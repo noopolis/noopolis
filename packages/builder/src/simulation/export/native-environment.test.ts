@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { parse, stringify } from "yaml";
 import type { ProjectFiles, Society } from "@noopolis/model";
 import { nativeWorldFiles } from "@noopolis/model/folder";
-import { canalMetropolis } from "../../presets/index.js";
+import { canalMetropolis } from "../catalog/index.ts";
 import { configureDaylight, configureWeather } from "../world/index.ts";
 import { projectFiles } from "./io.ts";
 

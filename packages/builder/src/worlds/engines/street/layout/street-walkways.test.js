@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { canalMetropolis, registryWorld } from "../../../../presets/index.js";
+import { canalMetropolis, registryWorld } from "../../../../simulation/catalog/index.ts";
 import { pedestrianGraph, platformWalk } from "./indoor-navigation.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { installStreetNavigation } from "./street-navigation.ts";

@@ -4,7 +4,7 @@ import { sharedItems } from "../library/index.js";
 import { count } from "../ui/index.ts";
 import { SocietyPreview } from "../workbench/shared/index.ts";
 import { folderDismissed } from "../simulation/export/index.ts";
-import { projectKinds, kindOfProject, projectTemplates, libraryKind } from "../presets/index.js";
+import { projectKinds, kindOfProject, projectTemplates, libraryKind } from "../simulation/catalog/index.ts";
 import { architectureKits } from "@noopolis/model";
 import { Action, Icon } from "../ui/components.ts";
 import { SkinPreview, WorldCover } from "./WorldCover.jsx";

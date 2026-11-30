@@ -10,7 +10,7 @@ import { bindWorkspace } from "./workspace-events.js";
 import { mountBuilder } from "./index.jsx";
 import { fileAction } from "./workspace-files.js";
 import { chooseWardPreset, showStarter } from "./home.js";
-import { availableProjectName, blankProject, projectFromTemplate, projectTemplates } from "../presets/index.js";
+import { availableProjectName, blankProject, projectFromTemplate, projectTemplates } from "../simulation/catalog/index.ts";
 import { draftKey, folderRead, folderDismissed, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 
 let { data, readError } = openWorkspaceData();

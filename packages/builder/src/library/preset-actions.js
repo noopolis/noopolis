@@ -1,4 +1,4 @@
-import { projectTemplates, captureTemplate, placeTemplate, presetParent } from "../presets/index.js";
+import { projectTemplates, captureTemplate, placeTemplate, presetParent } from "../simulation/catalog/index.ts";
 import { descendants, sceneKind, sceneBranch, sceneHash } from "@noopolis/model";
 import { sceneUrl } from "../workbench/shared/index.ts";
 import { cityLayout } from "../worlds/contract/index.ts";

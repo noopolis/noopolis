@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { buildingLayout } from "../layout/building-layout.ts";
 import { metropolisScene, neighborhoodScene } from "../../engines/street/canvas2d/street-models.js";
 import { buildingFloor, buildingMesh } from "./building-mesh.js";
-import { canalWard, registryWorld } from "../../../presets/index.js";
+import { canalWard, registryWorld } from "../../../simulation/catalog/index.ts";
 import { cutawayBuilder, floorInWorld } from "./city-cutaway.js";
 import { anchorsOnly, materialRgb } from "./city-mesh.js";
 import { cityCamera, placeAt } from "./city-painter.js";

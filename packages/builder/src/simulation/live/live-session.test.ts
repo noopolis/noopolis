@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { parse, stringify } from "yaml";
-import { registryWorld, canalWard, blankProject } from "../../presets/index.js";
+import { registryWorld, canalWard, blankProject } from "../catalog/index.ts";
 import { projectFiles, liveChecks } from "../export/index.ts";
 import { sessionInput } from "./live-input.ts";
 import { configureWeather } from "../world/index.ts";
