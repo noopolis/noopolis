@@ -4,7 +4,16 @@ import { catalog, libraryKind, portableItems, projectKinds, projectTemplates, ty
 import { transportAction, worldPackages } from "../../simulation/world/index.ts";
 import { count, iconPaths, type IconName } from "../../ui/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
+import type { ModelArt } from "../../worlds/manifest.ts";
 import type { ViewState } from "../shared/index.ts";
+
+// The picture an entry shows: a world model, a sky illustration, a drawn world, a skin preview or an icon.
+export type EntryArt =
+  | { kind: "model"; model: ModelArt }
+  | { kind: "sky"; sky: "weather" | "daylight" }
+  | { kind: "world"; society: Society; skin: string }
+  | { kind: "skin" }
+  | { kind: "icon" };
 
 export interface PaletteEntry {
   action: string;
@@ -14,7 +23,7 @@ export interface PaletteEntry {
   symbol: IconName;
   // What dragging the entry onto the canvas carries: a new node, a preset, an asset or a skin.
   drag: string;
-  society: Society | undefined;
+  art: EntryArt;
   match: string;
 }
 export type PaletteSection = [name: string, entries: PaletteEntry[]];
@@ -22,9 +31,15 @@ export type PaletteSection = [name: string, entries: PaletteEntry[]];
 const iconOr = (name: string | undefined, fallback: IconName): IconName =>
   name && Object.hasOwn(iconPaths, name) ? (name as IconName) : fallback;
 
-function entry(action: string, id: string, name: string, detail: string, symbol: IconName, drag: string, search = "", society?: Society): PaletteEntry {
-  return { action, id, name, detail, symbol, drag, society, match: [name, detail, search].join(" ").toLowerCase() };
+function entry(action: string, id: string, name: string, detail: string, symbol: IconName, drag: string, search = "",
+  art: EntryArt = { kind: "icon" }): PaletteEntry {
+  return { action, id, name, detail, symbol, drag, art, match: [name, detail, search].join(" ").toLowerCase() };
 }
+const model = (art: ModelArt): EntryArt => ({ kind: "model", model: art });
+const landmark = (name: string, color?: string): EntryArt => model({ kind: "landmark", model: name, color });
+// The landmark the hierarchy view draws for each kind of preset.
+const landmarks: Partial<Record<string, string>> = { society: "society", organization: "office", team: "team", family: "house" };
+const vehicles: Partial<Record<string, string>> = { "bus-service": "bus", "rail-service": "train" };
 
 // The palette rail groups sections by what they add; a tab with nothing to add is hidden.
 export const paletteTabs: { id: string; name: string; icon: IconName; sections: string[] }[] = [
@@ -41,11 +56,13 @@ const kindOf = (type: string): { name: string; icon: string } | undefined =>
   type === "society" || type === "organization" || type === "team" ? projectKinds[type] : undefined;
 
 export function paletteSections(data: LibraryWorkspace, s: Society, target: string): PaletteSection[] {
+  const skin = skins.resolve(s);
   const sections: Record<string, PaletteEntry[]> = {
     Nodes: [
-      entry("new-person", target, "Agent", "Profile, prompts and runtime", "agent", "new", "person actor"),
-      entry("new-team", target, "Group", "Team, organization, household or circle", "layers", "new"),
-      entry("new-relation", "", "Relationship", "A directed tie between two members", "relation", "", "connection"),
+      entry("new-person", target, "Agent", "Profile, prompts and runtime", "agent", "new", "person actor", model({ kind: "robot", id: "palette-agent" })),
+      entry("new-team", target, "Group", "Team, organization, household or circle", "layers", "new", "", landmark("team", "green")),
+      entry("new-relation", "", "Relationship", "A directed tie between two members", "relation", "", "connection",
+        model({ kind: "pair", ids: ["palette-agent", "palette-peer"] })),
     ],
     Societies: [],
     Organizations: [],
@@ -59,11 +76,15 @@ export function paletteSections(data: LibraryWorkspace, s: Society, target: stri
       const state = transportAction(s, item.id);
       if (state && "note" in state) return [];
       const remove = state?.action === "remove-world-package";
+      const vehicle = vehicles[item.id];
+      const art: EntryArt = item.id === "weather" || item.id === "daylight" ? { kind: "sky", sky: item.id }
+        : vehicle ? model({ kind: "vehicle", mode: vehicle, architecture: skin.artSet }) : { kind: "icon" };
       return [entry(state?.action || "world-package", item.id, remove ? "Remove " + item.name : item.name,
-        item.description, iconOr("icon" in item ? item.icon : undefined, "globe"), "")];
+        item.description, iconOr("icon" in item ? item.icon : undefined, "globe"), "", "", art)];
     }),
     Profiles: [],
-    "Visual skins": skins.all.map((skin) => entry("apply-skin", skin.id, skin.name, skin.description, iconOr(skin.icon, "layers"), "skin-item")),
+    "Visual skins": skins.all.map((each) => entry("apply-skin", each.id, each.name, each.description, iconOr(each.icon, "layers"), "skin-item", "",
+      { kind: "skin" })),
   };
   const add = (section: string | undefined, item: PaletteEntry): void => {
     if (section) sections[section]?.push(item);
@@ -79,8 +100,12 @@ export function paletteSections(data: LibraryWorkspace, s: Society, target: stri
           ? "Families"
           : kindTitles[type];
     const detail = (family ? "Household" : kind?.name) + " · " + count(p.people.length, "agent");
+    const root = p.teams.find((t) => t.id === p.root);
+    const world = p.societyPreset;
+    const art: EntryArt = world ? { kind: "world", society: world, skin: skins.resolve(world).id }
+      : landmark(landmarks[family ? "family" : type] ?? "team", root?.color);
     add(section, entry("use-template", p.id, p.name, detail, family ? "home" : iconOr(kind?.icon, "layers"), "preset",
-      p.teams.find((t) => t.id === p.root)?.description || "", p.societyPreset));
+      root?.description || "", art));
   }
   const itemSymbols: Partial<Record<string, IconName>> = { organization: "org", society: "globe", family: "home", agent: "agent", team: "people" };
   for (const item of portableItems(data)) {
@@ -89,7 +114,9 @@ export function paletteSections(data: LibraryWorkspace, s: Society, target: stri
       : { ...kindTitles, family: "Families", agent: "Agents" }[item.kind ?? ""];
     const symbol = itemSymbols[item.kind ?? ""] || "layers";
     const detail = item.sourceName || (data.savedAgents.some((a) => a.id === item.id) ? "My library" : "Noopolis library");
-    add(section, entry(isAsset ? "assign-asset" : "use-template", item.id, item.name, detail, symbol, isAsset ? "asset" : "preset", item.description));
+    const art: EntryArt = isAsset ? { kind: "icon" } : item.kind === "agent" ? model({ kind: "robot", id: item.id })
+      : landmark(landmarks[item.kind ?? ""] ?? "team");
+    add(section, entry(isAsset ? "assign-asset" : "use-template", item.id, item.name, detail, symbol, isAsset ? "asset" : "preset", item.description, art));
   }
   const assetSymbols: Record<string, IconName> = { server: "code", toolset: "layers", bundle: "library", memory: "memory", personality: "person" };
   for (const a of catalog(data)) {
