@@ -277,7 +277,7 @@ def main():
     lines += ["];", "// Glyph advance followed by (component, X, Y) triples.", "export const glyphs = {"]
     lines.extend(grouped([dumps(ch)+":"+dumps(record) for ch,record in glyphs.items()], 4))
     lines += ["};", "export const kernAlphabet = "+dumps(alphabet)+";", "export const kernPairs = "+dumps(encoded(kerning))+";"]
-    (ROOT/"src/graphics/city-sign-font.js").write_text("\n".join(lines)+"\n")
+    (ROOT/"src/worlds/shared/canvas2d/city-sign-font.js").write_text("\n".join(lines)+"\n")
     print(f"{len(glyphs)} glyphs, {len(forms)} distinct components, {len(kerning)//3} kerned pairs")
 
 
