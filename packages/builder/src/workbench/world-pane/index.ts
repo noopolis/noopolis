@@ -1,4 +1,6 @@
-// The world pane that hosts a world engine, and its markup for harnesses that mount an engine directly.
+// The world pane that hosts a world engine (and its markup for harnesses that mount an engine directly),
+// and the World builder that sizes the population, transport and daily life of that world.
 export { WorldPane, type WorldMount, type WorldPaneProps } from "./WorldPane.tsx";
 export { renderWorldPane, WorldMarkup, type WorldMarkupProps } from "./WorldMarkup.tsx";
 export type { WorldGraph } from "./world-graph.ts";
+export { WorldBuilderLauncher, type PersistDraft } from "./WorldBuilder.tsx";

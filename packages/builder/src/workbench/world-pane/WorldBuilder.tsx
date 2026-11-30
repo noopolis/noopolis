@@ -1,30 +1,42 @@
+// The World builder dialog: population, transport, places and routines, previewed before they apply.
 import * as React from "react";
-import { routineCandidates, readWorldActivities, planWorldDraft, sizeWorldDraft, populationInfo, readWorldTransport } from "../simulation/world/index.ts";
-import { checkWorldInput, sessionInput } from "../simulation/live/index.ts";
-import { validateSociety } from "@noopolis/model";
-import { projectFiles } from "../simulation/export/index.ts";
-import { Icon } from "../ui/components.ts";
-import { WorldDailyLife } from "./WorldDailyLife.jsx";
-import { WorldPlacement } from "./WorldPlacement.jsx";
-import { WorldTransportFields } from "./WorldTransportFields.jsx";
+import { validateSociety, type Society } from "@noopolis/model";
+import { projectFiles } from "../../simulation/export/index.ts";
+import { checkWorldInput, sessionInput } from "../../simulation/live/index.ts";
+import {
+  planWorldDraft, populationInfo, readWorldActivities, readWorldTransport, routineCandidates, sizeWorldDraft,
+  type ActivityChoices, type Facility, type FacilityChoices, type WorldActivity, type WorldTotals,
+} from "../../simulation/world/index.ts";
+import { Icon } from "../../ui/components.ts";
+import type { ServicePatch } from "../shared/index.ts";
+import { WorldDailyLife } from "./WorldDailyLife.tsx";
+import { WorldPlacement } from "./WorldPlacement.tsx";
+import { WorldTransportFields } from "./WorldTransportFields.tsx";
 
-function attempt(operation) {
+// Saves the checked draft as the project.
+export type PersistDraft = (markDirty: boolean, draft: Society) => void;
+
+type Attempt<T> = { value: T; error?: undefined } | { value?: undefined; error: string };
+function attempt<T>(operation: () => T): Attempt<T> {
   try { return { value: operation() }; }
-  catch (error) { return { error: error.message }; }
+  catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
 }
 
-function CountField({ label, value, change, min, max }) {
+interface CountFieldProps { label: string; value: unknown; change(value: string): void; min: number; max: number }
+function CountField({ label, value, change, min, max }: CountFieldProps): React.JSX.Element {
   return <label className="field"><span>{label}</span>
-    <input type="number" step="1" min={min} max={max} required value={value}
+    <input type="number" step="1" min={min} max={max} required value={String(value)}
       onChange={event => change(event.target.value)} /></label>;
 }
 
-function WorldBuilder({ project, persist, close }) {
-  const dialog = React.useRef(null), operation = React.useRef(null), current = React.useRef(project);
+interface WorldBuilderProps { project: Society; persist: PersistDraft; close(): void }
+
+function WorldBuilder({ project, persist, close }: WorldBuilderProps): React.JSX.Element {
+  const dialog = React.useRef<HTMLDialogElement>(null), operation = React.useRef<AbortController | null>(null), current = React.useRef(project);
   current.current = project;
-  const [counts, setCounts] = React.useState({});
-  const [transport, setTransport] = React.useState({});
-  const [facilities, setFacilities] = React.useState({}), [activities, setActivities] = React.useState({});
+  const [counts, setCounts] = React.useState<WorldTotals>({});
+  const [transport, setTransport] = React.useState<ServicePatch>({});
+  const [facilities, setFacilities] = React.useState<FacilityChoices>({}), [activities, setActivities] = React.useState<ActivityChoices>({});
   const [fillExisting, setFillExisting] = React.useState(false);
   const [issue, setIssue] = React.useState(""), [checking, setChecking] = React.useState(false);
   const deferred = React.useDeferredValue(counts);
@@ -41,26 +53,26 @@ function WorldBuilder({ project, persist, close }) {
   const eligible = React.useMemo(() => routineCandidates(project).length, [project]);
   const issueText = populated.error || capacity?.error || proposal?.error || issue;
   const journeys = preview.people.reduce((sum, person) => sum + (person.trips?.length || 0), 0);
-  const removed = [["houses", "house"], ["agents", "agent"]].map(([key, noun]) => [initial[key] - totals[key], noun])
+  const removed = ([["houses", "house"], ["agents", "agent"]] as const).map(([key, noun]): [number, string] => [initial[key] - totals[key], noun])
     .filter(([n]) => n > 0).map(([n, noun]) => n + " generated " + noun + (n === 1 ? "" : "s")).join(" and ");
   React.useLayoutEffect(() => {
     const el = dialog.current;
-    el.showModal();
-    return () => { operation.current?.abort(); if (el.open) el.close(); };
+    el?.showModal();
+    return () => { operation.current?.abort(); if (el?.open) el.close(); };
   }, []);
-  function editCount(field, value) {
+  function editCount(field: keyof WorldTotals, value: string): void {
     setIssue("");
     setCounts(old => ({ ...old, [field]: value }));
   }
-  function place(id, activity, enabled) {
+  function place(id: Facility, activity: WorldActivity, enabled: boolean): void {
     setIssue("");
     setFacilities(old => ({ ...old, [id]: enabled }));
     if (!enabled) setActivities(old => { const next = { ...old }; delete next[activity]; return next; });
   }
-  async function save(event) {
+  async function save(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (!proposed || deferred !== counts || operation.current) return;
-    if (proposed === project) { dialog.current.close(); return; }
+    if (proposed === project) { dialog.current?.close(); return; }
     const request = new AbortController();
     operation.current = request;
     setChecking(true);
@@ -74,7 +86,7 @@ function WorldBuilder({ project, persist, close }) {
       persist(true, proposed);
       dialog.current?.close();
     } catch (error) {
-      if (!request.signal.aborted) setIssue(error.message);
+      if (!request.signal.aborted) setIssue(error instanceof Error ? error.message : String(error));
     } finally {
       operation.current = null;
       if (!request.signal.aborted) setChecking(false);
@@ -83,7 +95,7 @@ function WorldBuilder({ project, persist, close }) {
   return <dialog ref={dialog} className="world-builder" aria-labelledby="world-builder-title" onClose={close}>
     <form onSubmit={save}>
       <header className="form-head"><div><h2 id="world-builder-title">World builder</h2><p>{project.name}</p></div>
-        <button type="button" className="icon-btn" aria-label="Close world builder" onClick={() => dialog.current.close()}><Icon name="x" /></button></header>
+        <button type="button" className="icon-btn" aria-label="Close world builder" onClick={() => dialog.current?.close()}><Icon name="x" /></button></header>
       <div className="world-builder-body">
         <div className="builder-controls">
           <fieldset className="builder-section"><legend>Population</legend>
@@ -116,16 +128,16 @@ function WorldBuilder({ project, persist, close }) {
       </div>
       {removed && <p className="builder-notice">Applying removes {removed} from this project.</p>}
       {issueText && <p className="builder-notice form-error" role="alert">{issueText}</p>}
-      <footer className="form-foot"><button className="button quiet" type="button" onClick={() => dialog.current.close()}>Cancel</button>
+      <footer className="form-foot"><button className="button quiet" type="button" onClick={() => dialog.current?.close()}>Cancel</button>
         <button className="button ink" type="submit" disabled={checking || !proposed || !!capacity?.error || deferred !== counts}>
           {checking ? "Checking simulation…" : "Apply to world"}</button></footer>
     </form>
   </dialog>;
 }
 
-export function WorldBuilderLauncher({ project, persist }) {
+export function WorldBuilderLauncher({ project, persist }: { project: Society; persist: PersistDraft }): React.JSX.Element {
   const [open, setOpen] = React.useState(() => new URL(location.href).searchParams.get("builder") === "world");
-  function toggle(show) {
+  function toggle(show: boolean): void {
     const url = new URL(location.href);
     if (show) url.searchParams.set("builder", "world");
     else url.searchParams.delete("builder");

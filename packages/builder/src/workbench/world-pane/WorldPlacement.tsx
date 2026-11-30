@@ -1,20 +1,29 @@
+// The World builder's placement preview: a street map with places, agents and stops, or the world cover.
 import * as React from "react";
-import { sceneKind } from "@noopolis/model";
-import { createFinderMap } from "../worlds/manifest.ts";
-import { createPlaceIndex } from "../worlds/contract/index.ts";
-import { streetSceneModel } from "../worlds/contract/index.ts";
-import { WorldCover } from "../workbench/shared/index.ts";
+import { sceneKind, type Society } from "@noopolis/model";
+import { createPlaceIndex, streetSceneModel } from "../../worlds/contract/index.ts";
+import { createFinderMap, type FinderMap } from "../../worlds/manifest.ts";
+import { WorldCover } from "../shared/index.ts";
 
-const layers = [["all", "Places"], ["agent", "Agents"], ["transit", "Stops"]];
+type Layer = "all" | "agent" | "transit";
+const layers: [Layer, string][] = [["all", "Places"], ["agent", "Agents"], ["transit", "Stops"]];
+type SceneModel = NonNullable<ReturnType<typeof streetSceneModel>>;
+type StreetScene = ReturnType<SceneModel>;
+type PlaceCity = Parameters<typeof createPlaceIndex>[0];
+// A street scene carries the districts, buildings and memberships the place index reads.
+const isPlaceCity = (city: StreetScene): city is StreetScene & PlaceCity =>
+  city["districts"] instanceof Map && city["buildings"] instanceof Map && city["memberships"] instanceof Map;
 
-function StreetPlacement({ project, model }) {
-  const host = React.useRef(null), atlas = React.useRef(null);
-  const [layer, setLayer] = React.useState("all"), [selected, setSelected] = React.useState(null);
+function StreetPlacement({ project, model }: { project: Society; model: SceneModel }): React.JSX.Element {
+  const host = React.useRef<HTMLDivElement>(null), atlas = React.useRef<FinderMap | null>(null);
+  const [layer, setLayer] = React.useState<Layer>("all"), [selected, setSelected] = React.useState<string | null>(null);
   const { city, entries } = React.useMemo(() => {
     const city = model(project);
+    if (!isPlaceCity(city)) throw Error("This street scene has no place index.");
     return { city, entries: createPlaceIndex(city, project).entries };
   }, [model, project]);
   React.useEffect(() => {
+    if (!host.current) return;
     const map = createFinderMap(host.current, city, entries, { onPick: setSelected });
     atlas.current = map;
     return () => { atlas.current = null; map.dispose(); };
@@ -36,7 +45,7 @@ function StreetPlacement({ project, model }) {
   </>;
 }
 
-export function WorldPlacement({ project }) {
+export function WorldPlacement({ project }: { project: Society }): React.JSX.Element {
   const kind = sceneKind(project), model = streetSceneModel(kind);
   if (!project.people.length && !project.teams.length) return <p className="placement-empty">Add houses or agents to see their placement.</p>;
   if (model) return <StreetPlacement project={project} model={model} />;

@@ -3,7 +3,7 @@ import { parseDocument } from "yaml";
 import { configureDaylight, configureWeather, applyWorldTransport, readWorldTransport } from "../simulation/world/index.ts";
 import { daylightState, forecastState, simulationSource, tickMinutes, defaultForecast, TRAVEL_MODES } from "@noopolis/model";
 import { canAddCanalRoutines, adoptSavedCanalRoutines, streetTrafficSetting } from "../simulation/catalog/index.ts";
-import { PublicTransportFields } from "./PublicTransportFields.jsx";
+import { PublicTransportFields } from "../workbench/shared/index.ts";
 
 export function LiveSettings({ project, input, onSave, close }) {
   const [mode, setMode] = React.useState(project.liveSession?.mode || "scripted");

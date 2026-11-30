@@ -8,12 +8,7 @@ packages/builder/src/app/LivePlayback.jsx
 packages/builder/src/app/LiveSettings.jsx
 packages/builder/src/app/LiveVehicles.jsx
 packages/builder/src/app/Navigation.jsx
-packages/builder/src/app/PublicTransportFields.jsx
 packages/builder/src/app/Welcome.jsx
-packages/builder/src/app/WorldBuilder.jsx
-packages/builder/src/app/WorldDailyLife.jsx
-packages/builder/src/app/WorldPlacement.jsx
-packages/builder/src/app/WorldTransportFields.jsx
 packages/builder/src/app/entry.js
 packages/builder/src/app/home.js
 packages/builder/src/app/home.test.js
