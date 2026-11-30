@@ -59,7 +59,7 @@ function fitDialog(dialog, pane) {
   dialog.style.top = Math.round(area.top + (area.height - h) / 2) + "px";
 }
 
-export function createStreetPlaceFinder({ pane, button, city, project, onOpen, onChoose, onFollow, getAgentPosition, getVehicles }) {
+export function createStreetPlaceFinder({ pane, button, city, project, dressing, onOpen, onChoose, onFollow, getAgentPosition, getVehicles }) {
   const prefix = "street-finder-" + ++serial, dialog = document.createElement("dialog");
   const abort = new AbortController(), { signal } = abort;
   dialog.id = prefix;
@@ -95,7 +95,7 @@ export function createStreetPlaceFinder({ pane, button, city, project, onOpen, o
     const fleet = getVehicles?.();
     if (entries && (fleet?.size || 0) === vehicleIds.size &&
         (!fleet || Array.from(fleet.keys()).every(id => vehicleIds.has(id)))) return false;
-    const index = createPlaceIndex(city, project, fleet);
+    const index = createPlaceIndex(city, project, fleet, dressing);
     // The map keeps this array while it is open. A new observation can add or remove a vehicle.
     if (entries) entries.splice(0, entries.length, ...index.entries);
     else entries = index.entries;

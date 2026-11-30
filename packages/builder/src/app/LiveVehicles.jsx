@@ -1,10 +1,11 @@
 import * as React from "react";
-import { vehicleDescription, vehicleDisplay, vehicleNames } from "../worlds/contract/index.ts";
+import { dressingOf, vehicleDescription, vehicleDisplay, vehicleNames } from "../worlds/contract/index.ts";
+import { skins } from "../core/index.js";
 
 export function LiveVehicles({ project, input, target, frame, close }) {
   const display = React.useMemo(() => vehicleDisplay(target.closest(".map-panel")), [target]);
   const snapshot = React.useSyncExternalStore(display.subscribe, display.read);
-  const names = React.useMemo(() => vehicleNames(project, input), [project, input]);
+  const names = React.useMemo(() => vehicleNames(project, input, dressingOf(skins.resolve(project))), [project, input]);
   const [open, setOpen] = React.useState(false), [search, setSearch] = React.useState("");
   const cars = snapshot?.rows || frame.vehicles?.filter(car => car.driver) || [];
   if (!cars.length) return null;

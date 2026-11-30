@@ -43,10 +43,10 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions, dressing
   const painter = cityPainter(canvas, mesh), flight = cameraFlight(signal);
   const inspectDriver = id => inspect(id, true, true, true);
   const live = streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, draw, inspectDriver);
-  const follow = streetFollow(pane, finderButton, project, ui, live, { signal, cancel: flight.cancel,
+  const follow = streetFollow(pane, finderButton, project, ui, live, { signal, dressing, cancel: flight.cancel,
     begin: () => { tour?.stop(); flight.cancel(); tip.hide(); setScope(project.id); },
     start: mark => frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
-  const finder = createStreetPlaceFinder({pane, button:finderButton, city, project, getAgentPosition:live.agentPose, getVehicles:live.vehicles,
+  const finder = createStreetPlaceFinder({pane, button:finderButton, city, project, dressing, getAgentPosition:live.agentPose, getVehicles:live.vehicles,
     onOpen:() => { tour?.stop(); flight.cancel(); tip.hide(); },
     onFollow(entry) { if (entry.type === "agent") inspect(entry.id, false, false, true); follow.follow(entry); },
     onChoose(entry) {
@@ -65,7 +65,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions, dressing
     if (stop) return stop.name;
     const b = buildings.get(id);
     return b ? b.name + " · " + (b.unitSites.length > 1 ? count(b.unitSites.length, "household") : count(b.members.length, "agent")) : "";
-  });
+  }, dressing);
   live.onPaint(tip.refresh);
   signal.addEventListener("abort", () => tourEvents?.abort(), { once: true });
   let scopeBounds = city.bounds, scopeHeight = city.height, destinations = [], landmark;

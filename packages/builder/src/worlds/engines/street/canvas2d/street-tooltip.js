@@ -1,7 +1,7 @@
 import { vehicleDescription, vehicleNames } from "../layout/vehicle-inspection.ts";
 
-export function streetTooltip(space, signal, project, vehicleAt, buildingAt) {
-  const tip = document.createElement("output"), names = vehicleNames(project);
+export function streetTooltip(space, signal, project, vehicleAt, buildingAt, dressing) {
+  const tip = document.createElement("output"), names = vehicleNames(project, null, dressing);
   tip.className = "city-tip";
   tip.hidden = true;
   space.append(tip);

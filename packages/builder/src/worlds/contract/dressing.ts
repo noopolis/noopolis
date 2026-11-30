@@ -17,8 +17,8 @@ export function word(dressing: WorldDressing, concept: string, plain = concept):
   return dressing.vocabulary[concept] ?? plain;
 }
 
-// The session's travel modes that are spelled differently from their transport kind.
-const modeKinds: Readonly<Record<string, TransportKindId>> = { drive: "car", rail: "train" };
+// The session spells a private car "drive". Other modes ("rail" trains) keep their own names.
+const modeKinds: Readonly<Record<string, TransportKindId>> = { drive: "car" };
 const isKind = (id: string): id is TransportKindId => (transportKindIds as readonly string[]).includes(id);
 
 export function transportKindOf(mode: string): TransportKindId | undefined {
