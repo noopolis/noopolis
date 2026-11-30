@@ -1,18 +1,38 @@
-// @ts-nocheck
-const roadModes = new Set(["drive", "bus", "cycle", "cart", "mount"]);
-const span = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const sameRide = (a, b) => a.mode === b.mode && a.rideId === b.rideId;
+export type Point3 = [number, number, number];
+type Axis = 0 | 1 | 2;
+const each = (f: (axis: Axis) => number): Point3 => [f(0), f(1), f(2)];
 
-function direction({ from, to }) {
+// A cubic Bezier in power form, with cumulative arc lengths sampled at 16 steps.
+export interface TurnCurve { start: Point3; a: Point3; b: Point3; c: Point3; distances: Float64Array }
+
+// One straight or curved piece of a route. The street graphs fill in surface and length; the
+// routers add the travel mode and the shared ride id.
+export interface RoadLeg {
+  from: Point3;
+  to: Point3;
+  length: number;
+  mode?: string | undefined;
+  surface?: string | undefined;
+  rideId?: string | undefined;
+  section?: string | undefined;
+  curve?: TurnCurve | undefined;
+}
+export interface TurnPose { at: Point3; heading: number }
+
+const roadModes = new Set<string | undefined>(["drive", "bus", "cycle", "cart", "mount"]);
+const span = (a: Point3, b: Point3): number => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+const mix = (a: Point3, b: Point3, t: number): Point3 => each(i => a[i] + (b[i] - a[i]) * t);
+const sameRide = (a: RoadLeg, b: RoadLeg): boolean => a.mode === b.mode && a.rideId === b.rideId;
+
+function direction({ from, to }: RoadLeg): Point3 | null {
   const dx = to[0] - from[0], dz = to[2] - from[2], length = Math.hypot(dx, dz);
   return length > .00001 ? [dx / length, (to[1] - from[1]) / length, dz / length] : null;
 }
 
 // Pins for doors and bus stops split an otherwise straight lane. A corner can
 // use the whole approach, while a change in bridge elevation stays a real vertex.
-function collectLanes(legs) {
-  const run = [];
+function collectLanes(legs: RoadLeg[]): RoadLeg[] {
+  const run: RoadLeg[] = [];
   for (const leg of legs) {
     const previous = run.at(-1);
     if (leg.surface === "lane" && previous?.surface === "lane" && sameRide(previous, leg)) {
@@ -27,23 +47,22 @@ function collectLanes(legs) {
   return run;
 }
 
-function curveAt(curve, t) {
-  return [0, 1, 2].map(axis =>
-    ((curve.a[axis] * t + curve.b[axis]) * t + curve.c[axis]) * t + curve.start[axis]);
+function curveAt(curve: TurnCurve, t: number): Point3 {
+  return each(axis => ((curve.a[axis] * t + curve.b[axis]) * t + curve.c[axis]) * t + curve.start[axis]);
 }
 
-function makeTurn(start, end, enter, leave, dot, source, surface) {
+function makeTurn(start: Point3, end: Point3, enter: Point3, leave: Point3, dot: number, source: RoadLeg, surface: string | undefined): RoadLeg | null {
   // These tangent handles reproduce a circular quarter turn to within 0.03%.
   const chord = Math.hypot(end[0] - start[0], end[2] - start[2]);
   if (chord < .00001) return null;
   const handle = chord * 2 / (3 * (1 + Math.sqrt(Math.max(0, (1 + dot) / 2))));
-  const first = start.map((v, i) => v + enter[i] * handle);
-  const last = end.map((v, i) => v - leave[i] * handle);
-  const curve = {
+  const first = each(i => start[i] + enter[i] * handle);
+  const last = each(i => end[i] - leave[i] * handle);
+  const curve: TurnCurve = {
     start,
-    a: start.map((v, i) => -v + 3 * first[i] - 3 * last[i] + end[i]),
-    b: start.map((v, i) => 3 * (v - 2 * first[i] + last[i])),
-    c: start.map((v, i) => 3 * (first[i] - v)),
+    a: each(i => -start[i] + 3 * first[i] - 3 * last[i] + end[i]),
+    b: each(i => 3 * (start[i] - 2 * first[i] + last[i])),
+    c: each(i => 3 * (first[i] - start[i])),
     distances: new Float64Array(17),
   };
   let previous = start, length = 0;
@@ -56,21 +75,21 @@ function makeTurn(start, end, enter, leave, dot, source, surface) {
   return { from: start, to: end, mode: source.mode, surface, ...(source.rideId && { rideId: source.rideId }), length, curve };
 }
 
-export function sampleTurn(leg, distance) {
-  const { curve, length } = leg, ends = curve.distances;
+export function sampleTurn(leg: RoadLeg, distance: number): TurnPose {
+  const { length } = leg, curve = leg.curve!, ends = curve.distances;
   let lo = 1, hi = ends.length - 1;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
-    if (ends[mid] < distance) lo = mid + 1;
+    if (ends[mid]! < distance) lo = mid + 1;
     else hi = mid;
   }
-  const t = (lo - 1 + (distance - ends[lo - 1]) / (ends[lo] - ends[lo - 1])) / (ends.length - 1);
-  const tangent = axis => (3 * curve.a[axis] * t + 2 * curve.b[axis]) * t + curve.c[axis];
-  const at = distance <= 0 ? [...leg.from] : distance >= length ? [...leg.to] : curveAt(curve, t);
+  const t = (lo - 1 + (distance - ends[lo - 1]!) / (ends[lo]! - ends[lo - 1]!)) / (ends.length - 1);
+  const tangent = (axis: Axis) => (3 * curve.a[axis] * t + 2 * curve.b[axis]) * t + curve.c[axis];
+  const at: Point3 = distance <= 0 ? [...leg.from] : distance >= length ? [...leg.to] : curveAt(curve, t);
   return { at, heading: Math.atan2(tangent(2), tangent(0)) };
 }
 
-function bend(incoming, outgoing, junction) {
+function bend(incoming: RoadLeg, outgoing: RoadLeg, junction: boolean): RoadLeg[] | null {
   if (incoming.curve || outgoing.curve) return null;
   const enter = direction(incoming), leave = direction(outgoing);
   if (!enter || !leave) return null;
@@ -97,7 +116,7 @@ function bend(incoming, outgoing, junction) {
     // An unseparated regional road can meet a named gate at its turnaround.
     // Visit that point with two tangent arcs, then merge onto the same road.
     const middle = incoming.to;
-    const normal = [-enter[2], 0, enter[0]];
+    const normal: Point3 = [-enter[2], 0, enter[0]];
     const a = mix(middle, incoming.from, Math.min(.42, .9 / incoming.length));
     const b = mix(outgoing.from, outgoing.to, Math.min(.42, .9 / outgoing.length));
     const first = makeTurn(a, middle, enter, normal, 0, incoming, incoming.surface);
@@ -115,28 +134,28 @@ function bend(incoming, outgoing, junction) {
 
 // Build geometry once for the chosen trip. The public road graph still owns
 // connectivity, and walking, boarding, tracks and waterways keep their exact paths.
-export function roundRoadTurns(raw) {
+export function roundRoadTurns(raw: RoadLeg[]): RoadLeg[] {
   if (!raw.some(leg => roadModes.has(leg.mode))) return raw;
-  const legs = collectLanes(raw), result = [];
-  let start = legs[0].from;
+  const legs = collectLanes(raw), result: RoadLeg[] = [];
+  let start = legs[0]!.from;
   for (let i = 0; i < legs.length; i++) {
-    const incoming = legs[i];
+    const incoming = legs[i]!;
     let next = i + 1;
     if (incoming.surface === "lane" && roadModes.has(incoming.mode)) {
-      while (legs[next]?.surface === "junction" && !legs[next].curve && sameRide(incoming, legs[next])) next++;
-      if (!legs[next] || legs[next].surface !== "lane") next = i + 1;
+      for (let leg = legs[next]; leg?.surface === "junction" && !leg.curve && sameRide(incoming, leg); leg = legs[next]) next++;
+      if (legs[next]?.surface !== "lane") next = i + 1;
     }
     const outgoing = legs[next], junction = next > i + 1;
     const turns = outgoing && roadModes.has(incoming.mode) && sameRide(incoming, outgoing)
       ? bend(incoming, outgoing, junction) : null;
-    const end = turns?.[0].from || incoming.to;
+    const end = turns?.[0]!.from || incoming.to;
     if (start === incoming.from && end === incoming.to) result.push(incoming);
     else if (span(start, end) > .000001) result.push({ ...incoming, from: start, to: end, length: span(start, end) });
     if (turns) {
       result.push(...turns);
-      start = turns.at(-1).to;
+      start = turns.at(-1)!.to;
       i = next - 1;
-    } else start = legs[i + 1]?.from;
+    } else start = legs[i + 1]?.from ?? start;
   }
   return result;
 }

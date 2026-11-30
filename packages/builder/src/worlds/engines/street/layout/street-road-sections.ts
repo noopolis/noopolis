@@ -1,44 +1,58 @@
-// @ts-nocheck
-const length = (a, b) => Math.hypot(...b.map((v, i) => v - a[i]));
+import type { PathEdge, PathGraph, PathNode, Point3, RoadSection, Transform } from "./street-path-types.ts";
+
+const length = (a: Point3, b: Point3) => Math.hypot(...b.map((v, i) => v - a[i]!));
+
+interface GridSection {
+  points: Point3[];
+  edges: PathEdge[];
+  axis: 0 | 2;
+  offset: number;
+  vertical: boolean;
+  halfWidth: number;
+}
 
 // A street section runs between two junctions. Door, stop, parking and bridge
 // elevation pins do not divide a block into new roads.
-export function gridRoadSections(center, widthAt, bridgeAt) {
-  const atJunction = node => {
+export function gridRoadSections(
+  center: PathGraph,
+  widthAt: (points: Point3[], vertical: boolean) => number,
+  bridgeAt: (points: Point3[], vertical: boolean) => string | false,
+): RoadSection[] {
+  const atJunction = (node: PathNode) => {
     if (node.out.size !== 2) return true;
-    const [a, b] = [...node.out.keys()].map(n => n.at);
+    const [a, b] = [...node.out.keys()].map(n => n.at) as [Point3, Point3];
     return Math.abs((a[0] - node.at[0]) * (b[2] - node.at[2]) -
       (a[2] - node.at[2]) * (b[0] - node.at[0])) > .0001;
   };
-  const seen = new Set(), sections = [];
+  const seen = new Set<PathEdge | undefined>(), sections: GridSection[] = [];
   for (const node of center.nodes.values()) {
     if (!atJunction(node)) continue;
     for (const [next, first] of node.out) {
       if (seen.has(first)) continue;
-      const points = [node.at], edges = [];
+      const points: Point3[] = [node.at], edges: PathEdge[] = [];
       let previous = node, current = next;
       while (true) {
         const forward = previous.out.get(current), backward = current.out.get(previous);
         seen.add(forward);
         seen.add(backward);
-        edges.push(forward, backward);
+        edges.push(forward!, backward!);
         points.push(current.at);
         if (atJunction(current)) break;
-        const next = [...current.out.keys()].find(neighbor => neighbor !== previous);
+        const following = [...current.out.keys()].find(neighbor => neighbor !== previous)!;
         previous = current;
-        current = next;
+        current = following;
       }
-      const vertical = Math.abs(points[0][0] - points.at(-1)[0]) < .00001;
+      const vertical = Math.abs(points[0]![0] - points.at(-1)![0]) < .00001;
       const axis = vertical ? 2 : 0, across = vertical ? 0 : 2;
-      if (points[0][axis] > points.at(-1)[axis]) points.reverse();
-      sections.push({ points, edges, axis, offset: points[0][across], vertical, halfWidth: widthAt(points, vertical) });
+      if (points[0]![axis] > points.at(-1)![axis]) points.reverse();
+      sections.push({ points, edges, axis, offset: points[0]![across], vertical, halfWidth: widthAt(points, vertical) });
     }
   }
-  const roads = [];
+  const roads: RoadSection[] = [];
   for (const vertical of [false, true]) {
     const grid = sections.filter(section => section.vertical === vertical).sort((a, b) =>
-      a.offset - b.offset || a.points[0][a.axis] - b.points[0][b.axis]);
-    let previousOffset, line = 0, block = 0;
+      a.offset - b.offset || a.points[0]![a.axis] - b.points[0]![b.axis]);
+    let previousOffset: number | undefined, line = 0, block = 0;
     for (const section of grid) {
       if (previousOffset !== section.offset) {
         previousOffset = section.offset;
@@ -56,17 +70,17 @@ export function gridRoadSections(center, widthAt, bridgeAt) {
   return roads;
 }
 
-export function scopedSection(id, scope) {
+export function scopedSection(id: string, scope: string): string {
   return id.startsWith("walk/") ? "walk/" + scope + "/" + id.slice(5) : scope + "/" + id;
 }
 
-export function placeRoad(section, scope, transform, name) {
-  const points = section.points.map(transform), p = section.points[0], end = section.points.at(-1);
+export function placeRoad(section: RoadSection, scope: string, transform: Transform, name?: string): RoadSection {
+  const points = section.points.map(transform), p = section.points[0]!, end = section.points.at(-1)!;
   const dx = end[0] - p[0], dz = end[2] - p[2], span = Math.hypot(dx, dz);
-  const side = span ? [-dz / span, dx / span] : [1, 0];
+  const side: [number, number] = span ? [-dz / span, dx / span] : [1, 0];
   const margin = transform([p[0] + side[0] * section.halfWidth, p[1], p[2] + side[1] * section.halfWidth]);
   return {
     ...section, id: scopedSection(section.id, scope), label: (name || scope) + " · " + section.label,
-    points, halfWidth: length(points[0], margin)
+    points, halfWidth: length(points[0]!, margin)
   };
 }

@@ -1,17 +1,72 @@
-// @ts-nocheck
+import type { Point3 } from "./street-turns.ts";
+
 // Clearance between two adult robot bodies, scaled with the drawn world.
 export const pedestrianDiameter = .65;
 
-const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+// Left, right, back and front edges on the ground plane.
+export type Bounds4 = [number, number, number, number];
+export type Pose4 = [number, number, number, number];
+
+// A door out of a room, the room's floor area, and the spot where guests gather: x, z and a depth.
+export interface LocalPassage { door: Point3; bounds: Bounds4; gather?: [number, number, number] | undefined }
+export interface LocalStairs { at: Point3; foot: Point3; top: Point3 }
+export interface LocalFloor {
+  hallZ: number;
+  aisle?: Bounds4 | undefined;
+  passages: LocalPassage[];
+  stairs?: LocalStairs | undefined;
+}
+export interface WalkPassage { door: Point3; bounds: Bounds4; gather?: [number, number, number] }
+export interface StairAisle { left: number; right: number; z: number }
+export interface WalkFloor {
+  index: number;
+  base: number;
+  sy: number;
+  stairAisle: StairAisle | undefined;
+  hallZ: number;
+  aisle: Bounds4 | undefined;
+  passages: WalkPassage[];
+  stairs: LocalStairs | undefined;
+}
+export interface SeatSpot { at: Point3; aisleX?: number | undefined }
+export interface SeatedFloor extends WalkFloor { seats: SeatSpot[] }
+
+// A place a walker starts from or heads to.
+export interface WalkPoint {
+  at: Point3;
+  inside?: { floor?: number | undefined } | null | undefined;
+  aisleX?: number | undefined;
+  guestPath?: Point3[] | undefined;
+}
+export interface WalkNode { at: Point3; floor: number; scale: number; surface: string; facadeOpening?: Point3; opening?: Point3 }
+export interface WalkLeg { a: WalkNode; b: WalkNode; span: number; heading: number; start: number }
+export interface WalkPose {
+  at: Point3;
+  mode: "walk";
+  heading: number;
+  stride: number;
+  scale: number;
+  surface?: string | undefined;
+  inside: { id: string; floor: number };
+}
+export interface IndoorRoute {
+  (progress: number, streetScale?: number): WalkPose;
+  legs: WalkLeg[];
+  observed(at: Pose4, streetScale?: number, insideTrip?: boolean): WalkPose | undefined;
+}
+export type IndoorRouter = (from?: WalkPoint, to?: WalkPoint) => IndoorRoute;
+
+const distance = (a: Point3, b: Point3) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+const lerp = (a: Point3, b: Point3, t: number): Point3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 // A cutaway and a standalone floor use the same walkable openings and stair footprint.
-export function projectWalkFloor(local, index, base, sy, project) {
-  const bounds = ([l, r, n, f]) => {
+export function projectWalkFloor(local: LocalFloor, index: number, base: number, sy: number, project: (p: Point3) => Point3): WalkFloor {
+  const bounds = ([l, r, n, f]: Bounds4): Bounds4 => {
     const [left, , back] = project([l, 0, n]), [right, , front] = project([r, 0, f]);
     return [left, right, back, front];
   };
-  let stairAisle;
+  let stairAisle: StairAisle | undefined;
   if (local.stairs && local.passages.length) {
     const { foot, top } = local.stairs, unit = Math.abs(top[0] - foot[0]) / 1.96;
     const hall = Math.min(...local.passages.map(({ door }) => Math.abs(door[2] - local.hallZ)));
@@ -25,22 +80,22 @@ export function projectWalkFloor(local, index, base, sy, project) {
   return {
     index, base, sy, stairAisle, hallZ: project([0, 0, local.hallZ])[2],
     aisle: local.aisle && bounds(local.aisle),
-    passages: local.passages.map(({ door, bounds: localBounds, gather }) => {
+    passages: local.passages.map(({ door, bounds: localBounds, gather }): WalkPassage => {
       const [x, , z] = project(door), center = gather && project([gather[0], 0, gather[1]]);
-      return { door: [x, base, z], bounds: bounds(localBounds), ...(center && { gather: [center[0], center[2], gather[2]] }) };
+      return { door: [x, base, z], bounds: bounds(localBounds), ...(gather && center && { gather: [center[0], center[2], gather[2]] as [number, number, number] }) };
     }),
     stairs: local.stairs && { ...local.stairs, at: project(local.stairs.at),
       foot: project(local.stairs.foot), top: project(local.stairs.top) },
   };
 }
 
-function toHall(point, floor, outside) {
-  const { at } = point, [x, , z] = at;
+function toHall(point: WalkPoint, floor: WalkFloor, outside: boolean): { nodes: WalkNode[]; room: WalkPassage | undefined; roomNodes: number } {
+  const { at, aisleX } = point, [x, , z] = at;
   const side = Math.sign(z - floor.hallZ);
   const room = floor.passages.find(({ door, bounds: [l, r, n, f] }) => x >= l - .00001 && x <= r + .00001 &&
     (outside ? side * (door[2] - floor.hallZ) > 0 : z >= n && z <= f));
-  const nodes = [];
-  const add = (at, surface, scale = floor.sy) => nodes.push({ at, floor: floor.index, scale, surface });
+  const nodes: WalkNode[] = [];
+  const add = (at: Point3, surface: string, scale = floor.sy) => nodes.push({ at, floor: floor.index, scale, surface });
   add(at, outside ? "threshold" : "room", outside ? Infinity : floor.sy);
   let roomNodes = 1;
   if (room) {
@@ -50,25 +105,25 @@ function toHall(point, floor, outside) {
       const clearance = Math.min(.22, (r - l) * .1, (f - n) * .1);
       const entryX = clamp(x, l + clearance, r - clearance);
       add([entryX, floor.base, side > 0 ? f - clearance : n + clearance], "threshold");
-      if (Math.abs(entryX - x) > .00001) nodes.at(-1).facadeOpening = at;
+      if (Math.abs(entryX - x) > .00001) nodes.at(-1)!.facadeOpening = at;
       // A street door can open into a furnished room. Walk in along its wall to the
       // strip in front of the room door instead of crossing the desks diagonally.
       const strip = room.door[2] + side * Math.min((f - n) * .15, Math.abs(z - room.door[2]));
       if (Math.abs(entryX - room.door[0]) > .00001) add([entryX, floor.base, strip], "aisle");
     } else if (point.guestPath) {
       for (const waypoint of point.guestPath.slice(1, -1).reverse()) add(waypoint, "aisle");
-    } else if (Number.isFinite(point.aisleX)) {
+    } else if (aisleX !== undefined && Number.isFinite(aisleX)) {
       // Leave the chair sideways, then follow its furniture aisle to the room opening.
-      add([point.aisleX, floor.base, z], "aisle");
+      add([aisleX, floor.base, z], "aisle");
     }
     const apron = room.door[2] + side * Math.min((f - n) * .15, Math.abs(z - room.door[2]));
-    if (!outside && Number.isFinite(point.aisleX))
-      add([point.aisleX, floor.base, apron], "aisle");
+    if (!outside && aisleX !== undefined && Number.isFinite(aisleX))
+      add([aisleX, floor.base, apron], "aisle");
     // A seat reaches the street door of its own room along its aisle and the strip in front.
     roomNodes = nodes.length;
     if (!point.guestPath) add([room.door[0], floor.base, apron], "doorway");
     add(room.door, "doorway");
-    nodes.at(-1).opening = room.door;
+    nodes.at(-1)!.opening = room.door;
   }
   const lane = floor.aisle ? floor.aisle[side < 0 ? 2 : 3] : floor.hallZ;
   add([room?.door[0] ?? x, floor.base, lane], "hall");
@@ -76,37 +131,37 @@ function toHall(point, floor, outside) {
 }
 
 // A guest can stand beside a chair, provided the resident can still leave it.
-export function seatExitLanes(floor) {
-  return floor.seats.flatMap(seat => {
-    const at = [seat.at[0], floor.base, seat.at[2]];
+export function seatExitLanes(floor: SeatedFloor): [Point3, Point3][] {
+  return floor.seats.flatMap((seat): [Point3, Point3][] => {
+    const at: Point3 = [seat.at[0], floor.base, seat.at[2]];
     const { nodes } = toHall({ at, aisleX: seat.aisleX }, floor, false);
-    return nodes.slice(1).map((node, i) => [nodes[i].at, node.at]);
+    return nodes.slice(1).map((node, i): [Point3, Point3] => [nodes[i]!.at, node.at]);
   });
 }
 
 // Join two points along the shorter side of the clear aisle around a furnished hall.
-function aroundHall(from, to, [left, right, back, front]) {
+function aroundHall(from: Point3, to: Point3, [left, right, back, front]: Bounds4): Point3[] {
   const w = right - left, d = front - back, perimeter = 2 * (w + d), y = from[1];
-  const corners = [[left, y, back], [right, y, back], [right, y, front], [left, y, front]];
+  const corners: Point3[] = [[left, y, back], [right, y, back], [right, y, front], [left, y, front]];
   const lengths = [0, w, w + d, 2 * w + d];
-  function closest(p) {
+  function closest(p: Point3): { at: Point3; along: number } {
     const x = clamp(p[0], left, right), z = clamp(p[2], back, front);
-    const projections = [[x, y, back], [right, y, z], [x, y, front], [left, y, z]];
+    const projections: Point3[] = [[x, y, back], [right, y, z], [x, y, front], [left, y, z]];
     const steps = [x - left, z - back, right - x, front - z];
-    const i = projections.reduce((best, q, i) => distance(q, p) < distance(projections[best], p) ? i : best, 0);
-    return { at: projections[i], along: lengths[i] + steps[i] };
+    const i = projections.reduce((best, q, i) => distance(q, p) < distance(projections[best]!, p) ? i : best, 0);
+    return { at: projections[i]!, along: lengths[i]! + steps[i]! };
   }
   const a = closest(from), b = closest(to);
   const forward = (b.along - a.along + perimeter) % perimeter;
   const sign = forward <= perimeter / 2 ? 1 : -1, span = Math.min(forward, perimeter - forward);
-  const turns = corners.map((at, i) => ({ at, offset: (sign * (lengths[i] - a.along) + perimeter) % perimeter }))
+  const turns = corners.map((at, i) => ({ at, offset: (sign * (lengths[i]! - a.along) + perimeter) % perimeter }))
     .filter(c => c.offset > .00001 && c.offset < span - .00001).sort((l, r) => l.offset - r.offset);
   return [a.at, ...turns.map(c => c.at), b.at];
 }
 
 // Use the clear side of a stair when a hallway or another flight approaches
 // a landing from behind the treads. The return trip takes the same aisle.
-function aroundStairs(from, to, floor) {
+function aroundStairs(from: WalkNode, to: WalkNode, floor: WalkFloor): WalkNode[] {
   const aisle = floor.stairAisle;
   if (!aisle) return [];
   const mouth = [from, to].find(n => n.surface === "stairs") || [from, to].find(n => n.surface === "landing");
@@ -115,79 +170,79 @@ function aroundStairs(from, to, floor) {
   const foot = mouth.surface === "stairs";
   if (foot ? other.at[0] <= mouth.at[0] : other.at[0] >= mouth.at[0]) return [];
   const x = foot ? Math.min(aisle.right, other.at[0]) : Math.max(aisle.left, other.at[0]);
-  const point = (x, z, surface) => ({ at: [x, floor.base, z], floor: floor.index, scale: floor.sy, surface });
+  const point = (x: number, z: number, surface: string): WalkNode => ({ at: [x, floor.base, z], floor: floor.index, scale: floor.sy, surface });
   const approach = [point(x, floor.hallZ, "hall"), point(x, aisle.z, "stair-aisle"), point(mouth.at[0], aisle.z, "stair-aisle")];
   return entering ? approach : approach.reverse();
 }
 
 // One router per building. Every room opening, corridor and stair is read from its drawn floor.
-export function indoorWalk(building, readFloor) {
-  const street = { at: building.entrance }, paths = new WeakMap();
-  function plan(start, end) {
+export function indoorWalk(building: { id: string; entrance: Point3 }, readFloor: (index: number) => WalkFloor): IndoorRouter {
+  const street: WalkPoint = { at: building.entrance }, paths = new WeakMap<WalkPoint, WeakMap<WalkPoint, IndoorRoute>>();
+  function plan(start: WalkPoint, end: WalkPoint): IndoorRoute {
     const first = start.inside?.floor || 0, last = end.inside?.floor || 0;
     const depart = toHall(start, readFloor(first), start === street);
     const arrive = toHall(end, readFloor(last), end === street);
     let nodes = [...depart.nodes];
-    if (first === last && distance(start.at, end.at) < .00001) nodes = [depart.nodes[0]];
+    if (first === last && distance(start.at, end.at) < .00001) nodes = [depart.nodes[0]!];
     else if (first === last && depart.room && depart.room === arrive.room) {
       if (start !== street && end !== street) {
         // Follow each occupant's clear aisle to their nearest shared waypoint.
         // A diagonal between two occupied desk rows can cross a seated member.
         let i = depart.nodes.length - 2, j = arrive.nodes.length - 2;
-        while (i > 0 && j > 0 && distance(depart.nodes[i - 1].at, arrive.nodes[j - 1].at) < .00001) { i--; j--; }
+        while (i > 0 && j > 0 && distance(depart.nodes[i - 1]!.at, arrive.nodes[j - 1]!.at) < .00001) { i--; j--; }
         nodes = [...depart.nodes.slice(0, i + 1), ...arrive.nodes.slice(0, j).reverse()];
       } else nodes = [...depart.nodes.slice(0, depart.roomNodes), ...arrive.nodes.slice(0, arrive.roomNodes).reverse()];
     } else {
-      function connect(next) {
-        const prev = nodes.at(-1), floor = readFloor(prev.floor);
+      function connect(next: WalkNode): void {
+        const prev = nodes.at(-1)!, floor = readFloor(prev.floor);
         const middle = floor.aisle ? aroundHall(prev.at, next.at, floor.aisle)
           .map(at => ({ at, floor: prev.floor, scale: prev.scale, surface: "hall" })) : [];
         const route = [prev, ...middle, next];
         for (let i = 1; i < route.length; i++)
-          nodes.push(...aroundStairs(route[i - 1], route[i], floor), route[i]);
+          nodes.push(...aroundStairs(route[i - 1]!, route[i]!, floor), route[i]!);
       }
       const direction = Math.sign(last - first);
       for (let f = first; f !== last; f += direction) {
         const lower = readFloor(Math.min(f, f + direction));
         const upper = readFloor(lower.index + 1);
-        const base = (p, floor) => [p[0], floor.base, p[2]];
+        const base = (p: Point3, floor: WalkFloor): Point3 => [p[0], floor.base, p[2]];
         // The displayed treads mark the stair footprint. The actual rise is the distance between decks.
-        const up = [
-          { at: base(lower.stairs.foot, lower), floor: lower.index, scale: lower.sy, surface: "stairs" },
-          { at: base(upper.stairs.top, upper), floor: upper.index, scale: upper.sy, surface: "landing" },
+        const up: [WalkNode, WalkNode] = [
+          { at: base(lower.stairs!.foot, lower), floor: lower.index, scale: lower.sy, surface: "stairs" },
+          { at: base(upper.stairs!.top, upper), floor: upper.index, scale: upper.sy, surface: "landing" },
         ];
-        const [enter, leave] = first < last ? up : up.reverse();
+        const [enter, leave] = (first < last ? up : up.reverse()) as [WalkNode, WalkNode];
         connect(enter);
         nodes.push(leave);
       }
       const [entrance, ...room] = arrive.nodes.reverse();
-      connect(entrance);
+      connect(entrance!);
       nodes.push(...room);
     }
     let length = 0;
-    const legs = [];
+    const legs: WalkLeg[] = [];
     for (let i = 1; i < nodes.length; i++) {
-      const a = nodes[i - 1], b = nodes[i], span = distance(a.at, b.at);
+      const a = nodes[i - 1]!, b = nodes[i]!, span = distance(a.at, b.at);
       if (span < .00001) continue;
       const heading = Math.atan2(b.at[2] - a.at[2], b.at[0] - a.at[0]);
       legs.push({ a, b, span, heading, start: length });
       length += span;
     }
-    const along = (progress, streetScale = 1) => {
+    const along = (progress: number, streetScale = 1): WalkPose => {
       const stride = clamp(progress, 0, 1) * length;
       const leg = legs.find(l => stride < l.start + l.span) || legs.at(-1);
       if (!leg) return { at: start.at, inside: { id: building.id, floor: first },
-        scale: Math.min(streetScale, depart.nodes[0].scale), stride, heading: 0, mode: "walk" };
+        scale: Math.min(streetScale, depart.nodes[0]!.scale), stride, heading: 0, mode: "walk" };
       const { a, b, span, heading } = leg;
       const t = clamp((stride - leg.start) / span, 0, 1), near = t < .5 ? a : b;
       const fromScale = Math.min(streetScale, a.scale), toScale = Math.min(streetScale, b.scale);
-      return { at: a.at.map((v, i) => v + (b.at[i] - v) * t), mode: "walk", heading, stride,
+      return { at: lerp(a.at, b.at, t), mode: "walk", heading, stride,
         scale: fromScale + (toScale - fromScale) * t, surface: near.surface, inside: { id: building.id, floor: near.floor } };
     };
     // The compiler and the visualizer share the physical stair and aisle coordinates.
     along.legs = legs;
-    along.observed = (at, streetScale = 1, insideTrip = false) => {
-      let closest, gap = insideTrip ? Infinity : (.62 * streetScale) ** 2;
+    along.observed = (at: Pose4, streetScale = 1, insideTrip = false): WalkPose | undefined => {
+      let closest: number | undefined, gap = insideTrip ? Infinity : (.62 * streetScale) ** 2;
       for (const leg of legs) {
         const { a, b, span } = leg;
         const dx = b.at[0] - a.at[0], dy = b.at[1] - a.at[1], dz = b.at[2] - a.at[2];
@@ -197,14 +252,21 @@ export function indoorWalk(building, readFloor) {
         if (d <= gap) { closest = (leg.start + span * t) / length; gap = d; }
       }
       if (closest === undefined) return;
-      return { ...along(closest, streetScale), at: at.slice(0, 3), heading: at[3] };
+      return { ...along(closest, streetScale), at: [at[0], at[1], at[2]], heading: at[3] };
     };
     return along;
   }
   return (from = street, to = street) => {
-    if (!paths.has(from)) paths.set(from, new WeakMap());
-    const onward = paths.get(from);
-    if (!onward.has(to)) onward.set(to, plan(from, to));
-    return onward.get(to);
+    let onward = paths.get(from);
+    if (!onward) {
+      onward = new WeakMap();
+      paths.set(from, onward);
+    }
+    let route = onward.get(to);
+    if (!route) {
+      route = plan(from, to);
+      onward.set(to, route);
+    }
+    return route;
   };
 }

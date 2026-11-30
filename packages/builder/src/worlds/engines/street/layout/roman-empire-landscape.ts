@@ -1,16 +1,50 @@
-// @ts-nocheck
+import type { Point2, Point3 } from "./street-path-types.ts";
+
+export interface RomanMesh {
+  face(points: Point3[], color: string, shade?: number): void;
+  box(x: number, y: number, z: number, width: number, height: number, depth: number, color: string): void;
+  oval(x: number, y: number, z: number, rx: number, rz: number, color: string, segments: number): void;
+  crown(x: number, y: number, z: number, radius: number, height: number, color: string): void;
+  roof(x: number, y: number, z: number, width: number, height: number, depth: number, color: string, trim: string): void;
+  ground(x: number, z: number, rx: number, rz: number, y: number, color: string): void;
+  tag(id: string | null): void;
+}
+export interface RomanSettlement {
+  id: string;
+  x: number;
+  z: number;
+  type: string;
+  halfWidth: number;
+  halfDepth: number;
+  gate: Point2;
+  pickId: string;
+}
+export interface RomanProvince {
+  id: string;
+  x: number;
+  z: number;
+  from: number;
+  to: number;
+  settlements: RomanSettlement[];
+}
+export interface RomanRoute {
+  from: string;
+  to: string;
+  points: Point2[];
+}
+
 const stone = "#f4ddaa", mortar = "#c19b6d", tile = "#a85036";
 export const romanGround = 1.18;
 const ground = romanGround;
-const shore = z => -27 + 7 * Math.sin(z / 19) + 3.3 * Math.cos(z / 8);
+const shore = (z: number) => -27 + 7 * Math.sin(z / 19) + 3.3 * Math.cos(z / 8);
 
-function polygon(mesh, points, y, color) {
+function polygon(mesh: RomanMesh, points: Point2[], y: number, color: string) {
   mesh.face(points.map(([x, z]) => [x, y, z]), color);
 }
 
-function road(mesh, points, width, y, color) {
+function road(mesh: RomanMesh, points: Point2[], width: number, y: number, color: string) {
   for (let i = 1; i < points.length; i++) {
-    const [x, z] = points[i - 1], [nextX, nextZ] = points[i], dx = nextX - x, dz = nextZ - z;
+    const [x, z] = points[i - 1]!, [nextX, nextZ] = points[i]!, dx = nextX - x, dz = nextZ - z;
     const length = Math.hypot(dx, dz);
     if (!length) continue;
     const u = dz * width / length / 2, v = -dx * width / length / 2;
@@ -19,21 +53,21 @@ function road(mesh, points, width, y, color) {
   }
 }
 
-function hills(mesh, x, z, radius, height) {
-  const outer = [[-1, -.6], [-.2, -1], [.7, -.83], [1, .22], [.45, 1], [-.8, .77]];
-  const ring = outer.map(([a, b]) => [x + a * radius, ground, z + b * radius * .78]);
-  const crest = [x + radius * .1, ground + height, z - radius * .13];
-  ring.forEach((point, i) => mesh.face([point, ring[(i + 1) % ring.length], crest],
-    ["#b5b081", "#cebd91", "#dad0a0", "#b9b18b", "#a3a17c", "#a3a27e"][i]));
+function hills(mesh: RomanMesh, x: number, z: number, radius: number, height: number) {
+  const outer: Point2[] = [[-1, -.6], [-.2, -1], [.7, -.83], [1, .22], [.45, 1], [-.8, .77]];
+  const ring = outer.map(([a, b]): Point3 => [x + a * radius, ground, z + b * radius * .78]);
+  const crest: Point3 = [x + radius * .1, ground + height, z - radius * .13];
+  ring.forEach((point, i) => mesh.face([point, ring[(i + 1) % ring.length]!, crest],
+    ["#b5b081", "#cebd91", "#dad0a0", "#b9b18b", "#a3a17c", "#a3a27e"][i]!));
 }
 
-function cypress(mesh, x, z, scale) {
+function cypress(mesh: RomanMesh, x: number, z: number, scale: number) {
   mesh.box(x, ground, z, .22 * scale, .9 * scale, .22 * scale, "#795b3d");
   mesh.crown(x, ground + .45 * scale, z, .72 * scale, 3.7 * scale, "#4f6746");
 }
 
-function temple(mesh, x, z, scale) {
-  const at = (w, a, d, color, dx = 0, dz = 0, y = 0) =>
+function temple(mesh: RomanMesh, x: number, z: number, scale: number) {
+  const at = (w: number, a: number, d: number, color: string, dx = 0, dz = 0, y = 0) =>
     mesh.box(x + dx * scale, ground + y * scale, z + dz * scale, w * scale, a * scale, d * scale, color);
   at(7.8, .35, 5.05, mortar);
   at(7.2, .36, 4.6, stone, 0, 0, .35);
@@ -47,8 +81,8 @@ function temple(mesh, x, z, scale) {
   mesh.roof(x, ground + 3.18 * scale, z, 7.1 * scale, 1.16 * scale, 4.45 * scale, tile, stone);
 }
 
-function amphitheater(mesh, x, z) {
-  const ring = (rx, rz, y, i) => {
+function amphitheater(mesh: RomanMesh, x: number, z: number) {
+  const ring = (rx: number, rz: number, y: number, i: number): Point3 => {
     const angle = i * Math.PI / 9;
     return [x + rx * Math.cos(angle), ground + y, z + rz * Math.sin(angle)];
   };
@@ -64,7 +98,7 @@ function amphitheater(mesh, x, z) {
   }
 }
 
-function galley(mesh, x, z) {
+function galley(mesh: RomanMesh, x: number, z: number) {
   polygon(mesh, [[x - 2.8, z], [x - 1.7, z - .64], [x + 1.9, z - .64],
     [x + 3.1, z], [x + 1.75, z + .64], [x - 2, z + .64]], .33, "#815540");
   mesh.box(x, .34, z, .14, 3.65, .13, "#6e4d37");
@@ -74,31 +108,31 @@ function galley(mesh, x, z) {
     road(mesh, [[x + i, z], [x + i - .72, z + side * 1.38]], .10, .42, "#ca9e6e");
 }
 
-export function romanTerrain(mesh, bounds, provinces) {
+export function romanTerrain(mesh: RomanMesh, bounds: [number, number, number, number], provinces: RomanProvince[]): Point2[] {
   const [left, right, north, south] = bounds;
   const settlements = provinces.flatMap(p => p.settlements);
-  const openGround = (x, z, rx, rz) => settlements.every(t =>
+  const openGround = (x: number, z: number, rx: number, rz: number) => settlements.every(t =>
     Math.abs(x - t.x) > t.halfWidth + rx || Math.abs(z - t.z) > t.halfDepth + rz);
-  const hill = (x, z, radius, height) => {
+  const hill = (x: number, z: number, radius: number, height: number) => {
     if (openGround(x, z, radius, radius * .78)) hills(mesh, x, z, radius, height);
   };
-  const tree = (x, z, size) => {
+  const tree = (x: number, z: number, size: number) => {
     if (openGround(x, z, size, size)) cypress(mesh, x, z, size);
   };
   mesh.box((left + right) / 2, -2.7, (north + south) / 2, right - left, 2.7, south - north, "#446970");
   const stripes = Math.ceil((south - north) / 5);
-  const water = [[left, north], [shore(north), north]];
+  const water: Point2[] = [[left, north], [shore(north), north]];
   let region = 0;
   for (let i = 0; i < stripes; i++) {
     const z0 = north + (south - north) * i / stripes, z1 = north + (south - north) * (i + 1) / stripes;
     const x0 = shore(z0), x1 = shore(z1);
     water.push([x1,z1]);
-    while (region < provinces.length - 1 && z0 >= provinces[region].to) region++;
-    const bay = [[left, z0], [x0 - 1.8, z0], [x1 - 1.8, z1], [left, z1]];
-    polygon(mesh, bay, .02, ["#527d81", "#557f81", "#547c80"][i % 3]);
+    while (region < provinces.length - 1 && z0 >= provinces[region]!.to) region++;
+    const bay: Point2[] = [[left, z0], [x0 - 1.8, z0], [x1 - 1.8, z1], [left, z1]];
+    polygon(mesh, bay, .02, ["#527d81", "#557f81", "#547c80"][i % 3]!);
     polygon(mesh, [[x0 - 2.05, z0], [x0, z0], [x1, z1], [x1 - 2.05, z1]], .055, "#78a49c");
     polygon(mesh, [[x0, z0], [right, z0], [right, z1], [x1, z1]], ground, region % 2 ? "#c7bc8e" : "#d4c394");
-    const coast = [[x0, 0, z0], [x1, 0, z1], [x1, ground, z1], [x0, ground, z0]];
+    const coast: Point3[] = [[x0, 0, z0], [x1, 0, z1], [x1, ground, z1], [x0, ground, z0]];
     mesh.face(coast, "#ad9879");
     mesh.face([[right, -2.7, z0], [right, -2.7, z1], [right, ground, z1], [right, ground, z0]], "#aa936d");
     if (i % 3 !== 1) {
@@ -111,7 +145,7 @@ export function romanTerrain(mesh, bounds, provinces) {
 
   for (const [i, province] of provinces.entries()) {
     const { x, z, from, to } = province;
-    const rim = [[shore(from) + 2, from], [4, from + 2.5], [28, from - 1.1], [right, from + 1.8]];
+    const rim: Point2[] = [[shore(from) + 2, from], [4, from + 2.5], [28, from - 1.1], [right, from + 1.8]];
     if (i) {
       road(mesh, rim, .6, ground + .009, "#aa8d67");
       road(mesh, rim, .17, ground + .018, "#e9d5a9");
@@ -134,7 +168,7 @@ export function romanTerrain(mesh, bounds, provinces) {
     for (let n = 0; n < 5; n++) tree(edge + 9 + n * 1.22, to - 14 + Math.cos(n) * 1.3, .51 + n * .07);
     if (i % 2 === 0) {
       const end = from + 7;
-      const river = [[shore(end), end], [-9, end + 1], [-2, end - 2], [9, end - 1], [18, end - 4], [31, end - 3]];
+      const river: Point2[] = [[shore(end), end], [-9, end + 1], [-2, end - 2], [9, end - 1], [18, end - 4], [31, end - 3]];
       road(mesh, river, 1.36, ground + .006, "#a8a681");
       road(mesh, river, .75, ground + .013, "#8da39a");
     }
@@ -143,9 +177,9 @@ export function romanTerrain(mesh, bounds, provinces) {
   return water;
 }
 
-export function romanRoads(mesh, provinces) {
-  const routes = [];
-  function route(from, to, points) {
+export function romanRoads(mesh: RomanMesh, provinces: RomanProvince[]): RomanRoute[] {
+  const routes: RomanRoute[] = [];
+  function route(from: string, to: string, points: Point2[]) {
     road(mesh, points, 1.55, ground + .035, "#a98d66");
     road(mesh, points, .87, ground + .04, "#efe0b4");
     routes.push({ from, to, points });
@@ -158,14 +192,14 @@ export function romanRoads(mesh, provinces) {
       route(hub, node.id, [[x,z],[bend,z],[Math.max(gate[0] + .8,bend - 3),gate[1]],gate]);
     }
     if (i) {
-      const previous = provinces[i - 1];
+      const previous = provinces[i - 1]!;
       route(previous.id, hub, [[previous.x, previous.z], [x, z]]);
     }
   }
   return routes;
 }
 
-export function romanSettlement(mesh, node) {
+export function romanSettlement(mesh: RomanMesh, node: RomanSettlement): void {
   const { x, z, type } = node;
   mesh.tag(node.pickId);
   if (type === "province") {
