@@ -1,5 +1,6 @@
 // One offscreen surface the street and building engines paint their thumbnails on.
-import { cityCamera, cityPainter } from "./city-painter.js";
+import { sceneCamera, type Bounds, type Point, type SceneCamera } from "../layout/scene-camera.ts";
+import { cityPainter } from "./city-painter.js";
 
 export const thumbnailSize = { width: 720, height: 330 } as const;
 
@@ -10,21 +11,19 @@ export function thumbnailCanvas(): HTMLCanvasElement {
   return canvas;
 }
 
-type Point3 = readonly [number, number, number];
-interface Projected { x: number; y: number }
-interface Camera { project(point: Point3): Projected }
 export interface ThumbnailPose { yaw: number; tilt: number; zoom: number; orbitPan: { x: number; y: number }; [field: string]: unknown }
 // A drawn scene: its mesh and the box the camera frames.
 export interface ThumbnailScene {
-  mesh: { faces: { points: Point3[] }[] };
-  bounds: unknown;
+  mesh: { faces: { points: Point[] }[] };
+  bounds: Bounds;
   height: number;
-  center?: unknown;
-  points?: unknown;
+  center?: Point;
+  points?: readonly Point[];
 }
 
-function framedCamera(scene: ThumbnailScene, pose: ThumbnailPose, w: number, h: number): unknown {
-  const camera = (): Camera => cityCamera(scene.bounds, scene.height, pose, w, h, false, scene.center, scene.points);
+// The camera that frames every face of a scene in a w by h picture; it updates the pose's zoom and pan.
+export function framedCamera(scene: ThumbnailScene, pose: ThumbnailPose, w: number, h: number): SceneCamera {
+  const camera = (): SceneCamera => sceneCamera(scene.bounds, scene.height, pose, w, h, false, scene.center, scene.points);
   const first = camera();
   let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
   for (const face of scene.mesh.faces) for (const point of face.points) {

@@ -1,9 +1,10 @@
 import { airBatches } from "./city-atmosphere-batches.js";
+import { solidAlpha } from "../three/shader-chunks.ts";
 
 // A stream contains world XYZ, straight RGB and alpha. Split index batches at a
 // multiple of both primitive sizes so even WebGL 1 can address a large stream.
 const indexPage = 65532;
-export const solidAlpha = .9999;
+export { solidAlpha };
 
 export function atmosphereOrder() {
   const slots = ["ground", "lamps", "clouds", "rain"].map((name, i) => ({

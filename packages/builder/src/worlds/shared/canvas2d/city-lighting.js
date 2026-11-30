@@ -1,7 +1,9 @@
+import { lamplight } from "../three/shader-chunks.ts";
+
 // One ambient palette lights the streets, interiors and sky in both painters.
 const palettes = new Map();
+export { lamplight };
 export const neutralLight = { gain: [1, 1, 1], glow: 0 };
-export const lamplight = [1, .79, .48];
 
 export function cityLighting(daylight, weather) {
   if (!daylight && !weather) return neutralLight;

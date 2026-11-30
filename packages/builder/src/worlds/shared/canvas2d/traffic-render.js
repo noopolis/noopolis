@@ -1,25 +1,7 @@
-import { robotMotionPoint, robotMotionShader } from "./robot-body-motion.js";
+import { robotMotionPoint } from "./robot-body-motion.js";
+import { trafficInstanceFloats } from "../three/shader-chunks.ts";
 
-export const trafficInstanceFloats = 13;
 const instanceBytes = trafficInstanceFloats * Float32Array.BYTES_PER_ELEMENT;
-
-// The identity transforms are also used for the street and building assets.
-export const trafficAttributes = `
-attribute vec4 itemAtScale;
-attribute vec3 itemTurnStep;
-attribute vec3 itemInk;
-attribute vec3 itemDeformation;
-uniform bool trafficPass;
-${robotMotionShader}
-vec3 worldPoint(vec3 p) {
-  p=robotMotionPoint(p,itemDeformation);
-  float legs=clamp((.44-p.y)/.36,0.,1.);
-  float arms=step(.235,abs(p.z))*step(.44,p.y)*clamp((.85-p.y)/.34,0.,1.);
-  float swing=(legs-arms)*sign(p.z)*itemTurnStep.z;
-  p.xy+=vec2(.20*swing,.065*max(0.,swing));
-  vec2 t=itemTurnStep.xy;
-  return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
-}`;
 
 export function trafficPoint(point, instance) {
   let [x, y, z] = instance.deformation ? robotMotionPoint(point, instance.deformation) : point;
