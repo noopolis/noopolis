@@ -11,7 +11,7 @@ import { mountBuilder } from "./index.jsx";
 import { fileAction } from "./workspace-files.js";
 import { chooseWardPreset, showStarter } from "./home.js";
 import { availableProjectName, blankProject, projectFromTemplate, projectTemplates } from "../presets/index.js";
-import { draftKey, folderRead, folderDismissed, readFolderDraft, restoreFolder } from "../export/index.js";
+import { draftKey, folderRead, folderDismissed, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 
 let { data, readError } = openWorkspaceData();
 const society = () => projectForUrl(data.societies, new URL(location.href));

@@ -1,0 +1,112 @@
+import { readPublicTransport, tripSites, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock,
+  installRoadChanges, roadSections, streetWorldSource } from "@noopolis/model";
+import type { ProjectFiles, PublicTransport, Society } from "@noopolis/model";
+import { parse } from "yaml";
+import { installStreetService, installTransitServices, installStreetNavigation, installPedestrianNavigation } from "../../worlds/contract/index.ts";
+import { installStreetClearance } from "./street-clearance.ts";
+import { addPopulationPresence, sourceWithPopulation } from "./world-population-presence.ts";
+import { addRoutines, decisionChoices, restoreParking } from "./live-routines.ts";
+import type { LiveDecision, LiveWorld } from "./live-routines.ts";
+import { liveStreets } from "./live-streets.ts";
+import type { SessionSettings, SessionTransport } from "./live-types.ts";
+
+const pretty = (value: unknown): string => JSON.stringify(value, null, 2) + "\n";
+const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+
+// readPublicTransport admits only a bus count and a train or tram line.
+function sessionTransport({ buses, rail }: PublicTransport): SessionTransport {
+  const mode = rail?.mode;
+  return { ...(buses && { buses: buses.count === undefined ? {} : { count: buses.count } }),
+    ...((mode === "train" || mode === "tram") && { rail: { mode } }) };
+}
+
+// A one-choice decision takes the session's action chance.
+function weighDecisions(decisions: LiveDecision[], chance: number): void {
+  for (const decision of decisions) {
+    const choices = decision.choices;
+    if (!Array.isArray(choices) || choices.length !== 1) continue;
+    const only: unknown = choices[0];
+    const action = isRecord(only) && isRecord(only.action) ? only.action : undefined;
+    if (!action || action.type === "wait") continue;
+    decision.choices = decisionChoices(action, chance);
+  }
+}
+
+// The preview session files (the world, browser-agents.json and live-session.json) for a project.
+export function liveSessionFiles(project: Society, projectFiles: Readonly<ProjectFiles>): Record<string, string> {
+  const authoredSimfile = typeof projectFiles.Simfile === "string" ? projectFiles.Simfile : undefined;
+  const source = authoredSimfile || simulationSource(project);
+  const world = parse(source) as LiveWorld;
+  const worldOnly = !project.people.length;
+  const authored = Boolean(world.places || world.presence || world.routes);
+  const path = worldOnly || (authored && authoredSimfile) ? "Simfile" : "preview/Simfile";
+  const warnings: string[] = [];
+  const decisions: LiveDecision[] = structuredClone(project.liveDecisions || []);
+  let timing = { startMinute: world.variables?.local_minute?.initial ?? 0, ticks: 30 };
+  if (worldOnly) {
+    if (Object.keys(world.presence || {}).length || Object.keys(world.world?.grants || {}).length || decisions.length)
+      throw Error("Add the agents named in this simulation to start their session.");
+    if (world.spawnfile && !["./Spawnfile", "Spawnfile", "."].includes(world.spawnfile)) throw Error("Open the linked Spawnfile to include its agents.");
+    delete world.spawnfile;
+  } else if (!authored) timing = addRoutines(project, world, decisions, warnings);
+  const addedPopulation = authored && !worldOnly && addPopulationPresence(project, world);
+  const installedStreetService = installStreetService(project.liveSession ? { liveSession: project.liveSession } : {}, world);
+  if (path !== "Simfile") world.spawnfile = "../" + (world.spawnfile || "Spawnfile").replace(/^\.\//, "");
+  const settings = project.liveSession || {};
+  const daily = cityEnvironment(project) && (!project.worldFiles?.Simfile || (!authored && hasCityClock(world)));
+  const ticks = settings.ticks ?? (daily ? Math.max(timing.ticks, Math.ceil(1440 / tickMinutes(world.clock))) : timing.ticks);
+  if (!Number.isSafeInteger(ticks) || ticks < 1 || ticks > 100000) throw Error("Use a session length of 1 to 100,000 ticks.");
+  const chance = settings.mode === "weighted" ? Number(settings.chance ?? 70) : 100;
+  if (!Number.isFinite(chance) || chance < 0 || chance > 100) throw Error("Action chance must be between 0 and 100.");
+  weighDecisions(decisions, chance);
+  const session: SessionSettings = { version: 1, world: path, ticks, startMinute: settings.startMinute ?? timing.startMinute, warnings };
+  const transport = readPublicTransport(project);
+  if (transport) session.publicTransport = sessionTransport(transport);
+  const forecast = forecastState(project, world).forecast;
+  const lighting = daylightState(world, session.startMinute);
+  const environment = {
+    ...(forecast ? { weather: forecast } : settings.weather === false && { weather: false }),
+    ...(lighting === "on" ? { daylight: true } : settings.daylight === false && { daylight: false }),
+  };
+  if (Object.keys(environment).length) session.environment = environment;
+  if (worldOnly) session.worldOnly = true;
+  if (["cloud", "rain", "wet", "sun", "wind", "direction"].every(key => world.variables?.["weather_" + key]?.scope === "global"))
+    session.capabilities = ["weather"];
+  if (world.variables?.daylight_minute?.scope === "global" && world.variables?.daylight_light?.scope === "global")
+    (session.capabilities ??= []).push("daylight");
+  const sites = tripSites(project);
+  const byId = new Map(sites.map(site => [site.id, site]));
+  const groups = new Set([project.id, ...sites.map(site => site.id)]);
+  const anchors: Record<string, string> = {}, unmapped: string[] = [];
+  for (const [id, place] of Object.entries(world.places || {})) {
+    const label = typeof place.label === "string" ? place.label : undefined;
+    const target = settings.anchors?.[id] || byId.get(id)?.anchor ||
+      (groups.has(id) ? id : sites.find(site => site.name.toLowerCase() === label?.toLowerCase())?.id);
+    if (target && groups.has(target.split("/")[0] ?? "")) { if (target !== id) anchors[id] = target; }
+    else { unmapped.push(id); warnings.push("Choose a scene location for " + (label || id) + " in Session settings."); }
+  }
+  if (Object.keys(anchors).length) session.anchors = anchors;
+  if (unmapped.length) session.unmapped = unmapped;
+  if (settings.checks?.length) session.checks = settings.checks;
+  if (authored && settings.parking) session.parking = structuredClone(settings.parking) as Record<string, Record<string, string>>;
+  const getStreets = liveStreets(project);
+  if (authored && !worldOnly) restoreParking(world, session, getStreets);
+  const hasClearance = !worldOnly && installStreetClearance(project, world, session, getStreets);
+  const hasService = installTransitServices(world, session, getStreets, () => tickMinutes(world.clock), authored);
+  const hasNavigation = installStreetNavigation(world, session, getStreets, authored, !!session.publicTransport && hasService);
+  if (!authored && !worldOnly) installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
+  if (world.navigation) {
+    const paths = getStreets()?.city.streetPaths;
+    const admitted = new Set(roadSections(world.navigation));
+    const sections = [...(paths?.roads || []), ...(paths?.walkways || [])].filter(section => admitted.has(section.id));
+    if (sections.length) session.roadLabels = Object.fromEntries(sections.map(section => [section.id, section.label]));
+  }
+  const roadsChanged = installRoadChanges(world, session, settings.roadChanges);
+  const rebuildSource = path !== "Simfile" || worldOnly || installedStreetService || hasClearance || hasService || hasNavigation || roadsChanged;
+  const outputSource = rebuildSource ? streetWorldSource(world) : addedPopulation && sourceWithPopulation(source, addedPopulation);
+  return {
+    ...(outputSource && { [path]: outputSource }),
+    "browser-agents.json": pretty({ version: 1, decisions }),
+    "live-session.json": pretty(session),
+  };
+}

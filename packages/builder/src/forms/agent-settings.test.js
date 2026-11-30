@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { parse } from "yaml";
 import { memorySettings, readAgentSettings } from "./agent-settings.js";
 import { catalog, assetConnections } from "../library/index.js";
-import { projectFiles } from "../export/index.js";
+import { projectFiles } from "../simulation/export/index.ts";
 const input = (values) => {
   const f = new FormData();
   for (const [k, v] of Object.entries(values)) f.set(k, v);

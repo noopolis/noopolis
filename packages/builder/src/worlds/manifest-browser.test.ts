@@ -42,7 +42,7 @@ interface Engine { createSession(input: unknown): Session; sessionInput(files: u
 
 async function framesFor(id: EngineId, ticks: number): Promise<Record<string, unknown>[]> {
   const [{ canalWard }, { projectFiles }, { engineModule }] = await Promise.all([
-    import("../presets/index.js"), import("../export/index.js"), import("../live/index.js"),
+    import("../presets/index.js"), import("../simulation/export/index.ts"), import("../simulation/live/index.ts"),
   ]);
   const design = id === "street" ? canalWard(3) : { ...canalWard(3), sceneRenderer: id };
   const { createSession, sessionInput }: Engine = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));

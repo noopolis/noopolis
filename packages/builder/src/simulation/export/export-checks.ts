@@ -1,10 +1,13 @@
 import { gunzipSync, strFromU8 } from "fflate";
 import payload from "./project-check-payload.json" with { type: "json" };
-import { engineModule, engineLicense, engineVersions } from "../live/index.js";
+import { engineModule, engineLicense, engineVersions } from "../live/index.ts";
 
-export function liveChecks(settings) {
+const inflate = (base64: string): string => strFromU8(gunzipSync(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))));
+
+// The playback runner, engine and guide for a project with a live session.
+export function liveChecks(settings: string | undefined): Record<string, string> {
   if (!settings) return {};
-  const { world, ticks, capabilities } = JSON.parse(settings);
+  const { world, ticks, capabilities } = JSON.parse(settings) as { world: string; ticks: number; capabilities?: string[] };
   const weather = capabilities?.includes("weather");
   return {
     "preview/play.mjs": payload.liveRunner,
@@ -13,7 +16,7 @@ export function liveChecks(settings) {
     "preview/engine-versions.json": JSON.stringify(engineVersions, null, 2) + "\n",
     "preview/LICENSES.txt": engineLicense + (weather ? "\n@modelcontextprotocol/sdk\n" + payload.weatherLicense : ""),
     ...(weather ? {
-      "preview/weather.mcp.cjs": strFromU8(gunzipSync(Uint8Array.from(atob(payload.weather), c => c.charCodeAt(0)))),
+      "preview/weather.mcp.cjs": inflate(payload.weather),
       "preview/weather-mcp.json": JSON.stringify({ mcpServers: { weather: { command: "node", args: ["preview/weather.mcp.cjs", "weather-state.json"] } } }, null, 2) + "\n",
     } : {}),
     "LIVE.md": ["# Play this world", "",
@@ -34,7 +37,7 @@ export function liveChecks(settings) {
   };
 }
 
-export function worldOnlyChecks() {
+export function worldOnlyChecks(): Record<string, string> {
   return {
     "checks/project.test.mjs": [
       'import test from "node:test";',
@@ -48,12 +51,11 @@ export function worldOnlyChecks() {
   };
 }
 
-export function projectChecks(hasToolFilter) {
-  const compressed = Uint8Array.from(atob(payload.support), (character) => character.charCodeAt(0));
+export function projectChecks(hasToolFilter: boolean): Record<string, string> {
   return {
     "checks/project.test.mjs": payload.suite,
     "checks/native.mjs": payload.native,
-    "checks/wiring-support.cjs": strFromU8(gunzipSync(compressed)),
+    "checks/wiring-support.cjs": inflate(payload.support),
     ...(hasToolFilter ? { "checks/tool-probe.mjs": payload.probe } : {}),
     "CHECKS.md": [
       "# Check this project", "",
@@ -70,7 +72,7 @@ export function projectChecks(hasToolFilter) {
   };
 }
 
-export function newsroomChecks() {
+export function newsroomChecks(): Record<string, string> {
   return {
     "checks/newsroom/Simfile": payload.newsroomWorld,
     "checks/newsroom.mjs": payload.newsroomCheck,

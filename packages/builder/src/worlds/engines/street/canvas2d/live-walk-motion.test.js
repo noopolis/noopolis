@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { normalizeLiveFrame } from "../../../contract/live-frame.ts";
-import { frameTransition } from "../../../../live/index.js";
+import { frameTransition } from "../../../../simulation/live/index.ts";
 import { streetPose } from "./street-movement.js";
 import { busFootPose } from "../../../shared/layout/street-bus-walk.ts";
 

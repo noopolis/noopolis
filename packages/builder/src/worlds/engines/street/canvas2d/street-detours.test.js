@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { engineModule, sessionInput } from "../../../../live/index.js";
-import { projectFiles } from "../../../../export/index.js";
+import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
+import { projectFiles } from "../../../../simulation/export/index.ts";
 import { canalMetropolis } from "../../../../presets/index.js";
 import { verifyClearance } from "../../../../../scripts/verify-clearance.mjs";
 

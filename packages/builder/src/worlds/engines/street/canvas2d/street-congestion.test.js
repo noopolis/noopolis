@@ -4,8 +4,8 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
 import { canalMetropolis } from "../../../../presets/index.js";
-import { liveChecks, projectFiles } from "../../../../export/index.js";
-import { sessionInput, frameTransition } from "../../../../live/index.js";
+import { liveChecks, projectFiles } from "../../../../simulation/export/index.ts";
+import { sessionInput, frameTransition } from "../../../../simulation/live/index.ts";
 import { footprintsClear } from "../../../../../scripts/verify-clearance.mjs";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 

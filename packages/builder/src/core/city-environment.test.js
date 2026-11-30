@@ -8,10 +8,10 @@ import { parse, stringify } from "yaml";
 import { canalMetropolis, canalWard } from "../presets/index.js";
 import { daylightState, forecastState } from "@noopolis/model";
 import { sampleDaylight } from "@noopolis/model";
-import { engineModule, sessionInput } from "../live/index.js";
+import { engineModule, sessionInput } from "../simulation/live/index.ts";
 import { emptySociety } from "@noopolis/model";
 import { configureDaylight, configureWeather, installWorldPackage } from "../world/index.js";
-import { projectFiles } from "../export/index.js";
+import { projectFiles } from "../simulation/export/index.ts";
 import { sampleWeather } from "@noopolis/model";
 
 const dir = await mkdtemp(join(tmpdir(), "noopolis-day-"));

@@ -3,8 +3,8 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { readSource, inspectContained, readRegistryEntries, readRegistryProjects } from "@noopolis/model/folder";
-import { liveSessionFiles } from "../src/live/index.js";
-import { projectFiles } from "../src/export/index.js";
+import { liveSessionFiles } from "../src/simulation/live/index.ts";
+import { projectFiles } from "../src/simulation/export/index.ts";
 import { validateSociety } from "@noopolis/model";
 
 // The registry's data, wherever @noopolis/registry is installed (packages/registry in a checkout).

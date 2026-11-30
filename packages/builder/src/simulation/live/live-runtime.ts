@@ -1,8 +1,12 @@
 import { sampleWeather, sampleDaylight, mergeRoadChanges } from "@noopolis/model";
+import type { RoadChange } from "@noopolis/model";
 import { parse } from "yaml";
-import { trackPrivateVehicles, vehicleDeclarations } from "./live-fleet.js";
+import { trackPrivateVehicles, vehicleDeclarations } from "./live-fleet.ts";
+import type { FleetWorld } from "./live-fleet.ts";
+import type { BrowserEngines, BrowserOrganization, EventPayload, FootObservation, FrameAgent, FrameVehicle, LiveFrame, LiveWeather,
+  SessionInput, SimEvent, SimSample, SimTrip } from "./live-types.ts";
 
-function footObservation({ at, footPlacement, awaitingEntry, awaitingPlace, trail, trailTimes, navigation, footStage, footProgress, footSegments }) {
+function footObservation({ at, footPlacement, awaitingEntry, awaitingPlace, trail, trailTimes, navigation, footStage, footProgress, footSegments }: EventPayload | SimTrip): FootObservation | undefined {
   if (footPlacement || (!at && !awaitingEntry && !awaitingPlace && !footSegments?.length)) return undefined;
   return {
     ...(at && { at }), ...(awaitingEntry && { awaitingEntry }), ...(awaitingPlace && { awaitingPlace }),
@@ -11,34 +15,63 @@ function footObservation({ at, footPlacement, awaitingEntry, awaitingPlace, trai
   };
 }
 
+const weatherKeys = ["cloud", "rain", "wet", "sun", "wind", "direction"] as const;
+// sampleWeather returns all six readings as finite numbers, or nothing.
+function frameWeather(variables: Record<string, number>): LiveWeather | undefined {
+  const reading = sampleWeather(variables);
+  if (!reading) return undefined;
+  const weather: LiveWeather = { cloud: 0, rain: 0, wet: 0, sun: 0, wind: 0, direction: 0 };
+  for (const key of weatherKeys) weather[key] = Number(reading[key]);
+  return weather;
+}
+
+export interface LiveStep {
+  frame: LiveFrame;
+  sample: SimSample;
+  events: SimEvent[];
+  actions: unknown[];
+  messages: unknown[];
+  actResults: unknown[];
+  done: boolean;
+}
+export interface LiveSession {
+  step(loop?: number): LiveStep;
+  warnings: string[];
+  organization: BrowserOrganization | null;
+  readonly tick: number;
+  readonly done: boolean;
+  scheduleNavigation(changes: RoadChange[]): string[];
+}
+
 // Both clocks advance once per step. The scene only receives observations.
-export function openLiveSession(input, engines) {
+export function openLiveSession(input: SessionInput, engines: BrowserEngines): LiveSession {
   const { world: source, manifests, seed, settings } = input;
   const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks });
   const organization = settings.worldOnly ? null : engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
   const actors = new Set(organization?.agentIds);
-  const transitTimes = new Map();
-  const anchor = id => settings.anchors?.[id] || id;
+  const transitTimes = new Map<string, number>();
+  const anchor = (id: string | undefined): string | undefined => (id === undefined ? id : settings.anchors?.[id] || id);
   const missing = new Set(settings.unmapped || []);
-  const plan = input.privateVehicles === undefined ? vehicleDeclarations(parse(source)) : input.privateVehicles;
+  const plan = input.privateVehicles === undefined ? vehicleDeclarations(parse(source) as FleetWorld) : input.privateVehicles;
   const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking);
-  let observed = {};
-  function step(loop = 0) {
+  let observed: Record<string, number | undefined> = {};
+  function step(loop = 0): LiveStep {
     const { actions, messages } = organization?.step(world.tick, observed) || { actions: [], messages: [] };
     const { sample, events, actResults } = world.step(actions);
     observed = Object.fromEntries(input.publicVariables.map(key => [key, sample.variables[key]]));
     if (world.done) events.push(...world.finish());
-    const agents = [];
+    const agents: FrameAgent[] = [];
     const departing = new Set(events.filter(event => event.kind === "presence.left").map(event => event.actor));
-    const arrivals = new Map(), transfers = new Map();
+    const arrivals = new Map<string | undefined, EventPayload>(), transfers = new Map<string | undefined, EventPayload>();
     for (const event of events) {
       if (event.kind === "presence.arrived") arrivals.set(event.actor, event.payload);
       else if (event.kind === "service.boarded") transfers.set(event.actor, event.payload);
     }
-    function endOfLeg(id) {
+    function endOfLeg(id: string): Pick<FrameAgent, "arrivalMotion" | "arrivalFoot"> | undefined {
       const arrival = arrivals.get(id), transfer = transfers.get(id);
-      if (!arrival && !transfer) return;
-      const foot = footObservation(arrival || transfer);
+      const leg = arrival || transfer;
+      if (!leg) return;
+      const foot = footObservation(leg);
       return { ...(arrival?.motion && { arrivalMotion: arrival.motion }), ...(foot && { arrivalFoot: foot }) };
     }
     for (const [place, ids] of Object.entries(sample.occupancy))
@@ -59,19 +92,19 @@ export function openLiveSession(input, engines) {
         ...(motion ? { motion } : {}), ...footObservation(trip), ...endOfLeg(id),
         ...(mode ? { mode: mode.toLowerCase() } : {}),
         ...(service && { service, board, alight, stage, stageProgress }),
-        ...(exitBody && { exitBody }),
-        ...(body && (service ? { vehicleId: body } : actors.has(driver) && { vehicleId: body, driver })),
+        ...(exitBody ? { exitBody } : {}),
+        ...(body && (service ? { vehicleId: body } : driver !== undefined && actors.has(driver) && { vehicleId: body, driver })),
         ...(missing.has(from) || missing.has(to) ? { offstage: true } : {}) });
     }
-    const vehicles = fleet?.(events, agents, sample) ?? [];
+    const vehicles: FrameVehicle[] = fleet?.(events, agents, sample) ?? [];
     for (const body of sample.bodies ?? []) if (body.service) vehicles.push(body);
     const trafficDistance = sample.variables.street_traffic_distance;
     const daylight = sampleDaylight(sample.variables);
-    const frame = { tick: sample.tick, loop, agents, weather: sampleWeather(sample.variables),
+    const frame: LiveFrame = { tick: sample.tick, loop, agents, weather: frameWeather(sample.variables),
       ...(input.physicalWalk && { physicalWalk: true }),
       ...(input.roadSections?.length && { roadSections: input.roadSections, closedRoads: sample.closedSections ?? [] }),
       ...(daylight && { daylight, simTime: sample.sim_time }),
-      ...(vehicles?.length ? { vehicles } : {}), ...(Number.isFinite(trafficDistance) ? { trafficDistance } : {}) };
+      ...(vehicles.length ? { vehicles } : {}), ...(trafficDistance !== undefined && Number.isFinite(trafficDistance) ? { trafficDistance } : {}) };
     return { frame, sample, events, actions, messages, actResults, done: world.done };
   }
   return { step, warnings: [...settings.warnings, ...world.warnings], organization,
@@ -79,18 +112,39 @@ export function openLiveSession(input, engines) {
     scheduleNavigation: changes => world.scheduleNavigation(changes) };
 }
 
-export function recordedTick({ frame, sample, events, actions, messages, actResults }) {
-  const vehicles = frame?.vehicles?.map(({ at, trail, motion, arrivalMotion, ...vehicle }) => vehicle);
+export function recordedTick({ frame, sample, events, actions, messages, actResults }: LiveStep): string {
+  // A recording keeps where each vehicle is, not how it moved there.
+  const vehicles = frame.vehicles?.map((car) => {
+    const vehicle = { ...car };
+    for (const key of ["at", "trail", "motion", "arrivalMotion"] as const) delete vehicle[key];
+    return vehicle;
+  });
   return JSON.stringify({ sample, events, actions, messages, actResults, ...(vehicles?.length && { vehicles }) }) + "\n";
 }
 
-export function attachLiveWorker(port, engines) {
-  let session, input, nextPass, loop = 0, edits = [];
-  function fresh(source, changes) {
+// The commands the page sends the engine worker.
+export type WorkerCommand =
+  | { type: "record"; input: SessionInput; roadChanges?: RoadChange[] }
+  | { type: "open"; input: SessionInput }
+  | { type: "road"; id: string; closed: boolean }
+  | { type: "restart" | "loop" | "step" };
+export interface WorkerPort {
+  onmessage: ((event: { data: WorkerCommand }) => void) | null;
+  postMessage(message: unknown): void;
+}
+
+export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): void {
+  let session: LiveSession | undefined, input: SessionInput | undefined, nextPass: LiveSession | null = null, loop = 0, edits: RoadChange[] = [];
+  function fresh(source: SessionInput | undefined, changes: RoadChange[]): LiveSession {
+    if (!source) throw Error("Open a live simulation first.");
     const take = openLiveSession(source, engines);
     if (changes.length) take.scheduleNavigation(changes);
     return take;
   }
+  const current = (): LiveSession => {
+    if (!session) throw Error("Open a live simulation first.");
+    return session;
+  };
   port.onmessage = ({ data }) => {
     try {
       if (data.type === "record") {
@@ -111,20 +165,22 @@ export function attachLiveWorker(port, engines) {
         session = openLiveSession(input, engines);
         loop = 0;
       } else if (data.type === "road") {
-        const target = session.done ? (nextPass ??= fresh(input, edits)) : session;
+        const live = current();
+        const target = live.done ? (nextPass ??= fresh(input, edits)) : live;
         const change = { tick: target.tick, section: data.id, closed: data.closed };
         const closedRoads = target.scheduleNavigation([change]);
         edits = mergeRoadChanges(edits, [change]);
-        port.postMessage({ type: "road-changed", change, closedRoads, nextPass: target !== session });
+        port.postMessage({ type: "road-changed", change, closedRoads, nextPass: target !== live });
         return;
       } else if (data.type === "restart" || data.type === "loop") {
         session = nextPass ?? fresh(input, edits);
         nextPass = null;
         loop = data.type === "loop" ? loop + 1 : 0;
       } else if (data.type !== "step") throw Error("Unknown live simulation command.");
-      const { frame, sample, events, messages, actResults, done } = session.step(loop);
+      const live = current();
+      const { frame, sample, events, messages, actResults, done } = live.step(loop);
       port.postMessage({ type: "frame", frame, simTime: sample.sim_time, localMinute: frame.daylight?.minute ?? sample.variables.local_minute, events: events.filter((event) => event.kind !== "clock.sync"),
-        messages, actResults, done, warnings: session.warnings });
+        messages, actResults, done, warnings: live.warnings });
     } catch (error) {
       const failure = data?.type === "road" ? { type: "road-error", id: data.id } : { type: "error" };
       port.postMessage({ ...failure, message: error instanceof Error ? error.message : String(error) });

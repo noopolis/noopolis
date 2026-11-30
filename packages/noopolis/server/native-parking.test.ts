@@ -32,7 +32,10 @@ interface Router {
 interface Engine { createSession(input: Input): { step(): { frame: Frame } } }
 interface Fixture { visual: boolean; includeParking?: boolean; bare?: boolean; foreign?: boolean }
 
-const files = (society: unknown): Files => projectFiles(society) as Files;
+const files = (society: Society | undefined): Files => {
+  assert.ok(society);
+  return projectFiles(society) as Files;
+};
 const input = (exported: Files): Input => sessionInput(exported) as Input;
 const json = <T>(text: string | undefined): T => JSON.parse(text ?? "null") as T;
 const readWorld = (text: string | undefined): World => parse(text ?? "") as World;

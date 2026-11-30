@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { frameTransition } from "../../../live/index.js";
+import { frameTransition } from "../../../simulation/live/index.ts";
 import { cityLighting } from "./city-lighting.js";
 import { cityMesh } from "./city-mesh.js";
 import { streetWeatherSurface, buildingWeatherSurface } from "./city-weather-surface.js";

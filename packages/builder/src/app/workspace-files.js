@@ -1,4 +1,4 @@
-import { download, pickFile, openDesign, readMemory, folderWrite, draftKey } from "../export/index.js";
+import { download, pickFile, openDesign, readMemory, folderWrite, draftKey } from "../simulation/export/index.ts";
 import { modal, confirmChange } from "../forms/index.js";
 import { savePackets } from "./page-state.js";
 import { kindOfProject } from "../presets/index.js";

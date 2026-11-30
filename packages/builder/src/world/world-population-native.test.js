@@ -3,8 +3,8 @@ import { test } from "vitest";
 import { parse } from "yaml";
 import { canalMetropolis, registryWorld } from "../presets/index.js";
 import { cityLayout } from "../worlds/contract/index.ts";
-import { designFiles, projectFiles } from "../export/index.js";
-import { engineModule, sessionInput } from "../live/index.js";
+import { designFiles, projectFiles } from "../simulation/export/index.ts";
+import { engineModule, sessionInput } from "../simulation/live/index.ts";
 import { populationInfo, resizeWorldPopulation } from "./world-population.js";
 
 const { createSession } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
@@ -82,7 +82,7 @@ test("reopening an extracted folder preserves adjustable actor counts and user c
   const { tmpdir } = await import("node:os");
   const path = await import("node:path");
   const { readSource } = await import("@noopolis/model/folder");
-  const { liveSessionFiles } = await import("../live/index.js");
+  const { liveSessionFiles } = await import("../simulation/live/index.ts");
   const { blankProject } = await import("../presets/index.js");
   for (const initial of [blankProject("Little city"), blankProject("Office", "organization"), registryWorld("organization/press-shift")]) {
     const built = resizeWorldPopulation(initial, { agents: initial.people.length + 3 });

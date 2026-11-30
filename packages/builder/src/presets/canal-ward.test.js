@@ -8,7 +8,7 @@ import { buildCanvasScene } from "@noopolis/model";
 import { editorPane } from "../editor/index.js";
 import { projectFromTemplate } from "./projects.js";
 import { societyPresets } from "./presets.js";
-import { designFiles } from "../export/index.js";
+import { designFiles } from "../simulation/export/index.ts";
 
 test("the adjustable society has stable residents in households, schools and workplaces", () => {
   const s = validateSociety(canalWard()), homes = s.teams.filter((t) => t.groupType === "Household");

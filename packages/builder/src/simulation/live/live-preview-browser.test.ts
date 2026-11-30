@@ -10,8 +10,14 @@ import { unzipSync } from "fflate";
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const exec = promisify(execFile);
 
+interface SessionRow {
+  sample: { variables: Record<string, number>; occupancy: Record<string, string[]> };
+  messages: { text: string }[];
+  events: unknown[];
+}
+
 test("offline World plays, records, edits and loops the same project that it downloads", { skip: !driver, timeout: 65000 }, async t => {
-  const { chromium } = await import(driver);
+  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
   const userDir = process.env.NOOPOLIS_LIVE_PROOF;
   const dir = userDir || await mkdtemp(path.join(tmpdir(), "noopolis-browser-session-"));
   await mkdir(dir, { recursive: true });
@@ -19,14 +25,14 @@ test("offline World plays, records, edits and loops the same project that it dow
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   t.onTestFinished(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1250, height: 850 }, offline: true, acceptDownloads: true });
-  const page = await context.newPage(), errors = [], remote = [];
+  const page = await context.newPage(), errors: string[] = [], remote: string[] = [];
   page.on("pageerror", err => errors.push(err.message));
   page.on("request", req => { if (/^https?:/.test(req.url())) remote.push(req.url()); });
-  const button = name => page.getByRole("button", { name, exact: true });
-  await page.goto(new URL("../../dist/offline.html", import.meta.url).href);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.goto(new URL("../../../dist/offline.html", import.meta.url).href);
   await button("Play the newsroom").click();
   const dock = page.locator(".live-dock");
-  await page.waitForFunction(() => Number(document.querySelector(".live-dock")?.dataset.liveTick) >= 1);
+  await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset.liveTick) >= 1);
   const pane = page.locator("[data-pane=world] .orbit-pane");
   assert.equal(await pane.getAttribute("data-live"), "weather");
   await button("Pause live simulation").click();
@@ -35,7 +41,7 @@ test("offline World plays, records, edits and loops the same project that it dow
   await page.waitForTimeout(725);
   assert.equal(await dock.getAttribute("data-live-tick"), held);
   await button("Show session activity").click();
-  async function download(name, filename) {
+  async function download(name: string, filename: string): Promise<Buffer> {
     const promise = page.waitForEvent("download");
     await button(name).click();
     const saved = await promise;
@@ -50,10 +56,10 @@ test("offline World plays, records, edits and loops the same project that it dow
     await mkdir(path.dirname(to), { recursive: true });
     await writeFile(to, body);
   }
-  const rows = browserRows.toString().trim().split("\n").map(s => JSON.parse(s));
+  const rows = browserRows.toString().trim().split("\n").map(s => JSON.parse(s) as SessionRow);
   assert.equal(rows.length, 30);
-  assert.equal(rows[8].sample.variables.printed, 1);
-  assert.equal(rows[9].messages[0].text, "Rain at the desk. Keep the bundles under cover.");
+  assert.equal(rows[8]?.sample.variables.printed, 1);
+  assert.equal(rows[9]?.messages[0]?.text, "Rain at the desk. Keep the bundles under cover.");
   await exec(process.execPath, ["preview/play.mjs", "--verify", "--record", "--acts"], { cwd: project });
   assert.deepEqual(await readFile(path.join(project, "session.jsonl")), browserRows);
   await exec(process.execPath, ["--test", "checks/project.test.mjs"], { cwd: project });
@@ -63,15 +69,15 @@ test("offline World plays, records, edits and loops the same project that it dow
     const out = path.join(native, "world");
     await exec(process.execPath, [process.env.NOOPOLIS_LIVE_SIMFILE, "run", "Simfile", "--local", "--ticks", String(rows.length),
       "--run-id", "noopolis-live", "--acts", "session-acts.json", "--spawnfile-report", path.join(native, "cast/spawnfile-report.json"), "--out", out], { cwd: project });
-    assert.deepEqual(JSON.parse(await readFile(path.join(out, "telemetry.json"), "utf8")).samples, rows.map(row => row.sample));
-    const ledger = (await readFile(path.join(out, "ledger.jsonl"), "utf8")).trim().split("\n").map(s => JSON.parse(s));
+    assert.deepEqual((JSON.parse(await readFile(path.join(out, "telemetry.json"), "utf8")) as { samples: unknown }).samples, rows.map(row => row.sample));
+    const ledger = (await readFile(path.join(out, "ledger.jsonl"), "utf8")).trim().split("\n").map(s => JSON.parse(s) as unknown);
     assert.deepEqual(ledger, rows.flatMap(row => row.events));
   }
   await page.getByLabel("Speed").selectOption("4");
   await button("Close session panel").click();
   await button("Play live simulation").click();
   await page.waitForFunction(() => {
-    const tick = Number(document.querySelector(".live-dock")?.dataset.liveTick);
+    const tick = Number(document.querySelector<HTMLElement>(".live-dock")?.dataset.liveTick);
     return tick >= 8 && tick < 12;
   });
   await button("Pause live simulation").click();
@@ -91,14 +97,14 @@ test("offline World plays, records, edits and loops the same project that it dow
   await button("Pause live simulation").click();
   await button("Show session activity").click();
   const edited = await download("Download session", "edited-session.jsonl");
-  const editedRows = edited.toString().trim().split("\n").map(s => JSON.parse(s));
-  assert.deepEqual(editedRows[13].sample.occupancy.press, ["kit"]);
+  const editedRows = edited.toString().trim().split("\n").map(s => JSON.parse(s) as SessionRow);
+  assert.deepEqual(editedRows[13]?.sample.occupancy.press, ["kit"]);
   assert.ok(editedRows.every(r => r.sample.variables.printed === 0 && r.sample.variables.weather_rain === 0));
   assert.notDeepEqual(await picture(), storm);
   await button("Edit live session").click();
   await page.getByLabel("Session ticks").fill("4");
   await button("Apply and restart").click();
-  await page.waitForFunction(() => Number(document.querySelector(".live-dock")?.dataset.liveLoop) >= 1);
+  await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset.liveLoop) >= 1);
   await page.reload();
   await button("Edit live session").click();
   assert.equal(await page.getByLabel("Session ticks").inputValue(), "4");
@@ -115,7 +121,7 @@ test("offline World plays, records, edits and loops the same project that it dow
   assert.equal(await actionChance.inputValue(), "0");
   await page.setViewportSize({ width: 390, height: 800 });
   const popup = await page.locator(".live-popover").boundingBox();
-  assert.ok(popup.x >= 0 && popup.x + popup.width <= 390);
+  assert.ok(popup && popup.x >= 0 && popup.x + popup.width <= 390);
   assert.deepEqual(errors, []);
   assert.deepEqual(remote, []);
 });
