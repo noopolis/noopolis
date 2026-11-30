@@ -190,7 +190,9 @@ export function orbitView(canvas: HTMLCanvasElement, s: Society, u: OrbitUi, ins
     draw();
     (button.disabled ? (button === prev ? next : prev) : button).focus();
   }, { signal });
-  bindOrbitInput(space, u, stage?.querySelector(".orbit-tools"), { draw, zoom, open, fit, up, interrupt: flight.cancel }, signal);
+  const tools = stage?.querySelector<HTMLElement>(".orbit-tools");
+  if (!tools) throw Error("The world pane has no camera tools");
+  bindOrbitInput(space, u, tools, { draw, zoom, open, fit, up, interrupt: flight.cancel }, signal);
   load();
   draw();
   return {

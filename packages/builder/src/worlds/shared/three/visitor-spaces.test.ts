@@ -8,7 +8,7 @@ import { streetLocator } from "./live-anchors.ts";
 import type { Anchor, Placed } from "./live-anchor-types.ts";
 import { metropolisScene, neighborhoodScene } from "../../engines/street/three/street-models.ts";
 import type { StreetScene } from "../../engines/street/three/street-scene.ts";
-import { streetNavigation } from "../view/street-world-navigation.ts";
+import { streetNavigation } from "./street-site-navigation.ts";
 
 const need = <T>(value: T | null | undefined): T => {
   assert.ok(value !== undefined && value !== null);

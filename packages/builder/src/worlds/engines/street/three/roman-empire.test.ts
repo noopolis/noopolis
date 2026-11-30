@@ -6,7 +6,7 @@ import { emptySociety, teamFields, worldBranch, validateSociety } from "@noopoli
 import { romanCoast } from "../layout/roman-empire-landscape.ts";
 import { registryWorld } from "../../../../simulation/catalog/index.ts";
 import { romanEmpireScene } from "./roman-empire-scene.ts";
-import { streetNavigation } from "../../../shared/view/street-world-navigation.ts";
+import { streetNavigation } from "../../../shared/three/street-site-navigation.ts";
 import { cutawayBuilder } from "../../../shared/three/city-cutaway.ts";
 
 // A value the scene must hold for the test to go on.
@@ -105,7 +105,7 @@ test("an authored town keeps its households and a standalone venue keeps its nam
   assert.equal(must(scene.places.get("market")).building.cityId, "town");
   const { room, site } = navigation.resolve("records", undefined);
   assert.equal(worldBranch(p, "records"), p);
-  assert.equal(site.id, "hall");
-  assert.deepEqual(room.people, [resident]);
+  assert.equal(must(site).id, "hall");
+  assert.deepEqual(must(room).people, [resident]);
   assert.deepEqual(must(scene.memberships.get(resident.id)).map(x => x.id), ["home", "hall"]);
 });

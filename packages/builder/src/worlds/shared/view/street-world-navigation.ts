@@ -1,80 +1,81 @@
-// @ts-nocheck
+import type { Society } from "@noopolis/model";
+import { drawIcons } from "../../../ui/index.ts";
+import type { Bounds4 } from "../layout/indoor-walk.ts";
+import type { Point, SceneCamera } from "../layout/scene-camera.ts";
 import { cityLabels, citySymbols } from "./city-labels.ts";
-import { placeLabel } from "./scene-labels.ts";
-import { drawIcons, esc, iconMarkup as icon } from "../../../ui/index.ts";
-import { roomIn } from "./street-rooms.ts";
+import type { AgentPoseOf, CityLabelUi, LabelDistrict, LabelInside, LabelPlace, PositionLabels } from "./city-labels.ts";
+import { iconNode } from "./icon-node.ts";
+import { placeLabel, type Occupied } from "./scene-labels.ts";
 
-function districtBounds(city, id) {
-  const blocks = city.blocks.filter(block => block.district === id && block.sites.length);
-  return blocks.length ? [
-    Math.min(...blocks.map(b => b.x - b.width / 2 - 1)), Math.max(...blocks.map(b => b.x + b.width / 2 + 1)),
-    Math.min(...blocks.map(b => b.z - b.depth / 2 - 1)), Math.max(...blocks.map(b => b.z + b.depth / 2 + 1)),
-  ] : city.bounds;
-}
-
-export function streetNavigation(city, project) {
-  const groups = new Map(project.teams.map(t => [t.id, t]));
-  const districts = new Map([...city.districts].map(([id, d]) => [
-    id, { ...d, parent: d.parent || project.id, bounds: d.bounds && (city.regions || !city.blocks.length) ? d.bounds : districtBounds(city, id) },
-  ]));
-  const parents = id => {
-    const path = [];
-    for (let d = districts.get(id); d && d.id !== project.id; d = districts.get(d.parent)) path.unshift(d);
-    return path;
-  };
-  function resolve(id, key) {
-    let group = groups.get(id);
-    while (group && !city.places.has(group.id) && !districts.has(group.id)) group = groups.get(group.parentId);
-    const site = city.places.get(group?.id || id), district = districts.get(site?.building.district || group?.id || id);
-    const room = id !== site?.id && roomIn(site?.building, id, key);
-    return { site, district: district?.id !== project.id ? district : null, room };
-  }
-  return { districts, parents, resolve };
+function span(label: string): HTMLSpanElement {
+  const el = document.createElement("span");
+  el.textContent = label;
+  return el;
 }
 
 // The world toolbox: a search bar, the tools for what you are looking at, then the
 // changes an author can make to the running world (Intervene), grouped by what they touch.
 // Ways of showing the world (street plan, walkways) sit with the camera at the bottom.
-export function streetToolbar(pane, plan, ui = {}) {
+export function streetToolbar(pane: HTMLElement, plan: unknown, ui: { cityTab?: string | undefined } = {}): {
+  toolbar: HTMLElement; actions: HTMLElement; finderButton: HTMLButtonElement; planToggle: HTMLButtonElement;
+} {
   const bar = document.createElement("div");
   bar.className = "city-toolbar";
   const open = ui.cityTab === "act";
-  bar.innerHTML = '<div class="city-toolbar-panel" data-city-panel="explore">' +
-    '<button type="button" class="city-place-locator city-search" aria-label="Find a place" title="Find a place, person or vehicle">' +
-    icon("search") + '<span>Search places and people</span></button></div>' +
-    '<section class="city-intervene"><button type="button" class="city-intervene-toggle" aria-label="Intervene" aria-expanded="' + open +
-    '" aria-controls="city-panel-act">' + icon("edit") + "<span>Intervene</span>" + icon("down") + "</button>" +
-    '<div class="city-toolbar-panel" id="city-panel-act" data-city-panel="act"' + (open ? "" : " hidden") + "></div></section>";
-  const toolbar = bar.querySelector('[data-city-panel="explore"]'), act = bar.querySelector('[data-city-panel="act"]');
-  bar.querySelector(".city-intervene-toggle").addEventListener("click", event => {
+  const toolbar = document.createElement("div"), act = document.createElement("div");
+  toolbar.className = "city-toolbar-panel";
+  toolbar.dataset["cityPanel"] = "explore";
+  const finderButton = document.createElement("button");
+  finderButton.type = "button";
+  finderButton.className = "city-place-locator city-search";
+  finderButton.setAttribute("aria-label", "Find a place");
+  finderButton.title = "Find a place, person or vehicle";
+  finderButton.append(iconNode("search"), span("Search places and people"));
+  toolbar.append(finderButton);
+  const section = document.createElement("section"), toggle = document.createElement("button");
+  section.className = "city-intervene";
+  toggle.type = "button";
+  toggle.className = "city-intervene-toggle";
+  toggle.setAttribute("aria-label", "Intervene");
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.setAttribute("aria-controls", "city-panel-act");
+  toggle.append(iconNode("edit"), span("Intervene"), iconNode("down"));
+  act.className = "city-toolbar-panel";
+  act.id = "city-panel-act";
+  act.dataset["cityPanel"] = "act";
+  act.hidden = !open;
+  section.append(toggle, act);
+  bar.append(toolbar, section);
+  toggle.addEventListener("click", () => {
     act.hidden = !act.hidden;
     ui.cityTab = act.hidden ? "explore" : "act";
-    event.currentTarget.setAttribute("aria-expanded", String(!act.hidden));
+    toggle.setAttribute("aria-expanded", String(!act.hidden));
   });
-  (pane.querySelector(".world-hud") || pane).append(bar);
+  (pane.querySelector<HTMLElement>(".world-hud") || pane).append(bar);
   const planToggle = viewLayerButton(pane, "grid", "Street plan", plan);
-  planToggle.dataset.cityPlan = "";
+  planToggle.dataset["cityPlan"] = "";
   drawIcons(bar);
-  return { toolbar, actions: act, finderButton: toolbar.querySelector(".city-place-locator"), planToggle };
+  return { toolbar, actions: act, finderButton, planToggle };
 }
 
 // A toggle in the view controls beside Pan and Orbit: it changes what the render shows.
-export function viewLayerButton(pane, symbol, label, pressed) {
+export function viewLayerButton(pane: HTMLElement, symbol: string, label: string, pressed: unknown): HTMLButtonElement {
   const layers = pane.querySelector(".view-layers") || pane;
   const button = document.createElement("button");
   button.type = "button";
   button.setAttribute("aria-pressed", String(!!pressed));
   button.setAttribute("aria-label", label);
   button.title = label;
-  button.innerHTML = icon(symbol) + "<span></span>";
-  button.lastChild.textContent = label;
+  button.append(iconNode(symbol), span(label));
   layers.append(button);
   drawIcons(button);
   return button;
 }
 
-export function townAt(regions, camera) {
-  let nearest, distance = Infinity;
+// A settlement of the empire map, as far as the town under the camera is concerned.
+interface TownLike { type: string; bounds: Bounds4; anchor: Point }
+export function townAt<R extends TownLike>(regions: ReadonlyMap<string, R>, camera: SceneCamera): R | undefined {
+  let nearest: R | undefined, distance = Infinity;
   for (const region of regions.values()) {
     if (region.type === "province") continue;
     const span = (region.bounds[1] - region.bounds[0]) * camera.scale;
@@ -89,8 +90,19 @@ export function townAt(regions, camera) {
   return nearest;
 }
 
+interface WorldRegion extends TownLike { id: string; name: string }
+// The fields of a street scene the world labels read.
+export interface LabelledScene {
+  regions?: ReadonlyMap<string, WorldRegion> | undefined;
+  buildings: ReadonlyMap<string, LabelPlace & { cityId?: string | undefined; district: string }>;
+  districtFootprints?: ReadonlyMap<string, unknown> | undefined;
+}
+export type WorldLabels = (camera: SceneCamera, inside: LabelInside | null | undefined, district: { id: string } | null | undefined,
+  away?: ReadonlySet<string> | null, reserved?: readonly Occupied[] | null) => Occupied[];
+
 // Only labels change with distance. The streets, rooftops and landmarks always occupy the same mesh.
-export function streetWorldLabels(layer, project, ui, city, districts, agentPose) {
+export function streetWorldLabels(layer: HTMLElement, project: Society, ui: CityLabelUi, city: LabelledScene,
+  districts: ReadonlyMap<string, LabelDistrict>, agentPose?: AgentPoseOf): WorldLabels {
   const cityLayer = document.createElement("div"), mapLayer = document.createElement("div");
   for (const el of [cityLayer, mapLayer]) el.className = "orbit-nodes";
   layer.replaceChildren(cityLayer, mapLayer);
@@ -98,16 +110,16 @@ export function streetWorldLabels(layer, project, ui, city, districts, agentPose
     const el = document.createElement("button");
     el.type = "button";
     el.className = "roman-place roman-" + region.type;
-    el.dataset.orbitId = region.id;
+    el.dataset["orbitId"] = region.id;
     el.textContent = region.name;
     mapLayer.append(el);
     return { region, el };
   });
-  let previous, position;
+  let previous: string | undefined, position: PositionLabels | undefined;
   return (camera, inside, district, away, reserved) => {
     const local = city.regions ? townAt(city.regions, camera) : district;
     const key = local?.id || "";
-    if (previous !== key) {
+    if (previous !== key || !position) {
       previous = key;
       const sites = [...city.buildings.values()].filter(b => !local || (city.regions ? b.cityId === key : b.district === key));
       position = cityLabels(cityLayer, project, ui, { places: city.buildings, districts, footprints: city.districtFootprints },
@@ -127,22 +139,39 @@ export function streetWorldLabels(layer, project, ui, city, districts, agentPose
   };
 }
 
-export function bindStreetDrop(space, project, city, actions, classic, context, signal) {
+// What a drop on the street can do to the project.
+export interface DropActions {
+  drop?: ((payload: string, entity: string) => void) | undefined;
+  dropPreset(id: string, parent: string | null): void;
+  dropAsset(id: string, entity: string): void;
+  dropSkin(id: string, group: string): void;
+}
+// What the pointer is over when something is dropped: the picked id, its building, site and district.
+export interface DropTarget {
+  hit?: string | null | undefined;
+  target?: { id: string; use?: string | undefined } | null | undefined;
+  site?: { id: string; district?: string | undefined } | null | undefined;
+  district?: { id: string } | null | undefined;
+}
+
+export function bindStreetDrop(space: HTMLElement, project: Society,
+  city: { buildings: ReadonlyMap<string, { unitSites: readonly { id: string; district?: string | undefined }[] }>; districts: ReadonlyMap<string, unknown> },
+  actions: DropActions, classic: boolean, context: (event: DragEvent) => DropTarget, signal: AbortSignal): void {
   const buildings = city.buildings, districtViews = city.districts;
   space.addEventListener("dragover", event => {
-    if (actions.drop && event.dataTransfer.types.includes("application/x-noopolis")) event.preventDefault();
+    if (actions.drop && event.dataTransfer?.types.includes("application/x-noopolis")) event.preventDefault();
   }, { signal });
   space.addEventListener("drop", event => {
-    const payload = event.dataTransfer.getData("application/x-noopolis");
+    const payload = event.dataTransfer?.getData("application/x-noopolis");
     if (!actions.drop || !payload) return;
     event.preventDefault();
     const { hit, target, site, district } = context(event);
-    const ground = target?.use === "apartments" && hit === target.id ? site : buildings.get(hit)?.unitSites[0];
+    const ground = target?.use === "apartments" && hit === target.id ? site : (hit ? buildings.get(hit)?.unitSites[0] : undefined);
     const area = hit?.startsWith("@region/") ? hit.slice(8) : hit;
-    const parent = site?.id || (classic ? ground?.district : ground?.id) || (districtViews.has(area) && area)
+    const parent = site?.id || (classic ? ground?.district : ground?.id) || (area && districtViews.has(area) && area)
       || district?.id || project.rootGroupId || project.id;
     const group = ground?.id || (project.teams.some(t => t.id === hit) && hit) || parent;
-    const entity = project.people.some(p => p.id === hit) ? hit : group;
+    const entity = hit && project.people.some(p => p.id === hit) ? hit : group;
     if (payload.startsWith("preset:")) actions.dropPreset(payload.slice(7), parent === project.id ? null : parent);
     else if (payload.startsWith("asset:")) actions.dropAsset(payload.slice(6), entity);
     else if (payload.startsWith("skin:")) actions.dropSkin(payload.slice(5), group);
@@ -150,15 +179,20 @@ export function bindStreetDrop(space, project, city, actions, classic, context, 
   }, { signal });
 }
 
-export function renderMembershipLinks(travel, destinations, person, pane) {
+export function renderMembershipLinks(travel: HTMLElement, destinations: readonly { id: string; kind: string; name: string }[],
+  person: { id: string; name: string }, pane: HTMLElement): void {
   travel.remove();
   if (!destinations.length) return;
   travel.className = "city-connections";
   travel.setAttribute("aria-label", "Other places for " + person.name);
-  travel.innerHTML = destinations.map(p =>
-    '<button type="button" data-city-go="' + esc(p.id) +
-    '" data-city-person="' + esc(person.id) + '">' + icon(citySymbols[p.kind]) +
-    "<span>" + esc(p.name) + "</span>" + icon("right") + "</button>").join("");
+  travel.replaceChildren(...destinations.map(p => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset["cityGo"] = p.id;
+    button.dataset["cityPerson"] = person.id;
+    button.append(iconNode(String(citySymbols[p.kind])), span(p.name), iconNode("right"));
+    return button;
+  }));
   pane.append(travel);
   drawIcons(travel);
 }

@@ -4,21 +4,21 @@ import { isometric, mindHome, type Society } from "@noopolis/model";
 import type { LiveFrame, WorldActions, WorldInspect, WorldUi, WorldView } from "../../../contract/world-engine.ts";
 import { buildingLayout, type BuildingRoom } from "../../../shared/layout/building-layout.ts";
 import { moveCamera, sceneCamera, type CameraPose, type Point as WorldPoint, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import { zoomAt } from "../../../shared/three/city-cutaway.ts";
-import { cityWallContours } from "../../../shared/view/city-wall-contours.ts";
-import { floorNavigation } from "../../../shared/view/floor-navigation.ts";
-import { bindOrbitInput } from "../../../shared/view/orbit-input.ts";
+import { zoomAt as zoomTo } from "../../../shared/three/city-cutaway.ts";
+import { cityWallContours as contours } from "../../../shared/view/city-wall-contours.ts";
+import { floorNavigation as navigation } from "../../../shared/view/floor-navigation.ts";
+import { bindOrbitInput as orbitInput } from "../../../shared/view/orbit-input.ts";
 import { placeAt } from "../../../shared/view/scene-picking.ts";
 import { pedestrianFlow, walkingLayerButton } from "../../../shared/view/street-foot-flow.ts";
-import { viewLayerButton } from "../../../shared/view/street-world-navigation.ts";
+import { viewLayerButton as layerButton } from "../../../shared/view/street-world-navigation.ts";
 import { bindBuildingInput } from "./building-input.ts";
 import { describe, roomFinder, showRoom } from "./building-controls.ts";
-import { floorSections, type WallOutline } from "./floor-sections.ts";
-import { buildingLabels, type Occupied, type PlaceLabels } from "./labels.ts";
+import { floorSections } from "./floor-sections.ts";
+import { buildingLabels, type PlaceLabels } from "./labels.ts";
 import { buildingLive } from "./live.ts";
 import { mindVoice } from "./mind-voice.ts";
 import { scenePainter } from "../../../shared/view/scene-painter.ts";
-import type { BuildingScene, Stairs } from "./scene-types.ts";
+import type { BuildingScene } from "./scene-types.ts";
 import { summitCamera, type SummitFocus } from "./summit-camera.ts";
 
 // The view state fields this engine keeps its camera, floor and room in.
@@ -33,15 +33,6 @@ export interface BuildingUi extends WorldUi, CameraPose {
   summitCamera?: SummitFocus | null;
 }
 interface Visit { room?: BuildingRoom | null; person?: string | null; overview?: boolean }
-interface FloorNavigation {
-  sync(id: string, level: number, total: number, visible: boolean, showAll: boolean): void;
-  request(level: number, visit?: Visit): boolean;
-  landings(camera: SceneCamera, stairs: (Stairs | null | undefined)[], occupied: Occupied[]): void;
-  open(id: string | null): boolean;
-  readonly position: number;
-  readonly progress: number;
-  readonly labelOpacity: number;
-}
 type Point = { x: number; y: number };
 
 const call = (action: unknown, ...args: unknown[]): unknown => (typeof action === "function" ? action(...args) : undefined);
@@ -50,13 +41,6 @@ const find = (root: Element | null | undefined, selector: string): HTMLElement =
   if (!(el instanceof HTMLElement)) throw Error("The world pane has no " + selector);
   return el;
 };
-const navigation: (pane: HTMLElement, options: { signal: AbortSignal; draw(): void; overview: boolean;
-  change(index: number, visit?: Visit): void }) => FloorNavigation = floorNavigation;
-const contours: (space: HTMLElement) => (camera: SceneCamera, sections: WallOutline[]) => void = cityWallContours;
-const zoomTo: (state: CameraPose, next: number, camera: SceneCamera, at?: Point) => void = zoomAt;
-const layerButton: (pane: HTMLElement, symbol: string, label: string, pressed: unknown) => HTMLButtonElement = viewLayerButton;
-const orbitInput: (space: HTMLElement, u: BuildingUi, tools: HTMLElement, actions: object, signal: AbortSignal) => () => void = bindOrbitInput;
-
 export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingUi, inspect: WorldInspect, actions: WorldActions): WorldView {
   const b = buildingLayout(s), kind = b.summit ? "summit" : b.mind ? "mind" : "building";
   const scoped = u.focus !== s.id && u.focus !== s.rootGroupId;
@@ -88,7 +72,7 @@ export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingU
   const floors = floorSections(b), outlines = contours(space), painter = scenePainter(canvas), live = buildingLive(canvas, b, s);
   let away: ReadonlySet<string> | null = null;
   const summitNav = b.summit ? summitCamera(u, b, draw, signal) : null;
-  const nav = navigation(pane, {
+  const nav = navigation<Visit>(pane, {
     signal, draw, overview: b.summit,
     change(index, visit) {
       level = index;
@@ -216,7 +200,7 @@ export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingU
     u.orbitPan = { x: at.x - cam.w / 2, y: at.y - cam.h / 2 };
     cameraFrom = null;
   }
-  const syncTools = orbitInput(space, u, tools, { draw, open, up, fit, zoom, interrupt, panOnly: () => u.cityPlan }, signal);
+  const syncTools = orbitInput(space, u, tools, { draw, open, up, fit, zoom, interrupt, panOnly: () => !!u.cityPlan }, signal);
   function planMode(on: boolean): void {
     interrupt();
     u.cityPlan = on;

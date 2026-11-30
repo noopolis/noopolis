@@ -17,7 +17,7 @@ import { streetPose } from "./street-movement.ts";
 import type { StreetPose } from "./street-movement.ts";
 import { createStreetRouter } from "./street-paths.ts";
 import { streetFleet } from "../layout/street-vehicles.ts";
-import { streetNavigation } from "../../../shared/view/street-world-navigation.ts";
+import { streetNavigation } from "../../../shared/three/street-site-navigation.ts";
 import { trafficInstances } from "../../../shared/three/traffic-models.ts";
 
 // One step of the downloaded engine.

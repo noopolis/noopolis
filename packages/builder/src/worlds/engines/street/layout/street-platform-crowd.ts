@@ -8,7 +8,7 @@ type Group = { actors: Set<string>; places: Map<string, WaitingSlot | undefined>
 type Groups = Map<string, Group>;
 
 interface WaitingSlot { at: number[]; [key: string]: unknown }
-interface PlatformStop { id: string; ride: number[]; [key: string]: unknown }
+interface PlatformStop { id: string; ride: readonly number[] }
 interface PlatformLine { stops: PlatformStop[] }
 
 export interface CrowdRouter {
@@ -29,7 +29,7 @@ export interface WaitingAgent {
 
 export type WaitingPlaceFinder = (mode: Mode, stop: PlatformStop, actor: string) => WaitingSlot | undefined;
 
-const positionKey = (at: number[], mode: string) => (mode === "bus" ? "bus/" : "rail/") +
+const positionKey = (at: readonly number[], mode: string) => (mode === "bus" ? "bus/" : "rail/") +
   at.slice(0, 3).map(v => Math.round(v * 1000)).join("/");
 
 // Both directions and any service aliases share the same physical platform.

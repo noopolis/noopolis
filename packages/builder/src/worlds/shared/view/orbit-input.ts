@@ -1,33 +1,49 @@
-// @ts-nocheck
 import { clampTilt, dragOrbit } from "@noopolis/model";
 import { wheelZoomStep } from "../layout/zoom.ts";
 
-export function bindOrbitInput(space, u, controls, actions, signal) {
+// The view state the pointer and keys steer: the camera tool, the angles, the pan and the zoom.
+export interface OrbitUi { cameraTool?: string | undefined; yaw: number; tilt: number; zoom: number; orbitPan: { x: number; y: number } }
+// What the pointer and keys ask the view to do.
+export interface OrbitActions {
+  draw(): void;
+  zoom(step: number, at?: { x: number; y: number }, id?: string): void;
+  open(id: string, roomKey?: string): void;
+  fit(): void;
+  up(): void;
+  interrupt?(): void;
+  pan?(): void;
+  panOnly?(): boolean;
+}
+interface Drag { id: number; x: number; y: number; moved: boolean; middle: boolean }
+
+const element = (target: EventTarget | null): Element | null => (target instanceof Element ? target : null);
+
+export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLElement, actions: OrbitActions, signal: AbortSignal): () => void {
   let meta = false,
-    drag,
-    pinch,
+    drag: Drag | null = null,
+    pinch: number | null = null,
     suppress = false;
-  const touches = new Map();
-  const local = (x, y) => {
+  const touches = new Map<number, { x: number; y: number }>();
+  const local = (x: number, y: number): { x: number; y: number } => {
     const r = space.getBoundingClientRect();
     return { x: x - r.left, y: y - r.top };
   };
-  const other = () => u.cameraTool === "orbit" ? "pan" : "orbit";
-  const tool = () => actions.panOnly?.() ? "pan" : meta ? other() : u.cameraTool || "pan";
+  const other = (): string => u.cameraTool === "orbit" ? "pan" : "orbit";
+  const tool = (): string => actions.panOnly?.() ? "pan" : meta ? other() : u.cameraTool || "pan";
   const hint = controls.closest(".map-stage")?.querySelector("[data-camera-hint]");
-  function sync() {
-    space.dataset.mode = tool();
+  function sync(): void {
+    space.dataset["mode"] = tool();
     if (hint) hint.textContent = actions.panOnly?.() ? "Drag to pan" : "Hold ⌘ to " + other();
-    for (const button of controls.querySelectorAll("button"))
-      button.setAttribute("aria-pressed", String(button.dataset.orbitTool === tool()));
+    for (const button of controls.querySelectorAll<HTMLElement>("button"))
+      button.setAttribute("aria-pressed", String(button.dataset["orbitTool"] === tool()));
   }
-  function modifier(value) {
+  function modifier(value: boolean): void {
     if (meta !== value) {
       meta = value;
       sync();
     }
   }
-  function finish(e) {
+  function finish(e: PointerEvent): void {
     if (e.type === "lostpointercapture" && e.target !== space) return;
     touches.delete(e.pointerId);
     if (touches.size < 2) pinch = null;
@@ -38,9 +54,9 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
   controls.addEventListener(
     "click",
     (e) => {
-      const button = e.target.closest("[data-orbit-tool]");
+      const button = element(e.target)?.closest<HTMLElement>("[data-orbit-tool]");
       if (button) {
-        u.cameraTool = button.dataset.orbitTool;
+        u.cameraTool = button.dataset["orbitTool"];
         sync();
       }
     },
@@ -68,8 +84,8 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
       suppress = false;
       if (e.pointerType === "touch") {
         touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (touches.size === 2) {
-          const [a, b] = touches.values();
+        const [a, b] = [...touches.values()];
+        if (touches.size === 2 && a && b) {
           pinch = Math.hypot(a.x - b.x, a.y - b.y);
           for (const id of touches.keys()) space.setPointerCapture(id);
           drag = null;
@@ -77,9 +93,10 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
           return;
         }
       }
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, middle: e.button === 1 };
-      if (!e.target.closest("button")) space.focus({ preventScroll: true });
-      if (drag.middle) e.preventDefault();
+      const press: Drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, middle: e.button === 1 };
+      drag = press;
+      if (!element(e.target)?.closest("button")) space.focus({ preventScroll: true });
+      if (press.middle) e.preventDefault();
     },
     { signal },
   );
@@ -87,37 +104,38 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
     "pointermove",
     (e) => {
       if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pinch && touches.size === 2) {
-        const [a, b] = touches.values(),
-          distance = Math.hypot(a.x - b.x, a.y - b.y);
+      const [a, b] = [...touches.values()];
+      if (pinch && touches.size === 2 && a && b) {
+        const distance = Math.hypot(a.x - b.x, a.y - b.y);
         if (distance) actions.zoom(u.zoom * (distance / pinch - 1), local((a.x + b.x) / 2, (a.y + b.y) / 2));
         pinch = distance;
         return;
       }
-      if (!drag || drag.id !== e.pointerId) return;
+      const press = drag;
+      if (!press || press.id !== e.pointerId) return;
       if (!e.buttons) return finish(e);
-      const dx = e.clientX - drag.x,
-        dy = e.clientY - drag.y;
-      if (!drag.moved && Math.hypot(dx, dy) < 4) return;
-      if (!drag.moved) {
+      const dx = e.clientX - press.x,
+        dy = e.clientY - press.y;
+      if (!press.moved && Math.hypot(dx, dy) < 4) return;
+      if (!press.moved) {
         space.setPointerCapture(e.pointerId);
         space.classList.add("dragging");
-        drag.moved = true;
+        press.moved = true;
       }
       modifier(e.metaKey);
-      if (drag.middle || tool() === "pan") {
+      if (press.middle || tool() === "pan") {
         actions.pan?.();
         u.orbitPan.x += dx;
         u.orbitPan.y += dy;
       } else dragOrbit(u, { yaw: u.yaw, tilt: u.tilt }, -dx, dy);
-      drag.x = e.clientX;
-      drag.y = e.clientY;
+      press.x = e.clientX;
+      press.y = e.clientY;
       suppress = true;
       actions.draw();
     },
     { signal },
   );
-  for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
+  for (const event of ["pointerup", "pointercancel", "lostpointercapture"] as const)
     space.addEventListener(event, finish, { signal });
   space.addEventListener(
     "click",
@@ -128,8 +146,8 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
         suppress = false;
         return;
       }
-      const node = e.target.closest("[data-orbit-id]");
-      if (node) actions.open(node.dataset.orbitId, node.dataset.roomKey);
+      const node = element(e.target)?.closest<HTMLElement>("[data-orbit-id]");
+      if (node?.dataset["orbitId"]) actions.open(node.dataset["orbitId"], node.dataset["roomKey"]);
     },
     { signal, capture: true },
   );
@@ -140,7 +158,7 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
       actions.zoom(
         wheelZoomStep(u.zoom, e, space.clientHeight),
         local(e.clientX, e.clientY),
-        e.target.closest("[data-orbit-id]")?.dataset.orbitId,
+        element(e.target)?.closest<HTMLElement>("[data-orbit-id]")?.dataset["orbitId"],
       );
     },
     { signal, passive: false },
@@ -148,7 +166,7 @@ export function bindOrbitInput(space, u, controls, actions, signal) {
   space.addEventListener(
     "keydown",
     (e) => {
-      const vectors = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      const vectors: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
       const d = vectors[e.key];
       if (d) {
         actions.interrupt?.();
