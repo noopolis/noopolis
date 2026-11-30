@@ -6,8 +6,7 @@ import { seatExitLanes } from "../layout/indoor-walk.ts";
 import type { SeatedFloor, WalkPassage } from "../layout/indoor-walk.ts";
 import type { StreetEdge } from "../layout/street-paths-graph.ts";
 import type { Point3 } from "../layout/street-turns.ts";
-import { moveAgents } from "../layout/street-walk-routes.ts";
-import type { MoveAction, WalkWorld } from "../layout/street-walk-routes.ts";
+import { moveAgents, walkRules } from "../layout/street-walk-routes.ts";
 import { publicWaitingBays } from "./street-waiting-space.ts";
 import type { WaitingCity } from "./street-waiting-space.ts";
 
@@ -32,20 +31,6 @@ export interface VisitorCity extends WaitingCity {
 interface GridNode { x: number; z: number; at: Point3; depth: number; branches: number; prev?: GridNode }
 
 // The move actions of a world file, read as the street walk routes expect them.
-function moveActions(world: NonNullable<ReturnType<typeof nativeWorld>>): WalkWorld {
-  const text = (value: unknown): string | undefined => typeof value === "string" ? value : undefined;
-  const rules: NonNullable<WalkWorld["rules"]> = {};
-  for (const [name, rule] of Object.entries(world.rules || {})) {
-    rules[name] = { do: (rule.do || []).map((action): MoveAction => {
-      const kind = text(action["action"]), agent = text(action["agent"]), route = text(action.route);
-      const companions = action["with"];
-      return { ...(kind !== undefined && { action: kind }), ...(route !== undefined && { route }),
-        ...(agent !== undefined && { agent }),
-        ...(Array.isArray(companions) && { with: companions.filter((m): m is string => typeof m === "string") }) };
-    }) };
-  }
-  return { rules };
-}
 
 function plannedVisits(project: Society, visit: (place: string, person: string) => void): void {
   const places = [...project.teams, ...(project.outdoorPlaces || [])];
@@ -66,7 +51,7 @@ function plannedVisits(project: Society, visit: (place: string, person: string) 
   }
   if (!world) return;
   for (const [id, place] of Object.entries(world.presence || {})) add(id, place);
-  for (const [key, actors] of moveAgents(moveActions(world))) {
+  for (const [key, actors] of moveAgents(walkRules(world))) {
     const route = world.routes?.[key];
     for (const id of actors) { add(id, route?.from); add(id, route?.to); }
   }

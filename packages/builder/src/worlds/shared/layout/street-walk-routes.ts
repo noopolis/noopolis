@@ -191,3 +191,19 @@ export function walkingBindings(world: WalkWorld, session: WalkSession, streets:
   }
   return bindings;
 }
+
+// The move rules of a world file as walk routing reads them: actions with their route, agent and companions.
+export function walkRules(world: { rules?: Record<string, { do?: readonly Record<string, unknown>[] | undefined }> | undefined }): WalkWorld {
+  const text = (value: unknown): string | undefined => typeof value === "string" ? value : undefined;
+  const rules: NonNullable<WalkWorld["rules"]> = {};
+  for (const [name, rule] of Object.entries(world.rules || {})) {
+    rules[name] = { do: (rule.do || []).map((action): MoveAction => {
+      const kind = text(action["action"]), agent = text(action["agent"]), route = text(action.route);
+      const companions = action["with"];
+      return { ...(kind !== undefined && { action: kind }), ...(route !== undefined && { route }),
+        ...(agent !== undefined && { agent }),
+        ...(Array.isArray(companions) && { with: companions.filter((m): m is string => typeof m === "string") }) };
+    }) };
+  }
+  return { rules };
+}

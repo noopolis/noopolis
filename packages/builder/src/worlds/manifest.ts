@@ -4,8 +4,8 @@ import type { EngineId, WorldEngine } from "./contract/world-engine.ts";
 import { buildingEngine } from "./engines/building/index.ts";
 import { hierarchyEngine } from "./engines/hierarchy/index.ts";
 import { streetEngine } from "./engines/street/index.ts";
-import { createMountScene } from "./host/mount-scene.ts";
-import { createSceneThumbnail } from "./host/scene-thumbnail.ts";
+import { createMountScene, type MountScene } from "./host/mount-scene.ts";
+import { createSceneThumbnail, type SceneThumbnail } from "./host/scene-thumbnail.ts";
 import { sceneCamera } from "./shared/layout/scene-camera.ts";
 import type { CityLayout } from "./shared/layout/city-layout.ts";
 import type { CityMesh } from "./shared/three/city-mesh.ts";
@@ -20,28 +20,20 @@ export const worldEngines = {
   hierarchy: hierarchyEngine,
 } as const satisfies Record<EngineId, WorldEngine>;
 
-// What the world pane holds after mounting: the engine's view plus the branch that owns it.
-export interface MountedScene {
-  owner: string;
-  draw(): void;
-  resize(): void;
-  [member: string]: unknown;
-}
-
 // Mounts the engine that draws the focused branch of a project into the world pane.
-export const mountScene: (canvas: HTMLCanvasElement, project: unknown, ui: unknown, inspect: unknown, actions: unknown) =>
-  MountedScene = createMountScene(worldEngines);
+export type { MountedScene, MountScene, SceneActions, SceneUi } from "./host/mount-scene.ts";
+export const mountScene: MountScene = createMountScene(worldEngines);
 
 // A data URL of a project drawn in one skin (or cover kind), cached per project and architecture.
-export const sceneThumbnail: (project: unknown, kind: string) => string = createSceneThumbnail(worldEngines);
+export const sceneThumbnail: SceneThumbnail = createSceneThumbnail(worldEngines);
 
 // Robot portraits for every canvas[data-robot] below a root, or for one canvas.
-export const drawRobotAvatars: (root: ParentNode) => void = paintRobotAvatars;
-export const drawRobotAvatar: (canvas: HTMLCanvasElement, ...rest: unknown[]) => void = paintRobotAvatar;
+export const drawRobotAvatars: typeof paintRobotAvatars = paintRobotAvatars;
+export const drawRobotAvatar: typeof paintRobotAvatar = paintRobotAvatar;
 
 // The street finder's atlas, used by the placement dialog.
-export interface FinderMap { update(view?: object): void; refresh(): void; dispose(): void }
-export const createFinderMap: (host: HTMLElement, city: unknown, entries: unknown, options?: object) => FinderMap = finderMap;
+export type { FinderMap } from "./engines/street/view/street-finder-map.ts";
+export const createFinderMap: typeof finderMap = finderMap;
 
 // Screen geometry of the street engine, for browser tests that click on a drawn place.
 export const streetMesh: (city: CityLayout) => CityMesh = drawnStreetMesh;

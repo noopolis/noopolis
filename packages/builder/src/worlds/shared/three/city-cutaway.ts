@@ -173,7 +173,7 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
   };
 }
 
-interface CutLayer { mesh: CityMesh; alpha: number; floor?: number }
+export interface CutLayer { mesh: CityMesh; alpha: number; floor?: number }
 
 export function cutawayBuilder(street: { owners: ReadonlyMap<string, MeshOwner> }) {
   let building: CutawayPlace | undefined, sides: string | undefined;

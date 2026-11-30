@@ -1,0 +1,57 @@
+// The shapes the street world view shares with its parts: the view state it keeps its camera in, the editor
+// actions it calls, a place the camera can be framed on and the slice of the live layer it reads.
+import type { WorldActions, WorldUi } from "../../../contract/world-engine.ts";
+import type { CameraPose, Point } from "../../../shared/layout/scene-camera.ts";
+
+// The view state fields this engine keeps its camera, floor and scope in.
+export interface StreetUi extends WorldUi, CameraPose {
+  zoom: number;
+  buildingRoom?: string | null;
+  cityScope?: string;
+  cityTarget?: string | null;
+  cityFloorPlace?: string | null;
+  cityFloor?: number;
+  cityAnchor?: number[] | null;
+  cityPlan?: boolean;
+  cityTab?: string | undefined;
+  cityTourSeen?: boolean;
+  shelf?: unknown;
+  inspectorOpen?: boolean;
+  showWalkways?: boolean;
+  floorEntry?: { id: string; index: number } | null;
+}
+
+// The editor callbacks this engine calls.
+export interface StreetActions extends WorldActions {
+  visitScene?(id: string | null, skin: string): void;
+  sameSkin(id: string): boolean;
+  previousOwner?: string;
+  drop?: ((payload: string, entity: string) => void) | undefined;
+  dropPreset(id: string, parent: string | null): void;
+  dropAsset(id: string, entity: string): void;
+  dropSkin(id: string, group: string): void;
+}
+
+// Where the camera can be framed: a station, a vehicle, an agent or a followed body.
+export interface FrameTarget {
+  at: Point;
+  walk?: Point | undefined;
+  ride?: Point | undefined;
+  anchor?: Point | undefined;
+  span?: number | undefined;
+}
+// A framed place that also has a name in the heading.
+export interface Landmark extends FrameTarget { id: string; name: string; detail?: string | undefined; mode?: string | undefined }
+
+// Where an agent or a vehicle is now, as the live layer reports it.
+export interface ActorPose {
+  at?: Point | undefined;
+  offstage?: boolean | undefined;
+  scale?: number | undefined;
+  interiorScale?: number | undefined;
+  posture?: string | undefined;
+  inside?: { id: string; floor: number } | undefined;
+}
+
+// What the finder and the follow button need of a place: an agent or a vehicle by id and type.
+export interface FollowEntry { id: string; name: string; type: string; vehicleId?: string | undefined }

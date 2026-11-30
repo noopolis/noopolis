@@ -3,7 +3,7 @@ import type { Point3 } from "../../../shared/layout/street-turns.ts";
 
 type Bounds = [number, number, number, number];
 interface Paint { css: string }
-interface Face { points: Point3[]; owner?: string; figure?: unknown; pavement?: unknown; paint: Paint }
+interface Face { points: readonly (readonly number[])[]; owner?: string | null; figure?: unknown; pavement?: unknown; paint: Paint }
 interface Shell { base: number; height: number; width: number; depth: number }
 interface RoofSign { firstFace: number; faceCount: number }
 interface FinderBuilding {
@@ -16,28 +16,28 @@ interface FinderBuilding {
   parkSign?: RoofSign;
 }
 interface FinderStation { mode?: string; ride?: Point3 }
-interface FinderRoad { halfWidth: number; points: Point3[] }
-interface FinderWalkway { surface?: string; points: Point3[] }
-interface FinderPaths { track?: StreetGraph; roads?: FinderRoad[]; walkways?: FinderWalkway[] }
+interface FinderRoad { halfWidth: number; points: readonly Point3[] }
+interface FinderWalkway { surface?: string; points: readonly Point3[] }
+interface FinderPaths { track?: StreetGraph; roads?: readonly FinderRoad[]; walkways?: readonly FinderWalkway[] }
 
 // The slice of a city scene the finder map reads.
 export interface FinderCity {
   bounds: Bounds;
-  waterPolygons?: Point2[][];
-  canalX?: number;
+  waterPolygons?: readonly (readonly Point2[])[];
+  canalX?: number | null;
   canal?: unknown;
   channelX?: number;
   canalWidth?: number;
   channelWidth?: number;
   streetPaths?: FinderPaths;
-  transit?: { stations: Map<string, FinderStation> };
-  buildings?: Map<string, FinderBuilding>;
-  mesh?: { faces: Face[] };
-  districts?: Map<string, unknown>;
-  regions?: Map<string, unknown>;
-  blocks?: { x: number; z: number; width: number; depth: number }[];
-  xs?: number[];
-  zs?: number[];
+  transit?: { stations: ReadonlyMap<string, FinderStation> };
+  buildings?: ReadonlyMap<string, FinderBuilding>;
+  mesh?: { faces: readonly Face[] };
+  districts?: ReadonlyMap<string, unknown>;
+  regions?: ReadonlyMap<string, unknown>;
+  blocks?: readonly { x: number; z: number; width: number; depth: number }[];
+  xs?: readonly number[];
+  zs?: readonly number[];
   width?: number;
   depth?: number;
   districtFootprints?: Map<string, { loops: number[][][] }>;
@@ -64,12 +64,12 @@ export interface FinderProjection {
   world: (x: number, y: number) => Point2;
 }
 const pair = (point: Point3): Point2 => [point[0], point[2]];
-const coordinates = (point: number[]): string => point.map(n => +n.toFixed(3)).join(",");
-export const mapPath = (points: number[][], close = false): string => points.length
+const coordinates = (point: readonly number[]): string => point.map(n => +n.toFixed(3)).join(",");
+export const mapPath = (points: readonly (readonly number[])[], close = false): string => points.length
   ? "M" + points.map(coordinates).join("L") + (close ? "Z" : "") : "";
 
 function waterways(city: FinderCity): string {
-  const water: number[][][] = [...(city.waterPolygons || [])], [,, near, far] = city.bounds;
+  const water: (readonly (readonly number[])[])[] = [...(city.waterPolygons || [])], [,, near, far] = city.bounds;
   const x = city.canalX ?? (city.canal ? city.channelX : undefined);
   if (x !== undefined && Number.isFinite(x)) {
     const half = (city.canalWidth ?? city.channelWidth ?? Number.NaN) / 2;
@@ -119,9 +119,9 @@ function mapDetails(city: FinderCity): Pick<FinderGeometry, "garden" | "roofs"> 
     const roof = building && building.kind !== "park";
     let twiceArea = 0, minY = Infinity, maxY = -Infinity;
     for (let j = 0; j < points.length; j++) {
-      const a = points[j]!, b = points[(j+1)%points.length]!;
-      twiceArea += a[0]*b[2] - b[0]*a[2];
-      minY = Math.min(minY,a[1]); maxY = Math.max(maxY,a[1]);
+      const [ax = 0, ay = 0, az = 0] = points[j] ?? [], [bx = 0, , bz = 0] = points[(j+1)%points.length] ?? [];
+      twiceArea += ax*bz - bx*az;
+      minY = Math.min(minY,ay); maxY = Math.max(maxY,ay);
     }
     const size = Math.abs(twiceArea)*.5;
     if (size < .44) continue;
@@ -131,7 +131,7 @@ function mapDetails(city: FinderCity): Pick<FinderGeometry, "garden" | "roofs"> 
       continue;
     } else if (maxY-minY > .02 || size > 125 || minY < .1) continue;
     const layer = building ? roofs : garden, tone = face.paint.css;
-    layer.set(tone, (layer.get(tone) || "") + mapPath(points.map(pair),true));
+    layer.set(tone, (layer.get(tone) || "") + mapPath(points.map(([x = 0, , z = 0]): Point2 => [x, z]),true));
   }
   return { garden, roofs };
 }

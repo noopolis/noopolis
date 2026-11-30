@@ -1,20 +1,41 @@
-// @ts-nocheck
 import { skins } from "../contract/skins.ts";
-import { sceneBranch, sceneKind, sceneHash, skinOwner, worldBranch, isBuildingSkin } from "@noopolis/model";
+import { sceneBranch, sceneKind, sceneHash, skinOwner, worldBranch, isBuildingSkin, type Society, type Team } from "@noopolis/model";
+import type { EngineId, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldPoint, WorldUi, WorldView } from "../contract/world-engine.ts";
 import { cityLayout } from "../shared/layout/city-layout.ts";
 import { metropolisLayout } from "../shared/three/metropolis-layout.ts";
 import { dressingOf } from "../contract/dressing.ts";
 
-function otherMemberships(pane, project, branch, selected, go) {
+// The editor state this host reads and writes on top of what every engine sees.
+export interface SceneUi extends WorldUi {
+  mountedSkin?: string;
+  floorEntry?: { id: string; index: number };
+}
+
+// The editor callbacks the host itself calls; engines may read more from the same object.
+export type SceneActions = WorldActions & {
+  visitScene?(place: string | null, hash: string, onlyIfStale?: boolean): void;
+  dropPreset?(id: string, parent: string | null, point: WorldPoint | null): void;
+};
+
+// What the world pane holds after mounting: the engine's view plus the branch that owns it.
+export interface MountedScene extends WorldView { owner: string }
+
+export type MountScene = (canvas: HTMLCanvasElement, project: Society, ui: SceneUi, inspect: WorldInspect, actions: SceneActions) => MountedScene;
+
+type EngineMount = (canvas: HTMLCanvasElement, project: Society, ui: WorldUi, inspect: WorldInspect, actions: WorldActions,
+  dressing: WorldDressing) => WorldView;
+
+function otherMemberships(pane: HTMLElement, project: Society, branch: Society, selected: string | null | undefined,
+  go: (id: string, person?: string) => void): void {
   const person = branch.people.find((p) => p.id === selected);
   if (!person) return;
   const localGroups = new Set([branch.id, ...branch.teams.map((g) => g.id)]);
-  const groups = new Map(project.teams.map((g) => [g.id, g]));
-  const seen = new Set();
+  const groups = new Map<string | null, Team>(project.teams.map((g) => [g.id, g]));
+  const seen = new Set<string>();
   let links = pane.querySelector(".city-connections");
   for (const id of person.teamIds) {
     if (localGroups.has(id)) continue;
-    let group = groups.get(id);
+    let group: Team | undefined = groups.get(id);
     const destination = sceneBranch(project, id);
     const skin = sceneKind(destination);
     if (skin === "city" || skin === "metropolis") {
@@ -30,24 +51,27 @@ function otherMemberships(pane, project, branch, selected, go) {
       pane.append(links);
     }
     const button = document.createElement("button");
+    const target = group.id;
     button.type = "button";
     button.textContent = group.name;
-    button.onclick = () => go(group.id, person.id);
+    button.onclick = () => go(target, person.id);
     links.append(button);
   }
 }
 
 // The host mounts whichever engine draws the focused branch's skin and hands it that skin's words.
-export function createMountScene(engines) {
-  const worldRenderer = skins.bind(Object.fromEntries(Object.entries(engines).map(([id, engine]) =>
+export function createMountScene(engines: Readonly<Record<EngineId, WorldEngine>>): MountScene {
+  const worldRenderer = skins.bind<EngineMount>(Object.fromEntries(Object.entries(engines).map(([id, engine]): [string, EngineMount] =>
     [id, (canvas, project, ui, inspect, actions, dressing) => engine.mount({ canvas, project, ui, inspect, actions, dressing })])));
   return (canvas, project, u, inspect, actions) => mountScene(worldRenderer, canvas, project, u, inspect, actions);
 }
 
-function mountScene(worldRenderer, canvas, project, u, inspect, actions) {
+function mountScene(worldRenderer: ReturnType<typeof skins.bind<EngineMount>>, canvas: HTMLCanvasElement, project: Society, u: SceneUi,
+  inspect: WorldInspect, actions: SceneActions): MountedScene {
   const branch = worldBranch(project, u.focus),
-    renderer = worldRenderer(branch),
-    skin = renderer.id,
+    renderer = worldRenderer(branch);
+  if (!renderer) throw Error("No world renderer for " + branch.id);
+  const skin = renderer.id,
     key = JSON.stringify([project.id, branch.id, skin]);
   if (u.focus !== project.id) u.cityTourSeen = true;
   if (u.mountedSkin && u.mountedSkin !== key)
@@ -73,24 +97,26 @@ function mountScene(worldRenderer, canvas, project, u, inspect, actions) {
   }
   delete u.floorEntry;
   u.mountedSkin = key;
-  const scopedActions = { ...actions, sameSkin: id => skinOwner(project, id).id === branch.id };
-  if (branch !== project && actions.dropPreset)
-    scopedActions.dropPreset = (id, parent, point) => actions.dropPreset(id, parent || branch.id, point);
+  const scopedActions: SceneActions = { ...actions, sameSkin: (id: string) => skinOwner(project, id).id === branch.id };
+  const dropPreset = actions.dropPreset;
+  if (branch !== project && dropPreset)
+    scopedActions.dropPreset = (id, parent, point) => dropPreset(id, parent || branch.id, point);
   const graph = renderer.mount(canvas, branch, u, inspect, scopedActions, dressingOf(renderer));
-  const pane = canvas.closest(".orbit-pane");
-  pane.dataset.skin = skin;
-  pane.dataset.skinOwner = branch.id;
-  let select = graph.select;
+  const pane = canvas.closest<HTMLElement>(".orbit-pane");
+  if (!pane) throw Error("The world canvas needs its pane");
+  pane.dataset["skin"] = skin;
+  pane.dataset["skinOwner"] = branch.id;
+  let select: (() => void) | undefined = graph.select;
   if (branch !== project) {
     const group = project.teams.find((t) => t.id === branch.id);
-    const parent = project.teams.find((t) => t.id === group.parentId) || project;
+    const parent = project.teams.find((t) => t.id === group?.parentId) || project;
     const back = document.createElement("button");
     back.className = "skin-back";
     back.type = "button";
     back.setAttribute("aria-label", "Back to " + parent.name);
     back.textContent = "‹ " + parent.name;
-    pane.closest(".map-panel").querySelector(".title-line").prepend(back);
-    const go = (id, person) => {
+    pane.closest(".map-panel")?.querySelector(".title-line")?.prepend(back);
+    const go = (id: string, person?: string): void => {
       u.focus = id;
       actions.visitScene?.(id === project.id ? null : id, sceneHash(project, id));
       inspect(person || id, false, !!person);
@@ -104,5 +130,7 @@ function mountScene(worldRenderer, canvas, project, u, inspect, actions) {
     select();
   }
   actions.visitScene?.(u.focus === project.id ? null : u.focus, sceneHash(project, u.focus), branch === project);
-  return { ...graph, select, owner: branch.id };
+  const mounted: MountedScene = { ...graph, owner: branch.id };
+  if (select) mounted.select = select;
+  return mounted;
 }

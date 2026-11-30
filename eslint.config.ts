@@ -1,17 +1,9 @@
-import { readFileSync } from "node:fs";
 import js from "@eslint/js";
 import type { Linter } from "eslint";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
-// Files that still write raw HTML. The list may only shrink: scripts/ratchets.test.ts fails when a
-// listed file no longer offends, so a fixed file must leave the list.
-const ratchet = (name: string): string[] => readFileSync(new URL("./scripts/ratchets/" + name, import.meta.url), "utf8")
-  .split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
-export const rawHtmlAllowlist = ratchet("raw-html.txt");
-// Builder files moved from JavaScript that still carry // @ts-nocheck; the list may only shrink.
-export const uncheckedList = ratchet("unchecked-ts.txt");
-
+// Raw HTML writes are banned everywhere; build DOM nodes or render React.
 const rawHtmlSelectors = [
     {
       selector: "AssignmentExpression > MemberExpression.left[property.name=/^(innerHTML|outerHTML)$/]",
@@ -67,9 +59,10 @@ export default tseslint.config(
     },
   },
   {
-    // The ported builder layers never cast through unknown; name the shape or narrow it instead.
-    files: ["packages/builder/src/{ui,simulation,workbench,app}/**/*.{ts,tsx}", "packages/builder/src/worlds/**/three/**/*.ts",
-      "packages/builder/src/worlds/engines/{hierarchy,building}/**/*.ts", "packages/builder/src/worlds/shared/layout/scene-camera.ts"],
+    // Builder code never casts through unknown; name the shape or narrow it instead. Street and shared world
+    // tests may still cast fixtures read from exported world files.
+    files: ["packages/builder/src/**/*.{ts,tsx}"],
+    ignores: ["packages/builder/src/worlds/{*,host/**/*,shared/**/*,engines/street/**/*}.test.ts"],
     rules: {
       "no-restricted-syntax": ["error", ...rawHtmlSelectors,
         {
@@ -80,6 +73,9 @@ export default tseslint.config(
       ],
     },
   },
-  ...(rawHtmlAllowlist.length ?[{ files: rawHtmlAllowlist, rules: { "no-restricted-syntax": "off" as const } }] : []),
-  ...(uncheckedList.length ? [{ files: uncheckedList, rules: { "@typescript-eslint/ban-ts-comment": "off" as const } }] : []),
+  {
+    // The builder is TypeScript throughout.
+    files: ["packages/builder/src/**/*.{js,jsx,mjs,cjs}"],
+    rules: { "no-restricted-syntax": ["error", { selector: "Program", message: "Write builder source in TypeScript." }] },
+  },
 );

@@ -1,97 +1,164 @@
-// @ts-nocheck
 import { streetLocator } from "../../../shared/three/live-anchors.ts";
+import type { Anchor, ResolveSite } from "../../../shared/three/live-anchor-types.ts";
 import { footFlowState } from "../../../shared/view/street-foot-flow.ts";
-import { sceneArchitecture } from "@noopolis/model";
+import { sceneArchitecture, type Society } from "@noopolis/model";
 import { smooth } from "../../../contract/live-frame.ts";
-import { liveLayer } from "../../../shared/view/live-layer.ts";
+import { liveLayer, type LiveLayer } from "../../../shared/view/live-layer.ts";
 import { atSeat } from "../../../shared/layout/live-pose.ts";
+import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
+import type { CityLight } from "../../../shared/layout/city-lighting.ts";
+import type { CityMesh } from "../../../shared/three/city-mesh.ts";
+import type { LiveAgent } from "../../../contract/live-frame.ts";
 import { createStreetRouter } from "../three/street-paths.ts";
-import { streetPose, streetServices, walkwayMesh } from "../three/street-movement.ts";
-import { streetFleet } from "../layout/street-vehicles.ts";
-import { streetLampPools } from "../layout/street-lights.ts";
-import { recordedWaitingPlaces, waitingRiders } from "../layout/street-platform-crowd.ts";
-import { trafficInstances } from "../../../shared/three/traffic-models.ts";
-import { createCityWeather } from "../../../shared/layout/city-weather.ts";
+import { streetPose, streetServices, walkwayMesh, type PoseFields, type RecordedPlaces, type StreetPose } from "../three/street-movement.ts";
+import { streetFleet, type FleetCar } from "../layout/street-vehicles.ts";
+import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
+import { waitingRiders, type WaitingAgent } from "../layout/street-platform-crowd.ts";
+import { trafficInstances, type TrafficInstance, type TrafficPose } from "../../../shared/three/traffic-models.ts";
+import { createCityWeather, type WeatherStreams } from "../../../shared/layout/city-weather.ts";
 import { streetWeatherSurface } from "../../../shared/three/city-weather-surface.ts";
 import { publicMode } from "../three/street-transit-world.ts";
+import type { StreetScene } from "../three/street-scene.ts";
+import type { StreetCut } from "./street-playback-types.ts";
+import { crowdPlaces } from "./street-crowd-places.ts";
+
+// A vehicle body of the live frame: a car with its driver, or a bus, tram or train on its service.
+interface LiveVehicle { id: string; mode: string; service?: string; offstage?: boolean; at?: number[]; stop?: string; nextStop?: string; [field: string]: unknown }
+type ServiceBody = LiveVehicle & { service: string; at: number[] };
+// The part of a live agent the platform crowd counts (it takes fields without undefined).
+const waitingAgent = (agent: LiveAgent): WaitingAgent => ({ id: agent.id, ...(agent.stage !== undefined && { stage: agent.stage }),
+  ...(agent.service !== undefined && { service: agent.service }), ...(agent.board !== undefined && { board: agent.board }),
+  ...(agent.departedAt !== undefined && { departedAt: agent.departedAt }) });
+const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object";
+const isVehicle = (value: unknown): value is LiveVehicle => isRecord(value) && typeof value["id"] === "string" && typeof value["mode"] === "string";
+const isCar = (value: LiveVehicle): value is FleetCar => typeof value["driver"] === "string";
+
+// The building and floor an agent stands in, when it is indoors.
+function insideOf(pose: PoseFields): { id?: string; floor?: number } {
+  const inside = pose.inside;
+  if (!isRecord(inside)) return {};
+  const { id, floor } = inside;
+  return { ...(typeof id === "string" && { id }), ...(typeof floor === "number" && { floor }) };
+}
+
+// What follows an agent or a vehicle: its pose, or an anchor when the live frame has not placed it.
+export type TrackedPose = StreetPose | TrafficPose | Anchor;
+export interface TrackEntry { type?: string | undefined; vehicleId?: string | undefined; id: string }
+export type Atmosphere = (Partial<WeatherStreams> & { lamps?: LampStream }) | null;
+
+export interface StreetLive {
+  set(frame: unknown): void;
+  agentPose(id: string): StreetPose | undefined;
+  readonly vehicles: ReadonlyMap<string, TrafficPose>;
+  trackingPose(entry: TrackEntry): TrackedPose | undefined;
+  readonly warning: string;
+  readonly bedtime: boolean;
+  readonly lighting: CityLight;
+  readonly motion: LiveLayer["motion"];
+  atmosphere(camera: SceneCamera): Atmosphere;
+  network(overlay: StreetCut | undefined, show: boolean | undefined): StreetCut | undefined;
+  traffic(overlay: StreetCut | undefined): TrafficInstance[];
+  prepare(overlay: StreetCut | undefined): void;
+  paint(overlay: StreetCut | undefined): void;
+  dispose(): void;
+}
 
 // The street engine keeps its own camera and scene. This adapter says where its places are,
 // which seated figures a live agent replaces, and where the weather has to stay outside.
 
-export function streetLive(canvas, city, project, resolve) {
+export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite): StreetLive {
   const layer = liveLayer(canvas, project), lookup = streetLocator(city, project, resolve);
   const router = city.streetRouter || createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
-  const locations = new Map(), stationary = new Map(), byId = new Map(), vehiclePoses = new Map(), seats = new WeakMap();
+  const locations = new Map<string, Map<string | undefined, Anchor>>(), stationary = new Map<string, { place: string | undefined; bedtime: boolean; pose: StreetPose }>();
+  const byId = new Map<string, StreetPose>(), vehiclePoses = new Map<string, TrafficPose>(), seats = new WeakMap<CityMesh, Set<string>>();
   const scale = city.residentScale ?? 1;
   const architecture = sceneArchitecture(project);
   const streetLamps = streetLampPools(city);
-  let weather;
-  const fleet = streetFleet(router, locate, scale);
-  let poses = [], outside = [], traffic = [], missing = "", paths = null, bedtime = false;
-  let recordedPlaces;
-  function locate(key, id) {
+  let weather: ReturnType<typeof createCityWeather> | undefined;
+  // The fleet asks only where a site is and whether the driver has left the stage.
+  const fleet = streetFleet(router, (place, actor) => {
+    const { siteId, offstage } = locate(place, actor);
+    return { ...(siteId !== undefined && { siteId }), offstage: !!offstage };
+  }, scale);
+  const residents: Parameters<typeof fleet.poses>[1] = new Map();
+  let poses: StreetPose[] = [], outside: StreetPose[] = [], traffic: TrafficPose[] = [], missing = "", paths: CityMesh | null = null, bedtime = false;
+  let recordedPlaces: RecordedPlaces | undefined;
+  function locate(key: string | undefined, id: string): Anchor {
     let byPlace = locations.get(id);
     if (!byPlace) locations.set(id, byPlace = new Map());
-    if (!byPlace.has(key)) byPlace.set(key, lookup(key, id));
-    return byPlace.get(key);
+    let anchor = byPlace.get(key);
+    if (!anchor) byPlace.set(key, anchor = lookup(key, id));
+    return anchor;
   }
   return {
     set(frame) {
       layer.set(frame);
-      const cars = fleet.prepare(layer.frame?.vehicles);
-      const vehicles = new Map(), managed = city.transit?.managed || new Set();
-      for (const body of layer.frame?.vehicles || []) {
-        if (!publicMode(body.mode) || !body.service || body.offstage || body.at?.length !== 4) continue;
+      const bodies = (layer.frame?.vehicles || []).filter(isVehicle);
+      const cars = fleet.prepare(bodies.filter(isCar));
+      const vehicles = new Map<string, ServiceBody>(), managed = city.transit?.managed || new Set<string>();
+      for (const body of bodies) {
+        const { service, at } = body;
+        if (!publicMode(body.mode) || !service || body.offstage || at?.length !== 4) continue;
         if (city.transit?.explicit && !city.transit.modes.has(body.mode)) continue;
-        vehicles.set(body.id,body);
+        vehicles.set(body.id, { ...body, service, at });
       }
-      const agents = layer.frame?.agents || [], queue = layer.frame?.physicalWalk ? new Map() : waitingRiders(agents, city.transit);
-      if (queue.size) recordedPlaces ??= recordedWaitingPlaces(project, router);
+      const agents = layer.frame?.agents || [], queue = layer.frame?.physicalWalk ? new Map<string, number>() : waitingRiders(agents.map(waitingAgent), city.transit);
+      if (queue.size) recordedPlaces ??= crowdPlaces(project, router);
       const minute = layer.motion?.minute;
       bedtime = minute !== undefined && (minute >= 22 * 60 || minute < 6 * 60);
       poses = agents.map(agent => {
         const previous = stationary.get(agent.id);
         if (!agent.moving && !agent.offstage && previous?.place === agent.place && previous?.bedtime === bedtime && previous) return previous.pose;
-        const legacy = cars.get(agent.vehicleId);
-        const aboard = vehicles.get(agent.vehicleId);
-        const rider = aboard ? { ...agent, vehicleAt: aboard.at, vehicleMode: aboard.mode } : queue.has(agent.id) ? { ...agent, queueIndex: queue.get(agent.id) }
+        const legacy = typeof agent.vehicleId === "string" ? cars.get(agent.vehicleId) : undefined;
+        const aboard = typeof agent.vehicleId === "string" ? vehicles.get(agent.vehicleId) : undefined;
+        const queued = queue.get(agent.id);
+        const rider = aboard ? { ...agent, vehicleAt: aboard.at, vehicleMode: aboard.mode } : queued !== undefined ? { ...agent, queueIndex: queued }
           : legacy?.origin ? { ...agent, fromParking: legacy.fromParking, toParking: legacy.toParking } : agent;
-        const physical = agent.service && city.transit?.physicalStops.get(agent.service);
+        const physical = agent.service ? city.transit?.physicalStops.get(agent.service) : undefined;
         let pose = streetPose(rider, locate, router, people.get(agent.id), scale, physical, recordedPlaces);
         if (pose.mode === "walk" && !pose.offstage) pose.footFlow = footFlowState(agent);
         if (!agent.moving && !agent.offstage) {
-          const bed = bedtime && pose.household && lookup.bed(pose.household, agent.id);
+          const household = pose["household"];
+          const bed = bedtime && typeof household === "string" ? lookup.bed(household, agent.id) : undefined;
           if (bed) pose = { ...pose, ...bed, seated: false, posture: "sleeping" };
           stationary.set(agent.id, { place: agent.place, bedtime, pose });
         }
         return pose;
       });
       byId.clear();
-      for (const pose of poses) byId.set(pose.id, pose);
+      residents.clear();
+      for (const pose of poses) {
+        byId.set(pose.id, pose);
+        if (pose.at && pose.heading !== undefined)
+          residents.set(pose.id, { at: pose.at, heading: pose.heading, ...(typeof pose.parkingPlace === "string" && { parkingPlace: pose.parkingPlace }),
+            ...(pose.mode !== undefined && { mode: pose.mode }) });
+      }
       outside = poses.filter(p => !p.offstage && !p.inside);
       const nativeRail = [...vehicles.values()].some(body => body.mode !== "bus");
-      const visible = outside.filter(p => !p.onboard && !(cars.has(p.vehicleId) && (p.mode === "drive" || p.mode === "cart")) &&
+      const visible = outside.filter(p => !p["onboard"] && !(typeof p.vehicleId === "string" && cars.has(p.vehicleId) && (p.mode === "drive" || p.mode === "cart")) &&
         !(publicMode(p.mode) && (city.transit?.explicit || managed.has(p.mode) || (p.mode === "rail" && nativeRail))));
-      const serviceBodies = Array.from(vehicles.values(), body => {
+      const serviceBodies = Array.from(vehicles.values(), (body): TrafficPose => {
         const stops = city.transit?.names.get(body.service);
-        return { ...body, vehicleId: body.id, stopName: stops?.get(body.stop), nextStopName: stops?.get(body.nextStop),
-          at: body.at.slice(0, 3), heading: body.at[3], scale };
+        return { ...body, vehicleId: body.id, stopName: body.stop === undefined ? undefined : stops?.get(body.stop),
+          nextStopName: body.nextStop === undefined ? undefined : stops?.get(body.nextStop), at: body.at.slice(0, 3), heading: body.at[3], scale };
       });
-      const ambient = !nativeRail && city.transit?.odometer !== false ? streetServices(router,layer.frame?.trafficDistance,scale) : [];
-      traffic = visible.concat(fleet.poses(cars,byId),serviceBodies,ambient);
+      const ambient = !nativeRail && city.transit?.odometer !== false ? streetServices(router, layer.frame?.trafficDistance ?? 0, scale) : [];
+      traffic = [...visible, ...fleet.poses(cars, residents), ...serviceBodies, ...ambient];
       vehiclePoses.clear();
-      for (const item of traffic) if (item.vehicleId && (item.driver || item.service)) vehiclePoses.set(item.vehicleId, item);
-      const gap = poses.find(p => p.unrouted);
-      missing = gap ? "No mapped " + gap.mode + " route from " + gap.from + " to " + gap.to : "";
+      for (const item of traffic) if (typeof item.vehicleId === "string" && (item.driver || item.service)) vehiclePoses.set(item.vehicleId, item);
+      const gap = poses.find(p => p["unrouted"]);
+      missing = gap ? "No mapped " + gap.mode + " route from " + gap["from"] + " to " + gap["to"] : "";
     },
     agentPose(id) {
-      const p = byId.get(id), driving = p?.vehicleId && !p.parkingPlace && (p.mode === "drive" || p.mode === "cart");
-      const car = driving && vehiclePoses.get(p.vehicleId);
-      return car ? { ...p, at: car.at, heading: car.heading } : p;
+      const p = byId.get(id);
+      if (!p) return undefined;
+      const driving = p.vehicleId && !p.parkingPlace && (p.mode === "drive" || p.mode === "cart");
+      const car = driving && typeof p.vehicleId === "string" ? vehiclePoses.get(p.vehicleId) : undefined;
+      return car ? { ...p, at: car.at && [...car.at], heading: car.heading } : p;
     },
     get vehicles() { return vehiclePoses; },
     trackingPose(entry) {
-      if (entry.type === "vehicle") return vehiclePoses.get(entry.vehicleId);
+      if (entry.type === "vehicle") return entry.vehicleId === undefined ? undefined : vehiclePoses.get(entry.vehicleId);
       return layer.frame ? this.agentPose(entry.id) : locate(undefined, entry.id);
     },
     get warning() { return missing; },
@@ -102,30 +169,31 @@ export function streetLive(canvas, city, project, resolve) {
       const frame = layer.frame;
       if (!frame) return null;
       if (frame.weather) weather ??= createCityWeather({ ...streetWeatherSurface(city), seed: project.id });
-      const sky = frame.weather ? weather(frame, camera) : null;
+      const sky = frame.weather && weather ? weather(frame, camera) : null;
       const lamps = streetLamps(frame.daylight);
       return lamps.count ? { ...sky, lamps } : sky;
     },
     network(overlay, show) {
       if (!show) return overlay;
       paths ??= walkwayMesh(router);
-      const section = overlay || { id: "@walkways", first: 0, end: 0, layers: [] };
+      const section: StreetCut = overlay || { id: "@walkways", first: 0, end: 0, layers: [] };
       return { ...section, layers: [...section.layers, { mesh: paths, alpha: 1 }] };
     },
     traffic(overlay) {
-      const interior = overlay?.amount > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
-        p.inside?.id === overlay.id && p.inside.floor === overlay.inside.index) : [];
+      const floor = overlay?.inside?.index;
+      const interior = overlay && (overlay.amount ?? 0) > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
+        insideOf(p).id === overlay.id && insideOf(p).floor === floor) : [];
       return trafficInstances(interior.length ? traffic.concat(interior) : traffic, architecture);
     },
     // An agent who left this floor must also disappear from its furnished seats.
     prepare(overlay) {
       if (!overlay) return;
-      function absent(mesh, floor) {
-        if (!layer.frame || !mesh.figures?.size) return;
-        const previous = seats.get(mesh), hidden = [];
+      function absent(mesh: CityMesh, floor: number): Set<string> | undefined {
+        if (!layer.frame || !mesh.figures.size) return;
+        const previous = seats.get(mesh), hidden: string[] = [];
         for (const id of mesh.figures.keys()) {
-          const pose = byId.get(id);
-          if (pose && (!atSeat(pose) || pose.inside?.id !== overlay.id || pose.inside.floor !== floor)) hidden.push(id);
+          const pose = byId.get(id), inside = pose && insideOf(pose);
+          if (pose && inside && (!atSeat(pose) || inside.id !== overlay?.id || inside.floor !== floor)) hidden.push(id);
         }
         if (previous && hidden.length === previous.size && hidden.every(id => previous.has(id))) return previous;
         const next = new Set(hidden);
@@ -133,15 +201,20 @@ export function streetLive(canvas, city, project, resolve) {
         return next;
       }
       for (const part of overlay.layers) if (part.floor !== undefined) {
-        part.hidden = absent(part.mesh, part.floor);
-        if (part.floor === overlay.inside.index) overlay.hidden = part.hidden;
+        const hidden = absent(part.mesh, part.floor);
+        if (hidden) part.hidden = hidden;
+        else delete part.hidden;
+        if (part.floor === overlay.inside?.index) {
+          if (hidden) overlay.hidden = hidden;
+          else delete overlay.hidden;
+        }
       }
     },
     paint(overlay) {
       if (!layer.frame) return;
-      const open = smooth(0.35, 0.8, overlay?.amount || 0);
+      const open = overlay ? smooth(0.35, 0.8, overlay.amount || 0) : 0;
       layer.paint({ worldAgents: outside.length +
-          (open ? poses.filter(p => !atSeat(p) && p.inside?.id === overlay.id && p.inside.floor === overlay.inside.index).length : 0) }, []);
+          (open && overlay ? poses.filter(p => !atSeat(p) && insideOf(p).id === overlay.id && insideOf(p).floor === overlay.inside?.index).length : 0) }, []);
     },
     dispose: layer.dispose,
   };

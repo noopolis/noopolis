@@ -18,13 +18,13 @@ export interface WorldGraph {
   dispose(): void;
 }
 
-function member(scene: MountedScene, name: string): ((...args: unknown[]) => unknown) | undefined {
+function member(scene: MountedScene, name: Exclude<keyof MountedScene, "owner">): ((...args: unknown[]) => unknown) | undefined {
   const value = scene[name];
   return typeof value === "function" ? (...args: unknown[]): unknown => Reflect.apply(value, scene, args) : undefined;
 }
 
 export function worldGraph(scene: MountedScene): WorldGraph {
-  const call = (name: string, ...args: unknown[]): unknown => member(scene, name)?.(...args);
+  const call = (name: Exclude<keyof MountedScene, "owner">, ...args: unknown[]): unknown => member(scene, name)?.(...args);
   return {
     get owner() { return scene.owner; },
     get canFocus() { return !!member(scene, "focus"); },

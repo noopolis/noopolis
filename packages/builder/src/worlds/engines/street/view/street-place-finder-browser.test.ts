@@ -1,19 +1,22 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import type { Browser } from "playwright-core";
 import { test } from "vitest";
 import { openPlaceFinder } from "../../../../../scripts/place-finder-driver.ts";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
+const launch = async (): Promise<Browser> => {
+  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
+  return chromium.launch({ headless: true, channel: "chrome" });
+};
 
 test("the finder takes a map pin, a typed name and a resident to their real places", { skip: !driver, timeout: 35000 }, async t => {
-  const { chromium } = await import(driver);
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const browser = await launch();
   t.onTestFinished(() => browser.close());
   const project = canalMetropolis(50);
   const page = await browser.newPage({ viewport: { width: 1320, height: 840 }, reducedMotion: "reduce", offline: true });
-  const errors = [];
+  const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   page.setDefaultTimeout(5500);
   await page.addInitScript(({ key, data }) => localStorage.setItem(key, JSON.stringify(data)), {
@@ -36,6 +39,7 @@ test("the finder takes a map pin, a typed name and a resident to their real plac
   const busId = await bus.getAttribute("data-place-id");
   const pin = terminals.and(finder.locator('[data-finder-place="' + busId + '"]'));
   const icon = await pin.locator("rect").boundingBox();
+  assert.ok(icon);
   await page.mouse.click(icon.x + icon.width / 2, icon.y + icon.height / 2);
   await city.locator(".orbit-path").getByText("Bus station", { exact: true }).waitFor();
   assert.equal(await city.getAttribute("data-city-landmark"), busId);
@@ -54,6 +58,7 @@ test("the finder takes a map pin, a typed name and a resident to their real plac
   await filters.getByRole("button", { name: "Agents" }).click();
   assert.equal(await finder.getByRole("option").count(), project.people.length);
   const person = project.people[0];
+  assert.ok(person);
   await search.fill(person.name);
   await search.press("Enter");
   await page.locator('#inspector[data-entity="' + person.id + '"]').waitFor();
@@ -62,8 +67,7 @@ test("the finder takes a map pin, a typed name and a resident to their real plac
 });
 
 test("canceling the phone finder preserves the Library preview, its camera and local projects", { skip: !driver }, async t => {
-  const { chromium } = await import(driver);
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const browser = await launch();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 390, height: 760 }, hasTouch: true, offline: true, reducedMotion: "reduce" });
   page.setDefaultTimeout(5500);
