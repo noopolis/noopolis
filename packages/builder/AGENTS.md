@@ -38,11 +38,12 @@ worlds/
   contract/    WorldEngine and its types, skin dressing, runWorldContractTests, typed DOM-free services
   engines/     street (city, metropolis, roman-empire), building (building, summit, mind), hierarchy
     <id>/      index.ts (the engine as the contract sees it), and up to three folders:
-               layout/  pure geometry: no meshes, no DOM, no three.js
-               three/   DOM-free meshes (scene builders, robots, signs) and the three.js renderer
+               layout/  pure geometry: scene builders, router, solids, no vertex buffers, no DOM, no three.js
+               three/   DOM-free meshes (vertex buffers, robots, signs) and the three.js renderer
                view/    the DOM side: buttons, labels, input, live overlay, thumbnails
   shared/      the same three folders for what two engines use: layout/ (cameras, city and building layout,
-               walking, weather streams), three/ (cityMesh, interiors, robots, traffic, the scene renderer,
+               city solids, interior furnishing, live anchors, walking, weather streams), three/ (cityMesh
+               buffers, building and cutaway meshes, signs, robots, traffic, the scene renderer,
                orbit and axis cameras, WebGL surface, strokes) and view/ (scene painter and picking, the
                software painter, live layer, orbit input, camera flight, floor navigation, wall outlines)
   host/        mounts whichever engine the manifest hands it, thumbnails (the pane markup is workbench/world-pane)
@@ -54,12 +55,16 @@ worlds/
 - An engine mounts with its skin's dressing (vocabulary and transport names) and returns a view with
   `draw`, `resize`, `zoom`, `fit`, `pick(point)`, `setLiveFrame(frame)` and `dispose`. It draws observed
   frames and keeps no clock. `manifest-browser.test.ts` runs the contract kit against every engine.
-- dependency-cruiser keeps `layout/` free of `three/`, `view/` and DOM modules, `three/` below `view/` and the
-  layers above `worlds/`, engines apart, `shared/` free of engines and the host free of engine imports, and
-  three.js inside the `three/` folders. ESLint bans DOM globals in `layout/`. `three/` code that needs the DOM
+- dependency-cruiser keeps `layout/` free of `three/`, `view/`, three.js and DOM modules, `three/` below `view/`
+  and the layers above `worlds/`, engines apart, `shared/` free of engines and the host free of engine imports,
+  three.js inside the `three/` folders, and everything `simulation/` and the CLI reach free of `three/`, `view/`,
+  the host, the manifest and three.js (`session-reads-layout`). ESLint bans DOM globals in `layout/`. `three/` code that needs the DOM
   reaches it only through `globalThis` at call time (native sign glyphs), so plain Node still loads it.
+- Street layout builds a scene as solids (`shared/layout/city-solids.ts`: faces, owners, no vertex buffers),
+  which the session reads for clearance. `three/street-drawing.ts` builds the view's scenes from the same
+  builders with names lettered through a `StreetDressing` and derives the vertex buffers (`asMesh`).
 - `contract/services.ts` hands the live session, the world builder and the CLI the street scene builders,
-  router and pedestrian navigation with their real types.
+  router and pedestrian navigation from `layout/` with their real types.
 - Helpers only tests import are named `*-test-support.ts`; the dependency rules treat them as tests.
 - A WebGL view reports `memory()`; the contract kit fails if GPU geometry or textures survive `dispose()`.
 
