@@ -11,12 +11,12 @@ npx noopolis ./canal-ward
 
 ## Repository
 
-This is an npm workspaces monorepo. With Node.js 22 or later:
+This is a pnpm workspace. With Node.js 22.18 or later and pnpm (the version in
+`packageManager`, for example through `corepack enable`):
 
 ```sh
-npm ci
-npm run build
-npm test
+pnpm install
+pnpm verify
 ```
 
 | Path | Package | Role |
@@ -25,16 +25,18 @@ npm test
 | `packages/noopolis/` | `noopolis` | CLI: folder launcher, `create`, exported harness files |
 | `packages/registry/` | `@noopolis/registry` and `@noopolis/{society,org,team,skin}-*` | One package per Library preset |
 | `website/` | `@noopolis/website` | Static Astro site: builder at `/`, `/docs`, `/blog` |
-| `scripts/` | | Test runner and registry generator |
+| `scripts/` | | Registry generator, `pnpm verify` and the shrink-only ratchet lists |
 
-`npm run build` builds the builder and the website. The website output in
-`website/dist` is fully static. Browser tests run with
-`NOOPOLIS_PLAYWRIGHT=playwright-core npm test` after a build.
+`pnpm verify` builds everything, checks the dependency rules, lints, type-checks
+and runs the tests; CI runs exactly that. `pnpm verify:fast` checks only the
+files changed on the branch. `pnpm test:browser` adds the headless Chrome tests
+and the golden render snapshots. The website output in `website/dist` is fully
+static. Lasting design decisions are in [docs/architecture.md](docs/architecture.md).
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Using the builder
 
-Start the Vite development server with `npm run dev`.
+Start the Vite development server with `pnpm dev`.
 Open the address Vite prints. [Local Noopolis app](http://127.0.0.1:55520/)
 Choose **New society**, **New organization**, **Use a preset**, or **Open saved**.
 Projects are saved in this browser. Open a project to enter its canvas and agent roster.
@@ -253,13 +255,13 @@ apply a newer configuration to an existing placement.
 
 ## Folder launcher
 
-With Node.js 22 or later, open a local folder in the editor.
+With Node.js 22.18 or later, open a local folder in the editor.
 
 ```sh
-npm ci
-npm run build
+pnpm install
+pnpm build
 mkdir -p .local/my-society
-node packages/noopolis/bin/noopolis.js .local/my-society
+node packages/noopolis/dist/noopolis.js .local/my-society
 ```
 
 `noopolis create <society|organization|team|skin> <name> [dir]` writes a
@@ -272,17 +274,17 @@ documents and session-only recall packets have separate roles.
 
 ## Development and production
 
-Vite serves the source with React Fast Refresh. `npm start` runs the same app.
-Use `npm start -- ./my-society` to edit an existing folder in development. The packaged
+Vite serves the source with React Fast Refresh. `pnpm start` runs the same app.
+Use `pnpm start ./my-society` to edit an existing folder in development. The packaged
 folder launcher serves the production build on loopback.
 
-`npm run build` writes the static app to `packages/builder/dist/`. Run
-`npm run preview -w @noopolis/builder` to open that build locally. Static servers can serve it at the root or a subfolder,
+`pnpm build` writes the static app to `packages/builder/dist/`. Run
+`pnpm --filter @noopolis/builder preview` to open that build locally. Static servers can serve it at the root or a subfolder,
 including direct visits to Canvas, Agents and Library. For a standalone
 offline copy, open the generated `packages/builder/dist/offline.html`.
 
 Builder code lives in layered feature folders under `packages/builder/src/`, each
-behind an `index.js` barrel; `npm run lint:deps` checks the layers, cycles and
+behind an `index.js` barrel; `pnpm lint:deps` checks the layers, cycles and
 package boundaries. React owns the menus, palette, inspector and editor surface in `packages/builder/src/app/`.
 Wouter handles client navigation. The editor surface mounts and disposes the
 canvas engines. The build compiles the official organization folders into the Library.

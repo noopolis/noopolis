@@ -1,36 +1,60 @@
 # Noopolis working guide
 
-Use Spawnfile's documented formats for agents, teams, instructions, tools, and
-communication. Use Simfile's documented formats and interfaces for world events,
-observations, and replay. Keep editor code local to this repository.
-
+Noopolis is a visual editor for agent societies. It uses Spawnfile's
+documented formats for agents, teams, instructions, tools and communication,
+and Simfile's documented formats for world events, observations and replay.
+Lasting decisions are in [docs/architecture.md](docs/architecture.md).
 
 ## Layout
 
-This is an npm workspaces monorepo. Install once at the root with `npm install`.
+A pnpm workspace (Node.js 22.18 or later, pnpm from `packageManager`).
 
-- `packages/builder/` is `@noopolis/builder`, the web app and its build scripts.
-- `packages/noopolis/` is the `noopolis` CLI: folder launcher, `create`, and `exports/`.
-- `packages/registry/` holds one npm package per Library preset and the `registry.json` index.
-- `website/` is the static Astro site: the builder at `/`, docs at `/docs`, blog at `/blog`.
-- `scripts/` holds repo-level helpers: the test runner and the registry generator.
+| Path | Package | Holds |
+|---|---|---|
+| `packages/builder/` | `@noopolis/builder` | The web app, its build scripts and golden render snapshots. Its guide has the source folder map. |
+| `packages/noopolis/` | `noopolis` | The CLI: folder launcher, `create`, and `exports/` harness files. TypeScript built with tsup. |
+| `packages/registry/` | `@noopolis/registry` and one package per preset | Generated registry packages and `registry.json`. |
+| `website/` | `@noopolis/website` | The static Astro site: builder at `/`, docs at `/docs`, blog at `/blog`. |
+| `scripts/` | (repo) | Registry generator, `verify.ts`, and the shrink-only ratchet lists in `ratchets/`. |
+
+Each package has one `AGENTS.md` (with a `CLAUDE.md` symlink). Read it before
+working there.
+
+## Commands
+
+```sh
+pnpm install
+pnpm verify          # the one pass/fail check; CI runs exactly this
+pnpm verify:fast     # changed files only: types, ESLint and related tests
+pnpm test:browser    # every test plus headless Chrome tests and golden renders
+pnpm build           # builder, CLI and website
+pnpm dev             # Vite dev server for the builder
+pnpm start [folder]  # dev server editing a project folder
+pnpm registry        # regenerate the registry packages
+```
+
+`pnpm verify` runs, in order: build, dependency rules (`pnpm lint:deps`),
+ESLint (`pnpm lint`), types (`tsc -b`) and Vitest, whose suite includes the
+registry drift check and the ratchets. It stops at the first failure and
+prints each step's time.
 
 ## Rules
 
-- Other workspaces import builder code by package name, one feature barrel at a
-  time (`@noopolis/builder/<feature>`). The builder never imports the CLI; its
-  build reads `packages/noopolis/exports/` as text.
-- `npm run lint:deps` checks cycles, orphans, workspace boundaries and the
-  builder's layers. `npm test` runs it first.
-- Registry package files are generated. Edit organizations in `org-*/source/`,
-  then run `npm run registry`.
+- TypeScript everywhere except the builder's `src/`, which converts folder by
+  folder later. Strict base config (`tsconfig.base.json`), no `any`, explicit
+  or implicit. At a boundary with untyped builder JavaScript, name the shape
+  you rely on instead of reaching for `any`.
+- Ratchets only shrink: `scripts/ratchets/raw-html.txt` (files that still
+  write raw HTML) and `scripts/ratchets/builder-js.txt` (builder JavaScript
+  files). A test fails if a listed file no longer needs its line.
+- Other workspaces import builder code by package name, one feature barrel at
+  a time (`@noopolis/builder/<feature>`). The builder never imports the CLI;
+  its build reads `packages/noopolis/exports/` as text.
+- Registry package files are generated. Edit organizations in
+  `packages/registry/org-*/source/`, then run `pnpm registry`.
 - Everything ships static. The website has no server adapter.
-- Never publish packages or push from an agent session.
-
-## Checks
-
-```sh
-npm run build
-npm test
-NOOPOLIS_PLAYWRIGHT=playwright-core npm test
-```
+- Tests live beside the files they cover. Browser tests skip unless
+  `NOOPOLIS_PLAYWRIGHT` is set; `pnpm test:browser` sets it. They are headless
+  and can flake under load: rerun a failing file alone before trusting it.
+- Use local binaries (`node_modules/.bin/...` or `pnpm <script>`), never `npx`.
+- Files stay under 400 lines. Never publish packages or push from an agent session.

@@ -133,9 +133,7 @@
     "scripts/*-driver.ts",
     "!src/app/",
     "!src/assets/",
-    "!src/**/*.test.js",
-    "!src/**/AGENTS.md",
-    "!src/**/CLAUDE.md"
+    "!src/**/*.test.js"
   ],
   "engines": {
     "node": ">=22"
