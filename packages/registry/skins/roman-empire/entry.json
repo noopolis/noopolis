@@ -1,0 +1,47 @@
+{
+  "kind": "skin",
+  "slug": "roman-empire",
+  "name": "Roman Empire",
+  "description": "Follow roads across provinces, then enter a city to meet its residents.",
+  "version": "0.1.0",
+  "order": 50,
+  "tags": [
+    "street",
+    "historical"
+  ],
+  "look": {
+    "engine": "street",
+    "artSet": "roman"
+  },
+  "picker": {
+    "tab": "Empire",
+    "icon": "compass"
+  },
+  "preview": "society/roman-empire",
+  "vocabulary": {
+    "district": "province",
+    "car": "cart",
+    "bicycle": "horse"
+  },
+  "transport": {
+    "walk": {
+      "name": "Walk"
+    },
+    "horse": {
+      "name": "Horse"
+    },
+    "cart": {
+      "name": "Cart"
+    },
+    "boat": {
+      "name": "Roman boat"
+    }
+  },
+  "behavior": {
+    "placeKinds": {
+      "archive": "archive",
+      "granary": "granary",
+      "textiles": "fullery"
+    }
+  }
+}

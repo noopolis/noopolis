@@ -1,0 +1,16 @@
+{
+  "kind": "team",
+  "slug": "news-desk",
+  "name": "News desk",
+  "description": "An editor and a producer turn checked reporting into the daily bulletin.",
+  "version": "0.1.0",
+  "order": 10,
+  "tags": [
+    "newsroom"
+  ],
+  "skin": "skin/building",
+  "subteam": {
+    "of": "organization/local-newsroom",
+    "id": "news-desk"
+  }
+}

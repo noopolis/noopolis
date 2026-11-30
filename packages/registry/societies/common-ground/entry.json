@@ -1,0 +1,15 @@
+{
+  "kind": "society",
+  "slug": "common-ground",
+  "name": "Common Ground",
+  "description": "A cooperative studio for engineering, design and field research.",
+  "version": "0.1.0",
+  "order": 80,
+  "tags": [
+    "studio"
+  ],
+  "skin": "skin/city",
+  "world": {
+    "generator": "common-ground"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "kind": "society",
+  "slug": "roman-empire",
+  "name": "Roman Empire",
+  "description": "Follow families and workplaces from Rome to Ostia and Pompeii. This fictional society uses a schematic map inspired by Roman Italy.",
+  "version": "0.1.0",
+  "order": 30,
+  "tags": [
+    "historical",
+    "city"
+  ],
+  "skin": "skin/roman-empire",
+  "world": {
+    "file": "project.json"
+  }
+}

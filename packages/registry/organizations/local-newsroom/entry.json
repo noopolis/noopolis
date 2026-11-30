@@ -1,0 +1,13 @@
+{
+  "kind": "organization",
+  "slug": "local-newsroom",
+  "name": "Local newsroom",
+  "description": "A news desk and field reporters follow a local story from tip to bulletin.",
+  "version": "0.1.0",
+  "order": 20,
+  "tags": [
+    "newsroom"
+  ],
+  "skin": "skin/building",
+  "source": "source"
+}

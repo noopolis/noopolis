@@ -1,0 +1,13 @@
+{
+  "kind": "organization",
+  "slug": "clank-and-slop",
+  "name": "Clank & Slop",
+  "description": "Twelve agents choose, report, review and compose a daily newspaper.",
+  "version": "0.1.0",
+  "order": 10,
+  "tags": [
+    "newsroom"
+  ],
+  "skin": "skin/building",
+  "source": "source"
+}

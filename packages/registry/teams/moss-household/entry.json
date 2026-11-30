@@ -1,0 +1,15 @@
+{
+  "kind": "team",
+  "slug": "moss-household",
+  "name": "Moss household",
+  "description": "One parent and a child who grow herbs on their windowsill.",
+  "version": "0.1.0",
+  "order": 60,
+  "tags": [
+    "household"
+  ],
+  "skin": "skin/city",
+  "world": {
+    "file": "project.json"
+  }
+}

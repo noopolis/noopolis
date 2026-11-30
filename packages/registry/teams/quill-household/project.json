@@ -1,0 +1,62 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "id": "family-library",
+    "name": "Quill household",
+    "description": "",
+    "teams": [
+      {
+        "id": "quill-household",
+        "name": "Quill household",
+        "parentId": null,
+        "color": "gold",
+        "description": "Two partners who restore old radios together.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household"
+      }
+    ],
+    "people": [
+      {
+        "id": "quill-3",
+        "name": "Quill-3",
+        "householdRole": "adult",
+        "role": "Household member",
+        "teamIds": [
+          "quill-household"
+        ],
+        "tools": [],
+        "story": "Keeps a notebook of repairs.",
+        "goal": "",
+        "instructions": "",
+        "portrait": -1,
+        "traits": []
+      },
+      {
+        "id": "dial-6",
+        "name": "Dial-6",
+        "householdRole": "adult",
+        "role": "Household member",
+        "teamIds": [
+          "quill-household"
+        ],
+        "tools": [],
+        "story": "Collects recordings of local broadcasts.",
+        "goal": "",
+        "instructions": "",
+        "portrait": -1,
+        "traits": []
+      }
+    ],
+    "relations": [
+      {
+        "id": "tie-0",
+        "from": "quill-3",
+        "to": "dial-6",
+        "type": "Is partnered with",
+        "note": ""
+      }
+    ]
+  }
+}

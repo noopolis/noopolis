@@ -1,0 +1,27 @@
+{
+  "kind": "skin",
+  "slug": "mind",
+  "name": "Robot mind",
+  "description": "A robot head whose compartments hold the inner archetypes, with the persona speaking at the face.",
+  "version": "0.1.0",
+  "order": 10,
+  "tags": [
+    "agent",
+    "interior"
+  ],
+  "look": {
+    "engine": "building",
+    "artSet": "robot-head"
+  },
+  "picker": {
+    "tab": "Mind",
+    "icon": "agent"
+  },
+  "preview": "team/luna-mind",
+  "vocabulary": {
+    "team": "compartment",
+    "meeting": "inner council"
+  },
+  "transport": {},
+  "behavior": {}
+}

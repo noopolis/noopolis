@@ -1,0 +1,16 @@
+{
+  "kind": "team",
+  "slug": "field-reporting",
+  "name": "Field reporting",
+  "description": "Two local reporters and a photojournalist gather independent accounts.",
+  "version": "0.1.0",
+  "order": 20,
+  "tags": [
+    "newsroom"
+  ],
+  "skin": "skin/building",
+  "subteam": {
+    "of": "organization/local-newsroom",
+    "id": "field-reporting"
+  }
+}

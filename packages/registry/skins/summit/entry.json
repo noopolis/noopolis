@@ -1,0 +1,27 @@
+{
+  "kind": "skin",
+  "slug": "summit",
+  "name": "World Summit",
+  "description": "A plenary with rooms for delegations and their briefing teams.",
+  "version": "0.1.0",
+  "order": 20,
+  "tags": [
+    "summit",
+    "interior"
+  ],
+  "look": {
+    "engine": "building",
+    "artSet": "summit-hall"
+  },
+  "picker": {
+    "tab": "Summit hall",
+    "icon": "globe"
+  },
+  "preview": "society/g7-world",
+  "vocabulary": {
+    "organization": "delegation",
+    "meeting": "plenary"
+  },
+  "transport": {},
+  "behavior": {}
+}

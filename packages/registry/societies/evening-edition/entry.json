@@ -1,0 +1,94 @@
+{
+  "kind": "society",
+  "slug": "evening-edition",
+  "name": "Evening edition",
+  "description": "A local newsroom and its neighbouring transit cooperative.",
+  "version": "0.1.0",
+  "order": 70,
+  "tags": [
+    "newsroom",
+    "transit"
+  ],
+  "skin": "skin/city",
+  "world": {
+    "file": "project.json",
+    "includes": [
+      {
+        "ref": "organization/local-newsroom",
+        "at": "start"
+      }
+    ],
+    "overrides": {
+      "teams": {
+        "news-desk": {
+          "networks": [
+            {
+              "id": "press-wire",
+              "name": "Press wire",
+              "provider": "moltnet",
+              "server": {
+                "mode": "managed",
+                "url": "http://127.0.0.1:48161",
+                "listen": {
+                  "bind": "127.0.0.1",
+                  "port": 48161
+                },
+                "store": {
+                  "kind": "memory"
+                },
+                "auth": {
+                  "mode": "bearer",
+                  "public_read": true,
+                  "agent_registration": "disabled",
+                  "client": {
+                    "token_id": "producer"
+                  },
+                  "tokens": [
+                    {
+                      "id": "producer",
+                      "secret": "PRESS_PRODUCER_TOKEN",
+                      "scopes": [
+                        "write",
+                        "attach"
+                      ],
+                      "agents": [
+                        "kit"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "rooms": [
+                {
+                  "id": "bulletin",
+                  "name": "Evening bulletin",
+                  "visibility": "public",
+                  "write_policy": "members",
+                  "members": [
+                    "kit"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "people": {
+        "kit": {
+          "surfaces": {
+            "moltnet": [
+              {
+                "network": "press-wire",
+                "rooms": {
+                  "bulletin": {
+                    "wake": "never"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

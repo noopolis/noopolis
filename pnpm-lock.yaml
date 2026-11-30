@@ -17,96 +17,6 @@ importers:
       '@noopolis/model':
         specifier: workspace:*
         version: link:packages/model
-      '@noopolis/org-clank-and-slop':
-        specifier: workspace:*
-        version: link:packages/registry/org-clank-and-slop
-      '@noopolis/org-local-newsroom':
-        specifier: workspace:*
-        version: link:packages/registry/org-local-newsroom
-      '@noopolis/org-product-studio':
-        specifier: workspace:*
-        version: link:packages/registry/org-product-studio
-      '@noopolis/org-ward-assembly':
-        specifier: workspace:*
-        version: link:packages/registry/org-ward-assembly
-      '@noopolis/skin-building':
-        specifier: workspace:*
-        version: link:packages/registry/skin-building
-      '@noopolis/skin-city':
-        specifier: workspace:*
-        version: link:packages/registry/skin-city
-      '@noopolis/skin-hierarchy':
-        specifier: workspace:*
-        version: link:packages/registry/skin-hierarchy
-      '@noopolis/skin-metropolis':
-        specifier: workspace:*
-        version: link:packages/registry/skin-metropolis
-      '@noopolis/skin-mind':
-        specifier: workspace:*
-        version: link:packages/registry/skin-mind
-      '@noopolis/skin-roman-empire':
-        specifier: workspace:*
-        version: link:packages/registry/skin-roman-empire
-      '@noopolis/skin-summit':
-        specifier: workspace:*
-        version: link:packages/registry/skin-summit
-      '@noopolis/society-canal-metropolis':
-        specifier: workspace:*
-        version: link:packages/registry/society-canal-metropolis
-      '@noopolis/society-canal-ward':
-        specifier: workspace:*
-        version: link:packages/registry/society-canal-ward
-      '@noopolis/society-common-ground':
-        specifier: workspace:*
-        version: link:packages/registry/society-common-ground
-      '@noopolis/society-european-summit-district':
-        specifier: workspace:*
-        version: link:packages/registry/society-european-summit-district
-      '@noopolis/society-evening-edition':
-        specifier: workspace:*
-        version: link:packages/registry/society-evening-edition
-      '@noopolis/society-evian-newsroom':
-        specifier: workspace:*
-        version: link:packages/registry/society-evian-newsroom
-      '@noopolis/society-g20-world':
-        specifier: workspace:*
-        version: link:packages/registry/society-g20-world
-      '@noopolis/society-g7-world':
-        specifier: workspace:*
-        version: link:packages/registry/society-g7-world
-      '@noopolis/society-press-shift':
-        specifier: workspace:*
-        version: link:packages/registry/society-press-shift
-      '@noopolis/society-roman-empire':
-        specifier: workspace:*
-        version: link:packages/registry/society-roman-empire
-      '@noopolis/team-design-research':
-        specifier: workspace:*
-        version: link:packages/registry/team-design-research
-      '@noopolis/team-development':
-        specifier: workspace:*
-        version: link:packages/registry/team-development
-      '@noopolis/team-field-reporting':
-        specifier: workspace:*
-        version: link:packages/registry/team-field-reporting
-      '@noopolis/team-lumen-household':
-        specifier: workspace:*
-        version: link:packages/registry/team-lumen-household
-      '@noopolis/team-luna-mind':
-        specifier: workspace:*
-        version: link:packages/registry/team-luna-mind
-      '@noopolis/team-moss-household':
-        specifier: workspace:*
-        version: link:packages/registry/team-moss-household
-      '@noopolis/team-news-desk':
-        specifier: workspace:*
-        version: link:packages/registry/team-news-desk
-      '@noopolis/team-quill-household':
-        specifier: workspace:*
-        version: link:packages/registry/team-quill-household
-      '@noopolis/team-selene-mind':
-        specifier: workspace:*
-        version: link:packages/registry/team-selene-mind
       '@types/node':
         specifier: 22.20.7
         version: 22.20.7
@@ -134,6 +44,9 @@ importers:
       '@noopolis/model':
         specifier: workspace:*
         version: link:../model
+      '@noopolis/registry':
+        specifier: workspace:*
+        version: link:../registry
       fflate:
         specifier: 0.8.3
         version: 0.8.3
@@ -244,66 +157,6 @@ importers:
         version: 3.2.4(@types/debug@4.1.13)(@types/node@22.20.7)(lightningcss@1.33.0)(supports-color@7.2.0)(tsx@4.23.15)(yaml@2.9.1)
 
   packages/registry: {}
-
-  packages/registry/org-clank-and-slop: {}
-
-  packages/registry/org-local-newsroom: {}
-
-  packages/registry/org-product-studio: {}
-
-  packages/registry/org-ward-assembly: {}
-
-  packages/registry/skin-building: {}
-
-  packages/registry/skin-city: {}
-
-  packages/registry/skin-hierarchy: {}
-
-  packages/registry/skin-metropolis: {}
-
-  packages/registry/skin-mind: {}
-
-  packages/registry/skin-roman-empire: {}
-
-  packages/registry/skin-summit: {}
-
-  packages/registry/society-canal-metropolis: {}
-
-  packages/registry/society-canal-ward: {}
-
-  packages/registry/society-common-ground: {}
-
-  packages/registry/society-european-summit-district: {}
-
-  packages/registry/society-evening-edition: {}
-
-  packages/registry/society-evian-newsroom: {}
-
-  packages/registry/society-g20-world: {}
-
-  packages/registry/society-g7-world: {}
-
-  packages/registry/society-press-shift: {}
-
-  packages/registry/society-roman-empire: {}
-
-  packages/registry/team-design-research: {}
-
-  packages/registry/team-development: {}
-
-  packages/registry/team-field-reporting: {}
-
-  packages/registry/team-lumen-household: {}
-
-  packages/registry/team-luna-mind: {}
-
-  packages/registry/team-moss-household: {}
-
-  packages/registry/team-news-desk: {}
-
-  packages/registry/team-quill-household: {}
-
-  packages/registry/team-selene-mind: {}
 
   website:
     dependencies:

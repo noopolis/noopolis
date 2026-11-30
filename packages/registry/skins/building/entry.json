@@ -1,0 +1,26 @@
+{
+  "kind": "skin",
+  "slug": "building",
+  "name": "Office building",
+  "description": "A cutaway building with floors, offices and a desk for each member.",
+  "version": "0.1.0",
+  "order": 60,
+  "tags": [
+    "interior",
+    "modern"
+  ],
+  "look": {
+    "engine": "building",
+    "artSet": "office"
+  },
+  "picker": {
+    "tab": "Building",
+    "icon": "org"
+  },
+  "preview": "organization/ward-assembly",
+  "vocabulary": {
+    "team": "office"
+  },
+  "transport": {},
+  "behavior": {}
+}

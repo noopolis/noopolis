@@ -1,6 +1,5 @@
 packages:
   - packages/*
-  - packages/registry/*
   - website
 allowBuilds:
   esbuild: true
