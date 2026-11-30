@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { mergeRoadChanges, readPublicTransport, type Society } from "@noopolis/model";
 import { saveDownload } from "../../simulation/export/index.ts";
 import { checkWorldInput, frameTransition, openWorldWorker, type LiveFrame } from "../../simulation/live/index.ts";
+import { SkyDial } from "../../ui/components.ts";
+import { skins } from "../../worlds/contract/index.ts";
 import { LiveSettings } from "./LiveSettings.tsx";
 import { LiveTransit, LiveVehicles } from "./LiveVehicles.tsx";
 import { eventLines, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine } from "./live-log.ts";
@@ -197,6 +199,9 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
   const w = output?.frame.weather;
   const phase = output?.frame.daylight?.phase;
   const sky = [phase && (phase[0] ?? "").toUpperCase() + phase.slice(1), w && weatherText(w, phase)].filter(Boolean).join(" · ");
+  const minute = output && input ? output.localMinute ?? input.settings.startMinute + output.simTime / 60 : undefined;
+  // Skins from before clocks read the hour off a sundial; the dial is looks only.
+  const face = skins.resolve(project).artSet === "roman" ? "sundial" : "dial";
   async function save(next: Society): Promise<void> {
     const { input: checked, error: invalid } = inputFor(next);
     if (invalid) throw Error(invalid);
@@ -223,8 +228,10 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
         setRunning(!running);
       }}><span aria-hidden="true">{running ? "Ⅱ" : "▶"}</span></button>}
       <button type="button" ref={trigger} aria-label="Show session activity" aria-expanded={panel === "activity"} onClick={() => setPanel(panel === "activity" ? "" : "activity")}>
-        <span className={"live-dot" + (running && !failure ? " on" : "")} />{failure ? "Session issue" : output && input ? timeText(output.localMinute ?? input.settings.startMinute + output.simTime / 60) : "Opening"}
-        {sky && <span className="live-sky">{sky}</span>}</button>
+        {minute !== undefined && !failure && <SkyDial face={face} state={{ minute, cloud: w?.cloud ?? 0, rain: w?.rain ?? 0, wind: w?.wind ?? 0 }} />}
+        <span className="live-clock"><span className="live-time"><span className={"live-dot" + (running && !failure ? " on" : "")} />
+          {failure ? "Session issue" : minute !== undefined ? timeText(minute) : "Opening"}</span>
+        {sky && <span className="live-sky">{sky}</span>}</span></button>
       <button type="button" ref={settingsTrigger} aria-label="Edit live session" aria-expanded={panel === "settings"} onClick={() => setPanel(panel === "settings" ? "" : "settings")}>Session</button>
     </div>
     {panel && <section className="live-popover" role="region" aria-label={panel === "activity" ? "Session activity" : "Session settings"}>
@@ -239,8 +246,8 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
       <LiveVehicles project={project} input={input} target={target} frame={output.frame} close={close} />
       <LiveTransit frame={output.frame} stops={input.transitStops} minutesPerTick={input.minutesPerTick} />
       {w && <dl className="live-conditions">{(["sun", "cloud", "rain", "wet", "wind"] as const).map(key =>
-        <div key={key}><dt>{key === "wet" ? "Wet ground" : key}</dt><dd>{Math.round(w[key] * 100)}%</dd></div>)}
-        <div><dt>Wind direction</dt><dd>{Math.round(w.direction)}°</dd></div></dl>}
+        <div key={key} className="stat-tile"><dt>{key === "wet" ? "Wet ground" : key}</dt><dd>{Math.round(w[key] * 100)}%</dd></div>)}
+        <div className="stat-tile"><dt>Wind direction</dt><dd>{Math.round(w.direction)}°</dd></div></dl>}
       {!!output.warnings.length && <details><summary>World notes ({output.warnings.length})</summary>{output.warnings.map((line, i) => <p key={i}>{line}</p>)}</details>}
       <ol className="live-log">{entries.slice(-12).reverse().map((e, i) => <li key={i}><span>{e.tick}</span>{e.text}</li>)}</ol>
       <button className="button outline" type="button" disabled={recording} onClick={downloadRun} title="Record the current design from tick zero as JSONL">{recording ? "Recording…" : "Download session"}</button></>}
