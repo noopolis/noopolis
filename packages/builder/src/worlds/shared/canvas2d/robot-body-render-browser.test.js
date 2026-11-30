@@ -2,29 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 
-function compareBodies(backend, cityPainter, cityCamera, cityMesh, trafficInstances, detailedRobotParts, placeAt) {
+function compareBodies(backend, testPainter, countGl, cityCamera, cityMesh, trafficInstances, detailedRobotParts, placeAt) {
   const canvas = document.createElement("canvas");
   canvas.width = 280; canvas.height = 180;
-  const context = canvas.getContext.bind(canvas);
-  const gl = backend === "software" ? null : context("webgl", { alpha: true, antialias: true });
-  if (!gl && backend !== "software") throw Error("WebGL unavailable");
-  const buffers = new Set();
-  let uploads = 0;
-  if (gl) {
-    const create = gl.createBuffer.bind(gl), remove = gl.deleteBuffer.bind(gl), upload = gl.bufferData.bind(gl);
-    gl.createBuffer = () => { const buffer = create(); buffers.add(buffer); return buffer; };
-    gl.deleteBuffer = buffer => { buffers.delete(buffer); remove(buffer); };
-    gl.bufferData = (target, data, usage) => { if (usage === gl.STATIC_DRAW) uploads++; upload(target, data, usage); };
-    if (backend === "plain") {
-      const extension = gl.getExtension.bind(gl);
-      gl.getExtension = name => name === "ANGLE_instanced_arrays" ? null : extension(name);
-    } else if (!gl.getExtension("ANGLE_instanced_arrays")) throw Error("Instancing unavailable");
-  }
-  canvas.getContext = (type, ...args) => type === "webgl" ? gl : context(type, ...args);
+  const gl = backend === "software" ? null : countGl();
   const read = document.createElement("canvas");
   read.width = canvas.width; read.height = canvas.height;
   const ctx = read.getContext("2d", { willReadFrequently: true });
-  const room = cityMesh(), painter = cityPainter(canvas, room);
+  const room = cityMesh(), painter = testPainter(backend, canvas, room);
   const camera = zoom => cityCamera([-2.5,2.5,-1,1], 1.6,
     { yaw: Math.PI / 2, tilt: .24, zoom, orbitPan: { x: 0, y: 0 } }, canvas.width, canvas.height, false, [0,.58,0]);
   const close = camera(1.7), far = camera(.22);
@@ -53,8 +38,8 @@ function compareBodies(backend, cityPainter, cityCamera, cityMesh, trafficInstan
     return half / visible;
   }
   const farAuto = picture(far, [walker]), farCheap = picture(far, [low]);
-  const nearAuto = picture(close, [walker]), warmed = uploads;
-  const nearRepeat = picture(close, [walker]), reuploads = uploads - warmed;
+  const nearAuto = picture(close, [walker]), warmed = gl?.uploads ?? 0;
+  const nearRepeat = picture(close, [walker]), reuploads = (gl?.uploads ?? 0) - warmed;
   const nearManual = picture(close, rich("standing", walker)), nearCheap = picture(close, [low]);
   const fade = picture(close, [{ ...walker, alpha: .5 }]);
   const floor = cityMesh(), marker = { id, ...walker.body, at: walker.at, heading: walker.heading,
@@ -89,12 +74,14 @@ function compareBodies(backend, cityPainter, cityCamera, cityMesh, trafficInstan
   painter.replace(floor);
   const baseActor = picture(close, null, null, motion(0));
   const cacheChange = Math.max(...[1, 3, 7].map(t => difference(baseActor, picture(close, null, null, motion(t)))));
-  const errors = gl?.getError() ?? 0;
+  const errors = gl?.error() ?? 0;
   painter.dispose();
+  const buffers = gl ? gl.created - gl.deleted : 0;
+  gl?.restore();
   return { far: difference(farAuto, farCheap), close: difference(nearAuto, nearManual),
     repeat: difference(nearAuto, nearRepeat), detail: difference(nearAuto, nearCheap), stepOpacity: opacity(nearAuto, fade),
     seat: difference(seat, seatManual), seatOpacity: opacity(seat, seatHalf), seatArea: difference(seat, empty),
-    absent: difference(absent, empty), wall: difference(blocked, wallOnly), picked, reuploads, buffers: buffers.size, errors,
+    absent: difference(absent, empty), wall: difference(blocked, wallOnly), picked, reuploads, buffers, errors,
     sleep: difference(sleepAuto, sleepManual), farSleep: difference(farSleep, farSleepCheap), idleChange, cacheChange,
     paused: difference(initial, frozen), reduce: difference(reduced, seat), eligibility };
 }
@@ -103,18 +90,20 @@ const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("each city painter draws the actual avatar, seats, floor fades and occluding walls", { skip: !driver }, async t => {
   const [{ chromium }, { build }] = await Promise.all([import(driver), import("esbuild")]);
   const bundle = await build({ stdin: { contents: `
-    import {cityCamera,cityPainter,placeAt} from "./city-painter.js";
+    import {sceneCamera as cityCamera} from "../layout/scene-camera.ts";
+    import {placeAt} from "../view/scene-picking.ts";
+    import {countGl,testPainter} from "../view/painter-test-support.ts";
     import {cityMesh} from "./city-mesh.js";
     import {trafficInstances} from "./traffic-models.js";
     import {detailedRobotParts} from "./robot-body.js";
-    window.sample = backend => (${compareBodies.toString()})(backend,cityPainter,cityCamera,cityMesh,trafficInstances,detailedRobotParts,placeAt);
+    window.sample = backend => (${compareBodies.toString()})(backend,testPainter,countGl,cityCamera,cityMesh,trafficInstances,detailedRobotParts,placeAt);
   `, resolveDir: fileURLToPath(new URL(".", import.meta.url)) }, bundle: true, write: false, logLevel: "silent" });
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage();
   await page.context().setOffline(true);
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
-  for (const backend of ["instanced", "plain", "software"]) {
+  for (const backend of ["webgl", "software"]) {
     const result = await page.evaluate(name => window.sample(name), backend);
     const info = backend + " " + JSON.stringify(result);
     for (const field of ["far", "close", "repeat", "seat", "absent", "wall", "reuploads", "buffers", "errors",

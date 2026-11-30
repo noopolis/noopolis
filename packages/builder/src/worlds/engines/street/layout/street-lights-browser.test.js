@@ -14,8 +14,8 @@ test("the actual lamp head and a bounded patch of pavement brighten in both nigh
           'import {metropolisScene} from "../canvas2d/street-models.js";',
           'import { streetLampPools } from "./street-lights.ts";',
           'import {cityLighting} from "../../../shared/canvas2d/city-lighting.js";',
-          'import {cityPainter} from "../../../shared/canvas2d/city-painter.js";',
-          "window.lampTest = { canalMetropolis, metropolisScene, streetLampPools, cityLighting, cityPainter };",
+          'import {testPainter} from "../../../shared/view/painter-test-support.ts";',
+          "window.lampTest = { canalMetropolis, metropolisScene, streetLampPools, cityLighting, testPainter };",
         ].join("\n"),
       }
     });
@@ -25,15 +25,12 @@ test("the actual lamp head and a bounded patch of pavement brighten in both nigh
     await page.addScriptTag({ content: script.outputFiles[0].text });
     for (const era of ["modern", "roman"]) for (const software of [false, true]) {
       const result = await page.evaluate(({ era, software }) => {
-        const { canalMetropolis, metropolisScene, streetLampPools, cityLighting, cityPainter } = window.lampTest;
+        const { canalMetropolis, metropolisScene, streetLampPools, cityLighting, testPainter } = window.lampTest;
         const design = canalMetropolis(1);
         design.cityArchitecture = era;
         const city = metropolisScene(design), lamp = city.streetPaths.lamps.at(-1);
         const canvas = document.createElement("canvas"), w = canvas.width = 290, h = canvas.height = 210;
-        const context = canvas.getContext.bind(canvas);
-        if (software) canvas.getContext = (type, options) => type === "2d" ? context(type, options) : null;
-        else if (!context("webgl", { antialias: true, alpha: true })) throw Error("WebGL unavailable");
-        const painter = cityPainter(canvas, city.mesh), pool = streetLampPools({ streetPaths: { lamps: [lamp] } });
+        const painter = testPainter(software ? "software" : "webgl", canvas, city.mesh), pool = streetLampPools({ streetPaths: { lamps: [lamp] } });
         const scale = 35, ox = w / 2 - lamp.emission[0] * scale, oy = h / 2 - lamp.emission[2] * scale;
         const camera = {
           w, h, scale, ox, oy, front: [0, 1, 0], right: [1, 0, 0], down: [0, 0, 1],
@@ -55,7 +52,7 @@ test("the actual lamp head and a bounded patch of pavement brighten in both nigh
           ground++;
           if (Math.hypot((x - ox) / scale - lamp.center[0], (y - oy) / scale - lamp.center[2]) > lamp.radius + .12) leaked++;
         }
-        painter.dispose?.();
+        painter.dispose();
         return { rim, ground, leaked };
       }, { era, software });
       assert.ok(result.rim > 8 && result.ground > 1000, JSON.stringify(result));

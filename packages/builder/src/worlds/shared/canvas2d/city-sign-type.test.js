@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 import { cityMesh } from "./city-mesh.js";
-import { placeAt } from "./city-painter.js";
+import { placeAt } from "../view/scene-picking.ts";
 import { drawSignLine, measureSign } from "./city-sign-type.js";
 import { glyphs } from "./city-sign-font.js";
 
@@ -93,18 +93,16 @@ test("a curved dimensional roof sign draws its bright face, shaded returns and a
     const { outputFiles } = await build({ stdin: { resolveDir: fileURLToPath(new URL(".",import.meta.url)),
       contents: `
         import { cityMesh } from "./city-mesh.js";
-        import {cityPainter} from "./city-painter.js";
+        import {testPainter} from "../view/painter-test-support.ts";
         import { drawSignLine } from "./city-sign-type.js";
         window.signPilot = backend => {
           document.body.replaceChildren();
           const canvas = document.createElement("canvas"); canvas.width = 720; canvas.height = 230;
           document.body.append(canvas); document.body.style.cssText="margin:0;background:#19282c";
-          const get = canvas.getContext.bind(canvas);
-          if (backend === "software") canvas.getContext = (kind,...args) => kind === "webgl" ? null : get(kind,...args);
           const m = cityMesh(); m.box(0,-.55,0,13,.55,2,"#76857c");
           m.box(0,-1.1,0,12.8,.55,1.9,"#b3a78e");
           drawSignLine(m,"École 78",{y:.13,z:.64,height:1.25,depth:.22,face:"#ffc47b",side:"#a8503c"});
-          const painter=cityPainter(canvas,m);
+          const painter=testPainter(backend,canvas,m);
           const yaw=.32, tilt=.25, c=Math.cos(yaw), s=Math.sin(yaw), ct=Math.cos(tilt), st=Math.sin(tilt);
           const cam={w:720,h:230,ox:360,oy:151,scale:52,right:[c,0,-s],down:[s*st,-ct,c*st],front:[s*ct,st,c*ct]};
           cam.project=p=>{const dot=a=>p.reduce((sum,v,i)=>sum+v*a[i],0);return{x:cam.ox+dot(cam.right)*cam.scale,

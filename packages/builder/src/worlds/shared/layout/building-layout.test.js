@@ -4,7 +4,8 @@ import { sceneKind } from "@noopolis/model";
 import { buildingLayout } from "./building-layout.ts";
 import { buildingMesh } from "../canvas2d/building-mesh.js";
 import { summitScene } from "../../engines/building/view/summit-scene.ts";
-import { cityCamera, placeAt } from "../canvas2d/city-painter.js";
+import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
+import { placeAt } from "../view/scene-picking.ts";
 import { summitWorld, evianReplay } from "../../../simulation/summit/index.ts";
 import { canalWard, projectFromTemplate, presets } from "../../../simulation/catalog/index.ts";
 

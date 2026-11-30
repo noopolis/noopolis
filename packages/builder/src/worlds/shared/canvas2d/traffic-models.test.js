@@ -59,37 +59,19 @@ test("colors share vehicle meshes, joined passengers share their ride, and the c
 });
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-test("moving vehicles share city depth in WebGL, plain WebGL and the software renderer", { skip: !driver }, async t => {
+test("moving vehicles share city depth in WebGL and the software renderer", { skip: !driver }, async t => {
   const [{ chromium }, { build }] = await Promise.all([import(driver), import("esbuild")]);
   const bundle = await build({ stdin: {
     contents: `
       import {cityMesh,illuminated} from "./city-mesh.js";
       import {cityLighting} from "./city-lighting.js";
-      import { cityCamera, cityPainter } from "./city-painter.js";
+      import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
+      import { countGl, testPainter } from "../view/painter-test-support.ts";
       import { trafficInstances } from "./traffic-models.js";
       window.inspectTraffic = backend => {
         const canvas = document.createElement("canvas");
         canvas.width = 384; canvas.height = 220;
-        const get = canvas.getContext.bind(canvas);
-        const gl = backend === "software" ? null : get("webgl", { alpha: true, antialias: true });
-        if (backend !== "software" && !gl) throw Error("WebGL unavailable");
-        let largestBatch = 0, uploads = 0;
-        if (gl) {
-          const upload = gl.bufferData.bind(gl);
-          gl.bufferData = (target, data, usage) => { if (usage === gl.STATIC_DRAW) uploads++; return upload(target,data,usage); };
-        }
-        if (backend === "instanced") {
-          const instances = gl.getExtension("ANGLE_instanced_arrays");
-          const draw = instances.drawArraysInstancedANGLE.bind(instances);
-          instances.drawArraysInstancedANGLE = (type,start,count,bodies) => {
-            largestBatch = Math.max(largestBatch,bodies); return draw(type,start,count,bodies);
-          };
-        }
-        if (backend === "plain") {
-          const extension = gl.getExtension.bind(gl);
-          gl.getExtension = name => name === "ANGLE_instanced_arrays" ? null : extension(name);
-        }
-        canvas.getContext = (type, ...args) => type === "webgl" ? gl : get(type, ...args);
+        const gl = backend === "software" ? null : countGl();
         const readCanvas = document.createElement("canvas");
         readCanvas.width = canvas.width; readCanvas.height = canvas.height;
         const read = readCanvas.getContext("2d", { willReadFrequently: true });
@@ -97,7 +79,7 @@ test("moving vehicles share city depth in WebGL, plain WebGL and the software re
         mesh.ground(0, 0, 14, 12, -.02, "#93846c");
         mesh.box(0, 0, 0, 5.2, 3.35, .85, "#a27665");
         mesh.box(0, 1.2, .44, 1, .8, .03, illuminated("#527d89"));
-        const painter = cityPainter(canvas, mesh);
+        const painter = testPainter(backend, canvas, mesh);
         const camera = cityCamera([-7,7,-6,6], 3, { yaw:0,tilt:.44,zoom:1,orbitPan:{x:0,y:0} },
           canvas.width, canvas.height, false, [0, .8, 0]);
         const picture = (specs, lighting) => {
@@ -116,7 +98,7 @@ test("moving vehicles share city depth in WebGL, plain WebGL and the software re
         };
         const moving = (x,z) => ({id:"car", mode:"drive",at:[x,0,z],heading:0});
         const behind = changed(picture([moving(0,-1.1)]));
-        const loaded = uploads;
+        const loaded = gl?.uploads ?? 0;
         const before = changed(picture([moving(-2.4,2.3)])), after = changed(picture([moving(2.4,2.3)]));
         const parked = changed(picture([moving(2.4,2.3)]));
         const paired = changed(picture([moving(-2.4,2.3), {...moving(2.4,2.3), id:"other"}]));
@@ -128,8 +110,10 @@ test("moving vehicles share city depth in WebGL, plain WebGL and the software re
           if (night[i] < base[i] * .5) dark++;
         }
         const restored = changed(picture([])).pixels;
+        const newUploads = (gl?.uploads ?? 0) - loaded, largestBatch = gl?.largestBatch ?? 0;
         painter.dispose();
-        return { behind, before, after, parked, paired, cleared, largestBatch, newUploads: uploads-loaded, amber, dark, restored };
+        gl?.restore();
+        return { behind, before, after, parked, paired, cleared, largestBatch, newUploads, amber, dark, restored };
       };`,
     resolveDir: fileURLToPath(new URL(".", import.meta.url)),
   }, bundle: true, write: false, format: "iife", logLevel: "silent" });
@@ -138,7 +122,7 @@ test("moving vehicles share city depth in WebGL, plain WebGL and the software re
   const page = await browser.newPage();
   await page.context().setOffline(true);
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
-  for (const backend of ["instanced", "plain", "software"]) {
+  for (const backend of ["webgl", "software"]) {
     const result = await page.evaluate(b => window.inspectTraffic(b), backend);
     assert.equal(result.behind.pixels, 0, backend + " draws the closed wall in front of the car");
     assert.ok(result.before.pixels > 70 && result.after.pixels > 70);
@@ -149,6 +133,6 @@ test("moving vehicles share city depth in WebGL, plain WebGL and the software re
     assert.ok(result.amber > 30 && result.dark > 1000, backend + " lights the window and darkens the street");
     assert.equal(result.restored, 0, backend + " restores the daylight colour without rebuilding the scene");
     assert.equal(result.newUploads, 0, "changing position or paint does not allocate another GPU model");
-    if (backend === "instanced") assert.equal(result.largestBatch, 2);
+    if (backend === "webgl") assert.equal(result.largestBatch, 2);
   }
 });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { framingPose } from "./camera-flight.js";
 import { canalWard } from "../../../simulation/catalog/index.ts";
-import { cityCamera, moveCamera } from "./city-painter.js";
+import { sceneCamera as cityCamera, moveCamera } from "../layout/scene-camera.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.00001, a + " should be near " + b);

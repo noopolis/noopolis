@@ -39,7 +39,9 @@ function titlePose(area, type, camera, basis, size, physical) {
     const x=-dy/length, y=dx/length;
     return { x,y,radius:span(view.right.map((v,j) => v*x+view.down[j]*y))*.5 };
   });
-  return { id:area.id,name:area.name,at,mesh,accent:type.accent,view,x:q.x,y:q.y,width:span(view.right),height:span(view.down),
+  // Column-major local-to-world matrix: the three scaled axes, then the origin.
+  const matrix=[...axes.flatMap(a => [...a,0]),...origin,1];
+  return { id:area.id,name:area.name,at,mesh,accent:type.accent,view,matrix,x:q.x,y:q.y,width:span(view.right),height:span(view.down),
     hull,
     worldPoint(local) { return origin.map((v,k) => v+axes[0][k]*local[0]+axes[1][k]*local[1]+axes[2][k]*local[2]); },
     project(local) {

@@ -66,7 +66,7 @@ const harness = `
 import "../../../../../styles/main.css";
 import { renderWorldPane } from "../../../../workbench/world-pane/index.ts";
 import {mountScene} from "../../../manifest.ts";
-import {cityCamera} from "../../../shared/canvas2d/city-painter.js";
+import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { initialView } from "../../../../workbench/shared/initial-view.ts";
 import {metropolisScene} from "./street-models.js";
 let graph;

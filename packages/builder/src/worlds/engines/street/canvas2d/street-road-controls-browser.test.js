@@ -12,7 +12,7 @@ import {mountScene} from "../../../manifest.ts";
 import { initialView } from "../../../../workbench/shared/index.ts";
 import {canalMetropolis} from "../../../../simulation/catalog/canal-ward.ts";
 import {metropolisScene} from "./street-models.js";
-import {cityCamera} from "../../../shared/canvas2d/city-painter.js";
+import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import {streetFaceDepth} from "./street-vehicle-picking.js";
 
 const p = canalMetropolis(2), city = metropolisScene(p), ui = initialView(p);
@@ -25,7 +25,7 @@ const canvas = panel.querySelector("#orbit"), space = canvas.parentElement;
 if (window.useSoftware) {
   const context = canvas.getContext.bind(canvas);
   canvas.getContext = (kind, args) => kind === "2d" ? context(kind, args) : null;
-} else if (!canvas.getContext("webgl", { antialias: true, alpha: true })) throw Error("WebGL unavailable");
+} else if (!document.createElement("canvas").getContext("webgl2")) throw Error("WebGL unavailable");
 const inspected = [];
 const graph = mountScene(canvas, p, ui, id => inspected.push(id), { focusChanged() {}, visitScene() {} });
 const camera = () => cityCamera(city.bounds, city.height, ui, space.clientWidth, space.clientHeight, ui.cityPlan);

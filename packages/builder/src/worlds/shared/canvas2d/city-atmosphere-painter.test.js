@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { beforeAll, describe, test } from "vitest";
 import { fileURLToPath } from "node:url";
-import { cityPainter } from "./city-painter.js";
+import { citySoftwarePainter } from "./city-software-painter.js";
 import { cityMesh } from "./city-mesh.js";
 import { cityLighting } from "./city-lighting.js";
 import { trafficInstances } from "./traffic-models.js";
 
-function inspect(backend, cityPainter, cityMesh, cityLighting, trafficInstances) {
+function inspect(backend, cityPainter, cityMesh, cityLighting, trafficInstances, countGl) {
   const w = 160, h = 100;
-  let canvas, read, gl, uploads = 0, puts = 0, buffers = 0, released = 0;
+  let canvas, read, gl, puts = 0;
+  const uploaded = () => gl?.uploads ?? 0;
   if (typeof document === "undefined") {
     const pixels = new Uint8ClampedArray(w*h*4);
     const ctx = {
@@ -25,20 +26,12 @@ function inspect(backend, cityPainter, cityMesh, cityLighting, trafficInstances)
   } else {
     canvas = document.createElement("canvas"); canvas.width = w; canvas.height = h;
     const get = canvas.getContext.bind(canvas);
-    gl = backend === "software" ? null : get("webgl", { antialias: true, alpha: true });
-    if (backend !== "software" && !gl) throw Error("Missing WebGL");
-    if (gl) {
-      for (const [key, mark] of [["bufferSubData", () => uploads++], ["createBuffer", () => buffers++],
-        ["deleteBuffer", () => released++]]) {
-        const original = gl[key].bind(gl);
-        gl[key] = (...args) => { mark(); return original(...args); };
-      }
-      if (backend === "plain") {
-        const ext = gl.getExtension.bind(gl);
-        gl.getExtension = name => name === "ANGLE_instanced_arrays" ? null : ext(name);
-      }
-    }
-    canvas.getContext = (type, ...args) => type === "webgl" ? gl : get(type, ...args);
+    const counters = backend === "software" ? null : countGl();
+    if (counters) gl = {
+      getError: () => counters.error(), restore: () => counters.restore(),
+      get uploads() { return counters.uploads + counters.rewrites; }, get buffers() { return counters.created; }, get released() { return counters.deleted; },
+    };
+    if (backend === "software") canvas.getContext = (type, ...args) => type === "2d" ? get(type, ...args) : null;
     const dst = document.createElement("canvas"); dst.width = w; dst.height = h;
     const ctx = dst.getContext("2d", { willReadFrequently: true });
     read = () => { ctx.clearRect(0,0,w,h); ctx.drawImage(canvas,0,0); return ctx.getImageData(0,0,w,h).data; };
@@ -80,15 +73,17 @@ function inspect(backend, cityPainter, cityMesh, cityLighting, trafficInstances)
   const lamps = { lamps: quad(0,0,1,1,.1,[1,.7,.24,1]) }, night = cityLighting({ light: 0 });
   const cloudDay = scene({ clouds: core }), cloudNight = scene({ clouds: core },night);
   const lightDay = scene(lamps), lightNight = scene(lamps,night), nightCloud = scene({ clouds: cloud },night);
-  const first = scene(ground), loaded = uploads, oldPuts = puts;
-  const repeat = scene(ground), extraUploads = uploads-loaded, extraPuts = puts-oldPuts;
+  const first = scene(ground), loaded = uploaded(), oldPuts = puts;
+  const repeat = scene(ground), extraUploads = uploaded()-loaded, extraPuts = puts-oldPuts;
   const shifted = { ...camera, ox: camera.ox+29, project: ([x,y,z]) => ({ x: camera.ox+29+4*x, y: camera.oy+4*z, depth: y }) };
   painter.draw(shifted,1,null,null,undefined,ground);
-  const panned = read(), recovered = scene(ground), panUploads = uploads-loaded;
+  const panned = read(), recovered = scene(ground), panUploads = uploaded()-loaded;
   for (let i = 3; i < ground.ground.data.length; i += 7) ground.ground.data[i] = .95;
   ground.ground.revision++;
   const revised = scene(ground), clear = scene(), error = gl?.getError() || 0;
   painter.dispose();
+  const balanced = !gl || gl.buffers === gl.released;
+  gl?.restore();
   return {
     roof: same(pixel(wet,-5,.5),pixel(base,-5,.5)), ground: !same(pixel(wet,0,.5),pixel(base,0,.5)),
     parked: !same(pixel(parked,5,0),pixel(base,5,0)) && same(pixel(parked,5,0),pixel(both,5,0)),
@@ -98,7 +93,7 @@ function inspect(backend, cityPainter, cityMesh, cityLighting, trafficInstances)
     hidden: same(pixel(hidden,.125,.25),pixel(solid,.125,.25)), day: pixel(soft,.125,.25), night: pixel(nightCloud,.125,.25),
     cloudDay: pixel(cloudDay,0,0), cloudNight: pixel(cloudNight,0,0),
     lightDay: pixel(lightDay,0,0), lightNight: pixel(lightNight,0,0), repeat: same(first,repeat),
-    revised: !same(revised,first), clear: same(clear,base), extraUploads, extraPuts, error, balanced: buffers === released,
+    revised: !same(revised,first), clear: same(clear,base), extraUploads, extraPuts, error, balanced,
   };
 }
 
@@ -120,23 +115,23 @@ function check(out) {
 }
 
 test("software depth, blending, lighting and cached redraws use actual world coordinates", () => {
-  check(inspect("software",cityPainter,cityMesh,cityLighting,trafficInstances));
+  check(inspect("software",(canvas, mesh) => citySoftwarePainter(canvas, mesh),cityMesh,cityLighting,trafficInstances));
 });
 
-describe.skipIf(!process.env.NOOPOLIS_PLAYWRIGHT)("the same atmospheric pixels respect roofs, cars and cloud depth across all three browser paths", () => {
+describe.skipIf(!process.env.NOOPOLIS_PLAYWRIGHT)("the same atmospheric pixels respect roofs, cars and cloud depth in WebGL and the software painter", () => {
   let page;
   beforeAll(async () => {
     const [{ chromium },{ build }] = await Promise.all([import(process.env.NOOPOLIS_PLAYWRIGHT), import("esbuild")]);
     const bundle = await build({ stdin: { resolveDir: fileURLToPath(new URL(".", import.meta.url)), contents: [
-      'import {cityPainter} from "./city-painter.js";import {cityMesh} from "./city-mesh.js";',
+      'import {countGl,testPainter} from "../view/painter-test-support.ts";import {cityMesh} from "./city-mesh.js";',
       'import {cityLighting} from "./city-lighting.js";import {trafficInstances} from "./traffic-models.js";',
-      "window.probe = backend => ("+inspect.toString()+")(backend,cityPainter,cityMesh,cityLighting,trafficInstances);",
+      "window.probe = backend => ("+inspect.toString()+")(backend,(canvas,mesh) => testPainter(backend,canvas,mesh),cityMesh,cityLighting,trafficInstances,countGl);",
     ].join("\n") }, bundle: true, format: "iife", write: false });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     page = await browser.newPage({ offline: true });
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
     return () => browser.close();
   });
-  for (const backend of ["instanced","plain","software"])
+  for (const backend of ["webgl","software"])
     test(backend, async () => check(await page.evaluate(backend => window.probe(backend), backend)));
 });

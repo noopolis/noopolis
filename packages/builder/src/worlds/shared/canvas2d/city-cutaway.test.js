@@ -5,7 +5,8 @@ import { sceneBranch } from "@noopolis/model";
 import { cityLayout } from "../layout/city-layout.ts";
 import { streetMesh } from "../../engines/street/canvas2d/city-blocks.js";
 import { cutawayBuilder, floorInWorld, placeBounds } from "./city-cutaway.js";
-import { cityCamera, placeAt } from "./city-painter.js";
+import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
+import { placeAt } from "../view/scene-picking.ts";
 import { anchorsOnly } from "./city-mesh.js";
 
 test("finding a resident on a closed floor allocates no polygons and matches the opened room", () => {

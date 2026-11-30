@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { vehicleDescription, vehicleDisplay, vehicleNames } from "./vehicle-inspection.ts";
 import { streetActorAt, streetVehicleAt } from "../canvas2d/street-vehicle-picking.js";
-import { cityCamera } from "../../../shared/canvas2d/city-painter.js";
+import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { trafficInstances } from "../../../shared/canvas2d/traffic-models.js";
 import { cityMesh } from "../../../shared/canvas2d/city-mesh.js";
 

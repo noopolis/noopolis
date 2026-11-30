@@ -7,7 +7,9 @@ import { metropolisScene, neighborhoodScene } from "./street-models.js";
 import { romanEmpireScene } from "./roman-empire-scene.js";
 import { cityDescription } from "./city-scope.js";
 import { cityTour } from "./city-tour.js";
-import { cityCamera, cityPainter, placeAt } from "../../../shared/canvas2d/city-painter.js";
+import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
+import { placeAt } from "../../../shared/view/scene-picking.ts";
+import { scenePainter } from "../../../shared/view/scene-painter.ts";
 import { count } from "../../../../ui/index.ts";
 import { sceneKind, cityHome, romanEmpireHome } from "@noopolis/model";
 import { drawIcons, esc, iconMarkup as icon } from "../../../../ui/index.ts";
@@ -40,7 +42,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions, dressing
   const travel = document.createElement("div");
   const abort = new AbortController(), { signal } = abort;
   const showRooms = roomLocator(toolbar, ui, go, signal);
-  const painter = cityPainter(canvas, mesh), flight = cameraFlight(signal);
+  const painter = scenePainter(canvas), flight = cameraFlight(signal);
   const inspectDriver = id => inspect(id, true, true, true);
   const live = streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, draw, inspectDriver);
   const follow = streetFollow(pane, finderButton, project, ui, live, { signal, dressing, cancel: flight.cancel,
@@ -379,6 +381,7 @@ export function mountStreetWorld(canvas, project, ui, inspect, actions, dressing
       const destination = destinations.find(p => p.id === id);
       return !!destination && go(id, ui.selected);
     },
+    memory: painter.memory,
     setLiveFrame(frame, animate) { live.set(frame, animate, follow.sync); finder.refresh(); },
     dispose() {
       abort.abort();

@@ -46,7 +46,8 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
     canInspect = parked + driving + waiting + counts.liveBuses + counts.liveTrams + counts.liveTrains > 0;
     const names = districts.prepare(camera, cut, detail || cut?.amount > .72, roads.editing);
     const figures = ui.showWalkways ? pedestrianFlow(traffic) : traffic;
-    const idle = painter.draw(camera, ratio, overlay, figures, live.lighting, live.atmosphere(camera), names, ui.selected, live.motion);
+    const idle = painter.paint({ camera, ratio, mesh: city.mesh, overlay, traffic: figures, lighting: live.lighting,
+      atmosphere: live.atmosphere(camera), districts: names, selected: ui.selected, motion: live.motion });
     pane.toggleAttribute("data-idle-actors", idle);
     live.paint(cut);
     if (warning.textContent !== live.warning) {
