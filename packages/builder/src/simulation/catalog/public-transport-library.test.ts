@@ -24,10 +24,13 @@ test("the offline library and canvas palette install and remove public transport
   await buses.getByRole("button", { name: "View details" }).click();
   assert.match(await page.getByRole("dialog").innerText(), /bus station/);
   await page.getByRole("button", { name: "Close details" }).click();
+  const shelf = page.getByRole("button", { name: "Add node" });
+  // Adding opens the city in the editor, a new document on file://; read storage once that page is up.
+  const opened = async () => { await page.waitForURL(/[?&]page=canvas/); await shelf.waitFor(); };
   await buses.getByRole("button", { name: "Add to city" }).click();
+  await opened();
   const stored = () => page.evaluate((key: string) => JSON.parse(localStorage.getItem(key) ?? "null").societies[0].liveSession.publicTransport, STORAGE);
   assert.deepEqual(await stored(), { buses: {} });
-  const shelf = page.getByRole("button", { name: "Add node" });
   const palette = page.getByRole("complementary", { name: "Component palette" });
   async function choose(id: string) {
     await shelf.click();
@@ -41,6 +44,7 @@ test("the offline library and canvas palette install and remove public transport
   await page.goto(url.href);
   await page.getByRole("button", { name: /Simulation packages/ }).click();
   await page.getByRole("article", { name: "Train or tram" }).getByRole("button", { name: "Remove from city" }).click();
+  await opened();
   assert.deepEqual(await stored(), {});
   assert.deepEqual(errors, []);
 });

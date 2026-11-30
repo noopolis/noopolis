@@ -102,6 +102,10 @@ WebGL; golden renders then differ from the macOS baselines). Use the drivers in 
   `data-cut-depth`, `data-cutaway`, `data-tour`, `data-closed-roads`), the live dock's `aria-busy="false"` before
   reading a paused or hidden tick, and `painted(page)` (`time-driver.ts`) after input whose result is drawn on the
   next frame. `wheelUntil` turns the wheel one drawn notch at a time.
+- On `file://` a page change is a full load. After an action that changes page, wait for the destination
+  (`waitForURL` and one of its controls) before reading `localStorage`; a document that is still starting can
+  read it empty.
+- `playToTick` steps a live session to an exact tick; waiting for a tick and clicking Pause misses it under load.
 - To show that nothing happens for a while, install `page.clock` before the page loads and call `idleFor`.
 - Compare screenshots with a per-channel tolerance; the compositor may round a colour one level differently.
 
