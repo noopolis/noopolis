@@ -15,6 +15,7 @@ import { blankProject } from "../../../../simulation/catalog/index.ts";
 import { summitScene } from "./summit-scene.ts";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
+import { playToTick } from "../../../../../scripts/time-driver.ts";
 
 type Point = readonly number[];
 interface Tick {
@@ -274,6 +275,7 @@ test("the offline editor keeps a paused delegate on screen through pointer-cente
   ui.onTestFinished(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 } });
   await page.context().setOffline(true);
+  await page.clock.install();
   await page.addInitScript(captureMovingModel);
   const url = new URL("../../../../../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas");
@@ -281,9 +283,7 @@ test("the offline editor keeps a paused delegate on screen through pointer-cente
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const pane = page.locator(".building-pane"), canvas = await pane.locator("canvas#orbit").elementHandle();
   assert.ok(canvas);
-  await page.getByRole("button", { name: "Play live simulation" }).click();
-  await page.waitForFunction((tick) => document.querySelector<HTMLElement>(".building-pane")?.dataset.liveTick === String(tick), 2 + step);
-  await page.getByRole("button", { name: "Pause live simulation" }).click();
+  await playToTick(page, 2 + step);
   type Marked = Window & { measureDelegate?: boolean; delegatePixels?: { count: number; x: number; y: number } };
   await page.evaluate(() => { (window as Marked).measureDelegate = true; });
   await page.setViewportSize({ width: 1279, height: 850 });
