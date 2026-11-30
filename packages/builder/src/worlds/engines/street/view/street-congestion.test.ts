@@ -9,6 +9,7 @@ import { sessionInput, frameTransition } from "../../../../simulation/live/index
 import type { FrameVehicle, LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
 import { footprintsClear } from "../../../../../scripts/verify-clearance.mjs";
 import { emptyWorkspace, STORAGE, type Workspace } from "@noopolis/model";
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 
 type Pose = Parameters<typeof footprintsClear>[0];
 type Size = Parameters<typeof footprintsClear>[1];
@@ -75,9 +76,8 @@ test("Canal rush hour clears the junction and every driver's car reaches its ass
 });
 
 test("the offline city shows a real queue, then ten parked cars at their morning destinations", { skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 45000 }, async t => {
-  const { chromium } = (await import(process.env.NOOPOLIS_PLAYWRIGHT ?? "playwright-core")) as typeof import("playwright-core");
   const project = canalMetropolis(50);
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1360, height: 820 }, reducedMotion: "reduce" });
   await page.context().setOffline(true);

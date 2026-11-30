@@ -7,6 +7,7 @@ import type { testPainter } from "../../../shared/view/painter-test-support.ts";
 import type { drawnMetropolisScene } from "../three/street-drawing.ts";
 import type { streetLampPools } from "./street-lights.ts";
 import type { Point, SceneCamera } from "../../../shared/layout/scene-camera.ts";
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 
 // The bundle the page loads onto window.
 declare global {
@@ -23,7 +24,7 @@ interface LampTest {
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("the actual lamp head and a bounded patch of pavement brighten in both nighttime painters",
   { skip: !driver, timeout: 20000 }, async t => {
-    const { chromium } = await import(driver ?? ""), { build } = await import("esbuild");
+    const { build } = await import("esbuild");
     const script = await build({
       bundle: true, write: false, format: "iife", platform: "browser", stdin: {
         resolveDir: fileURLToPath(new URL(".", import.meta.url)),
@@ -37,10 +38,10 @@ test("the actual lamp head and a bounded patch of pavement brighten in both nigh
         ].join("\n"),
       }
     });
-    const browser = await chromium.launch({ channel: "chrome", headless: true });
+    const browser = await launchChrome();
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ offline: true });
-    await page.addScriptTag({ content: script.outputFiles[0]?.text });
+    await page.addScriptTag({ content: script.outputFiles[0]?.text ?? "" });
     for (const era of ["modern", "roman"]) for (const software of [false, true]) {
       const result = await page.evaluate(({ era, software }: { era: string; software: boolean }) => {
         const { canalMetropolis, metropolisScene, streetLampPools, cityLighting, testPainter } = window.lampTest;

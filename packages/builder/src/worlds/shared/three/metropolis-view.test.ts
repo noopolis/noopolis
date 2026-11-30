@@ -7,6 +7,7 @@ import { drawnMetropolisScene as metropolisScene } from "../../engines/street/th
 import type { StreetBuilding, StreetScene } from "../../engines/street/layout/street-scene.ts";
 import { emptySociety, emptyWorkspace, STORAGE } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
+import { launchChrome } from "../../../../scripts/chrome-driver.ts";
 
 const need = <T>(value: T | null | undefined): T => {
   assert.ok(value !== undefined && value !== null);
@@ -90,8 +91,7 @@ test("Apartment visits and cross-skin trips keep the real household and person i
       ...canalWard(), sceneRenderer: "metropolis", cityArchitecture: "roman",
     };
     need(project.teams.find(team => team.id === "switchyard-works")).sceneRenderer = "building";
-    const { chromium } = (await import(driver ?? "")) as typeof import("playwright-core");
-    const browser = await chromium.launch({ headless: true, channel: "chrome" });
+    const browser = await launchChrome();
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
     const errors: string[] = [];

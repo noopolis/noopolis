@@ -19,6 +19,7 @@ import { createStreetRouter } from "../layout/street-paths.ts";
 import { streetFleet } from "../layout/street-vehicles.ts";
 import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
 import { trafficInstances } from "../../../shared/three/traffic-models.ts";
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 
 // One step of the downloaded engine.
 interface Tick { frame: LiveFrame; sample: SimSample; events: SimEvent[] }
@@ -231,8 +232,7 @@ test("the offline browser worker returns every frame of the same morning as the 
     { skip: !playwright, timeout: 15000 }, async browserTest => {
       assert.ok(morning, "the Canal Metropolis morning was recorded");
       const { input, ticks } = morning;
-      const { chromium } = await import(playwright ?? "playwright-core") as typeof import("playwright-core");
-      const browser = await chromium.launch({ channel: "chrome", headless: true });
+      const browser = await launchChrome();
       browserTest.onTestFinished(() => browser.close());
       const page = await browser.newPage();
       await page.route("http://127.0.0.1/**", route => route.fulfill({ contentType: "text/html", body: "<title>Canal</title>" }));

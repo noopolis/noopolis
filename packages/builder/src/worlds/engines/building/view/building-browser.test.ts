@@ -6,11 +6,11 @@ import { presets, projectFromTemplate, registryWorld } from "../../../../simulat
 import { emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
 import type { Browser } from "playwright-core";
 import { buildingLayout } from "../../../shared/layout/building-layout.ts";
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const launch = async (): Promise<Browser> => {
-  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
-  return chromium.launch({ headless: true, channel: "chrome" });
+  return launchChrome();
 };
 interface Open { software?: boolean; width?: number; place?: string; clock?: boolean }
 async function openProject(browser: Browser, s: Society, { software = false, width = 1440, place, clock = false }: Open = {}) {

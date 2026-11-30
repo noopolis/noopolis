@@ -11,6 +11,7 @@ import { adoptSavedCanalRoutines, streetTrafficSetting } from "./saved-street-se
 import { projectFiles } from "../export/index.ts";
 import { projectFromTemplate } from "./projects.ts";
 import { at, must, textFile, tripOf, tripsOf } from "./catalog-test-support.ts";
+import { launchChrome } from "../../../scripts/chrome-driver.ts";
 
 const legacyCity = (): Society => {
   const project: Society = { ...canalWard(2), id: "my-saved-city", sceneRenderer: "metropolis" };
@@ -100,8 +101,7 @@ test("the Session upgrades a saved city in place and independently switches stre
 }, async t => {
   const project = legacyCity();
   tripOf(project.people[2], 0).minutes = 43;
-  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 840 } });
   const errors: string[] = [];

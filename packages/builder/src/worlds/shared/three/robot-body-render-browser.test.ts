@@ -9,6 +9,7 @@ import type { Backend, countGl as makeCountGl, testPainter as makePainter } from
 import type { Overlay, TrafficItem } from "./scene-input.ts";
 import type { detailedRobotParts as makeParts } from "./robot-body.ts";
 import type { trafficInstances as makeInstances, TrafficInstance } from "./traffic-models.ts";
+import { launchChrome } from "../../../../scripts/chrome-driver.ts";
 
 // What the bundled scene reports for one painter: pixel differences, and the pick and GPU counters.
 interface BodyReport {
@@ -113,7 +114,6 @@ function compareBodies(backend: Backend, testPainter: typeof makePainter, countG
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("each city painter draws the actual avatar, seats, floor fades and occluding walls", { skip: !driver }, async t => {
-  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
   const { build } = await import("esbuild");
   const bundle = await build({ stdin: { contents: `
     import {sceneCamera as cityCamera} from "../layout/scene-camera.ts";
@@ -124,7 +124,7 @@ test("each city painter draws the actual avatar, seats, floor fades and occludin
     import {detailedRobotParts} from "./robot-body.ts";
     window.sample = backend => (${compareBodies.toString()})(backend,testPainter,countGl,cityCamera,cityMesh,trafficInstances,detailedRobotParts,placeAt);
   `, resolveDir: fileURLToPath(new URL(".", import.meta.url)) }, bundle: true, write: false, logLevel: "silent" });
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage();
   await page.context().setOffline(true);

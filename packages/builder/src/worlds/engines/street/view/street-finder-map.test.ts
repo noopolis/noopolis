@@ -9,6 +9,7 @@ import { finderGeometry, finderProjection, mapPath, type FinderCity } from "../l
 import type { PlaceEntry } from "../layout/street-place-index.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 import type { FinderMap } from "./street-finder-map.ts";
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 
 // The browser side of the atlas test: what the bundled page keeps on window.
 declare global {
@@ -65,7 +66,7 @@ test("the 200-agent atlas preserves the real canal, each neighborhood and each s
 
 const driver=process.env.NOOPOLIS_PLAYWRIGHT;
 test("the atlas picks physical areas and terminals, follows a live agent and can be resized, panned and disposed",{skip:!driver},async t=>{
-  const {build}=await import("esbuild"),{chromium}=(await import(driver ?? "playwright-core")) as typeof import("playwright-core");
+  const {build}=await import("esbuild");
   const {outputFiles}=await build({stdin:{resolveDir:fileURLToPath(new URL(".",import.meta.url)),contents:`
     import {canalMetropolis} from '../../../../simulation/catalog/canal-ward.ts';import {metropolisScene} from '../layout/street-models.ts';
     import {createFinderMap} from './street-finder-map.ts';import {createPlaceIndex} from '../layout/street-place-index.ts';
@@ -73,7 +74,7 @@ test("the atlas picks physical areas and terminals, follows a live agent and can
     const host=document.querySelector('main');window.pose=undefined;window.picks=[];window.previews=[];
     const api=createFinderMap(host,city,entries,{onPick:id=>picks.push(id),onPreview:id=>previews.push(id),getAgentPosition:id=>window.pose});
     window.atlasMap={api,entries};`},bundle:true,format:"iife",write:false});
-  const browser=await chromium.launch({headless:true,channel:"chrome"}); t.onTestFinished(()=>browser.close());
+  const browser=await launchChrome(); t.onTestFinished(()=>browser.close());
   const page: Page=await browser.newPage({viewport:{width:760,height:600},deviceScaleFactor:2});
   await page.context().setOffline(true);
   await page.setContent('<style>body{margin:0}main{position:relative;width:500px;height:340px}</style><main></main>');

@@ -12,6 +12,7 @@ import { canalMetropolis } from "../catalog/index.ts";
 import { emptyWorkspace, STORAGE, type Society, type Workspace } from "@noopolis/model";
 import type { SimBody } from "../live/index.ts";
 import { must } from "./world-test-support.ts";
+import { launchChrome } from "../../../scripts/chrome-driver.ts";
 
 // The exported world parts this test reads.
 interface ExportedWorld {
@@ -28,8 +29,7 @@ test("a city can install a bus fleet, change rail, download its running day and 
   const project: Society = canalMetropolis(2), session = must(project.liveSession);
   session.publicTransport = {};
   session.ticks = 80;
-  const { chromium } = (await import(process.env.NOOPOLIS_PLAYWRIGHT ?? "playwright-core")) as typeof import("playwright-core");
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true, viewport: { width: 1360, height: 900 }, reducedMotion: "reduce" });
   page.setDefaultTimeout(6500);

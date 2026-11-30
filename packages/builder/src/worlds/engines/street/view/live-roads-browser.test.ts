@@ -14,6 +14,7 @@ import { emptyWorkspace, STORAGE, type Society, type Workspace } from "@noopolis
 import type { RoadSection } from "../layout/street-path-types.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { streetContext } from "../layout/street-paths-context.ts";
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 
 // One line of a recorded session, as far as this test reads it.
 interface Row {
@@ -35,8 +36,7 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   must(project.liveSession).ticks = 18;
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-road-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
-  const { chromium } = (await import(process.env.NOOPOLIS_PLAYWRIGHT ?? "playwright-core")) as typeof import("playwright-core");
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true, reducedMotion: "reduce", viewport: { width: 1240, height: 800 } });
   const errors: string[] = [];

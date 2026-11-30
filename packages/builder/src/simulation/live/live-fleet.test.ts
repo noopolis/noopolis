@@ -16,6 +16,7 @@ import type { FleetWorld } from "./live-fleet.ts";
 import { engineModule, engineSource } from "./live-engine.ts";
 import type { LiveSession, LiveStep } from "./live-runtime.ts";
 import type { FrameVehicle, LiveFrame, SessionInput, SimEvent, SimSample } from "./live-types.ts";
+import { launchChrome } from "../../../scripts/chrome-driver.ts";
 
 interface Engine { createSession(input: SessionInput): LiveSession; recordedTick(step: LiveStep): string }
 interface Observation { sample: SimSample; events: SimEvent[]; vehicles?: FrameVehicle[] }
@@ -293,8 +294,7 @@ const agreements: [string, () => ProjectFiles, Verify][] = [
 for (const [name, build, verify] of agreements) test("browser, downloaded and native sessions agree on " + name, {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 40000,
 }, async t => {
-  const { chromium } = (await import(process.env.NOOPOLIS_PLAYWRIGHT ?? "playwright-core")) as typeof import("playwright-core");
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true });
   const files = build(), input = sessionInput(files);

@@ -1,6 +1,7 @@
 import { beforeAll, describe, test } from "vitest";
 import type { Browser } from "playwright-core";
 import { matchBaseline, renderSkin, skins } from "./render-snapshot.ts";
+import { launchChrome } from "./chrome-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 
@@ -8,8 +9,7 @@ const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 describe.skipIf(!driver)("each skin preset renders the same world as its committed snapshot", () => {
   let browser: Browser;
   beforeAll(async () => {
-    const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
-    browser = await chromium.launch({ channel: "chrome", headless: true });
+    browser = await launchChrome();
     return () => browser.close();
   });
   for (const skin of skins)

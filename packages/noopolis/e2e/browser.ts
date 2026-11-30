@@ -1,15 +1,7 @@
 // Shared setup for the headless Chrome tests. They skip unless NOOPOLIS_PLAYWRIGHT names the Playwright package.
 import type { Server } from "node:http";
-import type { Browser } from "playwright-core";
 
-type Playwright = typeof import("playwright-core");
-
-export const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-
-export async function launch(): Promise<Browser> {
-  const { chromium } = await import(driver ?? "playwright-core") as Playwright;
-  return chromium.launch({ channel: "chrome", headless: true });
-}
+export { driver, launchChrome as launch } from "@noopolis/builder/drivers/chrome";
 
 export const closed = (server: Server): Promise<void> => new Promise((resolve) => server.close(() => resolve()));
 

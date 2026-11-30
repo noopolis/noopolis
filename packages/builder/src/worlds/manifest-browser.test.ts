@@ -1,4 +1,5 @@
 // Runs the world contract (contract/world-contract.ts) against every engine in the manifest, in headless Chrome.
+import { launchChrome } from "../../scripts/chrome-driver.ts";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { test, type TestContext } from "vitest";
@@ -51,14 +52,14 @@ async function framesFor(id: EngineId, ticks: number): Promise<Record<string, un
 }
 
 async function open(t: TestContext) {
-  const [{ chromium }, { build }] = await Promise.all([import(driver ?? "playwright-core"), import("esbuild")]);
+  const { build } = await import("esbuild");
   const bundle = await build({
     stdin: { contents: harness, resolveDir: fileURLToPath(new URL(".", import.meta.url)), sourcefile: "contract-harness.js" },
     bundle: true, write: false, outdir: "out", format: "iife", logLevel: "silent",
     loader: { ".webp": "dataurl", ".svg": "dataurl", ".woff2": "dataurl", ".woff": "dataurl" },
   });
   const file = (ext: string) => bundle.outputFiles.find((f) => f.path.endsWith(ext))?.text ?? "";
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1180, height: 780 }, reducedMotion: "reduce" });
   const errors: string[] = [];

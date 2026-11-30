@@ -13,6 +13,7 @@ import { designFiles } from "../../../../simulation/export/index.ts";
 import { frameTransition, type LiveFrame, type SessionInput } from "../../../../simulation/live/index.ts";
 import { blankProject } from "../../../../simulation/catalog/index.ts";
 import { summitScene } from "./summit-scene.ts";
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 
 type Point = readonly number[];
 interface Tick {
@@ -268,8 +269,7 @@ test("the offline editor keeps a paused delegate on screen through pointer-cente
   });
   assert.ok(step && step > 0);
   trip.minutes = count * 5;
-  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await launchChrome();
   ui.onTestFinished(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 } });
   await page.context().setOffline(true);

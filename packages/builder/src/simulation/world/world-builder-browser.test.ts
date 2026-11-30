@@ -5,6 +5,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { parse } from "yaml";
 import { STORAGE, type Society, type Workspace } from "@noopolis/model";
 import { must } from "./world-test-support.ts";
+import { launchChrome } from "../../../scripts/chrome-driver.ts";
 
 // The exported world parts this test reads.
 interface ExportedWorld { bodies: Record<string, { service?: unknown }>; navigation: { foot_clearance?: unknown } }
@@ -12,8 +13,7 @@ interface ExportedWorld { bodies: Record<string, { service?: unknown }>; navigat
 test("the offline world builder places homes, residents and transit, then reopens the same runnable project", {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 75000,
 }, async t => {
-  const { chromium } = (await import(process.env.NOOPOLIS_PLAYWRIGHT ?? "playwright-core")) as typeof import("playwright-core");
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true, viewport: { width: 1250, height: 820 }, reducedMotion: "reduce" });
   page.setDefaultTimeout(8000);

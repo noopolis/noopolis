@@ -4,11 +4,11 @@ import type { Browser } from "playwright-core";
 import { test } from "vitest";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { registryWorld } from "../../../../simulation/catalog/index.ts";
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const launch = async (): Promise<Browser> => {
-  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
-  return chromium.launch({ headless: true, channel: "chrome" });
+  return launchChrome();
 };
 // The browser side of the wheel test: the canvas's context, kept to see it was never replaced.
 declare global {

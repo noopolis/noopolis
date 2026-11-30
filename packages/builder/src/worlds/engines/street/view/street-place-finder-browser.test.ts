@@ -4,11 +4,11 @@ import { test } from "vitest";
 import { openPlaceFinder } from "../../../../../scripts/place-finder-driver.ts";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const launch = async (): Promise<Browser> => {
-  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
-  return chromium.launch({ headless: true, channel: "chrome" });
+  return launchChrome();
 };
 
 test("the finder takes a map pin, a typed name and a resident to their real places", { skip: !driver, timeout: 35000 }, async t => {

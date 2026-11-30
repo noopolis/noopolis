@@ -5,6 +5,7 @@ import { framingPose } from "./camera-flight.ts";
 import { canalWard } from "../../../simulation/catalog/index.ts";
 import { sceneCamera as cityCamera, moveCamera } from "../layout/scene-camera.ts";
 import { emptyWorkspace, STORAGE, type Workspace } from "@noopolis/model";
+import { launchChrome } from "../../../../scripts/chrome-driver.ts";
 
 declare global { interface Window { originalCityCanvas?: Element } }
 
@@ -39,8 +40,7 @@ test("the first frame preserves every landmark and the destination tracks straig
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("district and house clicks ease on the same split-view canvas and hand back control mid-flight",
   { skip: !driver, timeout: 30000 }, async t => {
-    const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
-    const browser = await chromium.launch({ headless: true, channel: "chrome" });
+    const browser = await launchChrome();
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1500, height: 940 } });
     const s = canalWard(12), errors: string[] = [];

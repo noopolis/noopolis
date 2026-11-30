@@ -6,6 +6,7 @@ import type { TrafficInstance, TrafficMode, TrafficPose } from "./traffic-models
 import { trafficPoint, trafficVisible } from "../layout/traffic-render.ts";
 import { transitSize } from "../../engines/street/layout/street-transit-fleet.ts";
 import type { TransitMode } from "../../engines/street/layout/street-transit-fleet.ts";
+import { launchChrome } from "../../../../scripts/chrome-driver.ts";
 
 const pose = (mode: string, extra: TrafficPose = {}): TrafficPose => ({ id: "relay-001", mode, at: [3, 0, 5], heading: 0, ...extra });
 // The bounding box of a model in the world: length, height and width.
@@ -86,7 +87,6 @@ interface TrafficReport {
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("moving vehicles share city depth in WebGL and the software renderer", { skip: !driver }, async t => {
-  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
   const { build } = await import("esbuild");
   const bundle = await build({ stdin: {
     contents: `
@@ -144,7 +144,7 @@ test("moving vehicles share city depth in WebGL and the software renderer", { sk
       };`,
     resolveDir: fileURLToPath(new URL(".", import.meta.url)),
   }, bundle: true, write: false, format: "iife", logLevel: "silent" });
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage();
   await page.context().setOffline(true);

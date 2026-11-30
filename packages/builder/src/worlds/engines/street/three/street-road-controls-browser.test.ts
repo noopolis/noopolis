@@ -1,3 +1,4 @@
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 import { openIntervene } from "../../../../../scripts/world-toolbox-driver.ts";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -120,14 +121,14 @@ window.pilot = {
 describe.skipIf(!driver)("direct street tools preview and toggle the physical road or walkway under the pointer", () => {
   let browser: Browser, file: (ext: string) => string;
   beforeAll(async () => {
-  const [{ chromium }, { build }] = await Promise.all([import(driver ?? "playwright-core") as Promise<typeof import("playwright-core")>, import("esbuild")]);
+  const { build } = await import("esbuild");
   const script = await build({
     stdin: { contents: harness, resolveDir: fileURLToPath(new URL(".", import.meta.url)) },
     bundle: true, write: false, outdir: "out", format: "iife", logLevel: "silent",
     loader: { ".webp": "dataurl", ".svg": "dataurl", ".woff2": "dataurl", ".woff": "dataurl" },
   });
   file = (ext: string) => must(script.outputFiles.find(f => f.path.endsWith(ext))).text;
-  browser = await chromium.launch({ channel: "chrome", headless: true });
+  browser = await launchChrome();
   return () => browser.close();
   }, 45000);
   for (const mobile of [false, true]) test(mobile ? "touch and software painter" : "keyboard, mouse and WebGL", { timeout: 45000 }, async t => {
