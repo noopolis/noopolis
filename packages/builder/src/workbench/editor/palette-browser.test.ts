@@ -59,6 +59,29 @@ test("the Add dock and world HUD fit long names at laptop sizes and show rendere
     assert.deepEqual(await crowding(page), [], viewport.width + " simulation");
     await page.getByRole("tab", { name: "Skins" }).click();
     assert.deepEqual(await crowding(page), [], viewport.width + " skins");
+    // Applying a skin says so in a message that clears the docks along the bottom of the world.
+    await page.locator('.palette-entry[data-skin-item="roman-empire"]').click();
+    await page.locator("#toast.show").waitFor();
+    assert.deepEqual(await page.evaluate(() => {
+      const toast = document.querySelector("#toast")?.getBoundingClientRect();
+      return [...document.querySelectorAll(".view-dock > :not([hidden]), .live-strip, .stage-tools, .stage-bottom")]
+        .map((e) => [e.className, e.getBoundingClientRect()] as const)
+        .filter(([, r]) => toast && r.width && toast.left < r.right && r.left < toast.right && toast.top < r.bottom && r.top < toast.bottom)
+        .map(([name]) => name);
+    }), [], viewport.width + " toast");
+    // The outline's selects show their whole choice.
+    await page.getByRole("button", { name: "Show project outline" }).click();
+    const outline = page.getByRole("complementary", { name: "Project outline" });
+    for (const name of ["Skin", "Behavior"]) {
+      const cut = await outline.getByLabel(name, { exact: true }).evaluate((select: HTMLSelectElement) => {
+        const ctx = document.createElement("canvas").getContext("2d");
+        if (!ctx) return true;
+        ctx.font = getComputedStyle(select).font;
+        // The text box is the select less its padding and the arrow.
+        return ctx.measureText(select.selectedOptions[0]?.text ?? "").width > select.clientWidth - 40;
+      });
+      assert.equal(cut, false, viewport.width + " " + name + " select");
+    }
     await page.close();
   }
 });
