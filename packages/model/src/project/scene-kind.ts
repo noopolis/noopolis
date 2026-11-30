@@ -1,16 +1,10 @@
 import { descendants } from "./model-schema.ts";
 import { rendererRegistry } from "../skins/renderers.ts";
-import type { RendererDefinition } from "../skins/registry.ts";
+import type { SkinRule } from "../skins/registry.ts";
 import { sceneArchitecture } from "./architecture-kits.ts";
 import type { GraphNode, Society, Team } from "./schema.ts";
 export { hasCity, isDelegation, isHousehold } from "../skins/renderers.ts";
 
-export const skinCatalog = rendererRegistry.all;
-export const sceneNames = Object.fromEntries(skinCatalog.map((skin) => [skin.id, skin.tab]));
-export const skinChoices: [string, string][] = [
-  ["", "Automatic (match the project)"],
-  ...skinCatalog.map((skin): [string, string] => [skin.id, skin.name]),
-];
 export const knownSkin = (id: string | null | undefined): boolean => !!rendererRegistry.get(id);
 export const chosenSkin = (s: Society, node: GraphNode | null | undefined = s): string | undefined =>
   node === s || node?.id === s.rootGroupId
@@ -30,7 +24,7 @@ export function sceneKind(s: Society | null | undefined): string {
   return rendererRegistry.resolve(s).id;
 }
 
-interface RendererScope { owner: Society | Team; renderer: RendererDefinition }
+interface RendererScope { owner: Society | Team; renderer: SkinRule }
 function scopedRenderer(s: Society, focus: string | null | undefined, compose = false): RendererScope {
   const projectRenderer = rendererRegistry.resolve(s);
   const projectScope: RendererScope = { owner: s, renderer: projectRenderer };

@@ -3,7 +3,7 @@
 import { BUILDING_USES } from "../project/model-schema.ts";
 import { cityHome, isometric, mindHome, projectCamera, romanEmpireHome } from "../project/orbit-camera.ts";
 import type { GraphNode, Society, Team } from "../project/schema.ts";
-import { createRendererRegistry } from "./registry.ts";
+import { createRendererRegistry, type SkinRule } from "./registry.ts";
 
 export const isHousehold = (t: GraphNode | null | undefined): boolean => t?.mapSymbol === "house" || t?.groupType === "Household";
 export const hasCity = (s: Society | null | undefined): boolean =>
@@ -20,108 +20,37 @@ export const isDelegation = (g: Team): boolean =>
 
 const streetModels = Object.freeze(["city", "metropolis", "building", "summit"]);
 
-export const rendererRegistry = createRendererRegistry(
-  [
-    {
-      id: "mind",
-      engine: "building",
-      camera: () => mindHome,
-      keepsRoot: () => true,
-      matchesGroup: (t) => t.groupType === "Mind",
-      name: "Robot mind",
-      previewTemplate: "preset-luna-mind",
-      tab: "Mind",
-      icon: "agent",
-      description: "A robot head whose compartments hold the inner archetypes, with the persona speaking at the face.",
-      matches: (s, root) => root?.groupType === "Mind",
-    },
-    {
-      id: "summit",
-      engine: "building",
-      camera: () => isometric,
-      keepsRoot: () => true,
-      name: "World Summit",
-      previewTemplate: "society-g7-world",
-      tab: "Summit hall",
-      icon: "globe",
-      description: "A plenary with rooms for delegations and their briefing teams.",
-      matches: (s, root) => s.teams.some((t) => (!t.parentId || t.parentId === root?.id) && isDelegation(t)),
-    },
-    {
-      id: "city",
-      engine: "street",
-      embeds: streetModels,
-      camera: () => ({ ...cityHome, orthographic: false }),
-      keepsRoot: isHousehold,
-      matchesGroup: isHousehold,
-      name: "City",
-      previewTemplate: "society-canal-ward",
-      tab: "City",
-      icon: "home",
-      description: "Neighborhoods with homes, workplaces and shared streets.",
-      matches: (s, root) =>
-        isHousehold(root) ||
-        (!root &&
-          s.projectType !== "organization" &&
-          (hasCity(s) || (s.projectType === "society" && (s.teams.length || !s.people.length)))),
-    },
-    {
-      id: "metropolis",
-      engine: "street",
-      embeds: streetModels,
-      camera: () => ({ ...cityHome, orthographic: false }),
-      keepsRoot: isHousehold,
-      architecture: true,
-      name: "Metropolis",
-      previewTemplate: "society-canal-metropolis",
-      tab: "Metropolis",
-      icon: "org",
-      description: "Explore apartment floors, workplaces and the streets between them.",
-      matches: () => false,
-    },
-    {
-      id: "roman-empire",
-      engine: "street",
-      embeds: streetModels,
-      camera: () => romanEmpireHome,
-      keepsRoot: () => false,
-      architecture: true,
-      name: "Roman Empire",
-      previewTemplate: "society-roman-empire",
-      tab: "Empire",
-      icon: "compass",
-      description: "Follow roads across provinces, then enter a city to meet its residents.",
-      matches: () => false,
-    },
-    {
-      id: "building",
-      engine: "building",
-      camera: () => isometric,
-      keepsRoot: () => true,
-      matchesGroup: (t) => t.groupType === "Organization",
-      name: "Office building",
-      previewTemplate: "preset-ward-assembly",
-      tab: "Building",
-      icon: "org",
-      description: "A cutaway building with floors, offices and a desk for each member.",
-      matches: (s, root) => s.projectType === "organization" || root?.groupType === "Organization" ||
-        (s.projectType === "team" && s.people.length > 0),
-    },
-    {
-      id: "hierarchy",
-      engine: "hierarchy",
-      camera: (s) => ({ orthographic: false, ...projectCamera(s) }),
-      keepsRoot: () => false,
-      name: "Hierarchy",
-      previewTemplate: "preset-local-newsroom",
-      tab: "3D",
-      icon: "relation",
-      description: "An orbiting graph of groups, members and their relationships.",
-      matches: () => false,
-    },
-  ],
-  "hierarchy",
-);
+// The skin a project without an explicit skin gets. Files saved before every registry project named
+// its skin rely on this; the checks run in this order and the first match wins.
+export function detectSkin(s: Society, root: Team | undefined): string | undefined {
+  if (root?.groupType === "Mind") return "mind";
+  if (s.teams.some((t) => (!t.parentId || t.parentId === root?.id) && isDelegation(t))) return "summit";
+  if (isHousehold(root) || (!root && s.projectType !== "organization" &&
+      (hasCity(s) || (s.projectType === "society" && (s.teams.length || !s.people.length))))) return "city";
+  if (s.projectType === "organization" || root?.groupType === "Organization" || (s.projectType === "team" && s.people.length > 0))
+    return "building";
+  return undefined;
+}
+
+// One rule per skin id. Each registry skin entry names one of these.
+export const skinRules: readonly SkinRule[] = [
+  { id: "mind", engine: "building", camera: () => mindHome, keepsRoot: () => true, matchesGroup: (t) => t.groupType === "Mind" },
+  { id: "summit", engine: "building", camera: () => isometric, keepsRoot: () => true },
+  {
+    id: "city", engine: "street", embeds: streetModels, camera: () => ({ ...cityHome, orthographic: false }),
+    keepsRoot: isHousehold, matchesGroup: isHousehold,
+  },
+  {
+    id: "metropolis", engine: "street", embeds: streetModels, camera: () => ({ ...cityHome, orthographic: false }),
+    keepsRoot: isHousehold, architecture: true,
+  },
+  { id: "roman-empire", engine: "street", embeds: streetModels, camera: () => romanEmpireHome, keepsRoot: () => false, architecture: true },
+  { id: "building", engine: "building", camera: () => isometric, keepsRoot: () => true, matchesGroup: (t) => t.groupType === "Organization" },
+  { id: "hierarchy", engine: "hierarchy", camera: (s) => ({ orthographic: false, ...projectCamera(s) }), keepsRoot: () => false },
+];
+
+export const fallbackSkin = "hierarchy";
+export const rendererRegistry = createRendererRegistry(skinRules, fallbackSkin, detectSkin);
 
 // Skins drawn by the cutaway building engine: offices, summit halls and minds.
 export const isBuildingSkin = (id: string | null | undefined): boolean => rendererRegistry.get(id)?.engine === "building";
