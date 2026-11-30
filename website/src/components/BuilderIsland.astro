@@ -2,7 +2,7 @@
 // Mounts the static builder build as a full-page, client-only island.
 // The server renders only the builder's mount points. Everything else runs in the browser,
 // including sample worlds, which use the Simfile and Spawnfile engines bundled in the build.
-import { builderPage } from '../../scripts/builder-assets.mjs';
+import { builderPage } from '../../scripts/builder-assets.ts';
 
 const { head, body } = await builderPage();
 ---
