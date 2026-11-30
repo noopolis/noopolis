@@ -79,6 +79,7 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   await button("Play live simulation").click();
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= 5);
   await button("Pause live simulation").click();
+  await page.locator('.live-dock[aria-busy="false"]').waitFor();
   const held = Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
   await toggle(road, false);
   await toggle(walkway, false);

@@ -7,7 +7,7 @@ import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync } from "fflate";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
-import { idleFor } from "../../../scripts/time-driver.ts";
+import { idleFor, playToTick } from "../../../scripts/time-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const exec = promisify(execFile);
@@ -79,12 +79,9 @@ test("offline World plays, records, edits and loops the same project that it dow
   }
   await page.getByLabel("Speed").selectOption("4");
   await button("Close session panel").click();
-  await button("Play live simulation").click();
-  await page.waitForFunction(() => {
-    const tick = Number(document.querySelector<HTMLElement>(".live-dock")?.dataset.liveTick);
-    return tick >= 8 && tick < 12;
-  });
-  await button("Pause live simulation").click();
+  // At speed 4 a step comes every 163 ms, faster than a loaded runner can see the rain (ticks 8 to 11) and
+  // click Pause.
+  await playToTick(page, 8, 163);
   assert.match(await page.locator(".live-world-status").innerText(), /rain/);
   const storm = await picture();
   assert.ok(storm.length > 1500);

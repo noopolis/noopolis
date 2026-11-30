@@ -17,6 +17,24 @@ export async function wheelUntil(page: Page, deltaY: number, done: () => Promise
   }
 }
 
+// Plays the live session one step at a time on the page clock until it shows `tick`, then pauses it there.
+// Waiting for a tick and clicking Pause lets a loaded runner miss the tick by a step or more. Each step waits
+// for the dock to show the next tick before the clock moves again, so no step can start in between.
+export async function playToTick(page: Page, tick: number, stepMs = 650): Promise<void> {
+  const shown = async (): Promise<number> => Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
+  await page.locator(".live-dock[data-live-tick]").waitFor({ state: "attached" });
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()));
+  await page.getByRole("button", { name: "Play live simulation" }).click();
+  await page.getByRole("button", { name: "Pause live simulation" }).waitFor();
+  for (let now = await shown(); now < tick; now = await shown()) {
+    await page.clock.runFor(stepMs);
+    await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) > n,
+      now, { polling: 50 });
+  }
+  await page.getByRole("button", { name: "Pause live simulation" }).click();
+  await page.clock.resume();
+}
+
 // Runs `ms` of the page's timers and animation frames at once, then lets time flow again. Every timer the page
 // scheduled in that window has fired when it returns. The page must have installed the clock before it loaded
 // (`page.clock.install()`), which leaves time flowing normally until this call.
