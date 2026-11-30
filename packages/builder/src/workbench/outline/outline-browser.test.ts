@@ -1,10 +1,24 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
-import { test } from "vitest";
+import { test, type TestContext } from "vitest";
 import type { Page } from "playwright-core";
-import { STORAGE, type Society } from "@noopolis/model";
+import { emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
-import { options, open } from "../../worlds/host/skin-browser-test-support.ts";
+import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
+
+const options = { skip: !driver, timeout: 60000 };
+async function open(t: TestContext, project: Society): Promise<Page> {
+  const browser = await launchChrome();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", offline: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  t.onTestFinished(() => assert.deepEqual(errors, []));
+  const url = new URL("../../../dist/offline.html?page=canvas&project=" + project.id, import.meta.url);
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
+  return page;
+}
 
 const saved = (page: Page): Promise<Society> =>
   page.evaluate((key: string): Society => JSON.parse(localStorage.getItem(key) ?? "null").societies[0], STORAGE);
