@@ -1,5 +1,5 @@
 import { STORAGE, homeOrbit, focusSkin } from "@noopolis/model";
-import { documentPage } from "../workbench/shared/index.ts";
+import { documentPage, initialView } from "../workbench/shared/index.ts";
 import { skins } from "../worlds/contract/index.ts";
 import { cityLayout } from "../worlds/contract/index.ts";
 export const canvasViews = {
@@ -59,45 +59,6 @@ const write = (key, value) => {
     sessionStorage.setItem(key, JSON.stringify(value));
   } catch {}
 };
-export function initialView(s, home = skins.resolve(s).camera(s)) {
-  return {
-    societyId: s.id,
-    focus: s.id,
-    selected: s.rootGroupId || s.id,
-    tab: "about",
-    query: "",
-    zoom: 1,
-    canvasZoom: 1,
-    canvasSize: null,
-    orthographic: false,
-    ...home,
-    orbitPan: { x: 0, y: 0 },
-    cameraTool: "pan",
-    cityTourSeen: false,
-    orbitPage: 0,
-    orbitMembers: false,
-    view: "3d",
-    cityFloor: 0,
-    cityVersion: 2,
-    cityScope: null,
-    cityFloorPlace: null,
-    cityTarget: null,
-    cityAnchor: null,
-    buildingFloor: null,
-    buildingRoom: null,
-    mountedSkin: null,
-    summitCamera: null,
-    cityPlan: false,
-    camera: { x: 0, y: 0 },
-    canvasLayout: 2,
-    autoFit: true,
-    tool: "select",
-    inspectorOpen: false,
-    presetTab: "organizations",
-    presetParent: null,
-    reveal: null,
-  };
-}
 export function newState(s, page = documentPage(new URL(location.href))) {
   if (page === "home" || page === "about" || page === "bulletin" || !s) {
     const start = page === "home" && location.hash === "#saved-projects" ? "saved" : "welcome";

@@ -17,6 +17,8 @@ export function promptValue(f: FormData, key: string, old: string | undefined, g
   return raw;
 }
 
-export function PromptField({ file, name, value, generated = "" }: { file: string; name: string; value: string | undefined; generated?: string }): React.JSX.Element {
-  return <Field title={file} name={name} value={value ?? generated} area rows={7} />;
+export interface PromptFieldProps { file: string; name: string; value: string | undefined; generated?: string; placeholder?: string | undefined }
+
+export function PromptField({ file, name, value, generated = "", placeholder }: PromptFieldProps): React.JSX.Element {
+  return <Field title={file} name={name} value={value ?? generated} area rows={7} {...(placeholder ? { placeholder } : {})} />;
 }

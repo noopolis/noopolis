@@ -56,8 +56,11 @@ export function modal(
   submit: string,
   onSave: (data: FormData) => unknown,
   remove?: (() => void) | null,
+  className?: string,
 ): HTMLDialogElement {
-  return openDialog(<FormDialog title={title} submit={submit} onSubmit={onSave} onRemove={remove}>{body}</FormDialog>);
+  return openDialog(
+    <FormDialog title={title} submit={submit} onSubmit={onSave} onRemove={remove} {...(className ? { className } : {})}>{body}</FormDialog>,
+  );
 }
 
 // Asks before a change that cannot be undone.

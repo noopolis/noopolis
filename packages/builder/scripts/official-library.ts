@@ -1,10 +1,8 @@
-import { agentDefinition, LIBRARY_FORMAT } from "../src/library/index.js";
-import { FORMAT } from "@noopolis/model";
+import { agentDefinition, FORMAT, LIBRARY_FORMAT, type Person } from "@noopolis/model";
 
-interface Agent { id: string; name: string; role: string }
 export interface OrganizationExample {
   slug: string;
-  design: { name: string; description?: string; people: Agent[] };
+  design: { name: string; description?: string; people: Person[] };
 }
 
 export function officialLibraryFiles(examples: OrganizationExample[]): Map<string, string> {

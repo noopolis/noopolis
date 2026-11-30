@@ -1,13 +1,13 @@
 import { skins } from "../worlds/contract/index.ts";
 import * as React from "react";
-import { sharedItems } from "../library/index.js";
+import { sharedItems, skinExample } from "../simulation/catalog/index.ts";
 import { count } from "../ui/index.ts";
 import { SocietyPreview } from "../workbench/shared/index.ts";
 import { folderDismissed } from "../simulation/export/index.ts";
 import { projectKinds, kindOfProject, projectTemplates, libraryKind } from "../simulation/catalog/index.ts";
 import { architectureKits } from "@noopolis/model";
 import { Action, Icon } from "../ui/components.ts";
-import { SkinPreview, WorldCover } from "./WorldCover.jsx";
+import { SkinPreview, WorldCover } from "../workbench/shared/index.ts";
 
 function Option({ action, id, icon, title, detail, className = "", society }) {
   const skin = society && skins.resolve(society);
@@ -251,7 +251,7 @@ function BlankForm({ kind, onCreate }) {
           {Object.entries(architectureKits).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
       </label>}
-      <SkinPreview id={skin} architecture={hasArchitecture ? kit : undefined} caption />
+      <SkinPreview id={skin} findExample={skinExample} architecture={hasArchitecture ? kit : undefined} caption />
       <div className="create-actions">
         <button type="submit" className="button coral-action">
           <Icon name="plus" />

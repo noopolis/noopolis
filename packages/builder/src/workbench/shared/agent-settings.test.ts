@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { memorySettings, readAgentSettings } from "./agent-settings.ts";
-import { catalog, assetConnections } from "../../library/index.js";
+import { catalog, assetConnections } from "../../simulation/catalog/index.ts";
 import { projectFiles } from "../../simulation/export/index.ts";
 
 function must<T>(value: T | null | undefined, label = "a value"): T {

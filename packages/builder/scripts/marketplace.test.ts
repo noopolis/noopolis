@@ -7,10 +7,9 @@ import { loadOrganizations, organizationExamples } from "./marketplace.js";
 import { designFiles } from "../src/simulation/export/index.ts";
 import { readSource } from "@noopolis/model/folder";
 import { liveSessionFiles } from "../src/simulation/live/index.ts";
-import { captureTemplate, blankProject, projectFromTemplate } from "../src/simulation/catalog/index.ts";
-import { FORMAT, teamFields, focusSkin, sceneKind, type Society, type Team } from "@noopolis/model";
+import { captureTemplate, blankProject, libraryGroups, projectFromTemplate, type LibraryWorkspace } from "../src/simulation/catalog/index.ts";
+import { emptyWorkspace, FORMAT, teamFields, focusSkin, sceneKind, type Society, type Team } from "@noopolis/model";
 import { parse } from "yaml";
-import { libraryGroups } from "../src/library/index.js";
 import type { TestContext } from "vitest";
 
 interface Example { slug: string; design: Society }
@@ -99,7 +98,7 @@ test("bad entries fail the build with their folder name", async (t) => {
 
 test("Organizations lists the compiled submissions and My projects keeps browser copies separate", () => {
   const own = blank("Private desk", "organization");
-  const data = { societies: [own], favourites: [], libraries: [], savedAgents: [] };
+  const data: LibraryWorkspace = { ...emptyWorkspace(), societies: [own], favourites: [], libraries: [], savedAgents: [] };
   const groups = libraryGroups(data, "official");
   assert.deepEqual(
     (groups.organizations as { marketplaceSlug?: string }[]).flatMap((p) => p.marketplaceSlug ?? []),

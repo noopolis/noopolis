@@ -1,25 +1,29 @@
-import { skins } from "../worlds/contract/index.ts";
-import { choosePlace } from "../../scripts/place-finder-driver.ts";
+import { skins } from "../../worlds/contract/index.ts";
+import { choosePlace } from "../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
-import { personalLibrary } from "./library-items.js";
+import { personalLibrary, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-const offline = new URL("../../dist/offline.html?page=library", import.meta.url).href;
+const offline = new URL("../../../dist/offline.html?page=library", import.meta.url).href;
+const playwright = async (): Promise<typeof import("playwright-core")> => (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
 
-async function measureArt(img) {
+// Runs in the page: the drawn extent of a cover image and how many colours it uses.
+async function measureArt(img: Element): Promise<{ url: string; alt: string; colors: number; margins: number[] }> {
+  if (!(img instanceof HTMLImageElement)) throw Error("Expected an image.");
   await img.decode();
   const canvas = document.createElement("canvas");
   canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
   const ctx = canvas.getContext("2d");
+  if (!ctx) throw Error("No 2D context.");
   ctx.drawImage(img, 0, 0);
   const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
   let left = canvas.width, right = 0, top = canvas.height, bottom = 0;
-  const colors = new Set();
+  const colors = new Set<number>();
   for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] < 128) continue;
-    colors.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+    if ((data[i + 3] ?? 0) < 128) continue;
+    colors.add(((data[i] ?? 0) << 16) | ((data[i + 1] ?? 0) << 8) | (data[i + 2] ?? 0));
     const x = (i / 4) % canvas.width, y = Math.floor(i / 4 / canvas.width);
     left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
   }
@@ -27,18 +31,18 @@ async function measureArt(img) {
   return { url: img.currentSrc, alt: img.alt, colors: colors.size, margins };
 }
 
-test("each skin card opens its own interactive World renderer offline without a project", { skip: !driver }, async t => {
-  const { chromium } = await import(driver);
+test("each skin card opens its own interactive World renderer offline without a project", { skip: !driver }, async (t) => {
+  const { chromium } = await playwright();
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1200, height: 850 }, offline: true, reducedMotion: "reduce" });
-  const errors = [];
+  const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.goto(offline);
   await page.getByRole("button", { name: /Visual skins/ }).click();
   const saved = () => page.evaluate(key => localStorage.getItem(key), STORAGE);
   const before = await saved();
-  const images = new Set();
+  const images = new Set<string>();
   for (const [index, skin] of skins.all.entries()) {
     if (index === 2) {
       await page.setViewportSize({ width: 320, height: 700 });
@@ -51,13 +55,14 @@ test("each skin card opens its own interactive World renderer offline without a 
     const img = cover.getByRole("img", { name: new RegExp(skin.name) });
     const image = await img.evaluate(measureArt);
     assert.ok(image.colors > 40, skin.name);
-    const [left, right, top, bottom] = image.margins;
+    const [left = 0, right = 0, top = 0, bottom = 0] = image.margins;
     assert.ok(image.margins.every(n => n >= 5), skin.name);
     assert.ok(Math.abs(left - right) <= 5 && Math.abs(top - bottom) <= 5, skin.name);
     images.add(image.url);
     const preview = card.getByRole("button", { name: "Preview skin" });
     if (index === 0) {
       const bounds = await img.boundingBox();
+      assert.ok(bounds, skin.name);
       await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     } else {
       await preview.focus();
@@ -67,7 +72,7 @@ test("each skin card opens its own interactive World renderer offline without a 
     const world = dialog.locator(`.orbit-pane[data-skin="${skin.id}"]`);
     await world.waitFor();
     const space = world.locator(".orbit-space");
-    assert.ok((await space.boundingBox()).height > 260, skin.name);
+    assert.ok(((await space.boundingBox())?.height ?? 0) > 260, skin.name);
     assert.equal(await dialog.getByRole("button", { name: "Add node" }).count(), 0);
     const badge = dialog.locator("[data-zoom]");
     const zoom = await badge.innerText();
@@ -85,8 +90,8 @@ test("each skin card opens its own interactive World renderer offline without a 
   assert.deepEqual(errors, []);
 });
 
-test("the City preview follows the same Canal Ward resident between home and work", { skip: !driver }, async t => {
-  const { chromium } = await import(driver);
+test("the City preview follows the same Canal Ward resident between home and work", { skip: !driver }, async (t) => {
+  const { chromium } = await playwright();
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, offline: true, reducedMotion: "reduce" });
@@ -118,28 +123,29 @@ test("the City preview follows the same Canal Ward resident between home and wor
   await page.goForward();
   await viewer.waitFor();
   assert.equal(await viewer.locator(".city-pane").getAttribute("data-city-scope"), "canal-ward");
-  const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key))?.societies || [], STORAGE);
+  const stored = await page.evaluate(key => (JSON.parse(localStorage.getItem(key) ?? "null") as { societies?: unknown[] } | null)?.societies || [], STORAGE);
   assert.equal(stored.length, 0);
 });
 
-test("Library illustrations fit their cards and entries open independently at large text sizes", { skip: !driver }, async t => {
-  const { chromium } = await import(driver);
+test("Library illustrations fit their cards and entries open independently at large text sizes", { skip: !driver }, async (t) => {
+  const { chromium } = await playwright();
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
   t.onTestFinished(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true });
   const page = await context.newPage();
-  const errors = [];
+  const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.goto(offline);
   const first = page.locator(".library-grid article").first();
   const art = first.locator(".world-cover img");
   await art.waitFor();
-  assert.ok((await first.boundingBox()).width >= 350);
+  assert.ok(((await first.boundingBox())?.width ?? 0) >= 350);
   assert.equal(await first.locator("h2").evaluate(el => getComputedStyle(el).fontSize), "22px");
   assert.equal(await first.locator(".preset-info p").first().evaluate(el => getComputedStyle(el).fontSize), "16px");
   const { margins } = await art.evaluate(measureArt);
   assert.ok(margins.every(n => n >= 5));
-  assert.ok(Math.abs(margins[0] - margins[1]) <= 2 && Math.abs(margins[2] - margins[3]) <= 2);
+  const [left = 0, right = 0, top = 0, bottom = 0] = margins;
+  assert.ok(Math.abs(left - right) <= 2 && Math.abs(top - bottom) <= 2);
   const open = first.getByRole("button", { name: "View details" });
   await open.click();
   await page.getByRole("heading", { name: "Groups and agents" }).waitFor();
@@ -161,12 +167,14 @@ test("Library illustrations fit their cards and entries open independently at la
   assert.deepEqual(errors, []);
 });
 
-test("standalone agents accept voice, memory and tool presets and survive editing, export and reload", { skip: !driver }, async t => {
-  const { chromium } = await import(driver);
+test("standalone agents accept voice, memory and tool presets and survive editing, export and reload", { skip: !driver }, async (t) => {
+  const { chromium } = await playwright();
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 420, height: 850 }, offline: true });
-  const snapshot = () => page.evaluate(([key, empty]) => JSON.parse(localStorage.getItem(key)) || empty, [STORAGE, emptyWorkspace()]);
+  const empty: LibraryWorkspace = { ...emptyWorkspace(), favourites: [], libraries: [], savedAgents: [] };
+  const snapshot = (): Promise<LibraryWorkspace> => page.evaluate(([key, fallback]: [string, LibraryWorkspace]) =>
+    (JSON.parse(localStorage.getItem(key) ?? "null") as LibraryWorkspace | null) || fallback, [STORAGE, empty] as [string, LibraryWorkspace]);
   await page.goto(offline);
   await page.getByLabel("Library category").selectOption("agents");
   const builtIn = page.getByRole("article", { name: "Pica-4", exact: true });
@@ -187,13 +195,15 @@ test("standalone agents accept voice, memory and tool presets and survive editin
   await card.waitFor();
   const stored = await snapshot();
   assert.equal(stored.societies.length, 0);
-  const { agent } = stored.savedAgents[0].definition;
+  const agent = stored.savedAgents[0]?.definition.agent;
+  assert.ok(agent);
   assert.equal(agent.runtime, "daimon");
   assert.equal(agent.teamIds, undefined);
-  assert.match(agent.soul, /firsthand/);
-  assert.match(agent.seed, /timetable/);
-  assert.deepEqual(agent.toolsets[0].connections[0].tools, ["search", "read"]);
-  assert.equal(personalLibrary(stored, "Local agents").entries[0].definition.agent.prompt, "Check two local sources.");
+  assert.match(agent.soul ?? "", /firsthand/);
+  assert.match(agent.seed ?? "", /timetable/);
+  assert.deepEqual(agent.toolsets?.[0]?.connections[0]?.tools, ["search", "read"]);
+  const entry = personalLibrary(stored, "Local agents").entries[0]?.definition;
+  assert.equal(entry && "agent" in entry ? entry.agent.prompt : undefined, "Check two local sources.");
   await page.reload();
   await card.getByRole("button", { name: "Open agent" }).click();
   await editor.getByLabel("Role", { exact: true }).fill("Fact checker");

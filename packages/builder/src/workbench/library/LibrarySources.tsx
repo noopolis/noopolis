@@ -1,28 +1,46 @@
+// The Library's source picker (official, My library, imported libraries) with import, refresh, export and
+// removal, around the category and destination controls.
 import * as React from "react";
-import { assetKinds, exportLibrary } from "../library/index.js";
-import { pageUrl } from "../workbench/shared/index.ts";
-import { Icon } from "../ui/components.ts";
+import { assetKinds } from "@noopolis/model";
+import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { Icon } from "../../ui/components.ts";
+import { pageUrl } from "../shared/index.ts";
+import { exportLibrary } from "./library-actions.tsx";
+import type { LibraryStore } from "./library-store.ts";
 
-export function LibrarySources({ data, libraries, source, onSource, onCreate, hasPersonalEntries, children }) {
-  const [mode, setMode] = React.useState("");
+type Mode = "" | "import" | "remove";
+
+export interface LibrarySourcesProps {
+  data: LibraryWorkspace;
+  libraries: LibraryStore;
+  source: string;
+  onSource: (id: string) => void;
+  onCreate: (kind: string) => void;
+  hasPersonalEntries: boolean;
+  children?: React.ReactNode;
+}
+
+export function LibrarySources({ data, libraries, source, onSource, onCreate, hasPersonalEntries, children }: LibrarySourcesProps): React.JSX.Element {
+  const [mode, setMode] = React.useState<Mode>("");
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState("");
-  const request = React.useRef(null);
-  const dialog = React.useRef(null);
-  const file = React.useRef(null);
-  const importButton = React.useRef(null);
+  const request = React.useRef<AbortController | null>(null);
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  const file = React.useRef<HTMLInputElement>(null);
+  const importButton = React.useRef<HTMLButtonElement>(null);
   const selected = data.libraries.find((lib) => lib.id === source);
 
   React.useEffect(() => () => request.current?.abort(), []);
   React.useEffect(() => {
     if (!mode) return;
     const box = dialog.current;
+    if (!box) return;
     box.showModal();
-    box.querySelector(mode === "import" ? 'input[type="url"]' : "[data-cancel]")?.focus();
+    box.querySelector<HTMLElement>(mode === "import" ? 'input[type="url"]' : "[data-cancel]")?.focus();
     return () => box.close();
   }, [mode]);
 
-  function reset() {
+  function reset(): void {
     if (dialog.current?.open) dialog.current.close();
     request.current?.abort();
     request.current = null;
@@ -30,15 +48,15 @@ export function LibrarySources({ data, libraries, source, onSource, onCreate, ha
     setPending(false);
     setError("");
   }
-  function open(next) {
+  function open(next: Mode): void {
     reset();
     setMode(next);
   }
-  function choose(id) {
+  function choose(id: string): void {
     reset();
     onSource(id);
   }
-  async function load(operation) {
+  async function load(operation: (signal: AbortSignal) => Promise<string> | string): Promise<void> {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -48,30 +66,30 @@ export function LibrarySources({ data, libraries, source, onSource, onCreate, ha
       const id = await operation(controller.signal);
       if (!controller.signal.aborted) choose(id);
     } catch (err) {
-      if (!controller.signal.aborted) setError(err.message);
+      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : String(err));
     } finally {
       if (request.current === controller) setPending(false);
     }
   }
-  function importFile(event) {
-    const selectedFile = event.target.files[0];
+  function importFile(event: React.ChangeEvent<HTMLInputElement>): void {
+    const selectedFile = event.target.files?.[0];
     event.target.value = "";
     if (!selectedFile) return;
-    load(async (signal) => {
+    void load(async (signal) => {
       const raw = await selectedFile.text();
       signal.throwIfAborted();
-      let json;
+      let json: unknown;
       try { json = JSON.parse(raw); } catch { throw Error("Choose a valid JSON file."); }
       return libraries.fromFile(json);
     });
   }
-  function remove() {
+  function remove(): void {
     try {
       libraries.remove(source);
       choose("official");
       importButton.current?.focus();
     } catch (err) {
-      setError(err.message);
+      setError(err instanceof Error ? err.message : String(err));
     }
   }
   const alert = error && <p className="library-error" role="alert">{error}</p>;
@@ -110,7 +128,7 @@ export function LibrarySources({ data, libraries, source, onSource, onCreate, ha
                 <a className="library-example" href={selected.url} target="_blank" rel="noopener noreferrer"
                   aria-label={"Source JSON for " + selected.name}>{new URL(selected.url).host}</a>
                 <button type="button" className="sidebar-action" disabled={pending}
-                  onClick={() => load((signal) => libraries.refresh(selected, signal))}>Refresh</button>
+                  onClick={() => void load((signal) => libraries.refresh(selected, signal))}>Refresh</button>
               </>
             )}
             {selected && <button type="button" className="sidebar-action" onClick={() => open("remove")}>Remove library</button>}
@@ -123,8 +141,9 @@ export function LibrarySources({ data, libraries, source, onSource, onCreate, ha
           <form onSubmit={(e) => {
             e.preventDefault();
             if (mode === "remove") return remove();
-            const url = e.currentTarget.elements.url.value;
-            load((signal) => libraries.fromUrl(url, signal));
+            const field = e.currentTarget.elements.namedItem("url");
+            const url = field instanceof HTMLInputElement ? field.value : "";
+            void load((signal) => libraries.fromUrl(url, signal));
           }}>
             <div className="form-head">
               <h2 id="library-dialog-title">{mode === "import" ? "Import library" : "Remove library"}</h2>
@@ -144,7 +163,7 @@ export function LibrarySources({ data, libraries, source, onSource, onCreate, ha
               {alert}
             </div>
             <div className="form-foot library-dialog-actions">
-              {mode === "import" && <button type="button" className="button outline" onClick={() => file.current.click()}>Choose JSON file</button>}
+              {mode === "import" && <button type="button" className="button outline" onClick={() => file.current?.click()}>Choose JSON file</button>}
               <button type="button" data-cancel className="button quiet" onClick={reset}>Cancel</button>
               <button type="submit" className="button coral-action" disabled={pending}>
                 {mode === "remove" ? "Remove from this browser" : pending ? "Importing…" : "Import from URL"}

@@ -1,4 +1,4 @@
-import { AppLink } from "./AppLink.jsx";
+import { AppLink } from "../workbench/shared/index.ts";
 import * as React from "react";
 import { pageUrl } from "../workbench/shared/index.ts";
 import { downloadZip } from "../simulation/export/index.ts";

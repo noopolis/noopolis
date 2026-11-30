@@ -1,12 +1,11 @@
-import { AppLink } from "./AppLink.jsx";
+import { AppLink, SkinPreview, SkinPreviewLink } from "../workbench/shared/index.ts";
 import * as React from "react";
 import { paletteSections, paletteTabs } from "../editor/index.js";
-import { destinations } from "../library/index.js";
+import { destinations, skinExample } from "../simulation/catalog/index.ts";
 import { projectRoot } from "../simulation/catalog/index.ts";
 import { pageUrl } from "../workbench/shared/index.ts";
 import { SocietyPreview } from "../workbench/shared/index.ts";
 import { Action, Icon } from "../ui/components.ts";
-import { SkinPreview, SkinPreviewLink } from "./WorldCover.jsx";
 
 function PaletteEntry({ item }) {
   const drag = item.drag
@@ -22,7 +21,7 @@ function PaletteEntry({ item }) {
       data-match={item.match}
       {...drag}
     >
-      {isSkin ? <SkinPreview id={item.id} decorative /> : item.society ? (
+      {isSkin ? <SkinPreview id={item.id} findExample={skinExample} decorative /> : item.society ? (
         <span className="diagram-slot"><SocietyPreview society={item.society} /></span>
       ) : (
         <i>

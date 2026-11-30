@@ -6,7 +6,6 @@ packages/builder/src/editor/canvas.js
 packages/builder/src/editor/editor-host.js
 packages/builder/src/editor/replay-panel.js
 packages/builder/src/worlds/shared/canvas2d/city-labels.js
-packages/builder/src/library/library-agent-form.js
 packages/builder/src/worlds/shared/canvas2d/world-kpis.js
 packages/builder/src/worlds/engines/hierarchy/canvas2d/orbit.js
 packages/builder/src/worlds/shared/canvas2d/street-rooms.js

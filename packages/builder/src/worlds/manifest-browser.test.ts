@@ -18,7 +18,7 @@ const fixtures: Record<EngineId, { skin: string; design: string }> = {
 const harness = `
 import "../../styles/main.css";
 import { editorPane } from "../editor/editor-view.js";
-import { initialView } from "../app/page-state.js";
+import { initialView } from "../workbench/shared/index.ts";
 import { drawIcons } from "../ui/index.ts";
 import { skins } from "./contract/skins.ts";
 import { canalWard } from "../simulation/catalog/canal-ward.ts";

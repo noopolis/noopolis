@@ -3,7 +3,7 @@ import { sceneKind } from "@noopolis/model";
 import { createFinderMap } from "../worlds/manifest.ts";
 import { createPlaceIndex } from "../worlds/contract/index.ts";
 import { streetSceneModel } from "../worlds/contract/index.ts";
-import { WorldCover } from "./WorldCover.jsx";
+import { WorldCover } from "../workbench/shared/index.ts";
 
 const layers = [["all", "Places"], ["agent", "Agents"], ["transit", "Stops"]];
 

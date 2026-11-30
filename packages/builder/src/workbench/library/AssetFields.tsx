@@ -1,11 +1,11 @@
 // The fields of the Library item form: a server connection, a voice or memory preset, or a toolset or bundle.
 import * as React from "react";
-import { Choice, Field, SelectField, type Choices } from "../ui/components.ts";
+import type { ConnectionInput, LibraryAsset } from "@noopolis/model";
+import { Choice, Field, SelectField, type Choices } from "../../ui/components.ts";
 
-interface Server { name?: string; transport?: string; url?: string; command?: string; args?: string[]; tools?: string[] }
-interface Member { id: string; tools?: string[] }
-export interface AssetDraft { name?: string; description?: string; notes?: string; text?: string; members?: Member[] }
-export interface AssetCandidate { id: string; name: string; server?: Server }
+type Server = ConnectionInput;
+export type AssetDraft = LibraryAsset;
+export interface AssetCandidate { id: string; name: string; server?: Server | undefined }
 
 export interface AssetFieldsProps {
   kind: string;
@@ -26,7 +26,7 @@ function ServerFields({ server }: { server: Server | undefined }): React.JSX.Ele
     <>
       <Field title="Connection name" name="server" value={server?.name} required />
       <SelectField title="Transport" name="transport" choices={transports} value={transport}
-        onChange={(event) => setTransport(event.currentTarget.value)} />
+        onChange={(event: React.ChangeEvent<HTMLSelectElement>) => setTransport(event.currentTarget.value)} />
       <div data-endpoint="" hidden={transport === "stdio"}>
         <Field title="Endpoint URL" name="url" value={server?.url} />
       </div>

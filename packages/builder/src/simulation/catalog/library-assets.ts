@@ -1,6 +1,18 @@
-import { connection, mergeConnections } from "@noopolis/model";
+// The Library's tool and preset assets: the built-in ones, legacy bundles, toolsets saved in projects and
+// the user's own, and the MCP connections each one resolves to.
+import { connection, isProfileAsset, mergeConnections, type Connection, type ConnectionInput, type LibraryAsset, type Society } from "@noopolis/model";
 
-const stock = [
+// An asset listed in the Library, always with an id.
+export interface CatalogItem extends LibraryAsset { id: string }
+
+// The workspace fields the asset catalog reads.
+export interface AssetSource {
+  toolBundles?: readonly unknown[] | undefined;
+  societies?: readonly Society[] | undefined;
+  catalog?: CatalogItem[] | undefined;
+}
+
+const stock: CatalogItem[] = [
   {
     id: "society-web",
     kind: "server",
@@ -73,50 +85,53 @@ const stock = [
     text: "# Field notebook\n\nI learned the district by riding the evening bus. The archive keeps old route maps. I check dates before comparing them with the current timetable.\n",
   },
 ];
-export const assetKinds = {
-  server: "MCP server",
-  toolset: "Toolset",
-  bundle: "Tool bundle",
-  personality: "Voice preset",
-  memory: "Starting memory",
-};
-export const isProfileAsset = (a) => a?.kind === "personality" || a?.kind === "memory";
-export function catalog(data) {
+
+// A tool bundle saved by an older version: a name and its server list.
+interface LegacyBundle { name?: unknown; tools?: unknown }
+const isLoose = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+const legacyBundle = (value: unknown): LegacyBundle => (isLoose(value) ? value : {});
+const connectionList = (value: unknown): ConnectionInput[] | undefined =>
+  Array.isArray(value) ? value.map((input: unknown) => (isLoose(input) ? input : {})) : undefined;
+
+export function catalog(data: AssetSource): CatalogItem[] {
   const entries = new Map(stock.map((a) => [a.id, a]));
-  for (const [i, b] of (data.toolBundles || []).entries()) {
-    const id = "legacy-bundle-" + i;
-    entries.set(id, { id, kind: "bundle", name: b.name, connections: b.tools });
+  for (const [i, value] of (data.toolBundles || []).entries()) {
+    const id = "legacy-bundle-" + i, b = legacyBundle(value), connections = connectionList(b.tools);
+    entries.set(id, { id, kind: "bundle", name: String(b.name), ...(connections ? { connections } : {}) });
   }
   for (const s of data.societies || [])
     for (const n of [s, ...s.teams, ...s.people])
       for (const a of n.toolsets || [])
-        if (!entries.has(a.id) && a.id !== "native-tools")
-          entries.set(a.id, {
-            ...a,
-            kind: a.kind || "bundle",
-            ...(a.kind === "server" ? { server: a.connections[0] } : {}),
-          });
+        if (!entries.has(a.id) && a.id !== "native-tools") {
+          const [server] = a.connections;
+          entries.set(a.id, { ...a, kind: a.kind || "bundle", ...(a.kind === "server" && server ? { server } : {}) });
+        }
   for (const a of data.catalog || []) entries.set(a.id, a);
   return [...entries.values()];
 }
-export function assetConnections(data, asset, chain = []) {
-  if (!asset || chain.includes(asset.id)) throw Error("Choose an existing library item without circular references.");
+
+// The MCP connections an asset installs, following toolsets and bundles to their servers.
+export function assetConnections(data: AssetSource, asset: LibraryAsset | undefined, chain: string[] = []): Connection[] {
+  if (!asset || (asset.id !== undefined && chain.includes(asset.id)))
+    throw Error("Choose an existing library item without circular references.");
   if (asset.connections) return mergeConnections(asset.connections);
   if (asset.kind === "server") return [connection(asset.server)];
   const items = catalog(data);
   return mergeConnections(
     (asset.members || []).flatMap((m) => {
       const source = items.find((a) => a.id === m.id);
-      return assetConnections(data, source, [...chain, asset.id]).map((c) => {
+      return assetConnections(data, source, asset.id === undefined ? chain : [...chain, asset.id]).map((c) => {
         if (!m.tools) return c;
-        if (c.tools && m.tools.some((t) => !c.tools.includes(t)))
-          throw Error("Update the tools selected in " + asset.name + ".");
+        const tools = c.tools;
+        if (tools && m.tools.some((t) => !tools.includes(t))) throw Error("Update the tools selected in " + asset.name + ".");
         return { ...c, tools: m.tools };
       });
     }),
   );
 }
-export function saveAsset(data, asset) {
+
+// Saves an asset to the user's catalog after checking every asset still resolves.
+export function saveAsset(data: AssetSource, asset: CatalogItem): void {
   const changed = [...(data.catalog || []).filter((a) => a.id !== asset.id), asset];
   const next = { ...data, catalog: changed };
   for (const a of catalog(next)) if (!isProfileAsset(a)) assetConnections(next, a);

@@ -122,7 +122,10 @@ export function placeTemplate(
 // The project a Library item shows: its saved society, or the teams it carries.
 export function libraryDesign(item: LibraryItem): Society | undefined {
   if (item.societyPreset) return item.societyPreset;
-  if (!item.teams) return (item.definition || item.cached)?.society;
+  if (!item.teams) {
+    const definition = item.definition || item.cached;
+    return definition && "society" in definition ? definition.society : undefined;
+  }
   const root = item.teams.find(t => t.id === item.root);
   if (!root) return undefined;
   const settings = item.projectSettings;
