@@ -1,12 +1,15 @@
-// @ts-nocheck
 import { skins } from "../contract/skins.ts";
+import type { EngineId, WorldEngine } from "../contract/world-engine.ts";
+import type { Society } from "@noopolis/model";
 
 // Cover kinds that are not skins: a household is drawn as one house on its street.
-const coverEngines = { house: "street" };
+const coverEngines: Readonly<Record<string, EngineId>> = { house: "street" };
+
+export type SceneThumbnail = (project: Society, kind: string) => string;
 
 // The cards and expanded previews reuse snapshots of the World drawing engines.
-export function createSceneThumbnail(engines) {
-  const pictures = new WeakMap();
+export function createSceneThumbnail(engines: Readonly<Record<EngineId, WorldEngine>>): SceneThumbnail {
+  const pictures = new WeakMap<object, Map<string, string>>();
   return function sceneThumbnail(project, kind) {
     let views = pictures.get(project.teams);
     if (!views) {
@@ -14,11 +17,13 @@ export function createSceneThumbnail(engines) {
       pictures.set(project.teams, views);
     }
     const key = kind + "/" + (project.cityArchitecture || "");
-    if (!views.has(key)) {
+    let picture = views.get(key);
+    if (picture === undefined) {
       const skin = skins.get(kind);
       const engine = engines[skin?.engine || coverEngines[kind] || "building"];
-      views.set(key, engine.thumbnail(project, skin, kind).toDataURL("image/webp", .88));
+      picture = engine.thumbnail(project, skin, kind).toDataURL("image/webp", .88);
+      views.set(key, picture);
     }
-    return views.get(key);
+    return picture;
   };
 }

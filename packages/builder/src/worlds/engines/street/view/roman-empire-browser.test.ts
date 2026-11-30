@@ -1,20 +1,30 @@
-// @ts-nocheck
 import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
+import type { Browser } from "playwright-core";
 import { test } from "vitest";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { registryWorld } from "../../../../simulation/catalog/index.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
+const launch = async (): Promise<Browser> => {
+  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
+  return chromium.launch({ headless: true, channel: "chrome" });
+};
+// The browser side of the wheel test: the canvas's context, kept to see it was never replaced.
+declare global {
+  var worldContext: RenderingContext | null | undefined;
+  var lostWorld: boolean | undefined;
+}
+// What the editor saves of a project, as far as the trip check reads it.
+interface Saved { societies: { people: { id: string; trips: { mode: string }[] }[] }[] }
 test("the same Roman canvas takes the camera through two cities, a household's stairs and a resident's workplace",
   { skip: !driver, timeout: 30000 }, async (t) => {
     const project = registryWorld("society/roman-empire");
-    const { chromium } = await import(driver);
-    const browser = await chromium.launch({ headless: true, channel: "chrome" });
+    const browser = await launch();
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1360, height: 900 }, reducedMotion: "reduce" });
     page.setDefaultTimeout(6500);
-    const errors = [];
+    const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     const url = new URL("../../../../../dist/offline.html?page=canvas&project=roman-empire#roman-empire", import.meta.url);
     await page.addInitScript(({ key, workspace }) => {
@@ -24,11 +34,13 @@ test("the same Roman canvas takes the camera through two cities, a household's s
     await page.goto(url.href);
 
     const roman = page.locator('.orbit-pane[data-skin="roman-empire"]');
-    const button = name => page.getByRole("button", { name, exact: true });
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
     await roman.waitFor();
     const canvas = await roman.locator("#orbit").elementHandle();
+    assert.ok(canvas);
+    const zoomPercent = async (): Promise<number> => parseInt((await page.locator("[data-zoom]").textContent()) ?? "");
     const sameWorld = () => canvas.evaluate(el => el.isConnected && el === document.querySelector("#orbit"));
-    const focus = id => page.locator('.orbit-pane[data-skin="roman-empire"][data-city-scope="' + id + '"]').waitFor();
+    const focus = (id: string) => page.locator('.orbit-pane[data-skin="roman-empire"][data-city-scope="' + id + '"]').waitFor();
     await button("Zoom in").click();
     assert.notEqual(await page.locator("[data-zoom]").textContent(), "100%");
     await button("Latium").click();
@@ -41,13 +53,13 @@ test("the same Roman canvas takes the camera through two cities, a household's s
     await roman.getByRole("button", { name: "Back to Latium" }).click();
     await button("Ostia").click();
     await focus("ostia");
-    const cityZoom = parseInt(await page.locator("[data-zoom]").textContent());
+    const cityZoom = await zoomPercent();
     assert.ok(cityZoom > 100);
     assert.ok(await sameWorld());
     const resident = roman.getByRole("button", { name: "Inspect MODIUS-04", exact: true });
     await choosePlace(roman, "ostia-household");
     await resident.waitFor();
-    assert.ok(parseInt(await page.locator("[data-zoom]").textContent()) > cityZoom);
+    assert.ok(await zoomPercent() > cityZoom);
     assert.equal(await resident.getAttribute("aria-description"), "Hand mill");
     await button("Take stairs up").click();
     assert.equal(await roman.getByLabel("Building floor").inputValue(), "1");
@@ -78,22 +90,23 @@ test("the same Roman canvas takes the camera through two cities, a household's s
     await button("Save trip").click();
     await page.reload();
     await focus("ostia-household");
-    const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), STORAGE);
-    assert.equal(saved.societies[0].people.find(p => p.id === "modius-04").trips[0].mode, "Cart");
+    const saved = await page.evaluate((key): Saved => JSON.parse(localStorage.getItem(key) ?? "{}"), STORAGE);
+    assert.equal(saved.societies[0]?.people.find(p => p.id === "modius-04")?.trips[0]?.mode, "Cart");
     assert.deepEqual(errors, []);
   });
 
 test("wheel zoom opens and closes the actual building in the Library world without a screen handoff",
   { skip: !driver, timeout: 35000 }, async t => {
-    const { chromium } = await import(driver);
-    const browser = await chromium.launch({ headless: true, channel: "chrome" });
+    const browser = await launch();
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1060, height: 790 }, reducedMotion: "reduce" });
     await page.context().setOffline(true);
     await page.goto(new URL("../../../../../dist/offline.html?page=library&skin=roman-empire", import.meta.url).href);
     const world = page.getByRole("dialog", { name: "Roman Empire" });
     const pane = world.locator(".orbit-pane"), canvas = await world.locator("#orbit").elementHandle();
+    assert.ok(canvas);
     await canvas.evaluate(el => {
+      if (!(el instanceof HTMLCanvasElement)) return;
       window.worldContext = el.getContext("webgl2") || el.getContext("2d");
       el.addEventListener("webglcontextlost", () => { window.lostWorld = true; });
     });
@@ -102,6 +115,7 @@ test("wheel zoom opens and closes the actual building in the Library world witho
     const home = world.getByRole("button", { name: "Open House of the Claudii", exact: true });
     for (let i = 0; i < 65 && !await home.isVisible(); i++) await page.mouse.wheel(0, -200);
     const label = await home.boundingBox();
+    assert.ok(label);
     await page.mouse.move(label.x + label.width / 2, label.y + label.height * .82);
     for (let i = 0; i < 65 && Number(await pane.getAttribute("data-cut-depth")) < .99; i++)
       await page.mouse.wheel(0, -200);
@@ -109,20 +123,20 @@ test("wheel zoom opens and closes the actual building in the Library world witho
     await world.getByRole("button", { name: "Go up one floor" }).click();
     assert.ok((await world.locator(".city-room").allTextContents()).includes("Bedroom"));
     const floor = await world.locator(".orbit-space").boundingBox();
+    assert.ok(floor);
     await page.mouse.move(floor.x + floor.width / 2, floor.y + floor.height / 2);
     for (let i = 0; i < 95 && !await world.getByRole("button", { name: "Ostia", exact: true }).isVisible(); i++)
       await page.mouse.wheel(0, 200);
     await world.getByRole("button", { name: "Ostia", exact: true }).waitFor();
     assert.equal(await pane.getAttribute("data-cut-depth"), "0");
     assert.equal(page.url(), address);
-    assert.ok(await canvas.evaluate(el => el === document.querySelector("dialog #orbit") && !!window.worldContext
-      && !window.lostWorld && (el.getContext("webgl2") || el.getContext("2d")) === window.worldContext));
+    assert.ok(await canvas.evaluate(el => el === document.querySelector("dialog #orbit") && el instanceof HTMLCanvasElement &&
+      !!window.worldContext && !window.lostWorld && (el.getContext("webgl2") || el.getContext("2d")) === window.worldContext));
   });
 
 test("leaving the upper floor closes its roof progressively as the camera flies back to Ostia",
   { skip: !driver, timeout: 30000 }, async t => {
-    const { chromium } = await import(driver);
-    const browser = await chromium.launch({ headless: true, channel: "chrome" });
+    const browser = await launch();
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1180, height: 820 }, reducedMotion: "reduce" });
     await page.context().setOffline(true);
@@ -131,16 +145,17 @@ test("leaving the upper floor closes its roof progressively as the camera flies 
     await choosePlace(world, "ostia-household");
     await world.getByRole("button", { name: "Take stairs up" }).click();
     const canvas = await world.locator("#orbit").elementHandle();
+    assert.ok(canvas);
     const depth = async () => Number(await pane.getAttribute("data-cut-depth"));
     assert.equal(await depth(), 1);
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const time = new Date("2026-01-01T10:00:00Z");
     await page.clock.install({ time });
     await page.clock.pauseAt(new Date(time.getTime() + 1000));
-    await world.getByRole("button", { name: "Back to Ostia", exact: true }).evaluate(b => b.click());
+    await world.getByRole("button", { name: "Back to Ostia", exact: true }).evaluate(b => b instanceof HTMLElement && b.click());
     assert.equal(await depth(), 1);
     assert.equal(await pane.getAttribute("data-floor-position"), "1");
-    const samples = [];
+    const samples: number[] = [];
     for (let i = 0; i < 11; i++) {
       await page.clock.runFor(64);
       samples.push(await depth());

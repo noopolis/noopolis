@@ -1,25 +1,36 @@
-// @ts-nocheck
 import { openIntervene } from "../../../../../scripts/world-toolbox-driver.ts";
 import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import type { Browser } from "playwright-core";
+import { test, type TestContext } from "vitest";
 import { registryWorld } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const options = { skip: !driver, timeout: 60000 };
 
-async function openTown(t, { phone = false, place, rotation } = {}) {
-  const { chromium } = await import(driver);
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+// One recorded change of the tour's phase, read back from the page.
+interface TourPhase { phase: string | undefined; time: number; zoom: number; sameCanvas: boolean; url: string }
+declare global {
+  var tourPhases: TourPhase[];
+}
+interface TownOptions { phone?: boolean; place?: string; rotation?: { yaw: number; tilt: number } }
+
+const launch = async (): Promise<Browser> => {
+  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
+  return chromium.launch({ headless: true, channel: "chrome" });
+};
+
+async function openTown(t: TestContext, { phone = false, place, rotation }: TownOptions = {}) {
+  const browser = await launch();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({
     viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     reducedMotion: phone ? "reduce" : "no-preference",
   });
   page.setDefaultTimeout(14000);
-  const errors = [],
-    requests = [];
+  const errors: string[] = [],
+    requests: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("request", (r) => {
     if (/^https?:/.test(r.url())) requests.push(r.url());
@@ -37,23 +48,27 @@ async function openTown(t, { phone = false, place, rotation } = {}) {
       if (rotation && !sessionStorage.getItem(viewKey))
         sessionStorage.setItem(viewKey, JSON.stringify({ view: "3d", cityVersion: 2, ...rotation }));
       if (phone) {
-        const context = HTMLCanvasElement.prototype.getContext;
-        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
-          return /^webgl/.test(type) ? null : context.call(this, type, ...args);
-        };
+        const context: (this: HTMLCanvasElement, type: string, options?: unknown) => RenderingContext | null =
+          HTMLCanvasElement.prototype.getContext;
+        Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+          value(this: HTMLCanvasElement, type: string, options?: unknown) {
+            return /^webgl/.test(type) ? null : context.call(this, type, options);
+          },
+        });
       }
       window.tourPhases = [];
-      let firstCanvas;
+      let firstCanvas: HTMLCanvasElement | null | undefined;
       new MutationObserver((records) => {
-        const pane = records.at(-1).target;
-        const phase = pane.dataset.tour;
+        const pane = records.at(-1)?.target;
+        if (!(pane instanceof HTMLElement)) return;
+        const phase = pane.dataset["tour"];
         if (window.tourPhases.at(-1)?.phase === phase) return;
         const canvas = pane.querySelector("canvas");
         firstCanvas ||= canvas;
         window.tourPhases.push({
           phase,
           time: performance.now(),
-          zoom: parseInt(document.querySelector("[data-zoom]").textContent),
+          zoom: parseInt(document.querySelector("[data-zoom]")?.textContent ?? ""),
           sameCanvas: firstCanvas === canvas,
           url: location.href,
         });
@@ -82,6 +97,7 @@ test(
     await page.locator('[data-tour="complete"]').waitFor();
     const phases = await page.evaluate(() => window.tourPhases);
     const [approach, pause, entry, complete] = phases.filter((p) => p.phase !== "idle");
+    assert.ok(approach && pause && entry && complete);
     assert.deepEqual(
       [approach, pause, entry, complete].map((p) => p.phase),
       ["approaching", "pause", "entering", "complete"],
@@ -95,11 +111,11 @@ test(
     assert.equal(await pane.getAttribute("data-city-scope"), s.id);
     assert.equal(await pane.getAttribute("data-cutaway"), "moss-household");
     assert.equal(await pane.getAttribute("data-cut-depth"), "1");
-    await page.waitForFunction(() => Number(document.querySelector(".live-dock")?.dataset.liveTick) >= 5);
+    await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= 5);
     await page.getByRole("button", { name: "Pause live simulation" }).click();
     const residents = await page
       .locator(".city-resident:visible")
-      .evaluateAll((els) => els.map((el) => el.dataset.orbitId));
+      .evaluateAll((els) => els.map((el) => el instanceof HTMLElement ? el.dataset["orbitId"] : undefined));
     assert.deepEqual(residents, ["pip-8"], "Pip is home while Moss is at the clinic");
     assert.ok((await page.locator(".city-room:visible").count()) >= 4);
     const strokes = await page
@@ -112,15 +128,16 @@ test(
         ]),
       );
     assert.equal(strokes.length, 2);
-    assert.match(await page.locator(".city-wall-contours .perimeter").getAttribute("d"), /^M.*Z$/);
+    assert.match((await page.locator(".city-wall-contours .perimeter").getAttribute("d")) ?? "", /^M.*Z$/);
     for (const [line, dashes, events] of strokes) {
-      assert.ok(line.startsWith("M"));
+      assert.ok(line?.startsWith("M"));
       assert.notEqual(dashes, "none");
       assert.equal(events, "none");
     }
     await page.getByRole("button", { name: "Replay tour" }).click();
     await page.locator('[data-tour="pause"]').waitFor();
     const rect = await space.boundingBox();
+    assert.ok(rect);
     await page.mouse.move(rect.x + 18, rect.y + rect.height - 18);
     await page.mouse.down();
     await page.mouse.move(rect.x + 55, rect.y + rect.height - 32, { steps: 3 });
@@ -150,7 +167,10 @@ test(
     await home.waitFor();
     assert.deepEqual(await page.evaluate(() => window.tourPhases.map((p) => p.phase)), ["idle", "complete"]);
     const solidPixels = await page.locator("#orbit").evaluate((c) => {
-      const pixels = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      if (!(c instanceof HTMLCanvasElement)) return 0;
+      const context = c.getContext("2d");
+      if (!context) return 0;
+      const pixels = context.getImageData(0, 0, c.width, c.height).data;
       let n = 0;
       for (let i = 3; i < pixels.length; i += 4) if (pixels[i] === 255) n++;
       return n / (pixels.length / 4);
@@ -188,21 +208,21 @@ test(
   },
 );
 
-test("every street tool remains tappable beside Add in a phone, landscape and split World view", options, async t => {
+test("every street tool remains tappable beside Add in a phone, landscape and split World view", options, async (t) => {
   const { page } = await openTown(t, { phone: true });
   const world = page.locator('[data-pane="world"]');
   await openIntervene(world);
   await world.getByRole("button", { name: "Close road", exact: true }).waitFor();
-  async function checkTools(width, height, extra) {
+  async function checkTools(width: number, height: number, extra: string): Promise<void> {
     await page.setViewportSize({ width, height });
     await openIntervene(world);
     await checkVisible(width, height);
     await world.getByLabel(extra, { exact: true }).or(world.getByRole("button", { name: extra, exact: true })).first().waitFor();
     await checkVisible(width, height);
   }
-  async function checkVisible(width, height) {
+  async function checkVisible(width: number, height: number): Promise<void> {
     const result = await world.evaluate(root => {
-      const pane = root.querySelector(".street-pane").getBoundingClientRect();
+      const pane = (root.querySelector(".street-pane") ?? root).getBoundingClientRect();
       const controls = [...root.querySelectorAll(".city-intervene-toggle, .view-layers > button, :is(.city-toolbar-panel, .building-toolbar) > :not(.street-tool-palette), .street-tool-palette button, .add-wrap > button, .stage-tools > button")]
         .filter(el => el.getClientRects().length && !el.closest("[hidden]"));
       return controls.flatMap(el => {
@@ -216,11 +236,12 @@ test("every street tool remains tappable beside Add in a phone, landscape and sp
     });
     assert.deepEqual(result, [], width + "×" + height);
     await page.waitForFunction(() => {
-      const canvas = document.querySelector(".street-pane #orbit");
-      return canvas.height === Math.round(canvas.parentElement.clientHeight * Math.min(devicePixelRatio, 2));
+      const canvas = document.querySelector<HTMLCanvasElement>(".street-pane #orbit");
+      return !!canvas?.parentElement && canvas.height === Math.round(canvas.parentElement.clientHeight * Math.min(devicePixelRatio, 2));
     });
   }
-  for (const [w, h] of [[320, 740], [390, 844], [720, 380]]) await checkTools(w, h, "Show interior");
+  const sizes: [number, number][] = [[320, 740], [390, 844], [720, 380]];
+  for (const [w, h] of sizes) await checkTools(w, h, "Show interior");
   await page.setViewportSize({ width: 1000, height: 680 });
   await page.getByRole("button", { name: "Split", exact: true }).click();
   await checkTools(1000, 680, "Show interior");
@@ -229,5 +250,6 @@ test("every street tool remains tappable beside Add in a phone, landscape and sp
   await checkTools(320, 680, "Find a room");
   await openIntervene(world);
   const space = await world.locator(".orbit-space").boundingBox(), target = await world.getByRole("button", { name: "Close road" }).boundingBox();
+  assert.ok(space && target);
   assert.ok(space.height >= 2 * target.height, "Room labels need at least two rows of canvas in a narrow split view");
 });

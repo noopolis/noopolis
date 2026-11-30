@@ -17,7 +17,7 @@ const full: Step[] = [
   { name: "dependency rules", command: ["pnpm", "lint:deps"] },
   { name: "eslint", command: [...eslint, "."] },
   { name: "types", command: [bin("tsc"), "-b"] },
-  // The test step includes the registry drift check and the shrink-only ratchets.
+  // The test step includes the registry drift check.
   { name: "tests", command: [bin("vitest"), "run"] },
 ];
 

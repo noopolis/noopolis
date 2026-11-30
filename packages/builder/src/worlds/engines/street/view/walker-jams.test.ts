@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
@@ -7,41 +6,59 @@ import { projectFiles } from "../../../../simulation/export/index.ts";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { steppedBridge } from "../layout/street-footbridge.ts";
 import { verifyClearance } from "../../../../../scripts/verify-clearance.mjs";
-import { streetWorldSource } from "@noopolis/model";
+import { streetWorldSource, type SimWorld } from "@noopolis/model";
+import type { LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
 
-const { createSession } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
+interface Session { step(): { frame: LiveFrame; sample: Parameters<typeof verifyClearance>[0] } }
+interface Engine { createSession(input: SessionInput): Session }
+const { createSession } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
+
+type Point = [number, number, number];
+// The walking graph of the world file: its nodes, the links between them and the sections that admit one direction at a time.
+interface Navigation { nodes: Record<string, Point>; links: [string, string, string | undefined][]; single_file?: string[] }
+const navigationOf = (source: string): Navigation => parse(source).navigation;
+// Where a walker stood, how long it has stood there and since when.
+interface Stand { key: string; ticks: number; id: string; from: number }
 
 // Bridge steps that admit one direction at a time once turned both canal bridges into
 // evening gridlocks. Restore that rule and the walkers must still sort themselves out.
-function singleFileBridges(input) {
-  const { navigation } = parse(input.world), single = new Set(navigation.single_file || []);
-  for (const [a, b, section] of navigation.links)
-    if (section?.includes("walk/bridge/") && steppedBridge(navigation.nodes[a], navigation.nodes[b])) single.add(section);
+function singleFileBridges(input: SessionInput): SessionInput {
+  const navigation = navigationOf(input.world), single = new Set(navigation.single_file || []);
+  for (const [a, b, section] of navigation.links) {
+    const from = navigation.nodes[a], to = navigation.nodes[b];
+    if (section?.includes("walk/bridge/") && from && to && steppedBridge(from, to)) single.add(section);
+  }
   // The world is close to the engine's source size limit; write it the way the editor does.
-  const world = parse(input.world);
-  world.navigation.single_file = [...single].sort();
+  const world: SimWorld = parse(input.world);
+  if (world.navigation) world.navigation["single_file"] = [...single].sort();
   return { ...input, world: streetWorldSource(world) };
 }
 
 // Walking links, bucketed by area, to tell whether a walker stands on walkable ground.
-function walkways(input) {
-  const { navigation } = parse(input.world), cells = new Map(), unit = 4;
+function walkways(input: SessionInput): (at: number[]) => number {
+  const navigation = navigationOf(input.world), cells = new Map<string, [Point, Point][]>(), unit = 4;
   for (const [a, b, section] of navigation.links) {
     if (section && !section.startsWith("walk/")) continue;
     const p = navigation.nodes[a], q = navigation.nodes[b];
+    if (!p || !q) continue;
     for (let x = Math.floor(Math.min(p[0], q[0]) / unit); x <= Math.floor(Math.max(p[0], q[0]) / unit); x++)
       for (let z = Math.floor(Math.min(p[2], q[2]) / unit); z <= Math.floor(Math.max(p[2], q[2]) / unit); z++)
-        (cells.get(x + "/" + z) ?? cells.set(x + "/" + z, []).get(x + "/" + z)).push([p, q]);
+        {
+          const key = x + "/" + z, cell = cells.get(key) ?? [];
+          cell.push([p, q]);
+          cells.set(key, cell);
+        }
   }
-  return at => {
+  return (at: number[]) => {
+    const [ax = 0, ay = 0, az = 0] = at;
     let best = Infinity;
-    for (let x = Math.floor(at[0] / unit) - 1; x <= Math.floor(at[0] / unit) + 1; x++)
-      for (let z = Math.floor(at[2] / unit) - 1; z <= Math.floor(at[2] / unit) + 1; z++)
+    for (let x = Math.floor(ax / unit) - 1; x <= Math.floor(ax / unit) + 1; x++)
+      for (let z = Math.floor(az / unit) - 1; z <= Math.floor(az / unit) + 1; z++)
         for (const [p, q] of cells.get(x + "/" + z) ?? []) {
           const dx = q[0] - p[0], dz = q[2] - p[2], len = dx * dx + dz * dz;
-          const t = len ? Math.max(0, Math.min(1, ((at[0] - p[0]) * dx + (at[2] - p[2]) * dz) / len)) : 0;
-          if (Math.abs(p[1] + (q[1] - p[1]) * t - at[1]) > .6) continue;
-          best = Math.min(best, Math.hypot(at[0] - p[0] - t * dx, at[2] - p[2] - t * dz));
+          const t = len ? Math.max(0, Math.min(1, ((ax - p[0]) * dx + (az - p[2]) * dz) / len)) : 0;
+          if (Math.abs(p[1] + (q[1] - p[1]) * t - ay) > .6) continue;
+          best = Math.min(best, Math.hypot(ax - p[0] - t * dx, az - p[2] - t * dz));
         }
     return best;
   };
@@ -49,23 +66,24 @@ function walkways(input) {
 
 test("evening crowds at single-file canal bridges clear by themselves, on walkable ground", () => {
   const input = singleFileBridges(sessionInput(projectFiles(canalMetropolis())));
-  const run = createSession(input), still = new Map(), offWalkway = walkways(input);
-  let farthest = { gap: 0 };
-  let longest = { ticks: 0 };
+  const run = createSession(input), still = new Map<string, Stand>(), offWalkway = walkways(input);
+  let farthest: { gap: number; id?: string; tick?: number; at?: number[] } = { gap: 0 };
+  let longest: { ticks: number } = { ticks: 0 };
   for (let tick = 0; tick < 200; tick++) {
     const { frame, sample } = run.step();
-    verifyClearance(sample, input.bodySizes);
+    verifyClearance(sample, input.bodySizes as Parameters<typeof verifyClearance>[1]);
     for (const a of frame.agents) {
       if (a.place || a.stage === "waiting" || a.stage === "riding" || !a.at) { still.delete(a.id); continue; }
       // Passing lanes sit beside a walkway's centre line; a sidestep into open space does not.
-      if (a.mode === "walk" && a.at[1] < 1) {
+      if (a.mode === "walk" && (a.at[1] ?? 0) < 1) {
         const gap = offWalkway(a.at);
         if (gap > farthest.gap) farthest = { gap, id: a.id, tick, at: a.at };
       }
       const key = a.at.map(n => n.toFixed(2)).join(","), s = still.get(a.id);
       if (s?.key === key) s.ticks++;
       else still.set(a.id, { key, ticks: 1, id: a.id, from: tick });
-      if (still.get(a.id).ticks > longest.ticks) longest = { ...still.get(a.id) };
+      const stand = still.get(a.id);
+      if (stand && stand.ticks > longest.ticks) longest = { ...stand };
     }
   }
   // Fifteen five-minute ticks. The gridlock used to hold people until the day ended.

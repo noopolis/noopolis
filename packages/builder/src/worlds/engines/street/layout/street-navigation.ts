@@ -2,7 +2,7 @@ import { nativeRoadRange, serviceStations, streetClearancePath } from "../../../
 import { appendTransitNavigation } from "./street-transit-navigation.ts";
 import type { NavigationWorld, StreetsHandle } from "./street-transit-navigation.ts";
 import { navigationGraph } from "./street-navigation-graph.ts";
-import type { CourseRows, NavigationBinding, Via } from "./street-navigation-graph.ts";
+import type { CourseRows, NavigationBinding } from "./street-navigation-graph.ts";
 import { appendWalkGraph } from "./street-walk-graph.ts";
 import type { SampledPath } from "../../../shared/layout/street-paths-graph.ts";
 import type { WalkBinding } from "./street-walk-graph.ts";
@@ -19,7 +19,6 @@ export interface NavigationStreets extends StreetsHandle {
   router: StreetsHandle["router"] & { busLines: TransitLine[] };
 }
 
-type CourseRecord = Record<string, CourseRows | Via | undefined>;
 
 // Folder imports may predate road edits. Adopt a binding only when the native
 // course is identical to the one implied by the stored bays or signed bus line.
@@ -40,15 +39,16 @@ export function installStreetNavigation(world: NavigationWorld, session: Navigat
   if (!streets || (!network?.walkways?.length && !network?.roads?.length)) return false;
   const { router, locate } = streets;
   const bindings: NavigationBinding[] = [];
-  function attach(record: CourseRecord, pathField: string, viaField: string, regenerate: () => CourseRows | null | undefined) {
-    const rows = record[pathField] as CourseRows | undefined;
-    if (!rows || (!existing && record[viaField] !== undefined)) return;
+  // A clearance or a bus stop: any record that keeps a course under pathField and its marks under viaField.
+  function attach(record: object, pathField: string, viaField: string, regenerate: () => CourseRows | null | undefined) {
+    const rows = Reflect.get(record, pathField) as CourseRows | undefined;
+    if (!rows || (!existing && Reflect.get(record, viaField) !== undefined)) return;
     let range = nativeRoadRange(rows);
     if (!range) {
       const candidate = regenerate();
       if (sameCourse(rows, candidate)) range = nativeRoadRange(candidate!);
     }
-    if (range) bindings.push({ rows, range, bind: marks => { if (!existing) record[viaField] = marks; } });
+    if (range) bindings.push({ rows, range, bind: marks => { if (!existing) Reflect.set(record, viaField, marks); } });
   }
   for (const route of Object.values(world.routes || {})) {
     for (const [driver, clearance] of Object.entries(route.clearance || {})) {
@@ -65,15 +65,15 @@ export function installStreetNavigation(world: NavigationWorld, session: Navigat
         });
         return streetClearancePath(trip, !!leave.door, !!arrive.door);
       }
-      attach(clearance as CourseRecord, "path", "via", () => parkedCourse(route.from, route.to));
-      attach(clearance as CourseRecord, "reverse_path", "reverse_via", () => parkedCourse(route.to, route.from));
+      attach(clearance, "path", "via", () => parkedCourse(route.from, route.to));
+      attach(clearance, "reverse_path", "reverse_via", () => parkedCourse(route.to, route.from));
     }
   }
   let signedStops: { stop: { id: string; path: SampledPath }; next: string }[] | undefined;
   for (const line of Object.values(world.services || {})) {
     if (line.mode !== "bus") continue;
     for (const [i, stop] of line.stops.entries()) {
-      attach(stop as unknown as CourseRecord, "path", "via", () => {
+      attach(stop, "path", "via", () => {
         signedStops ??= router.busLines.flatMap(local => local.stops.map((stop, index) => ({
           stop, next: local.stops[(index + 1) % local.stops.length]!.id,
         })));

@@ -11,6 +11,8 @@ const layerPath = (folder) => (folder === "workbench" ? `${SRC}workbench/(?!shar
 const BARRELS = [`${SRC}[^/]+/index\\.ts$`, `${SRC}ui/components\\.ts$`, `${SRC}(simulation|workbench)/[^/]+/index\\.ts$`];
 
 const TEST = "\\.test\\.[jt]s$";
+// Tests and the helpers only tests import (named *-test-support.ts).
+const TEST_CODE = [TEST, "-test-support\\.ts$"];
 // Files that run on their own rather than being imported.
 const ENTRY_POINTS = [
   `${SRC}app/entry\\.ts$`, // index.html
@@ -54,14 +56,14 @@ const worldRules = [
     name: "layout-is-pure",
     comment: "layout/ is geometry: no meshes or drawing (three/, view/, host/, the manifest) and no DOM modules. ESLint bans DOM globals there.",
     severity: "error",
-    from: { path: LAYOUT, pathNot: TEST },
+    from: { path: LAYOUT, pathNot: TEST_CODE },
     to: { path: [`${WORLDS}(engines/[^/]+|shared)/(three|view)/`, `${WORLDS}host/`, `${WORLDS}manifest\\.ts$`, ...DOM_MODULES] },
   },
   {
     name: "three-below-view",
     comment: "three/ builds meshes and draws them from layout/; the DOM side in view/ uses it, never the reverse.",
     severity: "error",
-    from: { path: THREE, pathNot: TEST },
+    from: { path: THREE, pathNot: TEST_CODE },
     to: { path: [`${WORLDS}(engines/[^/]+|shared)/view/`, `${WORLDS}host/`, `${WORLDS}manifest\\.ts$`, ...ABOVE_WORLDS] },
   },
   {
@@ -82,7 +84,7 @@ const worldRules = [
     name: "shared-serves-engines",
     comment: "shared/ never imports an engine, the host or the manifest.",
     severity: "error",
-    from: { path: `${WORLDS}shared/`, pathNot: TEST },
+    from: { path: `${WORLDS}shared/`, pathNot: TEST_CODE },
     to: { path: [`${WORLDS}(engines|host)/`, `${WORLDS}manifest\\.ts$`] },
   },
   {
@@ -96,7 +98,7 @@ const worldRules = [
     name: "host-gets-engines",
     comment: "The host mounts the engines the manifest hands it and imports none.",
     severity: "error",
-    from: { path: `${WORLDS}host/`, pathNot: TEST },
+    from: { path: `${WORLDS}host/`, pathNot: TEST_CODE },
     to: { path: `${WORLDS}engines/` },
   },
 ];
@@ -105,7 +107,7 @@ const layerRules = LAYERS.slice(0, -1).map((folder, index) => ({
   name: "layer-" + folder,
   comment: `${folder} imports only the folders listed before it in LAYERS.`,
   severity: "error",
-  from: { path: layerPath(folder), pathNot: TEST },
+  from: { path: layerPath(folder), pathNot: TEST_CODE },
   to: { path: LAYERS.slice(index + 1).map(layerPath) },
 }));
 
@@ -122,7 +124,7 @@ const nestedRules = [
     name: "no-jsx-behind-node",
     comment: "Plain Node loads simulation/ and worlds/ behind the CLI server and cannot compile JSX.",
     severity: "error",
-    from: { path: `${SRC}(simulation|worlds)/`, pathNot: TEST },
+    from: { path: `${SRC}(simulation|worlds)/`, pathNot: TEST_CODE },
     to: { path: ["\\.tsx$", `${SRC}ui/components\\.ts$`] },
   },
   {
@@ -169,7 +171,7 @@ module.exports = {
       name: "not-to-dev-dep",
       comment: "Shipped code may not rely on a devDependency.",
       severity: "error",
-      from: { path: PRODUCTION, pathNot: [TEST, "^packages/noopolis/bin/start\\.ts$"] },
+      from: { path: PRODUCTION, pathNot: [...TEST_CODE, "^packages/noopolis/bin/start\\.ts$"] },
       to: { dependencyTypes: ["npm-dev"], dependencyTypesNot: ["type-only"] },
     },
     {

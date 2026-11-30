@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { openIntervene } from "../../../../../scripts/world-toolbox-driver.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -11,26 +10,38 @@ import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
-import { emptyWorkspace, STORAGE } from "@noopolis/model";
+import { emptyWorkspace, STORAGE, type Society, type Workspace } from "@noopolis/model";
+import type { RoadSection } from "../layout/street-path-types.ts";
+import { must } from "../../../shared/layout/layout-test-support.ts";
 import { streetContext } from "./street-paths-context.ts";
+
+// One line of a recorded session, as far as this test reads it.
+interface Row {
+  sample: {
+    closedSections?: string[];
+    transit: { agent: string; navigation?: string }[];
+    occupancy: Record<string, string[] | undefined>;
+    bodies: { service?: string; navigation?: string; lap?: number }[];
+  };
+}
 
 test("clicking a street and a walkway changes their traffic in the editor, the download and the native run", {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 60000,
 }, async t => {
-  const project = canalMetropolis(2), { city } = streetContext(project)();
+  const project = canalMetropolis(2), { city } = must(streetContext(project)());
   const road = city.streetPaths.roads.find(section => section.id === "avenue/2/1");
   const walkway = city.streetPaths.walkways.find(section => section.id === "walk/sidewalk/-afu.0/-afu.8wa");
   assert.ok(road && walkway);
-  project.liveSession.ticks = 18;
+  must(project.liveSession).ticks = 18;
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-road-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
-  const { chromium } = await import(process.env.NOOPOLIS_PLAYWRIGHT);
+  const { chromium } = (await import(process.env.NOOPOLIS_PLAYWRIGHT ?? "playwright-core")) as typeof import("playwright-core");
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true, reducedMotion: "reduce", viewport: { width: 1240, height: 800 } });
-  const errors = [];
+  const errors: string[] = [];
   page.on("pageerror", err => errors.push(err.message));
-  await page.addInitScript(({ key, workspace }) => {
+  await page.addInitScript(({ key, workspace }: { key: string; workspace: Workspace }) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(workspace));
   }, { key: STORAGE, workspace: { ...emptyWorkspace(), active: project.id, societies: [project] } });
   const url = new URL("../../../../../dist/offline.html", import.meta.url);
@@ -38,28 +49,28 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   url.searchParams.set("project", project.id);
   url.hash = "world";
   await page.goto(url.href);
-  const button = name => page.getByRole("button", { name, exact: true });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
   const pane = page.locator(".orbit-pane");
   async function planView() {
     await button("Fit view").first().click();
     const plan = button("Street plan");
     if (await plan.getAttribute("aria-pressed") !== "true") await plan.click();
   }
-  async function toggle(section, closed) {
+  async function toggle(section: RoadSection, closed: boolean) {
     const kind = section.kind;
     await openIntervene(page);
     const tool = button("Close " + kind);
     if (await tool.getAttribute("aria-pressed") !== "true") await tool.click();
-    const box = await pane.locator("#orbit").boundingBox();
-    const camera = cityCamera(city.bounds, city.height, { zoom: 1, orbitPan: { x: 0, y: 0 } }, box.width, box.height, true);
-    const first = section.points[0], last = section.points.at(-1);
-    const point = camera.project(first.map((n, i) => (n + last[i]) / 2));
+    const box = must(await pane.locator("#orbit").boundingBox());
+    const camera = cityCamera(city.bounds, city.height, { yaw: 0, tilt: 0, zoom: 1, orbitPan: { x: 0, y: 0 } }, box.width, box.height, true);
+    const first = must(section.points[0]), last = must(section.points.at(-1));
+    const point = camera.project(first.map((n, i) => (n + (last[i] ?? 0)) / 2));
     const x = box.x + point.x, y = box.y + point.y;
     await page.mouse.move(x, y);
-    await page.waitForFunction(id => document.querySelector(".orbit-pane")?.dataset.highlightedSection === id, section.id);
+    await page.waitForFunction((id: string) => document.querySelector<HTMLElement>(".orbit-pane")?.dataset["highlightedSection"] === id, section.id);
     await page.mouse.click(x, y);
     const status = page.getByLabel("Street edit status");
-    await page.waitForFunction(({ cls, value }) => document.querySelector(".orbit-pane")?.getAttribute(cls) === value,
+    await page.waitForFunction(({ cls, value }: { cls: string; value: string }) => document.querySelector(".orbit-pane")?.getAttribute(cls) === value,
       { cls: "data-closed-" + kind + "s", value: closed ? "1" : "0" });
     return status;
   }
@@ -68,40 +79,41 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   await toggle(walkway, true);
   assert.equal(await pane.getAttribute("data-live-tick"), "0");
   await button("Play live simulation").click();
-  await page.waitForFunction(() => Number(document.querySelector(".live-dock")?.dataset.liveTick) >= 5);
+  await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= 5);
   await button("Pause live simulation").click();
   const held = Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
   await toggle(road, false);
   await toggle(walkway, false);
   assert.equal(Number(await pane.getAttribute("data-live-tick")), held);
-  const changes = [[1, true], [held + 1, false]].flatMap(([tick, closed]) =>
+  const edits: [number, boolean][] = [[1, true], [held + 1, false]];
+  const changes = edits.flatMap(([tick, closed]) =>
     [road, walkway].map(section => ({ tick, section: section.id, closed })));
-  const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).societies[0], STORAGE);
-  assert.deepEqual(stored.liveSession.roadChanges, changes);
+  const stored = await page.evaluate((key: string): Society => JSON.parse(localStorage.getItem(key) ?? "null").societies[0], STORAGE);
+  assert.deepEqual(stored.liveSession?.roadChanges, changes);
   await page.keyboard.press("Escape");
   await button("Show session activity").click();
-  async function download(name) {
+  async function download(name: string) {
     const pending = page.waitForEvent("download");
     await button(name).click();
     return readFile(await (await pending).path());
   }
   const recording = await download("Download session");
   const files = unzipSync(await download("Export"));
-  const settings = JSON.parse(strFromU8(files["live-session.json"]));
-  assert.deepEqual(parse(strFromU8(files[settings.world])).navigation.changes, changes);
-  const rows = recording.toString().trim().split("\n").map(row => JSON.parse(row));
+  const settings: { world: string; ticks: number } = JSON.parse(strFromU8(must(files["live-session.json"])));
+  assert.deepEqual(parse(strFromU8(must(files[settings.world]))).navigation.changes, changes);
+  const rows: Row[] = recording.toString().trim().split("\n").map(row => JSON.parse(row));
   assert.deepEqual(rows.map(row => row.sample.closedSections ?? []),
     rows.map((_, tick) => tick >= 1 && tick <= held ? [road.id, walkway.id] : []));
   assert.ok(rows.some(row => row.sample.transit.some(trip => trip.agent === "relay-001" && trip.navigation === "detour")));
   assert.ok(rows.some(row => row.sample.occupancy["lockside-school"]?.includes("relay-001")));
   assert.ok(rows.some(row => row.sample.bodies.some(body => body.service && body.navigation === "blocked")));
-  assert.ok(rows.slice(held + 1).some(row => row.sample.bodies.some(body => body.service && body.lap > 0)));
+  assert.ok(rows.slice(held + 1).some(row => row.sample.bodies.some(body => body.service && (body.lap ?? 0) > 0)));
   for (const [name, bytes] of Object.entries(files)) {
     const local = path.join(dir, name);
     await mkdir(path.dirname(local), { recursive: true });
     await writeFile(local, bytes);
   }
-  const run = (...args) => promisify(execFile)(process.execPath, args, { cwd: dir });
+  const run = (...args: string[]) => promisify(execFile)(process.execPath, args, { cwd: dir });
   await run("preview/play.mjs", "--verify", "--record", "--acts");
   assert.deepEqual(await readFile(path.join(dir, "session.jsonl")), recording);
   const { NOOPOLIS_LIVE_SPAWNFILE: spawn, NOOPOLIS_LIVE_SIMFILE: sim } = process.env;
@@ -109,7 +121,7 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
     await run(spawn, "compile", ".", "--out", "cast");
     await run(sim, "run", settings.world, "--local", "--ticks", String(settings.ticks), "--run-id", "noopolis-live",
       "--acts", "session-acts.json", "--spawnfile-report", "cast/spawnfile-report.json", "--out", "native");
-    const telemetry = JSON.parse(await readFile(path.join(dir, "native/telemetry.json"), "utf8"));
+    const telemetry: { samples: unknown } = JSON.parse(await readFile(path.join(dir, "native/telemetry.json"), "utf8"));
     assert.deepEqual(telemetry.samples, rows.map(row => row.sample));
   }
   await page.reload();
@@ -128,7 +140,7 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   assert.equal(Number(await pane.getAttribute("data-live-tick")), 17);
   await button("Play live simulation").click();
   await page.waitForSelector('.orbit-pane[data-live-tick="0"][data-closed-roads="1"]');
-  assert.doesNotMatch(await status.textContent(), /next pass/);
+  assert.doesNotMatch(String(await status.textContent()), /next pass/);
   await page.waitForSelector('.orbit-pane[data-live-tick="1"][data-closed-roads="1"]');
   assert.deepEqual(errors, []);
 });

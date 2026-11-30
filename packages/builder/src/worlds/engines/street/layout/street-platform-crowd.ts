@@ -1,5 +1,5 @@
 import type { WalkWorld } from "../../../shared/layout/street-walk-routes.ts";
-import { moveAgents } from "../../../shared/layout/street-walk-routes.ts";
+import { moveAgents, walkRules } from "../../../shared/layout/street-walk-routes.ts";
 import { tripPlace, nativeWorld } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 
@@ -79,11 +79,21 @@ export function transitWaitingPlaces(world: WalkWorld, router: CrowdRouter): Wai
   return reservations(groups, router);
 }
 
+type WalkServices = NonNullable<WalkWorld["services"]>;
+// The world file's lines that list their stops, as walk routing reads them.
+function lineServices(services: Readonly<Record<string, { mode?: string; [field: string]: unknown }>> | undefined): WalkServices {
+  const lines: WalkServices = {};
+  for (const [id, service] of Object.entries(services ?? {}))
+    if (typeof service.mode === "string" && Array.isArray(service["stops"]))
+      lines[id] = { mode: service.mode, stops: service["stops"] as WalkServices[string]["stops"] };
+  return lines;
+}
+
 // Old recordings name the boarding stop but give every passenger its one
 // coordinate. Use the declared commuters even before they appear in a frame.
 export function recordedWaitingPlaces(project: Society, router: CrowdRouter): WaitingPlaceFinder {
   const world = nativeWorld(project);
-  if (world?.routes) return transitWaitingPlaces(world as unknown as WalkWorld, router);
+  if (world?.routes) return transitWaitingPlaces({ ...walkRules(world), routes: world.routes, services: lineServices(world.services) }, router);
   const groups: Groups = new Map(), sites = [...project.teams, ...(project.outdoorPlaces || [])];
   for (const person of project.people) for (const trip of person.trips || []) {
     const mode = trip.mode?.toLowerCase();

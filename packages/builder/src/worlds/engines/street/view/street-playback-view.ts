@@ -1,35 +1,87 @@
-// @ts-nocheck
-import { streetLive } from "./street-live.ts";
+import { streetLive, type TrackedPose, type TrackEntry } from "./street-live.ts";
+import type { Society } from "@noopolis/model";
+import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
+import type { LiveFrame } from "../../../contract/world-engine.ts";
+import type { ResolveSite } from "../../../shared/three/live-anchor-types.ts";
+import type { ScenePainter } from "../../../shared/view/scene-painter.ts";
+import type { Occupied } from "../../../shared/view/scene-labels.ts";
+import type { StreetScene } from "../three/street-scene.ts";
+import type { TrafficInstance, TrafficPose } from "../../../shared/three/traffic-models.ts";
+import type { VehicleSnapshot, VehicleState } from "../layout/vehicle-inspection.ts";
+import type { StreetPose } from "../three/street-movement.ts";
+import type { StreetActor } from "../three/street-vehicle-picking.ts";
+import type { StreetCut } from "./street-playback-types.ts";
+import type { DistrictUi } from "./street-district-controls.ts";
 import { vehicleDisplay } from "../layout/vehicle-inspection.ts";
 import { streetActorAt, streetVehicleAt } from "../three/street-vehicle-picking.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, walkingLayerButton } from "../../../shared/view/street-foot-flow.ts";
 
+// The view state the playback reads and the walkway toggle writes.
+export interface PlaybackUi extends DistrictUi { showWalkways?: boolean | undefined; selected?: string | null | undefined }
+
+// What the street world drives: poses and picking for the live frame, and the paint that follows a camera.
+export interface StreetPlayback {
+  agentPose(id: string): StreetPose | undefined;
+  trackingPose(entry: TrackEntry): TrackedPose | undefined;
+  vehicles(): ReadonlyMap<string, TrafficPose>;
+  onPaint(listener: (changedCamera: boolean) => void): void;
+  vehicleAt(x: number, y: number): StreetActor | null;
+  actorAt(x: number, y: number): StreetActor | null;
+  districtAt(x: number, y: number): string | null;
+  readonly editingStreet: boolean;
+  roadTap(x: number, y: number): boolean;
+  moveCamera(): void;
+  draw(view: SceneCamera, pixelRatio: number, overlay: StreetCut | undefined, position: (reserved: Occupied[]) => void, detailFocus?: boolean): void;
+  set(frame: LiveFrame | null | undefined, animate: boolean | undefined, track?: () => boolean | undefined): void;
+  dispose(): void;
+}
+
+const noVehicles: Pick<VehicleSnapshot, "vehicles" | "parked" | "driving" | "waiting"> = { vehicles: 0, parked: 0, driving: 0, waiting: 0 };
+const isActor = (item: TrafficInstance): item is TrafficInstance & StreetActor => item.vehicleId === undefined || typeof item.vehicleId === "string";
+const text = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
+
+// The traffic bodies as the vehicle panel reads them, keeping only the fields it can use.
+function* vehicleStates(traffic: readonly TrafficInstance[]): Generator<VehicleState> {
+  for (const item of traffic) {
+    const fields = { vehicleId: text(item.vehicleId), driver: item.driver, service: text(item.service), waiting: item.waiting ? true : undefined,
+      parked: item.parked, parkingPlace: text(item.parkingPlace), from: text(item.from), to: text(item.to), navigation: text(item.navigation),
+      stop: text(item.stop), stopName: text(item.stopName), nextStop: text(item.nextStop), nextStopName: text(item.nextStopName),
+      layoverUntil: typeof item.layoverUntil === "number" ? item.layoverUntil : undefined, passengers: item.passengers };
+    yield { mode: item.mode, ...Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) };
+  }
+}
+
 // A moving resident needs another picture. Only a camera change or a resident
 // entering or leaving the open floor needs new label positions.
-export function streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, redrawCamera, inspectDriver) {
+export function streetPlaybackView(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite, painter: ScenePainter,
+  toolbar: HTMLElement, ui: PlaybackUi, redrawCamera: () => void, inspectDriver: (driver: string) => void): StreetPlayback {
   const live = streetLive(canvas, city, project, resolve);
-  walkingLayerButton(canvas.closest(".orbit-pane"), ui, () => paint(), "Show walkways", "Walkways");
+  const wrongPlace = (): never => { throw Error("The street playback needs its world pane"); };
+  const pane: HTMLElement = canvas.closest<HTMLElement>(".orbit-pane") ?? wrongPlace();
+  const panel: HTMLElement = pane.closest<HTMLElement>(".map-panel") ?? wrongPlace();
+  walkingLayerButton(pane, ui, () => paint(), "Show walkways", "Walkways");
   const warning = document.createElement("output");
   warning.className = "city-route-warning";
   warning.hidden = true;
-  toolbar.closest(".orbit-pane").append(warning);
-  const pane = canvas.closest(".orbit-pane");
+  pane.append(warning);
   const roads = streetRoadControls(canvas, toolbar, city.streetPaths, () => queue());
   const districts = streetDistrictControls(canvas, city, project, ui, () => queue());
   const stationCount = [...(city.transit?.stations.values() || [])].filter(s => s.terminal).length;
   pane.dataset.transitStations = String(stationCount);
-  const fleet = vehicleDisplay(pane.closest(".map-panel"));
+  const fleet = vehicleDisplay(panel);
   fleet.inspect = inspectDriver;
-  let traffic = [], overlay, notify, canInspect = false;
-  let camera, ratio, cut, labels, detail, lastHidden, lastBedtime, scheduled = 0, cameraDirty = false;
+  let traffic: TrafficInstance[] = [], actors: StreetActor[] = [], overlay: StreetCut | undefined, notify: ((changedCamera: boolean) => void) | undefined, canInspect = false;
+  let camera: SceneCamera | undefined, ratio = 1, cut: StreetCut | undefined, labels: ((reserved: Occupied[]) => void) | undefined, detail: boolean | undefined;
+  let lastHidden: ReadonlySet<string> | null | undefined, lastBedtime: boolean | undefined, scheduled = 0, cameraDirty = false;
 
-  function paint(changedCamera = false) {
+  function paint(changedCamera = false): void {
     if (!camera) return;
     live.prepare(cut);
     traffic = live.traffic(cut);
-    const { vehicles, parked, driving, waiting } = fleet.update(traffic);
+    actors = traffic.filter(isActor);
+    const { vehicles, parked, driving, waiting } = fleet.update(vehicleStates(traffic)) ?? noVehicles;
     if (pane.dataset.liveVehicles !== String(vehicles)) pane.dataset.liveVehicles = String(vehicles);
     if (pane.dataset.liveCarsParked !== String(parked)) pane.dataset.liveCarsParked = String(parked);
     if (pane.dataset.liveCarsDriving !== String(driving)) pane.dataset.liveCarsDriving = String(driving);
@@ -38,16 +90,16 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
     overlay = roads.decorate(live.network(cut, ui.showWalkways));
     const counts = {liveBuses:0, liveTrains:0, liveTrams:0, liveBusRiders:0, liveRailRiders:0};
     for (const item of traffic) if (item.service) {
-      if (item.mode === "bus") { counts.liveBuses++; counts.liveBusRiders+=item.passengers.length; }
+      if (item.mode === "bus") { counts.liveBuses++; counts.liveBusRiders += item.passengers?.length ?? 0; }
       else { if (item.mode === "train") counts.liveTrains++; else if (item.mode === "tram") counts.liveTrams++;
-        counts.liveRailRiders+=item.passengers.length; }
+        counts.liveRailRiders += item.passengers?.length ?? 0; }
     }
     for (const [key,count] of Object.entries(counts))
       if (pane.dataset[key] !== String(count)) pane.dataset[key] = String(count);
     canInspect = parked + driving + waiting + counts.liveBuses + counts.liveTrams + counts.liveTrains > 0;
-    const names = districts.prepare(camera, cut, detail || cut?.amount > .72, roads.editing);
+    const names = districts.prepare(camera, cut, !!detail || (cut?.amount ?? 0) > .72, roads.editing);
     const figures = ui.showWalkways ? pedestrianFlow(traffic) : traffic;
-    const idle = painter.paint({ camera, ratio, mesh: city.mesh, overlay, traffic: figures, lighting: live.lighting,
+    const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }), traffic: figures, lighting: live.lighting,
       atmosphere: live.atmosphere(camera), districts: names, selected: ui.selected, motion: live.motion });
     pane.toggleAttribute("data-idle-actors", idle);
     live.paint(cut);
@@ -55,11 +107,11 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
       warning.textContent = live.warning;
       warning.hidden = !live.warning;
     }
-    if (changedCamera || (cut?.amount > .72 && (cut.hidden !== lastHidden || live.bedtime !== lastBedtime))) labels(districts.reserved);
+    if (changedCamera || ((cut?.amount ?? 0) > .72 && (cut?.hidden !== lastHidden || live.bedtime !== lastBedtime))) labels?.(districts.reserved);
     lastHidden = cut?.hidden; lastBedtime = live.bedtime;
     notify?.(changedCamera);
   }
-  function queue(cameraChanged = false) {
+  function queue(cameraChanged = false): void {
     cameraDirty ||= cameraChanged;
     if (!scheduled) scheduled = requestAnimationFrame(() => {
       scheduled = 0;
@@ -73,8 +125,8 @@ export function streetPlaybackView(canvas, city, project, resolve, painter, tool
     vehicles: () => live.vehicles,
     onPaint: listener => { notify = listener; },
     vehicleAt: (x, y) => !roads.editing && camera && canInspect && !districts.hit(x, y)
-      ? streetVehicleAt(city.mesh, camera, x, y, overlay, traffic) : null,
-    actorAt: (x, y) => !roads.editing && camera ? streetActorAt(city.mesh, camera, x, y, overlay, traffic) : null,
+      ? streetVehicleAt(city.mesh, camera, x, y, overlay, actors) : null,
+    actorAt: (x, y) => !roads.editing && camera ? streetActorAt(city.mesh, camera, x, y, overlay, actors) : null,
     districtAt: districts.hit,
     get editingStreet() { return roads.editing; },
     roadTap: (x, y) => roads.tap(city.mesh, camera, x, y, cut),

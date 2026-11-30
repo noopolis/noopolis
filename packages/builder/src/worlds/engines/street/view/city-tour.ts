@@ -1,17 +1,19 @@
-// @ts-nocheck
 import { cityHome } from "@noopolis/model";
-import { pivotOn } from "../../../shared/three/city-cutaway.ts";
+import type { Bounds, Point, SceneCamera } from "../../../shared/layout/scene-camera.ts";
+import type { StreetBuilding } from "../three/street-scene.ts";
+import { pivotStreet } from "./street-pivot.ts";
+import type { StreetUi } from "./street-view-types.ts";
 
-const clamp = (n) => Math.max(0, Math.min(1, n));
-const ease = (n) => n * n * (3 - 2 * n);
+const clamp = (n: number): number => Math.max(0, Math.min(1, n));
+const ease = (n: number): number => n * n * (3 - 2 * n);
 
-function tourStop(places, center) {
-  const distance = (p) => Math.hypot(p.x - center[0], p.z - center[2]);
-  const rank = (p) => (p.members.length ? 0 : 2) + (p.kind === "house" ? 0 : 1);
+function tourStop(places: readonly StreetBuilding[], center: Point): StreetBuilding | undefined {
+  const distance = (p: StreetBuilding): number => Math.hypot(p.x - (center[0] ?? 0), p.z - (center[2] ?? 0));
+  const rank = (p: StreetBuilding): number => (p.members.length ? 0 : 2) + (p.kind === "house" ? 0 : 1);
   return [...places].sort((a, b) => rank(a) - rank(b) || distance(a) - distance(b))[0];
 }
 
-function interiorZoom(camera, place, tilt) {
+function interiorZoom(camera: SceneCamera, place: StreetBuilding, tilt: number): number {
   const { width, depth, height } = place.shell;
   const [rx, , rz] = camera.right;
   const across = Math.abs(rx) * width + Math.abs(rz) * depth;
@@ -22,20 +24,35 @@ function interiorZoom(camera, place, tilt) {
   return Math.min((camera.w * 0.74) / across, (camera.h * verticalFill) / tall) / camera.fit;
 }
 
-export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, autoplay, signal }) {
-  const [l, r, b, t] = bounds,
-    town = [(l + r) / 2, 5.1 * 0.43, (b + t) / 2];
-  const place = tourStop(places, town);
-  if (!place) return;
-  const home = [place.x, place.shell.base + (place.shell.height / place.plan.floors.length) * 0.36, place.z];
+// What the tour needs of the view it plays in.
+export interface CityTourOptions {
+  pane: HTMLElement;
+  toolbar: HTMLElement;
+  state: StreetUi;
+  bounds: Bounds;
+  places: readonly StreetBuilding[];
+  camera: () => SceneCamera | undefined;
+  draw: () => void;
+  autoplay: boolean;
+  signal: AbortSignal;
+}
+export interface CityTour { ready(): void; stop(): void }
+
+export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, autoplay, signal }: CityTourOptions): CityTour | undefined {
+  const [l = 0, r = 0, b = 0, t = 0] = bounds,
+    town: Point = [(l + r) / 2, 5.1 * 0.43, (b + t) / 2];
+  const found = tourStop(places, town);
+  if (!found) return;
+  const place: StreetBuilding = found;
+  const home: number[] = [place.x, place.shell.base + (place.shell.height / place.plan.floors.length) * 0.36, place.z];
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const button = document.createElement("button");
   button.type = "button";
   button.dataset.cityTourButton = "";
   button.title = "Visit " + place.name + " from the street";
   toolbar.append(button);
-  let nextFrame,
-    timer,
+  let nextFrame = 0,
+    timer: ReturnType<typeof setTimeout> | undefined,
     active = false,
     played = false;
   let pending =
@@ -51,8 +68,8 @@ export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, a
     state.yaw === cityHome.yaw &&
     state.tilt === cityHome.tilt;
   if (autoplay) state.cityTourSeen = true;
-  function phase(name) {
-    pane.dataset.tour = name;
+  function phase(name: string): void {
+    pane.dataset["tour"] = name;
     button.textContent = active
       ? "Stop tour"
       : motion.matches
@@ -61,7 +78,7 @@ export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, a
           ? "Replay tour"
           : "Play tour";
   }
-  function stop() {
+  function stop(): void {
     pending = false;
     cancelAnimationFrame(nextFrame);
     clearTimeout(timer);
@@ -70,20 +87,21 @@ export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, a
       phase("stopped");
     }
   }
-  function arrive() {
+  function arrive(): void {
     active = false;
     phase("complete");
   }
   // Rebase the pivot at its current screen position before moving it to the centre.
-  function approach(name, center, toZoom, toTilt, ms, done) {
+  function approach(name: string, center: Point, toZoom: () => number, toTilt: number, ms: number, done: () => void): void {
     const cam = camera(),
       fromZoom = state.zoom,
       fromTilt = state.tilt;
-    pivotOn(cam, state, center);
+    if (!cam) return;
+    pivotStreet(cam, state, center);
     const { x: dx, y: dy } = state.orbitPan;
     phase(name);
     const start = performance.now();
-    function tick(now) {
+    function tick(now: number): void {
       if (!active) return;
       const t = clamp((now - start) / ms),
         k = ease(t);
@@ -96,18 +114,21 @@ export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, a
     }
     tick(start);
   }
-  function enter() {
+  function enter(): void {
     state.cityFloor = 0;
     state.cityFloorPlace = state.cityTarget = place.id;
     const tilt = Math.max(0.9, state.tilt);
-    const zoom = () => interiorZoom(camera(), place, tilt);
+    const zoom = (): number => {
+      const cam = camera();
+      return cam ? interiorZoom(cam, place, tilt) : state.zoom;
+    };
     if (motion.matches) {
       Object.assign(state, { cityAnchor: home, zoom: zoom(), tilt, orbitPan: { x: 0, y: 0 } });
       draw();
       arrive();
     } else approach("entering", home, zoom, tilt, 2200, arrive);
   }
-  function play(initial = false) {
+  function play(initial = false): void {
     if (!camera() || state.cityPlan) return;
     pending = false;
     active = true;
@@ -130,12 +151,13 @@ export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, a
       },
     );
   }
-  function ready() {
+  function ready(): void {
     if (pending && !document.hidden && camera()) play(true);
   }
   const panel = pane.closest(".map-panel");
-  const interrupt = (e) => {
-    if (!button.contains(e.target)) stop();
+  if (!panel) throw new Error("The city pane sits outside a map panel");
+  const interrupt = (e: Event): void => {
+    if (!(e.target instanceof Node && button.contains(e.target))) stop();
   };
   for (const ev of ["pointerdown", "wheel", "keydown", "click", "change", "dragstart"])
     panel.addEventListener(ev, interrupt, { capture: true, passive: true, signal });

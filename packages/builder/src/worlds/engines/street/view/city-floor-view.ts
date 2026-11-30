@@ -1,50 +1,75 @@
-// @ts-nocheck
 import { cutawayAmount, cutawayBuilder } from "../../../shared/three/city-cutaway.ts";
 import { floorNavigation } from "../../../shared/view/floor-navigation.ts";
 import { floorSection } from "../../../shared/three/floor-architecture.ts";
 import { cityWallContours } from "../../../shared/view/city-wall-contours.ts";
+import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
+import type { CityMesh } from "../../../shared/three/city-mesh.ts";
+import type { LocalStairs } from "../../../shared/layout/indoor-walk.ts";
+import type { StreetBuilding } from "../three/street-scene.ts";
+import type { StreetUi } from "./street-view-types.ts";
 
-export function cityFloorView(space, state, street, draw, signal, onChange) {
+// The mesh builder numbers a floor's stairs, though the walking layout does not name the index.
+const hasIndex = (stairs: LocalStairs): stairs is LocalStairs & { index: number } => "index" in stairs && typeof stairs.index === "number";
+const numbered = (stairs: LocalStairs | undefined): (LocalStairs & { index: number }) | null => stairs && hasIndex(stairs) ? stairs : null;
+
+// One floor of the cutaway as the blend reads it: its layers and its numbered stairs.
+type Cut = NonNullable<ReturnType<ReturnType<typeof cutawayBuilder>>>;
+type CutLayer = Cut["layers"][number];
+type ReadFloor = Omit<Cut, "stairs"> & { stairs: (LocalStairs & { index: number }) | null };
+
+// The open floor of a building: the cutaway layers, the stairs and the share of the building it covers.
+export type StreetOverlay = NonNullable<ReturnType<ReturnType<typeof cityFloorView>["drawFloor"]>> & { hidden?: ReadonlySet<string> };
+
+export function cityFloorView(space: HTMLElement, state: StreetUi, street: CityMesh, draw: () => void, signal: AbortSignal,
+  onChange?: (place: StreetBuilding, index: number) => void) {
   const cut = cutawayBuilder(street),
     outlines = cityWallContours(space);
-  const labels = space.querySelector(".orbit-nodes");
-  let place, lift;
-  const nav = floorNavigation(space.parentElement, {
+  const labels = space.querySelector<HTMLElement>(".orbit-nodes");
+  let place: StreetBuilding | null | undefined, lift: { anchor: number[]; y: number; from: number; height: number } | null | undefined;
+  const pane = space.parentElement;
+  if (!pane) throw new Error("The street view sits outside a world pane");
+  const nav = floorNavigation(pane, {
     signal,
     draw,
     change(index) {
+      if (!place) return;
       state.cityTarget = place.id;
       state.cityFloorPlace = place.id;
       state.cityFloor = index;
       lift = state.cityAnchor && {
         anchor: state.cityAnchor,
-        y: state.cityAnchor[1],
+        y: state.cityAnchor[1] ?? 0,
         from: nav.position,
         height: place.shell.height / place.plan.floors.length,
       };
       onChange?.(place, index);
     },
   });
-  function cameraFloor(p, fallback) {
-    if (lift && state.cityAnchor === lift.anchor)
-      state.cityAnchor[1] = lift.y + (nav.position - lift.from) * lift.height;
+  function cameraFloor(p: StreetBuilding | null | undefined, fallback: number): number {
+    const anchor = state.cityAnchor;
+    if (lift && anchor && anchor === lift.anchor)
+      anchor[1] = lift.y + (nav.position - lift.from) * lift.height;
     return p && place?.id === p.id ? nav.position : fallback;
   }
-  function drawFloor(target, level, camera, streetScale) {
+  function drawFloor(target: StreetBuilding | null | undefined, level: number, camera: SceneCamera, streetScale: number) {
     if (place !== target) lift = null;
     place = target;
     const amount = cutawayAmount(target, camera, streetScale);
-    nav.sync(target?.id, level, target?.plan.floors.length || 0, amount > 0.72);
-    if (!amount) {
+    nav.sync(target?.id ?? "", level, target?.plan.floors.length || 0, amount > 0.72);
+    if (!target || !amount) {
       outlines(camera, []);
-      labels.style.opacity = "1";
+      if (labels) labels.style.opacity = "1";
       return null;
     }
-    const read = (i) => cut(target, i, amount, state.yaw, state.cityPlan);
-    const blend = floorSection(nav.position, read),
+    const read = (i: number): ReadFloor => {
+      const floor = cut(target, i, amount, state.yaw, state.cityPlan);
+      if (!floor) throw new Error("No floor " + i + " in " + target.id);
+      return { ...floor, stairs: numbered(floor.stairs) };
+    };
+    const blend = floorSection<CutLayer, ReadFloor>(nav.position, read),
       closest = read(Math.round(nav.position));
     outlines(camera, blend.walls);
-    labels.style.opacity = String(nav.labelOpacity);
+    if (labels) labels.style.opacity = String(nav.labelOpacity);
     return { ...closest, layers: blend.layers, stairs: blend.stairs };
   }
   return { cameraFloor, drawFloor, landings: nav.landings, open: nav.open };
