@@ -8,6 +8,17 @@ export const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const throttle = Number(process.env.NOOPOLIS_CPU_THROTTLE) || 1;
 const softwareGl = !!process.env.NOOPOLIS_SWIFTSHADER;
 
+// The features Playwright 1.65 disables. Chrome honours only the last --disable-features switch, so adding one
+// means repeating Playwright's list and dropping its own switch; chrome-driver.test.ts fails when the list drifts.
+export const playwrightDisabledFeatures = ["AvoidUnnecessaryBeforeUnloadCheckSync", "DestroyProfileOnBrowserClose",
+  "HttpsUpgrades", "HttpsFirstBalancedModeAutoEnable", "LensOverlay", "MediaRouter", "PaintHolding",
+  "ThirdPartyStoragePartitioning", "AvoidCorsURLLoaderRestartOnRedirect", "TcpPortRandomizationWin", "OptimizationHints",
+  "NetworkTimeServiceQuerying", "AimEnabled", "PreconnectToSearch", "msForceBrowserSignIn",
+  "msEdgeUpdateLaunchServicesPreferredVersion"];
+// On macOS, branded Chrome copies its app bundle into a code-sign clone at every launch. Under a full suite a clone
+// is sometimes missing its framework and Chrome aborts in dyld before Playwright connects, so tests skip the clone.
+const disabledFeatures = process.platform === "darwin" ? [...playwrightDisabledFeatures, "MacAppCodeSignClone"] : [];
+
 async function throttled(page: Page): Promise<Page> {
   if (throttle > 1)
     await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: throttle });
@@ -23,7 +34,11 @@ function watch(context: BrowserContext): BrowserContext {
 export async function launchChrome(options: LaunchOptions = {}): Promise<Browser> {
   const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
   const args = [...options.args ?? [], ...softwareGl ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []];
-  const browser = await chromium.launch({ ...options, args, channel: "chrome", headless: true });
+  const features = disabledFeatures.length ? {
+    ignoreDefaultArgs: ["--disable-features=" + playwrightDisabledFeatures.join(",")],
+    args: [...args, "--disable-features=" + disabledFeatures.join(",")],
+  } : { args };
+  const browser = await chromium.launch({ ...options, ...features, channel: "chrome", headless: true });
   if (throttle <= 1) return browser;
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (contextOptions) => watch(await newContext(contextOptions));
