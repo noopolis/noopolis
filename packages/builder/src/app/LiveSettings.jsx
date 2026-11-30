@@ -1,6 +1,6 @@
 import * as React from "react";
 import { parseDocument } from "yaml";
-import { configureDaylight, configureWeather, applyWorldTransport, readWorldTransport } from "../world/index.js";
+import { configureDaylight, configureWeather, applyWorldTransport, readWorldTransport } from "../simulation/world/index.ts";
 import { daylightState, forecastState, simulationSource, tickMinutes, defaultForecast, TRAVEL_MODES } from "@noopolis/model";
 import { canAddCanalRoutines, adoptSavedCanalRoutines, streetTrafficSetting } from "../presets/index.js";
 import { PublicTransportFields } from "./PublicTransportFields.jsx";

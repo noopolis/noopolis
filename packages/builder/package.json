@@ -67,8 +67,8 @@
       "default": "./src/summit/index.js"
     },
     "./world": {
-      "types": "./types/src/world/index.d.ts",
-      "default": "./src/world/index.js"
+      "types": "./types/src/simulation/world/index.d.ts",
+      "default": "./src/simulation/world/index.ts"
     },
     "./worlds": {
       "types": "./types/src/worlds/contract/index.d.ts",

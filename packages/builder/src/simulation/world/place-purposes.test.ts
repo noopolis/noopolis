@@ -1,21 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis } from "../presets/index.js";
-import { cityLayout } from "../worlds/contract/index.ts";
-import { isOpen, minuteOf, PLACE_NEEDS, placePurpose } from "@noopolis/model";
+import { canalMetropolis } from "../../presets/index.js";
+import { cityLayout } from "../../worlds/contract/index.ts";
+import { isOpen, minuteOf, PLACE_NEEDS, placePurpose, type Person, type Society } from "@noopolis/model";
+
+interface Visit { person: Person; arrival: number }
 
 // Trips name places by id or display name; homes by their street address.
-function visitsByPlace(project) {
-  const layout = cityLayout(project), byKey = new Map();
-  for (const place of layout.places.values()) for (const key of [place.id, place.name]) byKey.set(key, place);
-  const visits = new Map();
+function visitsByPlace(project: Society) {
+  const places = [...cityLayout(project).places.values()], byKey = new Map<string, (typeof places)[number]>();
+  for (const place of places) for (const key of [place.id, place.name]) byKey.set(key, place);
+  const visits = new Map<string, Visit[]>();
   for (const person of project.people) for (const trip of person.trips || []) {
     const place = byKey.get(trip.to);
     if (!place) continue;
-    if (!visits.has(place.id)) visits.set(place.id, []);
-    visits.get(place.id).push({ person, arrival: minuteOf(trip.departure) + trip.minutes });
+    const list = visits.get(place.id) ?? [];
+    list.push({ person, arrival: minuteOf(trip.departure) + trip.minutes });
+    visits.set(place.id, list);
   }
-  return { places: [...layout.places.values()], visits };
+  return { places, visits };
 }
 
 test("every Canal Metropolis place declares what it is for, its hours, and has people who use it", () => {

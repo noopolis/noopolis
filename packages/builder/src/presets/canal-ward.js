@@ -1,6 +1,6 @@
 import { teamFields } from "@noopolis/model";
 import { addCanalRoutines } from "./canal-routines.js";
-import { applyWorldActivities } from "../world/index.js";
+import { applyWorldActivities } from "../simulation/world/index.ts";
 
 const neighborhoods = [
   ["lockside", "Lockside", "Lock Street", "The Canal Ledger", "Community reporter", "Copy editor"],

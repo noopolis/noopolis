@@ -3,7 +3,7 @@ import { organizationExamples, registryEntries, registryProjects } from "#regist
 import { demo, entryRef, parseEntryRef, setSkin } from "@noopolis/model";
 import { captureTemplate } from "./templates.js";
 import { canalWard, canalMetropolis } from "./canal-ward.js";
-import { applyDailyRoutines } from "../world/index.js";
+import { applyDailyRoutines } from "../simulation/world/index.ts";
 import { summitWorld, evianReplay } from "../summit/index.js";
 
 // Procedural worlds: the registry stores the generator name and its inputs, the builder expands them.

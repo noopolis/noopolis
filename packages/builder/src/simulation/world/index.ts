@@ -1,0 +1,13 @@
+// The world feature's public surface: population, activities, transport, daily routines and simulation packages.
+export * from "./daily-routines.ts";
+export * from "./simulation.ts";
+export * from "./world-activities-records.ts";
+export * from "./world-activities.ts";
+export * from "./world-builder.ts";
+export * from "./world-leisure.ts";
+export * from "./world-population-facilities.ts";
+export * from "./world-population-placement.ts";
+export * from "./world-population-records.ts";
+export * from "./world-population.ts";
+export * from "./world-transport.ts";
+export type { CityFacilities, Facility, FacilityChoices, PopulationInfo, PopulationRecords, PopulationSeats } from "./world-types.ts";

@@ -5,7 +5,7 @@ import { pageUrl, projectForUrl, syncPlace, visitScene } from "../workbench/shar
 import { canvasViews, newState, saveView, memoryPackets, forgetProjectView, bindWorkspaceSession } from "./page-state.js";
 import { createLibraryStore, portableItems, saveAgent, useLibraryItem, catalogAction, changeAccess, presetAction } from "../library/index.js";
 import { togglePalette, bindNavigation, openUrl, editSimulation, createEditing, openReplay } from "../editor/index.js";
-import { installWorldPackage, removeTransportPackage } from "../world/index.js";
+import { installWorldPackage, removeTransportPackage } from "../simulation/world/index.ts";
 import { bindWorkspace } from "./workspace-events.js";
 import { mountBuilder } from "./index.jsx";
 import { fileAction } from "./workspace-files.js";

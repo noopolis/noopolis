@@ -2,7 +2,7 @@
 const SRC = "^packages/builder/src/";
 
 // Builder feature folders, lowest layer first. A folder imports only folders before it.
-const LAYERS = ["ui", "worlds", "simulation", "world", "summit", "presets", "workbench/shared", "forms",
+const LAYERS = ["ui", "worlds", "simulation", "summit", "presets", "workbench/shared", "forms",
   "library", "editor", "workbench", "app"];
 // simulation/ features, lowest first: each imports only the ones before it, through their barrels.
 const SIMULATION = ["live", "export", "world", "summit", "catalog"];
@@ -16,6 +16,7 @@ const TEST = "\\.test\\.[jt]s$";
 const ENTRY_POINTS = [
   `${SRC}app/entry\\.js$`, // index.html
   `${SRC}simulation/live/live-(runtime|input)\\.ts$`, // bundled into the live engine worker by scripts/build-browser-engines.ts
+  `${SRC}simulation/world/world-test-support\\.ts$`, // typed helpers the world tests share
   "^packages/noopolis/exports/", // copied into exported projects as text
   "^packages/model/src/(folder/)?index\\.ts$", // the package entries; other workspaces load the built dist/
   "^packages/model/scripts/[^/]+\\.ts$", // payload generator and the tool filter it bundles
@@ -36,7 +37,7 @@ const PRODUCTION = ["^packages/model/src/", "^packages/builder/src/", "^packages
 const WORLDS = `${SRC}worlds/`;
 const WORLD_ENTRIES = `${WORLDS}(contract/index\\.ts|manifest\\.ts)$`;
 const LAYOUT = `${WORLDS}(engines/[^/]+|shared)/layout/`;
-const DOM_MODULES = [`${SRC}(ui|world|summit|presets|simulation|forms|library|editor|workbench|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
+const DOM_MODULES = [`${SRC}(ui|summit|presets|simulation|forms|library|editor|workbench|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
 const worldRules = [
   {
     name: "worlds-through-entries",

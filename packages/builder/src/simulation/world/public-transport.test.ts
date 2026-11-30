@@ -1,77 +1,92 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";
-import { canalMetropolis, registryWorld, blankProject } from "../presets/index.js";
-import { emptyWorkspace, validateSociety } from "@noopolis/model";
-import { paletteSections } from "../editor/index.js";
+import { canalMetropolis, registryWorld, blankProject } from "../../presets/index.js";
+import { emptyWorkspace, validateSociety, type PublicTransport, type Society } from "@noopolis/model";
+import { paletteSections } from "../../editor/index.js";
 import { authoredPublicServices, authoredStreetTraffic, configurePublicTransport, effectivePublicTransport, readPublicTransport } from "@noopolis/model";
-import { editorTransitCapacity, installWorldPackage, removeTransportPackage, transportAction } from "../world/index.js";
-import { projectFiles } from "../simulation/export/index.ts";
+import { editorTransitCapacity, installWorldPackage, removeTransportPackage, transportAction } from "./index.ts";
+import { projectFiles } from "../export/index.ts";
+import { at, find, must, readWorld, textFile } from "./world-test-support.ts";
+
+// The parts of an exported Simfile this test edits by hand.
+interface NativeWorld {
+  services?: Record<string, { stops: { dwell_ticks: number }[] }>;
+  routes?: unknown;
+  variables: Record<string, unknown>;
+  spawnfile?: string;
+}
+interface PaletteButton { id: string; action?: string }
 
 test("new cities pick their own public transport and old designs keep their implicit services", () => {
   assert.deepEqual(readPublicTransport(blankProject("New city")), {});
   assert.equal(readPublicTransport(blankProject("Workshop", "organization")), undefined);
   assert.deepEqual(readPublicTransport(registryWorld("society/european-summit-district")), { buses: {}, rail: { mode: "tram" } });
-  const city = canalMetropolis(1);
+  const city: Society = canalMetropolis(1);
   assert.deepEqual(readPublicTransport(city), { buses: {}, rail: { mode: "train" } });
-  delete city.liveSession.publicTransport;
+  delete must(city.liveSession).publicTransport;
   for (const person of city.people) delete person.trips;
   assert.deepEqual(effectivePublicTransport(city), { buses: {} });
-  city.liveSession.streetTraffic = true;
+  must(city.liveSession).streetTraffic = true;
   assert.deepEqual(effectivePublicTransport(city), { buses: {}, rail: { mode: "train" } });
-  city.liveSession.streetTraffic = false;
-  city.people[0].trips = [{ mode: "Tram" }];
+  must(city.liveSession).streetTraffic = false;
+  const rider = at(city.people, 0);
+  rider.trips = [{ id: "ride", from: at(rider.teamIds, 0), to: at(rider.teamIds, -1), departure: "08:00", minutes: 20, channels: [], mode: "Tram" }];
   assert.deepEqual(effectivePublicTransport(city), { buses: {}, rail: { mode: "tram" } });
   assert.equal(readPublicTransport(city), undefined);
-  city.liveSession.publicTransport = {};
+  must(city.liveSession).publicTransport = {};
   assert.deepEqual(effectivePublicTransport(city), {});
 });
 
 test("the palette composes and removes each service independently, with real fleet limits", () => {
-  const city = canalMetropolis(1);
-  city.liveSession.publicTransport = {};
+  const city: Society = canalMetropolis(1);
+  must(city.liveSession).publicTransport = {};
   const limits = editorTransitCapacity(city);
   assert.deepEqual(limits, { maxBuses: 2, defaultBuses: 1, rail: true });
-  const buttons = () => paletteSections(emptyWorkspace(), city, city.id)
-    .find(([label]) => label === "Simulation packages")[1];
-  assert.equal(buttons().find(b => b.id === "bus-service").action, "world-package");
+  const buttons = (): PaletteButton[] => must(paletteSections(emptyWorkspace(), city, city.id)
+    .find(([label]) => label === "Simulation packages"))[1];
+  assert.equal(find(buttons(), b => b.id === "bus-service").action, "world-package");
   installWorldPackage(city, "bus-service");
-  assert.equal(buttons().find(b => b.id === "bus-service").action, "remove-world-package");
+  assert.equal(find(buttons(), b => b.id === "bus-service").action, "remove-world-package");
   installWorldPackage(city, "rail-service");
   configurePublicTransport(city, { rail: { mode: "tram" }, buses: { count: 2 } }, limits);
   assert.deepEqual(readPublicTransport(city), { buses: { count: 2 }, rail: { mode: "tram" } });
   for (const count of [0, -1, 1.25, "1", 3]) {
-    assert.throws(() => configurePublicTransport(city, { buses: { count } }, limits), /whole number|space for up to 2/);
-    assert.equal(city.liveSession.publicTransport.buses.count, 2);
+    // Saved designs are untrusted JSON, so the fleet size may arrive as any value.
+    const input: PublicTransport = JSON.parse(JSON.stringify({ buses: { count } }));
+    assert.throws(() => configurePublicTransport(city, input, limits), /whole number|space for up to 2/);
+    assert.equal(must(city.liveSession?.publicTransport?.buses).count, 2);
   }
   assert.throws(() => validateSociety({ ...city, liveSession: { publicTransport: { rail: { mode: "flight" } } } }), /train or tram/);
   assert.throws(() => installWorldPackage(city, "bus-service"), /already installed/);
   removeTransportPackage(city, "bus-service");
   assert.deepEqual(effectivePublicTransport(city), { rail: { mode: "tram" } });
   const files = projectFiles(city);
-  const manifest = JSON.parse(files["live-session.json"]);
+  const manifest: { publicTransport: unknown; world: string } = JSON.parse(textFile(files, "live-session.json"));
   assert.deepEqual(manifest.publicTransport, readPublicTransport(city));
-  assert.deepEqual(Object.values(parse(files[manifest.world]).services).map(s => s.mode), ["tram"]);
+  assert.deepEqual(Object.values(must(readWorld(textFile(files, manifest.world)).services)).map(s => s.mode), ["tram"]);
   removeTransportPackage(city, "rail-service");
   assert.deepEqual(effectivePublicTransport(city), {});
 });
 
 test("a native fleet keeps its timetable while a second package is added or removed", () => {
-  const city = canalMetropolis(1);
-  city.liveSession.publicTransport = { buses: {} };
+  const city: Society = canalMetropolis(1);
+  must(city.liveSession).publicTransport = { buses: {} };
   const files = projectFiles(city);
-  const world = parse(files[JSON.parse(files["live-session.json"]).world]);
-  const line = Object.values(world.services)[0];
-  line.stops[0].dwell_ticks += 3;
+  const manifest: { world: string } = JSON.parse(textFile(files, "live-session.json"));
+  const world: NativeWorld = parse(textFile(files, manifest.world));
+  const line = at(Object.values(must(world.services)), 0);
+  at(line.stops, 0).dwell_ticks += 3;
   world.variables.street_traffic_distance = { scope: "global", initial: 12 };
   world.spawnfile = "./Spawnfile";
   const source = stringify(world);
   city.worldFiles = { Simfile: source };
-  city.liveSession.publicTransport = {};
+  must(city.liveSession).publicTransport = {};
   assert.equal(authoredStreetTraffic(city), true);
   assert.deepEqual(authoredPublicServices(city), world.services);
   assert.deepEqual(effectivePublicTransport(city), { buses: { count: 1 } });
-  assert.equal(transportAction(city, "bus-service").note, "Defined in your Simfile");
+  const action = must(transportAction(city, "bus-service"));
+  assert.equal("note" in action ? action.note : undefined, "Defined in your Simfile");
   assert.throws(() => removeTransportPackage(city, "bus-service"), /defined in your Simfile/);
   installWorldPackage(city, "rail-service");
   assert.deepEqual(readPublicTransport(city), { rail: { mode: "train" } });
