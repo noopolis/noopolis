@@ -106,9 +106,13 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   ([three-migration.md](three-migration.md)). Houses and offices are entered
   from streets, so most interior and building geometry is shared, and the
   building engine's own layout is small.
-- The street scene builders (`engines/street/three/`) still lay out and mesh a
-  scene in one pass, and the live session needs them in Node, so the session
-  reaches that DOM-free `three/` code, typed, through `contract/services.ts`.
+- The street scene builders live in `engines/street/layout/` and build a scene
+  as solids: polygons with colour and owner, no vertex buffers. The live
+  session and the CLI read them through `contract/services.ts` for clearance
+  (stop shelters, waiting bays, lamps, visitor spaces) and reach no `three/`,
+  `view/` or three.js module (`session-reads-layout`). The view builds the
+  same scenes with names lettered through a dressing from `three/`, and
+  derives the vertex buffers there.
 - The skin's vocabulary and transport names reach engines through the
   contract. The street engine names vehicles and transit with them, so the
   Roman Empire's cars are carts and its boats are Roman boats.
@@ -201,7 +205,7 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 
 ## Planned
 
-- Split the street scene builders into layout and meshes, so the live
-  session reads layout alone; then move `world/` into the model.
+- Move `world/` into the model, now that the live session reads street
+  layout alone.
 - Feed behavior overrides into the simulation and the rest of the skin
   vocabulary into labels; today only vehicle and transit names use it.

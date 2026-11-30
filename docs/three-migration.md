@@ -10,11 +10,13 @@ no `canvas2d/` folder and no JavaScript is left in the builder source.
 ```
 engines/<id>/
   index.ts   the WorldEngine: mount() builds the view, thumbnail() draws a still
-  layout/    pure geometry: no meshes, no DOM, no three.js
+  layout/    pure geometry and solids: no vertex buffers, no DOM, no three.js
   three/     DOM-free meshes and frame maths, and the three.js renderer
   view/      the DOM side: node buttons, labels, input, live overlay, thumbnail
-shared/layout/  cameras (scene-camera.ts frames cityCamera), city and building layout, walking, weather
-shared/three/   cityMesh, interiors, robots, traffic, the scene renderer, orbit and axis cameras, surface
+shared/layout/  cameras (scene-camera.ts frames cityCamera), city and building layout, city solids,
+                interior furnishing, live anchors, walking, weather
+shared/three/   cityMesh buffers, building and cutaway meshes, signs, robots, traffic, the scene renderer,
+                orbit and axis cameras, surface
 shared/view/    the scene painter, picking, software painter, live layer, orbit input, floor navigation
 ```
 
@@ -37,7 +39,13 @@ shared/view/    the scene painter, picking, software painter, live layer, orbit 
 
 - dependency-cruiser: `three-inside-worlds` (only `three/` folders import
   three.js), `three-below-view` (`three/` never imports `view/` or the layers
-  above `worlds/`) and `layout-is-pure` (no `three/`, `view/` or DOM modules).
+  above `worlds/`), `layout-is-pure` (no `three/`, `view/`, three.js or DOM
+  modules) and `session-reads-layout` (nothing `simulation/` or the CLI
+  reaches is in `three/`, `view/`, the host, the manifest or three.js).
+- Tests: `simulation/live/live-graph.test.ts` bundles the live session and its
+  engine worker, and `packages/noopolis/scripts/cli-graph.test.ts` the CLI;
+  both fail if a `three/` or `view/` module or the `three` package is in the
+  graph.
 - ESLint: no JavaScript in the builder source, no raw HTML writes, no
   `@ts-nocheck`, and no casts through `unknown` outside street and shared
   world tests.
@@ -138,13 +146,43 @@ shared/view/    the scene painter, picking, software painter, live layer, orbit 
   three engines now; without it the views fall back to the software painter
   and the golden renders fail.
 
+## Street layout apart from its meshes
+
+The street scene builders, router, pedestrian navigation, transit furniture
+and interior furnishing moved from `three/` to `layout/`. They build a scene
+as solids (`shared/layout/city-solids.ts`): polygons with colour, owner and
+figure, grouped by owner, and a running vertex count for shell spans, but no
+vertex buffers. The session needs the solids, not just footprints: stop
+shelters, waiting bays, lamps and visitor spaces sample the height of every
+surface (benches, trees, awnings, walls) to find clear standing room.
+
+- **Buffers in three/.** `asMesh` (`shared/three/city-mesh.ts`) gives solids
+  their six-float vertex buffer and figure spans, converting faces as they
+  are appended, so a scene keeps its identity, owners and shell spans.
+- **Names through a dressing.** Roof, park and station names need the
+  browser's fonts, so the layout calls a `StreetDressing` where a name
+  belongs; `three/street-drawing.ts` supplies the lettering and builds the
+  view's scenes. Faces stay in the same order, so shell spans, sign face runs
+  and the drawn mesh are unchanged. The session builds without names: with
+  them removed, every registry entry's session output was byte-identical.
+- **Same output.** Exported projects and Simfile output of all 30 registry
+  entries are byte-identical before and after; golden renders match without
+  baseline changes.
+
+| Live session in Node (median of 7 fresh processes, M5 Pro) | before | after |
+|---|---|---|
+| Canal Ward: time | 326 ms | 261 ms (-20%) |
+| Canal Ward: heap growth / RSS growth | 126 MB / 100 MB | 81 MB / 50 MB |
+| Canal Metropolis: time | 817 ms | 811 ms |
+| Canal Metropolis: heap growth / RSS growth | 248 MB / 223 MB | 176 MB / 157 MB |
+| CLI bundle (`packages/noopolis/dist`), raw / gzip -9 | 1,190,815 / 630,890 B | 1,126,446 / 598,859 B |
+
+- Time is `liveSessionFiles` alone, measured inside `compileProject`. Canal
+  Metropolis spends most of it writing YAML and routing, so the saved vertex
+  buffers barely move its time; memory falls in both.
+
 ## What remains
 
-- The street scene builders in `engines/street/three/` still lay out and mesh
-  a scene in one pass (mesh offsets live on the buildings). The live session
-  reads them through `contract/services.ts` in Node and pays for the meshes.
-  Splitting them into layout and meshes, so the session reads layout alone,
-  is the next step before `simulation/world` can move into the model.
 - A few typed boundaries still adapt narrower layout types locally (the
   platform crowd's router, the vehicle panel, the live session's street
   reader in `simulation/live/live-streets.ts`); street and shared world tests
