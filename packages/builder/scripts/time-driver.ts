@@ -2,6 +2,12 @@
 // page gives, or, to show that nothing happens for a while, runs the page's timers on Playwright's clock.
 import type { Page } from "playwright-core";
 
+// Stops the page clock a moment ahead of its current time. Pausing at the time the page reports would land in
+// the past by the time the call arrives on a loaded runner; the moment in between passes as usual.
+async function freeze(page: Page): Promise<void> {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+}
+
 // Resolves once the page has rendered two more frames, so a draw it scheduled for the next frame is on screen.
 export async function painted(page: Page): Promise<void> {
   await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
@@ -23,7 +29,7 @@ export async function wheelUntil(page: Page, deltaY: number, done: () => Promise
 export async function playToTick(page: Page, tick: number, stepMs = 650): Promise<void> {
   const shown = async (): Promise<number> => Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
   await page.locator(".live-dock[data-live-tick]").waitFor({ state: "attached" });
-  await page.clock.pauseAt(await page.evaluate(() => Date.now()));
+  await freeze(page);
   await page.getByRole("button", { name: "Play live simulation" }).click();
   await page.getByRole("button", { name: "Pause live simulation" }).waitFor();
   for (let now = await shown(); now < tick; now = await shown()) {
@@ -39,7 +45,7 @@ export async function playToTick(page: Page, tick: number, stepMs = 650): Promis
 // scheduled in that window has fired when it returns. The page must have installed the clock before it loaded
 // (`page.clock.install()`), which leaves time flowing normally until this call.
 export async function idleFor(page: Page, ms: number): Promise<void> {
-  await page.clock.pauseAt(await page.evaluate(() => Date.now()));
+  await freeze(page);
   await page.clock.runFor(ms);
   await page.clock.resume();
 }
