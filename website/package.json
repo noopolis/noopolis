@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@astrojs/starlight": "0.41.7",
-    "@noopolis/builder": "0.1.0",
+    "@noopolis/builder": "workspace:*",
     "astro": "7.2.2",
     "cookie": "2.0.2"
   }

@@ -12,8 +12,8 @@
     "test": "node --test server/*.test.js scripts/*.test.js e2e/*.test.js"
   },
   "dependencies": {
-    "@noopolis/builder": "0.1.0",
-    "@noopolis/registry": "0.1.0",
+    "@noopolis/builder": "workspace:*",
+    "@noopolis/registry": "workspace:*",
     "yaml": "2.9.1"
   },
   "devDependencies": {
