@@ -1,0 +1,16 @@
+{
+  "kind": "organization",
+  "slug": "press-shift",
+  "name": "Press shift",
+  "description": "Two newsroom agents trade messages, cross the street and print the morning edition.",
+  "version": "0.1.0",
+  "order": 50,
+  "tags": [
+    "newsroom",
+    "city"
+  ],
+  "skin": "skin/city",
+  "world": {
+    "file": "project.json"
+  }
+}

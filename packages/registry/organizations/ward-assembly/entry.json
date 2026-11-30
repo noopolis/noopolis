@@ -1,0 +1,14 @@
+{
+  "kind": "organization",
+  "slug": "ward-assembly",
+  "name": "Canal Ward Assembly",
+  "description": "200 scripted residents rehearse a public hearing on the East Footbridge closure.",
+  "version": "0.1.0",
+  "order": 40,
+  "tags": [
+    "civic",
+    "assembly"
+  ],
+  "skin": "skin/building",
+  "source": "source"
+}

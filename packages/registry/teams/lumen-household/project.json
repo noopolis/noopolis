@@ -1,0 +1,127 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "id": "family-library",
+    "name": "Lumen household",
+    "description": "",
+    "teams": [
+      {
+        "id": "lumen-household",
+        "name": "Lumen household",
+        "parentId": null,
+        "color": "gold",
+        "description": "Two parents and two children who make lanterns for the neighborhood.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household"
+      }
+    ],
+    "people": [
+      {
+        "id": "lumen-7",
+        "name": "Lumen-7",
+        "householdRole": "adult",
+        "role": "Household member",
+        "teamIds": [
+          "lumen-household"
+        ],
+        "tools": [],
+        "story": "Builds the frames.",
+        "goal": "",
+        "instructions": "",
+        "portrait": -1,
+        "traits": []
+      },
+      {
+        "id": "skein-2",
+        "name": "Skein-2",
+        "householdRole": "adult",
+        "role": "Household member",
+        "teamIds": [
+          "lumen-household"
+        ],
+        "tools": [],
+        "story": "Folds paper shades.",
+        "goal": "",
+        "instructions": "",
+        "portrait": -1,
+        "traits": []
+      },
+      {
+        "id": "glim-5",
+        "name": "Glim-5",
+        "householdRole": "child",
+        "role": "Child",
+        "teamIds": [
+          "lumen-household"
+        ],
+        "tools": [],
+        "story": "Collects patterns for the lanterns.",
+        "goal": "",
+        "instructions": "",
+        "portrait": -1,
+        "traits": []
+      },
+      {
+        "id": "wick-9",
+        "name": "Wick-9",
+        "householdRole": "child",
+        "role": "Child",
+        "teamIds": [
+          "lumen-household"
+        ],
+        "tools": [],
+        "story": "Tests the colors after dark.",
+        "goal": "",
+        "instructions": "",
+        "portrait": -1,
+        "traits": []
+      }
+    ],
+    "relations": [
+      {
+        "id": "tie-0",
+        "from": "lumen-7",
+        "to": "skein-2",
+        "type": "Is partnered with",
+        "note": ""
+      },
+      {
+        "id": "tie-1",
+        "from": "lumen-7",
+        "to": "glim-5",
+        "type": "Cares for",
+        "note": ""
+      },
+      {
+        "id": "tie-2",
+        "from": "skein-2",
+        "to": "glim-5",
+        "type": "Cares for",
+        "note": ""
+      },
+      {
+        "id": "tie-3",
+        "from": "lumen-7",
+        "to": "wick-9",
+        "type": "Cares for",
+        "note": ""
+      },
+      {
+        "id": "tie-4",
+        "from": "skein-2",
+        "to": "wick-9",
+        "type": "Cares for",
+        "note": ""
+      },
+      {
+        "id": "tie-5",
+        "from": "glim-5",
+        "to": "wick-9",
+        "type": "Is family of",
+        "note": ""
+      }
+    ]
+  }
+}

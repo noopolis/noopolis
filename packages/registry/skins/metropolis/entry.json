@@ -1,0 +1,46 @@
+{
+  "kind": "skin",
+  "slug": "metropolis",
+  "name": "Metropolis",
+  "description": "Explore apartment floors, workplaces and the streets between them.",
+  "version": "0.1.0",
+  "order": 40,
+  "tags": [
+    "street",
+    "modern"
+  ],
+  "look": {
+    "engine": "street",
+    "artSet": "modern"
+  },
+  "picker": {
+    "tab": "Metropolis",
+    "icon": "org"
+  },
+  "preview": "society/canal-metropolis",
+  "vocabulary": {},
+  "transport": {
+    "walk": {
+      "name": "Walk"
+    },
+    "bicycle": {
+      "name": "Bicycle"
+    },
+    "car": {
+      "name": "Car"
+    },
+    "boat": {
+      "name": "Boat"
+    },
+    "bus": {
+      "name": "Bus"
+    },
+    "train": {
+      "name": "Train"
+    },
+    "tram": {
+      "name": "Tram"
+    }
+  },
+  "behavior": {}
+}

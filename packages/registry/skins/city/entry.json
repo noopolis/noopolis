@@ -1,0 +1,46 @@
+{
+  "kind": "skin",
+  "slug": "city",
+  "name": "City",
+  "description": "Neighborhoods with homes, workplaces and shared streets.",
+  "version": "0.1.0",
+  "order": 30,
+  "tags": [
+    "street",
+    "modern"
+  ],
+  "look": {
+    "engine": "street",
+    "artSet": "modern"
+  },
+  "picker": {
+    "tab": "City",
+    "icon": "home"
+  },
+  "preview": "society/canal-ward",
+  "vocabulary": {},
+  "transport": {
+    "walk": {
+      "name": "Walk"
+    },
+    "bicycle": {
+      "name": "Bicycle"
+    },
+    "car": {
+      "name": "Car"
+    },
+    "boat": {
+      "name": "Boat"
+    },
+    "bus": {
+      "name": "Bus"
+    },
+    "train": {
+      "name": "Train"
+    },
+    "tram": {
+      "name": "Tram"
+    }
+  },
+  "behavior": {}
+}

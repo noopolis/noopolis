@@ -1,0 +1,150 @@
+{
+  "kind": "society",
+  "slug": "european-summit-district",
+  "name": "European summit neighborhood",
+  "description": "A fictional European neighborhood hosts a G7 meeting. Its residents share households and workplaces.",
+  "version": "0.1.0",
+  "order": 60,
+  "tags": [
+    "city",
+    "summit",
+    "households"
+  ],
+  "skin": "skin/city",
+  "world": {
+    "file": "project.json",
+    "includes": [
+      {
+        "ref": "society/g7-world",
+        "parent": "summit-venue"
+      },
+      {
+        "ref": "team/quill-household",
+        "parent": "lakeside",
+        "relationPrefix": "quill-household-"
+      },
+      {
+        "ref": "team/moss-household",
+        "parent": "lakeside",
+        "relationPrefix": "moss-household-"
+      },
+      {
+        "ref": "team/lumen-household",
+        "parent": "lakeside",
+        "relationPrefix": "lumen-household-"
+      }
+    ],
+    "overrides": {
+      "people": {
+        "quill-3": {
+          "teamIds": [
+            "quill-household",
+            "clinical-team"
+          ],
+          "role": "Nurse",
+          "trips": [
+            {
+              "id": "out",
+              "from": "Quill household",
+              "to": "Lakeside Hospital",
+              "departure": "07:30",
+              "mode": "Walk",
+              "minutes": 15,
+              "channels": []
+            },
+            {
+              "id": "back",
+              "from": "Lakeside Hospital",
+              "to": "Quill household",
+              "departure": "17:00",
+              "mode": "Walk",
+              "minutes": 15,
+              "channels": []
+            }
+          ]
+        },
+        "moss-4": {
+          "teamIds": [
+            "moss-household",
+            "clinical-team"
+          ],
+          "role": "Physician",
+          "trips": [
+            {
+              "id": "out",
+              "from": "Moss household",
+              "to": "Lakeside Hospital",
+              "departure": "07:30",
+              "mode": "Bicycle",
+              "minutes": 12,
+              "channels": []
+            },
+            {
+              "id": "back",
+              "from": "Lakeside Hospital",
+              "to": "Moss household",
+              "departure": "17:00",
+              "mode": "Bicycle",
+              "minutes": 12,
+              "channels": []
+            }
+          ]
+        },
+        "dial-6": {
+          "teamIds": [
+            "quill-household",
+            "terminal-team"
+          ],
+          "role": "Passenger services agent",
+          "trips": [
+            {
+              "id": "out",
+              "from": "Quill household",
+              "to": "Regional Airport",
+              "departure": "07:30",
+              "mode": "Bus",
+              "minutes": 35,
+              "channels": []
+            },
+            {
+              "id": "back",
+              "from": "Regional Airport",
+              "to": "Quill household",
+              "departure": "17:00",
+              "mode": "Bus",
+              "minutes": 35,
+              "channels": []
+            }
+          ]
+        },
+        "lumen-7": {
+          "teamIds": [
+            "lumen-household",
+            "terminal-team"
+          ],
+          "role": "Terminal supervisor",
+          "trips": [
+            {
+              "id": "out",
+              "from": "Lumen household",
+              "to": "Regional Airport",
+              "departure": "07:30",
+              "mode": "Tram",
+              "minutes": 25,
+              "channels": []
+            },
+            {
+              "id": "back",
+              "from": "Regional Airport",
+              "to": "Lumen household",
+              "departure": "17:00",
+              "mode": "Tram",
+              "minutes": 25,
+              "channels": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "kind": "team",
+  "slug": "lumen-household",
+  "name": "Lumen household",
+  "description": "Two parents and two children who make lanterns for the neighborhood.",
+  "version": "0.1.0",
+  "order": 70,
+  "tags": [
+    "household"
+  ],
+  "skin": "skin/city",
+  "world": {
+    "file": "project.json"
+  }
+}

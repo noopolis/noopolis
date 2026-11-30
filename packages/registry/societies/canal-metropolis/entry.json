@@ -1,0 +1,20 @@
+{
+  "kind": "society",
+  "slug": "canal-metropolis",
+  "name": "Canal Metropolis",
+  "description": "Follow 200 residents on school runs, bus journeys and park breaks in Canal Ward.",
+  "version": "0.1.0",
+  "order": 20,
+  "tags": [
+    "city",
+    "procedural",
+    "transit"
+  ],
+  "skin": "skin/metropolis",
+  "world": {
+    "generator": "canal-metropolis",
+    "params": {
+      "households": 50
+    }
+  }
+}

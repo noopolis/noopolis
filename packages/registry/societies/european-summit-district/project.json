@@ -1,0 +1,100 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "id": "european-summit-district",
+    "name": "European summit neighborhood",
+    "projectType": "society",
+    "liveSession": {
+      "publicTransport": {
+        "buses": {},
+        "rail": {
+          "mode": "tram"
+        }
+      }
+    },
+    "description": "A fictional European neighborhood hosts a G7 meeting. Its residents share households and workplaces.",
+    "sceneRenderer": "city",
+    "cityLandscape": "park",
+    "teams": [
+      {
+        "id": "lakeside",
+        "name": "Lakeside neighborhood",
+        "parentId": null,
+        "color": "green",
+        "description": "",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Circle",
+        "mapSymbol": "district",
+        "sceneRenderer": "city"
+      },
+      {
+        "id": "summit-venue",
+        "name": "G7 summit venue",
+        "parentId": "lakeside",
+        "color": "gold",
+        "description": "",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "summit",
+        "sceneRenderer": "summit"
+      },
+      {
+        "id": "hospital",
+        "name": "Lakeside Hospital",
+        "parentId": "lakeside",
+        "color": "green",
+        "description": "",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "hospital",
+        "sceneRenderer": "building"
+      },
+      {
+        "id": "airport",
+        "name": "Regional Airport",
+        "parentId": "lakeside",
+        "color": "blue",
+        "description": "",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "airport",
+        "sceneRenderer": "building"
+      },
+      {
+        "id": "clinical-team",
+        "name": "Clinical team",
+        "parentId": "hospital",
+        "color": "green",
+        "description": "",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Team"
+      },
+      {
+        "id": "terminal-team",
+        "name": "Terminal operations",
+        "parentId": "airport",
+        "color": "blue",
+        "description": "",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Team"
+      }
+    ],
+    "people": [],
+    "relations": []
+  }
+}

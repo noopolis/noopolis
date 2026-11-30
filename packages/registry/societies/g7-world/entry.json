@@ -1,0 +1,19 @@
+{
+  "kind": "society",
+  "slug": "g7-world",
+  "name": "G7 world",
+  "description": "7 countries and the European Union. Officeholders on 20 October 2026.",
+  "version": "0.1.0",
+  "order": 40,
+  "tags": [
+    "summit",
+    "procedural"
+  ],
+  "skin": "skin/summit",
+  "world": {
+    "generator": "summit-world",
+    "params": {
+      "forum": "G7"
+    }
+  }
+}

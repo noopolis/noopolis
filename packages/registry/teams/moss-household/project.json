@@ -1,0 +1,62 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "id": "family-library",
+    "name": "Moss household",
+    "description": "",
+    "teams": [
+      {
+        "id": "moss-household",
+        "name": "Moss household",
+        "parentId": null,
+        "color": "gold",
+        "description": "One parent and a child who grow herbs on their windowsill.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household"
+      }
+    ],
+    "people": [
+      {
+        "id": "moss-4",
+        "name": "Moss-4",
+        "householdRole": "adult",
+        "role": "Household member",
+        "teamIds": [
+          "moss-household"
+        ],
+        "tools": [],
+        "story": "Trades cuttings with the neighbors.",
+        "goal": "",
+        "instructions": "",
+        "portrait": -1,
+        "traits": []
+      },
+      {
+        "id": "pip-8",
+        "name": "Pip-8",
+        "householdRole": "child",
+        "role": "Child",
+        "teamIds": [
+          "moss-household"
+        ],
+        "tools": [],
+        "story": "Draws each new leaf in a journal.",
+        "goal": "",
+        "instructions": "",
+        "portrait": -1,
+        "traits": []
+      }
+    ],
+    "relations": [
+      {
+        "id": "tie-0",
+        "from": "moss-4",
+        "to": "pip-8",
+        "type": "Cares for",
+        "note": ""
+      }
+    ]
+  }
+}

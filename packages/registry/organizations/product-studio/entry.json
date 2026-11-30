@@ -1,0 +1,13 @@
+{
+  "kind": "organization",
+  "slug": "product-studio",
+  "name": "Product studio",
+  "description": "Engineering and design research ship a neighbourhood market app together.",
+  "version": "0.1.0",
+  "order": 30,
+  "tags": [
+    "studio"
+  ],
+  "skin": "skin/building",
+  "source": "source"
+}

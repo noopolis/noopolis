@@ -1,0 +1,23 @@
+{
+  "kind": "skin",
+  "slug": "hierarchy",
+  "name": "Hierarchy",
+  "description": "An orbiting graph of groups, members and their relationships.",
+  "version": "0.1.0",
+  "order": 70,
+  "tags": [
+    "graph"
+  ],
+  "look": {
+    "engine": "hierarchy",
+    "artSet": "orbit"
+  },
+  "picker": {
+    "tab": "3D",
+    "icon": "relation"
+  },
+  "preview": "organization/local-newsroom",
+  "vocabulary": {},
+  "transport": {},
+  "behavior": {}
+}

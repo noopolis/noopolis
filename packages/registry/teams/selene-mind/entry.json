@@ -1,0 +1,15 @@
+{
+  "kind": "team",
+  "slug": "selene-mind",
+  "name": "Selene",
+  "description": "Selene's self: inner archetypes advise in council, and the persona gives the final public voice.",
+  "version": "0.1.0",
+  "order": 90,
+  "tags": [
+    "mind"
+  ],
+  "skin": "skin/mind",
+  "world": {
+    "file": "project.json"
+  }
+}

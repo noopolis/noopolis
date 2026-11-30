@@ -1,0 +1,16 @@
+{
+  "kind": "team",
+  "slug": "development",
+  "name": "Development squad",
+  "description": "A project manager, two backend developers and a frontend developer.",
+  "version": "0.1.0",
+  "order": 30,
+  "tags": [
+    "studio"
+  ],
+  "skin": "skin/building",
+  "subteam": {
+    "of": "organization/product-studio",
+    "id": "development"
+  }
+}

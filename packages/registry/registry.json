@@ -1,245 +1,824 @@
 {
-  "format": "noopolis.registry.v1",
+  "format": "noopolis.registry.v2",
   "entries": [
     {
       "kind": "society",
-      "slug": "press-shift",
-      "package": "@noopolis/society-press-shift",
-      "name": "Press shift",
-      "description": "Two newsroom agents trade messages, cross the street and print the morning edition.",
-      "version": "0.1.0"
-    },
-    {
-      "kind": "society",
-      "slug": "evian-newsroom",
-      "package": "@noopolis/society-evian-newsroom",
-      "name": "G7 newsroom replay",
-      "description": "Évian, 15 June 2026. Use a week of news to forecast what the leaders will say.",
-      "version": "0.1.0"
-    },
-    {
-      "kind": "society",
       "slug": "canal-ward",
-      "package": "@noopolis/society-canal-ward",
       "name": "Canal Ward",
       "description": "200 residents in 50 families. Follow family ties, commutes, schools and workplaces in a canal town.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 10,
+      "tags": [
+        "city",
+        "procedural"
+      ],
+      "skin": "skin/city",
+      "world": {
+        "generator": "canal-ward",
+        "params": {
+          "households": 50
+        }
+      }
     },
     {
       "kind": "society",
       "slug": "canal-metropolis",
-      "package": "@noopolis/society-canal-metropolis",
       "name": "Canal Metropolis",
       "description": "Follow 200 residents on school runs, bus journeys and park breaks in Canal Ward.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 20,
+      "tags": [
+        "city",
+        "procedural",
+        "transit"
+      ],
+      "skin": "skin/metropolis",
+      "world": {
+        "generator": "canal-metropolis",
+        "params": {
+          "households": 50
+        }
+      }
     },
     {
       "kind": "society",
       "slug": "roman-empire",
-      "package": "@noopolis/society-roman-empire",
       "name": "Roman Empire",
       "description": "Follow families and workplaces from Rome to Ostia and Pompeii. This fictional society uses a schematic map inspired by Roman Italy.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 30,
+      "tags": [
+        "historical",
+        "city"
+      ],
+      "skin": "skin/roman-empire",
+      "world": {
+        "file": "project.json"
+      }
     },
     {
       "kind": "society",
       "slug": "g7-world",
-      "package": "@noopolis/society-g7-world",
       "name": "G7 world",
       "description": "7 countries and the European Union. Officeholders on 20 October 2026.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 40,
+      "tags": [
+        "summit",
+        "procedural"
+      ],
+      "skin": "skin/summit",
+      "world": {
+        "generator": "summit-world",
+        "params": {
+          "forum": "G7"
+        }
+      }
     },
     {
       "kind": "society",
       "slug": "g20-world",
-      "package": "@noopolis/society-g20-world",
       "name": "G20 world",
       "description": "19 countries, the European Union and the African Union. Officeholders on 20 October 2026.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 50,
+      "tags": [
+        "summit",
+        "procedural"
+      ],
+      "skin": "skin/summit",
+      "world": {
+        "generator": "summit-world",
+        "params": {
+          "forum": "G20"
+        }
+      }
     },
     {
       "kind": "society",
       "slug": "european-summit-district",
-      "package": "@noopolis/society-european-summit-district",
       "name": "European summit neighborhood",
       "description": "A fictional European neighborhood hosts a G7 meeting. Its residents share households and workplaces.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 60,
+      "tags": [
+        "city",
+        "summit",
+        "households"
+      ],
+      "skin": "skin/city",
+      "world": {
+        "file": "project.json",
+        "includes": [
+          {
+            "ref": "society/g7-world",
+            "parent": "summit-venue"
+          },
+          {
+            "ref": "team/quill-household",
+            "parent": "lakeside",
+            "relationPrefix": "quill-household-"
+          },
+          {
+            "ref": "team/moss-household",
+            "parent": "lakeside",
+            "relationPrefix": "moss-household-"
+          },
+          {
+            "ref": "team/lumen-household",
+            "parent": "lakeside",
+            "relationPrefix": "lumen-household-"
+          }
+        ],
+        "overrides": {
+          "people": {
+            "quill-3": {
+              "teamIds": [
+                "quill-household",
+                "clinical-team"
+              ],
+              "role": "Nurse",
+              "trips": [
+                {
+                  "id": "out",
+                  "from": "Quill household",
+                  "to": "Lakeside Hospital",
+                  "departure": "07:30",
+                  "mode": "Walk",
+                  "minutes": 15,
+                  "channels": []
+                },
+                {
+                  "id": "back",
+                  "from": "Lakeside Hospital",
+                  "to": "Quill household",
+                  "departure": "17:00",
+                  "mode": "Walk",
+                  "minutes": 15,
+                  "channels": []
+                }
+              ]
+            },
+            "moss-4": {
+              "teamIds": [
+                "moss-household",
+                "clinical-team"
+              ],
+              "role": "Physician",
+              "trips": [
+                {
+                  "id": "out",
+                  "from": "Moss household",
+                  "to": "Lakeside Hospital",
+                  "departure": "07:30",
+                  "mode": "Bicycle",
+                  "minutes": 12,
+                  "channels": []
+                },
+                {
+                  "id": "back",
+                  "from": "Lakeside Hospital",
+                  "to": "Moss household",
+                  "departure": "17:00",
+                  "mode": "Bicycle",
+                  "minutes": 12,
+                  "channels": []
+                }
+              ]
+            },
+            "dial-6": {
+              "teamIds": [
+                "quill-household",
+                "terminal-team"
+              ],
+              "role": "Passenger services agent",
+              "trips": [
+                {
+                  "id": "out",
+                  "from": "Quill household",
+                  "to": "Regional Airport",
+                  "departure": "07:30",
+                  "mode": "Bus",
+                  "minutes": 35,
+                  "channels": []
+                },
+                {
+                  "id": "back",
+                  "from": "Regional Airport",
+                  "to": "Quill household",
+                  "departure": "17:00",
+                  "mode": "Bus",
+                  "minutes": 35,
+                  "channels": []
+                }
+              ]
+            },
+            "lumen-7": {
+              "teamIds": [
+                "lumen-household",
+                "terminal-team"
+              ],
+              "role": "Terminal supervisor",
+              "trips": [
+                {
+                  "id": "out",
+                  "from": "Lumen household",
+                  "to": "Regional Airport",
+                  "departure": "07:30",
+                  "mode": "Tram",
+                  "minutes": 25,
+                  "channels": []
+                },
+                {
+                  "id": "back",
+                  "from": "Regional Airport",
+                  "to": "Lumen household",
+                  "departure": "17:00",
+                  "mode": "Tram",
+                  "minutes": 25,
+                  "channels": []
+                }
+              ]
+            }
+          }
+        }
+      }
     },
     {
       "kind": "society",
       "slug": "evening-edition",
-      "package": "@noopolis/society-evening-edition",
       "name": "Evening edition",
       "description": "A local newsroom and its neighbouring transit cooperative.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 70,
+      "tags": [
+        "newsroom",
+        "transit"
+      ],
+      "skin": "skin/city",
+      "world": {
+        "file": "project.json",
+        "includes": [
+          {
+            "ref": "organization/local-newsroom",
+            "at": "start"
+          }
+        ],
+        "overrides": {
+          "teams": {
+            "news-desk": {
+              "networks": [
+                {
+                  "id": "press-wire",
+                  "name": "Press wire",
+                  "provider": "moltnet",
+                  "server": {
+                    "mode": "managed",
+                    "url": "http://127.0.0.1:48161",
+                    "listen": {
+                      "bind": "127.0.0.1",
+                      "port": 48161
+                    },
+                    "store": {
+                      "kind": "memory"
+                    },
+                    "auth": {
+                      "mode": "bearer",
+                      "public_read": true,
+                      "agent_registration": "disabled",
+                      "client": {
+                        "token_id": "producer"
+                      },
+                      "tokens": [
+                        {
+                          "id": "producer",
+                          "secret": "PRESS_PRODUCER_TOKEN",
+                          "scopes": [
+                            "write",
+                            "attach"
+                          ],
+                          "agents": [
+                            "kit"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "rooms": [
+                    {
+                      "id": "bulletin",
+                      "name": "Evening bulletin",
+                      "visibility": "public",
+                      "write_policy": "members",
+                      "members": [
+                        "kit"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "people": {
+            "kit": {
+              "surfaces": {
+                "moltnet": [
+                  {
+                    "network": "press-wire",
+                    "rooms": {
+                      "bulletin": {
+                        "wake": "never"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     },
     {
       "kind": "society",
       "slug": "common-ground",
-      "package": "@noopolis/society-common-ground",
       "name": "Common Ground",
       "description": "A cooperative studio for engineering, design and field research.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 80,
+      "tags": [
+        "studio"
+      ],
+      "skin": "skin/city",
+      "world": {
+        "generator": "common-ground"
+      }
     },
     {
       "kind": "organization",
       "slug": "clank-and-slop",
-      "package": "@noopolis/org-clank-and-slop",
       "name": "Clank & Slop",
       "description": "Twelve agents choose, report, review and compose a daily newspaper.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 10,
+      "tags": [
+        "newsroom"
+      ],
+      "skin": "skin/building",
+      "source": "source"
     },
     {
       "kind": "organization",
       "slug": "local-newsroom",
-      "package": "@noopolis/org-local-newsroom",
       "name": "Local newsroom",
       "description": "A news desk and field reporters follow a local story from tip to bulletin.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 20,
+      "tags": [
+        "newsroom"
+      ],
+      "skin": "skin/building",
+      "source": "source"
     },
     {
       "kind": "organization",
       "slug": "product-studio",
-      "package": "@noopolis/org-product-studio",
       "name": "Product studio",
       "description": "Engineering and design research ship a neighbourhood market app together.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 30,
+      "tags": [
+        "studio"
+      ],
+      "skin": "skin/building",
+      "source": "source"
     },
     {
       "kind": "organization",
       "slug": "ward-assembly",
-      "package": "@noopolis/org-ward-assembly",
       "name": "Canal Ward Assembly",
       "description": "200 scripted residents rehearse a public hearing on the East Footbridge closure.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 40,
+      "tags": [
+        "civic",
+        "assembly"
+      ],
+      "skin": "skin/building",
+      "source": "source"
+    },
+    {
+      "kind": "organization",
+      "slug": "press-shift",
+      "name": "Press shift",
+      "description": "Two newsroom agents trade messages, cross the street and print the morning edition.",
+      "version": "0.1.0",
+      "order": 50,
+      "tags": [
+        "newsroom",
+        "city"
+      ],
+      "skin": "skin/city",
+      "world": {
+        "file": "project.json"
+      }
+    },
+    {
+      "kind": "organization",
+      "slug": "evian-newsroom",
+      "name": "G7 newsroom replay",
+      "description": "Évian, 15 June 2026. Use a week of news to forecast what the leaders will say.",
+      "version": "0.1.0",
+      "order": 60,
+      "tags": [
+        "newsroom",
+        "summit",
+        "replay"
+      ],
+      "skin": "skin/summit",
+      "world": {
+        "generator": "evian-replay"
+      }
     },
     {
       "kind": "team",
       "slug": "news-desk",
-      "package": "@noopolis/team-news-desk",
       "name": "News desk",
       "description": "An editor and a producer turn checked reporting into the daily bulletin.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 10,
+      "tags": [
+        "newsroom"
+      ],
+      "skin": "skin/building",
+      "subteam": {
+        "of": "organization/local-newsroom",
+        "id": "news-desk"
+      }
     },
     {
       "kind": "team",
       "slug": "field-reporting",
-      "package": "@noopolis/team-field-reporting",
       "name": "Field reporting",
       "description": "Two local reporters and a photojournalist gather independent accounts.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 20,
+      "tags": [
+        "newsroom"
+      ],
+      "skin": "skin/building",
+      "subteam": {
+        "of": "organization/local-newsroom",
+        "id": "field-reporting"
+      }
     },
     {
       "kind": "team",
       "slug": "development",
-      "package": "@noopolis/team-development",
       "name": "Development squad",
       "description": "A project manager, two backend developers and a frontend developer.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 30,
+      "tags": [
+        "studio"
+      ],
+      "skin": "skin/building",
+      "subteam": {
+        "of": "organization/product-studio",
+        "id": "development"
+      }
     },
     {
       "kind": "team",
       "slug": "design-research",
-      "package": "@noopolis/team-design-research",
       "name": "Design research",
       "description": "A designer and a researcher test ideas with the frontend developer.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 40,
+      "tags": [
+        "studio"
+      ],
+      "skin": "skin/building",
+      "subteam": {
+        "of": "organization/product-studio",
+        "id": "design-research"
+      }
     },
     {
       "kind": "team",
       "slug": "quill-household",
-      "package": "@noopolis/team-quill-household",
       "name": "Quill household",
       "description": "Two partners who restore old radios together.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 50,
+      "tags": [
+        "household"
+      ],
+      "skin": "skin/city",
+      "world": {
+        "file": "project.json"
+      }
     },
     {
       "kind": "team",
       "slug": "moss-household",
-      "package": "@noopolis/team-moss-household",
       "name": "Moss household",
       "description": "One parent and a child who grow herbs on their windowsill.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 60,
+      "tags": [
+        "household"
+      ],
+      "skin": "skin/city",
+      "world": {
+        "file": "project.json"
+      }
     },
     {
       "kind": "team",
       "slug": "lumen-household",
-      "package": "@noopolis/team-lumen-household",
       "name": "Lumen household",
       "description": "Two parents and two children who make lanterns for the neighborhood.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 70,
+      "tags": [
+        "household"
+      ],
+      "skin": "skin/city",
+      "world": {
+        "file": "project.json"
+      }
     },
     {
       "kind": "team",
       "slug": "luna-mind",
-      "package": "@noopolis/team-luna-mind",
       "name": "Luna",
       "description": "Luna's self: inner archetypes advise in council, and the persona gives the final public voice.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 80,
+      "tags": [
+        "mind"
+      ],
+      "skin": "skin/mind",
+      "world": {
+        "file": "project.json"
+      }
     },
     {
       "kind": "team",
       "slug": "selene-mind",
-      "package": "@noopolis/team-selene-mind",
       "name": "Selene",
       "description": "Selene's self: inner archetypes advise in council, and the persona gives the final public voice.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 90,
+      "tags": [
+        "mind"
+      ],
+      "skin": "skin/mind",
+      "world": {
+        "file": "project.json"
+      }
     },
     {
       "kind": "skin",
       "slug": "mind",
-      "package": "@noopolis/skin-mind",
       "name": "Robot mind",
       "description": "A robot head whose compartments hold the inner archetypes, with the persona speaking at the face.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 10,
+      "tags": [
+        "agent",
+        "interior"
+      ],
+      "look": {
+        "engine": "building",
+        "artSet": "robot-head"
+      },
+      "picker": {
+        "tab": "Mind",
+        "icon": "agent"
+      },
+      "preview": "team/luna-mind",
+      "vocabulary": {
+        "team": "compartment",
+        "meeting": "inner council"
+      },
+      "transport": {},
+      "behavior": {}
     },
     {
       "kind": "skin",
       "slug": "summit",
-      "package": "@noopolis/skin-summit",
       "name": "World Summit",
       "description": "A plenary with rooms for delegations and their briefing teams.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 20,
+      "tags": [
+        "summit",
+        "interior"
+      ],
+      "look": {
+        "engine": "building",
+        "artSet": "summit-hall"
+      },
+      "picker": {
+        "tab": "Summit hall",
+        "icon": "globe"
+      },
+      "preview": "society/g7-world",
+      "vocabulary": {
+        "organization": "delegation",
+        "meeting": "plenary"
+      },
+      "transport": {},
+      "behavior": {}
     },
     {
       "kind": "skin",
       "slug": "city",
-      "package": "@noopolis/skin-city",
       "name": "City",
       "description": "Neighborhoods with homes, workplaces and shared streets.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 30,
+      "tags": [
+        "street",
+        "modern"
+      ],
+      "look": {
+        "engine": "street",
+        "artSet": "modern"
+      },
+      "picker": {
+        "tab": "City",
+        "icon": "home"
+      },
+      "preview": "society/canal-ward",
+      "vocabulary": {},
+      "transport": {
+        "walk": {
+          "name": "Walk"
+        },
+        "bicycle": {
+          "name": "Bicycle"
+        },
+        "car": {
+          "name": "Car"
+        },
+        "boat": {
+          "name": "Boat"
+        },
+        "bus": {
+          "name": "Bus"
+        },
+        "train": {
+          "name": "Train"
+        },
+        "tram": {
+          "name": "Tram"
+        }
+      },
+      "behavior": {}
     },
     {
       "kind": "skin",
       "slug": "metropolis",
-      "package": "@noopolis/skin-metropolis",
       "name": "Metropolis",
       "description": "Explore apartment floors, workplaces and the streets between them.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 40,
+      "tags": [
+        "street",
+        "modern"
+      ],
+      "look": {
+        "engine": "street",
+        "artSet": "modern"
+      },
+      "picker": {
+        "tab": "Metropolis",
+        "icon": "org"
+      },
+      "preview": "society/canal-metropolis",
+      "vocabulary": {},
+      "transport": {
+        "walk": {
+          "name": "Walk"
+        },
+        "bicycle": {
+          "name": "Bicycle"
+        },
+        "car": {
+          "name": "Car"
+        },
+        "boat": {
+          "name": "Boat"
+        },
+        "bus": {
+          "name": "Bus"
+        },
+        "train": {
+          "name": "Train"
+        },
+        "tram": {
+          "name": "Tram"
+        }
+      },
+      "behavior": {}
     },
     {
       "kind": "skin",
       "slug": "roman-empire",
-      "package": "@noopolis/skin-roman-empire",
       "name": "Roman Empire",
       "description": "Follow roads across provinces, then enter a city to meet its residents.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 50,
+      "tags": [
+        "street",
+        "historical"
+      ],
+      "look": {
+        "engine": "street",
+        "artSet": "roman"
+      },
+      "picker": {
+        "tab": "Empire",
+        "icon": "compass"
+      },
+      "preview": "society/roman-empire",
+      "vocabulary": {
+        "district": "province",
+        "car": "cart",
+        "bicycle": "horse"
+      },
+      "transport": {
+        "walk": {
+          "name": "Walk"
+        },
+        "horse": {
+          "name": "Horse"
+        },
+        "cart": {
+          "name": "Cart"
+        },
+        "boat": {
+          "name": "Roman boat"
+        }
+      },
+      "behavior": {
+        "placeKinds": {
+          "archive": "archive",
+          "granary": "granary",
+          "textiles": "fullery"
+        }
+      }
     },
     {
       "kind": "skin",
       "slug": "building",
-      "package": "@noopolis/skin-building",
       "name": "Office building",
       "description": "A cutaway building with floors, offices and a desk for each member.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 60,
+      "tags": [
+        "interior",
+        "modern"
+      ],
+      "look": {
+        "engine": "building",
+        "artSet": "office"
+      },
+      "picker": {
+        "tab": "Building",
+        "icon": "org"
+      },
+      "preview": "organization/ward-assembly",
+      "vocabulary": {
+        "team": "office"
+      },
+      "transport": {},
+      "behavior": {}
     },
     {
       "kind": "skin",
       "slug": "hierarchy",
-      "package": "@noopolis/skin-hierarchy",
       "name": "Hierarchy",
       "description": "An orbiting graph of groups, members and their relationships.",
-      "version": "0.1.0"
+      "version": "0.1.0",
+      "order": 70,
+      "tags": [
+        "graph"
+      ],
+      "look": {
+        "engine": "hierarchy",
+        "artSet": "orbit"
+      },
+      "picker": {
+        "tab": "3D",
+        "icon": "relation"
+      },
+      "preview": "organization/local-newsroom",
+      "vocabulary": {},
+      "transport": {},
+      "behavior": {}
     }
   ]
 }

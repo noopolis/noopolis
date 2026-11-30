@@ -1,24 +1,49 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { registryDrift } from "./build-registry.ts";
-import { registryEntries, registryFiles } from "./registry-packages.ts";
+import { readdir } from "node:fs/promises";
+import path from "node:path";
+import {
+  entryFolder, entryRef, kindFolders, parseEntryRef, registryKinds, registrySkinCatalog, sceneKind, validateSociety,
+} from "@noopolis/model";
+import { readRegistryEntries } from "@noopolis/model/folder";
+import { registryDocument } from "@noopolis/builder/presets";
+import { registryDrift, registryJson, registryRoot } from "./build-registry.ts";
 
-test("the checked-in registry matches the builder Library", async () => {
-  assert.deepEqual(await registryDrift(), []);
+const entries = await readRegistryEntries(registryRoot);
+
+test("registry.json lists every entry folder as its manifest says", async () => {
+  assert.equal(await registryDrift(), false, "Run pnpm registry.");
+  const listed = (JSON.parse(await registryJson()) as { entries: { kind: string; slug: string }[] }).entries;
+  for (const kind of registryKinds)
+    for (const slug of await readdir(path.join(registryRoot, kindFolders[kind])))
+      assert.ok(listed.some((e) => e.kind === kind && e.slug === slug), kind + "/" + slug);
+  assert.deepEqual(new Set(entries.map((e) => e.kind)), new Set(registryKinds));
 });
 
-test("generation is reproducible and every package is publishable", () => {
-  const files = registryFiles();
-  assert.deepEqual([...registryFiles()], [...files]);
-  const entries = registryEntries();
-  assert.deepEqual(new Set(entries.map((e) => e.kind)), new Set(["society", "organization", "team", "skin"]));
-  for (const e of entries) {
-    const pkg = JSON.parse(files.get(e.dir + "/package.json") ?? "null") as { name: string; version: string; files: string[]; private?: boolean };
-    assert.match(pkg.name, /^@noopolis\/(society|org|team|skin)-[a-z0-9-]+$/);
-    assert.equal(pkg.version, "0.1.0");
-    assert.deepEqual(pkg.files, ["noopolis.json"]);
-    assert.equal(pkg.private, undefined);
+test("the registry is one package and each folder holds only its manifest and data", async () => {
+  const top = (await readdir(registryRoot)).sort();
+  assert.deepEqual(top, ["AGENTS.md", "CLAUDE.md", ...Object.values(kindFolders), "package.json", "registry.json"].sort());
+  for (const entry of entries) {
+    const world = entry.kind === "skin" ? undefined : entry.world;
+    const expected = ["entry.json", ...(world && "file" in world ? ["project.json"] : []),
+      ...(entry.kind === "organization" && entry.source ? ["source"] : [])];
+    assert.deepEqual((await readdir(path.join(registryRoot, entryFolder(entry)))).sort(), expected.sort(), entryRef(entry));
   }
-  for (const name of ["@noopolis/society-canal-ward", "@noopolis/org-local-newsroom", "@noopolis/skin-roman-empire"])
-    assert.ok(entries.some((e) => e.package === name), name);
+});
+
+test("every entry creates a valid project drawn in the skin it names", () => {
+  for (const entry of entries) {
+    const ref = entryRef(entry);
+    const project = validateSociety(registryDocument(ref));
+    assert.equal(project.id, entry.kind + "-" + entry.slug, ref);
+    const skin = entry.kind === "skin" ? entry.slug : parseEntryRef(entry.skin).slug;
+    assert.equal(sceneKind(project), skin, ref);
+  }
+});
+
+test("skin entries join the model's skin rules in registry order", async () => {
+  const catalog = registrySkinCatalog(JSON.parse(await registryJson()));
+  assert.deepEqual(catalog.all.map((skin) => skin.id), ["mind", "summit", "city", "metropolis", "roman-empire", "building", "hierarchy"]);
+  assert.equal(catalog.get("roman-empire")?.vocabulary.car, "cart");
+  assert.equal(catalog.get("city")?.transport.bus?.name, "Bus");
 });
