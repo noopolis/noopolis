@@ -1,13 +1,4 @@
 # JavaScript files left in the builder source. Only remove lines: convert a file to TypeScript, then delete its line.
-packages/builder/src/worlds/engines/building/canvas2d/building-browser.test.js
-packages/builder/src/worlds/engines/building/canvas2d/building-floor-view.js
-packages/builder/src/worlds/engines/building/canvas2d/building-labels.js
-packages/builder/src/worlds/engines/building/canvas2d/building-view.js
-packages/builder/src/worlds/engines/building/canvas2d/building-walk.test.js
-packages/builder/src/worlds/engines/building/canvas2d/jungian-mind.test.js
-packages/builder/src/worlds/engines/building/canvas2d/mind-voice.js
-packages/builder/src/worlds/engines/building/canvas2d/summit-camera.js
-packages/builder/src/worlds/engines/building/canvas2d/summit-scene.js
 packages/builder/src/worlds/engines/street/canvas2d/canal-movement.test.js
 packages/builder/src/worlds/engines/street/canvas2d/city-blocks.js
 packages/builder/src/worlds/engines/street/canvas2d/city-cycle-browser.test.js

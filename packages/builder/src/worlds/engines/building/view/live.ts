@@ -8,6 +8,7 @@ import { atSeat, type LiveLayer, type LivePose } from "../../../shared/canvas2d/
 import { trafficInstances } from "../../../shared/canvas2d/traffic-models.js";
 import { createCityWeather } from "../../../shared/canvas2d/city-weather.js";
 import { buildingWeatherSurface } from "../../../shared/canvas2d/city-weather-surface.js";
+import type { TrafficItem } from "./scene-painter.ts";
 
 // The parts of a building layout and its drawn scene the adapter reads.
 interface BuildingShape { summit?: unknown }
@@ -16,6 +17,7 @@ interface DrawnScene {
   labels: { room: { floor: number; x: number; z: number }; center?: readonly number[] }[];
 }
 type Weather = (frame: unknown, camera: unknown) => unknown;
+const placeWalkers: (poses: object[], architecture: string) => TrafficItem[] = trafficInstances;
 
 export function buildingLive(canvas: HTMLCanvasElement, b: BuildingShape, project: Society) {
   const layer: LiveLayer = liveLayer(canvas, project), architecture = sceneArchitecture(project);
@@ -59,7 +61,7 @@ export function buildingLive(canvas: HTMLCanvasElement, b: BuildingShape, projec
         const alpha = !pose.inside || b.summit ? 1 : 1 - Math.min(1, Math.abs(position - pose.inside.floor) * 1.6);
         if (alpha > .02) walkers.push({ ...pose, mode: "walk", child: children.has(pose.id), alpha });
       }
-      const traffic: unknown[] = trafficInstances(walkers, architecture);
+      const traffic = placeWalkers(walkers, architecture);
       layer.paint({ worldAgents: traffic.length }, []);
       return traffic;
     },

@@ -3,25 +3,35 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { summitWorld } from "../../../../simulation/summit/index.ts";
 import { presets, projectFromTemplate, registryWorld } from "../../../../simulation/catalog/index.ts";
-import { emptyWorkspace, STORAGE } from "@noopolis/model";
+import { emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
+import type { Browser } from "playwright-core";
 import { buildingLayout } from "../../../shared/layout/building-layout.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-async function openProject(browser, s, { software = false, width = 1440, place, clock = false } = {}) {
+const launch = async (): Promise<Browser> => {
+  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
+  return chromium.launch({ headless: true, channel: "chrome" });
+};
+interface Open { software?: boolean; width?: number; place?: string; clock?: boolean }
+async function openProject(browser: Browser, s: Society, { software = false, width = 1440, place, clock = false }: Open = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   // A test that needs a frame in the middle of an animation drives time itself.
   if (clock) await page.clock.install();
-  const failures = [];
+  const failures: string[] = [];
   page.on("pageerror", (e) => failures.push(e.message));
   await page.addInitScript(
     ({ s, key, w, software }) => {
       if (!localStorage.getItem(key))
         localStorage.setItem(key, JSON.stringify({ ...w, active: s.id, societies: [s] }));
+      // No WebGL at all: three.js asks for webgl2, the shared street painter for webgl.
       if (software) {
-        const get = HTMLCanvasElement.prototype.getContext;
-        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
-          return type === "webgl" ? null : get.call(this, type, ...args);
-        };
+        const get: (this: HTMLCanvasElement, type: string, options?: unknown) => RenderingContext | null =
+          HTMLCanvasElement.prototype.getContext;
+        Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+          value(this: HTMLCanvasElement, type: string, options?: unknown) {
+            return type === "webgl" || type === "webgl2" ? null : get.call(this, type, options);
+          },
+        });
       }
     },
     { s, key: STORAGE, w: emptyWorkspace(), software },
@@ -42,8 +52,7 @@ test(
   "summit rooms contain their own delegates and the hall stays in place through orbit, pan and zoom",
   { skip: !driver, timeout: 45000 },
   async (t) => {
-    const { chromium } = await import(driver),
-      browser = await chromium.launch({ headless: true, channel: "chrome" });
+    const browser = await launch();
     t.onTestFinished(() => browser.close());
     const s = summitWorld("G7"),
       { page, failures } = await openProject(browser, s);
@@ -51,7 +60,7 @@ test(
     assert.equal(await page.locator(".building-plenary").innerText(), "Plenary");
     assert.equal(await page.locator(".orbit-space").getAttribute("data-mode"), "pan");
     await page.getByRole("button", { name: "Orbit", exact: true }).click();
-    const center = async (id) =>
+    const center = async (id: string) =>
       page.locator('[data-orbit-id="' + id + '"]').evaluate((el) => {
         const b = el.getBoundingClientRect();
         return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
@@ -63,8 +72,9 @@ test(
     };
     const initial = await separation(),
       near = await center("japan/1");
-    const area = await page.locator(".orbit-space").boundingBox(),
-      x = area.x + area.width - 40,
+    const area = await page.locator(".orbit-space").boundingBox();
+    assert.ok(area);
+    const x = area.x + area.width - 40,
       y = area.y + area.height * 0.55;
     await page.mouse.move(x, y);
     await page.mouse.down();
@@ -120,8 +130,7 @@ test(
   "assembly stairs, floor controls and keyboard can reverse an ongoing cut on one canvas",
   { skip: !driver, timeout: 30000 },
   async (t) => {
-    const { chromium } = await import(driver);
-    const browser = await chromium.launch({ headless: true, channel: "chrome" });
+    const browser = await launch();
     t.onTestFinished(() => browser.close());
     const s = projectFromTemplate(presets.find((p) => p.id === "preset-ward-assembly"));
     const { page, failures } = await openProject(browser, s, { clock: true });
@@ -130,22 +139,22 @@ test(
     const canvas = await page.locator("#orbit").elementHandle();
     // Reverse the cut part way down the stairs at a fixed moment, however slowly frames arrive.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-    await pane.locator('.floor-landing [data-step="-1"]').evaluate((el) => el.click());
+    await pane.locator('.floor-landing [data-step="-1"]').evaluate((el: HTMLElement) => el.click());
     await page.clock.runFor(200);
     const midway = () =>
       pane.evaluate((el) => ({
         at: Number(el.dataset.floorPosition),
-        weights: [...el.querySelectorAll(".city-wall-contours g")].map((g) => Number(g.style.opacity)),
+        weights: [...el.querySelectorAll<SVGGElement>(".city-wall-contours g")].map((g) => Number(g.style.opacity)),
       }));
     const seen = await midway();
     assert.ok(seen.at > 3 && seen.at < 4 && seen.weights.length === 2, JSON.stringify(seen));
-    await pane.locator('.floor-stepper [data-step="1"]').evaluate((el) => el.click());
+    await pane.locator('.floor-stepper [data-step="1"]').evaluate((el: HTMLElement) => el.click());
     await page.clock.runFor(1000);
     const back = await midway();
     assert.ok(back.at === 4 && back.weights.length === 1, JSON.stringify(back));
     await page.clock.resume();
     assert.ok(
-      seen.weights.every((a) => a > 0 && a < 1) && Math.abs(seen.weights[0] + seen.weights[1] - 1) < 0.001,
+      seen.weights.every((a) => a > 0 && a < 1) && Math.abs((seen.weights[0] ?? 0) + (seen.weights[1] ?? 0) - 1) < 0.001,
     );
     assert.ok(await stairs.isVisible());
     await pane.locator(".orbit-space").focus();
@@ -156,8 +165,9 @@ test(
     await stairs.click();
     assert.equal(await pane.getAttribute("data-floor-position"), "2");
     assert.equal(await pane.locator(".city-wall-contours g").count(), 1);
-    assert.match(await pane.locator(".perimeter").getAttribute("d"), /^M.*Z$/);
-    const room = buildingLayout(s).floors[0][0];
+    assert.match((await pane.locator(".perimeter").getAttribute("d")) ?? "", /^M.*Z$/);
+    const room = buildingLayout(s).floors[0]?.[0];
+    assert.ok(room);
     await page.getByLabel("Find a room").selectOption(room.key);
     assert.equal(await pane.getAttribute("data-floor-position"), "0");
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), room.groupId);
@@ -172,11 +182,11 @@ test(
   "street stairs and the building locator keep the same summit floor on the same canvas",
   { skip: !driver, timeout: 45000 },
   async (t) => {
-    const { chromium } = await import(driver);
-    const browser = await chromium.launch({ headless: true, channel: "chrome" });
+    const browser = await launch();
     t.onTestFinished(() => browser.close());
     const project = registryWorld("society/european-summit-district");
     const team = project.teams.find((g) => g.parentId === "summit-venue");
+    assert.ok(team);
     project.teams.push({
       ...team,
       id: "observers",
@@ -189,6 +199,7 @@ test(
     await page.emulateMedia({ reducedMotion: "reduce" });
     const venue = page.locator('[data-orbit-id="summit-venue"]');
     const roof = await venue.boundingBox();
+    assert.ok(roof);
     await page.mouse.move(roof.x + roof.width / 2, roof.y + roof.height * .82);
     const stairsUp = page.getByRole("button", { name: "Take stairs up" });
     for (let i = 0; i < 47 && !await stairsUp.isVisible(); i++) await page.mouse.wheel(0, -180);
@@ -221,14 +232,13 @@ test(
   "all 200 assembly seats are accessible on the office floors, including offline mobile",
   { skip: !driver, timeout: 60000 },
   async (t) => {
-    const { chromium } = await import(driver),
-      browser = await chromium.launch({ headless: true, channel: "chrome" });
+    const browser = await launch();
     t.onTestFinished(() => browser.close());
     const s = projectFromTemplate(presets.find((p) => p.id === "preset-ward-assembly"));
     const { page, failures } = await openProject(browser, s, { width: 390, software: true }),
       b = buildingLayout(s);
     const chooser = page.getByLabel("Building floor"),
-      all = new Set();
+      all = new Set<string | undefined>();
     assert.equal(await chooser.inputValue(), "4");
     for (const [i, floor] of b.floors.entries()) {
       await chooser.selectOption(String(i));
@@ -239,17 +249,16 @@ test(
       ids.forEach((id) => all.add(id));
     }
     assert.equal(all.size, 200);
-    const room = b.floors[0].at(-1);
+    const room = b.floors[0]?.at(-1), member = room?.people[0];
+    assert.ok(room && member);
     await page.getByLabel("Find a room").selectOption(room.key);
     assert.equal(await page.locator(".building-pane").getAttribute("data-floor"), "1");
-    await page.getByRole("button", { name: "Inspect " + room.people[0].name, exact: true }).click();
-    assert.equal(await page.locator("#inspector").getAttribute("data-entity"), room.people[0].id);
+    await page.getByRole("button", { name: "Inspect " + member.name, exact: true }).click();
+    assert.equal(await page.locator("#inspector").getAttribute("data-entity"), member.id);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     assert.ok(
-      await page.locator("#orbit").evaluate((c) => {
-        const ctx = c.getContext("2d");
-        return ctx.getImageData(c.width / 2, c.height / 2, 1, 1).data[3] > 0;
-      }),
+      await page.locator("#orbit").evaluate((c: HTMLCanvasElement) =>
+        (c.getContext("2d")?.getImageData(c.width / 2, c.height / 2, 1, 1).data[3] ?? 0) > 0),
     );
     assert.deepEqual(failures, []);
   },

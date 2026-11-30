@@ -1,0 +1,83 @@
+// Instanced robot bodies and walkers. Every draw of a body shape in a frame gets its own geometry: the
+// shape's vertices plus a stream of 13 floats per instance (place and size, heading and stride, paint,
+// breathing). Nothing is shared between geometries, so any of them can be disposed alone.
+import { DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute } from "three";
+import { trafficInstanceFloats } from "../../../shared/three/shader-chunks.ts";
+import type { BodyInstance, Vertices } from "./building-frame.ts";
+
+interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; capacity: number }
+const still = [0, 0, 0] as const;
+
+export class BodyDraws {
+  private readonly entries = new Map<Vertices, Entry[]>();
+  private readonly used = new Map<Vertices, number>();
+
+  begin(): void {
+    this.used.clear();
+  }
+
+  // One geometry per shape, in the order shapes first appear, holding that shape's instances.
+  draw(bodies: readonly BodyInstance[]): InstancedBufferGeometry[] {
+    const groups = new Map<Vertices, BodyInstance[]>();
+    for (const body of bodies) {
+      const group = groups.get(body.shape);
+      if (group) group.push(body);
+      else groups.set(body.shape, [body]);
+    }
+    return [...groups].map(([shape, items]) => this.fill(shape, items));
+  }
+
+  // Disposes the geometries no draw used this frame.
+  end(): void {
+    for (const [shape, list] of this.entries) {
+      const keep = this.used.get(shape) ?? 0;
+      for (const entry of list.splice(keep)) entry.geometry.dispose();
+      if (!keep) this.entries.delete(shape);
+    }
+  }
+
+  dispose(): void {
+    for (const list of this.entries.values()) for (const entry of list) entry.geometry.dispose();
+    this.entries.clear();
+  }
+
+  private fill(shape: Vertices, items: readonly BodyInstance[]): InstancedBufferGeometry {
+    const list = this.entries.get(shape) ?? [];
+    this.entries.set(shape, list);
+    const slot = this.used.get(shape) ?? 0;
+    this.used.set(shape, slot + 1);
+    let entry = list[slot];
+    if (!entry || entry.capacity < items.length) {
+      entry?.geometry.dispose();
+      entry = create(shape, 2 ** Math.ceil(Math.log2(Math.max(4, items.length))));
+      list[slot] = entry;
+    }
+    const data = entry.stream.array;
+    let i = 0;
+    for (const item of items) {
+      data.set(item.at, i);
+      data[i + 3] = item.scale;
+      data.set(item.turn, i + 4);
+      data[i + 6] = item.step;
+      data.set(item.ink, i + 7);
+      data.set(item.deformation ?? still, i + 10);
+      i += trafficInstanceFloats;
+    }
+    entry.stream.clearUpdateRanges();
+    entry.stream.addUpdateRange(0, i);
+    entry.stream.needsUpdate = true;
+    entry.geometry.instanceCount = items.length;
+    return entry.geometry;
+  }
+}
+
+function create(shape: Vertices, capacity: number): Entry {
+  const geometry = new InstancedBufferGeometry(), vertices = new InterleavedBuffer(shape, 6);
+  geometry.setAttribute("position", new InterleavedBufferAttribute(vertices, 3, 0));
+  geometry.setAttribute("color", new InterleavedBufferAttribute(vertices, 3, 3));
+  const stream = new InstancedInterleavedBuffer(new Float32Array(capacity * trafficInstanceFloats), trafficInstanceFloats, 1);
+  stream.setUsage(DynamicDrawUsage);
+  for (const [name, size, offset] of [["itemAtScale", 4, 0], ["itemTurnStep", 3, 4], ["itemInk", 3, 7], ["itemDeformation", 3, 10]] as const)
+    geometry.setAttribute(name, new InterleavedBufferAttribute(stream, size, offset));
+  return { geometry, stream, capacity };
+}
