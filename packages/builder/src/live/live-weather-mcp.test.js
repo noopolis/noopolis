@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -14,7 +14,7 @@ import { designFiles } from "../export/index.js";
 const execute = promisify(execFile);
 test("the optional weather MCP reads the exported world's exact observation and the portable test catches a misplaced tool", async t => {
   const root = await mkdtemp(path.join(tmpdir(), "noopolis-forecast-"));
-  t.after(() => rm(root, { force: true, recursive: true }));
+  t.onTestFinished(() => rm(root, { force: true, recursive: true }));
   const project = pressShift();
   project.liveSession.ticks = 11;
   const files = designFiles(project);
@@ -26,7 +26,7 @@ test("the optional weather MCP reads the exported world's exact observation and 
   const client = new Client({ name: "weather-test", version: "1" });
   const wire = JSON.parse(files["preview/weather-mcp.json"]).mcpServers.weather;
   await client.connect(new StdioClientTransport({ command: process.execPath, args: wire.args, cwd: root }));
-  t.after(() => client.close());
+  t.onTestFinished(() => client.close());
   assert.deepEqual((await client.listTools()).tools.map(t => t.name), ["weather_current"]);
   const call = () => client.callTool({ name: "weather_current", arguments: {} });
   assert.equal((await call()).isError, true);

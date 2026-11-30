@@ -2,7 +2,7 @@ import { openPlaceFinder } from "../../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import test from "node:test";
+import { test } from "vitest";
 import { parse, stringify } from "yaml";
 import { canalMetropolis } from "../presets/index.js";
 import { engineModule, sessionInput } from "../live/index.js";
@@ -105,10 +105,10 @@ async function transitBrowser(t) {
   const bundle=await build({stdin:{contents:harness,resolveDir:fileURLToPath(new URL(".",import.meta.url))},bundle:true,
     write:false,outdir:"out",format:"iife",logLevel:"silent",loader:{".webp":"dataurl",".svg":"dataurl",".woff2":"dataurl"}});
   const file=ext=>bundle.outputFiles.find(f=>f.path.endsWith(ext)).text;
-  const browser=await chromium.launch({channel:"chrome",headless:true});t.after(()=>browser.close());
+  const browser=await chromium.launch({channel:"chrome",headless:true});t.onTestFinished(()=>browser.close());
   return async mobile => {
     const page=await browser.newPage({viewport:mobile?{width:390,height:720}:{width:1040,height:720},hasTouch:mobile,reducedMotion:"reduce"});
-    t.after(()=>page.close());page.setDefaultTimeout(3500);await page.context().setOffline(true);
+    t.onTestFinished(()=>page.close());page.setDefaultTimeout(3500);await page.context().setOffline(true);
     await page.setContent('<style>'+file(".css")+'</style><div class="editor-deck" data-view="3d" style="position:fixed;inset:0">'+
       '<section class="map-panel" data-pane="world"></section></div>');
     await page.addScriptTag({content:file(".js")});

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { changeText, kpiTrend, recordKpis, recordTimeline, sparkPath, windowText } from "./world-kpis.js";
 
 const frame = (tick, minute, moving, loop = 0) => ({

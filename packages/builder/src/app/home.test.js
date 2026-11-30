@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -12,7 +12,7 @@ import { societyPreview } from "../ui/index.js";
 test("Home keeps the canvas empty and provides direct creation actions with or without saved projects", (t) => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "location");
   Object.defineProperty(globalThis, "location", { configurable: true, value: new URL("http://localhost/studio/") });
-  t.after(() => (original ? Object.defineProperty(globalThis, "location", original) : delete globalThis.location));
+  t.onTestFinished(() => (original ? Object.defineProperty(globalThis, "location", original) : delete globalThis.location));
   const data = emptyWorkspace(),
     ui = { page: "home", start: "welcome", starterType: "society" };
   const render = () => renderToStaticMarkup(createElement(BrowseWorkspace, { data, ui }));
@@ -50,7 +50,7 @@ const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("welcome links preserve the editor and saved projects are searchable with the same menu on a phone", { skip: !driver }, async (t) => {
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
   context.setDefaultTimeout(6000);
@@ -139,7 +139,7 @@ test("the society picker draws each preset's real groups, agents and connections
 test("visiting a fresh static workspace or empty folder needs no seeded project", (t) => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null } });
-  t.after(() =>
+  t.onTestFinished(() =>
     original ? Object.defineProperty(globalThis, "localStorage", original) : delete globalThis.localStorage,
   );
   assert.deepEqual(readWorkspace(), emptyWorkspace());

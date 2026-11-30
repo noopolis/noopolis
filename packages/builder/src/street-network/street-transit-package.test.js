@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { parse, stringify } from "yaml";
 import { verifyClearance } from "../../scripts/verify-clearance.mjs";
 import { canalMetropolis } from "../presets/index.js";

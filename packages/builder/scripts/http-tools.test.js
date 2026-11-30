@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { fileURLToPath } from "node:url";
@@ -37,7 +37,7 @@ test("a restricted HTTP server can be read and refuses direct calls to its other
       .end(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }));
   });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-  t.after(() => new Promise((ok) => server.close(ok)));
+  t.onTestFinished(() => new Promise((ok) => server.close(ok)));
   const spec = {
     name: "paper",
     transport: "streamable_http",

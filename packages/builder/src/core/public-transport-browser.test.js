@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
@@ -19,7 +19,7 @@ test("a city can install a bus fleet, change rail, download its running day and 
   project.liveSession.ticks = 80;
   const { chromium } = await import(process.env.NOOPOLIS_PLAYWRIGHT);
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true, viewport: { width: 1360, height: 900 }, reducedMotion: "reduce" });
   page.setDefaultTimeout(6500);
   const errors = [];
@@ -90,7 +90,7 @@ test("a city can install a bus fleet, change rail, download its running day and 
     assert.ok(fleet.slice(arrival + dwell).some(body => !body.stop));
   }
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-transit-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   for (const [name, bytes] of Object.entries(zip)) {
     const file = path.join(dir, name);
     await mkdir(path.dirname(file), { recursive: true });

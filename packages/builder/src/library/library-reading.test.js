@@ -1,6 +1,6 @@
 import { choosePlace } from "../../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { emptyWorkspace, STORAGE, skinCatalog } from "../core/index.js";
 import { personalLibrary } from "./library-items.js";
 
@@ -29,7 +29,7 @@ async function measureArt(img) {
 test("each skin card opens its own interactive World renderer offline without a project", { skip: !driver }, async t => {
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1200, height: 850 }, offline: true, reducedMotion: "reduce" });
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
@@ -87,7 +87,7 @@ test("each skin card opens its own interactive World renderer offline without a 
 test("the City preview follows the same Canal Ward resident between home and work", { skip: !driver }, async t => {
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, offline: true, reducedMotion: "reduce" });
   const address = new URL(offline);
   address.searchParams.set("skin", "city");
@@ -124,7 +124,7 @@ test("the City preview follows the same Canal Ward resident between home and wor
 test("Library illustrations fit their cards and entries open independently at large text sizes", { skip: !driver }, async t => {
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true });
   const page = await context.newPage();
   const errors = [];
@@ -163,7 +163,7 @@ test("Library illustrations fit their cards and entries open independently at la
 test("standalone agents accept voice, memory and tool presets and survive editing, export and reload", { skip: !driver }, async t => {
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 420, height: 850 }, offline: true });
   const snapshot = () => page.evaluate(([key, empty]) => JSON.parse(localStorage.getItem(key)) || empty, [STORAGE, emptyWorkspace()]);
   await page.goto(offline);

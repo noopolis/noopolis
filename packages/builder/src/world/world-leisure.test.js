@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { canalMetropolis } from "../presets/index.js";
 import { engineModule, sessionInput } from "../live/index.js";
 import { projectFiles } from "../export/index.js";

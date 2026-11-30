@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,7 +12,7 @@ import { demo } from "./model.js";
 import { filterTar } from "./tool-wiring.js";
 test("the exported local MCP lists and invokes only the tools enabled for the agent", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-access-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   // An isolated two-tool MCP. Its log records every invocation that actually reached it.
   const log = path.join(dir, "calls"),
     upstream = path.join(dir, "fixture.cjs");
@@ -51,7 +51,7 @@ test("the exported local MCP lists and invokes only the tools enabled for the ag
   await client.connect(
     new StdioClientTransport({ command: process.execPath, args: [path.join(dir, "tool-access.cjs"), spec.args[1]] }),
   );
-  t.after(() => client.close());
+  t.onTestFinished(() => client.close());
   assert.deepEqual(
     (await client.listTools()).tools.map((t) => t.name),
     ["read"],

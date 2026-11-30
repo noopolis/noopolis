@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { wheelZoomStep } from "./zoom.js";
 
 const wheel = (scale, deltaY, deltaMode = 0, ctrlKey = false) =>

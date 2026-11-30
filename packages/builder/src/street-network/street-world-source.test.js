@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { shareMirroredWalks } from "./street-world-source.js";
 test("a return walk that mirrors its outbound walk shares one bidirectional route, and rules follow it", () => {
   const walk = via => ({ from: via.from, to: via.to, direction: "one_way", travel_ticks: 2, mode: "walk", walk: { via: via.gates } });

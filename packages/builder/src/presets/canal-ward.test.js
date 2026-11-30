@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { posix } from "node:path";
 import { parse } from "yaml";
@@ -82,7 +82,7 @@ test("a large canvas opens by district, then by household, then by resident", ()
 test("only an empty workplace offers Add a member on its folded card", (t) => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, "location");
   Object.defineProperty(globalThis, "location", { configurable: true, value: new URL("http://localhost/canvas.html") });
-  t.after(() => previous ? Object.defineProperty(globalThis, "location", previous) : delete globalThis.location);
+  t.onTestFinished(() => previous ? Object.defineProperty(globalThis, "location", previous) : delete globalThis.location);
   const s = canalWard();
   s.teams.push(teamFields("empty-desk", "Empty desk", "civic-life"));
   const ui = { page: "map", view: "map", focus: "civic-life", zoom: 1 };

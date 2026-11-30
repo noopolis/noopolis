@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { demo, emptySociety, teamSnapshot, validateSociety, descendants, absolute, buildScene } from "../core/index.js";
 import { presets } from "./presets.js";

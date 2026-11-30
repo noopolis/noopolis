@@ -15,7 +15,7 @@ const ENTRY_POINTS = [
   "^packages/noopolis/bin/",
   "^packages/builder/scripts/[^/]+\\.(mjs|ts)$", // command-line tools and harness files copied into exports
   "^packages/builder/scripts/(build-browser-engines|tool-access)\\.js$",
-  "^scripts/(build-registry|test)\\.js$",
+  "^scripts/build-registry\\.js$",
   "(^|/)[^/]+\\.config\\.(js|mjs|cjs|ts)$",
   "^website/src/content\\.config\\.ts$",
   "^packages/builder/scripts/[^/]+-driver\\.js$", // UI drivers shared by browser tests
@@ -55,7 +55,7 @@ module.exports = {
       name: "no-unresolvable",
       severity: "error",
       from: { pathNot: EXPORTED_RUNTIME },
-      to: { couldNotResolve: true },
+      to: { couldNotResolve: true, pathNot: "^astro:" }, // Astro virtual modules
     },
     {
       name: "not-to-dev-dep",

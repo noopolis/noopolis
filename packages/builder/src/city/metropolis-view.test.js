@@ -1,6 +1,6 @@
 import { choosePlace } from "../../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { canalWard } from "../presets/index.js";
 import { metropolisFloor } from "./metropolis-layout.js";
 import { metropolisScene } from "./street-models.js";
@@ -84,7 +84,7 @@ test("Apartment visits and cross-skin trips keep the real household and person i
     project.teams.find(team => team.id === "switchyard-works").sceneRenderer = "building";
     const { chromium } = await import(driver);
     const browser = await chromium.launch({ headless: true, channel: "chrome" });
-    t.after(() => browser.close());
+    t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));

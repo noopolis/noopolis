@@ -1,6 +1,6 @@
 import { choosePlace, openPlaceFinder } from "../../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { framingPose } from "./camera-flight.js";
 import { canalWard } from "../presets/index.js";
 import { cityCamera, moveCamera } from "../render/index.js";
@@ -39,7 +39,7 @@ test("district and house clicks ease on the same split-view canvas and hand back
   { skip: !driver, timeout: 30000 }, async t => {
     const { chromium } = await import(driver);
     const browser = await chromium.launch({ headless: true, channel: "chrome" });
-    t.after(() => browser.close());
+    t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1500, height: 940 } });
     const s = canalWard(12), errors = [];
     page.on("pageerror", error => errors.push(error.message));

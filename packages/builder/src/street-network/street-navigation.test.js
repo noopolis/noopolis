@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { parse } from "yaml";
 import { canalMetropolis, romanEmpire } from "../presets/index.js";
 import { liveSessionFiles, installStreetClearance } from "../live/index.js";

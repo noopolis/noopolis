@@ -10,14 +10,14 @@
     "start": "node packages/noopolis/bin/start.js",
     "registry": "node scripts/build-registry.js",
     "lint:deps": "depcruise packages scripts website/src website/scripts website/astro.config.mjs",
-    "test": "pnpm lint:deps && node scripts/test.js",
-    "test:browser": "pnpm lint:deps && node scripts/test.js --browser"
+    "test": "pnpm lint:deps && vitest run",
+    "test:browser": "pnpm lint:deps && vitest run --config vitest.browser.config.ts"
   },
   "engines": {
     "node": ">=22"
   },
   "devDependencies": {
-    "dependency-cruiser": "^18.9.0",
+    "@eslint/js": "9.39.5",
     "@noopolis/org-clank-and-slop": "workspace:*",
     "@noopolis/org-local-newsroom": "workspace:*",
     "@noopolis/org-product-studio": "workspace:*",
@@ -47,6 +47,13 @@
     "@noopolis/team-moss-household": "workspace:*",
     "@noopolis/team-news-desk": "workspace:*",
     "@noopolis/team-quill-household": "workspace:*",
-    "@noopolis/team-selene-mind": "workspace:*"
+    "@noopolis/team-selene-mind": "workspace:*",
+    "@types/node": "22.20.7",
+    "dependency-cruiser": "^18.9.0",
+    "eslint": "9.39.5",
+    "globals": "16.5.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.72.2",
+    "vitest": "3.2.4"
   }
 }

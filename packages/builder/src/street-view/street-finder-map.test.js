@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import test from "node:test";
+import { test } from "vitest";
 import { canalMetropolis } from "../presets/index.js";
 import { metropolisScene } from "../city/index.js";
 import { finderGeometry, finderProjection, mapPath } from "./street-finder-geometry.js";
@@ -54,7 +54,7 @@ test("the atlas picks physical areas and terminals, follows a live agent and can
     const host=document.querySelector('main');window.pose=undefined;window.picks=[];window.previews=[];
     const api=createFinderMap(host,city,entries,{onPick:id=>picks.push(id),onPreview:id=>previews.push(id),getAgentPosition:id=>window.pose});
     window.atlas={api,entries,city};`},bundle:true,format:"iife",write:false});
-  const browser=await chromium.launch({headless:true,channel:"chrome"}); t.after(()=>browser.close());
+  const browser=await chromium.launch({headless:true,channel:"chrome"}); t.onTestFinished(()=>browser.close());
   const page=await browser.newPage({viewport:{width:760,height:600},deviceScaleFactor:2});
   await page.context().setOffline(true);
   await page.setContent('<style>body{margin:0}main{position:relative;width:500px;height:340px}</style><main></main>');

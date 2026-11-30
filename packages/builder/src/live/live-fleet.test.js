@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -272,7 +272,7 @@ for (const [name, build, verify] of [
 }, async t => {
   const { chromium } = await import(process.env.NOOPOLIS_PLAYWRIGHT);
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true });
   const files = build(), input = sessionInput(files);
   const rows = await page.evaluate(({ input, source }) => new Promise((resolve, reject) => {
@@ -315,7 +315,7 @@ for (const [name, build, verify] of [
     assert.deepEqual(replay.loop, { ...replay.first, loop: 1 });
   }
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-driving-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   for (const [file, contents] of Object.entries({ ...files, ...liveChecks(files["live-session.json"]) })) {
     const dest = path.join(dir, file);
     await mkdir(path.dirname(dest), { recursive: true });

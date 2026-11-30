@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
@@ -57,7 +57,7 @@ test("the offline city shows a real queue, then ten parked cars at their morning
   const { chromium } = await import(process.env.NOOPOLIS_PLAYWRIGHT);
   const project = canalMetropolis(50);
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1360, height: 820 }, reducedMotion: "reduce" });
   await page.context().setOffline(true);
   const errors = [];

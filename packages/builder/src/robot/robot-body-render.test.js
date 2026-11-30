@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { cityMesh } from "../graphics/index.js";
 import { robotHardware } from "./robot-design.js";
 import { robotBodyFrame, robotDetailBudget } from "./robot-body-render.js";

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
 import { canalMetropolis } from "../presets/index.js";
@@ -20,11 +20,12 @@ const minutes = clock => {
   return hour * 60 + minute;
 };
 const distance = (a, b) => Math.hypot(...a.map((n, i) => n - b[i]));
+let morning;
 
 test("three households follow their exported school, work and park routines in Canal Metropolis", async t => {
   const project = canalMetropolis(3), files = designFiles(project);
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-canal-movement-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const engine = path.join(dir, "engine.mjs");
   await writeFile(engine, files["preview/engine.mjs"]);
   const { createSession, sessionInput } = await import(pathToFileURL(engine));
@@ -186,12 +187,18 @@ test("three households follow their exported school, work and park routines in C
   assert.deepEqual(lunchtime.at, locate(park, parent).at);
   assert.notDeepEqual(lunchtime.at, locate(park, driver).at);
 
-  const playwright = process.env.NOOPOLIS_PLAYWRIGHT;
-  await t.test("the offline browser worker returns every frame of the same morning as the download",
+  morning = { input, ticks };
+});
+
+// Runs after the test above and reuses the morning it recorded.
+const playwright = process.env.NOOPOLIS_PLAYWRIGHT;
+test("the offline browser worker returns every frame of the same morning as the download",
     { skip: !playwright, timeout: 15000 }, async browserTest => {
+      assert.ok(morning, "the Canal Metropolis morning was recorded");
+      const { input, ticks } = morning;
       const { chromium } = await import(playwright);
       const browser = await chromium.launch({ channel: "chrome", headless: true });
-      browserTest.after(() => browser.close());
+      browserTest.onTestFinished(() => browser.close());
       const page = await browser.newPage();
       await page.route("http://127.0.0.1/**", route => route.fulfill({ contentType: "text/html", body: "<title>Canal</title>" }));
       await page.goto("http://127.0.0.1/canal");
@@ -213,4 +220,3 @@ test("three households follow their exported school, work and park routines in C
       }), { script: engineSource(), input, count: ticks.length });
       assert.deepEqual(frames, ticks.map(tick => tick.frame));
     });
-});

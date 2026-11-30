@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { promisify } from "node:util";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { parse, stringify } from "yaml";
@@ -13,7 +13,7 @@ import { designFiles } from "./io.js";
 const execute = promisify(execFile);
 async function extract(t, files) {
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-wiring-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const bytes = zipSync(Object.fromEntries(Object.entries(files).map(([name, body]) =>
     [name, typeof body === "string" ? strToU8(body) : body])));
   for (const [name, body] of Object.entries(unzipSync(bytes))) {

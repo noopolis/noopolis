@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import test from "node:test";
+import { test } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { parse } from "yaml";
 import { STORAGE } from "../core/index.js";
@@ -10,7 +10,7 @@ test("the offline world builder places homes, residents and transit, then reopen
 }, async t => {
   const { chromium } = await import(process.env.NOOPOLIS_PLAYWRIGHT);
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true, viewport: { width: 1250, height: 820 }, reducedMotion: "reduce" });
   page.setDefaultTimeout(8000);
   const errors = [];

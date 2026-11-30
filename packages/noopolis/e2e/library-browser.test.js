@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import http from "node:http";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -36,11 +36,11 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   });
   await new Promise((done) => host.listen(0, "127.0.0.1", done));
   const shared = "http://127.0.0.1:" + host.address().port + "/index";
-  t.after(() => new Promise((done) => host.close(done)));
+  t.onTestFinished(() => new Promise((done) => host.close(done)));
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-library-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const { server, url } = await startNoopolis({ folder: dir });
-  t.after(() => new Promise((done) => server.close(done)));
+  t.onTestFinished(() => new Promise((done) => server.close(done)));
   const official = await fetch(new URL("library.json", url));
   assert.equal(official.headers.get("access-control-allow-origin"), "*");
   const example = (await official.json()).entries[0];
@@ -48,7 +48,7 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   assert.equal((await fetch(new URL("api/workspace", url))).headers.get("access-control-allow-origin"), null);
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1320, height: 820 }, reducedMotion: "reduce" });
   page.setDefaultTimeout(6000);
   const errors = [];

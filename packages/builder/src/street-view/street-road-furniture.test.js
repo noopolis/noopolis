@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { cityMesh } from "../graphics/index.js";
 import { cityCamera } from "../render/index.js";
 import { roadAt, roadFurniture, roadShape, sectionPreview } from "./street-road-furniture.js";

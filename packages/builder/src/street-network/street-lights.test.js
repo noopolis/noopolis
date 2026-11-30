@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { canalMetropolis, romanEmpire } from "../presets/index.js";
 import { romanEmpireScene, metropolisScene, neighborhoodScene } from "../city/index.js";
 import { upperGround } from "./street-light-surfaces.js";

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { blankProject, projectFromTemplate, societyPresets, presets, placeTemplate, pressShift, wardAssembly } from "../presets/index.js";
 import { teamFields, commonArea, tripSites } from "../core/index.js";
 import { applyDailyRoutines, routineCandidates } from "./daily-routines.js";

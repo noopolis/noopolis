@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { cityLayout } from "../city/index.js";
 import { validateSociety, teamFields, sceneKind, isHousehold } from "../core/index.js";
 import { blankProject } from "../presets/index.js";

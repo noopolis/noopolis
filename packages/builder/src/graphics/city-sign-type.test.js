@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 import { cityMesh } from "./city-mesh.js";
 import { placeAt } from "../render/index.js";
@@ -121,7 +121,7 @@ test("a curved dimensional roof sign draws its bright face, shaded returns and a
           painter.dispose(); canvas.replaceWith(copy);return {gold,returns};
         };` }, bundle:true,format:"iife",write:false });
     const browser = await chromium.launch({ channel:"chrome",headless:true });
-    t.after(() => browser.close());
+    t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ offline:true,viewport:{width:720,height:230} });
     await page.addScriptTag({ content:outputFiles[0].text });
     for (const backend of ["webgl","software"]) {

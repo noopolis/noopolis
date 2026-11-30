@@ -1,6 +1,6 @@
 import { mergeWorkspace, demo, validateSociety, attachAsset, effectiveConnections, documentPage, pageUrl, projectForUrl } from "../core/index.js";
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { parse } from "yaml";
 import { memorySettings, readAgentSettings } from "./agent-settings.js";
 import { catalog, assetConnections } from "../library/index.js";

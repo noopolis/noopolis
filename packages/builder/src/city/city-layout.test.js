@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { canalWard, familyPresets, blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../presets/index.js";
 import { cityLayout, floorPlan, hasCity } from "./city-layout.js";
 import { streetMesh } from "./city-blocks.js";

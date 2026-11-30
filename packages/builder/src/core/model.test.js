@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { demo, teamSnapshot, useSnapshot, validateSociety } from "./model.js";
 import { projectFiles } from "../export/index.js";

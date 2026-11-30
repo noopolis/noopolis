@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
@@ -78,11 +78,11 @@ async function open(t, viewport = { width: 1180, height: 780 }, deviceScaleFacto
   });
   const file = (ext) => bundle.outputFiles.find((f) => f.path.endsWith(ext)).text;
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport, deviceScaleFactor, reducedMotion: "reduce" });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  t.after(() => assert.deepEqual(errors, []));
+  t.onTestFinished(() => assert.deepEqual(errors, []));
   await page.context().setOffline(true);
   await page.setContent(
     '<!doctype html><html><head><style>' + file(".css") + '</style></head><body>' +

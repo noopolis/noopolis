@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { buildingLayout } from "../city/index.js";
 import { buildingMesh } from "../interiors/index.js";
 import { buildingLocator } from "../street-places/index.js";

@@ -1,6 +1,6 @@
 import { choosePlace, openPlaceFinder } from "../../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { readFile } from "node:fs/promises";
 import { unzipSync, strFromU8 } from "fflate";
 import { emptySociety, emptyWorkspace, STORAGE, teamFields, sceneBranch, skinCatalog } from "../core/index.js";
@@ -17,7 +17,7 @@ async function signPoint(label) {
 async function open(t, project, width = 1440, hasTouch = false) {
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({
     viewport: { width, height: width < 600 ? 844 : 900 },
     reducedMotion: "reduce", hasTouch,
@@ -29,7 +29,7 @@ async function open(t, project, width = 1440, hasTouch = false) {
   page.on("request", (r) => {
     if (/^https?:/.test(r.url())) requests.push(r.url());
   });
-  t.after(() => {
+  t.onTestFinished(() => {
     assert.deepEqual(errors, []);
     assert.deepEqual(requests, []);
   });

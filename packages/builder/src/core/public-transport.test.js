@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { parse, stringify } from "yaml";
 import { canalMetropolis, europeanDistrict, blankProject } from "../presets/index.js";
 import { emptyWorkspace, validateSociety } from "./model.js";

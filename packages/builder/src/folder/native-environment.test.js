@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { parse, stringify } from "yaml";
 import { canalMetropolis } from "../presets/index.js";

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { vehicleDescription, vehicleDisplay, vehicleNames } from "./vehicle-inspection.js";
 import { streetActorAt, streetVehicleAt } from "../street-network/index.js";
 import { cityCamera, trafficInstances } from "../render/index.js";

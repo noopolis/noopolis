@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { normalizeLiveFrame } from "../core/index.js";
 import { footFlowState, pedestrianFlow } from "./street-foot-flow.js";
 import { trafficInstances } from "../render/index.js";

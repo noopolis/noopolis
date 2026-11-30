@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import test from "node:test";
+import { test } from "vitest";
 import { parse, stringify } from "yaml";
 import { canalMetropolis } from "@noopolis/builder/presets";
 import { liveChecks, projectFiles } from "@noopolis/builder/export";
@@ -18,7 +18,7 @@ const car = "car:spindle-003", home = "home-amber", work = "lockside-works";
 
 async function fixture(t, { visual, includeParking = true, bare = false, foreign = false }) {
   const root = await mkdtemp(path.join(tmpdir(), "noopolis-saved-car-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(root, { recursive: true, force: true }));
   const project = canalMetropolis(2), files = projectFiles(project);
   const session = JSON.parse(files["live-session.json"]);
   const parking = session.parking;

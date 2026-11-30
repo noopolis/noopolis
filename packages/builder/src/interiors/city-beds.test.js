@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { canalMetropolis, canalWard, romanEmpire } from "../presets/index.js";
 import { floorInWorld } from "./city-cutaway.js";
 import { anchorsOnly, materialRgb } from "../graphics/index.js";

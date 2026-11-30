@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync } from "fflate";
 import { canalMetropolis } from "../presets/index.js";
@@ -19,7 +19,7 @@ test("the offline editor keeps an older city's empty bus on the street across du
   for (const person of project.people) person.trips = [{ id: "evening-bus", from: "home-alder", to: "lockside-works",
     departure: "18:50", minutes: 15, mode: "Bus", channels: [] }];
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const context = await browser.newContext({ offline: true, reducedMotion: "reduce", viewport: { width: 1120, height: 740 } });
   const page = await context.newPage(), errors = [];
   page.on("pageerror", e => errors.push(e.message));
@@ -76,7 +76,7 @@ test("the offline editor keeps an older city's empty bus on the street across du
   assert.equal(await sky.textContent(), initial);
   assert.match(await bus.textContent(), /Lap 1/);
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-city-day-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const download = async (button, file) => {
     const pending = page.waitForEvent("download");
     await page.getByRole("button", { name: button, exact: true }).click();

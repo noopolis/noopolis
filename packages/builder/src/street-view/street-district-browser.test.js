@@ -2,7 +2,7 @@ import { openIntervene } from "../../scripts/world-toolbox-driver.js";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import test from "node:test";
+import { beforeAll, describe, test } from "vitest";
 import { canalMetropolis, europeanDistrict } from "../presets/index.js";
 import { cityCamera } from "../render/index.js";
 import { emptyWorkspace, STORAGE, cityHome } from "../core/index.js";
@@ -89,19 +89,21 @@ async function saveEvidence(page, name) {
 }
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-test("city titles highlight their own physical neighborhood and preserve map navigation and street editing", {
-  skip: !driver, timeout: 75000,
-}, async t => {
-  const { chromium } = await import(driver), { createDistrictView } = await import("../city/index.js");
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
-  for (const variant of ["town", "metropolis", "phone"]) await t.test(variant, async t => {
+describe.skipIf(!driver)("city titles highlight their own physical neighborhood and preserve map navigation and street editing", () => {
+  let browser, createDistrictView;
+  beforeAll(async () => {
+    const { chromium } = await import(driver);
+    ({ createDistrictView } = await import("../city/index.js"));
+    browser = await chromium.launch({ headless: true, channel: "chrome" });
+    return () => browser.close();
+  }, 75000);
+  for (const variant of ["town", "metropolis", "phone"]) test(variant, { timeout: 75000 }, async t => {
     const mobile = variant === "phone", project = mobile ? europeanDistrict() : variant === "metropolis" ? canalMetropolis(50) : smallTown();
     if (variant === "metropolis") assert.equal(project.people.length, 200);
     const city = project.sceneRenderer === "city" ? neighborhoodScene(project) : metropolisScene(project);
     const page = await browser.newPage({ viewport: mobile ? { width: 390, height: 760 } : { width: 1380, height: 860 },
       hasTouch: mobile, deviceScaleFactor: 1, offline: true, reducedMotion: "reduce" });
-    t.after(() => page.close());
+    t.onTestFinished(() => page.close());
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
     page.setDefaultTimeout(6500);

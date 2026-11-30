@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { arrangeOverview, buildCanvasScene, bounds } from "../core/index.js";
 import { projectFromTemplate } from "./projects.js";
 import { presets } from "./presets.js";

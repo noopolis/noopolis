@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { canalWard, europeanDistrict } from "../presets/index.js";
 import { sceneBranch } from "../core/index.js";
 import { cityLayout, streetMesh } from "../city/index.js";

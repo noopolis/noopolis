@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { frameTransition } from "./live-motion.js";
 import { cityLighting, cityMesh, streetWeatherSurface, buildingWeatherSurface } from "../graphics/index.js";
 

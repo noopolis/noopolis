@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 import { cityMesh } from "../graphics/index.js";
 import { cityCamera } from "../render/index.js";
@@ -180,7 +180,7 @@ test("WebGL and the software painter draw the same extrusions, footprints and re
     'import {createDistrictView} from "./city-district-view.js"; window.districtPilot=b=>('+
       renderPilot.toString()+')(b,cityMesh,cityCamera,cityPainter,createDistrictView,'+shape.toString()+','+fence.toString()+');'
   },bundle:true,write:false,format:"iife"});
-  const browser=await chromium.launch({headless:true,channel:"chrome"}); t.after(()=>browser.close());
+  const browser=await chromium.launch({headless:true,channel:"chrome"}); t.onTestFinished(()=>browser.close());
   const page=await browser.newPage({offline:true});
   await page.addScriptTag({content:outputFiles[0].text});
   for(const backend of ["webgl","software"]) {

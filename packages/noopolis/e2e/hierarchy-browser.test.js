@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { startNoopolis } from "../server/server.js";
 import { FORMAT } from "@noopolis/builder/core";
 import { projectFromTemplate, presets } from "@noopolis/builder/presets";
@@ -25,14 +25,14 @@ test(
   { skip: !driver, timeout: 60_000 },
   async (t) => {
     const folder = await mkdtemp(path.join(tmpdir(), "noopolis-canvas-"));
-    t.after(() => rm(folder, { recursive: true, force: true }));
+    t.onTestFinished(() => rm(folder, { recursive: true, force: true }));
     const s = projectFromTemplate(presets.find((p) => p.id === "preset-ward-assembly"));
     s.sceneRenderer = "hierarchy";
     await writeFile(path.join(folder, "noopolis.json"), JSON.stringify({ format: FORMAT, society: s }));
     const { server, url } = await startNoopolis({ folder });
     const { chromium } = await import(driver);
     const browser = await chromium.launch({ channel: "chrome", headless: true });
-    t.after(async () => {
+    t.onTestFinished(async () => {
       await browser.close();
       await new Promise((resolve) => server.close(resolve));
     });

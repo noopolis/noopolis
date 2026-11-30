@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 import { trafficInstances } from "./traffic-models.js";
 import { trafficPoint, trafficVisible } from "./traffic-render.js";
@@ -134,7 +134,7 @@ test("moving vehicles share city depth in WebGL, plain WebGL and the software re
     resolveDir: fileURLToPath(new URL(".", import.meta.url)),
   }, bundle: true, write: false, format: "iife", logLevel: "silent" });
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage();
   await page.context().setOffline(true);
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
