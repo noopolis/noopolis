@@ -52,7 +52,7 @@ worlds/
 
 - A registry skin names its engine (`look.engine`); `manifest.test.ts` fails when an engine folder is
   missing from the manifest.
-- An engine mounts with its skin's dressing (vocabulary and transport names) and returns a view with
+- An engine mounts with its skin's dressing (vocabulary, transport names and network dressing) and returns a view with
   `draw`, `resize`, `zoom`, `fit`, `pick(point)`, `setLiveFrame(frame)` and `dispose`. It draws observed
   frames and keeps no clock. `manifest-browser.test.ts` runs the contract kit against every engine.
 - dependency-cruiser keeps `layout/` free of `three/`, `view/`, three.js and DOM modules, `three/` below `view/`

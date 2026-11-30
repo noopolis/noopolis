@@ -14,7 +14,7 @@ A pnpm workspace (Node.js 22.18 or later, pnpm from `packageManager`).
 | `packages/model/` | `@noopolis/model` | The project document: schema and types, validation, skin registry, Simfile packages, Spawnfile export and the Node-only folder reader. DOM-free strict TypeScript. |
 | `packages/builder/` | `@noopolis/builder` | The web app, its build scripts and golden render snapshots. Its guide has the source folder map. |
 | `packages/noopolis/` | `noopolis` | The CLI: folder launcher, `create`, and `exports/` harness files. TypeScript built with tsup. |
-| `packages/registry/` | `@noopolis/registry` | Societies, organizations, teams and skins as hand-edited data, indexed by the generated `registry.json`. |
+| `packages/registry/` | `@noopolis/registry` | Societies, organizations, teams, skins and behavior presets as hand-edited data, indexed by the generated `registry.json`. |
 | `website/` | `@noopolis/website` | The static Astro site: builder at `/`, docs at `/docs`, blog at `/blog`. |
 | `scripts/` | (repo) | Registry index writer and `verify.ts`. |
 

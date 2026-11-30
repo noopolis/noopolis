@@ -33,7 +33,7 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 ## Registry
 
 - `@noopolis/registry` is one data package and the source of truth for the
-  Library: `societies/`, `organizations/`, `teams/` and `skins/`, flat
+  Library: `societies/`, `organizations/`, `teams/`, `skins/` and `behaviors/`, flat
   within a kind, categories as `tags`. Each folder has an `entry.json` checked
   by its kind's zod schema in `@noopolis/model`. `registry.json` is the
   generated index (`pnpm registry`), and a test fails on drift.
@@ -41,11 +41,12 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   organization is one chain of command, with a Spawnfile `source/` or a default
   world and skin it is usually shown in (the single newsrooms Press shift and
   the G7 newsroom replay); a team is one group with no world; a skin is a
-  costume.
+  costume; a behavior is how a world runs.
 - Entries reference each other as `kind/slug` (optionally `@version`). A
   composed world `includes` other entries and `overrides` fields of what it
   included, instead of copying them. Every entry names its skin, and projects
-  created from it carry that skin explicitly.
+  created from it carry that skin explicitly; an entry may name a behavior the
+  same way.
 - Procedural worlds store their generator name and inputs. Expansion needs
   builder code (world routines, street layouts), so the builder expands them at
   load, in the browser and for the CLI; no expanded copy exists, in or out of
@@ -55,22 +56,32 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   identity. Old kind spellings, old package names and former societies still
   resolve.
 
-## Skins and transport
+## Skins and behavior
 
-- A skin is a costume over one shared world model: its look (engine and art
-  set), vocabulary (bus becomes chariot), transport dressings keyed by
-  transport kind, and behavior overrides (transport tuning, place kinds,
-  opening hours). The entries are data; the model keeps only what must be code
-  per skin id (camera, kept root, group match) and joins the two with
-  `createSkinCatalog`.
-- A project chooses its skin explicitly (`sceneRenderer`). The ordered
-  detection that used to pick one survives only for files saved without a
-  skin and for the editor's "Automatic" choice.
-- A transport kind is the network it rides (road, rail, water, air, foot) times
-  how it serves riders (fixed line, on demand, private), tuned by frequency,
-  capacity, speed, acceleration and dwell; prior art is GTFS route types and
-  Cities: Skylines' vehicle AI versus asset. Today's walking, cycling, cars,
-  buses, trains and trams map onto kinds; a skin only dresses a kind.
+- Skin and behavior are separate and combine freely: a modern city can run in
+  the Roman skin, and Roman carts can run fast and many in a modern one.
+- A skin is looks only: engine, art set, vocabulary (bus becomes chariot),
+  vehicle dressing per transport kind and network dressing per network (rail
+  drawn as water is a canal, and its vehicles run where the rails were). The
+  model keeps only what must be code per skin id (camera, kept root, group
+  match) and joins it with the entries in `createSkinCatalog`.
+- A project chooses its skin explicitly (`sceneRenderer`). Another skin on the
+  same engine keeps the world's layout (`worldLayout`, the skin that laid it
+  out), so a skin change never moves anything the simulation reads. Tests
+  compile every registry project in every same-engine skin and require
+  byte-identical output.
+- Behavior is configuration: a transport kind is the network it rides (road,
+  rail, water, air, foot) times how it serves riders (line, on demand,
+  private), tuned per line kind by speed, terminal dwell and fleet; travel
+  modes say which private kinds residents take. Prior art is GTFS route types
+  and Cities: Skylines' vehicle AI versus asset.
+- A behavior preset (`behaviors/<slug>`) bundles those settings. A project
+  references one (`behavior: "behavior/<slug>"`) and its own
+  `behaviorSettings` override it field by field; compile applies the preset,
+  then the project. `modern-city` is today's defaults and changes nothing;
+  `historical-rome` is slow, rare lines and no cars or bicycles.
+- Only settings the compiled Simfile carries are in the schema. Place opening
+  hours, vehicle capacity and acceleration wait for Simfile fields.
 
 ## Builder layers
 
@@ -207,5 +218,8 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 
 - Move `world/` into the model, now that the live session reads street
   layout alone.
-- Feed behavior overrides into the simulation and the rest of the skin
-  vocabulary into labels; today only vehicle and transit names use it.
+- Feed the rest of the skin vocabulary into labels; today only vehicle and
+  transit names use it.
+- Draw art sets apart from layouts: today a skin's distinct look comes with the
+  layout it laid out, so another skin on the same engine changes its words,
+  dressing and camera but keeps that look.
