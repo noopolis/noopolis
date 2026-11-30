@@ -1,10 +1,10 @@
 import { assetConnections, assetKinds, catalog, isProfileAsset, saveAsset } from "./catalog.js";
-import { availableConnections, attachAsset, scopes, entities, entity, uid } from "@noopolis/model";
-import { esc as e } from "../ui/index.ts";
-import { field, modal, select } from "../forms/index.js";
-import { btn, kicker } from "../workbench/shared/index.ts";
+import { attachAsset, entities, entity, uid } from "@noopolis/model";
+import { createElement } from "react";
+import { SelectField } from "../ui/components.ts";
+import { modal } from "../workbench/shared/index.ts";
+import { AssetFields } from "./AssetFields.tsx";
 
-const checked = (value) => (value ? " checked" : "");
 const rows = (text) =>
   String(text || "")
     .split(/\r?\n/)
@@ -13,54 +13,12 @@ const rows = (text) =>
 const choices = (items) => items.map((n) => [n.id, n.name]);
 export function editAsset(data, entry, kind, done) {
   const title = assetKinds[kind];
-  const basics =
-    field("Name", "name", entry?.name, { required: true }) + field("Description", "description", entry?.description);
   const server = entry?.server || (entry?.kind === "server" ? entry.connections?.[0] : undefined);
   const candidates = catalog(data).filter((a) => a.kind === (kind === "toolset" ? "server" : "toolset"));
-  let body;
-  if (kind === "server")
-    body =
-      field("Connection name", "server", server?.name, { required: true }) +
-      select(
-        "Transport",
-        "transport",
-        [
-          ["streamable_http", "HTTP"],
-          ["sse", "Server-sent events"],
-          ["stdio", "Standard input and output"],
-        ],
-        server?.transport || "streamable_http",
-      ) +
-      "<div data-endpoint>" +
-      field("Endpoint URL", "url", server?.url) +
-      "</div><div data-command>" +
-      field("Command", "command", server?.command) +
-      field("Arguments, one per line", "args", server?.args?.join("\n"), { area: true }) +
-      "</div>" +
-      field("Available tools, one per line", "tools", server?.tools?.join("\n"), { area: true, rows: 4 });
-  else if (isProfileAsset({ kind }))
-    body = field(kind === "personality" ? "Voice instructions" : "Memory document", "text", entry?.text, {
-      area: true,
-      rows: 8,
-    });
-  else
-    body =
-      "<fieldset><legend>" +
-      (kind === "bundle" ? "Included toolsets" : "Included servers and tools") +
-      "</legend>" +
-      candidates
-        .map((a) => {
-          const m = entry?.members?.find((m) => m.id === a.id);
-          return `<div class="component-choice"><label class="choice"><input name="member" type="checkbox" value="${e(a.id)}"${checked(m)}>${e(a.name)}</label>${kind === "toolset" ? (a.server.tools || []).map((t) => `<label class="choice subchoice"><input type="checkbox" name="tools-${e(a.id)}" value="${e(t)}"${checked(!m?.tools || m.tools.includes(t))}>${e(t)}</label>`).join("") : ""}</div>`;
-        })
-        .join("") +
-      "</fieldset>";
   const legacy = kind !== "server" && entry?.connections;
   modal(
     (entry ? "Edit " : "New ") + title.toLowerCase(),
-    basics +
-      (!isProfileAsset({ kind }) ? field("Usage notes (Markdown)", "notes", entry?.notes, { area: true }) : "") +
-      (legacy ? "<p>This saved bundle keeps its original server list.</p>" : body),
+    createElement(AssetFields, { kind, entry, server, candidates, profile: isProfileAsset({ kind }), legacy: !!legacy }),
     "Save to my library",
     (f) => {
       const a = {
@@ -103,48 +61,6 @@ export function editAsset(data, entry, kind, done) {
       done();
     },
   );
-  if (kind === "server") {
-    const form = document.querySelector("#dialog form");
-    const sync = () => {
-      form.querySelector("[data-endpoint]").hidden = form.elements.transport.value === "stdio";
-      form.querySelector("[data-command]").hidden = !form.querySelector("[data-endpoint]").hidden;
-    };
-    form.elements.transport.onchange = sync;
-    sync();
-  }
-}
-export function toolsPanel(s, n) {
-  const own = n.toolsets || [],
-    inherited = scopes(s, n).filter((t) => t !== n && t.toolsets?.length);
-  const available = availableConnections(s, n);
-  const enabled = (server, key) => {
-    const off = Object.hasOwn(n.disabledTools || {}, server) ? n.disabledTools[server] : [];
-    return !off.includes("*") && !off.includes(key);
-  };
-  const row = (a, scope) =>
-    `<div class="access-row"><span>${e(a.name)}<small>${scope === n ? "Installed here" : "Inherited from " + e(scope.name)}</small></span>${scope === n ? btn("detach-asset", "Remove " + a.name, "x", "", a.id, true) : ""}</div>`;
-  const context = n.teamIds?.length ? select("Group tools for export", "toolContext", [
-    ["", "All memberships"], ["@none", "No group tools"], ...n.teamIds.map((id) => [id, entity(s, id).name]),
-  ], n.toolContext || "") : "";
-  const hint = n === s ? "Every agent in this project inherits tools installed here."
-    : n.teamIds ? "Personal and society tools apply across memberships." : "Members of this group and its subgroups inherit these tools.";
-  return `<section>${kicker("Tool access")}<p>${hint}</p>${context}
-    ${own.map((a) => row(a, n)).join("")}${inherited.map((g) => g.toolsets.map((a) => row(a, g)).join("")).join("")}
-    ${!own.length && !inherited.length && !available.length ? "<p>No tools connected yet.</p>" : ""}${btn("choose-asset", "Connect from Library", "plus", "button outline", n.id)}</section>
-    ${n.teamIds ? available.map((c) => `<fieldset class="tool-list"><legend>${e(c.name)}</legend>${(c.tools || ["*"]).map((t) => `<label class="choice"><input type="checkbox" data-access="${e(c.name)}" value="${e(t)}" ${checked(enabled(c.name, t))}>${e(t === "*" ? "All server tools" : t)}</label>`).join("")}</fieldset>`).join("") : ""}`;
-}
-export function changeAccess(s, n, server, key, enabled) {
-  const map = { ...n.disabledTools },
-    off = new Set(Object.hasOwn(map, server) ? map[server] : []);
-  if (enabled && key !== "*" && off.delete("*")) {
-    const available = availableConnections(s, n).find((c) => c.name === server);
-    for (const name of available?.tools || []) off.add(name);
-  }
-  if (enabled) off.delete(key);
-  else off.add(key);
-  if (off.size) map[server] = [...off];
-  else delete map[server];
-  n.disabledTools = map;
 }
 export function catalogAction(name, id, { data, s, ui, persist, render, toast }, targetId, suppliedAsset) {
   const all = catalog(data);
@@ -177,7 +93,7 @@ export function catalogAction(name, id, { data, s, ui, persist, render, toast },
     const assets = all.filter((a) => !isProfileAsset(a));
     return modal(
       "Connect to " + entity(s, id).name,
-      select("Library item", "item", choices(assets), ""),
+      createElement(SelectField, { title: "Library item", name: "item", choices: choices(assets), value: "" }),
       "Connect",
       (f) =>
         apply(
@@ -191,7 +107,7 @@ export function catalogAction(name, id, { data, s, ui, persist, render, toast },
   if (!targets.length) throw Error("Create an agent first.");
   return modal(
     "Add " + a.name,
-    select("Destination", "target", choices(targets), ui.selected),
+    createElement(SelectField, { title: "Destination", name: "target", choices: choices(targets), value: ui.selected }),
     "Add to destination",
     (f) => apply(a, entity(s, f.get("target"))),
   );

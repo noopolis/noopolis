@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Icon } from "./Icon.tsx";
+import { CanvasIcon, Icon } from "./Icon.tsx";
 import type { IconName } from "./icons.ts";
 
 export interface ActionProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "id"> {
@@ -10,10 +10,12 @@ export interface ActionProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonE
   label: string;
   // Show the icon only and name the button with its label.
   only?: boolean;
+  // Paint the icon on a canvas, as panes ported from string markup did.
+  canvas?: boolean;
 }
 
 // A button that sends one workspace action.
-export function Action({ action, id = "", icon, label, only, className = "", ...props }: ActionProps): React.JSX.Element {
+export function Action({ action, id = "", icon, label, only, canvas, className = "", ...props }: ActionProps): React.JSX.Element {
   return (
     <button
       type="button"
@@ -24,7 +26,7 @@ export function Action({ action, id = "", icon, label, only, className = "", ...
       title={only ? label : undefined}
       {...props}
     >
-      {icon && <Icon name={icon} />}
+      {icon && (canvas ? <CanvasIcon name={icon} /> : <Icon name={icon} />)}
       {!only && label}
     </button>
   );

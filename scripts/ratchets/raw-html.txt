@@ -5,12 +5,10 @@ packages/builder/src/worlds/engines/building/canvas2d/building-view.js
 packages/builder/src/editor/canvas.js
 packages/builder/src/editor/editor-host.js
 packages/builder/src/editor/replay-panel.js
-packages/builder/src/forms/forms.js
 packages/builder/src/worlds/shared/canvas2d/city-labels.js
 packages/builder/src/library/library-agent-form.js
 packages/builder/src/worlds/shared/canvas2d/world-kpis.js
 packages/builder/src/worlds/engines/hierarchy/canvas2d/orbit.js
-packages/builder/src/forms/skin-preview.js
 packages/builder/src/worlds/shared/canvas2d/street-rooms.js
 packages/builder/src/worlds/shared/canvas2d/street-world-navigation.js
 packages/builder/src/worlds/engines/street/canvas2d/street-follow.js

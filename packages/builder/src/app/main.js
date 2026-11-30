@@ -3,8 +3,9 @@ import { openWorkspaceData, workspaceStorage } from "./workspace-storage.ts";
 import { withoutProject } from "@noopolis/model";
 import { pageUrl, projectForUrl, syncPlace, visitScene } from "../workbench/shared/index.ts";
 import { canvasViews, newState, saveView, memoryPackets, forgetProjectView, bindWorkspaceSession } from "./page-state.js";
-import { createLibraryStore, portableItems, saveAgent, useLibraryItem, catalogAction, changeAccess, presetAction } from "../library/index.js";
-import { togglePalette, bindNavigation, openUrl, editSimulation, createEditing, openReplay } from "../editor/index.js";
+import { createLibraryStore, portableItems, saveAgent, useLibraryItem, catalogAction, presetAction } from "../library/index.js";
+import { togglePalette, bindNavigation, openUrl, openReplay } from "../editor/index.js";
+import { changeAccess, createEditing, editSimulation } from "../workbench/inspector/index.ts";
 import { installWorldPackage, removeTransportPackage } from "../simulation/world/index.ts";
 import { bindWorkspace } from "./workspace-events.js";
 import { mountBuilder } from "./index.jsx";
@@ -160,7 +161,7 @@ function openNew(project) {
   openProject(project, fillFolder, chosenSkin(project) ? sceneHash(project) : "");
 }
 const createBlank = (name, type, skin, kit) => openNew(blankProject(name, type, skin, kit));
-const edit = createEditing({ society, ui, persist, toast });
+const edit = createEditing({ society, ui, persist, toast, open: (href) => openUrl(href) });
 async function action(name, id, options = {}) {
   const s = society(),
     n = s && entity(s, id);
