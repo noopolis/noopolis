@@ -170,13 +170,15 @@ summary {
   transform: translate(-50%, 9px);
   opacity: 0;
   pointer-events: none;
-  background: #383c33;
-  color: #f1f5e8;
-  border: 1px solid #5a6251;
-  border-radius: 7px;
-  box-shadow: 0 5px 28px #0005;
-  padding: 8px 13px;
-  font-size: var(--text-label);
+  background: var(--glass-strong);
+  color: var(--ink-strong);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(14px);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
   max-width: min(520px, 92vw);
   transition:
     opacity 0.12s,
@@ -187,3 +189,5 @@ summary {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+/* Over a world, the camera, view and playback docks hold the bottom edge; a message rises above them. */
+body:has(.orbit-pane) #toast { bottom: 96px; }
