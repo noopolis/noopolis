@@ -1,5 +1,14 @@
 name: Verify
-on: [pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      update_snapshots:
+        description: Render fresh Linux baselines and upload them as an artifact
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -16,3 +25,30 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # The runner image ships Google Chrome, which the browser tests launch headless.
+      - run: pnpm test:browser
+        env:
+          NOOPOLIS_UPDATE_SNAPSHOTS: ${{ inputs.update_snapshots && '1' || '' }}
+      - if: ${{ inputs.update_snapshots }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: linux-snapshots
+          path: packages/builder/scripts/__snapshots__/*-linux.png
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: snapshot-failures
+          path: packages/builder/scripts/__snapshots__/failures/
+          if-no-files-found: ignore
