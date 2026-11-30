@@ -9,10 +9,12 @@ are the source of truth. The zod schemas that check them live in
 | `societies/<slug>/` | society | A world with several organizations living in it. |
 | `organizations/<slug>/` | organization | One chain of command: a Spawnfile `source/` folder (an exported `noopolis.json` or a team Spawnfile), or a default world it is usually shown in. |
 | `teams/<slug>/` | team | One group with no world: a `project.json`, or a subteam of an organization entry. |
-| `skins/<slug>/` | skin | A costume over the shared world model: engine and art set, vocabulary, transport dressings and behavior overrides. |
+| `skins/<slug>/` | skin | Looks only: engine and art set, vocabulary, vehicle dressing per transport kind (`transport`) and network dressing per network (`networks`, e.g. `{ "rail": { "drawAs": "water" } }`). Never behavior. |
+| `behaviors/<slug>/` | behavior | How a world runs: `settings` with `travelModes` and line tuning per kind (`speed`, `dwell`, `fleet`). `modern-city` is today's defaults. |
 
 Each entry folder holds `entry.json` (kind, slug, name, description, version,
-Library `order`, `tags`, the `skin` it is drawn in, and how its world is made)
+Library `order`, `tags`, the `skin` it is drawn in, optionally the `behavior` it
+runs by, and how its world is made)
 and, for an authored world, `project.json` (a `noopolis.design.v1` document).
 Folders inside a kind are flat; categories are `tags`.
 
