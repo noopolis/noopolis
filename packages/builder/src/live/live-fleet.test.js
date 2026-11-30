@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { parse, stringify } from "yaml";
-import { pressShift } from "../presets/index.js";
+import { registryWorld } from "../presets/index.js";
 import { projectFiles, liveChecks } from "../export/index.js";
 import { sessionInput } from "./live-input.js";
 import { frameTransition } from "./live-motion.js";
@@ -17,7 +17,7 @@ const compiled = "data:text/javascript;base64," + Buffer.from(engineModule()).to
 const { createSession, recordedTick } = await import(compiled);
 
 function privateCarDay(missed = false) {
-  const project = pressShift();
+  const project = registryWorld("organization/press-shift");
   const route = (from, to, mode, travel_ticks) => ({ from, to, mode, travel_ticks, direction: "one_way" });
   const depart = (tick, agent, to, route, withRiders) => ({
     fire: "once", when: { variable: "minute", above: tick + 0.5 },
@@ -122,7 +122,7 @@ test("a queued vehicle and its occupants wait for the same native substep and fi
 });
 
 function crossingFiles(blocked = false) {
-  const project = pressShift();
+  const project = registryWorld("organization/press-shift");
   const trip = (id, origin, target, driver, start, finish) => ({
     from: origin, to: target, mode: "car", direction: "one_way", travel_ticks: 2,
     clearance: { [driver]: blocked && driver === "mara" ? { blocked: true } : {
@@ -197,7 +197,7 @@ test("an unavailable private route does not create even a parked car for its blo
 });
 
 function serviceFiles() {
-  const project = pressShift();
+  const project = registryWorld("organization/press-shift");
   const stops = ["north", "east", "south", "west"].map((id, index) => ({
     id, dwell_ticks: 1, travel_ticks: 2,
     path: [0, .5, 1].map(p => {

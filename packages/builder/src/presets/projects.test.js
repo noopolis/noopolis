@@ -7,14 +7,12 @@ import {
   projectFromTemplate,
   projectRoot,
   projectTemplates,
-  societyPresets,
 } from "./projects.js";
 import { captureTemplate, placeTemplate } from "./templates.js";
 import { projectFiles } from "../export/index.js";
 import { demo, validateSociety } from "@noopolis/model";
 import { buildScene } from "../core/index.js";
-import { presets } from "./presets.js";
-import { bulletinDesign } from "./bulletin-example.js";
+import { presets, registryWorld, societyPresets } from "./presets.js";
 
 const newsroom = presets.find((p) => p.id === "preset-local-newsroom");
 
@@ -148,7 +146,7 @@ test("society starts keep world and media settings while group placement remaps 
   assert.equal(parse(projectFiles(first).Simfile).name, first.id);
   first.people[0].instructions = "Edited";
   assert.notEqual(first.people[0].instructions, second.people[0].instructions);
-  const original = bulletinDesign();
+  const original = registryWorld("society/evening-edition");
   const group = captureTemplate(
     original,
     original.teams.find((t) => t.id === "local-newsroom"),

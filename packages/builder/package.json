@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@noopolis/model": "workspace:*",
+    "@noopolis/registry": "workspace:*",
     "fflate": "0.8.3",
     "react": "18.3.1",
     "react-dom": "18.3.1",
@@ -122,7 +123,7 @@
     "./drivers/*": "./scripts/*-driver.ts"
   },
   "imports": {
-    "#marketplace-organizations": "./scripts/marketplace.js"
+    "#registry": "./scripts/marketplace.js"
   },
   "files": [
     "dist/",

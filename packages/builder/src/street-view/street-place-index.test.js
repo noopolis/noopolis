@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis, europeanDistrict, romanEmpire } from "../presets/index.js";
+import { canalMetropolis, registryWorld } from "../presets/index.js";
 import { romanEmpireScene, metropolisScene, neighborhoodScene } from "../city/index.js";
 import { skinExample } from "../scene/index.js";
 import { createPlaceIndex, searchPlaces } from "./street-place-index.js";
@@ -50,7 +50,7 @@ test("the finder lists the terminal and each actual stop or platform of installe
 });
 
 test("households, mapped workplaces, unplaced agents and park names survive in a small neighborhood", () => {
-  const project = europeanDistrict();
+  const project = registryWorld("society/european-summit-district");
   const civic = project.people.find(p => p.role);
   const city = neighborhoodScene(project);
   const unplaced = { id: "yet-to-place", name: "Unplaced agent", role: "Editor", teamIds: [] };
@@ -68,7 +68,7 @@ test("households, mapped workplaces, unplaced agents and park names survive in a
 });
 
 test("a composed regional scene uses placed settlement coordinates and includes every member once", () => {
-  const project = romanEmpire(), city = romanEmpireScene(project);
+  const project = registryWorld("society/roman-empire"), city = romanEmpireScene(project);
   const { entries, byId } = createPlaceIndex(city, project);
   assert.equal(entries.filter(e => e.type === "agent").length, project.people.length);
   for (const region of city.regions.values()) {

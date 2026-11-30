@@ -1,8 +1,9 @@
-import { organizationExamples } from "#marketplace-organizations";
+import { skins } from "../core/index.js";
+import { organizationExamples } from "#registry";
 import { catalog, assetConnections, assetKinds, isProfileAsset } from "./catalog.js";
-import { presets, projectFromTemplate, societyPresets, templateType } from "../presets/index.js";
+import { presets, projectFromTemplate, societyPresets, libraryKind } from "../presets/index.js";
 import { worldPackages } from "../world/index.js";
-import { skinCatalog, FORMAT } from "@noopolis/model";
+import { FORMAT } from "@noopolis/model";
 import { AGENT_FORMAT, ASSET_FORMAT, LIBRARY_FORMAT, agentDefinition, kindCategory, readLibrary } from "./library-format.js";
 import { entryRef } from "./library-store.js";
 
@@ -34,7 +35,7 @@ function personalAgents(data) {
 export function portableItems(data) {
   return [...officialAgents, ...personalAgents(data), ...(data.libraries || []).flatMap(sharedItems)];
 }
-const templateKind = (item) => item.teams.find((t) => t.id === item.root)?.groupType === "Household" ? "family" : templateType(item);
+const templateKind = (item) => item.teams.find((t) => t.id === item.root)?.groupType === "Household" ? "family" : libraryKind(item);
 
 export function libraryGroups(data, source) {
   const groups = Object.fromEntries(categories.map(([key]) => [key, []]));
@@ -43,7 +44,7 @@ export function libraryGroups(data, source) {
     for (const template of [...societyPresets, ...presets]) put(templateKind(template), template);
     for (const agent of officialAgents) put("agent", agent);
     for (const asset of catalog({})) put(asset.kind, asset);
-    groups.skins = skinCatalog;
+    groups.skins = skins.all;
     groups.simulation = worldPackages;
   } else if (source === "personal") {
     for (const template of data.favourites) put(templateKind(template), template);

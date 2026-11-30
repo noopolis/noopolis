@@ -2,12 +2,12 @@ import { choosePlace } from "../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
-import { romanEmpire } from "../presets/index.js";
+import { registryWorld } from "../presets/index.js";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("the same Roman canvas takes the camera through two cities, a household's stairs and a resident's workplace",
   { skip: !driver, timeout: 30000 }, async (t) => {
-    const project = romanEmpire();
+    const project = registryWorld("society/roman-empire");
     const { chromium } = await import(driver);
     const browser = await chromium.launch({ headless: true, channel: "chrome" });
     t.onTestFinished(() => browser.close());

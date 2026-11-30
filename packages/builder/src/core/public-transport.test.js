@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";
-import { canalMetropolis, europeanDistrict, blankProject } from "../presets/index.js";
+import { canalMetropolis, registryWorld, blankProject } from "../presets/index.js";
 import { emptyWorkspace, validateSociety } from "@noopolis/model";
 import { paletteSections } from "../editor/index.js";
 import { authoredPublicServices, authoredStreetTraffic, configurePublicTransport, effectivePublicTransport, readPublicTransport } from "@noopolis/model";
@@ -11,7 +11,7 @@ import { projectFiles } from "../export/index.js";
 test("new cities pick their own public transport and old designs keep their implicit services", () => {
   assert.deepEqual(readPublicTransport(blankProject("New city")), {});
   assert.equal(readPublicTransport(blankProject("Workshop", "organization")), undefined);
-  assert.deepEqual(readPublicTransport(europeanDistrict()), { buses: {}, rail: { mode: "tram" } });
+  assert.deepEqual(readPublicTransport(registryWorld("society/european-summit-district")), { buses: {}, rail: { mode: "tram" } });
   const city = canalMetropolis(1);
   assert.deepEqual(readPublicTransport(city), { buses: {}, rail: { mode: "train" } });
   delete city.liveSession.publicTransport;

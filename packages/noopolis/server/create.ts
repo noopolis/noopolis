@@ -2,45 +2,38 @@
 import { createRequire } from "node:module";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { FORMAT, compileProject, uid, validateSociety, reidProject, type ProjectFiles, type Society } from "@noopolis/model";
+import {
+  FORMAT, compileProject, entryRef, kindAliases, parseRegistryIndex, registryKinds, uid, validateSociety, reidProject,
+  type ProjectFiles, type RegistryEntry, type RegistryIndex, type Society,
+} from "@noopolis/model";
 import { BoundaryError, cleanRelative } from "@noopolis/model/folder";
 import { liveSessionFiles } from "@noopolis/builder/live";
 
-export const projectKinds = ["society", "organization", "team", "skin"];
-
-export interface RegistryEntry { kind: string; slug: string; package: string; name: string; description: string; version: string }
-export interface RegistryIndex { format: string; entries: RegistryEntry[] }
+export const projectKinds: readonly string[] = registryKinds;
+// Package names from when every preset was its own npm package.
+const oldPrefixes: Record<string, string> = { society: "society", organization: "org", team: "team", skin: "skin" };
 
 export async function registryIndex(): Promise<RegistryIndex> {
   const file = createRequire(import.meta.url).resolve("@noopolis/registry/registry.json");
-  return JSON.parse(await fs.readFile(file, "utf8")) as RegistryIndex;
+  return parseRegistryIndex(JSON.parse(await fs.readFile(file, "utf8")) as unknown);
 }
 
-export function findEntry(index: RegistryIndex, kind: string, name: string): RegistryEntry {
+export function findEntry(index: RegistryIndex, kindName: string, name: string): RegistryEntry {
+  const kind = kindAliases[kindName] ?? kindName;
   if (!projectKinds.includes(kind)) throw new BoundaryError(`Choose a kind: ${projectKinds.join(", ")}.`);
-  const entry = index.entries.find((e) => e.kind === kind && (e.slug === name || e.package === name));
+  const named = (e: RegistryEntry, as: string) => e.slug === name || name === "@noopolis/" + oldPrefixes[as] + "-" + e.slug;
+  const entry = index.entries.find((e) => e.kind === kind && named(e, kind))
+    // Newsrooms that used to be listed as societies are organizations carrying their default world.
+    ?? index.entries.find((e) => kind === "society" && e.kind === "organization" && !!e.world && named(e, "society"));
   if (entry) return entry;
   const known = index.entries.filter((e) => e.kind === kind).map((e) => e.slug);
   throw new BoundaryError(`No ${kind} named ${name}. Available: ${known.join(", ")}.`);
 }
 
-// Look beside the CLI first, then in the current project.
-function resolvePackageFile(entry: RegistryEntry, cwd: string): string {
-  for (const from of [import.meta.url, path.join(cwd, "package.json")]) {
-    try {
-      return createRequire(from).resolve(entry.package + "/noopolis.json");
-    } catch {
-      // Not installed there: try the next location.
-    }
-  }
-  throw new BoundaryError(`Install ${entry.package} first: npm install ${entry.package}`);
-}
-
-export async function registryProject(entry: RegistryEntry, cwd = process.cwd()): Promise<Society> {
-  const data = JSON.parse(await fs.readFile(resolvePackageFile(entry, cwd), "utf8")) as { format?: unknown; society?: unknown } | null;
-  if (data?.format !== FORMAT) throw new BoundaryError(`${entry.package} is not a ${FORMAT} design.`);
-  const society = validateSociety(data.society);
-  // The Library gives every created project a fresh identity.
+/** The project an entry creates, with a fresh identity. A skin creates its preview project in that skin. */
+export async function registryProject(entry: RegistryEntry): Promise<Society> {
+  const { registryDocument } = await import("@noopolis/builder/presets");
+  const society = validateSociety(registryDocument(entryRef(entry)));
   return reidProject(society, uid(society.name));
 }
 
@@ -58,7 +51,7 @@ export interface CreateOptions { kind: string; name: string; dir?: string | unde
 
 export async function createProject({ kind, name, dir, cwd = process.cwd() }: CreateOptions): Promise<{ dir: string; entry: RegistryEntry; files: string[] }> {
   const entry = findEntry(await registryIndex(), kind, name);
-  const society = await registryProject(entry, cwd);
+  const society = await registryProject(entry);
   const target = path.resolve(cwd, dir ?? entry.slug);
   const files: ProjectFiles = {
     ...compileProject(society, liveSessionFiles),

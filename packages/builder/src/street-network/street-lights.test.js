@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis, romanEmpire } from "../presets/index.js";
+import { canalMetropolis, registryWorld } from "../presets/index.js";
 import { romanEmpireScene, metropolisScene, neighborhoodScene } from "../city/index.js";
 import { upperGround } from "./street-light-surfaces.js";
 import { streetLampPools } from "./street-lights.js";
@@ -94,6 +94,6 @@ test("nested cities transform every pool, emission height and radius into the sa
   assert.equal(a.count, b.count);
   for (let i = 0; i < a.data.length; i += 7)
     assert.ok(distance(offset(place([...a.data.slice(i, i + 3)])), [...b.data.slice(i, i + 3)]) < .0001);
-  const empire = romanEmpireScene(romanEmpire());
+  const empire = romanEmpireScene(registryWorld("society/roman-empire"));
   assert.ok(empire.streetPaths.lamps.length > 2 && empire.streetPaths.lamps.every(l => l.era === "roman"));
 });

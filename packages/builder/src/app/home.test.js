@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { tsImport } from "tsx/esm/api";
 const { BrowseWorkspace } = await tsImport("./BrowseWorkspace.jsx", import.meta.url);
-import { bulletinDesign, societyPresets } from "../presets/index.js";
+import { registryWorld, societyPresets } from "../presets/index.js";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { readWorkspace } from "../core/index.js";
 import { restoreFolder } from "../export/index.js";
@@ -23,7 +23,7 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   assert.doesNotMatch(fresh, /aria-label="Agents"/);
   assert.doesNotMatch(fresh, /Evening edition|data-frame=|data-node=|data-action="export"/i);
   assert.match(fresh, /No saved projects yet/);
-  const saved = { ...bulletinDesign(), name: "Evening edition 2" };
+  const saved = { ...registryWorld("society/evening-edition"), name: "Evening edition 2" };
   data.societies.push(saved);
   data.active = saved.id;
   const home = render();
@@ -78,7 +78,7 @@ test("welcome links preserve the editor and saved projects are searchable with t
   assert.equal(await page.getByRole("link", { name: "About", exact: true }).getAttribute("aria-current"), "page");
   await page.getByRole("link", { name: "Projects", exact: true }).click();
   await page.waitForURL(home);
-  const saved = bulletinDesign(), other = { ...structuredClone(saved), id: "second-edition", name: "Second edition" };
+  const saved = registryWorld("society/evening-edition"), other = { ...structuredClone(saved), id: "second-edition", name: "Second edition" };
   const data = { ...emptyWorkspace(), societies: [saved, other], active: saved.id };
   await page.evaluate(([key, data]) => localStorage.setItem(key, JSON.stringify(data)), [STORAGE, data]);
   await page.reload();

@@ -7,7 +7,7 @@ import { test } from "vitest";
 import { promisify } from "node:util";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { parse, stringify } from "yaml";
-import { bulletinDesign, bulletinFiles, canalMetropolis, wardAssembly } from "../presets/index.js";
+import { registryWorld, bulletinFiles, canalMetropolis, wardAssembly } from "../presets/index.js";
 import { designFiles } from "./io.js";
 
 const execute = promisify(execFile);
@@ -37,7 +37,7 @@ function failsAt(label) {
 }
 
 test("An extracted project enforces the designed MCP permissions against a local tool server", async (t) => {
-  const project = bulletinDesign();
+  const project = registryWorld("society/evening-edition");
   const desk = project.teams.find((g) => g.id === "news-desk");
   desk.toolsets = [{ id: "press", name: "Press", connections: [{
     name: "press", url: "https://unused.invalid", tools: ["read", "print"],

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis, canalWard, romanEmpire } from "../presets/index.js";
+import { canalMetropolis, canalWard, registryWorld } from "../presets/index.js";
 import { floorInWorld } from "./city-cutaway.js";
 import { anchorsOnly, materialRgb } from "../graphics/index.js";
 import { detailedRobotParts, robotPillowHeight, robotPillowOffset, simpleSleepingRobot, robotHardware } from "../robot/index.js";
@@ -76,7 +76,7 @@ test("adult, shared and child berths match actual pillows, including in stacked 
 
 test("Ostia keeps its workers downstairs by day and its own beds upstairs, including a shared Roman bed", () => {
   for (const couple of [false, true]) {
-    const project = sceneBranch(romanEmpire(), "ostia");
+    const project = sceneBranch(registryWorld("society/roman-empire"), "ostia");
     const owners = project.people.filter(p => p.teamIds.includes("ostia-household"));
     if (couple) {
       project.relations.push({ from: owners[0].id, to: owners[1].id, type: "Is partnered with" });

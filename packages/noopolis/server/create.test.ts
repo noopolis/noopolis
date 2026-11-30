@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { createProject, registryIndex, registryProject } from "./create.ts";
+import { createProject, findEntry, registryIndex, registryProject } from "./create.ts";
 import { loadWorkspace } from "./workspace.ts";
 import type { Society } from "@noopolis/model";
 
@@ -22,7 +22,7 @@ async function scratch(t: TestContext): Promise<string> {
 test("create writes a registry society that the folder launcher opens", async (t) => {
   const dir = path.join(await scratch(t), "ward");
   const { entry, files } = await createProject({ kind: "society", name: "canal-ward", dir });
-  assert.equal(entry.package, "@noopolis/society-canal-ward");
+  assert.equal(entry.kind + "/" + entry.slug, "society/canal-ward");
   assert.ok(files.includes("noopolis.json") && files.includes("Spawnfile"));
   const society = await opened(dir);
   assert.equal(society.name, "Canal Ward");
@@ -30,11 +30,11 @@ test("create writes a registry society that the folder launcher opens", async (t
   assert.notEqual(society.id, "society-canal-ward");
 });
 
-test("every kind resolves to an installed registry package", async (t) => {
+test("every registry entry creates a project", async (t) => {
   const index = await registryIndex();
   for (const kind of ["society", "organization", "team", "skin"])
     assert.ok(index.entries.some((e) => e.kind === kind), kind);
-  for (const entry of index.entries) assert.equal((await registryProject(entry)).name.length > 0, true, entry.package);
+  for (const entry of index.entries) assert.equal((await registryProject(entry)).name.length > 0, true, entry.slug);
   const dir = await scratch(t);
   const org = await createProject({ kind: "organization", name: "local-newsroom", dir: path.join(dir, "org") });
   assert.equal((await opened(org.dir)).projectType, "organization");
@@ -48,4 +48,15 @@ test("create refuses unknown names and folders that already hold files", async (
   await assert.rejects(createProject({ kind: "planet", name: "canal-ward", dir }), /Choose a kind/);
   await writeFile(path.join(dir, "notes.txt"), "keep");
   await assert.rejects(createProject({ kind: "team", name: "news-desk", dir }), /not empty/);
+});
+
+test("old kind names, package names and former societies still resolve", async () => {
+  const index = await registryIndex();
+  const ref = (kind: string, name: string) => { const e = findEntry(index, kind, name); return e.kind + "/" + e.slug; };
+  assert.equal(ref("org", "local-newsroom"), "organization/local-newsroom");
+  assert.equal(ref("organization", "@noopolis/org-local-newsroom"), "organization/local-newsroom");
+  assert.equal(ref("skins", "@noopolis/skin-city"), "skin/city");
+  assert.equal(ref("society", "press-shift"), "organization/press-shift");
+  assert.equal(ref("society", "@noopolis/society-evian-newsroom"), "organization/evian-newsroom");
+  assert.throws(() => findEntry(index, "society", "local-newsroom"), /No society named local-newsroom/);
 });

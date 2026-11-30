@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { buildingLayout, metropolisScene } from "../city/index.js";
 import { buildingFloor } from "./building-mesh.js";
 import { cutawayBuilder } from "./city-cutaway.js";
-import { romanEmpire } from "../presets/index.js";
+import { registryWorld } from "../presets/index.js";
 import { sceneBranch } from "@noopolis/model";
 
 function interior(project, cityId, placeId) {
@@ -19,7 +19,7 @@ function hasMonitor(floor) {
 }
 
 test("Ostia's home stages its own residents at a loom and mill", () => {
-  const project = romanEmpire();
+  const project = registryWorld("society/roman-empire");
   const saved = structuredClone(project);
   const home = interior(project, "ostia", "ostia-household");
   assert.deepEqual(home.seats.map(s => s.p.id).sort(), home.site.members.map(p => p.id).sort());
@@ -35,7 +35,7 @@ test("Roman workplaces furnish the declared trade and reopen older saved cities"
     pompeii: { "tinctor-05": "Dye vat", "mercator-06": "Cloth counter" },
   };
   for (const [id, stations] of Object.entries(expected)) {
-    const project = romanEmpire();
+    const project = registryWorld("society/roman-empire");
     const workplace = project.teams.find(t => t.id === id + "-workplace");
     const check = () => {
       const floor = interior(project, id, workplace.id);
@@ -45,7 +45,7 @@ test("Roman workplaces furnish the declared trade and reopen older saved cities"
     check();
     workplace.name = "Warehouse A";
     check();
-    const original = romanEmpire().teams.find(t => t.id === workplace.id);
+    const original = registryWorld("society/roman-empire").teams.find(t => t.id === workplace.id);
     workplace.name = original.name;
     delete workplace.buildingUse;
     check();
@@ -53,7 +53,7 @@ test("Roman workplaces furnish the declared trade and reopen older saved cities"
 });
 
 test("custom roles use the workplace's tools across names and architectural overrides within one apartment building", () => {
-  const project = romanEmpire();
+  const project = registryWorld("society/roman-empire");
   const person = project.people.find(p => p.id === "modius-04");
   person.role = "Storekeeper";
   assert.equal(interior(project, "ostia", "ostia-workplace").seats.find(s => s.p === person).station, "Grain measure");
@@ -70,7 +70,7 @@ test("custom roles use the workplace's tools across names and architectural over
 });
 
 test("a nested building uses the same furnishings as its city, and reads the local architecture override", () => {
-  const project = romanEmpire();
+  const project = registryWorld("society/roman-empire");
   const work = project.teams.find(t => t.id === "ostia-workplace");
   work.sceneRenderer = "building";
   project.teams.push({ id: "stores", parentId: work.id, name: "Receiving", groupType: "Team" });

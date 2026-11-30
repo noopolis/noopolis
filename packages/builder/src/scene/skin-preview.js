@@ -1,13 +1,12 @@
-import { presets, societyPresets } from "../presets/index.js";
-import { rendererRegistry, architectureKits } from "@noopolis/model";
-import { skinPreviewUrl } from "../core/index.js";
+import { registryTemplate } from "../presets/index.js";
+import { architectureKits } from "@noopolis/model";
+import { skinPreviewUrl, skins } from "../core/index.js";
 import { libraryDesign, sceneThumbnail } from "./scene-thumbnail.js";
 
 export function skinExample(id, architecture) {
-  const skin = rendererRegistry.get(id);
+  const skin = skins.get(id);
   if (!skin) return;
-  const matches = item => item.id === skin.previewTemplate;
-  const template = societyPresets.find(matches) || presets.find(matches);
+  const template = registryTemplate(skin.preview);
   const design = libraryDesign(template);
   const project = skin.architecture && Object.hasOwn(architectureKits, architecture)
     ? { ...design, cityArchitecture: architecture } : design;

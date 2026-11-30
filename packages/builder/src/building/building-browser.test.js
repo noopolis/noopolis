@@ -2,7 +2,7 @@ import { choosePlace } from "../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { summitWorld } from "../summit/index.js";
-import { presets, projectFromTemplate, europeanDistrict } from "../presets/index.js";
+import { presets, projectFromTemplate, registryWorld } from "../presets/index.js";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { buildingLayout } from "../city/index.js";
 
@@ -177,7 +177,7 @@ test(
     const { chromium } = await import(driver);
     const browser = await chromium.launch({ headless: true, channel: "chrome" });
     t.onTestFinished(() => browser.close());
-    const project = europeanDistrict();
+    const project = registryWorld("society/european-summit-district");
     const team = project.teams.find((g) => g.parentId === "summit-venue");
     project.teams.push({
       ...team,

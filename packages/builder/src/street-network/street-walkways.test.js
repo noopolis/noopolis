@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { canalMetropolis, romanEmpire } from "../presets/index.js";
+import { canalMetropolis, registryWorld } from "../presets/index.js";
 import { pedestrianGraph, platformWalk } from "../interiors/index.js";
 import { liveSessionFiles } from "../live/index.js";
 import { installStreetNavigation } from "./street-navigation.js";
@@ -93,7 +93,7 @@ test("sidewalk edits cover signed bus and rail transfers and the actual path to 
 });
 
 test("all city skins expose stable foot sections, including scaled provincial tracks, park paths and crossings", () => {
-  const town = canalMetropolis(12), roman = romanEmpire();
+  const town = canalMetropolis(12), roman = registryWorld("society/roman-empire");
   for (const project of [town, { ...town, sceneRenderer: "city" }, roman]) {
     const map = streetContext(project)().city.streetPaths, { world } = exportWorld(project);
     const names = new Set(), ids = new Set();
@@ -141,7 +141,7 @@ test("an old road-only export acquires pedestrian bindings while a custom naviga
 });
 
 test("a legacy Roman world can expose its physical footways before any walking trips are scheduled", () => {
-  const project = romanEmpire(), { world, session } = exportWorld(project);
+  const project = registryWorld("society/roman-empire"), { world, session } = exportWorld(project);
   assert.equal(Object.keys(world.routes || {}).length, 0);
   const first = Math.min(...world.navigation.links.filter(link => link[2]?.startsWith("walk/")).flatMap(link => link.slice(0, 2)));
   world.navigation.nodes.length = first;

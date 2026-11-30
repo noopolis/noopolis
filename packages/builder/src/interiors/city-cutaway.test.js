@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalWard, europeanDistrict } from "../presets/index.js";
+import { canalWard, registryWorld } from "../presets/index.js";
 import { sceneBranch } from "@noopolis/model";
 import { cityLayout, streetMesh } from "../city/index.js";
 import { cutawayBuilder, floorInWorld, placeBounds } from "./city-cutaway.js";
@@ -74,7 +74,7 @@ test("zoom removes the roof, preserves the far wall and traces the near wall and
 });
 
 test("the street uses the summit's saved rooms and seats on each floor", () => {
-  const project = europeanDistrict();
+  const project = registryWorld("society/european-summit-district");
   const team = project.teams.find((g) => g.parentId === "summit-venue");
   project.teams.push({ ...team, id: "observers", name: "Observer delegation" });
   const guest = project.people.find((p) => p.teamIds.includes(team.id));
@@ -102,7 +102,7 @@ test("the street uses the summit's saved rooms and seats on each floor", () => {
 });
 
 test("a building with a hierarchy view opens onto its team and staff in the city", () => {
-  const project = europeanDistrict();
+  const project = registryWorld("society/european-summit-district");
   project.teams.find((g) => g.id === "airport").sceneRenderer = "hierarchy";
   const city = cityLayout(sceneBranch(project, "lakeside"));
   const cut = cutawayBuilder(streetMesh(city));

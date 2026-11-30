@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { canalMetropolis, pressShift, romanEmpire } from "../presets/index.js";
+import { canalMetropolis, registryWorld } from "../presets/index.js";
 import { cityLayout } from "../city/index.js";
 import { designFiles, projectFiles } from "../export/index.js";
 import { engineModule, sessionInput } from "../live/index.js";
@@ -10,7 +10,7 @@ import { populationInfo, resizeWorldPopulation } from "./world-population.js";
 const { createSession } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
 
 test("a new desk worker appears in the authored press simulation without changing its script", () => {
-  const press = pressShift();
+  const press = registryWorld("organization/press-shift");
   press.worldFiles.Simfile = "# Morning edition\n" + press.worldFiles.Simfile;
   const expanded = resizeWorldPopulation(press, { agents: 3 });
   const original = parse(press.worldFiles.Simfile);
@@ -36,7 +36,7 @@ test("a new desk worker appears in the authored press simulation without changin
 });
 
 test("new inhabitants of Rome and Ostia join local houses and workplaces in the real native folder", () => {
-  const original = romanEmpire(), info = populationInfo(original);
+  const original = registryWorld("society/roman-empire"), info = populationInfo(original);
   const placed = resizeWorldPopulation(original, { houses: info.houses + 2, agents: info.agents + 2 });
   const additions = placed.people.slice(original.people.length), city = cityLayout(placed);
   assert.deepEqual(placed.people.slice(0, original.people.length), original.people);
@@ -84,7 +84,7 @@ test("reopening an extracted folder preserves adjustable actor counts and user c
   const { readSource } = await import("@noopolis/model/folder");
   const { liveSessionFiles } = await import("../live/index.js");
   const { blankProject } = await import("../presets/index.js");
-  for (const initial of [blankProject("Little city"), blankProject("Office", "organization"), pressShift()]) {
+  for (const initial of [blankProject("Little city"), blankProject("Office", "organization"), registryWorld("organization/press-shift")]) {
     const built = resizeWorldPopulation(initial, { agents: initial.people.length + 3 });
     built.people.at(-1).instructions = "Keep the visitor register.";
     const expected = populationInfo(built);

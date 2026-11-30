@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis, canalWard, romanEmpire } from "../presets/index.js";
+import { canalMetropolis, canalWard, registryWorld } from "../presets/index.js";
 import { romanEmpireScene, metropolisScene, neighborhoodScene } from "../city/index.js";
 import { createStreetRouter } from "./street-paths.js";
 import { streetLocator, streetNavigation } from "../street-places/index.js";
@@ -150,7 +150,7 @@ test("neighborhood park paths circle the ornamental pond", () => {
 });
 
 test("old Roman towns share their translated local streets and real regional roads", () => {
-  const city = romanEmpireScene(romanEmpire()),
+  const city = romanEmpireScene(registryWorld("society/roman-empire")),
     route = createStreetRouter(city);
   const home = city.places.get("rome-household").building,
     work = city.places.get("ostia-workplace").building;

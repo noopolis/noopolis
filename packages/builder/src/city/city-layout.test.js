@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalWard, familyPresets, blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../presets/index.js";
+import { canalWard, registryTemplate, blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../presets/index.js";
 import { hasCity } from "@noopolis/model";
 import { cityLayout, floorPlan } from "./city-layout.js";
 import { streetMesh } from "./city-blocks.js";
@@ -66,7 +66,7 @@ test("the full city maps 60 actual buildings, including five distinct public wor
 
 test("reusable families carry room assignments, and location references stay in their own copy", () => {
   const s = blankProject("New town"),
-    t = familyPresets.find((f) => f.root === "lumen-household");
+    t = registryTemplate("team/lumen-household");
   const roots = [placeTemplate(s, t), placeTemplate(s, t)],
     c = cityLayout(s);
   for (const root of roots) {
@@ -121,7 +121,7 @@ test("independent teams get a workplace, and moving a house leaves no empty dist
   const s = blankProject("New city");
   const areas = ["willow", "terrace"].map((id) => ({ ...teamFields(id, id), groupType: "Circle" }));
   s.teams.push(...areas);
-  const id = placeTemplate(s, familyPresets[0], "willow");
+  const id = placeTemplate(s, registryTemplate("team/quill-household"), "willow");
   s.teams.find((g) => g.id === id).cityDistrict = "terrace";
   s.teams.push(
     { ...teamFields("studio", "Studio", "terrace"), groupType: "Team" },

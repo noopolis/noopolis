@@ -2,18 +2,21 @@ import path from "node:path";
 import type { Plugin } from "vite";
 import { isLibraryFile } from "@noopolis/model";
 import { officialLibraryFiles, type OrganizationExample } from "./official-library.ts";
-import { loadOrganizations, marketplaceRepository } from "./marketplace-source.js";
+import { loadOrganizations, loadRegistry, marketplaceRepository } from "./marketplace-source.js";
 
-const moduleId = "#marketplace-organizations";
+const moduleId = "#registry";
 const virtualId = "\0noopolis-marketplace";
 
 export function marketplace(): Plugin {
   let catalog: { organizationExamples: OrganizationExample[]; marketplaceRepository: string | null } | undefined;
+  let registry: { registryEntries: unknown; registryProjects: unknown } | undefined;
   let directory = "", files: Map<string, string> | null = null;
   async function examples(): Promise<Map<string, string>> {
     if (!files) {
       const organizationExamples: OrganizationExample[] = await loadOrganizations(directory);
       catalog = { organizationExamples, marketplaceRepository };
+      const { entries, projects } = await loadRegistry(directory);
+      registry = { registryEntries: entries, registryProjects: projects };
       files = officialLibraryFiles(organizationExamples);
     }
     return files;
@@ -30,7 +33,7 @@ export function marketplace(): Plugin {
     async load(id) {
       if (id !== virtualId) return;
       await examples();
-      return Object.entries(catalog ?? {}).map(([key, value]) => "export const " + key + "=" + JSON.stringify(value)).join(";\n");
+      return Object.entries({ ...catalog, ...registry }).map(([key, value]) => "export const " + key + "=" + JSON.stringify(value)).join(";\n");
     },
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
@@ -46,8 +49,9 @@ export function marketplace(): Plugin {
       });
       server.watcher.add(directory);
       server.watcher.on("all", (_event, file) => {
-        // Only organization sources feed the Library. Generated registry files do not.
-        if (!/^org-[^/\\]+[/\\]source[/\\]/.test(path.relative(directory, file))) return;
+        // Registry data feeds the Library; the generated registry.json does not.
+        const rel = path.relative(directory, file);
+        if (rel.startsWith("..") || rel === "registry.json") return;
         files = null;
         const module = server.moduleGraph.getModuleById(virtualId);
         if (module) server.moduleGraph.invalidateModule(module);

@@ -1,5 +1,5 @@
-import { STORAGE, homeOrbit, rendererRegistry, focusSkin, skinCatalog } from "@noopolis/model";
-import { documentPage } from "../core/index.js";
+import { STORAGE, homeOrbit, focusSkin } from "@noopolis/model";
+import { documentPage, skins } from "../core/index.js";
 import { cityLayout } from "../city/index.js";
 export const canvasViews = {
   "#world": "3d",
@@ -7,7 +7,7 @@ export const canvasViews = {
   "#split": "split",
   "#2d": "map",
   "#3d": "3d",
-  ...Object.fromEntries(skinCatalog.map((skin) => ["#" + skin.id, "3d"])),
+  ...Object.fromEntries(skins.all.map((skin) => ["#" + skin.id, "3d"])),
 };
 const prefix = "noopolis.view.v2.";
 const fields = [
@@ -58,7 +58,7 @@ const write = (key, value) => {
     sessionStorage.setItem(key, JSON.stringify(value));
   } catch {}
 };
-export function initialView(s, home = rendererRegistry.resolve(s).camera(s)) {
+export function initialView(s, home = skins.resolve(s).camera(s)) {
   return {
     societyId: s.id,
     focus: s.id,
@@ -107,7 +107,7 @@ export function newState(s, page = documentPage(new URL(location.href))) {
   const focus = address || stored?.focus,
     scene = focusSkin(s, focus),
     spatial = scene !== "hierarchy";
-  const home = rendererRegistry.get(scene).camera(s);
+  const home = skins.get(scene).camera(s);
   const state = initialView(s, home);
   if (stored) for (const k of fields) if (Object.hasOwn(stored, k)) state[k] = stored[k];
   if (stored?.view === "map" && !stored.canvasZoom) {

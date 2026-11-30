@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { buildingLayout, metropolisScene, neighborhoodScene } from "../city/index.js";
 import { buildingFloor, buildingMesh } from "./building-mesh.js";
-import { canalWard, romanEmpire } from "../presets/index.js";
+import { canalWard, registryWorld } from "../presets/index.js";
 import { cutawayBuilder, floorInWorld } from "./city-cutaway.js";
 import { anchorsOnly, materialRgb } from "../graphics/index.js";
 import { cityCamera, placeAt } from "../render/index.js";
@@ -93,7 +93,7 @@ test("moved summit decks preserve real seats, floor height, picking and the dire
 });
 
 test("Roman residents stand at their loom or mill and sit on the clerk's actual writing stool", () => {
-  const project = sceneBranch(romanEmpire(), "ostia"), city = metropolisScene(project, false, false);
+  const project = sceneBranch(registryWorld("society/roman-empire"), "ostia"), city = metropolisScene(project, false, false);
   const cut = cutawayBuilder(city.mesh);
   for (const id of ["ostia-household", "ostia-workplace"]) {
     const site = city.places.get(id), room = cut(site.building, site.floor, 1, .3);

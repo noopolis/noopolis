@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { canalMetropolis, romanEmpire } from "../presets/index.js";
+import { canalMetropolis, registryWorld } from "../presets/index.js";
 import { liveSessionFiles } from "./live-design.js";
 import { romanEmpireScene, metropolisScene } from "../city/index.js";
 import { installStreetClearance } from "./street-clearance.js";
@@ -147,7 +147,7 @@ test("authored bodies and clearance declarations are kept and unmapped car moves
 });
 
 test("a Roman cart follows the composed regional road and the turnaround at the provincial gate", () => {
-  const design = romanEmpire(),
+  const design = registryWorld("society/roman-empire"),
     lead = design.people[0].id,
     id = "cart:" + lead;
   const native = world([lead], "cart");

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { canalMetropolis, romanEmpire } from "../presets/index.js";
+import { canalMetropolis, registryWorld } from "../presets/index.js";
 import { liveSessionFiles, installStreetClearance } from "../live/index.js";
 import { installStreetNavigation } from "./street-navigation.js";
 import { streetContext } from "../street-places/index.js";
@@ -120,7 +120,7 @@ test("all 200-resident car and bus bindings agree with both the original motion 
 });
 
 test("a composed Roman cart keeps its separate return lane and both signed provincial roads", () => {
-  const project = romanEmpire(), driver = project.people[0].id, getStreets = streetContext(project);
+  const project = registryWorld("society/roman-empire"), driver = project.people[0].id, getStreets = streetContext(project);
   const session = { anchors: { home: "rome-household", work: "ostia-workplace" } };
   const world = {
     presence: { [driver]: "home" }, routes: { visit: { from: "home", to: "work", mode: "cart", direction: "bidirectional", travel_ticks: 3 } },

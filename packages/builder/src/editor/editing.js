@@ -1,6 +1,6 @@
 import { openUrl } from "./navigation.js";
-import { entity, kind, repairLeads, dropNode, chosenSkin, setSkin, sceneHash, skinCatalog } from "@noopolis/model";
-import { pageUrl, sceneUrl } from "../core/index.js";
+import { entity, kind, repairLeads, dropNode, chosenSkin, setSkin, sceneHash } from "@noopolis/model";
+import { pageUrl, sceneUrl, skins } from "../core/index.js";
 import { tripForm } from "./routine.js";
 import { societyForm, teamForm, personForm, relationForm, confirmChange } from "../forms/index.js";
 
@@ -77,7 +77,7 @@ export function createEditing({ society, ui, persist, toast }) {
         changeSkin(s, group, id);
         ui.shelf = false;
         persist();
-        toast(skinCatalog.find((skin) => skin.id === id).name + " applied to " + group.name + ".");
+        toast(skins.all.find((skin) => skin.id === id).name + " applied to " + group.name + ".");
         if (ui.page === "library") openUrl(sceneUrl(group.id, sceneHash(s, group.id), pageUrl("map")));
         break;
       }
