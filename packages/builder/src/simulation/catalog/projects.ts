@@ -85,6 +85,7 @@ export function projectFromTemplate(template: Template | undefined, name = templ
     relations,
   };
   if (template.skin && !chosenSkin(s)) setSkin(s, s, template.skin, { keepLayout: false });
+  if (template.behavior && !s.behavior) s.behavior = template.behavior;
   validateSociety(s);
   return s;
 }

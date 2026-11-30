@@ -76,6 +76,7 @@ export const presets: Template[] = registry.registryEntries
     const template = groupTemplate(entry);
     // A project created from this template names its skin; placing the template elsewhere does not.
     template.skin = skinId(entry);
+    if (entry.behavior) template.behavior = entry.behavior;
     pristine.set(entryRef(entry), structuredClone(template));
     return template;
   })
@@ -142,6 +143,7 @@ export function registryWorld(ref: string): Society {
 export const societyPresets: Template[] = registry.registryEntries.filter(hasWorld).map((entry) => {
   const s = registryWorld(entryRef(entry));
   setSkin(s, s, skinId(entry), { keepLayout: false });
+  if (entry.behavior) s.behavior = entry.behavior;
   s.projectType ??= "society";
   applyDailyRoutines(s);
   const template = captureTemplate(s, s, "society-" + entry.slug);

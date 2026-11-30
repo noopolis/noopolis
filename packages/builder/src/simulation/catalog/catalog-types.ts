@@ -17,8 +17,9 @@ export interface Template extends TeamSnapshot {
   projectSettings?: Partial<Society>;
   worldFiles?: Record<string, string>;
   follows?: unknown[];
-  // The skin a project created from this template names.
+  // The skin a project created from this template names, and the behavior preset it runs by.
   skin?: string;
+  behavior?: string;
   // Where the Library lists it, when that differs from its document type.
   libraryKind?: RegistryKind;
 }
