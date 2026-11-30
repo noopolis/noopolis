@@ -1,8 +1,8 @@
 import * as React from "react";
 import { routineCandidates, readWorldActivities, planWorldDraft, sizeWorldDraft, populationInfo, readWorldTransport } from "../world/index.js";
-import { checkWorldInput, sessionInput } from "../live/index.js";
+import { checkWorldInput, sessionInput } from "../simulation/live/index.ts";
 import { validateSociety } from "@noopolis/model";
-import { projectFiles } from "../export/index.js";
+import { projectFiles } from "../simulation/export/index.ts";
 import { Icon } from "../ui/index.ts";
 import { WorldDailyLife } from "./WorldDailyLife.jsx";
 import { WorldPlacement } from "./WorldPlacement.jsx";

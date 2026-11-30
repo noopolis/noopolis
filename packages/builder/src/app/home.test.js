@@ -7,7 +7,7 @@ const { BrowseWorkspace } = await tsImport("./BrowseWorkspace.jsx", import.meta.
 import { registryWorld, societyPresets } from "../presets/index.js";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { readWorkspace } from "./workspace-storage.ts";
-import { restoreFolder } from "../export/index.js";
+import { restoreFolder } from "../simulation/export/index.ts";
 import { SocietyPreview } from "../workbench/shared/index.ts";
 const societyPreview = (society) => renderToStaticMarkup(createElement(SocietyPreview, { society }));
 

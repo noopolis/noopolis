@@ -3,9 +3,9 @@ import { test } from "vitest";
 import { parse } from "yaml";
 import { canalMetropolis } from "../../../../presets/index.js";
 import { cityCamera } from "../../../shared/canvas2d/city-painter.js";
-import { sessionInput } from "../../../../live/index.js";
+import { sessionInput } from "../../../../simulation/live/index.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
-import { projectFiles } from "../../../../export/index.js";
+import { projectFiles } from "../../../../simulation/export/index.ts";
 import { metropolisScene } from "../canvas2d/street-models.js";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;

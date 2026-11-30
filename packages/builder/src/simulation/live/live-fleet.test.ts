@@ -6,24 +6,43 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { parse, stringify } from "yaml";
-import { registryWorld } from "../presets/index.js";
-import { projectFiles, liveChecks } from "../export/index.js";
-import { sessionInput } from "./live-input.js";
-import { frameTransition } from "./live-motion.js";
-import { vehicleDeclarations } from "./live-fleet.js";
-import { engineModule, engineSource } from "./live-engine.js";
+import type { ProjectFiles, Society } from "@noopolis/model";
+import { registryWorld } from "../../presets/index.js";
+import { projectFiles, liveChecks } from "../export/index.ts";
+import { sessionInput } from "./live-input.ts";
+import { frameTransition } from "./live-motion.ts";
+import { vehicleDeclarations } from "./live-fleet.ts";
+import type { FleetWorld } from "./live-fleet.ts";
+import { engineModule, engineSource } from "./live-engine.ts";
+import type { LiveSession, LiveStep } from "./live-runtime.ts";
+import type { FrameVehicle, LiveFrame, SessionInput, SimEvent, SimSample } from "./live-types.ts";
+
+interface Engine { createSession(input: SessionInput): LiveSession; recordedTick(step: LiveStep): string }
+interface Observation { sample: SimSample; events: SimEvent[]; vehicles?: FrameVehicle[] }
+
+function at<T>(items: readonly T[] | undefined, index: number): T {
+  const item = items?.at(index);
+  assert.ok(item !== undefined, "nothing at " + index);
+  return item;
+}
+function found<T>(item: T | null | undefined): T {
+  assert.ok(item !== undefined && item !== null, "not found");
+  return item;
+}
+const text = (files: Readonly<ProjectFiles>, name: string): string => String(found(files[name]));
+const sampler = (before: LiveFrame | undefined, after: LiveFrame | undefined) => found(frameTransition(before, found(after)));
 
 const compiled = "data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64");
-const { createSession, recordedTick } = await import(compiled);
+const { createSession, recordedTick } = (await import(compiled)) as Engine;
 
 function privateCarDay(missed = false) {
-  const project = registryWorld("organization/press-shift");
-  const route = (from, to, mode, travel_ticks) => ({ from, to, mode, travel_ticks, direction: "one_way" });
-  const depart = (tick, agent, to, route, withRiders) => ({
+  const project: Society = registryWorld("organization/press-shift");
+  const route = (from: string, to: string, mode: string, travel_ticks: number) => ({ from, to, mode, travel_ticks, direction: "one_way" });
+  const depart = (tick: number, agent: string, to: string, route: string, withRiders?: string[]) => ({
     fire: "once", when: { variable: "minute", above: tick + 0.5 },
     do: [{ action: "move", agent, to, route, ...(withRiders && { with: withRiders }) }],
   });
-  project.worldFiles.Simfile = stringify({
+  const simfile = stringify({
     simfile_version: "0.1", name: "car-day", spawnfile: "./Spawnfile", clock: { tick: "1m", seed: "car-day" },
     places: { home: {}, school: {}, park: {} }, presence: { mara: "home", kit: "home" },
     routes: { outbound: route("home", "school", "car", 3), lunch: route("school", "park", "walk", 2),
@@ -33,11 +52,12 @@ function privateCarDay(missed = false) {
     rules: { school: depart(2, "mara", "school", "outbound", ["kit"]), lunch: depart(6, "mara", "park", "lunch"),
       ...(missed ? {} : { walk_back: depart(9, "mara", "school", "back") }), return: depart(12, "mara", "home", "homeward") },
   });
+  found(project.worldFiles).Simfile = simfile;
   project.liveDecisions = [];
   project.liveSession = { ticks: 16, anchors: { home: "desk", school: "press", park: "desk" } };
   // Fixtures from previous Noopolis exports have route modes but no bodies or parking map.
-  const files = projectFiles(project), settings = JSON.parse(files["live-session.json"]);
-  files[settings.world] = project.worldFiles.Simfile;
+  const files = projectFiles(project), settings = JSON.parse(text(files, "live-session.json")) as { world: string; parking?: unknown };
+  files[settings.world] = simfile;
   delete settings.parking;
   files["live-session.json"] = JSON.stringify(settings);
   return sessionInput(files);
@@ -46,31 +66,31 @@ function privateCarDay(missed = false) {
 test("one driver owns the family car before school, at lunch, on the return and after restart", () => {
   const input = privateCarDay(), session = createSession(input);
   const ticks = Array.from({ length: input.settings.ticks }, () => session.step());
-  const car = at => ticks[at].frame.vehicles[0];
+  const car = (index: number) => at(at(ticks, index).frame.vehicles, 0);
   assert.deepEqual(car(0), { id: "car:mara", driver: "mara", mode: "car", place: "desk" });
-  assert.ok(ticks.every(t => t.frame.vehicles.length === 1));
-  for (const a of ticks[3].frame.agents) {
+  assert.ok(ticks.every(t => t.frame.vehicles?.length === 1));
+  for (const a of at(ticks, 3).frame.agents) {
     assert.equal(a.vehicleId, "car:mara");
     assert.equal(a.driver, "mara");
   }
   assert.equal(car(3).from, "desk");
   assert.equal(car(3).route, "outbound");
   assert.deepEqual(car(6), { id: "car:mara", driver: "mara", mode: "car", place: "press" });
-  assert.equal(ticks[6].frame.agents.find(a => a.id === "mara").mode, "walk");
-  assert.equal(ticks[6].frame.agents.find(a => a.id === "mara").vehicleId, undefined);
+  assert.equal(at(ticks, 6).frame.agents.find(a => a.id === "mara")?.mode, "walk");
+  assert.equal(found(at(ticks, 6).frame.agents.find(a => a.id === "mara")).vehicleId, undefined);
   assert.equal(car(12).route, "homeward");
   assert.equal(car(12).id, car(3).id);
   assert.deepEqual(car(15), car(0));
-  assert.equal(JSON.parse(recordedTick(ticks[6])).vehicles[0].place, "press");
-  assert.deepEqual(createSession(input).step(1).frame.vehicles, ticks[0].frame.vehicles);
+  assert.equal(at((JSON.parse(recordedTick(at(ticks, 6))) as Observation).vehicles, 0).place, "press");
+  assert.deepEqual(createSession(input).step(1).frame.vehicles, at(ticks, 0).frame.vehicles);
   const oldInput = { ...input };
   delete oldInput.privateVehicles;
-  assert.deepEqual(createSession(oldInput).step().frame.vehicles, ticks[0].frame.vehicles);
+  assert.deepEqual(createSession(oldInput).step().frame.vehicles, at(ticks, 0).frame.vehicles);
 });
 
 test("parking survives an unsuccessful return while the driver stays at the park", () => {
   const input = privateCarDay(true), session = createSession(input);
-  let result;
+  let result: LiveStep | undefined;
   while (!result?.done) result = session.step();
   assert.deepEqual(result.sample.occupancy.park, ["mara"]);
   assert.deepEqual(result.frame.vehicles, [{ id: "car:mara", driver: "mara", mode: "car", place: "press" }]);
@@ -82,55 +102,56 @@ test("the driver, passengers and parked car name the same physical bays", () => 
   input.settings.parking = { "car:mara": { desk: "driveway-two", press: "school-four" } };
   const session = createSession(input);
   const frames = Array.from({ length: 7 }, () => session.step().frame);
-  assert.equal(frames[0].vehicles[0].parking, "driveway-two");
-  for (const traveller of [...frames[3].agents, ...frames[3].vehicles]) {
+  assert.equal(at(at(frames, 0).vehicles, 0).parking, "driveway-two");
+  for (const traveller of [...at(frames, 3).agents, ...found(at(frames, 3).vehicles)]) {
     assert.equal(traveller.fromParking, "driveway-two");
     assert.equal(traveller.toParking, "school-four");
   }
-  assert.equal(frames[6].vehicles[0].parking, "school-four");
+  assert.equal(at(at(frames, 6).vehicles, 0).parking, "school-four");
 });
 
 test("a conditional pickup at two different places has no invented initial garage", () => {
-  const lane = (from, to, mode) => ({ from, to, mode, direction: "one_way" });
-  const move = (to, route) => ({ action: "move", agent: "driver", route, to });
-  const world = { routes: { foot: lane("home", "depot", "walk"), one: lane("home", "office", "car"),
+  const lane = (from: string, to: string, mode: string) => ({ from, to, mode, direction: "one_way" });
+  const move = (to: string, route: string) => ({ action: "move", agent: "driver", route, to });
+  const world: FleetWorld = { routes: { foot: lane("home", "depot", "walk"), one: lane("home", "office", "car"),
     two: lane("depot", "office", "car") }, presence: { driver: "home" },
     rules: { route: { do: [move("depot", "foot"), move("office", "one"), move("office", "two")] } } };
-  assert.deepEqual(vehicleDeclarations(world).parked, []);
-  delete world.routes.one;
-  assert.deepEqual(vehicleDeclarations(world).parked, [{ id: "car:driver", driver: "driver", mode: "car", place: "depot" }]);
+  assert.deepEqual(vehicleDeclarations(world)?.parked, []);
+  delete world.routes?.one;
+  assert.deepEqual(vehicleDeclarations(world)?.parked, [{ id: "car:driver", driver: "driver", mode: "car", place: "depot" }]);
 });
 
 test("a queued vehicle and its occupants wait for the same native substep and finish the actual arrival", () => {
   const driver = { id: "mara", from: "home", to: "school", route: "morning", departedAt: 2, progress: 0.5, vehicleId: "car:mara", driver: "mara" };
   const vehicle = { ...driver, id: "car:mara", mode: "car", at: [1, 0, 2, 3.13] };
-  const before = { tick: 3, loop: 0, agents: [driver], vehicles: [vehicle] };
+  const before: LiveFrame = { tick: 3, loop: 0, agents: [driver], vehicles: [vehicle] };
   const motion = [0.5, 0.5, 0.75, 1];
   const trail = [vehicle.at, vehicle.at, [2, 0, 2, -3.13], [3, 0, 2, -3.10]];
-  const after = { tick: 4, loop: 0, agents: [{ id: "mara", place: "school", arrivalMotion: motion }],
+  const after: LiveFrame = { tick: 4, loop: 0, agents: [{ id: "mara", place: "school", arrivalMotion: motion }],
     vehicles: [{ id: "car:mara", driver: "mara", mode: "car", place: "school", arrivalMotion: motion, at: trail.at(-1), trail }] };
-  const sample = frameTransition(before, after);
+  const sample = sampler(before, after);
+  const first = (amount: number) => ({ agent: at(sample(amount).agents, 0), car: at(sample(amount).vehicles, 0) });
   assert.deepEqual(sample(-.01), sample(0));
-  assert.equal(sample(0.2).agents[0].progress, 0.5);
-  assert.equal(sample(0.2).vehicles[0].waiting, true);
-  assert.equal(sample(0.5).agents[0].progress, 0.625);
-  assert.equal(sample(0.5).vehicles[0].waiting, false);
-  assert.equal(sample(0.5).vehicles[0].progress, 0.625);
-  assert.equal(sample(0.5).vehicles[0].at[0], 1.5);
-  assert.ok(Math.abs(Math.abs(sample(0.5).vehicles[0].at[3]) - Math.PI) < 1e-6);
+  assert.equal(first(0.2).agent.progress, 0.5);
+  assert.equal(first(0.2).car.waiting, true);
+  assert.equal(first(0.5).agent.progress, 0.625);
+  assert.equal(first(0.5).car.waiting, false);
+  assert.equal(first(0.5).car.progress, 0.625);
+  assert.equal(first(0.5).car.at?.[0], 1.5);
+  assert.ok(Math.abs(Math.abs(Number(first(0.5).car.at?.[3])) - Math.PI) < 1e-6);
   assert.equal(sample(1), after);
 });
 
 function crossingFiles(blocked = false) {
-  const project = registryWorld("organization/press-shift");
-  const trip = (id, origin, target, driver, start, finish) => ({
+  const project: Society = registryWorld("organization/press-shift");
+  const trip = (id: string, origin: string, target: string, driver: string, start: number[], finish: number[]) => ({
     from: origin, to: target, mode: "car", direction: "one_way", travel_ticks: 2,
     clearance: { [driver]: blocked && driver === "mara" ? { blocked: true } : {
       body: id, path: [[0, ...start], [1, ...finish]],
     } },
   });
   const east = [0, 0, 4, 0], north = [4, 0, 0, 0];
-  project.worldFiles.Simfile = stringify({
+  found(project.worldFiles).Simfile = stringify({
     simfile_version: "0.1", name: "crossing-cars", spawnfile: "./Spawnfile", clock: { seed: "cars", tick: "1m" },
     places: { origin: {}, garage: {}, work: {}, station: {} }, presence: { mara: "origin", kit: "garage" },
     bodies: { "car:mara": { place: "origin", at: east, size: [1, 1, 1] },
@@ -150,54 +171,54 @@ function crossingFiles(blocked = false) {
 test("the downloaded session follows the native queue through each crossing and arrival", () => {
   const input = sessionInput(crossingFiles()), session = createSession(input);
   const results = Array.from({ length: input.settings.ticks }, () => session.step());
-  const parked = [];
+  const parked: { id: string; tick: number }[] = [];
   let waits = 0;
   for (const step of results) {
     const { frame, sample } = step;
-    assert.equal(frame.vehicles.length, 2);
-    for (const body of sample.bodies) {
-      const car = frame.vehicles.find(v => v.id === body.id);
+    assert.equal(frame.vehicles?.length, 2);
+    for (const body of found(sample.bodies)) {
+      const car: FrameVehicle = found(frame.vehicles?.find(v => v.id === body.id));
       assert.equal(car.driver, body.id.slice(4));
       assert.deepEqual(car.at, body.at);
       assert.deepEqual(car.trail, body.trail);
       assert.equal(car.waiting, body.waiting);
       const rider = sample.transit.find(a => a.body === car.id);
       if (rider) {
-        const pose = frame.agents.find(a => a.id === car.driver);
+        const pose = found(frame.agents.find(a => a.id === car.driver));
         assert.equal(pose.vehicleId, car.id);
         assert.equal(pose.departedAt, rider.departedAt);
         assert.equal(pose.progress, rider.progress);
         assert.deepEqual(pose.motion, rider.motion);
-        if (rider.motion?.some((p, i) => i && p === rider.motion[i - 1])) waits++;
+        if (rider.motion?.some((p, i) => i && p === rider.motion?.[i - 1])) waits++;
       }
       if (car.place && !parked.some(p => p.id === car.id)) parked.push({ id: car.id, tick: frame.tick });
     }
     if (!frame.tick) continue;
-    const interpolated = frameTransition(results[frame.tick - 1].frame, frame);
+    const interpolated = frameTransition(at(results, frame.tick - 1).frame, frame);
     if (!interpolated) continue;
     for (let fraction = 0; fraction < 1; fraction += 1 / 48) {
-      const [a, b] = interpolated(fraction).vehicles;
-      assert.ok(Math.abs(a.at[0] - b.at[0]) >= 1 - 1e-7 || Math.abs(a.at[2] - b.at[2]) >= 1 - 1e-7);
+      const vehicles = interpolated(fraction).vehicles, a = at(vehicles, 0).at, b = at(vehicles, 1).at;
+      assert.ok(Math.abs(Number(a?.[0]) - Number(b?.[0])) >= 1 - 1e-7 || Math.abs(Number(a?.[2]) - Number(b?.[2])) >= 1 - 1e-7);
     }
   }
   assert.ok(waits > 0);
   assert.deepEqual(parked.map(p => p.tick).sort(), [2, 3]);
-  assert.ok(results.at(-1).frame.vehicles.every(car => car.place === "press"));
-  assert.deepEqual(JSON.parse(recordedTick(results[2])).sample.bodies, results[2].sample.bodies);
+  assert.ok(at(results, -1).frame.vehicles?.every(car => car.place === "press"));
+  assert.deepEqual((JSON.parse(recordedTick(at(results, 2))) as Observation).sample.bodies, at(results, 2).sample.bodies);
 });
 
 test("an unavailable private route does not create even a parked car for its blocked driver", () => {
   const session = createSession(sessionInput(crossingFiles(true)));
-  let observation;
+  let observation: LiveStep;
   do {
     observation = session.step();
-    assert.deepEqual(observation.frame.vehicles.map(car => car.driver), ["kit"]);
-    assert.equal(observation.sample.occupancy.origin.includes("mara"), true);
+    assert.deepEqual(observation.frame.vehicles?.map(car => car.driver), ["kit"]);
+    assert.equal(observation.sample.occupancy.origin?.includes("mara"), true);
   } while (!observation.done);
 });
 
 function serviceFiles() {
-  const project = registryWorld("organization/press-shift");
+  const project: Society = registryWorld("organization/press-shift");
   const stops = ["north", "east", "south", "west"].map((id, index) => ({
     id, dwell_ticks: 1, travel_ticks: 2,
     path: [0, .5, 1].map(p => {
@@ -205,11 +226,11 @@ function serviceFiles() {
       return [p, 6 * Math.cos(turn), 0, 6 * Math.sin(turn), turn + Math.PI / 2];
     }),
   }));
-  project.worldFiles.Simfile = stringify({
+  found(project.worldFiles).Simfile = stringify({
     simfile_version: "0.1", name: "scheduled-commute", spawnfile: "./Spawnfile", clock: { seed: "scheduled", tick: "1m" },
     places: { desk: {}, press: {} }, presence: { mara: "desk", kit: "desk" },
     services: { circle: { mode: "bus", stops } },
-    bodies: { "bus:circle": { at: stops[0].path[0].slice(1), size: [2, 1, 1], service: { line: "circle", start: "north" } } },
+    bodies: { "bus:circle": { at: at(at(stops, 0).path, 0).slice(1), size: [2, 1, 1], service: { line: "circle", start: "north" } } },
     routes: { morning: { from: "desk", to: "press", travel_ticks: 1,
       ride: { line: "circle", board: "east", alight: "west", access_ticks: 2, exit_ticks: 2 } } },
     rules: { morning: { when: { event: "clock.sync" }, fire: "once", do: [
@@ -225,7 +246,7 @@ test("a new ride starts only at the observed departure, even when its bus is alr
   const atHome = { id: "mara", place: "home" };
   const boarded = { id: "mara", from: "home", to: "office", route: "work", service: "circle",
     stage: "riding", vehicleId: "town-bus", progress: 0, stageProgress: 0, departedAt: 5, motion: [0, 0] };
-  const interpolate = frameTransition({ tick: 4, loop: 0, agents: [atHome] }, { tick: 5, loop: 0, agents: [boarded] });
+  const interpolate = sampler({ tick: 4, loop: 0, agents: [atHome] }, { tick: 5, loop: 0, agents: [boarded] });
   assert.equal(interpolate(.999).agents[0], atHome);
   assert.equal(interpolate(1).agents[0], boarded);
   assert.equal(vehicleDeclarations({ routes: { work: { from: "home", to: "office", mode: "car",
@@ -236,50 +257,52 @@ test("one bus persists between rides and the preview follows each physical board
   const input = sessionInput(serviceFiles()), session = createSession(input);
   const rows = Array.from({ length: input.settings.ticks }, () => session.step());
   for (const { sample, frame } of rows) {
-    assert.equal(frame.vehicles.length, 1);
-    assert.deepEqual(frame.vehicles[0], sample.bodies[0]);
-    assert.deepEqual(frame.vehicles[0].passengers, frame.agents.filter(a => a.vehicleId === "bus:circle").map(a => a.id));
+    assert.equal(frame.vehicles?.length, 1);
+    assert.deepEqual(at(frame.vehicles, 0), at(sample.bodies, 0));
+    assert.deepEqual(at(frame.vehicles, 0).passengers, frame.agents.filter(a => a.vehicleId === "bus:circle").map(a => a.id));
   }
-  const between = (i, amount) => frameTransition(rows[i].frame, rows[i + 1].frame)(amount);
-  const state = t => rows[t].frame.agents[0];
+  const between = (i: number, amount: number) => at(sampler(at(rows, i).frame, rows[i + 1]?.frame)(amount).agents, 0);
+  const state = (t: number) => at(at(rows, t).frame.agents, 0);
   assert.equal(state(0).stage, "access");
-  assert.equal(between(0, .5).agents[0].stageProgress, .25);
-  assert.equal(between(1, .5).agents[0].stageProgress, .75);
+  assert.equal(between(0, .5).stageProgress, .25);
+  assert.equal(between(1, .5).stageProgress, .75);
   assert.equal(state(2).stage, "waiting");
-  assert.equal(between(2, .95).agents[0].vehicleId, undefined);
+  assert.equal(between(2, .95).vehicleId, undefined);
   assert.equal(state(3).vehicleId, "bus:circle");
-  assert.equal(between(8, .95).agents[0].vehicleId, "bus:circle");
+  assert.equal(between(8, .95).vehicleId, "bus:circle");
   assert.equal(state(9).stage, "egress");
-  assert.equal(between(10, .5).agents[0].stageProgress, .75);
+  assert.equal(between(10, .5).stageProgress, .75);
   assert.equal(state(11).place, "press");
   for (const tick of [0, 12, 24]) {
-    const bus = rows[tick].frame.vehicles[0];
+    const bus = at(at(rows, tick).frame.vehicles, 0);
     assert.equal(bus.stop, "north"); assert.deepEqual(bus.passengers, []); assert.equal(bus.lap, tick / 12);
   }
-  assert.deepEqual(createSession(input).step(1).frame.vehicles, rows[0].frame.vehicles);
-  assert.equal(frameTransition(rows.at(-1).frame, createSession(input).step(1).frame), null);
+  assert.deepEqual(createSession(input).step(1).frame.vehicles, at(rows, 0).frame.vehicles);
+  assert.equal(frameTransition(at(rows, -1).frame, createSession(input).step(1).frame), null);
   assert.equal(rows.flatMap(row => row.events).filter(event => event.kind === "service.alighted").length, 2);
 });
 
-for (const [name, build, verify] of [
-  ["conflicting private cars", crossingFiles, rows => assert.ok(rows.some(row => row.vehicles.some(car => car.waiting)))],
+type Verify = (rows: Observation[]) => void;
+const agreements: [string, () => ProjectFiles, Verify][] = [
+  ["conflicting private cars", crossingFiles, rows => assert.ok(rows.some(row => found(row.vehicles).some(car => car.waiting)))],
   ["a circulating service and its riders", serviceFiles, rows => {
-    assert.equal(rows.at(-1).vehicles[0].lap, 2);
+    assert.equal(at(at(rows, -1).vehicles, 0).lap, 2);
     assert.equal(rows.flatMap(row => row.events).filter(e => e.kind === "service.boarded").length, 2);
   }],
-]) test("browser, downloaded and native sessions agree on " + name, {
+];
+for (const [name, build, verify] of agreements) test("browser, downloaded and native sessions agree on " + name, {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 40000,
 }, async t => {
-  const { chromium } = await import(process.env.NOOPOLIS_PLAYWRIGHT);
+  const { chromium } = (await import(process.env.NOOPOLIS_PLAYWRIGHT ?? "playwright-core")) as typeof import("playwright-core");
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true });
   const files = build(), input = sessionInput(files);
-  const rows = await page.evaluate(({ input, source }) => new Promise((resolve, reject) => {
+  const rows = await page.evaluate(({ input, source }) => new Promise<string>((resolve, reject) => {
     const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
     const worker = new Worker(url);
     let recording = "";
-    worker.onmessage = ({ data }) => {
+    worker.onmessage = ({ data }: MessageEvent<{ type: string; chunk?: string; message?: string }>) => {
       if (data.type === "chunk") recording += data.chunk;
       else if (data.type === "complete" || data.type === "error") {
         worker.terminate(); URL.revokeObjectURL(url);
@@ -289,12 +312,14 @@ for (const [name, build, verify] of [
     worker.onerror = event => { worker.terminate(); URL.revokeObjectURL(url); reject(Error(event.message)); };
     worker.postMessage({ type: "record", input });
   }), { input, source: engineSource() });
-  if (Object.values(parse(input.world).services || {}).some(line => line.mode === "bus")) {
+  const services = (parse(input.world) as { services?: Record<string, { mode?: string }> }).services;
+  if (Object.values(services || {}).some(line => line.mode === "bus")) {
     const replay = await page.evaluate(async ({ input, source }) => {
       const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
       const worker = new Worker(url);
-      const request = command => new Promise((resolve, reject) => {
-        worker.onmessage = ({ data }) => data.type === "frame" ? resolve(data.frame) : reject(Error(data.message));
+      const request = (command: object) => new Promise<{ tick: number; loop: number }>((resolve, reject) => {
+        worker.onmessage = ({ data }: MessageEvent<{ type: string; frame: { tick: number; loop: number }; message?: string }>) =>
+          data.type === "frame" ? resolve(data.frame) : reject(Error(data.message));
         worker.onerror = e => reject(Error(e.message));
         worker.postMessage(command);
       });
@@ -316,23 +341,24 @@ for (const [name, build, verify] of [
   }
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-driving-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
-  for (const [file, contents] of Object.entries({ ...files, ...liveChecks(files["live-session.json"]) })) {
+  const settings = files["live-session.json"];
+  for (const [file, contents] of Object.entries({ ...files, ...liveChecks(typeof settings === "string" ? settings : undefined) })) {
     const dest = path.join(dir, file);
     await mkdir(path.dirname(dest), { recursive: true });
     await writeFile(dest, contents);
   }
-  const run = (...args) => promisify(execFile)(process.execPath, args, { cwd: dir });
+  const run = (...args: string[]) => promisify(execFile)(process.execPath, args, { cwd: dir });
   await run("preview/play.mjs", "--verify", "--record", "--acts");
   assert.equal(await readFile(path.join(dir, "session.jsonl"), "utf8"), rows);
-  const observations = rows.trim().split("\n").map(line => JSON.parse(line));
+  const observations = rows.trim().split("\n").map(line => JSON.parse(line) as Observation);
   verify(observations);
   if (process.env.NOOPOLIS_LIVE_SPAWNFILE && process.env.NOOPOLIS_LIVE_SIMFILE) {
     await run(process.env.NOOPOLIS_LIVE_SPAWNFILE, "compile", ".", "--out", "cast");
     await run(process.env.NOOPOLIS_LIVE_SIMFILE, "run", input.settings.world, "--local", "--ticks", String(input.settings.ticks),
       "--run-id", "noopolis-live", "--acts", "session-acts.json", "--spawnfile-report", "cast/spawnfile-report.json", "--out", "native");
-    const native = JSON.parse(await readFile(path.join(dir, "native", "telemetry.json"), "utf8"));
+    const native = JSON.parse(await readFile(path.join(dir, "native", "telemetry.json"), "utf8")) as { samples: unknown };
     assert.deepEqual(native.samples, observations.map(row => row.sample));
-    const nativeLedger = (await readFile(path.join(dir, "native", "ledger.jsonl"), "utf8")).trim().split("\n").map(row => JSON.parse(row));
+    const nativeLedger = (await readFile(path.join(dir, "native", "ledger.jsonl"), "utf8")).trim().split("\n").map(row => JSON.parse(row) as SimEvent);
     assert.deepEqual(nativeLedger.filter(e => e.kind.startsWith("service.")), observations.flatMap(row => row.events.filter(e => e.kind.startsWith("service."))));
   }
 });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { parse } from "yaml";
 import { societyPresets, projectFromTemplate } from "../presets/index.js";
 import { validateSociety } from "@noopolis/model";
-import { projectFiles } from "../export/index.js";
+import { projectFiles } from "../simulation/export/index.ts";
 import { evianReplay, forecastBrief, setInterests, leadersIn } from "./summit-replay.js";
 import { newsWeek, archiveDigests, cutoff, publicBriefs } from "./summit-archive.js";
 import { evaluationFiles, overlap, summitRecord } from "./summit-evaluation.js";

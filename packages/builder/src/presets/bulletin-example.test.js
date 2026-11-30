@@ -5,7 +5,7 @@ import { bulletinFiles } from "./bulletin-example.js";
 import { registryWorld } from "./presets.js";
 import { suggestCallSign } from "@noopolis/model";
 import { robotHardware } from "../worlds/contract/index.ts";
-import { projectFiles } from "../export/index.js";
+import { projectFiles } from "../simulation/export/index.ts";
 
 const edition = registryWorld("society/evening-edition");
 const reader = edition.people.find((p) => p.id === "dial"), producer = edition.people.find((p) => p.id === "kit");

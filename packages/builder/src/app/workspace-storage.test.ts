@@ -2,7 +2,7 @@ import { test, type TestContext } from "vitest";
 import assert from "node:assert/strict";
 import { emptySociety, emptyWorkspace, mergeWorkspace, STORAGE, withoutProject, type RoadChange, type Society,
   type Workspace } from "@noopolis/model";
-import { draftKey, folderDismissed, restoreFolder } from "../export/index.js";
+import { draftKey, folderDismissed, restoreFolder } from "../simulation/export/index.ts";
 import { workspaceStorage } from "./workspace-storage.ts";
 
 function browserStorage(t: TestContext, initial: Workspace): Map<string, string> {

@@ -1,31 +1,52 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { canalMetropolis, registryWorld } from "../presets/index.js";
-import { liveSessionFiles } from "./live-design.js";
-import { romanEmpireScene, metropolisScene } from "../worlds/contract/index.ts";
-import { installStreetClearance } from "./street-clearance.js";
-import { indoorTripFraction, createStreetRouter } from "../worlds/contract/index.ts";
+import { canalMetropolis, registryWorld } from "../../presets/index.js";
+import { liveSessionFiles } from "./live-design.ts";
+import { romanEmpireScene, metropolisScene } from "../../worlds/contract/index.ts";
+import { installStreetClearance } from "./street-clearance.ts";
+import type { ClearanceSettings } from "./street-clearance.ts";
+import type { RoutedPath } from "./live-streets.ts";
+import { indoorTripFraction, createStreetRouter } from "../../worlds/contract/index.ts";
+
+type Rows = number[][];
+type TestClearance = { body?: string; blocked?: boolean; path?: Rows; reverse_path?: Rows };
+type TestRoute = { from: string; to: string; direction: string; travel_ticks?: number; mode?: string; clearance?: Record<string, TestClearance> };
+type TestMove = { action: string; route: string; agent: string; to: string; with?: string[] };
+type TestBody = { place?: string; at?: number[]; size?: number[]; service?: unknown };
+type TestWorld = {
+  places: Record<string, object>;
+  presence: Record<string, string>;
+  routes: { commute: TestRoute } & Record<string, TestRoute>;
+  rules: Record<string, { fire: string; when: object; do: TestMove[] }>;
+  bodies?: Record<string, TestBody>;
+};
+const n = (values: number[] | undefined, i: number): number => values?.[i] ?? NaN;
+type Sampled = NonNullable<RoutedPath>;
+function assertSampled(path: RoutedPath): asserts path is Sampled & { driveRange: NonNullable<Sampled["driveRange"]> } {
+  assert.ok(path?.driveRange);
+}
 
 test("the 200-resident preset fits all private trips in the public browser source budget", () => {
   const project = canalMetropolis();
   const files = liveSessionFiles(project, {});
-  const session = JSON.parse(files["live-session.json"]);
-  const native = parse(files[session.world]);
+  const session = JSON.parse(String(files["live-session.json"])) as ClearanceSettings & { world: string };
+  const source = String(files[session.world]);
+  const native = parse(source) as TestWorld;
   installStreetClearance(project, native, session);
   const routes = Object.values(native.routes).filter(route => route.mode === "car");
-  assert.equal(Object.values(native.bodies).filter(body => !body.service).length, 10);
+  assert.equal(Object.values(native.bodies ?? {}).filter(body => !body.service).length, 10);
   assert.equal(routes.length, 20);
-  assert.ok(routes.every(route => Object.values(route.clearance).every(c => c.body && c.path.length > 1)));
-  assert.ok(Buffer.byteLength(files[session.world]) < 1024 * 1024);
+  assert.ok(routes.every(route => Object.values(route.clearance ?? {}).every(c => c.body && Number(c.path?.length) > 1)));
+  assert.ok(Buffer.byteLength(source) < 1024 * 1024);
 });
 
 const home = "home-alder",
   office = "lockside-works",
   driver = "relay-001";
-const angle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
-const settings = () => ({ anchors: { apartment: home, desk: office } });
-function world(people = [driver], mode = "car") {
+const angle = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const settings = (): ClearanceSettings => ({ anchors: { apartment: home, desk: office } });
+function world(people = [driver], mode = "car"): TestWorld {
   return {
     places: { apartment: {}, desk: {} },
     presence: Object.fromEntries(people.map((id) => [id, "apartment"])),
@@ -38,44 +59,48 @@ function world(people = [driver], mode = "car") {
     ),
   };
 }
-function interpolate(rows, p) {
-  const i = rows.findIndex((row) => row[0] >= p);
-  if (i <= 0) return rows[i === 0 ? 0 : rows.length - 1].slice(1);
+function interpolate(rows: Rows, p: number): number[] {
+  const i = rows.findIndex((row) => n(row, 0) >= p);
+  if (i <= 0) return (rows[i === 0 ? 0 : rows.length - 1] ?? []).slice(1);
   const a = rows[i - 1],
     b = rows[i],
-    t = (p - a[0]) / (b[0] - a[0]);
-  return [1, 2, 3, 4].map((k) => a[k] + t * (k === 4 ? angle(a[k], b[k]) : b[k] - a[k]));
+    t = (p - n(a, 0)) / (n(b, 0) - n(a, 0));
+  return [1, 2, 3, 4].map((k) => n(a, k) + t * (k === 4 ? angle(n(a, k), n(b, k)) : n(b, k) - n(a, k)));
 }
 
 test("native paths hold the real parked car during access walks and follow both directed lanes within 2.5 cm", () => {
   const design = canalMetropolis(1),
     native = world(),
     config = settings();
-  native.rules["depart_" + driver].do[0].with = [design.people[1].id];
+  const departure = native.rules["depart_" + driver]?.do[0];
+  assert.ok(departure);
+  departure.with = [design.people[1].id];
   const original = structuredClone(native.rules);
   assert.equal(installStreetClearance(design, native, config), true);
   assert.deepEqual(native.rules, original);
   const id = "car:" + driver,
-    body = native.bodies[id],
-    clearance = native.routes.commute.clearance[driver];
-  assert.deepEqual(Object.keys(native.bodies), [id]);
+    body = native.bodies?.[id],
+    clearance = native.routes.commute.clearance?.[driver];
+  assert.ok(body && clearance?.path && clearance.reverse_path);
+  assert.deepEqual(Object.keys(native.bodies ?? {}), [id]);
   assert.equal(clearance.body, id);
   assert.equal(body.place, "apartment");
-  const slots = config.parking[id];
-  assert.ok(slots[home] && slots[office] && slots[home] !== slots[office]);
+  const slots = config.parking?.[id];
+  assert.ok(slots && slots[home] && slots[office] && slots[home] !== slots[office]);
   const router = createStreetRouter(metropolisScene(design));
-  assert.deepEqual(body.at, clearance.path[0].slice(1));
+  assert.deepEqual(body.at, clearance.path[0]?.slice(1));
   for (const [a, b, rows] of [
     [home, office, clearance.path],
     [office, home, clearance.reverse_path],
-  ]) {
-    const path = router(a, b, "car", { vehicleId: id, fromParking: slots[a], toParking: slots[b] });
-    assert.equal(rows[0][0], 0);
-    assert.equal(rows.at(-1)[0], 1);
-    assert.deepEqual(rows[0].slice(1), rows[1].slice(1));
-    assert.deepEqual(rows.at(-1).slice(1), rows.at(-2).slice(1));
+  ] as const) {
+    const path = router(a, b, "car", { vehicleId: id, fromParking: slots[a], toParking: slots[b] }) as RoutedPath;
+    assertSampled(path);
+    assert.equal(rows[0]?.[0], 0);
+    assert.equal(rows.at(-1)?.[0], 1);
+    assert.deepEqual(rows[0]?.slice(1), rows[1]?.slice(1));
+    assert.deepEqual(rows.at(-1)?.slice(1), rows.at(-2)?.slice(1));
     assert.ok(rows.length < 100, "straight segments need only endpoints");
-    assert.ok(rows.every((r, i) => !i || r[0] > rows[i - 1][0]));
+    assert.ok(rows.every((r, i) => !i || n(r, 0) > n(rows[i - 1], 0)));
     for (let i = 0; i <= 2500; i++) {
       const p = i / 2500;
       const d = ((p - indoorTripFraction) / (1 - 2 * indoorTripFraction)) * path.length;
@@ -86,12 +111,12 @@ test("native paths hold the real parked car during access walks and follow both 
             ? path.driveRange.exit
             : path.atDistance(d);
       const actual = interpolate(rows, p);
-      const error = Math.hypot(...expected.at.map((v, k) => v - actual[k]));
+      const error = Math.hypot(...expected.at.map((v, k) => v - n(actual, k)));
       assert.ok(error <= 0.025, "native straight interpolation deviated " + error + " m");
-      assert.ok(Math.abs(angle(expected.heading, actual[3])) < 0.025, "body yaw agrees with the street tangent");
+      assert.ok(Math.abs(angle(expected.heading, n(actual, 3))) < 0.025, "body yaw agrees with the street tangent");
     }
   }
-  assert.deepEqual(clearance.path.at(-1).slice(1), clearance.reverse_path[0].slice(1));
+  assert.deepEqual(clearance.path.at(-1)?.slice(1), clearance.reverse_path[0]?.slice(1));
   assert.equal(installStreetClearance(design, native, config), false);
 });
 
@@ -110,14 +135,14 @@ test("only available starting bays get bodies, occupied destination bays can que
   assert.equal(installStreetClearance(design, reversed, other), true);
   assert.deepEqual(cfg.parking, other.parking);
   assert.deepEqual(native.routes.commute.clearance, reversed.routes.commute.clearance);
-  assert.equal(Object.keys(native.bodies).length, capacity);
-  const initial = new Set(Object.values(cfg.parking).map((place) => place[home]));
+  assert.equal(Object.keys(native.bodies ?? {}).length, capacity);
+  const initial = new Set(Object.values(cfg.parking ?? {}).map((place) => place[home]));
   assert.equal(initial.size, capacity);
   assert.ok(
-    Object.values(cfg.parking).every((s) => initial.has(s[office])),
+    Object.values(cfg.parking ?? {}).every((s) => initial.has(s[office])),
     "all arrivals must share occupied space",
   );
-  assert.equal(Object.values(native.routes.commute.clearance).filter((c) => c.blocked).length, 2);
+  assert.equal(Object.values(native.routes.commute.clearance ?? {}).filter((c) => c.blocked).length, 2);
 });
 
 test("authored bodies and clearance declarations are kept and unmapped car moves fail closed", () => {
@@ -139,7 +164,7 @@ test("authored bodies and clearance declarations are kept and unmapped car moves
   const unknown = world(),
     settingsWithGap = { ...settings(), unmapped: ["apartment"] };
   assert.equal(installStreetClearance(design, unknown, settingsWithGap), true);
-  assert.deepEqual(unknown.routes.commute.clearance[driver], { blocked: true });
+  assert.deepEqual(unknown.routes.commute.clearance?.[driver], { blocked: true });
   assert.equal(unknown.bodies, undefined);
   const bus = world([driver], "bus");
   assert.equal(installStreetClearance(design, bus, cfg), false);
@@ -154,18 +179,21 @@ test("a Roman cart follows the composed regional road and the turnaround at the 
   native.routes.commute.direction = "one_way";
   const from = "rome-household",
     to = "ostia-workplace",
-    config = { anchors: { apartment: from, desk: to } };
+    config: ClearanceSettings = { anchors: { apartment: from, desk: to } };
   installStreetClearance(design, native, config);
-  const data = native.routes.commute.clearance[lead],
-    car = native.bodies[id],
-    slots = config.parking[id];
+  const data = native.routes.commute.clearance?.[lead],
+    car = native.bodies?.[id],
+    slots = config.parking?.[id];
+  assert.ok(data?.path && car && slots);
+  const rows = data.path;
   assert.equal(data.body, id);
-  assert.equal(car.size[0], 3.18);
-  const plan = createStreetRouter(romanEmpireScene(design))(from, to, "cart", {
+  assert.equal(car.size?.[0], 3.18);
+  const plan = (createStreetRouter(romanEmpireScene(design))(from, to, "cart", {
     vehicleId: id,
     fromParking: slots[from],
     toParking: slots[to],
-  });
+  }) as RoutedPath);
+  assertSampled(plan);
   assert.ok(plan.legs.some((leg) => leg.surface === "regional-road"));
   for (let i = 0; i <= 5000; i++) {
     const p = i / 5000,
@@ -176,8 +204,8 @@ test("a Roman cart follows the composed regional road and the turnaround at the 
         : distance >= plan.driveRange.end
           ? plan.driveRange.exit
           : plan.atDistance(distance);
-    const actual = interpolate(data.path, p);
-    assert.ok(Math.abs(angle(expected.heading, actual[3])) < 0.025);
-    assert.ok(Math.hypot(...expected.at.map((v, k) => v - actual[k])) < 0.025);
+    const actual = interpolate(rows, p);
+    assert.ok(Math.abs(angle(expected.heading, n(actual, 3))) < 0.025);
+    assert.ok(Math.hypot(...expected.at.map((v, k) => v - n(actual, k))) < 0.025);
   }
 });

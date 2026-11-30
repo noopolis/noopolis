@@ -14,6 +14,7 @@
   },
   "include": [
     "src",
+    "src/**/*.json",
     "scripts/marketplace.js",
     "scripts/marketplace-source.js",
     "scripts/*-driver.ts"

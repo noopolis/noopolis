@@ -6,7 +6,7 @@ import { sceneKind, sceneBranch, validTrip, teamFields, validateSociety } from "
 import { summitWorld, evianReplay } from "../../summit/index.js";
 import { cityLayout } from "../shared/layout/city-layout.ts";
 import { buildingLayout } from "../shared/layout/building-layout.ts";
-import { designFiles, openDesign } from "../../export/index.js";
+import { designFiles, openDesign } from "../../simulation/export/index.ts";
 import { strToU8, zipSync } from "fflate";
 
 test("each city inherits architecture and keeps its own override through ZIP export and reuse", async () => {

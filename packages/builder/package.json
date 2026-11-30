@@ -43,8 +43,8 @@
       "default": "./src/editor/index.js"
     },
     "./export": {
-      "types": "./types/src/export/index.d.ts",
-      "default": "./src/export/index.js"
+      "types": "./types/src/simulation/export/index.d.ts",
+      "default": "./src/simulation/export/index.ts"
     },
     "./forms": {
       "types": "./types/src/forms/index.d.ts",
@@ -55,8 +55,8 @@
       "default": "./src/library/index.js"
     },
     "./live": {
-      "types": "./types/src/live/index.d.ts",
-      "default": "./src/live/index.js"
+      "types": "./types/src/simulation/live/index.d.ts",
+      "default": "./src/simulation/live/index.ts"
     },
     "./presets": {
       "types": "./types/src/presets/index.d.ts",

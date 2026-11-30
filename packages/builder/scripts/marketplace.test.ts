@@ -4,9 +4,9 @@ import { mkdtemp, mkdir, writeFile, rm, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { loadOrganizations, organizationExamples } from "./marketplace.js";
-import { designFiles } from "../src/export/index.js";
+import { designFiles } from "../src/simulation/export/index.ts";
 import { readSource } from "@noopolis/model/folder";
-import { liveSessionFiles } from "../src/live/index.js";
+import { liveSessionFiles } from "../src/simulation/live/index.ts";
 import { captureTemplate, blankProject, projectFromTemplate } from "../src/presets/index.js";
 import { FORMAT, teamFields, focusSkin, sceneKind, type Society, type Team } from "@noopolis/model";
 import { parse } from "yaml";
@@ -77,7 +77,7 @@ test("folder-only contributions compile in stable order, from native Spawnfile a
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, contents);
     if (name.endsWith("Spawnfile")) {
-      const manifest = parse(contents);
+      const manifest = parse(String(contents));
       assert.ok(!("groupType" in manifest) && !("sceneRenderer" in manifest));
     }
   }

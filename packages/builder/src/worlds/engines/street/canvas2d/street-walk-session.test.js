@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { canalMetropolis } from "../../../../presets/index.js";
-import { engineModule, sessionInput } from "../../../../live/index.js";
-import { projectFiles } from "../../../../export/index.js";
+import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
+import { projectFiles } from "../../../../simulation/export/index.ts";
 
 const { createSession } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
 function homeEntrance(input) {

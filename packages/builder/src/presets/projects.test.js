@@ -9,7 +9,7 @@ import {
   projectTemplates,
 } from "./projects.js";
 import { captureTemplate, placeTemplate } from "./templates.js";
-import { projectFiles } from "../export/index.js";
+import { projectFiles } from "../simulation/export/index.ts";
 import { demo, validateSociety } from "@noopolis/model";
 import { buildScene } from "@noopolis/model";
 import { presets, registryWorld, societyPresets } from "./presets.js";

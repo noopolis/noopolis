@@ -1,0 +1,33 @@
+import type { Society } from "@noopolis/model";
+import { streetContext } from "../../worlds/contract/index.ts";
+import type { installStreetNavigation, installTransitServices, streetClearancePath, StreetContext } from "../../worlds/contract/index.ts";
+
+type NavigationStreets = NonNullable<ReturnType<Parameters<typeof installStreetNavigation>[2]>>;
+type TransitStreets = NonNullable<ReturnType<Parameters<typeof installTransitServices>[2]>>;
+export type RoutedPath = Parameters<typeof streetClearancePath>[0];
+
+export interface ParkingSlot { id: string; at: number[]; heading: number; length: number; width: number }
+export interface StreetSection { id: string; label: string }
+export interface StreetSite { siteId?: string | undefined; offstage?: boolean | undefined; door?: unknown }
+
+// What the live session reads from the street context besides what the street installers name.
+interface LiveStreetParts {
+  city: {
+    residentScale?: number;
+    streetPaths: { parking?: Map<string, ParkingSlot>; roads?: StreetSection[]; walkways?: StreetSection[] };
+  };
+  router: {
+    (from: string, to: string, mode: string, options: { vehicleId: string; fromParking: ParkingSlot; toParking: ParkingSlot }): RoutedPath;
+    parkingSpaces(site: string): ParkingSlot[];
+  };
+  locate(place: string, actor: string): StreetSite;
+}
+// One street skin's placement of doors, curbs, bays and roads, as every live installer reads it.
+export type LiveStreets = LiveStreetParts & StreetContext & NavigationStreets & TransitStreets;
+export type LiveStreetsReader = () => LiveStreets | undefined;
+
+// The engine builds the full street context; the contract names only the parts its own callers use.
+export function liveStreets(project: Society): LiveStreetsReader {
+  const read = streetContext(project);
+  return () => (read() as LiveStreets | null) ?? undefined;
+}

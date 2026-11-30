@@ -3,8 +3,8 @@ import { test } from "vitest";
 import { parse } from "yaml";
 import { canalMetropolis } from "../../../../presets/index.js";
 import { citySurfaceIndex } from "../../../shared/canvas2d/city-surfaces.js";
-import { sessionInput } from "../../../../live/index.js";
-import { projectFiles } from "../../../../export/index.js";
+import { sessionInput } from "../../../../simulation/live/index.ts";
+import { projectFiles } from "../../../../simulation/export/index.ts";
 import { steppedBridge } from "./street-footbridge.ts";
 import { metropolisScene, neighborhoodScene } from "../canvas2d/street-models.js";
 

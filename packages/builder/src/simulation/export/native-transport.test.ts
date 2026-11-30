@@ -3,13 +3,13 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parse, stringify } from "yaml";
-import { canalMetropolis, blankProject, projectFromTemplate, presets } from "../presets/index.js";
+import { canalMetropolis, blankProject, projectFromTemplate, presets } from "../../presets/index.js";
 import { test, type TestContext } from "vitest";
 import { FORMAT, authoredTransportModes, configurePublicTransport, readPublicTransport, type ProjectFiles, type Society } from "@noopolis/model";
 import { readSource } from "@noopolis/model/folder";
-import { editorTransitCapacity, installWorldPackage, applyDailyRoutines } from "../world/index.js";
-import { liveSessionFiles } from "../live/index.js";
-import { projectFiles } from "./io.js";
+import { editorTransitCapacity, installWorldPackage, applyDailyRoutines } from "../../world/index.js";
+import { liveSessionFiles } from "../live/index.ts";
+import { projectFiles } from "./io.ts";
 
 function text(files: ProjectFiles, name: string): string {
   const value = files[name];

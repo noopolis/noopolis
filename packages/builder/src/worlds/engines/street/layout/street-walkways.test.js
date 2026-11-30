@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { parse } from "yaml";
 import { canalMetropolis, registryWorld } from "../../../../presets/index.js";
 import { pedestrianGraph, platformWalk } from "./indoor-navigation.ts";
-import { liveSessionFiles } from "../../../../live/index.js";
+import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { installStreetNavigation } from "./street-navigation.ts";
 import { installPedestrianNavigation } from "../canvas2d/street-pedestrian-navigation.js";
 import { streetContext } from "../canvas2d/street-paths-context.js";

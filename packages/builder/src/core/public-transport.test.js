@@ -6,7 +6,7 @@ import { emptyWorkspace, validateSociety } from "@noopolis/model";
 import { paletteSections } from "../editor/index.js";
 import { authoredPublicServices, authoredStreetTraffic, configurePublicTransport, effectivePublicTransport, readPublicTransport } from "@noopolis/model";
 import { editorTransitCapacity, installWorldPackage, removeTransportPackage, transportAction } from "../world/index.js";
-import { projectFiles } from "../export/index.js";
+import { projectFiles } from "../simulation/export/index.ts";
 
 test("new cities pick their own public transport and old designs keep their implicit services", () => {
   assert.deepEqual(readPublicTransport(blankProject("New city")), {});

@@ -4,7 +4,7 @@ import { demo, emptySociety, teamSnapshot, validateSociety, descendants } from "
 import { absolute, buildScene } from "@noopolis/model";
 import { presets } from "./presets.js";
 import { captureTemplate, placeTemplate } from "./templates.js";
-import { projectFiles } from "../export/index.js";
+import { projectFiles } from "../simulation/export/index.ts";
 
 const get = (id) => presets.find((p) => p.id === "preset-" + id);
 

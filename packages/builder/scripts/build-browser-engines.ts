@@ -30,9 +30,9 @@ const result = await build({
   stdin: { contents: [
     "import { createBrowserWorld } from " + JSON.stringify(simfile.entry) + ";",
     "import { createBrowserOrganization } from " + JSON.stringify(spawnfile.entry) + ";",
-    'import { openLiveSession, attachLiveWorker } from "./src/live/live-runtime.js";',
-    'export { sessionInput } from "./src/live/live-input.js";',
-    'export { recordedTick } from "./src/live/live-runtime.js";',
+    'import { openLiveSession, attachLiveWorker } from "./src/simulation/live/live-runtime.ts";',
+    'export { sessionInput } from "./src/simulation/live/live-input.ts";',
+    'export { recordedTick } from "./src/simulation/live/live-runtime.ts";',
     "const engines = { createBrowserWorld, createBrowserOrganization };",
     "export const createSession = (input) => openLiveSession(input, engines);",
     'if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope) attachLiveWorker(self, engines);',
@@ -56,5 +56,5 @@ for (const file of Object.keys(result.metafile.inputs)) {
 }
 const licenses = [...notices].sort().join("\n");
 const artifact = { provenance, sha256, workerSha256, moduleFooter, licenses, gzip: gzipSync(source, { level: 9 }).toString("base64") };
-await writePayload(new URL("../src/live/browser-engine-payload.json", import.meta.url), JSON.stringify(artifact) + "\n");
+await writePayload(new URL("../src/simulation/live/browser-engine-payload.json", import.meta.url), JSON.stringify(artifact) + "\n");
 console.log("Built public browser engines", sha256, source.length, "bytes");

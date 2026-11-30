@@ -6,7 +6,7 @@ import { cityLayout, floorPlan } from "./city-layout.ts";
 import { streetMesh } from "../../engines/street/canvas2d/city-blocks.js";
 import { interiorMesh } from "../canvas2d/city-interiors.js";
 import { cityCamera, placeAt } from "../canvas2d/city-painter.js";
-import { projectFiles } from "../../../export/index.js";
+import { projectFiles } from "../../../simulation/export/index.ts";
 import { dropNode, teamFields, validateSociety } from "@noopolis/model";
 
 test("a home and school share the actual resident, including designs saved before household roles", () => {

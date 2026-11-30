@@ -3,8 +3,8 @@ import { test } from "vitest";
 import { blankProject, projectFromTemplate, societyPresets, presets, placeTemplate, registryWorld, wardAssembly } from "../presets/index.js";
 import { teamFields, commonArea, tripSites } from "@noopolis/model";
 import { applyDailyRoutines, routineCandidates } from "./daily-routines.js";
-import { projectFiles } from "../export/index.js";
-import { sessionInput, engineModule } from "../live/index.js";
+import { projectFiles } from "../simulation/export/index.ts";
+import { sessionInput, engineModule } from "../simulation/live/index.ts";
 
 const { createSession } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
 const staff = (id, teamIds) => ({ id, name: id, teamIds, role: "Editor", tools: [], story: "", goal: "", instructions: "" });

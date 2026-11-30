@@ -3,7 +3,7 @@ import * as React from "react";
 import { sharedItems } from "../library/index.js";
 import { count } from "../ui/index.ts";
 import { SocietyPreview } from "../workbench/shared/index.ts";
-import { folderDismissed } from "../export/index.js";
+import { folderDismissed } from "../simulation/export/index.ts";
 import { projectKinds, kindOfProject, projectTemplates, libraryKind } from "../presets/index.js";
 import { architectureKits } from "@noopolis/model";
 import { Action, Icon } from "../ui/index.ts";

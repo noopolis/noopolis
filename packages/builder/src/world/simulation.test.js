@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { parse } from "yaml";
 import { blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../presets/index.js";
 import { demo, dropNode, teamFields, validateSociety, attachAsset, effectiveConnections, setToolContext } from "@noopolis/model";
-import { projectFiles } from "../export/index.js";
+import { projectFiles } from "../simulation/export/index.ts";
 import { installWorldPackage, simulationSettings, updateSimulation } from "./simulation.js";
 
 test("world packages compose with native settings and preserve other files and clock fields", () => {

@@ -7,10 +7,10 @@ import { anchorsOnly } from "../../../shared/canvas2d/city-mesh.js";
 import { canalMetropolis, registryWorld, blankProject } from "../../../../presets/index.js";
 import { buildingLocator } from "../../../shared/canvas2d/live-anchors.js";
 import { streetContext } from "../canvas2d/street-paths-context.js";
-import { engineModule, sessionInput, frameTransition } from "../../../../live/index.js";
+import { engineModule, sessionInput, frameTransition } from "../../../../simulation/live/index.ts";
 import { teamFields, validateSociety } from "@noopolis/model";
 import { agentPose, normalizeLiveFrame } from "../../../contract/live-frame.ts";
-import { projectFiles } from "../../../../export/index.js";
+import { projectFiles } from "../../../../simulation/export/index.ts";
 
 const { createSession } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
 const gap = (a, b) => Math.hypot(...a.slice(0, 3).map((x, i) => x - b[i]));

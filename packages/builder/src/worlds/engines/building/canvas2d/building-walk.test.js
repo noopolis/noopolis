@@ -8,11 +8,11 @@ import { buildingLayout } from "../../../shared/layout/building-layout.ts";
 import { buildingFloor } from "../../../shared/canvas2d/building-mesh.js";
 import { summitScene } from "./summit-scene.js";
 import { anchorsOnly } from "../../../shared/canvas2d/city-mesh.js";
-import { designFiles } from "../../../../export/index.js";
+import { designFiles } from "../../../../simulation/export/index.ts";
 import { buildingLocator } from "../../../shared/canvas2d/live-anchors.js";
 import { emptyWorkspace, STORAGE, teamFields, validateSociety } from "@noopolis/model";
 import { agentPose, normalizeLiveFrame } from "../../../contract/live-frame.ts";
-import { frameTransition } from "../../../../live/index.js";
+import { frameTransition } from "../../../../simulation/live/index.ts";
 import { blankProject } from "../../../../presets/index.js";
 
 const distance = (p, q) => Math.hypot(...p.map((value, i) => value - q[i]));

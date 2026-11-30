@@ -53,5 +53,5 @@ export async function buildProjectChecks(): Promise<void> {
     newsroomDelivery: await readFile(new URL("newsroom-delivery.mjs", exports), "utf8"),
     support: gzipSync(contents(support), { level: 9 }).toString("base64"),
   };
-  await writePayload(new URL("src/export/project-check-payload.json", root), JSON.stringify(payload, null, 2) + "\n");
+  await writePayload(new URL("src/simulation/export/project-check-payload.json", root), JSON.stringify(payload, null, 2) + "\n");
 }

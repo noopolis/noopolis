@@ -1,5 +1,5 @@
 import { parse, stringify } from "yaml";
-import { designFiles, newsroomChecks } from "../export/index.js";
+import { designFiles, newsroomChecks } from "../simulation/export/index.ts";
 import { registryWorld } from "./presets.js";
 
 // The evening edition society (packages/registry/societies/evening-edition) and the parts the

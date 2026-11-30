@@ -1,0 +1,215 @@
+// The shapes a live session exchanges: what the Simfile and Spawnfile browser engines report each tick,
+// the session input the builder prepares, and the frames the scene draws.
+import type { RoadChange } from "@noopolis/model";
+
+// x, y, z and heading.
+export type Pose = number[];
+
+export interface LiveWeather { cloud: number; rain: number; wet: number; sun: number; wind: number; direction: number }
+export interface LiveDaylight { minute: number; light: number; phase: string }
+
+// How a walker is placed during one interval: corners reached at recorded times, or a queue at a door.
+export interface FootObservation {
+  at?: Pose | undefined;
+  awaitingEntry?: boolean | undefined;
+  awaitingPlace?: boolean | undefined;
+  trail?: Pose[] | undefined;
+  trailTimes?: number[] | undefined;
+  navigation?: string | undefined;
+  footStage?: string | undefined;
+  footProgress?: number | undefined;
+  footSegments?: FootSegment[] | undefined;
+}
+// A part of a walk between two fractions of the tick.
+export interface FootSegment extends FootObservation {
+  from: number;
+  to: number;
+  stage?: string;
+  startProgress?: number;
+  endProgress?: number;
+}
+
+// A traveller's journey fields, shared by agents and vehicles in a frame.
+export interface Journey {
+  id: string;
+  place?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  progress?: number | undefined;
+  route?: string | undefined;
+  departedAt?: number | undefined;
+  motion?: number[] | undefined;
+  arrivalMotion?: number[] | undefined;
+  stage?: string | undefined;
+  stageProgress?: number | undefined;
+  service?: string | undefined;
+  driver?: string | undefined;
+  fromParking?: string | undefined;
+  toParking?: string | undefined;
+  offstage?: boolean | undefined;
+  at?: Pose | undefined;
+  navigation?: string | undefined;
+}
+
+export interface FrameAgent extends Journey, FootObservation {
+  mode?: string | undefined;
+  board?: string | undefined;
+  alight?: string | undefined;
+  exitBody?: unknown;
+  vehicleId?: string | undefined;
+  arrivalFoot?: FootObservation | undefined;
+  footMoving?: boolean | undefined;
+}
+
+export interface FrameVehicle extends Journey {
+  mode?: string | undefined;
+  parking?: string | undefined;
+  trail?: Pose[] | undefined;
+  waiting?: boolean | undefined;
+  passengers?: string[] | undefined;
+  stop?: string | undefined;
+  lap?: number | undefined;
+}
+
+export interface LiveFrame {
+  tick: number;
+  loop: number;
+  agents: FrameAgent[];
+  weather?: LiveWeather | undefined;
+  physicalWalk?: true;
+  roadSections?: string[];
+  closedRoads?: string[];
+  daylight?: LiveDaylight;
+  simTime?: number;
+  vehicles?: FrameVehicle[];
+  trafficDistance?: number | undefined;
+  renderTick?: number;
+}
+
+// One Simfile observation.
+export interface SimTrip extends FootObservation {
+  agent: string;
+  from: string;
+  to: string;
+  route?: string;
+  mode?: string;
+  ticksRemaining: number;
+  progress?: number;
+  departedAt?: number;
+  motion?: number[];
+  body?: string;
+  driver?: string;
+  service?: string;
+  board?: string;
+  alight?: string;
+  stage?: string;
+  stageProgress?: number;
+  exitBody?: unknown;
+  footPlacement?: unknown;
+}
+export interface SimBody extends FrameVehicle { size?: number[] }
+export interface SimSample {
+  tick: number;
+  sim_time: number;
+  variables: Record<string, number>;
+  occupancy: Record<string, string[]>;
+  transit: SimTrip[];
+  bodies?: SimBody[];
+  closedSections?: string[];
+}
+export interface EventPayload extends FootObservation {
+  place?: string;
+  rule?: string;
+  route?: string;
+  mode?: string;
+  body?: string;
+  driver?: string;
+  service?: unknown;
+  motion?: number[];
+  footPlacement?: unknown;
+}
+export interface SimEvent {
+  kind: string;
+  actor?: string;
+  target?: string;
+  event_id?: string;
+  cause_event_ids?: string[];
+  payload: EventPayload;
+}
+
+export interface BrowserWorld {
+  readonly tick: number;
+  readonly done: boolean;
+  readonly warnings: string[];
+  step(actions: unknown[]): { sample: SimSample; events: SimEvent[]; actResults: unknown[] };
+  finish(): SimEvent[];
+  scheduleNavigation(changes: RoadChange[]): string[];
+}
+export interface BrowserOrganization {
+  agentIds: string[];
+  step(tick: number, observed: Record<string, number | undefined>): { actions: unknown[]; messages: unknown[] };
+}
+// The public browser exports of Simfile and Spawnfile, bundled into the engine worker.
+export interface BrowserEngines {
+  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number }): BrowserWorld;
+  createBrowserOrganization(manifests: Record<string, string>, options: { seed: string | undefined; root: string }): BrowserOrganization;
+}
+
+// A private car or cart: the moves that drive it and where it is parked before its first drive.
+export interface VehicleMove {
+  rule: string;
+  route: string;
+  from: string;
+  to: string;
+  driver: string;
+  companions: string[];
+  mode: VehicleMode;
+  id: string;
+}
+export type VehicleMode = "car" | "cart";
+export interface VehicleOwner { driver: string; mode: VehicleMode; id: string }
+export interface ParkedVehicle extends VehicleOwner { place: string | undefined }
+export interface VehiclePlan { moves: VehicleMove[]; parked: ParkedVehicle[] }
+
+// The public transport a session runs: a bus fleet, a rail line or both.
+export interface SessionTransport { buses?: { count?: number }; rail?: { mode: "bus" | "train" | "tram" } }
+
+// live-session.json as the builder writes it.
+export interface SessionSettings {
+  version: number;
+  world: string;
+  ticks: number;
+  startMinute: number;
+  warnings: string[];
+  publicTransport?: SessionTransport;
+  environment?: { weather?: unknown; daylight?: boolean };
+  worldOnly?: boolean;
+  capabilities?: string[];
+  anchors?: Record<string, string>;
+  unmapped?: string[];
+  checks?: unknown[];
+  parking?: Record<string, Record<string, string>>;
+  roadLabels?: Record<string, string>;
+  transitStopLabels?: Record<string, Record<string, string>>;
+  [key: string]: unknown;
+}
+
+// What the worker needs to open one session.
+export interface SessionInput {
+  settings: SessionSettings;
+  world: string;
+  manifests: Record<string, string>;
+  seed: string | undefined;
+  organizationRoot: string;
+  publicVariables: string[];
+  places: Record<string, unknown>;
+  physicalWalk?: true;
+  pedestrianClearance?: { minimum: number; starts: Record<string, unknown> };
+  roadSections?: string[];
+  roadChanges?: unknown[];
+  bodySizes?: Record<string, unknown>;
+  transitStops?: Record<string, Record<string, string>>;
+  minutesPerTick?: number;
+  terminals?: Record<string, { stop: string; dwell: unknown }>;
+  privateVehicles?: VehiclePlan | null;
+}

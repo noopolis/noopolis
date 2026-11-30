@@ -1,5 +1,5 @@
 import { esc as e, iconMarkup as icon, drawIcons } from "../ui/index.ts";
-import { downloadZip } from "../export/index.js";
+import { downloadZip } from "../simulation/export/index.ts";
 import { topics, publicBriefs, archiveURL, forecastBrief, leadersIn, setInterests, evaluationFiles, overlap, practice, validationCases, summitRecord } from "../summit/index.js";
 
 const button = (action, label, cls = "button outline") =>
