@@ -1,4 +1,4 @@
-import { cityLayout } from "../city/index.js";
+import { cityLayout } from "../worlds/contract/index.ts";
 import { transportCity, isHousehold } from "@noopolis/model";
 import { pruneWorldActivities } from "./world-activities-records.js";
 import { sameFields } from "./world-population-records.js";

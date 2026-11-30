@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { canalMetropolis, registryWorld } from "../presets/index.js";
-import { cityLayout } from "../city/index.js";
+import { cityLayout } from "../worlds/contract/index.ts";
 import { designFiles, projectFiles } from "../export/index.js";
 import { engineModule, sessionInput } from "../live/index.js";
 import { populationInfo, resizeWorldPopulation } from "./world-population.js";

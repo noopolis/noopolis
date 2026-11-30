@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { canalMetropolis } from "../../../presets/index.js";
+import { floorInWorld } from "../canvas2d/city-cutaway.js";
+import { anchorsOnly } from "../canvas2d/city-mesh.js";
+import { indoorEdges, pedestrianGraph } from "../../engines/street/layout/indoor-navigation.ts";
+import { indoorWalk } from "./indoor-walk.ts";
+import { streetLocator } from "../canvas2d/live-anchors.js";
+import { streetNavigation } from "../canvas2d/street-world-navigation.js";
+import { metropolisScene, neighborhoodScene } from "../../engines/street/canvas2d/street-models.js";
+import { streetPose } from "../../engines/street/canvas2d/street-movement.js";
+import { createStreetRouter } from "../../engines/street/canvas2d/street-paths.js";
+
+const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+const sequence = items => items.filter((value, i) => !i || items[i - 1] !== value);
+
+test("only the narrow side of a facade door shares a passage between arriving and departing walkers", () => {
+  const floor = { index: 0, sy: 1, base: .2, hallZ: 0, passages: [{ bounds: [0, 6, 1, 5], door: [3, .2, 1] }] };
+  function through(x) {
+    const entrance = [x, .13, 5.4], building = { id: "school", entrance };
+    const room = { at: [2, .2, 3], inside: { id: building.id, floor: 0 }, indoor: indoorWalk(building, () => floor) };
+    const enter = indoorEdges(undefined, room), leave = indoorEdges(room, undefined);
+    const nav = { nodes: [], links: [] }, graph = pedestrianGraph(nav, 1);
+    graph.gates(enter, 0, 1);
+    graph.gates(leave, 0, 1);
+    graph.finish();
+    return { nav, enter, leave };
+  }
+  const { nav, enter, leave } = through(0);
+  const section = enter[0].single;
+  assert.match(section || "", /^walk\/threshold\/school\//);
+  assert.equal(leave.at(-1).single, section);
+  assert.deepEqual(nav.single_file, [section]);
+  const [[a, b], [c, d]] = nav.links.filter(edge => edge[2] === section);
+  assert.deepEqual([a, b], [d, c]);
+  assert.equal(through(3).nav.single_file, undefined);
+});
+
+function trace(project, render, id, from, to) {
+  const city = render(project), route = createStreetRouter(city);
+  const resolve = streetLocator(city, project, streetNavigation(city, project).resolve);
+  const start = resolve(from, id), end = resolve(to, id), person = project.people.find(p => p.id === id);
+  const locate = key => key === from ? start : end;
+  const scale = render === neighborhoodScene ? .7 : 1;
+  const poses = Array.from({ length: 1201 }, (_, i) => streetPose({
+    id, from, to, mode: "walk", moving: true, progress: i / 1200,
+  }, locate, route, person, scale));
+  const floors = new Map();
+  for (const p of poses.filter(p => p.inside)) {
+    const { id: building, floor: index } = p.inside, key = building + "/" + index;
+    if (!floors.has(key)) floors.set(key, floorInWorld(city.buildings.get(building), index, anchorsOnly));
+    const floor = floors.get(key);
+    for (const [a, b] of floor.partitions) {
+      const dx = b[0] - a[0], dz = b[2] - a[2];
+      const t = Math.max(0, Math.min(1, ((p.at[0] - a[0]) * dx + (p.at[2] - a[2]) * dz) / (dx * dx + dz * dz)));
+      const gap = Math.hypot(p.at[0] - a[0] - dx * t, p.at[2] - a[2] - dz * t);
+      assert.ok(gap > .025, id + " walked into a physical partition on " + key);
+    }
+  }
+  assert.ok(distance(poses[0].at, start.at) < .00001);
+  assert.ok(distance(poses.at(-1).at, end.at) < .00001);
+  assert.equal(poses[0].scale, Math.min(scale, start.interiorScale));
+  assert.equal(poses.at(-1).scale, Math.min(scale, end.interiorScale));
+  if (start.siteId !== end.siteId) assert.ok(poses.some(p => !p.inside && p.scale === scale));
+  for (let i = 1; i < poses.length; i++)
+    assert.ok(distance(poses[i].at, poses[i - 1].at) < .23, "the path stays continuous across each threshold");
+  return { city, poses, floors, start, end };
+}
+
+test("an upstairs resident walks down to the street, and another climbs two floors to get home", () => {
+  const project = canalMetropolis(3);
+  const down = trace(project, metropolisScene, "spindle-003", "home-amber", "lockside-works");
+  assert.ok(down.start.seated && down.end.seated);
+  assert.ok(down.poses.some(p => p.inside?.id === down.end.siteId && p.surface === "aisle"));
+  assert.deepEqual(down.start.indoor(down.start, down.start)(.5).at, down.start.at);
+  assert.deepEqual(sequence(down.poses.filter(p => p.inside?.id === down.start.siteId).map(p => p.inside.floor)), [1, 0]);
+  const onStairs = down.poses.filter(p => p.surface === "stairs" || p.surface === "landing");
+  const low = down.floors.get(down.start.siteId + "/0"), high = down.floors.get(down.start.siteId + "/1");
+  const mid = [(low.stairs.foot[0] + high.stairs.top[0]) / 2, (low.base + high.base) / 2,
+    (low.stairs.foot[2] + high.stairs.top[2]) / 2];
+  assert.ok(onStairs.some(p => distance(p.at, mid) < .12), "the floor change occurs over the drawn staircase");
+  assert.ok(down.poses.some(p => distance(p.at, down.start.door) < .02));
+  assert.ok(down.poses.some(p => distance(p.at, down.end.door) < .02));
+  const up = trace(project, metropolisScene, "orbit-006", "lockside-works", "home-anvil");
+  assert.deepEqual(sequence(up.poses.filter(p => p.inside?.id === up.end.siteId).map(p => p.inside.floor)), [0, 1, 2]);
+  const neighborhood = trace(project, neighborhoodScene, "spindle-003", "home-amber", "lockside-works");
+  assert.ok(neighborhood.poses.some(p => p.surface === "doorway"));
+});
+
+test("visits between apartments stay inside, and a newsroom's departments connect through their actual doors", () => {
+  const project = canalMetropolis(3);
+  const visit = trace(project, metropolisScene, "spindle-003", "home-amber", "home-anvil");
+  assert.ok(visit.poses.every(p => p.inside?.id === visit.start.siteId));
+  assert.deepEqual(sequence(visit.poses.map(p => p.inside.floor)), [1, 2]);
+  const office = project.teams.find(team => team.id === "lockside-works");
+  office.sceneRenderer = "building";
+  for (const id of ["reporting", "editing"]) project.teams.push({ id, name: id, parentId: office.id, groupType: "Team" });
+  for (const p of project.people) if (p.teamIds.includes(office.id))
+    p.teamIds = [p.teamIds[0], p.id === "spindle-003" ? "editing" : "reporting"];
+  const meeting = trace(project, metropolisScene, "spindle-003", "editing", "reporting");
+  assert.ok(meeting.poses.every(p => p.inside?.id === office.id && p.inside.floor === 0));
+  const floor = meeting.floors.get(office.id + "/0");
+  assert.equal(floor.passages.length, 2);
+  for (const { door } of floor.passages)
+    assert.ok(meeting.poses.some(p => distance(p.at, door) < .025), "visit passes through the center of the room's opening");
+});
+
+test("a student entering a classroom from the street keeps clear of every other desk on the way", () => {
+  const project = canalMetropolis(), city = metropolisScene(project);
+  const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
+  const clearOf = (p, a, b) => {
+    const dx = b[0] - a[0], dz = b[2] - a[2], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(p[0] - a[0] - t * dx, p[2] - a[2] - t * dz);
+  };
+  const students = project.people.filter(p => p.teamIds?.includes("lockside-school"));
+  const seats = students.map(p => ({ id: p.id, spot: locate("lockside-school", p.id) })).filter(s => s.spot.seated);
+  assert.ok(seats.length >= 8, "the school seats its students");
+  const tight = [];
+  for (const { id, spot } of seats) {
+    const body = .65 * spot.interiorScale;
+    for (const [from, to] of [[undefined, spot], [spot, undefined]])
+      for (const { a, b } of spot.indoor(from, to).legs)
+        for (const other of seats) if (other.id !== id && Math.abs(other.spot.at[1] - a.at[1]) < .5 &&
+          clearOf(other.spot.at, a.at, b.at) < body - 1e-6)
+          tight.push(id + " passes " + other.id);
+  }
+  assert.deepEqual(tight, [], "a seated classmate would hold everyone behind them at the door for hours");
+});

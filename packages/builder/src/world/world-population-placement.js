@@ -1,4 +1,4 @@
-import { cityLayout } from "../city/index.js";
+import { cityLayout } from "../worlds/contract/index.ts";
 import { teamFields, isHousehold } from "@noopolis/model";
 
 const calls = ["Wick", "Beryl", "Clasp", "Tempo", "Glyph", "Folio", "Flute", "Skein", "Twill", "Vane", "Helix", "Reel"];

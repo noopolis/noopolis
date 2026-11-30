@@ -1,5 +1,6 @@
 import * as React from "react";
-import { sceneThumbnail, skinExample } from "../scene/index.js";
+import { sceneThumbnail } from "../worlds/manifest.ts";
+import { skinExample } from "../forms/index.js";
 
 import { skinPreviewUrl, skins } from "../core/index.js";
 

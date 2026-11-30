@@ -4,6 +4,10 @@
 import { z } from "zod";
 import { transportKindIds, transportTuningSchema } from "../skins/transport-kinds.ts";
 
+// The drawing engines a skin can name. The builder keeps one implementation of each.
+export const engineIds = ["street", "building", "hierarchy"] as const;
+export type EngineId = (typeof engineIds)[number];
+
 export const REGISTRY_FORMAT = "noopolis.registry.v2";
 export const registryKinds = ["society", "organization", "team", "skin"] as const;
 export type RegistryKind = (typeof registryKinds)[number];
@@ -99,7 +103,7 @@ export const skinBehaviorSchema = z.strictObject({
 export const skinEntrySchema = z.strictObject({
   kind: z.literal("skin"), ...common,
   // Which engine draws it and with which art set.
-  look: z.strictObject({ engine: z.enum(["street", "building", "hierarchy"]), artSet: slug }),
+  look: z.strictObject({ engine: z.enum(engineIds), artSet: slug }),
   picker: z.strictObject({ tab: z.string().min(1), icon: z.string().min(1) }),
   // The entry the Library shows as this skin's example.
   preview: entryRefSchema,

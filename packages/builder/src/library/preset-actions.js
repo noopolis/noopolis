@@ -1,7 +1,7 @@
 import { projectTemplates, captureTemplate, placeTemplate, presetParent } from "../presets/index.js";
 import { descendants, sceneKind, sceneBranch, sceneHash } from "@noopolis/model";
 import { sceneUrl } from "../core/index.js";
-import { cityLayout } from "../city/index.js";
+import { cityLayout } from "../worlds/contract/index.ts";
 import { modal, confirmChange } from "../forms/index.js";
 
 export function presetAction(name, id, { data, s, n, ui, persist, toast, render, navigate, writeLibrary }, options = {}) {

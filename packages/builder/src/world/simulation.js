@@ -1,6 +1,6 @@
 import { isMap, parseDocument } from "yaml";
 import { simulationSource, yamlText, defaultForecast, normalizeForecast, weatherDeclarations, daylightDeclarations, daylightState, forecastState, authoredTransportModes, effectivePublicTransport, modernTransitCity, transportPackageKind, transportPackages } from "@noopolis/model";
-import { transitCapacity } from "../street-places/index.js";
+import { transitCapacity } from "../worlds/contract/index.ts";
 import { applyWorldTransport } from "./world-transport.js";
 
 export const simulationSections = ["variables", "generators", "rules"];

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { drawRobotAvatar } from "../robot/index.js";
+import { drawRobotAvatar } from "../worlds/manifest.ts";
 import { robotFaces } from "../core/index.js";
 import { initials, portraitOf } from "@noopolis/model";
 

@@ -3,9 +3,9 @@ import { test } from "vitest";
 import { parse } from "yaml";
 import { canalMetropolis, registryWorld } from "../presets/index.js";
 import { liveSessionFiles } from "./live-design.js";
-import { romanEmpireScene, metropolisScene } from "../city/index.js";
+import { romanEmpireScene, metropolisScene } from "../worlds/contract/index.ts";
 import { installStreetClearance } from "./street-clearance.js";
-import { indoorTripFraction, createStreetRouter } from "../street-network/index.js";
+import { indoorTripFraction, createStreetRouter } from "../worlds/contract/index.ts";
 
 test("the 200-resident preset fits all private trips in the public browser source budget", () => {
   const project = canalMetropolis();

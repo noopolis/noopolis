@@ -2,7 +2,7 @@ import * as React from "react";
 import { entity, kind, portraitOf } from "@noopolis/model";
 import { drawIcons } from "../core/index.js";
 import { groupIcon } from "../ui/index.js";
-import { drawRobotAvatars } from "../robot/index.js";
+import { drawRobotAvatars } from "../worlds/manifest.ts";
 import { Portrait } from "./Portrait.jsx";
 import { panelContent } from "../editor/index.js";
 import { Action, Icon } from "./Controls.jsx";

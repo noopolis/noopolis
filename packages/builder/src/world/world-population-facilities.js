@@ -1,4 +1,4 @@
-import { cityLayout } from "../city/index.js";
+import { cityLayout } from "../worlds/contract/index.ts";
 import { teamFields } from "@noopolis/model";
 import { landmarkKind } from "../core/index.js";
 

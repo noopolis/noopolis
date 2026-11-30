@@ -2,8 +2,8 @@ import { editorPane } from "./editor-view.js";
 import { skinOwner } from "@noopolis/model";
 import { buildCanvasScene, drawIcons } from "../core/index.js";
 import { mountCanvas } from "./canvas.js";
-import { mountScene } from "../scene/index.js";
-import { drawRobotAvatars } from "../robot/index.js";
+import { mountScene } from "../worlds/manifest.ts";
+import { drawRobotAvatars } from "../worlds/manifest.ts";
 
 // Each surface owns its camera, listeners and resize observer. Opening the
 // inspector or adding the second view keeps the first surface mounted.

@@ -1,9 +1,9 @@
 import { readPublicTransport, tripSites, permittedTripMode, readLocalTravelModes, simulationSource, tickMinutes, tripPlace, cityEnvironment, daylightState, forecastState, hasCityClock, installRoadChanges, roadSections } from "@noopolis/model";
 import { parse } from "yaml";
 import { streetWorldSource } from "@noopolis/model";
-import { installStreetService, installTransitServices, installStreetNavigation } from "../street-network/index.js";
+import { installStreetService, installTransitServices, installStreetNavigation } from "../worlds/contract/index.ts";
 import { installStreetClearance } from "./street-clearance.js";
-import { installPedestrianNavigation, streetContext } from "../street-places/index.js";
+import { installPedestrianNavigation, streetContext } from "../worlds/contract/index.ts";
 import { addPopulationPresence, sourceWithPopulation } from "./world-population-presence.js";
 
 const pretty = (value) => JSON.stringify(value, null, 2) + "\n";

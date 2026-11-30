@@ -2,7 +2,7 @@ import { castStrip, mapContent } from "./canvas-content.js";
 import { entity } from "@noopolis/model";
 import { esc, icon } from "../core/index.js";
 import { btn, count } from "../ui/index.js";
-import { orbitView } from "../orbit/index.js";
+import { orbitView } from "../worlds/manifest.ts";
 
 export function editorPane(s, u, pane, scene, previewTitle) {
   const canvas = pane === "canvas", focus = entity(s, u.focus) || s;

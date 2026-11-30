@@ -1,6 +1,6 @@
 import { vehicleDeclarations } from "./live-fleet.js";
-import { streetClearancePath } from "../street-network/index.js";
-import { streetContext } from "../street-places/index.js";
+import { streetClearancePath } from "../worlds/contract/index.ts";
+import { streetContext } from "../worlds/contract/index.ts";
 
 // Centered envelopes enclose the drawn vehicles, including wheels and the horse's head.
 const dimensions = { car: [2.44, 1.19, 0.96], cart: [3.18, 1.08, 1.58] };
