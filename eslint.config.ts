@@ -17,7 +17,7 @@ const rawHtmlSelectors = [
 export const rawHtmlRule: Linter.RulesRecord = { "no-restricted-syntax": ["error", ...rawHtmlSelectors] };
 
 export default tseslint.config(
-  { ignores: ["**/node_modules/", "**/dist/", "packages/builder/types/", "website/.astro/", "**/*-payload.js"] },
+  { ignores: ["**/node_modules/", "**/dist/", "**/types/", "**/.astro/", "**/*-payload.js", ".claude/", ".local/", ".live-preview/"] },
   {
     files: ["**/*.{js,jsx,mjs,cjs,ts,tsx}"],
     languageOptions: {

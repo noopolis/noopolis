@@ -8,10 +8,12 @@
   "types": "types/src/index.d.ts",
   "exports": {
     ".": {
+      "noopolis-source": "./src/index.ts",
       "types": "./types/src/index.d.ts",
       "import": "./dist/index.js"
     },
     "./folder": {
+      "noopolis-source": "./src/folder/index.ts",
       "types": "./types/src/folder/index.d.ts",
       "import": "./dist/folder.js"
     },
