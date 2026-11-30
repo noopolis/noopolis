@@ -1,38 +1,72 @@
-// @ts-nocheck
 import { roundRoadTurns, sampleTurn } from "./street-turns.ts";
+import type { Point3, RoadLeg, TurnPose } from "./street-turns.ts";
+
+export type Point2 = [number, number];
+
+export interface StreetEdge { from: Point3; to: Point3; surface: string; length: number; section?: string | undefined }
+export interface StreetNode { at: Point3; out: Map<StreetNode, StreetEdge> }
+
+// An axis-aligned street segment: a vertical line runs along z at x = c, a horizontal one along x at z = c.
+export interface StreetLine { vertical: boolean; c: number; lo: number; hi: number; surface: string }
+
+export interface StreetPaths {
+  distance(end: Point3): number;
+  to(end: Point3): StreetEdge[] | null;
+}
+
+export interface SampledPose extends TurnPose {
+  mode?: string | undefined;
+  surface?: string | undefined;
+  rideId?: string | undefined;
+}
+export interface DriveRange { start: number; end: number; entry: SampledPose; exit: SampledPose }
+export interface SampledPath {
+  legs: RoadLeg[];
+  length: number;
+  driveRange: DriveRange | null;
+  atDistance(metres: number): SampledPose;
+  at(progress: number): SampledPose;
+}
 
 // Nodes meet in the ground plane. Each point keeps the height of its sidewalk or road.
-const keyOf = ([x, , z]) => Math.round(x * 10000) + "/" + Math.round(z * 10000);
-const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+const keyOf = ([x, , z]: Point3) => Math.round(x * 10000) + "/" + Math.round(z * 10000);
+const distance = (a: Point3, b: Point3) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
 
 export class StreetGraph {
+  nodes: Map<string, StreetNode>;
+  edges: StreetEdge[];
+  directed: boolean;
   constructor(directed = false) {
     this.nodes = new Map();
     this.edges = [];
     this.directed = directed;
   }
-  nodeAt(point) {
+  nodeAt(point: Point3): StreetNode | undefined {
     return this.nodes.get(keyOf(point));
   }
-  node(point) {
+  node(point: Point3): StreetNode {
     const key = keyOf(point);
-    if (!this.nodes.has(key)) this.nodes.set(key, { at: point, out: new Map() });
-    return this.nodes.get(key);
+    let node = this.nodes.get(key);
+    if (!node) {
+      node = { at: point, out: new Map() };
+      this.nodes.set(key, node);
+    }
+    return node;
   }
-  link(a, b, surface, section) {
+  link(a: Point3, b: Point3, surface: string, section?: string): void {
     const start = this.node(a),
       end = this.node(b);
     if (start === end || start.out.has(end)) return;
-    const edge = { from: start.at, to: end.at, surface, length: distance(start.at, end.at), ...(section && { section }) };
+    const edge: StreetEdge = { from: start.at, to: end.at, surface, length: distance(start.at, end.at), ...(section && { section }) };
     start.out.set(end, edge);
     if (!this.directed) end.out.set(start, { ...edge, from: end.at, to: start.at });
     this.edges.push(edge);
   }
-  paths(startPoint) {
+  paths(startPoint: Point3): StreetPaths {
     const start = this.nodeAt(startPoint);
-    const costs = new Map(),
-      via = new Map(),
-      queue = [];
+    const costs = new Map<StreetNode, number>(),
+      via = new Map<StreetNode, { node: StreetNode; edge: StreetEdge }>(),
+      queue: StreetNode[] = [];
     if (start) {
       costs.set(start, 0);
       queue.push(start);
@@ -40,10 +74,10 @@ export class StreetGraph {
     // These small city graphs are searched only while compiling a new trip.
     while (queue.length) {
       let best = 0;
-      for (let i = 1; i < queue.length; i++) if (costs.get(queue[i]) < costs.get(queue[best])) best = i;
-      const [node] = queue.splice(best, 1);
+      for (let i = 1; i < queue.length; i++) if (costs.get(queue[i]!)! < costs.get(queue[best]!)!) best = i;
+      const [node] = queue.splice(best, 1) as [StreetNode];
       for (const [to, edge] of node.out) {
-        const cost = costs.get(node) + edge.length;
+        const cost = costs.get(node)! + edge.length;
         if (cost >= (costs.get(to) ?? Infinity)) continue;
         if (!costs.has(to)) queue.push(to);
         costs.set(to, cost);
@@ -51,13 +85,13 @@ export class StreetGraph {
       }
     }
     return {
-      distance: (end) => costs.get(this.nodeAt(end)) ?? Infinity,
+      distance: (end) => costs.get(this.nodeAt(end)!) ?? Infinity,
       to: (end) => {
-        let node = this.nodeAt(end);
+        let node = this.nodeAt(end)!;
         if (!costs.has(node)) return null;
-        const legs = [];
+        const legs: StreetEdge[] = [];
         while (node !== start) {
-          const step = via.get(node);
+          const step = via.get(node)!;
           legs.push(step.edge);
           node = step.node;
         }
@@ -68,21 +102,21 @@ export class StreetGraph {
 }
 
 // Split every crossing of a horizontal and a vertical line, plus doors and stops, into vertices.
-export function axisNetwork(lines, pins, height, directed = false) {
+export function axisNetwork(lines: StreetLine[], pins: Point2[], height: (x: number, z: number, surface: string) => number, directed = false): StreetGraph {
   const graph = new StreetGraph(directed);
-  for (const l of lines) l.breaks = new Set([l.lo, l.hi]);
+  const breaksOf = new Map<StreetLine, Set<number>>(lines.map((l) => [l, new Set([l.lo, l.hi])]));
   const h = lines.filter((l) => !l.vertical),
     v = lines.filter((l) => l.vertical);
   for (const row of h)
     for (const col of v)
       if (row.c >= col.lo && row.c <= col.hi && col.c >= row.lo && col.c <= row.hi) {
-        row.breaks.add(col.c);
-        col.breaks.add(row.c);
+        breaksOf.get(row)!.add(col.c);
+        breaksOf.get(col)!.add(row.c);
       }
   // Collinear segments can share a curb or run across two adjoining blocks.
-  const ends = [
+  const ends: Point2[] = [
     ...pins,
-    ...lines.flatMap((l) =>
+    ...lines.flatMap((l): Point2[] =>
       l.vertical
         ? [
             [l.c, l.lo],
@@ -95,23 +129,24 @@ export function axisNetwork(lines, pins, height, directed = false) {
     ),
   ];
   for (const l of lines) {
+    const breaks = breaksOf.get(l)!;
     for (const p of ends) {
       const c = p[l.vertical ? 0 : 1],
         along = p[l.vertical ? 1 : 0];
-      if (Math.abs(c - l.c) < 0.00001 && along >= l.lo && along <= l.hi) l.breaks.add(along);
+      if (Math.abs(c - l.c) < 0.00001 && along >= l.lo && along <= l.hi) breaks.add(along);
     }
-    const points = [...l.breaks]
+    const points = [...breaks]
       .sort((a, b) => a - b)
-      .map((n) => {
+      .map((n): Point3 => {
         const [x, z] = l.vertical ? [l.c, n] : [n, l.c];
-        return [x, height(x, z, l.surface), z];
+        return [x!, height(x!, z!, l.surface), z!];
       });
-    for (let i = 1; i < points.length; i++) graph.link(points[i - 1], points[i], l.surface);
+    for (let i = 1; i < points.length; i++) graph.link(points[i - 1]!, points[i]!, l.surface);
   }
   return graph;
 }
 
-export function addLine(lines, x, z, xx, zz, surface) {
+export function addLine(lines: StreetLine[], x: number, z: number, xx: number, zz: number, surface: string): void {
   const vertical = Math.abs(x - xx) < 0.00001;
   if (!vertical && Math.abs(z - zz) > 0.00001) throw Error("Street segments must follow one axis.");
   const a = vertical ? z : x,
@@ -120,18 +155,18 @@ export function addLine(lines, x, z, xx, zz, surface) {
   lines.push({ vertical, c: vertical ? x : z, lo: Math.min(a, b), hi: Math.max(a, b), surface });
 }
 
-export const shifted = (point, dx, dz, offset) => [point[0] - dz * offset, point[1], point[2] + dx * offset];
+export const shifted = (point: Point3, dx: number, dz: number, offset: number): Point3 => [point[0] - dz * offset, point[1], point[2] + dx * offset];
 
 // Parallel directed lanes meet only at intersections. Turns stay within the junction.
-export function trafficLanes(centers, offset) {
+export function trafficLanes(centers: StreetGraph, offset: number): StreetGraph {
   const lane = new StreetGraph(true);
-  const heading = (a, b) => [Math.sign(b[0] - a[0]), Math.sign(b[2] - a[2])];
+  const heading = (a: Point3, b: Point3): Point2 => [Math.sign(b[0] - a[0]), Math.sign(b[2] - a[2])];
   for (const node of centers.nodes.values()) {
     const neighbors = [...node.out.keys()];
     for (const next of neighbors) {
       const [dx, dz] = heading(node.at, next.at);
       const depart = shifted(node.at, dx, dz, offset);
-      lane.link(depart, shifted(next.at, dx, dz, offset), "lane", node.out.get(next).section);
+      lane.link(depart, shifted(next.at, dx, dz, offset), "lane", node.out.get(next)!.section);
       for (const prev of neighbors) {
         if (prev === next && neighbors.length > 1) continue;
         const [ix, iz] = heading(prev.at, node.at);
@@ -142,36 +177,36 @@ export function trafficLanes(centers, offset) {
   return lane;
 }
 
-export function sampledPath(source) {
+export function sampledPath(source: RoadLeg[]): SampledPath | null {
   if (!source.length) return null;
   const legs = roundRoadTurns(source);
   let length = 0;
   const ends = legs.map((leg) => (length += leg.length));
-  function pose(leg, offset) {
+  function pose(leg: RoadLeg, offset: number): SampledPose {
     const { from, to, mode, surface, rideId } = leg;
     const amount = Math.max(0, Math.min(leg.length, offset));
-    const location = leg.curve ? sampleTurn(leg, amount) : {
-      at: amount === leg.length ? [...to] : from.map((v, i) => v + (to[i] - v) * (amount / leg.length)),
+    const location: TurnPose = leg.curve ? sampleTurn(leg, amount) : {
+      at: amount === leg.length ? [...to] : [0, 1, 2].map((i) => from[i]! + (to[i]! - from[i]!) * (amount / leg.length)) as Point3,
       heading: Math.atan2(to[2] - from[2], to[0] - from[0]),
     };
     return { ...location, mode, surface, ...(rideId && { rideId }) };
   }
-  function atDistance(metres) {
+  function atDistance(metres: number): SampledPose {
     const step = Math.max(0, Math.min(length, metres));
     let lo = 0, hi = legs.length - 1;
     while (lo < hi) {
       const mid = (lo + hi) >>> 1;
-      if (ends[mid] < step) lo = mid + 1;
+      if (ends[mid]! < step) lo = mid + 1;
       else hi = mid;
     }
-    return pose(legs[lo], step - (ends[lo - 1] || 0));
+    return pose(legs[lo]!, step - (ends[lo - 1] || 0));
   }
-  const isPrivateVehicle = leg => leg.mode === "drive" || leg.mode === "cart";
+  const isPrivateVehicle = (leg: RoadLeg) => leg.mode === "drive" || leg.mode === "cart";
   const first = legs.findIndex(isPrivateVehicle);
   const last = legs.findLastIndex(isPrivateVehicle);
-  const driveRange = first < 0 ? null : {
-    start: ends[first - 1] || 0, end: ends[last],
-    entry: pose(legs[first], 0), exit: pose(legs[last], legs[last].length),
+  const driveRange: DriveRange | null = first < 0 ? null : {
+    start: ends[first - 1] || 0, end: ends[last]!,
+    entry: pose(legs[first]!, 0), exit: pose(legs[last]!, legs[last]!.length),
   };
-  return { legs, length, driveRange, atDistance, at: progress => atDistance(progress * length) };
+  return { legs, length, driveRange, atDistance, at: (progress: number) => atDistance(progress * length) };
 }

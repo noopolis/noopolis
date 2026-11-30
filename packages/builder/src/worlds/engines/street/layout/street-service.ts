@@ -1,7 +1,14 @@
-// @ts-nocheck
 // Distance along a street service is a world observation in model metres.
 // The visual skin supplies the automated rail line.
-export function installStreetService(project, world) {
+interface StreetServiceWorld {
+  variables?: Record<string, unknown>;
+  generators?: Record<string, unknown>;
+}
+interface StreetServiceProject {
+  liveSession?: { publicTransport?: unknown; streetTraffic?: unknown };
+}
+
+export function installStreetService(project: StreetServiceProject, world: StreetServiceWorld): boolean {
   if (world.variables?.street_traffic_distance || project.liveSession?.publicTransport !== undefined) return false;
   const enabled = project.liveSession?.streetTraffic === true;
   if (!enabled) return false;

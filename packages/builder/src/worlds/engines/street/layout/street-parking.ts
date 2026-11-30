@@ -1,14 +1,60 @@
-// @ts-nocheck
 import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
+import type { StreetEdge } from "../../../shared/layout/street-paths-graph.ts";
 import { clearanceArea, corridor, parkingClearance, parkingObstacles, rectangle } from "../../../shared/layout/street-parking-geometry.ts";
+import type { Point3 } from "../../../shared/layout/street-turns.ts";
+
+export type Transform = (point: Point3) => Point3;
+
+/** A curbside bay with its walking, entry and departure geometry. */
+export interface StreetParkingBay {
+  id: string;
+  area: string;
+  at: Point3;
+  heading: number;
+  length: number;
+  width: number;
+  foot: Point3;
+  enter: Point3;
+  leave: Point3;
+  approach: Point3[];
+  departure: Point3[];
+}
+
+/** The part of a street network the parking planner reads and extends. */
+export interface ParkingNetwork {
+  road: StreetGraph;
+  walk: StreetGraph;
+  track: StreetGraph;
+  river: StreetGraph;
+  ports: Map<string, { parkingArea?: string | undefined }>;
+  parking: Map<string, StreetParkingBay>;
+  parkingReady?: boolean;
+  parkingArea?: string;
+  roman?: boolean | undefined;
+}
+
+export interface ParkingBuilding { x: number; z: number; shell?: { width: number; depth: number } | undefined }
+
+export interface ParkingOptions {
+  scale?: number;
+  buildings?: Iterable<ParkingBuilding>;
+  area?: string;
+  bounds?: [number, number, number, number] | undefined;
+  water?: [number, number] | undefined;
+}
+
+interface Segment {
+  axis: string; ux: number; uz: number; c: number; sign: number; lo: number; hi: number; edge: StreetEdge;
+}
+interface Run extends Segment { parts: Segment[] }
 
 const epsilon = .00001;
-const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-const along = (run, p) => p[0] * run.ux + p[2] * run.uz;
+const dist = (a: Point3, b: Point3) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+const along = (run: Run | Segment, p: Point3) => p[0] * run.ux + p[2] * run.uz;
 
 // Merge connected, parallel pieces for measuring curb length, retaining the actual graph edges and their elevations.
-function runs(edges, eligible, directed) {
-  const lines = new Map();
+function runs(edges: StreetEdge[], eligible: string[], directed: boolean): Run[] {
+  const lines = new Map<string, Segment[]>();
   for (const edge of edges) {
     if (!eligible.includes(edge.surface)) continue;
     const { from: a, to: b } = edge;
@@ -20,11 +66,11 @@ function runs(edges, eligible, directed) {
     const c = -a[0] * uz + a[2] * ux, start = a[0] * ux + a[2] * uz, end = b[0] * ux + b[2] * uz;
     const key = [axis, Math.round(c * 10000), sign].join("/");
     if (!lines.has(key)) lines.set(key, []);
-    lines.get(key).push({ axis, ux, uz, c, sign, lo: Math.min(start, end), hi: Math.max(start, end), edge });
+    lines.get(key)!.push({ axis, ux, uz, c, sign, lo: Math.min(start, end), hi: Math.max(start, end), edge });
   }
-  const result = [];
+  const result: Run[] = [];
   for (const segments of lines.values()) {
-    let run;
+    let run: Run | undefined;
     for (const s of segments.sort((a, b) => a.lo - b.lo)) {
       if (!run || s.lo > run.hi + epsilon) {
         run = { ...s, parts: [] };
@@ -37,16 +83,16 @@ function runs(edges, eligible, directed) {
   return result;
 }
 
-function pin(run, at, pins) {
-  const part = run.parts.find(p => at >= p.lo - epsilon && at <= p.hi + epsilon);
+function pin(run: Run, at: number, pins: Map<StreetEdge, Point3[]>): Point3 {
+  const part = run.parts.find(p => at >= p.lo - epsilon && at <= p.hi + epsilon)!;
   const { from, to } = part.edge, t = (at - along(run, from)) / (along(run, to) - along(run, from));
-  const p = from.map((v, i) => v + (to[i] - v) * Math.max(0, Math.min(1, t)));
+  const p = from.map((v, i) => v + (to[i]! - v) * Math.max(0, Math.min(1, t))) as Point3;
   if (!pins.has(part.edge)) pins.set(part.edge, []);
-  pins.get(part.edge).push(p);
+  pins.get(part.edge)!.push(p);
   return p;
 }
 
-function subdivide(graph, pins) {
+function subdivide(graph: StreetGraph, pins: Map<StreetEdge, Point3[]>): StreetGraph {
   const result = new StreetGraph(graph.directed);
   for (const edge of graph.edges) {
     const points = (pins.get(edge) || []).sort((a, b) => dist(edge.from, a) - dist(edge.from, b));
@@ -57,7 +103,7 @@ function subdivide(graph, pins) {
 }
 
 // A private car is 2.40 by 1.16 model metres. The bay leaves clearance around the entire body.
-export function prepareStreetParking(network, { scale = 1, buildings = [], area = "", bounds, water } = {}) {
+export function prepareStreetParking(network: ParkingNetwork, { scale = 1, buildings = [], area = "", bounds, water }: ParkingOptions = {}): void {
   if (network.parkingReady) return;
   network.parkingReady = true;
   network.parking ??= new Map();
@@ -75,7 +121,7 @@ export function prepareStreetParking(network, { scale = 1, buildings = [], area 
     occupied.add(rectangle(x, z, 1, 0, shell.width / 2 + .08, shell.depth / 2 + .08));
   if (water && bounds) occupied.add(rectangle((water[0] + water[1]) / 2, (bounds[2] + bounds[3]) / 2, 1, 0,
     (water[1] - water[0]) / 2, (bounds[3] - bounds[2]) / 2));
-  const footPins = new Map(), roadPins = new Map();
+  const footPins = new Map<StreetEdge, Point3[]>(), roadPins = new Map<StreetEdge, Point3[]>();
   for (const lane of lanes) for (const sidewalk of sidewalks) {
     if (sidewalk.axis !== lane.axis) continue;
     const side = Math.sign(sidewalk.c - lane.c), gap = Math.abs(sidewalk.c - lane.c);
@@ -86,7 +132,7 @@ export function prepareStreetParking(network, { scale = 1, buildings = [], area 
     const lo = Math.max(lane.lo, sidewalk.lo) + pull + .3 * scale;
     const hi = Math.min(lane.hi, sidewalk.hi) - pull - .3 * scale;
     const heading = Math.atan2(lane.uz * lane.sign, lane.ux * lane.sign);
-    const point = (along, cross, y) => [along * lane.ux - cross * lane.uz, y, along * lane.uz + cross * lane.ux];
+    const point = (along: number, cross: number, y: number): Point3 => [along * lane.ux - cross * lane.uz, y, along * lane.uz + cross * lane.ux];
     for (let along = lo; along <= hi + epsilon;) {
       const center = point(along, normal, 0);
       const [body, turn] = clearanceArea(center, heading, length, width, point(along + pull, lane.c, 0));
@@ -97,8 +143,8 @@ export function prepareStreetParking(network, { scale = 1, buildings = [], area 
       const leave = pin(lane, along + lane.sign * pull, roadPins);
       const foot = pin(sidewalk, along, footPins);
       center[1] = (enter[1] + leave[1]) / 2;
-      const path = (end, dir) => {
-        const offset = (t, lateral) => point(along + dir * lane.sign * pull * t, normal + (lane.c - normal) * lateral,
+      const path = (end: Point3, dir: number): Point3[] => {
+        const offset = (t: number, lateral: number) => point(along + dir * lane.sign * pull * t, normal + (lane.c - normal) * lateral,
           center[1] + (end[1] - center[1]) * t);
         const pts = [center, offset(.10, 0), offset(.30, .13), offset(.51, .52), offset(.75, .9), offset(.91, 1), end];
         return dir < 0 ? pts.reverse() : pts;
@@ -118,7 +164,7 @@ export function prepareStreetParking(network, { scale = 1, buildings = [], area 
   network.parkingArea = area;
 }
 
-export function placeParking(slot, scope, transform) {
+export function placeParking(slot: StreetParkingBay, scope: string, transform: Transform): StreetParkingBay {
   const at = transform(slot.at), { heading } = slot, dx = Math.cos(heading), dz = Math.sin(heading);
   const axis = transform([slot.at[0] + dx, slot.at[1], slot.at[2] + dz]);
   const cross = transform([slot.at[0] - dz, slot.at[1], slot.at[2] + dx]);

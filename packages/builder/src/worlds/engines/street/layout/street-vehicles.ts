@@ -1,12 +1,42 @@
-// @ts-nocheck
+export interface ParkingBay { id: string; at: number[]; heading: number; [key: string]: unknown }
+
+export interface FleetCar {
+  id: string;
+  driver: string;
+  mode: string;
+  offstage?: boolean;
+  place?: string;
+  from?: string;
+  to?: string;
+  at?: number[];
+  parking?: string;
+  fromParking?: string | undefined;
+  toParking?: string | undefined;
+  progress?: number;
+  waiting?: boolean;
+  navigation?: unknown;
+  origin?: ParkingBay | null | undefined;
+  destination?: ParkingBay | null | undefined;
+  [key: string]: unknown;
+}
+
+interface FleetResident { parkingPlace?: string; mode?: string; at: number[]; heading: number }
+
+interface FleetRouter {
+  parkingSpaces: (site: string) => ParkingBay[];
+  parking: (site: string, vehicleId: string, reserved: Set<string>) => ParkingBay | null | undefined;
+}
+
+type Locate = (place: string, actor: string) => { siteId?: string; offstage?: boolean };
+
 const privateModes = new Map([["car", "drive"], ["cart", "cart"]]);
-const bodyPose = at => Array.isArray(at) && at.length === 4 && at.every(Number.isFinite);
+const bodyPose = (at: unknown): at is number[] => Array.isArray(at) && at.length === 4 && at.every(Number.isFinite);
 
 // New runs provide the physical pose. Older route-only runs use their driver's
 // recorded trip and the same curb and walking path as the street scene.
-export function streetFleet(router, locate, scale) {
-  const legacyBays = new Map(), reserved = new Set();
-  function bay(car, place, assigned) {
+export function streetFleet(router: FleetRouter, locate: Locate, scale: number) {
+  const legacyBays = new Map<string, ParkingBay | null | undefined>(), reserved = new Set<string>();
+  function bay(car: FleetCar, place: string | undefined, assigned?: string): ParkingBay | null | undefined {
     const site = place && locate(place, car.driver).siteId;
     if (!site) return null;
     if (assigned) return router.parkingSpaces(site).find(slot => slot.id === assigned);
@@ -18,8 +48,8 @@ export function streetFleet(router, locate, scale) {
     }
     return legacyBays.get(key);
   }
-  function prepare(observation) {
-    const cars = new Map();
+  function prepare(observation?: FleetCar[]) {
+    const cars = new Map<string, FleetCar>();
     for (const car of observation || []) {
       if (!car?.id || !car.driver || !privateModes.has(car.mode) || car.offstage || cars.has(car.id)) continue;
       const start = car.place || car.from;
@@ -27,14 +57,14 @@ export function streetFleet(router, locate, scale) {
       if (bodyPose(car.at)) cars.set(car.id, car);
       else {
         const origin = bay(car, car.place || car.from, car.parking || car.fromParking);
-        const destination = car.to && bay(car, car.to, car.toParking);
+        const destination = car.to ? bay(car, car.to, car.toParking) : undefined;
         if (origin && (car.place || destination)) cars.set(car.id, { ...car, origin, destination,
           fromParking: origin.id, toParking: destination?.id });
       }
     }
     return cars;
   }
-  function poses(cars, residents) {
+  function poses(cars: Map<string, FleetCar>, residents: Map<string, FleetResident>) {
     const result = [];
     for (const car of cars.values()) {
       const driver = residents.get(car.driver);
@@ -43,7 +73,7 @@ export function streetFleet(router, locate, scale) {
         (car.progress === 0 ? car.from : car.progress === 1 ? car.to : undefined);
       const parked = !!parkingPlace;
       const slot = parkingPlace === car.to && !car.place ? car.destination : car.origin;
-      const physical = bodyPose(car.at) ? { at: car.at.slice(0, 3), heading: car.at[3] }
+      const physical = bodyPose(car.at) ? { at: car.at.slice(0, 3), heading: car.at[3]! }
         : parked ? slot : driver?.mode === mode ? driver : null;
       if (!physical) continue;
       result.push({ id: car.id, vehicleId: car.id, driver: car.driver, mode, scale, parked, parkingPlace,

@@ -1,14 +1,78 @@
-// @ts-nocheck
-const pair = point => [point[0], point[2]];
-const coordinates = point => point.map(n => +n.toFixed(3)).join(",");
-export const mapPath = (points, close = false) => points.length
+import type { Point2, StreetEdge, StreetGraph, StreetNode } from "../../../shared/layout/street-paths-graph.ts";
+import type { Point3 } from "../../../shared/layout/street-turns.ts";
+
+type Bounds = [number, number, number, number];
+interface Paint { css: string }
+interface Face { points: Point3[]; owner?: string; figure?: unknown; pavement?: unknown; paint: Paint }
+interface Shell { base: number; height: number; width: number; depth: number }
+interface RoofSign { firstFace: number; faceCount: number }
+interface FinderBuilding {
+  id: string;
+  kind: string;
+  x: number;
+  z: number;
+  shell?: Shell;
+  roofSign?: RoofSign;
+  parkSign?: RoofSign;
+}
+interface FinderStation { mode?: string; ride?: Point3 }
+interface FinderRoad { halfWidth: number; points: Point3[] }
+interface FinderWalkway { surface?: string; points: Point3[] }
+interface FinderPaths { track?: StreetGraph; roads?: FinderRoad[]; walkways?: FinderWalkway[] }
+
+// The slice of a city scene the finder map reads.
+export interface FinderCity {
+  bounds: Bounds;
+  waterPolygons?: Point2[][];
+  canalX?: number;
+  canal?: unknown;
+  channelX?: number;
+  canalWidth?: number;
+  channelWidth?: number;
+  streetPaths?: FinderPaths;
+  transit?: { stations: Map<string, FinderStation> };
+  buildings?: Map<string, FinderBuilding>;
+  mesh?: { faces: Face[] };
+  districts?: Map<string, unknown>;
+  regions?: Map<string, unknown>;
+  blocks?: { x: number; z: number; width: number; depth: number }[];
+  xs?: number[];
+  zs?: number[];
+  width?: number;
+  depth?: number;
+  districtFootprints?: Map<string, { loops: number[][][] }>;
+}
+
+export interface FinderGeometry {
+  water: string;
+  blocks: string;
+  garden: Map<string, string>;
+  roofs: Map<string, string>;
+  roads: Map<number, string>;
+  walk: string;
+  crossings: string;
+  rail: string;
+  areas: { id: string; path: string }[];
+  buildings: { id: string; kind: string; path: string }[];
+}
+
+export interface FinderProjection {
+  scale: number;
+  ox: number;
+  oy: number;
+  point: (x: number, z: number) => Point2;
+  world: (x: number, y: number) => Point2;
+}
+const pair = (point: Point3): Point2 => [point[0], point[2]];
+const coordinates = (point: number[]): string => point.map(n => +n.toFixed(3)).join(",");
+export const mapPath = (points: number[][], close = false): string => points.length
   ? "M" + points.map(coordinates).join("L") + (close ? "Z" : "") : "";
 
-function waterways(city) {
-  const water = [...(city.waterPolygons || [])], [,, near, far] = city.bounds;
+function waterways(city: FinderCity): string {
+  const water: number[][][] = [...(city.waterPolygons || [])], [,, near, far] = city.bounds;
   const x = city.canalX ?? (city.canal ? city.channelX : undefined);
-  if (Number.isFinite(x)) {
-    const half = (city.canalWidth ?? city.channelWidth) / 2;
+  if (x !== undefined && Number.isFinite(x)) {
+    const half = (city.canalWidth ?? city.channelWidth ?? Number.NaN) / 2;
     water.push([[x - half, near], [x + half, near], [x + half, far], [x - half, far]]);
   }
   return water.map(points => mapPath(points, true)).join("");
@@ -16,8 +80,8 @@ function waterways(city) {
 
 // A skin can lay out more track than the installed services use. Start only
 // at visible platforms and follow their connected components, as the scene does.
-function installedTrack(city) {
-  const track = city.streetPaths?.track, served = new Set();
+function installedTrack(city: FinderCity): string {
+  const track = city.streetPaths?.track, served = new Set<StreetNode>();
   for (const station of city.transit?.stations.values() || []) {
     if (station.mode === "bus" || !station.ride) continue;
     const start = track?.nodeAt(station.ride);
@@ -28,38 +92,43 @@ function installedTrack(city) {
       served.add(next); queue.push(next);
     }
   }
-  if (!served.size) return "";
-  return track.edges.filter(edge => served.has(track.nodeAt(edge.from)))
+  if (!served.size || !track) return "";
+  return track.edges.filter((edge: StreetEdge) => { const node = track.nodeAt(edge.from); return !!node && served.has(node); })
     .map(edge => mapPath([pair(edge.from), pair(edge.to)])).join("");
 }
 
 // Reuse the terrain, planting beds, fountains and roof equipment already in
 // the scene. Large foundation slabs, vertical facades and raised text are
 // covered by their cartographic footprint or label instead.
-function mapDetails(city) {
-  const garden = new Map(), roofs = new Map(), skip = new Map();
+function mapDetails(city: FinderCity): Pick<FinderGeometry, "garden" | "roofs"> {
+  const garden = new Map<string, string>(), roofs = new Map<string, string>(), skip = new Map<number, number>();
   for (const b of city.buildings?.values() || []) {
     const sign = b.roofSign || b.parkSign;
     if (sign) skip.set(sign.firstFace, sign.faceCount);
   }
   const faces = city.mesh?.faces || [];
   for (let i = 0; i < faces.length; i++) {
-    if (skip.has(i)) { i += skip.get(i) - 1; continue; }
-    const face = faces[i], points = face.points, building = city.buildings?.get(face.owner);
+    const skipped = skip.get(i);
+    if (skipped !== undefined) { i += skipped - 1; continue; }
+    const face = faces[i];
+    if (!face) continue;
+    const points = face.points, building = face.owner ? city.buildings?.get(face.owner) : undefined;
     if (face.figure || face.pavement || (face.owner && !building && !city.districts?.has(face.owner) &&
       !city.regions?.size)) continue;
     if (face.owner?.startsWith("@station/") || face.owner?.startsWith("@stop/")) continue;
     const roof = building && building.kind !== "park";
     let twiceArea = 0, minY = Infinity, maxY = -Infinity;
     for (let j = 0; j < points.length; j++) {
-      const a = points[j], b = points[(j+1)%points.length];
+      const a = points[j]!, b = points[(j+1)%points.length]!;
       twiceArea += a[0]*b[2] - b[0]*a[2];
       minY = Math.min(minY,a[1]); maxY = Math.max(maxY,a[1]);
     }
     const size = Math.abs(twiceArea)*.5;
     if (size < .44) continue;
-    if (roof) {
+    if (roof && building?.shell) {
       if (minY < building.shell.base + building.shell.height - .01 || size > building.shell.width*building.shell.depth*.71) continue;
+    } else if (roof) {
+      continue;
     } else if (maxY-minY > .02 || size > 125 || minY < .1) continue;
     const layer = building ? roofs : garden, tone = face.paint.css;
     layer.set(tone, (layer.get(tone) || "") + mapPath(points.map(pair),true));
@@ -67,15 +136,15 @@ function mapDetails(city) {
   return { garden, roofs };
 }
 
-export function finderGeometry(city) {
+export function finderGeometry(city: FinderCity): FinderGeometry {
   const streets = city.streetPaths, blocks = city.blocks?.length ? city.blocks :
-    (city.xs || []).flatMap(x => city.zs.map(z => ({ x, z, width: city.width, depth: city.depth })));
-  const roads = new Map();
+    (city.xs || []).flatMap(x => (city.zs || []).map(z => ({ x, z, width: city.width ?? Number.NaN, depth: city.depth ?? Number.NaN })));
+  const roads = new Map<number, string>();
   for (const road of streets?.roads || []) {
     const width = road.halfWidth * 2;
     roads.set(width, (roads.get(width) || "") + mapPath(road.points.map(pair)));
   }
-  const footprint = ([x, z, w, d]) => mapPath([[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]], true);
+  const footprint = ([x, z, w, d]: [number, number, number, number]): string => mapPath([[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]], true);
   const walkways = streets?.walkways || [];
   const walk = walkways.filter(edge => edge.surface !== "regional-road" && edge.surface !== "crossing")
     .map(edge => mapPath(edge.points.map(pair))).join("");
@@ -86,17 +155,17 @@ export function finderGeometry(city) {
     // Place a regional town first so its neighborhoods can be picked through its footprint.
     areas: Array.from(city.districtFootprints || [], ([id, a]) => ({ id, path: a.loops.map(loop => mapPath(loop, true)).join("") }))
       .sort((a,b) => Number(!!city.regions?.has(b.id)) - Number(!!city.regions?.has(a.id))),
-    buildings: Array.from(city.buildings?.values() || []).filter(b => b.shell?.width > 0 && b.shell.depth > 0)
-      .map(b => ({ id: b.id, kind: b.kind, path: footprint([b.x,b.z,b.shell.width,b.shell.depth]) })),
+    buildings: Array.from(city.buildings?.values() || []).filter(b => b.shell && b.shell.width > 0 && b.shell.depth > 0)
+      .map(b => ({ id: b.id, kind: b.kind, path: footprint([b.x,b.z,b.shell!.width,b.shell!.depth]) })),
   };
 }
 
-export function finderProjection(bounds, width, height, zoom = 1, center) {
+export function finderProjection(bounds: Bounds, width: number, height: number, zoom = 1, center?: Point2): FinderProjection | null {
   if (width < 1 || height < 1) return null;
   const [l, r, n, f] = bounds, pad = Math.min(26, width * .055, height * .115);
   const scale = Math.min((width-2*pad)/Math.max(1,r-l), (height-2*pad)/Math.max(1,f-n)) * zoom;
   const [cx,cz] = center || [(l+r)/2,(n+f)/2];
   const ox = width/2 - cx*scale, oy = height/2 - cz*scale;
-  return { scale, ox, oy, point: (x,z) => [ox + x*scale, oy + z*scale],
-    world: (x,y) => [(x-ox)/scale, (y-oy)/scale] };
+  return { scale, ox, oy, point: (x: number, z: number): Point2 => [ox + x*scale, oy + z*scale],
+    world: (x: number, y: number): Point2 => [(x-ox)/scale, (y-oy)/scale] };
 }

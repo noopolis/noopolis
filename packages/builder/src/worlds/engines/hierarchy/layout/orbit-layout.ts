@@ -1,12 +1,51 @@
-// @ts-nocheck
 import { floorPoint } from "@noopolis/model";
+import type { Point3, SkinCamera } from "@noopolis/model";
 
-export function orbitLayout(scene, width, height, requestedPage = 0, camera) {
+export interface OrbitEntry {
+  id: string;
+  parent?: string | null;
+  type?: string;
+  [key: string]: unknown;
+}
+export interface OrbitSceneNodes {
+  nodes: OrbitEntry[];
+  tiny?: boolean;
+  [key: string]: unknown;
+}
+export type OrbitPoint = OrbitEntry & { at: Point3; size: number };
+export interface OrbitLayoutResult {
+  unit: number;
+  points: OrbitPoint[];
+  page: number;
+  pages: number;
+  first: number;
+  total: number;
+}
+export interface Box { x: number; y: number; w: number; h: number }
+export interface LabelNode {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  body: Box;
+  labelWidth: number;
+  labelHeight: number;
+  active?: boolean;
+  owner?: boolean;
+}
+
+export function orbitLayout(
+  scene: OrbitSceneNodes,
+  width: number,
+  height: number,
+  requestedPage = 0,
+  camera?: SkinCamera,
+): OrbitLayoutResult {
   const modelUnit = Math.max(0.7, Math.min(3.4, width / 345, height / 230));
   const unit = Math.max(modelUnit, height / 210, width / 620);
-  const [owner, ...entries] = scene.nodes;
-  const points = [];
-  function place(entry, x, y, size = 1) {
+  const [owner, ...entries] = scene.nodes as [OrbitEntry, ...OrbitEntry[]];
+  const points: OrbitPoint[] = [];
+  function place(entry: OrbitEntry, x: number, y: number, size = 1): void {
     points.push({
       ...entry,
       at: floorPoint((x - width / 2) / unit, (y - height / 2) / unit, camera),
@@ -28,8 +67,8 @@ export function orbitLayout(scene, width, height, requestedPage = 0, camera) {
       place(entry, cx + rx * Math.cos(a), cy + 10 + ry * Math.sin(a));
     });
   } else if (scene.tiny) {
-    const byId = new Map(scene.nodes.map((n) => [n.id, n]));
-    const levels = [];
+    const byId = new Map(scene.nodes.map((n) => [n.id, n] as const));
+    const levels: OrbitEntry[][] = [];
     for (const entry of scene.nodes) {
       let depth = 0;
       for (let p = entry.parent; p; p = byId.get(p)?.parent) depth++;
@@ -69,14 +108,14 @@ export function orbitLayout(scene, width, height, requestedPage = 0, camera) {
   return { unit, points, page, pages, first, total: entries.length };
 }
 
-const intersects = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-export function labelPriority(n, w, h) {
+const intersects = (a: Box, b: Box): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+export function labelPriority(n: LabelNode, w: number, h: number): number {
   const distance = Math.hypot((n.x - w / 2) / Math.max(1, w / 2), (n.y - h / 2) / Math.max(1, h / 2));
   return (n.active ? 8 : 0) + (n.owner ? 0.4 : 0) + Math.max(-1, Math.min(1, n.z / 130)) * 0.7 - distance;
 }
 
-export function placeLabels(nodes, w, h) {
-  const labels = new Map(),
+export function placeLabels(nodes: LabelNode[], w: number, h: number): Map<string, Box> {
+  const labels = new Map<string, Box>(),
     occupied = nodes.map((n) => n.body);
   const sorted = nodes.slice().sort((a, b) => labelPriority(b, w, h) - labelPriority(a, w, h));
   const limit = Math.max(3, Math.floor((w * h) / 8000));
@@ -86,7 +125,7 @@ export function placeLabels(nodes, w, h) {
     const b = n.body,
       tw = n.labelWidth,
       th = n.labelHeight;
-    const candidates = [
+    const candidates: [number, number][] = [
       [n.x - tw / 2, b.y + b.h + 2],
       [n.x - tw / 2, b.y - th - 2],
       [b.x + b.w + 3, n.y - th / 2],

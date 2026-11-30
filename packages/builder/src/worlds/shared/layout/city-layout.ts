@@ -1,20 +1,63 @@
-// @ts-nocheck
 import { buildingUse, sceneArchitecture, isHousehold, knownSkin, sceneSubtree } from "@noopolis/model";
+import type { Person, Relation, Society, Team } from "@noopolis/model";
 import { landmarkKind } from "../../../core/index.js";
 import { buildingLayout } from "./building-layout.ts";
+import type { BuildingLayout } from "./building-layout.ts";
+
+export interface FloorRoom { type: string; name: string; people: Person[]; child?: boolean }
+export interface FloorPlan { rooms: FloorRoom[]; floors: FloorRoom[][]; bedrooms: number; desks: number }
+export interface EmptyPlan { rooms: never[]; floors: never[][] }
+export type PlacePlan = FloorPlan | BuildingLayout | EmptyPlan;
+// What floorPlan reads from a place. Callers pass a city place or a hand-built hall.
+export interface FloorPlace { kind: string; members: Person[]; use?: string | undefined }
+
+export interface CityPlace {
+  id: string;
+  name: string;
+  kind: string;
+  use: string;
+  members: Person[];
+  district: string;
+  plan: PlacePlan;
+  x: number;
+  z: number;
+  side: number;
+  group?: Team;
+  cityArchitecture?: string;
+  childSkin?: string | null;
+}
+export interface CityDistrict { id: string; name: string; places: CityPlace[]; bounds: [number, number, number, number] }
+export interface CityFrontage { side: number; plots: number[]; civicX: number }
+export interface CityBlock { district: CityDistrict; homes: CityPlace[]; civic: CityPlace[]; x: number; z: number; frontages: CityFrontage[] }
+export interface CityLayout {
+  id: string;
+  places: Map<string, CityPlace>;
+  districts: Map<string, CityDistrict>;
+  architecture: string;
+  blocks: CityBlock[];
+  xs: number[];
+  zs: number[];
+  width: number;
+  depth: number;
+  gap: number;
+  channelX: number;
+  channelWidth: number;
+  bounds: [number, number, number, number];
+  canal: boolean;
+}
 
 const buildingKinds = new Set(["house", "office", "school"]);
-const townSkin = group => group.sceneRenderer === "city" || group.sceneRenderer === "metropolis";
+const townSkin = (group: { sceneRenderer?: string | undefined }) => group.sceneRenderer === "city" || group.sceneRenderer === "metropolis";
 const workroomNames = new Map([["archive", "Records room"], ["granary", "Grain store"], ["textiles", "Textile workshop"]]);
 // Venues for visitors get rooms for their guests, not only desks for their staff.
-const venueRooms = { mall: ["shop", "Shop", 6, 3], restaurant: ["dining", "Dining room", 2, 2] };
-export const householdRole = (p, relations) =>
+const venueRooms: Record<string, [string, string, number, number]> = { mall: ["shop", "Shop", 6, 3], restaurant: ["dining", "Dining room", 2, 2] };
+export const householdRole = (p: Person | null | undefined, relations: Relation[]): string =>
   p?.householdRole ||
   (p?.role === "Student" && relations.some((r) => r.to === p.id && r.type === "Cares for") ? "child" : "adult");
 
-function bedrooms(members, relations) {
+function bedrooms(members: Person[], relations: Relation[]): FloorRoom[] {
   const adults = new Set(members.filter((p) => householdRole(p, relations) !== "child").map((p) => p.id));
-  const partners = new Map();
+  const partners = new Map<string, string>();
   for (const { from, to, type } of relations) {
     if (
       type !== "Is partnered with" ||
@@ -28,10 +71,11 @@ function bedrooms(members, relations) {
     partners.set(to, from);
   }
   const people = new Map(members.map((p) => [p.id, p])),
-    rooms = [];
+    rooms: FloorRoom[] = [];
   for (const p of members) {
     if (!people.has(p.id)) continue;
-    const partner = people.get(partners.get(p.id));
+    const partnerId = partners.get(p.id);
+    const partner = partnerId === undefined ? undefined : people.get(partnerId);
     const child = !adults.has(p.id);
     rooms.push({
       type: "bedroom",
@@ -45,9 +89,10 @@ function bedrooms(members, relations) {
   return rooms;
 }
 
-export function floorPlan(place, relations) {
+export function floorPlan(place: FloorPlace, relations: Relation[]): FloorPlan {
   const { kind, members } = place;
-  const rooms = [];
+  const rooms: FloorRoom[] = [];
+  const venue = venueRooms[place.use ?? ""];
   if (kind === "house") {
     rooms.push(
       { type: "living", name: "Living room", people: [] },
@@ -55,8 +100,8 @@ export function floorPlan(place, relations) {
     );
     rooms.push({ type: "bath", name: "Bathroom", people: [] });
     rooms.push(...bedrooms(members, relations));
-  } else if (venueRooms[place.use]) {
-    const [type, name, count] = venueRooms[place.use];
+  } else if (venue) {
+    const [type, name, count] = venue;
     for (let i = 0; i < count; i++)
       rooms.push({ type, name: name + " " + (i + 1), people: i ? [] : members });
   } else {
@@ -65,13 +110,13 @@ export function floorPlan(place, relations) {
       const type = kind === "school" ? "classroom" : "office";
       rooms.push({
         type,
-        name: (type === "classroom" ? "Classroom" : workroomNames.get(place.use) || "Office") + " " + (1 + i / size),
+        name: (type === "classroom" ? "Classroom" : workroomNames.get(place.use ?? "") || "Office") + " " + (1 + i / size),
         people: members.slice(i, i + size),
       });
     }
   }
-  const perFloor = venueRooms[place.use]?.[3] ?? (kind === "house" ? 6 : kind === "school" ? 2 : 3);
-  const floors = [];
+  const perFloor = venue?.[3] ?? (kind === "house" ? 6 : kind === "school" ? 2 : 3);
+  const floors: FloorRoom[][] = [];
   for (let i = 0; i < rooms.length; i += perFloor) floors.push(rooms.slice(i, i + perFloor));
   return {
     rooms,
@@ -81,20 +126,24 @@ export function floorPlan(place, relations) {
   };
 }
 
-export function cityLayout(s) {
-  const groups = new Map(s.teams.map((g) => [g.id, g]));
-  const places = new Map(),
-    districts = new Map();
-  function district(id) {
-    if (!districts.has(id)) districts.set(id, { id, name: groups.get(id)?.name || s.name, places: [] });
-    return districts.get(id);
+export function cityLayout(s: Society): CityLayout {
+  const groups = new Map<string | null | undefined, Team>(s.teams.map((g) => [g.id, g]));
+  const places = new Map<string, CityPlace>(),
+    districts = new Map<string, CityDistrict>();
+  function district(id: string): CityDistrict {
+    let found = districts.get(id);
+    if (!found) {
+      found = { id, name: groups.get(id)?.name || s.name, places: [], bounds: [0, 0, 0, 0] };
+      districts.set(id, found);
+    }
+    return found;
   }
-  function districtOf(t) {
+  function districtOf(t: Team): string | null {
     for (let g = groups.get(t.parentId); g; g = groups.get(g.parentId))
       if (g.id !== s.rootGroupId && (townSkin(g) || landmarkKind(s, g) === "district")) return g.id;
     return null;
   }
-  function addPlace(t, kind) {
+  function addPlace(t: Team, kind: string): void {
     places.set(t.id, {
       id: t.id,
       name: t.name,
@@ -104,11 +153,17 @@ export function cityLayout(s) {
       use: t.sceneRenderer === "summit" ? "summit" : kind === "office" ? buildingUse(t) : kind,
       childSkin:
         t.id !== s.rootGroupId && knownSkin(t.sceneRenderer) && !townSkin(t)
-          ? t.sceneRenderer
+          ? (t.sceneRenderer as string)
           : null,
       members: [],
+      district: "",
+      plan: { floors: [], rooms: [] },
+      x: 0,
+      z: 0,
+      side: -1,
     });
-    if (kind === "house" && districtOf(t)) district(districtOf(t));
+    const home = kind === "house" ? districtOf(t) : null;
+    if (home) district(home);
   }
   for (const t of s.teams) {
     let parent = groups.get(t.parentId);
@@ -124,15 +179,15 @@ export function cityLayout(s) {
       continue;
     }
     const venue = knownSkin(t.sceneRenderer) && !townSkin(t) && t.id !== s.rootGroupId;
-    const kind = venue
+    const kind: string = venue
       ? "office"
       : !t.mapSymbol && !isHousehold(t) && t.buildingUse
         ? "office"
         : landmarkKind(s, t);
     if (buildingKinds.has(kind)) addPlace(t, kind);
   }
-  const workTeam = (t) =>
-    t && !t.mapSymbol && !knownSkin(t.sceneRenderer) && (!t.groupType || t.groupType === "Team");
+  const workTeam = (t: Team | undefined): t is Team =>
+    !!t && !t.mapSymbol && !knownSkin(t.sceneRenderer) && (!t.groupType || t.groupType === "Team");
   for (const id of new Set(s.people.flatMap((p) => p.teamIds))) {
     let team = groups.get(id);
     if (!workTeam(team) || places.has(id)) continue;
@@ -145,17 +200,18 @@ export function cityLayout(s) {
     if (!ancestor && !places.has(team.id)) addPlace(team, "office");
   }
   // A department can seat its members in its enclosing workplace.
-  const venue = new Map();
+  const venue = new Map<string, string>();
   for (const t of s.teams) {
-    let g = t;
+    let g: Team | undefined = t;
     while (g && !places.has(g.id)) g = groups.get(g.parentId);
     if (g) venue.set(t.id, g.id);
   }
   for (const p of s.people) {
-    for (const id of new Set(p.teamIds.map((id) => venue.get(id)).filter(Boolean))) places.get(id).members.push(p);
+    for (const id of new Set(p.teamIds.map((id) => venue.get(id)).filter((v): v is string => !!v))) places.get(id)!.members.push(p);
   }
   for (const p of places.values()) {
     const t = p.group;
+    if (!t) continue;
     // Early Ward files store the district in the workplace description or school name.
     const legacy = [...districts.values()].find(
       (d) => t.description === "A local workplace in " + d.name + "." || t.name === d.name + " School",
@@ -165,12 +221,12 @@ export function cityLayout(s) {
     p.plan = p.childSkin ? buildingLayout(sceneSubtree(s, t, p.childSkin), { embedRooms: true }) : floorPlan(p, s.relations);
   }
   for (const spot of s.outdoorPlaces || []) {
-    const place = { ...spot, use: "park", members: [], plan: { floors: [[]], rooms: [] } };
+    const place: CityPlace = { x: 0, z: 0, side: -1, ...spot, use: "park", members: [], plan: { floors: [[]], rooms: [] } };
     places.set(spot.id, place);
     district(spot.district).places.push(place);
   }
 
-  const blocks = [];
+  const blocks: CityBlock[] = [];
   for (const [id, d] of districts)
     if (!d.places.length && groups.get(id)?.sceneRenderer !== "city") districts.delete(id);
   for (const d of districts.values()) {
@@ -180,7 +236,7 @@ export function cityLayout(s) {
     for (let i = 0; i < count; i++) {
       const from = Math.ceil((i * homes.length) / count),
         to = Math.ceil(((i + 1) * homes.length) / count);
-      blocks.push({ district: d, homes: homes.slice(from, to), civic: civic.slice(i * 2, i * 2 + 2) });
+      blocks.push({ district: d, homes: homes.slice(from, to), civic: civic.slice(i * 2, i * 2 + 2), x: 0, z: 0, frontages: [] });
     }
   }
   const cols = Math.max(1, Math.round(Math.sqrt(blocks.length * 0.72)));
@@ -193,14 +249,14 @@ export function cityLayout(s) {
   const xs = Array.from({ length: cols }, (_, i) => i * (width + gap) + (i >= bank ? channelWidth : 0));
   const zs = Array.from({ length: rows }, (_, i) => i * (depth + gap));
   blocks.forEach((b, index) => {
-    b.x = xs[index % cols];
-    b.z = zs[Math.floor(index / cols)];
+    b.x = xs[index % cols]!;
+    b.z = zs[Math.floor(index / cols)]!;
     b.frontages = [-1, 1].map((side, row) => {
       // Vary where the public building meets the street on each side of the block.
       const civicSlot = (5 + index * 2 + row * 3) % 6;
-      const plots = [];
+      const plots: number[] = [];
       let edge = b.x - width / 2 + 0.3,
-        civicX;
+        civicX = 0;
       for (let slot = 0; slot < 6; slot++) {
         const civic = slot === civicSlot,
           frontage = civic ? 8.85 : 5.1;
@@ -229,12 +285,12 @@ export function cityLayout(s) {
       Math.max(...local.map((b) => b.z)) + depth / 2,
     ];
   }
-  const channelX = xs[bank - 1] + width / 2 + gap / 2 + channelWidth / 2;
-  const bounds = [
+  const channelX = xs[bank - 1]! + width / 2 + gap / 2 + channelWidth / 2;
+  const bounds: [number, number, number, number] = [
     -width / 2 - gap,
-    Math.max(xs.at(-1) + width / 2 + gap, channelX + channelWidth / 2 + 2),
+    Math.max(xs.at(-1)! + width / 2 + gap, channelX + channelWidth / 2 + 2),
     -depth / 2 - gap,
-    zs.at(-1) + depth / 2 + gap,
+    zs.at(-1)! + depth / 2 + gap,
   ];
   return {
     id: s.id,
