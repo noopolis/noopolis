@@ -6,6 +6,7 @@ import { registryWorld } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace } from "@noopolis/model";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
+import { idleFor, painted } from "../../../../../scripts/time-driver.ts";
 
 const options = { skip: !driver, timeout: 60000 };
 
@@ -14,9 +15,9 @@ interface TourPhase { phase: string | undefined; time: number; zoom: number; sam
 declare global {
   var tourPhases: TourPhase[];
 }
-interface TownOptions { phone?: boolean; place?: string; rotation?: { yaw: number; tilt: number } }
+interface TownOptions { phone?: boolean; place?: string; rotation?: { yaw: number; tilt: number }; clock?: boolean }
 
-async function openTown(t: TestContext, { phone = false, place, rotation }: TownOptions = {}) {
+async function openTown(t: TestContext, { phone = false, place, rotation, clock = false }: TownOptions = {}) {
   const browser = await launch();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({
@@ -24,6 +25,7 @@ async function openTown(t: TestContext, { phone = false, place, rotation }: Town
     reducedMotion: phone ? "reduce" : "no-preference",
   });
   page.setDefaultTimeout(14000);
+  if (clock) await page.clock.install();
   const errors: string[] = [],
     requests: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -83,7 +85,7 @@ test(
   "the opening tour pauses over the town and enters a real home on the same canvas until a pan interrupts replay",
   options,
   async (t) => {
-    const { page, s, url } = await openTown(t);
+    const { page, s, url } = await openTown(t, { clock: true });
     const pane = page.locator(".city-pane"),
       space = page.locator(".orbit-space");
     await page.locator('[data-tour="complete"]').waitFor();
@@ -136,9 +138,11 @@ test(
     await page.mouse.up();
     await page.locator('[data-tour="stopped"]').waitFor();
     const landmark = page.locator('.city-building[data-orbit-id="hospital"]');
+    // Labels follow the pan on the next frame.
+    await painted(page);
     const placement = await landmark.getAttribute("style");
-    // Wait past the scheduled departure and confirm the visitor still owns this view.
-    await page.waitForTimeout(2400);
+    // Run past the scheduled departure and confirm the visitor still owns this view.
+    await idleFor(page, 2400);
     assert.equal(await pane.getAttribute("data-tour"), "stopped");
     assert.equal(await landmark.getAttribute("style"), placement);
     await page.reload();

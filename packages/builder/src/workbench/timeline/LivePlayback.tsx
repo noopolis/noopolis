@@ -31,6 +31,9 @@ const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce
 export function LivePlayback({ project, revision, target, handle, persist }: LivePlaybackProps): React.JSX.Element | null {
   const prepared = React.useMemo(() => inputFor(project), [project, revision]);
   const worker = React.useRef<Worker | null>(null), busy = React.useRef(false);
+  // A step the worker has not answered yet; the dock shows it as aria-busy so a paused or hidden dock is known to be still.
+  const [stepping, setStepping] = React.useState(false);
+  const pending = (on: boolean): void => { busy.current = on; setStepping(on); };
   const recorder = React.useRef<Worker | null>(null);
   const [recording, setRecording] = React.useState(false);
   const frameRef = React.useRef<Frame | null>(null);
@@ -77,7 +80,7 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
     try { engine = openWorldWorker(); }
     catch (err) { setError(messageOf(err)); return; }
     worker.current = engine;
-    busy.current = true;
+    pending(true);
     engine.onmessage = (event) => {
       const data = replyOf(event);
       if (data.type === "road-error") {
@@ -94,7 +97,7 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
         persist(false, { keepPlaying: true });
         return;
       }
-      busy.current = false;
+      pending(false);
       if (data.type === "error") { setError(data.message); setRunning(false); return; }
       if (data.type !== "frame") return;
       roads.current.preview = null;
@@ -105,7 +108,7 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
       setEntries(old => [...(data.frame.tick === 0 ? [] : old), ...lines].slice(-80));
       setOutput(data);
     };
-    engine.onerror = (event) => { busy.current = false; setError(event.message || "The world worker could not open."); setRunning(false); };
+    engine.onerror = (event) => { pending(false); setError(event.message || "The world worker could not open."); setRunning(false); };
     engine.postMessage({ type: "open", input });
     return () => { engine.terminate(); worker.current = null; recorder.current?.terminate(); recorder.current = null; };
   }, [prepared.key, project.id, handle]);
@@ -147,7 +150,7 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
   }, [target, output, running, speed, handle, visible]);
   function command(type: "step" | "loop" | "restart"): void {
     if (busy.current || !worker.current) return;
-    busy.current = true;
+    pending(true);
     worker.current.postMessage({ type });
   }
   React.useEffect(() => {
@@ -213,7 +216,7 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
     persist(placesChanged || transportChanged);
     setRunning(true);
   }
-  return createPortal(<div className="live-dock" aria-label="Live simulation" data-live-tick={output?.frame.tick} data-live-loop={output?.frame.loop}>
+  return createPortal(<div className="live-dock" aria-label="Live simulation" aria-busy={stepping} data-live-tick={output?.frame.tick} data-live-loop={output?.frame.loop}>
     <div className="live-strip">
       {!failure && <button type="button" className="live-play" aria-label={running ? "Pause live simulation" : "Play live simulation"} onClick={() => {
         if (!running && output?.done) command("restart");

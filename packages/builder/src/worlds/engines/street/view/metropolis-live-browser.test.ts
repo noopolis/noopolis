@@ -7,6 +7,7 @@ import { canalWard } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace, type Person, type Society } from "@noopolis/model";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { idleFor } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
@@ -82,6 +83,7 @@ test("the city preset opens from Welcome, shows walkable paths and sleeps when h
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 }, offline: true });
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
+  await page.clock.install();
   await page.goto(new URL("../../../../../dist/offline.html", import.meta.url).href);
   await page.getByRole("button", { name: "Use a preset", exact: true }).click();
   await page.getByRole("button", { name: /Canal Metropolis/ }).click();
@@ -106,8 +108,10 @@ test("the city preset opens from Welcome, shows walkable paths and sleeps when h
     Object.defineProperty(document, "hidden", { configurable: true, value: true });
     document.dispatchEvent(new Event("visibilitychange"));
   });
+  await page.locator('.live-dock[aria-busy="false"]').waitFor();
   const held = await dock.getAttribute("data-live-tick");
-  await page.waitForTimeout(850);
+  // Longer than a playback step: a hidden page schedules none.
+  await idleFor(page, 1000);
   assert.equal(await dock.getAttribute("data-live-tick"), held);
   await page.evaluate(() => {
     Reflect.deleteProperty(document, "hidden");
