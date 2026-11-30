@@ -31,9 +31,14 @@ function watch(context: BrowserContext): BrowserContext {
   return context;
 }
 
+// Headless Chrome on Linux gives a reloaded file:// page the localStorage of an earlier document about half the
+// time (often none), so a reload lands on the home page with an empty workspace. Treating file:// pages as one
+// origin keeps every reload on the storage the previous document wrote.
+const fileOrigin = ["--allow-file-access-from-files"];
+
 export async function launchChrome(options: LaunchOptions = {}): Promise<Browser> {
   const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
-  const args = [...options.args ?? [], ...softwareGl ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []];
+  const args = [...options.args ?? [], ...fileOrigin, ...softwareGl ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []];
   const features = disabledFeatures.length ? {
     ignoreDefaultArgs: ["--disable-features=" + playwrightDisabledFeatures.join(",")],
     args: [...args, "--disable-features=" + disabledFeatures.join(",")],
