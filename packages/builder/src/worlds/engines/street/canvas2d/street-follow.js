@@ -3,8 +3,8 @@ import { vehicleNames } from "../layout/vehicle-inspection.ts";
 import { drawIcons, icon } from "../../../../core/index.js";
 
 // The camera consumes the same interpolated pose as the model, including on a vehicle or stairs.
-export function streetFollow(pane, finderButton, project, ui, live, { begin, start, cancel, signal }) {
-  const names = vehicleNames(project);
+export function streetFollow(pane, finderButton, project, ui, live, { begin, start, cancel, signal, dressing }) {
+  const names = vehicleNames(project, null, dressing);
   const button = document.createElement("button");
   button.type = "button";
   button.className = "street-follow";
