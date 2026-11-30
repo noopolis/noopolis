@@ -14,7 +14,7 @@ organization sources) as data. The builder never imports the `noopolis` CLI pack
 ## Source folders
 
 Strict TypeScript and React throughout; only `worlds/**/canvas2d/` (and a few worlds tests) stay JavaScript
-until three.js replaces them (the hierarchy engine already draws with three.js; see `docs/three-migration.md`). Layers, lowest first; a folder imports only the ones above it in this table:
+until three.js replaces them (the hierarchy and building engines already draw with three.js; see `docs/three-migration.md`). Layers, lowest first; a folder imports only the ones above it in this table:
 
 | Folder | Holds |
 |---|---|
