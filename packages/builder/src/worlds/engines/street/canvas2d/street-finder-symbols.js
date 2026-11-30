@@ -1,4 +1,4 @@
-import { iconPaths } from "../../../../core/index.js";
+import { iconPaths } from "../../../../ui/index.ts";
 
 export function atlasElement(name, attrs = {}, parent) {
   const node = document.createElementNS("http://www.w3.org/2000/svg", name);

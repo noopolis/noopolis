@@ -1,6 +1,6 @@
 import { cityLabels, citySymbols } from "./city-labels.js";
 import { placeLabel } from "./scene-labels.js";
-import { drawIcons, esc, icon } from "../../../core/index.js";
+import { drawIcons, esc, iconMarkup as icon } from "../../../ui/index.ts";
 import { roomIn } from "./street-rooms.js";
 
 function districtBounds(city, id) {

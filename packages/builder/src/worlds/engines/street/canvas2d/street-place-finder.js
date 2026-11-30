@@ -1,6 +1,6 @@
 import { createFinderMap } from "./street-finder-map.js";
 import { createPlaceIndex, searchPlaces } from "../layout/street-place-index.ts";
-import { esc, iconPaths } from "../../../../core/index.js";
+import { esc, iconPaths } from "../../../../ui/index.ts";
 
 const filters = [
   ["all", "All"], ["transit", "Transit"], ["neighborhood", "Neighborhoods"],

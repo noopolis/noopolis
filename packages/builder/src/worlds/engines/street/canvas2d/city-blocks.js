@@ -5,7 +5,7 @@ import { buildStreetPaths } from "../layout/street-paths-layout.ts";
 import { paintStreetPaths } from "./street-paths-paint.js";
 import { streetPavement } from "../layout/street-light-surfaces.ts";
 import { civicStyles } from "@noopolis/model";
-import { workplaceDetails } from "../../../../core/index.js";
+import { workplaceDetails } from "./workplace-details.ts";
 
 const roofs = ["#b76b50", "#557e82", "#db9265", "#a25d55", "#71868a", "#c58a5c", "#7b8f79"];
 const plaster = ["#f1d9aa", "#edd1ac", "#d2d9bb", "#f3d7bf", "#e7ca9f"];

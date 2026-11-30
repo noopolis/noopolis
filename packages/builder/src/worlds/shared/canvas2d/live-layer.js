@@ -1,4 +1,4 @@
-import { agentPose, liveSummary, normalizeLiveFrame } from "../../../core/index.js";
+import { agentPose, liveSummary, normalizeLiveFrame } from "../../contract/live-frame.ts";
 import { worldKpiPanel } from "./world-kpis.js";
 import { neutralFace } from "./robot-avatars.js";
 import { robotEnamel, robotHardware } from "./robot-design.js";

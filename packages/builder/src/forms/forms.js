@@ -1,11 +1,13 @@
 import { isHousehold, promptPreview, chosenSkin, architectureKits, sceneArchitecture, suggestCallSign, uid, entity, entities, children, descendants, COLORS, GROUP_TYPES, BUILDING_USES, RELATIONS, portraitOf, traitsOf } from "@noopolis/model";
-import { mapSymbols, esc as e, icon, drawIcons, skins } from "../core/index.js";
+import { mapSymbols } from "@noopolis/model";
+import { esc as e, iconMarkup as icon, drawIcons } from "../ui/index.ts";
+import { skins } from "../worlds/contract/index.ts";
 import { bindSkinPreview } from "./skin-preview.js";
 import { bindAgentSettings, memorySettings, readAgentSettings, runtimes, runtimeName } from "./agent-settings.js";
 import { householdRole } from "../worlds/contract/index.ts";
-import { actorPortrait, portraitTile } from "../ui/index.js";
+import { actorPortrait, portraitTile } from "../worlds/manifest.ts";
 import { drawRobotAvatars } from "../worlds/manifest.ts";
-import { robotFaces } from "../core/index.js";
+import { robotFaces } from "../ui/index.ts";
 
 export const field = (title, name, value = "", opts = {}) => {
   const req = opts.required ? " required" : "";

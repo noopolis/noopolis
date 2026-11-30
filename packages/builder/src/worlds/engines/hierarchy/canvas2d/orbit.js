@@ -1,5 +1,6 @@
 import { projectCamera } from "@noopolis/model";
-import { orbitScope, drawIcons } from "../../../../core/index.js";
+import { orbitScope } from "@noopolis/model";
+import { drawIcons } from "../../../../ui/index.ts";
 import { bindOrbitInput } from "../../../shared/canvas2d/orbit-input.js";
 import { cameraFlight } from "../../../shared/canvas2d/camera-flight.js";
 import { orbitLayout } from "../layout/orbit-layout.ts";

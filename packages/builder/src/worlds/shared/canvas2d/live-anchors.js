@@ -3,7 +3,7 @@ import { floorInWorld } from "./city-cutaway.js";
 import { indoorWalk, projectWalkFloor } from "../layout/indoor-walk.ts";
 import { anchorsOnly } from "./city-mesh.js";
 import { commonAreaGroup } from "@noopolis/model";
-import { liveNoise } from "../../../core/index.js";
+import { liveNoise } from "../../contract/live-frame.ts";
 import { metropolisFloor } from "./metropolis-layout.js";
 import { floorVisitorSpaces, outsideVisitorSpaces, visitorReservations } from "./visitor-spaces.js";
 

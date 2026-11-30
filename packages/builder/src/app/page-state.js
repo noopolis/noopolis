@@ -1,5 +1,6 @@
 import { STORAGE, homeOrbit, focusSkin } from "@noopolis/model";
-import { documentPage, skins } from "../core/index.js";
+import { documentPage } from "../workbench/shared/index.ts";
+import { skins } from "../worlds/contract/index.ts";
 import { cityLayout } from "../worlds/contract/index.ts";
 export const canvasViews = {
   "#world": "3d",

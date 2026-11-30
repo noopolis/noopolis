@@ -1,13 +1,13 @@
 import * as React from "react";
 import { assetKinds } from "../library/index.js";
-import { count } from "../ui/index.js";
+import { count } from "../ui/index.ts";
 import { libraryKind } from "../presets/index.js";
 import { transportAction } from "../world/index.js";
-import { bulletinUrl } from "../core/index.js";
+import { bulletinUrl } from "../workbench/shared/index.ts";
 import { AppLink } from "./AppLink.jsx";
-import { Action, Icon } from "./Controls.jsx";
+import { Action, Icon } from "../ui/index.ts";
 import { LibraryCover } from "./LibraryCover.jsx";
-import { Portrait } from "./Portrait.jsx";
+import { Portrait } from "../workbench/shared/index.ts";
 import { SkinPreview } from "./WorldCover.jsx";
 
 const symbols = { agent: "agent", server: "code", toolset: "layers", bundle: "library",

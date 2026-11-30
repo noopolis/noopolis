@@ -1,4 +1,4 @@
-import { absolute, port, TILE } from "../core/index.js";
+import { absolute, port, TILE } from "@noopolis/model";
 
 const clearance = 8;
 const rect = (x, y, w, h, pad = 0) => ({ left: x - pad, right: x + w + pad, top: y - pad, bottom: y + h + pad });

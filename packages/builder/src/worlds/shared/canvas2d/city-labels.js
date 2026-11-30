@@ -1,5 +1,5 @@
 import { placeLabel } from "./scene-labels.js";
-import { drawIcons, esc, icon } from "../../../core/index.js";
+import { drawIcons, esc, iconMarkup as icon } from "../../../ui/index.ts";
 
 export const citySymbols = { house: "home", school: "book", office: "org", park: "park" };
 export function cityLabels(layer, s, u, city, whole, sectionPlaces, agentPose) {

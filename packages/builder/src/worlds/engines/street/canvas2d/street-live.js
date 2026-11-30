@@ -1,7 +1,7 @@
 import { streetLocator } from "../../../shared/canvas2d/live-anchors.js";
 import { footFlowState } from "../../../shared/canvas2d/street-foot-flow.js";
 import { sceneArchitecture } from "@noopolis/model";
-import { smooth } from "../../../../core/index.js";
+import { smooth } from "../../../contract/live-frame.ts";
 import { liveLayer } from "../../../shared/canvas2d/live-layer.js";
 import { atSeat } from "../../../shared/canvas2d/live-pose.ts";
 import { createStreetRouter } from "./street-paths.js";

@@ -1,10 +1,12 @@
 import { simulationPanel } from "./simulation-panel.js";
 import { roomSummaries, children, descendants, entity, tone, traitsOf } from "@noopolis/model";
-import { bulletinUrl, esc as e, icon } from "../core/index.js";
+import { bulletinUrl } from "../workbench/shared/index.ts";
+import { esc as e, iconMarkup as icon } from "../ui/index.ts";
 import { toolsPanel } from "../library/index.js";
 import { runtimeLabel, runtimeName, memorySettings } from "../forms/index.js";
 import { routineView } from "./routine.js";
-import { btn, kicker, avatar, groupIcon } from "../ui/index.js";
+import { btn, kicker, groupIcon } from "../workbench/shared/index.ts";
+import { avatar } from "../worlds/manifest.ts";
 
 function item(s, n) {
   return `<button class="member-row" data-action="select" data-id="${e(n.id)}">${n.teamIds ? avatar(s, n) : `<i class="group-glyph ${tone(s, n)}">${icon(n === s ? "globe" : groupIcon(n))}</i>`}<span><b>${e(n.name)}</b><small>${e(n.role || n.groupType || (n === s ? "Society" : "Team"))}</small></span>${icon("right")}</button>`;

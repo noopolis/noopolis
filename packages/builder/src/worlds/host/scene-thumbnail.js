@@ -1,4 +1,4 @@
-import { skins } from "../../core/index.js";
+import { skins } from "../contract/skins.ts";
 
 // Cover kinds that are not skins: a household is drawn as one house on its street.
 const coverEngines = { house: "street" };

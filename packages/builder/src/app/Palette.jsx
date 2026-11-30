@@ -3,9 +3,9 @@ import * as React from "react";
 import { paletteSections, paletteTabs } from "../editor/index.js";
 import { destinations } from "../library/index.js";
 import { projectRoot } from "../presets/index.js";
-import { pageUrl } from "../core/index.js";
-import { societyPreview } from "../ui/index.js";
-import { Action, Icon } from "./Controls.jsx";
+import { pageUrl } from "../workbench/shared/index.ts";
+import { SocietyPreview } from "../workbench/shared/index.ts";
+import { Action, Icon } from "../ui/index.ts";
 import { SkinPreview, SkinPreviewLink } from "./WorldCover.jsx";
 
 function PaletteEntry({ item }) {
@@ -23,7 +23,7 @@ function PaletteEntry({ item }) {
       {...drag}
     >
       {isSkin ? <SkinPreview id={item.id} decorative /> : item.society ? (
-        <span className="diagram-slot" dangerouslySetInnerHTML={{ __html: societyPreview(item.society) }} />
+        <span className="diagram-slot"><SocietyPreview society={item.society} /></span>
       ) : (
         <i>
           <Icon name={item.symbol} />

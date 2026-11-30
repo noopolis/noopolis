@@ -1,9 +1,9 @@
 import { AppLink } from "./AppLink.jsx";
 import * as React from "react";
-import { pageUrl } from "../core/index.js";
+import { pageUrl } from "../workbench/shared/index.ts";
 import { downloadZip } from "../export/index.js";
-import { Icon } from "./Controls.jsx";
-import { Portrait } from "./Portrait.jsx";
+import { Icon } from "../ui/index.ts";
+import { Portrait } from "../workbench/shared/index.ts";
 import {
   board,
   bulletinFiles,

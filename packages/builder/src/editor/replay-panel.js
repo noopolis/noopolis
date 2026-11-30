@@ -1,4 +1,4 @@
-import { esc as e, icon, drawIcons } from "../core/index.js";
+import { esc as e, iconMarkup as icon, drawIcons } from "../ui/index.ts";
 import { downloadZip } from "../export/index.js";
 import { topics, publicBriefs, archiveURL, forecastBrief, leadersIn, setInterests, evaluationFiles, overlap, practice, validationCases, summitRecord } from "../summit/index.js";
 

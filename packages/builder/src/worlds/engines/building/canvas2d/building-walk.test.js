@@ -11,7 +11,7 @@ import { anchorsOnly } from "../../../shared/canvas2d/city-mesh.js";
 import { designFiles } from "../../../../export/index.js";
 import { buildingLocator } from "../../../shared/canvas2d/live-anchors.js";
 import { emptyWorkspace, STORAGE, teamFields, validateSociety } from "@noopolis/model";
-import { agentPose, normalizeLiveFrame } from "../../../../core/index.js";
+import { agentPose, normalizeLiveFrame } from "../../../contract/live-frame.ts";
 import { frameTransition } from "../../../../live/index.js";
 import { blankProject } from "../../../../presets/index.js";
 

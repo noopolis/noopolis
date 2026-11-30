@@ -1,6 +1,6 @@
 import { buildingUse, sceneArchitecture, isHousehold, knownSkin, sceneSubtree } from "@noopolis/model";
 import type { Person, Relation, Society, Team } from "@noopolis/model";
-import { landmarkKind } from "../../../core/index.js";
+import { landmarkKind } from "@noopolis/model";
 import { buildingLayout } from "./building-layout.ts";
 import type { BuildingLayout } from "./building-layout.ts";
 

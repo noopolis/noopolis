@@ -25,7 +25,7 @@ export const rawHtmlRule: Linter.RulesRecord = {
 export default tseslint.config(
   { ignores: ["**/node_modules/", "**/dist/", "packages/builder/types/", "website/.astro/", "**/*-payload.js"] },
   {
-    files: ["**/*.{js,jsx,mjs,cjs,ts}"],
+    files: ["**/*.{js,jsx,mjs,cjs,ts,tsx}"],
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: { ecmaFeatures: { jsx: true } },
@@ -35,7 +35,7 @@ export default tseslint.config(
     rules: rawHtmlRule,
   },
   {
-    files: ["**/*.ts"],
+    files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     rules: {
       ...rawHtmlRule,

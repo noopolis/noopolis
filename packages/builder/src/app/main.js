@@ -1,5 +1,7 @@
 import { setToolContext, prepareExample, entity, kind, sceneHash, chosenSkin } from "@noopolis/model";
-import { openWorkspaceData, withoutProject, workspaceStorage, pageUrl, projectForUrl, syncPlace, visitScene } from "../core/index.js";
+import { openWorkspaceData, workspaceStorage } from "./workspace-storage.ts";
+import { withoutProject } from "@noopolis/model";
+import { pageUrl, projectForUrl, syncPlace, visitScene } from "../workbench/shared/index.ts";
 import { canvasViews, newState, saveView, memoryPackets, forgetProjectView, bindWorkspaceSession } from "./page-state.js";
 import { createLibraryStore, portableItems, saveAgent, useLibraryItem, catalogAction, changeAccess, presetAction } from "../library/index.js";
 import { togglePalette, bindNavigation, openUrl, editSimulation, createEditing, openReplay } from "../editor/index.js";

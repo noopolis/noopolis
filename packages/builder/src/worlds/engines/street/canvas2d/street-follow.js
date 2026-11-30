@@ -1,6 +1,6 @@
 import { vehiclePlace } from "../layout/street-place-index.ts";
 import { vehicleNames } from "../layout/vehicle-inspection.ts";
-import { drawIcons, icon } from "../../../../core/index.js";
+import { drawIcons, iconMarkup as icon } from "../../../../ui/index.ts";
 
 // The camera consumes the same interpolated pose as the model, including on a vehicle or stairs.
 export function streetFollow(pane, finderButton, project, ui, live, { begin, start, cancel, signal, dressing }) {

@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { canalWard, wardAssembly } from "../../../../presets/index.js";
 import { teamFields, floorPoint, homeOrbit, projectOrbit } from "@noopolis/model";
-import { landmarkKind, orbitScope } from "../../../../core/index.js";
+import { landmarkKind, orbitScope } from "@noopolis/model";
 import { orbitLayout, labelPriority, placeLabels } from "../layout/orbit-layout.ts";
 
 test("the assembly opens on its five actual panels and reveals a district roster one level down", () => {

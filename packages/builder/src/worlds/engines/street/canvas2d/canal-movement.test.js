@@ -9,7 +9,7 @@ import { canalMetropolis } from "../../../../presets/index.js";
 import { designFiles } from "../../../../export/index.js";
 import { streetLocator } from "../../../shared/canvas2d/live-anchors.js";
 import { engineSource, frameTransition } from "../../../../live/index.js";
-import { normalizeLiveFrame } from "../../../../core/index.js";
+import { normalizeLiveFrame } from "../../../contract/live-frame.ts";
 import { metropolisScene } from "./street-models.js";
 import { streetPose } from "./street-movement.js";
 import { createStreetRouter } from "./street-paths.js";

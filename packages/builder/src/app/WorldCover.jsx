@@ -2,7 +2,8 @@ import * as React from "react";
 import { sceneThumbnail } from "../worlds/manifest.ts";
 import { skinExample } from "../forms/index.js";
 
-import { skinPreviewUrl, skins } from "../core/index.js";
+import { skinPreviewUrl } from "../workbench/shared/index.ts";
+import { skins } from "../worlds/contract/index.ts";
 
 const scenes = { city: "Neighborhood", house: "Household", summit: "Summit hall" };
 

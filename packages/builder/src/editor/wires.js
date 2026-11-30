@@ -1,4 +1,4 @@
-import { port } from "../core/index.js";
+import { port } from "@noopolis/model";
 import { labelPosition, reserveRoute, roundedPath, wireObstacles, wireRoute } from "./wire-routing.js";
 
 const NS = "http://www.w3.org/2000/svg";

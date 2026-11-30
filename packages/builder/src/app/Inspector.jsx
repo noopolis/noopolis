@@ -1,11 +1,11 @@
 import * as React from "react";
 import { entity, kind, portraitOf } from "@noopolis/model";
-import { drawIcons } from "../core/index.js";
-import { groupIcon } from "../ui/index.js";
+import { drawIcons } from "../ui/index.ts";
+import { groupIcon } from "../workbench/shared/index.ts";
 import { drawRobotAvatars } from "../worlds/manifest.ts";
-import { Portrait } from "./Portrait.jsx";
+import { Portrait } from "../workbench/shared/index.ts";
 import { panelContent } from "../editor/index.js";
-import { Action, Icon } from "./Controls.jsx";
+import { Action, Icon } from "../ui/index.ts";
 
 export function Inspector({ data, project, ui }) {
   const ref = React.useRef(null);
