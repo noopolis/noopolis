@@ -6,8 +6,9 @@ export interface GpuMemory { geometries: number; textures: number }
 
 export interface Surface {
   readonly renderer: WebGLRenderer;
-  // Matches the drawing buffer to the canvas size in CSS pixels; false when there is nothing to draw on.
-  resize(width: number, height: number): boolean;
+  // Matches the drawing buffer to the canvas size in CSS pixels at a pixel ratio (the device's, at most 2,
+  // by default); false when there is nothing to draw on.
+  resize(width: number, height: number, ratio?: number): boolean;
   // What is still on the GPU; after dispose, what the scenes failed to hand back.
   memory(): GpuMemory;
   // Disposes the given scenes' geometries and materials, then the renderer and its context.
@@ -28,9 +29,9 @@ export function createSurface(canvas: HTMLCanvasElement): Surface | null {
   const held = (): GpuMemory => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures });
   return {
     renderer,
-    resize(width, height) {
+    resize(width, height, ratio = Math.min(window.devicePixelRatio || 1, 2)) {
       if (!width || !height) return false;
-      const ratio = Math.min(window.devicePixelRatio || 1, 2), key = width + "/" + height + "/" + ratio;
+      const key = width + "/" + height + "/" + ratio;
       if (key !== size) {
         size = key;
         renderer.setPixelRatio(ratio);
