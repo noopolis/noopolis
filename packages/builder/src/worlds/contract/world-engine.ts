@@ -1,0 +1,63 @@
+// The seam between the editor and a drawing engine. Every engine in ../manifest.ts satisfies
+// WorldEngine; a later engine (React panes, three.js scenes) replaces one entry at a time.
+import type { EngineId, SkinDefinition, Society, TransportKindId } from "@noopolis/model";
+
+export type { EngineId };
+
+// A point in canvas pixels, from the canvas's top left corner.
+export interface WorldPoint { x: number; y: number }
+
+// What a skin says to an engine: its words and how it dresses each transport kind.
+export interface WorldDressing {
+  readonly skin: string;
+  readonly artSet: string;
+  readonly vocabulary: Readonly<Record<string, string>>;
+  readonly transport: Readonly<Partial<Record<TransportKindId, { readonly name: string }>>>;
+}
+
+// The editor's view state. Engines read the fields they know and may keep their camera here.
+export interface WorldUi {
+  focus: string;
+  selected?: string | null;
+  zoom?: number;
+  [state: string]: unknown;
+}
+
+// Opens the inspector on a person or group: (id, scroll, person).
+export type WorldInspect = (id: string, scroll?: boolean, person?: boolean) => void;
+
+// Editor callbacks an engine may call (drop a preset, visit another scene, ...).
+export type WorldActions = Readonly<Record<string, unknown>>;
+
+export interface WorldMount {
+  canvas: HTMLCanvasElement;
+  project: Society;
+  ui: WorldUi;
+  inspect: WorldInspect;
+  actions: WorldActions;
+  dressing: WorldDressing;
+}
+
+// An observed frame from the live session. Engines draw it and keep no clock.
+export type LiveFrame = Readonly<Record<string, unknown>>;
+
+export interface WorldView {
+  draw(): void;
+  resize(): void;
+  zoom(step: number): void;
+  fit(): void;
+  // The id of the place, group or person drawn under a point, if any.
+  pick(point: WorldPoint): string | null;
+  setLiveFrame(frame: LiveFrame | null, animate?: boolean): void;
+  dispose(): void;
+  select?(): void;
+  focus?(id: string): void;
+  follow?(id: string): boolean;
+}
+
+export interface WorldEngine {
+  readonly id: EngineId;
+  mount(target: WorldMount): WorldView;
+  // A still picture of a project in one skin, for Library cards and skin pickers.
+  thumbnail(project: Society, skin: SkinDefinition | undefined, kind: string): HTMLCanvasElement;
+}

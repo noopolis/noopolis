@@ -1,7 +1,8 @@
 import * as React from "react";
 import { sceneKind } from "@noopolis/model";
-import { createFinderMap, createPlaceIndex } from "../street-view/index.js";
-import { streetSceneModel } from "../street-places/index.js";
+import { createFinderMap } from "../worlds/manifest.ts";
+import { createPlaceIndex } from "../worlds/contract/index.ts";
+import { streetSceneModel } from "../worlds/contract/index.ts";
 import { WorldCover } from "./WorldCover.jsx";
 
 const layers = [["all", "Places"], ["agent", "Agents"], ["transit", "Stops"]];

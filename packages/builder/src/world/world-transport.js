@@ -1,5 +1,5 @@
 import { sceneArchitecture, authoredTransportModes, configurePublicTransport, effectivePublicTransport, modernTransitCity, nativeWorld, transportCity, transportPackages, localTravelModes, permittedTripMode, readLocalTravelModes, travelModeId } from "@noopolis/model";
-import { transitCapacity, streetContext } from "../street-places/index.js";
+import { transitCapacity, streetContext } from "../worlds/contract/index.ts";
 import { sealWorldPopulation } from "./world-population-records.js";
 
 const publicModes = { bus: "Bus", train: "Train", tram: "Tram" };

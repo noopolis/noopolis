@@ -36,14 +36,6 @@
   "exports": {
     "./package.json": "./package.json",
     "./dist/*": "./dist/*",
-    "./building": {
-      "types": "./types/src/building/index.d.ts",
-      "default": "./src/building/index.js"
-    },
-    "./city": {
-      "types": "./types/src/city/index.d.ts",
-      "default": "./src/city/index.js"
-    },
     "./core": {
       "types": "./types/src/core/index.d.ts",
       "default": "./src/core/index.js"
@@ -60,14 +52,6 @@
       "types": "./types/src/forms/index.d.ts",
       "default": "./src/forms/index.js"
     },
-    "./graphics": {
-      "types": "./types/src/graphics/index.d.ts",
-      "default": "./src/graphics/index.js"
-    },
-    "./interiors": {
-      "types": "./types/src/interiors/index.d.ts",
-      "default": "./src/interiors/index.js"
-    },
     "./library": {
       "types": "./types/src/library/index.d.ts",
       "default": "./src/library/index.js"
@@ -76,37 +60,9 @@
       "types": "./types/src/live/index.d.ts",
       "default": "./src/live/index.js"
     },
-    "./orbit": {
-      "types": "./types/src/orbit/index.d.ts",
-      "default": "./src/orbit/index.js"
-    },
     "./presets": {
       "types": "./types/src/presets/index.d.ts",
       "default": "./src/presets/index.js"
-    },
-    "./render": {
-      "types": "./types/src/render/index.d.ts",
-      "default": "./src/render/index.js"
-    },
-    "./robot": {
-      "types": "./types/src/robot/index.d.ts",
-      "default": "./src/robot/index.js"
-    },
-    "./scene": {
-      "types": "./types/src/scene/index.d.ts",
-      "default": "./src/scene/index.js"
-    },
-    "./street-network": {
-      "types": "./types/src/street-network/index.d.ts",
-      "default": "./src/street-network/index.js"
-    },
-    "./street-places": {
-      "types": "./types/src/street-places/index.d.ts",
-      "default": "./src/street-places/index.js"
-    },
-    "./street-view": {
-      "types": "./types/src/street-view/index.d.ts",
-      "default": "./src/street-view/index.js"
     },
     "./summit": {
       "types": "./types/src/summit/index.d.ts",
@@ -119,6 +75,14 @@
     "./world": {
       "types": "./types/src/world/index.d.ts",
       "default": "./src/world/index.js"
+    },
+    "./worlds": {
+      "types": "./types/src/worlds/contract/index.d.ts",
+      "default": "./src/worlds/contract/index.ts"
+    },
+    "./worlds/manifest": {
+      "types": "./types/src/worlds/manifest.d.ts",
+      "default": "./src/worlds/manifest.ts"
     },
     "./drivers/*": "./scripts/*-driver.ts"
   },

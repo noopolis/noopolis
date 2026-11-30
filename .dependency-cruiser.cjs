@@ -2,9 +2,8 @@
 const SRC = "^packages/builder/src/";
 
 // Builder feature folders, lowest layer first. A folder imports only folders before it.
-const LAYERS = ["core", "graphics", "robot", "render", "street-network", "interiors", "ui", "city",
-  "street-places", "live", "export", "world", "summit", "presets", "orbit", "building",
-  "street-view", "scene", "forms", "library", "editor", "app"];
+const LAYERS = ["core", "ui", "worlds", "live", "export", "world", "summit", "presets", "forms", "library",
+  "editor", "app"];
 
 const TEST = "\\.test\\.[jt]s$";
 // Files that run on their own rather than being imported.
@@ -25,6 +24,57 @@ const ENTRY_POINTS = [
 // Copied into an exported project, where these siblings exist.
 const EXPORTED_RUNTIME = ["^packages/builder/scripts/(play-session|project-wiring)\\.mjs$", "^packages/noopolis/exports/"];
 const PRODUCTION = ["^packages/model/src/", "^packages/builder/src/", "^packages/noopolis/(bin|server|exports)/", "^website/src/"];
+
+// worlds/ is one folder with two public entries. Inside it, layout/ is pure geometry, canvas2d/
+// draws, engines never reach each other and shared/ serves every engine.
+const WORLDS = `${SRC}worlds/`;
+const WORLD_ENTRIES = `${WORLDS}(contract/index\\.ts|manifest\\.ts)$`;
+const LAYOUT = `${WORLDS}(engines/[^/]+|shared)/layout/`;
+const DOM_MODULES = [`${SRC}(ui|live|export|world|summit|presets|forms|library|editor|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
+const worldRules = [
+  {
+    name: "worlds-through-entries",
+    comment: "Outside worlds/, code reaches it only through worlds/contract/index.ts and worlds/manifest.ts.",
+    severity: "error",
+    from: { pathNot: WORLDS },
+    to: { path: WORLDS, pathNot: WORLD_ENTRIES },
+  },
+  {
+    name: "layout-is-pure",
+    comment: "layout/ is geometry: no drawing (canvas2d/, host/, the manifest) and no DOM modules. ESLint bans DOM globals there.",
+    severity: "error",
+    from: { path: LAYOUT, pathNot: TEST },
+    to: { path: [`${WORLDS}(engines/[^/]+/canvas2d|shared/canvas2d|host)/`, `${WORLDS}manifest\\.ts$`, ...DOM_MODULES] },
+  },
+  {
+    name: "engines-stand-alone",
+    comment: "An engine never imports another engine; what two engines need lives in shared/.",
+    severity: "error",
+    from: { path: `${WORLDS}engines/([^/]+)/` },
+    to: { path: `${WORLDS}engines/`, pathNot: `${WORLDS}engines/$1/` },
+  },
+  {
+    name: "shared-serves-engines",
+    comment: "shared/ never imports an engine, the host or the manifest.",
+    severity: "error",
+    from: { path: `${WORLDS}shared/`, pathNot: TEST },
+    to: { path: [`${WORLDS}(engines|host)/`, `${WORLDS}manifest\\.ts$`] },
+  },
+  {
+    name: "contract-types-inside",
+    comment: "Engines, shared/ and the host use the contract's types and dressing, never its service barrel.",
+    severity: "error",
+    from: { path: `${WORLDS}(engines|shared|host)/` },
+    to: { path: `${WORLDS}contract/index\\.ts$` },
+  },
+  {
+    name: "host-gets-engines",
+    comment: "The host mounts the engines the manifest hands it and imports none.",
+    severity: "error",
+    from: { path: `${WORLDS}host/`, pathNot: TEST },
+    to: { path: `${WORLDS}engines/` },
+  },
+];
 
 const layerRules = LAYERS.slice(0, -1).map((folder, index) => ({
   name: "layer-" + folder,
@@ -98,15 +148,16 @@ module.exports = {
       comment: "Builder folders import each other only through the other folder's index.js.",
       severity: "error",
       from: { path: `${SRC}([^/]+)/` },
-      to: { path: SRC, pathNot: [`${SRC}$1/`, `${SRC}[^/]+/index\\.js$`] },
+      to: { path: SRC, pathNot: [`${SRC}$1/`, `${SRC}[^/]+/index\\.js$`, WORLD_ENTRIES] },
     },
     {
       name: "outside-through-barrels",
       comment: "Code outside the builder's src reaches it only through feature barrels.",
       severity: "error",
       from: { pathNot: SRC },
-      to: { path: SRC, pathNot: `${SRC}[^/]+/index\\.js$` },
+      to: { path: SRC, pathNot: [`${SRC}[^/]+/index\\.js$`, WORLD_ENTRIES] },
     },
+    ...worldRules,
     ...layerRules,
   ],
   options: {

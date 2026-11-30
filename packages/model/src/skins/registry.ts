@@ -1,5 +1,6 @@
 // The exported project checks bundle this module's runtime code (scripts/build-project-checks.ts),
 // so type changes here must not change the emitted JavaScript.
+import type { EngineId } from "../registry/entries.ts";
 import type { Society, Team } from "../project/schema.ts";
 
 export interface SkinCamera { yaw: number; tilt: number; orthographic?: boolean }
@@ -8,7 +9,7 @@ export interface SkinCamera { yaw: number; tilt: number; orthographic?: boolean 
 // Everything a costume says (names, art set, vocabulary, transport dressing) is a registry skin entry.
 export interface SkinRule {
   id: string;
-  engine: string;
+  engine: EngineId;
   matchesGroup?: (group: Team) => boolean;
   camera: (project: Society) => SkinCamera;
   keepsRoot: (group: Team) => boolean;

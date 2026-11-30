@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { mountEditor } from "../editor/index.js";
 import { entity } from "@noopolis/model";
 import { initialView } from "./page-state.js";
-import { skinExample } from "../scene/index.js";
+import { skinExample } from "../forms/index.js";
 import { Portrait } from "./Portrait.jsx";
 
 export function SkinWorldPreview({ skin, architecture, onClose }) {

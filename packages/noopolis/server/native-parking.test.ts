@@ -9,8 +9,7 @@ import { canalMetropolis } from "@noopolis/builder/presets";
 import { liveChecks, projectFiles } from "@noopolis/builder/export";
 import { liveSessionFiles, sessionInput } from "@noopolis/builder/live";
 import { FORMAT, type Society } from "@noopolis/model";
-import { metropolisScene } from "@noopolis/builder/city";
-import { createStreetRouter, streetClearancePath } from "@noopolis/builder/street-network";
+import { createStreetRouter, metropolisScene, streetClearancePath } from "@noopolis/builder/worlds";
 import { mergeCompanion } from "@noopolis/model/folder";
 import { loadWorkspace, saveWorkspace } from "./workspace.ts";
 

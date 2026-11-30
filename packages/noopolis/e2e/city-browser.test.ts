@@ -12,8 +12,8 @@ import type { Society, Team } from "@noopolis/model";
 import { closed, driver, launch } from "./browser.ts";
 import { canalWard } from "@noopolis/builder/presets";
 import { FORMAT, STORAGE, emptyWorkspace } from "@noopolis/model";
-import { cityLayout, streetMesh } from "@noopolis/builder/city";
-import { cityCamera, placeAt } from "@noopolis/builder/render";
+import { cityLayout } from "@noopolis/builder/worlds";
+import { cityCamera, placeAt, streetMesh } from "@noopolis/builder/worlds/manifest";
 
 // The builder's JavaScript signatures, narrowed to what this test passes.
 interface Point { x: number; y: number }

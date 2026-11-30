@@ -4,7 +4,7 @@ import { parse } from "yaml";
 import { bulletinFiles } from "./bulletin-example.js";
 import { registryWorld } from "./presets.js";
 import { suggestCallSign } from "@noopolis/model";
-import { robotHardware } from "../robot/index.js";
+import { robotHardware } from "../worlds/contract/index.ts";
 import { projectFiles } from "../export/index.js";
 
 const edition = registryWorld("society/evening-edition");

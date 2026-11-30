@@ -1,10 +1,10 @@
 import { isHousehold, promptPreview, chosenSkin, architectureKits, sceneArchitecture, suggestCallSign, uid, entity, entities, children, descendants, COLORS, GROUP_TYPES, BUILDING_USES, RELATIONS, portraitOf, traitsOf } from "@noopolis/model";
 import { mapSymbols, esc as e, icon, drawIcons, skins } from "../core/index.js";
-import { bindSkinPreview } from "../scene/index.js";
+import { bindSkinPreview } from "./skin-preview.js";
 import { bindAgentSettings, memorySettings, readAgentSettings, runtimes, runtimeName } from "./agent-settings.js";
-import { householdRole } from "../city/index.js";
+import { householdRole } from "../worlds/contract/index.ts";
 import { actorPortrait, portraitTile } from "../ui/index.js";
-import { drawRobotAvatars } from "../robot/index.js";
+import { drawRobotAvatars } from "../worlds/manifest.ts";
 import { robotFaces } from "../core/index.js";
 
 export const field = (title, name, value = "", opts = {}) => {

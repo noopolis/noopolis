@@ -1,0 +1,139 @@
+// @ts-nocheck
+import { pedestrianDiameter } from "../../../shared/layout/indoor-walk.ts";
+
+const round = (n, scale) => Math.round(n * scale) / scale;
+const pointKey = p => p.slice(0, 3).map(n => Math.round(n * 1e5)).join("/");
+const between = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+// Interior floors can share X/Z while differing in height. Only known foot
+// gates may join the street: a coincident vehicle node belongs to another lane.
+export function pedestrianGraph(navigation, streetScale) {
+  const { nodes, links } = navigation;
+  const points = new Map(), connected = new Map(links.map(edge => [edge[0] + "/" + edge[1], edge]));
+  const single = new Set(navigation.single_file || []);
+  // Footbridge steps are as wide as the deck, so people pass each other there.
+  // Making them single file turned each bridge mouth into a two-way deadlock.
+  for (const [a, b, section] of links) if (section?.startsWith("walk/")) {
+    points.set(pointKey(nodes[a]), a);
+    points.set(pointKey(nodes[b]), b);
+  }
+  const clearances = {};
+  function index(at, scale) {
+    const key = pointKey(at);
+    if (!points.has(key)) {
+      points.set(key, nodes.length);
+      nodes.push([...at.slice(0, 3).map(n => round(n, 1e5)), 0]);
+    }
+    const id = points.get(key);
+    if (scale > 0 && scale < streetScale) clearances[id] = round(pedestrianDiameter * scale, 1e5);
+    return id;
+  }
+  function join(a, b, leg) {
+    if (a === b) return;
+    const section = leg.single || leg.section;
+    for (const [from, to] of [[a, b], [b, a]]) {
+      const pair = from + "/" + to;
+      let edge = connected.get(pair);
+      if (!edge) {
+        edge = section ? [from, to, section] : [from, to];
+        connected.set(pair, edge);
+        links.push(edge);
+      } else if (!edge[2] && leg.single) edge[2] = leg.single;
+      if (leg.single && edge[2] === leg.single) single.add(leg.single);
+    }
+  }
+  function gates(legs, from, to) {
+    if (!legs.length || from >= to) return [];
+    const length = legs.reduce((sum, leg) => sum + leg.length, 0);
+    let previous = index(legs[0].from, legs[0].fromScale), distance = 0;
+    const via = [[round(from, 1e8), previous]];
+    for (const leg of legs) {
+      distance += leg.length;
+      const next = index(leg.to, leg.toScale);
+      const progress = round(from + distance / length * (to - from), 1e8);
+      if (next === previous || progress <= via.at(-1)[0]) continue;
+      join(previous, next, leg);
+      via.push([progress, next]);
+      previous = next;
+    }
+    return via;
+  }
+  return {
+    gates,
+    index,
+    remember(via) { for (const [, id] of via || []) points.set(pointKey(nodes[id]), id); },
+    matches(id, at) { return between(nodes[id], at) < .001; },
+    finish() {
+      if (single.size) navigation.single_file = [...single].sort();
+      if (Object.keys(clearances).length) navigation.foot_clearance = clearances;
+    },
+  };
+}
+
+export function indoorEdges(from, to) {
+  const anchor = from || to;
+  if (anchor?.parkPath) return from
+    ? [...anchor.parkPath].reverse().map(leg => ({ ...leg, from: leg.to, to: leg.from }))
+    : anchor.parkPath;
+  if (!anchor?.indoor) return [];
+  const building = anchor.inside.id;
+  return anchor.indoor(from, to).legs.map(({ a, b, span }) => {
+    let single;
+    if (a.floor !== b.floor || a.surface === "stair-aisle" || b.surface === "stair-aisle")
+      single = "walk/stairs/" + building;
+    else if ((a.opening && b.surface === "hall") || (b.opening && a.surface === "hall"))
+      single = "walk/door/" + building + "/" + pointKey(a.opening || b.opening);
+    else if (a.surface === "threshold" && b.surface === "threshold" && (a.facadeOpening || b.facadeOpening))
+      single = "walk/threshold/" + building + "/" + pointKey(a.facadeOpening || b.facadeOpening);
+    return { from: a.at, to: b.at, fromScale: a.scale, toScale: b.scale, length: span, ...(single && { single }) };
+  });
+}
+
+export function extendWalk(graph, source, before, after) {
+  if (!source?.length) return [];
+  graph.remember(source);
+  const [start, first] = source[0], [end, last] = source.at(-1);
+  const entrance = start > 0 && before?.length && graph.matches(first, before.at(-1).to)
+    ? graph.gates(before, 0, start) : [];
+  const exit = end < 1 && after?.length && graph.matches(last, after[0].from)
+    ? graph.gates(after, end, 1) : [];
+  return [...entrance.slice(0, -1), ...source, ...exit.slice(1)];
+}
+
+export const reverseWalkingGates = via => via.slice().reverse().map(([p, node]) => [round(1 - p, 1e8), node]);
+
+// The passenger can turn onto the waiting area at any shared junction.
+// Walking all the way to the vehicle door first would obstruct people leaving.
+export function platformWalk(graph, via, slot, mainLength, entering) {
+  if (!slot?.distance || !slot.path || !via.length || !(mainLength > 0)) return via;
+  const lastId = (entering ? via.at(-1) : via[0])[1];
+  graph.remember(via);
+  if (!graph.matches(lastId, slot.path.legs[0].from)) return via;
+  const segments = [];
+  let left = slot.distance;
+  for (const leg of slot.path.legs) {
+    if (left <= .000001) break;
+    const length = Math.min(left, leg.length);
+    const to = left >= leg.length ? leg.to : leg.from.map((n, i) => n + (leg.to[i] - n) * length / leg.length);
+    segments.push({ from: leg.from, to, length });
+    left -= length;
+  }
+  if (!segments.length) return via;
+  const main = entering ? via : reverseWalkingGates(via), branch = graph.gates(segments, 0, 1);
+  const mainIndices = new Map();
+  main.forEach(([, node], i) => { if (!mainIndices.has(node)) mainIndices.set(node, i); });
+  let length = Infinity, turn, join;
+  for (const [j, [p, node]] of branch.entries()) {
+    const i = mainIndices.get(node);
+    if (i === undefined) continue;
+    const distance = main[i][0] * mainLength + (1 - p) * slot.distance;
+    if (distance < length) { length = distance; turn = i; join = j; }
+  }
+  if (!Number.isFinite(length) || length <= .000001) return via;
+  const trunk = main[turn][0] * mainLength;
+  const joined = main.slice(0, turn + 1).map(([p, n]) => [round(p * mainLength / length, 1e8), n]);
+  for (const [p, node] of branch.slice(join + 1)) {
+    joined.push([round((trunk + (p - branch[join][0]) * slot.distance) / length, 1e8), node]);
+  }
+  return entering ? joined : reverseWalkingGates(joined);
+}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { cityLayout } from "../city/index.js";
+import { cityLayout } from "../worlds/contract/index.ts";
 import { validateSociety, teamFields, sceneKind, isHousehold } from "@noopolis/model";
 import { blankProject } from "../presets/index.js";
 import { populationInfo, resizeWorldPopulation, sealWorldPopulation } from "./world-population.js";
