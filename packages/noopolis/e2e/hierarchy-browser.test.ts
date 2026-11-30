@@ -5,9 +5,9 @@ import path from "node:path";
 import { test } from "vitest";
 import type { Page } from "playwright-core";
 import { startNoopolis } from "../server/server.ts";
-import type { Society } from "../server/types.ts";
+import type { Society } from "@noopolis/model";
 import { closed, driver, launch, type Box } from "./browser.ts";
-import { FORMAT } from "@noopolis/builder/core";
+import { FORMAT } from "@noopolis/model";
 import { projectFromTemplate, presets } from "@noopolis/builder/presets";
 
 const bounds = (page: Page): Promise<Record<string, Box>> =>

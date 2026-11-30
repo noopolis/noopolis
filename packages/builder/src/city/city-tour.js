@@ -1,4 +1,4 @@
-import { cityHome } from "../core/index.js";
+import { cityHome } from "@noopolis/model";
 import { pivotOn } from "../interiors/index.js";
 
 const clamp = (n) => Math.max(0, Math.min(1, n));

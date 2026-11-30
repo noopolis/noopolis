@@ -6,7 +6,7 @@ import { execFile } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { STORAGE } from "../src/core/index.js";
+import { STORAGE } from "@noopolis/model";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const repo = path.resolve(root, "../..");

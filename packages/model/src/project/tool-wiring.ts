@@ -1,11 +1,19 @@
 import { gunzipSync } from "fflate";
-import { compressedFilter } from "./filter-payload.js";
+import { compressedFilter } from "./filter-payload.ts";
+import type { Connection, Person } from "./schema.ts";
+
+// The agent Spawnfile manifest that agentSource writes; wireTools adds the tool fields.
+export interface AgentManifest {
+  workspace: { docs: Record<string, unknown>; resources?: Record<string, string>[] };
+  environment?: { mcp_servers: Connection[]; secrets?: { name: string | undefined; required: boolean }[] };
+  [key: string]: unknown;
+}
 export const filterTar = "infrastructure/tool-access.tar";
 const fileArg = "${workspace}/.noopolis-tools/tool-access.cjs";
-export function filterArchive() {
+export function filterArchive(): Uint8Array {
   return gunzipSync(Uint8Array.from(atob(compressedFilter), (ch) => ch.charCodeAt(0)));
 }
-export function wireTools(person, manifest) {
+export function wireTools(person: Person, manifest: AgentManifest): boolean {
   const target = typeof person.runtime === "object" ? person.runtime.name : person.runtime || "openclaw";
   if (target === "daimon")
     for (const server of person.tools) {
@@ -15,15 +23,15 @@ export function wireTools(person, manifest) {
         );
       if (
         server.transport === "stdio" &&
-        !server.command.startsWith("/") &&
-        !server.command.startsWith("${workspace}/")
+        !(server.command as string).startsWith("/") &&
+        !(server.command as string).startsWith("${workspace}/")
       )
         throw Error(
           person.name + " uses Daimon. Give " + server.name + " an absolute command in Library, then reconnect it.",
         );
     }
-  const narrowed = (s) => ["openclaw", "picoclaw"].includes(target) && s.tools?.length;
-  const servers = person.tools.map((server) => {
+  const narrowed = (s: Connection) => ["openclaw", "picoclaw"].includes(target) && s.tools?.length;
+  const servers = person.tools.map((server): Connection => {
     if (!narrowed(server)) return server;
     return {
       name: server.name,
@@ -46,6 +54,6 @@ export function wireTools(person, manifest) {
     },
   ];
   const secrets = [...new Set(filtered.map((s) => s.auth?.secret).filter(Boolean))];
-  if (secrets.length) manifest.environment.secrets = secrets.map((name) => ({ name, required: true }));
+  if (secrets.length) (manifest.environment as NonNullable<AgentManifest["environment"]>).secrets = secrets.map((name) => ({ name, required: true }));
   return true;
 }

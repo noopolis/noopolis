@@ -1,4 +1,5 @@
-import { initials, portraitOf, tone, esc as e, icon } from "../core/index.js";
+import { initials, portraitOf, tone } from "@noopolis/model";
+import { esc as e, icon } from "../core/index.js";
 import { robotFaces } from "../robot/index.js";
 
 export function btn(action, label, symbol, cls = "", id = "", only = false) {

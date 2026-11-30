@@ -1,5 +1,6 @@
 import { simulationPanel } from "./simulation-panel.js";
-import { roomSummaries, bulletinUrl, children, descendants, entity, tone, traitsOf, esc as e, icon } from "../core/index.js";
+import { roomSummaries, children, descendants, entity, tone, traitsOf } from "@noopolis/model";
+import { bulletinUrl, esc as e, icon } from "../core/index.js";
 import { toolsPanel } from "../library/index.js";
 import { runtimeLabel, runtimeName, memorySettings } from "../forms/index.js";
 import { routineView } from "./routine.js";

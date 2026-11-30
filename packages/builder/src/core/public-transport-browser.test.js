@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
 import { canalMetropolis } from "../presets/index.js";
-import { emptyWorkspace, STORAGE } from "./model.js";
+import { emptyWorkspace, STORAGE } from "@noopolis/model";
 
 test("a city can install a bus fleet, change rail, download its running day and remove the stations", {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 65000,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { bulletinFiles, bulletinSociety, mirror, producer, reader } from "./bulletin-example.js";
-import { suggestCallSign } from "../core/index.js";
+import { suggestCallSign } from "@noopolis/model";
 import { robotHardware } from "../robot/index.js";
 import { projectFiles } from "../export/index.js";
 

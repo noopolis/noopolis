@@ -1,4 +1,6 @@
 import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { createRequire } from "node:module";
 import { packageFile } from "./package-file.ts";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -19,11 +21,15 @@ export async function buildProjectChecks(): Promise<void> {
     stdin: {
       contents: [
         'export { parse, stringify } from "yaml";',
-        'export { effectiveConnections } from "./src/core/access.js";',
-        'export { simulationSource, teamDirectory } from "./src/core/project-config.js";',
+        'export { effectiveConnections } from "./src/project/access.ts";',
+        'export { simulationSource, teamDirectory } from "./src/project/project-config.ts";',
       ].join("\n"),
-      resolveDir: fileURLToPath(root),
+      // The model's source, read as data: the checks carry the same functions the export used.
+      resolveDir: path.dirname(createRequire(import.meta.url).resolve("@noopolis/model/package.json")),
     },
+    absWorkingDir: fileURLToPath(root),
+    // Bundle the TypeScript source as the JavaScript source was, without a strict-mode prologue.
+    tsconfigRaw: { compilerOptions: { alwaysStrict: false } },
     platform: "node",
     target: "node22",
     format: "cjs",

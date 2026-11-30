@@ -1,6 +1,7 @@
 import { mountRoofName, drawCityPark, cityMesh, illuminated } from "../graphics/index.js";
 import { buildStreetPaths, paintStreetPaths, streetPavement } from "../street-network/index.js";
-import { workplaceDetails, civicStyles } from "../core/index.js";
+import { civicStyles } from "@noopolis/model";
+import { workplaceDetails } from "../core/index.js";
 
 const roofs = ["#b76b50", "#557e82", "#db9265", "#a25d55", "#71868a", "#c58a5c", "#7b8f79"];
 const plaster = ["#f1d9aa", "#edd1ac", "#d2d9bb", "#f3d7bf", "#e7ca9f"];

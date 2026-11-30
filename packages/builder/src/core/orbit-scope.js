@@ -1,4 +1,4 @@
-import { descendants, entity } from "./model.js";
+import { descendants, entity } from "@noopolis/model";
 import { groupScope } from "./group-scope.js";
 
 export const mapSymbols = {

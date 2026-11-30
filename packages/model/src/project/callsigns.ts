@@ -25,7 +25,7 @@ const stems = [
   "Helix",
 ];
 
-export function suggestCallSign(names, random = Math.random) {
+export function suggestCallSign(names: string[], random = Math.random): string {
   const used = new Set(names.map((n) => n.trim().toLowerCase()));
   const start = Math.floor(random() * stems.length * 12);
   for (let i = 0; ; i++) {

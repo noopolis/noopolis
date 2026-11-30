@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { cityLayout } from "../city/index.js";
 import { blankProject } from "../presets/index.js";
 import { populationInfo, resizeWorldPopulation } from "./world-population.js";
-import { validateSociety } from "../core/index.js";
+import { validateSociety } from "@noopolis/model";
 
 const facilities = { school: true, park: true };
 test("three houses and nine residents can share a real school and park in the first edit", () => {

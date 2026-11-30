@@ -10,7 +10,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
 import { canalMetropolis } from "../presets/index.js";
 import { cityCamera } from "../render/index.js";
-import { emptyWorkspace, STORAGE } from "../core/index.js";
+import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { streetContext } from "../street-places/index.js";
 
 test("clicking a street and a walkway changes their traffic in the editor, the download and the native run", {

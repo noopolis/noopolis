@@ -1,4 +1,4 @@
-import { teamFields } from "../core/index.js";
+import { teamFields } from "@noopolis/model";
 import { familyPresets } from "./family-presets.js";
 import { summitWorld } from "../summit/index.js";
 

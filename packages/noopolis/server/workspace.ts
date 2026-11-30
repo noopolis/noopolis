@@ -1,10 +1,10 @@
 import path from "node:path";
 import { promises as fs } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { validateSociety } from "@noopolis/builder/core";
-import { projectFiles } from "@noopolis/builder/export";
-import { originalRooms, readSource, BoundaryError, cleanRelative, ensureDirContained, inspectContained, readContained, sha256, withFolderLock } from "@noopolis/builder/folder";
-import type { Outlet, Society } from "./types.ts";
+import { compileProject, validateSociety, type ProjectFiles, type RoomSummary, type Society } from "@noopolis/model";
+import { originalRooms, readSource, BoundaryError, cleanRelative, ensureDirContained, inspectContained, readContained, sha256, withFolderLock } from "@noopolis/model/folder";
+// The street skins' geometry adds the preview session to every compiled project.
+import { liveSessionFiles } from "@noopolis/builder/live";
 
 const pointer = ".noopolis/current.json";
 const versions = ".noopolis/revisions";
@@ -18,14 +18,14 @@ export interface WorkspaceView {
   name: string;
   key: string;
   revision?: string;
-  society?: Society;
+  society?: Society | undefined;
   source?: string;
   target: string;
   draft: boolean;
   message?: string;
   sourceChanged?: boolean;
   unmapped?: unknown[];
-  outlets?: Outlet[] | undefined;
+  outlets?: RoomSummary[] | undefined;
 }
 export interface SaveRequest { revision?: unknown; society?: unknown }
 
@@ -34,12 +34,13 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 export async function loadWorkspace(root: string): Promise<{ view: WorkspaceView }> {
   const buf = await readContained(root, pointer);
   if (!buf) {
-    const opened = await readSource(root) as { society?: Society; revision: string; source: string; unmapped: unknown[]; outlets?: Outlet[] };
+    const { society, ...opened } = await readSource(root, liveSessionFiles);
     return {
       view: {
         ...opened,
+        society: society ?? undefined,
         key: workspaceKey(root),
-        name: opened.society?.name || path.basename(root),
+        name: society?.name || path.basename(root),
         target: versions,
         draft: false,
       },
@@ -58,7 +59,7 @@ export async function loadWorkspace(root: string): Promise<{ view: WorkspaceView
   const design = await readContained(root, target + "/society.json", 5_000_000);
   if (!design || sha256(design) !== revision)
     throw new BoundaryError("The selected design revision is incomplete.", 409);
-  const society = validateSociety(JSON.parse(design.toString("utf8"))) as Society;
+  const society = validateSociety(JSON.parse(design.toString("utf8")));
   return {
     view: {
       name: society.name,
@@ -67,14 +68,14 @@ export async function loadWorkspace(root: string): Promise<{ view: WorkspaceView
       society,
       target,
       source: "design",
-      outlets: (await originalRooms(root, society))?.rooms as Outlet[] | undefined,
+      outlets: (await originalRooms(root, society))?.rooms,
       draft: marker.draft === true,
     },
   };
 }
 
-async function writeRevision(root: string, revision: string, design: string, files: Record<string, string>): Promise<void> {
-  const revisionsDir = await ensureDirContained(root, versions) as string;
+async function writeRevision(root: string, revision: string, design: string, files: ProjectFiles): Promise<void> {
+  const revisionsDir = await ensureDirContained(root, versions);
   const target = outputPath(revision);
   const existing = await inspectContained(root, target);
   if (existing.exists) {
@@ -85,7 +86,7 @@ async function writeRevision(root: string, revision: string, design: string, fil
   }
   const scratch = await fs.mkdtemp(path.join(revisionsDir, ".saving-"));
   try {
-    const write = async (relative: string, content: string) => {
+    const write = async (relative: string, content: string | Uint8Array) => {
       const rel = cleanRelative(relative);
       const dir = path.dirname(rel);
       if (dir !== ".") await ensureDirContained(scratch, dir);
@@ -101,8 +102,9 @@ async function writeRevision(root: string, revision: string, design: string, fil
 
 export async function saveWorkspace(root: string, { revision, society }: SaveRequest): Promise<WorkspaceView> {
   if (typeof revision !== "string") throw new BoundaryError("The current folder revision is required.", 400);
+  let valid: Society;
   try {
-    validateSociety(society);
+    valid = validateSociety(society);
   } catch (error) {
     throw new BoundaryError(message(error), 422);
   }
@@ -110,11 +112,11 @@ export async function saveWorkspace(root: string, { revision, society }: SaveReq
     const { view: current } = await loadWorkspace(root);
     if (current.revision !== revision)
       throw new BoundaryError("The folder changed. Reopen it before saving another revision.", 409);
-    let files: Record<string, string> = {},
+    let files: ProjectFiles = {},
       draft = false,
       reason = "";
     try {
-      files = projectFiles(society) as Record<string, string>;
+      files = compileProject(valid, liveSessionFiles);
     } catch (error) {
       draft = true;
       reason = message(error);

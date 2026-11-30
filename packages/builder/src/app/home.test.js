@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { tsImport } from "tsx/esm/api";
 const { BrowseWorkspace } = await tsImport("./BrowseWorkspace.jsx", import.meta.url);
 import { bulletinDesign, societyPresets } from "../presets/index.js";
-import { emptyWorkspace, readWorkspace, STORAGE } from "../core/index.js";
+import { emptyWorkspace, STORAGE } from "@noopolis/model";
+import { readWorkspace } from "../core/index.js";
 import { restoreFolder } from "../export/index.js";
 import { societyPreview } from "../ui/index.js";
 

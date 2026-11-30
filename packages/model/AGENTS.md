@@ -1,0 +1,38 @@
+# @noopolis/model
+
+The project document and everything computed from it without a DOM: the
+schema and its types, validation, the skin registry, Simfile world packages,
+the Spawnfile export and the Node-only folder reader. The builder and the CLI
+both consume it. Strict TypeScript; the tsconfig has no DOM library.
+
+| Path | Holds |
+|---|---|
+| `src/project/schema.ts` | The zod schemas of the design document. Every design type (`Society`, `Team`, `Person`, ...) is `z.infer` of a schema here. |
+| `src/project/simfile.ts` | The parts of a Simfile world the model reads and writes. |
+| `src/project/` | Graph queries, validation, access and tool wiring, world packages (weather, daylight, transport), routes, ids. |
+| `src/skins/` | The skin registry: match rule, camera, engine and picker entry per skin. Engines live in the builder. |
+| `src/export/` | `compileProject`, the documents it writes, the scripted voice harness and the Simfile serializer. |
+| `src/folder/` | `@noopolis/model/folder`: contained paths, safe reads and writes, and reading a Spawnfile folder. Node only. |
+| `scripts/build-payloads.ts` | Writes the generated `filter-payload.ts` and `voice-payload.json`. `pnpm build` runs it. |
+
+```sh
+pnpm --filter @noopolis/model build   # payloads, then dist/ with tsup
+pnpm --filter @noopolis/model test
+```
+
+## Rules
+
+- Import nothing from the builder, the CLI, the registry or the website, and
+  nothing that needs a DOM or a UI framework. dependency-cruiser enforces it.
+- The street skins' geometry stays in the builder. `compileProject`,
+  `readSource` and `mergeCompanion` take the preview session as a
+  `LiveSessionFiles` function; callers pass `liveSessionFiles` from
+  `@noopolis/builder/live`.
+- `access.ts`, `project-config.ts` and their imports are bundled into exported
+  project checks (`packages/builder/scripts/build-project-checks.ts`). Keep
+  their runtime code free of browser or Node-only APIs.
+- Types come from the schemas. No `any`, no `as unknown as`, no non-null
+  assertions. Untrusted input is narrowed at the boundary (`validateSociety`).
+- Workspace tests and the builder's Vite config read `src/` directly; Node
+  consumers load `dist/`, so run `pnpm build` before running the CLI.
+- Generated payload files are never edited by hand.

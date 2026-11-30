@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { summitWorld } from "../summit/index.js";
 import { presets, projectFromTemplate, europeanDistrict } from "../presets/index.js";
-import { emptyWorkspace, STORAGE } from "../core/index.js";
+import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { buildingLayout } from "../city/index.js";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;

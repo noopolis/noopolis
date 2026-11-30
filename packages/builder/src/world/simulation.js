@@ -1,5 +1,5 @@
 import { isMap, parseDocument } from "yaml";
-import { simulationSource, yamlText, defaultForecast, normalizeForecast, weatherDeclarations, daylightDeclarations, daylightState, forecastState, authoredTransportModes, effectivePublicTransport, modernTransitCity, transportPackageKind, transportPackages } from "../core/index.js";
+import { simulationSource, yamlText, defaultForecast, normalizeForecast, weatherDeclarations, daylightDeclarations, daylightState, forecastState, authoredTransportModes, effectivePublicTransport, modernTransitCity, transportPackageKind, transportPackages } from "@noopolis/model";
 import { transitCapacity } from "../street-places/index.js";
 import { applyWorldTransport } from "./world-transport.js";
 

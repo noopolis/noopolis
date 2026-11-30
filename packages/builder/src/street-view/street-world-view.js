@@ -3,7 +3,8 @@ import { placeBounds, pivotOn, roomBounds, zoomAt } from "../interiors/index.js"
 import { cityFloorView, metropolisFloor, metropolisScene, neighborhoodScene, romanEmpireScene, cityDescription, cityTour } from "../city/index.js";
 import { cityCamera, cityPainter, placeAt } from "../render/index.js";
 import { count } from "../ui/index.js";
-import { sceneKind, cityHome, romanEmpireHome, drawIcons, esc, icon } from "../core/index.js";
+import { sceneKind, cityHome, romanEmpireHome } from "@noopolis/model";
+import { drawIcons, esc, icon } from "../core/index.js";
 import { bindStreetDrop, renderMembershipLinks, streetNavigation, streetToolbar, streetWorldLabels, roomLocator } from "../street-places/index.js";
 import { frameStreetLandmark, visitFoundPlace } from "./street-station-view.js";
 import { createStreetPlaceFinder } from "./street-place-finder.js";

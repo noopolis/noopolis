@@ -7,7 +7,8 @@ import { anchorsOnly } from "../graphics/index.js";
 import { canalMetropolis, europeanDistrict, blankProject } from "../presets/index.js";
 import { buildingLocator, streetContext } from "../street-places/index.js";
 import { engineModule, sessionInput, frameTransition } from "../live/index.js";
-import { agentPose, normalizeLiveFrame, teamFields, validateSociety } from "../core/index.js";
+import { teamFields, validateSociety } from "@noopolis/model";
+import { agentPose, normalizeLiveFrame } from "../core/index.js";
 import { projectFiles } from "../export/index.js";
 
 const { createSession } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));

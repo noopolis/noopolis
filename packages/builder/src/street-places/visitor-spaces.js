@@ -1,6 +1,6 @@
 import { citySurfaceIndex } from "../graphics/index.js";
 import { seatExitLanes } from "../interiors/index.js";
-import { nativeWorld } from "../core/index.js";
+import { nativeWorld } from "@noopolis/model";
 import { moveAgents, publicWaitingBays } from "../street-network/index.js";
 
 function plannedVisits(project, visit) {

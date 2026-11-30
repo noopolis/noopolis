@@ -14,6 +14,9 @@ importers:
       '@noopolis/builder':
         specifier: workspace:*
         version: link:packages/builder
+      '@noopolis/model':
+        specifier: workspace:*
+        version: link:packages/model
       '@noopolis/org-clank-and-slop':
         specifier: workspace:*
         version: link:packages/registry/org-clank-and-slop
@@ -128,6 +131,9 @@ importers:
 
   packages/builder:
     dependencies:
+      '@noopolis/model':
+        specifier: workspace:*
+        version: link:../model
       fflate:
         specifier: 0.8.3
         version: 0.8.3
@@ -178,11 +184,39 @@ importers:
         specifier: 3.2.4
         version: 3.2.4(@types/debug@4.1.13)(@types/node@22.20.7)(lightningcss@1.33.0)(supports-color@7.2.0)(tsx@4.23.15)(yaml@2.9.1)
 
+  packages/model:
+    dependencies:
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: 1.30.0
+        version: 1.30.0(supports-color@7.2.0)(zod@4.6.7)
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+      tsup:
+        specifier: 8.5.1
+        version: 8.5.1(postcss@8.5.33)(supports-color@7.2.0)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1)
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.20.7)(lightningcss@1.33.0)(supports-color@7.2.0)(tsx@4.23.15)(yaml@2.9.1)
+
   packages/noopolis:
     dependencies:
       '@noopolis/builder':
         specifier: workspace:*
         version: link:../builder
+      '@noopolis/model':
+        specifier: workspace:*
+        version: link:../model
       '@noopolis/registry':
         specifier: workspace:*
         version: link:../registry

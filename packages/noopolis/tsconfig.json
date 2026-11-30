@@ -8,5 +8,5 @@
     "outDir": "types"
   },
   "include": ["bin", "server", "scripts", "e2e", "exports/*.mjs", "vitest.config.ts", "tsup.config.ts"],
-  "references": [{ "path": "../builder" }, { "path": "../builder/scripts" }, { "path": "../../scripts" }]
+  "references": [{ "path": "../model" }, { "path": "../builder" }, { "path": "../builder/scripts" }, { "path": "../../scripts" }]
 }

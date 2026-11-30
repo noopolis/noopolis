@@ -4,7 +4,7 @@ import { test } from "vitest";
 import { unzipSync } from "fflate";
 import { parse } from "yaml";
 import { canalMetropolis } from "../presets/index.js";
-import { emptyWorkspace, STORAGE } from "./model.js";
+import { emptyWorkspace, STORAGE } from "@noopolis/model";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("the offline city editor saves daylight and weather independently and downloads the edited world", {

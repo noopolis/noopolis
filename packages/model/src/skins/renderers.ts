@@ -1,17 +1,20 @@
-import { BUILDING_USES } from "../model-schema.js";
-import { cityHome, isometric, mindHome, projectCamera, romanEmpireHome } from "../orbit-camera.js";
-import { createRendererRegistry } from "./registry.js";
+// The exported project checks bundle this module's runtime code (scripts/build-project-checks.ts),
+// so type changes here must not change the emitted JavaScript.
+import { BUILDING_USES } from "../project/model-schema.ts";
+import { cityHome, isometric, mindHome, projectCamera, romanEmpireHome } from "../project/orbit-camera.ts";
+import type { GraphNode, Society, Team } from "../project/schema.ts";
+import { createRendererRegistry } from "./registry.ts";
 
-export const isHousehold = (t) => t?.mapSymbol === "house" || t?.groupType === "Household";
-export const hasCity = (s) =>
+export const isHousehold = (t: GraphNode | null | undefined): boolean => t?.mapSymbol === "house" || t?.groupType === "Household";
+export const hasCity = (s: Society | null | undefined): boolean =>
   !!s?.teams.some(
     (t) =>
-      ["house", "school", "office", "district"].includes(t.mapSymbol) ||
+      ["house", "school", "office", "district"].includes(t.mapSymbol as string) ||
       isHousehold(t) ||
-      Object.hasOwn(BUILDING_USES, t.buildingUse) ||
+      Object.hasOwn(BUILDING_USES, t.buildingUse as string) ||
       t.sceneRenderer === "city",
   );
-export const isDelegation = (g) =>
+export const isDelegation = (g: Team): boolean =>
   g.summitRole === "delegation" ||
   /(?:member country|regional union(?: member)?) at the G(?:7|20) table\./i.test(g.description);
 
@@ -121,4 +124,4 @@ export const rendererRegistry = createRendererRegistry(
 );
 
 // Skins drawn by the cutaway building engine: offices, summit halls and minds.
-export const isBuildingSkin = (id) => rendererRegistry.get(id)?.engine === "building";
+export const isBuildingSkin = (id: string | null | undefined): boolean => rendererRegistry.get(id)?.engine === "building";

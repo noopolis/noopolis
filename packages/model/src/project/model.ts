@@ -1,12 +1,24 @@
-import { validateSociety } from "./validation.js";
-import { separateLocalRoomServers } from "./rooms.js";
-import { commonArea, commonAreaGroup } from "./routine-places.js";
-export { validateSociety, validToolUrl } from "./validation.js";
-import { STORAGE, children, descendants, kind } from "./model-schema.js";
-export { COLORS, BUILDING_USES, CANVAS_LIMIT, GROUP_TYPES, TRAVEL_MODES, RELATIONS, STORAGE, FORMAT, validTrip, entities, entity, kind, children, descendants } from "./model-schema.js";
-export const copy = (value) => structuredClone(value);
+import { separateLocalRoomServers } from "./rooms.ts";
+import { commonArea, commonAreaGroup } from "./routine-places.ts";
+import { children, descendants, isPerson, kind } from "./model-schema.ts";
+import type { GraphNode, Person, Relation, Society, Team } from "./schema.ts";
+export const copy = <T>(value: T): T => structuredClone(value);
 
-export function uid(label = "node") {
+// A team saved to the Library with everything inside it.
+export interface TeamSnapshot { id: string; source: string; root: string; name: string; teams: Team[]; people: Person[]; relations: Relation[] }
+// The browser workspace: every open society and the saved Library.
+export interface Workspace {
+  version: 1;
+  active: string | null;
+  societies: Society[];
+  favourites: unknown[];
+  toolBundles: unknown[];
+  libraries: unknown[];
+  savedAgents: unknown[];
+  dismissedFolders?: Record<string, string>;
+}
+
+export function uid(label = "node"): string {
   const prefix =
     label
       .toLowerCase()
@@ -17,11 +29,11 @@ export function uid(label = "node") {
   return prefix + "-" + crypto.randomUUID().slice(0, 8);
 }
 
-export function emptySociety(name, description = "") {
+export function emptySociety(name: string, description = ""): Society {
   return { id: uid(name), name, description, teams: [], people: [], relations: [] };
 }
 
-export function teamFields(id, name, parentId = null, color = "blue") {
+export function teamFields(id: string, name: string, parentId: string | null = null, color = "blue"): Team {
   return { id, name, parentId, color, description: "", mode: "swarm", leadId: null, dynamics: "" };
 }
 
@@ -34,17 +46,17 @@ const originalCast = [
   ["eli", "Eli Moss", "Playful", "Practical"],
   ["imani", "Imani Cole", "Attentive", "Persistent"],
 ];
-const castIndex = (p) => originalCast.findIndex(([id, name]) => id === p.id && name === p.name);
-export const portraitOf = (p) => (Number.isInteger(p.portrait) ? p.portrait : castIndex(p));
-export const traitsOf = (p) => p.traits ?? originalCast[castIndex(p)]?.slice(2) ?? [];
+const castIndex = (p: Pick<Person, "id" | "name">): number => originalCast.findIndex(([id, name]) => id === p.id && name === p.name);
+export const portraitOf = (p: Pick<Person, "id" | "name" | "portrait">): number => (p.portrait !== undefined && Number.isInteger(p.portrait) ? p.portrait : castIndex(p));
+export const traitsOf = (p: Pick<Person, "id" | "name" | "traits">): string[] => p.traits ?? originalCast[castIndex(p)]?.slice(2) ?? [];
 
-function member(id, name, role, teamIds, story, goal) {
-  const person = { id, name, role, teamIds, story, goal, instructions: "", tools: [], mnemeId: "" };
+function member(id: string, name: string, role: string, teamIds: string[], story: string, goal: string): Person {
+  const person: Person = { id, name, role, teamIds, story, goal, instructions: "", tools: [], mnemeId: "" };
   return { ...person, portrait: portraitOf(person), traits: traitsOf(person) };
 }
 
-export function demo() {
-  const society = {
+export function demo(): Society {
+  const society: Society = {
     id: "common-ground",
     name: "Common Ground",
     description: "A cooperative studio for engineering, design and field research.",
@@ -143,7 +155,7 @@ export function demo() {
       { id: "inez-noah", from: "inez", to: "noah", type: "Mentors", note: "They pair on small releases every Friday." },
     ],
   };
-  society.people[0].trips = [
+  (society.people[0] as Person).trips = [
     {
       id: "evening-bus",
       from: "Studio",
@@ -157,7 +169,7 @@ export function demo() {
   return society;
 }
 
-export function prepareExample(s) {
+export function prepareExample(s: Society): void {
   if (s.id !== "common-ground" || s.name !== "Common Ground") return;
   const sample = demo();
   for (const p of s.people) {
@@ -169,13 +181,13 @@ export function prepareExample(s) {
   }
 }
 
-export function personColor(s, p) {
+export function personColor(s: Society, p: Person): string {
   return s.teams.find((t) => p.teamIds[0] === t.id)?.color || "gold";
 }
-export function tone(s, n) {
-  return n.color || (n.teamIds ? personColor(s, n) : "ink");
+export function tone(s: Society, n: GraphNode): string {
+  return typeof n.color === "string" && n.color || (isPerson(n) ? personColor(s, n) : "ink");
 }
-export function initials(name) {
+export function initials(name: string): string {
   return name
     .trim()
     .split(/\s+/)
@@ -184,7 +196,7 @@ export function initials(name) {
     .join("")
     .toUpperCase();
 }
-export function repairLeads(s) {
+export function repairLeads(s: Society): void {
   for (const t of s.teams) {
     if (t.mode !== "hierarchical" || !children(s, t.id).some((n) => n.id === t.leadId)) {
       t.mode = "swarm";
@@ -192,10 +204,10 @@ export function repairLeads(s) {
     }
   }
 }
-export function dropNode(s, node) {
+export function dropNode(s: Society, node: Team | Person): void {
   if (node.id === s.rootGroupId) throw new Error("The project root must stay on its canvas.");
   const type = kind(s, node);
-  if (type === "team") {
+  if (type === "team" && !isPerson(node)) {
     for (const place of s.outdoorPlaces || []) {
       if (place.district === node.id) place.district = node.parentId || s.id;
     }
@@ -219,13 +231,14 @@ export function dropNode(s, node) {
   repairLeads(s);
 }
 
-export function teamSnapshot(s, team, id = uid("template")) {
+export function teamSnapshot(s: Society, team: Team, id = uid("template")): TeamSnapshot {
   const ids = descendants(s, team.id);
   const teams = copy(s.teams.filter((t) => ids.has(t.id)));
-  teams.find((t) => t.id === team.id).parentId = null;
+  const top = teams.find((t) => t.id === team.id);
+  if (top) top.parentId = null;
   const people = copy(s.people.filter((p) => p.teamIds.some((id) => ids.has(id))));
   for (const p of people) {
-    if (!ids.has(p.teamIds[0])) delete p.position;
+    if (!ids.has(p.teamIds[0] ?? "")) delete p.position;
     p.teamIds = p.teamIds.filter((id) => ids.has(id));
     if (p.toolContext && !ids.has(p.toolContext)) p.toolContext = "@none";
     p.portrait = portraitOf(p);
@@ -233,7 +246,7 @@ export function teamSnapshot(s, team, id = uid("template")) {
   }
   for (const t of teams) {
     delete t.position;
-    if (!ids.has(t.cityDistrict)) delete t.cityDistrict;
+    if (!ids.has(t.cityDistrict ?? "")) delete t.cityDistrict;
   }
   const inside = new Set([...ids, ...people.map((p) => p.id)]);
   return {
@@ -246,22 +259,24 @@ export function teamSnapshot(s, team, id = uid("template")) {
     relations: copy(s.relations.filter((r) => inside.has(r.from) && inside.has(r.to))),
   };
 }
-export function useSnapshot(s, snapshot, parentId) {
+export function useSnapshot(s: Society, snapshot: TeamSnapshot, parentId: string | null): string {
   const { teams, people, relations } = copy(snapshot);
   separateLocalRoomServers(s, teams, people);
   const ids = new Map([...teams, ...people].map((n) => [n.id, uid(n.name)]));
+  // Every team and person in the snapshot has a new id.
+  const renamed = (id: string): string => ids.get(id) ?? id;
   const groupIds = new Set(teams.map(t => t.id));
-  function remapPlace(place) {
-    if (groupIds.has(place)) return ids.get(place);
+  function remapPlace(place: string): string {
+    if (groupIds.has(place)) return renamed(place);
     const group = commonAreaGroup(place);
-    return groupIds.has(group) ? commonArea(ids.get(group)) : place;
+    return group !== null && groupIds.has(group) ? commonArea(renamed(group)) : place;
   }
   for (const t of teams) {
-    if (t.cityDistrict) t.cityDistrict = ids.get(t.cityDistrict);
-    t.parentId = t.id === snapshot.root ? parentId : ids.get(t.parentId);
-    t.id = ids.get(t.id);
-    t.leadId = ids.get(t.leadId) || null;
-    const memberId = (id) => ids.get(id) || id;
+    if (t.cityDistrict) t.cityDistrict = renamed(t.cityDistrict);
+    t.parentId = t.id === snapshot.root ? parentId : t.parentId === null ? null : renamed(t.parentId);
+    t.id = renamed(t.id);
+    t.leadId = (t.leadId && ids.get(t.leadId)) || null;
+    const memberId = (id: string) => ids.get(id) || id;
     for (const network of t.networks || []) {
       for (const room of network.rooms || [])
         if (Array.isArray(room.members)) room.members = room.members.map(memberId);
@@ -270,8 +285,8 @@ export function useSnapshot(s, snapshot, parentId) {
     }
   }
   for (const p of people) {
-    p.id = ids.get(p.id);
-    p.teamIds = p.teamIds.map((id) => ids.get(id));
+    p.id = renamed(p.id);
+    p.teamIds = p.teamIds.map(renamed);
     for (const trip of p.trips || []) {
       trip.from = remapPlace(trip.from);
       trip.to = remapPlace(trip.to);
@@ -281,35 +296,15 @@ export function useSnapshot(s, snapshot, parentId) {
   }
   for (const r of relations) {
     r.id = uid("tie");
-    r.from = ids.get(r.from);
-    r.to = ids.get(r.to);
+    r.from = renamed(r.from);
+    r.to = renamed(r.to);
   }
   s.teams.push(...teams);
   s.people.push(...people);
   s.relations.push(...relations);
-  return ids.get(snapshot.root);
+  return renamed(snapshot.root);
 }
 
-export function emptyWorkspace() {
+export function emptyWorkspace(): Workspace {
   return { version: 1, active: null, societies: [], favourites: [], toolBundles: [], libraries: [], savedAgents: [] };
-}
-
-export function readWorkspace() {
-  const raw = localStorage.getItem(STORAGE);
-  if (raw) {
-    const data = JSON.parse(raw);
-    if (
-      data.version !== 1 ||
-      !Array.isArray(data.societies) ||
-      !Array.isArray(data.favourites)
-    )
-      throw new Error("Could not read the saved workspace.");
-    data.societies.forEach(validateSociety);
-    data.toolBundles ||= [];
-    data.libraries ??= [];
-    data.savedAgents ??= [];
-    if (!Array.isArray(data.libraries) || !Array.isArray(data.savedAgents)) throw Error("Invalid saved library.");
-    return data;
-  }
-  return emptyWorkspace();
 }

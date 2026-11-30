@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { sceneKind } from "../core/index.js";
+import { sceneKind } from "@noopolis/model";
 import { buildingLayout } from "./building-layout.js";
 import { buildingMesh, summitScene } from "../interiors/index.js";
 import { cityCamera, placeAt } from "../render/index.js";

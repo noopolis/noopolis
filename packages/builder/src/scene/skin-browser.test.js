@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { readFile } from "node:fs/promises";
 import { unzipSync, strFromU8 } from "fflate";
-import { emptySociety, emptyWorkspace, STORAGE, teamFields, sceneBranch, skinCatalog } from "../core/index.js";
+import { emptySociety, emptyWorkspace, STORAGE, teamFields, sceneBranch, skinCatalog } from "@noopolis/model";
 import { europeanDistrict, canalMetropolis } from "../presets/index.js";
 import { cityLayout, metropolisScene } from "../city/index.js";
 import { summitWorld, evianReplay } from "../summit/index.js";

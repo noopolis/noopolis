@@ -1,4 +1,4 @@
-import { clampTilt, dragOrbit } from "../core/index.js";
+import { clampTilt, dragOrbit } from "@noopolis/model";
 import { wheelZoomStep } from "./zoom.js";
 
 export function bindOrbitInput(space, u, controls, actions, signal) {

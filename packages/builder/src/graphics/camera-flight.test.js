@@ -4,7 +4,7 @@ import { test } from "vitest";
 import { framingPose } from "./camera-flight.js";
 import { canalWard } from "../presets/index.js";
 import { cityCamera, moveCamera } from "../render/index.js";
-import { emptyWorkspace, STORAGE } from "../core/index.js";
+import { emptyWorkspace, STORAGE } from "@noopolis/model";
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.00001, a + " should be near " + b);
 

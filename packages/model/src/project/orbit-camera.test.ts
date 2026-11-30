@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { dragOrbit, floorPoint, projectCamera, projectOrbit } from "./orbit-camera.js";
+import { dragOrbit, floorPoint, projectCamera, projectOrbit } from "./orbit-camera.ts";
+import type { Point3 } from "./orbit-camera.ts";
 
 test("a foreground point follows the vertical drag on screen", () => {
   const point = { x: 0, y: 0, z: 100 }, start = { yaw: 0, tilt: 0.28 }, camera = { ...start };
@@ -27,10 +28,10 @@ test("vertical orbit stops at both limits while horizontal motion stays independ
 
 test("the initial organization view gives all three axes equal scale at every depth", () => {
   const home = projectCamera({ projectType: "organization", teams: [] });
-  const project = (p) => projectOrbit(p, home.yaw, home.tilt, home.orthographic);
-  const lengths = [];
+  const project = (p: Point3) => projectOrbit(p, home.yaw, home.tilt, home.orthographic);
+  const lengths: number[] = [];
   for (const origin of [{ x: 0, y: 0, z: 0 }, { x: 10, y: 6, z: 80 }]) {
-    for (const axis of ["x", "y", "z"]) {
+    for (const axis of ["x", "y", "z"] as const) {
       const a = project(origin), b = project({ ...origin, [axis]: origin[axis] + 1 });
       lengths.push(Math.hypot(a.x - b.x, a.y - b.y));
     }

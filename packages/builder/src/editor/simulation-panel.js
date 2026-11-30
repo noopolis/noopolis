@@ -1,6 +1,7 @@
 import { btn, count, kicker } from "../ui/index.js";
 import { field, modal } from "../forms/index.js";
-import { esc, daylightState, forecastState } from "../core/index.js";
+import { daylightState, forecastState } from "@noopolis/model";
+import { esc } from "../core/index.js";
 import { simulationSettings, simulationSections, transportAction, updateSimulation, worldPackages } from "../world/index.js";
 
 const labels = { variables: "Variables", generators: "Generators", rules: "Rules" };

@@ -1,5 +1,6 @@
 import { cityLayout } from "../city/index.js";
-import { teamFields, landmarkKind } from "../core/index.js";
+import { teamFields } from "@noopolis/model";
+import { landmarkKind } from "../core/index.js";
 
 export function installedCityFacilities(project, city) {
   const park = !!project.outdoorPlaces?.some(place => place.kind === "park");

@@ -2,7 +2,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { projectFiles, saveDownload } from "../export/index.js";
 import { sessionInput, checkWorldInput, openWorldWorker, frameTransition } from "../live/index.js";
-import { cityEnvironment, readPublicTransport, mergeRoadChanges } from "../core/index.js";
+import { cityEnvironment, readPublicTransport, mergeRoadChanges } from "@noopolis/model";
 import { LiveSettings } from "./LiveSettings.jsx";
 import { LiveTransit, LiveVehicles } from "./LiveVehicles.jsx";
 

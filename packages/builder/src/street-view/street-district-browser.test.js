@@ -5,7 +5,7 @@ import path from "node:path";
 import { beforeAll, describe, test } from "vitest";
 import { canalMetropolis, europeanDistrict } from "../presets/index.js";
 import { cityCamera } from "../render/index.js";
-import { emptyWorkspace, STORAGE, cityHome } from "../core/index.js";
+import { emptyWorkspace, STORAGE, cityHome } from "@noopolis/model";
 import { metropolisScene, neighborhoodScene } from "../city/index.js";
 
 function smallTown() {

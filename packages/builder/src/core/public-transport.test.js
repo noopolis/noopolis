@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";
 import { canalMetropolis, europeanDistrict, blankProject } from "../presets/index.js";
-import { emptyWorkspace, validateSociety } from "./model.js";
+import { emptyWorkspace, validateSociety } from "@noopolis/model";
 import { paletteSections } from "../editor/index.js";
-import { authoredPublicServices, authoredStreetTraffic, configurePublicTransport, effectivePublicTransport, readPublicTransport } from "./public-transport.js";
+import { authoredPublicServices, authoredStreetTraffic, configurePublicTransport, effectivePublicTransport, readPublicTransport } from "@noopolis/model";
 import { editorTransitCapacity, installWorldPackage, removeTransportPackage, transportAction } from "../world/index.js";
 import { projectFiles } from "../export/index.js";
 

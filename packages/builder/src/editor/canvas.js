@@ -1,4 +1,5 @@
-import { CANVAS_LIMIT, descendants, absolute, arrangeOverview, bounds, compactCanvasWidth, moveFrame, savedPosition } from "../core/index.js";
+import { CANVAS_LIMIT, descendants } from "@noopolis/model";
+import { absolute, arrangeOverview, bounds, compactCanvasWidth, moveFrame, savedPosition } from "../core/index.js";
 import { drawEdges } from "./wires.js";
 import { wheelZoomStep } from "../graphics/index.js";
 import { handles } from "../ui/index.js";

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { parse } from "yaml";
-import { STORAGE } from "../core/index.js";
+import { STORAGE } from "@noopolis/model";
 
 test("the offline world builder places homes, residents and transit, then reopens the same runnable project", {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 75000,

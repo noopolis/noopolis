@@ -1,7 +1,7 @@
 import { mountStreetWorld } from "../street-view/index.js";
 import { mountBuilding } from "../building/index.js";
 import { orbit } from "../orbit/index.js";
-import { sceneBranch, sceneKind, sceneHash, skinOwner, worldBranch, isBuildingSkin, rendererRegistry } from "../core/index.js";
+import { sceneBranch, sceneKind, sceneHash, skinOwner, worldBranch, isBuildingSkin, rendererRegistry } from "@noopolis/model";
 import { cityLayout, metropolisLayout } from "../city/index.js";
 
 function otherMemberships(pane, project, branch, selected, go) {

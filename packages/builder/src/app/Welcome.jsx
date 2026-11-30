@@ -3,7 +3,7 @@ import { sharedItems } from "../library/index.js";
 import { count, societyPreview } from "../ui/index.js";
 import { folderDismissed } from "../export/index.js";
 import { projectKinds, kindOfProject, projectTemplates, templateType } from "../presets/index.js";
-import { skinChoices, architectureKits, rendererRegistry } from "../core/index.js";
+import { skinChoices, architectureKits, rendererRegistry } from "@noopolis/model";
 import { Action, Icon } from "./Controls.jsx";
 import { SkinPreview, WorldCover } from "./WorldCover.jsx";
 

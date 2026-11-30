@@ -1,4 +1,5 @@
-import { pageUrl, entity, tone, esc as e, icon, absolute } from "../core/index.js";
+import { entity, tone } from "@noopolis/model";
+import { pageUrl, esc as e, icon, absolute } from "../core/index.js";
 import { btn, count, avatar, groupIcon, handles } from "../ui/index.js";
 
 export function castStrip(s, u) {

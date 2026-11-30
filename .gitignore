@@ -13,3 +13,4 @@ packages/builder/types/
 *.tsbuildinfo
 packages/builder/scripts/__snapshots__/failures/
 packages/noopolis/types/
+packages/model/types/

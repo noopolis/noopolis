@@ -1,4 +1,4 @@
-import { commonArea, isDelegation, isHousehold, sceneKind, nativeWorld } from "../core/index.js";
+import { commonArea, isDelegation, isHousehold, sceneKind, nativeWorld } from "@noopolis/model";
 import { createWorldTripModes } from "./world-transport.js";
 
 const duration = { Walk: 15, Bicycle: 15, Horse: 20, Cart: 25, Boat: 30, Car: 20, Bus: 30, Train: 30, Tram: 25 };

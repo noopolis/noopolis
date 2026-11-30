@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Portrait } from "./Portrait.jsx";
 import { count } from "../ui/index.js";
-import { entity, tone } from "../core/index.js";
+import { entity, tone } from "@noopolis/model";
 import { Action, Icon } from "./Controls.jsx";
 
 export function Agents({ project, ui }) {

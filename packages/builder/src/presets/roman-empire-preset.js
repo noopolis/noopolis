@@ -1,4 +1,4 @@
-import { teamFields } from "../core/index.js";
+import { teamFields } from "@noopolis/model";
 
 const provinces = [
   ["latium", "Latium", [

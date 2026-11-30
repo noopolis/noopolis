@@ -1,4 +1,4 @@
-import { teamFields } from "../core/index.js";
+import { teamFields } from "@noopolis/model";
 
 const nationalRoster =
   "[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)";

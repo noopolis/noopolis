@@ -4,6 +4,6 @@
     "rootDir": "..",
     "outDir": "../node_modules/.cache/tsc/repo"
   },
-  "include": ["**/*.ts", "../*.ts"],
+  "include": ["**/*.ts", "../*.ts", "../packages/model/*.config.ts"],
   "references": [{ "path": "../packages/builder" }]
 }

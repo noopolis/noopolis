@@ -1,5 +1,5 @@
 // Lists every registry package and the files it publishes, computed from the builder Library.
-import { FORMAT, setSkin, skinCatalog, reidProject } from "@noopolis/builder/core";
+import { FORMAT, setSkin, skinCatalog, reidProject, type Society } from "@noopolis/model";
 import { projectFromTemplate, societyPresets, presets } from "@noopolis/builder/presets";
 
 export const REGISTRY_FORMAT = "noopolis.registry.v1";
@@ -10,7 +10,6 @@ export type Kind = keyof typeof prefixes;
 
 interface Template { id: string; name: string; description?: string; marketplaceSlug?: string }
 interface Skin { id: string; name: string; description: string; previewTemplate: string }
-interface Society { name: string; description?: string }
 
 export interface RegistryEntry {
   kind: Kind;

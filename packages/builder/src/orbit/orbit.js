@@ -1,4 +1,5 @@
-import { projectCamera, orbitScope, drawIcons } from "../core/index.js";
+import { projectCamera } from "@noopolis/model";
+import { orbitScope, drawIcons } from "../core/index.js";
 import { bindOrbitInput, cameraFlight } from "../graphics/index.js";
 import { orbitLayout } from "./orbit-layout.js";
 import { paintOrbit } from "./orbit-paint.js";

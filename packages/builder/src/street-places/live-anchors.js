@@ -1,6 +1,7 @@
 import { buildingFloor, floorInWorld, indoorWalk, projectWalkFloor } from "../interiors/index.js";
 import { anchorsOnly } from "../graphics/index.js";
-import { liveNoise, commonAreaGroup } from "../core/index.js";
+import { commonAreaGroup } from "@noopolis/model";
+import { liveNoise } from "../core/index.js";
 import { metropolisFloor } from "../city/index.js";
 import { floorVisitorSpaces, outsideVisitorSpaces, visitorReservations } from "./visitor-spaces.js";
 

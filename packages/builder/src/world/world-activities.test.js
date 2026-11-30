@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { blankProject } from "../presets/index.js";
 import { engineModule, sessionInput } from "../live/index.js";
-import { validateSociety } from "../core/index.js";
+import { validateSociety } from "@noopolis/model";
 import { projectFiles } from "../export/index.js";
 import { applyWorldActivities, readWorldActivities } from "./world-activities.js";
 import { planWorldDraft, sizeWorldDraft } from "./world-builder.js";

@@ -1,5 +1,5 @@
 import { agentDefinition, LIBRARY_FORMAT } from "../src/library/index.js";
-import { FORMAT } from "../src/core/index.js";
+import { FORMAT } from "@noopolis/model";
 
 interface Agent { id: string; name: string; role: string }
 export interface OrganizationExample {

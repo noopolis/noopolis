@@ -1,7 +1,7 @@
 import { choosePlace } from "../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { emptyWorkspace, STORAGE } from "../core/index.js";
+import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { romanEmpire } from "../presets/index.js";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;

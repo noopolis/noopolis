@@ -1,4 +1,4 @@
-import { children, descendants } from "./model.js";
+import { children, descendants } from "@noopolis/model";
 
 // A resident can appear in several branches, but counts once in each branch.
 export function groupScope(society, id) {

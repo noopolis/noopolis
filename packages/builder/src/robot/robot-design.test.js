@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { demo } from "../core/index.js";
+import { demo } from "@noopolis/model";
 import { robotHardware } from "./robot-design.js";
 
 test("the example cast has distinguishable faces with all three mechanical head shapes", () => {

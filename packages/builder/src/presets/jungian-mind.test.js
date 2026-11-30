@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { buildingLayout } from "../city/index.js";
 import { buildingMesh } from "../interiors/index.js";
 import { buildingLocator } from "../street-places/index.js";
-import { mindHome, sceneKind } from "../core/index.js";
+import { mindHome, sceneKind } from "@noopolis/model";
 import { engineModule, sessionInput } from "../live/index.js";
 import { presets } from "./presets.js";
 import { projectFromTemplate } from "./projects.js";

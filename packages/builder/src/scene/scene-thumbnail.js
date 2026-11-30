@@ -2,7 +2,8 @@ import { buildingLayout, house, streetMesh, cityLayout, metropolisScene, neighbo
 import { buildingMesh, placeBounds, summitScene } from "../interiors/index.js";
 import { cityMesh } from "../graphics/index.js";
 import { cityCamera, cityPainter } from "../render/index.js";
-import { cityHome, orbitScope, rendererRegistry, sceneKind } from "../core/index.js";
+import { cityHome, rendererRegistry, sceneKind } from "@noopolis/model";
+import { orbitScope } from "../core/index.js";
 import { orbitLayout, drawOrbitScene } from "../orbit/index.js";
 import { neutralFace } from "../robot/index.js";
 

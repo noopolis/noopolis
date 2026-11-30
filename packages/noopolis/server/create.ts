@@ -2,10 +2,9 @@
 import { createRequire } from "node:module";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { FORMAT, uid, validateSociety, reidProject } from "@noopolis/builder/core";
-import { projectFiles } from "@noopolis/builder/export";
-import { BoundaryError, cleanRelative } from "@noopolis/builder/folder";
-import type { Society } from "./types.ts";
+import { FORMAT, compileProject, uid, validateSociety, reidProject, type ProjectFiles, type Society } from "@noopolis/model";
+import { BoundaryError, cleanRelative } from "@noopolis/model/folder";
+import { liveSessionFiles } from "@noopolis/builder/live";
 
 export const projectKinds = ["society", "organization", "team", "skin"];
 
@@ -40,9 +39,9 @@ function resolvePackageFile(entry: RegistryEntry, cwd: string): string {
 export async function registryProject(entry: RegistryEntry, cwd = process.cwd()): Promise<Society> {
   const data = JSON.parse(await fs.readFile(resolvePackageFile(entry, cwd), "utf8")) as { format?: unknown; society?: unknown } | null;
   if (data?.format !== FORMAT) throw new BoundaryError(`${entry.package} is not a ${FORMAT} design.`);
-  const society = validateSociety(data.society) as Society;
+  const society = validateSociety(data.society);
   // The Library gives every created project a fresh identity.
-  return reidProject(society, uid(society.name)) as Society;
+  return reidProject(society, uid(society.name));
 }
 
 async function emptyTarget(dir: string): Promise<void> {
@@ -61,8 +60,8 @@ export async function createProject({ kind, name, dir, cwd = process.cwd() }: Cr
   const entry = findEntry(await registryIndex(), kind, name);
   const society = await registryProject(entry, cwd);
   const target = path.resolve(cwd, dir ?? entry.slug);
-  const files: Record<string, string> = {
-    ...(projectFiles(society) as Record<string, string>),
+  const files: ProjectFiles = {
+    ...compileProject(society, liveSessionFiles),
     "noopolis.json": JSON.stringify({ format: FORMAT, society }, null, 2) + "\n",
   };
   await emptyTarget(target);

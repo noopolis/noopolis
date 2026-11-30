@@ -1,4 +1,5 @@
-import { CANVAS_LIMIT, teamFields, teamSnapshot, useSnapshot, validateSociety, chosenSkin, sceneKind, sceneLandscape, sceneArchitecture, rendererRegistry, absolute, bounds, buildScene, savedPosition } from "../core/index.js";
+import { CANVAS_LIMIT, teamFields, teamSnapshot, useSnapshot, validateSociety, chosenSkin, sceneKind, sceneLandscape, sceneArchitecture, rendererRegistry } from "@noopolis/model";
+import { absolute, bounds, buildScene, savedPosition } from "../core/index.js";
 
 export function captureTemplate(s, node, templateId) {
   if (s.rootGroupId && node.id === s.id) node = s.teams.find((t) => t.id === s.rootGroupId);

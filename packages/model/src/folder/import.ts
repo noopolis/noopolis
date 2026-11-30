@@ -1,28 +1,44 @@
-import { roomSummaries, COLORS, FORMAT, teamFields, validateSociety } from "../core/index.js";
-import { authoredNetworks, authoredTools, nativeWorldFiles, mergeCompanion } from "./native.js";
+import { COLORS, FORMAT, isPerson } from "../project/model-schema.ts";
+import { teamFields } from "../project/model.ts";
+import { roomSummaries, type RoomSummary } from "../project/rooms.ts";
+import type { Person, Society, Team } from "../project/schema.ts";
+import { validateSociety } from "../project/validation.ts";
+import type { LiveSessionFiles } from "../export/spawnfile.ts";
+import { authoredNetworks, authoredTools, nativeWorldFiles, mergeCompanion, type SpawnfileDoc } from "./native.ts";
 import path from "node:path";
 import { parse } from "yaml";
-import { BoundaryError, cleanRelative, readContained, sha256 } from "./fsafe.js";
+import { BoundaryError, cleanRelative, readContained, sha256 } from "./fsafe.ts";
+
+// A project folder as the editor opens it.
+export interface FolderView {
+  society: Society | null;
+  revision: string;
+  source: "imported" | "empty";
+  unmapped: string[];
+  outlets?: RoomSummary[];
+}
+interface Manifest { doc: SpawnfileDoc; file: string; dir: string }
 
 const manifestNames = ["Spawnfile", "Spawnfile.yaml", "Spawnfile.yml", "spawnfile.yaml", "spawnfile.yml"];
-const text = (value) => (typeof value === "string" ? value : "");
-const digest = (entries) => sha256(JSON.stringify([...entries].sort(([a], [b]) => a.localeCompare(b))));
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+const digest = (entries: Map<string, string>) => sha256(JSON.stringify([...entries].sort(([a], [b]) => a.localeCompare(b))));
 
-export async function readSource(root) {
+// Reads a folder: the saved design with its companion Spawnfile source, or the Spawnfile source alone.
+export async function readSource(root: string, liveSession: LiveSessionFiles): Promise<FolderView> {
   const designFile = await readContained(root, "noopolis.json", 5_000_000);
   if (designFile) {
     let saved;
     try {
-      saved = JSON.parse(designFile);
+      saved = JSON.parse(designFile.toString("utf8")) as { format?: unknown; society?: unknown } | null;
     } catch {
       throw new BoundaryError("The Noopolis design contains invalid JSON.", 422);
     }
     if (saved?.format === FORMAT) {
       const society = validateSociety(saved.society);
-      const view = { society, revision: sha256(designFile), source: "imported", unmapped: [] };
+      const view: FolderView = { society, revision: sha256(designFile), source: "imported", unmapped: [] };
       const companion = await originalRooms(root, society);
       if (companion) {
-        mergeCompanion(society, companion.society);
+        mergeCompanion(society, companion.society, liveSession);
         view.outlets = companion.rooms;
         view.revision = sha256(view.revision + "/" + companion.revision);
       }
@@ -33,7 +49,7 @@ export async function readSource(root) {
 }
 
 // Standard exports put the visual design beside its source. Match rooms to the original team IDs.
-export async function originalRooms(root, society) {
+export async function originalRooms(root: string, society: Society): Promise<{ rooms: RoomSummary[]; revision: string; society: Society } | null> {
   let native;
   try {
     native = await readSpawnfile(root, society);
@@ -44,25 +60,25 @@ export async function originalRooms(root, society) {
   }
   if (!native.society) return null;
   if (native.society.id === society.id)
-    return { rooms: native.outlets, revision: native.revision, society: native.society };
+    return { rooms: native.outlets ?? [], revision: native.revision, society: native.society };
   if (native.society.teams[0]?.name !== (society.rootGroupId || society.id)) return null;
   const names = new Map(native.society.teams.map((team) => [team.id, team.name]));
   const ids = new Set([society.id, ...society.teams.map((team) => team.id)]);
-  const rooms = native.outlets.flatMap((room) => {
+  const rooms = (native.outlets ?? []).flatMap((room) => {
     const teamId = names.get(room.teamId);
-    return ids.has(teamId) ? [{ ...room, teamId }] : [];
+    return teamId !== undefined && ids.has(teamId) ? [{ ...room, teamId }] : [];
   });
   return { rooms, revision: native.revision, society: native.society };
 }
 
-async function readSpawnfile(root, design) {
-  const files = new Map(),
-    bySource = new Map(),
-    used = new Set(),
-    unmapped = new Set(),
-    outlets = [];
+async function readSpawnfile(root: string, design?: Society): Promise<FolderView> {
+  const files = new Map<string, string>(),
+    bySource = new Map<string, Team | Person>(),
+    used = new Set<string>(),
+    unmapped = new Set<string>(),
+    outlets: RoomSummary[] = [];
   let total = 0;
-  function id(value) {
+  function id(value: unknown): string {
     const base =
       text(value)
         .toLowerCase()
@@ -76,7 +92,7 @@ async function readSpawnfile(root, design) {
     used.add(candidate);
     return candidate;
   }
-  async function read(rel) {
+  async function read(rel: string): Promise<string | undefined> {
     const buf = await readContained(root, cleanRelative(rel));
     if (buf && !files.has(rel)) {
       total += buf.length;
@@ -86,23 +102,23 @@ async function readSpawnfile(root, design) {
     }
     return buf?.toString("utf8");
   }
-  function ref(dir, input) {
-    if (!text(input) || input.includes("\\") || input.startsWith("/") || input.includes(":"))
+  function ref(dir: string, input: unknown): string {
+    if (typeof input !== "string" || !text(input) || input.includes("\\") || input.startsWith("/") || input.includes(":"))
       throw new BoundaryError("The project contains an unsupported file reference.", 422);
     const rel = path.posix.normalize(path.posix.join(dir, input));
     return cleanRelative(rel);
   }
-  async function manifest(dir, explicit) {
+  async function manifest(dir: string, explicit?: string): Promise<Manifest | null> {
     for (const name of explicit ? [explicit] : manifestNames.map((n) => path.posix.join(dir, n))) {
       const raw = await read(name);
       if (raw === undefined) continue;
-      let doc;
+      let doc: SpawnfileDoc | null;
       try {
-        doc = parse(raw, { maxAliasCount: 50 });
+        doc = parse(raw, { maxAliasCount: 50 }) as SpawnfileDoc | null;
       } catch {
         throw new BoundaryError("Could not parse " + name + " as Spawnfile YAML.", 422);
       }
-      if (!doc || !["agent", "team"].includes(doc.kind))
+      if (!doc || !["agent", "team"].includes(String(doc.kind)))
         throw new BoundaryError("Expected an agent or team in " + name + ".", 422);
       return { doc, file: name, dir: path.posix.dirname(name) };
     }
@@ -112,9 +128,9 @@ async function readSpawnfile(root, design) {
   if (!rootSource) {
     if ((!design || (!design.people.length && design.liveSession?.publicTransport !== undefined)) && await read("Simfile")) {
       const name = path.basename(root);
-      const native = { id: design?.id || id(name), name, description: "", projectType: "society", teams: [], people: [], relations: [] };
+      const native: Society = { id: design?.id || id(name), name, description: "", projectType: "society", teams: [], people: [], relations: [] };
       await nativeWorldFiles(native, read, unmapped);
-      const world = native.worldFiles?.Simfile && parse(native.worldFiles.Simfile);
+      const world = native.worldFiles?.Simfile && parse(native.worldFiles.Simfile) as { name?: unknown; spawnfile?: unknown; presence?: object } | null;
       if (world && (design || (!world.spawnfile && !Object.keys(world.presence || {}).length))) {
         native.name = text(world.name) || name;
         return { society: validateSociety(native), revision: digest(files), source: "imported", outlets, unmapped: [...unmapped] };
@@ -122,7 +138,7 @@ async function readSpawnfile(root, design) {
     }
     return { society: null, revision: sha256("empty"), source: "empty", unmapped: [] };
   }
-  const s = {
+  const s: Society = {
     id: id((rootSource.doc.name || path.basename(root)) + "-society"),
     name: text(rootSource.doc.name) || path.basename(root),
     description: text(rootSource.doc.description),
@@ -130,7 +146,7 @@ async function readSpawnfile(root, design) {
     people: [],
     relations: [],
   };
-  async function markdown(dir, filename) {
+  async function markdown(dir: string, filename: string | undefined): Promise<string> {
     if (!filename) return "";
     const rel = ref(dir, filename);
     if (!/\.md$/i.test(rel)) {
@@ -139,7 +155,7 @@ async function readSpawnfile(root, design) {
     }
     return (await read(rel)) || "";
   }
-  async function visit(source, parent, slot, trail, shared = []) {
+  async function visit(source: Manifest, parent: string | null, slot: string, trail: Set<string>, shared: NonNullable<NonNullable<SpawnfileDoc["environment"]>["mcp_servers"]> = []): Promise<string> {
     const { doc, file, dir } = source;
     if (
       [...(doc.workspace?.resources || []), ...(doc.shared?.workspace?.resources || [])].some(
@@ -150,7 +166,7 @@ async function readSpawnfile(root, design) {
     if (trail.has(file)) throw new BoundaryError("The Spawnfile team hierarchy contains a cycle.", 422);
     const seen = bySource.get(file);
     if (seen) {
-      if (doc.kind === "agent") {
+      if (isPerson(seen)) {
         if (parent && !seen.teamIds.includes(parent)) seen.teamIds.push(parent);
       } else if (seen.parentId !== parent) unmapped.add("A team referenced from multiple parents");
       return seen.id;
@@ -159,7 +175,7 @@ async function readSpawnfile(root, design) {
       name = text(doc.name) || slot || key;
     if (doc.kind === "agent") {
       const instructions = await markdown(dir, doc.workspace?.docs?.system);
-      const p = {
+      const p: Person = {
         id: key,
         name,
         role: text(doc.description),
@@ -183,7 +199,7 @@ async function readSpawnfile(root, design) {
       s.people.push(p);
       return key;
     }
-    const t = {
+    const t: Team = {
       ...teamFields(key, name, parent, COLORS[s.teams.length % COLORS.length]),
       description: text(doc.description),
       dynamics: "",
@@ -198,14 +214,14 @@ async function readSpawnfile(root, design) {
     const next = new Set(trail).add(file);
     for (const m of doc.members) {
       if (!m || typeof m.id !== "string") throw new BoundaryError("Invalid member in " + file + ".", 422);
-      let sub;
+      let sub: Manifest | null;
       if (m.ref) {
         const rel = ref(dir, m.ref);
         sub = manifestNames.includes(path.posix.basename(rel))
           ? await manifest(path.posix.dirname(rel), rel)
           : await manifest(rel);
         if (!sub) throw new BoundaryError("Member " + m.id + " has no readable Spawnfile.", 422);
-      } else sub = { file: file + "#" + m.id, dir, doc: { ...m, name: m.id, kind: "agent" } };
+      } else sub = { file: file + "#" + m.id, dir, doc: { ...m, name: m.id, kind: "agent" } as SpawnfileDoc };
       const child = await visit(sub, key, m.id, next, doc.shared?.environment?.mcp_servers || []);
       if (doc.mode === "hierarchical" && doc.lead === m.id) {
         t.mode = "hierarchical";
@@ -219,7 +235,8 @@ async function readSpawnfile(root, design) {
   if (rootSource.doc.kind === "team" && !s.worldFiles && !files.has("Simfile")) {
     s.projectType = "team";
     s.rootGroupId = groupId;
-    s.teams[0].groupType = "Team";
+    const top = s.teams[0];
+    if (top) top.groupType = "Team";
   }
   if (unmapped.size) s.sourceNotes = [...unmapped];
   return { society: validateSociety(s), revision: digest(files), source: "imported", outlets, unmapped: [...unmapped] };

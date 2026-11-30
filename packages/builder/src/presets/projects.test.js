@@ -11,7 +11,8 @@ import {
 } from "./projects.js";
 import { captureTemplate, placeTemplate } from "./templates.js";
 import { projectFiles } from "../export/index.js";
-import { demo, validateSociety, buildScene } from "../core/index.js";
+import { demo, validateSociety } from "@noopolis/model";
+import { buildScene } from "../core/index.js";
 import { presets } from "./presets.js";
 import { bulletinDesign } from "./bulletin-example.js";
 

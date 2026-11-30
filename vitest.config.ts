@@ -7,6 +7,7 @@ export default defineConfig({
     // node:test runs after hooks in the order they were added.
     sequence: { hooks: "list" },
     projects: [
+      "packages/model",
       "packages/builder",
       "packages/noopolis",
       project({ test: { name: "repo", include: ["scripts/**/*.test.{js,ts}"] } }),

@@ -6,8 +6,8 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
-import { isLibraryFile, legacyPages, pagePaths } from "@noopolis/builder/core";
-import { BoundaryError } from "@noopolis/builder/folder";
+import { isLibraryFile, legacyPages, pagePaths } from "@noopolis/model";
+import { BoundaryError } from "@noopolis/model/folder";
 import { loadWorkspace, saveWorkspace, type SaveRequest, type WorkspaceView } from "./workspace.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

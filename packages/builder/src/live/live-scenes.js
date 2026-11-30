@@ -1,5 +1,6 @@
 import { buildingLocator, graphLocator, streetLocator, footFlowState } from "../street-places/index.js";
-import { sceneArchitecture, smooth } from "../core/index.js";
+import { sceneArchitecture } from "@noopolis/model";
+import { smooth } from "../core/index.js";
 import { liveLayer } from "./live-layer.js";
 import { createStreetRouter, streetPose, streetServices, walkwayMesh, streetFleet, streetLampPools, recordedWaitingPlaces, waitingRiders } from "../street-network/index.js";
 import { trafficInstances } from "../render/index.js";

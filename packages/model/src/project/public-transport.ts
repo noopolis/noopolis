@@ -1,74 +1,87 @@
 import { parse } from "yaml";
-import { sceneArchitecture } from "./architecture-kits.js";
-import { rendererRegistry } from "./renderers/index.js";
+import { sceneArchitecture } from "./architecture-kits.ts";
+import { rendererRegistry } from "../skins/renderers.ts";
+import type { PublicTransport, Society } from "./schema.ts";
+import type { SimWorld } from "./simfile.ts";
 
-const map = value => value && typeof value === "object" && !Array.isArray(value);
-const known = (value, keys) => map(value) && Object.keys(value).every(key => keys.includes(key));
-const railMode = mode => /^(train|rail)$/i.test(mode) ? "train" : /^tram$/i.test(mode) ? "tram" : undefined;
-const nativeSources = new WeakMap();
+// The transport parts of an authored Simfile.
+interface TransportWorld extends SimWorld {
+  services?: Record<string, { mode?: string; [key: string]: unknown }>;
+  bodies?: Record<string, { service?: { line?: string }; [key: string]: unknown }>;
+  variables?: Record<string, { [key: string]: unknown }>;
+  routes?: Record<string, { from: string; to: string; mode?: string; [key: string]: unknown }>;
+}
+export interface TransitCapacity { maxBuses: number; defaultBuses: number; rail: boolean }
+type ProjectInput = Pick<Society, "liveSession"> & Partial<Society>;
 
-export function readPublicTransport(project) {
-  const input = project?.liveSession?.publicTransport;
+const map = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+const known = (value: unknown, keys: string[]): value is Record<string, unknown> => map(value) && Object.keys(value).every(key => keys.includes(key));
+const railMode = (mode: string | undefined): "train" | "tram" | undefined => mode === undefined ? undefined : /^(train|rail)$/i.test(mode) ? "train" : /^tram$/i.test(mode) ? "tram" : undefined;
+const nativeSources = new WeakMap<object, { source: string; world: TransportWorld | undefined }>();
+
+export function readPublicTransport(project: Partial<ProjectInput> | null | undefined): PublicTransport | undefined {
+  const input: unknown = project?.liveSession?.publicTransport;
   if (input === undefined) return;
   if (!known(input, ["buses", "rail"])) throw Error("Choose bus or rail service for this city.");
-  const result = {};
+  const result: PublicTransport = {};
   if (Object.hasOwn(input, "buses")) {
     const buses = input.buses;
-    if (!known(buses, ["count"]) || (buses.count !== undefined && (!Number.isSafeInteger(buses.count) || buses.count < 1)))
+    if (!known(buses, ["count"]) || (buses.count !== undefined && (!Number.isSafeInteger(buses.count) || Number(buses.count) < 1)))
       throw Error("The bus fleet needs a positive whole number of buses.");
-    result.buses = buses.count === undefined ? {} : { count: buses.count };
+    result.buses = buses.count === undefined ? {} : { count: Number(buses.count) };
   }
   if (Object.hasOwn(input, "rail")) {
-    if (!known(input.rail, ["mode"]) || !["train", "tram"].includes(input.rail.mode))
+    const rail = input.rail;
+    if (!known(rail, ["mode"]) || typeof rail.mode !== "string" || !["train", "tram"].includes(rail.mode))
       throw Error("Choose train or tram service.");
-    result.rail = { mode: input.rail.mode };
+    result.rail = { mode: rail.mode };
   }
   return result;
 }
 
-export function transportCity(project) {
-  if (!Array.isArray(project?.teams) || !Array.isArray(project.people) || project.rootGroupId ||
-      (project.projectType && project.projectType !== "society")) return false;
+export function transportCity(project: Society | null | undefined): boolean {
+  if (!Array.isArray(project?.teams) || !Array.isArray(project.people) || !!project.rootGroupId ||
+      (!!project.projectType && project.projectType !== "society")) return false;
   return rendererRegistry.resolve(project).engine === "street";
 }
 
-export function modernTransitCity(project) {
+export function modernTransitCity(project: Society): boolean {
   return transportCity(project) && sceneArchitecture(project) === "modern";
 }
 
-export function nativeWorld(project) {
+export function nativeWorld(project: Partial<Society> | null | undefined): TransportWorld | undefined {
   const source = project?.worldFiles?.Simfile;
-  if (typeof source !== "string") return;
+  if (!project || typeof source !== "string") return;
   const cached = nativeSources.get(project);
   if (cached?.source === source) return cached.world;
-  let world;
-  try { world = parse(source); } catch { /* The Session reports source validation errors. */ }
+  let world: TransportWorld | undefined;
+  try { world = parse(source) as TransportWorld; } catch { /* The Session reports source validation errors. */ }
   nativeSources.set(project, { source, world });
   return world;
 }
 
-export function authoredStreetTraffic(project) {
+export function authoredStreetTraffic(project: Society): boolean {
   return Boolean(nativeWorld(project)?.variables?.street_traffic_distance);
 }
 
-export function authoredTransportBodies(project) {
+export function authoredTransportBodies(project: Society): NonNullable<TransportWorld["bodies"]>[string][] {
   return Object.values(nativeWorld(project)?.bodies || {});
 }
 
-export function authoredPublicServices(project) {
+export function authoredPublicServices(project: Society): TransportWorld["services"] {
   const world = nativeWorld(project);
   if (world?.services) return world.services;
   // Older street sources request implicit buses by declaring trips without a timetable.
-  if ((world?.places || world?.presence || world?.routes) && !Object.values(world.routes || {}).some(route =>
+  if ((world?.places || world?.presence || world?.routes) && !Object.values(world?.routes || {}).some(route =>
     /^bus$/i.test(route.mode || ""))) return {};
 }
 
-export function authoredTransportModes(project) {
+export function authoredTransportModes(project: Society): PublicTransport {
   const world = nativeWorld(project);
-  const result = {};
+  const result: PublicTransport = {};
   for (const [id, line] of Object.entries(world?.services || {})) {
-    if (/^bus$/i.test(line.mode)) {
-      const count = Object.values(world.bodies || {}).filter(body => body.service?.line === id).length;
+    if (/^bus$/i.test(line.mode ?? "")) {
+      const count = Object.values(world?.bodies || {}).filter(body => body.service?.line === id).length;
       const total = (result.buses?.count || 0) + count;
       result.buses = total ? { count: total } : {};
     }
@@ -78,19 +91,19 @@ export function authoredTransportModes(project) {
   return result;
 }
 
-export function effectivePublicTransport(project) {
+export function effectivePublicTransport(project: Society): PublicTransport {
   const explicit = readPublicTransport(project);
   const native = authoredTransportModes(project);
   if (explicit || !modernTransitCity(project)) return { ...explicit, ...native };
   const world = nativeWorld(project);
-  const trips = world?.places || world?.presence || world?.routes
+  const trips: { mode?: string }[] = world?.places || world?.presence || world?.routes
     ? Object.values(world.routes || {}) : project.people.flatMap(p => p.trips || []);
   const requested = trips.map(trip => railMode(trip.mode)).find(Boolean);
   const mode = requested || ((project.liveSession?.streetTraffic || world?.variables?.street_traffic_distance) && "train");
   return { ...(authoredPublicServices(project) === undefined && { buses: {} }), ...(mode && { rail: { mode } }), ...native };
 }
 
-export function configurePublicTransport(project, input, capacity) {
+export function configurePublicTransport(project: Society, input: PublicTransport, capacity: TransitCapacity): void {
   const selected = readPublicTransport({ liveSession: { publicTransport: input } });
   if (!selected) throw Error("Choose the public transport to install.");
   const native = authoredTransportModes(project);
@@ -113,4 +126,4 @@ export const transportPackages = [
   { id: "rail-service", name: "Train or tram", description: "Add platforms and a rail terminal. Choose trains or trams to carry residents between stations.", icon: "train" },
 ];
 
-export const transportPackageKind = id => id === "bus-service" ? "buses" : id === "rail-service" ? "rail" : undefined;
+export const transportPackageKind = (id: string): "buses" | "rail" | undefined => id === "bus-service" ? "buses" : id === "rail-service" ? "rail" : undefined;

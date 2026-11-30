@@ -1,4 +1,4 @@
-import { sceneArchitecture, authoredTransportModes, configurePublicTransport, effectivePublicTransport, modernTransitCity, nativeWorld, transportCity, transportPackages, localTravelModes, permittedTripMode, readLocalTravelModes, travelModeId } from "../core/index.js";
+import { sceneArchitecture, authoredTransportModes, configurePublicTransport, effectivePublicTransport, modernTransitCity, nativeWorld, transportCity, transportPackages, localTravelModes, permittedTripMode, readLocalTravelModes, travelModeId } from "@noopolis/model";
 import { transitCapacity, streetContext } from "../street-places/index.js";
 import { sealWorldPopulation } from "./world-population-records.js";
 

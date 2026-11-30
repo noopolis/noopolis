@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { canalMetropolis } from "./canal-ward.js";
-import { emptyWorkspace, STORAGE } from "../core/index.js";
+import { emptyWorkspace, STORAGE } from "@noopolis/model";
 
 test("the offline library and canvas palette install and remove public transport on the saved city", {
   skip: !process.env.NOOPOLIS_PLAYWRIGHT, timeout: 30000,

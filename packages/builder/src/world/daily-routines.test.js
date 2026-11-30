@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { blankProject, projectFromTemplate, societyPresets, presets, placeTemplate, pressShift, wardAssembly } from "../presets/index.js";
-import { teamFields, commonArea, tripSites } from "../core/index.js";
+import { teamFields, commonArea, tripSites } from "@noopolis/model";
 import { applyDailyRoutines, routineCandidates } from "./daily-routines.js";
 import { projectFiles } from "../export/index.js";
 import { sessionInput, engineModule } from "../live/index.js";

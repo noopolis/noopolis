@@ -1,4 +1,4 @@
-import { minuteOf } from "../core/index.js";
+import { minuteOf } from "@noopolis/model";
 
 // Leisure plugs: meals at a restaurant and afternoons at the mall. Each outing is a
 // shared party that leaves and returns together, and every outing ends where it began.

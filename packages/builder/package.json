@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@noopolis/model": "workspace:*",
     "fflate": "0.8.3",
     "react": "18.3.1",
     "react-dom": "18.3.1",
@@ -53,10 +54,6 @@
     "./export": {
       "types": "./types/src/export/index.d.ts",
       "default": "./src/export/index.js"
-    },
-    "./folder": {
-      "types": "./types/src/folder/index.d.ts",
-      "default": "./src/folder/index.js"
     },
     "./forms": {
       "types": "./types/src/forms/index.d.ts",
@@ -133,7 +130,8 @@
     "scripts/*-driver.ts",
     "!src/app/",
     "!src/assets/",
-    "!src/**/*.test.js"
+    "!src/**/*.test.js",
+    "!src/**/*.test.ts"
   ],
   "engines": {
     "node": ">=22"

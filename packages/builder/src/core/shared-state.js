@@ -1,5 +1,4 @@
-import { emptyWorkspace, readWorkspace, STORAGE } from "./model.js";
-import { mergeRoadChanges } from "./street-road-changes.js";
+import { emptyWorkspace, mergeRoadChanges, STORAGE, validateSociety } from "@noopolis/model";
 
 // Apply just this tab's edits to the most recently saved workspace.
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -71,4 +70,24 @@ export function workspaceStorage(initial, onRemove) {
       return accept(next);
     },
   };
+}
+
+export function readWorkspace() {
+  const raw = localStorage.getItem(STORAGE);
+  if (raw) {
+    const data = JSON.parse(raw);
+    if (
+      data.version !== 1 ||
+      !Array.isArray(data.societies) ||
+      !Array.isArray(data.favourites)
+    )
+      throw new Error("Could not read the saved workspace.");
+    data.societies.forEach(validateSociety);
+    data.toolBundles ||= [];
+    data.libraries ??= [];
+    data.savedAgents ??= [];
+    if (!Array.isArray(data.libraries) || !Array.isArray(data.savedAgents)) throw Error("Invalid saved library.");
+    return data;
+  }
+  return emptyWorkspace();
 }

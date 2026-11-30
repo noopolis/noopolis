@@ -1,6 +1,6 @@
 import { assetKinds } from "./catalog.js";
 import { catalogAction } from "./catalog-ui.js";
-import { uid, validateSociety } from "../core/index.js";
+import { uid, validateSociety } from "@noopolis/model";
 import { availableProjectName, blankProject, copyProject, projectRoot, captureTemplate, presetParent } from "../presets/index.js";
 import { presetAction } from "./preset-actions.js";
 import { agentDefinition } from "./library-format.js";

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import { emptyWorkspace, FORMAT, mergeWorkspace } from "../core/index.js";
+import { emptyWorkspace, FORMAT } from "@noopolis/model";
+import { mergeWorkspace } from "../core/index.js";
 import { blankProject, captureTemplate } from "../presets/index.js";
 import { AGENT_FORMAT, ASSET_FORMAT, LIBRARY_FORMAT, readDefinition, readLibrary } from "./library-format.js";
 import { createLibraryStore, entryRef } from "./library-store.js";

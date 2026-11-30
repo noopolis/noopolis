@@ -6,13 +6,13 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse, stringify } from "yaml";
 import { canalMetropolis, canalWard } from "../presets/index.js";
-import { daylightState, forecastState } from "./city-environment.js";
-import { sampleDaylight } from "./daylight-package.js";
+import { daylightState, forecastState } from "@noopolis/model";
+import { sampleDaylight } from "@noopolis/model";
 import { engineModule, sessionInput } from "../live/index.js";
-import { emptySociety } from "./model.js";
+import { emptySociety } from "@noopolis/model";
 import { configureDaylight, configureWeather, installWorldPackage } from "../world/index.js";
 import { projectFiles } from "../export/index.js";
-import { sampleWeather } from "./weather-package.js";
+import { sampleWeather } from "@noopolis/model";
 
 const dir = await mkdtemp(join(tmpdir(), "noopolis-day-"));
 afterAll(() => rm(dir, { recursive: true, force: true }));

@@ -1,4 +1,4 @@
-import { teamFields } from "../core/index.js";
+import { teamFields } from "@noopolis/model";
 import { summitWorld } from "./summit-worlds.js";
 import {
   edition,

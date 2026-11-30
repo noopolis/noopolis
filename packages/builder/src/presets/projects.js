@@ -1,4 +1,4 @@
-import { demo, emptySociety, teamFields, uid, validateSociety, setSkin, reidProject } from "../core/index.js";
+import { demo, emptySociety, teamFields, uid, validateSociety, setSkin, reidProject } from "@noopolis/model";
 import { bulletinDesign } from "./bulletin-example.js";
 import { canalWard, canalMetropolis } from "./canal-ward.js";
 import { romanEmpire } from "./roman-empire-preset.js";

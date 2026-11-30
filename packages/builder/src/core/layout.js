@@ -1,4 +1,4 @@
-import { descendants } from "./model.js";
+import { descendants } from "@noopolis/model";
 import { groupScope } from "./group-scope.js";
 
 export const TILE = { w: 142, h: 126, portrait: 78 };

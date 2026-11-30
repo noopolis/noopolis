@@ -1,5 +1,6 @@
 import { projectTemplates, captureTemplate, placeTemplate, presetParent } from "../presets/index.js";
-import { descendants, sceneUrl, sceneKind, sceneBranch, sceneHash } from "../core/index.js";
+import { descendants, sceneKind, sceneBranch, sceneHash } from "@noopolis/model";
+import { sceneUrl } from "../core/index.js";
 import { cityLayout } from "../city/index.js";
 import { modal, confirmChange } from "../forms/index.js";
 

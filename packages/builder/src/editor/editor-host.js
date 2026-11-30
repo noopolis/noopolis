@@ -1,5 +1,6 @@
 import { editorPane } from "./editor-view.js";
-import { buildCanvasScene, drawIcons, skinOwner } from "../core/index.js";
+import { skinOwner } from "@noopolis/model";
+import { buildCanvasScene, drawIcons } from "../core/index.js";
 import { mountCanvas } from "./canvas.js";
 import { mountScene } from "../scene/index.js";
 import { drawRobotAvatars } from "../robot/index.js";

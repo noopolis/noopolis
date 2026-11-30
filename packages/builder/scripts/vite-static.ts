@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Plugin } from "vite";
 import { packageFile } from "./package-file.ts";
-import { legacyPages, pagePaths } from "../src/core/index.js";
+import { legacyPages, pagePaths } from "@noopolis/model";
 
 const assetType: Record<string, string> = { ".webp": "image/webp", ".woff2": "font/woff2" };
 

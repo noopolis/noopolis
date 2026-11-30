@@ -6,7 +6,8 @@ import { floorNavigation, zoomAt, mindVoice } from "../interiors/index.js";
 import { cityCamera, moveCamera, placeAt } from "../render/index.js";
 import { buildingLive } from "../live/index.js";
 import { pedestrianFlow, walkingLayerButton, viewLayerButton } from "../street-places/index.js";
-import { isometric, mindHome, drawIcons, esc, icon } from "../core/index.js";
+import { isometric, mindHome } from "@noopolis/model";
+import { drawIcons, esc, icon } from "../core/index.js";
 import { bindOrbitInput } from "../graphics/index.js";
 import { count } from "../ui/index.js";
 

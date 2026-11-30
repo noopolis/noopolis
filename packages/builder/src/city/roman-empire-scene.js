@@ -1,7 +1,7 @@
 import { joinRegionalPaths, streetNetwork } from "../street-network/index.js";
 import { cityMesh } from "../graphics/index.js";
 import { romanCoast, romanGround, romanRoads, romanSettlement, romanTerrain } from "./roman-empire-landscape.js";
-import { isHousehold, sceneSubtree, isBuildingSkin } from "../core/index.js";
+import { isHousehold, sceneSubtree, isBuildingSkin } from "@noopolis/model";
 import { appendMesh, metropolisScene, neighborhoodScene, placeCity } from "./street-models.js";
 import { furnishTransit } from "./street-transit-world.js";
 

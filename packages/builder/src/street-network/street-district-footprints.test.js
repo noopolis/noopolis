@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { canalMetropolis, romanEmpire } from "../presets/index.js";
 import { cityLayout, romanEmpireScene, metropolisScene, neighborhoodScene } from "../city/index.js";
-import { sceneSubtree } from "../core/index.js";
+import { sceneSubtree } from "@noopolis/model";
 import { districtFootprints } from "./street-district-footprints.js";
 import { districtParcelGeometry } from "./street-district-loops.js";
 import { streetContext } from "../street-places/index.js";

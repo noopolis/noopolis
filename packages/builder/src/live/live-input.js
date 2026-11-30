@@ -1,6 +1,6 @@
 import { parse } from "yaml";
 import { vehicleDeclarations } from "./live-fleet.js";
-import { roadSections, tickMinutes } from "../core/index.js";
+import { roadSections, tickMinutes } from "@noopolis/model";
 
 export function sessionInput(files) {
   const settings = JSON.parse(files["live-session.json"]);

@@ -1,33 +1,11 @@
 // The core feature's public surface. Other folders import only this file.
-export * from "./access.js";
-export * from "./architecture-kits.js";
-export * from "./callsigns.js";
+// Browser basics on top of @noopolis/model: icons and escaping, the saved workspace, page links,
+// the editor canvas layout, hierarchy scopes, live frame helpers and workplace details.
 export * from "./city-architecture.js";
-export * from "./city-environment.js";
-export * from "./daylight-package.js";
-export * from "./filter-payload.js";
 export * from "./group-scope.js";
 export * from "./layout.js";
 export * from "./live-frame.js";
-export * from "./model-schema.js";
-export * from "./model.js";
-export * from "./orbit-camera.js";
 export * from "./orbit-scope.js";
-export * from "./place-purposes.js";
-export * from "./project-config.js";
-export * from "./project-id.js";
-export * from "./public-transport.js";
-export * from "./renderers/index.js";
-export * from "./renderers/registry.js";
-export * from "./rooms.js";
 export * from "./routes.js";
-export * from "./routine-places.js";
-export * from "./scene-kind.js";
 export * from "./shared-state.js";
-export * from "./sim-time.js";
-export * from "./street-road-changes.js";
-export * from "./tool-wiring.js";
-export * from "./validation.js";
 export * from "./visuals.js";
-export * from "./weather-package.js";
-export * from "./world-transport-modes.js";

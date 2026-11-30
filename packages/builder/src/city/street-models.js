@@ -1,5 +1,5 @@
 import { districtFootprints, placeDistrictFootprints, composeStreetNetwork, streetNetwork } from "../street-network/index.js";
-import { sceneArchitecture, authoredPublicServices } from "../core/index.js";
+import { sceneArchitecture, authoredPublicServices } from "@noopolis/model";
 import { streetMesh } from "./city-blocks.js";
 import { cityLayout } from "./city-layout.js";
 import { metropolisLayout } from "./metropolis-layout.js";

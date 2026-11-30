@@ -1,5 +1,6 @@
 import { presets, societyPresets } from "../presets/index.js";
-import { rendererRegistry, skinPreviewUrl, architectureKits } from "../core/index.js";
+import { rendererRegistry, architectureKits } from "@noopolis/model";
+import { skinPreviewUrl } from "../core/index.js";
 import { libraryDesign, sceneThumbnail } from "./scene-thumbnail.js";
 
 export function skinExample(id, architecture) {

@@ -1,4 +1,4 @@
-import { authoredPublicServices, authoredTransportBodies, readPublicTransport } from "../core/index.js";
+import { authoredPublicServices, authoredTransportBodies, readPublicTransport } from "@noopolis/model";
 import { streetContext } from "./street-paths-context.js";
 import { busDispatches, defaultBusCount, railDispatches } from "../street-network/index.js";
 

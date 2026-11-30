@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { parse } from "yaml";
 import { readAgentSettings } from "../forms/index.js";
 import { designFiles } from "./io.js";
-import { validateSociety } from "../core/index.js";
+import { validateSociety } from "@noopolis/model";
 import { projectFromTemplate, projectTemplates, templateType, wardAssembly } from "../presets/index.js";
 
 const exec = promisify(execFile);

@@ -6,7 +6,7 @@
   "packageManager": "pnpm@11.22.0",
   "scripts": {
     "dev": "pnpm --filter @noopolis/builder dev",
-    "build": "pnpm --filter @noopolis/builder build && pnpm --filter noopolis build && pnpm --filter @noopolis/website build",
+    "build": "pnpm --filter @noopolis/model build && pnpm --filter @noopolis/builder build && pnpm --filter noopolis build && pnpm --filter @noopolis/website build",
     "start": "node packages/noopolis/bin/start.ts",
     "registry": "node scripts/build-registry.ts",
     "lint:deps": "depcruise packages scripts website/src website/scripts website/astro.config.mjs",
@@ -23,6 +23,7 @@
   "devDependencies": {
     "@eslint/js": "9.39.5",
     "@noopolis/builder": "workspace:*",
+    "@noopolis/model": "workspace:*",
     "@noopolis/org-clank-and-slop": "workspace:*",
     "@noopolis/org-local-newsroom": "workspace:*",
     "@noopolis/org-product-studio": "workspace:*",

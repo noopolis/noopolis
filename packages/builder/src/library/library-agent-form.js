@@ -1,5 +1,6 @@
 import { assetConnections, assetKinds, catalog, isProfileAsset } from "./catalog.js";
-import { mergeConnections, esc } from "../core/index.js";
+import { mergeConnections } from "@noopolis/model";
+import { esc } from "../core/index.js";
 import { personForm, select } from "../forms/index.js";
 import { sharedItems } from "./library-items.js";
 

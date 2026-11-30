@@ -1,4 +1,4 @@
-import { teamFields } from "../core/index.js";
+import { teamFields } from "@noopolis/model";
 import { captureTemplate } from "./templates.js";
 
 function family(id, name, description, profiles, ties) {

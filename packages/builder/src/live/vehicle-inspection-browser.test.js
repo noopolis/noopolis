@@ -4,7 +4,7 @@ import { parse } from "yaml";
 import { canalMetropolis } from "../presets/index.js";
 import { cityCamera } from "../render/index.js";
 import { sessionInput } from "./live-input.js";
-import { emptyWorkspace, STORAGE } from "../core/index.js";
+import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { projectFiles } from "../export/index.js";
 import { metropolisScene } from "../city/index.js";
 

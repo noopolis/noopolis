@@ -8,8 +8,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { parse } from "yaml";
 import { projectFiles } from "../export/index.js";
-import { demo } from "./model.js";
-import { filterTar } from "./tool-wiring.js";
+import { demo } from "@noopolis/model";
+import { filterTar } from "@noopolis/model";
 test("the exported local MCP lists and invokes only the tools enabled for the agent", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-access-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));

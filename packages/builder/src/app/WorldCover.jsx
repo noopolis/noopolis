@@ -1,6 +1,7 @@
 import * as React from "react";
 import { sceneThumbnail, skinExample } from "../scene/index.js";
-import { skinPreviewUrl, rendererRegistry } from "../core/index.js";
+import { rendererRegistry } from "@noopolis/model";
+import { skinPreviewUrl } from "../core/index.js";
 
 const scenes = { city: "Neighborhood", house: "Household", summit: "Summit hall" };
 
