@@ -6,15 +6,19 @@
   "packageManager": "pnpm@11.22.0",
   "scripts": {
     "dev": "pnpm --filter @noopolis/builder dev",
-    "build": "pnpm --filter @noopolis/builder build && pnpm --filter @noopolis/website build",
-    "start": "node packages/noopolis/bin/start.js",
-    "registry": "node scripts/build-registry.js",
+    "build": "pnpm --filter @noopolis/builder build && pnpm --filter noopolis build && pnpm --filter @noopolis/website build",
+    "start": "node packages/noopolis/bin/start.ts",
+    "registry": "node scripts/build-registry.ts",
     "lint:deps": "depcruise packages scripts website/src website/scripts website/astro.config.mjs",
-    "test": "pnpm lint:deps && vitest run",
-    "test:browser": "pnpm lint:deps && vitest run --config vitest.browser.config.ts"
+    "lint": "eslint --flag unstable_native_nodejs_ts_config --max-warnings 0 .",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
+    "verify": "node scripts/verify.ts",
+    "verify:fast": "node scripts/verify.ts --fast"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
