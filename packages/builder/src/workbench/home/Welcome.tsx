@@ -1,132 +1,23 @@
-import { skins } from "../worlds/contract/index.ts";
+// The Projects page canvas: the welcome choices, the blank project form and the preset chooser.
 import * as React from "react";
-import { sharedItems, skinExample } from "../simulation/catalog/index.ts";
-import { count } from "../ui/index.ts";
-import { SocietyPreview } from "../workbench/shared/index.ts";
-import { folderDismissed } from "../simulation/export/index.ts";
-import { projectKinds, kindOfProject, projectTemplates, libraryKind } from "../simulation/catalog/index.ts";
-import { architectureKits } from "@noopolis/model";
-import { Action, Icon } from "../ui/components.ts";
-import { SkinPreview, WorldCover } from "../workbench/shared/index.ts";
+import { architectureKits, type Society } from "@noopolis/model";
+import {
+  isProjectKind, libraryKind, projectKinds, projectTemplates, sharedItems, skinExample, type LibraryWorkspace, type ProjectKind,
+} from "../../simulation/catalog/index.ts";
+import { count } from "../../ui/index.ts";
+import { Action, Icon } from "../../ui/components.ts";
+import { skins } from "../../worlds/contract/index.ts";
+import { SkinPreview, type ViewState } from "../shared/index.ts";
+import { StarterOption } from "./StarterOption.tsx";
 
-function Option({ action, id, icon, title, detail, className = "", society }) {
-  const skin = society && skins.resolve(society);
-  return (
-    <button type="button" data-action={action} data-id={id} className={"starter-option " + className}>
-      {skin?.architecture ? (
-        <WorldCover project={society} kind={skin.id} label="" />
-      ) : society ? (
-        <span className="diagram-slot"><SocietyPreview society={society} /></span>
-      ) : (
-        <i className="starter-symbol">
-          <Icon name={icon} />
-        </i>
-      )}
-      <span>
-        <strong>{title}</strong>
-        <small>{detail}</small>
-      </span>
-      <Icon name="right" />
-    </button>
-  );
-}
-
-export function SavedProjects({ data, ui }) {
-  const browsing = ui.start === "saved";
-  const [query, setQuery] = React.useState("");
-  const search = query.trim().toLowerCase();
-  const projects = [...data.societies]
-    .reverse()
-    .sort((a, b) => Number(b.id === data.active) - Number(a.id === data.active));
-  const matches = (p) =>
-    [p.name, projectKinds[kindOfProject(p)].name, count(p.people.length, "agent")]
-      .join(" ")
-      .toLowerCase()
-      .includes(search);
-  function searchKeys(event) {
-    if (event.key === "Escape" && query) {
-      event.preventDefault();
-      event.stopPropagation();
-      setQuery("");
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      event.currentTarget
-        .closest(".saved-projects")
-        .querySelector(".project-row:not([hidden]) .recent-project")
-        ?.click();
-    }
-  }
-  return (
-    <section className="saved-projects" id="saved-projects" aria-labelledby="projects-title">
-      <header className="projects-head">
-        <h2 id="projects-title">Your projects</h2>
-        {browsing && <Action action="starter" id="welcome" label="Close saved projects" icon="x" only />}
-      </header>
-      {(projects.length > 0 || browsing) && (
-        <label className="project-search">
-          <Icon name="search" />
-          <input
-            id="saved-search"
-            type="search"
-            aria-label="Search saved projects"
-            aria-controls="saved-project-list"
-            placeholder="Search projects"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={searchKeys}
-            autoComplete="off"
-          />
-        </label>
-      )}
-      <div className="recent-list" id="saved-project-list">
-        {projects.map((project) => {
-          const kind = projectKinds[kindOfProject(project)];
-          return (
-            <div className="project-row" key={project.id} hidden={!matches(project)}>
-              <Option
-                action="open-society"
-                id={project.id}
-                icon={kind.icon}
-                title={project.name}
-                detail={kind.name + " · " + count(project.people.length, "agent")}
-                className="recent-project"
-              />
-              <Action
-                action="delete-project"
-                label={"Delete " + project.name}
-                icon="trash"
-                className="project-trash"
-                id={project.id}
-                only
-              />
-            </div>
-          );
-        })}
-        <p className="no-projects" hidden={projects.some(matches)}>
-          {projects.length ? "No matching projects." : "No saved projects yet."}
-        </p>
-      </div>
-      <footer className="sidebar-actions">
-        {folderDismissed(ui.folder, data) && (
-          <Action
-            action="reopen-folder"
-            label="Reopen folder project"
-            icon="open"
-            className="sidebar-action"
-          />
-        )}
-        <Action action="starter" id="team" label="New team" icon="people" className="sidebar-action" />
-        <Action action="import" label="Import project" icon="open" className="sidebar-action" />
-      </footer>
-    </section>
-  );
-}
+// Creates a blank project: its name, kind, skin and city architecture.
+export type CreateProject = (name: string, type: string, skin: string, kit: string) => void;
 
 const starts = [
   ["society", "New society", "Build a city of households and organizations."],
   ["organization", "New organization", "Design teams, agents and how they work together."],
   ["presets", "Use a preset", "Start with a newsroom, a summit or a whole neighborhood."],
-];
+] as const;
 
 const ecosystem = {
   Spawnfile: "https://spawnfile.com/",
@@ -135,7 +26,7 @@ const ecosystem = {
   "GitHub organization": "https://github.com/noopolis",
 };
 
-function EcosystemFooter() {
+function EcosystemFooter(): React.JSX.Element {
   return (
     <footer className="ecosystem-footer">
       <span id="ecosystem-heading">Our open-source ecosystem</span>
@@ -148,7 +39,7 @@ function EcosystemFooter() {
   );
 }
 
-function StartChoices() {
+function StartChoices(): React.JSX.Element {
   return (
     <>
       <header className="canvas-greeting">
@@ -213,20 +104,28 @@ function StartChoices() {
   );
 }
 
-function BlankForm({ kind, onCreate }) {
+const hints: Record<ProjectKind, string> = {
+  society: "Bring organizations together in a shared world.",
+  organization: "Build an organization you can reuse in other societies.",
+  team: "Build a team you can add to an organization or society.",
+};
+
+const fieldValue = (form: HTMLFormElement, name: string): string => {
+  const field = form.elements.namedItem(name);
+  return field instanceof HTMLInputElement || field instanceof HTMLSelectElement ? field.value : "";
+};
+
+function BlankForm({ kind, onCreate }: { kind: ProjectKind; onCreate: CreateProject }): React.JSX.Element {
   const [skin, setSkin] = React.useState("");
   const [kit, setKit] = React.useState("");
   const hasArchitecture = skins.get(skin)?.architecture;
-  function submit(event) {
+  function submit(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    const { name, sceneRenderer } = event.currentTarget.elements;
-    onCreate(name.value.trim() || name.placeholder, kind, sceneRenderer.value, hasArchitecture ? kit : "");
+    const form = event.currentTarget;
+    const name = form.elements.namedItem("name");
+    const placeholder = name instanceof HTMLInputElement ? name.placeholder : "";
+    onCreate(fieldValue(form, "name").trim() || placeholder, kind, fieldValue(form, "sceneRenderer"), hasArchitecture ? kit : "");
   }
-  const hints = {
-    society: "Bring organizations together in a shared world.",
-    organization: "Build an organization you can reuse in other societies.",
-    team: "Build a team you can add to an organization or society.",
-  };
   return (
     <form id="blank-project" data-kind={kind} onSubmit={submit}>
       <p className="form-hint">{hints[kind]}</p>
@@ -269,9 +168,13 @@ function BlankForm({ kind, onCreate }) {
   );
 }
 
-function StarterPresets({ data, type }) {
+function StarterPresets({ data, type }: { data: LibraryWorkspace; type: ProjectKind }): React.JSX.Element {
   const items = projectTemplates(data).filter((p) => libraryKind(p) === type);
   const shared = (data.libraries || []).flatMap(sharedItems).filter((p) => p.kind === type || (p.kind === "family" && type === "team"));
+  const designOf = (p: (typeof shared)[number]): Society | null => {
+    const definition = p.definition || p.cached;
+    return type === "society" && definition && "society" in definition ? definition.society : null;
+  };
   return (
     <>
       <div className="starter-tabs" role="group" aria-label="Preset type">
@@ -283,29 +186,30 @@ function StarterPresets({ data, type }) {
         {items.map((p) => {
           const root = p.teams.find((t) => t.id === p.root);
           return (
-            <Option
+            <StarterOption
               key={p.id}
               action="start-template"
               id={p.id}
               icon={projectKinds[type].icon}
               title={p.name}
-              detail={root.description || count(p.people.length, "agent")}
-              className={root.color}
+              detail={root?.description || count(p.people.length, "agent")}
+              className={root?.color}
               society={p.societyPreset}
             />
           );
         })}
-        {shared.map((p) => <Option key={p.id} action="start-template" id={p.id} icon={projectKinds[type].icon}
-          title={p.name} detail={p.sourceName} society={type === "society" ? (p.definition || p.cached)?.society : null} />)}
+        {shared.map((p) => <StarterOption key={p.id} action="start-template" id={p.id} icon={projectKinds[type].icon}
+          title={p.name} detail={p.sourceName ?? ""} society={designOf(p)} />)}
         {!items.length && !shared.length && <p>No presets for this type yet.</p>}
       </div>
     </>
   );
 }
 
-export function Welcome({ data, ui, onCreate }) {
-  const type = Object.hasOwn(projectKinds, ui.start) ? ui.start : null;
+export function Welcome({ data, ui, onCreate }: { data: LibraryWorkspace; ui: ViewState; onCreate: CreateProject }): React.JSX.Element {
+  const type = isProjectKind(ui.start) ? ui.start : null;
   const choosing = type || ui.start === "presets";
+  const starterType = isProjectKind(ui.starterType) ? ui.starterType : "society";
   return (
     <section className="viewport welcome-canvas" aria-label="Welcome canvas">
       <div id="starter-content" className={"welcome-center" + (choosing ? " choosing" : "")}>
@@ -323,7 +227,7 @@ export function Welcome({ data, ui, onCreate }) {
             {type ? (
               <BlankForm key={type} kind={type} onCreate={onCreate} />
             ) : (
-              <StarterPresets data={data} type={ui.starterType} />
+              <StarterPresets data={data} type={starterType} />
             )}
           </section>
         ) : (

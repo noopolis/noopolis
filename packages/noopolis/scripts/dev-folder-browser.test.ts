@@ -59,7 +59,7 @@ test("Vite runs the React source before a build, keeps browser history and refre
   assert.equal(new URL(page.url()).pathname, "/agents");
   const filter = page.getByRole("textbox", { name: "Find an agent or role" });
   await filter.fill("relay");
-  const agents = path.join(copy, "src/app/Agents.jsx");
+  const agents = path.join(copy, "src/workbench/agents/Agents.tsx");
   await writeFile(agents, (await readFile(agents, "utf8")).replace("<h1>Agents</h1>", "<h1>Agent roster</h1>"));
   await page.getByRole("heading", { name: "Agent roster" }).waitFor();
   assert.equal(await filter.inputValue(), "relay");

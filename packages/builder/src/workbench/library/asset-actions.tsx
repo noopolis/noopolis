@@ -9,7 +9,7 @@ import { AssetFields } from "./AssetFields.tsx";
 // What a Library action needs from the page.
 export interface LibraryContext {
   data: LibraryWorkspace;
-  s: Society;
+  s: Society | undefined;
   ui: ViewState;
   persist: (dirty?: boolean) => void;
   render: () => void;
@@ -82,7 +82,7 @@ export function catalogAction(
   const builtin = id?.startsWith("builtin:") ? catalog({}).find((item) => item.id === id.slice(8)) : undefined;
   const a = suppliedAsset || builtin || all.find((v) => v.id === id);
   const apply = (asset: CatalogItem | undefined, target: GraphNode | undefined): void => {
-    if (!asset || !target) throw Error("Choose an item and a destination.");
+    if (!asset || !target || !s) throw Error("Choose an item and a destination.");
     if (isProfileAsset(asset)) {
       if (!isPerson(target)) throw Error("Choose an agent for this preset.");
       target[asset.kind === "memory" ? "seed" : "soul"] = asset.text;
@@ -101,6 +101,7 @@ export function catalogAction(
     });
     return;
   }
+  if (!s) throw Error("Open a project first.");
   if (name === "detach-asset") {
     const n = entity(s, ui.selected);
     if (n) n.toolsets = (n.toolsets || []).filter((asset) => asset.id !== id);

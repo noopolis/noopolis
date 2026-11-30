@@ -1,9 +1,10 @@
-import { AppLink } from "../workbench/shared/index.ts";
+// The evening bulletin page: three ways one newsroom story reaches a reader, with the declarations behind each.
 import * as React from "react";
-import { pageUrl } from "../workbench/shared/index.ts";
-import { downloadZip } from "../simulation/export/index.ts";
-import { Icon } from "../ui/components.ts";
-import { Portrait } from "../workbench/shared/index.ts";
+import type { Person } from "@noopolis/model";
+import { downloadZip } from "../../simulation/export/index.ts";
+import { Icon } from "../../ui/components.ts";
+import type { IconName } from "../../ui/index.ts";
+import { AppLink, pageUrl, Portrait } from "../shared/index.ts";
 import {
   board,
   bulletinFiles,
@@ -15,13 +16,28 @@ import {
   reader,
   room,
   yamlText,
-} from "../simulation/catalog/index.ts";
+} from "../../simulation/catalog/index.ts";
 
-const team = (id) => bulletinSociety.teams.find((t) => t.id === id).name;
+// One stage on a route: an agent with its portrait, or a place with a symbol.
+type Step = { name: string; detail: string } & ({ person: Person } | { symbol: IconName });
+interface Route {
+  label: string;
+  icon: IconName;
+  title: string;
+  owner: string;
+  steps: Step[];
+  note: string;
+  check: string;
+  source: string;
+  snippet: unknown;
+}
+type RouteName = "direct" | "follow" | "board";
+
+const team = (id: string | undefined): string => bulletinSociety.teams.find((t) => t.id === id)?.name ?? "";
 const newsroom = team("local-newsroom");
-const person = (p) => ({ name: p.name, detail: p.role, person: p });
-const outlet = { name: "#" + room.id, detail: origin.name + " · Public", symbol: "document" };
-const routes = {
+const person = (p: Person): Step => ({ name: p.name, detail: p.role, person: p });
+const outlet: Step = { name: "#" + room.id, detail: origin.name + " · Public", symbol: "document" };
+const routes: Record<RouteName, Route> = {
   direct: {
     label: "Public room",
     icon: "globe",
@@ -69,7 +85,7 @@ const routes = {
   },
 };
 
-function RoutePanel({ name }) {
+function RoutePanel({ name }: { name: RouteName }): React.JSX.Element {
   const r = routes[name];
   return (
     <article
@@ -84,11 +100,11 @@ function RoutePanel({ name }) {
           <h2>{r.title}</h2>
           <small>{r.owner}</small>
         </div>
-        <ol className="edition-flow" style={{ "--stages": r.steps.length }}>
+        <ol className="edition-flow" style={{ "--stages": r.steps.length } as React.CSSProperties}>
           {r.steps.map((step, i) => (
             <li className="edition-step" key={step.name}>
               <div className="edition-anchor">
-                {step.person ? (
+                {"person" in step ? (
                   <span className="edition-face avatar">
                     <Portrait agent={step.person} />
                   </span>
@@ -127,22 +143,26 @@ function RoutePanel({ name }) {
   );
 }
 
-export function Bulletin() {
-  const [active, setActive] = React.useState("follow");
-  const tabs = React.useRef(null);
-  const keys = Object.keys(routes);
-  function navigate(event) {
+const keys: RouteName[] = ["direct", "follow", "board"];
+
+export function Bulletin(): React.JSX.Element {
+  const [active, setActive] = React.useState<RouteName>("follow");
+  const tabs = React.useRef<HTMLDivElement>(null);
+  function navigate(event: React.KeyboardEvent<HTMLDivElement>): void {
     const i = keys.indexOf(active);
-    const next = {
+    const moves: Record<string, number> = {
       ArrowRight: (i + 1) % keys.length,
       ArrowLeft: (i + keys.length - 1) % keys.length,
       Home: 0,
       End: keys.length - 1,
-    }[event.key];
-    if (next === undefined) return;
+    };
+    const next = moves[event.key];
+    const key = next === undefined ? undefined : keys[next];
+    if (next === undefined || !key) return;
     event.preventDefault();
-    setActive(keys[next]);
-    tabs.current.children[next].focus();
+    setActive(key);
+    const tab = tabs.current?.children[next];
+    if (tab instanceof HTMLElement) tab.focus();
   }
   return (
     <div className="edition">

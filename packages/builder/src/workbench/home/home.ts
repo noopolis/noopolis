@@ -1,9 +1,11 @@
-import { count } from "../ui/index.ts";
-import { projectKinds, canalWard, wardPopulation, wardAssembly, captureTemplate } from "../simulation/catalog/index.ts";
+// Projects page actions: sizing a Canal Ward preset before it opens, and switching the starter panel.
 import { createElement as h, Fragment } from "react";
-import { modal } from "../workbench/shared/index.ts";
+import { canalWard, captureTemplate, isProjectKind, wardAssembly, wardPopulation, type Template } from "../../simulation/catalog/index.ts";
+import { count } from "../../ui/index.ts";
+import { modal, type ViewState } from "../shared/index.ts";
 
-export function chooseWardPreset(preset, create) {
+// Asks for the household count of a Canal Ward preset; false when the preset is not one.
+export function chooseWardPreset(preset: Template, create: (template: Template) => void): boolean {
   const assembly = preset.id === "preset-ward-assembly";
   if (!assembly && preset.id !== "society-canal-ward") return false;
   modal("Create " + (assembly ? "Canal Ward Assembly" : "Canal Ward"),
@@ -15,15 +17,18 @@ export function chooseWardPreset(preset, create) {
       const size = Number(form.get("households"));
       if (assembly) {
         const project = wardAssembly(size);
-        create(captureTemplate(project, project.teams[0], preset.id));
+        const root = project.teams[0];
+        if (!root) throw Error("The ward assembly has no organization.");
+        create(captureTemplate(project, root, preset.id));
       } else {
         const project = canalWard(size);
         create({ ...preset, name: project.name, societyPreset: project });
       }
     });
-  const input = document.querySelector('#dialog [name="households"]');
+  const input = document.querySelector<HTMLInputElement>('#dialog [name="households"]');
   const output = document.querySelector("#ward-size");
-  input.oninput = () => {
+  if (!input || !output) return true;
+  const update = (): void => {
     if (!input.validity.valid) { output.textContent = "Choose 1 to 50 households."; return; }
     const residents = wardPopulation(input.valueAsNumber);
     output.textContent = assembly
@@ -32,18 +37,20 @@ export function chooseWardPreset(preset, create) {
       : count(residents, "resident") + " across the ward." +
         (residents > 128 ? " Spawnfile supports up to 128 residents in a single compiled organization." : "");
   };
-  input.oninput();
+  input.oninput = update;
+  update();
   return true;
 }
 
-export function showStarter(id, ui, render, app) {
+// Opens a starter panel (welcome, saved, presets or a blank project kind) and focuses its first control.
+export function showStarter(id: string, ui: ViewState, render: () => void, app: ParentNode): void {
   const previous = ui.start;
   if (location.hash === "#saved-projects" && id !== "saved") {
     const url = new URL(location.href);
     url.hash = "";
     history.replaceState(history.state, "", url);
   }
-  if (id === "presets" && Object.hasOwn(projectKinds, previous)) ui.starterType = previous;
+  if (id === "presets" && isProjectKind(previous)) ui.starterType = previous;
   ui.start = id;
   ui.navOpen = false;
   render();
@@ -56,7 +63,7 @@ export function showStarter(id, ui, render, app) {
           ? `[data-action="starter"][data-id="${previous}"]`
           : "#blank-project [name=name]";
   const el =
-    [...app.querySelectorAll(target)].find((node) => node.getClientRects().length) ||
-    app.querySelector(".welcome-tools button");
+    [...app.querySelectorAll<HTMLElement>(target)].find((node) => node.getClientRects().length) ||
+    app.querySelector<HTMLElement>(".welcome-tools button");
   el?.focus({ preventScroll: true });
 }

@@ -13,7 +13,7 @@ const BARRELS = [`${SRC}[^/]+/index\\.(js|ts)$`, `${SRC}ui/components\\.ts$`, `$
 const TEST = "\\.test\\.[jt]s$";
 // Files that run on their own rather than being imported.
 const ENTRY_POINTS = [
-  `${SRC}app/entry\\.js$`, // index.html
+  `${SRC}app/entry\\.ts$`, // index.html
   `${SRC}simulation/live/live-(runtime|input)\\.ts$`, // bundled into the live engine worker by scripts/build-browser-engines.ts
   `${SRC}simulation/(world|catalog)/[a-z]+-test-support\\.ts$`, // typed helpers the world and catalog tests share
   "^packages/noopolis/exports/", // copied into exported projects as text

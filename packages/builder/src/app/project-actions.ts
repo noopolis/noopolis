@@ -1,0 +1,76 @@
+// Saving and opening projects: browser storage writes, the folder draft, and opening or removing a project.
+import { chosenSkin, sceneHash, withoutProject, type Society } from "@noopolis/model";
+import { readFolderDraft, draftKey } from "../simulation/export/index.ts";
+import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
+import type { Shell } from "./shell.ts";
+
+export interface ProjectActions {
+  writeLibrary(next: LibraryWorkspace): void;
+  // Saves the workspace after an edit; a draft replaces the project it names first.
+  writeChanges(project: Society | undefined, markDirty: boolean, geometryChanged?: boolean, keepPlaying?: boolean, draft?: Society): void;
+  persist(markDirty?: boolean, draft?: Society): void;
+  openProject(project: Society | undefined, dirty?: boolean, view?: string): void;
+  openNew(project: Society): void;
+  removeProject(id: string): void;
+}
+
+export function createProjectActions({ session, ui, app, dialog, society, render, navigate, toast }: Shell): ProjectActions {
+  function writeLibrary(next: LibraryWorkspace): void {
+    if (session.readError) throw Error(session.readError);
+    try { session.data = session.store.write(next); }
+    catch { throw Error("Browser storage is full or unavailable. The library was not saved."); }
+    render();
+  }
+  function writeChanges(project: Society | undefined, markDirty: boolean, geometryChanged = true, keepPlaying = false, draft?: Society): void {
+    if (draft) {
+      if (session.readError) throw Error(session.readError);
+      if (draft.id !== project?.id) throw Error("Open this project again before saving.");
+      try { session.data = session.store.write({ ...session.data, societies: session.data.societies.map(p => p.id === draft.id ? draft : p) }); }
+      catch { throw Error("The world could not be saved in this browser. Check available storage."); }
+    }
+    if (!keepPlaying) session.liveRevision++;
+    if (geometryChanged) session.revision++;
+    const editFolder = markDirty && project && session.folderId === project.id;
+    if (editFolder) ui.dirty = true;
+    try {
+      if (!draft && !session.readError) session.data = session.store.write(session.data);
+      const folder = session.folderState;
+      if (editFolder && session.folderId && folder) {
+        const saved = session.data.societies.find((p) => p.id === session.folderId);
+        localStorage.setItem(draftKey(folder), JSON.stringify({ revision: folder.revision, society: saved }));
+      }
+    } catch {
+      toast("Browser storage is full or unavailable. Export your design to keep it.");
+    }
+  }
+  function persist(markDirty = true, draft?: Society): void {
+    writeChanges(society(), markDirty, true, false, draft);
+    render();
+  }
+  function openProject(project: Society | undefined, dirty = false, view?: string): void {
+    if (!project) return;
+    ui.navOpen = false;
+    session.data.active = project.id;
+    writeChanges(project, dirty);
+    navigate("map", view, project.id);
+  }
+  function openNew(project: Society): void {
+    const folder = session.folderState;
+    const fillFolder = folder?.source === "empty" && !session.folderId && !readFolderDraft(folder);
+    if (fillFolder) session.folderId = project.id;
+    session.data.societies.push(project);
+    openProject(project, fillFolder, chosenSkin(project) ? sceneHash(project, undefined) : "");
+  }
+  function removeProject(id: string): void {
+    if (session.readError) throw Error(session.readError);
+    session.data = session.store.write(withoutProject(session.data, id, session.folderState));
+    ui.navOpen = false;
+    if (session.page !== "home") return navigate("home");
+    render();
+    dialog.addEventListener("close", () => {
+      const target = app.querySelector<HTMLElement>('#saved-search, .project-row:not([hidden]) .recent-project, .welcome-action');
+      target?.focus({ preventScroll: true });
+    }, { once: true });
+  }
+  return { writeLibrary, writeChanges, persist, openProject, openNew, removeProject };
+}

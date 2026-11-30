@@ -1,0 +1,73 @@
+// The React shell: picks the page layout and composes the workbench features into it.
+import * as React from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import type { Society } from "@noopolis/model";
+import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
+import { Agents } from "../workbench/agents/index.ts";
+import { Bulletin } from "../workbench/bulletin/index.ts";
+import { Palette } from "../workbench/editor/index.ts";
+import type { CreateProject } from "../workbench/home/index.ts";
+import { Inspector } from "../workbench/inspector/index.ts";
+import type { LibraryAction, LibraryStore } from "../workbench/library/index.ts";
+import type { ViewState } from "../workbench/shared/index.ts";
+import { WorldBuilderLauncher } from "../workbench/world-pane/index.ts";
+import { BrowseWorkspace } from "./BrowseWorkspace.tsx";
+import { EditorSurface, WorldPreview, type EditorSurfaceProps } from "./EditorSurface.tsx";
+import { TopBar, WorkspaceNav } from "./Navigation.tsx";
+
+export interface AppProps {
+  data: LibraryWorkspace;
+  project: Society | undefined;
+  ui: ViewState;
+  libraries: LibraryStore;
+  editor: Omit<EditorSurfaceProps, "project" | "ui">;
+  onAction: LibraryAction;
+  onCreate: CreateProject;
+}
+
+const worldPreview: React.ComponentProps<typeof BrowseWorkspace>["world"] = (props) => <WorldPreview {...props} />;
+
+export function App({ data, project, ui, libraries, editor, onAction, onCreate }: AppProps): React.JSX.Element | null {
+  if (ui.page === "bulletin") return <Bulletin />;
+  if (["home", "library", "about"].includes(ui.page))
+    return <BrowseWorkspace data={data} project={project} ui={ui} libraries={libraries} onAction={onAction} onCreate={onCreate}
+      world={worldPreview} />;
+  // The map and agents pages open only with a project; the app sends them home without one.
+  if (!project) return null;
+
+  // The Add panel floats over the work area, so opening it never resizes the render.
+  const palette = ui.page === "map" && ui.shelf;
+  const aside = palette || ui.inspectorOpen;
+  return (
+    <div
+      className={"shell" + (palette ? " palette-open" : aside ? " inspect-open" : "") +
+        (ui.mobileInspector || palette ? " show-mobile-inspector" : "")}
+      data-page={ui.page}
+    >
+      <TopBar data={data} project={project} ui={ui} worldBuilder={ui.page === "map" &&
+        <WorldBuilderLauncher key={project.id} project={project} persist={editor.tools.persist} />} />
+      <aside className="rail">
+        <WorkspaceNav page={ui.page} hasProject />
+      </aside>
+      <main className="work-area">
+        {ui.page === "agents" ? (
+          <Agents project={project} ui={ui} />
+        ) : (
+          <EditorSurface project={project} ui={ui} {...editor} />
+        )}
+      </main>
+      {palette ? (
+        <Palette data={data} project={project} ui={ui} />
+      ) : aside ? (
+        <Inspector data={data} project={project} ui={ui} />
+      ) : null}
+    </div>
+  );
+}
+
+// Mounts the shell in a container and returns a synchronous paint for the app's render loop.
+export function mountBuilder(container: HTMLElement): (props: AppProps) => void {
+  const root = createRoot(container);
+  return (props) => flushSync(() => root.render(<App {...props} />));
+}

@@ -1,0 +1,86 @@
+// The page's delegated input: data-action clicks, tool and access changes, and the editor's keyboard keys.
+import { bindPresetPanel } from "../workbench/library/index.ts";
+import type { ViewState } from "../workbench/shared/index.ts";
+import type { Dispatch } from "./shell.ts";
+
+export interface WorkspaceEvents {
+  action: Dispatch;
+  render: () => void;
+  clear: () => void;
+  toast: (message: string) => void;
+}
+
+const pane = (el: Element): "world" | "canvas" | undefined => {
+  const value = el.closest<HTMLElement>("[data-pane]")?.dataset["pane"];
+  return value === "world" || value === "canvas" ? value : undefined;
+};
+
+export function bindWorkspace(app: HTMLElement, dialog: HTMLDialogElement, ui: ViewState, { action, render, clear, toast }: WorkspaceEvents): void {
+  bindPresetPanel(app, ui);
+  let lastNodeClick: { id: string | undefined; at: number } | null = null;
+  const run = (name: string, id?: string, from?: Element): Promise<void> =>
+    action(name, id, { pane: from && pane(from) }).catch((error: unknown) => toast(error instanceof Error ? error.message : String(error)));
+  app.addEventListener("change", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (target instanceof HTMLSelectElement && target.name === "toolContext") void run("tool-context", target.value);
+    const input = target.closest<HTMLInputElement>("[data-access]");
+    if (input)
+      action("access", input.dataset["access"], { key: input.value, enabled: input.checked }).catch((err: unknown) =>
+        toast(err instanceof Error ? err.message : String(err)),
+      );
+  });
+  app.addEventListener("click", (event) => {
+    const b = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-action]") : null;
+    if (!b) {
+      if (ui.navOpen) {
+        ui.navOpen = false;
+        render();
+      }
+      return;
+    }
+    if (b.matches(".viewport [data-action=select]") && event.detail > 0) {
+      const now = performance.now();
+      const last = lastNodeClick;
+      if (last && last.id === b.dataset["id"] && now - last.at < 400) {
+        lastNodeClick = null;
+        void run("configure-node", b.dataset["id"]);
+        return;
+      }
+      lastNodeClick = { id: b.dataset["id"], at: now };
+    } else lastNodeClick = null;
+    void run(b.dataset["action"] ?? "", b.dataset["id"], b);
+  });
+  document.addEventListener("keydown", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (dialog.open || target?.closest("dialog") || event.ctrlKey || event.altKey || event.metaKey) return;
+    const typing = !!target?.matches("input,textarea,select,[contenteditable=true]");
+    if (ui.page === "map" && !typing && !event.repeat) {
+      if (event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        if (ui.shelf) app.querySelector<HTMLElement>("#component-search")?.focus();
+        else void run("shelf");
+      } else if (
+        event.key === "Enter" &&
+        target && (target.matches(".viewport") || target.closest(".viewport [data-action=select]"))
+      ) {
+        event.preventDefault();
+        void run("configure-node", target.closest<HTMLElement>("[data-id]")?.dataset["id"] || ui.selected || undefined);
+      }
+    }
+    if (event.key === "Escape" && ui.page === "home" && ui.start !== "welcome") {
+      event.preventDefault();
+      void run("starter", "welcome");
+      return;
+    }
+    if (event.key === "Escape") clear();
+    if (event.key === "Escape" && (ui.navOpen || ui.mobileInspector || ui.shelf)) {
+      const wasOpen = ui.shelf;
+      ui.mobileInspector = false;
+      ui.shelf = false;
+      ui.navOpen = false;
+      render();
+      if (wasOpen) app.querySelector<HTMLElement>(".add-wrap button")?.focus({ preventScroll: true });
+    }
+  });
+}

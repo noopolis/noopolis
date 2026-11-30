@@ -8,7 +8,7 @@ import { confirmChange, modal, sceneUrl, type BuilderPage, type ViewState } from
 
 export interface PresetContext {
   data: LibraryWorkspace;
-  s: Society;
+  s: Society | undefined;
   n?: Society | Team | undefined;
   ui: ViewState;
   persist: (dirty?: boolean) => void;
@@ -21,7 +21,7 @@ export interface PresetContext {
 export interface PresetOptions { template?: Template; drop?: boolean; parent?: string | null; point?: Position }
 
 function saveFavourite(id: string, { data, s, n, ui, toast, writeLibrary }: PresetContext): void {
-  if (!n || !writeLibrary) throw Error("Choose a group to save.");
+  if (!s || !n || !writeLibrary) throw Error("Choose a group to save.");
   if (n.id === s.id && !s.teams.length && !s.people.length) throw new Error("Add an agent or group before saving a society preset.");
   ui.navOpen = false;
   const rootId = id === s.id ? s.rootGroupId || id : id;
@@ -46,6 +46,7 @@ function saveFavourite(id: string, { data, s, n, ui, toast, writeLibrary }: Pres
 }
 
 function addTemplate(id: string, { data, s, ui, persist, toast, navigate }: PresetContext, options: PresetOptions): void {
+  if (!s) throw Error("Open a project first.");
   const preset = options.template || projectTemplates(data, s.id).find((a) => a.id === id);
   if (!preset) throw Error("Choose a Library entry.");
   const parent = options.drop ? options.parent ?? null : presetParent(s, ui);

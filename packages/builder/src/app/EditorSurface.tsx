@@ -24,6 +24,8 @@ export interface EditorHandle {
 
 // The app actions the panes call.
 export interface EditorTools extends CanvasActions {
+  // Saves the open project, or a World builder draft of it, and paints again.
+  persist(markDirty?: boolean, draft?: Society): void;
   focusChanged(): void;
   persistLive(placesChanged?: boolean, options?: { keepPlaying?: boolean }): void;
 }

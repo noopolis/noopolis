@@ -1,7 +1,7 @@
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import { liveChecks, projectChecks, worldOnlyChecks } from "./export-checks.ts";
 import { compileProject, filterTar, validateSociety, FORMAT, STORAGE, uid } from "@noopolis/model";
-import type { FolderLink, GraphNode, Person, ProjectFiles, Society, Workspace } from "@noopolis/model";
+import type { FolderLink, GraphNode, Person, ProjectFiles, RoomSummary, Society, Workspace } from "@noopolis/model";
 import { liveSessionFiles } from "../live/index.ts";
 
 // The Spawnfile project with the street skins' preview session, as the editor and the folder launcher write it.
@@ -12,6 +12,14 @@ export interface WorkspaceFolder extends FolderLink {
   key: string;
   revision?: string | undefined;
   society?: Society | null;
+  name?: string | undefined;
+  // Where the folder came from (empty, imported, spawnfile, ...) and where a save writes.
+  source?: string | undefined;
+  target?: string | undefined;
+  // What the folder API said about the last save.
+  message?: string | undefined;
+  // The Moltnet rooms the folder's original Spawnfiles declare.
+  outlets?: RoomSummary[] | undefined;
   [key: string]: unknown;
 }
 // A local copy of an unsaved folder design.

@@ -1,11 +1,12 @@
+// The Agents page: every agent in the open project, filtered by name or role.
 import * as React from "react";
-import { Portrait } from "../workbench/shared/index.ts";
-import { count } from "../ui/index.ts";
-import { entity, tone } from "@noopolis/model";
-import { Action, Icon } from "../ui/components.ts";
+import { entity, tone, type Society } from "@noopolis/model";
+import { count } from "../../ui/index.ts";
+import { Action, Icon } from "../../ui/components.ts";
+import { Portrait, type ViewState } from "../shared/index.ts";
 
-export function Agents({ project, ui }) {
-  const [query, setQuery] = React.useState(ui.query);
+export function Agents({ project, ui }: { project: Society; ui: ViewState }): React.JSX.Element {
+  const [query, setQuery] = React.useState(ui.query ?? "");
   const roster = project.people.filter((p) =>
     (p.name + " " + p.role).toLowerCase().includes(query.toLowerCase()),
   );
