@@ -36,6 +36,12 @@ export function mergeBehavior(preset: BehaviorSettings | undefined, own: Behavio
 
 interface BehaviorSource { behavior?: string | undefined; behaviorSettings?: BehaviorSettings | undefined }
 
+/** Points a project at a behavior preset (behavior/<slug>), or back at today's defaults when empty. */
+export function setBehavior(project: BehaviorSource, ref: string | undefined): void {
+  if (ref) project.behavior = behaviorRefSchema.parse(ref);
+  else delete project.behavior;
+}
+
 /** A project's effective behavior: its preset, then its own settings. */
 export function projectBehavior(project: BehaviorSource, presets: BehaviorPresets): BehaviorSettings {
   if (project.behavior === undefined) return mergeBehavior(undefined, project.behaviorSettings);

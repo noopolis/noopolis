@@ -34,10 +34,13 @@ test("architecture previews and saves independently of the Metropolis layout", o
   await page.getByRole("button", { name: "Edit society", exact: true }).click();
   assert.equal(await page.getByLabel("City architecture").inputValue(), "roman");
   await page.getByLabel("City architecture").selectOption("modern");
+  assert.equal(await page.getByLabel("Behavior").inputValue(), "");
+  await page.getByLabel("Behavior").selectOption("behavior/historical-rome");
   await page.getByRole("button", { name: "Save changes" }).click();
   const saved = await page.evaluate((key: string): Society => JSON.parse(localStorage.getItem(key) ?? "null").societies[0], STORAGE);
   assert.equal(saved.sceneRenderer, "metropolis");
   assert.equal(saved.cityArchitecture, "modern");
+  assert.equal(saved.behavior, "behavior/historical-rome", "the behavior is chosen apart from the skin");
 });
 
 test(

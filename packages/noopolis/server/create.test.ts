@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { createProject, findEntry, registryIndex, registryProject } from "./create.ts";
 import { loadWorkspace } from "./workspace.ts";
+import { parseCreate } from "../bin/noopolis.ts";
 import type { Society } from "@noopolis/model";
 
 async function opened(dir: string): Promise<Society> {
@@ -32,14 +33,32 @@ test("create writes a registry society that the folder launcher opens", async (t
 
 test("every registry entry creates a project", async (t) => {
   const index = await registryIndex();
-  for (const kind of ["society", "organization", "team", "skin"])
+  for (const kind of ["society", "organization", "team", "skin", "behavior"])
     assert.ok(index.entries.some((e) => e.kind === kind), kind);
-  for (const entry of index.entries) assert.equal((await registryProject(entry)).name.length > 0, true, entry.slug);
+  for (const entry of index.entries.filter((e) => e.kind !== "behavior"))
+    assert.equal((await registryProject(entry)).name.length > 0, true, entry.slug);
   const dir = await scratch(t);
   const org = await createProject({ kind: "organization", name: "local-newsroom", dir: path.join(dir, "org") });
   assert.equal((await opened(org.dir)).projectType, "organization");
   const skin = await createProject({ kind: "skin", name: "roman-empire", dir: path.join(dir, "skin") });
   assert.equal((await opened(skin.dir)).sceneRenderer, "roman-empire");
+});
+
+test("create runs a project by the behavior preset it is given, in its own skin", async (t) => {
+  const dir = await scratch(t);
+  const made = await createProject({ kind: "society", name: "canal-ward", dir: path.join(dir, "ward"), behavior: "historical-rome" });
+  const society = await opened(made.dir);
+  assert.equal(society.behavior, "behavior/historical-rome");
+  assert.equal(society.sceneRenderer, "city");
+  await assert.rejects(createProject({ kind: "society", name: "canal-ward", dir: path.join(dir, "x"), behavior: "atlantis" }),
+    /No behavior named atlantis. Available: modern-city, historical-rome/);
+  await assert.rejects(createProject({ kind: "behavior", name: "modern-city", dir: path.join(dir, "y") }), /Choose a kind/);
+  assert.deepEqual(parseCreate(["society", "roman-empire", "--behavior", "modern-city"]),
+    { kind: "society", name: "roman-empire", dir: undefined, behavior: "modern-city" });
+  assert.deepEqual(parseCreate(["skin", "city", "here", "--behavior=historical-rome"]),
+    { kind: "skin", name: "city", dir: "here", behavior: "historical-rome" });
+  assert.throws(() => parseCreate(["society", "canal-ward", "--behavior"]), /Expected: create/);
+  assert.throws(() => parseCreate(["society", "canal-ward", "--fast"]), /Unknown option/);
 });
 
 test("create refuses unknown names and folders that already hold files", async (t) => {
