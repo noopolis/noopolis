@@ -106,6 +106,9 @@ test("the offline city shows a real queue, then ten parked cars at their morning
     await mkdir(artifacts, { recursive: true });
     await page.screenshot({ path: path.join(artifacts, "canal-morning-queue.png") });
   }
+  // The queue showed in animated playback. The rest of the morning plays without in-between frames: each one is
+  // a full software GL draw on a runner without a GPU, and they delay every step behind them.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const input = sessionInput(projectFiles(project));
   const plan = found(input.privateVehicles);
   const firstStops = Object.fromEntries(plan.parked.map(owner => {
