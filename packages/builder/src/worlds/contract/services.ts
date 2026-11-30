@@ -7,7 +7,7 @@ import { metropolisScene as metropolis, neighborhoodScene as neighborhood } from
 import { romanEmpireScene as romanEmpire } from "../engines/street/three/roman-empire-scene.ts";
 import { streetContext as context, streetSceneModel as sceneModel } from "../engines/street/view/street-paths-context.ts";
 import { transitCapacity as capacity } from "../engines/street/view/street-transit-capacity.ts";
-import { robotHardware as hardware } from "../shared/layout/robot-hardware.ts";
+import { robotHardware as hardware, type RobotHardware } from "../shared/layout/robot-hardware.ts";
 import { wheelZoomStep as zoomStep } from "../shared/layout/zoom.ts";
 
 // A street skin's built scene: places, streets, transit and the meshes they are drawn from.
@@ -43,6 +43,6 @@ export const transitCapacity: (project: Society, streets?: StreetContext | null)
 export const installPedestrianNavigation: (project: Society, world: object, session: object, getStreets: StreetContextReader) => void =
   pedestrians;
 // The seeded robot hardware (colors, parts) of one person.
-export const robotHardware: (id: string) => Record<string, unknown> = hardware;
+export const robotHardware: (id: string) => RobotHardware = hardware;
 // The zoom factor a wheel or trackpad event asks for.
 export const wheelZoomStep: (scale: number, event: WheelEvent, pageHeight?: number) => number = zoomStep;

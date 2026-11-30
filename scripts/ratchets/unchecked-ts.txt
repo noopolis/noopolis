@@ -94,7 +94,6 @@ packages/builder/src/worlds/shared/layout/indoor-walk.test.ts
 packages/builder/src/worlds/shared/layout/robot-body-motion.test.ts
 packages/builder/src/worlds/shared/layout/robot-body-motion.ts
 packages/builder/src/worlds/shared/layout/robot-hardware.test.ts
-packages/builder/src/worlds/shared/layout/robot-hardware.ts
 packages/builder/src/worlds/shared/layout/street-turns.test.ts
 packages/builder/src/worlds/shared/layout/traffic-render.ts
 packages/builder/src/worlds/shared/layout/zoom.test.ts
@@ -107,7 +106,6 @@ packages/builder/src/worlds/shared/three/city-cutaway.test.ts
 packages/builder/src/worlds/shared/three/city-cutaway.ts
 packages/builder/src/worlds/shared/three/city-interiors-avatar.test.ts
 packages/builder/src/worlds/shared/three/city-interiors.ts
-packages/builder/src/worlds/shared/three/city-mesh.ts
 packages/builder/src/worlds/shared/three/city-sign-native.test.ts
 packages/builder/src/worlds/shared/three/city-sign-native.ts
 packages/builder/src/worlds/shared/three/city-sign-type.test.ts

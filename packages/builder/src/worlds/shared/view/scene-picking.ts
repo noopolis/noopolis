@@ -2,7 +2,7 @@
 // pixel, by its interpolated depth, through the same axis camera the renderer draws with.
 import type { Point, SceneCamera } from "../layout/scene-camera.ts";
 
-export interface OwnedFace { points: Point[]; owner: string; figure?: string | undefined }
+export interface OwnedFace { points: Point[]; owner: string | null; figure?: string | undefined }
 export interface Owner { min: Point; max: Point; faces: OwnedFace[] }
 export interface PickMesh { owners: Map<string, Owner> }
 export interface PickLayer { mesh: PickMesh; alpha: number; hidden?: ReadonlySet<string> | null | undefined }
