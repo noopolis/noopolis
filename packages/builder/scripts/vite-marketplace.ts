@@ -1,17 +1,18 @@
 import path from "node:path";
+import type { Plugin } from "vite";
 import { isLibraryFile } from "../src/core/index.js";
-import { officialLibraryFiles } from "./official-library.js";
+import { officialLibraryFiles, type OrganizationExample } from "./official-library.ts";
 import { loadOrganizations, marketplaceRepository } from "./marketplace-source.js";
 
 const moduleId = "#marketplace-organizations";
 const virtualId = "\0noopolis-marketplace";
 
-export function marketplace() {
-  let catalog;
-  let directory, files;
-  async function examples() {
+export function marketplace(): Plugin {
+  let catalog: { organizationExamples: OrganizationExample[]; marketplaceRepository: string | null } | undefined;
+  let directory = "", files: Map<string, string> | null = null;
+  async function examples(): Promise<Map<string, string>> {
     if (!files) {
-      const organizationExamples = await loadOrganizations(directory);
+      const organizationExamples: OrganizationExample[] = await loadOrganizations(directory);
       catalog = { organizationExamples, marketplaceRepository };
       files = officialLibraryFiles(organizationExamples);
     }
@@ -24,17 +25,17 @@ export function marketplace() {
       directory = path.resolve(config.root, "../registry");
     },
     resolveId(id) {
-      if (id === moduleId) return virtualId;
+      return id === moduleId ? virtualId : undefined;
     },
     async load(id) {
       if (id !== virtualId) return;
       await examples();
-      return Object.entries(catalog).map(([key, value]) => "export const " + key + "=" + JSON.stringify(value)).join(";\n");
+      return Object.entries(catalog ?? {}).map(([key, value]) => "export const " + key + "=" + JSON.stringify(value)).join(";\n");
     },
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        const name = req.url.split("?")[0].slice(1);
-        if (!isLibraryFile(name) || !["GET", "HEAD"].includes(req.method)) return next();
+        const name = (req.url ?? "").split("?")[0]?.slice(1) ?? "";
+        if (!isLibraryFile(name) || !["GET", "HEAD"].includes(req.method ?? "")) return next();
         try {
           const json = (await examples()).get(name);
           if (!json) { res.statusCode = 404; return res.end(); }

@@ -9,3 +9,6 @@ dist/
 .astro/
 .claude/worktrees/
 WORKLOG.md
+packages/builder/types/
+*.tsbuildinfo
+packages/builder/scripts/__snapshots__/failures/

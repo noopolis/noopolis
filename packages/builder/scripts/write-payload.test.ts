@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "vitest";
 import { pathToFileURL } from "node:url";
-import { writePayload } from "./write-payload.js";
+import { writePayload } from "./write-payload.ts";
 
 test("a rebuild leaves unchanged files alone and existing readers see a complete previous payload", async t => {
   const folder = await mkdtemp(path.join(tmpdir(), "noopolis-build-"));

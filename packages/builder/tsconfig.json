@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "allowJs": true,
+    "checkJs": false,
+    "jsx": "react-jsx",
+    "rootDir": ".",
+    "outDir": "types"
+  },
+  "include": [
+    "src",
+    "scripts/marketplace.js",
+    "scripts/marketplace-source.js",
+    "scripts/*-driver.ts"
+  ]
+}

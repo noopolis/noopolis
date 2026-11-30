@@ -1,4 +1,4 @@
-import { openPlaceFinder } from "../../scripts/place-finder-driver.js";
+import { openPlaceFinder } from "../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";

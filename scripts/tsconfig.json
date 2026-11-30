@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "outDir": "../node_modules/.cache/tsc/repo"
+  },
+  "include": ["**/*.ts", "../*.ts"],
+  "references": [{ "path": "../packages/builder" }]
+}

@@ -1,3 +1,4 @@
+// @ts-check
 import { readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { readSource, inspectContained } from "../src/folder/index.js";
@@ -8,8 +9,12 @@ import { validateSociety } from "../src/core/index.js";
 export const registryDirectory = fileURLToPath(new URL("../../registry/", import.meta.url));
 export const organizationPrefix = "org-";
 
+/** @typedef {{ slug: string, design: { projectType: string, rootGroupId: string, name: string, description?: string,
+ *   teams: { id: string, parentId?: string | null, groupType?: string }[], people: { id: string, name: string, role: string }[] } }} OrganizationExample */
+/** @returns {Promise<OrganizationExample[]>} */
 export async function loadOrganizations(registry = registryDirectory) {
   const entries = await readdir(registry, { withFileTypes: true });
+  /** @type {OrganizationExample[]} */
   const examples = [];
   for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
     if (!entry.name.startsWith(organizationPrefix)) continue;
@@ -23,7 +28,7 @@ export async function loadOrganizations(registry = registryDirectory) {
       const design = await inspectContained(folder, "noopolis.json");
       if (design.exists && society.projectType !== "organization")
         throw Error("Export an organization project.");
-      const root = society.teams.find((t) => !t.parentId);
+      const root = society.teams.find((/** @type {{ id: string, parentId?: string, groupType?: string }} */ t) => !t.parentId);
       if (!root) throw Error("An organization needs a root team.");
       if (unmapped.length) throw Error(unmapped.join(" "));
       society.projectType = "organization";
@@ -33,7 +38,7 @@ export async function loadOrganizations(registry = registryDirectory) {
       projectFiles(society);
       examples.push({ slug, design: society });
     } catch (error) {
-      throw Error("packages/registry/" + entry.name + ": " + error.message, { cause: error });
+      throw Error("packages/registry/" + entry.name + ": " + /** @type {Error} */ (error).message, { cause: error });
     }
   }
   return examples;

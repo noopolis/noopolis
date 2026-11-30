@@ -1,4 +1,4 @@
-import { choosePlace } from "../../scripts/place-finder-driver.js";
+import { choosePlace } from "../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";

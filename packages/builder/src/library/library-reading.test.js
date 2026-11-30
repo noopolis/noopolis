@@ -1,4 +1,4 @@
-import { choosePlace } from "../../scripts/place-finder-driver.js";
+import { choosePlace } from "../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptyWorkspace, STORAGE, skinCatalog } from "../core/index.js";

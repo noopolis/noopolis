@@ -1,3 +1,4 @@
+// @ts-check
 // Runs from the checks folder of an extracted Noopolis project.
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
@@ -5,19 +6,37 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import support from "./wiring-support.cjs";
-import { native } from "./native.mjs";
+// @ts-expect-error The bundled support file exists only beside this file in an exported project.
+import bundled from "./wiring-support.cjs";
+// @ts-expect-error native.mjs is native-checks.mjs, copied beside this file in an exported project.
+import * as nativeChecks from "./native.mjs";
+
+/**
+ * @typedef {{ parse: typeof import("yaml").parse, effectiveConnections: typeof import("../src/core/access.js").effectiveConnections,
+ *   simulationSource: typeof import("../src/core/project-config.js").simulationSource,
+ *   teamDirectory: typeof import("../src/core/project-config.js").teamDirectory }} Support
+ * @typedef {{ id: string, mode?: string, leadId?: string, parentId?: string | null, networks?: unknown[] }} Group
+ * @typedef {{ id: string, ref: string }} Member
+ */
+const support = /** @type {Support} */ (bundled);
+const { native } = /** @type {typeof import("./native-checks.mjs")} */ (nativeChecks);
 
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
 const { parse, effectiveConnections, simulationSource, teamDirectory } = support;
 const { society } = JSON.parse(readFileSync(path.join(root, "noopolis.json"), "utf8"));
 const groups = society.rootGroupId ? society.teams : [society, ...society.teams];
+/** @param {Group} group */
 const groupPath = (group) => group === society ? root : path.join(root, teamDirectory(society, group.id));
+/** @param {string} id */
 const agentPath = (id) => path.join(root, "agents", id);
+/** @param {unknown} runtime */
+const runtimeName = (runtime) => typeof runtime === "object" && runtime && "name" in runtime ? runtime.name : runtime;
+/** @param {Iterable<string>} values */
 const sorted = (values) => [...values].sort();
 
+/** @param {string} base @param {unknown} ref */
 function inside(base, ref) {
-  assert.equal(typeof ref, "string", "Expected a project reference");
+  assert.ok(typeof ref === "string", "Expected a project reference");
   assert.ok(ref.length && !path.isAbsolute(ref), "Expected a relative project reference");
   const file = realpathSync(path.resolve(base, ref));
   const relative = path.relative(root, file);
@@ -26,13 +45,15 @@ function inside(base, ref) {
   return file;
 }
 
+/** @param {string} base @param {string} name */
 function readYaml(base, name) {
   return parse(readFileSync(inside(base, name), "utf8"));
 }
 
+/** @param {string} base @param {Record<string, unknown>} docs */
 function checkDocs(base, docs) {
   for (const ref of Object.values(docs)) {
-    if (typeof ref === "object" && ref !== null) checkDocs(base, ref);
+    if (typeof ref === "object" && ref !== null) checkDocs(base, /** @type {Record<string, unknown>} */ (ref));
     else assert.ok(statSync(inside(base, ref)).isFile(), "Missing document " + ref);
   }
 }
@@ -54,7 +75,7 @@ test("Every team contains its designed members and every shared agent resolves t
       const memberships = person.teamIds || [];
       if (group === society ? !memberships.length : memberships.includes(group.id)) expected.set(person.id, agentPath(person.id));
     }
-    assert.deepEqual(sorted(native.members.map((m) => m.id)), sorted(expected.keys()), "Member list for " + group.id);
+    assert.deepEqual(sorted(native.members.map((/** @type {Member} */ m) => m.id)), sorted(expected.keys()), "Member list for " + group.id);
     for (const { id, ref } of native.members)
       assert.equal(inside(dir, ref), realpathSync(expected.get(id)), "Member source for " + id);
   }
@@ -74,10 +95,10 @@ test("Each agent has its configured runtime, documents, schedule, memory and exa
     checkDocs(dir, agent.workspace.docs);
     const grants = effectiveConnections(society, person);
     const servers = agent.environment?.mcp_servers || [];
-    assert.deepEqual(sorted(servers.map((s) => s.name)), sorted(grants.map((s) => s.name)), "Tool servers for " + person.id);
+    assert.deepEqual(sorted(servers.map((/** @type {{ name: string }} */ s) => s.name)), sorted(grants.map((s) => s.name)), "Tool servers for " + person.id);
     const runtime = agent.runtime.name || agent.runtime;
     for (const grant of grants) {
-      const server = servers.find((entry) => entry.name === grant.name);
+      const server = servers.find((/** @type {{ name: string }} */ entry) => entry.name === grant.name);
       const label = person.id + " / " + grant.name;
       if (grant.tools?.length && ["openclaw", "picoclaw"].includes(runtime)) {
         assert.equal(server.transport, "stdio", label);
@@ -86,7 +107,7 @@ test("Each agent has its configured runtime, documents, schedule, memory and exa
         assert.equal(server.args[0], "${workspace}/.noopolis-tools/tool-access.cjs", label);
         assert.deepEqual(server.tools, grant.tools, label);
         assert.deepEqual(JSON.parse(server.args[1]), grant, "Forwarded tool permissions for " + label);
-        const filter = agent.workspace.resources.find((r) => r.mount === "./.noopolis-tools");
+        const filter = agent.workspace.resources.find((/** @type {{ mount: string }} */ r) => r.mount === "./.noopolis-tools");
         assert.equal(filter?.mode, "readonly", label);
         assert.ok(statSync(inside(dir, filter.source)).isFile(), "Missing tool filter for " + label);
       } else {
@@ -96,6 +117,7 @@ test("Each agent has its configured runtime, documents, schedule, memory and exa
   }
 });
 
+/** @type {Map<string, { tools: string[], disabled: Set<string> }>} */
 const filters = new Map();
 for (const person of society.people) {
   const runtime = person.runtime?.name || person.runtime || "openclaw";
@@ -116,15 +138,17 @@ if (filters.size) test("The packaged MCP filter forwards allowed calls and block
 });
 
 test("Room members and agent subscriptions refer to declared Moltnet rooms", () => {
+  /** @type {Map<string, Set<string>>} */
   const rooms = new Map();
   for (const group of groups) {
     const team = readYaml(groupPath(group), "Spawnfile");
     assert.deepEqual(team.networks || [], group.networks || [], "Networks for " + group.id);
-    const slots = new Set(team.members.map((m) => m.id));
-    for (const network of (team.networks || []).filter((n) => n.provider === "moltnet")) {
-      if (!rooms.has(network.id)) rooms.set(network.id, new Set());
+    const slots = new Set(team.members.map((/** @type {Member} */ m) => m.id));
+    for (const network of (team.networks || []).filter((/** @type {{ provider: string }} */ n) => n.provider === "moltnet")) {
+      const declared = rooms.get(network.id) ?? new Set();
+      rooms.set(network.id, declared);
       for (const room of network.rooms || []) {
-        rooms.get(network.id).add(room.id);
+        declared.add(room.id);
         for (const member of room.members || []) assert.ok(slots.has(member), "Unknown room member " + member + " in " + room.id);
       }
     }
@@ -135,24 +159,27 @@ test("Room members and agent subscriptions refer to declared Moltnet rooms", () 
     for (const link of surfaces?.moltnet || []) {
       assert.ok(rooms.has(link.network), "Unknown network " + link.network + " for " + person.id);
       for (const room of Object.keys(link.rooms || {}))
-        assert.ok(rooms.get(link.network).has(room), "Unknown room " + link.network + "/" + room);
+        assert.ok(rooms.get(link.network)?.has(room), "Unknown room " + link.network + "/" + room);
     }
   }
 });
 
+/** @type {Set<string>} */
 const worldFiles = new Set(Object.keys(society.worldFiles || {}).filter((name) => path.basename(name) === "Simfile"));
 if (!society.rootGroupId) worldFiles.add("Simfile");
 
+/** @param {string} base @param {unknown} ref @returns {string} */
 function manifestPath(base, ref) {
   const start = inside(base, ref);
   return statSync(start).isDirectory() ? inside(start, "Spawnfile") : start;
 }
 
+/** @param {string} base @param {unknown} ref */
 function linkedAgents(base, ref) {
+  /** @type {Set<string>} */
   const agents = new Set(), visited = new Set();
   const pending = [manifestPath(base, ref)];
-  while (pending.length) {
-    const file = pending.pop();
+  for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
     if (visited.has(file)) continue;
     visited.add(file);
     const member = parse(readFileSync(file, "utf8"));
@@ -195,17 +222,18 @@ if (worldFiles.size) test("The receiving Moltnet server has the designed network
 });
 
 if (process.argv.includes("--native")) {
-  const scripted = society.people.filter((p) => (p.runtime?.name || p.runtime) === "scripted-voice");
+  const scripted = society.people.filter((/** @type {{ runtime?: unknown }} */ p) => runtimeName(p.runtime) === "scripted-voice");
   const adapter = scripted.length ? ["--adapter", "./harness/adapter.mjs"] : [];
   test("Spawnfile accepts the exported organization or each declared rehearsal unit", () => {
     const units = scripted.length && scripted.length === society.people.length
-      ? JSON.parse(readFileSync(inside(root, "rehearsal.json"), "utf8")).units.map((unit) => unit.source) : ["."];
+      ? JSON.parse(readFileSync(inside(root, "rehearsal.json"), "utf8")).units.map((/** @type {{ source: string }} */ unit) => unit.source) : ["."];
     assert.ok(units.length, "Missing compile units");
     for (const unit of units) native(root, "spawnfile", [...adapter, "validate", inside(root, unit)]);
   });
   if (worldFiles.size) test("Simfile checks each world against its actual Spawnfile compile report", (t) => {
     const temp = mkdtempSync(path.join(tmpdir(), "noopolis-checks-"));
     t.after(() => rmSync(temp, { recursive: true, force: true }));
+    /** @type {Map<string, string>} */
     const reports = new Map();
     for (const name of worldFiles) {
       const world = readYaml(root, name);
@@ -217,7 +245,7 @@ if (process.argv.includes("--native")) {
           native(root, "spawnfile", [...adapter, "compile", source, "--out", out]);
           reports.set(source, path.join(out, "spawnfile-report.json"));
         }
-        args.push("--spawnfile-report", reports.get(source));
+        args.push("--spawnfile-report", /** @type {string} */ (reports.get(source)));
       }
       native(root, "simfile", args);
     }

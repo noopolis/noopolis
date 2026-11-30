@@ -1,11 +1,17 @@
 import { readFile } from "node:fs/promises";
-import { packageFile } from "./package-file.js";
+import { packageFile } from "./package-file.ts";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
-import { writePayload } from "./write-payload.js";
+import { writePayload } from "./write-payload.ts";
 
-export async function buildProjectChecks() {
+function contents(result: { outputFiles?: { contents: Uint8Array }[] }): Uint8Array {
+  const output = result.outputFiles?.[0];
+  if (!output) throw Error("esbuild wrote no project check bundle.");
+  return output.contents;
+}
+
+export async function buildProjectChecks(): Promise<void> {
   const root = new URL("../", import.meta.url);
   const exports = new URL("../noopolis/exports/", root);
   const license = await readFile(packageFile("yaml", "LICENSE"), "utf8");
@@ -29,7 +35,7 @@ export async function buildProjectChecks() {
   const weather = await build({ entryPoints: [fileURLToPath(new URL("scripts/weather-mcp.ts", root))],
     platform: "node", target: "node22", format: "cjs", bundle: true, minify: true, write: false });
   const payload = {
-    weather: gzipSync(weather.outputFiles[0].contents, { level: 9 }).toString("base64"),
+    weather: gzipSync(contents(weather), { level: 9 }).toString("base64"),
     weatherLicense: await readFile(packageFile("@modelcontextprotocol/sdk", "LICENSE"), "utf8"),
     liveRunner: await readFile(new URL("scripts/play-session.mjs", root), "utf8"),
     clearanceCheck: await readFile(new URL("scripts/verify-clearance.mjs", root), "utf8"),
@@ -39,7 +45,7 @@ export async function buildProjectChecks() {
     newsroomWorld: await readFile(new URL("newsroom.Simfile", exports), "utf8"),
     newsroomCheck: await readFile(new URL("newsroom-check.mjs", exports), "utf8"),
     newsroomDelivery: await readFile(new URL("newsroom-delivery.mjs", exports), "utf8"),
-    support: gzipSync(support.outputFiles[0].contents, { level: 9 }).toString("base64"),
+    support: gzipSync(contents(support), { level: 9 }).toString("base64"),
   };
   await writePayload(new URL("src/export/project-check-payload.json", root), JSON.stringify(payload, null, 2) + "\n");
 }
