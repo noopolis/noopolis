@@ -41,7 +41,7 @@ jobs:
       - run: pnpm test:browser
         env:
           NOOPOLIS_UPDATE_SNAPSHOTS: ${{ inputs.update_snapshots && '1' || '' }}
-      - if: ${{ inputs.update_snapshots }}
+      - if: ${{ always() && inputs.update_snapshots }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: linux-snapshots
