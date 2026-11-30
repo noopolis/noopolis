@@ -1,19 +1,12 @@
 // The shapes the building view reads from the scene builders it still shares with the street engine
-// (cityMesh, buildingMesh and the robot code in shared/canvas2d). Only what the view uses is named.
+// (buildingMesh and the robot code in shared/canvas2d). Only what the view uses is named.
 import type { Person } from "@noopolis/model";
 import type { BuildingRoom } from "../../../shared/layout/building-layout.ts";
 import type { Point } from "../../../shared/layout/scene-camera.ts";
 import type { SceneFrame } from "../layout/summit-frames.ts";
+import type { MeshLayer, SceneFace, SceneMesh } from "../../../shared/view/scene-mesh.ts";
 
-export interface SceneFace { points: Point[] }
-
-// A cityMesh: polygons by owner, six floats per triangle vertex, and the vertex spans of each figure.
-export interface SceneMesh {
-  vertices: number[];
-  faces: SceneFace[];
-  figures: Map<string, [number, number][]>;
-  radius?: number;
-}
+export type { MeshLayer, SceneFace, SceneMesh };
 
 export interface Walls { perimeter: Point[]; contours: { exterior: boolean; corners: Point[] }[] }
 export interface Stairs { index: number; at: Point }
@@ -52,14 +45,3 @@ export interface SummitScene extends DrawnScene, Omit<SceneFrame, "bounds"> {
 }
 
 export type BuildingScene = FloorScene | SummitScene;
-
-// A drawn model at an opacity, optionally one vertex range (and the matching face range) of it.
-export interface MeshLayer {
-  mesh: SceneMesh;
-  alpha: number;
-  first?: number;
-  end?: number;
-  faceStart?: number;
-  faceEnd?: number;
-  hidden?: ReadonlySet<string>;
-}

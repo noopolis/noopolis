@@ -8,7 +8,7 @@ import { atSeat, type LiveLayer, type LivePose } from "../../../shared/canvas2d/
 import { trafficInstances } from "../../../shared/canvas2d/traffic-models.js";
 import { createCityWeather } from "../../../shared/canvas2d/city-weather.js";
 import { buildingWeatherSurface } from "../../../shared/canvas2d/city-weather-surface.js";
-import type { TrafficItem } from "./scene-painter.ts";
+import type { TrafficItem } from "../../../shared/view/scene-painter.ts";
 
 // The parts of a building layout and its drawn scene the adapter reads.
 interface BuildingShape { summit?: unknown }

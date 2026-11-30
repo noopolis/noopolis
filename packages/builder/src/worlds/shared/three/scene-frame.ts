@@ -1,7 +1,8 @@
-// What the building renderer draws in one frame, in draw order: the base model, moving bodies, the
-// floor sections (each at an opacity, with the robots seated in it) and the weather. The view builds it
-// from the cutaway meshes; the renderer only uploads and draws it.
-import type { AxisView, Vec3 } from "../../../shared/three/axis-camera.ts";
+// What the scene renderer draws in one frame for the street and building engines, in draw order: the
+// base model with its seated bodies, district outlines and titles, moving bodies, the cutaway sections
+// (each at an opacity, with the robots seated in it) and the weather. The view builds it from the scene
+// meshes; the renderer only uploads and draws it.
+import type { AxisView, Vec3 } from "./axis-camera.ts";
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
 // for the body's paint (sceneInkShader). The same array object means the same model on the GPU.
@@ -66,7 +67,22 @@ export interface SceneLighting {
   glow: number;
 }
 
-export interface BuildingFrame {
+// A street district's title: letters cast in their own local frame, placed by a column-major 4x4 matrix
+// (three axes and the origin), with the accent bar under the hovered one.
+export interface TitleDraw {
+  letters: Vertices;
+  accent: Vertices | null;
+  matrix: readonly number[];
+}
+
+// District names over the city and the outline of the hovered district: a wash blended at `alpha`, then
+// its line, both on the ground.
+export interface DistrictDraw {
+  highlight: { wash: Vertices; line: Vertices; alpha: number } | null;
+  titles: readonly TitleDraw[];
+}
+
+export interface SceneFrame {
   view: AxisView;
   // The L1 radius around the origin that holds everything drawn; it sets the depth range.
   reach: number;
@@ -74,6 +90,7 @@ export interface BuildingFrame {
   ratio: number;
   lighting: SceneLighting;
   base: LayerDraw | null;
+  districts: DistrictDraw | null;
   traffic: readonly BodyBatch[];
   layers: readonly LayerDraw[];
   atmosphere: Atmosphere | null;

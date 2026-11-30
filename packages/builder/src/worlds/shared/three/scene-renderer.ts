@@ -1,27 +1,30 @@
-// Draws a BuildingFrame with three.js, in the frame's order: the base model, moving bodies, each floor
-// section with the robots seated in it, then the weather, all in the axis camera with one depth buffer.
+// Draws a SceneFrame with three.js, in the frame's order: the base model, district outlines and titles,
+// moving bodies, each cutaway section with the robots seated in it, then the weather, all in the axis
+// camera with one depth buffer.
 // A section below full opacity lays down its depth first and then blends its colour once over exactly
 // that depth, so a fading cover never shows its own trim through a wall.
-import { LineSegments, Mesh, Scene, type BufferGeometry, type Material, type Object3D } from "three";
-import { AxisCamera } from "../../../shared/three/axis-camera.ts";
-import { createSurface, type GpuMemory } from "../../../shared/three/surface.ts";
+import { LineSegments, Matrix4, Mesh, Scene, type BufferGeometry, type Material, type Object3D } from "three";
+import { AxisCamera } from "./axis-camera.ts";
+import { createSurface, type GpuMemory } from "./surface.ts";
 import { AtmosphereDraws } from "./atmosphere-draws.ts";
 import { BodyDraws } from "./body-draws.ts";
-import type { BodyInstance, BuildingFrame, LayerDraw, Vertices } from "./building-frame.ts";
+import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Vertices } from "./scene-frame.ts";
 import { SceneMaterials, type ModelPass } from "./scene-material.ts";
 import { VertexRanges } from "./vertex-ranges.ts";
 
-export interface BuildingRenderer {
-  paint(frame: BuildingFrame): void;
+export interface SceneRenderer {
+  paint(frame: SceneFrame): void;
   // GPU geometries and textures still held; zero after dispose.
   memory(): GpuMemory;
   dispose(): void;
 }
 
 const modelLayout = [["position", 3], ["color", 3]] as const;
+// Frames a model may go undrawn before its buffers are released.
+const keptFrames = 30;
 
 // Null when the browser gives no WebGL context.
-export function buildingRenderer(canvas: HTMLCanvasElement): BuildingRenderer | null {
+export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const surface = createSurface(canvas);
   if (!surface) return null;
   const { renderer } = surface;
@@ -29,15 +32,34 @@ export function buildingRenderer(canvas: HTMLCanvasElement): BuildingRenderer | 
   renderer.sortObjects = false;
   const scene = new Scene(), camera = new AxisCamera(), materials = new SceneMaterials();
   const bodies = new BodyDraws(), weather = new AtmosphereDraws();
-  const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>();
+  const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
   const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [];
   let usedMeshes = 0, usedLines = 0;
 
-  function emit(geometry: BufferGeometry, material: Material, line = false): void {
+  const identity = new Matrix4();
+  function emit(geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
     const object = line ? (lines[usedLines++] ??= fresh(new LineSegments())) : (meshes[usedMeshes++] ??= fresh(new Mesh()));
     object.geometry = geometry;
     object.material = material;
+    object.matrix.copy(place);
     list.push(object);
+  }
+  function whole(vertices: Vertices): BufferGeometry {
+    return model(vertices).range(0, vertices.length / 6);
+  }
+  // The hovered district's wash blends over the ground, its line and every title draw solid; each title
+  // in its own frame.
+  const titleFrame = new Matrix4(), titleFrames: Matrix4[] = [];
+  function districts({ highlight, titles }: DistrictDraw): void {
+    if (highlight) {
+      emit(whole(highlight.wash), materials.wash(highlight.alpha));
+      emit(whole(highlight.line), materials.model(false, "solid"));
+    }
+    titles.forEach((title, i) => {
+      const place = (titleFrames[i] ??= titleFrame.clone()).fromArray(title.matrix);
+      emit(whole(title.letters), materials.model(false, "solid"), false, place);
+      if (title.accent) emit(whole(title.accent), materials.model(false, "solid"), false, place);
+    });
   }
   function model(vertices: Vertices): VertexRanges {
     let ranges = models.get(vertices);
@@ -84,6 +106,7 @@ export function buildingRenderer(canvas: HTMLCanvasElement): BuildingRenderer | 
       drawn.clear();
       list.length = usedMeshes = usedLines = 0;
       if (frame.base) layer(frame.base);
+      if (frame.districts) districts(frame.districts);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       for (const section of frame.layers) layer(section);
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
@@ -91,12 +114,17 @@ export function buildingRenderer(canvas: HTMLCanvasElement): BuildingRenderer | 
       if (list.length) scene.add(...list);
       renderer.clear();
       renderer.render(scene, camera);
-      // Models the frame no longer draws give their buffers back; a later frame uploads them again.
-      for (const [vertices, ranges] of models)
-        if (!drawn.has(vertices)) {
+      // Models no frame has drawn for a while give their buffers back; a later frame uploads them again.
+      // A short grace keeps a hover or a cutaway that toggles a model from uploading it every time.
+      for (const [vertices, ranges] of models) {
+        const frames = drawn.has(vertices) ? 0 : (idle.get(vertices) ?? 0) + 1;
+        if (frames <= keptFrames) idle.set(vertices, frames);
+        else {
           ranges.release();
           models.delete(vertices);
+          idle.delete(vertices);
         }
+      }
       bodies.end();
     },
     memory: () => surface.memory(),
@@ -104,6 +132,7 @@ export function buildingRenderer(canvas: HTMLCanvasElement): BuildingRenderer | 
       scene.clear();
       for (const ranges of models.values()) ranges.release();
       models.clear();
+      idle.clear();
       bodies.dispose();
       weather.dispose();
       materials.dispose();
