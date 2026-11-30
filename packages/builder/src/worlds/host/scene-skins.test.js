@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { blankProject, projectFromTemplate, reusableProjects, captureTemplate, placeTemplate, registryWorld } from "../../presets/index.js";
 import { sceneKind, sceneBranch, validTrip, teamFields, validateSociety } from "@noopolis/model";
-import { summitWorld, evianReplay } from "../../summit/index.js";
+import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
 import { cityLayout } from "../shared/layout/city-layout.ts";
 import { buildingLayout } from "../shared/layout/building-layout.ts";
 import { designFiles, openDesign } from "../../simulation/export/index.ts";

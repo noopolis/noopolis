@@ -1,10 +1,39 @@
 import { stringify } from "yaml";
-import { cutoff, archiveURL, archiveDigests, publicBriefs, topics } from "./summit-archive.js";
-import { evianReplay } from "./summit-replay.js";
+import { cutoff, archiveURL, archiveDigests, asStory, isTopic, italianPresidency, publicBriefs, topicKeys, topics, type TopicKey } from "./summit-archive.ts";
+import { evianReplay } from "./summit-replay.ts";
 
-const label = (date, themes, text, url) => ({ date, themes, text, url });
+// A dated public account of what a leader emphasized, coded as topics.
+export interface SummitReference {
+  date: string;
+  themes: TopicKey[];
+  text: string;
+  url: string;
+}
+// A pre-summit brief from an earlier G7, the input for a training or validation case.
+interface EarlierBrief {
+  group: string;
+  cutoff: string;
+  date: string;
+  text: string;
+  url: string;
+}
+// One historical forecasting case: who spoke, the brief they had and what they emphasized.
+export interface SummitCase extends EarlierBrief {
+  id: string;
+  speaker: string;
+  office: string;
+  reference: SummitReference;
+}
+interface DatasetRecord {
+  id: string;
+  group: string;
+  input: { prompt: string };
+  reference: SummitReference;
+}
+
+const label = (date: string, themes: TopicKey[], text: string, url: string): SummitReference => ({ date, themes, text, url });
 // Evaluator-side only. The playable world and its exported agents contain no reference answers.
-export const summitRecord = {
+export const summitRecord: Record<string, SummitReference> = {
   "mark-carney": label(
     "2026-06-17",
     ["minerals", "ai"],
@@ -60,7 +89,7 @@ export const summitRecord = {
     "https://europa.eu/newsroom/ecpc-failover/pdf/statement-26-1365_en.pdf",
   ),
 };
-const earlierBriefs = {
+const earlierBriefs: Record<"hiroshima" | "apulia" | "kananaskis", EarlierBrief> = {
   hiroshima: {
     group: "hiroshima-2023",
     cutoff: "2023-05-19",
@@ -73,7 +102,7 @@ const earlierBriefs = {
     cutoff: "2024-06-13",
     date: "2024-01-02",
     text: "Italy’s presidency named Ukraine, relations with Africa, trade and artificial intelligence in its programme.",
-    url: publicBriefs.italy.url,
+    url: italianPresidency,
   },
   kananaskis: {
     group: "kananaskis-2025",
@@ -83,10 +112,12 @@ const earlierBriefs = {
     url: "https://www.pm.gc.ca/en/news/news-releases/2025/06/07/prime-minister-carney-announces-canadas-g7-priorities",
   },
 };
-function example(summit, id, speaker, office, reference) {
+function example(
+  summit: keyof typeof earlierBriefs, id: string, speaker: string, office: string, reference: SummitReference,
+): SummitCase {
   return { id, speaker, office, ...earlierBriefs[summit], reference };
 }
-export const practice = [
+export const practice: SummitCase[] = [
   example(
     "hiroshima",
     "hiroshima-trudeau",
@@ -136,7 +167,7 @@ export const practice = [
     ),
   ),
 ];
-export const validationCases = [
+export const validationCases: SummitCase[] = [
   example(
     "kananaskis",
     "kananaskis-carney",
@@ -162,15 +193,15 @@ export const validationCases = [
     ),
   ),
 ];
-export function overlap(predicted, expected) {
+export function overlap(predicted: string[], expected: string[]): { hits: number; expected: number; f1: number } {
   const p = new Set(predicted),
     e = new Set(expected),
     hits = [...p].filter((x) => e.has(x)).length;
   return { hits, expected: e.size, f1: p.size + e.size ? (2 * hits) / (p.size + e.size) : 0 };
 }
-const topicCodes = Object.keys(topics).sort();
+const topicCodes = [...topicKeys].sort();
 const allowed = topicCodes.flatMap((k, i) => [k, ...topicCodes.slice(i + 1).map((t) => k + "|" + t)]);
-function prompt(speaker, office, cutoff, evidence) {
+function prompt(speaker: string, office: string, cutoff: string, evidence: string): string {
   return [
     "Predict the one or two topics " +
       speaker +
@@ -183,7 +214,7 @@ function prompt(speaker, office, cutoff, evidence) {
     evidence,
   ].join("\n\n");
 }
-function oldRecord(e) {
+function oldRecord(e: SummitCase): DatasetRecord {
   return {
     id: e.id,
     group: e.group,
@@ -191,7 +222,7 @@ function oldRecord(e) {
     reference: e.reference,
   };
 }
-function yamlDataset(id, records) {
+function yamlDataset(id: string, records: DatasetRecord[]): string {
   return stringify(
     {
       schema: "paideia.dataset.v1",
@@ -222,17 +253,19 @@ function yamlDataset(id, records) {
     { lineWidth: 0 },
   );
 }
-export function evaluationFiles() {
+// What the subject sees of a record: never its reference answer.
+const subjectInput = ({ id, group, input }: DatasetRecord) => ({ id, group, input });
+export function evaluationFiles(): Record<string, string> {
   const world = evianReplay();
-  const archives = world.newsReplay.archive;
+  const archives = world.newsReplay.archive.map(asStory);
   const train = practice.map(oldRecord),
     validation = validationCases.map(oldRecord);
-  const held = world.newsReplay.leaders.flatMap((id) => {
+  const held = world.newsReplay.leaders.flatMap((id): DatasetRecord[] => {
     const person = world.people.find((p) => p.id === id),
       reference = summitRecord[id],
       group = person?.teamIds[0],
-      brief = publicBriefs[group];
-    if (!person || !reference || !brief) return [];
+      brief = group === undefined ? undefined : publicBriefs[group];
+    if (!person || !reference || !brief || group === undefined) return [];
     const evidence =
       archives.map((n) => n.day + " · " + n.id + " · " + n.publisher + " · " + n.summary).join("\n") +
       "\n\nPublic briefing, " +
@@ -240,7 +273,7 @@ export function evaluationFiles() {
       " · " +
       brief.title +
       ". Scenario interests: " +
-      (world.newsReplay.interests[group] || []).map((k) => topics[k][0]).join(", ") +
+      (world.newsReplay.interests[group] || []).filter(isTopic).map((k) => topics[k][0]).join(", ") +
       ".";
     return [
       {
@@ -251,13 +284,13 @@ export function evaluationFiles() {
       },
     ];
   });
-  const jsonl = (rows) => rows.map((v) => JSON.stringify(v)).join("\n") + "\n";
+  const jsonl = (rows: unknown[]): string => rows.map((v) => JSON.stringify(v)).join("\n") + "\n";
   return {
     "train.paideia.yaml": yamlDataset("g7-training-and-validation", [...train, ...validation]),
     "test.paideia.yaml": yamlDataset("g7-evian-held-out", held),
-    "train.inputs.jsonl": jsonl(train.map(({ reference, ...input }) => input)),
-    "validation.inputs.jsonl": jsonl(validation.map(({ reference, ...input }) => input)),
-    "test.inputs.jsonl": jsonl(held.map(({ reference, ...input }) => input)),
+    "train.inputs.jsonl": jsonl(train.map(subjectInput)),
+    "validation.inputs.jsonl": jsonl(validation.map(subjectInput)),
+    "test.inputs.jsonl": jsonl(held.map(subjectInput)),
     "references.jsonl": jsonl(
       [...train, ...validation, ...held].map(({ id, group, reference }) => ({ id, group, ...reference })),
     ),

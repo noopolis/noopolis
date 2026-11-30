@@ -8,7 +8,7 @@ import { emptySociety, emptyWorkspace, STORAGE, teamFields, sceneBranch } from "
 import { registryWorld, canalMetropolis } from "../../presets/index.js";
 import { cityLayout } from "../shared/layout/city-layout.ts";
 import { metropolisScene } from "../engines/street/canvas2d/street-models.js";
-import { summitWorld, evianReplay } from "../../summit/index.js";
+import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
 import { cityCamera } from "../shared/canvas2d/city-painter.js";
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const options = { skip: !driver, timeout: 60000 };

@@ -2,7 +2,7 @@
 const SRC = "^packages/builder/src/";
 
 // Builder feature folders, lowest layer first. A folder imports only folders before it.
-const LAYERS = ["ui", "worlds", "simulation", "summit", "presets", "workbench/shared", "forms",
+const LAYERS = ["ui", "worlds", "simulation", "presets", "workbench/shared", "forms",
   "library", "editor", "workbench", "app"];
 // simulation/ features, lowest first: each imports only the ones before it, through their barrels.
 const SIMULATION = ["live", "export", "world", "summit", "catalog"];
@@ -37,7 +37,7 @@ const PRODUCTION = ["^packages/model/src/", "^packages/builder/src/", "^packages
 const WORLDS = `${SRC}worlds/`;
 const WORLD_ENTRIES = `${WORLDS}(contract/index\\.ts|manifest\\.ts)$`;
 const LAYOUT = `${WORLDS}(engines/[^/]+|shared)/layout/`;
-const DOM_MODULES = [`${SRC}(ui|summit|presets|simulation|forms|library|editor|workbench|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
+const DOM_MODULES = [`${SRC}(ui|presets|simulation|forms|library|editor|workbench|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
 const worldRules = [
   {
     name: "worlds-through-entries",

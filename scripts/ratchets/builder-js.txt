@@ -81,12 +81,6 @@ packages/builder/src/presets/saved-street-settings.js
 packages/builder/src/presets/saved-street-settings.test.js
 packages/builder/src/presets/templates.js
 packages/builder/src/presets/ward-assembly.js
-packages/builder/src/summit/index.js
-packages/builder/src/summit/summit-archive.js
-packages/builder/src/summit/summit-evaluation.js
-packages/builder/src/summit/summit-replay.js
-packages/builder/src/summit/summit-worlds.js
-packages/builder/src/summit/summit-worlds.test.js
 packages/builder/src/worlds/engines/building/canvas2d/building-browser.test.js
 packages/builder/src/worlds/engines/building/canvas2d/building-floor-view.js
 packages/builder/src/worlds/engines/building/canvas2d/building-labels.js

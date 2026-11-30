@@ -1,6 +1,25 @@
 export const edition = "evian-2026";
 export const cutoff = "2026-06-15";
-export const topics = {
+export type TopicKey = "trade" | "energy" | "ukraine" | "diplomacy" | "minerals" | "ai" | "partnerships" | "civic";
+// A dispatch in the pre-summit archive. A type alias, so it fits the project's loose archive records.
+export type NewsStory = {
+  day: string;
+  id: string;
+  publisher: string;
+  title: string;
+  summary: string;
+  themes: string[];
+  url: string;
+  archive: string;
+};
+// A delegation's dated public agenda, the background for its scenario interests.
+export interface PublicBrief {
+  themes: TopicKey[];
+  date: string;
+  title: string;
+  url: string;
+}
+export const topics: Record<TopicKey, [label: string, aim: string]> = {
   trade: ["Trade and imbalances", "address persistent trade imbalances"],
   energy: ["Energy security", "protect access to affordable energy"],
   ukraine: ["Ukraine", "coordinate support for Ukraine"],
@@ -10,9 +29,11 @@ export const topics = {
   partnerships: ["International partnerships", "work with partners beyond the G7"],
   civic: ["Public accountability", "respond to public scrutiny of the summit"],
 };
-export const archiveURL = (day) =>
+export const isTopic = (key: string): key is TopicKey => Object.hasOwn(topics, key);
+export const topicKeys: TopicKey[] = Object.keys(topics).filter(isTopic);
+export const archiveURL = (day: string): string =>
   "https://data.gdeltproject.org/events/" + day.replaceAll("-", "") + ".export.CSV.zip";
-export const archiveDigests = {
+export const archiveDigests: Record<string, string> = {
   "2026-06-08": "94475dfe0c60c5fe167f1389ed659bc5",
   "2026-06-09": "c49ca8296abd8a7e431d885450462aae",
   "2026-06-10": "d7e8743cae550da938936415fd88bdf1",
@@ -22,11 +43,26 @@ export const archiveDigests = {
   "2026-06-14": "a8b52b2c9e242ed951df5d254512c8e8",
 };
 
-function story(day, id, publisher, title, summary, themes, url) {
+function story(
+  day: string, id: string, publisher: string, title: string, summary: string, themes: TopicKey[], url: string,
+): NewsStory {
   const date = "2026-06-" + day;
   return { day: date, id, publisher, title, summary, themes, url, archive: archiveURL(date) };
 }
-export const newsWeek = [
+// A saved replay keeps its archive as loose records; this reads one back as a dispatch.
+export function asStory(record: Record<string, unknown>): NewsStory {
+  const text = (key: string): string => {
+    const value = record[key];
+    return typeof value === "string" ? value : "";
+  };
+  const list = record.themes;
+  const themes = Array.isArray(list) ? list.filter((t): t is string => typeof t === "string") : [];
+  return {
+    day: text("day"), id: text("id"), publisher: text("publisher"), title: text("title"),
+    summary: text("summary"), themes, url: text("url"), archive: text("archive"),
+  };
+}
+export const newsWeek: NewsStory[] = [
   story(
     "08",
     "1307961321",
@@ -106,11 +142,13 @@ export const euBrief =
   "https://www.consilium.europa.eu/en/press/press-releases/2026/06/12/president-costa-to-travel-to-evian-france-for-the-g7-summit-on-15-17-june-2026/";
 const ukJapan = "https://www.gov.uk/government/news/uk-japan-joint-declaration-on-economic-security-cooperation";
 const minerals = "https://www.pm.gc.ca/en/news/statements/2025/06/17/g7-critical-minerals-action-plan";
-function brief(themes, date, title, url) {
+export const italianPresidency =
+  "https://www.esteri.it/en/sala_stampa/archivionotizie/comunicati/2024/01/al-via-la-presidenza-italiana-del-g7-oggi-telefonata-tajani-blinken/";
+function brief(themes: TopicKey[], date: string, title: string, url: string): PublicBrief {
   return { themes, date, title, url };
 }
 // These choices are adjustable scenario inputs. The sources document public agendas, not measured preferences.
-export const publicBriefs = {
+export const publicBriefs: Record<string, PublicBrief> = {
   canada: brief(
     ["partnerships", "minerals"],
     "2026-06-13",
@@ -119,18 +157,13 @@ export const publicBriefs = {
   ),
   france: brief(["trade", "diplomacy"], "2026-06-14", "French presidency’s published agenda", programme),
   germany: brief(["trade", "ukraine"], "2026-06-14", "G7 programme agreed under the French presidency", programme),
-  italy: brief(
-    ["partnerships", "ai"],
-    "2024-01-02",
-    "Italy’s G7 presidency agenda",
-    "https://www.esteri.it/en/sala_stampa/archivionotizie/comunicati/2024/01/al-via-la-presidenza-italiana-del-g7-oggi-telefonata-tajani-blinken/",
-  ),
+  italy: brief(["partnerships", "ai"], "2024-01-02", "Italy’s G7 presidency agenda", italianPresidency),
   japan: brief(["minerals", "trade"], "2026-06-14", "Japan-UK economic security declaration", ukJapan),
   "united-kingdom": brief(["trade", "minerals"], "2026-06-14", "UK-Japan economic security declaration", ukJapan),
   "united-states": brief(["minerals", "energy"], "2025-06-17", "G7 critical minerals action plan", minerals),
   "european-union": brief(["ukraine", "trade"], "2026-06-12", "European Council’s pre-summit briefing", euBrief),
 };
-export function newsroomPacket() {
+export function newsroomPacket(): string {
   return (
     [
       "# Évian press file",
