@@ -1,6 +1,7 @@
 // The action dispatcher: every data-action click, canvas drop and key lands here and is routed to the
 // workbench feature that owns it.
-import { entity, isPerson, kind, sceneHash, setToolContext, type Society } from "@noopolis/model";
+import { entity, isPerson, kind, sceneHash, setBehavior, setToolContext, type Society } from "@noopolis/model";
+import { behaviors } from "../worlds/contract/index.ts";
 import { availableProjectName, portableItems, projectFromTemplate, projectTemplates } from "../simulation/catalog/index.ts";
 import { restoreFolder } from "../simulation/export/index.ts";
 import { installWorldPackage, removeTransportPackage } from "../simulation/world/index.ts";
@@ -90,6 +91,19 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         ui.pendingPort = null;
         render();
         break;
+      case "outline":
+        ui.outline = !ui.outline;
+        saveView(ui);
+        render(true);
+        break;
+      case "set-behavior": {
+        const project = current();
+        if ((project.behavior ?? "") === id) break;
+        setBehavior(project, id || undefined);
+        persist();
+        toast((behaviors.choices.find(([ref]) => ref === id)?.[1] ?? "Default behavior") + " now runs " + project.name + ".");
+        break;
+      }
       case "close-inspector":
         Object.assign(ui, { inspectorOpen: false, mobileInspector: false });
         render();

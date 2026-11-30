@@ -47,6 +47,7 @@ const fields = [
   "autoFit",
   "tool",
   "inspectorOpen",
+  "outline",
   "presetTab",
   "presetParent",
   "reveal",

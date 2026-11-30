@@ -46,6 +46,8 @@ export interface ProjectView extends WorldUi, Partial<SkinCamera> {
   orbitPage?: number;
   orbitMembers?: boolean;
   inspectorOpen?: boolean;
+  // The project outline beside the work area.
+  outline?: boolean;
   mobileInspector?: boolean;
   shelf?: boolean;
   pendingPort?: PendingPort | null;
