@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Person } from "@noopolis/model";
-import { canalMetropolis } from "../../presets/index.js";
+import { canalMetropolis } from "../catalog/index.ts";
 import { sessionInput } from "../live/index.ts";
 import { projectFiles } from "../export/index.ts";
 import { applyWorldActivities, readWorldActivities } from "./world-activities.ts";

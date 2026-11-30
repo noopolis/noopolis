@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { canalWard, wardAssembly } from "../../../../presets/index.js";
+import { canalWard, wardAssembly } from "../../../../simulation/catalog/index.ts";
 import { teamFields, floorPoint, homeOrbit, projectOrbit } from "@noopolis/model";
 import { landmarkKind, orbitScope } from "@noopolis/model";
 import { orbitLayout, labelPriority, placeLabels } from "../layout/orbit-layout.ts";

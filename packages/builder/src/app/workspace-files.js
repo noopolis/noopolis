@@ -1,7 +1,7 @@
 import { download, pickFile, openDesign, readMemory, folderWrite, draftKey } from "../simulation/export/index.ts";
 import { modal, confirmChange } from "../forms/index.js";
 import { savePackets } from "./page-state.js";
-import { kindOfProject } from "../presets/index.js";
+import { kindOfProject } from "../simulation/catalog/index.ts";
 
 export async function fileAction(
   name,

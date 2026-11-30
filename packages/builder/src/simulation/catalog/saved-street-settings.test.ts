@@ -1,21 +1,24 @@
-import { openPlaceFinder } from "../../scripts/place-finder-driver.ts";
+import { openPlaceFinder } from "../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";
-import { canAddCanalRoutines } from "./canal-routines.js";
-import { canalWard } from "./canal-ward.js";
-import { sessionInput } from "../simulation/live/index.ts";
+import { canAddCanalRoutines } from "./canal-routines.ts";
+import { canalWard } from "./canal-ward.ts";
+import { sessionInput } from "../live/index.ts";
 import { dropNode, emptyWorkspace, STORAGE, validateSociety, simulationSource } from "@noopolis/model";
-import { adoptSavedCanalRoutines, streetTrafficSetting } from "./saved-street-settings.js";
-import { projectFiles } from "../simulation/export/index.ts";
-import { projectFromTemplate } from "./projects.js";
+import type { Society, Workspace } from "@noopolis/model";
+import { adoptSavedCanalRoutines, streetTrafficSetting } from "./saved-street-settings.ts";
+import { projectFiles } from "../export/index.ts";
+import { projectFromTemplate } from "./projects.ts";
+import { at, must, textFile, tripOf, tripsOf } from "./catalog-test-support.ts";
 
-const legacyCity = () => {
-  const project = { ...canalWard(2), id: "my-saved-city", sceneRenderer: "metropolis" };
-  delete project.liveSession.publicTransport;
+const legacyCity = (): Society => {
+  const project: Society = { ...canalWard(2), id: "my-saved-city", sceneRenderer: "metropolis" };
+  delete must(project.liveSession).publicTransport;
   return project;
 };
-const inputFor = project => sessionInput(projectFiles(project));
+const inputFor = (project: Society) => sessionInput(projectFiles(project));
+const simfile = (project: Society) => parse(textFile(must(project.worldFiles), "Simfile"));
 
 test("a saved Canal timetable upgrade keeps edited trips, custom residents, parks and native world settings", () => {
   const project = legacyCity();
@@ -24,19 +27,20 @@ test("a saved Canal timetable upgrade keeps edited trips, custom residents, park
   project.worldFiles = { Simfile: stringify(world) };
   const existing = [{ id: "rose-garden", name: "Rose Garden", district: "lockside", kind: "park" }];
   project.outdoorPlaces = structuredClone(existing);
-  project.people[2].trips[0].minutes = 42;
-  const edited = structuredClone(project.people[2].trips);
-  project.people.push({ ...structuredClone(project.people[0]), id: "new-resident", trips: undefined });
-  project.people[0].trips[0] = Object.fromEntries(Object.entries(project.people[0].trips[0]).reverse());
+  tripOf(project.people[2], 0).minutes = 42;
+  const edited = structuredClone(tripsOf(project.people[2]));
+  project.people.push({ ...structuredClone(at(project.people, 0)), id: "new-resident", trips: undefined });
+  const { id, from, to, departure, mode, minutes, channels } = tripOf(project.people[0], 0);
+  tripsOf(project.people[0])[0] = { channels, minutes, mode, departure, to, from, id };
   assert.equal(canAddCanalRoutines(project, world), true);
   adoptSavedCanalRoutines(project, world);
-  assert.deepEqual(project.people[2].trips, edited);
-  assert.equal(project.people.at(-1).trips, undefined);
+  assert.deepEqual(tripsOf(project.people[2]), edited);
+  assert.equal(at(project.people, -1).trips, undefined);
   assert.deepEqual(project.outdoorPlaces, existing);
-  assert.equal(project.people[0].trips.find(t => t.id === "park-break").to, "Rose Garden");
-  assert.ok(project.people[0].trips[0].party);
-  assert.equal(project.people[0].trips[0].party, project.people[1].trips[0].party);
-  assert.equal(parse(project.worldFiles.Simfile).clock.seed, "my-weather");
+  assert.equal(tripsOf(project.people[0]).find(t => t.id === "park-break")?.to, "Rose Garden");
+  assert.ok(tripOf(project.people[0], 0).party);
+  assert.equal(tripOf(project.people[0], 0).party, tripOf(project.people[1], 0).party);
+  assert.equal(simfile(project).clock.seed, "my-weather");
   assert.equal(canAddCanalRoutines(project, world), false);
   const saved = structuredClone(project);
   adoptSavedCanalRoutines(project, world);
@@ -51,17 +55,19 @@ test("a saved Canal timetable upgrade keeps edited trips, custom residents, park
 test("automated rail requires an enabled session or an authored world odometer", () => {
   const project = legacyCity(), world = parse(simulationSource(project));
   assert.equal(streetTrafficSetting(project, world, inputFor(project)), "off");
-  project.liveSession = { streetTraffic: false };
+  const session: NonNullable<Society["liveSession"]> = { streetTraffic: false };
+  project.liveSession = session;
   assert.equal(streetTrafficSetting(project, world, inputFor(project)), "off");
   project.sceneRenderer = "city";
-  project.liveSession.streetTraffic = true;
+  session.streetTraffic = true;
   assert.equal(streetTrafficSetting(project, world, inputFor(project)), "on");
   project.cityArchitecture = "roman";
   assert.equal(streetTrafficSetting(project, world, inputFor(project)), null);
   delete project.cityArchitecture;
   world.variables = { street_traffic_distance: { initial: 27, scope: "global" } };
-  project.worldFiles = { Simfile: stringify(world) };
-  project.liveSession.streetTraffic = false;
+  const files = { Simfile: stringify(world) };
+  project.worldFiles = files;
+  session.streetTraffic = false;
   const compiled = inputFor(project);
   assert.equal(streetTrafficSetting(project, world, compiled), "source");
   assert.deepEqual(parse(compiled.world).variables.street_traffic_distance, world.variables.street_traffic_distance);
@@ -69,20 +75,22 @@ test("automated rail requires an enabled session or an authored world odometer",
   delete world.variables.street_traffic_distance;
   world.generators = { street_traffic_odometer: { kind: "deterministic", variable: "custom_distance", delta_eq: "1" } };
   world.variables.custom_distance = { scope: "global", initial: 0, range: "0..10000" };
-  project.worldFiles.Simfile = stringify(world);
-  delete project.liveSession.streetTraffic;
+  files.Simfile = stringify(world);
+  delete session.streetTraffic;
   assert.equal(parse(inputFor(project).world).variables.street_traffic_distance, undefined);
 });
 
 test("an edited district keeps its park and its trips when the city is saved as a preset", () => {
   const project = legacyCity();
   adoptSavedCanalRoutines(project, parse(simulationSource(project)));
-  const park = project.outdoorPlaces[0];
-  dropNode(project, project.teams.find(t => t.id === park.district));
+  const park = at(project.outdoorPlaces, 0);
+  dropNode(project, must(project.teams.find(t => t.id === park.district)));
   validateSociety(project);
   assert.equal(park.district, project.id);
-  const copy = projectFromTemplate({ societyPreset: project, name: "Cloned town" });
-  assert.equal(copy.outdoorPlaces[0].district, copy.id);
+  const copy = projectFromTemplate({
+    id: "saved-city", source: "", root: "", name: "Cloned town", teams: [], people: [], relations: [], societyPreset: project,
+  });
+  assert.equal(at(copy.outdoorPlaces, 0).district, copy.id);
   assert.ok(inputFor(copy).places[park.id]);
 });
 
@@ -91,18 +99,18 @@ test("the Session upgrades a saved city in place and independently switches stre
   skip: !driver, timeout: 40000,
 }, async t => {
   const project = legacyCity();
-  project.people[2].trips[0].minutes = 43;
-  const { chromium } = await import(driver);
+  tripOf(project.people[2], 0).minutes = 43;
+  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 840 } });
-  const errors = [];
+  const errors: string[] = [];
   page.on("pageerror", err => errors.push(err.message));
   await page.context().setOffline(true);
-  await page.addInitScript(({ key, workspace }) => {
+  await page.addInitScript(({ key, workspace }: { key: string; workspace: Workspace }) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(workspace));
   }, { key: STORAGE, workspace: { ...emptyWorkspace(), active: project.id, societies: [project] } });
-  const url = new URL(process.env.NOOPOLIS_TEST_PAGE || "../../dist/offline.html", import.meta.url);
+  const url = new URL(process.env.NOOPOLIS_TEST_PAGE || "../../../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas");
   url.searchParams.set("project", project.id);
   await page.goto(url.href);
@@ -112,7 +120,8 @@ test("the Session upgrades a saved city in place and independently switches stre
   const park = page.getByRole("option", { name: "Lockside Park", exact: true });
   const upgrade = page.getByRole("checkbox", { name: "Add school runs and park breaks" });
   const traffic = page.getByRole("combobox", { name: "Automated rail service" });
-  const saved = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).societies[0], STORAGE);
+  const saved = (): Promise<Society> =>
+    page.evaluate((key: string) => JSON.parse(localStorage.getItem(key) ?? "null").societies[0], STORAGE);
   const original = await openPlaceFinder(page);
   assert.equal(await park.count(), 0);
   await original.getByRole("button", { name: "Close finder" }).click();
@@ -134,8 +143,8 @@ test("the Session upgrades a saved city in place and independently switches stre
   assert.equal(await park.getAttribute("data-place-id"), "lockside-park");
   await updatedFinder.getByRole("button", { name: "Close finder" }).click();
   const updated = await saved();
-  assert.deepEqual(updated.people[2].trips, project.people[2].trips);
-  assert.ok(updated.people[0].trips.some(trip => trip.id === "school-run"));
+  assert.deepEqual(tripsOf(updated.people[2]), tripsOf(project.people[2]));
+  assert.ok(tripsOf(updated.people[0]).some(trip => trip.id === "school-run"));
   assert.ok(inputFor(updated).publicVariables.includes("street_traffic_distance"));
   await session.click();
   assert.equal(await upgrade.count(), 0);

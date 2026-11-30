@@ -6,7 +6,7 @@ import { metropolisScene, neighborhoodScene } from "../../engines/street/canvas2
 import { buildingMesh } from "./building-mesh.js";
 import { cutawayBuilder } from "./city-cutaway.js";
 import { summitScene } from "../../engines/building/canvas2d/summit-scene.js";
-import { canalWard, presets, projectFromTemplate, registryWorld } from "../../../presets/index.js";
+import { canalWard, presets, projectFromTemplate, registryWorld } from "../../../simulation/catalog/index.ts";
 import { visibleSpans } from "./city-mesh.js";
 import { cityCamera, placeAt } from "./city-painter.js";
 import { buildingLocator, graphLocator, streetLocator } from "./live-anchors.js";

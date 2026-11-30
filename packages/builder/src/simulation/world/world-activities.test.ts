@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { blankProject } from "../../presets/index.js";
+import { blankProject } from "../catalog/index.ts";
 import { sessionInput } from "../live/index.ts";
 import { validateSociety, type Society } from "@noopolis/model";
 import { projectFiles } from "../export/index.ts";

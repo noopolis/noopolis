@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalWard, registryTemplate, blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../../../presets/index.js";
+import { canalWard, registryTemplate, blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../../../simulation/catalog/index.ts";
 import { hasCity } from "@noopolis/model";
 import { cityLayout, floorPlan } from "./city-layout.ts";
 import { streetMesh } from "../../engines/street/canvas2d/city-blocks.js";

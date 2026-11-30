@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "vitest";
 import { unzipSync } from "fflate";
 import { parse } from "yaml";
-import { canalMetropolis } from "../../presets/index.js";
+import { canalMetropolis } from "../catalog/index.ts";
 import { emptyWorkspace, STORAGE, type Society, type Workspace } from "@noopolis/model";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis } from "../../../../presets/index.js";
+import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { metropolisScene, neighborhoodScene } from "../canvas2d/street-models.js";
 import { recordedWaitingPlaces, transitWaitingPlaces, waitingRiders } from "./street-platform-crowd.ts";
 

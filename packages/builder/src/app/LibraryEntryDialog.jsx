@@ -1,7 +1,7 @@
 import * as React from "react";
 import { assetConnections, assetKinds, catalog, isProfileAsset } from "../library/index.js";
 import { yamlText } from "@noopolis/model";
-import { libraryDesign } from "../presets/index.js";
+import { libraryDesign } from "../simulation/catalog/index.ts";
 import { LibraryCover } from "./LibraryCover.jsx";
 import { Icon } from "../ui/components.ts";
 

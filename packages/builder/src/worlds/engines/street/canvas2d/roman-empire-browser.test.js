@@ -2,7 +2,7 @@ import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
-import { registryWorld } from "../../../../presets/index.js";
+import { registryWorld } from "../../../../simulation/catalog/index.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("the same Roman canvas takes the camera through two cities, a household's stairs and a resident's workplace",

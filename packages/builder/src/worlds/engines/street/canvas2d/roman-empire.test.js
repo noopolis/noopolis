@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { cityCamera, placeAt } from "../../../shared/canvas2d/city-painter.js";
 import { emptySociety, teamFields, worldBranch, validateSociety } from "@noopolis/model";
 import { romanCoast } from "../layout/roman-empire-landscape.ts";
-import { registryWorld } from "../../../../presets/index.js";
+import { registryWorld } from "../../../../simulation/catalog/index.ts";
 import { romanEmpireScene } from "./roman-empire-scene.js";
 import { streetNavigation } from "../../../shared/canvas2d/street-world-navigation.js";
 import { cutawayBuilder } from "../../../shared/canvas2d/city-cutaway.js";

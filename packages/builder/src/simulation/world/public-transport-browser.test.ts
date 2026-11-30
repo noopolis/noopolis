@@ -8,7 +8,7 @@ import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
-import { canalMetropolis } from "../../presets/index.js";
+import { canalMetropolis } from "../catalog/index.ts";
 import { emptyWorkspace, STORAGE, type Society, type Workspace } from "@noopolis/model";
 import type { SimBody } from "../live/index.ts";
 import { must } from "./world-test-support.ts";

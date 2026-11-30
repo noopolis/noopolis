@@ -4,7 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";
-import { canalMetropolis } from "../../../../presets/index.js";
+import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.js";

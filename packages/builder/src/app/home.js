@@ -1,5 +1,5 @@
 import { count } from "../ui/index.ts";
-import { projectKinds, canalWard, wardPopulation, wardAssembly, captureTemplate } from "../presets/index.js";
+import { projectKinds, canalWard, wardPopulation, wardAssembly, captureTemplate } from "../simulation/catalog/index.ts";
 import { modal } from "../forms/index.js";
 
 export function chooseWardPreset(preset, create) {

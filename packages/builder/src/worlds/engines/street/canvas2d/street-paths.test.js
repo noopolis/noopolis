@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis, canalWard, registryWorld } from "../../../../presets/index.js";
+import { canalMetropolis, canalWard, registryWorld } from "../../../../simulation/catalog/index.ts";
 import { romanEmpireScene } from "./roman-empire-scene.js";
 import { metropolisScene, neighborhoodScene } from "./street-models.js";
 import { createStreetRouter } from "./street-paths.js";

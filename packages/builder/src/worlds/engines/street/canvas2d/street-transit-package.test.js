@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";
 import { verifyClearance } from "../../../../../scripts/verify-clearance.mjs";
-import { canalMetropolis } from "../../../../presets/index.js";
+import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import { installTransitServices } from "../layout/street-transit-service.ts";

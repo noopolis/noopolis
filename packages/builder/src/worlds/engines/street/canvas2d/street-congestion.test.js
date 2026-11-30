@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
-import { canalMetropolis } from "../../../../presets/index.js";
+import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { liveChecks, projectFiles } from "../../../../simulation/export/index.ts";
 import { sessionInput, frameTransition } from "../../../../simulation/live/index.ts";
 import { footprintsClear } from "../../../../../scripts/verify-clearance.mjs";

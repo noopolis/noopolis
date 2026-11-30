@@ -5,8 +5,8 @@ import { buildingMesh } from "../../../shared/canvas2d/building-mesh.js";
 import { buildingLocator } from "../../../shared/canvas2d/live-anchors.js";
 import { mindHome, sceneKind } from "@noopolis/model";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
-import { presets } from "../../../../presets/index.js";
-import { projectFromTemplate } from "../../../../presets/index.js";
+import { presets } from "../../../../simulation/catalog/index.ts";
+import { projectFromTemplate } from "../../../../simulation/catalog/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
 
 const { createSession } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));

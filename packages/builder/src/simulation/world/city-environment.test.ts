@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse, stringify } from "yaml";
-import { canalMetropolis, canalWard } from "../../presets/index.js";
+import { canalMetropolis, canalWard } from "../catalog/index.ts";
 import { daylightState, forecastState, type SimWorld, type Society } from "@noopolis/model";
 import { sampleDaylight } from "@noopolis/model";
 import { engineModule, sessionInput, type SessionInput } from "../live/index.ts";

@@ -59,8 +59,8 @@
       "default": "./src/simulation/live/index.ts"
     },
     "./presets": {
-      "types": "./types/src/presets/index.d.ts",
-      "default": "./src/presets/index.js"
+      "types": "./types/src/simulation/catalog/index.d.ts",
+      "default": "./src/simulation/catalog/index.ts"
     },
     "./summit": {
       "types": "./types/src/simulation/summit/index.d.ts",

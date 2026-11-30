@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { bulletinFiles } from "./bulletin-example.js";
-import { registryWorld } from "./presets.js";
+import { bulletinFiles } from "./bulletin-example.ts";
+import { registryWorld } from "./presets.ts";
 import { suggestCallSign } from "@noopolis/model";
-import { robotHardware } from "../worlds/contract/index.ts";
-import { projectFiles } from "../simulation/export/index.ts";
+import { robotHardware } from "../../worlds/contract/index.ts";
+import { projectFiles } from "../export/index.ts";
+import { must, textFile } from "./catalog-test-support.ts";
 
 const edition = registryWorld("society/evening-edition");
-const reader = edition.people.find((p) => p.id === "dial"), producer = edition.people.find((p) => p.id === "kit");
+const reader = must(edition.people.find((p) => p.id === "dial")), producer = must(edition.people.find((p) => p.id === "kit"));
 
 test("the newsroom preset has call signs and different chassis, displays, antennas and finishes", () => {
   const cast = edition.people.filter((p) => p.id !== reader.id);
@@ -17,7 +18,7 @@ test("the newsroom preset has call signs and different chassis, displays, antenn
     ["Pica-4", "Spool-8", "Relay-3", "Rivet-7", "Prism-2"],
   );
   const designs = cast.map((p) => robotHardware(p.id));
-  const distinct = (key) => new Set(designs.map((d) => d[key]));
+  const distinct = (key: keyof (typeof designs)[number]) => new Set(designs.map((d) => d[key]));
   assert.deepEqual(distinct("display"), new Set(["optics", "matrix", "signal"]));
   assert.deepEqual(distinct("chassis"), new Set(["standard", "scout", "armoured"]));
   assert.ok(distinct("finish").size >= 4 && distinct("aerial").size >= 3);
@@ -30,7 +31,7 @@ test("call sign suggestions skip every occupied name, including case variants an
     suggestCallSign([" pICA-1 ", "Spool-1"], () => 0),
     "Rivet-1",
   );
-  const cast = [];
+  const cast: string[] = [];
   for (let i = 0; i < 300; i++) cast.push(suggestCallSign(cast, () => 0));
   assert.equal(new Set(cast).size, 300);
 });
@@ -38,7 +39,7 @@ test("call sign suggestions skip every occupied name, including case variants an
 test("the bulletin example connects a declared publisher to a separate native subscriber", () => {
   const desk = "teams/local-newsroom/teams/news-desk/Spawnfile";
   const bundle = bulletinFiles();
-  const [origin] = parse(bundle[desk]).networks;
+  const [origin] = parse(textFile(bundle, desk)).networks;
   const [room] = origin.rooms;
   assert.equal(origin.server.auth.public_read, true);
   assert.deepEqual(room, {
@@ -48,20 +49,20 @@ test("the bulletin example connects a declared publisher to a separate native su
     write_policy: "members",
     members: [producer.id],
   });
-  const [attachment] = parse(bundle["agents/" + producer.id + "/Spawnfile"]).surfaces.moltnet;
+  const [attachment] = parse(textFile(bundle, "agents/" + producer.id + "/Spawnfile")).surfaces.moltnet;
   assert.equal(attachment.network, origin.id);
   assert.equal(attachment.rooms[room.id].wake, "never");
-  const [follow] = parse(bundle["reader/follows.yaml"]).follows;
+  const [follow] = parse(textFile(bundle, "reader/follows.yaml")).follows;
   assert.deepEqual([follow.remote_network_id, follow.remote_base_url], [origin.id, origin.server.url]);
   assert.deepEqual(follow.rooms, [room.id]);
   assert.equal(follow.visibility, "private");
   assert.equal(origin.server.follows, undefined);
-  assert.deepEqual(parse(bundle["board/Simfile"]).world.grants[reader.id], {
+  assert.deepEqual(parse(textFile(bundle, "board/Simfile")).world.grants[reader.id], {
     entity: "entity:dial",
     senses: ["sense:stop-board"],
     affordances: [],
   });
   assert.ok(bundle["agents/" + reader.id + "/Spawnfile"]);
-  const restored = projectFiles(JSON.parse(bundle["noopolis.json"]).society);
+  const restored = projectFiles(JSON.parse(textFile(bundle, "noopolis.json")).society);
   for (const key of [desk, "reader/follows.yaml", "board/Simfile", "Moltnet"]) assert.equal(restored[key], bundle[key]);
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Society } from "@noopolis/model";
-import { blankProject } from "../../presets/index.js";
+import { blankProject } from "../catalog/index.ts";
 import { planWorldDraft, sizeWorldDraft, type WorldTotals } from "./world-builder.ts";
 import { populationInfo } from "./world-population.ts";
 import type { TransportPatch } from "./world-transport.ts";

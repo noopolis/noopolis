@@ -2,7 +2,7 @@ import { AppLink } from "./AppLink.jsx";
 import * as React from "react";
 import { paletteSections, paletteTabs } from "../editor/index.js";
 import { destinations } from "../library/index.js";
-import { projectRoot } from "../presets/index.js";
+import { projectRoot } from "../simulation/catalog/index.ts";
 import { pageUrl } from "../workbench/shared/index.ts";
 import { SocietyPreview } from "../workbench/shared/index.ts";
 import { Action, Icon } from "../ui/components.ts";

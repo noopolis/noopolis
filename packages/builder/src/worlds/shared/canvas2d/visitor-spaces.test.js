@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalMetropolis } from "../../../presets/index.js";
+import { canalMetropolis } from "../../../simulation/catalog/index.ts";
 import { floorInWorld } from "./city-cutaway.js";
 import { citySurfaceIndex } from "./city-surfaces.js";
 import { streetLocator } from "./live-anchors.js";

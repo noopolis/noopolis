@@ -2,7 +2,7 @@ import { choosePlace, openPlaceFinder } from "../../../../scripts/place-finder-d
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { framingPose } from "./camera-flight.js";
-import { canalWard } from "../../../presets/index.js";
+import { canalWard } from "../../../simulation/catalog/index.ts";
 import { cityCamera, moveCamera } from "./city-painter.js";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 

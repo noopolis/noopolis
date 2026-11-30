@@ -2,7 +2,7 @@ import { AppLink } from "./AppLink.jsx";
 import * as React from "react";
 import { pageUrl } from "../workbench/shared/index.ts";
 import { Icon, Action } from "../ui/components.ts";
-import { kindOfProject, projectKinds } from "../presets/index.js";
+import { kindOfProject, projectKinds } from "../simulation/catalog/index.ts";
 import { isSummitReplay } from "../simulation/summit/index.ts";
 
 const workspaceLinks = [["home", "home", "Projects"], ["library", "library", "Library"], ["about", "book", "About"]];

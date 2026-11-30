@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "vitest";
-import { canalMetropolis } from "../../../../presets/index.js";
+import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { metropolisScene } from "./street-models.js";
 import { finderGeometry, finderProjection, mapPath } from "../layout/street-finder-geometry.ts";
 
@@ -48,7 +48,7 @@ const driver=process.env.NOOPOLIS_PLAYWRIGHT;
 test("the atlas picks physical areas and terminals, follows a live agent and can be resized, panned and disposed",{skip:!driver},async t=>{
   const {build}=await import("esbuild"),{chromium}=await import(driver);
   const {outputFiles}=await build({stdin:{resolveDir:fileURLToPath(new URL(".",import.meta.url)),contents:`
-    import {canalMetropolis} from '../../../../presets/canal-ward.js';import {metropolisScene} from './street-models.js';
+    import {canalMetropolis} from '../../../../simulation/catalog/canal-ward.ts';import {metropolisScene} from './street-models.js';
     import {createFinderMap} from './street-finder-map.js';import {createPlaceIndex} from '../layout/street-place-index.ts';
     const project=canalMetropolis(2),city=metropolisScene(project), {entries}=createPlaceIndex(city,project);
     const host=document.querySelector('main');window.pose=undefined;window.picks=[];window.previews=[];

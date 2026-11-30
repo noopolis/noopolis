@@ -4,7 +4,7 @@ import { parse } from "yaml";
 import { buildingLayout } from "../../../shared/layout/building-layout.ts";
 import { buildingFloor } from "../../../shared/canvas2d/building-mesh.js";
 import { anchorsOnly } from "../../../shared/canvas2d/city-mesh.js";
-import { canalMetropolis, registryWorld, blankProject } from "../../../../presets/index.js";
+import { canalMetropolis, registryWorld, blankProject } from "../../../../simulation/catalog/index.ts";
 import { buildingLocator } from "../../../shared/canvas2d/live-anchors.js";
 import { streetContext } from "../canvas2d/street-paths-context.js";
 import { engineModule, sessionInput, frameTransition } from "../../../../simulation/live/index.ts";

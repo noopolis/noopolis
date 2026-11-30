@@ -1,20 +1,43 @@
 import { parse, stringify } from "yaml";
-import { designFiles, newsroomChecks } from "../simulation/export/index.ts";
-import { registryWorld } from "./presets.js";
+import type { Network, Person, ProjectFiles } from "@noopolis/model";
+import { designFiles, newsroomChecks } from "../export/index.ts";
+import { registryWorld } from "./presets.ts";
+
+// A Moltnet follow: the receiving server mirrors these rooms of a remote network.
+export interface Follow {
+  id: string;
+  remote_base_url?: string;
+  remote_network_id?: string;
+  rooms?: string[];
+  visibility?: string;
+}
+// The bus-stop board's Simfile, as far as the Bulletin page reads it.
+export interface BoardWorld {
+  world: { id: string; grants: Record<string, { entity?: string; senses?: string[] }> };
+  [field: string]: unknown;
+}
+
+// The registry's evening edition is authored data; a missing part is a broken registry.
+function present<T>(value: T | null | undefined, what: string): T {
+  if (value === undefined || value === null) throw Error("The evening edition has no " + what + ".");
+  return value;
+}
+const isFollow = (value: unknown): value is Follow =>
+  typeof value === "object" && value !== null && "id" in value && typeof value.id === "string";
 
 // The evening edition society (packages/registry/societies/evening-edition) and the parts the
 // Bulletin page explains: the newsroom's public room, its follower and the bus-stop board.
 export const bulletinSociety = registryWorld("society/evening-edition");
-export const origin = bulletinSociety.teams.find((t) => t.id === "news-desk").networks[0];
-export const room = origin.rooms[0];
-export const producer = bulletinSociety.people.find((p) => p.id === room.members[0]);
-export const follow = bulletinSociety.follows[0];
+export const origin: Network = present(bulletinSociety.teams.find((t) => t.id === "news-desk")?.networks?.[0], "news desk network");
+export const room = present(origin.rooms?.[0], "bulletin room");
+export const producer: Person = present(bulletinSociety.people.find((p) => p.id === room.members?.[0]), "producer");
+export const follow: Follow = present(bulletinSociety.follows?.find(isFollow), "follow");
 export const mirror = follow.id + "." + room.id;
-export const board = parse(bulletinSociety.worldFiles["board/Simfile"]);
-export const reader = bulletinSociety.people.find((p) => Object.hasOwn(board.world.grants, p.id));
-export const yamlText = (value) => stringify(value, { lineWidth: 0 });
+export const board: BoardWorld = parse(present(bulletinSociety.worldFiles?.["board/Simfile"], "board/Simfile"));
+export const reader: Person = present(bulletinSociety.people.find((p) => Object.hasOwn(board.world.grants, p.id)), "reader");
+export const yamlText = (value: unknown): string => stringify(value, { lineWidth: 0 });
 
-export function bulletinFiles() {
+export function bulletinFiles(): ProjectFiles {
   const design = registryWorld("society/evening-edition");
   return {
     ...designFiles(design),

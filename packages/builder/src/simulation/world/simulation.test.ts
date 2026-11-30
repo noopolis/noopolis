@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../../presets/index.js";
+import { blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../catalog/index.ts";
 import { demo, dropNode, teamFields, validateSociety, attachAsset, effectiveConnections, setToolContext, type ScopedNode,
   type Society, type Toolset } from "@noopolis/model";
 import { projectFiles } from "../export/index.ts";
@@ -69,7 +69,7 @@ test("standalone organizations can opt into a simulation and reopen it as a pres
   s.people.push({ ...at(demo().people, 1), teamIds: [must(s.rootGroupId)] });
   assert.equal(projectFiles(s).Simfile, undefined);
   installWorldPackage(s, "weather");
-  const copy = projectFromTemplate(captureTemplate(s, s.teams[0]), "Another desk");
+  const copy = projectFromTemplate(captureTemplate(s, at(s.teams, 0)), "Another desk");
   assert.deepEqual(projectFiles(copy).Simfile, projectFiles(s).Simfile);
   assert.notEqual(copy.worldFiles, s.worldFiles);
 });

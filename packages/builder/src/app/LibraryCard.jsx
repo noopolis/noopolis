@@ -1,7 +1,7 @@
 import * as React from "react";
 import { assetKinds } from "../library/index.js";
 import { count } from "../ui/index.ts";
-import { libraryKind } from "../presets/index.js";
+import { libraryKind } from "../simulation/catalog/index.ts";
 import { transportAction } from "../simulation/world/index.ts";
 import { bulletinUrl } from "../workbench/shared/index.ts";
 import { AppLink } from "./AppLink.jsx";

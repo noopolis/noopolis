@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cityLayout } from "../../worlds/contract/index.ts";
 import { validateSociety, teamFields, sceneKind, isHousehold, type Society } from "@noopolis/model";
-import { blankProject } from "../../presets/index.js";
+import { blankProject } from "../catalog/index.ts";
 import { populationInfo, resizeWorldPopulation, sealWorldPopulation } from "./world-population.ts";
 import { at, find, must, tripsOf } from "./world-test-support.ts";
 

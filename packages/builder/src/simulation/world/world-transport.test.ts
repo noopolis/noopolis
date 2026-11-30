@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Person, Society } from "@noopolis/model";
-import { canalMetropolis, blankProject, registryWorld } from "../../presets/index.js";
+import { canalMetropolis, blankProject, registryWorld } from "../catalog/index.ts";
 import { sessionInput, type SimSample } from "../live/index.ts";
 import { projectFiles } from "../export/index.ts";
 import { applyWorldTransport, createWorldTripModes, readWorldTransport, worldTripModes } from "./world-transport.ts";

@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 import { cityMesh } from "../../../shared/canvas2d/city-mesh.js";
 import { cityCamera } from "../../../shared/canvas2d/city-painter.js";
-import { canalMetropolis } from "../../../../presets/index.js";
+import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { metropolisScene } from "./street-models.js";
 import { cityHome } from "@noopolis/model";
 import { createDistrictView } from "./city-district-view.js";

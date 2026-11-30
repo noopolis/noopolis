@@ -7,7 +7,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { parse, stringify } from "yaml";
 import type { ProjectFiles, Society } from "@noopolis/model";
-import { registryWorld } from "../../presets/index.js";
+import { registryWorld } from "../catalog/index.ts";
 import { projectFiles, liveChecks } from "../export/index.ts";
 import { sessionInput } from "./live-input.ts";
 import { frameTransition } from "./live-motion.ts";

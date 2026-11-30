@@ -7,7 +7,7 @@ import { loadOrganizations, organizationExamples } from "./marketplace.js";
 import { designFiles } from "../src/simulation/export/index.ts";
 import { readSource } from "@noopolis/model/folder";
 import { liveSessionFiles } from "../src/simulation/live/index.ts";
-import { captureTemplate, blankProject, projectFromTemplate } from "../src/presets/index.js";
+import { captureTemplate, blankProject, projectFromTemplate } from "../src/simulation/catalog/index.ts";
 import { FORMAT, teamFields, focusSkin, sceneKind, type Society, type Team } from "@noopolis/model";
 import { parse } from "yaml";
 import { libraryGroups } from "../src/library/index.js";
@@ -15,11 +15,8 @@ import type { TestContext } from "vitest";
 
 interface Example { slug: string; design: Society }
 const loaded = async (base: string): Promise<Example[]> => loadOrganizations(base);
-// Typed views of the plain JS builder functions these tests call.
-const view = <T>(value: unknown): T => value as T;
-const blank = view<(name: string, kind: string, skin?: string) => Society>(blankProject);
+const blank = blankProject;
 const team = teamFields;
-const capture = view<(society: Society, node?: Team) => unknown>(captureTemplate);
 
 const designDocument = (society: Society) => JSON.stringify({ format: FORMAT, society });
 
@@ -42,7 +39,7 @@ test("folder-only contributions compile in stable order, from native Spawnfile a
   await writeFile(path.join(folder, "COIL.md"), "Check the signal log.");
   const small = blank("Evening desk", "organization", "summit");
   small.teams.push({
-    ...team("home", "Home", small.rootGroupId),
+    ...team("home", "Home", small.rootGroupId ?? null),
     groupType: "Household",
     sceneRenderer: "city",
   });
@@ -69,7 +66,9 @@ test("folder-only contributions compile in stable order, from native Spawnfile a
   assert.equal(radio.projectType, "organization");
   assert.equal(radio.teams[0]?.leadId, radio.people[0]?.id);
   assert.equal(radio.people[0]?.instructions, "Check the signal log.");
-  const project = projectFromTemplate(capture(first, first.teams[0]));
+  const firstRoot = first.teams[0];
+  assert.ok(firstRoot);
+  const project = projectFromTemplate(captureTemplate(first, firstRoot));
   const output = path.join(base, "export");
   await mkdir(output);
   for (const [name, contents] of Object.entries(designFiles(project))) {

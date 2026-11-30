@@ -1,7 +1,7 @@
 import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canalWard } from "../../../../presets/index.js";
+import { canalWard } from "../../../../simulation/catalog/index.ts";
 import { metropolisFloor } from "../../../shared/canvas2d/metropolis-layout.js";
 import { metropolisScene } from "./street-models.js";
 import { emptySociety, emptyWorkspace, STORAGE } from "@noopolis/model";

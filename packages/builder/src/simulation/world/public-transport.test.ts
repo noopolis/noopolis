@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse, stringify } from "yaml";
-import { canalMetropolis, registryWorld, blankProject } from "../../presets/index.js";
+import { canalMetropolis, registryWorld, blankProject } from "../catalog/index.ts";
 import { emptyWorkspace, validateSociety, type PublicTransport, type Society } from "@noopolis/model";
 import { paletteSections } from "../../editor/index.js";
 import { authoredPublicServices, authoredStreetTraffic, configurePublicTransport, effectivePublicTransport, readPublicTransport } from "@noopolis/model";

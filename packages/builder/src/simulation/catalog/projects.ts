@@ -1,20 +1,24 @@
 import { chosenSkin, emptySociety, teamFields, uid, validateSociety, setSkin, reidProject } from "@noopolis/model";
-import { presets, societyPresets, registryEntry, registryTemplate } from "./presets.js";
-import { captureTemplate } from "./templates.js";
+import type { Society, Team } from "@noopolis/model";
+import { presets, societyPresets, registryEntry, registryTemplate } from "./presets.ts";
+import { captureTemplate } from "./templates.ts";
+import type { LibraryItem, ProjectLibrary, Template } from "./catalog-types.ts";
 
-export const projectKinds = {
+export type ProjectKind = "society" | "organization" | "team";
+export const projectKinds: Record<ProjectKind, { name: string; icon: string }> = {
   society: { name: "Society", icon: "globe" },
   organization: { name: "Organization", icon: "org" },
   team: { name: "Team", icon: "people" },
 };
-export const kindOfProject = (s) => s.projectType || "society";
-export const projectRoot = (s) => s.teams.find((t) => t.id === s.rootGroupId) || s;
+const isProjectKind = (type: string): type is ProjectKind => Object.hasOwn(projectKinds, type);
+export const kindOfProject = (s: Society): string => s.projectType || "society";
+export const projectRoot = (s: Society): Society | Team => s.teams.find((t) => t.id === s.rootGroupId) || s;
 
 // Where the Library lists a template: its registry kind, else its document type.
-export const libraryKind = (template) => template.libraryKind || templateType(template);
+export const libraryKind = (template: LibraryItem): string => template.libraryKind || templateType(template);
 
-export function blankProject(name, type = "society", skin = "", architecture = "") {
-  if (!Object.hasOwn(projectKinds, type)) throw Error("Choose a project type.");
+export function blankProject(name: string, type = "society", skin = "", architecture = ""): Society {
+  if (!isProjectKind(type)) throw Error("Choose a project type.");
   const project = emptySociety(name);
   project.projectType = type;
   if (type === "society") project.liveSession = { publicTransport: {} };
@@ -28,28 +32,29 @@ export function blankProject(name, type = "society", skin = "", architecture = "
   return project;
 }
 
-export function templateType(template) {
+export function templateType(template: LibraryItem): ProjectKind {
   if (template.societyPreset) return "society";
   if (template.marketplaceSlug) return "organization";
-  const root = template.teams.find((t) => t.id === template.root);
+  const root = template.teams?.find((t) => t.id === template.root);
   return root?.groupType === "Organization" ? "organization" : "team";
 }
 
-export function availableProjectName(data, base) {
+export function availableProjectName(data: ProjectLibrary, base: string): string {
   let name = base;
   for (let i = 2; data.societies.some((project) => project.name === name); i++) name = base + " " + i;
   return name;
 }
 
-export function copyProject(project, name) {
+export function copyProject(project: Society, name: string): Society {
   const copy = structuredClone(project);
   copy.name = name;
   return reidProject(copy, uid(name));
 }
 
-export function projectFromTemplate(template, name = template.name) {
+export function projectFromTemplate(template: Template | undefined, name = template?.name): Society {
+  if (!template || name === undefined) throw Error("Choose a preset from the Library.");
   const type = templateType(template);
-  if (type === "society") {
+  if (template.societyPreset) {
     const s = copyProject(template.societyPreset, name);
     s.projectType = type;
     validateSociety(s);
@@ -57,16 +62,17 @@ export function projectFromTemplate(template, name = template.name) {
   }
   const { teams, people, relations } = structuredClone(template);
   const root = teams.find((t) => t.id === template.root);
+  if (!root) throw Error("This template is missing its root group.");
   root.name = name;
   delete root.position;
-  const s = {
+  const s: Society = {
     ...emptySociety(name, root.description),
     ...structuredClone(template.projectSettings || {}),
     projectType: type,
     rootGroupId: root.id,
     ...(template.worldFiles ? { worldFiles: structuredClone(template.worldFiles) } : {}),
     ...(template.follows ? { follows: structuredClone(template.follows) } : {}),
-    ...(root.cityLandscape ? { cityLandscape: root.cityLandscape } : {}),
+    ...(typeof root.cityLandscape === "string" && root.cityLandscape ? { cityLandscape: root.cityLandscape } : {}),
     ...(root.cityArchitecture ? { cityArchitecture: root.cityArchitecture } : {}),
     teams,
     people,
@@ -77,18 +83,18 @@ export function projectFromTemplate(template, name = template.name) {
   return s;
 }
 
-export function reusableProjects(data, exclude) {
+export function reusableProjects(data: ProjectLibrary, exclude?: string): Template[] {
   return data.societies
     .filter((s) => s.id !== exclude)
     .map((s) => captureTemplate(s, projectRoot(s), "project:" + s.id));
 }
 
-export function projectTemplates(data, exclude) {
+export function projectTemplates(data: ProjectLibrary, exclude?: string): Template[] {
   return [...societyPresets, ...presets, ...reusableProjects(data, exclude), ...data.favourites];
 }
 
 /** The project document a registry entry creates, with a stable id: <kind>-<slug>. A skin shows its preview. */
-export function registryDocument(ref) {
+export function registryDocument(ref: string): Society {
   const entry = registryEntry(ref);
   const project = projectFromTemplate(registryTemplate(entry.kind === "skin" ? entry.preview : ref));
   if (entry.kind === "skin") setSkin(project, project, entry.slug);

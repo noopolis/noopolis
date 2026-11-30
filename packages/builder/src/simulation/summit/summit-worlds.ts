@@ -169,4 +169,3 @@ export function summitWorld(
   return project;
 }
 
-export const summitWorlds: Society[] = [summitWorld("G7"), summitWorld("G20")];

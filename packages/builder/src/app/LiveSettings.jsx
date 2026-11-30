@@ -2,7 +2,7 @@ import * as React from "react";
 import { parseDocument } from "yaml";
 import { configureDaylight, configureWeather, applyWorldTransport, readWorldTransport } from "../simulation/world/index.ts";
 import { daylightState, forecastState, simulationSource, tickMinutes, defaultForecast, TRAVEL_MODES } from "@noopolis/model";
-import { canAddCanalRoutines, adoptSavedCanalRoutines, streetTrafficSetting } from "../presets/index.js";
+import { canAddCanalRoutines, adoptSavedCanalRoutines, streetTrafficSetting } from "../simulation/catalog/index.ts";
 import { PublicTransportFields } from "./PublicTransportFields.jsx";
 
 export function LiveSettings({ project, input, onSave, close }) {

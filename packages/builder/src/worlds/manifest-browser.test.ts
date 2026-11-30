@@ -21,7 +21,7 @@ import { editorPane } from "../editor/editor-view.js";
 import { initialView } from "../app/page-state.js";
 import { drawIcons } from "../ui/index.ts";
 import { skins } from "./contract/skins.ts";
-import { canalWard } from "../presets/canal-ward.js";
+import { canalWard } from "../simulation/catalog/canal-ward.ts";
 import { worldEngines } from "./manifest.ts";
 import { dressingOf } from "./contract/dressing.ts";
 import { runWorldContractTests } from "./contract/world-contract.ts";
@@ -42,7 +42,7 @@ interface Engine { createSession(input: unknown): Session; sessionInput(files: u
 
 async function framesFor(id: EngineId, ticks: number): Promise<Record<string, unknown>[]> {
   const [{ canalWard }, { projectFiles }, { engineModule }] = await Promise.all([
-    import("../presets/index.js"), import("../simulation/export/index.ts"), import("../simulation/live/index.ts"),
+    import("../simulation/catalog/index.ts"), import("../simulation/export/index.ts"), import("../simulation/live/index.ts"),
   ]);
   const design = id === "street" ? canalWard(3) : { ...canalWard(3), sceneRenderer: id };
   const { createSession, sessionInput }: Engine = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));

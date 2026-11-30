@@ -13,7 +13,7 @@ import { buildingLocator } from "../../../shared/canvas2d/live-anchors.js";
 import { emptyWorkspace, STORAGE, teamFields, validateSociety } from "@noopolis/model";
 import { agentPose, normalizeLiveFrame } from "../../../contract/live-frame.ts";
 import { frameTransition } from "../../../../simulation/live/index.ts";
-import { blankProject } from "../../../../presets/index.js";
+import { blankProject } from "../../../../simulation/catalog/index.ts";
 
 const distance = (p, q) => Math.hypot(...p.map((value, i) => value - q[i]));
 

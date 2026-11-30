@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { parse } from "yaml";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
-import { canalMetropolis } from "../../../../presets/index.js";
+import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { steppedBridge } from "../layout/street-footbridge.ts";
 import { verifyClearance } from "../../../../../scripts/verify-clearance.mjs";
 import { streetWorldSource } from "@noopolis/model";
