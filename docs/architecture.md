@@ -18,8 +18,10 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   `liveSessionFiles` from `@noopolis/builder/live`.
 - The CLI depends on the model and the builder, never the reverse. It imports
   builder modules by package name, so every builder module it needs must be in
-  the builder's `files` list; a tarball test enforces it. It serves the
-  builder's static build from `@noopolis/builder/dist`.
+  the builder's `files` list; a tarball test enforces it. tsup bundles those
+  modules into the CLI, because part of the builder source is TypeScript and
+  Node does not strip types inside `node_modules`. It serves the builder's
+  static build from `@noopolis/builder/dist`.
 - `exports/` in the CLI holds the harness files copied into exported projects.
   The builder build embeds them as text. They stay plain JavaScript because
   they run with plain `node` in the user's project.
@@ -73,17 +75,41 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 ## Builder layers
 
 - `packages/builder/src` is split into feature folders, each behind an
-  `index.js` barrel, in layers from bottom to top: core, graphics, robot,
-  render, street-network, interiors, ui, city, street-places, live, export,
-  world, summit, presets, orbit, building, street-view, scene, forms,
-  library, editor, app, plus `assets/`. Every folder may import
-  `@noopolis/model`.
+  `index.js` barrel, in layers from bottom to top: core, ui, worlds, live,
+  export, world, summit, presets, forms, library, editor, app, plus
+  `assets/`. Every folder may import `@noopolis/model`.
 - Files went where their imports put them, so the folder graph is acyclic.
   dependency-cruiser fails on cycles, orphans, unreachable modules,
   unresolvable imports, devDependencies in shipped code, relative imports
   across workspaces, builder imports of the CLI, code in the registry, imports
   that bypass a barrel, and production imports of a higher layer. Tests may
   reach higher layers for fixtures.
+
+## World engines (phase 4 of the rewrite)
+
+- `worlds/` holds three engines: street (city, metropolis, Roman Empire),
+  building (office building, summit hall, robot mind) and hierarchy. Summit
+  and mind are art sets of the building engine, not engines of their own: the
+  same cutaway building view draws them, with summit decks and the mind's
+  voice as options.
+- `WorldEngine` (`worlds/contract/`) is the seam: `mount` with a canvas, the
+  project, view state, callbacks and the skin's dressing returns a view
+  (`draw`, `resize`, `zoom`, `fit`, `pick`, `setLiveFrame`, `dispose`), and
+  `thumbnail` draws a still. `worlds/manifest.ts` lists the engines; the host
+  mounts whichever one a skin names. React panes and three.js scenes replace
+  one manifest entry at a time.
+- Each engine splits `layout/` (pure geometry, strict TypeScript) from
+  `canvas2d/` (drawing, JavaScript until three.js replaces it); `shared/`
+  holds what two engines use. Houses and offices are entered from streets, so
+  most interior and building geometry is shared, and the building engine's own
+  layout is small.
+- The street scene models build layout and meshes in one pass, and the live
+  session needs them in Node, so the session reaches DOM-free canvas2d code
+  through `contract/services.ts`. Splitting scene models into layout and
+  dressing comes with three.js.
+- The skin's vocabulary and transport names reach engines through the
+  contract. The street engine names vehicles and transit with them, so the
+  Roman Empire's cars are carts and its boats are Roman boats.
 
 ## Model and world
 
@@ -152,7 +178,7 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 
 - Move `world/` into the model once street geometry no longer needs the
   scene meshes.
-- Feed skin vocabulary, transport dressings and behavior overrides into the
-  renderers and the simulation; today they are declared data only.
+- Feed behavior overrides into the simulation and the rest of the skin
+  vocabulary into labels; today only vehicle and transit names use it.
 - Port the plain-JS panes to React.
 - Replace the canvas renderers with three.js.
