@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { test } from "vitest";
 import type { Browser } from "playwright-core";
 import { driver, launchChrome, playwrightDisabledFeatures } from "./chrome-driver.ts";
@@ -24,4 +28,23 @@ test("the driver keeps Playwright's disabled features in the one --disable-featu
     const features = only?.split("=")[1]?.split(",") ?? [];
     for (const feature of playwrightDisabledFeatures) assert.ok(features.includes(feature), feature);
     assert.equal(features.includes("MacAppCodeSignClone"), process.platform === "darwin");
+  });
+
+test("every reload of a file:// page starts with the localStorage the previous document wrote",
+  { skip: !driver, timeout: 30000 }, async t => {
+    const dir = await mkdtemp(path.join(tmpdir(), "noopolis-storage-"));
+    t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
+    const file = path.join(dir, "page.html");
+    await writeFile(file, "<!doctype html><script>window.started = localStorage.getItem('saved');</script>");
+    const browser = await launchChrome();
+    t.onTestFinished(() => browser.close());
+    const page = await browser.newPage();
+    await page.goto(pathToFileURL(file).href);
+    const seen: (string | null)[] = [];
+    for (let i = 0; i < 10; i++) {
+      await page.evaluate((n) => localStorage.setItem("saved", String(n)), i);
+      await page.reload();
+      seen.push(await page.evaluate(() => (window as Window & { started?: string | null }).started ?? null));
+    }
+    assert.deepEqual(seen, Array.from({ length: 10 }, (_, i) => String(i)));
   });
