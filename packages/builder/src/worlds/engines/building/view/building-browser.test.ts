@@ -144,10 +144,13 @@ test(
     const seen = await midway();
     assert.ok(seen.at > 3 && seen.at < 4 && seen.weights.length === 2, JSON.stringify(seen));
     await pane.locator('.floor-stepper [data-step="1"]').evaluate((el: HTMLElement) => el.click());
-    await page.clock.runFor(1000);
+    // The rest of the cut plays in real time: every fake frame is a full software GL draw, and the live
+    // playback blends its own ticks through any window the clock runs.
+    await page.clock.resume();
+    await page.waitForFunction(() =>
+      Number.isInteger(Number(document.querySelector<HTMLElement>(".building-pane")?.dataset["floorPosition"])));
     const back = await midway();
     assert.ok(back.at === 4 && back.weights.length === 1, JSON.stringify(back));
-    await page.clock.resume();
     assert.ok(
       seen.weights.every((a) => a > 0 && a < 1) && Math.abs((seen.weights[0] ?? 0) + (seen.weights[1] ?? 0) - 1) < 0.001,
     );
