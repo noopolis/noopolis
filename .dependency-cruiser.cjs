@@ -2,8 +2,10 @@
 const SRC = "^packages/builder/src/";
 
 // Builder feature folders, lowest layer first. A folder imports only folders before it.
-const LAYERS = ["ui", "worlds", "live", "export", "world", "summit", "presets", "simulation", "workbench/shared", "forms",
+const LAYERS = ["ui", "worlds", "simulation", "live", "export", "world", "summit", "presets", "workbench/shared", "forms",
   "library", "editor", "workbench", "app"];
+// simulation/ features, lowest first: each imports only the ones before it, through their barrels.
+const SIMULATION = ["live", "export", "world", "summit", "catalog"];
 // workbench/shared/ is a layer of its own below the workbench features.
 const layerPath = (folder) => (folder === "workbench" ? `${SRC}workbench/(?!shared/)` : `${SRC}${folder}/`);
 // A folder's public entry: its index barrel, or for simulation/ and workbench/ each feature's own barrel.
@@ -88,6 +90,31 @@ const layerRules = LAYERS.slice(0, -1).map((folder, index) => ({
   to: { path: LAYERS.slice(index + 1).map(layerPath) },
 }));
 
+const simulationRules = SIMULATION.slice(0, -1).map((feature, index) => ({
+  name: "simulation-" + feature,
+  comment: `simulation/${feature} imports only the simulation features listed before it in SIMULATION.`,
+  severity: "error",
+  from: { path: `${SRC}simulation/${feature}/`, pathNot: TEST },
+  to: { path: `${SRC}simulation/(${SIMULATION.slice(index + 1).join("|")})/` },
+}));
+
+const nestedRules = [
+  {
+    name: "nested-barrels",
+    comment: "Inside simulation/ and workbench/, a feature reaches another feature only through its index.ts.",
+    severity: "error",
+    from: { path: `${SRC}(simulation|workbench)/([^/]+)/` },
+    to: { path: `${SRC}$1/`, pathNot: [`${SRC}$1/$2/`, `${SRC}$1/[^/]+/index\\.ts$`] },
+  },
+  {
+    name: "workbench-features-apart",
+    comment: "Workbench features never import each other; what two of them need lives in workbench/shared/.",
+    severity: "error",
+    from: { path: `${SRC}workbench/([^/]+)/`, pathNot: [`${SRC}workbench/shared/`, TEST] },
+    to: { path: `${SRC}workbench/`, pathNot: [`${SRC}workbench/$1/`, `${SRC}workbench/shared/`] },
+  },
+];
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
@@ -163,6 +190,8 @@ module.exports = {
     },
     ...worldRules,
     ...layerRules,
+    ...simulationRules,
+    ...nestedRules,
   ],
   options: {
     doNotFollow: { path: "node_modules" },
