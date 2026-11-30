@@ -25,7 +25,7 @@ pnpm verify
 | `packages/noopolis/` | `noopolis` | CLI: folder launcher, `create`, exported harness files |
 | `packages/registry/` | `@noopolis/registry` and `@noopolis/{society,org,team,skin}-*` | One package per Library preset |
 | `website/` | `@noopolis/website` | Static Astro site: builder at `/`, `/docs`, `/blog` |
-| `scripts/` | | Registry generator, `pnpm verify` and the shrink-only ratchet lists |
+| `scripts/` | | Registry generator and `pnpm verify` |
 
 `pnpm verify` builds everything, checks the dependency rules, lints, type-checks
 and runs the tests; CI runs exactly that. `pnpm verify:fast` checks only the

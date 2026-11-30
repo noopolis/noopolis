@@ -16,7 +16,7 @@ A pnpm workspace (Node.js 22.18 or later, pnpm from `packageManager`).
 | `packages/noopolis/` | `noopolis` | The CLI: folder launcher, `create`, and `exports/` harness files. TypeScript built with tsup. |
 | `packages/registry/` | `@noopolis/registry` | Societies, organizations, teams and skins as hand-edited data, indexed by the generated `registry.json`. |
 | `website/` | `@noopolis/website` | The static Astro site: builder at `/`, docs at `/docs`, blog at `/blog`. |
-| `scripts/` | (repo) | Registry index writer, `verify.ts`, and the shrink-only ratchet lists in `ratchets/`. |
+| `scripts/` | (repo) | Registry index writer and `verify.ts`. |
 
 Each package has one `AGENTS.md` (with a `CLAUDE.md` symlink). Read it before
 working there.
@@ -36,20 +36,16 @@ pnpm registry        # rewrite packages/registry/registry.json
 
 `pnpm verify` runs, in order: build, dependency rules (`pnpm lint:deps`),
 ESLint (`pnpm lint`), types (`tsc -b`) and Vitest, whose suite includes the
-registry drift check and the ratchets. It stops at the first failure and
+registry drift check. It stops at the first failure and
 prints each step's time.
 
 ## Rules
 
 - Strict TypeScript everywhere (`tsconfig.base.json`), no `any`, explicit or
-  implicit. The builder's world drawing code (`worlds/**/canvas2d/`) stays
-  JavaScript until three.js replaces it, one engine at a time
-  ([docs/three-migration.md](docs/three-migration.md)); at that boundary, name
-  the shape you rely on instead of reaching for `any`.
-- Ratchets only shrink: `scripts/ratchets/raw-html.txt` (files that still
-  write raw HTML) and `scripts/ratchets/builder-js.txt` (builder JavaScript
-  files); both list only `worlds/` files now. A test fails if a listed file no
-  longer needs its line.
+  implicit, no `@ts-nocheck`. ESLint rejects JavaScript files in the builder
+  source, raw HTML writes (`innerHTML`, `outerHTML`, `insertAdjacentHTML`) and,
+  outside the street and shared world tests, casts through `unknown`. All three
+  world engines draw with three.js ([docs/three-migration.md](docs/three-migration.md)).
 - Other workspaces import builder code by package name, one feature barrel at
   a time (`@noopolis/builder/<feature>`). Design logic that needs no DOM lives
   in `@noopolis/model`, which imports no other workspace. The builder never imports the CLI;

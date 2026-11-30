@@ -99,19 +99,16 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   `thumbnail` draws a still. `worlds/manifest.ts` lists the engines; the host
   mounts whichever one a skin names. React panes and three.js scenes replace
   one manifest entry at a time.
-- Each engine splits `layout/` (pure geometry, strict TypeScript) from
-  `canvas2d/` (drawing, JavaScript until three.js replaces it); `shared/`
-  holds what two engines use. The hierarchy engine was the three.js pilot: a
-  DOM-free frame and renderer in `three/`, the DOM side in `view/`, and an
-  orbit camera built from the model's `projectOrbit` in `shared/three/`
-  ([three-migration.md](three-migration.md)). The building engine followed;
-  it still builds its scene meshes with the code it shares with the street. Houses and offices are entered from streets, so
-  most interior and building geometry is shared, and the building engine's own
-  layout is small.
-- The street scene models build layout and meshes in one pass, and the live
-  session needs them in Node, so the session reaches DOM-free canvas2d code
-  through `contract/services.ts`. Splitting scene models into layout and
-  dressing comes with three.js.
+- Each engine and `shared/` split `layout/` (pure geometry), `three/`
+  (DOM-free meshes and the three.js renderer) and `view/` (the DOM side). The
+  hierarchy engine was the three.js pilot, the building engine followed and
+  the street engine came last; all three draw through three.js
+  ([three-migration.md](three-migration.md)). Houses and offices are entered
+  from streets, so most interior and building geometry is shared, and the
+  building engine's own layout is small.
+- The street scene builders (`engines/street/three/`) still lay out and mesh a
+  scene in one pass, and the live session needs them in Node, so the session
+  reaches that DOM-free `three/` code, typed, through `contract/services.ts`.
 - The skin's vocabulary and transport names reach engines through the
   contract. The street engine names vehicles and transit with them, so the
   Roman Empire's cars are carts and its boats are Roman boats.
@@ -163,8 +160,9 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   through `playwright-core` when `NOOPOLIS_PLAYWRIGHT` is set.
 - Golden render snapshots of the seven skin presets guard the planned move of
   the renderers to three.js and the panes to React.
-- ESLint bans `any` in TypeScript and new raw HTML writes. Shrink-only lists
-  track the remaining raw HTML writers and builder JavaScript files.
+- ESLint bans `any`, `@ts-nocheck`, raw HTML writes and JavaScript files in
+  the builder source. The shrink-only lists that tracked the last JavaScript
+  and raw HTML files emptied with the street port and were removed.
 - `pnpm verify` is the single pass/fail check and is exactly what CI runs.
 
 ## Model package (phase 2 of the rewrite)
@@ -181,8 +179,8 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 
 ## React panes (phase 5 of the rewrite)
 
-- The builder is strict TypeScript; only the canvas2d drawing code in
-  `worlds/` stays JavaScript, on the ratchets, until three.js.
+- The builder is strict TypeScript; the world drawing code followed when the
+  street engine moved to three.js.
 - Every pane is a React component rendering the DOM the string panes used to
   build, so the browser tests and golden renders held. Clicks still flow
   through `data-action` delegation to the dispatcher in `app/`.
@@ -203,9 +201,7 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 
 ## Planned
 
-- Move `world/` into the model once street geometry no longer needs the
-  scene meshes.
+- Split the street scene builders into layout and meshes, so the live
+  session reads layout alone; then move `world/` into the model.
 - Feed behavior overrides into the simulation and the rest of the skin
   vocabulary into labels; today only vehicle and transit names use it.
-- Replace the street canvas renderer with three.js, following the hierarchy
-  and building engines ([three-migration.md](three-migration.md)).
