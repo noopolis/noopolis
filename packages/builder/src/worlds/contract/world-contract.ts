@@ -1,6 +1,6 @@
 // The contract every world engine keeps, checked in a real browser page:
 // mount, live frames, pick, resize and dispose run without throwing, and dispose leaves no
-// listener on a live node and no animation frame running. scripts/world-contract-driver.ts runs
+// listener on a live node, no animation frame running and, for a WebGL view, no GPU geometry or texture. scripts/world-contract-driver.ts runs
 // it in headless Chrome for each engine in the manifest.
 import type { Society } from "@noopolis/model";
 import type { LiveFrame, WorldActions, WorldDressing, WorldEngine, WorldUi, WorldView } from "./world-engine.ts";
@@ -21,6 +21,8 @@ export interface WorldContractReport {
   picks: (string | null)[];
   listenersAfterDispose: string[];
   framesAfterDispose: number;
+  // What a WebGL view still holds on the GPU after dispose (memory()); null for 2D views.
+  gpuAfterDispose: { geometries: number; textures: number } | null;
 }
 
 interface Registration { target: EventTarget; type: string; listener: unknown; capture: boolean }
@@ -82,7 +84,9 @@ function check(condition: unknown, message: string): asserts condition {
 
 export async function runWorldContractTests(engine: WorldEngine, fixture: WorldContractFixture): Promise<WorldContractReport> {
   const { project, ui, dressing, frames, canvas } = fixture;
-  const report: WorldContractReport = { engine: engine.id, steps: [], picks: [], listenersAfterDispose: [], framesAfterDispose: 0 };
+  const report: WorldContractReport = {
+    engine: engine.id, steps: [], picks: [], listenersAfterDispose: [], framesAfterDispose: 0, gpuAfterDispose: null,
+  };
   const listeners = trackListeners(), animation = trackFrames();
   const pane = canvas.closest(".map-panel") ?? canvas.parentElement;
   check(pane, "The fixture canvas sits in a world pane");
@@ -114,7 +118,10 @@ export async function runWorldContractTests(engine: WorldEngine, fixture: WorldC
     view.resize();
     report.steps.push("resize");
     view.setLiveFrame(null);
+    const gpu = view.memory?.() ?? null;
+    if (gpu) check(gpu.geometries > 0, engine.id + " reports GPU memory but holds no geometry while mounted");
     view.dispose();
+    report.gpuAfterDispose = view.memory?.() ?? null;
     pane.replaceChildren();
     report.steps.push("dispose");
     // Flights and fades may finish their current frame; nothing may keep scheduling after that.
@@ -126,6 +133,8 @@ export async function runWorldContractTests(engine: WorldEngine, fixture: WorldC
     animation.restore();
   }
   check(!report.framesAfterDispose, engine.id + " keeps " + report.framesAfterDispose + " animation frames after dispose");
+  const gpu = report.gpuAfterDispose;
+  check(!gpu || (!gpu.geometries && !gpu.textures), engine.id + " keeps GPU resources after dispose: " + JSON.stringify(gpu));
   check(!report.listenersAfterDispose.length, engine.id + " leaks listeners: " + report.listenersAfterDispose.join(", "));
   return report;
 }
