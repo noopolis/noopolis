@@ -5,7 +5,7 @@ import { destinations } from "../library/index.js";
 import { projectRoot } from "../presets/index.js";
 import { pageUrl } from "../workbench/shared/index.ts";
 import { SocietyPreview } from "../workbench/shared/index.ts";
-import { Action, Icon } from "../ui/index.ts";
+import { Action, Icon } from "../ui/components.ts";
 import { SkinPreview, SkinPreviewLink } from "./WorldCover.jsx";
 
 function PaletteEntry({ item }) {

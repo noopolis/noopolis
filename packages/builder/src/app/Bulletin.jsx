@@ -2,7 +2,7 @@ import { AppLink } from "./AppLink.jsx";
 import * as React from "react";
 import { pageUrl } from "../workbench/shared/index.ts";
 import { downloadZip } from "../simulation/export/index.ts";
-import { Icon } from "../ui/index.ts";
+import { Icon } from "../ui/components.ts";
 import { Portrait } from "../workbench/shared/index.ts";
 import {
   board,

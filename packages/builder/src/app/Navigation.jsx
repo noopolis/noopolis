@@ -1,7 +1,7 @@
 import { AppLink } from "./AppLink.jsx";
 import * as React from "react";
 import { pageUrl } from "../workbench/shared/index.ts";
-import { Icon, Action } from "../ui/index.ts";
+import { Icon, Action } from "../ui/components.ts";
 import { kindOfProject, projectKinds } from "../presets/index.js";
 import { isSummitReplay } from "../summit/index.js";
 

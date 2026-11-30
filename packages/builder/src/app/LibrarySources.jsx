@@ -1,7 +1,7 @@
 import * as React from "react";
 import { assetKinds, exportLibrary } from "../library/index.js";
 import { pageUrl } from "../workbench/shared/index.ts";
-import { Icon } from "../ui/index.ts";
+import { Icon } from "../ui/components.ts";
 
 export function LibrarySources({ data, libraries, source, onSource, onCreate, hasPersonalEntries, children }) {
   const [mode, setMode] = React.useState("");

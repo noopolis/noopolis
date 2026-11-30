@@ -6,7 +6,7 @@ import { SocietyPreview } from "../workbench/shared/index.ts";
 import { folderDismissed } from "../simulation/export/index.ts";
 import { projectKinds, kindOfProject, projectTemplates, libraryKind } from "../presets/index.js";
 import { architectureKits } from "@noopolis/model";
-import { Action, Icon } from "../ui/index.ts";
+import { Action, Icon } from "../ui/components.ts";
 import { SkinPreview, WorldCover } from "./WorldCover.jsx";
 
 function Option({ action, id, icon, title, detail, className = "", society }) {

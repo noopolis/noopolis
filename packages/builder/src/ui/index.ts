@@ -1,5 +1,4 @@
-// The design system: icons, buttons and small text helpers. No domain imports.
-export { CanvasIcon, Icon } from "./Icon.tsx";
-export { Action, type ActionProps } from "./Action.tsx";
+// The design system's plain helpers: icon outlines and painting, escaping, counts and page flags. No domain
+// imports and no JSX, so Node can load it behind the simulation; React components are in ./components.ts.
 export { drawIcons, esc, iconMarkup, iconPaths, paintIcon, type IconName } from "./icons.ts";
 export { count, palettes, robotFaces } from "./text.ts";

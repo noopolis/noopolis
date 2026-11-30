@@ -9,7 +9,7 @@ const SIMULATION = ["live", "export", "world", "summit", "catalog"];
 // workbench/shared/ is a layer of its own below the workbench features.
 const layerPath = (folder) => (folder === "workbench" ? `${SRC}workbench/(?!shared/)` : `${SRC}${folder}/`);
 // A folder's public entry: its index barrel, or for simulation/ and workbench/ each feature's own barrel.
-const BARRELS = [`${SRC}[^/]+/index\\.(js|ts)$`, `${SRC}(simulation|workbench)/[^/]+/index\\.ts$`];
+const BARRELS = [`${SRC}[^/]+/index\\.(js|ts)$`, `${SRC}ui/components\\.ts$`, `${SRC}(simulation|workbench)/[^/]+/index\\.ts$`];
 
 const TEST = "\\.test\\.[jt]s$";
 // Files that run on their own rather than being imported.

@@ -2,7 +2,7 @@ import * as React from "react";
 import { TopBar, WorkspaceNav } from "./Navigation.jsx";
 import { SavedProjects, Welcome } from "./Welcome.jsx";
 import { LibraryHeader, LibraryResults, LibrarySidebar, useLibraryBrowser } from "./Library.jsx";
-import { Icon } from "../ui/index.ts";
+import { Icon } from "../ui/components.ts";
 import { About } from "./About.jsx";
 
 export function BrowseWorkspace({ data, project, ui, libraries, onAction, onCreate }) {

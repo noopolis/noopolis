@@ -5,7 +5,7 @@ import { libraryKind } from "../presets/index.js";
 import { transportAction } from "../world/index.js";
 import { bulletinUrl } from "../workbench/shared/index.ts";
 import { AppLink } from "./AppLink.jsx";
-import { Action, Icon } from "../ui/index.ts";
+import { Action, Icon } from "../ui/components.ts";
 import { LibraryCover } from "./LibraryCover.jsx";
 import { Portrait } from "../workbench/shared/index.ts";
 import { SkinPreview } from "./WorldCover.jsx";

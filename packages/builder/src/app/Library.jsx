@@ -4,7 +4,7 @@ import { useSearch } from "wouter/use-browser-location";
 import { closeSkinPreview, openSkinPreview } from "../editor/index.js";
 
 import { categories, categoryHelp, libraryGroups, destinations, editLibraryAgent } from "../library/index.js";
-import { Icon } from "../ui/index.ts";
+import { Icon } from "../ui/components.ts";
 import { LibraryCard } from "./LibraryCard.jsx";
 import { LibrarySources } from "./LibrarySources.jsx";
 import { LibraryEntryDialog } from "./LibraryEntryDialog.jsx";

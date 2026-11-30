@@ -1,6 +1,6 @@
 import * as React from "react";
 import { coverKind, libraryDesign } from "../presets/index.js";
-import { Icon } from "../ui/index.ts";
+import { Icon } from "../ui/components.ts";
 import { Portrait } from "../workbench/shared/index.ts";
 import { WorldCover } from "./WorldCover.jsx";
 
