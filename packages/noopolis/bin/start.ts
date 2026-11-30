@@ -18,7 +18,7 @@ try {
     const plugins = folder ? [developmentFolder(path.resolve(folder))] : [];
     // An explicit --port, including 0 for any free port, overrides the config's fixed dev port.
     const explicitPort = argv.some((a) => a === "--port" || a.startsWith("--port="));
-    const dev = await createServer({ root: BUILDER_ROOT, configFile: config, plugins, server: explicitPort && port !== undefined ? { port } : {} });
+    const dev = await createServer({ root: BUILDER_ROOT, configFile: config, configLoader: "native", plugins, server: explicitPort && port !== undefined ? { port } : {} });
     await dev.listen();
     dev.printUrls();
     dev.bindCLIShortcuts({ print: true });
