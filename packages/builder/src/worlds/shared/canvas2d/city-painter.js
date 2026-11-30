@@ -226,7 +226,8 @@ export function cityPainter(canvas, mesh) {
       let far = extent(mesh);
       for (const layer of overlay?.layers || []) far = Math.max(far, extent(layer.mesh));
       for (const slot of scene.slots) far = Math.max(far, slot.extent);
-      for (const body of traffic || []) far = Math.max(far,
+      // Size the depth range from the meshes actually drawn, so a body draws the same however it was detailed.
+      for (const body of bodies.traffic || []) far = Math.max(far,
         Math.abs(body.at[0]) + Math.abs(body.at[1]) + Math.abs(body.at[2]) + 2 * body.mesh.radius * body.scale);
       const inverseFar = 1 / (Math.max(far,districts?.extent || 0) + 2);
       gl.viewport(0, 0, canvas.width, canvas.height);
