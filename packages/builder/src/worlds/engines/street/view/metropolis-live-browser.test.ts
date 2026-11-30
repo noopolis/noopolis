@@ -6,6 +6,7 @@ import { test } from "vitest";
 import { canalWard } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace, STORAGE, type Person, type Society, type Workspace } from "@noopolis/model";
 import { must } from "../../../shared/layout/layout-test-support.ts";
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 
@@ -17,8 +18,7 @@ test("a Canal Metropolis resident is visible in the apartment, on the commute an
   project.liveSession = { ...project.liveSession, weather: false };
   const [worker, student] = [must(project.people[0]), must(project.people[1])];
   const [home, workplace] = [must(worker.teamIds[0]), must(worker.teamIds[1])];
-  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 } });
   const capture = async (name: string) => {
@@ -79,8 +79,7 @@ test("a Canal Metropolis resident is visible in the apartment, on the commute an
 test("the city preset opens from Welcome, shows walkable paths and sleeps when hidden", {
   skip: !driver, timeout: 30000,
 }, async t => {
-  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 }, offline: true });
   const errors: string[] = [];

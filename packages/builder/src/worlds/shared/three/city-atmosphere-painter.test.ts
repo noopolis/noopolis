@@ -12,6 +12,7 @@ import type { PaintOverlay } from "../view/city-software-support.ts";
 import type { SceneCamera } from "../layout/scene-camera.ts";
 import type { CityLight } from "../layout/city-lighting.ts";
 import type { CityMesh } from "./city-mesh.ts";
+import { launchChrome } from "../../../../scripts/chrome-driver.ts";
 
 declare global { interface Window { probe(backend: Backend): Probe } }
 
@@ -149,13 +150,13 @@ test("software depth, blending, lighting and cached redraws use actual world coo
 describe.skipIf(!process.env.NOOPOLIS_PLAYWRIGHT)("the same atmospheric pixels respect roofs, cars and cloud depth in WebGL and the software painter", () => {
   let page: Page;
   beforeAll(async () => {
-    const [{ chromium },{ build }] = await Promise.all([import(process.env.NOOPOLIS_PLAYWRIGHT ?? "playwright-core") as Promise<typeof import("playwright-core")>, import("esbuild")]);
+    const { build } = await import("esbuild");
     const bundle = await build({ stdin: { resolveDir: fileURLToPath(new URL(".", import.meta.url)), contents: [
       'import {countGl,testPainter} from "../view/painter-test-support.ts";import {cityMesh} from "./city-mesh.ts";',
       'import {cityLighting} from "../layout/city-lighting.ts";import {trafficInstances} from "./traffic-models.ts";',
       "window.probe = backend => ("+inspect.toString()+")(backend,(canvas,mesh) => testPainter(backend,canvas,mesh),cityMesh,cityLighting,trafficInstances,countGl);",
     ].join("\n") }, bundle: true, format: "iife", write: false });
-    const browser = await chromium.launch({ channel: "chrome", headless: true });
+    const browser = await launchChrome();
     page = await browser.newPage({ offline: true });
     await page.addScriptTag({ content: bundle.outputFiles[0]?.text ?? "" });
     return () => browser.close();

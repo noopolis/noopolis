@@ -5,6 +5,7 @@ import type { Browser } from "playwright-core";
 import { test, type TestContext } from "vitest";
 import { registryWorld } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const options = { skip: !driver, timeout: 60000 };
@@ -17,8 +18,7 @@ declare global {
 interface TownOptions { phone?: boolean; place?: string; rotation?: { yaw: number; tilt: number } }
 
 const launch = async (): Promise<Browser> => {
-  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
-  return chromium.launch({ headless: true, channel: "chrome" });
+  return launchChrome();
 };
 
 async function openTown(t: TestContext, { phone = false, place, rotation }: TownOptions = {}) {

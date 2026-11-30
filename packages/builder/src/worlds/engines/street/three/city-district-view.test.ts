@@ -14,6 +14,7 @@ import { createDistrictView } from "./city-district-view.ts";
 import { districtBoundary } from "./city-district-geometry.ts";
 import { streetFaceDepth } from "./street-vehicle-picking.ts";
 import type { DistrictFootprint } from "../layout/street-district-footprints.ts";
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 
 interface PilotResult {
   counts: { mint: number; rim: number; ink: number }[];
@@ -204,15 +205,14 @@ function renderPilot(backend: Backend, cityMesh: typeof import("../../../shared/
 test("WebGL and the software painter draw the same extrusions, footprints and real occlusion without a new upload on orbit", {
   skip:!process.env.NOOPOLIS_PLAYWRIGHT,
 },async t => {
-  const [{chromium},{build}]=await Promise.all([
-    import(process.env.NOOPOLIS_PLAYWRIGHT ?? "playwright-core") as Promise<typeof import("playwright-core")>,import("esbuild")]);
+  const { build } = await import("esbuild");
   const {outputFiles}=await build({stdin:{resolveDir:fileURLToPath(new URL(".",import.meta.url)),contents:
     'import {cityMesh} from "../../../shared/three/city-mesh.ts"; import {sceneCamera as cityCamera} from "../../../shared/layout/scene-camera.ts";' +
     'import {countGl,testPainter} from "../../../shared/view/painter-test-support.ts";' +
     'import {createDistrictView} from "./city-district-view.ts"; window.districtPilot=b=>('+
       renderPilot.toString()+')(b,cityMesh,cityCamera,testPainter,countGl,createDistrictView,'+shape.toString()+','+fence.toString()+');'
   },bundle:true,write:false,format:"iife"});
-  const browser=await chromium.launch({headless:true,channel:"chrome"}); t.onTestFinished(()=>browser.close());
+  const browser=await launchChrome(); t.onTestFinished(()=>browser.close());
   const page: Page=await browser.newPage({offline:true});
   await page.addScriptTag({content:outputFiles[0]?.text ?? ""});
   for(const backend of ["webgl","software"] as const) {

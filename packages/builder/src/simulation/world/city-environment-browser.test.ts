@@ -5,13 +5,14 @@ import { unzipSync } from "fflate";
 import { parse } from "yaml";
 import { canalMetropolis } from "../catalog/index.ts";
 import { emptyWorkspace, STORAGE, type Society, type Workspace } from "@noopolis/model";
+import { launchChrome } from "../../../scripts/chrome-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("the offline city editor saves daylight and weather independently and downloads the edited world", {
   skip: !driver, timeout: 25000,
 }, async t => {
-  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core"), project: Society = canalMetropolis(1);
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const project: Society = canalMetropolis(1);
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true, reducedMotion: "reduce", acceptDownloads: true });
   const errors: string[] = [], remote: string[] = [];

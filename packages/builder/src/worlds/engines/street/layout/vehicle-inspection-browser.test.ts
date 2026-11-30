@@ -9,10 +9,10 @@ import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import { metropolisScene } from "./street-models.ts";
 import type { CameraPose } from "../../../shared/layout/scene-camera.ts";
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("World identifies the same car in its parking space, on the road and at work", { skip: !driver, timeout: 30000 }, async t => {
-  const { chromium } = await import(driver ?? "");
   const project = canalMetropolis(3), input = sessionInput(projectFiles(project)), native = parse(input.world);
   const original = must(must(input.privateVehicles).parked[0]), body = native.bodies[original.id];
   const label = (id: string): string => (input.places[id] as { label: string }).label;
@@ -23,7 +23,7 @@ test("World identifies the same car in its parking space, on the road and at wor
   if (url.protocol === "file:") url.searchParams.set("page", "canvas");
   else assert.ok(["localhost", "127.0.0.1"].includes(url.hostname));
   url.searchParams.set("project", project.id);
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1300, height: 840 } });
   page.setDefaultTimeout(7000);
@@ -46,6 +46,7 @@ test("World identifies the same car in its parking space, on the road and at wor
   await button("Close session panel").click();
   await button("Street plan").click();
   const space = await pane.locator(".orbit-space").boundingBox();
+  assert.ok(space);
   const cam = cityCamera(city.bounds, city.height, { zoom: 1, orbitPan: { x: 0, y: 0 } } as CameraPose, space.width, space.height, true);
   const tip = pane.locator(".city-tip[data-vehicle='" + original.id + "']");
   // Leave the car's center clear of any nearby map label in the top-down plan.

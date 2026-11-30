@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { STORAGE } from "@noopolis/model";
+import { launchChrome } from "./chrome-driver.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const repo = path.resolve(root, "../..");
@@ -69,8 +70,7 @@ test(
     const compiled = JSON.parse(await readFile(path.join(copy, "dist/marketplace.json"), "utf8")) as { organizationExamples: { slug: string }[] };
     assert.ok(compiled.organizationExamples.some((e) => e.slug === "signal-desk"));
 
-    const { chromium } = await import(driver) as typeof import("playwright-core");
-    const browser = await chromium.launch({ headless: true, channel: "chrome" });
+    const browser = await launchChrome();
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 390, height: 780 }, reducedMotion: "reduce" });
     page.setDefaultTimeout(7000);

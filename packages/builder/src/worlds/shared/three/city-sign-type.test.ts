@@ -7,6 +7,7 @@ import { drawSignLine, measureSign } from "./city-sign-type.ts";
 import type { SignLayout } from "./city-sign-type.ts";
 import { glyphs } from "../layout/city-sign-font.ts";
 import type { Point, SceneCamera } from "../layout/scene-camera.ts";
+import { launchChrome } from "../../../../scripts/chrome-driver.ts";
 
 declare global {
   interface Window { signPilot(backend: string): { gold: number; returns: number } }
@@ -109,7 +110,7 @@ test("every bundled glyph makes finite, nondegenerate convex caps and bounded mi
 
 test("a curved dimensional roof sign draws its bright face, shaded returns and an open counter in offline Chrome",
   { skip: !process.env.NOOPOLIS_PLAYWRIGHT }, async t => {
-    const [{ chromium }, { build }] = await Promise.all([import(process.env.NOOPOLIS_PLAYWRIGHT ?? "") as Promise<typeof import("playwright-core")>,import("esbuild")]);
+    const { build } = await import("esbuild");
     const { outputFiles } = await build({ stdin: { resolveDir: fileURLToPath(new URL(".",import.meta.url)),
       contents: `
         import { cityMesh } from "./city-mesh.ts";
@@ -138,7 +139,7 @@ test("a curved dimensional roof sign draws its bright face, shaded returns and a
           }
           painter.dispose(); canvas.replaceWith(copy);return {gold,returns};
         };` }, bundle:true,format:"iife",write:false });
-    const browser = await chromium.launch({ channel:"chrome",headless:true });
+    const browser = await launchChrome();
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ offline:true,viewport:{width:720,height:230} });
     await page.addScriptTag({ content:need(outputFiles?.[0]).text });

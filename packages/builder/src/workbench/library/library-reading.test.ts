@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { personalLibrary, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { launchChrome } from "../../../scripts/chrome-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const offline = new URL("../../../dist/offline.html?page=library", import.meta.url).href;
-const playwright = async (): Promise<typeof import("playwright-core")> => (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
 
 // Runs in the page: the drawn extent of a cover image and how many colours it uses.
 async function measureArt(img: Element): Promise<{ url: string; alt: string; colors: number; margins: number[] }> {
@@ -32,8 +32,7 @@ async function measureArt(img: Element): Promise<{ url: string; alt: string; col
 }
 
 test("each skin card opens its own interactive World renderer offline without a project", { skip: !driver }, async (t) => {
-  const { chromium } = await playwright();
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1200, height: 850 }, offline: true, reducedMotion: "reduce" });
   const errors: string[] = [];
@@ -91,8 +90,7 @@ test("each skin card opens its own interactive World renderer offline without a 
 });
 
 test("the City preview follows the same Canal Ward resident between home and work", { skip: !driver }, async (t) => {
-  const { chromium } = await playwright();
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, offline: true, reducedMotion: "reduce" });
   const address = new URL(offline);
@@ -128,8 +126,7 @@ test("the City preview follows the same Canal Ward resident between home and wor
 });
 
 test("Library illustrations fit their cards and entries open independently at large text sizes", { skip: !driver }, async (t) => {
-  const { chromium } = await playwright();
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true });
   const page = await context.newPage();
@@ -168,8 +165,7 @@ test("Library illustrations fit their cards and entries open independently at la
 });
 
 test("standalone agents accept voice, memory and tool presets and survive editing, export and reload", { skip: !driver }, async (t) => {
-  const { chromium } = await playwright();
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 420, height: 850 }, offline: true });
   const empty: LibraryWorkspace = { ...emptyWorkspace(), favourites: [], libraries: [], savedAgents: [] };

@@ -15,6 +15,7 @@ import type { RoadSection } from "../layout/street-path-types.ts";
 import type { ScreenPoint } from "../../../shared/layout/scene-camera.ts";
 import type { Browser, Page } from "playwright-core";
 import type { Society } from "@noopolis/model";
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 
 // A value the scene must hold for the test to go on.
 function must<T>(value: T | null | undefined, what = "value"): T {
@@ -116,8 +117,7 @@ const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 describe.skipIf(!driver)("city titles highlight their own physical neighborhood and preserve map navigation and street editing", () => {
   let browser: Browser | undefined;
   beforeAll(async () => {
-    const { chromium } = await (import(driver ?? "playwright-core") as Promise<typeof import("playwright-core")>);
-    const launched = await chromium.launch({ headless: true, channel: "chrome" });
+    const launched = await launchChrome();
     browser = launched;
     return () => launched.close();
   }, 75000);

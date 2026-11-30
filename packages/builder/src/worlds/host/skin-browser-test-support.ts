@@ -3,6 +3,7 @@ import type { TestContext } from "vitest";
 import type { Locator, Page } from "playwright-core";
 import { emptyWorkspace, STORAGE, type Society, type Workspace } from "@noopolis/model";
 import { must } from "../shared/layout/layout-test-support.ts";
+import { launchChrome } from "../../../scripts/chrome-driver.ts";
 
 export const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 export const options = { skip: !driver, timeout: 60000 };
@@ -11,8 +12,7 @@ export async function signPoint(label: Locator) {
   return { x: r.x + r.width / 2, y: r.y + r.height * .82 };
 }
 export async function open(t: TestContext, project?: Society, width = 1440, hasTouch = false): Promise<Page> {
-  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({
     viewport: { width, height: width < 600 ? 844 : 900 },

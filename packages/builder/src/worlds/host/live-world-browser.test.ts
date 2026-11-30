@@ -6,6 +6,7 @@ import type { Page } from "playwright-core";
 import type { LiveFrame } from "../../simulation/live/index.ts";
 import { must } from "../shared/layout/layout-test-support.ts";
 import { harness, type Engine } from "./live-world-test-support.ts";
+import { launchChrome } from "../../../scripts/chrome-driver.ts";
 
 // Mounts the real world engines in headless Chrome and reads their own canvases.
 // Set NOOPOLIS_LIVE_ARTIFACTS to a local folder to keep the rendered pages as PNG files.
@@ -14,14 +15,14 @@ const artifacts = process.env.NOOPOLIS_LIVE_ARTIFACTS;
 const options = { skip: !driver, timeout: 90000 };
 
 async function open(t: TestContext, viewport = { width: 1180, height: 780 }, deviceScaleFactor = 1): Promise<Page> {
-  const [{ chromium }, { build }] = await Promise.all([import(driver ?? "playwright-core") as Promise<typeof import("playwright-core")>, import("esbuild")]);
+  const { build } = await import("esbuild");
   const bundle = await build({
     stdin: { contents: harness, resolveDir: fileURLToPath(new URL(".", import.meta.url)), sourcefile: "live-harness.js" },
     bundle: true, write: false, outdir: "out", format: "iife", logLevel: "silent",
     loader: { ".webp": "dataurl", ".svg": "dataurl", ".woff2": "dataurl", ".woff": "dataurl" },
   });
   const file = (ext: string) => must(bundle.outputFiles.find((f) => f.path.endsWith(ext))).text;
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport, deviceScaleFactor, reducedMotion: "reduce" });
   const errors: string[] = [];

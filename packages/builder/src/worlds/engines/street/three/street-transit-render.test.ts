@@ -1,3 +1,4 @@
+import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
 import { openPlaceFinder } from "../../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -128,12 +129,11 @@ window.placeTransit=(project,software) => {
 `;
 
 async function transitBrowser(t: TestContext) {
-  const [{chromium},{build}]=await Promise.all([
-    import(process.env.NOOPOLIS_PLAYWRIGHT ?? "playwright-core") as Promise<typeof import("playwright-core")>,import("esbuild")]);
+  const { build } = await import("esbuild");
   const bundle=await build({stdin:{contents:harness,resolveDir:fileURLToPath(new URL(".",import.meta.url))},bundle:true,
     write:false,outdir:"out",format:"iife",logLevel:"silent",loader:{".webp":"dataurl",".svg":"dataurl",".woff2":"dataurl"}});
   const file=(ext: string)=>need(bundle.outputFiles.find(f=>f.path.endsWith(ext))).text;
-  const browser=await chromium.launch({channel:"chrome",headless:true});t.onTestFinished(()=>browser.close());
+  const browser=await launchChrome();t.onTestFinished(()=>browser.close());
   return async (mobile: boolean): Promise<Page> => {
     const page=await browser.newPage({viewport:mobile?{width:390,height:720}:{width:1040,height:720},hasTouch:mobile,reducedMotion:"reduce"});
     t.onTestFinished(()=>page.close());page.setDefaultTimeout(3500);await page.context().setOffline(true);

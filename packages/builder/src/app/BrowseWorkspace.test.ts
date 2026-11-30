@@ -9,9 +9,9 @@ import { createLibraryStore } from "../workbench/library/index.ts";
 import { SocietyPreview, type ViewState } from "../workbench/shared/index.ts";
 import { BrowseWorkspace } from "./BrowseWorkspace.tsx";
 import { readWorkspace } from "./workspace-storage.ts";
+import { launchChrome } from "../../scripts/chrome-driver.ts";
 const societyPreview = (society: Society): string => renderToStaticMarkup(createElement(SocietyPreview, { society }));
 const driver = process.env["NOOPOLIS_PLAYWRIGHT"];
-const playwright = async (): Promise<typeof import("playwright-core")> => (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
 const restore = (name: "location" | "localStorage", original: PropertyDescriptor | undefined): void => {
   if (original) Object.defineProperty(globalThis, name, original);
   else Reflect.deleteProperty(globalThis, name);
@@ -58,8 +58,7 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
 });
 
 test("welcome links preserve the editor and saved projects are searchable with the same menu on a phone", { skip: !driver }, async (t) => {
-  const { chromium } = await playwright();
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();

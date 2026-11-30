@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { drawNativeSign, measureNativeSign } from "./city-sign-native.ts";
 import { anchorsOnly } from "./city-mesh.ts";
 import type { Material, MeshSink } from "./city-mesh.ts";
+import { launchChrome } from "../../../../scripts/chrome-driver.ts";
 
 // The bundle the page loads onto window.type.
 declare global {
@@ -18,12 +19,12 @@ test("preparing a native project outside a browser needs no font or drawing surf
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("offline native contours match a whole Arabic line and CJK counters in a physical two-sided sign",
   { skip: !driver, timeout: 20000 }, async t => {
-    const { chromium } = (await import(driver ?? "")) as typeof import("playwright-core"), { build } = await import("esbuild");
+    const { build } = await import("esbuild");
     const script = await build({
       bundle: true, write: false, format: "iife", globalName: "type",
       entryPoints: [fileURLToPath(new URL("./city-sign-native.ts", import.meta.url))]
     });
-    const browser = await chromium.launch({ channel: "chrome", headless: true });
+    const browser = await launchChrome();
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ offline: true });
     const bundle = script.outputFiles?.[0];

@@ -6,6 +6,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync } from "fflate";
+import { launchChrome } from "../../../scripts/chrome-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const exec = promisify(execFile);
@@ -17,12 +18,11 @@ interface SessionRow {
 }
 
 test("offline World plays, records, edits and loops the same project that it downloads", { skip: !driver, timeout: 65000 }, async t => {
-  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
   const userDir = process.env.NOOPOLIS_LIVE_PROOF;
   const dir = userDir || await mkdtemp(path.join(tmpdir(), "noopolis-browser-session-"));
   await mkdir(dir, { recursive: true });
   if (!userDir) t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1250, height: 850 }, offline: true, acceptDownloads: true });
   const page = await context.newPage(), errors: string[] = [], remote: string[] = [];
