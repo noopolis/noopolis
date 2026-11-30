@@ -2,37 +2,7 @@ import { buildingMesh, upperFloor } from "../../../shared/canvas2d/building-mesh
 import { appendFloorMesh, cityMesh } from "../../../shared/canvas2d/city-mesh.js";
 import { moveWalls } from "../../../shared/canvas2d/floor-architecture.js";
 import { isometric } from "@noopolis/model";
-
-export function roomCorners(label, b) {
-  const [x, y, z] = label.center;
-  return corners(x, z, b.rw * 0.61, b.rd * 0.64, y - 0.58, y + 2);
-}
-function corners(x, z, rx, rz, bottom, top) {
-  const points = [];
-  for (const dx of [-rx, rx])
-    for (const dz of [-rz, rz]) for (const y of [bottom, top]) points.push([x + dx, y, z + dz]);
-  return points;
-}
-export function frameOf(points) {
-  const extent = (i) => {
-    let lo = Infinity,
-      hi = -Infinity;
-    for (const p of points) {
-      lo = Math.min(lo, p[i]);
-      hi = Math.max(hi, p[i]);
-    }
-    return [lo, hi];
-  };
-  const [l, r] = extent(0),
-    [bottom, top] = extent(1),
-    [back, front] = extent(2);
-  return {
-    points,
-    bounds: [l, r, back, front],
-    height: top - bottom,
-    center: [(l + r) / 2, (top + bottom) / 2, (back + front) / 2],
-  };
-}
+import { corners, frameOf } from "../layout/summit-frames.ts";
 
 // Separate physical storeys only for presentation. All rooms keep the original group and member IDs.
 export function summitScene(b, yaw, plan, narrow) {

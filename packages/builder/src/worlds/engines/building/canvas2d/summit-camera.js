@@ -1,7 +1,7 @@
 import { cityCamera } from "../../../shared/canvas2d/city-painter.js";
 import { cameraFlight, framingPose } from "../../../shared/canvas2d/camera-flight.js";
 import { zoomAt } from "../../../shared/canvas2d/city-cutaway.js";
-import { frameOf, roomCorners } from "./summit-scene.js";
+import { frameOf, roomCorners } from "../layout/summit-frames.ts";
 
 export function summitCamera(state, b, refresh, signal) {
   const flight = cameraFlight(signal);
