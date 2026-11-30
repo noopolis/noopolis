@@ -1,15 +1,4 @@
-import { registrySkinCatalog } from "@noopolis/model";
-import registry from "@noopolis/registry/registry.json" with { type: "json" };
-
-// The skins the editor offers: the registry's skin entries joined with the model's skin rules.
-export const skins = registrySkinCatalog(registry);
-
-export const palettes = {
-  blue: { ink: "#4057bb", deep: "#2b408e", light: "#e2e7fb", mid: "#a9b8ee", face: "#c6d0f5" },
-  coral: { ink: "#ae513d", deep: "#873b2e", light: "#f8dfd2", mid: "#e3ae96", face: "#f2c7ad" },
-  green: { ink: "#38755c", deep: "#295d49", light: "#d9eadd", mid: "#95bca1", face: "#b7d6bc" },
-  gold: { ink: "#8e6a27", deep: "#735322", light: "#f6e9c6", mid: "#d3ba79", face: "#e8d49d" },
-};
+// Icon outlines on a 24 by 24 grid, drawn as SVG by <Icon>, or on a canvas by <CanvasIcon> and drawIcons.
 export const iconPaths = {
   marketplace: "M3 10L5 4H19L21 10M3 10C3 14 7.5 14 7.5 10C7.5 14 12 14 12 10C12 14 16.5 14 16.5 10C16.5 14 21 14 21 10M5 13V21H19V13M9 21V16H14V21",
   split: "M3 4H21V20H3ZM12 4V20",
@@ -69,24 +58,35 @@ export const iconPaths = {
   undo: "M9 5L4 10L9 15M4 10H14A6 6 0 0 1 20 16V19",
   angle: "M3 18L10 6H17M5 18H21",
   clock: "M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM12 6V12L16 14",
-};
-export const esc = (value) =>
-  String(value ?? "").replace(
-    /[&<>"']/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
-  );
-export const icon = (name) => '<canvas class="icon" data-icon="' + name + '" aria-hidden="true"></canvas>';
-export function drawIcons(root = document) {
-  for (const c of root.querySelectorAll("[data-icon]")) {
-    const size = 48;
-    c.width = size;
-    c.height = size;
-    const ctx = c.getContext("2d");
-    ctx.scale(2, 2);
-    ctx.strokeStyle = getComputedStyle(c).color;
-    ctx.lineWidth = 1.65;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    if (iconPaths[c.dataset.icon]) ctx.stroke(new Path2D(iconPaths[c.dataset.icon]));
-  }
+} as const satisfies Record<string, string>;
+export type IconName = keyof typeof iconPaths;
+
+const isIconName = (name: string | undefined): name is IconName => !!name && Object.hasOwn(iconPaths, name);
+
+// Paints one canvas icon at twice its CSS size in the colour it inherits.
+export function paintIcon(canvas: HTMLCanvasElement): void {
+  const size = 48;
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.scale(2, 2);
+  ctx.strokeStyle = getComputedStyle(canvas).color;
+  ctx.lineWidth = 1.65;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const name = canvas.dataset.icon;
+  if (isIconName(name)) ctx.stroke(new Path2D(iconPaths[name]));
 }
+
+// Paints every canvas[data-icon] below a root.
+export function drawIcons(root: ParentNode = document): void {
+  for (const c of root.querySelectorAll("[data-icon]")) if (c instanceof HTMLCanvasElement) paintIcon(c);
+}
+
+// Escapes text for markup built as a string (canvas2d overlays not yet ported to React).
+export const esc = (value: unknown): string =>
+  String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
+
+// A canvas icon as markup, for string-built overlays; drawIcons paints it once it is in the page.
+export const iconMarkup = (name: string): string => '<canvas class="icon" data-icon="' + name + '" aria-hidden="true"></canvas>';

@@ -19,7 +19,8 @@ const harness = `
 import "../../styles/main.css";
 import { editorPane } from "../editor/editor-view.js";
 import { initialView } from "../app/page-state.js";
-import { drawIcons, skins } from "../core/index.js";
+import { drawIcons } from "../ui/index.ts";
+import { skins } from "./contract/skins.ts";
 import { canalWard } from "../presets/canal-ward.js";
 import { worldEngines } from "./manifest.ts";
 import { dressingOf } from "./contract/dressing.ts";

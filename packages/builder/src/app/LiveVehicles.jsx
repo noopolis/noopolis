@@ -1,6 +1,6 @@
 import * as React from "react";
 import { dressingOf, vehicleDescription, vehicleDisplay, vehicleNames } from "../worlds/contract/index.ts";
-import { skins } from "../core/index.js";
+import { skins } from "../worlds/contract/index.ts";
 
 export function LiveVehicles({ project, input, target, frame, close }) {
   const display = React.useMemo(() => vehicleDisplay(target.closest(".map-panel")), [target]);

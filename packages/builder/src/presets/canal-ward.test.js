@@ -4,7 +4,7 @@ import { posix } from "node:path";
 import { parse } from "yaml";
 import { canalWard, wardPopulation } from "./canal-ward.js";
 import { FORMAT, teamFields, validTrip, validateSociety } from "@noopolis/model";
-import { buildCanvasScene } from "../core/index.js";
+import { buildCanvasScene } from "@noopolis/model";
 import { editorPane } from "../editor/index.js";
 import { projectFromTemplate } from "./projects.js";
 import { societyPresets } from "./presets.js";

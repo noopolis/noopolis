@@ -11,7 +11,7 @@ import { visibleSpans } from "./city-mesh.js";
 import { cityCamera, placeAt } from "./city-painter.js";
 import { buildingLocator, graphLocator, streetLocator } from "./live-anchors.js";
 import { streetNavigation } from "./street-world-navigation.js";
-import { agentPose, liveSummary, normalizeLiveFrame, routePoint, routeWaypoint } from "../../../core/index.js";
+import { agentPose, liveSummary, normalizeLiveFrame, routePoint, routeWaypoint } from "../../contract/live-frame.ts";
 import { createStreetRouter } from "../../engines/street/canvas2d/street-paths.js";
 import { streetPose } from "../../engines/street/canvas2d/street-movement.js";
 import { summitWorld } from "../../../summit/index.js";

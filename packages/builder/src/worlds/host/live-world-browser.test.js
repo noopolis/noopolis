@@ -14,7 +14,7 @@ import "../../../styles/main.css";
 import {editorPane} from "../../editor/editor-view.js";
 import {mountScene} from "../manifest.ts";
 import { initialView } from "../../app/page-state.js";
-import {drawIcons} from "../../core/visuals.js";
+import {drawIcons} from "../../ui/index.ts";
 import {canalMetropolis,canalWard} from "../../presets/canal-ward.js";
 import roman from "../../../../registry/societies/roman-empire/project.json";
 import {summitWorld} from "../../summit/summit-worlds.js";

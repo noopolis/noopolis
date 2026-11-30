@@ -1,4 +1,4 @@
-import { skins } from "../../core/index.js";
+import { skins } from "../contract/skins.ts";
 import { sceneBranch, sceneKind, sceneHash, skinOwner, worldBranch, isBuildingSkin } from "@noopolis/model";
 import { cityLayout } from "../shared/layout/city-layout.ts";
 import { metropolisLayout } from "../shared/canvas2d/metropolis-layout.js";

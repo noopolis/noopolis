@@ -6,9 +6,10 @@ import { tsImport } from "tsx/esm/api";
 const { BrowseWorkspace } = await tsImport("./BrowseWorkspace.jsx", import.meta.url);
 import { registryWorld, societyPresets } from "../presets/index.js";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
-import { readWorkspace } from "../core/index.js";
+import { readWorkspace } from "./workspace-storage.ts";
 import { restoreFolder } from "../export/index.js";
-import { societyPreview } from "../ui/index.js";
+import { SocietyPreview } from "../workbench/shared/index.ts";
+const societyPreview = (society) => renderToStaticMarkup(createElement(SocietyPreview, { society }));
 
 test("Home keeps the canvas empty and provides direct creation actions with or without saved projects", (t) => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "location");

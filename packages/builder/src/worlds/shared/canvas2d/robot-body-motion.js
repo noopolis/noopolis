@@ -1,4 +1,4 @@
-import { liveNoise } from "../../../core/index.js";
+import { liveNoise } from "../../contract/live-frame.ts";
 
 const tau = 2 * Math.PI;
 const clamp = n => Math.max(0, Math.min(1, n));

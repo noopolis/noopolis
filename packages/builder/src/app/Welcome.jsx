@@ -1,11 +1,12 @@
-import { skins } from "../core/index.js";
+import { skins } from "../worlds/contract/index.ts";
 import * as React from "react";
 import { sharedItems } from "../library/index.js";
-import { count, societyPreview } from "../ui/index.js";
+import { count } from "../ui/index.ts";
+import { SocietyPreview } from "../workbench/shared/index.ts";
 import { folderDismissed } from "../export/index.js";
 import { projectKinds, kindOfProject, projectTemplates, libraryKind } from "../presets/index.js";
 import { architectureKits } from "@noopolis/model";
-import { Action, Icon } from "./Controls.jsx";
+import { Action, Icon } from "../ui/index.ts";
 import { SkinPreview, WorldCover } from "./WorldCover.jsx";
 
 function Option({ action, id, icon, title, detail, className = "", society }) {
@@ -15,7 +16,7 @@ function Option({ action, id, icon, title, detail, className = "", society }) {
       {skin?.architecture ? (
         <WorldCover project={society} kind={skin.id} label="" />
       ) : society ? (
-        <span className="diagram-slot" dangerouslySetInnerHTML={{ __html: societyPreview(society) }} />
+        <span className="diagram-slot"><SocietyPreview society={society} /></span>
       ) : (
         <i className="starter-symbol">
           <Icon name={icon} />

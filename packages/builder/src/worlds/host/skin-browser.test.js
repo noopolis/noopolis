@@ -1,4 +1,4 @@
-import { skins } from "../../core/index.js";
+import { skins } from "../contract/skins.ts";
 import { choosePlace, openPlaceFinder } from "../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";

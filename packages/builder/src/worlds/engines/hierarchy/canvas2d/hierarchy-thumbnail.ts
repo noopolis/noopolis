@@ -1,6 +1,6 @@
 // Hierarchy engine thumbnail: the orbit graph centred, members as robot faces.
 import type { SkinDefinition, Society } from "@noopolis/model";
-import { orbitScope } from "../../../../core/index.js";
+import { orbitScope } from "@noopolis/model";
 import { neutralFace } from "../../../shared/canvas2d/robot-avatars.js";
 import { thumbnailCanvas } from "../../../shared/canvas2d/thumbnail-surface.ts";
 import { orbitLayout } from "../layout/orbit-layout.ts";

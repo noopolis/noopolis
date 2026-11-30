@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { demo, emptySociety, teamSnapshot, validateSociety, descendants } from "@noopolis/model";
-import { absolute, buildScene } from "../core/index.js";
+import { absolute, buildScene } from "@noopolis/model";
 import { presets } from "./presets.js";
 import { captureTemplate, placeTemplate } from "./templates.js";
 import { projectFiles } from "../export/index.js";

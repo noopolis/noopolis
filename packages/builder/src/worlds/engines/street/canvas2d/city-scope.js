@@ -1,5 +1,5 @@
 import { civicStyles } from "@noopolis/model";
-import { count } from "../../../../ui/index.js";
+import { count } from "../../../../ui/index.ts";
 
 const noun = { house: "home", school: "school", office: "workplace", park: "park" };
 

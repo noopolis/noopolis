@@ -3,7 +3,7 @@ import { routineCandidates, readWorldActivities, planWorldDraft, sizeWorldDraft,
 import { checkWorldInput, sessionInput } from "../live/index.js";
 import { validateSociety } from "@noopolis/model";
 import { projectFiles } from "../export/index.js";
-import { Icon } from "./Controls.jsx";
+import { Icon } from "../ui/index.ts";
 import { WorldDailyLife } from "./WorldDailyLife.jsx";
 import { WorldPlacement } from "./WorldPlacement.jsx";
 import { WorldTransportFields } from "./WorldTransportFields.jsx";

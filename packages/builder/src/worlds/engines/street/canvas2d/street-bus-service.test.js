@@ -5,7 +5,7 @@ import { canalMetropolis } from "../../../../presets/index.js";
 import { liveChecks, projectFiles } from "../../../../export/index.js";
 import { sessionInput, liveSessionFiles } from "../../../../live/index.js";
 import { emptySociety, teamFields } from "@noopolis/model";
-import { normalizeLiveFrame } from "../../../../core/index.js";
+import { normalizeLiveFrame } from "../../../contract/live-frame.ts";
 import { streetPose } from "./street-movement.js";
 import { metropolisScene, neighborhoodScene } from "./street-models.js";
 import { composeStreetNetwork, streetNetwork } from "../layout/street-network.ts";

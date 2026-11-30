@@ -1,7 +1,7 @@
 import * as React from "react";
 import { coverKind, libraryDesign } from "../presets/index.js";
-import { Icon } from "./Controls.jsx";
-import { Portrait } from "./Portrait.jsx";
+import { Icon } from "../ui/index.ts";
+import { Portrait } from "../workbench/shared/index.ts";
 import { WorldCover } from "./WorldCover.jsx";
 
 function TeamChart({ design }) {

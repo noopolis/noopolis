@@ -28,7 +28,7 @@ test("the robot portrait uses the same identity after profile edits and across g
     if (previous) Object.defineProperty(globalThis, "location", previous);
     else delete globalThis.location;
   });
-  const { actorPortrait, avatar } = await import("../../../ui/index.js");
+  const { actorPortrait, avatar } = await import("./avatar-markup.ts");
   const society = demo();
   const ada = society.people.find((p) => p.id === "ada");
   const portrait = actorPortrait(ada);

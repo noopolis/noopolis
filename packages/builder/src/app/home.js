@@ -1,4 +1,4 @@
-import { count } from "../ui/index.js";
+import { count } from "../ui/index.ts";
 import { projectKinds, canalWard, wardPopulation, wardAssembly, captureTemplate } from "../presets/index.js";
 import { modal } from "../forms/index.js";
 

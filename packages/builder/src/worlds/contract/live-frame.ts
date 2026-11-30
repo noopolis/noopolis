@@ -1,0 +1,228 @@
+// A live frame is the whole input of a preview picture. Nothing here keeps time or draws chance.
+type Fields = Readonly<Record<string, unknown>>;
+export type Vec3 = number[];
+
+const fields = (v: unknown): Fields => (v && typeof v === "object" ? (v as Fields) : {});
+const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const unit = (n: unknown): number => (num(n) ? Math.max(0, Math.min(1, n)) : 0);
+const text = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
+const wrap = (n: number, size: number): number => ((n % size) + size) % size;
+
+export interface LiveAgent {
+  id: string;
+  moving: boolean;
+  offstage?: true;
+  awaitingPlace?: true;
+  navigation?: unknown;
+  place?: string | undefined;
+  from?: string;
+  to?: string;
+  progress?: number;
+  bend?: number;
+  mode?: string;
+  physicalWalk?: true;
+  footMoving?: boolean;
+  at?: Vec3;
+  awaitingEntry?: true;
+  footStage?: unknown;
+  footProgress?: number;
+  route?: unknown;
+  departedAt?: number;
+  stage?: string;
+  stageProgress?: number;
+  service?: string | undefined;
+  board?: string | undefined;
+  alight?: string | undefined;
+  vehicleId?: unknown;
+  driver?: string | undefined;
+  fromParking?: string | undefined;
+  toParking?: string | undefined;
+}
+export interface LiveWeather { cloud: number; rain: number; wet: number; sun: number; wind: number; direction: number }
+export interface LiveDaylight { minute: number; light: number; phase: unknown }
+export interface NormalizedLiveFrame {
+  tick: number;
+  physicalWalk?: true;
+  localMinute?: number;
+  renderTick: number;
+  loop: number;
+  trafficDistance: number | undefined;
+  agents: LiveAgent[];
+  vehicles?: unknown[];
+  daylight?: LiveDaylight;
+  weather: LiveWeather | null;
+}
+
+function liveAgent(a: Fields, id: string, physicalWalk: boolean): LiveAgent {
+  if (a.offstage || (a.awaitingPlace && !a.at))
+    return { id, moving: !!a.awaitingPlace, offstage: true, ...(a.awaitingPlace ? { awaitingPlace: true, navigation: "crowded" } : {}) };
+  const from = text(a.from),
+    to = text(a.to),
+    progress = unit(a.progress);
+  // A trip that has not started or has ended is a stay at one of its ends.
+  const stage = text(a.stage);
+  const at = Array.isArray(a.at) && a.at.length === 4 && a.at.every(num) ? a.at : undefined;
+  const moving = !!from && !!to && from !== to && (!!at || !!stage || !!a.awaitingEntry || (progress > 0 && progress < 1));
+  if (!moving || !from || !to) return { id, place: text(a.place) || (progress >= 1 ? to || from : from || to), moving: false };
+  const bend = num(a.bend) ? Math.max(-2, Math.min(2, a.bend)) : 0;
+  return { id, from, to, progress, bend, moving, mode: text(a.mode) || "walk",
+    ...(physicalWalk ? { physicalWalk: true } : {}),
+    ...(typeof a.footMoving === "boolean" ? { footMoving: a.footMoving } : {}),
+    ...(at ? { at } : {}), ...(a.awaitingEntry ? { awaitingEntry: true } : {}),
+    ...(a.navigation ? { navigation: a.navigation } : {}),
+    ...(a.footStage ? { footStage: a.footStage, footProgress: unit(a.footProgress) } : {}),
+    ...(text(a.route) ? { route: a.route } : {}), ...(num(a.departedAt) ? { departedAt: a.departedAt } : {}),
+    ...(stage ? { stage, stageProgress: unit(a.stageProgress), service: text(a.service), board: text(a.board), alight: text(a.alight) } : {}),
+    ...(text(a.vehicleId) ? { vehicleId: a.vehicleId, driver: text(a.driver), fromParking: text(a.fromParking),
+      toParking: text(a.toParking) } : {}) };
+}
+
+export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
+  if (!input || typeof input !== "object") return null;
+  const frame = fields(input);
+  const seen = new Set<string>(),
+    agents: LiveAgent[] = [];
+  for (const entry of Array.isArray(frame.agents) ? frame.agents : []) {
+    const a = fields(entry), id = text(a.id);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    agents.push(liveAgent(a, id, !!frame.physicalWalk));
+  }
+  const w = frame.weather && typeof frame.weather === "object" ? fields(frame.weather) : null;
+  const daylight = fields(frame.daylight);
+  return {
+    tick: num(frame.tick) ? frame.tick : 0,
+    ...(frame.physicalWalk ? { physicalWalk: true } : {}),
+    ...(num(frame.localMinute) ? { localMinute: wrap(frame.localMinute, 1440) } : {}),
+    renderTick: num(frame.renderTick) ? frame.renderTick : num(frame.tick) && frame.tick ? frame.tick : 0,
+    loop: num(frame.loop) ? frame.loop : 0,
+    trafficDistance: num(frame.trafficDistance) ? frame.trafficDistance : undefined,
+    agents, ...(Array.isArray(frame.vehicles) ? { vehicles: frame.vehicles } : {}),
+    ...(num(daylight.minute) && num(daylight.light)
+      ? { daylight: { minute: wrap(daylight.minute, 1440), light: unit(daylight.light), phase: daylight.phase } } : {}),
+    weather: w && {
+      cloud: unit(w.cloud),
+      rain: unit(w.rain),
+      wet: unit(w.wet),
+      sun: unit(w.sun),
+      wind: unit(w.wind),
+      direction: num(w.direction) ? wrap(w.direction, 360) : 0,
+    },
+  };
+}
+
+export const mix = (a: Vec3, b: Vec3, t: number): Vec3 => a.map((v, i) => v + ((b[i] ?? 0) - v) * t);
+
+// The waypoint sits beside the midpoint, on the ground plane, at bend times the trip length.
+// A positive bend lies to the right of the direction of travel when seen from above.
+export function routeWaypoint(a: Vec3, b: Vec3, bend = 0): Vec3 {
+  const [ax = 0, ay = 0, az = 0] = a, [bx = 0, by = 0, bz = 0] = b;
+  const dx = bx - ax,
+    dz = bz - az;
+  return [(ax + bx) / 2 - dz * bend, (ay + by) / 2, (az + bz) / 2 + dx * bend];
+}
+
+// A quadratic curve that starts at a, passes through the waypoint at one half and ends at b.
+export function routePoint(a: Vec3, b: Vec3, progress: unknown, bend = 0): Vec3 {
+  const t = unit(progress),
+    way = routeWaypoint(a, b, bend);
+  const k = 2 * t * (1 - t);
+  return a.map((v, i) => {
+    const end = b[i] ?? 0;
+    const control = 2 * (way[i] ?? 0) - (v + end) / 2;
+    return (1 - t) * (1 - t) * v + k * control + t * t * end;
+  });
+}
+
+// Stable scatter for rain, puddles and visitors. The same inputs always give the same picture.
+export function liveNoise(...keys: unknown[]): number {
+  let hash = 2166136261;
+  for (const key of keys)
+    for (const ch of String(key)) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
+  hash = Math.imul(hash ^ (hash >>> 15), 0x2c1b3c6d);
+  hash = Math.imul(hash ^ (hash >>> 12), 0x297a2d39);
+  return ((hash ^ (hash >>> 15)) >>> 0) / 4294967296;
+}
+
+export const smooth = (lo: number, hi: number, n: number): number => {
+  const t = unit((n - lo) / (hi - lo));
+  return t * t * (3 - 2 * t);
+};
+
+// Where a place puts an agent: a point, the building it is inside, its door and an indoor walk.
+export interface PlacePose {
+  at: Vec3;
+  inside?: { id: string } | undefined;
+  door?: Vec3 | undefined;
+  indoor?: ((from?: PlacePose, to?: PlacePose) => IndoorRoute) | undefined;
+  [detail: string]: unknown;
+}
+export interface IndoorRoute {
+  (progress: number): Partial<PlacePose>;
+  observed?: (at: Vec3, scale: number, native: boolean) => Partial<PlacePose> | null | undefined;
+}
+export type AgentPose = Partial<PlacePose> & { id: string; moving: boolean; offstage?: true; seated?: false; trail?: Vec3[] };
+
+// Where an agent is now. A trip between buildings leaves by one door and enters by the other.
+export function agentPose(agent: LiveAgent, locate: (place: string | undefined, id: string) => PlacePose): AgentPose {
+  if (agent.offstage) return { id: agent.id, offstage: true, moving: false };
+  if (!agent.moving) {
+    const here = locate(agent.place, agent.id);
+    return { ...here, id: agent.id, moving: false };
+  }
+  const a = locate(agent.from, agent.id),
+    b = locate(agent.to, agent.id);
+  const t = agent.progress ?? 0,
+    id = agent.id;
+  if (agent.awaitingEntry && !agent.at)
+    return { ...a, id, moving: false, trail: [] };
+  if (a.indoor && a.inside && a.inside.id === b.inside?.id) {
+    const route = a.indoor(a, b);
+    const native = agent.physicalWalk && agent.at && route.observed?.(agent.at, 1, true);
+    return { ...(native || route(t)), id, door: a.door, moving: true, seated: false, trail: [] };
+  }
+  const along = (u: number): Partial<PlacePose> => {
+    if (a.inside && b.inside && a.inside.id === b.inside.id)
+      return { at: routePoint(a.at, b.at, u, agent.bend), inside: u < 0.5 ? a.inside : b.inside, door: a.door };
+    const lead = a.inside ? 0.14 : 0,
+      tail = b.inside ? 0.14 : 0;
+    const start = a.door || a.at,
+      end = b.door || b.at;
+    if (u < lead) return a.indoor ? { ...a.indoor(a)(u / lead), door: a.door } :
+      { at: mix(a.at, start, u / lead), inside: a.inside, door: a.door };
+    if (u > 1 - tail) return b.indoor ? { ...b.indoor(undefined, b)((u - 1 + tail) / tail), door: b.door } :
+      { at: mix(end, b.at, (u - 1 + tail) / tail), inside: b.inside, door: b.door };
+    return { at: routePoint(start, end, (u - lead) / (1 - lead - tail), agent.bend) };
+  };
+  const trail = [0.045, 0.09, 0.135].map((back) => along(Math.max(0, t - back))).filter((p) => !p.inside);
+  return { ...along(t), id, moving: true, seated: false, trail: trail.flatMap((p) => (p.at ? [p.at] : [])) };
+}
+
+function level(n: number, words: [number, string][]): string {
+  for (const [limit, word] of words) if (n >= limit) return word;
+  return "";
+}
+
+export function liveCounts(frame: Pick<NormalizedLiveFrame, "agents">): { moving: number; staying: number } {
+  const moving = frame.agents.filter((a) => a.moving).length;
+  return { moving, staying: frame.agents.length - moving };
+}
+
+export function liveSummary(frame: Pick<NormalizedLiveFrame, "agents" | "daylight" | "weather">): string {
+  const { moving, staying } = liveCounts(frame);
+  const count = (n: number, word: string): string => n + " " + (n === 1 ? "agent" : "agents") + " " + word;
+  const parts = ["Live preview", count(moving, "travelling"), count(staying, "in place")];
+  const phase = frame.daylight?.phase;
+  if (typeof phase === "string" && phase) parts.push(phase);
+  const w = frame.weather;
+  if (w) {
+    const sky = [
+      level(w.cloud, [[0.6, "overcast"], [0.2, "partly cloudy"], [0, w.sun >= 0.4 && phase !== "night" ? "sunny" : "clear"]]),
+      level(w.rain, [[0.7, "heavy rain"], [0.35, "rain"], [0.05, "light rain"]]),
+      w.rain < 0.05 && w.wet >= 0.3 ? "wet ground" : "",
+      level(w.wind, [[0.6, "strong wind"], [0.25, "breeze"]]),
+    ];
+    parts.push(sky.filter(Boolean).join(", "));
+  }
+  return parts.join(". ") + ".";
+}

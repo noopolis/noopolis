@@ -1,5 +1,5 @@
 import { drawRobot, robotHardware } from "./robot-design.js";
-import { robotFaces } from "../../../core/index.js";
+import { robotFaces } from "../../../ui/index.ts";
 
 const selector = "canvas[data-robot]";
 const neutralPortraits = new Map();

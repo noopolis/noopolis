@@ -1,4 +1,4 @@
-import { skins } from "../../core/index.js";
+import { skins } from "../contract/skins.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { blankProject, projectFromTemplate, reusableProjects, captureTemplate, placeTemplate, registryWorld } from "../../presets/index.js";

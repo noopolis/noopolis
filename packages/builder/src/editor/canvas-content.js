@@ -1,6 +1,10 @@
 import { entity, tone } from "@noopolis/model";
-import { pageUrl, esc as e, icon, absolute } from "../core/index.js";
-import { btn, count, avatar, groupIcon, handles } from "../ui/index.js";
+import { pageUrl } from "../workbench/shared/index.ts";
+import { esc as e, iconMarkup as icon } from "../ui/index.ts";
+import { absolute } from "@noopolis/model";
+import { btn, groupIcon, handles } from "../workbench/shared/index.ts";
+import { count } from "../ui/index.ts";
+import { avatar } from "../worlds/manifest.ts";
 
 export function castStrip(s, u) {
   return `<footer class="cast-strip"><div class="cast-caption">${icon("agent")}<span>Agents</span><small>${s.people.length}</small></div><div class="cast-people">${s.people.map((p) => `<button class="cast-btn ${p.id === u.selected ? "picked" : ""}" data-action="select" data-id="${e(p.id)}" aria-label="Inspect ${e(p.name)}" title="${e(p.name)}">${avatar(s, p)}</button>`).join("")}${btn("new-person", "Add agent", "plus", "add-cast", s.id, true)}</div><a data-app-link class="view-all" href="${e(pageUrl("agents"))}">View all ${icon("right")}</a></footer>`;

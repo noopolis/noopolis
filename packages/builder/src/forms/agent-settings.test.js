@@ -1,5 +1,6 @@
 import { demo, validateSociety, attachAsset, effectiveConnections } from "@noopolis/model";
-import { mergeWorkspace, documentPage, pageUrl, projectForUrl } from "../core/index.js";
+import { mergeWorkspace } from "@noopolis/model";
+import { documentPage, pageUrl, projectForUrl } from "../workbench/shared/index.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";

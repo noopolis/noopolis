@@ -1,7 +1,7 @@
-import { skins } from "../core/index.js";
+import { skins } from "../worlds/contract/index.ts";
 import { portableItems, catalog, assetKinds } from "../library/index.js";
 import { projectKinds, projectTemplates, libraryKind } from "../presets/index.js";
-import { count } from "../ui/index.js";
+import { count } from "../ui/index.ts";
 import { transportAction, worldPackages } from "../world/index.js";
 
 function entry(action, id, name, detail, symbol, drag, search = "", society) {

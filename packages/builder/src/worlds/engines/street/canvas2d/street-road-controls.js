@@ -1,5 +1,5 @@
 import { roadAt, roadFurniture, roadShape, sectionPreview } from "./street-road-furniture.js";
-import { drawIcons, icon } from "../../../../core/index.js";
+import { drawIcons, iconMarkup as icon } from "../../../../ui/index.ts";
 
 const tools = [
   { kind: "road", collection: "roads", icon: "road", hint: "Traffic reroutes around it" },

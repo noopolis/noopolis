@@ -9,7 +9,7 @@ import { buildingLocator } from "../../../shared/canvas2d/live-anchors.js";
 import { streetContext } from "../canvas2d/street-paths-context.js";
 import { engineModule, sessionInput, frameTransition } from "../../../../live/index.js";
 import { teamFields, validateSociety } from "@noopolis/model";
-import { agentPose, normalizeLiveFrame } from "../../../../core/index.js";
+import { agentPose, normalizeLiveFrame } from "../../../contract/live-frame.ts";
 import { projectFiles } from "../../../../export/index.js";
 
 const { createSession } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));

@@ -1,8 +1,8 @@
 import { assetConnections, assetKinds, catalog, isProfileAsset, saveAsset } from "./catalog.js";
 import { availableConnections, attachAsset, scopes, entities, entity, uid } from "@noopolis/model";
-import { esc as e } from "../core/index.js";
+import { esc as e } from "../ui/index.ts";
 import { field, modal, select } from "../forms/index.js";
-import { btn, kicker } from "../ui/index.js";
+import { btn, kicker } from "../workbench/shared/index.ts";
 
 const checked = (value) => (value ? " checked" : "");
 const rows = (text) =>

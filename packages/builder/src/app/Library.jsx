@@ -1,10 +1,10 @@
-import { skins } from "../core/index.js";
+import { skins } from "../worlds/contract/index.ts";
 import * as React from "react";
 import { useSearch } from "wouter/use-browser-location";
 import { closeSkinPreview, openSkinPreview } from "../editor/index.js";
 
 import { categories, categoryHelp, libraryGroups, destinations, editLibraryAgent } from "../library/index.js";
-import { Icon } from "./Controls.jsx";
+import { Icon } from "../ui/index.ts";
 import { LibraryCard } from "./LibraryCard.jsx";
 import { LibrarySources } from "./LibrarySources.jsx";
 import { LibraryEntryDialog } from "./LibraryEntryDialog.jsx";

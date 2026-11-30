@@ -1,6 +1,7 @@
 import { libraryDesign, registryTemplate } from "../presets/index.js";
 import { architectureKits } from "@noopolis/model";
-import { skinPreviewUrl, skins } from "../core/index.js";
+import { skinPreviewUrl } from "../workbench/shared/index.ts";
+import { skins } from "../worlds/contract/index.ts";
 import { sceneThumbnail } from "../worlds/manifest.ts";
 
 export function skinExample(id, architecture) {

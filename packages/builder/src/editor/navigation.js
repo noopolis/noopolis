@@ -1,5 +1,5 @@
 import { navigate } from "wouter/use-browser-location";
-import { canonicalUrl, documentPage, skinPreviewUrl } from "../core/index.js";
+import { canonicalUrl, documentPage, skinPreviewUrl } from "../workbench/shared/index.ts";
 
 const titles = { home: "Projects", map: "Workspace", agents: "Agents", library: "Library", bulletin: "Evening bulletin", about: "About" };
 

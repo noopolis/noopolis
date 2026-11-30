@@ -1,5 +1,5 @@
 // The world pane every engine draws into: the HUD, the canvas, node buttons and the view dock.
-import { icon } from "../../core/index.js";
+import { iconMarkup as icon } from "../../ui/index.ts";
 
 // The HUD holds the title card and the toolbox; the group path floats at the top center.
 // The view dock at the bottom holds the camera mode and the layers the render can show.

@@ -10,9 +10,9 @@ import { buildingLive } from "./building-live.ts";
 import { pedestrianFlow, walkingLayerButton } from "../../../shared/canvas2d/street-foot-flow.js";
 import { viewLayerButton } from "../../../shared/canvas2d/street-world-navigation.js";
 import { isometric, mindHome } from "@noopolis/model";
-import { drawIcons, esc, icon } from "../../../../core/index.js";
+import { drawIcons, esc, iconMarkup as icon } from "../../../../ui/index.ts";
 import { bindOrbitInput } from "../../../shared/canvas2d/orbit-input.js";
-import { count } from "../../../../ui/index.js";
+import { count } from "../../../../ui/index.ts";
 
 function floorName(f, i) {
   const names = [...new Set(f.map((r) => r.name))];

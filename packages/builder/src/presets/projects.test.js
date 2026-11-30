@@ -11,7 +11,7 @@ import {
 import { captureTemplate, placeTemplate } from "./templates.js";
 import { projectFiles } from "../export/index.js";
 import { demo, validateSociety } from "@noopolis/model";
-import { buildScene } from "../core/index.js";
+import { buildScene } from "@noopolis/model";
 import { presets, registryWorld, societyPresets } from "./presets.js";
 
 const newsroom = presets.find((p) => p.id === "preset-local-newsroom");

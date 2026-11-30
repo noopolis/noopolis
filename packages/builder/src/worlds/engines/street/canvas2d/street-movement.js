@@ -1,4 +1,4 @@
-import { agentPose, liveNoise, mix } from "../../../../core/index.js";
+import { agentPose, liveNoise, mix } from "../../../contract/live-frame.ts";
 import { cityMesh } from "../../../shared/canvas2d/city-mesh.js";
 import { indoorTripFraction } from "../../../shared/layout/street-clearance-path.ts";
 import { busFootPose, observedFoot } from "../../../shared/layout/street-bus-walk.ts";

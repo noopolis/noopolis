@@ -1,5 +1,5 @@
 import { placeLabel } from "../../../shared/canvas2d/scene-labels.js";
-import { esc } from "../../../../core/index.js";
+import { esc } from "../../../../ui/index.ts";
 
 export function buildingLabels(layer, s, u, b, scene, focus) {
   const nodes = [];

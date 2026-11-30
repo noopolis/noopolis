@@ -1,4 +1,4 @@
-import { palettes } from "../../../../core/index.js";
+import { palettes } from "../../../../ui/index.ts";
 
 // All coordinates are in the group's local space. Windows belong to their wall and turn with it.
 const models = new Map();

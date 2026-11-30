@@ -1,23 +1,34 @@
+// Page links: which builder page a URL shows, the URL of a page, and scene links inside a page.
 import { legacyPages, pagePaths } from "@noopolis/model";
 
-const byName = new Map([...Object.entries(legacyPages), ...Object.entries(pagePaths).map(([page, path]) => [path, page])]);
+export type BuilderPage = "home" | "map" | "agents" | "library" | "bulletin" | "about";
 
-function routeParts(url) {
+const byName = new Map<string, string>([
+  ...Object.entries(legacyPages),
+  ...Object.entries(pagePaths).map(([page, path]): [string, string] => [path, page]),
+]);
+const pageNamed = (name: string | null | undefined): BuilderPage | undefined => {
+  const page = name == null ? undefined : byName.get(name);
+  return page === "home" || page === "map" || page === "agents" || page === "library" || page === "bulletin" || page === "about"
+    ? page : undefined;
+};
+
+function routeParts(url: URL): { page: BuilderPage; base: string } {
   const path = url.pathname.replace(/\/index\.html$/, "/").replace(/\/$/, "");
   const slash = path.lastIndexOf("/");
-  const page = byName.get(path.slice(slash + 1));
+  const page = pageNamed(path.slice(slash + 1));
   return { page: page || "home", base: page ? path.slice(0, slash + 1) : path + "/" };
 }
 
-export function documentPage(url) {
+export function documentPage(url: URL): BuilderPage {
   if (url.hash === "#presets") return "library";
   if (url.searchParams.get("example") === "bulletin") return "bulletin";
-  if (url.protocol === "file:") return byName.get(url.searchParams.get("page")) || "home";
+  if (url.protocol === "file:") return pageNamed(url.searchParams.get("page")) || "home";
   return routeParts(url).page;
 }
 
 // A legacy place link can identify a project only when that place is unambiguous.
-export function projectForUrl(projects, url) {
+export function projectForUrl<P extends { id: string; teams: { id: string }[] }>(projects: P[], url: URL): P | undefined {
   const page = documentPage(url);
   if (page === "home" || page === "bulletin") return;
   if (url.searchParams.has("project"))
@@ -28,7 +39,7 @@ export function projectForUrl(projects, url) {
   if (matches.length === 1) return matches[0];
 }
 
-export function pageUrl(page, from = location.href, projectId) {
+export function pageUrl(page: string, from: string = location.href, projectId?: string | null): string {
   const here = new URL(from);
   const key = legacyPages[page] || page;
   const path = pagePaths[key];
@@ -43,13 +54,14 @@ export function pageUrl(page, from = location.href, projectId) {
   }
   const selected = projectId === undefined ? here.searchParams.get("project") : projectId;
   if (selected && key !== "home") url.searchParams.set("project", selected);
-  if (here.searchParams.has("faces")) url.searchParams.set("faces", here.searchParams.get("faces"));
+  const faces = here.searchParams.get("faces");
+  if (faces !== null) url.searchParams.set("faces", faces);
   return url.href;
 }
 
-export function canonicalUrl(here) {
+export function canonicalUrl(here: URL): string {
   if (here.protocol === "file:") return here.href;
-  const url = new URL(pageUrl(documentPage(here), here));
+  const url = new URL(pageUrl(documentPage(here), here.href));
   url.search = here.search;
   if (documentPage(here) === "home") url.searchParams.delete("project");
   if (url.searchParams.get("example") === "bulletin") url.searchParams.delete("example");
@@ -57,11 +69,11 @@ export function canonicalUrl(here) {
   return url.href;
 }
 
-export function bulletinUrl() {
+export function bulletinUrl(): string {
   return pageUrl("bulletin");
 }
 
-export function skinPreviewUrl(id, from = location.href, architecture) {
+export function skinPreviewUrl(id: string, from: string = location.href, architecture?: string | null): string {
   const here = new URL(from);
   const url = documentPage(here) === "library" ? here : new URL(pageUrl("library", from, null));
   url.searchParams.set("skin", id);
@@ -70,7 +82,7 @@ export function skinPreviewUrl(id, from = location.href, architecture) {
   return url.href;
 }
 
-export function sceneUrl(place, scene = "city", from = location.href) {
+export function sceneUrl(place: string | null | undefined, scene = "city", from: string = location.href): string {
   const url = new URL(from);
   if (!["#split", "#world"].includes(url.hash)) url.hash = scene;
   if (place) url.searchParams.set("place", place);
@@ -79,19 +91,16 @@ export function sceneUrl(place, scene = "city", from = location.href) {
 }
 
 // On first mount a compatible view link already points at the right scene.
-export function visitScene(place, scene, onlyIfStale = false) {
+export function visitScene(place: string | null | undefined, scene: string, onlyIfStale = false): void {
   const hash = location.hash;
   if (onlyIfStale && (!hash || ["#world", "#split", "#2d", "#3d", "#" + scene].includes(hash))) return;
   history.replaceState(history.state, "", sceneUrl(place, scene));
 }
 
-export function syncPlace(project, focus) {
+export function syncPlace(project: { id: string }, focus: string | null | undefined): void {
   const url = new URL(location.href);
   url.searchParams.set("project", project.id);
   if (focus && focus !== project.id) url.searchParams.set("place", focus);
   else url.searchParams.delete("place");
   if (url.href !== location.href) history.replaceState(null, "", url);
 }
-
-// Robot faces unless the page asks for photo portraits (?faces=portraits).
-export const robotFaces = typeof location !== "undefined" && new URLSearchParams(location.search).get("faces") !== "portraits";

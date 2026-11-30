@@ -3,7 +3,7 @@ import { assetConnections, assetKinds, catalog, isProfileAsset } from "../librar
 import { yamlText } from "@noopolis/model";
 import { libraryDesign } from "../presets/index.js";
 import { LibraryCover } from "./LibraryCover.jsx";
-import { Icon } from "./Controls.jsx";
+import { Icon } from "../ui/index.ts";
 
 function GroupDetails({ item, tab }) {
   const design = libraryDesign(item);

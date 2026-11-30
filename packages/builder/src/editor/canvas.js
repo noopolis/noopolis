@@ -1,8 +1,8 @@
 import { CANVAS_LIMIT, descendants } from "@noopolis/model";
-import { absolute, arrangeOverview, bounds, compactCanvasWidth, moveFrame, savedPosition } from "../core/index.js";
+import { absolute, arrangeOverview, bounds, compactCanvasWidth, moveFrame, savedPosition } from "@noopolis/model";
 import { drawEdges } from "./wires.js";
 import { wheelZoomStep } from "../worlds/contract/index.ts";
-import { handles } from "../ui/index.js";
+import { handles } from "../workbench/shared/index.ts";
 
 const bounded = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 export function mountCanvas(view, s, scene, u, callbacks) {

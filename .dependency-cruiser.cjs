@@ -2,8 +2,12 @@
 const SRC = "^packages/builder/src/";
 
 // Builder feature folders, lowest layer first. A folder imports only folders before it.
-const LAYERS = ["core", "ui", "worlds", "live", "export", "world", "summit", "presets", "forms", "library",
-  "editor", "app"];
+const LAYERS = ["ui", "worlds", "live", "export", "world", "summit", "presets", "simulation", "workbench/shared", "forms",
+  "library", "editor", "workbench", "app"];
+// workbench/shared/ is a layer of its own below the workbench features.
+const layerPath = (folder) => (folder === "workbench" ? `${SRC}workbench/(?!shared/)` : `${SRC}${folder}/`);
+// A folder's public entry: its index barrel, or for simulation/ and workbench/ each feature's own barrel.
+const BARRELS = [`${SRC}[^/]+/index\\.(js|ts)$`, `${SRC}(simulation|workbench)/[^/]+/index\\.ts$`];
 
 const TEST = "\\.test\\.[jt]s$";
 // Files that run on their own rather than being imported.
@@ -30,7 +34,7 @@ const PRODUCTION = ["^packages/model/src/", "^packages/builder/src/", "^packages
 const WORLDS = `${SRC}worlds/`;
 const WORLD_ENTRIES = `${WORLDS}(contract/index\\.ts|manifest\\.ts)$`;
 const LAYOUT = `${WORLDS}(engines/[^/]+|shared)/layout/`;
-const DOM_MODULES = [`${SRC}(ui|live|export|world|summit|presets|forms|library|editor|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
+const DOM_MODULES = [`${SRC}(ui|live|export|world|summit|presets|simulation|forms|library|editor|workbench|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
 const worldRules = [
   {
     name: "worlds-through-entries",
@@ -80,8 +84,8 @@ const layerRules = LAYERS.slice(0, -1).map((folder, index) => ({
   name: "layer-" + folder,
   comment: `${folder} imports only the folders listed before it in LAYERS.`,
   severity: "error",
-  from: { path: `${SRC}${folder}/`, pathNot: TEST },
-  to: { path: `${SRC}(${LAYERS.slice(index + 1).join("|")})/` },
+  from: { path: layerPath(folder), pathNot: TEST },
+  to: { path: LAYERS.slice(index + 1).map(layerPath) },
 }));
 
 /** @type {import('dependency-cruiser').IConfiguration} */
@@ -148,14 +152,14 @@ module.exports = {
       comment: "Builder folders import each other only through the other folder's index.js.",
       severity: "error",
       from: { path: `${SRC}([^/]+)/` },
-      to: { path: SRC, pathNot: [`${SRC}$1/`, `${SRC}[^/]+/index\\.js$`, WORLD_ENTRIES] },
+      to: { path: SRC, pathNot: [`${SRC}$1/`, ...BARRELS, WORLD_ENTRIES] },
     },
     {
       name: "outside-through-barrels",
       comment: "Code outside the builder's src reaches it only through feature barrels.",
       severity: "error",
       from: { pathNot: SRC },
-      to: { path: SRC, pathNot: [`${SRC}[^/]+/index\\.js$`, WORLD_ENTRIES] },
+      to: { path: SRC, pathNot: [...BARRELS, WORLD_ENTRIES] },
     },
     ...worldRules,
     ...layerRules,

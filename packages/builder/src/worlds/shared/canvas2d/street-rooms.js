@@ -1,4 +1,4 @@
-import { esc } from "../../../core/index.js";
+import { esc } from "../../../ui/index.ts";
 
 export function roomIn(building, id, key) {
   if (!building?.childSkin) return;

@@ -1,5 +1,18 @@
 // Rooftop and frontage details that tell each kind of workplace apart in the street skins.
-export function workplaceDetails(m, p, w, d, roofY) {
+type Point3 = [number, number, number];
+// The parts of the city mesh builder these details draw with.
+export interface WorkplaceMesh {
+  box(x: number, y: number, z: number, w: number, h: number, d: number, color: string): void;
+  oval(x: number, y: number, z: number, w: number, d: number, color: string, segments?: number): void;
+  ground(x: number, z: number, w: number, d: number, y: number, color: string): void;
+  roof(x: number, y: number, z: number, w: number, h: number, d: number, color: string, ridge: string, slope?: number): void;
+  face(points: Point3[], color: string, light?: number): void;
+  crown(x: number, y: number, z: number, radius: number, height: number, color: string): void;
+}
+// A workplace lot: its centre, the side its front faces and what it is used for.
+export interface WorkplaceLot { x: number; z: number; side: number; use?: unknown }
+
+export function workplaceDetails(m: WorkplaceMesh, p: WorkplaceLot, w: number, d: number, roofY: number): void {
   const x = p.x,
     z = p.z,
     front = -p.side,
@@ -38,7 +51,7 @@ export function workplaceDetails(m, p, w, d, roofY) {
       break;
     }
     case "market": {
-      const stripes = ["#b8604b", "#f1d39b"];
+      const stripes: [string, string] = ["#b8604b", "#f1d39b"];
       for (let i = 0; i < 9; i++) {
         const xx = x - w * 0.45 + (i + 0.5) * w * 0.1;
         m.face(
@@ -48,9 +61,9 @@ export function workplaceDetails(m, p, w, d, roofY) {
             [xx + w * 0.05, 1.34, fz + front * 1.16],
             [xx - w * 0.05, 1.34, fz + front * 1.16],
           ],
-          stripes[i % 2],
+          stripes[i % 2] ?? stripes[0],
         );
-        m.box(xx, 1.12, fz + front * 1.15, w * 0.1, 0.23, 0.08, stripes[i % 2]);
+        m.box(xx, 1.12, fz + front * 1.15, w * 0.1, 0.23, 0.08, stripes[i % 2] ?? stripes[0]);
       }
       for (const side of [-1, 1]) {
         m.box(x + side * w * 0.39, 0.33, fz + front * 1.07, 0.1, 0.99, 0.1, "#7e6652");

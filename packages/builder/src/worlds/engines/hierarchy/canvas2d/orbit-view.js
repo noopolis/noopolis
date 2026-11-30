@@ -1,6 +1,6 @@
-import { avatar } from "../../../../ui/index.js";
+import { avatar } from "../../../shared/canvas2d/avatar-markup.ts";
 import { tone } from "@noopolis/model";
-import { esc, icon } from "../../../../core/index.js";
+import { esc, iconMarkup as icon } from "../../../../ui/index.ts";
 
 export function nodeControl(s, n, owner) {
   const person = n.type === "person";

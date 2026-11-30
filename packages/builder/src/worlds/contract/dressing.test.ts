@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { skins } from "../../core/index.js";
+import { skins } from "./skins.ts";
 import { createPlaceIndex, type IndexedCity } from "../engines/street/layout/street-place-index.ts";
 import { vehicleDescription, vehicleNames } from "../engines/street/layout/vehicle-inspection.ts";
 import { dressingOf, plainDressing, transportName, word } from "./dressing.ts";
