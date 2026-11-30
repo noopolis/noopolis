@@ -10,7 +10,7 @@ The tarball holds `dist/` and `exports/`, never the sources. The CLI depends on
 | `server/` | The loopback folder launcher (`server.ts`, serves `@noopolis/builder/dist`), the folder API also mounted on the Vite dev server (`developmentFolder`), revisioned saves (`workspace.ts`) and `create.ts`, which writes the project of a registry entry (`@noopolis/registry`, expanded by `@noopolis/builder/presets`) into an empty folder with a fresh identity. Old kind and package names still resolve. Validation and the Spawnfile compiler come from `@noopolis/model`, path handling and Spawnfile input from `@noopolis/model/folder`, and the street skins' preview session from `@noopolis/builder/live`. The browser never gets general filesystem access. |
 | `exports/` | Harness files copied as text into exported projects: the scripted voice adapter, the rehearsal command and the newsroom checks. Plain `.mjs` checked with `// @ts-check` and JSDoc, because they run with plain `node` and no build. Keep them dependency-free. |
 | `e2e/` | Headless Chrome tests of folders opened through `startNoopolis`, sharing `browser.ts`. Import builder code through `@noopolis/builder/<feature>` and drivers through `@noopolis/builder/drivers/<name>`. |
-| `scripts/` | `folder-package.test.ts` checks the tarballs hold the built CLI and every builder module it imports; `dev-folder-browser.test.ts` drives the dev server. |
+| `scripts/` | `folder-package.test.ts` checks the tarballs hold the built CLI and every builder module it imports; `cli-graph.test.ts` that the bundle reaches street layout only, never three.js or a drawing folder; `dev-folder-browser.test.ts` drives the dev server. |
 
 ```sh
 pnpm --filter noopolis build   # dist/noopolis.js
