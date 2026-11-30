@@ -46,6 +46,7 @@ test("the offline editor keeps an older city's empty bus on the street across du
   await page.getByRole("button", { name: "Pause live simulation" }).click();
   assert.match((await sky.textContent()) ?? "", /Night · (Rain|Drizzle)/);
   assert.equal(await bus.getAttribute("data-bus"), id);
+  await page.locator('.live-dock[aria-busy="false"]').waitFor();
   const held = await pane.getAttribute("data-live-tick");
   // Floating panels sit over the render; mask them so only the paused city is compared.
   const overlays = page.locator(".world-hud, .live-mount, .live-popover, .view-picker, .add-wrap, .stage-bottom, .stage-tools, .orbit-tools, .view-layers");

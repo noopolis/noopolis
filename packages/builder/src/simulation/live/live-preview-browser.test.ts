@@ -7,6 +7,7 @@ import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync } from "fflate";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
+import { idleFor } from "../../../scripts/time-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const exec = promisify(execFile);
@@ -28,6 +29,7 @@ test("offline World plays, records, edits and loops the same project that it dow
   const page = await context.newPage(), errors: string[] = [], remote: string[] = [];
   page.on("pageerror", err => errors.push(err.message));
   page.on("request", req => { if (/^https?:/.test(req.url())) remote.push(req.url()); });
+  await page.clock.install();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.goto(new URL("../../../dist/offline.html", import.meta.url).href);
   await button("Play the newsroom").click();
@@ -36,9 +38,11 @@ test("offline World plays, records, edits and loops the same project that it dow
   const pane = page.locator("[data-pane=world] .orbit-pane");
   assert.equal(await pane.getAttribute("data-live"), "weather");
   await button("Pause live simulation").click();
+  await page.locator('.live-dock[aria-busy="false"]').waitFor();
   const held = await dock.getAttribute("data-live-tick");
   const picture = () => page.locator("#orbit").screenshot();
-  await page.waitForTimeout(725);
+  // Longer than a playback step: a paused session schedules none.
+  await idleFor(page, 1000);
   assert.equal(await dock.getAttribute("data-live-tick"), held);
   await button("Show session activity").click();
   async function download(name: string, filename: string): Promise<Buffer> {
