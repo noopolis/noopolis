@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
-import { metropolisScene, neighborhoodScene } from "../three/street-models.ts";
+import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import type { WalkWorld } from "../../../shared/layout/street-walk-routes.ts";
 import type { PathEdge, Point3 } from "./street-path-types.ts";
 import type { SampledPath } from "../../../shared/layout/street-paths-graph.ts";
 import type { CrowdRouter } from "./street-platform-crowd.ts";
-import type { StreetRoute, TransitSeat } from "../three/street-router-types.ts";
+import type { StreetRoute, TransitSeat } from "./street-router-types.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { recordedWaitingPlaces, transitWaitingPlaces, waitingRiders } from "./street-platform-crowd.ts";
 

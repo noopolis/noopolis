@@ -12,7 +12,7 @@ import type { CityMesh } from "./shared/three/city-mesh.ts";
 import { placeAt as pickPlace } from "./shared/view/scene-picking.ts";
 import { drawRobotAvatar as paintRobotAvatar, drawRobotAvatars as paintRobotAvatars } from "./shared/view/robot-avatars.ts";
 import { createFinderMap as finderMap } from "./engines/street/view/street-finder-map.ts";
-import { streetMesh as drawnStreetMesh } from "./engines/street/three/city-blocks.ts";
+import { drawnNeighborhoodMesh } from "./engines/street/three/street-drawing.ts";
 
 export const worldEngines = {
   street: streetEngine,
@@ -36,6 +36,6 @@ export type { FinderMap } from "./engines/street/view/street-finder-map.ts";
 export const createFinderMap: typeof finderMap = finderMap;
 
 // Screen geometry of the street engine, for browser tests that click on a drawn place.
-export const streetMesh: (city: CityLayout) => CityMesh = drawnStreetMesh;
+export const streetMesh: (city: CityLayout) => CityMesh = drawnNeighborhoodMesh;
 export const cityCamera: typeof sceneCamera = sceneCamera;
 export const placeAt: typeof pickPlace = pickPlace;

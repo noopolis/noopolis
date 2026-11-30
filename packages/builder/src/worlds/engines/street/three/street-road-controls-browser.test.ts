@@ -34,7 +34,7 @@ import { renderWorldPane } from "../../../../workbench/world-pane/index.ts";
 import {mountScene} from "../../../manifest.ts";
 import { initialView } from "../../../../workbench/shared/index.ts";
 import {canalMetropolis} from "../../../../simulation/catalog/canal-ward.ts";
-import {metropolisScene} from "./street-models.ts";
+import {drawnMetropolisScene as metropolisScene} from "./street-drawing.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import {streetFaceDepth} from "./street-vehicle-picking.ts";
 

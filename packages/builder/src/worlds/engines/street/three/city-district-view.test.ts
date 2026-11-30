@@ -8,7 +8,7 @@ import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.t
 import type { CameraPose, SceneCamera, Vec3 } from "../../../shared/layout/scene-camera.ts";
 import type { Backend } from "../../../shared/view/painter-test-support.ts";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
-import { metropolisScene } from "./street-models.ts";
+import { drawnMetropolisScene as metropolisScene } from "./street-drawing.ts";
 import { cityHome } from "@noopolis/model";
 import { createDistrictView } from "./city-district-view.ts";
 import { districtBoundary } from "./city-district-geometry.ts";

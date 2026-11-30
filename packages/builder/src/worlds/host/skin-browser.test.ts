@@ -10,7 +10,7 @@ import { must } from "../shared/layout/layout-test-support.ts";
 import { options, open, signPoint } from "./skin-browser-test-support.ts";
 import { registryWorld, canalMetropolis } from "../../simulation/catalog/index.ts";
 import { cityLayout } from "../shared/layout/city-layout.ts";
-import { metropolisScene } from "../engines/street/three/street-models.ts";
+import { drawnMetropolisScene as metropolisScene } from "../engines/street/three/street-drawing.ts";
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
 import { sceneCamera as cityCamera } from "../shared/layout/scene-camera.ts";
 test("architecture previews and saves independently of the Metropolis layout", options, async t => {

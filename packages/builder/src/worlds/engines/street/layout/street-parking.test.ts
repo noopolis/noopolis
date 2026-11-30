@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
-import { metropolisScene, neighborhoodScene } from "../three/street-models.ts";
+import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { composeStreetNetwork, streetNetwork } from "./street-network.ts";
-import { createStreetRouter } from "../three/street-paths.ts";
+import { createStreetRouter } from "./street-paths.ts";
 import { sampledPath } from "../../../shared/layout/street-paths-graph.ts";
 import type { Point2, PathEdge, Point3, Transform } from "./street-path-types.ts";
 import type { StreetParkingBay } from "./street-parking.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
-import type { RouterCity } from "../three/street-scene.ts";
+import type { RouterCity } from "./street-scene.ts";
 
 const close = (a: readonly number[], b: readonly number[]): boolean => a.every((v, i) => Math.abs(v - must(b[i])) < .00001);
 const heading = (a: Point3, b: Point3): number => Math.atan2(b[2] - a[2], b[0] - a[0]);

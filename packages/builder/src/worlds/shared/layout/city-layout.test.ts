@@ -3,16 +3,16 @@ import { test } from "vitest";
 import { canalWard, registryTemplate, blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../../../simulation/catalog/index.ts";
 import { hasCity } from "@noopolis/model";
 import { cityLayout, floorPlan } from "./city-layout.ts";
-import { streetMesh } from "../../engines/street/three/city-blocks.ts";
-import { interiorMesh } from "../three/city-interiors.ts";
-import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
+import { streetMesh } from "../../engines/street/layout/city-blocks.ts";
+import { interiorMesh } from "./city-interiors.ts";
+import { sceneCamera as cityCamera } from "./scene-camera.ts";
 import { placeAt } from "../view/scene-picking.ts";
 import { projectFiles } from "../../../simulation/export/index.ts";
 import { dropNode, teamFields, validateSociety } from "@noopolis/model";
 import type { Team } from "@noopolis/model";
 import type { CameraPose, Point } from "./scene-camera.ts";
 import type { CityPlace, FloorPlan } from "./city-layout.ts";
-import type { InteriorPlace } from "../three/interior-types.ts";
+import type { InteriorPlace } from "./interior-types.ts";
 import { must } from "./layout-test-support.ts";
 
 // Houses and workplaces carry a floor plan; the place's plan type is the union with the building layout.

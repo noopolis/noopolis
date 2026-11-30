@@ -1,6 +1,6 @@
 // The hierarchy engine's live adapter: agents away from their node walk across the graph.
 import type { Society } from "@noopolis/model";
-import { graphLocator, type GraphNode } from "../../../shared/three/live-anchors.ts";
+import { graphLocator, type GraphNode } from "../../../shared/layout/live-anchors.ts";
 import { liveLayer, type LiveLayer } from "../../../shared/view/live-layer.ts";
 import { atSeat } from "../../../shared/layout/live-pose.ts";
 

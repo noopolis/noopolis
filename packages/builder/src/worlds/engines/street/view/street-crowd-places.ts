@@ -1,6 +1,6 @@
 import type { Society } from "@noopolis/model";
 import { recordedWaitingPlaces, type CrowdRouter } from "../layout/street-platform-crowd.ts";
-import type { StreetRoute, TransitSeat } from "../three/street-router-types.ts";
+import type { StreetRoute, TransitSeat } from "../layout/street-router-types.ts";
 import type { RecordedPlaces } from "../three/street-movement.ts";
 
 // The platform crowd reserves standing places through its own narrow view of the router. This hands it

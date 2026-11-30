@@ -2,16 +2,16 @@
 // live layer reports it, a vehicle as the finder indexes it, the open floor as the labels take it and a room's plan.
 import type { Point, SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { sceneCamera } from "../../../shared/layout/scene-camera.ts";
-import type { FullWorldFloor } from "../../../shared/three/city-cutaway.ts";
+import type { FullWorldFloor } from "../../../shared/layout/city-floors.ts";
 import type { LabelInside } from "../../../shared/view/city-labels.ts";
 import type { TrafficPose } from "../../../shared/three/traffic-models.ts";
 import type { Bounds4 } from "../../../shared/layout/indoor-walk.ts";
-import { roomBounds } from "../../../shared/three/city-cutaway.ts";
+import { roomBounds } from "../../../shared/layout/city-floors.ts";
 import type { TrackedVehicle } from "../layout/street-place-index.ts";
-import type { StreetBuilding, StreetPlan } from "../three/street-scene.ts";
+import type { StreetBuilding, StreetPlan } from "../layout/street-scene.ts";
 import type { StreetActor } from "../three/street-vehicle-picking.ts";
 import type { ActorPose, StreetUi } from "./street-view-types.ts";
-import type { NavRoom } from "../../../shared/three/street-site-navigation.ts";
+import type { NavRoom } from "../../../shared/layout/street-site-navigation.ts";
 
 // An element the pane must have, or the world cannot mount.
 export const required = <T extends Element>(found: T | null | undefined, what: string): T => {

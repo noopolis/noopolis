@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { canalMetropolis, registryWorld, skinExample } from "../../../../simulation/catalog/index.ts";
-import { romanEmpireScene } from "../three/roman-empire-scene.ts";
-import { metropolisScene, neighborhoodScene } from "../three/street-models.ts";
+import { romanEmpireScene } from "./roman-empire-scene.ts";
+import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { createPlaceIndex, searchPlaces } from "./street-place-index.ts";
 import type { TrackedVehicle } from "./street-place-index.ts";
 import type { Society } from "@noopolis/model";

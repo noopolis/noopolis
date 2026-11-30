@@ -4,17 +4,17 @@ import { sceneCamera as cityCamera, type Point, type SceneCamera } from "../../.
 import type { Bounds4 } from "../../../shared/layout/indoor-walk.ts";
 import { cameraFlight, framingPose } from "../../../shared/view/camera-flight.ts";
 import { bindOrbitInput } from "../../../shared/view/orbit-input.ts";
-import { placeBounds, zoomAt } from "../../../shared/three/city-cutaway.ts";
-import { metropolisFloor } from "../../../shared/three/metropolis-layout.ts";
-import { streetNavigation, type NavigatedDistrict, type NavRoom } from "../../../shared/three/street-site-navigation.ts";
+import { zoomAt } from "../../../shared/three/city-cutaway.ts";
+import { placeBounds } from "../../../shared/layout/city-floors.ts";
+import { metropolisFloor } from "../../../shared/layout/metropolis-layout.ts";
+import { streetNavigation, type NavigatedDistrict, type NavRoom } from "../../../shared/layout/street-site-navigation.ts";
 import { placeAt } from "../../../shared/view/scene-picking.ts";
 import { scenePainter } from "../../../shared/view/scene-painter.ts";
 import { roomLocator } from "../../../shared/view/street-rooms.ts";
 import { bindStreetDrop, renderMembershipLinks, streetToolbar, streetWorldLabels } from "../../../shared/view/street-world-navigation.ts";
 import { count } from "../../../../ui/index.ts";
-import { metropolisScene, neighborhoodScene } from "../three/street-models.ts";
-import { romanEmpireScene } from "../three/roman-empire-scene.ts";
-import type { StreetBuilding, StreetDistrict, StreetScene, StreetSite } from "../three/street-scene.ts";
+import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/street-scene.ts";
+import { drawnStreetModel } from "../three/street-drawing.ts";
 import { cityFloorView, type StreetOverlay } from "./city-floor-view.ts";
 import { cityTour, type CityTour } from "./city-tour.ts";
 import { createStreetPlaceFinder } from "./street-place-finder.ts";
@@ -27,16 +27,13 @@ import { streetTooltip } from "./street-tooltip.ts";
 import { actorId, actorPose, floorCamera, labelInside, required, roomFocus, trackedVehicles } from "./street-view-adapters.ts";
 import type { ActorPose, FollowEntry, Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
 
-const models: Readonly<Record<string, (project: Society) => StreetScene>> = {
-  city: neighborhoodScene, metropolis: metropolisScene, "roman-empire": romanEmpireScene,
-};
 const still = { x: 0, y: 0 };
 
 export function mountStreetWorld(canvas: HTMLCanvasElement, project: Society, world: WorldUi, inspect: WorldInspect, shared: WorldActions,
   dressing: WorldDressing): WorldView {
   // The editor hands over its view state and callbacks as open records; this engine reads the fields it keeps in them.
   const ui = world as StreetUi, actions = shared as StreetActions;
-  const skin = sceneKind(project), build = models[skin];
+  const skin = sceneKind(project), build = drawnStreetModel(skin);
   if (!build) throw new Error("No street scene for " + skin);
   const city = build(project);
   const { buildings, places, memberships, mesh } = city;

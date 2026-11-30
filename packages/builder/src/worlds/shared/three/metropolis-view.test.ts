@@ -2,9 +2,9 @@ import { choosePlace } from "../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { canalWard } from "../../../simulation/catalog/index.ts";
-import { metropolisFloor } from "./metropolis-layout.ts";
-import { metropolisScene } from "../../engines/street/three/street-models.ts";
-import type { StreetBuilding, StreetScene } from "../../engines/street/three/street-scene.ts";
+import { metropolisFloor } from "../layout/metropolis-layout.ts";
+import { drawnMetropolisScene as metropolisScene } from "../../engines/street/three/street-drawing.ts";
+import type { StreetBuilding, StreetScene } from "../../engines/street/layout/street-scene.ts";
 import { emptySociety, emptyWorkspace, STORAGE } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 

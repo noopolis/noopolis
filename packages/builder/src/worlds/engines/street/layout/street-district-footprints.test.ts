@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { canalMetropolis, registryWorld } from "../../../../simulation/catalog/index.ts";
 import { cityLayout } from "../../../shared/layout/city-layout.ts";
-import { romanEmpireScene } from "../three/roman-empire-scene.ts";
-import { metropolisScene, neighborhoodScene } from "../three/street-models.ts";
+import { romanEmpireScene } from "./roman-empire-scene.ts";
+import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { sceneSubtree } from "@noopolis/model";
 import type { Team } from "@noopolis/model";
 import { districtFootprints } from "./street-district-footprints.ts";
@@ -12,7 +12,7 @@ import { districtParcelGeometry } from "./street-district-loops.ts";
 import type { Rectangle } from "./street-district-loops.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
-import { streetContext } from "../view/street-paths-context.ts";
+import { streetContext } from "./street-paths-context.ts";
 
 function area(loop: Point2[]): number {
   let total = 0;

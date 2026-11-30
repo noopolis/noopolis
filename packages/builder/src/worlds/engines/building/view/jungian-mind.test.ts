@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { mindHome, sceneKind, type Society } from "@noopolis/model";
 import { buildingLayout, type BuildingLayout } from "../../../shared/layout/building-layout.ts";
 import { buildingMesh } from "../../../shared/three/building-mesh.ts";
-import { buildingLocator } from "../../../shared/three/live-anchors.ts";
+import { buildingLocator } from "../../../shared/layout/live-anchors.ts";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import type { SessionInput } from "../../../../simulation/live/index.ts";
 import { presets, projectFromTemplate } from "../../../../simulation/catalog/index.ts";

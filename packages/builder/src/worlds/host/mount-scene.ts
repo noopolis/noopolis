@@ -2,7 +2,7 @@ import { skins } from "../contract/skins.ts";
 import { sceneBranch, sceneKind, sceneHash, skinOwner, worldBranch, isBuildingSkin, type Society, type Team } from "@noopolis/model";
 import type { EngineId, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldPoint, WorldUi, WorldView } from "../contract/world-engine.ts";
 import { cityLayout } from "../shared/layout/city-layout.ts";
-import { metropolisLayout } from "../shared/three/metropolis-layout.ts";
+import { metropolisLayout } from "../shared/layout/metropolis-layout.ts";
 import { dressingOf } from "../contract/dressing.ts";
 
 // The editor state this host reads and writes on top of what every engine sees.

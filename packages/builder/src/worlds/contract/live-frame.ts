@@ -1,7 +1,7 @@
 // A live frame is the whole input of a preview picture. Nothing here keeps time or draws chance.
 import type { Pose4, WalkPose } from "../shared/layout/indoor-walk.ts";
 import type { Point3 } from "../shared/layout/street-turns.ts";
-import type { Located, Placed, Anchor } from "../shared/three/live-anchor-types.ts";
+import type { Located, Placed, Anchor } from "../shared/layout/live-anchor-types.ts";
 type Fields = Readonly<Record<string, unknown>>;
 export type Vec3 = number[];
 

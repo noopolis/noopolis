@@ -4,10 +4,10 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
-import { metropolisScene } from "../three/street-models.ts";
+import { metropolisScene } from "../layout/street-models.ts";
 import { finderGeometry, finderProjection, mapPath, type FinderCity } from "../layout/street-finder-geometry.ts";
 import type { PlaceEntry } from "../layout/street-place-index.ts";
-import type { StreetScene } from "../three/street-scene.ts";
+import type { StreetScene } from "../layout/street-scene.ts";
 import type { FinderMap } from "./street-finder-map.ts";
 
 // The browser side of the atlas test: what the bundled page keeps on window.
@@ -67,7 +67,7 @@ const driver=process.env.NOOPOLIS_PLAYWRIGHT;
 test("the atlas picks physical areas and terminals, follows a live agent and can be resized, panned and disposed",{skip:!driver},async t=>{
   const {build}=await import("esbuild"),{chromium}=(await import(driver ?? "playwright-core")) as typeof import("playwright-core");
   const {outputFiles}=await build({stdin:{resolveDir:fileURLToPath(new URL(".",import.meta.url)),contents:`
-    import {canalMetropolis} from '../../../../simulation/catalog/canal-ward.ts';import {metropolisScene} from '../three/street-models.ts';
+    import {canalMetropolis} from '../../../../simulation/catalog/canal-ward.ts';import {metropolisScene} from '../layout/street-models.ts';
     import {createFinderMap} from './street-finder-map.ts';import {createPlaceIndex} from '../layout/street-place-index.ts';
     const project=canalMetropolis(2),city=metropolisScene(project), {entries}=createPlaceIndex(city,project);
     const host=document.querySelector('main');window.pose=undefined;window.picks=[];window.previews=[];

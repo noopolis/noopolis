@@ -3,13 +3,14 @@ import { test } from "vitest";
 import { canalWard, registryWorld } from "../../../simulation/catalog/index.ts";
 import { sceneBranch } from "@noopolis/model";
 import { cityLayout } from "../layout/city-layout.ts";
-import { streetMesh } from "../../engines/street/three/city-blocks.ts";
-import { cutawayBuilder, floorInWorld, placeBounds } from "./city-cutaway.ts";
+import { streetMesh } from "../../engines/street/layout/city-blocks.ts";
+import { cutawayBuilder } from "./city-cutaway.ts";
+import { floorInWorld, placeBounds } from "../layout/city-floors.ts";
 import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
 import { placeAt } from "../view/scene-picking.ts";
 import { anchorsOnly } from "./city-mesh.ts";
 import type { CityPlace } from "../layout/city-layout.ts";
-import type { CutawayPlace, Point3 } from "./interior-types.ts";
+import type { CutawayPlace, Point3 } from "../layout/interior-types.ts";
 import type { CityMesh } from "./city-mesh.ts";
 
 // A lookup that must hit: the test world always has the place, team or person it names.

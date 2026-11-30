@@ -1,0 +1,75 @@
+// The shapes the interior builders produce and read. Street scene objects (places, districts, sites) are
+// untyped where they are made, so only the fields these files use are named here.
+import type { Person } from "@noopolis/model";
+import type { BuildingLayout } from "./building-layout.ts";
+import type { Bounds4, LocalPassage, LocalStairs } from "./indoor-walk.ts";
+import type { Point3 } from "./street-turns.ts";
+
+export type { Bounds4, LocalPassage, Point3 };
+
+export interface FloorStairs extends LocalStairs { index: number }
+export interface Contour { exterior: boolean; corners: Point3[] }
+export interface FloorWalls { perimeter: Point3[]; contours: Contour[] }
+export type Edge = [Point3, Point3];
+
+// What a furnished workstation tells the robot standing at it.
+export interface Pose { seated?: boolean; station?: string; seatTop?: number }
+
+// A seat before and after its robot is furnished. The head anchor `at` is set when the robot is drawn.
+export interface InteriorSeat {
+  p: Person;
+  x: number;
+  z: number;
+  aisleX: number;
+  at: Point3;
+  seated?: boolean;
+  seatTop?: number;
+  station?: string | undefined;
+  child?: boolean | undefined;
+}
+export interface DrawnSeat extends Pose { p: Person; x: number; z: number; aisleX: number; at: Point3 }
+
+// A bed's sleeper in the local floor, with the room it has around its pillow.
+export interface Bed {
+  id: string;
+  at: Point3;
+  heading: number;
+  scale: number;
+  lane: number;
+  headroom: number;
+  footroom: number;
+}
+export interface PlacedBed { id: string; at: Point3; heading: number; scale: number }
+
+export interface BedRoom { people: readonly Person[]; sleepers?: readonly Person[] | undefined; child?: boolean | undefined }
+// A room of a house, school or office floor plan; bedrooms may keep their own sleepers. A building layout's
+// rooms fit it too, with no type.
+export interface PlanRoom {
+  type?: string | undefined;
+  name: string;
+  people: Person[];
+  child?: boolean | undefined;
+  sleepers?: Person[] | undefined;
+}
+
+export interface PlanLabel { name: string; at: Point3 }
+
+export interface Shell { width: number; depth: number; height: number; base: number; first: number; end: number }
+
+// What the interior builders read from a street building.
+export interface InteriorPlace {
+  id: string;
+  kind: string;
+  use: string;
+  cityArchitecture?: string | undefined;
+  unitSites: readonly { cityArchitecture?: string | undefined }[];
+  plan: { floors: readonly (readonly PlanRoom[])[] };
+}
+// A building placed in the street: a household or venue plan, or (with a child skin) a nested building layout.
+export interface CutawayPlace extends InteriorPlace {
+  x: number;
+  z: number;
+  shell: Shell;
+  childSkin?: string | null | undefined;
+}
+export const isBuildingLayout = (plan: CutawayPlace["plan"]): plan is BuildingLayout => "hall" in plan && "rw" in plan;

@@ -9,12 +9,12 @@ import type { SessionInput, LiveStreets } from "../../../../simulation/live/inde
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import { installTransitServices } from "../layout/street-transit-service.ts";
 import { composeStreetNetwork, streetNetwork } from "../layout/street-network.ts";
-import { createStreetRouter } from "./street-paths.ts";
-import type { StreetRoute } from "./street-router-types.ts";
-import type { RouterCity } from "./street-scene.ts";
-import { streetContext } from "../view/street-paths-context.ts";
-import { transitCapacity } from "../view/street-transit-capacity.ts";
-import { metropolisScene } from "./street-models.ts";
+import { createStreetRouter } from "../layout/street-paths.ts";
+import type { StreetRoute } from "../layout/street-router-types.ts";
+import type { RouterCity } from "../layout/street-scene.ts";
+import { streetContext } from "../layout/street-paths-context.ts";
+import { transitCapacity } from "../layout/street-transit-capacity.ts";
+import { metropolisScene } from "../layout/street-models.ts";
 
 type Row = number[];
 type Gates = [number, number][];

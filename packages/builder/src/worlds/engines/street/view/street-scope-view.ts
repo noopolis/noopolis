@@ -2,8 +2,8 @@
 // and the breadcrumb back up the districts.
 import { count, drawIcons } from "../../../../ui/index.ts";
 import { iconNode } from "../../../shared/view/icon-node.ts";
-import type { NavRoom } from "../../../shared/three/street-site-navigation.ts";
-import type { StreetBuilding, StreetSite } from "../three/street-scene.ts";
+import type { NavRoom } from "../../../shared/layout/street-site-navigation.ts";
+import type { StreetBuilding, StreetSite } from "../layout/street-scene.ts";
 import { cityDescription } from "./city-scope.ts";
 import type { Landmark } from "./street-view-types.ts";
 

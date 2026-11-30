@@ -5,8 +5,8 @@ import { canalMetropolis, registryWorld } from "../../../../simulation/catalog/i
 import { pedestrianGraph, platformWalk } from "./indoor-navigation.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { installStreetNavigation } from "./street-navigation.ts";
-import { installPedestrianNavigation } from "../three/street-pedestrian-navigation.ts";
-import { streetContext } from "../view/street-paths-context.ts";
+import { installPedestrianNavigation } from "./street-pedestrian-navigation.ts";
+import { streetContext } from "./street-paths-context.ts";
 import type { LiveStreets, LiveStreetsReader } from "../../../../simulation/live/index.ts";
 import { transitWaitingPlaces } from "./street-platform-crowd.ts";
 import { moveAgents } from "../../../shared/layout/street-walk-routes.ts";

@@ -2,10 +2,10 @@ import { streetLive, type TrackedPose, type TrackEntry } from "./street-live.ts"
 import type { Society } from "@noopolis/model";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { LiveFrame } from "../../../contract/world-engine.ts";
-import type { ResolveSite } from "../../../shared/three/live-anchor-types.ts";
+import type { ResolveSite } from "../../../shared/layout/live-anchor-types.ts";
 import type { ScenePainter } from "../../../shared/view/scene-painter.ts";
 import type { Occupied } from "../../../shared/view/scene-labels.ts";
-import type { StreetScene } from "../three/street-scene.ts";
+import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import type { TrafficInstance, TrafficPose } from "../../../shared/three/traffic-models.ts";
 import type { VehicleSnapshot, VehicleState } from "../layout/vehicle-inspection.ts";
 import type { StreetPose } from "../three/street-movement.ts";
@@ -55,7 +55,7 @@ function* vehicleStates(traffic: readonly TrafficInstance[]): Generator<VehicleS
 
 // A moving resident needs another picture. Only a camera change or a resident
 // entering or leaving the open floor needs new label positions.
-export function streetPlaybackView(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite, painter: ScenePainter,
+export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetScene, project: Society, resolve: ResolveSite, painter: ScenePainter,
   toolbar: HTMLElement, ui: PlaybackUi, redrawCamera: () => void, inspectDriver: (driver: string) => void): StreetPlayback {
   const live = streetLive(canvas, city, project, resolve);
   const wrongPlace = (): never => { throw Error("The street playback needs its world pane"); };

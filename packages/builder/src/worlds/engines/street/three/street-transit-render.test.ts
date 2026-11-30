@@ -10,12 +10,12 @@ import type { PublicTransport, Society } from "@noopolis/model";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
-import { metropolisScene, neighborhoodScene } from "./street-models.ts";
+import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import { streetPose } from "./street-movement.ts";
 import type { StreetLocate } from "./street-movement.ts";
-import type { StreetRoute } from "./street-router-types.ts";
-import { frontageObstacles } from "./street-transit-furniture.ts";
-import { streetContext } from "../view/street-paths-context.ts";
+import type { StreetRoute } from "../layout/street-router-types.ts";
+import { frontageObstacles } from "../layout/street-transit-furniture.ts";
+import { streetContext } from "../layout/street-paths-context.ts";
 
 type Row = number[];
 // What these tests read of a session frame and of the world file behind it.
@@ -94,7 +94,7 @@ import { renderWorldPane } from "../../../../workbench/world-pane/index.ts";
 import {mountScene} from "../../../manifest.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { initialView } from "../../../../workbench/shared/initial-view.ts";
-import {metropolisScene} from "./street-models.ts";
+import {metropolisScene} from "../layout/street-models.ts";
 let graph;
 window.placeTransit=(project,software) => {
   graph?.dispose();

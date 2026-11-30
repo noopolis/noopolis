@@ -4,7 +4,7 @@ import { parse } from "yaml";
 import { canalMetropolis, registryWorld } from "../../../../simulation/catalog/index.ts";
 import { liveSessionFiles, installStreetClearance } from "../../../../simulation/live/index.ts";
 import { installStreetNavigation } from "./street-navigation.ts";
-import { streetContext } from "../view/street-paths-context.ts";
+import { streetContext } from "./street-paths-context.ts";
 import type { LiveStreets, LiveStreetsReader } from "../../../../simulation/live/index.ts";
 import { composeStreetNetwork, streetNetwork } from "./street-network.ts";
 import type { Society } from "@noopolis/model";

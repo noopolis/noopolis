@@ -3,7 +3,7 @@ import type { CityMesh, Material, MeshSink } from "./city-mesh.ts";
 import type { Point } from "../layout/scene-camera.ts";
 import type { RobotHardware } from "../layout/robot-hardware.ts";
 import type { BodyTraffic, RobotBody } from "./robot-body-render.ts";
-import { robotSeatHeight } from "./robot-body-chassis.ts";
+import { robotSeatHeight } from "../layout/robot-measures.ts";
 import { simpleSleepingRobot } from "./robot-body-sleep.ts";
 import { finishTintedMesh, instanceEnamel } from "./robot-body-geometry.ts";
 import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";

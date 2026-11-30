@@ -4,11 +4,11 @@ import { sceneKind } from "@noopolis/model";
 import { buildingLayout } from "./building-layout.ts";
 import { buildingMesh } from "../three/building-mesh.ts";
 import { summitScene } from "../../engines/building/view/summit-scene.ts";
-import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
+import { sceneCamera as cityCamera } from "./scene-camera.ts";
 import { placeAt } from "../view/scene-picking.ts";
 import { summitWorld, evianReplay } from "../../../simulation/summit/index.ts";
 import { canalWard, projectFromTemplate, presets } from "../../../simulation/catalog/index.ts";
-import type { Bounds, CameraPose, Point } from "../layout/scene-camera.ts";
+import type { Bounds, CameraPose, Point } from "./scene-camera.ts";
 import type { PickMesh } from "../view/scene-picking.ts";
 import { must } from "./layout-test-support.ts";
 
