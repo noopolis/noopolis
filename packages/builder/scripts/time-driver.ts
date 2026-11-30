@@ -7,6 +7,16 @@ export async function painted(page: Page): Promise<void> {
   await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 }
 
+// Turns the wheel one notch at a time until `done` holds, at most `notches` times. A view applies the zoom at
+// once but draws it, labels and cutaway included, on the next frame, so each check waits for that frame;
+// checking sooner turns extra notches under load and overshoots.
+export async function wheelUntil(page: Page, deltaY: number, done: () => Promise<boolean>, notches: number): Promise<void> {
+  for (let i = 0; i < notches && !await done(); i++) {
+    await page.mouse.wheel(0, deltaY);
+    await painted(page);
+  }
+}
+
 // Runs `ms` of the page's timers and animation frames at once, then lets time flow again. Every timer the page
 // scheduled in that window has fired when it returns. The page must have installed the clock before it loaded
 // (`page.clock.install()`), which leaves time flowing normally until this call.

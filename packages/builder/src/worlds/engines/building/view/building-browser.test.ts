@@ -8,6 +8,7 @@ import type { Browser } from "playwright-core";
 import { buildingLayout } from "../../../shared/layout/building-layout.ts";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
+import { wheelUntil } from "../../../../../scripts/time-driver.ts";
 interface Open { software?: boolean; width?: number; place?: string; clock?: boolean }
 async function openProject(browser: Browser, s: Society, { software = false, width = 1440, place, clock = false }: Open = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
@@ -196,7 +197,7 @@ test(
     assert.ok(roof);
     await page.mouse.move(roof.x + roof.width / 2, roof.y + roof.height * .82);
     const stairsUp = page.getByRole("button", { name: "Take stairs up" });
-    for (let i = 0; i < 47 && !await stairsUp.isVisible(); i++) await page.mouse.wheel(0, -180);
+    await wheelUntil(page, -180, () => stairsUp.isVisible(), 47);
     await stairsUp.waitFor({ state: "visible" });
     await page.locator(".floor-stepper:visible").waitFor();
     const clipped = await page.locator(".city-toolbar > :visible, .floor-stepper:visible").evaluateAll(els =>
