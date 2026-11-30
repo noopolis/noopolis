@@ -4,9 +4,6 @@ packages/builder/src/app/Agents.jsx
 packages/builder/src/app/App.jsx
 packages/builder/src/app/BrowseWorkspace.jsx
 packages/builder/src/app/Bulletin.jsx
-packages/builder/src/app/LivePlayback.jsx
-packages/builder/src/app/LiveSettings.jsx
-packages/builder/src/app/LiveVehicles.jsx
 packages/builder/src/app/Navigation.jsx
 packages/builder/src/app/Welcome.jsx
 packages/builder/src/app/entry.js
@@ -17,8 +14,6 @@ packages/builder/src/app/main.js
 packages/builder/src/app/page-state.js
 packages/builder/src/app/workspace-events.js
 packages/builder/src/app/workspace-files.js
-packages/builder/src/editor/index.js
-packages/builder/src/editor/replay-panel.js
 packages/builder/src/worlds/engines/building/canvas2d/building-browser.test.js
 packages/builder/src/worlds/engines/building/canvas2d/building-floor-view.js
 packages/builder/src/worlds/engines/building/canvas2d/building-labels.js

@@ -1,13 +1,25 @@
+// The live session settings: seed, length, transport, decisions, travel, places, trips, daylight and weather.
+// Applying writes a checked copy of the design and restarts the session.
 import * as React from "react";
 import { parseDocument } from "yaml";
-import { configureDaylight, configureWeather, applyWorldTransport, readWorldTransport } from "../simulation/world/index.ts";
-import { daylightState, forecastState, simulationSource, tickMinutes, defaultForecast, TRAVEL_MODES } from "@noopolis/model";
-import { canAddCanalRoutines, adoptSavedCanalRoutines, streetTrafficSetting } from "../simulation/catalog/index.ts";
-import { PublicTransportFields } from "../workbench/shared/index.ts";
+import {
+  TRAVEL_MODES, daylightState, defaultForecast, forecastState, simulationSource, tickMinutes, type Forecast, type SimWorld, type Society,
+} from "@noopolis/model";
+import { adoptSavedCanalRoutines, canAddCanalRoutines, streetTrafficSetting } from "../../simulation/catalog/index.ts";
+import type { SessionInput } from "../../simulation/live/index.ts";
+import { applyWorldTransport, configureDaylight, configureWeather, readWorldTransport } from "../../simulation/world/index.ts";
+import { PublicTransportFields, type ServicePatch } from "../shared/index.ts";
+import { messageOf } from "./live-log.ts";
 
-export function LiveSettings({ project, input, onSave, close }) {
+export interface LiveSettingsProps { project: Society; input: SessionInput; onSave(next: Society): Promise<void>; close(): void }
+
+const placeName = (place: unknown, id: string): string =>
+  typeof place === "object" && place !== null && "label" in place && typeof place.label === "string" && place.label ? place.label : id;
+
+export function LiveSettings({ project, input, onSave, close }: LiveSettingsProps): React.JSX.Element {
   const [mode, setMode] = React.useState(project.liveSession?.mode || "scripted");
-  const world = React.useMemo(() => parseDocument(simulationSource(project)).toJS(), [project, input]);
+  // The Simfile is the project's own document, so its shape is a SimWorld.
+  const world = React.useMemo(() => parseDocument(simulationSource(project)).toJS() as SimWorld, [project, input]);
   const sky = React.useMemo(() => forecastState(project, world), [project, world]);
   const lighting = daylightState(world, input.settings.startMinute);
   const [weather, setWeather] = React.useState(sky.mode);
@@ -15,26 +27,27 @@ export function LiveSettings({ project, input, onSave, close }) {
   const [saving, setSaving] = React.useState(false);
   const config = sky.forecast || defaultForecast;
   const services = React.useMemo(() => readWorldTransport(project, { capacity: true }), [project, input]);
-  const [serviceChanges, setServiceChanges] = React.useState({});
+  const [serviceChanges, setServiceChanges] = React.useState<ServicePatch>({});
   const traffic = project.liveSession?.publicTransport === undefined && streetTrafficSetting(project, world, input);
   const routes = Object.entries(world.routes || {});
   const trips = project.people.flatMap(person => (person.trips || []).map(trip => ({ person, trip })));
   const [tripIndex, setTripIndex] = React.useState(0);
   const selected = trips[tripIndex];
-  async function save(event) {
+  async function save(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const val = name => String(form.get(name) ?? "").trim();
+    const val = (name: string): string => String(form.get(name) ?? "").trim();
     try {
       setSaving(true);
       let next = structuredClone(project);
       const chance = mode === "weighted" ? Number(val("chance")) : project.liveSession?.chance ?? 70;
-      next.liveSession = { ...next.liveSession, mode, chance };
+      const session = { ...next.liveSession, mode, chance };
+      next.liveSession = session;
       if (Number(val("ticks")) !== input.settings.ticks || project.liveSession?.ticks !== undefined)
-        next.liveSession.ticks = Number(val("ticks"));
+        session.ticks = Number(val("ticks"));
       const anchors = Object.fromEntries(Object.keys(input.places).map(id => [id, val("anchor-" + id)]).filter(([, value]) => value));
-      if (Object.keys(anchors).length) next.liveSession.anchors = anchors;
-      else delete next.liveSession.anchors;
+      if (Object.keys(anchors).length) session.anchors = anchors;
+      else delete session.anchors;
       const doc = parseDocument(simulationSource(next));
       let changed = false;
       if (val("seed") !== input.seed) { doc.setIn(["clock", "seed"], val("seed")); changed = true; }
@@ -49,30 +62,32 @@ export function LiveSettings({ project, input, onSave, close }) {
         }
       }
       if (changed) {
-        if (!next.worldFiles?.Simfile && trips.length) doc.setIn(["clock", "sim_per_tick"], "5m");
+        if (!next.worldFiles?.["Simfile"] && trips.length) doc.setIn(["clock", "sim_per_tick"], "5m");
         next.worldFiles = { ...next.worldFiles, Simfile: doc.toString() };
       }
       if (selected) {
-        const trip = next.people.find(p => p.id === selected.person.id).trips.find(t => t.id === selected.trip.id);
-        trip.departure = val("departure");
-        trip.minutes = Number(val("duration"));
-        trip.mode = val("transport");
+        const trip = next.people.find(p => p.id === selected.person.id)?.trips?.find(t => t.id === selected.trip.id);
+        if (trip) {
+          trip.departure = val("departure");
+          trip.minutes = Number(val("duration"));
+          trip.mode = val("transport");
+        }
       }
       if (form.has("canalRoutines")) adoptSavedCanalRoutines(next, world);
       next = applyWorldTransport(next, serviceChanges);
       if ((traffic === "on" || traffic === "off") && val("streetTraffic") !== traffic)
-        next.liveSession.streetTraffic = val("streetTraffic") === "on";
-      const forecast = ["off", "native"].includes(weather) ? null : { mode: weather,
+        (next.liveSession ??= {}).streetTraffic = val("streetTraffic") === "on";
+      const forecast: Forecast | null = weather === "off" || weather === "native" ? null : { mode: weather,
         pattern: weather === "scripted" ? val("pattern").split(",").map(s => s.trim().toLowerCase()) : config.pattern,
         interval: Number(val("interval")), chance: weather === "weighted" ? Number(val("rain")) : config.chance };
       if (lighting !== "native" && val("daylight") !== lighting) configureDaylight(next, val("daylight") === "on");
       if (weather !== "native" && JSON.stringify(forecast) !== JSON.stringify(sky.forecast || null)) configureWeather(next, forecast);
-      const decisions = JSON.parse(val("decisions"));
-      if (!Array.isArray(decisions)) throw Error("Agent decisions must be a JSON list.");
+      const decisions: unknown = JSON.parse(val("decisions"));
+      if (!Array.isArray(decisions) || !decisions.every(isRecord)) throw Error("Agent decisions must be a JSON list.");
       if (decisions.length || next.liveDecisions) next.liveDecisions = decisions;
       await onSave(next);
       close();
-    } catch (err) { setError(err.message); }
+    } catch (err) { setError(messageOf(err)); }
     finally { setSaving(false); }
   }
   return <form className="live-settings" onSubmit={save}>
@@ -86,18 +101,18 @@ export function LiveSettings({ project, input, onSave, close }) {
     <label>Agent decisions<select aria-label="Agent decisions" value={mode} onChange={e => setMode(e.target.value)}><option value="scripted">Follow the script</option><option value="weighted">Draw with probabilities</option></select></label>
     {mode === "weighted" && <label>Chance of taking each scripted action (%)<input name="chance" type="number" min="0" max="100" defaultValue={project.liveSession?.chance ?? 70} required /></label>}
     {!!routes.length && <details><summary>Travel times</summary>{routes.map(([id, route]) => {
-      const title = (world.places[route.from]?.label || route.from) + " to " + (world.places[route.to]?.label || route.to);
+      const title = (world.places?.[route.from]?.label || route.from) + " to " + (world.places?.[route.to]?.label || route.to);
       return <div className="live-fields" key={id}><label>{title} (ticks)
         <input name={"route-" + id} type="number" min="1" max="100000" defaultValue={route.travel_ticks} required /></label>
         <label>Transport for {title}<select name={"route-mode-" + id} defaultValue={route.mode || ""}>
           <option value="">Unspecified</option>
-          {[...new Set([...TRAVEL_MODES.map(m => m.toLowerCase()), route.mode].filter(Boolean))].map(m => <option value={m} key={m}>{m}</option>)}
+          {[...new Set([...TRAVEL_MODES.map(m => m.toLowerCase()), route.mode].filter((m): m is string => !!m))].map(m => <option value={m} key={m}>{m}</option>)}
         </select></label></div>;
     })}</details>}
     {!!Object.keys(input.places).length && <details><summary>Places in the scene</summary>
-      {Object.entries(input.places).map(([id, place]) => <label key={id}>{place.label || id}<select name={"anchor-" + id} defaultValue={project.liveSession?.anchors?.[id] || ""}>
+      {Object.entries(input.places).map(([id, place]) => <label key={id}>{placeName(place, id)}<select name={"anchor-" + id} defaultValue={project.liveSession?.anchors?.[id] || ""}>
         <option value="">Use place ID ({id})</option>{[...project.teams, ...(project.outdoorPlaces || [])].map(t => <option value={t.id} key={t.id}>{t.name}</option>)}</select></label>)}</details>}
-    {!!trips.length && <details><summary>Daily trips</summary><label>Journey<select aria-label="Journey" value={tripIndex} onChange={e => setTripIndex(Number(e.target.value))}>{trips.map(({ person, trip }, i) =>
+    {selected && <details><summary>Daily trips</summary><label>Journey<select aria-label="Journey" value={tripIndex} onChange={e => setTripIndex(Number(e.target.value))}>{trips.map(({ person, trip }, i) =>
       <option key={person.id + trip.id} value={i}>{person.name} · {trip.from} to {trip.to}</option>)}</select></label>
       <div className="live-fields" key={tripIndex}><label>Departure<input name="departure" type="time" defaultValue={selected.trip.departure} required /></label>
         <label>Travel minutes<input name="duration" type="number" min="1" max="1440" defaultValue={selected.trip.minutes} required /></label>
@@ -116,11 +131,13 @@ export function LiveSettings({ project, input, onSave, close }) {
       <select name="daylight" aria-label="Day and night" defaultValue={lighting}><option value="on">Follow the local clock</option><option value="off">Off</option></select>
       {lighting === "on" && <small>Dawn starts at 05:00 and dusk at 17:00 local time.</small>}</label>}
     {sky.mode === "native" ? <p>Weather follows the custom forecast in your Simfile.</p> : <label>Weather<select aria-label="Weather" value={weather} onChange={e => setWeather(e.target.value)}><option value="off">No forecast package</option><option value="scripted">Scripted forecast</option><option value="weighted">Weighted forecast</option></select></label>}
-    {["scripted", "weighted"].includes(weather) && <><label>Ticks between forecasts<input name="interval" type="number" min="1" max="1440" defaultValue={config.interval} required /></label>
-      {weather === "scripted" ? <label>Forecast sequence<input name="pattern" defaultValue={config.pattern.join(", ")} required /><small>Use sun, cloud, wind or rain, separated by commas.</small></label> :
+    {(weather === "scripted" || weather === "weighted") && <><label>Ticks between forecasts<input name="interval" type="number" min="1" max="1440" defaultValue={config.interval} required /></label>
+      {weather === "scripted" ? <label>Forecast sequence<input name="pattern" defaultValue={(config.pattern ?? []).join(", ")} required /><small>Use sun, cloud, wind or rain, separated by commas.</small></label> :
         <label>Chance of rain per forecast (%)<input name="rain" type="number" min="0" max="100" defaultValue={config.chance} required /></label>}</>}
-    <details><summary>Agent script</summary><label>Additional decisions (JSON)<textarea name="decisions" rows="6" defaultValue={JSON.stringify(project.liveDecisions || [], null, 2)} /></label></details>
+    <details><summary>Agent script</summary><label>Additional decisions (JSON)<textarea name="decisions" rows={6} defaultValue={JSON.stringify(project.liveDecisions || [], null, 2)} /></label></details>
     {error && <p role="alert">{error}</p>}
     <button className="button coral-action" type="submit" disabled={saving}>{saving ? "Checking…" : "Apply and restart"}</button>
   </form>;
 }
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);

@@ -54,9 +54,8 @@ export function mountCanvas(
     stage = view.parentElement;
   if (!world || !stage) throw Error("The canvas markup is missing its world or stage.");
   const edges = drawEdges(world, scene, u);
-  const nodeEls = new Map(
-    [...world.querySelectorAll<HTMLElement>("[data-node], [data-frame]")].map((el) => [el.dataset["node"] || el.dataset["frame"] || "", el]),
-  );
+  const nodeEls = new Map([...world.querySelectorAll<HTMLElement>("[data-node], [data-frame]")]
+    .map((el) => [el.dataset["node"] || el.dataset["frame"] || "", el]));
   const sharedEls = new Map([...world.querySelectorAll<HTMLElement>("[data-shared]")].map((el) => [el.dataset["shared"] ?? "", el]));
   const camera = (u.camera ??= { x: 0, y: 0 });
   let drag: Drag | null = null,
@@ -101,13 +100,8 @@ export function mountCanvas(
     }
     if ("node" in slice && slice.node) slice = { ...slice, ...absolute(slice) };
     u.reveal = null;
-    const top = 64,
-      bottom = 54;
-    u.canvasZoom = bounded(
-      Math.min((r.width - (compact ? 22 : 48)) / slice.w, (r.height - top - bottom) / slice.h),
-      0.15,
-      1.16,
-    );
+    const top = 64, bottom = 54;
+    u.canvasZoom = bounded(Math.min((r.width - (compact ? 22 : 48)) / slice.w, (r.height - top - bottom) / slice.h), 0.15, 1.16);
     camera.x = Math.round((r.width - slice.w * scale()) / 2 - slice.x * scale());
     camera.y = Math.round(top + (r.height - top - bottom - slice.h * scale()) / 2 - slice.y * scale());
     u.autoFit = true;

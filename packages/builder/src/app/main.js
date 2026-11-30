@@ -5,7 +5,7 @@ import { bindNavigation, openUrl, pageUrl, projectForUrl, syncPlace, visitScene 
 import { canvasViews, newState, saveView, memoryPackets, forgetProjectView, bindWorkspaceSession } from "./page-state.js";
 import { createLibraryStore, saveAgent, useLibraryItem, catalogAction, presetAction } from "../workbench/library/index.ts";
 import { portableItems } from "../simulation/catalog/index.ts";
-import { openReplay } from "../editor/index.js";
+import { openReplay } from "../workbench/timeline/index.ts";
 import { togglePalette } from "../workbench/editor/index.ts";
 import { changeAccess, createEditing, editSimulation } from "../workbench/inspector/index.ts";
 import { installWorldPackage, removeTransportPackage } from "../simulation/world/index.ts";
