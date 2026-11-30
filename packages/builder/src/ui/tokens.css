@@ -1,0 +1,101 @@
+/* Design tokens: one type scale, one spacing scale, radii and the glass every floating surface uses.
+   The dock, the world HUD and the playback dock read only these, so they stay in step. Dark only. */
+:root {
+  /* Type: caption, meta, body, title, figure. Line heights pair with them. */
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --leading-tight: 1.2;
+  --leading-normal: 1.4;
+  --weight-regular: 400;
+  --weight-medium: 560;
+  --weight-strong: 650;
+  --tracking-caps: 0.06em;
+
+  /* Spacing on a 4px grid. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+
+  /* Floating glass over the world, and the soft fills inside it. */
+  --glass: rgb(20 24 25 / 0.78);
+  --glass-strong: rgb(22 25 28 / 0.94);
+  --glass-line: rgb(255 255 255 / 0.07);
+  --glass-shadow: 0 12px 32px rgb(4 8 10 / 0.38), 0 1px 0 rgb(255 255 255 / 0.04) inset;
+  --soft: rgb(255 255 255 / 0.06);
+  --soft-hover: rgb(255 255 255 / 0.1);
+  --soft-on: rgb(214 238 190 / 0.16);
+  --well: rgb(0 0 0 / 0.26);
+  --ink-strong: #f3f5ef;
+  --ink-soft: #c9d0c6;
+  --ink-dim: #8e978c;
+  --up: #a9d79a;
+  --down: #e8a98f;
+}
+
+/* Text roles. Components pick a role, never a raw size. */
+.t-caption { font-size: var(--text-xs); font-weight: var(--weight-medium); letter-spacing: var(--tracking-caps); text-transform: uppercase; line-height: var(--leading-tight); }
+.t-meta { font-size: var(--text-sm); font-weight: var(--weight-regular); line-height: var(--leading-normal); }
+.t-body { font-size: var(--text-md); font-weight: var(--weight-regular); line-height: var(--leading-normal); }
+.t-title { font-size: var(--text-md); font-weight: var(--weight-strong); line-height: var(--leading-tight); }
+.t-figure { font-size: var(--text-xl); font-weight: var(--weight-strong); line-height: var(--leading-tight); font-variant-numeric: tabular-nums; }
+.t-clip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Dock card: art on the left, a title and up to two lines of detail, an affordance on the right. */
+.dock-card {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3);
+  width: 100%; min-width: 0; padding: var(--space-2); border-radius: var(--radius-md); text-align: left; color: var(--ink-strong);
+}
+.dock-card:hover, .dock-card:focus-visible { background: var(--soft); }
+.dock-card-art {
+  position: relative; display: grid; place-items: center; width: 56px; height: 56px; overflow: hidden; flex: none;
+  border-radius: var(--radius-sm); background: radial-gradient(120% 90% at 50% 20%, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.02));
+  color: var(--ink-soft);
+}
+.dock-card-art.wide { width: 84px; }
+.dock-card-art > img, .dock-card-art > .world-cover, .dock-card-art > svg:not(.icon) { width: 100%; height: 100%; object-fit: cover; }
+.dock-card-art > .icon { width: 22px; height: 22px; }
+.dock-card-text { display: grid; gap: 2px; min-width: 0; }
+.dock-card-text > strong { font-size: var(--text-md); font-weight: var(--weight-strong); line-height: var(--leading-tight); overflow-wrap: anywhere; }
+.dock-card-text > small {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  color: var(--ink-dim); font-size: var(--text-sm); line-height: var(--leading-normal);
+}
+.dock-card-mark {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--ink-dim); background: var(--soft);
+  opacity: 0; transition: opacity .15s;
+}
+.dock-card:hover .dock-card-mark, .dock-card:focus-visible .dock-card-mark { opacity: 1; }
+.dock-card-mark .icon { width: 14px; height: 14px; }
+
+/* HUD chip: every small button floating over the world. */
+.hud-chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 32px; padding: 0 var(--space-3);
+  border: 0; border-radius: var(--radius-sm); color: var(--ink-soft); background: var(--soft);
+  font: var(--weight-medium) var(--text-sm) / var(--leading-tight) var(--sans, sans-serif); white-space: nowrap; cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.hud-chip:hover { color: var(--ink-strong); background: var(--soft-hover); }
+.hud-chip[aria-pressed="true"], .hud-chip[aria-expanded="true"] { color: #eaf6df; background: var(--soft-on); }
+
+/* Stat tile: a label, a figure and an optional change, the same in every world. */
+.stat-tile { display: grid; gap: 2px; min-width: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--soft); }
+.stat-tile > :is(dt, .stat-label) { color: var(--ink-dim); font-size: var(--text-sm); line-height: var(--leading-tight); }
+.stat-tile b { color: var(--ink-strong); font-size: var(--text-xl); font-weight: var(--weight-strong); line-height: var(--leading-tight); font-variant-numeric: tabular-nums; }
+.stat-tile small { color: var(--ink-dim); font-size: var(--text-xs); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+
+/* Floating surfaces share one baseline, so text inside them that sets nothing still lands on the scale. */
+:is(.component-palette, .world-hud, .live-dock, .view-dock, .stage-tools, .orbit-path) { line-height: var(--leading-normal); }
+:is(.component-palette, .world-hud, .live-dock) :is(b, strong, legend, summary, .button) { font-weight: var(--weight-strong); }
+.live-popover :not(h2, header > button, .stat-tile dd) { font-size: var(--text-sm); }
+.live-popover label > span, .live-popover .service-choice { font-weight: var(--weight-medium); }
+.live-popover .stat-tile dt { white-space: normal; }
