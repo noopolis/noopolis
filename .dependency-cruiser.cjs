@@ -41,6 +41,7 @@ const WORLD_ENTRIES = `${WORLDS}(contract/index\\.ts|manifest\\.ts)$`;
 const LAYOUT = `${WORLDS}(engines/[^/]+|shared)/layout/`;
 // Meshes and three.js renderers: an engine's three/ folder and the pieces two engines share in shared/three/.
 const THREE = `${WORLDS}(engines/[^/]+|shared)/three/`;
+const THREE_JS = "(^|/)node_modules/three/";
 const DOM_MODULES = [`${SRC}(ui|simulation|workbench|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
 // three/ may read ui/ palettes; the layers above worlds and React stay out.
 const ABOVE_WORLDS = [`${SRC}(simulation|workbench|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
@@ -54,10 +55,17 @@ const worldRules = [
   },
   {
     name: "layout-is-pure",
-    comment: "layout/ is geometry: no meshes or drawing (three/, view/, host/, the manifest) and no DOM modules. ESLint bans DOM globals there.",
+    comment: "layout/ is geometry: no meshes or drawing (three/, view/, host/, the manifest, three.js) and no DOM modules. ESLint bans DOM globals there.",
     severity: "error",
     from: { path: LAYOUT, pathNot: TEST_CODE },
-    to: { path: [`${WORLDS}(engines/[^/]+|shared)/(three|view)/`, `${WORLDS}host/`, `${WORLDS}manifest\\.ts$`, ...DOM_MODULES] },
+    to: { path: [`${WORLDS}(engines/[^/]+|shared)/(three|view)/`, `${WORLDS}host/`, `${WORLDS}manifest\\.ts$`, THREE_JS, ...DOM_MODULES] },
+  },
+  {
+    name: "session-reads-layout",
+    comment: "The live session, the world builder and the CLI read street layout alone: nothing they reach draws or touches three.js.",
+    severity: "error",
+    from: { path: ["^packages/builder/src/simulation/", "^packages/noopolis/(bin|server)/"], pathNot: TEST_CODE },
+    to: { path: [THREE, `${WORLDS}(engines/[^/]+|shared)/view/`, `${WORLDS}(host/|manifest\\.ts$)`, THREE_JS], reachable: true },
   },
   {
     name: "three-below-view",
@@ -71,7 +79,7 @@ const worldRules = [
     comment: "Only the three/ folders under worlds/ import three.js; everything else uses the engines they build.",
     severity: "error",
     from: { pathNot: THREE },
-    to: { path: "(^|/)node_modules/three/" },
+    to: { path: THREE_JS },
   },
   {
     name: "engines-stand-alone",
