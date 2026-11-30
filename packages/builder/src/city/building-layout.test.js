@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { sceneKind } from "../core/index.js";
 import { buildingLayout } from "./building-layout.js";
 import { buildingMesh, summitScene } from "../interiors/index.js";

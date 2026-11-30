@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { promisify } from "node:util";
 import { parse } from "yaml";
 import { readAgentSettings } from "../forms/index.js";
@@ -74,7 +74,7 @@ test("speaking lines preserve literal text and invalid scripts fail in the edito
 test("the public CLI compiles and executes edited lines and a failed rebuild keeps the previous cast",
   { skip: !process.env.SPAWNFILE_BIN, timeout: 90_000 }, async (t) => {
     const dir = await mkdtemp(path.join(tmpdir(), "ward-rehearsal-"));
-    t.after(() => rm(dir, { recursive: true, force: true }));
+    t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
     const project = wardAssembly(1);
     const edited = "The Saturday sign needs a larger arrow.";
     project.people[0].runtime.options.lines = [edited];

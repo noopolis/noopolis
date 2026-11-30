@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test, afterAll } from "vitest";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +15,7 @@ import { projectFiles } from "../export/index.js";
 import { sampleWeather } from "./weather-package.js";
 
 const dir = await mkdtemp(join(tmpdir(), "noopolis-day-"));
-test.after(() => rm(dir, { recursive: true, force: true }));
+afterAll(() => rm(dir, { recursive: true, force: true }));
 const module = join(dir, "engine.mjs");
 await writeFile(module, engineModule());
 const { createSession } = await import(pathToFileURL(module));

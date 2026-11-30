@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { blankProject, projectFromTemplate, reusableProjects, captureTemplate, placeTemplate, europeanDistrict, romanEmpire } from "../presets/index.js";
 import { sceneKind, skinCatalog, sceneBranch, validTrip, teamFields, validateSociety } from "../core/index.js";
 import { summitWorld, evianReplay } from "../summit/index.js";

@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { absolute, buildScene, moveFrame, port, savedPosition, TILE, emptySociety, teamFields, validateSociety } from "../core/index.js";
 import { labelPosition, reserveRoute, wireObstacles, wireRoute } from "../editor/index.js";

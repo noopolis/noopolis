@@ -2,7 +2,7 @@ import { openIntervene } from "../../scripts/world-toolbox-driver.js";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import test from "node:test";
+import { beforeAll, describe, test } from "vitest";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const harness = `
@@ -94,20 +94,23 @@ window.pilot = {
   },
 };`;
 
-test("direct street tools preview and toggle the physical road or walkway under the pointer", { skip: !driver, timeout: 45000 }, async t => {
+describe.skipIf(!driver)("direct street tools preview and toggle the physical road or walkway under the pointer", () => {
+  let browser, file;
+  beforeAll(async () => {
   const [{ chromium }, { build }] = await Promise.all([import(driver), import("esbuild")]);
   const script = await build({
     stdin: { contents: harness, resolveDir: fileURLToPath(new URL(".", import.meta.url)) },
     bundle: true, write: false, outdir: "out", format: "iife", logLevel: "silent",
     loader: { ".webp": "dataurl", ".svg": "dataurl", ".woff2": "dataurl", ".woff": "dataurl" },
   });
-  const file = ext => script.outputFiles.find(f => f.path.endsWith(ext)).text;
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
-  t.after(() => browser.close());
-  for (const mobile of [false, true]) await t.test(mobile ? "touch and software painter" : "keyboard, mouse and WebGL", async t => {
+  file = ext => script.outputFiles.find(f => f.path.endsWith(ext)).text;
+  browser = await chromium.launch({ channel: "chrome", headless: true });
+  return () => browser.close();
+  }, 45000);
+  for (const mobile of [false, true]) test(mobile ? "touch and software painter" : "keyboard, mouse and WebGL", { timeout: 45000 }, async t => {
     const page = await browser.newPage({ hasTouch: mobile, viewport: mobile ? { width: 390, height: 700 } : { width: 1000, height: 720 },
       reducedMotion: "reduce", deviceScaleFactor: 1 });
-    t.after(() => page.close());
+    t.onTestFinished(() => page.close());
     page.setDefaultTimeout(3500);
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { demo } from "../core/index.js";
 import { robotHardware } from "./robot-design.js";
 
@@ -24,7 +24,7 @@ test("the example cast has distinguishable faces with all three mechanical head 
 test("the robot portrait uses the same identity after profile edits and across group memberships", async (t) => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, "location");
   Object.defineProperty(globalThis, "location", { configurable: true, value: new URL("file:///index.html?faces=robots") });
-  t.after(() => {
+  t.onTestFinished(() => {
     if (previous) Object.defineProperty(globalThis, "location", previous);
     else delete globalThis.location;
   });

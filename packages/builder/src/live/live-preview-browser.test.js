@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync } from "fflate";
 
@@ -15,9 +15,9 @@ test("offline World plays, records, edits and loops the same project that it dow
   const userDir = process.env.NOOPOLIS_LIVE_PROOF;
   const dir = userDir || await mkdtemp(path.join(tmpdir(), "noopolis-browser-session-"));
   await mkdir(dir, { recursive: true });
-  if (!userDir) t.after(() => rm(dir, { recursive: true, force: true }));
+  if (!userDir) t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1250, height: 850 }, offline: true, acceptDownloads: true });
   const page = await context.newPage(), errors = [], remote = [];
   page.on("pageerror", err => errors.push(err.message));

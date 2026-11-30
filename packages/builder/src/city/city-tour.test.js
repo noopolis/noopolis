@@ -1,7 +1,7 @@
 import { openIntervene } from "../../scripts/world-toolbox-driver.js";
 import { choosePlace } from "../../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { europeanDistrict } from "../presets/index.js";
 import { emptyWorkspace, STORAGE } from "../core/index.js";
 
@@ -11,7 +11,7 @@ const options = { skip: !driver, timeout: 60000 };
 async function openTown(t, { phone = false, place, rotation } = {}) {
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({
     viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     reducedMotion: phone ? "reduce" : "no-preference",
@@ -23,7 +23,7 @@ async function openTown(t, { phone = false, place, rotation } = {}) {
   page.on("request", (r) => {
     if (/^https?:/.test(r.url())) requests.push(r.url());
   });
-  t.after(() => {
+  t.onTestFinished(() => {
     assert.deepEqual(errors, []);
     assert.deepEqual(requests, []);
   });

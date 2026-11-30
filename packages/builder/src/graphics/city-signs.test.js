@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { canalMetropolis } from "../presets/index.js";
 import { cityMesh } from "./city-mesh.js";
 import { cityCamera, placeAt } from "../render/index.js";

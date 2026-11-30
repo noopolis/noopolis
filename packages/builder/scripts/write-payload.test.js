@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { mkdtemp, open, readFile, readdir, rm, stat, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { pathToFileURL } from "node:url";
 import { writePayload } from "./write-payload.js";
 
 test("a rebuild leaves unchanged files alone and existing readers see a complete previous payload", async t => {
   const folder = await mkdtemp(path.join(tmpdir(), "noopolis-build-"));
-  t.after(() => rm(folder, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(folder, { recursive: true, force: true }));
   const file = pathToFileURL(path.join(folder, "engine.json"));
   const old = JSON.stringify({ release: 1 }), next = JSON.stringify({ release: 2 });
   await writePayload(file, old);

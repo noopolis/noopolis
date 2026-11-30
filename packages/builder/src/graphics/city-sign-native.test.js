@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 import { drawNativeSign, measureNativeSign } from "./city-sign-native.js";
 
@@ -17,7 +17,7 @@ test("offline native contours match a whole Arabic line and CJK counters in a ph
       entryPoints: [fileURLToPath(new URL("./city-sign-native.js", import.meta.url))]
     });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
-    t.after(() => browser.close());
+    t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ offline: true });
     await page.addScriptTag({ content: script.outputFiles[0].text });
     const results = await page.evaluate(() => {

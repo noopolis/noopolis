@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm, symlink } from "node:fs/promises";
 import os from "node:os";
@@ -15,7 +15,7 @@ const designDocument = (society) => JSON.stringify({ format: FORMAT, society });
 
 async function checkout(t) {
   const base = await mkdtemp(path.join(os.tmpdir(), "noopolis-market-test-"));
-  t.after(() => rm(base, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(base, { recursive: true, force: true }));
   return { base, entry: async (slug) => {
     const folder = path.join(base, "org-" + slug, "source");
     await mkdir(folder, { recursive: true });

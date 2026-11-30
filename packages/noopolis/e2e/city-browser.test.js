@@ -1,9 +1,11 @@
 import { choosePlace } from "@noopolis/builder/drivers/place-finder";
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { startNoopolis } from "../server/server.js";
 import { canalWard } from "@noopolis/builder/presets";
 import { FORMAT, STORAGE, emptyWorkspace } from "@noopolis/builder/core";
@@ -19,14 +21,14 @@ test(
   { skip: !driver, timeout: 100000 },
   async (t) => {
     const dir = await mkdtemp(path.join(tmpdir(), "noopolis-city-"));
-    t.after(() => rm(dir, { recursive: true, force: true }));
+    t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
     // Three families establish the smallest town with a shared bedroom and two children.
     const s = canalWard(3);
     await writeFile(path.join(dir, "noopolis.json"), JSON.stringify({ format: FORMAT, society: s }));
     const { server, url } = await startNoopolis({ folder: dir });
     const { chromium } = await import(driver),
       browser = await chromium.launch({ headless: true, channel: "chrome" });
-    t.after(async () => {
+    t.onTestFinished(async () => {
       await browser.close();
       await new Promise((done) => server.close(done));
     });
@@ -197,7 +199,7 @@ test(
       },
       { key: STORAGE, data: { ...emptyWorkspace(), active: full.id, societies: [full] } },
     );
-    const file = new URL(import.meta.resolve("@noopolis/builder/dist/offline.html"));
+    const file = pathToFileURL(createRequire(import.meta.url).resolve("@noopolis/builder/dist/offline.html"));
     file.searchParams.set("page", "canvas");
     file.searchParams.set("place", worker.teamIds[0]);
     file.hash = "city";

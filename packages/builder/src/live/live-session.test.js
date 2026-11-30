@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test, afterAll } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -14,7 +14,7 @@ import { frameTransition } from "./live-motion.js";
 import { validateSociety } from "../core/index.js";
 
 const dir = await mkdtemp(path.join(tmpdir(), "noopolis-live-test-"));
-test.after(() => rm(dir, { recursive: true, force: true }));
+afterAll(() => rm(dir, { recursive: true, force: true }));
 const moduleFile = path.join(dir, "engine.mjs");
 const checked = liveChecks('{"ticks":30,"world":"Simfile"}');
 assert.equal(createHash("sha256").update(checked["preview/engine.mjs"]).digest("hex"), JSON.parse(checked["preview/engine-versions.json"]).sha256);

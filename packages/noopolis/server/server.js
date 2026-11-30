@@ -1,6 +1,7 @@
 // The local folder API is shared by the packaged app and the Vite dev server.
 import http from "node:http";
 import { promises as fs } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isLibraryFile, legacyPages, pagePaths } from "@noopolis/builder/core";
@@ -10,7 +11,7 @@ import { loadWorkspace, saveWorkspace } from "./workspace.js";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PACKAGE_ROOT = path.resolve(HERE, "..");
 // The CLI serves the static build of the builder package.
-export const BUILDER_ROOT = path.dirname(fileURLToPath(import.meta.resolve("@noopolis/builder/package.json")));
+export const BUILDER_ROOT = path.dirname(createRequire(import.meta.url).resolve("@noopolis/builder/package.json"));
 export const INDEX_HTML = path.join(BUILDER_ROOT, "dist", "index.html");
 const routes = new Set([...Object.values(pagePaths), ...Object.keys(legacyPages)]);
 const mime = { ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json" };

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -18,13 +18,13 @@ test("two views share selection and exports while keeping separate cameras on de
   attachAsset(project, office, { id: "office-kit", name: "Office calendar", kind: "toolset",
     connections: [{ name: "calendar", command: "calendar", transport: "stdio" }] });
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-builder-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   await writeFile(path.join(dir, "noopolis.json"), JSON.stringify({ format: FORMAT, society: project }));
   const { server, url } = await startNoopolis({ folder: dir });
-  t.after(() => new Promise((done) => server.close(done)));
+  t.onTestFinished(() => new Promise((done) => server.close(done)));
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, reducedMotion: "reduce" });
   page.setDefaultTimeout(7000);
   const errors = [];

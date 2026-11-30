@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { parse } from "yaml";
 import { canalMetropolis } from "../presets/index.js";
 import { cityCamera } from "../render/index.js";
@@ -21,7 +21,7 @@ test("World identifies the same car in its parking space, on the road and at wor
   else assert.ok(["localhost", "127.0.0.1"].includes(url.hostname));
   url.searchParams.set("project", project.id);
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1300, height: 840 } });
   page.setDefaultTimeout(7000);
   const errors = [];

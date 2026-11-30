@@ -1,6 +1,6 @@
 import { openPlaceFinder } from "../../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { parse, stringify } from "yaml";
 import { canAddCanalRoutines } from "./canal-routines.js";
 import { canalWard } from "./canal-ward.js";
@@ -94,7 +94,7 @@ test("the Session upgrades a saved city in place and independently switches stre
   project.people[2].trips[0].minutes = 43;
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 840 } });
   const errors = [];
   page.on("pageerror", err => errors.push(err.message));

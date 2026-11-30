@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import test from "node:test";
+import { test } from "vitest";
 import { unzipSync } from "fflate";
 import { parse } from "yaml";
 import { canalMetropolis } from "../presets/index.js";
@@ -12,7 +12,7 @@ test("the offline city editor saves daylight and weather independently and downl
 }, async t => {
   const { chromium } = await import(driver), project = canalMetropolis(1);
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true, reducedMotion: "reduce", acceptDownloads: true });
   const errors = [], remote = [];
   page.on("pageerror", e => errors.push(e.message));

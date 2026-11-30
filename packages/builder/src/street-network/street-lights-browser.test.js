@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
@@ -20,7 +20,7 @@ test("the actual lamp head and a bounded patch of pavement brighten in both nigh
       }
     });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
-    t.after(() => browser.close());
+    t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ offline: true });
     await page.addScriptTag({ content: script.outputFiles[0].text });
     for (const era of ["modern", "roman"]) for (const software of [false, true]) {

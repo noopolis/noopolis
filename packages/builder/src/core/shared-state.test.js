@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { emptySociety, emptyWorkspace, STORAGE } from "./model.js";
 import { draftKey, folderDismissed, restoreFolder } from "../export/index.js";
@@ -12,7 +12,7 @@ function browserStorage(t, initial) {
     setItem: (key, value) => items.set(key, value),
     removeItem: (key) => items.delete(key),
   } });
-  t.after(() => original ? Object.defineProperty(globalThis, "localStorage", original) : delete globalThis.localStorage);
+  t.onTestFinished(() => original ? Object.defineProperty(globalThis, "localStorage", original) : delete globalThis.localStorage);
   return items;
 }
 

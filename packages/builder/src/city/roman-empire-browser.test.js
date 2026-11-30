@@ -1,6 +1,6 @@
 import { choosePlace } from "../../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { emptyWorkspace, STORAGE } from "../core/index.js";
 import { romanEmpire } from "../presets/index.js";
 
@@ -10,7 +10,7 @@ test("the same Roman canvas takes the camera through two cities, a household's s
     const project = romanEmpire();
     const { chromium } = await import(driver);
     const browser = await chromium.launch({ headless: true, channel: "chrome" });
-    t.after(() => browser.close());
+    t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1360, height: 900 }, reducedMotion: "reduce" });
     page.setDefaultTimeout(6500);
     const errors = [];
@@ -86,7 +86,7 @@ test("wheel zoom opens and closes the actual building in the Library world witho
   { skip: !driver, timeout: 35000 }, async t => {
     const { chromium } = await import(driver);
     const browser = await chromium.launch({ headless: true, channel: "chrome" });
-    t.after(() => browser.close());
+    t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1060, height: 790 }, reducedMotion: "reduce" });
     await page.context().setOffline(true);
     await page.goto(new URL("../../dist/offline.html?page=library&skin=roman-empire", import.meta.url).href);
@@ -122,7 +122,7 @@ test("leaving the upper floor closes its roof progressively as the camera flies 
   { skip: !driver, timeout: 30000 }, async t => {
     const { chromium } = await import(driver);
     const browser = await chromium.launch({ headless: true, channel: "chrome" });
-    t.after(() => browser.close());
+    t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1180, height: 820 }, reducedMotion: "reduce" });
     await page.context().setOffline(true);
     await page.goto(new URL("../../dist/offline.html?page=library&skin=roman-empire", import.meta.url).href);

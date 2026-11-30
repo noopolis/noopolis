@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { dragOrbit, floorPoint, projectCamera, projectOrbit } from "./orbit-camera.js";
 
 test("a foreground point follows the vertical drag on screen", () => {

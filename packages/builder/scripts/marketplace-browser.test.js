@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
@@ -15,7 +15,7 @@ const exec = promisify(execFile);
 
 async function checkout(t) {
   const base = await realpath(await mkdtemp(path.join(os.tmpdir(), "noopolis-app-")));
-  t.after(() => rm(base, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(base, { recursive: true, force: true }));
   // The build embeds the CLI's export harness files, so the copy carries them as data.
   const parts = ["package.json", "packages/registry", "packages/noopolis/exports",
     ...["package.json", "index.html", "vite.config.js", "src", "scripts", "styles"].map((name) => "packages/builder/" + name)];
@@ -61,7 +61,7 @@ test(
 
     const { chromium } = await import(driver);
     const browser = await chromium.launch({ headless: true, channel: "chrome" });
-    t.after(() => browser.close());
+    t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 390, height: 780 }, reducedMotion: "reduce" });
     page.setDefaultTimeout(7000);
     const errors = [],

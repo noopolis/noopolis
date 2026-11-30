@@ -1,6 +1,6 @@
 import { choosePlace } from "../../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { summitWorld } from "../summit/index.js";
 import { presets, projectFromTemplate, europeanDistrict } from "../presets/index.js";
 import { emptyWorkspace, STORAGE } from "../core/index.js";
@@ -42,7 +42,7 @@ test(
   async (t) => {
     const { chromium } = await import(driver),
       browser = await chromium.launch({ headless: true, channel: "chrome" });
-    t.after(() => browser.close());
+    t.onTestFinished(() => browser.close());
     const s = summitWorld("G7"),
       { page, failures } = await openProject(browser, s);
     assert.equal(await page.locator(".building-room").count(), 8);
@@ -120,7 +120,7 @@ test(
   async (t) => {
     const { chromium } = await import(driver);
     const browser = await chromium.launch({ headless: true, channel: "chrome" });
-    t.after(() => browser.close());
+    t.onTestFinished(() => browser.close());
     const s = projectFromTemplate(presets.find((p) => p.id === "preset-ward-assembly"));
     const { page, failures } = await openProject(browser, s);
     const pane = page.locator(".building-pane"),
@@ -176,7 +176,7 @@ test(
   async (t) => {
     const { chromium } = await import(driver);
     const browser = await chromium.launch({ headless: true, channel: "chrome" });
-    t.after(() => browser.close());
+    t.onTestFinished(() => browser.close());
     const project = europeanDistrict();
     const team = project.teams.find((g) => g.parentId === "summit-venue");
     project.teams.push({
@@ -225,7 +225,7 @@ test(
   async (t) => {
     const { chromium } = await import(driver),
       browser = await chromium.launch({ headless: true, channel: "chrome" });
-    t.after(() => browser.close());
+    t.onTestFinished(() => browser.close());
     const s = projectFromTemplate(presets.find((p) => p.id === "preset-ward-assembly"));
     const { page, failures } = await openProject(browser, s, { width: 390, software: true }),
       b = buildingLayout(s);

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { parse } from "yaml";
 import { canalMetropolis, pressShift, romanEmpire } from "../presets/index.js";
 import { cityLayout } from "../city/index.js";
@@ -88,7 +88,7 @@ test("reopening an extracted folder preserves adjustable actor counts and user c
     built.people.at(-1).instructions = "Keep the visitor register.";
     const expected = populationInfo(built);
     const folder = await mkdtemp(path.join(tmpdir(), "noopolis-population-"));
-    t.after(() => rm(folder, { recursive: true, force: true }));
+    t.onTestFinished(() => rm(folder, { recursive: true, force: true }));
     for (const [file, contents] of Object.entries(designFiles(built))) {
       const name = path.join(folder, file);
       await mkdir(path.dirname(name), { recursive: true });

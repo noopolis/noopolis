@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 
 function compareBodies(backend, cityPainter, cityCamera, cityMesh, trafficInstances, detailedRobotParts, placeAt) {
@@ -110,7 +110,7 @@ test("each city painter draws the actual avatar, seats, floor fades and occludin
     window.sample = backend => (${compareBodies.toString()})(backend,cityPainter,cityCamera,cityMesh,trafficInstances,detailedRobotParts,placeAt);
   `, resolveDir: fileURLToPath(new URL(".", import.meta.url)) }, bundle: true, write: false, logLevel: "silent" });
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage();
   await page.context().setOffline(true);
   await page.addScriptTag({ content: bundle.outputFiles[0].text });

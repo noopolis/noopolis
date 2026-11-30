@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -10,7 +10,7 @@ import { loadWorkspace, saveWorkspace } from "./workspace.js";
 
 async function folder(t) {
   const root = await mkdtemp(path.join(tmpdir(), "noopolis-folder-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(root, { recursive: true, force: true }));
   return root;
 }
 test("folder saves publish a complete local revision and reject stale writes", async (t) => {
@@ -83,7 +83,7 @@ test("native room access in a nested team is read-only metadata for its source r
   await writeFile(path.join(root, "desk/Spawnfile"), native);
   const { view } = await loadWorkspace(root);
   const { server, url } = await startNoopolis({ folder: root, port: 0 });
-  t.after(() => new Promise((resolve) => server.close(resolve)));
+  t.onTestFinished(() => new Promise((resolve) => server.close(resolve)));
   const response = await fetch(new URL("api/workspace", url));
   assert.equal(response.status, 200);
   const served = await response.json();

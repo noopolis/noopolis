@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { beforeAll, describe, test } from "vitest";
 import { fileURLToPath } from "node:url";
 import { cityPainter } from "./city-painter.js";
 import { cityMesh, cityLighting } from "../graphics/index.js";
@@ -122,8 +122,9 @@ test("software depth, blending, lighting and cached redraws use actual world coo
   check(inspect("software",cityPainter,cityMesh,cityLighting,trafficInstances));
 });
 
-test("the same atmospheric pixels respect roofs, cars and cloud depth across all three browser paths",
-  { skip: !process.env.NOOPOLIS_PLAYWRIGHT }, async t => {
+describe.skipIf(!process.env.NOOPOLIS_PLAYWRIGHT)("the same atmospheric pixels respect roofs, cars and cloud depth across all three browser paths", () => {
+  let page;
+  beforeAll(async () => {
     const [{ chromium },{ build }] = await Promise.all([import(process.env.NOOPOLIS_PLAYWRIGHT), import("esbuild")]);
     const bundle = await build({ stdin: { resolveDir: fileURLToPath(new URL(".", import.meta.url)), contents: [
       'import {cityPainter} from "./city-painter.js";import {cityMesh} from "../graphics/city-mesh.js";',
@@ -131,10 +132,10 @@ test("the same atmospheric pixels respect roofs, cars and cloud depth across all
       "window.probe = backend => ("+inspect.toString()+")(backend,cityPainter,cityMesh,cityLighting,trafficInstances);",
     ].join("\n") }, bundle: true, format: "iife", write: false });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
-    t.after(() => browser.close());
-    const page = await browser.newPage({ offline: true });
+    page = await browser.newPage({ offline: true });
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
-    for (const backend of ["instanced","plain","software"]) {
-      await t.test(backend, async () => check(await page.evaluate(backend => window.probe(backend), backend)));
-    }
+    return () => browser.close();
   });
+  for (const backend of ["instanced","plain","software"])
+    test(backend, async () => check(await page.evaluate(backend => window.probe(backend), backend)));
+});

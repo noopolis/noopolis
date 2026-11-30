@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { robotBodyMotion, robotMotionPoint } from "./robot-body-motion.js";
 import { detailedRobotParts, robotPillowHeight, robotPillowOffset, simpleSleepingRobot } from "./robot-body.js";
 import { robotHardware } from "./robot-design.js";

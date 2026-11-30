@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { staticPages } from "./vite-static.js";
 
 test("offline CSS preserves quoted SVG data URLs and embeds adjacent assets", async () => {

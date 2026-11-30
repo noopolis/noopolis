@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test, vi } from "vitest";
 import { emptyWorkspace, FORMAT, mergeWorkspace } from "../core/index.js";
 import { blankProject, captureTemplate } from "../presets/index.js";
 import { AGENT_FORMAT, ASSET_FORMAT, LIBRARY_FORMAT, readDefinition, readLibrary } from "./library-format.js";
@@ -37,7 +37,8 @@ test("each author owns a namespace; refresh and removal leave working copies and
   const other = "https://second.example/list.json";
   const requests = [];
   let broken = false;
-  t.mock.method(globalThis, "fetch", async (input, options) => {
+  t.onTestFinished(() => vi.unstubAllGlobals());
+  vi.stubGlobal("fetch", async (input, options) => {
     assert.equal(options.credentials, "omit");
     requests.push(input);
     if (input === url) return response(broken ? index(agent, agent) : index(agent), "https://cdn.example/desk/index.json");
@@ -75,7 +76,8 @@ test("a slow definition cannot restore a refreshed or removed library or attach 
   const source = store.fromFile(index({ ...agent, url }));
   const [library] = get().libraries;
   let finish;
-  t.mock.method(globalThis, "fetch", () => new Promise((resolve) => { finish = resolve; }));
+  t.onTestFinished(() => vi.unstubAllGlobals());
+  vi.stubGlobal("fetch", () => new Promise((resolve) => { finish = resolve; }));
   const pending = store.resolve(entryRef(library, agent));
   store.remove(source);
   finish(response(definition, url));

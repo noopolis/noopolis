@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { pathToFileURL } from "node:url";
 import { buildingLayout } from "../city/index.js";
 import { buildingFloor, summitScene } from "../interiors/index.js";
@@ -29,7 +29,7 @@ async function visit(t, skin, count) {
   const person = project.people.at(-1), from = names.at(-1), to = names.at(-2);
   person.trips.push({ id: "review", from, to, departure: "09:00", minutes: 10, mode: "Walk", channels: [] });
   const files = designFiles(validateSociety(project)), dir = await mkdtemp(path.join(tmpdir(), "noopolis-building-walk-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const engine = path.join(dir, "engine.mjs");
   await writeFile(engine, files["preview/engine.mjs"]);
   const { createSession, sessionInput } = await import(pathToFileURL(engine));
@@ -131,6 +131,7 @@ function captureMovingModel() {
   };
 }
 
+let summit;
 test("summit delegates walk around the plenary table and keep their progress in every deck projection", async t => {
   const { project, layout, frames, poses } = await visit(t, "summit", 9);
   assert.ok(poses.some(p => p.inside.floor === 0 && Math.abs(p.at[0]) < .1 && Math.abs(p.at[2]) > 2.2));
@@ -154,10 +155,15 @@ test("summit delegates walk around the plenary table and keep their progress in 
       previous = view.at;
     }
   }
+  summit = { project, layout };
+});
 
-  const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-  await t.test("the offline editor keeps a paused delegate on screen through pointer-centered zoom",
+// Runs after the test above and reuses the summit visit it walked.
+const driver = process.env.NOOPOLIS_PLAYWRIGHT;
+test("the offline editor keeps a paused delegate on screen through pointer-centered zoom",
     { skip: !driver, timeout: 25000 }, async ui => {
+      assert.ok(summit, "the summit visit was walked");
+      const { project, layout } = summit;
       const traveler = project.people.at(-1), trip = traveler.trips[0];
       // Put a complete observed tick on the staircase so the normal Pause button can hold it.
       const count = 20;
@@ -170,7 +176,7 @@ test("summit delegates walk around the plenary table and keep their progress in 
       trip.minutes = count * 5;
       const { chromium } = await import(driver);
       const browser = await chromium.launch({ channel: "chrome", headless: true });
-      ui.after(() => browser.close());
+      ui.onTestFinished(() => browser.close());
       const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 } });
       await page.context().setOffline(true);
       await page.addInitScript(captureMovingModel);
@@ -204,7 +210,6 @@ test("summit delegates walk around the plenary table and keep their progress in 
       assert.equal(await pane.getAttribute("data-live-tick"), String(2 + step));
       assert.equal(await pane.getAttribute("data-live-agents"), "1");
       assert.ok(await canvas.evaluate(el => el === document.querySelector(".building-pane canvas#orbit")));
-      ui.diagnostic(initialZoom + " to " + await zoom.textContent() + ", " + first.count + " to " + last.count +
+      console.log(initialZoom + " to " + await zoom.textContent() + ", " + first.count + " to " + last.count +
         " actor pixels, " + drift.toFixed(1) + " CSS pixels from the pointer at tick " + (2 + step));
     });
-});

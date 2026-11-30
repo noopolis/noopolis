@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { parse, stringify } from "yaml";
 import { canalMetropolis, blankProject, projectFromTemplate, presets } from "../presets/index.js";
 import { FORMAT, authoredTransportModes, configurePublicTransport, readPublicTransport } from "../core/index.js";
@@ -12,7 +12,7 @@ import { readSource } from "./import.js";
 
 async function projectFolder(t, project) {
   const folder = await mkdtemp(path.join(tmpdir(), "noopolis-transport-"));
-  t.after(() => rm(folder, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(folder, { recursive: true, force: true }));
   const files = { ...projectFiles(project), "noopolis.json": JSON.stringify({ format: FORMAT, society: project }) };
   for (const [name, data] of Object.entries(files)) {
     await mkdir(path.join(folder, path.dirname(name)), { recursive: true });

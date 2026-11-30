@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { openPlaceFinder } from "../../scripts/place-finder-driver.js";
 import { canalMetropolis } from "../presets/index.js";
 import { emptyWorkspace, STORAGE } from "../core/index.js";
@@ -9,7 +9,7 @@ const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("the finder takes a map pin, a typed name and a resident to their real places", { skip: !driver, timeout: 35000 }, async t => {
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const project = canalMetropolis(50);
   const page = await browser.newPage({ viewport: { width: 1320, height: 840 }, reducedMotion: "reduce", offline: true });
   const errors = [];
@@ -63,7 +63,7 @@ test("the finder takes a map pin, a typed name and a resident to their real plac
 test("canceling the phone finder preserves the Library preview, its camera and local projects", { skip: !driver }, async t => {
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 390, height: 760 }, hasTouch: true, offline: true, reducedMotion: "reduce" });
   page.setDefaultTimeout(5500);
   await page.goto(new URL("../../dist/offline.html?page=library&skin=metropolis", import.meta.url).href);

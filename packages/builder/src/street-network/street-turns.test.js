@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { canalMetropolis } from "../presets/index.js";
 import { metropolisScene, neighborhoodScene } from "../city/index.js";
 import { createStreetRouter } from "./street-paths.js";

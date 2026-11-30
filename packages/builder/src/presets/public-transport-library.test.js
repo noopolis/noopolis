@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { canalMetropolis } from "./canal-ward.js";
 import { emptyWorkspace, STORAGE } from "../core/index.js";
 
@@ -10,7 +10,7 @@ test("the offline library and canvas palette install and remove public transport
   project.liveSession.publicTransport = {};
   const { chromium } = await import(process.env.NOOPOLIS_PLAYWRIGHT);
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true, viewport: { width: 1360, height: 850 }, reducedMotion: "reduce" });
   page.setDefaultTimeout(5000);
   const errors = [];

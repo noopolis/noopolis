@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { blankProject } from "../presets/index.js";
 import { planWorldDraft, sizeWorldDraft } from "./world-builder.js";
 import { populationInfo } from "./world-population.js";

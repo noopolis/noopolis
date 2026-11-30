@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -14,7 +14,7 @@ const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 // A disposable copy of the builder sources, so the test can edit a component.
 async function checkout(t) {
   const base = await realpath(await mkdtemp(path.join(os.tmpdir(), "noopolis-app-")));
-  t.after(() => rm(base, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(base, { recursive: true, force: true, maxRetries: 5 }));
   const parts = ["package.json", "packages/registry", "packages/noopolis/exports",
     ...["package.json", "index.html", "vite.config.js", "src", "scripts", "styles"].map((name) => "packages/builder/" + name)];
   for (const name of parts)
@@ -26,7 +26,7 @@ async function checkout(t) {
 
 test("Vite runs the React source before a build, keeps browser history and refreshes edited components", { skip: !driver }, async (t) => {
   let dev, browser;
-  t.after(async () => { await browser?.close(); await dev?.close(); });
+  t.onTestFinished(async () => { await browser?.close(); await dev?.close(); });
   const copy = await checkout(t);
   const folder = path.join(copy, ".local", "draft");
   await mkdir(folder, { recursive: true });

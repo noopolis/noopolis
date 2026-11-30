@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { parse } from "yaml";
 import { blankProject, projectFromTemplate, captureTemplate, placeTemplate } from "../presets/index.js";
 import { demo, dropNode, teamFields, validateSociety, attachAsset, effectiveConnections, setToolContext } from "../core/index.js";

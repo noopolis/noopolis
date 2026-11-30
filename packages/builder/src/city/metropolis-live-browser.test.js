@@ -2,7 +2,7 @@ import { choosePlace } from "../../scripts/place-finder-driver.js";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import test from "node:test";
+import { test } from "vitest";
 import { canalWard } from "../presets/index.js";
 import { emptyWorkspace, STORAGE } from "../core/index.js";
 
@@ -18,7 +18,7 @@ test("a Canal Metropolis resident is visible in the apartment, on the commute an
   const [home, workplace] = worker.teamIds;
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 } });
   const capture = async name => {
     const dir = process.env.NOOPOLIS_LIVE_ARTIFACTS;
@@ -80,7 +80,7 @@ test("the city preset opens from Welcome, shows walkable paths and sleeps when h
 }, async t => {
   const { chromium } = await import(driver);
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  t.after(() => browser.close());
+  t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 }, offline: true });
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));

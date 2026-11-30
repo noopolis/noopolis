@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { cityCamera, placeAt } from "../render/index.js";
 import { emptySociety, teamFields, worldBranch, validateSociety } from "../core/index.js";
 import { romanCoast } from "./roman-empire-landscape.js";
