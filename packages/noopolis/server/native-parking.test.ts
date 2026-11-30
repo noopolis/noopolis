@@ -129,7 +129,7 @@ test("a different authored bay and a conflicting start are resolved by their rea
     const path = router(route.from, route.to, "car", {
       vehicleId: car, fromParking: parking[route.from], toParking: parking[route.to],
     });
-    clearance.path = streetClearancePath(path, true, true) as number[][];
+    clearance.path = streetClearancePath(path as Parameters<typeof streetClearancePath>[0], true, true) as number[][];
   }
   function recover() {
     const recovered = liveSessionFiles(project, { Simfile: stringify(physical) }) as Files;
