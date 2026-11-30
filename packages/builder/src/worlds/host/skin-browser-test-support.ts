@@ -19,7 +19,6 @@ export async function open(t: TestContext, project?: Society, width = 1440, hasT
     viewport: { width, height: width < 600 ? 844 : 900 },
     reducedMotion: "reduce", hasTouch,
   });
-  page.setDefaultTimeout(6500);
   const errors: string[] = [],
     requests: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));

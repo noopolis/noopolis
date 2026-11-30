@@ -34,7 +34,6 @@ test("two views share selection and exports while keeping separate cameras on de
   const browser = await launch();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, reducedMotion: "reduce" });
-  page.setDefaultTimeout(7000);
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(url);

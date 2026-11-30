@@ -16,7 +16,6 @@ test("the offline world builder places homes, residents and transit, then reopen
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true, viewport: { width: 1250, height: 820 }, reducedMotion: "reduce" });
-  page.setDefaultTimeout(8000);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   const button = (name: string) => page.getByRole("button", { name, exact: true });

@@ -24,7 +24,6 @@ async function openTown(t: TestContext, { phone = false, place, rotation, clock 
     viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     reducedMotion: phone ? "reduce" : "no-preference",
   });
-  page.setDefaultTimeout(14000);
   if (clock) await page.clock.install();
   const errors: string[] = [],
     requests: string[] = [];

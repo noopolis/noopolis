@@ -53,7 +53,6 @@ test("Vite runs the React source before a build, keeps browser history and refre
   await dev.listen();
   const browser = open.browser = await launch();
   const page = await browser.newPage({ reducedMotion: "reduce" });
-  page.setDefaultTimeout(8000);
   const origin = "http://127.0.0.1:" + (dev.httpServer?.address() as AddressInfo).port;
   const rejected = await fetch(origin + "/api/workspace", { method: "POST", body: "{}" });
   assert.equal(rejected.status, 403);

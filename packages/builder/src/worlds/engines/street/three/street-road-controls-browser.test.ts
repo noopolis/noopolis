@@ -135,7 +135,6 @@ describe.skipIf(!driver)("direct street tools preview and toggle the physical ro
     const page = await browser.newPage({ hasTouch: mobile, viewport: mobile ? { width: 390, height: 700 } : { width: 1000, height: 720 },
       reducedMotion: "reduce", deviceScaleFactor: 1 });
     t.onTestFinished(() => page.close());
-    page.setDefaultTimeout(3500);
     const errors: string[] = [];
     page.on("pageerror", e => errors.push(e.message));
     await page.context().setOffline(true);

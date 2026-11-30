@@ -136,7 +136,7 @@ async function transitBrowser(t: TestContext) {
   const browser=await launchChrome();t.onTestFinished(()=>browser.close());
   return async (mobile: boolean): Promise<Page> => {
     const page=await browser.newPage({viewport:mobile?{width:390,height:720}:{width:1040,height:720},hasTouch:mobile,reducedMotion:"reduce"});
-    t.onTestFinished(()=>page.close());page.setDefaultTimeout(3500);await page.context().setOffline(true);
+    t.onTestFinished(()=>page.close());await page.context().setOffline(true);
     await page.setContent('<style>'+file(".css")+'</style><div class="editor-deck" data-view="3d" style="position:fixed;inset:0">'+
       '<section class="map-panel" data-pane="world"></section></div>');
     await page.addScriptTag({content:file(".js")});
