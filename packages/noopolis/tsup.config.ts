@@ -1,6 +1,8 @@
 import { defineConfig } from "tsup";
 
-// The published CLI. Dependencies stay external; the builder and registry install beside it.
+// The published CLI. The builder modules it runs are bundled, because parts of the builder source are
+// TypeScript and Node does not strip types inside node_modules. Other dependencies, the registry and
+// the builder's static build install beside it.
 export default defineConfig({
   entry: { noopolis: "bin/noopolis.ts" },
   format: ["esm"],
@@ -8,4 +10,5 @@ export default defineConfig({
   target: "node22",
   outDir: "dist",
   clean: true,
+  noExternal: [/^@noopolis\/builder(\/|$)/],
 });
