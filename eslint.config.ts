@@ -42,5 +42,17 @@ export default tseslint.config(
       "@typescript-eslint/no-explicit-any": "error",
     },
   },
-  ...(rawHtmlAllowlist.length ? [{ files: rawHtmlAllowlist, rules: { "no-restricted-syntax": "off" as const } }] : []),
+  {
+    // World layout is pure geometry; drawing and the DOM live in canvas2d/ (dependency-cruiser checks imports).
+    files: ["packages/builder/src/worlds/**/layout/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-globals": ["error", ...["window", "document", "navigator", "location", "requestAnimationFrame",
+        "cancelAnimationFrame", "HTMLElement", "HTMLCanvasElement", "Element", "Node", "getComputedStyle",
+        "matchMedia", "ResizeObserver", "OffscreenCanvas", "Image"].map((name) => ({
+        name, message: "World layout code is DOM-free; draw in canvas2d/.",
+      }))],
+    },
+  },
+  ...(rawHtmlAllowlist.length ?[{ files: rawHtmlAllowlist, rules: { "no-restricted-syntax": "off" as const } }] : []),
 );
