@@ -1,6 +1,7 @@
 // The page's view state: one mutable object the shell renders from and every pane reads and updates.
 // A project page (map, agents, library) fills the editor fields; home, about and bulletin only the first group.
 import type { Position, SkinCamera } from "@noopolis/model";
+import type { MemoryNotes, WorkspaceFolder } from "../../simulation/export/index.ts";
 import type { WorldUi } from "../../worlds/contract/index.ts";
 import type { BuilderPage } from "./routes.ts";
 
@@ -11,18 +12,10 @@ export type InspectorTab = "about" | "relations" | "tools" | "simulation" | "rou
 export interface PendingPort { id: string; side: "in" | "out"; flank?: string }
 
 // A Mneme recall packet the user opened for one agent in this browser session.
-export interface MemoryPacket { scope: string; source: string; sections: { heading: string; text: string }[] }
+export type MemoryPacket = MemoryNotes;
 
 // The folder this browser tab edits, when the page was opened by `noopolis start <folder>`.
-export interface FolderState {
-  key: string;
-  name?: string;
-  revision?: string;
-  source?: string;
-  society?: { id: string; [field: string]: unknown } | null;
-  outlets?: { teamId: string; network: string; room: string; members: string[]; [field: string]: unknown }[];
-  [field: string]: unknown;
-}
+export type FolderState = WorkspaceFolder;
 
 export interface ViewState extends ProjectView {
   page: BuilderPage;
@@ -63,5 +56,6 @@ export interface ProjectView extends WorldUi, Partial<SkinCamera> {
   presetParent?: string | null;
   assetTarget?: string | undefined;
   connectTarget?: string | undefined;
-  dropPosition?: ((node: { id: string }) => Position) | undefined;
+  // Where a node added from the canvas lands; undefined leaves it to the layout.
+  dropPosition?: ((node: { id: string; teamIds?: string[]; parentId?: string | null }) => Position | undefined) | undefined;
 }

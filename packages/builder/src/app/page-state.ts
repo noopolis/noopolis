@@ -1,14 +1,18 @@
-import { STORAGE, homeOrbit, focusSkin } from "@noopolis/model";
-import { documentPage, initialView } from "../workbench/shared/index.ts";
-import { skins } from "../worlds/contract/index.ts";
-import { cityLayout } from "../worlds/contract/index.ts";
-export const canvasViews = {
+// The page's view state across visits: what a page opens with, and the camera, focus and panels each
+// project keeps in session storage.
+import { STORAGE, homeOrbit, focusSkin, type Society } from "@noopolis/model";
+import { cityLayout, skins } from "../worlds/contract/index.ts";
+import {
+  documentPage, initialView, type BuilderPage, type CanvasView, type MemoryPacket, type ProjectView, type ViewState,
+} from "../workbench/shared/index.ts";
+
+export const canvasViews: Record<string, CanvasView> = {
   "#world": "3d",
   "#canvas": "map",
   "#split": "split",
   "#2d": "map",
   "#3d": "3d",
-  ...Object.fromEntries(skins.all.map((skin) => ["#" + skin.id, "3d"])),
+  ...Object.fromEntries(skins.all.map((skin): [string, CanvasView] => ["#" + skin.id, "3d"])),
 };
 const prefix = "noopolis.view.v2.";
 const fields = [
@@ -46,43 +50,56 @@ const fields = [
   "presetTab",
   "presetParent",
   "reveal",
-];
-const read = (key) => {
+] as const;
+
+// The view fields saved for one project, as saveView wrote them.
+type StoredView = Partial<Pick<ProjectView, (typeof fields)[number]>>;
+
+// The view a page opens with. Home, About and the bulletin carry no project fields.
+export type PageView = Partial<ViewState> & Pick<ViewState, "page">;
+
+const read = (key: string): unknown => {
   try {
-    return JSON.parse(sessionStorage.getItem(key));
+    return JSON.parse(sessionStorage.getItem(key) ?? "null");
   } catch {
     return null;
   }
 };
-const write = (key, value) => {
+const write = (key: string, value: unknown): void => {
   try {
     sessionStorage.setItem(key, JSON.stringify(value));
-  } catch {}
+  } catch { /* session storage is optional */ }
 };
-export function newState(s, page = documentPage(new URL(location.href))) {
+// This page wrote the saved view; anything else under the key reads as none.
+const readView = (id: string): StoredView | null => {
+  const stored = read(prefix + id);
+  return stored && typeof stored === "object" ? (stored as StoredView) : null;
+};
+
+export function newState(s: Society | null | undefined, page: BuilderPage = documentPage(new URL(location.href))): PageView {
   if (page === "home" || page === "about" || page === "bulletin" || !s) {
     const start = page === "home" && location.hash === "#saved-projects" ? "saved" : "welcome";
     return { page, societyId: s?.id, start, starterType: "society", navOpen: false, dirty: false };
   }
-  const stored = read(prefix + s.id);
+  const stored = readView(s.id);
   const address = new URL(location.href).searchParams.get("place");
   const focus = address || stored?.focus,
     scene = focusSkin(s, focus),
     spatial = scene !== "hierarchy";
-  const home = skins.get(scene).camera(s);
-  const state = initialView(s, home);
-  if (stored) for (const k of fields) if (Object.hasOwn(stored, k)) state[k] = stored[k];
+  const home = skins.get(scene)?.camera(s) ?? skins.resolve(s).camera(s);
+  const state: ProjectView = initialView(s, home);
+  if (stored) for (const k of fields) if (Object.hasOwn(stored, k)) Object.assign(state, { [k]: stored[k] });
   if (stored?.view === "map" && !stored.canvasZoom) {
     state.canvasZoom = stored.zoom || 1;
     state.zoom = 1;
   }
   if (spatial && stored && stored.cityVersion !== 2) {
-    state.cityVersion = 2;
+    state["cityVersion"] = 2;
     const oldCity = scene === "city" && stored.cityVersion === 1;
     if (oldCity) {
       // The old doorway had its own coordinate system. Reframe that address on the street.
       const places = cityLayout(s).places;
-      const place = places.get(stored.focus === s.id ? s.rootGroupId : stored.focus);
+      const place = places.get((stored.focus === s.id ? s.rootGroupId : stored.focus) ?? "");
       if (stored.view === "3d" && place)
         Object.assign(state, { cityFloorPlace: place.id, zoom: 1, orbitPan: { x: 0, y: 0 } });
     } else if ((!location.hash && stored.view !== "map") || canvasViews[location.hash] === "3d") {
@@ -126,32 +143,41 @@ export function newState(s, page = documentPage(new URL(location.href))) {
         }
       : {}),
     shelf: openPalette,
-    inspectorOpen: page === "library" ? false : state.inspectorOpen,
+    inspectorOpen: page === "library" ? false : !!state.inspectorOpen,
     mobileInspector: false,
     pendingPort: null,
     navOpen: false,
     dirty: false,
   };
 }
-export function saveView(u) {
+
+export function saveView(u: ViewState): void {
   if (u.societyId && !["home", "about", "bulletin"].includes(u.page))
     write(prefix + u.societyId, Object.fromEntries(fields.map((k) => [k, u[k]])));
 }
-export function memoryPackets() {
-  return new Map(read(prefix + "packets") || []);
+
+export function memoryPackets(): Map<string, MemoryPacket> {
+  const saved = read(prefix + "packets");
+  // This page wrote the packets as [key, packet] pairs.
+  return new Map(Array.isArray(saved) ? (saved as [string, MemoryPacket][]) : []);
 }
-export function savePackets(packets) {
+
+export function savePackets(packets: Map<string, MemoryPacket>): void {
   write(prefix + "packets", [...packets]);
 }
-export function forgetProjectView(ui, id) {
+
+export function forgetProjectView(ui: ViewState, id: string): void {
   if (ui.societyId === id) ui.societyId = null;
   try {
     sessionStorage.removeItem(prefix + id);
-  } catch {}
+  } catch { /* session storage is optional */ }
   for (const key of ui.memories.keys()) if (key.startsWith(id + "/")) ui.memories.delete(key);
   savePackets(ui.memories);
 }
-export function bindWorkspaceSession(dialog, ui, reload, society) {
+
+export function bindWorkspaceSession(
+  dialog: HTMLDialogElement, ui: ViewState, reload: () => void, society: () => Society | null | undefined,
+): void {
   let pending = false;
   window.addEventListener("storage", (event) => {
     if (event.key !== STORAGE) return;

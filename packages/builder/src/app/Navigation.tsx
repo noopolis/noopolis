@@ -1,15 +1,25 @@
-import { AppLink } from "../workbench/shared/index.ts";
+// The shell chrome every page shares: the page header with its project actions, and the workspace links.
 import * as React from "react";
-import { pageUrl } from "../workbench/shared/index.ts";
-import { Icon, Action } from "../ui/components.ts";
-import { kindOfProject, projectKinds } from "../simulation/catalog/index.ts";
+import type { Society } from "@noopolis/model";
+import { projectKindOf, kindOfProject, type LibraryWorkspace } from "../simulation/catalog/index.ts";
 import { isSummitReplay } from "../simulation/summit/index.ts";
+import type { IconName } from "../ui/index.ts";
+import { Action, Icon } from "../ui/components.ts";
+import { AppLink, pageUrl, type BuilderPage, type ViewState } from "../workbench/shared/index.ts";
 
-const workspaceLinks = [["home", "home", "Projects"], ["library", "library", "Library"], ["about", "book", "About"]];
-const projectLinks = [["map", "nodes", "Project canvas"], ["agents", "agent", "Agents"]];
+type PageLink = [page: BuilderPage, icon: IconName, name: string];
+const workspaceLinks: PageLink[] = [["home", "home", "Projects"], ["library", "library", "Library"], ["about", "book", "About"]];
+const projectLinks: PageLink[] = [["map", "nodes", "Project canvas"], ["agents", "agent", "Agents"]];
 
-export function WorkspaceNav({ page, hasProject, labeled = false, projectName }) {
-  function menu(label, links, title) {
+export interface WorkspaceNavProps {
+  page: BuilderPage;
+  hasProject: boolean;
+  labeled?: boolean;
+  projectName?: string | undefined;
+}
+
+export function WorkspaceNav({ page, hasProject, labeled = false, projectName }: WorkspaceNavProps): React.JSX.Element {
+  function menu(label: string, links: PageLink[], title?: string): React.JSX.Element {
     return (
       <nav className={labeled ? "workspace-links" : "rail-nav"} aria-label={label}>
         {title && <span className="project-nameplate">{title}</span>}
@@ -32,7 +42,7 @@ export function WorkspaceNav({ page, hasProject, labeled = false, projectName })
   return <>{menu("Workspace", workspaceLinks)}{hasProject && menu("Open project", projectLinks, projectName)}</>;
 }
 
-function ProjectMenu({ data, project }) {
+function ProjectMenu({ data, project }: { data: LibraryWorkspace; project: Society }): React.JSX.Element {
   return (
     <div className="project-menu popover">
       <h3>Projects</h3>
@@ -42,7 +52,7 @@ function ProjectMenu({ data, project }) {
           action="open-society"
           id={p.id}
           label={p.name}
-          icon={p.id === project.id ? "check" : projectKinds[kindOfProject(p)].icon}
+          icon={p.id === project.id ? "check" : projectKindOf(p).icon}
         />
       ))}
       <hr />
@@ -62,7 +72,13 @@ function ProjectMenu({ data, project }) {
   );
 }
 
-function TopAction({ action, label, icon, className = "", ...props }) {
+interface TopActionProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  action: string;
+  label: string;
+  icon: IconName;
+}
+
+function TopAction({ action, label, icon, className = "", ...props }: TopActionProps): React.JSX.Element {
   return (
     <button
       type="button"
@@ -78,15 +94,17 @@ function TopAction({ action, label, icon, className = "", ...props }) {
   );
 }
 
+const views: [id: string, label: string, icon: IconName][] = [
+  ["3d", "World", "cube"],
+  ["map", "Canvas", "nodes"],
+  ["split", "Split", "split"],
+];
+
 // Centered in the page header, so it never moves or covers the render when the view changes.
-function ViewPicker({ ui }) {
+function ViewPicker({ ui }: { ui: ViewState }): React.JSX.Element {
   return (
     <div className="view-picker header-picker" role="group" aria-label="Workspace view">
-      {[
-        ["3d", "World", "cube"],
-        ["map", "Canvas", "nodes"],
-        ["split", "Split", "split"],
-      ].map(([id, label, icon]) => (
+      {views.map(([id, label, icon]) => (
         <Action
           key={id}
           action="view"
@@ -101,8 +119,16 @@ function ViewPicker({ ui }) {
   );
 }
 
-export function TopBar({ data, project, ui, children, worldBuilder }) {
-  const editing = project && (ui.page === "map" || ui.page === "agents");
+export interface TopBarProps {
+  data: LibraryWorkspace;
+  project: Society | null | undefined;
+  ui: ViewState;
+  children?: React.ReactNode;
+  worldBuilder?: React.ReactNode;
+}
+
+export function TopBar({ data, project, ui, children, worldBuilder }: TopBarProps): React.JSX.Element {
+  const editing = project && (ui.page === "map" || ui.page === "agents") ? project : null;
   return (
     <header className="topbar">
       <AppLink className="brand" href={pageUrl("home")} aria-label="Noopolis home">
@@ -110,8 +136,8 @@ export function TopBar({ data, project, ui, children, worldBuilder }) {
       </AppLink>
       {children}
       {editing && (
-        <span className="project-nameplate" title={project.name}>
-          {project.name}
+        <span className="project-nameplate" title={editing.name}>
+          {editing.name}
         </span>
       )}
       {ui.page === "map" && <ViewPicker ui={ui} />}
@@ -127,10 +153,10 @@ export function TopBar({ data, project, ui, children, worldBuilder }) {
               className="project-button"
               aria-expanded={!!ui.navOpen}
             />
-            {ui.navOpen && <ProjectMenu data={data} project={project} />}
+            {ui.navOpen && <ProjectMenu data={data} project={editing} />}
           </div>
           <TopAction action="project-settings" label="Settings" icon="settings" />
-          {isSummitReplay(project) && (
+          {isSummitReplay(editing) && (
             <TopAction action="summit-replay" label="Open replay" icon="globe" className="replay-open" />
           )}
           {ui.folder && (

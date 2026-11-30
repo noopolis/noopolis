@@ -2,22 +2,31 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { tsImport } from "tsx/esm/api";
-const { BrowseWorkspace } = await tsImport("./BrowseWorkspace.jsx", import.meta.url);
-import { registryWorld, societyPresets } from "../simulation/catalog/index.ts";
-import { emptyWorkspace, STORAGE } from "@noopolis/model";
-import { readWorkspace } from "./workspace-storage.ts";
+import { emptySociety, emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
+import { registryWorld, societyPresets, type LibraryWorkspace } from "../simulation/catalog/index.ts";
 import { restoreFolder } from "../simulation/export/index.ts";
-import { SocietyPreview } from "../workbench/shared/index.ts";
-const societyPreview = (society) => renderToStaticMarkup(createElement(SocietyPreview, { society }));
+import { createLibraryStore } from "../workbench/library/index.ts";
+import { SocietyPreview, type ViewState } from "../workbench/shared/index.ts";
+import { BrowseWorkspace } from "./BrowseWorkspace.tsx";
+import { readWorkspace } from "./workspace-storage.ts";
+const societyPreview = (society: Society): string => renderToStaticMarkup(createElement(SocietyPreview, { society }));
+const driver = process.env["NOOPOLIS_PLAYWRIGHT"];
+const playwright = async (): Promise<typeof import("playwright-core")> => (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
+const restore = (name: "location" | "localStorage", original: PropertyDescriptor | undefined): void => {
+  if (original) Object.defineProperty(globalThis, name, original);
+  else Reflect.deleteProperty(globalThis, name);
+};
 
 test("Home keeps the canvas empty and provides direct creation actions with or without saved projects", (t) => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "location");
   Object.defineProperty(globalThis, "location", { configurable: true, value: new URL("http://localhost/studio/") });
-  t.onTestFinished(() => (original ? Object.defineProperty(globalThis, "location", original) : delete globalThis.location));
-  const data = emptyWorkspace(),
-    ui = { page: "home", start: "welcome", starterType: "society" };
-  const render = () => renderToStaticMarkup(createElement(BrowseWorkspace, { data, ui }));
+  t.onTestFinished(() => restore("location", original));
+  const data: LibraryWorkspace = { ...emptyWorkspace(), favourites: [], libraries: [], savedAgents: [] },
+    ui: ViewState = { page: "home", start: "welcome", starterType: "society", memories: new Map(), focus: "" };
+  const libraries = createLibraryStore(() => data, () => {});
+  const render = (): string => renderToStaticMarkup(createElement(BrowseWorkspace, {
+    data, ui, libraries, onAction: () => undefined, onCreate: () => {}, world: () => null,
+  }));
   const fresh = render();
   assert.match(fresh, /Welcome to Noopolis/);
   assert.doesNotMatch(fresh, /aria-label="(?:Canvas|Project canvas)"/);
@@ -28,7 +37,7 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   data.societies.push(saved);
   data.active = saved.id;
   const home = render();
-  const [sidebar, canvas] = home.split('<section class="viewport welcome-canvas"');
+  const [sidebar = "", canvas = ""] = home.split('<section class="viewport welcome-canvas"');
   assert.equal((home.match(/<aside\b/g) || []).length, 1);
   assert.match(sidebar, /aria-label="Workspace">[\s\S]+Projects<\/span>[\s\S]+Library<\/span>[\s\S]+Your projects/);
   assert.match(sidebar, /Evening edition 2/);
@@ -48,9 +57,8 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   assert.match(render(), /data-id="preset-clank-and-slop"/);
 });
 
-const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("welcome links preserve the editor and saved projects are searchable with the same menu on a phone", { skip: !driver }, async (t) => {
-  const { chromium } = await import(driver);
+  const { chromium } = await playwright();
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
   t.onTestFinished(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -58,7 +66,7 @@ test("welcome links preserve the editor and saved projects are searchable with t
   context.setDefaultTimeout(6000);
   const home = new URL("../../dist/offline.html", import.meta.url).href;
   await page.goto(home);
-  for (const [name, url] of [["Spawnfile", "https://spawnfile.com/"], ["Simfile", "https://simfile.org/"]]) {
+  for (const [name, url] of [["Spawnfile", "https://spawnfile.com/"], ["Simfile", "https://simfile.org/"]] as const) {
     await page.context().route(url, (route) => route.fulfill({ body: name, contentType: "text/plain" }));
     const link = page.locator(".canvas-greeting").getByRole("link", { name, exact: true });
     assert.equal(await link.getAttribute("href"), url);
@@ -71,7 +79,7 @@ test("welcome links preserve the editor and saved projects are searchable with t
     assert.equal(page.url(), home);
   }
   const ecosystem = page.getByRole("navigation", { name: "Our open-source ecosystem" });
-  assert.deepEqual(await ecosystem.getByRole("link").evaluateAll(links => links.map(link => link.href)), [
+  assert.deepEqual(await ecosystem.getByRole("link").evaluateAll((links: HTMLAnchorElement[]) => links.map(link => link.href)), [
     "https://spawnfile.com/", "https://simfile.org/", "https://moltnet.dev/", "https://github.com/noopolis",
   ]);
   await page.getByRole("link", { name: "About", exact: true }).click();
@@ -81,7 +89,7 @@ test("welcome links preserve the editor and saved projects are searchable with t
   await page.waitForURL(home);
   const saved = registryWorld("society/evening-edition"), other = { ...structuredClone(saved), id: "second-edition", name: "Second edition" };
   const data = { ...emptyWorkspace(), societies: [saved, other], active: saved.id };
-  await page.evaluate(([key, data]) => localStorage.setItem(key, JSON.stringify(data)), [STORAGE, data]);
+  await page.evaluate(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [STORAGE, data] as const);
   await page.reload();
   const nav = page.getByRole("navigation", { name: "Workspace" });
   const title = page.getByRole("heading", { name: "Your projects" });
@@ -89,7 +97,7 @@ test("welcome links preserve the editor and saved projects are searchable with t
   const open = page.getByRole("button", { name: "Open saved" });
   await search.waitFor();
   const menu = await nav.boundingBox(), heading = await title.boundingBox();
-  assert.ok(menu.y + menu.height <= heading.y);
+  assert.ok(menu && heading && menu.y + menu.height <= heading.y);
   assert.equal(await nav.getByRole("link", { name: "Projects", exact: true }).getAttribute("aria-current"), "page");
   await search.fill("Second");
   assert.equal(await page.locator(".recent-project:visible").count(), 1);
@@ -98,7 +106,7 @@ test("welcome links preserve the editor and saved projects are searchable with t
   await page.setViewportSize({ width: 320, height: 740 });
   assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Projects", "Library", "About"]);
   assert.equal(await nav.getByRole("button").count(), 0);
-  assert.ok(await nav.getByRole("link").evaluateAll(links => links.every(link => link.scrollWidth <= link.clientWidth + 1)));
+  assert.ok(await nav.getByRole("link").evaluateAll((links: HTMLElement[]) => links.every(link => link.scrollWidth <= link.clientWidth + 1)));
   assert.equal(await title.isVisible(), false);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   await open.click();
@@ -125,6 +133,7 @@ test("welcome links preserve the editor and saved projects are searchable with t
 
 test("the society picker draws each preset's real groups, agents and connections", () => {
   const diagrams = societyPresets.map(({ societyPreset: s }) => {
+    assert.ok(s);
     const svg = societyPreview(s);
     assert.equal((svg.match(/<rect /g) || []).length, s.teams.length);
     assert.equal((svg.match(/<circle /g) || []).length, s.people.reduce((n, p) => n + Math.max(1, p.teamIds.length), 0));
@@ -133,7 +142,8 @@ test("the society picker draws each preset's real groups, agents and connections
     return svg;
   });
   assert.equal(new Set(diagrams).size, societyPresets.length);
-  const solo = { id: "solo", teams: [], people: [{ id: "a", teamIds: [] }], relations: [] };
+  const solo: Society = { ...emptySociety("Solo"), id: "solo",
+    people: [{ id: "a", name: "A", role: "", teamIds: [], story: "", goal: "", instructions: "", tools: [], mnemeId: "" }] };
   assert.doesNotMatch(societyPreview(solo), /<rect /);
   assert.match(societyPreview(solo), /<circle /);
 });
@@ -141,9 +151,7 @@ test("the society picker draws each preset's real groups, agents and connections
 test("visiting a fresh static workspace or empty folder needs no seeded project", (t) => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null } });
-  t.onTestFinished(() =>
-    original ? Object.defineProperty(globalThis, "localStorage", original) : delete globalThis.localStorage,
-  );
+  t.onTestFinished(() => restore("localStorage", original));
   assert.deepEqual(readWorkspace(), emptyWorkspace());
   const data = emptyWorkspace();
   const folder = { name: "New folder", key: "example-key", revision: "empty", source: "empty", society: null };

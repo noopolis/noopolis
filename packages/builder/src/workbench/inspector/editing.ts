@@ -60,7 +60,8 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
         : "parentId" in node && "parentId" in previous && node.parentId !== previous.parentId;
       if (moved) delete node.position;
     }
-    if (!previous && ui.dropPosition) node.position = ui.dropPosition(node);
+    const dropped = !previous && ui.dropPosition ? ui.dropPosition(node) : undefined;
+    if (dropped) node.position = dropped;
     if (node.id === s.rootGroupId) Object.assign(s, { name: node.name, description: "description" in node ? node.description : undefined });
     repairLeads(s);
     ui.selected = node.id;

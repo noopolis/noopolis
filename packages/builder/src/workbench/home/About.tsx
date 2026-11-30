@@ -1,6 +1,7 @@
+// The About page: what Noopolis is and where its history is written down.
 import * as React from "react";
 
-export function About() {
+export function About(): React.JSX.Element {
   return (
     <article className="about-story" aria-labelledby="about-title">
       <header>

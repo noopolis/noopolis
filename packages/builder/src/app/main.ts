@@ -1,0 +1,193 @@
+// Boot: reads the saved workspace and the open folder, binds navigation and input, and paints the shell.
+import { entity, isPerson, prepareExample, type Society } from "@noopolis/model";
+import { blankProject } from "../simulation/catalog/index.ts";
+import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
+import { createLibraryStore } from "../workbench/library/index.ts";
+import { bindNavigation, openUrl, pageUrl, projectForUrl, syncPlace, visitScene, type BuilderPage, type ViewState } from "../workbench/shared/index.ts";
+import { createDispatcher } from "./actions.ts";
+import { mountBuilder } from "./App.tsx";
+import type { EditorHandle, EditorTools } from "./EditorSurface.tsx";
+import { bindWorkspaceSession, canvasViews, forgetProjectView, memoryPackets, newState, saveView } from "./page-state.ts";
+import { createProjectActions } from "./project-actions.ts";
+import type { Session, Shell } from "./shell.ts";
+import { bindWorkspace } from "./workspace-events.ts";
+import { openWorkspaceData, workspaceStorage } from "./workspace-storage.ts";
+
+const pageElement = <T extends Element>(selector: string, type: new () => T): T => {
+  const el = document.querySelector(selector);
+  if (!(el instanceof type)) throw Error("The page has no " + selector + ".");
+  return el;
+};
+const app = pageElement("#app", HTMLElement),
+  dialog = pageElement("#dialog", HTMLDialogElement);
+const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+const opened = openWorkspaceData();
+// The page is set by the first reset, once navigation has read the address.
+const ui: ViewState = { memories: memoryPackets(), page: "home", focus: "" };
+const session: Session = {
+  data: opened.data,
+  readError: opened.readError,
+  page: "home",
+  store: workspaceStorage(opened.data, (id) => {
+    forgetProjectView(ui, id);
+    const folder = session.folderState;
+    if (session.folderId !== id || !folder) return;
+    if (readFolderDraft(folder)?.society.id === id) localStorage.removeItem(draftKey(folder));
+    session.folderId = "";
+    ui.dirty = false;
+  }),
+  folderId: "",
+  folderState: null,
+  graph: null,
+  revision: 0,
+  liveRevision: 0,
+};
+const society = (): Society | undefined => projectForUrl(session.data.societies, new URL(location.href));
+let redraw = (): void => {};
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+session.page = bindNavigation(app, (next) => {
+  session.page = next;
+  reset(society());
+  if (dialog.open) dialog.close();
+  render();
+});
+function toast(text: string): void {
+  const el = pageElement("#toast", HTMLElement);
+  el.textContent = text;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 4400);
+}
+function reset(s: Society | undefined): void {
+  saveView(ui);
+  if (s) prepareExample(s);
+  const folder = session.folderState;
+  const dirty = ui.societyId === s?.id ? ui.dirty : folder && session.folderId === s?.id && readFolderDraft(folder);
+  Object.assign(ui, newState(s, session.page), { dirty: !!dirty });
+}
+function navigate(next: BuilderPage, view?: string | null, projectId?: string): void {
+  const target = pageUrl(next, location.href, projectId) + (view ? "#" + view : "");
+  if (target === location.href) render();
+  else openUrl(target);
+}
+const paint = mountBuilder(app);
+function attachEditor(editor: EditorHandle | null): void {
+  session.graph = editor;
+  redraw = editor?.draw || (() => {});
+}
+function select(id: string, reveal = false, showInspector = true, keepScene = false): void {
+  const s = society();
+  if (!s || !entity(s, id)) return;
+  ui.shelf = false;
+  ui.selected = id === s.id ? s.rootGroupId || id : id;
+  ui.tab = "about";
+  ui.inspectorOpen = showInspector;
+  ui.mobileInspector = reveal;
+  ui.pendingPort = null;
+  render(keepScene);
+}
+
+const libraries = createLibraryStore(() => session.data, (next) => projects.writeLibrary(next));
+const shell: Shell = { session, ui, app, dialog, libraries, society, render, navigate, toast, select };
+const projects = createProjectActions(shell);
+const action = createDispatcher(shell, projects);
+const createBlank = (name: string, type: string, skin: string, kit: string): void => projects.openNew(blankProject(name, type, skin, kit));
+const report = (error: unknown): void => toast(message(error));
+const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
+  persist: projects.persist,
+  visitScene,
+  persistLive: (placesChanged = false, { keepPlaying = false } = {}) => {
+    projects.writeChanges(society(), true, placesChanged, keepPlaying);
+    render(true);
+  },
+  toast,
+  focusChanged: () => {
+    const s = society();
+    if (s) syncPlace(s, ui.focus);
+    if (ui.view === "split") render(true);
+  },
+  dropSkin: (id, target) => void action("apply-skin", id, { target }).catch(report),
+  dropAsset: (id, target) => void action("assign-asset", id, { target }).catch(report),
+  dropPreset: (id, parent, point) => void action("use-template", id, { drop: true, parent, point }).catch(report),
+  connect: (from, to) => void action("new-relation", from, { target: to }).catch(report),
+  drop: (type, parent, position) => void action(type, parent, { position }).catch(report),
+};
+
+function render(keepWorld = false): void {
+  const s = society(), page = session.page;
+  if (!s && (page === "map" || page === "agents")) {
+    const chooser = new URL(pageUrl("home"));
+    if (session.data.societies.length) chooser.hash = "saved-projects";
+    openUrl(chooser.href, true);
+    return;
+  }
+  ui.folder = page === "home" || session.folderId === s?.id ? session.folderState : null;
+  ui.societyId = s?.id;
+  if (s && (page === "map" || page === "agents" || page === "library")) {
+    const focused = entity(s, ui.focus);
+    if (!focused || isPerson(focused)) ui.focus = s.id;
+    if (!entity(s, ui.selected)) ui.selected = ui.focus;
+    const selected = entity(s, ui.selected);
+    if ((ui.tab === "memory" || ui.tab === "routine") && !(selected && isPerson(selected))) ui.tab = "about";
+  }
+  const focusable = "button[data-action],button[data-orbit-id],.orbit-space";
+  const previousElement = document.activeElement?.closest<HTMLElement>(focusable);
+  const previous = previousElement?.dataset;
+  const scrollTop = app.querySelector(".inspect-scroll")?.scrollTop || 0;
+  const prior = app.querySelector<HTMLElement>("#inspector")?.dataset;
+  if (page === "map" && s) syncPlace(s, ui.focus);
+  paint({ data: session.data, libraries, project: s, ui, onAction: action, onCreate: createBlank, editor: {
+    tools: canvasActions, revision: session.revision, liveRevision: session.liveRevision, keepWorld, inspect: select, onMount: attachEditor,
+  } });
+  const scroll = app.querySelector("#inspector")?.querySelector(".inspect-scroll");
+  if (scroll && ui.selected === prior?.["entity"] && ui.tab === prior?.["tab"]) scroll.scrollTop = scrollTop;
+  if (previous && previousElement && !previousElement.isConnected)
+    Array.from(app.querySelectorAll<HTMLElement>(focusable))
+      .find(({ dataset: b }) => b["action"] === previous["action"] && b["id"] === previous["id"] && b["orbitId"] === previous["orbitId"])
+      ?.focus({ preventScroll: true });
+}
+
+bindWorkspace(app, dialog, ui, { action, render, clear: () => session.graph?.clear(), toast });
+window.addEventListener("hashchange", () => {
+  const view = canvasViews[location.hash];
+  if (session.page === "map" && view && ui.view !== view) void action("view", view);
+});
+function reloadWorkspace(): void {
+  try {
+    const prior = ui.societyId;
+    session.data = session.store.read();
+    const folder = session.folderState;
+    if (!session.folderId && folder && !folderDismissed(folder, session.data)) {
+      const linked = readFolderDraft(folder)?.society.id || folder.society?.id;
+      if (linked && session.data.societies.some((p) => p.id === linked)) session.folderId = linked;
+    }
+    if (prior !== society()?.id) reset(society());
+    render();
+  } catch { /* an unreadable workspace leaves the page as it is */ }
+}
+bindWorkspaceSession(dialog, ui, reloadWorkspace, society);
+reset(society());
+if (document.querySelector('meta[name="noopolis-folder"]')) app.textContent = "Opening workspace…";
+folderRead()
+  .then((folder) => {
+    if (!folder) {
+      render();
+      return;
+    }
+    session.folderState = folder;
+    const restored = restoreFolder(folder, session.data, toast);
+    session.folderId = restored.s?.id || "";
+    if (ui.societyId !== society()?.id) reset(society());
+    ui.dirty = restored.dirty && society()?.id === session.folderId;
+    projects.persist(false);
+  })
+  .catch((error: unknown) => {
+    render();
+    toast(message(error));
+  })
+  .finally(() => {
+    void document.fonts.ready.then(() => redraw());
+    if (session.readError) toast(session.readError);
+  });

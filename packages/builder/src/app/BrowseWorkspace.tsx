@@ -1,11 +1,27 @@
+// The browsing shell for the Projects, Library and About pages: header, workspace sidebar and work area.
+// It composes the home and Library features, so it lives with the app shell.
 import * as React from "react";
-import { TopBar, WorkspaceNav } from "./Navigation.jsx";
-import { SavedProjects, Welcome } from "./Welcome.jsx";
-import { LibraryHeader, LibraryResults, LibrarySidebar, useLibraryBrowser } from "../workbench/library/index.ts";
+import type { Society } from "@noopolis/model";
+import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
 import { Icon } from "../ui/components.ts";
-import { About } from "./About.jsx";
+import { About, SavedProjects, Welcome, type CreateProject } from "../workbench/home/index.ts";
+import {
+  LibraryHeader, LibraryResults, LibrarySidebar, useLibraryBrowser, type LibraryAction, type LibraryStore,
+} from "../workbench/library/index.ts";
+import type { ViewState, WorldSlot } from "../workbench/shared/index.ts";
+import { TopBar, WorkspaceNav } from "./Navigation.tsx";
 
-export function BrowseWorkspace({ data, project, ui, libraries, onAction, onCreate, world }) {
+export interface BrowseWorkspaceProps {
+  data: LibraryWorkspace;
+  project?: Society | null | undefined;
+  ui: ViewState;
+  libraries: LibraryStore;
+  onAction: LibraryAction;
+  onCreate: CreateProject;
+  world: WorldSlot;
+}
+
+export function BrowseWorkspace({ data, project, ui, libraries, onAction, onCreate, world }: BrowseWorkspaceProps): React.JSX.Element {
   const home = ui.page === "home";
   const library = useLibraryBrowser(data, ui, onAction);
   const pickingProject = home && ui.start === "saved";

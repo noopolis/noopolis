@@ -1,19 +1,4 @@
 # JavaScript files left in the builder source. Only remove lines: convert a file to TypeScript, then delete its line.
-packages/builder/src/app/About.jsx
-packages/builder/src/app/Agents.jsx
-packages/builder/src/app/App.jsx
-packages/builder/src/app/BrowseWorkspace.jsx
-packages/builder/src/app/Bulletin.jsx
-packages/builder/src/app/Navigation.jsx
-packages/builder/src/app/Welcome.jsx
-packages/builder/src/app/entry.js
-packages/builder/src/app/home.js
-packages/builder/src/app/home.test.js
-packages/builder/src/app/index.jsx
-packages/builder/src/app/main.js
-packages/builder/src/app/page-state.js
-packages/builder/src/app/workspace-events.js
-packages/builder/src/app/workspace-files.js
 packages/builder/src/worlds/engines/building/canvas2d/building-browser.test.js
 packages/builder/src/worlds/engines/building/canvas2d/building-floor-view.js
 packages/builder/src/worlds/engines/building/canvas2d/building-labels.js
