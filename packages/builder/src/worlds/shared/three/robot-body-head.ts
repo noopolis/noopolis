@@ -1,25 +1,27 @@
-// @ts-nocheck
 import { illuminated } from "./city-mesh.ts";
+import type { Material, MeshSink } from "./city-mesh.ts";
+import type { Point } from "../layout/scene-camera.ts";
+import type { RobotHardware } from "../layout/robot-hardware.ts";
 import { alloy, capsule, graphite, instanceEnamel as enamel, panel, ringPoints, shell } from "./robot-body-geometry.ts";
 
 const widths = [.241, .259, .241];
 const heights = [.174, .167, .184];
 const corners = [.77, .31, .90];
 const phosphors = ["#aff8df", "#fbd289", "#b3dfff"];
-const eyeSizes = [[.024, .035], [.025, .041], [.031, .028]];
+const eyeSizes: readonly (readonly [number, number])[] = [[.024, .035], [.025, .041], [.031, .028]];
 
-export function drawHelmet(mesh, head) {
-  const width = widths[head], height = heights[head], y = .933;
+export function drawHelmet(mesh: MeshSink, head: number): void {
+  const width = widths[head] ?? .241, height = heights[head] ?? .174, y = .933;
   shell(mesh, "x", [
     [-.191, y + .011, 0, width * .68, height * .68],
     [-.162, y + .008, 0, width * .91, height * .94],
     [-.077, y, 0, width, height], [.075, y, 0, width, height],
     [.151, y - .003, 0, width * .95, height * .95], [.167, y - .003, 0, width * .83, height * .86],
-  ], enamel, 16, corners[head]);
+  ], enamel, 16, corners[head] ?? .77);
 }
 
-export function drawEars(mesh, hardware) {
-  const width = widths[hardware.head], tall = hardware.ears === 2;
+export function drawEars(mesh: MeshSink, hardware: RobotHardware): void {
+  const width = widths[hardware.head] ?? .241, tall = hardware.ears === 2;
   const [base, middle, tip] = tall ? [.029, .039, .025] : [.032, .040, .037];
   for (const side of [-1, 1]) {
     const z = side * (width + .007), outer = side * (width + .026);
@@ -34,7 +36,7 @@ export function drawEars(mesh, hardware) {
   }
 }
 
-const displays = {
+const displays: Readonly<Record<"matrix" | "signal", readonly string[]>> = {
   matrix: [
     "...............",
     "..##.......##..",
@@ -55,7 +57,7 @@ const displays = {
   ],
 };
 
-function visor(mesh, y, width, square) {
+function visor(mesh: MeshSink, y: number, width: number, square: boolean): void {
   shell(mesh, "x", [
     [.152, y, 0, width, .121], [.172, y, 0, width * 1.04, .128], [.183, y, 0, width, .122],
   ], graphite, 16, square ? .33 : .58);
@@ -68,12 +70,12 @@ function visor(mesh, y, width, square) {
   ], "#456166");
 }
 
-function disc(mesh, x, y, z, a, b, paint, sides = 10) {
+function disc(mesh: MeshSink, x: number, y: number, z: number, a: number, b: number, paint: Material, sides = 10): void {
   mesh.face(ringPoints(sides).map(([u, v]) => [x, y + b * v, z + a * u]), paint);
 }
 
-function optics(mesh, y, eye, twin) {
-  const [width, height] = eyeSizes[eye];
+function optics(mesh: MeshSink, y: number, eye: number, twin: boolean): void {
+  const [width, height] = eyeSizes[eye] ?? [.024, .035];
   for (const side of [-1, 1]) {
     const z = (twin ? .096 : .082) * side;
     if (twin) {
@@ -93,42 +95,49 @@ function optics(mesh, y, eye, twin) {
   ], twin ? graphite : "#90c6b9");
 }
 
-export function drawFace(mesh, hardware) {
+export function drawFace(mesh: MeshSink, hardware: RobotHardware): void {
   const { head, display, eye } = hardware, y = .935;
   const twin = head === 2 && display === "optics";
-  if (!twin) visor(mesh, y, widths[head] * .84, head === 1);
-  if (display === "optics") return optics(mesh, y, eye, twin);
-  const pattern = displays[display], light = illuminated(phosphors[eye]);
+  if (!twin) visor(mesh, y, (widths[head] ?? .241) * .84, head === 1);
+  if (display === "optics") {
+    optics(mesh, y, eye, twin);
+    return;
+  }
+  const pattern = displays[display], light = illuminated(phosphors[eye] ?? "#aff8df");
   for (let row = 0; row < pattern.length; row++) {
-    for (let col = 0; col < pattern[row].length; col++) {
-      const paint = pattern[row][col] === "#" ? light : "#2b4949";
+    const line = pattern[row] ?? "";
+    for (let col = 0; col < line.length; col++) {
+      const paint = line[col] === "#" ? light : "#2b4949";
       panel(mesh, .1925, y + (.072 - row * .023), (col - 7) * .021, .014, .016, paint);
     }
   }
 }
 
 // One, two or three stems. Each tuple gives base Z, tip Z and stem length.
-const aerials = [
+const aerials: readonly (readonly (readonly [number, number, number])[])[] = [
   [[.124, .160, .110]], [[-.12, -.167, .113]], [[0, .012, .144]], [[.123, .156, .079]],
   [[-.12, -.153, .145], [.12, .156, .101]],
   [[-.119, -.165, .115], [.128, .157, .115], [0, 0, .168]],
   [[-.12, -.153, .145], [.12, .156, .145]],
 ];
 
-function stem(mesh, from, to, radius) {
-  const delta = to.map((n, i) => n - from[i]), length = Math.hypot(...delta);
-  const across = [0, -delta[2] / length, delta[1] / length], tangent = [1, 0, 0];
-  const circles = [from, to].map(origin => ringPoints(6).map(([u, v]) =>
-    origin.map((n, i) => n + radius * (tangent[i] * u + across[i] * v))));
+type Vec = readonly [number, number, number];
+
+function stem(mesh: MeshSink, from: Vec, to: Vec, radius: number): void {
+  const delta: Vec = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], length = Math.hypot(...delta);
+  const across: Vec = [0, -delta[2] / length, delta[1] / length], tangent: Vec = [1, 0, 0];
+  const ring = (origin: Vec): Point[] => ringPoints(6).map(([u, v]): Point =>
+    [0, 1, 2].map(i => (origin[i] ?? 0) + radius * ((tangent[i] ?? 0) * u + (across[i] ?? 0) * v)));
+  const circles = [ring(from), ring(to)] as const;
   for (let i = 0; i < 6; i++) {
     const next = (i + 1) % 6;
-    mesh.face([circles[0][i], circles[0][next], circles[1][next], circles[1][i]], alloy, .79 + .15 * Math.cos(i));
+    mesh.face([circles[0][i] ?? [], circles[0][next] ?? [], circles[1][next] ?? [], circles[1][i] ?? []], alloy, .79 + .15 * Math.cos(i));
   }
   mesh.face(circles[1], alloy);
 }
 
-export function drawAerial(mesh, style) {
-  for (const [baseZ, tipZ, length] of aerials[style]) {
+export function drawAerial(mesh: MeshSink, style: number): void {
+  for (const [baseZ, tipZ, length] of aerials[style] ?? []) {
     const x = -.053, y = 1.071 + length;
     stem(mesh, [-.034, 1.071, baseZ], [x, y, tipZ], style === 3 ? .014 : .009);
     shell(mesh, "y", [

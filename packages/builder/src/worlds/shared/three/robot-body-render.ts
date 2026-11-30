@@ -1,39 +1,152 @@
-// @ts-nocheck
 import { detailedRobotParts } from "./robot-body.ts";
 import { robotBodyMotion } from "../layout/robot-body-motion.ts";
+import type { CityMesh, Posture } from "./city-mesh.ts";
+import type { Point, SceneCamera } from "../layout/scene-camera.ts";
+import type { RobotHardware } from "../layout/robot-hardware.ts";
+
+// A robot drawn as a detailed body: a seated furnishing, or the rider or walker of a traffic item.
+export interface RobotBody {
+  id?: string | undefined;
+  hardware: RobotHardware;
+  posture: Posture;
+  idle?: boolean | undefined;
+  at?: Point | undefined;
+  scale?: number | undefined;
+  heading?: number | undefined;
+  ink?: readonly number[] | undefined;
+  // A vehicle or mount drawn under a rider, without its own robot.
+  carrierMesh?: CityMesh | undefined;
+}
+
+// A moving model the painters draw, and the body that replaces it when it is close enough.
+export interface BodyTraffic {
+  mesh: CityMesh;
+  at: Point;
+  scale: number;
+  turn: readonly number[];
+  step: number;
+  ink: readonly number[];
+  deformation?: readonly number[] | null | undefined;
+  alpha?: number | undefined;
+  id?: string | undefined;
+  heading?: number | undefined;
+  driver?: string | undefined;
+  body?: RobotBody | undefined;
+}
+
+// One detailed part of a body, placed like a traffic item.
+export interface BodyPart {
+  mesh: CityMesh;
+  id: string;
+  at: Point;
+  scale: number;
+  turn: readonly number[];
+  step: number;
+  ink: readonly number[];
+  deformation?: readonly number[] | undefined;
+  alpha?: number | undefined;
+}
+
+// The detailed bodies of one model (the base floor, or a cutaway layer) and the figures they replace.
+export interface BodySection {
+  hidden: Set<string>;
+  parts: BodyPart[];
+  ids?: Set<string>;
+}
+
+export interface BodyFrame<K> {
+  base?: BodySection;
+  layers: Map<K, BodySection>;
+  traffic?: (BodyTraffic | BodyPart)[];
+  idleVisible: boolean;
+}
+
+export interface FrameLayer {
+  mesh: CityMesh;
+  alpha: number;
+  first?: number;
+  end?: number;
+  hidden?: ReadonlySet<string>;
+}
+
+export interface FrameOverlay<L extends FrameLayer> {
+  replaceAll?: boolean;
+  layers: readonly L[];
+  hidden?: ReadonlySet<string> | null;
+  first?: number;
+  end?: number;
+}
+
+// What a candidate reads from its item: a traffic item, or the seated body itself.
+interface ItemFields {
+  at: Point;
+  scale: number;
+  heading?: number | undefined;
+  turn?: readonly number[] | undefined;
+  step?: number | undefined;
+  ink?: readonly number[] | undefined;
+  driver?: string | undefined;
+  id?: string | undefined;
+  alpha?: number | undefined;
+}
+
+interface Candidate<K> {
+  body: RobotBody;
+  item: ItemFields;
+  traffic: BodyTraffic | null;
+  layer: K | null;
+  id: string;
+  at: Point;
+  scale: number;
+  pixels: number;
+  idle: boolean;
+  selected: boolean;
+  distance: number;
+}
 
 // CSS pixels. The camera already accounts for zoom and keeps device pixel ratio separate.
 const detailHeight = 24;
 export const robotDetailBudget = Object.freeze({ instanced: Infinity, plain: 16, software: 4 });
 
-function inSection(mesh, id, layer) {
+
+function inSection(mesh: CityMesh, id: string, layer: FrameLayer | undefined): boolean {
   if (!layer || (layer.first === undefined && layer.end === undefined)) return true;
   const first = layer.first ?? 0, end = layer.end ?? Infinity;
-  return mesh.figures?.get(id)?.some(([a, b]) => a < end && b > first);
+  return mesh.figures.get(id)?.some(([a, b]) => a < end && b > first) ?? false;
 }
 
-function priority(a, b) {
-  return b.selected - a.selected || b.pixels - a.pixels || a.distance - b.distance ||
+function priority<K>(a: Candidate<K>, b: Candidate<K>): number {
+  return Number(b.selected) - Number(a.selected) || b.pixels - a.pixels || a.distance - b.distance ||
     (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
-function bodyParts({ body, item, idle, id, at, scale }, tick) {
-  const heading = body.heading ?? item.heading;
+// The render tick of the frame's motion, when the viewer allows movement.
+function motionTick(motion: unknown): number | undefined {
+  if (!motion || typeof motion !== "object") return undefined;
+  if ("reducedMotion" in motion && motion.reducedMotion) return undefined;
+  return "tick" in motion && typeof motion.tick === "number" ? motion.tick : undefined;
+}
+
+function bodyParts<K>({ body, item, idle, id, at, scale }: Candidate<K>, tick: number | undefined): BodyPart[] {
+  const heading = body.heading ?? item.heading ?? 0;
   const turn = body.heading === undefined && item.turn ? item.turn : [Math.cos(heading), Math.sin(heading)];
   const step = body.posture === "standing" ? item.step || 0 : 0;
-  const ink = body.ink ?? item.ink;
-  const motion = idle && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick) : null;
+  const ink = body.ink ?? item.ink ?? [];
+  const motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick) : null;
   const gaze = motion?.headYaw ? [Math.cos(heading + motion.headYaw), Math.sin(heading + motion.headYaw)] : turn;
-  return detailedRobotParts(body.hardware, body.posture).map((mesh, i) =>
+  return detailedRobotParts(body.hardware, body.posture).map((mesh, i): BodyPart =>
     ({ mesh, id, at, scale, turn: i ? gaze : turn, step, ink, deformation: motion?.deformation }));
 }
 
 // Choose across moving agents and all visible floor sections before asking for any body geometry.
 // The baked figure remains the distant shape and the pick target. Only its draw spans are replaced.
-export function robotBodyFrame(camera, mesh, overlay, traffic, limit, selectedId, motion) {
-  const candidates = [], layers = new Map();
-  let base, moving, idleVisible = false;
-  function consider(body, item, layer) {
+// A section is keyed by its overlay layer, or by the base mesh itself (also reached through `base`).
+export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "scale" | "project" | "down" | "w" | "h">,
+  mesh: CityMesh, overlay: FrameOverlay<L> | null | undefined, traffic: readonly BodyTraffic[] | undefined, limit: number,
+  selectedId?: string | null, motion?: unknown): BodyFrame<L> {
+  const candidates: Candidate<L | CityMesh>[] = [], layers = new Map<L | CityMesh, BodySection>();
+  let base: BodySection | undefined, moving: Map<BodyTraffic, BodyPart[]> | undefined, idleVisible = false;
+  function consider(body: RobotBody, item: ItemFields, owner: BodyTraffic | null, layer: L | CityMesh | null): void {
     const scale = body.scale ?? item.scale, unit = camera.scale * scale;
     const pixels = unit * 1.2;
     if (pixels < detailHeight) return;
@@ -42,19 +155,22 @@ export function robotBodyFrame(camera, mesh, overlay, traffic, limit, selectedId
     const height = (sleeping ? .5 : 1.44) * unit * camera.down[1], centerY = p.y + height / 2;
     const rx = (sleeping ? .92 : .62) * unit, ry = Math.abs(height) / 2 + rx * Math.hypot(camera.down[0], camera.down[2]);
     if (p.x + rx < 0 || p.x - rx > camera.w || centerY + ry < 0 || centerY - ry > camera.h) return;
-    const id = body.id ?? item.driver ?? item.id;
+    const id = body.id ?? item.driver ?? item.id ?? "";
     const idle = Boolean(layer || body.idle || sleeping);
-    candidates.push({ body, item, layer, id, at, scale, pixels, idle, selected: id === selectedId,
+    candidates.push({ body, item, traffic: owner, layer, id, at, scale, pixels, idle, selected: id === selectedId,
       distance: (p.x - camera.w / 2) ** 2 + (centerY - camera.h / 2) ** 2 });
   }
-  for (const item of traffic || []) if (item.body && item.alpha !== 0) consider(item.body, item, null);
-  function considerFurnishings(part, layer) {
-    if (!part.robotBodies?.length) return;
+  for (const item of traffic || []) if (item.body && item.alpha !== 0) consider(item.body, item, item, null);
+  function considerFurnishings(part: CityMesh, layer?: L): void {
+    if (!part.robotBodies.length) return;
     const hidden = layer?.hidden ?? overlay?.hidden;
     for (const body of part.robotBodies) {
       if (hidden?.has(body.id) || !inSection(part, body.id, layer)) continue;
-      if (!layer && overlay && part.figures.get(body.id)?.every(([a, b]) => a >= overlay.first && b <= overlay.end)) continue;
-      consider(body, body, layer || part);
+      if (!layer && overlay) {
+        const { first, end } = overlay;
+        if (part.figures.get(body.id)?.every(([a, b]) => first !== undefined && end !== undefined && a >= first && b <= end)) continue;
+      }
+      consider(body, body, null, layer || part);
     }
   }
   if (!overlay?.replaceAll) considerFurnishings(mesh);
@@ -64,46 +180,51 @@ export function robotBodyFrame(camera, mesh, overlay, traffic, limit, selectedId
     candidates.length = limit;
   }
   for (const candidate of candidates) {
-    const { item, body, layer } = candidate, parts = bodyParts(candidate, motion?.reducedMotion ? undefined : motion?.tick);
+    const { item, body, layer } = candidate, parts = bodyParts(candidate, motionTick(motion));
     idleVisible ||= candidate.idle;
-    if (!layer) {
+    if (candidate.traffic) {
       moving ??= new Map();
-      if (body.carrierMesh) parts.unshift({ ...item, mesh: body.carrierMesh });
+      if (body.carrierMesh) parts.unshift({ ...item, id: candidate.id, step: item.step ?? 0, ink: item.ink ?? [],
+        turn: item.turn ?? [], mesh: body.carrierMesh });
       if (item.alpha !== undefined) for (const part of parts) part.alpha = item.alpha;
-      moving.set(item, parts);
-    } else {
+      moving.set(candidate.traffic, parts);
+    } else if (layer) {
       let section = layers.get(layer);
       if (!section) {
-        section = { hidden: new Set(layer.hidden ?? overlay?.hidden), parts: [] };
+        section = { hidden: new Set("mesh" in layer ? layer.hidden ?? overlay?.hidden : overlay?.hidden), parts: [] };
         layers.set(layer, section);
         if (layer === mesh) {
           base = section;
-          base.ids = new Set();
+          section.ids = new Set();
         }
       }
       section.hidden.add(candidate.id);
-      if (section === base) base.ids.add(candidate.id);
+      section.ids?.add(candidate.id);
       section.parts.push(...parts);
     }
   }
-  if (!moving) return { base, layers, traffic, idleVisible };
-  const expanded = [];
-  for (const item of traffic) {
+  // The painters look overlay layers up by layer object, so the map is typed by them alone.
+  const keyed = layers as Map<L, BodySection>;
+  const frame = { ...(base && { base }), layers: keyed, idleVisible };
+  if (!moving) return { ...frame, ...(traffic && { traffic: traffic as BodyTraffic[] }) };
+  const expanded: (BodyTraffic | BodyPart)[] = [];
+  for (const item of traffic ?? []) {
     const parts = moving.get(item);
     if (parts) expanded.push(...parts);
     else expanded.push(item);
   }
-  return { base, layers, traffic: expanded, idleVisible };
+  return { ...frame, traffic: expanded };
 }
 
 // Floor transitions can fade a moving agent. Opaque traffic needs only its normal batch.
-export function drawTrafficOpacity(traffic, draw) {
+export function drawTrafficOpacity<T extends { alpha?: number | undefined }>(traffic: readonly T[] | undefined,
+  draw: (items: T[], alpha: number) => void): void {
   if (!traffic?.length) return;
-  if (!traffic.some(item => item.alpha < 1)) {
-    draw(traffic, 1);
+  if (!traffic.some(item => (item.alpha ?? 1) < 1)) {
+    draw([...traffic], 1);
     return;
   }
-  const batches = new Map();
+  const batches = new Map<number, T[]>();
   for (const item of traffic) {
     const alpha = item.alpha ?? 1;
     if (alpha <= 0) continue;
@@ -111,6 +232,7 @@ export function drawTrafficOpacity(traffic, draw) {
     if (!batch) batches.set(alpha, batch = []);
     batch.push(item);
   }
-  if (batches.has(1)) draw(batches.get(1), 1);
+  const opaque = batches.get(1);
+  if (opaque) draw(opaque, 1);
   for (const [alpha, batch] of batches) if (alpha !== 1) draw(batch, alpha);
 }

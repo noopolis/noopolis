@@ -8,7 +8,7 @@ export interface LivePose {
   moving?: boolean;
   offstage?: boolean;
   inside?: { id?: string; floor: number } | null;
-  footFlow?: unknown;
+  footFlow?: string | undefined;
 }
 
 export interface LiveSprite {

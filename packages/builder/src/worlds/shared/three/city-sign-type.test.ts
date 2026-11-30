@@ -1,13 +1,25 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 import { cityMesh } from "./city-mesh.ts";
 import { placeAt } from "../view/scene-picking.ts";
 import { drawSignLine, measureSign } from "./city-sign-type.ts";
+import type { SignLayout } from "./city-sign-type.ts";
 import { glyphs } from "../layout/city-sign-font.ts";
+import type { Point, SceneCamera } from "../layout/scene-camera.ts";
 
-function sign(text, options) {
+declare global {
+  interface Window { signPilot(backend: string): { gold: number; returns: number } }
+}
+
+// A point read as three numbers, NaN where one is missing so any comparison fails.
+const xyz = (p: Point): [number, number, number] => [p[0] ?? NaN, p[1] ?? NaN, p[2] ?? NaN];
+const need = <T>(value: T | undefined): T => {
+  assert.ok(value !== undefined);
+  return value;
+};
+
+function sign(text: string, options?: SignLayout) {
   const mesh = cityMesh();
   mesh.tag("roof");
   const width = drawSignLine(mesh, text, options);
@@ -35,31 +47,38 @@ test("fitting, extrusion, reverse mounts and the descender share one physical co
   assert.equal(a.width, 4);
   assert.equal(a.mesh.faces.length, b.mesh.faces.length);
   const owner = a.mesh.owners.get("roof");
-  assert.ok(Math.abs(owner.min[0] - 10) < 1e-9 && Math.abs(owner.max[0] - 14) < 1e-9);
-  assert.ok(owner.min[1] < 7 && owner.max[1] > 7 + 4/measureSign("Étage 7"));
+  assert.ok(owner);
+  const low = xyz(owner.min), high = xyz(owner.max);
+  assert.ok(Math.abs(low[0] - 10) < 1e-9 && Math.abs(high[0] - 14) < 1e-9);
+  assert.ok(low[1] < 7 && high[1] > 7 + 4/measureSign("Étage 7"));
   for (let i = 0; i < a.mesh.faces.length; i++) {
-    const face = a.mesh.faces[i], reversed = b.mesh.faces[i];
+    const face = need(a.mesh.faces[i]), reversed = need(b.mesh.faces[i]);
     assert.equal(face.owner, "roof");
-    face.points.forEach(([x,y,z],j) => {
-      const p = reversed.points[j];
+    face.points.forEach((point, j) => {
+      const [x, y, z] = xyz(point), p = xyz(need(reversed.points[j]));
       assert.ok(Math.abs(x+p[0]-24) < 1e-9);
       assert.equal(y,p[1]); assert.ok(Math.abs(z+p[2]+6) < 1e-9);
     });
   }
   assert.ok(a.mesh.faces.some(f => f.points.every(p => p[2] === -3)));
   assert.ok(a.mesh.faces.some(f => f.points.every(p => p[2] === -3+.17)));
-  assert.ok(a.mesh.faces.some(f => f.points.some(p => p[2] === -3) && f.points.some(p => p[2] > -3)));
+  assert.ok(a.mesh.faces.some(f => f.points.some(p => p[2] === -3) && f.points.some(p => xyz(p)[2] > -3)));
 });
 
 test("open counters in A, B, O and 8 can be seen and picked through from either side", () => {
-  for (const [letter, holes, strokes] of [
+  const letters: [string, [number, number][], [number, number][]][] = [
     ["A",[[0,.56]],[[0,.31]]], ["B",[[.01,.74],[.01,.29]],[[-.28,.5]]],
     ["O",[[0,.5]],[[-.41,.5]]], ["8",[[0,.74],[0,.31]],[[0,.52]]],
-  ]) {
+  ];
+  for (const [letter, holes, strokes] of letters) {
     const { mesh } = sign(letter,{ height:1, depth:.16 });
     for (const toward of [-1,1]) {
-      const cam = { project: ([x,y,z]) => ({ x: 50*x*toward+100, y: 120-50*y, depth: toward*z }) };
-      const hit = ([x,y]) => placeAt(mesh,cam,100+50*x*toward,120-50*y);
+      const cam: SceneCamera = { right: [1, 0, 0], down: [0, 1, 0], front: [0, 0, 1], scale: 1, ox: 0, oy: 0, w: 0, h: 0,
+        fit: 1, center: [0, 0, 0], project: point => {
+          const [x, y, z] = xyz(point);
+          return { x: 50*x*toward+100, y: 120-50*y, depth: toward*z };
+        } };
+      const hit = ([x, y]: [number, number]) => placeAt(mesh,cam,100+50*x*toward,120-50*y);
       for (const p of holes) assert.equal(hit(p),null,letter + " has a clear counter");
       for (const p of strokes) assert.equal(hit(p),"roof",letter + " has a physical stroke");
     }
@@ -77,7 +96,7 @@ test("every bundled glyph makes finite, nondegenerate convex caps and bounded mi
       const points = face.points;
       let area = 0;
       for (let i = 0; i < points.length; i++) {
-        const a = points[i], b = points[(i+1)%points.length], c = points[(i+2)%points.length];
+        const a = xyz(need(points[i])), b = xyz(need(points[(i+1)%points.length])), c = xyz(need(points[(i+2)%points.length]));
         assert.ok((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]) >= -1e-8, text);
         area += a[0]*b[1]-b[0]*a[1];
       }
@@ -90,7 +109,7 @@ test("every bundled glyph makes finite, nondegenerate convex caps and bounded mi
 
 test("a curved dimensional roof sign draws its bright face, shaded returns and an open counter in offline Chrome",
   { skip: !process.env.NOOPOLIS_PLAYWRIGHT }, async t => {
-    const [{ chromium }, { build }] = await Promise.all([import(process.env.NOOPOLIS_PLAYWRIGHT),import("esbuild")]);
+    const [{ chromium }, { build }] = await Promise.all([import(process.env.NOOPOLIS_PLAYWRIGHT ?? "") as Promise<typeof import("playwright-core")>,import("esbuild")]);
     const { outputFiles } = await build({ stdin: { resolveDir: fileURLToPath(new URL(".",import.meta.url)),
       contents: `
         import { cityMesh } from "./city-mesh.ts";
@@ -122,7 +141,7 @@ test("a curved dimensional roof sign draws its bright face, shaded returns and a
     const browser = await chromium.launch({ channel:"chrome",headless:true });
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ offline:true,viewport:{width:720,height:230} });
-    await page.addScriptTag({ content:outputFiles[0].text });
+    await page.addScriptTag({ content:need(outputFiles?.[0]).text });
     for (const backend of ["webgl","software"]) {
       const result = await page.evaluate(kind => window.signPilot(kind),backend);
       assert.ok(result.gold > 2600 && result.returns > 300,JSON.stringify(result));

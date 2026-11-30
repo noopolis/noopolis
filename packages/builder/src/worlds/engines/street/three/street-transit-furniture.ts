@@ -1,17 +1,27 @@
-// @ts-nocheck
 import { cityMesh, illuminated } from "../../../shared/three/city-mesh.ts";
 import { drawSignLine } from "../../../shared/three/city-sign-type.ts";
 import { citySurfaceIndex } from "../../../shared/layout/city-surfaces.ts";
+import type { CityMesh } from "../../../shared/three/city-mesh.ts";
+import type { Point3, StreetStop } from "../layout/street-path-types.ts";
 
-const colors = { bus: "#3c8885", tram: "#ad603e", train: "#427390" };
-const models = new Map();
+// Answers whether a point is already built over, and reserves the footprint of a placed station.
+export interface Occupancy {
+  (x: number, y: number, z: number): boolean;
+  reserve(id: string): void;
+}
+// A stop or station sign, the points that anchor it and what lies behind them.
+export interface StopAnchors { at: Point3; walk: Point3; ride: Point3 }
+
+const colors: Record<string, string> = { bus: "#3c8885", tram: "#ad603e", train: "#427390" };
+const models = new Map<string, CityMesh>();
 
 // Local +Z faces the stopped vehicle. The pavement at Z=0 in the city
 // stays clear for the queue; the posts stand beside that path.
-function stopModel(mode, station) {
+function stopModel(mode: string, station: boolean): CityMesh {
   const key = mode + (station ? "/station" : "/stop");
-  if (models.has(key)) return models.get(key);
-  const m = cityMesh(), accent = colors[mode], steel = "#4c6267", ivory = "#f1deb3";
+  const known = models.get(key);
+  if (known) return known;
+  const m = cityMesh(), accent = colors[mode] ?? "", steel = "#4c6267", ivory = "#f1deb3";
   const rail = mode !== "bus", width = rail ? (mode === "train" ? 5.4 : 4.05) : 3.72;
   if (!station) {
     if (rail) {
@@ -72,23 +82,23 @@ function stopModel(mode, station) {
 
 // A painted curb can run beside an apartment awning. Fit the shelter along
 // the platform without moving the signed boarding point or its passengers.
-export function frontageObstacles(city) {
-  let surfaces;
-  const platforms = [];
-  const occupied = (x,y,z) => {
+export function frontageObstacles(city: { bounds: [number, number, number, number]; mesh: CityMesh }): Occupancy {
+  let surfaces: ReturnType<typeof citySurfaceIndex> | undefined;
+  const platforms: ReturnType<typeof citySurfaceIndex>[] = [];
+  const occupied = (x: number, y: number, z: number): boolean => {
     // Street trees, lamps and unsigned awnings occupy space as well as houses.
     // Index the unchanged scenery once, only when a shelter actually needs it.
-    surfaces ??= citySurfaceIndex(city.bounds,city.mesh.faces.filter(f => !/^@(station|stop|track)\//.test(f.owner)));
+    surfaces ??= citySurfaceIndex(city.bounds,city.mesh.faces.filter(f => !/^@(station|stop|track)\//.test(f.owner ?? "")));
     return surfaces.sample(x,z)>y || platforms.some(s => s.sample(x,z)>y);
   };
-  occupied.reserve = id => {
+  return Object.assign(occupied, { reserve: (id: string): void => {
     const owner = city.mesh.owners.get(id);
-    if (owner) platforms.push(citySurfaceIndex([owner.min[0],owner.max[0],owner.min[2],owner.max[2]],owner.faces));
-  };
-  return occupied;
+    if (owner) platforms.push(citySurfaceIndex([owner.min[0] ?? 0,owner.max[0] ?? 0,owner.min[2] ?? 0,owner.max[2] ?? 0],owner.faces));
+  } });
 }
 
-export function furnishStop(mesh, stop, mode, station, scale, id, occupied) {
+export function furnishStop(mesh: CityMesh, stop: Pick<StreetStop, "walk" | "ride" | "forecourt">, mode: string, station: boolean,
+  scale: number, id: string, occupied: Occupancy): StopAnchors | undefined {
   const [x,y,z]=stop.walk, dx=stop.ride[0]-x, dz=stop.ride[2]-z, gap=Math.hypot(dx,dz);
   if (!gap) return;
   const nx=dx/gap, nz=dz/gap, rail=mode!=="bus";
@@ -96,7 +106,7 @@ export function furnishStop(mesh, stop, mode, station, scale, id, occupied) {
   // rail platforms have their shelters behind the walking and boarding line.
   const inset = (stop.forecourt ? -2.93 : rail || gap < 2.03*scale ? -.86 : .93)*scale;
   let along = 0;
-  const at = ([u,h,v]) => [x+nx*(inset+v*scale)+nz*(u+along)*scale, y+h*scale, z+nz*(inset+v*scale)-nx*(u+along)*scale];
+  const at = ([u,h,v]: Point3): Point3 => [x+nx*(inset+v*scale)+nz*(u+along)*scale, y+h*scale, z+nz*(inset+v*scale)-nx*(u+along)*scale];
   if (station || rail) {
     const half = station ? (mode==="train" ? 2.86 : rail ? 2.19 : 2.03) : 1.18;
     let best=0, least=Infinity;
@@ -110,25 +120,25 @@ export function furnishStop(mesh, stop, mode, station, scale, id, occupied) {
     }
     along=best;
     if (along) {
-      const edge = (u,v) => [x+nx*v*scale+nz*u*scale,y+.014*scale,z+nz*v*scale-nx*u*scale];
+      const edge = (u: number,v: number): Point3 => [x+nx*v*scale+nz*u*scale,y+.014*scale,z+nz*v*scale-nx*u*scale];
       // The platform edge still reaches the native opening of the vehicle.
       mesh.tag(id);
       mesh.face([edge(0,-.22),edge(along,-.22),edge(along,.13),edge(0,.13)],"#d5ccb4");
       mesh.tag(null);
     }
   }
-  for (const face of stopModel(mode,station).faces) mesh.surface(face.points.map(at),face.paint,id);
+  for (const face of stopModel(mode,station).faces) mesh.surface(face.points.map(p => at([p[0] ?? 0,p[1] ?? 0,p[2] ?? 0])),face.paint,id);
   return { at:at([0,station ? 2.01 : .82,0]), walk:stop.walk, ride:stop.ride };
 }
 
-export function furnishTrack(mesh, edges, mode, scale) {
+export function furnishTrack(mesh: CityMesh, edges: { from: Point3; to: Point3 }[], mode: string, scale: number): void {
   mesh.tag("@track/" + mode);
   for (const {from,to} of edges) {
     const dx=to[0]-from[0], dz=to[2]-from[2], size=Math.hypot(dx,dz);
     if (!size) continue;
-    const at=(t,side,rise)=>[from[0]+dx*t-dz/size*side*scale,from[1]+(to[1]-from[1])*t+rise*scale,
+    const at=(t: number,side: number,rise: number): Point3 =>[from[0]+dx*t-dz/size*side*scale,from[1]+(to[1]-from[1])*t+rise*scale,
       from[2]+dz*t+dx/size*side*scale];
-    const strip=(a,b,lo,hi,h,color)=>mesh.face([at(a,lo,h),at(b,lo,h),at(b,hi,h),at(a,hi,h)],color);
+    const strip=(a: number,b: number,lo: number,hi: number,h: number,color: string)=>mesh.face([at(a,lo,h),at(b,lo,h),at(b,hi,h),at(a,hi,h)],color);
     const train=mode==="train";
     strip(0,1,-.54,.54,-.012,train ? "#858c82" : "#949a8e");
     for (const side of [-.54,.54])

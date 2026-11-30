@@ -1,11 +1,12 @@
-// @ts-nocheck
 import { illuminated } from "./city-mesh.ts";
+import type { MeshSink, Posture } from "./city-mesh.ts";
+import type { Chassis } from "../layout/robot-hardware.ts";
 import { alloy, capsule, graphite, instanceEnamel as enamel, joint, panel, shell } from "./robot-body-geometry.ts";
 
 // The pelvis pivots at y=.43 and its underside rests here in the seated and riding poses.
 export const robotSeatHeight = .366;
 
-function boot(mesh, z, x) {
+function boot(mesh: MeshSink, z: number, x: number): void {
   shell(mesh, "y", [
     [x + .041, .012, z, .112, .077], [x + .045, .044, z, .128, .084], [x + .009, .103, z, .086, .067],
   ], graphite, 8, .70);
@@ -14,7 +15,7 @@ function boot(mesh, z, x) {
   ], enamel, 8, .66);
 }
 
-function standingLeg(mesh, z) {
+function standingLeg(mesh: MeshSink, z: number): void {
   boot(mesh, z, 0);
   shell(mesh, "y", [
     [0, .10, z, .052, .050], [0, .155, z, .067, .061], [-.005, .275, z, .057, .055],
@@ -27,7 +28,7 @@ function standingLeg(mesh, z) {
   ], graphite, 8, .82);
 }
 
-function seatedLeg(mesh, z) {
+function seatedLeg(mesh: MeshSink, z: number): void {
   boot(mesh, z, .220);
   // Shin above the boot, kneecap in front, then the thigh returns to the pelvis.
   shell(mesh, "y", [
@@ -42,14 +43,14 @@ function seatedLeg(mesh, z) {
   ], graphite, 8, .82);
 }
 
-function shoulder(mesh, z) {
+function shoulder(mesh: MeshSink, z: number): void {
   shell(mesh, "y", [
     [-.005, .651, z, .066, .058], [-.015, .685, z, .096, .095],
     [-.016, .729, z, .100, .091], [-.017, .762, z, .068, .055],
   ], enamel, 10, .76);
 }
 
-function restingArm(mesh, z) {
+function restingArm(mesh: MeshSink, z: number): void {
   shell(mesh, "y", [
     [.023, .444, z, .046, .044], [.032, .478, z, .065, .059],
     [.021, .569, z, .072, .061], [.012, .595, z, .054, .050],
@@ -63,7 +64,7 @@ function restingArm(mesh, z) {
   ], alloy, 8, .79);
 }
 
-function reachingArm(mesh, z, riding) {
+function reachingArm(mesh: MeshSink, z: number, riding: boolean): void {
   // The worktop sits higher than handlebars or reins. Both poses reach forward
   // from the same shoulder and bend inward towards the controls.
   const elbow = riding ? .493 : .625;
@@ -85,7 +86,7 @@ function reachingArm(mesh, z, riding) {
   ], alloy, 8, .79);
 }
 
-export function drawChassis(mesh, kind, posture) {
+export function drawChassis(mesh: MeshSink, kind: Chassis, posture: Posture): void {
   const armoured = kind === "armoured";
   const trim = kind === "scout" ? .84 : armoured ? 1.13 : 1;
   const seated = posture === "seated" || posture === "riding";

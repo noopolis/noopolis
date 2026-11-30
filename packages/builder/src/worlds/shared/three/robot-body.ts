@@ -1,5 +1,6 @@
-// @ts-nocheck
 import { cityMesh } from "./city-mesh.ts";
+import type { CityMesh, MeshSink, Posture } from "./city-mesh.ts";
+import type { RobotHardware } from "../layout/robot-hardware.ts";
 import { drawChassis } from "./robot-body-chassis.ts";
 import { finishTintedMesh } from "./robot-body-geometry.ts";
 import { drawAerial, drawEars, drawFace, drawHelmet } from "./robot-body-head.ts";
@@ -8,23 +9,28 @@ import { sleepingRobotParts } from "./robot-body-sleep.ts";
 export { robotSeatHeight } from "./robot-body-chassis.ts";
 export { robotPillowHeight, robotPillowOffset, simpleSleepingRobot } from "./robot-body-sleep.ts";
 
-const chassis = new Map(), helmets = new Map(), faces = new Map(), ears = new Map(), aerials = new Map();
-const assemblies = new Map();
+type PartCache<K> = Map<K, CityMesh>;
+const chassis: PartCache<string> = new Map(), helmets: PartCache<number> = new Map(), faces: PartCache<string> = new Map();
+const ears: PartCache<string> = new Map(), aerials: PartCache<number> = new Map();
+const assemblies = new Map<string, readonly CityMesh[]>();
 const postures = new Set(["standing", "seated", "working", "riding"]);
 
-function part(cache, key, draw, ...args) {
-  if (!cache.has(key)) {
+function part<K, A extends unknown[]>(cache: PartCache<K>, key: K, draw: (mesh: MeshSink, ...args: A) => void,
+  ...args: A): CityMesh {
+  let built = cache.get(key);
+  if (!built) {
     const mesh = cityMesh();
     draw(mesh, ...args);
-    cache.set(key, finishTintedMesh(mesh, 1.38));
+    built = finishTintedMesh(mesh, 1.38);
+    cache.set(key, built);
   }
-  return cache.get(key);
+  return built;
 }
 
 // Upright poses share a ground origin, face +X and only change the chassis.
 // Sleepers lie on their mattress with the head toward +X. All finishes travel
 // as instance colours.
-export function detailedRobotParts(hardware, posture = "standing") {
+export function detailedRobotParts(hardware: RobotHardware, posture: Posture = "standing"): readonly CityMesh[] {
   if (posture === "sleeping") return sleepingRobotParts(detailedRobotParts(hardware));
   if (!postures.has(posture)) posture = "standing";
   const { head, display, eye, aerial } = hardware;
@@ -33,14 +39,16 @@ export function detailedRobotParts(hardware, posture = "standing") {
   const face = [square, twin, display, eye].join("/");
   const ear = square + "/" + (hardware.ears === 2);
   const key = [body, head, face, ear, aerial].join("/");
-  if (!assemblies.has(key)) {
-    assemblies.set(key, Object.freeze([
+  let parts = assemblies.get(key);
+  if (!parts) {
+    parts = Object.freeze([
       part(chassis, body, drawChassis, hardware.chassis, posture),
       part(helmets, head, drawHelmet, head),
       part(faces, face, drawFace, hardware),
       part(ears, ear, drawEars, hardware),
       part(aerials, aerial, drawAerial, aerial),
-    ]));
+    ]);
+    assemblies.set(key, parts);
   }
-  return assemblies.get(key);
+  return parts;
 }

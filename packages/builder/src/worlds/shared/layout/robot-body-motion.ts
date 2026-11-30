@@ -1,11 +1,17 @@
-// @ts-nocheck
 import { liveNoise } from "../../contract/live-frame.ts";
+import type { Point } from "./scene-camera.ts";
+
+// Model-space movement of a body: how far its head glances, then breath, wrist and a sleep flag.
+export interface BodyMotion {
+  headYaw: number;
+  deformation: readonly [number, number, number];
+}
 
 const tau = 2 * Math.PI;
-const clamp = n => Math.max(0, Math.min(1, n));
+const clamp = (n: number): number => Math.max(0, Math.min(1, n));
 
 // A short gesture with a smooth departure, return and a quiet interval.
-function pulse(cycle, rest) {
+function pulse(cycle: number, rest: number): number {
   const phase = cycle - Math.floor(cycle);
   if (phase < rest) return 0;
   const wave = Math.sin(Math.PI * (phase - rest) / (1 - rest));
@@ -14,8 +20,8 @@ function pulse(cycle, rest) {
 
 // Sample the observed Simfile clock directly so a seek, pause or replay lands
 // on the same pose. One normal playback tick takes .65 seconds.
-export function robotBodyMotion(id, posture, renderTick) {
-  if (!Number.isFinite(renderTick)) return null;
+export function robotBodyMotion(id: string, posture: string, renderTick: number | undefined): BodyMotion | null {
+  if (renderTick === undefined || !Number.isFinite(renderTick)) return null;
   const seed = liveNoise(id, "body-motion"), pace = .90 + .20 * seed;
   const sleep = posture === "sleeping";
   const breathCycle = renderTick / ((sleep ? 7.8 : 5.4) * pace) + seed;
@@ -35,9 +41,9 @@ export function robotBodyMotion(id, posture, renderTick) {
 
 // Both painters apply this model-space movement before stride, scale and yaw.
 // A rigid head can glance by changing the heading of its four shared parts.
-export function robotMotionPoint(point, deformation) {
+export function robotMotionPoint(point: Point, deformation: readonly number[] | null | undefined): Point {
   if (!deformation || (!deformation[0] && !deformation[1])) return point;
-  const [x, y, z] = point, [breath, wrist, sleep] = deformation;
+  const [x = 0, y = 0, z = 0] = point, [breath = 0, wrist = 0, sleep = 0] = deformation;
   if (sleep) {
     const ribs = clamp(1 - Math.abs(x + .025) / .30) * clamp(y / .23);
     return [x, y + breath * ribs, z];

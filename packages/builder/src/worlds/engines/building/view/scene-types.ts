@@ -4,7 +4,7 @@ import type { Person } from "@noopolis/model";
 import type { BuildingRoom } from "../../../shared/layout/building-layout.ts";
 import type { Point } from "../../../shared/layout/scene-camera.ts";
 import type { SceneFrame } from "../layout/summit-frames.ts";
-import type { MeshLayer, SceneFace, SceneMesh } from "../../../shared/view/scene-mesh.ts";
+import type { MeshLayer, SceneFace, SceneMesh } from "../../../shared/three/scene-input.ts";
 
 export type { MeshLayer, SceneFace, SceneMesh };
 

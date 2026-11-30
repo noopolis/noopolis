@@ -1,33 +1,38 @@
-// @ts-nocheck
 import { bedPillows, romanBedding } from "./city-beds.ts";
+import type { MeshSink } from "./city-mesh.ts";
+import type { Person } from "@noopolis/model";
+import type { Bed, PlanRoom, Pose } from "./interior-types.ts";
 
 const wood = "#936343", timber = "#6e4b38", linen = "#eee0b6";
 
 // Open rings keep the mouths of jars, baskets and millstones visible from above.
-function vessel(m, x, y, z, profile, color, contents) {
+type Profile = readonly (readonly [number, number])[];
+
+function vessel(m: MeshSink, x: number, y: number, z: number, profile: Profile, color: string, contents: string): void {
   const sides = 8;
   const rings = profile.map(([height, radius]) =>
-    Array.from({ length: sides }, (_, i) => {
+    Array.from({ length: sides }, (_, i): [number, number, number] => {
       const a = i * Math.PI * 2 / sides;
       return [x + Math.cos(a) * radius, y + height, z + Math.sin(a) * radius];
     }));
+  const ring = (j: number, i: number): [number, number, number] => rings[j]?.[i] ?? [x, y, z];
   for (let j = 1; j < rings.length; j++) {
     for (let i = 0; i < sides; i++) {
       const next = (i + 1) % sides;
-      m.face([rings[j-1][i], rings[j-1][next], rings[j][next], rings[j][i]], color, 0.84 + 0.14 * Math.cos(i * Math.PI / 4));
+      m.face([ring(j - 1, i), ring(j - 1, next), ring(j, next), ring(j, i)], color, 0.84 + 0.14 * Math.cos(i * Math.PI / 4));
     }
   }
-  const [top, rim] = profile.at(-1);
+  const [top, rim] = profile.at(-1) ?? [0, 0];
   m.oval(x, y + top, z, rim, rim, color, sides);
   m.oval(x, y + top + 0.003, z, rim * 0.82, rim * 0.82, contents, sides);
 }
 
-function jar(m, x, z, size = 1) {
-  vessel(m, x, 0.15, z, [[0,.16], [.17,.31], [.47,.36], [.65,.13], [.76,.15]].map(
-    ([h,r]) => [h * size, r * size]), "#ba7451", "#775037");
+function jar(m: MeshSink, x: number, z: number, size = 1): void {
+  const profile: Profile = [[0,.16], [.17,.31], [.47,.36], [.65,.13], [.76,.15]];
+  vessel(m, x, 0.15, z, profile.map(([h,r]): [number, number] => [h * size, r * size]), "#ba7451", "#775037");
 }
 
-function loom(m, x, z) {
+function loom(m: MeshSink, x: number, z: number): void {
   for (const side of [-1,1]) {
     m.box(x + side * .7, .14, z, .13, 1.55, .15, timber);
     m.box(x + side * .7, .14, z, .28, .12, .64, wood);
@@ -43,7 +48,7 @@ function loom(m, x, z) {
   m.box(x, .72, z - .16, 1.28, .05, .08, wood);
 }
 
-function hearth(m, x, z) {
+function hearth(m: MeshSink, x: number, z: number): void {
   m.box(x, .14, z, 1.48, .35, .99, "#a47d60");
   m.box(x, .49, z + .39, 1.48, .41, .2, "#b87552");
   m.oval(x, .5, z, .45, .28, "#594b40");
@@ -51,19 +56,19 @@ function hearth(m, x, z) {
   vessel(m, x + .14, .51, z, [[0,.18],[.18,.3],[.33,.24]], "#725142", "#c49062");
 }
 
-function mill(m, x, z) {
+function mill(m: MeshSink, x: number, z: number): void {
   vessel(m, x, .14, z, [[0,.47],[.28,.5],[.39,.46]], "#b4a28c", "#9b8975");
   vessel(m, x, .54, z, [[0,.45],[.16,.42],[.25,.22]], "#877c70", "#584d40");
   m.box(x + .31, .73, z - .13, .52, .07, .09, timber);
   m.box(x + .54, .76, z - .13, .09, .18, .09, wood);
 }
 
-function workbench(m, x, z) {
+function workbench(m: MeshSink, x: number, z: number): void {
   for (const side of [-1,1]) m.box(x + side * .53, .14, z, .12, .66, .6, timber);
   m.box(x, .8, z, 1.4, .11, .83, wood);
 }
 
-function writingTable(m, x, z) {
+function writingTable(m: MeshSink, x: number, z: number): Pose {
   workbench(m, x, z);
   for (const side of [-1,1]) {
     m.box(x + side * .17, .91, z - .1, .32, .04, .43, "#c69661");
@@ -77,7 +82,7 @@ function writingTable(m, x, z) {
   return { station: "Writing table", seated: true, seatTop };
 }
 
-function grainMeasure(m, x, z) {
+function grainMeasure(m: MeshSink, x: number, z: number): Pose {
   vessel(m, x - .22, .14, z, [[0,.32],[.18,.44],[.51,.46],[.67,.43]], "#ad8050", "#e8bd64");
   m.crown(x - .22, .795, z, .28, .09, "#d7aa56");
   m.box(x + .45, .14, z + .1, .14, 1.01, .14, wood);
@@ -90,7 +95,7 @@ function grainMeasure(m, x, z) {
   return { station: "Grain measure" };
 }
 
-function dyeVat(m, x, z) {
+function dyeVat(m: MeshSink, x: number, z: number): Pose {
   vessel(m, x - .19, .14, z, [[0,.35],[.48,.48],[.63,.46]], "#ab704f", "#734564");
   m.box(x - .17, .66, z - .33, .16, .2, .45, "#985879");
   for (const at of [x + .32, x + .83]) m.box(at, .14, z + .31, .07, 1.17, .09, wood);
@@ -99,7 +104,7 @@ function dyeVat(m, x, z) {
   return { station: "Dye vat" };
 }
 
-function surveyRods(m, x, z) {
+function surveyRods(m: MeshSink, x: number, z: number): Pose {
   workbench(m, x, z);
   m.box(x - .13, .91, z - .03, .84, .035, .55, linen);
   for (const offset of [0, .15]) {
@@ -116,7 +121,7 @@ function surveyRods(m, x, z) {
   return { station: "Survey rods" };
 }
 
-function clothCounter(m, x, z) {
+function clothCounter(m: MeshSink, x: number, z: number): Pose {
   workbench(m, x, z);
   for (const [i, color] of ["#a3594c", "#e6c58a", "#96637b"].entries()) {
     m.box(x - .25, .91 + i * .085, z + .04, .68 - i * .04, .083, .56, color);
@@ -127,33 +132,41 @@ function clothCounter(m, x, z) {
   return { station: "Cloth counter" };
 }
 
-const workstations = new Map([
+type Workstation = (m: MeshSink, x: number, z: number) => Pose;
+const workstations = new Map<string, { common: Workstation; roles: Map<string, Workstation> }>([
   ["archive", { common: writingTable, roles: new Map([["surveyor", surveyRods]]) }],
   ["granary", { common: grainMeasure, roles: new Map([["harbor clerk", writingTable], ["surveyor", surveyRods]]) }],
   ["textiles", { common: dyeVat, roles: new Map([["cloth merchant", clothCounter]]) }],
 ]);
-export function romanWorkstation(mesh, x, z, use, role) {
+export function romanWorkstation(mesh: MeshSink, x: number, z: number, use: string, role?: string): Pose {
   const workplace = workstations.get(use);
-  const furnish = workplace?.roles.get(role?.trim().toLowerCase()) || workplace?.common || writingTable;
+  const furnish = workplace?.roles.get(role?.trim().toLowerCase() ?? "") || workplace?.common || writingTable;
   return furnish(mesh, x, z);
 }
 
 // Stage only residents on this floor. Their memberships and room plan stay authored.
-export function romanHouseRooms(rooms) {
+export function romanHouseRooms(rooms: readonly PlanRoom[]): PlanRoom[] {
   const available = rooms.filter(r => r.type === "bedroom" && !r.child).flatMap(r => r.people);
-  const assignments = new Map();
+  const assignments = new Map<PlanRoom, Person>();
   for (const room of rooms) {
-    if ((room.type === "living" || room.type === "kitchen") && !room.people.length && available.length)
-      assignments.set(room, available.shift());
+    if ((room.type === "living" || room.type === "kitchen") && !room.people.length && available.length) {
+      const resident = available.shift();
+      if (resident) assignments.set(room, resident);
+    }
   }
   const assigned = new Set(assignments.values());
-  return rooms.map(room => ({
-    ...room, ...(room.type === "bedroom" && { sleepers: room.sleepers ?? room.people }),
-    people: assignments.has(room) ? [assignments.get(room)] : room.people.filter(p => !assigned.has(p)),
-  }));
+  return rooms.map(room => {
+    const resident = assignments.get(room);
+    return {
+      ...room, ...(room.type === "bedroom" && { sleepers: room.sleepers ?? room.people }),
+      people: resident ? [resident] : room.people.filter(p => !assigned.has(p)),
+    };
+  });
 }
 
-export function romanHouseRoom(m, room, x, z) {
+interface HouseRoom { label: string; station?: string; x?: number; z?: number; beds?: Bed[] }
+
+export function romanHouseRoom(m: MeshSink, room: PlanRoom, x: number, z: number): HouseRoom {
   switch (room.type) {
     case "living":
       loom(m, x, z + .08);
@@ -180,5 +193,7 @@ export function romanHouseRoom(m, room, x, z) {
       vessel(m, table, .58, z - .56, [[0,.1],[.1,.15]], "#b97f4d", "#88683d");
       return { label: room.name, x: .57, z: .53, beds };
     }
+    default:
+      return { label: room.name };
   }
 }

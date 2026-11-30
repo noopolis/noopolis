@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { sceneKind } from "@noopolis/model";
@@ -9,25 +8,33 @@ import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
 import { placeAt } from "../view/scene-picking.ts";
 import { summitWorld, evianReplay } from "../../../simulation/summit/index.ts";
 import { canalWard, projectFromTemplate, presets } from "../../../simulation/catalog/index.ts";
+import type { Bounds, CameraPose, Point } from "../layout/scene-camera.ts";
+import type { PickMesh } from "../view/scene-picking.ts";
+import { must } from "./layout-test-support.ts";
+
+interface Staged { bounds: Bounds; height: number; mesh: PickMesh }
 
 test("the lower and upper runs of the stairs pick the adjoining storeys in stacked and exploded buildings",()=>{
-  const assembly=projectFromTemplate(presets.find(p=>p.id==="preset-ward-assembly"));
+  const assembly=projectFromTemplate(must(presets.find(p=>p.id==="preset-ward-assembly")));
   const office=buildingMesh(buildingLayout(assembly),1,0,true);
   const summit=summitScene(buildingLayout(summitWorld("G20")),0,true,false);
-  for (const [scene,stairs] of [[office,office.stairs],[summit,summit.levels[1].stairs]]) {
-    const view=cityCamera(scene.bounds,scene.height,{zoom:1,orbitPan:{x:0,y:0}},800,600,true);
-    for (const [offset,expected] of [[-.56,0],[.56,2]]) {
-      const [x,y,z]=stairs.at, at=view.project([x+offset,y,z]);
+  const floors: [Staged, { at: Point }][] = [[office, must(office.stairs)], [summit, must(must(summit.levels[1]).stairs)]];
+  for (const [scene,stairs] of floors) {
+    const view=cityCamera(scene.bounds,scene.height,{zoom:1,orbitPan:{x:0,y:0}} as CameraPose,800,600,true);
+    const sides: [number, number][] = [[-.56,0],[.56,2]];
+    for (const [offset,expected] of sides) {
+      const [x=0,y=0,z=0]=stairs.at, at=view.project([x+offset,y,z]);
       assert.equal(placeAt(scene.mesh,view,at.x,at.y),"@stairs/"+expected);
     }
   }
 });
 
 test("saved summit societies have real delegation rooms even after renaming", () => {
-  for (const [forum, delegates, people] of [
+  const forums: ["G7" | "G20", number, number][] = [
     ["G7", 8, 9],
     ["G20", 21, 23],
-  ]) {
+  ];
+  for (const [forum, delegates, people] of forums) {
     const s = summitWorld(forum);
     delete s.sceneRenderer;
     for (const g of s.teams) delete g.summitRole;
@@ -37,7 +44,7 @@ test("saved summit societies have real delegation rooms even after renaming", ()
     const b = buildingLayout(s);
     assert.equal(b.rooms.length, delegates);
     assert.equal(b.rooms.flatMap((r) => r.people).length, people);
-    assert.equal(b.rooms.find((r) => r.name === "European Union").people.length, 2);
+    assert.equal(must(b.rooms.find((r) => r.name === "European Union")).people.length, 2);
     assert.ok(b.rooms.every((r) => s.teams.some((t) => t.id === r.groupId && t.name === r.name)));
     assert.equal(b.floors.length, forum === "G7" ? 1 : 3);
   }
@@ -45,7 +52,7 @@ test("saved summit societies have real delegation rooms even after renaming", ()
   assert.equal(sceneKind(replay), "summit");
   const venue = buildingLayout(replay);
   assert.equal(venue.rooms.filter((r) => r.delegation).length, 8);
-  assert.deepEqual(venue.rooms.find((r) => r.groupId === "commission-canada").parents, ["Canada"]);
+  assert.deepEqual(must(venue.rooms.find((r) => r.groupId === "commission-canada")).parents, ["Canada"]);
   assert.deepEqual(
     new Set(buildingLayout(replay).rooms.flatMap((r) => r.people.map((p) => p.id))),
     new Set(replay.people.map((p) => p.id)),
@@ -54,9 +61,9 @@ test("saved summit societies have real delegation rooms even after renaming", ()
 });
 
 test("one building fits every member and nested department, including a shared employee", () => {
-  const s = projectFromTemplate(presets.find((p) => p.id === "preset-ward-assembly"));
+  const s = projectFromTemplate(must(presets.find((p) => p.id === "preset-ward-assembly")));
   assert.equal(sceneKind(s), "building");
-  s.people[0].teamIds.push(s.people.at(-1).teamIds[0]);
+  must(s.people[0]).teamIds.push(must(must(s.people.at(-1)).teamIds[0]));
   const b = buildingLayout(s);
   assert.ok(b.floors.length > 1);
   const roster = b.rooms.flatMap((r) => r.people.map((p) => p.id));

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
@@ -7,17 +6,20 @@ import { citySurfaceIndex } from "../../../shared/layout/city-surfaces.ts";
 import { sessionInput } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import { steppedBridge } from "./street-footbridge.ts";
+import type { PathEdge } from "./street-path-types.ts";
+import type { MeshFace } from "../../../shared/three/city-mesh.ts";
 import { metropolisScene, neighborhoodScene } from "../three/street-models.ts";
 
 test("the painted steps at each canal bank are two-way walks the Simfile does not narrow", () => {
-  for (const [skin, scene] of [["city", neighborhoodScene], ["metropolis", metropolisScene]]) {
+  const skins: [string, typeof neighborhoodScene][] = [["city", neighborhoodScene], ["metropolis", metropolisScene]];
+  for (const [skin, scene] of skins) {
     const project = canalMetropolis(7);
     project.sceneRenderer = skin;
-    const city = scene(project), bridge = city.streetPaths.walk.edges.filter(e => e.surface === "bridge");
-    const approaches = bridge.filter(e => steppedBridge(e.from, e.to));
+    const city = scene(project), bridge = city.streetPaths.walk.edges.filter((e: PathEdge) => e.surface === "bridge");
+    const approaches = bridge.filter((e: PathEdge) => steppedBridge(e.from, e.to));
     assert.ok(approaches.length >= 2);
     const { navigation } = parse(sessionInput(projectFiles(project)).world);
-    const top = citySurfaceIndex(city.bounds, city.mesh.faces, face => face.pavement);
+    const top = citySurfaceIndex(city.bounds, city.mesh.faces, (face: MeshFace) => !!face.pavement);
     for (const edge of approaches) {
       const [a, b] = edge.from[1] < edge.to[1] ? [edge.from, edge.to] : [edge.to, edge.from];
       const levels = new Set(), count = Math.ceil((b[1] - a[1]) / .16);

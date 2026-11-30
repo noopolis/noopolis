@@ -1,5 +1,8 @@
-// @ts-nocheck
+import { at } from "./array-at.ts";
 import { airBatches } from "./city-atmosphere-batches.ts";
+import type { AirCenter, AtmosphereBatch, AtmosphereFrame, AtmosphereSlot, AtmosphereSource, SlotName } from "./city-atmosphere-types.ts";
+import type { WeatherStream } from "./city-weather-geometry.ts";
+import type { AxisView } from "./scene-camera.ts";
 import { solidAlpha } from "./scene-light.ts";
 
 // A stream contains world XYZ, straight RGB and alpha. Split index batches at a
@@ -7,39 +10,46 @@ import { solidAlpha } from "./scene-light.ts";
 const indexPage = 65532;
 export { solidAlpha };
 
-export function atmosphereOrder() {
-  const slots = ["ground", "lamps", "clouds", "rain"].map((name, i) => ({
+export interface AtmosphereOrder {
+  prepare(source: AtmosphereSource | null | undefined, cam: AxisView): AtmosphereFrame;
+  clear(): void;
+}
+
+const names: readonly SlotName[] = ["ground", "lamps", "clouds", "rain"];
+
+export function atmosphereOrder(): AtmosphereOrder {
+  const slots: AtmosphereSlot[] = names.map((name, i) => ({
     name, air: i >= 2, step: name === "rain" ? 2 : 3, version: 0, count: 0,
-    extent: 0, transparent: false, solid: false, indices: new Uint16Array(0), centers: [],
+    extent: 0, transparent: false, solid: false, indices: new Uint16Array(0), centers: [], centerCount: 0, used: 0,
   }));
-  let previous, batches = [];
-  const ordered = [];
+  let previous: AxisView | null | undefined, batches: AtmosphereBatch[] = [];
+  const ordered: AirCenter[] = [];
   let bin = airBatches();
 
-  function update(slot, source) {
+  function update(slot: AtmosphereSlot, source?: WeatherStream): boolean {
     const count = source?.count || 0, closed = !!source?.closed;
     if (slot.source === source && slot.data === source?.data && slot.revision === source?.revision && slot.count === count && !!slot.closed === closed) return false;
     Object.assign(slot, { source, data: source?.data, revision: source?.revision, count, closed, extent: 0, solid: false, transparent: false });
     slot.version++;
     let centerCount = 0;
     const d = slot.data;
-    for (let start = 0; start < count; start += slot.step) {
+    for (let start = 0; d && start < count; start += slot.step) {
       let x = 0, y = 0, z = 0, lo = 1, hi = 0;
       for (let k = start * 7, end = (start + slot.step) * 7; k < end; k += 7) {
-        x += d[k]; y += d[k+1]; z += d[k+2];
-        slot.extent = Math.max(slot.extent, Math.abs(d[k]) + Math.abs(d[k+1]) + Math.abs(d[k+2]));
-        lo = Math.min(lo, d[k+6]); hi = Math.max(hi, d[k+6]);
+        x += at(d, k); y += at(d, k+1); z += at(d, k+2);
+        slot.extent = Math.max(slot.extent, Math.abs(at(d, k)) + Math.abs(at(d, k+1)) + Math.abs(at(d, k+2)));
+        lo = Math.min(lo, at(d, k+6)); hi = Math.max(hi, at(d, k+6));
       }
       slot.solid ||= hi >= solidAlpha;
       if (lo >= solidAlpha || hi <= 0) continue;
       slot.transparent = true;
       if (slot.air) {
-        const center = (slot.centers[centerCount++] ??= { slot, start, x: 0, y: 0, z: 0, depth: 0 });
+        const center = (slot.centers[centerCount++] ??= { slot, start, x: 0, y: 0, z: 0, depth: 0, nx: NaN, ny: NaN, nz: NaN });
         center.start = start; center.x = x/slot.step; center.y = y/slot.step; center.z = z/slot.step;
         if (closed && slot.step === 3) {
           const k = start*7;
-          const ax = d[k+7]-d[k], ay = d[k+8]-d[k+1], az = d[k+9]-d[k+2];
-          const bx = d[k+14]-d[k], by = d[k+15]-d[k+1], bz = d[k+16]-d[k+2];
+          const ax = at(d, k+7)-at(d, k), ay = at(d, k+8)-at(d, k+1), az = at(d, k+9)-at(d, k+2);
+          const bx = at(d, k+14)-at(d, k), by = at(d, k+15)-at(d, k+1), bz = at(d, k+16)-at(d, k+2);
           center.nx = ay*bz-az*by; center.ny = az*bx-ax*bz; center.nz = ax*by-ay*bx;
         }
       }
@@ -48,10 +58,11 @@ export function atmosphereOrder() {
     return true;
   }
 
-  function prepare(source, cam) {
+  function prepare(source: AtmosphereSource | null | undefined, cam: AxisView): AtmosphereFrame {
     const axis = cam.front;
-    const changedView = !previous || ["ox", "oy", "scale", "w", "h"].some(k => previous[k] !== cam[k])
-      || ["right", "down", "front"].some(k => cam[k].some((n,i) => previous[k][i] !== n));
+    const changedView = !previous || previous.ox !== cam.ox || previous.oy !== cam.oy || previous.scale !== cam.scale
+      || previous.w !== cam.w || previous.h !== cam.h
+      || (["right", "down", "front"] as const).some(k => cam[k].some((n, i) => previous?.[k][i] !== n));
     if (changedView) previous = { ...cam, right: [...cam.right], down: [...cam.down], front: [...axis] };
     let sort = changedView;
     for (const slot of slots) if (update(slot, source?.[slot.name]) && slot.air) sort = true;
@@ -63,13 +74,14 @@ export function atmosphereOrder() {
         if (slot.indices.length < slot.count) slot.indices = new Uint16Array(slot.count);
         for (let i = 0; i < slot.centerCount; i++) {
           const primitive = slot.centers[i];
+          if (!primitive) continue;
           if (slot.closed && primitive.nx*axis[0] + primitive.ny*axis[1] + primitive.nz*axis[2] <= 0) continue;
           primitive.depth = primitive.x * axis[0] + primitive.y * axis[1] + primitive.z * axis[2];
           ordered.push(primitive);
         }
       }
       ordered.sort((a, b) => a.depth - b.depth);
-      let batch;
+      let batch: AtmosphereBatch | undefined;
       for (const group of bin(ordered, cam)) for (const { slot, start } of group || []) {
         const base = Math.floor(start / indexPage) * indexPage;
         if (batch?.slot !== slot || batch.base !== base) {

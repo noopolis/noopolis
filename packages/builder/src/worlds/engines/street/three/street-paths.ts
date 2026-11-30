@@ -1,5 +1,10 @@
-// @ts-nocheck
 import { sampledPath } from "../../../shared/layout/street-paths-graph.ts";
+import type { SampledPath, StreetEdge, StreetGraph, StreetPaths } from "../../../shared/layout/street-paths-graph.ts";
+import type { RoadLeg } from "../../../shared/layout/street-turns.ts";
+import type { StreetParkingBay } from "../layout/street-parking.ts";
+import type { Point3, StreetStop } from "../layout/street-path-types.ts";
+import type { RouteOptions, RouteService, StreetRoute, TransitRequest, TransitSchedule } from "./street-router-types.ts";
+import type { RouterCity } from "./street-scene.ts";
 import { prepareStreetParking } from "../layout/street-parking.ts";
 import { railCircuitNetwork } from "./street-paths-rail.ts";
 import { busCircuitNetwork } from "./street-paths-bus.ts";
@@ -25,21 +30,22 @@ const modes = new Map(
     mount: "mount",
   }),
 );
-const coord = (p) => Math.round(p[0] * 10000) + "/" + Math.round(p[2] * 10000);
-const feet = (legs) => legs.map((e) => ({ ...e, mode: "walk" }));
+interface Candidate { ride: Point3; access: number; id?: string }
+const coord = (p: Point3) => Math.round(p[0] * 10000) + "/" + Math.round(p[2] * 10000);
+const feet = (legs: StreetEdge[]): RoadLeg[] => legs.map((e) => ({ ...e, mode: "walk" }));
 
-function maneuver(points, mode) {
+function maneuver(points: Point3[], mode: string): RoadLeg[] {
   return points.slice(1).map((to, i) => {
-    const from = points[i];
-    return { from, to, mode, surface: "parking", length: Math.hypot(...to.map((x, j) => x - from[j])) };
+    const from = points[i]!;
+    return { from, to, mode, surface: "parking", length: Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) };
   });
 }
 
-function servicePath(points, graph, mode) {
-  const legs = [];
+function servicePath(points: Point3[], graph: StreetGraph, mode: string): SampledPath | null {
+  const legs: RoadLeg[] = [];
   if (points.length < 2) return null;
   for (let i = 0; i < points.length; i++) {
-    const next = graph.paths(points[i]).to(points[(i + 1) % points.length]);
+    const next = graph.paths(points[i]!).to(points[(i + 1) % points.length]!);
     if (!next || !next.length) return null;
     for (const leg of next) legs.push({ ...leg, mode });
   }
@@ -47,30 +53,32 @@ function servicePath(points, graph, mode) {
 }
 
 // Resolves physical building IDs and regional gates. All distances are in scene metres.
-export function createStreetRouter(city) {
+export function createStreetRouter(city: RouterCity): StreetRoute {
   const network = city.streetPaths;
   if (network) prepareStreetParking(network, {
-    scale: city.residentScale ?? 1, area: city.id, bounds: city.bounds, buildings: city.buildings?.values(),
+    scale: city.residentScale ?? 1, area: city.id ?? "", bounds: city.bounds, buildings: city.buildings?.values() ?? [],
   });
   if (network) prepareWalkways(network, city.buildings?.values());
-  const trips = new Map(),
-    searches = new Map(), bySite = new Map();
-  const physicalSite = id => network?.ports.has(id) ? id : city.places?.get(id)?.building?.id ?? id;
-  function from(graph, at) {
+  const trips = new Map<string, SampledPath | null>(),
+    searches = new Map<StreetGraph, Map<string, StreetPaths>>(), bySite = new Map<string, StreetParkingBay[]>();
+  const physicalSite = (id: string): string => network?.ports.has(id) ? id : city.places?.get(id)?.building?.id ?? id;
+  function from(graph: StreetGraph, at: Point3): StreetPaths {
     let sources = searches.get(graph);
     if (!sources) {
       sources = new Map();
       searches.set(graph, sources);
     }
     const id = coord(at);
-    if (!sources.has(id)) sources.set(id, graph.paths(at));
-    return sources.get(id);
+    let found = sources.get(id);
+    if (!found) sources.set(id, found = graph.paths(at));
+    return found;
   }
-  function parkingSpaces(siteId) {
+  function parkingSpaces(siteId: string): StreetParkingBay[] {
     siteId = physicalSite(siteId);
-    if (!bySite.has(siteId)) {
-      const port = network?.ports.get(siteId), slots = [];
-      if (port?.parkingArea !== undefined) {
+    let cached = bySite.get(siteId);
+    if (!cached) {
+      const port = network?.ports.get(siteId), slots: { slot: StreetParkingBay; distance: number }[] = [];
+      if (network && port?.parkingArea !== undefined) {
         const walk = from(network.walk, port.walk);
         for (const slot of network.parking.values()) {
           if (slot.area !== port.parkingArea) continue;
@@ -79,31 +87,34 @@ export function createStreetRouter(city) {
         }
       }
       slots.sort((a, b) => a.distance - b.distance || a.slot.id.localeCompare(b.slot.id));
-      bySite.set(siteId, slots.map(item => item.slot));
+      cached = slots.map(item => item.slot);
+      bySite.set(siteId, cached);
     }
-    return bySite.get(siteId);
+    return cached;
   }
-  function parking(siteId, vehicleId, occupiedIds) {
+  function parking(siteId: string, vehicleId?: unknown, occupiedIds?: Set<string>): StreetParkingBay | null {
     const candidates = parkingSpaces(siteId);
     const first = candidates.findIndex(slot => !occupiedIds?.has(slot.id));
-    if (first < 0) return null;
-    const walk = from(network.walk, network.ports.get(physicalSite(siteId)).walk);
-    const nearest = walk.distance(candidates[first].at), tied = [candidates[first]];
-    for (let i = first + 1; i < candidates.length && walk.distance(candidates[i].at) - nearest < .0001; i++)
-      if (!occupiedIds?.has(candidates[i].id)) tied.push(candidates[i]);
+    const port = network?.ports.get(physicalSite(siteId)), best = candidates[first];
+    if (first < 0 || !network || !port || !best) return null;
+    const walk = from(network.walk, port.walk);
+    const nearest = walk.distance(best.at), tied = [best];
+    for (let i = first + 1; i < candidates.length && walk.distance(candidates[i]!.at) - nearest < .0001; i++)
+      if (!occupiedIds?.has(candidates[i]!.id)) tied.push(candidates[i]!);
     let hash = 0;
     for (const char of String(vehicleId ?? "")) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
-    return tied[hash % tied.length];
+    return tied[hash % tied.length] ?? null;
   }
-  function assigned(siteId, choice, vehicleId, occupied) {
+  function assigned(siteId: string, choice: unknown, vehicleId: unknown, occupied?: Set<string>): StreetParkingBay | null {
     if (choice === undefined) return parking(siteId, vehicleId, occupied);
-    const slot = network?.parking.get(typeof choice === "string" ? choice : choice?.id);
-    return slot && slot.area === network.ports.get(siteId)?.parkingArea ? slot : null;
+    const named = typeof choice === "string" ? choice : choice && typeof choice === "object" && "id" in choice ? choice.id : undefined;
+    const slot = typeof named === "string" ? network?.parking.get(named) : undefined;
+    return slot && slot.area === network?.ports.get(siteId)?.parkingArea ? slot : null;
   }
-  function plan(start, end, mode, spaces) {
+  function plan(start: string, end: string, mode: string | undefined, spaces?: (StreetParkingBay | null)[]): SampledPath | null {
     const a = network?.ports.get(start),
       b = network?.ports.get(end);
-    if (!a || !b || !mode || start === end) return null;
+    if (!network || !a || !b || !mode || start === end) return null;
     const leave = from(network.walk, a.walk);
     if (mode === "walk") {
       const legs = leave.to(b.walk);
@@ -112,9 +123,9 @@ export function createStreetRouter(city) {
     if (mode === "bus") {
       const trip = schedule().journey(start, end);
       if (!trip) return null;
-      const { line, board, alight } = trip, ride = [];
+      const { line, board, alight } = trip, ride: RoadLeg[] = [];
       for (let i = line.stops.indexOf(board); line.stops[i] !== alight; i = (i + 1) % line.stops.length)
-        for (const leg of line.stops[i].path.legs) ride.push({ ...leg, rideId: line.id });
+        for (const leg of line.stops[i]!.path.legs) ride.push({ ...leg, rideId: line.id });
       const enter = from(network.walk, board.walk).to(board.ride), exit = from(network.walk, alight.ride).to(alight.walk);
       return enter && exit && sampledPath([...trip.access.legs, ...feet(enter), ...ride, ...feet(exit), ...trip.egress.legs]);
     }
@@ -130,23 +141,23 @@ export function createStreetRouter(city) {
     const arrive = from(network.walk, b.walk);
     const transit = network.stops[mode];
     const graph = mode === "rail" ? network.track : mode === "boat" ? network.river : network.road;
-    const nearest = (routes, choices) =>
+    const nearest = (routes: StreetPaths, choices: StreetStop[]): Candidate[] =>
       choices
         .map((s) => ({ ...s, access: routes.distance(s.ride) }))
         .filter((s) => Number.isFinite(s.access))
         .sort((a, b) => a.access - b.access)
         .slice(0, 4);
-    const origins = transit
+    const origins: Candidate[] = transit
       ? nearest(leave, transit)
       : a.drive
         ? [{ ride: a.drive, access: leave.distance(a.drive) }]
         : [];
-    const destinations = transit
+    const destinations: Candidate[] = transit
       ? nearest(arrive, transit)
       : b.drive
         ? [{ ride: b.drive, access: arrive.distance(b.drive) }]
         : [];
-    let match,
+    let match: { origin: Candidate; dest: Candidate; journey: StreetPaths } | undefined,
       best = Infinity;
     for (const origin of origins)
       for (const dest of destinations) {
@@ -162,55 +173,61 @@ export function createStreetRouter(city) {
     if (!match) return null;
     const { origin, dest, journey } = match;
     const rideId = transit && mode + "/" + origin.id + ">" + dest.id;
-    const riding = journey.to(dest.ride).map((leg) => ({ ...leg, mode, ...(rideId && { rideId }) }));
+    const riding = (journey.to(dest.ride) ?? []).map((leg) => ({ ...leg, mode, ...(rideId && { rideId }) }));
     return sampledPath([
-      ...feet(leave.to(origin.ride)),
+      ...feet(leave.to(origin.ride) ?? []),
       ...riding,
-      ...feet(from(network.walk, dest.ride).to(b.walk)),
+      ...feet(from(network.walk, dest.ride).to(b.walk) ?? []),
     ]);
   }
-  const route = (start, end, value = "walk", options) => {
+  const route = (start: string, end: string, value = "walk", options?: RouteOptions): SampledPath | null => {
     start = physicalSite(start);
     end = physicalSite(end);
     const mode = modes.get(String(value).toLowerCase());
-    let spaces;
+    let spaces: (StreetParkingBay | null)[] | undefined;
     if (options && (mode === "drive" || mode === "cart")) {
       const origin = assigned(start, options.fromParking, options.vehicleId);
-      const destination = assigned(end, options.toParking, options.vehicleId, origin && new Set([origin.id]));
+      const destination = assigned(end, options.toParking, options.vehicleId, origin ? new Set([origin.id]) : undefined);
       spaces = [origin, destination];
     }
     const key = JSON.stringify([start, end, mode, spaces?.map(s => s?.id)]);
-    if (!trips.has(key)) trips.set(key, plan(start, end, mode, spaces));
-    return trips.get(key);
+    let trip = trips.get(key);
+    if (trip === undefined) trips.set(key, trip = plan(start, end, mode, spaces));
+    return trip;
   };
   route.parking = parking;
   route.residentScale = city.residentScale ?? 1;
   route.parkingSpaces = parkingSpaces;
-  let bus, rail;
-  const schedule = () => bus ??= busCircuitNetwork(city, from, physicalSite);
-  const railSchedule = () => rail ??= railCircuitNetwork(city, from, physicalSite);
-  const transit = mode => mode === "bus" ? schedule() : ["rail", "train", "tram"].includes(mode) ? railSchedule() : null;
+  let bus: TransitSchedule | undefined, rail: TransitSchedule | undefined;
+  const schedule = (): TransitSchedule => bus ??= busCircuitNetwork(city, from, physicalSite);
+  const railSchedule = (): TransitSchedule => rail ??= railCircuitNetwork(city, from, physicalSite);
+  const transit = (mode: string | undefined): TransitSchedule | null =>
+    mode === "bus" ? schedule() : mode && ["rail", "train", "tram"].includes(mode) ? railSchedule() : null;
   Object.defineProperty(route, "railLines", { get: () => railSchedule().lines });
-  route.transitJourney = (mode, start, end, requested) => transit(mode)?.journey(start, end, requested) ?? null;
-  route.transitQueue = (mode, stop, index) => transit(mode)?.queueAt(stop, index);
-  route.waitingPlace = (mode, stop, index) => transit(mode)?.queueAt(stop, index, true);
+  route.transitJourney = (mode: string | undefined, start: string | null | undefined, end: string | null | undefined, requested?: TransitRequest) => transit(mode)?.journey(start, end, requested) ?? null;
+  route.transitQueue = (mode: string | undefined, stop: StreetStop, index?: number) => transit(mode)?.queueAt(stop, index);
+  route.waitingPlace = (mode: string | undefined, stop: StreetStop, index?: number) => transit(mode)?.queueAt(stop, index, true);
   Object.defineProperty(route, "busLines", { get: () => schedule().lines });
-  route.busJourney = (start, end, requested) => schedule().journey(start, end, requested);
-  route.busQueue = (stop, index) => schedule().queueAt(stop, index);
+  route.busJourney = (start: string | null | undefined, end: string | null | undefined, requested?: TransitRequest) => schedule().journey(start, end, requested);
+  route.busQueue = (stop: StreetStop, index?: number) => schedule().queueAt(stop, index);
   route.walkways = network?.walk.edges || [];
-  route.services = [];
+  const services: RouteService[] = [];
+  route.services = services;
   if (network) {
-    const groups = new Map();
-    for (const stop of network.stops.rail) {
-      const city = stop.city || "";
-      if (!groups.has(city)) groups.set(city, []);
-      groups.get(city).push(stop);
+    const groups = new Map<string, StreetStop[]>();
+    for (const stop of network.stops.rail ?? []) {
+      const town = stop.city || "";
+      let group = groups.get(town);
+      if (!group) groups.set(town, group = []);
+      group.push(stop);
     }
-    for (const [id, stops] of groups)
-      if (stops.length > 1) {
-        const path = servicePath([stops[0].ride, stops.at(-1).ride], network.track, "rail");
-        if (path) route.services.push({ id: "rail-service/" + id, mode: "rail", path });
+    for (const [id, stops] of groups) {
+      const first = stops[0], last = stops.at(-1);
+      if (first && last && stops.length > 1) {
+        const path = servicePath([first.ride, last.ride], network.track, "rail");
+        if (path) services.push({ id: "rail-service/" + id, mode: "rail", path });
       }
+    }
   }
-  return route;
+  return route as StreetRoute;
 }

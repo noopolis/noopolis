@@ -1,58 +1,79 @@
-// @ts-nocheck
 import { districtFootprints, placeDistrictFootprints } from "../layout/street-district-footprints.ts";
+import type { FootprintCity } from "../layout/street-district-footprints.ts";
 import { composeStreetNetwork, streetNetwork } from "../layout/street-network.ts";
+import type { Point3, Transform } from "../layout/street-path-types.ts";
 import { sceneArchitecture, authoredPublicServices } from "@noopolis/model";
+import type { Society } from "@noopolis/model";
 import { streetMesh } from "./city-blocks.ts";
 import { cityLayout } from "../../../shared/layout/city-layout.ts";
+import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { metropolisLayout } from "../../../shared/three/metropolis-layout.ts";
 import { metropolisMesh } from "./metropolis-streets.ts";
+import { drawn, drawnMetropolis } from "./street-scene.ts";
+import type { NeighborhoodLayout, StreetBounds, StreetBuilding, StreetScene, StreetSite } from "./street-scene.ts";
 import { furnishTransit } from "./street-transit-world.ts";
 
-export function metropolisScene(project, furniture = true, includeDistricts = furniture) {
+// The footprint builder wants the grid size of a neighborhood; a metropolis sizes each of its blocks instead.
+const footprintCity = (city: StreetScene): FootprintCity => ({ ...city, width: city.width ?? 0, depth: city.depth ?? 0 });
+
+export function metropolisScene(project: Society, furniture = true, includeDistricts = furniture): StreetScene {
   const architecture = sceneArchitecture(project);
-  const layout = metropolisLayout(project, architecture);
+  const layout = drawnMetropolis(metropolisLayout(project, architecture));
   layout.publicTransport = project.liveSession?.publicTransport;
   layout.authoredServices = authoredPublicServices(project);
   const mesh = metropolisMesh(layout, architecture === "roman");
-  const height = [...mesh.owners.values()].reduce((h, owner) => Math.max(h, owner.max[1]), 2.8);
-  const city = { ...layout, mesh, height, residentScale: 1 };
-  if (includeDistricts) city.districtFootprints = districtFootprints(city, layout.blocks);
-  return furniture ? furnishTransit(city,project) : city;
+  const { streetPaths } = layout;
+  if (!streetPaths) throw new Error("The metropolis mesh builds the street paths.");
+  const height = [...mesh.owners.values()].reduce((h, owner) => Math.max(h, owner.max[1] ?? 0), 2.8);
+  const city: StreetScene = { ...layout, streetPaths, mesh, height, residentScale: 1 };
+  if (includeDistricts) city.districtFootprints = districtFootprints(footprintCity(city), layout.blocks);
+  return furniture ? furnishTransit(city, project) : city;
 }
 
-export function neighborhoodScene(project, furniture = true, includeDistricts = furniture) {
-  const layout = cityLayout(project);
+export function neighborhoodScene(project: Society, furniture = true, includeDistricts = furniture): StreetScene {
+  const layout: NeighborhoodLayout = cityLayout(project);
   layout.publicTransport = project.liveSession?.publicTransport;
   layout.authoredServices = authoredPublicServices(project);
   const mesh = streetMesh(layout);
-  const buildings = layout.places, places = new Map(), memberships = new Map();
-  for (const building of buildings.values()) {
-    const site = { ...building, building, floor: 0 };
+  const { streetPaths } = layout;
+  if (!streetPaths) throw new Error("The street mesh builds the street paths.");
+  const buildings = new Map<string, StreetBuilding>(), places = new Map<string, StreetSite>(),
+    memberships = new Map<string, StreetSite[]>();
+  for (const [id, place] of layout.places) {
+    // The street mesh has drawn every place by now.
+    const building = drawn(place);
+    const site: StreetSite = { ...building, building, floor: 0 };
     building.unitSites = [site];
+    buildings.set(id, building);
     places.set(site.id, site);
     for (const p of site.members) {
-      if (!memberships.has(p.id)) memberships.set(p.id, []);
-      memberships.get(p.id).push(site);
+      let sites = memberships.get(p.id);
+      if (!sites) memberships.set(p.id, sites = []);
+      sites.push(site);
     }
   }
-  const city = { ...layout, blocks: [], height: 5.1, residentScale: .7, mesh, buildings, places, memberships };
-  if (includeDistricts) city.districtFootprints = districtFootprints(city, layout.blocks);
-  return furniture ? furnishTransit(city,project) : city;
+  const city: StreetScene = { ...layout, streetPaths, blocks: [], height: 5.1, residentScale: .7, mesh, buildings, places, memberships };
+  if (includeDistricts) city.districtFootprints = districtFootprints(footprintCity(city), layout.blocks);
+  return furniture ? furnishTransit(city, project) : city;
 }
 
-export function appendMesh(world, mesh, transform, groundOwner) {
+export function appendMesh(world: CityMesh, mesh: CityMesh, transform: Transform, groundOwner: string | null = null): void {
   for (const face of mesh.faces) {
-    world.surface(face.points.map(transform), face.paint, face.owner ?? groundOwner);
-    if (face.pavement) world.faces.at(-1).pavement = true;
+    world.surface(face.points.map(p => transform([p[0] ?? 0, p[1] ?? 0, p[2] ?? 0])), face.paint, face.owner ?? groundOwner);
+    const added = world.faces.at(-1);
+    if (face.pavement && added) added.pavement = true;
   }
 }
 
+// Where a city sits in a regional scene: the marker that stands for it, its pick id and its centre.
+export interface CityMarker { id: string; name: string; x: number; z: number; pickId?: string | undefined; bounds: StreetBounds }
+
 // A city's geometry and its picking, stairs and cutaway metadata move together.
-export function placeCity(world, city, marker, elevation) {
+export function placeCity(world: StreetScene, city: StreetScene, marker: CityMarker, elevation: number): void {
   const [l, r, n, f] = city.bounds;
   const dx = marker.x - (l + r) / 2, dz = marker.z - (n + f) / 2;
-  const move = ([x, y, z]) => [x + dx, y + elevation, z + dz];
-  placeDistrictFootprints(world, city, marker, move);
+  const move = ([x, y, z]: Point3): Point3 => [x + dx, y + elevation, z + dz];
+  placeDistrictFootprints(world, footprintCity(city), marker, move);
   composeStreetNetwork(world.streetPaths ||= streetNetwork(), city.streetPaths, marker.id, move, marker.name);
   const offset = world.mesh.vertices.length / 6, faceOffset = world.mesh.faces.length;
   appendMesh(world.mesh, city.mesh, move, marker.pickId);
@@ -66,7 +87,7 @@ export function placeCity(world, city, marker, elevation) {
       sign.firstFace += faceOffset;
     }
     b.entrance = move(b.entrance);
-    if (b.stay) { b.stay = move(b.stay); b.rest = b.rest.map(move); }
+    if (b.stay) { b.stay = move(b.stay); if (b.rest) b.rest = b.rest.map(at => move(at)); }
     b.shell.base += elevation;
     b.shell.first += offset;
     b.shell.end += offset;
@@ -79,7 +100,7 @@ export function placeCity(world, city, marker, elevation) {
   for (const district of city.districts.values()) {
     if (district.id === marker.id) continue;
     const sites = [...city.buildings.values()].filter(b => b.district === district.id);
-    const bounds = sites.length ? [
+    const bounds: StreetBounds = sites.length ? [
       Math.min(...sites.map(b => b.x - b.shell.width)), Math.max(...sites.map(b => b.x + b.shell.width)),
       Math.min(...sites.map(b => b.z - b.shell.depth)), Math.max(...sites.map(b => b.z + b.shell.depth)),
     ] : marker.bounds;

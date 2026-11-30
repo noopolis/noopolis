@@ -5,21 +5,19 @@ import { buildingLocator } from "../../../shared/three/live-anchors.ts";
 import { footFlowState } from "../../../shared/view/street-foot-flow.ts";
 import { liveLayer } from "../../../shared/view/live-layer.ts";
 import { atSeat, type LiveLayer, type LivePose } from "../../../shared/layout/live-pose.ts";
-import { trafficInstances } from "../../../shared/three/traffic-models.ts";
+import { trafficInstances, type TrafficInstance, type TrafficPose } from "../../../shared/three/traffic-models.ts";
 import { createCityWeather } from "../../../shared/layout/city-weather.ts";
-import { buildingWeatherSurface } from "../../../shared/three/city-weather-surface.ts";
-import type { TrafficItem } from "../../../shared/view/scene-painter.ts";
+import { buildingWeatherSurface, type WeatherScene } from "../../../shared/three/city-weather-surface.ts";
+import type { BuildingLayout } from "../../../shared/layout/building-layout.ts";
 
-// The parts of a building layout and its drawn scene the adapter reads.
-interface BuildingShape { summit?: unknown }
-interface DrawnScene {
+// The parts of the drawn scene the adapter reads.
+interface DrawnScene extends WeatherScene {
   layout?: string;
   labels: { room: { floor: number; x: number; z: number }; center?: readonly number[] }[];
 }
 type Weather = (frame: unknown, camera: unknown) => unknown;
-const placeWalkers: (poses: object[], architecture: string) => TrafficItem[] = trafficInstances;
 
-export function buildingLive(canvas: HTMLCanvasElement, b: BuildingShape, project: Society) {
+export function buildingLive(canvas: HTMLCanvasElement, b: BuildingLayout, project: Society) {
   const layer: LiveLayer = liveLayer(canvas, project), architecture = sceneArchitecture(project);
   const children = new Set(project.people.filter((p) => p.householdRole === "child").map((p) => p.id));
   let shifts = new Map<number, [number, number]>(), scene: DrawnScene | undefined, weather: Weather | undefined,
@@ -50,18 +48,21 @@ export function buildingLive(canvas: HTMLCanvasElement, b: BuildingShape, projec
             if (center && !shifts.has(room.floor)) shifts.set(room.floor, [(center[0] ?? 0) - room.x, (center[2] ?? 0) - room.z]);
       }
       poses = layer.poses(locate);
-      poses.forEach((pose, i) => { pose.footFlow = footFlowState(frame.agents[i]); });
+      poses.forEach((pose, i) => {
+        const agent = frame.agents[i];
+        pose.footFlow = agent && footFlowState(agent);
+      });
       return new Set(poses.filter((pose) => !atSeat(pose)).map((pose) => pose.id));
     },
-    traffic(position: number) {
+    traffic(position: number): TrafficInstance[] {
       if (!layer.frame) return [];
-      const walkers = [];
+      const walkers: TrafficPose[] = [];
       for (const pose of poses) {
         if (pose.offstage || atSeat(pose)) continue;
         const alpha = !pose.inside || b.summit ? 1 : 1 - Math.min(1, Math.abs(position - pose.inside.floor) * 1.6);
         if (alpha > .02) walkers.push({ ...pose, mode: "walk", child: children.has(pose.id), alpha });
       }
-      const traffic = placeWalkers(walkers, architecture);
+      const traffic = trafficInstances(walkers, architecture);
       layer.paint({ worldAgents: traffic.length }, []);
       return traffic;
     },

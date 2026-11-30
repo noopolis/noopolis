@@ -1,12 +1,14 @@
-// @ts-nocheck
 import { mountRoofName } from "../../../shared/three/city-signs.ts";
 import { drawCityPark } from "./city-parks.ts";
 import { illuminated } from "../../../shared/three/city-mesh.ts";
+import type { CityMesh } from "../../../shared/three/city-mesh.ts";
+import type { Point3 } from "../layout/street-path-types.ts";
+import type { StreetBuilding } from "./street-scene.ts";
 const modernWalls = ["#e0bc88", "#c3846f", "#b4cbc4", "#cfaa8f", "#c0b8a5", "#91aeba", "#c8a58f"];
 const romanWalls = ["#edc695", "#d39875", "#e0b48b", "#d9a17a", "#e6cba3"];
 const terracotta = ["#bd694b", "#b76349", "#cf805b", "#bc7354"];
 
-function arches(m, x, z, width) {
+function arches(m: CityMesh, x: number, z: number, width: number): void {
   const bays = Math.round(width / 1.45);
   const span = width / bays;
   for (let i = 0; i <= bays; i++) {
@@ -18,15 +20,15 @@ function arches(m, x, z, width) {
     const center = xx + span / 2;
     for (let k = 0; k < 7; k++) {
       const a = Math.PI * k / 7, b = Math.PI * (k + 1) / 7;
-      const point = (angle, radius) => [center + radius * Math.cos(angle), 1.92 + radius * Math.sin(angle), z];
+      const point = (angle: number, radius: number): Point3 => [center + radius * Math.cos(angle), 1.92 + radius * Math.sin(angle), z];
       m.face([point(a, .66), point(b, .66), point(b, .49), point(a, .49)], k % 2 ? "#ead1aa" : "#f2dab0");
     }
   }
 }
 
-function romanRoof(m, p, top, wall) {
-  const { x, z, variant, shell: { width, depth } } = p;
-  const roof = terracotta[variant % terracotta.length];
+function romanRoof(m: CityMesh, p: StreetBuilding, top: number, wall: string): void {
+  const { x, z, shell: { width, depth } } = p, variant = p.variant ?? 0;
+  const roof = terracotta[variant % terracotta.length] ?? "";
   m.box(x, top, z, width + .38, .21, depth + .36, "#eed3a4");
   m.roof(x, top + .21, z, width + .55, 1.45, depth + .49, roof, wall);
   // Long runs of curved roof tiles read as terracotta even at street scale.
@@ -41,8 +43,8 @@ function romanRoof(m, p, top, wall) {
   m.box(x, top + 1.64, z, width + .52, .12, .19, roof);
 }
 
-function modernRoof(m, p, top) {
-  const { x, z, kind, use, variant, shell: { width, depth } } = p;
+function modernRoof(m: CityMesh, p: StreetBuilding, top: number): void {
+  const { x, z, kind, use, shell: { width, depth } } = p, variant = p.variant ?? 0;
   m.box(x, top, z, width + .26, .19, depth + .28, "#ecddc5");
   m.box(x, top + .19, z, width - .35, .07, depth - .35, use === "hospital" ? "#659c89" : "#75898e");
   if (kind === "school") {
@@ -67,7 +69,7 @@ function modernRoof(m, p, top) {
   }
 }
 
-function civicFront(m, p, roman) {
+function civicFront(m: CityMesh, p: StreetBuilding, roman: boolean): void {
   const { x, z, side, use, kind, shell: { width, depth } } = p;
   const front = z + side * (depth / 2 + .06);
   if (roman) {
@@ -101,9 +103,9 @@ function civicFront(m, p, roman) {
   }
 }
 
-function officeTower(m, p) {
-  const { x, z, tower, shell: { width, depth, base, height } } = p;
-  const primary = tower === 1;
+function officeTower(m: CityMesh, p: StreetBuilding): void {
+  const { x, z, shell: { width, depth, base, height } } = p;
+  const tower = p.tower ?? 0, primary = tower === 1;
   const wall = primary ? "#527b8f" : "#709989";
   const glass = primary ? "#95c1cf" : "#aacea9";
   const stone = primary ? "#b9cdc3" : "#edc996";
@@ -145,11 +147,11 @@ function officeTower(m, p) {
   p.anchor = [x, top + 1.55 + rise, z];
 }
 
-export function metropolisBuilding(m, p, roman) {
+export function metropolisBuilding(m: CityMesh, p: StreetBuilding, roman: boolean): void {
   if (p.kind === "park") return drawCityPark(m, p, true);
-  const { x, z, side, variant, kind, shell } = p;
+  const { x, z, side, kind, shell } = p, variant = p.variant ?? 0;
   const wallColors = roman ? romanWalls : modernWalls;
-  const wall = wallColors[variant % wallColors.length];
+  const wall = wallColors[variant % wallColors.length] ?? "";
   const { width, depth, base, height } = shell;
   const top = base + height;
   const story = height / p.plan.floors.length;

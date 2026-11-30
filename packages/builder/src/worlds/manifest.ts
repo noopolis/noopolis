@@ -7,6 +7,8 @@ import { streetEngine } from "./engines/street/index.ts";
 import { createMountScene } from "./host/mount-scene.ts";
 import { createSceneThumbnail } from "./host/scene-thumbnail.ts";
 import { sceneCamera } from "./shared/layout/scene-camera.ts";
+import type { CityLayout } from "./shared/layout/city-layout.ts";
+import type { CityMesh } from "./shared/three/city-mesh.ts";
 import { placeAt as pickPlace } from "./shared/view/scene-picking.ts";
 import { drawRobotAvatar as paintRobotAvatar, drawRobotAvatars as paintRobotAvatars } from "./shared/view/robot-avatars.ts";
 import { createFinderMap as finderMap } from "./engines/street/view/street-finder-map.ts";
@@ -42,6 +44,6 @@ export interface FinderMap { update(view?: object): void; refresh(): void; dispo
 export const createFinderMap: (host: HTMLElement, city: unknown, entries: unknown, options?: object) => FinderMap = finderMap;
 
 // Screen geometry of the street engine, for browser tests that click on a drawn place.
-export const streetMesh: (city: unknown) => unknown = drawnStreetMesh;
+export const streetMesh: (city: CityLayout) => CityMesh = drawnStreetMesh;
 export const cityCamera: typeof sceneCamera = sceneCamera;
 export const placeAt: typeof pickPlace = pickPlace;

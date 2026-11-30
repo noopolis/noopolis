@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { buildingLayout } from "../layout/building-layout.ts";
@@ -7,24 +6,34 @@ import { buildingFloor } from "./building-mesh.ts";
 import { cutawayBuilder } from "./city-cutaway.ts";
 import { registryWorld } from "../../../simulation/catalog/index.ts";
 import { sceneBranch } from "@noopolis/model";
+import type { Person, Society, Team } from "@noopolis/model";
+import type { CityMesh } from "./city-mesh.ts";
+import type { CutawayPlace } from "./interior-types.ts";
 
-function interior(project, cityId, placeId) {
+// A lookup that must hit: the test world always has the place, team or person it names.
+function need<T>(value: T | undefined | null, what: string): T {
+  if (value === undefined || value === null) throw new Error("Missing " + what);
+  return value;
+}
+
+function interior(project: Society, cityId: string, placeId: string) {
   const city = metropolisScene(sceneBranch(project, cityId));
-  const site = city.places.get(placeId);
-  const floor = cutawayBuilder(city.mesh)(site.building, site.floor, 1, 0);
+  const site = need(city.places.get(placeId), placeId);
+  // The mesh builders have given the building its shell span by now.
+  const floor = need(cutawayBuilder(city.mesh)(site.building as CutawayPlace, site.floor, 1, 0), "cutaway of " + placeId);
   return { ...floor.inside, mesh: floor.mesh, site };
 }
 
-function hasMonitor(floor) {
+function hasMonitor(floor: { seats: { p: Person }[]; mesh: CityMesh }): boolean {
   return floor.seats.some(({ p }) =>
-    floor.mesh.owners.get(p.id).faces.some(face => face.paint.css === "rgb(158,198,189)"));
+    need(floor.mesh.owners.get(p.id), p.id).faces.some(face => face.paint.css === "rgb(158,198,189)"));
 }
 
 test("Ostia's home stages its own residents at a loom and mill", () => {
   const project = registryWorld("society/roman-empire");
   const saved = structuredClone(project);
   const home = interior(project, "ostia", "ostia-household");
-  assert.deepEqual(home.seats.map(s => s.p.id).sort(), home.site.members.map(p => p.id).sort());
+  assert.deepEqual(home.seats.map(s => s.p.id).sort(), need(home.site, "site").members.map(p => p.id).sort());
   assert.deepEqual(home.seats.map(s => s.station).sort(), ["Hand mill", "Upright loom"]);
   assert.ok(home.labels.some(l => l.name.includes("Hearth")));
   assert.deepEqual(project, saved);
@@ -38,7 +47,7 @@ test("Roman workplaces furnish the declared trade and reopen older saved cities"
   };
   for (const [id, stations] of Object.entries(expected)) {
     const project = registryWorld("society/roman-empire");
-    const workplace = project.teams.find(t => t.id === id + "-workplace");
+    const workplace = need(project.teams.find(t => t.id === id + "-workplace"), id + " workplace");
     const check = () => {
       const floor = interior(project, id, workplace.id);
       assert.equal(hasMonitor(floor), false, workplace.name);
@@ -47,7 +56,7 @@ test("Roman workplaces furnish the declared trade and reopen older saved cities"
     check();
     workplace.name = "Warehouse A";
     check();
-    const original = registryWorld("society/roman-empire").teams.find(t => t.id === workplace.id);
+    const original = need(registryWorld("society/roman-empire").teams.find(t => t.id === workplace.id), workplace.id);
     workplace.name = original.name;
     delete workplace.buildingUse;
     check();
@@ -56,16 +65,16 @@ test("Roman workplaces furnish the declared trade and reopen older saved cities"
 
 test("custom roles use the workplace's tools across names and architectural overrides within one apartment building", () => {
   const project = registryWorld("society/roman-empire");
-  const person = project.people.find(p => p.id === "modius-04");
+  const person = need(project.people.find(p => p.id === "modius-04"), "modius-04");
   person.role = "Storekeeper";
-  assert.equal(interior(project, "ostia", "ostia-workplace").seats.find(s => s.p === person).station, "Grain measure");
-  const home = project.teams.find(t => t.id === "ostia-household");
+  assert.equal(need(interior(project, "ostia", "ostia-workplace").seats.find(s => s.p === person), "seat").station, "Grain measure");
+  const home = need(project.teams.find(t => t.id === "ostia-household"), "ostia-household");
   project.teams.push({ ...home, id: "another-home", cityArchitecture: "modern" });
   const neighbor = { ...person, id: "another-resident", teamIds: ["another-home"] };
   project.people.push(neighbor);
   const oldFloor = interior(project, "ostia", home.id);
   const newFloor = interior(project, "ostia", "another-home");
-  assert.equal(oldFloor.site.building.id, newFloor.site.building.id);
+  assert.equal(need(oldFloor.site, "site").building.id, need(newFloor.site, "site").building.id);
   assert.ok(oldFloor.seats.some(s => s.station === "Hand mill"));
   assert.deepEqual(newFloor.seats.map(s => s.p.id), [neighbor.id]);
   assert.ok(newFloor.labels.some(l => l.name === "Kitchen"));
@@ -73,15 +82,15 @@ test("custom roles use the workplace's tools across names and architectural over
 
 test("a nested building uses the same furnishings as its city, and reads the local architecture override", () => {
   const project = registryWorld("society/roman-empire");
-  const work = project.teams.find(t => t.id === "ostia-workplace");
+  const work = need(project.teams.find(t => t.id === "ostia-workplace"), "ostia-workplace");
   work.sceneRenderer = "building";
-  project.teams.push({ id: "stores", parentId: work.id, name: "Receiving", groupType: "Team" });
-  const person = project.people.find(p => p.id === "modius-04");
+  project.teams.push({ id: "stores", parentId: work.id, name: "Receiving", groupType: "Team" } as Team);
+  const person = need(project.people.find(p => p.id === "modius-04"), "modius-04");
   person.teamIds.push("stores");
   function floorFor() { return buildingFloor(buildingLayout(sceneBranch(project, work.id)), 0); }
   const standalone = floorFor(), embedded = interior(project, "ostia", work.id);
   for (const floor of [standalone, embedded]) {
-    assert.equal(floor.seats.find(s => s.p.id === person.id).station, "Grain measure");
+    assert.equal(need(floor.seats.find(s => s.p.id === person.id), "seat").station, "Grain measure");
     assert.equal(hasMonitor(floor), false);
   }
   work.buildingUse = "office";

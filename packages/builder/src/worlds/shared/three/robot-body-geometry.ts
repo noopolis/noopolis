@@ -1,4 +1,9 @@
-// @ts-nocheck
+import type { CityMesh, Material, MeshSink } from "./city-mesh.ts";
+import type { Point } from "../layout/scene-camera.ts";
+
+// One ring of a shell: centre x, y, z in metres, then its two radii.
+export type Section = readonly [number, number, number, number, number];
+type Pair = readonly [number, number];
 // The city packs a position and a colour into six floats per vertex. A negative
 // red carries the instance's enamel shade to WebGL; the software painter reads tint.
 export const instanceEnamel = "#ff00ff";
@@ -6,37 +11,40 @@ export const alloy = "#bacac5";
 export const graphite = "#354648";
 export const joint = "#263838";
 
-export function finishTintedMesh(mesh, radius) {
+export function finishTintedMesh(mesh: CityMesh, radius: number): CityMesh {
   for (const face of mesh.faces) {
     const [red, green, blue] = face.paint.rgb;
-    if (red === blue && green === 0) face.tint = red;
+    if (red === blue && green === 0) Object.assign(face, { tint: red });
   }
   const vertices = mesh.vertices;
   for (let i = 3; i < vertices.length; i += 6) {
-    if (vertices[i] === vertices[i + 2] && vertices[i + 1] === 0) vertices[i] *= -1;
+    const red = vertices[i];
+    if (red !== undefined && red === vertices[i + 2] && vertices[i + 1] === 0) vertices[i] = red * -1;
   }
   mesh.radius = radius;
   return mesh;
 }
 
-const rings = new Map();
+const rings = new Map<string, Pair[]>();
 // A superellipse gives the rounded corners on a visor, boot or helmet.
-export function ringPoints(sides, exponent = 1) {
+export function ringPoints(sides: number, exponent = 1): Pair[] {
   const key = sides + "/" + exponent;
-  if (!rings.has(key)) {
-    const points = Array.from({ length: sides }, (_, index) => {
+  let points = rings.get(key);
+  if (!points) {
+    points = Array.from({ length: sides }, (_, index): Pair => {
       const angle = 2 * Math.PI * index / sides;
       const x = Math.cos(angle), y = Math.sin(angle);
       return [Math.sign(x) * Math.abs(x) ** exponent, Math.sign(y) * Math.abs(y) ** exponent];
     });
     rings.set(key, points);
   }
-  return rings.get(key);
+  return points;
 }
 
-function surfaceLight(a, b, c) {
-  const u = b.map((value, i) => value - a[i]);
-  const v = c.map((value, i) => value - a[i]);
+function surfaceLight(a: Point, b: Point, c: Point): number {
+  const [ax = 0, ay = 0, az = 0] = a, [bx = 0, by = 0, bz = 0] = b, [cx = 0, cy = 0, cz = 0] = c;
+  const u = [bx - ax, by - ay, bz - az] as const;
+  const v = [cx - ax, cy - ay, cz - az] as const;
   const x = u[1] * v[2] - u[2] * v[1];
   const y = u[2] * v[0] - u[0] * v[2];
   const z = u[0] * v[1] - u[1] * v[0];
@@ -46,28 +54,32 @@ function surfaceLight(a, b, c) {
 
 // Each section gives a centre in metres followed by its two radii. Y shells
 // use X/Z radii, and X shells use Z/Y radii. The robot faces local +X.
-export function shell(mesh, axis, sections, paint, sides = 10, exponent = .77) {
+export function shell(mesh: MeshSink, axis: "x" | "y", sections: readonly Section[], paint: Material, sides = 10,
+  exponent = .77): void {
   const unit = ringPoints(sides, exponent);
-  const layers = sections.map(([x, y, z, a, b]) => unit.map(([u, v]) =>
+  const layers = sections.map(([x, y, z, a, b]) => unit.map(([u, v]): Point =>
     axis === "y" ? [x + u * a, y, z + v * b] : [x, y + v * b, z + u * a]));
   for (let layer = 1; layer < layers.length; layer++) {
-    const start = layers[layer - 1], end = layers[layer];
+    const start = layers[layer - 1] ?? [], end = layers[layer] ?? [];
     for (let j = 0; j < sides; j++) {
       const k = (j + 1) % sides;
-      mesh.face([start[j], start[k], end[k], end[j]], paint, surfaceLight(start[j], start[k], end[k]));
+      const [sj = [], sk = [], ek = [], ej = []] = [start[j], start[k], end[k], end[j]];
+      mesh.face([sj, sk, ek, ej], paint, surfaceLight(sj, sk, ek));
     }
   }
-  mesh.face(layers[0], paint, .70);
-  mesh.face(layers.at(-1), paint, axis === "y" ? 1.04 : .97);
+  const first = layers[0], last = layers.at(-1);
+  if (first) mesh.face(first, paint, .70);
+  if (last) mesh.face(last, paint, axis === "y" ? 1.04 : .97);
 }
 
-export function panel(mesh, x, y, z, width, height, paint) {
+export function panel(mesh: MeshSink, x: number, y: number, z: number, width: number, height: number, paint: Material): void {
   const left = z - width / 2, right = z + width / 2;
   const top = y + height / 2, bottom = y - height / 2;
   mesh.face([[x, top, left], [x, top, right], [x, bottom, right], [x, bottom, left]], paint);
 }
 
-export function capsule(mesh, x, y, z, width, height, depth, paint, sides = 10) {
+export function capsule(mesh: MeshSink, x: number, y: number, z: number, width: number, height: number, depth: number,
+  paint: Material, sides = 10): void {
   shell(mesh, "x", [
     [x - depth, y, z, width * .81, height * .81],
     [x - depth * .56, y, z, width, height],

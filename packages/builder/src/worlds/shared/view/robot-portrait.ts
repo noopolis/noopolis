@@ -1,10 +1,16 @@
-// @ts-nocheck
 import { box, gradient, outlinePath, oval, shape, screw } from "./robot-paint.ts";
+import type { Look } from "./robot-paint.ts";
 import { dotScreen } from "./robot-display.ts";
 import { antenna, ears, shoulders, bumpers } from "./robot-shell.ts";
+import type { Tone } from "./robot-shell.ts";
 import { robotTones as enamel } from "../layout/robot-hardware.ts";
+import type { RobotHardware } from "../layout/robot-hardware.ts";
 
-const shapes = [
+// The outlines of one head: the shell and brow, and for a visored head its bezel and glass.
+interface Outline { shell: string; brow: string }
+interface VisorOutline extends Outline { bezel: string; glass: string }
+
+const shapes: readonly [VisorOutline, VisorOutline, Outline] = [
   {
     shell:
       "M21 103C16 71 39 48 73 42C97 37 129 39 150 49C173 60 184 83 178 112L173 132Q169 151 145 158Q110 170 69 161Q43 157 31 143Q24 131 21 103Z",
@@ -25,11 +31,11 @@ const shapes = [
     brow: "M31 84Q40 57 72 53Q111 43 139 56",
   },
 ];
-function optic(c, x, y, kind, look) {
+function optic(c: CanvasRenderingContext2D, x: number, y: number, kind: number, look: Look): void {
   c.save();
   c.translate(x + look.x * 3.6, y + look.y * 2.7);
-  const w = [9.5, 8.6, 12.5][kind],
-    h = [14.5, 15.5, 10.7][kind];
+  const w = [9.5, 8.6, 12.5][kind] ?? 9.5,
+    h = [14.5, 15.5, 10.7][kind] ?? 14.5;
   const bright = gradient(c, -w, -h, w, h, [
     [0, "#f0fff3"],
     [0.48, "#c2f5df"],
@@ -49,18 +55,20 @@ const mouths = [
   "M-8 -1Q0 -3 8 -2L8 1Q0 3 -8 2Z",
   "M-10 0Q-3 2 2 0L10 -4Q7 4 0 4Q-6 4 -10 0Z",
 ];
-function mouth(c, y, onGlass, variant) {
+function mouth(c: CanvasRenderingContext2D, y: number, onGlass: boolean, variant: number): void {
+  const outline = mouths[variant];
+  if (!outline) return;
   c.save();
   c.translate(100, y);
   if (!onGlass) {
     c.translate(0, 1.6);
-    shape(c, mouths[variant], "#e6e4cc");
+    shape(c, outline, "#e6e4cc");
     c.translate(0, -1.6);
   }
-  shape(c, mouths[variant], onGlass ? "#a3d6c1" : "#435752");
+  shape(c, outline, onGlass ? "#a3d6c1" : "#435752");
   c.restore();
 }
-function visor(c, form, h, look) {
+function visor(c: CanvasRenderingContext2D, form: VisorOutline, h: RobotHardware, look: Look): void {
   shape(
     c,
     form.bezel,
@@ -89,12 +97,12 @@ function visor(c, form, h, look) {
     dotScreen(c, h.display, h.eye, look);
     return;
   }
-  const spacing = [29, 25, 32][h.eye];
+  const spacing = [29, 25, 32][h.eye] ?? 29;
   optic(c, 100 - spacing, boxHead ? 100 : 101, h.eye, look);
   optic(c, 100 + spacing, boxHead ? 95 : 101, h.eye, look);
   mouth(c, boxHead ? 125 : 127, true, h.mouth);
 }
-function twinLenses(c, h, tone, look) {
+function twinLenses(c: CanvasRenderingContext2D, h: RobotHardware, tone: Tone, look: Look): void {
   shape(
     c,
     "M47 88Q52 69 71 68Q96 67 101 78Q111 67 130 69Q152 70 157 87L155 105Q148 125 130 126Q112 126 102 116Q92 126 72 125Q52 124 46 108Z",
@@ -139,7 +147,7 @@ function twinLenses(c, h, tone, look) {
   mouth(c, 139, false, h.mouth);
 }
 
-export function drawRobot(c, h, look = { x: 0, y: 0 }) {
+export function drawRobot(c: CanvasRenderingContext2D, h: RobotHardware, look: Look = { x: 0, y: 0 }): void {
   const { width, height } = c.canvas;
   c.setTransform(width / 200, 0, 0, height / 200, 0, 0);
   c.clearRect(0, 0, 200, 200);
@@ -147,6 +155,7 @@ export function drawRobot(c, h, look = { x: 0, y: 0 }) {
   c.lineJoin = "round";
   const tone = enamel[h.finish],
     form = shapes[h.head];
+  if (!tone || !form) return;
   shoulders(c, tone, h.chassis);
   c.save();
   c.translate(100 + h.stance * 1.4, 106);
@@ -173,7 +182,7 @@ export function drawRobot(c, h, look = { x: 0, y: 0 }) {
   );
   shape(c, form.brow, null, "rgba(255,255,237,.72)", 2.5);
   if (h.head === 2 && h.display === "optics") twinLenses(c, h, tone, look);
-  else visor(c, form.glass ? form : shapes[0], h, look);
+  else visor(c, "glass" in form ? form : shapes[0], h, look);
   screw(c, 40, h.head === 1 ? 151 : 134);
   screw(c, 157, h.head === 1 ? 145 : 134);
   c.save();

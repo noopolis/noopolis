@@ -1,28 +1,45 @@
-// @ts-nocheck
 import { openIntervene } from "../../../../../scripts/world-toolbox-driver.ts";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { beforeAll, describe, test } from "vitest";
 import { canalMetropolis, registryWorld } from "../../../../simulation/catalog/index.ts";
+import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import { emptyWorkspace, STORAGE, cityHome } from "@noopolis/model";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
+import { createDistrictView } from "./city-district-view.ts";
+import type { DistrictLabel } from "./city-district-view.ts";
+import type { DistrictFootprint } from "../layout/street-district-footprints.ts";
+import type { RoadSection } from "../layout/street-path-types.ts";
+import type { ScreenPoint } from "../../../shared/layout/scene-camera.ts";
+import type { Browser, Page } from "playwright-core";
+import type { Society } from "@noopolis/model";
 
-function smallTown() {
+// A value the scene must hold for the test to go on.
+function must<T>(value: T | null | undefined, what = "value"): T {
+  assert.ok(value !== null && value !== undefined, what + " exists");
+  return value;
+}
+type Spot = [number, number];
+
+function smallTown(): Society {
   const project = canalMetropolis(11);
-  const homes = new Map();
+  const homes = new Map<string | null, string>();
   for (const t of project.teams) {
     if (t.groupType === "Household" && !homes.has(t.parentId)) homes.set(t.parentId, t.id);
   }
-  const keep = new Set(homes.values());
+  const keep = new Set<string>(homes.values());
   project.people = project.people.filter(p => p.teamIds.some(id => keep.has(id)));
-  const occupied = new Set([...homes.keys(), ...project.people.flatMap(p => p.teamIds)]);
+  const occupied = new Set<string | null>([...homes.keys(), ...project.people.flatMap(p => p.teamIds)]);
   const byId = new Map(project.teams.map(team => [team.id, team]));
-  for (const id of occupied) if (byId.get(id)?.parentId) occupied.add(byId.get(id).parentId);
+  for (const id of occupied) {
+    const parent = id === null ? undefined : byId.get(id)?.parentId;
+    if (parent) occupied.add(parent);
+  }
   project.teams = project.teams.filter(t => occupied.has(t.id));
   for (const team of project.teams) for (const network of team.networks || [])
-    network.rooms = network.rooms.filter(room => room.members.every(id => occupied.has(id)));
+    if (network.rooms) network.rooms = network.rooms.filter(room => (room.members ?? []).every(id => occupied.has(id)));
   const ids = new Set([project.id, ...project.teams.map(t => t.id), ...project.people.map(p => p.id)]);
   project.relations = project.relations.filter(r => ids.has(r.from) && ids.has(r.to));
   project.name = "Canal neighborhoods";
@@ -30,51 +47,57 @@ function smallTown() {
   return project;
 }
 
-function glyphSamples(title, camera) {
-  const bands = new Map();
+interface Glyph { area: number; x: number; y: number }
+function glyphSamples(title: DistrictLabel, camera: SceneCamera): Glyph[] {
+  const bands = new Map<number, Glyph>();
   for (const face of title.mesh.faces) {
     if (face.points.length !== 3) continue;
-    const [a, b, c] = face.points.map(p => camera.project(title.worldPoint(p)));
+    const [a, b, c] = face.points.map(p => camera.project(title.worldPoint([p[0] ?? 0, p[1] ?? 0, p[2] ?? 0])));
+    if (!a || !b || !c) continue;
     const area = Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y));
     if (area <= .05) continue;
     const x = (a.x + b.x + c.x) / 3;
     const band = Math.floor((x - title.x + title.width / 2) * 10 / title.width);
-    if (!bands.has(band) || area > bands.get(band).area) bands.set(band, { area, x, y: (a.y + b.y + c.y) / 3 });
+    if (area > (bands.get(band)?.area ?? -Infinity)) bands.set(band, { area, x, y: (a.y + b.y + c.y) / 3 });
   }
   assert.ok(bands.size > 5, title.name + " has visible extruded glyph faces across the entire name");
   return [...bands.values()].sort((a, b) => b.area - a.area);
 }
 
-function contourSamples(footprint, camera) {
-  const groups = [];
+function contourSamples(footprint: DistrictFootprint, camera: SceneCamera): Spot[][] {
+  const groups: Spot[][] = [];
   for (const loop of footprint.loops) for (let i = 0; i < loop.length; i++) {
     const a = loop[i], b = loop[(i + 1) % loop.length];
+    if (!a || !b) continue;
     const from = camera.project([a[0], footprint.groundY, a[1]]), to = camera.project([b[0], footprint.groundY, b[1]]);
     if (Math.hypot(to.x - from.x, to.y - from.y) < 8) continue;
-    groups.push([.15, .38, .62, .85].map(t => [from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t]));
+    groups.push([.15, .38, .62, .85].map((t): Spot => [from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t]));
   }
   return groups;
 }
 
 // Read the screenshot, including the native WebGL buffer. The tooltip and
 // keyboard button are above the roofs. Probes here are along the actual curb.
-async function changedEdges(page, before, after, edges) {
+async function changedEdges(page: Page, before: Buffer, after: Buffer, edges: Spot[][]): Promise<number[]> {
   return page.evaluate(async ({ images, edges }) => {
-    const read = async source => {
+    const read = async (source: string) => {
       const image = new Image();
       image.src = "data:image/png;base64," + source;
       await image.decode();
       const canvas = new OffscreenCanvas(image.width, image.height), ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("A 2D context is required.");
       ctx.drawImage(image, 0, 0);
       return ctx.getImageData(0, 0, image.width, image.height);
     };
     const [a, b] = await Promise.all(images.map(read));
-    function changed([x, y]) {
+    if (!a || !b) throw new Error("Both screenshots are required.");
+    const left: ImageData = a, right: ImageData = b;
+    function changed([x, y]: Spot) {
       for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
         const px = Math.round(x) + dx, py = Math.round(y) + dy;
-        if (px < 0 || px >= a.width || py < 0 || py >= a.height) continue;
-        const k = (py * a.width + px) * 4;
-        if (Math.max(...[0, 1, 2].map(c => Math.abs(a.data[k + c] - b.data[k + c]))) > 14) return true;
+        if (px < 0 || px >= left.width || py < 0 || py >= left.height) continue;
+        const k = (py * left.width + px) * 4;
+        if (Math.max(...[0, 1, 2].map(c => Math.abs((left.data[k + c] ?? 0) - (right.data[k + c] ?? 0)))) > 14) return true;
       }
       return false;
     }
@@ -82,7 +105,7 @@ async function changedEdges(page, before, after, edges) {
   }, { images: [before, after].map(buffer => buffer.toString("base64")), edges });
 }
 
-async function saveEvidence(page, name) {
+async function saveEvidence(page: Page, name: string): Promise<void> {
   const folder = process.env.NOOPOLIS_LIVE_ARTIFACTS;
   if (!folder) return;
   await mkdir(folder, { recursive: true });
@@ -91,21 +114,21 @@ async function saveEvidence(page, name) {
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 describe.skipIf(!driver)("city titles highlight their own physical neighborhood and preserve map navigation and street editing", () => {
-  let browser, createDistrictView;
+  let browser: Browser | undefined;
   beforeAll(async () => {
-    const { chromium } = await import(driver);
-    ({ createDistrictView } = await import("./city-district-view.ts"));
-    browser = await chromium.launch({ headless: true, channel: "chrome" });
-    return () => browser.close();
+    const { chromium } = await (import(driver ?? "playwright-core") as Promise<typeof import("playwright-core")>);
+    const launched = await chromium.launch({ headless: true, channel: "chrome" });
+    browser = launched;
+    return () => launched.close();
   }, 75000);
-  for (const variant of ["town", "metropolis", "phone"]) test(variant, { timeout: 75000 }, async t => {
+  for (const variant of ["town", "metropolis", "phone"] as const) test(variant, { timeout: 75000 }, async t => {
     const mobile = variant === "phone", project = mobile ? registryWorld("society/european-summit-district") : variant === "metropolis" ? canalMetropolis(50) : smallTown();
     if (variant === "metropolis") assert.equal(project.people.length, 200);
     const city = project.sceneRenderer === "city" ? neighborhoodScene(project) : metropolisScene(project);
-    const page = await browser.newPage({ viewport: mobile ? { width: 390, height: 760 } : { width: 1380, height: 860 },
+    const page = await must(browser).newPage({ viewport: mobile ? { width: 390, height: 760 } : { width: 1380, height: 860 },
       hasTouch: mobile, deviceScaleFactor: 1, offline: true, reducedMotion: "reduce" });
     t.onTestFinished(() => page.close());
-    const errors = [];
+    const errors: string[] = [];
     page.on("pageerror", e => errors.push(e.message));
     page.setDefaultTimeout(6500);
     await page.addInitScript(({ key, workspace }) => localStorage.setItem(key, JSON.stringify(workspace)),
@@ -118,24 +141,25 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
     const pane = page.locator(".city-pane"), space = pane.locator(".orbit-space");
     await pane.locator(".city-district[data-orbit-id]").first().waitFor({ state: "attached" });
     await page.waitForSelector(".city-pane[data-live-tick]");
-    const viewport = await space.boundingBox();
+    const viewport = must(await space.boundingBox());
     const pixels = { ...cityHome, zoom: 1, orbitPan: { x: 0, y: 0 } };
-    const camera = plan => cityCamera(city.bounds, city.height, pixels, viewport.width, viewport.height, plan);
+    const camera = (plan: boolean) => cityCamera(city.bounds, city.height, pixels, viewport.width, viewport.height, plan);
     const iso = camera(false), view = createDistrictView(city.districtFootprints);
     const { titles } = view.prepare(iso, { plan: false });
     if (mobile) assert.deepEqual(titles.map(item => item.name), ["Lakeside neighborhood"]);
     else assert.ok(titles.length >= 2);
     const [first, second] = titles;
-    const glyph = title => glyphSamples(title, iso)[0];
-    const absolute = p => [viewport.x + p.x, viewport.y + p.y];
-    const preview = id => page.waitForFunction(expected =>
-      (document.querySelector(".city-pane").dataset.highlightedDistrict || null) === expected, id);
+    assert.ok(first);
+    const glyph = (title: DistrictLabel) => must(glyphSamples(title, iso)[0]);
+    const absolute = (p: { x: number; y: number }): Spot => [viewport.x + p.x, viewport.y + p.y];
+    const preview = (id: string | null) => page.waitForFunction(expected =>
+      (document.querySelector<HTMLElement>(".city-pane")?.dataset.highlightedDistrict || null) === expected, id);
     const scope = () => pane.getAttribute("data-city-scope");
     const snapshot = () => space.screenshot({ animations: "disabled" });
-    const label = title => pane.getByRole("button", { name: "Explore " + title.name, exact: true });
-    const goOver = async title => {
+    const label = (title: DistrictLabel) => pane.getByRole("button", { name: "Explore " + title.name, exact: true });
+    const goOver = async (title: DistrictLabel) => {
       const point = absolute(glyph(title));
-      assert.ok(await page.evaluate(([x,y]) => document.elementFromPoint(x,y)?.closest(".orbit-space") &&
+      assert.ok(await page.evaluate(([x,y]: Spot) => document.elementFromPoint(x,y)?.closest(".orbit-space") &&
         !document.elementFromPoint(x,y)?.closest("button"), point), "the pointer hits canvas lettering");
       await page.mouse.move(...point);
       await preview(title.id);
@@ -156,18 +180,19 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
       const road = pane.getByRole("button", { name: "Close road", exact: true });
       await road.click();
       await page.waitForSelector(".city-pane[data-street-tool='road']");
-      const noTitles = await snapshot(), probes = glyphSamples(first, iso).map(p => [p.x, p.y]);
-      const [ink] = await changedEdges(page, baseline, noTitles, [probes]);
+      const noTitles = await snapshot(), probes = glyphSamples(first, iso).map((p): Spot => [p.x, p.y]);
+      const [ink = 0] = await changedEdges(page, baseline, noTitles, [probes]);
       assert.ok(ink >= probes.length / 2, "the screenshot contains physical lettering along " + first.name);
       await road.click();
-      const a = contourSamples(city.districtFootprints.get(first.id), iso);
-      const b = contourSamples(city.districtFootprints.get(second.id), iso);
+      const footprints = must(city.districtFootprints), other = must(second);
+      const a = contourSamples(must(footprints.get(first.id)), iso);
+      const b = contourSamples(must(footprints.get(other.id)), iso);
       await goOver(first);
       const highlighted = await snapshot(), changed = await changedEdges(page, baseline, highlighted, a);
       assert.ok(changed.filter(hits => hits >= 2).length >= 2, "hover paints multiple physical edges of " + first.name);
       assert.equal(await scope(), original);
       await saveEvidence(page, variant + "-hover");
-      await goOver(second);
+      await goOver(other);
       const switched = await snapshot(), restored = await changedEdges(page, baseline, switched, a);
       assert.ok(changed.some((hits, i) => hits >= 2 && restored[i] === 0), first.name + " loses its outline on a switch");
       assert.ok((await changedEdges(page, baseline, switched, b)).filter(hits => hits >= 2).length >= 2);
@@ -178,7 +203,7 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
         const plan = pane.getByRole("button", { name: "Street plan", exact: true });
         await plan.click();
         await clear(); // The plan toggle floats over the render; its hover tint is not a street edge.
-        const planEdges = contourSamples(city.districtFootprints.get(first.id), camera(true));
+        const planEdges = contourSamples(must(footprints.get(first.id)), camera(true));
         const normalPlan = await snapshot();
         await label(first).hover();
         await preview(first.id);
@@ -201,12 +226,15 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
         assert.equal(await road.getAttribute("aria-pressed"), "true");
         await pane.getByRole("button", { name: "Street plan", exact: true }).click();
         // Pick a road in the open middle of the render, clear of the floating title card and tools.
-        const middle = item => camera(true).project(item.points[0].map((n, i) => (n + item.points.at(-1)[i]) / 2));
-        const section = city.streetPaths.roads.find(item => {
+        const middle = (item: RoadSection): ScreenPoint => {
+          const start = must(item.points[0]), end = must(item.points.at(-1));
+          return camera(true).project([(start[0] + end[0]) / 2, (start[1] + end[1]) / 2, (start[2] + end[2]) / 2]);
+        };
+        const section = must(city.streetPaths.roads.find(item => {
           if (item.points.length < 2) return false;
           const p = middle(item);
           return p.x > viewport.width * 0.35 && p.x < viewport.width * 0.8 && p.y > viewport.height * 0.3 && p.y < viewport.height * 0.8;
-        });
+        }));
         const point = absolute(middle(section));
         await page.mouse.move(...point);
         await page.waitForSelector('.city-pane[data-highlighted-section="' + section.id + '"]');

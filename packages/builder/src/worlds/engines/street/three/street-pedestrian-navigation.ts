@@ -1,20 +1,63 @@
-// @ts-nocheck
 import { buildingLayout } from "../../../shared/layout/building-layout.ts";
 import { pedestrianDiameter } from "../../../shared/layout/indoor-walk.ts";
 import { extendWalk, indoorEdges, pedestrianGraph, platformWalk, reverseWalkingGates } from "../layout/indoor-navigation.ts";
+import type { GateMark, ParkingSlot, WalkAnchor, WalkLeg, WalkNavigation } from "../layout/indoor-navigation.ts";
 import { buildingLocator } from "../../../shared/three/live-anchors.ts";
+import type { Located } from "../../../shared/three/live-anchor-types.ts";
 import { sceneKind, isBuildingSkin } from "@noopolis/model";
+import type { Society } from "@noopolis/model";
 import { busFootDistance } from "../../../shared/layout/street-bus-walk.ts";
+import type { BusPlace } from "../../../shared/layout/street-bus-walk.ts";
 import { transitWaitingPlaces } from "../layout/street-platform-crowd.ts";
+import type { CrowdRouter, WaitingPlaceFinder } from "../layout/street-platform-crowd.ts";
 import { moveParties } from "../../../shared/layout/street-walk-routes.ts";
+import type { BindRecord, WalkSession, WalkWorld } from "../../../shared/layout/street-walk-routes.ts";
+import type { StreetRoute } from "./street-router-types.ts";
 
-function participants(world) {
-  const routes = new Map();
+// Where a key puts an agent, as far as walking to it is concerned.
+export type PedestrianSpot = WalkAnchor & BusPlace & { siteId?: string; interiorScale?: number };
+export type PedestrianLocate = Located;
+
+interface PedestrianNavigation extends WalkNavigation {
+  foot_spacing?: number;
+  foot_starts?: Record<string, number>;
+  foot_places?: Record<string, Record<string, number>>;
+}
+// The world file the navigation is written into.
+export interface PedestrianWorld extends WalkWorld {
+  navigation?: PedestrianNavigation;
+  presence?: Record<string, string>;
+}
+export interface PedestrianStreets {
+  city: { residentScale?: number };
+  router: StreetRoute & CrowdRouter;
+  locate: PedestrianLocate;
+}
+
+// The gates a walker passes through, and the same gates for the way back or for one companion.
+type Binding = { via: GateMark[]; reverse_via?: GateMark[]; by_agent?: Record<string, Binding> };
+type Course = (id: string, via: GateMark[] | undefined, back: GateMark[] | undefined) => GateMark[] | Binding | undefined;
+
+// The walk to a waiting place, when the world file recorded one.
+function waitingWalk(slot: ReturnType<WaitingPlaceFinder>): ParkingSlot | undefined {
+  if (!slot) return undefined;
+  const { distance, path } = slot;
+  const legs: unknown = path && typeof path === "object" && "legs" in path ? path.legs : undefined;
+  return {
+    ...(typeof distance === "number" && { distance }),
+    ...(Array.isArray(legs) && { path: { legs: legs as WalkLeg[] } }),
+  };
+}
+
+const gatesOf = (value: unknown): GateMark[] | undefined => Array.isArray(value) ? value : undefined;
+
+function participants(world: WalkWorld): Map<string, Map<string, Set<string>>> {
+  const routes = new Map<string, Map<string, Set<string>>>();
   for (const action of moveParties(world)) {
-    if (!routes.has(action.route)) routes.set(action.route, new Map());
-    const byDriver = routes.get(action.route);
-    if (!byDriver.has(action.agent)) byDriver.set(action.agent, new Set());
-    const riders = byDriver.get(action.agent);
+    let byDriver = routes.get(action.route);
+    if (!byDriver) routes.set(action.route, byDriver = new Map());
+    let riders = byDriver.get(action.agent);
+    if (!riders) byDriver.set(action.agent, riders = new Set());
     for (const id of [action.agent, ...(action.with || [])]) riders.add(id);
   }
   return routes;
@@ -22,11 +65,11 @@ function participants(world) {
 
 // A departure rule is shared by an escort and its companions. Each actor
 // keeps their own walk from their seat, including when the rule is shared.
-function individualCourse(target, key, riders, course) {
+function individualCourse(target: BindRecord, key: "walk" | "access" | "exit", riders: Iterable<string>, course: Course): void {
   const original = target[key];
-  let primary, signature;
+  let primary: Binding | undefined, signature: string | undefined;
   for (const id of riders) {
-    const result = course(id, original?.via, original?.reverse_via);
+    const result = course(id, gatesOf(original?.via), gatesOf(original?.reverse_via));
     const binding = Array.isArray(result) ? { via: result } : result;
     if (!binding?.via?.length) continue;
     if (!primary) {
@@ -36,34 +79,36 @@ function individualCourse(target, key, riders, course) {
   }
 }
 
-export function installPedestrianNavigation(project, world, session, getStreets) {
+export function installPedestrianNavigation(project: Society, world: PedestrianWorld, session: WalkSession,
+  getStreets: () => PedestrianStreets | null | undefined): boolean {
   const actors = participants(world);
   if (!actors.size) return false;
   const streets = getStreets(), kind = sceneKind(project);
-  let locate = streets?.locate;
+  let locate: PedestrianLocate | undefined = streets?.locate;
   if (!locate) {
     if (!isBuildingSkin(kind)) return false;
     locate = buildingLocator(buildingLayout(project), project);
   }
-  const navigation = world.navigation || { nodes: [], links: [] };
+  const navigation: PedestrianNavigation = world.navigation || { nodes: [], links: [] };
   const streetScale = streets?.city.residentScale ?? 1;
   const graph = pedestrianGraph(navigation, streetScale);
   const waiting = streets && transitWaitingPlaces(world, streets.router);
   const unmapped = new Set(session.unmapped);
-  const cached = new Map(), resting = Object.create(null);
-  function place(key, id) {
+  const cached = new Map<string, Map<string, PedestrianSpot | undefined>>(), resting: Record<string, Record<string, number>> = Object.create(null);
+  function place(key: string, id: string): PedestrianSpot | undefined {
     if (unmapped.has(key)) return;
-    if (!cached.has(key)) cached.set(key, new Map());
-    const people = cached.get(key);
-    if (!people.has(id)) people.set(id, locate(session.anchors?.[key] || key, id));
+    let people = cached.get(key);
+    if (!people) cached.set(key, people = new Map());
+    // Street and building locators return a place with its door and indoor router, or an offstage marker.
+    if (!people.has(id)) people.set(id, locate?.(session.anchors?.[key] || key, id) as PedestrianSpot | undefined);
     return people.get(id);
   }
-  function standingNode(key, id) {
+  function standingNode(key: string, id: string): number | undefined {
     const point = place(key, id);
     if ((point?.inside || point?.parkPath) && Array.isArray(point.at)) return graph.index(point.at, point.interiorScale);
   }
   for (const [id, byDriver] of actors) {
-    const route = world.routes[id];
+    const route = world.routes?.[id];
     if (!route) continue;
     const riders = new Set([...byDriver.values()].flatMap(group => [...group]));
     if (route.clearance) {
@@ -80,20 +125,21 @@ export function installPedestrianNavigation(project, world, session, getStreets)
         }));
       }
     } else if (route.ride?.line && streets) {
-      const ride = route.ride, mode = world.services[ride.line].mode;
+      const ride = route.ride, line = route.ride.line, mode = world.services?.[line]?.mode;
       for (const entering of [true, false]) {
         const field = entering ? "access" : "exit";
         if (!ride[field]) continue;
         individualCourse(ride, field, riders, (id, via) => {
           const from = place(route.from, id), to = place(route.to, id);
-          const line = streets.router.transitJourney(mode, from?.siteId, to?.siteId, ride);
-          if (!line) return via;
+          const trip = streets.router.transitJourney(mode, from?.siteId, to?.siteId, ride);
+          if (!trip) return via;
           const anchor = entering ? from : to;
           const course = extendWalk(graph, via, entering ? indoorEdges(from) : [], entering ? [] : indoorEdges(undefined, to));
           const both = route.direction === "bidirectional";
           if (!entering && !both) return course;
-          const slot = waiting(mode, entering ? line.board : line.alight, id);
-          const platform = platformWalk(graph, course, slot, busFootDistance(anchor, entering ? line.access : line.egress, entering), entering);
+          const slot = waiting?.(mode === "bus" ? "bus" : "rail", entering ? trip.board : trip.alight, id);
+          const foot = busFootDistance(anchor ?? { at: [0, 0, 0] }, entering ? trip.access : trip.egress, entering);
+          const platform = platformWalk(graph, course, waitingWalk(slot), foot, entering);
           if (!both) return platform;
           // Every boarding starts at its own bay. Every alighting starts at the vehicle door.
           return { via: entering ? platform : course, reverse_via: reverseWalkingGates(entering ? course : platform) };
@@ -117,7 +163,7 @@ export function installPedestrianNavigation(project, world, session, getStreets)
   }
   if (!navigation.links.length) return false;
   navigation.foot_spacing = pedestrianDiameter * streetScale;
-  const starts = {};
+  const starts: Record<string, number> = {};
   for (const [id, origin] of Object.entries(world.presence || {})) {
     const node = standingNode(origin, id);
     if (node !== undefined) starts[id] = node;

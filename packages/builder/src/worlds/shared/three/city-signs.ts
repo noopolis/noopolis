@@ -1,25 +1,80 @@
-// @ts-nocheck
+import type { Point } from "../layout/scene-camera.ts";
 import { illuminated } from "./city-mesh.ts";
+import type { CityMesh } from "./city-mesh.ts";
 import { citySurfaceIndex } from "../layout/city-surfaces.ts";
 import { drawSignLine, measureSign } from "./city-sign-type.ts";
+import type { SignDraw, SignMeasure } from "./city-sign-type.ts";
 import { drawNativeSign, measureNativeSign } from "./city-sign-native.ts";
 
+// Face colour and metal return colour.
+type Finish = readonly [face: string, metal: string];
+const office: Finish = ["#a8d7fd", "#445f83"];
+const roman: Finish = ["#f4d28f", "#806146"];
 // Enamel faces and painted metal returns read against the roof from street level.
-const finishes = {
+const finishes: Readonly<Record<string, Finish>> = {
   press: ["#ff9279", "#823f42"], school: ["#aaeddc", "#376e69"],
   hospital: ["#9cdef3", "#40698a"], depot: ["#ffc562", "#90543d"],
   market: ["#ffe08b", "#88683f"], house: ["#f4e7cb", "#73625d"],
-  office: ["#a8d7fd", "#445f83"], roman: ["#f4d28f", "#806146"],
+  office, roman,
 };
 
-function lettering(name, width, desired, minimum = desired * .28) {
+// Where a placed name sits: its centre, size and the mesh faces it added.
+export interface PlacedSign {
+  name: string;
+  at: [number, number, number];
+  width: number;
+  height: number;
+  firstFace: number;
+  faceCount: number;
+}
+// A building or park shell, as far as a sign needs to know.
+export interface SignShell { width: number; depth: number; base: number; height: number }
+// A place whose name is mounted on its roof.
+export interface RoofPlace {
+  id: string;
+  name?: string | null | undefined;
+  kind: string;
+  use: string;
+  x: number;
+  z: number;
+  tower?: number | undefined;
+  cityArchitecture?: string | undefined;
+  shell: SignShell;
+  roofSign?: PlacedSign | undefined;
+}
+// A floating park whose name hangs over its canopy.
+export interface ParkPlace {
+  name?: string | null | undefined;
+  x: number;
+  z: number;
+  shell: { width: number; depth: number };
+  parkSign?: PlacedSign | undefined;
+}
+// A standalone organization shown with its roof open.
+export interface EntranceBuilding {
+  root?: { name?: string | null | undefined } | null | undefined;
+  width: number;
+  depth: number;
+  summit?: boolean | undefined;
+}
+
+// A name fitted to a width: its lines and the drawing routine that suits its script.
+interface Lettering {
+  lines: string[];
+  height: number;
+  width: number;
+  measure: SignMeasure;
+  draw: SignDraw;
+}
+
+function lettering(name: string | null | undefined, width: number, desired: number, minimum = desired * .28): Lettering | undefined {
   const text = name?.trim().replace(/\s+/gu, " ");
   if (!text) return;
   const native = !measureSign(text);
   const measure = native ? measureNativeSign : measureSign;
   const length = measure(text);
   if (!length || length * minimum > width * 2) return;
-  let lines = [text], longest = length;
+  let lines: string[] = [text], longest = length;
   // Prefer a single wordmark. A balanced break keeps longer names readable.
   if (length * desired > 1.27 * width) {
     for (let i = text.indexOf(" "); i !== -1; i = text.indexOf(" ", i + 1)) {
@@ -33,7 +88,8 @@ function lettering(name, width, desired, minimum = desired * .28) {
   return { lines, height, width: longest * height, measure, draw: native ? drawNativeSign : drawSignLine };
 }
 
-function mountedName(mesh, name, x, z, type, topAt, finish, lit = false) {
+function mountedName(mesh: CityMesh, name: string, x: number, z: number, type: Lettering,
+  topAt: (x: number) => number, finish: Finish, lit = false): PlacedSign {
   const h = type.height, span = type.width, depth = h * .16;
   const feet = [-.36, .36].map(offset => x + span * offset);
   const clearance = Math.max(...[-.49,-.36,-.2,0,.2,.36,.49].map(n => topAt(x + span * n)));
@@ -59,10 +115,10 @@ function mountedName(mesh, name, x, z, type, topAt, finish, lit = false) {
     faceCount: mesh.faces.length - first };
 }
 
-export function floatParkName(mesh, place, canopy) {
+export function floatParkName(mesh: CityMesh, place: ParkPlace, canopy: number): void {
   const { width, depth } = place.shell;
-  const type = lettering(place.name, width * .9, width * .135, 0);
-  if (!type) return;
+  const name = place.name, type = lettering(name, width * .9, width * .135, 0);
+  if (!type || !name) return;
   const { height: h, lines } = type, baseline = canopy + .22 + h * .32;
   const z = place.z + depth * .08, pitch = h * 1.38, firstFace = mesh.faces.length;
   for (const [i, line] of lines.entries()) {
@@ -70,36 +126,36 @@ export function floatParkName(mesh, place, canopy) {
       width: type.measure(line) * h, height: h, depth: h * .19, face: illuminated("#e3f4b6"), side: "#34664e" });
   }
   const height = h + (lines.length - 1) * pitch;
-  place.parkSign = { name: place.name, at: [place.x, baseline + height / 2, z], width: type.width, height,
+  place.parkSign = { name, at: [place.x, baseline + height / 2, z], width: type.width, height,
     firstFace, faceCount: mesh.faces.length - firstFace };
 }
 
-export function mountRoofName(mesh, place) {
+export function mountRoofName(mesh: CityMesh, place: RoofPlace): void {
   const owner = mesh.owners.get(place.id);
   if (!owner || !place.name || place.kind === "park") return;
   const { width, depth, base, height } = place.shell;
   const { x, z } = place;
   const roof = base + height;
-  const home = place.kind === "house", roman = place.cityArchitecture === "roman";
+  const home = place.kind === "house", isRoman = place.cityArchitecture === "roman";
   const cap = Math.min(2.6, width * (home ? .105 : place.tower ? .23 : .16));
   const type = lettering(place.name, width * (home ? .86 : .92), cap);
   if (!type) return;
   const signZ = z + depth * (home ? .41 : .34);
   const bounds = [x - width, x + width, signZ - .06, signZ + .06];
-  const roofFaces = owner.faces.filter(f => f.points.some(p => p[1] >= roof - .25));
+  const roofFaces = owner.faces.filter(f => f.points.some((p: Point) => (p[1] ?? 0) >= roof - .25));
   const surface = citySurfaceIndex(bounds, roofFaces);
-  const topAt = px => {
-    const y = surface.sample(px, signZ);
+  const topAt = (px: number): number => {
+    const y = surface.sample(px, signZ, false);
     return Number.isFinite(y) ? y : roof;
   };
   mesh.tag(place.id);
   place.roofSign = mountedName(mesh, place.name, x, signZ, type, topAt,
-    finishes[roman ? "roman" : home ? "house" : place.use] || finishes.office, !roman && !home);
+    finishes[isRoman ? "roman" : home ? "house" : place.use] || office, !isRoman && !home);
 }
 
 // Standalone organizations are displayed with the roof open. Their street-facing
 // cornice carries the name above the entrance, keeping the rooms visible.
-export function mountEntranceName(mesh, building) {
+export function mountEntranceName(mesh: CityMesh, building: EntranceBuilding): void {
   const name = building.root?.name;
   if (!name) return;
   const { width, depth } = building;
@@ -109,5 +165,5 @@ export function mountEntranceName(mesh, building) {
   const columns = Math.min(4.4, Math.max(2.4, type.width * .75));
   for (const side of [-1, 1]) mesh.box(side * columns / 2, .42, z, .16, 2.43, .26, "#718479");
   mesh.box(0, 2.83, z, Math.max(columns + .5, type.width + .15), .14, .35, "#8d9b89");
-  mountedName(mesh, name, 0, z, type, () => 2.97, building.summit ? finishes.roman : finishes.office, !building.summit);
+  mountedName(mesh, name, 0, z, type, () => 2.97, building.summit ? roman : office, !building.summit);
 }

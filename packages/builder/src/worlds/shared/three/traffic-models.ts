@@ -1,5 +1,8 @@
-// @ts-nocheck
 import { cityMesh, illuminated, materialRgb } from "./city-mesh.ts";
+import type { CityMesh, Material, MeshSink } from "./city-mesh.ts";
+import type { Point } from "../layout/scene-camera.ts";
+import type { RobotHardware } from "../layout/robot-hardware.ts";
+import type { BodyTraffic, RobotBody } from "./robot-body-render.ts";
 import { robotSeatHeight } from "./robot-body-chassis.ts";
 import { simpleSleepingRobot } from "./robot-body-sleep.ts";
 import { finishTintedMesh, instanceEnamel } from "./robot-body-geometry.ts";
@@ -8,29 +11,110 @@ import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
 const glass = "#385b64", tyres = "#34413f", chrome = "#b9cbc0", cream = "#f3e4be";
 const carColors = ["#e5805e", "#79a899", "#d2a45b", "#80a6b4", "#bc7c80", "#72988b", "#d6b884", "#8694ad", "#9db8ad"];
-const names = { walk: "walk", drive: "drive", car: "drive", bicycle: "cycle", cycle: "cycle",
-  bus: "bus", rail: "rail", train: "train", tram: "tram", horse: "horse", mount: "horse", cart: "cart", boat: "boat" };
-const templates = new Map();
-// Local saddle/support coordinates. Their height is the support surface, in model metres.
-const saddles = { cycle: [-.13, .658], cart: [-.36, .62], horse: [-.10, .99] };
+export type TrafficMode = "walk" | "drive" | "cycle" | "bus" | "rail" | "train" | "tram" | "horse" | "cart" | "boat";
+type Pair = readonly [number, number];
+// What one traffic body is drawn from: the mode's pose, the finish and the architecture.
+interface Style {
+  mode: TrafficMode;
+  hardware: RobotHardware;
+  enamel: string;
+  body: string;
+  roman: boolean;
+  parked: boolean | undefined;
+  bare: boolean;
+}
 
-function wheel(m, x, y, z, radius, depth, open = false, wood = false) {
-  const ring = (r, side) => Array.from({ length: 8 }, (_, i) => {
+// One moving body as the street's live frame describes it: a walker, rider, vehicle or passenger.
+export interface TrafficPose {
+  id?: string | undefined;
+  mode?: string | undefined;
+  at?: Point | undefined;
+  heading?: number | undefined;
+  scale?: number | undefined;
+  child?: boolean | undefined;
+  posture?: string | undefined;
+  offstage?: boolean | undefined;
+  moving?: boolean | undefined;
+  stride?: number | undefined;
+  stage?: string | undefined;
+  footFlow?: string | undefined;
+  alpha?: number | undefined;
+  navigation?: unknown;
+  architecture?: string | undefined;
+  rideId?: string | undefined;
+  driver?: string | undefined;
+  parked?: boolean | undefined;
+  parkingPlace?: unknown;
+  vehicleId?: unknown;
+  from?: unknown;
+  to?: unknown;
+  waiting?: unknown;
+  service?: unknown;
+  passengers?: unknown[] | undefined;
+  stop?: unknown;
+  nextStop?: unknown;
+  lap?: unknown;
+  layoverUntil?: unknown;
+  stopName?: unknown;
+  nextStopName?: unknown;
+}
+
+// The robot a traffic instance draws in detail: a walker, or the rider of a bicycle, cart or horse.
+export interface TrafficBody extends RobotBody {
+  id: string;
+}
+
+// A traffic pose placed in the world: its shared model, size, heading, stride and paint.
+export interface TrafficInstance extends BodyTraffic {
+  id: string;
+  mode: TrafficMode;
+  heading: number;
+  turn: readonly [number, number];
+  ink: readonly [number, number, number];
+  body?: TrafficBody;
+  footFlow?: string;
+  alpha?: number;
+  navigation?: unknown;
+  service?: unknown;
+  vehicleId?: unknown;
+  passengers?: unknown[];
+  stop?: unknown;
+  nextStop?: unknown;
+  lap?: unknown;
+  waiting?: unknown;
+  layoverUntil?: unknown;
+  stopName?: unknown;
+  nextStopName?: unknown;
+  driver?: string;
+  parked?: boolean | undefined;
+  parkingPlace?: unknown;
+  from?: unknown;
+  to?: unknown;
+}
+
+const names: Readonly<Record<string, TrafficMode>> = { walk: "walk", drive: "drive", car: "drive", bicycle: "cycle", cycle: "cycle",
+  bus: "bus", rail: "rail", train: "train", tram: "tram", horse: "horse", mount: "horse", cart: "cart", boat: "boat" };
+const templates = new Map<string, CityMesh>();
+// Local saddle/support coordinates. Their height is the support surface, in model metres.
+const saddles: Partial<Record<TrafficMode, Pair>> = { cycle: [-.13, .658], cart: [-.36, .62], horse: [-.10, .99] };
+
+// The quad between corners i and j of two rings.
+function strip(m: MeshSink, a: readonly Point[], b: readonly Point[], i: number, j: number, color: Material, light?: number): void {
+  const [a0, a1, b1, b0] = [a[i], a[j], b[j], b[i]];
+  if (a0 && a1 && b1 && b0) m.face([a0, a1, b1, b0], color, light);
+}
+
+function wheel(m: MeshSink, x: number, y: number, z: number, radius: number, depth: number, open = false, wood = false): void {
+  const ring = (r: number, side: number): Point[] => Array.from({ length: 8 }, (_, i): Point => {
     const a = i * Math.PI / 4;
     return [x + Math.cos(a) * r, y + Math.sin(a) * r, z + side * depth / 2];
   });
   const left = ring(radius, -1), right = ring(radius, 1), color = wood ? "#76573d" : tyres;
-  for (let i = 0; i < 8; i++) {
-    const j = (i + 1) % 8;
-    m.face([left[i], left[j], right[j], right[i]], color, .82);
-  }
+  for (let i = 0; i < 8; i++) strip(m, left, right, i, (i + 1) % 8, color, .82);
   for (const side of [-1, 1]) {
     const outside = side > 0 ? right : left;
     const inside = ring(radius * (open ? .74 : .52), side);
-    for (let i = 0; i < 8; i++) {
-      const j = (i + 1) % 8;
-      m.face([outside[i], outside[j], inside[j], inside[i]], color);
-    }
+    for (let i = 0; i < 8; i++) strip(m, outside, inside, i, (i + 1) % 8, color);
     if (!open) m.face(inside, chrome, .79);
     else {
       m.box(x, y - radius * .78, z + side * depth * .48, .038, radius * 1.56, .022, wood ? "#d1ab72" : chrome);
@@ -40,18 +124,15 @@ function wheel(m, x, y, z, radius, depth, open = false, wood = false) {
 }
 
 // Extrude a profile along the axle. The two ends give windscreens and boat bows a clear silhouette.
-function profile(m, points, width, color, edges = []) {
-  const side = z => points.map(([x, y]) => [x, y, z]);
+function profile(m: MeshSink, points: readonly Pair[], width: number, color: Material, edges: readonly Material[] = []): void {
+  const side = (z: number): Point[] => points.map(([x, y]): Point => [x, y, z]);
   const left = side(-width / 2), right = side(width / 2);
   m.face(left, color, .8);
   m.face(right, color, .94);
-  for (let i = 0; i < points.length; i++) {
-    const j = (i + 1) % points.length;
-    m.face([left[i], left[j], right[j], right[i]], edges[i] || color);
-  }
+  for (let i = 0; i < points.length; i++) strip(m, left, right, i, (i + 1) % points.length, edges[i] || color);
 }
 
-function car(m, { body }) {
+function car(m: MeshSink, { body }: Pick<Style, "body">): void {
   m.box(0, .18, 0, 2.34, .3, 1.04, body);
   profile(m, [[-.89, .47], [-.59, .87], [.27, .88], [.72, .47]], .85, glass, [glass, body, "#88acaf"]);
   m.box(-.13, .87, 0, .88, .06, .89, body);
@@ -65,7 +146,7 @@ function car(m, { body }) {
   }
 }
 
-function bus(m) {
+function bus(m: MeshSink): void {
   const length = 4.18, width = 1.12, half = length / 2, body = "#518f91";
   m.box(0, .13, 0, length - .16, .3, width - .12, tyres);
   m.box(0, .28, 0, length, .44, width, body);
@@ -83,7 +164,7 @@ function bus(m) {
   m.box(-.59, 1.31, 0, .9, .1, .75, "#adc2b8");
 }
 
-function railcar(m, { mode }) {
+function railcar(m: MeshSink, { mode }: Pick<Style, "mode">): void {
   const train = mode === "train", half = train ? 2.96 : 2.02, width = train ? 1 : .92;
   const roof = train ? 1.43 : 1.13, cab = train ? .62 : .23;
   const body = train ? "#d8dbd0" : "#d88a53", band = train ? "#507898" : "#933f3d";
@@ -110,13 +191,13 @@ function railcar(m, { mode }) {
     for (const x of [-1.16, 1.16]) m.box(x,roof+.07,0,.61,.036,.56,"#9aacae");
   } else {
     m.box(0,.35,0,.17,.81,width + .055,"#635d58");
-    const elbow = [[-.25,roof+.02],[.02,roof+.205],[.26,roof+.105],[.015,roof+.16]];
+    const elbow: Pair[] = [[-.25,roof+.02],[.02,roof+.205],[.26,roof+.105],[.015,roof+.16]];
     profile(m, elbow, .056, "#425752");
     m.box(.02,roof+.20,0,.14,.035,.53,chrome);
   }
 }
 
-function robot(m, { hardware: h, enamel }, x = 0, y = 0, seated = false) {
+function robot(m: MeshSink, { hardware: h, enamel }: Pick<Style, "hardware" | "enamel">, x = 0, y = 0, seated = false): void {
   const width = h.chassis === "armoured" ? .48 : h.chassis === "scout" ? .36 : .42;
   const hip = seated ? .14 : .44;
   for (const side of [-1, 1]) {
@@ -139,7 +220,7 @@ function robot(m, { hardware: h, enamel }, x = 0, y = 0, seated = false) {
   }
 }
 
-function cycle(m, style) {
+function cycle(m: MeshSink, style: Style): void {
   for (const x of [-.54, .56]) wheel(m, x, .304, 0, .30, .064, true);
   profile(m, [[-.55, .30], [-.13, .61], [.05, .31], [-.47, .30]], .07, "#466662");
   profile(m, [[-.07, .33], [.41, .65], [.48, .68], [.025, .29]], .062, style.enamel);
@@ -149,7 +230,7 @@ function cycle(m, style) {
   if (!style.bare) robot(m, style, -.1, .48, true);
 }
 
-function horse(m, x) {
+function horse(m: MeshSink, x: number): void {
   const coat = "#a77c57";
   m.box(x, .57, 0, 1.08, .42, .39, coat);
   for (const end of [-1, 1]) for (const side of [-1, 1])
@@ -160,7 +241,7 @@ function horse(m, x) {
   m.box(x - .55, .48, 0, .12, .44, .11, "#655344");
 }
 
-function cart(m, style) {
+function cart(m: MeshSink, style: Style): void {
   horse(m, .78);
   for (const side of [-1, 1]) {
     wheel(m, -.62, .363, side * .455, .355, .109, true, true);
@@ -171,13 +252,10 @@ function cart(m, style) {
   if (!style.parked && !style.bare) robot(m, style, -.36, .60, true);
 }
 
-function boat(m, { roman }) {
-  const bottom = [[-1.51, -.12, -.31], [.78, -.12, -.38], [1.61, -.12, 0], [.78, -.12, .38], [-1.51, -.12, .31]];
-  const deck = bottom.map(([x, , z]) => [x * 1.12, .23, z * 1.58]);
-  for (let i = 0; i < deck.length; i++) {
-    const j = (i + 1) % deck.length;
-    m.face([bottom[i], bottom[j], deck[j], deck[i]], roman ? "#a77a4f" : "#4c7175", .86);
-  }
+function boat(m: MeshSink, { roman }: Pick<Style, "roman">): void {
+  const bottom: Point[] = [[-1.51, -.12, -.31], [.78, -.12, -.38], [1.61, -.12, 0], [.78, -.12, .38], [-1.51, -.12, .31]];
+  const deck = bottom.map(([x = 0, , z = 0]): Point => [x * 1.12, .23, z * 1.58]);
+  for (let i = 0; i < deck.length; i++) strip(m, bottom, deck, i, (i + 1) % deck.length, roman ? "#a77a4f" : "#4c7175", .86);
   m.face(deck, "#d3ae7e");
   if (roman) {
     m.box(.07, .24, 0, .075, 1.72, .07, "#866547");
@@ -188,64 +266,71 @@ function boat(m, { roman }) {
   }
 }
 
-const build = { drive: car, bus, rail: railcar, train: railcar, tram: railcar, cycle, walk: robot, cart, boat,
-  horse(m, style) { horse(m, 0); if (!style.bare) robot(m, style, -.10, .93, true); } };
+const build: Readonly<Record<TrafficMode, (m: MeshSink, style: Style) => void>> = { drive: car, bus, rail: railcar, train: railcar, tram: railcar, cycle, walk: robot, cart, boat,
+  horse(m: MeshSink, style: Style): void { horse(m, 0); if (!style.bare) robot(m, style, -.10, .93, true); } };
 
-function template(mode, hardware, architecture, parked, bare = false) {
+function template(mode: TrafficMode, hardware: RobotHardware, architecture: string, parked: boolean | undefined,
+  bare = false): CityMesh {
   const hasRider = mode === "walk" || mode === "cycle" || mode === "horse" || mode === "cart";
   const roman = architecture === "roman";
   const key = bare ? mode + "/carrier" : hasRider
     ? [mode, hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0,
       mode === "cart" && !!parked].join("/")
     : mode === "boat" ? mode + roman : mode;
-  if (!templates.has(key)) {
+  let model = templates.get(key);
+  if (!model) {
     const mesh = cityMesh();
     build[mode](mesh, { mode, hardware, enamel: instanceEnamel, body: instanceEnamel, roman, parked, bare });
     const radius = .22 + mesh.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0);
-    finishTintedMesh(mesh, radius);
-    templates.set(key, mesh);
+    model = finishTintedMesh(mesh, radius);
+    templates.set(key, model);
   }
-  return templates.get(key);
+  return model;
 }
 
-export function trafficInstances(poses, architecture = "modern") {
-  const rides = new Set(), instances = [];
+export function trafficInstances(poses: readonly TrafficPose[], architecture = "modern"): TrafficInstance[] {
+  const rides = new Set<string>(), instances: TrafficInstance[] = [];
   for (const pose of poses) {
-    const mode = names[String(pose.mode || "").toLowerCase()];
-    if (!mode || !pose.id || pose.offstage || pose.at?.length !== 3 || !pose.at.every(Number.isFinite)) continue;
-    const ride = mode !== "walk" && pose.rideId;
-    const heading = Number.isFinite(pose.heading) ? pose.heading : 0;
-    const turn = [Math.cos(heading), Math.sin(heading)];
+    const mode = names[String(pose.mode || "").toLowerCase()], poseId = pose.id, at = pose.at;
+    if (!mode || !poseId || pose.offstage || at?.length !== 3 || !at.every(Number.isFinite)) continue;
+    const ride = mode !== "walk" ? pose.rideId : undefined;
+    const heading = typeof pose.heading === "number" && Number.isFinite(pose.heading) ? pose.heading : 0;
+    const turn: readonly [number, number] = [Math.cos(heading), Math.sin(heading)];
     if (ride) {
       // A route can host several departures. Only passengers riding here, in
       // this direction, occupy the same visible vehicle.
-      const here = [mode, ride, ...pose.at.map(n => Math.round(n * 50)), ...turn.map(n => Math.round(n * 100))].join("/");
+      const here = [mode, ride, ...at.map(n => Math.round(n * 50)), ...turn.map(n => Math.round(n * 100))].join("/");
       if (rides.has(here)) continue;
       rides.add(here);
     }
-    const id = ride || pose.id, hardware = robotHardware(String(pose.driver || pose.id));
-    const scale = (Number.isFinite(pose.scale) && pose.scale > 0 ? pose.scale : 1) *
+    const id = ride || poseId, hardware = robotHardware(String(pose.driver || poseId));
+    const scale = (typeof pose.scale === "number" && pose.scale > 0 ? pose.scale : 1) *
       (pose.child && pose.posture !== "sleeping" && (mode === "walk" || mode === "cycle") ? .77 : 1);
     const style = pose.architecture || architecture;
-    let body;
-    if (mode === "walk") body = { id: pose.id, hardware, posture: pose.posture === "sleeping" ? "sleeping" : "standing",
+    let body: TrafficBody | undefined;
+    const saddle = saddles[mode];
+    if (mode === "walk") body = { id: poseId, hardware, posture: pose.posture === "sleeping" ? "sleeping" : "standing",
       idle: (!pose.moving && !pose.stride) || pose.stage === "waiting" || pose.footFlow === "waiting" };
-    else if (saddles[mode] && !pose.parked) {
-      const [x, surface] = saddles[mode];
-      const at = [pose.at[0] + x * scale * turn[0], pose.at[1] + (surface - robotSeatHeight) * scale, pose.at[2] + x * scale * turn[1]];
-      body = { id: pose.driver || pose.id, hardware, posture: "riding", at, carrierMesh: template(mode, hardware, style, false, true) };
+    else if (saddle && !pose.parked) {
+      const [x, surface] = saddle, [ax = 0, ay = 0, az = 0] = at;
+      const seat: Point = [ax + x * scale * turn[0], ay + (surface - robotSeatHeight) * scale, az + x * scale * turn[1]];
+      body = { id: pose.driver || poseId, hardware, posture: "riding", at: seat, carrierMesh: template(mode, hardware, style, false, true) };
     }
-    instances.push({ id, mode, at: pose.at, heading, scale, turn,
-      ...(body && { body }), ...(pose.footFlow && { footFlow: pose.footFlow }), ...(pose.alpha !== undefined && { alpha: pose.alpha }),
-      ...(pose.navigation && { navigation: pose.navigation }),
-      ...(pose.service && { service: pose.service, vehicleId: pose.vehicleId, passengers: pose.passengers || [],
-        stop: pose.stop, nextStop: pose.nextStop, lap: pose.lap, waiting: pose.waiting,
-        layoverUntil: pose.layoverUntil, stopName: pose.stopName, nextStopName: pose.nextStopName }),
-      ...(pose.driver && { driver: pose.driver, vehicleId: pose.vehicleId, parked: pose.parked,
-        parkingPlace: pose.parkingPlace, waiting: pose.waiting, from: pose.from, to: pose.to }),
-      step: mode === "walk" && !body.idle && Number.isFinite(pose.stride) ? Math.sin(pose.stride * 7 / scale) : 0,
-      ink: materialRgb(mode === "drive" ? carColors[hardware.finish] : robotEnamel(hardware)),
-      mesh: body?.posture === "sleeping" ? simpleSleepingRobot(hardware) : template(mode, hardware, style, pose.parked) });
+    const stride = pose.stride;
+    const instance: TrafficInstance = { id, mode, at, heading, scale, turn,
+      step: mode === "walk" && !body?.idle && typeof stride === "number" && Number.isFinite(stride) ? Math.sin(stride * 7 / scale) : 0,
+      ink: materialRgb(mode === "drive" ? carColors[hardware.finish] ?? "#e5805e" : robotEnamel(hardware)),
+      mesh: body?.posture === "sleeping" ? simpleSleepingRobot(hardware) : template(mode, hardware, style, pose.parked) };
+    if (body) instance.body = body;
+    if (pose.footFlow) instance.footFlow = pose.footFlow;
+    if (pose.alpha !== undefined) instance.alpha = pose.alpha;
+    if (pose.navigation) instance.navigation = pose.navigation;
+    if (pose.service) Object.assign(instance, { service: pose.service, vehicleId: pose.vehicleId, passengers: pose.passengers || [],
+      stop: pose.stop, nextStop: pose.nextStop, lap: pose.lap, waiting: pose.waiting,
+      layoverUntil: pose.layoverUntil, stopName: pose.stopName, nextStopName: pose.nextStopName });
+    if (pose.driver) Object.assign(instance, { driver: pose.driver, vehicleId: pose.vehicleId, parked: pose.parked,
+      parkingPlace: pose.parkingPlace, waiting: pose.waiting, from: pose.from, to: pose.to });
+    instances.push(instance);
   }
   return instances;
 }

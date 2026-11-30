@@ -1,8 +1,9 @@
-// @ts-nocheck
 import { placeStreetLights } from "./street-light-placement.ts";
 import { paintBridgeSteps, steppedBridge } from "../layout/street-footbridge.ts";
+import type { Point3, StreetNetwork } from "../layout/street-path-types.ts";
+import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 
-function strip(mesh, from, to, width, lift, color) {
+function strip(mesh: CityMesh, from: Point3, to: Point3, width: number, lift: number, color: string): void {
   const dx = to[0] - from[0],
     dz = to[2] - from[2],
     length = Math.hypot(dx, dz);
@@ -18,21 +19,22 @@ function strip(mesh, from, to, width, lift, color) {
     ],
     color,
   );
-  mesh.faces.at(-1).pavement = true;
+  const face = mesh.faces.at(-1);
+  if (face) face.pavement = true;
 }
-const between = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const between = (a: Point3, b: Point3, t: number): Point3 => [0, 1, 2].map((i) => a[i]! + (b[i]! - a[i]!) * t) as Point3;
 
 // Paint the public foot network. Installed transit lines add their own track and stops.
-export function paintStreetPaths(mesh, paths, city, metro) {
+export function paintStreetPaths(mesh: CityMesh, paths: StreetNetwork, city?: Parameters<typeof placeStreetLights>[2] | null, metro?: boolean): void {
   mesh.tag(null);
   for (const edge of paths.walk.edges) {
     const { from, to, surface, length } = edge;
     if (surface === "boarding" || surface === "parking-access") continue;
     if (surface === "crossing") {
       if (length < 0.6) continue;
-      const at = (t) => {
+      const at = (t: number): Point3 => {
         const p = between(from, to, t);
-        p[1] = paths.roadHeight(p[0], p[2]) + 0.013;
+        p[1] = (paths.roadHeight ? paths.roadHeight(p[0], p[2]) : p[1]) + 0.013;
         return p;
       };
       const stripes = Math.max(2, Math.round(length / 0.62));
@@ -56,7 +58,7 @@ export function paintStreetPaths(mesh, paths, city, metro) {
   }
   for (const { at, heading, length, width } of paths.parking.values()) {
     const dx = Math.cos(heading), dz = Math.sin(heading);
-    const mark = (along, side) => [at[0] + dx * along - dz * side, at[1] + .012, at[2] + dz * along + dx * side];
+    const mark = (along: number, side: number): Point3 => [at[0] + dx * along - dz * side, at[1] + .012, at[2] + dz * along + dx * side];
     for (const sign of [-1, 1]) {
       const end = sign * length / 2;
       strip(mesh, mark(end, width * .38), mark(end, width / 2), .055, .002, paths.roman ? "#a99a7e" : "#cbc5ae");

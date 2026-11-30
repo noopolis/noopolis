@@ -1,5 +1,5 @@
-// @ts-nocheck
 import { illuminated } from "./city-mesh.ts";
+import type { CityMesh } from "./city-mesh.ts";
 import { chair } from "./city-interiors.ts";
 import { graphite, ringPoints, shell } from "./robot-body-geometry.ts";
 
@@ -11,26 +11,31 @@ const squareness = 0.4;
 const enamel = "#a9bdb9", inner = "#d9ddcf", rim = "#7d9392", socket = "#26383a";
 const glow = illuminated("#a8efe2"), voice = illuminated("#f3d58c");
 
-export function headRadii(b) {
+// A mind building: the footprint the head is sized to.
+export interface HeadBounds { width: number; depth: number }
+type Rim = readonly [number, number, number, number];
+
+export function headRadii(b: HeadBounds): [number, number] {
   return [b.width / 2 + 1.9, b.depth / 2 + 1.9];
 }
 
 // Points on the head's rounded outline; v = +1 is the face.
-function outline(a, c, y, sides = 48) {
-  return ringPoints(sides, squareness).map(([u, v]) => [u * a, y, v * c, v]);
+function outline(a: number, c: number, y: number, sides = 48): Rim[] {
+  return ringPoints(sides, squareness).map(([u, v]): Rim => [u * a, y, v * c, v]);
 }
 
 // Back of the skull stands tall behind the compartments; the brow at the face stays low.
-const crown = v => 0.95 + 4.6 * ((1 - v) / 2) ** 1.5;
+const crown = (v: number): number => 0.95 + 4.6 * ((1 - v) / 2) ** 1.5;
 
-function cranium(m, a, c) {
+function cranium(m: CityMesh, a: number, c: number): void {
   const base = 0.5, thick = 0.38;
   const outer = outline(a, c, base), core = outline(a - thick, c - thick, base);
   for (let j = 0; j < outer.length; j++) {
     const k = (j + 1) % outer.length;
     const [o0, o1, i0, i1] = [outer[j], outer[k], core[j], core[k]];
+    if (!o0 || !o1 || !i0 || !i1) continue;
     const h0 = crown(o0[3]), h1 = crown(o1[3]);
-    const up = (p, h) => [p[0], h, p[2]];
+    const up = (p: Rim, h: number): [number, number, number] => [p[0], h, p[2]];
     m.face([up(o0, base), up(o1, base), up(o1, h1), up(o0, h0)], enamel, 0.78 + 0.18 * Math.max(0, o0[3]));
     m.face([up(i1, base), up(i0, base), up(i0, h0), up(i1, h1)], inner, 0.9);
     m.face([up(o0, h0), up(o1, h1), up(i1, h1), up(i0, h0)], rim, 1.02);
@@ -39,7 +44,7 @@ function cranium(m, a, c) {
   m.face(outline(a - thick, c - thick, 0.69).map(p => p.slice(0, 3)), "#8fa29f", 0.95);
 }
 
-function face(m, a, c) {
+function face(m: CityMesh, a: number, c: number): void {
   const front = c - 0.12;
   for (const side of [-1, 1]) {
     // Visors in dark sockets, like the small robots' optics, under a brow bar.
@@ -61,7 +66,7 @@ function face(m, a, c) {
   for (let i = 0; i < 5; i++) m.box(0, -4.86 + i * 0.22, front + 0.22, a * 0.56, 0.08, 0.1, i % 2 ? voice : "#b9c4bf");
 }
 
-export function robotHead(m, b) {
+export function robotHead(m: CityMesh, b: HeadBounds): { top: number; bottom: number } {
   const [a, c] = headRadii(b);
   // Shoulders, then a ribbed neck under the jaw.
   shell(m, "y", [
@@ -88,7 +93,8 @@ export function robotHead(m, b) {
 
 // Each mind compartment holds a pod suited to whoever sits in it, around an ordinary
 // seat so the robot sits exactly as it would on a chair.
-export function mindPod(m, x, z, tint, person, heading) {
+export function mindPod(m: CityMesh, x: number, z: number, tint: string, person: { role?: string | null | undefined },
+  heading?: number): void {
   const role = (person.role || "").toLowerCase();
   const shadow = role.includes("shadow"), persona = role.includes("persona");
   const shellColor = shadow ? "#3e3a4a" : persona ? "#c9a46a" : "#5e7f96";
@@ -111,7 +117,7 @@ export function mindPod(m, x, z, tint, person, heading) {
 }
 
 // The council's round table, with the chamber's ring of standing places around it.
-export function councilTable(m, x, z, tint) {
+export function councilTable(m: CityMesh, x: number, z: number, tint: string): [number, number, number] {
   m.oval(x, 0.19, z, 2.25, 1.95, tint, 32);
   m.box(x, 0.2, z, 0.42, 0.44, 0.42, "#8b7963");
   m.oval(x, 0.64, z, 1.2, 0.95, "#d2b184", 28);

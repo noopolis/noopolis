@@ -21,7 +21,7 @@ interface Camera { project(at: number[]): Point }
 interface Resident { id: string; teamIds: string[]; householdRole?: string }
 interface Place { id: string; anchor: number[]; members: Resident[]; plan: { floors: { people: Resident[] }[][] } }
 interface City { bounds: unknown; places: Map<string, Place> }
-const layout = cityLayout as unknown as (society: unknown) => City;
+const layout = cityLayout as (society: Parameters<typeof cityLayout>[0]) => ReturnType<typeof cityLayout> & City;
 const camera = cityCamera as (bounds: unknown, height: number, view: object, width: number, depth: number) => Camera;
 const pick = placeAt as (mesh: unknown, view: Camera, x: number, y: number) => string | null;
 type Marked = Window & { firstCityCanvas?: Element | null };

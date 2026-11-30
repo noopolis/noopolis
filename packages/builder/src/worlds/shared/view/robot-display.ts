@@ -1,7 +1,8 @@
-// @ts-nocheck
 import { box } from "./robot-paint.ts";
+import type { Look } from "./robot-paint.ts";
+import type { RobotDisplay } from "../layout/robot-hardware.ts";
 
-const faces = {
+const faces: Readonly<Record<Exclude<RobotDisplay, "optics">, readonly string[]>> = {
   matrix: [
     "...............",
     "..##.......##..",
@@ -21,17 +22,18 @@ const faces = {
     ".....#####.....",
   ],
 };
-const phosphors = [
+const phosphors: readonly (readonly [string, string])[] = [
   ["#acf6df", "#285450"],
   ["#ffd68b", "#58442c"],
   ["#b4dbff", "#344a61"],
 ];
-export function dotScreen(c, display, color, look) {
+export function dotScreen(c: CanvasRenderingContext2D, display: Exclude<RobotDisplay, "optics">, color: number,
+  look: Look): void {
   const pattern = faces[display],
-    [on, off] = phosphors[color];
+    [on = "#acf6df", off = "#285450"] = phosphors[color] ?? [];
   c.save();
   for (let row = 0; row < pattern.length; row++) {
-    for (let col = 0; col < pattern[row].length; col++) {
+    for (let col = 0; col < (pattern[row] ?? "").length; col++) {
       // A matrix changes illuminated cells in whole steps as the pointer passes.
       const move = display === "matrix" && row < 4 ? Math.round(look.x) : 0;
       const shiftY = display === "matrix" && row < 4 ? Math.round(look.y * 0.65) : 0;
