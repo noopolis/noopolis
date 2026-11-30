@@ -11,7 +11,7 @@ import { buildingLocator, streetLocator } from "./live-anchors.js";
 import { robotSeatHeight } from "./robot-body-chassis.js";
 import { robotEnamel, robotHardware } from "./robot-design.js";
 import { sceneBranch } from "@noopolis/model";
-import { summitScene } from "../../engines/building/canvas2d/summit-scene.js";
+import { summitScene } from "../../engines/building/view/summit-scene.ts";
 import { summitWorld } from "../../../simulation/summit/index.ts";
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} should equal ${b}`);

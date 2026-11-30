@@ -5,7 +5,7 @@ import { romanEmpireScene } from "../../engines/street/canvas2d/roman-empire-sce
 import { metropolisScene, neighborhoodScene } from "../../engines/street/canvas2d/street-models.js";
 import { buildingMesh } from "./building-mesh.js";
 import { cutawayBuilder } from "./city-cutaway.js";
-import { summitScene } from "../../engines/building/canvas2d/summit-scene.js";
+import { summitScene } from "../../engines/building/view/summit-scene.ts";
 import { canalWard, presets, projectFromTemplate, registryWorld } from "../../../simulation/catalog/index.ts";
 import { visibleSpans } from "./city-mesh.js";
 import { cityCamera, placeAt } from "./city-painter.js";

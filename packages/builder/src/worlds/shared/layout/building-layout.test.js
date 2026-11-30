@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { sceneKind } from "@noopolis/model";
 import { buildingLayout } from "./building-layout.ts";
 import { buildingMesh } from "../canvas2d/building-mesh.js";
-import { summitScene } from "../../engines/building/canvas2d/summit-scene.js";
+import { summitScene } from "../../engines/building/view/summit-scene.ts";
 import { cityCamera, placeAt } from "../canvas2d/city-painter.js";
 import { summitWorld, evianReplay } from "../../../simulation/summit/index.ts";
 import { canalWard, projectFromTemplate, presets } from "../../../simulation/catalog/index.ts";

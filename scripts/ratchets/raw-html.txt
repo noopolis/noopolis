@@ -1,7 +1,5 @@
 # Files that still assign innerHTML or outerHTML or call insertAdjacentHTML.
 # Only remove lines: scripts/ratchets.test.ts fails when a listed file no longer offends.
-packages/builder/src/worlds/engines/building/canvas2d/building-labels.js
-packages/builder/src/worlds/engines/building/canvas2d/building-view.js
 packages/builder/src/worlds/shared/canvas2d/city-labels.js
 packages/builder/src/worlds/shared/canvas2d/world-kpis.js
 packages/builder/src/worlds/shared/canvas2d/street-rooms.js

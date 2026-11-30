@@ -1,0 +1,108 @@
+// The materials of the building renderer. They share one program (the city shader: vertex colours,
+// daylight, lamps, instanced bodies and weather) and differ in uniforms and GPU state. Draw order is
+// the frame's order, so every material is opaque to three.js and blends through CustomBlending.
+import {
+  CustomBlending, DoubleSide, EqualDepth, FrontSide, LessEqualDepth, NoBlending, OneFactor, OneMinusSrcAlphaFactor,
+  RawShaderMaterial, SrcAlphaFactor,
+} from "three";
+import { sceneFragmentShader, sceneInkShader, trafficAttributes } from "../../../shared/three/shader-chunks.ts";
+import type { SceneLighting } from "./building-frame.ts";
+
+const vertexShader = `attribute vec3 position;
+attribute vec3 color;
+attribute float particleAlpha;
+uniform mat4 projectionMatrix;
+varying float coverage;
+${trafficAttributes}
+${sceneInkShader}
+void main(){
+  vec3 world=trafficPass?worldPoint(position):position;
+  coverage=particleAlpha;
+  gl_Position=projectionMatrix*vec4(world,1.0);
+  sceneInk(color);
+}`;
+
+// A model at full opacity, its depth alone, or its colour blended over the depth it laid down.
+export type ModelPass = "solid" | "depth" | "blend";
+interface Uniform<T> { value: T }
+
+export class SceneMaterials {
+  private readonly gain: Uniform<number[]> = { value: [1, 1, 1] };
+  private readonly glow: Uniform<number> = { value: 0 };
+  private readonly fixed = new Map<string, RawShaderMaterial>();
+  private readonly blends: RawShaderMaterial[] = [];
+  private usedBlends = 0;
+
+  // Starts a frame: pooled blend materials are handed out again from the first.
+  begin(lighting: SceneLighting): void {
+    this.gain.value = [...lighting.gain];
+    this.glow.value = lighting.glow;
+    this.usedBlends = 0;
+  }
+
+  // Models (traffic false) or instanced bodies (traffic true) in one pass; alpha is the blend opacity.
+  model(traffic: boolean, pass: ModelPass, alpha = 1): RawShaderMaterial {
+    if (pass === "blend") {
+      const material = (this.blends[this.usedBlends++] ??= this.create({
+        depthFunc: EqualDepth, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor,
+        blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
+      }));
+      this.set(material, { trafficPass: traffic, opacity: alpha });
+      return material;
+    }
+    return this.cached(traffic + "/" + pass, () => {
+      const material = this.create(pass === "depth" ? { colorWrite: false } : {});
+      this.set(material, { trafficPass: traffic });
+      return material;
+    });
+  }
+
+  // Weather: pass 1 draws solid particles (closed shells cull their back faces), pass 2 blends the rest
+  // without writing depth. Weather carries its final colour, so its daylight gain stays neutral.
+  weather(pass: 1 | 2, closed = false): RawShaderMaterial {
+    return this.cached("weather/" + pass + "/" + closed, () => {
+      const material = this.create(pass === 1 ? { side: closed ? FrontSide : DoubleSide } : {
+        blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor,
+        blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor, depthWrite: false,
+      });
+      material.uniforms.daylightGain = { value: [1, 1, 1] };
+      this.set(material, { atmospherePass: pass });
+      return material;
+    });
+  }
+
+  dispose(): void {
+    for (const material of [...this.fixed.values(), ...this.blends]) material.dispose();
+    this.fixed.clear();
+    this.blends.length = 0;
+  }
+
+  private cached(key: string, make: () => RawShaderMaterial): RawShaderMaterial {
+    let material = this.fixed.get(key);
+    if (!material) this.fixed.set(key, (material = make()));
+    return material;
+  }
+
+  private set(material: RawShaderMaterial, values: Readonly<Record<string, number | boolean>>): void {
+    for (const [name, value] of Object.entries(values)) {
+      const uniform = material.uniforms[name];
+      if (uniform) uniform.value = value;
+    }
+  }
+
+  private create(state: Partial<Pick<RawShaderMaterial, "depthFunc" | "blending" | "blendSrc" | "blendDst" | "blendSrcAlpha" |
+    "blendDstAlpha" | "colorWrite" | "depthWrite" | "side">>): RawShaderMaterial {
+    const material = new RawShaderMaterial({
+      vertexShader, fragmentShader: sceneFragmentShader,
+      uniforms: {
+        daylightGain: this.gain, nightGlow: this.glow,
+        opacity: { value: 1 }, trafficPass: { value: false }, atmospherePass: { value: 0 },
+      },
+      side: DoubleSide, blending: NoBlending, depthFunc: LessEqualDepth, transparent: false,
+    });
+    Object.assign(material, state);
+    // Plain models and bodies read no weather coverage.
+    Object.assign(material.defaultAttributeValues, { particleAlpha: [1] });
+    return material;
+  }
+}

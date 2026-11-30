@@ -1,0 +1,85 @@
+// One interleaved vertex array on the GPU, drawn as any number of ranges in one frame. Each range is its
+// own geometry over the same buffer, so parts of one model can draw at different opacities and between
+// other draws. The ranges are only ever disposed together, which frees the shared buffer exactly once
+// and leaves no vertex array object pointing at a deleted buffer.
+import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute } from "three";
+
+// Attribute name and its float count, in the order they sit in each vertex.
+export type VertexLayout = readonly (readonly [name: string, size: number])[];
+
+export class VertexRanges {
+  private buffer: InterleavedBuffer | null = null;
+  private index: BufferAttribute | null = null;
+  private readonly plain: BufferGeometry[] = [];
+  private readonly indexed: BufferGeometry[] = [];
+  private usedPlain = 0;
+  private usedIndexed = 0;
+  private readonly stride: number;
+  private readonly layout: VertexLayout;
+
+  constructor(layout: VertexLayout) {
+    this.layout = layout;
+    this.stride = layout.reduce((sum, [, size]) => sum + size, 0);
+  }
+
+  // Draws `data` from now on. A different array replaces the GPU buffer; the same one is uploaded again
+  // (up to `floats`) only when `changed`.
+  load(data: Float32Array, changed = false, floats = data.length): void {
+    if (this.buffer?.array !== data) {
+      this.release();
+      this.buffer = new InterleavedBuffer(data, this.stride);
+    } else if (changed) {
+      this.buffer.clearUpdateRanges();
+      this.buffer.addUpdateRange(0, floats);
+      this.buffer.needsUpdate = true;
+    }
+  }
+
+  // An element index for indexed ranges, with the same replace or upload rule as load.
+  loadIndex(indices: Uint32Array, changed = false): void {
+    if (this.index?.array !== indices) {
+      const data = this.buffer?.array;
+      this.release();
+      if (data instanceof Float32Array) this.buffer = new InterleavedBuffer(data, this.stride);
+      this.index = new BufferAttribute(indices, 1);
+    } else if (changed) this.index.needsUpdate = true;
+  }
+
+  // Starts a frame: ranges are handed out again from the first.
+  begin(): void {
+    this.usedPlain = this.usedIndexed = 0;
+  }
+
+  // Vertices [start, start + count), or with indexed, those the index lists in [start, start + count).
+  range(start: number, count: number, indexed = false): BufferGeometry {
+    const pool = indexed ? this.indexed : this.plain;
+    const slot = indexed ? this.usedIndexed++ : this.usedPlain++;
+    let geometry = pool[slot];
+    if (!geometry) {
+      geometry = this.view();
+      if (indexed && this.index) geometry.setIndex(this.index);
+      pool[slot] = geometry;
+    }
+    geometry.setDrawRange(start, count);
+    return geometry;
+  }
+
+  // Disposes every range, which frees the buffer and index on the GPU.
+  release(): void {
+    for (const geometry of [...this.plain, ...this.indexed]) geometry.dispose();
+    this.plain.length = this.indexed.length = 0;
+    this.buffer = null;
+    this.index = null;
+  }
+
+  private view(): BufferGeometry {
+    const geometry = new BufferGeometry();
+    if (!this.buffer) throw Error("VertexRanges has no vertices loaded");
+    let offset = 0;
+    for (const [name, size] of this.layout) {
+      geometry.setAttribute(name, new InterleavedBufferAttribute(this.buffer, size, offset));
+      offset += size;
+    }
+    return geometry;
+  }
+}
