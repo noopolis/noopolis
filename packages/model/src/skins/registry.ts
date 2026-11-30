@@ -4,54 +4,47 @@ import type { Society, Team } from "../project/schema.ts";
 
 export interface SkinCamera { yaw: number; tilt: number; orthographic?: boolean }
 
-// One skin: how it matches a project, the engine that draws it, its camera and its picker entry.
-export interface RendererDefinition {
+// What the code must know about one skin: the engine that draws it, its camera and which groups it keeps.
+// Everything a costume says (names, art set, vocabulary, transport dressing) is a registry skin entry.
+export interface SkinRule {
   id: string;
   engine: string;
-  // Truthy when the skin draws this project.
-  matches: (project: Society, root: Team | undefined) => unknown;
   matchesGroup?: (group: Team) => boolean;
   camera: (project: Society) => SkinCamera;
   keepsRoot: (group: Team) => boolean;
   embeds?: readonly string[];
   architecture?: boolean;
-  name: string;
-  previewTemplate: string;
-  tab: string;
-  icon: string;
-  description: string;
 }
 
-export interface RendererRegistry {
-  all: readonly RendererDefinition[];
-  resolve: (project: Society | null | undefined) => RendererDefinition;
-  forGroup: (group: Team) => RendererDefinition | undefined;
-  get: (id: string | null | undefined) => RendererDefinition | undefined;
-  bind: <Mount>(engines: Record<string, Mount>) => (project: Society | null | undefined) => (RendererDefinition & { mount: Mount }) | undefined;
+export interface RendererRegistry<Definition extends SkinRule = SkinRule> {
+  all: readonly Definition[];
+  resolve: (project: Society | null | undefined) => Definition;
+  forGroup: (group: Team) => Definition | undefined;
+  get: (id: string | null | undefined) => Definition | undefined;
+  bind: <Mount>(engines: Record<string, Mount>) => (project: Society | null | undefined) => (Definition & { mount: Mount }) | undefined;
 }
+
+// Picks a skin for a project that names none. Only files saved before skins were explicit need it.
+export type SkinDetector = (project: Society, root: Team | undefined) => string | undefined;
 
 // The editor, exporter and Node tests can select a skin without loading a drawing engine.
-export function createRendererRegistry(definitions: RendererDefinition[], fallbackId: string): RendererRegistry {
-  const byId = new Map<string | null | undefined, RendererDefinition>();
+export function createRendererRegistry<Definition extends SkinRule>(
+  definitions: readonly Definition[], fallbackId: string, detect: SkinDetector,
+): RendererRegistry<Definition> {
+  const byId = new Map<string | null | undefined, Definition>();
   for (const definition of definitions) {
-    const { id, engine, matches } = definition;
-    if (!id || !engine || typeof matches !== "function" || byId.has(id))
-      throw Error("Invalid or duplicate world renderer: " + id);
+    const { id, engine } = definition;
+    if (!id || !engine || byId.has(id)) throw Error("Invalid or duplicate world renderer: " + id);
     byId.set(id, Object.freeze({ ...definition }));
   }
-  const fallback = byId.get(fallbackId) as RendererDefinition;
+  const fallback = byId.get(fallbackId);
   if (!fallback) throw Error("Missing fallback renderer: " + fallbackId);
   const all = Object.freeze([...byId.values()]);
-  function resolve(project: Society | null | undefined): RendererDefinition {
+  const resolve = (project: Society | null | undefined): Definition => {
     if (!project) return fallback;
     const root = project.teams.find((team) => team.id === project.rootGroupId);
-    return (
-      byId.get(project.sceneRenderer) ||
-      byId.get(root?.sceneRenderer) ||
-      all.find((renderer) => renderer.matches(project, root)) ||
-      fallback
-    );
-  }
+    return byId.get(project.sceneRenderer) || byId.get(root?.sceneRenderer) || byId.get(detect(project, root)) || fallback;
+  };
   return Object.freeze({
     all,
     resolve,
