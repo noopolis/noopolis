@@ -40,7 +40,7 @@ const same = (a: unknown, b: unknown): unknown => a === b || (a && b && typeof a
 export const containsPackage = (world: Partial<SimWorld>, spec: SimDeclarations): boolean => Object.entries(spec).every(([section, entries]) =>
   Object.entries(entries as object).every(([id, value]) => same((world[section] as Record<string, unknown> | undefined)?.[id], value)));
 
-export function forecastState(project: Pick<Society, "liveWeather">, world: Partial<SimWorld>): { mode: string; forecast?: Forecast; linked?: boolean } {
+export function forecastState(project: Pick<Society, "liveWeather">, world: Partial<SimWorld>): { mode: string | undefined; forecast?: Forecast; linked?: boolean } {
   const forecast = project.liveWeather || cityForecast;
   const linked = !!world.variables?.weather_sun?.derive, spec = weatherDeclarations(forecast, linked);
   if (containsPackage(world, spec) && !Object.entries(world.generators || {}).some(([id, g]) =>

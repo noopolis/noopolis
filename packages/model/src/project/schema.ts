@@ -5,7 +5,7 @@ import { z } from "zod";
 
 const record = z.record(z.string(), z.unknown());
 
-export const positionSchema = z.looseObject({ x: z.number(), y: z.number(), space: z.string().optional() });
+export const positionSchema = z.looseObject({ x: z.number(), y: z.number(), space: z.unknown().optional() });
 
 export const connectionSchema = z.looseObject({
   name: z.string(),
@@ -36,8 +36,9 @@ const roomSchema = z.looseObject({
 });
 const tokenSchema = z.looseObject({ agents: z.array(z.string()).optional() });
 
+// validateSociety checks only that networks is a list; Spawnfile checks the declarations.
 export const networkSchema = z.looseObject({
-  id: z.string(),
+  id: z.string().optional(),
   provider: z.string().optional(),
   rooms: z.array(roomSchema).optional(),
   server: z.looseObject({
@@ -68,7 +69,7 @@ export const runtimeSchema = z.union([
 ]);
 
 export const surfacesSchema = z.looseObject({
-  moltnet: z.array(z.looseObject({ network: z.string(), rooms: record.optional() })).optional(),
+  moltnet: z.array(z.looseObject({ network: z.string().optional(), rooms: record.optional() })).optional(),
 });
 
 // Fields every node of the graph (the society, its teams and its people) may carry.
@@ -136,11 +137,12 @@ export const relationSchema = z.looseObject({
 
 export const roadChangeSchema = z.object({ tick: z.number(), section: z.string(), closed: z.boolean() });
 
+// A saved forecast may omit fields; normalizeForecast fills them from the default forecast.
 export const forecastSchema = z.looseObject({
-  mode: z.string(),
-  pattern: z.array(z.string()),
-  interval: z.number(),
-  chance: z.number(),
+  mode: z.string().optional(),
+  pattern: z.array(z.string()).optional(),
+  interval: z.number().optional(),
+  chance: z.number().optional(),
 });
 
 export const publicTransportSchema = z.looseObject({

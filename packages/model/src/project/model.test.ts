@@ -48,6 +48,13 @@ test("incomplete projects remain editable drafts, and cycles fail validation", (
   assert.throws(() => validateSociety(s));
 });
 
+test("the schema accepts what the friendly rules accept, such as a forecast or a network that omits fields", () => {
+  const s = demo();
+  s.liveWeather = { mode: "scripted", pattern: ["sun", "rain"], interval: 3 };
+  s.networks = [{ provider: "moltnet" }];
+  assert.equal(validateSociety(s), s);
+});
+
 test("legacy designs load and an edited daily trip survives a design round trip", () => {
   const s = demo(),
     maya = s.people[0],

@@ -16,7 +16,7 @@ export function separateLocalRoomServers(destination: Society, teams: Team[], pe
   const names = new Set(reserved.map((n) => n.id));
   const originalNames = new Set(incoming.map((n) => n.id));
   const ports = new Set(reserved.map((n) => n.server?.listen?.port).filter((port) => Number.isInteger(port)));
-  const copies = new Map<string, { id: string; port: number | undefined }>();
+  const copies = new Map<string | undefined, { id: string | undefined; port: number | undefined }>();
   for (const n of incoming) {
     if (!owned.has(n.id) || !n.server?.listen || copies.has(n.id)) continue;
     let id = n.id;
