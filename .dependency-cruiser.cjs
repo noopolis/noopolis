@@ -32,14 +32,16 @@ const ENTRY_POINTS = [
 const EXPORTED_RUNTIME = ["^packages/builder/scripts/(play-session|project-wiring)\\.mjs$", "^packages/noopolis/exports/"];
 const PRODUCTION = ["^packages/model/src/", "^packages/builder/src/", "^packages/noopolis/(bin|server|exports)/", "^website/src/"];
 
-// worlds/ is one folder with two public entries. Inside it, layout/ is pure geometry, canvas2d/ and
-// three/ draw, engines never reach each other and shared/ serves every engine.
+// worlds/ is one folder with two public entries. Inside it, layout/ is pure geometry, three/ builds meshes
+// and draws them, view/ is the DOM side, engines never reach each other and shared/ serves every engine.
 const WORLDS = `${SRC}worlds/`;
 const WORLD_ENTRIES = `${WORLDS}(contract/index\\.ts|manifest\\.ts)$`;
 const LAYOUT = `${WORLDS}(engines/[^/]+|shared)/layout/`;
-// three.js renderers: an engine's three/ folder and the pieces two engines share in shared/three/.
+// Meshes and three.js renderers: an engine's three/ folder and the pieces two engines share in shared/three/.
 const THREE = `${WORLDS}(engines/[^/]+|shared)/three/`;
 const DOM_MODULES = [`${SRC}(ui|simulation|workbench|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
+// three/ may read ui/ palettes; the layers above worlds and React stay out.
+const ABOVE_WORLDS = [`${SRC}(simulation|workbench|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
 const worldRules = [
   {
     name: "worlds-through-entries",
@@ -50,17 +52,17 @@ const worldRules = [
   },
   {
     name: "layout-is-pure",
-    comment: "layout/ is geometry: no drawing (canvas2d/, host/, the manifest) and no DOM modules. ESLint bans DOM globals there.",
+    comment: "layout/ is geometry: no meshes or drawing (three/, view/, host/, the manifest) and no DOM modules. ESLint bans DOM globals there.",
     severity: "error",
     from: { path: LAYOUT, pathNot: TEST },
-    to: { path: [`${WORLDS}(engines/[^/]+|shared)/(canvas2d|three)/`, `${WORLDS}host/`, `${WORLDS}manifest\\.ts$`, ...DOM_MODULES] },
+    to: { path: [`${WORLDS}(engines/[^/]+|shared)/(three|view)/`, `${WORLDS}host/`, `${WORLDS}manifest\\.ts$`, ...DOM_MODULES] },
   },
   {
-    name: "three-not-canvas2d",
-    comment: "A three/ renderer draws from layout/ and shared/three/, never from canvas2d/ code.",
+    name: "three-below-view",
+    comment: "three/ builds meshes and draws them from layout/; the DOM side in view/ uses it, never the reverse.",
     severity: "error",
-    from: { path: THREE },
-    to: { path: `${WORLDS}(engines/[^/]+|shared)/canvas2d/` },
+    from: { path: THREE, pathNot: TEST },
+    to: { path: [`${WORLDS}(engines/[^/]+|shared)/view/`, `${WORLDS}host/`, `${WORLDS}manifest\\.ts$`, ...ABOVE_WORLDS] },
   },
   {
     name: "three-inside-worlds",

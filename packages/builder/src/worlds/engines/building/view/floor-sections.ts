@@ -2,8 +2,8 @@
 // outlines and the stair landings. Between two floors the upper floor's cover fades in over the lower.
 // Floors are built once per camera side and plan mode; the summit hall shows every deck at once.
 import type { BuildingLayout } from "../../../shared/layout/building-layout.ts";
-import { buildingMesh } from "../../../shared/canvas2d/building-mesh.js";
-import { floorCoverOpacity, floorFacing, floorSection } from "../../../shared/canvas2d/floor-architecture.js";
+import { buildingMesh } from "../../../shared/three/building-mesh.ts";
+import { floorCoverOpacity, floorFacing, floorSection } from "../../../shared/three/floor-architecture.ts";
 import { summitScene } from "./summit-scene.ts";
 import type { BuildingScene, FloorScene, MeshLayer, Stairs, Walls } from "./scene-types.ts";
 

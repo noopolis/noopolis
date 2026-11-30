@@ -3,9 +3,9 @@
 import { isometric } from "@noopolis/model";
 import type { BuildingLayout } from "../../../shared/layout/building-layout.ts";
 import type { Point } from "../../../shared/layout/scene-camera.ts";
-import { buildingMesh, upperFloor } from "../../../shared/canvas2d/building-mesh.js";
-import { appendFloorMesh, cityMesh } from "../../../shared/canvas2d/city-mesh.js";
-import { moveWalls } from "../../../shared/canvas2d/floor-architecture.js";
+import { buildingMesh, upperFloor } from "../../../shared/three/building-mesh.ts";
+import { appendFloorMesh, cityMesh } from "../../../shared/three/city-mesh.ts";
+import { moveWalls } from "../../../shared/three/floor-architecture.ts";
 import { corners, frameOf, type Point3 } from "../layout/summit-frames.ts";
 import type { Deck, FloorScene, Level, RoomLabel, SceneMesh, Seat, Stairs, SummitScene, Walls } from "./scene-types.ts";
 

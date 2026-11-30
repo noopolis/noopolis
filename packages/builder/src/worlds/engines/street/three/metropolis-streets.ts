@@ -1,0 +1,102 @@
+// @ts-nocheck
+import { buildStreetPaths, railRightOfWay } from "../layout/street-paths-layout.ts";
+import { paintStreetPaths } from "./street-paths-paint.ts";
+import { streetPavement } from "../layout/street-light-surfaces.ts";
+import { cityMesh } from "../../../shared/three/city-mesh.ts";
+import { metropolisBuilding } from "./metropolis-buildings.ts";
+
+function tree(m, x, z, variant, roman) {
+  const foliage = ["#769a74", "#739783", "#a2af74", "#588371"];
+  m.oval(x + .24, .292, z + .19, .78, .49, roman ? "#bda582" : "#a0aa91", 7);
+  m.box(x, .31, z, .14, .76, .14, "#8e7455");
+  m.crown(x, .78, z, roman ? .43 : .79, roman ? 2.43 : 1.33, foliage[variant % foliage.length]);
+}
+
+function plaza(m, x, z, roman, seed) {
+  m.ground(x, z, 10.9, 8.9, .278, roman ? "#d3b893" : "#a8be93");
+  m.ground(x, z, 1.25, 8.9, .287, "#d1c7a6");
+  m.ground(x, z, 10.9, 1.31, .289, "#d1c7a6");
+  m.oval(x, .302, z, 1.84, 1.23, "#e6d7b9", 12);
+  m.oval(x, .318, z, 1.55, .99, "#75a9a3", 12);
+  m.box(x, .32, z, .41, .61, .38, "#d0b68b");
+  m.oval(x, .94, z, .49, .41, "#eddbb4");
+  for (const dx of [-4.3, 4.3])
+    for (const dz of [-3.4, 3.4]) tree(m, x + dx, z + dz, seed, roman);
+}
+
+function canalMesh(m, city, roman) {
+  const { canalX: x, canalWidth: width, blocks, streetWidth, bounds: [,, near, far] } = city;
+  if (x === null) return;
+  const z = (near + far) / 2;
+  m.ground(x, z, width, far - near, .061, roman ? "#6ea5a0" : "#579ea5");
+  for (let i = 0; i < (far - near) * 2; i++) {
+    m.ground(x + ((((i * 29) % 43) / 42) - .5) * (width - 1.4),
+      near + .37 + ((i * 1.43) % (far - near - .74)), .18 + i % 4 * .21, .048, .072, "#8cbab2");
+  }
+  for (const side of [-1, 1])
+    m.box(x + side * (width / 2 + .09), .04, z, .47, .28, far - near, "#d7c6a9");
+  for (const zz of new Set(blocks.flatMap(b => [-1, 1].map(side => b.z + side * (b.depth + streetWidth) / 2)))) {
+    streetPavement(m, "box", x, .084, zz, width + .9, .2, streetWidth * (zz === near || zz === far ? .47 : .85), "#c1b59a");
+    for (const side of [-1, 1]) {
+      const edge = zz + side * streetWidth * .39;
+      if (edge <= near || edge >= far) continue;
+      m.box(x, .29, edge, width + .9, .29, .17, "#ebd9b6");
+    }
+  }
+  const boatZ = near + (far - near) * .18;
+  m.box(x + 1.1, .084, boatZ, 1.14, .33, 3.94, roman ? "#9b7657" : "#506a71");
+  m.box(x + 1.1, .37, boatZ - .16, .98, .57, 2.46, roman ? "#cc9d68" : "#ce8a65");
+  m.box(x + 1.1, .93, boatZ - .16, 1.13, .08, 2.57, "#e7d7aa");
+}
+
+export function metropolisMesh(city, roman) {
+  const mesh = cityMesh();
+  const [l, r, b, t] = city.bounds;
+  const x = (l + r) / 2, z = (b + t) / 2, width = r - l, depth = t - b;
+  mesh.box(x, -1.12, z, width, 1.05, depth, roman ? "#b59573" : "#a69985");
+  streetPavement(mesh, "box", x, -.07, z, width, .12, depth, roman ? "#baa689" : "#747e81");
+  canalMesh(mesh, city, roman);
+  const firstRow = Math.min(...city.blocks.map(b => b.z)), blockDepth = city.blocks[0].depth;
+  const rail = railRightOfWay(city, [...new Set(city.blocks.map(b => b.x))], city.blocks[0].width,
+    firstRow + (blockDepth + city.streetWidth) / 2, true).dedicated;
+  for (const [i, block] of city.blocks.entries()) {
+    const { x, z, width: w, depth: d } = block;
+    streetPavement(mesh, "box", x, .043, z, w, .23, d, roman ? "#e3c89e" : "#c9c7ad");
+    mesh.ground(x, z, w - 1.55, d - 1.55, .277, roman ? "#dfbc91" : "#b7b9a7");
+    mesh.ground(x, z, w - .16, 1.15, .281, roman ? "#d0ac85" : "#dad2b6");
+    mesh.ground(x, z, 1.2, d - .15, .282, roman ? "#d0ac85" : "#dad2b6");
+    if (rail && z === firstRow) {
+      // The installed right of way sets the lots in every architectural style.
+      // The Roman skin uses the same space as a paved forecourt.
+      for (const b of block.sites) if (b.side === 1 && b.kind !== "park") {
+        b.shell.depth = Math.min(b.shell.depth, d * .306);
+        b.z = z + b.shell.depth / 2 + .67;
+      }
+      mesh.ground(x, z + d / 2 - 1.91, w - .42, 3.62, .292, roman ? "#d3b893" : "#d8d1b9");
+      if (!roman) mesh.ground(x, z + d / 2 - .18, w - .63, .09, .297, "#dbab60");
+    }
+    for (let lot = 0; lot < 4; lot++) {
+      const side = lot < 2 ? 1 : -1;
+      if (!block.sites[lot]) plaza(mesh, x + (lot % 2 ? 1 : -1) * w / 4, z + side * d / 4, roman, lot);
+      tree(mesh, x + (lot % 2 ? 1 : -1) * (w / 2 - 1.03),
+        z + side * (d / 2 - .83), i + lot, roman);
+    }
+    for (const side of [-1, 1]) {
+      const street = z + side * (d / 2 + city.streetWidth / 2);
+      if (street <= b || street >= t) continue;
+      for (let mark = -2; mark <= 2; mark++) {
+        if (roman) {
+          mesh.ground(x + mark * 4.5, street, .047, city.streetWidth - .17, .055, "#cdb498");
+          mesh.ground(x + mark * 4.5 + 2.1, street + .8, 4.15, .05, .055, "#aa977b");
+        } else {
+          streetPavement(mesh, "ground", x + mark * 4.5, street, 1.5, .081, .064, "#cabd9c");
+        }
+      }
+    }
+  }
+  // Each shell occupies one contiguous mesh span for the shared cutaway renderer.
+  for (const p of city.buildings.values()) metropolisBuilding(mesh, p, roman);
+  city.streetPaths = buildStreetPaths(city, true, roman);
+  paintStreetPaths(mesh, city.streetPaths, city, true);
+  return mesh;
+}

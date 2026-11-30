@@ -1,7 +1,7 @@
 // The street engine as the world contract sees it: city, metropolis and Roman Empire skins.
 import type { WorldEngine, WorldView } from "../../contract/world-engine.ts";
-import { mountStreetWorld } from "./canvas2d/street-world-view.js";
-import { streetThumbnail } from "./canvas2d/street-thumbnail.ts";
+import { mountStreetWorld } from "./view/street-world-view.ts";
+import { streetThumbnail } from "./view/street-thumbnail.ts";
 
 export const streetEngine = {
   id: "street",

@@ -6,17 +6,16 @@ import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 import tseslint from "typescript-eslint";
 import { test } from "vitest";
-import { rawHtmlAllowlist, rawHtmlRule } from "../eslint.config.ts";
+import { rawHtmlAllowlist, rawHtmlRule, uncheckedList } from "../eslint.config.ts";
 
 const repo = fileURLToPath(new URL("../", import.meta.url));
-const listed = (name: string): string[] => readFileSync(path.join(repo, "scripts/ratchets", name), "utf8")
-  .split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
 
 test("every file on the raw HTML list still writes raw HTML", async () => {
   const eslint = new ESLint({
     cwd: repo,
     overrideConfigFile: true,
     overrideConfig: {
+      files: ["**/*.{js,jsx,ts,tsx}"],
       languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
       rules: rawHtmlRule,
     },
@@ -29,14 +28,14 @@ test("every file on the raw HTML list still writes raw HTML", async () => {
   assert.deepEqual(clean, [], "These files no longer write raw HTML: remove them from scripts/ratchets/raw-html.txt");
 });
 
-test("the builder source gains no JavaScript files and the list names only files still in JavaScript", () => {
+test("the builder source has no JavaScript and the unchecked list names exactly the files TypeScript skips", () => {
   const source = path.join(repo, "packages/builder/src");
-  const actual = readdirSync(source, { recursive: true, encoding: "utf8" })
-    .filter((file) => /\.jsx?$/.test(file))
-    .map((file) => path.posix.join("packages/builder/src", file.split(path.sep).join("/")))
-    .sort();
-  const allowed = new Set(listed("builder-js.txt"));
-  assert.deepEqual(actual.filter((file) => !allowed.has(file)), [], "Write new builder source in TypeScript");
-  assert.deepEqual([...allowed].filter((file) => !actual.includes(file)), [],
-    "These files are no longer JavaScript: remove them from scripts/ratchets/builder-js.txt");
+  const files = readdirSync(source, { recursive: true, encoding: "utf8" })
+    .map((file) => path.posix.join("packages/builder/src", file.split(path.sep).join("/"))).sort();
+  assert.deepEqual(files.filter((file) => /\.jsx?$/.test(file)), [], "Write builder source in TypeScript");
+  const unchecked = files.filter((file) => /\.tsx?$/.test(file) && readFileSync(path.join(repo, file), "utf8").startsWith("// @ts-nocheck"));
+  const listed = new Set(uncheckedList);
+  assert.deepEqual(unchecked.filter((file) => !listed.has(file)), [], "Type new builder source instead of adding // @ts-nocheck");
+  assert.deepEqual([...listed].filter((file) => !unchecked.includes(file)), [],
+    "These files are checked now: remove them from scripts/ratchets/unchecked-ts.txt");
 });

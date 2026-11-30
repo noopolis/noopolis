@@ -1,14 +1,14 @@
 // The DOM-free services the live session, the world builder and the CLI use from JavaScript engine code.
-// Their sources stay JavaScript until three.js replaces canvas2d/, so the contract names their shapes here.
+// Their sources are not typed yet, so the contract names their shapes here.
 import type { Society } from "@noopolis/model";
-import { createStreetRouter as router } from "../engines/street/canvas2d/street-paths.js";
-import { installPedestrianNavigation as pedestrians } from "../engines/street/canvas2d/street-pedestrian-navigation.js";
-import { metropolisScene as metropolis, neighborhoodScene as neighborhood } from "../engines/street/canvas2d/street-models.js";
-import { romanEmpireScene as romanEmpire } from "../engines/street/canvas2d/roman-empire-scene.js";
-import { streetContext as context, streetSceneModel as sceneModel } from "../engines/street/canvas2d/street-paths-context.js";
-import { transitCapacity as capacity } from "../engines/street/canvas2d/street-transit-capacity.js";
-import { robotHardware as hardware } from "../shared/canvas2d/robot-design.js";
-import { wheelZoomStep as zoomStep } from "../shared/canvas2d/zoom.js";
+import { createStreetRouter as router } from "../engines/street/three/street-paths.ts";
+import { installPedestrianNavigation as pedestrians } from "../engines/street/three/street-pedestrian-navigation.ts";
+import { metropolisScene as metropolis, neighborhoodScene as neighborhood } from "../engines/street/three/street-models.ts";
+import { romanEmpireScene as romanEmpire } from "../engines/street/three/roman-empire-scene.ts";
+import { streetContext as context, streetSceneModel as sceneModel } from "../engines/street/view/street-paths-context.ts";
+import { transitCapacity as capacity } from "../engines/street/view/street-transit-capacity.ts";
+import { robotHardware as hardware } from "../shared/layout/robot-hardware.ts";
+import { wheelZoomStep as zoomStep } from "../shared/layout/zoom.ts";
 
 // A street skin's built scene: places, streets, transit and the meshes they are drawn from.
 export interface StreetScene {

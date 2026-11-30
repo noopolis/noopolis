@@ -6,8 +6,11 @@ import tseslint from "typescript-eslint";
 
 // Files that still write raw HTML. The list may only shrink: scripts/ratchets.test.ts fails when a
 // listed file no longer offends, so a fixed file must leave the list.
-export const rawHtmlAllowlist = readFileSync(new URL("./scripts/ratchets/raw-html.txt", import.meta.url), "utf8")
+const ratchet = (name: string): string[] => readFileSync(new URL("./scripts/ratchets/" + name, import.meta.url), "utf8")
   .split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
+export const rawHtmlAllowlist = ratchet("raw-html.txt");
+// Builder files moved from JavaScript that still carry // @ts-nocheck; the list may only shrink.
+export const uncheckedList = ratchet("unchecked-ts.txt");
 
 const rawHtmlSelectors = [
     {
@@ -42,14 +45,14 @@ export default tseslint.config(
     },
   },
   {
-    // World layout is pure geometry; drawing and the DOM live in canvas2d/ (dependency-cruiser checks imports).
+    // World layout is pure geometry; meshes live in three/ and the DOM in view/ (dependency-cruiser checks imports).
     files: ["packages/builder/src/worlds/**/layout/**/*.ts"],
     ignores: ["**/*.test.ts"],
     rules: {
       "no-restricted-globals": ["error", ...["window", "document", "navigator", "location", "requestAnimationFrame",
         "cancelAnimationFrame", "HTMLElement", "HTMLCanvasElement", "Element", "Node", "getComputedStyle",
         "matchMedia", "ResizeObserver", "OffscreenCanvas", "Image"].map((name) => ({
-        name, message: "World layout code is DOM-free; draw in canvas2d/.",
+        name, message: "World layout code is DOM-free; draw in three/ or view/.",
       }))],
     },
   },
@@ -78,4 +81,5 @@ export default tseslint.config(
     },
   },
   ...(rawHtmlAllowlist.length ?[{ files: rawHtmlAllowlist, rules: { "no-restricted-syntax": "off" as const } }] : []),
+  ...(uncheckedList.length ? [{ files: uncheckedList, rules: { "@typescript-eslint/ban-ts-comment": "off" as const } }] : []),
 );
