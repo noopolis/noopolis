@@ -1,5 +1,5 @@
 // Street engine thumbnails: a neighborhood, a metropolis, the Roman provinces, or one house.
-import { cityHome, type SkinDefinition, type Society } from "@noopolis/model";
+import { cityHome, dressedArchitecture, sceneKind, sceneLayout, type SkinDefinition, type Society } from "@noopolis/model";
 import { cityLayout } from "../../../shared/layout/city-layout.ts";
 import { cityMesh } from "../../../shared/three/city-mesh.ts";
 import { placeBounds } from "../../../shared/layout/city-floors.ts";
@@ -22,7 +22,10 @@ function houseScene(project: Society): ThumbnailScene | null {
 export function streetThumbnail(project: Society, skin: SkinDefinition | undefined, kind: string): HTMLCanvasElement {
   const pose: ThumbnailPose = { ...(skin ? skin.camera(project) : cityHome), zoom: 1.04, orbitPan: { x: 0, y: 0 } };
   let scene: ThumbnailScene | null = null;
-  if (kind === "metropolis" || kind === "roman-empire") scene = drawnStreetModel(kind)?.(project) ?? null;
+  // A project drawn in its own skin keeps the layout it was laid out in, painted in that skin's art set.
+  const own = sceneKind(project) === kind, layout = own ? sceneLayout(project) : kind;
+  const architecture = own && skin ? dressedArchitecture(project, skin.artSet) : undefined;
+  if (layout === "metropolis" || layout === "roman-empire") scene = drawnStreetModel(layout, {}, architecture)?.(project) ?? null;
   else if (kind === "house") scene = houseScene(project);
   if (!scene) {
     const city = drawnStreetModel("city")?.(project);

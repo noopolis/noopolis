@@ -9,7 +9,8 @@ import { Bulletin } from "../workbench/bulletin/index.ts";
 import { Palette } from "../workbench/editor/index.ts";
 import type { CreateProject } from "../workbench/home/index.ts";
 import { Inspector } from "../workbench/inspector/index.ts";
-import type { LibraryAction, LibraryStore } from "../workbench/library/index.ts";
+import type { LibraryStore } from "../workbench/library/index.ts";
+import { ProjectOutline, type OutlineAction } from "../workbench/outline/index.ts";
 import type { ViewState } from "../workbench/shared/index.ts";
 import { WorldBuilderLauncher } from "../workbench/world-pane/index.ts";
 import { BrowseWorkspace } from "./BrowseWorkspace.tsx";
@@ -22,7 +23,7 @@ export interface AppProps {
   ui: ViewState;
   libraries: LibraryStore;
   editor: Omit<EditorSurfaceProps, "project" | "ui">;
-  onAction: LibraryAction;
+  onAction: OutlineAction;
   onCreate: CreateProject;
 }
 
@@ -39,17 +40,20 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
   // The Add panel floats over the work area, so opening it never resizes the render.
   const palette = ui.page === "map" && ui.shelf;
   const aside = palette || ui.inspectorOpen;
+  // The outline docks beside the work area on the project canvas, so the render keeps clear of it.
+  const outline = ui.page === "map" && !!ui.outline;
   return (
     <div
-      className={"shell" + (palette ? " palette-open" : aside ? " inspect-open" : "") +
+      className={"shell" + (palette ? " palette-open" : aside ? " inspect-open" : "") + (outline ? " outline-open" : "") +
         (ui.mobileInspector || palette ? " show-mobile-inspector" : "")}
       data-page={ui.page}
     >
       <TopBar data={data} project={project} ui={ui} worldBuilder={ui.page === "map" &&
         <WorldBuilderLauncher key={project.id} project={project} persist={editor.tools.persist} />} />
       <aside className="rail">
-        <WorkspaceNav page={ui.page} hasProject />
+        <WorkspaceNav page={ui.page} hasProject outline={ui.page === "map" ? outline : undefined} />
       </aside>
+      {outline && <ProjectOutline key={project.id} project={project} ui={ui} onAction={onAction} persist={() => editor.tools.persist()} />}
       <main className="work-area">
         {ui.page === "agents" ? (
           <Agents project={project} ui={ui} />

@@ -12,6 +12,8 @@ export interface OutlineItem {
   kind: OutlineKind;
   name: string;
   detail: string;
+  // The node the editor focuses for this item: the item itself, a place's district, or none for transport.
+  focus: string;
   // Groups and members inside an organization or team.
   children: OutlineItem[];
 }
@@ -31,9 +33,9 @@ export function projectOutline(s: Society): OutlineSection[] {
   const group = (team: Team, nested: boolean): OutlineItem => {
     const people = members(team);
     return {
-      id: team.id, kind: groupKind(team), name: team.name, detail: plural(people.length, "agent"),
+      id: team.id, kind: groupKind(team), name: team.name, detail: plural(people.length, "agent"), focus: team.id,
       children: [...(nested ? (byParent.get(team.id) ?? []).map((child) => group(child, true)) : []),
-        ...people.map((p) => ({ id: p.id, kind: "agent" as const, name: p.name, detail: p.role, children: [] }))],
+        ...people.map((p) => ({ id: p.id, kind: "agent" as const, name: p.name, detail: p.role, focus: p.id, children: [] }))],
     };
   };
   // Organizations list their own groups; teams list only those outside any organization.
@@ -50,15 +52,16 @@ export function projectOutline(s: Society): OutlineSection[] {
     organization: groups("organization"),
     team: groups("team"),
     household: groups("household"),
-    agent: s.people.filter(isPerson).map((p) => ({ id: p.id, kind: "agent", name: p.name, detail: p.role, children: [] })),
+    agent: s.people.filter(isPerson).map((p) => ({ id: p.id, kind: "agent", name: p.name, detail: p.role, focus: p.id, children: [] })),
     place: (s.outdoorPlaces ?? []).map((place) => ({
-      id: place.id, kind: "place", name: place.name, detail: [place.kind, districts.get(place.district)].filter(Boolean).join(" in "), children: [],
+      id: place.id, kind: "place", name: place.name, detail: [place.kind, districts.get(place.district)].filter(Boolean).join(" in "),
+      focus: place.district, children: [],
     })),
     transport: [
       ...(transport.buses ? [{ id: "bus", kind: "transport" as const, name: "Bus service",
-        detail: transport.buses.count ? transport.buses.count + (transport.buses.count === 1 ? " bus" : " buses") : "Buses", children: [] }] : []),
+        detail: transport.buses.count ? transport.buses.count + (transport.buses.count === 1 ? " bus" : " buses") : "Buses", focus: "", children: [] }] : []),
       ...(transport.rail ? [{ id: "rail", kind: "transport" as const, name: transport.rail.mode === "tram" ? "Tram line" : "Train line",
-        detail: transport.rail.mode === "tram" ? "Tram" : "Train", children: [] }] : []),
+        detail: transport.rail.mode === "tram" ? "Tram" : "Train", focus: "", children: [] }] : []),
     ],
   };
   return sectionOrder.map((kind) => ({ kind, items: sections[kind] }));

@@ -16,9 +16,11 @@ export interface WorkspaceNavProps {
   hasProject: boolean;
   labeled?: boolean;
   projectName?: string | undefined;
+  // Whether the project outline is open; undefined offers no outline button.
+  outline?: boolean | undefined;
 }
 
-export function WorkspaceNav({ page, hasProject, labeled = false, projectName }: WorkspaceNavProps): React.JSX.Element {
+export function WorkspaceNav({ page, hasProject, labeled = false, projectName, outline }: WorkspaceNavProps): React.JSX.Element {
   function menu(label: string, links: PageLink[], title?: string): React.JSX.Element {
     return (
       <nav className={labeled ? "workspace-links" : "rail-nav"} aria-label={label}>
@@ -36,6 +38,8 @@ export function WorkspaceNav({ page, hasProject, labeled = false, projectName }:
             {labeled && <span>{name}</span>}
           </AppLink>
         ))}
+        {links === projectLinks && outline !== undefined && <Action action="outline" label={outline ? "Hide project outline" : "Show project outline"}
+          icon="menu" only className="rail-btn outline-toggle" aria-pressed={outline} />}
       </nav>
     );
   }
