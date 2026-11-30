@@ -62,7 +62,15 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   the Roman skin, and Roman carts can run fast and many in a modern one.
 - A skin is looks only: engine, art set, vocabulary (bus becomes chariot),
   vehicle dressing per transport kind and network dressing per network (rail
-  drawn as water is a canal, and its vehicles run where the rails were). The
+  drawn as water is a canal, and its vehicles run where the rails were).
+- Dressing is by id, never by skin: a transport kind names a vehicle model
+  (`bus` drawn as `carriage`, `tram` as `ox-wagon`), a network a surface
+  (`road` in `stone-paving`, `rail` in `cart-ruts`) and `furniture` a style
+  per kind (`lamp`, `stop`, `station`, `crossing`). The street engine keeps one
+  model or paint per id; a skin that names none gets its layout's own. Only
+  drawn scenes carry a dressing, so a model that changes shape moves nothing
+  the session reads. The view lists what it dressed on the world pane
+  (`data-dressing`, `data-live-vehicle-models`). The
   model keeps only what must be code per skin id (camera, kept root, group
   match) and joins it with the entries in `createSkinCatalog`.
 - A project chooses its skin explicitly (`sceneRenderer`). Another skin on the
