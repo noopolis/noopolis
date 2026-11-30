@@ -17,6 +17,7 @@
     "fflate": "0.8.3",
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "three": "0.187.0",
     "wouter": "3.13.0",
     "yaml": "2.9.1"
   },
@@ -26,6 +27,7 @@
     "@types/pngjs": "6.0.5",
     "@types/react": "18.3.28",
     "@types/react-dom": "18.3.7",
+    "@types/three": "0.187.0",
     "@vitejs/plugin-react": "4.7.0",
     "esbuild": "0.28.2",
     "pixelmatch": "7.1.0",
