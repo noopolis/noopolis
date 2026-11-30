@@ -1,16 +1,8 @@
-// The shapes the scene painter reads from a built scene mesh (cityMesh): polygons by owner, six floats
-// per triangle vertex, the vertex spans of each figure, and a model drawn at an opacity.
-import type { Point } from "../layout/scene-camera.ts";
-import type { PickMesh } from "./scene-picking.ts";
+// The meshes the scene painter draws: a built cityMesh, and a model drawn at an opacity.
+import type { CityMesh, MeshFace } from "../three/city-mesh.ts";
 
-export interface SceneFace { points: Point[] }
-
-export interface SceneMesh extends PickMesh {
-  vertices: number[];
-  faces: SceneFace[];
-  figures: Map<string, [number, number][]>;
-  radius?: number;
-}
+export type SceneMesh = CityMesh;
+export type SceneFace = MeshFace;
 
 // A drawn model at an opacity, optionally one vertex range (and the matching face range) of it.
 export interface MeshLayer {
