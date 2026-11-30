@@ -38,10 +38,10 @@ export function summitScene(b: BuildingLayout, yaw: number, plan: boolean, narro
       const upper = emptyMesh();
       part = { mesh: upper, ...furnishUpper(upper, b, index, yaw, plan) };
     }
-    const first = mesh.vertices.length / 6, faceStart = mesh.faces.length;
+    const first = mesh.vertexCount, faceStart = mesh.faces.length;
     append(mesh, part.mesh, move);
     levels.push({
-      layer: { mesh, first, faceStart, end: mesh.vertices.length / 6, faceEnd: mesh.faces.length },
+      layer: { mesh, first, faceStart, end: mesh.vertexCount, faceEnd: mesh.faces.length },
       walls: shiftWalls(part.walls, move),
       stairs: part.stairs && { ...part.stairs, at: move(part.stairs.at) },
     });

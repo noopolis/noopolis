@@ -296,7 +296,7 @@ export function buildingMesh(b: BuildingLayout, floor: number, yaw: number, plan
   let coverFirst = 0,
     coverFace = 0;
   for (let i = 0; i < floor; i++) {
-    coverFirst = mesh.vertices.length / 6;
+    coverFirst = mesh.vertexCount;
     coverFace = mesh.faces.length;
     facade(mesh, b, i);
   }

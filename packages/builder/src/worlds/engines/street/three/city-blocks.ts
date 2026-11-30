@@ -54,7 +54,7 @@ export function house(m: CityMesh, p: StreetBuilding): void {
   const col = plaster[k % plaster.length] ?? "",
     roof = roofs[(k >>> 5) % roofs.length] ?? "",
     y = 0.33;
-  p.shell = { width: w, depth: d, base: y + 0.18, height: h, first: m.vertices.length / 6, end: 0 };
+  p.shell = { width: w, depth: d, base: y + 0.18, height: h, first: m.vertexCount, end: 0 };
   const faceZ = z + front * (d / 2 + 0.018);
   m.tag(p.id);
   m.face(
@@ -145,7 +145,7 @@ export function house(m: CityMesh, p: StreetBuilding): void {
     m.box(x + w * 0.56, y + 0.03, z - front * 1.04, 0.18, 0.35, 1.98, "#a6b589");
   }
   mountRoofName(m, p);
-  p.shell.end = m.vertices.length / 6;
+  p.shell.end = m.vertexCount;
   p.anchor = [x, y + h + 1.05, z];
 }
 function workplace(m: CityMesh, p: StreetBuilding): void {
@@ -161,7 +161,7 @@ function workplace(m: CityMesh, p: StreetBuilding): void {
   const floors = p.plan.floors.length,
     story = 1.43,
     h = 1.78 + (floors - 1) * story;
-  p.shell = { width: w, depth: d, base: y + 0.21, height: h, first: m.vertices.length / 6, end: 0 };
+  p.shell = { width: w, depth: d, base: y + 0.21, height: h, first: m.vertexCount, end: 0 };
   const trim = civic?.trim ?? (school ? "#dfb761" : "#c97d61"),
     wall = civic?.wall ?? (school ? "#ebcea1" : k % 2 ? "#c99379" : "#b88069");
   m.tag(p.id);
@@ -216,7 +216,7 @@ function workplace(m: CityMesh, p: StreetBuilding): void {
   m.box(x, 0.32, z + front * (d / 2 + 0.51), 1.78, 0.13, 0.79, "#d9c9a7");
   if (!school) workplaceDetails(m, p, w, d, roofY);
   mountRoofName(m, p);
-  p.shell.end = m.vertices.length / 6;
+  p.shell.end = m.vertexCount;
   p.anchor = [x, roofY + (school ? 1.35 : 0.8), z];
 }
 function park(m: CityMesh, x: number, z: number, w: number, d: number): void {
