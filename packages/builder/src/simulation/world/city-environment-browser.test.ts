@@ -3,28 +3,28 @@ import { readFile } from "node:fs/promises";
 import { test } from "vitest";
 import { unzipSync } from "fflate";
 import { parse } from "yaml";
-import { canalMetropolis } from "../presets/index.js";
-import { emptyWorkspace, STORAGE } from "@noopolis/model";
+import { canalMetropolis } from "../../presets/index.js";
+import { emptyWorkspace, STORAGE, type Society, type Workspace } from "@noopolis/model";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("the offline city editor saves daylight and weather independently and downloads the edited world", {
   skip: !driver, timeout: 25000,
 }, async t => {
-  const { chromium } = await import(driver), project = canalMetropolis(1);
+  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core"), project: Society = canalMetropolis(1);
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true, reducedMotion: "reduce", acceptDownloads: true });
-  const errors = [], remote = [];
+  const errors: string[] = [], remote: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("request", req => { if (/^https?:/.test(req.url())) remote.push(req.url()); });
-  await page.addInitScript(({ storage, workspace }) => {
+  await page.addInitScript(({ storage, workspace }: { storage: string; workspace: Workspace }) => {
     if (!localStorage.getItem(storage)) localStorage.setItem(storage, JSON.stringify(workspace));
   }, { storage: STORAGE, workspace: { ...emptyWorkspace(), active: project.id, societies: [project] } });
-  const url = new URL("../../dist/offline.html", import.meta.url);
-  url.search = new URLSearchParams({ page: "canvas", project: project.id });
+  const url = new URL("../../../dist/offline.html", import.meta.url);
+  url.search = new URLSearchParams({ page: "canvas", project: project.id }).toString();
   await page.goto(url.href);
-  const button = name => page.getByRole("button", { name, exact: true });
-  const field = name => page.getByRole("combobox", { name, exact: true });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const field = (name: string) => page.getByRole("combobox", { name, exact: true });
   const session = page.getByRole("region", { name: "Session settings" });
   async function save() {
     await button("Apply and restart").click();
@@ -53,7 +53,7 @@ test("the offline city editor saves daylight and weather independently and downl
   const incoming = page.waitForEvent("download");
   await button("Export").click();
   const files = unzipSync(await readFile(await (await incoming).path()));
-  const text = name => new TextDecoder().decode(files[name]);
+  const text = (name: string) => new TextDecoder().decode(files[name]);
   const settings = JSON.parse(text("live-session.json")), world = parse(text(settings.world));
   assert.equal(settings.ticks, 288);
   assert.equal(settings.environment.daylight, false);

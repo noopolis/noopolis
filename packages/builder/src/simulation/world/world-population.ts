@@ -1,13 +1,14 @@
-import { applyDailyRoutines } from "./daily-routines.js";
-import { transportCity, isHousehold } from "@noopolis/model";
-import { installCityFacilities, installedCityFacilities, requestedCityFacilities } from "./world-population-facilities.js";
-import { fillPopulation, identities } from "./world-population-placement.js";
-import { authoredPopulation, savePopulationRecords } from "./world-population-records.js";
-export { sealWorldPopulation } from "./world-population-records.js";
+import { transportCity, isHousehold, type Person, type Society } from "@noopolis/model";
+import { applyDailyRoutines } from "./daily-routines.ts";
+import { installCityFacilities, installedCityFacilities, requestedCityFacilities } from "./world-population-facilities.ts";
+import { fillPopulation, identities } from "./world-population-placement.ts";
+import { authoredPopulation, savePopulationRecords } from "./world-population-records.ts";
+import { isRecord, type AuthoredPopulation, type PopulationInfo, type PopulationSeats } from "./world-types.ts";
+export { sealWorldPopulation } from "./world-population-records.ts";
 
 // The Spawnfile browser compiler accepts at most 512 distinct actors per project.
 const actorLimit = 512;
-function protectedSeats(project, { mutable, records }) {
+function protectedSeats(project: Society, { mutable, records }: AuthoredPopulation): PopulationSeats {
   const fixed = project.people.filter(person => !mutable.has(person.id));
   const occupied = new Set(fixed.flatMap(person => person.teamIds));
   const parents = new Set(project.teams.map(group => group.parentId));
@@ -19,7 +20,7 @@ function protectedSeats(project, { mutable, records }) {
   return { people: fixed.length, homes: empty.filter(isHousehold).map(group => group.id),
     work: empty.filter(group => !isHousehold(group)).map(group => group.id) };
 }
-function describe(project, { mutable }, seats) {
+function describe(project: Society, { mutable }: AuthoredPopulation, seats: PopulationSeats): PopulationInfo {
   const homes = project.teams.filter(isHousehold);
   return {
     kind: project.projectType || "society", houses: homes.length, agents: project.people.length,
@@ -29,32 +30,37 @@ function describe(project, { mutable }, seats) {
     maxAgents: actorLimit, facilities: installedCityFacilities(project, transportCity(project)),
   };
 }
-export function populationInfo(project) {
+export function populationInfo(project: Society): PopulationInfo {
   const records = authoredPopulation(project);
   return describe(project, records, protectedSeats(project, records));
 }
 
-function target(key, value, min, max) {
-  if (!Number.isSafeInteger(value) || value < 0) throw Error("Choose a whole number of " + key + " at least zero.");
-  if (value < min) throw Error("Keep at least " + min + " " + (min === 1 ? key.slice(0, -1) : key) +
-    " to preserve authored or referenced members and places.");
-  if (value > max) throw Error("The project supports at most " + max + " " + key + ".");
+function wholeNumber(key: string, value: unknown): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw Error("Choose a whole number of " + key + " at least zero.");
   return value;
 }
 
-export function resizeWorldPopulation(project, options = {}) {
-  if (!options || typeof options !== "object" || Array.isArray(options)) throw Error("Choose a population for this project.");
+function target(key: string, value: number, min: number, max: number): void {
+  if (value < min) throw Error("Keep at least " + min + " " + (min === 1 ? key.slice(0, -1) : key) +
+    " to preserve authored or referenced members and places.");
+  if (value > max) throw Error("The project supports at most " + max + " " + key + ".");
+}
+
+// options holds houses and agents (whole numbers), facilities ({ school: true, ... }) and routines (false skips trips).
+export function resizeWorldPopulation(project: Society, options: unknown = {}): Society {
+  if (!isRecord(options)) throw Error("Choose a population for this project.");
   const records = authoredPopulation(project);
   const seats = protectedSeats(project, records), info = describe(project, records, seats);
   if (options.houses !== undefined && !info.supportsHouses && options.houses !== info.houses)
     throw Error("Houses belong to a society with a city view.");
-  let houses = options.houses === undefined ? info.houses : options.houses;
+  let houses = options.houses === undefined ? info.houses : wholeNumber("houses", options.houses);
+  const asked = options.agents;
   if (options.houses === undefined && info.supportsHouses && !houses && !info.agents && !project.teams.length &&
-      Number.isSafeInteger(options.agents) && options.agents > 0) houses = Math.ceil(options.agents / 4);
+      typeof asked === "number" && Number.isSafeInteger(asked) && asked > 0) houses = Math.ceil(asked / 4);
   const requested = requestedCityFacilities(options.facilities, info);
-  const staff = ["school", "mall", "restaurant"].filter(key => requested[key]).length;
+  const staff = (["school", "mall", "restaurant"] as const).filter(key => requested[key]).length;
   const needAgents = seats.people + Math.max(seats.homes.length + houses - info.minHouses, seats.work.length + staff);
-  const agents = options.agents === undefined ? Math.max(info.agents + staff, needAgents) : options.agents;
+  const agents = asked === undefined ? Math.max(info.agents + staff, needAgents) : wholeNumber("agents", asked);
   if (staff && agents < needAgents)
     throw Error((requested.school && staff === 1 ? "A school needs a teacher." : "Each new place needs staff.") +
       " Choose at least " + needAgents + " agents.");
@@ -75,7 +81,7 @@ export function resizeWorldPopulation(project, options = {}) {
     next.people = next.people.filter(node => !records.mutable.has(node.id));
   }
   const installed = installCityFacilities(next, requested, identities(next));
-  const previous = new Map(project.people.filter(node => records.mutable.has(node.id)).map(node => [node.id, node]));
+  const previous = new Map(project.people.filter(node => records.mutable.has(node.id)).map((node): [string, Person] => [node.id, node]));
   const { addedPeople, addedTeams } = fillPopulation(next, { houses, agents, city: info.supportsHouses, previous, seats });
   if (options.routines !== false) applyDailyRoutines(next, addedPeople);
   savePopulationRecords(next, records.records, addedPeople, addedTeams, installed);

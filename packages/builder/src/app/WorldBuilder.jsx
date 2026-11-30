@@ -1,5 +1,5 @@
 import * as React from "react";
-import { routineCandidates, readWorldActivities, planWorldDraft, sizeWorldDraft, populationInfo, readWorldTransport } from "../world/index.js";
+import { routineCandidates, readWorldActivities, planWorldDraft, sizeWorldDraft, populationInfo, readWorldTransport } from "../simulation/world/index.ts";
 import { checkWorldInput, sessionInput } from "../simulation/live/index.ts";
 import { validateSociety } from "@noopolis/model";
 import { projectFiles } from "../simulation/export/index.ts";

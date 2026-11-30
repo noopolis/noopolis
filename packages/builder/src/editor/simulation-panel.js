@@ -3,7 +3,7 @@ import { count } from "../ui/index.ts";
 import { field, modal } from "../forms/index.js";
 import { daylightState, forecastState } from "@noopolis/model";
 import { esc } from "../ui/index.ts";
-import { simulationSettings, simulationSections, transportAction, updateSimulation, worldPackages } from "../world/index.js";
+import { simulationSettings, simulationSections, transportAction, updateSimulation, worldPackages } from "../simulation/world/index.ts";
 
 const labels = { variables: "Variables", generators: "Generators", rules: "Rules" };
 export function simulationPanel(s) {

@@ -7,7 +7,7 @@ import { canalMetropolis, blankProject, projectFromTemplate, presets } from "../
 import { test, type TestContext } from "vitest";
 import { FORMAT, authoredTransportModes, configurePublicTransport, readPublicTransport, type ProjectFiles, type Society } from "@noopolis/model";
 import { readSource } from "@noopolis/model/folder";
-import { editorTransitCapacity, installWorldPackage, applyDailyRoutines } from "../../world/index.js";
+import { editorTransitCapacity, installWorldPackage, applyDailyRoutines } from "../world/index.ts";
 import { liveSessionFiles } from "../live/index.ts";
 import { projectFiles } from "./io.ts";
 

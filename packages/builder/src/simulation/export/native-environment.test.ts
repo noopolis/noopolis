@@ -4,7 +4,7 @@ import { parse, stringify } from "yaml";
 import type { ProjectFiles, Society } from "@noopolis/model";
 import { nativeWorldFiles } from "@noopolis/model/folder";
 import { canalMetropolis } from "../../presets/index.js";
-import { configureDaylight, configureWeather } from "../../world/index.js";
+import { configureDaylight, configureWeather } from "../world/index.ts";
 import { projectFiles } from "./io.ts";
 
 const city = (people?: number): Society => canalMetropolis(people);

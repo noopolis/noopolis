@@ -9,7 +9,7 @@ import { parse, stringify } from "yaml";
 import { registryWorld, canalWard, blankProject } from "../../presets/index.js";
 import { projectFiles, liveChecks } from "../export/index.ts";
 import { sessionInput } from "./live-input.ts";
-import { configureWeather } from "../../world/index.js";
+import { configureWeather } from "../world/index.ts";
 import { frameTransition } from "./live-motion.ts";
 import { validateSociety } from "@noopolis/model";
 import type { Person, Society, Trip } from "@noopolis/model";

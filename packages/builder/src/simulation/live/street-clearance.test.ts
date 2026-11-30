@@ -73,8 +73,9 @@ test("native paths hold the real parked car during access walks and follow both 
     native = world(),
     config = settings();
   const departure = native.rules["depart_" + driver]?.do[0];
-  assert.ok(departure);
-  departure.with = [design.people[1].id];
+  const passenger = design.people[1];
+  assert.ok(departure && passenger);
+  departure.with = [passenger.id];
   const original = structuredClone(native.rules);
   assert.equal(installStreetClearance(design, native, config), true);
   assert.deepEqual(native.rules, original);
@@ -126,7 +127,9 @@ test("only available starting bays get bodies, occupied destination bays can que
     router = createStreetRouter(city);
   const capacity = router.parkingSpaces(home).length;
   const people = Array.from({ length: capacity + 2 }, (_, i) => "pilot-" + String(i).padStart(2, "0"));
-  for (const id of people) design.people.push({ ...structuredClone(design.people[0]), id, name: id });
+  const first = design.people[0];
+  assert.ok(first);
+  for (const id of people) design.people.push({ ...structuredClone(first), id, name: id });
   const native = world(people),
     reversed = world([...people].reverse()),
     cfg = settings(),
