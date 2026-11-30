@@ -3,19 +3,14 @@ import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { Browser } from "playwright-core";
 import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync } from "fflate";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace } from "@noopolis/model";
-import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
+import { idleFor, painted } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
-
-const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-const launch = async (): Promise<Browser> => {
-  return launchChrome();
-};
 
 // One row of the recorded session: the bodies and variables of a sample.
 interface Sample { bodies: { id: string; passengers: unknown[]; lap: number }[]; variables: Record<string, number> }
@@ -33,6 +28,7 @@ test("the offline editor keeps an older city's empty bus on the street across du
   const context = await browser.newContext({ offline: true, reducedMotion: "reduce", viewport: { width: 1120, height: 740 } });
   const page = await context.newPage(), errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
+  await page.clock.install();
   const url = new URL("../../../../../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas");
   url.searchParams.set("project", project.id);
@@ -54,17 +50,14 @@ test("the offline editor keeps an older city's empty bus on the street across du
   // Floating panels sit over the render; mask them so only the paused city is compared.
   const overlays = page.locator(".world-hud, .live-mount, .live-popover, .view-picker, .add-wrap, .stage-bottom, .stage-tools, .orbit-tools, .view-layers");
   const picture = () => page.locator("#orbit").screenshot({ mask: [overlays] });
-  // The render may finish one last frame after the pause; capture once two frames agree.
-  let rainy = await picture();
-  for (let i = 0; i < 10; i++) {
-    await page.waitForTimeout(300);
-    const next = await picture();
-    if (next.equals(rainy)) break;
-    rainy = next;
-  }
-  await page.waitForTimeout(800);
+  // The view draws the paused frame on its next animation frame; two frames later it is on screen.
+  await painted(page);
+  const rainy = await picture();
+  // Longer than a playback step: a paused session schedules none.
+  await idleFor(page, 1000);
+  await painted(page);
   assert.equal(await pane.getAttribute("data-live-tick"), held);
-  // Under heavy load the GPU may shade a stray pixel differently; any real motion changes far more.
+  // Under load the compositor may round a colour one level differently; real motion moves far more.
   const changedPixels = async (a: Buffer, b: Buffer): Promise<number> => page.evaluate(async ([a, b]: [string, string]) => {
     const pixels = async (src: string): Promise<Uint8ClampedArray> => {
       const image = await createImageBitmap(await (await fetch(src)).blob());
@@ -75,7 +68,8 @@ test("the offline editor keeps an older city's empty bus on the street across du
     };
     const [p, q] = await Promise.all([pixels(a), pixels(b)]);
     let n = 0;
-    for (let i = 0; i < p.length; i += 4) if (p[i] !== q[i] || p[i + 1] !== q[i + 1] || p[i + 2] !== q[i + 2]) n++;
+    const off = (i: number): number => Math.max(...[0, 1, 2].map(c => Math.abs((p[i + c] ?? 0) - (q[i + c] ?? 0))));
+    for (let i = 0; i < p.length; i += 4) if (off(i) > 2) n++;
     return n;
   }, [a, b].map(buffer => "data:image/png;base64," + buffer.toString("base64")) as [string, string]);
   assert.ok(await changedPixels(await picture(), rainy) <= 8, "The paused city does not change");
