@@ -2,7 +2,7 @@ import * as React from "react";
 import { Portrait } from "../workbench/shared/index.ts";
 import { count } from "../ui/index.ts";
 import { entity, tone } from "@noopolis/model";
-import { Action, Icon } from "../ui/index.ts";
+import { Action, Icon } from "../ui/components.ts";
 
 export function Agents({ project, ui }) {
   const [query, setQuery] = React.useState(ui.query);

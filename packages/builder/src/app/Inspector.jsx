@@ -5,7 +5,7 @@ import { groupIcon } from "../workbench/shared/index.ts";
 import { drawRobotAvatars } from "../worlds/manifest.ts";
 import { Portrait } from "../workbench/shared/index.ts";
 import { panelContent } from "../editor/index.js";
-import { Action, Icon } from "../ui/index.ts";
+import { Action, Icon } from "../ui/components.ts";
 
 export function Inspector({ data, project, ui }) {
   const ref = React.useRef(null);
