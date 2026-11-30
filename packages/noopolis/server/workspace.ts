@@ -4,18 +4,37 @@ import { randomUUID } from "node:crypto";
 import { validateSociety } from "@noopolis/builder/core";
 import { projectFiles } from "@noopolis/builder/export";
 import { originalRooms, readSource, BoundaryError, cleanRelative, ensureDirContained, inspectContained, readContained, sha256, withFolderLock } from "@noopolis/builder/folder";
+import type { Outlet, Society } from "./types.ts";
 
 const pointer = ".noopolis/current.json";
 const versions = ".noopolis/revisions";
 const format = "noopolis.folder.v1";
 const revisionPattern = /^[a-f0-9]{64}$/;
-const outputPath = (revision) => versions + "/" + revision;
-const workspaceKey = (root) => sha256(root).slice(0, 24);
+const outputPath = (revision: string): string => versions + "/" + revision;
+const workspaceKey = (root: string): string => sha256(root).slice(0, 24);
 
-export async function loadWorkspace(root) {
+/** What the folder API reports about the open folder. */
+export interface WorkspaceView {
+  name: string;
+  key: string;
+  revision?: string;
+  society?: Society;
+  source?: string;
+  target: string;
+  draft: boolean;
+  message?: string;
+  sourceChanged?: boolean;
+  unmapped?: unknown[];
+  outlets?: Outlet[] | undefined;
+}
+export interface SaveRequest { revision?: unknown; society?: unknown }
+
+const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+export async function loadWorkspace(root: string): Promise<{ view: WorkspaceView }> {
   const buf = await readContained(root, pointer);
   if (!buf) {
-    const opened = await readSource(root);
+    const opened = await readSource(root) as { society?: Society; revision: string; source: string; unmapped: unknown[]; outlets?: Outlet[] };
     return {
       view: {
         ...opened,
@@ -26,35 +45,36 @@ export async function loadWorkspace(root) {
       },
     };
   }
-  let marker;
+  let marker: { format?: unknown; revision?: unknown; draft?: unknown } | null;
   try {
-    marker = JSON.parse(buf);
+    marker = JSON.parse(buf.toString("utf8")) as typeof marker;
   } catch {
     throw new BoundaryError("Could not read the current Noopolis revision.", 422);
   }
-  if (marker?.format !== format || !revisionPattern.test(marker.revision))
+  const revision = marker?.revision;
+  if (marker?.format !== format || typeof revision !== "string" || !revisionPattern.test(revision))
     throw new BoundaryError("This folder has an unrecognised Noopolis revision.", 422);
-  const target = outputPath(marker.revision);
+  const target = outputPath(revision);
   const design = await readContained(root, target + "/society.json", 5_000_000);
-  if (!design || sha256(design) !== marker.revision)
+  if (!design || sha256(design) !== revision)
     throw new BoundaryError("The selected design revision is incomplete.", 409);
-  const society = validateSociety(JSON.parse(design));
+  const society = validateSociety(JSON.parse(design.toString("utf8"))) as Society;
   return {
     view: {
       name: society.name,
       key: workspaceKey(root),
-      revision: marker.revision,
+      revision,
       society,
       target,
       source: "design",
-      outlets: (await originalRooms(root, society))?.rooms,
+      outlets: (await originalRooms(root, society))?.rooms as Outlet[] | undefined,
       draft: marker.draft === true,
     },
   };
 }
 
-async function writeRevision(root, revision, design, files) {
-  const revisionsDir = await ensureDirContained(root, versions);
+async function writeRevision(root: string, revision: string, design: string, files: Record<string, string>): Promise<void> {
+  const revisionsDir = await ensureDirContained(root, versions) as string;
   const target = outputPath(revision);
   const existing = await inspectContained(root, target);
   if (existing.exists) {
@@ -65,7 +85,7 @@ async function writeRevision(root, revision, design, files) {
   }
   const scratch = await fs.mkdtemp(path.join(revisionsDir, ".saving-"));
   try {
-    const write = async (relative, content) => {
+    const write = async (relative: string, content: string) => {
       const rel = cleanRelative(relative);
       const dir = path.dirname(rel);
       if (dir !== ".") await ensureDirContained(scratch, dir);
@@ -79,25 +99,25 @@ async function writeRevision(root, revision, design, files) {
   }
 }
 
-export async function saveWorkspace(root, { revision, society }) {
+export async function saveWorkspace(root: string, { revision, society }: SaveRequest): Promise<WorkspaceView> {
   if (typeof revision !== "string") throw new BoundaryError("The current folder revision is required.", 400);
   try {
     validateSociety(society);
   } catch (error) {
-    throw new BoundaryError(error.message, 422);
+    throw new BoundaryError(message(error), 422);
   }
-  return withFolderLock(root, async () => {
+  return withFolderLock(root, async (): Promise<WorkspaceView> => {
     const { view: current } = await loadWorkspace(root);
     if (current.revision !== revision)
       throw new BoundaryError("The folder changed. Reopen it before saving another revision.", 409);
-    let files = {},
+    let files: Record<string, string> = {},
       draft = false,
       reason = "";
     try {
-      files = projectFiles(society);
+      files = projectFiles(society) as Record<string, string>;
     } catch (error) {
       draft = true;
-      reason = error.message;
+      reason = message(error);
     }
     const design = JSON.stringify(society, null, 2) + "\n",
       next = sha256(design);

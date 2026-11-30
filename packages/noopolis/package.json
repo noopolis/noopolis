@@ -5,10 +5,12 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "noopolis": "bin/noopolis.js"
+    "noopolis": "dist/noopolis.js"
   },
   "scripts": {
-    "start": "node bin/start.js",
+    "build": "tsup",
+    "prepack": "tsup",
+    "start": "node bin/start.ts",
     "test": "vitest run"
   },
   "dependencies": {
@@ -25,10 +27,8 @@
     "vitest": "3.2.4"
   },
   "files": [
-    "bin/",
-    "server/",
+    "dist/",
     "exports/",
-    "!**/*.test.js",
     "!**/AGENTS.md",
     "!**/CLAUDE.md"
   ],

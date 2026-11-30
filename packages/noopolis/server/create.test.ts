@@ -1,12 +1,19 @@
-import { test } from "vitest";
+import { test, type TestContext } from "vitest";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { createProject, registryIndex, registryProject } from "./create.js";
-import { loadWorkspace } from "./workspace.js";
+import { createProject, registryIndex, registryProject } from "./create.ts";
+import { loadWorkspace } from "./workspace.ts";
+import type { Society } from "./types.ts";
 
-async function scratch(t) {
+async function opened(dir: string): Promise<Society> {
+  const { society } = (await loadWorkspace(dir)).view;
+  assert.ok(society, "the folder holds a design");
+  return society;
+}
+
+async function scratch(t: TestContext): Promise<string> {
   const dir = await mkdtemp(path.join(os.tmpdir(), "noopolis-create-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   return dir;
@@ -17,10 +24,10 @@ test("create writes a registry society that the folder launcher opens", async (t
   const { entry, files } = await createProject({ kind: "society", name: "canal-ward", dir });
   assert.equal(entry.package, "@noopolis/society-canal-ward");
   assert.ok(files.includes("noopolis.json") && files.includes("Spawnfile"));
-  const { view } = await loadWorkspace(dir);
-  assert.equal(view.society.name, "Canal Ward");
-  assert.equal(view.society.projectType, "society");
-  assert.notEqual(view.society.id, "society-canal-ward");
+  const society = await opened(dir);
+  assert.equal(society.name, "Canal Ward");
+  assert.equal(society.projectType, "society");
+  assert.notEqual(society.id, "society-canal-ward");
 });
 
 test("every kind resolves to an installed registry package", async (t) => {
@@ -30,9 +37,9 @@ test("every kind resolves to an installed registry package", async (t) => {
   for (const entry of index.entries) assert.equal((await registryProject(entry)).name.length > 0, true, entry.package);
   const dir = await scratch(t);
   const org = await createProject({ kind: "organization", name: "local-newsroom", dir: path.join(dir, "org") });
-  assert.equal((await loadWorkspace(org.dir)).view.society.projectType, "organization");
+  assert.equal((await opened(org.dir)).projectType, "organization");
   const skin = await createProject({ kind: "skin", name: "roman-empire", dir: path.join(dir, "skin") });
-  assert.equal((await loadWorkspace(skin.dir)).view.society.sceneRenderer, "roman-empire");
+  assert.equal((await opened(skin.dir)).sceneRenderer, "roman-empire");
 });
 
 test("create refuses unknown names and folders that already hold files", async (t) => {

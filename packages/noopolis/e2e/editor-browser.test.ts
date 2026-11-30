@@ -5,29 +5,37 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
-import { startNoopolis } from "../server/server.js";
+import type { Locator } from "playwright-core";
+import { startNoopolis } from "../server/server.ts";
+import type { Society } from "../server/types.ts";
+import { closed, driver, launch } from "./browser.ts";
 import { FORMAT, attachAsset } from "@noopolis/builder/core";
 import { summitWorld } from "@noopolis/builder/summit";
 
-const driver = process.env.NOOPOLIS_PLAYWRIGHT;
+interface Manifest { environment: { mcp_servers: { name: string }[] } }
+const file = (archive: Record<string, Uint8Array>, name: string): string => {
+  const data = archive[name];
+  assert.ok(data, name + " is in the download");
+  return strFromU8(data);
+};
 test("two views share selection and exports while keeping separate cameras on desktop and mobile", { skip: !driver }, async (t) => {
-  const project = summitWorld("G7");
-  const agent = project.people[0], office = project.teams.find((g) => agent.teamIds.includes(g.id));
-  const second = project.teams.find((g) => !agent.teamIds.includes(g.id));
-  agent.teamIds.push(second.id);
+  const project = summitWorld("G7") as Society;
+  const agent = project.people[0], teamIds = agent?.teamIds ?? [];
+  const office = project.teams.find((g) => teamIds.includes(g.id)), second = project.teams.find((g) => !teamIds.includes(g.id));
+  assert.ok(agent && office && second);
+  teamIds.push(second.id);
   attachAsset(project, office, { id: "office-kit", name: "Office calendar", kind: "toolset",
     connections: [{ name: "calendar", command: "calendar", transport: "stdio" }] });
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-builder-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
   await writeFile(path.join(dir, "noopolis.json"), JSON.stringify({ format: FORMAT, society: project }));
   const { server, url } = await startNoopolis({ folder: dir });
-  t.onTestFinished(() => new Promise((done) => server.close(done)));
-  const { chromium } = await import(driver);
-  const browser = await chromium.launch({ headless: true, channel: "chrome" });
+  t.onTestFinished(() => closed(server));
+  const browser = await launch();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, reducedMotion: "reduce" });
   page.setDefaultTimeout(7000);
-  const errors = [];
+  const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(url);
   await page.locator(".start-art").first().waitFor();
@@ -39,8 +47,8 @@ test("two views share selection and exports while keeping separate cameras on de
   await page.getByRole("button", { name: "Close saved projects" }).waitFor();
   await page.getByRole("button", { name: /^G7 world/ }).click();
   await page.waitForURL((href) => href.searchParams.get("project") === project.id);
-  const mode = (name) => page.getByRole("group", { name: "Workspace view" }).getByRole("button", { name, exact: true });
-  const button = (name) => page.getByRole("button", { name, exact: true });
+  const mode = (name: string) => page.getByRole("group", { name: "Workspace view" }).getByRole("button", { name, exact: true });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
   const world = page.getByRole("region", { name: "World view" });
   const canvas = page.getByRole("region", { name: "Canvas view" });
   await world.locator("#orbit").waitFor();
@@ -50,7 +58,7 @@ test("two views share selection and exports while keeping separate cameras on de
   assert.equal(await page.locator(".project-menu").count(), 0);
   const original = await page.locator("#orbit").elementHandle();
   await mode("Split").click();
-  const zoom = (pane) => pane.locator("[data-zoom]").innerText();
+  const zoom = (pane: Locator) => pane.locator("[data-zoom]").innerText();
   const initial = await zoom(world), fit2d = await zoom(canvas);
   await canvas.getByRole("button", { name: "Zoom in", exact: true }).click();
   const zoomed2d = await zoom(canvas);
@@ -60,9 +68,9 @@ test("two views share selection and exports while keeping separate cameras on de
   assert.notEqual(await zoom(world), initial);
   assert.equal(await zoom(canvas), zoomed2d);
   await canvas.locator(".cast-btn").first().click();
-  assert.equal(await page.locator("#inspector").getAttribute("data-entity"), project.people[0].id);
+  assert.equal(await page.locator("#inspector").getAttribute("data-entity"), agent.id);
   assert.equal(await zoom(canvas), zoomed2d);
-  assert.ok(await original.evaluate((node) => node === document.querySelector("#orbit")));
+  assert.ok(await original?.evaluate((node) => node === document.querySelector("#orbit")));
   await button("Settings").click();
   assert.equal(await page.locator("#inspector").getAttribute("data-entity"), project.id);
   await button("Tools").click();
@@ -85,16 +93,16 @@ test("two views share selection and exports while keeping separate cameras on de
   const download = page.waitForEvent("download");
   await button("Export").click();
   const archive = unzipSync(await readFile(await (await download).path()));
-  const sim = parse(strFromU8(archive.Simfile));
+  const sim = parse(file(archive, "Simfile")) as { clock: { tick: string }; variables: Record<string, { scope: string }> };
   assert.equal(sim.clock.tick, "2s");
-  assert.equal(sim.variables.temperature.scope, "global");
+  assert.equal(sim.variables.temperature?.scope, "global");
   assert.ok(archive["teams/japan/TEAM.md"]);
   assert.ok(archive["checks/project.test.mjs"]);
   assert.ok(archive["checks/tool-probe.mjs"]);
   await page.getByRole("link", { name: "Agents", exact: true }).click();
   assert.equal(new URL(page.url()).pathname, "/agents");
   await page.getByRole("heading", { name: "Agents", exact: true }).waitFor();
-  await page.getByLabel("Find an agent or role").fill(project.people[0].name);
+  await page.getByLabel("Find an agent or role").fill(agent.name);
   assert.equal(await page.locator(".directory-card").count(), 1);
   await page.locator(".directory-card").click();
   await button("Tools").click();
@@ -104,7 +112,7 @@ test("two views share selection and exports while keeping separate cameras on de
   const roleDownload = page.waitForEvent("download");
   await button("Export").click();
   const roleArchive = unzipSync(await readFile(await (await roleDownload).path()));
-  const manifest = parse(strFromU8(roleArchive["agents/" + agent.id + "/Spawnfile"]));
+  const manifest = parse(file(roleArchive, "agents/" + agent.id + "/Spawnfile")) as Manifest;
   assert.deepEqual(manifest.environment.mcp_servers.map((server) => server.name), ["society-web"]);
   await page.goto(new URL("people.html?project=" + project.id, url).href);
   await page.getByRole("heading", { name: "Agents", exact: true }).waitFor();
@@ -116,7 +124,7 @@ test("two views share selection and exports while keeping separate cameras on de
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 780 });
     const a = await world.boundingBox(), b = await canvas.boundingBox();
-    assert.ok(a.y + a.height <= b.y + 1 && b.height > 200);
+    assert.ok(a && b && a.y + a.height <= b.y + 1 && b.height > 200);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
   }
   assert.deepEqual(errors, []);

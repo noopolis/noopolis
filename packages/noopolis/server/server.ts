@@ -1,20 +1,24 @@
 // The local folder API is shared by the packaged app and the Vite dev server.
-import http from "node:http";
+import http, { type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { promises as fs } from "node:fs";
 import { createRequire } from "node:module";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Plugin } from "vite";
 import { isLibraryFile, legacyPages, pagePaths } from "@noopolis/builder/core";
 import { BoundaryError } from "@noopolis/builder/folder";
-import { loadWorkspace, saveWorkspace } from "./workspace.js";
+import { loadWorkspace, saveWorkspace, type SaveRequest, type WorkspaceView } from "./workspace.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PACKAGE_ROOT = path.resolve(HERE, "..");
 // The CLI serves the static build of the builder package.
 export const BUILDER_ROOT = path.dirname(createRequire(import.meta.url).resolve("@noopolis/builder/package.json"));
 export const INDEX_HTML = path.join(BUILDER_ROOT, "dist", "index.html");
-const routes = new Set([...Object.values(pagePaths), ...Object.keys(legacyPages)]);
-const mime = { ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json" };
+const routes = new Set<string>([...Object.values(pagePaths as Record<string, string>), ...Object.keys(legacyPages)]);
+const mime: Record<string, string> = {
+  ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json",
+};
 const MAX_BODY = 2 * 1024 * 1024;
 const BASE_HEADERS = {
   "Cache-Control": "no-store",
@@ -24,25 +28,30 @@ const BASE_HEADERS = {
   "Cross-Origin-Resource-Policy": "same-origin",
 };
 
-function send(res, status, body, type = "application/json; charset=utf-8", headers = {}) {
+/** A BoundaryError may carry validation errors and the folder's current view. */
+interface FolderError extends BoundaryError { errors?: unknown; current?: WorkspaceView }
+type Next = (error?: unknown) => void;
+type Middleware = (req: IncomingMessage, res: ServerResponse, next: Next) => unknown;
+
+function send(res: ServerResponse, status: number, body: unknown, type = "application/json; charset=utf-8", headers = {}) {
   const data = typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body);
   res.writeHead(status, { ...BASE_HEADERS, ...headers, "Content-Type": type, "Content-Length": Buffer.byteLength(data) });
   res.end(data);
 }
 
 /** Hosts accepted for this port (DNS-rebinding defence). */
-export function allowedHosts(port) {
+export function allowedHosts(port: number | undefined): Set<string> {
   return new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
 }
 
-export function isAllowedOrigin(origin, port) {
+export function isAllowedOrigin(origin: unknown, port: number | undefined): boolean {
   return typeof origin === "string" && (origin === `http://127.0.0.1:${port}` || origin === `http://localhost:${port}`);
 }
 
-async function readBody(req) {
-  const chunks = [];
+async function readBody(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
   let size = 0;
-  for await (const chunk of req) {
+  for await (const chunk of req as AsyncIterable<Buffer>) {
     size += chunk.length;
     if (size > MAX_BODY) throw new BoundaryError("Request body too large", 413);
     chunks.push(chunk);
@@ -54,7 +63,7 @@ async function readBody(req) {
   }
 }
 
-function publicView(view) {
+function publicView(view: WorkspaceView) {
   const { name, key, revision, society, source, target, draft, message, sourceChanged, unmapped } = view;
   return {
     name,
@@ -72,13 +81,14 @@ function publicView(view) {
 }
 
 const loopback = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
-function validHost(req) {
-  return loopback.has(req.socket.remoteAddress) && allowedHosts(req.socket.localPort).has(String(req.headers.host || "").toLowerCase());
+function validHost(req: IncomingMessage): boolean {
+  return loopback.has(req.socket.remoteAddress ?? "")
+    && allowedHosts(req.socket.localPort).has(String(req.headers.host || "").toLowerCase());
 }
 
-export function folderApi(root) {
+export function folderApi(root: string): Middleware {
   return async (req, res, next) => {
-    if (req.url.split("?")[0] !== "/api/workspace") return next();
+    if ((req.url ?? "").split("?")[0] !== "/api/workspace") return next();
     if (!validHost(req)) return send(res, 421, { error: "Host not allowed" });
     try {
       if (req.method === "GET") return send(res, 200, publicView((await loadWorkspace(root)).view));
@@ -89,42 +99,47 @@ export function folderApi(root) {
       if (site && site !== "same-origin") return send(res, 403, { error: "Cross-site writes are rejected" });
       if (!String(req.headers["content-type"] || "").toLowerCase().startsWith("application/json"))
         return send(res, 415, { error: "Content-Type must be application/json" });
-      const body = await readBody(req);
-      return send(res, 200, publicView(await saveWorkspace(root, body ?? {})));
+      const body = (await readBody(req) ?? {}) as SaveRequest;
+      return send(res, 200, publicView(await saveWorkspace(root, body)));
     } catch (err) {
       if (err instanceof BoundaryError) {
-        const payload = { error: err.message };
-        if (err.errors) payload.errors = err.errors;
-        if (err.current) payload.current = publicView(err.current);
+        const { errors, current } = err as FolderError;
+        const payload: { error: string; errors?: unknown; current?: ReturnType<typeof publicView> } = { error: err.message };
+        if (errors) payload.errors = errors;
+        if (current) payload.current = publicView(current);
         return send(res, err.status, payload);
       }
-      process.stderr.write(`noopolis: ${err?.stack ?? err}\n`);
+      process.stderr.write(`noopolis: ${(err as Error | undefined)?.stack ?? String(err)}\n`);
       return send(res, 500, { error: "Internal error" });
     }
   };
 }
 
-export function createNoopolisServer({ root, indexPath = INDEX_HTML }) {
+export function createNoopolisServer({ root, indexPath = INDEX_HTML }: { root: string; indexPath?: string | undefined }): Server {
   const api = folderApi(root);
   const server = http.createServer((req, res) => api(req, res, async () => {
     if (!validHost(req)) return send(res, 421, { error: "Host not allowed" });
-    const pathname = req.url.split("?")[0];
+    const url = req.url ?? "/";
+    const pathname = url.split("?")[0] ?? "/";
     const name = pathname.slice(1).replace(/\/$/, "");
     const route = routes.has(name);
     const asset = /^assets\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(name)
       || isLibraryFile(name) || name === "marketplace.json";
-    if (!route && !(asset && mime[path.extname(name)])) return send(res, 404, { error: "Not found" });
-    if (!["GET", "HEAD"].includes(req.method)) return send(res, 405, { error: "Method not allowed" });
+    const type = mime[path.extname(name)];
+    if (!route && !(asset && type)) return send(res, 404, { error: "Not found" });
+    if (!["GET", "HEAD"].includes(req.method ?? "")) return send(res, 405, { error: "Method not allowed" });
     if (route && name && pathname.endsWith("/")) {
-      res.writeHead(308, { ...BASE_HEADERS, Location: "/" + name + req.url.slice(pathname.length) });
+      res.writeHead(308, { ...BASE_HEADERS, Location: "/" + name + url.slice(pathname.length) });
       return res.end();
     }
     const file = route ? indexPath : path.join(path.dirname(indexPath), name);
-    let body = await fs.readFile(file).catch(() => null);
+    const body = await fs.readFile(file).catch(() => null);
     if (!body) return send(res, 404, { error: "Missing packaged asset" });
-    if (route) body = body.toString().replace("<head>", '<head><meta name="noopolis-folder" content="connected">');
     const headers = isLibraryFile(name) ? { "Access-Control-Allow-Origin": "*", "Cross-Origin-Resource-Policy": "cross-origin" } : {};
-    return send(res, 200, body, route ? "text/html; charset=utf-8" : mime[path.extname(name)], headers);
+    if (route)
+      return send(res, 200, body.toString().replace("<head>", '<head><meta name="noopolis-folder" content="connected">'),
+        "text/html; charset=utf-8", headers);
+    return send(res, 200, body, type, headers);
   }));
   server.requestTimeout = 30_000;
   server.headersTimeout = 10_000;
@@ -132,7 +147,7 @@ export function createNoopolisServer({ root, indexPath = INDEX_HTML }) {
 }
 
 /** Resolve and check the folder (read-only). Returns its real path. */
-export async function resolveFolder(folder) {
+export async function resolveFolder(folder?: string): Promise<string> {
   const abs = path.resolve(folder ?? process.cwd());
   const real = await fs.realpath(abs).catch(() => {
     throw new BoundaryError(`Folder does not exist: ${abs}`);
@@ -143,22 +158,24 @@ export async function resolveFolder(folder) {
   return real;
 }
 
+export interface StartOptions { folder?: string | undefined; port?: number; indexPath?: string }
+
 /** Start listening on 127.0.0.1. Resolves { server, url, root }. */
-export async function startNoopolis({ folder, port = 0, indexPath } = {}) {
+export async function startNoopolis({ folder, port = 0, indexPath }: StartOptions = {}): Promise<{ server: Server; root: string; url: string }> {
   const root = await resolveFolder(folder);
   const server = createNoopolisServer({ root, indexPath });
-  await new Promise((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, "127.0.0.1", () => {
       server.off("error", reject);
       resolve();
     });
   });
-  return { server, root, url: `http://127.0.0.1:${server.address().port}/` };
+  return { server, root, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/` };
 }
 
 /** A Vite plugin that mounts the folder API on the builder's dev server. */
-export function developmentFolder(folder) {
+export function developmentFolder(folder: string): Plugin {
   return {
     name: "noopolis-development-folder",
     apply: "serve",

@@ -1,14 +1,25 @@
-import { test } from "vitest";
+import { test, type TestContext } from "vitest";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { bulletinFiles } from "@noopolis/builder/presets";
 import { demo, emptySociety } from "@noopolis/builder/core";
-import { startNoopolis } from "./server.js";
-import { loadWorkspace, saveWorkspace } from "./workspace.js";
+import { startNoopolis } from "./server.ts";
+import { loadWorkspace, saveWorkspace, type WorkspaceView } from "./workspace.ts";
+import type { Outlet, Society } from "./types.ts";
 
-async function folder(t) {
+const conflict = (err: unknown): boolean => (err as { status?: number }).status === 409;
+function opened(view: WorkspaceView): Society {
+  assert.ok(view.society, "the folder holds a design");
+  return view.society;
+}
+function rooms(view: WorkspaceView): Outlet[] {
+  assert.ok(view.outlets, "the folder declares rooms");
+  return view.outlets;
+}
+
+async function folder(t: TestContext): Promise<string> {
   const root = await mkdtemp(path.join(tmpdir(), "noopolis-folder-"));
   t.onTestFinished(() => rm(root, { recursive: true, force: true }));
   return root;
@@ -21,7 +32,7 @@ test("folder saves publish a complete local revision and reject stale writes", a
     saved = await saveWorkspace(root, { revision: first.revision, society: s });
   assert.match(await readFile(path.join(root, saved.target, "Spawnfile"), "utf8"), /kind: team/);
   assert.deepEqual((await loadWorkspace(root)).view.society, s);
-  await assert.rejects(saveWorkspace(root, { revision: first.revision, society: s }), (err) => err.status === 409);
+  await assert.rejects(saveWorkspace(root, { revision: first.revision, society: s }), conflict);
   const draft = await saveWorkspace(root, { revision: saved.revision, society: emptySociety("Tomorrow") });
   assert.equal(draft.draft, true);
   assert.match(await readFile(path.join(root, saved.target, "agents/ada/AGENTS.md"), "utf8"), /Ada Quinn/);
@@ -33,13 +44,15 @@ test("existing native inline profiles and untouched source survive a folder edit
     'spawnfile_version: "0.1"\nkind: team\nname: workshop\nmode: hierarchical\nlead: architect\nmembers:\n  - id: architect\n    runtime: openclaw\n    workspace:\n      docs:\n        system: ./profile.md\n';
   await writeFile(path.join(root, "Spawnfile"), native);
   await writeFile(path.join(root, "profile.md"), "Build carefully.");
-  const first = (await loadWorkspace(root)).view;
-  assert.equal(first.society.projectType, "team");
-  assert.equal(first.society.rootGroupId, first.society.teams[0].id);
-  assert.equal(first.society.people[0].instructions, "Build carefully.");
-  assert.equal(first.society.teams[0].leadId, first.society.people[0].id);
-  first.society.people[0].instructions = "Make a scale model.";
-  const next = await saveWorkspace(root, { revision: first.revision, society: first.society });
+  const first = (await loadWorkspace(root)).view, society = opened(first);
+  const [team] = society.teams, [person] = society.people;
+  assert.ok(team && person);
+  assert.equal(society.projectType, "team");
+  assert.equal(society.rootGroupId, team.id);
+  assert.equal(person.instructions, "Build carefully.");
+  assert.equal(team.leadId, person.id);
+  person.instructions = "Make a scale model.";
+  const next = await saveWorkspace(root, { revision: first.revision, society });
   assert.match(await readFile(path.join(root, next.target, "agents/architect/AGENTS.md"), "utf8"), /scale model/);
   assert.match(await readFile(path.join(root, next.target, "Spawnfile"), "utf8"), /lead: "architect"/);
   assert.equal(await readFile(path.join(root, "Spawnfile"), "utf8"), native);
@@ -83,13 +96,14 @@ test("native room access in a nested team is read-only metadata for its source r
   await writeFile(path.join(root, "desk/Spawnfile"), native);
   const { view } = await loadWorkspace(root);
   const { server, url } = await startNoopolis({ folder: root, port: 0 });
-  t.onTestFinished(() => new Promise((resolve) => server.close(resolve)));
+  t.onTestFinished(() => new Promise<void>((resolve) => server.close(() => resolve())));
   const response = await fetch(new URL("api/workspace", url));
   assert.equal(response.status, 200);
-  const served = await response.json();
+  const served = await response.json() as { outlets: Outlet[] };
   assert.deepEqual(served.outlets, view.outlets);
-  assert.equal(view.outlets.length, 2);
-  assert.deepEqual(view.outlets[0], {
+  const [bulletin, notes] = rooms(view);
+  assert.equal(rooms(view).length, 2);
+  assert.deepEqual(bulletin, {
     teamId: "desk",
     network: "press",
     room: "bulletin",
@@ -98,7 +112,7 @@ test("native room access in a nested team is read-only metadata for its source r
     writePolicy: "members",
     members: ["kit"],
   });
-  assert.equal(view.outlets[1].visibility, "private");
+  assert.equal(notes?.visibility, "private");
   assert.ok(!JSON.stringify(view).includes("PRIVATE_REF"));
   const saved = await saveWorkspace(root, { revision: view.revision, society: view.society });
   assert.deepEqual(saved.outlets, view.outlets);
@@ -107,28 +121,28 @@ test("native room access in a nested team is read-only metadata for its source r
 
 test("an exported design keeps call signs and shows rooms declared in its companion Spawnfile", async (t) => {
   const root = await folder(t);
-  const files = bulletinFiles();
+  const files = bulletinFiles() as Record<string, string>;
   for (const [name, body] of Object.entries(files)) {
     const file = path.join(root, name);
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, body);
   }
   const { view } = await loadWorkspace(root);
-  assert.equal(view.society.people.find((p) => p.id === "kit").name, "Spool-8");
+  assert.equal(opened(view).people.find((p) => p.id === "kit")?.name, "Spool-8");
   assert.deepEqual(
-    view.outlets.map((r) => [r.teamId, r.room]),
+    rooms(view).map((r) => [r.teamId, r.room]),
     [["news-desk", "bulletin"]],
   );
   const desk = path.join(root, "teams/local-newsroom/teams/news-desk/Spawnfile");
   await writeFile(
     desk,
-    files["teams/local-newsroom/teams/news-desk/Spawnfile"].replace("visibility: public", "visibility: private"),
+    (files["teams/local-newsroom/teams/news-desk/Spawnfile"] ?? "").replace("visibility: public", "visibility: private"),
   );
   const next = (await loadWorkspace(root)).view;
   assert.notEqual(next.revision, view.revision);
-  assert.equal(next.outlets[0].visibility, "private");
+  assert.equal(rooms(next)[0]?.visibility, "private");
   await assert.rejects(
     saveWorkspace(root, { revision: view.revision, society: view.society }),
-    (err) => err.status === 409,
+    conflict,
   );
 });
