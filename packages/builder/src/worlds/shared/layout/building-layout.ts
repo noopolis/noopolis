@@ -1,4 +1,4 @@
-import { sceneKind, isDelegation, knownSkin, buildingUse, isBuildingSkin, sceneArchitecture } from "@noopolis/model";
+import { sceneLayout, isDelegation, knownSkin, buildingUse, isBuildingSkin, sceneArchitecture } from "@noopolis/model";
 import type { Person, Society, Team } from "@noopolis/model";
 
 export interface BuildingRoom {
@@ -40,7 +40,7 @@ export interface BuildingLayout {
 }
 
 export function buildingLayout(s: Society, { embedRooms = false }: { embedRooms?: boolean } = {}): BuildingLayout {
-  const kind = sceneKind(s), summit = kind === "summit", mind = kind === "mind";
+  const kind = sceneLayout(s), summit = kind === "summit", mind = kind === "mind";
   const groups = new Map<string | null | undefined, Team>(s.teams.map((t) => [t.id, t])),
     root: Team | Society = groups.get(s.rootGroupId) || s;
   const children = new Map<string, Team[]>(),

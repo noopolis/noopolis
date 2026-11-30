@@ -1,4 +1,4 @@
-import { cityHome, romanEmpireHome, sceneKind, type Society } from "@noopolis/model";
+import { cityHome, romanEmpireHome, sceneLayout, type Society } from "@noopolis/model";
 import type { WorldActions, WorldDressing, WorldInspect, WorldPoint, WorldUi, WorldView } from "../../../contract/world-engine.ts";
 import { sceneCamera as cityCamera, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { Bounds4 } from "../../../shared/layout/indoor-walk.ts";
@@ -33,7 +33,7 @@ export function mountStreetWorld(canvas: HTMLCanvasElement, project: Society, wo
   dressing: WorldDressing): WorldView {
   // The editor hands over its view state and callbacks as open records; this engine reads the fields it keeps in them.
   const ui = world as StreetUi, actions = shared as StreetActions;
-  const skin = sceneKind(project), build = drawnStreetModel(skin);
+  const skin = sceneLayout(project), build = drawnStreetModel(skin);
   if (!build) throw new Error("No street scene for " + skin);
   const city = build(project);
   const { buildings, places, memberships, mesh } = city;

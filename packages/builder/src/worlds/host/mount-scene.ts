@@ -1,5 +1,5 @@
 import { skins } from "../contract/skins.ts";
-import { sceneBranch, sceneKind, sceneHash, skinOwner, worldBranch, isBuildingSkin, type Society, type Team } from "@noopolis/model";
+import { sceneBranch, sceneLayout, sceneHash, skinOwner, worldBranch, isBuildingSkin, type Society, type Team } from "@noopolis/model";
 import type { EngineId, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldPoint, WorldUi, WorldView } from "../contract/world-engine.ts";
 import { cityLayout } from "../shared/layout/city-layout.ts";
 import { metropolisLayout } from "../shared/layout/metropolis-layout.ts";
@@ -37,9 +37,9 @@ function otherMemberships(pane: HTMLElement, project: Society, branch: Society, 
     if (localGroups.has(id)) continue;
     let group: Team | undefined = groups.get(id);
     const destination = sceneBranch(project, id);
-    const skin = sceneKind(destination);
-    if (skin === "city" || skin === "metropolis") {
-      const { places } = skin === "city" ? cityLayout(destination) : metropolisLayout(destination);
+    const layout = sceneLayout(destination);
+    if (layout === "city" || layout === "metropolis") {
+      const { places } = layout === "city" ? cityLayout(destination) : metropolisLayout(destination);
       while (group && !places.has(group.id)) group = groups.get(group.parentId);
     }
     if (!group || seen.has(group.id)) continue;

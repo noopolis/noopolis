@@ -16,5 +16,5 @@ export function sceneArchitecture(
   if (root) lineage.push(root);
   const chosen = lineage.find(group => group.cityArchitecture);
   if (chosen?.cityArchitecture) return chosen.cityArchitecture;
-  return lineage.some(group => group.sceneRenderer === "roman-empire") ? "roman" : "modern";
+  return lineage.some(group => (group.worldLayout ?? group.sceneRenderer) === "roman-empire") ? "roman" : "modern";
 }

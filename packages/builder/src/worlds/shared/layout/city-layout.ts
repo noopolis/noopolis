@@ -1,4 +1,4 @@
-import { buildingUse, sceneArchitecture, isHousehold, knownSkin, sceneSubtree } from "@noopolis/model";
+import { buildingUse, sceneArchitecture, isHousehold, knownSkin, nodeLayout, sceneSubtree } from "@noopolis/model";
 import type { Person, Relation, Society, Team } from "@noopolis/model";
 import { landmarkKind } from "@noopolis/model";
 import { buildingLayout } from "./building-layout.ts";
@@ -47,7 +47,8 @@ export interface CityLayout {
 }
 
 const buildingKinds = new Set(["house", "office", "school"]);
-const townSkin = (group: { sceneRenderer?: string | undefined }) => group.sceneRenderer === "city" || group.sceneRenderer === "metropolis";
+const townSkin = (group: { sceneRenderer?: string | undefined; worldLayout?: string | undefined }) =>
+  nodeLayout(group) === "city" || nodeLayout(group) === "metropolis";
 const workroomNames = new Map([["archive", "Records room"], ["granary", "Grain store"], ["textiles", "Textile workshop"]]);
 // Venues for visitors get rooms for their guests, not only desks for their staff.
 const venueRooms: Record<string, [string, string, number, number]> = { mall: ["shop", "Shop", 6, 3], restaurant: ["dining", "Dining room", 2, 2] };
@@ -228,7 +229,7 @@ export function cityLayout(s: Society): CityLayout {
 
   const blocks: CityBlock[] = [];
   for (const [id, d] of districts)
-    if (!d.places.length && groups.get(id)?.sceneRenderer !== "city") districts.delete(id);
+    if (!d.places.length && nodeLayout(groups.get(id) ?? {}) !== "city") districts.delete(id);
   for (const d of districts.values()) {
     const homes = d.places.filter((p) => p.kind === "house");
     const civic = d.places.filter((p) => p.kind !== "house");

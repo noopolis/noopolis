@@ -1,4 +1,4 @@
-import type { OutdoorPlace, Person, Society, Team, Trip } from "@noopolis/model";
+import { nodeLayout, type OutdoorPlace, type Person, type Society, type Team, type Trip } from "@noopolis/model";
 
 // The parts of a saved world the upgrade check reads: an authored Simfile world already has its own routines.
 export interface SavedWorld {
@@ -13,7 +13,7 @@ const walk = (id: string, from: string, to: string, departure: string, minutes: 
 
 // Check against the original timetable before offering an existing saved city an upgrade.
 export function canAddCanalRoutines(project: Society, world?: SavedWorld | null): boolean {
-  return project.sceneRenderer === "metropolis" && !project.liveSession?.canalRoutines &&
+  return nodeLayout(project) === "metropolis" && !project.liveSession?.canalRoutines &&
     !(world ? world.places || world.routes || world.presence : project.worldFiles?.Simfile) &&
     project.teams.some(t => t.id === "home-alder") &&
     project.teams.some(t => t.id === "lockside-works") && project.people.some(p => p.id === "relay-001");

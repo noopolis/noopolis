@@ -84,7 +84,7 @@ export function projectFromTemplate(template: Template | undefined, name = templ
     people,
     relations,
   };
-  if (template.skin && !chosenSkin(s)) setSkin(s, s, template.skin);
+  if (template.skin && !chosenSkin(s)) setSkin(s, s, template.skin, { keepLayout: false });
   validateSociety(s);
   return s;
 }
@@ -103,6 +103,6 @@ export function projectTemplates(data: ProjectLibrary, exclude?: string): Templa
 export function registryDocument(ref: string): Society {
   const entry = registryEntry(ref);
   const project = projectFromTemplate(registryTemplate(entry.kind === "skin" ? entry.preview : ref));
-  if (entry.kind === "skin") setSkin(project, project, entry.slug);
+  if (entry.kind === "skin") setSkin(project, project, entry.slug, { keepLayout: false });
   return reidProject(project, entry.kind + "-" + entry.slug);
 }

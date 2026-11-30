@@ -10,18 +10,37 @@ export const chosenSkin = (s: Society, node: GraphNode | null | undefined = s): 
   node === s || node?.id === s.rootGroupId
     ? s.sceneRenderer || s.teams.find((t) => t.id === s.rootGroupId)?.sceneRenderer
     : node?.sceneRenderer;
-export function setSkin(s: Society, node: GraphNode, id: string | null | undefined): void {
+const sameEngine = (a: string | undefined, b: string | undefined): boolean =>
+  !!a && !!b && rendererRegistry.get(a)?.engine === rendererRegistry.get(b)?.engine;
+// The skin a node is drawn in, before any layout pin: the project's resolves through detection.
+const drawnIn = (s: Society, at: GraphNode): string | undefined => at === s ? sceneKind(s) : at.sceneRenderer;
+// A skin is a costume: choosing another one on the same engine keeps the world's layout, so nothing
+// the simulation reads moves. A skin on another engine lays the world out afresh, and so does a
+// template naming the skin its world was made for (keepLayout false).
+export function setSkin(s: Society, node: GraphNode, id: string | null | undefined, { keepLayout = true } = {}): void {
   if (id && !knownSkin(id)) throw Error("Choose a skin from the Library.");
   const at = node === s || node.id === s.rootGroupId ? s : node;
+  const layout = at.worldLayout ?? drawnIn(s, at);
   if (id) at.sceneRenderer = id;
   else delete at.sceneRenderer;
   if (at === s) {
     const root = s.teams.find((t) => t.id === s.rootGroupId);
     if (root) delete root.sceneRenderer;
   }
+  const skin = drawnIn(s, at);
+  if (keepLayout && layout !== skin && sameEngine(layout, skin)) at.worldLayout = layout;
+  else delete at.worldLayout;
 }
 export function sceneKind(s: Society | null | undefined): string {
   return rendererRegistry.resolve(s).id;
+}
+// The layout a node's geometry follows: the skin that laid it out, which a later skin only dresses.
+export function nodeLayout(node: { worldLayout?: string | undefined; sceneRenderer?: string | undefined }): string | undefined {
+  return node.worldLayout ?? node.sceneRenderer;
+}
+export function sceneLayout(s: Society | null | undefined): string {
+  const skin = sceneKind(s), pinned = s?.worldLayout;
+  return pinned && sameEngine(pinned, skin) ? pinned : skin;
 }
 
 interface RendererScope { owner: Society | Team; renderer: SkinRule }
@@ -82,6 +101,7 @@ export function sceneSubtree(s: Society, owner: Society | Team, skin: string, ke
     name: owner.name,
     description: owner.description,
     sceneRenderer: skin,
+    worldLayout: owner.worldLayout,
     cityLandscape: sceneLandscape(s, owner),
     cityArchitecture: sceneArchitecture(s, owner),
     buildingUse: owner.buildingUse,
