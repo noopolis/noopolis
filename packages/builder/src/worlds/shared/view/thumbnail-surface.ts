@@ -1,7 +1,7 @@
 // One offscreen surface the street and building engines paint their thumbnails on.
 import { sceneCamera, type Bounds, type Point, type SceneCamera } from "../layout/scene-camera.ts";
 import { scenePainter, type ScenePainter } from "./scene-painter.ts";
-import type { SceneMesh } from "./scene-mesh.ts";
+import type { SceneMesh } from "../three/scene-input.ts";
 
 export const thumbnailSize = { width: 720, height: 330 } as const;
 

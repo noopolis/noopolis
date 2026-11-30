@@ -1,0 +1,76 @@
+// The street scene and the anchors the live locators read and give back. Street scene objects are built
+// by untyped code elsewhere, so only the fields the locators use are named here.
+import type { Person } from "@noopolis/model";
+import type { IndoorRouter, Pose4, WalkFloor, WalkPassage, WalkPoint, WalkPose } from "../layout/indoor-walk.ts";
+import type { StreetEdge } from "../layout/street-paths-graph.ts";
+import type { OutsideSpot, RoomSpot, VisitorArea, VisitorCity } from "./visitor-spaces.ts";
+import type { CutawayPlace, PlacedBed, Point3 } from "./interior-types.ts";
+
+// A standing place in a park: a gravel tip and the walk to it.
+export interface ParkSpot { at: Point3; parkPath: StreetEdge[] }
+// A free standing place for a guest, and the places a room, a park or a plaza keeps for visitors.
+export interface PlazaSpot { at: Point3; outside: true }
+export type GuestSpot = RoomSpot | OutsideSpot | ParkSpot | PlazaSpot;
+export type StandingSpot = OutsideSpot | PlazaSpot;
+export const isStanding = (spot: GuestSpot): spot is StandingSpot => "outside" in spot;
+export const guestPathOf = (spot: GuestSpot): Point3[] | undefined => "guestPath" in spot ? spot.guestPath : undefined;
+export type GuestArea = VisitorArea<GuestSpot>;
+export type GuestSpots = (area: GuestArea, id: string) => GuestSpot | undefined;
+
+// A drawn floor with the places its guests can stand.
+export type GuestFloor<F extends WalkFloor> = F & { guestArea(passage: WalkPassage): GuestArea };
+
+// A walk along the stairs and halls of a building; a deck shift presents it shifted.
+export interface IndoorFoot {
+  (progress: number, streetScale?: number): WalkPose;
+  observed(at: Pose4, streetScale?: number, insideTrip?: boolean): WalkPose | undefined;
+}
+
+export interface Placed {
+  at: Point3;
+  offstage?: undefined;
+  siteId?: string;
+  door?: Point3 | undefined;
+  mode?: string;
+  heading?: number;
+  household?: string;
+  inside?: { id: string; floor: number };
+  indoor?: IndoorRouter | ((from?: WalkPoint, to?: WalkPoint) => IndoorFoot);
+  interiorScale?: number;
+  aisleX?: number | undefined;
+  guestPath?: Point3[] | undefined;
+  parkPath?: StreetEdge[];
+  seated?: boolean;
+  outside?: boolean;
+}
+export interface Offstage { offstage: true; at?: Point3; siteId?: string }
+// Where a key puts an agent: a spot with its door and walk, or nowhere on stage.
+export type Anchor = Placed | Offstage;
+
+// A person's row in a floor plan, whichever way the plan was drawn.
+export interface PlanRoomShape { type?: string | undefined; people: readonly Person[] }
+export interface LocatedRoom extends PlanRoomShape { floor: number; key: string }
+
+// A building of the street scene, with the fields the locators add to a cutaway place.
+export type LocatedBuilding = CutawayPlace & {
+  unitSites: readonly unknown[];
+  entrance: Point3;
+  // Parks only: the standing place, the gravel branches' tips and the side the gate faces.
+  stay?: Point3;
+  rest?: Point3[];
+  side?: number;
+};
+export interface LocatedSite { id: string; kind: string; floor: number; members: readonly Person[]; building: LocatedBuilding }
+export interface StreetCity extends VisitorCity {
+  memberships: ReadonlyMap<string, readonly LocatedSite[]>;
+  places: ReadonlyMap<string, LocatedSite>;
+  streetPaths: VisitorCity["streetPaths"] & {
+    ports: ReadonlyMap<string, { walk: Point3 }>;
+    gate?: Point3 | undefined;
+  };
+}
+export interface ResolvedSite { site?: LocatedSite | undefined; room?: LocatedRoom | undefined; district?: { id: string } | undefined }
+export type ResolveSite = (key: string, room?: string) => ResolvedSite;
+
+export interface PlacedBedSite extends PlacedBed { inside: { id: string; floor: number } }
+export type Located = (key: string | undefined, agentId: string) => Anchor;

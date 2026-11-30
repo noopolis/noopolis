@@ -17,7 +17,7 @@ import { floorSections, type WallOutline } from "./floor-sections.ts";
 import { buildingLabels, type Occupied, type PlaceLabels } from "./labels.ts";
 import { buildingLive } from "./live.ts";
 import { mindVoice } from "./mind-voice.ts";
-import { scenePainter, type TrafficItem } from "../../../shared/view/scene-painter.ts";
+import { scenePainter } from "../../../shared/view/scene-painter.ts";
 import type { BuildingScene, Stairs } from "./scene-types.ts";
 import { summitCamera, type SummitFocus } from "./summit-camera.ts";
 
@@ -55,9 +55,6 @@ const navigation: (pane: HTMLElement, options: { signal: AbortSignal; draw(): vo
 const contours: (space: HTMLElement) => (camera: SceneCamera, sections: WallOutline[]) => void = cityWallContours;
 const zoomTo: (state: CameraPose, next: number, camera: SceneCamera, at?: Point) => void = zoomAt;
 const layerButton: (pane: HTMLElement, symbol: string, label: string, pressed: unknown) => HTMLButtonElement = viewLayerButton;
-const walkingButton: (pane: HTMLElement, ui: BuildingUi, redraw: () => void, label: string, short: string) => HTMLButtonElement =
-  walkingLayerButton;
-const footFlow: (traffic: readonly TrafficItem[]) => TrafficItem[] = pedestrianFlow;
 const orbitInput: (space: HTMLElement, u: BuildingUi, tools: HTMLElement, actions: object, signal: AbortSignal) => () => void = bindOrbitInput;
 
 export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingUi, inspect: WorldInspect, actions: WorldActions): WorldView {
@@ -81,7 +78,7 @@ export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingU
   (pane.querySelector(".world-hud") || pane).append(toolbar);
   const planButton = layerButton(pane, "grid", "Floor plan", u.cityPlan);
   planButton.dataset.buildingPlan = "";
-  const flows = walkingButton(pane, u, draw, "Show pedestrian flow", "Pedestrian flow");
+  const flows = walkingLayerButton(pane, u, draw, "Show pedestrian flow", "Pedestrian flow");
   flows.hidden = true;
   const room = (): void => showRoom(crumb, select, s, focus);
   room();
@@ -176,7 +173,7 @@ export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingU
     const traffic = live.traffic(nav.position);
     const idle = painter.paint({
       camera: cam, ratio, mesh: section.reference.mesh, overlay: { replaceAll: true, layers: section.layers, hidden: away },
-      traffic: u.showWalkways ? footFlow(traffic) : traffic, lighting: live.lighting, atmosphere: live.atmosphere(cam),
+      traffic: u.showWalkways ? pedestrianFlow(traffic) : traffic, lighting: live.lighting, atmosphere: live.atmosphere(cam),
       selected: u.selected, motion: live.motion,
     });
     outlines(cam, section.walls);

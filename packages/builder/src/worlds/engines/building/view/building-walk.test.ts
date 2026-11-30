@@ -38,7 +38,14 @@ const floorOf = (b: BuildingLayout, index: number): AnchorFloor => {
   const { partitions, labels, passages, stairs } = buildingFloor(b, index);
   return { partitions, labels, passages, stairs };
 };
-const locator: (b: BuildingLayout, project: Society, deckShift?: (floor: number) => Point | undefined) => Locate = buildingLocator;
+// The live-frame contract reads an anchor as a place pose.
+const locator = (b: BuildingLayout, project: Society, deckShift?: (floor: number) => Point | undefined): Locate => {
+  const find = buildingLocator(b, project, deckShift);
+  return (place, id) => {
+    const anchor: unknown = find(place, id);
+    return anchor as PlacePose;
+  };
+};
 const distance = (p: Point, q: Point): number => Math.hypot(...p.map((value, i) => value - (q[i] ?? 0)));
 const coord = (p: Point, i: number): number => p[i] ?? NaN;
 

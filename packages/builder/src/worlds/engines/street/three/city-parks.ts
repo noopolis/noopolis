@@ -1,21 +1,24 @@
-// @ts-nocheck
+import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { floatParkName } from "../../../shared/three/city-signs.ts";
+import type { Point2, Point3 } from "../layout/street-path-types.ts";
+import type { StreetBuilding } from "./street-scene.ts";
 
 // Keep the gravel walk through the park open. Short branches end in standing
 // places on the grass. Trees and the two benches bound the usable lawn.
-function parkPaths(place, width, depth, side, reach, treeRadius, scale) {
-  const [cx, base, cz] = place.stay, pace = .88 * scale, half = .30 * scale;
-  const beds = [-1, 1].flatMap(a => [-1, 1].map(b => [place.x + a * width * .37, place.z + b * depth * .32]));
-  const clear = (x, z) => Math.abs(x - cx) < width / 2 - half && Math.abs(z - place.z) < depth / 2 - half &&
+function parkPaths(place: StreetBuilding, stay: Point3, width: number, depth: number, side: number, reach: number,
+  treeRadius: number, scale: number): void {
+  const [cx, base, cz] = stay, pace = .88 * scale, half = .30 * scale;
+  const beds = [-1, 1].flatMap(a => [-1, 1].map((b): Point2 => [place.x + a * width * .37, place.z + b * depth * .32]));
+  const clear = (x: number, z: number) => Math.abs(x - cx) < width / 2 - half && Math.abs(z - place.z) < depth / 2 - half &&
     beds.every(([tx, tz]) => Math.hypot(x - tx, z - tz) > treeRadius + half) &&
     [-1, 1].every(dir => Math.abs(x - cx - dir * reach * .73) > .63 + half ||
       Math.abs(z - cz + side * .6) > .26 + half);
-  const point = (x, z) => [x, Math.abs(z - cz) < .4 && Math.abs(x - cx) <= reach + .4 ? base + .005 : base - .026, z];
-  const edges = [], tips = [];
+  const point = (x: number, z: number): Point3 => [x, Math.abs(z - cz) < .4 && Math.abs(x - cx) <= reach + .4 ? base + .005 : base - .026, z];
+  const edges: [Point3, Point3][] = [], tips: Point3[] = [];
   for (const row of [0, 3, -3]) {
-    const z = cz + row * pace, center = row ? point(cx, z) : place.stay;
+    const z = cz + row * pace, center = row ? point(cx, z) : stay;
     if (!clear(cx, z)) continue;
-    if (row) edges.push([place.stay, center]);
+    if (row) edges.push([stay, center]);
     for (const dir of [-1, 1]) {
       let previous = center;
       for (let i = 1; ; i++) {
@@ -39,15 +42,16 @@ function parkPaths(place, width, depth, side, reach, treeRadius, scale) {
 }
 
 // The gate, central path and bench path are also the route anchors for visitors.
-export function drawCityPark(mesh, place, metropolis) {
+export function drawCityPark(mesh: CityMesh, place: StreetBuilding, metropolis: boolean): void {
   const { x, z } = place, side = metropolis ? place.side : -place.side;
   const width = metropolis ? 10.8 : 6.8, depth = metropolis ? 7.4 : 4.7;
   const base = .34, gate = z + side * depth / 2;
   const pathZ = z - side * depth * .08, reach = width * .31;
-  place.shell = { width, depth, base, height: 1.7, first: mesh.vertices.length / 6 };
+  place.shell = { width, depth, base, height: 1.7, first: mesh.vertices.length / 6, end: 0 };
   place.entrance = [x, base, gate];
-  place.stay = [x, base, pathZ];
-  parkPaths(place, width, depth, side, reach, metropolis ? .88 : .59, metropolis ? 1 : .7);
+  const stay: Point3 = [x, base, pathZ];
+  place.stay = stay;
+  parkPaths(place, stay, width, depth, side, reach, metropolis ? .88 : .59, metropolis ? 1 : .7);
   mesh.tag(place.id);
   mesh.ground(x, z, width, depth, base - .026, "#91ab81");
   mesh.ground(x, (gate + pathZ) / 2, .78, Math.abs(gate - pathZ) + .55, base, "#d9ccaf");

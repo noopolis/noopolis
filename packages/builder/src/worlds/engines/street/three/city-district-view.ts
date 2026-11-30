@@ -1,19 +1,47 @@
-// @ts-nocheck
 import { districtBoundary, districtLetters } from "./city-district-geometry.ts";
+import type { DistrictBoundary, DistrictLetters } from "./city-district-geometry.ts";
 import { cityHome } from "@noopolis/model";
 import { streetOccludes } from "./street-vehicle-picking.ts";
+import type { AxisView, SceneCamera, ScreenPoint, Vec3 } from "../../../shared/layout/scene-camera.ts";
+import type { Overlay } from "../../../shared/three/scene-input.ts";
+import type { CityMesh } from "../../../shared/three/city-mesh.ts";
+import type { DistrictFootprint } from "../layout/street-district-footprints.ts";
 
-const dot = (a,b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+type Basis = [Vec3, Vec3, Vec3];
+const axisIndex = [0, 1, 2] as const;
+const tri = (f: (k: 0 | 1 | 2) => number): Vec3 => [f(0), f(1), f(2)];
+const dot = (a: Vec3, b: Vec3): number => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
 const bias=-Math.PI/4-cityHome.yaw, cosine=Math.cos(bias), sine=Math.sin(bias);
 
-function sameView(a,b) {
-  return a === b || a && b && a.w === b.w && a.h === b.h && a.scale === b.scale &&
+// One side of a title's projected hexagon: the unit normal and the half span along it.
+interface HullAxis { x: number; y: number; radius: number }
+// A district name placed in the view: its screen box and the matrix that carries the letters to the world.
+export interface DistrictLabel {
+  id: string; name: string; at: Vec3; mesh: CityMesh; accent: CityMesh;
+  view: { right: Vec3; down: Vec3; front: Vec3; x: number; y: number; depth: number };
+  matrix: number[]; x: number; y: number; width: number; height: number; hull: (HullAxis | null)[];
+  worldPoint(local: Vec3): Vec3;
+  project(local: Vec3): ScreenPoint;
+  depthAt(px: number, py: number): number;
+}
+export interface DistrictHighlight extends DistrictBoundary { title?: DistrictLabel }
+// What one draw needs of the districts: names, the hovered outline and a fixed depth reach.
+export interface DistrictFrame {
+  camera: SceneCamera; titles: DistrictLabel[]; highlight: DistrictHighlight | null; extent: number;
+}
+export interface DistrictOptions {
+  plan?: boolean; interior?: boolean; focusId?: string | null; visibleIds?: ReadonlySet<string> | null; hoverId?: string | null;
+}
+interface Choice { area: DistrictFootprint; type: DistrictLetters; size: number; physical: number; first: DistrictLabel }
+
+function sameView(a: SceneCamera | undefined, b: SceneCamera): boolean {
+  return a === b || !!a && a.w === b.w && a.h === b.h && a.scale === b.scale &&
     a.fit === b.fit && a.ox === b.ox && a.oy === b.oy &&
     a.right.every((v,i) => v === b.right[i]) && a.down.every((v,i) => v === b.down[i]);
 }
 
-function orient(camera) {
-  const [x,,z]=camera.right, right=[x*cosine+z*sine,0,z*cosine-x*sine];
+function orient(camera: SceneCamera): Basis {
+  const [x,,z]=camera.right, right: Vec3=[x*cosine+z*sine,0,z*cosine-x*sine];
   const tilt = Math.asin(Math.min(1,Math.max(-1,camera.front[1])));
   // Face the reader on every azimuth. A little visible return gives the
   // letters weight even from a high angle without flattening the cap faces.
@@ -21,30 +49,30 @@ function orient(camera) {
   return [right, [right[2]*sin,cos,-right[0]*sin], [-right[2]*cos,sin,right[0]*cos]];
 }
 
-function titlePose(area, type, camera, basis, size, physical) {
+function titlePose(area: DistrictFootprint, type: DistrictLetters, camera: SceneCamera, basis: Basis, size: number, physical: number): DistrictLabel {
   const { mesh,half,center } = type;
-  const axes = basis.map(axis => axis.map(v => v*size));
+  const axes = basis.map(axis => tri(k => axis[k]*size)) as Basis;
   const [x,z] = area.anchor;
-  const at = [x,area.roofY+physical*(.5+half[1]),z];
-  const origin = at.map((v,k) => v-axes[0][k]*center[0]-axes[1][k]*center[1]-axes[2][k]*center[2]);
+  const at: Vec3 = [x,area.roofY+physical*(.5+half[1]),z];
+  const origin = tri(k => at[k]-axes[0][k]*center[0]-axes[1][k]*center[1]-axes[2][k]*center[2]);
   const p = camera.project(origin);
-  const view = { right:axes.map(a => dot(a,camera.right)), down:axes.map(a => dot(a,camera.down)),
-    front:axes.map(a => dot(a,camera.front)), x:p.x,y:p.y,depth:p.depth };
-  const span=axis => 2*camera.scale*half.reduce((sum,v,i) => sum+v*Math.abs(axis[i]),0);
+  const view = { right:tri(i => dot(axes[i],camera.right)), down:tri(i => dot(axes[i],camera.down)),
+    front:tri(i => dot(axes[i],camera.front)), x:p.x,y:p.y,depth:p.depth };
+  const span=(axis: ArrayLike<number>) => 2*camera.scale*half.reduce((sum,v,i) => sum+v*Math.abs(axis[i] ?? 0),0);
   const q = camera.project(at);
   // The projected box is a hexagon. Axis-aligned rectangles alone discard
   // adjacent words whose sloping baselines still leave wood, sky or road between.
-  const hull=view.right.map((dx,i) => {
-    const dy=view.down[i], length=Math.hypot(dx,dy);
+  const hull=view.right.map((dx,i): HullAxis | null => {
+    const dy=view.down[i] ?? 0, length=Math.hypot(dx,dy);
     if (!length) return null;
     const x=-dy/length, y=dx/length;
-    return { x,y,radius:span(view.right.map((v,j) => v*x+view.down[j]*y))*.5 };
+    return { x,y,radius:span(view.right.map((v,j) => v*x+(view.down[j] ?? 0)*y))*.5 };
   });
   // Column-major local-to-world matrix: the three scaled axes, then the origin.
   const matrix=[...axes.flatMap(a => [...a,0]),...origin,1];
   return { id:area.id,name:area.name,at,mesh,accent:type.accent,view,matrix,x:q.x,y:q.y,width:span(view.right),height:span(view.down),
     hull,
-    worldPoint(local) { return origin.map((v,k) => v+axes[0][k]*local[0]+axes[1][k]*local[1]+axes[2][k]*local[2]); },
+    worldPoint(local) { return tri(k => origin[k]+axes[0][k]*local[0]+axes[1][k]*local[1]+axes[2][k]*local[2]); },
     project(local) {
       return { x:p.x+camera.scale*dot(view.right,local), y:p.y+camera.scale*dot(view.down,local),
         depth:p.depth+dot(view.front,local) };
@@ -54,7 +82,7 @@ function titlePose(area, type, camera, basis, size, physical) {
       // The screen-aligned rectangle is only the inexpensive first rejection.
       const u=(px-q.x)/camera.scale, v=(py-q.y)/camera.scale;
       let near=-Infinity, far=Infinity;
-      for (let i=0;i<3;i++) {
+      for (const i of axisIndex) {
         const offset=(view.right[i]*u+view.down[i]*v)/(size*size), ray=view.front[i]/(size*size);
         if (Math.abs(ray)<1e-10) {
           if (Math.abs(offset)>half[i]) return -Infinity;
@@ -68,18 +96,21 @@ function titlePose(area, type, camera, basis, size, physical) {
   };
 }
 
-function onScreen(label,camera) {
+function onScreen(label: DistrictLabel, camera: AxisView): boolean {
   return label.x + label.width/2 > 2 && label.y + label.height/2 > 2 &&
     label.x-label.width/2 < camera.w-2 && label.y-label.height/2 < camera.h-2;
 }
-function overlap(a,b,gap) {
+function overlap(a: DistrictLabel, b: DistrictLabel, gap: number): boolean {
   const dx=a.x-b.x, dy=a.y-b.y;
   if (Math.abs(dx) > (a.width+b.width)/2+gap || Math.abs(dy) > (a.height+b.height)/2+gap) return false;
-  return a.hull.every((axis,i) => !axis || Math.abs(dx*axis.x+dy*axis.y) <= axis.radius+b.hull[i].radius+gap);
+  return a.hull.every((axis,i) => !axis || Math.abs(dx*axis.x+dy*axis.y) <= axis.radius+(b.hull[i]?.radius ?? 0)+gap);
 }
 
-export function createDistrictView(footprints = new Map()) {
-  const letters=new Map(), boundaries=new Map();
+export function createDistrictView(footprints: Map<string, DistrictFootprint> = new Map()): {
+  prepare(camera: SceneCamera, options?: DistrictOptions): DistrictFrame;
+  pickTitle(scene: DistrictFrame | null, x: number, y: number, mesh?: CityMesh | null, overlay?: Overlay): string | null;
+} {
+  const letters=new Map<string, DistrictLetters | null>(), boundaries=new Map<DistrictFootprint, DistrictBoundary>();
   // Keep the shared depth range fixed when a hover changes. Requantizing the
   // city's depth buffer can otherwise flicker nearly coplanar roads or trim.
   let extent=1;
@@ -88,8 +119,10 @@ export function createDistrictView(footprints = new Map()) {
     const reach=Math.max(Math.abs(l),Math.abs(r))+Math.max(Math.abs(n),Math.abs(f));
     extent=Math.max(extent,reach+Math.max(Math.abs(area.roofY),Math.abs(area.groundY))+Math.max(r-l,f-n)*1.8);
   }
-  let previous, cached, titles, cam, ids, focused, wasPlan, wasInside;
-  function prepare(camera, { plan=false, interior=false, focusId=null, visibleIds=null, hoverId=null }={}) {
+  let previous: string | null | undefined, cached: DistrictFrame | undefined, titles: DistrictLabel[] = [];
+  let cam: SceneCamera | undefined, ids: ReadonlySet<string> | null | undefined, focused: string | null | undefined;
+  let wasPlan: boolean | undefined, wasInside: boolean | undefined;
+  function prepare(camera: SceneCamera, { plan=false, interior=false, focusId=null, visibleIds=null, hoverId=null }: DistrictOptions={}): DistrictFrame {
     const same = sameView(cam,camera) && focusId === focused && plan === wasPlan &&
       interior === wasInside && visibleIds === ids;
     if (same && cached && hoverId === previous) return cached;
@@ -97,7 +130,7 @@ export function createDistrictView(footprints = new Map()) {
       cam=camera; ids=visibleIds; focused=focusId; wasPlan=plan; wasInside=interior;
       titles=[];
       if (!plan && !interior) {
-        const basis=orient(camera), choices=[];
+        const basis=orient(camera), choices: Choice[]=[];
         for (const area of footprints.values()) {
           if (area.id === focusId || visibleIds && !visibleIds.has(area.id)) continue;
           if (!letters.has(area.name)) letters.set(area.name,districtLetters(area.name));
@@ -114,7 +147,7 @@ export function createDistrictView(footprints = new Map()) {
           const first=titlePose(area,type,camera,basis,size,physical);
           if (onScreen(first,camera)) choices.push({ area,type,size,physical,first });
         }
-        const distance = t => Math.hypot((t.x-camera.w/2)/camera.w,(t.y-camera.h/2)/camera.h);
+        const distance = (t: DistrictLabel) => Math.hypot((t.x-camera.w/2)/camera.w,(t.y-camera.h/2)/camera.h);
         choices.sort((a,b) => distance(a.first)-distance(b.first));
         const gap=camera.w < 500 ? 1.5 : 3;
         for (const {area,type,size,physical,first} of choices) {
@@ -127,18 +160,18 @@ export function createDistrictView(footprints = new Map()) {
         }
       }
     }
-    const area=!interior && (!visibleIds || visibleIds.has(hoverId)) && footprints.get(hoverId);
+    const area=!interior && hoverId !== null && (!visibleIds || visibleIds.has(hoverId)) ? footprints.get(hoverId) : undefined;
     if (area && !boundaries.has(area)) boundaries.set(area,districtBoundary(area));
-    let highlight=area && boundaries.get(area) || null;
+    let highlight: DistrictHighlight | null=area && boundaries.get(area) || null;
     const title=highlight && titles.find(item => item.id===hoverId);
-    if (title) highlight={...highlight,title};
+    if (highlight && title) highlight={...highlight,title};
     previous=hoverId;
     return cached={camera,titles,highlight,extent};
   }
 
-  function pickTitle(scene,x,y,mesh,overlay) {
+  function pickTitle(scene: DistrictFrame | null, x: number, y: number, mesh?: CityMesh | null, overlay?: Overlay): string | null {
     if (!scene) return null;
-    let best=-Infinity, id=null;
+    let best=-Infinity, id: string | null=null;
     for (const title of scene.titles) {
       if (Math.abs(x-title.x)>title.width/2 || Math.abs(y-title.y)>title.height/2) continue;
       const depth=title.depthAt(x,y);

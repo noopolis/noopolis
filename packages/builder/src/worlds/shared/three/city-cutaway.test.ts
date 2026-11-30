@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { canalWard, registryWorld } from "../../../simulation/catalog/index.ts";
@@ -9,12 +8,25 @@ import { cutawayBuilder, floorInWorld, placeBounds } from "./city-cutaway.ts";
 import { sceneCamera as cityCamera } from "../layout/scene-camera.ts";
 import { placeAt } from "../view/scene-picking.ts";
 import { anchorsOnly } from "./city-mesh.ts";
+import type { CityPlace } from "../layout/city-layout.ts";
+import type { CutawayPlace, Point3 } from "./interior-types.ts";
+import type { CityMesh } from "./city-mesh.ts";
+
+// A lookup that must hit: the test world always has the place, team or person it names.
+function need<T>(value: T | undefined | null, what: string): T {
+  if (value === undefined || value === null) throw new Error("Missing " + what);
+  return value;
+}
+// A place once streetMesh has built its shell and entrance.
+type Built = CityPlace & CutawayPlace & { anchor: Point3 };
+const built = (city: { places: ReadonlyMap<string, CityPlace> }, id: string): Built => need(city.places.get(id), id) as Built;
+const layerOf = (model: { layers: { alpha: number }[] }, index: number): { alpha: number } => need(model.layers[index], "layer " + index);
 
 test("finding a resident on a closed floor allocates no polygons and matches the opened room", () => {
   const city = cityLayout(canalWard(3));
   streetMesh(city);
   for (const id of ["home-anvil", "lockside-works"]) {
-    const building = city.places.get(id);
+    const building = built(city, id);
     const landmarks = floorInWorld(building, 0, anchorsOnly), visible = floorInWorld(building, 0);
     assert.equal(landmarks.faces.length, 0);
     assert.ok(visible.faces.length > 50);
@@ -26,42 +38,43 @@ test("finding a resident on a closed floor allocates no polygons and matches the
 test("zoom removes the roof, preserves the far wall and traces the near wall and room partitions", () => {
   const city = cityLayout(canalWard(3)),
     street = streetMesh(city),
-    home = city.places.get("home-anvil");
+    home = built(city, "home-anvil");
   const cut = cutawayBuilder(street),
     yaw = 0,
-    original = street.owners.get(home.id),
-    neighbor = city.places.get("home-amber");
+    original = need(street.owners.get(home.id), home.id),
+    neighbor = built(city, "home-amber");
+  const open = (place: Built, floor: number, amount: number, turn: number, plan = false) =>
+    need(cut(place, floor, amount, turn, plan), "cutaway of " + place.id);
   assert.equal(cut(home, 0, 0, yaw), null);
-  const part = cut(home, 0, 0.4, yaw),
-    full = cut(home, 0, 1, yaw);
-  assert.ok(part.layers[2].alpha > 0 && part.layers[2].alpha < 1);
-  assert.equal(part.layers[1].alpha, 1);
-  assert.equal(full.layers[2].alpha, 0);
-  assert.equal(full.layers[1].alpha, 0);
+  const part = open(home, 0, 0.4, yaw),
+    full = open(home, 0, 1, yaw);
+  assert.ok(layerOf(part, 2).alpha > 0 && layerOf(part, 2).alpha < 1);
+  assert.equal(layerOf(part, 1).alpha, 1);
+  assert.equal(layerOf(full, 2).alpha, 0);
+  assert.equal(layerOf(full, 1).alpha, 0);
   assert.equal(part.mesh, full.mesh);
-  assert.ok(original.max[1] > full.mesh.owners.get(home.id).max[1]);
+  assert.ok((original.max[1] ?? NaN) > (need(full.mesh.owners.get(home.id), home.id).max[1] ?? NaN));
   assert.equal(
     full.end - full.first,
     original.faces.reduce((n, f) => n + 3 * (f.points.length - 2), 0),
   );
-  const edge = (layer, side) => {
+  const edge = (layer: { mesh: CityMesh }, side: number): number => {
     const z = home.z + (side * home.shell.depth) / 2;
-    const verts = layer.mesh.owners
-      .get(home.id)
-      .faces.filter((f) => f.points.every((p) => Math.abs(p[2] - z) < 0.00001))
+    const verts = need(layer.mesh.owners.get(home.id), home.id)
+      .faces.filter((f) => f.points.every((p) => Math.abs((p[2] ?? NaN) - z) < 0.00001))
       .flatMap((f) => f.points);
-    return Math.max(...verts.map((v) => v[1]));
+    return Math.max(...verts.map((v) => v[1] ?? NaN));
   };
   assert.ok(edge(full, 1) < edge(full, -1));
   assert.ok(edge(full, -1) >= home.shell.base + home.shell.height - 0.07);
   const front = full.contours.filter((w) => w.exterior);
   assert.equal(front.length, 1);
-  assert.ok(front[0].corners.every((v) => Math.abs(v[2] - home.z - home.shell.depth / 2) < 0.001));
+  assert.ok(need(front[0], "front wall").corners.every((v) => Math.abs(v[2] - home.z - home.shell.depth / 2) < 0.001));
   assert.ok(full.contours.some((w) => !w.exterior));
-  const reverse = cut(home, 0, 1, Math.PI);
+  const reverse = open(home, 0, 1, Math.PI);
   assert.ok(edge(reverse, -1) < edge(reverse, 1));
   assert.ok(reverse.contours.filter((w) => w.exterior).every((w) => w.corners.every((p) => p[2] < home.z)));
-  assert.equal(cut(home, 0, 1, 0, true).contours.filter((w) => w.exterior).length, 0);
+  assert.equal(open(home, 0, 1, 0, true).contours.filter((w) => w.exterior).length, 0);
   assert.deepEqual(reverse.inside.seats, full.inside.seats);
   const camera = cityCamera(
     placeBounds(home),
@@ -78,41 +91,40 @@ test("zoom removes the roof, preserves the far wall and traces the near wall and
 
 test("the street uses the summit's saved rooms and seats on each floor", () => {
   const project = registryWorld("society/european-summit-district");
-  const team = project.teams.find((g) => g.parentId === "summit-venue");
+  const team = need(project.teams.find((g) => g.parentId === "summit-venue"), "a summit team");
   project.teams.push({ ...team, id: "observers", name: "Observer delegation" });
-  const guest = project.people.find((p) => p.teamIds.includes(team.id));
+  const guest = need(project.people.find((p) => p.teamIds.includes(team.id)), "a guest");
   guest.teamIds = ["observers"];
   const city = cityLayout(sceneBranch(project, "lakeside"));
   const cut = cutawayBuilder(streetMesh(city));
-  const venue = city.places.get("summit-venue");
-  const ground = cut(venue, 0, 1, 0);
-  const upper = cut(venue, 1, 1, 0);
+  const venue = built(city, "summit-venue");
+  const ground = need(cut(venue, 0, 1, 0), "ground floor");
+  const upper = need(cut(venue, 1, 1, 0), "upper floor");
 
   assert.equal(venue.plan.floors.length, 2);
   assert.ok(ground.inside.labels.some((n) => n.name === "Plenary"));
   assert.deepEqual(upper.inside.labels.map((n) => n.name), ["Observer delegation"]);
   assert.ok(upper.inside.base > ground.inside.ceiling);
-  assert.equal(upper.inside.seats[0].p, guest);
+  assert.equal(upper.inside.seats[0]?.p, guest);
   assert.deepEqual([...upper.mesh.owners.keys()].sort(), [venue.id, guest.id, "@stairs/0"].sort());
   assert.ok(ground.mesh.owners.has("@stairs/1"));
   assert.ok(upper.contours.some(w => !w.exterior));
-  const camera = cityCamera(placeBounds(venue),4,{zoom:1,orbitPan:{x:0,y:0}},800,600,true);
-  for (const [level,next] of [[ground,1],[upper,0]]) {
-    const at=camera.project(level.stairs.at);
-    assert.equal(placeAt(level.mesh,camera,at.x,at.y),"@stairs/"+next);
+  const camera = cityCamera(placeBounds(venue), 4, { yaw: 0, tilt: 0, zoom: 1, orbitPan: { x: 0, y: 0 } }, 800, 600, true);
+  for (const [level, next] of [[ground, 1], [upper, 0]] as const) {
+    const at = camera.project(need(level.stairs, "stairs").at);
+    assert.equal(placeAt(level.mesh, camera, at.x, at.y), "@stairs/" + next);
   }
-  assert.equal(upper.layers[2].alpha, 0);
+  assert.equal(layerOf(upper, 2).alpha, 0);
 });
 
 test("a building with a hierarchy view opens onto its team and staff in the city", () => {
   const project = registryWorld("society/european-summit-district");
-  project.teams.find((g) => g.id === "airport").sceneRenderer = "hierarchy";
+  need(project.teams.find((g) => g.id === "airport"), "the airport").sceneRenderer = "hierarchy";
   const city = cityLayout(sceneBranch(project, "lakeside"));
   const cut = cutawayBuilder(streetMesh(city));
-  const airport = city.places.get("airport");
-  const floor = cut(airport, 0, 1, 0);
-  assert.ok(floor, "the airport roof opens");
-  assert.equal(floor.layers[2].alpha, 0);
+  const airport = built(city, "airport");
+  const floor = need(cut(airport, 0, 1, 0), "the airport roof opens");
+  assert.equal(layerOf(floor, 2).alpha, 0);
   assert.deepEqual(floor.inside.labels.map((n) => n.name), ["Terminal operations"]);
   assert.deepEqual(floor.inside.seats.map((n) => n.p.id).sort(), airport.members.map((p) => p.id).sort());
 });

@@ -1,0 +1,67 @@
+// Shapes of the street router and its transit schedules. Coordinates are [x, y, z] scene metres.
+import type { SampledPath, StreetEdge, StreetGraph, StreetPaths } from "../../../shared/layout/street-paths-graph.ts";
+import type { StreetParkingBay } from "../layout/street-parking.ts";
+import type { Point3, StreetStop } from "../layout/street-path-types.ts";
+
+
+// A cached shortest-path search from a start point over one graph.
+export type Search = (graph: StreetGraph, at: Point3) => StreetPaths;
+
+// One visit of a line at a signed stop. A rail line visits a middle stop twice, once per direction.
+export type TransitVisit = {
+  id: string;
+  city?: string;
+  walk: Point3;
+  ride: Point3;
+  forecourt?: boolean;
+  physicalId: string;
+  path: SampledPath;
+  distance: number;
+  stations?: number[][];
+};
+
+export type TransitLineRecord = { id: string; area: string; terminal: string; stops: TransitVisit[]; length: number };
+
+// The line, board, alight and stop a passenger asks for. Anything left out is chosen.
+export interface TransitRequest { line?: string | undefined; board?: string | undefined; alight?: string | undefined }
+
+export interface TransitJourney {
+  line: TransitLineRecord;
+  board: TransitVisit;
+  alight: TransitVisit;
+  rideDistance: number;
+  cost: number;
+  access: SampledPath;
+  egress: SampledPath;
+}
+
+// Where one waiting passenger stands, and the walk from the curb to it. The first place has no walk.
+export interface TransitSeat { at: Point3; distance: number; path?: Pick<SampledPath, "atDistance"> | null | undefined }
+
+export interface TransitSchedule {
+  lines: TransitLineRecord[];
+  journey(from: string | null | undefined, to: string | null | undefined, requested?: TransitRequest): TransitJourney | null;
+  queueAt(stop: StreetStop, index?: number, individual?: boolean): TransitSeat | undefined;
+}
+
+// A curbside bay as a plain object type, so it fits readers that index a bay by field name.
+export type RouteBay = { [Field in keyof StreetParkingBay]: StreetParkingBay[Field] };
+export interface RouteOptions { vehicleId?: unknown; fromParking?: unknown; toParking?: unknown }
+export interface RouteService { id: string; mode: string; path: SampledPath }
+
+// Routes a traveller between two physical sites. `null` means no route exists.
+export interface StreetRoute {
+  (from: string, to: string, mode?: string, options?: RouteOptions): SampledPath | null;
+  parking(site: string, vehicleId?: unknown, occupiedIds?: Set<string>): RouteBay | null;
+  parkingSpaces(site: string): RouteBay[];
+  residentScale: number;
+  readonly railLines: TransitLineRecord[];
+  readonly busLines: TransitLineRecord[];
+  transitJourney(mode: string | undefined, from: string | null | undefined, to: string | null | undefined, requested?: TransitRequest): TransitJourney | null;
+  transitQueue(mode: string | undefined, stop: StreetStop, index?: number): TransitSeat | undefined;
+  waitingPlace(mode: string | undefined, stop: StreetStop, index?: number): TransitSeat | undefined;
+  busJourney(from: string | null | undefined, to: string | null | undefined, requested?: TransitRequest): TransitJourney | null;
+  busQueue(stop: StreetStop, index?: number): TransitSeat | undefined;
+  walkways: StreetEdge[];
+  services: RouteService[];
+}

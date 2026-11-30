@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { beforeAll, describe, test } from "vitest";
 import { fileURLToPath } from "node:url";
@@ -6,55 +5,81 @@ import { citySoftwarePainter } from "../view/city-software-painter.ts";
 import { cityMesh } from "./city-mesh.ts";
 import { cityLighting } from "../layout/city-lighting.ts";
 import { trafficInstances } from "./traffic-models.ts";
+import type { Page } from "playwright-core";
+import type { Backend, GlCounters } from "../view/painter-test-support.ts";
+import type { SoftwareCanvas } from "../view/city-software-painter.ts";
+import type { PaintOverlay } from "../view/city-software-support.ts";
+import type { SceneCamera } from "../layout/scene-camera.ts";
+import type { CityLight } from "../layout/city-lighting.ts";
+import type { CityMesh } from "./city-mesh.ts";
 
-function inspect(backend, cityPainter, cityMesh, cityLighting, trafficInstances, countGl) {
+declare global { interface Window { probe(backend: Backend): Probe } }
+
+type MakeMesh = typeof cityMesh;
+type MakeLight = typeof cityLighting;
+type MakeTraffic = typeof trafficInstances;
+type Rgba = number[];
+type Pixel = [number, number, number, number];
+interface Painter { draw(...args: unknown[]): boolean; dispose(): void }
+// A weather stream the test builds by hand.
+interface Stream { data: Float32Array; count: number; revision: number; closed?: boolean }
+type Atmosphere = Partial<Record<"ground" | "lamps" | "clouds" | "rain", Stream>>;
+// A WebGL counter view of the test painter.
+interface GlProbe { getError(): number; restore(): void; readonly uploads: number; readonly buffers: number; readonly released: number }
+
+function inspect(backend: Backend, cityPainter: (canvas: SoftwareCanvas, mesh: CityMesh) => Painter, cityMesh: MakeMesh,
+  cityLighting: MakeLight, trafficInstances: MakeTraffic, countGl?: () => GlCounters) {
   const w = 160, h = 100;
-  let canvas, read, gl, puts = 0;
+  let canvas: HTMLCanvasElement | SoftwareCanvas, read: () => Uint8ClampedArray, gl: GlProbe | undefined, puts = 0;
   const uploaded = () => gl?.uploads ?? 0;
   if (typeof document === "undefined") {
     const pixels = new Uint8ClampedArray(w*h*4);
     const ctx = {
-      createImageData: (width, height) => ({ width, height, data: new Uint8ClampedArray(width*height*4) }),
-      putImageData(image, x, y, l, t, width, height) {
+      createImageData: (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width*height*4) }),
+      putImageData(image: { data: Uint8ClampedArray }, x: number, y: number, l: number, t: number, width: number, height: number) {
         puts++;
         for (let row = t; row < t+height; row++) {
           const at = 4*(row*w+l); pixels.set(image.data.subarray(at, at+4*width), at);
         }
       },
     };
-    canvas = { width: w, height: h, getContext: type => type === "2d" ? ctx : null };
+    canvas = { width: w, height: h, getContext: (type: "2d") => type === "2d" ? ctx : null };
     read = () => pixels.slice();
   } else {
-    canvas = document.createElement("canvas"); canvas.width = w; canvas.height = h;
-    const get = canvas.getContext.bind(canvas);
-    const counters = backend === "software" ? null : countGl();
+    const real = document.createElement("canvas"); real.width = w; real.height = h;
+    canvas = real;
+    const get = real.getContext.bind(real);
+    const counters = backend === "software" || !countGl ? null : countGl();
     if (counters) gl = {
       getError: () => counters.error(), restore: () => counters.restore(),
       get uploads() { return counters.uploads + counters.rewrites; }, get buffers() { return counters.created; }, get released() { return counters.deleted; },
     };
-    if (backend === "software") canvas.getContext = (type, ...args) => type === "2d" ? get(type, ...args) : null;
+    if (backend === "software") Object.assign(real, { getContext: (type: string, options?: CanvasRenderingContext2DSettings) => type === "2d" ? get(type, options) : null });
     const dst = document.createElement("canvas"); dst.width = w; dst.height = h;
     const ctx = dst.getContext("2d", { willReadFrequently: true });
-    read = () => { ctx.clearRect(0,0,w,h); ctx.drawImage(canvas,0,0); return ctx.getImageData(0,0,w,h).data; };
+    if (!ctx) throw new Error("no 2d context");
+    read = () => { ctx.clearRect(0,0,w,h); ctx.drawImage(real,0,0); return ctx.getImageData(0,0,w,h).data; };
   }
-  const camera = { w, h, ox: w/2, oy: h/2, scale: 4, front: [0,1,0], right: [1,0,0], down: [0,0,1],
-    project: ([x,y,z]) => ({ x: w/2+4*x, y: h/2+4*z, depth: y }) };
+  const camera: SceneCamera = { w, h, ox: w/2, oy: h/2, scale: 4, fit: 4, center: [0,0,0], front: [0,1,0], right: [1,0,0], down: [0,0,1],
+    project: ([x = 0, y = 0, z = 0]) => ({ x: w/2+4*x, y: h/2+4*z, depth: y }) };
   const surface = cityMesh();
   surface.ground(0,0,38,22,0,"#404040");
   surface.ground(-5,0,6,6,4,"#98643a");
   const cover = cityMesh(); cover.ground(5,0,3,3,5,"#687a89");
   const end = surface.vertices.length/6;
-  const overlay = { id: "cover", first: end, end, layers: [{ mesh: cover, alpha: 1 }] };
+  const overlay: PaintOverlay = { id: "cover", first: end, end, layers: [{ mesh: cover, alpha: 1 }] };
   const traffic = trafficInstances([{ id: "car", mode: "car", at: [5,0,0], heading: 0 }]);
   const painter = cityPainter(canvas, surface);
-  const stream = points => ({ data: new Float32Array(points.flat()), count: points.length, revision: 0 });
-  const quad = (x,z,rx,rz,y,rgba) => stream([[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]
-    .map(([dx,dz]) => [x+rx*dx,y,z+rz*dz,...rgba]));
-  const drop = (y,rgb=[1,0,0,.85]) => stream([[.125,y,-4,...rgb],[.125,y,4,...rgb]]);
-  const pixel = (pixels,x,z) => Array.from(pixels.subarray(4*(Math.floor(h/2+4*z)*w+Math.floor(w/2+4*x)),
-    4*(Math.floor(h/2+4*z)*w+Math.floor(w/2+4*x))+4));
-  const same = (a,b) => a.every((value,i) => value === b[i]);
-  const scene = (atmosphere, lights, vehicles, view) => { painter.draw(camera,1,view,vehicles,lights,atmosphere); return read(); };
+  const stream = (points: number[][]): Stream => ({ data: new Float32Array(points.flat()), count: points.length, revision: 0 });
+  const quad = (x: number, z: number, rx: number, rz: number, y: number, rgba: Rgba): Stream => stream([[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]
+    .map(([dx = 0, dz = 0]) => [x+rx*dx,y,z+rz*dz,...rgba]));
+  const drop = (y: number, rgb: Rgba = [1,0,0,.85]): Stream => stream([[.125,y,-4,...rgb],[.125,y,4,...rgb]]);
+  const pixel = (pixels: Uint8ClampedArray, x: number, z: number): Pixel => {
+    const k = 4*(Math.floor(h/2+4*z)*w+Math.floor(w/2+4*x));
+    return [pixels[k] ?? 0, pixels[k+1] ?? 0, pixels[k+2] ?? 0, pixels[k+3] ?? 0];
+  };
+  const same = (a: ArrayLike<number>, b: ArrayLike<number>): boolean => Array.from(a).every((value,i) => value === b[i]);
+  const scene = (atmosphere?: Atmosphere, lights?: CityLight, vehicles?: ReturnType<MakeTraffic>, view?: PaintOverlay) => { painter.draw(camera,1,view,vehicles,lights,atmosphere); return read(); };
   const base = scene(), ground = { ground: quad(0,0,10,5,.03,[.1,.8,.9,.7]) };
   const wet = scene(ground), parked = scene(undefined,undefined,traffic), both = scene(ground,undefined,traffic);
   const cut = scene(undefined,undefined,undefined,overlay), tucked = scene(ground,undefined,undefined,overlay);
@@ -76,7 +101,7 @@ function inspect(backend, cityPainter, cityMesh, cityLighting, trafficInstances,
   const lightDay = scene(lamps), lightNight = scene(lamps,night), nightCloud = scene({ clouds: cloud },night);
   const first = scene(ground), loaded = uploaded(), oldPuts = puts;
   const repeat = scene(ground), extraUploads = uploaded()-loaded, extraPuts = puts-oldPuts;
-  const shifted = { ...camera, ox: camera.ox+29, project: ([x,y,z]) => ({ x: camera.ox+29+4*x, y: camera.oy+4*z, depth: y }) };
+  const shifted: SceneCamera = { ...camera, ox: camera.ox+29, project: ([x = 0, y = 0, z = 0]) => ({ x: camera.ox+29+4*x, y: camera.oy+4*z, depth: y }) };
   painter.draw(shifted,1,null,null,undefined,ground);
   const panned = read(), recovered = scene(ground), panUploads = uploaded()-loaded;
   for (let i = 3; i < ground.ground.data.length; i += 7) ground.ground.data[i] = .95;
@@ -98,7 +123,9 @@ function inspect(backend, cityPainter, cityMesh, cityLighting, trafficInstances,
   };
 }
 
-function check(out) {
+type Probe = ReturnType<typeof inspect>;
+
+function check(out: Probe) {
   assert.ok(out.roof && out.ground, "rainwater remains on the street below the roof");
   assert.ok(out.parked && out.cut, "vehicles and cutaway layers occlude wet ground");
   assert.ok(out.outward && out.pan, "closed banks use their front faces and the weather follows the world during a pan");
@@ -120,9 +147,9 @@ test("software depth, blending, lighting and cached redraws use actual world coo
 });
 
 describe.skipIf(!process.env.NOOPOLIS_PLAYWRIGHT)("the same atmospheric pixels respect roofs, cars and cloud depth in WebGL and the software painter", () => {
-  let page;
+  let page: Page;
   beforeAll(async () => {
-    const [{ chromium },{ build }] = await Promise.all([import(process.env.NOOPOLIS_PLAYWRIGHT), import("esbuild")]);
+    const [{ chromium },{ build }] = await Promise.all([import(process.env.NOOPOLIS_PLAYWRIGHT ?? "playwright-core") as Promise<typeof import("playwright-core")>, import("esbuild")]);
     const bundle = await build({ stdin: { resolveDir: fileURLToPath(new URL(".", import.meta.url)), contents: [
       'import {countGl,testPainter} from "../view/painter-test-support.ts";import {cityMesh} from "./city-mesh.ts";',
       'import {cityLighting} from "../layout/city-lighting.ts";import {trafficInstances} from "./traffic-models.ts";',
@@ -130,9 +157,9 @@ describe.skipIf(!process.env.NOOPOLIS_PLAYWRIGHT)("the same atmospheric pixels r
     ].join("\n") }, bundle: true, format: "iife", write: false });
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     page = await browser.newPage({ offline: true });
-    await page.addScriptTag({ content: bundle.outputFiles[0].text });
+    await page.addScriptTag({ content: bundle.outputFiles[0]?.text ?? "" });
     return () => browser.close();
   });
-  for (const backend of ["webgl","software"])
+  for (const backend of ["webgl","software"] as const)
     test(backend, async () => check(await page.evaluate(backend => window.probe(backend), backend)));
 });

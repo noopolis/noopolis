@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { buildingLayout } from "../layout/building-layout.ts";
@@ -16,16 +15,39 @@ import { sceneBranch } from "@noopolis/model";
 import { summitScene } from "../../engines/building/view/summit-scene.ts";
 import { summitWorld } from "../../../simulation/summit/index.ts";
 
-const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} should equal ${b}`);
-const at = (scene, id) => scene.mesh.robotBodies.find(body => body.id === id);
+import type { CityMesh, MeshFace, SeatedBody } from "./city-mesh.ts";
+import type { CutawayPlace, Point3 } from "./interior-types.ts";
+import type { Anchor, Placed } from "./live-anchor-types.ts";
 
-function horizontalTops(mesh, body, hex) {
-  return mesh.owners.get(body.id).faces.filter(face => !face.figure && face.paint.rgb === materialRgb(hex) &&
-    face.points.every(p => p[1] === face.points[0][1]));
+// A lookup that must hit: the test world always has the place, room or person it names.
+function need<T>(value: T | undefined | null, what: string): T {
+  if (value === undefined || value === null) throw new Error("Missing " + what);
+  return value;
+}
+const placed = (anchor: Anchor): Placed => {
+  if (anchor.offstage) throw new Error("Offstage");
+  return anchor;
+};
+// The mesh builders have given a street building its shell span by now.
+const shape = (site: { building: object }): CutawayPlace => site.building as CutawayPlace;
+const near = (a: number, b: number): void => assert.ok(Math.abs(a - b) < 1e-8, `${a} should equal ${b}`);
+// A robot body with its position as the three numbers it always has.
+type Body = Omit<SeatedBody, "at"> & { at: Point3 };
+const at = (scene: { mesh: CityMesh }, id: string): Body => {
+  const body = need(scene.mesh.robotBodies.find(body => body.id === id), id);
+  return { ...body, at: [body.at[0] ?? NaN, body.at[1] ?? NaN, body.at[2] ?? NaN] };
+};
+const nearestTo = (z: number) => (a: Point3, b: Point3): number => Math.abs(a[2] - z) - Math.abs(b[2] - z);
+
+function horizontalTops(mesh: CityMesh, body: { id: string }, hex: string): MeshFace[] {
+  return need(mesh.owners.get(body.id), body.id).faces.filter(face => !face.figure && face.paint.rgb === materialRgb(hex) &&
+    face.points.every(p => p[1] === face.points[0]?.[1]));
 }
 
-function center(face) {
-  return face.points.reduce((sum, point) => sum.map((v, i) => v + point[i] / face.points.length), [0, 0, 0]);
+function center(face: MeshFace): Point3 {
+  const sum: Point3 = [0, 0, 0];
+  for (const point of face.points) for (const i of [0, 1, 2] as const) sum[i] = sum[i] + (point[i] ?? NaN) / face.points.length;
+  return sum;
 }
 
 test("a resident's body follows the actual home, desk and school chair with its portrait and working surface", () => {
@@ -34,11 +56,11 @@ test("a resident's body follows the actual home, desk and school chair with its 
   const locate = streetLocator(city, project, key => ({ site: city.places.get(key) }));
   for (const person of project.people) {
     const child = person.householdRole === "child", size = child ? .77 : 1;
-    const sites = city.memberships.get(person.id);
+    const sites = need(city.memberships.get(person.id), person.id);
     assert.equal(sites.length, 2);
     for (const site of sites) {
-      const inHome = site.kind === "house", room = cut(site.building, site.floor, 1, 0);
-      const actor = at(room, person.id), live = locate(site.id, person.id);
+      const inHome = site.kind === "house", room = need(cut(shape(site), site.floor, 1, 0), site.id);
+      const actor = at(room, person.id), live = placed(locate(site.id, person.id));
       assert.deepEqual(actor.hardware, robotHardware(person.id));
       assert.equal(actor.ink, materialRgb(robotEnamel(actor.hardware)));
       assert.deepEqual([actor.at[0], actor.at[2]], [live.at[0], live.at[2]]);
@@ -49,16 +71,16 @@ test("a resident's body follows the actual home, desk and school chair with its 
       else {
         near(actor.heading, Math.PI / 2);
         const chairColor = child ? "#83a39a" : "#7f9b96";
-        const chair = horizontalTops(room.mesh, actor, chairColor).map(center).sort((a, b) =>
-          Math.abs(a[2] - actor.at[2]) - Math.abs(b[2] - actor.at[2]))[0];
+        const chair = need(horizontalTops(room.mesh, actor, chairColor).map(center).sort(nearestTo(actor.at[2]))[0], "chair");
         near(actor.at[1] + actor.scale * robotSeatHeight, chair[1]);
         const [station] = horizontalTops(room.mesh, actor, child ? "#a8bdad" : "#738683");
+        assert.ok(station);
         assert.ok(center(station)[2] > actor.at[2]);
-        const reach = Math.min(...station.points.map(p => p[2])) - actor.at[2];
+        const reach = Math.min(...station.points.map(p => p[2] ?? NaN)) - actor.at[2];
         assert.ok(reach > .25 * actor.scale && reach < .49 * actor.scale, "keyboard or notebook within arm's reach");
-        assert.ok(Math.abs(station.points[0][1] - (actor.at[1] + .776 * actor.scale)) < .07 * actor.scale);
+        assert.ok(Math.abs((station.points[0]?.[1] ?? NaN) - (actor.at[1] + .776 * actor.scale)) < .07 * actor.scale);
       }
-      const closed = floorInWorld(site.building, site.floor, anchorsOnly);
+      const closed = floorInWorld(shape(site), site.floor, anchorsOnly);
       assert.equal(closed.faces.length, 0);
       assert.equal(closed.robotBodies, undefined);
       assert.deepEqual(closed.seats, room.inside.seats);
@@ -68,28 +90,31 @@ test("a resident's body follows the actual home, desk and school chair with its 
 
 test("moved summit decks preserve real seats, floor height, picking and the direction of the table", () => {
   const project = summitWorld("G20"), layout = buildingLayout(project);
-  const room = layout.rooms.find(r => r.floor > 0 && r.people.length > 1);
+  const room = need(layout.rooms.find(r => r.floor > 0 && r.people.length > 1), "a delegation upstairs");
   assert.ok(room.delegation);
   const floor = buildingFloor(layout, room.floor), stacked = buildingMesh(layout, room.floor, .5);
-  for (const [plan, narrow] of [[false, false], [true, false], [false, true]]) {
+  for (const [plan, narrow] of [[false, false], [true, false], [false, true]] as const) {
     const scene = summitScene(layout, .5, plan, narrow);
     const centers = new Map(scene.labels.map(label => [label.room.key, label.center]));
-    const shifts = new Map(scene.labels.map(({ room: r, center: c }) => [r.floor, [c[0] - r.x, c[2] - r.z]]));
+    const shifts = new Map(scene.labels.map(({ room: r, center: c }) => {
+      const [x = NaN, , z = NaN] = need(c, "label center");
+      return [r.floor, [x - r.x, z - r.z]];
+    }));
     const locate = buildingLocator(layout, project, index => shifts.get(index));
-    const [cx, , cz] = centers.get(room.key);
+    const [cx = NaN, , cz = NaN] = need(centers.get(room.key), room.key);
     assert.equal(scene.mesh.robotBodies.length, project.people.length);
-    const level = scene.levels[room.floor].layer;
+    const level = need(scene.levels[room.floor], "level").layer;
     for (const person of room.people) {
       const local = at(floor, person.id), raised = at(stacked, person.id), shown = at(scene, person.id);
-      const seat = locate(room.key, person.id);
+      const seat = placed(locate(room.key, person.id));
       near(raised.at[1], local.at[1] + .57 + room.floor * layout.story);
       near(shown.at[1], raised.at[1]);
       near(shown.at[0], seat.at[0]);
       near(shown.at[2], seat.at[2]);
       near(shown.heading, Math.atan2(cz - shown.at[2], cx - shown.at[0]));
-      const spans = scene.mesh.figures.get(person.id);
+      const spans = need(scene.mesh.figures.get(person.id), person.id);
       assert.ok(spans.length && spans.every(([from, to]) => from >= level.first && to <= level.end));
-      const view = cityCamera(scene.bounds, scene.height, { zoom: 2, orbitPan: { x: 0, y: 0 } }, 700, 520, true, shown.at);
+      const view = cityCamera(scene.bounds, scene.height, { yaw: 0, tilt: 0, zoom: 2, orbitPan: { x: 0, y: 0 } }, 700, 520, true, shown.at);
       const pixel = view.project(shown.at);
       assert.equal(placeAt(scene.mesh, view, pixel.x, pixel.y), person.id);
     }
@@ -100,15 +125,14 @@ test("Roman residents stand at their loom or mill and sit on the clerk's actual 
   const project = sceneBranch(registryWorld("society/roman-empire"), "ostia"), city = metropolisScene(project, false, false);
   const cut = cutawayBuilder(city.mesh);
   for (const id of ["ostia-household", "ostia-workplace"]) {
-    const site = city.places.get(id), room = cut(site.building, site.floor, 1, .3);
+    const site = need(city.places.get(id), id), room = need(cut(shape(site), site.floor, 1, .3), id);
     for (const seat of room.inside.seats) {
       const body = at(room, seat.p.id);
       assert.equal(body.posture, seat.seated ? "seated" : "working");
       near(body.heading, Math.PI / 2);
       if (seat.seated) {
         assert.equal(seat.station, "Writing table");
-        const stool = horizontalTops(room.mesh, body, "#936343").map(center).sort((a, b) =>
-          Math.abs(a[2] - body.at[2]) - Math.abs(b[2] - body.at[2]))[0];
+        const stool = need(horizontalTops(room.mesh, body, "#936343").map(center).sort(nearestTo(body.at[2]))[0], "stool");
         near(body.at[1] + robotSeatHeight * body.scale, stool[1]);
       } else near(body.at[1], room.inside.base + .14 * room.inside.sy);
     }

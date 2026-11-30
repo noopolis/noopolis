@@ -1,67 +1,93 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 import { trafficInstances } from "./traffic-models.ts";
+import type { TrafficInstance, TrafficMode, TrafficPose } from "./traffic-models.ts";
 import { trafficPoint, trafficVisible } from "../layout/traffic-render.ts";
 import { transitSize } from "../../engines/street/layout/street-transit-fleet.ts";
+import type { TransitMode } from "../../engines/street/layout/street-transit-fleet.ts";
 
-const pose = (mode, extra = {}) => ({ id: "relay-001", mode, at: [3, 0, 5], heading: 0, ...extra });
-function dimensions(item) {
+const pose = (mode: string, extra: TrafficPose = {}): TrafficPose => ({ id: "relay-001", mode, at: [3, 0, 5], heading: 0, ...extra });
+// The bounding box of a model in the world: length, height and width.
+function dimensions(item: TrafficInstance): [number, number, number] {
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   for (const face of item.mesh.faces) for (const point of face.points) {
-    trafficPoint(point, item).forEach((value, i) => { min[i] = Math.min(min[i], value); max[i] = Math.max(max[i], value); });
+    trafficPoint(point, item).forEach((value, i) => { min[i] = Math.min(min[i] ?? Infinity, value); max[i] = Math.max(max[i] ?? -Infinity, value); });
   }
-  return max.map((n, i) => n - min[i]);
+  const [x = 0, y = 0, z = 0] = max.map((n, i) => n - (min[i] ?? 0));
+  return [x, y, z];
 }
+const transit = (mode: TrafficMode): TransitMode => {
+  assert.ok(mode === "bus" || mode === "train" || mode === "tram");
+  return mode;
+};
 
 test("street models face along the route and stay in scale with actual doors", () => {
   const instances = trafficInstances(["Walk", "Car", "Bicycle", "Train", "Bus", "Cart", "Horse", "Boat"].map(mode => pose(mode)));
   assert.deepEqual(instances.map(item => item.mode), ["walk", "drive", "cycle", "train", "bus", "cart", "horse", "boat"]);
-  const [walker, car] = instances, height = dimensions(walker)[1];
+  const [walker, car] = instances;
+  assert.ok(walker && car);
+  const height = dimensions(walker)[1];
   assert.ok(height > 1 && height < 1.42);
   const [child, neighbor] = trafficInstances([pose("walk", { child: true }), pose("walk", { scale: .72 })]);
+  assert.ok(child && neighbor);
   assert.ok(dimensions(child)[1] < height * .8 && dimensions(neighbor)[1] < .99);
   assert.ok(dimensions(car)[1] < height && dimensions(car)[0] < 2.5);
   const [turn] = trafficInstances([pose("drive", { heading: Math.PI / 2 })]);
+  assert.ok(turn);
   assert.ok(Math.abs(dimensions(turn)[2] - dimensions(car)[0]) < 1e-8);
   const [step] = trafficInstances([pose("walk", { stride: .24 })]);
+  assert.ok(step);
   assert.notDeepEqual(trafficPoint([0, .02, .14], walker), trafficPoint([0, .02, .14], step));
   assert.deepEqual(trafficPoint([0, 1.08, .14], walker), trafficPoint([0, 1.08, .14], step));
   const [queued] = trafficInstances([pose("walk", { moving: true, stride: .24, footFlow: "waiting" })]);
-  assert.equal(queued.body.idle, true);
-  assert.equal(queued.step, 0);
+  assert.equal(queued?.body?.idle, true);
+  assert.equal(queued?.step, 0);
 });
 
 test("the regional train, streetcar and bus have distinct bodies inside their native clearance", () => {
   const service = trafficInstances(["train","tram","bus"].map(mode => pose(mode)));
   assert.equal(new Set(service.map(item => item.mesh)).size,3);
   for (const item of service) {
-    const [length,height,width] = dimensions(item), clearance = transitSize(item.mode,1);
-    for (const [index,size] of [length,width,height].entries()) assert.ok(size <= clearance[index] && size > clearance[index]*.85);
+    const [length,height,width] = dimensions(item), clearance = transitSize(transit(item.mode),1);
+    for (const [index,size] of [length,width,height].entries()) {
+      const limit = clearance[index] ?? 0;
+      assert.ok(size <= limit && size > limit*.85);
+    }
   }
-  assert.ok(dimensions(service[0])[0] > dimensions(service[1])[0]*1.35);
+  const [train, tram] = service;
+  assert.ok(train && tram);
+  assert.ok(dimensions(train)[0] > dimensions(tram)[0]*1.35);
 });
 
 test("colors share vehicle meshes, joined passengers share their ride, and the camera culls distant bodies", () => {
   const [first, other] = trafficInstances([pose("Car"), pose("drive", { id: "echo-002" })]);
+  assert.ok(first && other);
   assert.equal(first.mesh, other.mesh);
   assert.notDeepEqual(first.ink, other.ink);
   const trip = trafficInstances([pose("Bus", { rideId: "route-a", child: true }), pose("Bus", { id: "echo-002", rideId: "route-a" }),
     pose("walk", { offstage: true })]);
   assert.equal(trip.length, 1);
-  assert.equal(trip[0].scale, 1);
+  assert.equal(trip[0]?.scale, 1);
   assert.equal(trafficInstances([pose("Bus", { rideId: "route-a" }),
     pose("Bus", { id: "later", rideId: "route-a", at: [4, 0, 5] })]).length, 2);
-  assert.deepEqual(trafficInstances([pose("drive", { rideId: "family" })])[0].ink, first.ink);
-  const cam = { project: ([x, , z]) => ({ x, y: z }), w: 10, h: 10, scale: 1 };
+  assert.deepEqual(trafficInstances([pose("drive", { rideId: "family" })])[0]?.ink, first.ink);
+  const cam = { project: ([x = 0, , z = 0]: readonly number[]) => ({ x, y: z, depth: 0 }), w: 10, h: 10, scale: 1 };
   assert.ok(trafficVisible(first, cam));
   assert.equal(trafficVisible({ ...first, at: [25, 0, 10] }, cam), false);
 });
 
+// What the bundled scene exposes to the page, and the pixel counts it reports.
+interface TrafficProbe { pixels: number; x: number }
+interface TrafficReport {
+  behind: TrafficProbe; before: TrafficProbe; after: TrafficProbe; parked: TrafficProbe; paired: TrafficProbe;
+  cleared: TrafficProbe; largestBatch: number; newUploads: number; amber: number; dark: number; restored: number;
+}
+
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("moving vehicles share city depth in WebGL and the software renderer", { skip: !driver }, async t => {
-  const [{ chromium }, { build }] = await Promise.all([import(driver), import("esbuild")]);
+  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
+  const { build } = await import("esbuild");
   const bundle = await build({ stdin: {
     contents: `
       import {cityMesh,illuminated} from "./city-mesh.ts";
@@ -122,9 +148,9 @@ test("moving vehicles share city depth in WebGL and the software renderer", { sk
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage();
   await page.context().setOffline(true);
-  await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  await page.addScriptTag({ content: bundle.outputFiles[0]?.text ?? "" });
   for (const backend of ["webgl", "software"]) {
-    const result = await page.evaluate(b => window.inspectTraffic(b), backend);
+    const result = await page.evaluate<TrafficReport>(`window.inspectTraffic(${JSON.stringify(backend)})`);
     assert.equal(result.behind.pixels, 0, backend + " draws the closed wall in front of the car");
     assert.ok(result.before.pixels > 70 && result.after.pixels > 70);
     assert.ok(result.after.x > result.before.x + 35);

@@ -1,10 +1,10 @@
-// @ts-nocheck
-import { clamp, fract, stream, vertex } from "./city-weather-geometry.ts";
+import { clamp, fract, stream, vertex, type Random, type WeatherScene, type WeatherStream } from "./city-weather-geometry.ts";
 
 // Trace the falling column from the sky. A roof upwind of the nominal ground
 // hit can intercept the drop before it ever reaches the clear pavement below.
-export function rainImpact(x, z, ground, ceiling, slopeX, slopeZ, surfaceAt) {
-  const at = y => surfaceAt(x - slopeX * (y - ground), z - slopeZ * (y - ground));
+export function rainImpact(x: number, z: number, ground: number, ceiling: number, slopeX: number, slopeZ: number,
+  surfaceAt: (x: number, z: number) => number): number {
+  const at = (y: number): number => surfaceAt(x - slopeX * (y - ground), z - slopeZ * (y - ground));
   const drift = Math.hypot(slopeX, slopeZ) * (ceiling - ground);
   if (drift < .001) return Math.max(ground, at(ground));
   const steps = Math.min(192, Math.max(2, Math.ceil(drift / .32)));
@@ -23,17 +23,23 @@ export function rainImpact(x, z, ground, ceiling, slopeX, slopeZ, surfaceAt) {
   return ground;
 }
 
-export function rainField(scene, random) {
+interface Drop { x: number; z: number; floor: number; top: number; length: number; phase: number; speed: number; hit?: number | undefined }
+
+export type RainField = (t: number, rainfall: number, wind: number, windX: number, windZ: number, light: number) => WeatherStream | undefined;
+
+export function rainField(scene: WeatherScene, random: Random): RainField {
   const { span, bounds, width, depth, ceiling, groundAt, surfaceAt, inside } = scene;
   const capacity = Math.round(clamp(Math.sqrt(width * depth) * 3.8, 88, 400));
-  const out = stream(capacity * 2), drops = [];
+  const out = stream(capacity * 2), drops: Drop[] = [];
   // Stratification keeps even light showers spread over the map.
   const columns = Math.min(capacity, Math.ceil(Math.sqrt(capacity * width / depth)));
   const rows = Math.ceil(capacity / columns);
   const cells = Array.from({ length: columns * rows }, (_, i) => i);
   for (let i = cells.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
-    [cells[i], cells[j]] = [cells[j], cells[i]];
+    const a = cells[i] ?? i, b = cells[j] ?? j;
+    cells[i] = b;
+    cells[j] = a;
   }
   for (const cell of cells.slice(0, capacity)) {
     const x = bounds[0] + (cell % columns + random()) * width / columns;
@@ -52,8 +58,7 @@ export function rainField(scene, random) {
     const shifted = sx !== lastX || sz !== lastZ;
     lastX = sx; lastZ = sz;
     const active = rainfall < .015 ? 0 : Math.ceil(drops.length * rainfall ** .8);
-    for (let i = 0; i < drops.length; i++) {
-      const d = drops[i];
+    for (const [i, d] of drops.entries()) {
       if (shifted) d.hit = undefined;
       if (i >= active) continue;
       d.hit ??= rainImpact(d.x, d.z, d.floor, d.top, sx, sz, surfaceAt);

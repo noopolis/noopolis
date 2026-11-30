@@ -1,22 +1,71 @@
-// @ts-nocheck
 import { agentPose, liveNoise, mix } from "../../../contract/live-frame.ts";
+import type { LiveAgent, PlacePose } from "../../../contract/live-frame.ts";
 import { cityMesh } from "../../../shared/three/city-mesh.ts";
+import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { indoorTripFraction } from "../../../shared/layout/street-clearance-path.ts";
 import { busFootPose, observedFoot } from "../../../shared/layout/street-bus-walk.ts";
+import type { FootQueue } from "../../../shared/layout/street-bus-walk.ts";
+import type { Location } from "../../../shared/layout/street-walk-routes.ts";
+import type { Located } from "../../../shared/three/live-anchor-types.ts";
+import type { Point3 } from "../layout/street-path-types.ts";
+import type { StreetRoute, TransitRequest, TransitSeat, TransitVisit } from "./street-router-types.ts";
 
-function transitPassenger(agent, a, b, router, child, scale, stops, recordedPlaces) {
+// A live agent on a trip, with the fields the street frame adds to it.
+export type StreetAgent = LiveAgent & { vehicleMode?: string | undefined; vehicleAt?: number[] | undefined; queueIndex?: number | undefined };
+// Where a place puts an agent: its point, the door and indoor router of its building, and the street site.
+export type StreetPlace = PlacePose & Location & { interiorScale?: number | undefined };
+export type StreetLocate = Located;
+// A locator answers with an anchor; a street scene's anchors all carry the fields the walk reads.
+const spot = (locate: StreetLocate, key: string | undefined, id: string): StreetPlace => locate(key, id) as StreetPlace;
+// The reserved standing place of a rider at a stop, when the world file records one.
+export type RecordedPlaces = (mode: string, stop: TransitVisit, actor: string) => TransitSeat | null | undefined;
+
+// One agent's pose for a frame. The fields a renderer reads are named; a pose may carry more.
+// The pose before an agent's id and trip flags are added.
+export type Step = Partial<PoseFields>;
+export interface PoseFields {
+  id?: string;
+  at?: number[] | undefined;
+  mode?: string | undefined;
+  heading?: number | undefined;
+  stride?: number | undefined;
+  scale?: number | undefined;
+  moving?: boolean | undefined;
+  offstage?: boolean | undefined;
+  child?: boolean | undefined;
+  rideId?: string | undefined;
+  vehicleId?: unknown;
+  parkingPlace?: unknown;
+  inside?: unknown;
+}
+export interface StreetPose extends PoseFields {
+  id: string;
+  [detail: string]: unknown;
+}
+
+// observedFoot keeps its step's other fields only when it is handed the whole step; this keeps them for any step.
+function observe<T extends object>(step: T, at: number[], spread = 0) {
+  const [x = 0, y = 0, z = 0, heading = 0] = at;
+  const foot = observedFoot({ at: [0, 0, 0], heading: 0, stride: 0 }, [x, y, z, heading], spread);
+  return { ...step, mode: foot.mode, at: foot.at, heading: foot.heading };
+}
+
+function transitPassenger(agent: StreetAgent, a: StreetPlace, b: StreetPlace, router: StreetRoute, child: boolean, scale: number,
+  stops?: Map<string, string>, recordedPlaces?: RecordedPlaces): StreetPose {
   const base = { id: agent.id, moving: true, child, scale, stage: agent.stage };
   const mode = agent.vehicleMode || String(agent.mode || "bus").toLowerCase();
   if (agent.stage === "riding") {
     const at = agent.vehicleAt;
-    return { ...base, mode, onboard: true, vehicleId: agent.vehicleId, rideId: agent.vehicleId,
+    return { ...base, mode, onboard: true, vehicleId: agent.vehicleId, rideId: typeof agent.vehicleId === "string" ? agent.vehicleId : undefined,
       ...(at ? { at: at.slice(0, 3), heading: at[3] } : { offstage: true }) };
   }
-  const requested = { line: agent.service, board: agent.board, alight: agent.alight };
+  const requested: TransitRequest = { line: agent.service, board: agent.board, alight: agent.alight };
+  const board = agent.board !== undefined ? stops?.get(agent.board) : undefined;
+  const alight = agent.alight !== undefined ? stops?.get(agent.alight) : undefined;
   const trip = router.transitJourney(mode, a.siteId, b.siteId, requested) ||
-    (stops?.has(agent.board) && stops.has(agent.alight) &&
-      router.transitJourney(mode, a.siteId, b.siteId, { ...requested, board: stops.get(agent.board), alight: stops.get(agent.alight) }));
-  if (!trip) return agent.at ? observedFoot(base,agent.at) : { ...base, offstage: true, unrouted: true, from: agent.from, to: agent.to, mode };
+    (board !== undefined && alight !== undefined &&
+      router.transitJourney(mode, a.siteId, b.siteId, { ...requested, board, alight }));
+  if (!trip) return agent.at ? observe(base, agent.at) : { ...base, offstage: true, unrouted: true, from: agent.from, to: agent.to, mode };
   const slot = agent.stage === "egress" || agent.physicalWalk ? null :
     recordedPlaces?.(mode, trip.board, agent.id) || router.transitQueue(mode, trip.board, agent.queueIndex);
   if (agent.stage === "waiting") {
@@ -27,23 +76,33 @@ function transitPassenger(agent, a, b, router, child, scale, stops, recordedPlac
   }
   const leaving = agent.stage === "access";
   const place = leaving ? a : b;
+  const progress = agent.stageProgress ?? 0;
   if (agent.physicalWalk && agent.at) {
-    const inside = place.indoor?.(leaving ? place : undefined, leaving ? undefined : place).observed?.(agent.at, scale);
+    const inside = place.indoor?.(leaving ? place : undefined, leaving ? undefined : place).observed?.(agent.at, scale, false);
     if (inside) return { ...base, ...inside };
-    return observedFoot({ ...base, stride: agent.stageProgress * (leaving ? trip.access.length : trip.egress.length) }, agent.at);
+    return observe({ ...base, stride: progress * (leaving ? trip.access.length : trip.egress.length) }, agent.at);
   }
-  const pose = busFootPose(leaving ? a : b, leaving ? trip.access : trip.egress, leaving, agent.stageProgress, scale, slot, agent.at);
+  const queue: FootQueue | null = slot?.path ? { distance: slot.distance, path: slot.path } : null;
+  const pose = busFootPose(leaving ? a : b, leaving ? trip.access : trip.egress, leaving, progress, scale, queue, observedPose(agent.at));
   return { ...base, ...pose };
 }
 
-export function streetPose(agent, locate, router, person, scale = 1, stops, recordedPlaces) {
+// A four-number pose [x, y, z, heading], when the frame observed the body.
+function observedPose(at: number[] | undefined): [number, number, number, number] | undefined {
+  if (!at) return undefined;
+  const [x = 0, y = 0, z = 0, heading = 0] = at;
+  return [x, y, z, heading];
+}
+
+export function streetPose(agent: StreetAgent, locate: StreetLocate, router: StreetRoute, person?: { householdRole?: string | undefined } | null,
+  scale = 1, stops?: Map<string, string>, recordedPlaces?: RecordedPlaces): StreetPose {
   if (agent.offstage) return { id: agent.id, offstage: true };
   if (!agent.moving) {
-    const place = locate(agent.place, agent.id);
+    const place = spot(locate, agent.place, agent.id);
     return { ...place, id: agent.id, mode: "walk", child: person?.householdRole === "child",
       scale: Math.min(scale, place.interiorScale ?? scale) };
   }
-  const a = locate(agent.from, agent.id), b = locate(agent.to, agent.id);
+  const a = spot(locate, agent.from, agent.id), b = spot(locate, agent.to, agent.id);
   const child = person?.householdRole === "child";
   if (agent.awaitingEntry && !agent.at && agent.stage !== "riding") {
     if (agent.stage === "egress" || agent.footStage === "egress") {
@@ -56,25 +115,26 @@ export function streetPose(agent, locate, router, person, scale = 1, stops, reco
   if (a.inside && a.inside.id === b.inside?.id) {
     const course = a.indoor?.(a, b);
     const observed = agent.physicalWalk && agent.at && course?.observed?.(agent.at, scale, true);
-    const here = observed || (course ? course(agent.progress, scale) : agentPose(agent, locate));
-    return { ...here, id: agent.id, moving: true, mode: "walk", scale: here.scale ?? scale, child: person?.householdRole === "child" };
+    const here = observed || (course ? course(agent.progress ?? 0) : agentPose(agent, (key, id) => spot(locate, key, id)));
+    return { ...here, id: agent.id, moving: true, mode: "walk", scale: typeof here.scale === "number" ? here.scale : scale, child: person?.householdRole === "child" };
   }
-  const path = router(a.siteId, b.siteId, agent.mode, agent.vehicleId ? agent : undefined);
-  if (!path) return agent.at ? observedFoot({ id: agent.id, moving: true, scale, child }, agent.at)
+  const path = router(a.siteId ?? "", b.siteId ?? "", agent.mode, agent.vehicleId ? agent : undefined);
+  if (!path) return agent.at ? observe({ id: agent.id, moving: true, scale, child }, agent.at)
     : { id: agent.id, offstage: true, unrouted: true, moving: true, from: agent.from, to: agent.to, mode: agent.mode };
-  const t = agent.progress, lead = a.door ? indoorTripFraction : 0, tail = b.door ? indoorTripFraction : 0;
-  let step;
+  const t = agent.progress ?? 0, lead = a.door ? indoorTripFraction : 0, tail = b.door ? indoorTripFraction : 0;
+  let step: Step;
   if (agent.physicalWalk && agent.at) {
-    const interior = a.indoor?.(a).observed?.(agent.at, scale) || b.indoor?.(undefined, b).observed?.(agent.at, scale);
-    step = interior || observedFoot({ stride: path.length * t }, agent.at);
+    const interior = a.indoor?.(a).observed?.(agent.at, scale, false) || b.indoor?.(undefined, b).observed?.(agent.at, scale, false);
+    step = interior || observe({ id: agent.id, stride: path.length * t }, agent.at);
   } else if (t < lead || t > 1 - tail) {
     const leaving = t < lead, end = leaving ? a : b;
-    const from = leaving ? end.at : end.door, to = leaving ? end.door : end.at;
+    const door = end.door ?? end.at;
+    const from = leaving ? end.at : door, to = leaving ? door : end.at;
     const part = leaving ? t / lead : (t - 1 + tail) / tail;
-    step = end.indoor ? end.indoor(leaving ? end : undefined, leaving ? undefined : end)(part, scale) :
+    step = end.indoor ? end.indoor(leaving ? end : undefined, leaving ? undefined : end)(part) :
       { at: mix(from, to, part), inside: end.inside, mode: "walk",
       heading: Math.atan2(to[2] - from[2], to[0] - from[0]), stride: part * Math.hypot(to[0] - from[0], to[2] - from[2]) };
-    if (agent.at && !end.inside) step = observedFoot(step, agent.at);
+    if (agent.at && !end.inside) step = observe(step, agent.at);
   } else {
     const progress = (t - lead) / (1 - lead - tail);
     const offset = (child ? .64 : liveNoise(agent.id, "spacing") * .16) * scale;
@@ -84,18 +144,18 @@ export function streetPose(agent, locate, router, person, scale = 1, stops, reco
     if (agent.at && (step.mode === "walk" || agent.footStage)) {
       // Leave room for a child beside their escort on the same physical sidewalk.
       const spread = child ? .24 * scale * Math.sin(Math.PI * progress) : 0;
-      step = observedFoot(step, agent.at, spread);
+      step = observe(step, agent.at, spread);
     }
-    if (step.mode !== "walk" && agent.route) step.rideId = agent.route + "/" + (agent.departedAt ?? "") + "/" + (step.rideId || step.mode);
+    if (step.mode !== "walk" && agent.route) step.rideId = agent.route + "/" + (agent.departedAt ?? "") + "/" + String(step.rideId || step.mode);
   }
   const distance = (t - lead) / (1 - lead - tail) * path.length;
   const bay = agent.footStage ? (agent.footStage === "access" ? agent.from : agent.to) : path.driveRange && (distance < path.driveRange.start ? agent.from :
     distance > path.driveRange.end ? agent.to : undefined);
   return { ...step, id: agent.id, moving: true, child, scale: step.scale ?? scale,
-    ...(agent.vehicleId && { vehicleId: agent.vehicleId, parkingPlace: bay }) };
+    ...(agent.vehicleId ? { vehicleId: agent.vehicleId, parkingPlace: bay } : {}) };
 }
 
-export function streetServices(router, distance, scale) {
+export function streetServices(router: Pick<StreetRoute, "services">, distance: number, scale: number): StreetPose[] {
   if (!Number.isFinite(distance)) return [];
   return router.services.map(({ id, mode, path }) => {
     const phase = distance / path.length + liveNoise(id);
@@ -104,13 +164,13 @@ export function streetServices(router, distance, scale) {
 }
 
 // The optional overlay draws the same edges the path finder traverses, with scene depth.
-export function walkwayMesh(router) {
+export function walkwayMesh(router: Pick<StreetRoute, "walkways">): CityMesh {
   const mesh = cityMesh();
   for (const { from, to, surface } of router.walkways) {
     const dx = to[0] - from[0], dz = to[2] - from[2], length = Math.hypot(dx, dz);
     if (!length) continue;
     const x = -.10 * dz / length, z = .10 * dx / length;
-    const corner = (at, k) => [at[0] + k * x, at[1] + .045, at[2] + k * z];
+    const corner = (at: Point3, k: number): Point3 => [at[0] + k * x, at[1] + .045, at[2] + k * z];
     mesh.face([corner(from, 1), corner(to, 1), corner(to, -1), corner(from, -1)], surface === "crossing" ? "#e5aa60" : "#78c9a5");
   }
   return mesh;

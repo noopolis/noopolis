@@ -1,6 +1,9 @@
-// @ts-nocheck
-const cache = new Map();
-export function outlinePath(outline) {
+// Canvas drawing helpers for the robot portraits. Every shape is an SVG path or a rounded box.
+export type Ink = string | CanvasGradient | CanvasPattern | null | undefined;
+// Where the pointer pulls the eyes, from -1 to 1 on each axis.
+export interface Look { x: number; y: number }
+const cache = new Map<string, Path2D>();
+export function outlinePath(outline: string): Path2D {
   let path = cache.get(outline);
   if (!path) {
     path = new Path2D(outline);
@@ -8,7 +11,7 @@ export function outlinePath(outline) {
   }
   return path;
 }
-export function shape(c, outline, fill, line, width = 1) {
+export function shape(c: CanvasRenderingContext2D, outline: string, fill?: Ink, line?: Ink, width = 1): void {
   const path = outlinePath(outline);
   if (fill) {
     c.fillStyle = fill;
@@ -20,7 +23,8 @@ export function shape(c, outline, fill, line, width = 1) {
     c.stroke(path);
   }
 }
-export function oval(c, x, y, w, h, fill, line, width = 1) {
+export function oval(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill?: Ink, line?: Ink,
+  width = 1): void {
   c.beginPath();
   c.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
   if (fill) {
@@ -33,7 +37,8 @@ export function oval(c, x, y, w, h, fill, line, width = 1) {
     c.stroke();
   }
 }
-export function box(c, x, y, w, h, r, fill, line, width = 1) {
+export function box(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, fill?: Ink,
+  line?: Ink, width = 1): void {
   c.beginPath();
   c.roundRect(x, y, w, h, r);
   if (fill) {
@@ -46,12 +51,13 @@ export function box(c, x, y, w, h, r, fill, line, width = 1) {
     c.stroke();
   }
 }
-export function gradient(c, x, y, xx, yy, stops) {
+export function gradient(c: CanvasRenderingContext2D, x: number, y: number, xx: number, yy: number,
+  stops: readonly (readonly [number, string])[]): CanvasGradient {
   const g = c.createLinearGradient(x, y, xx, yy);
   for (const [at, color] of stops) g.addColorStop(at, color);
   return g;
 }
-export function screw(c, x, y) {
+export function screw(c: CanvasRenderingContext2D, x: number, y: number): void {
   oval(c, x, y, 2.2, 2.2, "#596263", "#e6e1c9", 0.7);
   c.beginPath();
   c.moveTo(x - 0.9, y + 0.8);

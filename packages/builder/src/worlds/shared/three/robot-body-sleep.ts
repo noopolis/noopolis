@@ -1,5 +1,7 @@
-// @ts-nocheck
 import { cityMesh, illuminated } from "./city-mesh.ts";
+import type { CityMesh } from "./city-mesh.ts";
+import type { Point } from "../layout/scene-camera.ts";
+import type { RobotHardware } from "../layout/robot-hardware.ts";
 import { alloy, finishTintedMesh, graphite, instanceEnamel } from "./robot-body-geometry.ts";
 
 // The horizontal origin is on the mattress. The back of the helmet touches
@@ -8,14 +10,16 @@ export const robotPillowOffset = .34;
 export const robotPillowHeight = .09;
 const bedCenter = .944 - robotPillowOffset;
 const torsoBack = .163, helmetBack = .191;
-const reclined = new WeakMap(), assemblies = new WeakMap(), silhouettes = new Map();
-const clamp = n => Math.max(0, Math.min(1, n));
+const reclined = new WeakMap<CityMesh, CityMesh>(), assemblies = new WeakMap<readonly CityMesh[], readonly CityMesh[]>();
+const silhouettes = new Map<string, CityMesh>();
+const clamp = (n: number): number => Math.max(0, Math.min(1, n));
 
-function lyingPart(source, head) {
-  if (!reclined.has(source)) {
+function lyingPart(source: CityMesh, head: boolean): CityMesh {
+  let lying = reclined.get(source);
+  if (!lying) {
     const mesh = cityMesh();
     for (const face of source.faces) {
-      const points = face.points.map(([x, y, z]) => {
+      const points = face.points.map(([x = 0, y = 0, z = 0]): Point => {
         // Extend just the neck to meet the raised pillow. The hips, shoulders
         // and upper back keep their contact with the mattress.
         const neck = head ? 1 : clamp((y - .70) / .08) * clamp((.147 - Math.abs(z)) / .038);
@@ -24,24 +28,28 @@ function lyingPart(source, head) {
       });
       mesh.surface(points, face.paint, null, null);
     }
-    reclined.set(source, finishTintedMesh(mesh, .92));
+    lying = finishTintedMesh(mesh, .92);
+    reclined.set(source, lying);
   }
-  return reclined.get(source);
+  return lying;
 }
 
-export function sleepingRobotParts(standing) {
-  if (!assemblies.has(standing)) {
-    assemblies.set(standing, Object.freeze(standing.map((mesh, i) => lyingPart(mesh, i > 0))));
+export function sleepingRobotParts(standing: readonly CityMesh[]): readonly CityMesh[] {
+  let parts = assemblies.get(standing);
+  if (!parts) {
+    parts = Object.freeze(standing.map((mesh, i) => lyingPart(mesh, i > 0)));
+    assemblies.set(standing, parts);
   }
-  return assemblies.get(standing);
+  return parts;
 }
 
 // Distant and budgeted-out sleepers stay on their mattress. The face and lenses
 // are on the top of the helmet, visible from an overhead street or floor view.
-export function simpleSleepingRobot(hardware) {
+export function simpleSleepingRobot(hardware: RobotHardware): CityMesh {
   const { head, chassis, display } = hardware;
   const key = [head, chassis, display].join("/");
-  if (!silhouettes.has(key)) {
+  let silhouette = silhouettes.get(key);
+  if (!silhouette) {
     const mesh = cityMesh(), enamel = instanceEnamel;
     const width = chassis === "armoured" ? .48 : chassis === "scout" ? .36 : .42;
     for (const side of [-1, 1]) {
@@ -59,7 +67,8 @@ export function simpleSleepingRobot(hardware) {
     for (const z of dots)
       mesh.box(robotPillowOffset + .001, visor + .006, z, display === "signal" ? .023 : .060, .006, .037, illuminated("#b7eddb"));
     mesh.box(robotPillowOffset + .197, .243, 0, .110, .026, .03, alloy);
-    silhouettes.set(key, finishTintedMesh(mesh, .86));
+    silhouette = finishTintedMesh(mesh, .86);
+    silhouettes.set(key, silhouette);
   }
-  return silhouettes.get(key);
+  return silhouette;
 }

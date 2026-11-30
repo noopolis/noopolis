@@ -16,7 +16,10 @@ type Locate = (place: string, id: string) => { at: number[] };
 
 const { createSession } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
 const floorScene: (b: BuildingLayout, floor: number, yaw: number) => FloorScene = buildingMesh;
-const locator: (b: BuildingLayout, project: Society) => Locate = buildingLocator;
+const locator = (b: BuildingLayout, project: Society): Locate => {
+  const find = buildingLocator(b, project);
+  return (place, id) => ({ at: [...(find(place, id).at ?? [])] });
+};
 const mind = (id: string): Society => projectFromTemplate(presets.find((p) => p.id === "preset-" + id + "-mind"));
 const room = (b: BuildingLayout, groupId: string) => {
   const found = b.rooms.find((r) => r.groupId === groupId);

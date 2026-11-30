@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { frameTransition } from "../../../simulation/live/index.ts";
@@ -7,21 +6,25 @@ import { cityMesh } from "./city-mesh.ts";
 import { streetWeatherSurface, buildingWeatherSurface } from "./city-weather-surface.ts";
 
 const sky = { cloud: .2, rain: 0, sun: .8, wind: .2, direction: 358, wet: .6 };
-const tick = (n, minute, light, weather) => ({ tick: n, loop: 0, simTime: n * 300, agents: [],
+const need = <T>(value: T | null | undefined): T => {
+  assert.ok(value);
+  return value;
+};
+const tick = (n: number, minute: number, light: number, weather: typeof sky) => ({ tick: n, loop: 0, simTime: n * 300, agents: [],
   daylight: { minute, light, phase: light ? "day" : "night" }, weather });
 
 test("the local clock and wind cross midnight and north without jumping", () => {
   const a = tick(1, 1438, 0, sky);
   const b = tick(2, 3, 0, { ...sky, rain: .8, direction: 2 });
-  const at = frameTransition(a, b);
+  const at = need(frameTransition(a, b));
   assert.deepEqual(at(.5).daylight, { minute: .5, light: 0, phase: "night" });
-  assert.equal(at(.5).weather.direction, 0);
-  assert.equal(at(.5).weather.rain, .4);
+  assert.equal(at(.5).weather?.direction, 0);
+  assert.equal(at(.5).weather?.rain, .4);
   assert.deepEqual(at(0).weather, sky);
   assert.equal(at(1), b);
   assert.equal(frameTransition(a, { ...b, loop: 1 }), null);
-  const rewind = frameTransition(tick(4, 65, 0, sky), tick(5, 60, 0, sky));
-  assert.equal(rewind(.5).daylight.minute, 62.5, "a custom clock can turn back without advancing through a whole day");
+  const rewind = need(frameTransition(tick(4, 65, 0, sky), tick(5, 60, 0, sky)));
+  assert.equal(rewind(.5).daylight?.minute, 62.5, "a custom clock can turn back without advancing through a whole day");
 });
 
 test("cloud cover cools the daylight without switching on lamps in the afternoon", () => {
@@ -52,7 +55,7 @@ test("rain hits the actual roof slope, raised sidewalk and ground mesh", () => {
 });
 
 test("cutaway rooms shelter their full footprint on every floor and across summit decks", () => {
-  const level = (x, y) => ({ walls: {
+  const level = (x: number, y: number) => ({ walls: {
     perimeter: [[x-4,y,-3],[x+4,y,-3],[x+4,y,3],[x-4,y,3]],
     contours: [{ corners: [[x-4,y,3],[x-4,y+2.45,3]] }],
   } });
@@ -64,7 +67,7 @@ test("cutaway rooms shelter their full footprint on every floor and across summi
   const roof = buildingWeatherSurface(building,groundFloor);
   assert.ok(roof.roofAt(3.99,2.99) > 6);
   assert.equal(roof.roofAt(0,4), .12);
-  const decks = buildingWeatherSurface({ ...building, summit: true }, { ...site, levels: [level(0,.57),level(14,3.57)] });
+  const decks = buildingWeatherSurface({ ...building, summit: true }, { ...site, ...level(0,.57), floor: 0, levels: [level(0,.57),level(14,3.57)] });
   assert.ok(decks.roofAt(13,2) > decks.roofAt(1,2));
   assert.equal(decks.roofAt(9,0), decks.groundAt(9,0));
 });

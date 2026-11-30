@@ -1,39 +1,49 @@
-// @ts-nocheck
 import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
 import { robotSeatHeight } from "./robot-body-chassis.ts";
 import { anchorsOnly, cityMesh, materialRgb } from "./city-mesh.ts";
+import type { CityMesh, MeshSink } from "./city-mesh.ts";
 import { staircase } from "./floor-architecture.ts";
 import { bedPillows, modernBedding } from "./city-beds.ts";
 import { romanHouseRoom, romanHouseRooms, romanWorkstation } from "./roman-interiors.ts";
+import type { Bed, InteriorPlace, InteriorSeat, LocalPassage, PlanLabel, PlanRoom, Pose, Edge } from "./interior-types.ts";
+import type { FloorStairs } from "./interior-types.ts";
+import type { Person } from "@noopolis/model";
+
+// What a workstation reads from the place it stands in: roman workplaces keep their own furnishing.
+interface WorkPlace { cityArchitecture?: string | undefined; use: string; kind?: string | undefined }
 
 const textiles = ["#cc846f", "#80a4ad", "#b5aa72", "#82ad93", "#bf91a0", "#c69769"];
+// Only a built mesh keeps robot bodies; the anchors-only sink has none.
+export const hasBodies = (m: MeshSink): m is CityMesh => "robotBodies" in m;
+const textile = (n: number): string => textiles[n % textiles.length] ?? "";
 const deskHeading = Math.PI / 2;
 const chairTop = .65;
 
 // Desks face +Z. Turn the seat, backrest and distant body together at meeting tables.
-function seatBoxes(m, x, z, heading) {
+type Box = MeshSink["box"];
+function seatBoxes(m: MeshSink, x: number, z: number, heading: number): Box {
   if (heading === deskHeading || m === anchorsOnly) return m.box;
   const yaw = heading - deskHeading, c = Math.cos(yaw), s = Math.sin(yaw);
-  return (px, y, pz, w, h, d, color) => m.box(
+  return (px, y, pz, w, h, d, color): void => m.box(
     x + c * (px - x) - s * (pz - z), y, z + s * (px - x) + c * (pz - z), w, h, d, color, yaw,
   );
 }
-export function plant(m, x, z, y = 0, size = 1) {
+export function plant(m: MeshSink, x: number, z: number, y = 0, size = 1): void {
   m.box(x, y, z, 0.43 * size, 0.42 * size, 0.43 * size, "#c48c6e");
   m.crown(x, y + 0.34 * size, z, 0.39 * size, 0.7 * size, "#74a080");
 }
-function rug(m, x, z, w, d, col) {
+function rug(m: MeshSink, x: number, z: number, w: number, d: number, col: string): void {
   m.ground(x, z, w, d, 0.145, col);
   m.ground(x, z, w - 0.16, d - 0.16, 0.151, "#ead5ab");
   m.ground(x, z, w - 0.25, d - 0.25, 0.16, col);
 }
-export function chair(m, x, z, col, heading = deskHeading) {
+export function chair(m: MeshSink, x: number, z: number, col: string, heading = deskHeading): void {
   const box = seatBoxes(m, x, z, heading);
   box(x, 0.14, z, 0.44, 0.4, 0.47, "#8a7c67");
   box(x, 0.51, z, 0.65, chairTop - 0.51, 0.62, col);
   box(x, 0.62, z - 0.26, 0.65, 0.43, 0.11, col);
 }
-function bed(m, x, z, room, col) {
+function bed(m: MeshSink, x: number, z: number, room: PlanRoom, col: string): Bed[] {
   const w = room.people.length > 1 ? 2.08 : 1.35;
   m.box(x, 0.14, z, w + 0.13, 0.29, 2.29, "#9a7258");
   m.box(x, 0.4, z, w, modernBedding.mattress - 0.4, modernBedding.depth, "#f1dfbc");
@@ -47,7 +57,7 @@ function bed(m, x, z, room, col) {
   m.box(side, 0.85, z - 0.79, 0.37, 0.27, 0.32, "#f1cf85");
   return beds;
 }
-function living(m, x, z) {
+function living(m: MeshSink, x: number, z: number): void {
   rug(m, x, z + 0.28, 3.65, 2.81, "#91aaa0");
   m.box(x, 0.19, z - 0.94, 2.86, 0.38, 1.07, "#a26c59");
   m.box(x, 0.52, z - 1.27, 2.93, 0.61, 0.32, "#ce8c70");
@@ -60,7 +70,7 @@ function living(m, x, z) {
   m.box(x - 0.31, 0.74, z + 0.57, 0.42, 0.065, 0.33, "#79a59e");
   plant(m, x + 2.07, z - 1.32, 0, 1.13);
 }
-function kitchen(m, x, z) {
+function kitchen(m: MeshSink, x: number, z: number): void {
   m.box(x - 0.65, 0.14, z - 1.47, 3.07, 0.85, 0.96, "#85a39a");
   m.box(x - 0.65, 0.95, z - 1.47, 3.2, 0.11, 1.05, "#eddfc5");
   m.box(x - 0.09, 1.066, z - 1.48, 0.83, 0.025, 0.65, "#8d9f9d");
@@ -73,7 +83,7 @@ function kitchen(m, x, z) {
   m.box(x, 0.75, z + 0.48, 1.88, 0.13, 1.12, "#d7b47f");
   m.oval(x, 0.9, z + 0.49, 0.24, 0.18, "#a16e55");
 }
-function desk(m, x, z, school, child) {
+function desk(m: MeshSink, x: number, z: number, school: boolean, child: boolean): void {
   const w = school ? 1.08 : 1.61,
     top = school && child ? 0.82 : 0.91;
   for (const side of [-1, 1]) m.box(x + side * (w / 2 - 0.13), 0.14, z, 0.12, top - 0.14, 0.67, "#847b69");
@@ -91,12 +101,12 @@ function desk(m, x, z, school, child) {
   }
   chair(m, x, z - 0.73, school ? "#83a39a" : "#7f9b96");
 }
-export function furnishWorkstation(m, x, z, place, person) {
+export function furnishWorkstation(m: MeshSink, x: number, z: number, place: WorkPlace, person: Person): Pose {
   if (place.cityArchitecture === "roman") return romanWorkstation(m, x, z, place.use, person.role);
   desk(m, x, z, place.kind === "school", person.householdRole === "child");
   return { seated: true };
 }
-function bathroom(m, x, z) {
+function bathroom(m: MeshSink, x: number, z: number): void {
   m.ground(x, z, 5.24, 4.69, 0.148, "#b3c6b7");
   for (let i = -2; i <= 2; i++) m.ground(x + i * 0.87, z, 0.027, 4.66, 0.151, "#d4d8bf");
   for (let i = -2; i <= 2; i++) m.ground(x, z + i * 0.85, 5.21, 0.027, 0.152, "#d4d8bf");
@@ -110,19 +120,36 @@ function bathroom(m, x, z) {
   m.oval(x + 1.48, 0.535, z - 0.93, 0.22, 0.26, "#bcc7ba");
   rug(m, x + 0.25, z + 0.49, 1.42, 0.85, "#8aa99b");
 }
-function windowPane(m, x, z) {
+function windowPane(m: MeshSink, x: number, z: number): void {
   m.box(x, 1.02, z, 1.5, 0.85, 0.08, "#e8d9b8");
   m.box(x, 1.085, z + 0.047, 1.36, 0.7, 0.045, "#91b6b2");
   m.box(x, 1.09, z + 0.073, 0.07, 0.7, 0.04, "#e8d9b8");
 }
-export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
+export interface InteriorFloor<M> {
+  mesh: M;
+  seats: InteriorSeat[];
+  beds: Bed[];
+  labels: PlanLabel[];
+  stairs: FloorStairs | null;
+  hallZ: number;
+  passages: LocalPassage[];
+  partitions: Edge[];
+  width: number;
+  depth: number;
+  bounds: number[];
+  height: number;
+}
+
+export function interiorMesh(place: InteriorPlace, index: number, embedded?: boolean): InteriorFloor<CityMesh>;
+export function interiorMesh(place: InteriorPlace, index: number, embedded: boolean, m: MeshSink | undefined): InteriorFloor<MeshSink>;
+export function interiorMesh(place: InteriorPlace, index: number, embedded = false, m: MeshSink = cityMesh()): InteriorFloor<MeshSink> {
   const house = place.kind === "house",
     school = place.kind === "school";
   const architecture = place.use === "apartments"
-    ? (place.unitSites[index] || place.unitSites[0]).cityArchitecture : place.cityArchitecture;
+    ? (place.unitSites[index] || place.unitSites[0])?.cityArchitecture : place.cityArchitecture;
   const roman = architecture === "roman";
-  const plan = place.plan.floors[index];
-  const rooms = roman && house ? romanHouseRooms(plan) : plan;
+  const plan = place.plan.floors[index] ?? [];
+  const rooms: readonly PlanRoom[] = roman && house ? romanHouseRooms(plan) : plan;
   const cols = house ? Math.min(3, Math.ceil(rooms.length / 2) || 1) : Math.min(rooms.length, 3);
   const rows = Math.ceil(rooms.length / cols),
     rw = school ? 9.4 : house ? 5.45 : 6.8,
@@ -130,9 +157,9 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
     hall = place.plan.floors.length > 1 ? 2.55 : 1.22;
   const w = cols * rw,
     d = rows * rd + hall,
-    seats = [], beds = [],
-    labels = [],
-    partitions = [];
+    seats: InteriorSeat[] = [], beds: Bed[] = [],
+    labels: PlanLabel[] = [],
+    partitions: Edge[] = [];
   const back = -d / 2,
     left = -w / 2,
     right = w / 2;
@@ -140,12 +167,11 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
   m.box(0, -0.42, 0, w + 0.61, 0.48, d + 0.61, "#837c6a");
   m.box(0, 0.035, 0, w + 0.31, 0.1, d + 0.31, "#dfcfab");
   const hallZ = back + rd + hall / 2;
-  const passages = [];
+  const passages: LocalPassage[] = [];
   m.ground(0, hallZ, w, hall, 0.143, "#d7bd93");
   const stairs = staircase(m, place.id, right - 1.4, 0.145, hallZ, index, place.plan.floors.length, 0.88);
-  for (let i = 0; i < rooms.length; i++) {
-    const room = rooms[i],
-      col = i % cols,
+  for (const [i, room] of rooms.entries()) {
+    const col = i % cols,
       row = Math.floor(i / cols);
     const x = left + (col + 0.5) * rw,
       z = back + (row + 0.5) * rd + (row ? hall : 0);
@@ -192,19 +218,19 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
       label = furnishing.label;
       if (furnishing.beds) beds.push(...furnishing.beds);
       room.people.forEach((p, k) => {
-        const sx = x + (furnishing.x ?? 0) + k * .74;
-        seats.push({ p, x: sx, z: z + (furnishing.z ?? 0), aisleX: room.people.length > 1 ? sx : x + rw * .3,
+        const sx = x + (furnishing.x ?? 0) + k * .74, sz = z + (furnishing.z ?? 0);
+        seats.push({ p, x: sx, z: sz, at: [sx, 0, sz], aisleX: room.people.length > 1 ? sx : x + rw * .3,
           station: furnishing.station, child: room.child });
       });
     } else if (room.type === "bedroom") {
-      rug(m, x + 0.77, z + 0.38, 2.07, 2.52, textiles[(index + i + 2) % textiles.length]);
-      beds.push(...bed(m, x - 0.59, z - 0.24, room, textiles[(index + i) % textiles.length]));
+      rug(m, x + 0.77, z + 0.38, 2.07, 2.52, textile(index + i + 2));
+      beds.push(...bed(m, x - 0.59, z - 0.24, room, textile(index + i)));
       m.box(outerRight - 0.54, 0.14, far + 0.85, 0.67, 1.17, 1.18, "#b18c68");
       m.box(outerRight - 0.54, 1.29, far + 0.85, 0.75, 0.1, 1.27, "#cfac80");
       // Each resident leaves their own side of the bed before joining the common aisle.
       room.people.forEach((p, k) => {
         const sx = x + .94 + k * 1.04;
-        seats.push({ p, x: sx, z: z + 1.12 - k * .22, child: room.child, aisleX: sx });
+        seats.push({ p, x: sx, z: z + 1.12 - k * .22, at: [sx, 0, z + 1.12 - k * .22], child: room.child, aisleX: sx });
       });
     } else if (room.type === "living") living(m, x, z);
     else if (room.type === "kitchen") kitchen(m, x, z);
@@ -217,7 +243,7 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
           dz = z + (Math.floor(k / across) - 0.5) * 2.25 + 0.41;
         m.tag(p.id);
         const pose = furnishWorkstation(m, dx, dz, place, p);
-        seats.push({ p, x: dx, z: dz - 0.74, aisleX: dx + (Math.sign(x - dx) || 1) * stride / 2, ...pose });
+        seats.push({ p, x: dx, z: dz - 0.74, at: [dx, 0, dz - 0.74], aisleX: dx + (Math.sign(x - dx) || 1) * stride / 2, ...pose });
       });
       m.tag(place.id);
       if (school && !roman) m.box(x + 1.14, 1.05, far + 0.15, 2.95, 0.81, 0.085, "#527a70");
@@ -252,12 +278,12 @@ export function interiorMesh(place, index, embedded = false, m = cityMesh()) {
   };
 }
 
-export function furnishRobot(m, seat, heading = deskHeading, floorY = .14) {
+export function furnishRobot(m: MeshSink, seat: InteriorSeat, heading = deskHeading, floorY = .14): void {
   const { p, x, z, seated } = seat;
   const scale = seat.child || p.householdRole === "child" ? .77 : 1;
   const hip = seated ? 0.71 : 0.46 * scale, head = hip + 0.48 * scale;
   seat.at = [x, head + 0.35 * scale, z];
-  if (m === anchorsOnly) return;
+  if (m === anchorsOnly || !hasBodies(m)) return;
 
   const hardware = robotHardware(p.id), enamel = robotEnamel(hardware);
   m.robotBodies.push({

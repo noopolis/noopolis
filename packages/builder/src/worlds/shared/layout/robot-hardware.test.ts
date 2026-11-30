@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { demo } from "@noopolis/model";
@@ -27,11 +26,16 @@ test("the robot portrait uses the same identity after profile edits and across g
   Object.defineProperty(globalThis, "location", { configurable: true, value: new URL("file:///index.html?faces=robots") });
   t.onTestFinished(() => {
     if (previous) Object.defineProperty(globalThis, "location", previous);
-    else delete globalThis.location;
+    else Reflect.deleteProperty(globalThis, "location");
   });
   const { portraitOfPerson } = await import("../view/avatar.ts");
   const ada = demo().people.find((p) => p.id === "ada");
+  assert.ok(ada);
   assert.deepEqual(portraitOfPerson(ada), { kind: "robot", id: "ada" });
-  assert.deepEqual(portraitOfPerson({ ...ada, name: "Delta", portrait: 6, role: "Coordinator" }), portraitOfPerson(ada));
-  for (const id of ada.teamIds) assert.deepEqual(portraitOfPerson({ ...ada, teamIds: [id] }), portraitOfPerson(ada));
+  const edited = { ...ada, name: "Delta", portrait: 6, role: "Coordinator" };
+  assert.deepEqual(portraitOfPerson(edited), portraitOfPerson(ada));
+  for (const id of ada.teamIds) {
+    const member: typeof ada = { ...ada, teamIds: [id] };
+    assert.deepEqual(portraitOfPerson(member), portraitOfPerson(ada));
+  }
 });

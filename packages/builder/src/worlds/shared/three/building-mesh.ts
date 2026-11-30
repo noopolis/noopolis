@@ -1,16 +1,37 @@
-// @ts-nocheck
 import { mountEntranceName } from "./city-signs.ts";
 import { appendFloorMesh, cityMesh } from "./city-mesh.ts";
 import { floorFacing, floorWalls, moveWalls, staircase } from "./floor-architecture.ts";
 import { chair, furnishWorkstation, furnishRobot, plant } from "./city-interiors.ts";
+import type { BuildingLayout, BuildingRoom } from "../layout/building-layout.ts";
+import type { Point } from "../layout/scene-camera.ts";
+import type { CityMesh, MeshSink } from "./city-mesh.ts";
+import type { Bounds4, DrawnSeat, Edge, FloorStairs, FloorWalls, LocalPassage, Point3, Pose } from "./interior-types.ts";
 import { councilTable, headRadii, mindPod, robotHead } from "./robot-head-mesh.ts";
 
 const colors = ["#6e9a96", "#b88160", "#8394ae", "#ac9666", "#9b8293", "#779680", "#ab8071", "#728e9f"];
 const rooms = ["#b9cbbf", "#ddc6a4", "#bfccd2", "#ddd2a9", "#cfc1c9", "#c5ccad", "#e0c3ad", "#b8c9ce"];
-const teamColors = { green: "#74987a", gold: "#b69a64", coral: "#bc8169", blue: "#7793a5" };
+const teamColors: Record<string, string> = { green: "#74987a", gold: "#b69a64", coral: "#bc8169", blue: "#7793a5" };
 const roomSurface = .18;
+const tone = (list: readonly string[], i: number): string => list[i % list.length] ?? "";
 
-function site(m, b) {
+// A room's name tag, in the building's own metres.
+export interface FloorLabel { room: BuildingRoom; at: Point3; color: string }
+export interface BuiltFloor<M> {
+  mesh: M;
+  seats: (DrawnSeat & { room: string })[];
+  labels: FloorLabel[];
+  plenary: Point3 | null;
+  stairs: FloorStairs | null;
+  partitions: Edge[];
+  walls: FloorWalls;
+  hallZ: number;
+  passages: LocalPassage[];
+  aisle: Bounds4 | null;
+}
+interface FloorOptions { yaw?: number; plan?: boolean; embedded?: boolean }
+
+
+function site(m: MeshSink, b: BuildingLayout): void {
   const { width: w, depth: d, summit } = b;
   const x = w / 2,
     z = d / 2;
@@ -20,7 +41,7 @@ function site(m, b) {
   m.box(0, 0.08, z + 2.96, w + 6.78, 0.16, 0.22, "#e3d9bf");
   for (let i = -x - 2.8; i < x + 2.8; i += 2.1) m.ground(i, z + 1.98, 0.033, 1.7, 0.081, "#a6a998");
   for (let i = -x - 2.1; i < x + 1.9; i += 4.4) m.ground(i, z + 4.36, 1.6, 0.075, 0.089, "#d6cfaf");
-  const garden = (px, pz) => {
+  const garden = (px: number, pz: number): void => {
     m.box(px, 0.08, pz, 1.65, 0.27, 1.65, "#d6c7a9");
     m.ground(px, pz, 1.47, 1.47, 0.36, "#899f79");
     m.box(px, 0.36, pz, 0.22, 1.2, 0.24, "#977a5f");
@@ -36,7 +57,7 @@ function site(m, b) {
   m.box(0, 0.08, 0, w + 0.63, 0.5, d + 0.61, summit ? "#bca380" : "#8d9b8e");
 }
 
-function facade(m, b, level) {
+function facade(m: MeshSink, b: BuildingLayout, level: number): void {
   const { width: w, depth: d, story: h, summit } = b,
     y = 0.57 + level * h;
   const wall = summit ? "#d7c3a0" : "#a6b9ae",
@@ -46,7 +67,7 @@ function facade(m, b, level) {
     for (const east of [false, true]) {
       const span = east ? d : w,
         normal = (east ? w : d) * 0.5;
-      const panel = (t, v, out, wide, high, thick, col) => {
+      const panel = (t: number, v: number, out: number, wide: number, high: number, thick: number, col: string): void => {
         const pos = side * (normal + out);
         m.box(east ? pos : t, y + v, east ? t : pos, east ? thick : wide, high, east ? wide : thick, col);
       };
@@ -73,7 +94,7 @@ function facade(m, b, level) {
   m.box(0, y + h - 0.16, 0, w + 0.34, 0.16, d + 0.34, summit ? "#9b896d" : "#748d87");
 }
 
-function plenary(m, b) {
+function plenary(m: MeshSink, b: BuildingLayout): Bounds4 {
   const { width: w, hall } = b;
   m.ground(0, 0, w - 0.45, hall - 0.35, 0.145, "#d1b89a");
   const rx = Math.min(w * 0.32, 5.6),
@@ -106,7 +127,7 @@ function plenary(m, b) {
   return [-w / 2 + .55, w / 2 - .55, -hall / 2 + .55, hall / 2 - .55];
 }
 
-function perimeter(local, { width: w, depth: d, summit }, yaw, plan) {
+function perimeter(local: MeshSink, { width: w, depth: d, summit }: BuildingLayout, yaw: number, plan: boolean): void {
   const { frontX, frontZ } = floorFacing(yaw, plan);
   for (const side of [-1, 1])
     for (const east of [false, true]) {
@@ -152,29 +173,35 @@ function perimeter(local, { width: w, depth: d, summit }, yaw, plan) {
 }
 
 // Both views furnish the same floor at local ground level. The city supplies its own outside walls.
-export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = false, mesh: local = cityMesh() } = {}) {
+export function buildingFloor(b: BuildingLayout, index: number, options?: FloorOptions & { mesh?: undefined }): BuiltFloor<CityMesh>;
+export function buildingFloor(b: BuildingLayout, index: number, options: FloorOptions & { mesh?: MeshSink | undefined }): BuiltFloor<MeshSink>;
+export function buildingFloor(b: BuildingLayout, index: number,
+  { yaw = 0, plan = false, embedded = false, mesh: local = cityMesh() }: FloorOptions & { mesh?: MeshSink | undefined } = {}): BuiltFloor<MeshSink> {
   const { width: w, depth: d, rw, rd, hall, summit } = b;
-  const seats = [],
-    labels = [],
-    partitions = [], passages = [];
+  const seats: (DrawnSeat & { room: string })[] = [],
+    labels: FloorLabel[] = [],
+    partitions: Edge[] = [], passages: LocalPassage[] = [];
+  // The council table and the mind pods name a built mesh, but also answer for the anchors-only sink,
+  // which skips every polygon and still reports where visitors gather.
+  const full = local as CityMesh;
   local.tag(b.root.id);
   local.box(0, -0.02, 0, w + 0.3, 0.16, d + 0.3, summit ? "#b4a488" : "#9cafa3");
   local.ground(0, 0, w, d, 0.142, summit ? "#e6d9bc" : "#d5d5bc");
-  const plenaryAt = summit && index === 0 ? [0, 1.13, 0] : null;
+  const plenaryAt: Point3 | null = summit && index === 0 ? [0, 1.13, 0] : null;
   const aisle = plenaryAt ? plenary(local, b) : null;
   if (!plenaryAt) {
     local.ground(0, 0, w - 0.1, hall - 0.13, 0.15, "#c5af8d");
     for (let i = -w / 2 + 0.45; i < w / 2; i += 1.1) local.ground(i, 0, 0.036, hall - 0.24, 0.155, "#b6a386");
   }
   if (!embedded && !b.mind) perimeter(local, b, yaw, plan);
-  for (const [i, r] of b.floors[index].entries()) {
-    const tint = colors[i % colors.length],
+  for (const [i, r] of (b.floors[index] ?? []).entries()) {
+    const tint = tone(colors, i),
       { x, z, side } = r;
     const owner = embedded ? b.root.id : r.key;
     local.tag(owner);
-    local.ground(x, z, rw - 0.21, rd - 0.19, roomSurface, rooms[i % rooms.length]);
+    local.ground(x, z, rw - 0.21, rd - 0.19, roomSurface, tone(rooms, i));
     const door = (side * hall) / 2;
-    const passage = { door: [x, 0, door], bounds: [x - rw / 2, x + rw / 2, z - rd / 2, z + rd / 2] };
+    const passage: LocalPassage = { door: [x, 0, door], bounds: [x - rw / 2, x + rw / 2, z - rd / 2, z + rd / 2] };
     passages.push(passage);
     for (const sign of [-1, 1]) {
       const mid = x + sign * (rw / 4 + 0.34),
@@ -203,11 +230,11 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
       local.box(x - rw * 0.29 + 0.29, 1.45, outer, 0.57, 0.54, 0.06, tint);
     }
     // A mind's council chamber: visitors gather in a ring around its round table.
-    if (r.chamber) passage.gather = councilTable(local, x, z, tint);
+    if (r.chamber) passage.gather = councilTable(full, x, z, tint);
     r.people.forEach((p, k) => {
       local.tag(p.id);
-      let sx, sz, aisleX, heading;
-      let pose = { seated: true };
+      let sx: number, sz: number, aisleX: number, heading: number | undefined;
+      let pose: Pose = { seated: true };
       if (r.delegation) {
         const a = ((k % 4) / 4) * Math.PI * 2 + (r.people.length === 1 ? 0 : Math.PI / 4);
         sx = x + Math.sin(a) * (k >= 4 ? 2.06 : 1.4);
@@ -225,13 +252,13 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
           // Compartments hold one pod per occupant, facing the hall and the face beyond it.
           heading = Math.PI / 2;
           sz = z - side * 0.2;
-          mindPod(local, sx, sz, tint, p, heading);
+          mindPod(full, sx, sz, tint, p, heading);
         } else {
           pose = furnishWorkstation(local, sx, dz, r, p);
           sz = dz - 0.74;
         }
       }
-      const seat = { p, x: sx, z: sz, aisleX, ...pose };
+      const seat: DrawnSeat = { p, x: sx, z: sz, aisleX, at: [sx, 0, sz], ...pose };
       furnishRobot(local, seat, heading, roomSurface);
       seats.push({ ...seat, room: r.key });
     });
@@ -246,11 +273,11 @@ export function buildingFloor(b, index, { yaw = 0, plan = false, embedded = fals
   return { mesh: local, seats, labels, plenary: plenaryAt, stairs, partitions, walls, hallZ: 0, passages, aisle };
 }
 
-export function upperFloor(m, b, index, yaw, plan) {
+export function upperFloor(m: CityMesh, b: BuildingLayout, index: number, yaw: number, plan: boolean) {
   const floor = buildingFloor(b, index, { yaw, plan });
   const y = 0.57 + index * b.story;
-  const raise = ([x, dy, z]) => [x, y + dy, z];
-  const move = (node) => ({ ...node, at: raise(node.at) });
+  const raise = (p: Point): Point3 => [p[0] ?? 0, y + (p[1] ?? 0), p[2] ?? 0];
+  const move = <T extends { at: Point }>(node: T): T & { at: Point3 } => ({ ...node, at: raise(node.at) });
   appendFloorMesh(m, floor.mesh, raise);
   return {
     seats: floor.seats.map(move),
@@ -261,7 +288,7 @@ export function upperFloor(m, b, index, yaw, plan) {
   };
 }
 
-export function buildingMesh(b, floor, yaw, plan = false) {
+export function buildingMesh(b: BuildingLayout, floor: number, yaw: number, plan = false) {
   const mesh = cityMesh();
   mesh.tag(b.root.id);
   if (b.mind) robotHead(mesh, b);
@@ -288,7 +315,7 @@ export function buildingMesh(b, floor, yaw, plan = false) {
   };
 }
 
-function mindBounds(b) {
+function mindBounds(b: BuildingLayout): number[] {
   const [a, c] = headRadii(b);
   // Framing reaches below the cut so the face, neck and shoulders stay in view.
   return [-a - 2.6, a + 2.6, -c - 1.5, c + 9.5];

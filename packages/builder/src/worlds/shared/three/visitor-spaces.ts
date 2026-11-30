@@ -1,15 +1,58 @@
-// @ts-nocheck
-import { citySurfaceIndex } from "../layout/city-surfaces.ts";
-import { seatExitLanes } from "../layout/indoor-walk.ts";
+import type { Society } from "@noopolis/model";
 import { nativeWorld } from "@noopolis/model";
+import { citySurfaceIndex } from "../layout/city-surfaces.ts";
+import type { SurfaceFace, SurfaceIndex } from "../layout/city-surfaces.ts";
+import { seatExitLanes } from "../layout/indoor-walk.ts";
+import type { SeatedFloor, WalkPassage } from "../layout/indoor-walk.ts";
+import type { StreetEdge } from "../layout/street-paths-graph.ts";
+import type { Point3 } from "../layout/street-turns.ts";
 import { moveAgents } from "../layout/street-walk-routes.ts";
+import type { MoveAction, WalkWorld } from "../layout/street-walk-routes.ts";
 import { publicWaitingBays } from "./street-waiting-space.ts";
+import type { WaitingCity } from "./street-waiting-space.ts";
 
-function plannedVisits(project, visit) {
+// A room, floor or park that guests can be given a place in. Spots are handed out by identity.
+export interface VisitorArea<S extends object> {
+  // Areas of one scope share their spots: every room of a floor, say.
+  scope?: object | undefined;
+  points(): S[];
+  // Free places elsewhere in the scope, and standing room off its edge.
+  extra?(): S[];
+  outside?(id: string): S | undefined;
+}
+// A standing place in a furnished room and the walk from the door to it.
+export interface RoomSpot { at: Point3; guestPath: Point3[] }
+// A standing place off the public footway.
+export interface OutsideSpot { at: Point3; parkPath: StreetEdge[]; outside: true }
+// A city with stops, parks and footways to stand beside.
+export interface VisitorCity extends WaitingCity {
+  streetPaths: WaitingCity["streetPaths"] & { stops?: Readonly<Record<string, readonly { walk: Point3 }[]>> | undefined };
+}
+// A guest of a floor: how far along the room's open lanes it can go.
+interface GridNode { x: number; z: number; at: Point3; depth: number; branches: number; prev?: GridNode }
+
+// The move actions of a world file, read as the street walk routes expect them.
+function moveActions(world: NonNullable<ReturnType<typeof nativeWorld>>): WalkWorld {
+  const text = (value: unknown): string | undefined => typeof value === "string" ? value : undefined;
+  const rules: NonNullable<WalkWorld["rules"]> = {};
+  for (const [name, rule] of Object.entries(world.rules || {})) {
+    rules[name] = { do: (rule.do || []).map((action): MoveAction => {
+      const kind = text(action["action"]), agent = text(action["agent"]), route = text(action.route);
+      const companions = action["with"];
+      return { ...(kind !== undefined && { action: kind }), ...(route !== undefined && { route }),
+        ...(agent !== undefined && { agent }),
+        ...(Array.isArray(companions) && { with: companions.filter((m): m is string => typeof m === "string") }) };
+    }) };
+  }
+  return { rules };
+}
+
+function plannedVisits(project: Society, visit: (place: string, person: string) => void): void {
   const places = [...project.teams, ...(project.outdoorPlaces || [])];
-  const names = new Map(places.flatMap(place => [[place.id.toLowerCase(), place.id], [place.name.toLowerCase(), place.id]]));
+  const names = new Map(places.flatMap((place): [string, string][] =>
+    [[place.id.toLowerCase(), place.id], [place.name.toLowerCase(), place.id]]));
   const world = nativeWorld(project);
-  const add = (id, place) => {
+  const add = (id: string, place: unknown): void => {
     if (typeof place !== "string") return;
     const alias = project.liveSession?.anchors?.[place];
     const key = alias || names.get(place.toLowerCase()) || world?.places?.[place]?.label || place;
@@ -23,7 +66,7 @@ function plannedVisits(project, visit) {
   }
   if (!world) return;
   for (const [id, place] of Object.entries(world.presence || {})) add(id, place);
-  for (const [key, actors] of moveAgents(world)) {
+  for (const [key, actors] of moveAgents(moveActions(world))) {
     const route = world.routes?.[key];
     for (const id of actors) { add(id, route?.from); add(id, route?.to); }
   }
@@ -31,32 +74,39 @@ function plannedVisits(project, visit) {
 
 // Reserve planned guests by identity so compiling and seeking do not depend
 // on who asked for the room first. The same group of slots serves all aliases.
-export function visitorReservations(project, describe) {
-  let intended;
-  const booked = new WeakMap(), occupied = new WeakMap();
-  function book(area, id, overflow) {
-    const people = booked.get(area), taken = occupied.get(area.scope || area);
+export function visitorReservations<S extends object>(project: Society,
+  describe: (place: string, person: string) => VisitorArea<S> | undefined): (area: VisitorArea<S>, id: string) => S | undefined {
+  let intended: Map<VisitorArea<S>, Set<string>> | undefined;
+  const booked = new WeakMap<VisitorArea<S>, Map<string, S>>(), occupied = new WeakMap<object, Set<S>>();
+  function book(area: VisitorArea<S>, id: string, overflow: boolean): S | undefined {
+    let people = booked.get(area);
+    if (!people) booked.set(area, people = new Map());
+    let taken = occupied.get(area.scope || area);
+    if (!taken) occupied.set(area.scope || area, taken = new Set());
+    const claimed = taken;
     if (!people.has(id)) {
-      const point = area.points().find(p => !taken.has(p)) ||
-        (overflow && (area.extra?.().find(p => !taken.has(p)) || area.outside?.(id)));
+      const point = area.points().find(p => !claimed.has(p)) ||
+        (overflow ? area.extra?.().find(p => !claimed.has(p)) || area.outside?.(id) : undefined);
       if (point) { people.set(id, point); taken.add(point); }
     }
     return people.get(id);
   }
   return (area, id) => {
     if (!intended) {
-      intended = new Map();
+      const found = new Map<VisitorArea<S>, Set<string>>();
+      intended = found;
       plannedVisits(project, (key, person) => {
         const space = describe(key, person);
         if (!space) return;
-        if (!intended.has(space)) intended.set(space, new Set());
-        intended.get(space).add(person);
+        let guests = found.get(space);
+        if (!guests) found.set(space, guests = new Set());
+        guests.add(person);
       });
     }
     const scope = area.scope || area;
     if (!occupied.has(scope)) {
       occupied.set(scope, new Set());
-      const visits = [];
+      const visits: [VisitorArea<S>, string][] = [];
       for (const [space, guests] of intended) if ((space.scope || space) === scope) {
         booked.set(space, new Map());
         for (const guest of [...guests].sort()) visits.push([space, guest]);
@@ -72,12 +122,13 @@ export function visitorReservations(project, describe) {
 
 // A full park or floor can use standing room off the public footway. Share
 // those claims across venues and leave the signed transit frontages clear.
-export function outsideVisitorSpaces(city) {
-  const assigned = [], sources = new WeakMap(), scale = city.residentScale ?? 1;
-  const close = (p, q, radius) => Math.hypot(p[0] - q[0], p[2] - q[2]) < radius * scale;
-  const stops = Object.values(city.streetPaths?.stops || {}).flat();
+export function outsideVisitorSpaces(city: VisitorCity): (door: Point3, entrance?: Point3) => OutsideSpot | undefined {
+  const assigned: Point3[] = [], sources = new WeakMap<Point3, Generator<OutsideSpot, void, undefined>>(),
+    scale = city.residentScale ?? 1;
+  const close = (p: Point3, q: Point3, radius: number): boolean => Math.hypot(p[0] - q[0], p[2] - q[2]) < radius * scale;
+  const stops = Object.values(city.streetPaths.stops || {}).flat();
   const parks = [...(city.buildings?.values() || [])].filter(place => place.stay);
-  function* outside(door, entrance) {
+  function* outside(door: Point3, entrance: Point3): Generator<OutsideSpot, void, undefined> {
     const walk = city.streetPaths.walk, node = walk.nodeAt(entrance);
     if (!node) return;
     const near = [...node.out.values()].find(e => e.surface === "entrance")?.to || entrance;
@@ -85,13 +136,17 @@ export function outsideVisitorSpaces(city) {
     if (!approach) return;
     for (const path of publicWaitingBays(city, near)) {
       const at = path.at(-1);
-      if (stops.some(s => close(at, s.walk, 9.4)) || assigned.some(p => close(at, p, .82)) || parks.some(b =>
+      if (!at) continue;
+      if (stops.some(s => close(at, s.walk, 9.4)) || assigned.some(p => close(at, p, .82)) || parks.some(b => b.shell &&
         Math.abs(b.x - at[0]) < b.shell.width / 2 + .5 * scale && Math.abs(b.z - at[2]) < b.shell.depth / 2 + .5 * scale)) continue;
-      const points = [...approach.map(e => e.from), ...path], parkPath = [];
+      const points = [...approach.map(e => e.from), ...path], parkPath: StreetEdge[] = [];
       for (let i = 1; i < points.length; i++) {
-        const from = points[i - 1], to = points[i], length = Math.hypot(...to.map((v, k) => v - from[k]));
+        const from = points[i - 1], to = points[i];
+        if (!from || !to) continue;
+        const length = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
         if (length < .0001) continue;
-        const edge = walk.nodeAt(from)?.out.get(walk.nodeAt(to));
+        const target = walk.nodeAt(to);
+        const edge = target && walk.nodeAt(from)?.out.get(target);
         parkPath.push(edge || { from, to, length, surface: "footpath" });
       }
       assigned.push(at);
@@ -99,8 +154,9 @@ export function outsideVisitorSpaces(city) {
     }
   }
   return (door, entrance = door) => {
-    if (!sources.has(door)) sources.set(door, outside(door, entrance));
-    return sources.get(door).next().value;
+    let source = sources.get(door);
+    if (!source) sources.set(door, source = outside(door, entrance));
+    return source.next().value || undefined;
   };
 }
 
@@ -108,13 +164,14 @@ export function outsideVisitorSpaces(city) {
 // place is a leaf: another visitor can always pass between it and the door.
 // A council stands in a ring around its table: the place farthest from the door
 // first, then each next place as far around the ring from the others as it can be.
-function aroundTable(nodes, [gx, gz, r], sy, step, entry) {
-  const angle = n => Math.atan2(n.at[2] - gz, n.at[0] - gx);
-  const onRing = n => Math.abs(Math.hypot(n.at[0] - gx, n.at[2] - gz) - r * sy) < step * 1.2;
+function aroundTable(nodes: GridNode[], [gx, gz, r]: [number, number, number], sy: number, step: number,
+  entry: Point3): GridNode[] {
+  const angle = (n: GridNode): number => Math.atan2(n.at[2] - gz, n.at[0] - gx);
+  const onRing = (n: GridNode): boolean => Math.abs(Math.hypot(n.at[0] - gx, n.at[2] - gz) - r * sy) < step * 1.2;
   const ring = nodes.filter(onRing), rest = nodes.filter(n => !onRing(n));
-  const apart = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-  const reach = n => Math.hypot(n.at[0] - entry[0], n.at[2] - entry[2]);
-  const order = [];
+  const apart = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  const reach = (n: GridNode): number => Math.hypot(n.at[0] - entry[0], n.at[2] - entry[2]);
+  const order: GridNode[] = [];
   ring.sort((a, b) => reach(b) - reach(a));
   while (ring.length) {
     let best = 0, score = -1;
@@ -127,22 +184,25 @@ function aroundTable(nodes, [gx, gz, r], sy, step, entry) {
   return [...order, ...rest.sort((a, b) => a.branches - b.branches || b.depth - a.depth)];
 }
 
-export function floorVisitorSpaces(floor, geometry) {
+export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => readonly SurfaceFace[]):
+  (passage: WalkPassage) => VisitorArea<RoomSpot> {
   const { base, sy, passages, seats } = floor;
-  const rooms = new Map();
-  let surface, exits;
-  function prepare(passage) {
-    if (!surface) {
+  const rooms = new Map<WalkPassage, VisitorArea<RoomSpot>>();
+  let prepared: { surface: SurfaceIndex; exits: [Point3, Point3][] } | undefined;
+  function prepare(passage: WalkPassage): RoomSpot[] {
+    if (!prepared) {
       const limits = passages.map(p => p.bounds);
-      const bounds = [0, 1, 2, 3].map((_, i) => (i % 2 ? Math.max : Math.min)(...limits.map(b => b[i])));
-      surface = citySurfaceIndex(bounds, geometry());
-      exits = seatExitLanes(floor);
+      const bounds = [Math.min(...limits.map(b => b[0])), Math.max(...limits.map(b => b[1])),
+        Math.min(...limits.map(b => b[2])), Math.max(...limits.map(b => b[3]))];
+      const surface = citySurfaceIndex(bounds, geometry());
+      prepared = { surface, exits: seatExitLanes(floor) };
     }
+    const { surface, exits } = prepared;
     const [left, right, back, front] = passage.bounds, [doorX, , doorZ] = passage.door;
     const side = Math.sign((front + back) / 2 - doorZ), step = .39 * sy, radius = .23 * sy;
-    const entry = [doorX, base, doorZ + side * (radius + .12 * sy)];
-    const gap = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
-    function clear(at) {
+    const entry: Point3 = [doorX, base, doorZ + side * (radius + .12 * sy)];
+    const gap = (a: Point3, b: Point3): number => Math.hypot(a[0] - b[0], a[2] - b[2]);
+    function clear(at: Point3): boolean {
       const [x, , z] = at;
       if (x < left + radius || x > right - radius || z < back + radius || z > front - radius ||
           seats.some(s => gap(s.at, at) < .7 * sy)) return false;
@@ -152,22 +212,23 @@ export function floorVisitorSpaces(floor, geometry) {
       }
       return true;
     }
-    const root = { x: 0, z: 0, at: entry, depth: 0, branches: 0 };
-    const queue = [root], seen = new Set(["0/0"]);
+    const root: GridNode = { x: 0, z: 0, at: entry, depth: 0, branches: 0 };
+    const queue: GridNode[] = [root], seen = new Set(["0/0"]);
+    const moves: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
     for (const node of queue) {
-      for (const [dx, dz] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) {
+      for (const [dx, dz] of moves) {
         const x = node.x + dx, z = node.z + dz, key = x + "/" + z;
         if (z < 0 || seen.has(key)) continue;
-        const at = [doorX + x * step, base, entry[2] + side * z * step];
+        const at: Point3 = [doorX + x * step, base, entry[2] + side * z * step];
         if (!clear(at)) { seen.add(key); continue; }
-        const half = [(node.at[0] + at[0]) / 2, base, (node.at[2] + at[2]) / 2];
+        const half: Point3 = [(node.at[0] + at[0]) / 2, base, (node.at[2] + at[2]) / 2];
         if (!clear(half)) continue;
         seen.add(key);
         node.branches++;
         queue.push({ x, z, at, depth: node.depth + 1, branches: 0, prev: node });
       }
     }
-    const spots = [], lanes = [];
+    const spots: RoomSpot[] = [], lanes: Point3[] = [];
     const clearance = .8 * sy;
     if (passage.gather) queue.splice(0, queue.length, ...aroundTable(queue, passage.gather, sy, step, entry));
     else queue.sort((a, b) => a.branches - b.branches || b.depth - a.depth);
@@ -180,27 +241,29 @@ export function floorVisitorSpaces(floor, geometry) {
         return Math.hypot(node.at[0] - a[0] - t * dx, node.at[2] - a[2] - t * dz) < clearance;
       });
       if (blocksChair) continue;
-      const path = [];
-      for (let n = node; n; n = n.prev) path.push(n.at);
+      const path: Point3[] = [];
+      for (let n: GridNode | undefined = node; n; n = n.prev) path.push(n.at);
       if (spots.some(s => path.some(p => gap(p, s.at) < clearance))) continue;
       lanes.push(...path.slice(1));
-      const waypoints = [passage.door];
+      const waypoints: Point3[] = [passage.door];
       for (const p of path.reverse()) {
         const a = waypoints.at(-2), b = waypoints.at(-1);
-        if (a && ((a[0] === b[0] && b[0] === p[0]) || (a[2] === b[2] && b[2] === p[2]))) waypoints.pop();
+        if (a && b && ((a[0] === b[0] && b[0] === p[0]) || (a[2] === b[2] && b[2] === p[2]))) waypoints.pop();
         waypoints.push(p);
       }
       spots.push({ at: node.at, guestPath: waypoints });
     }
     return spots;
   }
-  function room(passage) {
-    if (!rooms.has(passage)) {
-      let points;
-      rooms.set(passage, { scope: floor, points: () => points ??= prepare(passage),
-        extra: () => passages.filter(other => other !== passage).flatMap(other => room(other).points()) });
+  function room(passage: WalkPassage): VisitorArea<RoomSpot> {
+    let area = rooms.get(passage);
+    if (!area) {
+      let points: RoomSpot[] | undefined;
+      area = { scope: floor, points: () => points ??= prepare(passage),
+        extra: () => passages.filter(other => other !== passage).flatMap(other => room(other).points()) };
+      rooms.set(passage, area);
     }
-    return rooms.get(passage);
+    return area;
   }
   return room;
 }

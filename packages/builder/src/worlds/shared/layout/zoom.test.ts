@@ -1,11 +1,10 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { wheelZoomStep } from "./zoom.ts";
 
-const wheel = (scale, deltaY, deltaMode = 0, ctrlKey = false) =>
+const wheel = (scale: number, deltaY: number, deltaMode = 0, ctrlKey = false): number =>
   scale + wheelZoomStep(scale, { deltaY, deltaMode, ctrlKey }, 800);
-const near = (value, expected) => assert.ok(Math.abs(value - expected) < 1e-10, `${value} differs from ${expected}`);
+const near = (value: number, expected: number): void => assert.ok(Math.abs(value - expected) < 1e-10, `${value} differs from ${expected}`);
 
 test("fine scroll distances accumulate even below one percent, independent of event count", () => {
   let scale = 0.7;

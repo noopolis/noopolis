@@ -1,7 +1,10 @@
-// @ts-nocheck
 import { box, gradient, oval, shape, screw } from "./robot-paint.ts";
+import type { Chassis, robotTones } from "../layout/robot-hardware.ts";
 
-export function shoulders(c, tone, chassis) {
+// The four enamel shades of one finish, light to dark.
+export type Tone = (typeof robotTones)[number];
+
+export function shoulders(c: CanvasRenderingContext2D, tone: Tone, chassis: Chassis): void {
   const rubber = gradient(c, 75, 148, 124, 174, [
     [0, "#8e9b96"],
     [0.3, "#364345"],
@@ -66,14 +69,14 @@ export function shoulders(c, tone, chassis) {
   box(c, 92, 187, 17, 5, 2, "#314340");
   box(c, 94, 188, 4, 2.25, 1, "#afd6c7");
 }
-export function bumpers(c, tone) {
+export function bumpers(c: CanvasRenderingContext2D, tone: Tone): void {
   for (const x of [16, 166]) {
     box(c, x, 78, 18, 58, 6, tone[3], "#26383b", 2);
     for (let y = 86; y < 128; y += 9) box(c, x + 3, y, 12, 3, 1.5, tone[2]);
   }
 }
 
-function mast(c, base, top, tipY, tone) {
+function mast(c: CanvasRenderingContext2D, base: number, top: number, tipY: number, tone: Tone): void {
   c.beginPath();
   c.moveTo(base, 53);
   c.lineTo(top, tipY);
@@ -86,7 +89,7 @@ function mast(c, base, top, tipY, tone) {
   oval(c, top, tipY, 5, 5, tone[1], "#314344", 1.6);
   oval(c, top - 1, tipY - 1, 1.8, 1.8, "#eff4db");
 }
-export function antenna(c, which, tone) {
+export function antenna(c: CanvasRenderingContext2D, which: number, tone: Tone): void {
   if (which >= 4) {
     mast(c, 63, which === 6 ? 46 : 54, which === 5 ? 24 : 15, tone);
     mast(c, 139, which === 6 ? 154 : 146, which === 4 ? 26 : 17, tone);
@@ -115,7 +118,7 @@ export function antenna(c, which, tone) {
   oval(c, tipX - 0.6, tipY - 1, which === 2 ? 4.4 : 2.7, 2.2, "#c1ebcd");
   box(c, x - 7, 43, 14, 7, 3, tone[2], "#485452", 1.2);
 }
-export function ears(c, which, tone) {
+export function ears(c: CanvasRenderingContext2D, which: number, tone: Tone): void {
   for (const side of [-1, 1]) {
     c.save();
     c.translate(side === -1 ? 23 : 177, 104);

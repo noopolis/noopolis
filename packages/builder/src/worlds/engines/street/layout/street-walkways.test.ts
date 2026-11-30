@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
@@ -10,28 +9,41 @@ import { installPedestrianNavigation } from "../three/street-pedestrian-navigati
 import { streetContext } from "../view/street-paths-context.ts";
 import { transitWaitingPlaces } from "./street-platform-crowd.ts";
 import { moveAgents } from "../../../shared/layout/street-walk-routes.ts";
+import type { WalkWorld } from "../../../shared/layout/street-walk-routes.ts";
+import type { Society } from "@noopolis/model";
+import { must } from "../../../shared/layout/layout-test-support.ts";
+import type { Compiled, NavRoute, NavWorld, Navigation, Ride, Waypoint } from "./navigation-test-support.ts";
+import type { NavigationWorld } from "./street-transit-navigation.ts";
+import type { Point3, RoadSection } from "./street-path-types.ts";
+import type { WalkNavigation } from "./indoor-navigation.ts";
 
-function exportWorld(project) {
+// The installers and crowd planners take the modules' looser world shapes; these are the same object.
+const installable = (world: NavWorld | object): NavigationWorld => world as unknown as NavigationWorld;
+const walkable = (world: NavWorld): WalkWorld => world as unknown as WalkWorld;
+
+function exportWorld(project: Society): Compiled {
   const files = liveSessionFiles(project, {});
-  const session = JSON.parse(files["live-session.json"]), source = files[session.world];
-  return { world: parse(source), session, bytes: Buffer.byteLength(source) };
+  const session = JSON.parse(must(files["live-session.json"])), source = must(files[session.world]);
+  const world: NavWorld = parse(source);
+  return { world, session, bytes: Buffer.byteLength(source) };
 }
 
-function streetGraph(world) {
+function streetGraph(world: NavWorld) {
   const { nodes, links } = world.navigation;
-  const outgoing = nodes.map(() => new Map());
-  for (const [from, to, section] of links) outgoing[from].set(to, section);
-  function sections(via) {
+  const outgoing = nodes.map(() => new Map<number, string | null>());
+  const edges = (node: number) => must(outgoing[node]);
+  for (const [from, to, section] of links) edges(from).set(to, section);
+  function sections(via: Waypoint[]): (string | null | undefined)[] {
     return via.slice(1).map(([time, node], i) => {
-      assert.ok(time > via[i][0]);
-      assert.ok(outgoing[via[i][1]].has(node));
-      return outgoing[via[i][1]].get(node);
+      assert.ok(time > must(via[i])[0]);
+      assert.ok(edges(must(via[i])[1]).has(node));
+      return edges(must(via[i])[1]).get(node);
     });
   }
-  function reachable(start, closed) {
+  function reachable(start: number, closed: string | null): Set<number> {
     const seen = new Set([start]);
     for (const here of seen) {
-      for (const [next, section] of outgoing[here]) if (section !== closed) seen.add(next);
+      for (const [next, section] of edges(here)) if (section !== closed) seen.add(next);
     }
     return seen;
   }
@@ -40,10 +52,10 @@ function streetGraph(world) {
 
 test("the school escort has a real sidewalk detour and no alternate entrance to its house", () => {
   const project = canalMetropolis(1), { world } = exportWorld(project), graph = streetGraph(world);
-  const route = Object.values(world.routes).find(r => r.from === "home-alder" && r.to === "lockside-school");
-  const { via } = route.walk, start = via[0][1], end = via.at(-1)[1];
-  assert.equal(via[0][0], 0);
-  assert.equal(via.at(-1)[0], 1);
+  const route = must(Object.values(world.routes).find(r => r.from === "home-alder" && r.to === "lockside-school"));
+  const { via } = must(route.walk), start = must(via[0])[1], end = must(via.at(-1))[1];
+  assert.equal(must(via[0])[0], 0);
+  assert.equal(must(via.at(-1))[0], 1);
   const sections = graph.sections(via);
   assert.ok(sections.every(id => !id || id.startsWith("walk/")));
   const door = sections.find(id => id?.startsWith("walk/entrance/")), side = "walk/sidewalk/-afu.0/-afu.8wa";
@@ -51,43 +63,44 @@ test("the school escort has a real sidewalk detour and no alternate entrance to 
   assert.ok(graph.reachable(start, side).has(end));
   assert.ok(!graph.reachable(start, door).has(end));
   assert.ok(graph.reachable(start, null).has(end));
-  const bus = Object.values(world.services).find(line => line.mode === "bus");
-  const busNode = bus.stops[0].via[0][1];
+  const bus = must(Object.values(world.services).find(line => line.mode === "bus"));
+  const busNode = must(must(must(bus.stops[0]).via[0])[1]);
   assert.ok(!graph.reachable(start, null).has(busNode), "a walker cannot jump from a crossing to the traffic network");
   assert.ok(!graph.reachable(busNode, null).has(start));
-  const lunch = Object.values(world.routes).find(r => r.to === "lockside-park");
-  const bench = lunch.walk.via.at(-1), benchPath = graph.sections(lunch.walk.via).at(-1);
+  const lunch = must(Object.values(world.routes).find(r => r.to === "lockside-park")), lunchWalk = must(lunch.walk);
+  const bench = must(lunchWalk.via.at(-1)), benchPath = must(graph.sections(lunchWalk.via).at(-1));
   assert.equal(bench[0], 1);
   assert.ok(benchPath.startsWith("walk/park-path/"));
-  assert.ok(!graph.reachable(lunch.walk.via[0][1], benchPath).has(bench[1]));
+  assert.ok(!graph.reachable(must(lunchWalk.via[0])[1], benchPath).has(bench[1]));
 });
 
 test("sidewalk edits cover signed bus and rail transfers and the actual path to private bays", () => {
   const project = canalMetropolis(3), { world } = exportWorld(project), graph = streetGraph(world);
   const routes = Object.values(world.routes);
-  const car = routes.flatMap(r => Object.values(r.clearance || {})).find(c => c.body);
-  for (const key of ["access", "exit"]) {
+  const car = must(routes.flatMap(r => Object.values(r.clearance || {})).find(c => c.body));
+  for (const key of ["access", "exit"] as const) {
     const access = car[key].via;
-    const at = graph.nodes[(key === "access" ? access.at(-1) : access[0])[1]].slice(0, 3);
-    const parked = (key === "access" ? car.path[0] : car.path.at(-1)).slice(1, 4);
+    const at = must(graph.nodes[must((key === "access" ? access.at(-1) : access[0]))[1]]).slice(0, 3);
+    const parked = must(key === "access" ? car.path[0] : car.path.at(-1)).slice(1, 4);
     assert.deepEqual(at, parked);
     const segments = graph.sections(access);
     assert.ok(segments.some(id => id?.startsWith("walk/")));
     assert.ok(segments.every(id => !id || id.startsWith("walk/")));
   }
-  const { city, router } = streetContext(project)(), street = city.streetPaths;
-  const waiting = transitWaitingPlaces(world, router), actors = moveAgents(world);
+  const { city, router } = must(streetContext(project)()), street = city.streetPaths;
+  const waiting = transitWaitingPlaces(walkable(world), router), actors = moveAgents(walkable(world));
   for (const [id, route] of Object.entries(world.routes)) {
     const { ride } = route;
     if (!ride?.line) continue;
-    for (const [field, stopId] of [["access", ride.board], ["exit", ride.alight]]) {
-      const mode = world.services[ride.line].mode, stops = mode === "bus" ? street.stops.bus : street.stops.rail;
-      const stop = stops.find(s => s.id === stopId.replace(/\/return$/, ""));
-      for (const actor of actors.get(id)) {
+    const fields: ["access" | "exit", string][] = [["access", ride.board], ["exit", ride.alight]];
+    for (const [field, stopId] of fields) {
+      const mode = must(world.services[ride.line]).mode, stops = mode === "bus" ? street.stops.bus : street.stops.rail;
+      const stop = must(stops.find((s: { id: string }) => s.id === stopId.replace(/\/return$/, "")));
+      for (const actor of must(actors.get(id))) {
         const via = (ride[field].by_agent?.[actor] || ride[field]).via;
-        const endpoint = field === "access" ? via.at(-1)[1] : via[0][1];
-        const expected = field === "exit" ? stop.walk : waiting(mode, stop, actor).at;
-        assert.ok(expected.every((n, i) => Math.abs(n - graph.nodes[endpoint][i]) < .002));
+        const endpoint = must(field === "access" ? via.at(-1) : via[0])[1];
+        const expected = field === "exit" ? stop.walk : must(waiting(mode as "bus" | "rail", stop, actor)).at;
+        assert.ok(expected.every((n: number, i: number) => Math.abs(n - must(must(graph.nodes[endpoint])[i])) < .002));
         assert.ok(graph.sections(via).every(s => !s || s.startsWith("walk/")));
       }
     }
@@ -97,7 +110,7 @@ test("sidewalk edits cover signed bus and rail transfers and the actual path to 
 test("all city skins expose stable foot sections, including scaled provincial tracks, park paths and crossings", () => {
   const town = canalMetropolis(12), roman = registryWorld("society/roman-empire");
   for (const project of [town, { ...town, sceneRenderer: "city" }, roman]) {
-    const map = streetContext(project)().city.streetPaths, { world } = exportWorld(project);
+    const map = must(streetContext(project)()).city.streetPaths, { world } = exportWorld(project);
     const names = new Set(), ids = new Set();
     const graph = new Set(world.navigation.links.map(link => link[2]));
     for (const way of map.walkways) {
@@ -107,54 +120,54 @@ test("all city skins expose stable foot sections, including scaled provincial tr
       ids.add(way.id);
       names.add(way.label);
     }
-    assert.ok(map.roads.every(r => r.kind === "road" && !ids.has(r.id)));
+    assert.ok(map.roads.every((r: RoadSection) => r.kind === "road" && !ids.has(r.id)));
     if (project === roman) assert.ok(ids.has("walk/route/latium/ostia"));
     else for (const surface of ["park-path", "bridge", "crossing", "sidewalk", "entrance"])
-      assert.ok(map.walkways.some(s => s.surface === surface));
+      assert.ok(map.walkways.some((s: { surface?: string }) => s.surface === surface));
   }
 });
 
 test("an old road-only export acquires pedestrian bindings while a custom navigation graph remains authoritative", () => {
   const project = canalMetropolis(3), { world, session } = exportWorld(project), getStreets = streetContext(project);
   const original = structuredClone(world);
-  const firstFoot = Math.min(...world.navigation.links.filter(link => link[2]?.startsWith("walk/")).flatMap(link => link.slice(0, 2)));
+  const firstFoot = Math.min(...world.navigation.links.filter(link => link[2]?.startsWith("walk/")).flatMap(([a, b]) => [a, b]));
   world.navigation.links = world.navigation.links.filter(([from, to]) => from < firstFoot && to < firstFoot);
   world.navigation.nodes.length = firstFoot;
   delete world.navigation.single_file;
-  delete world.navigation.foot_spacing;
+  delete (world.navigation as Partial<Navigation>).foot_spacing;
   world.navigation.changes = [{ tick: 2, section: "street/1/1", closed: true }];
   for (const route of Object.values(world.routes)) {
-    delete route.walk;
+    delete (route as Partial<NavRoute>).walk;
     for (const binding of [route.ride, ...Object.values(route.clearance || {})]) {
-      if (binding) { delete binding.access; delete binding.exit; }
+      if (binding) { delete (binding as Partial<Ride>).access; delete (binding as Partial<Ride>).exit; }
     }
   }
   const custom = structuredClone(world);
-  custom.navigation.nodes[0][1] += 1;
+  must(custom.navigation.nodes[0])[1] += 1;
   const before = structuredClone(custom);
-  assert.equal(installStreetNavigation(custom, session, getStreets, true), false);
+  assert.equal(installStreetNavigation(installable(custom), session, getStreets, true), false);
   assert.deepEqual(custom, before);
-  assert.ok(installStreetNavigation(world, session, getStreets, true));
-  assert.ok(installPedestrianNavigation(project, world, session, getStreets));
+  assert.ok(installStreetNavigation(installable(world), session, getStreets, true));
+  assert.ok(installPedestrianNavigation(project, installable(world), session, getStreets));
   assert.deepEqual(world.navigation.nodes, original.navigation.nodes);
   assert.deepEqual(world.navigation.links, original.navigation.links);
   assert.deepEqual(world.routes, original.routes);
-  assert.equal(world.navigation.changes[0].section, "street/1/1");
+  assert.equal(must(must(world.navigation.changes)[0]).section, "street/1/1");
 });
 
 test("a legacy Roman world can expose its physical footways before any walking trips are scheduled", () => {
   const project = registryWorld("society/roman-empire"), { world, session } = exportWorld(project);
   assert.equal(Object.keys(world.routes || {}).length, 0);
-  const first = Math.min(...world.navigation.links.filter(link => link[2]?.startsWith("walk/")).flatMap(link => link.slice(0, 2)));
+  const first = Math.min(...world.navigation.links.filter(link => link[2]?.startsWith("walk/")).flatMap(([a, b]) => [a, b]));
   world.navigation.nodes.length = first;
   world.navigation.links = world.navigation.links.filter(([from, to]) => from < first && to < first);
-  assert.ok(installStreetNavigation(world, session, streetContext(project), true));
+  assert.ok(installStreetNavigation(installable(world), session, streetContext(project), true));
   assert.ok(world.navigation.links.some(link => link[2] === "walk/route/latium/rome"));
 });
 
 test("a platform waiting bay joins the approach before the train door in both directions", () => {
-  const pts = [[0, .3, 0], [2, .3, 0], [3, .3, 0], [2, .3, 2]];
-  const nav = { nodes: pts.slice(0, 3).map(p => [...p, 0]), links: [[0, 1, "walk/sidewalk"], [1, 2, "walk/crossing"]] };
+  const pts: [Point3, Point3, Point3, Point3] = [[0, .3, 0], [2, .3, 0], [3, .3, 0], [2, .3, 2]];
+  const nav: WalkNavigation = { nodes: pts.slice(0, 3).map(p => [...p, 0]), links: [[0, 1, "walk/sidewalk"], [1, 2, "walk/crossing"]] };
   const graph = pedestrianGraph(nav, 1);
   const slot = { distance: 3, path: { legs: [
     { from: pts[2], to: pts[1], length: 1 }, { from: pts[1], to: pts[3], length: 2 },
@@ -167,33 +180,36 @@ test("a platform waiting bay joins the approach before the train door in both di
 
 test("a two-way train route boards from a waiting bay and alights at the train door in either direction", () => {
   const project = canalMetropolis(3), { world, session } = exportWorld(project), streets = streetContext(project);
-  const entry = Object.entries(world.routes).find(([, r]) => r.mode === "train" && r.ride?.line);
+  const entry = must(Object.entries(world.routes).find(([, r]) => r.mode === "train" && r.ride?.line));
   const [id, route] = entry;
   route.direction = "bidirectional";
-  delete route.ride.access;
-  delete route.ride.exit;
-  delete world.navigation;
+  delete (must(route.ride) as Partial<Ride>).access;
+  delete (must(route.ride) as Partial<Ride>).exit;
+  delete (world as Partial<NavWorld>).navigation;
   world.routes = { [id]: route };
-  assert.ok(installStreetNavigation(world, session, streets, false));
-  assert.ok(installPedestrianNavigation(project, world, session, streets));
-  const { router, locate } = streets(), waits = transitWaitingPlaces(world, router);
-  const { ride } = route, { nodes } = world.navigation, mode = world.services[ride.line].mode;
-  for (const actor of moveAgents(world).get(id)) {
-    const from = locate(session.anchors?.[route.from] || route.from, actor);
-    const to = locate(session.anchors?.[route.to] || route.to, actor);
-    const journey = router.transitJourney(mode, from.siteId, to.siteId, ride);
+  assert.ok(installStreetNavigation(installable(world), session, streets, false));
+  assert.ok(installPedestrianNavigation(project, installable(world), session, streets));
+  const { router, locate } = must(streets()), waits = transitWaitingPlaces(walkable(world), router);
+  const ride = must(route.ride), { nodes } = world.navigation, mode = must(world.services[must(ride.line)]).mode;
+  for (const actor of must(moveAgents(walkable(world)).get(id))) {
+    const from = must(locate(session.anchors?.[route.from] || route.from, actor));
+    const to = must(locate(session.anchors?.[route.to] || route.to, actor));
+    const journey = must(router.transitJourney(mode, from.siteId, to.siteId, ride));
     const access = ride.access.by_agent?.[actor] || ride.access;
     const exit = ride.exit.by_agent?.[actor] || ride.exit;
-    for (const [marks, origin, destination] of [
-      [access.via, from.at, waits(mode, journey.board, actor).at],
-      [exit.via, journey.alight.walk, to.at],
-      [exit.reverse_via, to.at, waits(mode, journey.alight, actor).at],
-      [access.reverse_via, journey.board.walk, from.at],
-    ]) {
-      assert.ok(marks?.length > 1);
-      for (const [node, at] of [[marks[0][1], origin], [marks.at(-1)[1], destination]])
-        assert.ok(at.every((n, i) => Math.abs(n - nodes[node][i]) < .002));
-      streetGraph(world).sections(marks);
+    const kind = mode as "bus" | "rail";
+    const legs: [Waypoint[] | undefined, readonly number[], readonly number[]][] = [
+      [access.via, must(from.at), must(waits(kind, journey.board, actor)).at],
+      [exit.via, journey.alight.walk, must(to.at)],
+      [exit.reverse_via, must(to.at), must(waits(kind, journey.alight, actor)).at],
+      [access.reverse_via, journey.board.walk, must(from.at)],
+    ];
+    for (const [marks, origin, destination] of legs) {
+      assert.ok((marks?.length ?? 0) > 1);
+      const ends: [number, readonly number[]][] = [[must(must(marks)[0])[1], origin], [must(must(marks).at(-1))[1], destination]];
+      for (const [node, at] of ends)
+        assert.ok(at.every((n, i) => Math.abs(n - must(must(nodes[node])[i])) < .002));
+      streetGraph(world).sections(must(marks));
     }
   }
 });

@@ -1,9 +1,22 @@
-// @ts-nocheck
 import { illuminated } from "../../../shared/three/city-mesh.ts";
+import type { CityMesh, Material } from "../../../shared/three/city-mesh.ts";
 import { clearanceArea, corridor, parkingObstacles, rectangle } from "../../../shared/layout/street-parking-geometry.ts";
-import { lampGround, upperGround } from "../layout/street-light-surfaces.ts";
+import type { ParkingObstacles } from "../../../shared/layout/street-parking-geometry.ts";
+import type { Point3, StreetLamp, StreetNetwork } from "../layout/street-path-types.ts";
+import { upperGround } from "../layout/street-light-surfaces.ts";
+import { lampSurfaces } from "./street-lamp-mesh.ts";
 
-function clearance(mesh, paths, scale) {
+// The blocks and lot grid the lights follow. A metropolis lists sized blocks; a neighborhood lists its grid columns and rows.
+export interface LightCity {
+  blocks: { x: number; z: number; width?: number; depth?: number }[];
+  xs?: number[];
+  zs?: number[];
+  width?: number;
+  depth?: number;
+}
+interface LightTile { x: number; z: number; width: number; depth: number; inhabited?: boolean }
+
+function clearance(mesh: CityMesh, paths: StreetNetwork, scale: number): ParkingObstacles {
   const blocked = parkingObstacles();
   for (const edge of paths.walk.edges)
     blocked.add(corridor(edge.from, edge.to, edge.surface === "crossing" ? 1.0 : .36));
@@ -17,18 +30,18 @@ function clearance(mesh, paths, scale) {
     blocked.add(rectangle(stop.walk[0], stop.walk[2], 1, 0, .88, .45));
   // Existing benches, trees, walls and signposts also need their own space.
   for (const { points } of mesh.faces) {
-    const ys = points.map(p => p[1]);
+    const ys = points.map(p => p[1] ?? 0);
     if (Math.min(...ys) > 1.3 || Math.max(...ys) < .37 || Math.max(...ys) - Math.min(...ys) < .12) continue;
-    const xs = points.map(p => p[0]), zs = points.map(p => p[2]);
+    const xs = points.map(p => p[0] ?? 0), zs = points.map(p => p[2] ?? 0);
     const left = Math.min(...xs), right = Math.max(...xs), near = Math.min(...zs), far = Math.max(...zs);
     blocked.add(rectangle((left + right) / 2, (near + far) / 2, 1, 0, (right - left) / 2, (far - near) / 2));
   }
   return blocked;
 }
 
-function drawLamp(mesh, lamp, scale, nx, nz) {
+function drawLamp(mesh: CityMesh, lamp: StreetLamp, scale: number, nx: number, nz: number): void {
   const [x, y, z] = lamp.base, roman = lamp.era === "roman";
-  const box = (height, offset, w, h, d, ink) =>
+  const box = (height: number, offset: number, w: number, h: number, d: number, ink: Material) =>
     mesh.box(x + offset * scale * nx, y + height * scale, z + offset * scale * nz,
       (nx ? d : w) * scale, h * scale, (nx ? w : d) * scale, ink);
   if (roman) {
@@ -48,13 +61,15 @@ function drawLamp(mesh, lamp, scale, nx, nz) {
 
 // The pole sits on the landward verge. A crossing, signed stop or doorway can
 // move it along the same frontage, but never onto a road or pedestrian path.
-export function placeStreetLights(mesh, paths, city, metro) {
+export function placeStreetLights(mesh: CityMesh, paths: StreetNetwork, city: LightCity, metro?: boolean): void {
   const scale = metro ? 1 : .7, roman = paths.roman;
-  const blocked = clearance(mesh, paths, scale), ground = lampGround(mesh);
+  const blocked = clearance(mesh, paths, scale), ground = lampSurfaces(mesh);
   const lamps = paths.lamps;
-  const tiles = metro ? city.blocks : city.zs.flatMap((z, row) => city.xs.map((x, col) =>
-    ({ x, z, width: city.width, depth: city.depth, inhabited: !!city.blocks[row * city.xs.length + col] })));
-  function place(walkX, walkZ, nx, nz, within) {
+  const xs = city.xs ?? [];
+  const tiles: LightTile[] = metro ? city.blocks.map(b => ({ x: b.x, z: b.z, width: b.width ?? 0, depth: b.depth ?? 0 }))
+    : (city.zs ?? []).flatMap((z, row) => xs.map((x, col) =>
+      ({ x, z, width: city.width ?? 0, depth: city.depth ?? 0, inhabited: !!city.blocks[row * xs.length + col] })));
+  function place(walkX: number, walkZ: number, nx: number, nz: number, within: (x: number, z: number) => boolean): boolean {
     for (const offset of [0, .85, -.85, 1.7, -1.7, 2.55, -2.55]) {
       const x = walkX + (offset * nz - .91 * nx) * scale, z = walkZ + (-offset * nx - .91 * nz) * scale;
       if (!within(x, z) || blocked.touches(rectangle(x, z, 1, 0, .20 * scale, .20 * scale))) continue;
@@ -64,8 +79,8 @@ export function placeStreetLights(mesh, paths, city, metro) {
       const surfaces = ground(beamX, beamZ, radius + reach);
       const support = upperGround(surfaces, x, z);
       if (!support) continue;
-      const y = support.y + x * support.dx + z * support.dz, base = [x, y, z];
-      const lamp = {
+      const y = support.y + x * support.dx + z * support.dz, base: Point3 = [x, y, z];
+      const lamp: StreetLamp = {
         id: "lamp/" + lamps.length, era: roman ? "roman" : "modern", base,
         emission: [roman ? x : beamX, y + (roman ? 1.78 : 2.35) * scale, roman ? z : beamZ], ground: y, radius,
         center: [beamX, y, beamZ], falloff: 2, surfaces
@@ -74,6 +89,7 @@ export function placeStreetLights(mesh, paths, city, metro) {
       drawLamp(mesh, lamp, scale, nx, nz);
       return true;
     }
+    return false;
   }
   for (const tile of tiles) for (const side of [-1, 1]) {
     const outer = tile.z + side * (tile.depth / 2 - (metro ? .47 : .36));
@@ -88,7 +104,7 @@ export function placeStreetLights(mesh, paths, city, metro) {
   const crossing = paths.walk.edges.find(e => e.surface === "crossing" && [e.from, e.to].some(p =>
     paths.gate && Math.hypot(p[0] - paths.gate[0], p[2] - paths.gate[2]) < .01));
   if (!crossing || lamps.some(l => Math.hypot(l.center[0] - crossing.from[0], l.center[2] - crossing.from[2]) < l.radius)) return;
-  for (const [bank, other] of [[crossing.from, crossing.to], [crossing.to, crossing.from]]) {
+  for (const [bank, other] of [[crossing.from, crossing.to], [crossing.to, crossing.from]] as [Point3, Point3][]) {
     const dx = other[0] - bank[0], dz = other[2] - bank[2];
     const nx = Math.abs(dx) > Math.abs(dz) ? Math.sign(dx) : 0, nz = nx ? 0 : Math.sign(dz);
     for (const e of paths.walk.nodeAt(bank)?.out.values() || []) {

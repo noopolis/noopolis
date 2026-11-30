@@ -1,24 +1,32 @@
-// @ts-nocheck
 import { sampledPath } from "../../../shared/layout/street-paths-graph.ts";
+import type { SampledPath, StreetGraph, StreetNode } from "../../../shared/layout/street-paths-graph.ts";
 import { curbQueue } from "../layout/street-paths-curb.ts";
+import type { Point3, StreetStop } from "../layout/street-path-types.ts";
 import { waitingSpace } from "../../../shared/three/street-waiting-space.ts";
+import type { Search, TransitJourney, TransitLineRecord, TransitRequest, TransitSchedule, TransitSeat } from "./street-router-types.ts";
+import type { RouterCity } from "./street-scene.ts";
 
-const byId = (a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+const byId = (a: StreetStop, b: StreetStop) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 
-export function stopComponents(city, graph, kind, search) {
-  const areas = new Map(), counts = new Map(), components = [];
-  const areaOf = stop => stop.city || city.id || "local";
+export interface StopComponent { area: string; suffix: string; stops: StreetStop[] }
+
+export function stopComponents(city: RouterCity, graph: StreetGraph, kind: "bus" | "rail", search: Search): StopComponent[] {
+  const areas = new Map<string, Map<StreetNode, StreetStop>>(), counts = new Map<string, number>(), components: StopComponent[] = [];
+  const areaOf = (stop: StreetStop) => stop.city || city.id || "local";
   for (const stop of [...(city.streetPaths?.stops[kind] || [])].sort(byId)) {
     // Buses serve a town. One connected railway can serve many towns.
     const area = kind === "rail" ? "" : areaOf(stop);
-    if (!areas.has(area)) areas.set(area, new Map());
+    let nodes = areas.get(area);
+    if (!nodes) areas.set(area, nodes = new Map());
     const key = graph.nodeAt(stop.ride);
-    if (key && !areas.get(area).has(key)) areas.get(area).set(key, stop);
+    if (key && !nodes.has(key)) nodes.set(key, stop);
   }
   for (const stops of areas.values()) {
     const remaining = new Set(stops.values());
     while (remaining.size) {
-      const first = remaining.values().next().value, outward = search(graph, first.ride);
+      const first = remaining.values().next().value;
+      if (!first) break;
+      const outward = search(graph, first.ride);
       const connected = [...remaining].filter(stop => Number.isFinite(outward.distance(stop.ride)) &&
         (!graph.directed || Number.isFinite(search(graph, stop.ride).distance(first.ride))));
       remaining.delete(first);
@@ -33,19 +41,22 @@ export function stopComponents(city, graph, kind, search) {
   return components;
 }
 
-function footpath(legs, at) {
+function footpath(legs: Parameters<typeof sampledPath>[0] | null, at: Point3): SampledPath | null {
   if (!legs) return null;
-  return sampledPath(legs.map(leg => ({ ...leg, mode: "walk" }))) || { length: 0, legs: [], at: () => ({ at, mode: "walk", heading: 0 }) };
+  const walking = sampledPath(legs.map(leg => ({ ...leg, mode: "walk" })));
+  if (walking) return walking;
+  const pose = () => ({ at, mode: "walk", heading: 0 });
+  return { length: 0, legs: [], driveRange: null, atDistance: pose, at: pose };
 }
 
-export function transitNetwork(city, search, physicalSite, lines) {
-  const network = city.streetPaths, cache = new Map();
-  const signed = new Set(lines.flatMap(line => line.stops.map(stop => network.walk.nodeAt(stop.walk))));
-  function choose(start, end, requested) {
+export function transitNetwork(city: RouterCity, search: Search, physicalSite: (id: string) => string, lines: TransitLineRecord[]): TransitSchedule {
+  const network = city.streetPaths, cache = new Map<string, TransitJourney | null>();
+  const signed = new Set<StreetNode>(network ? lines.flatMap(line => line.stops.flatMap(stop => network.walk.nodeAt(stop.walk) ?? [])) : []);
+  function choose(start: string, end: string, requested?: TransitRequest): TransitJourney | null {
     const a = network?.ports.get(start), b = network?.ports.get(end);
-    if (!a || !b || start === end) return null;
+    if (!network || !a || !b || start === end) return null;
     const leave = search(network.walk, a.walk), arrive = search(network.walk, b.walk);
-    let choice, best = Infinity;
+    let choice: Omit<TransitJourney, "access" | "egress"> | undefined, best = Infinity;
     // An authored line may rename the service while retaining the same signed stops.
     const exactLine = requested?.line && (lines.some(l => l.id === requested.line) || !requested.board || !requested.alight);
     for (const line of lines) {
@@ -68,22 +79,29 @@ export function transitNetwork(city, search, physicalSite, lines) {
     const egress = footpath(search(network.walk, choice.alight.walk).to(b.walk), b.walk);
     return access && egress && { ...choice, access, egress };
   }
-  function journey(from, to, requested) {
+  function journey(from: string | null | undefined, to: string | null | undefined, requested?: TransitRequest): TransitJourney | null {
+    if (from == null || to == null) return null;
     const a = physicalSite(from), b = physicalSite(to);
     const key = JSON.stringify([a, b, requested?.line, requested?.board, requested?.alight]);
-    if (!cache.has(key)) cache.set(key, choose(a, b, requested));
-    return cache.get(key);
+    let found = cache.get(key);
+    if (found === undefined) cache.set(key, found = choose(a, b, requested));
+    return found;
   }
-  const queues = new Map(), signs = [...signed].filter(Boolean).map(node => node.at);
-  function queueAt(stop, index = 0, individual = false) {
+  const queues = new Map<StreetNode | undefined, (index: number) => TransitSeat | undefined>();
+  const signs = [...signed].map(node => node.at);
+  function queueAt(stop: StreetStop, index = 0, individual = false): TransitSeat | undefined {
+    if (!network) return undefined;
     const origin = network.walk.nodeAt(stop.walk);
     if (!individual && !index) return { at: stop.walk, distance: 0 };
-    if (!queues.has(origin)) {
+    let queue = queues.get(origin);
+    if (!queue) {
       const space = waitingSpace(city, stop, signs);
-      const curb = space ? null : curbQueue(stop, network.walk, signed, city.residentScale || 1);
-      queues.set(origin, space || (i => curb[i + 1]));
+      // The curb queue walks along a sampled path, which carries a heading too.
+      const curb = space ? null : curbQueue(stop, network.walk, signed, city.residentScale || 1) as TransitSeat[];
+      queue = space || ((i: number) => curb?.[i + 1]);
+      queues.set(origin, queue);
     }
-    return queues.get(origin)(Math.max(0, individual ? index : index - 1));
+    return queue(Math.max(0, individual ? index : index - 1));
   }
   return { lines, journey, queueAt };
 }

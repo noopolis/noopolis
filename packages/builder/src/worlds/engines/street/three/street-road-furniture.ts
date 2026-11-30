@@ -1,43 +1,61 @@
-// @ts-nocheck
 import { cityMesh, illuminated } from "../../../shared/three/city-mesh.ts";
 import { streetFaceDepth, streetOccludes } from "./street-vehicle-picking.ts";
+import type { CityMesh, Material, Paint } from "../../../shared/three/city-mesh.ts";
+import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
+import type { Overlay } from "../../../shared/three/scene-input.ts";
+import type { Point3, RoadSection } from "../layout/street-path-types.ts";
+
+// One straight piece of a road: the point at a fraction along it, across it and above it.
+export interface RoadSpan { at(t: number, across?: number, rise?: number): Point3; size: number; start: number; points: Point3[] }
+// A road with its cross sections, length and the box that holds it, for picking and closures.
+export interface RoadShape {
+  id: string; label: string; kind: string; halfWidth: number; lanes: number;
+  spans: RoadSpan[]; length: number; center: Point3; extent: Point3;
+}
+// A preview of one road section: its mesh, how opaque it draws and the box that holds it.
+export interface SectionPreview { mesh: CityMesh; alpha: number; center: Point3; extent: Point3 }
+type Marker = (mesh: CityMesh, road: RoadShape, distance: number, direction: number) => void;
 
 // The same cross section defines the selectable pavement and the painted rails.
 // All coordinates come from the placed road, including its grade on a bridge.
-export function roadShape(road) {
-  const spans = [];
-  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+// A road section as the layout lists it; a section without a kind is a plain road.
+export type RoadInput = Omit<RoadSection, "kind"> & { kind?: string };
+
+export function roadShape(road: RoadInput): RoadShape {
+  const spans: RoadSpan[] = [];
+  const lo: Point3 = [Infinity, Infinity, Infinity], hi: Point3 = [-Infinity, -Infinity, -Infinity];
   let length = 0;
   for (let i = 1; i < road.points.length; i++) {
     const a = road.points[i - 1], b = road.points[i];
+    if (!a || !b) continue;
     const dx = b[0] - a[0], dz = b[2] - a[2], size = Math.hypot(dx, dz);
     if (!size) continue;
-    const at = (t, across = 0, rise = 0) => [
+    const at = (t: number, across = 0, rise = 0): Point3 => [
       a[0] + dx * t - dz * across / size,
       a[1] + (b[1] - a[1]) * t + rise,
       a[2] + dz * t + dx * across / size,
     ];
     const width = road.halfWidth;
-    const points = [
+    const points: Point3[] = [
       at(0, -width, .04), at(1, -width, .04), at(1, width, .04), at(0, width, .04),
     ];
     spans.push({ at, size, start: length, points });
-    for (const p of points) for (let k = 0; k < 3; k++) {
+    for (const p of points) for (const k of [0, 1, 2] as const) {
       lo[k] = Math.min(lo[k], p[k]);
       hi[k] = Math.max(hi[k], p[k]);
     }
     length += size;
   }
   lo[1] -= .1; hi[1] += 1.15;
-  const center = lo.map((v, i) => (v + hi[i]) / 2);
-  const extent = lo.map((v, i) => (hi[i] - v) / 2);
+  const center: Point3 = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+  const extent: Point3 = [(hi[0] - lo[0]) / 2, (hi[1] - lo[1]) / 2, (hi[2] - lo[2]) / 2];
   return { id: road.id, label: road.label, kind: road.kind || "road", halfWidth: road.halfWidth,
     lanes: road.lanes ?? 2, spans, length, center, extent };
 }
 
 // Two feet, a striped rail and two amber reflectors. The top edge keeps the
 // closure visible from Street plan and either end of the street.
-function barricade(mesh, road, distance, direction) {
+function barricade(mesh: CityMesh, road: RoadShape, distance: number, direction: number): void {
   const span = road.spans.find(s => s.start + s.size >= distance);
   if (!span) return;
   const t = (distance - span.start) / span.size;
@@ -48,9 +66,9 @@ function barricade(mesh, road, distance, direction) {
   // Shared single tracks carry a sign along the shoulder and stay clear down the middle.
   const offset = direction * (shared ? width - .16 * unit : width * .54);
   const point = shared
-    ? (side, y, along) => span.at(t + side / span.size, offset + along * .43, y)
-    : (side, y, along) => span.at(t + along / span.size, offset + side, y);
-  function beam(l, r, y, h, d, color) {
+    ? (side: number, y: number, along: number) => span.at(t + side / span.size, offset + along * .43, y)
+    : (side: number, y: number, along: number) => span.at(t + along / span.size, offset + side, y);
+  function beam(l: number, r: number, y: number, h: number, d: number, color: Material): void {
     const z = d / 2, top = y + h;
     mesh.face([point(l, top, -z), point(r, top, -z), point(r, top, z), point(l, top, z)], color);
     for (const side of [-z, z])
@@ -76,7 +94,7 @@ function barricade(mesh, road, distance, direction) {
   }
 }
 
-function walkwayMarker(mesh, section, distance) {
+function walkwayMarker(mesh: CityMesh, section: RoadShape, distance: number): void {
   const s = section.spans.find(span => span.start + span.size >= distance);
   if (!s) return;
   const t = (distance - s.start) / s.size, width = section.halfWidth;
@@ -91,32 +109,33 @@ function walkwayMarker(mesh, section, distance) {
   mesh.box(at[0], at[1] + .23, at[2], w * 1.04, .075, w * 1.04, illuminated("#ffe4a6"));
 }
 
-export function roadFurniture(roads, closed) {
+export function roadFurniture(roads: readonly RoadShape[], closed: ReadonlySet<string>): CityMesh | null {
   if (!closed.size) return null;
   const mesh = cityMesh();
   for (const road of roads) {
     if (!closed.has(road.id) || !road.length) continue;
     mesh.tag(road.id);
     const inset = Math.min(road.length * .22, road.halfWidth + .7);
-    const mark = road.kind === "walkway" ? walkwayMarker : barricade;
+    const mark: Marker = road.kind === "walkway" ? walkwayMarker : barricade;
     mark(mesh, road, inset, 1);
     mark(mesh, road, road.length - inset, -1);
   }
   return mesh.faces.length ? mesh : null;
 }
 
-const previews = new WeakMap();
+const previews = new WeakMap<RoadShape, Map<boolean, SectionPreview>>();
 // Each bank, bridge or paving curve keeps its own width and elevation. Occluding
 // trees, walls, moving bodies and opposite decks retain their ordinary depth.
-export function sectionPreview(section, closed) {
+export function sectionPreview(section: RoadShape | null | undefined, closed: boolean): SectionPreview | null {
   if (!section) return null;
-  if (!previews.has(section)) previews.set(section, new Map());
-  const cache = previews.get(section);
-  if (cache.has(closed)) return cache.get(closed);
+  let cache = previews.get(section);
+  if (!cache) previews.set(section, cache = new Map());
+  const known = cache.get(closed);
+  if (known) return known;
   const mesh = cityMesh(), width = section.halfWidth, edge = width * .86;
   const ink = illuminated(closed ? "#ffb577" : "#acffde"), wash = closed ? "#d77f49" : "#4ab39b";
   for (const span of section.spans) {
-    for (const [lo, hi, color] of [[-width, -edge, ink], [-edge, edge, wash], [edge, width, ink]])
+    for (const [lo, hi, color] of [[-width, -edge, ink], [-edge, edge, wash], [edge, width, ink]] as const)
       mesh.face([span.at(0, lo, .05), span.at(1, lo, .05), span.at(1, hi, .05), span.at(0, hi, .05)], color);
     if (!closed) continue;
     const spacing = Math.max(1.2, width * 2);
@@ -127,20 +146,24 @@ export function sectionPreview(section, closed) {
       mesh.face([span.at(a, -edge, .051), span.at(f, -edge, .051), span.at(c, edge, .051), span.at(b, edge, .051)], ink);
     }
   }
-  const layer = { mesh, alpha: .73, center: section.center, extent: section.extent };
+  const layer: SectionPreview = { mesh, alpha: .73, center: section.center, extent: section.extent };
   cache.set(closed, layer);
   return layer;
 }
 
-export function roadAt(roads, furniture, scene, camera, x, y, overlay) {
-  let hit, depth = -Infinity;
-  const reach = (axis, e) => Math.abs(axis[0]) * e[0] + Math.abs(axis[1]) * e[1] + Math.abs(axis[2]) * e[2];
+// Picking reads only a face's corners, so a road span stands in for a mesh face with no paint.
+const unpainted: Paint = { css: "", rgb: [0, 0, 0], emissive: false };
+
+export function roadAt(roads: readonly RoadShape[], furniture: CityMesh | null | undefined, scene: CityMesh, camera: SceneCamera,
+  x: number, y: number, overlay?: Overlay): RoadShape | null {
+  let hit: RoadShape | undefined, depth = -Infinity;
+  const reach = (axis: readonly number[], e: Point3) => Math.abs(axis[0] ?? 0) * e[0] + Math.abs(axis[1] ?? 0) * e[1] + Math.abs(axis[2] ?? 0) * e[2];
   for (const road of roads) {
     const p = camera.project(road.center);
     if (Math.abs(x - p.x) > camera.scale * reach(camera.right, road.extent) ||
         Math.abs(y - p.y) > camera.scale * reach(camera.down, road.extent)) continue;
     for (const face of road.spans) {
-      const z = streetFaceDepth(face, camera, x, y);
+      const z = streetFaceDepth({ points: face.points, paint: unpainted, owner: null }, camera, x, y);
       if (z > depth) { depth = z; hit = road; }
     }
     for (const face of furniture?.owners.get(road.id)?.faces || []) {

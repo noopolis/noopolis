@@ -1,0 +1,41 @@
+// What a street or building view hands the scene painter: the built meshes, cutaway layers at an opacity,
+// traffic bodies and the street's district titles. The three.js and software painters both read these.
+import type { Point } from "../layout/scene-camera.ts";
+import type { CityMesh, MeshFace } from "./city-mesh.ts";
+
+export type SceneMesh = CityMesh;
+export type SceneFace = MeshFace;
+
+// A drawn model at an opacity, optionally one vertex range (and the matching face range) of it.
+export interface MeshLayer {
+  mesh: SceneMesh;
+  alpha: number;
+  first?: number;
+  end?: number;
+  faceStart?: number;
+  faceEnd?: number;
+  hidden?: ReadonlySet<string>;
+}
+
+// A body the shared robot and traffic code places: its model, place, size, heading, stride and paint.
+export interface TrafficItem {
+  mesh: SceneMesh;
+  at: Point;
+  scale: number;
+  turn: readonly number[];
+  step: number;
+  ink: readonly number[];
+  deformation?: readonly number[] | null | undefined;
+  alpha?: number | undefined;
+}
+
+export interface Overlay { replaceAll?: boolean; layers: MeshLayer[]; hidden?: ReadonlySet<string> | null; first?: number; end?: number }
+
+// Street district names and the hovered district's outline, as the street's district view prepares them.
+export interface DistrictTitle { mesh: SceneMesh; accent: SceneMesh; matrix: readonly number[]; id: string }
+export interface DistrictScene {
+  titles: readonly DistrictTitle[];
+  highlight: { wash: SceneMesh; line: SceneMesh; alpha: number; title?: DistrictTitle } | null;
+  // The L1 reach every district drawing stays within, fixed so a hover never changes the depth range.
+  extent: number;
+}

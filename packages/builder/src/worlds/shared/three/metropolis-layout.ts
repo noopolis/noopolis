@@ -1,7 +1,13 @@
-// @ts-nocheck
 import { cityLayout, floorPlan } from "../layout/city-layout.ts";
+import type { CityPlace, FloorRoom } from "../layout/city-layout.ts";
 import { sceneArchitecture } from "@noopolis/model";
+import type { Society } from "@noopolis/model";
 import { romanHouseRooms } from "./roman-interiors.ts";
+import type {
+  MetropolisBlock, MetropolisBuilding, MetropolisLayout, MetropolisPlace, MetropolisSite,
+} from "./metropolis-types.ts";
+
+export type * from "./metropolis-types.ts";
 
 const blockWidth = 28;
 const blockDepth = 24;
@@ -9,15 +15,22 @@ const streetWidth = 5.6;
 const canalWidth = 7.6;
 const apartmentCapacity = 6;
 
-export function metropolisLayout(project, architecture = sceneArchitecture(project)) {
+// A building before the block grid gives it a shell. Every building has one by the time the layout is returned.
+const staged = (draft: Omit<MetropolisBuilding, "unitSites" | "variant" | "shell">): MetropolisBuilding =>
+  draft as MetropolisBuilding;
+const blockOf = (district: string, sites: MetropolisBuilding[]): MetropolisBlock =>
+  ({ district, sites, x: 0, z: 0, width: blockWidth, depth: blockDepth });
+
+export function metropolisLayout(project: Society, architecture: string = sceneArchitecture(project)): MetropolisLayout {
   const { districts, canal } = cityLayout(project);
-  const places = new Map(), buildings = new Map(), memberships = new Map(), blocks = [];
-  const towers = architecture === "roman" ? [] : [...districts.values()]
+  const places = new Map<string, MetropolisSite>(), buildings = new Map<string, MetropolisBuilding>(),
+    memberships = new Map<string, MetropolisSite[]>(), blocks: MetropolisBlock[] = [];
+  const towers: CityPlace[] = architecture === "roman" ? [] : [...districts.values()]
     .flatMap(district => district.places)
     .filter(place => place.kind === "office" && !place.childSkin && place.members.length >= 20)
     .sort((a, b) => b.members.length - a.members.length)
     .slice(0, 2);
-  const destination = (place, building, floor = 0) => {
+  const destination = (place: MetropolisPlace, building: MetropolisBuilding, floor = 0): MetropolisSite => {
     const site = { ...place, building, floor };
     places.set(site.id, site);
     for (const person of site.members) {
@@ -31,12 +44,12 @@ export function metropolisLayout(project, architecture = sceneArchitecture(proje
   for (const [districtIndex, district] of [...districts.values()].entries()) {
     const homes = district.places.filter(p => p.kind === "house" && !p.childSkin);
     // Visitor venues share the park's block, so adding one never moves the street grid.
-    const venue = p => p.use === "mall" || p.use === "restaurant";
+    const venue = (p: CityPlace): boolean => p.use === "mall" || p.use === "restaurant";
     const publicSites = district.places.filter(p => !homes.includes(p) && !venue(p))
       .concat(district.places.filter(venue));
     const stackCount = Math.ceil(homes.length / apartmentCapacity);
-    const stacks = Array.from({ length: stackCount }, (_, i) => {
-      const boundary = n => {
+    const stacks = Array.from({ length: stackCount }, (_, i): MetropolisBuilding => {
+      const boundary = (n: number): number => {
         const balanced = Math.floor(n * homes.length / stackCount);
         if (n === 0 || n === stackCount || homes.length % stackCount) return balanced;
         const shift = balanced / n < apartmentCapacity && balanced / n >= 3;
@@ -44,62 +57,67 @@ export function metropolisLayout(project, architecture = sceneArchitecture(proje
       };
       const households = homes.slice(boundary(i), boundary(i + 1));
       const first = households[0];
-      const twoStorey = households.length === 1 && first.cityArchitecture === "roman" && first.plan.bedrooms >= 2;
-      const rooms = twoStorey && romanHouseRooms(first.plan.rooms);
-      const building = {
-        id: "@apartments/" + households[0].id,
+      if (!first) throw new Error("An apartment stack needs a household");
+      const rooms = households.length === 1 && first.cityArchitecture === "roman" && "bedrooms" in first.plan &&
+        first.plan.bedrooms >= 2 ? romanHouseRooms(first.plan.rooms) : undefined;
+      const building = staged({
+        id: "@apartments/" + first.id,
         name: households.length === 1 ? first.name : district.name + (stackCount > 1 ? " apartments " + (i + 1) : " apartments"),
         kind: "house",
         use: "apartments",
         members: households.flatMap(home => home.members),
-        plan: { floors: twoStorey ? [rooms.filter(r => r.type !== "bedroom"), rooms.filter(r => r.type === "bedroom")]
+        plan: { floors: rooms ? [rooms.filter(r => r.type !== "bedroom"), rooms.filter(r => r.type === "bedroom")]
           : households.map(home => home.plan.rooms) },
         district: district.id,
-        unitSites: [],
-      };
+        x: 0, z: 0, side: -1,
+      });
       building.unitSites = households.map((home, floor) => destination(home, building, floor));
       return building;
     });
     while (stacks.length || publicSites.length) {
-      const sites = [];
+      const sites: MetropolisBuilding[] = [];
       while (sites.length < 4 && (stacks.length || publicSites.length)) {
-        if (stacks.length) sites.push(stacks.shift());
-        if (sites.length < 4 && publicSites.length) {
-          const building = publicSites.shift();
-          const rank = towers.indexOf(building);
-          if (rank >= 0) {
-            const { rooms } = building.plan;
+        const stack = stacks.shift();
+        if (stack) sites.push(stack);
+        const place: (CityPlace & { tower?: number }) | undefined = sites.length < 4 ? publicSites.shift() : undefined;
+        if (place) {
+          const rank = towers.indexOf(place);
+          if (rank >= 0 && "bedrooms" in place.plan) {
+            const { rooms } = place.plan;
             const floorSize = Math.ceil(rooms.length / 8);
-            building.tower = rank + 1;
-            building.plan = { ...building.plan, floors: [] };
+            const floors: FloorRoom[][] = [];
+            place.tower = rank + 1;
             for (let k = 0; k < rooms.length; k += floorSize)
-              building.plan.floors.push(rooms.slice(k, k + floorSize));
+              floors.push(rooms.slice(k, k + floorSize));
+            place.plan = { ...place.plan, floors };
           }
-          building.unitSites = [destination(building, building)];
+          const building = staged(place);
+          building.unitSites = [destination(place, building)];
           sites.push(building);
         }
       }
-      blocks.push({ district: district.id, sites });
+      blocks.push(blockOf(district.id, sites));
     }
   }
 
   const unattached = project.people.filter(p => !memberships.has(p.id));
   if (unattached.length) {
-    const hall = {
+    const hall = staged({
       id: "@hall/" + project.id,
       name: project.name,
       kind: "office",
       use: "community",
       members: unattached,
       district: project.id,
-      unitSites: [],
-    };
-    hall.plan = floorPlan(hall, project.relations);
+      plan: floorPlan({ kind: "office", use: "community", members: unattached }, project.relations),
+      x: 0, z: 0, side: -1,
+    });
+    hall.unitSites = [];
     const block = blocks.find(item => item.sites.length < 4);
     if (block) block.sites.push(hall);
-    else blocks.push({ district: project.id, sites: [hall] });
+    else blocks.push(blockOf(project.id, [hall]));
   }
-  if (!blocks.length) blocks.push({ district: project.id, sites: [] });
+  if (!blocks.length) blocks.push(blockOf(project.id, []));
 
   const columns = Math.ceil(Math.sqrt(blocks.length));
   const rows = Math.ceil(blocks.length / columns);
@@ -107,10 +125,10 @@ export function metropolisLayout(project, architecture = sceneArchitecture(proje
   const hasCanal = canal && columns > 1;
   const stepX = blockWidth + streetWidth;
   const stepZ = blockDepth + streetWidth;
-  const tileCenterX = col => col * stepX + (hasCanal && col >= canalAfter ? canalWidth : 0);
+  const tileCenterX = (col: number): number => col * stepX + (hasCanal && col >= canalAfter ? canalWidth : 0);
   for (let i = 0; i < rows * columns; i++) {
-    if (!blocks[i]) blocks[i] = { district: project.id, sites: [] };
-    const block = blocks[i];
+    const block = blocks[i] ?? blockOf(project.id, []);
+    blocks[i] = block;
     block.x = tileCenterX(i % columns);
     block.z = Math.floor(i / columns) * stepZ;
     block.width = blockWidth;
@@ -147,7 +165,17 @@ export function metropolisLayout(project, architecture = sceneArchitecture(proje
   };
 }
 
-export function metropolisFloor(site, personId) {
+// What the floor lookup reads of a destination: its floor and the building's plan.
+export interface FloorSite {
+  floor: number;
+  building: {
+    use: string;
+    unitSites: readonly unknown[];
+    plan: { floors: readonly (readonly { people: readonly { id: string }[] }[])[] };
+  };
+}
+
+export function metropolisFloor(site: FloorSite, personId?: string | null): number {
   const building = site.building;
   if (!personId || (building.use === "apartments" && building.unitSites.length > 1)) return site.floor;
   const floor = building.plan.floors.findIndex(rooms => rooms.some(room =>

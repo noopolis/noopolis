@@ -1,35 +1,37 @@
-// @ts-nocheck
 import { mountRoofName } from "../../../shared/three/city-signs.ts";
 import { drawCityPark } from "./city-parks.ts";
 import { cityMesh, illuminated } from "../../../shared/three/city-mesh.ts";
-import { buildStreetPaths } from "../layout/street-paths-layout.ts";
+import type { CityMesh, Material } from "../../../shared/three/city-mesh.ts";
+import { neighborhoodPaths } from "./street-path-city.ts";
+import { drawn } from "./street-scene.ts";
+import type { NeighborhoodLayout, StreetBuilding } from "./street-scene.ts";
 import { paintStreetPaths } from "./street-paths-paint.ts";
-import { streetPavement } from "../layout/street-light-surfaces.ts";
+import { pavingBox, pavingGround } from "./street-lamp-mesh.ts";
 import { civicStyles } from "@noopolis/model";
 import { workplaceDetails } from "../layout/workplace-details.ts";
 
 const roofs = ["#b76b50", "#557e82", "#db9265", "#a25d55", "#71868a", "#c58a5c", "#7b8f79"];
 const plaster = ["#f1d9aa", "#edd1ac", "#d2d9bb", "#f3d7bf", "#e7ca9f"];
 const foliage = ["#83a96d", "#9db571", "#63947d", "#aec67e", "#75a889"];
-function seed(id) {
+function seed(id: string): number {
   let n = 2166136261;
   for (const ch of id) n = Math.imul(n ^ ch.charCodeAt(0), 16777619);
   return n >>> 0;
 }
 
-function tree(m, x, z, k = 0, base = 0.28, size = 1) {
-  const col = foliage[k % foliage.length];
+function tree(m: CityMesh, x: number, z: number, k = 0, base = 0.28, size = 1): void {
+  const col = foliage[k % foliage.length] ?? "";
   m.oval(x + 0.32 * size, base + 0.015, z + 0.2 * size, 0.92 * size, 0.59 * size, "#97a581");
   m.box(x, base, z, 0.22 * size, 1.05 * size, 0.21 * size, "#8f7759");
   m.crown(x, base + 0.66 * size, z, 0.97 * size, 1.78 * size, col);
 }
-function bench(m, x, z) {
+function bench(m: CityMesh, x: number, z: number): void {
   m.box(x - 0.48, 0.29, z, 0.14, 0.32, 0.39, "#636f63");
   m.box(x + 0.48, 0.29, z, 0.14, 0.32, 0.39, "#636f63");
   m.box(x, 0.57, z, 1.42, 0.12, 0.4, "#bf9264");
   m.box(x, 0.72, z - 0.18, 1.42, 0.23, 0.09, "#cca371");
 }
-function boat(m, x, z, col) {
+function boat(m: CityMesh, x: number, z: number, col: Material): void {
   m.box(x, -0.25, z, 1.05, 0.33, 3.7, "#554f49");
   m.box(x, 0.04, z, 1.04, 0.14, 3.45, "#d1ac78");
   m.box(x, 0.18, z - 0.16, 0.92, 0.55, 2.46, col);
@@ -38,21 +40,21 @@ function boat(m, x, z, col) {
     for (const offset of [-0.83, -0.18, 0.46])
       m.box(x + 0.47 * side, 0.38, z + offset, 0.024, 0.18, 0.38, "#a7d2cb");
 }
-export function house(m, p) {
+export function house(m: CityMesh, p: StreetBuilding): void {
   const k = seed(p.id),
     x = p.x,
     z = p.z,
     front = -p.side;
-  const n = p.plan.bedrooms,
+  const n = p.plan.bedrooms ?? 0,
     townhouse = k % 6 < 2,
     gabled = k % 4 === 2;
   const w = townhouse ? 2.65 : 2.75 + Math.min(n, 5) * 0.18,
     d = townhouse ? 3.89 : 2.94 + (k % 3) * 0.22;
   const h = 1.59 + Math.min(2, Math.floor(n / 3)) * 0.64 + (townhouse ? 1.06 : 0);
-  const col = plaster[k % plaster.length],
-    roof = roofs[(k >>> 5) % roofs.length],
+  const col = plaster[k % plaster.length] ?? "",
+    roof = roofs[(k >>> 5) % roofs.length] ?? "",
     y = 0.33;
-  p.shell = { width: w, depth: d, base: y + 0.18, height: h, first: m.vertices.length / 6 };
+  p.shell = { width: w, depth: d, base: y + 0.18, height: h, first: m.vertices.length / 6, end: 0 };
   const faceZ = z + front * (d / 2 + 0.018);
   m.tag(p.id);
   m.face(
@@ -146,7 +148,7 @@ export function house(m, p) {
   p.shell.end = m.vertices.length / 6;
   p.anchor = [x, y + h + 1.05, z];
 }
-function workplace(m, p) {
+function workplace(m: CityMesh, p: StreetBuilding): void {
   const k = seed(p.id),
     school = p.kind === "school",
     x = p.x,
@@ -159,7 +161,7 @@ function workplace(m, p) {
   const floors = p.plan.floors.length,
     story = 1.43,
     h = 1.78 + (floors - 1) * story;
-  p.shell = { width: w, depth: d, base: y + 0.21, height: h, first: m.vertices.length / 6 };
+  p.shell = { width: w, depth: d, base: y + 0.21, height: h, first: m.vertices.length / 6, end: 0 };
   const trim = civic?.trim ?? (school ? "#dfb761" : "#c97d61"),
     wall = civic?.wall ?? (school ? "#ebcea1" : k % 2 ? "#c99379" : "#b88069");
   m.tag(p.id);
@@ -217,7 +219,7 @@ function workplace(m, p) {
   p.shell.end = m.vertices.length / 6;
   p.anchor = [x, roofY + (school ? 1.35 : 0.8), z];
 }
-function park(m, x, z, w, d) {
+function park(m: CityMesh, x: number, z: number, w: number, d: number): void {
   m.box(x, 0.07, z, w, 0.22, d, "#aabc8c");
   m.ground(x, z, w - 0.55, 0.93, 0.315, "#ddcfaf");
   m.ground(x, z, 1.1, d - 0.55, 0.32, "#ddcfaf");
@@ -240,7 +242,7 @@ function park(m, x, z, w, d) {
     for (const b of [-1, 1]) m.box(gx + a * 1.29, 0.5, gz + b * 1.04, 0.12, 1.59, 0.12, "#ae9065");
   m.roof(gx, 2.06, gz, 3.65, 0.94, 3.16, "#78918a", "#bda37b", 1.24);
 }
-export function streetMesh(city) {
+export function streetMesh(city: NeighborhoodLayout): CityMesh {
   const m = cityMesh(),
     [l, r, b, t] = city.bounds,
     cx = (l + r) / 2,
@@ -249,7 +251,7 @@ export function streetMesh(city) {
     half = city.channelWidth / 2,
     ch = city.channelX;
   m.box(cx, -1.42, cz, r - l, 1.23, t - b, "#b4a58a");
-  streetPavement(m, "box", cx, -0.25, cz, r - l + 0.08, 0.27, t - b + 0.08, road);
+  pavingBox(m, cx, -0.25, cz, r - l + 0.08, 0.27, t - b + 0.08, road);
   // The recessed canal has its own bed, quays and crossings.
   m.ground(ch, cz, 2 * half, t - b, 0.044, city.canal ? "#6ba9a8" : "#a8be90");
   for (const side of [-1, 1]) {
@@ -263,7 +265,7 @@ export function streetMesh(city) {
       m.ground(x, z, 0.15 + (i % 4) * 0.18, 0.045, 0.065, i % 3 === 0 ? "#a4cfbf" : "#82bab1");
     }
     for (let row = 0; row < city.zs.length; row++)
-      boat(m, ch + (row % 2 ? 1.9 : -1.9), city.zs[row] + 2, row % 2 ? "#9d684f" : "#447e83");
+      boat(m, ch + (row % 2 ? 1.9 : -1.9), (city.zs[row] ?? 0) + 2, row % 2 ? "#9d684f" : "#447e83");
   } else {
     m.ground(ch, cz, 1.2, t - b, 0.065, "#dcccb0");
     for (let z = b + 3; z < t - 2; z += 4) tree(m, ch + 1.9, z, Math.floor(z - b) % 4, 0.07, 1.13);
@@ -271,7 +273,7 @@ export function streetMesh(city) {
   const crossZ = [b + 1.65, ...city.zs.map((z) => z + city.depth / 2 + city.gap / 2)];
   for (const z of crossZ) {
     m.box(ch, 0.085, z, city.channelWidth + 2.6, 0.25, 2.9, "#d6c7a8");
-    streetPavement(m, "ground", ch, z, city.channelWidth + 2.62, 1.93, 0.345, road);
+    pavingGround(m, ch, z, city.channelWidth + 2.62, 1.93, 0.345, road);
     for (const side of [-1, 1]) {
       m.box(ch, 0.41, z + side * 1.34, city.channelWidth + 1.9, 0.19, 0.12, "#aeae96");
       for (let x = ch - half; x <= ch + half; x += 2) m.box(x, 0.31, z + side * 1.34, 0.17, 0.51, 0.17, "#ded1af");
@@ -281,8 +283,8 @@ export function streetMesh(city) {
     for (let col = 0; col < city.xs.length; col++) {
       const index = row * city.xs.length + col,
         block = city.blocks[index],
-        x = city.xs[col],
-        z = city.zs[row],
+        x = city.xs[col] ?? 0,
+        z = city.zs[row] ?? 0,
         w = city.width,
         d = city.depth;
       if (!block) {
@@ -290,10 +292,10 @@ export function streetMesh(city) {
         continue;
       }
       m.tag(block.district.id);
-      streetPavement(m, "box", x, 0.04, z, w, 0.22, d, "#e0d2b6");
+      pavingBox(m, x, 0.04, z, w, 0.22, d, "#e0d2b6");
       m.ground(x, z, w - 0.55, d - 0.56, 0.274, "#b9c69c");
-      streetPavement(m, "ground", x, z, w - 0.1, 2.52, 0.283, "#d9ccb0");
-      streetPavement(m, "ground", x, z, w + 0.12, 1.65, 0.29, road);
+      pavingGround(m, x, z, w - 0.1, 2.52, 0.283, "#d9ccb0");
+      pavingGround(m, x, z, w + 0.12, 1.65, 0.29, road);
       for (const { side, plots, civicX } of block.frontages) {
         m.ground(civicX, z + side * 4.7, 8.58, 6.47, 0.305, "#c7bfaa");
         tree(m, civicX + 3.55, z + side * 7.13, index + 5, 0.31, 1.06);
@@ -305,12 +307,12 @@ export function streetMesh(city) {
         }
       }
       for (let i = 0; i < 4; i++) m.ground(x - 11 + i * 6.7, z + d / 2 + 2, 0.96, 0.075, 0.085, "#d7cfaf");
-      block.homes.forEach((p) => house(m, p));
+      block.homes.forEach((p) => house(m, drawn(p)));
       m.tag(null);
-      block.civic.forEach((p) => p.kind === "park" ? drawCityPark(m, p, false) : workplace(m, p));
+      block.civic.forEach((p) => p.kind === "park" ? drawCityPark(m, drawn(p), false) : workplace(m, drawn(p)));
       m.tag(null);
     }
-  city.streetPaths = buildStreetPaths(city, false, city.architecture === "roman");
+  city.streetPaths = neighborhoodPaths(city, city.architecture === "roman");
   paintStreetPaths(m, city.streetPaths, city, false);
   return m;
 }

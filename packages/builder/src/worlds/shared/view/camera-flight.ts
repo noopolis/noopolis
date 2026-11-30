@@ -1,9 +1,20 @@
-// @ts-nocheck
-const ease = (t) => t * t * (3 - 2 * t);
+import type { SceneCamera } from "../layout/scene-camera.ts";
+
+const ease = (t: number): number => t * t * (3 - 2 * t);
+
+// The orbit state a flight moves: the view angles, the zoom and the pan.
+export interface FlightState { yaw: number; tilt: number; zoom: number; orbitPan: { x: number; y: number } }
+export type Pose = (t: number) => void;
+
+export interface CameraFlight {
+  start(pose: Pose, done?: () => void): void;
+  cancel(): void;
+  readonly active: boolean;
+}
 
 // Rebase the displayed view onto the destination's pivot without moving it
 // on screen. The same pose can follow a free flight or the stairs animation.
-export function framingPose(state, from, to, baseFit, offsetX = 0, offsetY = 0) {
+export function framingPose(state: FlightState, from: SceneCamera, to: SceneCamera, baseFit: number, offsetX = 0, offsetY = 0): Pose {
   const at = from.project(to.center);
   const dx = at.x + offsetX - to.w / 2, dy = at.y + offsetY - to.h / 2;
   const yaw = state.yaw, tilt = state.tilt;
@@ -19,27 +30,28 @@ export function framingPose(state, from, to, baseFit, offsetX = 0, offsetY = 0) 
   };
 }
 
-export function cameraFlight(signal) {
+export function cameraFlight(signal: AbortSignal): CameraFlight {
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
-  let frame = 0, arrive;
+  let frame = 0, arrive: (() => void) | null = null;
 
-  function cancel() {
+  function cancel(): void {
     cancelAnimationFrame(frame);
     frame = 0;
     arrive = null;
   }
-  function start(pose, done) {
+  function start(pose: Pose, done?: () => void): void {
     cancel();
     const began = performance.now();
-    arrive = () => {
+    const finish = (): void => {
       cancel();
       pose(1);
       done?.();
     };
-    if (motion.matches) return arrive();
-    function tick(now) {
+    arrive = finish;
+    if (motion.matches) return finish();
+    function tick(now: number): void {
       const t = Math.max(0, (now - began) / 640);
-      if (t >= 1) return arrive();
+      if (t >= 1) return finish();
       frame = requestAnimationFrame(tick);
       pose(ease(t));
     }

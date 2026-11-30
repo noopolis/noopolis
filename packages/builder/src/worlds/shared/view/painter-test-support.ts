@@ -3,7 +3,7 @@
 import { citySoftwarePainter } from "./city-software-painter.ts";
 import type { SceneCamera } from "../layout/scene-camera.ts";
 import { scenePainter, type DistrictScene, type Overlay, type TrafficItem } from "./scene-painter.ts";
-import type { SceneMesh } from "./scene-mesh.ts";
+import type { SceneMesh } from "../three/scene-input.ts";
 
 export type Backend = "webgl" | "software";
 

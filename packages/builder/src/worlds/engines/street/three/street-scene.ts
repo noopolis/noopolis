@@ -1,0 +1,198 @@
+// The shapes of a built street scene, as metropolisScene, neighborhoodScene and romanEmpireScene return it.
+// Every street file that reads a scene imports these names instead of declaring a private view.
+import type { authoredPublicServices, Person, Society, Team } from "@noopolis/model";
+import type { CityDistrict, CityLayout, CityPlace, PlacePlan } from "../../../shared/layout/city-layout.ts";
+import type { CityMesh } from "../../../shared/three/city-mesh.ts";
+import type { DistrictFootprint } from "../layout/street-district-footprints.ts";
+import type { Point2, Point3, StreetNetwork } from "../layout/street-path-types.ts";
+import type { StreetRoute } from "./street-router-types.ts";
+import type { MetropolisLayout as LaidOutMetropolis } from "../../../shared/three/metropolis-types.ts";
+
+// [left, right, near, far] in the ground plane.
+export type StreetBounds = [number, number, number, number];
+
+// One room of a floor plan. Household and venue plans name a type; embedded building plans do not.
+export interface StreetRoom { type?: string; name: string; people: Person[]; child?: boolean }
+// The floors of a place, bottom first. An apartment stack has floors only.
+export interface StreetPlan { floors: StreetRoom[][]; rooms?: StreetRoom[]; bedrooms?: number }
+
+// The mesh span (first to end vertex) and size of one building shell, which the cutaway renderer lifts as a unit.
+export interface StreetShell { width: number; depth: number; base: number; height: number; first: number; end: number }
+// A name set into the mesh: where it hangs, and the run of faces that draw it.
+export interface StreetSign { name: string; at: Point3; width: number; height: number; firstFace: number; faceCount: number }
+
+// A drawn building. The layout creates it without shell, entrance and anchor; the mesh builders
+// fill those in before any scene is returned, so a built scene always has them.
+export interface StreetBuilding {
+  id: string;
+  name: string;
+  kind: string;
+  use: string;
+  members: Person[];
+  plan: StreetPlan;
+  district: string;
+  x: number;
+  z: number;
+  side: number;
+  // Metropolis only: the seeded look and the office tower rank.
+  variant?: number;
+  tower?: number;
+  group?: Team;
+  cityArchitecture?: string;
+  childSkin?: string | null;
+  shell: StreetShell;
+  entrance: Point3;
+  anchor: Point3;
+  // Parks only: the standing place, the gravel branches and their tips.
+  stay?: Point3;
+  rest?: Point3[];
+  parkPaths?: [Point3, Point3][];
+  roofSign?: StreetSign;
+  parkSign?: StreetSign;
+  // The regional city this building was composed into.
+  cityId?: string;
+  // The destinations inside: one per household of an apartment stack, otherwise one for the building.
+  unitSites: StreetSite[];
+}
+
+// A place a person can be sent to: a layout place with the building that holds it and its floor.
+export interface StreetSite extends Omit<CityPlace, "plan"> {
+  plan: StreetPlan;
+  building: StreetBuilding;
+  floor: number;
+}
+
+// The transport options a project saved, and the services its Simfile declares.
+export type PublicTransport = NonNullable<Society["liveSession"]>["publicTransport"];
+export type PublicServices = ReturnType<typeof authoredPublicServices>;
+
+// The unit of a layout before its mesh is drawn: the drawing fills in shell, entrance and anchor on these very objects.
+export const drawn = (place: CityPlace): StreetBuilding => place as Omit<StreetBuilding, "plan"> & { plan: PlacePlan };
+
+// A block of the metropolis grid with the buildings on its four lots.
+export interface MetropolisBlock { district: string; sites: StreetBuilding[]; x: number; z: number; width: number; depth: number }
+
+// What metropolisLayout returns: the grid of blocks, the buildings on it and who stays where.
+export interface MetropolisLayout {
+  id: string;
+  places: Map<string, StreetSite>;
+  buildings: Map<string, StreetBuilding>;
+  memberships: Map<string, StreetSite[]>;
+  districts: Map<string, CityDistrict>;
+  blocks: MetropolisBlock[];
+  canalX: number | null;
+  canalWidth: number;
+  streetWidth: number;
+  bounds: StreetBounds;
+  publicTransport?: PublicTransport | undefined;
+  authoredServices?: PublicServices | undefined;
+  streetPaths?: StreetNetwork;
+}
+// What cityLayout returns once the neighborhood scene has added its transport and street paths.
+export interface NeighborhoodLayout extends CityLayout {
+  publicTransport?: PublicTransport | undefined;
+  authoredServices?: PublicServices | undefined;
+  streetPaths?: StreetNetwork;
+}
+
+// A district of the scene. Regional scenes also carry the town it sits in.
+export interface StreetDistrict { id: string; name: string; bounds: StreetBounds; places: (CityPlace | StreetSite)[]; parent?: string }
+
+interface RegionBase {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  parent: string;
+  pickId: string;
+  bounds: StreetBounds;
+  anchor: Point3;
+  places: StreetSite[];
+}
+// A settlement placed on the empire map.
+export interface TownRegion extends RegionBase {
+  type: "capital" | "port" | "town";
+  halfWidth: number;
+  halfDepth: number;
+  gate: Point2;
+  settlements: never[];
+}
+// A group of towns ruled from one hub.
+export interface ProvinceRegion extends RegionBase {
+  type: "province";
+  from: number;
+  to: number;
+  settlements: TownRegion[];
+}
+export type StreetRegion = TownRegion | ProvinceRegion;
+
+// A stop furnished with its sign or shelter.
+export interface TransitStation {
+  at: Point3;
+  walk: Point3;
+  ride: Point3;
+  name: string;
+  mode: string;
+  terminal: boolean;
+  id: string;
+  stop: string;
+  line: string;
+}
+// The furnished public transport of a scene.
+export interface StreetTransit {
+  stations: Map<string, TransitStation>;
+  names: Map<string, Map<string, string>>;
+  physicalStops: Map<string, Map<string, string>>;
+  managed: Set<string>;
+  explicit: boolean;
+  modes: Set<string>;
+  odometer: boolean;
+}
+
+// What every street skin returns. Each skin fills the fields of its own layout.
+export type StreetScene = {
+  // The empire map has no id of its own, no block grid and no resident scale.
+  id?: string;
+  mesh: CityMesh;
+  bounds: StreetBounds;
+  height: number;
+  // The size of a person relative to a metropolis building.
+  residentScale?: number;
+  buildings: Map<string, StreetBuilding>;
+  places: Map<string, StreetSite>;
+  memberships: Map<string, StreetSite[]>;
+  districts: Map<string, StreetDistrict>;
+  streetPaths: StreetNetwork;
+  districtFootprints?: Map<string, DistrictFootprint>;
+  blocks?: MetropolisBlock[];
+  publicTransport?: PublicTransport | undefined;
+  authoredServices?: PublicServices | undefined;
+  transit?: StreetTransit;
+  streetRouter?: StreetRoute;
+  // Metropolis: the canal's centre line (null without one) and the street width.
+  canalX?: number | null;
+  canalWidth?: number;
+  streetWidth?: number;
+  // Neighborhood: the grid of lots and its channel.
+  architecture?: string;
+  xs?: number[];
+  zs?: number[];
+  width?: number;
+  depth?: number;
+  gap?: number;
+  channelX?: number;
+  channelWidth?: number;
+  canal?: boolean;
+  // Roman empire: the settlements and provinces, the map scale and the sea.
+  regions?: Map<string, StreetRegion>;
+  scale?: number;
+  waterPolygons?: Point2[][];
+};
+
+// The metropolis layout hands its buildings over before any is drawn. The mesh builders fill in each shell span,
+// entrance and anchor on these same objects, so the layout is read as a drawn one from there on.
+export const drawnMetropolis = (layout: LaidOutMetropolis): MetropolisLayout => layout as MetropolisLayout;
+
+// The fields of a built street scene that routing reads. A scene fits.
+export type RouterCity = Pick<StreetScene, "bounds" | "mesh" | "streetPaths"> &
+  Partial<Pick<StreetScene, "id" | "residentScale" | "buildings" | "places" | "transit">>;

@@ -1,17 +1,21 @@
-// @ts-nocheck
+import type { MeshSink } from "./city-mesh.ts";
+import type { Bed, BedRoom, PlacedBed, Point3 } from "./interior-types.ts";
 import { robotPillowHeight, robotPillowOffset } from "./robot-body-sleep.ts";
 
-export const modernBedding = { depth: 2.18, mattress: .64, quilt: .72, pillowInset: .72, pillowDepth: .42, pillowColor: "#fff0ce" };
-export const romanBedding = { depth: 1.94, mattress: .76, quilt: .81, pillowInset: .55, pillowDepth: .32, pillowColor: "#e2c393" };
+export interface Bedding {
+  depth: number; mattress: number; quilt: number; pillowInset: number; pillowDepth: number; pillowColor: string;
+}
+export const modernBedding: Bedding = { depth: 2.18, mattress: .64, quilt: .72, pillowInset: .72, pillowDepth: .42, pillowColor: "#fff0ce" };
+export const romanBedding: Bedding = { depth: 1.94, mattress: .76, quilt: .81, pillowInset: .55, pillowDepth: .32, pillowColor: "#e2c393" };
 const sleeper = { width: .8, pillowToAntenna: .32, pillowToToes: .96 };
 
 // A berth belongs to its bedroom's original resident, even if they work in a different room by day.
-export function bedPillows(mesh, room, x, z, width, bedding) {
+export function bedPillows(mesh: MeshSink, room: BedRoom, x: number, z: number, width: number, bedding: Bedding): Bed[] {
   const { depth, mattress, quilt, pillowInset, pillowDepth, pillowColor } = bedding, pillowZ = z - pillowInset;
   const people = room.sleepers ?? room.people;
   const count = Math.max(1, people.length);
   const lane = width / count;
-  const beds = [];
+  const beds: Bed[] = [];
   for (let i = 0; i < count; i++) {
     const p = people[i], scale = room.child || p?.householdRole === "child" ? .77 : 1;
     const px = x + (i + .5 - count / 2) * lane;
@@ -24,7 +28,8 @@ export function bedPillows(mesh, room, x, z, width, bedding) {
 
 // A city shell can squeeze one horizontal axis. Hold the helmet over its pillow
 // and give the actual bed limits priority if an adult would overlap the next berth.
-export function projectBeds(beds, project, sx, sy, sz) {
+export function projectBeds(beds: readonly Bed[], project: (point: Point3) => Point3, sx: number, sy: number,
+  sz: number): PlacedBed[] {
   return beds.map(bed => {
     const scale = Math.min(bed.scale * sy, bed.lane * sx / sleeper.width,
       bed.headroom * sz / sleeper.pillowToAntenna, bed.footroom * sz / sleeper.pillowToToes);

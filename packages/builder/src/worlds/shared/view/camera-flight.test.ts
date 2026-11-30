@@ -1,13 +1,14 @@
-// @ts-nocheck
 import { choosePlace, openPlaceFinder } from "../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { framingPose } from "./camera-flight.ts";
 import { canalWard } from "../../../simulation/catalog/index.ts";
 import { sceneCamera as cityCamera, moveCamera } from "../layout/scene-camera.ts";
-import { emptyWorkspace, STORAGE } from "@noopolis/model";
+import { emptyWorkspace, STORAGE, type Workspace } from "@noopolis/model";
 
-const near = (a, b) => assert.ok(Math.abs(a - b) < 0.00001, a + " should be near " + b);
+declare global { interface Window { originalCityCanvas?: Element } }
+
+const near = (a: number, b: number): void => assert.ok(Math.abs(a - b) < 0.00001, a + " should be near " + b);
 
 test("the first frame preserves every landmark and the destination tracks straight to the center", () => {
   const town = [-80, 90, -55, 72], house = [41, 48, 22, 27];
@@ -38,18 +39,18 @@ test("the first frame preserves every landmark and the destination tracks straig
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("district and house clicks ease on the same split-view canvas and hand back control mid-flight",
   { skip: !driver, timeout: 30000 }, async t => {
-    const { chromium } = await import(driver);
+    const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
     const browser = await chromium.launch({ headless: true, channel: "chrome" });
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1500, height: 940 } });
-    const s = canalWard(12), errors = [];
+    const s = canalWard(12), errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
-    await page.addInitScript(({ key, workspace }) => {
+    await page.addInitScript(({ key, workspace }: { key: string; workspace: Workspace }) => {
       localStorage.setItem(key, JSON.stringify(workspace));
       sessionStorage.setItem("noopolis.view.v2." + workspace.active, JSON.stringify({ cityVersion: 2, cityTourSeen: true }));
     }, { key: STORAGE, workspace: { ...emptyWorkspace(), active: s.id, societies: [s] } });
     const url = new URL("../../../../dist/offline.html", import.meta.url);
-    url.search = new URLSearchParams({ page: "canvas", project: s.id });
+    url.search = new URLSearchParams({ page: "canvas", project: s.id }).toString();
     url.hash = "split";
     await page.context().setOffline(true);
     await page.goto(url.href);
@@ -60,14 +61,14 @@ test("district and house clicks ease on the same split-view canvas and hand back
     await page.clock.pauseAt(new Date(clock.getTime() + 1000));
     const city = world.locator("#orbit");
     await city.evaluate(c => { window.originalCityCanvas = c; });
-    const clickNode = id => world.locator('[data-orbit-id="' + id + '"]').evaluate(button => button.click());
+    const clickNode = (id: string) => world.locator('[data-orbit-id="' + id + '"]').evaluate(button => { if (button instanceof HTMLElement) button.click(); });
     const overview = await zoom();
     await clickNode("reedbank");
     const start = await zoom();
     await page.clock.runFor(256);
     const middle = await zoom();
     assert.equal(start, overview);
-    assert.ok(middle > start, [start, middle]);
+    assert.ok(middle > start, JSON.stringify([start, middle]));
     await clickNode("home-brook");
     const redirected = await zoom();
     await page.clock.runFor(192);
