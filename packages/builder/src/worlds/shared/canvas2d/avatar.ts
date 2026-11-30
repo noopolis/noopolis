@@ -1,15 +1,36 @@
-// Portrait markup for string-built overlays: a robot face canvas (painted by drawRobotAvatars) or a photo tile.
+// A person's portrait inside a world: a robot face canvas (painted by drawRobotAvatars) or a photo tile.
 import { initials, portraitOf, tone, type Person, type Society } from "@noopolis/model";
-import { esc as e, robotFaces } from "../../../ui/index.ts";
+import { robotFaces } from "../../../ui/index.ts";
 
-export function portraitTile(i: number, name: string): string {
-  if (!Number.isInteger(i) || i < 0 || i > 8)
-    return `<span aria-hidden="true" class="portrait initials">${e(initials(name))}</span>`;
-  return `<span aria-hidden="true" class="portrait photo" style="--px:${(i % 3) * 50}%;--py:${Math.floor(i / 3) * 50}%"></span>`;
+export type Portrait =
+  | { kind: "robot"; id: string }
+  | { kind: "photo"; x: number; y: number }
+  | { kind: "initials"; text: string };
+
+// The same portrait for a person whatever their name, role or group: it follows their id.
+export function portraitOfPerson(p: Pick<Person, "id" | "name" | "portrait">): Portrait {
+  if (robotFaces) return { kind: "robot", id: p.id };
+  const i = portraitOf(p);
+  if (!Number.isInteger(i) || i < 0 || i > 8) return { kind: "initials", text: initials(p.name) };
+  return { kind: "photo", x: (i % 3) * 50, y: Math.floor(i / 3) * 50 };
 }
-export function actorPortrait(p: Pick<Person, "id" | "name" | "portrait">): string {
-  return robotFaces
-    ? `<canvas class="portrait robot-portrait" data-robot="${e(p.id)}" aria-hidden="true"></canvas>`
-    : portraitTile(portraitOf(p), p.name);
+
+// <span class="avatar {tone}"> holding the portrait.
+export function avatarElement(s: Society, p: Person): HTMLSpanElement {
+  const avatar = document.createElement("span"), portrait = portraitOfPerson(p);
+  avatar.className = "avatar " + tone(s, p);
+  let face: HTMLElement;
+  if (portrait.kind === "robot") {
+    face = document.createElement("canvas");
+    face.className = "portrait robot-portrait";
+    face.dataset.robot = portrait.id;
+  } else {
+    face = document.createElement("span");
+    face.className = "portrait " + portrait.kind;
+    if (portrait.kind === "photo") face.style.cssText = `--px:${portrait.x}%;--py:${portrait.y}%`;
+    else face.textContent = portrait.text;
+  }
+  face.setAttribute("aria-hidden", "true");
+  avatar.append(face);
+  return avatar;
 }
-export const avatar = (s: Society, p: Person): string => `<span class="avatar ${tone(s, p)}">${actorPortrait(p)}</span>`;

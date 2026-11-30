@@ -23,8 +23,8 @@ export interface WorldUi {
   [state: string]: unknown;
 }
 
-// Opens the inspector on a person or group: (id, scroll, person).
-export type WorldInspect = (id: string, scroll?: boolean, person?: boolean) => void;
+// Opens the inspector on a person or group: (id, scroll, person, keepScene).
+export type WorldInspect = (id: string, scroll?: boolean, person?: boolean, keepScene?: boolean) => void;
 
 // Editor callbacks an engine may call (drop a preset, visit another scene, ...).
 export type WorldActions = Readonly<Record<string, unknown>>;
@@ -53,6 +53,8 @@ export interface WorldView {
   select?(): void;
   focus?(id: string): void;
   follow?(id: string): boolean;
+  // GPU geometries and textures a WebGL view still holds; both are zero once it is disposed.
+  memory?(): { geometries: number; textures: number } | null;
 }
 
 export interface WorldEngine {
