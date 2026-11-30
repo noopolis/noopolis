@@ -22,6 +22,8 @@ export * from "./project/routes.ts";
 export * from "./project/routine-places.ts";
 export * from "./project/scene-kind.ts";
 export * from "./project/street-road-changes.ts";
+export * from "./project/society-edits.ts";
+export * from "./project/project-outline.ts";
 export * from "./project/tool-wiring.ts";
 export * from "./project/weather-package.ts";
 export * from "./project/world-transport-modes.ts";
