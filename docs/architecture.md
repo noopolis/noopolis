@@ -5,13 +5,21 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 
 ## Repository
 
-- One pnpm workspace. `packages/builder` (`@noopolis/builder`) is the web app,
+- One pnpm workspace. `packages/model` (`@noopolis/model`) is the project
+  document, `packages/builder` (`@noopolis/builder`) the web app,
   `packages/noopolis` (`noopolis`) the CLI, `packages/registry` the presets,
   `website/` the static site.
-- The CLI depends on the builder, never the reverse. It imports builder modules
-  by package name, so every builder module it needs must be in the builder's
-  `files` list; a tarball test enforces it. It serves the builder's static
-  build from `@noopolis/builder/dist`.
+- `@noopolis/model` is DOM-free strict TypeScript: the zod schema and the types
+  inferred from it, validation, the skin registry, Simfile world packages, the
+  Spawnfile export and (`@noopolis/model/folder`, Node only) folder reading.
+  It imports no other workspace. The builder and the CLI both depend on it.
+- The street skins' geometry stays in the builder. The model's export and
+  folder reader take the preview session as a function, and callers pass
+  `liveSessionFiles` from `@noopolis/builder/live`.
+- The CLI depends on the model and the builder, never the reverse. It imports
+  builder modules by package name, so every builder module it needs must be in
+  the builder's `files` list; a tarball test enforces it. It serves the
+  builder's static build from `@noopolis/builder/dist`.
 - `exports/` in the CLI holds the harness files copied into exported projects.
   The builder build embeds them as text. They stay plain JavaScript because
   they run with plain `node` in the user's project.
@@ -36,8 +44,9 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 - `packages/builder/src` is split into feature folders, each behind an
   `index.js` barrel, in layers from bottom to top: core, graphics, robot,
   render, street-network, interiors, ui, city, street-places, live, export,
-  folder, world, summit, presets, orbit, building, street-view, scene, forms,
-  library, editor, app, plus `assets/`.
+  world, summit, presets, orbit, building, street-view, scene, forms,
+  library, editor, app, plus `assets/`. Every folder may import
+  `@noopolis/model`.
 - Files went where their imports put them, so the folder graph is acyclic.
   dependency-cruiser fails on cycles, orphans, unreachable modules,
   unresolvable imports, devDependencies in shipped code, relative imports
@@ -56,7 +65,7 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 - Each preset creates independent people and keeps its roles, layouts and
   ties. A saved society becomes one organization on the destination canvas.
   User presets stay in the browser's workspace.
-- Skins register once in `core/renderers`. Every engine draws an observed
+- Skins register once in the model's `skins/` registry. Every engine draws an observed
   frame through `setLiveFrame(frame)` and keeps no clock. A camera change or a
   skin change uses the current observations from the same run.
 - Street skins draw and route through one physical path network. Rooms supply
@@ -96,9 +105,22 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   track the remaining raw HTML writers and builder JavaScript files.
 - `pnpm verify` is the single pass/fail check and is exactly what CI runs.
 
+## Model package (phase 2 of the rewrite)
+
+- Types are the contract: each design type is `z.infer` of a schema in
+  `src/project/schema.ts`. `validateSociety` keeps its friendly rules and then
+  checks the schema, so it returns a typed `Society`.
+- Workspace tests and the builder's Vite config read the model's `src/`;
+  Node consumers load the tsup `dist/`, and `tsc -b` writes the declarations.
+- Exported project checks bundle the model's access and project config
+  source. A strict conversion keeps that code identical, but esbuild's
+  minified identifiers follow the source text, so `checks/wiring-support.cjs`
+  changes names whenever those files change.
+
 ## Planned
 
-- Extract a DOM-free model package from the builder.
+- Move `world/` into the model once street geometry no longer needs the
+  scene meshes.
 - Turn the skin registry into data.
 - Port the plain-JS panes to React.
 - Replace the canvas renderers with three.js.
