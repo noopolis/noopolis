@@ -12,4 +12,5 @@ export { installTransitServices } from "../engines/street/layout/street-transit-
 export { vehicleDescription, vehicleDisplay, vehicleNames } from "../engines/street/layout/vehicle-inspection.ts";
 export * from "./services.ts";
 export { skins } from "./skins.ts";
+export { behaviors } from "./behaviors.ts";
 export * from "./live-frame.ts";

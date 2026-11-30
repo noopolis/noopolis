@@ -1,10 +1,12 @@
-import { authoredPublicServices, authoredStreetTraffic, authoredTransportBodies, effectivePublicTransport, readPublicTransport } from "@noopolis/model";
+import { authoredPublicServices, authoredStreetTraffic, authoredTransportBodies, effectivePublicTransport, lineTuning, projectBehavior,
+  readPublicTransport } from "@noopolis/model";
 import type { PublicTransport, Society } from "@noopolis/model";
 import type { StreetNode } from "../../../shared/layout/street-paths-graph.ts";
 import { createStreetRouter } from "./street-paths.ts";
 import type { Point3 } from "./street-path-types.ts";
 import { frontageObstacles, furnishStop, furnishTrack } from "./street-transit-furniture.ts";
-import { busDispatches, defaultBusCount, railDispatches } from "./street-transit-fleet.ts";
+import { behaviors } from "../../../contract/behaviors.ts";
+import { busDispatches, busFleet, railDispatches } from "./street-transit-fleet.ts";
 import type { TransitLine, TransitMode } from "./street-transit-fleet.ts";
 import type { TransitLineRecord } from "./street-router-types.ts";
 import type { RouterCity } from "./street-scene.ts";
@@ -92,7 +94,8 @@ export function furnishTransit<C extends TransitCity>(city: C, project: Society,
     const fleetMode = transitMode(mode);
     if (mode === "bus" && selected?.buses) {
       const dispatches = busDispatches(all,scale,nativeBodies);
-      routes = new Set(dispatches.slice(0,selected.buses.count ?? defaultBusCount(all,dispatches.length)).flatMap(s => original(s.line)));
+      const fleet = lineTuning(projectBehavior(project, behaviors.preset), "bus").fleet;
+      routes = new Set(dispatches.slice(0,busFleet(all,dispatches.length,selected.buses.count,fleet)).flatMap(s => original(s.line)));
     } else if (rail(mode) && selected?.rail && fleetMode) {
       const starts = railDispatches(all,fleetMode,scale,nativeBodies) || [];
       nativeBodies.push(...starts.map(entry => entry.body));

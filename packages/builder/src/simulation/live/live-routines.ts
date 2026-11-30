@@ -1,4 +1,4 @@
-import { tripSites, permittedTripMode, readLocalTravelModes, tickMinutes, tripPlace } from "@noopolis/model";
+import { tripSites, permittedTripMode, readLocalTravelModes, tickMinutes, tripPlace, type BehaviorSettings } from "@noopolis/model";
 import type { installStreetNavigation, installStreetService, installTransitServices } from "../../worlds/contract/index.ts";
 import type { Person, SimWorld, Society, Trip } from "@noopolis/model";
 import type { ClearanceWorld } from "./street-clearance.ts";
@@ -79,7 +79,8 @@ export function decisionChoices(action: Record<string, unknown>, chance: number)
 type PlannedTrip = Trip & { from: string; to: string };
 interface Departure { key: string; route: string; tick: number; riders: Person[] }
 
-export function addRoutines(project: Society, world: LiveWorld, decisions: LiveDecision[], warnings: string[]): { startMinute: number; ticks: number } {
+export function addRoutines(project: Society, world: LiveWorld, decisions: LiveDecision[], warnings: string[],
+  behavior: BehaviorSettings = {}): { startMinute: number; ticks: number } {
   const places: NonNullable<LiveWorld["places"]> = {};
   const presence: Record<string, string> = {};
   const routes: NonNullable<LiveWorld["routes"]> = {};
@@ -90,7 +91,7 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
     return { label: site?.name || project.name, ...(site && "kind" in site && site.kind === "park" ? { kind: "square" } : {}) };
   };
   const people = [...project.people].sort((a, b) => a.id.localeCompare(b.id));
-  const journeys = new Map<Person, PlannedTrip[]>(), travelModes = readLocalTravelModes(project);
+  const journeys = new Map<Person, PlannedTrip[]>(), travelModes = readLocalTravelModes(project) ?? behavior.travelModes;
   const clockStart = project.liveSession?.startMinute ?? world.variables?.local_minute?.initial ?? 0;
   const afterStart = (time: string) => (minutesOf(time) - clockStart + 1440) % 1440;
   for (const person of people) {

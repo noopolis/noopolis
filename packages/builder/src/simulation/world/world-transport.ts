@@ -1,7 +1,7 @@
 import { sceneArchitecture, authoredTransportModes, configurePublicTransport, effectivePublicTransport, modernTransitCity, nativeWorld,
-  transportCity, transportPackages, localTravelModes, permittedTripMode, readLocalTravelModes, travelModeId,
+  transportCity, transportPackages, localTravelModes, permittedTripMode, projectBehavior, readLocalTravelModes, travelModeId,
   type PublicTransport, type Society } from "@noopolis/model";
-import { transitCapacity, streetContext, type StreetContext, type TransitCapacity } from "../../worlds/contract/index.ts";
+import { behaviors, transitCapacity, streetContext, type StreetContext, type TransitCapacity } from "../../worlds/contract/index.ts";
 import { sealWorldPopulation } from "./world-population-records.ts";
 import { isRecord } from "./world-types.ts";
 
@@ -52,7 +52,7 @@ function localOptions(project: Society): string[] {
 }
 
 function localState(project: Society) {
-  const options = localOptions(project), saved = readLocalTravelModes(project);
+  const options = localOptions(project), saved = readLocalTravelModes(project) ?? projectBehavior(project, behaviors.preset).travelModes;
   return { options, enabled: options.filter(id => !saved || saved.includes(id)) };
 }
 

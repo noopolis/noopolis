@@ -108,3 +108,9 @@ export function busDispatches(lines: TransitLine[], scale: number, occupied: Tra
 export function defaultBusCount(lines: TransitLine[], maximum: number): number {
   return Math.min(maximum, lines.reduce((count, line) => count + Math.ceil(line.stops.length / 6), 0));
 }
+
+// The buses a city runs: the project's own count, else its behavior's fleet within the space there is,
+// else one bus for every six stops.
+export function busFleet(lines: TransitLine[], maximum: number, count: number | undefined, fleet: number | undefined): number {
+  return count ?? (fleet === undefined ? defaultBusCount(lines, maximum) : Math.min(maximum, fleet));
+}

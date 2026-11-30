@@ -1,7 +1,8 @@
+import { lineTuning, type BehaviorSettings } from "@noopolis/model";
 import { busFootDistance } from "../../../shared/layout/street-bus-walk.ts";
 import type { BusPlace } from "../../../shared/layout/street-bus-walk.ts";
 import { serviceStations } from "../../../shared/layout/street-clearance-path.ts";
-import { busDispatches, defaultBusCount, railDispatches, transitSize } from "./street-transit-fleet.ts";
+import { busDispatches, busFleet, railDispatches, transitSize } from "./street-transit-fleet.ts";
 import type { TransitBody, TransitLine, TransitMode, TransitStop } from "./street-transit-fleet.ts";
 import type { NavigationWorld, ServiceLine } from "./street-transit-navigation.ts";
 
@@ -50,7 +51,6 @@ interface TransitWorld extends NavigationWorld {
 type ServiceEntry = [string, ServiceLine];
 type Choice = { id: string; service: ServiceLine; trip: Journey };
 
-const metresPerMinute: Record<string, number> = { bus: 12, train: 19, tram: 15 };
 const footSpeed = 4;
 
 function serviceKind(mode?: string): Kind | null {
@@ -58,11 +58,14 @@ function serviceKind(mode?: string): Kind | null {
   return name === "bus" ? "bus" : ["rail", "train", "tram"].includes(name ?? "") ? "rail" : null;
 }
 
-function declareLine(world: TransitWorld, line: TransitLine, mode: TransitMode, scale: number, minutes: number, starts: TransitStop[], managed: boolean) {
-  const terminal = managed && line.terminal;
+// How lines run: the behavior's tuning per line kind, the tick length and the street scale.
+interface LineRun { behavior: BehaviorSettings; scale: number; minutes: number }
+
+function declareLine(world: TransitWorld, line: TransitLine, mode: TransitMode, run: LineRun, starts: TransitStop[], managed: boolean) {
+  const terminal = managed && line.terminal, { scale, minutes } = run, { speed, dwell } = lineTuning(run.behavior, mode);
   const stops = line.stops.map(stop => ({
-    id: stop.id, dwell_ticks: stop.id === terminal ? Math.max(2, Math.ceil(15 / minutes)) : 1,
-    travel_ticks: Math.max(1, Math.ceil(stop.path.length / (metresPerMinute[mode]! * scale * minutes))),
+    id: stop.id, dwell_ticks: stop.id === terminal ? Math.max(2, Math.ceil(dwell / minutes)) : 1,
+    travel_ticks: Math.max(1, Math.ceil(stop.path.length / (speed * scale * minutes))),
     path: stop.stations || serviceStations(stop.path),
   }));
   world.services ??= {};
@@ -77,29 +80,30 @@ function declareLine(world: TransitWorld, line: TransitLine, mode: TransitMode, 
   }
 }
 
-function legacyBuses(world: TransitWorld, lines: TransitLine[], scale: number, minutes: number) {
+function legacyBuses(world: TransitWorld, lines: TransitLine[], run: LineRun) {
   for (const line of lines) {
     const count = Math.ceil(line.stops.length / 6);
     const starts = Array.from({ length: count }, (_, i) => line.stops[Math.floor(i * line.stops.length / count)]!);
-    declareLine(world, line, "bus", scale, minutes, starts, false);
+    declareLine(world, line, "bus", run, starts, false);
   }
   return lines.length > 0;
 }
 
-function installSelected(world: TransitWorld, options: TransitOptions, router: TransitRouter, scale: number, minutes: number) {
+function installSelected(world: TransitWorld, options: TransitOptions, router: TransitRouter, run: LineRun) {
+  const { scale } = run;
   const existing = new Set<Kind | null>(Object.values(world.services || {}).map(service => serviceKind(service.mode)));
   let changed = false;
   if (options.rail && !existing.has("rail")) {
     const trains = railDispatches(router.railLines, options.rail.mode, scale, Object.values(world.bodies || {}));
     if (!trains) throw Error("The rail platforms are occupied. Free a platform for the " + options.rail.mode + ".");
     for (const { line, stop } of trains) {
-      declareLine(world, line, options.rail.mode, scale, minutes, [stop], true);
+      declareLine(world, line, options.rail.mode, run, [stop], true);
       changed = true;
     }
   }
   if (options.buses && !existing.has("bus")) {
     const lines = router.busLines, launches = busDispatches(lines, scale, Object.values(world.bodies || {}));
-    const count = options.buses.count ?? defaultBusCount(lines, launches.length);
+    const count = busFleet(lines, launches.length, options.buses.count, lineTuning(run.behavior, "bus").fleet);
     if (count > launches.length) throw Error("This street layout has space for up to " + launches.length + " buses.");
     const byLine = new Map<TransitLine, TransitStop[]>();
     for (const { line, stop } of launches.slice(0, count)) {
@@ -107,7 +111,7 @@ function installSelected(world: TransitWorld, options: TransitOptions, router: T
       byLine.get(line)!.push(stop);
     }
     for (const [line, starts] of byLine) {
-      declareLine(world, line, "bus", scale, minutes, starts, true);
+      declareLine(world, line, "bus", run, starts, true);
       changed = true;
     }
   }
@@ -157,7 +161,9 @@ function recordStations(session: TransitSession, world: TransitWorld, router: Tr
 
 // A source owns its existing service timetable and bodies. An explicit
 // package can add another transport mode without changing that timetable.
-export function installTransitServices(world: TransitWorld, session: TransitSession, getStreets: () => TransitStreets | undefined, readTickMinutes: () => number, authored?: boolean): boolean {
+// The project's behavior tunes the lines it adds.
+export function installTransitServices(world: TransitWorld, session: TransitSession, getStreets: () => TransitStreets | undefined,
+  readTickMinutes: () => number, authored?: boolean, behavior: BehaviorSettings = {}): boolean {
   const options = session.publicTransport, existing = world.services;
   const pending = Object.entries(world.routes || {}).filter(([, route]) => {
     const kind = serviceKind(route.mode);
@@ -171,9 +177,10 @@ export function installTransitServices(world: TransitWorld, session: TransitSess
     return true;
   }
   const { city, router, locate } = streets, scale = city.residentScale || 1, minutes = readTickMinutes();
+  const run: LineRun = { behavior, scale, minutes };
   let changed = false;
-  if (options) changed = installSelected(world, options, router, scale, minutes);
-  else if (existing === undefined && (!authored || pending.length)) changed = legacyBuses(world, router.busLines, scale, minutes);
+  if (options) changed = installSelected(world, options, router, run);
+  else if (existing === undefined && (!authored || pending.length)) changed = legacyBuses(world, router.busLines, run);
   recordStations(session, world, router);
   if (!pending.length) return changed;
   const active = new Set(Object.values(world.bodies || {}).map(b => b.service?.line));
