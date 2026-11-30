@@ -7,8 +7,10 @@ import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { buildingLayout } from "../../../shared/layout/building-layout.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-async function openProject(browser, s, { software = false, width = 1440, place } = {}) {
+async function openProject(browser, s, { software = false, width = 1440, place, clock = false } = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
+  // A test that needs a frame in the middle of an animation drives time itself.
+  if (clock) await page.clock.install();
   const failures = [];
   page.on("pageerror", (e) => failures.push(e.message));
   await page.addInitScript(
@@ -122,30 +124,26 @@ test(
     const browser = await chromium.launch({ headless: true, channel: "chrome" });
     t.onTestFinished(() => browser.close());
     const s = projectFromTemplate(presets.find((p) => p.id === "preset-ward-assembly"));
-    const { page, failures } = await openProject(browser, s);
+    const { page, failures } = await openProject(browser, s, { clock: true });
     const pane = page.locator(".building-pane"),
       stairs = page.getByRole("button", { name: "Take stairs down" });
     const canvas = await page.locator("#orbit").elementHandle();
-    const seen = await pane.evaluate(
-      (el) =>
-        new Promise((resolve) => {
-          const observations = [];
-          const observer = new MutationObserver(() => {
-            const at = Number(el.dataset.floorPosition);
-            const groups = [...el.querySelectorAll(".city-wall-contours g")];
-            if (at > 3 && at < 4 && groups.length === 2 && !observations.length) {
-              observations.push({ at, weights: groups.map((g) => Number(g.style.opacity)) });
-              el.querySelector('.floor-stepper [data-step="1"]').click();
-            }
-            if (observations.length && at === 4 && groups.length === 1) {
-              observer.disconnect();
-              resolve(observations[0]);
-            }
-          });
-          observer.observe(el, { attributes: true, attributeFilter: ["data-floor-position"] });
-          el.querySelector('.floor-landing [data-step="-1"]').click();
-        }),
-    );
+    // Reverse the cut part way down the stairs at a fixed moment, however slowly frames arrive.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await pane.locator('.floor-landing [data-step="-1"]').evaluate((el) => el.click());
+    await page.clock.runFor(200);
+    const midway = () =>
+      pane.evaluate((el) => ({
+        at: Number(el.dataset.floorPosition),
+        weights: [...el.querySelectorAll(".city-wall-contours g")].map((g) => Number(g.style.opacity)),
+      }));
+    const seen = await midway();
+    assert.ok(seen.at > 3 && seen.at < 4 && seen.weights.length === 2, JSON.stringify(seen));
+    await pane.locator('.floor-stepper [data-step="1"]').evaluate((el) => el.click());
+    await page.clock.runFor(1000);
+    const back = await midway();
+    assert.ok(back.at === 4 && back.weights.length === 1, JSON.stringify(back));
+    await page.clock.resume();
     assert.ok(
       seen.weights.every((a) => a > 0 && a < 1) && Math.abs(seen.weights[0] + seen.weights[1] - 1) < 0.001,
     );
