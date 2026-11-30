@@ -3,11 +3,11 @@
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
 import type { Point, SceneCamera, Vec3 } from "../layout/scene-camera.ts";
 import type { GpuMemory } from "../three/surface.ts";
-import { visibleSpans } from "../canvas2d/city-mesh.js";
-import { atmosphereOrder } from "../canvas2d/city-atmosphere-order.js";
-import { citySoftwarePainter } from "../canvas2d/city-software-painter.js";
-import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../canvas2d/robot-body-render.js";
-import { trafficVisible } from "../canvas2d/traffic-render.js";
+import { visibleSpans } from "../three/city-mesh.ts";
+import { atmosphereOrder } from "../layout/city-atmosphere-order.ts";
+import { citySoftwarePainter } from "./city-software-painter.ts";
+import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/robot-body-render.ts";
+import { trafficVisible } from "../layout/traffic-render.ts";
 import type {
   AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, LayerDraw, SceneFrame, SceneLighting, Span,
 } from "../three/scene-frame.ts";

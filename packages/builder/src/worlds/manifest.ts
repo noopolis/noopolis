@@ -4,13 +4,13 @@ import type { EngineId, WorldEngine } from "./contract/world-engine.ts";
 import { buildingEngine } from "./engines/building/index.ts";
 import { hierarchyEngine } from "./engines/hierarchy/index.ts";
 import { streetEngine } from "./engines/street/index.ts";
-import { createMountScene } from "./host/mount-scene.js";
-import { createSceneThumbnail } from "./host/scene-thumbnail.js";
+import { createMountScene } from "./host/mount-scene.ts";
+import { createSceneThumbnail } from "./host/scene-thumbnail.ts";
 import { sceneCamera } from "./shared/layout/scene-camera.ts";
 import { placeAt as pickPlace } from "./shared/view/scene-picking.ts";
-import { drawRobotAvatar as paintRobotAvatar, drawRobotAvatars as paintRobotAvatars } from "./shared/canvas2d/robot-avatars.js";
-import { createFinderMap as finderMap } from "./engines/street/canvas2d/street-finder-map.js";
-import { streetMesh as drawnStreetMesh } from "./engines/street/canvas2d/city-blocks.js";
+import { drawRobotAvatar as paintRobotAvatar, drawRobotAvatars as paintRobotAvatars } from "./shared/view/robot-avatars.ts";
+import { createFinderMap as finderMap } from "./engines/street/view/street-finder-map.ts";
+import { streetMesh as drawnStreetMesh } from "./engines/street/three/city-blocks.ts";
 
 export const worldEngines = {
   street: streetEngine,

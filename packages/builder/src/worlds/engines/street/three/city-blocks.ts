@@ -1,0 +1,316 @@
+// @ts-nocheck
+import { mountRoofName } from "../../../shared/three/city-signs.ts";
+import { drawCityPark } from "./city-parks.ts";
+import { cityMesh, illuminated } from "../../../shared/three/city-mesh.ts";
+import { buildStreetPaths } from "../layout/street-paths-layout.ts";
+import { paintStreetPaths } from "./street-paths-paint.ts";
+import { streetPavement } from "../layout/street-light-surfaces.ts";
+import { civicStyles } from "@noopolis/model";
+import { workplaceDetails } from "../layout/workplace-details.ts";
+
+const roofs = ["#b76b50", "#557e82", "#db9265", "#a25d55", "#71868a", "#c58a5c", "#7b8f79"];
+const plaster = ["#f1d9aa", "#edd1ac", "#d2d9bb", "#f3d7bf", "#e7ca9f"];
+const foliage = ["#83a96d", "#9db571", "#63947d", "#aec67e", "#75a889"];
+function seed(id) {
+  let n = 2166136261;
+  for (const ch of id) n = Math.imul(n ^ ch.charCodeAt(0), 16777619);
+  return n >>> 0;
+}
+
+function tree(m, x, z, k = 0, base = 0.28, size = 1) {
+  const col = foliage[k % foliage.length];
+  m.oval(x + 0.32 * size, base + 0.015, z + 0.2 * size, 0.92 * size, 0.59 * size, "#97a581");
+  m.box(x, base, z, 0.22 * size, 1.05 * size, 0.21 * size, "#8f7759");
+  m.crown(x, base + 0.66 * size, z, 0.97 * size, 1.78 * size, col);
+}
+function bench(m, x, z) {
+  m.box(x - 0.48, 0.29, z, 0.14, 0.32, 0.39, "#636f63");
+  m.box(x + 0.48, 0.29, z, 0.14, 0.32, 0.39, "#636f63");
+  m.box(x, 0.57, z, 1.42, 0.12, 0.4, "#bf9264");
+  m.box(x, 0.72, z - 0.18, 1.42, 0.23, 0.09, "#cca371");
+}
+function boat(m, x, z, col) {
+  m.box(x, -0.25, z, 1.05, 0.33, 3.7, "#554f49");
+  m.box(x, 0.04, z, 1.04, 0.14, 3.45, "#d1ac78");
+  m.box(x, 0.18, z - 0.16, 0.92, 0.55, 2.46, col);
+  m.box(x, 0.72, z - 0.16, 1.01, 0.1, 2.56, "#e1d5ae");
+  for (const side of [-1, 1])
+    for (const offset of [-0.83, -0.18, 0.46])
+      m.box(x + 0.47 * side, 0.38, z + offset, 0.024, 0.18, 0.38, "#a7d2cb");
+}
+export function house(m, p) {
+  const k = seed(p.id),
+    x = p.x,
+    z = p.z,
+    front = -p.side;
+  const n = p.plan.bedrooms,
+    townhouse = k % 6 < 2,
+    gabled = k % 4 === 2;
+  const w = townhouse ? 2.65 : 2.75 + Math.min(n, 5) * 0.18,
+    d = townhouse ? 3.89 : 2.94 + (k % 3) * 0.22;
+  const h = 1.59 + Math.min(2, Math.floor(n / 3)) * 0.64 + (townhouse ? 1.06 : 0);
+  const col = plaster[k % plaster.length],
+    roof = roofs[(k >>> 5) % roofs.length],
+    y = 0.33;
+  p.shell = { width: w, depth: d, base: y + 0.18, height: h, first: m.vertices.length / 6 };
+  const faceZ = z + front * (d / 2 + 0.018);
+  m.tag(p.id);
+  m.face(
+    [
+      [x - w / 2, y + 0.005, z - d / 2],
+      [x + w / 2, y + 0.005, z - d / 2],
+      [x + w / 2 + 1.04, y + 0.005, z - d / 2 + 0.74],
+      [x + w / 2 + 1.04, y + 0.005, z + d / 2 + 0.74],
+      [x - w / 2 + 0.65, y + 0.005, z + d / 2 + 0.74],
+    ],
+    "#929c80",
+  );
+  m.ground(x, z + front * 2.07, 0.73, 1.35, y + 0.025, "#d7c9af");
+  m.box(x, y, z, w + 0.13, 0.18, d + 0.13, "#bdac90");
+  m.box(x, y + 0.18, z, w, h, d, col);
+  m.box(x, y + h + 0.15, z, w + 0.18, 0.12, d + 0.18, "#916f56");
+  const eave = y + h + 0.27,
+    rise = 1.03 + (k % 4) * 0.1;
+  if (gabled) {
+    const left = x - w / 2 - 0.17,
+      right = x + w / 2 + 0.17,
+      far = z - d / 2 - 0.2,
+      near = z + d / 2 + 0.2;
+    m.face(
+      [
+        [left, eave, far],
+        [x, eave + rise, far],
+        [x, eave + rise, near],
+        [left, eave, near],
+      ],
+      roof,
+      0.86,
+    );
+    m.face(
+      [
+        [right, eave, far],
+        [x, eave + rise, far],
+        [x, eave + rise, near],
+        [right, eave, near],
+      ],
+      roof,
+    );
+    for (const zz of [near, far])
+      m.face(
+        [
+          [left, eave, zz],
+          [x, eave + rise, zz],
+          [right, eave, zz],
+        ],
+        col,
+        0.86,
+      );
+    m.box(x, eave + rise - 0.025, z, 0.12, 0.08, d + 0.44, roof);
+    m.box(x, eave + 0.25, faceZ + front * 0.2, 0.42, 0.31, 0.09, "#68898a");
+  } else {
+    m.roof(x, eave, z, w + 0.37, rise, d + 0.43, roof, col, k % 3 === 0 ? 0.43 : 0);
+    m.box(x, eave + rise - 0.025, z, w * 0.79, 0.07, 0.12, roof);
+    if (townhouse) m.box(x - w * 0.24, y + h + 0.52, z + front * d * 0.33, 0.77, 0.35, 0.55, col);
+  }
+  const doorX = x + w * 0.2;
+  p.entrance = [doorX, y + 0.18, faceZ];
+  m.box(...p.entrance, 0.56, 0.99, 0.065, "#627971");
+  m.box(doorX, y + 1.23, faceZ + front * 0.12, 0.83, 0.1, 0.39, roof);
+  for (const wx of [-w * 0.28, -w * 0.02]) {
+    m.box(x + wx, y + 0.66, faceZ, 0.46, 0.63, 0.061, "#fbdfa6");
+    m.box(x + wx, y + 0.71, faceZ + front * 0.04, 0.35, 0.49, 0.047, illuminated("#66868a", k % 4 !== 0 || wx < -w * .1));
+    m.box(x + wx, y + 0.91, faceZ + front * 0.068, 0.38, 0.055, 0.04, "#decda3");
+  }
+  if (h > 2.5)
+    for (const dx of [-0.55, 0.54]) {
+      m.box(x + dx, y + h - 0.61, faceZ, 0.48, 0.59, 0.077, "#f3dfba");
+      m.box(x + dx, y + h - 0.55, faceZ + front * 0.055, 0.37, 0.46, 0.045, illuminated("#647f83", dx > 0));
+    }
+  for (const side of [-1, 1])
+    for (const wz of [-0.68, 0.63]) {
+      m.box(x + side * (w / 2 + 0.02), y + 0.66, z + wz, 0.05, 0.61, 0.54, "#f1dfb4");
+      m.box(x + side * (w / 2 + 0.06), y + 0.72, z + wz, 0.025, 0.47, 0.41, illuminated("#749396", wz * side > 0));
+    }
+  if (k % 3 !== 1) {
+    m.box(x - w * 0.23, y + h + 0.8, z - 0.26, 0.43, 0.89, 0.46, "#b77f65");
+    m.box(x - w * 0.23, y + h + 1.66, z - 0.26, 0.53, 0.12, 0.55, "#dbc3a0");
+  } else {
+    m.roof(x + w * 0.22, y + h + 0.63, z + front * 0.64, 0.92, 0.38, 0.9, roof, col);
+    m.box(x + w * 0.22, y + h + 0.27, z + front * 0.7, 0.78, 0.43, 0.63, col);
+  }
+  if (k % 3 === 0) {
+    m.box(x - 0.12, y + 0.03, z - front * 2.15, w + 0.43, 0.39, 0.23, "#86a46f");
+    m.box(x + w * 0.56, y + 0.03, z - front * 1.04, 0.18, 0.35, 1.98, "#a6b589");
+  }
+  mountRoofName(m, p);
+  p.shell.end = m.vertices.length / 6;
+  p.anchor = [x, y + h + 1.05, z];
+}
+function workplace(m, p) {
+  const k = seed(p.id),
+    school = p.kind === "school",
+    x = p.x,
+    z = p.z,
+    front = -p.side;
+  const civic = civicStyles[p.use];
+  const w = civic?.width ?? (school ? 6.15 : p.use === "depot" ? 6.3 : 5.3),
+    d = school ? 3.59 : 3.92,
+    y = 0.31;
+  const floors = p.plan.floors.length,
+    story = 1.43,
+    h = 1.78 + (floors - 1) * story;
+  p.shell = { width: w, depth: d, base: y + 0.21, height: h, first: m.vertices.length / 6 };
+  const trim = civic?.trim ?? (school ? "#dfb761" : "#c97d61"),
+    wall = civic?.wall ?? (school ? "#ebcea1" : k % 2 ? "#c99379" : "#b88069");
+  m.tag(p.id);
+  m.ground(x + 0.58, z + 0.65, w + 1.46, d + 1.2, y + 0.009, "#979b85");
+  m.ground(x + 0.21, z + 0.32, w + 1.02, d + 0.9, y + 0.018, "#a4a48d");
+  m.box(x, y, z, w + 0.29, 0.21, d + 0.28, "#c4bba8");
+  m.box(x, y + 0.21, z, w, h, d, wall);
+  for (let f = 0; f < floors; f++) {
+    const wy = y + 0.71 + f * story;
+    for (const side of [-1, 1]) {
+      for (let col = 0; col < 6; col++) {
+        const xx = x + ((col - 2.5) * w) / 6.65,
+          zz = z + side * (d / 2 + 0.025);
+        m.box(xx, wy, zz, 0.57, 0.64, 0.06, "#eee0bd");
+        m.box(xx, wy + 0.06, zz + side * 0.037, 0.45, 0.48, 0.042, illuminated(school ? "#648d8a" : "#617e83", (col + f + k) % 4 === 0));
+      }
+      for (let col = 0; col < 3; col++)
+        m.box(x + side * (w / 2 + 0.025), wy + 0.06, z + (col - 1) * 1.04, 0.052, 0.5, 0.62, "#6e8c90");
+    }
+    const band = y + h + 0.14 - f * story;
+    for (const side of [-1, 1]) {
+      m.box(x, band, z + (side * d) / 2, w + 0.11, 0.1, 0.12, "#e1cbb0");
+      m.box(x + (side * w) / 2, band, z, 0.11, 0.1, d, "#e1cbb0");
+    }
+  }
+  const roofY = y + h + 0.23;
+  if (school) {
+    const yard = z - front * 2.93;
+    m.ground(x, yard, 4.35, 1.43, 0.334, "#82a597");
+    m.ground(x, yard, 3.82, 1.14, 0.345, "#d6d4ad");
+    m.ground(x, yard, 3.71, 1.04, 0.352, "#82a597");
+    m.ground(x, yard, 0.055, 1.09, 0.361, "#dfd9b7");
+    m.roof(x, roofY, z, w + 0.3, 0.92, d + 0.3, "#628c8c", "#debd8d", 0.79);
+    m.box(x - w * 0.28, roofY + 0.4, z, 1.12, 0.95, 1.04, "#ebd6a3");
+    m.roof(x - w * 0.28, roofY + 1.34, z, 1.37, 0.63, 1.28, "#698e8c", "#dbb984", 0.56);
+    m.box(x - w * 0.28, roofY + 0.71, z + front * 0.54, 0.42, 0.39, 0.08, "#fff1b7");
+    m.box(x + w * 0.55, 0.32, z - front * 1.32, 0.08, 2.67, 0.08, "#777f79");
+    m.box(x + w * 0.55 + 0.31, 2.62, z - front * 1.32, 0.64, 0.34, 0.06, "#dfa85c");
+  } else {
+    m.box(x, roofY, z, w + 0.27, 0.17, d + 0.27, "#d8c8ae");
+    m.ground(x, z, w - 0.28, d - 0.25, roofY + 0.18, civic?.roof || "#818a83");
+  }
+  if (!school && !civic) {
+    m.box(x - w * 0.19, roofY + 0.18, z - 0.53, 1.71, 0.63, 1.26, "#a9b0a1");
+    m.box(x - w * 0.19, roofY + 0.77, z - 0.53, 1.83, 0.12, 1.37, "#d0d0b5");
+    m.box(x + w * 0.24, roofY + 0.18, z + 0.39, 0.78, 0.32, 0.81, "#b8bba7");
+    for (let i = 0; i < 3; i++) m.box(x + w * 0.24, roofY + 0.5, z + 0.13 + i * 0.2, 0.59, 0.03, 0.06, "#748683");
+  }
+  p.entrance = [x, y + 0.22, z + front * (d / 2 + 0.063)];
+  m.box(...p.entrance, 1.01, 0.99, 0.13, "#607b78");
+  m.box(x, y + 1.28, z + front * (d / 2 + 0.23), 1.65, 0.13, 0.66, trim);
+  m.box(x, 0.32, z + front * (d / 2 + 0.51), 1.78, 0.13, 0.79, "#d9c9a7");
+  if (!school) workplaceDetails(m, p, w, d, roofY);
+  mountRoofName(m, p);
+  p.shell.end = m.vertices.length / 6;
+  p.anchor = [x, roofY + (school ? 1.35 : 0.8), z];
+}
+function park(m, x, z, w, d) {
+  m.box(x, 0.07, z, w, 0.22, d, "#aabc8c");
+  m.ground(x, z, w - 0.55, 0.93, 0.315, "#ddcfaf");
+  m.ground(x, z, 1.1, d - 0.55, 0.32, "#ddcfaf");
+  for (const side of [-1, 1]) {
+    tree(m, x + side * w * 0.28, z - d * 0.23, side + 2, 0.3, 1.45);
+    tree(m, x + side * w * 0.31, z + d * 0.23, side + 3, 0.3, 1.17);
+    bench(m, x + side * 2.3, z + 0.79);
+  }
+  m.oval(x, 0.333, z, 2.05, 1.47, "#e7d8b7");
+  m.oval(x, 0.344, z, 1.61, 1.11, "#70afa8");
+  for (let i = 0; i < 8; i++) {
+    const xx = x - w * 0.41 + (i % 4) * w * 0.21,
+      zz = z + (i < 4 ? -1 : 1) * d * 0.38;
+    tree(m, xx, zz, i + 3, 0.3, 1.12 + (i % 3) * 0.17);
+  }
+  const gx = x + w * 0.25,
+    gz = z + d * 0.2;
+  m.box(gx, 0.32, gz, 3.32, 0.19, 2.76, "#d3b78c");
+  for (const a of [-1, 1])
+    for (const b of [-1, 1]) m.box(gx + a * 1.29, 0.5, gz + b * 1.04, 0.12, 1.59, 0.12, "#ae9065");
+  m.roof(gx, 2.06, gz, 3.65, 0.94, 3.16, "#78918a", "#bda37b", 1.24);
+}
+export function streetMesh(city) {
+  const m = cityMesh(),
+    [l, r, b, t] = city.bounds,
+    cx = (l + r) / 2,
+    cz = (b + t) / 2;
+  const road = "#818a88",
+    half = city.channelWidth / 2,
+    ch = city.channelX;
+  m.box(cx, -1.42, cz, r - l, 1.23, t - b, "#b4a58a");
+  streetPavement(m, "box", cx, -0.25, cz, r - l + 0.08, 0.27, t - b + 0.08, road);
+  // The recessed canal has its own bed, quays and crossings.
+  m.ground(ch, cz, 2 * half, t - b, 0.044, city.canal ? "#6ba9a8" : "#a8be90");
+  for (const side of [-1, 1]) {
+    m.box(ch + side * (half + 0.08), 0.05, cz, 0.95, 0.25, t - b, "#ded0b0");
+    m.box(ch + side * (half - 0.45), 0.065, cz, 0.17, 0.24, t - b, "#c5b995");
+  }
+  if (city.canal) {
+    for (let i = 0; i < Math.floor((t - b) * 1.4); i++) {
+      const z = b + 1 + ((i * 0.71) % (t - b - 2)),
+        x = ch - 2.83 + (((i * 137) % 110) / 110) * 5.66;
+      m.ground(x, z, 0.15 + (i % 4) * 0.18, 0.045, 0.065, i % 3 === 0 ? "#a4cfbf" : "#82bab1");
+    }
+    for (let row = 0; row < city.zs.length; row++)
+      boat(m, ch + (row % 2 ? 1.9 : -1.9), city.zs[row] + 2, row % 2 ? "#9d684f" : "#447e83");
+  } else {
+    m.ground(ch, cz, 1.2, t - b, 0.065, "#dcccb0");
+    for (let z = b + 3; z < t - 2; z += 4) tree(m, ch + 1.9, z, Math.floor(z - b) % 4, 0.07, 1.13);
+  }
+  const crossZ = [b + 1.65, ...city.zs.map((z) => z + city.depth / 2 + city.gap / 2)];
+  for (const z of crossZ) {
+    m.box(ch, 0.085, z, city.channelWidth + 2.6, 0.25, 2.9, "#d6c7a8");
+    streetPavement(m, "ground", ch, z, city.channelWidth + 2.62, 1.93, 0.345, road);
+    for (const side of [-1, 1]) {
+      m.box(ch, 0.41, z + side * 1.34, city.channelWidth + 1.9, 0.19, 0.12, "#aeae96");
+      for (let x = ch - half; x <= ch + half; x += 2) m.box(x, 0.31, z + side * 1.34, 0.17, 0.51, 0.17, "#ded1af");
+    }
+  }
+  for (let row = 0; row < city.zs.length; row++)
+    for (let col = 0; col < city.xs.length; col++) {
+      const index = row * city.xs.length + col,
+        block = city.blocks[index],
+        x = city.xs[col],
+        z = city.zs[row],
+        w = city.width,
+        d = city.depth;
+      if (!block) {
+        park(m, x, z, w, d);
+        continue;
+      }
+      m.tag(block.district.id);
+      streetPavement(m, "box", x, 0.04, z, w, 0.22, d, "#e0d2b6");
+      m.ground(x, z, w - 0.55, d - 0.56, 0.274, "#b9c69c");
+      streetPavement(m, "ground", x, z, w - 0.1, 2.52, 0.283, "#d9ccb0");
+      streetPavement(m, "ground", x, z, w + 0.12, 1.65, 0.29, road);
+      for (const { side, plots, civicX } of block.frontages) {
+        m.ground(civicX, z + side * 4.7, 8.58, 6.47, 0.305, "#c7bfaa");
+        tree(m, civicX + 3.55, z + side * 7.13, index + 5, 0.31, 1.06);
+        tree(m, civicX - 3.61, z + side * 2.47, index + 2, 0.31, 0.86);
+        bench(m, civicX + 2.78, z + side * 1.39);
+        for (const [i, xx] of plots.entries()) {
+          m.ground(xx, z + side * 4.65, 4.71, 6.54, 0.303, i % 3 === 0 ? "#becb9f" : "#b4c195");
+          if (i % 2 === index % 2) tree(m, xx + 1.19, z + side * 7.06, i + index, 0.31, 0.82);
+        }
+      }
+      for (let i = 0; i < 4; i++) m.ground(x - 11 + i * 6.7, z + d / 2 + 2, 0.96, 0.075, 0.085, "#d7cfaf");
+      block.homes.forEach((p) => house(m, p));
+      m.tag(null);
+      block.civic.forEach((p) => p.kind === "park" ? drawCityPark(m, p, false) : workplace(m, p));
+      m.tag(null);
+    }
+  city.streetPaths = buildStreetPaths(city, false, city.architecture === "roman");
+  paintStreetPaths(m, city.streetPaths, city, false);
+  return m;
+}

@@ -1,6 +1,6 @@
 // What the street and building painter tests share: one painter call shape for the three.js scene
 // painter and the software painter, and counters over the WebGL 2 calls three.js makes.
-import { citySoftwarePainter } from "../canvas2d/city-software-painter.js";
+import { citySoftwarePainter } from "./city-software-painter.ts";
 import type { SceneCamera } from "../layout/scene-camera.ts";
 import { scenePainter, type DistrictScene, type Overlay, type TrafficItem } from "./scene-painter.ts";
 import type { SceneMesh } from "./scene-mesh.ts";

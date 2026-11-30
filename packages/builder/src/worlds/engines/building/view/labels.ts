@@ -3,7 +3,7 @@
 import type { Society } from "@noopolis/model";
 import type { BuildingLayout, BuildingRoom } from "../../../shared/layout/building-layout.ts";
 import type { Point, SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import { placeLabel } from "../../../shared/canvas2d/scene-labels.js";
+import { placeLabel } from "../../../shared/view/scene-labels.ts";
 import type { BuildingScene } from "./scene-types.ts";
 
 // A placed label's box in canvas pixels.

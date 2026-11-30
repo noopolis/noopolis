@@ -3,9 +3,9 @@
 import { orbitScope, projectCamera, type OrbitNode, type OrbitScope, type Society } from "@noopolis/model";
 import type { WorldActions, WorldInspect, WorldUi, WorldView } from "../../../contract/world-engine.ts";
 import { drawIcons } from "../../../../ui/index.ts";
-import { bindOrbitInput } from "../../../shared/canvas2d/orbit-input.js";
-import { cameraFlight } from "../../../shared/canvas2d/camera-flight.js";
-import { drawRobotAvatars } from "../../../shared/canvas2d/robot-avatars.js";
+import { bindOrbitInput } from "../../../shared/view/orbit-input.ts";
+import { cameraFlight } from "../../../shared/view/camera-flight.ts";
+import { drawRobotAvatars } from "../../../shared/view/robot-avatars.ts";
 import { orbitLayout, type OrbitLayoutResult } from "../layout/orbit-layout.ts";
 import { orbitFrame, type DrawnNode, type OrbitPose } from "../three/orbit-frame.ts";
 import { orbitRenderer } from "../three/orbit-renderer.ts";

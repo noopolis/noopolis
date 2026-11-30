@@ -1,10 +1,7 @@
 // GLSL and constants of the scene shader, shared with the software painter's lamps and weather so robots
 // move, lamps glow and weather blends the same way in both. Plain strings: no three.js import.
 
-// The colour a lit lamp takes at night.
-export const lamplight = [1, 0.79, 0.48] as const;
-// Weather particles at or above this coverage draw as solid geometry; below it they blend.
-export const solidAlpha = 0.9999;
+import { lamplight, solidAlpha } from "../layout/scene-light.ts";
 
 // Model-space breathing, wrist and sleep motion of a robot body (robotMotionPoint in canvas2d, on the GPU).
 export const robotMotionShader = `

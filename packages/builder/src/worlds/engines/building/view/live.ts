@@ -1,13 +1,13 @@
 // The building engine's live adapter: where its rooms are, which seated figures a live agent
 // replaces, and where the weather has to stay outside.
 import { sceneArchitecture, type Society } from "@noopolis/model";
-import { buildingLocator } from "../../../shared/canvas2d/live-anchors.js";
-import { footFlowState } from "../../../shared/canvas2d/street-foot-flow.js";
-import { liveLayer } from "../../../shared/canvas2d/live-layer.js";
-import { atSeat, type LiveLayer, type LivePose } from "../../../shared/canvas2d/live-pose.ts";
-import { trafficInstances } from "../../../shared/canvas2d/traffic-models.js";
-import { createCityWeather } from "../../../shared/canvas2d/city-weather.js";
-import { buildingWeatherSurface } from "../../../shared/canvas2d/city-weather-surface.js";
+import { buildingLocator } from "../../../shared/three/live-anchors.ts";
+import { footFlowState } from "../../../shared/view/street-foot-flow.ts";
+import { liveLayer } from "../../../shared/view/live-layer.ts";
+import { atSeat, type LiveLayer, type LivePose } from "../../../shared/layout/live-pose.ts";
+import { trafficInstances } from "../../../shared/three/traffic-models.ts";
+import { createCityWeather } from "../../../shared/layout/city-weather.ts";
+import { buildingWeatherSurface } from "../../../shared/three/city-weather-surface.ts";
 import type { TrafficItem } from "../../../shared/view/scene-painter.ts";
 
 // The parts of a building layout and its drawn scene the adapter reads.
