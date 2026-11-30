@@ -1,12 +1,48 @@
-// @ts-nocheck
+import type { Society } from "@noopolis/model";
 import { agentPose, liveSummary, normalizeLiveFrame } from "../../contract/live-frame.ts";
-import { worldKpiPanel } from "./world-kpis.ts";
-import { neutralFace } from "./robot-avatars.ts";
+import type { AgentPose, Located, LiveDaylight, LiveWeather, NormalizedLiveFrame } from "../../contract/live-frame.ts";
 import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
-import { cityLighting, neutralLight } from "../layout/city-lighting.ts";
+import { cityLighting, neutralLight, type CityLight } from "../layout/city-lighting.ts";
+import type { Point3 } from "../layout/street-turns.ts";
+import { neutralFace } from "./robot-avatars.ts";
+import { worldKpiPanel } from "./world-kpis.ts";
+
+// A figure the layer paints: where it stands on the canvas and how it moves.
+interface Avatar {
+  id: string;
+  x: number;
+  y: number;
+  depth: number;
+  alpha: number;
+  size: number;
+  moving: boolean;
+  font: string;
+  stride: number;
+  trail: { x: number; y: number }[];
+  name?: string | undefined;
+}
+// A pose to draw: where it is in the scene, how opaque, and optionally how big.
+export interface LiveSprite { pose: AgentPose; at: Point3; alpha: number; size?: number | undefined }
+// How the scene maps to the canvas. Only an empty paint may leave it out: the layer then reports its count.
+export interface LiveView {
+  w?: number;
+  h?: number;
+  size?: number;
+  worldAgents?: number;
+  project?(point: Point3): { x: number; y: number; depth?: number | undefined };
+}
+export interface LiveLayer {
+  set(next: unknown): void;
+  poses(locate: Located): AgentPose[];
+  paint(view: LiveView, sprites: readonly LiveSprite[]): void;
+  readonly frame: NormalizedLiveFrame | null;
+  readonly lighting: CityLight;
+  readonly motion: { tick: number; minute: number | undefined; reducedMotion: boolean } | null;
+  dispose(): void;
+}
 
 // Building and graph views use these sprites for agents travelling between seats.
-function paintAvatar(ctx, sprite) {
+function paintAvatar(ctx: CanvasRenderingContext2D, sprite: Avatar): void {
   const { x, y, size: s, id } = sprite;
   const enamel = robotEnamel(robotHardware(id));
   // Steps follow the distance travelled, so a paused frame holds its stride.
@@ -17,7 +53,7 @@ function paintAvatar(ctx, sprite) {
   ctx.beginPath();
   ctx.ellipse(x, y, s * 0.42, s * 0.15, 0, 0, Math.PI * 2);
   ctx.fill();
-  (sprite.trail || []).forEach((p, i) => {
+  sprite.trail.forEach((p, i) => {
     ctx.fillStyle = "rgba(226,238,212," + (0.5 - i * 0.14) + ")";
     ctx.beginPath();
     ctx.arc(p.x, p.y, Math.max(1.4, s * (0.09 - i * 0.02)), 0, Math.PI * 2);
@@ -61,43 +97,44 @@ function paintAvatar(ctx, sprite) {
   ctx.restore();
 }
 
-export function liveLayer(canvas, project) {
-  const space = canvas.parentElement,
-    pane = space.closest(".orbit-pane") || space.parentElement;
+export function liveLayer(canvas: HTMLCanvasElement, project: Society): LiveLayer {
+  const space = canvas.parentElement ?? (() => { throw Error("The live layer needs a canvas inside its world pane"); })();
+  const pane = space.closest<HTMLElement>(".orbit-pane") || space.parentElement || space;
   const names = new Map(project.people.map((p) => [p.id, p.name]));
-  const stage = pane.closest(".map-stage");
+  const stage = pane.closest<HTMLElement>(".map-stage");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let lighting = neutralLight;
-  function updateLighting(daylight, weather) {
+  function updateLighting(daylight: LiveDaylight | null | undefined, weather?: LiveWeather | null): void {
     const next = cityLighting(daylight, weather);
     if (lighting !== next && stage) {
-      for (const tone of ["center", "edge"]) {
+      for (const tone of ["center", "edge"] as const) {
         const key = "--world-sky-" + tone;
-        if (next[tone]) stage.style.setProperty(key, next[tone]);
+        const color = next[tone];
+        if (color) stage.style.setProperty(key, color);
         else stage.style.removeProperty(key);
       }
     }
     lighting = next;
-    if (!daylight) delete pane.dataset.dayPhase;
-    else if (pane.dataset.dayPhase !== daylight.phase) pane.dataset.dayPhase = daylight.phase;
+    if (!daylight) delete pane.dataset["dayPhase"];
+    else if (pane.dataset["dayPhase"] !== String(daylight.phase)) pane.dataset["dayPhase"] = String(daylight.phase);
   }
-  let frame = null,
-    surface,
-    status,
-    kpis,
-    font, hasInk = false;
-  function clear() {
+  let frame: NormalizedLiveFrame | null = null,
+    surface: HTMLCanvasElement | null = null,
+    status: HTMLParagraphElement | null = null,
+    kpis: ReturnType<typeof worldKpiPanel> | null = null,
+    font = "", hasInk = false;
+  function clear(): void {
     updateLighting(null);
     surface?.remove();
     status?.remove();
     kpis?.element.remove();
     surface = status = kpis = null;
     hasInk = false;
-    delete pane.dataset.live;
-    delete pane.dataset.liveTick;
-    delete pane.dataset.liveAgents;
+    delete pane.dataset["live"];
+    delete pane.dataset["liveTick"];
+    delete pane.dataset["liveAgents"];
   }
-  function set(next) {
+  function set(next: unknown): void {
     frame = normalizeLiveFrame(next);
     if (!frame) return clear();
     updateLighting(frame.daylight, frame.weather);
@@ -109,8 +146,8 @@ export function liveLayer(canvas, project) {
       font = getComputedStyle(space).fontFamily || "sans-serif";
     }
     const kind = frame.weather ? "weather" : "agents";
-    if (pane.dataset.live !== kind) pane.dataset.live = kind;
-    if (pane.dataset.liveTick !== String(frame.tick)) pane.dataset.liveTick = String(frame.tick);
+    if (pane.dataset["live"] !== kind) pane.dataset["live"] = kind;
+    if (pane.dataset["liveTick"] !== String(frame.tick)) pane.dataset["liveTick"] = String(frame.tick);
     const summary = liveSummary(frame);
     if (status.textContent !== summary) status.textContent = summary;
     // The world toolbox shows the same run at a glance, with each figure's hourly trend.
@@ -122,23 +159,25 @@ export function liveLayer(canvas, project) {
     }
   }
   // Poses for the current scene. Call before drawing so duplicate static figures can be left out.
-  function poses(locate) {
+  function poses(locate: Located): AgentPose[] {
     if (!frame) return [];
     return frame.agents.map((agent) => agentPose(agent, locate));
   }
-  function paint(view, sprites) {
+  function paint(view: LiveView, sprites: readonly LiveSprite[]): void {
     if (!frame) return;
     if (!sprites.length) {
-      if (hasInk) {
+      if (hasInk && surface) {
         const ctx = surface.getContext("2d");
-        ctx.resetTransform();
-        ctx.clearRect(0, 0, surface.width, surface.height);
+        ctx?.resetTransform();
+        ctx?.clearRect(0, 0, surface.width, surface.height);
       }
       hasInk = false;
       const count = String(view.worldAgents ?? 0);
-      if (pane.dataset.liveAgents !== count) pane.dataset.liveAgents = count;
+      if (pane.dataset["liveAgents"] !== count) pane.dataset["liveAgents"] = count;
       return;
     }
+    const { w, h, project: place } = view;
+    if (w === undefined || h === undefined || !place) return;
     if (!surface) {
       surface = document.createElement("canvas");
       surface.className = "live-world-layer";
@@ -146,26 +185,27 @@ export function liveLayer(canvas, project) {
       canvas.after(surface);
     }
     const ratio = Math.min(2, window.devicePixelRatio || 1);
-    const width = Math.round(view.w * ratio),
-      height = Math.round(view.h * ratio);
+    const width = Math.round(w * ratio),
+      height = Math.round(h * ratio);
     if (surface.width !== width || surface.height !== height) {
       surface.width = width;
       surface.height = height;
     }
     const ctx = surface.getContext("2d");
+    if (!ctx) return;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, view.w, view.h);
-    const drawn = [],
-      place = view.project;
+    ctx.clearRect(0, 0, w, h);
+    const drawn: Avatar[] = [];
     for (const sprite of sprites) {
       if (sprite.alpha <= 0.02) continue;
       const p = place(sprite.at);
-      if (p.x < -40 || p.y < -20 || p.x > view.w + 40 || p.y > view.h + 70) continue;
+      if (p.x < -40 || p.y < -20 || p.x > w + 40 || p.y > h + 70) continue;
+      const moving = !!sprite.pose.moving;
       drawn.push({
         id: sprite.pose.id, x: p.x, y: p.y, depth: p.depth ?? p.y, alpha: Math.min(1, sprite.alpha),
-        size: sprite.size ?? view.size, moving: sprite.pose.moving, font,
+        size: sprite.size ?? view.size ?? 0, moving, font,
         stride: sprite.pose.stride ?? Math.hypot(sprite.at[0], sprite.at[2]),
-        trail: sprite.pose.moving ? (sprite.pose.trail || []).map(place) : [],
+        trail: moving ? (sprite.pose.trail || []).map(place) : [],
       });
     }
     drawn.sort((a, b) => a.depth - b.depth);
@@ -176,7 +216,7 @@ export function liveLayer(canvas, project) {
     }
     hasInk = drawn.length > 0;
     const visible = String((view.worldAgents || 0) + drawn.length);
-    if (pane.dataset.liveAgents !== visible) pane.dataset.liveAgents = visible;
+    if (pane.dataset["liveAgents"] !== visible) pane.dataset["liveAgents"] = visible;
   }
   return {
     set, poses, paint,

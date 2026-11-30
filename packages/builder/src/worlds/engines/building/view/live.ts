@@ -3,8 +3,9 @@
 import { sceneArchitecture, type Society } from "@noopolis/model";
 import { buildingLocator } from "../../../shared/three/live-anchors.ts";
 import { footFlowState } from "../../../shared/view/street-foot-flow.ts";
-import { liveLayer } from "../../../shared/view/live-layer.ts";
-import { atSeat, type LiveLayer, type LivePose } from "../../../shared/layout/live-pose.ts";
+import { liveLayer, type LiveLayer } from "../../../shared/view/live-layer.ts";
+import type { AgentPose } from "../../../contract/live-frame.ts";
+import { atSeat } from "../../../shared/layout/live-pose.ts";
 import { trafficInstances, type TrafficInstance, type TrafficPose } from "../../../shared/three/traffic-models.ts";
 import { createCityWeather } from "../../../shared/layout/city-weather.ts";
 import { buildingWeatherSurface, type WeatherScene } from "../../../shared/three/city-weather-surface.ts";
@@ -21,7 +22,7 @@ export function buildingLive(canvas: HTMLCanvasElement, b: BuildingLayout, proje
   const layer: LiveLayer = liveLayer(canvas, project), architecture = sceneArchitecture(project);
   const children = new Set(project.people.filter((p) => p.householdRole === "child").map((p) => p.id));
   let shifts = new Map<number, [number, number]>(), scene: DrawnScene | undefined, weather: Weather | undefined,
-    weatherLayout: string | undefined, poses: LivePose[] = [];
+    weatherLayout: string | undefined, poses: AgentPose[] = [];
   const locate = buildingLocator(b, project, b.summit ? (floor: number) => shifts.get(floor) || [0, 0] : undefined);
   return {
     set: layer.set,

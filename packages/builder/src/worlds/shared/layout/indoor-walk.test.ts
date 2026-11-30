@@ -6,7 +6,7 @@ import { anchorsOnly } from "../three/city-mesh.ts";
 import { indoorEdges, pedestrianGraph } from "../../engines/street/layout/indoor-navigation.ts";
 import { indoorWalk } from "./indoor-walk.ts";
 import { streetLocator } from "../three/live-anchors.ts";
-import { streetNavigation } from "../view/street-world-navigation.ts";
+import { streetNavigation } from "../three/street-site-navigation.ts";
 import { metropolisScene, neighborhoodScene } from "../../engines/street/three/street-models.ts";
 import { streetPose } from "../../engines/street/three/street-movement.ts";
 import { createStreetRouter } from "../../engines/street/three/street-paths.ts";

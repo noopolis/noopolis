@@ -17,6 +17,8 @@ import { curbQueue } from "../layout/street-paths-curb.ts";
 import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
 
 type Row = number[];
+// x, y, z and heading, as the live frame records a vehicle or agent.
+type Pose = [number, number, number, number];
 // The world file as the tests read it back from Simfile YAML.
 interface World {
   services: Record<string, { stops: { id: string; path: Row[] }[] }>;
@@ -24,8 +26,8 @@ interface World {
   routes: Record<string, { from: string; to: string; mode?: string; ride?: TransitRequest & { blocked?: boolean } }>;
   spawnfile?: string;
 }
-interface Vehicle { id: string; passengers: string[]; stop: string; at: Row; lap: number }
-interface Frame { agents: { id: string; stage?: string; place?: string; at?: Row }[]; vehicles: Vehicle[] }
+interface Vehicle { id: string; passengers: string[]; stop: string; at: Pose; lap: number }
+interface Frame { agents: { id: string; stage?: string; place?: string; at?: Pose }[]; vehicles: Vehicle[] }
 interface SimEvent { kind: string; actor?: string; target?: string; payload: { at: Row; stop: string } }
 const need = <T>(value: T | null | undefined, what = "value"): T => {
   if (value === null || value === undefined) throw new Error("missing " + what);

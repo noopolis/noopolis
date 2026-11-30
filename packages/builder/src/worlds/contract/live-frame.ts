@@ -1,4 +1,7 @@
 // A live frame is the whole input of a preview picture. Nothing here keeps time or draws chance.
+import type { Pose4, WalkPose } from "../shared/layout/indoor-walk.ts";
+import type { Point3 } from "../shared/layout/street-turns.ts";
+import type { Located, Placed, Anchor } from "../shared/three/live-anchor-types.ts";
 type Fields = Readonly<Record<string, unknown>>;
 export type Vec3 = number[];
 
@@ -22,7 +25,7 @@ export interface LiveAgent {
   mode?: string;
   physicalWalk?: true;
   footMoving?: boolean;
-  at?: Vec3;
+  at?: Pose4;
   awaitingEntry?: true;
   footStage?: unknown;
   footProgress?: number;
@@ -61,7 +64,8 @@ function liveAgent(a: Fields, id: string, physicalWalk: boolean): LiveAgent {
     progress = unit(a.progress);
   // A trip that has not started or has ended is a stay at one of its ends.
   const stage = text(a.stage);
-  const at = Array.isArray(a.at) && a.at.length === 4 && a.at.every(num) ? a.at : undefined;
+  const [ax, ay, az, ah] = Array.isArray(a.at) && a.at.length === 4 ? a.at : [];
+  const at: Pose4 | undefined = num(ax) && num(ay) && num(az) && num(ah) ? [ax, ay, az, ah] : undefined;
   const moving = !!from && !!to && from !== to && (!!at || !!stage || !!a.awaitingEntry || (progress > 0 && progress < 1));
   if (!moving || !from || !to) return { id, place: text(a.place) || (progress >= 1 ? to || from : from || to), moving: false };
   const bend = num(a.bend) ? Math.max(-2, Math.min(2, a.bend)) : 0;
@@ -111,7 +115,11 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
   };
 }
 
-export const mix = (a: Vec3, b: Vec3, t: number): Vec3 => a.map((v, i) => v + ((b[i] ?? 0) - v) * t);
+export function mix(a: Point3, b: Point3, t: number): Point3;
+export function mix(a: Vec3, b: Vec3, t: number): Vec3;
+export function mix(a: Vec3, b: Vec3, t: number): Vec3 {
+  return a.map((v, i) => v + ((b[i] ?? 0) - v) * t);
+}
 
 // The waypoint sits beside the midpoint, on the ground plane, at bend times the trip length.
 // A positive bend lies to the right of the direction of travel when seen from above.
@@ -123,6 +131,8 @@ export function routeWaypoint(a: Vec3, b: Vec3, bend = 0): Vec3 {
 }
 
 // A quadratic curve that starts at a, passes through the waypoint at one half and ends at b.
+export function routePoint(a: Point3, b: Point3, progress: unknown, bend?: number): Point3;
+export function routePoint(a: Vec3, b: Vec3, progress: unknown, bend?: number): Vec3;
 export function routePoint(a: Vec3, b: Vec3, progress: unknown, bend = 0): Vec3 {
   const t = unit(progress),
     way = routeWaypoint(a, b, bend);
@@ -149,39 +159,39 @@ export const smooth = (lo: number, hi: number, n: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-// Where a place puts an agent: a point, the building it is inside, its door and an indoor walk.
-export interface PlacePose {
-  at: Vec3;
-  inside?: { id: string } | undefined;
-  door?: Vec3 | undefined;
-  indoor?: ((from?: PlacePose, to?: PlacePose) => IndoorRoute) | undefined;
-  [detail: string]: unknown;
-}
-export interface IndoorRoute {
-  (progress: number): Partial<PlacePose>;
-  observed?: (at: Vec3, scale: number, native: boolean) => Partial<PlacePose> | null | undefined;
-}
-export type AgentPose = Partial<PlacePose> & { id: string; moving: boolean; offstage?: true; seated?: false; trail?: Vec3[] };
+// Where a locator puts an agent: the anchors the live locators give back.
+export type PlacePose = Placed;
+export type { Anchor, Located };
+// What the walk adds to a place when an agent is travelling.
+type Loose<T> = { [K in keyof T]?: T[K] | undefined };
+export type AgentPose = Loose<Omit<Placed, "offstage">> & Partial<Pick<WalkPose, "stride" | "scale" | "surface">> &
+  { id: string; moving: boolean; offstage?: true | undefined; trail?: Point3[]; footFlow?: string | undefined };
+type Step = Omit<AgentPose, "id" | "moving">;
+
+// A place an agent can be drawn at: an anchor that has a point, with only the fields a point carries.
+const placed = (anchor: Anchor): Placed | undefined => (anchor.offstage ? anchor.at && { at: anchor.at } : anchor);
 
 // Where an agent is now. A trip between buildings leaves by one door and enters by the other.
-export function agentPose(agent: LiveAgent, locate: (place: string | undefined, id: string) => PlacePose): AgentPose {
+export function agentPose(agent: LiveAgent, locate: Located): AgentPose {
   if (agent.offstage) return { id: agent.id, offstage: true, moving: false };
   if (!agent.moving) {
     const here = locate(agent.place, agent.id);
     return { ...here, id: agent.id, moving: false };
   }
-  const a = locate(agent.from, agent.id),
-    b = locate(agent.to, agent.id);
+  const from = locate(agent.from, agent.id),
+    to = locate(agent.to, agent.id);
   const t = agent.progress ?? 0,
     id = agent.id;
   if (agent.awaitingEntry && !agent.at)
-    return { ...a, id, moving: false, trail: [] };
+    return { ...from, id, moving: false, trail: [] };
+  const a = placed(from), b = placed(to);
+  if (!a || !b) return { id, offstage: true, moving: false };
   if (a.indoor && a.inside && a.inside.id === b.inside?.id) {
     const route = a.indoor(a, b);
-    const native = agent.physicalWalk && agent.at && route.observed?.(agent.at, 1, true);
+    const native = agent.physicalWalk && agent.at && route.observed(agent.at, 1, true);
     return { ...(native || route(t)), id, door: a.door, moving: true, seated: false, trail: [] };
   }
-  const along = (u: number): Partial<PlacePose> => {
+  const along = (u: number): Step => {
     if (a.inside && b.inside && a.inside.id === b.inside.id)
       return { at: routePoint(a.at, b.at, u, agent.bend), inside: u < 0.5 ? a.inside : b.inside, door: a.door };
     const lead = a.inside ? 0.14 : 0,

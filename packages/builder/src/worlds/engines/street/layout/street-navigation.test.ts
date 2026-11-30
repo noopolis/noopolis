@@ -5,13 +5,21 @@ import { canalMetropolis, registryWorld } from "../../../../simulation/catalog/i
 import { liveSessionFiles, installStreetClearance } from "../../../../simulation/live/index.ts";
 import { installStreetNavigation } from "./street-navigation.ts";
 import { streetContext } from "../view/street-paths-context.ts";
+import type { LiveStreets, LiveStreetsReader } from "../../../../simulation/live/index.ts";
 import { composeStreetNetwork, streetNetwork } from "./street-network.ts";
 import type { Society } from "@noopolis/model";
 import { must } from "../../../shared/layout/layout-test-support.ts";
-import type { Clearance, Compiled, NavWorld, Navigation, PathRow, Stop, Waypoint } from "./navigation-test-support.ts";
+import { type Clearance, type Compiled, type NavWorld, type Navigation, type PathRow, type Stop, type Waypoint } from "./navigation-test-support.ts";
 import type { NavigationWorld } from "./street-transit-navigation.ts";
 import type { PathEdge, Point3, RoadSection } from "./street-path-types.ts";
 import type { Course } from "./navigation-test-support.ts";
+
+// The street context the way the live session reads it (simulation/live liveStreets).
+const streetsOf = (project: Society): LiveStreetsReader => {
+  const read = streetContext(project);
+  return () => (read() as LiveStreets | null) ?? undefined;
+};
+
 
 // The installers take the module's looser world shape; this is the same object.
 const installable = (world: NavWorld | object): NavigationWorld => world as unknown as NavigationWorld;
@@ -102,7 +110,7 @@ test("a real car and a scheduled bus can skirt a closed block and reconnect at t
         const a = must(world.navigation.nodes[must(detour[i])]), b = must(world.navigation.nodes[id]);
         for (const t of [0, .5, 1]) {
           const x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t;
-          const overCanal = city.canalX !== null && Math.abs(x - city.canalX) < city.canalWidth / 2 - .4;
+          const overCanal = city.canalX != null && Math.abs(x - city.canalX) < (city.canalWidth ?? 0) / 2 - .4;
           assert.ok(lanes.some(({ a, b, width, bridge }) => {
             if (overCanal && !bridge) return false;
             const dx = b[0] - a[0], dz = b[2] - a[2], f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz)));
@@ -132,7 +140,7 @@ test("all 200-resident car and bus bindings agree with both the original motion 
 });
 
 test("a composed Roman cart keeps its separate return lane and both signed provincial roads", () => {
-  const project = registryWorld("society/roman-empire"), driver = must(project.people[0]).id, getStreets = streetContext(project);
+  const project = registryWorld("society/roman-empire"), driver = must(project.people[0]).id, getStreets = streetsOf(project);
   const session = { anchors: { home: "rome-household", work: "ostia-workplace" } };
   const world = {
     presence: { [driver]: "home" }, routes: { visit: { from: "home", to: "work", mode: "cart", direction: "bidirectional", travel_ticks: 3 } },
@@ -172,7 +180,7 @@ test("a rotated neighborhood carries each signed street, both lanes and its scal
 });
 
 test("folder import keeps explicit navigation and a changed manual car course, and binds an exact older export", () => {
-  const project = canalMetropolis(3), { world, session } = compile(project), getStreets = streetContext(project);
+  const project = canalMetropolis(3), { world, session } = compile(project), getStreets = streetsOf(project);
   const authored = world.navigation;
   assert.equal(installStreetNavigation(installable(world), session, getStreets, true), false);
   assert.strictEqual(world.navigation, authored);

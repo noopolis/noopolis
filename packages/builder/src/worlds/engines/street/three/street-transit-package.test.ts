@@ -5,7 +5,7 @@ import type { PublicTransport, Society } from "@noopolis/model";
 import { verifyClearance } from "../../../../../scripts/verify-clearance.mjs";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { engineModule, sessionInput } from "../../../../simulation/live/index.ts";
-import type { SessionInput } from "../../../../simulation/live/index.ts";
+import type { SessionInput, LiveStreets } from "../../../../simulation/live/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import { installTransitServices } from "../layout/street-transit-service.ts";
 import { composeStreetNetwork, streetNetwork } from "../layout/street-network.ts";
@@ -223,7 +223,7 @@ test("reopening a native managed rail source places the track under its actual p
 });
 
 test("the available fleet respects parked source bodies and a rail terminal dispatches from a free platform", () => {
-  const city = smallCity({ rail: { mode: "train" } }), context = need(streetContext(city)()), router: StreetRoute = context.router;
+  const city = smallCity({ rail: { mode: "train" } }), context = need(streetContext(city)()) as LiveStreets, router: StreetRoute = context.router;
   const busStop = need(need(router.busLines[0]).stops[0]), [terminal, far] = need(router.railLines[0]).stops;
   const busPose = busStop.path.at(0), bay = [...busPose.at, busPose.heading];
   const bodies: Record<string, Body> = {

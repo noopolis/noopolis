@@ -69,7 +69,7 @@ export interface StreetCity extends VisitorCity {
     gate?: Point3 | undefined;
   };
 }
-export interface ResolvedSite { site?: LocatedSite | undefined; room?: LocatedRoom | undefined; district?: { id: string } | undefined }
+export interface ResolvedSite { site?: LocatedSite | undefined; room?: LocatedRoom | undefined; district?: { id: string } | null | undefined }
 export type ResolveSite = (key: string, room?: string) => ResolvedSite;
 
 export interface PlacedBedSite extends PlacedBed { inside: { id: string; floor: number } }

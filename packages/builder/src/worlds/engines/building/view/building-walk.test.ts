@@ -8,14 +8,13 @@ import { emptyWorkspace, STORAGE, teamFields, validateSociety, type Society } fr
 import { buildingLayout, type BuildingLayout } from "../../../shared/layout/building-layout.ts";
 import { buildingFloor } from "../../../shared/three/building-mesh.ts";
 import { buildingLocator } from "../../../shared/three/live-anchors.ts";
-import { agentPose, normalizeLiveFrame, type AgentPose, type LiveAgent, type PlacePose } from "../../../contract/live-frame.ts";
+import { agentPose, normalizeLiveFrame, type AgentPose, type LiveAgent, type Located } from "../../../contract/live-frame.ts";
 import { designFiles } from "../../../../simulation/export/index.ts";
 import { frameTransition, type LiveFrame, type SessionInput } from "../../../../simulation/live/index.ts";
 import { blankProject } from "../../../../simulation/catalog/index.ts";
 import { summitScene } from "./summit-scene.ts";
 
 type Point = readonly number[];
-type Locate = (place: string | undefined, id: string) => PlacePose;
 interface Tick {
   frame: LiveFrame;
   sample: { variables: Record<string, number>; transit: { agent: string; from: string; to: string }[]; occupancy: Record<string, string[]> };
@@ -38,18 +37,15 @@ const floorOf = (b: BuildingLayout, index: number): AnchorFloor => {
   const { partitions, labels, passages, stairs } = buildingFloor(b, index);
   return { partitions, labels, passages, stairs };
 };
-// The live-frame contract reads an anchor as a place pose.
-const locator = (b: BuildingLayout, project: Society, deckShift?: (floor: number) => Point | undefined): Locate => {
-  const find = buildingLocator(b, project, deckShift);
-  return (place, id) => {
-    const anchor: unknown = find(place, id);
-    return anchor as PlacePose;
-  };
-};
+const locator = (b: BuildingLayout, project: Society, deckShift?: (floor: number) => Point | undefined): Located =>
+  buildingLocator(b, project, deckShift);
 const distance = (p: Point, q: Point): number => Math.hypot(...p.map((value, i) => value - (q[i] ?? 0)));
 const coord = (p: Point, i: number): number => p[i] ?? NaN;
 
-function walk(pose: AgentPose | PlacePose): Walk {
+// An agent standing at a place.
+const stay = (locate: Located, place: string, id: string): AgentPose => agentPose({ id, place, moving: false }, locate);
+
+function walk(pose: AgentPose): Walk {
   const inside: unknown = pose.inside;
   const known = typeof inside === "object" && inside !== null;
   assert.ok(pose.at, "the pose has a place");
@@ -124,7 +120,7 @@ test("a renamed standalone organization walks its authored ten-minute visit thro
   const { layout, floors: [lower, upper], poses, locate, from, to, id } = await visit(t, "building", 7);
   assert.ok(lower?.stairs && upper?.stairs);
   const [foot, top] = [lower.stairs.foot, upper.stairs.top];
-  const start = walk(locate(from, id)), end = walk(locate(to, id));
+  const start = walk(stay(locate, from, id)), end = walk(stay(locate, to, id));
   const first = poses[0], last = poses.at(-1);
   assert.ok(first && last);
   assert.ok(distance(first.at, start.at) < .00001);
@@ -148,7 +144,7 @@ test("a renamed standalone organization walks its authored ten-minute visit thro
     id, from, to: "outside", moving: true, progress: .14 * i / 200, bend: 0,
   }, locate)));
   assert.ok(exit.some((p) => p.floor === 0 && p.surface === "hall"));
-  const door = locate(from, id).door;
+  const door = stay(locate, from, id).door;
   assert.ok(door && exit.at(-1) && distance(exit.at(-1)?.at ?? [], door) < .00001);
 });
 

@@ -7,15 +7,23 @@ import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { installStreetNavigation } from "./street-navigation.ts";
 import { installPedestrianNavigation } from "../three/street-pedestrian-navigation.ts";
 import { streetContext } from "../view/street-paths-context.ts";
+import type { LiveStreets, LiveStreetsReader } from "../../../../simulation/live/index.ts";
 import { transitWaitingPlaces } from "./street-platform-crowd.ts";
 import { moveAgents } from "../../../shared/layout/street-walk-routes.ts";
 import type { WalkWorld } from "../../../shared/layout/street-walk-routes.ts";
 import type { Society } from "@noopolis/model";
 import { must } from "../../../shared/layout/layout-test-support.ts";
-import type { Compiled, NavRoute, NavWorld, Navigation, Ride, Waypoint } from "./navigation-test-support.ts";
+import { type Compiled, type NavRoute, type NavWorld, type Navigation, type Ride, type Waypoint } from "./navigation-test-support.ts";
 import type { NavigationWorld } from "./street-transit-navigation.ts";
 import type { Point3, RoadSection } from "./street-path-types.ts";
 import type { WalkNavigation } from "./indoor-navigation.ts";
+
+// The street context the way the live session reads it (simulation/live liveStreets).
+const streetsOf = (project: Society): LiveStreetsReader => {
+  const read = streetContext(project);
+  return () => (read() as LiveStreets | null) ?? undefined;
+};
+
 
 // The installers and crowd planners take the modules' looser world shapes; these are the same object.
 const installable = (world: NavWorld | object): NavigationWorld => world as unknown as NavigationWorld;
@@ -94,7 +102,7 @@ test("sidewalk edits cover signed bus and rail transfers and the actual path to 
     if (!ride?.line) continue;
     const fields: ["access" | "exit", string][] = [["access", ride.board], ["exit", ride.alight]];
     for (const [field, stopId] of fields) {
-      const mode = must(world.services[ride.line]).mode, stops = mode === "bus" ? street.stops.bus : street.stops.rail;
+      const mode = must(world.services[ride.line]).mode, stops = must(mode === "bus" ? street.stops.bus : street.stops.rail);
       const stop = must(stops.find((s: { id: string }) => s.id === stopId.replace(/\/return$/, "")));
       for (const actor of must(actors.get(id))) {
         const via = (ride[field].by_agent?.[actor] || ride[field]).via;
@@ -128,7 +136,7 @@ test("all city skins expose stable foot sections, including scaled provincial tr
 });
 
 test("an old road-only export acquires pedestrian bindings while a custom navigation graph remains authoritative", () => {
-  const project = canalMetropolis(3), { world, session } = exportWorld(project), getStreets = streetContext(project);
+  const project = canalMetropolis(3), { world, session } = exportWorld(project), getStreets = streetsOf(project);
   const original = structuredClone(world);
   const firstFoot = Math.min(...world.navigation.links.filter(link => link[2]?.startsWith("walk/")).flatMap(([a, b]) => [a, b]));
   world.navigation.links = world.navigation.links.filter(([from, to]) => from < firstFoot && to < firstFoot);
@@ -161,7 +169,7 @@ test("a legacy Roman world can expose its physical footways before any walking t
   const first = Math.min(...world.navigation.links.filter(link => link[2]?.startsWith("walk/")).flatMap(([a, b]) => [a, b]));
   world.navigation.nodes.length = first;
   world.navigation.links = world.navigation.links.filter(([from, to]) => from < first && to < first);
-  assert.ok(installStreetNavigation(installable(world), session, streetContext(project), true));
+  assert.ok(installStreetNavigation(installable(world), session, streetsOf(project), true));
   assert.ok(world.navigation.links.some(link => link[2] === "walk/route/latium/rome"));
 });
 
@@ -179,7 +187,7 @@ test("a platform waiting bay joins the approach before the train door in both di
 });
 
 test("a two-way train route boards from a waiting bay and alights at the train door in either direction", () => {
-  const project = canalMetropolis(3), { world, session } = exportWorld(project), streets = streetContext(project);
+  const project = canalMetropolis(3), { world, session } = exportWorld(project), streets = streetsOf(project);
   const entry = must(Object.entries(world.routes).find(([, r]) => r.mode === "train" && r.ride?.line));
   const [id, route] = entry;
   route.direction = "bidirectional";
@@ -189,7 +197,7 @@ test("a two-way train route boards from a waiting bay and alights at the train d
   world.routes = { [id]: route };
   assert.ok(installStreetNavigation(installable(world), session, streets, false));
   assert.ok(installPedestrianNavigation(project, installable(world), session, streets));
-  const { router, locate } = must(streets()), waits = transitWaitingPlaces(walkable(world), router);
+  const { router, locate } = must(streetContext(project)()), waits = transitWaitingPlaces(walkable(world), router);
   const ride = must(route.ride), { nodes } = world.navigation, mode = must(world.services[must(ride.line)]).mode;
   for (const actor of must(moveAgents(walkable(world)).get(id))) {
     const from = must(locate(session.anchors?.[route.from] || route.from, actor));

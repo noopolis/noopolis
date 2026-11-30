@@ -6,7 +6,7 @@ import { romanEmpireScene } from "./roman-empire-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import { createStreetRouter } from "./street-paths.ts";
 import { streetLocator } from "../../../shared/three/live-anchors.ts";
-import { streetNavigation } from "../../../shared/view/street-world-navigation.ts";
+import { streetNavigation } from "../../../shared/three/street-site-navigation.ts";
 import type { SampledPath } from "../../../shared/layout/street-paths-graph.ts";
 import type { MeshFace } from "../../../shared/three/city-mesh.ts";
 

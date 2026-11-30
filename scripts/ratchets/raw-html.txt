@@ -1,9 +1,5 @@
 # Files that still assign innerHTML or outerHTML or call insertAdjacentHTML.
 # Only remove lines: scripts/ratchets.test.ts fails when a listed file no longer offends.
-packages/builder/src/worlds/shared/view/city-labels.ts
-packages/builder/src/worlds/shared/view/world-kpis.ts
-packages/builder/src/worlds/shared/view/street-rooms.ts
-packages/builder/src/worlds/shared/view/street-world-navigation.ts
 packages/builder/src/worlds/engines/street/view/street-follow.ts
 packages/builder/src/worlds/engines/street/view/street-place-finder.ts
 packages/builder/src/worlds/engines/street/view/street-road-controls.ts

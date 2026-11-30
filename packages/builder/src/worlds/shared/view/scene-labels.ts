@@ -1,14 +1,19 @@
-// @ts-nocheck
+import type { SceneCamera } from "../layout/scene-camera.ts";
+
+// A placed label's box in canvas pixels.
+export interface Occupied { x: number; y: number; w: number; h: number }
+export interface LabelOptions { person?: boolean; anchor?: number; room?: boolean; landing?: boolean }
+
 // Name measurements survive camera movement and zoom.
-const measurements = new WeakMap();
+const measurements = new WeakMap<HTMLElement, { key: string; w: number; h: number }>();
 
 export function placeLabel(
-  el,
-  point,
-  view,
-  occupied,
-  { person = false, anchor = 0.82, room = false, landing = false } = {},
-) {
+  el: HTMLElement,
+  point: { x: number; y: number },
+  view: Pick<SceneCamera, "w" | "h">,
+  occupied: Occupied[],
+  { person = false, anchor = 0.82, room = false, landing = false }: LabelOptions = {},
+): void {
   const key = [view.w, el.textContent, el.classList.contains("short-delegation"), document.fonts?.status].join("/");
   let item = measurements.get(el);
   if (item?.key !== key) {
@@ -16,7 +21,7 @@ export function placeLabel(
     item = { key, w: el.offsetWidth, h: el.offsetHeight };
     measurements.set(el, item);
   }
-  const tryAt = (dx, dy) => {
+  const tryAt = (dx: number, dy: number): boolean => {
     const { w, h } = item;
     const x = Math.max(2, Math.min(view.w - w - 2, point.x - w / 2 + dx));
     const y = Math.max(1, Math.min(view.h - h - 1, point.y - h * anchor + dy));
@@ -41,7 +46,7 @@ export function placeLabel(
   }
   if (person) {
     const step = item.w + 4;
-    for (const [x, y] of [
+    const offsets: [number, number][] = [
       [0, 0],
       [-0.65, 0],
       [0.65, 0],
@@ -53,7 +58,8 @@ export function placeLabel(
       [1, 0.6],
       [0, -1.5],
       [0, 1.5],
-    ])
+    ];
+    for (const [x, y] of offsets)
       if (tryAt(step * x, step * y)) return;
   }
   if (!el.hidden) el.hidden = true;

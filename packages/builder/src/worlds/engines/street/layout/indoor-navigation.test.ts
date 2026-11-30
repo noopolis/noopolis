@@ -64,7 +64,7 @@ test("four workshop agents share the real stairs, yield for one another and reac
     for (let k = 0; k < 96; k++) {
       const frame = must(normalizeLiveFrame(transition(k / 96)));
       const poses = frame.agents.map(a => {
-        const p = agentPose(a, locate as unknown as Parameters<typeof agentPose>[1]);
+        const p = agentPose(a, locate);
         if (a.at) {
           assert.ok(gap(a.at, must(p.at)) < .001, "the floor displays the actual observed feet, including sidesteps");
           if (height(a.at) > 1 && height(a.at) < layout.story) seen.add(a.id);
@@ -165,7 +165,7 @@ test("only scheduled unbound destinations get seats and a cyclist occupies the e
   assert.deepEqual(arrived.payload.at, must(world.navigation.nodes[must(slots.hospital)]));
   const desk = must(streetContext(project)()).locate("hospital", cyclist);
   const observed = arrived.payload.at;
-  assert.ok(gap(must(observed), must(desk).at) < .00001);
+  assert.ok(gap(must(observed), must(must(desk).at)) < .00001);
   assert.equal(arrived.payload.footPlacement, true);
   const frame = must(steps.find(s => s.events.includes(arrived))).frame;
   assert.equal(must(frame.agents.find(a => a.id === cyclist)).arrivalFoot, undefined, "a fixed desk supplies no intermediate cycling positions");
