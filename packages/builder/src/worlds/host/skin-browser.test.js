@@ -174,7 +174,10 @@ test("entering and leaving a summit connects the hall to its place in the neighb
   assert.equal(await zoom(), streetZoom);
 });
 
-test("every Lakeside roof reveals its rooms and occupants on zoom and closes again in the street", options, async (t) => {
+// Twelve sweeps of thirty real wheel events: headless Chrome acknowledges each one only after about
+// three rendered frames. The two-core CI runner draws this street with software GL, so the budget
+// follows that frame count instead of a fast desktop GPU.
+test("every Lakeside roof reveals its rooms and occupants on zoom and closes again in the street", { ...options, timeout: 180000 }, async (t) => {
   const project = registryWorld("society/european-summit-district");
   const page = await open(t, project);
   await choosePlace(page, "lakeside");
