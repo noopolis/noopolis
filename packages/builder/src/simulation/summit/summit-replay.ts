@@ -1,19 +1,34 @@
-import { teamFields } from "@noopolis/model";
-import { summitWorld } from "./summit-worlds.js";
+import { teamFields, type NewsReplay, type Network, type Person, type Society, type Team } from "@noopolis/model";
+import { summitWorld } from "./summit-worlds.ts";
 import {
+  asStory,
   edition,
+  euBrief,
+  isTopic,
   newsWeek,
   newsroomPacket,
   programme,
   publicBriefs,
   sherpas,
-  euBrief,
+  topicKeys,
   topics,
-} from "./summit-archive.js";
+  type TopicKey,
+} from "./summit-archive.ts";
+
+// A society that carries the Évian replay's archive, interests and forecasts.
+export type SummitReplay = Society & { newsReplay: NewsReplay };
+// The deterministic baseline's brief for one leader.
+export interface ForecastBrief {
+  themes: TopicKey[];
+  evidence: string[];
+  representative: string;
+  commission: string;
+  statement: string;
+}
 
 const wire = "summit-wire";
-const room = (id, members) => ({ id, members, visibility: "private", write_policy: "members" });
-function network(rooms) {
+const room = (id: string, members: string[]) => ({ id, members, visibility: "private", write_policy: "members" });
+function network(rooms: ReturnType<typeof room>[]): Network {
   return {
     id: wire,
     name: "Summit wire",
@@ -29,11 +44,11 @@ function network(rooms) {
     rooms,
   };
 }
-function wireAgent(p, rooms) {
+function wireAgent(p: Person, rooms: string[]): void {
   p.surfaces = { moltnet: [{ network: wire, rooms: Object.fromEntries(rooms.map((r) => [r, { wake: "mentions" }])) }] };
   p.runtime = { name: "daimon", options: { engine: "codex", codex_policy: "workspace-no-network" } };
 }
-function role(id, name, role, team, instructions) {
+function role(id: string, name: string, role: string, team: string, instructions: string): Person {
   return {
     id,
     name,
@@ -45,26 +60,28 @@ function role(id, name, role, team, instructions) {
     goal: instructions,
   };
 }
-function tie(s, from, type, to, note) {
+function tie(s: Society, from: string, type: string, to: string, note: string): void {
   s.relations.push({ id: from + "-to-" + to, from, to, type, note });
 }
-export function isSummitReplay(s) {
+const briefOf = (groupId: string | undefined) =>
+  groupId !== undefined && Object.hasOwn(publicBriefs, groupId) ? publicBriefs[groupId] : undefined;
+export function isSummitReplay(s: Society | null | undefined): s is SummitReplay {
   return s?.newsReplay?.edition === edition;
 }
-export function leadersIn(s) {
+export function leadersIn(s: Society | null | undefined): Person[] {
   return (s?.newsReplay?.leaders || [])
-    .map((id) => s.people.find((p) => p.id === id))
-    .filter((p) => p && Object.hasOwn(publicBriefs, p.teamIds[0]));
+    .map((id) => s?.people.find((p) => p.id === id))
+    .filter((p): p is Person => !!p && !!briefOf(p.teamIds[0]));
 }
-function withInterests(markdown = "", section) {
+function withInterests(markdown = "", section: string): string {
   const rest = markdown.replace(/(?:^|\n)## Simulation interests\n[\s\S]*?(?=\n## |$)/u, "").trimEnd();
   return (rest ? rest + "\n\n" : "") + section + "\n";
 }
-export function setInterests(s, groupId, keys) {
-  if (!Object.hasOwn(publicBriefs, groupId)) return;
-  const brief = publicBriefs[groupId];
+export function setInterests(s: SummitReplay, groupId: string, keys: string[]): void {
+  const brief = briefOf(groupId);
+  if (!brief) return;
   const scopes = [groupId, "commission-" + groupId];
-  const selected = [...new Set(keys)].filter((k) => Object.hasOwn(topics, k));
+  const selected = [...new Set(keys)].filter(isTopic);
   const section =
     "## Simulation interests\n\n" +
     (selected.map((k) => topics[k][0]).join(" · ") || "No interests selected.") +
@@ -74,22 +91,22 @@ export function setInterests(s, groupId, keys) {
     brief.url +
     ")";
   for (const g of s.teams.filter((g) => scopes.includes(g.id))) g.prompt = withInterests(g.prompt, section);
-  for (const p of s.people.filter((p) => scopes.includes(p.teamIds[0]))) {
+  for (const p of s.people.filter((p) => scopes.includes(p.teamIds[0] ?? ""))) {
     p.seed = withInterests(p.seed, section);
   }
   s.newsReplay.interests[groupId] = selected;
 }
-export function evianReplay() {
-  const s = summitWorld("G7", {
+export function evianReplay(): SummitReplay {
+  const world = summitWorld("G7", {
     date: "15 June 2026",
     leaders: { "United Kingdom": "Keir Starmer" },
     nationalSource: "[Évian programme](" + programme + ")",
     membershipSource: "[Pre-summit sherpa meeting](" + sherpas + ")",
     euSources: ["[EU pre-summit briefing](" + euBrief + ")"],
   });
-  const delegations = s.teams.slice();
-  const leaders = s.people.slice();
-  Object.assign(s, {
+  const delegations = world.teams.slice();
+  const leaders = world.people.slice();
+  const s = Object.assign(world, {
     id: "evian-newsroom",
     name: "G7 newsroom replay",
     description: "Évian, 15 June 2026. Use a week of news to forecast what the leaders will say.",
@@ -108,7 +125,7 @@ export function evianReplay() {
       sherpas +
       ")\n",
   });
-  const press = {
+  const press: Team = {
     ...teamFields("newsroom", "Summit newsroom", null, "coral"),
     summitRole:"press",
     groupType: "Organization",
@@ -160,7 +177,7 @@ export function evianReplay() {
       commission,
       "Assess the representative’s brief against the delegation’s published priorities. Send a recommendation and its uncertainty to the leader through the delegation room.",
     );
-    const commissionTeam = {
+    const commissionTeam: Team = {
       ...teamFields(commission, "Policy commission", g.id, "gold"),
       groupType: "Team",
       mode: "hierarchical",
@@ -174,7 +191,6 @@ export function evianReplay() {
     g.dynamics += " The sherpa reads the press wire and passes a brief to the modeled policy commission.";
     g.localRoomServers = true;
     g.networks = [network([room("press", [rep.id]), room(desk, [rep.id, ...groupLeaders.map((p) => p.id)])])];
-    const brief = publicBriefs[g.id];
     wireAgent(rep, ["press", desk]);
     wireAgent(analyst, [desk]);
     s.teams.push(commissionTeam);
@@ -189,24 +205,24 @@ export function evianReplay() {
       wireAgent(p, [desk]);
       tie(s, analyst.id, "Advises", p.id, "The policy commission advises the leader on the prepared statement.");
     }
-    setInterests(s, g.id, brief.themes);
+    setInterests(s, g.id, briefOf(g.id)?.themes ?? []);
   }
   return s;
 }
 
 // A transparent, deterministic benchmark. Only the pre-summit archive and editable interests enter the ranking.
-export function forecastBrief(s, leader) {
+export function forecastBrief(s: SummitReplay, leader: Person): ForecastBrief {
   const group = leader.teamIds[0],
-    interests = (s.newsReplay.interests[group] || []).filter((k) => Object.hasOwn(topics, k));
-  const archive = s.newsReplay.archive;
-  const signals = archive.map((n) => ({ story: n, relevance: n.themes.filter((k) => interests.includes(k)).length }));
+    interests = ((group === undefined ? undefined : s.newsReplay.interests[group]) || []).filter(isTopic);
+  const archive = s.newsReplay.archive.map(asStory);
+  const signals = archive.map((n) => ({ story: n, relevance: n.themes.filter((k) => isTopic(k) && interests.includes(k)).length }));
   const picked = signals
     .filter((n) => n.relevance > 0)
     .sort((a, b) => b.relevance - a.relevance || b.story.day.localeCompare(a.story.day))
     .slice(0, 2)
     .map((s) => s.story);
   const evidence = picked.length ? picked : archive.slice(-2);
-  const ranking = Object.keys(topics).map((key) => ({
+  const ranking = topicKeys.map((key) => ({
     key,
     weight: (interests.includes(key) ? 3 : 0) + evidence.filter((n) => n.themes.includes(key)).length,
   }));

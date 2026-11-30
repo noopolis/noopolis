@@ -1,7 +1,7 @@
 import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { summitWorld } from "../../../../summit/index.js";
+import { summitWorld } from "../../../../simulation/summit/index.ts";
 import { presets, projectFromTemplate, registryWorld } from "../../../../presets/index.js";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { buildingLayout } from "../../../shared/layout/building-layout.ts";

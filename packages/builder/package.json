@@ -63,8 +63,8 @@
       "default": "./src/presets/index.js"
     },
     "./summit": {
-      "types": "./types/src/summit/index.d.ts",
-      "default": "./src/summit/index.js"
+      "types": "./types/src/simulation/summit/index.d.ts",
+      "default": "./src/simulation/summit/index.ts"
     },
     "./world": {
       "types": "./types/src/simulation/world/index.d.ts",

@@ -1,6 +1,6 @@
 import { esc as e, iconMarkup as icon, drawIcons } from "../ui/index.ts";
 import { downloadZip } from "../simulation/export/index.ts";
-import { topics, publicBriefs, archiveURL, forecastBrief, leadersIn, setInterests, evaluationFiles, overlap, practice, validationCases, summitRecord } from "../summit/index.js";
+import { topics, publicBriefs, archiveURL, forecastBrief, leadersIn, setInterests, evaluationFiles, overlap, practice, validationCases, summitRecord } from "../simulation/summit/index.ts";
 
 const button = (action, label, cls = "button outline") =>
   `<button type="button" class="${cls}" data-replay="${action}">${e(label)}</button>`;

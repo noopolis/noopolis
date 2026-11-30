@@ -1,4 +1,20 @@
-import { teamFields } from "@noopolis/model";
+import { teamFields, type Person, type Society } from "@noopolis/model";
+
+export type Forum = "G7" | "G20";
+export interface SummitOptions {
+  date?: string;
+  leaders?: Record<string, string>;
+  nationalSource?: string;
+  membershipSource?: string;
+  euSources?: string[];
+}
+interface Seat {
+  name: string;
+  shortLabel?: string;
+  representatives: [name: string, role: string][];
+  dynamics?: string;
+  sources?: string[];
+}
 
 const nationalRoster =
   "[UN Protocol officeholders](https://www.un.org/dgacm/sites/www.un.org.dgacm/files/Documents_Protocol/hspmfmlist.pdf)";
@@ -10,13 +26,13 @@ const auRoster =
   "[African Union chairs for 2026](https://au.int/en/pressreleases/20260214/au-elects-new-chair-union-year-2026-and-prioritises-water-security)";
 const auSeats =
   "[African Union representation at the G20](https://au.int/en/pressreleases/20260428/au-member-states-convene-advance-africas-2026-g20-priorities-aligned-agenda-0)";
-const membership = {
+const membership: Record<Forum, string> = {
   G7: "[G7 delegations](https://www.diplomatie.gouv.fr/en/priorites-et-actions/grands-dossiers/la-presidence-francaise-du-g7-2026)",
   G20: "[G20 membership](https://www.international.gc.ca/world-monde/international_relations-relations_internationales/g20/index.aspx?lang=eng)",
 };
 const rosterDate = "20 October 2026";
 const g7 = new Set(["Canada", "France", "Germany", "Italy", "Japan", "United Kingdom", "United States"]);
-const countries = [
+const countries: [name: string, shortLabel: string, person: string, role: string][] = [
   ["Argentina", "ARG", "Javier Milei", "President"],
   ["Australia", "AUS", "Anthony Albanese", "Prime Minister"],
   ["Brazil", "BRA", "Luiz Inácio Lula da Silva", "President"],
@@ -37,7 +53,7 @@ const countries = [
   ["United Kingdom", "GBR", "Andy Burnham", "Prime Minister"],
   ["United States", "USA", "Donald Trump", "President"],
 ];
-const europeanUnion = {
+const europeanUnion: Seat = {
   name: "European Union",
   representatives: [
     ["António Costa", "President of the European Council"],
@@ -45,7 +61,7 @@ const europeanUnion = {
   ],
   dynamics: "The two presidents represent the EU together within their respective mandates.",
 };
-const africanUnion = {
+const africanUnion: Seat = {
   name: "African Union",
   representatives: [
     ["Évariste Ndayishimiye", "Chairperson of the African Union"],
@@ -55,7 +71,7 @@ const africanUnion = {
     "The chairperson of the Union represents the AU at the leaders’ table with assistance from the Commission chairperson.",
   sources: [auRoster, auSeats],
 };
-const slug = (text) =>
+const slug = (text: string): string =>
   text
     .normalize("NFD")
     .replace(/\p{Mark}/gu, "")
@@ -63,17 +79,17 @@ const slug = (text) =>
     .replace(/[^a-z0-9]+/g, "-");
 
 export function summitWorld(
-  forum,
+  forum: Forum,
   {
     date = rosterDate,
     leaders = {},
     nationalSource = nationalRoster,
     membershipSource = membership[forum],
     euSources = [euRoster, euNames],
-  } = {},
-) {
-  const seats = countries
-    .map(([name, shortLabel, person, role]) => ({
+  }: SummitOptions = {},
+): Society {
+  const seats: Seat[] = countries
+    .map(([name, shortLabel, person, role]): Seat => ({
       name,
       shortLabel,
       representatives: [[leaders[name] || person, role]],
@@ -86,7 +102,7 @@ export function summitWorld(
       ? "7 countries and the European Union"
       : "19 countries, the European Union and the African Union";
   const description = coverage + ". Officeholders on " + date + ".";
-  const project = {
+  const project: Society = {
     sceneRenderer: "summit",
     id: forum.toLowerCase() + "-world",
     name: forum + " world",
@@ -117,7 +133,7 @@ export function summitWorld(
     const dynamics =
       seat.dynamics || "The national representative speaks for the delegation in the simulated discussion.";
     const sources = seat === europeanUnion ? euSources : seat.sources || [nationalSource];
-    const members = seat.representatives.map(([name, role]) => ({
+    const members = seat.representatives.map(([name, role]): Person => ({
       id: slug(name),
       name,
       role,
@@ -138,7 +154,7 @@ export function summitWorld(
       description: status + " at the " + forum + " table. Roster of " + date + ".",
       dynamics,
       mode: seat === europeanUnion ? "swarm" : "hierarchical",
-      leadId: seat === europeanUnion ? null : members[0].id,
+      leadId: seat === europeanUnion ? null : (members[0]?.id ?? null),
       position: { x: (i % columns) * 380, y: Math.floor(i / columns) * 250 },
       prompt:
         [
@@ -153,4 +169,4 @@ export function summitWorld(
   return project;
 }
 
-export const summitWorlds = [summitWorld("G7"), summitWorld("G20")];
+export const summitWorlds: Society[] = [summitWorld("G7"), summitWorld("G20")];

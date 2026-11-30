@@ -3,7 +3,7 @@ import * as React from "react";
 import { pageUrl } from "../workbench/shared/index.ts";
 import { Icon, Action } from "../ui/components.ts";
 import { kindOfProject, projectKinds } from "../presets/index.js";
-import { isSummitReplay } from "../summit/index.js";
+import { isSummitReplay } from "../simulation/summit/index.ts";
 
 const workspaceLinks = [["home", "home", "Projects"], ["library", "library", "Library"], ["about", "book", "About"]];
 const projectLinks = [["map", "nodes", "Project canvas"], ["agents", "agent", "Agents"]];

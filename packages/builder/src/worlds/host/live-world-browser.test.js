@@ -17,7 +17,7 @@ import { initialView } from "../../app/page-state.js";
 import {drawIcons} from "../../ui/index.ts";
 import {canalMetropolis,canalWard} from "../../presets/canal-ward.js";
 import roman from "../../../../registry/societies/roman-empire/project.json";
-import {summitWorld} from "../../summit/summit-worlds.js";
+import {summitWorld} from "../../simulation/summit/summit-worlds.ts";
 
 const designs = {
   city: () => canalWard(3),

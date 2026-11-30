@@ -1,14 +1,24 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
-import { societyPresets, projectFromTemplate } from "../presets/index.js";
-import { validateSociety } from "@noopolis/model";
-import { projectFiles } from "../simulation/export/index.ts";
-import { evianReplay, forecastBrief, setInterests, leadersIn } from "./summit-replay.js";
-import { newsWeek, archiveDigests, cutoff, publicBriefs } from "./summit-archive.js";
-import { evaluationFiles, overlap, summitRecord } from "./summit-evaluation.js";
+import { societyPresets, projectFromTemplate } from "../../presets/index.js";
+import { validateSociety, type ProjectFiles, type Society } from "@noopolis/model";
+import { projectFiles } from "../export/index.ts";
+import { evianReplay, forecastBrief, setInterests, leadersIn } from "./summit-replay.ts";
+import { newsWeek, archiveDigests, cutoff, publicBriefs } from "./summit-archive.ts";
+import { evaluationFiles, overlap, summitRecord } from "./summit-evaluation.ts";
 
-const from = (key) => projectFromTemplate(societyPresets.find((p) => p.id === "society-" + key));
+function must<T>(value: T | null | undefined, label = "a value"): T {
+  if (value === undefined || value === null) throw Error("Expected " + label);
+  return value;
+}
+function text(files: ProjectFiles, name: string): string {
+  const value = files[name];
+  if (typeof value !== "string") throw Error("Expected the text file " + name);
+  return value;
+}
+const from = (key: string): Society =>
+  projectFromTemplate(must(societyPresets.find((p) => p.id === "society-" + key), key));
 test("G7 and G20 are independent editable societies with the countries and union officeholders in their dated rosters", () => {
   const g7 = from("g7-world"),
     g20 = from("g20-world"),
@@ -40,20 +50,20 @@ test("G7 and G20 are independent editable societies with the countries and union
     ["Canada", "France", "Germany", "Italy", "Japan", "United Kingdom", "United States", "European Union"].sort(),
   );
   assert.deepEqual([g7.people.length, g20.people.length], [9, 23]);
-  assert.equal(g7.people.find((p) => p.teamIds[0] === "united-kingdom").name, "Andy Burnham");
+  assert.equal(g7.people.find((p) => p.teamIds[0] === "united-kingdom")?.name, "Andy Burnham");
   assert.deepEqual(
     g20.people.filter((p) => p.teamIds[0] === "african-union").map((p) => p.name),
     ["Évariste Ndayishimiye", "Mahmoud Ali Youssouf"],
   );
-  assert.equal(g7.teams.find((t) => t.id === "european-union").leadId, null);
+  assert.equal(must(g7.teams.find((t) => t.id === "european-union")).leadId, null);
   assert.equal(g7.projectType, "society");
-  g7.people[0].name = "Changed";
-  assert.notEqual(g7.people[0].name, other.people[0].name);
+  must(g7.people[0]).name = "Changed";
+  assert.notEqual(g7.people[0]?.name, other.people[0]?.name);
   for (const s of [g7, g20]) {
     const files = projectFiles(s);
-    assert.equal(parse(files.Spawnfile).members.length, s.teams.length);
-    assert.equal(parse(files.Simfile).name, s.id);
-    assert.match(files["TEAM.md"], /20 October 2026/);
+    assert.equal(parse(text(files, "Spawnfile")).members.length, s.teams.length);
+    assert.equal(parse(text(files, "Simfile")).name, s.id);
+    assert.match(text(files, "TEAM.md"), /20 October 2026/);
   }
 });
 test("the archival replay wires the newsroom through each representative and commission to the historical leaders", () => {
@@ -65,10 +75,10 @@ test("the archival replay wires the newsroom through each representative and com
   assert.equal(s.teams.length, 17);
   assert.equal(s.people.length, 27);
   for (const p of leadersIn(s)) {
-    const id = p.teamIds[0],
+    const id = must(p.teamIds[0]),
       rep = "sherpa-" + id,
       analyst = "rapporteur-" + id,
-      group = s.teams.find((t) => t.id === "commission-" + id);
+      group = must(s.teams.find((t) => t.id === "commission-" + id));
     assert.equal(group.parentId, id);
     for (const [a, b] of [
       ["wire-editor", rep],
@@ -76,17 +86,17 @@ test("the archival replay wires the newsroom through each representative and com
       [analyst, p.id],
     ])
       assert.ok(s.relations.some((t) => t.from === a && t.to === b));
-    assert.deepEqual(Object.keys(p.surfaces.moltnet[0].rooms), ["desk-" + id]);
+    assert.deepEqual(Object.keys(must(p.surfaces?.moltnet?.[0]?.rooms)), ["desk-" + id]);
     assert.ok(files["teams/" + id + "/teams/" + group.id + "/Spawnfile"]);
   }
   assert.deepEqual(
-    files["briefing/news.jsonl"]
+    text(files, "briefing/news.jsonl")
       .trim()
       .split("\n")
       .map((l) => JSON.parse(l).id),
     newsWeek.map((n) => n.id),
   );
-  assert.match(files["agents/archive-reporter/MEMORY.md"], /1308589046/);
+  assert.match(text(files, "agents/archive-reporter/MEMORY.md"), /1308589046/);
   const subject = Object.values(files).join("\n");
   assert.doesNotMatch(subject, /hspmfmlist|international-summits-involving-the-eu|grands-dossiers/);
   for (const r of Object.values(summitRecord)) {
@@ -96,7 +106,7 @@ test("the archival replay wires the newsroom through each representative and com
 });
 test("news precedes the cutoff, interests change the forecast, and recorded inputs survive an editable round trip", () => {
   const s = evianReplay(),
-    p = leadersIn(s)[0],
+    p = must(leadersIn(s)[0]),
     initial = forecastBrief(s, p);
   assert.equal(new Set(newsWeek.map((n) => n.day)).size, 7);
   assert.equal(newsWeek.length, 8);
@@ -104,15 +114,15 @@ test("news precedes the cutoff, interests change the forecast, and recorded inpu
   assert.ok(Object.values(archiveDigests).every((h) => /^[a-f0-9]{32}$/.test(h)));
   assert.ok(newsWeek.every((n) => n.day >= "2026-06-08" && n.day < cutoff));
   assert.ok(Object.values(publicBriefs).every((b) => b.date < cutoff));
-  const g = s.teams.find((t) => t.id === "canada");
+  const g = must(s.teams.find((t) => t.id === "canada"));
   g.prompt += "\n## My instructions\n\nKeep the council brief short.\n";
-  const analyst = s.people.find((p) => p.id === "rapporteur-canada");
+  const analyst = must(s.people.find((p) => p.id === "rapporteur-canada"));
   analyst.seed += "\n## Notes\n\nKeep the trade figures.\n";
   setInterests(s, "canada", ["ai"]);
   const next = forecastBrief(s, p);
   assert.ok(next.themes.includes("ai"));
   assert.notDeepEqual(next.evidence, initial.evidence);
-  assert.ok(g.prompt.includes("My instructions"));
+  assert.ok(g.prompt?.includes("My instructions"));
   const files = projectFiles(s);
   for (const path of [
     "teams/canada/TEAM.md",
@@ -121,25 +131,26 @@ test("news precedes the cutoff, interests change the forecast, and recorded inpu
     "agents/sherpa-canada/MEMORY.md",
     "agents/rapporteur-canada/MEMORY.md",
   ]) {
-    assert.match(files[path], /Artificial intelligence/);
-    assert.equal(files[path].split("## Simulation interests").length, 2);
-    assert.doesNotMatch(files[path], /International partnerships · Supply chains/);
+    assert.match(text(files, path), /Artificial intelligence/);
+    assert.equal(text(files, path).split("## Simulation interests").length, 2);
+    assert.doesNotMatch(text(files, path), /International partnerships · Supply chains/);
   }
-  assert.match(files["agents/rapporteur-canada/MEMORY.md"], /Keep the trade figures/);
+  assert.match(text(files, "agents/rapporteur-canada/MEMORY.md"), /Keep the trade figures/);
   s.newsReplay.forecasts[p.id] = { ...next, revealed: false };
   const restored = validateSociety(JSON.parse(JSON.stringify(s)));
-  assert.deepEqual(restored.newsReplay.forecasts[p.id], s.newsReplay.forecasts[p.id]);
+  assert.deepEqual(restored.newsReplay?.forecasts[p.id], s.newsReplay.forecasts[p.id]);
   const broken = structuredClone(s);
-  broken.newsReplay.archive[0].day = cutoff;
+  must(broken.newsReplay.archive[0]).day = cutoff;
   assert.throws(() => validateSociety(broken));
   const invalidLink = structuredClone(s);
-  invalidLink.newsReplay.archive[0].url = "data:text/plain,wrong";
+  must(invalidLink.newsReplay.archive[0]).url = "data:text/plain,wrong";
   assert.throws(() => validateSociety(invalidLink));
 });
 test("the evaluation groups separate earlier summits from Évian and keep the answers outside subject inputs", () => {
+  interface Dataset { checks: unknown; records: { group: string; input: { prompt: string } }[] }
   const files = evaluationFiles(),
-    train = parse(files["train.paideia.yaml"]),
-    testSet = parse(files["test.paideia.yaml"]);
+    train: Dataset = parse(text(files, "train.paideia.yaml")),
+    testSet: Dataset = parse(text(files, "test.paideia.yaml"));
   assert.equal(train.records.length, 6);
   assert.equal(testSet.records.length, 9);
   assert.deepEqual(train.checks, testSet.checks);
@@ -149,7 +160,7 @@ test("the evaluation groups separate earlier summits from Évian and keep the an
     "kananaskis-2025",
   ]);
   assert.deepEqual([...new Set(testSet.records.map((r) => r.group))], ["evian-2026"]);
-  const inputs = files["test.inputs.jsonl"];
+  const inputs = text(files, "test.inputs.jsonl");
   for (const r of Object.values(summitRecord)) {
     assert.ok(!inputs.includes(r.text));
     assert.ok(!inputs.includes(r.url));

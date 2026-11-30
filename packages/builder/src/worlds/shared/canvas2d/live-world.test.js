@@ -14,7 +14,7 @@ import { streetNavigation } from "./street-world-navigation.js";
 import { agentPose, liveSummary, normalizeLiveFrame, routePoint, routeWaypoint } from "../../contract/live-frame.ts";
 import { createStreetRouter } from "../../engines/street/canvas2d/street-paths.js";
 import { streetPose } from "../../engines/street/canvas2d/street-movement.js";
-import { summitWorld } from "../../../summit/index.js";
+import { summitWorld } from "../../../simulation/summit/index.ts";
 
 const near = (a, b, slack = 1e-9) => a.every((v, i) => Math.abs(v - b[i]) <= slack);
 
