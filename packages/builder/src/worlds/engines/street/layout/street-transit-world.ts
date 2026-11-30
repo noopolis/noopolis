@@ -128,7 +128,8 @@ export function furnishTransit<C extends TransitCity>(city: C, project: Society,
       if (!component.has(next)) { component.add(next); queue.push(next); }
     }
     for (const at of component) marked.add(at);
-    furnishTrack(city.mesh,track.edges.filter(e => { const from = track.nodeAt(e.from); return !!from && component.has(from); }),mode,scale);
+    furnishTrack(city.mesh,track.edges.filter(e => { const from = track.nodeAt(e.from); return !!from && component.has(from); }),mode,scale,
+      dressing?.networks?.rail?.drawAs);
   }
   return city;
 }

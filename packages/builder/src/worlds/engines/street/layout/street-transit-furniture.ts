@@ -1,4 +1,5 @@
 import { citySolids, illuminated } from "../../../shared/layout/city-solids.ts";
+import type { TransportNetwork } from "@noopolis/model";
 import type { StreetDressing } from "./street-dressing.ts";
 import { citySurfaceIndex } from "../../../shared/layout/city-surfaces.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
@@ -137,7 +138,15 @@ export function furnishStop(mesh: CitySolids, stop: Pick<StreetStop, "walk" | "r
   return { at:at([0,station ? 2.01 : .82,0]), walk:stop.walk, ride:stop.ride };
 }
 
-export function furnishTrack(mesh: CitySolids, edges: { from: Point3; to: Point3 }[], mode: string, scale: number): void {
+// Track colours: bed, sides, sleepers and rails. A track drawn as water keeps every face and paints a canal.
+const trackPaint = {
+  train: ["#858c82", "#82887b", "#605c50", "#cbd0c4"],
+  tram: ["#949a8e", "#82887b", "#605c50", "#cbd0c4"],
+  water: ["#3d7d9a", "#6f7f5d", "#3d7d9a", "#5f9bb5"],
+} as const;
+
+export function furnishTrack(mesh: CitySolids, edges: { from: Point3; to: Point3 }[], mode: string, scale: number, drawAs?: TransportNetwork): void {
+  const [bed, sides, sleepers, rails] = trackPaint[drawAs === "water" ? "water" : mode === "train" ? "train" : "tram"];
   mesh.tag("@track/" + mode);
   for (const {from,to} of edges) {
     const dx=to[0]-from[0], dz=to[2]-from[2], size=Math.hypot(dx,dz);
@@ -146,14 +155,14 @@ export function furnishTrack(mesh: CitySolids, edges: { from: Point3; to: Point3
       from[2]+dz*t+dx/size*side*scale];
     const strip=(a: number,b: number,lo: number,hi: number,h: number,color: string)=>mesh.face([at(a,lo,h),at(b,lo,h),at(b,hi,h),at(a,hi,h)],color);
     const train=mode==="train";
-    strip(0,1,-.54,.54,-.012,train ? "#858c82" : "#949a8e");
+    strip(0,1,-.54,.54,-.012,bed);
     for (const side of [-.54,.54])
-      mesh.face([at(0,side,-.24),at(1,side,-.24),at(1,side,-.012),at(0,side,-.012)],"#82887b");
+      mesh.face([at(0,side,-.24),at(1,side,-.24),at(1,side,-.012),at(0,side,-.012)],sides);
     if (train) {
       const count=Math.max(1,Math.round(size/(.62*scale)));
-      for (let i=0;i<count;i++) strip((i+.38)/count,(i+.61)/count,-.49,.49,-.005,"#605c50");
+      for (let i=0;i<count;i++) strip((i+.38)/count,(i+.61)/count,-.49,.49,-.005,sleepers);
     }
-    for (const side of [-.345,.345]) strip(0,1,side-.034,side+.034,.004,"#cbd0c4");
+    for (const side of [-.345,.345]) strip(0,1,side-.034,side+.034,.004,rails);
   }
   mesh.tag(null);
 }

@@ -1,18 +1,19 @@
 // The seam between the editor and a drawing engine. Every engine in ../manifest.ts satisfies
 // WorldEngine; a later engine (React panes, three.js scenes) replaces one entry at a time.
-import type { EngineId, SkinDefinition, Society, TransportKindId } from "@noopolis/model";
+import type { EngineId, NetworkDressing, SkinDefinition, Society, TransportKindId, TransportNetwork } from "@noopolis/model";
 
 export type { EngineId };
 
 // A point in canvas pixels, from the canvas's top left corner.
 export interface WorldPoint { x: number; y: number }
 
-// What a skin says to an engine: its words and how it dresses each transport kind.
+// What a skin says to an engine: its words, how it dresses each transport kind and how it draws each network.
 export interface WorldDressing {
   readonly skin: string;
   readonly artSet: string;
   readonly vocabulary: Readonly<Record<string, string>>;
   readonly transport: Readonly<Partial<Record<TransportKindId, { readonly name: string }>>>;
+  readonly networks: Readonly<Partial<Record<TransportNetwork, NetworkDressing>>>;
 }
 
 // The editor's view state. Engines read the fields they know and may keep their camera here.
