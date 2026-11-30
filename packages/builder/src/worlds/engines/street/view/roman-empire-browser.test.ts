@@ -1,16 +1,11 @@
 import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
+import { wheelUntil } from "../../../../../scripts/time-driver.ts";
 import assert from "node:assert/strict";
-import type { Browser } from "playwright-core";
 import { test } from "vitest";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
 import { registryWorld } from "../../../../simulation/catalog/index.ts";
-import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
-
-const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-const launch = async (): Promise<Browser> => {
-  return launchChrome();
-};
+import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 // The browser side of the wheel test: the canvas's context, kept to see it was never replaced.
 declare global {
   var worldContext: RenderingContext | null | undefined;
@@ -24,7 +19,6 @@ test("the same Roman canvas takes the camera through two cities, a household's s
     const browser = await launch();
     t.onTestFinished(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1360, height: 900 }, reducedMotion: "reduce" });
-    page.setDefaultTimeout(6500);
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     const url = new URL("../../../../../dist/offline.html?page=canvas&project=roman-empire#roman-empire", import.meta.url);
@@ -111,20 +105,18 @@ test("wheel zoom opens and closes the actual building in the Library world witho
     const address = page.url();
     await world.getByRole("button", { name: "Ostia", exact: true }).hover();
     const home = world.getByRole("button", { name: "Open House of the Claudii", exact: true });
-    for (let i = 0; i < 65 && !await home.isVisible(); i++) await page.mouse.wheel(0, -200);
+    await wheelUntil(page, -200, () => home.isVisible(), 65);
     const label = await home.boundingBox();
     assert.ok(label);
     await page.mouse.move(label.x + label.width / 2, label.y + label.height * .82);
-    for (let i = 0; i < 65 && Number(await pane.getAttribute("data-cut-depth")) < .99; i++)
-      await page.mouse.wheel(0, -200);
+    await wheelUntil(page, -200, async () => Number(await pane.getAttribute("data-cut-depth")) >= .99, 65);
     assert.equal(await pane.getAttribute("data-cutaway"), "@apartments/ostia-household");
     await world.getByRole("button", { name: "Go up one floor" }).click();
     assert.ok((await world.locator(".city-room").allTextContents()).includes("Bedroom"));
     const floor = await world.locator(".orbit-space").boundingBox();
     assert.ok(floor);
     await page.mouse.move(floor.x + floor.width / 2, floor.y + floor.height / 2);
-    for (let i = 0; i < 95 && !await world.getByRole("button", { name: "Ostia", exact: true }).isVisible(); i++)
-      await page.mouse.wheel(0, 200);
+    await wheelUntil(page, 200, () => world.getByRole("button", { name: "Ostia", exact: true }).isVisible(), 95);
     await world.getByRole("button", { name: "Ostia", exact: true }).waitFor();
     assert.equal(await pane.getAttribute("data-cut-depth"), "0");
     assert.equal(page.url(), address);

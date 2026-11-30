@@ -1,16 +1,10 @@
 import assert from "node:assert/strict";
-import type { Browser } from "playwright-core";
 import { test } from "vitest";
 import { openPlaceFinder } from "../../../../../scripts/place-finder-driver.ts";
 import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
-import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
-
-const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-const launch = async (): Promise<Browser> => {
-  return launchChrome();
-};
 
 test("the finder takes a map pin, a typed name and a resident to their real places", { skip: !driver, timeout: 35000 }, async t => {
   const browser = await launch();
@@ -19,7 +13,6 @@ test("the finder takes a map pin, a typed name and a resident to their real plac
   const page = await browser.newPage({ viewport: { width: 1320, height: 840 }, reducedMotion: "reduce", offline: true });
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
-  page.setDefaultTimeout(5500);
   const url = new URL("../../../../../dist/offline.html?page=canvas&project=canal-metropolis#world", import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const city = page.locator(".city-pane");
@@ -68,7 +61,6 @@ test("canceling the phone finder preserves the Library preview, its camera and l
   const browser = await launch();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 390, height: 760 }, hasTouch: true, offline: true, reducedMotion: "reduce" });
-  page.setDefaultTimeout(5500);
   await page.goto(new URL("../../../../../dist/offline.html?page=library&skin=metropolis", import.meta.url).href);
   const preview = page.getByRole("dialog", { name: "Metropolis", exact: true });
   const saved = () => page.evaluate(key => localStorage.getItem(key), STORAGE);
