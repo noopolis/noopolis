@@ -34,7 +34,7 @@ export function mountStreetWorld(canvas: HTMLCanvasElement, project: Society, wo
   dressing: WorldDressing): WorldView {
   // The editor hands over its view state and callbacks as open records; this engine reads the fields it keeps in them.
   const ui = world as StreetUi, actions = shared as StreetActions;
-  const skin = sceneLayout(project), build = drawnStreetModel(skin, dressing.networks, dressedArchitecture(project, dressing.artSet));
+  const skin = sceneLayout(project), build = drawnStreetModel(skin, dressing, dressedArchitecture(project, dressing.artSet));
   if (!build) throw new Error("No street scene for " + skin);
   const city = build(project);
   const { buildings, places, memberships, mesh } = city;

@@ -4,7 +4,8 @@
 // behavior is how a world runs.
 import { z } from "zod";
 import { behaviorSettingsSchema } from "../behavior/behavior.ts";
-import { networkDressingSchema, transportKindIds, transportNetworks } from "../skins/transport-kinds.ts";
+import { transportKindIds, transportNetworks } from "../skins/transport-kinds.ts";
+import { furnitureDressingSchema, networkDressingSchema, transportDressingSchema } from "../skins/skin-dressing.ts";
 
 // The drawing engines a skin can name. The builder keeps one implementation of each.
 export const engineIds = ["street", "building", "hierarchy"] as const;
@@ -107,9 +108,13 @@ export const skinEntrySchema = z.strictObject({
   // Words the costume uses instead of the world model's: bus becomes chariot.
   vocabulary: z.record(z.string(), z.string()),
   // How each transport kind's vehicles are dressed: the same road line can be a bus or a chariot.
-  transport: z.partialRecord(z.enum(transportKindIds), z.strictObject({ name: z.string().min(1) })),
-  // How each network is drawn: rail drawn as water is a canal, and its vehicles run where the rails were.
+  // A kind may name the vehicle model it is drawn as (a bus drawn as a carriage) on the same path and timing.
+  transport: z.partialRecord(z.enum(transportKindIds), transportDressingSchema),
+  // How each network is drawn: rail drawn as water is a canal, and its vehicles run where the rails were;
+  // a road may be laid in stone.
   networks: z.partialRecord(z.enum(transportNetworks), networkDressingSchema),
+  // The street furniture's style by kind: lamps, stops, stations and crossings.
+  furniture: furnitureDressingSchema.optional(),
 });
 
 // A behavior preset: reusable settings for how a world runs. A skin never carries any.

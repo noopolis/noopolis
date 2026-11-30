@@ -756,16 +756,56 @@
           "name": "Walk"
         },
         "horse": {
-          "name": "Horse"
+          "name": "Horse",
+          "model": "horse"
         },
         "cart": {
-          "name": "Cart"
+          "name": "Cart",
+          "model": "cart"
         },
         "boat": {
-          "name": "Roman boat"
+          "name": "Roman boat",
+          "model": "sailboat"
+        },
+        "bicycle": {
+          "name": "Horse",
+          "model": "horse"
+        },
+        "car": {
+          "name": "Cart",
+          "model": "cart"
+        },
+        "bus": {
+          "name": "Carriage",
+          "model": "carriage"
+        },
+        "tram": {
+          "name": "Ox wagon",
+          "model": "ox-wagon"
+        },
+        "train": {
+          "name": "Ox wagon",
+          "model": "ox-wagon"
         }
       },
-      "networks": {}
+      "networks": {
+        "road": {
+          "surface": "stone-paving"
+        },
+        "foot": {
+          "surface": "packed-earth"
+        },
+        "rail": {
+          "drawAs": "road",
+          "surface": "cart-ruts"
+        }
+      },
+      "furniture": {
+        "lamp": "torch",
+        "stop": "milestone",
+        "station": "portico",
+        "crossing": "stepping-stones"
+      }
     },
     {
       "kind": "skin",

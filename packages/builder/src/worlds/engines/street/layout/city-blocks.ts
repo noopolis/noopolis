@@ -313,6 +313,6 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
       m.tag(null);
     }
   city.streetPaths = neighborhoodPaths(city, city.architecture === "roman");
-  paintStreetPaths(m, city.streetPaths, city, false);
+  paintStreetPaths(m, city.streetPaths, city, false, city.architecture === "roman", dressing);
   return m;
 }
