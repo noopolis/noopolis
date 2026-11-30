@@ -1,0 +1,19 @@
+# Files that still assign innerHTML or outerHTML or call insertAdjacentHTML.
+# Only remove lines: scripts/ratchets.test.ts fails when a listed file no longer offends.
+packages/builder/src/building/building-labels.js
+packages/builder/src/building/building-view.js
+packages/builder/src/editor/canvas.js
+packages/builder/src/editor/editor-host.js
+packages/builder/src/editor/replay-panel.js
+packages/builder/src/forms/forms.js
+packages/builder/src/graphics/city-labels.js
+packages/builder/src/library/library-agent-form.js
+packages/builder/src/live/world-kpis.js
+packages/builder/src/orbit/orbit.js
+packages/builder/src/scene/skin-preview.js
+packages/builder/src/street-places/street-rooms.js
+packages/builder/src/street-places/street-world-navigation.js
+packages/builder/src/street-view/street-follow.js
+packages/builder/src/street-view/street-place-finder.js
+packages/builder/src/street-view/street-road-controls.js
+packages/builder/src/street-view/street-world-view.js
