@@ -25,7 +25,7 @@ export function streetThumbnail(project: Society, skin: SkinDefinition | undefin
   // A project drawn in its own skin keeps the layout it was laid out in, painted in that skin's art set.
   const own = sceneKind(project) === kind, layout = own ? sceneLayout(project) : kind;
   const architecture = own && skin ? dressedArchitecture(project, skin.artSet) : undefined;
-  if (layout === "metropolis" || layout === "roman-empire") scene = drawnStreetModel(layout, {}, architecture)?.(project) ?? null;
+  if (layout === "metropolis" || layout === "roman-empire") scene = drawnStreetModel(layout, own && skin ? skin : {}, architecture)?.(project) ?? null;
   else if (kind === "house") scene = houseScene(project);
   if (!scene) {
     const city = drawnStreetModel("city")?.(project);

@@ -10,7 +10,7 @@ import { busDispatches, busFleet, railDispatches } from "./street-transit-fleet.
 import type { TransitLine, TransitMode } from "./street-transit-fleet.ts";
 import type { TransitLineRecord } from "./street-router-types.ts";
 import type { RouterCity } from "./street-scene.ts";
-import type { StreetDressing } from "./street-dressing.ts";
+import { networkSurface, type StreetDressing } from "./street-dressing.ts";
 import type { StreetScene, StreetTransit, TransitStation } from "./street-scene.ts";
 
 // A physical stop a line serves, with the sign or platform the furniture stands at.
@@ -129,7 +129,7 @@ export function furnishTransit<C extends TransitCity>(city: C, project: Society,
     }
     for (const at of component) marked.add(at);
     furnishTrack(city.mesh,track.edges.filter(e => { const from = track.nodeAt(e.from); return !!from && component.has(from); }),mode,scale,
-      dressing?.networks?.rail?.drawAs);
+      networkSurface(dressing, "rail", false));
   }
   return city;
 }

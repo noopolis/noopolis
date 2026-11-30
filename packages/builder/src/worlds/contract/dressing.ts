@@ -3,11 +3,12 @@
 import { transportKindIds, type SkinDefinition, type TransportKindId } from "@noopolis/model";
 import type { WorldDressing } from "./world-engine.ts";
 
-export const plainDressing: WorldDressing = Object.freeze({ skin: "", artSet: "", vocabulary: {}, transport: {}, networks: {} });
+export const plainDressing: WorldDressing = Object.freeze({ skin: "", artSet: "", vocabulary: {}, transport: {}, networks: {}, furniture: {} });
 
-export function dressingOf(skin: Pick<SkinDefinition, "id" | "artSet" | "vocabulary" | "transport" | "networks"> | undefined): WorldDressing {
+export function dressingOf(skin: Pick<SkinDefinition, "id" | "artSet" | "vocabulary" | "transport" | "networks" | "furniture"> | undefined): WorldDressing {
   if (!skin) return plainDressing;
-  return Object.freeze({ skin: skin.id, artSet: skin.artSet, vocabulary: skin.vocabulary, transport: skin.transport, networks: skin.networks });
+  return Object.freeze({ skin: skin.id, artSet: skin.artSet, vocabulary: skin.vocabulary, transport: skin.transport, networks: skin.networks,
+    furniture: skin.furniture });
 }
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);

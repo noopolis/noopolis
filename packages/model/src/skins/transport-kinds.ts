@@ -27,10 +27,6 @@ export type TransportNetwork = (typeof transportNetworks)[number];
 export type TransportTuning = z.infer<typeof transportTuningSchema>;
 export type TransportKind = z.infer<typeof transportKindSchema>;
 
-// How a skin draws a network: rail dressed as water is a canal along the same track.
-export const networkDressingSchema = z.strictObject({ drawAs: z.enum(transportNetworks) });
-export type NetworkDressing = z.infer<typeof networkDressingSchema>;
-
 const kind = (network: TransportKind["network"], service: TransportKind["service"]): TransportKind =>
   Object.freeze({ network, service });
 

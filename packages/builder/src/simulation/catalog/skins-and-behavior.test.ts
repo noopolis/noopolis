@@ -120,7 +120,7 @@ test("every transport kind and network a skin dresses is one the transport schem
     for (const kind of Object.keys(skin.transport)) assert.ok((transportKindIds as readonly string[]).includes(kind), skin.id + " dresses " + kind);
     for (const [network, dressing] of Object.entries(skin.networks)) {
       assert.ok((transportNetworks as readonly string[]).includes(network), skin.id + " dresses " + network);
-      assert.ok(transportNetworks.includes(dressing.drawAs), skin.id + " draws " + network + " as " + dressing.drawAs);
+      if (dressing.drawAs) assert.ok(transportNetworks.includes(dressing.drawAs), skin.id + " draws " + network + " as " + dressing.drawAs);
     }
   }
   assert.deepEqual(behaviors.all.map((entry) => entry.slug), ["modern-city", "historical-rome"]);

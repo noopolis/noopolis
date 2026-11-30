@@ -1,6 +1,6 @@
 // The shapes of a built street scene, as metropolisScene, neighborhoodScene and romanEmpireScene return it.
 // Every street file that reads a scene imports these names instead of declaring a private view.
-import type { authoredPublicServices, Person, Society, Team } from "@noopolis/model";
+import type { authoredPublicServices, Person, Society, Team, TransportKindId, VehicleModel } from "@noopolis/model";
 import type { CityDistrict, CityLayout, CityPlace, PlacePlan } from "../../../shared/layout/city-layout.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import type { DistrictFootprint } from "./street-district-footprints.ts";
@@ -177,6 +177,9 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   streetWidth?: number;
   // The architecture a dressing skin paints over this layout (StreetDressing.architecture), for vehicles.
   dressedAs?: string;
+  // The vehicle model the dressing skin draws each transport kind as, and what the drawn scene dressed ("lamp:torch").
+  vehicleModels?: Readonly<Partial<Record<TransportKindId, VehicleModel>>>;
+  dressed?: ReadonlySet<string>;
   // Neighborhood: the grid of lots and its channel.
   architecture?: string;
   xs?: number[];

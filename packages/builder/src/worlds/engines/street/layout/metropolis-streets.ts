@@ -5,7 +5,8 @@ import { pavingBox, pavingGround } from "./street-paving.ts";
 import { metropolisPaths, metropolisRail } from "./street-path-city.ts";
 import type { MetropolisLayout } from "./street-scene.ts";
 import { metropolisBuilding } from "./metropolis-buildings.ts";
-import type { StreetDressing } from "./street-dressing.ts";
+import { networkSurface, type StreetDressing } from "./street-dressing.ts";
+import { roadPaint } from "./street-surfaces.ts";
 
 function tree(m: CitySolids, x: number, z: number, variant: number, roman: boolean): void {
   const foliage = ["#769a74", "#739783", "#a2af74", "#588371"];
@@ -57,7 +58,8 @@ export function metropolisMesh(city: MetropolisLayout, romanLayout: boolean, dre
   const [l, r, b, t] = city.bounds;
   const x = (l + r) / 2, z = (b + t) / 2, width = r - l, depth = t - b;
   mesh.box(x, -1.12, z, width, 1.05, depth, roman ? "#b59573" : "#a69985");
-  pavingBox(mesh, x, -.07, z, width, .12, depth, roman ? "#baa689" : "#747e81");
+  const road = roadPaint[networkSurface(dressing, "road", roman)];
+  pavingBox(mesh, x, -.07, z, width, .12, depth, road.deck);
   canalMesh(mesh, city, roman);
   const firstRow = Math.min(...city.blocks.map(b => b.z)), blockDepth = city.blocks[0]?.depth ?? 0;
   const rail = metropolisRail(city, [...new Set(city.blocks.map(b => b.x))], city.blocks[0]?.width ?? 0,
@@ -88,7 +90,7 @@ export function metropolisMesh(city: MetropolisLayout, romanLayout: boolean, dre
       const street = z + side * (d / 2 + city.streetWidth / 2);
       if (street <= b || street >= t) continue;
       for (let mark = -2; mark <= 2; mark++) {
-        if (roman) {
+        if (road.marks === "joints") {
           mesh.ground(x + mark * 4.5, street, .047, city.streetWidth - .17, .055, "#cdb498");
           mesh.ground(x + mark * 4.5 + 2.1, street + .8, 4.15, .05, .055, "#aa977b");
         } else {
@@ -100,6 +102,6 @@ export function metropolisMesh(city: MetropolisLayout, romanLayout: boolean, dre
   // Each shell occupies one contiguous mesh span for the shared cutaway renderer.
   for (const p of city.buildings.values()) metropolisBuilding(mesh, p, roman, dressing);
   city.streetPaths = metropolisPaths(city, romanLayout);
-  paintStreetPaths(mesh, city.streetPaths, city, true, roman);
+  paintStreetPaths(mesh, city.streetPaths, city, true, roman, dressing);
   return mesh;
 }

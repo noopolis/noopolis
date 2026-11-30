@@ -183,7 +183,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const floor = overlay?.inside?.index;
       const interior = overlay && (overlay.amount ?? 0) > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
         insideOf(p).id === overlay.id && insideOf(p).floor === floor) : [];
-      return trafficInstances(interior.length ? traffic.concat(interior) : traffic, architecture);
+      return trafficInstances(interior.length ? traffic.concat(interior) : traffic, architecture, city.vehicleModels);
     },
     // An agent who left this floor must also disappear from its furnished seats.
     prepare(overlay) {

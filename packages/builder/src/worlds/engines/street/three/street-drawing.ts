@@ -3,7 +3,8 @@ import { asMesh } from "../../../shared/three/city-mesh.ts";
 import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { drawSignLine } from "../../../shared/three/city-sign-type.ts";
 import { floatParkName, mountRoofName } from "../../../shared/three/city-signs.ts";
-import type { NetworkDressing, Society, TransportNetwork } from "@noopolis/model";
+import { transportKindIds, transportKindOf } from "@noopolis/model";
+import type { FurnitureDressing, NetworkDressing, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import type { StreetDressing } from "../layout/street-dressing.ts";
@@ -30,16 +31,34 @@ export const drawnNeighborhoodScene: DrawnSceneBuilder = (project, furniture, in
 // A neighborhood's lettered mesh alone, for tests that click on a drawn place.
 export const drawnNeighborhoodMesh = (city: NeighborhoodLayout): CityMesh => asMesh(streetMesh(city, streetLettering));
 
-// The scenes of a layout, drawn in a skin's network dressing and, when the skin dresses another skin's layout,
-// in its own architecture: roofs, walls, roads, signs and vehicles, over the same lots and paths.
-export function drawnStreetModel(kind: string, networks: Readonly<Partial<Record<TransportNetwork, NetworkDressing>>> = {},
-  architecture?: string): DrawnSceneBuilder | undefined {
-  const build = streetSceneModel(kind);
-  const dressing: StreetDressing = { ...streetLettering, networks, architecture,
-    roofName: (solids, place) => { mountRoofName(solids, place, architecture); } };
+// What a skin dresses a street layout with: network surfaces, street furniture and each transport kind's vehicles.
+export interface StreetSkin {
+  networks?: Readonly<Partial<Record<TransportNetwork, NetworkDressing>>>;
+  furniture?: Readonly<FurnitureDressing>;
+  transport?: Readonly<Partial<Record<TransportKindId, Readonly<TransportDressing>>>>;
+}
+
+// The scenes of a layout, drawn in a skin's dressing and, when the skin dresses another skin's layout, in its own
+// architecture: roofs, walls, roads, signs and vehicles, over the same lots and paths. Each scene lists what it dressed.
+export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architecture?: string): DrawnSceneBuilder | undefined {
+  const build = streetSceneModel(kind), transport = skin.transport ?? {};
+  const vehicleModels: Partial<Record<TransportKindId, VehicleModel>> = {};
+  for (const id of transportKindIds) {
+    const model = transport[id]?.model;
+    if (model) vehicleModels[id] = model;
+  }
+  const lineName = (mode: string): string => {
+    const id = transportKindOf(mode);
+    return (id && transport[id]?.name) || mode;
+  };
   return build && ((project, furniture, includeDistricts) => {
+    const inventory = new Set<string>();
+    const dressing: StreetDressing = { ...streetLettering, networks: skin.networks ?? {}, furniture: skin.furniture, architecture,
+      inventory, lineName, roofName: (solids, place) => { mountRoofName(solids, place, architecture); } };
     const scene = drawnScene(build(project, furniture, includeDistricts, dressing));
     if (architecture) scene.dressedAs = architecture;
+    scene.vehicleModels = vehicleModels;
+    scene.dressed = inventory;
     return scene;
   });
 }

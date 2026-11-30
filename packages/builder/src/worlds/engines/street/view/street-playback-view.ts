@@ -70,6 +70,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   const districts = streetDistrictControls(canvas, city, project, ui, () => queue());
   const stationCount = [...(city.transit?.stations.values() || [])].filter(s => s.terminal).length;
   pane.dataset.transitStations = String(stationCount);
+  // What the scene was dressed in ("lamp:torch rail:cart-ruts"), so a test can read the costume instead of the pixels.
+  pane.dataset.dressing = [...(city.dressed ?? [])].sort().join(" ");
   const fleet = vehicleDisplay(panel);
   fleet.inspect = inspectDriver;
   let traffic: TrafficInstance[] = [], actors: StreetActor[] = [], overlay: StreetCut | undefined, notify: ((changedCamera: boolean) => void) | undefined, canInspect = false;
@@ -94,6 +96,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       else { if (item.mode === "train") counts.liveTrains++; else if (item.mode === "tram") counts.liveTrams++;
         counts.liveRailRiders += item.passengers?.length ?? 0; }
     }
+    // Each drawn vehicle as mode:model ("bus:carriage"); walkers are robots and not listed.
+    const models = [...new Set(traffic.filter(item => item.model !== "robot").map(item => item.mode + ":" + item.model))].sort().join(" ");
+    if (pane.dataset.liveVehicleModels !== models) pane.dataset.liveVehicleModels = models;
     for (const [key,count] of Object.entries(counts))
       if (pane.dataset[key] !== String(count)) pane.dataset[key] = String(count);
     canInspect = parked + driving + waiting + counts.liveBuses + counts.liveTrams + counts.liveTrains > 0;

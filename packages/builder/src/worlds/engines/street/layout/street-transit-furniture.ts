@@ -1,6 +1,8 @@
 import { citySolids, illuminated } from "../../../shared/layout/city-solids.ts";
-import type { TransportNetwork } from "@noopolis/model";
-import type { StreetDressing } from "./street-dressing.ts";
+import type { NetworkSurface } from "@noopolis/model";
+import { furnitureStyle, type StreetDressing } from "./street-dressing.ts";
+import { milestone, portico } from "./street-stone-furniture.ts";
+import { trackPaint } from "./street-surfaces.ts";
 import { citySurfaceIndex } from "../../../shared/layout/city-surfaces.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import type { Point3, StreetStop } from "./street-path-types.ts";
@@ -19,7 +21,8 @@ const models = new Map<string, CitySolids>(), boards = new WeakMap<StreetDressin
 // Local +Z faces the stopped vehicle. The pavement at Z=0 in the city
 // stays clear for the queue; the posts stand beside that path.
 function stopModel(mode: string, station: boolean, dressing: StreetDressing | undefined): CitySolids {
-  const key = mode + (station ? "/station" : "/stop");
+  const style = station ? furnitureStyle(dressing, "station", false) : furnitureStyle(dressing, "stop", false);
+  const key = mode + (station ? "/station/" : "/stop/") + style;
   let cache = models;
   if (dressing) {
     let lettered = boards.get(dressing);
@@ -30,7 +33,10 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
   if (known) return known;
   const m = citySolids(), accent = colors[mode] ?? "", steel = "#4c6267", ivory = "#f1deb3";
   const rail = mode !== "bus", width = rail ? (mode === "train" ? 5.4 : 4.05) : 3.72;
-  if (!station) {
+  const name = (dressing?.lineName?.(mode) ?? mode).toUpperCase() + " STATION";
+  if (style === "milestone") milestone(m, rail);
+  else if (style === "portico") portico(m, width, rail, name, dressing);
+  else if (!station) {
     if (rail) {
       m.box(0,-.16,0,2.36,.17,.68,"#b2a992");
       m.ground(0,.27,2.29,.08,.014,"#efbe6c");
@@ -74,7 +80,6 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
     m.box(-w*.29,root+.01,-.16,.06,.52,.075,steel);
     m.box(w*.29,root+.01,-.16,.06,.52,.075,steel);
     m.box(0,1.77,-.16,w*.83,.42,.10,"#354e52");
-    const name = mode.toUpperCase() + " STATION";
     if (dressing) for (const sign of [-1,1]) dressing.boardName(m,name,{ y:1.862,z:-.16+sign*.053, width:w*.76,height:.23,
       depth:0, reverse:sign < 0,face:lamp });
     // Ticket stand on one end and a framed departures board on the other.
@@ -138,15 +143,10 @@ export function furnishStop(mesh: CitySolids, stop: Pick<StreetStop, "walk" | "r
   return { at:at([0,station ? 2.01 : .82,0]), walk:stop.walk, ride:stop.ride };
 }
 
-// Track colours: bed, sides, sleepers and rails. A track drawn as water keeps every face and paints a canal.
-const trackPaint = {
-  train: ["#858c82", "#82887b", "#605c50", "#cbd0c4"],
-  tram: ["#949a8e", "#82887b", "#605c50", "#cbd0c4"],
-  water: ["#3d7d9a", "#6f7f5d", "#3d7d9a", "#5f9bb5"],
-} as const;
-
-export function furnishTrack(mesh: CitySolids, edges: { from: Point3; to: Point3 }[], mode: string, scale: number, drawAs?: TransportNetwork): void {
-  const [bed, sides, sleepers, rails] = trackPaint[drawAs === "water" ? "water" : mode === "train" ? "train" : "tram"];
+// A track keeps every face whatever its surface: ballast and rails, a canal, or a stone bed with worn cart ruts.
+export function furnishTrack(mesh: CitySolids, edges: { from: Point3; to: Point3 }[], mode: string, scale: number,
+  surface: NetworkSurface = "ballast"): void {
+  const [bed, sides, sleepers, rails] = trackPaint(surface, mode === "train");
   mesh.tag("@track/" + mode);
   for (const {from,to} of edges) {
     const dx=to[0]-from[0], dz=to[2]-from[2], size=Math.hypot(dx,dz);

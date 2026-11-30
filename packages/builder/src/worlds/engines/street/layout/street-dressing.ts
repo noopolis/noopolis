@@ -1,7 +1,7 @@
 // The names a drawn street scene letters onto roofs, parks and station boards. The layout calls them where a name
 // belongs, so a drawn mesh keeps its face order and shell spans; three/ supplies the lettering, which may need the
 // browser's fonts. The live session builds without them: names take no room the session measures.
-import type { NetworkDressing, TransportNetwork } from "@noopolis/model";
+import type { FurnitureDressing, FurnitureKind, FurnitureStyle, NetworkDressing, NetworkSurface, TransportNetwork } from "@noopolis/model";
 import type { CitySolids, Material, MeshSink } from "../../../shared/layout/city-solids.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 
@@ -12,10 +12,47 @@ export interface StreetDressing {
   roofName(solids: CitySolids, place: StreetBuilding): void;
   parkName(solids: CitySolids, place: StreetBuilding, canopy: number): void;
   boardName(sink: MeshSink, name: string, line: BoardLine): void;
-  // How the skin draws each network; rail drawn as water is a canal along the same track. Colour only:
-  // the faces, and so everything the session measures, stay the same.
+  // How the skin draws each network; rail drawn as water is a canal along the same track, a road can be laid in
+  // stone. Colour only: the faces, and so everything the session measures, stay the same.
   networks?: Readonly<Partial<Record<TransportNetwork, NetworkDressing>>>;
   // The architecture the skin's art set paints when it dresses another skin's layout ("roman" for the Roman
   // Empire on a Metropolis). Paint only: lots, paths and stops keep the layout's own architecture.
   architecture?: string | undefined;
+  // The street furniture's style by kind (lamps, stops, stations, crossings). Drawn scenes only: the session builds
+  // without a dressing, so a style that changes a model's shape moves nothing the simulation reads.
+  furniture?: Readonly<FurnitureDressing> | undefined;
+  // What the scene actually drew, as "kind:style" ("rail:cart-ruts", "lamp:torch"), for the view to report.
+  inventory?: Set<string> | undefined;
+  // The skin's name for a line's vehicles ("Carriage" for a bus), lettered on station boards.
+  lineName?(mode: string): string;
+}
+
+// The layout's own style when the skin names none: what Roman and modern layouts drew before skins dressed them.
+const nativeFurniture = {
+  lamp: (roman: boolean) => roman ? "torch" : "lamp-post",
+  stop: () => "sign-post",
+  station: () => "shelter",
+  crossing: () => "zebra",
+} as const satisfies { [K in FurnitureKind]: (roman: boolean) => FurnitureStyle<K> };
+
+/** The style a scene draws one kind of furniture in, noted in the dressing's inventory. */
+export function furnitureStyle<K extends FurnitureKind>(dressing: StreetDressing | undefined, kind: K, roman: boolean): FurnitureStyle<K> {
+  const chosen: FurnitureStyle<K> = dressing?.furniture?.[kind] ?? nativeFurniture[kind](roman);
+  dressing?.inventory?.add(kind + ":" + chosen);
+  return chosen;
+}
+
+type SurfacedNetwork = "road" | "foot" | "rail";
+const nativeSurface: Readonly<Record<SurfacedNetwork, (roman: boolean, drawAs?: TransportNetwork) => NetworkSurface>> = {
+  road: (roman) => roman ? "stone-paving" : "asphalt",
+  foot: (roman) => roman ? "packed-earth" : "concrete",
+  rail: (_roman, drawAs) => drawAs === "water" ? "canal" : "ballast",
+};
+
+/** The surface a scene paints a network in, noted in the dressing's inventory. */
+export function networkSurface(dressing: StreetDressing | undefined, network: SurfacedNetwork, roman: boolean): NetworkSurface {
+  const dressed = dressing?.networks?.[network];
+  const chosen = dressed?.surface ?? nativeSurface[network](roman, dressed?.drawAs);
+  dressing?.inventory?.add(network + ":" + chosen);
+  return chosen;
 }
