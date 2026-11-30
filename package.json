@@ -5,9 +5,9 @@
   "type": "module",
   "packageManager": "pnpm@11.22.0",
   "scripts": {
-    "dev": "pnpm --filter @noopolis/builder dev",
+    "dev": "pnpm --filter @noopolis/model build && pnpm --filter @noopolis/builder dev",
     "build": "pnpm --filter @noopolis/model build && pnpm --filter @noopolis/builder build && pnpm --filter noopolis build && pnpm --filter @noopolis/website build",
-    "start": "node packages/noopolis/bin/start.ts",
+    "start": "pnpm --filter @noopolis/model build && node packages/noopolis/bin/start.ts",
     "registry": "node scripts/build-registry.ts",
     "lint:deps": "depcruise packages scripts website/src website/scripts website/astro.config.mjs",
     "lint": "eslint --flag unstable_native_nodejs_ts_config --max-warnings 0 .",
