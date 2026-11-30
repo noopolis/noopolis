@@ -14,7 +14,7 @@ organization sources) as data. The builder never imports the `noopolis` CLI pack
 ## Source folders
 
 Strict TypeScript and React throughout; only `worlds/**/canvas2d/` (and a few worlds tests) stay JavaScript
-until three.js replaces them. Layers, lowest first; a folder imports only the ones above it in this table:
+until three.js replaces them (the hierarchy engine already draws with three.js; see `docs/three-migration.md`). Layers, lowest first; a folder imports only the ones above it in this table:
 
 | Folder | Holds |
 |---|---|
@@ -38,7 +38,9 @@ worlds/
   contract/    WorldEngine and its types, skin dressing, runWorldContractTests, typed DOM-free services
   engines/     street (city, metropolis, roman-empire), building (building, summit, mind), hierarchy
     <id>/      index.ts (the engine as the contract sees it), layout/ (pure, strict TS), canvas2d/ (drawing, JS)
-  shared/      layout/ and canvas2d/ code two engines use: meshes, painters, robots, interiors, live anchors
+               or, once moved, three/ (DOM-free frame and three.js renderer) and view/ (DOM, input, live overlay)
+  shared/      layout/, canvas2d/ and three/ code two engines use: meshes, painters, robots, interiors,
+               live anchors, the orbit camera, the WebGL surface and screen strokes
   host/        mounts whichever engine the manifest hands it, thumbnails (the pane markup is workbench/world-pane)
   manifest.ts  worldEngines, `as const satisfies Record<EngineId, WorldEngine>`, plus DOM helpers
 ```
@@ -49,9 +51,12 @@ worlds/
   `draw`, `resize`, `zoom`, `fit`, `pick(point)`, `setLiveFrame(frame)` and `dispose`. It draws observed
   frames and keeps no clock. `manifest-browser.test.ts` runs the contract kit against every engine.
 - dependency-cruiser keeps `layout/` free of drawing and DOM modules, engines apart, `shared/` free of
-  engines and the host free of engine imports. ESLint bans DOM globals in `layout/`.
-- `canvas2d/` stays JavaScript on the ratchet until three.js replaces it, one engine at a time. Its
-  public surface is typed where the contract names it (`contract/services.ts`, `manifest.ts`).
+  engines and the host free of engine imports, `three/` away from `canvas2d/`, and three.js inside the
+  `three/` folders. ESLint bans DOM globals in `layout/`.
+- `canvas2d/` stays JavaScript on the ratchet until three.js replaces it, one engine at a time
+  (`docs/three-migration.md` has the checklist). Its public surface is typed where the contract names it
+  (`contract/services.ts`, `manifest.ts`).
+- A WebGL view reports `memory()`; the contract kit fails if GPU geometry or textures survive `dispose()`.
 
 ## Rules
 
