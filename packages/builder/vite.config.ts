@@ -21,6 +21,8 @@ export default defineConfig({
     { name: "noopolis-export-tools", apply: "build", buildStart: async () => { await buildProjectChecks(); } },
     staticPages(),
   ],
+  // The session compile worker is a module worker; the offline file inlines it as a blob (vite-static.ts).
+  worker: { format: "es" },
   build: {
     target: "es2022",
     cssCodeSplit: false,

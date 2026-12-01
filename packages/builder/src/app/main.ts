@@ -2,6 +2,7 @@
 import { entity, isPerson, prepareExample, type Society } from "@noopolis/model";
 import { blankProject } from "../simulation/catalog/index.ts";
 import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
+import { warmSessionCompiler } from "../simulation/live/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
 import { bindNavigation, loadWorlds, openUrl, pageUrl, projectForUrl, syncPlace, visitScene, type BuilderPage, type ViewState } from "../workbench/shared/index.ts";
 import { createDispatcher } from "./actions.ts";
@@ -181,6 +182,8 @@ reset(society());
 // the saved one when it is read, so that page keeps the static shell (its chrome and skeletons) until then
 // instead of drawing the world twice.
 const page = session.page;
+// A project page compiles its live session on a worker; starting it now parses its code while the page renders.
+if (page === "map") warmSessionCompiler();
 if (!document.querySelector('meta[name="noopolis-folder"]') || (page !== "map" && page !== "agents")) render();
 folderRead()
   .then((folder) => {

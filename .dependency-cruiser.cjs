@@ -17,6 +17,7 @@ const TEST_CODE = [TEST, "-test-support\\.ts$"];
 const ENTRY_POINTS = [
   `${SRC}app/entry\\.ts$`, // index.html
   `${SRC}simulation/live/live-(runtime|input)\\.ts$`, // bundled into the live engine worker by scripts/build-browser-engines.ts
+  `${SRC}simulation/live/session-compile-worker\\.ts$`, // started by session-compiler.ts with new Worker(new URL(...))
   `${SRC}simulation/(live/engine|export/check)-payload-browser\\.ts$`, // #engine-payload and #check-payload under the browser condition
   `${SRC}simulation/(world|catalog)/[a-z]+-test-support\\.ts$`, // typed helpers the world and catalog tests share
   `${SRC}worlds/.+/[a-z-]+-test-support\\.ts$`, // the painter, fixtures and guards the world tests share
