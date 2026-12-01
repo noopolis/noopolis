@@ -1,46 +1,70 @@
-/* Semantic colour tokens. Dark only: there is no light theme. Components pick a role here, never a raw colour;
-   colors.test.ts holds every text and background pair below to WCAG 2.2 AA and the categorical sets apart under
-   simulated protanopia, deuteranopia and tritanopia. A colour that carries meaning always has a second cue
-   (a sign, icon, shape, label or line style). */
+/* Central semantic colour tokens for both Dark (:root) and Light (:root[data-theme="light"]) modes.
+   Components pick a role here, never a raw colour. Green, yellow and red are reserved for world signals
+   and status badges; the UI leads with calm neutral surfaces, warm ivory / deep ink primary actions,
+   and periwinkle brand highlights. colors.test.ts holds every text/background pair in both themes to
+   WCAG 2.2 AA and keeps categorical sets apart under simulated protanopia, deuteranopia and tritanopia. */
 :root {
+  color-scheme: dark;
+
   /* Surfaces, lowest to highest. */
-  --surface-base: #19191e;
-  --surface-chrome: #1d1d22;
-  --surface-panel: #202025;
-  --surface-raised: #2b2b32;
-  --surface-hover: #36363c;
+  --surface-base: #121318;
+  --surface-chrome: #171920;
+  --surface-panel: #1e212a;
+  --surface-raised: #272b36;
+  --surface-hover: #303543;
 
-  /* Text on any surface above: strong for titles and values, muted for body detail, faint for hints. */
-  --text-strong: #f3f2f5;
-  --text-muted: #b0afb9;
-  --text-faint: #9e9eaa;
-  --text-on-accent: #2b1a1a;
+  /* World stage backdrop (neutral deep slate, zero green cast). */
+  --world-stage-center: #1e222e;
+  --world-stage-edge: #12141c;
 
-  /* Lines: subtle dividers, and control edges that must read at 3:1 (inputs, outlined buttons). */
-  --line-subtle: #37373f;
-  --line-control: #8b8b98;
+  /* Text on any surface above: strong for titles/values, muted for body detail, faint for hints. */
+  --text-strong: #f2f3f6;
+  --text-muted: #adb3c2;
+  --text-faint: #98a0b3;
+  --text-on-accent: #15161a;
 
-  /* The one primary accent (Add node, confirm), and the focus ring every control shows. */
-  --accent: #ff927f;
-  --accent-hover: #ffa593;
-  --accent-line: #ffa391;
-  --focus-ring: #c2eb96;
+  /* Lines: subtle dividers, and control edges that read at >= 3:1 on every surface. */
+  --line-subtle: #2d3240;
+  --line-control: #848da3;
 
-  /* Status. Always paired with a sign, icon or word. */
+  /* Primary CTA (Warm Ivory on dark) and Brand / Focus (Calm Periwinkle). */
+  --accent: #f2efe9;
+  --accent-hover: #ffffff;
+  --accent-line: #d6d2ca;
+  --brand: #88aef8;
+  --brand-fill: #202c47;
+  --brand-line: #6890e0;
+  --brand-ink: #dce8ff;
+  --brand-soft: rgb(122 162 247 / 0.16);
+  --focus-ring: #88aef8;
+
+  /* Status (reserved for signals, always paired with a sign, icon or word). */
   --positive: #60ebd6;
-  --negative: #e49181;
-  --warning: #f3d879;
+  --negative: #e68c82;
+  --warning: #f5d16b;
   --info: #84b7ee;
+  --error-surface: rgb(242 146 140 / 0.12);
+  --error-line: #6e3b3a;
 
-  /* Group colours, the same across the canvas, inspector and outline. Names stay; hues are tuned so the four
-     stay apart under every simulated colour vision deficiency. */
-  --group-blue: #8da4e4;
-  --group-coral: #ec897a;
-  --group-green: #78e8d1;
+  /* Group colours, the same across canvas, inspector and outline, distinct under every CVD. */
+  --group-blue: #8da8eb;
+  --group-coral: #ee8c80;
+  --group-green: #72e5cc;
   --group-gold: #f5c965;
+  --group-blue-fill: #202433;
+  --group-blue-border: #485478;
+  --group-blue-icon-bg: #2d344c;
+  --group-coral-fill: #2c2224;
+  --group-coral-border: #664446;
+  --group-coral-icon-bg: #452e31;
+  --group-green-fill: #1c2829;
+  --group-green-border: #3a5c5c;
+  --group-green-icon-bg: #274041;
+  --group-gold-fill: #2b261f;
+  --group-gold-border: #63543b;
+  --group-gold-icon-bg: #423726;
 
-  /* Categorical data series: Okabe and Ito's seven hues, lightened for the dark theme and re-balanced so every
-     pair stays apart under simulation. Use them in order. */
+  /* Categorical data series: Okabe-Ito seven hues, tuned for >= 3:1 on dark surfaces and CVD-safe. */
   --series-1: #f9a70f;
   --series-2: #83d1fe;
   --series-3: #58ab87;
@@ -49,23 +73,27 @@
   --series-6: #ef6c50;
   --series-7: #d598c5;
 
-  /* Floating glass over the world, and the soft fills inside it. */
-  --glass: rgb(20 24 25 / 0.78);
-  --glass-strong: rgb(22 25 28 / 0.94);
-  --glass-line: rgb(255 255 255 / 0.07);
-  --glass-shadow: 0 12px 32px rgb(4 8 10 / 0.38), 0 1px 0 rgb(255 255 255 / 0.04) inset;
+  /* Floating glass over the world, and soft fills inside it. */
+  --glass: rgb(22 25 33 / 0.86);
+  --glass-strong: rgb(23 25 32 / 0.95);
+  --glass-line: rgb(255 255 255 / 0.09);
+  --glass-shadow: 0 12px 32px rgb(4 6 12 / 0.42), 0 1px 0 rgb(255 255 255 / 0.04) inset;
+  --scrim: rgb(10 11 16 / 0.62);
+  --shadow-sm: rgb(0 0 0 / 0.22);
+  --shadow-md: rgb(0 0 0 / 0.42);
+  --shadow-lg: rgb(0 0 0 / 0.56);
   --soft: rgb(255 255 255 / 0.06);
-  --soft-hover: rgb(255 255 255 / 0.1);
-  --soft-on: rgb(214 238 190 / 0.16);
-  --well: rgb(0 0 0 / 0.26);
-  --ink-strong: #f3f5ef;
-  --ink-soft: #c9d0c6;
-  --ink-dim: #a5ada2;
-  --ink-on-soft: #eaf6df;
+  --soft-hover: rgb(255 255 255 / 0.11);
+  --soft-on: rgb(136 174 248 / 0.20);
+  --well: rgb(0 0 0 / 0.30);
+  --ink-strong: #f2f3f6;
+  --ink-soft: #cbd2e0;
+  --ink-dim: #aeb6c8;
+  --ink-on-soft: #e2ebff;
   --up: var(--positive);
   --down: var(--negative);
 
-  /* Names the stylesheets have always used, kept as aliases of the roles above. */
+  /* Aliases kept for existing stylesheets. */
   --ink: var(--text-strong);
   --muted: var(--text-muted);
   --faint: var(--text-faint);
@@ -73,15 +101,107 @@
   --chrome: var(--surface-chrome);
   --panel: var(--surface-panel);
   --base: var(--surface-base);
-  --lime: var(--focus-ring);
+  --lime: var(--brand);
   --coral: var(--accent);
 }
 
-/* Tonal actions: a secondary button that sits beside the coral primary without competing with it. The World
-   builder picks its treatment with one constant (`worldActionTone` in ui/index.ts). Each tone keeps its label at
-   AA on its fill and its edge at 3:1 on the top bar, and none shares the primary's hue under simulation. */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Warm alabaster / architectural stone surfaces, lowest to highest. */
+  --surface-base: #f3f2ee;
+  --surface-chrome: #faf9f6;
+  --surface-panel: #ffffff;
+  --surface-raised: #eae8e2;
+  --surface-hover: #e1dfd8;
+
+  /* World stage backdrop (soft studio mist, zero green cast). */
+  --world-stage-center: #e7e9ef;
+  --world-stage-edge: #d7dbe4;
+
+  /* Text on any light surface above (>= 4.5:1 on every surface including --surface-raised). */
+  --text-strong: #171920;
+  --text-muted: #494e5c;
+  --text-faint: #575c6b;
+  --text-on-accent: #f6f5f0;
+
+  /* Lines: subtle dividers and >= 3:1 control edges on every light surface. */
+  --line-subtle: #dcd9d0;
+  --line-control: #6f7482;
+
+  /* Primary CTA (Deep Ink Charcoal on light) and Brand / Focus (Cobalt-Periwinkle). */
+  --accent: #181a20;
+  --accent-hover: #2c303b;
+  --accent-line: #3d424f;
+  --brand: #2b54bd;
+  --brand-fill: #e7effe;
+  --brand-line: #4970d4;
+  --brand-ink: #1a3782;
+  --brand-soft: rgb(43 84 189 / 0.12);
+  --focus-ring: #2b54bd;
+
+  /* Status deepened for >= 4.5:1 on light surfaces and glass, CVD-safe. */
+  --positive: #007375;
+  --negative: #7d102a;
+  --warning: #7a5e00;
+  --info: #102678;
+  --error-surface: rgb(181 43 43 / 0.09);
+  --error-line: #d48c8c;
+
+  /* Group colours tuned for >= 4.5:1 on light surfaces and distinct under every CVD. */
+  --group-blue: #102678;
+  --group-coral: #7d102a;
+  --group-green: #007375;
+  --group-gold: #7a5e00;
+  --group-blue-fill: #edf2fd;
+  --group-blue-border: #9cb4ec;
+  --group-blue-icon-bg: #dce6fc;
+  --group-coral-fill: #fdf0ee;
+  --group-coral-border: #e5a9a2;
+  --group-coral-icon-bg: #f9deda;
+  --group-green-fill: #ebf7f4;
+  --group-green-border: #8bc9ba;
+  --group-green-icon-bg: #d4efe8;
+  --group-gold-fill: #fbf5e6;
+  --group-gold-border: #d9be82;
+  --group-gold-icon-bg: #f4e6c4;
+
+  /* Categorical data series tuned for >= 3:1 on light surfaces and CVD-safe. */
+  --series-1: #c77600;
+  --series-2: #0c7ec4;
+  --series-3: #16544e;
+  --series-4: #4c3700;
+  --series-5: #102068;
+  --series-6: #bc4217;
+  --series-7: #983886;
+
+  /* Floating glass over the world in light mode. */
+  --glass: rgb(252 252 250 / 0.91);
+  --glass-strong: rgb(255 255 255 / 0.96);
+  --glass-line: rgb(23 25 32 / 0.12);
+  --glass-shadow: 0 10px 26px rgb(20 24 34 / 0.12), 0 1px 0 rgb(255 255 255 / 0.6) inset;
+  --scrim: rgb(23 25 32 / 0.34);
+  --shadow-sm: rgb(20 24 34 / 0.08);
+  --shadow-md: rgb(20 24 34 / 0.14);
+  --shadow-lg: rgb(20 24 34 / 0.22);
+  --soft: rgb(23 25 32 / 0.06);
+  --soft-hover: rgb(23 25 32 / 0.11);
+  --soft-on: rgb(43 84 189 / 0.14);
+  --well: rgb(23 25 32 / 0.06);
+  --ink-strong: #171920;
+  --ink-soft: #383d4a;
+  --ink-dim: #464c5c;
+  --ink-on-soft: #1a3782;
+}
+
+/* Tonal actions: secondary buttons that sit beside the neutral ivory/ink primary without competing. */
 [data-tone] { --tone-fill: var(--surface-raised); --tone-line: var(--line-control); --tone-ink: var(--text-strong); --tone-hover: var(--surface-hover); }
-[data-tone="green"] { --tone-fill: #30392b; --tone-line: #566747; --tone-ink: #deedcd; --tone-hover: #3a4634; }
-[data-tone="neutral"] { --tone-fill: transparent; --tone-line: #8b8b98; --tone-ink: #f3f2f5; --tone-hover: rgb(255 255 255 / 0.08); }
-[data-tone="blue"] { --tone-fill: #243049; --tone-line: #5f7fbf; --tone-ink: #d8e5ff; --tone-hover: #2d3b59; }
-[data-tone="violet"] { --tone-fill: #2e2947; --tone-line: #8070c8; --tone-ink: #e6e0ff; --tone-hover: #383257; }
+[data-tone="neutral"] { --tone-fill: transparent; --tone-line: #848da3; --tone-ink: #f2f3f6; --tone-hover: rgb(255 255 255 / 0.08); }
+[data-tone="blue"] { --tone-fill: #202c47; --tone-line: #6890e0; --tone-ink: #dce8ff; --tone-hover: #29385a; }
+[data-tone="violet"] { --tone-fill: #292445; --tone-line: #8e7be3; --tone-ink: #e8e2ff; --tone-hover: #342e57; }
+[data-tone="green"] { --tone-fill: #202c47; --tone-line: #6890e0; --tone-ink: #dce8ff; --tone-hover: #29385a; }
+
+:root[data-theme="light"] [data-tone="neutral"] { --tone-fill: transparent; --tone-line: #6f7482; --tone-ink: #171920; --tone-hover: rgb(23 25 32 / 0.07); }
+:root[data-theme="light"] [data-tone="blue"] { --tone-fill: #e7effe; --tone-line: #4970d4; --tone-ink: #1a3782; --tone-hover: #d8e5fd; }
+:root[data-theme="light"] [data-tone="violet"] { --tone-fill: #eee9fc; --tone-line: #6c52c9; --tone-ink: #372285; --tone-hover: #e2d9fa; }
+:root[data-theme="light"] [data-tone="green"] { --tone-fill: #e7effe; --tone-line: #4970d4; --tone-ink: #1a3782; --tone-hover: #d8e5fd; }

@@ -16,11 +16,7 @@
   line-gap-override: 0%;
 }
 :root {
-  color-scheme: dark;
-  --sans: "DM Sans", "DM Sans Fallback", system-ui, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
-  --text-label: 0.875rem;
-  font: 100%/1.45 var(--sans);
+  font: 100%/var(--leading-normal) var(--sans);
   color: var(--ink);
   background: var(--base);
 }

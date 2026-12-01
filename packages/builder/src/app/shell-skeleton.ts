@@ -30,10 +30,12 @@ function browse(page: ShellPage): ReactElement {
 const icon = (): ReactElement => h("svg", { className: "icon", viewBox: "0 0 24 24", "aria-hidden": "true" });
 const action = (label: string, className = ""): ReactElement =>
   h("button", { type: "button", className: "button project-action " + className, disabled: true, tabIndex: -1 }, icon(), h("span", null, label));
+const themeToggle = (): ReactElement =>
+  h("button", { type: "button", className: "icon-btn theme-toggle", disabled: true, tabIndex: -1, "aria-hidden": "true" }, icon());
 const actions = (page: ShellPage): ReactElement => h("div", { className: "header-actions", "aria-hidden": "true" },
   page === "map" && h("button", { type: "button", className: "button project-action world-builder-launch", "data-tone": worldActionTone, disabled: true, tabIndex: -1 },
     icon(), h("span", { className: "builder-full-label" }, "World builder"), h("span", { className: "builder-short-label" }, "Build")),
-  h("div", { className: "society-chooser" }, action("Open", "project-button")), action("Settings"), action("Export", "outline"));
+  h("div", { className: "society-chooser" }, action("Open", "project-button")), action("Settings"), action("Export", "outline"), themeToggle());
 // The world card's title and summary lines, at the size of their text.
 const card = (): ReactElement => h("header", { className: "map-title world-card" },
   h("div", { className: "title-line" }, h("h1", { className: "canvas-heading" }, h("span", { className: "skeleton skeleton-text" }, " "))),
