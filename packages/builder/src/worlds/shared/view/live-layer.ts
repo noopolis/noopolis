@@ -155,7 +155,11 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society): LiveLaye
     const card = pane.querySelector(".world-card");
     if (card) {
       kpis ??= worldKpiPanel();
-      if (!kpis.element.isConnected) card.append(kpis.element);
+      if (!kpis.element.isConnected) {
+        // The figures replace their stand-in (workbench/world-pane) in the same frame, at the same size.
+        card.querySelector('[data-pending-hud="kpis"]')?.setAttribute("hidden", "");
+        card.append(kpis.element);
+      }
       kpis.update(frame);
     }
   }

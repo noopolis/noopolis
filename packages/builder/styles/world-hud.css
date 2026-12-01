@@ -328,6 +328,12 @@
   .shell[data-page="map"] .header-actions { margin-left: auto; }
   .shell[data-page="map"] .topbar::after { content: ""; order: 1; flex-basis: 100%; height: 0; }
 }
+/* Loading without moving: stand-ins hold the toolbox's and figures' places until the engine and the first frame
+   replace them in the same frame, and the camera row waits for the engine instead of growing when it arrives. */
+[data-pending-hud][hidden] { display: none !important; }
+[data-pending-hud] .stat-tile :is(b, small) { color: var(--ink-dim); }
+.orbit-pane:is([data-world-layer="loading"], [data-world-layer="layout"]) .view-dock,
+.map-stage:has(> .orbit-pane:is([data-world-layer="loading"], [data-world-layer="layout"])) .gesture-hint { visibility: hidden; }
 /* A narrower world pane (split view, small laptops) lifts playback above the camera row. */
 @container (max-width: 820px) {
   .editor-deck [data-pane="world"] .live-mount { bottom: 64px; right: 8px; }
