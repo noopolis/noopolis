@@ -26,8 +26,8 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
       Math.round(v + day * ((noon[i] ?? 0) - v) + dusk * (amber[i] ?? 0) * (1 - .65 * shade) +
         day * shade * (lift[i] ?? 0))).join(",") + ")";
     palette = { gain: [veil(gain[0], .24), veil(gain[1], .16), veil(gain[2], .08)], glow: (1 - day) ** 1.4,
-      center: sky([23, 36, 62], [65, 83, 80], [75, 23, 10]),
-      edge: sky([9, 16, 34], [29, 43, 47], [36, 8, 9]) };
+      center: sky([20, 28, 50], [42, 47, 60], [52, 26, 18]),
+      edge: sky([10, 14, 28], [20, 22, 30], [26, 12, 12]) };
     palettes.set(key, palette);
   }
   return palette;
