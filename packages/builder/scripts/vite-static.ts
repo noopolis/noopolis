@@ -48,9 +48,9 @@ const offlineShells = (html: string): string => {
 // A module worker's file becomes a blob made from its code, since the offline file has no files beside it. The split
 // output, built first, wrote the worker to assets/.
 const workerUrl = /new URL\(""\+new URL\("[^"]*?([^/"]+-worker-[^"/]+\.js)",import\.meta\.url\)\.href,import\.meta\.url\)/g;
-async function inlined(code: string, assets: string): Promise<string> {
+async function inlined(code: string, assets: () => string): Promise<string> {
   const workers = new Map<string, string>();
-  for (const [, name = ""] of code.matchAll(workerUrl)) workers.set(name, await readFile(path.join(assets, name), "utf8"));
+  for (const [, name = ""] of code.matchAll(workerUrl)) workers.set(name, await readFile(path.join(assets(), name), "utf8"));
   return code.replaceAll("__VITE_PRELOAD__", "void 0").replace(workerUrl, (_, name: string) =>
     "URL.createObjectURL(new Blob([" + JSON.stringify(workers.get(name)) + "],{type:\"text/javascript\"}))");
 }
@@ -60,14 +60,14 @@ async function inlined(code: string, assets: string): Promise<string> {
 export const offlineOutput = { inlineDynamicImports: true, entryFileNames: "offline/[name].js" };
 
 export function staticPages(): Plugin {
-  let base = "./", assets = "";
+  let base = "./", assets = (): string => "";
   return {
     name: "noopolis-static-entries",
     apply: "build",
     enforce: "post",
     configResolved(config) {
       base = config.base;
-      assets = path.resolve(config.root, config.build.outDir, config.build.assetsDir);
+      assets = () => path.resolve(config.root, config.build.outDir, config.build.assetsDir);
     },
     async generateBundle(options, output) {
       const bundle = output as unknown as Bundle;
