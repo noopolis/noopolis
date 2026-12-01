@@ -2,3 +2,4 @@
 // imports and no JSX, so Node can load it behind the simulation; React components are in ./components.ts.
 export { drawIcons, esc, iconMarkup, iconPaths, paintIcon, type IconName } from "./icons.ts";
 export { count, palettes, robotFaces } from "./text.ts";
+export { tones, worldActionTone, type Tone } from "./tones.ts";
