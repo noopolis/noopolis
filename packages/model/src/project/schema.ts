@@ -3,6 +3,7 @@
 // validateSociety enforces the finer rules with friendly messages and then checks this shape.
 import { z } from "zod";
 import { behaviorRefSchema, behaviorSettingsSchema } from "../behavior/behavior.ts";
+import { characterRoleIds } from "../skins/character-dressing.ts";
 
 const record = z.record(z.string(), z.unknown());
 
@@ -122,6 +123,8 @@ export const personSchema = z.looseObject({
   toolContext: z.string().optional(),
   disabledTools: z.record(z.string(), z.array(z.string())).optional(),
   householdRole: z.string().optional(),
+  // How a skin dresses the agent (police, government, judge). Looks only: no behavior reads it.
+  civicRole: z.enum(characterRoleIds).optional(),
   runtime: runtimeSchema.optional(),
   execution: z.unknown().optional(),
   schedule: z.unknown().optional(),
