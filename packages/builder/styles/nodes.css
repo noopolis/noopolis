@@ -9,7 +9,7 @@
   background: var(--group-fill);
   box-shadow:
     inset 0 0 0 1px var(--group-border),
-    0 4px 16px #0002;
+    0 4px 16px var(--nodes-group-frame-shadow);
 }
 .group-frame.chosen {
   box-shadow:
@@ -26,9 +26,9 @@
 }
 .group-summary span {
   margin-right: auto;
-  color: #dddde3;
+  color: var(--nodes-span-ink);
 }
-.group-summary:hover { background: #ffffff08; }
+.group-summary:hover { background: var(--nodes-group-summary-fill); }
 .compact-overview .group-summary { height: 42px; }
 .compact-overview .container-frame > .group-head { gap: 4px; padding-inline: 10px; }
 .compact-overview .container-frame > .group-head .group-meta { gap: 6px; }
@@ -36,8 +36,8 @@
 .compact-overview .group-title b { white-space: normal; overflow-wrap: anywhere; line-height: 1.1; max-height: 2.2em; }
 .compact-overview .subgroup-link { white-space: nowrap; }
 .container-frame {
-  background-color: color-mix(in srgb, var(--group-fill) 46%, #1b1c21);
-  background-image: radial-gradient(circle, #ffffff0f 0.8px, transparent 0.9px);
+  background-color: color-mix(in srgb, var(--group-fill) 46%, var(--surface-chrome));
+  background-image: radial-gradient(circle, var(--nodes-container-frame-fill) 0.8px, transparent 0.9px);
   background-size: 16px 16px;
   border-radius: 16px;
 }
@@ -68,7 +68,7 @@
   height: 100%;
   min-width: 0;
   padding: 0;
-  color: #eae9ee;
+  color: var(--nodes-group-title-ink);
   gap: 8px;
   cursor: grab;
 }
@@ -133,8 +133,8 @@
   width: var(--dot);
   height: var(--dot);
   border-radius: 50%;
-  border: 1.6px solid var(--port-line, #b2aeba);
-  background: var(--port-fill, var(--group-fill, #27282c));
+  border: 1.6px solid var(--port-line, var(--text-muted));
+  background: var(--port-fill, var(--group-fill, var(--nodes-port-fill)));
   transform: translate(-50%, -50%);
 }
 .port:focus-visible {
@@ -147,7 +147,7 @@
 }
 .port:hover:before,
 .port.armed:before {
-  box-shadow: 0 0 0 3px #bcdd8840;
+  box-shadow: 0 0 0 3px var(--nodes-port-shadow);
 }
 .group-frame > .port {
   --dot: 7px;
@@ -191,10 +191,10 @@
   display: block;
   position: relative;
   padding: 4px;
-  border: 1.5px solid #6c6976;
-  background: #333239;
+  border: 1.5px solid var(--nodes-actor-image-line);
+  background: var(--nodes-actor-image-fill);
   border-radius: 13px;
-  box-shadow: 0 3px 7px #0003;
+  box-shadow: 0 3px 7px var(--nodes-actor-image-shadow);
 }
 .actor-image .avatar {
   width: 100%;
@@ -205,18 +205,18 @@
   border: 2px solid var(--lime);
   padding: 3px;
   box-shadow:
-    0 0 0 3px #a9db7d25,
-    0 4px 10px #0004;
+    0 0 0 3px var(--nodes-actor-image-shadow-2),
+    0 4px 10px var(--nodes-actor-image-shadow-3);
 }
 .actor-select:hover .actor-image {
-  border-color: #dddbe5;
+  border-color: var(--nodes-actor-image-line-2);
 }
 .actor.chosen .actor-select:hover .actor-image {
   border-color: var(--lime);
 }
 .actor-select > b {
   font-size: 15px;
-  color: #f4f2f5;
+  color: var(--text-strong);
   line-height: 1.2;
   margin: 8px 2px 0;
   letter-spacing: -0.02em;
@@ -225,7 +225,7 @@
   font-size: var(--text-label);
   line-height: 1.25;
   margin: 3px 2px 0;
-  color: #b4b1be;
+  color: var(--text-muted);
 }
 .actor-select > b,
 .actor-select > small {
@@ -246,15 +246,15 @@
 }
 .actor.chosen .port {
   --port-fill: var(--lime);
-  --port-line: #deeecf;
+  --port-line: var(--nodes-port-port-line);
 }
 .lead-marker {
   position: absolute;
   right: -5px;
   bottom: -4px;
   color: var(--lime);
-  background: #2a3429;
-  border: 1px solid #708b58;
+  background: var(--nodes-lead-marker-fill);
+  border: 1px solid var(--nodes-lead-marker-line);
   border-radius: 5px;
   font-style: normal;
   font-size: var(--text-label);
@@ -265,9 +265,9 @@
 }
 .shared-node {
   z-index: 4;
-  border: 1px dashed #546c60;
+  border: 1px dashed var(--nodes-shared-node-line);
   border-radius: 9px;
-  background: #26312c;
+  background: var(--nodes-shared-node-fill);
   text-align: left;
   padding: 8px;
   gap: 8px;
@@ -292,7 +292,7 @@
 }
 .shared-node small {
   font-size: var(--text-label);
-  color: #aec6b9;
+  color: var(--nodes-small-ink);
   margin-top: 2px;
 }
 .shared-node > .icon {
@@ -301,7 +301,7 @@
   right: 4px;
   width: 9px;
   height: 9px;
-  color: #9eb8a8;
+  color: var(--nodes-icon-ink);
 }
 .subgroup-link {
   color: var(--hue);

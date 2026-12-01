@@ -1,20 +1,20 @@
 .editor-deck [data-pane="world"] { position: relative; }
 .map-panel:has(.live-dock) > .map-title { padding-right: 218px; }
 .live-mount { position: absolute; z-index: 8; top: 1px; right: 8px; pointer-events: none; }
-.live-dock { position: relative; width: max-content; max-width: 100%; color: #f3f0e8; pointer-events: auto; }
+.live-dock { position: relative; width: max-content; max-width: 100%; color: var(--live-dock-ink); pointer-events: auto; }
 .live-strip, .live-popover { background: var(--glass-strong); border: 1px solid var(--glass-line); box-shadow: var(--glass-shadow); }
 .live-strip { display: flex; align-items: stretch; min-height: 26px; border-radius: var(--radius-sm); overflow: hidden; }
 .live-strip button, .live-transport button, .live-popover header button { cursor: pointer; color: inherit; background: transparent; border: 0; font: inherit; }
 .live-strip button { display: inline-flex; gap: var(--space-2); align-items: center; justify-content: center; padding: 2px var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-strong); white-space: nowrap; }
 .live-strip button + button { border-left: 1px solid var(--glass-line); }
-.live-strip .live-play { color: #c5e8bd; font-size: var(--text-md); min-width: 32px; }
+.live-strip .live-play { color: var(--live-play-ink); font-size: var(--text-md); min-width: 32px; }
 .live-strip button:hover, .live-strip button[aria-expanded="true"], .live-transport button:hover { background: var(--soft-hover); }
 /* The loading line under the strip: what is still on its way, and a thin bar of the finished steps. */
 .load-progress { position: absolute; top: calc(100% + 4px); right: 0; display: grid; gap: 3px; justify-items: end; padding: 3px var(--space-2) 4px; border-radius: var(--radius-sm); background: var(--glass); font-size: var(--text-xs); color: var(--ink-dim); white-space: nowrap; pointer-events: none; }
 .load-progress progress { appearance: none; width: 100%; height: 2px; border: 0; border-radius: 1px; background: var(--soft); overflow: hidden; }
 .load-progress progress::-webkit-progress-bar { background: var(--soft); }
-.load-progress progress::-webkit-progress-value { background: #a5d9a2; transition: width 0.3s ease; }
-.load-progress progress::-moz-progress-bar { background: #a5d9a2; }
+.load-progress progress::-webkit-progress-value { background: var(--live-progress-fill); transition: width 0.3s ease; }
+.load-progress progress::-moz-progress-bar { background: var(--live-progress-fill); }
 /* Paused is a hollow ring, running a filled dot: the shape tells them apart without the colour. */
 .live-dot { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--ink-dim); background: transparent; }
 .live-dot.on { border-color: var(--positive); background: var(--positive); }
@@ -34,7 +34,7 @@
 .live-settings details label { margin-top: var(--space-2); }
 .live-popover details summary { cursor: pointer; }
 .live-popover :is(input:not([type="checkbox"]), select, textarea), .live-transport button { color: var(--ink-strong); background: var(--well); border: 1px solid var(--glass-line); border-radius: var(--radius-sm); min-height: 32px; box-sizing: border-box; padding: 0 var(--space-2); min-width: 0; width: 100%; font: inherit; font-weight: var(--weight-regular); }
-.live-popover input[type="checkbox"] { accent-color: #a5d9a2; }
+.live-popover input[type="checkbox"] { accent-color: var(--live-progress-fill); }
 .live-fields > * { flex: 1; }
 .live-transport { justify-content: space-between; flex-wrap: wrap; }
 .live-transport button { width: auto; }

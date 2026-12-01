@@ -36,7 +36,7 @@
     bottom: 0;
     z-index: 11;
     width: min(315px, calc(100vw - 32px));
-    box-shadow: -10px 0 45px #0007;
+    box-shadow: -10px 0 45px var(--responsive-inspector-shadow);
     display: none;
   }
   .show-mobile-inspector .inspector {

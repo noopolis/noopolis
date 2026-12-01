@@ -1,4 +1,6 @@
 @import "../src/ui/colors.css";
+@import "../src/ui/app-colors.css";
+@import "../src/ui/world-colors.css";
 @import "../src/ui/tokens.css";
 @import "./base.css";
 @import "./workspace.css";

@@ -51,7 +51,7 @@
   flex: 1;
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: #474750 transparent;
+  scrollbar-color: var(--panels-inspect-scroll-scrollbar-color) transparent;
 }
 .identity {
   position: relative;
@@ -60,32 +60,32 @@
 }
 .character {
   height: clamp(171px, 17vw, 215px);
-  background: var(--portrait-back, #a68c79);
+  background: var(--portrait-back, var(--panels-character-fill));
 }
 .character[data-look="0"] {
-  --portrait-back: #ba8067;
+  --portrait-back: var(--panels-character-portrait-back);
 }
 .character[data-look="1"],
 .character[data-look="8"] {
-  --portrait-back: #7f86a4;
+  --portrait-back: var(--panels-character-portrait-back-2);
 }
 .character[data-look="2"] {
-  --portrait-back: #8c927b;
+  --portrait-back: var(--panels-character-portrait-back-3);
 }
 .character[data-look="3"] {
-  --portrait-back: #7396b7;
+  --portrait-back: var(--panels-character-portrait-back-4);
 }
 .character[data-look="4"] {
-  --portrait-back: #9c83b6;
+  --portrait-back: var(--panels-character-portrait-back-5);
 }
 .character[data-look="5"] {
-  --portrait-back: #c88e74;
+  --portrait-back: var(--panels-character-portrait-back-6);
 }
 .character[data-look="6"] {
-  --portrait-back: #a56d7b;
+  --portrait-back: var(--panels-character-portrait-back-7);
 }
 .character[data-look="7"] {
-  --portrait-back: #719597;
+  --portrait-back: var(--panels-character-portrait-back-8);
 }
 .hero-art {
   position: absolute;
@@ -93,11 +93,11 @@
   top: -6%;
   height: 130%;
   aspect-ratio: 1;
-  mask-image: linear-gradient(to right, transparent, #000 22%);
+  mask-image: linear-gradient(to right, transparent, var(--panels-hero-art-mask-image) 22%);
   overflow: hidden;
 }
 .character:has(.robot-portrait) {
-  background: radial-gradient(ellipse at 62% 33%, #52625c, #384442 55%, #283134);
+  background: radial-gradient(ellipse at 62% 33%, var(--panels-character-fill-2), var(--panels-character-fill-3) 55%, var(--panels-character-fill-4));
 }
 .hero-art:has(.robot-portrait) {
   right: 2%;
@@ -115,20 +115,20 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(0deg, #18181bee 0%, #1b1a1e91 17%, transparent 52%), linear-gradient(90deg, #211b241f, transparent 65%);
+    linear-gradient(0deg, var(--panels-hero-shade-fill) 0%, var(--panels-hero-shade-fill-2) 17%, transparent 52%), linear-gradient(90deg, var(--panels-hero-shade-fill-3), transparent 65%);
 }
 .hero-diamond {
   position: absolute;
   top: 12px;
   left: 14px;
-  color: #fff4da;
+  color: var(--panels-hero-diamond-ink);
   width: 28px;
   height: 28px;
   display: grid;
   place-items: center;
   border-radius: 7px;
-  border: 1px solid #f5e9d759;
-  background: #402f3226;
+  border: 1px solid var(--panels-hero-diamond-line);
+  background: var(--panels-hero-diamond-fill);
 }
 .hero-diamond .icon {
   width: 19px;
@@ -145,12 +145,12 @@
   font-weight: 650;
   line-height: 1.08;
   letter-spacing: -0.055em;
-  color: #fff;
-  text-shadow: 0 1px 6px #0004;
+  color: var(--panels-h2-ink);
+  text-shadow: 0 1px 6px var(--panels-h2-glow);
 }
 .identity-name p {
   font-size: var(--text-label);
-  color: #f0e9e9;
+  color: var(--panels-p-ink);
   margin-top: 3px;
 }
 .group-identity {
@@ -212,7 +212,7 @@
 .memory-entry p,
 .directory p {
   font-size: var(--text-label);
-  color: #ccc9d2;
+  color: var(--panels-p-ink-2);
   line-height: 1.55;
   margin-top: 6px;
   overflow-wrap: anywhere;
@@ -234,23 +234,23 @@
 .trait-list span {
   font-size: var(--text-label);
   padding: 3px 8px;
-  color: #d9d6e5;
-  border: 1px solid #494653;
-  background: #302e39;
+  color: var(--panels-span-ink);
+  border: 1px solid var(--panels-span-line);
+  background: var(--panels-span-fill);
   border-radius: 20px;
 }
 .goal {
   border-radius: 8px;
   padding: 11px 12px;
-  background: #2a3028;
-  border: 1px solid #3e4937;
+  background: var(--panels-goal-fill);
+  border: 1px solid var(--panels-goal-line);
 }
 .goal .kicker,
 .goal .icon {
-  color: #c4dca8;
+  color: var(--panels-kicker-ink);
 }
 .goal p {
-  color: #e1e7d8;
+  color: var(--panels-p-ink-3);
 }
 .section-line {
   justify-content: space-between;
@@ -267,7 +267,7 @@
 }
 .member-row:hover,
 .tie-row:hover {
-  background: #2c2b32;
+  background: var(--surface-raised);
 }
 .member-row > .avatar,
 .group-glyph {
@@ -336,7 +336,7 @@
   gap: 3px;
 }
 .tie-row small {
-  color: #bcb5ce;
+  color: var(--panels-small-ink);
   font-size: var(--text-label);
 }
 .tie-row i {

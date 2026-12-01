@@ -2,22 +2,22 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: #27272e;
-  border: 1px solid #42414b;
+  background: var(--presets-preset-card-fill);
+  border: 1px solid var(--presets-preset-card-line);
   border-radius: 12px;
   overflow: hidden;
   flex: none;
 }
 .preset-card:hover {
-  border-color: #67616d;
+  border-color: var(--presets-preset-card-line-2);
 }
 .mini-face {
   width: 3.35rem;
   height: 3.35rem;
   border-radius: 8px;
-  border: 1px solid #6c6871;
+  border: 1px solid var(--presets-mini-face-line);
   padding: 2px;
-  background: #323138;
+  background: var(--presets-mini-face-fill);
   font-style: normal;
 }
 .preset-info {
@@ -58,13 +58,13 @@
   width: 100%;
   min-height: 29px;
   padding: 4px 8px;
-  border: 1px solid #4d4c55;
-  background: #313138;
+  border: 1px solid var(--presets-preset-add-line);
+  background: var(--presets-preset-add-fill);
   font-size: var(--text-label);
 }
 .preset-add:hover {
-  background: #3f3c44;
-  border-color: #82717d;
+  background: var(--presets-preset-add-fill-2);
+  border-color: var(--presets-preset-add-line-2);
 }
 .preset-add .icon {
   width: 14px;
@@ -87,11 +87,11 @@
   line-height: 1.3;
 }
 .card-actions .card-open {
-  color: #deefcc;
-  border: 1px solid #64765a;
-  background: #343e31;
+  color: var(--presets-card-open-ink);
+  border: 1px solid var(--presets-card-open-line);
+  background: var(--presets-card-open-fill);
 }
-.card-actions .card-open:hover { background: #404e3c; }
+.card-actions .card-open:hover { background: var(--presets-card-open-fill-2); }
 .card-actions .icon-btn { width: 2.75rem; height: 2.75rem; }
 .society-presets {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
@@ -104,9 +104,9 @@
   flex: none;
   width: clamp(74px, 11cqi, 116px);
   aspect-ratio: 120 / 82;
-  border: 1px solid #494952;
+  border: 1px solid var(--presets-society-preview-line);
   border-radius: 5px;
-  background: radial-gradient(circle, #34343c 0.7px, transparent 1px) 0 0 / 8px 8px, #1c1c21;
+  background: radial-gradient(circle, var(--surface-hover) 0.7px, transparent 1px) 0 0 / 8px 8px, var(--surface-chrome);
 }
 .society-preview rect {
   fill: var(--group-fill);
@@ -116,7 +116,7 @@
 }
 .society-preview path {
   fill: none;
-  stroke: #d6d5df;
+  stroke: var(--presets-path-stroke);
   stroke-opacity: 0.7;
   stroke-width: 0.85;
 }

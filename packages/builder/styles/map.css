@@ -12,8 +12,8 @@
   width: 100%;
   height: 100%;
   touch-action: none;
-  background-color: #19191e;
-  background-image: radial-gradient(circle, #41414b 1px, transparent 1.15px);
+  background-color: var(--surface-base);
+  background-image: radial-gradient(circle, var(--map-viewport-fill) 1px, transparent 1.15px);
   background-size: 20px 20px;
 }
 .viewport {
@@ -49,7 +49,7 @@
 }
 .wire,
 .tip {
-  stroke: #a69aba;
+  stroke: var(--map-wire-stroke);
   stroke-width: 1.8px;
   fill: none;
   stroke-linecap: round;
@@ -58,12 +58,12 @@
 /* The selected wire is thicker as well as brighter, so it stands out without its colour. */
 .wire.active,
 .tip.active {
-  stroke: #c1db9b;
+  stroke: var(--map-brighter-stroke);
   stroke-width: 3px;
 }
 .wire.shared,
 .tip.shared {
-  stroke: #84af9e;
+  stroke: var(--map-shared-stroke);
   stroke-width: 1.4px;
 }
 .wire.shared {
@@ -84,10 +84,10 @@
   position: absolute;
   transform: translate(-50%, -50%);
   white-space: nowrap;
-  border: 1px solid #504958;
+  border: 1px solid var(--map-wire-label-line);
   border-radius: 5px;
-  background: #292630;
-  color: #d1c6df;
+  background: var(--map-wire-label-fill);
+  color: var(--map-wire-label-ink);
   font-size: var(--text-label);
   font-weight: 550;
   padding: 2px 6px;
@@ -114,9 +114,9 @@
   transform: rotate(90deg);
 }
 .wire-label.active {
-  background: #2b3128;
-  color: #d2e9ad;
-  border-color: #566147;
+  background: var(--map-active-fill);
+  color: var(--map-active-ink);
+  border-color: var(--map-active-line);
 }
 .wire-label:hover {
   filter: brightness(1.3);
@@ -131,13 +131,13 @@
 .stage-tools {
   top: 16px;
   left: 20px;
-  box-shadow: 0 3px 9px #0002;
+  box-shadow: 0 3px 9px var(--map-stage-tools-shadow);
 }
 .stage-tools i {
   display: block;
   width: 1px;
   height: 16px;
-  background: #41414a;
+  background: var(--map-i-fill);
   margin: 0 3px;
 }
 .stage-tools .icon-btn,
@@ -147,8 +147,8 @@
   padding: 5px;
 }
 .stage-tools .on {
-  background: #3d3d46;
-  color: #fcfcfe;
+  background: var(--map-on-fill);
+  color: var(--map-on-ink);
 }
 .add-wrap {
   top: 16px;
@@ -163,7 +163,7 @@
   display: inline-grid;
   place-items: center;
   border-radius: 8px;
-  background: var(--icon-bg, #38333a);
+  background: var(--icon-bg, var(--surface-hover));
   color: var(--hue, var(--coral));
   flex: none;
 }
@@ -184,13 +184,13 @@
   font: var(--text-label) var(--mono);
   min-width: 40px;
   padding: 0;
-  color: #c8c6cf;
+  color: var(--map-canvas-tools-ink);
 }
 .gesture-hint {
   font-size: var(--text-label);
   gap: 7px;
   color: var(--faint);
-  background: #19191ebc;
+  background: var(--map-gesture-hint-fill);
   padding: 2px 4px;
 }
 .empty-canvas {
@@ -229,7 +229,7 @@
   display: flex;
   width: 22px;
   height: 22px;
-  border: 1px solid #ffffff27;
+  border: 1px solid var(--map-group-add-line);
   border-radius: 5px;
   color: var(--accent, var(--muted));
 }
@@ -238,5 +238,5 @@
   height: 13px;
 }
 .group-add:hover {
-  background: #ffffff1c;
+  background: var(--map-group-add-fill);
 }

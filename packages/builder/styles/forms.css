@@ -1,16 +1,16 @@
 dialog {
-  border: 1px solid #51505a;
-  background: #26262d;
+  border: 1px solid var(--forms-dialog-line);
+  background: var(--forms-dialog-fill);
   border-radius: 12px;
   color: var(--ink);
-  box-shadow: 0 20px 90px #0008;
+  box-shadow: 0 20px 90px var(--forms-dialog-shadow);
   padding: 0;
   width: min(480px, calc(100% - 26px));
   max-height: min(88dvh, 850px);
 }
 .field[hidden] { display: none; }
 dialog::backdrop {
-  background: #101015a6;
+  background: var(--forms-dialog-fill-2);
   backdrop-filter: blur(3px);
 }
 dialog form {
@@ -53,15 +53,15 @@ fieldset legend,
 summary {
   font-size: var(--text-label);
   font-weight: 620;
-  color: #dcd9e1;
+  color: var(--forms-span-ink);
 }
 .field input,
 .field select,
 .field textarea {
   width: 100%;
   color: var(--ink);
-  background: #1d1d22;
-  border: 1px solid #484850;
+  background: var(--surface-chrome);
+  border: 1px solid var(--forms-input-line);
   border-radius: 5px;
   padding: 8px 9px;
   line-height: 1.35;
@@ -85,7 +85,7 @@ summary {
   align-items: center;
   gap: 4px;
   font-size: var(--text-label);
-  background: #34343d;
+  background: var(--surface-hover);
   padding: 3px 6px;
   border-radius: 4px;
 }
@@ -121,7 +121,7 @@ summary {
   outline: 2px solid var(--lime);
 }
 .portrait-picker label:focus-within {
-  box-shadow: 0 0 0 4px #a5b2e3;
+  box-shadow: 0 0 0 4px var(--forms-label-shadow);
 }
 .portrait-picker .portrait {
   width: 29px;
@@ -147,7 +147,7 @@ summary {
 }
 .form-error,
 .form-foot .danger {
-  color: #ffaf9f;
+  color: var(--forms-form-error-ink);
   font-size: var(--text-label);
 }
 .danger {

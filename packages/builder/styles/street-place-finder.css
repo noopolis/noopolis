@@ -1,9 +1,9 @@
 .street-place-finder {
-  --finder-base: #202a29;
-  --finder-line: #3c4a45;
-  --finder-ink: #f3f2e7;
-  --finder-muted: #bbc7ba;
-  --finder-accent: #d1e4ad;
+  --finder-base: var(--street-place-finder-finder-base);
+  --finder-line: var(--street-place-finder-finder-line);
+  --finder-ink: var(--ink-strong);
+  --finder-muted: var(--street-place-finder-finder-muted);
+  --finder-accent: var(--street-place-finder-finder-accent);
   position: fixed;
   inset: auto;
   margin: 0;
@@ -11,9 +11,9 @@
   max-width: none;
   max-height: none;
   overflow: hidden;
-  border: 1px solid #718074;
+  border: 1px solid var(--street-place-finder-line);
   border-radius: 14px;
-  box-shadow: 0 18px 75px #09141087;
+  box-shadow: 0 18px 75px var(--street-place-finder-shadow);
   color: var(--finder-ink);
   background: var(--finder-base);
   font: 500 1rem/1.35 var(--sans, sans-serif);
@@ -21,7 +21,7 @@
   container: street-finder / size;
 }
 .street-place-finder[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
-.street-place-finder::backdrop { background: #0d1514a6; backdrop-filter: blur(2px); }
+.street-place-finder::backdrop { background: var(--street-place-finder-fill); backdrop-filter: blur(2px); }
 .street-place-finder .place-finder-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(195px, 43%) auto;
@@ -35,8 +35,8 @@
 .place-finder-heading small { display: block; overflow: hidden; margin: 3px 0 0; color: var(--finder-muted); white-space: nowrap; text-overflow: ellipsis; }
 .place-finder-search {
   grid-area: search; display: flex; align-items: center; gap: 9px; min-width: 0; height: 42px;
-  border: 1px solid #637469; border-radius: 8px; padding: 0 10px;
-  color: var(--finder-accent); background: #182220;
+  border: 1px solid var(--street-place-finder-place-finder-search-line); border-radius: 8px; padding: 0 10px;
+  color: var(--finder-accent); background: var(--street-place-finder-place-finder-search-fill);
 }
 .place-finder-search:focus-within { border-color: var(--finder-accent); box-shadow: 0 0 0 1px var(--finder-accent); }
 .place-finder-search > svg, .place-finder-close svg, .place-finder-search button svg { width: 17px; height: 17px; flex: none; }
@@ -45,51 +45,51 @@
   outline: none; background: transparent; color: var(--finder-ink); font: 500 1rem/1.3 var(--sans, sans-serif);
 }
 .place-finder-search input:focus-visible { outline: none; }
-.place-finder-search input::placeholder { color: #b2c0b5; opacity: 1; }
+.place-finder-search input::placeholder { color: var(--street-place-finder-input-ink); opacity: 1; }
 .place-finder-search input::-webkit-search-cancel-button { display: none; }
 .place-finder-search button, .place-finder-close {
   display: grid; place-items: center; flex: none; padding: 0; border-radius: 6px; color: var(--finder-muted);
 }
 .place-finder-search button { width: 28px; height: 30px; }
 .place-finder-close { grid-area: close; width: 36px; height: 36px; justify-self: end; }
-.place-finder-search button:hover, .place-finder-close:hover { background: #35423c; color: var(--finder-ink); }
+.place-finder-search button:hover, .place-finder-close:hover { background: var(--street-place-finder-button-fill); color: var(--finder-ink); }
 .street-place-finder [hidden] { display: none !important; }
 .place-finder-filters {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
   min-width: 0; padding: 0 18px 13px; border-bottom: 1px solid var(--finder-line);
 }
 .place-finder-filters button {
-  min-height: 32px; flex: none; padding: 3px 12px; border: 1px solid #526057;
-  border-radius: 99px; color: #d6ded2; font: 570 var(--text-label, .875rem)/1.2 var(--sans, sans-serif);
+  min-height: 32px; flex: none; padding: 3px 12px; border: 1px solid var(--street-place-finder-button-line);
+  border-radius: 99px; color: var(--street-place-finder-button-ink); font: 570 var(--text-label, .875rem)/1.2 var(--sans, sans-serif);
 }
-.place-finder-filters button:hover { background: #324038; border-color: #83917f; }
-.place-finder-filters button[aria-pressed=true] { border-color: var(--finder-accent); background: var(--finder-accent); color: #253026; }
-.street-place-finder :is(button,[tabindex]):focus-visible { outline: 2px solid #e5f0b5; outline-offset: -2px; }
-.place-finder-filters button:focus-visible { outline: 2px solid #e5f0b5; outline-offset: 2px; }
+.place-finder-filters button:hover { background: var(--street-place-finder-button-fill-2); border-color: var(--street-place-finder-button-line-2); }
+.place-finder-filters button[aria-pressed=true] { border-color: var(--finder-accent); background: var(--finder-accent); color: var(--street-place-finder-button-ink-2); }
+.street-place-finder :is(button,[tabindex]):focus-visible { outline: 2px solid var(--street-place-finder-ring); outline-offset: -2px; }
+.place-finder-filters button:focus-visible { outline: 2px solid var(--street-place-finder-ring); outline-offset: 2px; }
 .place-finder-body { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(195px, 1fr); }
-.place-finder-map { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #26352f; }
+.place-finder-map { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--street-place-finder-place-finder-map-fill); }
 .place-finder-directory {
   display: grid; grid-template-rows: auto minmax(0,1fr); align-content: start;
-  min-width: 0; min-height: 0; border-left: 1px solid var(--finder-line); background: #242f2c;
+  min-width: 0; min-height: 0; border-left: 1px solid var(--finder-line); background: var(--street-place-finder-place-finder-directory-fill);
 }
 .place-finder-result-bar { display:flex; align-items:center; justify-content:space-between; min-height:39px; padding:0 9px 0 15px; border-bottom:1px solid var(--finder-line); }
-.place-finder-follow { display:inline-flex; align-items:center; gap:5px; min-height:30px; padding:2px 8px; color:#d8edbb; background:#34453b; border-radius:5px; font:inherit; }
+.place-finder-follow { display:inline-flex; align-items:center; gap:5px; min-height:30px; padding:2px 8px; color:var(--street-place-finder-place-finder-follow-ink); background:var(--street-place-finder-place-finder-follow-fill); border-radius:5px; font:inherit; }
 .place-finder-follow svg { width:16px; height:16px; }
 .place-finder-follow[hidden] { display:none; }
 .place-finder-count { padding: 6px 0; color: var(--finder-muted); font-size: var(--text-label, .875rem); }
-.place-finder-list { position: relative; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #657467 transparent; }
+.place-finder-list { position: relative; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--street-place-finder-place-finder-list-scrollbar-color) transparent; }
 .place-finder-result {
-  --result-color: #d9c8ac;
+  --result-color: var(--street-place-finder-place-finder-result-result-color);
   display: flex; align-items: center; justify-content: flex-start; gap: 10px;
   width: 100%; min-height: 53px; padding: 8px 14px; text-align: left;
-  border-bottom: 1px solid #36423d; border-radius: 0; background: transparent;
+  border-bottom: 1px solid var(--street-place-finder-place-finder-result-line); border-radius: 0; background: transparent;
 }
-.place-finder-result[data-type=neighborhood], .place-finder-result[data-type=park] { --result-color: #b2d19a; }
-.place-finder-result[data-type=region] { --result-color: #9ed8bd; }
-.place-finder-result[data-type=agent] { --result-color: #c7b6dd; }
-.place-finder-result:is([data-type=transit],[data-type=vehicle]) { --result-color: #efc27e; }
-.place-finder-result:is([data-mode=train],[data-mode=tram]) { --result-color: #a8d2e4; }
-.place-finder-result[aria-selected=true] { background: #34463b; box-shadow: inset 3px 0 var(--result-color); }
+.place-finder-result[data-type=neighborhood], .place-finder-result[data-type=park] { --result-color: var(--street-place-finder-place-finder-result-result-color-2); }
+.place-finder-result[data-type=region] { --result-color: var(--street-place-finder-place-finder-result-result-color-3); }
+.place-finder-result[data-type=agent] { --result-color: var(--street-place-finder-place-finder-result-result-color-4); }
+.place-finder-result:is([data-type=transit],[data-type=vehicle]) { --result-color: var(--street-place-finder-place-finder-result-result-color-5); }
+.place-finder-result:is([data-mode=train],[data-mode=tram]) { --result-color: var(--street-place-finder-place-finder-result-result-color-6); }
+.place-finder-result[aria-selected=true] { background: var(--street-place-finder-place-finder-result-fill); box-shadow: inset 3px 0 var(--result-color); }
 .finder-result-icon {
   flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px;
   color: var(--result-color); background: color-mix(in srgb, var(--result-color) 12%, transparent);

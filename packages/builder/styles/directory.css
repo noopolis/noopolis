@@ -9,8 +9,8 @@
   border: 0;
 }
 .search-box {
-  border: 1px solid #44444d;
-  background: #25252b;
+  border: 1px solid var(--directory-search-box-line);
+  background: var(--directory-search-box-fill);
   color: var(--muted);
   border-radius: 7px;
   padding: 9px 11px;
@@ -38,7 +38,7 @@
 .directory-card {
   border: 1px solid var(--line);
   border-radius: 11px;
-  background: #24242b;
+  background: var(--directory-card-fill);
   overflow: hidden;
   padding: 11px;
   text-align: left;
@@ -50,10 +50,10 @@
   gap: 3px;
 }
 .directory-card:hover {
-  border-color: #575761;
+  border-color: var(--directory-card-line);
 }
 .directory-card.is-selected {
-  border-color: #9fbd7e;
+  border-color: var(--directory-is-selected-line);
 }
 .directory-card > .avatar {
   width: 100%;
