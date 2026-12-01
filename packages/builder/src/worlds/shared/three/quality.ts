@@ -41,30 +41,54 @@ export function qualityProfile(): QualityProfile {
   return qualityProfiles[detected];
 }
 
-// Dynamic resolution: the share of the tier's pixel ratio drawn now. Only an automatic tier adjusts it.
+// Dynamic resolution: the share of the tier's pixel ratio drawn now. Only an automatic tier adjusts it, one step
+// at a time and with hysteresis, so the picture never flickers between sizes: a step down waits `hold` ms after
+// the last change, a step back up twice that, and only after two fast windows in a row.
+export interface ResolutionGovernor { note(now: number): number; readonly scale: number }
 const budget = { slow: 1000 / 45, fast: 1000 / 57, samples: 45 };
-let scale = 1, last = 0;
-const gaps: number[] = [];
+const steps = [1, 0.85, 0.72, 0.6, 0.5] as const;
+
+export function resolutionGovernor(minScale: () => number, hold = 4000): ResolutionGovernor {
+  let step = 0, last = 0, changed = -Infinity, fastWindows = 0;
+  const gaps: number[] = [];
+  return {
+    get scale() { return steps[step] ?? 1; },
+    note(now) {
+      const gap = now - last;
+      last = now;
+      if (gap <= 0 || gap > 100) return this.scale;
+      gaps.push(gap);
+      if (gaps.length < budget.samples) return this.scale;
+      const median = [...gaps].sort((a, b) => a - b)[gaps.length >> 1] ?? 0;
+      gaps.length = 0;
+      fastWindows = median < budget.fast ? fastWindows + 1 : 0;
+      const lower = steps[step + 1];
+      if (median > budget.slow && lower !== undefined && lower >= minScale() && now - changed >= hold) {
+        step++;
+        changed = now;
+      } else if (fastWindows >= 2 && step > 0 && now - changed >= hold * 2) {
+        step--;
+        changed = now;
+        fastWindows = 0;
+      }
+      return this.scale;
+    },
+  };
+}
+
+const governor = resolutionGovernor(() => qualityProfile().minScale);
 
 /** Counts a drawn frame; while frames come back to back, their spacing steers the resolution scale. */
 export function noteFrame(now: number = globalThis.performance?.now() ?? 0): void {
-  const gap = now - last;
-  last = now;
-  if (gap <= 0 || gap > 100 || pinnedQuality() || qualityChoice() !== "auto") return;
-  gaps.push(gap);
-  if (gaps.length < budget.samples) return;
-  const median = [...gaps].sort((a, b) => a - b)[gaps.length >> 1] ?? 0;
-  gaps.length = 0;
-  const { minScale } = qualityProfile();
-  if (median > budget.slow) scale = Math.max(minScale, scale * 0.85);
-  else if (median < budget.fast) scale = Math.min(1, scale * 1.1);
+  if (pinnedQuality() || qualityChoice() !== "auto") return;
+  governor.note(now);
 }
 
 /** The pixel ratio to draw at: the device's, capped by the tier, times the dynamic resolution scale. */
 export function renderRatio(): number {
   const device = globalThis.devicePixelRatio || 1;
-  return Math.max(0.5, Math.min(device, qualityProfile().maxPixelRatio) * scale);
+  return Math.max(0.5, Math.min(device, qualityProfile().maxPixelRatio) * resolutionScale());
 }
 
 /** The resolution scale now (1 at full resolution), for the pane's data attributes. */
-export const resolutionScale = (): number => scale;
+export const resolutionScale = (): number => (pinnedQuality() || qualityChoice() !== "auto" ? 1 : governor.scale);
