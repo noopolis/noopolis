@@ -30,22 +30,24 @@ function pedimentTemple(m: CitySolids, lot: CivicLot): CivicBuilt {
   return { top, anchor: [x, top + .35, lot.z] };
 }
 
-// A Roman theatre: a half ring of seats behind a stage building whose doors face the street.
+// A Roman theatre: its arcaded curve and gate face the street; inside, the seats fall to a stage building at the
+// back whose columned front (the scaenae frons) faces the audience.
 function theatrum(m: CitySolids, lot: CivicLot): CivicBuilt {
   const { x, width: W, depth: D, front: f, y } = lot, k = heightScale(lot);
-  const stage = toStreet(lot, D * .3), r = Math.min(W * .48, D * .78), top = y + 1.9 * k;
+  const stage = toStreet(lot, -D * .32), r = Math.min(W * .48, D * .8), top = y + 1.9 * k;
   m.ground(x, lot.z, W - .2, D - .2, y + .01, roman.sand);
-  // The cavea rises away from the stage and ends in a curved outer wall.
-  cavea(m, x, y + .25, stage, r, 6, top, f, roman.stone);
-  halfRingWall(m, x, y, stage, r, top - y, f);
-  m.oval(x, y + .2, stage - f * .55, r * .22, r * .22, roman.marble, 10);
+  cavea(m, x, y + .25, stage, r, 6, top, -f, roman.stone);
+  halfRingWall(m, x, y, stage, r, top - y, -f);
+  m.box(x, y, stage + f * r, 1 * k, 1.25 * k, .35, roman.dark);
+  m.box(x, y + 1.25 * k, stage + f * r, 1.3 * k, .22, .45, roman.marble);
+  m.oval(x, y + .2, stage + f * .55, r * .22, r * .22, roman.marble, 10);
   const frons = 2.7 * k, sw = Math.min(W * .9, r * 2.05);
-  m.box(x, y, stage + f * .35, sw, frons, .9, roman.wall);
-  m.box(x, y + .32, stage - f * .3, sw * .86, .3, .5, roman.wood);
-  colonnade(m, x - sw * .42, x + sw * .42, stage - f * .2, y + .62, 1.2 * k, 8, roman.pale, roman.marble, .16);
-  colonnade(m, x - sw * .38, x + sw * .38, stage - f * .2, y + .62 + 1.2 * k, frons - .62 - 1.2 * k, 6, roman.pale, roman.marble, .14);
-  arcade(m, x, stage + f * .82, y, sw * .7, 3, 1.5 * k, f);
-  const roofTop = tiledRoof(m, x, y + frons, stage + f * .35, sw, .9, .45);
+  m.box(x, y, stage - f * .35, sw, frons, .9, roman.wall);
+  m.box(x, y + .32, stage + f * .3, sw * .86, .3, .5, roman.wood);
+  colonnade(m, x - sw * .42, x + sw * .42, stage + f * .2, y + .62, 1.2 * k, 8, roman.pale, roman.marble, .16);
+  colonnade(m, x - sw * .38, x + sw * .38, stage + f * .2, y + .62 + 1.2 * k, frons - .62 - 1.2 * k, 6, roman.pale, roman.marble, .14);
+  arcade(m, x, stage - f * .82, y, sw * .7, 3, 1.5 * k, -f);
+  const roofTop = tiledRoof(m, x, y + frons, stage - f * .35, sw, .9, .45);
   return { top: roofTop, anchor: [x, roofTop + .5, stage] };
 }
 
@@ -142,8 +144,9 @@ function forum(m: CitySolids, lot: CivicLot): CivicBuilt {
   m.roof(x, y + colH + .16, back - f * .25, W - .1, .4, 1, roman.tile, roman.wall);
   for (const side of [-1, 1]) {
     const cx = x + side * sideX;
-    for (let i = 0; i < 4; i++) colonnade(m, cx, cx, back + f * (.9 + i * (D - 2) / 4), y, colH, 1, roman.pale, roman.marble, .2);
-    m.box(cx + side * .1, y + colH, z + f * .3, .9, .16, D - 1, roman.marble);
+    for (let i = 0; i < 5; i++) colonnade(m, cx, cx, back + f * (.9 + i * (D - 1.6) / 4), y, colH, 1, roman.pale, roman.marble, .2);
+    m.box(cx + side * .1, y + colH, z + f * .05, .9, .16, D - .7, roman.marble);
+    streetGable(m, cx + side * .1, y + colH + .16, z + f * .05, 1, .32, D - .7, roman.tile, roman.wall);
   }
   // The rostra: a speaker's platform with bronze prows, and the shrine behind it.
   const rz = z - f * D * .12;

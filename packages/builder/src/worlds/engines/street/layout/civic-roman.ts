@@ -66,7 +66,7 @@ function statioUrbana(m: CitySolids, lot: CivicLot): CivicBuilt {
   romanWindows(m, x - w * .1, bz + f * d * .18, f, y + .55 * k, w * .5, 4, .45 * k, lot.seed);
   tiledRoof(m, x - w * .1, y + 1.6 * k, bz, w * .62, d * .36, .55 * k);
   // The watchtower stands in the street corner of the compound.
-  const tx = x + w / 2 - .55, tz = toStreet(lot, d / 2 - .55), th = 3.4 * k;
+  const tx = x + w / 2 - .5, tz = toStreet(lot, d / 2 - .5), th = 4.6 * k;
   m.box(tx, y, tz, 1, th, 1, roman.stone);
   romanWindows(m, tx, tz + f * .51, f, y + th * .6, .4, 1, .45, lot.seed);
   m.box(tx, y + th, tz, 1.25, .12, 1.25, roman.marble);
