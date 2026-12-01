@@ -1,8 +1,7 @@
 // What the live dock reads from the world worker: its replies, the session input of a design, the
 // activity log lines of a frame and the clock and sky captions.
-import { cityEnvironment, type RoadChange, type Society } from "@noopolis/model";
-import { projectFiles } from "../../simulation/export/index.ts";
-import { sessionInput, type LiveFrame, type LiveWeather, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
+import type { RoadChange, Society } from "@noopolis/model";
+import { prepareSession, type LiveFrame, type LiveWeather, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
 
 export interface WorkerMessage { from: string; text: string; status: string; reason?: string }
 export interface ActResult { status: string; reason?: string; code?: string }
@@ -33,20 +32,8 @@ export const replyOf = (event: MessageEvent): WorkerReply => event.data as Worke
 
 export const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-// A design's session input, keyed by its content, or why it cannot run; nothing when there is nothing to run.
-export interface PreparedInput { key?: string; input?: SessionInput; error?: string }
-
-// Whether a design has a session to play at all: a cheap check the dock makes before compiling it.
-export const hasSession = (project: Society): boolean =>
-  !!project.people.length || !!project.worldFiles?.["Simfile"] || !!cityEnvironment(project);
-
-export function inputFor(project: Society): PreparedInput {
-  try {
-    if (!hasSession(project)) return {};
-    const input = sessionInput(projectFiles(project));
-    return { key: JSON.stringify(input), input };
-  } catch (error) { return { error: messageOf(error) }; }
-}
+export { hasSession, type PreparedInput } from "../../simulation/live/index.ts";
+export const inputFor = prepareSession;
 
 export interface LogLine { tick: number; text: string }
 

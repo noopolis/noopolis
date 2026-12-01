@@ -45,19 +45,30 @@ const offlineShells = (html: string): string => {
 };
 
 // Vite fills in each dynamic import's preload list per chunk; in the inlined output nothing is left to preload.
-const inlined = (code: string): string => code.replaceAll("__VITE_PRELOAD__", "void 0");
+// A module worker's file becomes a blob made from its code, since the offline file has no files beside it. The split
+// output, built first, wrote the worker to assets/.
+const workerUrl = /new URL\(""\+new URL\("[^"]*?([^/"]+-worker-[^"/]+\.js)",import\.meta\.url\)\.href,import\.meta\.url\)/g;
+async function inlined(code: string, assets: string): Promise<string> {
+  const workers = new Map<string, string>();
+  for (const [, name = ""] of code.matchAll(workerUrl)) workers.set(name, await readFile(path.join(assets, name), "utf8"));
+  return code.replaceAll("__VITE_PRELOAD__", "void 0").replace(workerUrl, (_, name: string) =>
+    "URL.createObjectURL(new Blob([" + JSON.stringify(workers.get(name)) + "],{type:\"text/javascript\"}))");
+}
 
 // Two outputs build the app: the split one the site serves (three.js, the world engines and the simulation
 // engines in lazy chunks), and one with every dynamic import inlined, which becomes the single offline file.
 export const offlineOutput = { inlineDynamicImports: true, entryFileNames: "offline/[name].js" };
 
 export function staticPages(): Plugin {
-  let base = "./";
+  let base = "./", assets = "";
   return {
     name: "noopolis-static-entries",
     apply: "build",
     enforce: "post",
-    configResolved(config) { base = config.base; },
+    configResolved(config) {
+      base = config.base;
+      assets = path.resolve(config.root, config.build.outDir, config.build.assetsDir);
+    },
     async generateBundle(options, output) {
       const bundle = output as unknown as Bundle;
       const html = text(bundle["index.html"], "index.html");
@@ -82,11 +93,12 @@ export function staticPages(): Plugin {
       const script = files.find((file) => file.type === "chunk" && file.isEntry);
       const style = files.find((file) => file.fileName.endsWith(".css"));
       if (!style) throw Error("Missing the stylesheet in the build.");
+      const entry = await inlined(text(script, "the entry script"), assets);
       // The shell and its styles come first; the one inlined module runs after the body has painted.
       const offline = offlineShells(html)
         .replace(/<script\b[^>]*\bsrc="[^"]+"[^>]*><\/script>\s*/, "")
         .replace("</body>", () =>
-          '<script type="module">' + inlined(text(script, "the entry script")).replace(/<\/script/gi, "<\\/script") + "</script>\n</body>")
+          '<script type="module">' + entry.replace(/<\/script/gi, "<\\/script") + "</script>\n</body>")
         .replace(/<link\b[^>]*\brel="stylesheet"[^>]*>/, () => "<style>" + offlineCss(style, bundle, base) + "</style>")
         .replace("</head>", () => "<!--\n" + license.replaceAll("--", "  ") + "\n-->\n</head>");
       // This output only makes the offline file; the split output writes everything else.

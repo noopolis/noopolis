@@ -4,7 +4,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { civicEventOf, mergeRoadChanges, readPublicTransport, type Society } from "@noopolis/model";
 import { saveDownload } from "../../simulation/export/index.ts";
-import { checkWorldInput, frameTransition, loadEngine, openWorldWorker, type LiveFrame } from "../../simulation/live/index.ts";
+import { checkWorldInput, compileSession, frameTransition, loadEngine, openWorldWorker, type LiveFrame } from "../../simulation/live/index.ts";
 import { SkyDial } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { LawPanel, lawLine, type LawEntry } from "./LawPanel.tsx";
@@ -33,21 +33,19 @@ interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | null | 
 const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function LivePlayback({ project, revision, target, handle, persist }: LivePlaybackProps): React.JSX.Element | null {
-  // The session input compiles the whole design on the main thread, so it waits until the world's layout and
-  // meshes are in and the frame after them has painted.
+  // The session input compiles on a worker from the first render, beside the world's layers; it is handed to the
+  // engines once the world's layout and meshes are in, so agents and vehicles arrive after the world.
   const [prepared, setPrepared] = React.useState<PreparedInput | null>(null);
   React.useEffect(() => {
     // The last input stays until the new one is ready, so an edit with the same input keeps the session playing.
-    let open = true, frame = 0;
+    let open = true;
     const done = trackLayer("session");
-    void afterLayers(["layout", "world"]).then(() => {
-      if (open) frame = requestAnimationFrame(() => setTimeout(() => {
-        if (!open) return;
-        setPrepared(inputFor(project));
-        done();
-      }));
+    void Promise.all([compileSession(project), afterLayers(["layout", "world"])]).then(([input]) => {
+      if (!open) return;
+      setPrepared(input);
+      done();
     });
-    return () => { open = false; cancelAnimationFrame(frame); done(); };
+    return () => { open = false; done(); };
   }, [project, revision]);
   const worker = React.useRef<Worker | null>(null), busy = React.useRef(false);
   // The engines download once the world's own chunk is in, and a worker starts reading them while the main
