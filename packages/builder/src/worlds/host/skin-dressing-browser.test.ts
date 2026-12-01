@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { STORAGE, isCivicPlaceKind, type Society } from "@noopolis/model";
-import { skins } from "../contract/index.ts";
+import { skins } from "../contract/skins.ts";
 import { openPlaceFinder } from "../../../scripts/place-finder-driver.ts";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { options, open } from "./skin-browser-test-support.ts";
