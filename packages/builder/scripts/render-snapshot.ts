@@ -50,11 +50,15 @@ export async function renderSkin(browser: Browser, presetSkin: SkinSlug, dressed
     const url = new URL(offlineApp);
     url.searchParams.set("page", "canvas");
     url.searchParams.set("project", society.id);
+    // A fixed display tier: the machine's own would change the pixels from one runner to the next.
+    url.searchParams.set("quality", "high");
     url.hash = "world";
     await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: society.id, societies: [society] });
-    // The live layer stamps the first observed frame on the pane once the world has drawn it.
-    const pane = page.locator(`.orbit-pane[data-skin="${skin}"][data-live-tick="0"]`);
+    // Every layer is in: the engine drew its meshes (data-world-layer), the live layer stamped the first observed
+    // frame once the world drew it, and the loading line under the dock has gone.
+    const pane = page.locator(`.orbit-pane[data-skin="${skin}"][data-world-layer="meshes"][data-live-tick="0"]`);
     await pane.waitFor();
+    await page.locator(".load-progress").waitFor({ state: "detached" });
     await page.evaluate(async () => {
       await document.fonts.ready;
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));

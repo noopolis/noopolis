@@ -7,6 +7,7 @@ import { visibleSpans } from "../three/city-mesh.ts";
 import { atmosphereOrder } from "../layout/city-atmosphere-order.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
 import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/robot-body-render.ts";
+import { qualityProfile } from "../three/quality.ts";
 import { trafficVisible } from "../layout/traffic-render.ts";
 import type {
   AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, LayerDraw, SceneFrame, SceneLighting, Span,
@@ -86,8 +87,10 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
 
   return {
     paint({ camera: c, ratio, mesh, overlay, traffic, lighting, atmosphere, selected, motion, districts }) {
-      const weather = order.prepare(atmosphere, c);
-      const bodies = bodyFrame(c, mesh, overlay, traffic, robotDetailBudget.instanced, selected, motion);
+      // The display tier sets how much weather and how many full robot bodies draw; looks only.
+      const quality = qualityProfile();
+      const weather = order.prepare(quality.weather ? atmosphere : null, c);
+      const bodies = bodyFrame(c, mesh, overlay, traffic, Math.min(robotDetailBudget.instanced, quality.detailedRobots), selected, motion);
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
       for (const slot of weather.slots) far = Math.max(far, slot.extent);

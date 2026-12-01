@@ -27,6 +27,7 @@ import { frameStreetLandmark, visitFoundPlace } from "./street-station-view.ts";
 import { streetTooltip } from "./street-tooltip.ts";
 import { actorId, actorPose, floorCamera, labelInside, required, roomFocus, trackedVehicles } from "./street-view-adapters.ts";
 import type { ActorPose, FollowEntry, Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
+import { renderRatio } from "../../../shared/three/quality.ts";
 
 const still = { x: 0, y: 0 };
 
@@ -173,7 +174,7 @@ export function mountStreetWorld(canvas: HTMLCanvasElement, project: Society, wo
     if (reframing) return;
     const w = space.clientWidth, h = space.clientHeight;
     if (!w || !h) return;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const ratio = renderRatio();
     const width = Math.round(w * ratio), height = Math.round(h * ratio);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;

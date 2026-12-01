@@ -1,13 +1,14 @@
 // One WebGL renderer on an engine's canvas: sized to the pane at the device pixel ratio (at most 2),
 // transparent so the pane's sky shows through, and torn down so no GPU resource outlives the view.
 import { Color, Line, Mesh, WebGLRenderer, type Material, type Object3D } from "three";
+import { qualityProfile, renderRatio } from "./quality.ts";
 
 export interface GpuMemory { geometries: number; textures: number }
 
 export interface Surface {
   readonly renderer: WebGLRenderer;
-  // Matches the drawing buffer to the canvas size in CSS pixels at a pixel ratio (the device's, at most 2,
-  // by default); false when there is nothing to draw on.
+  // Matches the drawing buffer to the canvas size in CSS pixels at a pixel ratio (by default the device's, capped
+  // by the display tier and scaled by dynamic resolution); false when there is nothing to draw on.
   resize(width: number, height: number, ratio?: number): boolean;
   // What is still on the GPU; after dispose, what the scenes failed to hand back.
   memory(): GpuMemory;
@@ -19,7 +20,7 @@ export interface Surface {
 export function createSurface(canvas: HTMLCanvasElement): Surface | null {
   let renderer: WebGLRenderer;
   try {
-    renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer = new WebGLRenderer({ canvas, antialias: qualityProfile().antialias, alpha: true });
   } catch {
     return null;
   }
@@ -29,7 +30,7 @@ export function createSurface(canvas: HTMLCanvasElement): Surface | null {
   const held = (): GpuMemory => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures });
   return {
     renderer,
-    resize(width, height, ratio = Math.min(window.devicePixelRatio || 1, 2)) {
+    resize(width, height, ratio = renderRatio()) {
       if (!width || !height) return false;
       const key = width + "/" + height + "/" + ratio;
       if (key !== size) {

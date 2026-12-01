@@ -6,6 +6,7 @@ import { cityLighting, neutralLight, type CityLight } from "../layout/city-light
 import type { Point3 } from "../layout/street-turns.ts";
 import { neutralFace } from "./robot-avatars.ts";
 import { worldKpiPanel } from "./world-kpis.ts";
+import { renderRatio } from "../three/quality.ts";
 
 // A figure the layer paints: where it stands on the canvas and how it moves.
 interface Avatar {
@@ -184,7 +185,7 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society): LiveLaye
       surface.setAttribute("aria-hidden", "true");
       canvas.after(surface);
     }
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    const ratio = renderRatio();
     const width = Math.round(w * ratio),
       height = Math.round(h * ratio);
     if (surface.width !== width || surface.height !== height) {

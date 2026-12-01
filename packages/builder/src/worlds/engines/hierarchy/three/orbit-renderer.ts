@@ -7,6 +7,7 @@ import { ScreenStrokes } from "../../../shared/three/strokes.ts";
 import { createSurface, rgba, type GpuMemory } from "../../../shared/three/surface.ts";
 import { LandmarkMeshes } from "./landmark-mesh.ts";
 import type { OrbitFrame, OrbitPose } from "./orbit-frame.ts";
+import { noteFrame } from "../../../shared/three/quality.ts";
 
 export interface OrbitRenderer {
   paint(frame: OrbitFrame, pose: OrbitPose, width: number, height: number, ratio?: number): void;
@@ -30,6 +31,7 @@ export function orbitRenderer(canvas: HTMLCanvasElement): OrbitRenderer {
   return {
     paint(frame, pose, width, height, ratio) {
       if (!surface?.resize(width, height, ratio)) return;
+      noteFrame();
       camera.set(pose, { width, height, scale: frame.scale, pan: pose.orbitPan });
       strokes.begin(width, height);
       for (const { a, b, color, width: line, dash } of frame.lines) strokes.line(a, b, line, ink(color), dash);

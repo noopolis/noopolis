@@ -77,7 +77,7 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
     if (!panel || !canvas || !surface || !pane) return;
     const liveMount = panel.querySelector<HTMLElement>(".live-mount");
     let graph: WorldGraph | null = null, observer: ResizeObserver | null = null, preview: WorldPreview | null = null, open = true;
-    let finish = (): void => {};
+    let finish = (): void => {}, shownQuality = (): void => {};
     const layer = (name: string): void => { pane.dataset["worldLayer"] = name; };
     function mount(worlds: Worlds): void {
       if (!open || !panel || !surface || !canvas) return;
@@ -86,6 +86,10 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       graph = mounted;
       preview?.dispose();
       layer("meshes");
+      const tiered = pane;
+      shownQuality = () => { if (tiered) tiered.dataset["quality"] = worlds.displayQuality().tier; };
+      shownQuality();
+      window.addEventListener("noopolis-quality", shownQuality);
       let width = surface.clientWidth, height = surface.clientHeight;
       function resize(): void {
         if (!panel || !surface || panel.hidden || !panel.isConnected || (width === surface.clientWidth && height === surface.clientHeight)) return;
@@ -123,6 +127,7 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
     return () => {
       open = false;
       finish();
+      window.removeEventListener("noopolis-quality", shownQuality);
       observer?.disconnect();
       preview?.dispose();
       graph?.dispose();

@@ -17,6 +17,8 @@ import { LandmarkMeshes } from "./engines/hierarchy/three/landmark-mesh.ts";
 import { modelPortrait as portrait } from "./shared/three/model-portrait.ts";
 import { civicPortrait } from "./engines/street/three/civic-portrait.ts";
 import type { PlaceModel } from "@noopolis/model";
+import { qualityProfile, resolutionScale } from "./shared/three/quality.ts";
+import type { QualityTier } from "./contract/quality.ts";
 
 export const worldEngines = {
   street: streetEngine,
@@ -43,6 +45,11 @@ export function modelPortrait(art: ModelArt, size?: number): string {
   if (art.kind === "place") return portrait({ kind: "object", key: "place/" + art.model, build: () => civicPortrait(art.model) }, size);
   if (art.kind !== "landmark") return portrait(art, size);
   return portrait({ kind: "object", key: art.model + "/" + (art.color ?? ""), build: () => new LandmarkMeshes().create(art.model, art.color) }, size);
+}
+
+// The display tier worlds draw at now and the dynamic resolution scale (1 at full resolution).
+export function displayQuality(): { tier: QualityTier; scale: number } {
+  return { tier: qualityProfile().tier, scale: resolutionScale() };
 }
 
 // Robot portraits for every canvas[data-robot] below a root, or for one canvas.
