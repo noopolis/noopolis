@@ -11,6 +11,7 @@ import { BodyDraws } from "./body-draws.ts";
 import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Vertices } from "./scene-frame.ts";
 import { SceneMaterials, type ModelPass } from "./scene-material.ts";
 import { VertexRanges } from "./vertex-ranges.ts";
+import { noteFrame } from "./quality.ts";
 
 export interface SceneRenderer {
   paint(frame: SceneFrame): void;
@@ -100,6 +101,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   return {
     paint(frame) {
       if (!surface.resize(frame.view.w, frame.view.h, frame.ratio)) return;
+      noteFrame();
       camera.set(frame.view, frame.reach);
       materials.begin(frame.lighting);
       bodies.begin();

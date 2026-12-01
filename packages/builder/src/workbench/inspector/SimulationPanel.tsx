@@ -5,6 +5,7 @@ import { count } from "../../ui/index.ts";
 import { Action, Field } from "../../ui/components.ts";
 import { simulationSections, simulationSettings, transportAction, updateSimulation, worldPackages } from "../../simulation/world/index.ts";
 import { Kicker, modal, textValue } from "../shared/index.ts";
+import { DisplayQuality } from "./DisplayQuality.tsx";
 
 const labels = { variables: "Variables", generators: "Generators", rules: "Rules" } as const;
 const keysOf = (value: unknown): string[] => (value && typeof value === "object" ? Object.keys(value) : []);
@@ -50,6 +51,7 @@ export function SimulationPanel({ s }: { s: Society }): React.JSX.Element {
           );
         })}
       </section>
+      <DisplayQuality />
     </>
   );
 }

@@ -20,6 +20,7 @@ import { mindVoice } from "./mind-voice.ts";
 import { scenePainter } from "../../../shared/view/scene-painter.ts";
 import type { BuildingScene } from "./scene-types.ts";
 import { summitCamera, type SummitFocus } from "./summit-camera.ts";
+import { renderRatio } from "../../../shared/three/quality.ts";
 
 // The view state fields this engine keeps its camera, floor and room in.
 export interface BuildingUi extends WorldUi, CameraPose {
@@ -133,7 +134,7 @@ export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingU
     else if (s.people.some((p) => p.id === id)) inspect(id, true);
   }
   function draw(): void {
-    const w = space?.clientWidth ?? 0, h = space?.clientHeight ?? 0, ratio = Math.min(2, devicePixelRatio || 1);
+    const w = space?.clientWidth ?? 0, h = space?.clientHeight ?? 0, ratio = renderRatio();
     if (!w || !h) return;
     nav.sync(s.id, level, b.floors.length, true, overview);
     const section = floors.prepare(u, w < h, nav.position);
