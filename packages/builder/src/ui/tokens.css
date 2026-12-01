@@ -1,5 +1,5 @@
-/* Design tokens: one type scale, one spacing scale, radii and the glass every floating surface uses.
-   The dock, the world HUD and the playback dock read only these, so they stay in step. Dark only. */
+/* Design tokens: one type scale, one spacing scale and radii; colours, including the glass every floating
+   surface uses, are in colors.css. The dock, the world HUD and the playback dock read only these. Dark only. */
 :root {
   /* Type: caption, meta, body, title, figure. Line heights pair with them. */
   --text-xs: 11px;
@@ -25,21 +25,6 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
-
-  /* Floating glass over the world, and the soft fills inside it. */
-  --glass: rgb(20 24 25 / 0.78);
-  --glass-strong: rgb(22 25 28 / 0.94);
-  --glass-line: rgb(255 255 255 / 0.07);
-  --glass-shadow: 0 12px 32px rgb(4 8 10 / 0.38), 0 1px 0 rgb(255 255 255 / 0.04) inset;
-  --soft: rgb(255 255 255 / 0.06);
-  --soft-hover: rgb(255 255 255 / 0.1);
-  --soft-on: rgb(214 238 190 / 0.16);
-  --well: rgb(0 0 0 / 0.26);
-  --ink-strong: #f3f5ef;
-  --ink-soft: #c9d0c6;
-  --ink-dim: #8e978c;
-  --up: #a9d79a;
-  --down: #e8a98f;
 }
 
 /* Text roles. Components pick a role, never a raw size. */
@@ -85,7 +70,7 @@
   transition: background .15s, color .15s;
 }
 .hud-chip:hover { color: var(--ink-strong); background: var(--soft-hover); }
-.hud-chip[aria-pressed="true"], .hud-chip[aria-expanded="true"] { color: #eaf6df; background: var(--soft-on); }
+.hud-chip[aria-pressed="true"], .hud-chip[aria-expanded="true"] { color: var(--ink-on-soft); background: var(--soft-on); }
 
 /* Stat tile: a label, a figure and an optional change, the same in every world. */
 .stat-tile { display: grid; gap: 2px; min-width: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--soft); }
