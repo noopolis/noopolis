@@ -177,9 +177,11 @@ const prefetch = (event: Event): void => {
 app.addEventListener("pointerover", prefetch, { passive: true });
 app.addEventListener("focusin", prefetch);
 reset(society());
-// A folder project shows the static shell until the folder is read; every other page renders at once.
+// Every page renders at once, except a project page of an open folder: the folder's copy of the project replaces
+// the saved one when it is read, so that page keeps the static shell (its chrome and skeletons) until then
+// instead of drawing the world twice.
 const page = session.page;
-if (!document.querySelector('meta[name="noopolis-folder"]') || society() || (page !== "map" && page !== "agents")) render();
+if (!document.querySelector('meta[name="noopolis-folder"]') || (page !== "map" && page !== "agents")) render();
 folderRead()
   .then((folder) => {
     if (!folder) {

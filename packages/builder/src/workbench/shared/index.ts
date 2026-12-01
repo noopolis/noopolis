@@ -15,7 +15,7 @@ export { SkinPreview, SkinPreviewLink, WorldCover, type FindSkinExample, type Sk
 export { ModelPortrait } from "./ModelPortrait.tsx";
 export { afterLayers, trackLayer, useLoading, type LoadLayer, type LoadState } from "./loading.ts";
 export { LoadProgress } from "./LoadProgress.tsx";
-export { loadWorlds, loadedWorlds, useWorlds, withWorlds, type Worlds } from "./worlds.ts";
+export { loadWorlds, loadedWorlds, worldsSettled, useWorlds, withWorlds, type Worlds } from "./worlds.ts";
 export { personForm, type PersonFormOptions, type ProfileExtras } from "./PersonForm.tsx";
 export type * from "./view-state.ts";
 export type * from "./world-slot.ts";
