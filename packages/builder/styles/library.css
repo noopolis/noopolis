@@ -1,21 +1,21 @@
 .browse-shell[data-page="library"] .topbar {
   display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) auto;
   gap: 0;
-  padding: 0;
+  padding: 0 16px 0 0;
 }
 .browse-shell[data-page="library"] .brand { justify-self: start; margin-inline: 15px; }
 .library-heading {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
-  padding-inline: clamp(16px, 2vw, 30px);
+  padding-inline: clamp(16px, 2vw, 28px);
 }
-.library-heading h1 { font-size: 1.375rem; letter-spacing: -.04em; }
-.library-current-type { border-left: 1px solid var(--line); padding-left: 12px; color: var(--muted); }
-.library-search { width: min(35%, 21rem); margin: 0 0 0 auto; }
-.library-search input { padding: .45em .5em; font-size: 1rem; }
+.library-heading h1 { font-size: var(--text-lg); font-weight: var(--weight-strong); letter-spacing: -.02em; }
+.library-current-type { border-left: var(--border-width) solid var(--line); padding-left: var(--space-3); font-size: var(--text-md); color: var(--muted); }
+.library-search { width: min(36%, 19rem); margin: 0 0 0 auto; min-height: var(--control-sm); }
+.library-search input { padding: var(--space-1) var(--space-2); font-size: var(--text-md); }
 .library-search input::placeholder { color: var(--faint); opacity: 1; }
 
 #library-sidebar { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
@@ -88,10 +88,7 @@
 .world-cover img, .cover-placeholder { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; }
 .world-cover.building, .world-cover.summit { background: radial-gradient(ellipse at 50% 65%, var(--library-building-fill), var(--surface-raised) 82%); }
 .world-cover.hierarchy { background: radial-gradient(ellipse at center, var(--library-hierarchy-fill), var(--library-hierarchy-fill-2)); }
-.cover-placeholder { background: url("../src/assets/welcome-city.webp") center / contain no-repeat; }
-.building .cover-placeholder { background-image: url("../src/assets/welcome-office.webp"); }
-.summit .cover-placeholder { background-image: url("../src/assets/welcome-summit.webp"); }
-.chart .cover-placeholder, .hierarchy .cover-placeholder { background-image: none; }
+.cover-placeholder { background: transparent; }
 .skin-card { position: relative; }
 .skin-card .preset-name { flex-wrap: wrap; }
 .skin-preview-action {

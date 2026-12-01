@@ -1,5 +1,4 @@
-// One choice on the Projects page: a saved project or a preset, drawn as its world cover, its society
-// diagram or its kind's symbol.
+// One choice on the Projects page: a saved project (compact row) or a preset (uniform cover card).
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { Icon } from "../../ui/components.ts";
@@ -13,15 +12,16 @@ export interface StarterOptionProps {
   icon: IconName;
   title: string;
   detail: string;
+  meta?: string | undefined;
   className?: string | undefined;
   society?: Society | null | undefined;
 }
 
-export function StarterOption({ action, id, icon, title, detail, className = "", society }: StarterOptionProps): React.JSX.Element {
+export function StarterOption({ action, id, icon, title, detail, meta, className = "", society }: StarterOptionProps): React.JSX.Element {
   const skin = society && skins.resolve(society);
   return (
     <button type="button" data-action={action} data-id={id} className={"starter-option " + className}>
-      {society && skin?.architecture ? (
+      {society && skin ? (
         <WorldCover project={society} kind={skin.id} label="" />
       ) : society ? (
         <span className="diagram-slot"><SocietyPreview society={society} /></span>
@@ -30,11 +30,14 @@ export function StarterOption({ action, id, icon, title, detail, className = "",
           <Icon name={icon} />
         </i>
       )}
-      <span>
-        <strong>{title}</strong>
-        <small>{detail}</small>
+      <span className="starter-body">
+        <strong className="starter-title">
+          <span>{title}</span>
+          <Icon name="right" />
+        </strong>
+        <small className="starter-detail">{detail}</small>
+        {meta && <span className="starter-meta">{meta}</span>}
       </span>
-      <Icon name="right" />
     </button>
   );
 }
