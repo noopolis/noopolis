@@ -59,4 +59,11 @@ async function buildHarness(): Promise<void> {
   await writeIfChanged(new URL("../src/export/voice-payload.json", import.meta.url), JSON.stringify(files, null, 2) + "\n");
 }
 
-await Promise.all([buildFilter(), buildHarness()]);
+// The rulebook MCP server ships in the CLI's exports/ folder too; exports bundle it for agents with a civic role.
+async function buildRulebook(): Promise<void> {
+  const server = await readFile(new URL("../../noopolis/exports/rulebook-mcp.mjs", import.meta.url), "utf8");
+  await writeIfChanged(new URL("../src/civics/rulebook-payload.json", import.meta.url),
+    JSON.stringify({ "rulebook-mcp.mjs": server }, null, 2) + "\n");
+}
+
+await Promise.all([buildFilter(), buildHarness(), buildRulebook()]);

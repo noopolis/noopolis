@@ -1,0 +1,80 @@
+{
+  "name": "Ward Code",
+  "roles": [
+    {
+      "id": "mayor",
+      "name": "Mayor",
+      "rank": 1,
+      "reportsTo": null,
+      "dress": "government",
+      "permissions": [
+        "read",
+        "enact"
+      ]
+    },
+    {
+      "id": "legislator",
+      "name": "Legislator",
+      "rank": 2,
+      "reportsTo": "mayor",
+      "dress": "government",
+      "permissions": [
+        "read",
+        "enact"
+      ]
+    },
+    {
+      "id": "judge",
+      "name": "Judge",
+      "rank": 2,
+      "reportsTo": null,
+      "dress": "judge",
+      "permissions": [
+        "read",
+        "judge"
+      ]
+    },
+    {
+      "id": "police",
+      "name": "Police officer",
+      "rank": 3,
+      "reportsTo": "mayor",
+      "dress": "police",
+      "permissions": [
+        "read",
+        "enforce"
+      ]
+    },
+    {
+      "id": "civilian",
+      "name": "Civilian",
+      "rank": 9,
+      "reportsTo": null,
+      "dress": "civilian",
+      "permissions": [
+        "read"
+      ]
+    }
+  ],
+  "holders": {
+    "ada": "mayor",
+    "bo": "police",
+    "cy": "civilian"
+  },
+  "rules": [
+    {
+      "id": "quiet-hours",
+      "title": "Quiet hours",
+      "attributes": [],
+      "deontic": "must-not",
+      "aim": "play loud music",
+      "conditions": "after 22:00 in residential streets",
+      "orElse": "a fine of 20 credits",
+      "version": 1
+    }
+  ],
+  "government": {
+    "name": "Ward Council",
+    "seat": "hall"
+  }
+}

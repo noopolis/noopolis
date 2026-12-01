@@ -1,6 +1,7 @@
 // The outfit of every agent in a project under a skin's character dressing. Looks only.
 import type { Society, Team } from "../project/schema.ts";
 import { outfitOf, type CharacterDressing, type OutfitId } from "./character-dressing.ts";
+import { dressOf } from "../civics/civics-rules.ts";
 
 /** The building uses of the groups a person belongs to, nearest first, then their enclosing groups'. */
 function workplaceUses(teams: ReadonlyMap<string, Team>, teamIds: readonly string[]): string[] {
@@ -16,12 +17,12 @@ function workplaceUses(teams: ReadonlyMap<string, Team>, teamIds: readonly strin
 }
 
 /** Person id to outfit; empty when the skin dresses no one. */
-export function societyOutfits(project: Pick<Society, "teams" | "people">, dressing: CharacterDressing | undefined): Map<string, OutfitId> {
+export function societyOutfits(project: Pick<Society, "teams" | "people" | "civics">, dressing: CharacterDressing | undefined): Map<string, OutfitId> {
   const outfits = new Map<string, OutfitId>();
   if (!dressing) return outfits;
   const teams = new Map(project.teams.map((team) => [team.id, team]));
   for (const person of project.people) {
-    const outfit = outfitOf(dressing, person, workplaceUses(teams, person.teamIds));
+    const outfit = outfitOf(dressing, { id: person.id, civicRole: dressOf(project, person) }, workplaceUses(teams, person.teamIds));
     if (outfit) outfits.set(person.id, outfit);
   }
   return outfits;

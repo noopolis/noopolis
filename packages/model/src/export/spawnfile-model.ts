@@ -32,4 +32,6 @@ export interface ExportModel {
   teams: Map<string, ExportTeam>;
   people: Map<string, ExportPerson>;
   relations: Relation[];
+  // The civic order for the top team's TEAM.md (home) and each holder's civic role, as Markdown bodies.
+  civic: { home: string; order: string; roles: Map<string, string> };
 }

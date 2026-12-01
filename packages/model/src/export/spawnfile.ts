@@ -5,6 +5,8 @@ import { agentSource, teamDirectory, worldFiles, yamlText } from "../project/pro
 import type { MemoryBinding, Network, Person, ProjectFiles, Society, Trip } from "../project/schema.ts";
 import { filterArchive, filterTar } from "../project/tool-wiring.ts";
 import { addScriptedHarness } from "./scripted-export.ts";
+import { civicOrderDoc, civicRoleDoc, civicsBundle, civicsTar, wireRulebook } from "../civics/civics-spawnfile.ts";
+import { civicSimfile } from "../civics/civics-simfile.ts";
 import { agentDoc, teamDoc } from "./spawnfile-docs.ts";
 import type { ExportModel, ExportPerson, ExportRelation, ExportRoot, ExportTeam } from "./spawnfile-model.ts";
 export type { ExportModel, ExportPerson, ExportRelation, ExportRoot, ExportTeam } from "./spawnfile-model.ts";
@@ -165,6 +167,7 @@ const normalize = (society: Society): ExportModel => {
         ),
       ].join("\n\n"),
       runtime: raw.runtime,
+      ...(raw.civicRole === undefined ? {} : { civicRole: raw.civicRole }),
       execution: raw.execution,
       schedule: raw.schedule,
       surfaces: raw.surfaces,
@@ -175,7 +178,9 @@ const normalize = (society: Society): ExportModel => {
       relations: [],
     });
   });
-  return { root, teams, people, relations: society.relations };
+  const civicRoles = new Map([...people.values()].map((person) => [person.id, civicRoleDoc(society, person)]));
+  const civic = { home: society.rootGroupId ?? root.id, order: civicOrderDoc(society), roles: civicRoles };
+  return { root, teams, people, relations: society.relations, civic };
 };
 
 const teamAt = (teams: Map<string, ExportTeam>, id: string): ExportTeam => teams.get(id) as ExportTeam;
@@ -293,6 +298,7 @@ export const compileProject = (society: Society, liveSession: LiveSessionFiles):
   const { root, teams, people } = model;
   const rootTeam: ExportTeam = { ...root, parentId: null, mode: "swarm", leadId: null, summary: root.description, dynamics: "" };
   const files: ProjectFiles = society.rootGroupId && !society.worldFiles?.Simfile ? {} : worldFiles(society);
+  if (typeof files.Simfile === "string") files.Simfile = civicSimfile(files.Simfile, society);
   const groups = society.rootGroupId ? teams.values() : [rootTeam, ...teams.values()];
   for (const team of groups) {
     const isSociety = team === rootTeam;
@@ -308,9 +314,11 @@ export const compileProject = (society: Society, liveSession: LiveSessionFiles):
   }
   for (const person of people.values()) {
     const path = "agents/" + person.id + "/";
-    const { source, filter } = agentSource(person);
+    let civic = false;
+    const { source, filter } = agentSource(person, (manifest) => { civic = wireRulebook(society, person, manifest); });
     files[path + "Spawnfile"] = source;
     if (filter && !files[filterTar]) files[filterTar] = filterArchive();
+    if (civic && !files[civicsTar]) files[civicsTar] = civicsBundle(society);
     files[path + "AGENTS.md"] = person.prompt ?? agentDoc(model, person);
     if (person.soul !== undefined) files[path + "SOUL.md"] = person.soul;
     if (person.seed) files[path + "MEMORY.md"] = person.seed;

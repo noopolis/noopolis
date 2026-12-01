@@ -42,6 +42,7 @@ export const teamDoc = (model: ExportModel, team: ExportTeam | ExportRoot, isRoo
       ...section("Members", members),
       ...section("Dynamics", "dynamics" in team ? team.dynamics : ""),
       ...section("Relations", relationLines(model, team.relations)),
+      ...section("Civic order", team.id === model.civic.home ? model.civic.order : ""),
     ]
       .join("\n")
       .trimEnd() + "\n"
@@ -73,6 +74,7 @@ export const agentDoc = (model: ExportModel, person: ExportPerson): string => {
       ...section("Instructions", person.instructions),
       ...section("Teams", memberships),
       ...section("Relations", relationLines(model, person.relations)),
+      ...section("Civic role", model.civic.roles.get(person.id) ?? ""),
       ...section("Tools", tools),
     ]
       .join("\n")

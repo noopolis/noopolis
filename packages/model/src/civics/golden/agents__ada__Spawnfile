@@ -1,0 +1,28 @@
+spawnfile_version: "0.1"
+kind: agent
+name: ada
+description: Mayor
+runtime: openclaw
+workspace:
+  docs:
+    system: AGENTS.md
+  resources:
+    - id: noopolis-civics
+      kind: bundle
+      source: ../../infrastructure/civics.tar
+      mount: ./.noopolis-civics
+      mode: readonly
+environment:
+  mcp_servers:
+    - name: rulebook
+      transport: stdio
+      command: node
+      args:
+        - ${workspace}/.noopolis-civics/rulebook-mcp.mjs
+      env:
+        RULEBOOK_AGENT: ${agent.name}
+        RULEBOOK_DATA: ${workspace}/.noopolis-civics/rulebook.json
+        RULEBOOK_JOURNAL: ${workspace}/civic-journal.jsonl
+      tools:
+        - read_rulebook
+        - change_rule

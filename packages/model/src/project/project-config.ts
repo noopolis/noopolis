@@ -71,7 +71,8 @@ export function worldFiles(s: Society): Record<string, string> {
   files.Moltnet = yamlText(receiver);
   return files;
 }
-export function agentSource(person: Person): { source: string; filter: boolean } {
+// wire adds manifest fields the export owns elsewhere (the rulebook tool) before the manifest is written.
+export function agentSource(person: Person, wire?: (manifest: AgentManifest) => void): { source: string; filter: boolean } {
   const docs: Record<string, unknown> = { system: "AGENTS.md" };
   if (person.soul !== undefined) docs.soul = "SOUL.md";
   if (person.toolNotes) docs.extras = { tools: "TOOLS.md" };
@@ -87,6 +88,7 @@ export function agentSource(person: Person): { source: string; filter: boolean }
   if (person.execution) manifest.execution = person.execution;
   if (person.memory?.length) manifest.memory = person.memory;
   const filter = wireTools(person, manifest);
+  wire?.(manifest);
   if (person.surfaces) manifest.surfaces = person.surfaces;
   if (person.schedule) manifest.schedule = person.schedule;
   return { source: yamlText(manifest), filter };

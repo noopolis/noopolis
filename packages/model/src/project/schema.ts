@@ -3,7 +3,7 @@
 // validateSociety enforces the finer rules with friendly messages and then checks this shape.
 import { z } from "zod";
 import { behaviorRefSchema, behaviorSettingsSchema } from "../behavior/behavior.ts";
-import { characterRoleIds } from "../skins/character-dressing.ts";
+import { civicsSchema } from "../civics/civics-schema.ts";
 
 const record = z.record(z.string(), z.unknown());
 
@@ -123,8 +123,10 @@ export const personSchema = z.looseObject({
   toolContext: z.string().optional(),
   disabledTools: z.record(z.string(), z.array(z.string())).optional(),
   householdRole: z.string().optional(),
-  // How a skin dresses the agent (police, government, judge). Looks only: no behavior reads it.
-  civicRole: z.enum(characterRoleIds).optional(),
+  // The role the agent holds in the project's role catalog (civics.roles, or the default catalog). The role sets
+  // its rank, reporting line and permissions and how a skin dresses it. A costume id saved before the catalog
+  // (civilian, police, government, judge) still dresses the agent and grants nothing.
+  civicRole: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).optional(),
   runtime: runtimeSchema.optional(),
   execution: z.unknown().optional(),
   schedule: z.unknown().optional(),
@@ -204,6 +206,8 @@ export const societySchema = z.looseObject({
   // How the world runs: a registry preset (behavior/<slug>), then the project's own settings over it.
   behavior: behaviorRefSchema.optional(),
   behaviorSettings: behaviorSettingsSchema.optional(),
+  // Roles, government and the versioned rulebook. checkCivics gives the friendly messages.
+  civics: civicsSchema.optional(),
 });
 
 export type Position = z.infer<typeof positionSchema>;

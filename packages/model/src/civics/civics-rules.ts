@@ -1,0 +1,156 @@
+// Reading and checking a project's civic order: the role catalog in effect, who holds which role and may do
+// what, the readable sentence of a rule, and the law history the agenda plays from the opening rulebook.
+import { characterRoleIds, type CharacterRole } from "../skins/character-dressing.ts";
+import type { Person, Society } from "../project/schema.ts";
+import {
+  civicsSchema, defaultCivicRoles, governmentPlaceKinds, type CivicPermission, type CivicRole, type CivicRule, type Civics,
+  type LawChange, type RuleText,
+} from "./civics-schema.ts";
+
+type CivicProject = Pick<Society, "teams" | "people" | "civics">;
+
+/** The role catalog in effect: the project's own, or the default one. */
+export const civicRoles = (project: Pick<Society, "civics">): readonly CivicRole[] => project.civics?.roles ?? defaultCivicRoles;
+
+const isCharacterRole = (id: string | undefined): id is CharacterRole =>
+  id !== undefined && (characterRoleIds as readonly string[]).includes(id);
+
+/** The catalog role a person holds, if any. */
+export function roleOf(project: Pick<Society, "civics">, person: Pick<Person, "civicRole">): CivicRole | undefined {
+  return person.civicRole === undefined ? undefined : civicRoles(project).find((role) => role.id === person.civicRole);
+}
+
+/** How a skin dresses a person: its role's dress, or a costume id saved before roles had a catalog. */
+export function dressOf(project: Pick<Society, "civics">, person: Pick<Person, "civicRole">): CharacterRole | undefined {
+  return roleOf(project, person)?.dress ?? (isCharacterRole(person.civicRole) ? person.civicRole : undefined);
+}
+
+export function mayAct(project: Pick<Society, "civics">, person: Pick<Person, "civicRole">, permission: CivicPermission): boolean {
+  return roleOf(project, person)?.permissions.includes(permission) ?? false;
+}
+
+/** The people holding each permission, highest rank first, then by id. */
+export function holders(project: CivicProject, permission: CivicPermission): Person[] {
+  const rank = (p: Person) => roleOf(project, p)?.rank ?? 100;
+  return project.people.filter((p) => mayAct(project, p, permission)).sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
+}
+
+const deonticWords = { must: "must", may: "may", "must-not": "must not" } as const;
+
+/** The rule as one sentence: "Senators must not ... in the Forum, or else ...". */
+export function ruleSentence(rule: RuleText, roles: readonly CivicRole[]): string {
+  const names = rule.attributes.map((id) => roles.find((role) => role.id === id)?.name ?? id);
+  const who = names.length ? names.join(", ").replace(/, ([^,]*)$/u, " and $1") : "Everyone";
+  const aim = rule.aim.replace(/[.\s]+$/u, "");
+  const when = rule.conditions.replace(/[.\s]+$/u, "");
+  const sanction = rule.orElse.replace(/[.\s]+$/u, "");
+  return who + " " + deonticWords[rule.deontic] + " " + aim + (when ? " " + when : "") + (sanction ? ", or else " + sanction : "") + ".";
+}
+
+// One played agenda item: the change, the rule text it leaves in force (none after a repeal) and the version.
+export interface LawEvent {
+  change: LawChange;
+  // The rule's version after the change: 0 once repealed. A report names the version it was filed under.
+  version: number;
+  rule: CivicRule | undefined;
+}
+
+const agendaOrder = (agenda: readonly LawChange[]): LawChange[] =>
+  agenda.map((change, index) => ({ change, index })).sort((a, b) => a.change.tick - b.change.tick || a.index - b.index).map(({ change }) => change);
+
+/** Plays the agenda over the opening rulebook in tick order. Throws on a change the code at that moment refuses. */
+export function lawHistory(civics: Civics): LawEvent[] {
+  const inForce = new Map(civics.rulebook.rules.map((rule) => [rule.id, rule]));
+  const latest = new Map(civics.rulebook.rules.map((rule) => [rule.id, rule.version]));
+  const events: LawEvent[] = [];
+  for (const change of agendaOrder(civics.agenda)) {
+    const at = "At tick " + change.tick + ", ";
+    if (change.kind === "enact" || change.kind === "amend") {
+      const current = inForce.get(change.rule.id);
+      if (change.kind === "enact" && current) throw Error(at + "rule " + change.rule.id + " is already in force; amend it instead.");
+      if (change.kind === "amend" && !current) throw Error(at + "rule " + change.rule.id + " is not in force, so it cannot be amended.");
+      const rule = { ...change.rule, version: (latest.get(change.rule.id) ?? 0) + 1 };
+      if (rule.version > 999) throw Error("Rule " + rule.id + " has too many versions.");
+      inForce.set(rule.id, rule);
+      latest.set(rule.id, rule.version);
+      events.push({ change, version: rule.version, rule });
+    } else {
+      const current = inForce.get(change.ruleId);
+      if (!current) throw Error(at + "rule " + change.ruleId + " is not in force.");
+      if (change.kind === "repeal") {
+        inForce.delete(change.ruleId);
+        events.push({ change, version: 0, rule: undefined });
+      } else events.push({ change, version: current.version, rule: current });
+    }
+  }
+  return events;
+}
+
+/** The rules in force after some of the history has played, in rulebook order, then by enactment. */
+export function rulesInForce(civics: Civics, played: readonly LawEvent[]): CivicRule[] {
+  const rules = new Map(civics.rulebook.rules.map((rule) => [rule.id, rule]));
+  for (const { change, rule } of played) {
+    if (change.kind === "repeal") rules.delete(change.ruleId);
+    else if (rule && change.kind !== "report") rules.set(rule.id, rule);
+  }
+  return [...rules.values()];
+}
+
+/** Every rule id the code ever holds: the opening rules, then those the agenda enacts. */
+export function civicRuleIds(civics: Civics): string[] {
+  return [...new Set([...civics.rulebook.rules.map((rule) => rule.id),
+    ...civics.agenda.flatMap((change) => (change.kind === "enact" ? [change.rule.id] : [])) ])];
+}
+
+const needs: Readonly<Record<LawChange["kind"], CivicPermission>> = { enact: "enact", amend: "enact", repeal: "enact", report: "enforce" };
+
+/** Checks the civic order against the rest of the project and throws a message the editor can show. */
+export function checkCivics(project: CivicProject): void {
+  const parsed = project.civics === undefined ? undefined : civicsSchema.safeParse(project.civics);
+  if (parsed && !parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw Error("The civic order is invalid at " + (issue?.path.join(".") || "its root") + ": " + (issue?.message ?? "unknown problem") + ".");
+  }
+  for (const person of project.people)
+    if (person.civicRole !== undefined && !roleOf(project, person) && !isCharacterRole(person.civicRole))
+      throw Error(person.name + " holds the role " + person.civicRole + ", which is not in the role catalog.");
+  if (!parsed) return;
+  const civics = parsed.data;
+  const roles = new Map<string, CivicRole>();
+  for (const role of civics.roles) {
+    if (roles.has(role.id)) throw Error("Two roles share the id " + role.id + ".");
+    roles.set(role.id, role);
+  }
+  for (const role of civics.roles) {
+    if (role.reportsTo === null) continue;
+    const superior = roles.get(role.reportsTo);
+    if (!superior) throw Error(role.name + " reports to " + role.reportsTo + ", which is not in the role catalog.");
+    if (superior.rank >= role.rank) throw Error(role.name + " must report to a role of higher rank than its own.");
+  }
+  if (civics.government) {
+    const seat = project.teams.find((team) => team.id === civics.government?.seat);
+    if (!seat) throw Error("The government sits in " + civics.government.seat + ", which is not a group in this project.");
+    if (!governmentPlaceKinds.includes(seat.buildingUse ?? ""))
+      throw Error("The government must sit in a city hall; " + seat.name + " is not one.");
+  }
+  const ruleIds = new Set<string>();
+  for (const rule of civics.rulebook.rules) {
+    if (ruleIds.has(rule.id)) throw Error("Two rules share the id " + rule.id + ".");
+    ruleIds.add(rule.id);
+  }
+  const people = new Map(project.people.map((person) => [person.id, person]));
+  const changeIds = new Set<string>();
+  for (const change of civics.agenda) {
+    if (changeIds.has(change.id)) throw Error("Two agenda items share the id " + change.id + ".");
+    changeIds.add(change.id);
+    const by = people.get(change.by);
+    if (!by) throw Error("Agenda item " + change.id + " is made by " + change.by + ", who is not in this project.");
+    if (!roleOf(project, by)?.permissions.includes(needs[change.kind]))
+      throw Error(by.name + " has no role that may " + (change.kind === "report" ? "report violations." : change.kind + " rules."));
+    if (change.kind === "report" && change.subject !== undefined && !people.has(change.subject))
+      throw Error("Report " + change.id + " names " + change.subject + ", who is not in this project.");
+  }
+  for (const rule of [...civics.rulebook.rules, ...civics.agenda.flatMap((c) => (c.kind === "enact" || c.kind === "amend" ? [c.rule] : []))])
+    for (const id of rule.attributes) if (!roles.has(id)) throw Error("Rule " + rule.id + " applies to " + id + ", which is not in the role catalog.");
+  lawHistory(civics);
+}

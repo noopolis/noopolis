@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { civicPlaceKindIds, isCivicPlaceKind, type CivicPlaceKind } from "../project/place-kinds.ts";
 
-// The roles a skin can dress differently. A person's `civicRole` picks one; unset means civilian.
+// The costumes a skin dresses roles in. A person's civic role picks one through its `dress`; unset means civilian.
 export const characterRoleIds = ["civilian", "police", "government", "judge"] as const;
 export type CharacterRole = (typeof characterRoleIds)[number];
 
