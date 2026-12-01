@@ -1,0 +1,94 @@
+// A project's civic order: the roles agents hold (rank, reporting line, permissions and how a skin dresses them),
+// the government and the house it sits in, and the rulebook, a versioned civic code written in the ADICO grammar
+// of institutions (Crawford and Ostrom): Attributes (who), Deontic (must, may, must not), aIm (the action),
+// Conditions (when and where) and Or else (the sanction). The agenda lists the changes and violation reports the
+// browser run plays, each made by one agent at one tick.
+import { z } from "zod";
+import { characterRoleIds } from "../skins/character-dressing.ts";
+
+// Rule and role ids become Simfile identifiers: lowercase words joined by single hyphens.
+export const civicIdPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const civicId = z.string().regex(civicIdPattern, "Use lowercase letters, digits and single hyphens, starting with a letter.").max(48);
+const label = (max: number) => z.string().trim().min(1).max(max);
+const tick = z.int().min(0).max(100000);
+
+// read: read the rulebook. enact: add, amend and repeal rules (a direct government; proposals come later).
+// enforce: report violations. judge: read the reports and rule on them.
+export const civicPermissions = ["read", "enact", "enforce", "judge"] as const;
+export type CivicPermission = (typeof civicPermissions)[number];
+
+export const deontics = ["must", "may", "must-not"] as const;
+export type Deontic = (typeof deontics)[number];
+
+export const civicRoleSchema = z.strictObject({
+  id: civicId,
+  name: label(60),
+  // 1 is the highest rank. A role reports to a role of higher rank, or to no one.
+  rank: z.int().min(1).max(99),
+  reportsTo: civicId.nullable(),
+  // The costume a skin gives the role's holders. Looks only.
+  dress: z.enum(characterRoleIds),
+  permissions: z.array(z.enum(civicPermissions)).max(civicPermissions.length),
+});
+export type CivicRole = z.infer<typeof civicRoleSchema>;
+
+// The text of a rule: its ADICO statement under a short title.
+export const ruleTextSchema = z.strictObject({
+  id: civicId,
+  title: label(80),
+  // Role ids the rule applies to; none means everyone.
+  attributes: z.array(civicId).max(16),
+  deontic: z.enum(deontics),
+  aim: label(240),
+  conditions: z.string().trim().max(240),
+  orElse: z.string().trim().max(240),
+});
+export type RuleText = z.infer<typeof ruleTextSchema>;
+
+// A rule in force at the start of the run, with the version of its text.
+export const civicRuleSchema = ruleTextSchema.extend({ version: z.int().min(1).max(999) });
+export type CivicRule = z.infer<typeof civicRuleSchema>;
+
+const change = { id: civicId, tick, by: z.string().min(1) };
+export const lawChangeSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("enact"), ...change, rule: ruleTextSchema }),
+  z.strictObject({ kind: z.literal("amend"), ...change, rule: ruleTextSchema }),
+  z.strictObject({ kind: z.literal("repeal"), ...change, ruleId: civicId }),
+  z.strictObject({ kind: z.literal("report"), ...change, ruleId: civicId, subject: z.string().min(1).optional(), note: z.string().trim().max(240) }),
+]);
+export type LawChange = z.infer<typeof lawChangeSchema>;
+export type LawChangeKind = LawChange["kind"];
+
+export const governmentSchema = z.strictObject({
+  name: label(80),
+  // The team that is the government; its building is the government house.
+  seat: z.string().min(1),
+});
+export type Government = z.infer<typeof governmentSchema>;
+
+export const civicsSchema = z.strictObject({
+  roles: z.array(civicRoleSchema).max(64),
+  government: governmentSchema.optional(),
+  rulebook: z.strictObject({ name: label(80), rules: z.array(civicRuleSchema).max(200) }),
+  agenda: z.array(lawChangeSchema).max(500),
+});
+export type Civics = z.infer<typeof civicsSchema>;
+
+// The place kinds a government may sit in: the city hall, drawn as a curia in Rome.
+export const governmentPlaceKinds: readonly string[] = ["city-hall"];
+
+// The catalog a project uses until it declares its own.
+export const defaultCivicRoles: readonly CivicRole[] = Object.freeze([
+  { id: "mayor", name: "Mayor", rank: 1, reportsTo: null, dress: "government", permissions: ["read", "enact"] },
+  { id: "legislator", name: "Legislator", rank: 2, reportsTo: "mayor", dress: "government", permissions: ["read", "enact"] },
+  { id: "judge", name: "Judge", rank: 2, reportsTo: null, dress: "judge", permissions: ["read", "judge"] },
+  { id: "police", name: "Police officer", rank: 3, reportsTo: "mayor", dress: "police", permissions: ["read", "enforce"] },
+  { id: "civilian", name: "Civilian", rank: 9, reportsTo: null, dress: "civilian", permissions: ["read"] },
+] satisfies CivicRole[]);
+
+export const permissionLabels: Readonly<Record<CivicPermission, string>> = {
+  read: "Read the rulebook",
+  enact: "Enact, amend and repeal rules",
+  enforce: "Report violations",
+  judge: "Judge reports",
+};

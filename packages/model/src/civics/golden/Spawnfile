@@ -1,0 +1,19 @@
+spawnfile_version: "0.1"
+kind: team
+name: "ward"
+description: "A small ward."
+
+mode: swarm
+
+shared:
+  workspace:
+    docs:
+      system: TEAM.md
+
+members:
+  - id: "hall"
+    ref: "./teams/hall"
+  - id: "post"
+    ref: "./teams/post"
+  - id: "homes"
+    ref: "./teams/homes"

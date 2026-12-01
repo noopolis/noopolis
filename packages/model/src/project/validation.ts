@@ -7,6 +7,7 @@ import { readLocalTravelModes } from "./world-transport-modes.ts";
 import { normalizeForecast } from "./weather-package.ts";
 import { validRoadChange } from "./street-road-changes.ts";
 import { societySchema, type Society } from "./schema.ts";
+import { checkCivics } from "../civics/civics-rules.ts";
 
 type Loose = Record<string, unknown>;
 
@@ -208,6 +209,7 @@ export function validateSociety(input: unknown): Society {
       fail();
     ties.add(r.id);
   }
+  checkCivics(s);
   if (!societySchema.safeParse(s).success) fail();
   return s;
 }
