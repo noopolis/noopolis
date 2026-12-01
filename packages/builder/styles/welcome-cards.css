@@ -24,8 +24,7 @@
 .start-art {
   position: relative; display: block; aspect-ratio: 1.74; width: 100%;
   border-bottom: 1px solid var(--welcome-cards-start-art-line); background-color: var(--paper);
-  background-image: radial-gradient(var(--welcome-cards-start-art-fill) .8px, transparent 1px), radial-gradient(ellipse at 50% 87%, var(--light), transparent 79%);
-  background-size: 13px 13px, 100% 100%;
+  background-image: radial-gradient(ellipse at 50% 87%, var(--light), transparent 79%);
 }
 .start-art::before, .start-card.presets .start-art::after {
   content: ""; position: absolute; inset: 0; background: center / 96% auto no-repeat;
@@ -42,6 +41,12 @@
 .start-copy strong .icon { color: var(--accent); width: 14px; height: 14px; }
 .start-copy small { color: var(--welcome-cards-small-ink); font-size: var(--text-label); line-height: 1.45; font-weight: 430; }
 .welcome-tools .start-card:hover, .welcome-tools .start-card:focus-visible { border-color: var(--accent); background: var(--welcome-cards-start-card-fill-2); }
+.welcome-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
 .welcome-secondary .welcome-action { color: var(--welcome-cards-welcome-action-ink); background: var(--welcome-cards-welcome-action-fill); border: 1px solid var(--welcome-cards-welcome-action-line); }
 .ecosystem-footer {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center;
