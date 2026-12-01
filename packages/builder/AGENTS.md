@@ -73,19 +73,31 @@ worlds/
 The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing heavy sits in front of the shell.
 
 - The static shell (`src/app/shell-skeleton.ts`) is rendered into every page's HTML at build time and into the dev
-  server's `index.html` (`scripts/vite-shell.ts`), so the chrome paints with no JavaScript. Keep its class names
-  in step with the real chrome.
+  server's `index.html` (`scripts/vite-shell.ts`), so the chrome paints with no JavaScript. Keep its class names,
+  labels and markup in step with the real chrome: `scripts/loading-stability-browser.test.ts` fails when a box
+  the shell paints moves once the app takes over, when a control moves while the world loads, on any layout
+  shift after the shell, and when the preview's camera is not the engine's.
+- Nothing moves while the world loads. A control that arrives late gets a stand-in of its size first
+  (`data-pending-hud` in `WorldMarkup.tsx`, hidden in the same frame the engine or the first live frame adds the
+  real one), or stays hidden until the engine is in (the camera row). Text that changes keeps its box (fixed widths
+  for the loading line and the playback dock).
 - three.js and the world engines load through `workbench/shared/worlds.ts` (`loadWorlds`, `withWorlds`,
   `useWorlds`); never import `worlds/manifest.ts` statically outside type imports. The world pane draws the
   layout preview (`worlds/contract/preview.ts`) until the engine arrives and stamps `data-world-layer`
-  (`loading`, `layout`, `meshes`) on `.orbit-pane`.
+  (`loading`, `layout`, `meshes`) on `.orbit-pane`. The preview frames the world with the pane's own view state,
+  and both it and the street view stamp the projection on the pane (`data-camera`, `cameraKey`).
+- The live session input compiles on a worker (`simulation/live/session-compiler.ts`, the same `prepareSession`
+  the page would run; `session-compile.test.ts` checks byte-identical input for every registry entry), after the
+  world's layers. A built worker keeps compiled inputs in IndexedDB, keyed by its own code and the design. The
+  offline file carries the worker as a blob (`scripts/vite-static.ts`).
 - The Simfile and Spawnfile engine payload is `#engine-payload`: the JSON at once in Node, a lazy chunk in
   browsers. Call `loadEngine()` before any synchronous engine function in browser code.
 - Work after the first paint reports itself with `trackLayer` (`workbench/shared/loading.ts`); the dock's
   loading line reads it. The build makes two outputs: the split site and, with dynamic imports inlined, the
   offline file, whose shell sits before its one deferred script.
 - Display tiers (`worlds/contract/quality.ts`, `shared/three/quality.ts`) are looks only. `?quality=low|medium|high`
-  pins one; automated browsers default to high, and golden renders pin it.
+  pins one; automated browsers default to high, and golden renders pin it. The tier is chosen once per page;
+  dynamic resolution steps one size at a time, at most once per 4 s, and back up only after 8 s.
 
 ## Rules
 

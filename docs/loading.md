@@ -9,15 +9,35 @@ sits in front of the shell, and no full-screen loading state exists.
    sidebar, work area, world stage and dock, with skeleton blocks shaped like the content. It paints with
    JavaScript off; the app then renders over it with the same class names.
 2. **Workspace and project.** Read from storage (or the folder, under `pnpm start`) into the app.
-3. **Layout.** The world pane draws the typed layout (ground and building boxes, through the skin's own
-   camera) on a 2D canvas while three.js loads (`data-world-layer="layout"`).
+3. **Layout.** The world pane draws the typed layout (ground and building boxes) on a 2D canvas while three.js
+   loads (`data-world-layer="layout"`), through the camera the street view will open with: the pane's own view
+   state, and the drawn scene's framing height remembered from the last visit (roof signs need the browser's
+   fonts, so a first visit frames by the layout's height, within a tenth of a percent).
 4. **Meshes, signs and fonts.** The world engines and three.js arrive in their own chunk and mount
    (`data-world-layer="meshes"`).
 5. **Agents and vehicles.** Drawn from the first observed live frame (`data-live-tick`).
-6. **Simulation.** The session input compiles after the world is in; the Simfile and Spawnfile engines
-   download meanwhile and a worker starts reading them.
+6. **Simulation.** The session input compiles on a worker after the world is in (the same function the page
+   would run, byte-identical for every registry entry); a built worker keeps compiled inputs in IndexedDB, so a
+   second visit skips the compile. The Simfile and Spawnfile engines download meanwhile and a worker starts
+   reading them.
 
 The dock's loading line shows the first unfinished layer and how many started layers are done.
+
+## Nothing moves
+
+The layers fill in; they never move what is already on screen. `scripts/loading-stability-browser.test.ts`
+guards it for Canal Metropolis and Roman Empire.
+
+- The shell paints the real chrome: the view picker and project actions with their labels, the world card's
+  lines and the playback dock where the app draws them. A local fallback font sized to DM Sans (preloaded)
+  keeps text in place if the font arrives after the first paint.
+- Controls that arrive later get a stand-in of their size first: the live figures and the street toolbox's
+  search. The camera row waits, hidden, for the engine; the loading line and the playback clock keep fixed boxes.
+- The preview and every drawn frame stamp their projection on the pane (`data-camera`); the test requires the
+  same axes and viewport and the same scale and origin within 0.1% and a third of a pixel.
+- Layout shift after the shell is 0 (it was 0.004: the toolbox dropped by 100 px when the figures arrived).
+- Dynamic resolution steps one size at a time, at most once per 4 s and back up only after 8 s of fast frames;
+  the tier itself is chosen once.
 
 ## Chunks
 
@@ -37,9 +57,13 @@ frames on budget. Tiers change looks only. Settings (Simulation tab) overrides i
 
 ## Measurements
 
-Headless Chrome on an M-series Mac, 1280 by 800, medians of 3 to 5 runs, milliseconds
-(`node --conditions=noopolis-source packages/builder/scripts/measure-loading.ts static|offline|<url>`).
-"World" is the first WebGL draw; "live" is the first observed frame.
+Headless Chrome on an M-series Mac, 1280 by 800, milliseconds
+(`node --conditions=noopolis-source packages/builder/scripts/measure-loading.ts static|offline|<url>`, with
+`--only <slug>`, `--second` for a second visit, `--frames <dir> --every 50` for a frame strip and
+`NOOPOLIS_CPU_THROTTLE=4` for a slow CPU). "World" is the first WebGL draw, "meshes" the engine's mount, "live"
+the first observed frame, "longest" the longest main-thread task after the chrome.
+
+### Shell and lazy chunks (first pass)
 
 | Static site | First paint | Chrome | World | Live | Home JS |
 |---|---|---|---|---|---|
@@ -61,5 +85,36 @@ Headless Chrome on an M-series Mac, 1280 by 800, medians of 3 to 5 runs, millise
 | `pnpm start` folder, before | 292 ("Opening workspace") | 4280 | 4694 |
 | `pnpm start` folder, after | 48 (shell) | 2345 | 3543 |
 
-The live session input still compiles on the main thread (about 0.8 s for Canal Metropolis); moving it to a
-worker is the next step.
+### Session worker and stability (second pass)
+
+The machine was shared with other builds, so each figure is the median of runs that alternate the two builds
+(3 to 5 each; `.local/` A/B scripts, not committed). Before is the first pass.
+
+| Static site | Layout | Meshes | Live | Longest task | Layout shift |
+|---|---|---|---|---|---|
+| Canal Metropolis, before | 159 | 333 | 1459 | 808 | 0.004 |
+| Canal Metropolis, after | 167 | 321 | 1494 | 154 | 0 |
+| Canal Metropolis 4x CPU, before | 603 | 1211 | 5146 | 3370 | 0.004 |
+| Canal Metropolis 4x CPU, after | 685 | 1241 | 2542 | 523 | 0 |
+| Canal Metropolis second visit, before | 115 | 238 | 1321 | 785 | 0.004 |
+| Canal Metropolis second visit, after | 109 | 276 | 607 | 163 | 0 |
+| Roman Empire, before | 134 | 190 | 385 | 91 | 0.004 |
+| Roman Empire, after | 141 | 212 | 402 | 97 | 0 |
+| Roman Empire 4x CPU, before | 740 | 1033 | 1716 | 555 | 0.004 |
+| Roman Empire 4x CPU, after | 590 | 911 | 1263 | 434 | 0 |
+| G20 world, before / after | | 163 / 168 | 311 / 301 | 91 / 93 | 0.002 / 0 |
+
+Per change, Canal Metropolis:
+
+- Session input on a worker: the 0.8 s main-thread task is gone (longest 808 to 154 ms; at 4x 3370 to 523 ms,
+  live 5146 to 2542 ms, since the worker is not throttled with the page).
+- Compiling as the page opens instead of after the world: dropped. Under load it slowed the meshes (413 against
+  318 ms) and won nothing on live (1597 against 1542 ms); starting the worker early was no better (353 ms).
+- Compiled inputs kept in IndexedDB: a second visit plays at 607 ms instead of 1321.
+- Mounting the engine in a task after its chunk evaluates: dropped, Roman Empire's meshes came later
+  (368 against 209 ms) and the longest task did not shrink.
+- The longest task left is the street engine's mount: building the drawn scene (about 95 ms) and its first draw
+  with shader compilation (about 65 ms) in one task.
+
+The offline file grew by 0.65 MB (0.29 MB gzipped): it carries the compile worker as a second copy of the
+session code. The split site loads it as its own file on project pages only.
