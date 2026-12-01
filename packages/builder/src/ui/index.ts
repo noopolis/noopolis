@@ -3,4 +3,5 @@
 export { drawIcons, esc, iconMarkup, iconPaths, paintIcon, type IconName } from "./icons.ts";
 export { count, palettes, robotFaces } from "./text.ts";
 export { tones, worldActionTone, type Tone } from "./tones.ts";
+export { applyTheme, isTheme, readTheme, THEME_STORAGE_KEY, themes, toggleTheme, type Theme } from "./theme.ts";
 export { layoutPreviewTones } from "./canvas-colors.ts";

@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 100">
   <title>Noopolis</title>
-  <desc>A green skyline drawn straight on in the shape of the joined lowercase n and p.</desc>
-  <style>.window-infill{display:none}@media(max-width:24px){.window-infill{display:inline}}@media(prefers-color-scheme:light){.roof-body{stroke:#526c43;stroke-width:1.7;stroke-linejoin:round;paint-order:stroke}}@media(max-width:24px) and (prefers-color-scheme:light){.fronts{fill:#587946}.roof-body{stroke:none}}</style>
+  <desc>A periwinkle skyline drawn straight on in the shape of the joined lowercase n and p.</desc>
+  <style>.window-infill{display:none}@media(max-width:24px){.window-infill{display:inline}}@media(prefers-color-scheme:light){.roof-body{stroke:#2b54bd;stroke-width:1.7;stroke-linejoin:round;paint-order:stroke}}@media(max-width:24px) and (prefers-color-scheme:light){.fronts{fill:#2b54bd}.roof-body{stroke:none}}</style>
   <defs>
     <!-- Hard color changes identify adjacent front facades. -->
     <linearGradient id="gabled-facades" x1="0" x2="100" y1="0" y2="0" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#bada91"/><stop offset=".29" stop-color="#bada91"/>
-      <stop offset=".29" stop-color="#daf0ac"/><stop offset=".578" stop-color="#daf0ac"/>
-      <stop offset=".578" stop-color="#aacd88"/><stop offset="1" stop-color="#aacd88"/>
+      <stop offset="0" stop-color="#7aa2f7"/><stop offset=".29" stop-color="#7aa2f7"/>
+      <stop offset=".29" stop-color="#a8c4ff"/><stop offset=".578" stop-color="#a8c4ff"/>
+      <stop offset=".578" stop-color="#5d85db"/><stop offset="1" stop-color="#5d85db"/>
     </linearGradient>
   </defs>
   <g class="fronts" fill="var(--roof-ink, url(#gabled-facades))">

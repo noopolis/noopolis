@@ -58,6 +58,8 @@ export const iconPaths = {
   undo: "M9 5L4 10L9 15M4 10H14A6 6 0 0 1 20 16V19",
   angle: "M3 18L10 6H17M5 18H21",
   clock: "M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM12 6V12L16 14",
+  sun: "M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12ZM12 2V4M12 20V22M4.9 4.9L6.3 6.3M17.7 17.7L19.1 19.1M2 12H4M20 12H22M4.9 19.1L6.3 17.7M17.7 6.3L19.1 4.9",
+  moon: "M20 14.5A8 8 0 1 1 9.5 4A6.5 6.5 0 0 0 20 14.5Z",
 } as const satisfies Record<string, string>;
 export type IconName = keyof typeof iconPaths;
 

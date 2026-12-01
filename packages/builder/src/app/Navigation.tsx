@@ -3,7 +3,7 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { projectKindOf, kindOfProject, type LibraryWorkspace } from "../simulation/catalog/index.ts";
 import { isSummitReplay } from "../simulation/summit/index.ts";
-import type { IconName } from "../ui/index.ts";
+import { readTheme, type IconName } from "../ui/index.ts";
 import { Action, Icon } from "../ui/components.ts";
 import { AppLink, pageUrl, type BuilderPage, type ViewState } from "../workbench/shared/index.ts";
 
@@ -123,6 +123,23 @@ function ViewPicker({ ui }: { ui: ViewState }): React.JSX.Element {
   );
 }
 
+function ThemeToggle(): React.JSX.Element {
+  const dark = readTheme() === "dark";
+  const label = dark ? "Switch to light mode" : "Switch to dark mode";
+  return (
+    <button
+      type="button"
+      className="icon-btn theme-toggle"
+      data-action="theme"
+      aria-label={label}
+      title={label}
+      aria-pressed={!dark}
+    >
+      <Icon name={dark ? "sun" : "moon"} />
+    </button>
+  );
+}
+
 export interface TopBarProps {
   data: LibraryWorkspace;
   project: Society | null | undefined;
@@ -172,8 +189,10 @@ export function TopBar({ data, project, ui, children, worldBuilder }: TopBarProp
             />
           )}
           <TopAction action="export" label="Export" icon="export" className="outline" />
+          <ThemeToggle />
         </div>
       )}
+      {!editing && <ThemeToggle />}
     </header>
   );
 }
