@@ -4,6 +4,7 @@ export * from "./simulation.ts";
 export * from "./world-activities-records.ts";
 export * from "./world-activities.ts";
 export * from "./world-builder.ts";
+export * from "./world-civic-places.ts";
 export * from "./world-leisure.ts";
 export * from "./world-population-facilities.ts";
 export * from "./world-population-placement.ts";

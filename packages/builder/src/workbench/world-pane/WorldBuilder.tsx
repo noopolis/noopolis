@@ -1,14 +1,16 @@
 // The World builder dialog: population, transport, places and routines, previewed before they apply.
 import * as React from "react";
-import { validateSociety, type Society } from "@noopolis/model";
+import { validateSociety, type CivicPlaceKind, type Society } from "@noopolis/model";
 import { projectFiles } from "../../simulation/export/index.ts";
 import { checkWorldInput, sessionInput } from "../../simulation/live/index.ts";
 import {
-  planWorldDraft, populationInfo, readWorldActivities, readWorldTransport, routineCandidates, sizeWorldDraft,
+  placeCivicPlaces, planWorldDraft, populationInfo, readWorldActivities, readWorldTransport, routineCandidates, sizeWorldDraft,
   type ActivityChoices, type Facility, type FacilityChoices, type WorldActivity, type WorldTotals,
 } from "../../simulation/world/index.ts";
 import { Icon } from "../../ui/components.ts";
+import { skins } from "../../worlds/contract/index.ts";
 import type { ServicePatch } from "../shared/index.ts";
+import { WorldCivicPlaces } from "./WorldCivicPlaces.tsx";
 import { WorldDailyLife } from "./WorldDailyLife.tsx";
 import { WorldPlacement } from "./WorldPlacement.tsx";
 import { WorldTransportFields } from "./WorldTransportFields.tsx";
@@ -37,7 +39,7 @@ function WorldBuilder({ project, persist, close }: WorldBuilderProps): React.JSX
   const [counts, setCounts] = React.useState<WorldTotals>({});
   const [transport, setTransport] = React.useState<ServicePatch>({});
   const [facilities, setFacilities] = React.useState<FacilityChoices>({}), [activities, setActivities] = React.useState<ActivityChoices>({});
-  const [fillExisting, setFillExisting] = React.useState(false);
+  const [fillExisting, setFillExisting] = React.useState(false), [civic, setCivic] = React.useState<CivicPlaceKind[]>([]);
   const [issue, setIssue] = React.useState(""), [checking, setChecking] = React.useState(false);
   const deferred = React.useDeferredValue(counts);
   const initial = React.useMemo(() => populationInfo(project), [project]);
@@ -47,11 +49,18 @@ function WorldBuilder({ project, persist, close }: WorldBuilderProps): React.JSX
   const capacity = React.useMemo(() => base && attempt(() => readWorldTransport(base, { capacity: true })), [base]);
   const proposal = React.useMemo(() => base && attempt(() => planWorldDraft(project, base, transport, fillExisting, activities)),
     [project, base, transport, fillExisting, activities]);
-  const proposed = proposal?.value;
+  // Civic places go on top of the planned draft, each taking one of its working residents as staff.
+  const civicNames = React.useMemo(() => Object.fromEntries(Object.entries(skins.resolve(project).places)
+    .map(([kind, dressing]) => [kind, dressing.name])), [project]);
+  const placed = React.useMemo(() => {
+    const draft = proposal?.value;
+    return draft && civic.length ? attempt(() => placeCivicPlaces(draft, civic, civicNames)) : proposal;
+  }, [proposal, civic, civicNames]);
+  const proposed = placed?.value;
   const preview = proposed || base || project;
   const totals = React.useMemo(() => populationInfo(preview), [preview]);
   const eligible = React.useMemo(() => routineCandidates(project).length, [project]);
-  const issueText = populated.error || capacity?.error || proposal?.error || issue;
+  const issueText = populated.error || capacity?.error || placed?.error || issue;
   const journeys = preview.people.reduce((sum, person) => sum + (person.trips?.length || 0), 0);
   const removed = ([["houses", "house"], ["agents", "agent"]] as const).map(([key, noun]): [number, string] => [initial[key] - totals[key], noun])
     .filter(([n]) => n > 0).map(([n, noun]) => n + " generated " + noun + (n === 1 ? "" : "s")).join(" and ");
@@ -113,6 +122,10 @@ function WorldBuilder({ project, persist, close }: WorldBuilderProps): React.JSX
           {initial.supportsHouses && <WorldDailyLife installed={initial.facilities} additions={facilities}
             settings={dailyLife} choices={activities} onPlace={place}
             onRoutine={(id, enabled) => { setIssue(""); setActivities(old => ({ ...old, [id]: enabled })); }} />}
+          {initial.supportsHouses && <WorldCivicPlaces names={civicNames} chosen={civic} onToggle={(kind, enabled) => {
+            setIssue("");
+            setCivic(old => enabled ? [...old.filter(k => k !== kind), kind] : old.filter(k => k !== kind));
+          }} />}
           {eligible > 0 && <label className="builder-routines"><input type="checkbox" checked={fillExisting}
             onChange={e => { setIssue(""); setFillExisting(e.target.checked); }} />
             <span>Add daily routines for {eligible} {eligible === 1 ? "agent" : "agents"} without trips</span></label>}

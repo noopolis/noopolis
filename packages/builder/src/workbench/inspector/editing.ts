@@ -1,5 +1,5 @@
 // The new-, edit- and apply-skin actions: they open the forms and save what they return.
-import { chosenSkin, dropNode, entity, kind, repairLeads, sceneHash, setBehavior, setSkin, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
+import { chosenSkin, civicPlaces, dropNode, entity, isCivicPlaceKind, kind, repairLeads, sceneHash, setBehavior, setSkin, teamFields, uid, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
 import { skins } from "../../worlds/contract/index.ts";
 import { confirmChange, pageUrl, personForm, sceneUrl, type ViewState } from "../shared/index.ts";
 import { relationForm, societyForm, teamForm, type TeamEdit } from "./forms.tsx";
@@ -121,6 +121,19 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
         persist();
         toast(skins.all.find((skin) => skin.id === id)?.name + " applied to " + group.name + ".");
         if (ui.page === "library") open(sceneUrl(group.id, sceneHash(s, group.id), pageUrl("map")));
+        break;
+      }
+      case "add-place": {
+        // A civic place from the Add dock: a workplace of that kind, named in the project's skin.
+        if (!isCivicPlaceKind(id)) return;
+        const group = entity(s, target ?? ui.presetParent ?? ui.focus);
+        const parentId = group && !isPerson(group) && group.id !== s.id ? group.id : s.rootGroupId || null;
+        const name = skins.resolve(s).places[id]?.name ?? civicPlaces[id].label;
+        const team: Team = { ...teamFields(uid("place"), name, parentId, "gold"), groupType: "Organization", mapSymbol: "office",
+          buildingUse: id, description: civicPlaces[id].visitors + " come here; " + civicPlaces[id].staff.toLowerCase() + "s work here." };
+        ui.shelf = false;
+        s.teams.push(team);
+        saved(team, null);
         break;
       }
       case "edit-society": {
