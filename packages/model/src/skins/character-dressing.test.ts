@@ -20,9 +20,9 @@ test("an agent is dressed by its civic role, then by the civic place it works in
   assert.equal(outfitOf(undefined, { id: "a", civicRole: "judge" }), undefined, "a skin that dresses no one keeps the bare robot");
 });
 
-test("a civic role is an optional catalog field of a person", () => {
+test("a civic role is an optional role id of a person", () => {
   const person = { id: "p", name: "P", role: "Clerk", story: "", goal: "", instructions: "", teamIds: [], tools: [] };
   assert.equal(personSchema.safeParse({ ...person, civicRole: "government" }).success, true);
-  assert.equal(personSchema.safeParse({ ...person, civicRole: "emperor" }).success, false);
+  assert.equal(personSchema.safeParse({ ...person, civicRole: "Emperor!" }).success, false, "a role is a catalog id");
   assert.equal(personSchema.safeParse(person).success, true);
 });

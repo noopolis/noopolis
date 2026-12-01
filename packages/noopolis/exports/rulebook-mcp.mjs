@@ -59,7 +59,8 @@ export function createRulebook(book, agent, journalPath) {
     ? readFileSync(journalPath, "utf8").split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line))
     : [];
   const role = book.roles.find((candidate) => candidate.id === book.holders[agent]);
-  const may = (/** @param {string} permission */ permission) => !!role?.permissions.includes(permission);
+  /** @param {string} permission */
+  const may = (permission) => !!role?.permissions.includes(permission);
   /** @param {string} permission @param {string} what */
   const need = (permission, what) => {
     if (!may(permission)) throw Error((role ? "A " + role.name : "An agent without a civic role") + " may not " + what + ".");

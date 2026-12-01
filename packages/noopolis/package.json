@@ -30,6 +30,7 @@
   "files": [
     "dist/",
     "exports/",
+    "!exports/*.test.ts",
     "!**/AGENTS.md",
     "!**/CLAUDE.md"
   ],
