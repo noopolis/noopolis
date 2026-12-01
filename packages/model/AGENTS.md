@@ -16,7 +16,8 @@ both consume it. Strict TypeScript; the tsconfig has no DOM library.
 | `src/registry/` | The zod schema of each registry entry kind, entry references (`kind/slug@version`) and the index check. |
 | `src/export/` | `compileProject`, the documents it writes, the scripted voice harness and the Simfile serializer. |
 | `src/folder/` | `@noopolis/model/folder`: contained paths, safe reads and writes, reading a Spawnfile folder and reading the registry folder. Node only. |
-| `scripts/build-payloads.ts` | Writes the generated `filter-payload.ts` and `voice-payload.json`. `pnpm build` runs it. |
+| `src/civics/` | The civic order: role catalog, government and the versioned ADICO rulebook (schema, checks, law history), its Simfile variables and browser agent decisions, its Spawnfile docs and rulebook tool wiring, and editing helpers. Golden compile output in `golden/` (rewrite with `NOOPOLIS_UPDATE_GOLDEN=1`). |
+| `scripts/build-payloads.ts` | Writes the generated `filter-payload.ts`, `voice-payload.json` and `civics/rulebook-payload.json`. `pnpm build` runs it. |
 
 ```sh
 pnpm --filter @noopolis/model build   # payloads, then dist/ with tsup
