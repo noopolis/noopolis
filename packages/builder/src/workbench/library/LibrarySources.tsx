@@ -3,7 +3,7 @@
 import * as React from "react";
 import { assetKinds } from "@noopolis/model";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Icon } from "../../ui/components.ts";
+import { Dropdown, Icon } from "../../ui/components.ts";
 import { pageUrl } from "../shared/index.ts";
 import { exportLibrary } from "./library-actions.tsx";
 import type { LibraryStore } from "./library-store.ts";
@@ -27,7 +27,6 @@ export function LibrarySources({ data, libraries, source, onSource, onCreate, ha
   const request = React.useRef<AbortController | null>(null);
   const dialog = React.useRef<HTMLDialogElement>(null);
   const file = React.useRef<HTMLInputElement>(null);
-  const importButton = React.useRef<HTMLButtonElement>(null);
   const selected = data.libraries.find((lib) => lib.id === source);
 
   React.useEffect(() => () => request.current?.abort(), []);
@@ -87,7 +86,6 @@ export function LibrarySources({ data, libraries, source, onSource, onCreate, ha
     try {
       libraries.remove(source);
       choose("official");
-      importButton.current?.focus();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -96,27 +94,33 @@ export function LibrarySources({ data, libraries, source, onSource, onCreate, ha
   return (
     <>
       <div className="library-source-row">
-        <label className="library-field">Source
-          <select aria-label="Library source" value={source} onChange={(e) => choose(e.target.value)}>
-            <option value="official">Noopolis library</option>
-            <option value="personal">My library</option>
-            {data.libraries.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-        </label>
-        <button type="button" className="button outline library-import-button" ref={importButton}
-          aria-haspopup="dialog" onClick={() => open("import")}>
-          <Icon name="plus" />Import library
-        </button>
+        <div className="library-field">
+          <span>Source</span>
+          <Dropdown
+            label="Library source"
+            value={source}
+            options={[
+              { value: "official", label: "Noopolis library", icon: "library" },
+              { value: "personal", label: "My library", icon: "star" },
+              ...data.libraries.map((item) => ({ value: item.id, label: item.name, icon: "globe" as const })),
+            ]}
+            onChange={choose}
+            action={{ label: "Import library…", icon: "plus", onSelect: () => open("import") }}
+          />
+        </div>
       </div>
       <div className="library-sidebar-body">
         {children}
         {(source === "personal" || selected) && (
           <div className="library-source-actions">
             {source === "personal" && (
-              <select aria-label="Create a library item" value="" onChange={(e) => onCreate(e.target.value)}>
-                <option value="">New item…</option>
-                {Object.entries(assetKinds).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
-              </select>
+              <Dropdown
+                label="Create a library item"
+                value=""
+                placeholder="New item…"
+                options={Object.entries(assetKinds).map(([kind, label]) => ({ value: kind, label }))}
+                onChange={onCreate}
+              />
             )}
             {source === "personal" && hasPersonalEntries && (
               <button type="button" className="sidebar-action" onClick={() => exportLibrary(data)}>

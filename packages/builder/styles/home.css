@@ -202,32 +202,40 @@
 .project-search {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding-left: 7px;
-  margin: 0 1px 12px;
-  border: 1px solid var(--home-project-search-line);
-  border-radius: 6px;
-  background: var(--base);
+  gap: var(--space-2);
+  min-height: var(--control-sm);
+  padding: 0 var(--space-3);
+  margin: 0;
+  border: var(--border-width) solid var(--line-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-base);
+  transition: border-color .12s, box-shadow .12s;
+}
+.project-search:hover {
+  border-color: var(--line-control);
 }
 .project-search:focus-within {
-  border-color: var(--lime);
-  box-shadow: 0 0 0 1px var(--lime);
+  border-color: var(--brand-line);
+  box-shadow: 0 0 0 2px var(--brand-soft);
 }
 .project-search .icon {
-  color: var(--muted);
-  width: 15px;
+  color: var(--text-faint);
+  width: 14px;
+  height: 14px;
 }
 .project-search input,
 .project-name input {
   width: 100%;
   min-width: 0;
-  padding: 8px;
-  color: var(--ink);
-  background: var(--base);
-  border: 1px solid var(--home-input-line);
-  border-radius: 6px;
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-strong);
+  background: var(--surface-base);
+  border: var(--border-width) solid var(--line-subtle);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
 }
 .project-search input {
+  padding: var(--space-1) 0;
   border: 0;
   background: none;
   outline: none;
@@ -437,5 +445,5 @@
   }
 }
 
-#blank-project > .field { display:grid; gap:5px; margin-top:12px; color:var(--muted); font-size:var(--text-label); }
-#blank-project [name=sceneRenderer] { width:100%; height:36px; padding:0 10px; border:1px solid var(--home-blank-project-line); border-radius:6px; background:var(--home-blank-project-fill); color:var(--ink-strong); font:inherit; color-scheme:dark; }
+#blank-project > .field { display:grid; gap:var(--space-1); margin-top:var(--space-3); color:var(--text-muted); font-size:var(--text-sm); }
+#blank-project [name=sceneRenderer] { width:100%; min-height:var(--control-md); }

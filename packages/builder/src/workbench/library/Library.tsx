@@ -4,7 +4,7 @@ import * as React from "react";
 import { useSearch } from "wouter/use-browser-location";
 import type { Person, SkinDefinition, Society } from "@noopolis/model";
 import { categories, categoryHelp, destinations, libraryGroups, type LibraryCategory, type LibraryItem, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Icon } from "../../ui/components.ts";
+import { Dropdown, Icon } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { closeSkinPreview, libraryTabForUrl, libraryTabUrl, openSkinPreview, type ViewState, type WorldSlot } from "../shared/index.ts";
 import { LibraryCard } from "./LibraryCard.tsx";
@@ -115,12 +115,16 @@ interface PageProps { data: LibraryWorkspace; project: Society | null | undefine
 function LibraryDestination({ data, project, ui, tab, onAction }: PageProps & { tab: string | undefined }): React.JSX.Element | null {
   if (!project && data.societies.length && tab)
     return (
-      <label className="library-field">Add to a project
-        <select aria-label="Choose a project" value="" onChange={(e) => onAction("library-project", e.target.value)}>
-          <option value="">Choose a project…</option>
-          {data.societies.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-      </label>
+      <div className="library-field">
+        <span>Add to a project</span>
+        <Dropdown
+          label="Choose a project"
+          value=""
+          placeholder="Choose a project…"
+          options={data.societies.map((p) => ({ value: p.id, label: p.name }))}
+          onChange={(id) => onAction("library-project", id)}
+        />
+      </div>
     );
   if (!project || !["agents", "organizations", "teams", "families", "skins"].includes(tab ?? "")) return null;
   const target = ui.presetParent ?? ui.focus;
