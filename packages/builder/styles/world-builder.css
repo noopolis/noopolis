@@ -39,11 +39,11 @@
 }
 .builder-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 10px; }
 .builder-controls .field { margin: 0; min-width: 0; }
-.builder-controls .field span { color: #d8d7dd; }
+.builder-controls .field span { color: var(--world-builder-span-ink); }
 .builder-controls small, .placement-caption, .builder-notice { color: var(--muted); font-size: var(--text-label); line-height: 1.4; }
 .travel-choices { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .travel-choice, .travel-fixed { padding: 4px 8px; border: 1px solid var(--line); border-radius: 5px; }
-.travel-choice:has(:checked) { border-color: #59664e; background: #2d342c; }
+.travel-choice:has(:checked) { border-color: var(--world-builder-travel-choice-line); background: var(--world-builder-travel-choice-fill); }
 .travel-fixed { border-color: transparent; padding-inline: 0; color: var(--muted); }
 .travel-choice, .travel-fixed, .service-choice, .builder-routines {
   display: inline-flex;
@@ -66,27 +66,27 @@
   gap: 8px;
   min-width: 0;
   padding: 12px;
-  border: 1px solid #454e43;
+  border: 1px solid var(--world-builder-builder-placement-line);
   border-radius: 8px;
-  background: #242b27;
+  background: var(--world-builder-builder-placement-fill);
 }
 .placement-toolbar { display: flex; flex-wrap: wrap; gap: 5px; }
 .placement-toolbar button {
   padding: 4px 9px;
   min-height: 28px;
-  border: 1px solid #485249;
+  border: 1px solid var(--world-builder-button-line);
   border-radius: 5px;
-  color: #d5ded1;
+  color: var(--world-builder-button-ink);
   font-size: var(--text-label);
 }
-.placement-toolbar button[aria-pressed=true] { color: #dff3ce; border-color: #758361; background: #384432; }
+.placement-toolbar button[aria-pressed=true] { color: var(--world-builder-button-ink-2); border-color: var(--world-builder-button-line-2); background: var(--world-builder-button-fill); }
 .placement-atlas { position: relative; min-width: 0; height: clamp(170px, 32dvh, 305px); border-radius: 5px; overflow: hidden; }
 .builder-placement .world-cover { display: grid; height: clamp(150px, 27dvh, 264px); }
 .placement-empty { min-height: 128px; display: grid; align-content: center; color: var(--muted); }
-.builder-totals { display: flex; flex-wrap: wrap; gap: 5px 16px; border-top: 1px solid #435047; padding-top: 8px; font-size: var(--text-label); color: #bdc9be; }
-.builder-totals b { color: #edf1df; font-variant-numeric: tabular-nums; }
+.builder-totals { display: flex; flex-wrap: wrap; gap: 5px 16px; border-top: 1px solid var(--world-builder-builder-totals-line); padding-top: 8px; font-size: var(--text-label); color: var(--world-builder-builder-totals-ink); }
+.builder-totals b { color: var(--world-builder-b-ink); font-variant-numeric: tabular-nums; }
 .builder-notice { padding: 0 18px 10px; }
-.builder-notice.form-error { color: #ffaf9f; }
+.builder-notice.form-error { color: var(--world-builder-form-error-ink); }
 .world-builder-launch .builder-short-label { display: none; }
 @media (max-width: 760px) {
   .world-builder-launch .builder-full-label { display: none; }

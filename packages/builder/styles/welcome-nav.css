@@ -39,8 +39,8 @@
   font-weight: 600;
 }
 .workspace-link .icon { width: 16px; height: 16px; }
-.workspace-link:hover { color: var(--ink); background: #2d2d34; }
-.workspace-link[aria-current="page"] { color: #ffd0c2; background: #3b302f; }
+.workspace-link:hover { color: var(--ink); background: var(--surface-raised); }
+.workspace-link[aria-current="page"] { color: var(--welcome-nav-workspace-link-ink); background: var(--welcome-nav-workspace-link-fill); }
 .workspace-links .project-nameplate {
   grid-column: 1 / -1;
   max-width: 100%;

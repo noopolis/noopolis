@@ -5,7 +5,7 @@
 .shell.outline-open.inspect-open { grid-template-columns: 60px var(--outline-width) minmax(0, 1fr) clamp(268px, 22vw, 330px); }
 .shell.outline-open .work-area { grid-column: 3; }
 .shell.outline-open .inspector:not(.component-palette) { grid-column: 4; }
-.rail-btn.outline-toggle[aria-pressed="true"] { background: rgb(194 235 150 / 0.12); color: var(--lime); }
+.rail-btn.outline-toggle[aria-pressed="true"] { background: var(--outline-toggle-fill); color: var(--lime); }
 
 .project-outline {
   grid-column: 2; grid-row: 2; min-width: 0; min-height: 0;
@@ -20,11 +20,11 @@
 .outline-bar .icon-btn { width: 26px; height: 26px; padding: 5px; }
 .outline-scroll {
   flex: 1; min-height: 0; overflow: auto; padding: var(--space-3) var(--space-2) var(--space-6); line-height: var(--leading-normal);
-  scrollbar-width: thin; scrollbar-color: #474750 transparent;
+  scrollbar-width: thin; scrollbar-color: var(--outline-scroll-scrollbar-color) transparent;
 }
 
 .outline-look { display: grid; gap: var(--space-3); padding: 0 var(--space-1) var(--space-4); border-bottom: 1px solid var(--line); }
-.outline-cover { border-radius: var(--radius-md); overflow: hidden; background: #16171b; aspect-ratio: 16 / 9; }
+.outline-cover { border-radius: var(--radius-md); overflow: hidden; background: var(--surface-base); aspect-ratio: 16 / 9; }
 .outline-cover .world-cover, .outline-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* The label sits over a full-width select, so a long choice such as the default behavior is never cut. */
 .outline-choice { display: grid; gap: var(--space-1); min-width: 0; }
@@ -38,19 +38,19 @@
 .outline-error, .outline-undo, .outline-confirm {
   margin: var(--space-3) var(--space-1) 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); font-size: var(--text-sm); line-height: var(--leading-normal);
 }
-.outline-error { background: rgb(255 146 127 / 0.1); color: #ffc2b6; }
+.outline-error { background: var(--outline-error-fill); color: var(--outline-error-ink); }
 .outline-undo {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
-  background: #26272c; border: 1px solid var(--line); color: var(--muted);
+  background: var(--outline-undo-fill); border: 1px solid var(--line); color: var(--muted);
 }
-.outline-undo .button { min-height: 28px; padding: 4px 10px; display: inline-flex; gap: 6px; align-items: center; background: #2f3036; color: var(--ink); }
+.outline-undo .button { min-height: 28px; padding: 4px 10px; display: inline-flex; gap: 6px; align-items: center; background: var(--outline-button-fill); color: var(--ink); }
 .outline-undo .icon { width: 14px; height: 14px; }
-.outline-confirm { background: #26272c; border: 1px solid #4b3a37; display: grid; gap: 8px; }
+.outline-confirm { background: var(--outline-undo-fill); border: 1px solid var(--outline-confirm-line); display: grid; gap: 8px; }
 .outline-confirm h3 { font-size: var(--text-md); font-weight: var(--weight-strong); }
 .outline-confirm p { color: var(--muted); }
 .outline-confirm-actions { display: flex; gap: 8px; }
-.outline-confirm .button { background: #2f3036; color: var(--ink); }
-.outline-confirm .button.danger { background: var(--coral); color: #2b1a1a; }
+.outline-confirm .button { background: var(--outline-button-fill); color: var(--ink); }
+.outline-confirm .button.danger { background: var(--coral); color: var(--text-on-accent); }
 
 .outline-section { margin-top: var(--space-2); }
 .outline-section > summary {
@@ -59,16 +59,16 @@
   letter-spacing: var(--tracking-caps); text-transform: uppercase; cursor: pointer; list-style: none;
 }
 .outline-section > summary::-webkit-details-marker { display: none; }
-.outline-section > summary:hover { background: #26262c; color: var(--ink); }
+.outline-section > summary:hover { background: var(--outline-summary-fill); color: var(--ink); }
 .outline-count {
-  min-width: 24px; padding: 1px 7px; border-radius: 99px; background: #2a2b31; color: var(--ink);
+  min-width: 24px; padding: 1px 7px; border-radius: 99px; background: var(--surface-raised); color: var(--ink);
   font-size: var(--text-xs); letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums;
 }
 .outline-empty { padding: var(--space-1) var(--space-2); color: var(--ink-dim); font-size: var(--text-sm); }
 .outline-rows { list-style: none; margin: 2px 0 0; padding: 0; }
 .outline-row { display: flex; align-items: center; gap: 2px; min-height: 34px; padding-right: 2px; border-radius: 7px; }
-.outline-row:hover { background: #26262c; }
-.outline-row.current { background: rgb(194 235 150 / 0.09); box-shadow: inset 2px 0 0 var(--lime); }
+.outline-row:hover { background: var(--outline-summary-fill); }
+.outline-row.current { background: var(--outline-current-fill); box-shadow: inset 2px 0 0 var(--lime); }
 .outline-disclose { width: 20px; height: 24px; flex: none; display: grid; place-items: center; color: var(--faint); }
 .outline-disclose .icon { width: 13px; height: 13px; }
 .outline-name {
@@ -86,14 +86,14 @@
 .outline-tool { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 6px; color: var(--faint); opacity: 0; }
 .outline-tool .icon { width: 14px; height: 14px; }
 .outline-row:hover .outline-tool, .outline-row:focus-within .outline-tool { opacity: 1; }
-.outline-tool:hover { background: #34343b; color: var(--ink); }
+.outline-tool:hover { background: var(--surface-hover); color: var(--ink); }
 .outline-tool.danger:hover { color: var(--coral); }
 .outline-rename {
-  flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid #5b6b4d; border-radius: 6px;
+  flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--outline-rename-line); border-radius: 6px;
   background: var(--well); color: var(--ink-strong); font: inherit; font-size: var(--text-md);
 }
 .outline-more { margin: 4px 0 0 26px; padding: 5px 8px; border-radius: var(--radius-sm); color: var(--ink-dim); font-size: var(--text-sm); }
-.outline-more:hover { background: #26262c; color: var(--ink); }
+.outline-more:hover { background: var(--outline-summary-fill); color: var(--ink); }
 
 @media (max-width: 1100px) {
   .shell.outline-open { grid-template-columns: 52px var(--outline-width) minmax(0, 1fr); }
@@ -104,7 +104,7 @@
   .shell.outline-open .work-area { grid-column: 2; }
   .project-outline {
     position: fixed; z-index: 11; left: 50px; top: var(--header-height, 48px); bottom: 0; width: min(var(--outline-width), calc(100vw - 66px));
-    box-shadow: 10px 0 45px #0007;
+    box-shadow: 10px 0 45px var(--outline-project-outline-shadow);
   }
 }
 @media (max-width: 600px) {

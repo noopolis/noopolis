@@ -23,9 +23,9 @@ a.button,
   display: flex;
   align-items: center;
   gap: 12px;
-  background: linear-gradient(115deg, #343630, #282a2a);
+  background: linear-gradient(115deg, var(--pages-asset-mark-fill), var(--pages-asset-mark-fill-2));
   border-bottom: 1px solid var(--line);
-  color: #cfdaa8;
+  color: var(--pages-asset-mark-ink);
 }
 .asset-mark > .icon {
   width: 2.25rem;

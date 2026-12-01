@@ -7,12 +7,12 @@
   width: 100%;
   padding: 12px;
   margin: 9px 0 0;
-  background: #292a2d;
-  border: 1px solid #414447;
+  background: var(--surface-raised);
+  border: 1px solid var(--routine-trip-row-line);
   border-radius: 8px;
 }
 .trip-row:hover {
-  border-color: #717a70;
+  border-color: var(--routine-trip-row-line-2);
 }
 .trip-times {
   display: flex;
@@ -24,7 +24,7 @@
 .trip-times i {
   width: 26px;
   height: 1px;
-  background: #76856c;
+  background: var(--routine-i-fill);
 }
 .trip-row b {
   font-size: 15px;

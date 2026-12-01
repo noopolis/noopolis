@@ -88,7 +88,7 @@ strong {
 }
 .icon-btn:hover,
 .button.subtle:hover {
-  background: #36363e;
+  background: var(--surface-hover);
   color: var(--ink);
 }
 .button {
@@ -101,14 +101,14 @@ strong {
 }
 .button.outline,
 .button.soft {
-  border: 1px solid #46464f;
-  background: #2b2b32;
-  color: #eeeef1;
+  border: 1px solid var(--base-outline-line);
+  background: var(--surface-raised);
+  color: var(--base-outline-ink);
 }
 .button.outline:hover,
 .button.soft:hover {
-  background: #36363c;
-  border-color: #62616a;
+  background: var(--surface-hover);
+  border-color: var(--base-outline-line-2);
 }
 .button.subtle,
 .button.quiet {
@@ -117,13 +117,13 @@ strong {
 .button.ink,
 .button.coral-action {
   background: var(--coral);
-  border: 1px solid #ffa391;
-  color: #2b1a1a;
-  box-shadow: 0 1px 3px #0003;
+  border: 1px solid var(--accent-hover);
+  color: var(--text-on-accent);
+  box-shadow: 0 1px 3px var(--base-ink-shadow);
 }
 .button.ink:hover,
 .button.coral-action:hover {
-  background: #ffa593;
+  background: var(--accent-hover);
 }
 .kicker {
   color: var(--muted);
@@ -135,28 +135,28 @@ strong {
 }
 .blue {
   --hue: var(--group-blue);
-  --group-fill: #25252e;
-  --group-border: #48485f;
-  --icon-bg: #37364c;
+  --group-fill: var(--base-blue-group-fill);
+  --group-border: var(--base-blue-group-border);
+  --icon-bg: var(--base-blue-icon-bg);
 }
 .coral {
   --hue: var(--group-coral);
-  --group-fill: #2b2626;
-  --group-border: #5c4741;
-  --icon-bg: #46362f;
+  --group-fill: var(--base-coral-group-fill);
+  --group-border: var(--base-coral-group-border);
+  --icon-bg: var(--base-coral-icon-bg);
 }
 .green {
   --hue: var(--group-green);
-  --group-fill: #212b29;
-  --group-border: #3e5950;
-  --icon-bg: #2e4039;
+  --group-fill: var(--base-green-group-fill);
+  --group-border: var(--base-green-group-border);
+  --icon-bg: var(--base-green-icon-bg);
 }
 .gold,
 .ink {
   --hue: var(--group-gold);
-  --group-fill: #2b2925;
-  --group-border: #5a5041;
-  --icon-bg: #433c30;
+  --group-fill: var(--base-gold-group-fill);
+  --group-border: var(--base-gold-group-border);
+  --icon-bg: var(--base-gold-icon-bg);
 }
 .portrait {
   display: block;
@@ -165,7 +165,7 @@ strong {
   border-radius: inherit;
 }
 .robot-portrait {
-  background: radial-gradient(ellipse at 53% 43%, #4c5b57, #323d3d 61%, #222b2d);
+  background: radial-gradient(ellipse at 53% 43%, var(--base-robot-portrait-fill), var(--base-robot-portrait-fill-2) 61%, var(--base-robot-portrait-fill-3));
 }
 .photo {
   background-image: url("../src/assets/cast.webp");
@@ -175,7 +175,7 @@ strong {
 .initials {
   display: grid;
   place-items: center;
-  background: var(--icon-bg, #39413a);
+  background: var(--icon-bg, var(--base-initials-fill));
   color: var(--hue, var(--lime));
   font-weight: 650;
 }

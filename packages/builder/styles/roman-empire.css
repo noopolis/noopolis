@@ -1,8 +1,8 @@
 .map-stage:has(.roman-empire-pane) {
-  background: radial-gradient(ellipse at 56% 50%, #3d4741 0, #2e3a36 45%, #202a2a 90%);
+  background: radial-gradient(ellipse at 56% 50%, var(--roman-empire-map-stage-fill) 0, var(--roman-empire-map-stage-fill-2) 45%, var(--roman-empire-map-stage-fill-3) 90%);
 }
 .roman-empire-toolbar > [hidden], .roman-empire-pane .roman-place[hidden] { display: none; }
-.roman-empire-toolbar .city-locator { color: #ded1ae; }
+.roman-empire-toolbar .city-locator { color: var(--roman-empire-city-locator-ink); }
 .roman-empire-toolbar .city-locator select { width: 132px; }
 .roman-place {
   position: absolute;
@@ -13,21 +13,21 @@
   padding: 4px 8px;
   pointer-events: auto;
   cursor: pointer;
-  border: 1px solid #dcc59b;
+  border: 1px solid var(--roman-empire-roman-place-line);
   border-radius: 4px;
-  color: #38291f;
-  background: #f2e0b9f2;
-  box-shadow: 0 2px 7px #1c28284f;
+  color: var(--roman-empire-roman-place-ink);
+  background: var(--roman-empire-roman-place-fill);
+  box-shadow: 0 2px 7px var(--roman-empire-roman-place-shadow);
   font: 700 var(--text-label) var(--sans, sans-serif);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.roman-place.roman-capital { color: #fff0ca; background: #863f2f; }
-.roman-place.roman-port { color: #e2f0df; background: #305d60; border-color: #b6d0bf; }
-.roman-place.roman-province { color: #fff0cf; background: #4e513a; }
+.roman-place.roman-capital { color: var(--roman-empire-roman-capital-ink); background: var(--roman-empire-roman-capital-fill); }
+.roman-place.roman-port { color: var(--roman-empire-roman-port-ink); background: var(--roman-empire-roman-port-fill); border-color: var(--roman-empire-roman-port-line); }
+.roman-place.roman-province { color: var(--roman-empire-roman-province-ink); background: var(--roman-empire-roman-province-fill); }
 .roman-place:hover, .roman-place:focus-visible, .roman-place[aria-pressed="true"] {
   z-index: 1;
-  outline: 2px solid #ffdb8e;
+  outline: 2px solid var(--roman-empire-roman-place-ring);
   outline-offset: 1px;
 }
 @container orbit-stage (max-width: 620px) {

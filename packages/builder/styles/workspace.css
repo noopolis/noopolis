@@ -15,7 +15,7 @@
   align-items: center;
   gap: 19px;
   border-bottom: 1px solid var(--line);
-  background: #202025;
+  background: var(--surface-panel);
   padding: 0 18px;
   position: relative;
   z-index: 12;
@@ -31,7 +31,7 @@
 }
 .brand {
   gap: 11px;
-  color: #faf9f5;
+  color: var(--workspace-brand-ink);
 }
 .brand b {
   font-size: 20px;
@@ -48,7 +48,7 @@
 .header-divider {
   height: 19px;
   width: 1px;
-  background: #414148;
+  background: var(--workspace-header-divider-fill);
 }
 .society-chooser {
   position: relative;
@@ -61,7 +61,7 @@
   gap: 13px;
 }
 .crumb-root span {
-  color: #64646e;
+  color: var(--workspace-span-ink);
 }
 .project-button {
   border-radius: 5px;
@@ -74,7 +74,7 @@
   text-overflow: ellipsis;
 }
 .project-button:hover {
-  background: #303037;
+  background: var(--workspace-project-button-fill);
 }
 .project-button .icon {
   width: 13px;
@@ -95,19 +95,19 @@
 .status-dot {
   display: block;
   border-radius: 100%;
-  background: #a4c994;
+  background: var(--workspace-status-dot-fill);
   width: 6px;
   height: 6px;
 }
 .status-dot.pending {
-  background: #e9bf78;
+  background: var(--workspace-pending-fill);
 }
 .popover {
   position: absolute;
-  background: #27272e;
-  border: 1px solid #484854;
+  background: var(--workspace-popover-fill);
+  border: 1px solid var(--workspace-popover-line);
   border-radius: 10px;
-  box-shadow: 0 16px 48px #0008;
+  box-shadow: 0 16px 48px var(--workspace-popover-shadow);
   padding: 7px;
   z-index: 15;
 }
@@ -136,7 +136,7 @@
   padding: 7px;
 }
 .project-menu button:hover {
-  background: #38383f;
+  background: var(--surface-hover);
 }
 .rail {
   grid-row: 2;
@@ -146,7 +146,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  background: #1e1e23;
+  background: var(--surface-chrome);
   border-right: 1px solid var(--line);
   padding: 17px 0 13px;
 }
@@ -166,9 +166,9 @@
   height: 20px;
 }
 .rail-btn.active {
-  background: #3e302f;
+  background: var(--workspace-active-fill);
   color: var(--coral);
-  box-shadow: inset 0 0 0 1px #56403b;
+  box-shadow: inset 0 0 0 1px var(--workspace-active-shadow);
 }
 .rail-btn.active:before {
   content: "";
@@ -228,7 +228,7 @@ h1 {
 .gesture-hint i {
   width: 3px;
   height: 3px;
-  background: #696975;
+  background: var(--workspace-i-fill);
   border-radius: 50%;
 }
 .title-line {
@@ -240,8 +240,8 @@ h1 {
   display: flex;
   align-items: center;
   gap: 2px;
-  background: #222228;
-  border: 1px solid #3c3c45;
+  background: var(--surface-panel);
+  border: 1px solid var(--workspace-view-picker-line);
   border-radius: 8px;
   padding: 3px;
 }
@@ -253,9 +253,9 @@ h1 {
   font-weight: 590;
 }
 .view-picker button.chosen {
-  background: #393940;
-  color: #fff;
-  box-shadow: 0 1px 3px #15151a;
+  background: var(--line-subtle);
+  color: var(--workspace-chosen-ink);
+  box-shadow: 0 1px 3px var(--workspace-chosen-shadow);
 }
 .view-picker .icon {
   width: 14px;
@@ -266,7 +266,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 17px;
-  background: #1e1e23;
+  background: var(--surface-chrome);
   min-width: 0;
   padding: 12px 21px;
   min-height: 65px;
@@ -288,8 +288,8 @@ h1 {
 .cast-caption small,
 .tabs small {
   font: var(--text-label) var(--mono);
-  color: #bbb9c5;
-  background: #33333b;
+  color: var(--workspace-small-ink);
+  background: var(--surface-hover);
   border-radius: 4px;
   padding: 2px 4px;
 }
@@ -315,15 +315,15 @@ h1 {
 }
 .cast-btn.picked {
   border-color: var(--lime);
-  background: #33402e;
+  background: var(--workspace-picked-fill);
 }
 .cast-btn:hover {
-  background: #414147;
+  background: var(--workspace-cast-btn-fill);
 }
 .add-cast {
   width: 28px;
   height: 28px;
-  border: 1px dashed #575760;
+  border: 1px dashed var(--workspace-add-cast-line);
   flex: none;
 }
 .view-all {
