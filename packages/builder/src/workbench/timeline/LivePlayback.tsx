@@ -283,7 +283,7 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
         <span className="live-clock"><span className="live-time"><span className={"live-dot" + (running && !failure ? " on" : "")} />
           {failure ? "Session issue" : minute !== undefined ? timeText(minute) : "Opening"}</span>
         {sky && <span className="live-sky">{sky}</span>}</span></button>
-      {project.civics && <button type="button" aria-label="Show law history" aria-expanded={panel === "laws"} onClick={() => setPanel(panel === "laws" ? "" : "laws")}>Laws</button>}
+      {project.civics && <button type="button" className="live-laws" aria-label="Show law history" aria-expanded={panel === "laws"} onClick={() => setPanel(panel === "laws" ? "" : "laws")}>Laws</button>}
       <button type="button" ref={settingsTrigger} aria-label="Edit live session" aria-expanded={panel === "settings"} onClick={() => setPanel(panel === "settings" ? "" : "settings")}>Session</button>
     </div>
     {panel && <section className="live-popover" role="region" aria-label={titles[panel] ?? panel}>

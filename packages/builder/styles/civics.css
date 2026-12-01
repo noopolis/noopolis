@@ -6,7 +6,7 @@
 .civic-hint { margin: 0; color: var(--ink-dim); font-size: var(--text-sm); line-height: var(--leading-normal); }
 .civic-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 
-.civic-dialog { width: min(720px, calc(100vw - 32px)); }
+dialog:has(> .civic-dialog) { width: min(720px, calc(100% - 26px)); }
 .civic-dialog h3 { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-md); font-weight: var(--weight-strong); }
 .civic-roles, .civic-rules, .civic-agenda { display: grid; gap: var(--space-2); list-style: none; margin: 0 0 var(--space-2); padding: 0; }
 .civic-role, .civic-rules > li, .civic-agenda > li {
@@ -27,6 +27,8 @@
   .civic-role-head, .civic-role-line { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* A world with a government gets a Laws button in the playback dock, between the clock and Session. */
+.editor-deck [data-pane="world"] .live-strip:has(.live-laws) { grid-template-columns: 44px minmax(0, 1fr) auto auto; width: 320px; }
 .law-panel { display: grid; gap: var(--space-2); }
 .law-panel p { margin: 0; }
 .law-panel h3 { margin: var(--space-2) 0 0; color: var(--ink-dim); }
