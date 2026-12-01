@@ -1,4 +1,4 @@
-// The Projects sidebar: saved projects with search, delete, import and the folder project to reopen.
+// The Projects sidebar: compact saved project rows, quick-search modal, delete, import and folder reopen.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { folderDismissed } from "../../simulation/export/index.ts";
@@ -6,11 +6,41 @@ import { projectKindOf, type LibraryWorkspace } from "../../simulation/catalog/i
 import { count } from "../../ui/index.ts";
 import { Action, Icon } from "../../ui/components.ts";
 import type { ViewState } from "../shared/index.ts";
-import { StarterOption } from "./StarterOption.tsx";
+
+function ProjectRow({ project, active, onOpen }: { project: Society; active: boolean; onOpen?: () => void }): React.JSX.Element {
+  const kind = projectKindOf(project);
+  return (
+    <div className={"project-row" + (active ? " is-active" : "")}>
+      <button
+        type="button"
+        className="recent-project"
+        data-action="open-society"
+        data-id={project.id}
+        onClick={onOpen}
+      >
+        <Icon name={kind.icon} />
+        <span className="recent-copy">
+          <strong className="t-clip">{project.name}</strong>
+          <small className="t-clip">{kind.name + " · " + count(project.people.length, "agent")}</small>
+        </span>
+      </button>
+      <Action
+        action="delete-project"
+        label={"Delete " + project.name}
+        icon="trash"
+        className="project-trash"
+        id={project.id}
+        only
+      />
+    </div>
+  );
+}
 
 export function SavedProjects({ data, ui }: { data: LibraryWorkspace; ui: ViewState }): React.JSX.Element {
   const browsing = ui.start === "saved";
+  const [searchOpen, setSearchOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
+  const inputRef = React.useRef<HTMLInputElement>(null);
   const search = query.trim().toLowerCase();
   const projects = [...data.societies]
     .reverse()
@@ -20,69 +50,98 @@ export function SavedProjects({ data, ui }: { data: LibraryWorkspace; ui: ViewSt
       .join(" ")
       .toLowerCase()
       .includes(search);
+  const filtered = projects.filter(matches);
+
+  React.useEffect(() => {
+    if (searchOpen) inputRef.current?.focus();
+  }, [searchOpen]);
+
+  function closeSearch(): void {
+    setSearchOpen(false);
+    setQuery("");
+  }
+
   function searchKeys(event: React.KeyboardEvent<HTMLInputElement>): void {
-    if (event.key === "Escape" && query) {
+    if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      setQuery("");
+      if (query) setQuery("");
+      else closeSearch();
     } else if (event.key === "Enter") {
       event.preventDefault();
       event.currentTarget
-        .closest(".saved-projects")
-        ?.querySelector<HTMLElement>(".project-row:not([hidden]) .recent-project")
+        .closest(".search-modal")
+        ?.querySelector<HTMLElement>(".recent-project")
         ?.click();
     }
   }
+
   return (
     <section className="saved-projects" id="saved-projects" aria-labelledby="projects-title">
       <header className="projects-head">
         <h2 id="projects-title">Your projects</h2>
-        {browsing && <Action action="starter" id="welcome" label="Close saved projects" icon="x" only />}
+        <div className="projects-head-actions">
+          {(projects.length > 0 || browsing) && (
+            <button
+              type="button"
+              className="icon-btn projects-search-btn"
+              aria-label="Search saved projects"
+              title="Search saved projects"
+              aria-expanded={searchOpen}
+              onClick={() => setSearchOpen(true)}
+            >
+              <Icon name="search" />
+            </button>
+          )}
+          {browsing && <Action action="starter" id="welcome" label="Close saved projects" icon="x" only />}
+        </div>
       </header>
-      {(projects.length > 0 || browsing) && (
-        <label className="project-search">
-          <Icon name="search" />
-          <input
-            id="saved-search"
-            type="search"
-            aria-label="Search saved projects"
-            aria-controls="saved-project-list"
-            placeholder="Search projects"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={searchKeys}
-            autoComplete="off"
-          />
-        </label>
-      )}
+
       <div className="recent-list" id="saved-project-list">
-        {projects.map((project) => {
-          const kind = projectKindOf(project);
-          return (
-            <div className="project-row" key={project.id} hidden={!matches(project)}>
-              <StarterOption
-                action="open-society"
-                id={project.id}
-                icon={kind.icon}
-                title={project.name}
-                detail={kind.name + " · " + count(project.people.length, "agent")}
-                className="recent-project"
-              />
-              <Action
-                action="delete-project"
-                label={"Delete " + project.name}
-                icon="trash"
-                className="project-trash"
-                id={project.id}
-                only
-              />
-            </div>
-          );
-        })}
-        <p className="no-projects" hidden={projects.some(matches)}>
-          {projects.length ? "No matching projects." : "No saved projects yet."}
+        {projects.map((project) => (
+          <ProjectRow key={project.id} project={project} active={project.id === data.active} />
+        ))}
+        <p className="no-projects" hidden={projects.length > 0}>
+          No saved projects yet.
         </p>
       </div>
+
+      {searchOpen && (
+        <div
+          className="search-modal-backdrop"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeSearch();
+          }}
+        >
+          <div className="search-modal" role="dialog" aria-modal="true" aria-label="Search saved projects">
+            <label className="search-modal-bar">
+              <Icon name="search" />
+              <input
+                ref={inputRef}
+                id="saved-search"
+                type="search"
+                aria-label="Search saved projects"
+                aria-controls="search-modal-list"
+                placeholder="Search projects…"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={searchKeys}
+                autoComplete="off"
+              />
+              <button type="button" className="icon-btn" aria-label="Close search" onClick={closeSearch}>
+                <Icon name="x" />
+              </button>
+            </label>
+            <div className="search-modal-list" id="search-modal-list">
+              {filtered.map((project) => (
+                <ProjectRow key={project.id} project={project} active={project.id === data.active} onOpen={closeSearch} />
+              ))}
+              {!filtered.length && <p className="no-projects">No matching projects.</p>}
+            </div>
+          </div>
+        </div>
+      )}
+
       <footer className="sidebar-actions">
         {folderDismissed(ui.folder, data) && (
           <Action
