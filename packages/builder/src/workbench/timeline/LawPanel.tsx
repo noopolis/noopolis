@@ -60,7 +60,7 @@ export function LawPanel({ project, live, tick }: LawPanelProps): React.JSX.Elem
       </li>) : <li className="law-empty">No changes yet{replay ? " at this tick" : ""}.</li>}
     </ol>
     <h3 className="t-caption">In force at tick {Math.max(at, 0)}</h3>
-    <ol className="law-rules" aria-label="Rulebook in force">
+    <ol className="law-rules" aria-label="Rulebook in force" tabIndex={0}>
       {inForce.map((rule) => <li key={rule.id} data-rule={rule.id}><b>{rule.title}</b> <small>v{rule.version}</small>
         <p>{ruleSentence(rule, roles)}</p></li>)}
     </ol>
