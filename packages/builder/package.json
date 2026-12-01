@@ -29,6 +29,7 @@
     "@types/react-dom": "18.3.7",
     "@types/three": "0.187.0",
     "@vitejs/plugin-react": "4.7.0",
+    "axe-core": "4.10.3",
     "esbuild": "0.28.2",
     "pixelmatch": "7.1.0",
     "playwright-core": "1.65.1",
