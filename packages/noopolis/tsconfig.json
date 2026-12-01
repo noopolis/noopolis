@@ -7,6 +7,6 @@
     "rootDir": ".",
     "outDir": "types"
   },
-  "include": ["bin", "server", "scripts", "e2e", "exports/*.mjs", "vitest.config.ts", "tsup.config.ts"],
+  "include": ["bin", "server", "scripts", "e2e", "exports/*.mjs", "exports/*.test.ts", "vitest.config.ts", "tsup.config.ts"],
   "references": [{ "path": "../model" }, { "path": "../builder" }, { "path": "../builder/scripts" }, { "path": "../../scripts" }]
 }

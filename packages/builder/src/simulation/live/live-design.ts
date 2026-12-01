@@ -1,4 +1,4 @@
-import { projectBehavior, readPublicTransport, tripSites, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock,
+import { civicDecisions, installCivicVariables, projectBehavior, readPublicTransport, tripSites, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock,
   installRoadChanges, roadSections, streetWorldSource } from "@noopolis/model";
 import type { ProjectFiles, PublicTransport, Society } from "@noopolis/model";
 import { parse } from "yaml";
@@ -60,6 +60,12 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
   const chance = settings.mode === "weighted" ? Number(settings.chance ?? 70) : 100;
   if (!Number.isFinite(chance) || chance < 0 || chance > 100) throw Error("Action chance must be between 0 and 100.");
   weighDecisions(decisions, chance);
+  // The agenda's law changes and reports always happen: the action chance does not weigh them.
+  const civicChanged = !worldOnly && installCivicVariables(world, project);
+  for (const decision of worldOnly ? [] : civicDecisions(project)) {
+    if (decision.tick >= ticks) warnings.push("The agenda item " + decision.id.slice(6) + " at tick " + decision.tick + " comes after the session ends.");
+    decisions.push({ ...decision });
+  }
   const session: SessionSettings = { version: 1, world: path, ticks, startMinute: settings.startMinute ?? timing.startMinute, warnings };
   const transport = readPublicTransport(project);
   if (transport) session.publicTransport = sessionTransport(transport);
@@ -103,7 +109,7 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
     if (sections.length) session.roadLabels = Object.fromEntries(sections.map(section => [section.id, section.label]));
   }
   const roadsChanged = installRoadChanges(world, session, settings.roadChanges);
-  const rebuildSource = path !== "Simfile" || worldOnly || installedStreetService || hasClearance || hasService || hasNavigation || roadsChanged;
+  const rebuildSource = path !== "Simfile" || worldOnly || civicChanged || installedStreetService || hasClearance || hasService || hasNavigation || roadsChanged;
   const outputSource = rebuildSource ? streetWorldSource(world) : addedPopulation && sourceWithPopulation(source, addedPopulation);
   return {
     ...(outputSource && { [path]: outputSource }),
