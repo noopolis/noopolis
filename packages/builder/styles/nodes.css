@@ -110,14 +110,16 @@
   width: 13px;
   height: 13px;
 }
+/* A port is a 24px target (WCAG 2.5.8) that draws a small dot at its centre. */
 .port {
+  --dot: 10px;
   position: absolute;
   z-index: 4;
-  width: 10px;
-  height: 10px;
+  width: 24px;
+  height: 24px;
+  border: 0;
   border-radius: 50%;
-  border: 1.6px solid #b2aeba;
-  background: var(--group-fill, #27282c);
+  background: transparent;
   padding: 0;
   transform: translate(-50%, -50%);
   cursor: crosshair;
@@ -125,21 +127,32 @@
 .port:before {
   content: "";
   position: absolute;
-  inset: -7px;
+  left: 50%;
+  top: 50%;
+  width: var(--dot);
+  height: var(--dot);
   border-radius: 50%;
+  border: 1.6px solid var(--port-line, #b2aeba);
+  background: var(--port-fill, var(--group-fill, #27282c));
+  transform: translate(-50%, -50%);
+}
+.port:focus-visible {
+  outline-offset: -3px;
 }
 .port:hover,
 .port.armed {
-  background: var(--lime);
-  border-color: var(--lime);
+  --port-fill: var(--lime);
+  --port-line: var(--lime);
+}
+.port:hover:before,
+.port.armed:before {
   box-shadow: 0 0 0 3px #bcdd8840;
 }
 .group-frame > .port {
+  --dot: 7px;
+  --port-line: var(--hue);
+  --port-fill: var(--group-fill);
   top: calc(22px + var(--pin-offset));
-  width: 7px;
-  height: 7px;
-  border-color: var(--hue);
-  background: var(--group-fill);
 }
 .group-frame > .flank-left {
   left: 0;
@@ -231,8 +244,8 @@
   left: calc(50% + 39px);
 }
 .actor.chosen .port {
-  background: var(--lime);
-  border-color: #deeecf;
+  --port-fill: var(--lime);
+  --port-line: #deeecf;
 }
 .lead-marker {
   position: absolute;
