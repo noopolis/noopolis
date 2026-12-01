@@ -16,6 +16,9 @@ export function loadWorlds(): Promise<Worlds> {
   return pending;
 }
 
+// Resolves once a download the page already started has finished (or failed); at once when none has.
+export const worldsSettled = (): Promise<void> => (pending ?? Promise.resolve()).then(() => {}, () => {});
+
 // The engines when they are already here, without waiting.
 export const loadedWorlds = (): Worlds | null => ready;
 

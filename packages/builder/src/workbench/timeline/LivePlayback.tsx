@@ -9,7 +9,7 @@ import { SkyDial } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { LiveSettings } from "./LiveSettings.tsx";
 import { LiveTransit, LiveVehicles } from "./LiveVehicles.tsx";
-import { afterLayers, LoadProgress, trackLayer } from "../shared/index.ts";
+import { afterLayers, LoadProgress, trackLayer, worldsSettled } from "../shared/index.ts";
 import { eventLines, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 
 // The world the dock draws into.
@@ -40,8 +40,6 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
     let open = true, frame = 0;
     const done = trackLayer("session");
     void afterLayers(["layout", "world"]).then(() => {
-      // Prefetch the next chunk while the input compiles; the session opens once both are here.
-      if (open) loadEngine().catch(() => {});
       if (open) frame = requestAnimationFrame(() => setTimeout(() => {
         if (!open) return;
         setPrepared(inputFor(project));
@@ -51,6 +49,17 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
     return () => { open = false; cancelAnimationFrame(frame); done(); };
   }, [project, revision]);
   const worker = React.useRef<Worker | null>(null), busy = React.useRef(false);
+  // The engines download once the world's own chunk is in, and a worker starts reading them while the main
+  // thread compiles the input; the session then opens on that worker.
+  const warm = React.useRef<Worker | null>(null);
+  React.useEffect(() => {
+    let open = true;
+    if (!hasSession(project)) return;
+    void worldsSettled().then(loadEngine).then(() => {
+      if (open && !worker.current && !warm.current) warm.current = openWorldWorker();
+    }, () => {});
+    return () => { open = false; warm.current?.terminate(); warm.current = null; };
+  }, []);
   // A step the worker has not answered yet; the dock shows it as aria-busy so a paused or hidden dock is known to be still.
   const [stepping, setStepping] = React.useState(false);
   const pending = (on: boolean): void => { busy.current = on; setStepping(on); };
@@ -137,7 +146,10 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
     };
     loadEngine().then(() => {
       if (!open) return;
-      try { start(openWorldWorker()); }
+      try {
+        start(warm.current ?? openWorldWorker());
+        warm.current = null;
+      }
       catch (err) { pending(false); setError(messageOf(err)); }
     }, (err: unknown) => { if (open) { pending(false); setError(messageOf(err)); } });
     return () => {
