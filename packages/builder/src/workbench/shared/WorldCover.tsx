@@ -1,9 +1,9 @@
 // A still picture of a project in one skin, drawn when it scrolls into view, and a skin's example picture.
 import * as React from "react";
 import type { SkinDefinition, Society } from "@noopolis/model";
-import { sceneThumbnail } from "../../worlds/manifest.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { skinPreviewUrl } from "./routes.ts";
+import { withWorlds } from "./worlds.ts";
 
 const scenes: Partial<Record<string, string>> = { city: "Neighborhood", house: "Household", summit: "Summit hall" };
 
@@ -18,7 +18,7 @@ export function WorldCover({ project, kind, label }: WorldCoverProps): React.JSX
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry?.isIntersecting) return;
       observer.disconnect();
-      setUrl(sceneThumbnail(project, kind));
+      withWorlds((worlds) => setUrl(worlds.sceneThumbnail(project, kind)));
     }, { rootMargin: "120px" });
     observer.observe(target);
     return () => observer.disconnect();

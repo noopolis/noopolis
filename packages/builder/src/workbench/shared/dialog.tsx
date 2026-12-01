@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { drawIcons } from "../../ui/index.ts";
 import { FormDialog } from "../../ui/components.ts";
-import { drawRobotAvatars } from "../../worlds/manifest.ts";
+import { withWorlds } from "./worlds.ts";
 
 const roots = new WeakMap<HTMLDialogElement, Root>();
 
@@ -42,7 +42,7 @@ export function openDialog(content: React.ReactElement): HTMLDialogElement {
   flushSync(() => root.render(content));
   dialog.showModal();
   drawIcons(dialog);
-  drawRobotAvatars(dialog);
+  withWorlds((worlds) => worlds.drawRobotAvatars(dialog));
   const first = dialog.querySelector<HTMLElement>("input:not([type=checkbox]),textarea,select")
     ?? dialog.querySelector<HTMLElement>('[type="submit"]');
   first?.focus();

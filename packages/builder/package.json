@@ -71,7 +71,11 @@
     "./drivers/*": "./scripts/*-driver.ts"
   },
   "imports": {
-    "#registry": "./scripts/marketplace.js"
+    "#registry": "./scripts/marketplace.js",
+    "#engine-payload": {
+      "browser": "./src/simulation/live/engine-payload-browser.ts",
+      "default": "./src/simulation/live/engine-payload.ts"
+    }
   },
   "files": [
     "dist/",

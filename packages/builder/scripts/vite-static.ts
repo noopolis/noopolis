@@ -3,6 +3,7 @@ import path from "node:path";
 import type { Plugin } from "vite";
 import { packageFile } from "./package-file.ts";
 import { legacyPages, pagePaths } from "@noopolis/model";
+import { routePage, withShell } from "./vite-shell.ts";
 
 const assetType: Record<string, string> = { ".webp": "image/webp", ".woff2": "font/woff2" };
 
@@ -31,6 +32,25 @@ function offlineCss(file: BundleFile, bundle: Bundle, base: string): string {
   });
 }
 
+// The offline file opens any page from its ?page= parameter, so it carries the browsing and the editor shells
+// and a one-line head script shows the right one before the body paints (the browsing shell without scripts).
+const offlineShells = (html: string): string => {
+  const browse = withShell(html, "home").match(/<div id="app">([\s\S]*)<!--\/shell--><\/div>/)?.[1] ?? "";
+  const editor = withShell(html, "map").match(/<div id="app">([\s\S]*)<!--\/shell--><\/div>/)?.[1] ?? "";
+  const pick = "<script>document.documentElement.dataset.shell=/[?&]page=(canvas|agents)(&|$)/.test(location.search)?\"editor\":\"browse\"</script>";
+  const hide = "<style>html:not([data-shell=editor]) #app>.shell[data-shell=static]:not(.browse-shell)," +
+    "html[data-shell=editor] #app>.browse-shell[data-shell=static]{display:none}</style>";
+  return withShell(html, "home").replace(/<div id="app">[\s\S]*?<!--\/shell--><\/div>/, () => '<div id="app">' + browse + editor + "<!--/shell--></div>")
+    .replace("</head>", () => pick + hide + "</head>");
+};
+
+// Vite fills in each dynamic import's preload list per chunk; in the inlined output nothing is left to preload.
+const inlined = (code: string): string => code.replaceAll("__VITE_PRELOAD__", "void 0");
+
+// Two outputs build the app: the split one the site serves (three.js, the world engines and the simulation
+// engines in lazy chunks), and one with every dynamic import inlined, which becomes the single offline file.
+export const offlineOutput = { inlineDynamicImports: true, entryFileNames: "offline/[name].js", assetFileNames: "offline/[name][extname]" };
+
 export function staticPages(): Plugin {
   let base = "./";
   return {
@@ -38,31 +58,39 @@ export function staticPages(): Plugin {
     apply: "build",
     enforce: "post",
     configResolved(config) { base = config.base; },
-    async generateBundle(_options, output) {
+    async generateBundle(options, output) {
       const bundle = output as unknown as Bundle;
       const html = text(bundle["index.html"], "index.html");
       const files = Object.values(bundle);
+      const emit = (fileName: string, source: string) => this.emitFile({ type: "asset", fileName, source });
+      const license = await readFile(packageFile("@fontsource-variable/dm-sans", "LICENSE"), "utf8");
+
+      if (!(options as { inlineDynamicImports?: boolean }).inlineDynamicImports) {
+        // A plain file server can resolve direct visits to each route, even under a subfolder, and each
+        // route's HTML carries its own page's shell.
+        const routes: string[] = [...Object.values(pagePaths as Record<string, string>), ...Object.keys(legacyPages)];
+        for (const route of new Set(routes)) {
+          if (!route || route === "index.html") continue;
+          const page = withShell(html, routePage(route.replace(/\.html$/, "")));
+          if (route.endsWith(".html")) emit(route, page);
+          else emit(route + "/index.html", page.replaceAll('="./assets/', '="../assets/'));
+        }
+        emit("font-license.txt", license);
+        return;
+      }
+
       const script = files.find((file) => file.type === "chunk" && file.isEntry);
       const style = files.find((file) => file.fileName.endsWith(".css"));
       if (!style) throw Error("Missing the stylesheet in the build.");
-      const emit = (fileName: string, source: string) => this.emitFile({ type: "asset", fileName, source });
-
-      // A plain file server can resolve direct visits to each route, even under a subfolder.
-      const nested = html.replaceAll('="./assets/', '="../assets/');
-      const routes: string[] = [...Object.values(pagePaths as Record<string, string>), ...Object.keys(legacyPages)];
-      for (const route of new Set(routes)) {
-        if (!route || route === "index.html") continue;
-        if (route.endsWith(".html")) emit(route, html);
-        else emit(route + "/index.html", nested);
-      }
-
-      const license = await readFile(packageFile("@fontsource-variable/dm-sans", "LICENSE"), "utf8");
-      emit("font-license.txt", license);
-      const offline = html
-        .replace(/<script\b[^>]*\bsrc="[^"]+"[^>]*><\/script>/, () =>
-          '<script type="module">' + text(script, "the entry script").replace(/<\/script/gi, "<\\/script") + "</script>")
+      // The shell and its styles come first; the one inlined module runs after the body has painted.
+      const offline = offlineShells(html)
+        .replace(/<script\b[^>]*\bsrc="[^"]+"[^>]*><\/script>\s*/, "")
+        .replace("</body>", () =>
+          '<script type="module">' + inlined(text(script, "the entry script")).replace(/<\/script/gi, "<\\/script") + "</script>\n</body>")
         .replace(/<link\b[^>]*\brel="stylesheet"[^>]*>/, () => "<style>" + offlineCss(style, bundle, base) + "</style>")
         .replace("</head>", () => "<!--\n" + license.replaceAll("--", "  ") + "\n-->\n</head>");
+      // This output only makes the offline file; the split output writes everything else.
+      for (const name of Object.keys(output)) Reflect.deleteProperty(output, name);
       emit("offline.html", offline);
     },
   };

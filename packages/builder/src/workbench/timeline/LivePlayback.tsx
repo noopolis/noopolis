@@ -4,12 +4,13 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { mergeRoadChanges, readPublicTransport, type Society } from "@noopolis/model";
 import { saveDownload } from "../../simulation/export/index.ts";
-import { checkWorldInput, frameTransition, openWorldWorker, type LiveFrame } from "../../simulation/live/index.ts";
+import { checkWorldInput, frameTransition, loadEngine, openWorldWorker, type LiveFrame } from "../../simulation/live/index.ts";
 import { SkyDial } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { LiveSettings } from "./LiveSettings.tsx";
 import { LiveTransit, LiveVehicles } from "./LiveVehicles.tsx";
-import { eventLines, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine } from "./live-log.ts";
+import { LoadProgress, trackLayer } from "../shared/index.ts";
+import { eventLines, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 
 // The world the dock draws into.
 export interface LiveView { setLiveFrame(frame: object | null, animate?: boolean): void }
@@ -31,7 +32,19 @@ interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | null | 
 const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function LivePlayback({ project, revision, target, handle, persist }: LivePlaybackProps): React.JSX.Element | null {
-  const prepared = React.useMemo(() => inputFor(project), [project, revision]);
+  // The session input compiles the whole design, so it waits for the frame after the shell has painted.
+  const [prepared, setPrepared] = React.useState<PreparedInput | null>(null);
+  React.useEffect(() => {
+    // The last input stays until the new one is ready, so an edit with the same input keeps the session playing.
+    let open = true;
+    const done = trackLayer("session");
+    const frame = requestAnimationFrame(() => setTimeout(() => {
+      if (!open) return;
+      setPrepared(inputFor(project));
+      done();
+    }));
+    return () => { open = false; cancelAnimationFrame(frame); done(); };
+  }, [project, revision]);
   const worker = React.useRef<Worker | null>(null), busy = React.useRef(false);
   // A step the worker has not answered yet; the dock shows it as aria-busy so a paused or hidden dock is known to be still.
   const [stepping, setStepping] = React.useState(false);
@@ -76,45 +89,60 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
   React.useEffect(() => {
     setOutput(null); setError(""); setEntries([]); previousFrame.current = null; frameRef.current = null; playback.current = {};
     roads.current = { edits: [], preview: null };
-    const input = prepared.input;
+    const input = prepared?.input;
+    if (!prepared) return;
     if (!input) { handle.current?.setLiveFrame(null); return; }
-    let engine: Worker;
-    try { engine = openWorldWorker(); }
-    catch (err) { setError(messageOf(err)); return; }
-    worker.current = engine;
+    let engine: Worker | null = null, open = true;
     pending(true);
-    engine.onmessage = (event) => {
-      const data = replyOf(event);
-      if (data.type === "road-error") {
-        panelRef.current?.querySelector("#orbit")?.dispatchEvent(new CustomEvent("noopolis-road-error", { detail: data }));
-        return;
-      }
-      if (data.type === "road-changed") {
-        roads.current.edits = mergeRoadChanges(roads.current.edits, [data.change]);
-        roads.current.preview = { closedRoads: data.closedRoads, roadsNextPass: data.nextPass };
-        show(playback.current.shown || frameRef.current);
-        const design = projectRef.current;
-        design.liveSession ??= {};
-        design.liveSession.roadChanges = mergeRoadChanges(design.liveSession.roadChanges, [data.change]);
-        persist(false, { keepPlaying: true });
-        return;
-      }
-      pending(false);
-      if (data.type === "error") { setError(data.message); setRunning(false); return; }
-      if (data.type !== "frame") return;
-      roads.current.preview = null;
-      if (!data.frame.daylight && Number.isFinite(data.localMinute)) data.frame = { ...data.frame, localMinute: data.localMinute ?? 0 };
-      previousFrame.current = frameRef.current;
-      frameRef.current = data.frame;
-      const lines = eventLines(data, projectRef.current, input);
-      setEntries(old => [...(data.frame.tick === 0 ? [] : old), ...lines].slice(-80));
-      setOutput(data);
+    // The engines arrive in their own chunk; nothing above the dock waits for them.
+    const engines = trackLayer("simulation");
+    const start = (opened: Worker): void => {
+      engine = opened;
+      worker.current = opened;
+      opened.onmessage = (event) => {
+        const data = replyOf(event);
+        if (data.type === "road-error") {
+          panelRef.current?.querySelector("#orbit")?.dispatchEvent(new CustomEvent("noopolis-road-error", { detail: data }));
+          return;
+        }
+        if (data.type === "road-changed") {
+          roads.current.edits = mergeRoadChanges(roads.current.edits, [data.change]);
+          roads.current.preview = { closedRoads: data.closedRoads, roadsNextPass: data.nextPass };
+          show(playback.current.shown || frameRef.current);
+          const design = projectRef.current;
+          design.liveSession ??= {};
+          design.liveSession.roadChanges = mergeRoadChanges(design.liveSession.roadChanges, [data.change]);
+          persist(false, { keepPlaying: true });
+          return;
+        }
+        pending(false);
+        engines();
+        if (data.type === "error") { setError(data.message); setRunning(false); return; }
+        if (data.type !== "frame") return;
+        roads.current.preview = null;
+        if (!data.frame.daylight && Number.isFinite(data.localMinute)) data.frame = { ...data.frame, localMinute: data.localMinute ?? 0 };
+        previousFrame.current = frameRef.current;
+        frameRef.current = data.frame;
+        const lines = eventLines(data, projectRef.current, input);
+        setEntries(old => [...(data.frame.tick === 0 ? [] : old), ...lines].slice(-80));
+        setOutput(data);
+      };
+      opened.onerror = (event) => { pending(false); setError(event.message || "The world worker could not open."); setRunning(false); };
+      opened.postMessage({ type: "open", input });
     };
-    engine.onerror = (event) => { pending(false); setError(event.message || "The world worker could not open."); setRunning(false); };
-    engine.postMessage({ type: "open", input });
-    return () => { engine.terminate(); worker.current = null; recorder.current?.terminate(); recorder.current = null; };
-  }, [prepared.key, project.id, handle]);
-  React.useEffect(() => { setRecording(false); }, [prepared.key]);
+    loadEngine().then(() => {
+      if (!open) return;
+      try { start(openWorldWorker()); }
+      catch (err) { pending(false); setError(messageOf(err)); }
+    }, (err: unknown) => { if (open) { pending(false); setError(messageOf(err)); } });
+    return () => {
+      open = false;
+      engines();
+      engine?.terminate();
+      worker.current = null; recorder.current?.terminate(); recorder.current = null;
+    };
+  }, [prepared?.key, !prepared, project.id, handle]);
+  React.useEffect(() => { setRecording(false); }, [prepared?.key]);
   React.useEffect(() => { if (target) show(playback.current.shown || frameRef.current); }, [target, handle]);
   React.useLayoutEffect(() => {
     if (!target || !output || !visible) return;
@@ -191,11 +219,11 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
       finish();
     };
     runner.onerror = (e) => { setError(e.message || "The recording could not finish."); finish(); };
-    runner.postMessage({ type: "record", input: prepared.input, roadChanges: roads.current.edits });
+    runner.postMessage({ type: "record", input: prepared?.input, roadChanges: roads.current.edits });
   }
-  if (!target || (!prepared.input && !prepared.error)) return null;
-  const input = prepared.input;
-  const failure = prepared.error || error;
+  if (!target || (prepared ? !prepared.input && !prepared.error : !hasSession(project))) return null;
+  const input = prepared?.input;
+  const failure = prepared?.error || error;
   const w = output?.frame.weather;
   const phase = output?.frame.daylight?.phase;
   const sky = [phase && (phase[0] ?? "").toUpperCase() + phase.slice(1), w && weatherText(w, phase)].filter(Boolean).join(" · ");
@@ -252,6 +280,7 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
       <ol className="live-log">{entries.slice(-12).reverse().map((e, i) => <li key={i}><span>{e.tick}</span>{e.text}</li>)}</ol>
       <button className="button outline" type="button" disabled={recording} onClick={downloadRun} title="Record the current design from tick zero as JSONL">{recording ? "Recording…" : "Download session"}</button></>}
     </section>}
+    {!panel && <LoadProgress />}
   </div>, target);
 }
 

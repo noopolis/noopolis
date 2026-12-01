@@ -216,6 +216,8 @@
   background: rgb(20 24 25 / 0.9); box-shadow: 0 16px 40px rgb(4 8 10 / 0.45); backdrop-filter: blur(14px);
 }
 
+.editor-deck [data-pane="world"] .load-progress { top: auto; bottom: calc(100% + 6px); }
+
 /* Touch-size targets whenever the pane is narrower than a desktop. */
 @container orbit-stage (max-width: 1080px) {
   .world-hud :is(.city-toolbar-panel, .building-toolbar) > *, .city-intervene-toggle,
