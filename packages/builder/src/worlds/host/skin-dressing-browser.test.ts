@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { STORAGE, type Society } from "@noopolis/model";
+import { STORAGE, isCivicPlaceKind, type Society } from "@noopolis/model";
+import { skins } from "../contract/index.ts";
 import { openPlaceFinder } from "../../../scripts/place-finder-driver.ts";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { options, open } from "./skin-browser-test-support.ts";
@@ -10,13 +11,21 @@ import type { Locator } from "playwright-core";
 const romanModels = new Set(["cart", "horse", "carriage", "ox-wagon", "sailboat"]);
 const romanDressing = ["crossing:stepping-stones", "foot:packed-earth", "lamp:torch", "road:stone-paving"];
 const romanTransit = ["rail:cart-ruts", "station:portico", "stop:milestone"];
+// Each civic place the scene drew, as kind:model, must be in the Roman skin's own model for that kind.
+const romanPlaces = new Set(Object.entries(skins.get("roman-empire")?.places ?? {}).map(([kind, dressed]) => kind + ":" + dressed.model));
+const allRoman = (places: string[]): void => {
+  assert.ok(places.length > 0, "the scene draws civic places");
+  for (const place of places) assert.ok(romanPlaces.has(place), place + " is a Roman model");
+};
 
 // The pane's own inventory: what the scene was dressed in, and each drawn vehicle as mode:model.
-async function inventory(pane: Locator): Promise<{ dressing: string[]; vehicles: [string, string][] }> {
-  const dressing = String(await pane.getAttribute("data-dressing")).split(" ");
+async function inventory(pane: Locator): Promise<{ dressing: string[]; places: string[]; vehicles: [string, string][] }> {
+  const all = String(await pane.getAttribute("data-dressing")).split(" ");
+  const civic = (style: string): boolean => isCivicPlaceKind(style.split(":")[0]);
+  const dressing = all.filter((style) => !civic(style)), places = all.filter(civic);
   const vehicles = String(await pane.getAttribute("data-live-vehicle-models")).split(" ").filter(Boolean)
     .map((pair): [string, string] => { const [mode = "", model = ""] = pair.split(":"); return [mode, model]; });
-  return { dressing, vehicles };
+  return { dressing, places, vehicles };
 }
 
 test("Roman Empire dropped on Canal Metropolis re-dresses the same layout in Roman art and words", options, async (t) => {
@@ -43,6 +52,7 @@ test("Roman Empire dropped on Canal Metropolis re-dresses the same layout in Rom
   const after = await inventory(roman);
   for (const style of [...romanDressing, ...romanTransit]) assert.ok(after.dressing.includes(style), style + " in " + after.dressing.join(" "));
   assert.equal(after.dressing.length, romanDressing.length + romanTransit.length, after.dressing.join(" "));
+  allRoman(after.places);
   assert.ok(after.vehicles.length >= 3, JSON.stringify(after.vehicles));
   for (const [mode, model] of after.vehicles) assert.ok(romanModels.has(model), mode + " is drawn as " + model);
   assert.deepEqual(new Set(after.vehicles.map(([mode]) => mode)), new Set(before.vehicles.map(([mode]) => mode)),
@@ -62,7 +72,9 @@ test("the Roman Empire society draws its own roads, lamps and vehicles in the sa
   const page = await open(t, registryDocument("society/roman-empire"));
   const pane = page.locator('.orbit-pane[data-skin="roman-empire"][data-world-layout="roman-empire"][data-live-vehicle-models*=":"]');
   await pane.waitFor();
-  const { dressing, vehicles } = await inventory(pane);
+  const { dressing, places, vehicles } = await inventory(pane);
+  allRoman(places);
+  assert.ok(["city-hall:curia", "plaza:forum", "temple:pediment-temple", "stadium:amphitheatrum", "baths:thermae"].every((p) => places.includes(p)), places.join(" "));
   for (const style of romanDressing) assert.ok(dressing.includes(style), style + " in " + dressing.join(" "));
   assert.ok(dressing.every((style) => [...romanDressing, ...romanTransit].includes(style)), dressing.join(" "));
   assert.ok(vehicles.length > 0);

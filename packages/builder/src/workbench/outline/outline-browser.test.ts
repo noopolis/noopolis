@@ -42,7 +42,7 @@ test("the outline shows the skin, behavior and contents, and selects, renames, s
   assert.equal(await outline.getByLabel("Skin", { exact: true }).inputValue(), "metropolis");
   const section = (kind: string) => outline.locator('[data-section="' + kind + '"]');
   const count = (kind: string) => section(kind).locator(".outline-count").innerText();
-  assert.deepEqual(await Promise.all(["organization", "household", "agent", "place", "transport"].map(count)), ["16", "50", "200", "5", "2"]);
+  assert.deepEqual(await Promise.all(["organization", "household", "agent", "place", "transport"].map(count)), ["24", "50", "200", "5", "2"]);
   await outline.getByRole("img", { name: "Canal Metropolis in the Metropolis skin" }).waitFor();
   await capture(page, "outline-open");
 
@@ -81,17 +81,17 @@ test("the outline shows the skin, behavior and contents, and selects, renames, s
   await confirm.getByRole("button", { name: "Remove organization" }).click();
   await outline.getByRole("status").getByText("Removed Canal Ledger Press.").waitFor();
   assert.equal(await row("Canal Ledger Press").count(), 0);
-  assert.equal(await count("organization"), "15");
+  assert.equal(await count("organization"), "23");
   const without = await saved(page);
   assert.equal(without.teams.some((team) => team.id === "lockside-works"), false);
   assert.equal(without.people.some((person) => person.teamIds.includes("lockside-works")), false);
   await page.locator('.orbit-pane[data-skin="roman-empire"][data-live-tick="0"]').waitFor();
-  assert.match(await heading.innerText(), /30 buildings/, "the live world drops the building");
+  assert.match(await heading.innerText(), /38 buildings/, "the live world drops the building");
   await capture(page, "outline-removed");
   await outline.getByRole("button", { name: "Undo" }).click();
   await outline.getByText("Canal Ledger Press is back in the simulation.").waitFor();
   await row("Canal Ledger Press").waitFor();
-  assert.equal(await count("organization"), "16");
+  assert.equal(await count("organization"), "24");
   assert.deepEqual(await saved(page), dressed);
-  assert.match(await heading.innerText(), /31 buildings/);
+  assert.match(await heading.innerText(), /39 buildings/);
 });

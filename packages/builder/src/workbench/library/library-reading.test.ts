@@ -98,14 +98,14 @@ test("the City preview follows the same Canal Ward resident between home and wor
   await page.goto(address.href);
   const viewer = page.getByRole("dialog", { name: "City", exact: true });
   const summary = viewer.locator(".map-title p");
-  assert.equal(await summary.innerText(), "50 homes · 5 schools · 5 workplaces · 200 residents");
+  assert.equal(await summary.innerText(), "50 homes · 5 schools · 13 workplaces · 200 residents");
   await choosePlace(viewer, "home-alder");
   await viewer.getByRole("button", { name: "Inspect Relay-001", exact: true }).click();
   await viewer.getByRole("status").getByText("Community reporter").waitFor();
   const resident = viewer.locator(".city-resident.chosen");
   assert.equal(await resident.getAttribute("data-orbit-id"), "relay-001");
   await viewer.getByRole("button", { name: "The Canal Ledger", exact: true }).click();
-  assert.equal(await summary.innerText(), "22 agents · 22 desks · 2 floors");
+  assert.equal(await summary.innerText(), "21 agents · 21 desks · 2 floors");
   assert.equal(await resident.getAttribute("data-orbit-id"), "relay-001");
   await viewer.getByRole("button", { name: "Alder household", exact: true }).click();
   assert.equal(await viewer.locator(".city-pane").getAttribute("data-city-scope"), "home-alder");
