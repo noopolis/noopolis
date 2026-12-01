@@ -5,10 +5,10 @@ import type { WorldDressing } from "./world-engine.ts";
 
 export const plainDressing: WorldDressing = Object.freeze({ skin: "", artSet: "", vocabulary: {}, transport: {}, networks: {}, furniture: {}, places: {} });
 
-export function dressingOf(skin: Pick<SkinDefinition, "id" | "artSet" | "vocabulary" | "transport" | "networks" | "furniture" | "places"> | undefined): WorldDressing {
+export function dressingOf(skin: Pick<SkinDefinition, "id" | "artSet" | "vocabulary" | "transport" | "networks" | "furniture" | "places" | "characters"> | undefined): WorldDressing {
   if (!skin) return plainDressing;
   return Object.freeze({ skin: skin.id, artSet: skin.artSet, vocabulary: skin.vocabulary, transport: skin.transport, networks: skin.networks,
-    furniture: skin.furniture, places: skin.places });
+    furniture: skin.furniture, places: skin.places, ...(skin.characters && { characters: skin.characters }) });
 }
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);

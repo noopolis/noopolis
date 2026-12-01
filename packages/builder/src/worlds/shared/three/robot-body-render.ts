@@ -127,14 +127,15 @@ function motionTick(motion: unknown): number | undefined {
   return "tick" in motion && typeof motion.tick === "number" ? motion.tick : undefined;
 }
 
-function bodyParts<K>({ body, item, idle, id, at, scale }: Candidate<K>, tick: number | undefined): BodyPart[] {
+function bodyParts<K>({ body, item, idle, id, at, scale }: Candidate<K>, tick: number | undefined,
+  outfits: CityMesh["outfits"]): BodyPart[] {
   const heading = body.heading ?? item.heading ?? 0;
   const turn = body.heading === undefined && item.turn ? item.turn : [Math.cos(heading), Math.sin(heading)];
   const step = body.posture === "standing" ? item.step || 0 : 0;
   const ink = body.ink ?? item.ink ?? [];
   const motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick) : null;
   const gaze = motion?.headYaw ? [Math.cos(heading + motion.headYaw), Math.sin(heading + motion.headYaw)] : turn;
-  return detailedRobotParts(body.hardware, body.posture).map((mesh, i): BodyPart =>
+  return detailedRobotParts(body.hardware, body.posture, outfits?.get(id)).map((mesh, i): BodyPart =>
     ({ mesh, id, at, scale, turn: i ? gaze : turn, step, ink, deformation: motion?.deformation }));
 }
 
@@ -180,7 +181,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     candidates.length = limit;
   }
   for (const candidate of candidates) {
-    const { item, body, layer } = candidate, parts = bodyParts(candidate, motionTick(motion));
+    const { item, body, layer } = candidate, parts = bodyParts(candidate, motionTick(motion), mesh.outfits);
     idleVisible ||= candidate.idle;
     if (candidate.traffic) {
       moving ??= new Map();

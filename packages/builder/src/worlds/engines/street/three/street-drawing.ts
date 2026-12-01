@@ -3,8 +3,8 @@ import { asMesh } from "../../../shared/three/city-mesh.ts";
 import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { drawSignLine } from "../../../shared/three/city-sign-type.ts";
 import { floatParkName, mountRoofName } from "../../../shared/three/city-signs.ts";
-import { transportKindIds, transportKindOf } from "@noopolis/model";
-import type { FurnitureDressing, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
+import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/model";
+import type { CharacterDressing, FurnitureDressing, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import type { StreetDressing } from "../layout/street-dressing.ts";
@@ -36,6 +36,7 @@ export interface StreetSkin {
   networks?: Readonly<Partial<Record<TransportNetwork, NetworkDressing>>>;
   furniture?: Readonly<FurnitureDressing>;
   places?: Readonly<PlaceDressings>;
+  characters?: Readonly<CharacterDressing> | undefined;
   transport?: Readonly<Partial<Record<TransportKindId, Readonly<TransportDressing>>>>;
 }
 
@@ -60,6 +61,8 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
     if (architecture) scene.dressedAs = architecture;
     scene.vehicleModels = vehicleModels;
     scene.dressed = inventory;
+    // The agents' clothes are looks only: the session never builds with them.
+    scene.mesh.outfits = societyOutfits(project, skin.characters);
     return scene;
   });
 }

@@ -5,6 +5,8 @@ import type { RobotHardware } from "../layout/robot-hardware.ts";
 import { alloy, capsule, graphite, instanceEnamel as enamel, panel, ringPoints, shell } from "./robot-body-geometry.ts";
 
 const widths = [.241, .259, .241];
+// Half the helmet's width across, in metres: where headwear sits.
+export const helmetWidth = (head: number): number => widths[head] ?? .241;
 const heights = [.174, .167, .184];
 const corners = [.77, .31, .90];
 const phosphors = ["#aff8df", "#fbd289", "#b3dfff"];

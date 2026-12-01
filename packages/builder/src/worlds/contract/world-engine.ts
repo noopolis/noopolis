@@ -1,6 +1,6 @@
 // The seam between the editor and a drawing engine. Every engine in ../manifest.ts satisfies
 // WorldEngine; a later engine (React panes, three.js scenes) replaces one entry at a time.
-import type { EngineId, FurnitureDressing, NetworkDressing, PlaceDressings, SkinDefinition, Society, TransportDressing, TransportKindId, TransportNetwork } from "@noopolis/model";
+import type { CharacterDressing, EngineId, FurnitureDressing, NetworkDressing, PlaceDressings, SkinDefinition, Society, TransportDressing, TransportKindId, TransportNetwork } from "@noopolis/model";
 
 export type { EngineId };
 
@@ -17,6 +17,8 @@ export interface WorldDressing {
   readonly networks: Readonly<Partial<Record<TransportNetwork, NetworkDressing>>>;
   readonly furniture: Readonly<FurnitureDressing>;
   readonly places: Readonly<PlaceDressings>;
+  // How agents are dressed by civic role and workplace; unset keeps the bare robots.
+  readonly characters?: Readonly<CharacterDressing> | undefined;
 }
 
 // The editor's view state. Engines read the fields they know and may keep their camera here.

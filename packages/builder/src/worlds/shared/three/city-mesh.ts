@@ -2,6 +2,7 @@
 // and the vertex spans of each agent figure. Layout records the faces; this file only derives the buffers.
 import { citySolids, faceCorners } from "../layout/city-solids.ts";
 import type { CitySolids } from "../layout/city-solids.ts";
+import type { OutfitId } from "@noopolis/model";
 
 export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies } from "../layout/city-solids.ts";
 export type { CitySolids, Lamp, Material, MeshFace, MeshOwner, MeshSink, Paint, Posture, SeatedBody } from "../layout/city-solids.ts";
@@ -11,6 +12,8 @@ export interface CityMesh extends CitySolids {
   readonly figures: Map<string, [number, number][]>;
   // A body model's reach from its origin, set by the robot and vehicle builders for culling.
   radius?: number;
+  // The outfit a skin dresses each agent in, by person id, for the detailed bodies drawn over this scene.
+  outfits?: ReadonlyMap<string, OutfitId>;
 }
 
 // Extends solids in place with buffers that follow their faces. Faces are only ever appended, so each read
