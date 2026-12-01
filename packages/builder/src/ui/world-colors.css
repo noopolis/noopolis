@@ -8,11 +8,11 @@
   --city-map-stage-fill-2: var(--brand-soft);
   --city-map-stage-fill-3: var(--world-stage-center);
   --city-map-stage-fill-4: var(--world-stage-edge);
-  --city-facade-fill: var(--soft);
-  --city-facade-stroke: var(--line-control);
-  --city-partition-fill: var(--soft);
-  --city-partition-stroke: var(--line-subtle);
-  --city-perimeter-stroke: var(--line-control);
+  --city-facade-fill: var(--cutaway-fill);
+  --city-facade-stroke: var(--cutaway-stroke);
+  --city-partition-fill: var(--cutaway-partition-fill);
+  --city-partition-stroke: var(--cutaway-partition-stroke);
+  --city-perimeter-stroke: var(--cutaway-perimeter);
   --city-floor-stepper-ink: var(--text-strong);
   --city-floor-stepper-fill: var(--glass-strong);
   --city-floor-stepper-line: var(--line-control);
