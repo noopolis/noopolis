@@ -1,7 +1,7 @@
 import { teamFields } from "@noopolis/model";
 import type { Person, Society, Team, Trip } from "@noopolis/model";
 import { addCanalRoutines } from "./canal-routines.ts";
-import { addCivicCenter } from "./canal-civic.ts";
+import { addCivicCenter, addWardCouncil } from "./canal-civic.ts";
 import { applyWorldActivities } from "../world/index.ts";
 
 // id, name, street, workplace and its two daytime roles.
@@ -86,7 +86,7 @@ function trip(
   return { id, from, to, departure, mode, minutes, channels: [channel] };
 }
 
-export function canalWard(householdCount = 50, civic = false): Society {
+export function canalWard(householdCount = 50, civic = false, government = false): Society {
   const population = wardPopulation(householdCount);
   const s: Society = {
     id: householdCount === 50 ? "canal-ward" : "canal-ward-" + householdCount,
@@ -164,6 +164,7 @@ export function canalWard(householdCount = 50, civic = false): Society {
     tie(a, b, "Is extended family of", "They visit each other and exchange family news across households.");
   }
   if (civic) addCivicCenter(s);
+  if (civic && government) addWardCouncil(s);
   for (const district of s.teams.filter((t) => !t.parentId))
     districtRooms(district, s.teams.filter((t) => t.parentId === district.id));
   s.description = population + " residents in " + householdCount + (householdCount === 1 ? " family." : " families.") +

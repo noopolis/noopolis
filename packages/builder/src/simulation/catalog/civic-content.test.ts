@@ -1,0 +1,65 @@
+// The registry's governments: the Senate of Rome in the Curia and the Canal Ward Council in its city hall. Each
+// compiles its roles and rulebook tool to Spawnfile and its laws to Simfile, and its agenda plays in the
+// deterministic browser run as world.act events. Canal Metropolis, built from the same ward, stays without one.
+import { test } from "vitest";
+import assert from "node:assert/strict";
+import { parse } from "yaml";
+import { civicEventOf, validateSociety, type Society } from "@noopolis/model";
+import { projectFiles } from "../export/index.ts";
+import { sessionInput } from "../live/index.ts";
+import { loadEngine, must, textFile } from "../world/world-test-support.ts";
+import { registryWorld } from "./presets.ts";
+
+interface Decision { id: string; agent: string; tick: number }
+interface AgentManifest { environment?: { mcp_servers?: { name: string; tools?: string[] }[] } }
+
+async function playedLaws(project: Society, until: number): Promise<[number, string, number][]> {
+  const engine = await loadEngine();
+  const session = engine.createSession(sessionInput(projectFiles(project)));
+  const laws: [number, string, number][] = [];
+  for (let tick = 0; tick <= until; tick++)
+    for (const event of session.step().events) {
+      const law = civicEventOf(project, event);
+      if (law) laws.push([tick, law.change.id, law.version]);
+    }
+  return laws;
+}
+
+test("the Senate of Rome sits in the Curia and plays its agenda as Simfile acts", { timeout: 120_000 }, async () => {
+  const rome = validateSociety(registryWorld("society/roman-empire"));
+  assert.equal(rome.civics?.government?.seat, "rome-curia");
+  const files = projectFiles(rome);
+  const team = textFile(files, "TEAM.md");
+  assert.match(team, /## Civic order\n\nGovernment: Senate of Rome, seated in `rome-curia` \(Curia Julia\)/);
+  assert.match(team, /Rank 2, Senator \(`senator`\), reports to Consul \(`consul`\)\. May read the rulebook, enact, amend and repeal rules\. Held by `toga-08`\./);
+  assert.match(textFile(files, "agents/toga-08/AGENTS.md"), /## Civic role\n\nYou are Senator \(`senator`\), rank 2\./);
+  const tools = (id: string) => (parse(textFile(files, "agents/" + id + "/Spawnfile")) as AgentManifest).environment?.mcp_servers
+    ?.find((server) => server.name === "rulebook")?.tools;
+  assert.deepEqual(tools("toga-08"), ["read_rulebook", "change_rule"]);
+  assert.deepEqual(tools("curator-07"), ["read_rulebook", "report_violation", "list_reports"]);
+  assert.deepEqual(tools("iudex-09"), ["read_rulebook", "list_reports"]);
+  assert.deepEqual(tools("tessera-01"), ["read_rulebook"]);
+  assert.ok(files["infrastructure/civics.tar"] instanceof Uint8Array);
+  const world = parse(textFile(files, "preview/Simfile")) as { variables: Record<string, { initial?: number; fed_by?: string }> };
+  assert.deepEqual(world.variables.law_no_carts_by_day, { scope: "global", range: "0..999", initial: 1, fed_by: "toga-08" });
+  assert.equal(world.variables.law_grain_dole?.initial, 0);
+  assert.equal(world.variables.civic_reports_curator_07?.fed_by, "curator-07");
+  const { decisions } = JSON.parse(textFile(files, "browser-agents.json")) as { decisions: Decision[] };
+  assert.deepEqual(decisions.filter((d) => d.id.startsWith("civic.")).map((d) => [d.id, d.agent, d.tick]),
+    [["civic.grain-dole", "toga-08", 12], ["civic.light-scale", "curator-07", 30], ["civic.carts-at-night", "toga-08", 48]]);
+  assert.deepEqual(await playedLaws(rome, 48), [[12, "grain-dole", 1], [30, "light-scale", 1], [48, "carts-at-night", 2]]);
+});
+
+test("the Canal Ward Council sits in City Hall; Canal Metropolis has no government", { timeout: 120_000 }, async () => {
+  const ward = validateSociety(registryWorld("society/canal-ward"));
+  const civics = must(ward.civics, "civics");
+  assert.equal(civics.government?.seat, "ward-hall");
+  const mayor = must(ward.people.find((p) => p.civicRole === "mayor"), "a mayor");
+  assert.ok(mayor.teamIds.includes("ward-hall"));
+  assert.equal(ward.people.filter((p) => p.civicRole === "police" && p.teamIds.includes("ward-police")).length, 1);
+  assert.deepEqual(civics.rulebook.rules.map((r) => r.id), ["lock-mooring", "quiet-hours", "towpath-cycling"]);
+  assert.deepEqual(await playedLaws(ward, 48), [[24, "towpath-litter", 1], [48, "mooring-report", 1]]);
+  const metropolis = registryWorld("society/canal-metropolis");
+  assert.equal(metropolis.civics, undefined);
+  assert.ok(metropolis.people.every((p) => p.civicRole === undefined));
+});

@@ -7,7 +7,7 @@ import { filterArchive, filterTar } from "../project/tool-wiring.ts";
 import { addScriptedHarness } from "./scripted-export.ts";
 import { civicOrderDoc, civicRoleDoc, civicsBundle, civicsTar, wireRulebook } from "../civics/civics-spawnfile.ts";
 import { civicSimfile } from "../civics/civics-simfile.ts";
-import { agentDoc, teamDoc } from "./spawnfile-docs.ts";
+import { agentDoc, teamDoc, withSection } from "./spawnfile-docs.ts";
 import type { ExportModel, ExportPerson, ExportRelation, ExportRoot, ExportTeam } from "./spawnfile-model.ts";
 export type { ExportModel, ExportPerson, ExportRelation, ExportRoot, ExportTeam } from "./spawnfile-model.ts";
 
@@ -310,7 +310,8 @@ export const compileProject = (society: Society, liveSession: LiveSessionFiles):
       (id) => up + "agents/" + id,
       (id) => "./teams/" + id,
     );
-    files[prefix + "TEAM.md"] = team.prompt ?? teamDoc(model, team, isSociety);
+    files[prefix + "TEAM.md"] = team.prompt === undefined ? teamDoc(model, team, isSociety)
+      : withSection(team.prompt, "Civic order", team.id === model.civic.home ? model.civic.order : "");
   }
   for (const person of people.values()) {
     const path = "agents/" + person.id + "/";
@@ -319,7 +320,8 @@ export const compileProject = (society: Society, liveSession: LiveSessionFiles):
     files[path + "Spawnfile"] = source;
     if (filter && !files[filterTar]) files[filterTar] = filterArchive();
     if (civic && !files[civicsTar]) files[civicsTar] = civicsBundle(society);
-    files[path + "AGENTS.md"] = person.prompt ?? agentDoc(model, person);
+    files[path + "AGENTS.md"] = person.prompt === undefined ? agentDoc(model, person)
+      : withSection(person.prompt, "Civic role", model.civic.roles.get(person.id) ?? "");
     if (person.soul !== undefined) files[path + "SOUL.md"] = person.soul;
     if (person.seed) files[path + "MEMORY.md"] = person.seed;
     if (person.toolNotes) files[path + "TOOLS.md"] = person.toolNotes;

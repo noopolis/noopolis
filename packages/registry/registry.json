@@ -17,7 +17,8 @@
         "generator": "canal-ward",
         "params": {
           "households": 50,
-          "civic": true
+          "civic": true,
+          "government": true
         }
       }
     },
