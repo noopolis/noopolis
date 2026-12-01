@@ -1,0 +1,42 @@
+import { test } from "vitest";
+import assert from "node:assert/strict";
+import { civicPlaceKindIds, placeModels } from "@noopolis/model";
+import { citySolids } from "../../../shared/layout/city-solids.ts";
+import { skins } from "../../../contract/skins.ts";
+import { civicBuilders } from "./civic-models.ts";
+
+const streetSkins = skins.all.filter((skin) => skin.engine === "street");
+
+test("every civic place kind has a name and a model in every street skin", () => {
+  assert.ok(streetSkins.length >= 3, "city, metropolis and Roman Empire are street skins");
+  for (const skin of streetSkins)
+    for (const kind of civicPlaceKindIds) {
+      const dressed = skin.places[kind];
+      assert.ok(dressed?.name && dressed.model, skin.id + " dresses " + kind);
+    }
+});
+
+test("each street skin draws its civic kinds in models of its own", () => {
+  for (const skin of streetSkins) {
+    const models = civicPlaceKindIds.map((kind) => skin.places[kind]?.model);
+    assert.equal(new Set(models).size, civicPlaceKindIds.length, skin.id + " gives every kind its own model");
+    for (const other of streetSkins)
+      if (other !== skin) assert.ok(models.every((model) => !civicPlaceKindIds.some((kind) => other.places[kind]?.model === model)),
+        skin.id + " and " + other.id + " share no model");
+  }
+});
+
+test("every place model builds a solid on a city lot and on a metropolis lot", () => {
+  for (const model of placeModels)
+    for (const lot of [{ width: 6.6, depth: 4.6, floors: 1 }, { width: 10.6, depth: 8.7, floors: 3 }]) {
+      const m = citySolids();
+      m.tag("place");
+      const built = civicBuilders[model](m, { x: 0, z: 0, front: 1, y: .3, seed: 3, ...lot });
+      const owner = m.owners.get("place");
+      assert.ok(owner && owner.faces.length > 20, model + " draws a building");
+      assert.ok(built.top > .3 && built.anchor[1] >= built.top - .01, model + " reports its roof and anchor");
+      // A model stays on its lot so it never covers the street or its neighbours.
+      assert.ok((owner.min[0] ?? 0) >= -lot.width / 2 - 1.2 && (owner.max[0] ?? 0) <= lot.width / 2 + 1.2, model + " fits its lot's width");
+      assert.ok((owner.min[2] ?? 0) >= -lot.depth / 2 - 1.6 && (owner.max[2] ?? 0) <= lot.depth / 2 + 1.6, model + " fits its lot's depth");
+    }
+});

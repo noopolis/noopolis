@@ -42,5 +42,67 @@
       "name": "Tram"
     }
   },
-  "networks": {}
+  "networks": {},
+  "places": {
+    "city-hall": {
+      "name": "City hall",
+      "model": "clock-tower-hall"
+    },
+    "courthouse": {
+      "name": "Courthouse",
+      "model": "columned-courthouse"
+    },
+    "police-station": {
+      "name": "Police station",
+      "model": "police-station"
+    },
+    "fire-station": {
+      "name": "Fire station",
+      "model": "bay-door-firehouse"
+    },
+    "hospital": {
+      "name": "Hospital",
+      "model": "glass-hospital"
+    },
+    "post-office": {
+      "name": "Post office",
+      "model": "post-office"
+    },
+    "temple": {
+      "name": "Temple",
+      "model": "spire-temple"
+    },
+    "theater": {
+      "name": "Theater",
+      "model": "playhouse"
+    },
+    "stadium": {
+      "name": "Stadium",
+      "model": "stadium-bowl"
+    },
+    "baths": {
+      "name": "Bath house",
+      "model": "bathhouse"
+    },
+    "bank": {
+      "name": "Bank",
+      "model": "bank-hall"
+    },
+    "museum": {
+      "name": "Museum",
+      "model": "gallery-museum"
+    },
+    "library": {
+      "name": "Library",
+      "model": "reading-library"
+    },
+    "archive": {
+      "name": "Records hall",
+      "model": "records-hall"
+    },
+    "plaza": {
+      "name": "Town square",
+      "model": "town-square"
+    }
+  }
 }

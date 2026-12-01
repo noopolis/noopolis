@@ -1,5 +1,6 @@
 // The design's constants and graph queries. A leaf: validation and the skin registry import it.
 import type { GraphNode, Person, Society, Team } from "./schema.ts";
+import { civicPlaceKindIds, civicPlaces } from "./place-kinds.ts";
 
 export const COLORS = ["blue", "coral", "green", "gold"];
 export const BUILDING_USES: Record<string, string> = {
@@ -17,6 +18,9 @@ export const BUILDING_USES: Record<string, string> = {
   summit:"Summit venue",
   mall: "Shopping mall",
   restaurant: "Restaurant",
+  // The civic places new to this list take their catalog label; hospital, library and archive keep theirs above.
+  ...Object.fromEntries(civicPlaceKindIds.filter((id) => !["hospital", "library", "archive"].includes(id))
+    .map((id) => [id, civicPlaces[id].label])),
 };
 
 export const CANVAS_LIMIT = 100000;

@@ -1,10 +1,17 @@
 // Every place in a world exists for a reason: the needs it serves and the hours it
 // is open. Members (residents, staff, pupils) may arrive outside those hours to open
 // up; visitors come only while the place is open. Routines read these declarations.
-export const PLACE_NEEDS = ["home", "work", "school", "shopping", "eating", "leisure"];
+import { civicPlaceKindIds, civicPlaces, placeNeeds } from "./place-kinds.ts";
+
+export const PLACE_NEEDS: string[] = [...placeNeeds];
 
 interface PlacePurpose { needs: string[]; hours: [string, string] }
+// The civic catalog's purposes first; the places declared before it keep their own below.
+const civicPurposes = Object.fromEntries(civicPlaceKindIds.map((id): [string, PlacePurpose] =>
+  [id, { needs: [...civicPlaces[id].needs], hours: civicPlaces[id].hours }]));
 const purposes: Record<string, PlacePurpose> = {
+  ...civicPurposes,
+  archive: { needs: ["work"], hours: ["07:00", "19:00"] },
   house: { needs: ["home"], hours: ["00:00", "24:00"] },
   school: { needs: ["school", "work"], hours: ["07:30", "17:00"] },
   park: { needs: ["leisure"], hours: ["06:00", "22:00"] },

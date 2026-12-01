@@ -1,7 +1,7 @@
 // The names a drawn street scene letters onto roofs, parks and station boards. The layout calls them where a name
 // belongs, so a drawn mesh keeps its face order and shell spans; three/ supplies the lettering, which may need the
 // browser's fonts. The live session builds without them: names take no room the session measures.
-import type { FurnitureDressing, FurnitureKind, FurnitureStyle, NetworkDressing, NetworkSurface, TransportNetwork } from "@noopolis/model";
+import type { FurnitureDressing, FurnitureKind, FurnitureStyle, NetworkDressing, NetworkSurface, PlaceDressings, TransportNetwork } from "@noopolis/model";
 import type { CitySolids, Material, MeshSink } from "../../../shared/layout/city-solids.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 
@@ -21,6 +21,8 @@ export interface StreetDressing {
   // The street furniture's style by kind (lamps, stops, stations, crossings). Drawn scenes only: the session builds
   // without a dressing, so a style that changes a model's shape moves nothing the simulation reads.
   furniture?: Readonly<FurnitureDressing> | undefined;
+  // The model and name of each civic place kind (a city hall drawn as a curia). Drawn scenes only, like furniture.
+  places?: Readonly<PlaceDressings> | undefined;
   // What the scene actually drew, as "kind:style" ("rail:cart-ruts", "lamp:torch"), for the view to report.
   inventory?: Set<string> | undefined;
   // The skin's name for a line's vehicles ("Carriage" for a bus), lettered on station boards.

@@ -4,7 +4,7 @@ import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { drawSignLine } from "../../../shared/three/city-sign-type.ts";
 import { floatParkName, mountRoofName } from "../../../shared/three/city-signs.ts";
 import { transportKindIds, transportKindOf } from "@noopolis/model";
-import type { FurnitureDressing, NetworkDressing, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
+import type { FurnitureDressing, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import type { StreetDressing } from "../layout/street-dressing.ts";
@@ -35,6 +35,7 @@ export const drawnNeighborhoodMesh = (city: NeighborhoodLayout): CityMesh => asM
 export interface StreetSkin {
   networks?: Readonly<Partial<Record<TransportNetwork, NetworkDressing>>>;
   furniture?: Readonly<FurnitureDressing>;
+  places?: Readonly<PlaceDressings>;
   transport?: Readonly<Partial<Record<TransportKindId, Readonly<TransportDressing>>>>;
 }
 
@@ -53,7 +54,7 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
   };
   return build && ((project, furniture, includeDistricts) => {
     const inventory = new Set<string>();
-    const dressing: StreetDressing = { ...streetLettering, networks: skin.networks ?? {}, furniture: skin.furniture, architecture,
+    const dressing: StreetDressing = { ...streetLettering, networks: skin.networks ?? {}, furniture: skin.furniture, places: skin.places, architecture,
       inventory, lineName, roofName: (solids, place) => { mountRoofName(solids, place, architecture); } };
     const scene = drawnScene(build(project, furniture, includeDistricts, dressing));
     if (architecture) scene.dressedAs = architecture;
