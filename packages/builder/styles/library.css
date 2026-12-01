@@ -76,7 +76,7 @@
 }
 .library-empty { color: var(--muted); }
 .library-results-actions { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
-.category-help { color: var(--muted); max-width: 65ch; margin-bottom: 1rem; font-size: 1rem; }
+.category-help { color: var(--muted); max-width: 65ch; margin-bottom: var(--space-4); font-size: var(--text-md); }
 .world-cover, .team-chart, .library-grid .asset-mark {
   background: radial-gradient(ellipse at 50% 65%, var(--library-world-cover-fill), var(--library-world-cover-fill-2) 82%);
   border-bottom: 1px solid var(--library-world-cover-line);
