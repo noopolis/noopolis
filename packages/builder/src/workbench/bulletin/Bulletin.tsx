@@ -1,8 +1,7 @@
 // The evening bulletin page: three ways one newsroom story reaches a reader, with the declarations behind each.
 import * as React from "react";
 import type { Person } from "@noopolis/model";
-import { downloadZip } from "../../simulation/export/index.ts";
-import { loadEngine } from "../../simulation/live/index.ts";
+import { downloadZip, loadExportTools } from "../../simulation/export/index.ts";
 import { Icon } from "../../ui/components.ts";
 import type { IconName } from "../../ui/index.ts";
 import { AppLink, pageUrl, Portrait } from "../shared/index.ts";
@@ -187,7 +186,7 @@ export function Bulletin(): React.JSX.Element {
             className="button outline edition-download"
             type="button"
             data-source-download=""
-            onClick={() => void loadEngine().then(() => downloadZip("evening-bulletin-example.zip", bulletinFiles()))}
+            onClick={() => void loadExportTools().then(() => downloadZip("evening-bulletin-example.zip", bulletinFiles()))}
           >
             <Icon name="export" /> Download example
           </button>

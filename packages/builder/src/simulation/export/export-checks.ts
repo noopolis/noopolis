@@ -1,11 +1,23 @@
 import { gunzipSync, strFromU8 } from "fflate";
-import payload from "./project-check-payload.json" with { type: "json" };
-import { engineModule, engineLicense, engineVersions } from "../live/index.ts";
+import { checkPayload, loadCheckPayload, type CheckPayload } from "#check-payload";
+import { engineModule, engineLicense, engineVersions, loadEngine } from "../live/index.ts";
+
+// In Node the payload is here at once; in the browser loadExportTools() fetches it with the engines first.
+const checks = (): CheckPayload => {
+  const loaded = checkPayload();
+  if (!loaded) throw Error("The export checks have not loaded yet.");
+  return loaded;
+};
+/** Resolves once everything an export writes is here (the checks and the simulation engines). */
+export async function loadExportTools(): Promise<void> {
+  await Promise.all([loadCheckPayload(), loadEngine()]);
+}
 
 const inflate = (base64: string): string => strFromU8(gunzipSync(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))));
 
 // The playback runner, engine and guide for a project with a live session.
 export function liveChecks(settings: string | undefined): Record<string, string> {
+  const payload = checks();
   if (!settings) return {};
   const { world, ticks, capabilities } = JSON.parse(settings) as { world: string; ticks: number; capabilities?: string[] };
   const weather = capabilities?.includes("weather");
@@ -52,6 +64,7 @@ export function worldOnlyChecks(): Record<string, string> {
 }
 
 export function projectChecks(hasToolFilter: boolean): Record<string, string> {
+  const payload = checks();
   return {
     "checks/project.test.mjs": payload.suite,
     "checks/native.mjs": payload.native,
@@ -73,6 +86,7 @@ export function projectChecks(hasToolFilter: boolean): Record<string, string> {
 }
 
 export function newsroomChecks(): Record<string, string> {
+  const payload = checks();
   return {
     "checks/newsroom/Simfile": payload.newsroomWorld,
     "checks/newsroom.mjs": payload.newsroomCheck,
