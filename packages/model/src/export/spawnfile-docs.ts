@@ -8,6 +8,10 @@ const label = (model: ExportModel, id: string | null) => {
 
 const section = (title: string, body: string) => (body ? [`## ${title}`, "", body, ""] : []);
 
+// A section after an authored document (a custom prompt); the document unchanged when the body is empty.
+export const withSection = (text: string, title: string, body: string): string =>
+  body ? text.trimEnd() + "\n\n## " + title + "\n\n" + body + "\n" : text;
+
 const relationLines = (model: ExportModel, relations: ExportRelation[]) =>
   relations
     .map(

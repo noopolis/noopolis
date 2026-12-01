@@ -251,7 +251,8 @@
         "tools": [],
         "goal": "",
         "instructions": "",
-        "story": "TESSERA-01 lives in Rome and works at the Forum Archives."
+        "story": "TESSERA-01 lives in Rome and works at the Forum Archives.",
+        "civicRole": "civis"
       },
       {
         "id": "stylus-02",
@@ -266,7 +267,8 @@
         "tools": [],
         "goal": "",
         "instructions": "",
-        "story": "STYLUS-02 lives in Rome and works at the Forum Archives. This agent also surveys storage and roads for the Harbor Granary at Ostia."
+        "story": "STYLUS-02 lives in Rome and works at the Forum Archives. This agent also surveys storage and roads for the Harbor Granary at Ostia.",
+        "civicRole": "civis"
       },
       {
         "id": "anchora-03",
@@ -280,7 +282,8 @@
         "tools": [],
         "goal": "",
         "instructions": "",
-        "story": "ANCHORA-03 lives in Ostia and works at the Harbor Granary."
+        "story": "ANCHORA-03 lives in Ostia and works at the Harbor Granary.",
+        "civicRole": "civis"
       },
       {
         "id": "modius-04",
@@ -294,7 +297,8 @@
         "tools": [],
         "goal": "",
         "instructions": "",
-        "story": "MODIUS-04 lives in Ostia and works at the Harbor Granary."
+        "story": "MODIUS-04 lives in Ostia and works at the Harbor Granary.",
+        "civicRole": "civis"
       },
       {
         "id": "tinctor-05",
@@ -308,7 +312,8 @@
         "tools": [],
         "goal": "",
         "instructions": "",
-        "story": "TINCTOR-05 lives in Pompeii and works at the Fullers' Workshop."
+        "story": "TINCTOR-05 lives in Pompeii and works at the Fullers' Workshop.",
+        "civicRole": "civis"
       },
       {
         "id": "mercator-06",
@@ -322,7 +327,8 @@
         "tools": [],
         "goal": "",
         "instructions": "",
-        "story": "MERCATOR-06 lives in Pompeii and works at the Fullers' Workshop."
+        "story": "MERCATOR-06 lives in Pompeii and works at the Fullers' Workshop.",
+        "civicRole": "civis"
       },
       {
         "id": "curator-07",
@@ -336,7 +342,8 @@
         "tools": [],
         "goal": "",
         "instructions": "",
-        "story": "CURATOR-07 lives in Rome and works at the Forum Romanum."
+        "story": "CURATOR-07 lives in Rome and works at the Forum Romanum.",
+        "civicRole": "aedile"
       },
       {
         "id": "toga-08",
@@ -350,7 +357,8 @@
         "tools": [],
         "goal": "",
         "instructions": "",
-        "story": "TOGA-08 lives in Rome and works at the Curia Julia."
+        "story": "TOGA-08 lives in Rome and works at the Curia Julia.",
+        "civicRole": "senator"
       },
       {
         "id": "iudex-09",
@@ -364,7 +372,8 @@
         "tools": [],
         "goal": "",
         "instructions": "",
-        "story": "IUDEX-09 lives in Rome and works at the Basilica Julia."
+        "story": "IUDEX-09 lives in Rome and works at the Basilica Julia.",
+        "civicRole": "praetor"
       },
       {
         "id": "flamen-10",
@@ -378,7 +387,8 @@
         "tools": [],
         "goal": "",
         "instructions": "",
-        "story": "FLAMEN-10 lives in Rome and works at the Temple of Saturn."
+        "story": "FLAMEN-10 lives in Rome and works at the Temple of Saturn.",
+        "civicRole": "civis"
       },
       {
         "id": "lanista-11",
@@ -392,7 +402,8 @@
         "tools": [],
         "goal": "",
         "instructions": "",
-        "story": "LANISTA-11 lives in Rome and works at the Flavian Amphitheater."
+        "story": "LANISTA-11 lives in Rome and works at the Flavian Amphitheater.",
+        "civicRole": "civis"
       },
       {
         "id": "balneator-12",
@@ -406,7 +417,8 @@
         "tools": [],
         "goal": "",
         "instructions": "",
-        "story": "BALNEATOR-12 lives in Rome and works at the Baths of Trajan."
+        "story": "BALNEATOR-12 lives in Rome and works at the Baths of Trajan.",
+        "civicRole": "civis"
       }
     ],
     "relations": [
@@ -438,6 +450,160 @@
         "type": "Is family of",
         "note": "They live in the same household in Rome."
       }
-    ]
+    ],
+    "civics": {
+      "roles": [
+        {
+          "id": "consul",
+          "name": "Consul",
+          "rank": 1,
+          "reportsTo": null,
+          "dress": "government",
+          "permissions": [
+            "read",
+            "enact"
+          ]
+        },
+        {
+          "id": "senator",
+          "name": "Senator",
+          "rank": 2,
+          "reportsTo": "consul",
+          "dress": "government",
+          "permissions": [
+            "read",
+            "enact"
+          ]
+        },
+        {
+          "id": "praetor",
+          "name": "Praetor",
+          "rank": 2,
+          "reportsTo": "consul",
+          "dress": "judge",
+          "permissions": [
+            "read",
+            "judge"
+          ]
+        },
+        {
+          "id": "aedile",
+          "name": "Aedile",
+          "rank": 3,
+          "reportsTo": "senator",
+          "dress": "civilian",
+          "permissions": [
+            "read",
+            "enforce"
+          ]
+        },
+        {
+          "id": "civis",
+          "name": "Citizen",
+          "rank": 9,
+          "reportsTo": null,
+          "dress": "civilian",
+          "permissions": [
+            "read"
+          ]
+        }
+      ],
+      "government": {
+        "name": "Senate of Rome",
+        "seat": "rome-curia"
+      },
+      "rulebook": {
+        "name": "Laws of the City",
+        "rules": [
+          {
+            "id": "no-carts-by-day",
+            "title": "Carts off the streets by day",
+            "attributes": [],
+            "deontic": "must-not",
+            "aim": "drive a cart through the streets of Rome",
+            "conditions": "between sunrise and the tenth hour, except carts for temples and public works",
+            "orElse": "the cart is seized by the aediles",
+            "version": 1
+          },
+          {
+            "id": "burials-outside",
+            "title": "Burials outside the walls",
+            "attributes": [],
+            "deontic": "must-not",
+            "aim": "bury or burn the dead",
+            "conditions": "inside the city walls",
+            "orElse": "a fine set by the praetor",
+            "version": 1
+          },
+          {
+            "id": "true-measures",
+            "title": "True weights and measures",
+            "attributes": [
+              "civis"
+            ],
+            "deontic": "must",
+            "aim": "sell by the official weights and measures kept at the Forum",
+            "conditions": "in every market of the city",
+            "orElse": "the false measure is broken and its owner fined",
+            "version": 1
+          },
+          {
+            "id": "senators-no-ships",
+            "title": "No sea trade for senators",
+            "attributes": [
+              "senator"
+            ],
+            "deontic": "must-not",
+            "aim": "own a sea-going ship holding more than 300 amphorae",
+            "conditions": "",
+            "orElse": "expulsion from the Senate",
+            "version": 1
+          }
+        ]
+      },
+      "agenda": [
+        {
+          "kind": "enact",
+          "id": "grain-dole",
+          "tick": 12,
+          "by": "toga-08",
+          "rule": {
+            "id": "grain-dole",
+            "title": "The grain dole",
+            "attributes": [
+              "civis"
+            ],
+            "deontic": "may",
+            "aim": "collect a monthly ration of grain at the Harbor Granary in Ostia",
+            "conditions": "on the first day of each month",
+            "orElse": ""
+          }
+        },
+        {
+          "kind": "report",
+          "id": "light-scale",
+          "tick": 30,
+          "by": "curator-07",
+          "ruleId": "true-measures",
+          "subject": "mercator-06",
+          "note": "A cloth merchant's scale at the Forum weighed light."
+        },
+        {
+          "kind": "amend",
+          "id": "carts-at-night",
+          "tick": 48,
+          "by": "toga-08",
+          "rule": {
+            "id": "no-carts-by-day",
+            "title": "Carts off the streets by day",
+            "attributes": [],
+            "deontic": "must-not",
+            "aim": "drive a cart through the streets of Rome",
+            "conditions": "between sunrise and the tenth hour, except carts for temples, public works and the grain dole",
+            "orElse": "the cart is seized by the aediles"
+          }
+        }
+      ]
+    }
   }
 }
