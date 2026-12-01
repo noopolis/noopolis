@@ -84,7 +84,7 @@ export function libraryGroups(data: LibraryWorkspace, source: string): Record<st
     group.push(item);
   };
   if (source === "official") {
-    for (const template of [...societyPresets, ...presets]) put(templateKind(template), template);
+    for (const template of [...societyPresets(), ...presets]) put(templateKind(template), template);
     for (const agent of officialAgents) put("agent", agent);
     for (const asset of catalog({})) put(asset.kind, asset);
     groups.skins = [...skins.all];

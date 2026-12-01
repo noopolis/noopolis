@@ -18,7 +18,7 @@ function text(files: ProjectFiles, name: string): string {
   return value;
 }
 const from = (key: string): Society =>
-  projectFromTemplate(must(societyPresets.find((p) => p.id === "society-" + key), key));
+  projectFromTemplate(must(societyPresets().find((p) => p.id === "society-" + key), key));
 test("G7 and G20 are independent editable societies with the countries and union officeholders in their dated rosters", () => {
   const g7 = from("g7-world"),
     g20 = from("g20-world"),

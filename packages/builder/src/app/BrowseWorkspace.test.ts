@@ -130,7 +130,7 @@ test("welcome links preserve the editor and saved projects are searchable with t
 });
 
 test("the society picker draws each preset's real groups, agents and connections", () => {
-  const diagrams = societyPresets.map(({ societyPreset: s }) => {
+  const diagrams = societyPresets().map(({ societyPreset: s }) => {
     assert.ok(s);
     const svg = societyPreview(s);
     assert.equal((svg.match(/<rect /g) || []).length, s.teams.length);
@@ -139,7 +139,7 @@ test("the society picker draws each preset's real groups, agents and connections
     assert.doesNotMatch(svg, /NaN|Infinity/);
     return svg;
   });
-  assert.equal(new Set(diagrams).size, societyPresets.length);
+  assert.equal(new Set(diagrams).size, societyPresets().length);
   const solo: Society = { ...emptySociety("Solo"), id: "solo",
     people: [{ id: "a", name: "A", role: "", teamIds: [], story: "", goal: "", instructions: "", tools: [], mnemeId: "" }] };
   assert.doesNotMatch(societyPreview(solo), /<rect /);

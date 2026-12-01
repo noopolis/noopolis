@@ -140,7 +140,11 @@ export function registryWorld(ref: string): Society {
   return compose(structuredClone(project), world);
 }
 
-export const societyPresets: Template[] = registry.registryEntries.filter(hasWorld).map((entry) => {
+// Built on first use, not as the page loads: each one generates its world and lays out its daily routines.
+let builtSocietyPresets: Template[] | undefined;
+
+/** The Library template of every registry entry that carries a world. */
+export const societyPresets = (): Template[] => builtSocietyPresets ??= registry.registryEntries.filter(hasWorld).map((entry) => {
   const s = registryWorld(entryRef(entry));
   setSkin(s, s, skinId(entry), { keepLayout: false });
   if (entry.behavior) s.behavior = entry.behavior;
@@ -156,7 +160,7 @@ export const societyPresets: Template[] = registry.registryEntries.filter(hasWor
 export function registryTemplate(ref: string): Template {
   const entry = registryEntry(ref);
   const id = (hasWorld(entry) ? "society-" : "preset-") + entry.slug;
-  const template = [...societyPresets, ...presets].find((t) => t.id === id);
+  const template = [...societyPresets(), ...presets].find((t) => t.id === id);
   if (!template) throw Error(ref + " has no Library template.");
   return template;
 }
