@@ -2,11 +2,12 @@
 // (blended between ticks) to the world, with the activity log, transport lists and session settings.
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { mergeRoadChanges, readPublicTransport, type Society } from "@noopolis/model";
+import { civicEventOf, mergeRoadChanges, readPublicTransport, type Society } from "@noopolis/model";
 import { saveDownload } from "../../simulation/export/index.ts";
 import { checkWorldInput, frameTransition, loadEngine, openWorldWorker, type LiveFrame } from "../../simulation/live/index.ts";
 import { SkyDial } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
+import { LawPanel, lawLine, type LawEntry } from "./LawPanel.tsx";
 import { LiveSettings } from "./LiveSettings.tsx";
 import { LiveTransit, LiveVehicles } from "./LiveVehicles.tsx";
 import { afterLayers, LoadProgress, trackLayer, worldsSettled } from "../shared/index.ts";
@@ -80,6 +81,7 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
   }, []);
   const [speed, setSpeed] = React.useState(1), [panel, setPanel] = React.useState("");
   const [entries, setEntries] = React.useState<LogLine[]>([]);
+  const [laws, setLaws] = React.useState<LawEntry[]>([]);
   const trigger = React.useRef<HTMLButtonElement>(null), settingsTrigger = React.useRef<HTMLButtonElement>(null), heading = React.useRef<HTMLHeadingElement>(null);
   const projectRef = React.useRef(project);
   projectRef.current = project;
@@ -101,7 +103,7 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
     handle.current?.setLiveFrame(frame && preview ? { ...frame, ...preview } : frame ?? null, animate);
   }
   React.useEffect(() => {
-    setOutput(null); setError(""); setEntries([]); previousFrame.current = null; frameRef.current = null; playback.current = {};
+    setOutput(null); setError(""); setEntries([]); setLaws([]); previousFrame.current = null; frameRef.current = null; playback.current = {};
     roads.current = { edits: [], preview: null };
     const input = prepared?.input;
     if (!prepared) return;
@@ -137,8 +139,12 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
         if (!data.frame.daylight && Number.isFinite(data.localMinute)) data.frame = { ...data.frame, localMinute: data.localMinute ?? 0 };
         previousFrame.current = frameRef.current;
         frameRef.current = data.frame;
-        const lines = eventLines(data, projectRef.current, input);
-        setEntries(old => [...(data.frame.tick === 0 ? [] : old), ...lines].slice(-80));
+        const design = projectRef.current, tick = data.frame.tick;
+        // Law changes are world.act events in the ledger; the history keeps every one, the log its line.
+        const passed = data.events.flatMap((e): LawEntry[] => { const law = civicEventOf(design, e); return law ? [{ tick, event: law }] : []; });
+        const lines = [...eventLines(data, design, input), ...passed.map((law) => ({ tick, text: lawLine(design, law) }))];
+        setEntries(old => [...(tick === 0 ? [] : old), ...lines].slice(-80));
+        setLaws(old => (tick === 0 ? passed : passed.length ? [...old, ...passed] : old));
         setOutput(data);
       };
       opened.onerror = (event) => { pending(false); setError(event.message || "The world worker could not open."); setRunning(false); };
@@ -277,11 +283,13 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
         <span className="live-clock"><span className="live-time"><span className={"live-dot" + (running && !failure ? " on" : "")} />
           {failure ? "Session issue" : minute !== undefined ? timeText(minute) : "Opening"}</span>
         {sky && <span className="live-sky">{sky}</span>}</span></button>
+      {project.civics && <button type="button" aria-label="Show law history" aria-expanded={panel === "laws"} onClick={() => setPanel(panel === "laws" ? "" : "laws")}>Laws</button>}
       <button type="button" ref={settingsTrigger} aria-label="Edit live session" aria-expanded={panel === "settings"} onClick={() => setPanel(panel === "settings" ? "" : "settings")}>Session</button>
     </div>
-    {panel && <section className="live-popover" role="region" aria-label={panel === "activity" ? "Session activity" : "Session settings"}>
-      <header><h2 tabIndex={-1} ref={heading}>{panel === "activity" ? "Session activity" : "Session settings"}</h2><button type="button" aria-label="Close session panel" onClick={close}>×</button></header>
+    {panel && <section className="live-popover" role="region" aria-label={titles[panel] ?? panel}>
+      <header><h2 tabIndex={-1} ref={heading}>{titles[panel]}</h2><button type="button" aria-label="Close session panel" onClick={close}>×</button></header>
       {failure && <p role="alert">{failure}</p>}
+      {panel === "laws" && <LawPanel project={project} live={laws} tick={output?.frame.tick} />}
       {panel === "settings" && input && <LiveSettings project={project} input={input} onSave={save} close={close} />}
       {panel === "activity" && output && input && <><div className="live-transport">
         <button type="button" onClick={() => command("restart")}>Restart</button>
@@ -300,5 +308,7 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
     {!panel && <LoadProgress />}
   </div>, target);
 }
+
+const titles: Readonly<Record<string, string>> = { activity: "Session activity", settings: "Session settings", laws: "Law history" };
 
 type FrameRoadEdits = ReturnType<typeof mergeRoadChanges>;

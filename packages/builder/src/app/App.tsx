@@ -6,6 +6,7 @@ import type { Society } from "@noopolis/model";
 import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
 import { Agents } from "../workbench/agents/index.ts";
 import { Bulletin } from "../workbench/bulletin/index.ts";
+import { LazyCivicsSection } from "../workbench/civics/index.ts";
 import { Palette } from "../workbench/editor/index.ts";
 import type { CreateProject } from "../workbench/home/index.ts";
 import { Inspector } from "../workbench/inspector/index.ts";
@@ -53,7 +54,8 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
       <aside className="rail">
         <WorkspaceNav page={ui.page} hasProject outline={ui.page === "map" ? outline : undefined} />
       </aside>
-      {outline && <ProjectOutline key={project.id} project={project} ui={ui} onAction={onAction} persist={() => editor.tools.persist()} />}
+      {outline && <ProjectOutline key={project.id} project={project} ui={ui} onAction={onAction} persist={() => editor.tools.persist()}
+        sections={<LazyCivicsSection project={project} persist={() => editor.tools.persist()} />} />}
       <main className="work-area">
         {ui.page === "agents" ? (
           <Agents project={project} ui={ui} />

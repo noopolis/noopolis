@@ -7,8 +7,8 @@ import { parse } from "yaml";
 import { civicEventOf, validateSociety, type Society } from "@noopolis/model";
 import { projectFiles } from "../export/index.ts";
 import { sessionInput } from "../live/index.ts";
-import { loadEngine, must, textFile } from "../world/world-test-support.ts";
-import { registryWorld } from "./presets.ts";
+import { loadEngine, must, textFile } from "./world-test-support.ts";
+import { registryWorld } from "../catalog/index.ts";
 
 interface Decision { id: string; agent: string; tick: number }
 interface AgentManifest { environment?: { mcp_servers?: { name: string; tools?: string[] }[] } }

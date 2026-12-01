@@ -19,6 +19,8 @@ export interface ProjectOutlineProps {
   onAction: OutlineAction;
   // Saves the edited project and restarts the live session from it.
   persist(): void;
+  // Sections another feature renders under the look, such as the government; the app hands them in.
+  sections?: React.ReactNode;
 }
 
 const titles: Readonly<Record<OutlineKind, string>> = {
@@ -29,7 +31,7 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 
 interface Undo { snapshot: Society; name: string }
 
-export function ProjectOutline({ project, ui, onAction, persist }: ProjectOutlineProps): React.JSX.Element {
+export function ProjectOutline({ project, ui, onAction, persist, sections: slots }: ProjectOutlineProps): React.JSX.Element {
   const [pending, setPending] = React.useState<OrganizationRemoval | null>(null);
   const [undo, setUndo] = React.useState<Undo | null>(null);
   const [notice, setNotice] = React.useState("");
@@ -111,6 +113,7 @@ export function ProjectOutline({ project, ui, onAction, persist }: ProjectOutlin
           </select>
         </label>
       </section>
+      {slots}
       {error && <p className="outline-error" role="alert">{error}</p>}
       {pending && <section className="outline-confirm" role="group" aria-label={"Remove " + pending.organization.name}>
         <h3>Remove {pending.organization.name}?</h3>
