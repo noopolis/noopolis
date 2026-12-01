@@ -9,15 +9,6 @@
   color-scheme: dark;
   --sans: "DM Sans", system-ui, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
-  --ink: #f3f2f5;
-  --muted: #b0afb9;
-  --faint: #93939f;
-  --line: #37373f;
-  --chrome: #1d1d22;
-  --panel: #202025;
-  --base: #19191e;
-  --lime: #c2eb96;
-  --coral: #ff927f;
   --text-label: 0.875rem;
   font: 100%/1.45 var(--sans);
   color: var(--ink);
@@ -59,13 +50,24 @@ button:disabled {
   cursor: default;
 }
 button:focus-visible,
+a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible,
+[role]:focus-visible,
 summary:focus-visible {
-  outline: 2px solid var(--lime);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
+}
+/* Search fields draw their ring on the box around the input. */
+:is(.project-search, .palette-search, .place-finder-search, .search-box):focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
 }
 b,
 strong {
@@ -132,26 +134,26 @@ strong {
   line-height: 1.4;
 }
 .blue {
-  --hue: #adabf4;
+  --hue: var(--group-blue);
   --group-fill: #25252e;
   --group-border: #48485f;
   --icon-bg: #37364c;
 }
 .coral {
-  --hue: #f4ab90;
+  --hue: var(--group-coral);
   --group-fill: #2b2626;
   --group-border: #5c4741;
   --icon-bg: #46362f;
 }
 .green {
-  --hue: #8fcbb8;
+  --hue: var(--group-green);
   --group-fill: #212b29;
   --group-border: #3e5950;
   --icon-bg: #2e4039;
 }
 .gold,
 .ink {
-  --hue: #eac27f;
+  --hue: var(--group-gold);
   --group-fill: #2b2925;
   --group-border: #5a5041;
   --icon-bg: #433c30;

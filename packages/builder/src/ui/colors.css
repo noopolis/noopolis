@@ -1,0 +1,87 @@
+/* Semantic colour tokens. Dark only: there is no light theme. Components pick a role here, never a raw colour;
+   colors.test.ts holds every text and background pair below to WCAG 2.2 AA and the categorical sets apart under
+   simulated protanopia, deuteranopia and tritanopia. A colour that carries meaning always has a second cue
+   (a sign, icon, shape, label or line style). */
+:root {
+  /* Surfaces, lowest to highest. */
+  --surface-base: #19191e;
+  --surface-chrome: #1d1d22;
+  --surface-panel: #202025;
+  --surface-raised: #2b2b32;
+  --surface-hover: #36363c;
+
+  /* Text on any surface above: strong for titles and values, muted for body detail, faint for hints. */
+  --text-strong: #f3f2f5;
+  --text-muted: #b0afb9;
+  --text-faint: #9e9eaa;
+  --text-on-accent: #2b1a1a;
+
+  /* Lines: subtle dividers, and control edges that must read at 3:1 (inputs, outlined buttons). */
+  --line-subtle: #37373f;
+  --line-control: #8b8b98;
+
+  /* The one primary accent (Add node, confirm), and the focus ring every control shows. */
+  --accent: #ff927f;
+  --accent-hover: #ffa593;
+  --accent-line: #ffa391;
+  --focus-ring: #c2eb96;
+
+  /* Status. Always paired with a sign, icon or word. */
+  --positive: #60ebd6;
+  --negative: #e49181;
+  --warning: #f3d879;
+  --info: #84b7ee;
+
+  /* Group colours, the same across the canvas, inspector and outline. Names stay; hues are tuned so the four
+     stay apart under every simulated colour vision deficiency. */
+  --group-blue: #8da4e4;
+  --group-coral: #ec897a;
+  --group-green: #78e8d1;
+  --group-gold: #f5c965;
+
+  /* Categorical data series: Okabe and Ito's seven hues, lightened for the dark theme and re-balanced so every
+     pair stays apart under simulation. Use them in order. */
+  --series-1: #f9a70f;
+  --series-2: #83d1fe;
+  --series-3: #58ab87;
+  --series-4: #ebea9b;
+  --series-5: #5d7edc;
+  --series-6: #ef6c50;
+  --series-7: #d598c5;
+
+  /* Floating glass over the world, and the soft fills inside it. */
+  --glass: rgb(20 24 25 / 0.78);
+  --glass-strong: rgb(22 25 28 / 0.94);
+  --glass-line: rgb(255 255 255 / 0.07);
+  --glass-shadow: 0 12px 32px rgb(4 8 10 / 0.38), 0 1px 0 rgb(255 255 255 / 0.04) inset;
+  --soft: rgb(255 255 255 / 0.06);
+  --soft-hover: rgb(255 255 255 / 0.1);
+  --soft-on: rgb(214 238 190 / 0.16);
+  --well: rgb(0 0 0 / 0.26);
+  --ink-strong: #f3f5ef;
+  --ink-soft: #c9d0c6;
+  --ink-dim: #a5ada2;
+  --ink-on-soft: #eaf6df;
+  --up: var(--positive);
+  --down: var(--negative);
+
+  /* Names the stylesheets have always used, kept as aliases of the roles above. */
+  --ink: var(--text-strong);
+  --muted: var(--text-muted);
+  --faint: var(--text-faint);
+  --line: var(--line-subtle);
+  --chrome: var(--surface-chrome);
+  --panel: var(--surface-panel);
+  --base: var(--surface-base);
+  --lime: var(--focus-ring);
+  --coral: var(--accent);
+}
+
+/* Tonal actions: a secondary button that sits beside the coral primary without competing with it. The World
+   builder picks its treatment with one constant (`worldActionTone` in ui/index.ts). Each tone keeps its label at
+   AA on its fill and its edge at 3:1 on the top bar, and none shares the primary's hue under simulation. */
+[data-tone] { --tone-fill: var(--surface-raised); --tone-line: var(--line-control); --tone-ink: var(--text-strong); --tone-hover: var(--surface-hover); }
+[data-tone="green"] { --tone-fill: #30392b; --tone-line: #566747; --tone-ink: #deedcd; --tone-hover: #3a4634; }
+[data-tone="neutral"] { --tone-fill: transparent; --tone-line: #8b8b98; --tone-ink: #f3f2f5; --tone-hover: rgb(255 255 255 / 0.08); }
+[data-tone="blue"] { --tone-fill: #243049; --tone-line: #5f7fbf; --tone-ink: #d8e5ff; --tone-hover: #2d3b59; }
+[data-tone="violet"] { --tone-fill: #2e2947; --tone-line: #8070c8; --tone-ink: #e6e0ff; --tone-hover: #383257; }
