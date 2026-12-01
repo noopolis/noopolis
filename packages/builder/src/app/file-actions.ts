@@ -3,8 +3,7 @@
 import { createElement } from "react";
 import { isPerson, type GraphNode, type Society } from "@noopolis/model";
 import { kindOfProject, type LibraryWorkspace } from "../simulation/catalog/index.ts";
-import { loadEngine } from "../simulation/live/index.ts";
-import { download, draftKey, folderWrite, openDesign, pickFile, readMemory, type WorkspaceFolder } from "../simulation/export/index.ts";
+import { download, draftKey, loadExportTools, folderWrite, openDesign, pickFile, readMemory, type WorkspaceFolder } from "../simulation/export/index.ts";
 import { confirmChange, modal, type ViewState } from "../workbench/shared/index.ts";
 import { savePackets } from "./page-state.ts";
 
@@ -46,8 +45,8 @@ export async function fileAction(
     case "export": {
       const project = opened(s);
       try {
-        // An exported live session carries the engines, which load on first use.
-        await loadEngine();
+        // The checks and engines an export carries load on first use.
+        await loadExportTools();
         download(project);
         toast("Spawnfile project exported.");
       } catch (error) {

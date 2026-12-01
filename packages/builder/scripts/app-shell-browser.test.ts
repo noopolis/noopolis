@@ -11,13 +11,13 @@ import { serveDist, type StaticSite } from "./static-site-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-// The lazy chunks: three.js with the world engines, and the Simfile and Spawnfile engines.
-const lazy = /\/assets\/(manifest|browser-engine-payload)-[^/]+\.js$/;
-// Measured on an M-series Mac: the shell paints in about 30 ms and the home page loads 1.63 MB of JavaScript.
+// The lazy chunks: three.js with the world engines, the Simfile and Spawnfile engines and the export checks.
+const lazy = /\/assets\/(manifest|engine-payload|check-payload)-[^/]+\.js$/;
+// Measured on an M-series Mac: the shell paints in about 30 ms and the home page loads 1.48 MB of JavaScript.
 // The paint budget leaves room for a 4-core CI runner at a 1.6 CPU quota; the size budget fails when a heavy
 // module (three.js, an engine payload) slips back into the entry chunk.
 const paintBudget = 1000;
-const homeScriptBudget = 1_750_000;
+const homeScriptBudget = 1_600_000;
 
 describe.skipIf(!driver)("the app shell and its loading layers", () => {
   let browser: Browser, site: StaticSite;
