@@ -33,14 +33,14 @@ interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | null | 
 const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function LivePlayback({ project, revision, target, handle, persist }: LivePlaybackProps): React.JSX.Element | null {
-  // The session input compiles on a worker from the first render, beside the world's layers; it is handed to the
-  // engines once the world's layout and meshes are in, so agents and vehicles arrive after the world.
+  // The session input compiles on a worker once the world's layout and meshes are in: the main thread stays free,
+  // and the compile never competes with the meshes for a busy machine's cores.
   const [prepared, setPrepared] = React.useState<PreparedInput | null>(null);
   React.useEffect(() => {
     // The last input stays until the new one is ready, so an edit with the same input keeps the session playing.
     let open = true;
     const done = trackLayer("session");
-    void Promise.all([compileSession(project), afterLayers(["layout", "world"])]).then(([input]) => {
+    void afterLayers(["layout", "world"]).then(() => compileSession(project)).then((input) => {
       if (!open) return;
       setPrepared(input);
       done();
