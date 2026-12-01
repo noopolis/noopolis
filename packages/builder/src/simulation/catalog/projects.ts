@@ -97,7 +97,7 @@ export function reusableProjects(data: ProjectLibrary, exclude?: string): Templa
 }
 
 export function projectTemplates(data: ProjectLibrary, exclude?: string): Template[] {
-  return [...societyPresets, ...presets, ...reusableProjects(data, exclude), ...data.favourites];
+  return [...societyPresets(), ...presets, ...reusableProjects(data, exclude), ...data.favourites];
 }
 
 /** The project document a registry entry creates, with a stable id: <kind>-<slug>. A skin shows its preview. */

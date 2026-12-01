@@ -135,7 +135,7 @@ test("saved teams place fresh copies inside another project's actual root", () =
 });
 
 test("society starts keep world and media settings while group placement remaps local room members", () => {
-  const evening = must(societyPresets.find((p) => p.id === "society-evening-edition"));
+  const evening = must(societyPresets().find((p) => p.id === "society-evening-edition"));
   const first = projectFromTemplate(evening),
     second = projectFromTemplate(evening);
   assert.notEqual(first.id, second.id);

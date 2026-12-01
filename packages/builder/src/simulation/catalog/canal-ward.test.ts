@@ -64,7 +64,7 @@ test("export keeps one native agent per resident and both group memberships", ()
     assert.ok(textFile(files, agent + "/AGENTS.md").includes(tripOf(p, 1).departure));
     assert.ok(textFile(files, agent + "/AGENTS.md").includes(String(tripOf(p, 0).channels[0])));
   }
-  const preset = must(societyPresets.find((p) => p.id === "society-canal-ward"));
+  const preset = must(societyPresets().find((p) => p.id === "society-canal-ward"));
   const instance = projectFromTemplate(preset);
   assert.equal(instance.projectType, "society");
   tripOf(instance.people[0], 0).to = "Edited destination";

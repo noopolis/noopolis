@@ -9,7 +9,7 @@ import { at, find, loadEngine, must, tripsOf } from "./world-test-support.ts";
 
 const { createSession } = await loadEngine();
 const staff = (id: string, teamIds: string[]): Person => ({ id, name: id, teamIds, role: "Editor", tools: [], story: "", goal: "", instructions: "" });
-const preset = (id: string): Society => projectFromTemplate(find([...presets, ...societyPresets], t => t.id === id, id));
+const preset = (id: string): Society => projectFromTemplate(find([...presets, ...societyPresets()], t => t.id === id, id));
 
 test("an office member can walk from a desk to a separate shared area in the same room", () => {
   const project: Society = blankProject("Small desk", "team", "building"), team = must(project.rootGroupId);
