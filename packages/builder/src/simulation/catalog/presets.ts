@@ -26,8 +26,8 @@ function forum(params: GeneratorParams): "G7" | "G20" {
 
 // Procedural worlds: the registry stores the generator name and its inputs, the builder expands them.
 const generators: Record<string, (params: GeneratorParams) => Society> = {
-  "canal-ward": (params) => canalWard(households(params)),
-  "canal-metropolis": (params) => canalMetropolis(households(params)),
+  "canal-ward": (params) => canalWard(households(params), params?.civic === true),
+  "canal-metropolis": (params) => canalMetropolis(households(params), params?.civic === true),
   "summit-world": (params) => summitWorld(forum(params)),
   "evian-replay": () => evianReplay(),
   "common-ground": () => demo(),

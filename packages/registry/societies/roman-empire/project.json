@@ -47,6 +47,18 @@
         "mapSymbol": "house"
       },
       {
+        "id": "rome-insula",
+        "name": "House of the Julii",
+        "parentId": "rome",
+        "color": "gold",
+        "description": "A household of public servants near the forum.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household",
+        "mapSymbol": "house"
+      },
+      {
         "id": "rome-workplace",
         "name": "Forum Archives",
         "parentId": "rome",
@@ -58,6 +70,84 @@
         "groupType": "Organization",
         "mapSymbol": "office",
         "buildingUse": "archive"
+      },
+      {
+        "id": "rome-forum",
+        "name": "Forum Romanum",
+        "parentId": "rome",
+        "color": "gold",
+        "description": "The open square at the heart of Rome, ringed by colonnades.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "plaza"
+      },
+      {
+        "id": "rome-curia",
+        "name": "Curia Julia",
+        "parentId": "rome",
+        "color": "gold",
+        "description": "Where the senate meets to debate and decide.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "city-hall"
+      },
+      {
+        "id": "rome-basilica",
+        "name": "Basilica Julia",
+        "parentId": "rome",
+        "color": "gold",
+        "description": "The great hall of the courts beside the forum.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "courthouse"
+      },
+      {
+        "id": "rome-temple",
+        "name": "Temple of Saturn",
+        "parentId": "rome",
+        "color": "gold",
+        "description": "The temple on the forum that keeps the treasury.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "temple"
+      },
+      {
+        "id": "rome-amphitheater",
+        "name": "Flavian Amphitheater",
+        "parentId": "rome",
+        "color": "gold",
+        "description": "Games and spectacles for the whole city.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "stadium"
+      },
+      {
+        "id": "rome-thermae",
+        "name": "Baths of Trajan",
+        "parentId": "rome",
+        "color": "gold",
+        "description": "Hot and cold baths, exercise yards and gardens.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "baths"
       },
       {
         "id": "ostia",
@@ -233,6 +323,90 @@
         "goal": "",
         "instructions": "",
         "story": "MERCATOR-06 lives in Pompeii and works at the Fullers' Workshop."
+      },
+      {
+        "id": "curator-07",
+        "name": "CURATOR-07",
+        "role": "Forum steward",
+        "householdRole": "adult",
+        "teamIds": [
+          "rome-insula",
+          "rome-forum"
+        ],
+        "tools": [],
+        "goal": "",
+        "instructions": "",
+        "story": "CURATOR-07 lives in Rome and works at the Forum Romanum."
+      },
+      {
+        "id": "toga-08",
+        "name": "TOGA-08",
+        "role": "Senator",
+        "householdRole": "adult",
+        "teamIds": [
+          "rome-insula",
+          "rome-curia"
+        ],
+        "tools": [],
+        "goal": "",
+        "instructions": "",
+        "story": "TOGA-08 lives in Rome and works at the Curia Julia."
+      },
+      {
+        "id": "iudex-09",
+        "name": "IUDEX-09",
+        "role": "Judge",
+        "householdRole": "adult",
+        "teamIds": [
+          "rome-insula",
+          "rome-basilica"
+        ],
+        "tools": [],
+        "goal": "",
+        "instructions": "",
+        "story": "IUDEX-09 lives in Rome and works at the Basilica Julia."
+      },
+      {
+        "id": "flamen-10",
+        "name": "FLAMEN-10",
+        "role": "Priest",
+        "householdRole": "adult",
+        "teamIds": [
+          "rome-insula",
+          "rome-temple"
+        ],
+        "tools": [],
+        "goal": "",
+        "instructions": "",
+        "story": "FLAMEN-10 lives in Rome and works at the Temple of Saturn."
+      },
+      {
+        "id": "lanista-11",
+        "name": "LANISTA-11",
+        "role": "Games master",
+        "householdRole": "adult",
+        "teamIds": [
+          "rome-insula",
+          "rome-amphitheater"
+        ],
+        "tools": [],
+        "goal": "",
+        "instructions": "",
+        "story": "LANISTA-11 lives in Rome and works at the Flavian Amphitheater."
+      },
+      {
+        "id": "balneator-12",
+        "name": "BALNEATOR-12",
+        "role": "Bath attendant",
+        "householdRole": "adult",
+        "teamIds": [
+          "rome-insula",
+          "rome-thermae"
+        ],
+        "tools": [],
+        "goal": "",
+        "instructions": "",
+        "story": "BALNEATOR-12 lives in Rome and works at the Baths of Trajan."
       }
     ],
     "relations": [
@@ -256,6 +430,13 @@
         "to": "mercator-06",
         "type": "Is family of",
         "note": "They live in the same household in Pompeii."
+      },
+      {
+        "id": "rome-insula-family",
+        "from": "toga-08",
+        "to": "iudex-09",
+        "type": "Is family of",
+        "note": "They live in the same household in Rome."
       }
     ]
   }

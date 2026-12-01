@@ -16,7 +16,8 @@
       "world": {
         "generator": "canal-ward",
         "params": {
-          "households": 50
+          "households": 50,
+          "civic": true
         }
       }
     },
@@ -36,7 +37,8 @@
       "world": {
         "generator": "canal-metropolis",
         "params": {
-          "households": 50
+          "households": 50,
+          "civic": true
         }
       }
     },
