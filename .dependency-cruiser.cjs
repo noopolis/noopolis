@@ -20,6 +20,7 @@ const ENTRY_POINTS = [
   `${SRC}simulation/(live/engine|export/check)-payload-browser\\.ts$`, // #engine-payload and #check-payload under the browser condition
   `${SRC}simulation/(world|catalog)/[a-z]+-test-support\\.ts$`, // typed helpers the world and catalog tests share
   `${SRC}worlds/.+/[a-z-]+-test-support\\.ts$`, // the painter, fixtures and guards the world tests share
+  `${SRC}ui/[a-z-]+-test-support\\.ts$`, // colour arithmetic the token tests share
   "^packages/noopolis/exports/", // copied into exported projects as text
   "^packages/model/src/(folder/)?index\\.ts$", // the package entries; other workspaces load the built dist/
   "^packages/model/src/[a-z]+/[a-z]+-test-support\\.ts$", // fixtures the model tests share
@@ -233,7 +234,7 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: "node_modules" },
-    exclude: { path: "^(packages/[^/]+/(dist|types)|website/dist|website/\\.astro|\\.claude)/" },
+    exclude: { path: "(^(packages/[^/]+/(dist|types)|website/dist|website/\\.astro|\\.claude)|/\\.local)/" }, // .local holds ignored scratch work
     combinedDependencies: false,
     // Count type-only imports, so a module that only declares types is not an orphan.
     tsPreCompilationDeps: true,

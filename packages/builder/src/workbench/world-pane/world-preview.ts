@@ -2,12 +2,10 @@
 // ground and each building's box from the typed layout, in the calm skeleton tones of the shell. The engine
 // removes it when it draws its first frame.
 import type { Society } from "@noopolis/model";
+import { layoutPreviewTones } from "../../ui/index.ts";
 import { worldPreview, type PreviewTone } from "../../worlds/contract/index.ts";
 
-// Soft light over the stage's own gradient: the ground faintest, roofs brightest.
-const tones: Record<PreviewTone, string> = {
-  ground: "rgb(255 255 255 / 0.03)", footprint: "rgb(255 255 255 / 0.05)", mass: "rgb(255 255 255 / 0.07)", roof: "rgb(255 255 255 / 0.1)",
-};
+const tones: Record<PreviewTone, string> = layoutPreviewTones;
 
 export interface WorldPreview { dispose(): void }
 
