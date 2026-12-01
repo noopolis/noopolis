@@ -35,14 +35,17 @@ const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce
 export function LivePlayback({ project, revision, target, handle, persist }: LivePlaybackProps): React.JSX.Element | null {
   // The session input compiles on a worker once the world's layout and meshes are in: the main thread stays free,
   // and the compile never competes with the meshes for a busy machine's cores.
-  const [prepared, setPrepared] = React.useState<PreparedInput | null>(null);
+  // The dock reads as busy while an input compiles, so a test or a script knows a restart may still come.
+  const [prepared, setPrepared] = React.useState<PreparedInput | null>(null), [compiling, setCompiling] = React.useState(true);
   React.useEffect(() => {
     // The last input stays until the new one is ready, so an edit with the same input keeps the session playing.
     let open = true;
     const done = trackLayer("session");
+    setCompiling(true);
     void afterLayers(["layout", "world"]).then(() => compileSession(project)).then((input) => {
       if (!open) return;
       setPrepared(input);
+      setCompiling(false);
       done();
     });
     return () => { open = false; done(); };
@@ -270,7 +273,7 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
     persist(placesChanged || transportChanged);
     setRunning(true);
   }
-  return createPortal(<div className="live-dock" aria-label="Live simulation" aria-busy={stepping} data-live-tick={output?.frame.tick} data-live-loop={output?.frame.loop}>
+  return createPortal(<div className="live-dock" aria-label="Live simulation" aria-busy={stepping || compiling} data-live-tick={output?.frame.tick} data-live-loop={output?.frame.loop}>
     <div className="live-strip">
       {!failure && <button type="button" className="live-play" aria-label={running ? "Pause live simulation" : "Play live simulation"} onClick={() => {
         if (!running && output?.done) command("restart");

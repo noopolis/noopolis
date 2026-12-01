@@ -29,6 +29,8 @@ export async function wheelUntil(page: Page, deltaY: number, done: () => Promise
 export async function playToTick(page: Page, tick: number, stepMs = 650): Promise<void> {
   const shown = async (): Promise<number> => Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
   await page.locator(".live-dock[data-live-tick]").waitFor({ state: "attached" });
+  // A design edit compiles its new input on a worker in real time; the clock stops only once it is in.
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
   await freeze(page);
   await page.getByRole("button", { name: "Play live simulation" }).click();
   await page.getByRole("button", { name: "Pause live simulation" }).waitFor();

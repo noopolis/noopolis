@@ -331,7 +331,6 @@
 }
 /* Loading without moving: stand-ins hold the toolbox's and figures' places until the engine and the first frame
    replace them in the same frame, and the camera row waits for the engine instead of growing when it arrives. */
-[data-pending-hud][hidden] { display: none !important; }
 [data-pending-hud] .stat-tile :is(b, small) { color: var(--ink-dim); }
 .orbit-pane:is([data-world-layer="loading"], [data-world-layer="layout"]) .view-dock,
 .map-stage:has(> .orbit-pane:is([data-world-layer="loading"], [data-world-layer="layout"])) .gesture-hint { visibility: hidden; }
