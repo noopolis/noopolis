@@ -13,11 +13,14 @@ import { openWithWorkspace } from "./workspace-driver.ts";
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 // The lazy chunks: three.js with the world engines, the Simfile and Spawnfile engines and the export checks.
 const lazy = /\/assets\/(manifest|engine-payload|check-payload)-[^/]+\.js$/;
-// Measured on an M-series Mac: the shell paints in about 30 ms and the home page loads 1.48 MB of JavaScript.
+// Measured on an M-series Mac: the shell paints in about 30 ms and the home page loads 1.52 MB of JavaScript.
 // The paint budget leaves room for a 4-core CI runner at a 1.6 CPU quota; the size budget fails when a heavy
 // module (three.js, an engine payload) slips back into the entry chunk.
 const paintBudget = 1000;
-const homeScriptBudget = 1_600_000;
+const homeScriptBudget = 1_560_000;
+// Canal Metropolis compiled its session on the main thread in one task of about 870 ms (3.5 s at a 4x CPU
+// throttle); on a worker the longest task is the engine's mount, about 150 ms (530 ms at 4x).
+const longTaskBudget = 750;
 
 describe.skipIf(!driver)("the app shell and its loading layers", () => {
   let browser: Browser, site: StaticSite;
@@ -75,6 +78,26 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       assert.deepEqual(scripts.filter((url) => lazy.test(url)), []);
       assert.ok(paint < paintBudget, `first contentful paint took ${Math.round(paint)} ms`);
       assert.ok(bytes > 0 && bytes < homeScriptBudget, `the home page loaded ${bytes} bytes of JavaScript`);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("a heavy world reaches its live frame with no main-thread task near the old session compile", async () => {
+    const { registryDocument } = await import("../src/simulation/catalog/index.ts");
+    const society = validateSociety(registryDocument("society/canal-metropolis"));
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    try {
+      await page.addInitScript(() => {
+        const tasks: number[] = [];
+        Object.assign(window, { __tasks: tasks });
+        new PerformanceObserver((list) => { for (const entry of list.getEntries()) tasks.push(entry.duration); }).observe({ type: "longtask" });
+      });
+      await openWithWorkspace(page, site.origin + "canvas/?project=" + society.id + "#world",
+        { ...emptyWorkspace(), active: society.id, societies: [society] });
+      await page.locator(".orbit-pane[data-live-tick]").waitFor();
+      const longest = await page.evaluate(() => Math.max(0, ...(window as unknown as { __tasks: number[] }).__tasks));
+      assert.ok(longest < longTaskBudget, `the longest main-thread task took ${Math.round(longest)} ms`);
     } finally {
       await page.close();
     }

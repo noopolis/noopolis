@@ -5,9 +5,19 @@
   font-weight: 100 1000;
   font-display: swap;
 }
+/* A local sans sized to DM Sans's widths and line metrics (measured in Chrome), so text painted before the font
+   arrives takes the same room and the swap moves nothing. Liberation Sans is Arial's metric twin on Linux. */
+@font-face {
+  font-family: "DM Sans Fallback";
+  src: local("Arial"), local("Helvetica"), local("Liberation Sans");
+  size-adjust: 105.69%;
+  ascent-override: 93.67%;
+  descent-override: 29.33%;
+  line-gap-override: 0%;
+}
 :root {
   color-scheme: dark;
-  --sans: "DM Sans", system-ui, sans-serif;
+  --sans: "DM Sans", "DM Sans Fallback", system-ui, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
   --text-label: 0.875rem;
   font: 100%/1.45 var(--sans);
