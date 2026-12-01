@@ -84,7 +84,7 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   the plain workplace had, with the same entrance. A test requires a name
   and model for every kind in every street skin.
 - A skin dresses agents the same way (`characters`): an outfit per civic role
-  (a person's optional `civicRole`: civilian, police, government, judge), then
+  (the `dress` of the role a person holds: civilian, police, government, judge), then
   per kind of civic workplace, then civilian variants chosen by agent id. The
   street view resolves outfits on the drawn scene's mesh (`mesh.outfits`) and
   the detailed bodies wear them as part of the chassis and helmet, so clothes
@@ -111,6 +111,55 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   `historical-rome` is slow, rare lines and no cars or bicycles.
 - Only settings the compiled Simfile carries are in the schema. Place opening
   hours, vehicle capacity and acceleration wait for Simfile fields.
+
+## Civic order
+
+- A project's `civics` holds a role catalog, a government and a rulebook
+  (`packages/model/src/civics/`). A role has a rank (1 is highest), the role
+  it reports to (always of higher rank), permissions (`read`, `enact`,
+  `enforce`, `judge`) and the costume skins dress it in (`dress`). A person's
+  `civicRole` names a role; without a catalog the default one applies (mayor,
+  legislator, judge, police officer, civilian), and a costume id saved before
+  the catalog still dresses and grants nothing.
+- The government is a team in a city hall (drawn as the curia in Rome). It
+  changes laws directly: anyone whose role may enact adds, amends or repeals
+  rules. Voting and elections are not modelled yet.
+- Rules use the ADICO grammar of institutions (Crawford and Ostrom):
+  attributes (role ids, none for everyone), deontic (must, may, must not),
+  aim, conditions and or else. Each rule carries the version of its text; the
+  editor shows it as one sentence (`ruleSentence`).
+- The agenda lists the changes and violation reports the browser run plays,
+  each by one agent at one tick; `lawHistory` folds it over the opening
+  rulebook and refuses changes the code at that moment does not allow.
+- Spawnfile has no rank, reporting line or permission fields, so the order
+  goes where its spec puts coordination rules beyond the manifest: a `Civic
+  order` section in the top TEAM.md and a `Civic role` section in each
+  holder's AGENTS.md. Holders get the `rulebook` stdio MCP server
+  (`packages/noopolis/exports/rulebook-mcp.mjs`) from a read-only bundle
+  (`infrastructure/civics.tar`) with the tools their role allows; the server
+  checks the role too and journals each change with the Simfile act it stands
+  for.
+- Simfile holds numbers, not text, and records one agent act, `world.act`
+  (variable:set on a variable fed by one agent). Each rule is a global
+  `law_<rule>` variable holding the version in force (0 when not in force),
+  each reporting officer a `civic_reports_<agent>` counter, and each agenda
+  item a browser agent decision. The ledger records the change as a
+  `world.act` whose act id ends in `civic.<agenda id>`; the live dock's law
+  history, the activity log and a replayed session file read the text from
+  the agenda (`civicEventOf`, `civicRecording`).
+- In the registry, the Roman Empire seats the Senate of Rome in the Curia
+  (consul, senator, praetor, aedile, citizen; four laws; a grain dole enacted,
+  a light scale reported and the cart law amended in the run), and Canal Ward
+  (`government: true`) seats the Canal Ward Council in City Hall with the
+  default roles and three civic laws. Their exports gain the civic docs, the
+  rulebook tool and bundle, the law variables and the agenda decisions; the
+  roles match the outfits their workplaces already gave, so nothing drawn
+  changes. Every other entry, Canal Metropolis included, compiles as before.
+- Upstream gaps, left at this seam: Simfile variables carry no text (the
+  design's variable `description` is not in the schema), a fed variable has
+  exactly one writer, and the live `world_act` tool binding has not landed;
+  Spawnfile has no org-wide shared mutable store across containers, so each
+  agent's rulebook tool journals its own changes for a driver to queue.
 
 ## Builder layers
 
