@@ -7,6 +7,8 @@ import { flushSync } from "react-dom";
 import { entity, type Society } from "@noopolis/model";
 import { count } from "../../ui/index.ts";
 import { Action, CanvasIcon } from "../../ui/components.ts";
+import { hasSession } from "../../simulation/live/index.ts";
+import { skins } from "../../worlds/contract/index.ts";
 
 // The HUD holds the title card and the toolbox; the group path floats at the top center.
 // The view dock at the bottom holds the camera mode and the layers the render can show.
@@ -31,18 +33,32 @@ export interface WorldMarkupProps {
   stage?: React.Ref<HTMLDivElement>;
 }
 
+// The live figures (worlds/shared/view/world-kpis.ts) before the first frame, at the size they will have, so the
+// toolbox below them never moves when they arrive.
+const kpiLabels = ["Travelling", "In place", "Vehicles"];
+const PendingKpis = (): React.JSX.Element => <div className="world-kpis-block" data-pending-hud="kpis" aria-hidden="true">
+  <dl className="world-kpis">{kpiLabels.map((label) => <div key={label} className="stat-tile"><dt>{label}</dt><dd><b>–</b><small>–</small></dd></div>)}</dl>
+  <div className="world-kpis-foot"><span>Change appears after a few minutes</span>
+    <button type="button" className="world-kpis-expand hud-chip" disabled tabIndex={-1}>Trends</button></div></div>;
+
+// The street engine's toolbox search before the engine arrives, where the engine puts it.
+const PendingToolbar = (): React.JSX.Element => <div className="city-toolbar" data-pending-hud="toolbar" aria-hidden="true">
+  <div className="city-toolbar-panel"><span className="city-search" /></div></div>;
+
 export function WorldMarkup({ society: s, focus: focusId, previewTitle, stage }: WorldMarkupProps): React.JSX.Element {
   const focus = entity(s, focusId) || s;
+  const live = !previewTitle && hasSession(s);
   const card = <header className="map-title world-card">
     {previewTitle && <><button type="button" className="skin-preview-back" data-action="close-preview" aria-label="Back to Library">
       <CanvasIcon name="left" /><span>Library</span></button><strong className="skin-preview-title">{previewTitle}</strong></>}
     <div className="title-line"><h1 className="canvas-heading">{focus.name}</h1></div>
-    <p>{[count(s.people.length, "agent"), count(s.teams.length, "group")].join(" · ")}</p></header>;
+    <p>{[count(s.people.length, "agent"), count(s.teams.length, "group")].join(" · ")}</p>
+    {live && <PendingKpis />}</header>;
   return <>
     {!previewTitle && <div className="live-mount" />}
     <div className="map-stage" ref={stage}><div className="stage-tools"><Action action="fit" label="Fit view" icon="fit" only canvas /></div>
       {!previewTitle && <div className="add-wrap"><Action action="shelf" label="Add node" icon="plus" className="button coral-action" canvas /></div>}
-      <OrbitView card={card} />
+      <OrbitView card={<>{card}{!previewTitle && skins.resolve(s).engine === "street" && <PendingToolbar />}</>} />
       {!previewTitle && !s.teams.length && !s.people.length && <div className="empty-canvas"><h2>Build your society</h2>
         <Action action="shelf" label="Place your first group" icon="plus" className="button outline" canvas /></div>}
       <div className="stage-bottom"><div className="canvas-tools"><Action action="zoom-out" label="Zoom out" icon="minus" only canvas />
