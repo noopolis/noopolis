@@ -2,9 +2,9 @@
 :root,
 :root[data-theme='light'],
 :root[data-theme='dark'] {
-  --sl-color-accent-low: #2a2238;
-  --sl-color-accent: #d4a84a;
-  --sl-color-accent-high: #f0d58c;
+  --sl-color-accent-low: #202c47;
+  --sl-color-accent: #7aa2f7;
+  --sl-color-accent-high: #dce8ff;
   --sl-color-white: #ecebf2;
   --sl-color-gray-1: #d4d3dc;
   --sl-color-gray-2: #a3a2ad;
