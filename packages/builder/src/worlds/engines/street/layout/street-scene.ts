@@ -52,6 +52,8 @@ export interface StreetBuilding {
   parkSign?: StreetSign;
   // The regional city this building was composed into.
   cityId?: string;
+  // A dressed civic building: the roof height the plain building would have had, which frames the camera.
+  plainTop?: number | undefined;
   // The destinations inside: one per household of an apartment stack, otherwise one for the building.
   unitSites: StreetSite[];
 }

@@ -1,6 +1,6 @@
 import { drawCityPark } from "./city-parks.ts";
 import type { StreetDressing } from "./street-dressing.ts";
-import { illuminated } from "../../../shared/layout/city-solids.ts";
+import { citySolids, illuminated } from "../../../shared/layout/city-solids.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import type { Point3 } from "./street-path-types.ts";
 import type { StreetBuilding } from "./street-scene.ts";
@@ -153,6 +153,10 @@ export function metropolisBuilding(m: CitySolids, p: StreetBuilding, roman: bool
   const { x, z, side, kind, shell } = p, variant = p.variant ?? 0;
   const model = placeModel(dressing, p.use);
   if (model) {
+    // The plain building's height frames the scene's camera, so a dressed scene frames exactly like the session's.
+    const plain = citySolids();
+    metropolisBuilding(plain, p, roman, dressing && { ...dressing, places: undefined, inventory: undefined });
+    p.plainTop = plain.owners.get(p.id)?.max[1];
     // The plain building's door (civicFront), so a drawn civic building keeps the entrance the session walks to.
     const front = z + side * (shell.depth / 2 + .06);
     p.entrance = [x, .5, front + side * (roman ? 1.14 : .05)];

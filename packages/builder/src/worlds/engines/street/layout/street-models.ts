@@ -28,7 +28,9 @@ export function metropolisScene(project: Society, furniture = true, includeDistr
   const mesh = metropolisMesh(layout, architecture === "roman", dressing);
   const { streetPaths } = layout;
   if (!streetPaths) throw new Error("The metropolis mesh builds the street paths.");
-  const height = [...mesh.owners.values()].reduce((h, owner) => Math.max(h, owner.max[1] ?? 0), 2.8);
+  // A dressed civic building counts at its plain height, so the camera frames the scene as the session does.
+  const plainTops = new Map([...layout.buildings.values()].flatMap((b) => b.plainTop === undefined ? [] : [[b.id, b.plainTop] as const]));
+  const height = [...mesh.owners].reduce((h, [id, owner]) => Math.max(h, plainTops.get(id) ?? owner.max[1] ?? 0), 2.8);
   const city: StreetScene = { ...layout, streetPaths, mesh, height, residentScale: 1 };
   if (includeDistricts) city.districtFootprints = districtFootprints(footprintCity(city), layout.blocks);
   return furniture ? furnishTransit(city, project, dressing) : city;
