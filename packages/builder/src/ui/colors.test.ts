@@ -19,8 +19,9 @@ function token(name: string, scope: Map<string, string> = root, depth = 0): stri
 const color = (name: string, scope?: Map<string, string>): Rgba => parseColor(token(name, scope));
 
 const surfaces = ["--surface-base", "--surface-chrome", "--surface-panel", "--surface-raised"];
-// The blurred world behind the HUD glass, measured as the mean under the metropolis dock and rounded lighter.
-const world: Rgba = [112, 112, 112, 1];
+// The blurred world behind the HUD glass: the brightest mean measured under the metropolis toolbox, where the
+// earlier --ink-dim (#8e978c) read 4.2:1.
+const world: Rgba = [160, 160, 160, 1];
 const glass: Record<string, Rgba> = {
   "--glass over the world": over(color("--glass"), world),
   "--glass-strong over the world": over(color("--glass-strong"), world),
