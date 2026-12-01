@@ -52,7 +52,7 @@ export function streetToolbar(pane: HTMLElement, plan: unknown, ui: { cityTab?: 
     toggle.setAttribute("aria-expanded", String(!act.hidden));
   });
   // The pane's stand-in for the toolbox (workbench/world-pane) gives way in the same frame, in the same place.
-  pane.querySelector('[data-pending-hud="toolbar"]')?.setAttribute("hidden", "");
+  pane.querySelector('[data-pending-hud="toolbar"]')?.remove();
   (pane.querySelector<HTMLElement>(".world-hud") || pane).append(bar);
   const planToggle = viewLayerButton(pane, "grid", "Street plan", plan);
   planToggle.dataset["cityPlan"] = "";

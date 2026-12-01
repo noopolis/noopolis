@@ -78,7 +78,7 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   the shell paints moves once the app takes over, when a control moves while the world loads, on any layout
   shift after the shell, and when the preview's camera is not the engine's.
 - Nothing moves while the world loads. A control that arrives late gets a stand-in of its size first
-  (`data-pending-hud` in `WorldMarkup.tsx`, hidden in the same frame the engine or the first live frame adds the
+  (`data-pending-hud` in `WorldMarkup.tsx`, removed in the same frame the engine or the first live frame adds the
   real one), or stays hidden until the engine is in (the camera row). Text that changes keeps its box (fixed widths
   for the loading line and the playback dock).
 - three.js and the world engines load through `workbench/shared/worlds.ts` (`loadWorlds`, `withWorlds`,
