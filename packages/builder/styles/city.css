@@ -13,7 +13,7 @@
 .floor-stepper, .floor-landing {
   display:inline-flex; align-items:center; color:var(--city-floor-stepper-ink); background:var(--city-floor-stepper-fill);
   border:1px solid var(--city-floor-stepper-line); border-radius:7px; box-shadow:0 2px 6px var(--city-floor-stepper-shadow);
-  font:600 var(--text-label) var(--sans,sans-serif); color-scheme:dark;
+  font:600 var(--text-label) var(--sans,sans-serif);
 }
 .floor-stepper { position:absolute; z-index:6; top:54px; right:14px; padding:2px; }
 .floor-stepper select, .floor-stepper output { font:inherit; color:inherit; padding:3px 5px; }
