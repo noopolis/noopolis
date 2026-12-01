@@ -1,5 +1,5 @@
 // The Add palette's entries: nodes, Library templates, tools, simulation packages and skins, grouped in tabs.
-import { assetKinds, isAssetKind, type Society } from "@noopolis/model";
+import { assetKinds, civicPlaceKindIds, civicPlaces, isAssetKind, type PlaceDressings, type Society } from "@noopolis/model";
 import { catalog, libraryKind, portableItems, projectKinds, projectTemplates, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { transportAction, worldPackages } from "../../simulation/world/index.ts";
 import { count, iconPaths, type IconName } from "../../ui/index.ts";
@@ -44,12 +44,24 @@ const vehicles: Partial<Record<string, string>> = { "bus-service": "bus", "rail-
 // The palette rail groups sections by what they add; a tab with nothing to add is hidden.
 export const paletteTabs: { id: string; name: string; icon: IconName; sections: string[] }[] = [
   { id: "basics", name: "Basics", icon: "plus", sections: ["Nodes"] },
+  { id: "places", name: "Places", icon: "home", sections: ["Civic places"] },
   { id: "presets", name: "Presets", icon: "globe", sections: ["Societies", "Organizations", "Teams", "Families", "Agents"] },
   { id: "mine", name: "Mine", icon: "star", sections: ["My projects", "My library"] },
   { id: "tools", name: "Tools", icon: "code", sections: ["Infrastructure", "Profiles"] },
   { id: "simulation", name: "Simulation", icon: "clock", sections: ["Simulation packages"] },
   { id: "skins", name: "Skins", icon: "map", sections: ["Visual skins"] },
 ];
+
+// The civic places, named and pictured in the project's skin; a skin that dresses none shows the city's.
+function civicPlaceEntries(dressed: PlaceDressings): PaletteEntry[] {
+  const fallback = skins.get("city")?.places ?? {};
+  return civicPlaceKindIds.map((kind) => {
+    const { label, hours, staff, visitors } = civicPlaces[kind], dressing = dressed[kind] ?? fallback[kind];
+    const art: EntryArt = dressing ? model({ kind: "place", model: dressing.model }) : { kind: "icon" };
+    return entry("add-place", kind, dressing?.name ?? label, "Open " + hours.join(" to ") + " · " + staff, "home", "",
+      [label, visitors].join(" "), art);
+  });
+}
 
 const kindTitles: Partial<Record<string, string>> = { society: "Societies", organization: "Organizations", team: "Teams" };
 const kindOf = (type: string): { name: string; icon: string } | undefined =>
@@ -72,6 +84,7 @@ export function paletteSections(data: LibraryWorkspace, s: Society, target: stri
     "My projects": [],
     "My library": [],
     Infrastructure: [],
+    "Civic places": civicPlaceEntries(skin.places),
     "Simulation packages": worldPackages.flatMap((item) => {
       const state = transportAction(s, item.id);
       if (state && "note" in state) return [];
