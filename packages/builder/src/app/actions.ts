@@ -1,6 +1,7 @@
 // The action dispatcher: every data-action click, canvas drop and key lands here and is routed to the
 // workbench feature that owns it.
 import { entity, isPerson, kind, sceneHash, setBehavior, setToolContext, type Society } from "@noopolis/model";
+import { toggleTheme } from "../ui/index.ts";
 import { behaviors } from "../worlds/contract/index.ts";
 import { availableProjectName, portableItems, projectFromTemplate, projectTemplates } from "../simulation/catalog/index.ts";
 import { restoreFolder } from "../simulation/export/index.ts";
@@ -125,6 +126,10 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         select(project.rootGroupId || project.id, true);
         break;
       }
+      case "theme":
+        toggleTheme();
+        render();
+        break;
       case "nav":
         ui.navOpen = !ui.navOpen;
         render();

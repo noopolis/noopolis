@@ -1,5 +1,6 @@
 // Boot: reads the saved workspace and the open folder, binds navigation and input, and paints the shell.
 import { entity, isPerson, prepareExample, type Society } from "@noopolis/model";
+import { applyTheme, readTheme } from "../ui/index.ts";
 import { blankProject } from "../simulation/catalog/index.ts";
 import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
@@ -23,6 +24,7 @@ const app = pageElement("#app", HTMLElement),
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 const opened = openWorkspaceData();
+applyTheme(readTheme(), false);
 // The page is set by the first reset, once navigation has read the address.
 const ui: ViewState = { memories: memoryPackets(), page: "home", focus: "" };
 const session: Session = {

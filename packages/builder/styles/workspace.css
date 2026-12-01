@@ -337,3 +337,20 @@ h1 {
   width: 13px;
   height: 13px;
 }
+.theme-toggle {
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-sm);
+  border: var(--border-width) solid var(--line-subtle);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  flex: none;
+}
+.theme-toggle:hover {
+  color: var(--text-strong);
+  border-color: var(--line-control);
+  background: var(--surface-hover);
+}
+.browse-shell .topbar > .theme-toggle {
+  margin-left: var(--space-2);
+}
