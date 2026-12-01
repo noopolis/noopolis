@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { behaviorSettingsSchema } from "../behavior/behavior.ts";
 import { transportKindIds, transportNetworks } from "../skins/transport-kinds.ts";
-import { furnitureDressingSchema, networkDressingSchema, transportDressingSchema } from "../skins/skin-dressing.ts";
+import { furnitureDressingSchema, networkDressingSchema, placeDressingsSchema, transportDressingSchema } from "../skins/skin-dressing.ts";
 
 // The drawing engines a skin can name. The builder keeps one implementation of each.
 export const engineIds = ["street", "building", "hierarchy"] as const;
@@ -115,6 +115,8 @@ export const skinEntrySchema = z.strictObject({
   networks: z.partialRecord(z.enum(transportNetworks), networkDressingSchema),
   // The street furniture's style by kind: lamps, stops, stations and crossings.
   furniture: furnitureDressingSchema.optional(),
+  // How each civic place kind is dressed: its name and building model (a city hall drawn as a curia).
+  places: placeDressingsSchema.optional(),
 });
 
 // A behavior preset: reusable settings for how a world runs. A skin never carries any.

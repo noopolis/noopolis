@@ -3,6 +3,7 @@
 // never by skin, so a new costume is a registry entry.
 import { z } from "zod";
 import { transportNetworks } from "./transport-kinds.ts";
+import { civicPlaceKindIds } from "../project/place-kinds.ts";
 
 // The vehicle models an engine can draw. A transport kind names one; without one it draws its own.
 export const vehicleModels = [
@@ -56,6 +57,32 @@ export const furnitureDressingSchema = z.strictObject({
   crossing: z.enum(furnitureStyles.crossing).optional(),
 });
 export type FurnitureDressing = z.infer<typeof furnitureDressingSchema>;
+
+// The building models an engine can draw for a civic place kind, in three art sets: a modern town, a dense
+// modern city and Rome. A skin names one per kind; the engine keeps one builder per id.
+export const placeModels = [
+  // A modern town.
+  "clock-tower-hall", "columned-courthouse", "police-station", "bay-door-firehouse", "glass-hospital", "post-office",
+  "spire-temple", "playhouse", "stadium-bowl", "bathhouse", "bank-hall", "gallery-museum", "reading-library",
+  "records-hall", "town-square",
+  // A dense modern city: taller and wider.
+  "civic-center-tower", "justice-tower", "precinct-tower", "hose-tower-firehouse", "medical-tower", "mail-center",
+  "cathedral", "opera-house", "arena-dome", "spa-tower", "bank-tower", "museum-atrium", "library-tower",
+  "archive-vault", "civic-plaza",
+  // Rome.
+  "curia", "basilica", "statio-urbana", "vigiles-station", "valetudinarium", "cursus-statio", "pediment-temple",
+  "theatrum", "amphitheatrum", "thermae", "argentaria", "pinacotheca", "bibliotheca", "tabularium", "forum",
+] as const;
+export type PlaceModel = (typeof placeModels)[number];
+
+// How one civic place kind is dressed: its display name in the skin and the model its building is drawn as.
+export const placeDressingSchema = z.strictObject({
+  name: z.string().min(1),
+  model: z.enum(placeModels),
+});
+export type PlaceDressing = z.infer<typeof placeDressingSchema>;
+export const placeDressingsSchema = z.partialRecord(z.enum(civicPlaceKindIds), placeDressingSchema);
+export type PlaceDressings = z.infer<typeof placeDressingsSchema>;
 
 // How one transport kind is dressed: its display name and, optionally, the model its vehicles are drawn as.
 export const transportDressingSchema = z.strictObject({

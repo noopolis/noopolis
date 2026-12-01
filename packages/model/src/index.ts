@@ -13,6 +13,7 @@ export * from "./project/city-architecture.ts";
 export * from "./project/city-environment.ts";
 export * from "./project/daylight-package.ts";
 export * from "./project/orbit-camera.ts";
+export * from "./project/place-kinds.ts";
 export * from "./project/place-purposes.ts";
 export * from "./project/project-config.ts";
 export * from "./project/project-id.ts";

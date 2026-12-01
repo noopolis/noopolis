@@ -78,5 +78,67 @@
     "stop": "milestone",
     "station": "portico",
     "crossing": "stepping-stones"
+  },
+  "places": {
+    "city-hall": {
+      "name": "Curia",
+      "model": "curia"
+    },
+    "courthouse": {
+      "name": "Basilica",
+      "model": "basilica"
+    },
+    "police-station": {
+      "name": "Statio cohortis",
+      "model": "statio-urbana"
+    },
+    "fire-station": {
+      "name": "Vigiles station",
+      "model": "vigiles-station"
+    },
+    "hospital": {
+      "name": "Valetudinarium",
+      "model": "valetudinarium"
+    },
+    "post-office": {
+      "name": "Statio cursus",
+      "model": "cursus-statio"
+    },
+    "temple": {
+      "name": "Templum",
+      "model": "pediment-temple"
+    },
+    "theater": {
+      "name": "Theatrum",
+      "model": "theatrum"
+    },
+    "stadium": {
+      "name": "Amphitheatrum",
+      "model": "amphitheatrum"
+    },
+    "baths": {
+      "name": "Thermae",
+      "model": "thermae"
+    },
+    "bank": {
+      "name": "Argentaria",
+      "model": "argentaria"
+    },
+    "museum": {
+      "name": "Pinacotheca",
+      "model": "pinacotheca"
+    },
+    "library": {
+      "name": "Bibliotheca",
+      "model": "bibliotheca"
+    },
+    "archive": {
+      "name": "Tabularium",
+      "model": "tabularium"
+    },
+    "plaza": {
+      "name": "Forum",
+      "model": "forum"
+    }
   }
 }

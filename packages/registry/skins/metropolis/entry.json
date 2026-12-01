@@ -42,5 +42,67 @@
       "name": "Tram"
     }
   },
-  "networks": {}
+  "networks": {},
+  "places": {
+    "city-hall": {
+      "name": "Civic center",
+      "model": "civic-center-tower"
+    },
+    "courthouse": {
+      "name": "Hall of justice",
+      "model": "justice-tower"
+    },
+    "police-station": {
+      "name": "Police precinct",
+      "model": "precinct-tower"
+    },
+    "fire-station": {
+      "name": "Fire station",
+      "model": "hose-tower-firehouse"
+    },
+    "hospital": {
+      "name": "Medical center",
+      "model": "medical-tower"
+    },
+    "post-office": {
+      "name": "Mail center",
+      "model": "mail-center"
+    },
+    "temple": {
+      "name": "Cathedral",
+      "model": "cathedral"
+    },
+    "theater": {
+      "name": "Opera house",
+      "model": "opera-house"
+    },
+    "stadium": {
+      "name": "Arena",
+      "model": "arena-dome"
+    },
+    "baths": {
+      "name": "Spa",
+      "model": "spa-tower"
+    },
+    "bank": {
+      "name": "Bank tower",
+      "model": "bank-tower"
+    },
+    "museum": {
+      "name": "Art museum",
+      "model": "museum-atrium"
+    },
+    "library": {
+      "name": "Central library",
+      "model": "library-tower"
+    },
+    "archive": {
+      "name": "Records office",
+      "model": "archive-vault"
+    },
+    "plaza": {
+      "name": "Civic plaza",
+      "model": "civic-plaza"
+    }
+  }
 }

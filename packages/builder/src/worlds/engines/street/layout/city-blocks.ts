@@ -9,6 +9,7 @@ import { paintStreetPaths } from "./street-paths-paint.ts";
 import { pavingBox, pavingGround } from "./street-paving.ts";
 import { civicStyles } from "@noopolis/model";
 import { workplaceDetails } from "./workplace-details.ts";
+import { civicBuilding, placeModel } from "./civic-models.ts";
 
 const roofs = ["#b76b50", "#557e82", "#db9265", "#a25d55", "#71868a", "#c58a5c", "#7b8f79"];
 const plaster = ["#f1d9aa", "#edd1ac", "#d2d9bb", "#f3d7bf", "#e7ca9f"];
@@ -162,6 +163,13 @@ function workplace(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing):
     story = 1.43,
     h = 1.78 + (floors - 1) * story;
   p.shell = { width: w, depth: d, base: y + 0.21, height: h, first: m.vertexCount, end: 0 };
+  const model = placeModel(dressing, p.use);
+  if (model) {
+    // The plain workplace's door, so a drawn civic building keeps the entrance the session walks to.
+    p.entrance = [x, y + 0.22, z + front * (d / 2 + 0.063)];
+    civicBuilding(m, p, model, { x, z, front, width: Math.max(w, 6.6), depth: 4.6, y, floors, seed: k }, dressing);
+    return;
+  }
   const trim = civic?.trim ?? (school ? "#dfb761" : "#c97d61"),
     wall = civic?.wall ?? (school ? "#ebcea1" : k % 2 ? "#c99379" : "#b88069");
   m.tag(p.id);
