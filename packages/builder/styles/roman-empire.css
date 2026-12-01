@@ -24,6 +24,9 @@
 }
 .roman-place.roman-capital { color: var(--roman-empire-roman-capital-ink); background: var(--roman-empire-roman-capital-fill); }
 .roman-place.roman-port { color: var(--roman-empire-roman-port-ink); background: var(--roman-empire-roman-port-fill); border-color: var(--roman-empire-roman-port-line); }
+/* The kind of place reads from a mark as well as the label's colour: a star for the capital, an anchor for a port. */
+.roman-place.roman-capital::before { content: "\2605" / ""; margin-right: 4px; }
+.roman-place.roman-port::before { content: "\2693\FE0E" / ""; margin-right: 4px; font-variant-emoji: text; }
 .roman-place.roman-province { color: var(--roman-empire-roman-province-ink); background: var(--roman-empire-roman-province-fill); }
 .roman-place:hover, .roman-place:focus-visible, .roman-place[aria-pressed="true"] {
   z-index: 1;
