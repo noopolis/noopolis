@@ -2,8 +2,10 @@
 // and its dock) with skeleton blocks shaped like the content still to come. The build renders it into every
 // page's HTML and the dev server into index.html, so the first paint needs no JavaScript; the app then renders
 // over it. It uses the real chrome's class names, so the layout never moves when the app takes over. Plain
-// React.createElement and no imports beyond React, because the Vite config loads it in plain Node.
+// React.createElement and no imports beyond React and the plain helpers of ui/, because the Vite config loads it in
+// plain Node.
 import { createElement as h, type ReactElement } from "react";
+import { worldActionTone } from "../ui/index.ts";
 
 export type ShellPage = "home" | "library" | "about" | "bulletin" | "map" | "agents";
 
@@ -29,7 +31,7 @@ const icon = (): ReactElement => h("svg", { className: "icon", viewBox: "0 0 24 
 const action = (label: string, className = ""): ReactElement =>
   h("button", { type: "button", className: "button project-action " + className, disabled: true, tabIndex: -1 }, icon(), h("span", null, label));
 const actions = (page: ShellPage): ReactElement => h("div", { className: "header-actions", "aria-hidden": "true" },
-  page === "map" && h("button", { type: "button", className: "button project-action world-builder-launch", disabled: true, tabIndex: -1 },
+  page === "map" && h("button", { type: "button", className: "button project-action world-builder-launch", "data-tone": worldActionTone, disabled: true, tabIndex: -1 },
     icon(), h("span", { className: "builder-full-label" }, "World builder"), h("span", { className: "builder-short-label" }, "Build")),
   h("div", { className: "society-chooser" }, action("Open", "project-button")), action("Settings"), action("Export", "outline"));
 // The world card's title and summary lines, at the size of their text.
