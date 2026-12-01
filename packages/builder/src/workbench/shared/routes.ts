@@ -17,16 +17,16 @@ function routeParts(url: URL): { page: BuilderPage; base: string; sub?: string }
   const path = url.pathname.replace(/\/index\.html$/, "/").replace(/\/$/, "");
   const slash = path.lastIndexOf("/");
   const last = path.slice(slash + 1);
-  const direct = pageNamed(last);
-  if (direct) return { page: direct, base: path.slice(0, slash + 1) };
-  if (slash > 0) {
+  if (slash > 0 && last) {
     const parent = path.slice(0, slash);
     const prevSlash = parent.lastIndexOf("/");
     const parentPage = pageNamed(parent.slice(prevSlash + 1));
-    if (parentPage === "library" && last) {
+    if (parentPage === "library") {
       return { page: "library", base: parent.slice(0, prevSlash + 1), sub: last };
     }
   }
+  const direct = pageNamed(last);
+  if (direct) return { page: direct, base: path.slice(0, slash + 1) };
   return { page: "home", base: path + "/" };
 }
 
