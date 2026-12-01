@@ -1,7 +1,9 @@
 .map-stage:has(.city-pane) {
   background-color: var(--city-map-stage-fill);
-  background-image: radial-gradient(circle, var(--city-map-stage-fill-2) .8px, transparent 1px), radial-gradient(ellipse at 50% 47%, var(--world-sky-center, var(--city-map-stage-fill-3)) 0, var(--world-sky-edge, var(--city-map-stage-fill-4)) 95%);
-  background-size: 19px 19px, 100% 100%;
+  background-image: radial-gradient(ellipse at 50% 47%, var(--world-sky-center, var(--city-map-stage-fill-3)) 0, var(--world-sky-edge, var(--city-map-stage-fill-4)) 95%);
+}
+:root[data-theme="light"] .map-stage:has(.city-pane) {
+  background-image: radial-gradient(ellipse at 50% 47%, var(--world-stage-center) 0, var(--world-stage-edge) 95%);
 }
 .city-wall-contours { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .city-wall-contours path { stroke-linejoin:round; stroke-linecap:round; }
