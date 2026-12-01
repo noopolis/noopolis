@@ -8,6 +8,7 @@ import {
   type ActivityChoices, type Facility, type FacilityChoices, type WorldActivity, type WorldTotals,
 } from "../../simulation/world/index.ts";
 import { Icon } from "../../ui/components.ts";
+import { worldActionTone } from "../../ui/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import type { ServicePatch } from "../shared/index.ts";
 import { WorldCivicPlaces } from "./WorldCivicPlaces.tsx";
@@ -158,7 +159,7 @@ export function WorldBuilderLauncher({ project, persist }: { project: Society; p
     setOpen(show);
   }
   return <>
-    <button type="button" className="button project-action world-builder-launch" aria-label="World builder"
+    <button type="button" className="button project-action world-builder-launch" data-tone={worldActionTone} aria-label="World builder"
       title="World builder" aria-haspopup="dialog" onClick={() => toggle(true)}><Icon name="globe" />
       <span className="builder-full-label">World builder</span><span className="builder-short-label">Build</span></button>
     {open && <WorldBuilder key={project.id} project={project} persist={persist} close={() => toggle(false)} />}

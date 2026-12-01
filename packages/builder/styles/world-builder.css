@@ -1,7 +1,11 @@
+/* A tonal action (src/ui/colors.css); its tone comes from worldActionTone in src/ui/tones.ts. */
 .header-actions .world-builder-launch {
-  color: #deedcd;
-  border: 1px solid #566747;
-  background: #30392b;
+  color: var(--tone-ink);
+  border: 1px solid var(--tone-line);
+  background: var(--tone-fill);
+}
+.header-actions .world-builder-launch:hover {
+  background: var(--tone-hover);
 }
 .world-builder {
   width: min(780px, calc(100% - 24px));
