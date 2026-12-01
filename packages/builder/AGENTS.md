@@ -107,6 +107,12 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
 - Styles: dark canvas, directional wires, named group frames, character
   portraits, the same group colours and names across views, keyboard
   navigation, compact screens and a self-contained offline build.
+- Colours are tokens in `src/ui/`: semantic roles in `colors.css` (surfaces, text, accent, status, groups, data
+  series, tonal actions), feature tints in `app-colors.css` and `world-colors.css`, canvas paint in
+  `canvas-colors.ts`. `ui/colors.test.ts` holds the roles to WCAG 2.2 AA and apart under simulated colour
+  blindness and rejects raw colours in stylesheets; ESLint rejects them in app, simulation and workbench code.
+  A colour that carries meaning also gets a sign, icon, shape, label or line style. `accessibility-browser.test.ts`
+  runs axe-core over the main pages.
 
 ## Writing browser tests
 
