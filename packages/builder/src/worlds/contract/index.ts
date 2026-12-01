@@ -13,6 +13,6 @@ export { vehicleDescription, vehicleDisplay, vehicleNames } from "../engines/str
 export * from "./services.ts";
 export { skins } from "./skins.ts";
 export { qualityChoice, qualityChoices, qualityProfiles, setQualityChoice, type QualityChoice, type QualityProfile, type QualityTier } from "./quality.ts";
-export { worldPreview, type PreviewShape, type PreviewTone } from "./preview.ts";
+export { worldPreview, type PreviewPose, type PreviewShape, type PreviewTone, type WorldPreviewDrawing } from "./preview.ts";
 export { behaviors } from "./behaviors.ts";
 export * from "./live-frame.ts";

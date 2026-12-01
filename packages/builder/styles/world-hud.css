@@ -201,6 +201,7 @@
   display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); min-width: 0; height: 40px; padding: 0 var(--space-2) 0 2px;
 }
 .live-strip .sky-dial { flex: none; border-radius: 50%; }
+.live-strip .sky-dial-pending { width: 36px; height: 36px; background: var(--soft); }
 .live-strip .live-clock { display: grid; min-width: 0; text-align: left; }
 .live-strip .live-time {
   display: flex; align-items: center; gap: var(--space-1); color: var(--ink-strong);

@@ -24,19 +24,32 @@ function browse(page: ShellPage): ReactElement {
         h("div", { className: "skeleton-cards" }, blocks(3, "skeleton-card")))));
 }
 
+// The project actions with their real labels and an empty icon each, so the app's buttons land on the same pixels.
+const icon = (): ReactElement => h("svg", { className: "icon", viewBox: "0 0 24 24", "aria-hidden": "true" });
+const action = (label: string, className = ""): ReactElement =>
+  h("button", { type: "button", className: "button project-action " + className, disabled: true, tabIndex: -1 }, icon(), h("span", null, label));
+const actions = (page: ShellPage): ReactElement => h("div", { className: "header-actions", "aria-hidden": "true" },
+  page === "map" && h("button", { type: "button", className: "button project-action world-builder-launch", disabled: true, tabIndex: -1 },
+    icon(), h("span", { className: "builder-full-label" }, "World builder"), h("span", { className: "builder-short-label" }, "Build")),
+  h("div", { className: "society-chooser" }, action("Open", "project-button")), action("Settings"), action("Export", "outline"));
+// The world card's title and summary lines, at the size of their text.
+const card = (): ReactElement => h("header", { className: "map-title world-card" },
+  h("div", { className: "title-line" }, h("h1", { className: "canvas-heading" }, h("span", { className: "skeleton skeleton-text" }, " "))),
+  h("p", null, h("span", { className: "skeleton skeleton-text short" }, " ")));
+
 function editor(page: ShellPage): ReactElement {
   return h("div", { className: "shell", "data-page": page, "data-shell": "static", "aria-busy": "true" },
     h("header", { className: "topbar" }, brand(), block("skeleton-name"),
-      h("div", { className: "view-picker header-picker" }, blocks(3, "skeleton-pill")),
-      h("div", { className: "header-actions" }, blocks(4, "skeleton-pill"))),
+      h("div", { className: "view-picker header-picker", "aria-hidden": "true" }, ["World", "Canvas", "Split"].map((label, i) =>
+        h("button", { key: label, type: "button", className: i ? "" : "chosen", disabled: true, tabIndex: -1 }, icon(), label))),
+      actions(page)),
     h("aside", { className: "rail" }, h("nav", { className: "rail-nav" }, blocks(3, "skeleton-icon rail-btn")),
       h("nav", { className: "rail-nav" }, blocks(3, "skeleton-icon rail-btn"))),
     h("main", { className: "work-area" },
       h("div", { className: "editor-deck", "data-view": "3d" },
         h("section", { className: "map-panel", "data-pane": "world", "aria-label": "World view" },
           h("div", { className: "map-stage" },
-            h("div", { className: "orbit-pane" }, h("div", { className: "world-hud" },
-              h("div", { className: "skeleton-card skeleton-hud" }, block("skeleton-title"), block("skeleton-line")))),
+            h("div", { className: "orbit-pane" }, h("div", { className: "world-hud" }, card())),
             h("div", { className: "skeleton-dock" }, block("skeleton-play"), block("skeleton-line")))))));
 }
 

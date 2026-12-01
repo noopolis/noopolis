@@ -20,19 +20,18 @@
 .skeleton-row { height: 44px; margin: var(--space-2) 0; }
 .skeleton-play { width: 40px; height: 40px; flex: none; border-radius: 50%; }
 
-[data-shell="static"] .header-picker { margin-inline: auto; display: flex; gap: var(--space-1); }
-[data-shell="static"] .header-actions { gap: var(--space-2); }
 [data-shell="static"] .workspace-link { display: flex; align-items: center; gap: var(--space-3); }
 .skeleton-list { padding: var(--space-4) var(--space-3); }
 .skeleton-page { display: grid; justify-items: center; gap: var(--space-2); padding: 12vh var(--space-6) var(--space-6); }
 .skeleton-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); width: min(890px, 100%); margin-top: var(--space-6); }
 .skeleton-card { height: 266px; border-radius: var(--radius-lg); }
-.skeleton-hud { display: grid; gap: var(--space-2); width: 322px; height: 120px; padding: var(--space-4); background: var(--glass); }
-.skeleton-hud .skeleton-title { width: 60%; height: 18px; margin: 0; }
+/* A skeleton line inside real text: one line box tall, so the text that replaces it takes the same room. */
+.skeleton-text { width: 60%; }
+.skeleton-text.short { width: 45%; }
 .skeleton-dock {
   position: absolute; right: var(--space-4); bottom: var(--space-5);
   display: flex; align-items: center; gap: var(--space-3);
-  width: 272px; height: 56px; padding: var(--space-2); border-radius: var(--radius-lg);
+  width: 272px; height: 58px; padding: var(--space-2); border-radius: var(--radius-lg);
   background: var(--glass-strong); border: 1px solid var(--glass-line);
 }
 @media (max-width: 700px) { .skeleton-cards { grid-template-columns: minmax(0, 1fr); } .skeleton-card { height: 120px; } }

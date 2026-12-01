@@ -59,6 +59,10 @@ export function sceneCamera(bounds: Bounds, height: number, u: CameraPose, w: nu
   return projected({ ...a, scale, fit, center, ox, oy, w, h });
 }
 
+/** A camera's projection as text (scale, origin, screen axes), for checks that the framing never changed. */
+export const cameraKey = ({ w, h, scale, ox, oy, right, down }: SceneCamera): string =>
+  [w, h, scale, ox, oy, ...right, ...down].map((n) => (Math.abs(n) < 5e-7 ? 0 : n).toFixed(6)).join(" ");
+
 function projected(view: Omit<SceneCamera, "project">): SceneCamera {
   const { ox, oy, scale, right, down, front } = view;
   return { ...view, project: (p) => ({ x: ox + dot(p, right) * scale, y: oy + dot(p, down) * scale, depth: dot(p, front) }) };
