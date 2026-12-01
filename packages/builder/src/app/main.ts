@@ -169,7 +169,9 @@ function reloadWorkspace(): void {
 }
 bindWorkspaceSession(dialog, ui, reloadWorkspace, society);
 reset(society());
-if (document.querySelector('meta[name="noopolis-folder"]')) app.textContent = "Opening workspace…";
+// A folder project shows the static shell until the folder is read; every other page renders at once.
+const page = session.page;
+if (!document.querySelector('meta[name="noopolis-folder"]') || society() || (page !== "map" && page !== "agents")) render();
 folderRead()
   .then((folder) => {
     if (!folder) {

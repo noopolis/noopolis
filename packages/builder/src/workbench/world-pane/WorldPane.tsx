@@ -3,9 +3,9 @@
 // world follows the focus and selection in place.
 import * as React from "react";
 import { skinOwner, type Society } from "@noopolis/model";
-import { drawRobotAvatars, mountScene } from "../../worlds/manifest.ts";
-import type { InspectNode, ProjectView } from "../shared/index.ts";
-import { worldGraph, type WorldGraph } from "./world-graph.ts";
+import { loadedWorlds, loadWorlds, trackLayer, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
+import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
+import { showWorldPreview, type WorldPreview } from "./world-preview.ts";
 import { WorldMarkup } from "./WorldMarkup.tsx";
 
 // A mounted world: the engine view and the element the live dock renders into.
@@ -55,33 +55,77 @@ export function WorldPane(props: WorldPaneProps): React.JSX.Element {
     }
     mounted.selected = ui.selected;
   });
-  return <WorldMount key={generation} {...props} generation={generation} previousOwner={previousOwner} register={register} />;
+  return <WorldMount key={generation} {...props} generation={generation} previousOwner={previousOwner} register={register}
+    current={() => current.current} />;
 }
 
-interface WorldMountProps extends WorldPaneProps { generation: number; previousOwner: string | null; register(mount: Mounted | null): void }
+interface WorldMountProps extends WorldPaneProps {
+  generation: number;
+  previousOwner: string | null;
+  register(mount: Mounted | null): void;
+  // The mount the pane holds now, whose focus and selection the pane keeps current.
+  current(): Mounted | null;
+}
 
-function WorldMount({ project, ui, revision, inspect, actions, previewTitle, generation, previousOwner, register }: WorldMountProps): React.JSX.Element {
+function WorldMount({ project, ui, revision, inspect, actions, previewTitle, generation, previousOwner, register, current }: WorldMountProps): React.JSX.Element {
   const [focus] = React.useState(ui.focus);
   const stage = React.useRef<HTMLDivElement | null>(null);
   React.useLayoutEffect(() => {
     const panel = stage.current?.closest<HTMLElement>(".map-panel");
     const canvas = panel?.querySelector<HTMLCanvasElement>("#orbit"), surface = panel?.querySelector<HTMLElement>(".orbit-space");
-    if (!panel || !canvas || !surface) return;
-    drawRobotAvatars(panel);
-    const graph = worldGraph(mountScene(canvas, project, ui, inspect, { ...actions, previousOwner }));
-    let width = surface.clientWidth, height = surface.clientHeight;
-    function resize(): void {
-      if (!panel || !surface || panel.hidden || !panel.isConnected || (width === surface.clientWidth && height === surface.clientHeight)) return;
-      width = surface.clientWidth;
-      height = surface.clientHeight;
-      graph.resize();
+    const pane = panel?.querySelector<HTMLElement>(".orbit-pane");
+    if (!panel || !canvas || !surface || !pane) return;
+    const liveMount = panel.querySelector<HTMLElement>(".live-mount");
+    let graph: WorldGraph | null = null, observer: ResizeObserver | null = null, preview: WorldPreview | null = null, open = true;
+    let finish = (): void => {};
+    const layer = (name: string): void => { pane.dataset["worldLayer"] = name; };
+    function mount(worlds: Worlds): void {
+      if (!open || !panel || !surface || !canvas) return;
+      worlds.drawRobotAvatars(panel);
+      const mounted = worldGraph(worlds.mountScene(canvas, project, ui, inspect, { ...actions, previousOwner }));
+      graph = mounted;
+      preview?.dispose();
+      layer("meshes");
+      let width = surface.clientWidth, height = surface.clientHeight;
+      function resize(): void {
+        if (!panel || !surface || panel.hidden || !panel.isConnected || (width === surface.clientWidth && height === surface.clientHeight)) return;
+        width = surface.clientWidth;
+        height = surface.clientHeight;
+        mounted.resize();
+      }
+      observer = new ResizeObserver(resize);
+      observer.observe(surface);
+      // A mount that waited for the engines keeps the focus and selection the pane gave its placeholder since.
+      const before = waiting ? current() : null;
+      register({ graph: mounted, liveMount, generation, revision, focus: before?.focus ?? ui.focus,
+        selected: before ? before.selected : ui.selected, resize });
     }
-    const observer = new ResizeObserver(resize);
-    observer.observe(surface);
-    register({ graph, liveMount: panel.querySelector<HTMLElement>(".live-mount"), generation, revision, focus: ui.focus, selected: ui.selected, resize });
+    const ready = loadedWorlds();
+    const waiting = !ready;
+    if (ready) mount(ready);
+    else {
+      // The chrome and the live dock are up already; the world arrives in layers behind them.
+      register({ graph: pendingGraph(skinOwner(project, ui.focus).id), liveMount, generation, revision, focus: ui.focus,
+        selected: ui.selected, resize: () => {} });
+      layer("loading");
+      const laidOut = trackLayer("layout"), drawn = trackLayer("world");
+      preview = showWorldPreview(surface, project, () => {
+        laidOut();
+        if (!graph) layer("layout");
+      });
+      loadWorlds().then((worlds) => {
+        laidOut();
+        mount(worlds);
+        drawn();
+      }, drawn);
+      finish = () => { laidOut(); drawn(); };
+    }
     return () => {
-      observer.disconnect();
-      graph.dispose();
+      open = false;
+      finish();
+      observer?.disconnect();
+      preview?.dispose();
+      graph?.dispose();
       register(null);
     };
     // A world mounts once: the pane gives each mount its own key.

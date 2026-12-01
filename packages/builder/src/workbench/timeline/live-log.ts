@@ -36,9 +36,13 @@ export const messageOf = (error: unknown): string => (error instanceof Error ? e
 // A design's session input, keyed by its content, or why it cannot run; nothing when there is nothing to run.
 export interface PreparedInput { key?: string; input?: SessionInput; error?: string }
 
+// Whether a design has a session to play at all: a cheap check the dock makes before compiling it.
+export const hasSession = (project: Society): boolean =>
+  !!project.people.length || !!project.worldFiles?.["Simfile"] || !!cityEnvironment(project);
+
 export function inputFor(project: Society): PreparedInput {
   try {
-    if (!project.people.length && !project.worldFiles?.["Simfile"] && !cityEnvironment(project)) return {};
+    if (!hasSession(project)) return {};
     const input = sessionInput(projectFiles(project));
     return { key: JSON.stringify(input), input };
   } catch (error) { return { error: messageOf(error) }; }

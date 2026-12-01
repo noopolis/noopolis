@@ -2,8 +2,8 @@
 import * as React from "react";
 import { sceneKind, type Society } from "@noopolis/model";
 import { createPlaceIndex, streetSceneModel } from "../../worlds/contract/index.ts";
-import { createFinderMap, type FinderMap } from "../../worlds/manifest.ts";
-import { WorldCover } from "../shared/index.ts";
+import type { FinderMap } from "../../worlds/manifest.ts";
+import { WorldCover, withWorlds } from "../shared/index.ts";
 
 type Layer = "all" | "agent" | "transit";
 const layers: [Layer, string][] = [["all", "Places"], ["agent", "Agents"], ["transit", "Stops"]];
@@ -23,10 +23,15 @@ function StreetPlacement({ project, model }: { project: Society; model: SceneMod
     return { city, entries: createPlaceIndex(city, project).entries };
   }, [model, project]);
   React.useEffect(() => {
-    if (!host.current) return;
-    const map = createFinderMap(host.current, city, entries, { onPick: setSelected });
-    atlas.current = map;
-    return () => { atlas.current = null; map.dispose(); };
+    const target = host.current;
+    if (!target) return;
+    let map: FinderMap | null = null, open = true;
+    withWorlds((worlds) => {
+      if (!open) return;
+      map = worlds.createFinderMap(target, city, entries, { onPick: setSelected });
+      atlas.current = map;
+    });
+    return () => { open = false; atlas.current = null; map?.dispose(); };
   }, [city, entries]);
   const available = layers.filter(([id]) => id === "all" || entries.some(item => item.type === id));
   const type = available.some(([id]) => id === layer) ? layer : "all";

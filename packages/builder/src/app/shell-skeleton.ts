@@ -1,0 +1,46 @@
+// The app shell as static markup: the chrome of each page (top bar, rail or sidebar, work area, the world stage
+// and its dock) with skeleton blocks shaped like the content still to come. The build renders it into every
+// page's HTML and the dev server into index.html, so the first paint needs no JavaScript; the app then renders
+// over it. It uses the real chrome's class names, so the layout never moves when the app takes over. Plain
+// React.createElement and no imports beyond React, because the Vite config loads it in plain Node.
+import { createElement as h, type ReactElement } from "react";
+
+export type ShellPage = "home" | "library" | "about" | "bulletin" | "map" | "agents";
+
+const block = (className: string, key?: number): ReactElement => h("span", { className: "skeleton " + className, key });
+const blocks = (count: number, className: string): ReactElement[] => Array.from({ length: count }, (_, i) => block(className, i));
+const brand = (): ReactElement => h("span", { className: "brand" }, h("b", null, "Noopolis"));
+const links: [string, string][] = [["home", "Projects"], ["library", "Library"], ["about", "About"]];
+
+function browse(page: ShellPage): ReactElement {
+  return h("div", { className: "shell browse-shell", "data-page": page, "data-shell": "static", "aria-busy": "true" },
+    h("header", { className: "topbar" }, brand()),
+    h("aside", { className: "workspace-sidebar", "aria-label": "Workspace sidebar" },
+      h("nav", { className: "workspace-links", "aria-label": "Workspace" }, links.map(([id, name]) =>
+        h("span", { key: id, className: "workspace-link" + (id === page ? " active" : "") }, block("skeleton-icon"), h("span", null, name)))),
+      h("div", { className: "skeleton-list" }, blocks(4, "skeleton-row"))),
+    h("main", { className: "work-area" },
+      h("div", { className: "skeleton-page" }, block("skeleton-title"), block("skeleton-line"),
+        h("div", { className: "skeleton-cards" }, blocks(3, "skeleton-card")))));
+}
+
+function editor(page: ShellPage): ReactElement {
+  return h("div", { className: "shell", "data-page": page, "data-shell": "static", "aria-busy": "true" },
+    h("header", { className: "topbar" }, brand(), block("skeleton-name"),
+      h("div", { className: "view-picker header-picker" }, blocks(3, "skeleton-pill")),
+      h("div", { className: "header-actions" }, blocks(4, "skeleton-pill"))),
+    h("aside", { className: "rail" }, h("nav", { className: "rail-nav" }, blocks(3, "skeleton-icon rail-btn")),
+      h("nav", { className: "rail-nav" }, blocks(3, "skeleton-icon rail-btn"))),
+    h("main", { className: "work-area" },
+      h("div", { className: "editor-deck", "data-view": "3d" },
+        h("section", { className: "map-panel", "data-pane": "world", "aria-label": "World view" },
+          h("div", { className: "map-stage" },
+            h("div", { className: "orbit-pane" }, h("div", { className: "world-hud" },
+              h("div", { className: "skeleton-card skeleton-hud" }, block("skeleton-title"), block("skeleton-line")))),
+            h("div", { className: "skeleton-dock" }, block("skeleton-play"), block("skeleton-line")))))));
+}
+
+/** The static shell of one page. */
+export function shellSkeleton(page: ShellPage): ReactElement {
+  return page === "map" || page === "agents" ? editor(page) : browse(page);
+}

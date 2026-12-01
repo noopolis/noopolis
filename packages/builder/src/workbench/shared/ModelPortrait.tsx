@@ -1,6 +1,7 @@
 // A world model (robot, vehicle, group landmark) drawn as a still once it scrolls into view.
 import * as React from "react";
-import { modelPortrait, type ModelArt } from "../../worlds/manifest.ts";
+import type { ModelArt } from "../../worlds/manifest.ts";
+import { withWorlds } from "./worlds.ts";
 
 export function ModelPortrait({ art, fallback }: { art: ModelArt; fallback?: React.ReactNode }): React.JSX.Element {
   const host = React.useRef<HTMLSpanElement>(null);
@@ -12,7 +13,7 @@ export function ModelPortrait({ art, fallback }: { art: ModelArt; fallback?: Rea
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry?.isIntersecting) return;
       observer.disconnect();
-      setUrl(modelPortrait(art));
+      withWorlds((worlds) => setUrl(worlds.modelPortrait(art)));
     }, { rootMargin: "120px" });
     observer.observe(target);
     return () => observer.disconnect();

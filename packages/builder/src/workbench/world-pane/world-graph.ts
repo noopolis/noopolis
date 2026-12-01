@@ -39,3 +39,11 @@ export function worldGraph(scene: MountedScene): WorldGraph {
     dispose: () => void call("dispose"),
   };
 }
+
+// The pane's stand-in while the engines load: it draws nothing, cannot follow or move focus, and the editor
+// hands the latest live frame to the real world once it mounts.
+export function pendingGraph(owner: string): WorldGraph {
+  const idle = (): void => {};
+  return { owner, canFocus: false, draw: idle, resize: idle, zoom: idle, fit: idle, focus: idle, select: idle, setLiveFrame: idle,
+    follow: () => false, dispose: idle };
+}
