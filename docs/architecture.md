@@ -73,6 +73,16 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   (`data-dressing`, `data-live-vehicle-models`). The
   model keeps only what must be code per skin id (camera, kept root, group
   match) and joins it with the entries in `createSkinCatalog`.
+- Civic places are behavior, their buildings looks. The model's civic catalog
+  (`place-kinds.ts`: city hall, courthouse, police and fire stations,
+  hospital, post office, temple, theater, stadium, baths, bank, museum,
+  library, archive, square) gives each kind its needs, hours, staff and
+  visitors; a team holds one as its `buildingUse`. A skin's `places` names
+  each kind and picks its building model by id (`city-hall` drawn as
+  `clock-tower-hall`, `civic-center-tower` or `curia`); the street engine
+  keeps one builder per model (`layout/civic-*.ts`) and draws it on the lot
+  the plain workplace had, with the same entrance. A test requires a name
+  and model for every kind in every street skin.
 - A skin dresses agents the same way (`characters`): an outfit per civic role
   (a person's optional `civicRole`: civilian, police, government, judge), then
   per kind of civic workplace, then civilian variants chosen by agent id. The
