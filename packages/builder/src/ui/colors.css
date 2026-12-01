@@ -90,6 +90,11 @@
   --ink-soft: #cbd2e0;
   --ink-dim: #aeb6c8;
   --ink-on-soft: #e2ebff;
+  --cutaway-fill: rgb(242 243 246 / 0.03);
+  --cutaway-stroke: rgb(148 158 180 / 0.55);
+  --cutaway-partition-fill: rgb(242 243 246 / 0.025);
+  --cutaway-partition-stroke: rgb(148 158 180 / 0.42);
+  --cutaway-perimeter: rgb(148 158 180 / 0.65);
   --up: var(--positive);
   --down: var(--negative);
 
@@ -192,6 +197,11 @@
   --ink-soft: #383d4a;
   --ink-dim: #464c5c;
   --ink-on-soft: #1a3782;
+  --cutaway-fill: rgb(23 25 32 / 0.03);
+  --cutaway-stroke: rgb(75 82 98 / 0.50);
+  --cutaway-partition-fill: rgb(23 25 32 / 0.025);
+  --cutaway-partition-stroke: rgb(75 82 98 / 0.38);
+  --cutaway-perimeter: rgb(75 82 98 / 0.60);
 }
 
 /* Tonal actions: secondary buttons that sit beside the neutral ivory/ink primary without competing. */

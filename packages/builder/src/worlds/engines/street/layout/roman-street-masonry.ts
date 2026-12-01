@@ -25,7 +25,7 @@ export function romanHouse(m: CitySolids, p: StreetBuilding, dressing?: StreetDr
   const y = 0.33, wall = walls[k % walls.length] ?? roman.wall;
   const faceZ = z + front * (d / 2 + 0.02);
 
-  p.shell = { width: w, depth: d, base: y + 0.18, height: h, first: m.vertexCount, end: 0 };
+  p.shell = { width: w, depth: d, base: y + 0.26, height: h, first: m.vertexCount, end: 0 };
   m.tag(p.id);
   // Stepped travertine plinth and stone entry path.
   m.ground(x, z + front * 2.05, 0.9, 1.35, y + 0.025, roman.trim);
