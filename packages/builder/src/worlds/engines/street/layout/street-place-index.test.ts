@@ -90,7 +90,7 @@ test("a composed regional scene uses placed settlement coordinates and includes 
 });
 
 test("the 200-agent public skin preview exposes the same terminals, neighborhoods and members as its editable preset", () => {
-  const saved = canalMetropolis(50), preview = must(skinExample("metropolis")).project;
+  const saved = canalMetropolis(50, true), preview = must(skinExample("metropolis")).project;
   const snapshot = (project: Society) => {
     const city = metropolisScene(project), { entries } = createPlaceIndex(city, project);
     assert.equal(entries.filter(e => e.type === "neighborhood").length, 5);

@@ -47,8 +47,8 @@ const stadiumBowl: CivicBuilder = (m, lot) => {
   const { x, z, front, width, depth } = lot, rx = width * .48, rz = depth * .5, y = lot.y, h = 1.6;
   ovalWall(m, x, y, z, rx, rz, h, "#c9cbc3", 18, "#8f9b9d", 1);
   terraces(m, x, y + .2, z, rx * .98, rz * .98, 4, y + h, "#bcc4c6", "#6aa86f", 18);
-  m.ground(x, z, rx * .7, rz * .55, y + .25, "#78b77a");
-  m.ground(x, z, .04, rz * .5, y + .26, "#eef3e4");
+  m.ground(x, z, rx * .5, rz * .4, y + .34, "#78b77a");
+  m.ground(x, z, .04, rz * .38, y + .35, "#eef3e4");
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     m.box(x + sx * rx * .75, y, z + sz * rz * .7, .1, 3.2, .1, "#9aa3a2");
     m.box(x + sx * rx * .75, y + 3.2, z + sz * rz * .7, .5, .3, .12, illuminated("#fff4c8"));

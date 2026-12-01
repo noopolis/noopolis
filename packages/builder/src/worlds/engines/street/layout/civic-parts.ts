@@ -96,11 +96,17 @@ export function ovalWall(m: CitySolids, x: number, y: number, z: number, rx: num
 /** Stepped seating inside an oval, falling from the rim to an arena floor. */
 export function terraces(m: CitySolids, x: number, y: number, z: number, rx: number, rz: number, rows: number, top: number,
   seats: Material, floor: Material, sides = 20): void {
+  // Each row is a ring: a tread at its height and a riser down to the next row, so every row shows from above.
+  const at = (i: number, s: number, yy: number): Point3 => [x + rx * s * Math.cos(i * TAU / sides), yy, z + rz * s * Math.sin(i * TAU / sides)];
+  const step = (top - y) / (rows + 1);
   for (let k = 0; k < rows; k++) {
-    const s = 1 - k * .1, yy = top - k * (top - y) / (rows + 1);
-    m.oval(x, yy, z, rx * s, rz * s, seats, sides);
+    const outer = 1 - k * .1, inner = outer - .1, yy = top - k * step;
+    for (let i = 0; i < sides; i++) {
+      m.face([at(i, outer, yy), at(i + 1, outer, yy), at(i + 1, inner, yy), at(i, inner, yy)], seats, k % 2 ? .9 : 1);
+      m.face([at(i, inner, yy), at(i + 1, inner, yy), at(i + 1, inner, yy - step), at(i, inner, yy - step)], seats, .7);
+    }
   }
-  m.oval(x, top - rows * (top - y) / (rows + 1) + .01, z, rx * (1 - rows * .1), rz * (1 - rows * .1), floor, sides);
+  m.oval(x, top - rows * step + .01, z, rx * (1 - rows * .1), rz * (1 - rows * .1), floor, sides);
 }
 
 /** A row of windows across the street face at height y, lit at random after dusk. */
