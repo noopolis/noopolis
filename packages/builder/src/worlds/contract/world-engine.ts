@@ -63,9 +63,16 @@ export interface WorldView {
   memory?(): { geometries: number; textures: number } | null;
 }
 
+// A mount split into steps: each `yield` is a point where the page may run other work before the next step.
+// Nothing on screen changes before the last step, which draws the first frame; abandoning the steps
+// (`return()`) releases what the earlier ones took.
+export type MountSteps = Generator<void, WorldView, void>;
+
 export interface WorldEngine {
   readonly id: EngineId;
   mount(target: WorldMount): WorldView;
+  // The same mount in steps, for an engine whose mount is heavy; `mount` runs them all at once.
+  mountInSteps?(target: WorldMount): MountSteps;
   // A still picture of a project in one skin, for Library cards and skin pickers.
   thumbnail(project: Society, skin: SkinDefinition | undefined, kind: string): HTMLCanvasElement;
 }

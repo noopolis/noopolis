@@ -15,6 +15,8 @@ import { noteFrame } from "./quality.ts";
 
 export interface SceneRenderer {
   paint(frame: SceneFrame): void;
+  // Sizes the drawing buffer (CSS pixels and the pixel ratio) without drawing.
+  prepare(width: number, height: number, ratio: number): void;
   // GPU geometries and textures still held; zero after dispose.
   memory(): GpuMemory;
   dispose(): void;
@@ -128,6 +130,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         }
       }
       bodies.end();
+    },
+    prepare(width, height, ratio) {
+      surface.resize(width, height, ratio);
     },
     memory: () => surface.memory(),
     dispose() {

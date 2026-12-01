@@ -4,7 +4,7 @@ import type { EngineId, WorldEngine } from "./contract/world-engine.ts";
 import { buildingEngine } from "./engines/building/index.ts";
 import { hierarchyEngine } from "./engines/hierarchy/index.ts";
 import { streetEngine } from "./engines/street/index.ts";
-import { createMountScene, type MountScene } from "./host/mount-scene.ts";
+import { createMountScene, type MountScene, type MountSceneInSteps } from "./host/mount-scene.ts";
 import { createSceneThumbnail, type SceneThumbnail } from "./host/scene-thumbnail.ts";
 import { sceneCamera } from "./shared/layout/scene-camera.ts";
 import type { CityLayout } from "./shared/layout/city-layout.ts";
@@ -27,8 +27,9 @@ export const worldEngines = {
 } as const satisfies Record<EngineId, WorldEngine>;
 
 // Mounts the engine that draws the focused branch of a project into the world pane.
-export type { MountedScene, MountScene, SceneActions, SceneUi } from "./host/mount-scene.ts";
-export const mountScene: MountScene = createMountScene(worldEngines);
+// mountSceneInSteps yields to the page between the engine's steps; the world draws in the last one.
+export type { MountedScene, MountScene, MountSceneInSteps, SceneActions, SceneUi } from "./host/mount-scene.ts";
+export const { mountScene, mountSceneInSteps }: { mountScene: MountScene; mountSceneInSteps: MountSceneInSteps } = createMountScene(worldEngines);
 
 // A data URL of a project drawn in one skin (or cover kind), cached per project and architecture.
 export const sceneThumbnail: SceneThumbnail = createSceneThumbnail(worldEngines);
