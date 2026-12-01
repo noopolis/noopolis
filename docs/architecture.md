@@ -73,6 +73,12 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   (`data-dressing`, `data-live-vehicle-models`). The
   model keeps only what must be code per skin id (camera, kept root, group
   match) and joins it with the entries in `createSkinCatalog`.
+- A skin dresses agents the same way (`characters`): an outfit per civic role
+  (a person's optional `civicRole`: civilian, police, government, judge), then
+  per kind of civic workplace, then civilian variants chosen by agent id. The
+  street view resolves outfits on the drawn scene's mesh (`mesh.outfits`) and
+  the detailed bodies wear them as part of the chassis and helmet, so clothes
+  follow every pose and stride. The session never reads them.
 - A project chooses its skin explicitly (`sceneRenderer`). Another skin on the
   same engine keeps the world's layout (`worldLayout`, the skin that laid it
   out), so a skin change never moves anything the simulation reads. Tests
