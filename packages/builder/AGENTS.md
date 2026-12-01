@@ -68,6 +68,25 @@ worlds/
 - Helpers only tests import are named `*-test-support.ts`; the dependency rules treat them as tests.
 - A WebGL view reports `memory()`; the contract kit fails if GPU geometry or textures survive `dispose()`.
 
+## Loading
+
+The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing heavy sits in front of the shell.
+
+- The static shell (`src/app/shell-skeleton.ts`) is rendered into every page's HTML at build time and into the dev
+  server's `index.html` (`scripts/vite-shell.ts`), so the chrome paints with no JavaScript. Keep its class names
+  in step with the real chrome.
+- three.js and the world engines load through `workbench/shared/worlds.ts` (`loadWorlds`, `withWorlds`,
+  `useWorlds`); never import `worlds/manifest.ts` statically outside type imports. The world pane draws the
+  layout preview (`worlds/contract/preview.ts`) until the engine arrives and stamps `data-world-layer`
+  (`loading`, `layout`, `meshes`) on `.orbit-pane`.
+- The Simfile and Spawnfile engine payload is `#engine-payload`: the JSON at once in Node, a lazy chunk in
+  browsers. Call `loadEngine()` before any synchronous engine function in browser code.
+- Work after the first paint reports itself with `trackLayer` (`workbench/shared/loading.ts`); the dock's
+  loading line reads it. The build makes two outputs: the split site and, with dynamic imports inlined, the
+  offline file, whose shell sits before its one deferred script.
+- Display tiers (`worlds/contract/quality.ts`, `shared/three/quality.ts`) are looks only. `?quality=low|medium|high`
+  pins one; automated browsers default to high, and golden renders pin it.
+
 ## Rules
 
 - Strict TypeScript: no `any`, no `@ts-nocheck`, no casts through `unknown` (street and shared world tests

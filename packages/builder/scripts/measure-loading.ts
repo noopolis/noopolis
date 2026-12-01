@@ -3,47 +3,23 @@
 // file or a running `pnpm start` server. With --frames <folder> it also saves a frame strip (one PNG per 100 ms).
 //   node --conditions=noopolis-source scripts/measure-loading.ts static|offline|<pnpm start url --project id>
 //     [--frames dir] [--runs n] [--network]
-import { createReadStream, existsSync, statSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "playwright-core";
 import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
 import { launchChrome } from "./chrome-driver.ts";
+import { serveDist, type StaticSite } from "./static-site-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
-const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 const viewport = { width: 1280, height: 800 };
-const types: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
-  ".webp": "image/webp", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".txt": "text/plain" };
-
-// A plain static file server over dist/, as the website serves the builder.
-function serve(): Promise<{ server: Server; origin: string }> {
-  const server = createServer((request, response) => {
-    const url = new URL(request.url ?? "/", "http://x");
-    let file = path.join(dist, decodeURIComponent(url.pathname));
-    if (!file.startsWith(dist)) return void response.writeHead(403).end();
-    if (existsSync(file) && statSync(file).isDirectory()) file = path.join(file, "index.html");
-    if (!existsSync(file)) return void response.writeHead(404).end();
-    response.writeHead(200, { "content-type": types[path.extname(file)] ?? "application/octet-stream" });
-    createReadStream(file).pipe(response);
-  });
-  return new Promise((done) => server.listen(0, "127.0.0.1", () => {
-    const address = server.address();
-    done({ server, origin: "http://127.0.0.1:" + (typeof address === "object" && address ? address.port : 0) + "/" });
-  }));
-}
 
 // Marks each loading milestone on performance.now(), watched on every animation frame from the first byte.
 const watcher = (): void => {
   const marks: Record<string, number> = {};
   Object.assign(window, { __loadMarks: marks });
   const mark = (name: string): void => { if (!(name in marks)) marks[name] = performance.now(); };
-  const shown = (selector: string): boolean => {
-    const el = document.querySelector<HTMLElement>(selector);
-    return !!el && el.getClientRects().length > 0;
-  };
+  const shown = (selector: string): boolean =>
+    Array.from(document.querySelectorAll<HTMLElement>(selector)).some((el) => el.getClientRects().length > 0);
   for (const proto of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype])
     for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"] as const) {
       const original = (proto as unknown as Record<string, (...args: unknown[]) => unknown>)[name];
@@ -130,8 +106,8 @@ async function main(): Promise<void> {
   const [target = "static", ...rest] = process.argv.slice(2);
   const option = (name: string): string | undefined => { const i = rest.indexOf(name); return i < 0 ? undefined : rest[i + 1]; };
   const frames = option("--frames"), runs = Number(option("--runs") ?? 3);
-  let server: Server | undefined, base: string;
-  if (target === "static") ({ server, origin: base } = await serve());
+  let site: StaticSite | undefined, base: string;
+  if (target === "static") base = (site = await serveDist()).origin;
   else if (target === "offline") base = new URL("../dist/offline.html", import.meta.url).href;
   else base = target;
   const at = (query: string): string => {
@@ -165,7 +141,7 @@ async function main(): Promise<void> {
     console.log(JSON.stringify({ target, runs, rows }, null, 1));
   } finally {
     await browser.close();
-    server?.close();
+    await site?.close();
   }
 }
 
