@@ -1,8 +1,10 @@
 // Measures how the builder loads, headless: first paint, first contentful paint, the full chrome, the world's
-// first draw and the live simulation, for the home page and two heavy projects, in the static build, the offline
-// file or a running `pnpm start` server. With --frames <folder> it also saves a frame strip (one PNG per 100 ms).
+// first draw, the meshes and the live simulation, the longest main-thread task after the chrome and the layout
+// shift after it, for the home page and three heavy projects, in the static build, the offline file or a running
+// `pnpm start` server. With --frames <folder> it also saves a frame strip (one PNG per --every ms, 100 by
+// default). --second measures a second visit in the same browser profile. NOOPOLIS_CPU_THROTTLE=4 slows the CPU.
 //   node --conditions=noopolis-source scripts/measure-loading.ts static|offline|<pnpm start url --project id>
-//     [--frames dir] [--runs n] [--network]
+//     [--frames dir] [--every ms] [--runs n] [--network] [--second] [--only slug]
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Browser, Page } from "playwright-core";
@@ -29,6 +31,21 @@ const watcher = (): void => {
         return original.apply(this, args);
       } });
     }
+  // Long tasks and layout shifts once the chrome is up: what the user feels while the world streams in.
+  const longTasks: number[] = [];
+  let shift = 0;
+  Object.assign(window, { __longTasks: longTasks, __shift: () => shift });
+  try {
+    new PerformanceObserver((list) => {
+      if (!("chrome" in marks)) return;
+      for (const entry of list.getEntries()) longTasks.push(entry.duration);
+    }).observe({ type: "longtask", buffered: false });
+    new PerformanceObserver((list) => {
+      if (!("chrome" in marks)) return;
+      for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[])
+        if (!entry.hadRecentInput) shift += entry.value;
+    }).observe({ type: "layout-shift", buffered: false });
+  } catch { /* older browsers report neither */ }
   const check = (): void => {
     if (shown(".topbar") && (shown(".rail") || shown(".workspace-sidebar")) && shown(".work-area")) mark("chrome");
     if (shown(".live-dock")) mark("dock");
@@ -40,14 +57,24 @@ const watcher = (): void => {
   requestAnimationFrame(check);
 };
 
-interface Run { page: string; fp: number; fcp: number; chrome: number; preview: number; world3d: number; live: number; js: number }
+interface Run { page: string; fp: number; fcp: number; chrome: number; preview: number; world3d: number; meshes: number; live: number;
+  longest: number; blocked: number; cls: number; js: number }
 
 // --network: a 10 Mbit/s link with 40 ms latency, so download size shows next to CPU time.
 const network = process.argv.includes("--network");
 
+const second = process.argv.includes("--second");
+
 async function measure(browser: Browser, url: string, label: string, workspace: Society | null, waitLive: boolean,
-  frames?: string): Promise<Run> {
+  frames?: string, every = 100): Promise<Run> {
   const page: Page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+  if (second) {
+    // The first visit fills the HTTP and any page caches; the second one is measured.
+    if (workspace) await openWithWorkspace(page, url, { ...emptyWorkspace(), active: workspace.id, societies: [workspace] });
+    else await page.goto(url);
+    await page.locator(waitLive ? ".orbit-pane[data-live-tick]" : ".topbar").first().waitFor({ timeout: 120000 });
+    await page.goto("about:blank");
+  }
   const shots: { at: number; data: string }[] = [];
   try {
     await page.addInitScript(watcher);
@@ -63,7 +90,7 @@ async function measure(browser: Browser, url: string, label: string, workspace: 
       await cdp.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
     }
     started = Date.now();
-    if (workspace) await openWithWorkspace(page, url, { ...emptyWorkspace(), active: workspace.id, societies: [workspace] });
+    if (workspace && !second) await openWithWorkspace(page, url, { ...emptyWorkspace(), active: workspace.id, societies: [workspace] });
     else await page.goto(url);
     const done = waitLive ? ".orbit-pane[data-live-tick]" : ".topbar";
     await page.locator(done).first().waitFor({ timeout: 120000 });
@@ -73,7 +100,8 @@ async function measure(browser: Browser, url: string, label: string, workspace: 
       const paint = Object.fromEntries(performance.getEntriesByType("paint").map((e) => [e.name, e.startTime]));
       const js = performance.getEntriesByType("resource").filter((e) => e.name.endsWith(".js"))
         .reduce((sum, e) => sum + ((e as PerformanceResourceTiming).decodedBodySize || 0), 0);
-      return { paint, marks: (window as unknown as { __loadMarks: Record<string, number> }).__loadMarks, js };
+      const seen = window as unknown as { __loadMarks: Record<string, number>; __longTasks: number[]; __shift(): number };
+      return { paint, marks: seen.__loadMarks, js, long: seen.__longTasks, cls: seen.__shift() };
     });
     if (frames) {
       await mkdir(frames, { recursive: true });
@@ -83,13 +111,14 @@ async function measure(browser: Browser, url: string, label: string, workspace: 
         const at = shot.at - first;
         if (at < next) continue;
         await writeFile(path.join(frames, label + "-" + String(Math.round(at)).padStart(5, "0") + "ms.png"), Buffer.from(shot.data, "base64"));
-        next = at + 100;
+        next = at + every;
       }
     }
     const round = (n: number | undefined): number => Math.round(n ?? -1);
     return { page: label, fp: round(result.paint["first-paint"]), fcp: round(result.paint["first-contentful-paint"]),
       chrome: round(result.marks["chrome"]), preview: round(result.marks["layer-layout"]), world3d: round(result.marks["world3d"]),
-      live: round(result.marks["live"]), js: result.js };
+      meshes: round(result.marks["layer-meshes"]), live: round(result.marks["live"]), longest: round(Math.max(0, ...result.long)),
+      blocked: round(result.long.reduce((sum, d) => sum + Math.max(0, d - 50), 0)), cls: Math.round(result.cls * 1000) / 1000, js: result.js };
   } finally {
     await page.close();
   }
@@ -105,7 +134,8 @@ const median = (values: number[]): number => [...values].sort((a, b) => a - b)[M
 async function main(): Promise<void> {
   const [target = "static", ...rest] = process.argv.slice(2);
   const option = (name: string): string | undefined => { const i = rest.indexOf(name); return i < 0 ? undefined : rest[i + 1]; };
-  const frames = option("--frames"), runs = Number(option("--runs") ?? 3);
+  const frames = option("--frames"), runs = Number(option("--runs") ?? 3), every = Number(option("--every") ?? 100);
+  const only = option("--only");
   let site: StaticSite | undefined, base: string;
   if (target === "static") base = (site = await serveDist()).origin;
   else if (target === "offline") base = new URL("../dist/offline.html", import.meta.url).href;
@@ -126,19 +156,22 @@ async function main(): Promise<void> {
   try {
     const cases: [string, Society | null, string][] = [["home", null, ""]];
     if (folderMode) cases.push(["folder-project", null, "page=canvas&project=" + (option("--project") ?? "")]);
-    else for (const slug of ["canal-metropolis", "g20-world"]) {
+    else for (const slug of ["canal-metropolis", "g20-world", "roman-empire"]) {
+      if (only && only !== slug) continue;
       const society = await project(slug);
       cases.push([slug, society, "page=canvas&project=" + society.id]);
     }
     const rows: Run[] = [];
     for (const [label, society, query] of cases) {
+      if (only && only !== label) continue;
       const results: Run[] = [];
       for (let i = 0; i < runs; i++)
-        results.push(await measure(browser, at(query), label, society, label !== "home", i === 0 && frames ? path.join(frames, label) : undefined));
-      const keys = ["fp", "fcp", "chrome", "preview", "world3d", "live", "js"] as const;
+        results.push(await measure(browser, at(query), label, society, label !== "home", i === 0 && frames ? path.join(frames, label) : undefined, every));
+      const keys = ["fp", "fcp", "chrome", "preview", "world3d", "meshes", "live", "longest", "blocked", "cls", "js"] as const;
       rows.push({ page: label, ...Object.fromEntries(keys.map((k) => [k, median(results.map((r) => r[k]))])) } as Run);
     }
-    console.log(JSON.stringify({ target, runs, rows }, null, 1));
+    console.log(JSON.stringify({ target, runs, second, rows }));
+    for (const row of rows) console.log(Object.values(row).join("\t"));
   } finally {
     await browser.close();
     await site?.close();
