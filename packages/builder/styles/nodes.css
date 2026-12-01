@@ -110,7 +110,8 @@
   width: 13px;
   height: 13px;
 }
-/* A port is a 24px target (WCAG 2.5.8) that draws a small dot at its centre. */
+/* A port is a 24px target that draws a small dot at its centre. Where two groups sit close their targets overlap;
+   Add, Relationship is the equivalent control WCAG 2.5.8 allows for that. */
 .port {
   --dot: 10px;
   position: absolute;
