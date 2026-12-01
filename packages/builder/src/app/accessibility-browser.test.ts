@@ -1,0 +1,101 @@
+// axe-core over the main pages and panels: no serious or critical WCAG 2.2 A or AA violation anywhere.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { test, type TestContext } from "vitest";
+import type { Browser, Page } from "playwright-core";
+import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
+import { registryDocument } from "../simulation/catalog/index.ts";
+import { driver, launchChrome } from "../../scripts/chrome-driver.ts";
+import { openWithWorkspace } from "../../scripts/workspace-driver.ts";
+
+const options = { skip: !driver, timeout: 120000 };
+const app = new URL("../../dist/offline.html", import.meta.url);
+const axeSource = readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+
+interface Violation { id: string; impact: string; nodes: string[] }
+interface AxeResult { violations: { id: string; impact: string | null; nodes: { target: unknown[] }[] }[] }
+interface Axe { run(context: object, options: object): Promise<AxeResult> }
+
+// A canvas port is a drag handle beside the group's own controls; where two groups sit close their targets overlap.
+// Add, Relationship connects the same two members at full size, the equivalent control WCAG 2.5.8 allows.
+const exclude = [".port"];
+
+async function violations(page: Page): Promise<Violation[]> {
+  await page.evaluate(() => document.fonts.ready);
+  await page.addScriptTag({ content: await axeSource });
+  return page.evaluate(async (exclude): Promise<Violation[]> => {
+    const axe = (window as Window & { axe?: Axe }).axe;
+    if (!axe) throw Error("axe-core did not load");
+    const result = await axe.run({ exclude: exclude.map((selector) => [selector]) },
+      { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } });
+    return result.violations.filter((v) => v.impact === "serious" || v.impact === "critical")
+      .map((v) => ({ id: v.id, impact: v.impact ?? "", nodes: v.nodes.map((n) => n.target.join(" ")) }));
+  }, exclude);
+}
+
+async function open(t: TestContext, browser: Browser, project: Society, page = "canvas"): Promise<Page> {
+  const tab = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce", offline: true });
+  const errors: string[] = [];
+  tab.on("pageerror", (error) => errors.push(error.message));
+  t.onTestFinished(async () => { await tab.close(); assert.deepEqual(errors, []); });
+  const url = new URL(app);
+  url.searchParams.set("page", page);
+  url.searchParams.set("project", project.id);
+  if (page === "canvas") url.hash = "world";
+  await openWithWorkspace(tab, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
+  return tab;
+}
+
+async function launch(t: TestContext): Promise<Browser> {
+  const browser = await launchChrome();
+  t.onTestFinished(() => browser.close());
+  return browser;
+}
+
+test("home and library pass axe", options, async (t) => {
+  const page = await open(t, await launch(t), registryDocument("society/canal-metropolis"), "home");
+  await page.getByRole("heading", { name: "Welcome to Noopolis" }).waitFor();
+  assert.deepEqual(await violations(page), []);
+  await page.goto(app.href + "?page=library");
+  await page.getByRole("button", { name: /Visual skins/ }).waitFor();
+  assert.deepEqual(await violations(page), []);
+});
+
+test("the world, its trends, Add dock, outline and session panels, and the canvas pass axe", options, async (t) => {
+  const page = await open(t, await launch(t), registryDocument("society/canal-metropolis"));
+  await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick="0"]').waitFor();
+  await page.getByRole("button", { name: "Trends" }).click();
+  assert.deepEqual(await violations(page), [], "world with trends");
+  await page.getByRole("button", { name: "Add node", exact: true }).click();
+  await page.getByLabel("Search components").waitFor();
+  assert.deepEqual(await violations(page), [], "Add dock");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Show project outline" }).click();
+  await page.getByRole("complementary", { name: "Project outline" }).waitFor();
+  assert.deepEqual(await violations(page), [], "outline");
+  await page.getByRole("button", { name: "Show session activity" }).click();
+  await page.getByRole("region", { name: "Session activity" }).waitFor();
+  assert.deepEqual(await violations(page), [], "session activity");
+  await page.getByRole("button", { name: "Canvas", exact: true }).click();
+  await page.locator(".viewport").waitFor();
+  await page.locator(".group-title").first().click();
+  await page.locator("#inspector").waitFor();
+  assert.deepEqual(await violations(page), [], "canvas and inspector");
+});
+
+test("the government section, rulebook and law history pass axe", options, async (t) => {
+  const page = await open(t, await launch(t), validateSociety(registryDocument("society/roman-empire")));
+  await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick="0"]').waitFor();
+  await page.getByRole("button", { name: "Show law history" }).click();
+  await page.locator(".live-popover").waitFor();
+  assert.deepEqual(await violations(page), [], "law history");
+  await page.getByRole("button", { name: "Show law history" }).click();
+  await page.getByRole("button", { name: "Show project outline" }).click();
+  const section = page.getByRole("complementary", { name: "Project outline" }).locator('[data-section="government"]');
+  await section.locator(".civic-summary").waitFor();
+  assert.deepEqual(await violations(page), [], "government section");
+  await section.getByRole("button", { name: "Rulebook" }).click();
+  await page.locator("dialog[open]").getByRole("button", { name: "New rule" }).click();
+  assert.deepEqual(await violations(page), [], "rulebook and rule form");
+});
