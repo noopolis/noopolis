@@ -1,5 +1,5 @@
 import { CANVAS_LIMIT, teamFields, teamSnapshot, useSnapshot, validateSociety, chosenSkin, sceneKind, sceneLandscape, sceneArchitecture } from "@noopolis/model";
-import { absolute, bounds, buildScene, isTile, savedPosition } from "@noopolis/model";
+import { absolute, bounds, buildScene, fitCivicRoles, isTile, savedPosition } from "@noopolis/model";
 import type { CanvasFrame, CanvasScene, Point, Position, Society, Team, TeamSnapshot } from "@noopolis/model";
 import { skins } from "../../worlds/contract/index.ts";
 import type { LibraryItem, Template } from "./catalog-types.ts";
@@ -114,6 +114,8 @@ export function placeTemplate(
   });
   const next = { ...s, teams: [...s.teams], people: [...s.people], relations: [...s.relations] };
   const id = useSnapshot(next, { ...template, teams }, parent);
+  // Agents keep a role only where this project's catalog holds it.
+  fitCivicRoles(next);
   validateSociety(next);
   Object.assign(s, { teams: next.teams, people: next.people, relations: next.relations });
   return id;

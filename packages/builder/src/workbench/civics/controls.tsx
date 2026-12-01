@@ -1,0 +1,46 @@
+// Controlled fields for the civic editors: they edit a draft in React state and the dialog saves the draft.
+import * as React from "react";
+
+export interface TextProps { title: string; value: string; onChange(value: string): void; area?: boolean; placeholder?: string; maxLength?: number }
+
+export function Text({ title, value, onChange, area, placeholder, maxLength = 240 }: TextProps): React.JSX.Element {
+  const shared = { "aria-label": title, value, placeholder, maxLength };
+  return <label className="field"><span>{title}</span>
+    {area ? <textarea {...shared} rows={2} onChange={(e) => onChange(e.currentTarget.value)} />
+      : <input {...shared} onChange={(e) => onChange(e.currentTarget.value)} />}
+  </label>;
+}
+
+export interface NumberProps { title: string; value: number; min: number; max: number; onChange(value: number): void }
+
+export function NumberField({ title, value, min, max, onChange }: NumberProps): React.JSX.Element {
+  return <label className="field"><span>{title}</span>
+    <input type="number" aria-label={title} value={value} min={min} max={max} step={1}
+      onChange={(e) => onChange(Math.max(min, Math.min(max, Math.round(Number(e.currentTarget.value) || 0))))} />
+  </label>;
+}
+
+export interface PickProps { title: string; value: string; choices: readonly (readonly [string, string])[]; onChange(value: string): void }
+
+export function Pick({ title, value, choices, onChange }: PickProps): React.JSX.Element {
+  return <label className="field"><span>{title}</span>
+    <select aria-label={title} value={value} onChange={(e) => onChange(e.currentTarget.value)}>
+      {choices.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+    </select>
+  </label>;
+}
+
+export interface ChecksProps { legend: string; values: readonly string[]; choices: readonly (readonly [string, string])[]; onChange(values: string[]): void }
+
+// A group of checkboxes over a list of values, kept in the order of the choices.
+export function Checks({ legend, values, choices, onChange }: ChecksProps): React.JSX.Element {
+  const toggle = (id: string, on: boolean) => onChange(choices.map(([key]) => key).filter((key) => (key === id ? on : values.includes(key))));
+  return <fieldset className="civic-checks"><legend>{legend}</legend>
+    {choices.map(([id, label]) => <label key={id} className="choice">
+      <input type="checkbox" checked={values.includes(id)} onChange={(e) => toggle(id, e.currentTarget.checked)} />{label}
+    </label>)}
+  </fieldset>;
+}
+
+// A draft the dialog body edits and the save reads.
+export interface Box<T> { current: T }

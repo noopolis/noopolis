@@ -22,6 +22,7 @@ const ENTRY_POINTS = [
   `${SRC}worlds/.+/[a-z-]+-test-support\\.ts$`, // the painter, fixtures and guards the world tests share
   "^packages/noopolis/exports/", // copied into exported projects as text
   "^packages/model/src/(folder/)?index\\.ts$", // the package entries; other workspaces load the built dist/
+  "^packages/model/src/[a-z]+/[a-z]+-test-support\\.ts$", // fixtures the model tests share
   "^packages/model/scripts/[^/]+\\.ts$", // payload generator and the tool filter it bundles
   "^packages/noopolis/bin/",
   "^packages/noopolis/e2e/[^/]+\\.ts$", // helpers shared by the launcher browser tests

@@ -1,0 +1,43 @@
+/* The civic order: the outline's Government section, the role and rulebook dialogs and the live law history. */
+.civic-section .skeleton { display: block; margin: var(--space-2); }
+.civic-summary { display: grid; gap: var(--space-1); padding: var(--space-1) var(--space-2) var(--space-2); font-size: var(--text-sm); color: var(--ink-soft); }
+.civic-summary p { margin: 0; line-height: var(--leading-normal); }
+.civic-summary b { color: var(--ink-strong); font-weight: var(--weight-strong); }
+.civic-hint { margin: 0; color: var(--ink-dim); font-size: var(--text-sm); line-height: var(--leading-normal); }
+.civic-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+
+.civic-dialog { width: min(720px, calc(100vw - 32px)); }
+.civic-dialog h3 { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-md); font-weight: var(--weight-strong); }
+.civic-roles, .civic-rules, .civic-agenda { display: grid; gap: var(--space-2); list-style: none; margin: 0 0 var(--space-2); padding: 0; }
+.civic-role, .civic-rules > li, .civic-agenda > li {
+  display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--soft);
+}
+.civic-rules p, .civic-agenda p { margin: 0; color: var(--ink-soft); font-size: var(--text-sm); line-height: var(--leading-normal); }
+.civic-rules small { color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.civic-role-head { display: grid; grid-template-columns: minmax(0, 1fr) 88px auto; gap: var(--space-2); align-items: end; }
+.civic-role-line { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.civic-checks { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.civic-holders ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-2); list-style: none;
+  margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.civic-rule-form { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--well); }
+.civic-sentence { display: block; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--soft-on);
+  color: var(--ink-strong); font-size: var(--text-md); line-height: var(--leading-normal); }
+.civic-schedule, .civic-government { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-2); align-items: end; }
+@media (max-width: 560px) {
+  .civic-role-head, .civic-role-line { grid-template-columns: minmax(0, 1fr); }
+}
+
+.law-panel { display: grid; gap: var(--space-2); }
+.law-panel p { margin: 0; }
+.law-panel h3 { margin: var(--space-2) 0 0; color: var(--ink-dim); }
+.law-replay { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.law-open { position: relative; cursor: pointer; }
+.law-open input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.law-scrub { display: grid; gap: var(--space-1); flex: 1 1 200px; font-size: var(--text-sm); }
+.law-history, .law-rules { list-style: none; margin: 0; padding: 0; max-height: 200px; overflow-y: auto; border-top: 1px solid var(--glass-line); }
+.law-history li { display: flex; gap: var(--space-2); padding: var(--space-1) 0; border-bottom: 1px solid var(--glass-line); line-height: var(--leading-normal); }
+.law-history li span { flex: none; min-width: 24px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.law-history .law-empty { color: var(--ink-dim); }
+.law-rules li { padding: var(--space-1) 0; border-bottom: 1px solid var(--glass-line); }
+.law-rules small { color: var(--ink-dim); }
+.law-rules p { color: var(--ink-soft); font-size: var(--text-sm); line-height: var(--leading-normal); }

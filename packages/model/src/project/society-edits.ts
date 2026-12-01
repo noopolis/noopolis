@@ -4,6 +4,7 @@ import { descendants, entity, isPerson } from "./model-schema.ts";
 import { repairLeads } from "./model.ts";
 import { tripPlace, type TripSite } from "./project-config.ts";
 import { commonAreaGroup, tripSites } from "./routine-places.ts";
+import { pruneCivics } from "../civics/civic-edits.ts";
 import type { Person, Society, Team, Trip } from "./schema.ts";
 
 export const isOrganization = (team: Team): boolean => team.groupType === "Organization";
@@ -93,6 +94,7 @@ export function removeOrganization(s: Society, id: string): OrganizationRemoval 
   }
   const anchors = s.liveSession?.anchors;
   if (anchors) for (const [key, value] of Object.entries(anchors)) if (gone.has(key) || gone.has(value)) delete anchors[key];
+  pruneCivics(s, teams, people);
   repairLeads(s);
   return plan;
 }
