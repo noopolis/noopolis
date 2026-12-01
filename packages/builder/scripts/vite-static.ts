@@ -49,7 +49,7 @@ const inlined = (code: string): string => code.replaceAll("__VITE_PRELOAD__", "v
 
 // Two outputs build the app: the split one the site serves (three.js, the world engines and the simulation
 // engines in lazy chunks), and one with every dynamic import inlined, which becomes the single offline file.
-export const offlineOutput = { inlineDynamicImports: true, entryFileNames: "offline/[name].js", assetFileNames: "offline/[name][extname]" };
+export const offlineOutput = { inlineDynamicImports: true, entryFileNames: "offline/[name].js" };
 
 export function staticPages(): Plugin {
   let base = "./";

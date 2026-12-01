@@ -41,6 +41,20 @@ export function trackLayer(layer: LoadLayer): () => void {
   };
 }
 
+/** Resolves once none of `layers` is loading, so a later layer starts only when the earlier ones are in. */
+export function afterLayers(layers: readonly LoadLayer[]): Promise<void> {
+  const clear = (): boolean => layers.every((layer) => !running.get(layer));
+  if (clear()) return Promise.resolve();
+  return new Promise((done) => {
+    const check = (): void => {
+      if (!clear()) return;
+      listeners.delete(check);
+      done();
+    };
+    listeners.add(check);
+  });
+}
+
 const subscribe = (listener: () => void): (() => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
