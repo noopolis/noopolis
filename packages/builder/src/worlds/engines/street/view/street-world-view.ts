@@ -1,5 +1,5 @@
-import { cityHome, dressedArchitecture, romanEmpireHome, sceneLayout, type Society } from "@noopolis/model";
-import type { WorldActions, WorldDressing, WorldInspect, WorldPoint, WorldUi, WorldView } from "../../../contract/world-engine.ts";
+import { cityHome, dressedArchitecture, romanEmpireHome, sceneLayout } from "@noopolis/model";
+import type { MountSteps, WorldMount, WorldPoint, WorldView } from "../../../contract/world-engine.ts";
 import { word } from "../../../contract/dressing.ts";
 import { cameraKey, sceneCamera as cityCamera, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { Bounds4 } from "../../../shared/layout/indoor-walk.ts";
@@ -10,7 +10,7 @@ import { placeBounds } from "../../../shared/layout/city-floors.ts";
 import { metropolisFloor } from "../../../shared/layout/metropolis-layout.ts";
 import { streetNavigation, type NavigatedDistrict, type NavRoom } from "../../../shared/layout/street-site-navigation.ts";
 import { placeAt } from "../../../shared/view/scene-picking.ts";
-import { scenePainter } from "../../../shared/view/scene-painter.ts";
+import { scenePainterInSteps } from "../../../shared/view/scene-painter.ts";
 import { roomLocator } from "../../../shared/view/street-rooms.ts";
 import { bindStreetDrop, renderMembershipLinks, streetToolbar, streetWorldLabels } from "../../../shared/view/street-world-navigation.ts";
 import { count } from "../../../../ui/index.ts";
@@ -31,22 +31,22 @@ import { renderRatio } from "../../../shared/three/quality.ts";
 
 const still = { x: 0, y: 0 };
 
-export function mountStreetWorld(canvas: HTMLCanvasElement, project: Society, world: WorldUi, inspect: WorldInspect, shared: WorldActions,
-  dressing: WorldDressing): WorldView {
-  // The editor hands over its view state and callbacks as open records; this engine reads the fields it keeps in them.
-  const ui = world as StreetUi, actions = shared as StreetActions;
+// In steps: the drawn scene, the WebGL context and its buffer, then the controls with the first frame (nothing shows before it).
+export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions: shared, dressing }: WorldMount): MountSteps {
+  const ui = world as StreetUi, actions = shared as StreetActions; // open records: this engine reads the fields it keeps in them
   const skin = sceneLayout(project), build = drawnStreetModel(skin, dressing, dressedArchitecture(project, dressing.artSet));
   if (!build) throw new Error("No street scene for " + skin);
   const city = build(project);
+  const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
+  yield;
+  const painter = yield* scenePainterInSteps(canvas, () => [space.clientWidth, space.clientHeight, renderRatio()], city.mesh);
   const { buildings, places, memberships, mesh } = city;
   const classic = skin === "city", home = city.regions ? romanEmpireHome : cityHome;
   const { districts: districtViews, parents, resolve } = streetNavigation(city, project);
-  const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
   const layer = required(space.querySelector<HTMLElement>(".orbit-nodes"), "label layer"), tools = required(stage.querySelector<HTMLElement>(".orbit-tools"), "camera tools");
-  const badge = required(stage.querySelector("[data-zoom]"), "zoom badge");
-  const heading = required(pane.closest(".map-panel")?.querySelector<HTMLElement>(".canvas-heading"), "heading");
-  const subtitle = heading.closest("header")?.querySelector("p") ?? null;
-  const breadcrumb = required(pane.querySelector<HTMLElement>(".orbit-path"), "breadcrumb");
+  const heading = required(pane.closest(".map-panel")?.querySelector<HTMLElement>(".canvas-heading"), "heading"),
+    subtitle = heading.closest("header")?.querySelector("p") ?? null;
+  const badge = required(stage.querySelector("[data-zoom]"), "zoom badge"), breadcrumb = required(pane.querySelector<HTMLElement>(".orbit-path"), "breadcrumb");
   pane.classList.add("city-pane", "street-pane");
   pane.dataset["frameHeight"] = String(city.height); // the layout preview frames by it on the next visit
   if (city.regions) pane.classList.add("roman-empire-pane");
@@ -57,7 +57,7 @@ export function mountStreetWorld(canvas: HTMLCanvasElement, project: Society, wo
   const travel = document.createElement("div");
   const abort = new AbortController(), { signal } = abort;
   const showRooms = roomLocator(toolbar, ui, go, signal);
-  const painter = scenePainter(canvas), flight = cameraFlight(signal);
+  const flight = cameraFlight(signal);
   const inspectDriver = (id: string): void => inspect(id, true, true, true);
   const live = streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, draw, inspectDriver);
   const follow = streetFollow(pane, finderButton, project, ui, { trackingPose }, { signal, dressing, cancel: flight.cancel,

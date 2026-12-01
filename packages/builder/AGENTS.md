@@ -86,6 +86,10 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   layout preview (`worlds/contract/preview.ts`) until the engine arrives and stamps `data-world-layer`
   (`loading`, `layout`, `meshes`) on `.orbit-pane`. The preview frames the world with the pane's own view state,
   and both it and the street view stamp the projection on the pane (`data-camera`, `cameraKey`).
+- A heavy engine also offers `mountInSteps` (a generator; `mount` runs it at once): the pane runs it with
+  `runInSlices` (`workbench/shared/slices.ts`) so no long task blocks the page. Steps before the last leave the pane
+  as it was (the contract kit checks it); abandoned steps release what they took in a `finally`. Heavy work does not
+  belong at module scope in the entry chunk: build it on first use.
 - The live session input compiles on a worker (`simulation/live/session-compiler.ts`, the same `prepareSession`
   the page would run; `session-compile.test.ts` checks byte-identical input for every registry entry), after the
   world's layers. A built worker keeps compiled inputs in IndexedDB, keyed by its own code and the design. The

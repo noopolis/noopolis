@@ -32,6 +32,10 @@ export interface PaintInput {
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
   paint(input: PaintInput): boolean;
+  // Sizes the drawing buffer ahead of the first paint (CSS pixels and the pixel ratio); draws nothing.
+  prepare(width: number, height: number, ratio: number): void;
+  // Derives a model's vertex array ahead of the first paint that draws it; draws nothing.
+  load(mesh: SceneMesh): void;
   memory(): GpuMemory | null;
   dispose(): void;
 }
@@ -128,12 +132,33 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       renderer.paint(frame);
       return bodies.idleVisible;
     },
+    prepare: renderer.prepare,
+    load: (mesh) => { vertices(mesh); },
     memory: renderer.memory,
     dispose() {
       order.clear();
       renderer.dispose();
     },
   };
+}
+
+// The painter in steps for a mount that yields between them: the WebGL context, its drawing buffer at the size
+// `size` gives then (CSS pixels and ratio), then the vertex array of `mesh`. Abandoned steps dispose of the painter.
+export function* scenePainterInSteps(canvas: HTMLCanvasElement, size: () => [width: number, height: number, ratio: number],
+  mesh: SceneMesh): Generator<void, ScenePainter, void> {
+  const painter = scenePainter(canvas);
+  let kept = false;
+  try {
+    yield;
+    painter.prepare(...size());
+    yield;
+    painter.load(mesh);
+    yield;
+    kept = true;
+    return painter;
+  } finally {
+    if (!kept) painter.dispose();
+  }
 }
 
 function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
@@ -148,6 +173,8 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
       return painter.draw(camera, ratio, overlay, traffic, lighting, atmosphere, districts, selected, motion);
     },
+    prepare: () => {},
+    load: () => {},
     memory: () => null,
     dispose: () => painter?.dispose(),
   };

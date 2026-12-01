@@ -3,7 +3,7 @@
 // world follows the focus and selection in place.
 import * as React from "react";
 import { skinOwner, type Society } from "@noopolis/model";
-import { loadedWorlds, loadWorlds, trackLayer, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
+import { loadedWorlds, loadWorlds, runInSlices, trackLayer, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
 import { previewPose, showWorldPreview, type WorldPreview } from "./world-preview.ts";
 import { WorldMarkup } from "./WorldMarkup.tsx";
@@ -79,10 +79,12 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
     let graph: WorldGraph | null = null, observer: ResizeObserver | null = null, preview: WorldPreview | null = null, open = true;
     let finish = (): void => {}, shownQuality = (): void => {};
     const layer = (name: string): void => { pane.dataset["worldLayer"] = name; };
-    function mount(worlds: Worlds): void {
-      if (!open || !panel || !surface || !canvas) return;
+    type Scene = ReturnType<Worlds["mountScene"]>;
+    const sceneActions = { ...actions, previousOwner };
+    function mount(worlds: Worlds, scene?: Scene): void {
+      if (!open || !panel || !surface || !canvas) return void scene?.dispose();
       worlds.drawRobotAvatars(panel);
-      const mounted = worldGraph(worlds.mountScene(canvas, project, ui, inspect, { ...actions, previousOwner }));
+      const mounted = worldGraph(scene ?? worlds.mountScene(canvas, project, ui, inspect, sceneActions));
       graph = mounted;
       if (pane) preview?.engineDrawn(pane);
       preview?.dispose();
@@ -120,9 +122,11 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
         laidOut();
         if (!graph) layer("layout");
       });
-      loadWorlds().then((worlds) => {
+      // The engine mounts in slices that yield to the page; its first frame draws in the last one.
+      loadWorlds().then(async (worlds) => {
         laidOut();
-        mount(worlds);
+        const scene = await runInSlices(worlds.mountSceneInSteps(canvas, project, ui, inspect, sceneActions), () => open);
+        if (scene) mount(worlds, scene);
         drawn();
       }, drawn);
       finish = () => { laidOut(); drawn(); };

@@ -1,6 +1,7 @@
 import { skins } from "../contract/skins.ts";
 import { sceneBranch, sceneLayout, sceneHash, skinOwner, worldBranch, isBuildingSkin, type Society, type Team } from "@noopolis/model";
-import type { EngineId, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldPoint, WorldUi, WorldView } from "../contract/world-engine.ts";
+import type { EngineId, MountSteps, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldPoint, WorldUi, WorldView } from "../contract/world-engine.ts";
+import { finishSteps, inOneStep } from "../contract/steps.ts";
 import { cityLayout } from "../shared/layout/city-layout.ts";
 import { metropolisLayout } from "../shared/layout/metropolis-layout.ts";
 import { dressingOf } from "../contract/dressing.ts";
@@ -21,9 +22,11 @@ export type SceneActions = WorldActions & {
 export interface MountedScene extends WorldView { owner: string }
 
 export type MountScene = (canvas: HTMLCanvasElement, project: Society, ui: SceneUi, inspect: WorldInspect, actions: SceneActions) => MountedScene;
+// The same mount in steps that may yield to the page between them (see MountSteps).
+export type MountSceneInSteps = (...args: Parameters<MountScene>) => Generator<void, MountedScene, void>;
 
 type EngineMount = (canvas: HTMLCanvasElement, project: Society, ui: WorldUi, inspect: WorldInspect, actions: WorldActions,
-  dressing: WorldDressing) => WorldView;
+  dressing: WorldDressing) => MountSteps;
 
 function otherMemberships(pane: HTMLElement, project: Society, branch: Society, selected: string | null | undefined,
   go: (id: string, person?: string) => void): void {
@@ -60,14 +63,18 @@ function otherMemberships(pane: HTMLElement, project: Society, branch: Society, 
 }
 
 // The host mounts whichever engine draws the focused branch's skin and hands it that skin's words.
-export function createMountScene(engines: Readonly<Record<EngineId, WorldEngine>>): MountScene {
+export function createMountScene(engines: Readonly<Record<EngineId, WorldEngine>>): { mountScene: MountScene; mountSceneInSteps: MountSceneInSteps } {
   const worldRenderer = skins.bind<EngineMount>(Object.fromEntries(Object.entries(engines).map(([id, engine]): [string, EngineMount] =>
-    [id, (canvas, project, ui, inspect, actions, dressing) => engine.mount({ canvas, project, ui, inspect, actions, dressing })])));
-  return (canvas, project, u, inspect, actions) => mountScene(worldRenderer, canvas, project, u, inspect, actions);
+    [id, (canvas, project, ui, inspect, actions, dressing) => {
+      const target = { canvas, project, ui, inspect, actions, dressing };
+      return engine.mountInSteps ? engine.mountInSteps(target) : inOneStep(() => engine.mount(target));
+    }])));
+  const mountSceneInSteps: MountSceneInSteps = (canvas, project, u, inspect, actions) => mountScene(worldRenderer, canvas, project, u, inspect, actions);
+  return { mountScene: (...args) => finishSteps(mountSceneInSteps(...args)), mountSceneInSteps };
 }
 
-function mountScene(worldRenderer: ReturnType<typeof skins.bind<EngineMount>>, canvas: HTMLCanvasElement, project: Society, u: SceneUi,
-  inspect: WorldInspect, actions: SceneActions): MountedScene {
+function* mountScene(worldRenderer: ReturnType<typeof skins.bind<EngineMount>>, canvas: HTMLCanvasElement, project: Society, u: SceneUi,
+  inspect: WorldInspect, actions: SceneActions): Generator<void, MountedScene, void> {
   const branch = worldBranch(project, u.focus),
     renderer = worldRenderer(branch);
   if (!renderer) throw Error("No world renderer for " + branch.id);
@@ -101,7 +108,7 @@ function mountScene(worldRenderer: ReturnType<typeof skins.bind<EngineMount>>, c
   const dropPreset = actions.dropPreset;
   if (branch !== project && dropPreset)
     scopedActions.dropPreset = (id, parent, point) => dropPreset(id, parent || branch.id, point);
-  const graph = renderer.mount(canvas, branch, u, inspect, scopedActions, dressingOf(renderer));
+  const graph = yield* renderer.mount(canvas, branch, u, inspect, scopedActions, dressingOf(renderer));
   const pane = canvas.closest<HTMLElement>(".orbit-pane");
   if (!pane) throw Error("The world canvas needs its pane");
   pane.dataset["skin"] = skin;

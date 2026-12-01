@@ -16,3 +16,4 @@ export { qualityChoice, qualityChoices, qualityProfiles, setQualityChoice, type 
 export { worldPreview, type PreviewPose, type PreviewShape, type PreviewTone, type WorldPreviewDrawing } from "./preview.ts";
 export { behaviors } from "./behaviors.ts";
 export * from "./live-frame.ts";
+export { finishSteps, inOneStep } from "./steps.ts";

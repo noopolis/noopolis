@@ -1,9 +1,10 @@
 // The contract every world engine keeps, checked in a real browser page:
-// mount, live frames, pick, resize and dispose run without throwing, and dispose leaves no
+// mount, live frames, pick, resize and dispose run without throwing, a mount in steps leaves the pane as it was
+// until its last step, and dispose leaves no
 // listener on a live node, no animation frame running and, for a WebGL view, no GPU geometry or texture. scripts/world-contract-driver.ts runs
 // it in headless Chrome for each engine in the manifest.
 import type { Society } from "@noopolis/model";
-import type { LiveFrame, WorldActions, WorldDressing, WorldEngine, WorldUi, WorldView } from "./world-engine.ts";
+import type { LiveFrame, WorldActions, WorldDressing, WorldEngine, WorldMount, WorldUi, WorldView } from "./world-engine.ts";
 
 export interface WorldContractFixture {
   project: Society;
@@ -82,6 +83,21 @@ function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
+// The pane's elements and text: what the page shows apart from the canvas pixels.
+const paneShape = (pane: Element): string =>
+  [...pane.querySelectorAll("*")].map((el) => el.tagName + "." + el.className).join(" ") + "|" + pane.textContent;
+
+// Mounts through the engine's steps where it has them, checking that no step before the last touches the pane.
+function mountView(engine: WorldEngine, target: WorldMount, pane: Element): WorldView {
+  if (!engine.mountInSteps) return engine.mount(target);
+  const steps = engine.mountInSteps(target), before = paneShape(pane);
+  for (;;) {
+    const next = steps.next();
+    if (next.done) return next.value;
+    check(paneShape(pane) === before, engine.id + " changed the pane before its last mount step");
+  }
+}
+
 export async function runWorldContractTests(engine: WorldEngine, fixture: WorldContractFixture): Promise<WorldContractReport> {
   const { project, ui, dressing, frames, canvas } = fixture;
   const report: WorldContractReport = {
@@ -91,7 +107,7 @@ export async function runWorldContractTests(engine: WorldEngine, fixture: WorldC
   const pane = canvas.closest(".map-panel") ?? canvas.parentElement;
   check(pane, "The fixture canvas sits in a world pane");
   try {
-    const view: WorldView = engine.mount({ canvas, project, ui, inspect: () => {}, actions: fixture.actions ?? {}, dressing });
+    const view = mountView(engine, { canvas, project, ui, inspect: () => {}, actions: fixture.actions ?? {}, dressing }, pane);
     report.steps.push("init");
     for (const method of ["draw", "resize", "zoom", "fit", "pick", "setLiveFrame", "dispose"] as const)
       check(typeof view[method] === "function", engine.id + " view has no " + method + "()");
