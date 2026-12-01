@@ -3,7 +3,7 @@ import { entity, isPerson, prepareExample, type Society } from "@noopolis/model"
 import { blankProject } from "../simulation/catalog/index.ts";
 import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
-import { bindNavigation, openUrl, pageUrl, projectForUrl, syncPlace, visitScene, type BuilderPage, type ViewState } from "../workbench/shared/index.ts";
+import { bindNavigation, loadWorlds, openUrl, pageUrl, projectForUrl, syncPlace, visitScene, type BuilderPage, type ViewState } from "../workbench/shared/index.ts";
 import { createDispatcher } from "./actions.ts";
 import { mountBuilder } from "./App.tsx";
 import type { EditorHandle, EditorTools } from "./EditorSurface.tsx";
@@ -168,6 +168,14 @@ function reloadWorkspace(): void {
   } catch { /* an unreadable workspace leaves the page as it is */ }
 }
 bindWorkspaceSession(dialog, ui, reloadWorkspace, society);
+// Pointing at or focusing a way into a project prefetches the world engines it will draw with, so the
+// world is often ready by the time its page opens. Browsing pages never download them otherwise.
+const intents = '[data-action="open-society"],[data-action="start-template"],[data-action="use-template"],a[href*="canvas"]';
+const prefetch = (event: Event): void => {
+  if (event.target instanceof Element && event.target.closest(intents)) loadWorlds().catch(() => {});
+};
+app.addEventListener("pointerover", prefetch, { passive: true });
+app.addEventListener("focusin", prefetch);
 reset(society());
 // A folder project shows the static shell until the folder is read; every other page renders at once.
 const page = session.page;

@@ -9,7 +9,7 @@ import { SkyDial } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { LiveSettings } from "./LiveSettings.tsx";
 import { LiveTransit, LiveVehicles } from "./LiveVehicles.tsx";
-import { LoadProgress, trackLayer } from "../shared/index.ts";
+import { afterLayers, LoadProgress, trackLayer } from "../shared/index.ts";
 import { eventLines, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 
 // The world the dock draws into.
@@ -32,17 +32,22 @@ interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | null | 
 const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function LivePlayback({ project, revision, target, handle, persist }: LivePlaybackProps): React.JSX.Element | null {
-  // The session input compiles the whole design, so it waits for the frame after the shell has painted.
+  // The session input compiles the whole design on the main thread, so it waits until the world's layout and
+  // meshes are in and the frame after them has painted.
   const [prepared, setPrepared] = React.useState<PreparedInput | null>(null);
   React.useEffect(() => {
     // The last input stays until the new one is ready, so an edit with the same input keeps the session playing.
-    let open = true;
+    let open = true, frame = 0;
     const done = trackLayer("session");
-    const frame = requestAnimationFrame(() => setTimeout(() => {
-      if (!open) return;
-      setPrepared(inputFor(project));
-      done();
-    }));
+    void afterLayers(["layout", "world"]).then(() => {
+      // Prefetch the next chunk while the input compiles; the session opens once both are here.
+      if (open) loadEngine().catch(() => {});
+      if (open) frame = requestAnimationFrame(() => setTimeout(() => {
+        if (!open) return;
+        setPrepared(inputFor(project));
+        done();
+      }));
+    });
     return () => { open = false; cancelAnimationFrame(frame); done(); };
   }, [project, revision]);
   const worker = React.useRef<Worker | null>(null), busy = React.useRef(false);

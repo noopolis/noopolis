@@ -7,7 +7,8 @@ let pending: Promise<EnginePayload> | null = null;
 
 export const enginePayload = (): EnginePayload | undefined => loaded;
 export function loadEnginePayload(): Promise<EnginePayload> {
-  pending ??= import("./browser-engine-payload.json", { with: { type: "json" } }).then(({ default: payload }) => (loaded = payload), (error: unknown) => {
+  // Through the Node module, whose static JSON import every bundler and the dev server understand.
+  pending ??= import("./engine-payload.ts").then((node) => node.loadEnginePayload()).then((payload) => (loaded = payload), (error: unknown) => {
     pending = null;
     throw error;
   });
