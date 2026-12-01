@@ -104,5 +104,27 @@
       "name": "Civic plaza",
       "model": "civic-plaza"
     }
+  },
+  "characters": {
+    "roles": {
+      "civilian": {
+        "outfit": "plain"
+      },
+      "police": {
+        "outfit": "police-uniform"
+      },
+      "government": {
+        "outfit": "suit"
+      },
+      "judge": {
+        "outfit": "judge-robe"
+      }
+    },
+    "places": {
+      "police-station": "police-uniform",
+      "courthouse": "judge-robe",
+      "city-hall": "suit",
+      "bank": "suit"
+    }
   }
 }

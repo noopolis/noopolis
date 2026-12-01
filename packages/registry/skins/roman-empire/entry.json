@@ -140,5 +140,38 @@
       "name": "Forum",
       "model": "forum"
     }
+  },
+  "characters": {
+    "roles": {
+      "civilian": {
+        "outfit": "tunic"
+      },
+      "police": {
+        "outfit": "vigiles-kit"
+      },
+      "government": {
+        "outfit": "toga-praetexta"
+      },
+      "judge": {
+        "outfit": "magistrate-toga"
+      }
+    },
+    "places": {
+      "city-hall": "toga-praetexta",
+      "courthouse": "magistrate-toga",
+      "police-station": "vigiles-kit",
+      "fire-station": "vigiles-kit",
+      "temple": "toga",
+      "archive": "toga",
+      "bank": "toga",
+      "baths": "worker-cloak",
+      "stadium": "worker-cloak"
+    },
+    "variety": [
+      "stola-palla",
+      "worker-cloak",
+      "toga",
+      "tunic"
+    ]
   }
 }

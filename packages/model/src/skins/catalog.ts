@@ -17,6 +17,7 @@ export interface SkinDefinition extends SkinRule {
   networks: SkinEntry["networks"];
   furniture: NonNullable<SkinEntry["furniture"]>;
   places: NonNullable<SkinEntry["places"]>;
+  characters?: SkinEntry["characters"];
 }
 
 export interface SkinCatalog extends RendererRegistry<SkinDefinition> {
@@ -35,6 +36,7 @@ export function createSkinCatalog(entries: readonly SkinEntry[], rules: readonly
       preview: entry.preview, artSet: entry.look.artSet, tags: entry.tags, vocabulary: entry.vocabulary,
       transport: entry.transport, networks: entry.networks, furniture: entry.furniture ?? {},
       places: entry.places ?? {},
+      ...(entry.characters && { characters: entry.characters }),
     };
   });
   const missing = rules.filter((rule) => !entries.some((entry) => entry.slug === rule.id));
