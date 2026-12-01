@@ -5,7 +5,7 @@ import * as React from "react";
 import { skinOwner, type Society } from "@noopolis/model";
 import { loadedWorlds, loadWorlds, trackLayer, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
-import { showWorldPreview, type WorldPreview } from "./world-preview.ts";
+import { previewPose, showWorldPreview, type WorldPreview } from "./world-preview.ts";
 import { WorldMarkup } from "./WorldMarkup.tsx";
 
 // A mounted world: the engine view and the element the live dock renders into.
@@ -84,6 +84,7 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       worlds.drawRobotAvatars(panel);
       const mounted = worldGraph(worlds.mountScene(canvas, project, ui, inspect, { ...actions, previousOwner }));
       graph = mounted;
+      if (pane) preview?.engineDrawn(pane);
       preview?.dispose();
       layer("meshes");
       const tiered = pane;
@@ -113,7 +114,9 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
         selected: ui.selected, resize: () => {} });
       layer("loading");
       const laidOut = trackLayer("layout"), drawn = trackLayer("world");
-      preview = showWorldPreview(surface, project, () => {
+      // The preview frames the whole world; a world opening on a building or district waits for the engine instead.
+      const whole = ui.focus === project.id || ui.focus === project.rootGroupId;
+      preview = showWorldPreview(surface, project, whole ? previewPose(ui, project) : null, () => {
         laidOut();
         if (!graph) layer("layout");
       });

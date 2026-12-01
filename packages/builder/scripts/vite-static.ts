@@ -97,6 +97,8 @@ export function staticPages(): Plugin {
       // The shell and its styles come first; the one inlined module runs after the body has painted.
       const offline = offlineShells(html)
         .replace(/<script\b[^>]*\bsrc="[^"]+"[^>]*><\/script>\s*/, "")
+        // The font is inlined in the styles below; there is no file to preload.
+        .replace(/<link\b[^>]*\brel="preload"[^>]*>\s*/g, "")
         .replace("</body>", () =>
           '<script type="module">' + entry.replace(/<\/script/gi, "<\\/script") + "</script>\n</body>")
         .replace(/<link\b[^>]*\brel="stylesheet"[^>]*>/, () => "<style>" + offlineCss(style, bundle, base) + "</style>")

@@ -3,8 +3,7 @@
 // the street layout without furniture, projected through the same axis camera the engines use.
 import { sceneLayout, type Society } from "@noopolis/model";
 import { streetSceneModel } from "../engines/street/layout/street-paths-context.ts";
-import { sceneCamera, type Point } from "../shared/layout/scene-camera.ts";
-import { skins } from "./skins.ts";
+import { cameraKey, sceneCamera, type CameraPose, type Point } from "../shared/layout/scene-camera.ts";
 
 export type PreviewTone = "ground" | "footprint" | "mass" | "roof";
 export interface PreviewShape { tone: PreviewTone; points: { x: number; y: number }[] }
@@ -27,15 +26,29 @@ function hull(points: Flat[]): Flat[] {
   return [...half(sorted), ...half([...sorted].reverse())];
 }
 
-/** The preview shapes of a project's world in a canvas of `width` by `height` CSS pixels, back to front.
- *  Empty when the skin has no street layout: the page then shows the ground skeleton alone. */
-export function worldPreview(project: Society, width: number, height: number): PreviewShape[] {
+// The camera the street view opens with at the whole world (its pose, plan switch and anchor), so the preview
+// and the first drawn frame share one projection.
+export interface PreviewPose extends CameraPose { cityPlan?: boolean | undefined; cityAnchor?: Point | null | undefined }
+
+export interface WorldPreviewDrawing {
+  shapes: PreviewShape[];
+  // The projection, as cameraKey writes it; the street view stamps the same key on the pane when it draws.
+  camera: string;
+  // The height of the layout's solids. The drawn scene can stand a little taller (roof signs need the browser's
+  // fonts); the street view stamps its own on the pane (data-frame-height), and a caller that remembers it for
+  // this layout height passes it back as `drawnHeight`, so the framing matches exactly.
+  height: number;
+}
+
+/** The preview of a project's world in a canvas of `width` by `height` CSS pixels, its shapes back to front,
+ *  through the camera the street view will open with. Null when the skin has no street layout: the page then
+ *  shows the ground skeleton alone. */
+export function worldPreview(project: Society, pose: PreviewPose, width: number, height: number,
+  drawnHeight?: (layoutHeight: number) => number | undefined): WorldPreviewDrawing | null {
   const build = streetSceneModel(sceneLayout(project));
-  if (!build || width < 1 || height < 1) return [];
+  if (!build || width < 1 || height < 1) return null;
   const scene = build(project, false, false);
-  const pose = skins.resolve(project).camera(project);
-  const camera = sceneCamera(scene.bounds, scene.height,
-    { yaw: pose.yaw, tilt: pose.tilt, zoom: 1, orbitPan: { x: 0, y: 0 }, orthographic: pose.orthographic }, width, height);
+  const camera = sceneCamera(scene.bounds, drawnHeight?.(scene.height) ?? scene.height, pose, width, height, !!pose.cityPlan, pose.cityAnchor);
   const [l = 0, r = 0, b = 0, t = 0] = scene.bounds;
   const flat = (points: Point[]): Flat[] => points.map((p) => camera.project(p)).map(({ x, y }) => ({ x, y }));
   const shapes: { depth: number; shape: PreviewShape }[] = [];
@@ -54,5 +67,5 @@ export function worldPreview(project: Society, width: number, height: number): P
     shapes.push({ depth, shape: { tone: "mass", points: hull(flat(corners)) } });
     shapes.push({ depth, shape: { tone: "roof", points: flat(top) } });
   }
-  return shapes.sort((a, c) => a.depth - c.depth).map(({ shape }) => shape);
+  return { shapes: shapes.sort((a, c) => a.depth - c.depth).map(({ shape }) => shape), camera: cameraKey(camera), height: scene.height };
 }

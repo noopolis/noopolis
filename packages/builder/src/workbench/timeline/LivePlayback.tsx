@@ -277,10 +277,12 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
         setRunning(!running);
       }}><span aria-hidden="true">{running ? "Ⅱ" : "▶"}</span></button>}
       <button type="button" ref={trigger} aria-label="Show session activity" aria-expanded={panel === "activity"} onClick={() => setPanel(panel === "activity" ? "" : "activity")}>
-        {minute !== undefined && !failure && <SkyDial face={face} state={{ minute, cloud: w?.cloud ?? 0, rain: w?.rain ?? 0, wind: w?.wind ?? 0 }} />}
+        {/* Before the first frame the dial and the sky line keep their places, so the clock never moves. */}
+        {minute !== undefined && !failure ? <SkyDial face={face} state={{ minute, cloud: w?.cloud ?? 0, rain: w?.rain ?? 0, wind: w?.wind ?? 0 }} />
+          : !output && !failure && <span className="sky-dial sky-dial-pending" aria-hidden="true" />}
         <span className="live-clock"><span className="live-time"><span className={"live-dot" + (running && !failure ? " on" : "")} />
           {failure ? "Session issue" : minute !== undefined ? timeText(minute) : "Opening"}</span>
-        {sky && <span className="live-sky">{sky}</span>}</span></button>
+        {(sky || (!output && !failure)) && <span className="live-sky">{sky || " "}</span>}</span></button>
       {project.civics && <button type="button" className="live-laws" aria-label="Show law history" aria-expanded={panel === "laws"} onClick={() => setPanel(panel === "laws" ? "" : "laws")}>Laws</button>}
       <button type="button" ref={settingsTrigger} aria-label="Edit live session" aria-expanded={panel === "settings"} onClick={() => setPanel(panel === "settings" ? "" : "settings")}>Session</button>
     </div>

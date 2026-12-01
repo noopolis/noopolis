@@ -1,7 +1,7 @@
 import { cityHome, dressedArchitecture, romanEmpireHome, sceneLayout, type Society } from "@noopolis/model";
 import type { WorldActions, WorldDressing, WorldInspect, WorldPoint, WorldUi, WorldView } from "../../../contract/world-engine.ts";
 import { word } from "../../../contract/dressing.ts";
-import { sceneCamera as cityCamera, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
+import { cameraKey, sceneCamera as cityCamera, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { Bounds4 } from "../../../shared/layout/indoor-walk.ts";
 import { cameraFlight, framingPose } from "../../../shared/view/camera-flight.ts";
 import { bindOrbitInput } from "../../../shared/view/orbit-input.ts";
@@ -48,6 +48,7 @@ export function mountStreetWorld(canvas: HTMLCanvasElement, project: Society, wo
   const subtitle = heading.closest("header")?.querySelector("p") ?? null;
   const breadcrumb = required(pane.querySelector<HTMLElement>(".orbit-path"), "breadcrumb");
   pane.classList.add("city-pane", "street-pane");
+  pane.dataset["frameHeight"] = String(city.height); // the layout preview frames by it on the next visit
   if (city.regions) pane.classList.add("roman-empire-pane");
   const agentPose = (id: string): ActorPose | undefined => actorPose(live.agentPose(id));
   const trackingPose = (entry: FollowEntry): ActorPose | undefined => actorPose(live.trackingPose(entry));
@@ -171,9 +172,8 @@ export function mountStreetWorld(canvas: HTMLCanvasElement, project: Society, wo
   }
 
   function draw(): void {
-    if (reframing) return;
     const w = space.clientWidth, h = space.clientHeight;
-    if (!w || !h) return;
+    if (reframing || !w || !h) return;
     const ratio = renderRatio();
     const width = Math.round(w * ratio), height = Math.round(h * ratio);
     if (canvas.width !== width || canvas.height !== height) {
@@ -184,6 +184,7 @@ export function mountStreetWorld(canvas: HTMLCanvasElement, project: Society, wo
     floors.cameraFloor(pointed, floorIndex(pointed));
     const view = makeCamera(ui, scopeBounds, scopeHeight);
     camera = view;
+    pane.dataset["camera"] = cameraKey(view); // the projection, as the layout preview stamped it (contract/preview.ts)
     worldFit = scopeBounds === city.bounds && !target ? view.fit
       : cityCamera(city.bounds, city.height, ui, w, h, ui.cityPlan).fit;
     const distance = (b: StreetBuilding): number => {
