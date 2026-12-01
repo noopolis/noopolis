@@ -55,10 +55,11 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* The selected wire is thicker as well as brighter, so it stands out without its colour. */
 .wire.active,
 .tip.active {
   stroke: #c1db9b;
-  stroke-width: 2.2px;
+  stroke-width: 3px;
 }
 .wire.shared,
 .tip.shared {

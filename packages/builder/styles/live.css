@@ -15,8 +15,9 @@
 .load-progress progress::-webkit-progress-bar { background: var(--soft); }
 .load-progress progress::-webkit-progress-value { background: #a5d9a2; transition: width 0.3s ease; }
 .load-progress progress::-moz-progress-bar { background: #a5d9a2; }
-.live-dot { width: 6px; height: 6px; border-radius: 50%; background: #b9b6a7; }
-.live-dot.on { background: #a5d9a2; }
+/* Paused is a hollow ring, running a filled dot: the shape tells them apart without the colour. */
+.live-dot { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--ink-dim); background: transparent; }
+.live-dot.on { border-color: var(--positive); background: var(--positive); }
 .live-sky { color: var(--ink-dim); font-weight: var(--weight-regular); }
 .live-popover { position: absolute; top: calc(100% + 6px); right: 0; width: min(320px, calc(100cqw - 18px)); max-height: min(64vh, 460px); overflow: auto; overscroll-behavior: contain; padding: var(--space-4); border-radius: var(--radius-lg); font-size: var(--text-sm); line-height: var(--leading-normal); }
 .live-popover header, .live-transport, .live-fields { display: flex; align-items: center; gap: var(--space-2); }
