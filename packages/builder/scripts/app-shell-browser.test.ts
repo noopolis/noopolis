@@ -18,9 +18,28 @@ const lazy = /\/assets\/(manifest|engine-payload|check-payload)-[^/]+\.js$/;
 // module (three.js, an engine payload) slips back into the entry chunk.
 const paintBudget = 1000;
 const homeScriptBudget = 1_560_000;
-// Canal Metropolis compiled its session on the main thread in one task of about 870 ms (3.5 s at a 4x CPU
-// throttle); on a worker the longest task is the engine's mount, about 150 ms (530 ms at 4x).
-const longTaskBudget = 750;
+// The longest main-thread task while a heavy world loads, in runs of a fixed reference workload timed in the same
+// page, so the budget means the same on a fast Mac, a throttled CPU and a slow CI runner. Measured on an M-series Mac
+// at 1x and at a 4x CPU throttle with software WebGL: compiling Canal Metropolis's session on the main thread took one
+// task of 35 to 51 runs (850 to 950 ms at 1x, 3.5 to 6 s at 4x); on the worker, with the engine mounting in slices, the
+// longest task is 3.5 to 7.6 runs (the app's first render or one step of the mount).
+const longTaskBudget = 16;
+
+// The reference workload: building, serialising, parsing, sorting and indexing records, the kind of work a session
+// compile does (about 22 ms on an M-series Mac, 90 ms at a 4x throttle). The median of seven runs, in milliseconds;
+// it runs in the page, so it is self-contained.
+function referenceWorkload(): number {
+  const times: number[] = [];
+  for (let run = 0; run < 7; run++) {
+    const start = performance.now();
+    const records = Array.from({ length: 60_000 }, (_, i) => ({ id: "r" + i, value: (i * 7919) % 10_007, tags: [i % 3, i % 5, i % 7] }));
+    const copy: typeof records = JSON.parse(JSON.stringify(records));
+    copy.sort((a, b) => a.value - b.value || a.id.localeCompare(b.id));
+    if (new Map(copy.map((record) => [record.id, record])).size !== records.length) throw Error("The reference workload lost records.");
+    times.push(performance.now() - start);
+  }
+  return times.sort((a, b) => a - b)[3] ?? 0;
+}
 
 describe.skipIf(!driver)("the app shell and its loading layers", () => {
   let browser: Browser, site: StaticSite;
@@ -97,7 +116,10 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
         { ...emptyWorkspace(), active: society.id, societies: [society] });
       await page.locator(".orbit-pane[data-live-tick]").waitFor();
       const longest = await page.evaluate(() => Math.max(0, ...(window as unknown as { __tasks: number[] }).__tasks));
-      assert.ok(longest < longTaskBudget, `the longest main-thread task took ${Math.round(longest)} ms`);
+      const reference = await page.evaluate(referenceWorkload);
+      const ratio = longest / reference;
+      assert.ok(ratio < longTaskBudget, `the longest main-thread task took ${Math.round(longest)} ms, ${ratio.toFixed(1)} times the ` +
+        `reference workload (${reference.toFixed(1)} ms)`);
     } finally {
       await page.close();
     }

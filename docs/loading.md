@@ -14,7 +14,9 @@ sits in front of the shell, and no full-screen loading state exists.
    state, and the drawn scene's framing height remembered from the last visit (roof signs need the browser's
    fonts, so a first visit frames by the layout's height, within a tenth of a percent).
 4. **Meshes, signs and fonts.** The world engines and three.js arrive in their own chunk and mount
-   (`data-world-layer="meshes"`).
+   (`data-world-layer="meshes"`). The street engine mounts in steps that yield to the page between them (the drawn
+   scene, the WebGL context, its drawing buffer, the vertex array, then the controls with the first frame), so no
+   step of the mount is a long task of its own; nothing on screen changes before the last step.
 5. **Agents and vehicles.** Drawn from the first observed live frame (`data-live-tick`).
 6. **Simulation.** The session input compiles on a worker after the world is in (the same function the page
    would run, byte-identical for every registry entry); a built worker keeps compiled inputs in IndexedDB, so a
@@ -114,7 +116,23 @@ Per change, Canal Metropolis:
 - Mounting the engine in a task after its chunk evaluates: dropped, Roman Empire's meshes came later
   (368 against 209 ms) and the longest task did not shrink.
 - The longest task left is the street engine's mount: building the drawn scene (about 95 ms) and its first draw
-  with shader compilation (about 65 ms) in one task.
+  with shader compilation (about 65 ms) in one task. The third pass splits it.
 
 The offline file grew by 0.65 MB (0.29 MB gzipped): it carries the compile worker as a second copy of the
 session code. The split site loads it as its own file on project pages only.
+
+### Mount in slices (third pass)
+
+GitHub's 4-core runner (software WebGL) measured a 799 ms task where the Mac measured 150: the street engine's
+mount, one task. It now runs in slices (`runInSlices` in `workbench/shared`, the engine's `mountInSteps`), and the
+Library's society templates, which generated every registry world as the entry chunk evaluated, build on first use.
+Worst main-thread task over five Canal Metropolis loads (`.local/` script), median and range:
+
+| Headless Chrome on an M-series Mac | Before | After |
+|---|---|---|
+| 1x CPU, GPU | 199 (144 to 256) | 88 (81 to 143) |
+| 4x CPU, software WebGL (SwiftShader) | 858 (659 to 963) | 369 (310 to 684) |
+
+The first WebGL context in a fresh browser on SwiftShader takes about 2 s in one call, before and after; it is
+the browser's and cannot be split. `app-shell-browser.test.ts` holds the longest task under 16 runs of a reference
+workload timed in the same page: now 3.5 to 7.6 runs, and 35 to 51 with the session compiled on the main thread.
