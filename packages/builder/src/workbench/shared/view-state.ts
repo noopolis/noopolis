@@ -48,6 +48,8 @@ export interface ProjectView extends WorldUi, Partial<SkinCamera> {
   inspectorOpen?: boolean;
   // The right-hand Session Activity sidebar.
   sessionActivityOpen?: boolean;
+  // The right-hand World Builder drawer.
+  worldBuilderOpen?: boolean;
   // The project outline beside the work area.
   outline?: boolean;
   mobileInspector?: boolean;

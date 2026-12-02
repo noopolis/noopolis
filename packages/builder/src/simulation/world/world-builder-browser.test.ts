@@ -19,7 +19,7 @@ test("the offline world builder places homes, residents and transit, then reopen
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const modal = page.getByRole("dialog", { name: "World builder" });
+  const drawer = page.getByRole("region", { name: "World builder" });
   const stored = () => page.evaluate((key: string): Society | undefined => {
     const data: Workspace = JSON.parse(localStorage.getItem(key) ?? "null");
     return data.societies.find(p => p.id === data.active);
@@ -30,16 +30,15 @@ test("the offline world builder places homes, residents and transit, then reopen
   await page.getByLabel("Visual skin").selectOption("metropolis");
   await button("Create society").click();
   await button("World builder").click();
-  await modal.getByLabel("Houses", { exact: true }).fill("2");
-  await modal.getByLabel("Agents", { exact: true }).fill("6");
-  await modal.getByRole("checkbox", { name: "City buses" }).check();
-  await modal.getByRole("spinbutton", { name: /Buses in service/ }).fill("1");
-  await modal.getByLabel("Rail service").selectOption("tram");
-  await modal.getByRole("button", { name: "Stops" }).click();
-  await modal.locator('[data-finder-place*="station"]').first().waitFor();
-  assert.equal(must(await stored()).people.length, 0, "the preview is a draft");
-  await modal.getByRole("button", { name: "Apply to world" }).click();
-  await modal.waitFor({ state: "hidden" });
+  await drawer.getByLabel("Houses", { exact: true }).fill("2");
+  await drawer.getByLabel("Agents", { exact: true }).fill("6");
+  await drawer.getByRole("tab", { name: "Transit" }).click();
+  await drawer.getByRole("checkbox", { name: "City buses" }).check();
+  await drawer.getByRole("spinbutton", { name: /Buses in service/ }).fill("1");
+  await drawer.getByLabel("Rail service").selectOption("tram");
+  assert.equal(must(await stored()).people.length, 0, "the draft does not persist before apply");
+  await drawer.getByRole("button", { name: "Apply to world" }).click();
+  await drawer.waitFor({ state: "hidden" });
   const saved = must(await stored(), "the saved society");
   assert.equal(saved.people.length, 6);
   assert.equal(saved.teams.filter(t => t.groupType === "Household").length, 2);
@@ -48,8 +47,8 @@ test("the offline world builder places homes, residents and transit, then reopen
   await page.reload();
   await page.locator('.city-pane[data-live-buses="1"][data-live-trams="1"]').waitFor();
   await button("World builder").click();
-  await modal.getByLabel("Agents", { exact: true }).fill("7");
-  await modal.getByRole("button", { name: "Cancel", exact: true }).click();
+  await drawer.getByLabel("Agents", { exact: true }).fill("7");
+  await drawer.getByRole("button", { name: "Close world builder", exact: true }).click();
   assert.deepEqual(await stored(), saved);
   const downloading = page.waitForEvent("download");
   await button("Export").click();

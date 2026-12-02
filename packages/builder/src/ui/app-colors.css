@@ -3,9 +3,9 @@
    and Light modes steer from one place. Only character portrait backdrop art uses fixed hues. */
 :root {
   /* styles/base.css */
-  --base-outline-line: var(--line-control);
+  --base-outline-line: var(--glass-line);
   --base-outline-ink: var(--text-strong);
-  --base-outline-line-2: var(--text-muted);
+  --base-outline-line-2: var(--glass-line-hover);
   --base-ink-shadow: var(--shadow-sm);
   --base-blue-group-fill: var(--group-blue-fill);
   --base-blue-group-border: var(--group-blue-border);

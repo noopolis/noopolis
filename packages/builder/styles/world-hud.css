@@ -395,20 +395,20 @@
 /* Playback dock: fixed width; play, the sky dial beside the clock, then session settings. */
 .editor-deck [data-pane="world"] .live-mount { top: auto; right: var(--space-4); bottom: var(--space-5); }
 .editor-deck [data-pane="world"] .live-strip {
-  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: var(--space-1);
-  width: 272px; min-height: 56px; padding: var(--space-2); border-radius: var(--radius-lg); overflow: visible;
+  display: flex; align-items: center; gap: var(--space-1);
+  width: auto; min-width: 272px; min-height: 56px; padding: var(--space-2); border-radius: var(--radius-lg); overflow: visible;
 }
 .editor-deck [data-pane="world"] .live-strip button + button { border-left: 0; }
-.editor-deck [data-pane="world"] .live-strip button { border-radius: var(--radius-md); transition: background .15s; }
+.editor-deck [data-pane="world"] .live-strip button { border-radius: var(--radius-md); transition: background-color .15s, border-color .15s, color .15s; }
 .editor-deck [data-pane="world"] .live-strip button:hover,
 .editor-deck [data-pane="world"] .live-strip button[aria-expanded="true"] { background: var(--soft-hover); }
 .editor-deck [data-pane="world"] .live-strip .live-play {
-  width: 40px; height: 40px; min-width: 0; padding: 0; border-radius: 50%;
+  flex: none; width: 40px; height: 40px; min-width: 0; padding: 0; border-radius: 50%;
   color: var(--world-hud-live-play-ink); background: var(--world-hud-live-play-fill); font-size: var(--text-md);
 }
 .editor-deck [data-pane="world"] .live-strip .live-play:hover { background: var(--ink-on-soft); }
 .editor-deck [data-pane="world"] .live-strip [aria-label="Show session activity"] {
-  display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); min-width: 0; height: 40px; padding: 0 var(--space-2) 0 2px;
+  flex: 1 1 0; display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); min-width: 0; height: 40px; padding: 0 var(--space-2) 0 2px;
 }
 .live-strip .sky-dial { flex: none; border-radius: 50%; }
 .live-strip .sky-dial-pending { width: 36px; height: 36px; background: var(--soft); }
@@ -421,8 +421,19 @@
   color: var(--ink-dim); font-size: var(--text-xs); font-weight: var(--weight-medium); line-height: var(--leading-tight);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
 }
-.editor-deck [data-pane="world"] .live-strip [aria-label="Edit live session"] {
-  height: 40px; padding: 0 var(--space-3); color: var(--ink-soft); font-size: var(--text-sm); font-weight: var(--weight-medium);
+.editor-deck [data-pane="world"] .live-strip [aria-label="Edit live session"],
+.editor-deck [data-pane="world"] .live-strip .live-laws {
+  flex: none; height: 34px; padding: 0 var(--space-3);
+  border: 1px solid var(--glass-line); border-radius: var(--radius-md);
+  background: var(--soft); color: var(--ink-strong); font-size: var(--text-sm); font-weight: var(--weight-medium);
+}
+.editor-deck [data-pane="world"] .live-strip [aria-label="Edit live session"]:hover,
+.editor-deck [data-pane="world"] .live-strip .live-laws:hover {
+  background: var(--soft-hover); border-color: var(--glass-line-hover);
+}
+.editor-deck [data-pane="world"] .live-strip [aria-label="Edit live session"][aria-expanded="true"],
+.editor-deck [data-pane="world"] .live-strip .live-laws[aria-expanded="true"] {
+  background: var(--brand-fill); border-color: var(--brand-line); color: var(--brand-ink);
 }
 .editor-deck [data-pane="world"] .live-popover {
   top: auto; bottom: calc(100% + 8px); border: 1px solid var(--glass-line); border-radius: 16px;

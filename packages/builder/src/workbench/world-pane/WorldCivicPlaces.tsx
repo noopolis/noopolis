@@ -9,15 +9,32 @@ export interface WorldCivicPlacesProps {
 }
 
 export function WorldCivicPlaces({ names, chosen, onToggle }: WorldCivicPlacesProps): React.JSX.Element {
-  return <details className="builder-life builder-civic"><summary>Civic places</summary>
-    <small>Each place takes one working resident as its staff, on a lot in the busiest neighborhood.</small>
-    {civicPlaceKindIds.map((kind) => {
-      const { hours, staff } = civicPlaces[kind], name = names[kind] ?? civicPlaces[kind].label;
-      return <div className="builder-facility" key={kind}>
-        <label><input type="checkbox" checked={chosen.includes(kind)} onChange={(e) => onToggle(kind, e.target.checked)} />
-          {"Place a " + name.toLowerCase()}</label>
-        <small>{"Open " + hours.join(" to ") + ", staffed by a " + staff.toLowerCase() + "."}</small>
-      </div>;
-    })}
-  </details>;
+  return (
+    <section className="wb-section" aria-label="Civic places">
+      <div className="activity-section-head">
+        <h3 className="t-caption activity-section-title">Civic places</h3>
+        <span className="activity-count">{chosen.length}</span>
+      </div>
+      <small className="wb-hint">Each place takes one working resident as its staff, on a lot in the busiest neighborhood.</small>
+      <div className="wb-card-list">
+        {civicPlaceKindIds.map((kind) => {
+          const { hours, staff } = civicPlaces[kind];
+          const name = names[kind] ?? civicPlaces[kind].label;
+          return (
+            <div className="wb-option-card" key={kind}>
+              <label className="wb-check-row">
+                <input
+                  type="checkbox"
+                  checked={chosen.includes(kind)}
+                  onChange={(e) => onToggle(kind, e.target.checked)}
+                />
+                <span>{"Place a " + name.toLowerCase()}</span>
+              </label>
+              <small>{"Open " + hours.join(" to ") + ", staffed by a " + staff.toLowerCase() + "."}</small>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
