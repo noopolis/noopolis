@@ -10,10 +10,16 @@ import { Action, CanvasIcon } from "../../ui/components.ts";
 import { hasSession } from "../../simulation/live/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
 
-// The HUD holds the group breadcrumb, the title card, and the toolbox.
-// The view dock at the bottom holds the camera mode and the layers the render can show.
+// The HUD holds the group breadcrumb, the title card, the toolbox, and the view/floor footer.
+// The view dock at the bottom holds the camera mode and gesture hint beside the zoom bar.
 export function OrbitView({ card }: { card: React.ReactNode }): React.JSX.Element {
-  return <div className="orbit-pane"><div className="world-hud"><nav className="orbit-path" aria-label="Group path" hidden />{card}</div>
+  return <div className="orbit-pane"><div className="world-hud"><nav className="orbit-path" aria-label="Group path" hidden />{card}
+    <div className="world-hud-footer">
+      <div className="world-hud-view-row">
+        <span className="world-hud-footer-label">View</span>
+        <div className="view-layers" role="group" aria-label="Show on the map" />
+      </div>
+    </div></div>
     <div className="orbit-space" tabIndex={0} role="group" aria-label="3D hierarchy. Choose Pan or Orbit. Scroll to explore.">
       <canvas id="orbit" aria-hidden="true" /><div className="orbit-nodes" /></div>
     <div className="orbit-pages" role="group" aria-label="More nodes" hidden>
@@ -22,7 +28,7 @@ export function OrbitView({ card }: { card: React.ReactNode }): React.JSX.Elemen
     <div className="view-dock"><div className="orbit-tools" role="group" aria-label="3D camera">
       <button type="button" data-orbit-tool="pan" aria-pressed="true" title="Drag to pan. Hold Command to orbit."><CanvasIcon name="hand" />Pan</button>
       <button type="button" data-orbit-tool="orbit" aria-pressed="false" title="Drag to orbit. Hold Command to pan."><CanvasIcon name="orbit" />Orbit</button>
-    </div><div className="view-layers" role="group" aria-label="Show on the map" /></div></div>;
+    </div><span className="gesture-hint"><span data-camera-hint="">Drag to pan</span><i />Scroll to zoom</span></div></div>;
 }
 
 export interface WorldMarkupProps {
@@ -62,8 +68,7 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, stage }:
       {!previewTitle && !s.teams.length && !s.people.length && <div className="empty-canvas"><h2>Build your society</h2>
         <Action action="shelf" label="Place your first group" icon="plus" className="button outline" canvas /></div>}
       <div className="stage-bottom"><div className="canvas-tools"><Action action="zoom-out" label="Zoom out" icon="minus" only canvas />
-        <button data-action="fit" data-zoom="" title="Fit view">100%</button><Action action="zoom-in" label="Zoom in" icon="plus" only canvas /></div>
-        <span className="gesture-hint"><span data-camera-hint="">Drag to pan</span><i />Scroll to zoom</span></div></div>
+        <button data-action="fit" data-zoom="" title="Fit view">100%</button><Action action="zoom-in" label="Zoom in" icon="plus" only canvas /></div></div></div>
   </>;
 }
 
