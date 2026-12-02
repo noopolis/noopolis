@@ -108,10 +108,11 @@ select:hover {
   max-height: 280px;
   overflow: auto;
   padding: var(--space-1);
-  border: var(--border-width) solid var(--line-subtle);
-  border-radius: var(--radius-sm);
-  background: var(--surface-panel);
-  box-shadow: 0 12px 28px var(--shadow-lg);
+  border: var(--border-width) solid var(--glass-line);
+  border-radius: var(--radius-md);
+  background: var(--glass-strong);
+  backdrop-filter: blur(16px) saturate(1.15);
+  box-shadow: var(--glass-shadow);
   outline: none;
 }
 .ui-dropdown-option {
@@ -163,6 +164,7 @@ select:hover {
   inset: 0;
   z-index: var(--z-modal);
   background: var(--scrim);
+  backdrop-filter: blur(6px);
 }
 .ui-modal-popup {
   position: fixed;
@@ -174,11 +176,12 @@ select:hover {
   flex-direction: column;
   width: min(620px, calc(100vw - 32px));
   max-height: min(86vh, 820px);
-  border: var(--border-width) solid var(--line-subtle);
+  border: var(--border-width) solid var(--glass-line);
   border-radius: var(--radius-lg);
-  background: var(--surface-panel);
+  background: var(--glass-strong);
+  backdrop-filter: blur(18px) saturate(1.15);
   color: var(--text-strong);
-  box-shadow: 0 24px 64px var(--shadow-lg);
+  box-shadow: var(--glass-shadow);
   overflow: hidden;
   outline: none;
 }
