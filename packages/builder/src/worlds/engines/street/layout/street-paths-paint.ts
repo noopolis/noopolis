@@ -4,6 +4,7 @@ import type { Point3, StreetNetwork } from "./street-path-types.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import { furnitureStyle, networkSurface, type StreetDressing } from "./street-dressing.ts";
 import { footPaint } from "./street-surfaces.ts";
+import { walkwayHalfWidth } from "./street-walkways.ts";
 import type { FurnitureStyle } from "@noopolis/model";
 
 function strip(mesh: CitySolids, from: Point3, to: Point3, width: number, lift: number, color: string): void {
@@ -63,15 +64,15 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
       }
       const stripes = Math.max(2, Math.round(length / 0.62));
       for (let i = 0; i < stripes; i++)
-        strip(mesh, at((i + 0.2) / stripes), at((i + 0.58) / stripes), 1.05, 0, foot.crossing);
+        strip(mesh, at((i + 0.2) / stripes), at((i + 0.58) / stripes), walkwayHalfWidth("crossing") * 2, 0, foot.crossing);
       continue;
     }
     if (surface === "bridge" && steppedBridge(from, to)) {
-      paintBridgeSteps(mesh, from, to, .72);
+      paintBridgeSteps(mesh, from, to, walkwayHalfWidth("bridge") * 2);
       continue;
     }
     const bridge = surface === "bridge" || surface === "pier";
-    strip(mesh, from, to, bridge ? 0.72 : 0.68, 0.008, bridge ? "#d4bd96" : foot.walk);
+    strip(mesh, from, to, walkwayHalfWidth(surface) * 2, 0.008, bridge ? "#d4bd96" : foot.walk);
   }
   for (const { at, heading, length, width } of paths.parking.values()) {
     const dx = Math.cos(heading), dz = Math.sin(heading);
