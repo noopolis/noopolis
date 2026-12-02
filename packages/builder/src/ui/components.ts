@@ -6,3 +6,6 @@ export { DockCard, type DockCardProps } from "./DockCard.tsx";
 export { SkyArt, SkyDial, type DialFace, type SkyState } from "./SkyArt.tsx";
 export { Choice, Field, SelectField, type Choices, type FieldProps, type SelectFieldProps } from "./Field.tsx";
 export { Dropdown, type DropdownAction, type DropdownOption, type DropdownProps } from "./Dropdown.tsx";
+export { Modal, type ModalProps } from "./Modal.tsx";
+export { SegmentedTabs, type SegmentedTabsProps, type TabOption } from "./SegmentedTabs.tsx";
+export { CopyButton, type CopyButtonProps } from "./CopyButton.tsx";

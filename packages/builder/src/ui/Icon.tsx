@@ -1,5 +1,5 @@
 import * as React from "react";
-import { iconPaths, paintIcon, type IconName } from "./icons.ts";
+import { iconPaths, type IconName } from "./icons.ts";
 
 // An outline icon drawn as SVG in the current text colour.
 export function Icon({ name }: { name: IconName }): React.JSX.Element {
@@ -19,11 +19,8 @@ export function Icon({ name }: { name: IconName }): React.JSX.Element {
   );
 }
 
-// The same icon painted on a canvas, as the canvas-drawn panes show it.
+// Legacy alias kept for call sites that used canvas-painted icons; SVG tracks currentColor live
+// across dark/light switches, hover and pressed states with zero stale frames.
 export function CanvasIcon({ name }: { name: IconName }): React.JSX.Element {
-  const canvas = React.useRef<HTMLCanvasElement>(null);
-  React.useLayoutEffect(() => {
-    if (canvas.current) paintIcon(canvas.current);
-  }, [name]);
-  return <canvas ref={canvas} className="icon" data-icon={name} aria-hidden="true" />;
+  return <Icon name={name} />;
 }
