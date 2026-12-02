@@ -11,15 +11,15 @@
   "settings": {
     "transport": {
       "bus": {
-        "speed": 12,
+        "speed": 309,
         "dwell": 15
       },
       "train": {
-        "speed": 19,
+        "speed": 377,
         "dwell": 15
       },
       "tram": {
-        "speed": 15,
+        "speed": 343,
         "dwell": 15
       }
     }

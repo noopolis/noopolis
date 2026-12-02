@@ -1,5 +1,5 @@
 import { isMap, parseDocument, type Document } from "yaml";
-import { simulationSource, yamlText, defaultForecast, normalizeForecast, weatherDeclarations, daylightDeclarations, daylightState,
+import { DEFAULT_STREET_TICK, simulationSource, yamlText, defaultForecast, normalizeForecast, weatherDeclarations, daylightDeclarations, daylightState,
   forecastState, authoredTransportModes, effectivePublicTransport, modernTransitCity, transportPackageKind, transportPackages,
   type Forecast, type SimWorld, type Society } from "@noopolis/model";
 import type { IconName } from "../../ui/index.ts";
@@ -135,7 +135,7 @@ export function configureWeather(s: Society, input: Forecast | null | undefined)
   if (state.mode === "native") throw Error("Edit the custom weather variables in your Simfile.");
   const previous = state.forecast && weatherDeclarations(state.forecast, state.linked);
   const added = next && weatherDeclarations(next, config.variables?.daylight_light?.scope === "global");
-  if (!s.worldFiles?.Simfile && s.people.some(person => person.trips?.length)) doc.setIn(["clock", "sim_per_tick"], "5m");
+  if (!s.worldFiles?.Simfile && s.people.some(person => person.trips?.length)) doc.setIn(["clock", "sim_per_tick"], DEFAULT_STREET_TICK);
   for (const section of ["variables", "generators"] as const) {
     const declared: Record<string, unknown> = added?.[section] ?? {};
     const prior: Record<string, unknown> = previous?.[section] ?? {};

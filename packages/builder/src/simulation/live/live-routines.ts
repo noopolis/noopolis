@@ -1,4 +1,4 @@
-import { tripSites, permittedTripMode, readLocalTravelModes, tickMinutes, tripPlace, type BehaviorSettings } from "@noopolis/model";
+import { DEFAULT_STREET_LEAD_MINUTES, DEFAULT_STREET_TICK, physicalTravelTicks, tripSites, permittedTripMode, readLocalTravelModes, tickMinutes, tripPlace, type BehaviorSettings } from "@noopolis/model";
 import type { installStreetNavigation, installStreetService, installTransitServices } from "../../worlds/contract/index.ts";
 import type { Person, SimWorld, Society, Trip } from "@noopolis/model";
 import type { ClearanceWorld } from "./street-clearance.ts";
@@ -80,7 +80,7 @@ type PlannedTrip = Trip & { from: string; to: string };
 interface Departure { key: string; route: string; tick: number; riders: Person[] }
 
 export function addRoutines(project: Society, world: LiveWorld, decisions: LiveDecision[], warnings: string[],
-  behavior: BehaviorSettings = {}): { startMinute: number; ticks: number } {
+  behavior: BehaviorSettings = {}, getStreets?: LiveStreetsReader): { startMinute: number; ticks: number } {
   const places: NonNullable<LiveWorld["places"]> = {};
   const presence: Record<string, string> = {};
   const routes: NonNullable<LiveWorld["routes"]> = {};
@@ -110,26 +110,39 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
     presence[person.id] = start;
     places[start] = definition(start);
   }
-  if (journeys.size && !project.worldFiles?.Simfile) world.clock.sim_per_tick = "5m";
+  if (journeys.size && !project.worldFiles?.Simfile) world.clock.sim_per_tick = DEFAULT_STREET_TICK;
   const step = tickMinutes(world.clock);
+  const stepSec = step * 60;
   const earliest = [...journeys.values()].reduce((first, trips) => Math.min(first, minutesOf(trips[0]?.departure ?? "")), 1440);
   const startMinute = project.liveSession?.startMinute ?? world.variables?.local_minute?.initial ??
-    (journeys.size ? Math.max(0, earliest - step * 2) : 0);
+    (journeys.size ? Math.max(0, earliest - Math.max(DEFAULT_STREET_LEAD_MINUTES, step * 2)) : 0);
   if (journeys.size && !world.variables?.local_minute && !world.generators?.commute_clock) {
     world.variables ??= {};
     world.generators ??= {};
     world.variables.local_minute = { scope: "global", initial: startMinute, range: "0..1440" };
     world.generators.commute_clock = { kind: "deterministic", variable: "local_minute", set_eq: "mod(" + startMinute + " + t / 60, 1440)" };
   }
+  const streets = journeys.size ? getStreets?.() : undefined;
+  const streetScale = streets?.city.residentScale ?? 1;
+  const routedLength = (fromPlace: string, toPlace: string, mode: string, actorId: string): number | undefined => {
+    if (!streets) return undefined;
+    const from = streets.locate(fromPlace, actorId), to = streets.locate(toPlace, actorId);
+    if (!from?.siteId || !to?.siteId || from.offstage || to.offstage) return undefined;
+    const routed = (streets.router as (a: string, b: string, m: string) => { length?: number } | null | undefined)(from.siteId, to.siteId, mode);
+    return typeof routed?.length === "number" && Number.isFinite(routed.length) && routed.length > 0 ? routed.length : undefined;
+  };
   const travel = new Map<string, string>();
   const departures = new Map<string, Departure>();
   let end = 0, sequence = 0;
   for (const [person, trips] of journeys) {
     for (const trip of trips) {
-      const duration = Math.max(1, Math.ceil(trip.minutes / step));
-      const tick = Math.ceil(((minutesOf(trip.departure) - startMinute + 1440) % 1440) / step);
-      const key = "commute_" + ++sequence;
       const mode = permittedTripMode(trip.mode, travelModes).trim().toLowerCase();
+      const length = routedLength(trip.from, trip.to, mode, person.id);
+      const duration = length !== undefined
+        ? physicalTravelTicks(length, mode, stepSec, streetScale)
+        : Math.max(1, Math.ceil(trip.minutes / step));
+      const tick = Math.round(((minutesOf(trip.departure) - startMinute + 1440) % 1440) / step);
+      const key = "commute_" + ++sequence;
       const privateVehicle = mode === "car" || mode === "cart";
       const routeKey = JSON.stringify([trip.from, trip.to, duration, mode, trip.party || null, !trip.party && privateVehicle ? person.id : null]);
       const route = travel.get(routeKey) || key;

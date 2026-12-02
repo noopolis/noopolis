@@ -3,6 +3,7 @@
 // Prior art: GTFS route types, and Cities: Skylines' split of vehicle AI from vehicle asset.
 import { z } from "zod";
 import { travelModeId } from "../project/world-transport-modes.ts";
+import { modeSpeedUnitsPerMinute } from "./travel-speeds.ts";
 
 export const transportNetworks = ["road", "rail", "water", "air", "foot"] as const;
 export const transportServices = ["line", "on-demand", "private"] as const;
@@ -64,7 +65,7 @@ export function serviceKinds(service: { buses?: unknown; rail?: { mode?: string 
 export const lineKindIds = ["bus", "train", "tram"] as const;
 export type LineKindId = (typeof lineKindIds)[number];
 export const lineDefaults: Readonly<Record<LineKindId, Readonly<{ speed: number; dwell: number }>>> = Object.freeze({
-  bus: Object.freeze({ speed: 12, dwell: 15 }),
-  train: Object.freeze({ speed: 19, dwell: 15 }),
-  tram: Object.freeze({ speed: 15, dwell: 15 }),
+  bus: Object.freeze({ speed: Math.round(modeSpeedUnitsPerMinute("bus", 1)), dwell: 15 }),
+  train: Object.freeze({ speed: Math.round(modeSpeedUnitsPerMinute("train", 1)), dwell: 15 }),
+  tram: Object.freeze({ speed: Math.round(modeSpeedUnitsPerMinute("tram", 1)), dwell: 15 }),
 });

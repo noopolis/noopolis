@@ -132,7 +132,8 @@ test("a household shares its real members with the workplace and the authored co
   const input = sessionInput(projectFiles(ward)), session = createSession(input);
   assert.equal(input.settings.world, "preview/Simfile");
   const actor = at(ward.people, 0), target = actor.teamIds[1];
-  const duration = Math.ceil(at(found(actor.trips), 0).minutes / 5);
+  const world = parse(input.world) as TestWorld;
+  const duration = found(Object.values(world.routes).find(r => r.mode === "walk")).travel_ticks;
   let departure: number | undefined, arrival: number | undefined;
   for (let i = 0; i < 24; i++) {
     const { frame } = session.step();
@@ -163,14 +164,14 @@ test("a school carpool, a connecting bus and a park visit follow the selected na
   const trip = (id: string, from: string, to: string, departure: string, minutes: number, mode: string, party?: string): Trip =>
     ({ id, from, to, departure, minutes, mode, channels: [], ...(party ? { party } : {}) });
   const schoolRun = trip("school", home, school, "07:30", 10, "Car", "school run");
-  const commute = trip("bus", school, office, "08:00", 15, "Bus");
-  parent.trips = [schoolRun, commute, trip("lunch", office, "Riverside Park", "10:00", 5, "Walk"), trip("back", park, office, "10:30", 5, "Walk")];
+  const commute = trip("bus", school, office, "07:31", 15, "Bus");
+  parent.trips = [schoolRun, commute, trip("lunch", office, "Riverside Park", "07:35", 5, "Walk"), trip("back", park, office, "07:38", 5, "Walk")];
   child.trips = [{ ...schoolRun }];
   const neighbour: Person = { ...parent, id: "neighbour", name: "Neighbour", trips: [
     trip("car", home, school, "07:30", 10, "Car"), commute,
   ] };
   town.people.push(neighbour);
-  town.liveSession = { ticks: 46 };
+  town.liveSession = { ticks: 150 };
   const files = projectFiles(town), input = sessionInput(files), native = parse(input.world) as TestWorld;
   assert.equal(input.settings.unmapped, undefined);
   assert.deepEqual(native.places[park], { label: "Riverside Park", kind: "square" });
@@ -261,13 +262,13 @@ test("an edited school run cannot take a child home without the adult at school"
 test("a night-shift worker starts at home when the return journey falls after midnight", () => {
   const ward: Society = canalWard(1), worker = at(ward.people, 0);
   const home = at(worker.teamIds, 0), work = at(worker.teamIds, 1);
-  ward.liveSession = { startMinute: 19*60 + 20, ticks: 8 };
+  ward.liveSession = { startMinute: 19 * 60 + 29.75, ticks: 24 };
   worker.trips = [
     { id: "homeward", from: work, to: home, departure: "06:00", minutes: 10, mode: "Walk", channels: [] },
     { id: "night-shift", from: home, to: work, departure: "19:30", minutes: 10, mode: "Walk", channels: [] },
   ];
   const session = createSession(sessionInput(projectFiles(ward)));
-  const frames = Array.from({length: 8}, () => session.step().frame);
+  const frames = Array.from({ length: 24 }, () => session.step().frame);
   const poses = frames.map(f => agent(f, worker.id));
   assert.equal(at(poses, 0).place,home);
   assert.equal(at(frames, 2).daylight?.phase,"night");

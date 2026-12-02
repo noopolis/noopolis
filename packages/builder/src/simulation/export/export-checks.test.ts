@@ -110,7 +110,7 @@ test("a downloaded city's structural checks verify its authored simulation clock
   const files = designFiles(canalMetropolis(1)), folder = await extract(t, files);
   assert.match((await run(folder)).stdout, /# fail 0/);
   const world = parse(text(files, "Simfile")) as { clock: { sim_per_tick: string } };
-  assert.equal(world.clock.sim_per_tick, "5m");
+  assert.equal(world.clock.sim_per_tick, "5s");
   world.clock.sim_per_tick = "1m";
   await writeFile(path.join(folder, "Simfile"), stringify(world));
   await assert.rejects(run(folder), failsAt("Simulation clock"));

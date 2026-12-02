@@ -135,8 +135,9 @@ test("two downloaded agents walk to a real curb, wait, share the physical bus an
   for (const agent of project.people) agent.trips = [];
   const trip = { id: "out", from: home, to: work, departure: "08:00", minutes: 30, mode: "Bus", channels: [] };
   for (const agent of riders) agent.trips = [trip];
-  need(project.people[2]).trips = [{ ...trip, mode: "Walk", departure: "07:50" }];
-  need(project.liveSession).ticks = 32;
+  need(project.people[2]).trips = [{ ...trip, mode: "Walk", departure: "08:00" }];
+  need(project.liveSession).startMinute = 479.5;
+  need(project.liveSession).ticks = 64;
   const files = projectFiles(project), input = sessionInput(files), manifest = files["live-session.json"];
   const engine = need(liveChecks(typeof manifest === "string" ? manifest : undefined)["preview/engine.mjs"]);
   const { createSession } = await import("data:text/javascript;base64," + Buffer.from(typeof engine === "string" ? engine : new TextDecoder().decode(engine)).toString("base64")) as
