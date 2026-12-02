@@ -48,7 +48,7 @@ export function BrowseWorkspace({ data, project, ui, libraries, onAction, onCrea
       </aside>
       <main className="work-area" key={library ? library.source + "/" + library.tab : ui.page}>
         {home && <Welcome data={data} ui={ui} onCreate={onCreate} />}
-        {library && <LibraryResults library={library} project={project} data={data} libraries={libraries} world={world} />}
+        {library && <LibraryResults library={library} project={project} data={data} libraries={libraries} world={world} onAction={onAction} />}
         {ui.page === "about" && <About />}
       </main>
     </div>

@@ -1,6 +1,7 @@
-// One Library card: its cover or mark, name, description and the actions that apply to it.
+// One Library card: unified anatomy across all 12 categories with compact headers, technical meta
+// pills, consistent footer buttons, and visible labels on every action.
 import * as React from "react";
-import { assetKinds, isAssetKind, type Society } from "@noopolis/model";
+import { assetKinds, isAssetKind, type Person, type Society } from "@noopolis/model";
 import { libraryKind, skinExample, type LibraryItem } from "../../simulation/catalog/index.ts";
 import { transportAction } from "../../simulation/world/index.ts";
 import { Action, Icon } from "../../ui/components.ts";
@@ -11,6 +12,7 @@ import { LibraryCover } from "./LibraryCover.tsx";
 const symbols: Partial<Record<string, IconName>> = { agent: "agent", server: "code", toolset: "layers", bundle: "library",
   personality: "person", memory: "memory", simulation: "globe" };
 const tabLabels: Partial<Record<string, string>> = { agents: "Agent", skins: "Visual skin", simulation: "Simulation package" };
+const transportNames: Record<string, string> = { streamable_http: "HTTP", sse: "SSE", stdio: "stdio" };
 const groupTabs = ["societies", "organizations", "teams", "families"];
 const isIconName = (name: unknown): name is IconName => typeof name === "string" && Object.hasOwn(iconPaths, name);
 
@@ -20,6 +22,27 @@ export interface LibraryCardProps {
   project: Society | null | undefined;
   personal: boolean;
   onOpen: (item: LibraryItem) => void;
+}
+
+function cardMeta(item: LibraryItem, tab: string, profile: Person | undefined): string {
+  const runtime = typeof profile?.runtime === "string" ? profile.runtime : profile?.runtime?.name;
+  if (runtime) return "Runtime: " + runtime;
+  if (item.kind === "server" && item.server) {
+    const parts = [
+      item.server.transport && (transportNames[item.server.transport] || item.server.transport),
+      item.server.tools?.length ? count(item.server.tools.length, "tool") : undefined,
+    ].filter(Boolean);
+    return parts.join(" · ");
+  }
+  if (item.kind === "toolset" && item.members?.length) return count(item.members.length, "server");
+  if (item.kind === "bundle" && item.members?.length) return count(item.members.length, "toolset");
+  if (item.kind === "personality") return "SOUL.md";
+  if (item.kind === "memory") return "MEMORY.md";
+  if (tab === "simulation") {
+    const vars = item.variables && typeof item.variables === "object" ? Object.keys(item.variables).length : 0;
+    return vars ? count(vars, "variable") : "World rule pack";
+  }
+  return "";
 }
 
 export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCardProps): React.JSX.Element {
@@ -40,6 +63,7 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
   const drag = draggable ? { draggable: true, [asset ? "data-asset" : "data-preset"]: ref } : {};
   const counts = root && item.teams && [item.teams.length > 1 && count(item.teams.length - 1, "subgroup"),
     count(item.people?.length ?? 0, "agent"), count(item.relations?.length ?? 0, "tie")].filter(Boolean).join(" · ");
+  const meta = counts || cardMeta(item, tab, profile);
   const note = transit && "note" in transit ? transit.note : undefined;
   const install = transit && "action" in transit ? transit : undefined;
   const color = root?.color || (agent ? "shared-card green" : "gold");
@@ -47,31 +71,35 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
   return <article className={"preset-card " + color + (skin ? " skin-card" : "")} aria-label={item.name} {...drag}>
     {group ? <LibraryCover tab={tab} item={item} /> : skin ? <SkinPreview id={item.id} findExample={skinExample} /> :
       <div className="asset-mark">
-        {profile ? <span className="mini-face"><Portrait agent={profile} /></span> : <Icon name={icon} />}
-        <span>{label}</span>
+        {profile ? <span className="mini-face"><Portrait agent={profile} /></span> : <span className="asset-mark-icon"><Icon name={icon} /></span>}
+        <span className="asset-mark-label">{label}</span>
       </div>}
     <div className="preset-info">
-      <div className="preset-name"><h2>{item.name}</h2>
-        {skin && <button type="button" className="skin-preview-action" aria-label={"Preview skin, " + item.name} onClick={() => onOpen(item)}>
-          <Icon name="orbit" />Preview skin
-        </button>}
+      <div className="preset-name">
+        <h2>{item.name}</h2>
         {personal && (agent || root) && <Action action={agent ? "remove-agent" : "remove-template"} id={ref}
-          label={"Remove " + item.name + " from my library"} icon="x" only />}
+          label={"Remove " + item.name + " from My library"} icon="x" only />}
       </div>
       {description && <p>{description}</p>}
-      {counts && <div className="preset-counts">{counts}</div>}
+      {meta && <div className="preset-counts">{meta}</div>}
       {item.id === "preset-local-newsroom" && <AppLink className="preset-bulletin" href={bulletinUrl()}>
         Explore bulletin distribution <Icon name="arrow" /></AppLink>}
       <div className="card-actions">
-        {!skin && <button type="button" className="button card-open" onClick={() => onOpen(item)}>
-          {agent ? "Open agent" : "View details"}<Icon name="arrow" />
-        </button>}
+        {skin ? (
+          <button type="button" className="button card-open" aria-label={"Preview skin, " + item.name} onClick={() => onOpen(item)}>
+            <Icon name="orbit" />Preview skin
+          </button>
+        ) : (
+          <button type="button" className="button card-open" onClick={() => onOpen(item)}>
+            View details<Icon name="arrow" />
+          </button>
+        )}
         {project && (asset || ((group || agent) && kind !== "society")) &&
           <Action action={asset ? "assign-asset" : "use-template"} id={ref} label={asset ? "Add to…" : "Add to canvas"} icon="plus" className="button preset-add" />}
         {(group || agent) && (!project || kind === "society" || item.marketplaceSlug || (item.shared && !agent)) &&
           <Action action="start-template" id={ref} label={agent ? "Create team with agent" : "Create " + noun} icon="plus" className="button preset-add" />}
         {asset && !item.shared && <Action action="configure-asset" id={ref}
-          label={(personal ? "Edit " : "Customize ") + item.name} icon="settings" only />}
+          label={personal ? "Edit" : "Customize"} icon="settings" className="button outline card-customize" />}
         {note && <small>{note}</small>}
         {project && (skin || tab === "simulation") && !note &&
           <Action action={skin ? "apply-skin" : install?.action || "world-package"}
