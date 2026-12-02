@@ -54,7 +54,7 @@ export function Inspector({ data, project, ui }: { data: Workspace; project: Soc
   const tabs: [InspectorTab, string][] = [
     ["about", agent ? "Profile" : "Overview"],
     ...(agent ? [["live", "Live"] as [InspectorTab, string]] : []),
-    ["relations", relations.length ? `Ties ${relations.length}` : "Ties"],
+    ["relations", "Ties"],
     ["tools", "Tools"],
   ];
   if (node === project || node.id === project.rootGroupId) tabs.push(["simulation", "Simulation"]);
