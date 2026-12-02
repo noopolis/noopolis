@@ -30,7 +30,7 @@ test("gitResourceYaml emits valid Spawnfile shared.workspace.resources entries",
   assert.match(yaml, /branch: "main"/);
   assert.match(yaml, /mount: "\$\{workspace\}\/repos\/archive"/);
   assert.match(yaml, /mode: mutable/);
-  assert.match(yaml, /sharing: team/);
+  assert.match(yaml, /sharing: per_agent/);
 });
 
 test("compileProject lowers attached git resources into Spawnfile, TEAM.md harness and agent MCP tools", () => {

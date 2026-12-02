@@ -1,6 +1,6 @@
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import { liveChecks, projectChecks, worldOnlyChecks } from "./export-checks.ts";
-import { compileProject, filterTar, validateSociety, FORMAT, STORAGE, uid } from "@noopolis/model";
+import { compileProject, filterTar, projectGitScaffold, validateSociety, FORMAT, STORAGE, uid } from "@noopolis/model";
 import type { FolderLink, GraphNode, Person, ProjectFiles, RoomSummary, Society, Workspace } from "@noopolis/model";
 import { liveSessionFiles } from "../live/index.ts";
 
@@ -55,7 +55,7 @@ const designDocument = (society: Society): string => JSON.stringify({ format: FO
 export function designFiles(society: Society): ProjectFiles {
   const files = projectFiles(society);
   const checks = files.Spawnfile ? projectChecks(Object.hasOwn(files, filterTar)) : worldOnlyChecks();
-  return { ...files, "noopolis.json": designDocument(society), ...checks, ...liveChecks(liveSession(files)) };
+  return { ...projectGitScaffold(society), ...files, "noopolis.json": designDocument(society), ...checks, ...liveChecks(liveSession(files)) };
 }
 export function download(s: Society, designOnly = false): void {
   if (designOnly) saveDownload(s.id + ".noopolis.json", designDocument(s), "application/json");

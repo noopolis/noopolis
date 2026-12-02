@@ -27,7 +27,8 @@ export function normalizeGitResource(input: GitResource): GitResource {
   const branch = input.branch?.trim() || undefined;
   const mount = normalizeMountPath(input.mount || "", id);
   const mode = input.mode === "readonly" ? "readonly" : "mutable";
-  const sharing = input.sharing === "per_agent" ? "per_agent" : "team";
+  // Spawnfile git resources always use per_agent working copies to prevent .git/index races.
+  const sharing = "per_agent" as const;
   const harness = input.harness
     ? {
         ...(input.harness.setup?.trim() ? { setup: input.harness.setup.trim() } : {}),
@@ -206,7 +207,7 @@ export const repoHarnessPresets: readonly { label: string; description: string; 
       branch: "main",
       mount: "${workspace}/repos/archive",
       mode: "mutable",
-      sharing: "team",
+      sharing: "per_agent",
       harness: {
         test: "node scripts/check-entries.mjs",
         conventions: "Write one dated Markdown entry per report and cite sources before committing.",
@@ -222,7 +223,7 @@ export const repoHarnessPresets: readonly { label: string; description: string; 
       branch: "main",
       mount: "${workspace}/repos/reference",
       mode: "readonly",
-      sharing: "team",
+      sharing: "per_agent",
       harness: {
         conventions: "Read-only reference source; never attempt direct commits here.",
         mcpTool: true,

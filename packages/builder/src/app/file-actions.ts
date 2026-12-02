@@ -6,6 +6,7 @@ import { kindOfProject, type LibraryWorkspace } from "../simulation/catalog/inde
 import { download, draftKey, loadExportTools, folderWrite, openDesign, pickFile, readMemory, type WorkspaceFolder } from "../simulation/export/index.ts";
 import { confirmChange, modal, type ViewState } from "../workbench/shared/index.ts";
 import { savePackets } from "./page-state.ts";
+import { openSendToGitHub } from "./SendToGitHubForm.tsx";
 
 export interface FileContext {
   data: LibraryWorkspace;
@@ -53,6 +54,10 @@ export async function fileAction(
         const message = error instanceof Error ? error.message : String(error);
         modal("Save an editable draft", createElement("p", { className: "form-note" }, message), "Download design", () => download(project, true));
       }
+      break;
+    }
+    case "send-github": {
+      openSendToGitHub(opened(s), toast);
       break;
     }
     case "import": {

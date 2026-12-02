@@ -189,6 +189,7 @@ export function TopBar({ data, project, ui, children, worldBuilder }: TopBarProp
             />
           )}
           <TopAction action="export" label="Export" icon="export" className="outline" />
+          <TopAction action="send-github" label="GitHub" title="Send project to GitHub" icon="code" className="outline" />
           <ThemeToggle />
         </div>
       )}

@@ -265,6 +265,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         return presetAction(name, id, { data: session.data, s, n: group, ui, persist, toast, render, navigate, writeLibrary }, placement(options));
       }
       case "export":
+      case "send-github":
       case "delete-project":
       case "import":
       case "memory-file":
