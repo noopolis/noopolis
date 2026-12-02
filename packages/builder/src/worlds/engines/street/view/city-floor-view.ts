@@ -51,10 +51,11 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: CityM
       anchor[1] = lift.y + (nav.position - lift.from) * lift.height;
     return p && place?.id === p.id ? nav.position : fallback;
   }
-  function drawFloor(target: StreetBuilding | null | undefined, level: number, camera: SceneCamera, streetScale: number) {
+  function drawFloor(target: StreetBuilding | null | undefined, level: number, camera: SceneCamera, streetScale: number, forceOpen = false) {
     if (place !== target) lift = null;
     place = target;
-    const amount = cutawayAmount(target, camera, streetScale);
+    const baseAmount = cutawayAmount(target, camera, streetScale);
+    const amount = forceOpen && target && target.kind !== "park" ? Math.max(baseAmount, 1) : baseAmount;
     nav.sync(target?.id ?? "", level, target?.plan.floors.length || 0, amount > 0.72);
     if (!target || !amount) {
       outlines(camera, []);

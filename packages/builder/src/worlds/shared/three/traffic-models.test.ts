@@ -102,6 +102,36 @@ test("colors share vehicle meshes, joined passengers share their ride, and the c
   assert.equal(trafficVisible({ ...first, at: [25, 0, 10] }, cam), false);
 });
 
+test("occupied cars, buses and trams emit seated riders on interior seats and a translucent canopy", () => {
+  const [parkedCar, drivingCar, emptyBus, busyBus, busyTram] = trafficInstances([
+    pose("drive", { id: "car-1", driver: "alice", parked: true }),
+    pose("drive", { id: "car-2", driver: "alice", parked: false, heading: Math.PI / 2 }),
+    pose("bus", { id: "bus-0", service: "line-1", passengers: [] }),
+    pose("bus", { id: "bus-1", service: "line-1", passengers: ["bob", "cara"], heading: 0 }),
+    pose("tram", { id: "tram-1", service: "line-2", passengers: ["dan", "eve", "fay"], heading: Math.PI }),
+  ]);
+  assert.ok(parkedCar && drivingCar && emptyBus && busyBus && busyTram);
+  assert.equal(parkedCar.riders, undefined);
+  assert.equal(parkedCar.canopy, undefined);
+  assert.equal(emptyBus.riders, undefined);
+  assert.notEqual(drivingCar.mesh, parkedCar.mesh, "an occupied car uses the open-cabin mesh");
+  assert.notEqual(busyBus.mesh, emptyBus.mesh, "an occupied bus uses the open-cabin mesh");
+  assert.equal(drivingCar.riders?.length, 1);
+  assert.equal(drivingCar.riders?.[0]?.id, "alice");
+  assert.equal(drivingCar.riders?.[0]?.posture, "riding");
+  assert.equal(drivingCar.riders?.[0]?.heading, Math.PI / 2);
+  assert.ok(drivingCar.canopy && drivingCar.canopy.alpha > 0 && drivingCar.canopy.alpha < 1);
+  assert.deepEqual(busyBus.riders?.map(r => r.id), ["bob", "cara"]);
+  assert.ok(busyBus.riders?.every(r => r.posture === "seated"));
+  assert.notDeepEqual(busyBus.riders?.[0]?.at, busyBus.riders?.[1]?.at, "bus passengers sit in separate seats");
+  assert.deepEqual(busyTram.riders?.map(r => r.id), ["dan", "eve", "fay"]);
+  assert.ok(busyTram.canopy && busyTram.canopy.alpha < 1);
+  for (const occupied of [drivingCar, busyBus, busyTram]) {
+    const [length, height, width] = dimensions(occupied);
+    assert.ok(length > 1 && height > .7 && width > .8);
+  }
+});
+
 // What the bundled scene exposes to the page, and the pixel counts it reports.
 interface TrafficProbe { pixels: number; x: number }
 interface TrafficReport {

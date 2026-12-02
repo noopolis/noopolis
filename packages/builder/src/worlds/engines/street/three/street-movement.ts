@@ -120,7 +120,8 @@ export function streetPose(agent: StreetAgent, locate: StreetLocate, router: Str
   }
   const path = router(a.siteId ?? "", b.siteId ?? "", agent.mode, agent.vehicleId ? agent : undefined);
   if (!path) return agent.at ? observe({ id: agent.id, moving: true, scale, child }, agent.at)
-    : { id: agent.id, offstage: true, unrouted: true, moving: true, from: agent.from, to: agent.to, mode: agent.mode };
+    : { id: agent.id, offstage: true, unrouted: true, moving: true, from: agent.from, to: agent.to, mode: agent.mode,
+      ...(agent.vehicleId ? { vehicleId: agent.vehicleId } : {}) };
   const t = agent.progress ?? 0, lead = a.door ? indoorTripFraction : 0, tail = b.door ? indoorTripFraction : 0;
   let step: Step;
   if (agent.physicalWalk && agent.at) {

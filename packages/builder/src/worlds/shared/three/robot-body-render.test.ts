@@ -109,3 +109,18 @@ test("only idle figures move with the observed clock and reduced motion holds th
   assert.equal(seat(morning).mesh, seat(evening).mesh);
   assert.equal(seat(still).deformation, undefined);
 });
+
+test("occupied vehicles expand into open chassis, seated riders and a translucent canopy", () => {
+  const [bus] = trafficInstances([{ id: "bus-1", mode: "bus", service: "line-1", at: [0, 0, 0], heading: 0, passengers: ["alice", "bob"] }]);
+  assert.ok(bus?.riders && bus.canopy);
+  const far = drawn(robotBodyFrame(camera(12), cityMesh(), null, [bus], Infinity));
+  assert.equal(far[0], bus, "the open bus chassis stays in the draw list");
+  assert.equal(far.filter(p => p.id === "alice" || p.id === "bob").length, 2, "distant riders draw their seated fallback mesh");
+  const farCanopy = far.find(p => p.id === "bus-1/canopy");
+  assert.ok(farCanopy && farCanopy.alpha === bus.canopy.alpha);
+  const near = drawn(robotBodyFrame(camera(48), cityMesh(), null, [bus], Infinity, "alice"));
+  assert.equal(near.filter(p => p.id === "alice").length, 5, "close riders expand into detailed robot parts");
+  assert.equal(near.filter(p => p.id === "bob").length, 5);
+  const focusedCanopy = near.find(p => p.id === "bus-1/canopy");
+  assert.ok(focusedCanopy && (focusedCanopy.alpha ?? 1) < bus.canopy.alpha, "following a rider makes the canopy clearer");
+});

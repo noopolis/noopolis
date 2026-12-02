@@ -77,7 +77,8 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     const scale = pose.scale ?? pose.interiorScale ?? 1;
     const [x = 0, y = 0, z = 0] = pose.at ?? [], anchor = [x, y + .55 * scale, z];
     const inside = pose.inside;
-    const changed = ui.cityTarget !== (inside?.id ?? null) || (inside && ui.cityFloor !== inside.floor) ||
+    const changed = ui.cityTarget !== (inside?.id ?? null) ||
+      (!!inside && (ui.cityFloorPlace !== inside.id || ui.cityFloor !== inside.floor)) ||
       !ui.cityAnchor?.every((v, i) => v === anchor[i]);
     if (changed) {
       ui.cityAnchor = anchor;

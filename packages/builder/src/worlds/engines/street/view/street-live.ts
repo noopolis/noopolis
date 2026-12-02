@@ -152,9 +152,11 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     agentPose(id) {
       const p = byId.get(id);
       if (!p) return undefined;
-      const driving = p.vehicleId && !p.parkingPlace && (p.mode === "drive" || p.mode === "cart");
-      const car = driving && typeof p.vehicleId === "string" ? vehiclePoses.get(p.vehicleId) : undefined;
-      return car ? { ...p, at: car.at && [...car.at], heading: car.heading } : p;
+      const vehicleId = typeof p.vehicleId === "string" ? p.vehicleId : undefined;
+      const vehicle = vehicleId ? vehiclePoses.get(vehicleId) : undefined;
+      const riding = !!p["onboard"] || (!!vehicleId && !p.parkingPlace && (p.mode === "drive" || p.mode === "cart"));
+      if (riding && vehicle?.at) return { ...p, at: [...vehicle.at], heading: vehicle.heading, offstage: false };
+      return p;
     },
     get vehicles() { return vehiclePoses; },
     trackingPose(entry) {
