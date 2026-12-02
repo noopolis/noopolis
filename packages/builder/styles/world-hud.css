@@ -25,6 +25,7 @@
 }
 /* One Add button: in split view it belongs to the canvas half, on the right. */
 .editor-deck[data-view="split"] [data-pane="world"] .add-wrap { display: none; }
+.editor-deck[data-view="split"] [data-pane="world"] .floor-stepper { top: 16px; }
 
 /* World toolbox: one fixed-width dock so changing figures never resize it. */
 .world-hud {
@@ -134,18 +135,54 @@
 /* Only the toolbox's own controls catch the pointer; the gaps around them reach the city. */
 .world-hud > .city-toolbar, .world-hud .city-toolbar-panel, .city-intervene { pointer-events: none; }
 .world-hud .city-toolbar-panel:not([hidden]) > *, .city-intervene-toggle { pointer-events: auto; }
-/* Where you are: a soft location strip under the view picker. */
-.orbit-pane > .orbit-path {
-  top: 60px; left: 50%; right: auto; transform: translateX(-50%); z-index: 9;
-  max-width: min(520px, calc(100% - 2 * 380px)); padding: 4px 6px; border-radius: 10px;
-  border: 1px solid var(--glass-line); background: var(--world-hud-orbit-path-fill);
-  box-shadow: 0 8px 24px var(--world-hud-orbit-path-shadow); backdrop-filter: blur(14px);
+/* Where you are: a compact breadcrumb trail pinned inside the top of the floating left panel. */
+.world-hud > .orbit-path,
+.city-pane .world-hud > .orbit-path {
+  order: -1;
+  position: static;
+  inset: auto;
+  transform: none;
+  z-index: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  max-width: none;
+  margin: -2px 0 calc(-1 * var(--space-1));
+  padding: 0 0 var(--space-2);
+  border: 0;
+  border-bottom: 1px solid var(--glass-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  overflow: visible;
+  white-space: normal;
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
 }
-.orbit-pane > .orbit-path button { border-radius: 6px; background: transparent; }
-.orbit-pane > .orbit-path button:hover { background: var(--world-hud-button-fill); }
-@container orbit-stage (max-width: 1080px) {
-  .orbit-pane > .orbit-path { top: auto; bottom: 64px; max-width: calc(100% - 24px); }
+.world-hud > .orbit-path[hidden] { display: none !important; }
+.world-hud > .orbit-path button,
+.city-pane .world-hud > .orbit-path button {
+  padding: 2px 5px;
+  margin-left: -4px;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-dim);
+  font-weight: var(--weight-medium);
 }
+.world-hud > .orbit-path button:hover,
+.city-pane .world-hud > .orbit-path button:hover {
+  color: var(--ink-strong);
+  background: var(--soft);
+}
+.world-hud > .orbit-path [aria-current],
+.city-pane .world-hud > .orbit-path [aria-current] {
+  padding: 2px 4px;
+  color: var(--ink-strong);
+  font-weight: var(--weight-strong);
+}
+.world-hud > .orbit-path .icon { width: 10px; height: 10px; opacity: .55; }
 
 /* Camera at the bottom left; at the bottom center, the camera mode beside the layers the render shows. */
 .map-stage:has(.orbit-pane) { --dock-gap: 20px; }
@@ -248,7 +285,6 @@
     position: relative; inset: auto; flex: none; width: auto; margin: 8px 48px 0 8px;
     gap: 6px; padding: 8px; border-radius: 14px;
   }
-  .orbit-pane > .orbit-path { position: relative; inset: auto; transform: none; flex: none; margin: 4px 48px 0 8px; max-width: none; }
   .orbit-pane > .orbit-space { position: relative; inset: auto; flex: 1; min-height: 0; margin-bottom: 58px; }
   /* Playback rises above the camera row; floor controls move to the left above the zoom. */
   .floor-stepper { right: auto; left: 8px; bottom: 64px; }
