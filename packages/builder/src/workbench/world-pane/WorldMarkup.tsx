@@ -10,10 +10,10 @@ import { Action, CanvasIcon } from "../../ui/components.ts";
 import { hasSession } from "../../simulation/live/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
 
-// The HUD holds the title card and the toolbox; the group path floats at the top center.
+// The HUD holds the group breadcrumb, the title card, and the toolbox.
 // The view dock at the bottom holds the camera mode and the layers the render can show.
 export function OrbitView({ card }: { card: React.ReactNode }): React.JSX.Element {
-  return <div className="orbit-pane"><div className="world-hud">{card}</div><nav className="orbit-path" aria-label="Group path" hidden />
+  return <div className="orbit-pane"><div className="world-hud"><nav className="orbit-path" aria-label="Group path" hidden />{card}</div>
     <div className="orbit-space" tabIndex={0} role="group" aria-label="3D hierarchy. Choose Pan or Orbit. Scroll to explore.">
       <canvas id="orbit" aria-hidden="true" /><div className="orbit-nodes" /></div>
     <div className="orbit-pages" role="group" aria-label="More nodes" hidden>
