@@ -16,11 +16,12 @@ export interface LibrarySourcesProps {
   source: string;
   onSource: (id: string) => void;
   onCreate: (kind: string) => void;
+  onCreateAgent: () => void;
   hasPersonalEntries: boolean;
   children?: React.ReactNode;
 }
 
-export function LibrarySources({ data, libraries, source, onSource, onCreate, hasPersonalEntries, children }: LibrarySourcesProps): React.JSX.Element {
+export function LibrarySources({ data, libraries, source, onSource, onCreate, onCreateAgent, hasPersonalEntries, children }: LibrarySourcesProps): React.JSX.Element {
   const [mode, setMode] = React.useState<Mode>("");
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState("");
@@ -114,13 +115,18 @@ export function LibrarySources({ data, libraries, source, onSource, onCreate, ha
         {(source === "personal" || selected) && (
           <div className="library-source-actions">
             {source === "personal" && (
-              <Dropdown
-                label="Create a library item"
-                value=""
-                placeholder="New item…"
-                options={Object.entries(assetKinds).map(([kind, label]) => ({ value: kind, label }))}
-                onChange={onCreate}
-              />
+              <>
+                <button type="button" className="sidebar-action" onClick={onCreateAgent}>
+                  <Icon name="plus" />New agent
+                </button>
+                <Dropdown
+                  label="Create a library item"
+                  value=""
+                  placeholder="New item…"
+                  options={Object.entries(assetKinds).map(([kind, label]) => ({ value: kind, label }))}
+                  onChange={onCreate}
+                />
+              </>
             )}
             {source === "personal" && hasPersonalEntries && (
               <button type="button" className="sidebar-action" onClick={() => exportLibrary(data)}>

@@ -13,7 +13,6 @@
   padding-inline: clamp(16px, 2vw, 28px);
 }
 .library-heading h1 { font-size: var(--text-lg); font-weight: var(--weight-strong); letter-spacing: -.02em; }
-.library-current-type { border-left: var(--border-width) solid var(--line); padding-left: var(--space-3); font-size: var(--text-md); color: var(--muted); }
 .library-search { width: min(36%, 19rem); margin: 0 0 0 auto; min-height: var(--control-sm); }
 .library-search input { padding: var(--space-1) var(--space-2); font-size: var(--text-md); }
 .library-search input::placeholder { color: var(--faint); opacity: 1; }
@@ -80,8 +79,21 @@
   gap: clamp(1rem, 1.35vw, 1.5rem);
 }
 .library-empty { color: var(--muted); }
-.library-results-actions { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
-.category-help { color: var(--muted); max-width: 65ch; margin-bottom: var(--space-4); font-size: var(--text-md); }
+.library-page-head {
+  display: grid;
+  gap: var(--space-1);
+  padding-bottom: var(--space-4);
+  margin-bottom: var(--space-5);
+  border-bottom: var(--border-width) solid var(--line-subtle);
+}
+.library-page-head h2 {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+  color: var(--text-strong);
+}
+.category-help { color: var(--text-muted); max-width: 65ch; font-size: var(--text-md); line-height: var(--leading-normal); }
 .world-cover, .team-chart, .library-grid .asset-mark {
   background: radial-gradient(ellipse at 50% 65%, var(--library-world-cover-fill), var(--library-world-cover-fill-2) 82%);
   border-bottom: 1px solid var(--library-world-cover-line);
