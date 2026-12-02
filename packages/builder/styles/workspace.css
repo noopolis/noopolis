@@ -7,10 +7,7 @@
   overflow: hidden;
 }
 .shell.inspect-open {
-  grid-template-columns: 60px minmax(0, 1fr) clamp(268px, 22vw, 330px);
-}
-.shell.inspect-open:has(.inspector[data-tab="live"]) {
-  grid-template-columns: 60px minmax(0, 1fr) clamp(360px, 30vw, 440px);
+  grid-template-columns: 60px minmax(0, 1fr) clamp(320px, 26vw, 372px);
 }
 .topbar {
   grid-column: 1/-1;
