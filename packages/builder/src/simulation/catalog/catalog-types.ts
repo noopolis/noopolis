@@ -1,5 +1,5 @@
 // The shapes the Library catalog hands out: templates captured from a project or a registry entry.
-import type { LibraryDefinition, RegistryEntry, RegistryKind, Society, TeamSnapshot } from "@noopolis/model";
+import type { AssetMember, ConnectionInput, LibraryDefinition, RegistryEntry, RegistryKind, Society, TeamSnapshot } from "@noopolis/model";
 
 // An organization entry read from its Spawnfile source/ folder.
 export interface OrganizationExample {
@@ -38,6 +38,9 @@ export interface LibraryItem extends Partial<Template> {
   shared?: boolean | undefined;
   sourceName?: string | undefined;
   url?: string | undefined;
+  // An asset's server connection or member references when stored directly on the item.
+  server?: ConnectionInput | undefined;
+  members?: AssetMember[] | undefined;
   // A simulation package's declarations.
   variables?: unknown;
   generators?: unknown;

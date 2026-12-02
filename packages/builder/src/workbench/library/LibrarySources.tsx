@@ -1,14 +1,15 @@
 // The Library's source picker (official, My library, imported libraries) with import, refresh, export and
-// removal, around the category and destination controls.
+// removal, powered by Base UI Menu, Modal and SegmentedTabs.
 import * as React from "react";
 import { assetKinds } from "@noopolis/model";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Dropdown, Icon } from "../../ui/components.ts";
+import { Dropdown, Icon, Modal, SegmentedTabs } from "../../ui/components.ts";
 import { pageUrl } from "../shared/index.ts";
 import { exportLibrary } from "./library-actions.tsx";
 import type { LibraryStore } from "./library-store.ts";
 
 type Mode = "" | "import" | "remove";
+type ImportTab = "url" | "file";
 
 export interface LibrarySourcesProps {
   data: LibraryWorkspace;
@@ -21,35 +22,31 @@ export interface LibrarySourcesProps {
   children?: React.ReactNode;
 }
 
-export function LibrarySources({ data, libraries, source, onSource, onCreate, onCreateAgent, hasPersonalEntries, children }: LibrarySourcesProps): React.JSX.Element {
+export function LibrarySources({
+  data, libraries, source, onSource, onCreate, onCreateAgent, hasPersonalEntries, children,
+}: LibrarySourcesProps): React.JSX.Element {
   const [mode, setMode] = React.useState<Mode>("");
+  const [importTab, setImportTab] = React.useState<ImportTab>("url");
+  const [urlValue, setUrlValue] = React.useState("");
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState("");
   const request = React.useRef<AbortController | null>(null);
-  const dialog = React.useRef<HTMLDialogElement>(null);
   const file = React.useRef<HTMLInputElement>(null);
   const selected = data.libraries.find((lib) => lib.id === source);
 
   React.useEffect(() => () => request.current?.abort(), []);
-  React.useEffect(() => {
-    if (!mode) return;
-    const box = dialog.current;
-    if (!box) return;
-    box.showModal();
-    box.querySelector<HTMLElement>(mode === "import" ? 'input[type="url"]' : "[data-cancel]")?.focus();
-    return () => box.close();
-  }, [mode]);
 
   function reset(): void {
-    if (dialog.current?.open) dialog.current.close();
     request.current?.abort();
     request.current = null;
     setMode("");
+    setUrlValue("");
     setPending(false);
     setError("");
   }
   function open(next: Mode): void {
     reset();
+    setImportTab("url");
     setMode(next);
   }
   function choose(id: string): void {
@@ -91,6 +88,7 @@ export function LibrarySources({ data, libraries, source, onSource, onCreate, on
       setError(err instanceof Error ? err.message : String(err));
     }
   }
+
   const alert = error && <p className="library-error" role="alert">{error}</p>;
   return (
     <>
@@ -146,41 +144,91 @@ export function LibrarySources({ data, libraries, source, onSource, onCreate, on
           </div>
         )}
       </div>
-      {mode && (
-        <dialog ref={dialog} aria-labelledby="library-dialog-title" onCancel={(e) => { e.preventDefault(); reset(); }}>
-          <form onSubmit={(e) => {
-            e.preventDefault();
-            if (mode === "remove") return remove();
-            const field = e.currentTarget.elements.namedItem("url");
-            const url = field instanceof HTMLInputElement ? field.value : "";
-            void load((signal) => libraries.fromUrl(url, signal));
-          }}>
-            <div className="form-head">
-              <h2 id="library-dialog-title">{mode === "import" ? "Import library" : "Remove library"}</h2>
-              <button type="button" className="icon-btn" aria-label="Close" onClick={reset}><Icon name="x" /></button>
-            </div>
-            <div className="form-body">
-              {mode === "import" ? (
-                <>
-                  <label className="field">Library JSON URL
-                    <input type="url" name="url" placeholder="https://example.org/library.json" required autoComplete="off" />
-                  </label>
-                  {location.protocol !== "file:" && <a className="library-example" href={new URL("library.json", pageUrl("home")).href}
-                    target="_blank" rel="noopener noreferrer">See an example JSON index</a>}
-                  <input ref={file} type="file" hidden accept=".json,application/json" aria-label="Library JSON file" onChange={importFile} />
-                </>
-              ) : <p>Remove {selected?.name} from this browser? Your projects keep their copies.</p>}
-              {alert}
-            </div>
-            <div className="form-foot library-dialog-actions">
-              {mode === "import" && <button type="button" className="button outline" onClick={() => file.current?.click()}>Choose JSON file</button>}
-              <button type="button" data-cancel className="button quiet" onClick={reset}>Cancel</button>
-              <button type="submit" className="button coral-action" disabled={pending}>
-                {mode === "remove" ? "Remove from this browser" : pending ? "Importing…" : "Import from URL"}
+      {mode === "import" && (
+        <Modal
+          open
+          onOpenChange={(next) => { if (!next) reset(); }}
+          title="Import library"
+          subtitle="Add a shared collection of agents, presets, or toolsets from a URL or JSON file."
+          footer={
+            <>
+              <button type="button" className="button outline" disabled={pending} onClick={reset}>Cancel</button>
+              {importTab === "url" ? (
+                <button type="submit" form="library-import-form" className="button ink" disabled={pending}>
+                  {pending ? "Importing…" : "Import from URL"}
+                </button>
+              ) : (
+                <button type="button" className="button ink" disabled={pending} onClick={() => file.current?.click()}>
+                  <Icon name="open" />Choose JSON file
+                </button>
+              )}
+            </>
+          }
+        >
+          <SegmentedTabs
+            label="Import method"
+            value={importTab}
+            onChange={(next) => { setError(""); setImportTab(next as ImportTab); }}
+            options={[{ value: "url", label: "From URL" }, { value: "file", label: "JSON file" }]}
+          />
+          {importTab === "url" ? (
+            <form
+              id="library-import-form"
+              className="detail-stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void load((signal) => libraries.fromUrl(urlValue, signal));
+              }}
+            >
+              <label className="field">
+                <span>Library JSON URL</span>
+                <input
+                  name="url"
+                  type="url"
+                  required
+                  autoFocus
+                  value={urlValue}
+                  onChange={(e) => setUrlValue(e.target.value)}
+                  placeholder="https://example.org/library.json"
+                />
+              </label>
+              <p className="field-hint">
+                Point to any hosted <code>noopolis.library.v1</code> index.{" "}
+                <a className="library-example" href={pageUrl("examples/library/index.json")} target="_blank" rel="noopener noreferrer">
+                  See an example JSON index
+                </a>
+              </p>
+            </form>
+          ) : (
+            <div className="import-dropzone">
+              <Icon name="open" />
+              <p>Choose a local <code>.json</code> library file exported from Noopolis.</p>
+              <button type="button" className="button outline" disabled={pending} onClick={() => file.current?.click()}>
+                Browse files
               </button>
+              <input ref={file} type="file" accept=".json,application/json" hidden onChange={importFile} />
             </div>
-          </form>
-        </dialog>
+          )}
+          {alert}
+        </Modal>
+      )}
+      {mode === "remove" && (
+        <Modal
+          open
+          onOpenChange={(next) => { if (!next) reset(); }}
+          title="Remove library?"
+          footer={
+            <>
+              <button type="button" className="button outline" onClick={reset}>Cancel</button>
+              <button type="button" className="button ink" onClick={remove}>Remove library</button>
+            </>
+          }
+        >
+          <p className="detail-summary">
+            Remove <strong>{selected?.name}</strong> from your saved libraries? Items already added to your projects stay in those projects.
+          </p>
+          {alert}
+        </Modal>
       )}
     </>
   );
