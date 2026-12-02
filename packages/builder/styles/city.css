@@ -116,8 +116,6 @@ button.city-room:hover, button.city-room:focus-visible { outline: 2px solid var(
 .city-connections { position: absolute; right: 12px; bottom: 56px; display: flex; gap: 4px; max-width: 55%; overflow-x: auto; z-index: 6; }
 .city-connections button { flex-shrink: 0; padding: 0 8px; max-width: 160px; }
 @container orbit-stage (max-width: 620px) {
-  .floor-stepper { top:auto; right:8px; bottom:48px; }
-  .city-pane:has(.city-connections) .floor-stepper { bottom:86px; }
   :is(.city-toolbar-panel, .building-toolbar) > * { height: 29px; }
   .city-district { padding: 4px 5px; font-size: var(--text-label); }
   .city-building, .city-room { font-size: var(--text-label); }

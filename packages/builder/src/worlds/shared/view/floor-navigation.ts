@@ -36,7 +36,7 @@ export function floorNavigation<V extends FloorVisit = FloorVisit>(pane: HTMLEle
   const button = (delta: number, stairs = false): HTMLButtonElement => {
     const el = document.createElement("button");
     el.type = "button";
-    el.textContent = delta > 0 ? "↑" : "↓";
+    el.textContent = stairs ? (delta > 0 ? "↑" : "↓") : (delta > 0 ? "+" : "−");
     el.dataset["step"] = String(delta);
     el.title = title(delta);
     el.setAttribute("aria-label", stairs ? (delta > 0 ? "Take stairs up" : "Take stairs down") : title(delta));
@@ -48,7 +48,7 @@ export function floorNavigation<V extends FloorVisit = FloorVisit>(pane: HTMLEle
   if (!overview) center.setAttribute("aria-label", "Building floor");
   control.append(down, center, up);
   control.hidden = true;
-  pane.append(control);
+  (pane.querySelector(".world-hud-footer") || pane.querySelector(".world-hud") || pane).append(control);
   const space = pane.querySelector(".orbit-space");
   const markers = document.createElement("div");
   markers.className = "floor-landings";

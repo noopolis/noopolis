@@ -18,15 +18,11 @@
 }
 /* Keep right-aligned map controls clear of the floating glass inspector. */
 .shell.inspect-open[data-page="map"] .map-stage .add-wrap,
-.shell.inspect-open[data-page="map"] .map-stage .floor-stepper,
 .shell.inspect-open[data-page="map"] .orbit-pane > .city-connections {
   right: calc(var(--inspect-width, clamp(320px, 26vw, 372px)) + var(--space-3) + 16px);
 }
 .shell.inspect-open[data-page="map"] .editor-deck [data-pane="world"] .live-mount {
   right: calc(var(--inspect-width, clamp(320px, 26vw, 372px)) + var(--space-3) + var(--space-4));
-}
-.shell.inspect-open[data-page="map"] .map-stage .view-dock {
-  left: calc(50% - (var(--inspect-width, clamp(320px, 26vw, 372px)) + var(--space-3)) / 2);
 }
 @media (max-width: 1560px) {
   .shell.inspect-open[data-page="map"] .map-stage:has(.orbit-pane) .gesture-hint {
