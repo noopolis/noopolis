@@ -7,9 +7,7 @@
   border-radius: var(--radius-sm);
   background: var(--soft);
 }
-.skeleton { animation: skeleton-breathe 1.8s ease-in-out infinite alternate; }
-@keyframes skeleton-breathe { from { opacity: 1; } to { opacity: 0.55; } }
-@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+.skeleton { opacity: 0.72; }
 
 .skeleton-icon { width: 20px; height: 20px; flex: none; border-radius: 6px; }
 .rail .skeleton-icon.rail-btn { width: 37px; height: 37px; border-radius: 8px; }

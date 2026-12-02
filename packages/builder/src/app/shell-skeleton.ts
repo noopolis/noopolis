@@ -19,11 +19,8 @@ function browse(page: ShellPage): ReactElement {
     h("header", { className: "topbar" }, brand()),
     h("aside", { className: "workspace-sidebar", "aria-label": "Workspace sidebar" },
       h("nav", { className: "workspace-links", "aria-label": "Workspace" }, links.map(([id, name]) =>
-        h("span", { key: id, className: "workspace-link" + (id === page ? " active" : "") }, block("skeleton-icon"), h("span", null, name)))),
-      h("div", { className: "skeleton-list" }, blocks(4, "skeleton-row"))),
-    h("main", { className: "work-area" },
-      h("div", { className: "skeleton-page" }, block("skeleton-title"), block("skeleton-line"),
-        h("div", { className: "skeleton-cards" }, blocks(3, "skeleton-card")))));
+        h("span", { key: id, className: "workspace-link" + (id === page ? " active" : "") }, icon(), h("span", null, name))))),
+    h("main", { className: "work-area" }));
 }
 
 // The project actions with their real labels and an empty icon each, so the app's buttons land on the same pixels.

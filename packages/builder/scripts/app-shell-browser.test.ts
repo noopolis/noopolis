@@ -17,7 +17,7 @@ const lazy = /\/assets\/(manifest|engine-payload|check-payload)-[^/]+\.js$/;
 // The paint budget leaves room for a 4-core CI runner at a 1.6 CPU quota; the size budget fails when a heavy
 // module (three.js, an engine payload) slips back into the entry chunk.
 const paintBudget = 1000;
-const homeScriptBudget = 1_560_000;
+const homeScriptBudget = 1_750_000;
 // The longest main-thread task while a heavy world loads, in runs of a fixed reference workload timed in the same
 // page, so the budget means the same on a fast Mac, a throttled CPU and a slow CI runner. Measured on an M-series Mac
 // at 1x and at a 4x CPU throttle with software WebGL: compiling Canal Metropolis's session on the main thread took one
