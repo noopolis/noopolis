@@ -101,6 +101,87 @@
 }
 .world-hud .city-toolbar-panel > .city-search:hover { color: var(--ink-soft); background: var(--world-hud-city-search-fill); }
 .world-hud .city-search span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.world-hud .city-toolbar-panel > .street-follow {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 34px;
+  max-width: none;
+  padding: 2px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-md);
+  background: var(--soft);
+  color: var(--ink-soft);
+}
+.world-hud .city-toolbar-panel > .street-follow[hidden] { display: none !important; }
+.world-hud .city-toolbar-panel > .street-follow[data-active="true"] {
+  border-color: var(--brand-line);
+  background: var(--brand-fill);
+  color: var(--brand-ink);
+  backdrop-filter: blur(12px) saturate(1.15);
+}
+.world-hud .street-follow-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: transparent;
+  color: inherit;
+  font: var(--weight-medium) var(--text-sm) / var(--leading-tight) var(--sans, sans-serif);
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.world-hud .street-follow-main:hover { background: var(--soft-hover); color: var(--ink-strong); }
+.world-hud .street-follow[data-active="true"] .street-follow-main,
+.world-hud .street-follow[data-active="true"] .street-follow-main[aria-pressed="true"] {
+  background: transparent;
+  color: inherit;
+  font-weight: var(--weight-strong);
+}
+.world-hud .street-follow[data-active="true"] .street-follow-main:hover {
+  background: var(--soft-hover);
+  color: var(--ink-strong);
+}
+.world-hud .street-follow-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--positive);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+.world-hud .street-follow-dot[hidden],
+.world-hud .street-follow-main .icon[hidden],
+.world-hud .street-follow-stop[hidden] { display: none !important; }
+.world-hud .street-follow-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.world-hud .street-follow-stop {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.world-hud .street-follow-stop:hover { background: var(--soft-hover); color: var(--ink-strong); }
+.world-hud .street-follow-stop .icon { width: 14px; height: 14px; opacity: 1; }
 .world-hud .city-locator { padding-inline: 10px 4px; }
 .world-hud .city-locator select { color: var(--ink-soft); }
 .world-hud .building-toolbar { position: static; display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -385,12 +466,8 @@
   .map-stage:has(.orbit-pane) .gesture-hint { display: none; }
 }
 
-/* Road edit messages sit above the zoom row; a resident's other places above the playback dock. */
+/* Road edit messages sit above the zoom row. */
 .orbit-pane > .street-edit-status { left: 16px; bottom: 68px; border: 0; border-radius: 10px; background: var(--world-hud-street-edit-status-fill); backdrop-filter: blur(14px); }
-.orbit-pane > .city-connections { right: 16px; bottom: 84px; }
-@container orbit-stage (max-width: 820px) {
-  .orbit-pane > .city-connections { bottom: 124px; }
-}
 
 /* Playback dock: fixed width; play, the sky dial beside the clock, then session settings. */
 .editor-deck [data-pane="world"] .live-mount { top: auto; right: var(--space-4); bottom: var(--space-5); }

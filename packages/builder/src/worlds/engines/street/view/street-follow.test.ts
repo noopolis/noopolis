@@ -16,6 +16,7 @@ class StubElement {
   attrs = new Map<string, string>();
   children: StubElement[] = [];
   parent: StubElement | null = null;
+  listeners = new Map<string, Array<(event: unknown) => void>>();
   constructor(tag: string) { this.tagName = tag.toUpperCase(); }
   append(...nodes: StubElement[]): void {
     for (const node of nodes) { node.parent = this; this.children.push(node); }
@@ -33,7 +34,14 @@ class StubElement {
   setAttribute(name: string, value: string): void { this.attrs.set(name, value); }
   getAttribute(name: string): string | null { return this.attrs.get(name) ?? null; }
   querySelectorAll(): StubElement[] { return []; }
-  addEventListener(): void {}
+  addEventListener(type: string, fn: (event: unknown) => void): void {
+    const list = this.listeners.get(type) ?? [];
+    list.push(fn);
+    this.listeners.set(type, list);
+  }
+  click(): void {
+    for (const fn of this.listeners.get("click") ?? []) fn({});
+  }
   focus(): void {}
   closest(): null { return null; }
 }
@@ -43,6 +51,7 @@ function setupFollow(poses: Map<string, ActorPose>) {
   const prevDocument = globalThis.document;
   const prevCustomEvent = globalThis.CustomEvent;
   const events: unknown[] = [];
+  const winListeners = new Map<string, Array<(event: unknown) => void>>();
   class StubCustomEvent {
     type: string;
     detail: unknown;
@@ -50,8 +59,16 @@ function setupFollow(poses: Map<string, ActorPose>) {
   }
   const doc = { createElement: (tag: string) => new StubElement(tag) };
   const win = {
-    addEventListener: () => {},
-    dispatchEvent: (event: unknown) => { events.push(event); return true; },
+    addEventListener: (type: string, fn: (event: unknown) => void) => {
+      const list = winListeners.get(type) ?? [];
+      list.push(fn);
+      winListeners.set(type, list);
+    },
+    dispatchEvent: (event: { type: string }) => {
+      events.push(event);
+      for (const fn of winListeners.get(event.type) ?? []) fn(event);
+      return true;
+    },
   };
   Object.assign(globalThis, { window: win, document: doc, CustomEvent: StubCustomEvent });
   const pane = new StubElement("div");
@@ -74,11 +91,12 @@ function setupFollow(poses: Map<string, ActorPose>) {
     id: "soc-1",
     name: "Test Ward",
     kind: "society",
-    people: [{ id: "alice", name: "Alice" }],
+    people: [{ id: "alice", name: "Alice" }, { id: "bob", name: "Bob" }],
     teams: [],
     outdoorPlaces: [],
   } as unknown as Society;
   const framed: FrameTarget[] = [];
+  const inspected: string[] = [];
   const abort = new AbortController();
   const follow = streetFollow(pane as unknown as HTMLElement, finderButton as unknown as HTMLElement, project, ui, {
     trackingPose: (entry: FollowEntry) => poses.get(entry.vehicleId || entry.id),
@@ -86,16 +104,19 @@ function setupFollow(poses: Map<string, ActorPose>) {
     begin: () => {},
     start: (mark) => { framed.push(mark); },
     cancel: () => {},
+    inspect: (id) => { inspected.push(id); },
     signal: abort.signal,
     dressing: plainDressing,
   });
-  const followButton = pane.children.find(c => c.className === "street-follow")!;
-  const label = followButton.children.find(c => c.tagName === "SPAN")!;
+  const followRoot = pane.children.find(c => c.className === "street-follow")!;
+  const mainButton = followRoot.children.find(c => c.className === "street-follow-main")!;
+  const stopButton = followRoot.children.find(c => c.className === "street-follow-stop")!;
+  const label = mainButton.children.find(c => c.className === "street-follow-label")!;
   const cleanup = () => {
     abort.abort();
     Object.assign(globalThis, { window: prevWindow, document: prevDocument, CustomEvent: prevCustomEvent });
   };
-  return { pane, label, ui, follow, framed, cleanup };
+  return { pane, followRoot, mainButton, stopButton, label, ui, follow, framed, inspected, win, CustomEvent: StubCustomEvent, cleanup };
 }
 
 test("streetFollow stays continuous from home indoors through walking and riding to a multi-floor destination", () => {
@@ -140,6 +161,58 @@ test("streetFollow stays continuous from home indoors through walking and riding
     assert.equal(ui.cityTarget, "work-bldg");
     assert.equal(ui.cityFloorPlace, "work-bldg");
     assert.equal(ui.cityFloor, 1);
+  } finally {
+    cleanup();
+  }
+});
+
+test("streetFollow persists across selection changes and Session Activity until explicitly stopped or switched", () => {
+  const poses = new Map<string, ActorPose>([
+    ["alice", { at: [4, 0, 6], scale: 1 }],
+    ["bob", { at: [20, 0, 14], scale: 1 }],
+  ]);
+  const { pane, followRoot, mainButton, stopButton, label, follow, inspected, win, CustomEvent, cleanup } = setupFollow(poses);
+  try {
+    follow.select({ id: "alice", name: "Alice", type: "agent" });
+    follow.follow();
+    assert.equal(follow.active, true);
+    assert.equal(pane.dataset["following"], "alice");
+    assert.equal(followRoot.hidden, false);
+    assert.equal(followRoot.dataset["active"], "true");
+    assert.equal(stopButton.hidden, false);
+    assert.equal(label.textContent, "Following Alice");
+
+    // Opening Session Activity or World Builder clears selection, but follow stays active.
+    follow.select(null);
+    assert.equal(follow.active, true);
+    assert.equal(pane.dataset["following"], "alice");
+    assert.equal(followRoot.hidden, false);
+    assert.equal(label.textContent, "Following Alice");
+
+    // Clicking the active Following banner re-opens the followed agent in the Inspector.
+    mainButton.click();
+    assert.deepEqual(inspected, ["alice"]);
+    assert.equal(follow.active, true);
+
+    // Selecting another agent updates selection without dropping camera follow.
+    follow.select({ id: "bob", name: "Bob", type: "agent" });
+    assert.equal(follow.active, true);
+    assert.equal(pane.dataset["following"], "alice");
+    assert.equal(label.textContent, "Following Alice");
+
+    // Switching follow target via Inspector Follow button moves tracking to Bob.
+    win.dispatchEvent(new CustomEvent("noopolis:follow-agent", { detail: { id: "bob", name: "Bob" } }));
+    assert.equal(follow.active, true);
+    assert.equal(pane.dataset["following"], "bob");
+    assert.equal(label.textContent, "Following Bob");
+
+    // Clicking the explicit Stop button in the HUD stops tracking.
+    stopButton.click();
+    assert.equal(follow.active, false);
+    assert.equal(pane.dataset["following"], undefined);
+    assert.equal(followRoot.dataset["active"], "false");
+    assert.equal(stopButton.hidden, true);
+    assert.equal(label.textContent, "Follow Bob");
   } finally {
     cleanup();
   }

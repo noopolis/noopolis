@@ -17,8 +17,7 @@
   box-shadow: var(--glass-shadow);
 }
 /* Keep right-aligned map controls clear of the floating glass inspector. */
-.shell.inspect-open[data-page="map"] .map-stage .add-wrap,
-.shell.inspect-open[data-page="map"] .orbit-pane > .city-connections {
+.shell.inspect-open[data-page="map"] .map-stage .add-wrap {
   right: calc(var(--inspect-width, clamp(320px, 26vw, 372px)) + var(--space-3) + 16px);
 }
 .shell.inspect-open[data-page="map"] .editor-deck [data-pane="world"] .live-mount {
