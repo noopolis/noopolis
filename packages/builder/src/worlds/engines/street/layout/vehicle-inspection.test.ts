@@ -7,6 +7,7 @@ import { trafficInstances } from "../../../shared/three/traffic-models.ts";
 import { cityMesh } from "../../../shared/three/city-mesh.ts";
 import type { Overlay } from "../../../shared/three/scene-input.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
+import { vehicleSeats, vehicleSeatWorld } from "../../../shared/three/vehicle-interiors.ts";
 import type { VehicleSnapshot, VehicleState } from "./vehicle-inspection.ts";
 import type { StreetActor } from "../three/street-vehicle-picking.ts";
 
@@ -72,4 +73,50 @@ test("the street click picks a walking agent or a sleeper on an uncovered bed", 
     assert.equal((streetActorAt(mesh, camera, center.x, center.y, null, [agent])?.body as { id: string }).id, "echo");
     assert.equal(streetVehicleAt(mesh, camera, center.x, center.y, null, [agent]), null);
   }
+});
+
+test("clicking a seated rider inside a car, bus, tram or train selects that rider while empty vehicle areas still pick the vehicle", () => {
+  const mesh = cityMesh();
+  const camera = cityCamera([-4, 4, -4, 4], 4, { yaw: .45, tilt: .65, zoom: 1.4, orbitPan: { x: 0, y: 0 } }, 600, 500, false);
+  const turn: readonly [number, number] = [Math.cos(.25), Math.sin(.25)];
+  const cases = [
+    { mode: "bus", model: "bus", id: "bus-1", service: "route-1", passengers: ["alice", "bob"], emptyLocal: [-1.44, .48, 0] },
+    { mode: "tram", model: "tram", id: "tram-1", service: "line-a", passengers: ["carol", "dave"], emptyLocal: [-1.18, .45, 0] },
+    { mode: "train", model: "train", id: "train-1", service: "rail-1", passengers: ["erin", "frank"], emptyLocal: [-1.65, .52, 0] },
+    { mode: "drive", model: "car", id: "car-1", driver: "grace", passengers: ["heidi"], emptyLocal: [.95, .36, 0] },
+  ] as const;
+
+  for (const spec of cases) {
+    const vehicle = must(trafficInstances([{
+      id: spec.id, vehicleId: spec.id, mode: spec.mode, at: [0, 0, 0], heading: .25,
+      ...("service" in spec ? { service: spec.service } : { driver: spec.driver }),
+      passengers: [...spec.passengers],
+    }])[0]) as StreetActor;
+    const seats = must(vehicleSeats(spec.model));
+    const expectedIds = "driver" in spec ? [spec.driver, ...spec.passengers] : [...spec.passengers];
+    for (const [index, riderId] of expectedIds.entries()) {
+      const seat = must(seats[index]);
+      const [wx = 0, wy = 0, wz = 0] = vehicleSeatWorld([0, 0, 0], turn, 1, seat);
+      const click = camera.project([wx, wy + .55 * seat.scale, wz]);
+      const picked = streetActorAt(mesh, camera, click.x, click.y, null, [vehicle]);
+      assert.equal(picked?.id, riderId, `${spec.mode} seat ${index} should pick ${riderId}`);
+      assert.equal((picked?.body as { id?: string } | undefined)?.id, riderId);
+      assert.equal(picked?.vehicleId, undefined);
+      assert.equal(streetVehicleAt(mesh, camera, click.x, click.y, null, [vehicle]), vehicle, `${spec.mode} tooltip still sees the vehicle`);
+    }
+    const [ex, ey, ez] = spec.emptyLocal;
+    const emptyClick = camera.project([turn[0] * ex - turn[1] * ez, ey, turn[1] * ex + turn[0] * ez]);
+    const vehiclePick = streetActorAt(mesh, camera, emptyClick.x, emptyClick.y, null, [vehicle]);
+    assert.equal(vehiclePick?.vehicleId, spec.id, `empty area of ${spec.mode} should still pick the vehicle`);
+  }
+
+  // A building roof occluding the bus blocks picking its seated riders too.
+  const bus = must(trafficInstances([{ id: "bus-2", vehicleId: "bus-2", mode: "bus", service: "route-1",
+    at: [0, 0, 0], heading: 0, passengers: ["alice"] }])[0]) as StreetActor;
+  const seat = must(vehicleSeats("bus")?.[0]);
+  const [wx = 0, wy = 0, wz = 0] = vehicleSeatWorld([0, 0, 0], [1, 0], 1, seat);
+  const click = camera.project([wx, wy + .55 * seat.scale, wz]);
+  const roof = cityMesh();
+  roof.box(0, 1.5, 0, 6, .4, 6, "#cc7755");
+  assert.equal(streetActorAt(mesh, camera, click.x, click.y, { first: 0, end: 0, layers: [{ mesh: roof, alpha: 1 }] }, [bus]), null);
 });
