@@ -2,7 +2,7 @@ import * as React from "react";
 import { entity, kind, portraitOf, type GraphNode, type Person, type Relation, type Society, type Team, type Workspace } from "@noopolis/model";
 import { Action, Icon } from "../../ui/components.ts";
 import { Portrait, groupIcon, type InspectorTab, type ViewState } from "../shared/index.ts";
-import { AgentPovModal } from "./AgentPovModal.tsx";
+import { AgentPovPanel } from "./AgentPovPanel.tsx";
 import { Memory, Overview, Relationships } from "./Overview.tsx";
 import { Routine } from "./Routine.tsx";
 import { SimulationPanel } from "./SimulationPanel.tsx";
@@ -17,6 +17,7 @@ interface ContentProps { s: Society; n: GraphNode; ui: ViewState; type: "society
 function Content({ s, n, ui, type, relations }: ContentProps): React.JSX.Element {
   const person = type === "person" ? n as Person : null;
   if (ui.tab === "simulation" && (n === s || n.id === s.rootGroupId)) return <SimulationPanel s={s} />;
+  if (ui.tab === "live" && person) return <AgentPovPanel society={s} person={person} />;
   if (ui.tab === "tools") return <ToolsPanel s={s} n={n} />;
   if (ui.tab === "relations") return <Relationships s={s} n={n} relations={relations} />;
   if (ui.tab === "memory" && person) return <Memory n={person} ui={ui} />;
@@ -25,13 +26,11 @@ function Content({ s, n, ui, type, relations }: ContentProps): React.JSX.Element
 }
 
 export function Inspector({ data, project, ui }: { data: Workspace; project: Society; ui: ViewState }): React.JSX.Element {
-  const [povOpen, setPovOpen] = React.useState(false);
   const node = entity(project, ui.selected) || project;
   const type = kind(project, node),
     agent = type === "person",
     team = type === "team";
   const person = agent ? node as Person : null;
-  React.useEffect(() => { setPovOpen(false); }, [node.id]);
   const group = team ? node as Team : null;
   const relations = project.relations.filter((r) => r.from === node.id || r.to === node.id);
   const saved = savedFrom(agent ? data.savedAgents : data.favourites, project.id + "/" + node.id);
@@ -39,6 +38,7 @@ export function Inspector({ data, project, ui }: { data: Workspace; project: Soc
   const colour = group ?? project.teams.find((t) => person?.teamIds[0] === t.id);
   const tabs: [InspectorTab, string][] = [
     ["about", agent ? "Profile" : "Overview"],
+    ...(agent ? [["live", "Live"] as [InspectorTab, string]] : []),
     ["relations", "Ties"],
     ["tools", "Tools"],
   ];
@@ -88,12 +88,16 @@ export function Inspector({ data, project, ui }: { data: Workspace; project: Soc
             id={node.id}
           />
           {person && (
-            <button type="button" className="button ink pov-launch" onClick={() => setPovOpen(true)}>
-              <Icon name="target" />Live POV
+            <button
+              type="button"
+              data-action="tab"
+              data-id={ui.tab === "live" ? "about" : "live"}
+              className={"button pov-launch " + (ui.tab === "live" ? "outline" : "ink")}
+            >
+              <Icon name="target" />{ui.tab === "live" ? "Close POV" : "Live POV"}
             </button>
           )}
         </div>
-        {person && povOpen && <AgentPovModal society={project} person={person} onClose={() => setPovOpen(false)} />}
         <div className="tabs" aria-label="Inspector sections">
           {tabs.map(([id, label]) => (
             <button type="button" key={id} data-action="tab" data-id={id} className={ui.tab === id ? "current" : ""}>
