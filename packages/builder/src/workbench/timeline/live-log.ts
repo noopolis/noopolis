@@ -35,26 +35,54 @@ export const messageOf = (error: unknown): string => (error instanceof Error ? e
 export { hasSession, type PreparedInput } from "../../simulation/live/index.ts";
 export const inputFor = prepareSession;
 
-export interface LogLine { tick: number; text: string }
+export interface LogLine {
+  tick: number;
+  time?: string | undefined;
+  actorId?: string | undefined;
+  actorName?: string | undefined;
+  text: string;
+}
 
 const placeLabel = (place: unknown): string | undefined =>
   typeof place === "object" && place !== null && "label" in place && typeof place.label === "string" ? place.label : undefined;
 
 export function eventLines(data: FrameReply, project: Society, input: SessionInput): LogLine[] {
-  const name = (id: string | undefined): string => project.people.find(p => p.id === id)?.name || String(id);
+  const personOf = (id: string | undefined) => project.people.find(p => p.id === id);
   const place = (id: string | undefined): string => placeLabel(input.places[String(id)]) || String(id);
-  const lines = data.messages.map(m => m.status === "delivered" ? name(m.from) + " · " + m.text : name(m.from) + " · Message refused (" + m.reason + ")");
-  for (const e of data.events) {
-    if (e.kind === "presence.left") lines.push(name(e.actor) + " left " + place(e.target));
-    else if (e.kind === "presence.arrived") lines.push(name(e.actor) + " arrived at " + place(e.target));
-    else if (e.kind === "navigation.closed" || e.kind === "navigation.opened")
-      lines.push((input.settings.roadLabels?.[e.target ?? ""] || e.target) + (e.kind === "navigation.closed" ? " closed" : " reopened"));
-    else if (e.kind === "world.dm" || e.kind === "world.message") lines.push("World · " + (payloadText(e.payload, "content") || payloadText(e.payload, "value")));
-    else if (e.kind === "rule.fired") lines.push((e.actor ?? "").replaceAll("_", " "));
+  const minute = data.localMinute ?? (Number.isFinite(data.simTime) ? input.settings.startMinute + data.simTime / 60 : undefined);
+  const time = minute !== undefined ? timeText(minute) : undefined;
+  const tick = data.frame.tick;
+  const lines: LogLine[] = [];
+
+  for (const m of data.messages) {
+    const actor = personOf(m.from);
+    const label = actor?.name || String(m.from);
+    lines.push({
+      tick,
+      time,
+      actorId: actor?.id,
+      actorName: actor?.name,
+      text: m.status === "delivered" ? label + " · " + m.text : label + " · Message refused (" + m.reason + ")",
+    });
   }
-  for (const act of data.actResults)
-    if (act.status === "rejected") lines.push("Action refused · " + (act.reason || act.code));
-  return lines.map(text => ({ tick: data.frame.tick, text }));
+  for (const e of data.events) {
+    if (e.kind === "presence.left" || e.kind === "presence.arrived") {
+      const actor = personOf(e.actor);
+      const label = actor?.name || String(e.actor);
+      const verb = e.kind === "presence.left" ? " left " : " arrived at ";
+      lines.push({ tick, time, actorId: actor?.id, actorName: actor?.name, text: label + verb + place(e.target) });
+    } else if (e.kind === "navigation.closed" || e.kind === "navigation.opened") {
+      lines.push({ tick, time, text: (input.settings.roadLabels?.[e.target ?? ""] || e.target) + (e.kind === "navigation.closed" ? " closed" : " reopened") });
+    } else if (e.kind === "world.dm" || e.kind === "world.message") {
+      lines.push({ tick, time, text: "World · " + (payloadText(e.payload, "content") || payloadText(e.payload, "value")) });
+    } else if (e.kind === "rule.fired") {
+      lines.push({ tick, time, text: (e.actor ?? "").replaceAll("_", " ") });
+    }
+  }
+  for (const act of data.actResults) {
+    if (act.status === "rejected") lines.push({ tick, time, text: "Action refused · " + (act.reason || act.code) });
+  }
+  return lines;
 }
 
 function payloadText(payload: object, key: string): unknown {

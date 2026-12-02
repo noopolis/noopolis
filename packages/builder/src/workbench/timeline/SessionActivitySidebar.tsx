@@ -1,13 +1,30 @@
 // Right-hand frosted-glass sidebar for live Session Activity:
-// matches the Agent Inspector geometry with a pinned compact header, pinned playback controls,
-// an independently scrolling activity feed, and a pinned download footer.
+// matches the Agent Inspector geometry with a pinned compact header, pinned segmented speed bar,
+// pinned underline tabs (Feed | People | Transit | Weather | Systems), independently scrolling tab body,
+// and a pinned download footer.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LiveWeather, SessionInput } from "../../simulation/live/index.ts";
 import { Icon } from "../../ui/components.ts";
-import type { FrameReply, LogLine } from "./live-log.ts";
-import { formatSpeedOption, speedOptions } from "./live-speed.ts";
-import { LiveTransit, LiveVehicles } from "./LiveVehicles.tsx";
+import { timeText, type FrameReply, type LogLine } from "./live-log.ts";
+import { formatSpeedOption, formatSpeedShort, speedSegments } from "./live-speed.ts";
+import {
+  SessionFeedTab,
+  SessionPeopleTab,
+  SessionSystemsTab,
+  SessionTransitTab,
+  SessionWeatherTab,
+} from "./SessionActivityTabs.tsx";
+
+export type SessionActivityTab = "feed" | "people" | "transit" | "weather" | "systems";
+
+const tabs: readonly [SessionActivityTab, string][] = [
+  ["feed", "Feed"],
+  ["people", "People"],
+  ["transit", "Transit"],
+  ["weather", "Weather"],
+  ["systems", "Systems"],
+];
 
 export interface SessionActivitySidebarProps {
   project: Society;
@@ -17,14 +34,15 @@ export interface SessionActivitySidebarProps {
   failure: string;
   running: boolean;
   speed: number;
-  looping: boolean;
   recording: boolean;
   weather: LiveWeather | undefined;
+  minute: number | undefined;
   entries: readonly LogLine[];
   headingRef: React.RefObject<HTMLHeadingElement>;
+  onToggleRun(): void;
   onSpeedChange(next: number): void;
-  onLoopChange(next: boolean): void;
   onRestart(): void;
+  onOpenSettings(): void;
   onDownload(): void;
   close(): void;
 }
@@ -37,27 +55,31 @@ export function SessionActivitySidebar({
   failure,
   running,
   speed,
-  looping,
   recording,
   weather,
+  minute,
   entries,
   headingRef,
+  onToggleRun,
   onSpeedChange,
-  onLoopChange,
   onRestart,
+  onOpenSettings,
   onDownload,
   close,
 }: SessionActivitySidebarProps): React.JSX.Element {
+  const [activeTab, setActiveTab] = React.useState<SessionActivityTab>("feed");
+  const segments = speedSegments(speed);
+
   const subtitle = failure
     ? "Session issue"
     : output && input
-      ? `Tick ${output.frame.tick + 1} of ${input.settings.ticks} · Pass ${output.frame.loop + 1}`
+      ? [minute !== undefined ? timeText(minute) : "", `Tick ${output.frame.tick + 1} of ${input.settings.ticks}`]
+          .filter(Boolean)
+          .join(" · ")
       : "Opening session…";
-  const choices = speedOptions(speed);
-  const recent = entries.slice(-40).reverse();
 
   return (
-    <aside className="inspector live-activity-sidebar" role="region" aria-label="Session activity">
+    <aside className="inspector live-activity-sidebar" role="region" aria-label="Session activity" data-tab={activeTab}>
       <header className="inspect-bar">
         <div className="inspect-who">
           <span className="inspect-avatar inspect-avatar-glyph" aria-hidden="true">
@@ -82,43 +104,64 @@ export function SessionActivitySidebar({
       </header>
 
       {output && input && (
-        <div className="activity-pinned">
-          <div className="activity-status-row">
-            <span className={"activity-live-pill" + (running && !failure ? " is-live" : "")}>
-              <span className={"pov-dot" + (running && !failure ? " is-live" : "")} aria-hidden="true" />
-              {running && !failure ? "Live" : "Paused"}
-            </span>
-            <span className="activity-rate-chip">
-              {formatSpeedOption(speed)}
-            </span>
+        <div className="activity-toolbar" aria-label="Playback controls">
+          <button
+            type="button"
+            className={"activity-play-btn" + (running && !failure ? " is-live" : "")}
+            aria-label={running ? "Pause simulation" : "Play simulation"}
+            title={running ? "Pause simulation" : "Play simulation"}
+            onClick={onToggleRun}
+          >
+            <span className={"pov-dot" + (running && !failure ? " is-live" : "")} aria-hidden="true" />
+            <span>{running && !failure ? "Live" : "Paused"}</span>
+          </button>
+
+          <div className="activity-speed-bar" role="radiogroup" aria-label="Playback speed">
+            {segments.map((rate) => {
+              const active = rate === speed;
+              return (
+                <button
+                  key={rate}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  aria-label={formatSpeedOption(rate)}
+                  title={formatSpeedOption(rate)}
+                  className={"activity-speed-pill" + (active ? " is-active" : "")}
+                  onClick={() => onSpeedChange(rate)}
+                >
+                  {formatSpeedShort(rate)}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="activity-controls">
-            <label className="activity-speed">
-              <span>Speed</span>
-              <select
-                value={speed}
-                onChange={(e) => onSpeedChange(Number(e.target.value))}
-              >
-                {choices.map((n) => (
-                  <option value={n} key={n}>{formatSpeedOption(n)}</option>
-                ))}
-              </select>
-            </label>
-            <div className="activity-control-actions">
-              <button type="button" className="button outline activity-restart" onClick={onRestart}>
-                Restart
-              </button>
-              <label className="activity-loop">
-                <input
-                  type="checkbox"
-                  checked={looping}
-                  onChange={(e) => onLoopChange(e.target.checked)}
-                />
-                <span>Loop</span>
-              </label>
-            </div>
-          </div>
+          <button
+            type="button"
+            className="icon-btn activity-reset-btn"
+            aria-label="Restart session"
+            title="Restart session"
+            onClick={onRestart}
+          >
+            <Icon name="undo" />
+          </button>
+        </div>
+      )}
+
+      {output && input && (
+        <div className="tabs activity-tabs" role="tablist" aria-label="Session sections">
+          {tabs.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === id}
+              className={activeTab === id ? "current" : ""}
+              onClick={() => setActiveTab(id)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       )}
 
@@ -127,52 +170,29 @@ export function SessionActivitySidebar({
 
         {output && input && (
           <>
-            {weather && (
-              <section className="activity-section" aria-label="World conditions">
-                <h3 className="t-caption activity-section-title">Conditions</h3>
-                <dl className="live-conditions">
-                  {(["sun", "cloud", "rain", "wet", "wind"] as const).map((key) => (
-                    <div key={key} className="stat-tile">
-                      <dt>{key === "wet" ? "Wet ground" : key}</dt>
-                      <dd>{Math.round(weather[key] * 100)}%</dd>
-                    </div>
-                  ))}
-                  <div className="stat-tile">
-                    <dt>Wind dir</dt>
-                    <dd>{Math.round(weather.direction)}°</dd>
-                  </div>
-                </dl>
-              </section>
+            {activeTab === "feed" && (
+              <SessionFeedTab entries={entries} warnings={output.warnings} />
             )}
-
-            <LiveVehicles project={project} input={input} target={target} frame={output.frame} close={close} />
-            <LiveTransit frame={output.frame} stops={input.transitStops} minutesPerTick={input.minutesPerTick} />
-
-            {!!output.warnings.length && (
-              <details className="activity-notes">
-                <summary>World notes ({output.warnings.length})</summary>
-                {output.warnings.map((line, i) => <p key={i}>{line}</p>)}
-              </details>
+            {activeTab === "people" && (
+              <SessionPeopleTab project={project} input={input} output={output} />
             )}
-
-            <section className="activity-section" aria-label="Activity log">
-              <div className="activity-section-head">
-                <h3 className="t-caption activity-section-title">Activity feed</h3>
-                <span className="activity-count">{entries.length}</span>
-              </div>
-              {recent.length > 0 ? (
-                <ol className="live-log">
-                  {recent.map((e, i) => (
-                    <li key={i}>
-                      <span>T{e.tick}</span>
-                      <p>{e.text}</p>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="pov-empty" role="status">No session events recorded yet.</p>
-              )}
-            </section>
+            {activeTab === "transit" && (
+              <SessionTransitTab project={project} input={input} output={output} target={target} close={close} />
+            )}
+            {activeTab === "weather" && (
+              <SessionWeatherTab project={project} output={output} weather={weather} minute={minute} />
+            )}
+            {activeTab === "systems" && (
+              <SessionSystemsTab
+                project={project}
+                input={input}
+                output={output}
+                running={running}
+                speed={speed}
+                weather={weather}
+                onOpenSettings={onOpenSettings}
+              />
+            )}
           </>
         )}
       </div>

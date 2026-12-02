@@ -77,7 +77,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const roads = React.useRef<{ edits: FrameRoadEdits; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], preview: null });
   const panelRef = React.useRef<HTMLElement | null>(null);
   const [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
-  const [running, setRunning] = React.useState(() => !reducedMotion()), [looping, setLooping] = React.useState(true);
+  const [running, setRunning] = React.useState(() => !reducedMotion());
   const [visible, setVisible] = React.useState(() => !document.hidden);
   React.useEffect(() => {
     const changed = (): void => setVisible(!document.hidden);
@@ -237,13 +237,13 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   }
   React.useEffect(() => {
     if (!visible || !target || !running || !output || error) return;
-    if (output.done && !looping) {
+    if (output.done) {
       if (!busy.current) setRunning(false);
       return;
     }
-    const clock = setTimeout(() => command(output.done ? "loop" : "step"), stepMs);
+    const clock = setTimeout(() => command("step"), stepMs);
     return () => clearTimeout(clock);
-  }, [target, running, output, looping, stepMs, error, visible]);
+  }, [target, running, output, stepMs, error, visible]);
   const activeSurface = showActivity ? "activity" : panel;
   React.useEffect(() => {
     if (!activeSurface) return;
@@ -350,14 +350,21 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         failure={failure}
         running={running}
         speed={speed}
-        looping={looping}
         recording={recording}
         weather={w}
+        minute={minute}
         entries={entries}
         headingRef={heading}
+        onToggleRun={() => {
+          if (!running && output?.done) command("restart");
+          setRunning(!running);
+        }}
         onSpeedChange={setSpeed}
-        onLoopChange={setLooping}
         onRestart={() => command("restart")}
+        onOpenSettings={() => {
+          setActivity(false);
+          setPanel("settings");
+        }}
         onDownload={downloadRun}
         close={close}
       />,
