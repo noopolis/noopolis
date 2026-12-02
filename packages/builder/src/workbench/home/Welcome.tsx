@@ -45,7 +45,7 @@ function StartChoices(): React.JSX.Element {
       <header className="canvas-greeting">
         <h1>Welcome to Noopolis</h1>
         <p>
-          A visual builder for societies of AI agents. Shape the agents and teams in{" "}
+          Design teams and cities of AI agents visually, preview how they interact, and export ready-to-run{" "}
           <a
             href={ecosystem.Spawnfile}
             target="_blank"
@@ -53,8 +53,8 @@ function StartChoices(): React.JSX.Element {
             title="Open Spawnfile in a new tab"
           >
             Spawnfile
-          </a>
-          , and the world they share in{" "}
+          </a>{" "}
+          (agents &amp; teams) and{" "}
           <a
             href={ecosystem.Simfile}
             target="_blank"
@@ -62,8 +62,8 @@ function StartChoices(): React.JSX.Element {
             title="Open Simfile in a new tab"
           >
             Simfile
-          </a>
-          .
+          </a>{" "}
+          (shared world) projects.
         </p>
       </header>
       <div className="welcome-tools" role="group" aria-label="Start a project">
@@ -138,7 +138,7 @@ function BlankForm({ kind, onCreate }: { kind: ProjectKind; onCreate: CreateProj
         <select name="sceneRenderer" value={skin} onChange={e => setSkin(e.target.value)}>
           {skins.choices.map(([id, label]) => (
             <option key={id} value={id}>
-              {label}
+              {!id && kind === "society" ? "Default for this society" : label}
             </option>
           ))}
         </select>
@@ -161,7 +161,7 @@ function BlankForm({ kind, onCreate }: { kind: ProjectKind; onCreate: CreateProj
           id="presets"
           label="Choose a preset"
           icon="library"
-          className="button subtle"
+          className="button outline"
         />
       </div>
     </form>

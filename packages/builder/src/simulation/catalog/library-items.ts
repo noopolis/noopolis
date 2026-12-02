@@ -48,8 +48,8 @@ export const categoryHelp: Record<string, string> = {
   server: "An MCP server provides tools. Connect it to a society, group or individual agent.",
   toolset: "A toolset selects tools from MCP servers. Agents inherit toolsets installed on their society or group.",
   bundle: "A bundle installs several toolsets together on a society, group or individual agent.",
-  personality: "A voice preset gives an agent speaking and behavior instructions. Applying it fills in SOUL.md.",
-  memory: "A starting memory fills in MEMORY.md with information an agent begins with.",
+  personality: "Personality and speaking instructions for an agent (saved to SOUL.md).",
+  memory: "Initial facts and context an agent starts with (saved to MEMORY.md).",
 };
 
 const examples: readonly OrganizationExample[] = organizationExamples;
