@@ -10,10 +10,15 @@ import { pavingBox, pavingGround } from "./street-paving.ts";
 import { civicStyles } from "@noopolis/model";
 import { workplaceDetails } from "./workplace-details.ts";
 import { civicBuilding, placeModel } from "./civic-models.ts";
+import { romanCanalBridge, romanHouse, romanParkPavilion, romanWorkplace } from "./roman-street-masonry.ts";
 
 const roofs = ["#b76b50", "#557e82", "#db9265", "#a25d55", "#71868a", "#c58a5c", "#7b8f79"];
+const romanRoofs = ["#b85c3e", "#c86d49", "#a84f36", "#c06342", "#b3573b"];
 const plaster = ["#f1d9aa", "#edd1ac", "#d2d9bb", "#f3d7bf", "#e7ca9f"];
+const romanPlaster = ["#ecd8b6", "#e7cfa8", "#e2c69c", "#f0dfc0", "#e5caa0"];
 const foliage = ["#83a96d", "#9db571", "#63947d", "#aec67e", "#75a889"];
+const isRomanArt = (dressing?: StreetDressing, fallback = false): boolean =>
+  dressing?.architecture ? dressing.architecture === "roman" : fallback;
 function seed(id: string): number {
   let n = 2166136261;
   for (const ch of id) n = Math.imul(n ^ ch.charCodeAt(0), 16777619);
@@ -42,6 +47,10 @@ function boat(m: CitySolids, x: number, z: number, col: Material): void {
       m.box(x + 0.47 * side, 0.38, z + offset, 0.024, 0.18, 0.38, "#a7d2cb");
 }
 export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing): void {
+  if (isRomanArt(dressing)) {
+    romanHouse(m, p, dressing);
+    return;
+  }
   const k = seed(p.id),
     x = p.x,
     z = p.z,
@@ -52,8 +61,9 @@ export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressin
   const w = townhouse ? 2.65 : 2.75 + Math.min(n, 5) * 0.18,
     d = townhouse ? 3.89 : 2.94 + (k % 3) * 0.22;
   const h = 1.59 + Math.min(2, Math.floor(n / 3)) * 0.64 + (townhouse ? 1.06 : 0);
-  const col = plaster[k % plaster.length] ?? "",
-    roof = roofs[(k >>> 5) % roofs.length] ?? "",
+  const roman = isRomanArt(dressing);
+  const col = (roman ? romanPlaster : plaster)[k % plaster.length] ?? "",
+    roof = (roman ? romanRoofs : roofs)[(k >>> 5) % (roman ? romanRoofs : roofs).length] ?? "",
     y = 0.33;
   p.shell = { width: w, depth: d, base: y + 0.18, height: h, first: m.vertexCount, end: 0 };
   const faceZ = z + front * (d / 2 + 0.018);
@@ -117,7 +127,7 @@ export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressin
   }
   const doorX = x + w * 0.2;
   p.entrance = [doorX, y + 0.18, faceZ];
-  m.box(...p.entrance, 0.56, 0.99, 0.065, "#627971");
+  m.box(...p.entrance, 0.56, 0.99, 0.065, roman ? "#7a5338" : "#627971");
   m.box(doorX, y + 1.23, faceZ + front * 0.12, 0.83, 0.1, 0.39, roof);
   for (const wx of [-w * 0.28, -w * 0.02]) {
     m.box(x + wx, y + 0.66, faceZ, 0.46, 0.63, 0.061, "#fbdfa6");
@@ -170,8 +180,13 @@ function workplace(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing):
     civicBuilding(m, p, model, { x, z, front, width: Math.max(w, 6.6), depth: 4.6, y, floors, seed: k }, dressing);
     return;
   }
-  const trim = civic?.trim ?? (school ? "#dfb761" : "#c97d61"),
-    wall = civic?.wall ?? (school ? "#ebcea1" : k % 2 ? "#c99379" : "#b88069");
+  if (isRomanArt(dressing)) {
+    romanWorkplace(m, p, dressing);
+    return;
+  }
+  const roman = isRomanArt(dressing);
+  const trim = roman ? "#b85c3e" : (civic?.trim ?? (school ? "#dfb761" : "#c97d61")),
+    wall = roman ? (romanPlaster[k % romanPlaster.length] ?? "#e7cfa8") : (civic?.wall ?? (school ? "#ebcea1" : k % 2 ? "#c99379" : "#b88069"));
   m.tag(p.id);
   m.ground(x + 0.58, z + 0.65, w + 1.46, d + 1.2, y + 0.009, "#979b85");
   m.ground(x + 0.21, z + 0.32, w + 1.02, d + 0.9, y + 0.018, "#a4a48d");
@@ -202,17 +217,19 @@ function workplace(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing):
     m.ground(x, yard, 3.82, 1.14, 0.345, "#d6d4ad");
     m.ground(x, yard, 3.71, 1.04, 0.352, "#82a597");
     m.ground(x, yard, 0.055, 1.09, 0.361, "#dfd9b7");
-    m.roof(x, roofY, z, w + 0.3, 0.92, d + 0.3, "#628c8c", "#debd8d", 0.79);
+    m.roof(x, roofY, z, w + 0.3, 0.92, d + 0.3, roman ? "#b85c3e" : "#628c8c", "#debd8d", 0.79);
     m.box(x - w * 0.28, roofY + 0.4, z, 1.12, 0.95, 1.04, "#ebd6a3");
-    m.roof(x - w * 0.28, roofY + 1.34, z, 1.37, 0.63, 1.28, "#698e8c", "#dbb984", 0.56);
+    m.roof(x - w * 0.28, roofY + 1.34, z, 1.37, 0.63, 1.28, roman ? "#c86d49" : "#698e8c", "#dbb984", 0.56);
     m.box(x - w * 0.28, roofY + 0.71, z + front * 0.54, 0.42, 0.39, 0.08, "#fff1b7");
     m.box(x + w * 0.55, 0.32, z - front * 1.32, 0.08, 2.67, 0.08, "#777f79");
     m.box(x + w * 0.55 + 0.31, 2.62, z - front * 1.32, 0.64, 0.34, 0.06, "#dfa85c");
+  } else if (roman) {
+    m.roof(x, roofY, z, w + 0.34, 0.82, d + 0.34, "#b85c3e", "#e7cfa8", 0.55);
   } else {
     m.box(x, roofY, z, w + 0.27, 0.17, d + 0.27, "#d8c8ae");
     m.ground(x, z, w - 0.28, d - 0.25, roofY + 0.18, civic?.roof || "#818a83");
   }
-  if (!school && !civic) {
+  if (!school && !civic && !roman) {
     m.box(x - w * 0.19, roofY + 0.18, z - 0.53, 1.71, 0.63, 1.26, "#a9b0a1");
     m.box(x - w * 0.19, roofY + 0.77, z - 0.53, 1.83, 0.12, 1.37, "#d0d0b5");
     m.box(x + w * 0.24, roofY + 0.18, z + 0.39, 0.78, 0.32, 0.81, "#b8bba7");
@@ -227,8 +244,8 @@ function workplace(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing):
   p.shell.end = m.vertexCount;
   p.anchor = [x, roofY + (school ? 1.35 : 0.8), z];
 }
-function park(m: CitySolids, x: number, z: number, w: number, d: number): void {
-  m.box(x, 0.07, z, w, 0.22, d, "#aabc8c");
+function park(m: CitySolids, x: number, z: number, w: number, d: number, roman = false): void {
+  m.box(x, 0.07, z, w, 0.22, d, roman ? "#d8c7a6" : "#aabc8c");
   m.ground(x, z, w - 0.55, 0.93, 0.315, "#ddcfaf");
   m.ground(x, z, 1.1, d - 0.55, 0.32, "#ddcfaf");
   for (const side of [-1, 1]) {
@@ -245,17 +262,22 @@ function park(m: CitySolids, x: number, z: number, w: number, d: number): void {
   }
   const gx = x + w * 0.25,
     gz = z + d * 0.2;
-  m.box(gx, 0.32, gz, 3.32, 0.19, 2.76, "#d3b78c");
-  for (const a of [-1, 1])
-    for (const b of [-1, 1]) m.box(gx + a * 1.29, 0.5, gz + b * 1.04, 0.12, 1.59, 0.12, "#ae9065");
-  m.roof(gx, 2.06, gz, 3.65, 0.94, 3.16, "#78918a", "#bda37b", 1.24);
+  if (roman) {
+    romanParkPavilion(m, gx, gz);
+  } else {
+    m.box(gx, 0.32, gz, 3.32, 0.19, 2.76, "#d3b78c");
+    for (const a of [-1, 1])
+      for (const b of [-1, 1]) m.box(gx + a * 1.29, 0.5, gz + b * 1.04, 0.12, 1.59, 0.12, "#ae9065");
+    m.roof(gx, 2.06, gz, 3.65, 0.94, 3.16, "#78918a", "#bda37b", 1.24);
+  }
 }
 export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing): CitySolids {
   const m = citySolids(),
+    roman = isRomanArt(dressing, city.architecture === "roman"),
     [l, r, b, t] = city.bounds,
     cx = (l + r) / 2,
     cz = (b + t) / 2;
-  const road = "#818a88",
+  const road = roman ? "#b8a382" : "#818a88",
     half = city.channelWidth / 2,
     ch = city.channelX;
   m.box(cx, -1.42, cz, r - l, 1.23, t - b, "#b4a58a");
@@ -280,11 +302,15 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
   }
   const crossZ = [b + 1.65, ...city.zs.map((z) => z + city.depth / 2 + city.gap / 2)];
   for (const z of crossZ) {
-    m.box(ch, 0.085, z, city.channelWidth + 2.6, 0.25, 2.9, "#d6c7a8");
-    pavingGround(m, ch, z, city.channelWidth + 2.62, 1.93, 0.345, road);
-    for (const side of [-1, 1]) {
-      m.box(ch, 0.41, z + side * 1.34, city.channelWidth + 1.9, 0.19, 0.12, "#aeae96");
-      for (let x = ch - half; x <= ch + half; x += 2) m.box(x, 0.31, z + side * 1.34, 0.17, 0.51, 0.17, "#ded1af");
+    if (roman) {
+      romanCanalBridge(m, ch, z, city.channelWidth, road);
+    } else {
+      m.box(ch, 0.085, z, city.channelWidth + 2.6, 0.25, 2.9, "#d6c7a8");
+      pavingGround(m, ch, z, city.channelWidth + 2.62, 1.93, 0.345, road);
+      for (const side of [-1, 1]) {
+        m.box(ch, 0.41, z + side * 1.34, city.channelWidth + 1.9, 0.19, 0.12, "#aeae96");
+        for (let x = ch - half; x <= ch + half; x += 2) m.box(x, 0.31, z + side * 1.34, 0.17, 0.51, 0.17, "#ded1af");
+      }
     }
   }
   for (let row = 0; row < city.zs.length; row++)
@@ -296,31 +322,31 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
         w = city.width,
         d = city.depth;
       if (!block) {
-        park(m, x, z, w, d);
+        park(m, x, z, w, d, roman);
         continue;
       }
       m.tag(block.district.id);
-      pavingBox(m, x, 0.04, z, w, 0.22, d, "#e0d2b6");
-      m.ground(x, z, w - 0.55, d - 0.56, 0.274, "#b9c69c");
-      pavingGround(m, x, z, w - 0.1, 2.52, 0.283, "#d9ccb0");
+      pavingBox(m, x, 0.04, z, w, 0.22, d, roman ? "#e5d5b5" : "#e0d2b6");
+      m.ground(x, z, w - 0.55, d - 0.56, 0.274, roman ? "#d8c7a6" : "#b9c69c");
+      pavingGround(m, x, z, w - 0.1, 2.52, 0.283, roman ? "#dfcfa9" : "#d9ccb0");
       pavingGround(m, x, z, w + 0.12, 1.65, 0.29, road);
       for (const { side, plots, civicX } of block.frontages) {
-        m.ground(civicX, z + side * 4.7, 8.58, 6.47, 0.305, "#c7bfaa");
+        m.ground(civicX, z + side * 4.7, 8.58, 6.47, 0.305, roman ? "#d5c29e" : "#c7bfaa");
         tree(m, civicX + 3.55, z + side * 7.13, index + 5, 0.31, 1.06);
         tree(m, civicX - 3.61, z + side * 2.47, index + 2, 0.31, 0.86);
         bench(m, civicX + 2.78, z + side * 1.39);
         for (const [i, xx] of plots.entries()) {
-          m.ground(xx, z + side * 4.65, 4.71, 6.54, 0.303, i % 3 === 0 ? "#becb9f" : "#b4c195");
+          m.ground(xx, z + side * 4.65, 4.71, 6.54, 0.303, roman ? (i % 3 === 0 ? "#dac9a8" : "#d2c09d") : (i % 3 === 0 ? "#becb9f" : "#b4c195"));
           if (i % 2 === index % 2) tree(m, xx + 1.19, z + side * 7.06, i + index, 0.31, 0.82);
         }
       }
       for (let i = 0; i < 4; i++) m.ground(x - 11 + i * 6.7, z + d / 2 + 2, 0.96, 0.075, 0.085, "#d7cfaf");
       block.homes.forEach((p) => house(m, drawn(p), dressing));
       m.tag(null);
-      block.civic.forEach((p) => p.kind === "park" ? drawCityPark(m, drawn(p), false, dressing) : workplace(m, drawn(p), dressing));
+      block.civic.forEach((p) => p.kind === "park" ? drawCityPark(m, drawn(p), roman, dressing) : workplace(m, drawn(p), dressing));
       m.tag(null);
     }
   city.streetPaths = neighborhoodPaths(city, city.architecture === "roman");
-  paintStreetPaths(m, city.streetPaths, city, false, city.architecture === "roman", dressing);
+  paintStreetPaths(m, city.streetPaths, city, false, roman, dressing);
   return m;
 }

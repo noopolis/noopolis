@@ -80,12 +80,12 @@
 }
 :root {
   /* styles/forms.css */
-  --forms-dialog-line: var(--line-control);
+  --forms-dialog-line: var(--line-subtle);
   --forms-dialog-fill: var(--surface-panel);
   --forms-dialog-shadow: var(--shadow-lg);
   --forms-dialog-fill-2: var(--scrim);
   --forms-span-ink: var(--text-strong);
-  --forms-input-line: var(--line-control);
+  --forms-input-line: var(--line-subtle);
   --forms-label-shadow: var(--brand);
   --forms-form-error-ink: var(--negative);
 }
@@ -272,7 +272,7 @@
   --workspace-status-dot-fill: var(--positive);
   --workspace-pending-fill: var(--warning);
   --workspace-popover-fill: var(--surface-panel);
-  --workspace-popover-line: var(--line-control);
+  --workspace-popover-line: var(--line-subtle);
   --workspace-popover-shadow: var(--shadow-lg);
   --workspace-active-fill: var(--brand-fill);
   --workspace-active-shadow: var(--brand-line);

@@ -2,7 +2,7 @@
 import * as React from "react";
 import { architectureKits, type Society } from "@noopolis/model";
 import {
-  isProjectKind, libraryKind, projectKinds, projectTemplates, sharedItems, skinExample, type LibraryWorkspace, type ProjectKind,
+  isProjectKind, libraryKind, projectFromTemplate, projectKinds, projectTemplates, sharedItems, skinExample, type LibraryWorkspace, type ProjectKind,
 } from "../../simulation/catalog/index.ts";
 import { count } from "../../ui/index.ts";
 import { Action, Icon } from "../../ui/components.ts";
@@ -169,11 +169,18 @@ function BlankForm({ kind, onCreate }: { kind: ProjectKind; onCreate: CreateProj
 }
 
 function StarterPresets({ data, type }: { data: LibraryWorkspace; type: ProjectKind }): React.JSX.Element {
-  const items = projectTemplates(data).filter((p) => libraryKind(p) === type);
+  const items = React.useMemo(
+    () => projectTemplates(data).filter((p) => !p.id.startsWith("project:") && libraryKind(p) === type),
+    [data, type],
+  );
+  const previews = React.useMemo(
+    () => new Map(items.map((p) => [p.id, p.societyPreset ?? projectFromTemplate(p)])),
+    [items],
+  );
   const shared = (data.libraries || []).flatMap(sharedItems).filter((p) => p.kind === type || (p.kind === "family" && type === "team"));
   const designOf = (p: (typeof shared)[number]): Society | null => {
     const definition = p.definition || p.cached;
-    return type === "society" && definition && "society" in definition ? definition.society : null;
+    return definition && "society" in definition ? definition.society : null;
   };
   return (
     <>
@@ -182,9 +189,12 @@ function StarterPresets({ data, type }: { data: LibraryWorkspace; type: ProjectK
           <Action key={id} action="starter-type" id={id} label={kind.name} aria-pressed={id === type} />
         ))}
       </div>
-      <div className={"starter-presets" + (type === "society" ? " society-presets" : "")}>
+      <div className={"starter-presets preset-grid" + (type === "society" ? " society-presets" : "")}>
         {items.map((p) => {
           const root = p.teams.find((t) => t.id === p.root);
+          const preview = previews.get(p.id);
+          const skin = preview ? skins.resolve(preview) : null;
+          const meta = [count(p.people.length, "agent"), skin?.name].filter(Boolean).join(" · ");
           return (
             <StarterOption
               key={p.id}
@@ -193,8 +203,9 @@ function StarterPresets({ data, type }: { data: LibraryWorkspace; type: ProjectK
               icon={projectKinds[type].icon}
               title={p.name}
               detail={root?.description || count(p.people.length, "agent")}
+              meta={meta}
               className={root?.color}
-              society={p.societyPreset}
+              society={preview}
             />
           );
         })}

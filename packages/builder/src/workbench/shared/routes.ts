@@ -13,11 +13,37 @@ const pageNamed = (name: string | null | undefined): BuilderPage | undefined => 
     ? page : undefined;
 };
 
-function routeParts(url: URL): { page: BuilderPage; base: string } {
+function routeParts(url: URL): { page: BuilderPage; base: string; sub?: string } {
   const path = url.pathname.replace(/\/index\.html$/, "/").replace(/\/$/, "");
   const slash = path.lastIndexOf("/");
-  const page = pageNamed(path.slice(slash + 1));
-  return { page: page || "home", base: page ? path.slice(0, slash + 1) : path + "/" };
+  const last = path.slice(slash + 1);
+  if (slash > 0 && last) {
+    const parent = path.slice(0, slash);
+    const prevSlash = parent.lastIndexOf("/");
+    const parentPage = pageNamed(parent.slice(prevSlash + 1));
+    if (parentPage === "library") {
+      return { page: "library", base: parent.slice(0, prevSlash + 1), sub: last };
+    }
+  }
+  const direct = pageNamed(last);
+  if (direct) return { page: direct, base: path.slice(0, slash + 1) };
+  return { page: "home", base: path + "/" };
+}
+
+export function libraryTabForUrl(url: URL): string | undefined {
+  if (url.protocol === "file:") return url.searchParams.get("tab") || undefined;
+  return routeParts(url).sub;
+}
+
+export function libraryTabUrl(tab: string, from: string = location.href): string {
+  const here = new URL(from);
+  const url = new URL(pageUrl("library", from));
+  if (here.protocol === "file:") {
+    url.searchParams.set("tab", tab);
+  } else {
+    url.pathname = url.pathname.replace(/\/$/, "") + "/" + encodeURIComponent(tab);
+  }
+  return url.href;
 }
 
 export function documentPage(url: URL): BuilderPage {
@@ -61,7 +87,8 @@ export function pageUrl(page: string, from: string = location.href, projectId?: 
 
 export function canonicalUrl(here: URL): string {
   if (here.protocol === "file:") return here.href;
-  const url = new URL(pageUrl(documentPage(here), here.href));
+  const sub = libraryTabForUrl(here);
+  const url = new URL(sub ? libraryTabUrl(sub, here.href) : pageUrl(documentPage(here), here.href));
   url.search = here.search;
   if (documentPage(here) === "home") url.searchParams.delete("project");
   if (url.searchParams.get("example") === "bulletin") url.searchParams.delete("example");

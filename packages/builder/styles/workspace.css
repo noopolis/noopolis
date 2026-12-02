@@ -341,15 +341,16 @@ h1 {
   width: var(--control-sm);
   height: var(--control-sm);
   border-radius: var(--radius-sm);
-  border: var(--border-width) solid var(--line-subtle);
-  background: var(--surface-raised);
+  border: var(--border-width) solid transparent;
+  background: transparent;
   color: var(--text-muted);
   flex: none;
+  transition: background .15s, color .15s;
 }
-.theme-toggle:hover {
+.theme-toggle:hover,
+.theme-toggle:focus-visible {
   color: var(--text-strong);
-  border-color: var(--line-control);
-  background: var(--surface-hover);
+  background: var(--soft);
 }
 .browse-shell .topbar > .theme-toggle {
   margin-left: var(--space-2);
