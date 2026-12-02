@@ -5,6 +5,7 @@ import type { SessionInput } from "../../simulation/live/index.ts";
 
 export const REAL_TIME_SPEED = 1;
 export const SPEED_PRESETS = [0.5, 1, 2, 4, 10, 60, 300] as const;
+export const SPEED_SEGMENTS = [1, 10, 60, 300] as const;
 
 const validSpeed = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
@@ -33,6 +34,20 @@ export function speedOptions(currentSpeed: number): number[] {
   const custom = validSpeed(currentSpeed);
   if (custom !== undefined) set.add(custom);
   return [...set].sort((a, b) => a - b);
+}
+
+// Returns compact segmented speed pills, including any custom simulation override.
+export function speedSegments(currentSpeed: number): number[] {
+  const set = new Set<number>(SPEED_SEGMENTS);
+  const custom = validSpeed(currentSpeed);
+  if (custom !== undefined) set.add(custom);
+  return [...set].sort((a, b) => a - b);
+}
+
+// Compact pill label for the segmented speed control (e.g. 1x, 10x, 60x, 5m).
+export function formatSpeedShort(speed: number): string {
+  if (speed >= 300 && speed % 60 === 0) return `${speed / 60}m`;
+  return `${speed}×`;
 }
 
 // Human-readable speed option label for the Session Activity selector.
