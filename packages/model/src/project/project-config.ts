@@ -5,7 +5,7 @@ import { stringify } from "yaml";
 import { cityEnvironment, generatedCityWorld } from "./city-environment.ts";
 import type { Person, Society, Team } from "./schema.ts";
 import type { SimWorld } from "./simfile.ts";
-export { tickMinutes } from "./sim-time.ts";
+export { tickMinutes, tickSeconds } from "./sim-time.ts";
 
 // A place a journey can name: a group, an outdoor place or a shared room.
 export interface TripSite { id: string; name: string; anchor?: string | undefined; groupType?: string | undefined }

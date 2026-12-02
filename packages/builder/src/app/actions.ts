@@ -139,7 +139,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         break;
       }
       case "close-inspector":
-        Object.assign(ui, { inspectorOpen: false, mobileInspector: false });
+        Object.assign(ui, { inspectorOpen: false, mobileInspector: false, sessionActivityOpen: false });
         render();
         break;
       case "simulation-settings":
@@ -148,7 +148,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
       case "world-package": {
         const project = current();
         (name === "world-package" ? installWorldPackage : removeTransportPackage)(project, id);
-        Object.assign(ui, { selected: project.rootGroupId || project.id, tab: "simulation", inspectorOpen: true, mobileInspector: true, shelf: false });
+        Object.assign(ui, { selected: project.rootGroupId || project.id, tab: "simulation", inspectorOpen: true, mobileInspector: true, shelf: false, sessionActivityOpen: false });
         persist();
         if (session.page === "library") navigate("map");
         break;
@@ -188,6 +188,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
       }
       case "group-palette":
       case "shelf":
+        ui.sessionActivityOpen = false;
         return togglePalette(name, id, options.assetTarget === undefined ? {} : { assetTarget: options.assetTarget }, ui, app, render);
       case "access": {
         const project = current(), agent = entity(project, ui.selected);

@@ -66,7 +66,17 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
     if (decision.tick >= ticks) warnings.push("The agenda item " + decision.id.slice(6) + " at tick " + decision.tick + " comes after the session ends.");
     decisions.push({ ...decision });
   }
-  const session: SessionSettings = { version: 1, world: path, ticks, startMinute: settings.startMinute ?? timing.startMinute, warnings };
+  const explicitSpeed = typeof settings.speed === "number" && Number.isFinite(settings.speed) && settings.speed > 0
+    ? settings.speed
+    : undefined;
+  const session: SessionSettings = {
+    version: 1,
+    world: path,
+    ticks,
+    ...(explicitSpeed !== undefined ? { speed: explicitSpeed } : {}),
+    startMinute: settings.startMinute ?? timing.startMinute,
+    warnings,
+  };
   const transport = readPublicTransport(project);
   if (transport) session.publicTransport = sessionTransport(transport);
   const forecast = forecastState(project, world).forecast;

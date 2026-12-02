@@ -179,6 +179,7 @@ export interface SessionSettings {
   version: number;
   world: string;
   ticks: number;
+  speed?: number;
   startMinute: number;
   warnings: string[];
   publicTransport?: SessionTransport;

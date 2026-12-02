@@ -187,6 +187,7 @@ export const liveSessionSchema = z.looseObject({
   roadChanges: z.array(roadChangeSchema).optional(),
   chance: z.number().optional(),
   ticks: z.number().optional(),
+  speed: z.number().positive().optional(),
   startMinute: z.number().optional(),
   anchors: z.record(z.string(), z.string()).optional(),
   travelModes: z.array(z.string()).optional(),

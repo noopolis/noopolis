@@ -101,8 +101,11 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
   }
   button.addEventListener("click", () => active ? stop() : follow(), { signal });
   window.addEventListener("noopolis:follow-agent", (event) => {
-    const detail = (event as CustomEvent<{ id?: string; name?: string }>).detail;
-    if (!detail?.id) return;
+    const detail = (event as CustomEvent<{ id?: string | null; name?: string }>).detail;
+    if (!detail?.id) {
+      if (active) stop();
+      return;
+    }
     if (active && selected?.id === detail.id) stop();
     else follow({ id: detail.id, name: detail.name || detail.id, type: "agent" });
   }, { signal });

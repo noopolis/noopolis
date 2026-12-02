@@ -40,13 +40,15 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
 
   // The Add panel floats over the work area, so opening it never resizes the render.
   const palette = ui.page === "map" && ui.shelf;
-  const aside = palette || ui.inspectorOpen;
+  const activity = ui.page === "map" && !palette && !!ui.sessionActivityOpen;
+  const inspector = !palette && !activity && !!ui.inspectorOpen;
+  const aside = palette || inspector || activity;
   // The outline docks beside the work area on the project canvas, so the render keeps clear of it.
   const outline = ui.page === "map" && !!ui.outline;
   return (
     <div
       className={"shell" + (palette ? " palette-open" : aside ? " inspect-open" : "") + (outline ? " outline-open" : "") +
-        (ui.mobileInspector || palette ? " show-mobile-inspector" : "")}
+        (ui.mobileInspector || palette || activity ? " show-mobile-inspector" : "")}
       data-page={ui.page}
     >
       <TopBar data={data} project={project} ui={ui} worldBuilder={ui.page === "map" &&
@@ -65,7 +67,7 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
       </main>
       {palette ? (
         <Palette data={data} project={project} ui={ui} />
-      ) : aside ? (
+      ) : inspector ? (
         <Inspector data={data} project={project} ui={ui} />
       ) : null}
     </div>
