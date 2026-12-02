@@ -37,7 +37,14 @@ export const categories: LibraryCategory[] = [
   ["simulation", "Simulation packages", "globe"], ["server", "MCP servers", "code"], ["toolset", "Toolsets", "layers"],
   ["bundle", "Tool bundles", "library"], ["personality", "Voice presets", "person"], ["memory", "Starting memories", "memory"],
 ];
-export const categoryHelp: Partial<Record<string, string>> = {
+export const categoryHelp: Record<string, string> = {
+  societies: "Complete worlds with organizations, households, laws and shared places.",
+  organizations: "Multi-team groups such as newsrooms, studios and councils you can drop into any society.",
+  teams: "Focused working squads and inner councils that plug into an organization or project.",
+  families: "Households whose members share a home, routines and neighborhood ties.",
+  agents: "Individual citizens with roles, skills and memory you can add to any team.",
+  skins: "Visual themes that dress how a world looks without changing how it behaves.",
+  simulation: "World systems such as transit networks and schedules you can enable in a society.",
   server: "An MCP server provides tools. Connect it to a society, group or individual agent.",
   toolset: "A toolset selects tools from MCP servers. Agents inherit toolsets installed on their society or group.",
   bundle: "A bundle installs several toolsets together on a society, group or individual agent.",

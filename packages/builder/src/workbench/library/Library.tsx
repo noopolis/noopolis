@@ -6,7 +6,7 @@ import type { Person, SkinDefinition, Society } from "@noopolis/model";
 import { categories, categoryHelp, destinations, libraryGroups, type LibraryCategory, type LibraryItem, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Icon } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
-import { closeSkinPreview, openSkinPreview, type ViewState, type WorldSlot } from "../shared/index.ts";
+import { closeSkinPreview, libraryTabForUrl, libraryTabUrl, openSkinPreview, type ViewState, type WorldSlot } from "../shared/index.ts";
 import { LibraryCard } from "./LibraryCard.tsx";
 import { LibraryEntryDialog } from "./LibraryEntryDialog.tsx";
 import { editLibraryAgent } from "./LibraryAgentForm.tsx";
@@ -37,7 +37,10 @@ export interface LibraryBrowser {
 export function useLibraryBrowser(data: LibraryWorkspace, ui: ViewState, onAction: LibraryAction): LibraryBrowser | null {
   const params = new URLSearchParams(useSearch());
   const preview = skins.get(params.get("skin") ?? "");
-  const [initialTab] = React.useState(preview ? "skins" : "organizations");
+  const [initialTab] = React.useState(() => {
+    if (preview) return "skins";
+    try { return libraryTabForUrl(new URL(location.href)) || "organizations"; } catch { return "organizations"; }
+  });
   const [query, setQuery] = React.useState("");
   const [chosen, setChosen] = React.useState(() => {
     if (preview) return "official";
@@ -57,6 +60,10 @@ export function useLibraryBrowser(data: LibraryWorkspace, ui: ViewState, onActio
 
   function choose(id: string): void {
     setQuery("");
+    if (typeof location !== "undefined" && location.protocol !== "file:") {
+      const next = libraryTabUrl(id, location.href);
+      if (next !== location.href) history.replaceState(history.state, "", next);
+    }
     onAction("preset-tab", id);
   }
   function chooseSource(id: string, next = "organizations"): void {
@@ -72,7 +79,6 @@ export function LibraryHeader({ library }: { library: LibraryBrowser }): React.J
   return (
     <div className="library-heading">
       <h1>Library</h1>
-      {label && <span className="library-current-type">{label}</span>}
       {label && (
         <label className="project-search library-search">
           <Icon name="search" />
@@ -105,16 +111,7 @@ function LibraryCategories({ library }: { library: LibraryBrowser }): React.JSX.
 
 interface PageProps { data: LibraryWorkspace; project: Society | null | undefined; ui: ViewState; onAction: LibraryAction }
 
-function LibraryDestination({ data, project, ui, tab, onAction }: PageProps & { tab: string | undefined }): React.JSX.Element | null {
-  if (!project && data.societies.length && tab)
-    return (
-      <label className="library-field">Add to a project
-        <select aria-label="Choose a project" value="" onChange={(e) => onAction("library-project", e.target.value)}>
-          <option value="">Choose a project…</option>
-          {data.societies.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-      </label>
-    );
+function LibraryDestination({ project, ui, tab }: Pick<PageProps, "project" | "ui"> & { tab: string | undefined }): React.JSX.Element | null {
   if (!project || !["agents", "organizations", "teams", "families", "skins"].includes(tab ?? "")) return null;
   const target = ui.presetParent ?? ui.focus;
   return (
@@ -136,9 +133,10 @@ export function LibrarySidebar({ data, project, ui, libraries, library, onAction
       onSource={library.chooseSource}
       hasPersonalEntries={!!library.types.length}
       onCreate={(kind) => { library.choose(kind); onAction("create-asset", kind); }}
+      onCreateAgent={() => editLibraryAgent({ data, libraries, profile: null, original: null, onSaved: () => library.chooseSource("personal", "agents") })}
     >
       <LibraryCategories library={library} />
-      <LibraryDestination data={data} project={project} ui={ui} tab={library.tab} onAction={onAction} />
+      <LibraryDestination project={project} ui={ui} tab={library.tab} />
     </LibrarySources>
   );
 }
@@ -172,10 +170,12 @@ export function LibraryResults({ library, project, data, libraries, world }: Res
     : source === "personal" ? "Save an agent or group here to start your library." : "This library has no entries yet.";
   const help = categoryHelp[tab];
   return <>
-    {help && <p className="category-help">{help}</p>}
-    {(tab === "agents" || source === "personal") && <div className="library-results-actions">
-      <button type="button" className="button outline" onClick={() => editor(null, null)}><Icon name="plus" />New agent</button>
-    </div>}
+    {label && (
+      <header className="library-page-head">
+        <h2>{label}</h2>
+        {help && <p className="category-help">{help}</p>}
+      </header>
+    )}
     {items.length > 0 ? (
     <section className="library-grid" aria-label={label}>
       {items.map((item) => <LibraryCard key={item.id} item={item} tab={tab} project={project} personal={source === "personal"} onOpen={open} />)}
