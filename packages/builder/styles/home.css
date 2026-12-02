@@ -306,7 +306,7 @@
 .canvas-greeting h1 {
   font-size: clamp(52px, 13.5cqi, 144px);
   line-height: 0.96;
-  letter-spacing: -0.065em;
+  letter-spacing: -0.03em;
   font-weight: 650;
   text-wrap: balance;
 }

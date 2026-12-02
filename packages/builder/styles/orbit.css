@@ -112,7 +112,7 @@
   font-size: var(--text-label);
   color: var(--orbit-button-ink-3);
 }
-.orbit-tools button[aria-pressed="true"] { background: var(--orbit-button-fill); color: var(--orbit-button-ink-4); }
+.orbit-tools button[aria-pressed="true"] { background: var(--soft-hover); color: var(--ink-strong); }
 .orbit-tools .icon { width: 16px; height: 16px; }
 .orbit-pages { right: 17px; bottom: 14px; padding: 1px; }
 .orbit-pages button { padding: 5px; }

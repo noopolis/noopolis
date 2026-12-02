@@ -1,3 +1,5 @@
+import { drawIcons } from "./icons.ts";
+
 // Central theme controller for Dark and Light modes. Persists the user's choice in localStorage
 // and stamps data-theme on <html> so colors.css switches every surface atomically.
 export const themes = ["dark", "light"] as const;
@@ -31,6 +33,7 @@ export function applyTheme(theme: Theme, persist = true): Theme {
     doc.documentElement.dataset["theme"] = theme;
     const meta = doc.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", themeColors[theme]);
+    drawIcons(doc);
   }
   if (persist) {
     try {

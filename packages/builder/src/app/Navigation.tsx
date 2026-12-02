@@ -61,7 +61,7 @@ function ProjectMenu({ data, project }: { data: LibraryWorkspace; project: Socie
       ))}
       <hr />
       <Action action="start-project" label="New project" icon="plus" />
-      <Action action="favourite" label="Save to my library" icon="star" id={project.rootGroupId || project.id} />
+      <Action action="favourite" label="Save to My library" icon="star" id={project.rootGroupId || project.id} />
       <Action action="import" label="Import design" icon="open" />
       <Action action="project-settings" label="Project settings" icon="settings" id={project.id} />
       <hr />

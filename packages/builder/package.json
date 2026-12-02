@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@noopolis/model": "workspace:*",
     "@noopolis/registry": "workspace:*",
     "fflate": "0.8.3",

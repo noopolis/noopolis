@@ -30,10 +30,11 @@ function editAsset(data: LibraryWorkspace, entry: CatalogItem | undefined, kind:
   const server = entry?.server || (entry?.kind === "server" ? entry.connections?.[0] : undefined);
   const candidates = catalog(data).filter((a) => a.kind === (kind === "toolset" ? "server" : "toolset"));
   const legacy = kind !== "server" && !!entry?.connections;
+  const label = title.startsWith("MCP") ? title : title.toLowerCase();
   modal(
-    (entry ? "Edit " : "New ") + title.toLowerCase(),
+    (entry ? "Edit " : "New ") + label,
     <AssetFields kind={kind} entry={entry} server={server} candidates={candidates} profile={isProfileAsset({ kind })} legacy={legacy} />,
-    "Save to my library",
+    "Save to My library",
     (f) => {
       const get = (key: string): string => String(f.get(key) || "").trim();
       const a: CatalogItem = { ...entry, id: entry?.id || uid("asset"), kind, name: get("name"), description: get("description") };

@@ -40,15 +40,25 @@ function ServerFields({ server }: { server: Server | undefined }): React.JSX.Ele
 }
 
 function Components({ kind, entry, candidates }: Pick<AssetFieldsProps, "kind" | "entry" | "candidates">): React.JSX.Element {
+  const [selected, setSelected] = React.useState<Set<string>>(() => new Set(entry?.members?.map((m) => m.id) || []));
+  function toggle(id: string, checked: boolean): void {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
   return (
     <fieldset>
       <legend>{kind === "bundle" ? "Included toolsets" : "Included servers and tools"}</legend>
       {candidates.map((a) => {
         const m = entry?.members?.find((member) => member.id === a.id);
+        const on = selected.has(a.id);
         return (
           <div key={a.id} className="component-choice">
-            <Choice name="member" value={a.id} defaultChecked={!!m}>{a.name}</Choice>
-            {kind === "toolset" && (a.server?.tools || []).map((t) => (
+            <Choice name="member" value={a.id} checked={on} onChange={(e) => toggle(a.id, e.currentTarget.checked)}>{a.name}</Choice>
+            {kind === "toolset" && on && (a.server?.tools || []).map((t) => (
               <Choice key={t} className="choice subchoice" name={"tools-" + a.id} value={t} defaultChecked={!m?.tools || m.tools.includes(t)}>{t}</Choice>
             ))}
           </div>
