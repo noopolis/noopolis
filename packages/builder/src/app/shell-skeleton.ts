@@ -5,26 +5,34 @@
 // React.createElement and no imports beyond React and the plain helpers of ui/, because the Vite config loads it in
 // plain Node.
 import { createElement as h, type ReactElement } from "react";
-import { worldActionTone } from "../ui/index.ts";
+import { iconPaths, worldActionTone, type IconName } from "../ui/index.ts";
 
 export type ShellPage = "home" | "library" | "about" | "bulletin" | "map" | "agents";
 
 const block = (className: string, key?: number): ReactElement => h("span", { className: "skeleton " + className, key });
 const blocks = (count: number, className: string): ReactElement[] => Array.from({ length: count }, (_, i) => block(className, i));
 const brand = (): ReactElement => h("span", { className: "brand" }, h("b", null, "Noopolis"));
-const links: [string, string][] = [["home", "Projects"], ["library", "Library"], ["about", "About"]];
+const links: [ShellPage, IconName, string][] = [["home", "home", "Projects"], ["library", "library", "Library"], ["about", "book", "About"]];
+const glyph = (name?: IconName): ReactElement => h("svg", {
+  className: "icon", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+  strokeWidth: "1.65", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true",
+}, name ? h("path", { d: iconPaths[name] }) : null);
 
 function browse(page: ShellPage): ReactElement {
   return h("div", { className: "shell browse-shell", "data-page": page, "data-shell": "static", "aria-busy": "true" },
     h("header", { className: "topbar" }, brand()),
     h("aside", { className: "workspace-sidebar", "aria-label": "Workspace sidebar" },
-      h("nav", { className: "workspace-links", "aria-label": "Workspace" }, links.map(([id, name]) =>
-        h("span", { key: id, className: "workspace-link" + (id === page ? " active" : "") }, icon(), h("span", null, name))))),
+      h("nav", { className: "workspace-links", "aria-label": "Workspace" }, links.map(([id, name, label]) =>
+        h("span", {
+          key: id,
+          className: "workspace-link" + (id === page ? " active" : ""),
+          "aria-current": id === page ? "page" : undefined,
+        }, glyph(name), h("span", null, label))))),
     h("main", { className: "work-area" }));
 }
 
 // The project actions with their real labels and an empty icon each, so the app's buttons land on the same pixels.
-const icon = (): ReactElement => h("svg", { className: "icon", viewBox: "0 0 24 24", "aria-hidden": "true" });
+const icon = (): ReactElement => glyph();
 const action = (label: string, className = ""): ReactElement =>
   h("button", { type: "button", className: "button project-action " + className, disabled: true, tabIndex: -1 }, icon(), h("span", null, label));
 const themeToggle = (): ReactElement =>

@@ -26,7 +26,7 @@
   font: var(--weight-medium) var(--text-xs)/1 var(--mono);
 }
 
-#library-sidebar { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+#library-sidebar { overflow: hidden; }
 .library-source-row, .library-source-actions { display: grid; gap: 8px; }
 .library-source-row { flex: none; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .library-field, .library-type-picker {
@@ -50,7 +50,11 @@
 }
 .library-import-button { justify-content: flex-start; font-size: var(--text-sm); }
 .library-sidebar-body {
-  flex: 1 0 auto;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
