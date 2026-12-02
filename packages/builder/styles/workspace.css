@@ -22,6 +22,7 @@
   z-index: 12;
 }
 .brand,
+.topbar-project,
 .society-chooser,
 .crumb-root,
 .header-actions,
@@ -29,6 +30,10 @@
 .project-button {
   display: flex;
   align-items: center;
+}
+.topbar-project {
+  gap: 8px;
+  min-width: 0;
 }
 .brand {
   gap: 11px;

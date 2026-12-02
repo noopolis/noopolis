@@ -5,7 +5,7 @@
 // React.createElement and no imports beyond React and the plain helpers of ui/, because the Vite config loads it in
 // plain Node.
 import { createElement as h, type ReactElement } from "react";
-import { iconPaths, worldActionTone, type IconName } from "../ui/index.ts";
+import { iconPaths, type IconName } from "../ui/index.ts";
 
 export type ShellPage = "home" | "library" | "about" | "bulletin" | "map" | "agents";
 
@@ -37,10 +37,8 @@ const action = (label: string, className = ""): ReactElement =>
   h("button", { type: "button", className: "button project-action " + className, disabled: true, tabIndex: -1 }, icon(), h("span", null, label));
 const themeToggle = (): ReactElement =>
   h("button", { type: "button", className: "icon-btn theme-toggle", disabled: true, tabIndex: -1, "aria-hidden": "true" }, icon());
-const actions = (page: ShellPage): ReactElement => h("div", { className: "header-actions", "aria-hidden": "true" },
-  page === "map" && h("button", { type: "button", className: "button project-action world-builder-launch", "data-tone": worldActionTone, disabled: true, tabIndex: -1 },
-    icon(), h("span", { className: "builder-full-label" }, "World builder"), h("span", { className: "builder-short-label" }, "Build")),
-  h("div", { className: "society-chooser" }, action("Open", "project-button")), action("Settings"), action("Export", "outline"), themeToggle());
+const actions = (): ReactElement => h("div", { className: "header-actions", "aria-hidden": "true" },
+  action("Settings"), action("Export", "outline"), themeToggle());
 // The world card's title and summary lines, at the size of their text.
 const card = (): ReactElement => h("header", { className: "map-title world-card" },
   h("div", { className: "title-line" }, h("h1", { className: "canvas-heading" }, h("span", { className: "skeleton skeleton-text" }, " "))),
@@ -48,10 +46,11 @@ const card = (): ReactElement => h("header", { className: "map-title world-card"
 
 function editor(page: ShellPage): ReactElement {
   return h("div", { className: "shell", "data-page": page, "data-shell": "static", "aria-busy": "true" },
-    h("header", { className: "topbar" }, brand(), block("skeleton-name"),
+    h("header", { className: "topbar" }, brand(),
+      h("div", { className: "topbar-project" }, block("skeleton-name"), h("div", { className: "society-chooser" }, action("Open", "project-button"))),
       h("div", { className: "view-picker header-picker", "aria-hidden": "true" }, ["World", "Canvas", "Split"].map((label, i) =>
         h("button", { key: label, type: "button", className: i ? "" : "chosen", disabled: true, tabIndex: -1 }, icon(), label))),
-      actions(page)),
+      actions()),
     h("aside", { className: "rail" }, h("nav", { className: "rail-nav" }, blocks(3, "skeleton-icon rail-btn")),
       h("nav", { className: "rail-nav" }, blocks(3, "skeleton-icon rail-btn"))),
     h("main", { className: "work-area" },

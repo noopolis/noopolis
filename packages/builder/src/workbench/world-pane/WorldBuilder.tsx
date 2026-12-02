@@ -5,7 +5,7 @@ import { validateSociety, type CivicPlaceKind, type Society } from "@noopolis/mo
 import { projectFiles } from "../../simulation/export/index.ts";
 import { checkWorldInput, sessionInput } from "../../simulation/live/index.ts";
 import {
-  placeCivicPlaces, planWorldDraft, populationInfo, readWorldActivities, readWorldTransport, routineCandidates, sizeWorldDraft,
+  expandStreetLayoutForBuses, placeCivicPlaces, planWorldDraft, populationInfo, readWorldActivities, readWorldTransport, routineCandidates, sizeWorldDraft,
   type ActivityChoices, type Facility, type FacilityChoices, type WorldActivity, type WorldTotals,
 } from "../../simulation/world/index.ts";
 import { Icon } from "../../ui/components.ts";
@@ -54,6 +54,8 @@ export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDraw
   const [civic, setCivic] = React.useState<CivicPlaceKind[]>([]);
   const [issue, setIssue] = React.useState("");
   const [checking, setChecking] = React.useState(false);
+  const [expandingLayout, setExpandingLayout] = React.useState(false);
+  const expandTimer = React.useRef<number | null>(null);
 
   const deferred = React.useDeferredValue(counts);
   const initial = React.useMemo(() => populationInfo(project), [project]);
@@ -102,7 +104,28 @@ export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDraw
   ];
   const visibleTab = availableTabs.some(([id]) => id === activeTab) ? activeTab : "population";
 
-  React.useEffect(() => () => { operation.current?.abort(); }, []);
+  React.useEffect(() => () => {
+    operation.current?.abort();
+    if (expandTimer.current !== null) window.clearTimeout(expandTimer.current);
+  }, []);
+
+  function expandStreetLayout(targetBuses: number): void {
+    if (expandingLayout || !initial.supportsHouses) return;
+    setIssue("");
+    setExpandingLayout(true);
+    const snapshot = { houses: totals.houses, agents: totals.agents };
+    const snapFacilities = facilities;
+    expandTimer.current = window.setTimeout(() => {
+      expandTimer.current = null;
+      const result = expandStreetLayoutForBuses(current.current, initial, snapshot, targetBuses, snapFacilities);
+      setExpandingLayout(false);
+      if (!result) {
+        setIssue(`The city is near its ${initial.maxAgents}-agent size limit and cannot add enough bus bays for ${targetBuses} buses.`);
+        return;
+      }
+      setCounts((old) => ({ ...old, houses: result.houses, agents: result.agents }));
+    }, 0);
+  }
 
   function editCount(field: keyof WorldTotals, value: string): void {
     setIssue("");
@@ -212,8 +235,14 @@ export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDraw
             )}
 
             {visibleTab === "transit" && capacity?.value && (
-              <WorldTransportFields settings={capacity.value} patch={transport}
-                update={(patch) => { setIssue(""); setTransport((old) => ({ ...old, ...patch })); }} />
+              <WorldTransportFields
+                settings={capacity.value}
+                patch={transport}
+                update={(patch) => { setIssue(""); setTransport((old) => ({ ...old, ...patch })); }}
+                canExpandLayout={initial.supportsHouses && totals.houses < initial.maxHouses && totals.agents < initial.maxAgents}
+                expandingLayout={expandingLayout}
+                onExpandLayout={expandStreetLayout}
+              />
             )}
 
             {visibleTab === "places" && initial.supportsHouses && (

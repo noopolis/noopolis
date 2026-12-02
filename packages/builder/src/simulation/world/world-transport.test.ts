@@ -4,6 +4,8 @@ import type { Person, Society } from "@noopolis/model";
 import { canalMetropolis, blankProject, registryWorld } from "../catalog/index.ts";
 import { sessionInput, type SimSample } from "../live/index.ts";
 import { projectFiles } from "../export/index.ts";
+import { expandStreetLayoutForBuses, sizeWorldDraft } from "./world-builder.ts";
+import { populationInfo } from "./world-population.ts";
 import { applyWorldTransport, createWorldTripModes, readWorldTransport, worldTripModes } from "./world-transport.ts";
 import { at, find, loadEngine, must, readWorld, tripsOf } from "./world-test-support.ts";
 
@@ -102,4 +104,18 @@ test("applying a historical world's travel choices maps a bicycle to a horse and
   for (let i = 0; i < 40; i++) sample = run.step().sample;
   const arrived = must(must(sample).occupancy["lockside-works"]);
   assert.ok(converted.people.slice(0, 4).every(p => arrived.includes(p.id)));
+});
+
+test("expanding the street layout increases bus bay capacity cleanly", () => {
+  const project = canalMetropolis(4);
+  const info = populationInfo(project);
+  const before = readWorldTransport(project, { capacity: true });
+  assert.equal(before.buses.max, 2);
+  const expanded = expandStreetLayoutForBuses(project, info, { houses: info.houses, agents: info.agents }, 3);
+  assert.ok(expanded && expanded.maxBuses >= 3);
+  const draft = sizeWorldDraft(project, { houses: expanded.houses, agents: expanded.agents }, info);
+  const configured = applyWorldTransport(draft, { buses: { enabled: true, count: 3 } });
+  const after = readWorldTransport(configured, { capacity: true });
+  assert.ok((after.buses.max ?? 0) >= 3);
+  assert.equal(after.buses.count, 3);
 });

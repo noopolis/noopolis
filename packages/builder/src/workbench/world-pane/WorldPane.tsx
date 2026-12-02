@@ -142,6 +142,10 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
     };
     // A world mounts once: the pane gives each mount its own key.
   }, []);
+  React.useLayoutEffect(() => {
+    const toggle = stage.current?.querySelector<HTMLButtonElement>("[data-world-builder-toggle]");
+    if (toggle) toggle.setAttribute("aria-pressed", String(!!ui.worldBuilderOpen));
+  }, [ui.worldBuilderOpen]);
   // The engine owns the markup once it is drawn, so it is never drawn again.
-  return React.useMemo(() => <WorldMarkup society={project} focus={focus} previewTitle={previewTitle} stage={stage} />, []);
+  return React.useMemo(() => <WorldMarkup society={project} focus={focus} previewTitle={previewTitle} worldBuilderOpen={ui.worldBuilderOpen} stage={stage} />, []);
 }
