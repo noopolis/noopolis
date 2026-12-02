@@ -7,7 +7,6 @@ import { Choice, Field, SelectField, type Choices } from "../../ui/components.ts
 import { modal } from "../shared/index.ts";
 
 const modes: Choices = [["mutable", "Writable (agents can edit and commit)"], ["readonly", "Read-only (agents can inspect only)"]];
-const sharings: Choices = [["team", "Shared across team"], ["per_agent", "One working copy per agent"]];
 
 function RepoFields({ existing }: { existing: GitResource | undefined }): React.JSX.Element {
   const [name, setName] = React.useState(existing?.name ?? "");
@@ -15,7 +14,6 @@ function RepoFields({ existing }: { existing: GitResource | undefined }): React.
   const [branch, setBranch] = React.useState(existing?.branch ?? "main");
   const [mount, setMount] = React.useState(existing?.mount ?? "");
   const [mode, setMode] = React.useState<"mutable" | "readonly">(existing?.mode ?? "mutable");
-  const [sharing, setSharing] = React.useState<"team" | "per_agent">(existing?.sharing ?? "team");
   const [setup, setSetup] = React.useState(existing?.harness?.setup ?? "");
   const [lint, setLint] = React.useState(existing?.harness?.lint ?? "");
   const [testCmd, setTestCmd] = React.useState(existing?.harness?.test ?? "");
@@ -30,7 +28,6 @@ function RepoFields({ existing }: { existing: GitResource | undefined }): React.
     setBranch(d.branch ?? "main");
     setMount(d.mount);
     setMode(d.mode);
-    setSharing(d.sharing);
     setSetup(d.harness?.setup ?? "");
     setLint(d.harness?.lint ?? "");
     setTestCmd(d.harness?.test ?? "");
@@ -61,12 +58,9 @@ function RepoFields({ existing }: { existing: GitResource | undefined }): React.
         <Field title="Workspace mount" name="mount" value={mount} placeholder={"${workspace}/repos/" + slugifyRepoId(name || "repo")}
           onChange={(e) => setMount(e.currentTarget.value)} />
       </div>
-      <div className="repo-two-col">
-        <SelectField title="Access mode" name="mode" choices={modes} value={mode}
-          onChange={(e) => setMode(e.currentTarget.value === "readonly" ? "readonly" : "mutable")} />
-        <SelectField title="Sharing" name="sharing" choices={sharings} value={sharing}
-          onChange={(e) => setSharing(e.currentTarget.value === "per_agent" ? "per_agent" : "team")} />
-      </div>
+      <SelectField title="Access mode" name="mode" choices={modes} value={mode}
+        onChange={(e) => setMode(e.currentTarget.value === "readonly" ? "readonly" : "mutable")} />
+      <p className="setting-note">Each agent gets its own working copy of the repository to avoid git conflicts.</p>
       <fieldset className="repo-harness-group">
         <legend>Repository harness</legend>
         <p className="setting-note">
@@ -111,7 +105,7 @@ export function openRepoResourceForm(
         branch: get("branch") || undefined,
         mount: get("mount"),
         mode: get("mode") === "readonly" ? "readonly" : "mutable",
-        sharing: get("sharing") === "per_agent" ? "per_agent" : "team",
+        sharing: "per_agent",
         harness: {
           setup: get("setup") || undefined,
           lint: get("lint") || undefined,
