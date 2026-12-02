@@ -1,5 +1,7 @@
+// The right-hand Inspector sidebar: pinned compact identity header (with Follow, Edit, Save, Close),
+// pinned tab bar, and independently scrolling tab content (or pinned status + scrolling feed on Live).
 import * as React from "react";
-import { entity, kind, portraitOf, type GraphNode, type Person, type Relation, type Society, type Team, type Workspace } from "@noopolis/model";
+import { entity, kind, type GraphNode, type Person, type Relation, type Society, type Team, type Workspace } from "@noopolis/model";
 import { Action, Icon } from "../../ui/components.ts";
 import { Portrait, groupIcon, type InspectorTab, type ViewState } from "../shared/index.ts";
 import { AgentPovPanel } from "./AgentPovPanel.tsx";
@@ -17,7 +19,6 @@ interface ContentProps { s: Society; n: GraphNode; ui: ViewState; type: "society
 function Content({ s, n, ui, type, relations }: ContentProps): React.JSX.Element {
   const person = type === "person" ? n as Person : null;
   if (ui.tab === "simulation" && (n === s || n.id === s.rootGroupId)) return <SimulationPanel s={s} />;
-  if (ui.tab === "live" && person) return <AgentPovPanel society={s} person={person} />;
   if (ui.tab === "tools") return <ToolsPanel s={s} n={n} />;
   if (ui.tab === "relations") return <Relationships s={s} n={n} relations={relations} />;
   if (ui.tab === "memory" && person) return <Memory n={person} ui={ui} />;
@@ -26,6 +27,17 @@ function Content({ s, n, ui, type, relations }: ContentProps): React.JSX.Element
 }
 
 export function Inspector({ data, project, ui }: { data: Workspace; project: Society; ui: ViewState }): React.JSX.Element {
+  const [followingId, setFollowingId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const onState = (event: Event): void => {
+      const detail = (event as CustomEvent<{ id?: string | null }>).detail;
+      setFollowingId(detail?.id ?? null);
+    };
+    window.addEventListener("noopolis:follow-state", onState);
+    return () => window.removeEventListener("noopolis:follow-state", onState);
+  }, []);
+
   const node = entity(project, ui.selected) || project;
   const type = kind(project, node),
     agent = type === "person",
@@ -35,81 +47,86 @@ export function Inspector({ data, project, ui }: { data: Workspace; project: Soc
   const relations = project.relations.filter((r) => r.from === node.id || r.to === node.id);
   const saved = savedFrom(agent ? data.savedAgents : data.favourites, project.id + "/" + node.id);
   const noun = agent ? "agent" : group ? (group.groupType || "group").toLowerCase() : "society";
-  const colour = group ?? project.teams.find((t) => person?.teamIds[0] === t.id);
+  const subtitle = person ? person.role || "Agent" : group ? group.groupType || "Team" : "Society";
+  const isFollowing = Boolean(person && followingId === person.id);
+  const isLive = ui.tab === "live" && !!person;
+
   const tabs: [InspectorTab, string][] = [
     ["about", agent ? "Profile" : "Overview"],
     ...(agent ? [["live", "Live"] as [InspectorTab, string]] : []),
-    ["relations", "Ties"],
+    ["relations", relations.length ? `Ties ${relations.length}` : "Ties"],
     ["tools", "Tools"],
   ];
   if (node === project || node.id === project.rootGroupId) tabs.push(["simulation", "Simulation"]);
   if (agent) tabs.push(["routine", "Routine"], ["memory", "Memory"]);
+
+  function toggleFollow(): void {
+    if (!person) return;
+    window.dispatchEvent(new CustomEvent("noopolis:follow-agent", { detail: { id: person.id, name: person.name } }));
+  }
+
   return (
     <aside className="inspector" id="inspector" data-entity={ui.selected ?? undefined} data-tab={ui.tab} aria-label="Inspector">
       <header className="inspect-bar">
-        <div>
-          <Icon name={agent ? "agent" : team ? "layers" : "globe"} />
-          <b>{agent ? "Agent profile" : group ? (group.groupType || "Group") + " settings" : "Society settings"}</b>
+        <div className="inspect-who">
+          {person ? (
+            <span className="inspect-avatar"><Portrait agent={person} /></span>
+          ) : (
+            <span className="inspect-avatar inspect-avatar-glyph"><Icon name={group ? groupIcon(group) : "globe"} /></span>
+          )}
+          <div className="inspect-titles">
+            <h2 className="t-clip">{node.name}</h2>
+            <p className="t-clip">{subtitle}</p>
+          </div>
         </div>
-        <div>
+        <div className="inspect-actions">
+          {person && (
+            <button
+              type="button"
+              className={"inspect-follow-btn" + (isFollowing ? " is-active" : "")}
+              aria-pressed={isFollowing}
+              aria-label={(isFollowing ? "Stop following " : "Follow ") + person.name}
+              title={(isFollowing ? "Stop following " : "Follow ") + person.name}
+              onClick={toggleFollow}
+            >
+              <Icon name="target" />
+              <span>{isFollowing ? "Following" : "Follow"}</span>
+            </button>
+          )}
+          <Action
+            action={team ? "edit-team" : agent ? "edit-person" : "edit-society"}
+            label={agent ? "Edit profile" : "Edit " + noun}
+            icon="edit"
+            id={node.id}
+            only
+          />
           <Action
             action={agent ? "save-agent" : "favourite"}
             id={node.id}
             icon="star"
-            label={saved ? "Update saved " + noun : "Save " + noun + " to my library"}
+            label={saved ? "Update saved " + noun : "Save " + noun + " to My library"}
             className={saved ? "starred" : ""}
             only
           />
           <Action action="close-inspector" icon="x" label="Close inspector" only />
         </div>
       </header>
-      <div className="inspect-scroll">
-        <div className={"identity " + (agent ? "character " : "group-identity ") + (colour?.color || "gold")} data-look={person ? portraitOf(person) : -1}>
-          {person ? (
-            <>
-              <div className="hero-art"><Portrait agent={person} /></div>
-              <div className="hero-shade" />
-              <div className="hero-diamond" aria-hidden="true"><Icon name="diamond" /></div>
-            </>
-          ) : (
-            <i className="hero-glyph"><Icon name={group ? groupIcon(group) : "globe"} /></i>
-          )}
-          <div className="identity-name">
-            <h2>{node.name}</h2>
-            <p>{person ? person.role || "Agent" : group ? group.groupType || "Team" : "Society"}</p>
+      <div className="tabs" aria-label="Inspector sections">
+        {tabs.map(([id, label]) => (
+          <button type="button" key={id} data-action="tab" data-id={id} className={ui.tab === id ? "current" : ""}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {isLive ? (
+        <AgentPovPanel society={project} person={person} />
+      ) : (
+        <div className="inspect-scroll">
+          <div className="inspect-content">
+            <Content s={project} n={node} ui={ui} type={type} relations={relations} />
           </div>
         </div>
-        <div className="inspect-edit">
-          <Action
-            action={team ? "edit-team" : agent ? "edit-person" : "edit-society"}
-            label={agent ? "Edit profile" : "Edit " + noun}
-            icon="edit"
-            className="button outline"
-            id={node.id}
-          />
-          {person && (
-            <button
-              type="button"
-              data-action="tab"
-              data-id={ui.tab === "live" ? "about" : "live"}
-              className={"button pov-launch " + (ui.tab === "live" ? "outline" : "ink")}
-            >
-              <Icon name="target" />{ui.tab === "live" ? "Close POV" : "Live POV"}
-            </button>
-          )}
-        </div>
-        <div className="tabs" aria-label="Inspector sections">
-          {tabs.map(([id, label]) => (
-            <button type="button" key={id} data-action="tab" data-id={id} className={ui.tab === id ? "current" : ""}>
-              {label}
-              {id === "relations" && <small>{relations.length}</small>}
-            </button>
-          ))}
-        </div>
-        <div className="inspect-content">
-          <Content key={node.id + "/" + ui.tab} s={project} n={node} ui={ui} type={type} relations={relations} />
-        </div>
-      </div>
+      )}
     </aside>
   );
 }

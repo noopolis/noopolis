@@ -46,6 +46,7 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
 
   function describe(): void {
     button.hidden = !selected;
+    window.dispatchEvent(new CustomEvent("noopolis:follow-state", { detail: { id: active ? selected?.id ?? null : null } }));
     if (!selected) return;
     const action = active ? "Stop following " : "Follow ";
     button.setAttribute("aria-label", action + selected.name);
@@ -99,6 +100,12 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     sync();
   }
   button.addEventListener("click", () => active ? stop() : follow(), { signal });
+  window.addEventListener("noopolis:follow-agent", (event) => {
+    const detail = (event as CustomEvent<{ id?: string; name?: string }>).detail;
+    if (!detail?.id) return;
+    if (active && selected?.id === detail.id) stop();
+    else follow({ id: detail.id, name: detail.name || detail.id, type: "agent" });
+  }, { signal });
   pane.addEventListener("keydown", e => {
     if (active && e.key === "Escape" && !(e.target instanceof Element && e.target.closest("dialog"))) {
       e.preventDefault(); e.stopPropagation(); stop(); button.focus({ preventScroll: true });

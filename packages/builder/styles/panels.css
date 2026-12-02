@@ -20,31 +20,75 @@
   align-items: center;
 }
 .inspect-bar {
-  height: 45px;
+  min-height: 54px;
   flex: none;
   justify-content: space-between;
-  padding: 0 12px 0 18px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--line);
 }
-.inspect-bar > div {
-  gap: 7px;
+.inspect-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1;
 }
-.inspect-bar b {
-  font-size: var(--text-label);
-  letter-spacing: 0.01em;
-  font-weight: 610;
+.inspect-avatar {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  overflow: hidden;
 }
-.inspect-bar > div > .icon {
-  width: 14px;
-  height: 14px;
-  color: var(--muted);
+.inspect-avatar-glyph .icon { width: 16px; height: 16px; color: var(--brand); }
+.inspect-titles { display: grid; gap: 1px; min-width: 0; }
+.inspect-titles h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  line-height: 1.2;
+  color: var(--text-strong);
 }
-.inspect-bar .icon-btn {
-  height: 25px;
-  width: 25px;
+.inspect-titles p {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  line-height: 1.2;
 }
-.inspect-bar .starred {
-  color: var(--lime);
+.inspect-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.inspect-actions .icon-btn { width: 28px; height: 28px; padding: 5px; }
+.inspect-actions .icon-btn .icon { width: 15px; height: 15px; }
+.inspect-bar .starred { color: var(--lime); }
+.inspect-follow-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  margin-right: 2px;
+  border: var(--border-width) solid var(--line-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-chrome);
+  color: var(--text-strong);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}
+.inspect-follow-btn .icon { width: 13px; height: 13px; }
+.inspect-follow-btn:hover { border-color: var(--brand); color: var(--brand); }
+.inspect-follow-btn.is-active {
+  border-color: var(--brand-line);
+  background: var(--brand-fill);
+  color: var(--brand-ink);
 }
 .inspect-scroll {
   min-height: 0;
@@ -172,10 +216,16 @@
   height: 32px;
 }
 .tabs {
-  padding: 0 16px;
+  flex: none;
+  padding: 0 12px;
   border-bottom: 1px solid var(--line);
-  gap: 16px;
-  min-height: 42px;
+  gap: 10px;
+  min-height: 36px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 .tabs button {
   align-self: stretch;
@@ -183,8 +233,10 @@
   font-size: var(--text-label);
   font-weight: 620;
   color: var(--faint);
-  gap: 4px;
+  gap: 3px;
   padding: 0 1px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .tabs button.current {
   color: var(--ink);
@@ -352,19 +404,36 @@
   margin-top: 10px;
 }
 
-/* Agent Live POV sidebar panel */
-.pov-launch { flex: 1; }
-.pov-panel { display: grid; gap: var(--space-3); }
-.pov-now {
+/* Agent Live POV sidebar panel: pinned status + filters, independently scrolling feed */
+.pov-panel {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.pov-pinned {
+  flex: none;
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: var(--border-width) solid var(--line-subtle);
-  border-radius: var(--radius-md);
-  background: var(--surface-chrome);
+  border-bottom: var(--border-width) solid var(--line-subtle);
+  background: var(--surface-panel);
 }
-.pov-now-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.pov-now-head strong { font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--text-strong); line-height: var(--leading-tight); }
+.pov-now {
+  display: grid;
+  gap: 6px;
+}
+.pov-now-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.pov-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+.pov-dot.is-live { background: var(--positive); }
+.pov-now-head strong { flex: 1; min-width: 0; font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--text-strong); line-height: 1.25; }
 .pov-mood-pill {
   flex: none;
   padding: 2px 8px;
@@ -374,19 +443,14 @@
   font-size: var(--text-xs);
   font-weight: var(--weight-strong);
 }
-.pov-meta-row { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); font-size: var(--text-xs); color: var(--text-muted); }
-.pov-meta-row span { display: inline-flex; align-items: center; gap: 4px; }
-.pov-meta-row .icon { width: 12px; height: 12px; color: var(--text-faint); }
 .pov-desire-line {
   margin: 0;
-  padding-top: var(--space-2);
-  border-top: var(--border-width) solid var(--line-subtle);
   font-size: var(--text-xs);
-  color: var(--text-strong);
-  line-height: var(--leading-normal);
+  color: var(--text-muted);
+  line-height: 1.35;
 }
 .pov-desire-tag {
-  margin-right: var(--space-2);
+  margin-right: 6px;
   font-weight: var(--weight-strong);
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
@@ -394,26 +458,26 @@
 }
 .pov-attention { display: flex; flex-wrap: wrap; gap: 4px; }
 .pov-ctx-chip {
-  padding: 2px 7px;
+  padding: 1px 7px;
   border: var(--border-width) solid var(--line-subtle);
   border-radius: var(--radius-pill);
-  background: var(--surface-panel);
+  background: var(--surface-chrome);
   color: var(--text-muted);
   font-size: var(--text-xs);
 }
 .pov-hint {
   margin: 0;
-  padding: var(--space-2) var(--space-3);
+  padding: 6px 10px;
   border-radius: var(--radius-sm);
   background: var(--surface-chrome);
   color: var(--text-muted);
   font-size: var(--text-xs);
-  line-height: var(--leading-normal);
+  line-height: 1.35;
 }
 .pov-filters { display: flex; flex-wrap: wrap; gap: 4px; }
 .pov-filter {
-  min-height: 26px;
-  padding: 0 9px;
+  min-height: 24px;
+  padding: 0 8px;
   border: var(--border-width) solid var(--line-subtle);
   border-radius: var(--radius-pill);
   background: transparent;
@@ -427,6 +491,14 @@
   background: var(--brand-fill);
   color: var(--brand-ink);
   font-weight: var(--weight-strong);
+}
+.pov-feed-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: var(--space-3);
 }
 .pov-timeline {
   display: grid;
