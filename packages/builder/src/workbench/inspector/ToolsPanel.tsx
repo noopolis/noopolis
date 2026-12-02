@@ -1,6 +1,6 @@
 // The Tools tab: installed and inherited toolsets, the group tools an agent exports, and per-tool switches.
 import * as React from "react";
-import { availableConnections, entity, scopes, type GraphNode, type Person, type Society, type Toolset } from "@noopolis/model";
+import { availableConnections, entity, scopes, type GitResource, type GraphNode, type Person, type Society, type Toolset } from "@noopolis/model";
 import { Action, SelectField, type Choices } from "../../ui/components.ts";
 import { Kicker } from "../shared/index.ts";
 
@@ -57,6 +57,26 @@ export function ToolsPanel({ s, n }: { s: Society; n: GraphNode }): React.JSX.El
   );
   const hint = n === s ? "Every agent in this project inherits tools installed here."
     : isPerson(n) ? "Personal and society tools apply across memberships." : "Members of this group and its subgroups inherit these tools.";
+  const ownRepos = n.resources || [];
+  const inheritedRepos = scopes(s, n).filter((t) => t !== n && t.resources?.length);
+  const repoRow = (repo: GitResource, scope: GraphNode): React.JSX.Element => (
+    <div key={scope.id + "/repo/" + repo.id} className="access-row repo-row">
+      <span>
+        <strong>{repo.name}</strong>
+        <small>
+          {repo.mode === "readonly" ? "Read-only" : "Writable"} · {repo.sharing === "per_agent" ? "Per agent" : "Team"}
+          {repo.harness?.mcpTool ? " · MCP tool" : ""}
+          {scope !== n ? " · From " + scope.name : ""}
+        </small>
+      </span>
+      {scope === n && (
+        <div className="repo-row-actions">
+          <Action action="edit-repo" label={"Edit " + repo.name} icon="edit" id={repo.id} only />
+          <Action action="detach-repo" label={"Remove " + repo.name} icon="x" id={repo.id} only />
+        </div>
+      )}
+    </div>
+  );
   return (
     <>
       <section ref={section}>
@@ -69,6 +89,16 @@ export function ToolsPanel({ s, n }: { s: Society; n: GraphNode }): React.JSX.El
         {inherited.map((g) => (g.toolsets || []).map((a) => row(a, g)))}
         {!own.length && !inherited.length && !available.length && <p>No tools connected yet.</p>}
         <Action action="choose-asset" label="Connect from Library" icon="plus" className="button outline" id={n.id} canvas />
+      </section>
+      <section className="repo-section">
+        <Kicker>Git repositories</Kicker>
+        <p>{isPerson(n) ? "Repositories inherited from this agent’s society or teams." : "Attach a git repository and harness contract that members inherit on export."}</p>
+        {ownRepos.map((r) => repoRow(r, n))}
+        {inheritedRepos.map((g) => (g.resources || []).map((r) => repoRow(r, g)))}
+        {!ownRepos.length && !inheritedRepos.length && <p>No repositories attached yet.</p>}
+        {!isPerson(n) && (
+          <Action action="attach-repo" label="Attach repository" icon="plus" className="button outline" id={n.id} />
+        )}
       </section>
       {isPerson(n) && available.map((c) => (
         <fieldset key={c.name} className="tool-list">

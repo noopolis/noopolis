@@ -163,8 +163,23 @@ export function projectGitScaffold(society: Society): Record<string, string> {
   return { "README.md": readme, ".gitignore": gitignore };
 }
 
+export interface RepoHarnessPresetDefaults {
+  name: string;
+  branch?: string;
+  mount: string;
+  mode: "mutable" | "readonly";
+  sharing: "team" | "per_agent";
+  harness?: {
+    setup?: string;
+    test?: string;
+    lint?: string;
+    conventions?: string;
+    mcpTool?: boolean;
+  };
+}
+
 // Starter harness recipes shown in the builder UI so users can attach a working repo contract fast.
-export const repoHarnessPresets: readonly { label: string; description: string; defaults: Omit<GitResource, "id" | "url"> }[] = [
+export const repoHarnessPresets: readonly { label: string; description: string; defaults: RepoHarnessPresetDefaults }[] = [
   {
     label: "App codebase harness",
     description: "Writable git repo with setup, lint, test commands, and branch-first PR conventions.",
