@@ -18,6 +18,21 @@ export interface RobotBody {
   carrierMesh?: CityMesh | undefined;
 }
 
+// A seated agent rendered inside an open-cabin vehicle, with a lightweight mesh when distant.
+export interface SeatedRider extends RobotBody {
+  id: string;
+  at: Point;
+  scale: number;
+  ink: readonly number[];
+  fallbackMesh: CityMesh;
+}
+
+// A translucent glass/roof shell drawn over an open-cabin vehicle after its seated riders.
+export interface BodyCanopy {
+  mesh: CityMesh;
+  alpha: number;
+}
+
 // A moving model the painters draw, and the body that replaces it when it is close enough.
 export interface BodyTraffic {
   mesh: CityMesh;
@@ -32,6 +47,8 @@ export interface BodyTraffic {
   heading?: number | undefined;
   driver?: string | undefined;
   body?: RobotBody | undefined;
+  riders?: readonly SeatedRider[] | undefined;
+  canopy?: BodyCanopy | undefined;
 }
 
 // One detailed part of a body, placed like a traffic item.
@@ -94,6 +111,7 @@ interface Candidate<K> {
   body: RobotBody;
   item: ItemFields;
   traffic: BodyTraffic | null;
+  rider?: SeatedRider | undefined;
   layer: K | null;
   id: string;
   at: Point;
@@ -146,22 +164,27 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   mesh: CityMesh, overlay: FrameOverlay<L> | null | undefined, traffic: readonly BodyTraffic[] | undefined, limit: number,
   selectedId?: string | null, motion?: unknown): BodyFrame<L> {
   const candidates: Candidate<L | CityMesh>[] = [], layers = new Map<L | CityMesh, BodySection>();
-  let base: BodySection | undefined, moving: Map<BodyTraffic, BodyPart[]> | undefined, idleVisible = false;
-  function consider(body: RobotBody, item: ItemFields, owner: BodyTraffic | null, layer: L | CityMesh | null): void {
+  let base: BodySection | undefined, moving: Map<BodyTraffic, BodyPart[]> | undefined, detailedRiders: Map<SeatedRider, BodyPart[]> | undefined;
+  let idleVisible = false;
+  function consider(body: RobotBody, item: ItemFields, owner: BodyTraffic | null, layer: L | CityMesh | null, rider?: SeatedRider): void {
+    const id = body.id ?? item.driver ?? item.id ?? "";
     const scale = body.scale ?? item.scale, unit = camera.scale * scale;
     const pixels = unit * 1.2;
-    if (pixels < detailHeight) return;
+    if (pixels < detailHeight && !(rider && selectedId && id === selectedId)) return;
     const at = body.at ?? item.at, p = camera.project(at);
     const sleeping = body.posture === "sleeping";
     const height = (sleeping ? .5 : 1.44) * unit * camera.down[1], centerY = p.y + height / 2;
     const rx = (sleeping ? .92 : .62) * unit, ry = Math.abs(height) / 2 + rx * Math.hypot(camera.down[0], camera.down[2]);
     if (p.x + rx < 0 || p.x - rx > camera.w || centerY + ry < 0 || centerY - ry > camera.h) return;
-    const id = body.id ?? item.driver ?? item.id ?? "";
     const idle = Boolean(layer || body.idle || sleeping);
-    candidates.push({ body, item, traffic: owner, layer, id, at, scale, pixels, idle, selected: id === selectedId,
+    candidates.push({ body, item, traffic: owner, rider, layer, id, at, scale, pixels, idle, selected: id === selectedId,
       distance: (p.x - camera.w / 2) ** 2 + (centerY - camera.h / 2) ** 2 });
   }
-  for (const item of traffic || []) if (item.body && item.alpha !== 0) consider(item.body, item, item, null);
+  for (const item of traffic || []) {
+    if (item.alpha === 0) continue;
+    if (item.body) consider(item.body, item, item, null);
+    if (item.riders?.length) for (const rider of item.riders) consider(rider, item, item, null, rider);
+  }
   function considerFurnishings(part: CityMesh, layer?: L): void {
     if (!part.robotBodies.length) return;
     const hidden = layer?.hidden ?? overlay?.hidden;
@@ -181,9 +204,13 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     candidates.length = limit;
   }
   for (const candidate of candidates) {
-    const { item, body, layer } = candidate, parts = bodyParts(candidate, motionTick(motion), mesh.outfits);
+    const { item, body, layer, rider } = candidate, parts = bodyParts(candidate, motionTick(motion), mesh.outfits);
     idleVisible ||= candidate.idle;
-    if (candidate.traffic) {
+    if (rider) {
+      detailedRiders ??= new Map();
+      if (item.alpha !== undefined) for (const part of parts) part.alpha = item.alpha;
+      detailedRiders.set(rider, parts);
+    } else if (candidate.traffic) {
       moving ??= new Map();
       if (body.carrierMesh) parts.unshift({ ...item, id: candidate.id, step: item.step ?? 0, ink: item.ink ?? [],
         turn: item.turn ?? [], mesh: body.carrierMesh });
@@ -207,12 +234,35 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   // The painters look overlay layers up by layer object, so the map is typed by them alone.
   const keyed = layers as Map<L, BodySection>;
   const frame = { ...(base && { base }), layers: keyed, idleVisible };
-  if (!moving) return { ...frame, ...(traffic && { traffic: traffic as BodyTraffic[] }) };
+  const hasVehicleExtras = !!traffic?.some(item => item.alpha !== 0 && (item.riders?.length || item.canopy));
+  if (!moving && !hasVehicleExtras) return { ...frame, ...(traffic && { traffic: traffic as BodyTraffic[] }) };
   const expanded: (BodyTraffic | BodyPart)[] = [];
   for (const item of traffic ?? []) {
-    const parts = moving.get(item);
-    if (parts) expanded.push(...parts);
-    else expanded.push(item);
+    const parts = moving?.get(item);
+    if (parts) {
+      expanded.push(...parts);
+      continue;
+    }
+    expanded.push(item);
+    if (item.alpha === 0) continue;
+    let focused = !!selectedId && (item.id === selectedId || item.driver === selectedId);
+    if (item.riders?.length) {
+      for (const rider of item.riders) {
+        if (selectedId && rider.id === selectedId) focused = true;
+        const detailed = detailedRiders?.get(rider);
+        if (detailed) expanded.push(...detailed);
+        else expanded.push({
+          mesh: rider.fallbackMesh, id: rider.id, at: rider.at, scale: rider.scale,
+          turn: rider.heading === undefined ? item.turn : [Math.cos(rider.heading), Math.sin(rider.heading)],
+          step: 0, ink: rider.ink, ...(item.alpha !== undefined && { alpha: item.alpha }),
+        });
+      }
+    }
+    if (item.canopy) {
+      const alpha = (focused ? Math.min(item.canopy.alpha, .16) : item.canopy.alpha) * (item.alpha ?? 1);
+      expanded.push({ mesh: item.canopy.mesh, id: (item.id ?? "vehicle") + "/canopy", at: item.at, scale: item.scale,
+        turn: item.turn, step: 0, ink: item.ink, alpha });
+    }
   }
   return { ...frame, traffic: expanded };
 }

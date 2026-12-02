@@ -206,7 +206,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     const street = near && districtViews.get(near.district);
     const streetScale = street ? cityCamera(street.bounds, city.height, ui, w, h, ui.cityPlan).fit : 0;
     const leaving = flight.active && near === previous && near !== pointed && overlay?.amount ? overlay : null;
-    overlay = floors.drawFloor(near, leaving ? leaving.inside.index : floorIndex(near), view, streetScale);
+    overlay = floors.drawFloor(near, leaving ? leaving.inside.index : floorIndex(near), view, streetScale, follow.active && !!pointed);
     const inside = overlay && overlay.amount > .72 ? overlay.inside : null;
     if (pane.dataset["cutaway"] !== (overlay?.id || "")) pane.dataset["cutaway"] = overlay?.id || "";
     if (pane.dataset["cutDepth"] !== String(overlay?.amount || 0)) pane.dataset["cutDepth"] = String(overlay?.amount || 0);
