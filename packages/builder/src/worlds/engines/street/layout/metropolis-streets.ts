@@ -7,15 +7,17 @@ import type { MetropolisLayout } from "./street-scene.ts";
 import { metropolisBuilding } from "./metropolis-buildings.ts";
 import { networkSurface, type StreetDressing } from "./street-dressing.ts";
 import { roadPaint } from "./street-surfaces.ts";
+import { metropolisBlockTrees } from "./street-trees.ts";
+import type { StreetTree } from "./street-trees.ts";
 
-function tree(m: CitySolids, x: number, z: number, variant: number, roman: boolean): void {
+function tree(m: CitySolids, { x, z, variant, crown }: StreetTree, roman: boolean): void {
   const foliage = ["#769a74", "#739783", "#a2af74", "#588371"];
   m.oval(x + .24, .292, z + .19, .78, .49, roman ? "#bda582" : "#a0aa91", 7);
   m.box(x, .31, z, .14, .76, .14, "#8e7455");
-  m.crown(x, .78, z, roman ? .43 : .79, roman ? 2.43 : 1.33, foliage[variant % foliage.length] ?? "");
+  m.crown(x, .78, z, crown, roman ? 2.43 : 1.33, foliage[variant % foliage.length] ?? "");
 }
 
-function plaza(m: CitySolids, x: number, z: number, roman: boolean, seed: number): void {
+function plaza(m: CitySolids, x: number, z: number, roman: boolean): void {
   m.ground(x, z, 10.9, 8.9, .278, roman ? "#d3b893" : "#a8be93");
   m.ground(x, z, 1.25, 8.9, .287, "#d1c7a6");
   m.ground(x, z, 10.9, 1.31, .289, "#d1c7a6");
@@ -23,8 +25,6 @@ function plaza(m: CitySolids, x: number, z: number, roman: boolean, seed: number
   m.oval(x, .318, z, 1.55, .99, "#75a9a3", 12);
   m.box(x, .32, z, .41, .61, .38, "#d0b68b");
   m.oval(x, .94, z, .49, .41, "#eddbb4");
-  for (const dx of [-4.3, 4.3])
-    for (const dz of [-3.4, 3.4]) tree(m, x + dx, z + dz, seed, roman);
 }
 
 function canalMesh(m: CitySolids, city: MetropolisLayout, roman: boolean): void {
@@ -64,7 +64,7 @@ export function metropolisMesh(city: MetropolisLayout, romanLayout: boolean, dre
   const firstRow = Math.min(...city.blocks.map(b => b.z)), blockDepth = city.blocks[0]?.depth ?? 0;
   const rail = metropolisRail(city, [...new Set(city.blocks.map(b => b.x))], city.blocks[0]?.width ?? 0,
     firstRow + (blockDepth + city.streetWidth) / 2).dedicated;
-  for (const [i, block] of city.blocks.entries()) {
+  for (const block of city.blocks) {
     const { x, z, width: w, depth: d } = block;
     pavingBox(mesh, x, .043, z, w, .23, d, roman ? "#e3c89e" : "#c9c7ad");
     mesh.ground(x, z, w - 1.55, d - 1.55, .277, roman ? "#dfbc91" : "#b7b9a7");
@@ -82,9 +82,7 @@ export function metropolisMesh(city: MetropolisLayout, romanLayout: boolean, dre
     }
     for (let lot = 0; lot < 4; lot++) {
       const side = lot < 2 ? 1 : -1;
-      if (!block.sites[lot]) plaza(mesh, x + (lot % 2 ? 1 : -1) * w / 4, z + side * d / 4, roman, lot);
-      tree(mesh, x + (lot % 2 ? 1 : -1) * (w / 2 - 1.03),
-        z + side * (d / 2 - .83), i + lot, roman);
+      if (!block.sites[lot]) plaza(mesh, x + (lot % 2 ? 1 : -1) * w / 4, z + side * d / 4, roman);
     }
     for (const side of [-1, 1]) {
       const street = z + side * (d / 2 + city.streetWidth / 2);
@@ -101,6 +99,7 @@ export function metropolisMesh(city: MetropolisLayout, romanLayout: boolean, dre
   }
   // Each shell occupies one contiguous mesh span for the shared cutaway renderer.
   for (const p of city.buildings.values()) metropolisBuilding(mesh, p, roman, dressing);
+  for (const placed of metropolisBlockTrees(city, roman, rail)) tree(mesh, placed, roman);
   city.streetPaths = metropolisPaths(city, romanLayout);
   paintStreetPaths(mesh, city.streetPaths, city, true, roman, dressing);
   return mesh;
