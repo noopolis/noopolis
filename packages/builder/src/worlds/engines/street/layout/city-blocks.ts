@@ -11,6 +11,8 @@ import { civicStyles } from "@noopolis/model";
 import { workplaceDetails } from "./workplace-details.ts";
 import { civicBuilding, placeModel } from "./civic-models.ts";
 import { romanCanalBridge, romanHouse, romanParkPavilion, romanWorkplace } from "./roman-street-masonry.ts";
+import { neighborhoodBlockTrees } from "./street-trees.ts";
+import type { StreetTree } from "./street-trees.ts";
 
 const roofs = ["#b76b50", "#557e82", "#db9265", "#a25d55", "#71868a", "#c58a5c", "#7b8f79"];
 const romanRoofs = ["#b85c3e", "#c86d49", "#a84f36", "#c06342", "#b3573b"];
@@ -25,7 +27,7 @@ function seed(id: string): number {
   return n >>> 0;
 }
 
-function tree(m: CitySolids, x: number, z: number, k = 0, base = 0.28, size = 1): void {
+function tree(m: CitySolids, { x, z, base, size, variant: k }: StreetTree): void {
   const col = foliage[k % foliage.length] ?? "";
   m.oval(x + 0.32 * size, base + 0.015, z + 0.2 * size, 0.92 * size, 0.59 * size, "#97a581");
   m.box(x, base, z, 0.22 * size, 1.05 * size, 0.21 * size, "#8f7759");
@@ -248,18 +250,9 @@ function park(m: CitySolids, x: number, z: number, w: number, d: number, roman =
   m.box(x, 0.07, z, w, 0.22, d, roman ? "#d8c7a6" : "#aabc8c");
   m.ground(x, z, w - 0.55, 0.93, 0.315, "#ddcfaf");
   m.ground(x, z, 1.1, d - 0.55, 0.32, "#ddcfaf");
-  for (const side of [-1, 1]) {
-    tree(m, x + side * w * 0.28, z - d * 0.23, side + 2, 0.3, 1.45);
-    tree(m, x + side * w * 0.31, z + d * 0.23, side + 3, 0.3, 1.17);
-    bench(m, x + side * 2.3, z + 0.79);
-  }
+  for (const side of [-1, 1]) bench(m, x + side * 2.3, z + 0.79);
   m.oval(x, 0.333, z, 2.05, 1.47, "#e7d8b7");
   m.oval(x, 0.344, z, 1.61, 1.11, "#70afa8");
-  for (let i = 0; i < 8; i++) {
-    const xx = x - w * 0.41 + (i % 4) * w * 0.21,
-      zz = z + (i < 4 ? -1 : 1) * d * 0.38;
-    tree(m, xx, zz, i + 3, 0.3, 1.12 + (i % 3) * 0.17);
-  }
   const gx = x + w * 0.25,
     gz = z + d * 0.2;
   if (roman) {
@@ -298,7 +291,6 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
       boat(m, ch + (row % 2 ? 1.9 : -1.9), (city.zs[row] ?? 0) + 2, row % 2 ? "#9d684f" : "#447e83");
   } else {
     m.ground(ch, cz, 1.2, t - b, 0.065, "#dcccb0");
-    for (let z = b + 3; z < t - 2; z += 4) tree(m, ch + 1.9, z, Math.floor(z - b) % 4, 0.07, 1.13);
   }
   const crossZ = [b + 1.65, ...city.zs.map((z) => z + city.depth / 2 + city.gap / 2)];
   for (const z of crossZ) {
@@ -332,12 +324,9 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
       pavingGround(m, x, z, w + 0.12, 1.65, 0.29, road);
       for (const { side, plots, civicX } of block.frontages) {
         m.ground(civicX, z + side * 4.7, 8.58, 6.47, 0.305, roman ? "#d5c29e" : "#c7bfaa");
-        tree(m, civicX + 3.55, z + side * 7.13, index + 5, 0.31, 1.06);
-        tree(m, civicX - 3.61, z + side * 2.47, index + 2, 0.31, 0.86);
         bench(m, civicX + 2.78, z + side * 1.39);
         for (const [i, xx] of plots.entries()) {
           m.ground(xx, z + side * 4.65, 4.71, 6.54, 0.303, roman ? (i % 3 === 0 ? "#dac9a8" : "#d2c09d") : (i % 3 === 0 ? "#becb9f" : "#b4c195"));
-          if (i % 2 === index % 2) tree(m, xx + 1.19, z + side * 7.06, i + index, 0.31, 0.82);
         }
       }
       for (let i = 0; i < 4; i++) m.ground(x - 11 + i * 6.7, z + d / 2 + 2, 0.96, 0.075, 0.085, "#d7cfaf");
@@ -346,6 +335,11 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
       block.civic.forEach((p) => p.kind === "park" ? drawCityPark(m, drawn(p), roman, dressing) : workplace(m, drawn(p), dressing));
       m.tag(null);
     }
+  for (const placed of neighborhoodBlockTrees(city)) {
+    m.tag(placed.tag ?? null);
+    tree(m, placed);
+  }
+  m.tag(null);
   city.streetPaths = neighborhoodPaths(city, city.architecture === "roman");
   paintStreetPaths(m, city.streetPaths, city, false, roman, dressing);
   return m;
