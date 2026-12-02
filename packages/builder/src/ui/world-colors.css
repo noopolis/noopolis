@@ -15,7 +15,7 @@
   --city-perimeter-stroke: var(--cutaway-perimeter);
   --city-floor-stepper-ink: var(--text-strong);
   --city-floor-stepper-fill: var(--glass-strong);
-  --city-floor-stepper-line: var(--line-control);
+  --city-floor-stepper-line: var(--line-subtle);
   --city-floor-stepper-shadow: var(--shadow-md);
   --city-select-fill: var(--surface-raised);
   --city-button-ink: var(--text-strong);
@@ -29,7 +29,7 @@
   --city-button-fill-2: var(--glass-strong);
   --city-button-ink-5: var(--brand-ink);
   --city-toolbar-panel-ink: var(--text-strong);
-  --city-toolbar-panel-line: var(--line-control);
+  --city-toolbar-panel-line: var(--line-subtle);
   --city-toolbar-panel-fill: var(--glass-strong);
   --city-toolbar-panel-shadow: var(--shadow-md);
   --city-option-fill: var(--surface-panel);
@@ -240,10 +240,10 @@
   --street-place-finder-finder-line: var(--line-subtle);
   --street-place-finder-finder-muted: var(--text-muted);
   --street-place-finder-finder-accent: var(--brand);
-  --street-place-finder-line: var(--line-control);
+  --street-place-finder-line: var(--line-subtle);
   --street-place-finder-shadow: var(--shadow-lg);
   --street-place-finder-fill: var(--scrim);
-  --street-place-finder-place-finder-search-line: var(--line-control);
+  --street-place-finder-place-finder-search-line: var(--line-subtle);
   --street-place-finder-place-finder-search-fill: var(--surface-base);
   --street-place-finder-input-ink: var(--text-strong);
   --street-place-finder-button-fill: var(--surface-raised);

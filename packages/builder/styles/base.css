@@ -109,7 +109,7 @@ select:hover {
   max-height: 260px;
   overflow: auto;
   padding: var(--space-1);
-  border: var(--border-width) solid var(--line-control);
+  border: var(--border-width) solid var(--line-subtle);
   border-radius: var(--radius-sm);
   background: var(--surface-panel);
   box-shadow: 0 12px 28px var(--shadow-lg);
@@ -177,10 +177,14 @@ summary:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
-/* Search fields draw their ring on the box around the input. */
+/* Search fields draw one clean ring on the outer box, never a second ring on the inner input. */
 :is(.project-search, .palette-search, .place-finder-search, .search-box):focus-within {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+:is(.project-search, .palette-search, .place-finder-search, .search-box, .search-modal-bar) input:focus-visible {
+  outline: none;
 }
 ::placeholder {
   color: var(--text-faint);

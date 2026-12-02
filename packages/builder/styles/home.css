@@ -138,7 +138,7 @@
   flex-direction: column;
   overflow: hidden;
   border-radius: var(--radius-md);
-  border: var(--border-width) solid var(--line-control);
+  border: var(--border-width) solid var(--line-subtle);
   background: var(--surface-panel);
   box-shadow: 0 20px 48px var(--shadow-lg);
 }
@@ -213,10 +213,6 @@
 }
 .project-search:hover {
   border-color: var(--line-control);
-}
-.project-search:focus-within {
-  border-color: var(--brand-line);
-  box-shadow: 0 0 0 2px var(--brand-soft);
 }
 .project-search .icon {
   color: var(--text-faint);
