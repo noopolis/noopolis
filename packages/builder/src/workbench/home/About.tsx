@@ -4,9 +4,9 @@ import * as React from "react";
 import { Icon } from "../../ui/components.ts";
 
 const steps = [
-  ["1", "Start with a preset or blank canvas", "Pick a ready-made society, newsroom, or squad, or build your own structure from scratch."],
-  ["2", "Shape agents, voices, and tools", "Give each agent a clear role, personality, starting memory, and the MCP tools it can use."],
-  ["3", "Preview and export to run locally", "Inspect relationships and routines visually, then export standard Spawnfile and Simfile folders."],
+  ["1", "Start with a preset", "Pick a ready-made society, newsroom, or squad, or build your own structure from scratch."],
+  ["2", "Shape agents and tools", "Give each agent a clear role, personality, starting memory, and the MCP tools it can use."],
+  ["3", "Preview and export", "Inspect relationships and routines visually, then export standard Spawnfile and Simfile folders."],
 ] as const;
 
 const blocks = [

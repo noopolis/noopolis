@@ -86,7 +86,7 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
         Explore bulletin distribution <Icon name="arrow" /></AppLink>}
       <div className="card-actions">
         {skin ? (
-          <button type="button" className="button card-open" aria-label={"Preview skin, " + item.name} onClick={() => onOpen(item)}>
+          <button type="button" className="button card-open skin-preview-hit" aria-label={"Preview skin, " + item.name} onClick={() => onOpen(item)}>
             <Icon name="orbit" />Preview skin
           </button>
         ) : (
