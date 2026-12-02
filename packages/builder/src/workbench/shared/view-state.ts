@@ -6,7 +6,7 @@ import type { WorldUi } from "../../worlds/contract/index.ts";
 import type { BuilderPage } from "./routes.ts";
 
 export type CanvasView = "map" | "3d" | "split";
-export type InspectorTab = "about" | "relations" | "tools" | "simulation" | "routine" | "memory";
+export type InspectorTab = "about" | "live" | "relations" | "tools" | "simulation" | "routine" | "memory";
 
 // A port the user armed to draw a tie from.
 export interface PendingPort { id: string; side: "in" | "out"; flank?: string }
