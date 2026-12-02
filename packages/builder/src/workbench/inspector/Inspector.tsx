@@ -2,6 +2,7 @@ import * as React from "react";
 import { entity, kind, portraitOf, type GraphNode, type Person, type Relation, type Society, type Team, type Workspace } from "@noopolis/model";
 import { Action, Icon } from "../../ui/components.ts";
 import { Portrait, groupIcon, type InspectorTab, type ViewState } from "../shared/index.ts";
+import { AgentPovModal } from "./AgentPovModal.tsx";
 import { Memory, Overview, Relationships } from "./Overview.tsx";
 import { Routine } from "./Routine.tsx";
 import { SimulationPanel } from "./SimulationPanel.tsx";
@@ -24,11 +25,13 @@ function Content({ s, n, ui, type, relations }: ContentProps): React.JSX.Element
 }
 
 export function Inspector({ data, project, ui }: { data: Workspace; project: Society; ui: ViewState }): React.JSX.Element {
+  const [povOpen, setPovOpen] = React.useState(false);
   const node = entity(project, ui.selected) || project;
   const type = kind(project, node),
     agent = type === "person",
     team = type === "team";
   const person = agent ? node as Person : null;
+  React.useEffect(() => { setPovOpen(false); }, [node.id]);
   const group = team ? node as Team : null;
   const relations = project.relations.filter((r) => r.from === node.id || r.to === node.id);
   const saved = savedFrom(agent ? data.savedAgents : data.favourites, project.id + "/" + node.id);
@@ -84,7 +87,13 @@ export function Inspector({ data, project, ui }: { data: Workspace; project: Soc
             className="button outline"
             id={node.id}
           />
+          {person && (
+            <button type="button" className="button ink pov-launch" onClick={() => setPovOpen(true)}>
+              <Icon name="target" />Live POV
+            </button>
+          )}
         </div>
+        {person && povOpen && <AgentPovModal society={project} person={person} onClose={() => setPovOpen(false)} />}
         <div className="tabs" aria-label="Inspector sections">
           {tabs.map(([id, label]) => (
             <button type="button" key={id} data-action="tab" data-id={id} className={ui.tab === id ? "current" : ""}>
