@@ -1,21 +1,36 @@
 import type { Point, SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { trafficPoint } from "../../../shared/layout/traffic-render.ts";
-import type { CityMesh, MeshFace } from "../../../shared/three/city-mesh.ts";
+import { cityMesh, type CityMesh, type MeshFace } from "../../../shared/three/city-mesh.ts";
+import type { SeatedRider } from "../../../shared/three/robot-body-render.ts";
 import type { Overlay, TrafficItem } from "../../../shared/three/scene-input.ts";
 
 // A moving body the picker can hit: a person, or a vehicle with its driver and service.
 export interface StreetActor extends TrafficItem {
+  id?: string | undefined;
   vehicleId?: string | undefined;
   service?: unknown;
   driver?: unknown;
   mode?: string | undefined;
   body?: unknown;
+  riders?: readonly SeatedRider[] | undefined;
 }
 type Vec3 = [number, number, number];
 // A group of 32 faces: its vertex range, face range and bounding box.
 interface FaceBlock { first: number; last: number; start: number; end: number; at: Vec3; half: Vec3 }
 
 const blocks = new WeakMap<CityMesh, FaceBlock[]>();
+let riderHitMesh: CityMesh | undefined;
+
+// Bounding prism covering both the distant seated robot and the detailed seated helmet and torso.
+function seatedRiderMesh(): CityMesh {
+  if (!riderHitMesh) {
+    const sink = cityMesh();
+    sink.box(.02, 0, 0, .42, 1.14, .50, "#000000");
+    sink.radius = 1.25;
+    riderHitMesh = sink;
+  }
+  return riderHitMesh;
+}
 
 // A ray only visits nearby groups of triangles. Each group keeps the original
 // vertex ranges so removing a roof in the renderer removes it here as well.
@@ -85,13 +100,30 @@ export function streetOccludes(mesh: CityMesh, camera: SceneCamera, x: number, y
 
 export function streetActorAt(mesh: CityMesh, camera: SceneCamera, x: number, y: number, overlay: Overlay | null | undefined, traffic: readonly StreetActor[], vehiclesOnly = false): StreetActor | null {
   let hit: StreetActor | undefined, depth = -Infinity;
+  let riderHit: StreetActor | undefined, riderOwner: StreetActor | undefined, riderDepth = -Infinity;
+  const riderMesh = !vehiclesOnly ? seatedRiderMesh() : undefined;
   for (const item of traffic) {
     const p = camera.project(item.at), radius = (item.mesh.radius ?? NaN) * item.scale;
-    if (Math.abs(x - p.x) > radius * camera.scale || Math.abs(y - p.y) > radius * camera.scale || p.depth + radius < depth) continue;
-    for (const face of item.mesh.faces) {
-      const z = streetFaceDepth(face, camera, x, y, item);
-      if (z > depth) { hit = item; depth = z; }
+    if (Math.abs(x - p.x) <= radius * camera.scale && Math.abs(y - p.y) <= radius * camera.scale && p.depth + radius >= depth) {
+      for (const face of item.mesh.faces) {
+        const z = streetFaceDepth(face, camera, x, y, item);
+        if (z > depth) { hit = item; depth = z; }
+      }
     }
+    if (!riderMesh || item.alpha === 0 || !item.riders?.length) continue;
+    for (const rider of item.riders) {
+      const rp = camera.project(rider.at), rRadius = (riderMesh.radius ?? NaN) * rider.scale;
+      if (Math.abs(x - rp.x) > rRadius * camera.scale || Math.abs(y - rp.y) > rRadius * camera.scale || rp.depth + rRadius < riderDepth) continue;
+      const turn = rider.heading === undefined ? item.turn : [Math.cos(rider.heading), Math.sin(rider.heading)];
+      const candidate: StreetActor = { id: rider.id, mesh: riderMesh, at: rider.at, scale: rider.scale, turn, step: 0, ink: rider.ink, body: rider };
+      for (const face of riderMesh.faces) {
+        const z = streetFaceDepth(face, camera, x, y, candidate);
+        if (z > riderDepth) { riderHit = candidate; riderOwner = item; riderDepth = z; }
+      }
+    }
+  }
+  if (riderHit && (!hit || hit === riderOwner || riderDepth >= depth)) {
+    return streetOccludes(mesh, camera, x, y, riderDepth, overlay) ? null : riderHit;
   }
   const vehicle = hit?.vehicleId && (hit.service || (hit.driver && (hit.mode === "drive" || hit.mode === "cart")));
   if (!vehicle && (vehiclesOnly || !hit?.body)) return null;
