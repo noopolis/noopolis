@@ -51,6 +51,9 @@ function AgentSettings({ person }: { person: Person | null }): React.JSX.Element
     <>
       <SelectField title="Runtime" name="runtime" choices={choices} value={runtimeName(person)}
         onChange={(event) => setRuntime(event.currentTarget.value)} />
+      <p className="setting-note">
+        Engine that runs this agent when exported. Daimon, OpenClaw and PicoClaw work out of the box.
+      </p>
       <Field title="Speaking lines (one per round)" name="lines" value={person?.runtime && typeof person.runtime === "object"
         ? person.runtime.options?.lines?.join("\n") : ""} area rows={4} hidden={!scripted} disabled={!scripted} required={scripted} />
       <p className="setting-note" data-runtime-note="" hidden={!runtimes.some(([id, , extra]) => id === runtime && extra)}>
@@ -58,6 +61,9 @@ function AgentSettings({ person }: { person: Person | null }): React.JSX.Element
       </p>
       <fieldset className="agent-memory">
         <legend>Private memory</legend>
+        <p className="setting-note">
+          Mneme stores this agent’s personal notes across sessions; dreaming summarizes older memories on a schedule.
+        </p>
         <Choice name="memory" defaultChecked={memory.enabled} onChange={(event) => {
           const on = event.currentTarget.checked;
           setRemembers(on);

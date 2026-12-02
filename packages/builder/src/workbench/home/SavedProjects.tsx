@@ -56,6 +56,18 @@ export function SavedProjects({ data, ui }: { data: LibraryWorkspace; ui: ViewSt
     if (searchOpen) inputRef.current?.focus();
   }, [searchOpen]);
 
+  React.useEffect(() => {
+    if (!projects.length) return;
+    function onKey(event: KeyboardEvent): void {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((was) => !was);
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [projects.length]);
+
   function closeSearch(): void {
     setSearchOpen(false);
     setQuery("");
