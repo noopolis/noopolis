@@ -7,11 +7,19 @@
   border-left: 1px solid var(--line); padding-left: 14px; color: var(--editor-project-nameplate-ink); font-size: var(--text-label); font-weight: 600;
 }
 .header-actions { gap: 5px; }
+.topbar-project .project-action,
 .header-actions .project-action {
   min-height: 30px; padding: 0 10px; gap: 6px; border: 1px solid transparent; border-radius: var(--radius-sm);
   white-space: nowrap; transition: background-color 0.14s, border-color 0.14s, color 0.14s;
 }
-.header-actions .project-action:not(.outline):not(.world-builder-launch):hover {
+.topbar-project .project-action {
+  background: var(--soft); border-color: var(--glass-line); color: var(--text-strong);
+}
+.topbar-project .project-action:hover,
+.topbar-project .project-action[aria-expanded="true"] {
+  background: var(--soft-hover); border-color: var(--glass-line-hover); color: var(--text-strong);
+}
+.header-actions .project-action:not(.outline):hover {
   background: var(--soft); color: var(--text-strong);
 }
 .header-actions .project-action.outline {
@@ -22,6 +30,7 @@
 }
 .project-action .icon { width: 15px; height: 15px; }
 .header-actions .save-button.pending { color: var(--editor-pending-ink); }
+.topbar-project .project-menu { left: 0; right: auto; width: min(255px, 78vw); }
 .header-actions .project-menu { left: auto; right: 0; width: min(255px, 78vw); }
 .editor-deck {
   display: grid; height: 100%; min-width: 0; min-height: 0;
@@ -73,7 +82,9 @@
 @media (max-width: 600px) {
   .shell, .shell.inspect-open { grid-template-rows: var(--header-height) minmax(0, 1fr) 43px; }
   .topbar { gap: 5px; padding: 0 8px; }
+  .topbar .topbar-project { flex: 1 1 0; min-width: 0; gap: 5px; }
   .topbar .project-nameplate { flex: 1 1 0; max-width: none; }
+  .topbar-project .project-action { padding: 3px 6px; }
   .shell:not([data-page="home"]) .topbar .brand b { display: none; }
   .header-actions { gap: 1px; }
   .header-actions .project-action { padding: 3px 5px; }

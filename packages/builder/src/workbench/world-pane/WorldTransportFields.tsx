@@ -7,9 +7,14 @@ export interface WorldTransportFieldsProps {
   settings: WorldTransport;
   patch: ServicePatch;
   update(patch: ServicePatch): void;
+  canExpandLayout?: boolean | undefined;
+  expandingLayout?: boolean | undefined;
+  onExpandLayout?: ((targetBuses: number) => void) | undefined;
 }
 
-export function WorldTransportFields({ settings, patch, update }: WorldTransportFieldsProps): React.JSX.Element {
+export function WorldTransportFields({
+  settings, patch, update, canExpandLayout, expandingLayout, onExpandLayout,
+}: WorldTransportFieldsProps): React.JSX.Element {
   const local = settings.modes.filter((mode) => !mode.packageId);
   const selected = patch.modes ?? local.filter((mode) => mode.enabled).map((mode) => mode.id);
 
@@ -48,7 +53,14 @@ export function WorldTransportFields({ settings, patch, update }: WorldTransport
           <h3 className="t-caption activity-section-title">Public transit</h3>
         </div>
         <div className="wb-transit-card">
-          <PublicTransportFields settings={settings} patch={patch} update={update} />
+          <PublicTransportFields
+            settings={settings}
+            patch={patch}
+            update={update}
+            canExpandLayout={canExpandLayout}
+            expandingLayout={expandingLayout}
+            onExpandLayout={onExpandLayout}
+          />
         </div>
       </section>
     </>

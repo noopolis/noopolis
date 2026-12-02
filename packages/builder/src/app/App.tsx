@@ -13,7 +13,7 @@ import { Inspector } from "../workbench/inspector/index.ts";
 import type { LibraryStore } from "../workbench/library/index.ts";
 import { ProjectOutline, type OutlineAction } from "../workbench/outline/index.ts";
 import type { ViewState } from "../workbench/shared/index.ts";
-import { WorldBuilderDrawer, WorldBuilderToggle } from "../workbench/world-pane/index.ts";
+import { WorldBuilderDrawer } from "../workbench/world-pane/index.ts";
 import { BrowseWorkspace } from "./BrowseWorkspace.tsx";
 import { EditorSurface, WorldPreview, type EditorSurfaceProps } from "./EditorSurface.tsx";
 import { TopBar, WorkspaceNav } from "./Navigation.tsx";
@@ -57,16 +57,7 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
       }
       data-page={ui.page}
     >
-      <TopBar
-        data={data}
-        project={project}
-        ui={ui}
-        worldBuilder={
-          ui.page === "map" && (
-            <WorldBuilderToggle open={worldBuilder} onToggle={() => editor.tools.setWorldBuilder(!worldBuilder)} />
-          )
-        }
-      />
+      <TopBar data={data} project={project} ui={ui} />
       <aside className="rail">
         <WorkspaceNav page={ui.page} hasProject outline={ui.page === "map" ? outline : undefined} />
       </aside>

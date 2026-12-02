@@ -37,9 +37,10 @@ export function streetToolbar(pane: HTMLElement, plan: unknown, ui: { cityTab?: 
   toggle.type = "button";
   toggle.className = "city-intervene-toggle";
   toggle.setAttribute("aria-label", "Intervene");
+  toggle.title = "Edit street sections while the simulation runs";
   toggle.setAttribute("aria-expanded", String(open));
   toggle.setAttribute("aria-controls", "city-panel-act");
-  toggle.append(iconNode("edit"), span("Intervene"), iconNode("down"));
+  toggle.append(iconNode("edit"), span("Edit street"), iconNode("down"));
   act.className = "city-toolbar-panel";
   act.id = "city-panel-act";
   act.dataset["cityPanel"] = "act";

@@ -2,7 +2,7 @@ import type { Person, Society } from "@noopolis/model";
 import { applyDailyRoutines, routineCandidates } from "./daily-routines.ts";
 import { applyWorldActivities, type ActivityChoices } from "./world-activities.ts";
 import { resizeWorldPopulation, sealWorldPopulation } from "./world-population.ts";
-import { applyWorldTransport, type TransportPatch } from "./world-transport.ts";
+import { applyWorldTransport, readWorldTransport, type TransportPatch } from "./world-transport.ts";
 import type { FacilityChoices, PopulationInfo } from "./world-types.ts";
 
 // The totals typed into the world builder: whole numbers as text or numbers, absent when untouched.
@@ -40,4 +40,61 @@ export function planWorldDraft(original: Society, populated: Society, transport:
   }
   draft = applyWorldActivities(draft, activities, { newRoutineIds: candidates.map(person => person.id) });
   return sealWorldPopulation(draft, draft.people.map(person => person.id), populated);
+}
+
+export interface ExpandedStreetLayout {
+  houses: number;
+  agents: number;
+  maxBuses: number;
+}
+
+// Expands the street layout by adding houses and residents until the street grid has enough
+// bus bays and stops for targetBuses, returning null when the project size ceiling is reached.
+export function expandStreetLayoutForBuses(
+  project: Society,
+  info: PopulationInfo,
+  current: { houses: number; agents: number },
+  targetBuses: number,
+  facilities: FacilityChoices = {},
+): ExpandedStreetLayout | null {
+  if (!info.supportsHouses) return null;
+  const maxAdd = Math.min(info.maxHouses - current.houses, info.maxAgents - current.agents);
+  if (maxAdd <= 0) return null;
+  const probe = (add: number): number => {
+    const draft = sizeWorldDraft(
+      project,
+      { houses: current.houses + add, agents: current.agents + add },
+      info,
+      facilities,
+    );
+    return readWorldTransport(draft, { capacity: true }).buses.max ?? 0;
+  };
+  let lo = 0;
+  let hi = 0;
+  let step = 16;
+  let hitMax = 0;
+  while (hi < maxAdd) {
+    hi = Math.min(maxAdd, hi + step);
+    const maxBuses = probe(hi);
+    if (maxBuses >= targetBuses) {
+      hitMax = maxBuses;
+      break;
+    }
+    lo = hi;
+    step = Math.min(step * 2, 128);
+  }
+  if (hitMax < targetBuses) return null;
+  let best = hi;
+  let bestMax = hitMax;
+  while (best - lo > 8) {
+    const mid = Math.floor((lo + best) / 2);
+    const maxBuses = probe(mid);
+    if (maxBuses >= targetBuses) {
+      best = mid;
+      bestMax = maxBuses;
+    } else {
+      lo = mid;
+    }
+  }
+  return { houses: current.houses + best, agents: current.agents + best, maxBuses: bestMax };
 }

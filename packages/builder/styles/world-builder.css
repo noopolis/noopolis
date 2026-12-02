@@ -1,13 +1,16 @@
-/* Tonal World builder toggle in the topbar + right-hand frosted-glass drawer over the live 3D world. */
+/* Tonal World builder toggle in the left HUD + right-hand frosted-glass drawer over the live 3D world. */
+.world-hud-builder-btn,
 .header-actions .world-builder-launch {
   color: var(--tone-ink);
   border: 1px solid color-mix(in srgb, var(--tone-line) 46%, transparent);
   background: var(--tone-fill);
 }
+.world-hud-builder-btn:hover,
 .header-actions .world-builder-launch:hover {
   background: var(--tone-hover);
   border-color: color-mix(in srgb, var(--tone-line) 72%, transparent);
 }
+.world-hud-builder-btn[aria-pressed="true"],
 .header-actions .world-builder-launch[aria-pressed="true"] {
   background: var(--tone-hover);
   border-color: var(--tone-line);
@@ -159,6 +162,29 @@
   color: var(--text-muted);
   font-size: var(--text-xs);
   line-height: var(--leading-normal);
+}
+
+.wb-bus-cap {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.wb-bus-cap[data-over-cap="true"] {
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--error-line);
+  border-radius: var(--radius-sm);
+  background: var(--error-surface);
+}
+
+.wb-bus-cap[data-over-cap="true"] small {
+  color: var(--world-builder-form-error-ink);
+}
+
+.wb-expand-btn {
+  justify-self: start;
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-xs);
 }
 
 .service-choice {

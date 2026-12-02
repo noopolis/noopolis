@@ -138,6 +138,16 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         toast((behaviors.choices.find(([ref]) => ref === id)?.[1] ?? "Default behavior") + " now runs " + project.name + ".");
         break;
       }
+      case "world-builder": {
+        const open = !ui.worldBuilderOpen;
+        if (open) {
+          Object.assign(ui, { shelf: false, sessionActivityOpen: false, inspectorOpen: false, mobileInspector: false, worldBuilderOpen: true });
+        } else {
+          ui.worldBuilderOpen = false;
+        }
+        render();
+        break;
+      }
       case "close-inspector":
         Object.assign(ui, { inspectorOpen: false, mobileInspector: false, sessionActivityOpen: false, worldBuilderOpen: false });
         render();

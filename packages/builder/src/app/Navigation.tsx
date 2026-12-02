@@ -145,10 +145,9 @@ export interface TopBarProps {
   project: Society | null | undefined;
   ui: ViewState;
   children?: React.ReactNode;
-  worldBuilder?: React.ReactNode;
 }
 
-export function TopBar({ data, project, ui, children, worldBuilder }: TopBarProps): React.JSX.Element {
+export function TopBar({ data, project, ui, children }: TopBarProps): React.JSX.Element {
   const editing = project && (ui.page === "map" || ui.page === "agents") ? project : null;
   return (
     <header className="topbar">
@@ -157,14 +156,10 @@ export function TopBar({ data, project, ui, children, worldBuilder }: TopBarProp
       </AppLink>
       {children}
       {editing && (
-        <span className="project-nameplate" title={editing.name}>
-          {editing.name}
-        </span>
-      )}
-      {ui.page === "map" && <ViewPicker ui={ui} />}
-      {editing && (
-        <div className="header-actions">
-          {worldBuilder}
+        <div className="topbar-project">
+          <span className="project-nameplate" title={editing.name}>
+            {editing.name}
+          </span>
           <div className="society-chooser">
             <TopAction
               action="nav"
@@ -176,6 +171,11 @@ export function TopBar({ data, project, ui, children, worldBuilder }: TopBarProp
             />
             {ui.navOpen && <ProjectMenu data={data} project={editing} />}
           </div>
+        </div>
+      )}
+      {ui.page === "map" && <ViewPicker ui={ui} />}
+      {editing && (
+        <div className="header-actions">
           <TopAction action="project-settings" label="Settings" icon="settings" />
           {isSummitReplay(editing) && (
             <TopAction action="summit-replay" label="Open replay" icon="globe" className="replay-open" />
