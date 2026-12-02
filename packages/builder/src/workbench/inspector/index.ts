@@ -4,3 +4,4 @@ export { Inspector } from "./Inspector.tsx";
 export { createEditing, type EditingContext } from "./editing.ts";
 export { editSimulation } from "./SimulationPanel.tsx";
 export { changeAccess } from "./ToolsPanel.tsx";
+export { openRepoResourceForm } from "./RepoResourceForm.tsx";
