@@ -5,9 +5,10 @@
   grid-template-columns: 60px minmax(0, 1fr);
   grid-template-rows: 58px minmax(0, 1fr);
   overflow: hidden;
+  --inspect-width: clamp(320px, 26vw, 372px);
 }
-.shell.inspect-open {
-  grid-template-columns: 60px minmax(0, 1fr) clamp(320px, 26vw, 372px);
+.shell.inspect-open:not([data-page="map"]) {
+  grid-template-columns: 60px minmax(0, 1fr) calc(var(--inspect-width) + 24px);
 }
 .topbar {
   grid-column: 1/-1;
@@ -104,10 +105,11 @@
 }
 .popover {
   position: absolute;
-  background: var(--workspace-popover-fill);
-  border: 1px solid var(--workspace-popover-line);
-  border-radius: 10px;
-  box-shadow: 0 16px 48px var(--workspace-popover-shadow);
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(16px) saturate(1.15);
   padding: 7px;
   z-index: 15;
 }

@@ -1,9 +1,10 @@
 dialog {
-  border: 1px solid var(--forms-dialog-line);
-  background: var(--forms-dialog-fill);
-  border-radius: 12px;
+  border: 1px solid var(--glass-line);
+  background: var(--glass-strong);
+  backdrop-filter: blur(18px) saturate(1.15);
+  border-radius: var(--radius-lg);
   color: var(--ink);
-  box-shadow: 0 20px 90px var(--forms-dialog-shadow);
+  box-shadow: var(--glass-shadow);
   padding: 0;
   width: min(480px, calc(100% - 26px));
   max-height: min(88dvh, 850px);
@@ -11,7 +12,7 @@ dialog {
 .field[hidden] { display: none; }
 dialog::backdrop {
   background: var(--forms-dialog-fill-2);
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(6px);
 }
 dialog form {
   display: flex;
