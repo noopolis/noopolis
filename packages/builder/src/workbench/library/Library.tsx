@@ -110,7 +110,6 @@ export function LibraryHeader({ library }: { library: LibraryBrowser }): React.J
   const searchLabel = label ? (label.startsWith("MCP") ? label : label.toLowerCase()) : "";
   return (
     <div className="library-heading">
-      <h1>Library</h1>
       <label className="project-search library-search">
         <Icon name="search" />
         <input
@@ -208,7 +207,7 @@ export function LibraryResults({ library, project, data, libraries, world, onAct
   return <>
     {label && (
       <header className="library-page-head">
-        <h2>{label}</h2>
+        <h1>{label}</h1>
         {help && <p className="category-help">{help}</p>}
       </header>
     )}

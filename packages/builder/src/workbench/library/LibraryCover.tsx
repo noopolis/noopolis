@@ -15,6 +15,9 @@ function TeamChart({ design }: { design: Society }): React.JSX.Element {
   const pair = tie && [nodes.get(tie.from), nodes.get(tie.to)].filter((n): n is Team | Person => !!n);
   const members: (Team | Person)[] = pair || design.people.slice(0, 3);
   const others = design.people.filter((p) => !members.includes(p));
+  const maxColleagues = 2;
+  const visibleOthers = others.slice(0, maxColleagues);
+  const extraCount = others.length - visibleOthers.length;
   function member(node: Team | Person): React.JSX.Element {
     return <div className="chart-member" key={node.id}>
       <span className="mini-face">{isPerson(node) ? <Portrait agent={node} /> : <Icon name="people" />}</span>
@@ -29,12 +32,13 @@ function TeamChart({ design }: { design: Society }): React.JSX.Element {
       </React.Fragment>)}
       {!members.length && <span>{root.name}</span>}
     </div>
-    {!!others.length && <div className="chart-colleagues">
-      {others.slice(0, 3).map((p) => <span key={p.id}><i className="mini-face"><Portrait agent={p} /></i>
-        <span><strong>{p.name}</strong>{p.role && <small>{p.role}</small>}</span></span>)}
-      {others.length > 3 && <small>+{others.length - 3} more</small>}
+    {!!visibleOthers.length && <div className="chart-colleagues">
+      {visibleOthers.map((p) => <span className="chart-colleague-chip" key={p.id}>
+        <i className="mini-face"><Portrait agent={p} /></i>
+        <span>{p.name}</span>
+      </span>)}
+      {extraCount > 0 && <span className="chart-colleague-more">+{extraCount}</span>}
     </div>}
-    {typeof root.dynamics === "string" && root.dynamics && <p>{root.dynamics}</p>}
   </div>;
 }
 
