@@ -193,10 +193,15 @@ export function LibrarySources({
                 />
               </label>
               <p className="field-hint">
-                Point to any hosted <code>noopolis.library.v1</code> index.{" "}
-                <a className="library-example" href={pageUrl("examples/library/index.json")} target="_blank" rel="noopener noreferrer">
-                  See an example JSON index
-                </a>
+                Point to any hosted <code>noopolis.library.v1</code> index.
+                {typeof location !== "undefined" && location.protocol !== "file:" && (
+                  <>
+                    {" "}
+                    <a className="library-example" href={new URL("library.json", pageUrl("home")).href} target="_blank" rel="noopener noreferrer">
+                      See an example JSON index
+                    </a>
+                  </>
+                )}
               </p>
             </form>
           ) : (

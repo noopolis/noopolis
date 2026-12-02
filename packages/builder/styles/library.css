@@ -121,10 +121,10 @@
   gap: .35rem; padding: .3rem .65rem; border: 1px solid var(--library-skin-preview-action-line); border-radius: 1rem;
   background: var(--library-skin-preview-action-fill); color: var(--library-skin-preview-action-ink); font-size: var(--text-label); line-height: 1.3;
 }
-.skin-preview-action::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
+.skin-preview-action::after, .skin-preview-hit::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
 .skin-preview-action .icon { width: .9rem; height: .9rem; }
 .skin-preview-action:hover, .skin-preview-action:focus-visible { border-color: var(--lime); }
-.skin-card .card-actions button { position: relative; z-index: 1; }
+.skin-card .card-actions button:not(.skin-preview-hit) { position: relative; z-index: 1; }
 .preset-card .card-actions:empty { display: none; }
 .library-grid .asset-mark {
   display: flex;
@@ -201,7 +201,7 @@
 .library-empty-state p { color: var(--text-muted); font-size: var(--text-md); line-height: var(--leading-normal); max-width: 42ch; }
 .empty-state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-1); }
 .card-customize { flex: 0 0 auto; }
-.team-chart { display: grid; align-content: center; justify-items: center; gap: .75rem; padding: 1rem; }
+.team-chart { display: grid; align-content: center; justify-items: center; gap: .75rem; min-height: 11.5rem; padding: 1rem; }
 .chart-members { display: flex; justify-content: center; align-items: flex-start; gap: .5rem; width: 100%; }
 .chart-member { display: grid; justify-items: center; text-align: center; gap: .2rem; min-width: 0; flex: 0 1 8rem; overflow-wrap: anywhere; }
 .chart-member small, .chart-tie, .team-chart p { font-size: var(--text-label); line-height: 1.4; color: var(--ink-soft); }

@@ -107,6 +107,7 @@ export function LibraryHeader({ library }: { library: LibraryBrowser }): React.J
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
+  const searchLabel = label ? (label.startsWith("MCP") ? label : label.toLowerCase()) : "";
   return (
     <div className="library-heading">
       <h1>Library</h1>
@@ -117,8 +118,8 @@ export function LibraryHeader({ library }: { library: LibraryBrowser }): React.J
           type="search"
           value={query}
           disabled={!label}
-          aria-label={label ? "Search " + label.toLowerCase() : "Search library"}
-          placeholder={label ? "Search " + label.toLowerCase() + "…" : "Search library…"}
+          aria-label={searchLabel ? "Search " + searchLabel : "Search library"}
+          placeholder={searchLabel ? "Search " + searchLabel + "…" : "Search library…"}
           onChange={(e) => setQuery(e.target.value)}
         />
         <kbd className="search-kbd" aria-hidden="true">⌘K</kbd>

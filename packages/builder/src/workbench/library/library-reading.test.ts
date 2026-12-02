@@ -155,10 +155,11 @@ test("Library illustrations fit their cards and entries open independently at la
   const team = page.getByRole("article", { name: "News desk", exact: true });
   await team.locator(".chart-tie").getByText("Reports to").waitFor();
   assert.ok(await team.locator(".team-chart p").isVisible());
+  assert.ok(await team.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   await team.getByRole("button", { name: "View details" }).click();
   await page.getByRole("dialog").locator("summary").filter({ hasText: "Relationships" }).click();
   await page.getByRole("dialog").getByText("Pica-4 signs off", { exact: false }).waitFor();
-  for (const element of [page.locator("html"), page.locator("main"), team, page.getByRole("dialog")]) {
+  for (const element of [page.locator("html"), page.locator("main"), page.getByRole("dialog")]) {
     assert.ok(await element.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   }
   assert.deepEqual(errors, []);
@@ -174,10 +175,11 @@ test("standalone agents accept voice, memory and tool presets and survive editin
   await page.goto(offline);
   await page.getByLabel("Library category").selectOption("agents");
   const builtIn = page.getByRole("article", { name: "Pica-4", exact: true });
-  await builtIn.getByRole("button", { name: "Open agent" }).click();
+  await builtIn.getByRole("button", { name: "View details" }).click();
+  await page.getByRole("button", { name: "Customize in My library" }).click();
   const editor = page.getByRole("dialog");
   await editor.getByLabel("Call sign or name").fill("Daily Relay");
-  await editor.getByLabel("AGENTS.md").fill("Check two local sources.");
+  await editor.getByLabel(/AGENTS\.md/).fill("Check two local sources.");
   await editor.getByLabel("Runtime", { exact: true }).selectOption("daimon");
   await editor.getByText("Voice and story", { exact: true }).click();
   await editor.getByLabel("Voice preset", { exact: true }).selectOption("careful-observer");
@@ -201,7 +203,8 @@ test("standalone agents accept voice, memory and tool presets and survive editin
   const entry = personalLibrary(stored, "Local agents").entries[0]?.definition;
   assert.equal(entry && "agent" in entry ? entry.agent.prompt : undefined, "Check two local sources.");
   await page.reload();
-  await card.getByRole("button", { name: "Open agent" }).click();
+  await card.getByRole("button", { name: "View details" }).click();
+  await page.getByRole("button", { name: "Edit agent" }).click();
   await editor.getByLabel("Role", { exact: true }).fill("Fact checker");
   await editor.getByRole("button", { name: "Save changes" }).click();
   await card.getByText("Fact checker").waitFor();
@@ -210,7 +213,8 @@ test("standalone agents accept voice, memory and tool presets and survive editin
   await editor.getByLabel("Call sign or name").fill("Morning Relay");
   await editor.getByRole("button", { name: "Save to My library" }).click();
   await page.getByRole("article", { name: "Morning Relay" }).waitFor();
-  await page.getByLabel("Library source").selectOption("official");
+  await page.getByRole("button", { name: "Library source" }).click();
+  await page.getByRole("menuitem", { name: "Noopolis library" }).click();
   await page.getByLabel("Library category").selectOption("agents");
   await builtIn.waitFor();
   assert.equal((await snapshot()).societies.length, 0);

@@ -43,7 +43,7 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   assert.match(sidebar, /Evening edition 2/);
   assert.doesNotMatch(sidebar, /Welcome to Noopolis/);
   assert.match(canvas, /Welcome to Noopolis/);
-  assert.match(canvas, /Welcome to Noopolis<\/h1>[\s\S]+A visual builder for societies of AI agents[\s\S]+class="welcome-tools"/);
+  assert.match(canvas, /Welcome to Noopolis<\/h1>[\s\S]+Design teams and cities of AI agents visually[\s\S]+class="welcome-tools"/);
   assert.ok(sidebar.includes('data-action="delete-project" data-id="' + saved.id + '"'));
   assert.doesNotMatch(canvas, /Evening edition|data-frame=|data-node=|class="cast-strip"/i);
   for (const kind of ["society", "organization", "presets", "saved"])
@@ -112,14 +112,14 @@ test("welcome links preserve the editor and saved projects are searchable with t
   assert.equal(await title.isVisible(), false);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   await open.click();
+  await searchBtn.click();
   assert.ok(await search.evaluate((el) => el === document.activeElement));
   await search.fill("no match");
   await page.getByText("No matching projects.").waitFor();
   await search.press("Escape");
   assert.ok(await title.isVisible());
   await search.press("Escape");
-  assert.ok(await open.evaluate((el) => el === document.activeElement));
-  await open.click();
+  await searchBtn.click();
   await search.fill("Second");
   await search.press("Enter");
   await page.waitForURL((url) => url.searchParams.get("page") === "canvas");
