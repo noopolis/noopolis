@@ -42,6 +42,7 @@ export * from "./behavior/behavior.ts";
 export * from "./behavior/catalog.ts";
 export * from "./registry/entries.ts";
 export * from "./export/spawnfile.ts";
+export * from "./export/git-resources.ts";
 export * from "./export/street-world-source.ts";
 export * from "./civics/civics-schema.ts";
 export * from "./civics/civics-rules.ts";

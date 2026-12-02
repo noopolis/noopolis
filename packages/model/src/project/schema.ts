@@ -74,6 +74,25 @@ export const surfacesSchema = z.looseObject({
   moltnet: z.array(z.looseObject({ network: z.string().optional(), rooms: record.optional() })).optional(),
 });
 
+export const repoHarnessSchema = z.looseObject({
+  setup: z.string().optional(),
+  test: z.string().optional(),
+  lint: z.string().optional(),
+  conventions: z.string().optional(),
+  mcpTool: z.boolean().optional(),
+});
+
+export const gitResourceSchema = z.looseObject({
+  id: z.string(),
+  name: z.string(),
+  url: z.string(),
+  branch: z.string().optional(),
+  mount: z.string(),
+  mode: z.enum(["mutable", "readonly"]),
+  sharing: z.enum(["team", "per_agent"]),
+  harness: repoHarnessSchema.optional(),
+});
+
 // Fields every node of the graph (the society, its teams and its people) may carry.
 const nodeFields = {
   id: z.string(),
@@ -82,6 +101,7 @@ const nodeFields = {
   soul: z.string().optional(),
   seed: z.string().optional(),
   toolsets: z.array(toolsetSchema).optional(),
+  resources: z.array(gitResourceSchema).optional(),
   memory: z.array(memoryBindingSchema).optional(),
   networks: z.array(networkSchema).optional(),
   position: positionSchema.optional(),
@@ -213,6 +233,8 @@ export const societySchema = z.looseObject({
 export type Position = z.infer<typeof positionSchema>;
 export type Connection = z.infer<typeof connectionSchema>;
 export type Toolset = z.infer<typeof toolsetSchema>;
+export type RepoHarness = z.infer<typeof repoHarnessSchema>;
+export type GitResource = z.infer<typeof gitResourceSchema>;
 export type MemoryBinding = z.infer<typeof memoryBindingSchema>;
 export type Network = z.infer<typeof networkSchema>;
 export type Trip = z.infer<typeof tripSchema>;

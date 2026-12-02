@@ -7,6 +7,7 @@ import { filterArchive, filterTar } from "../project/tool-wiring.ts";
 import { addScriptedHarness } from "./scripted-export.ts";
 import { civicOrderDoc, civicRoleDoc, civicsBundle, civicsTar, wireRulebook } from "../civics/civics-spawnfile.ts";
 import { civicSimfile } from "../civics/civics-simfile.ts";
+import { gitResourceYaml, repoHarnessDoc, repoMcpConnections } from "./git-resources.ts";
 import { agentDoc, teamDoc, withSection } from "./spawnfile-docs.ts";
 import type { ExportModel, ExportPerson, ExportRelation, ExportRoot, ExportTeam } from "./spawnfile-model.ts";
 export type { ExportModel, ExportPerson, ExportRelation, ExportRoot, ExportTeam } from "./spawnfile-model.ts";
@@ -85,6 +86,7 @@ const normalize = (society: Society): ExportModel => {
     prompt: society.prompt,
     networks: society.networks,
     memory: society.memory,
+    resources: society.resources,
     id: checkId(society.id, "society.id"),
     name: text(society.name, "society.name") || society.id,
     description: manifestText(society.description, "society.description"),
@@ -117,6 +119,7 @@ const normalize = (society: Society): ExportModel => {
       prompt: raw.prompt as string | undefined,
       networks: raw.networks as Network[] | undefined,
       memory: raw.memory as MemoryBinding[] | undefined,
+      resources: raw.resources as ExportTeam["resources"],
       id,
       parentId,
       mode,
@@ -144,6 +147,10 @@ const normalize = (society: Society): ExportModel => {
       if (!teams.has(teamId)) fail(`${at}.teamIds references unknown team ${q(teamId)}.`);
       if (teamIds.indexOf(teamId) !== i) fail(`${at}.teamIds lists team ${q(teamId)} twice.`);
     });
+    const scopeNodes = scopes(society, raw);
+    const baseTools = effectiveConnections(society, raw);
+    const repoTools = repoMcpConnections(scopeNodes.flatMap((group) => group.resources || []))
+      .filter((c) => !baseTools.some((b) => b.name === c.name));
     people.set(id, {
       id,
       teamIds,
@@ -158,10 +165,10 @@ const normalize = (society: Society): ExportModel => {
         if (!validTrip(trip as Loose)) fail(`${at} has an invalid journey.`);
         return trip as Trip;
       }),
-      tools: effectiveConnections(society, raw),
+      tools: [...baseTools, ...repoTools],
       toolNotes: [
         ...new Set(
-          scopes(society, raw).flatMap((group) =>
+          scopeNodes.flatMap((group) =>
             (group.toolsets || []).filter((a) => a.notes?.trim()).map((a) => a.notes as string),
           ),
         ),
@@ -276,7 +283,10 @@ const teamManifest = (team: ExportTeam, personRef: (id: string) => string, teamR
   const lines = header("team", team.id, team.summary);
   lines.push("", `mode: ${team.mode}`);
   if (team.mode === "hierarchical") lines.push(`lead: ${q(team.leadId)}`);
-  lines.push("", "shared:", "  workspace:", "    docs:", "      system: TEAM.md", "", "members:");
+  lines.push("", "shared:", "  workspace:", "    docs:", "      system: TEAM.md");
+  const resourceLines = gitResourceYaml(team.resources);
+  if (resourceLines.length) lines.push(...resourceLines);
+  lines.push("", "members:");
   for (const id of team.people) lines.push(`  - id: ${q(id)}`, `    ref: ${q(personRef(id))}`);
   for (const id of team.children) lines.push(`  - id: ${q(id)}`, `    ref: ${q(teamRef(id))}`);
   if (team.networks?.length) lines.push("", yamlText({ networks: team.networks }).trimEnd());
@@ -310,8 +320,9 @@ export const compileProject = (society: Society, liveSession: LiveSessionFiles):
       (id) => up + "agents/" + id,
       (id) => "./teams/" + id,
     );
-    files[prefix + "TEAM.md"] = team.prompt === undefined ? teamDoc(model, team, isSociety)
+    const baseDoc = team.prompt === undefined ? teamDoc(model, team, isSociety)
       : withSection(team.prompt, "Civic order", team.id === model.civic.home ? model.civic.order : "");
+    files[prefix + "TEAM.md"] = withSection(baseDoc, "Repository harness", repoHarnessDoc(team.resources));
   }
   for (const person of people.values()) {
     const path = "agents/" + person.id + "/";
