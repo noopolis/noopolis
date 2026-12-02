@@ -61,11 +61,19 @@ export function sessionInput(files: Readonly<ProjectFiles>): SessionInput {
     minimum: Object.values(nav.foot_clearance || {}).reduce((min, size) => Math.min(min, size), nav.foot_spacing),
     starts: Object.fromEntries(Object.entries(nav.foot_starts || {}).map(([id, node]) => [id, nav.nodes?.[node]])),
   };
-  return { settings, world, manifests, seed: parsed.clock.seed, organizationRoot, publicVariables, places: parsed.places || {},
+  const minutesPerTick = tickMinutes(parsed.clock);
+  const clockSpeed = typeof parsed.clock.speed === "number" && Number.isFinite(parsed.clock.speed) && parsed.clock.speed > 0
+    ? parsed.clock.speed
+    : undefined;
+  const effectiveSettings = settings.speed === undefined && clockSpeed !== undefined
+    ? { ...settings, speed: clockSpeed }
+    : settings;
+  return { settings: effectiveSettings, world, manifests, seed: parsed.clock.seed, organizationRoot, publicVariables, places: parsed.places || {},
+    minutesPerTick,
     ...(pedestrianClearance && { physicalWalk: true, pedestrianClearance }),
     ...(parsed.navigation && { roadSections: roadSections(parsed.navigation), roadChanges: parsed.navigation.changes ?? [] }),
     ...(bodySizes && { bodySizes }),
-    ...(Object.keys(transitStops).length > 0 && { transitStops, minutesPerTick: tickMinutes(parsed.clock) }),
+    ...(Object.keys(transitStops).length > 0 && { transitStops }),
     ...(Object.keys(terminals).length > 0 && { terminals }),
     privateVehicles: vehicleDeclarations(parsed) };
 }

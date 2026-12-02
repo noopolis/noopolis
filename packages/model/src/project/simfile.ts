@@ -1,5 +1,5 @@
 // The parts of a Simfile world document that Noopolis reads and writes. Authored worlds may hold more.
-export interface SimClock { seed?: string; tick?: string; sim_per_tick?: string; [key: string]: unknown }
+export interface SimClock { seed?: string; tick?: string; sim_per_tick?: string; speed?: number; [key: string]: unknown }
 export interface SimVariable {
   scope?: string;
   range?: string;

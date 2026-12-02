@@ -9,7 +9,8 @@ import { SkyDial } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { LawPanel, lawLine, type LawEntry } from "./LawPanel.tsx";
 import { LiveSettings } from "./LiveSettings.tsx";
-import { LiveTransit, LiveVehicles } from "./LiveVehicles.tsx";
+import { SessionActivitySidebar } from "./SessionActivitySidebar.tsx";
+import { defaultPlaybackSpeed, stepIntervalMs } from "./live-speed.ts";
 import { afterLayers, LoadProgress, trackLayer, worldsSettled } from "../shared/index.ts";
 import { recordLiveFrame } from "../inspector/agent-pov.ts";
 import { eventLines, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
@@ -25,6 +26,8 @@ export interface LivePlaybackProps {
   target: HTMLElement | null;
   handle: React.RefObject<LiveView | null>;
   persist(placesChanged?: boolean, options?: { keepPlaying?: boolean }): void;
+  activityOpen?: boolean;
+  onActivityChange?(open: boolean): void;
 }
 
 type Frame = FrameReply["frame"];
@@ -33,7 +36,7 @@ interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | null | 
 
 const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function LivePlayback({ project, revision, target, handle, persist }: LivePlaybackProps): React.JSX.Element | null {
+export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange }: LivePlaybackProps): React.JSX.Element | null {
   // The session input compiles on a worker once the world's layout and meshes are in: the main thread stays free,
   // and the compile never competes with the meshes for a busy machine's cores.
   // The dock reads as busy while an input compiles, so a test or a script knows a restart may still come.
@@ -81,7 +84,30 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
     document.addEventListener("visibilitychange", changed);
     return () => document.removeEventListener("visibilitychange", changed);
   }, []);
-  const [speed, setSpeed] = React.useState(1), [panel, setPanel] = React.useState("");
+  const [speed, setSpeedState] = React.useState(() => defaultPlaybackSpeed(project));
+  const speedOverridden = React.useRef(false);
+  const setSpeed = (next: number): void => {
+    speedOverridden.current = true;
+    setSpeedState(next);
+  };
+  React.useEffect(() => {
+    if (!speedOverridden.current && prepared?.input) {
+      setSpeedState(defaultPlaybackSpeed(project, prepared.input));
+    }
+  }, [project, prepared?.input]);
+  const [panel, setPanel] = React.useState<"" | "settings" | "laws">("");
+  const [localActivity, setLocalActivity] = React.useState(false);
+  const showActivity = onActivityChange ? !!activityOpen : localActivity;
+  const setActivity = (open: boolean): void => {
+    if (open) setPanel("");
+    if (onActivityChange) onActivityChange(open);
+    else setLocalActivity(open);
+  };
+  const togglePanel = (next: "settings" | "laws"): void => {
+    if (showActivity) setActivity(false);
+    setPanel(panel === next ? "" : next);
+  };
+  const stepMs = stepIntervalMs(prepared?.input?.minutesPerTick, speed);
   const [entries, setEntries] = React.useState<LogLine[]>([]);
   const [laws, setLaws] = React.useState<LawEntry[]>([]);
   const trigger = React.useRef<HTMLButtonElement>(null), settingsTrigger = React.useRef<HTMLButtonElement>(null), heading = React.useRef<HTMLHeadingElement>(null);
@@ -190,9 +216,9 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
       return;
     }
     let raf = 0, drawn = -Infinity;
-    const start = performance.now() - (state.fraction ?? 0) * 650 / speed;
+    const start = performance.now() - (state.fraction ?? 0) * stepMs;
     const paint = (now: number): void => {
-      const part = Math.min(1, (now - start) / (650 / speed));
+      const part = Math.min(1, (now - start) / stepMs);
       if (part >= 1 || now - drawn >= 16) {
         state.fraction = part;
         state.shown = blend(part);
@@ -203,7 +229,7 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
     };
     raf = requestAnimationFrame(paint);
     return () => cancelAnimationFrame(raf);
-  }, [target, output, running, speed, handle, visible]);
+  }, [target, output, running, stepMs, handle, visible]);
   function command(type: "step" | "loop" | "restart"): void {
     if (busy.current || !worker.current) return;
     pending(true);
@@ -215,19 +241,25 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
       if (!busy.current) setRunning(false);
       return;
     }
-    const clock = setTimeout(() => command(output.done ? "loop" : "step"), 650 / speed);
+    const clock = setTimeout(() => command(output.done ? "loop" : "step"), stepMs);
     return () => clearTimeout(clock);
-  }, [target, running, output, looping, speed, error, visible]);
+  }, [target, running, output, looping, stepMs, error, visible]);
+  const activeSurface = showActivity ? "activity" : panel;
   React.useEffect(() => {
-    if (!panel) return;
+    if (!activeSurface) return;
     heading.current?.focus({ preventScroll: true });
     const escape = (e: KeyboardEvent): void => {
       if (e.key === "Escape" && !(e.target instanceof Element && e.target.closest("dialog"))) { e.stopPropagation(); close(); }
     };
     document.addEventListener("keydown", escape, true);
     return () => document.removeEventListener("keydown", escape, true);
-  }, [panel]);
+  }, [activeSurface]);
   function close(): void {
+    if (showActivity) {
+      trigger.current?.focus();
+      setActivity(false);
+      return;
+    }
     (panel === "settings" ? settingsTrigger : trigger).current?.focus();
     setPanel("");
   }
@@ -275,43 +307,63 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
     persist(placesChanged || transportChanged);
     setRunning(true);
   }
-  return createPortal(<div className="live-dock" aria-label="Live simulation" aria-busy={stepping || compiling} data-live-tick={output?.frame.tick} data-live-loop={output?.frame.loop}>
-    <div className="live-strip">
-      {!failure && <button type="button" className="live-play" aria-label={running ? "Pause live simulation" : "Play live simulation"} onClick={() => {
-        if (!running && output?.done) command("restart");
-        setRunning(!running);
-      }}><span aria-hidden="true">{running ? "Ⅱ" : "▶"}</span></button>}
-      <button type="button" ref={trigger} aria-label="Show session activity" aria-expanded={panel === "activity"} onClick={() => setPanel(panel === "activity" ? "" : "activity")}>
-        {/* Before the first frame the dial and the sky line keep their places, so the clock never moves. */}
-        {minute !== undefined && !failure ? <SkyDial face={face} state={{ minute, cloud: w?.cloud ?? 0, rain: w?.rain ?? 0, wind: w?.wind ?? 0 }} />
-          : !output && !failure && <span className="sky-dial sky-dial-pending" aria-hidden="true" />}
-        <span className="live-clock"><span className="live-time"><span className={"live-dot" + (running && !failure ? " on" : "")} />
-          {failure ? "Session issue" : minute !== undefined ? timeText(minute) : "Opening"}</span>
-        {(sky || (!output && !failure)) && <span className="live-sky">{sky || " "}</span>}</span></button>
-      {project.civics && <button type="button" className="live-laws" aria-label="Show law history" aria-expanded={panel === "laws"} onClick={() => setPanel(panel === "laws" ? "" : "laws")}>Laws</button>}
-      <button type="button" ref={settingsTrigger} aria-label="Edit live session" aria-expanded={panel === "settings"} onClick={() => setPanel(panel === "settings" ? "" : "settings")}>Session</button>
-    </div>
-    {panel && <section className="live-popover" role="region" aria-label={titles[panel] ?? panel}>
-      <header><h2 tabIndex={-1} ref={heading}>{titles[panel]}</h2><button type="button" aria-label="Close session panel" onClick={close}>×</button></header>
-      {failure && <p role="alert">{failure}</p>}
-      {panel === "laws" && <LawPanel project={project} live={laws} tick={output?.frame.tick} />}
-      {panel === "settings" && input && <LiveSettings project={project} input={input} onSave={save} close={close} />}
-      {panel === "activity" && output && input && <><div className="live-transport">
-        <button type="button" onClick={() => command("restart")}>Restart</button>
-        <label>Speed<select value={speed} onChange={e => setSpeed(Number(e.target.value))}>{[0.5, 1, 2, 4].map(n => <option value={n} key={n}>{n}×</option>)}</select></label>
-        <label><input type="checkbox" checked={looping} onChange={e => setLooping(e.target.checked)} /> Loop</label>
-      </div><p>Tick {output.frame.tick + 1} of {input.settings.ticks} · Pass {output.frame.loop + 1}</p>
-      <LiveVehicles project={project} input={input} target={target} frame={output.frame} close={close} />
-      <LiveTransit frame={output.frame} stops={input.transitStops} minutesPerTick={input.minutesPerTick} />
-      {w && <dl className="live-conditions">{(["sun", "cloud", "rain", "wet", "wind"] as const).map(key =>
-        <div key={key} className="stat-tile"><dt>{key === "wet" ? "Wet ground" : key}</dt><dd>{Math.round(w[key] * 100)}%</dd></div>)}
-        <div className="stat-tile"><dt>Wind direction</dt><dd>{Math.round(w.direction)}°</dd></div></dl>}
-      {!!output.warnings.length && <details><summary>World notes ({output.warnings.length})</summary>{output.warnings.map((line, i) => <p key={i}>{line}</p>)}</details>}
-      <ol className="live-log">{entries.slice(-12).reverse().map((e, i) => <li key={i}><span>{e.tick}</span>{e.text}</li>)}</ol>
-      <button className="button outline" type="button" disabled={recording} onClick={downloadRun} title="Record the current design from tick zero as JSONL">{recording ? "Recording…" : "Download session"}</button></>}
-    </section>}
-    {!panel && <LoadProgress />}
-  </div>, target);
+  const sidebarHost = target.closest(".shell") ?? document.body;
+  return <>
+    {createPortal(<div
+      className="live-dock"
+      aria-label="Live simulation"
+      aria-busy={stepping || compiling}
+      data-live-tick={output?.frame.tick}
+      data-live-loop={output?.frame.loop}
+      data-live-speed={speed}
+      data-live-step-ms={Math.round(stepMs)}
+    >
+      <div className="live-strip">
+        {!failure && <button type="button" className="live-play" aria-label={running ? "Pause live simulation" : "Play live simulation"} onClick={() => {
+          if (!running && output?.done) command("restart");
+          setRunning(!running);
+        }}><span aria-hidden="true">{running ? "Ⅱ" : "▶"}</span></button>}
+        <button type="button" ref={trigger} aria-label="Show session activity" aria-expanded={showActivity} onClick={() => setActivity(!showActivity)}>
+          {/* Before the first frame the dial and the sky line keep their places, so the clock never moves. */}
+          {minute !== undefined && !failure ? <SkyDial face={face} state={{ minute, cloud: w?.cloud ?? 0, rain: w?.rain ?? 0, wind: w?.wind ?? 0 }} />
+            : !output && !failure && <span className="sky-dial sky-dial-pending" aria-hidden="true" />}
+          <span className="live-clock"><span className="live-time"><span className={"live-dot" + (running && !failure ? " on" : "")} />
+            {failure ? "Session issue" : minute !== undefined ? timeText(minute) : "Opening"}</span>
+          {(sky || (!output && !failure)) && <span className="live-sky">{sky || " "}</span>}</span></button>
+        {project.civics && <button type="button" className="live-laws" aria-label="Show law history" aria-expanded={panel === "laws"} onClick={() => togglePanel("laws")}>Laws</button>}
+        <button type="button" ref={settingsTrigger} aria-label="Edit live session" aria-expanded={panel === "settings"} onClick={() => togglePanel("settings")}>Session</button>
+      </div>
+      {panel && <section className="live-popover" role="region" aria-label={titles[panel] ?? panel}>
+        <header><h2 tabIndex={-1} ref={heading}>{titles[panel]}</h2><button type="button" aria-label="Close session panel" onClick={close}>×</button></header>
+        {failure && <p role="alert">{failure}</p>}
+        {panel === "laws" && <LawPanel project={project} live={laws} tick={output?.frame.tick} />}
+        {panel === "settings" && input && <LiveSettings project={project} input={input} onSave={save} close={close} />}
+      </section>}
+      {!panel && !showActivity && <LoadProgress />}
+    </div>, target)}
+    {showActivity && createPortal(
+      <SessionActivitySidebar
+        project={project}
+        input={input}
+        output={output}
+        target={target}
+        failure={failure}
+        running={running}
+        speed={speed}
+        looping={looping}
+        recording={recording}
+        weather={w}
+        entries={entries}
+        headingRef={heading}
+        onSpeedChange={setSpeed}
+        onLoopChange={setLooping}
+        onRestart={() => command("restart")}
+        onDownload={downloadRun}
+        close={close}
+      />,
+      sidebarHost,
+    )}
+  </>;
 }
 
 const titles: Readonly<Record<string, string>> = { activity: "Session activity", settings: "Session settings", laws: "Law history" };

@@ -28,6 +28,7 @@ export interface EditorTools extends CanvasActions {
   persist(markDirty?: boolean, draft?: Society): void;
   focusChanged(): void;
   persistLive(placesChanged?: boolean, options?: { keepPlaying?: boolean }): void;
+  setSessionActivity(open: boolean): void;
 }
 
 export interface EditorSurfaceProps {
@@ -103,7 +104,16 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
         {!canvasHidden && <CanvasPane key={deck} project={project} ui={ui} revision={revision} actions={tools} onGraph={onCanvas} />}
       </section>
     </div>
-    <LivePlayback key={project.id} project={project} revision={liveRevision} handle={handle} target={liveMount} persist={tools.persistLive} />
+    <LivePlayback
+      key={project.id}
+      project={project}
+      revision={liveRevision}
+      handle={handle}
+      target={liveMount}
+      persist={tools.persistLive}
+      activityOpen={!!ui.sessionActivityOpen}
+      onActivityChange={tools.setSessionActivity}
+    />
   </>;
 }
 
