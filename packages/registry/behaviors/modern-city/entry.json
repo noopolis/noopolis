@@ -12,15 +12,15 @@
     "transport": {
       "bus": {
         "speed": 309,
-        "dwell": 15
+        "dwell": 0.25
       },
       "train": {
         "speed": 377,
-        "dwell": 15
+        "dwell": 0.25
       },
       "tram": {
         "speed": 343,
-        "dwell": 15
+        "dwell": 0.25
       }
     }
   }

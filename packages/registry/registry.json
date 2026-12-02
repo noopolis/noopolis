@@ -1136,15 +1136,15 @@
         "transport": {
           "bus": {
             "speed": 309,
-            "dwell": 15
+            "dwell": 0.25
           },
           "train": {
             "speed": 377,
-            "dwell": 15
+            "dwell": 0.25
           },
           "tram": {
             "speed": 343,
-            "dwell": 15
+            "dwell": 0.25
           }
         }
       }
@@ -1169,16 +1169,16 @@
         "transport": {
           "bus": {
             "speed": 120,
-            "dwell": 45,
+            "dwell": 0.75,
             "fleet": 1
           },
           "train": {
             "speed": 140,
-            "dwell": 45
+            "dwell": 0.75
           },
           "tram": {
             "speed": 140,
-            "dwell": 45
+            "dwell": 0.75
           }
         }
       }
