@@ -60,12 +60,16 @@ summary {
 .field textarea {
   width: 100%;
   color: var(--ink);
-  background: var(--surface-chrome);
+  background-color: var(--surface-chrome);
   border: 1px solid var(--forms-input-line);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   padding: 8px 9px;
   line-height: 1.35;
-  font-size: 14px;
+  font-size: var(--text-sm);
+}
+.field select {
+  min-height: var(--control-md);
+  padding: 0 var(--space-8) 0 var(--space-3);
 }
 .field textarea {
   resize: vertical;

@@ -71,8 +71,9 @@
 }
 
 .inspector .world-sections { display: grid; gap: 12px; }
-.inspect-content .field { display: grid; gap: 5px; margin: 12px 0; }
-.inspect-content .field select { width: 100%; background: var(--base); border: 1px solid var(--line); border-radius: 5px; padding: 5px; }
+.inspect-content .field { display: grid; gap: 6px; margin: 10px 0 12px; }
+.inspect-content .field > span { font-size: var(--text-label); font-weight: 560; color: var(--muted); }
+.inspect-content .field select { width: 100%; }
 .simulation-field { padding-block: 5px; }
 .simulation-field summary { cursor: pointer; margin-bottom: 8px; }
 .simulation-field textarea { font-family: var(--mono); }
