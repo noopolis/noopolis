@@ -56,7 +56,7 @@ function GroupDetails({ item, tab }: { item: LibraryItem; tab: string }): React.
   return <>
     <LibraryCover item={item} tab={tab} />
     {(text(root.description) || design.description) && <p className="detail-summary">{text(root.description) || design.description}</p>}
-    {dynamics && tab !== "teams" && <section><h3>How the group works</h3><p>{dynamics}</p></section>}
+    {dynamics && <section><h3>How the group works</h3><p>{dynamics}</p></section>}
     <section><h3>Groups and agents</h3>{contents(root)}</section>
     {!!design.relations.length && <details><summary>Relationships ({design.relations.length})</summary><ul className="detail-list">
       {design.relations.map((r) => <li key={r.id}><b>{names.get(r.from)}</b> {r.type.toLowerCase()} <b>{names.get(r.to)}</b>

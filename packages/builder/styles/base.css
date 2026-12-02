@@ -217,9 +217,12 @@ select:hover {
   overflow-y: auto;
   padding: var(--space-5);
   padding-bottom: var(--space-6);
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
-  align-content: start;
+}
+.ui-modal-body > * {
+  flex: none;
 }
 .ui-modal-foot {
   flex: none;

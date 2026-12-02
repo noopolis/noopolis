@@ -1,7 +1,7 @@
 // One Library card: unified anatomy across all 12 categories with compact headers, technical meta
 // pills, consistent footer buttons, and visible labels on every action.
 import * as React from "react";
-import { assetKinds, isAssetKind, type Person, type Society } from "@noopolis/model";
+import { isAssetKind, type Person, type Society } from "@noopolis/model";
 import { libraryKind, skinExample, type LibraryItem } from "../../simulation/catalog/index.ts";
 import { transportAction } from "../../simulation/world/index.ts";
 import { Action, Icon } from "../../ui/components.ts";
@@ -11,7 +11,6 @@ import { LibraryCover } from "./LibraryCover.tsx";
 
 const symbols: Partial<Record<string, IconName>> = { agent: "agent", server: "code", toolset: "layers", bundle: "library",
   personality: "person", memory: "memory", simulation: "globe" };
-const tabLabels: Partial<Record<string, string>> = { agents: "Agent", skins: "Visual skin", simulation: "Simulation package" };
 const transportNames: Record<string, string> = { streamable_http: "HTTP", sse: "SSE", stdio: "stdio" };
 const groupTabs = ["societies", "organizations", "teams", "families"];
 const isIconName = (name: unknown): name is IconName => typeof name === "string" && Object.hasOwn(iconPaths, name);
@@ -56,8 +55,8 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
   const ref = asset && !personal && !item.shared ? "builtin:" + item.id : item.id;
   const definition = item.definition || item.cached;
   const profile = definition && "agent" in definition ? definition.agent : undefined;
-  const description = item.description || root?.description;
-  const label = (isAssetKind(kind) ? assetKinds[kind] : undefined) || tabLabels[tab];
+  const dynamics = typeof root?.dynamics === "string" && root.dynamics ? root.dynamics : undefined;
+  const description = item.description || root?.description || dynamics;
   const noun = kind === "family" ? "family team" : kind;
   const draggable = group || agent || asset;
   const drag = draggable ? { draggable: true, [asset ? "data-asset" : "data-preset"]: ref } : {};
@@ -68,15 +67,19 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
   const install = transit && "action" in transit ? transit : undefined;
   const color = root?.color || (agent ? "shared-card green" : "gold");
   const icon: IconName = (isIconName(item.icon) ? item.icon : undefined) || symbols[kind] || "layers";
+  const canUseOnCanvas = Boolean(project && (asset || ((group || agent) && kind !== "society")));
+  const canStartTemplate = Boolean((group || agent) && (!project || kind === "society" || item.marketplaceSlug || (item.shared && !agent)));
+  const canApplySimOrSkin = Boolean(project && (skin || tab === "simulation") && !note);
   return <article className={"preset-card " + color + (skin ? " skin-card" : "")} aria-label={item.name} {...drag}>
-    {group ? <LibraryCover tab={tab} item={item} /> : skin ? <SkinPreview id={item.id} findExample={skinExample} /> :
-      <div className="asset-mark">
-        {profile ? <span className="mini-face"><Portrait agent={profile} /></span> : <span className="asset-mark-icon"><Icon name={icon} /></span>}
-        <span className="asset-mark-label">{label}</span>
-      </div>}
+    {group ? <LibraryCover tab={tab} item={item} /> : skin ? <SkinPreview id={item.id} findExample={skinExample} /> : null}
     <div className="preset-info">
       <div className="preset-name">
-        <h2>{item.name}</h2>
+        <div className="preset-title-row">
+          {!group && !skin && (profile
+            ? <span className="mini-face card-inline-avatar"><Portrait agent={profile} /></span>
+            : <span className="card-inline-icon"><Icon name={icon} /></span>)}
+          <h2>{item.name}</h2>
+        </div>
         {personal && (agent || root) && <Action action={agent ? "remove-agent" : "remove-template"} id={ref}
           label={"Remove " + item.name + " from My library"} icon="x" only />}
       </div>
@@ -85,26 +88,27 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
       {item.id === "preset-local-newsroom" && <AppLink className="preset-bulletin" href={bulletinUrl()}>
         Explore bulletin distribution <Icon name="arrow" /></AppLink>}
       <div className="card-actions">
+        {canUseOnCanvas &&
+          <Action action={asset ? "assign-asset" : "use-template"} id={ref} label={asset ? "Add to…" : "Add to canvas"} icon="plus" className="button ink preset-add" />}
+        {canStartTemplate &&
+          <Action action="start-template" id={ref} label={agent ? "Create team with agent" : "Create " + noun} icon="plus"
+            className={canUseOnCanvas ? "button outline preset-add" : "button ink preset-add"} />}
+        {canApplySimOrSkin &&
+          <Action action={skin ? "apply-skin" : install?.action || "world-package"}
+            id={ref} label={skin ? "Apply skin" : install?.label || "Add to simulation"}
+            icon={install?.icon || "plus"} className="button ink preset-add" />}
+        {asset && !item.shared && <Action action="configure-asset" id={ref}
+          label={personal ? "Edit" : "Customize"} icon="settings" className="button outline card-customize" />}
         {skin ? (
-          <button type="button" className="button card-open skin-preview-hit" aria-label={"Preview skin, " + item.name} onClick={() => onOpen(item)}>
+          <button type="button" className={canApplySimOrSkin ? "button outline card-open skin-preview-hit" : "button ink skin-preview-hit"} aria-label={"Preview skin, " + item.name} onClick={() => onOpen(item)}>
             <Icon name="orbit" />Preview skin
           </button>
         ) : (
-          <button type="button" className="button card-open" onClick={() => onOpen(item)}>
+          <button type="button" className="button subtle card-open" onClick={() => onOpen(item)}>
             View details<Icon name="arrow" />
           </button>
         )}
-        {project && (asset || ((group || agent) && kind !== "society")) &&
-          <Action action={asset ? "assign-asset" : "use-template"} id={ref} label={asset ? "Add to…" : "Add to canvas"} icon="plus" className="button preset-add" />}
-        {(group || agent) && (!project || kind === "society" || item.marketplaceSlug || (item.shared && !agent)) &&
-          <Action action="start-template" id={ref} label={agent ? "Create team with agent" : "Create " + noun} icon="plus" className="button preset-add" />}
-        {asset && !item.shared && <Action action="configure-asset" id={ref}
-          label={personal ? "Edit" : "Customize"} icon="settings" className="button outline card-customize" />}
         {note && <small>{note}</small>}
-        {project && (skin || tab === "simulation") && !note &&
-          <Action action={skin ? "apply-skin" : install?.action || "world-package"}
-            id={ref} label={skin ? "Apply skin" : install?.label || "Add to simulation"}
-            icon={install?.icon || "plus"} className="button preset-add" />}
       </div>
     </div>
   </article>;
