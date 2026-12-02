@@ -35,6 +35,7 @@ export * from "./skins/registry.ts";
 export * from "./skins/renderers.ts";
 export * from "./skins/catalog.ts";
 export * from "./skins/transport-kinds.ts";
+export * from "./skins/travel-speeds.ts";
 export * from "./skins/skin-dressing.ts";
 export * from "./skins/character-dressing.ts";
 export * from "./skins/society-outfits.ts";

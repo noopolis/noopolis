@@ -43,13 +43,14 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
   const warnings: string[] = [];
   const decisions: LiveDecision[] = structuredClone(project.liveDecisions || []);
   const behavior = projectBehavior(project, behaviors.preset);
+  const getStreets = liveStreets(project);
   let timing = { startMinute: world.variables?.local_minute?.initial ?? 0, ticks: 30 };
   if (worldOnly) {
     if (Object.keys(world.presence || {}).length || Object.keys(world.world?.grants || {}).length || decisions.length)
       throw Error("Add the agents named in this simulation to start their session.");
     if (world.spawnfile && !["./Spawnfile", "Spawnfile", "."].includes(world.spawnfile)) throw Error("Open the linked Spawnfile to include its agents.");
     delete world.spawnfile;
-  } else if (!authored) timing = addRoutines(project, world, decisions, warnings, behavior);
+  } else if (!authored) timing = addRoutines(project, world, decisions, warnings, behavior, getStreets);
   const addedPopulation = authored && !worldOnly && addPopulationPresence(project, world);
   const installedStreetService = installStreetService(project.liveSession ? { liveSession: project.liveSession } : {}, world);
   if (path !== "Simfile") world.spawnfile = "../" + (world.spawnfile || "Spawnfile").replace(/^\.\//, "");
@@ -106,7 +107,6 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
   if (unmapped.length) session.unmapped = unmapped;
   if (settings.checks?.length) session.checks = settings.checks;
   if (authored && settings.parking) session.parking = structuredClone(settings.parking) as Record<string, Record<string, string>>;
-  const getStreets = liveStreets(project);
   if (authored && !worldOnly) restoreParking(world, session, getStreets);
   const hasClearance = !worldOnly && installStreetClearance(project, world, session, getStreets);
   const hasService = installTransitServices(world, session, getStreets, () => tickMinutes(world.clock), authored, behavior);

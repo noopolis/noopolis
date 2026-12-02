@@ -3,7 +3,7 @@
 import * as React from "react";
 import { parseDocument } from "yaml";
 import {
-  TRAVEL_MODES, daylightState, defaultForecast, forecastState, simulationSource, tickMinutes, type Forecast, type SimWorld, type Society,
+  DEFAULT_STREET_TICK, TRAVEL_MODES, daylightState, defaultForecast, forecastState, simulationSource, tickMinutes, type Forecast, type SimWorld, type Society,
 } from "@noopolis/model";
 import { adoptSavedCanalRoutines, canAddCanalRoutines, streetTrafficSetting } from "../../simulation/catalog/index.ts";
 import type { SessionInput } from "../../simulation/live/index.ts";
@@ -62,7 +62,7 @@ export function LiveSettings({ project, input, onSave, close }: LiveSettingsProp
         }
       }
       if (changed) {
-        if (!next.worldFiles?.["Simfile"] && trips.length) doc.setIn(["clock", "sim_per_tick"], "5m");
+        if (!next.worldFiles?.["Simfile"] && trips.length) doc.setIn(["clock", "sim_per_tick"], DEFAULT_STREET_TICK);
         next.worldFiles = { ...next.worldFiles, Simfile: doc.toString() };
       }
       if (selected) {

@@ -1,4 +1,4 @@
-import { lineTuning, type BehaviorSettings } from "@noopolis/model";
+import { lineTuning, modeSpeedUnitsPerMinute, type BehaviorSettings } from "@noopolis/model";
 import { busFootDistance } from "../../../shared/layout/street-bus-walk.ts";
 import type { BusPlace } from "../../../shared/layout/street-bus-walk.ts";
 import { serviceStations } from "../../../shared/layout/street-clearance-path.ts";
@@ -51,7 +51,7 @@ interface TransitWorld extends NavigationWorld {
 type ServiceEntry = [string, ServiceLine];
 type Choice = { id: string; service: ServiceLine; trip: Journey };
 
-const footSpeed = 4;
+const footSpeed = modeSpeedUnitsPerMinute("walk", 1);
 
 function serviceKind(mode?: string): Kind | null {
   const name = mode?.trim().toLowerCase();
@@ -65,7 +65,7 @@ function declareLine(world: TransitWorld, line: TransitLine, mode: TransitMode, 
   const terminal = managed && line.terminal, { scale, minutes } = run, { speed, dwell } = lineTuning(run.behavior, mode);
   const stops = line.stops.map(stop => ({
     id: stop.id, dwell_ticks: stop.id === terminal ? Math.max(2, Math.ceil(dwell / minutes)) : 1,
-    travel_ticks: Math.max(1, Math.ceil(stop.path.length / (speed * scale * minutes))),
+    travel_ticks: Math.max(1, Math.round(stop.path.length / (speed * scale * minutes))),
     path: stop.stations || serviceStations(stop.path),
   }));
   world.services ??= {};
@@ -197,7 +197,7 @@ export function installTransitServices(world: TransitWorld, session: TransitSess
       chooseService(services, router, serviceKind(route.mode)!, from.siteId, to.siteId);
     if (!choice) { route.ride = { blocked: true }; continue; }
     const { trip, service } = choice;
-    const ticks = (length: number) => Math.ceil(length / (footSpeed * scale * minutes));
+    const ticks = (length: number) => length <= 0 ? 0 : Math.max(1, Math.round(length / (footSpeed * scale * minutes)));
     if (options && !authored && serviceKind(service.mode) === "rail") route.mode = service.mode;
     route.ride = { line: choice.id, board: trip.board.id, alight: trip.alight.id,
       access_ticks: ticks(busFootDistance(from, trip.access, true)), exit_ticks: ticks(busFootDistance(to, trip.egress, false)) };
