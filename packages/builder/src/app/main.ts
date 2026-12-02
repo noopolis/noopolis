@@ -79,11 +79,21 @@ function attachEditor(editor: EditorHandle | null): void {
   session.graph = editor;
   redraw = editor?.draw || (() => {});
 }
+function syncBuilderUrl(open: boolean): void {
+  const url = new URL(location.href);
+  if (open) url.searchParams.set("builder", "world");
+  else url.searchParams.delete("builder");
+  if (url.href !== location.href) history.replaceState(history.state, "", url);
+}
 function select(id: string, reveal = false, showInspector = true, keepScene = false): void {
   const s = society();
   if (!s || !entity(s, id)) return;
   ui.shelf = false;
   ui.sessionActivityOpen = false;
+  if (ui.worldBuilderOpen) {
+    ui.worldBuilderOpen = false;
+    syncBuilderUrl(false);
+  }
   ui.selected = id === s.id ? s.rootGroupId || id : id;
   ui.tab = "about";
   ui.inspectorOpen = showInspector;
@@ -110,11 +120,30 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
       ui.inspectorOpen = false;
       ui.mobileInspector = false;
       ui.shelf = false;
+      if (ui.worldBuilderOpen) {
+        ui.worldBuilderOpen = false;
+        syncBuilderUrl(false);
+      }
       ui.selected = null;
       ui.sessionActivityOpen = true;
       window.dispatchEvent(new CustomEvent("noopolis:follow-agent", { detail: { id: null } }));
     } else {
       ui.sessionActivityOpen = false;
+    }
+    render(true);
+  },
+  setWorldBuilder: (open: boolean) => {
+    syncBuilderUrl(open);
+    if (open) {
+      ui.inspectorOpen = false;
+      ui.mobileInspector = false;
+      ui.shelf = false;
+      ui.sessionActivityOpen = false;
+      ui.selected = null;
+      ui.worldBuilderOpen = true;
+      window.dispatchEvent(new CustomEvent("noopolis:follow-agent", { detail: { id: null } }));
+    } else {
+      ui.worldBuilderOpen = false;
     }
     render(true);
   },

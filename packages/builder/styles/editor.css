@@ -7,7 +7,19 @@
   border-left: 1px solid var(--line); padding-left: 14px; color: var(--editor-project-nameplate-ink); font-size: var(--text-label); font-weight: 600;
 }
 .header-actions { gap: 5px; }
-.header-actions .project-action { min-height: 29px; padding: 4px 8px; gap: 6px; white-space: nowrap; }
+.header-actions .project-action {
+  min-height: 30px; padding: 0 10px; gap: 6px; border: 1px solid transparent; border-radius: var(--radius-sm);
+  white-space: nowrap; transition: background-color 0.14s, border-color 0.14s, color 0.14s;
+}
+.header-actions .project-action:not(.outline):not(.world-builder-launch):hover {
+  background: var(--soft); color: var(--text-strong);
+}
+.header-actions .project-action.outline {
+  background: var(--soft); border-color: var(--glass-line); color: var(--text-strong);
+}
+.header-actions .project-action.outline:hover {
+  background: var(--soft-hover); border-color: var(--glass-line-hover);
+}
 .project-action .icon { width: 15px; height: 15px; }
 .header-actions .save-button.pending { color: var(--editor-pending-ink); }
 .header-actions .project-menu { left: auto; right: 0; width: min(255px, 78vw); }

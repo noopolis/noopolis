@@ -29,6 +29,7 @@ export interface EditorTools extends CanvasActions {
   focusChanged(): void;
   persistLive(placesChanged?: boolean, options?: { keepPlaying?: boolean }): void;
   setSessionActivity(open: boolean): void;
+  setWorldBuilder(open: boolean): void;
 }
 
 export interface EditorSurfaceProps {

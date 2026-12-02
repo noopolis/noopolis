@@ -118,7 +118,8 @@ export function newState(s: Society | null | undefined, page: BuilderPage = docu
   if (home.orthographic && stored?.yaw === homeOrbit.yaw && stored.tilt === homeOrbit.tilt)
     Object.assign(state, home);
   if (stored && stored.canvasLayout !== 2) Object.assign(state, { canvasLayout: 2, autoFit: true });
-  const openPalette = page === "map" && new URL(location.href).searchParams.get("add") === "1";
+  const openWorldBuilder = page === "map" && new URL(location.href).searchParams.get("builder") === "world";
+  const openPalette = !openWorldBuilder && page === "map" && new URL(location.href).searchParams.get("add") === "1";
   const view = page === "map" && canvasViews[location.hash];
   const place = page === "map" && new URL(location.href).searchParams.get("place");
   const linkedPlace = place && (place === s.id || s.teams.some((t) => t.id === place)) && place !== state.focus;
@@ -144,8 +145,9 @@ export function newState(s: Society | null | undefined, page: BuilderPage = docu
         }
       : {}),
     shelf: openPalette,
-    inspectorOpen: page === "library" ? false : !!state.inspectorOpen,
+    inspectorOpen: page === "library" || openWorldBuilder ? false : !!state.inspectorOpen,
     sessionActivityOpen: false,
+    worldBuilderOpen: openWorldBuilder,
     mobileInspector: false,
     pendingPort: null,
     navOpen: false,

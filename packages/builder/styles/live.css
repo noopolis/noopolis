@@ -487,5 +487,21 @@
 }
 .activity-systems-actions .button {
   width: 100%;
+  min-height: 34px;
   justify-content: center;
+  border: var(--border-width) solid var(--glass-line);
+  border-radius: var(--radius-sm);
+  background: var(--soft);
+  color: var(--text-strong);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+.activity-systems-actions .button:hover {
+  background: var(--soft-hover);
+  border-color: var(--glass-line-hover);
+}
+.activity-systems-actions .button .icon {
+  width: 15px;
+  height: 15px;
+  color: var(--text-muted);
 }

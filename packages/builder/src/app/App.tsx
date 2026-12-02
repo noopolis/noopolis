@@ -13,7 +13,7 @@ import { Inspector } from "../workbench/inspector/index.ts";
 import type { LibraryStore } from "../workbench/library/index.ts";
 import { ProjectOutline, type OutlineAction } from "../workbench/outline/index.ts";
 import type { ViewState } from "../workbench/shared/index.ts";
-import { WorldBuilderLauncher } from "../workbench/world-pane/index.ts";
+import { WorldBuilderDrawer, WorldBuilderToggle } from "../workbench/world-pane/index.ts";
 import { BrowseWorkspace } from "./BrowseWorkspace.tsx";
 import { EditorSurface, WorldPreview, type EditorSurfaceProps } from "./EditorSurface.tsx";
 import { TopBar, WorkspaceNav } from "./Navigation.tsx";
@@ -41,18 +41,32 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
   // The Add panel floats over the work area, so opening it never resizes the render.
   const palette = ui.page === "map" && ui.shelf;
   const activity = ui.page === "map" && !palette && !!ui.sessionActivityOpen;
-  const inspector = !palette && !activity && !!ui.inspectorOpen;
-  const aside = palette || inspector || activity;
+  const worldBuilder = ui.page === "map" && !palette && !activity && !!ui.worldBuilderOpen;
+  const inspector = !palette && !activity && !worldBuilder && !!ui.inspectorOpen;
+  const aside = palette || inspector || activity || worldBuilder;
   // The outline docks beside the work area on the project canvas, so the render keeps clear of it.
   const outline = ui.page === "map" && !!ui.outline;
   return (
     <div
-      className={"shell" + (palette ? " palette-open" : aside ? " inspect-open" : "") + (outline ? " outline-open" : "") +
-        (ui.mobileInspector || palette || activity ? " show-mobile-inspector" : "")}
+      className={
+        "shell" +
+        (palette ? " palette-open" : aside ? " inspect-open" : "") +
+        (worldBuilder ? " world-builder-open" : "") +
+        (outline ? " outline-open" : "") +
+        (ui.mobileInspector || palette || activity || worldBuilder ? " show-mobile-inspector" : "")
+      }
       data-page={ui.page}
     >
-      <TopBar data={data} project={project} ui={ui} worldBuilder={ui.page === "map" &&
-        <WorldBuilderLauncher key={project.id} project={project} persist={editor.tools.persist} />} />
+      <TopBar
+        data={data}
+        project={project}
+        ui={ui}
+        worldBuilder={
+          ui.page === "map" && (
+            <WorldBuilderToggle open={worldBuilder} onToggle={() => editor.tools.setWorldBuilder(!worldBuilder)} />
+          )
+        }
+      />
       <aside className="rail">
         <WorkspaceNav page={ui.page} hasProject outline={ui.page === "map" ? outline : undefined} />
       </aside>
@@ -67,6 +81,13 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
       </main>
       {palette ? (
         <Palette data={data} project={project} ui={ui} />
+      ) : worldBuilder ? (
+        <WorldBuilderDrawer
+          key={project.id}
+          project={project}
+          persist={editor.tools.persist}
+          close={() => editor.tools.setWorldBuilder(false)}
+        />
       ) : inspector ? (
         <Inspector data={data} project={project} ui={ui} />
       ) : null}
