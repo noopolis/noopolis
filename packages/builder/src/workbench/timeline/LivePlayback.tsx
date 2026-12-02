@@ -11,6 +11,7 @@ import { LawPanel, lawLine, type LawEntry } from "./LawPanel.tsx";
 import { LiveSettings } from "./LiveSettings.tsx";
 import { LiveTransit, LiveVehicles } from "./LiveVehicles.tsx";
 import { afterLayers, LoadProgress, trackLayer, worldsSettled } from "../shared/index.ts";
+import { recordLiveFrame } from "../inspector/agent-pov.ts";
 import { eventLines, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 
 // The world the dock draws into.
@@ -146,6 +147,7 @@ export function LivePlayback({ project, revision, target, handle, persist }: Liv
         const lines = [...eventLines(data, design, input), ...passed.map((law) => ({ tick, text: lawLine(design, law) }))];
         setEntries(old => [...(tick === 0 ? [] : old), ...lines].slice(-80));
         setLaws(old => (tick === 0 ? passed : passed.length ? [...old, ...passed] : old));
+        recordLiveFrame(data, design, input);
         setOutput(data);
       };
       opened.onerror = (event) => { pending(false); setError(event.message || "The world worker could not open."); setRunning(false); };
