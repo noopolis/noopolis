@@ -18,7 +18,6 @@
 .skeleton-row { height: 44px; margin: var(--space-2) 0; }
 .skeleton-play { width: 40px; height: 40px; flex: none; border-radius: 50%; }
 
-[data-shell="static"] .workspace-link { display: flex; align-items: center; gap: var(--space-3); }
 .skeleton-list { padding: var(--space-4) var(--space-3); }
 .skeleton-page { display: grid; justify-items: center; gap: var(--space-2); padding: 12vh var(--space-6) var(--space-6); }
 .skeleton-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); width: min(890px, 100%); margin-top: var(--space-6); }

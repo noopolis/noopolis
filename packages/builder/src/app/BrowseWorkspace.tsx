@@ -40,10 +40,10 @@ export function BrowseWorkspace({ data, project, ui, libraries, onAction, onCrea
         aria-label="Workspace sidebar"
       >
         <WorkspaceNav page={ui.page} hasProject={!home && !!project} labeled projectName={project?.name} />
-        {home ? (
-          <SavedProjects key={ui.start} data={data} ui={ui} />
-        ) : library && (
+        {library ? (
           <LibrarySidebar data={data} project={project} ui={ui} libraries={libraries} library={library} onAction={onAction} />
+        ) : (
+          <SavedProjects key={ui.start} data={data} ui={ui} />
         )}
       </aside>
       <main className="work-area" key={library ? library.source + "/" + library.tab : ui.page}>
