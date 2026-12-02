@@ -84,6 +84,7 @@ export interface LiveFrame {
   vehicles?: FrameVehicle[];
   trafficDistance?: number | undefined;
   renderTick?: number;
+  rainTime?: number;
 }
 
 // One Simfile observation.

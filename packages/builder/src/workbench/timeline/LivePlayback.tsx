@@ -10,7 +10,7 @@ import { skins } from "../../worlds/contract/index.ts";
 import { LawPanel, lawLine, type LawEntry } from "./LawPanel.tsx";
 import { LiveSettings } from "./LiveSettings.tsx";
 import { SessionActivitySidebar } from "./SessionActivitySidebar.tsx";
-import { defaultPlaybackSpeed, stepIntervalMs } from "./live-speed.ts";
+import { defaultPlaybackSpeed, rainSecondsPerTick, stepIntervalMs } from "./live-speed.ts";
 import { afterLayers, LoadProgress, trackLayer, worldsSettled } from "../shared/index.ts";
 import { recordLiveFrame } from "../inspector/agent-pov.ts";
 import { eventLines, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
@@ -108,6 +108,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     setPanel(panel === next ? "" : next);
   };
   const stepMs = stepIntervalMs(prepared?.input?.minutesPerTick, speed);
+  const rainSecPerTick = rainSecondsPerTick(prepared?.input?.minutesPerTick, speed);
   const [entries, setEntries] = React.useState<LogLine[]>([]);
   const [laws, setLaws] = React.useState<LawEntry[]>([]);
   const trigger = React.useRef<HTMLButtonElement>(null), settingsTrigger = React.useRef<HTMLButtonElement>(null), heading = React.useRef<HTMLHeadingElement>(null);
@@ -128,7 +129,12 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   }, [target]);
   function show(frame: LiveFrame | null | undefined, animate?: boolean): void {
     const preview = roads.current.preview;
-    handle.current?.setLiveFrame(frame && preview ? { ...frame, ...preview } : frame ?? null, animate);
+    if (!frame) {
+      handle.current?.setLiveFrame(null, animate);
+      return;
+    }
+    const rainTime = (frame.renderTick ?? frame.tick) * rainSecPerTick;
+    handle.current?.setLiveFrame(preview ? { ...frame, ...preview, rainTime } : { ...frame, rainTime }, animate);
   }
   React.useEffect(() => {
     setOutput(null); setError(""); setEntries([]); setLaws([]); previousFrame.current = null; frameRef.current = null; playback.current = {};
@@ -241,7 +247,10 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       if (!busy.current) setRunning(false);
       return;
     }
-    const clock = setTimeout(() => command("step"), stepMs);
+    // On opening or restart, step tick 1 right away so smooth tick 0 -> tick 1 interpolation begins immediately.
+    const previous = previousFrame.current;
+    const immediate = !reducedMotion() && (!previous || previous.loop !== output.frame.loop || previous.tick + 1 !== output.frame.tick);
+    const clock = setTimeout(() => command("step"), immediate ? 0 : stepMs);
     return () => clearTimeout(clock);
   }, [target, running, output, stepMs, error, visible]);
   const activeSurface = showActivity ? "activity" : panel;

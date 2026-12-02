@@ -65,7 +65,7 @@ export function serviceKinds(service: { buses?: unknown; rail?: { mode?: string 
 export const lineKindIds = ["bus", "train", "tram"] as const;
 export type LineKindId = (typeof lineKindIds)[number];
 export const lineDefaults: Readonly<Record<LineKindId, Readonly<{ speed: number; dwell: number }>>> = Object.freeze({
-  bus: Object.freeze({ speed: Math.round(modeSpeedUnitsPerMinute("bus", 1)), dwell: 15 }),
-  train: Object.freeze({ speed: Math.round(modeSpeedUnitsPerMinute("train", 1)), dwell: 15 }),
-  tram: Object.freeze({ speed: Math.round(modeSpeedUnitsPerMinute("tram", 1)), dwell: 15 }),
+  bus: Object.freeze({ speed: Math.round(modeSpeedUnitsPerMinute("bus", 1)), dwell: 0.25 }),
+  train: Object.freeze({ speed: Math.round(modeSpeedUnitsPerMinute("train", 1)), dwell: 0.25 }),
+  tram: Object.freeze({ speed: Math.round(modeSpeedUnitsPerMinute("tram", 1)), dwell: 0.25 }),
 });

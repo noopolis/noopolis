@@ -4,6 +4,7 @@ import { footFlowState } from "../../../shared/view/street-foot-flow.ts";
 import { sceneArchitecture, type Society } from "@noopolis/model";
 import { smooth } from "../../../contract/live-frame.ts";
 import { liveLayer, type LiveLayer } from "../../../shared/view/live-layer.ts";
+import { createWalkGaitTracker } from "../../../shared/layout/walk-gait.ts";
 import { atSeat } from "../../../shared/layout/live-pose.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { CityLight } from "../../../shared/layout/city-lighting.ts";
@@ -71,6 +72,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const router = city.streetRouter || createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
   const locations = new Map<string, Map<string | undefined, Anchor>>(), stationary = new Map<string, { place: string | undefined; bedtime: boolean; pose: StreetPose }>();
   const byId = new Map<string, StreetPose>(), vehiclePoses = new Map<string, TrafficPose>(), seats = new WeakMap<CityMesh, Set<string>>();
+  const walkGait = createWalkGaitTracker();
   const scale = city.residentScale ?? 1;
   const architecture = city.dressedAs ?? sceneArchitecture(project);
   const streetLamps = streetLampPools(city);
@@ -105,10 +107,14 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const agents = layer.frame?.agents || [], queue = layer.frame?.physicalWalk ? new Map<string, number>() : waitingRiders(agents.map(waitingAgent), city.transit);
       if (queue.size) recordedPlaces ??= crowdPlaces(project, router);
       const minute = layer.motion?.minute;
+      const tick = layer.motion?.tick;
       bedtime = minute !== undefined && (minute >= 22 * 60 || minute < 6 * 60);
       poses = agents.map(agent => {
         const previous = stationary.get(agent.id);
-        if (!agent.moving && !agent.offstage && previous?.place === agent.place && previous?.bedtime === bedtime && previous) return previous.pose;
+        if (!agent.moving && !agent.offstage && previous?.place === agent.place && previous?.bedtime === bedtime && previous) {
+          walkGait.sample(agent.id, previous.pose, tick);
+          return previous.pose;
+        }
         const legacy = typeof agent.vehicleId === "string" ? cars.get(agent.vehicleId) : undefined;
         const aboard = typeof agent.vehicleId === "string" ? vehicles.get(agent.vehicleId) : undefined;
         const queued = queue.get(agent.id);
@@ -123,6 +129,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           if (bed) pose = { ...pose, ...bed, seated: false, posture: "sleeping" };
           stationary.set(agent.id, { place: agent.place, bedtime, pose });
         }
+        const step = walkGait.sample(agent.id, pose, tick);
+        if (pose.mode === "walk" && !pose.offstage && pose.moving) pose = { ...pose, step };
         return pose;
       });
       byId.clear();
@@ -133,6 +141,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           residents.set(pose.id, { at: pose.at, heading: pose.heading, ...(typeof pose.parkingPlace === "string" && { parkingPlace: pose.parkingPlace }),
             ...(pose.mode !== undefined && { mode: pose.mode }) });
       }
+      walkGait.prune(byId);
       outside = poses.filter(p => !p.offstage && !p.inside);
       const nativeRail = [...vehicles.values()].some(body => body.mode !== "bus");
       const visible = outside.filter(p => !p["onboard"] && !(typeof p.vehicleId === "string" && cars.has(p.vehicleId) && (p.mode === "drive" || p.mode === "cart")) &&
@@ -142,7 +151,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         return { ...body, vehicleId: body.id, stopName: body.stop === undefined ? undefined : stops?.get(body.stop),
           nextStopName: body.nextStop === undefined ? undefined : stops?.get(body.nextStop), at: body.at.slice(0, 3), heading: body.at[3], scale };
       });
-      const ambient = !nativeRail && city.transit?.odometer !== false ? streetServices(router, layer.frame?.trafficDistance ?? 0, scale) : [];
+      const ambient = !nativeRail && city.transit?.odometer !== false ? streetServices(router, layer.frame?.trafficDistance, scale) : [];
       traffic = [...visible, ...fleet.poses(cars, residents), ...serviceBodies, ...ambient];
       vehiclePoses.clear();
       for (const item of traffic) if (typeof item.vehicleId === "string" && (item.driver || item.service)) vehiclePoses.set(item.vehicleId, item);
@@ -218,6 +227,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       layer.paint({ worldAgents: outside.length +
           (open && overlay ? poses.filter(p => !atSeat(p) && insideOf(p).id === overlay.id && insideOf(p).floor === overlay.inside?.index).length : 0) }, []);
     },
-    dispose: layer.dispose,
+    dispose() {
+      walkGait.reset();
+      layer.dispose();
+    },
   };
 }

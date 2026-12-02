@@ -138,3 +138,32 @@ test("wet patches follow the actual terrain, dry up and leave a clear sky with o
   assert.ok(leaves?.length && [...leaves].every(Number.isFinite));
   assert.notDeepEqual(snapshot(picture(frame({wind: .9},4))).ground, leaves);
 });
+
+test("rain falls at realistic real-time terminal velocity (7-12 m/s) at 1x regardless of tick length", () => {
+  const metersPerUnit = 1.75;
+  const rainScene: CityWeatherSurface & { seed: string } = { bounds: [-20, 20, -14, 14], ground: .2, height: 5, seed: "rain-1x" };
+  const forecast = createCityWeather(rainScene);
+  const dt = 0.05; // 50ms real-time step (at 1x, rainTime advances 1.0s per real second)
+  const f0 = points(need(forecast({ tick: 0, renderTick: 0, rainTime: 0, weather: { ...fair, rain: 1, cloud: .9, wind: 0 }, daylight: { light: .9 } })?.rain));
+  const f1 = points(need(forecast({ tick: 0, renderTick: dt / 15, rainTime: dt, weather: { ...fair, rain: 1, cloud: .9, wind: 0 }, daylight: { light: .9 } })?.rain));
+  const key = (v: Vertex): string => `${v[0].toFixed(4)},${v[2].toFixed(4)}`;
+  const heads0 = new Map<string, number>();
+  for (let i = 1; i < f0.length; i += 2) {
+    const v = f0[i];
+    if (v) heads0.set(key(v), v[1]);
+  }
+  const speedsMps: number[] = [];
+  for (let i = 1; i < f1.length; i += 2) {
+    const v = f1[i];
+    if (!v) continue;
+    const y0 = heads0.get(key(v));
+    if (y0 === undefined) continue;
+    const dy = y0 - v[1];
+    // Exclude drops that wrapped around the column or hit the ground during dt.
+    if (dy > 0.05 && dy < 1.5 && v[1] > 0.5) speedsMps.push((dy / dt) * metersPerUnit);
+  }
+  assert.ok(speedsMps.length >= 20, "expected plenty of mid-air raindrops to measure");
+  speedsMps.sort((a, b) => a - b);
+  const medianMps = speedsMps[Math.floor(speedsMps.length / 2)] ?? 0;
+  assert.ok(medianMps >= 6.5 && medianMps <= 12.5, `expected realistic rain fall speed 6.5-12.5 m/s, got ${medianMps.toFixed(2)} m/s`);
+});

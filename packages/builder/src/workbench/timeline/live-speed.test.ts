@@ -3,14 +3,17 @@ import { test } from "vitest";
 import { parse, stringify } from "yaml";
 import { metersPerWorldUnit, validateSociety, type Society } from "@noopolis/model";
 import { canalMetropolis, canalWard, registryWorld } from "../../simulation/catalog/index.ts";
-import { projectFiles } from "../../simulation/export/index.ts";
-import { sessionInput } from "../../simulation/live/index.ts";
+import { projectFiles, liveChecks } from "../../simulation/export/index.ts";
+import { frameTransition, sessionInput } from "../../simulation/live/index.ts";
 import { metropolisScene, neighborhoodScene } from "../../worlds/engines/street/layout/street-models.ts";
 import { createStreetRouter } from "../../worlds/engines/street/layout/street-paths.ts";
+import { streetServices } from "../../worlds/engines/street/three/street-movement.ts";
 import {
   REAL_TIME_SPEED,
   defaultPlaybackSpeed,
   formatSpeedOption,
+  rainSecondsPerTick,
+  rainTimeRate,
   speedOptions,
   stepIntervalMs,
 } from "./live-speed.ts";
@@ -109,4 +112,62 @@ test("street worlds calibrate Walk, Bicycle, Bus, Tram/Train, and Car speeds to 
   assert.ok(ward.avgMps("bicycle") >= 4.2 && ward.avgMps("bicycle") <= 5.4, `ward bicycle m/s=${ward.avgMps("bicycle")}`);
   assert.ok(ward.serviceMps("bus") >= 7.5 && ward.serviceMps("bus") <= 11.5, `ward bus m/s=${ward.serviceMps("bus")}`);
   assert.ok(ward.serviceMps("train") >= 7.5 && ward.serviceMps("train") <= 12.5, `ward train m/s=${ward.serviceMps("train")}`);
+});
+
+test("rain time scales to 1.0s/s at 1x real time and stays bounded at high playback speeds", () => {
+  assert.equal(rainTimeRate(1), 1);
+  assert.equal(rainTimeRate(0.5), 0.5);
+  assert.equal(rainSecondsPerTick(0.25, 1), 15);
+  assert.equal(rainSecondsPerTick(5 / 60, 1), 5);
+  assert.ok(rainTimeRate(60) > 2 && rainTimeRate(60) < 4);
+  assert.ok(rainTimeRate(300) > 3 && rainTimeRate(300) < 4.5);
+});
+
+test("active Canal Ward buses depart promptly and interpolate smoothly frame-by-frame at 1x real time", async () => {
+  const project = canalWard(5);
+  const files = projectFiles(project);
+  const input = sessionInput(files);
+  const world = parse(input.world) as { services?: Record<string, { mode: string; terminal?: string; stops: { id: string; dwell_ticks: number }[] }> };
+  const busLine = Object.values(world.services ?? {}).find((s) => s.mode === "bus");
+  assert.ok(busLine, "Canal Ward has a bus service");
+  const terminal = busLine.stops.find((s) => s.id === busLine.terminal);
+  assert.ok(terminal && terminal.dwell_ticks <= 6, `terminal dwell_ticks should be short at 1x, got ${terminal?.dwell_ticks}`);
+
+  const manifest = files["live-session.json"];
+  const engine = liveChecks(typeof manifest === "string" ? manifest : undefined)["preview/engine.mjs"];
+  assert.ok(engine);
+  const { createSession } = await import("data:text/javascript;base64," + Buffer.from(typeof engine === "string" ? engine : new TextDecoder().decode(engine)).toString("base64")) as {
+    createSession(input: unknown): { step(): { frame: Parameters<typeof frameTransition>[1] } };
+  };
+  const run = createSession(input);
+  const frames = Array.from({ length: 8 }, () => run.step().frame);
+  // Find the first tick where a bus moves along its trail.
+  let movingIndex = -1;
+  let busId = "";
+  for (let i = 1; i < frames.length; i++) {
+    const moving = frames[i]?.vehicles?.find((v) => v.mode === "bus" && (v.trail?.length ?? 0) > 1);
+    if (moving) { movingIndex = i; busId = moving.id; break; }
+  }
+  assert.ok(movingIndex > 0, "bus should depart within the first 8 ticks (40s at 1x)");
+  const sampler = frameTransition(frames[movingIndex - 1], frames[movingIndex]!);
+  assert.ok(sampler, "expected smooth transition sampler for moving bus");
+
+  const samples = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map((part) => {
+    const at = sampler(part).vehicles?.find((v) => v.id === busId)?.at;
+    assert.ok(at && at.length >= 3, `missing bus pose at part=${part}`);
+    return at;
+  });
+  let totalDist = 0;
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1]!, b = samples[i]!;
+    const step = Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!);
+    assert.ok(step > 0.05, `expected non-zero displacement between sub-tick frames ${i - 1}->${i}, got ${step}`);
+    totalDist += step;
+  }
+  assert.ok(totalDist > 2, `expected substantial bus movement over 1 tick, got ${totalDist.toFixed(2)} units`);
+
+  // Street ambient services stay hidden when trafficDistance is undefined (e.g. Play the newsroom).
+  const newsroom = validateSociety(registryWorld("organization/press-shift"));
+  const router = createStreetRouter(neighborhoodScene(newsroom));
+  assert.deepEqual(streetServices(router, undefined, 1), []);
 });

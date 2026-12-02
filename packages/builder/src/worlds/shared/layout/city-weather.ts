@@ -19,6 +19,7 @@ export interface CityWeatherSurface {
 export interface WeatherFrame {
   weather?: WeatherState | null | undefined;
   renderTick?: number | undefined;
+  rainTime?: number | undefined;
   tick?: number | undefined;
   daylight?: { light?: number | undefined } | null | undefined;
 }
@@ -46,28 +47,28 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
   };
   // Fair, dry weather needs no scene geometry, including on first launch.
   let clouds: CloudBanks | undefined, rain: RainField | undefined, groundFilm: WetGround | undefined;
-  let previous: { t: number; light: number; cloud: number; rain: number; sun: number; wet: number; wind: number; direction: number } | null | undefined;
+  let previous: { t: number; rainT: number; light: number; cloud: number; rain: number; sun: number; wet: number; wind: number; direction: number } | null | undefined;
   let result: WeatherStreams | null = null;
   return (frame) => {
     const w = frame?.weather;
     if (!w || (w.cloud <= .11 && w.rain < .015 && w.wet < .02 && w.wind <= .38)) { previous = null; return null; }
-    const t = frame.renderTick ?? frame.tick ?? 0, light = clamp(frame.daylight?.light ?? 1);
+    const t = frame.renderTick ?? frame.tick ?? 0, rainT = frame.rainTime ?? t, light = clamp(frame.daylight?.light ?? 1);
     const angle = w.direction * Math.PI / 180;
-    if (previous && t === previous.t && light === previous.light && w.cloud === previous.cloud &&
+    if (previous && t === previous.t && rainT === previous.rainT && light === previous.light && w.cloud === previous.cloud &&
       w.rain === previous.rain && w.sun === previous.sun && w.wet === previous.wet &&
       w.wind === previous.wind && w.direction === previous.direction) return result;
     const wx = Math.sin(angle), wz = -Math.cos(angle);
     if (w.cloud > .11) clouds ??= cloudBanks(scene, seeded(seed + "/cloud"));
     if (w.rain >= .015) rain ??= rainField(scene, seeded(seed + "/rain"));
     const masses = w.cloud > .11 && clouds ? clouds.draw(t, w, light, wx, wz) : undefined;
-    const drops = w.rain >= .015 && rain ? rain(t, w.rain, w.wind, wx, wz, light) : undefined;
+    const drops = w.rain >= .015 && rain ? rain(rainT, w.rain, w.wind, wx, wz, light) : undefined;
     let wet: WeatherStream | undefined;
     if (masses || w.wet >= .02 || w.wind > .38) {
       groundFilm ??= wetGround(scene, seeded(seed + "/ground"));
       wet = groundFilm(t, w, light, wx, wz, masses && clouds ? clouds.banks : []);
     }
     result = masses || drops || wet ? { clouds: masses, rain: drops, ground: wet } : null;
-    previous = { t, light, cloud: w.cloud, rain: w.rain, sun: w.sun, wet: w.wet, wind: w.wind, direction: w.direction };
+    previous = { t, rainT, light, cloud: w.cloud, rain: w.rain, sun: w.sun, wet: w.wet, wind: w.wind, direction: w.direction };
     return result;
   };
 }

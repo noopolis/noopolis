@@ -156,8 +156,8 @@ export function streetPose(agent: StreetAgent, locate: StreetLocate, router: Str
     ...(agent.vehicleId ? { vehicleId: agent.vehicleId, parkingPlace: bay } : {}) };
 }
 
-export function streetServices(router: Pick<StreetRoute, "services">, distance: number, scale: number): StreetPose[] {
-  if (!Number.isFinite(distance)) return [];
+export function streetServices(router: Pick<StreetRoute, "services">, distance: number | undefined, scale: number): StreetPose[] {
+  if (distance === undefined || !Number.isFinite(distance)) return [];
   return router.services.map(({ id, mode, path }) => {
     const phase = distance / path.length + liveNoise(id);
     return { ...path.at(phase - Math.floor(phase)), id, mode, scale };

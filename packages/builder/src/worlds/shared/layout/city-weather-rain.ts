@@ -46,8 +46,9 @@ export function rainField(scene: WeatherScene, random: Random): RainField {
     const z = bounds[2] + (Math.floor(cell / columns) + random()) * depth / rows;
     if (!inside(x, z)) continue;
     const floor = groundAt(x, z);
+    // Physical raindrop terminal velocity: ~7.5 to 11.5 m/s (~4.3 to 6.6 world units/s at 1.75 m/unit).
     drops.push({ x, z, floor, top: ceiling + span * (.006 + random() * .035),
-      length: clamp(span * (.026 + random() * .023), .45, 2.7), phase: random(), speed: .65 + .57 * random() });
+      length: clamp(span * (.026 + random() * .023), .45, 2.7), phase: random(), speed: 4.3 + 2.3 * random() });
   }
   let lastX = NaN, lastZ = NaN;
   return (t, rainfall, wind, windX, windZ, light) => {
@@ -65,7 +66,9 @@ export function rainField(scene: WeatherScene, random: Random): RainField {
       const depth = d.top - d.hit - .025;
       if (depth <= 0) continue;
       const length = d.length * (.6 + .55 * rainfall);
-      const fall = fract(d.phase + t * d.speed) * (depth + length);
+      const column = depth + length;
+      const cycleSpeed = clamp(d.speed / Math.max(4, column), .38, 1.45);
+      const fall = fract(d.phase + t * cycleSpeed) * column;
       const tail = Math.max(d.hit + .025, d.top - Math.max(0, fall - length));
       const head = Math.max(d.hit + .025, d.top - fall);
       const alpha = clamp((tail - head) / length) * (.34 + .43 * rainfall);
