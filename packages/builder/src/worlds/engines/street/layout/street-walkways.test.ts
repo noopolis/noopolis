@@ -130,8 +130,15 @@ test("all city skins expose stable foot sections, including scaled provincial tr
     }
     assert.ok(map.roads.every((r: RoadSection) => r.kind === "road" && !ids.has(r.id)));
     if (project === roman) assert.ok(ids.has("walk/route/latium/ostia"));
-    else for (const surface of ["park-path", "bridge", "crossing", "sidewalk", "entrance"])
-      assert.ok(map.walkways.some((s: { surface?: string }) => s.surface === surface));
+    else {
+      for (const surface of ["park-path", "bridge", "crossing", "sidewalk", "entrance"])
+        assert.ok(map.walkways.some((s: { surface?: string }) => s.surface === surface));
+      const crossing = must(map.walkways.find((s: { surface?: string }) => s.surface === "crossing"));
+      const sidewalk = must(map.walkways.find((s: { surface?: string }) => s.surface === "sidewalk"));
+      const bridge = must(map.walkways.find((s: { surface?: string }) => s.surface === "bridge"));
+      const entrance = must(map.walkways.find((s: { surface?: string }) => s.surface === "entrance"));
+      assert.ok(crossing.halfWidth > sidewalk.halfWidth && sidewalk.halfWidth > bridge.halfWidth && bridge.halfWidth > entrance.halfWidth);
+    }
   }
 });
 

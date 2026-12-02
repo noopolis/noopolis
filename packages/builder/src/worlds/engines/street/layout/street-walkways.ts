@@ -16,6 +16,14 @@ const pointKey = (p: Point3) => [p[0], p[2]].map(n => Math.round(n * 1000).toStr
 const distance = (a: Point3, b: Point3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const entrance = (edge: PathEdge) => edge.surface === "entrance" || edge.surface === "doorway";
 
+export function walkwayHalfWidth(surface: string): number {
+  if (surface === "crossing") return 0.7;
+  if (surface === "sidewalk" || surface === "pavement" || surface === "courtyard" || surface === "regional-road") return 0.46;
+  if (surface === "park-path" || surface === "footpath") return 0.42;
+  if (surface === "bridge" || surface === "pier") return 0.36;
+  return 0.34;
+}
+
 function sameLine(before: Point3, at: Point3, after: Point3) {
   return Math.abs(distance(before, at) + distance(at, after) - distance(before, after)) < .00001;
 }
@@ -88,8 +96,7 @@ export function prepareWalkways(network: StreetNetwork, buildings: Iterable<Walk
     const paving = surface === "crossing" && network.roadHeight ?
       points.map(([x, , z]): Point3 => [x, network.roadHeight!(x, z) + .013, z]) : points;
     sections.push({
-      id, label, points: paving, surface, kind: "walkway", halfWidth: surface === "crossing" ? .525 :
-        surface === "bridge" || surface === "pier" ? .36 : .34
+      id, label, points: paving, surface, kind: "walkway", halfWidth: walkwayHalfWidth(surface)
     });
   }
   const labels = new Map<string, RoadSection[]>();
