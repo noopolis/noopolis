@@ -10,11 +10,12 @@ import type { ActorPose, FollowEntry, FrameTarget, StreetUi } from "./street-vie
 // Where the live layer says the followed body is.
 export interface TrackingSource { trackingPose(entry: FollowEntry): ActorPose | undefined }
 
-// What the follow button asks of the view that owns the camera.
+// What the follow control asks of the view that owns the camera.
 export interface FollowSteps {
   begin(): void;
   start(mark: FrameTarget): void;
   cancel(): void;
+  inspect?: (id: string) => void;
   signal: AbortSignal;
   dressing: WorldDressing;
 }
@@ -32,31 +33,64 @@ const isVehicle = (actor: StreetActor): actor is StreetActor & TrackedVehicle =>
 
 // The camera consumes the same interpolated pose as the model, including on a vehicle or stairs.
 export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, project: Society, ui: StreetUi, live: TrackingSource,
-  { begin, start, cancel, signal, dressing }: FollowSteps): StreetFollow {
+  { begin, start, cancel, inspect, signal, dressing }: FollowSteps): StreetFollow {
   const names = streetVehicleNames(project, dressing);
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "street-follow";
+  const root = document.createElement("div");
+  root.className = "street-follow";
+  root.hidden = true;
+  const mainButton = document.createElement("button");
+  mainButton.type = "button";
+  mainButton.className = "street-follow-main";
+  const dot = document.createElement("span");
+  dot.className = "street-follow-dot";
+  dot.setAttribute("aria-hidden", "true");
+  dot.hidden = true;
+  const targetIcon = iconNode("target");
   const label = document.createElement("span");
-  button.append(iconNode("target"), label);
-  button.hidden = true;
-  finderButton.after(button);
-  drawIcons(button);
-  let selected: FollowEntry | undefined, active = false, waiting = false, framed = false;
+  label.className = "street-follow-label";
+  mainButton.append(dot, targetIcon, label);
+  const stopButton = document.createElement("button");
+  stopButton.type = "button";
+  stopButton.className = "street-follow-stop";
+  stopButton.append(iconNode("x"));
+  stopButton.hidden = true;
+  root.append(mainButton, stopButton);
+  finderButton.after(root);
+  drawIcons(root);
+  let selected: FollowEntry | undefined, followed: FollowEntry | undefined;
+  let active = false, waiting = false, framed = false;
 
   function describe(): void {
-    button.hidden = !selected;
-    window.dispatchEvent(new CustomEvent("noopolis:follow-state", { detail: { id: active ? selected?.id ?? null : null } }));
-    if (!selected) return;
-    const action = active ? "Stop following " : "Follow ";
-    button.setAttribute("aria-label", action + selected.name);
-    button.setAttribute("aria-pressed", String(active));
-    button.title = action + selected.name + (waiting ? " · Waiting for location" : "");
-    label.textContent = active ? (waiting ? "Waiting for " : "Following ") + selected.name : action + selected.name;
+    const entry = active ? followed : selected;
+    root.hidden = !entry;
+    root.dataset["active"] = active ? "true" : "false";
+    window.dispatchEvent(new CustomEvent("noopolis:follow-state", { detail: { id: active ? followed?.id ?? null : null } }));
+    if (!entry) return;
+    dot.hidden = !active;
+    targetIcon.hidden = active;
+    stopButton.hidden = !active;
+    if (active) {
+      const text = (waiting ? "Waiting for " : "Following ") + entry.name;
+      label.textContent = text;
+      mainButton.setAttribute("aria-label", text);
+      mainButton.setAttribute("aria-pressed", "true");
+      mainButton.title = entry.type === "agent"
+        ? "Show " + entry.name + " in Inspector" + (waiting ? " · Waiting for location" : "")
+        : text + (waiting ? " · Waiting for location" : "");
+      stopButton.setAttribute("aria-label", "Stop following " + entry.name);
+      stopButton.title = "Stop following " + entry.name;
+    } else {
+      const text = "Follow " + entry.name;
+      label.textContent = text;
+      mainButton.setAttribute("aria-label", text);
+      mainButton.setAttribute("aria-pressed", "false");
+      mainButton.title = text;
+    }
   }
   function stop(): void {
     if (!active) return;
     active = waiting = framed = false;
+    followed = undefined;
     cancel();
     delete pane.dataset["following"];
     describe();
@@ -64,13 +98,12 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
   function select(next: FollowEntry | null | undefined): void {
     const entry = next?.type === "agent" || next?.type === "vehicle" ? next : undefined;
     if (entry?.id === selected?.id && entry?.type === selected?.type) return;
-    stop();
     selected = entry;
     describe();
   }
   function sync(): boolean {
-    if (!active || !selected) return false;
-    const pose = live.trackingPose(selected);
+    if (!active || !followed) return false;
+    const pose = live.trackingPose(followed);
     const absent = !pose?.at || !!pose.offstage;
     if (waiting !== absent) { waiting = absent; describe(); }
     if (absent) return false;
@@ -92,30 +125,43 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     return changed;
   }
   function follow(entry?: FollowEntry): void {
-    if (entry) select(entry);
-    if (!selected || active) return;
+    const target = entry ?? selected;
+    if (!target) return;
+    if (active && followed?.id === target.id && followed?.type === target.type) return;
+    if (active) {
+      waiting = framed = false;
+      cancel();
+    }
+    followed = target;
     active = true;
-    pane.dataset["following"] = selected.vehicleId || selected.id;
+    pane.dataset["following"] = target.vehicleId || target.id;
     describe();
     begin();
     sync();
   }
-  button.addEventListener("click", () => active ? stop() : follow(), { signal });
+  mainButton.addEventListener("click", () => {
+    if (active) {
+      if (followed?.type === "agent") inspect?.(followed.id);
+    } else {
+      follow();
+    }
+  }, { signal });
+  stopButton.addEventListener("click", () => stop(), { signal });
   window.addEventListener("noopolis:follow-agent", (event) => {
     const detail = (event as CustomEvent<{ id?: string | null; name?: string }>).detail;
     if (!detail?.id) {
       if (active) stop();
       return;
     }
-    if (active && selected?.id === detail.id) stop();
+    if (active && followed?.id === detail.id) stop();
     else follow({ id: detail.id, name: detail.name || detail.id, type: "agent" });
   }, { signal });
   pane.addEventListener("keydown", e => {
     if (active && e.key === "Escape" && !(e.target instanceof Element && e.target.closest("dialog"))) {
-      e.preventDefault(); e.stopPropagation(); stop(); button.focus({ preventScroll: true });
+      e.preventDefault(); e.stopPropagation(); stop(); mainButton.focus({ preventScroll: true });
     }
   }, { signal });
-  signal.addEventListener("abort", () => { button.remove(); delete pane.dataset["following"]; }, { once: true });
+  signal.addEventListener("abort", () => { root.remove(); delete pane.dataset["following"]; }, { once: true });
   function pick(actor: StreetActor | null, inspect: (id: string) => void, show: () => void): boolean {
     if (!actor) return false;
     if (isVehicle(actor)) {

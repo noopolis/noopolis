@@ -159,6 +159,5 @@ button.city-room:hover, button.city-room:focus-visible { outline: 2px solid var(
 .building-room.short-delegation::before { display:none; }
 
 
-.street-pane .city-toolbar .street-follow { max-width:min(210px,55cqw); cursor:pointer; }
 .street-follow span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.street-follow:focus-visible { outline:2px solid var(--city-floor-stepper-ring); outline-offset:2px; }
+.street-follow :is(button):focus-visible { outline:2px solid var(--city-floor-stepper-ring); outline-offset:2px; }

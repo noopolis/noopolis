@@ -1,9 +1,7 @@
 import { skins } from "../contract/skins.ts";
-import { sceneBranch, sceneLayout, sceneHash, skinOwner, worldBranch, isBuildingSkin, type Society, type Team } from "@noopolis/model";
+import { sceneLayout, sceneHash, skinOwner, worldBranch, isBuildingSkin, type Society } from "@noopolis/model";
 import type { EngineId, MountSteps, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldPoint, WorldUi, WorldView } from "../contract/world-engine.ts";
 import { finishSteps, inOneStep } from "../contract/steps.ts";
-import { cityLayout } from "../shared/layout/city-layout.ts";
-import { metropolisLayout } from "../shared/layout/metropolis-layout.ts";
 import { dressingOf } from "../contract/dressing.ts";
 
 // The editor state this host reads and writes on top of what every engine sees.
@@ -27,40 +25,6 @@ export type MountSceneInSteps = (...args: Parameters<MountScene>) => Generator<v
 
 type EngineMount = (canvas: HTMLCanvasElement, project: Society, ui: WorldUi, inspect: WorldInspect, actions: WorldActions,
   dressing: WorldDressing) => MountSteps;
-
-function otherMemberships(pane: HTMLElement, project: Society, branch: Society, selected: string | null | undefined,
-  go: (id: string, person?: string) => void): void {
-  const person = branch.people.find((p) => p.id === selected);
-  if (!person) return;
-  const localGroups = new Set([branch.id, ...branch.teams.map((g) => g.id)]);
-  const groups = new Map<string | null, Team>(project.teams.map((g) => [g.id, g]));
-  const seen = new Set<string>();
-  let links = pane.querySelector(".city-connections");
-  for (const id of person.teamIds) {
-    if (localGroups.has(id)) continue;
-    let group: Team | undefined = groups.get(id);
-    const destination = sceneBranch(project, id);
-    const layout = sceneLayout(destination);
-    if (layout === "city" || layout === "metropolis") {
-      const { places } = layout === "city" ? cityLayout(destination) : metropolisLayout(destination);
-      while (group && !places.has(group.id)) group = groups.get(group.parentId);
-    }
-    if (!group || seen.has(group.id)) continue;
-    seen.add(group.id);
-    if (!links) {
-      links = document.createElement("div");
-      links.className = "city-connections";
-      links.setAttribute("aria-label", "Other places for " + person.name);
-      pane.append(links);
-    }
-    const button = document.createElement("button");
-    const target = group.id;
-    button.type = "button";
-    button.textContent = group.name;
-    button.onclick = () => go(target, person.id);
-    links.append(button);
-  }
-}
 
 // The host mounts whichever engine draws the focused branch's skin and hands it that skin's words.
 export function createMountScene(engines: Readonly<Record<EngineId, WorldEngine>>): { mountScene: MountScene; mountSceneInSteps: MountSceneInSteps } {
@@ -133,9 +97,7 @@ function* mountScene(worldRenderer: ReturnType<typeof skins.bind<EngineMount>>, 
     };
     back.onclick = () => go(parent.id);
     select = () => {
-      pane.querySelector(".city-connections")?.remove();
       graph.select?.();
-      otherMemberships(pane, project, branch, u.selected, go);
     };
     select();
   }

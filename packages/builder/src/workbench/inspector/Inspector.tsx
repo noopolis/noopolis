@@ -27,7 +27,9 @@ function Content({ s, n, ui, type, relations }: ContentProps): React.JSX.Element
 }
 
 export function Inspector({ data, project, ui }: { data: Workspace; project: Society; ui: ViewState }): React.JSX.Element {
-  const [followingId, setFollowingId] = React.useState<string | null>(null);
+  const [followingId, setFollowingId] = React.useState<string | null>(
+    () => document.querySelector<HTMLElement>(".orbit-pane")?.dataset["following"] ?? null,
+  );
 
   React.useEffect(() => {
     const onState = (event: Event): void => {

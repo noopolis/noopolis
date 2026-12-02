@@ -126,7 +126,6 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
       }
       ui.selected = null;
       ui.sessionActivityOpen = true;
-      window.dispatchEvent(new CustomEvent("noopolis:follow-agent", { detail: { id: null } }));
     } else {
       ui.sessionActivityOpen = false;
     }
@@ -141,7 +140,6 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
       ui.sessionActivityOpen = false;
       ui.selected = null;
       ui.worldBuilderOpen = true;
-      window.dispatchEvent(new CustomEvent("noopolis:follow-agent", { detail: { id: null } }));
     } else {
       ui.worldBuilderOpen = false;
     }
