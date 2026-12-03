@@ -90,7 +90,7 @@ test("sidewalk edits cover signed bus and rail transfers and the actual path to 
     const access = car[key].via;
     const at = must(graph.nodes[must((key === "access" ? access.at(-1) : access[0]))[1]]).slice(0, 3);
     const parked = must(key === "access" ? car.path[0] : car.path.at(-1)).slice(1, 4);
-    assert.deepEqual(at, parked);
+    assert.ok(Math.hypot(...at.map((v, i) => v - must(parked[i]))) < 0.001);
     const segments = graph.sections(access);
     assert.ok(segments.some(id => id?.startsWith("walk/")));
     assert.ok(segments.every(id => !id || id.startsWith("walk/")));

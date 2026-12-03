@@ -103,7 +103,7 @@ test("five Canal neighborhoods fit the desktop street view without their pitched
   const city=metropolisScene(canalMetropolis(50)), view=createDistrictView(city.districtFootprints);
   const sizes: [number, number][]=[[700,550],[900,550],[1050,700],[355,475]];
   for (const [w,h] of sizes) {
-    const cam=cityCamera(city.bounds,city.height,{...cityHome,zoom:1,orbitPan:{x:0,y:0}},w,h);
+    const cam=cityCamera(city.frame || city.bounds,city.height,{...cityHome,zoom:1,orbitPan:{x:0,y:0}},w,h);
     const state=view.prepare(cam), titles=state.titles;
     // A narrow phone view may drop one title rather than let letters collide.
     assert.ok(w===355 ? titles.length>=3 : titles.length===5);
