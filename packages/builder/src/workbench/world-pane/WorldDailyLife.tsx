@@ -48,6 +48,46 @@ const facilities: FacilityOption[] = [
     routine: "Afternoon strolls at the mall",
     fallback: "Without a mall, afternoons stay at home.",
   },
+  {
+    id: "cafe",
+    label: "Cafe",
+    place: "Place a cafe",
+    activity: "cafeVisits",
+    routine: "Coffee and social hangouts",
+    fallback: "Without a cafe, coffee breaks stay at home.",
+  },
+  {
+    id: "cinema",
+    label: "Cinema",
+    place: "Place a cinema",
+    activity: "cinemaEvenings",
+    routine: "Evening screenings at the cinema",
+    fallback: "Without a cinema, evenings stay at home.",
+  },
+  {
+    id: "gym",
+    label: "Gym",
+    place: "Place a gym",
+    activity: "gymWorkouts",
+    routine: "Morning and evening workouts",
+    fallback: "Without a gym, residents skip workouts.",
+  },
+  {
+    id: "clinic",
+    label: "Clinic",
+    place: "Place a clinic",
+    activity: "clinicCheckups",
+    routine: "Daytime health checkups",
+    fallback: "Without a clinic, health visits are skipped.",
+  },
+  {
+    id: "grocery",
+    label: "Grocery",
+    place: "Place a grocery",
+    activity: "groceryErrands",
+    routine: "Daily grocery errands",
+    fallback: "Without a grocery, daily errands are skipped.",
+  },
 ];
 
 export interface WorldDailyLifeProps {

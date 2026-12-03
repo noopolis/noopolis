@@ -2,6 +2,7 @@ import type { Point } from "../layout/scene-camera.ts";
 import { illuminated } from "./city-mesh.ts";
 import type { CitySolids } from "./city-mesh.ts";
 import { citySurfaceIndex } from "../layout/city-surfaces.ts";
+import { VENUE_SIGN_FINISHES } from "../layout/city-venues.ts";
 import { drawSignLine, measureSign } from "./city-sign-type.ts";
 import type { SignDraw, SignMeasure } from "./city-sign-type.ts";
 import { drawNativeSign, measureNativeSign } from "./city-sign-native.ts";
@@ -15,6 +16,7 @@ const finishes: Readonly<Record<string, Finish>> = {
   press: ["#ff9279", "#823f42"], school: ["#aaeddc", "#376e69"],
   hospital: ["#9cdef3", "#40698a"], depot: ["#ffc562", "#90543d"],
   market: ["#ffe08b", "#88683f"], house: ["#f4e7cb", "#73625d"],
+  ...VENUE_SIGN_FINISHES,
   office, roman,
 };
 

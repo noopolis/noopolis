@@ -1,4 +1,5 @@
 // Rooftop and frontage details that tell each kind of workplace apart in the street skins.
+import { drawVenueFacade } from "../../../shared/layout/city-venues.ts";
 type Point3 = [number, number, number];
 // The parts of the city mesh builder these details draw with.
 export interface WorkplaceMesh {
@@ -13,6 +14,7 @@ export interface WorkplaceMesh {
 export interface WorkplaceLot { x: number; z: number; side: number; use?: unknown }
 
 export function workplaceDetails(m: WorkplaceMesh, p: WorkplaceLot, w: number, d: number, roofY: number): void {
+  if (drawVenueFacade(m, p, w, d, roofY)) return;
   const x = p.x,
     z = p.z,
     front = -p.side,

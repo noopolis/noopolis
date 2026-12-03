@@ -1,6 +1,6 @@
 import { transportCity, isHousehold, type Person, type Society } from "@noopolis/model";
 import { applyDailyRoutines } from "./daily-routines.ts";
-import { installCityFacilities, installedCityFacilities, requestedCityFacilities } from "./world-population-facilities.ts";
+import { installCityFacilities, installedCityFacilities, requestedCityFacilities, VENUE_FACILITIES } from "./world-population-facilities.ts";
 import { fillPopulation, identities } from "./world-population-placement.ts";
 import { authoredPopulation, savePopulationRecords } from "./world-population-records.ts";
 import { isRecord, type AuthoredPopulation, type PopulationInfo, type PopulationSeats } from "./world-types.ts";
@@ -12,8 +12,8 @@ function protectedSeats(project: Society, { mutable, records }: AuthoredPopulati
   const fixed = project.people.filter(person => !mutable.has(person.id));
   const occupied = new Set(fixed.flatMap(person => person.teamIds));
   const parents = new Set(project.teams.map(group => group.parentId));
-  // A placed school keeps one staff seat, so the world cannot shrink below its teacher.
-  const opened = ["school", "mall", "restaurant"].map(key => records.facilities?.[key]);
+  // A placed school or venue keeps one staff seat, so the world cannot shrink below its staff.
+  const opened = ["school", ...VENUE_FACILITIES].map(key => records.facilities?.[key]);
   const empty = project.teams.filter(group => (opened.includes(group.id) ||
     records.teams && Object.hasOwn(records.teams, group.id)) &&
     !mutable.has(group.id) && !occupied.has(group.id) && !parents.has(group.id));
@@ -58,7 +58,7 @@ export function resizeWorldPopulation(project: Society, options: unknown = {}): 
   if (options.houses === undefined && info.supportsHouses && !houses && !info.agents && !project.teams.length &&
       typeof asked === "number" && Number.isSafeInteger(asked) && asked > 0) houses = Math.ceil(asked / 4);
   const requested = requestedCityFacilities(options.facilities, info);
-  const staff = (["school", "mall", "restaurant"] as const).filter(key => requested[key]).length;
+  const staff = (["school", ...VENUE_FACILITIES] as const).filter(key => requested[key]).length;
   const needAgents = seats.people + Math.max(seats.homes.length + houses - info.minHouses, seats.work.length + staff);
   const agents = asked === undefined ? Math.max(info.agents + staff, needAgents) : wholeNumber("agents", asked);
   if (staff && agents < needAgents)

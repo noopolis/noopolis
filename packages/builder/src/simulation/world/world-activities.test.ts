@@ -80,3 +80,35 @@ test("a town with every plug runs a full day in the Simfile engine and everyone 
   assert.ok(town.people.some(p => tripsOf(p)[0].party && tripsOf(p)[0].mode === "Car"));
   for (const child of children(town)) assert.ok(tripsOf(child)[0].party || at(tripsOf(child), -1).mode === tripsOf(child)[0].mode, child.name);
 });
+
+test("cafe, cinema, gym, clinic and grocery routines send residents to each venue and restore when toggled off", () => {
+  const town = build(
+    { cafe: true, cinema: true, gym: true, clinic: true, grocery: true },
+    6,
+    18,
+  );
+  validateSociety(town);
+  const lively = applyWorldActivities(town, {
+    cafeVisits: true,
+    cinemaEvenings: true,
+    gymWorkouts: true,
+    clinicCheckups: true,
+    groceryErrands: true,
+  });
+  validateSociety(lively);
+  const ids = tripIds(lively);
+  assert.ok(ids.includes("cafe-visit"), "expected cafe-visit trips");
+  assert.ok(ids.includes("cinema-outing"), "expected cinema-outing trips");
+  assert.ok(ids.includes("morning-gym") || ids.includes("evening-gym"), "expected gym trips");
+  assert.ok(ids.includes("clinic-checkup"), "expected clinic-checkup trips");
+  assert.ok(ids.includes("grocery-run"), "expected grocery-run trips");
+
+  const restored = applyWorldActivities(lively, {
+    cafeVisits: false,
+    cinemaEvenings: false,
+    gymWorkouts: false,
+    clinicCheckups: false,
+    groceryErrands: false,
+  });
+  assert.deepEqual(restored.people, town.people);
+});

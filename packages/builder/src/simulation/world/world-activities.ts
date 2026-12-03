@@ -2,14 +2,22 @@ import { cityLayout } from "../../worlds/contract/index.ts";
 import { transportCity, isHousehold, minuteOf, type Person, type Society, type Team, type Trip } from "@noopolis/model";
 import { pruneWorldActivities, readActivityRecords } from "./world-activities-records.ts";
 import { sameFields } from "./world-population-records.ts";
-import { familyDinners, leisureVenues, lunchWithColleagues, mallAfternoons, neighborVisits, type LeisureVenues, type Residents } from "./world-leisure.ts";
+import {
+  cafeVisits, cinemaEvenings, clinicCheckups, familyDinners, groceryErrands, gymWorkouts,
+  leisureVenues, lunchWithColleagues, mallAfternoons, neighborVisits, type LeisureVenues, type Residents,
+} from "./world-leisure.ts";
+import { applyOrgFlows } from "./org-flows.ts";
 import { clock, isRecord } from "./world-types.ts";
 
 // Each activity is an optional plug on top of the plain daily routine. A plug
 // whose place is missing does nothing, so the routine itself is the fallback:
 // with no school, children spend the day at home; with no park, lunch stays at work;
 // with no restaurant, meals stay at home or work; with no mall, afternoons stay at home.
-export const WORLD_ACTIVITIES = ["schoolEscorts", "parkBreaks", "homeLessons", "restaurantMeals", "mallVisits"] as const;
+export const WORLD_ACTIVITIES = [
+  "schoolEscorts", "parkBreaks", "homeLessons", "restaurantMeals", "mallVisits",
+  "cafeVisits", "cinemaEvenings", "gymWorkouts", "clinicCheckups", "groceryErrands",
+  "orgVisits",
+] as const;
 export type WorldActivity = (typeof WORLD_ACTIVITIES)[number];
 export type ActivityChoices = Partial<Record<WorldActivity, boolean>>;
 export type ActivitySettings = Record<WorldActivity, boolean> & { supported: boolean };
@@ -28,6 +36,9 @@ const routine = (person: Person): person is RoutinePerson => (person.trips?.leng
 const activityRecord = (value: (key: WorldActivity) => boolean): Record<WorldActivity, boolean> => ({
   schoolEscorts: value("schoolEscorts"), parkBreaks: value("parkBreaks"), homeLessons: value("homeLessons"),
   restaurantMeals: value("restaurantMeals"), mallVisits: value("mallVisits"),
+  cafeVisits: value("cafeVisits"), cinemaEvenings: value("cinemaEvenings"), gymWorkouts: value("gymWorkouts"),
+  clinicCheckups: value("clinicCheckups"), groceryErrands: value("groceryErrands"),
+  orgVisits: value("orgVisits"),
 });
 
 export function readWorldActivities(project: Society): ActivitySettings {
@@ -132,9 +143,15 @@ export function applyWorldActivities(project: Society, choices: ActivityChoices 
   if (settings.parkBreaks) next.people.filter(routine).forEach((person, i) => parkBreak(person, i, sites));
   if (settings.restaurantMeals) lunchWithColleagues(next.people.filter(routine), sites.venues, sites.district);
   const homes = residents(next);
+  if (settings.clinicCheckups) clinicCheckups(homes, sites.venues, sites.district);
   if (settings.mallVisits) mallAfternoons(homes, sites.venues);
+  if (settings.cafeVisits) cafeVisits(homes, sites.venues, sites.district);
+  if (settings.groceryErrands) groceryErrands(homes, sites.venues, sites.district);
+  if (settings.gymWorkouts) gymWorkouts(homes, sites.venues, sites.district);
   if (settings.restaurantMeals) familyDinners(homes, sites.venues, sites.district);
+  if (settings.cinemaEvenings) cinemaEvenings(homes, sites.venues, sites.district);
   if (settings.restaurantMeals || settings.mallVisits) neighborVisits(homes, next.relations, sites.district);
+  if (settings.orgVisits) applyOrgFlows(next);
   const agents: Record<string, { before: Trip[] | undefined; after: Trip[] | undefined }> = {};
   for (const person of next.people) if (!sameFields(person.trips, before.get(person.id)))
     agents[person.id] = { before: before.get(person.id), after: structuredClone(person.trips) };
