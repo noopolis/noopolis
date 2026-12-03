@@ -5,8 +5,9 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LiveWeather, SessionInput } from "../../simulation/live/index.ts";
-import { Icon } from "../../ui/components.ts";
+import { CopyButton, Icon } from "../../ui/components.ts";
 import { timeText, type FrameReply, type LogLine } from "./live-log.ts";
+import { buildLiveStateSnapshot, readFollowingId } from "./live-snapshot.ts";
 import { TIME_JUMP_PRESETS, formatSpeedOption, formatSpeedShort, parseTimeInput, speedSegments } from "./live-speed.ts";
 import {
   SessionFeedTab,
@@ -30,6 +31,8 @@ export interface SessionActivitySidebarProps {
   project: Society;
   input: SessionInput | undefined;
   output: FrameReply | null;
+  previousFrame?: FrameReply["frame"] | null | undefined;
+  selectedId?: string | null | undefined;
   target: HTMLElement;
   failure: string;
   running: boolean;
@@ -53,6 +56,8 @@ export function SessionActivitySidebar({
   project,
   input,
   output,
+  previousFrame,
+  selectedId,
   target,
   failure,
   running,
@@ -82,6 +87,19 @@ export function SessionActivitySidebar({
   }, [minute]);
   const segments = speedSegments(speed);
   const parsedTime = parseTimeInput(timeInput);
+  const getStateJson = React.useCallback((): string => {
+    if (!output) return "{}";
+    return JSON.stringify(buildLiveStateSnapshot({
+      project,
+      frame: output.frame,
+      previousFrame,
+      minute,
+      speed,
+      running,
+      followingId: readFollowingId(target),
+      selectedId,
+    }), null, 2);
+  }, [project, output, previousFrame, minute, speed, running, target, selectedId]);
 
   const subtitle = failure
     ? "Session issue"
@@ -104,6 +122,14 @@ export function SessionActivitySidebar({
           </div>
         </div>
         <div className="inspect-actions">
+          {output && (
+            <CopyButton
+              text={getStateJson}
+              label="Copy state"
+              className="activity-copy-btn"
+              title="Copy live world and traffic state as JSON"
+            />
+          )}
           <button
             type="button"
             className="icon-btn"
@@ -256,6 +282,7 @@ export function SessionActivitySidebar({
                 running={running}
                 speed={speed}
                 weather={weather}
+                getStateJson={getStateJson}
                 onOpenSettings={onOpenSettings}
               />
             )}

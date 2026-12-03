@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { Person, Society } from "@noopolis/model";
 import type { FrameAgent, LiveWeather, SessionInput } from "../../simulation/live/index.ts";
-import { Icon, SkyDial } from "../../ui/components.ts";
+import { CopyButton, Icon, SkyDial } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { Portrait } from "../shared/index.ts";
 import { timeText, weatherText, type FrameReply, type LogLine } from "./live-log.ts";
@@ -297,18 +297,11 @@ export interface SessionSystemsTabProps {
   running: boolean;
   speed: number;
   weather: LiveWeather | undefined;
+  getStateJson?: (() => string) | undefined;
   onOpenSettings(): void;
 }
 
-export function SessionSystemsTab({
-  project,
-  input,
-  output,
-  running,
-  speed,
-  weather,
-  onOpenSettings,
-}: SessionSystemsTabProps): React.JSX.Element {
+export function SessionSystemsTab({ project, input, output, running, speed, weather, getStateJson, onOpenSettings }: SessionSystemsTabProps): React.JSX.Element {
   const bodies = output.frame.vehicles ?? [];
   const transitActive = bodies.length > 0 || Boolean(input.settings.publicTransport?.buses?.count || input.settings.publicTransport?.rail);
   const daylight = output.frame.daylight;
@@ -390,6 +383,9 @@ export function SessionSystemsTab({
       </section>
 
       <div className="activity-systems-actions">
+        {getStateJson && (
+          <CopyButton text={getStateJson} label="Copy state" className="button outline" title="Copy live world and traffic state as JSON" />
+        )}
         <button type="button" className="button outline" onClick={onOpenSettings}>
           <Icon name="settings" />
           <span>Session settings</span>
