@@ -41,7 +41,10 @@ test("street models face along the route and stay in scale with actual doors", (
   const [step] = trafficInstances([pose("walk", { stride: .24 })]);
   assert.ok(step);
   assert.notDeepEqual(trafficPoint([0, .02, .14], walker), trafficPoint([0, .02, .14], step));
-  assert.deepEqual(trafficPoint([0, 1.08, .14], walker), trafficPoint([0, 1.08, .14], step));
+  const headStill = trafficPoint([0, 1.08, .14], walker), headStep = trafficPoint([0, 1.08, .14], step);
+  assert.equal(headStep[0], headStill[0]);
+  assert.equal(headStep[2], headStill[2]);
+  assert.ok(headStep[1] > headStill[1] && headStep[1] - headStill[1] < .05);
   const [queued] = trafficInstances([pose("walk", { moving: true, stride: .24, footFlow: "waiting" })]);
   assert.equal(queued?.body?.idle, true);
   assert.equal(queued?.step, 0);

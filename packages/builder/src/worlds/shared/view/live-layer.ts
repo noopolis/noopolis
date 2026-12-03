@@ -4,6 +4,7 @@ import type { AgentPose, Located, LiveDaylight, LiveWeather, NormalizedLiveFrame
 import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
 import { cityLighting, neutralLight, type CityLight } from "../layout/city-lighting.ts";
 import type { Point3 } from "../layout/street-turns.ts";
+import { walkStepFromDistance } from "../layout/walk-gait.ts";
 import { neutralFace } from "./robot-avatars.ts";
 import { worldKpiPanel } from "./world-kpis.ts";
 import { renderRatio } from "../three/quality.ts";
@@ -47,7 +48,7 @@ function paintAvatar(ctx: CanvasRenderingContext2D, sprite: Avatar): void {
   const { x, y, size: s, id } = sprite;
   const enamel = robotEnamel(robotHardware(id));
   // Steps follow the distance travelled, so a paused frame holds its stride.
-  const step = sprite.moving ? Math.sin(sprite.stride * 9) : 0;
+  const step = sprite.moving ? walkStepFromDistance(sprite.stride, 1) : 0;
   ctx.save();
   ctx.globalAlpha = sprite.alpha;
   ctx.fillStyle = "rgba(10,18,22,.5)";

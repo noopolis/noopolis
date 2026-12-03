@@ -2,6 +2,7 @@
 // move, lamps glow and weather blends the same way in both. Plain strings: no three.js import.
 
 import { lamplight, solidAlpha } from "../layout/scene-light.ts";
+import { walkArmSwing, walkFootLift, walkLegSwing, walkStepBob } from "../layout/walk-gait.ts";
 
 // Model-space breathing, wrist and sleep motion of a robot body (robotMotionPoint in canvas2d, on the GPU).
 export const robotMotionShader = `
@@ -33,10 +34,14 @@ uniform bool trafficPass;
 ${robotMotionShader}
 vec3 worldPoint(vec3 p) {
   p=robotMotionPoint(p,itemDeformation);
-  float legs=clamp((.44-p.y)/.36,0.,1.);
-  float arms=step(.235,abs(p.z))*step(.44,p.y)*clamp((.85-p.y)/.34,0.,1.);
-  float swing=(legs-arms)*sign(p.z)*itemTurnStep.z;
-  p.xy+=vec2(.20*swing,.065*max(0.,swing));
+  float s=itemTurnStep.z;
+  float armMask=step(.228,abs(p.z))*step(.36,p.y);
+  float legs=clamp((.44-p.y)/.36,0.,1.)*(1.-armMask);
+  float arms=armMask*clamp((.78-p.y)/.34,0.,1.);
+  float legSwing=legs*sign(p.z)*s;
+  float armSwing=-arms*sign(p.z)*s;
+  float bob=clamp((p.y-.32)/.14,0.,1.)*${walkStepBob}*abs(s);
+  p.xy+=vec2(${walkLegSwing}*legSwing+${walkArmSwing}*armSwing,${walkFootLift}*max(0.,legSwing)+bob);
   vec2 t=itemTurnStep.xy;
   return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
 }`;
