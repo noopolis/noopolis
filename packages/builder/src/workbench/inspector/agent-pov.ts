@@ -4,6 +4,16 @@
 import { availableConnections, scopes, type GitResource, type Person, type Society } from "@noopolis/model";
 import type { FrameAgent } from "../../simulation/live/index.ts";
 import { timeText, weatherText, type FrameReply } from "../timeline/live-log.ts";
+import {
+  createAgentNeedsState,
+  evaluateAgentUtility,
+  isExposedToRain,
+  resolveWeatherSignals,
+  stepAgentNeeds,
+  type AgentNeedsSnapshot,
+  type AgentNeedsState,
+  type UtilityDecision,
+} from "./agent-needs.ts";
 
 export type PovKind = "perception" | "feeling" | "thought" | "speech" | "action" | "tool";
 
@@ -27,6 +37,8 @@ export interface AgentPovSnapshot {
   mode: string;
   mood: string;
   desire: string;
+  needs: AgentNeedsSnapshot;
+  utility: UtilityDecision;
   nearby: string[];
   tools: { name: string; summary: string }[];
   repos: GitResource[];
@@ -37,6 +49,11 @@ interface AgentMemoryState {
   lastStageKey: string;
   waitTicks: number;
   lastRainNoted: boolean;
+  lastUtilityId: string;
+  lowEnergyNoted: boolean;
+  highHungerNoted: boolean;
+  earnNotes: number;
+  needs: AgentNeedsState;
   entries: PovEntry[];
 }
 
@@ -114,19 +131,35 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
   const minute = data.frame.daylight?.minute ?? data.localMinute ?? 540;
   const clock = timeText(minute);
   const weather = data.frame.weather;
-  const raining = Boolean(weather && weather.rain >= 0.25);
+  const { rain } = resolveWeatherSignals(weather);
+  const raining = rain >= 0.25;
   const nameOf = (id: string | undefined): string => project.people.find((p) => p.id === id)?.name || String(id || "Someone");
 
   for (const person of project.people) {
     let mem = store.agents.get(person.id);
     if (!mem) {
-      mem = { lastStageKey: "", waitTicks: 0, lastRainNoted: false, entries: [] };
+      mem = {
+        lastStageKey: "",
+        waitTicks: 0,
+        lastRainNoted: false,
+        lastUtilityId: "",
+        lowEnergyNoted: false,
+        highHungerNoted: false,
+        earnNotes: 0,
+        needs: createAgentNeedsState(person.id, minute),
+        entries: [],
+      };
       store.agents.set(person.id, mem);
     }
     const fa = data.frame.agents.find((a) => a.id === person.id);
     const { activity, mode, place } = describeActivity(fa, input);
+    const waitingTransit = Boolean(fa && isWaitingTransit(fa));
+    const inTransit = Boolean(fa?.to && (fa.progress ?? 1) < 0.99);
+    const nearbyCount = fa?.place
+      ? data.frame.agents.filter((a) => a.id !== person.id && a.place && a.place === fa.place).length
+      : 0;
 
-    if (fa && isWaitingTransit(fa)) {
+    if (waitingTransit) {
       mem.waitTicks += 1;
       if (mem.waitTicks === 3) {
         pushEntry(mem, { tick, time: clock, kind: "perception", label: "Saw", text: `Still waiting at ${place}; transit is running behind schedule.` });
@@ -136,6 +169,30 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
     } else {
       mem.waitTicks = 0;
     }
+
+    const step = stepAgentNeeds(mem.needs, {
+      minute,
+      weather,
+      agent: fa,
+      placeId: fa?.place || fa?.from,
+      placeLabel: place,
+      nearbyCount,
+      waitTicks: mem.waitTicks,
+      waitingTransit,
+      inTransit,
+      mode,
+    });
+    mem.needs = step.state;
+
+    const utility = evaluateAgentUtility(mem.needs, {
+      minute,
+      exposedToRain: step.exposedToRain,
+      rain,
+      waitingTransit,
+      nearbyCount,
+      goal: person.goal,
+      role: person.role,
+    });
 
     const stageKey = `${activity}|${mode}`;
     if (fa && stageKey !== mem.lastStageKey) {
@@ -152,6 +209,59 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
       pushEntry(mem, { tick, time: clock, kind: "thought", label: "Thought", text: "Need to get indoors before this downpour slows everything down." });
     } else if (!raining) {
       mem.lastRainNoted = false;
+    }
+
+    if (utility.top.id !== mem.lastUtilityId) {
+      mem.lastUtilityId = utility.top.id;
+      if (utility.top.id !== "pursue_goal" && utility.top.score >= 58) {
+        pushEntry(mem, { tick, time: clock, kind: "feeling", label: "Wants", text: utility.top.desire });
+        pushEntry(mem, { tick, time: clock, kind: "thought", label: "Thought", text: utility.top.thought });
+      }
+    }
+
+    if (step.budgetDelta < 0 && step.budgetReason) {
+      pushEntry(mem, {
+        tick,
+        time: clock,
+        kind: "action",
+        label: "Spent",
+        text: `Spent ${Math.abs(step.budgetDelta)} cr on ${step.budgetReason.toLowerCase()} (${Math.round(mem.needs.budget)} cr left).`,
+      });
+    } else if (step.budgetDelta > 0 && step.budgetReason) {
+      mem.earnNotes += 1;
+      if (mem.earnNotes === 1 || mem.earnNotes % 3 === 0) {
+        pushEntry(mem, {
+          tick,
+          time: clock,
+          kind: "perception",
+          label: "Earned",
+          text: `Earned +${step.budgetDelta} cr from ${step.budgetReason.toLowerCase()} (${Math.round(mem.needs.budget)} cr balance).`,
+        });
+      }
+    }
+
+    if (step.mealSatisfied) {
+      pushEntry(mem, {
+        tick,
+        time: clock,
+        kind: "feeling",
+        label: "Felt",
+        text: `Hunger eased at ${place || "home"}; energy and mood steadying.`,
+      });
+    }
+
+    if (mem.needs.energy <= 25 && !mem.lowEnergyNoted) {
+      mem.lowEnergyNoted = true;
+      pushEntry(mem, { tick, time: clock, kind: "feeling", label: "Felt", text: `Fatigue setting in (${Math.round(mem.needs.energy)}% energy).` });
+    } else if (mem.needs.energy >= 45) {
+      mem.lowEnergyNoted = false;
+    }
+
+    if (mem.needs.hunger >= 75 && !mem.highHungerNoted) {
+      mem.highHungerNoted = true;
+      pushEntry(mem, { tick, time: clock, kind: "feeling", label: "Felt", text: `Getting hungry (${Math.round(mem.needs.hunger)}% hunger).` });
+    } else if (mem.needs.hunger <= 45) {
+      mem.highHungerNoted = false;
     }
 
     for (const ev of data.events) {
@@ -208,11 +318,54 @@ export function getAgentPov(society: Society, person: Person): AgentPovSnapshot 
       .map((a) => society.people.find((p) => p.id === a.id)?.name || a.id)
     : [];
 
+  const needsState = mem?.needs ?? createAgentNeedsState(person.id, minute);
+  const needs: AgentNeedsSnapshot = {
+    energy: needsState.energy,
+    hunger: needsState.hunger,
+    social: needsState.social,
+    mood: needsState.mood,
+    budget: needsState.budget,
+    dailyAllowance: needsState.dailyAllowance,
+    earnedToday: needsState.earnedToday,
+    spentToday: needsState.spentToday,
+  };
+  const waitingTransit = Boolean(fa && isWaitingTransit(fa));
+  const inTransit = Boolean(fa?.to && (fa.progress ?? 1) < 0.99);
+  const { rain } = resolveWeatherSignals(frame?.frame.weather);
+  const exposedToRain = isExposedToRain({
+    minute,
+    weather: frame?.frame.weather,
+    agent: fa,
+    placeId: fa?.place || fa?.from,
+    placeLabel: place,
+    nearbyCount: nearby.length,
+    waitTicks: mem?.waitTicks ?? 0,
+    waitingTransit,
+    inTransit,
+    mode,
+  });
+  const utility = evaluateAgentUtility(needs, {
+    minute,
+    exposedToRain,
+    rain,
+    waitingTransit,
+    nearbyCount: nearby.length,
+    goal: person.goal,
+    role: person.role,
+  }).top;
+
   let mood = "Focused";
   if (mem && mem.waitTicks >= 3) mood = "Impatient";
   else if (frame?.frame.weather && frame.frame.weather.rain >= 0.35 && fa?.to) mood = "Hurried";
+  else if (frame && needs.mood < 35) mood = "Drained";
+  else if (frame && needs.mood < 52) mood = "Tense";
   else if (nearby.length > 0) mood = "Engaged";
+  else if (frame && needs.mood >= 78) mood = "Upbeat";
   else if (!frame) mood = "Ready";
+
+  const desire = utility.id !== "pursue_goal" && utility.score >= 58
+    ? utility.desire
+    : person.goal || person.role || "Carry out assigned role";
 
   const connections = availableConnections(society, person);
   const tools = connections.map((c) => ({
@@ -246,7 +399,9 @@ export function getAgentPov(society: Society, person: Person): AgentPovSnapshot 
     activity,
     mode,
     mood,
-    desire: person.goal || person.role || "Carry out assigned role",
+    desire,
+    needs,
+    utility,
     nearby,
     tools,
     repos,

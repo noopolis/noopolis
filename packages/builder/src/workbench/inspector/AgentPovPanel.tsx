@@ -24,6 +24,17 @@ const matchesFilter = (entry: PovEntry, filter: Filter): boolean => {
 
 const kindClass = (kind: PovKind): string => "pov-chip pov-" + kind;
 
+type NeedTone = "positive" | "warning" | "negative" | "info";
+
+const needTone = (key: "energy" | "hunger" | "social" | "mood", value: number): NeedTone => {
+  if (key === "hunger") return value >= 72 ? "negative" : value >= 48 ? "warning" : "positive";
+  if (key === "social") return value <= 25 ? "negative" : value <= 45 ? "warning" : "info";
+  return value <= 30 ? "negative" : value <= 55 ? "warning" : "positive";
+};
+
+const budgetTone = (budget: number): NeedTone =>
+  budget < 10 ? "negative" : budget < 25 ? "warning" : "info";
+
 export interface AgentPovPanelProps {
   society: Society;
   person: Person;
@@ -37,6 +48,14 @@ export function AgentPovPanel({ society, person }: AgentPovPanelProps): React.JS
 
   const pov = getAgentPov(society, person);
   const visible = pov.feed.filter((entry) => matchesFilter(entry, filter));
+  const needs = pov.needs;
+  const budgetCr = Math.round(needs.budget);
+  const meters: readonly { key: "energy" | "hunger" | "social" | "mood"; label: string; value: number; hint: string }[] = [
+    { key: "energy", label: "Energy", value: Math.round(needs.energy), hint: "Drains while working or commuting; recharges at home" },
+    { key: "hunger", label: "Hunger", value: Math.round(needs.hunger), hint: "Rises over time; satisfied at home, cafes or restaurants" },
+    { key: "social", label: "Social", value: Math.round(needs.social), hint: "Rises around colleagues and venues; drops when alone" },
+    { key: "mood", label: "Mood", value: Math.round(needs.mood), hint: "Reacts to weather, fatigue, hunger and social state" },
+  ];
 
   return (
     <div className="pov-panel">
@@ -47,10 +66,40 @@ export function AgentPovPanel({ society, person }: AgentPovPanelProps): React.JS
             <strong className="t-clip" title={pov.activity}>{pov.activity}</strong>
             <span className="pov-mood-pill">{pov.mood}</span>
           </div>
-          <p className="pov-desire-line t-clip" title={pov.desire}>
+          <p className="pov-desire-line t-clip" title={`${pov.desire} (utility ${Math.round(pov.utility.score)})`}>
             <span className="pov-desire-tag">Desire</span>
             {pov.desire}
           </p>
+          <div className="pov-needs-strip" aria-label="Agent needs and budget">
+            <div className="pov-needs-bars">
+              {meters.map((m) => {
+                const tone = needTone(m.key, m.value);
+                return (
+                  <div
+                    key={m.key}
+                    className="pov-need"
+                    data-tone-level={tone}
+                    title={`${m.label}: ${m.value}% - ${m.hint}`}
+                  >
+                    <div className="pov-need-meta">
+                      <span className="pov-need-label">{m.label}</span>
+                      <span className="pov-need-val">{m.value}</span>
+                    </div>
+                    <div className="pov-need-track" role="progressbar" aria-label={m.label} aria-valuenow={m.value} aria-valuemin={0} aria-valuemax={100}>
+                      <span className="pov-need-fill" style={{ width: `${m.value}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <span
+              className="pov-budget-badge"
+              data-tone-level={budgetTone(budgetCr)}
+              title={`Budget: ${budgetCr} cr (earned +${Math.round(needs.earnedToday)}, spent -${Math.round(needs.spentToday)} today)`}
+            >
+              {budgetCr} cr
+            </span>
+          </div>
           {(pov.nearby.length > 0 || pov.tools.length > 0 || pov.repos.length > 0) && (
             <div className="pov-attention">
               {pov.nearby.length > 0 && (
