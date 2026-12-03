@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { homeOrbit, isometric, projectOrbit } from "@noopolis/model";
-import { OrbitCamera } from "./orbit-camera.ts";
+import { cityHome, homeOrbit, isometric, projectOrbit } from "@noopolis/model";
+import { sceneCamera, screenToPlane } from "../layout/scene-camera.ts";
+import { pivotStreetCenter } from "../../engines/street/view/street-pivot.ts";
+import type { StreetUi } from "../../engines/street/view/street-view-types.ts";
+import { OrbitCamera, orbitFloorPivot, panForOrbitPivot } from "./orbit-camera.ts";
 
 test("the orbit camera lands every point on the pixel projectOrbit gives, in perspective and isometric", () => {
   const view = { width: 1024, height: 700, scale: 2.7, pan: { x: 31, y: -18 } };
@@ -32,5 +35,91 @@ test("nearer points get smaller depth so the depth buffer keeps the front face",
     assert.ok(near > far);
     assert.ok(depth(0, 40, 0) < depth(0, -40, 0));
     assert.ok(Math.abs(depth(0, 40, 0)) < 1 && Math.abs(depth(0, -40, 0)) < 1);
+  }
+});
+
+test("orbiting after panning far from world origin keeps the screen-center ground point fixed", () => {
+  const bounds = [-80, 80, -80, 80] as const;
+  const w = 1280, h = 800;
+  const ui: StreetUi = {
+    focus: "soc-1",
+    selected: null,
+    yaw: cityHome.yaw,
+    tilt: cityHome.tilt,
+    zoom: 2.2,
+    orbitPan: { x: 420, y: -260 },
+    cityAnchor: null,
+    cityTarget: null,
+    cityFloorPlace: null,
+    cityFloor: 0,
+    cityPlan: false,
+  };
+  const before = sceneCamera(bounds, 12, ui, w, h, false, ui.cityAnchor);
+  const groundCenter = screenToPlane(before, w / 2, h / 2, 0);
+  // Confirm the panned center is far from world origin (0, 0, 0) and projects to exact screen center.
+  assert.ok(Math.hypot(groundCenter[0], groundCenter[2]) > 20);
+  const beforeScreen = before.project(groundCenter);
+  assert.ok(Math.abs(beforeScreen.x - w / 2) < 1e-6);
+  assert.ok(Math.abs(beforeScreen.y - h / 2) < 1e-6);
+
+  // Rebase pivot on orbit start, then rotate yaw and tilt widely.
+  pivotStreetCenter(before, ui, 0);
+  for (const [yaw, tilt] of [[0.4, 0.3], [1.9, 0.9], [-2.1, 0.2], [cityHome.yaw + Math.PI, 0.75]] as const) {
+    ui.yaw = yaw;
+    ui.tilt = tilt;
+    const after = sceneCamera(bounds, 12, ui, w, h, false, ui.cityAnchor);
+    const afterScreen = after.project(groundCenter);
+    assert.ok(Math.abs(afterScreen.x - w / 2) < 1e-6 && Math.abs(afterScreen.y - h / 2) < 1e-6,
+      JSON.stringify({ yaw, tilt, afterScreen }));
+  }
+});
+
+test("orbiting inside an upper building floor pivots around that floor elevation y", () => {
+  const bounds = [-60, 60, -60, 60] as const;
+  const w = 1000, h = 700, floorY = 6.4;
+  const ui: StreetUi = {
+    focus: "bldg-1",
+    selected: null,
+    yaw: -0.5,
+    tilt: 0.6,
+    zoom: 3.1,
+    orbitPan: { x: -185, y: 120 },
+    cityAnchor: [10, 0, -15],
+    cityTarget: "bldg-1",
+    cityFloorPlace: "bldg-1",
+    cityFloor: 2,
+    cityPlan: false,
+  };
+  const before = sceneCamera(bounds, 10, ui, w, h, false, ui.cityAnchor);
+  const floorCenter = pivotStreetCenter(before, ui, floorY);
+  assert.equal(floorCenter[1], floorY);
+
+  ui.yaw += 1.25;
+  ui.tilt = 0.88;
+  const after = sceneCamera(bounds, 10, ui, w, h, false, ui.cityAnchor);
+  const floorScreen = after.project(floorCenter);
+  assert.ok(Math.abs(floorScreen.x - w / 2) < 1e-6);
+  assert.ok(Math.abs(floorScreen.y - h / 2) < 1e-6);
+});
+
+test("OrbitCamera floor pivot helper keeps panned floor center fixed during orbit", () => {
+  const view = { width: 1024, height: 700, scale: 2.4, pan: { x: 210, y: -135 } };
+  for (const pose of [homeOrbit, isometric]) {
+    const pivot = orbitFloorPivot(pose, view.scale, view.pan);
+    assert.ok(pivot);
+    const before = new OrbitCamera();
+    before.set(pose, view);
+    const beforePx = before.toScreen(pivot.x, pivot.y, pivot.z);
+    assert.ok(Math.abs(beforePx.x - view.width / 2) < 1e-5);
+    assert.ok(Math.abs(beforePx.y - view.height / 2) < 1e-5);
+
+    const nextPose = { ...pose, yaw: pose.yaw + 0.9, tilt: Math.min(0.95, pose.tilt + 0.2) };
+    const nextPan = panForOrbitPivot(pivot, nextPose, view.scale);
+    assert.ok(nextPan);
+    const after = new OrbitCamera();
+    after.set(nextPose, { ...view, pan: nextPan });
+    const afterPx = after.toScreen(pivot.x, pivot.y, pivot.z);
+    assert.ok(Math.abs(afterPx.x - view.width / 2) < 1e-5);
+    assert.ok(Math.abs(afterPx.y - view.height / 2) < 1e-5);
   }
 });

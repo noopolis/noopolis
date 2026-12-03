@@ -3,7 +3,7 @@
 import { isometric, mindHome, type Society } from "@noopolis/model";
 import type { LiveFrame, WorldActions, WorldInspect, WorldUi, WorldView } from "../../../contract/world-engine.ts";
 import { buildingLayout, type BuildingRoom } from "../../../shared/layout/building-layout.ts";
-import { moveCamera, sceneCamera, type CameraPose, type Point as WorldPoint, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
+import { moveCamera, sceneCamera, screenToPlane, type CameraPose, type Point as WorldPoint, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { zoomAt as zoomTo } from "../../../shared/three/city-cutaway.ts";
 import { cityWallContours as contours } from "../../../shared/view/city-wall-contours.ts";
 import { floorNavigation as navigation } from "../../../shared/view/floor-navigation.ts";
@@ -56,7 +56,7 @@ export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingU
   const voice = b.mind ? mindVoice(space, b) : null;
   pane.dataset.scene = kind;
   let overview = b.summit && !focus && u.buildingFloor == null;
-  let cameraRoom = focus, cameraFrom: SceneCamera | null = null;
+  let cameraRoom = focus, cameraFrom: SceneCamera | null = null, cameraPivot: WorldPoint | null = null;
   const tell = (): void => describe({ pane, space, heading, summary }, s, b, { overview, level, focus });
   tell();
   const { toolbar, select } = roomFinder(b, focus);
@@ -89,11 +89,12 @@ export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingU
         call(actions.visitScene, u.focus === u.societyId ? null : u.focus, kind);
         if (visit) {
           cameraRoom = focus;
+          cameraPivot = null;
           if (!summitNav) Object.assign(u, { zoom: 1, orbitPan: { x: 0, y: 0 } });
           pane.querySelector(".city-connections")?.remove();
           inspect(visit.person || focus?.groupId || b.root.id, false, !!focus, true);
         } else if (u.selected === previousRoom?.groupId) inspect(b.root.id, false, u.inspectorOpen, true);
-      }
+      } else cameraPivot = null;
       tell();
       if (summitNav) summitNav.frame(overview ? "all" : focus?.key || "@floor/" + index, true, true);
     },
@@ -101,6 +102,7 @@ export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingU
   const roomByKey = new Map(b.rooms.map((r) => [r.key, r]));
   const roomFor = (id: string): BuildingRoom | undefined => b.rooms.find((r) => r.groupId === id || r.people.some((p) => p.id === id));
   function resetCamera(): void {
+    cameraPivot = null;
     Object.assign(u, { zoom: 1, orbitPan: { x: 0, y: 0 }, ...(b.mind ? mindHome : isometric) });
   }
   function navigate(to: BuildingRoom | null, person?: string | null, chosenFloor = to?.floor ?? level): void {
@@ -149,7 +151,7 @@ export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingU
       const bounds = cameraRoom
         ? [cameraRoom.x - b.rw * 0.73, cameraRoom.x + b.rw * 0.73, cameraRoom.z - b.rd * 0.83, cameraRoom.z + b.rd * 0.83]
         : shown.bounds;
-      const pivot: WorldPoint | null = cameraRoom ? [cameraRoom.x, 0.57 + nav.position * b.story + 1, cameraRoom.z] : null;
+      const pivot: WorldPoint | null = cameraPivot || (cameraRoom ? [cameraRoom.x, 0.57 + nav.position * b.story + 1, cameraRoom.z] : null);
       roomCamera = sceneCamera(bounds, cameraRoom ? 2.8 : 0.57 + nav.position * b.story + 2.35, u, w, h, !!u.cityPlan, pivot);
       cam = moveCamera(cameraFrom, roomCamera, nav.progress);
       if (nav.progress === 1) cameraFrom = null;
@@ -201,7 +203,18 @@ export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingU
     u.orbitPan = { x: at.x - cam.w / 2, y: at.y - cam.h / 2 };
     cameraFrom = null;
   }
-  const syncTools = orbitInput(space, u, tools, { draw, open, up, fit, zoom, interrupt, panOnly: () => !!u.cityPlan }, signal);
+  function orbitStart(): void {
+    if (!cam) return;
+    if (summitNav) {
+      const point = screenToPlane(cam, cam.w / 2, cam.h / 2, cam.center[1] ?? 0);
+      u.orbitPan = { x: 0, y: 0 };
+      u.summitCamera = { ...u.summitCamera, point };
+      return;
+    }
+    cameraPivot = screenToPlane(cam, cam.w / 2, cam.h / 2, 0.57 + nav.position * b.story);
+    u.orbitPan = { x: 0, y: 0 };
+  }
+  const syncTools = orbitInput(space, u, tools, { draw, open, up, fit, zoom, interrupt, orbitStart, minTilt: 0.14, panOnly: () => !!u.cityPlan }, signal);
   function planMode(on: boolean): void {
     interrupt();
     u.cityPlan = on;

@@ -45,3 +45,28 @@ export class OrbitCamera extends Camera {
     return { x: ((p.x + 1) / 2) * this.size.width, y: ((1 - p.y) / 2) * this.size.height };
   }
 }
+
+// The ground point (y = 0) at the centre of the viewport for an OrbitCamera pose, or null near horizon.
+export function orbitFloorPivot(pose: OrbitPose, scale: number, pan: { x: number; y: number }): { x: number; y: number; z: number } | null {
+  const st = Math.sin(pose.tilt), ct = Math.cos(pose.tilt);
+  if (Math.abs(st) < 0.12 || scale <= 0) return null;
+  const px = -pan.x / scale, py = -pan.y / scale;
+  const denom = FOCAL * st + py * ct;
+  if (!pose.orthographic && Math.abs(denom) < 20) return null;
+  const forward = pose.orthographic ? py / st : (EYE * py) / denom;
+  const across = pose.orthographic ? px : (px * (EYE - forward * ct)) / FOCAL;
+  const cy = Math.cos(pose.yaw), sy = Math.sin(pose.yaw);
+  const x = across * cy + forward * sy, z = -across * sy + forward * cy;
+  return Number.isFinite(x) && Number.isFinite(z) && Math.hypot(x, z) < 2000 ? { x, y: 0, z } : null;
+}
+
+// Recompute orbitPan so a 3D pivot point stays at the centre of the viewport after yaw/tilt change.
+export function panForOrbitPivot(pivot: { x: number; y: number; z: number }, pose: OrbitPose, scale: number): { x: number; y: number } | null {
+  const cy = Math.cos(pose.yaw), sy = Math.sin(pose.yaw), ct = Math.cos(pose.tilt), st = Math.sin(pose.tilt);
+  const horizontal = pivot.x * cy - pivot.z * sy;
+  const forward = pivot.x * sy + pivot.z * cy;
+  const depth = pivot.y * st + forward * ct;
+  const k = pose.orthographic ? 1 : FOCAL / (EYE - depth);
+  if (!Number.isFinite(k) || k <= 0.05) return null;
+  return { x: -horizontal * k * scale, y: -(forward * st - pivot.y * ct) * k * scale };
+}

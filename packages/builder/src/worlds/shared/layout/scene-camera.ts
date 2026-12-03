@@ -68,6 +68,15 @@ function projected(view: Omit<SceneCamera, "project">): SceneCamera {
   return { ...view, project: (p) => ({ x: ox + dot(p, right) * scale, y: oy + dot(p, down) * scale, depth: dot(p, front) }) };
 }
 
+// The world point on a horizontal plane (y = planeY) that projects to screen pixel (sx, sy).
+export function screenToPlane(camera: AxisView, sx: number, sy: number, planeY = 0): [number, number, number] {
+  const c = camera.right[0], s = -camera.right[2];
+  const ct = -camera.down[1], st = camera.front[1];
+  const u = (sx - camera.ox) / camera.scale;
+  const v = Math.abs(st) > 1e-6 ? ((sy - camera.oy) / camera.scale + planeY * ct) / st : 0;
+  return [u * c + v * s, planeY, -u * s + v * c];
+}
+
 // A camera part way (fraction 0 to 1) from one framing to another, keeping the target's centre on a
 // straight screen path and the scale on a geometric one.
 export function moveCamera(from: SceneCamera | null | undefined, to: SceneCamera, fraction: number): SceneCamera {
