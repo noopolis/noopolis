@@ -4,6 +4,7 @@ import type { Point } from "../layout/scene-camera.ts";
 import type { RobotHardware } from "../layout/robot-hardware.ts";
 import type { BodyTraffic, RobotBody, SeatedRider } from "./robot-body-render.ts";
 import { robotSeatHeight } from "../layout/robot-measures.ts";
+import { walkStepFromDistance } from "../layout/walk-gait.ts";
 import { simpleSleepingRobot } from "./robot-body-sleep.ts";
 import { finishTintedMesh, instanceEnamel } from "./robot-body-geometry.ts";
 import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
@@ -41,6 +42,7 @@ export interface TrafficPose {
   offstage?: boolean | undefined;
   moving?: boolean | undefined;
   stride?: number | undefined;
+  step?: number | undefined;
   stage?: string | undefined;
   footFlow?: string | undefined;
   alpha?: number | undefined;
@@ -341,8 +343,13 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     }
     const open = !!riders?.length;
     const stride = pose.stride;
+    const gaitStep = typeof pose.step === "number" && Number.isFinite(pose.step)
+      ? pose.step
+      : typeof stride === "number" && Number.isFinite(stride)
+        ? walkStepFromDistance(stride, scale)
+        : 0;
     const instance: TrafficInstance = { id, mode, model, at, heading, scale, turn,
-      step: mode === "walk" && !body?.idle && typeof stride === "number" && Number.isFinite(stride) ? Math.sin(stride * 7 / scale) : 0,
+      step: mode === "walk" && !body?.idle ? gaitStep : 0,
       ink: materialRgb(mode === "drive" ? carColors[hardware.finish] ?? "#e5805e" : robotEnamel(hardware)),
       mesh: body?.posture === "sleeping" ? simpleSleepingRobot(hardware) : template(model, mode, hardware, pose.parked, false, open) };
     if (body) instance.body = body;

@@ -1,4 +1,5 @@
 import { robotMotionPoint } from "./robot-body-motion.ts";
+import { walkArmSwing, walkFootLift, walkLegSwing, walkStepBob } from "./walk-gait.ts";
 import type { Point, SceneCamera, Vec3 } from "./scene-camera.ts";
 
 // Where a traffic body stands and how it is posed, as the painters place its model points.
@@ -15,11 +16,15 @@ export function trafficPoint(point: Point, instance: TrafficPlacement): Vec3 {
   let x = px, y = py;
   const { at, scale, turn: [c = 1, s = 0], step } = instance;
   if (step) {
-    const legs = Math.min(1, Math.max(0, (.44 - y) / .36));
-    const arms = Math.abs(z) >= .235 && y >= .44 ? Math.min(1, Math.max(0, (.85 - y) / .34)) : 0;
-    const swing = (legs - arms) * Math.sign(z) * step;
-    x += .2 * swing;
-    y += .065 * Math.max(0, swing);
+    const armMask = Math.abs(z) >= .228 && y >= .36 ? 1 : 0;
+    const legs = Math.min(1, Math.max(0, (.44 - y) / .36)) * (1 - armMask);
+    const arms = armMask ? Math.min(1, Math.max(0, (.78 - y) / .34)) : 0;
+    const signZ = Math.sign(z);
+    const legSwing = legs * signZ * step;
+    const armSwing = -arms * signZ * step;
+    const bob = Math.min(1, Math.max(0, (y - .32) / .14)) * walkStepBob * Math.abs(step);
+    x += walkLegSwing * legSwing + walkArmSwing * armSwing;
+    y += walkFootLift * Math.max(0, legSwing) + bob;
   }
   return [(at[0] ?? 0) + scale * (c * x - s * z), (at[1] ?? 0) + scale * y, (at[2] ?? 0) + scale * (s * x + c * z)];
 }
