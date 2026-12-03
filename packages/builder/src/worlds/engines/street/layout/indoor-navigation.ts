@@ -2,7 +2,7 @@ import { pedestrianDiameter } from "../../../shared/layout/indoor-walk.ts";
 
 export type Point3 = [number, number, number];
 export type Pose = number[];
-export type WalkLink = [number, number, string?];
+export type WalkLink = [number, number, string?, { lanes?: number; width?: number }?];
 export type GateMark = [number, number];
 
 export interface WalkNavigation {
