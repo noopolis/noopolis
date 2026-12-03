@@ -1,4 +1,4 @@
-import { minuteOf, type Person, type Team, type Trip } from "@noopolis/model";
+import { minuteOf, type Person, type Relation, type Team, type Trip } from "@noopolis/model";
 import { clock } from "./world-types.ts";
 
 // Leisure plugs: meals at a restaurant and afternoons at the mall. Each outing is a
@@ -83,4 +83,66 @@ export function mallAfternoons(households: Residents[], venues: LeisureVenues): 
       walk("to-mall", address, mall, clock(leave), 20, home.id + "-mall"),
       walk("home-from-mall", mall, address, clock(leave + 90), 20, home.id + "-mall")];
   });
+}
+
+// Extended family and same-district neighbors make occasional afternoon or evening visits to each other's homes.
+export function neighborVisits(
+  households: Residents[],
+  relations: readonly Relation[] = [],
+  district?: ReadonlyMap<string, string>,
+): void {
+  if (households.length < 2) return;
+  const byPerson = new Map<string, Residents>();
+  for (const entry of households) {
+    for (const member of entry.members) byPerson.set(member.id, entry);
+  }
+  const addressOf = new Map(households.map(entry => [entry.home.id, homeOf(entry)]));
+  const districtOf = (entry: Residents): string | undefined =>
+    entry.home.parentId === null ? undefined : district?.get(entry.home.parentId) || entry.home.parentId;
+  const busy = new Set<string>();
+  const scheduleVisit = (guestHome: Residents, hostHome: Residents, leadId: string | undefined, slot: number): boolean => {
+    if (guestHome.home.id === hostHome.home.id || busy.has(guestHome.home.id) || busy.has(hostHome.home.id)) return false;
+    const from = addressOf.get(guestHome.home.id) ?? guestHome.home.id;
+    const to = addressOf.get(hostHome.home.id) ?? hostHome.home.id;
+    if (from === to) return false;
+    const afternoon = { leave: 900 + (slot % 4) * 15, stay: 60 };
+    const evening = { leave: 1155 + (slot % 4) * 15, stay: 55 };
+    const windows = slot % 2 === 0 ? [afternoon, evening] : [evening, afternoon];
+    for (const { leave, stay } of windows) {
+      if (!hostHome.members.some(member => atHomeBy(member, to, leave))) continue;
+      const adults = guestHome.members.filter(member => member.householdRole !== "child" && atHomeBy(member, from, leave));
+      if (!adults.length) continue;
+      const lead = leadId ? adults.find(member => member.id === leadId) : undefined;
+      const visitors = lead ? [lead, ...adults.filter(member => member.id !== lead.id)].slice(0, 2) : adults.slice(0, 2);
+      const party = guestHome.home.id + "-visit";
+      for (const person of visitors) {
+        person.trips = [...(person.trips || []),
+          walk("visit-neighbor", from, to, clock(leave), 10, party),
+          walk("home-from-visit", to, from, clock(leave + stay), 10, party)];
+      }
+      busy.add(guestHome.home.id);
+      busy.add(hostHome.home.id);
+      return true;
+    }
+    return false;
+  };
+  let slot = 0;
+  for (const relation of relations) {
+    if (relation.type !== "Is extended family of") continue;
+    const guestHome = byPerson.get(relation.from), hostHome = byPerson.get(relation.to);
+    if (guestHome && hostHome && scheduleVisit(guestHome, hostHome, relation.from, slot)) slot++;
+  }
+  const byDistrict = new Map<string, Residents[]>();
+  for (const entry of households) {
+    const area = districtOf(entry) ?? "";
+    const list = byDistrict.get(area) ?? [];
+    list.push(entry);
+    byDistrict.set(area, list);
+  }
+  for (const group of byDistrict.values()) {
+    for (let i = 0; i + 1 < group.length; i += 4) {
+      const guestHome = group[i], hostHome = group[i + 1];
+      if (guestHome && hostHome && scheduleVisit(guestHome, hostHome, undefined, slot)) slot++;
+    }
+  }
 }

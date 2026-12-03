@@ -1,0 +1,144 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { isHousehold } from "@noopolis/model";
+import { canalMetropolis, canalWard } from "../../../simulation/catalog/index.ts";
+import { applyWorldActivities, neighborVisits, type Residents } from "../../../simulation/world/index.ts";
+import { streetContext } from "../../engines/street/layout/street-paths-context.ts";
+import { streetLocator } from "./live-anchors.ts";
+import { streetNavigation } from "./street-site-navigation.ts";
+import { floorInWorld } from "./city-floors.ts";
+import { anchorsOnly } from "../three/city-mesh.ts";
+import { trafficInstances } from "../three/traffic-models.ts";
+import { housePhase, isBedtime } from "./house-routines.ts";
+
+test("housePhase maps local minutes to sleep, kitchen, living and day windows", () => {
+  assert.equal(housePhase(undefined), "day");
+  assert.equal(housePhase(0), "sleep");
+  assert.equal(housePhase(6 * 60 + 29), "sleep");
+  assert.equal(housePhase(6 * 60 + 30), "kitchen");
+  assert.equal(housePhase(7 * 60 + 44), "kitchen");
+  assert.equal(housePhase(7 * 60 + 45), "day");
+  assert.equal(housePhase(12 * 60), "day");
+  assert.equal(housePhase(18 * 60 + 29), "day");
+  assert.equal(housePhase(18 * 60 + 30), "kitchen");
+  assert.equal(housePhase(19 * 60 + 59), "kitchen");
+  assert.equal(housePhase(20 * 60), "living");
+  assert.equal(housePhase(22 * 60 + 29), "living");
+  assert.equal(housePhase(22 * 60 + 30), "sleep");
+  assert.equal(housePhase(23 * 60 + 59), "sleep");
+  assert.equal(isBedtime(23 * 60), true);
+  assert.equal(isBedtime(21 * 60), false);
+});
+
+test("residents sleep in assigned beds at night and gather in kitchen and living room by time of day", () => {
+  const project = canalWard(2);
+  const context = streetContext(project)();
+  assert.ok(context, "street context builds for Canal Ward");
+  const { city } = context;
+  const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
+
+  for (const homeId of ["home-alder", "home-amber"]) {
+    const site = city.places.get(homeId);
+    assert.ok(site, "site exists: " + homeId);
+    const floor = floorInWorld(site.building, site.floor, anchorsOnly);
+    const plan = site.building.plan.floors[site.floor] ?? [];
+    const kitchenIdx = plan.findIndex(r => r.type === "kitchen");
+    const livingIdx = plan.findIndex(r => r.type === "living");
+    assert.ok(kitchenIdx >= 0 && livingIdx >= 0, homeId + " has kitchen and living rooms");
+    const kitchenBounds = floor.passages[kitchenIdx]!.bounds;
+    const livingBounds = floor.passages[livingIdx]!.bounds;
+
+    const kitchenPoints: [number, number][] = [];
+    const livingPoints: [number, number][] = [];
+
+    for (const member of site.members) {
+      // Daytime: no routine override.
+      assert.equal(locate.houseSpot(homeId, member.id, 10 * 60), undefined);
+
+      // Night (23:00 and 05:30): assigned bed with sleeping posture.
+      const bed = locate.bed(homeId, member.id);
+      assert.ok(bed, member.id + " has a bed");
+      const nightSpot = locate.houseSpot(homeId, member.id, 23 * 60);
+      assert.ok(nightSpot, member.id + " gets a night spot");
+      assert.equal(nightSpot.posture, "sleeping");
+      assert.equal(nightSpot.room, "bedroom");
+      assert.deepEqual(nightSpot.at, bed.at);
+      assert.deepEqual(locate.houseSpot(homeId, member.id, 5 * 60 + 30), nightSpot);
+
+      // Morning (07:00) and dinner (19:00): inside kitchen bounds.
+      const morningSpot = locate.houseSpot(homeId, member.id, 7 * 60);
+      const dinnerSpot = locate.houseSpot(homeId, member.id, 19 * 60);
+      assert.ok(morningSpot && dinnerSpot, member.id + " gets kitchen spots");
+      assert.equal(morningSpot.room, "kitchen");
+      assert.deepEqual(dinnerSpot, morningSpot);
+      assert.ok(morningSpot.at[0] >= kitchenBounds[0] && morningSpot.at[0] <= kitchenBounds[1], "x inside kitchen");
+      assert.ok(morningSpot.at[2] >= kitchenBounds[2] && morningSpot.at[2] <= kitchenBounds[3], "z inside kitchen");
+      kitchenPoints.push([morningSpot.at[0], morningSpot.at[2]]);
+
+      // Evening (21:00): inside living room bounds.
+      const eveningSpot = locate.houseSpot(homeId, member.id, 21 * 60);
+      assert.ok(eveningSpot, member.id + " gets a living room spot");
+      assert.equal(eveningSpot.room, "living");
+      assert.ok(eveningSpot.at[0] >= livingBounds[0] && eveningSpot.at[0] <= livingBounds[1], "x inside living room");
+      assert.ok(eveningSpot.at[2] >= livingBounds[2] && eveningSpot.at[2] <= livingBounds[3], "z inside living room");
+      livingPoints.push([eveningSpot.at[0], eveningSpot.at[2]]);
+    }
+
+    // Household members occupy distinct spots in the kitchen and living room.
+    for (let i = 0; i < kitchenPoints.length; i++) {
+      for (let j = i + 1; j < kitchenPoints.length; j++) {
+        const kd = Math.hypot(kitchenPoints[i]![0] - kitchenPoints[j]![0], kitchenPoints[i]![1] - kitchenPoints[j]![1]);
+        const ld = Math.hypot(livingPoints[i]![0] - livingPoints[j]![0], livingPoints[i]![1] - livingPoints[j]![1]);
+        assert.ok(kd > 0.2, "kitchen spots do not overlap");
+        assert.ok(ld > 0.2, "living room spots do not overlap");
+      }
+    }
+  }
+});
+
+test("trafficInstances preserves sleeping, seated and working postures for indoor poses", () => {
+  const instances = trafficInstances([
+    { id: "sleeper", mode: "walk", posture: "sleeping", at: [0, 0.7, 0], heading: -Math.PI / 2, scale: 1 },
+    { id: "diner", mode: "walk", posture: "seated", at: [2, 0.3, 0], heading: Math.PI / 2, scale: 1 },
+    { id: "cook", mode: "walk", posture: "working", at: [4, 0.14, 0], heading: -Math.PI / 2, scale: 1 },
+  ]);
+  assert.equal(instances.length, 3);
+  assert.equal(instances[0]?.body?.posture, "sleeping");
+  assert.equal(instances[1]?.body?.posture, "seated");
+  assert.equal(instances[2]?.body?.posture, "working");
+  assert.equal(instances[0]?.body?.idle, true);
+  assert.equal(instances[1]?.body?.idle, true);
+  assert.equal(instances[2]?.body?.idle, true);
+});
+
+test("neighborVisits schedules extended-family and neighbor visits that walk back home", () => {
+  const project = canalMetropolis();
+  const visits = project.people.flatMap(person =>
+    (person.trips || []).filter(trip => trip.id === "visit-neighbor").map(trip => ({ person, trip })),
+  );
+  assert.ok(visits.length >= 2, "Canal Metropolis schedules neighbor or extended-family visits");
+  for (const { person, trip } of visits) {
+    const trips = person.trips ?? [];
+    const index = trips.indexOf(trip);
+    const back = trips[index + 1];
+    assert.ok(back && back.id === "home-from-visit", person.id + " walks home from the visit");
+    assert.equal(back.from, trip.to);
+    assert.equal(back.to, trip.from);
+    assert.notEqual(trip.from, trip.to);
+    assert.equal(back.party, trip.party);
+  }
+  const plain = applyWorldActivities(project, { restaurantMeals: false, mallVisits: false });
+  assert.equal(
+    plain.people.flatMap(p => p.trips || []).filter(t => t.id === "visit-neighbor").length,
+    0,
+    "disabling activities removes generated neighbor visits",
+  );
+
+  // Direct unit check on extended family tie in Canal Ward.
+  const ward = structuredClone(canalWard(4));
+  const homesMap = new Map(ward.teams.filter(isHousehold).map((home): [string, Residents] => [home.id, { home, members: [] }]));
+  for (const person of ward.people) homesMap.get(person.teamIds[0] ?? "")?.members.push(person);
+  neighborVisits([...homesMap.values()], ward.relations);
+  const wardVisits = ward.people.flatMap(p => (p.trips || []).filter(t => t.id === "visit-neighbor"));
+  assert.ok(wardVisits.length >= 1, "neighborVisits honors extended-family ties in Canal Ward");
+});

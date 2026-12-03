@@ -76,7 +76,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   fleet.inspect = inspectDriver;
   let traffic: TrafficInstance[] = [], actors: StreetActor[] = [], overlay: StreetCut | undefined, notify: ((changedCamera: boolean) => void) | undefined, canInspect = false;
   let camera: SceneCamera | undefined, ratio = 1, cut: StreetCut | undefined, labels: ((reserved: Occupied[]) => void) | undefined, detail: boolean | undefined;
-  let lastHidden: ReadonlySet<string> | null | undefined, lastBedtime: boolean | undefined, scheduled = 0, cameraDirty = false;
+  let lastHidden: ReadonlySet<string> | null | undefined, lastPhase: string | undefined, scheduled = 0, cameraDirty = false;
 
   function paint(changedCamera = false): void {
     if (!camera) return;
@@ -112,8 +112,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       warning.textContent = live.warning;
       warning.hidden = !live.warning;
     }
-    if (changedCamera || ((cut?.amount ?? 0) > .72 && (cut?.hidden !== lastHidden || live.bedtime !== lastBedtime))) labels?.(districts.reserved);
-    lastHidden = cut?.hidden; lastBedtime = live.bedtime;
+    if (changedCamera || ((cut?.amount ?? 0) > .72 && (cut?.hidden !== lastHidden || live.housePhase !== lastPhase))) labels?.(districts.reserved);
+    lastHidden = cut?.hidden; lastPhase = live.housePhase;
     notify?.(changedCamera);
   }
   function queue(cameraChanged = false): void {
