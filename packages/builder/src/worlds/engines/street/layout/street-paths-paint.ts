@@ -1,6 +1,7 @@
 import { placeStreetLights } from "./street-light-placement.ts";
 import { paintBridgeSteps, steppedBridge } from "./street-footbridge.ts";
 import type { Point3, StreetNetwork } from "./street-path-types.ts";
+import type { StreetParkingBay } from "./street-parking.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import { furnitureStyle, networkSurface, type StreetDressing } from "./street-dressing.ts";
 import { footPaint } from "./street-surfaces.ts";
@@ -40,6 +41,27 @@ function steppingStones(mesh: CitySolids, at: (t: number) => Point3, from: Point
   }
 }
 
+// A low stone pad with metallic inverted-U (Sheffield) hoops framing the parked bicycle.
+function drawBikeRack(mesh: CitySolids, { at, heading, length, width }: StreetParkingBay): void {
+  const scale = length / 1.76;
+  const dx = Math.cos(heading), dz = Math.sin(heading);
+  const place = (along: number, side: number, yOffset: number, w: number, h: number, d: number, color: string) =>
+    mesh.box(at[0] + dx * along - dz * side, at[1] + yOffset, at[2] + dz * along + dx * side, w, h, d, color, heading);
+  // Beveled stone/concrete pad sitting flush under the bicycle tires.
+  place(0, 0, -.054 * scale, length + .2 * scale, .05 * scale, width + .16 * scale, "#9b968a");
+  place(0, 0, -.007 * scale, length + .12 * scale, .006 * scale, width + .08 * scale, "#cec9bc");
+  // Two flanking inverted-U steel hoops with base plates and lock crossbars.
+  const tube = .044 * scale, hoopH = .66 * scale, legX = .36 * scale, railZ = .27 * scale;
+  for (const side of [-railZ, railZ]) {
+    for (const end of [-legX, legX]) {
+      place(end, side, -.001 * scale, .1 * scale, .02 * scale, .1 * scale, "#3f4c54");
+      place(end, side, .016 * scale, tube, hoopH - tube, tube, "#586a73");
+    }
+    place(0, side, hoopH - tube + .016 * scale, legX * 2 + tube, tube, tube, "#738690");
+    place(0, side, .42 * scale, legX * 2 - tube, .026 * scale, .026 * scale, "#54656e");
+  }
+}
+
 // Paint the public foot network. Installed transit lines add their own track and stops.
 // `roman` is the art set painting the scene; a dressing may choose the surfaces and crossings outright.
 export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: Parameters<typeof placeStreetLights>[2] | null, metro?: boolean,
@@ -74,7 +96,12 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
     const bridge = surface === "bridge" || surface === "pier";
     strip(mesh, from, to, walkwayHalfWidth(surface) * 2, 0.008, bridge ? "#d4bd96" : foot.walk);
   }
-  for (const { at, heading, length, width } of paths.parking.values()) {
+  for (const bay of paths.parking.values()) {
+    if (bay.kind === "bicycle") {
+      drawBikeRack(mesh, bay);
+      continue;
+    }
+    const { at, heading, length, width } = bay;
     const dx = Math.cos(heading), dz = Math.sin(heading);
     const mark = (along: number, side: number): Point3 => [at[0] + dx * along - dz * side, at[1] + .012, at[2] + dz * along + dx * side];
     for (const sign of [-1, 1]) {

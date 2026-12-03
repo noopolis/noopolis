@@ -163,3 +163,39 @@ test("an oblique custom street supplies its own bays and nested regions preserve
   assert.ok(drive.legs.some(l => l.mode === "cart" && close(l.to, y.at)));
   assert.equal(placed("quay-house", "quay-office", "cart", { fromParking: a.id, toParking: y.id }), null);
 });
+
+test("every bicycle bay sits off the car carriageway, clears sidewalks, and renders a 3D bike rack", () => {
+  for (const build of [metropolisScene, neighborhoodScene]) {
+    const city = build(canalMetropolis(3)), network = city.streetPaths, scale = must(city.residentScale);
+    const bikes = [...network.parking.values()].filter(s => s.kind === "bicycle");
+    assert.ok(bikes.length >= 2, "off-street bicycle bays are available");
+    const carriageways: Point2[][] = [];
+    for (const section of network.roads) {
+      for (let i = 1; i < section.points.length; i++) {
+        const from = must(section.points[i - 1]), to = must(section.points[i]);
+        carriageways.push(strip({ from, to, surface: "road", length: distance(from, to) }, section.halfWidth * 2));
+      }
+    }
+    const paths = network.walk.edges.filter(e => e.surface !== "parking-access")
+      .map(e => strip(e, e.surface === "crossing" ? 1.05 : .68));
+    for (const bay of bikes) {
+      const footprint = corners(bay.at, bay.heading, bay.length, bay.width);
+      assert.ok(carriageways.every(road => !crosses(footprint, road)), "bicycle rack sits off the asphalt carriageway");
+      assert.ok(paths.every(walk => !crosses(footprint, walk)), "bicycle rack clears pedestrian walkways");
+      assert.ok(Math.abs(bay.at[1] - bay.foot[1]) < .01, "bicycle rack sits at raised sidewalk pad elevation");
+      assert.ok(bay.at[1] > bay.enter[1], "bicycle rack sits above the car street");
+      const dx = Math.cos(bay.heading), dz = Math.sin(bay.heading);
+      const localFaces = city.mesh.faces.filter(face => {
+        const cx = face.points.reduce((sum, p) => sum + must(p[0]), 0) / face.points.length;
+        const cz = face.points.reduce((sum, p) => sum + must(p[2]), 0) / face.points.length;
+        const along = Math.abs((cx - bay.at[0]) * dx + (cz - bay.at[2]) * dz);
+        const side = Math.abs(-(cx - bay.at[0]) * dz + (cz - bay.at[2]) * dx);
+        return along <= bay.length / 2 + .15 * scale && side <= bay.width / 2 + .12 * scale;
+      });
+      assert.ok(localFaces.some(f => f.points.some(p => must(p[1]) < bay.at[1] && must(p[1]) > bay.at[1] - .06 * scale)),
+        "renders a low stone pad under the bicycle");
+      assert.ok(localFaces.some(f => f.points.some(p => must(p[1]) > bay.at[1] + .5 * scale)),
+        "renders raised metallic inverted-U bike rack hoops");
+    }
+  }
+});
