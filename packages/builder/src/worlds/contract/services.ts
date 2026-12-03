@@ -9,6 +9,7 @@ import { streetContext as context, streetSceneModel as sceneModel } from "../eng
 import type { StreetContext, StreetContextReader, StreetRouter } from "../engines/street/layout/street-paths-context.ts";
 import { transitCapacity as capacity } from "../engines/street/layout/street-transit-capacity.ts";
 import type { TransitCapacity } from "../engines/street/layout/street-transit-capacity.ts";
+import { plottedLandGrounded as landGrounded, type PlottedCity } from "../engines/street/layout/street-transit-hub.ts";
 import { robotHardware as hardware, type RobotHardware } from "../shared/layout/robot-hardware.ts";
 import { wheelZoomStep as zoomStep } from "../shared/layout/zoom.ts";
 
@@ -23,6 +24,7 @@ export const romanEmpireScene: (project: Society, furniture?: boolean) => Street
 export const streetSceneModel: (skin: string) => SceneBuilder | undefined = sceneModel;
 export const streetContext: (project: Society) => StreetContextReader = context;
 export const transitCapacity: (project: Society, streets?: StreetContext | null) => TransitCapacity = capacity;
+export const plottedLandGrounded: (city: PlottedCity) => boolean = landGrounded;
 export const installPedestrianNavigation: typeof pedestrians = pedestrians;
 // The seeded robot hardware (colors, parts) of one person.
 export const robotHardware: (id: string) => RobotHardware = hardware;

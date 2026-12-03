@@ -7,7 +7,7 @@ import type { FrameVehicle, LiveFrame, SessionInput } from "../../../../simulati
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import { verifyClearance } from "../../../../../scripts/verify-clearance.mjs";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
-import { HUB_STOP } from "./street-transit-hub.ts";
+import { HUB_STOP, plottedLandGrounded } from "./street-transit-hub.ts";
 import { transitSize } from "./street-transit-fleet.ts";
 
 interface StepResult {
@@ -135,4 +135,22 @@ test("outside service hours every bus parks in its own stall, and riders use the
     if (boarded > 0 && alighted > 0) break;
   }
   assert.ok(boarded > 0 && alighted > 0, `riders board (${boarded}) and alight (${alighted}) in the terminal bay`);
+});
+
+test("the bus terminal sits on plotted city land with flank blocks covering every western row", () => {
+  for (const [label, city, rowCount] of [
+    ["Canal Ward (50)", neighborhoodScene(canalWard(50)), 3],
+    ["Canal Ward (12)", neighborhoodScene(canalWard(12)), 2],
+    ["Canal Metropolis (12)", metropolisScene(canalMetropolis(12)), 2],
+    ["Canal Metropolis (50)", metropolisScene(canalMetropolis(50)), 3],
+  ] as const) {
+    const hub = city.hub!;
+    assert.ok(hub, `${label}: installs a transit hub`);
+    assert.equal(plottedLandGrounded(city), true, `${label}: city and hub are grounded on plotted land`);
+    assert.equal(hub.flanks.length, rowCount - 1, `${label}: every non-hub western row has a plotted flank parcel`);
+    assert.ok(hub.parcel.x - hub.parcel.width / 2 >= city.bounds[0], `${label}: hub parcel west edge stays inside bounds`);
+    assert.ok(hub.parcel.x + hub.parcel.width / 2 <= hub.streetX, `${label}: hub parcel east edge borders the avenue`);
+    // Removing a flank parcel breaks plotted-land grounding.
+    assert.equal(plottedLandGrounded({ ...city, hub: { ...hub, flanks: [] } }), false, `${label}: rejects unplotted western rows`);
+  }
 });

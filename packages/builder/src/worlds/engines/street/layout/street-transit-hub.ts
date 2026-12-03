@@ -12,6 +12,13 @@ const STALL_STEP = (25 * Math.PI) / 180;
 
 export type HubPose = [number, number, number, number];
 
+export interface HubParcel {
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+}
+
 export interface TransitHub {
   id: string;
   name: string;
@@ -32,6 +39,9 @@ export interface TransitHub {
   hall: { from: number; to: number; z: number };
   cross: { z: number; from: number; to: number; walkX: number };
   left: number;
+  boundsLeft: number;
+  parcel: HubParcel;
+  flanks: HubParcel[];
 }
 
 export interface HubCity {
@@ -109,12 +119,25 @@ export function transitHub(city: HubCity, metro: boolean): TransitHub | null {
   // of a metropolis block, or a classic block's front sidewalk.
   const islandEast = streetX - roadHalf, walkX = x + roadHalf + 0.6 * scale;
   const cityWalk = (xs[0] ?? 0) - w / 2 + (metro ? 0.47 : 0.36), crossZ = metro ? z : z + 1.08;
+  const left = bay[0] - reach - 1.2 * scale;
+  const parcelEast = streetX - gap / 2;
+  const parcelWidth = Math.max(0, parcelEast - left);
+  const parcelCenterX = (left + parcelEast) / 2;
+  const hubRowIndex = zs.length > 1 ? 1 : 0;
+  const parcel: HubParcel = { x: parcelCenterX, z: zs[hubRowIndex] ?? z, width: parcelWidth, depth: d };
+  const flanks: HubParcel[] = zs
+    .filter((_, rowIndex) => rowIndex !== hubRowIndex)
+    .map(rowZ => ({ x: parcelCenterX, z: rowZ, width: parcelWidth, depth: d }));
+  const boundsLeft = left - Math.max(gap / 2, 1.65);
   return {
     id: "@hub/" + city.id, name: "Bus station", stop: HUB_STOP, scale, lane, roadHalf, height,
     x, z, zA, zB, streetX, bay, stalls, island: [x + roadHalf, islandEast],
     walk: [walkX, 0.321, z], hall: { from: walkX + 0.5 * scale, to: islandEast - 0.35 * scale, z: crossZ },
     cross: { z: crossZ, from: islandEast, to: cityWalk, walkX },
-    left: bay[0] - reach - 1.2 * scale,
+    left,
+    boundsLeft,
+    parcel,
+    flanks,
   };
 }
 
@@ -125,8 +148,47 @@ export function installTransitHub(city: HubCity, metro: boolean, roman: boolean)
   const hub = transitHub(city, metro);
   if (hub) {
     city.frame = city.bounds;
-    city.bounds = [Math.min(city.bounds[0], hub.left), city.bounds[1], city.bounds[2], city.bounds[3]];
+    city.bounds = [Math.min(city.bounds[0], hub.boundsLeft), city.bounds[1], city.bounds[2], city.bounds[3]];
   }
   city.hub = roman ? null : hub;
   return city.hub;
+}
+
+const parcelInside = (parcel: HubParcel, [l, r, b, t]: [number, number, number, number]): boolean =>
+  parcel.width > 0 && parcel.depth > 0 &&
+  parcel.x - parcel.width / 2 >= l - 1e-6 && parcel.x + parcel.width / 2 <= r + 1e-6 &&
+  parcel.z - parcel.depth / 2 >= b - 1e-6 && parcel.z + parcel.depth / 2 <= t + 1e-6;
+
+export type PlottedCity = Pick<HubCity, "bounds" | "hub" | "blocks" | "xs" | "zs" | "width" | "depth">;
+
+// Verifies every city block and any installed transit hub sit strictly on
+// plotted city land inside bounds, with no unplotted western row gaps.
+export function plottedLandGrounded(city: PlottedCity): boolean {
+  const [l, r, b, t] = city.bounds;
+  if (!(r > l && t > b)) return false;
+  const metro = !city.xs?.length;
+  const parcels: HubParcel[] = metro
+    ? (city.blocks ?? []).map(block => ({
+        x: block.x ?? 0, z: block.z ?? 0, width: block.width ?? 0, depth: block.depth ?? 0,
+      }))
+    : (city.zs ?? []).flatMap(z => (city.xs ?? []).map(x => ({
+        x, z, width: city.width ?? 0, depth: city.depth ?? 0,
+      })));
+  if (!parcels.length || !parcels.every(parcel => parcelInside(parcel, city.bounds))) return false;
+  const hub = city.hub;
+  if (!hub) return true;
+  if (!parcelInside(hub.parcel, city.bounds)) return false;
+  if (!hub.flanks.every(flank => parcelInside(flank, city.bounds))) return false;
+  const rowZs = unique(parcels.map(parcel => parcel.z));
+  const coveredZs = [hub.parcel.z, ...hub.flanks.map(flank => flank.z)];
+  if (!rowZs.every(rowZ => coveredZs.some(cz => Math.abs(cz - rowZ) < 1e-3))) return false;
+  const [length = 0] = transitSize("bus", hub.scale);
+  const pLeft = hub.parcel.x - hub.parcel.width / 2;
+  const pRight = hub.parcel.x + hub.parcel.width / 2;
+  const pNorth = hub.parcel.z - hub.parcel.depth / 2;
+  const pSouth = hub.parcel.z + hub.parcel.depth / 2;
+  if (hub.bay[0] < pLeft || hub.bay[0] > pRight || hub.bay[2] < pNorth || hub.bay[2] > pSouth) return false;
+  return hub.stalls.every(stall =>
+    stall[0] - length / 2 >= pLeft - 1e-6 && stall[0] + length / 2 <= pRight + 1e-6 &&
+    stall[2] - length / 2 >= pNorth - 1e-6 && stall[2] + length / 2 <= pSouth + 1e-6);
 }

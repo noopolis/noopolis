@@ -7,6 +7,7 @@ import { projectFiles } from "../export/index.ts";
 import { expandStreetLayoutForBuses, sizeWorldDraft } from "./world-builder.ts";
 import { populationInfo } from "./world-population.ts";
 import { applyWorldTransport, createWorldTripModes, readWorldTransport, worldTripModes } from "./world-transport.ts";
+import { plottedLandGrounded, streetContext } from "../../worlds/contract/index.ts";
 import { at, find, loadEngine, must, readWorld, tripsOf } from "./world-test-support.ts";
 
 const { createSession } = await loadEngine();
@@ -118,4 +119,9 @@ test("expanding the street layout increases bus bay capacity cleanly", () => {
   const after = readWorldTransport(configured, { capacity: true });
   assert.ok((after.buses.max ?? 0) >= 3);
   assert.equal(after.buses.count, 3);
+  const streets = streetContext(configured)();
+  assert.ok(streets && plottedLandGrounded(streets.city), "expanded layout stays grounded on plotted land");
+  const org = blankProject("Press office", "organization");
+  const orgInfo = populationInfo(org);
+  assert.equal(expandStreetLayoutForBuses(org, orgInfo, { houses: orgInfo.houses, agents: orgInfo.agents }, 2), null);
 });
