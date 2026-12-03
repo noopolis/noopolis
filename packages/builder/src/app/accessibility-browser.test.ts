@@ -100,10 +100,13 @@ test("the government section, rulebook and law history pass axe", options, async
   assert.deepEqual(await violations(page), [], "rulebook and rule form");
 });
 
-test("light mode toggles cleanly and passes axe on world, home and library", options, async (t) => {
+test("light mode applies cleanly and passes axe on world, home and library", options, async (t) => {
   const page = await open(t, await launch(t), registryDocument("society/canal-metropolis"));
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick="0"]').waitFor();
-  await page.getByRole("button", { name: "Switch to light mode" }).click();
+  await page.evaluate(() => {
+    localStorage.setItem("noopolis:theme", "light");
+    document.documentElement.dataset.theme = "light";
+  });
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
   assert.deepEqual(await violations(page), [], "light world");
   await page.goto(app.href + "?page=home");
@@ -113,6 +116,9 @@ test("light mode toggles cleanly and passes axe on world, home and library", opt
   await page.goto(app.href + "?page=library");
   await page.getByRole("button", { name: /Visual skins/ }).waitFor();
   assert.deepEqual(await violations(page), [], "light library");
-  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await page.evaluate(() => {
+    localStorage.setItem("noopolis:theme", "dark");
+    document.documentElement.dataset.theme = "dark";
+  });
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
 });

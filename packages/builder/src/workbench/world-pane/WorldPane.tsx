@@ -143,9 +143,37 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
     // A world mounts once: the pane gives each mount its own key.
   }, []);
   React.useLayoutEffect(() => {
-    const toggle = stage.current?.querySelector<HTMLButtonElement>("[data-world-builder-toggle]");
-    if (toggle) toggle.setAttribute("aria-pressed", String(!!ui.worldBuilderOpen));
+    const hud = stage.current?.querySelector<HTMLElement>(".world-hud");
+    if (!hud) return;
+    const editing = !!ui.worldBuilderOpen;
+    hud.dataset["worldMode"] = editing ? "edit" : "live";
+    const liveBtn = hud.querySelector<HTMLButtonElement>('[data-action="world-mode"][data-id="live"]');
+    const editBtn = hud.querySelector<HTMLButtonElement>('[data-action="world-mode"][data-id="edit"]');
+    if (liveBtn) liveBtn.setAttribute("aria-pressed", String(!editing));
+    if (editBtn) editBtn.setAttribute("aria-pressed", String(editing));
   }, [ui.worldBuilderOpen]);
+  React.useEffect(() => {
+    const hud = stage.current?.querySelector<HTMLElement>(".world-hud");
+    if (!hud) return;
+    const onClick = (event: MouseEvent): void => {
+      const btn = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-wb-section]") : null;
+      const tab = btn?.dataset["wbSection"];
+      if (tab) window.dispatchEvent(new CustomEvent("noopolis:world-builder-tab", { detail: { tab } }));
+    };
+    const onTabActive = (event: Event): void => {
+      const tab = event instanceof CustomEvent ? (event.detail as { tab?: string } | null)?.tab : undefined;
+      if (!tab) return;
+      for (const el of hud.querySelectorAll<HTMLButtonElement>("[data-wb-section]")) {
+        el.setAttribute("aria-pressed", String(el.dataset["wbSection"] === tab));
+      }
+    };
+    hud.addEventListener("click", onClick);
+    window.addEventListener("noopolis:world-builder-tab-active", onTabActive);
+    return () => {
+      hud.removeEventListener("click", onClick);
+      window.removeEventListener("noopolis:world-builder-tab-active", onTabActive);
+    };
+  }, []);
   // The engine owns the markup once it is drawn, so it is never drawn again.
   return React.useMemo(() => <WorldMarkup society={project} focus={focus} previewTitle={previewTitle} worldBuilderOpen={ui.worldBuilderOpen} stage={stage} />, []);
 }

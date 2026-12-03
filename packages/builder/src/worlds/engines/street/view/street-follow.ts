@@ -55,7 +55,9 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
   stopButton.append(iconNode("x"));
   stopButton.hidden = true;
   root.append(mainButton, stopButton);
-  finderButton.after(root);
+  const card = typeof pane.querySelector === "function" ? pane.querySelector(".world-hud > .world-card") : null;
+  if (card) card.after(root);
+  else finderButton.after(root);
   drawIcons(root);
   let selected: FollowEntry | undefined, followed: FollowEntry | undefined;
   let active = false, waiting = false, framed = false;

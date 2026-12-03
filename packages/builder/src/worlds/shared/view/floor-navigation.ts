@@ -36,7 +36,7 @@ export function floorNavigation<V extends FloorVisit = FloorVisit>(pane: HTMLEle
   const button = (delta: number, stairs = false): HTMLButtonElement => {
     const el = document.createElement("button");
     el.type = "button";
-    el.textContent = stairs ? (delta > 0 ? "↑" : "↓") : (delta > 0 ? "+" : "−");
+    el.textContent = stairs ? (delta > 0 ? "↑" : "↓") : (delta > 0 ? "›" : "‹");
     el.dataset["step"] = String(delta);
     el.title = title(delta);
     el.setAttribute("aria-label", stairs ? (delta > 0 ? "Take stairs up" : "Take stairs down") : title(delta));

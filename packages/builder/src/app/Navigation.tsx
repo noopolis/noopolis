@@ -1,9 +1,8 @@
 // The shell chrome every page shares: the page header with its project actions, and the workspace links.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
-import { projectKindOf, kindOfProject, type LibraryWorkspace } from "../simulation/catalog/index.ts";
 import { isSummitReplay } from "../simulation/summit/index.ts";
-import { readTheme, type IconName } from "../ui/index.ts";
+import { type IconName } from "../ui/index.ts";
 import { Action, Icon } from "../ui/components.ts";
 import { AppLink, pageUrl, type BuilderPage, type ViewState } from "../workbench/shared/index.ts";
 
@@ -44,36 +43,6 @@ export function WorkspaceNav({ page, hasProject, labeled = false, projectName, o
     );
   }
   return <>{menu("Workspace", workspaceLinks)}{hasProject && menu("Open project", projectLinks, projectName)}</>;
-}
-
-function ProjectMenu({ data, project }: { data: LibraryWorkspace; project: Society }): React.JSX.Element {
-  return (
-    <div className="project-menu popover">
-      <h3>Projects</h3>
-      {data.societies.map((p) => (
-        <Action
-          key={p.id}
-          action="open-society"
-          id={p.id}
-          label={p.name}
-          icon={p.id === project.id ? "check" : projectKindOf(p).icon}
-        />
-      ))}
-      <hr />
-      <Action action="start-project" label="New project" icon="plus" />
-      <Action action="favourite" label="Save to My library" icon="star" id={project.rootGroupId || project.id} />
-      <Action action="import" label="Import design" icon="open" />
-      <Action action="project-settings" label="Project settings" icon="settings" id={project.id} />
-      <hr />
-      <Action
-        action="delete-project"
-        label={"Delete " + kindOfProject(project)}
-        icon="trash"
-        className="project-delete"
-        id={project.id}
-      />
-    </div>
-  );
 }
 
 interface TopActionProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -123,31 +92,13 @@ function ViewPicker({ ui }: { ui: ViewState }): React.JSX.Element {
   );
 }
 
-function ThemeToggle(): React.JSX.Element {
-  const dark = readTheme() === "dark";
-  const label = dark ? "Switch to light mode" : "Switch to dark mode";
-  return (
-    <button
-      type="button"
-      className="icon-btn theme-toggle"
-      data-action="theme"
-      aria-label={label}
-      title={label}
-      aria-pressed={!dark}
-    >
-      <Icon name={dark ? "sun" : "moon"} />
-    </button>
-  );
-}
-
 export interface TopBarProps {
-  data: LibraryWorkspace;
   project: Society | null | undefined;
   ui: ViewState;
   children?: React.ReactNode;
 }
 
-export function TopBar({ data, project, ui, children }: TopBarProps): React.JSX.Element {
+export function TopBar({ project, ui, children }: TopBarProps): React.JSX.Element {
   const editing = project && (ui.page === "map" || ui.page === "agents") ? project : null;
   return (
     <header className="topbar">
@@ -160,23 +111,11 @@ export function TopBar({ data, project, ui, children }: TopBarProps): React.JSX.
           <span className="project-nameplate" title={editing.name}>
             {editing.name}
           </span>
-          <div className="society-chooser">
-            <TopAction
-              action="nav"
-              label="Open"
-              title="Open project"
-              icon="open"
-              className="project-button"
-              aria-expanded={!!ui.navOpen}
-            />
-            {ui.navOpen && <ProjectMenu data={data} project={editing} />}
-          </div>
         </div>
       )}
       {ui.page === "map" && <ViewPicker ui={ui} />}
       {editing && (
         <div className="header-actions">
-          <TopAction action="project-settings" label="Settings" icon="settings" />
           {isSummitReplay(editing) && (
             <TopAction action="summit-replay" label="Open replay" icon="globe" className="replay-open" />
           )}
@@ -190,10 +129,9 @@ export function TopBar({ data, project, ui, children }: TopBarProps): React.JSX.
           )}
           <TopAction action="export" label="Export" icon="export" className="outline" />
           <TopAction action="send-github" label="GitHub" title="Send project to GitHub" icon="code" className="outline" />
-          <ThemeToggle />
+          {/* Theme toggle hidden while Dark mode is the default; Light theme tokens remain intact in colors.css. */}
         </div>
       )}
-      {!editing && <ThemeToggle />}
     </header>
   );
 }

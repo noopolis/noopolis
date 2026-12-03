@@ -104,6 +104,18 @@ export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDraw
   ];
   const visibleTab = availableTabs.some(([id]) => id === activeTab) ? activeTab : "population";
 
+  React.useEffect(() => {
+    window.dispatchEvent(new CustomEvent("noopolis:world-builder-tab-active", { detail: { tab: visibleTab } }));
+  }, [visibleTab]);
+  React.useEffect(() => {
+    const onTab = (event: Event): void => {
+      const tab = event instanceof CustomEvent ? (event.detail as { tab?: string } | null)?.tab : undefined;
+      if (tab === "population" || tab === "transit" || tab === "places" || tab === "routines") setActiveTab(tab);
+    };
+    window.addEventListener("noopolis:world-builder-tab", onTab);
+    return () => window.removeEventListener("noopolis:world-builder-tab", onTab);
+  }, []);
+
   React.useEffect(() => () => {
     operation.current?.abort();
     if (expandTimer.current !== null) window.clearTimeout(expandTimer.current);

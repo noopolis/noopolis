@@ -167,6 +167,10 @@ export function streetRoadControls(canvas: HTMLCanvasElement, toolbar: HTMLEleme
     errors.set(id, message || "The simulation could not apply this change.");
     report();
   }, { signal });
+  window.addEventListener("noopolis:world-mode", event => {
+    const mode = event instanceof CustomEvent ? (event.detail as { mode?: string } | null)?.mode : undefined;
+    if (mode === "live" && active) activate(null, false);
+  }, { signal });
   function available(known: readonly string[] | undefined): void {
     const allowed = new Set(known);
     for (const def of definitions) {

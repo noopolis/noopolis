@@ -27,7 +27,7 @@ export function BrowseWorkspace({ data, project, ui, libraries, onAction, onCrea
   const pickingProject = home && ui.start === "saved";
   return (
     <div className="shell browse-shell" data-page={ui.page}>
-      <TopBar data={data} project={project} ui={ui}>
+      <TopBar project={project} ui={ui}>
         {library ? <LibraryHeader library={library} /> : (
           <a className="welcome-github" href="https://github.com/orgs/noopolis/repositories" target="_blank" rel="noopener noreferrer">
             <Icon name="code" />GitHub repositories<span aria-hidden="true">↗</span>
