@@ -122,6 +122,41 @@ test("a conditional pickup at two different places has no invented initial garag
   assert.deepEqual(vehicleDeclarations(world)?.parked, [{ id: "car:driver", driver: "driver", mode: "car", place: "depot" }]);
 });
 
+test("a bicycle commuter parks at home before riding, parks at destination, and yields at a crossing", () => {
+  const project: Society = registryWorld("organization/press-shift");
+  const east = [0, 0, 4, 0], north = [4, 0, 0, Math.PI / 2];
+  found(project.worldFiles).Simfile = stringify({
+    simfile_version: "0.1", name: "crossing-bike", spawnfile: "./Spawnfile", clock: { seed: "bike", tick: "1m" },
+    places: { origin: {}, garage: {}, work: {}, station: {} }, presence: { mara: "origin", kit: "garage" },
+    bodies: {
+      "car:mara": { place: "origin", at: east, size: [2.44, 1.19, 0.96] },
+      "bicycle:kit": { place: "garage", at: north, size: [1.72, 0.62, 1.32] },
+    },
+    routes: {
+      east: { from: "origin", to: "work", mode: "car", direction: "one_way", travel_ticks: 2,
+        clearance: { mara: { body: "car:mara", path: [[0, ...east], [1, 8, 0, 4, 0]] } } },
+      south: { from: "garage", to: "station", mode: "bicycle", direction: "one_way", travel_ticks: 2,
+        clearance: { kit: { body: "bicycle:kit", path: [[0, ...north], [1, 4, 0, 8, Math.PI / 2]] } } },
+    },
+    variables: { minute: { scope: "global", initial: 0, range: "0..10" } },
+    generators: { minute: { kind: "deterministic", variable: "minute", delta: 1 } },
+    rules: {
+      go_car: { fire: "once", when: { variable: "minute", above: 0.5 }, do: [{ action: "move", agent: "mara", to: "work", route: "east" }] },
+      go_bike: { fire: "once", when: { variable: "minute", above: 0.5 }, do: [{ action: "move", agent: "kit", to: "station", route: "south" }] },
+    },
+  });
+  project.liveDecisions = [];
+  project.liveSession = { ticks: 8, anchors: { origin: "desk", garage: "press", work: "press", station: "desk" } };
+  const input = sessionInput(projectFiles(project)), session = createSession(input);
+  const ticks = Array.from({ length: input.settings.ticks }, () => session.step());
+  const bikeAt = (i: number) => at(ticks, i).frame.vehicles?.find(v => v.id === "bicycle:kit");
+  assert.equal(bikeAt(0)?.place, "press", "bicycle starts parked at its owner's origin");
+  assert.equal(bikeAt(0)?.mode, "bicycle");
+  assert.ok(ticks.some(t => t.frame.vehicles?.some(v => v.waiting)),
+    "crossing bicycle and car yield cleanly at the intersection");
+  assert.equal(bikeAt(ticks.length - 1)?.place, "desk", "bicycle parks at its destination upon arrival");
+});
+
 test("a queued vehicle and its occupants wait for the same native substep and finish the actual arrival", () => {
   const driver = { id: "mara", from: "home", to: "school", route: "morning", departedAt: 2, progress: 0.5, vehicleId: "car:mara", driver: "mara" };
   const vehicle = { ...driver, id: "car:mara", mode: "car", at: [1, 0, 2, 3.13] };

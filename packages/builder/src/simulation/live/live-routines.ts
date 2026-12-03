@@ -77,7 +77,7 @@ export function decisionChoices(action: Record<string, unknown>, chance: number)
 }
 
 type PlannedTrip = Trip & { from: string; to: string };
-interface Departure { key: string; route: string; tick: number; riders: Person[] }
+interface Departure { key: string; route: string; to: string; tick: number; riders: Person[] }
 
 export function addRoutines(project: Society, world: LiveWorld, decisions: LiveDecision[], warnings: string[],
   behavior: BehaviorSettings = {}, getStreets?: LiveStreetsReader): { startMinute: number; ticks: number } {
@@ -142,23 +142,29 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
         ? physicalTravelTicks(length, mode, stepSec, streetScale)
         : Math.max(1, Math.ceil(trip.minutes / step));
       const tick = Math.round(((minutesOf(trip.departure) - startMinute + 1440) % 1440) / step);
-      const key = "commute_" + ++sequence;
-      const privateVehicle = mode === "car" || mode === "cart";
+      const key = "c" + ++sequence;
+      const privateVehicle = mode === "car" || mode === "cart" || mode === "bicycle";
       const routeKey = JSON.stringify([trip.from, trip.to, duration, mode, trip.party || null, !trip.party && privateVehicle ? person.id : null]);
-      const route = travel.get(routeKey) || key;
+      const reverseRoute = !trip.party && mode === "bicycle"
+        ? [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5]
+          .map(delta => travel.get(JSON.stringify([trip.to, trip.from, duration + delta, mode, null, person.id])))
+          .find((id): id is string => id !== undefined)
+        : undefined;
+      const route = travel.get(routeKey) || reverseRoute || key;
       travel.set(routeKey, route);
       places[trip.from] ??= definition(trip.from);
       places[trip.to] ??= definition(trip.to);
+      if (reverseRoute && routes[reverseRoute]) routes[reverseRoute]!.direction = "bidirectional";
       routes[route] ??= { from: trip.from, to: trip.to, direction: "one_way", travel_ticks: duration, mode };
       // Companions who leave together take one decision. Other riders choose independently.
       const boarding = trip.party ? route + "/" + tick : key;
-      const departure = departures.get(boarding) ?? { key, route, tick, riders: [] };
+      const departure = departures.get(boarding) ?? { key, route, to: trip.to, tick, riders: [] };
       departures.set(boarding, departure);
       departure.riders.push(person);
       end = Math.max(end, tick + duration);
     }
   }
-  for (const { key, route, tick, riders } of departures.values()) {
+  for (const { key, route, to, tick, riders } of departures.values()) {
     const leader = riders.find(p => p.householdRole === "adult") || riders[0];
     if (!leader) continue;
     world.variables ??= {};
@@ -166,7 +172,7 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
     if (Object.hasOwn(world.variables, key) || Object.hasOwn(world.rules, key)) throw Error("The commute name " + key + " is already in use.");
     world.variables[key] = { scope: "global", range: "0..1", initial: 0, fed_by: leader.id };
     const companions = [...new Set(riders.filter(p => p !== leader).map(p => p.id))];
-    const move = { action: "move", agent: leader.id, to: String(routes[route]?.to), route, ...(companions.length ? { with: companions } : {}) };
+    const move = { action: "move", agent: leader.id, to, route, ...(companions.length ? { with: companions } : {}) };
     world.rules[key] = { fire: "once", when: { variable: key, above: 0.5 }, do: [move] };
     decisions.push({ id: key, agent: leader.id, tick, choices: decisionChoices({ type: "set", variable: key, value: 1 }, 100) });
   }

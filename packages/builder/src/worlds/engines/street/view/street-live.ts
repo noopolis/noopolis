@@ -144,7 +144,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       walkGait.prune(byId);
       outside = poses.filter(p => !p.offstage && !p.inside);
       const nativeRail = [...vehicles.values()].some(body => body.mode !== "bus");
-      const visible = outside.filter(p => !p["onboard"] && !(typeof p.vehicleId === "string" && cars.has(p.vehicleId) && (p.mode === "drive" || p.mode === "cart")) &&
+      const visible = outside.filter(p => !p["onboard"] && !(typeof p.vehicleId === "string" && cars.has(p.vehicleId) && (p.mode === "drive" || p.mode === "cart" || p.mode === "cycle")) &&
         !(publicMode(p.mode) && (city.transit?.explicit || managed.has(p.mode) || (p.mode === "rail" && nativeRail))));
       const serviceBodies = Array.from(vehicles.values(), (body): TrafficPose => {
         const stops = city.transit?.names.get(body.service);
@@ -163,7 +163,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       if (!p) return undefined;
       const vehicleId = typeof p.vehicleId === "string" ? p.vehicleId : undefined;
       const vehicle = vehicleId ? vehiclePoses.get(vehicleId) : undefined;
-      const riding = !!p["onboard"] || (!!vehicleId && !p.parkingPlace && (p.mode === "drive" || p.mode === "cart"));
+      const riding = !!p["onboard"] || (!!vehicleId && !p.parkingPlace && (p.mode === "drive" || p.mode === "cart" || p.mode === "cycle"));
       if (riding && vehicle?.at) return { ...p, at: [...vehicle.at], heading: vehicle.heading, offstage: false };
       return p;
     },

@@ -54,14 +54,15 @@ test("every generated bay clears buildings, road lanes, crosswalks, other cars a
     const obstacles = [...roads, ...rails, ...paths, ...buildings];
     const occupied = bays.map(footprint);
     for (const [index, bay] of bays.entries()) {
-      assert.ok(bay.length >= 2.44 * scale && bay.width >= 1.19 * scale);
+      const [minLength, minWidth] = bay.kind === "bicycle" ? [1.72 * scale, 0.62 * scale] : [2.44 * scale, 1.19 * scale];
+      assert.ok(bay.length >= minLength && bay.width >= minWidth);
       assert.ok(obstacles.every(p => !crosses(must(occupied[index]), p)), "physical walls and movement surfaces remain free");
       assert.ok(occupied.every((p, j) => j === index || !crosses(must(occupied[index]), p)), "parked bays never touch");
       for (const points of [bay.approach, bay.departure]) {
-        const path = trajectory(points);
+        const path = trajectory(points, bay.kind === "bicycle" ? "cycle" : "drive");
         for (let t = 0; t <= 24; t++) {
-          const { at, heading } = path.at(t / 24), car = corners(at, heading, 2.44 * scale, 1.19 * scale);
-          assert.ok(occupied.every((p, j) => j === index || !crosses(car, p)), "turning car clears every parked neighbor");
+          const { at, heading } = path.at(t / 24), vehicle = corners(at, heading, minLength, minWidth);
+          assert.ok(occupied.every((p, j) => j === index || !crosses(vehicle, p)), "turning vehicle clears every parked neighbor");
         }
       }
     }

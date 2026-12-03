@@ -75,15 +75,17 @@ export function vehicleDescription(car: VehicleState, names: VehicleNames): Vehi
     return { name: number ? kind + " " + number[1] : car.vehicleId ?? "", kind, state,
       activity: activity + " · " + passengers + (passengers === 1 ? " rider" : " riders") };
   }
-  const place = names.place, state = car.state || stateOf(car), kind = names.kind(car.mode === "cart" ? "cart" : "car");
+  const place = names.place, state = car.state || stateOf(car), bicycle = car.mode === "cycle" || car.mode === "bicycle";
+  const kind = names.kind(car.mode === "cart" ? "cart" : bicycle ? "bicycle" : "car");
   const parked = car.parkingPlace || car.place;
   const route = car.from && car.to ? " from " + place(car.from) + " to " + place(car.to) : "";
-  let activity = state === "driving" ? "Driving" + route : "Trip" + route;
+  let activity = state === "driving" ? (bicycle ? "Cycling" : "Driving") + route : "Trip" + route;
   if (state === "waiting") activity = "Waiting for space" + (car.to ? " on the way to " + place(car.to) : "");
   if (state === "parked") {
+    const actorWord = bicycle ? "Rider" : "Driver";
     activity = "Parked" + (parked ? " at " + place(parked) : "");
-    if (parked && parked === car.from && car.to) activity += " · Driver walking to the " + kind.toLowerCase();
-    else if (parked && parked === car.to && car.from) activity += " · Driver walking in";
+    if (parked && parked === car.from && car.to) activity += " · " + actorWord + " walking to the " + kind.toLowerCase();
+    else if (parked && parked === car.to && car.from) activity += " · " + actorWord + " walking in";
   }
   if (car.navigation === "blocked") activity = "Waiting for a road to reopen" + (car.to ? " on the way to " + place(car.to) : "");
   if (car.navigation === "detour") activity += " · On a detour";
@@ -121,7 +123,7 @@ export function vehicleDisplay(panel: object): VehicleDisplay {
       let changed = !snapshot, vehicles = 0, parked = 0, driving = 0, waiting = 0;
       for (const item of traffic) {
         if (item.mode !== "walk") vehicles++;
-        if (!item.vehicleId || !item.driver || (item.mode !== "drive" && item.mode !== "cart")) continue;
+        if (!item.vehicleId || !item.driver || (item.mode !== "drive" && item.mode !== "cart" && item.mode !== "cycle")) continue;
         const state = stateOf(item);
         if (state === "waiting") waiting++;
         else if (state === "parked") parked++;

@@ -156,7 +156,7 @@ export interface BrowserEngines {
   createBrowserOrganization(manifests: Record<string, string>, options: { seed: string | undefined; root: string }): BrowserOrganization;
 }
 
-// A private car or cart: the moves that drive it and where it is parked before its first drive.
+// A private car, cart or bicycle: the moves that drive it and where it is parked before its first drive.
 export interface VehicleMove {
   rule: string;
   route: string;
@@ -167,7 +167,7 @@ export interface VehicleMove {
   mode: VehicleMode;
   id: string;
 }
-export type VehicleMode = "car" | "cart";
+export type VehicleMode = "car" | "cart" | "bicycle";
 export interface VehicleOwner { driver: string; mode: VehicleMode; id: string }
 export interface ParkedVehicle extends VehicleOwner { place: string | undefined }
 export interface VehiclePlan { moves: VehicleMove[]; parked: ParkedVehicle[] }

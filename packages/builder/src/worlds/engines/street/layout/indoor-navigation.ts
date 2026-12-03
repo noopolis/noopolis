@@ -53,7 +53,15 @@ export interface ParkingSlot {
 }
 
 const round = (n: number, scale: number) => Math.round(n * scale) / scale;
-const pointKey = (p: number[]) => p.slice(0, 3).map(n => Math.round(n * 1e5)).join("/");
+const roundProgress = (n: number, min = -1, max = Infinity): number => {
+  const r = (scale: number) => (n > 0.5 ? round(1 - round(1 - n, scale), scale) : round(n, scale));
+  for (const scale of [1e3, 1e4, 1e5, 1e6]) {
+    const p = r(scale);
+    if (p > min && p < max) return p;
+  }
+  return r(1e8);
+};
+const pointKey = (p: number[]) => p.slice(0, 3).map(n => Math.round(n * 1e3)).join("/");
 const between = (a: number[], b: number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
 
 // Interior floors can share X/Z while differing in height. Only known foot
@@ -74,10 +82,10 @@ export function pedestrianGraph(navigation: WalkNavigation, streetScale: number)
     const key = pointKey(at);
     if (!points.has(key)) {
       points.set(key, nodes.length);
-      nodes.push([...at.slice(0, 3).map(n => round(n, 1e5)), 0]);
+      nodes.push([...at.slice(0, 3).map(n => round(n, 1e3)), 0]);
     }
     const id = points.get(key)!;
-    if (scale !== undefined && scale > 0 && scale < streetScale) clearances[id] = round(pedestrianDiameter * scale, 1e5);
+    if (scale !== undefined && scale > 0 && scale < streetScale) clearances[id] = round(pedestrianDiameter * scale, 1e4);
     return id;
   }
   function join(a: number, b: number, leg: WalkLeg) {
@@ -98,11 +106,11 @@ export function pedestrianGraph(navigation: WalkNavigation, streetScale: number)
     if (!legs.length || from >= to) return [];
     const length = legs.reduce((sum, leg) => sum + leg.length, 0);
     let previous = index(legs[0]!.from, legs[0]!.fromScale), distance = 0;
-    const via: GateMark[] = [[round(from, 1e8), previous]];
+    const via: GateMark[] = [[roundProgress(from), previous]];
     for (const leg of legs) {
       distance += leg.length;
       const next = index(leg.to, leg.toScale);
-      const progress = round(from + distance / length * (to - from), 1e8);
+      const progress = roundProgress(from + distance / length * (to - from), via.at(-1)![0]);
       if (next === previous || progress <= via.at(-1)![0]) continue;
       join(previous, next, leg);
       via.push([progress, next]);
@@ -184,9 +192,16 @@ export function platformWalk(graph: PedestrianGraph, via: GateMark[], slot: Park
   }
   if (!Number.isFinite(length) || length <= .000001) return via;
   const trunk = main[turn]![0] * mainLength;
-  const joined = main.slice(0, turn + 1).map(([p, n]): GateMark => [round(p * mainLength / length, 1e8), n]);
-  for (const [p, node] of branch.slice(join + 1)) {
-    joined.push([round((trunk + (p - branch[join]![0]) * slot.distance) / length, 1e8), node]);
+  const slotDistance = slot.distance;
+  const raw: GateMark[] = [
+    ...main.slice(0, turn + 1).map(([p, n]): GateMark => [p * mainLength / length, n]),
+    ...branch.slice(join + 1).map(([p, node]): GateMark => [(trunk + (p - branch[join]![0]) * slotDistance) / length, node]),
+  ];
+  const joined: GateMark[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const [p, node] = raw[i]!;
+    const next = i + 1 < raw.length ? raw[i + 1]![0] : Infinity;
+    joined.push([roundProgress(p, joined.at(-1)?.[0] ?? -1, next), node]);
   }
   return entering ? joined : reverseWalkingGates(joined);
 }

@@ -93,7 +93,11 @@ export function createStreetRouter(city: RouterCity): StreetRoute {
     return cached;
   }
   function parking(siteId: string, vehicleId?: unknown, occupiedIds?: Set<string>): StreetParkingBay | null {
-    const candidates = parkingSpaces(siteId);
+    const all = parkingSpaces(siteId);
+    const bicycle = String(vehicleId ?? "").startsWith("bicycle:");
+    const candidates = bicycle
+      ? [...all.filter(slot => slot.kind === "bicycle"), ...all.filter(slot => slot.kind !== "bicycle")]
+      : all.filter(slot => slot.kind !== "bicycle");
     const first = candidates.findIndex(slot => !occupiedIds?.has(slot.id));
     const port = network?.ports.get(physicalSite(siteId)), best = candidates[first];
     if (first < 0 || !network || !port || !best) return null;
@@ -185,7 +189,7 @@ export function createStreetRouter(city: RouterCity): StreetRoute {
     end = physicalSite(end);
     const mode = modes.get(String(value).toLowerCase());
     let spaces: (StreetParkingBay | null)[] | undefined;
-    if (options && (mode === "drive" || mode === "cart")) {
+    if (options && (mode === "drive" || mode === "cart" || mode === "cycle")) {
       const origin = assigned(start, options.fromParking, options.vehicleId);
       const destination = assigned(end, options.toParking, options.vehicleId, origin ? new Set([origin.id]) : undefined);
       spaces = [origin, destination];

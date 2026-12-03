@@ -26,6 +26,14 @@ export interface WalkTarget {
 interface Step { to: WalkNode; edge: WalkEdge }
 
 const round = (value: number, scale: number) => Math.round(value * scale) / scale;
+const roundProgress = (n: number, min = -1): number => {
+  const r = (scale: number) => (n > 0.5 ? round(1 - round(1 - n, scale), scale) : round(n, scale));
+  for (const scale of [1e3, 1e4, 1e5, 1e6]) {
+    const p = r(scale);
+    if (p > min) return p;
+  }
+  return r(1e8);
+};
 const distance = (a: number[], b: number[]) => Math.hypot(...b.map((v, i) => v - a[i]!));
 
 export function appendWalkGraph(graph: WalkTarget, streets: { walk: WalkNetwork }, bindings: WalkBinding[]): void {
@@ -56,7 +64,7 @@ export function appendWalkGraph(graph: WalkTarget, streets: { walk: WalkNetwork 
         Math.abs(distance(a.to.at, b.to.at) - a.edge.length - b.edge.length) < .000001) continue;
     }
     ids.set(node, graph.nodes.length);
-    graph.nodes.push([...node.at.map(n => round(n, 1e5)), 0]);
+    graph.nodes.push([...node.at.map(n => round(n, 1e3)), 0]);
   }
   const linked = new Map<number, Set<number>>();
   for (const [node, from] of ids) {
@@ -80,7 +88,7 @@ export function appendWalkGraph(graph: WalkTarget, streets: { walk: WalkNetwork 
     function mark(at: number[], progress: number) {
       const id = ids.get(walk.nodeAt(at)!);
       if (id === undefined || id === via.at(-1)?.[1]) return;
-      via.push([round(progress, 1e8), id]);
+      via.push([roundProgress(progress, via.at(-1)?.[0] ?? -1), id]);
     }
     for (const { legs, range } of parts) {
       let travelled = 0;

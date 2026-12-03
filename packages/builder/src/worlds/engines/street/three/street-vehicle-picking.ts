@@ -125,7 +125,7 @@ export function streetActorAt(mesh: CityMesh, camera: SceneCamera, x: number, y:
   if (riderHit && (!hit || hit === riderOwner || riderDepth >= depth)) {
     return streetOccludes(mesh, camera, x, y, riderDepth, overlay) ? null : riderHit;
   }
-  const vehicle = hit?.vehicleId && (hit.service || (hit.driver && (hit.mode === "drive" || hit.mode === "cart")));
+  const vehicle = hit?.vehicleId && (hit.service || (hit.driver && (hit.mode === "drive" || hit.mode === "cart" || hit.mode === "cycle")));
   if (!vehicle && (vehiclesOnly || !hit?.body)) return null;
   return streetOccludes(mesh, camera, x, y, depth, overlay) ? null : hit ?? null;
 }

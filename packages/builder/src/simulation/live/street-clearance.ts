@@ -18,8 +18,9 @@ export interface ClearanceSettings {
 }
 
 // Centered envelopes enclose the drawn vehicles, including wheels and the horse's head.
-const dimensions: Record<VehicleMode, number[]> = { car: [2.44, 1.19, 0.96], cart: [3.18, 1.08, 1.58] };
-const poseAt = (slot: ParkingSlot): number[] => [...slot.at, slot.heading].map((v) => Math.round(v * 1e5) / 1e5);
+const dimensions: Record<VehicleMode, number[]> = { car: [2.44, 1.19, 0.96], cart: [3.18, 1.08, 1.58], bicycle: [1.72, 0.62, 1.32] };
+const vehiclePriority = (mode: VehicleMode): number => (mode === "bicycle" ? 1 : 0);
+const poseAt = (slot: ParkingSlot): number[] => [...slot.at, slot.heading].map((v) => Math.round(v * 1e4) / 1e4);
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const n = (values: number[] | undefined, i: number): number => values?.[i] ?? NaN;
 
@@ -85,9 +86,12 @@ export function installStreetClearance(project: Society, world: ClearanceWorld, 
     if (!target) return null;
     let slot = owner.bays.get(target.site);
     if (!slot) {
-      const spaces = route
+      const eligible = route
         .parkingSpaces(target.site)
         .filter((s) => s.length >= n(owner.size, 0) && s.width >= n(owner.size, 1));
+      const spaces = owner.mode === "bicycle"
+        ? [...eligible.filter((s) => s.kind === "bicycle"), ...eligible.filter((s) => s.kind !== "bicycle")]
+        : eligible;
       if (initial && owner.native) {
         const native = owner.native;
         // An authored body can share later generated routes only from its actual bay.
@@ -116,7 +120,8 @@ export function installStreetClearance(project: Society, world: ClearanceWorld, 
     return slot;
   }
   // All initial positions are reserved first, independently of rule insertion order.
-  for (const start of [...plans.parked].sort((a, b) => compare(a.id, b.id))) {
+  // Larger vehicles reserve their bays before bicycles so cars keep dedicated car bays.
+  for (const start of [...plans.parked].sort((a, b) => vehiclePriority(a.mode) - vehiclePriority(b.mode) || compare(a.id, b.id))) {
     if (!needed.has(start.id)) continue;
     const native = world.bodies?.[start.id],
       scale = city.residentScale ?? 1;
@@ -149,6 +154,7 @@ export function installStreetClearance(project: Society, world: ClearanceWorld, 
         route(a.site, b.site, body.mode, { vehicleId: body.id, fromParking: first, toParking: last }),
         a.door,
         b.door,
+        body.mode === "bicycle",
       );
     const path = owner && from && to && start && end ? geometry(from, to, start, end, owner) : null;
     const reverse = path && owner && from && to && start && end && spec.direction !== "one_way" ? geometry(to, from, end, start, owner) : null;

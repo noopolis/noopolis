@@ -213,7 +213,7 @@ function cycle(m: MeshSink, style: Style): void {
   profile(m, [[.40, .80], [.58, .29], [.53, .26], [.34, .79]], .066, "#516862");
   m.box(.37, .755, 0, .09, .055, .37, chrome);
   m.box(-.15, .605, 0, .28, .053, .18, "#594d40");
-  if (!style.bare) robot(m, style, -.1, .48, true);
+  if (!style.parked && !style.bare) robot(m, style, -.1, .48, true);
 }
 
 function cart(m: MeshSink, style: Style): void {
@@ -284,7 +284,7 @@ function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware,
   const length = model === "tram" || model === "train" || model === "ox-wagon" ? (mode === "tram" ? "/short" : "/long") : "";
   const key = open && isEnclosed(model) ? model + length + "/open"
     : bare ? model + "/carrier" : hasRider
-      ? [model, hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0, model === "cart" && !!parked].join("/")
+      ? [model, hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0, (model === "cart" || model === "bicycle") && !!parked].join("/")
       : model + length;
   let mesh = templates.get(key);
   if (!mesh) {

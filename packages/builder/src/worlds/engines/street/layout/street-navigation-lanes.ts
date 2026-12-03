@@ -63,7 +63,7 @@ export function laneCourses(graph: RoadGraph): number[][][] {
   const courses: number[][][] = [];
   function addCourse(legs: RoadEdge[]) {
     const path = sampledPath(legs.map(leg => ({ ...leg, mode: "drive" })));
-    if (path) courses.push(serviceStations(path));
+    if (path) courses.push(serviceStations(path, true));
   }
   for (const run of runs) {
     // Include the straight approach to an actual dead end, even in a component

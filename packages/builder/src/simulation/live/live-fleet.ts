@@ -7,6 +7,7 @@ export interface FleetRoute {
   to: string;
   mode?: unknown;
   ride?: unknown;
+  walk?: unknown;
   direction?: string;
   clearance?: Record<string, FleetClearance>;
   [key: string]: unknown;
@@ -24,6 +25,7 @@ export interface FleetWorld {
 const privateMode = (name: unknown): VehicleMode | null => {
   const mode = typeof name === "string" && name.trim().toLowerCase();
   if (mode === "car" || mode === "drive" || mode === "driving") return "car";
+  if (mode === "bicycle" || mode === "bike" || mode === "cycle" || mode === "cycling") return "bicycle";
   return mode === "cart" ? "cart" : null;
 };
 const vehicleId = (driver: string, mode: VehicleMode): string => mode + ":" + driver;
@@ -39,7 +41,7 @@ function pushTo<K, V>(map: Map<K, V[]>, key: K, value: V): void {
 
 export function vehicleDeclarations(world: FleetWorld): VehiclePlan | null {
   const routes = Object.entries(world.routes || {});
-  if (!routes.some(([, route]) => !route.ride && privateMode(route.mode))) return null;
+  if (!routes.some(([, route]) => !route.ride && !route.walk && privateMode(route.mode))) return null;
   const incoming = new Map<string, Edge[]>();
   function edge(route: string, from: string, to: string, mode: VehicleMode | null, clearance: Edge["clearance"]): void {
     const edges = incoming.get(to) ?? [];
@@ -48,7 +50,7 @@ export function vehicleDeclarations(world: FleetWorld): VehiclePlan | null {
   }
   // Unnamed native moves take the lexicographically first eligible route between their endpoints.
   for (const [id, spec] of routes.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
-    const mode = spec.ride ? null : privateMode(spec.mode);
+    const mode = spec.ride || spec.walk ? null : privateMode(spec.mode);
     edge(id, spec.from, spec.to, mode, spec.clearance);
     if (spec.direction !== "one_way") edge(id, spec.to, spec.from, mode, spec.clearance);
   }
@@ -91,7 +93,12 @@ export function vehicleDeclarations(world: FleetWorld): VehiclePlan | null {
       }
     }
     const [origin] = origins;
-    if (origins.size === 1 && origin !== undefined) parked.push({ ...owner, place: origin });
+    if (origins.size === 1 && origin !== undefined) {
+      parked.push({ ...owner, place: origin });
+    } else if (origins.has(start)) {
+      const destinations = new Set(edges.filter(next => next.from === start && next.driving === owner.id).map(next => next.to));
+      if ([...origins].every(place => place === start || destinations.has(place))) parked.push({ ...owner, place: start });
+    }
   }
   return moves.length ? { moves, parked } : null;
 }
