@@ -3,13 +3,15 @@ import type { Person, Relation, Society, Team } from "@noopolis/model";
 import { landmarkKind } from "@noopolis/model";
 import { buildingLayout } from "./building-layout.ts";
 import type { BuildingLayout } from "./building-layout.ts";
+import { venueRoomSpec } from "./city-venues.ts";
+import { orgSpecializedRooms } from "./org-interiors.ts";
 
 export interface FloorRoom { type: string; name: string; people: Person[]; child?: boolean }
 export interface FloorPlan { rooms: FloorRoom[]; floors: FloorRoom[][]; bedrooms: number; desks: number }
 export interface EmptyPlan { rooms: never[]; floors: never[][] }
 export type PlacePlan = FloorPlan | BuildingLayout | EmptyPlan;
 // What floorPlan reads from a place. Callers pass a city place or a hand-built hall.
-export interface FloorPlace { kind: string; members: Person[]; use?: string | undefined }
+export interface FloorPlace { kind: string; members: Person[]; use?: string | undefined; name?: string | undefined; cityArchitecture?: string | undefined }
 
 export interface CityPlace {
   id: string;
@@ -50,8 +52,6 @@ const buildingKinds = new Set(["house", "office", "school"]);
 const townSkin = (group: { sceneRenderer?: string | undefined; worldLayout?: string | undefined }) =>
   nodeLayout(group) === "city" || nodeLayout(group) === "metropolis";
 const workroomNames = new Map([["archive", "Records room"], ["granary", "Grain store"], ["textiles", "Textile workshop"]]);
-// Venues for visitors get rooms for their guests, not only desks for their staff.
-const venueRooms: Record<string, [string, string, number, number]> = { mall: ["shop", "Shop", 6, 3], restaurant: ["dining", "Dining room", 2, 2] };
 export const householdRole = (p: Person | null | undefined, relations: Relation[]): string =>
   p?.householdRole ||
   (p?.role === "Student" && relations.some((r) => r.to === p.id && r.type === "Cares for") ? "child" : "adult");
@@ -93,7 +93,7 @@ function bedrooms(members: Person[], relations: Relation[]): FloorRoom[] {
 export function floorPlan(place: FloorPlace, relations: Relation[]): FloorPlan {
   const { kind, members } = place;
   const rooms: FloorRoom[] = [];
-  const venue = venueRooms[place.use ?? ""];
+  const venue = venueRoomSpec(place.use);
   if (kind === "house") {
     rooms.push(
       { type: "living", name: "Living room", people: [] },
@@ -119,6 +119,13 @@ export function floorPlan(place: FloorPlace, relations: Relation[]): FloorPlan {
   const perFloor = venue?.[3] ?? (kind === "house" ? 6 : kind === "school" ? 2 : 3);
   const floors: FloorRoom[][] = [];
   for (let i = 0; i < rooms.length; i += perFloor) floors.push(rooms.slice(i, i + perFloor));
+  if (kind === "office" && !venue && floors[0]) {
+    const extra = orgSpecializedRooms(place);
+    if (extra.length) {
+      rooms.push(...extra);
+      floors[0].push(...extra);
+    }
+  }
   return {
     rooms,
     floors,

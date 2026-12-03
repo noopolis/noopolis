@@ -6,22 +6,39 @@ import { clock } from "./world-types.ts";
 const walk = (id: string, from: string, to: string, departure: string, minutes: number, party: string): Trip =>
   ({ id, from, to, departure, minutes, mode: "Walk", channels: [], party });
 
-// The first restaurant of each district and the first mall of the city.
-export interface LeisureVenues { restaurants: Map<string, string>; mall: string | undefined }
+// The first restaurant and everyday venues of each district, plus the first mall of the city.
+export interface LeisureVenues {
+  restaurants: Map<string, string>;
+  mall: string | undefined;
+  cafes: Map<string, string>;
+  cinemas: Map<string, string>;
+  gyms: Map<string, string>;
+  clinics: Map<string, string>;
+  groceries: Map<string, string>;
+}
 // A household and everyone who lives in it, in design order.
 export interface Residents { home: Team; members: Person[] }
 
 export function leisureVenues(sites: Iterable<{ id: string; use: string; district: string }>): LeisureVenues {
   const restaurants = new Map<string, string>(), malls: string[] = [];
+  const cafes = new Map<string, string>(), cinemas = new Map<string, string>();
+  const gyms = new Map<string, string>(), clinics = new Map<string, string>(), groceries = new Map<string, string>();
   for (const site of sites) {
     if (site.use === "restaurant" && !restaurants.has(site.district)) restaurants.set(site.district, site.id);
     if (site.use === "mall") malls.push(site.id);
+    if (site.use === "cafe" && !cafes.has(site.district)) cafes.set(site.district, site.id);
+    if (site.use === "cinema" && !cinemas.has(site.district)) cinemas.set(site.district, site.id);
+    if (site.use === "gym" && !gyms.has(site.district)) gyms.set(site.district, site.id);
+    if (site.use === "clinic" && !clinics.has(site.district)) clinics.set(site.district, site.id);
+    if (site.use === "grocery" && !groceries.has(site.district)) groceries.set(site.district, site.id);
   }
-  return { restaurants, mall: malls[0] };
+  return { restaurants, mall: malls[0], cafes, cinemas, gyms, clinics, groceries };
 }
 
+const nearestIn = (byDistrict: Map<string, string>, district: string | undefined): string | undefined =>
+  (district === undefined ? undefined : byDistrict.get(district)) || byDistrict.values().next().value;
 const nearest = (venues: LeisureVenues, district: string | undefined): string | undefined =>
-  (district === undefined ? undefined : venues.restaurants.get(district)) || venues.restaurants.values().next().value;
+  nearestIn(venues.restaurants, district);
 // Trips may name a home by its address. Home is where the household's day starts.
 function homeOf({ home, members }: Residents): string {
   const starts = members.map(person => person.trips?.[0]?.from).filter((start): start is string => !!start);
@@ -82,6 +99,112 @@ export function mallAfternoons(households: Residents[], venues: LeisureVenues): 
     for (const person of strollers) person.trips = [...(person.trips || []),
       walk("to-mall", address, mall, clock(leave), 20, home.id + "-mall"),
       walk("home-from-mall", mall, address, clock(leave + 90), 20, home.id + "-mall")];
+  });
+}
+
+const householdDistrict = (home: Team, district: Map<string, string>): string | undefined =>
+  home.parentId === null ? undefined : district.get(home.parentId) || home.parentId;
+
+// Morning workouts for early risers (before 07:30 departures) and evening workouts after work.
+export function gymWorkouts(households: Residents[], venues: LeisureVenues, district: Map<string, string>): void {
+  if (!venues.gyms.size) return;
+  households.forEach((household, i) => {
+    const { home, members } = household, address = homeOf(household);
+    const gym = nearestIn(venues.gyms, householdDistrict(home, district));
+    if (!gym) return;
+    const adults = members.filter(person => person.householdRole !== "child");
+    if (!adults.length) return;
+    const early = adults.find(person => {
+      const first = person.trips?.[0];
+      return !first || (first.from === address && minuteOf(first.departure) >= 450);
+    });
+    if (i % 2 === 0 && early) {
+      early.trips = [
+        walk("morning-gym", address, gym, "06:15", 10, home.id + "-gym"),
+        walk("home-from-gym", gym, address, "07:05", 10, home.id + "-gym"),
+        ...(early.trips ?? []),
+      ];
+      return;
+    }
+    const leave = 1115 + (i % 3) * 10;
+    const athlete = adults.find(person => atHomeBy(person, address, leave));
+    if (athlete) {
+      athlete.trips = [...(athlete.trips ?? []),
+        walk("evening-gym", address, gym, clock(leave), 10, home.id + "-gym"),
+        walk("home-from-gym", gym, address, clock(leave + 50), 10, home.id + "-gym")];
+    }
+  });
+}
+
+// Midday clinic checkups for workers with a plain two-trip day, or morning checkups from home.
+export function clinicCheckups(households: Residents[], venues: LeisureVenues, district: Map<string, string>): void {
+  if (!venues.clinics.size) return;
+  households.forEach((household, i) => {
+    if (i % 2) return;
+    const { home, members } = household, address = homeOf(household);
+    const clinic = nearestIn(venues.clinics, householdDistrict(home, district));
+    if (!clinic) return;
+    const adult = members.find(person => person.householdRole !== "child");
+    if (!adult) return;
+    const trips = adult.trips ?? [], [out, back] = trips;
+    const leave = 615 + (i % 3) * 15;
+    if (out && back && trips.length === 2 && out.id === "out" && back.from === out.to &&
+        out.to !== clinic && minuteOf(out.departure) + out.minutes + 15 <= leave && minuteOf(back.departure) >= leave + 60) {
+      trips.splice(1, 0,
+        walk("clinic-checkup", out.to, clinic, clock(leave), 10, home.id + "-clinic"),
+        walk("back-from-clinic", clinic, out.to, clock(leave + 35), 10, home.id + "-clinic"));
+    } else if (atHomeBy(adult, address, leave)) {
+      adult.trips = [...trips,
+        walk("clinic-checkup", address, clinic, clock(leave), 10, home.id + "-clinic"),
+        walk("home-from-clinic", clinic, address, clock(leave + 40), 10, home.id + "-clinic")];
+    }
+  });
+}
+
+// Afternoon coffee hangouts after work or during quiet afternoons.
+export function cafeVisits(households: Residents[], venues: LeisureVenues, district: Map<string, string>): void {
+  if (!venues.cafes.size) return;
+  households.forEach((household, i) => {
+    const { home, members } = household, address = homeOf(household);
+    const cafe = nearestIn(venues.cafes, householdDistrict(home, district));
+    if (!cafe) return;
+    const leave = 1060 + (i % 3) * 10;
+    const guests = members.filter(person => person.householdRole !== "child" && atHomeBy(person, address, leave)).slice(0, 2);
+    for (const person of guests) person.trips = [...(person.trips || []),
+      walk("cafe-visit", address, cafe, clock(leave), 10, home.id + "-cafe"),
+      walk("home-from-cafe", cafe, address, clock(leave + 35), 10, home.id + "-cafe")];
+  });
+}
+
+// Early-evening grocery errands for one adult per household.
+export function groceryErrands(households: Residents[], venues: LeisureVenues, district: Map<string, string>): void {
+  if (!venues.groceries.size) return;
+  households.forEach((household, i) => {
+    const { home, members } = household, address = homeOf(household);
+    const grocery = nearestIn(venues.groceries, householdDistrict(home, district));
+    if (!grocery) return;
+    const leave = 1070 + (i % 4) * 10;
+    const shopper = members.find(person => person.householdRole !== "child" && atHomeBy(person, address, leave));
+    if (!shopper) return;
+    shopper.trips = [...(shopper.trips || []),
+      walk("grocery-run", address, grocery, clock(leave), 10, home.id + "-grocery"),
+      walk("home-from-grocery", grocery, address, clock(leave + 30), 10, home.id + "-grocery")];
+  });
+}
+
+// Evening cinema outings for households free after 19:30.
+export function cinemaEvenings(households: Residents[], venues: LeisureVenues, district: Map<string, string>): void {
+  if (!venues.cinemas.size) return;
+  households.forEach((household, i) => {
+    const { home, members } = household, address = homeOf(household);
+    const cinema = nearestIn(venues.cinemas, householdDistrict(home, district));
+    if (!cinema) return;
+    const leave = 1170 + (i % 3) * 15;
+    const moviegoers = members.filter(person => person.householdRole !== "child" && atHomeBy(person, address, leave));
+    if (!moviegoers.length) return;
+    for (const person of moviegoers) person.trips = [...(person.trips || []),
+      walk("cinema-outing", address, cinema, clock(leave), 10, home.id + "-cinema"),
+      walk("home-from-cinema", cinema, address, clock(leave + 90), 10, home.id + "-cinema")];
   });
 }
 

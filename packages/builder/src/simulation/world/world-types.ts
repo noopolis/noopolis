@@ -6,7 +6,7 @@ export type CityLayout = ReturnType<typeof cityLayout>;
 export type CityPlace = CityLayout extends { places: Map<string, infer Place> } ? Place : never;
 export type CityDistrict = CityLayout extends { districts: Map<string, infer District> } ? District : never;
 
-export const FACILITIES = ["school", "park", "mall", "restaurant"] as const;
+export const FACILITIES = ["school", "park", "mall", "restaurant", "cafe", "cinema", "gym", "clinic", "grocery"] as const;
 export type Facility = (typeof FACILITIES)[number];
 export type CityFacilities = Record<Facility, boolean>;
 // The places a population edit asks for, each set to true.

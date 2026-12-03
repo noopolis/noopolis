@@ -1,5 +1,6 @@
 import { cityLayout, floorPlan } from "./city-layout.ts";
 import type { CityPlace, FloorRoom } from "./city-layout.ts";
+import { isVisitorVenueUse } from "./city-venues.ts";
 import { sceneArchitecture } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 import { romanHouseRooms } from "./roman-interiors.ts";
@@ -44,7 +45,7 @@ export function metropolisLayout(project: Society, architecture: string = sceneA
   for (const [districtIndex, district] of [...districts.values()].entries()) {
     const homes = district.places.filter(p => p.kind === "house" && !p.childSkin);
     // Visitor venues share the park's block, so adding one never moves the street grid.
-    const venue = (p: CityPlace): boolean => p.use === "mall" || p.use === "restaurant";
+    const venue = (p: CityPlace): boolean => isVisitorVenueUse(p.use);
     const publicSites = district.places.filter(p => !homes.includes(p) && !venue(p))
       .concat(district.places.filter(venue));
     const stackCount = Math.ceil(homes.length / apartmentCapacity);

@@ -8,6 +8,7 @@ import type { NeighborhoodLayout, StreetBuilding } from "./street-scene.ts";
 import { paintStreetPaths } from "./street-paths-paint.ts";
 import { pavingBox, pavingGround } from "./street-paving.ts";
 import { civicStyles } from "@noopolis/model";
+import { VENUE_EXTERIOR_STYLES } from "../../../shared/layout/city-venues.ts";
 import { workplaceDetails } from "./workplace-details.ts";
 import { civicBuilding, placeModel } from "./civic-models.ts";
 import { romanCanalBridge, romanHouse, romanParkPavilion, romanWorkplace } from "./roman-street-masonry.ts";
@@ -167,7 +168,7 @@ function workplace(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing):
     x = p.x,
     z = p.z,
     front = -p.side;
-  const civic = civicStyles[p.use];
+  const civic = civicStyles[p.use] ?? (p.use in VENUE_EXTERIOR_STYLES ? VENUE_EXTERIOR_STYLES[p.use as keyof typeof VENUE_EXTERIOR_STYLES] : undefined);
   const w = civic?.width ?? (school ? 6.15 : p.use === "depot" ? 6.3 : 5.3),
     d = school ? 3.59 : 3.92,
     y = 0.31;

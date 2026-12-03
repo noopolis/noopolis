@@ -2,7 +2,8 @@
 // A new revision, or a focus the mounted skin cannot move to, mounts a fresh pane; otherwise the mounted
 // world follows the focus and selection in place.
 import * as React from "react";
-import { skinOwner, type Society } from "@noopolis/model";
+import { skinOwner, validateSociety, type Society } from "@noopolis/model";
+import { DIRECT_BUILDING_KINDS, placeCityBuilding, type DirectBuildingKind } from "../../simulation/world/index.ts";
 import { loadedWorlds, loadWorlds, runInSlices, trackLayer, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
 import { previewPose, showWorldPreview, type WorldPreview } from "./world-preview.ts";
@@ -152,13 +153,31 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
     if (liveBtn) liveBtn.setAttribute("aria-pressed", String(!editing));
     if (editBtn) editBtn.setAttribute("aria-pressed", String(editing));
   }, [ui.worldBuilderOpen]);
+  const latest = React.useRef({ project, focus: ui.focus, actions });
+  latest.current = { project, focus: ui.focus, actions };
   React.useEffect(() => {
     const hud = stage.current?.querySelector<HTMLElement>(".world-hud");
     if (!hud) return;
+    const isPlaceKind = (value: string | undefined): value is DirectBuildingKind =>
+      !!value && (DIRECT_BUILDING_KINDS as readonly string[]).includes(value);
     const onClick = (event: MouseEvent): void => {
-      const btn = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-wb-section]") : null;
+      const target = event.target instanceof Element ? event.target : null;
+      const btn = target?.closest<HTMLButtonElement>("[data-wb-section]");
       const tab = btn?.dataset["wbSection"];
-      if (tab) window.dispatchEvent(new CustomEvent("noopolis:world-builder-tab", { detail: { tab } }));
+      if (tab) {
+        window.dispatchEvent(new CustomEvent("noopolis:world-builder-tab", { detail: { tab } }));
+        return;
+      }
+      const placeBtn = target?.closest<HTMLButtonElement>("[data-place-building]");
+      const kind = placeBtn?.dataset["placeBuilding"];
+      if (!isPlaceKind(kind)) return;
+      const { project: currentProject, focus: currentFocus, actions: currentActions } = latest.current;
+      const toolActions = currentActions as { persist?: (markDirty?: boolean, draft?: Society) => void; toast?: (msg: string) => void };
+      if (typeof toolActions.persist !== "function") return;
+      const placed = placeCityBuilding(currentProject, kind, currentFocus);
+      validateSociety(placed.project);
+      toolActions.persist(true, placed.project);
+      toolActions.toast?.(`Placed ${placed.placedName} in ${placed.districtName}`);
     };
     const onTabActive = (event: Event): void => {
       const tab = event instanceof CustomEvent ? (event.detail as { tab?: string } | null)?.tab : undefined;

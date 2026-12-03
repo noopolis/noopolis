@@ -17,6 +17,17 @@ const editSections = [
   ["routines", "Routines"],
 ] as const;
 
+const placeBuildings = [
+  ["house", "House"],
+  ["workplace", "Workplace"],
+  ["cafe", "Cafe"],
+  ["cinema", "Cinema"],
+  ["gym", "Gym"],
+  ["clinic", "Clinic"],
+  ["grocery", "Grocery"],
+  ["park", "Park"],
+] as const;
+
 // The HUD holds the group breadcrumb, the title card, follow chip, mode switch, toolbox, and the view/floor footer.
 // The view dock at the bottom holds the camera mode and gesture hint beside the zoom bar.
 export function OrbitView({ card, actions, worldMode = "live" }: {
@@ -127,6 +138,23 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
           </button>
         ))}
       </div>
+      {skins.resolve(s).engine === "street" && (
+        <div className="world-hud-place-section" aria-label="Place building">
+          <span className="world-hud-place-label">Place building</span>
+          <div className="world-hud-place-grid" role="group" aria-label="Place building">
+            {placeBuildings.map(([kind, label]) => (
+              <button
+                key={kind}
+                type="button"
+                className="world-hud-place-btn"
+                data-place-building={kind}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   </div> : null;
   return <>

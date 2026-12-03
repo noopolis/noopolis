@@ -49,8 +49,17 @@ function staffTeams(project: Society): Team[] {
   return leaves.filter(group => !isHousehold(group) && group.groupType !== "Circle");
 }
 
-// The first staff member of a new school, restaurant or mall.
-const staffRoles: Record<string, string> = { school: "Teacher", restaurant: "Cook", mall: "Shop assistant" };
+// The first staff member of a new school or visitor venue.
+const staffRoles: Record<string, string> = {
+  school: "Teacher",
+  restaurant: "Cook",
+  mall: "Shop assistant",
+  cafe: "Barista",
+  cinema: "Projectionist",
+  gym: "Trainer",
+  clinic: "Clinician",
+  grocery: "Grocer",
+};
 
 function createPerson(named: { id: string; name: string; n: number }, home: Team | undefined, site: Site | undefined,
   student: boolean, runtime: string, opener?: string): Person {

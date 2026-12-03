@@ -5,6 +5,8 @@ import type { CitySolids, MeshSink } from "./city-solids.ts";
 import { staircase } from "./floor-architecture.ts";
 import { bedPillows, modernBedding } from "./city-beds.ts";
 import { romanHouseRoom, romanHouseRooms, romanWorkstation } from "./roman-interiors.ts";
+import { furnishVenueRoom, venueFloorColor } from "./city-venues.ts";
+import { furnishOrgRoom, isOrgRoomType, orgFloorColor } from "./org-interiors.ts";
 import type { Bed, InteriorPlace, InteriorSeat, LocalPassage, PlanLabel, PlanRoom, Pose, Edge } from "./interior-types.ts";
 import type { FloorStairs } from "./interior-types.ts";
 import type { Person } from "@noopolis/model";
@@ -150,7 +152,8 @@ export function interiorMesh(place: InteriorPlace, index: number, embedded = fal
   const roman = architecture === "roman";
   const plan = place.plan.floors[index] ?? [];
   const rooms: readonly PlanRoom[] = roman && house ? romanHouseRooms(plan) : plan;
-  const cols = house ? Math.min(3, Math.ceil(rooms.length / 2) || 1) : Math.min(rooms.length, 3);
+  const hasOrgRooms = !house && !school && rooms.some((r) => isOrgRoomType(r.type));
+  const cols = house || hasOrgRooms ? Math.min(3, Math.ceil(rooms.length / 2) || 1) : Math.min(rooms.length, 3);
   const rows = Math.ceil(rooms.length / cols),
     rw = school ? 9.4 : house ? 5.45 : 6.8,
     rd = school ? 6.85 : house ? 4.9 : 6.3,
@@ -179,7 +182,7 @@ export function interiorMesh(place: InteriorPlace, index: number, embedded = fal
       outerRight = x + rw / 2,
       far = z - rd / 2,
       near = z + rd / 2;
-    const floor = house ? (room.type === "kitchen" ? "#c2cbb9" : "#e0c093") : school ? "#d6c799" : "#b4c6b6";
+    const floor = venueFloorColor(room.type) ?? orgFloorColor(room.type) ?? (house ? (room.type === "kitchen" ? "#c2cbb9" : "#e0c093") : school ? "#d6c799" : "#b4c6b6");
     m.tag(place.id);
     m.ground(x, z, rw - 0.09, rd - 0.09, 0.14, floor);
     if (house && room.type !== "kitchen") {
@@ -235,7 +238,14 @@ export function interiorMesh(place: InteriorPlace, index: number, embedded = fal
     } else if (room.type === "living") living(m, x, z);
     else if (room.type === "kitchen") kitchen(m, x, z);
     else if (room.type === "bath") bathroom(m, x, z);
-    else {
+    else if (furnishVenueRoom(m, room.type, x, z, far)) {
+      room.people.forEach((p, k) => {
+        const sx = x + ((k % 2) - 0.5) * 0.9, sz = z - 0.65 + Math.floor(k / 2) * 0.95;
+        seats.push({ p, x: sx, z: sz, at: [sx, 0, sz], aisleX: x, station: room.type });
+      });
+    } else if (furnishOrgRoom(m, room.type, x, z, far)) {
+      // Specialized organization room furnished by org-interiors.
+    } else {
       const across = school ? 4 : 2,
         stride = school ? 1.65 : 2.35;
       room.people.forEach((p, k) => {

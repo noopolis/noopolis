@@ -7,11 +7,12 @@ import { validateSociety } from "@noopolis/model";
 import { at, find, must } from "./world-test-support.ts";
 
 const facilities = { school: true, park: true };
+const noVenues = { mall: false, restaurant: false, cafe: false, cinema: false, gym: false, clinic: false, grocery: false };
 test("three houses and nine residents can share a real school and park in the first edit", () => {
   const original = blankProject("Lime village");
   const result = resizeWorldPopulation(original, { houses: 3, agents: 9, facilities, routines: false });
   validateSociety(result);
-  assert.deepEqual(populationInfo(result).facilities, { ...facilities, mall: false, restaurant: false });
+  assert.deepEqual(populationInfo(result).facilities, { ...facilities, ...noVenues });
   assert.equal(result.people.length, 9);
   const sites = [...cityLayout(result).places.values()];
   const parks = sites.filter(site => site.kind === "park"), schools = sites.filter(site => site.kind === "school");
@@ -47,7 +48,7 @@ test("a single school worker suffices and an empty park can stand alone", () => 
   assert.equal(one.teams.length, 2);
   assert.throws(() => resizeWorldPopulation(one, { agents: 0, houses: 0 }), /at least 1 agent/);
   const park = resizeWorldPopulation(blank, { facilities: { park: true } });
-  assert.deepEqual(populationInfo(park).facilities, { school: false, park: true, mall: false, restaurant: false });
+  assert.deepEqual(populationInfo(park).facilities, { school: false, park: true, ...noVenues });
   assert.equal(park.people.length, 0);
   assert.equal(park.teams.length, 0);
 });
@@ -57,7 +58,7 @@ test("a placed restaurant and mall each take a neighbor as staff, and their plug
   const { applyDailyRoutines } = await import("./daily-routines.ts");
   const town = resizeWorldPopulation(blankProject("Quay town"), { houses: 4, agents: 12, facilities: { school: true, restaurant: true, mall: true }, routines: false });
   validateSociety(town);
-  assert.deepEqual(populationInfo(town).facilities, { school: true, park: false, mall: true, restaurant: true });
+  assert.deepEqual(populationInfo(town).facilities, { ...noVenues, school: true, park: false, mall: true, restaurant: true });
   const venues = town.teams.filter(team => ["restaurant", "mall"].includes(String(team.buildingUse)));
   assert.deepEqual(venues.map(team => team.buildingUse).sort(), ["mall", "restaurant"]);
   for (const venue of venues) {
