@@ -3,6 +3,9 @@ import type { StreetDressing } from "./street-dressing.ts";
 import { citySolids, illuminated } from "../../../shared/layout/city-solids.ts";
 import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
 import { neighborhoodPaths } from "./street-path-city.ts";
+import { installTransitHub } from "./street-transit-hub.ts";
+import { transitHubMesh } from "./street-transit-hub-mesh.ts";
+import { transitSize } from "./street-transit-fleet.ts";
 import { drawn } from "./street-scene.ts";
 import type { NeighborhoodLayout, StreetBuilding } from "./street-scene.ts";
 import { paintStreetPaths } from "./street-paths-paint.ts";
@@ -266,6 +269,7 @@ function park(m: CitySolids, x: number, z: number, w: number, d: number, roman =
   }
 }
 export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing): CitySolids {
+  installTransitHub(city, false, city.architecture === "roman");
   const m = citySolids(),
     roman = isRomanArt(dressing, city.architecture === "roman"),
     [l, r, b, t] = city.bounds,
@@ -341,6 +345,7 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
     tree(m, placed);
   }
   m.tag(null);
+  if (city.hub) transitHubMesh(m, city.hub, transitSize("bus", city.hub.scale));
   city.streetPaths = neighborhoodPaths(city, city.architecture === "roman");
   paintStreetPaths(m, city.streetPaths, city, false, roman, dressing);
   return m;

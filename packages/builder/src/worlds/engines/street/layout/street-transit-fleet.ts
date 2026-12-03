@@ -20,10 +20,11 @@ export interface TransitLine {
   terminal?: string;
   length: number;
   stops: TransitStop[];
+  depot?: { stop: string; stalls: number[][] };
   [key: string]: unknown;
 }
 
-export interface Dispatch { line: TransitLine; stop: TransitStop }
+export interface Dispatch { line: TransitLine; stop: TransitStop; stall?: number[] }
 export interface RailDispatch extends Dispatch { body: { at: number[]; size: number[] } }
 
 type Footprint = ReturnType<typeof rectangle> & { base: number; top: number };
@@ -70,6 +71,8 @@ export function railDispatches(lines: TransitLine[], mode: TransitMode, scale: n
 // neighborhood. The same ordered set supplies the count limit and exact fleet.
 export function busDispatches(lines: TransitLine[], scale: number, occupied: TransitBody[] = []): Dispatch[] {
   const obstacles = occupiedSpace(occupied), ordered: Dispatch[] = [], size = transitSize("bus", scale);
+  // A line with a depot has one stall per bus, so its fleet is at most its stall count.
+  const stallsLeft = new Map(lines.filter(line => line.depot).map(line => [line, [...line.depot!.stalls]]));
   const circuits = lines.map(line => ({
     line, starts: [] as TransitStop[], stops: line.stops.map(stop => ({ stop, space: footprint(stopPose(stop), size) })),
   }));
@@ -101,7 +104,11 @@ export function busDispatches(lines: TransitLine[], scale: number, occupied: Tra
     const { circuit, candidate } = best;
     obstacles.push(candidate.space);
     circuit.starts.push(candidate.stop);
-    ordered.push({ line: circuit.line, stop: candidate.stop });
+    // The day starts with buses spread round the circuit, in service; each still
+    // owns a stall in the depot where it parks outside service hours.
+    const stalls = stallsLeft.get(circuit.line), stall = stalls?.shift();
+    ordered.push({ line: circuit.line, stop: candidate.stop, ...(stall ? { stall } : {}) });
+    if (stalls && !stalls.length) circuits.splice(circuits.indexOf(circuit), 1);
   }
 }
 

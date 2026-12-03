@@ -32,7 +32,7 @@ export function metropolisPathCity(city: MetropolisLayout): PathCity {
   const blocks = city.blocks.map((block): PathTile => ({ ...block, sites: block.sites.map(site) }));
   return { id: city.id, blocks, xs: [], zs: [], width: 0, depth: 0, gap: 0, streetWidth: city.streetWidth,
     canalX: city.canalX, channelX: null, canalWidth: city.canalWidth, channelWidth: 0, bounds: city.bounds,
-    buildings: city.buildings, places: city.buildings, ...transport(city) };
+    buildings: city.buildings, places: city.buildings, ...(city.hub && { hub: city.hub }), ...transport(city) };
 }
 
 export function neighborhoodPathCity(city: NeighborhoodLayout): PathCity {
@@ -40,7 +40,8 @@ export function neighborhoodPathCity(city: NeighborhoodLayout): PathCity {
     homes: block.homes.map(home => site(drawn(home))), civic: block.civic.map(place => site(drawn(place))) }));
   return { id: city.id, blocks, xs: city.xs, zs: city.zs, width: city.width, depth: city.depth, gap: city.gap,
     streetWidth: 0, canalX: null, channelX: city.channelX, canal: city.canal, canalWidth: 0,
-    channelWidth: city.channelWidth, bounds: city.bounds, buildings: city.places, places: city.places, ...transport(city) };
+    channelWidth: city.channelWidth, bounds: city.bounds, buildings: city.places, places: city.places,
+    ...(city.hub && { hub: city.hub }), ...transport(city) };
 }
 
 export const metropolisPaths = (city: MetropolisLayout, roman: boolean): StreetNetwork =>

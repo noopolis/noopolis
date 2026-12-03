@@ -6,6 +6,7 @@ import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { Point2, Point3, StreetNetwork } from "./street-path-types.ts";
 import type { StreetRoute } from "./street-router-types.ts";
+import type { TransitHub } from "./street-transit-hub.ts";
 import type { MetropolisLayout as LaidOutMetropolis } from "../../../shared/layout/metropolis-types.ts";
 
 // [left, right, near, far] in the ground plane.
@@ -87,12 +88,16 @@ export interface MetropolisLayout {
   canalWidth: number;
   streetWidth: number;
   bounds: StreetBounds;
+  frame?: StreetBounds | undefined;
+  hub?: TransitHub | null | undefined;
   publicTransport?: PublicTransport | undefined;
   authoredServices?: PublicServices | undefined;
   streetPaths?: StreetNetwork;
 }
 // What cityLayout returns once the neighborhood scene has added its transport and street paths.
 export interface NeighborhoodLayout extends CityLayout {
+  frame?: StreetBounds | undefined;
+  hub?: TransitHub | null | undefined;
   publicTransport?: PublicTransport | undefined;
   authoredServices?: PublicServices | undefined;
   streetPaths?: StreetNetwork;
@@ -159,6 +164,8 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   id?: string;
   mesh: M;
   bounds: StreetBounds;
+  frame?: StreetBounds | undefined;
+  hub?: TransitHub | null | undefined;
   height: number;
   // The size of a person relative to a metropolis building.
   residentScale?: number;

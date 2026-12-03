@@ -3,6 +3,9 @@ import { citySolids } from "../../../shared/layout/city-solids.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import { pavingBox, pavingGround } from "./street-paving.ts";
 import { metropolisPaths, metropolisRail } from "./street-path-city.ts";
+import { installTransitHub } from "./street-transit-hub.ts";
+import { transitHubMesh } from "./street-transit-hub-mesh.ts";
+import { transitSize } from "./street-transit-fleet.ts";
 import type { MetropolisLayout } from "./street-scene.ts";
 import { metropolisBuilding } from "./metropolis-buildings.ts";
 import { networkSurface, type StreetDressing } from "./street-dressing.ts";
@@ -55,6 +58,7 @@ function canalMesh(m: CitySolids, city: MetropolisLayout, roman: boolean): void 
 // `romanLayout` sets the paths and stops; a dressing's architecture may paint them in another art set.
 export function metropolisMesh(city: MetropolisLayout, romanLayout: boolean, dressing?: StreetDressing): CitySolids {
   const mesh = citySolids(), roman = dressing?.architecture ? dressing.architecture === "roman" : romanLayout;
+  installTransitHub(city, true, romanLayout);
   const [l, r, b, t] = city.bounds;
   const x = (l + r) / 2, z = (b + t) / 2, width = r - l, depth = t - b;
   mesh.box(x, -1.12, z, width, 1.05, depth, roman ? "#b59573" : "#a69985");
@@ -100,6 +104,7 @@ export function metropolisMesh(city: MetropolisLayout, romanLayout: boolean, dre
   // Each shell occupies one contiguous mesh span for the shared cutaway renderer.
   for (const p of city.buildings.values()) metropolisBuilding(mesh, p, roman, dressing);
   for (const placed of metropolisBlockTrees(city, roman, rail)) tree(mesh, placed, roman);
+  if (city.hub) transitHubMesh(mesh, city.hub, transitSize("bus", 1));
   city.streetPaths = metropolisPaths(city, romanLayout);
   paintStreetPaths(mesh, city.streetPaths, city, true, roman, dressing);
   return mesh;

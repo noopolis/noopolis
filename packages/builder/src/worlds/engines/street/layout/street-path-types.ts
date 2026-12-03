@@ -2,6 +2,7 @@
 import type { Point2, StreetEdge, StreetGraph, StreetNode } from "../../../shared/layout/street-paths-graph.ts";
 import type { Point3 } from "../../../shared/layout/street-turns.ts";
 import type { StreetParkingBay } from "./street-parking.ts";
+import type { TransitHub } from "./street-transit-hub.ts";
 
 export type { Point2, Point3 };
 export type Transform = (point: Point3) => Point3;
@@ -31,6 +32,7 @@ export interface StreetStop {
   walk: Point3;
   ride: Point3;
   forecourt?: boolean;
+  hub?: string;
 }
 
 export type StreetStops = Record<string, StreetStop[]>;
@@ -80,4 +82,5 @@ export interface StreetNetwork {
   parkingArea?: string;
   roman?: boolean;
   roadHeight?: (x: number, z: number) => number;
+  hub?: TransitHub;
 }

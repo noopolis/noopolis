@@ -6,6 +6,7 @@ import { connectStreetGate, streetNetwork } from "./street-network.ts";
 import { prepareStreetParking } from "./street-parking.ts";
 import type { ParkingBuilding } from "./street-parking.ts";
 import { gridRoadSections } from "./street-road-sections.ts";
+import type { TransitHub } from "./street-transit-hub.ts";
 import { prepareWalkways } from "./street-walkways.ts";
 
 export interface PathSite extends WalkBuilding {
@@ -49,6 +50,7 @@ export interface PathCity {
   places: Map<string, PathBuilding>;
   authoredServices?: Record<string, RailService>;
   publicTransport?: { rail?: unknown };
+  hub?: TransitHub | null | undefined;
 }
 type PathBuilding = WalkBuilding & ParkingBuilding;
 interface Link { from: Point3; to: Point3; surface: string }
@@ -150,13 +152,22 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
     direct(curbPoint, lane, "boarding");
     return lane;
   };
+  // An installed transit hub extends two cross streets west into its driveway loop.
+  const hub = city.hub, hubRow = (z: number) => !!hub && (Math.abs(z - hub.zA) < 1e-6 || Math.abs(z - hub.zB) < 1e-6);
   for (const z of roadZ) {
-    rh(roadX[0]!, z, roadX.at(-1)!);
+    rh(hubRow(z) ? hub!.x : roadX[0]!, z, roadX.at(-1)!);
     if (channel !== null)
       for (const side of [-1, 1])
         for (const lip of [-0.25, 0.62]) roadPins.push([channel + side * (halfCanal + lip), z]);
   }
   for (const x of roadX) rv(x, roadZ[0]!, roadZ.at(-1)!);
+  if (hub) {
+    rv(hub.x, hub.zA, hub.zB);
+    roadPins.push([hub.x, hub.z]);
+    const ride = shifted(atRoad(hub.x, hub.z), 0, -1, laneOffset), walk = point(hub.walk[0], hub.z, hub.walk[1]);
+    direct(walk, ride, "boarding");
+    stops.bus.push({ id: hub.stop, walk, ride, hub: hub.id });
+  }
   for (const tile of tiles) {
     const { x, z } = tile;
     const col = xs.indexOf(x),
@@ -259,6 +270,13 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
         stops.boat.push({ id: "pier/" + col + "/" + row, walk: dock, ride });
       }
   }
+  // The hub's walk comes after the city sidewalks, so the shared junction keeps
+  // sidewalk height. From the curb, it runs through the hall to the crossing.
+  if (hub) {
+    if (Math.abs(hub.cross.z - hub.z) > 1e-6) v(hub.walk[0], hub.z, hub.cross.z, "sidewalk");
+    h(hub.walk[0], hub.cross.z, hub.cross.from, "sidewalk");
+    h(hub.cross.from, hub.cross.z, hub.cross.to, "crossing");
+  }
   // The gate joins the public street to the regional road when this city is embedded.
   const gateTile = tiles.find((b) => b.x === xs.at(-1) && b.z === zs[Math.floor((zs.length - 1) / 2)])!;
   const gx = gateTile.x + w / 2 - curb;
@@ -285,13 +303,15 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
   const center = axisNetwork(roads, roadPins, roadHeight);
   const bridge = (points: Point3[], vertical: boolean) =>
     !vertical && channel !== null && points[0]![0] < channel && points.at(-1)![0] > channel;
+  const inHub = (points: Point3[]) => !!hub && points.every(p => p[0] <= hub.streetX + 1e-6) && points.some(p => p[0] < hub.streetX - 1e-6);
   const sections = gridRoadSections(center, (points: Point3[], vertical: boolean) => {
     if (bridge(points, vertical)) return metro ? gap * .39 : 1.93 / 2;
     if (!metro && !vertical && zs.includes(points[0]![2])) return 1.65 / 2;
     if (vertical && channel !== null && Math.abs(points[0]![0] - channel) < halfCanal + gap)
       return Math.max(laneOffset * 1.2, Math.abs(points[0]![0] - channel) - halfCanal - .35);
     return gap * .43;
-  }, (points: Point3[], vertical: boolean) => bridge(points, vertical) && (water ? "Canal bridge" : "Park bridge"));
+  }, (points: Point3[], vertical: boolean) => bridge(points, vertical) && (water ? "Canal bridge" : "Park bridge"),
+  points => inHub(points) && { prefix: "terminal", label: hub!.name + " driveway" });
   const road = trafficLanes(center, laneOffset);
   const walkPins: Point2[] = links.flatMap((link) => [link.from, link.to]).map(([x, , z]): Point2 => [x, z]);
   for (const line of walks)
@@ -325,11 +345,13 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
       river.link(point(channel!, marks[i - 1]!, 0.14), point(channel!, marks[i]!, 0.14), "water");
   }
   const network = streetNetwork({ walk, road, roads: sections, track, river, ports, stops, gate, gateLanes, roman, roadHeight });
+  if (hub) network.hub = hub;
   prepareWalkways(network, (metro ? city.buildings : city.places).values());
   if (!ports.has(city.id)) connectStreetGate(network, city.id, gate, gateLanes);
   prepareStreetParking(network, {
     scale: metro ? 1 : .7, area: city.id, bounds: city.bounds,
-    buildings: (metro ? city.buildings : city.places).values(),
+    buildings: [...(metro ? city.buildings : city.places).values(), ...(hub ? [{ x: (hub.left + hub.streetX) / 2, z: hub.z,
+      shell: { width: hub.streetX - hub.left, depth: Math.abs(hub.zB - hub.zA) } }] : [])],
     water: water ? [channel! - halfCanal, channel! + halfCanal] : undefined,
   });
   return network;

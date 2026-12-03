@@ -9,14 +9,23 @@ interface GridSection {
   offset: number;
   vertical: boolean;
   halfWidth: number;
+  reserved?: boolean;
+}
+
+export interface ReservedSection {
+  prefix: string;
+  label: string;
 }
 
 // A street section runs between two junctions. Door, stop, parking and bridge
 // elevation pins do not divide a block into new roads.
+// A reserved section, such as a terminal driveway, keeps its own numbering so the
+// city's street and avenue names stay the same whether or not it is installed.
 export function gridRoadSections(
   center: PathGraph,
   widthAt: (points: Point3[], vertical: boolean) => number,
   bridgeAt: (points: Point3[], vertical: boolean) => string | false,
+  reservedAt: (points: Point3[]) => ReservedSection | null | false | undefined = () => null,
 ): RoadSection[] {
   const atJunction = (node: PathNode) => {
     if (node.out.size !== 2) return true;
@@ -48,9 +57,19 @@ export function gridRoadSections(
       sections.push({ points, edges, axis, offset: points[0]![across], vertical, halfWidth: widthAt(points, vertical) });
     }
   }
-  const roads: RoadSection[] = [];
+  const roads: RoadSection[] = [], reserved = new Map<string, number>();
+  for (const section of sections) {
+    const kind = reservedAt(section.points);
+    if (!kind) continue;
+    const number = (reserved.get(kind.prefix) || 0) + 1;
+    reserved.set(kind.prefix, number);
+    const id = kind.prefix + "/" + number;
+    for (const edge of section.edges) edge.section = id;
+    roads.push({ id, label: kind.label + " · " + number, kind: "road", points: section.points, halfWidth: section.halfWidth });
+    section.reserved = true;
+  }
   for (const vertical of [false, true]) {
-    const grid = sections.filter(section => section.vertical === vertical).sort((a, b) =>
+    const grid = sections.filter(section => !section.reserved && section.vertical === vertical).sort((a, b) =>
       a.offset - b.offset || a.points[0]![a.axis] - b.points[0]![b.axis]);
     let previousOffset: number | undefined, line = 0, block = 0;
     for (const section of grid) {
