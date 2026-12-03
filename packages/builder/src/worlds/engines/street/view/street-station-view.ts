@@ -42,7 +42,7 @@ export function frameStreetLandmark(place: FrameTarget, city: DrawnStreetScene, 
     space.clientWidth,space.clientHeight,ui.cityPlan,ui.cityAnchor);
   if (ride && !ui.cityPlan) Object.assign(ui, platformView(walk, ride, city, cameraFor));
   const end = cameraFor();
-  const normal = cityCamera(city.bounds,city.height,ui,end.w,end.h,ui.cityPlan);
+  const normal = cityCamera(city.frame || city.bounds,city.height,ui,end.w,end.h,ui.cityPlan);
   const pose = framingPose(ui,from,end,normal.fit);
   flight.start(t => { pose(t); draw(); });
 }

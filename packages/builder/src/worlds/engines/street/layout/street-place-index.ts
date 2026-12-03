@@ -1,5 +1,6 @@
 import { plainDressing, word } from "../../../contract/dressing.ts";
 import type { WorldDressing } from "../../../contract/world-engine.ts";
+import { HUB_STOP } from "./street-transit-hub.ts";
 import { vehicleDescription, vehicleNames, type VehicleNames, type VehicleState } from "./vehicle-inspection.ts";
 
 export type PlaceType = "region" | "neighborhood" | "building" | "park" | "transit" | "agent" | "vehicle";
@@ -30,7 +31,7 @@ interface Building {
   id: string; name: string; kind: string; x: number; z: number; use?: string; district?: string; cityId?: string;
   unitSites: readonly UnitSite[];
 }
-interface Station { id: string; name: string; at: readonly [number, number, number]; mode: string; terminal?: boolean }
+interface Station { id: string; name: string; at: readonly [number, number, number]; mode: string; terminal?: boolean; stop?: string }
 interface Site { kind: string; id?: string; name?: string; building?: { id: string; x: number; z: number; district?: string } }
 export interface IndexedCity {
   districts: ReadonlyMap<string, Area>;
@@ -56,6 +57,17 @@ const fold = (text: unknown): string => String(text || "").normalize("NFKD").rep
 const detail = (...parts: (string | false | null | undefined)[]): string => [...new Set(parts.filter(Boolean))].join(" · ");
 const label = (value: string | undefined): string => value ? value.charAt(0).toUpperCase() + value.slice(1) : "";
 const rank = (entry: PlaceEntry): number => entry.terminal ? 0 : order[entry.type];
+
+// A transit hub stands beside the neighborhoods, so it borrows the nearest one's name.
+function nearestArea(areas: readonly Footprint[], x: number, z: number): string | undefined {
+  let best: string | undefined, distance = Infinity;
+  for (const area of areas) {
+    const [left, right, top, bottom] = area.bounds;
+    const d = Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - z, 0, z - bottom));
+    if (d < distance) { distance = d; best = area.name; }
+  }
+  return best;
+}
 
 function districtAt(areas: readonly Footprint[], x: number, z: number): string | undefined {
   for (const area of areas) {
@@ -137,7 +149,7 @@ export function createPlaceIndex(city: IndexedCity, project: IndexedProject, veh
     const role = stop.terminal ? "terminal" : kind;
     add({ id: stop.id, name: stop.name, type: "transit", kind, x, z, mode: stop.mode,
       ...(stop.terminal === undefined ? {} : { terminal: stop.terminal }),
-      detail: detail(names.kind(stop.mode) + " " + role, districtAt(areas, x, z)) });
+      detail: detail(names.kind(stop.mode) + " " + role, districtAt(areas, x, z) || (stop.stop === HUB_STOP && nearestArea(areas, x, z))) });
   }
 
   for (const person of project.people) {

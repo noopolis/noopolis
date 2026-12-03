@@ -20,7 +20,14 @@ export type TransitVisit = {
   stations?: number[][];
 };
 
-export type TransitLineRecord = { id: string; area: string; terminal: string; stops: TransitVisit[]; length: number };
+export type TransitLineRecord = {
+  id: string;
+  area: string;
+  terminal: string;
+  stops: TransitVisit[];
+  length: number;
+  depot?: { stop: string; stalls: number[][] };
+};
 
 // The line, board, alight and stop a passenger asks for. Anything left out is chosen.
 export interface TransitRequest { line?: string | undefined; board?: string | undefined; alight?: string | undefined }

@@ -87,7 +87,9 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   }, dressing);
   live.onPaint(tip.refresh);
   signal.addEventListener("abort", () => tourEvents?.abort(), { once: true });
-  let scopeBounds: Bounds4 = city.bounds, scopeHeight = city.height, destinations: StreetSite[] = [], landmark: Landmark | undefined;
+  // The home view frames the neighborhoods; a transit hub widens the ground beyond them.
+  const homeBounds: Bounds4 = city.frame || city.bounds;
+  let scopeBounds: Bounds4 = homeBounds, scopeHeight = city.height, destinations: StreetSite[] = [], landmark: Landmark | undefined;
   const localPoint = (event: MouseEvent): WorldPoint => {
     const rect = space.getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
@@ -115,7 +117,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (mark) pane.dataset["cityLandmark"] = mark.id;
     else delete pane.dataset["cityLandmark"];
     const area = district;
-    scopeBounds = (room && target && roomFocus(target, room)) || (target ? placeBounds(target) : area?.bounds || city.bounds);
+    scopeBounds = (room && target && roomFocus(target, room)) || (target ? placeBounds(target) : area?.bounds || homeBounds);
     scopeHeight = target ? target.shell.base + target.shell.height + 1.8 : city.height;
     const districtBuildings = [...buildings.values()].filter(p => !area || parents(p.district).some(d => d.id === area.id));
     const text = describeScope({ mark, room, site, target, district, projectName: project.name, districtBuildings, classic,
@@ -182,8 +184,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     const view = makeCamera(ui, scopeBounds, scopeHeight);
     camera = view;
     pane.dataset["camera"] = cameraKey(view); // the projection, as the layout preview stamped it (contract/preview.ts)
-    worldFit = scopeBounds === city.bounds && !target ? view.fit
-      : cityCamera(city.bounds, city.height, ui, w, h, ui.cityPlan).fit;
+    worldFit = scopeBounds === homeBounds && !target ? view.fit
+      : cityCamera(homeBounds, city.height, ui, w, h, ui.cityPlan).fit;
     const distance = (b: StreetBuilding): number => {
       const p = view.project([b.x, b.shell.base, b.z]);
       return Math.hypot(p.x - w / 2, p.y - h / 2);
@@ -266,7 +268,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     let end: SceneCamera, fit: number | undefined;
     if (local) end = makeCamera(state, scopeBounds, scopeHeight);
     else {
-      const focusBounds = next ? placeBounds(next) : districtViews.get(id)?.bounds || city.bounds;
+      const focusBounds = next ? placeBounds(next) : districtViews.get(id)?.bounds || homeBounds;
       const focusHeight = next ? next.shell.base + next.shell.height : city.height;
       end = cityCamera(focusBounds, focusHeight, state, from.w, from.h);
       ui.cityAnchor = [...end.center];

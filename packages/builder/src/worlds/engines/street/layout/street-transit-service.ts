@@ -4,6 +4,7 @@ import type { BusPlace } from "../../../shared/layout/street-bus-walk.ts";
 import { serviceStations } from "../../../shared/layout/street-clearance-path.ts";
 import { busDispatches, busFleet, railDispatches, transitSize } from "./street-transit-fleet.ts";
 import type { TransitBody, TransitLine, TransitMode, TransitStop } from "./street-transit-fleet.ts";
+import { SERVICE_HOURS } from "./street-transit-hub.ts";
 import type { NavigationWorld, ServiceLine } from "./street-transit-navigation.ts";
 
 type Kind = "bus" | "rail";
@@ -45,8 +46,11 @@ export interface TransitSession {
 }
 
 interface TransitWorld extends NavigationWorld {
-  bodies?: Record<string, TransitBody & { service?: { line?: string; start?: string }; at?: number[] }>;
+  bodies?: Record<string, TransitBody & { service?: { line?: string; start?: string }; at?: number[]; stall?: number[] }>;
+  variables?: Record<string, { initial?: number; [key: string]: unknown }>;
 }
+
+interface LineStart { stop: TransitStop; stall?: number[] }
 
 type ServiceEntry = [string, ServiceLine];
 type Choice = { id: string; service: ServiceLine; trip: Journey };
@@ -61,8 +65,9 @@ function serviceKind(mode?: string): Kind | null {
 // How lines run: the behavior's tuning per line kind, the tick length and the street scale.
 interface LineRun { behavior: BehaviorSettings; scale: number; minutes: number }
 
-function declareLine(world: TransitWorld, line: TransitLine, mode: TransitMode, run: LineRun, starts: TransitStop[], managed: boolean) {
-  const terminal = managed && line.terminal, { scale, minutes } = run, { speed, dwell } = lineTuning(run.behavior, mode);
+function declareLine(world: TransitWorld, line: TransitLine, mode: TransitMode, run: LineRun, starts: LineStart[], managed: boolean) {
+  const terminal = managed && line.terminal, depot = managed && line.depot;
+  const { scale, minutes } = run, { speed, dwell } = lineTuning(run.behavior, mode);
   const stops = line.stops.map(stop => ({
     id: stop.id, dwell_ticks: stop.id === terminal ? Math.max(2, Math.ceil(dwell / minutes)) : 1,
     travel_ticks: Math.max(1, Math.round(stop.path.length / (speed * scale * minutes))),
@@ -70,20 +75,47 @@ function declareLine(world: TransitWorld, line: TransitLine, mode: TransitMode, 
   }));
   world.services ??= {};
   if (Object.hasOwn(world.services, line.id)) throw Error("The service name " + line.id + " is already in use.");
-  world.services[line.id] = { mode, ...(terminal && { terminal }), stops } as ServiceLine;
+  world.services[line.id] = {
+    mode, ...(terminal && { terminal }),
+    ...(depot && { hours: { ...simulatedHours(SERVICE_HOURS, world), depot: depot.stop } }),
+    stops,
+  } as ServiceLine;
   world.bodies ??= {};
-  for (const [i, start] of starts.entries()) {
+  for (const [i, entry] of starts.entries()) {
     const id = line.id.replace(/^(bus|rail)-line\//, mode + "/") + "/" + (i + 1);
     if (Object.hasOwn(world.bodies, id)) throw Error("The service vehicle name " + id + " is already in use.");
-    const stop = stops.find(s => s.id === start.id);
-    world.bodies[id] = { at: stop!.path[0]!.slice(1), size: transitSize(mode, scale), service: { line: line.id, start: start.id } };
+    const stall = depot ? entry.stall : undefined;
+    const parked = !!(depot && stall && closedAtStart(world));
+    const stop = stops.find(s => s.id === (parked ? depot.stop : entry.stop.id))!;
+    // A depot bus keeps a stall for the night. A run that starts outside service
+    // hours begins parked there; otherwise the bus starts at its stop in service.
+    world.bodies[id] = {
+      at: parked && stall ? [...stall] : stop.path[0]!.slice(1), size: transitSize(mode, scale),
+      service: { line: line.id, start: stop.id }, ...(stall ? { stall: [...stall] } : {}),
+    };
   }
+}
+
+// Service hours read as local time. The simulated clock counts from the start of the run,
+// which begins at the world's local_minute.
+function simulatedHours({ from, to }: { from: string; to: string }, world: TransitWorld) {
+  const start = Math.round(world.variables?.local_minute?.initial ?? 0);
+  const shift = (time: string) => {
+    const [h = 0, m = 0] = time.split(":").map(Number), minute = (((h * 60 + m - start) % 1440) + 1440) % 1440;
+    return String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
+  };
+  return { from: shift(from), to: shift(to) };
+}
+
+function closedAtStart(world: TransitWorld): boolean {
+  const { from, to } = simulatedHours(SERVICE_HOURS, world);
+  return from > to ? "00:00" < from && "00:00" >= to : "00:00" < from || "00:00" >= to;
 }
 
 function legacyBuses(world: TransitWorld, lines: TransitLine[], run: LineRun) {
   for (const line of lines) {
     const count = Math.ceil(line.stops.length / 6);
-    const starts = Array.from({ length: count }, (_, i) => line.stops[Math.floor(i * line.stops.length / count)]!);
+    const starts = Array.from({ length: count }, (_, i): LineStart => ({ stop: line.stops[Math.floor(i * line.stops.length / count)]! }));
     declareLine(world, line, "bus", run, starts, false);
   }
   return lines.length > 0;
@@ -97,7 +129,7 @@ function installSelected(world: TransitWorld, options: TransitOptions, router: T
     const trains = railDispatches(router.railLines, options.rail.mode, scale, Object.values(world.bodies || {}));
     if (!trains) throw Error("The rail platforms are occupied. Free a platform for the " + options.rail.mode + ".");
     for (const { line, stop } of trains) {
-      declareLine(world, line, options.rail.mode, run, [stop], true);
+      declareLine(world, line, options.rail.mode, run, [{ stop }], true);
       changed = true;
     }
   }
@@ -105,10 +137,10 @@ function installSelected(world: TransitWorld, options: TransitOptions, router: T
     const lines = router.busLines, launches = busDispatches(lines, scale, Object.values(world.bodies || {}));
     const count = busFleet(lines, launches.length, options.buses.count, lineTuning(run.behavior, "bus").fleet);
     if (count > launches.length) throw Error("This street layout has space for up to " + launches.length + " buses.");
-    const byLine = new Map<TransitLine, TransitStop[]>();
-    for (const { line, stop } of launches.slice(0, count)) {
+    const byLine = new Map<TransitLine, LineStart[]>();
+    for (const { line, stop, stall } of launches.slice(0, count)) {
       if (!byLine.has(line)) byLine.set(line, []);
-      byLine.get(line)!.push(stop);
+      byLine.get(line)!.push(stall ? { stop, stall } : { stop });
     }
     for (const [line, starts] of byLine) {
       declareLine(world, line, "bus", run, starts, true);
