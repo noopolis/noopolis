@@ -1,6 +1,6 @@
 // Pedestrian nodes occupy their own range, even where their XYZ coincides
 // with a bus or traffic lane. A street crossing can only lead to another walk.
-import type { NavigationLink } from "./street-navigation-graph.ts";
+import type { NavigationLink, WalkwayProfile } from "./street-navigation-graph.ts";
 
 export interface WalkLegShape { from: number[]; to: number[]; length: number }
 
@@ -35,6 +35,11 @@ const roundProgress = (n: number, min = -1): number => {
   return r(1e8);
 };
 const distance = (a: number[], b: number[]) => Math.hypot(...b.map((v, i) => v - a[i]!));
+
+function walkwayProfile(edge: WalkEdge): WalkwayProfile | undefined {
+  if (edge.surface === "crossing" || edge.section?.startsWith("walk/crossing/")) return { lanes: 3 };
+  return undefined;
+}
 
 export function appendWalkGraph(graph: WalkTarget, streets: { walk: WalkNetwork }, bindings: WalkBinding[]): void {
   const walk = streets.walk, routes: WalkBinding[] = [], endpoints = new Set<WalkNode | undefined>();
@@ -79,7 +84,8 @@ export function appendWalkGraph(graph: WalkTarget, streets: { walk: WalkNetwork 
       }
       const end = ids.get(next)!;
       if (from === end || destinations.has(end)) continue;
-      graph.links.push(edge.section ? [from, end, edge.section] : [from, end]);
+      const profile = walkwayProfile(edge);
+      graph.links.push(edge.section && profile ? [from, end, edge.section, profile] : edge.section ? [from, end, edge.section] : [from, end]);
       destinations.add(end);
     }
   }

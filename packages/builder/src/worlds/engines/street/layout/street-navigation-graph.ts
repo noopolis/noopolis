@@ -6,7 +6,8 @@ export type Pose = number[];
 export type Via = [number, number][];
 /** Ordered rows of [progress, ...pose]. */
 export type CourseRows = number[][];
-export type NavigationLink = [number, number, string?];
+export type WalkwayProfile = { lanes?: number; width?: number };
+export type NavigationLink = [number, number, string?, WalkwayProfile?];
 
 export interface NavigationBinding {
   rows: CourseRows;

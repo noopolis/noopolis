@@ -86,10 +86,10 @@ export function appendTransitNavigation(world: NavigationWorld, session: WalkSes
     return ids.get(id);
   });
   const linked = new Set(target.links.map(([a, b]) => a + "/" + b));
-  for (const [a, b, section] of graph.links) {
+  for (const [a, b, section, profile] of graph.links) {
     const from = remap[a]!, to = remap[b]!, pair = from + "/" + to;
     if (from === to || linked.has(pair)) continue;
-    target.links.push(section ? [from, to, section] : [from, to]);
+    target.links.push(section && profile ? [from, to, section, profile] : section ? [from, to, section] : [from, to]);
     linked.add(pair);
   }
   for (const { via, apply } of changes) apply(via.map(([progress, node]): [number, number] => [progress, remap[node]!]));
