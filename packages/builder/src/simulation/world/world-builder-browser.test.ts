@@ -29,7 +29,7 @@ test("the offline world builder places homes, residents and transit, then reopen
   await page.getByLabel("Society name").fill("Union Square");
   await page.getByLabel("Visual skin").selectOption("metropolis");
   await button("Create society").click();
-  await button("World builder").click();
+  await button("Edit world").click();
   await drawer.getByLabel("Houses", { exact: true }).fill("2");
   await drawer.getByLabel("Agents", { exact: true }).fill("6");
   await drawer.getByRole("tab", { name: "Transit" }).click();
@@ -46,7 +46,7 @@ test("the offline world builder places homes, residents and transit, then reopen
   assert.deepEqual(saved.liveSession?.publicTransport, { buses: { count: 1 }, rail: { mode: "tram" } });
   await page.reload();
   await page.locator('.city-pane[data-live-buses="1"][data-live-trams="1"]').waitFor();
-  await button("World builder").click();
+  await button("Edit world").click();
   await drawer.getByLabel("Agents", { exact: true }).fill("7");
   await drawer.getByRole("button", { name: "Close world builder", exact: true }).click();
   assert.deepEqual(await stored(), saved);

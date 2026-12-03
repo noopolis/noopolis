@@ -5,15 +5,26 @@ import * as React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { entity, type Society } from "@noopolis/model";
-import { count, worldActionTone } from "../../ui/index.ts";
+import { count } from "../../ui/index.ts";
 import { Action, CanvasIcon } from "../../ui/components.ts";
 import { hasSession } from "../../simulation/live/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
 
-// The HUD holds the group breadcrumb, the title card, the toolbox, world builder action, and the view/floor footer.
+const editSections = [
+  ["population", "Population"],
+  ["transit", "Transit"],
+  ["places", "Places"],
+  ["routines", "Routines"],
+] as const;
+
+// The HUD holds the group breadcrumb, the title card, follow chip, mode switch, toolbox, and the view/floor footer.
 // The view dock at the bottom holds the camera mode and gesture hint beside the zoom bar.
-export function OrbitView({ card, actions }: { card: React.ReactNode; actions?: React.ReactNode }): React.JSX.Element {
-  return <div className="orbit-pane"><div className="world-hud"><nav className="orbit-path" aria-label="Group path" hidden />{card}
+export function OrbitView({ card, actions, worldMode = "live" }: {
+  card: React.ReactNode;
+  actions?: React.ReactNode;
+  worldMode?: "live" | "edit";
+}): React.JSX.Element {
+  return <div className="orbit-pane"><div className="world-hud" data-world-mode={worldMode}><nav className="orbit-path" aria-label="Group path" hidden />{card}
     {actions}
     <div className="world-hud-footer">
       <div className="world-hud-view-row">
@@ -59,29 +70,74 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
   const card = <header className="map-title world-card">
     {previewTitle && <><button type="button" className="skin-preview-back" data-action="close-preview" aria-label="Back to Library">
       <CanvasIcon name="left" /><span>Library</span></button><strong className="skin-preview-title">{previewTitle}</strong></>}
-    <div className="title-line"><h1 className="canvas-heading">{focus.name}</h1></div>
+    <div className="title-line">
+      <h1 className="canvas-heading">{focus.name}</h1>
+      {!previewTitle && (
+        <button
+          type="button"
+          className="icon-btn world-hud-settings-btn"
+          data-action="project-settings"
+          aria-label="Project settings"
+          title="Project settings"
+        >
+          <CanvasIcon name="settings" />
+        </button>
+      )}
+    </div>
     <p>{[count(s.people.length, "agent"), count(s.teams.length, "group")].join(" · ")}</p>
     {live && <PendingKpis />}</header>;
   const actions = !previewTitle ? <div className="world-hud-actions">
-    <button
-      type="button"
-      className="world-hud-builder-btn"
-      data-action="world-builder"
-      data-world-builder-toggle=""
-      data-tone={worldActionTone}
-      aria-label="World builder"
-      title="Open World builder"
-      aria-pressed={!!worldBuilderOpen}
-    >
-      <CanvasIcon name="globe" />
-      <span>World builder</span>
-    </button>
+    <div className="world-hud-mode-switch" role="group" aria-label="World mode">
+      <button
+        type="button"
+        className="world-hud-mode-btn"
+        data-action="world-mode"
+        data-id="live"
+        aria-pressed={!worldBuilderOpen}
+      >
+        <span className="world-hud-live-dot" aria-hidden="true" />
+        <span>Live</span>
+      </button>
+      <button
+        type="button"
+        className="world-hud-mode-btn"
+        data-action="world-mode"
+        data-id="edit"
+        aria-pressed={!!worldBuilderOpen}
+      >
+        <CanvasIcon name="edit" />
+        <span>Edit world</span>
+      </button>
+    </div>
+    <div className="world-hud-edit-palette" aria-label="World edit sections">
+      <div className="world-hud-edit-status">
+        <span className="world-hud-paused-dot" aria-hidden="true" />
+        <span>Simulation paused</span>
+      </div>
+      <div className="world-hud-edit-tabs" role="group" aria-label="Edit world sections">
+        {editSections.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className="world-hud-edit-tab"
+            data-wb-section={id}
+            aria-pressed={id === "population"}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
   </div> : null;
   return <>
     {!previewTitle && <div className="live-mount" />}
     <div className="map-stage" ref={stage}><div className="stage-tools"><Action action="fit" label="Fit view" icon="fit" only canvas /></div>
       {!previewTitle && <div className="add-wrap"><Action action="shelf" label="Add node" icon="plus" className="button coral-action" canvas /></div>}
-      <OrbitView card={<>{card}{!previewTitle && skins.resolve(s).engine === "street" && <PendingToolbar />}</>} actions={actions} />
+      <OrbitView
+        card={<>{card}{!previewTitle && skins.resolve(s).engine === "street" && <PendingToolbar />}</>}
+        actions={actions}
+        worldMode={worldBuilderOpen ? "edit" : "live"}
+      />
       {!previewTitle && !s.teams.length && !s.people.length && <div className="empty-canvas"><h2>Build your society</h2>
         <Action action="shelf" label="Place your first group" icon="plus" className="button outline" canvas /></div>}
       <div className="stage-bottom"><div className="canvas-tools"><Action action="zoom-out" label="Zoom out" icon="minus" only canvas />

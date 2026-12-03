@@ -78,6 +78,17 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const panelRef = React.useRef<HTMLElement | null>(null);
   const [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
   const [running, setRunning] = React.useState(() => !reducedMotion());
+  const runningRef = React.useRef(running), autoPausedByEdit = React.useRef(false);
+  runningRef.current = running;
+  React.useEffect(() => {
+    const onPlayback = (event: Event): void => {
+      const action = event instanceof CustomEvent ? (event.detail as { action?: string } | null)?.action : undefined;
+      if (action === "pause-for-edit" && runningRef.current) { autoPausedByEdit.current = true; setRunning(false); }
+      else if (action === "resume-from-edit" && autoPausedByEdit.current) { autoPausedByEdit.current = false; setRunning(true); }
+    };
+    window.addEventListener("noopolis:live-playback", onPlayback);
+    return () => window.removeEventListener("noopolis:live-playback", onPlayback);
+  }, []);
   const [visible, setVisible] = React.useState(() => !document.hidden);
   React.useEffect(() => {
     const changed = (): void => setVisible(!document.hidden);
@@ -329,6 +340,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     >
       <div className="live-strip">
         {!failure && <button type="button" className="live-play" aria-label={running ? "Pause live simulation" : "Play live simulation"} onClick={() => {
+          autoPausedByEdit.current = false;
           if (!running && output?.done) command("restart");
           setRunning(!running);
         }}><span aria-hidden="true">{running ? "Ⅱ" : "▶"}</span></button>}

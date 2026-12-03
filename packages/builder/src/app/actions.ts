@@ -138,20 +138,30 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         toast((behaviors.choices.find(([ref]) => ref === id)?.[1] ?? "Default behavior") + " now runs " + project.name + ".");
         break;
       }
+      case "world-mode":
       case "world-builder": {
-        const open = !ui.worldBuilderOpen;
+        const open = name === "world-mode" ? id === "edit" : !ui.worldBuilderOpen;
+        if (open === !!ui.worldBuilderOpen) break;
         if (open) {
           Object.assign(ui, { shelf: false, sessionActivityOpen: false, inspectorOpen: false, mobileInspector: false, worldBuilderOpen: true });
         } else {
           ui.worldBuilderOpen = false;
         }
+        window.dispatchEvent(new CustomEvent("noopolis:world-mode", { detail: { mode: open ? "edit" : "live" } }));
+        window.dispatchEvent(new CustomEvent("noopolis:live-playback", { detail: { action: open ? "pause-for-edit" : "resume-from-edit" } }));
+        render(true);
+        break;
+      }
+      case "close-inspector": {
+        const wasEditing = !!ui.worldBuilderOpen;
+        Object.assign(ui, { inspectorOpen: false, mobileInspector: false, sessionActivityOpen: false, worldBuilderOpen: false });
+        if (wasEditing) {
+          window.dispatchEvent(new CustomEvent("noopolis:world-mode", { detail: { mode: "live" } }));
+          window.dispatchEvent(new CustomEvent("noopolis:live-playback", { detail: { action: "resume-from-edit" } }));
+        }
         render();
         break;
       }
-      case "close-inspector":
-        Object.assign(ui, { inspectorOpen: false, mobileInspector: false, sessionActivityOpen: false, worldBuilderOpen: false });
-        render();
-        break;
       case "simulation-settings":
         return editSimulation(current(), persist);
       case "remove-world-package":

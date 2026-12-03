@@ -57,7 +57,7 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
       }
       data-page={ui.page}
     >
-      <TopBar data={data} project={project} ui={ui} />
+      <TopBar project={project} ui={ui} />
       <aside className="rail">
         <WorkspaceNav page={ui.page} hasProject outline={ui.page === "map" ? outline : undefined} />
       </aside>

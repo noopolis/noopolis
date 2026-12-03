@@ -85,6 +85,10 @@ function syncBuilderUrl(open: boolean): void {
   else url.searchParams.delete("builder");
   if (url.href !== location.href) history.replaceState(history.state, "", url);
 }
+function notifyWorldMode(open: boolean): void {
+  window.dispatchEvent(new CustomEvent("noopolis:world-mode", { detail: { mode: open ? "edit" : "live" } }));
+  window.dispatchEvent(new CustomEvent("noopolis:live-playback", { detail: { action: open ? "pause-for-edit" : "resume-from-edit" } }));
+}
 function select(id: string, reveal = false, showInspector = true, keepScene = false): void {
   const s = society();
   if (!s || !entity(s, id)) return;
@@ -93,6 +97,7 @@ function select(id: string, reveal = false, showInspector = true, keepScene = fa
   if (ui.worldBuilderOpen) {
     ui.worldBuilderOpen = false;
     syncBuilderUrl(false);
+    notifyWorldMode(false);
   }
   ui.selected = id === s.id ? s.rootGroupId || id : id;
   ui.tab = "about";
@@ -123,6 +128,7 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
       if (ui.worldBuilderOpen) {
         ui.worldBuilderOpen = false;
         syncBuilderUrl(false);
+        notifyWorldMode(false);
       }
       ui.selected = null;
       ui.sessionActivityOpen = true;
@@ -132,6 +138,7 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
     render(true);
   },
   setWorldBuilder: (open: boolean) => {
+    const changed = open !== !!ui.worldBuilderOpen;
     syncBuilderUrl(open);
     if (open) {
       ui.inspectorOpen = false;
@@ -143,6 +150,7 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
     } else {
       ui.worldBuilderOpen = false;
     }
+    if (changed) notifyWorldMode(open);
     render(true);
   },
   toast,
