@@ -1,4 +1,5 @@
 import { streetLocator } from "../../../shared/layout/live-anchors.ts";
+import { housePhase, type HousePhase } from "../../../shared/layout/house-routines.ts";
 import type { Anchor, ResolveSite } from "../../../shared/layout/live-anchor-types.ts";
 import { footFlowState } from "../../../shared/view/street-foot-flow.ts";
 import { sceneArchitecture, type Society } from "@noopolis/model";
@@ -54,6 +55,7 @@ export interface StreetLive {
   trackingPose(entry: TrackEntry): TrackedPose | undefined;
   readonly warning: string;
   readonly bedtime: boolean;
+  readonly housePhase: HousePhase;
   readonly lighting: CityLight;
   readonly motion: LiveLayer["motion"];
   atmosphere(camera: SceneCamera): Atmosphere;
@@ -70,7 +72,7 @@ export interface StreetLive {
 export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite): StreetLive {
   const layer = liveLayer(canvas, project), lookup = streetLocator(city, project, resolve);
   const router = city.streetRouter || createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
-  const locations = new Map<string, Map<string | undefined, Anchor>>(), stationary = new Map<string, { place: string | undefined; bedtime: boolean; pose: StreetPose }>();
+  const locations = new Map<string, Map<string | undefined, Anchor>>(), stationary = new Map<string, { place: string | undefined; phase: HousePhase; pose: StreetPose }>();
   const byId = new Map<string, StreetPose>(), vehiclePoses = new Map<string, TrafficPose>(), seats = new WeakMap<CityMesh, Set<string>>();
   const walkGait = createWalkGaitTracker();
   const scale = city.residentScale ?? 1;
@@ -83,7 +85,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     return { ...(siteId !== undefined && { siteId }), offstage: !!offstage };
   }, scale);
   const residents: Parameters<typeof fleet.poses>[1] = new Map();
-  let poses: StreetPose[] = [], outside: StreetPose[] = [], traffic: TrafficPose[] = [], missing = "", paths: CityMesh | null = null, bedtime = false;
+  let poses: StreetPose[] = [], outside: StreetPose[] = [], traffic: TrafficPose[] = [], missing = "", paths: CityMesh | null = null, bedtime = false, currentPhase: HousePhase = "day";
   let recordedPlaces: RecordedPlaces | undefined;
   function locate(key: string | undefined, id: string): Anchor {
     let byPlace = locations.get(id);
@@ -108,10 +110,11 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       if (queue.size) recordedPlaces ??= crowdPlaces(project, router);
       const minute = layer.motion?.minute;
       const tick = layer.motion?.tick;
-      bedtime = minute !== undefined && (minute >= 22 * 60 || minute < 6 * 60);
+      currentPhase = housePhase(minute);
+      bedtime = currentPhase === "sleep";
       poses = agents.map(agent => {
         const previous = stationary.get(agent.id);
-        if (!agent.moving && !agent.offstage && previous?.place === agent.place && previous?.bedtime === bedtime && previous) {
+        if (!agent.moving && !agent.offstage && previous?.place === agent.place && previous?.phase === currentPhase && previous) {
           walkGait.sample(agent.id, previous.pose, tick);
           return previous.pose;
         }
@@ -125,9 +128,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         if (pose.mode === "walk" && !pose.offstage) pose.footFlow = footFlowState(agent);
         if (!agent.moving && !agent.offstage) {
           const household = pose["household"];
-          const bed = bedtime && typeof household === "string" ? lookup.bed(household, agent.id) : undefined;
-          if (bed) pose = { ...pose, ...bed, seated: false, posture: "sleeping" };
-          stationary.set(agent.id, { place: agent.place, bedtime, pose });
+          const spot = typeof household === "string" ? lookup.houseSpot(household, agent.id, minute) : undefined;
+          if (spot) pose = { ...pose, at: spot.at, heading: spot.heading, scale: spot.scale, inside: spot.inside, seated: false, posture: spot.posture };
+          stationary.set(agent.id, { place: agent.place, phase: currentPhase, pose });
         }
         const step = walkGait.sample(agent.id, pose, tick);
         if (pose.mode === "walk" && !pose.offstage && pose.moving) pose = { ...pose, step };
@@ -174,6 +177,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     },
     get warning() { return missing; },
     get bedtime() { return bedtime; },
+    get housePhase() { return currentPhase; },
     get lighting() { return layer.lighting; },
     get motion() { return layer.motion; },
     atmosphere(camera) {

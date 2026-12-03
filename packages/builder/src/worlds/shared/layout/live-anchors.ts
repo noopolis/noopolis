@@ -12,6 +12,8 @@ import { liveNoise } from "../../contract/live-frame.ts";
 import { floorVisitorSpaces, outsideVisitorSpaces, visitorReservations } from "./visitor-spaces.ts";
 import type { DrawnSeat, Point3 } from "./interior-types.ts";
 import type { StreetPaths } from "./street-paths-graph.ts";
+import { houseRoutineSpot } from "./house-routines.ts";
+import type { HouseRoutineSpot } from "./house-routines.ts";
 import { guestPathOf, isStanding } from "./live-anchor-types.ts";
 import type { Anchor, GuestArea, ParkSpot, PlazaSpot, GuestFloor, GuestSpots, IndoorFoot, Located, LocatedBuilding, LocatedRoom,
   LocatedSite, Placed, PlacedBedSite, PlanRoomShape, ResolveSite, StreetCity } from "./live-anchor-types.ts";
@@ -38,7 +40,10 @@ function residentFloor(site: LocatedSite, personId: string | undefined): number 
 
 const noShift: readonly number[] = [0, 0];
 
-type StreetLocator = Located & { bed(household: string, personId: string): PlacedBedSite | undefined };
+type StreetLocator = Located & {
+  bed(household: string, personId: string): PlacedBedSite | undefined;
+  houseSpot(household: string, personId: string, minute: number | undefined): HouseRoutineSpot | undefined;
+};
 type BuildingScene = WalkFloor & { seats: (DrawnSeat & { room: string })[] };
 
 export function streetLocator(city: StreetCity, project: Society, resolve: ResolveSite): StreetLocator {
@@ -165,6 +170,8 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
     }
     return residents.get(personId);
   };
+  locate.houseSpot = (household: string, personId: string, minute: number | undefined): HouseRoutineSpot | undefined =>
+    houseRoutineSpot(city.places.get(household), personId, minute, interior, locate.bed);
   return locate;
 }
 

@@ -1,5 +1,5 @@
 import { cityMesh, illuminated, materialRgb } from "./city-mesh.ts";
-import type { CityMesh, MeshSink } from "./city-mesh.ts";
+import type { CityMesh, MeshSink, Posture } from "./city-mesh.ts";
 import type { Point } from "../layout/scene-camera.ts";
 import type { RobotHardware } from "../layout/robot-hardware.ts";
 import type { BodyTraffic, RobotBody, SeatedRider } from "./robot-body-render.ts";
@@ -324,8 +324,12 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     const saddle = saddles[model];
     const occupants = isEnclosed(model) ? vehicleOccupants(model, pose) : [];
     const seats = occupants.length ? vehicleSeats(model) : undefined;
-    if (mode === "walk") body = { id: poseId, hardware, posture: pose.posture === "sleeping" ? "sleeping" : "standing",
-      idle: (!pose.moving && !pose.stride) || pose.stage === "waiting" || pose.footFlow === "waiting" };
+    if (mode === "walk") {
+      const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
+        ? pose.posture : "standing";
+      body = { id: poseId, hardware, posture,
+        idle: posture !== "standing" || (!pose.moving && !pose.stride) || pose.stage === "waiting" || pose.footFlow === "waiting" };
+    }
     else if (saddle && !pose.parked) {
       const [x, surface] = saddle, [ax = 0, ay = 0, az = 0] = at;
       const seat: Point = [ax + x * scale * turn[0], ay + (surface - robotSeatHeight) * scale, az + x * scale * turn[1]];
@@ -349,9 +353,11 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
         ? walkStepFromDistance(stride, scale)
         : 0;
     const instance: TrafficInstance = { id, mode, model, at, heading, scale, turn,
-      step: mode === "walk" && !body?.idle ? gaitStep : 0,
+      step: mode === "walk" && body?.posture === "standing" && !body.idle ? gaitStep : 0,
       ink: materialRgb(mode === "drive" ? carColors[hardware.finish] ?? "#e5805e" : robotEnamel(hardware)),
-      mesh: body?.posture === "sleeping" ? simpleSleepingRobot(hardware) : template(model, mode, hardware, pose.parked, false, open) };
+      mesh: body?.posture === "sleeping" ? simpleSleepingRobot(hardware)
+        : body?.posture === "seated" ? seatedRobotMesh(hardware)
+          : template(model, mode, hardware, pose.parked, false, open) };
     if (body) instance.body = body;
     if (riders?.length && isEnclosed(model)) {
       instance.riders = riders;

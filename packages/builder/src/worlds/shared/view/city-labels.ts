@@ -160,11 +160,14 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
     const accepted: Occupied[] = [...(reserved || [])], focusOnly: Occupied[] = [];
     const at = labels.map(n => {
       const pose = n.type === "person" ? agentPose?.(n.id ?? "") : undefined;
-      const sleeper = pose?.posture === "sleeping" && inside && pose.inside?.id === inside.id && pose.inside.floor === inside.index &&
-        pose.at ? pose.at : undefined;
-      const [px = 0, py = 0, pz = 0] = sleeper ?? [];
-      const anchor: Point = sleeper ? [px, py + .55 * (pose?.scale ?? 1), pz] : useSigns && n.sign ? n.sign.at : n.at;
-      return { ...n, asleep: !!sleeper, ...camera.project(anchor) };
+      const onFloor = pose && inside && pose.inside?.id === inside.id && pose.inside.floor === inside.index && pose.at
+        ? pose.at : undefined;
+      const relocated = onFloor && (pose?.posture === "sleeping" || (n.id !== undefined && away?.has(n.id)))
+        ? onFloor : undefined;
+      const [px = 0, py = 0, pz = 0] = relocated ?? [];
+      const lift = pose?.posture === "sleeping" ? .55 : 1.25;
+      const anchor: Point = relocated ? [px, py + lift * (pose?.scale ?? 1), pz] : useSigns && n.sign ? n.sign.at : n.at;
+      return { ...n, relocated: !!relocated, ...camera.project(anchor) };
     });
     const distance = (n: { x: number; y: number }): number => Math.hypot(n.x - w / 2, n.y - h / 2);
     at.sort((a, b) => b.priority - a.priority || distance(a) - distance(b));
@@ -173,7 +176,7 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       const sign = useSigns && n.sign;
       const reveal = sign || mode !== "districts" || n.type === "district" || (n.type === "office" && w > 640 && places.length <= 90);
       // A live agent away from this seat is drawn where it is now.
-      const absent = n.type === "person" && !n.asleep && (n.bedOnly || (n.id !== undefined && away?.has(n.id)));
+      const absent = n.type === "person" && !n.relocated && (n.bedOnly || (n.id !== undefined && away?.has(n.id)));
       if (absent || !reveal || n.x < 2 || n.y < 2 || n.x > w - 2 || n.y > h - 2) {
         if (!el.hidden) el.hidden = true;
         continue;

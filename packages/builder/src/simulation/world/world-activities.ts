@@ -2,7 +2,7 @@ import { cityLayout } from "../../worlds/contract/index.ts";
 import { transportCity, isHousehold, minuteOf, type Person, type Society, type Team, type Trip } from "@noopolis/model";
 import { pruneWorldActivities, readActivityRecords } from "./world-activities-records.ts";
 import { sameFields } from "./world-population-records.ts";
-import { familyDinners, leisureVenues, lunchWithColleagues, mallAfternoons, type LeisureVenues, type Residents } from "./world-leisure.ts";
+import { familyDinners, leisureVenues, lunchWithColleagues, mallAfternoons, neighborVisits, type LeisureVenues, type Residents } from "./world-leisure.ts";
 import { clock, isRecord } from "./world-types.ts";
 
 // Each activity is an optional plug on top of the plain daily routine. A plug
@@ -134,6 +134,7 @@ export function applyWorldActivities(project: Society, choices: ActivityChoices 
   const homes = residents(next);
   if (settings.mallVisits) mallAfternoons(homes, sites.venues);
   if (settings.restaurantMeals) familyDinners(homes, sites.venues, sites.district);
+  if (settings.restaurantMeals || settings.mallVisits) neighborVisits(homes, next.relations, sites.district);
   const agents: Record<string, { before: Trip[] | undefined; after: Trip[] | undefined }> = {};
   for (const person of next.people) if (!sameFields(person.trips, before.get(person.id)))
     agents[person.id] = { before: before.get(person.id), after: structuredClone(person.trips) };
