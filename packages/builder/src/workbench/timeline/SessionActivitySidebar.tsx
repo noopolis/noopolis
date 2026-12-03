@@ -7,7 +7,7 @@ import type { Society } from "@noopolis/model";
 import type { LiveWeather, SessionInput } from "../../simulation/live/index.ts";
 import { Icon } from "../../ui/components.ts";
 import { timeText, type FrameReply, type LogLine } from "./live-log.ts";
-import { formatSpeedOption, formatSpeedShort, speedSegments } from "./live-speed.ts";
+import { TIME_JUMP_PRESETS, formatSpeedOption, formatSpeedShort, parseTimeInput, speedSegments } from "./live-speed.ts";
 import {
   SessionFeedTab,
   SessionPeopleTab,
@@ -39,8 +39,10 @@ export interface SessionActivitySidebarProps {
   minute: number | undefined;
   entries: readonly LogLine[];
   headingRef: React.RefObject<HTMLHeadingElement>;
+  seekingLabel?: string;
   onToggleRun(): void;
   onSpeedChange(next: number): void;
+  onSeekToMinute(targetMinute: number): void;
   onRestart(): void;
   onOpenSettings(): void;
   onDownload(): void;
@@ -60,15 +62,26 @@ export function SessionActivitySidebar({
   minute,
   entries,
   headingRef,
+  seekingLabel,
   onToggleRun,
   onSpeedChange,
+  onSeekToMinute,
   onRestart,
   onOpenSettings,
   onDownload,
   close,
 }: SessionActivitySidebarProps): React.JSX.Element {
   const [activeTab, setActiveTab] = React.useState<SessionActivityTab>("feed");
+  const [timeInput, setTimeInput] = React.useState(() => (minute !== undefined ? timeText(minute) : "12:00"));
+  const initializedTime = React.useRef(minute !== undefined);
+  React.useEffect(() => {
+    if (!initializedTime.current && minute !== undefined) {
+      initializedTime.current = true;
+      setTimeInput(timeText(minute));
+    }
+  }, [minute]);
   const segments = speedSegments(speed);
+  const parsedTime = parseTimeInput(timeInput);
 
   const subtitle = failure
     ? "Session issue"
@@ -145,6 +158,59 @@ export function SessionActivitySidebar({
           >
             <Icon name="undo" />
           </button>
+        </div>
+      )}
+
+      {output && input && (
+        <div className="activity-time-jump" aria-label="Jump to time">
+          <form
+            className="activity-time-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (parsedTime !== undefined) onSeekToMinute(parsedTime);
+            }}
+          >
+            <input
+              type="time"
+              className="activity-time-input"
+              aria-label="Target time"
+              value={timeInput}
+              disabled={!!seekingLabel}
+              onChange={(event) => setTimeInput(event.target.value)}
+            />
+            <button
+              type="submit"
+              className="activity-jump-btn"
+              disabled={!!seekingLabel || parsedTime === undefined}
+            >
+              {seekingLabel ? "Jumping…" : "Jump"}
+            </button>
+          </form>
+
+          <div className="activity-time-presets" role="group" aria-label="Quick time presets">
+            {TIME_JUMP_PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                className="activity-time-chip"
+                title={preset.title}
+                aria-label={preset.title}
+                disabled={!!seekingLabel}
+                onClick={() => {
+                  setTimeInput(preset.label);
+                  onSeekToMinute(preset.minute);
+                }}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          {seekingLabel && (
+            <p className="activity-seeking-status" role="status" aria-live="polite">
+              {seekingLabel}
+            </p>
+          )}
         </div>
       )}
 

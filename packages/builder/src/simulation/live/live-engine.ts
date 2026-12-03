@@ -28,8 +28,57 @@ export async function loadEngine(): Promise<void> {
 }
 export const engineModule = (): string => engineSource() + payload().moduleFooter;
 
+const SEEK_WORKER_SHIM = `\n;(() => {
+  if (self.__noopolisSeek) return;
+  const orig = self.onmessage;
+  if (typeof orig !== "function") return;
+  const post = self.postMessage.bind(self);
+  let seekId = 0;
+  self.onmessage = (event) => {
+    const data = event && event.data;
+    if (!data || data.type !== "seek") {
+      if (data && (data.type === "open" || data.type === "restart" || data.type === "loop")) seekId++;
+      return orig(event);
+    }
+    const mySeek = ++seekId;
+    const target = Math.max(0, Math.floor(data.tick));
+    let needRestart = !!data.restart;
+    const runChunk = () => {
+      if (mySeek !== seekId) return;
+      let last = null, err = null;
+      self.postMessage = (msg) => {
+        if (msg && msg.type === "error") err = msg;
+        else if (msg && msg.type === "frame") last = msg;
+        else post(msg);
+      };
+      try {
+        const sliceEnd = Date.now() + 60;
+        if (needRestart) {
+          needRestart = false;
+          orig({ data: { type: "restart" } });
+        }
+        while (!err && (!last || (last.frame.tick < target && !last.done && Date.now() < sliceEnd))) {
+          orig({ data: { type: "step" } });
+        }
+      } finally {
+        self.postMessage = post;
+      }
+      if (mySeek !== seekId) return;
+      if (err) { post(err); return; }
+      if (!last) return;
+      if (last.frame.tick >= target || last.done) {
+        post({ ...last, sought: true });
+      } else {
+        post({ type: "seek-progress", tick: last.frame.tick, targetTick: target, localMinute: last.localMinute });
+        setTimeout(runChunk, 0);
+      }
+    };
+    runChunk();
+  };
+})();\n`;
+
 export function openWorldWorker(): Worker {
-  const url = URL.createObjectURL(new Blob([engineSource()], { type: "text/javascript" }));
+  const url = URL.createObjectURL(new Blob([engineSource(), SEEK_WORKER_SHIM], { type: "text/javascript" }));
   try { return new Worker(url, { name: "Noopolis world" }); }
   finally { URL.revokeObjectURL(url); }
 }

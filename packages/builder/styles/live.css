@@ -141,6 +141,96 @@
   width: 14px;
   height: 14px;
 }
+.live-activity-sidebar .activity-time-jump {
+  flex: none;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-width) solid var(--line-subtle);
+}
+.activity-time-form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.activity-time-input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 26px;
+  padding: 0 10px;
+  border: var(--border-width) solid var(--line-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-chrome);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  appearance: none;
+  box-sizing: border-box;
+}
+.activity-time-input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+.activity-time-input:hover:not(:disabled) {
+  border-color: var(--line-control);
+}
+.activity-time-input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.activity-jump-btn {
+  flex: none;
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--brand-fill);
+  color: var(--brand-ink);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.activity-jump-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.activity-time-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+.activity-time-chip {
+  height: 24px;
+  padding: 0 4px;
+  border: var(--border-width) solid var(--line-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-chrome);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.activity-time-chip:hover:not(:disabled) {
+  border-color: var(--line-control);
+  background: var(--soft);
+  color: var(--text-strong);
+}
+.activity-time-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.activity-seeking-status {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
 .live-activity-sidebar .activity-tabs {
   justify-content: space-between;
   gap: var(--space-1);

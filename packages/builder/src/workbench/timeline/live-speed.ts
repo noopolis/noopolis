@@ -68,3 +68,70 @@ export function formatSpeedOption(speed: number): string {
   if (speed >= 60 && speed % 60 === 0) return `${speed}× (${speed / 60}m/s)`;
   return `${speed}× (${speed}s/s)`;
 }
+
+export const TIME_JUMP_PRESETS = [
+  { label: "07:00", title: "Jump to Morning (07:00)", minute: 7 * 60 },
+  { label: "12:30", title: "Jump to Lunch (12:30)", minute: 12 * 60 + 30 },
+  { label: "18:30", title: "Jump to Evening (18:30)", minute: 18 * 60 + 30 },
+  { label: "23:00", title: "Jump to Night (23:00)", minute: 23 * 60 },
+] as const;
+
+export interface TimeJumpTarget {
+  tick: number;
+  restart: boolean;
+  clamped: boolean;
+}
+
+const mod1440 = (minutes: number): number => ((minutes % 1440) + 1440) % 1440;
+
+// Parses an "HH:MM" (or "H:MM") 24-hour time string into minutes since midnight [0, 1440).
+export function parseTimeInput(value: string): number | undefined {
+  const match = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(value);
+  if (!match) return undefined;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes) || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+    return undefined;
+  }
+  return hours * 60 + minutes;
+}
+
+// Computes the target simulation tick for jumping to a requested time of day.
+// Steps forward on the current pass when the target fits within the remaining ticks;
+// otherwise restarts from tick 0 and advances to that time of day.
+export function targetTickForTime(params: {
+  targetMinute: number;
+  startMinute: number;
+  currentTick: number;
+  currentMinute?: number | undefined;
+  minutesPerTick: number | undefined;
+  maxTicks: number;
+}): TimeJumpTarget {
+  const stepMin = typeof params.minutesPerTick === "number" && Number.isFinite(params.minutesPerTick) && params.minutesPerTick > 0
+    ? params.minutesPerTick
+    : 1;
+  const maxTick = Math.max(0, Math.floor(params.maxTicks) - 1);
+  const currentTick = Math.max(0, Math.min(maxTick, Math.floor(params.currentTick)));
+  const target = mod1440(params.targetMinute);
+  const start = mod1440(params.startMinute);
+  const current = mod1440(params.currentMinute ?? (params.startMinute + currentTick * stepMin));
+
+  if (Math.floor(current) === Math.floor(target) && Math.abs(current - target) < 1) {
+    return { tick: currentTick, restart: false, clamped: false };
+  }
+
+  const forwardMinutes = mod1440(target - current);
+  const forwardDelta = Math.max(1, Math.round(forwardMinutes / stepMin));
+  const forwardTick = currentTick + forwardDelta;
+  if (forwardTick <= maxTick) {
+    return { tick: forwardTick, restart: false, clamped: false };
+  }
+
+  const fromStartMinutes = mod1440(target - start);
+  const fromStartTick = Math.round(fromStartMinutes / stepMin);
+  if (fromStartTick <= maxTick) {
+    return { tick: fromStartTick, restart: true, clamped: false };
+  }
+
+  return { tick: maxTick, restart: false, clamped: true };
+}

@@ -2,7 +2,7 @@
 // (blended between ticks) to the world, with the activity log, transport lists and session settings.
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { civicEventOf, mergeRoadChanges, readPublicTransport, type Society } from "@noopolis/model";
+import { civicEventOf, mergeRoadChanges, type Society } from "@noopolis/model";
 import { saveDownload } from "../../simulation/export/index.ts";
 import { checkWorldInput, compileSession, frameTransition, loadEngine, openWorldWorker, type LiveFrame } from "../../simulation/live/index.ts";
 import { SkyDial } from "../../ui/components.ts";
@@ -10,10 +10,10 @@ import { skins } from "../../worlds/contract/index.ts";
 import { LawPanel, lawLine, type LawEntry } from "./LawPanel.tsx";
 import { LiveSettings } from "./LiveSettings.tsx";
 import { SessionActivitySidebar } from "./SessionActivitySidebar.tsx";
-import { defaultPlaybackSpeed, rainSecondsPerTick, stepIntervalMs } from "./live-speed.ts";
+import { defaultPlaybackSpeed, rainSecondsPerTick, stepIntervalMs, targetTickForTime } from "./live-speed.ts";
 import { afterLayers, LoadProgress, trackLayer, worldsSettled } from "../shared/index.ts";
 import { recordLiveFrame } from "../inspector/agent-pov.ts";
-import { eventLines, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
+import { applySessionEdits, eventLines, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 
 // The world the dock draws into.
 export interface LiveView { setLiveFrame(frame: object | null, animate?: boolean): void }
@@ -66,13 +66,25 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     }, () => {});
     return () => { open = false; warm.current?.terminate(); warm.current = null; };
   }, []);
-  // A step the worker has not answered yet; the dock shows it as aria-busy so a paused or hidden dock is known to be still.
-  const [stepping, setStepping] = React.useState(false);
+  const [stepping, setStepping] = React.useState(false), [seekingLabel, setSeekingLabel] = React.useState("");
+  const seekTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null), pendingSeek = React.useRef<number | null>(null), seekTargetText = React.useRef("");
+  const clearSeekTimer = (): void => { if (seekTimer.current) { clearTimeout(seekTimer.current); seekTimer.current = null; } };
   const pending = (on: boolean): void => { busy.current = on; setStepping(on); };
+  const dispatchSeek = (w: Worker, cur: NonNullable<PreparedInput["input"]>, tick: number, curMin: number, targetMin: number): void => {
+    const jump = targetTickForTime({
+      targetMinute: targetMin, startMinute: cur.settings.startMinute, currentTick: tick, currentMinute: curMin,
+      minutesPerTick: cur.minutesPerTick, maxTicks: cur.settings.ticks,
+    });
+    if (!jump.restart && jump.tick === tick) return;
+    pending(true);
+    clearSeekTimer();
+    seekTargetText.current = timeText(targetMin);
+    seekTimer.current = setTimeout(() => setSeekingLabel(`Jumping to ${seekTargetText.current}…`), 100);
+    w.postMessage({ type: "seek", tick: jump.tick, restart: jump.restart });
+  };
   const recorder = React.useRef<Worker | null>(null);
   const [recording, setRecording] = React.useState(false);
-  const frameRef = React.useRef<Frame | null>(null);
-  const previousFrame = React.useRef<Frame | null>(null);
+  const frameRef = React.useRef<Frame | null>(null), previousFrame = React.useRef<Frame | null>(null);
   const playback = React.useRef<Playback>({});
   const roads = React.useRef<{ edits: FrameRoadEdits; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], preview: null });
   const panelRef = React.useRef<HTMLElement | null>(null);
@@ -109,15 +121,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const [panel, setPanel] = React.useState<"" | "settings" | "laws">("");
   const [localActivity, setLocalActivity] = React.useState(false);
   const showActivity = onActivityChange ? !!activityOpen : localActivity;
-  const setActivity = (open: boolean): void => {
-    if (open) setPanel("");
-    if (onActivityChange) onActivityChange(open);
-    else setLocalActivity(open);
-  };
-  const togglePanel = (next: "settings" | "laws"): void => {
-    if (showActivity) setActivity(false);
-    setPanel(panel === next ? "" : next);
-  };
+  const setActivity = (open: boolean): void => { if (open) setPanel(""); if (onActivityChange) onActivityChange(open); else setLocalActivity(open); };
+  const togglePanel = (next: "settings" | "laws"): void => { if (showActivity) setActivity(false); setPanel(panel === next ? "" : next); };
   const stepMs = stepIntervalMs(prepared?.input?.minutesPerTick, speed);
   const rainSecPerTick = rainSecondsPerTick(prepared?.input?.minutesPerTick, speed);
   const [entries, setEntries] = React.useState<LogLine[]>([]);
@@ -176,24 +181,38 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
           persist(false, { keepPlaying: true });
           return;
         }
+        if (data.type === "seek-progress") {
+          const at = data.localMinute !== undefined ? ` (${timeText(data.localMinute)})` : "";
+          setSeekingLabel(`Jumping to ${seekTargetText.current}${at}…`);
+          return;
+        }
         pending(false);
+        clearSeekTimer();
+        setSeekingLabel("");
         engines();
-        if (data.type === "error") { setError(data.message); setRunning(false); return; }
+        if (data.type === "error") { pendingSeek.current = null; setError(data.message); setRunning(false); return; }
         if (data.type !== "frame") return;
         roads.current.preview = null;
         if (!data.frame.daylight && Number.isFinite(data.localMinute)) data.frame = { ...data.frame, localMinute: data.localMinute ?? 0 };
-        previousFrame.current = frameRef.current;
+        const prevTick = frameRef.current?.tick ?? -1;
+        previousFrame.current = data.sought ? null : frameRef.current;
         frameRef.current = data.frame;
         const design = projectRef.current, tick = data.frame.tick;
+        const resetLog = tick === 0 || (!!data.sought && tick < prevTick);
         // Law changes are world.act events in the ledger; the history keeps every one, the log its line.
         const passed = data.events.flatMap((e): LawEntry[] => { const law = civicEventOf(design, e); return law ? [{ tick, event: law }] : []; });
         const lines = [...eventLines(data, design, input), ...passed.map((law) => ({ tick, text: lawLine(design, law) }))];
-        setEntries(old => [...(tick === 0 ? [] : old), ...lines].slice(-80));
-        setLaws(old => (tick === 0 ? passed : passed.length ? [...old, ...passed] : old));
+        setEntries(old => [...(resetLog ? [] : old), ...lines].slice(-80));
+        setLaws(old => (resetLog ? passed : passed.length ? [...old, ...passed] : old));
         recordLiveFrame(data, design, input);
         setOutput(data);
+        if (pendingSeek.current !== null) {
+          const queued = pendingSeek.current;
+          pendingSeek.current = null;
+          dispatchSeek(opened, input, tick, data.localMinute ?? input.settings.startMinute + data.simTime / 60, queued);
+        }
       };
-      opened.onerror = (event) => { pending(false); setError(event.message || "The world worker could not open."); setRunning(false); };
+      opened.onerror = (event) => { pending(false); clearSeekTimer(); setSeekingLabel(""); pendingSeek.current = null; setError(event.message || "The world worker could not open."); setRunning(false); };
       opened.postMessage({ type: "open", input });
     };
     loadEngine().then(() => {
@@ -206,6 +225,9 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     }, (err: unknown) => { if (open) { pending(false); setError(messageOf(err)); } });
     return () => {
       open = false;
+      clearSeekTimer();
+      setSeekingLabel("");
+      pendingSeek.current = null;
       engines();
       engine?.terminate();
       worker.current = null; recorder.current?.terminate(); recorder.current = null;
@@ -252,6 +274,14 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     pending(true);
     worker.current.postMessage({ type });
   }
+  function seekToMinute(targetMinute: number): void {
+    if (!worker.current || !prepared?.input || !output) return;
+    if (busy.current) { pendingSeek.current = targetMinute; return; }
+    dispatchSeek(
+      worker.current, prepared.input, output.frame.tick,
+      output.localMinute ?? prepared.input.settings.startMinute + output.simTime / 60, targetMinute,
+    );
+  }
   React.useEffect(() => {
     if (!visible || !target || !running || !output || error) return;
     if (output.done) {
@@ -275,11 +305,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     return () => document.removeEventListener("keydown", escape, true);
   }, [activeSurface]);
   function close(): void {
-    if (showActivity) {
-      trigger.current?.focus();
-      setActivity(false);
-      return;
-    }
+    if (showActivity) { trigger.current?.focus(); setActivity(false); return; }
     (panel === "settings" ? settingsTrigger : trigger).current?.focus();
     setPanel("");
   }
@@ -313,18 +339,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     if (invalid) throw Error(invalid);
     if (!checked) throw Error("This design has nothing to simulate.");
     await checkWorldInput(checked);
-    const placesChanged = JSON.stringify(project.outdoorPlaces || []) !== JSON.stringify(next.outdoorPlaces || []);
-    const transportChanged = JSON.stringify(readPublicTransport(project)) !== JSON.stringify(readPublicTransport(next));
-    const fields = ["worldFiles", "liveSession", "liveWeather", "liveDecisions", "outdoorPlaces", "worldPopulation"] as const;
-    for (const key of fields) {
-      if (next[key] === undefined) delete project[key];
-      else Object.assign(project, { [key]: next[key] });
-    }
-    for (const updated of next.people) {
-      const current = project.people.find(person => person.id === updated.id);
-      if (current && updated.trips && JSON.stringify(updated.trips) !== JSON.stringify(current.trips)) current.trips = updated.trips;
-    }
-    persist(placesChanged || transportChanged);
+    persist(applySessionEdits(project, next));
     setRunning(true);
   }
   const sidebarHost = target.closest(".shell") ?? document.body;
@@ -364,28 +379,14 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     </div>, target)}
     {showActivity && createPortal(
       <SessionActivitySidebar
-        project={project}
-        input={input}
-        output={output}
-        target={target}
-        failure={failure}
-        running={running}
-        speed={speed}
-        recording={recording}
-        weather={w}
-        minute={minute}
-        entries={entries}
-        headingRef={heading}
-        onToggleRun={() => {
-          if (!running && output?.done) command("restart");
-          setRunning(!running);
-        }}
+        project={project} input={input} output={output} target={target} failure={failure}
+        running={running} speed={speed} recording={recording} weather={w} minute={minute}
+        entries={entries} headingRef={heading} seekingLabel={seekingLabel}
+        onToggleRun={() => { if (!running && output?.done) command("restart"); setRunning(!running); }}
         onSpeedChange={setSpeed}
+        onSeekToMinute={seekToMinute}
         onRestart={() => command("restart")}
-        onOpenSettings={() => {
-          setActivity(false);
-          setPanel("settings");
-        }}
+        onOpenSettings={() => { setActivity(false); setPanel("settings"); }}
         onDownload={downloadRun}
         close={close}
       />,

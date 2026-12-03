@@ -10,12 +10,15 @@ import { createStreetRouter } from "../../worlds/engines/street/layout/street-pa
 import { streetServices } from "../../worlds/engines/street/three/street-movement.ts";
 import {
   REAL_TIME_SPEED,
+  TIME_JUMP_PRESETS,
   defaultPlaybackSpeed,
   formatSpeedOption,
+  parseTimeInput,
   rainSecondsPerTick,
   rainTimeRate,
   speedOptions,
   stepIntervalMs,
+  targetTickForTime,
 } from "./live-speed.ts";
 
 test("live playback defaults to real time (1s/s) when simulation specifies no speed override", () => {
@@ -170,4 +173,126 @@ test("active Canal Ward buses depart promptly and interpolate smoothly frame-by-
   const newsroom = validateSociety(registryWorld("organization/press-shift"));
   const router = createStreetRouter(neighborhoodScene(newsroom));
   assert.deepEqual(streetServices(router, undefined, 1), []);
+});
+
+test("parseTimeInput parses valid 24-hour HH:MM strings and rejects invalid inputs", () => {
+  assert.equal(parseTimeInput("00:00"), 0);
+  assert.equal(parseTimeInput("07:00"), 420);
+  assert.equal(parseTimeInput("12:30"), 750);
+  assert.equal(parseTimeInput("18:30"), 1110);
+  assert.equal(parseTimeInput("23:00"), 1380);
+  assert.equal(parseTimeInput("23:59"), 1439);
+  assert.equal(parseTimeInput("7:05"), 425);
+  assert.equal(parseTimeInput("24:00"), undefined);
+  assert.equal(parseTimeInput("12:60"), undefined);
+  assert.equal(parseTimeInput(""), undefined);
+  assert.equal(parseTimeInput("noon"), undefined);
+  assert.equal(TIME_JUMP_PRESETS.length, 4);
+});
+
+test("targetTickForTime handles forward jumps, wrap-around restarts, and clamping across 5s, 15s, and 1m cadences", () => {
+  // 5s ticks (Canal Ward: 24h starting at 07:00 = 420m, 17,280 ticks).
+  assert.deepEqual(
+    targetTickForTime({
+      targetMinute: 23 * 60,
+      startMinute: 7 * 60,
+      currentTick: 120, // 07:10
+      minutesPerTick: 5 / 60,
+      maxTicks: 17_280,
+    }),
+    { tick: 11_520, restart: false, clamped: false },
+  );
+  // Wrap-around on 5s ticks: currently at 23:00 (tick 11520), jump back to 12:30 (330m after 07:00 -> tick 3960).
+  assert.deepEqual(
+    targetTickForTime({
+      targetMinute: 12 * 60 + 30,
+      startMinute: 7 * 60,
+      currentTick: 11_520,
+      minutesPerTick: 5 / 60,
+      maxTicks: 17_280,
+    }),
+    { tick: 3_960, restart: true, clamped: false },
+  );
+  // Wrap-around to startMinute (07:00) restarts at tick 0.
+  assert.deepEqual(
+    targetTickForTime({
+      targetMinute: 7 * 60,
+      startMinute: 7 * 60,
+      currentTick: 120,
+      minutesPerTick: 5 / 60,
+      maxTicks: 17_280,
+    }),
+    { tick: 0, restart: true, clamped: false },
+  );
+
+  // 15s ticks (0.25m per tick, 24h starting at 08:00 = 480m, 5,760 ticks).
+  assert.deepEqual(
+    targetTickForTime({
+      targetMinute: 18 * 60 + 30,
+      startMinute: 8 * 60,
+      currentTick: 40, // 08:10
+      minutesPerTick: 0.25,
+      maxTicks: 5_760,
+    }),
+    { tick: 2_520, restart: false, clamped: false },
+  );
+  // Wrap-around on 15s ticks: at 18:30, jump to 09:00 (60m after 08:00 -> tick 240).
+  assert.deepEqual(
+    targetTickForTime({
+      targetMinute: 9 * 60,
+      startMinute: 8 * 60,
+      currentTick: 2_520,
+      minutesPerTick: 0.25,
+      maxTicks: 5_760,
+    }),
+    { tick: 240, restart: true, clamped: false },
+  );
+
+  // 1m ticks (1.0m per tick, 24h starting at 07:00, 1,440 ticks).
+  assert.deepEqual(
+    targetTickForTime({
+      targetMinute: 12 * 60 + 30,
+      startMinute: 7 * 60,
+      currentTick: 15, // 07:15
+      minutesPerTick: 1,
+      maxTicks: 1_440,
+    }),
+    { tick: 330, restart: false, clamped: false },
+  );
+  // Wrap-around across midnight on 1m ticks: start 07:00, jump to 01:00 (18h = 1080m after 07:00).
+  assert.deepEqual(
+    targetTickForTime({
+      targetMinute: 60,
+      startMinute: 7 * 60,
+      currentTick: 1_200, // 03:00
+      minutesPerTick: 1,
+      maxTicks: 1_440,
+    }),
+    { tick: 1_080, restart: true, clamped: false },
+  );
+
+  // Short session (Newsroom: 30 ticks at 15s from 08:00 -> 08:00..08:07) clamps out-of-range targets to maxTick.
+  assert.deepEqual(
+    targetTickForTime({
+      targetMinute: 23 * 60,
+      startMinute: 8 * 60,
+      currentTick: 4,
+      minutesPerTick: 0.25,
+      maxTicks: 30,
+    }),
+    { tick: 29, restart: false, clamped: true },
+  );
+
+  // Already within the requested minute stays on the current tick.
+  assert.deepEqual(
+    targetTickForTime({
+      targetMinute: 8 * 60,
+      startMinute: 8 * 60,
+      currentTick: 2,
+      currentMinute: 8 * 60 + 0.5,
+      minutesPerTick: 0.25,
+      maxTicks: 30,
+    }),
+    { tick: 2, restart: false, clamped: false },
+  );
 });

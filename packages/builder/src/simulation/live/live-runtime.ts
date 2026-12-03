@@ -127,14 +127,18 @@ export type WorkerCommand =
   | { type: "record"; input: SessionInput; roadChanges?: RoadChange[] }
   | { type: "open"; input: SessionInput }
   | { type: "road"; id: string; closed: boolean }
+  | { type: "seek"; tick: number; restart?: boolean }
   | { type: "restart" | "loop" | "step" };
 export interface WorkerPort {
   onmessage: ((event: { data: WorkerCommand }) => void) | null;
   postMessage(message: unknown): void;
+  __noopolisSeek?: boolean;
 }
 
 export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): void {
+  port.__noopolisSeek = true;
   let session: LiveSession | undefined, input: SessionInput | undefined, nextPass: LiveSession | null = null, loop = 0, edits: RoadChange[] = [];
+  let seekId = 0;
   function fresh(source: SessionInput | undefined, changes: RoadChange[]): LiveSession {
     if (!source) throw Error("Open a live simulation first.");
     const take = openLiveSession(source, engines);
@@ -159,6 +163,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
         return;
       }
       if (data.type === "open") {
+        seekId++;
         input = data.input;
         edits = [];
         nextPass = null;
@@ -172,7 +177,43 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
         edits = mergeRoadChanges(edits, [change]);
         port.postMessage({ type: "road-changed", change, closedRoads, nextPass: target !== live });
         return;
+      } else if (data.type === "seek") {
+        const mySeek = ++seekId;
+        const target = Math.max(0, Math.floor(data.tick));
+        if (data.restart || !session || session.done || session.tick > target) {
+          session = nextPass ?? fresh(input, edits);
+          nextPass = null;
+          loop = 0;
+        }
+        const live = current();
+        const postFrame = (res: LiveStep): void => {
+          const { frame, sample, events, messages, actResults, done } = res;
+          port.postMessage({ type: "frame", frame, simTime: sample.sim_time, localMinute: frame.daylight?.minute ?? sample.variables.local_minute, events: events.filter((event) => event.kind !== "clock.sync"),
+            messages, actResults, done, warnings: live.warnings, sought: true });
+        };
+        const runChunk = (): void => {
+          if (mySeek !== seekId) return;
+          try {
+            const sliceEnd = Date.now() + 60;
+            let result = live.step(loop);
+            while (result.frame.tick < target && !result.done && Date.now() < sliceEnd) {
+              result = live.step(loop);
+            }
+            if (result.frame.tick >= target || result.done) {
+              postFrame(result);
+            } else {
+              const localMinute = result.frame.daylight?.minute ?? result.sample.variables.local_minute;
+              port.postMessage({ type: "seek-progress", tick: result.frame.tick, targetTick: target, localMinute });
+              setTimeout(runChunk, 0);
+            }
+          } catch (error) {
+            port.postMessage({ type: "error", message: error instanceof Error ? error.message : String(error) });
+          }
+        };
+        runChunk();
+        return;
       } else if (data.type === "restart" || data.type === "loop") {
+        seekId++;
         session = nextPass ?? fresh(input, edits);
         nextPass = null;
         loop = data.type === "loop" ? loop + 1 : 0;
