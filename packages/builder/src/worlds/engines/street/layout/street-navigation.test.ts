@@ -72,7 +72,9 @@ const buses = (world: NavWorld): Stop[] => Object.values(world.services || {}).f
 
 test("a single block has two lane directions and closing its only passage cannot invent a side street", () => {
   const project = canalMetropolis(1), { world } = compile(project), city = must(streetContext(project)()).city;
-  const { roads, road } = city.streetPaths, graph = network(world.navigation);
+  const { road } = city.streetPaths, graph = network(world.navigation);
+  // The bus terminal's driveway is its own place, apart from the block's four streets.
+  const roads = city.streetPaths.roads.filter((entry: RoadSection) => !entry.id.startsWith("terminal/"));
   assert.equal(roads.length, 4);
   for (const entry of roads) {
     assert.ok(entry.points.length >= 2 && entry.halfWidth > 0 && entry.label);
@@ -131,7 +133,8 @@ test("all 200-resident car and bus bindings agree with both the original motion 
   assert.equal(new Set(roads.map((r: RoadSection) => r.label)).size, roads.length);
   const graph = network(world.navigation), vehicles = cars(world), service = buses(world);
   assert.ok(vehicles.length > 20, "cars and bicycles both bind road clearance navigation");
-  assert.equal(service.length, 24);
+  // 24 signed curb stops plus the bay inside the bus terminal.
+  assert.equal(service.length, 25);
   for (const vehicle of vehicles) {
     graph.check(vehicle.via, vehicle.path);
     assert.ok(must(vehicle.via[0])[0] > 0 && must(vehicle.via.at(-1))[0] < 1, "walks and bay maneuvers keep the native path");

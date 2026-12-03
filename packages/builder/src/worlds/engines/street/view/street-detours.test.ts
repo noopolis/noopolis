@@ -67,7 +67,8 @@ test("an active Canal driver reaches the same bay by a different avenue after a 
 test("the scheduled buses detour and keep visiting their original signed stops", () => {
   const input = sessionInput(projectFiles(canalMetropolis(12)));
   const open = observe(input, null, 22);
-  const closed = observe(input, { tick: 2, section: "street/1/2", closed: true }, 22);
+  // The first bus leaves the terminal at tick 3; its driveway exit closes just before.
+  const closed = observe(input, { tick: 2, section: "terminal/1", closed: true }, 22);
   const id = "bus/canal-metropolis/1", bus = (frame: LiveFrame): Bus => found(frame.vehicles?.find(b => b.id === id));
   assert.equal(bus(at(closed, 2)).layoverUntil, 3);
   assert.equal(bus(at(closed, 3)).navigation, "detour");

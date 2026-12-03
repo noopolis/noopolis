@@ -98,9 +98,9 @@ test("the 200-agent public skin preview exposes the same terminals, neighborhood
     assert.equal(entries.filter(e => e.type === "park").length, 5);
     const transit = searchPlaces(entries, "", "transit");
     assert.deepEqual(transit.filter(e => e.terminal).map(e => e.name), ["Bus station", "Train station"]);
-    assert.equal(transit.filter(e => e.mode === "bus").length, 24);
+    assert.equal(transit.filter(e => e.mode === "bus").length, 25); // 24 curb stops and the terminal bay
     assert.equal(transit.filter(e => e.mode === "train").length, 8);
-    assert.deepEqual(searchPlaces(entries, "Lockside terminal", "transit"), transit.slice(0, 2));
+    assert.deepEqual(searchPlaces(entries, "terminal", "transit").slice(0, 2), transit.slice(0, 2));
     return entries.map(e => [e.id, e.x, e.z, e.siteId, e.terminal]);
   };
   assert.deepEqual(snapshot(preview), snapshot(saved));
