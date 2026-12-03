@@ -236,6 +236,20 @@ test("bicycle bays are grouped into shared off-street multi-bike racks with one 
         const hoopGap = must(distinctHoops[i]) - must(distinctHoops[i - 1]);
         assert.ok(Math.abs(hoopGap - pitch) < .05 * scale, "hoops are evenly spaced at the stall pitch");
       }
+      // Every bicycle stall must pull straight out past its neighbors before the Bezier turn starts.
+      const minLength = 1.72 * scale;
+      for (const stall of stalls) {
+        const dep = trajectory(stall.departure, "cycle");
+        const firstCurve = dep.legs.find(leg => leg.curve);
+        assert.ok(firstCurve, "bicycle departure includes a turn onto the lane");
+        const pullOut = (firstCurve.from[0] - stall.at[0]) * dx + (firstCurve.from[2] - stall.at[2]) * dz;
+        assert.ok(pullOut >= minLength, `bicycle turn starts before clearing rack neighbors (${pullOut.toFixed(3)} < ${minLength.toFixed(3)})`);
+        const app = trajectory(stall.approach, "cycle");
+        const lastCurve = app.legs.findLast(leg => leg.curve);
+        assert.ok(lastCurve, "bicycle approach includes a turn off the lane");
+        const pullIn = (lastCurve.to[0] - stall.at[0]) * dx + (lastCurve.to[2] - stall.at[2]) * dz;
+        assert.ok(pullIn >= minLength, `bicycle entry turn ends before clearing rack neighbors (${pullIn.toFixed(3)} < ${minLength.toFixed(3)})`);
+      }
     }
   }
 });

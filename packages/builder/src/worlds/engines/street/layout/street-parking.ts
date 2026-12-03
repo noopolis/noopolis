@@ -187,7 +187,8 @@ export function prepareStreetParking(network: ParkingNetwork, { scale = 1, build
       const lo = Math.max(lane.lo, sidewalk.lo) + bikePull + 2.4 * scale;
       const hi = Math.min(lane.hi, sidewalk.hi) - bikePull - 2.4 * scale;
       const point = (along: number, cross: number, y: number): Point3 => [along * lane.ux - cross * lane.uz, y, along * lane.uz + cross * lane.ux];
-      const clearCross = normal - side * (bikeLength / 2 + clearRadius);
+      // Account for roundRoadTurns' 0.38m corner trim so bicycles pull completely clear of adjacent rack stalls before turning.
+      const clearCross = normal - side * (bikeLength / 2 + clearRadius + .38);
       const outCross = side > 0 ? Math.max(lane.c, clearCross) : Math.min(lane.c, clearCross);
       for (let along = lo; along <= hi + epsilon;) {
         let stalls: {
