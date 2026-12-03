@@ -5,6 +5,7 @@ import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import type { Point3 } from "./street-path-types.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 import { civicBuilding, placeModel } from "./civic-models.ts";
+import { framedDoor, framedWindow } from "./facade-openings.ts";
 const modernWalls = ["#e0bc88", "#c3846f", "#b4cbc4", "#cfaa8f", "#c0b8a5", "#91aeba", "#c8a58f"];
 const romanWalls = ["#edc695", "#d39875", "#e0b48b", "#d9a17a", "#e6cba3"];
 const terracotta = ["#bd694b", "#b76349", "#cf805b", "#bc7354"];
@@ -89,8 +90,12 @@ function civicFront(m: CitySolids, p: StreetBuilding, roman: boolean): void {
   const span = kind === "house" ? 3.3 : width * .67;
   m.box(x, 2.04, front + side * .46, span, .19, 1.23, trim);
   p.entrance = [x, .5, front + side * .05];
-  m.box(...p.entrance, kind === "house" ? 1.16 : 2.15, 1.42, .21, "#436e74");
-  m.box(x, .54, front + side * .16, .08, 1.43, .05, "#b7c9b6");
+  framedDoor(m, {
+    axis: "z", wallPos: z + side * (depth / 2), out: side > 0 ? 1 : -1, along: x, y: .5,
+    width: kind === "house" ? 1.2 : 2.18, height: 1.46,
+    style: kind === "house" ? "residential" : "commercial",
+    leaf: "#436e74", frame: "#d9d4bc", threshold: "#c9bfa6", glass: "#79a3aa", lit: true,
+  });
   if (use === "hospital") {
     m.box(x, 2.48, front + side * .17, .36, .87, .16, "#c5ecda");
     m.box(x, 2.72, front + side * .2, .88, .36, .16, "#c5ecda");
@@ -185,24 +190,31 @@ export function metropolisBuilding(m: CitySolids, p: StreetBuilding, roman: bool
     const y = base + f * story;
     const stone = roman ? "#ecd0a5" : "#d9d4bc";
     m.box(x, y + .11, z, width + .08, .09, depth + .09, stone);
-    for (const face of [-1, 1]) {
+    for (const face of [-1, 1] as const) {
       const fz = z + face * (depth / 2 + .035);
       for (let i = -3; i <= 3; i++) {
         if (i === 0 && face === side && f === 0) continue;
         const xx = x + i * width / 8.1;
-        m.box(xx, y + .68, fz, roman ? .8 : 1.16, 1.1, .073, stone);
-        m.box(xx, y + .79, fz + face * .05, roman ? .57 : .94, .89, .06,
-          illuminated(roman ? "#745747" : (f + i + variant) % 5 === 0 ? "#a1b7a8" : "#537987", (f + i + variant + face) % (roman ? 5 : 3) === 0));
+        framedWindow(m, {
+          axis: "z", wallPos: z + face * (depth / 2), out: face, along: xx, y: y + .66,
+          width: roman ? .82 : 1.16, height: 1.1, frame: stone, sill: roman ? "#d8ba8f" : "#c6bfa6",
+          glass: roman ? "#745747" : (f + i + variant) % 5 === 0 ? "#a1b7a8" : "#537987",
+          lit: (f + i + variant + face) % (roman ? 5 : 3) === 0,
+          mullions: roman ? "vertical" : "cross",
+        });
         if (kind === "house" && !roman && f && i % 3 === 0) {
           m.box(xx, y + .58, fz + face * .31, 1.42, .11, .63, "#dfceb2");
           m.box(xx, y + .68, fz + face * .58, 1.43, .32, .06, "#7a9188");
         }
       }
       for (const dz of [-.32, -.1, .13, .34]) {
-        const xx = x + face * (width / 2 + .035);
-        m.box(xx, y + .72, z + dz * depth, .088, .98, roman ? .63 : .97, stone);
-        m.box(xx + face * .05, y + .8, z + dz * depth, .067, .8, roman ? .46 : .79,
-          illuminated(roman ? "#8b6650" : "#658692", (f + Math.round(dz * 100) + variant + face) % 3 === 0));
+        framedWindow(m, {
+          axis: "x", wallPos: x + face * (width / 2), out: face, along: z + dz * depth, y: y + .7,
+          width: roman ? .64 : .98, height: 1, frame: stone, sill: roman ? "#d8ba8f" : "#c6bfa6",
+          glass: roman ? "#8b6650" : "#658692",
+          lit: (f + Math.round(dz * 100) + variant + face) % 3 === 0,
+          mullions: roman ? "vertical" : "cross",
+        });
       }
     }
   }

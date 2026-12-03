@@ -1,7 +1,7 @@
 // The Roman art set's civic palette and the parts its public buildings share: arcades, tiled roofs, statues.
-import { illuminated } from "../../../shared/layout/city-solids.ts";
 import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
 import type { CivicLot } from "./civic-parts.ts";
+import { framedWindow } from "./facade-openings.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 export const roman = {
@@ -59,10 +59,14 @@ export function statue(m: CitySolids, x: number, y: number, z: number, size: num
 /** A row of tall lit windows set into a wall face. */
 export function romanWindows(m: CitySolids, x: number, faceZ: number, front: number, y: number, span: number, count: number,
   h: number, seed: number): void {
+  const out: 1 | -1 = front > 0 ? 1 : -1;
   for (let i = 0; i < count; i++) {
     const xx = x - span / 2 + span * (i + .5) / count;
-    m.box(xx, y, faceZ, .42, h + .08, .05, roman.marble);
-    m.box(xx, y + .04, faceZ + front * .03, .3, h, .04, illuminated("#745747", (i + seed) % 3 === 0));
+    framedWindow(m, {
+      axis: "z", wallPos: faceZ - front * .02, out, along: xx, y, width: .44, height: h + .08,
+      frame: roman.marble, sill: roman.stone, glass: "#745747", lit: (i + seed) % 3 === 0,
+      mullion: roman.trim, mullions: "cross", sheen: "#c2aa8e",
+    });
   }
 }
 

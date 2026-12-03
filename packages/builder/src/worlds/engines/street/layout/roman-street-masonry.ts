@@ -3,6 +3,7 @@
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import { colonnade, dome, drum, streetGable } from "./civic-parts.ts";
 import { arcade, roman, romanWindows, tiledRoof } from "./civic-roman-parts.ts";
+import { framedDoor } from "./facade-openings.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import type { Point3 } from "./street-path-types.ts";
 import type { StreetBuilding } from "./street-scene.ts";
@@ -48,7 +49,11 @@ export function romanHouse(m: CitySolids, p: StreetBuilding, dressing?: StreetDr
     m.box(x, y, porchZ, w * 0.88, 0.26, 0.72, roman.stone);
     colonnade(m, x - w * 0.36, x + w * 0.36, porchZ + front * 0.18, base, Math.min(1.42, h * 0.85), 4, roman.marble, roman.pale, 0.18);
     m.box(x, base + Math.min(1.42, h * 0.85), porchZ, w * 0.9, 0.16, 0.78, roman.marble);
-    m.box(x, base, faceZ, 0.62, 1.05, 0.08, roman.dark);
+    framedDoor(m, {
+      axis: "z", wallPos: z + front * (d / 2), out: front > 0 ? 1 : -1, along: x, y: base,
+      width: 0.68, height: 1.08, style: "roman", leaf: roman.dark, frame: roman.marble,
+      threshold: roman.stone, hardware: roman.bronze,
+    });
     romanWindows(m, x, faceZ, front, base + 0.45, w - 0.6, 2, 0.48, k);
     streetGable(m, x, base + h, z + front * 0.22, w + 0.36, 0.85, d + 0.72, roman.tile, roman.marble);
   }
