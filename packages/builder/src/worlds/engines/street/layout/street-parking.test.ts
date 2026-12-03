@@ -164,11 +164,11 @@ test("an oblique custom street supplies its own bays and nested regions preserve
   assert.equal(placed("quay-house", "quay-office", "cart", { fromParking: a.id, toParking: y.id }), null);
 });
 
-test("every bicycle bay sits off the car carriageway, clears sidewalks, and renders a 3D bike rack", () => {
+test("bicycle bays are grouped into shared off-street multi-bike racks with one continuous pad and evenly spaced hoops", () => {
   for (const build of [metropolisScene, neighborhoodScene]) {
     const city = build(canalMetropolis(3)), network = city.streetPaths, scale = must(city.residentScale);
     const bikes = [...network.parking.values()].filter(s => s.kind === "bicycle");
-    assert.ok(bikes.length >= 2, "off-street bicycle bays are available");
+    assert.ok(bikes.length >= 3, "off-street multi-bike rack stalls are available");
     const carriageways: Point2[][] = [];
     for (const section of network.roads) {
       for (let i = 1; i < section.points.length; i++) {
@@ -178,24 +178,64 @@ test("every bicycle bay sits off the car carriageway, clears sidewalks, and rend
     }
     const paths = network.walk.edges.filter(e => e.surface !== "parking-access")
       .map(e => strip(e, e.surface === "crossing" ? 1.05 : .68));
+    const racks = new Map<string, StreetParkingBay[]>();
     for (const bay of bikes) {
+      assert.ok(bay.rack, "every bicycle bay belongs to a named shared rack");
+      const group = racks.get(bay.rack) ?? [];
+      group.push(bay);
+      racks.set(bay.rack, group);
       const footprint = corners(bay.at, bay.heading, bay.length, bay.width);
       assert.ok(carriageways.every(road => !crosses(footprint, road)), "bicycle rack sits off the asphalt carriageway");
       assert.ok(paths.every(walk => !crosses(footprint, walk)), "bicycle rack clears pedestrian walkways");
       assert.ok(Math.abs(bay.at[1] - bay.foot[1]) < .01, "bicycle rack sits at raised sidewalk pad elevation");
       assert.ok(bay.at[1] > bay.enter[1], "bicycle rack sits above the car street");
-      const dx = Math.cos(bay.heading), dz = Math.sin(bay.heading);
-      const localFaces = city.mesh.faces.filter(face => {
-        const cx = face.points.reduce((sum, p) => sum + must(p[0]), 0) / face.points.length;
-        const cz = face.points.reduce((sum, p) => sum + must(p[2]), 0) / face.points.length;
-        const along = Math.abs((cx - bay.at[0]) * dx + (cz - bay.at[2]) * dz);
-        const side = Math.abs(-(cx - bay.at[0]) * dz + (cz - bay.at[2]) * dx);
-        return along <= bay.length / 2 + .15 * scale && side <= bay.width / 2 + .12 * scale;
+    }
+    assert.ok(racks.size >= 1, "at least one multi-bike rack corral is placed");
+    for (const stalls of racks.values()) {
+      assert.ok(stalls.length >= 3 && stalls.length <= 5, "each rack groups 3 to 5 side-by-side stalls");
+      const ref = must(stalls[0]);
+      const dx = Math.cos(ref.heading), dz = Math.sin(ref.heading), sx = -dz, sz = dx;
+      const sides = stalls.map(b => {
+        assert.ok(aligned(b.heading, ref.heading), "stalls in a rack face the same direction");
+        return (b.at[0] - ref.at[0]) * sx + (b.at[2] - ref.at[2]) * sz;
+      }).sort((a, b) => a - b);
+      for (let i = 1; i < sides.length; i++) {
+        const pitch = must(sides[i]) - must(sides[i - 1]);
+        assert.ok(pitch >= .72 * scale && pitch <= .9 * scale, "adjacent stalls sit side-by-side at realistic rack pitch");
+      }
+      const minSide = must(sides[0]), maxSide = must(sides.at(-1)), midSide = (minSide + maxSide) / 2;
+      const pitch = (maxSide - minSide) / (stalls.length - 1);
+      const rowWidth = (maxSide - minSide) + pitch;
+      const cx = ref.at[0] + sx * midSide, cz = ref.at[2] + sz * midSide, cy = ref.at[1];
+      const rackFaces = city.mesh.faces.filter(face => {
+        const fx = face.points.reduce((sum, p) => sum + must(p[0]), 0) / face.points.length;
+        const fz = face.points.reduce((sum, p) => sum + must(p[2]), 0) / face.points.length;
+        const along = Math.abs((fx - cx) * dx + (fz - cz) * dz);
+        const side = Math.abs((fx - cx) * sx + (fz - cz) * sz);
+        return along <= ref.length / 2 + .2 * scale && side <= rowWidth / 2 + .22 * scale;
       });
-      assert.ok(localFaces.some(f => f.points.some(p => must(p[1]) < bay.at[1] && must(p[1]) > bay.at[1] - .06 * scale)),
-        "renders a low stone pad under the bicycle");
-      assert.ok(localFaces.some(f => f.points.some(p => must(p[1]) > bay.at[1] + .5 * scale)),
-        "renders raised metallic inverted-U bike rack hoops");
+      // One continuous stone/concrete pad spans every stall in the rack.
+      const padFaces = rackFaces.filter(f => {
+        const ys = f.points.map(p => must(p[1]));
+        if (!(Math.min(...ys) < cy && Math.max(...ys) > cy - .06 * scale)) return false;
+        const proj = f.points.map(p => (must(p[0]) - cx) * sx + (must(p[2]) - cz) * sz);
+        return Math.max(...proj) - Math.min(...proj) >= rowWidth;
+      });
+      assert.ok(padFaces.length >= 1, "renders one continuous stone pad spanning the full multi-bike rack");
+      // Evenly spaced raised metallic inverted-U hoops flank and separate every stall.
+      const hoopTopSides = rackFaces
+        .filter(f => f.points.every(p => Math.abs(must(p[1]) - (cy + .676 * scale)) < .01 * scale))
+        .map(f => {
+          const fx = f.points.reduce((sum, p) => sum + must(p[0]), 0) / f.points.length;
+          const fz = f.points.reduce((sum, p) => sum + must(p[2]), 0) / f.points.length;
+          return Math.round(((fx - cx) * sx + (fz - cz) * sz) * 100) / 100;
+        });
+      const distinctHoops = [...new Set(hoopTopSides)].sort((a, b) => a - b);
+      assert.equal(distinctHoops.length, stalls.length + 1, "renders one evenly spaced Sheffield hoop per side/divider");
+      for (let i = 1; i < distinctHoops.length; i++) {
+        const hoopGap = must(distinctHoops[i]) - must(distinctHoops[i - 1]);
+        assert.ok(Math.abs(hoopGap - pitch) < .05 * scale, "hoops are evenly spaced at the stall pitch");
+      }
     }
   }
 });

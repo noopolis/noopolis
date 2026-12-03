@@ -41,20 +41,37 @@ function steppingStones(mesh: CitySolids, at: (t: number) => Point3, from: Point
   }
 }
 
-// A low stone pad with metallic inverted-U (Sheffield) hoops framing the parked bicycle.
-function drawBikeRack(mesh: CitySolids, { at, heading, length, width }: StreetParkingBay): void {
+// A shared concrete/stone pad with an evenly spaced row of metallic inverted-U (Sheffield) hoops.
+function drawBikeRack(mesh: CitySolids, bays: StreetParkingBay[]): void {
+  const first = bays[0];
+  if (!first) return;
+  const { heading, length, width } = first;
   const scale = length / 1.76;
   const dx = Math.cos(heading), dz = Math.sin(heading);
+  const sx = -dz, sz = dx;
+  const sides = bays.map((b) => (b.at[0] - first.at[0]) * sx + (b.at[2] - first.at[2]) * sz);
+  const minSide = Math.min(...sides), maxSide = Math.max(...sides), midSide = (minSide + maxSide) / 2;
+  const cx = first.at[0] + sx * midSide, cz = first.at[2] + sz * midSide;
+  const cy = bays.reduce((sum, b) => sum + b.at[1], 0) / bays.length;
+  const span = maxSide - minSide;
+  const pitch = bays.length > 1 ? span / (bays.length - 1) : width;
+  const rowWidth = span + pitch;
   const place = (along: number, side: number, yOffset: number, w: number, h: number, d: number, color: string) =>
-    mesh.box(at[0] + dx * along - dz * side, at[1] + yOffset, at[2] + dz * along + dx * side, w, h, d, color, heading);
-  // Beveled stone/concrete pad sitting flush under the bicycle tires.
-  place(0, 0, -.054 * scale, length + .2 * scale, .05 * scale, width + .16 * scale, "#9b968a");
-  place(0, 0, -.007 * scale, length + .12 * scale, .006 * scale, width + .08 * scale, "#cec9bc");
-  // Two flanking inverted-U steel hoops with base plates and lock crossbars.
-  const tube = .044 * scale, hoopH = .66 * scale, legX = .36 * scale, railZ = .27 * scale;
-  for (const side of [-railZ, railZ]) {
+    mesh.box(cx + dx * along + sx * side, cy + yOffset, cz + dz * along + sz * side, w, h, d, color, heading);
+  // Continuous beveled concrete/stone pad sitting flush under all parked bicycles in the rack.
+  place(0, 0, -.054 * scale, length + .22 * scale, .05 * scale, rowWidth + .28 * scale, "#9b968a");
+  place(0, 0, -.007 * scale, length + .12 * scale, .006 * scale, rowWidth + .16 * scale, "#cec9bc");
+  // Low steel mounting rails connecting the row of hoops along the pad.
+  const tube = .044 * scale, hoopH = .66 * scale, legX = .36 * scale;
+  for (const end of [-legX, legX]) {
+    place(end, 0, -.001 * scale, .08 * scale, .016 * scale, rowWidth + .1 * scale, "#46545c");
+  }
+  // Evenly spaced inverted-U Sheffield hoops flanking and separating every stall in the corral.
+  const hoopCount = bays.length + 1;
+  for (let i = 0; i < hoopCount; i++) {
+    const side = (i - bays.length / 2) * pitch;
     for (const end of [-legX, legX]) {
-      place(end, side, -.001 * scale, .1 * scale, .02 * scale, .1 * scale, "#3f4c54");
+      place(end, side, .005 * scale, .1 * scale, .02 * scale, .1 * scale, "#3f4c54");
       place(end, side, .016 * scale, tube, hoopH - tube, tube, "#586a73");
     }
     place(0, side, hoopH - tube + .016 * scale, legX * 2 + tube, tube, tube, "#738690");
@@ -96,9 +113,13 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
     const bridge = surface === "bridge" || surface === "pier";
     strip(mesh, from, to, walkwayHalfWidth(surface) * 2, 0.008, bridge ? "#d4bd96" : foot.walk);
   }
+  const bikeRacks = new Map<string, StreetParkingBay[]>();
   for (const bay of paths.parking.values()) {
     if (bay.kind === "bicycle") {
-      drawBikeRack(mesh, bay);
+      const key = bay.rack ?? bay.id;
+      const group = bikeRacks.get(key) ?? [];
+      group.push(bay);
+      bikeRacks.set(key, group);
       continue;
     }
     const { at, heading, length, width } = bay;
@@ -110,5 +131,6 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
       strip(mesh, mark(end, width / 2), mark(end - sign * length * .12, width / 2), .055, .002, foot.bay);
     }
   }
+  for (const rack of bikeRacks.values()) drawBikeRack(mesh, rack);
   if (city) placeStreetLights(mesh, paths, city, metro, furnitureStyle(dressing, "lamp", roman));
 }
