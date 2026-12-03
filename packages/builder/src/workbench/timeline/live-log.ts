@@ -1,6 +1,6 @@
 // What the live dock reads from the world worker: its replies, the session input of a design, the
 // activity log lines of a frame and the clock and sky captions.
-import type { RoadChange, Society } from "@noopolis/model";
+import { readPublicTransport, type RoadChange, type Society } from "@noopolis/model";
 import { prepareSession, type LiveFrame, type LiveWeather, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
 
 export interface WorkerMessage { from: string; text: string; status: string; reason?: string }
@@ -17,10 +17,12 @@ export interface FrameReply {
   actResults: ActResult[];
   done: boolean;
   warnings: string[];
+  sought?: boolean;
 }
 // Everything the worker posts back: frames, road edits, recording chunks and failures.
 export type WorkerReply =
   | FrameReply
+  | { type: "seek-progress"; tick: number; targetTick: number; localMinute: number | undefined }
   | { type: "road-changed"; change: RoadChange; closedRoads: string[]; nextPass: boolean }
   | { type: "road-error"; id: string; message: string }
   | { type: "error"; message: string }
@@ -96,3 +98,19 @@ export const timeText = (localMinutes: number): string => {
   const minutes = Math.floor(localMinutes % 1440);
   return [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, "0")).join(":");
 };
+
+// Copies validated session settings and trip edits onto the active project, returning whether places/transit changed.
+export function applySessionEdits(project: Society, next: Society): boolean {
+  const placesChanged = JSON.stringify(project.outdoorPlaces || []) !== JSON.stringify(next.outdoorPlaces || []);
+  const transportChanged = JSON.stringify(readPublicTransport(project)) !== JSON.stringify(readPublicTransport(next));
+  const fields = ["worldFiles", "liveSession", "liveWeather", "liveDecisions", "outdoorPlaces", "worldPopulation"] as const;
+  for (const key of fields) {
+    if (next[key] === undefined) delete project[key];
+    else Object.assign(project, { [key]: next[key] });
+  }
+  for (const updated of next.people) {
+    const current = project.people.find(person => person.id === updated.id);
+    if (current && updated.trips && JSON.stringify(updated.trips) !== JSON.stringify(current.trips)) current.trips = updated.trips;
+  }
+  return placesChanged || transportChanged;
+}
