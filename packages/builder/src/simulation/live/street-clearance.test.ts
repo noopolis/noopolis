@@ -34,10 +34,14 @@ test("the 200-resident preset fits all private trips in the public browser sourc
   const source = String(files[session.world]);
   const native = parse(source) as TestWorld;
   installStreetClearance(project, native, session);
-  const routes = Object.values(native.routes).filter(route => route.mode === "car");
-  assert.equal(Object.values(native.bodies ?? {}).filter(body => !body.service).length, 10);
-  assert.equal(routes.length, 20);
-  assert.ok(routes.every(route => Object.values(route.clearance ?? {}).every(c => c.body && Number(c.path?.length) > 1)));
+  const carRoutes = Object.values(native.routes).filter(route => route.mode === "car");
+  const bikeRoutes = Object.values(native.routes).filter(route => route.mode === "bicycle");
+  const privateBodies = Object.entries(native.bodies ?? {}).filter(([, body]) => !body.service);
+  assert.equal(privateBodies.filter(([id]) => id.startsWith("car:")).length, 10);
+  assert.ok(privateBodies.filter(([id]) => id.startsWith("bicycle:")).length > 0);
+  assert.equal(carRoutes.length, 20);
+  assert.ok(bikeRoutes.length > 0);
+  assert.ok([...carRoutes, ...bikeRoutes].every(route => Object.values(route.clearance ?? {}).every(c => c.body && Number(c.path?.length) > 1)));
   assert.ok(Buffer.byteLength(source) < 1024 * 1024);
 });
 
@@ -125,7 +129,7 @@ test("only available starting bays get bodies, occupied destination bays can que
   const design = canalMetropolis(1),
     city = metropolisScene(design),
     router = createStreetRouter(city);
-  const capacity = router.parkingSpaces(home).length;
+  const capacity = router.parkingSpaces(home).filter((s) => s.kind !== "bicycle").length;
   const people = Array.from({ length: capacity + 2 }, (_, i) => "pilot-" + String(i).padStart(2, "0"));
   const first = design.people[0];
   assert.ok(first);
@@ -211,4 +215,22 @@ test("a Roman cart follows the composed regional road and the turnaround at the 
     assert.ok(Math.abs(angle(expected.heading, n(actual, 3))) < 0.025);
     assert.ok(Math.hypot(...expected.at.map((v, k) => v - n(actual, k))) < 0.025);
   }
+});
+
+test("bicycles emit slim road clearance bodies and reserve parked slots at origin and destination", () => {
+  const design = canalMetropolis(1),
+    native = world([driver], "bicycle"),
+    config = settings();
+  assert.equal(installStreetClearance(design, native, config), true);
+  const id = "bicycle:" + driver,
+    body = native.bodies?.[id],
+    clearance = native.routes.commute.clearance?.[driver];
+  assert.ok(body && clearance?.path && clearance.reverse_path);
+  assert.equal(clearance.body, id);
+  assert.equal(body.place, "apartment");
+  assert.ok(Array.isArray(body.size) && Number(body.size[0]) < 2.0 && Number(body.size[1]) < 0.8);
+  const slots = config.parking?.[id];
+  assert.ok(slots && slots[home] && slots[office] && slots[home] !== slots[office]);
+  assert.deepEqual(body.at, clearance.path[0]?.slice(1));
+  assert.deepEqual(clearance.path.at(-1)?.slice(1), clearance.reverse_path[0]?.slice(1));
 });

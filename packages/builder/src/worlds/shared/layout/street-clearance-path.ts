@@ -15,22 +15,26 @@ export const nativeRoadRange = (rows: ClearanceRows): [number, number] | undefin
 
 // A native route advances linearly in progress. Only a turn needs extra samples.
 // Measure position and heading at three places so inflections are represented too.
-export function streetClearancePath(path: SampledPath | null | undefined, fromDoor?: boolean, toDoor?: boolean): ClearanceRows | null {
+export function streetClearancePath(path: SampledPath | null | undefined, fromDoor?: boolean, toDoor?: boolean, coarse = false): ClearanceRows | null {
   if (!path?.driveRange) return null;
-  return stations(path, fromDoor, toDoor, path.driveRange);
+  return stations(path, fromDoor, toDoor, path.driveRange, coarse);
 }
 
 // A public service follows the entire directed leg between two stops.
-export function serviceStations(path: SampledPath): ClearanceRows {
-  return stations(path, false, false, { start: 0, end: path.length, entry: path.at(0), exit: path.at(1) });
+export function serviceStations(path: SampledPath, coarse = false): ClearanceRows {
+  return stations(path, false, false, { start: 0, end: path.length, entry: path.at(0), exit: path.at(1) }, coarse ? "detour" : false);
 }
 
-function stations(path: SampledPath, fromDoor: boolean | undefined, toDoor: boolean | undefined, range: DriveRange): ClearanceRows {
+function stations(path: SampledPath, fromDoor: boolean | undefined, toDoor: boolean | undefined, range: DriveRange, coarse: boolean | "detour" = false): ClearanceRows {
   const lead = fromDoor ? indoorTripFraction : 0;
   const span = 1 - lead - (toDoor ? indoorTripFraction : 0);
   const rows: ClearanceRows = [];
+  const posTol = coarse === "detour" ? 0.5 : coarse ? 0.22 : 0.022;
+  const yawTol = coarse === "detour" ? 0.9 : coarse ? 0.42 : 0.024;
+  const turnTol = coarse === "detour" ? 2.0 : coarse ? 1.5 : 0.5;
+  const pScale = 1e7;
   function add(progress: number, body: number[]): void {
-    const row = [round(progress, 1e8), ...body.map((v) => round(v, 1e5))];
+    const row = [round(progress, pScale), ...body.map((v) => round(v, 1e4))];
     if (rows.length && row[0] === rows.at(-1)![0]) rows[rows.length - 1] = row;
     else rows.push(row);
   }
@@ -43,8 +47,8 @@ function stations(path: SampledPath, fromDoor: boolean | undefined, toDoor: bool
     metres += leg.length;
     if (begin >= range.end || metres <= range.start) continue;
     if (["lane", "road", "junction", "regional-road"].includes(leg.surface ?? "")) {
-      start ??= round(progress(begin), 1e8);
-      end = round(progress(metres), 1e8);
+      start ??= round(progress(begin), pScale);
+      end = round(progress(metres), pScale);
     }
     if (!leg.curve) {
       const heading = Math.atan2(leg.to[2] - leg.from[2], leg.to[0] - leg.from[0]);
@@ -64,11 +68,11 @@ function stations(path: SampledPath, fromDoor: boolean | undefined, toDoor: bool
         turn = yaw(a[3], b[3]);
       function error(t: number, sample: Pose4): boolean {
         const position = Math.hypot(...([0, 1, 2] as const).map((i) => sample[i] - (a[i] + t * (b[i] - a[i]))));
-        return position > 0.012 || Math.abs(yaw(a[3] + t * turn, sample[3])) > 0.018;
+        return position > posTol || Math.abs(yaw(a[3] + t * turn, sample[3])) > yawTol;
       }
       if (
         level < 12 &&
-        (Math.abs(turn) > 0.36 ||
+        (Math.abs(turn) > turnTol ||
           error(0.5, center) ||
           error(0.25, at((lo + mid) / 2)) ||
           error(0.75, at((mid + hi) / 2)))
@@ -80,6 +84,26 @@ function stations(path: SampledPath, fromDoor: boolean | undefined, toDoor: bool
     fit(0, first, 1, at(1), 0);
   }
   add(1, pose(exit.at, exit.heading));
-  if (start !== undefined && end !== undefined && end > start) navigationRanges.set(rows, [start, end]);
-  return rows;
+  // Drop redundant intermediate rows that lie on the exact straight segment between their neighbors.
+  const pruned: ClearanceRows = rows.length <= 2 ? rows : [rows[0]!];
+  if (rows.length > 2) {
+    for (let i = 1; i < rows.length - 1; i++) {
+      const a = pruned.at(-1)!, b = rows[i]!, c = rows[i + 1]!;
+      const dt = c[0]! - a[0]!;
+      const sameHeading = Math.abs(yaw(a[4]!, b[4]!)) < 1e-4 && Math.abs(yaw(b[4]!, c[4]!)) < 1e-4;
+      if (dt > 0 && sameHeading && b[0]! !== start && b[0]! !== end) {
+        const t = (b[0]! - a[0]!) / dt;
+        const err = Math.hypot(
+          b[1]! - (a[1]! + t * (c[1]! - a[1]!)),
+          b[2]! - (a[2]! + t * (c[2]! - a[2]!)),
+          b[3]! - (a[3]! + t * (c[3]! - a[3]!)),
+        );
+        if (err < 0.002) continue;
+      }
+      pruned.push(b);
+    }
+    pruned.push(rows.at(-1)!);
+  }
+  if (start !== undefined && end !== undefined && end > start) navigationRanges.set(pruned, [start, end]);
+  return pruned;
 }

@@ -201,7 +201,7 @@ export function sampledPath(source: RoadLeg[]): SampledPath | null {
     }
     return pose(legs[lo]!, step - (ends[lo - 1] || 0));
   }
-  const isPrivateVehicle = (leg: RoadLeg) => leg.mode === "drive" || leg.mode === "cart";
+  const isPrivateVehicle = (leg: RoadLeg) => leg.mode === "drive" || leg.mode === "cart" || leg.mode === "cycle";
   const first = legs.findIndex(isPrivateVehicle);
   const last = legs.findLastIndex(isPrivateVehicle);
   const driveRange: DriveRange | null = first < 0 ? null : {

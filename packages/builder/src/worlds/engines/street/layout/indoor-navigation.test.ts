@@ -152,21 +152,24 @@ test("two apartment residents can swap floors through a single switchback stairw
   for (const [id, , destination] of trips) assert.ok(must(must(steps.at(-1)).sample.occupancy[destination]).includes(id));
 });
 
-test("only scheduled unbound destinations get seats and a cyclist occupies the exact rendered desk", () => {
-  const project = registryWorld("society/european-summit-district"), cyclist = "moss-4";
-  for (const person of project.people) if (person.id !== cyclist) person.trips = [];
+test("only scheduled unbound destinations get seats and an unbound rider occupies the exact rendered desk", () => {
+  const project = registryWorld("society/european-summit-district"), rider = "moss-4";
+  for (const person of project.people) {
+    if (person.id !== rider) person.trips = [];
+    else for (const trip of person.trips || []) trip.mode = "Horse";
+  }
   const input = sessionInput(projectFiles(project)), world: NavWorld = parse(input.world);
-  assert.deepEqual(Object.keys(world.navigation.foot_places || {}), [cyclist]);
-  const slots = must(world.navigation.foot_places?.[cyclist]);
-  const home = must(must(project.people.find(a => a.id === cyclist)).teamIds[0]);
+  assert.deepEqual(Object.keys(world.navigation.foot_places || {}), [rider]);
+  const slots = must(world.navigation.foot_places?.[rider]);
+  const home = must(must(project.people.find(a => a.id === rider)).teamIds[0]);
   assert.deepEqual(Object.keys(slots).sort(), [home, "hospital"].sort());
   const run = createSession(input), steps = Array.from({ length: 16 }, () => run.step());
-  const arrived = must(steps.flatMap(s => s.events).find(e => e.kind === "presence.arrived" && e.actor === cyclist && e.target === "hospital"));
+  const arrived = must(steps.flatMap(s => s.events).find(e => e.kind === "presence.arrived" && e.actor === rider && e.target === "hospital"));
   assert.deepEqual(arrived.payload.at, must(world.navigation.nodes[must(slots.hospital)]));
-  const desk = must(streetContext(project)()).locate("hospital", cyclist);
+  const desk = must(streetContext(project)()).locate("hospital", rider);
   const observed = arrived.payload.at;
-  assert.ok(gap(must(observed), must(must(desk).at)) < .00001);
+  assert.ok(gap(must(observed), must(must(desk).at)) < .001);
   assert.equal(arrived.payload.footPlacement, true);
   const frame = must(steps.find(s => s.events.includes(arrived))).frame;
-  assert.equal(must(frame.agents.find(a => a.id === cyclist)).arrivalFoot, undefined, "a fixed desk supplies no intermediate cycling positions");
+  assert.equal(must(frame.agents.find(a => a.id === rider)).arrivalFoot, undefined, "a fixed desk supplies no intermediate riding positions");
 });

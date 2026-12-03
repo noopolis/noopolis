@@ -120,7 +120,13 @@ export function walkingBindings(world: WalkWorld, session: WalkSession, streets:
     bindings.push({
       parts, bind: (declaration: Declaration) => {
         if (reverse) {
-          if (record[field]?.via) record[field].reverse_via = declaration.via;
+          const existingVia = record[field]?.via;
+          if (Array.isArray(existingVia)) {
+            const fwd = existingVia as [number, number][];
+            const rev = Array.isArray(declaration.via) ? (declaration.via as [number, number][]) : undefined;
+            const sameNodes = !!rev && fwd.length === rev.length && fwd.every(([, node], i) => node === rev[rev.length - 1 - i]![1]);
+            if (!sameNodes) record[field]!.reverse_via = declaration.via;
+          }
         } else record[field] = declaration;
       }
     });
@@ -143,7 +149,7 @@ export function walkingBindings(world: WalkWorld, session: WalkSession, streets:
         const from = endpoint(fromId, driver), to = endpoint(toId, driver);
         if (!rows || !first || !last || !from || !to) return;
         const trip = router(from.siteId, to.siteId, route.mode, { vehicleId: bodyId, fromParking: first, toParking: last });
-        if (!trip?.driveRange || (!nativeRoadRange(rows) && !sameCourse?.(rows, streetClearancePath(trip, !!from.door, !!to.door)))) return;
+        if (!trip?.driveRange || (!nativeRoadRange(rows) && !sameCourse?.(rows, streetClearancePath(trip, !!from.door, !!to.door, route.mode?.toLowerCase() === "bicycle")))) return;
         return { ...privateApproaches(trip, from, to), from, to };
       }
       const outward = parked(route.from, route.to, body.path);

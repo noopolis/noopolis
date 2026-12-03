@@ -118,6 +118,15 @@ test("occupied cars, buses and trams emit seated riders on interior seats and a 
   assert.equal(parkedCar.canopy, undefined);
   assert.equal(emptyBus.riders, undefined);
   assert.notEqual(drivingCar.mesh, parkedCar.mesh, "an occupied car uses the open-cabin mesh");
+  const [parkedBike, ridingBike] = trafficInstances([
+    pose("cycle", { id: "bicycle:alice", driver: "alice", parked: true }),
+    pose("cycle", { id: "bicycle:alice", driver: "alice", parked: false }),
+  ]);
+  assert.ok(parkedBike && ridingBike);
+  assert.equal(parkedBike.body, undefined, "a parked bicycle has no seated rider");
+  assert.equal(ridingBike.body?.posture, "riding", "a riding bicycle carries its rider on the saddle");
+  assert.notEqual(parkedBike.mesh, ridingBike.mesh, "parked and riding bicycles use distinct templates");
+  assert.ok(dimensions(parkedBike)[1] < dimensions(ridingBike)[1], "a parked bicycle is shorter without a seated rider");
   assert.notEqual(busyBus.mesh, emptyBus.mesh, "an occupied bus uses the open-cabin mesh");
   assert.equal(drivingCar.riders?.length, 1);
   assert.equal(drivingCar.riders?.[0]?.id, "alice");

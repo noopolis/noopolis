@@ -30,7 +30,7 @@ interface LaneMarks {
 interface RoutePart { from: number; to: number; start: number; end: number; lane?: LaneMarks }
 
 const tolerance = .00005;
-const round = (n: number) => Math.round(n * 1e5) / 1e5;
+const round = (n: number) => Math.round(n * 1e4) / 1e4;
 const along = (point: Pose, lane: Axis) => point[0]! * lane.dx + point[2]! * lane.dz;
 const across = (point: Pose, lane: Axis) => -point[0]! * lane.dz + point[2]! * lane.dx;
 const fullTurn = 2 * Math.PI;
@@ -114,7 +114,7 @@ function connectLaneMarks(lane: LaneMarks, link: (from: number, to: number, sect
 function routeMarks(parts: RoutePart[]): Via {
   const via: Via = [];
   function mark(progress: number, id: number) {
-    const time = Math.round(progress * 1e8) / 1e8;
+    const time = Math.round(progress * 1e7) / 1e7;
     const last = via.at(-1);
     if (!last || (id !== last[1] && time > last[0])) via.push([time, id]);
   }

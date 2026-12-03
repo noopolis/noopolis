@@ -29,7 +29,7 @@ interface FleetRouter {
 
 type Locate = (place: string, actor: string) => { siteId?: string; offstage?: boolean };
 
-const privateModes = new Map([["car", "drive"], ["cart", "cart"]]);
+const privateModes = new Map([["car", "drive"], ["cart", "cart"], ["bicycle", "cycle"]]);
 const bodyPose = (at: unknown): at is number[] => Array.isArray(at) && at.length === 4 && at.every(Number.isFinite);
 
 // New runs provide the physical pose. Older route-only runs use their driver's

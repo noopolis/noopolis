@@ -60,7 +60,7 @@ function localState(project: Society) {
 function availableLocal(id: string, network: StreetNetwork | null | undefined): boolean {
   if (id === "walk" || network === undefined) return true;
   if (!network) return false;
-  if (id === "car" || id === "cart") return network.parking.size >= 2;
+  if (id === "car" || id === "cart" || id === "bicycle") return network.parking.size >= 2;
   if (id === "boat") return network.stops.boat.length >= 2 && !!network.river.edges.length;
   return !!network.road.edges.length;
 }
@@ -109,7 +109,7 @@ export function createWorldTripModes(project: Society): (from: string, to: strin
     const found = modes.filter(mode => {
       const id = travelModeId(mode);
       if (has(publicModes, id)) return !!transitJourney(router)(id, start, end);
-      const parked = id === "car" || id === "cart";
+      const parked = id === "car" || id === "cart" || id === "bicycle";
       return !!router(start, end, id, parked ? { vehicleId: actor } : undefined);
     });
     routes.set(key, found);

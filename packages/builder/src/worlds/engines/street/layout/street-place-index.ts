@@ -74,7 +74,7 @@ function districtAt(areas: readonly Footprint[], x: number, z: number): string |
   return undefined;
 }
 
-const plurals: Readonly<Record<string, string>> = { bus: "buses", car: "cars", drive: "cars", tram: "trams", train: "trains", cart: "carts" };
+const plurals: Readonly<Record<string, string>> = { bus: "buses", car: "cars", drive: "cars", bicycle: "bicycles", cycle: "bicycles", tram: "trams", train: "trains", cart: "carts" };
 
 export function vehiclePlace(vehicle: TrackedVehicle, names: VehicleNames): PlaceEntry {
   const { name, kind } = vehicleDescription(vehicle, names);

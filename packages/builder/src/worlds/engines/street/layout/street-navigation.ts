@@ -63,7 +63,7 @@ export function installStreetNavigation(world: NavigationWorld, session: Navigat
         const trip = router(leave.siteId, arrive.siteId, route.mode, {
           vehicleId: clearance.body!, fromParking: first, toParking: last,
         });
-        return streetClearancePath(trip, !!leave.door, !!arrive.door);
+        return streetClearancePath(trip, !!leave.door, !!arrive.door, route.mode?.toLowerCase() === "bicycle");
       }
       attach(clearance, "path", "via", () => parkedCourse(route.from, route.to));
       attach(clearance, "reverse_path", "reverse_via", () => parkedCourse(route.to, route.from));
