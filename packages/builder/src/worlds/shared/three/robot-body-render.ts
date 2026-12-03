@@ -259,7 +259,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
       }
     }
     if (item.canopy) {
-      const alpha = (focused ? Math.min(item.canopy.alpha, .16) : item.canopy.alpha) * (item.alpha ?? 1);
+      const alpha = (focused ? Math.min(item.canopy.alpha, .14) : item.canopy.alpha) * (item.alpha ?? 1);
       expanded.push({ mesh: item.canopy.mesh, id: (item.id ?? "vehicle") + "/canopy", at: item.at, scale: item.scale,
         turn: item.turn, step: 0, ink: item.ink, alpha });
     }

@@ -105,29 +105,30 @@ test("colors share vehicle meshes, joined passengers share their ride, and the c
   assert.equal(trafficVisible({ ...first, at: [25, 0, 10] }, cam), false);
 });
 
-test("occupied cars, buses and trams emit seated riders on interior seats and a translucent canopy", () => {
-  const [parkedCar, drivingCar, emptyBus, busyBus, busyTram] = trafficInstances([
+test("occupied cars, buses, trams and trains emit visible interiors, seated riders and a translucent canopy", () => {
+  const [parkedCar, drivingCar, emptyBus, busyBus, busyTram, emptyTrain, busyTrain] = trafficInstances([
     pose("drive", { id: "car-1", driver: "alice", parked: true }),
     pose("drive", { id: "car-2", driver: "alice", parked: false, heading: Math.PI / 2 }),
     pose("bus", { id: "bus-0", service: "line-1", passengers: [] }),
     pose("bus", { id: "bus-1", service: "line-1", passengers: ["bob", "cara"], heading: 0 }),
     pose("tram", { id: "tram-1", service: "line-2", passengers: ["dan", "eve", "fay"], heading: Math.PI }),
+    pose("train", { id: "train-0", service: "rail-1", passengers: [] }),
+    pose("train", { id: "train-1", service: "rail-1", passengers: ["bob", "cara"], heading: 0 }),
   ]);
-  assert.ok(parkedCar && drivingCar && emptyBus && busyBus && busyTram);
+  assert.ok(parkedCar && drivingCar && emptyBus && busyBus && busyTram && emptyTrain && busyTrain);
   assert.equal(parkedCar.riders, undefined);
   assert.equal(parkedCar.canopy, undefined);
   assert.equal(emptyBus.riders, undefined);
+  assert.equal(emptyTrain.riders, undefined);
   assert.notEqual(drivingCar.mesh, parkedCar.mesh, "an occupied car uses the open-cabin mesh");
-  const [parkedBike, ridingBike] = trafficInstances([
-    pose("cycle", { id: "bicycle:alice", driver: "alice", parked: true }),
-    pose("cycle", { id: "bicycle:alice", driver: "alice", parked: false }),
-  ]);
-  assert.ok(parkedBike && ridingBike);
-  assert.equal(parkedBike.body, undefined, "a parked bicycle has no seated rider");
-  assert.equal(ridingBike.body?.posture, "riding", "a riding bicycle carries its rider on the saddle");
-  assert.notEqual(parkedBike.mesh, ridingBike.mesh, "parked and riding bicycles use distinct templates");
-  assert.ok(dimensions(parkedBike)[1] < dimensions(ridingBike)[1], "a parked bicycle is shorter without a seated rider");
-  assert.notEqual(busyBus.mesh, emptyBus.mesh, "an occupied bus uses the open-cabin mesh");
+  assert.equal(busyBus.mesh, emptyBus.mesh, "empty and occupied buses share the open-cabin interior mesh");
+  assert.equal(busyTrain.mesh, emptyTrain.mesh, "empty and occupied trains share the open-cabin interior mesh");
+  assert.ok(emptyBus.canopy && emptyBus.canopy.alpha > 0 && emptyBus.canopy.alpha < 1, "an empty bus keeps its translucent canopy");
+  assert.ok(emptyTrain.canopy && emptyTrain.canopy.alpha > 0 && emptyTrain.canopy.alpha < 1, "an empty train keeps its translucent canopy");
+  assert.ok(busyTrain.canopy && busyTrain.canopy.alpha > 0 && busyTrain.canopy.alpha < 1);
+  assert.deepEqual(busyTrain.riders?.map(r => r.id), ["bob", "cara"]);
+  assert.ok(busyTrain.riders?.every(r => r.posture === "seated"));
+  assert.notDeepEqual(busyTrain.riders?.[0]?.at, busyTrain.riders?.[1]?.at, "train passengers sit in separate seats");
   assert.equal(drivingCar.riders?.length, 1);
   assert.equal(drivingCar.riders?.[0]?.id, "alice");
   assert.equal(drivingCar.riders?.[0]?.posture, "riding");
@@ -138,10 +139,27 @@ test("occupied cars, buses and trams emit seated riders on interior seats and a 
   assert.notDeepEqual(busyBus.riders?.[0]?.at, busyBus.riders?.[1]?.at, "bus passengers sit in separate seats");
   assert.deepEqual(busyTram.riders?.map(r => r.id), ["dan", "eve", "fay"]);
   assert.ok(busyTram.canopy && busyTram.canopy.alpha < 1);
-  for (const occupied of [drivingCar, busyBus, busyTram]) {
+  for (const occupied of [drivingCar, busyBus, busyTram, emptyTrain, busyTrain]) {
     const [length, height, width] = dimensions(occupied);
     assert.ok(length > 1 && height > .7 && width > .8);
   }
+});
+
+test("riding bicycles emit visible bicycle geometry plus a seated rider while parked bikes stay riderless", () => {
+  const [parkedBike, ridingBike] = trafficInstances([
+    pose("cycle", { id: "bicycle:alice", driver: "alice", parked: true }),
+    pose("cycle", { id: "bicycle:alice", driver: "alice", parked: false }),
+  ]);
+  assert.ok(parkedBike && ridingBike);
+  assert.equal(parkedBike.body, undefined, "a parked bicycle has no seated rider");
+  assert.ok(parkedBike.mesh.faces.length > 0 && parkedBike.mesh.vertices.length > 0);
+  assert.equal(ridingBike.body?.posture, "riding", "a riding bicycle carries its rider on the saddle");
+  const carrier = ridingBike.body?.carrierMesh;
+  assert.ok(carrier && carrier.faces.length > 0 && carrier.vertices.length > 0, "a riding bicycle emits visible carrier mesh geometry");
+  assert.equal(carrier.faces.length, parkedBike.mesh.faces.length, "the riding carrier matches the full bicycle frame and wheels");
+  assert.ok(ridingBike.mesh.faces.length > parkedBike.mesh.faces.length, "the distant riding bicycle includes both bike and seated rider");
+  assert.notEqual(parkedBike.mesh, ridingBike.mesh, "parked and riding bicycles use distinct templates");
+  assert.ok(dimensions(parkedBike)[1] < dimensions(ridingBike)[1], "a parked bicycle is shorter without a seated rider");
 });
 
 // What the bundled scene exposes to the page, and the pixel counts it reports.

@@ -207,12 +207,15 @@ function robot(m: MeshSink, { hardware: h, enamel }: Pick<Style, "hardware" | "e
 }
 
 function cycle(m: MeshSink, style: Style): void {
-  for (const x of [-.54, .56]) wheel(m, x, .304, 0, .30, .064, true);
-  profile(m, [[-.55, .30], [-.13, .61], [.05, .31], [-.47, .30]], .07, "#466662");
-  profile(m, [[-.07, .33], [.41, .65], [.48, .68], [.025, .29]], .062, style.enamel);
-  profile(m, [[.40, .80], [.58, .29], [.53, .26], [.34, .79]], .066, "#516862");
-  m.box(.37, .755, 0, .09, .055, .37, chrome);
-  m.box(-.15, .605, 0, .28, .053, .18, "#594d40");
+  for (const x of [-.54, .56]) wheel(m, x, .304, 0, .30, .10, true);
+  profile(m, [[-.55, .30], [-.13, .61], [.05, .31], [-.47, .30]], .095, style.enamel);
+  profile(m, [[-.07, .33], [.41, .65], [.48, .68], [.025, .29]], .09, style.enamel);
+  profile(m, [[.40, .80], [.58, .29], [.53, .26], [.34, .79]], .092, "#4d645e");
+  m.box(.37, .755, 0, .10, .065, .46, chrome);
+  m.box(.48, .69, 0, .06, .06, .08, illuminated("#fff2ba"));
+  m.box(-.15, .605, 0, .30, .06, .20, "#6b5340");
+  m.box(-.54, .61, 0, .32, .045, .16, "#4d645e");
+  m.box(-.70, .61, 0, .04, .055, .08, "#d95b4e");
   if (!style.parked && !style.bare) robot(m, style, -.1, .48, true);
 }
 
@@ -255,6 +258,8 @@ const openBuild: Readonly<Record<EnclosedVehicleModel, (m: MeshSink, style: Styl
 
 const isEnclosed = (model: DrawnModel): model is EnclosedVehicleModel =>
   model === "car" || model === "bus" || model === "tram" || model === "train";
+const isTransit = (model: DrawnModel): model is "bus" | "tram" | "train" =>
+  model === "bus" || model === "tram" || model === "train";
 
 function seatedRobotMesh(hardware: RobotHardware): CityMesh {
   const key = ["robot/seated", hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0].join("/");
@@ -345,7 +350,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
         };
       });
     }
-    const open = !!riders?.length;
+    const open = !!riders?.length || isTransit(model);
     const stride = pose.stride;
     const gaitStep = typeof pose.step === "number" && Number.isFinite(pose.step)
       ? pose.step
@@ -359,9 +364,9 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
         : body?.posture === "seated" ? seatedRobotMesh(hardware)
           : template(model, mode, hardware, pose.parked, false, open) };
     if (body) instance.body = body;
-    if (riders?.length && isEnclosed(model)) {
-      instance.riders = riders;
-      instance.canopy = { mesh: vehicleCanopyMesh(model, mode), alpha: .24 };
+    if (open && isEnclosed(model)) {
+      if (riders?.length) instance.riders = riders;
+      instance.canopy = { mesh: vehicleCanopyMesh(model, mode), alpha: .20 };
     }
     if (pose.footFlow) instance.footFlow = pose.footFlow;
     if (pose.alpha !== undefined) instance.alpha = pose.alpha;
