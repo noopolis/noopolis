@@ -111,49 +111,59 @@ export function prepareStreetParking(network: ParkingNetwork, { scale = 1, build
   const lanes = runs(network.road.edges, ["lane", "road"], true);
   if (!lanes.length) return;
   const sidewalks = runs(network.walk.edges, ["sidewalk", "footpath", "pavement"], false);
-  const occupied = parkingObstacles(), spaces = parkingClearance();
+  const occupied = parkingObstacles(), crossingBuffer = parkingObstacles(), spaces = parkingClearance();
   const length = (network.roman ? 3.22 : 2.48) * scale, width = 1.22 * scale;
   const pull = length * 1.13, pitch = pull * 2 + .05 * scale;
   for (const e of network.road.edges) occupied.add(corridor(e.from, e.to, .66 * scale));
   for (const e of network.track.edges) occupied.add(corridor(e.from, e.to, .68 * scale));
   for (const e of network.river.edges) occupied.add(corridor(e.from, e.to, .5 * scale));
-  for (const e of network.walk.edges) occupied.add(corridor(e.from, e.to, e.surface === "crossing" ? .54 : .34));
+  for (const e of network.walk.edges) {
+    occupied.add(corridor(e.from, e.to, e.surface === "crossing" ? .54 : .34));
+    if (e.surface === "crossing") crossingBuffer.add(corridor(e.from, e.to, 2.2 * scale));
+  }
   for (const { x, z, shell } of buildings) if (shell)
     occupied.add(rectangle(x, z, 1, 0, shell.width / 2 + .08, shell.depth / 2 + .08));
   if (water && bounds) occupied.add(rectangle((water[0] + water[1]) / 2, (bounds[2] + bounds[3]) / 2, 1, 0,
     (water[1] - water[0]) / 2, (bounds[3] - bounds[2]) / 2));
   const footPins = new Map<StreetEdge, Point3[]>(), roadPins = new Map<StreetEdge, Point3[]>();
-  function placeBays(bayLength: number, bayWidth: number, pull: number, pitch: number, prefix: string, kind: "car" | "bicycle", hugSidewalk: boolean, skipEvery = 0): void {
+  function placeBays(bayLength: number, bayWidth: number, pull: number, pitch: number, prefix: string, kind: "car" | "bicycle", offStreet: boolean, skipEvery = 0): void {
     let placed = 0;
     for (const lane of lanes) for (const sidewalk of sidewalks) {
       if (sidewalk.axis !== lane.axis) continue;
       const side = Math.sign(sidewalk.c - lane.c), gap = Math.abs(sidewalk.c - lane.c);
       if (side !== lane.sign || gap > 4.6 * scale) continue;
       const roadside = .66 * scale + bayWidth / 2 + .055, pavement = .34 + bayWidth / 2 + .055;
-      if (gap < roadside + pavement) continue;
-      const normal = hugSidewalk
-        ? sidewalk.c - side * pavement
+      if (!offStreet && gap < roadside + pavement) continue;
+      const normal = offStreet
+        ? sidewalk.c + side * (.34 + bayWidth / 2 + .14 * scale)
         : lane.c + side * (roadside + (gap - roadside - pavement) / 2);
-      const lo = Math.max(lane.lo, sidewalk.lo) + pull + .3 * scale;
-      const hi = Math.min(lane.hi, sidewalk.hi) - pull - .3 * scale;
+      const endInset = offStreet ? 4.2 * scale : .3 * scale;
+      const lo = Math.max(lane.lo, sidewalk.lo) + pull + endInset;
+      const hi = Math.min(lane.hi, sidewalk.hi) - pull - endInset;
       const heading = Math.atan2(lane.uz * lane.sign, lane.ux * lane.sign);
       const point = (along: number, cross: number, y: number): Point3 => [along * lane.ux - cross * lane.uz, y, along * lane.uz + cross * lane.ux];
       for (let along = lo; along <= hi + epsilon;) {
         const center = point(along, normal, 0);
         const [body, turn] = clearanceArea(center, heading, bayLength, bayWidth, point(along + pull, lane.c, 0));
-        const [l, r, n, f] = body.bounds;
+        const pad = offStreet
+          ? rectangle(center[0], center[2], Math.cos(heading), Math.sin(heading), bayLength / 2 + .1 * scale, bayWidth / 2 + .08 * scale)
+          : body;
+        const [l, r, n, f] = pad.bounds;
         const fits = !bounds || l >= bounds[0] && r <= bounds[1] && n >= bounds[2] && f <= bounds[3];
-        if (!fits || occupied.touches(body) || !spaces.clear(body, turn)) { along += .42 * scale; continue; }
+        if (!fits || occupied.touches(pad) || (offStreet && crossingBuffer.touches(pad)) || !spaces.clear(body, turn)) { along += .42 * scale; continue; }
         placed++;
         if (skipEvery > 0 && placed % skipEvery === 0) { along += pitch; continue; }
         const enter = pin(lane, along - lane.sign * pull, roadPins);
         const leave = pin(lane, along + lane.sign * pull, roadPins);
         const foot = pin(sidewalk, along, footPins);
-        center[1] = (enter[1] + leave[1]) / 2;
+        center[1] = offStreet ? foot[1] : (enter[1] + leave[1]) / 2;
         const path = (end: Point3, dir: number): Point3[] => {
-          const offset = (t: number, lateral: number) => point(along + dir * lane.sign * pull * t, normal + (lane.c - normal) * lateral,
-            center[1] + (end[1] - center[1]) * t);
-          const pts = [center, offset(.20, 0), offset(.80, 1), end];
+          const offset = (t: number, lateral: number, y: number) =>
+            point(along + dir * lane.sign * pull * t, normal + (lane.c - normal) * lateral, y);
+          const pts = offStreet
+            ? [center, offset(.24, 0, center[1]), offset(.78, 1, end[1]), end]
+            : [center, offset(.20, 0, center[1] + (end[1] - center[1]) * .20),
+                offset(.80, 1, center[1] + (end[1] - center[1]) * .80), end];
           return dir < 0 ? pts.reverse() : pts;
         };
         const id = prefix + "/" + Math.round(center[0] * 1000) + "/" + Math.round(center[2] * 1000);
@@ -167,7 +177,7 @@ export function prepareStreetParking(network: ParkingNetwork, { scale = 1, build
   placeBays(length, width, pull, pitch, "bay", "car", false, network.roman ? 0 : 4);
   if (!network.roman) {
     const bikeLength = 1.76 * scale, bikeWidth = .66 * scale, bikePull = bikeLength * .9;
-    placeBays(bikeLength, bikeWidth, bikePull, bikePull * 2 + .24 * scale, "bike", "bicycle", true);
+    placeBays(bikeLength, bikeWidth, bikePull, bikePull * 2 + 2.8 * scale, "bike", "bicycle", true);
   }
   if (!network.parking.size) return;
   network.walk = subdivide(network.walk, footPins);
