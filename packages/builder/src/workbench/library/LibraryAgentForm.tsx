@@ -2,7 +2,7 @@
 import * as React from "react";
 import { assetKinds, isAssetKind, isProfileAsset, mergeConnections, type LibraryAsset, type Person, type Toolset } from "@noopolis/model";
 import { assetConnections, catalog, sharedItems, type LibraryItem, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Choice } from "../../ui/components.ts";
+import { Icon } from "../../ui/components.ts";
 import { personForm } from "../shared/index.ts";
 import type { LibraryStore, SavedEntry } from "./library-store.ts";
 
@@ -72,6 +72,42 @@ function PresetPicker({ title, name, target, choices, resolve, loading }: Preset
   );
 }
 
+function ToolPicker({ tools, initial }: { tools: Offer[]; initial: readonly string[] }): React.JSX.Element {
+  const [selected, setSelected] = React.useState<string[]>([...initial]);
+  const toggle = (id: string): void => {
+    setSelected((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+  return (
+    <div className="agent-tab-stack">
+      <p className="agent-section-hint">Attach toolsets and connections this agent brings into any society.</p>
+      <div className="agent-chip-grid" role="group" aria-label="Tools and connections">
+        {tools.map((asset) => {
+          const active = selected.includes(asset.id);
+          return (
+            <button
+              key={asset.id}
+              type="button"
+              className="agent-group-card"
+              aria-pressed={active}
+              onClick={() => toggle(asset.id)}
+            >
+              <span className="agent-group-icon"><Icon name="settings" /></span>
+              <span className="agent-group-copy">
+                <strong className="t-clip">{asset.name}</strong>
+                <small className="t-clip">{isAssetKind(asset.kind) ? assetKinds[asset.kind] : "Toolset"}</small>
+              </span>
+              <span className="agent-group-check" aria-hidden="true">
+                {active && <Icon name="check" />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {selected.map((id) => <input key={id} type="hidden" name="profile-tool" value={id} />)}
+    </div>
+  );
+}
+
 export interface LibraryAgentOptions {
   profile: Person | null;
   original: SavedEntry | null;
@@ -97,16 +133,7 @@ export function editLibraryAgent({ profile, original, data, libraries, onSaved }
     const choices = entries.filter((entry) => entry.kind === kind);
     return choices.length ? <PresetPicker title={title} name={key + "Preset"} target={key} choices={choices} resolve={resolve} loading={loading} /> : undefined;
   };
-  const toolsPanel = (
-    <details className="profile-details">
-      <summary>Tools and connections</summary>
-      {[...tools.values()].map((a) => (
-        <Choice key={a.id} name="profile-tool" value={a.id} defaultChecked={attachments.has(a.id)}>
-          <span>{a.name} <small>({isAssetKind(a.kind) ? assetKinds[a.kind] : "Toolset"})</small></span>
-        </Choice>
-      ))}
-    </details>
-  );
+  const toolsPanel = <ToolPicker tools={[...tools.values()]} initial={[...attachments.keys()]} />;
 
   const dialog = personForm(null, profile, null, async (fields, values) => {
     const selected = await Promise.all(values.getAll("profile-tool").map(String).map(async (id): Promise<Toolset> => {
