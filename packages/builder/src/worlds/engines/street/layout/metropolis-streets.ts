@@ -30,6 +30,17 @@ function plaza(m: CitySolids, x: number, z: number, roman: boolean): void {
   m.oval(x, .94, z, .49, .41, "#eddbb4");
 }
 
+function flankBlock(mesh: CitySolids, x: number, z: number, w: number, d: number, roman: boolean): void {
+  pavingBox(mesh, x, .043, z, w, .23, d, roman ? "#e3c89e" : "#c9c7ad");
+  mesh.ground(x, z, w - 1.55, d - 1.55, .277, roman ? "#dfbc91" : "#a8be93");
+  mesh.ground(x, z, w - .16, 1.15, .281, roman ? "#d0ac85" : "#dad2b6");
+  mesh.ground(x, z, 1.2, d - .15, .282, roman ? "#d0ac85" : "#dad2b6");
+  mesh.oval(x, .302, z, Math.min(2.1, w * .15), Math.min(1.5, d * .1), "#e6d7b9", 12);
+  mesh.oval(x, .318, z, Math.min(1.7, w * .12), Math.min(1.15, d * .08), "#75a9a3", 12);
+  mesh.box(x, .32, z, .41, .61, .38, "#d0b68b");
+  mesh.oval(x, .94, z, .49, .41, "#eddbb4");
+}
+
 function canalMesh(m: CitySolids, city: MetropolisLayout, roman: boolean): void {
   const { canalX: x, canalWidth: width, blocks, streetWidth, bounds: [,, near, far] } = city;
   if (x === null) return;
@@ -104,7 +115,10 @@ export function metropolisMesh(city: MetropolisLayout, romanLayout: boolean, dre
   // Each shell occupies one contiguous mesh span for the shared cutaway renderer.
   for (const p of city.buildings.values()) metropolisBuilding(mesh, p, roman, dressing);
   for (const placed of metropolisBlockTrees(city, roman, rail)) tree(mesh, placed, roman);
-  if (city.hub) transitHubMesh(mesh, city.hub, transitSize("bus", 1));
+  if (city.hub) {
+    for (const flank of city.hub.flanks) flankBlock(mesh, flank.x, flank.z, flank.width, flank.depth, roman);
+    transitHubMesh(mesh, city.hub, transitSize("bus", 1));
+  }
   city.streetPaths = metropolisPaths(city, romanLayout);
   paintStreetPaths(mesh, city.streetPaths, city, true, roman, dressing);
   return mesh;

@@ -85,6 +85,13 @@ export function neighborhoodBlockTrees(city: NeighborhoodLayout): StreetTree[] {
       }
     }
   }
+  for (const flank of city.hub?.flanks ?? []) {
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        trees.push(neighborhoodTree(flank.x + sx * flank.width * 0.27, flank.z + sz * flank.depth * 0.28, (sx > 0 ? 1 : 0) + (sz > 0 ? 2 : 0), 0.3, 1.15));
+      }
+    }
+  }
   return trees;
 }
 
@@ -114,6 +121,13 @@ export function metropolisBlockTrees(city: MetropolisLayout, roman: boolean, ded
       const innerZ = Math.abs(site.z - z) - (site.shell.depth / 2 + 0.18);
       const tz = z + side * (innerZ >= 2.1 ? 1.4 : 1.15);
       trees.push(metropolisTree(x + sx * (w / 2 - 1.9), tz, i + lot, roman));
+    }
+  }
+  for (const [k, flank] of (city.hub?.flanks ?? []).entries()) {
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        trees.push(metropolisTree(flank.x + sx * flank.width * 0.28, flank.z + sz * flank.depth * 0.28, k + (sx > 0 ? 1 : 0) + (sz > 0 ? 2 : 0), roman));
+      }
     }
   }
   return trees;

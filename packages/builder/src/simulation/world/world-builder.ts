@@ -2,8 +2,9 @@ import type { Person, Society } from "@noopolis/model";
 import { applyDailyRoutines, routineCandidates } from "./daily-routines.ts";
 import { applyWorldActivities, type ActivityChoices } from "./world-activities.ts";
 import { resizeWorldPopulation, sealWorldPopulation } from "./world-population.ts";
-import { applyWorldTransport, readWorldTransport, type TransportPatch } from "./world-transport.ts";
+import { applyWorldTransport, type TransportPatch } from "./world-transport.ts";
 import type { FacilityChoices, PopulationInfo } from "./world-types.ts";
+import { plottedLandGrounded, streetContext, transitCapacity } from "../../worlds/contract/index.ts";
 
 // The totals typed into the world builder: whole numbers as text or numbers, absent when untouched.
 export interface WorldTotals { houses?: unknown; agents?: unknown }
@@ -49,7 +50,8 @@ export interface ExpandedStreetLayout {
 }
 
 // Expands the street layout by adding houses and residents until the street grid has enough
-// bus bays and stops for targetBuses, returning null when the project size ceiling is reached.
+// bus bays and stops for targetBuses, returning null when the project size ceiling is reached
+// or when the city has no grounded plotted land to expand onto.
 export function expandStreetLayoutForBuses(
   project: Society,
   info: PopulationInfo,
@@ -57,7 +59,9 @@ export function expandStreetLayoutForBuses(
   targetBuses: number,
   facilities: FacilityChoices = {},
 ): ExpandedStreetLayout | null {
-  if (!info.supportsHouses) return null;
+  if (!info.supportsHouses || targetBuses <= 0) return null;
+  const baseStreets = streetContext(project)();
+  if (!baseStreets || !plottedLandGrounded(baseStreets.city)) return null;
   const maxAdd = Math.min(info.maxHouses - current.houses, info.maxAgents - current.agents);
   if (maxAdd <= 0) return null;
   const probe = (add: number): number => {
@@ -67,7 +71,9 @@ export function expandStreetLayoutForBuses(
       info,
       facilities,
     );
-    return readWorldTransport(draft, { capacity: true }).buses.max ?? 0;
+    const streets = streetContext(draft)();
+    if (!streets || !plottedLandGrounded(streets.city)) return 0;
+    return transitCapacity(draft, streets).maxBuses;
   };
   let lo = 0;
   let hi = 0;

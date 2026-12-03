@@ -23,9 +23,17 @@ export function transitHubMesh(mesh: CitySolids, hub: TransitHub, busSize: numbe
   const s = hub.scale, top = hub.height + 0.006, [length = 0, width = 0] = busSize;
   const north = Math.min(hub.zA, hub.zB) + hub.roadHalf, south = Math.max(hub.zA, hub.zB) - hub.roadHalf;
   mesh.tag(hub.id);
-  // Apron west of the driveway, with one painted stall per parked bus.
-  const apronEast = hub.x - hub.roadHalf, apronWest = hub.left + 0.3 * s;
-  mesh.ground((apronEast + apronWest) / 2, (north + south) / 2, apronEast - apronWest, south - north, top - 0.004, "#6d777a");
+  // Apron west of the driveway, framed by a raised curbed lot border so the
+  // terminal sits on a plotted city parcel rather than bare road asphalt.
+  const apronEast = hub.x - hub.roadHalf, apronWest = hub.left;
+  const apronSpanX = apronEast - apronWest, apronSpanZ = south - north;
+  const apronCx = (apronEast + apronWest) / 2, apronCz = (north + south) / 2;
+  const border = 0.34 * s;
+  mesh.ground(apronCx, apronCz, apronSpanX, apronSpanZ, top - 0.004, "#6d777a");
+  mesh.box(apronWest + border / 2, 0.043, apronCz, border, 0.23, apronSpanZ, "#c9c7ad");
+  mesh.box(apronCx, 0.043, north + border / 2, apronSpanX, 0.23, border, "#c9c7ad");
+  mesh.box(apronCx, 0.043, south - border / 2, apronSpanX, 0.23, border, "#c9c7ad");
+  mesh.ground(apronWest + border / 2, apronCz, border * 0.55, Math.max(0.2, apronSpanZ - border * 2), 0.279, "#aabc8c");
   for (const stall of hub.stalls) stallMarking(mesh, [stall[0], top, stall[2], stall[3]], length, width);
   // Arrows on the northbound lane show the one-way loop through the bay.
   for (const z of [hub.z + 8 * s, hub.z - 8 * s]) {
