@@ -4,6 +4,7 @@ import { orbitScope, projectCamera, type OrbitNode, type OrbitScope, type Societ
 import type { WorldActions, WorldInspect, WorldUi, WorldView } from "../../../contract/world-engine.ts";
 import { drawIcons } from "../../../../ui/index.ts";
 import { bindOrbitInput } from "../../../shared/view/orbit-input.ts";
+import { orbitFloorPivot, panForOrbitPivot } from "../../../shared/three/orbit-camera.ts";
 import { cameraFlight } from "../../../shared/view/camera-flight.ts";
 import { drawRobotAvatars } from "../../../shared/view/robot-avatars.ts";
 import { orbitLayout, type OrbitLayoutResult } from "../layout/orbit-layout.ts";
@@ -192,7 +193,16 @@ export function orbitView(canvas: HTMLCanvasElement, s: Society, u: OrbitUi, ins
   }, { signal });
   const tools = stage?.querySelector<HTMLElement>(".orbit-tools");
   if (!tools) throw Error("The world pane has no camera tools");
-  bindOrbitInput(space, u, tools, { draw, zoom, open, fit, up, interrupt: flight.cancel }, signal);
+  let orbitPivot: { x: number; y: number; z: number } | null = null;
+  function orbitStart(): void {
+    orbitPivot = layout ? orbitFloorPivot(u, layout.unit * u.zoom, u.orbitPan) : null;
+  }
+  function orbit(): void {
+    if (!orbitPivot || !layout) return;
+    const pan = panForOrbitPivot(orbitPivot, u, layout.unit * u.zoom);
+    if (pan) u.orbitPan = pan;
+  }
+  bindOrbitInput(space, u, tools, { draw, zoom, open, fit, up, interrupt: flight.cancel, orbitStart, orbit }, signal);
   load();
   draw();
   return {

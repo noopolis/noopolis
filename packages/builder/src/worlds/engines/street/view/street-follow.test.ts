@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Society } from "@noopolis/model";
 import { plainDressing } from "../../../contract/dressing.ts";
+import { sceneCamera } from "../../../shared/layout/scene-camera.ts";
 import { streetFollow } from "./street-follow.ts";
 import type { ActorPose, FollowEntry, FrameTarget, StreetUi } from "./street-view-types.ts";
 
@@ -213,6 +214,35 @@ test("streetFollow persists across selection changes and Session Activity until 
     assert.equal(followRoot.dataset["active"], "false");
     assert.equal(stopButton.hidden, true);
     assert.equal(label.textContent, "Follow Bob");
+  } finally {
+    cleanup();
+  }
+});
+
+test("orbiting while following an agent keeps the agent centered on screen and keeps follow active", () => {
+  const poses = new Map<string, ActorPose>([
+    ["alice", { at: [34, 2.6, -22], scale: 1, inside: { id: "work-bldg", floor: 1 } }],
+  ]);
+  const { pane, ui, follow, cleanup } = setupFollow(poses);
+  try {
+    follow.follow({ id: "alice", name: "Alice", type: "agent" });
+    assert.equal(follow.active, true);
+    assert.equal(pane.dataset["following"], "alice");
+    assert.deepEqual(ui.cityAnchor, [34, 2.6 + 0.55, -22]);
+    ui.orbitPan = { x: 0, y: 0 };
+
+    const bounds = [-80, 80, -80, 80] as const;
+    const w = 1200, h = 760;
+    for (const [yaw, tilt] of [[-0.9, 0.45], [0.6, 0.85], [2.1, 0.3], [-2.4, 0.72]] as const) {
+      ui.yaw = yaw;
+      ui.tilt = tilt;
+      const cam = sceneCamera(bounds, 12, ui, w, h, false, ui.cityAnchor);
+      const projected = cam.project(ui.cityAnchor!);
+      assert.equal(follow.active, true);
+      assert.equal(pane.dataset["following"], "alice");
+      assert.ok(Math.abs(projected.x - w / 2) < 1e-6 && Math.abs(projected.y - h / 2) < 1e-6,
+        JSON.stringify({ yaw, tilt, projected }));
+    }
   } finally {
     cleanup();
   }

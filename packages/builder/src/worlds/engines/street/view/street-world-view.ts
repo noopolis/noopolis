@@ -20,7 +20,7 @@ import { cityFloorView, type StreetOverlay } from "./city-floor-view.ts";
 import { cityTour, type CityTour } from "./city-tour.ts";
 import { createStreetPlaceFinder } from "./street-place-finder.ts";
 import { streetFollow } from "./street-follow.ts";
-import { pivotStreet } from "./street-pivot.ts";
+import { pivotStreet, pivotStreetCenter } from "./street-pivot.ts";
 import { streetPlaybackView } from "./street-playback-view.ts";
 import { describeScope, renderBreadcrumb } from "./street-scope-view.ts";
 import { frameStreetLandmark, visitFoundPlace } from "./street-station-view.ts";
@@ -331,8 +331,15 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (pivot) live.moveCamera();
     else draw();
   }
+  function orbitStart(): void {
+    if (!camera || follow.active) return;
+    const planeY = overlay && overlay.amount > .5
+      ? overlay.inside.base
+      : target ? target.shell.base + target.shell.height / target.plan.floors.length * floors.cameraFloor(target, floorIndex(target)) : 0;
+    pivotStreetCenter(camera, ui, planeY);
+  }
   const syncTools = bindOrbitInput(space, ui, tools, {
-    draw: live.moveCamera, open, up, zoom, fit, interrupt: flight.cancel, pan: follow.stop, panOnly: () => !!ui.cityPlan,
+    draw: live.moveCamera, open, up, zoom, fit, interrupt: flight.cancel, pan: follow.stop, orbitStart, minTilt: .14, panOnly: () => !!ui.cityPlan,
   }, signal);
   tools.hidden = !!ui.cityPlan;
 
