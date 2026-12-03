@@ -26,8 +26,7 @@ export interface LivePlaybackProps {
   target: HTMLElement | null;
   handle: React.RefObject<LiveView | null>;
   persist(placesChanged?: boolean, options?: { keepPlaying?: boolean }): void;
-  activityOpen?: boolean;
-  onActivityChange?(open: boolean): void;
+  activityOpen?: boolean; onActivityChange?(open: boolean): void; selectedId?: string | null | undefined;
 }
 
 type Frame = FrameReply["frame"];
@@ -36,7 +35,7 @@ interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | null | 
 
 const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange }: LivePlaybackProps): React.JSX.Element | null {
+export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange, selectedId }: LivePlaybackProps): React.JSX.Element | null {
   // The session input compiles on a worker once the world's layout and meshes are in: the main thread stays free,
   // and the compile never competes with the meshes for a busy machine's cores.
   // The dock reads as busy while an input compiles, so a test or a script knows a restart may still come.
@@ -379,7 +378,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     </div>, target)}
     {showActivity && createPortal(
       <SessionActivitySidebar
-        project={project} input={input} output={output} target={target} failure={failure}
+        project={project} input={input} output={output} previousFrame={previousFrame.current} selectedId={selectedId} target={target} failure={failure}
         running={running} speed={speed} recording={recording} weather={w} minute={minute}
         entries={entries} headingRef={heading} seekingLabel={seekingLabel}
         onToggleRun={() => { if (!running && output?.done) command("restart"); setRunning(!running); }}

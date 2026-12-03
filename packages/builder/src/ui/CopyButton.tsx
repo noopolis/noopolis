@@ -3,11 +3,34 @@ import * as React from "react";
 import { Icon } from "./Icon.tsx";
 
 export interface CopyButtonProps {
-  text: string;
+  text: string | (() => string);
   label?: string | undefined;
+  className?: string | undefined;
+  title?: string | undefined;
+  disabled?: boolean | undefined;
 }
 
-export function CopyButton({ text, label = "Copy" }: CopyButtonProps): React.JSX.Element {
+function fallbackCopy(value: string): boolean {
+  if (typeof document === "undefined") return false;
+  const area = document.createElement("textarea");
+  area.value = value;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  area.style.pointerEvents = "none";
+  document.body.appendChild(area);
+  area.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  area.remove();
+  return ok;
+}
+
+export function CopyButton({ text, label = "Copy", className, title, disabled }: CopyButtonProps): React.JSX.Element {
   const [copied, setCopied] = React.useState(false);
 
   React.useEffect(() => {
@@ -17,11 +40,26 @@ export function CopyButton({ text, label = "Copy" }: CopyButtonProps): React.JSX
   }, [copied]);
 
   function copy(): void {
-    void navigator.clipboard?.writeText(text).then(() => setCopied(true)).catch(() => undefined);
+    const value = typeof text === "function" ? text() : text;
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(value).then(
+        () => setCopied(true),
+        () => { if (fallbackCopy(value)) setCopied(true); },
+      );
+      return;
+    }
+    if (fallbackCopy(value)) setCopied(true);
   }
 
   return (
-    <button type="button" className="ui-copy-btn" onClick={copy} aria-label={copied ? "Copied" : label}>
+    <button
+      type="button"
+      className={className ? `ui-copy-btn ${className}` : "ui-copy-btn"}
+      onClick={copy}
+      disabled={disabled}
+      title={title}
+      aria-label={copied ? "Copied" : label}
+    >
       <Icon name={copied ? "check" : "copy"} />
       <span>{copied ? "Copied" : label}</span>
     </button>
