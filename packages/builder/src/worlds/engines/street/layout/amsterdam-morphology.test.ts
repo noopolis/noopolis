@@ -141,7 +141,7 @@ test("Tokyo and Berlin skins retain districts, and explicit district layouts can
   const route = createStreetRouter(scene);
   for (const mode of ["walk", "drive", "cycle"]) assert.ok(route(plain.homes[0]!.id, canal.homes[0]!.id, mode), mode);
 
-  setSkin(project, project, "city", { keepLayout: false });
+  applyBlueprint(project, project, "city");
   other.worldLayout = "amsterdam";
   assert.ok(cityLayout(project).canalBelt, "a district can bring the canal belt into a City layout");
 });

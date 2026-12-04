@@ -175,10 +175,16 @@ const isFamily = (value: unknown): value is LayoutFamily => layoutFamilies.some(
  * A branch handed to an engine carries its owner's family as `layoutFamily`, which sceneSubtree derives.
  */
 export function layoutFamily(project: Society, node: GraphNode = project): LayoutFamily {
+  for (const group of lineage(project, node)) {
+    const own = ownLayout(project, group);
+    if (own === "amsterdam") return "amsterdam";
+    if (own === "roman-empire") return "roman";
+    if (own === "city" || own === "building") return "modern";
+  }
+  const rootLayout = ownLayout(project, project) ?? resolvedLayout(project, project);
+  if (rootLayout === "amsterdam") return "amsterdam";
+  if (rootLayout === "roman-empire") return "roman";
   const carried: unknown = project["layoutFamily"];
-  const layouts = [...lineage(project, node).map((group) => ownLayout(project, group)), resolvedLayout(project, project)];
-  if (layouts.includes("amsterdam")) return "amsterdam";
-  if (layouts.includes("roman-empire")) return "roman";
   return isFamily(carried) ? carried : "modern";
 }
 

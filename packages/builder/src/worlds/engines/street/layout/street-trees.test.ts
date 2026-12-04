@@ -106,7 +106,7 @@ test("neighborhood block and park trees stay clear of all sidewalks, crossings, 
 
 test("metropolis block and plaza trees stay clear of all sidewalks, crossings, and buildings", () => {
   const metro = canalMetropolis();
-  const romanMetro: Society = { ...canalMetropolis(), cityArchitecture: "roman" };
+  const romanMetro: Society = { ...canalMetropolis(), layoutFamily: "roman" };
   checkMetropolis("Metropolis (modern)", metro, false);
   checkMetropolis("Metropolis (roman)", romanMetro, true);
 });

@@ -53,9 +53,9 @@ test("a custom pedestrian courtyard composes with a region without road lanes or
 
 test("nested settlements keep the transport supplied by their own street components", () => {
   const county = streetNetwork(), world = streetNetwork();
-  const settlements: [string, string][] = [["quay", "roman"], ["orchard", "modern"], ["ridge", "modern"]];
-  for (const [i, [name, architecture]] of settlements.entries()) {
-    const project = { ...emptySociety(name), cityArchitecture: architecture };
+  const settlements: [string, string][] = [["quay", "roman-empire"], ["orchard", "city"], ["ridge", "city"]];
+  for (const [i, [name, layout]] of settlements.entries()) {
+    const project = { ...emptySociety(name), worldLayout: layout };
     project.teams.push({ ...teamFields(name + "-home", "House"), groupType: "Household" });
     const { streetPaths } = neighborhoodScene(project);
     composeStreetNetwork(county, streetPaths, name, ([x, y, z]: Point3): Point3 => [x + 100 * i, y, z]);
