@@ -1,11 +1,14 @@
 import type { CanalBand, CanalFrontage, CityBlock, CityLayout } from "./city-layout-types.ts";
-import { civicWidth } from "./city-parcels.ts";
+import { canalHouseDepth, parcelSeed, civicWidth } from "./city-parcels.ts";
 
 export const canalWidth = 10;
 export const quayWidth = 5.8;
 export const crossStreetHalf = 1.6;
-const canalPitch = 34.6;
-const lotWidth = 2.8;
+const canalPitch = 38;
+const lotWidths = [2.3, 2.7, 3.1] as const;
+export const canalBend = 15.5 * Math.PI / 180;
+export const bendX = -crossStreetHalf;
+export const bendOffset = (x: number) => Math.min(0, x - bendX) * Math.tan(canalBend);
 const alleyWidth = 1.35;
 const gardenDepth = 5.8;
 
@@ -16,11 +19,11 @@ export function layOutCanalBelt(blocks: CityBlock[], alleys: boolean): Pick<
 > {
   const canalBlocks = blocks.filter(block => block.layout === "amsterdam");
   const inlandBlocks = blocks.filter(block => block.layout !== "amsterdam");
-  const count = Math.min(3, Math.ceil(canalBlocks.length / 3));
+  const count = Math.min(3, Math.ceil(canalBlocks.length / 2));
   const cols = Math.max(1, Math.ceil(canalBlocks.length / count));
   const width = Math.max(35 * Number(!!inlandBlocks.length), ...canalBlocks.map(block => {
     const homes = Math.ceil(block.homes.length / 2);
-    return 2 * crossStreetHalf + homes * lotWidth + alleyWidth + Math.max(0, ...block.civic.map(civicWidth)) + .7;
+    return 2 * crossStreetHalf + homes * 3.1 + alleyWidth + Math.max(0, ...block.civic.map(civicWidth)) + .7;
   }));
   const rows: CityBlock[][] = [];
   for (let i = 0, cursor = 0; i < count; i++) {
@@ -28,8 +31,9 @@ export function layOutCanalBelt(blocks: CityBlock[], alleys: boolean): Pick<
     cursor += group.length;
     rows.push(group);
   }
-  const canals: CanalBand[] = rows.map((row, i) => ({
-    z: i * canalPitch, left: -3, right: row.length * width + 3, crossings: Array.from({ length: row.length + 1 }, (_, j) => j * width),
+  const canals: CanalBand[] = rows.map((_, i) => ({
+    name: ["Herengracht", "Keizersgracht", "Prinsengracht"][i]!,
+    z: i * canalPitch, left: -12, right: cols * width + 6, crossings: Array.from({ length: cols + 1 }, (_, j) => j * width),
   }));
   rows.forEach((row, i) => row.forEach((block, j) => {
     placeCanalBlock(block, j * width, (j + 1) * width, canals[i]!.z,
@@ -46,8 +50,8 @@ export function layOutCanalBelt(blocks: CityBlock[], alleys: boolean): Pick<
   });
   const zs = [...new Set(blocks.map(block => block.z))];
   return { xs: Array.from({ length: maxCols }, (_, i) => (i + .5) * width), zs, width, depth: 18, gap: 4,
-    bounds: [-3, maxCols * width + 3, -25, Math.max((canals.at(-1)?.z ?? 0) + 22, (zs.at(-1) ?? 0) + 12)],
-    channelX: 0, channelWidth: canalWidth, canalBelt: { canals, alleys } };
+    bounds: [count === 1 ? -15 : -19, maxCols * width + (count === 1 ? 9 : 13), -29, Math.max((canals.at(-1)?.z ?? 0) + 27, (zs.at(-1) ?? 0) + 12)],
+    channelX: 0, channelWidth: canalWidth, canalBelt: { canals, alleys, ...(rows.at(-1)!.length < cols && { park: { left: (cols - 1) * width, right: cols * width, z: canals.at(-1)!.z } }) } };
 }
 
 function placeCanalBlock(block: CityBlock, left: number, right: number, z: number, northIsland: boolean, southIsland: boolean): void {
@@ -55,17 +59,23 @@ function placeCanalBlock(block: CityBlock, left: number, right: number, z: numbe
   block.z = z;
   const half = Math.ceil(block.homes.length / 2);
   const crossInset = crossStreetHalf + .35;
-  const alleyX = left + crossInset + half * lotWidth + alleyWidth / 2;
+  const alleyX = left + crossInset + half * 3.1 + alleyWidth / 2;
   const fronts = [-1, 1].map((side, row): CanalFrontage => {
     const facade = z + side * (canalWidth / 2 + quayWidth);
     const quay = facade - side * 1.35;
     const island = side < 0 ? northIsland : southIsland;
-    const gardenZ = island ? z + side * canalPitch / 2 : facade + side * (4.5 + gardenDepth / 2);
-    const inland = island ? gardenZ : facade + side * (4.5 + gardenDepth);
+    const gardenZ = island ? z + side * canalPitch / 2 : facade + side * (5.4 + gardenDepth / 2);
+    const inland = island ? gardenZ : facade + side * (5.4 + gardenDepth);
     const houses = row ? block.homes.slice(half) : block.homes.slice(0, half);
+    const seed = parcelSeed(block.district.id);
+    let edge = left + crossInset;
+    let gable = (seed + row * 2) % 4;
     houses.forEach((house, i) => {
-      Object.assign(house, { x: left + crossInset + (i + .5) * lotWidth, z: facade + side * 2.25, side,
-        lotWidth, attachedLeft: i > 0, attachedRight: i < houses.length - 1 });
+      const lotWidth = lotWidths[(seed + row + i) % lotWidths.length]!;
+      const facadeVariant = lotWidth === 3.1 ? 4 : gable++ % 4;
+      Object.assign(house, { x: edge + lotWidth / 2, z: facade + side * canalHouseDepth(house.id) / 2, side,
+        lotWidth, facadeVariant, attachedLeft: i > 0, attachedRight: i < houses.length - 1 });
+      edge += lotWidth;
     });
     const civic = block.civic[row];
     if (civic) {

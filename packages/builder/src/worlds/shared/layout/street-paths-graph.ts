@@ -3,7 +3,14 @@ import type { Point3, RoadLeg, TurnPose } from "./street-turns.ts";
 
 export type Point2 = [number, number];
 
-export interface StreetEdge { from: Point3; to: Point3; surface: string; length: number; section?: string | undefined }
+export const boatHeight = .78;
+export interface StreetAccess {
+  modes?: readonly string[];
+  bridgeClearance?: number;
+  transfer?: "boarding" | "parking-access";
+}
+
+export interface StreetEdge extends StreetAccess { from: Point3; to: Point3; surface: string; length: number; section?: string | undefined }
 export interface StreetNode { at: Point3; out: Map<StreetNode, StreetEdge> }
 
 // An axis-aligned street segment: a vertical line runs along z at x = c, a horizontal one along x at z = c.
@@ -36,7 +43,9 @@ export class StreetGraph {
   nodes: Map<string, StreetNode>;
   edges: StreetEdge[];
   directed: boolean;
-  constructor(directed = false) {
+  readonly modes: readonly string[] | undefined;
+  constructor(directed = false, modes?: readonly string[]) {
+    this.modes = modes;
     this.nodes = new Map();
     this.edges = [];
     this.directed = directed;
@@ -53,16 +62,21 @@ export class StreetGraph {
     }
     return node;
   }
-  link(a: Point3, b: Point3, surface: string, section?: string): void {
+  link(a: Point3, b: Point3, surface: string, section?: string, access?: StreetAccess): void {
     const start = this.node(a),
       end = this.node(b);
     if (start === end || start.out.has(end)) return;
-    const edge: StreetEdge = { from: start.at, to: end.at, surface, length: distance(start.at, end.at), ...(section && { section }) };
+    const modes = access?.modes ?? this.modes;
+    const edge: StreetEdge = { from: start.at, to: end.at, surface, length: distance(start.at, end.at),
+      ...(section && { section }), ...(modes && { modes }), ...(access?.transfer && { transfer: access.transfer }),
+      ...(access?.bridgeClearance !== undefined && { bridgeClearance: access.bridgeClearance }),
+    };
     start.out.set(end, edge);
     if (!this.directed) end.out.set(start, { ...edge, from: end.at, to: start.at });
     this.edges.push(edge);
   }
-  paths(startPoint: Point3): StreetPaths {
+  paths(startPoint: Point3, mode?: string, vesselHeight = boatHeight): StreetPaths {
+    const canonical = mode === "drive" ? "car" : mode === "cycle" ? "bicycle" : mode;
     const start = this.nodeAt(startPoint);
     const costs = new Map<StreetNode, number>(),
       via = new Map<StreetNode, { node: StreetNode; edge: StreetEdge }>(),
@@ -77,6 +91,11 @@ export class StreetGraph {
       for (let i = 1; i < queue.length; i++) if (costs.get(queue[i]!)! < costs.get(queue[best]!)!) best = i;
       const [node] = queue.splice(best, 1) as [StreetNode];
       for (const [to, edge] of node.out) {
+        if (canonical && edge.modes && !edge.modes.includes(canonical)) continue;
+        if (mode === "boat" && edge.bridgeClearance !== undefined) {
+          const reverse = this.directed ? undefined : to.out.get(node)?.bridgeClearance;
+          if (Math.min(edge.bridgeClearance, reverse ?? Infinity) < vesselHeight) continue;
+        }
         const cost = costs.get(node)! + edge.length;
         if (cost >= (costs.get(to) ?? Infinity)) continue;
         if (!costs.has(to)) queue.push(to);
@@ -101,9 +120,14 @@ export class StreetGraph {
   }
 }
 
+export function validateBoatClearance(river: StreetGraph, vesselHeight = boatHeight): void {
+  for (const edge of river.edges) if (edge.bridgeClearance !== undefined && edge.bridgeClearance < vesselHeight)
+    throw Error("Insufficient bridge clearance for canal boat at " + edge.from.join(", "));
+}
+
 // Split every crossing of a horizontal and a vertical line, plus doors and stops, into vertices.
-export function axisNetwork(lines: StreetLine[], pins: Point2[], height: (x: number, z: number, surface: string) => number, directed = false): StreetGraph {
-  const graph = new StreetGraph(directed);
+export function axisNetwork(lines: StreetLine[], pins: Point2[], height: (x: number, z: number, surface: string) => number, directed = false, modes?: readonly string[]): StreetGraph {
+  const graph = new StreetGraph(directed, modes);
   const breaksOf = new Map<StreetLine, Set<number>>(lines.map((l) => [l, new Set([l.lo, l.hi])]));
   const h = lines.filter((l) => !l.vertical),
     v = lines.filter((l) => l.vertical);

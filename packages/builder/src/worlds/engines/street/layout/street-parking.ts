@@ -38,6 +38,7 @@ export interface ParkingNetwork {
 export interface ParkingBuilding { x: number; z: number; shell?: { width: number; depth: number } | undefined }
 
 export interface ParkingOptions {
+  accessSurface?: "entrance";
   scale?: number;
   buildings?: Iterable<ParkingBuilding>;
   area?: string;
@@ -96,21 +97,21 @@ function pin(run: Run, at: number, pins: Map<StreetEdge, Point3[]>): Point3 {
 }
 
 function subdivide(graph: StreetGraph, pins: Map<StreetEdge, Point3[]>): StreetGraph {
-  const result = new StreetGraph(graph.directed);
+  const result = new StreetGraph(graph.directed, graph.modes);
   for (const edge of graph.edges) {
     const points = (pins.get(edge) || []).sort((a, b) => dist(edge.from, a) - dist(edge.from, b));
     let from = edge.from;
-    for (const to of [...points, edge.to]) { result.link(from, to, edge.surface, edge.section); from = to; }
+    for (const to of [...points, edge.to]) { result.link(from, to, edge.surface, edge.section, edge); from = to; }
   }
   return result;
 }
 
 // A private car is 2.40 by 1.16 model metres. The bay leaves clearance around the entire body.
-export function prepareStreetParking(network: ParkingNetwork, { scale = 1, buildings = [], area = "", bounds, water, waterBands = [] }: ParkingOptions = {}): void {
+export function prepareStreetParking(network: ParkingNetwork, { scale = 1, buildings = [], area = "", bounds, water, waterBands = [], accessSurface }: ParkingOptions = {}): void {
   if (network.parkingReady) return;
   network.parkingReady = true;
   network.parking ??= new Map();
-  const lanes = runs(network.road.edges, ["lane", "road"], true);
+  const lanes = runs(network.road.edges, ["lane", "road", "quay", "ring-road", "shared-street"], true);
   if (!lanes.length) return;
   const sidewalks = runs(network.walk.edges, ["sidewalk", "footpath", "pavement"], false);
   const occupied = parkingObstacles(), crossingBuffer = parkingObstacles(), spaces = parkingClearance();
@@ -120,8 +121,8 @@ export function prepareStreetParking(network: ParkingNetwork, { scale = 1, build
   for (const e of network.track.edges) occupied.add(corridor(e.from, e.to, .68 * scale));
   for (const e of network.river.edges) occupied.add(corridor(e.from, e.to, .5 * scale));
   for (const e of network.walk.edges) {
-    occupied.add(corridor(e.from, e.to, e.surface === "crossing" ? .54 : .34));
-    if (e.surface === "crossing") crossingBuffer.add(corridor(e.from, e.to, 2.2 * scale));
+    occupied.add(corridor(e.from, e.to, e.surface === "crossing" && !e.transfer ? .54 : .34));
+    if (e.surface === "crossing" && !e.transfer) crossingBuffer.add(corridor(e.from, e.to, 2.2 * scale));
   }
   for (const { x, z, shell } of buildings) if (shell)
     occupied.add(rectangle(x, z, 1, 0, shell.width / 2 + .08, shell.depth / 2 + .08));
@@ -135,7 +136,7 @@ export function prepareStreetParking(network: ParkingNetwork, { scale = 1, build
     for (const lane of lanes) for (const sidewalk of sidewalks) {
       if (sidewalk.axis !== lane.axis) continue;
       const side = Math.sign(sidewalk.c - lane.c), gap = Math.abs(sidewalk.c - lane.c);
-      if (side !== lane.sign || gap > 4.6 * scale) continue;
+      if ((lane.edge.surface !== "quay" && side !== lane.sign) || gap > 4.6 * scale) continue;
       const roadside = .66 * scale + bayWidth / 2 + .055, pavement = .34 + bayWidth / 2 + .055;
       if (!offStreet && gap < roadside + pavement) continue;
       const normal = offStreet
@@ -184,7 +185,7 @@ export function prepareStreetParking(network: ParkingNetwork, { scale = 1, build
     for (const lane of lanes) for (const sidewalk of sidewalks) {
       if (sidewalk.axis !== lane.axis) continue;
       const side = Math.sign(sidewalk.c - lane.c), gap = Math.abs(sidewalk.c - lane.c);
-      if (side !== lane.sign || gap > 4.6 * scale) continue;
+      if ((lane.edge.surface !== "quay" && side !== lane.sign) || gap > 4.6 * scale) continue;
       const normal = sidewalk.c + side * (.34 + bikeLength / 2 + .17 * scale);
       const heading = Math.atan2(-side * lane.ux, side * lane.uz);
       const lo = Math.max(lane.lo, sidewalk.lo) + bikePull + 2.4 * scale;
@@ -252,7 +253,8 @@ export function prepareStreetParking(network: ParkingNetwork, { scale = 1, build
   if (!network.parking.size) return;
   network.walk = subdivide(network.walk, footPins);
   network.road = subdivide(network.road, roadPins);
-  for (const slot of network.parking.values()) network.walk.link(slot.foot, slot.at, "parking-access");
+  for (const slot of network.parking.values()) network.walk.link(slot.foot, slot.at, accessSurface ?? "parking-access",
+    undefined, accessSurface && { transfer: "parking-access" });
   for (const port of network.ports.values()) port.parkingArea = area;
   network.parkingArea = area;
 }

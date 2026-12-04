@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { parse } from "yaml";
 import {
-  MAX_WORLD_UTF8_BYTES, applyBlueprint, sceneLayout, setLayout, setSkin, streetWorldSource, teamFields, utf8ByteLength,
+  MAX_WORLD_UTF8_BYTES, applyBlueprint, sceneLayout, setSkin, streetWorldSource, teamFields, utf8ByteLength,
   type SimWorld, type Society,
 } from "@noopolis/model";
 import { canalWard, registryDocument } from "../../../../simulation/catalog/index.ts";
@@ -26,7 +26,7 @@ interface CompiledRoute {
   mode?: string;
   travel_ticks: number;
   walk?: { via?: [number, number][]; blocked?: boolean };
-  ride?: { line: string };
+  ride?: { line: string; blocked?: boolean };
   clearance?: Record<string, unknown>;
 }
 
@@ -70,8 +70,8 @@ function assertFacadeBounds(scene: ReturnType<typeof neighborhoodScene>) {
 }
 
 function streetGeometry(network: StreetNetwork) {
-  const { walk, road, track, river, roads, walkways, ports, parking, stops, gate, gateLanes, lamps } = network;
-  return { graphs: [walk, road, track, river].map(graph => graph.edges), roads, walkways,
+  const { walk, road, bike, track, river, roads, walkways, ports, parking, stops, gate, gateLanes, lamps } = network;
+  return { graphs: [walk, road, must(bike), track, river].map(graph => graph.edges), roads, walkways,
     ports: [...ports], parking: [...parking], stops, gate, gateLanes, lampPositions: lamps.map(lamp => lamp.base) };
 }
 
@@ -136,7 +136,7 @@ test("Tokyo and Berlin skins retain districts, and explicit district layouts can
   assert.equal(plain.layout, "city");
   assert.ok(plain.homes.every(p => p.lotWidth === undefined));
   assert.equal(canal.layout, "amsterdam");
-  assert.ok(canal.homes.every(p => p.lotWidth === 2.8));
+  assert.deepEqual(new Set(canal.homes.map(p => p.lotWidth)), new Set([2.3, 2.7, 3.1]));
   const scene = neighborhoodScene(project, false);
   const route = createStreetRouter(scene);
   for (const mode of ["walk", "drive", "cycle"]) assert.ok(route(plain.homes[0]!.id, canal.homes[0]!.id, mode), mode);
@@ -163,8 +163,8 @@ test("Ward 6 fronts both sides of its canal and every bridge serves both banks",
       assert.ok((house.entrance[2] - z) * side > canalWidth / 2);
       assert.ok((house.entrance[2] - house.z) * side < 0);
       assert.ok((frontage.quay - z) * side < (house.entrance[2] - z) * side);
-      assert.ok(house.shell.depth >= 4.2 && house.shell.depth <= 4.8);
-      assert.ok(house.shell.height >= 3 && house.shell.height <= 4);
+      assert.ok(house.shell.depth >= 4.8 && house.shell.depth <= 5.4);
+      assert.ok(house.shell.height >= 3.4 && house.shell.height <= 4.3);
     }
     const civic = [...scene.buildings.values()].filter(b => b.kind !== "house" && b.side === side);
     assert.equal(civic.length, 1);
@@ -175,18 +175,38 @@ test("Ward 6 fronts both sides of its canal and every bridge serves both banks",
   }
   const route = createStreetRouter(scene);
   const [north, south] = [-1, 1].map(side => houses.find(h => h.side === side)!);
+  const direct = must(route(north!.id, south!.id, "bicycle"));
+  assert.ok(direct.legs.some(e => e.mode === "cycle" && e.surface === "bike-bridge"));
+  const drive = must(route(north!.id, south!.id, "car"));
+  assert.ok(drive.legs.some(e => e.surface === "access-bridge"));
+  assert.ok(network.road.edges.every(e => e.surface !== "bike-bridge"));
+  const other = houses.filter(h => h.side === -1)[1]!;
+  const cycle = must(route(other.id, north!.id, "bicycle"));
+  assert.ok(cycle.legs.some(e => e.surface === "bike-path" && e.from[0] > e.to[0]));
+  assert.ok(cycle.length < must(route(other.id, north!.id, "car")).length);
+  assert.ok(network.road.edges.filter(e => e.surface === "quay").every(e =>
+    (e.to[0]-e.from[0]) * Math.sign(z-e.from[2]) > 0));
+  const boat = must(network.river.paths(network.stops.boat![0]!.ride, "boat").to(network.stops.boat!.at(-1)!.ride));
+  assert.equal(boat.filter(e => e.bridgeClearance !== undefined).length, 2);
+  assert.ok(route(north!.id, south!.id, "boat")?.legs.some(e => e.mode === "boat"));
+  const arch = boat.find(e => e.bridgeClearance !== undefined)!;
+  arch.bridgeClearance = .5;
+  assert.throws(() => createStreetRouter(scene), /bridge clearance/);
+  assert.equal(network.river.paths(arch.from, "boat").to(arch.to), null);
+  const reach = boat.find(e => e.surface === "waterway" && e.to[0] !== e.from[0] && e.to[2] !== e.from[2])!;
+  assert.ok(Math.abs(Math.atan2(reach.to[2]-reach.from[2],reach.to[0]-reach.from[0])*180/Math.PI-15.5) < .001);
   const commutes = Object.values(compileWorld(project).world.routes);
-  assert.ok(commutes.some(trip => trip.mode === "walk" && route(trip.from, trip.to, "walk")?.legs.some(leg => leg.surface === "bridge")));
+  assert.ok(commutes.some(trip => trip.mode === "walk" && route(trip.from, trip.to, "walk")?.legs.some(leg => leg.surface?.endsWith("-bridge"))));
   for (const x of crossings) {
     const wx = x + bridgeSidewalkOffset, sample = (side: number): Point3 => [wx, 0, z + side * bridgeHalfSpan];
     const bridge = must(network.walk.paths(sample(-1)).to(sample(1)));
-    assert.ok(bridge.some(edge => edge.surface === "bridge"));
+    assert.ok(bridge.some(edge => edge.surface.endsWith("-bridge")));
     assert.ok(Number.isFinite(network.walk.paths(sample(-1)).distance(north!.entrance)));
     assert.ok(Number.isFinite(network.walk.paths(sample(1)).distance(south!.entrance)));
     const road = must(network.roads.find(r => r.surface === "bridge" && r.points[0]?.[0] === x));
     assert.ok(road.points[0]![2] < z - canalWidth / 2 && road.points.at(-1)![2] > z + canalWidth / 2);
     for (const [side, house] of [[-1, north!], [1, south!]] as const) {
-      const end: Point3 = [x + .47, 0, z + side * quayRoadOffset];
+      const end: Point3 = [x, 0, z + side * quayRoadOffset];
       assert.ok(Number.isFinite(network.road.paths(end).distance(must(network.ports.get(house.id)?.drive))));
     }
   }
@@ -203,12 +223,19 @@ test("attached Amsterdam canal houses share a 0m parcel boundary and open indepe
   // Locate two attached adjacent row houses on the same frontage.
   const left = houses.find((h) => h.attachedRight && h.lotWidth !== undefined);
   assert.ok(left, "expected at least one row house with an attached right neighbor");
+  assert.deepEqual(new Set(houses.map(h => h.facadeVariant)), new Set([0, 1, 2, 3, 4]));
+  for (const side of [-1, 1]) {
+    const row = houses.filter(h => h.side === side).sort((a, b) => a.x - b.x);
+    assert.ok(row.every((h, i) => !i || row[i-1]!.facadeVariant !== h.facadeVariant));
+    assert.deepEqual(new Set(row.map(h => h.lotWidth)), new Set([2.3, 2.7, 3.1]));
+  }
   const lotWidth = must(left.lotWidth);
   const right = houses.find(
-    (h) => h.id !== left.id && h.side === left.side && h.z === left.z && Math.abs(h.x - left.x - lotWidth) < 1e-6,
+    (h) => h.id !== left.id && h.side === left.side && Math.abs(h.x - left.x - (lotWidth + must(h.lotWidth))/2) < 1e-6,
   );
   assert.ok(right, "expected matching adjacent attached neighbor at exact 0m side gap");
   assert.equal(right.attachedLeft, true);
+  assert.notEqual(left.lotWidth, right.lotWidth);
 
   const boundaryX = left.x + lotWidth / 2;
   assert.ok(Math.abs(boundaryX - (right.x - must(right.lotWidth) / 2)) < 1e-9, "0m shared parcel boundary");
@@ -234,6 +261,10 @@ test("attached Amsterdam canal houses share a 0m parcel boundary and open indepe
     assert.equal(openLeft.first, left.shell.first);
     assert.equal(openLeft.end, left.shell.end);
     assert.equal(must(mesh.owners.get(right.id)).faces.length, rightFacesBefore, "opening left house leaves right neighbor intact");
+    for (const face of openLeft.inside.faces) for (const p of face.points) {
+      assert.ok(Math.abs(p[0]! - left.x) <= lotWidth / 2 + 1e-6);
+      assert.ok(Math.abs(p[2]! - left.z) <= left.shell.depth / 2 + 1e-6);
+    }
     assert.ok(openLeft.mesh.owners.has(left.id));
     assert.equal(openLeft.mesh.owners.has(right.id), false, "left cutaway mesh never claims neighbor faces");
 
@@ -271,8 +302,12 @@ test("Ward 50 has double-sided garden islands and every compiled trip resolves o
     const title = route.mode + " " + route.from + " to " + route.to;
     assert.ok(router(route.from, route.to, route.mode), title);
     if (route.mode === "walk") assert.ok(!route.walk?.blocked && (route.walk?.via?.length ?? 0) > 1, title);
-    else if (route.mode === "bicycle") assert.ok(Object.keys(route.clearance ?? {}).length, title);
-    else assert.ok(route.ride?.line, title);
+    else if (route.mode === "bicycle") {
+      const clearances = Object.values(route.clearance ?? {});
+      assert.ok(clearances.length && clearances.every(c => c && typeof c === "object" &&
+        !("blocked" in c && c.blocked) && "via" in c && Array.isArray(c.via) && c.via.length > 1), title);
+    }
+    else assert.ok(route.ride?.line && !route.ride.blocked, title);
   }
 });
 

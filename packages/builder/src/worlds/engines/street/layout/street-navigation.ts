@@ -38,9 +38,9 @@ export function installStreetNavigation(world: NavigationWorld, session: Navigat
   const network = streets?.city.streetPaths;
   if (!streets || (!network?.walkways?.length && !network?.roads?.length)) return false;
   const { router, locate } = streets;
-  const bindings: NavigationBinding[] = [];
+  const bindings: NavigationBinding[] = [], cycles: NavigationBinding[] = [], buses: NavigationBinding[] = [];
   // A clearance or a bus stop: any record that keeps a course under pathField and its marks under viaField.
-  function attach(record: object, pathField: string, viaField: string, regenerate: () => CourseRows | null | undefined) {
+  function attach(record: object, pathField: string, viaField: string, regenerate: () => CourseRows | null | undefined, target = bindings) {
     const rows = Reflect.get(record, pathField) as CourseRows | undefined;
     if (!rows || (!existing && Reflect.get(record, viaField) !== undefined)) return;
     let range = nativeRoadRange(rows);
@@ -48,7 +48,7 @@ export function installStreetNavigation(world: NavigationWorld, session: Navigat
       const candidate = regenerate();
       if (sameCourse(rows, candidate)) range = nativeRoadRange(candidate!);
     }
-    if (range) bindings.push({ rows, range, bind: marks => { if (!existing) Reflect.set(record, viaField, marks); } });
+    if (range) target.push({ rows, range, bind: marks => { if (!existing) Reflect.set(record, viaField, marks); } });
   }
   for (const route of Object.values(world.routes || {})) {
     for (const [driver, clearance] of Object.entries(route.clearance || {})) {
@@ -65,8 +65,9 @@ export function installStreetNavigation(world: NavigationWorld, session: Navigat
         });
         return streetClearancePath(trip, !!leave.door, !!arrive.door, route.mode?.toLowerCase() === "bicycle");
       }
-      attach(clearance, "path", "via", () => parkedCourse(route.from, route.to));
-      attach(clearance, "reverse_path", "reverse_via", () => parkedCourse(route.to, route.from));
+      const target = network.bike && route.mode?.toLowerCase() === "bicycle" ? cycles : bindings;
+      attach(clearance, "path", "via", () => parkedCourse(route.from, route.to), target);
+      attach(clearance, "reverse_path", "reverse_via", () => parkedCourse(route.to, route.from), target);
     }
   }
   let signedStops: { stop: { id: string; path: SampledPath }; next: string }[] | undefined;
@@ -80,12 +81,24 @@ export function installStreetNavigation(world: NavigationWorld, session: Navigat
         const nativeNext = line.stops[(i + 1) % line.stops.length]!.id;
         const match = signedStops.find(s => s.stop.id === stop.id && s.next === nativeNext);
         return match && serviceStations(match.stop.path);
-      });
+      }, network.bike ? buses : bindings);
     }
   }
   const walks: WalkBinding[] = walkingBindings(world, session, streets, authored, sameCourse);
-  if (authored && !existing && !bindings.length && !walks.length) return false;
+  if (authored && !existing && !bindings.length && !cycles.length && !buses.length && !walks.length) return false;
   const graph = navigationGraph(network, bindings);
+  // Native links have no mode column. Distinct node ranges keep a closure
+  // from sending a car onto the fietspad or a bus onto a private quay.
+  for (const [road, group] of [[network.bike, cycles], [network.road, buses]] as const) {
+    if (!road || !group.length) continue;
+    const offset = graph.nodes.length;
+    const component = navigationGraph({ road }, group.map(binding => ({
+      ...binding, bind: marks => binding.bind(marks.map(([time, id]) => [time, offset + id])),
+    })), false);
+    graph.nodes.push(...component.nodes);
+    for (const [a, b, section] of component.links)
+      graph.links.push(section ? [a + offset, b + offset, section] : [a + offset, b + offset]);
+  }
   if (existing) {
     // An older Noopolis export can be extended only when its ordered driving
     // graph matches exactly. Custom native indices and closures keep their meaning.
