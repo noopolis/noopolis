@@ -207,6 +207,8 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   regions?: Map<string, StreetRegion>;
   scale?: number;
   waterPolygons?: Point2[][];
+  // A real-map world: the map buildings the scene draws itself as places; the view draws every other one.
+  mapSkip?: ReadonlySet<number>;
 };
 
 // The metropolis layout hands its buildings over before any is built. The solid builders fill in each shell span,

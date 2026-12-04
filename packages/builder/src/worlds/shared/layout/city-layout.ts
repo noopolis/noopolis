@@ -95,7 +95,10 @@ export function floorPlan(place: FloorPlace, relations: Relation[]): FloorPlan {
   };
 }
 
-export function cityLayout(s: Society, { alleys = true } = {}): CityLayout {
+// The places and districts of a street world, before any layout gives them a position.
+export interface CityPlaces { places: Map<string, CityPlace>; districts: Map<string, CityDistrict>; groups: Map<string | null | undefined, Team> }
+
+export function cityPlaces(s: Society): CityPlaces {
   const groups = new Map<string | null | undefined, Team>(s.teams.map((g) => [g.id, g]));
   const places = new Map<string, CityPlace>(),
     districts = new Map<string, CityDistrict>();
@@ -195,9 +198,14 @@ export function cityLayout(s: Society, { alleys = true } = {}): CityLayout {
     district(spot.district).places.push(place);
   }
 
-  const blocks: CityBlock[] = [];
   for (const [id, d] of districts)
     if (!d.places.length && !groups.get(id)?.worldLayout && !groups.get(id)?.sceneRenderer) districts.delete(id);
+  return { places, districts, groups };
+}
+
+export function cityLayout(s: Society, { alleys = true } = {}): CityLayout {
+  const { places, districts, groups } = cityPlaces(s);
+  const blocks: CityBlock[] = [];
   const layoutKind = sceneLayout(s);
   function districtLayout(id: string): string {
     for (let group = groups.get(id); group; group = groups.get(group.parentId))

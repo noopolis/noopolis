@@ -1,0 +1,151 @@
+// The Amsterdam layout: a world on the real map of the old centre. Each place takes a real building (or square or
+// garden), its door opens on the nearest mapped way, and people walk, cycle, drive and ride on the real streets.
+import { authoredPublicServices } from "@noopolis/model";
+import type { Society } from "@noopolis/model";
+import { cityPlaces } from "../../../shared/layout/city-layout.ts";
+import { citySolids } from "../../../shared/layout/city-solids.ts";
+import { amsterdamMap, type AmsterdamMap } from "./amsterdam-map-data.ts";
+import { WAY_TUNNEL } from "./amsterdam-map-format.ts";
+import { WALK_Y } from "./amsterdam-map-levels.ts";
+import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./amsterdam-map-network.ts";
+import { drawDoor, drawOpenGround, drawPlaceBuilding } from "./amsterdam-map-places.ts";
+import { hull, innerBox, insidePoint, nearestOnRing, ringCentre } from "./amsterdam-map-plane.ts";
+import { mainNetwork, simplifiedWays } from "./amsterdam-map-simplify.ts";
+import { mapSites, type MapSite } from "./amsterdam-map-sites.ts";
+import { tramLine } from "./amsterdam-map-trams.ts";
+import type { DistrictFootprint } from "./street-district-footprints.ts";
+import type { StreetDressing } from "./street-dressing.ts";
+import type { Point2, Point3 } from "./street-path-types.ts";
+import type { StreetBounds, StreetBuilding, StreetDistrict, StreetScene, StreetSite } from "./street-scene.ts";
+import { furnishTransit } from "./street-transit-world.ts";
+
+const walkable = new Set(["main", "street", "service", "pedestrian", "footway", "steps"]);
+const drivable = new Set(["main", "street", "service"]);
+// Where visitors arrive: the Stationsplein in front of Centraal Station.
+const arrival: Point2 = [214, -222];
+
+export function amsterdamMapScene(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing): StreetScene {
+  const map = amsterdamMap();
+  const { places, districts } = cityPlaces(project);
+  const sites = mapSites(map, places.values(), (place) => place.group?.description ?? "");
+  const ways = simplifiedWays(map);
+  // Doors and stops open only on the connected network, never on a stray courtyard path or driveway.
+  const walkNet = mainNetwork(ways, (way) => walkable.has(way.kind) && !(way.flags & WAY_TUNNEL));
+  const driveNet = mainNetwork(ways, (way) => drivable.has(way.kind) && !(way.flags & WAY_TUNNEL));
+  const walks = new WayIndex(ways, (_, i) => walkNet.has(i));
+  const drives = new WayIndex(ways, (_, i) => driveNet.has(i));
+  const walkPins: [number, number, number, Point2][] = [], roadPins: [number, number, number, Point2][] = [];
+  const pinWalk = (p: Point2, from: readonly Point2[] = [p]) => {
+    const hit = walks.nearest(p, from);
+    if (hit) walkPins.push([hit.way, hit.segment, hit.t, hit.at]);
+    return hit;
+  };
+  const pinRoad = (p: Point2): Point2 | undefined => {
+    const hit = drives.nearest(p);
+    if (hit) roadPins.push([hit.way, hit.segment, hit.t, hit.at]);
+    return hit?.at;
+  };
+
+  const mesh = citySolids(), buildings = new Map<string, StreetBuilding>(), siteOf = new Map<string, StreetSite>();
+  const memberships = new Map<string, StreetSite[]>(), doors: MapAccess[] = [], skip = new Set<number>();
+  for (const site of sites.values()) {
+    const { place, ring } = site;
+    if (ring.length < 3) continue;
+    // The door: where the footprint comes nearest a walkable way.
+    const centre = ringCentre(ring), curb = pinWalk(centre, ring.length > 40 ? ring.filter((_, i) => i % 4 === 0) : ring);
+    if (!curb) continue;
+    const face = nearestOnRing(curb.at, ring);
+    const outward = site.cover ? -1 : 1;
+    const doorAt: Point2 = [face.at[0] + face.normal[0] * .12 * outward, face.at[1] + face.normal[1] * .12 * outward];
+    const entrance: Point3 = [doorAt[0], WALK_Y, doorAt[1]];
+    const courtyard = site.building?.rings[1];
+    const open = place.kind === "park" || !!site.cover;
+    const stay = open ? insidePoint(courtyard ?? ring) : undefined;
+    const ride = pinRoad(curb.at);
+    const first = mesh.vertexCount;
+    let top = 1.2;
+    if (site.building) {
+      skip.add(site.building.index);
+      for (const part of site.building.parts ?? []) skip.add(part);
+      top = drawPlaceBuilding(mesh, map, site.building, place.id);
+      drawDoor(mesh, face.at, face.normal, .31);
+    } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4");
+    const [width, depth] = innerBox(ring, stay ?? centre);
+    const at = stay ?? centre;
+    const building: StreetBuilding = {
+      id: place.id, name: place.name, kind: place.kind, use: place.use, members: place.members, plan: place.plan as StreetBuilding["plan"],
+      district: place.district, x: at[0], z: at[1], side: 1, ...(place.group && { group: place.group }),
+      ...(place.cityArchitecture && { cityArchitecture: place.cityArchitecture }), childSkin: place.childSkin ?? null,
+      shell: { width, depth, base: .34, height: Math.max(1, top - .34), first, end: mesh.vertexCount },
+      entrance, anchor: [at[0], top + .4, at[1]], unitSites: [],
+      ...(stay && { stay: [stay[0], WALK_Y, stay[1]] as Point3, rest: [], parkPaths: [] }),
+    };
+    if (site.building) dressing?.roofName(mesh, building);
+    building.shell.end = mesh.vertexCount;
+    const streetSite: StreetSite = { ...building, building, floor: 0 };
+    building.unitSites = [streetSite];
+    buildings.set(place.id, building);
+    siteOf.set(place.id, streetSite);
+    for (const person of place.members) memberships.set(person.id, [...memberships.get(person.id) ?? [], streetSite]);
+    doors.push({ id: place.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(building.stay && { stay: building.stay }) });
+  }
+
+  const trams = tramLine(map, [...sites.values()], walks, walkPins);
+  const stops = [...busStops(map, [...sites.values()], walks, drives, walkPins, roadPins), ...trams?.stops ?? []];
+  const gateCurb = pinWalk(arrival)!, gateRide = pinRoad(arrival);
+  const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], WALK_Y, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };
+  const streetPaths = mapNetwork({ id: project.id, ways, doors, stops, gate, walkPins, roadPins, ...(trams && { track: trams.track }) });
+
+  const streetDistricts = new Map<string, StreetDistrict>(), footprints = new Map<string, DistrictFootprint>();
+  for (const [id, district] of districts) {
+    const own = [...sites.values()].filter((site) => site.place.district === id);
+    if (!own.length) continue;
+    const loop = grown(hull(own.flatMap((site) => site.ring)), 10);
+    const [l, r, n, f] = loop.reduce(([a, b, c, d], [x, z]) => [Math.min(a, x), Math.max(b, x), Math.min(c, z), Math.max(d, z)],
+      [Infinity, -Infinity, Infinity, -Infinity]);
+    const bounds: StreetBounds = [l, r, n, f];
+    streetDistricts.set(id, { id, name: district.name, bounds, places: own.map((site) => siteOf.get(site.place.id)!).filter(Boolean) });
+    footprints.set(id, { id, name: district.name, loops: [loop], bounds, labelBounds: bounds, anchor: ringCentre(loop), groundY: .3,
+      roofY: Math.max(...own.map((site) => buildings.get(site.place.id)?.anchor[1] ?? 1)) });
+  }
+
+  const city: StreetScene = {
+    id: project.id, mesh, bounds: map.bounds, height: 12, residentScale: .7, buildings, places: siteOf, memberships,
+    districts: streetDistricts, streetPaths, mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),
+    publicTransport: project.liveSession?.publicTransport, authoredServices: authoredPublicServices(project),
+  };
+  if (includeDistricts) city.districtFootprints = footprints;
+  return furniture ? furnishTransit(city, project, dressing) : city;
+}
+
+// One bus stop per district: the mapped bus or tram stop nearest its places that stands by a drivable street.
+function busStops(map: AmsterdamMap, sites: MapSite[], walks: WayIndex, drives: WayIndex,
+  walkPins: [number, number, number, Point2][], roadPins: [number, number, number, Point2][]): MapStopPin[] {
+  const pins: MapStopPin[] = [], used = new Set<string>();
+  const byDistrict = new Map<string, Point2[]>();
+  for (const site of sites) byDistrict.set(site.place.district, [...byDistrict.get(site.place.district) ?? [], ringCentre(site.ring)]);
+  for (const [district, centres] of byDistrict) {
+    const [x, z] = ringCentre(centres);
+    const candidates = map.stops.filter((stop) => (stop.kind === "bus" || stop.kind === "tram") && !used.has(stop.name))
+      .map((stop) => ({ stop, road: drives.nearest(stop.at) }))
+      .filter(({ road }) => road && road.distance < 6)
+      .sort((a, b) => Math.hypot(a.stop.at[0] - x, a.stop.at[1] - z) - Math.hypot(b.stop.at[0] - x, b.stop.at[1] - z));
+    const chosen = candidates[0];
+    const walk = chosen && walks.nearest(chosen.stop.at);
+    if (!chosen?.road || !walk) continue;
+    used.add(chosen.stop.name);
+    walkPins.push([walk.way, walk.segment, walk.t, walk.at]);
+    roadPins.push([chosen.road.way, chosen.road.segment, chosen.road.t, chosen.road.at]);
+    pins.push({ id: "bus/" + district, mode: "bus", walk: walk.at, ride: chosen.road.at });
+  }
+  return pins;
+}
+
+// A convex loop pushed out from its centre by `distance`.
+function grown(loop: Point2[], distance: number): Point2[] {
+  const [cx, cz] = ringCentre(loop);
+  return loop.map(([x, z]) => {
+    const d = Math.hypot(x - cx, z - cz) || 1;
+    return [x + (x - cx) / d * distance, z + (z - cz) / d * distance];
+  });
+}

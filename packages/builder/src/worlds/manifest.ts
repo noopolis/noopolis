@@ -55,6 +55,8 @@ export function displayQuality(): { tier: QualityTier; scale: number } {
 
 // Robot portraits for every canvas[data-robot] below a root, or for one canvas.
 export const drawRobotAvatars: typeof paintRobotAvatars = paintRobotAvatars;
+// A real-map layout's map data, which a world waits for before it mounts.
+export { loadStreetData, streetDataReady } from "./contract/index.ts";
 export const drawRobotAvatar: typeof paintRobotAvatar = paintRobotAvatar;
 
 // The street finder's atlas, used by the placement dialog.

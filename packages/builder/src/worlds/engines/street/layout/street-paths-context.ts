@@ -2,6 +2,8 @@ import { sceneLayout } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 import { streetLocator } from "../../../shared/layout/live-anchors.ts";
 import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
+import { amsterdamMapLoaded, loadAmsterdamMap } from "./amsterdam-map-data.ts";
+import { amsterdamMapScene } from "./amsterdam-map-scene.ts";
 import { romanEmpireScene } from "./roman-empire-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import type { StreetSceneBuilder } from "./street-models.ts";
@@ -22,16 +24,23 @@ export type StreetContextReader = () => StreetContext | null;
 
 // The empire outlines its settlements' districts whenever it is furnished.
 const cities: Record<string, StreetSceneBuilder | undefined> = { city: neighborhoodScene,
-  amsterdam: neighborhoodScene, berlin: neighborhoodScene, tokyo: neighborhoodScene,
+  amsterdam: amsterdamMapScene, berlin: neighborhoodScene, tokyo: neighborhoodScene,
   metropolis: metropolisScene,
   "roman-empire": (project, furniture, _districts, dressing) => romanEmpireScene(project, furniture, dressing) };
 export const streetSceneModel = (kind: string): StreetSceneBuilder | undefined => cities[kind];
+
+// Layouts drawn on a real map need its data, a lazy chunk in browsers. Await this before building such a scene.
+const mapped = (kind: string): boolean => kind === "amsterdam";
+export const streetDataReady = (project: Society): boolean => !mapped(sceneLayout(project)) || amsterdamMapLoaded();
+export const loadStreetData = (project: Society): Promise<void> => mapped(sceneLayout(project)) ? loadAmsterdamMap() : Promise.resolve();
 
 // One compilation sees one immutable placement of doors, curbs, bays and roads.
 export function streetContext(project: Society): StreetContextReader {
   let map: StreetContext | null | undefined;
   return () => {
     if (map !== undefined) return map;
+    // A page that has not loaded the map yet has no streets to offer; it asks again once it has.
+    if (!streetDataReady(project)) return null;
     const build = streetSceneModel(sceneLayout(project));
     map = null;
     if (build) {

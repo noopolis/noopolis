@@ -28,7 +28,7 @@ export const amsterdamHouseholds: readonly Household[] = [
   ] },
   { id: "home-chen", surname: "Chen", district: "de-wallen", address: "Zeedijk 81", members: [
     ["Li Wei", "A", "Bookseller", "zeedijk-press", "Walk", "Curious"],
-    ["Mei", "A", "Pharmacist", "plantage-clinic", "Train", "Practical"],
+    ["Mei", "A", "Pharmacist", "plantage-clinic", "Tram", "Practical"],
     pupil("Daniel", "jordaan-school", "Bicycle", "Playful"),
   ] },
   // Centrum & Dam: the Singel and the Spuistraat
@@ -44,7 +44,7 @@ export const amsterdamHouseholds: readonly Household[] = [
     pupil("Kofi", "jordaan-school", "Bicycle", "Curious"),
   ] },
   { id: "home-smit", surname: "Smit", district: "centrum", address: "Singel 302", members: [
-    ["Hendrik", "E", "Museum guide", "artis-hall", "Train", "Curious"],
+    ["Hendrik", "E", "Museum guide", "artis-hall", "Tram", "Curious"],
     ["Margriet", "E", "Choir volunteer", "oude-kerk", "Walk", "Sociable"],
   ] },
   { id: "home-rossi", surname: "Rossi", district: "centrum", address: "Spuistraat 58", members: [
@@ -104,7 +104,7 @@ export const amsterdamHouseholds: readonly Household[] = [
   ] },
   { id: "home-suarez", surname: "Suárez", district: "plantage", address: "Entrepotdok 52", members: [
     ["Lucía", "A", "Curator", "artis-hall", "Walk", "Observant", ["09:00", "18:00"]],
-    ["Tomás", "A", "Tram driver", "gvb-dispatch", "Train", "Practical", ["06:30", "15:00"]],
+    ["Tomás", "A", "Tram driver", "gvb-dispatch", "Tram", "Practical", ["06:30", "15:00"]],
     pupil("Inés", "jordaan-school", "Bus", "Sociable"),
   ] },
   { id: "home-dekker", surname: "Dekker", district: "plantage", address: "Entrepotdok 88", members: [
@@ -113,7 +113,7 @@ export const amsterdamHouseholds: readonly Household[] = [
     pupil("Fenna", "jordaan-school", "Bus", "Observant"),
   ] },
   { id: "home-nakamura", surname: "Nakamura", district: "plantage", address: "Plantage Middenlaan 61", members: [
-    ["Haruto", "A", "Loan officer", "herengracht-bank", "Train", "Methodical"],
+    ["Haruto", "A", "Loan officer", "herengracht-bank", "Tram", "Methodical"],
     ["Yuki", "A", "Librarian", "plantage-library", "Walk", "Curious"],
     pupil("Ren", "prinsengracht-school", "Bus", "Playful"),
     ["Aiko", "E", "Gallery volunteer", "artis-hall", "Walk", "Patient"],

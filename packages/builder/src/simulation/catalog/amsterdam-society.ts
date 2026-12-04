@@ -9,7 +9,7 @@ import { amsterdamHouseholds, extendedFamilies, interests, type Household, type 
 const networkId = "stad-wire";
 const polityId = "gemeente-amsterdam";
 const channels: Record<string, string> = {
-  Walk: "Neighborhood noticeboard", Bicycle: "Bike-lane signs", Bus: "GVB stop display", Train: "Station board",
+  Walk: "Neighborhood noticeboard", Bicycle: "Bike-lane signs", Bus: "GVB stop display", Tram: "Tram stop board",
 };
 // Where colleagues step out for lunch, by the district of their workplace.
 const lunchSpots: Record<string, string> = {
@@ -138,7 +138,7 @@ function householdTies(days: Day[], surname: string, address: string): Relation[
 export function amsterdamSociety(): Society {
   const s: Society = {
     id: "amsterdam", name: "Amsterdam", projectType: "society", description: "",
-    liveSession: { publicTransport: { buses: {}, rail: { mode: "train" } } },
+    liveSession: { publicTransport: { buses: {}, rail: { mode: "tram" } } },
     teams: [], people: [], relations: [], outdoorPlaces: [],
     polities: [{ id: polityId, name: "Gemeente Amsterdam" }],
     districts: amsterdamDistricts.map(({ id, name }) => ({ id, name, polityId })),

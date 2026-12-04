@@ -108,7 +108,9 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       register({ graph: mounted, liveMount, generation, revision, focus: before?.focus ?? ui.focus,
         selected: before ? before.selected : ui.selected, resize });
     }
-    const ready = loadedWorlds();
+    const loaded = loadedWorlds();
+    // A real-map world (Amsterdam) also waits for its map, a chunk of its own.
+    const ready = loaded?.streetDataReady(project) ? loaded : null;
     const waiting = !ready;
     if (ready) mount(ready);
     else {
@@ -125,6 +127,7 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       });
       // The engine mounts in slices that yield to the page; its first frame draws in the last one.
       loadWorlds().then(async (worlds) => {
+        await worlds.loadStreetData(project);
         laidOut();
         const scene = await runInSlices(worlds.mountSceneInSteps(canvas, project, ui, inspect, sceneActions), () => open);
         if (scene) mount(worlds, scene);

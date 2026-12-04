@@ -85,11 +85,21 @@ export class StreetGraph {
       costs.set(start, 0);
       queue.push(start);
     }
-    // These small city graphs are searched only while compiling a new trip.
-    while (queue.length) {
+    // Small city graphs scan their queue in insertion order; a real-map city keeps a heap. Both settle every
+    // node at its least cost, so only ties between equal routes may break differently.
+    const heap = this.nodes.size > 4000 ? new NodeHeap() : null;
+    if (heap && start) heap.push(start, 0);
+    const next = (): StreetNode | undefined => {
+      if (heap) {
+        for (let item = heap.pop(); item; item = heap.pop()) if (item.cost === costs.get(item.node)) return item.node;
+        return undefined;
+      }
+      if (!queue.length) return undefined;
       let best = 0;
       for (let i = 1; i < queue.length; i++) if (costs.get(queue[i]!)! < costs.get(queue[best]!)!) best = i;
-      const [node] = queue.splice(best, 1) as [StreetNode];
+      return queue.splice(best, 1)[0];
+    };
+    for (let node = next(); node; node = next()) {
       for (const [to, edge] of node.out) {
         if (canonical && edge.modes && !edge.modes.includes(canonical)) continue;
         if (mode === "boat" && edge.bridgeClearance !== undefined) {
@@ -98,7 +108,8 @@ export class StreetGraph {
         }
         const cost = costs.get(node)! + edge.length;
         if (cost >= (costs.get(to) ?? Infinity)) continue;
-        if (!costs.has(to)) queue.push(to);
+        if (heap) heap.push(to, cost);
+        else if (!costs.has(to)) queue.push(to);
         costs.set(to, cost);
         via.set(to, { node, edge });
       }
@@ -117,6 +128,36 @@ export class StreetGraph {
         return legs.reverse();
       },
     };
+  }
+}
+
+// A binary min-heap of nodes by cost; stale entries are skipped by the caller.
+class NodeHeap {
+  private readonly items: { node: StreetNode; cost: number }[] = [];
+  push(node: StreetNode, cost: number): void {
+    const items = this.items;
+    items.push({ node, cost });
+    for (let i = items.length - 1; i > 0;) {
+      const parent = (i - 1) >> 1;
+      if (items[parent]!.cost <= items[i]!.cost) break;
+      [items[parent], items[i]] = [items[i]!, items[parent]!];
+      i = parent;
+    }
+  }
+  pop(): { node: StreetNode; cost: number } | undefined {
+    const items = this.items, top = items[0], last = items.pop();
+    if (!top || !last || !items.length) return top;
+    items[0] = last;
+    for (let i = 0; ;) {
+      const l = 2 * i + 1, r = l + 1;
+      let least = i;
+      if (l < items.length && items[l]!.cost < items[least]!.cost) least = l;
+      if (r < items.length && items[r]!.cost < items[least]!.cost) least = r;
+      if (least === i) break;
+      [items[least], items[i]] = [items[i]!, items[least]!];
+      i = least;
+    }
+    return top;
   }
 }
 

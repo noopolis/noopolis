@@ -3,7 +3,7 @@
 // per design. Where workers are missing (plain Node) or the worker fails,
 // the design compiles in place with the same function.
 import type { Society } from "@noopolis/model";
-import { prepareSession, type CompileReply, type CompileRequest, type PreparedInput } from "./session-compile.ts";
+import { prepareLoadedSession, type CompileReply, type CompileRequest, type PreparedInput } from "./session-compile.ts";
 
 let worker: Worker | null | undefined;
 let next = 0;
@@ -14,7 +14,7 @@ function fallBack(): void {
   worker = null;
   for (const [id, { project, done }] of waiting) {
     waiting.delete(id);
-    done(prepareSession(project));
+    void prepareLoadedSession(project).then(done);
   }
 }
 
@@ -38,7 +38,7 @@ function compiler(): Worker | null {
 /** A design's session input, compiled on the worker (or in place where there is none). */
 export function compileSession(project: Society): Promise<PreparedInput> {
   const port = compiler();
-  if (!port) return Promise.resolve(prepareSession(project));
+  if (!port) return prepareLoadedSession(project);
   return new Promise((done) => {
     const id = ++next;
     waiting.set(id, { project, done });

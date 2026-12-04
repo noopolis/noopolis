@@ -3,6 +3,7 @@
 // the input back; the main thread only clones the design out and the input in. Both paths call `prepareSession`,
 // so a worker's input is byte-identical to one compiled in the page.
 import { cityEnvironment, compileProject, type Society } from "@noopolis/model";
+import { loadStreetData } from "../../worlds/contract/index.ts";
 import { liveSessionFiles } from "./live-design.ts";
 import { sessionInput } from "./live-input.ts";
 import type { SessionInput } from "./live-types.ts";
@@ -21,6 +22,10 @@ export function prepareSession(project: Society): PreparedInput {
     return { key: JSON.stringify(input), input };
   } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
 }
+
+// The same, once the layout's map data (a lazy chunk for a real-map city) is here.
+export const prepareLoadedSession = (project: Society): Promise<PreparedInput> =>
+  loadStreetData(project).then(() => prepareSession(project), (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }));
 
 // The compile worker's messages: the page asks with a design and an id, the worker answers with that id.
 export interface CompileRequest { type: "compile"; id: number; project: Society }
@@ -44,12 +49,12 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
   port.onmessage = ({ data }) => {
     if (data.type !== "compile") return;
     const reply = (prepared: PreparedInput): void => port.postMessage({ type: "compiled", id: data.id, prepared });
-    if (!cache) return reply(prepareSession(data.project));
+    if (!cache) return void prepareLoadedSession(data.project).then(reply);
     void (async () => {
       const key = await cache.key(data.project).catch(() => null);
       const kept = key && await cache.get(key).catch(() => null);
       if (kept) return reply(kept);
-      const prepared = prepareSession(data.project);
+      const prepared = await prepareLoadedSession(data.project);
       reply(prepared);
       if (key) await cache.put(key, prepared).catch(() => {});
     })();
