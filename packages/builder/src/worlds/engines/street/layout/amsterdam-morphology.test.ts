@@ -82,6 +82,7 @@ test.each([6, 50])("Ward %i keeps byte-identical parcel geometry, networks and S
   assertFacadeBounds(baseline);
   const paths = JSON.stringify(streetGeometry(baseline.streetPaths));
   const original = compileWorld(project).source;
+  if (count === 50) assert.ok(utf8ByteLength(original) <= MAX_WORLD_UTF8_BYTES - 65536, "Ward 50 keeps 64 KiB of headroom");
   for (const skin of ["city", "berlin", "tokyo"]) {
     const dressed = structuredClone(project);
     setSkin(dressed, dressed, skin);

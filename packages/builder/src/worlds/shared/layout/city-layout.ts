@@ -266,7 +266,8 @@ export function cityLayout(s: Society, { alleys = true } = {}): CityLayout {
       Math.max(...local.map((b) => b.z)) + depth / 2,
     ];
   }
-  for (const place of places.values()) placeParcel(place);
+  for (const block of blocks) for (const place of [...block.homes, ...block.civic])
+    placeParcel(place, block.layout === "amsterdam");
   return {
     ...grid,
     id: s.id,

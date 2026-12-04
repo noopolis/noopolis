@@ -23,8 +23,9 @@ export function drawCanalParcel(mesh: CitySolids, place: StreetBuilding, dressin
   const roofScale = Math.min(1, (top - lintel) / Math.max(top - lintel, draftTop - lintel));
   // Reserve a visible gable above the canal house cornice. Fitting the
   // entire facade with one scale would squeeze its upper storeys down.
-  const canalHouse = place.kind === "house" && dressing?.architecture === "amsterdam";
-  const eave = top - .67;
+  const dutch = dressing?.architecture === "amsterdam";
+  const canalHouse = place.kind === "house" && dutch;
+  const eave = top - 1.0;
   function elevation(y: number): number {
     if (y <= lintel) return y;
     if (!canalHouse) return lintel + (y - lintel) * roofScale;
@@ -35,7 +36,12 @@ export function drawCanalParcel(mesh: CitySolids, place: StreetBuilding, dressin
   mesh.ground(x, (near + far) / 2, width, far - near, .329, dressing?.architecture === "amsterdam" ? "#ad8a74" : "#c2b9a7");
   place.shell.first = mesh.vertexCount;
   for (const face of draft.faces) {
-    const points = face.points.map(([px, py, pz]) => [clamp(px!, left, right), elevation(py!), clamp(pz!, near, far)]);
+    const points = face.points.map(([px, py, pz]) => {
+      // Fit rear window frames inside the lot without flattening their layers
+      // onto the brick. Keep the entrance face and its stoop at full depth.
+      const rear = dutch && side*(pz!-z) > 0 ? z + (pz!-z)*depth/(depth+.32) : pz!;
+      return [clamp(px!,left,right), elevation(py!), clamp(rear,near,far)];
+    });
     mesh.surface(points, face.paint, face.owner);
   }
   place.anchor = [place.anchor[0], elevation(place.anchor[1]), place.anchor[2]];

@@ -2,7 +2,8 @@ import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
 import type { Point3 } from "./street-path-types.ts";
 import type { CanalBelt } from "../../../shared/layout/city-layout-types.ts";
 
-export const collectorZ = -23.7;
+import { collectorZ } from "../../../shared/layout/canal-fabric.ts";
+export { collectorZ } from "../../../shared/layout/canal-fabric.ts";
 export const cycleOffset = .9;
 const privateVehicles = ["car", "cart"] as const;
 const collectorVehicles = ["car", "cart", "bus"] as const;
