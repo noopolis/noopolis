@@ -5,6 +5,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import {
   AMSTERDAM_ATTRIBUTION, AMSTERDAM_MAP_VERSION, AMSTERDAM_ORIGIN, AMSTERDAM_UNIT, BUILDING_USES, COVER_KINDS, MAP_QUANTUM,
   RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_AREA, WAY_BRIDGE, WAY_KINDS, WAY_ONEWAY, WAY_PASSAGE, WAY_SIDING, WAY_TUNNEL,
+  BARRIER_KINDS, FURNITURE_KINDS, WAY_CYCLE_LANE, WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT, type FurnitureKind,
   encodeRun, projectLatLon, type AmsterdamMapFile, type BuildingUse, type CoverKind, type RailKind, type StopKind, type WayKind,
 } from "../src/worlds/engines/street/layout/amsterdam-map-format.ts";
 import { centroid, clipLine, clipPolygon, convexHull, grow, pointInPolygon, signedArea, stitchRings, type P } from "./amsterdam-map-geometry.ts";
@@ -91,8 +92,9 @@ const file: AmsterdamMapFile = {
   names,
   buildings: { rings: [], use: [], roof: [], height: [], base: [], year: [], named: [], outline: [], partOf: [] },
   water: { rings: [] }, cover: { kind: [], name: [], rings: [] }, canals: { name: [], points: [] },
-  ways: { kind: [], flags: [], layer: [], name: [], points: [] },
+  ways: { kind: [], flags: [], layer: [], name: [], width: [], lanes: [], points: [] },
   rails: { kind: [], flags: [], points: [] }, trees: [], stops: { kind: [], name: [], points: [] },
+  furniture: { kind: [], points: [] }, barriers: { kind: [], points: [] },
 };
 encodeRun(outline, file.outline);
 
@@ -221,8 +223,12 @@ for (const e of all) {
   if (!kind) continue;
   const t = e.tags!;
   const oneway = t["oneway"] === "yes" || t["oneway"] === "-1" || t["junction"] === "roundabout";
+  const sidewalk = t["sidewalk"] ?? t["sidewalk:both"] ?? "";
+  const sides = (["both", "left"].includes(sidewalk) || t["sidewalk:left"] === "yes" ? WAY_SIDEWALK_LEFT : 0) |
+    (["both", "right"].includes(sidewalk) || t["sidewalk:right"] === "yes" ? WAY_SIDEWALK_RIGHT : 0);
+  const cycleLane = /lane|track/.test(t["cycleway"] ?? t["cycleway:both"] ?? t["cycleway:right"] ?? t["cycleway:left"] ?? "") ? WAY_CYCLE_LANE : 0;
   const flags = (t["bridge"] && t["bridge"] !== "no" ? WAY_BRIDGE : 0) | (t["tunnel"] === "building_passage" || t["covered"] === "yes" ? WAY_PASSAGE :
-    t["tunnel"] && t["tunnel"] !== "no" ? WAY_TUNNEL : 0) | (oneway ? WAY_ONEWAY : 0);
+    t["tunnel"] && t["tunnel"] !== "no" ? WAY_TUNNEL : 0) | (oneway ? WAY_ONEWAY : 0) | sides | cycleLane;
   const points = line(e.geometry);
   if (t["oneway"] === "-1") points.reverse();
   for (const run of clipLine(points, outline)) {
@@ -230,6 +236,8 @@ for (const e of all) {
     file.ways.flags.push(flags);
     file.ways.layer.push(layered(t));
     file.ways.name.push(nameOf(t["name"]));
+    file.ways.width.push(Math.round((metres(t["width"]) ?? 0) * 10));
+    file.ways.lanes.push(Math.min(9, Number.parseInt(t["lanes"] ?? "0", 10) || 0));
     encodeRun(run, file.ways.points);
   }
 }
@@ -287,7 +295,32 @@ for (const stop of [...stops.values()].sort((a, b) => a.name.localeCompare(b.nam
   encodeRun([centroid(stop.points)], file.stops.points);
 }
 
+// Street furniture and land barriers.
+function furnitureKind(t: Tags): number {
+  const kind: FurnitureKind | null = t["highway"] === "street_lamp" ? "lamp" : t["amenity"] === "bench" ? "bench" :
+    t["barrier"] === "bollard" ? "bollard" : t["amenity"] === "bicycle_parking" ? "bike-rack" : t["amenity"] === "waste_basket" ? "bin" :
+    t["highway"] === "crossing" ? "crossing" : t["highway"] === "traffic_signals" ? "signals" : null;
+  return kind ? FURNITURE_KINDS.indexOf(kind) : -1;
+}
+const furniture: { kind: number; at: P }[] = [];
+for (const e of all) {
+  const kind = e.type === "node" && e.tags ? furnitureKind(e.tags) : -1, at = kind >= 0 ? project(e as LatLon) : null;
+  if (at && within(at)) furniture.push({ kind, at });
+}
+furniture.sort((a, b) => a.kind - b.kind || a.at[1] - b.at[1] || a.at[0] - b.at[0]);
+file.furniture.kind = furniture.map((item) => item.kind);
+encodeRun(furniture.map((item) => item.at), file.furniture.points);
+for (const e of all) {
+  const b = e.type === "way" ? e.tags?.["barrier"] ?? "" : "";
+  const kind = (BARRIER_KINDS as readonly string[]).indexOf(b === "retaining_wall" ? "wall" : b === "guard_rail" ? "railing" : b);
+  if (kind < 0) continue;
+  for (const run of clipLine(line(e.geometry), outline)) {
+    file.barriers.kind.push(kind);
+    encodeRun(run, file.barriers.points);
+  }
+}
+
 const json = JSON.stringify(file);
 await writeFile(target, json + "\n");
 console.log(`buildings ${buildingCount}, water ${file.water.rings.length}, cover ${file.cover.kind.length}, ways ${file.ways.kind.length}, ` +
-  `rails ${file.rails.kind.length}, trees ${trees.length}, stops ${stops.size}, ${(json.length / 1e6).toFixed(2)} MB, quantum 1/${MAP_QUANTUM}`);
+  `rails ${file.rails.kind.length}, trees ${trees.length}, stops ${stops.size}, furniture ${furniture.length}, barriers ${file.barriers.kind.length}, ${(json.length / 1e6).toFixed(2)} MB, quantum 1/${MAP_QUANTUM}`);
