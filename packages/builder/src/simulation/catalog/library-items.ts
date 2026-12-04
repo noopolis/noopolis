@@ -33,7 +33,7 @@ export interface LibraryWorkspace extends Omit<Workspace, "favourites" | "librar
 export type LibraryCategory = [id: string, name: string, icon: IconName];
 export const categories: LibraryCategory[] = [
   ["societies", "Societies", "globe"], ["organizations", "Organizations", "org"], ["teams", "Teams", "people"],
-  ["families", "Families", "home"], ["agents", "Agents", "agent"], ["skins", "Visual skins", "layers"],
+  ["families", "Families", "home"], ["agents", "Agents", "agent"], ["skins", "Worlds", "map"],
   ["simulation", "Simulation packages", "globe"], ["server", "MCP servers", "code"], ["toolset", "Toolsets", "layers"],
   ["bundle", "Tool bundles", "library"], ["personality", "Voice presets", "person"], ["memory", "Starting memories", "memory"],
 ];
@@ -43,7 +43,7 @@ export const categoryHelp: Record<string, string> = {
   teams: "Focused working squads and inner councils that plug into an organization or project.",
   families: "Households whose members share a home, routines and neighborhood ties.",
   agents: "Individual citizens with roles, skills and memory you can add to any team.",
-  skins: "Visual themes that dress how a world looks without changing how it behaves.",
+  skins: "Project any society into a different city layout, transport system and architectural style.",
   simulation: "World systems such as transit networks and schedules you can enable in a society.",
   server: "An MCP server provides tools. Connect it to a society, group or individual agent.",
   toolset: "A toolset selects tools from MCP servers. Agents inherit toolsets installed on their society or group.",

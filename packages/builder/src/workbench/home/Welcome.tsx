@@ -136,10 +136,10 @@ function BlankForm({ kind, onCreate }: { kind: ProjectKind; onCreate: CreateProj
         <span>World</span>
         <select name="world" value={world} onChange={e => setWorld(e.target.value)}>
           <option value="">{kind === "society" ? "Default for this society" : "Automatic (match the project)"}</option>
-          <optgroup label="World presets (layout and skin)">
+          <optgroup label="Worlds">
             {blueprints.all.map((each) => <option key={"preset:" + each.id} value={each.id}>{each.name}</option>)}
           </optgroup>
-          <optgroup label="Skins (looks only)">
+          <optgroup label="Other views">
             {skins.all.filter((each) => !blueprintRegistry.get(each.id)).map((each) => <option key={each.id} value={each.id}>{each.name}</option>)}
           </optgroup>
         </select>

@@ -104,47 +104,41 @@ export function ProjectOutline({ project, ui, onAction, persist, sections: slots
       <Action action="outline" label="Close outline" icon="x" only />
     </header>
     <div className="outline-scroll">
-      <section className="outline-look" aria-label="World">
+      <section className="outline-look" aria-label="World settings">
         <div className="outline-cover"><WorldCover key={skin + "/" + layout + "/" + project.teams.length + "/" + project.people.length} project={project} kind={skin}
           label={project.name + " in the " + (definition?.name ?? skin) + " skin"} /></div>
         <label className="outline-choice outline-preset">
-          <span>World preset</span>
-          <select aria-label="World preset" value={project.blueprint ?? ""}
+          <span>World</span>
+          <select aria-label="World" value={project.blueprint ?? ""}
             onChange={(event) => event.currentTarget.value && onAction("apply-blueprint", event.currentTarget.value, { target: project.id })}>
-            <option value="">Custom</option>
+            {!project.blueprint && <option value="">Custom</option>}
             {blueprints.all.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
           </select>
         </label>
-        <label className="outline-choice">
-          <span>Layout</span>
-          <select aria-label="Layout" value={layout} onChange={(event) => onAction("set-layout", event.currentTarget.value, { target: project.id })}>
-            <optgroup label="Laid out by this skin's engine">
-              {sameLayouts.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
-            </optgroup>
-            <optgroup label="Another engine (changes the skin)">
-              {otherLayouts.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
-            </optgroup>
-          </select>
-        </label>
-        <label className="outline-choice">
-          <span>Skin (looks only)</span>
-          <select aria-label="Skin" value={skin} onChange={(event) => onAction("apply-skin", event.currentTarget.value, { target: project.id })}>
-            <optgroup label="Dresses this layout">
-              {sameEngine.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
-            </optgroup>
-            <optgroup label="Lays the world out again">
-              {otherEngines.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
-            </optgroup>
-          </select>
-        </label>
-        {layout !== skin && <p className="outline-note">{definition?.name} looks on the {layouts.get(layout)?.name} layout.</p>}
-        <label className="outline-choice">
-          <span>Behavior</span>
-          <select aria-label="Behavior" value={project.behavior ?? ""} onChange={(event) => onAction("set-behavior", event.currentTarget.value)}>
-            {behaviors.choices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select>
-        </label>
         {behavior && rules && <p className="outline-note outline-rules" title={corridorRuleLines(behavior).join("\n")}>{rules}</p>}
+        <details className="outline-customize" open={!project.blueprint && layout !== skin}>
+          <summary>Customize</summary>
+          <div className="outline-customize-body">
+            <label className="outline-choice">
+              <span>Layout</span>
+              <select aria-label="Layout" value={layout} onChange={(event) => onAction("set-layout", event.currentTarget.value, { target: project.id })}>
+                {[...sameLayouts, ...otherLayouts].map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
+              </select>
+            </label>
+            <label className="outline-choice">
+              <span>Looks</span>
+              <select aria-label="Looks" value={skin} onChange={(event) => onAction("apply-skin", event.currentTarget.value, { target: project.id })}>
+                {[...sameEngine, ...otherEngines].map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
+              </select>
+            </label>
+            <label className="outline-choice">
+              <span>Behavior</span>
+              <select aria-label="Behavior" value={project.behavior ?? ""} onChange={(event) => onAction("set-behavior", event.currentTarget.value)}>
+                {behaviors.choices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
+          </div>
+        </details>
       </section>
       {slots}
       {error && <p className="outline-error" role="alert">{error}</p>}
