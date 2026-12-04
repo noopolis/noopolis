@@ -13,7 +13,8 @@ import type { Point2, Point3, RoadSection, StreetNetwork, StreetPort, StreetStop
 // A door or stop: where it meets the walk (and road) network.
 export interface MapPin { id: string; at: Point2; walk?: true; road?: true }
 export interface MapAccess { id: string; door: Point3; curb: Point2; ride?: Point2; stay?: Point3 }
-export interface MapStopPin { id: string; mode: "bus" | "rail"; walk: Point2; ride: Point2 }
+// A stop: where riders wait, where the vehicle stops and, for a bus, the heading of the street there.
+export interface MapStopPin { id: string; mode: "bus" | "rail"; walk: Point2; ride: Point2; heading?: Point2 }
 
 const walkKinds = new Set(["main", "street", "service", "pedestrian", "footway", "steps"]);
 const roadKinds = new Set(["main", "street", "service", "busway"]);
@@ -181,14 +182,22 @@ export function mapNetwork({ id, ways, doors, stops, gate, walkPins, roadPins, t
 
   // Vehicles keep the streets between two of their own terminals: driveways, bus stops and the gate.
   // Buses run between their stops and the gate; cyclists between every driveway.
-  const lines = [...stops.filter((stop) => stop.mode === "bus").map((stop) => at(stop.ride, ROAD_Y)), ...gate.ride ? [at(gate.ride, ROAD_Y)] : []];
+  // A bus stops in a bay beside the street, entered from behind and left ahead, so it drives through the stop
+  // with one heading instead of turning on the spot.
+  const bays = new Map<string, Point3>();
+  for (const stop of stops) if (stop.mode === "bus" && stop.heading) {
+    const bay = busBay(road, at(stop.ride, ROAD_Y), stop.heading);
+    if (bay) bays.set(stop.id, bay);
+  }
+  const rideOf = (stop: MapStopPin): Point3 => bays.get(stop.id) ?? at(stop.ride, stop.mode === "bus" ? ROAD_Y : RAIL_Y);
+  const lines = [...stops.filter((stop) => stop.mode === "bus").map(rideOf), ...gate.ride ? [at(gate.ride, ROAD_Y)] : []];
   const rides = [...doors.flatMap((door) => door.ride ? [at(door.ride, ROAD_Y)] : []), ...lines];
   const drives = prunedGraph(road, keepJoiningEdges(road, lines)), cycles = prunedGraph(bike, keepJoiningEdges(bike, rides));
   const admitted = new Set(drives.edges.map((edge) => edge.section));
 
   const stopRows: Record<"bus" | "rail" | "boat", StreetStop[]> = { bus: [], rail: [], boat: [] };
   for (const stop of stops) {
-    const walkPoint = at(stop.walk, WALK_Y), ride = at(stop.ride, stop.mode === "bus" ? ROAD_Y : RAIL_Y);
+    const walkPoint = at(stop.walk, WALK_Y), ride = rideOf(stop);
     walk.link(walkPoint, ride, "crossing", undefined, { transfer: "boarding" });
     stopRows[stop.mode].push({ id: stop.id, walk: walkPoint, ride });
   }
@@ -198,4 +207,24 @@ export function mapNetwork({ id, ways, doors, stops, gate, walkPins, roadPins, t
   network.walkways = walkways;
   void id;
   return network;
+}
+
+// The bay of a bus stop at `stop` on a road heading `heading`: a short lane right of the street, joined to the nodes
+// before and after the stop. Its middle is where the bus stands.
+function busBay(road: StreetGraph, stop: Point3, heading: Point2): Point3 | undefined {
+  const node = road.nodeAt(stop);
+  if (!node) return undefined;
+  const length = Math.hypot(...heading) || 1, [dx, dz] = [heading[0] / length, heading[1] / length];
+  const along = (p: Point3): number => (p[0] - stop[0]) * dx + (p[2] - stop[2]) * dz;
+  const next = [...node.out.keys()].filter((n) => along(n.at) > 0).sort((a, b) => along(a.at) - along(b.at))[0];
+  const previous = [...road.nodes.values()].filter((n) => n.out.has(node) && along(n.at) < 0).sort((a, b) => along(b.at) - along(a.at))[0];
+  if (!next || !previous) return undefined;
+  const reach = Math.min(2, -along(previous.at) * .8, along(next.at) * .8), side = .5;
+  const point = (t: number): Point3 => [stop[0] + dx * t - dz * side, stop[1], stop[2] + dz * t + dx * side];
+  const enter = point(-reach), bay = point(0), leave = point(reach);
+  road.link(previous.at, enter, "bus-bay");
+  road.link(enter, bay, "bus-bay");
+  road.link(bay, leave, "bus-bay");
+  road.link(leave, next.at, "bus-bay");
+  return bay;
 }
