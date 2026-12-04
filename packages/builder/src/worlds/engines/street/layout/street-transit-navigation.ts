@@ -30,6 +30,7 @@ export interface NavigationWorld extends WalkWorld {
 
 export interface StreetNetwork {
   road: RoadGraph;
+  bike?: RoadGraph;
   walk: WalkNetwork;
   walkways?: unknown[];
   roads?: unknown[];

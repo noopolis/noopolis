@@ -127,6 +127,18 @@ function neckGable(m: CitySolids, x: number, y: number, z: number, w: number, h:
   m.box(x, y + h * .96, z, w * .42, .05, .15, SANDSTONE);
 }
 
+function spoutGable(m: CitySolids, x: number, y: number, z: number, w: number, h: number, brick: string): void {
+  m.face([[x-w/2,y,z], [x+w/2,y,z], [x+w*.1,y+h*.8,z], [x-w*.1,y+h*.8,z]], brick);
+  m.box(x, y+h*.78, z, w*.2, h*.22, .17, brick);
+  m.box(x, y+h, z, w*.26, .07, .21, SANDSTONE);
+}
+
+function corniceGable(m: CitySolids, x: number, y: number, z: number, w: number, h: number, brick: string): void {
+  m.box(x, y, z, w, h*.86, .18, brick);
+  m.box(x, y+h*.86, z, w, h*.08, .27, SANDSTONE);
+  m.box(x, y+h*.94, z, w, h*.06, .34, TRIM_WHITE);
+}
+
 function canalRoof(
   m: CitySolids,
   x: number,
@@ -166,7 +178,7 @@ export function amsterdamHouse(m: CitySolids, p: StreetBuilding, dressing?: Stre
   const brick = brickWalls[k % brickWalls.length] ?? brickWalls[0];
   const doorCol = doorColors[(k >>> 3) % doorColors.length] ?? doorColors[0];
   const roof = roofSlates[(k >>> 5) % roofSlates.length] ?? roofSlates[0];
-  const gable = [steppedGable, bellGable, neckGable][k % 3]!;
+  const gable = [steppedGable, bellGable, neckGable, spoutGable, corniceGable][p.facadeVariant ?? k % 5]!;
   const out: 1 | -1 = front > 0 ? 1 : -1;
   const wallZ = z + front * (d / 2);
 

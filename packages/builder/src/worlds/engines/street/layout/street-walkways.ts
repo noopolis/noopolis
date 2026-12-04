@@ -9,6 +9,7 @@ export interface WalkBuilding {
 // street. Corners, crossings and intersections with other paths divide it.
 const surfaces = new Map(Object.entries({
   sidewalk: "Sidewalk", footpath: "Footpath", alley: "Alley", pavement: "Sidewalk", crossing: "Crossing",
+  "bike-bridge": "Cycle bridge", "access-bridge": "Access bridge", "tram-street": "Tram bridge",
   bridge: "Footbridge", "park-path": "Park path", entrance: "Entrance", doorway: "Doorway",
   pier: "Pier", courtyard: "Courtyard", "regional-road": "Footway",
 }));

@@ -135,7 +135,7 @@ function routeMarks(parts: RoutePart[]): Via {
 
 // Curved junction samples stay shared poses. Overlapping straight courses split
 // at each other's stops and turns, preserving the original trip's progress.
-export function navigationGraph(network: { road: RoadGraph }, bindings: NavigationBinding[]): NavigationGraph {
+export function navigationGraph(network: { road: RoadGraph }, bindings: NavigationBinding[], includeDetours = true): NavigationGraph {
   const nodes: Pose[] = [], nodeByPose = new Map<string, number>(), links = new Map<string, NavigationLink>(), lanes = new Map<string, LaneMarks>();
   const laneBetween = physicalLanes(network.road);
 
@@ -203,7 +203,7 @@ export function navigationGraph(network: { road: RoadGraph }, bindings: Navigati
       trace(from.slice(1), to.slice(1), from[0]!, to[0]!, parts);
     }
   }
-  for (const course of laneCourses(network.road)) addCourse(course, [0, 1]);
+  if (includeDetours) for (const course of laneCourses(network.road)) addCourse(course, [0, 1]);
   const routes = bindings.map(({ rows, range }) => {
     const parts: RoutePart[] = [];
     addCourse(rows, range, parts);

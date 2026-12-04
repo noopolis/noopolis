@@ -100,7 +100,7 @@ function subdivide(graph: StreetGraph, pins: Map<StreetEdge, Point3[]>): StreetG
   for (const edge of graph.edges) {
     const points = (pins.get(edge) || []).sort((a, b) => dist(edge.from, a) - dist(edge.from, b));
     let from = edge.from;
-    for (const to of [...points, edge.to]) { result.link(from, to, edge.surface, edge.section); from = to; }
+    for (const to of [...points, edge.to]) { result.link(from, to, edge.surface, edge.section, edge); from = to; }
   }
   return result;
 }
@@ -110,7 +110,7 @@ export function prepareStreetParking(network: ParkingNetwork, { scale = 1, build
   if (network.parkingReady) return;
   network.parkingReady = true;
   network.parking ??= new Map();
-  const lanes = runs(network.road.edges, ["lane", "road"], true);
+  const lanes = runs(network.road.edges, ["lane", "road", "quay", "ring-road", "shared-street"], true);
   if (!lanes.length) return;
   const sidewalks = runs(network.walk.edges, ["sidewalk", "footpath", "pavement"], false);
   const occupied = parkingObstacles(), crossingBuffer = parkingObstacles(), spaces = parkingClearance();
@@ -135,7 +135,7 @@ export function prepareStreetParking(network: ParkingNetwork, { scale = 1, build
     for (const lane of lanes) for (const sidewalk of sidewalks) {
       if (sidewalk.axis !== lane.axis) continue;
       const side = Math.sign(sidewalk.c - lane.c), gap = Math.abs(sidewalk.c - lane.c);
-      if (side !== lane.sign || gap > 4.6 * scale) continue;
+      if ((lane.edge.surface !== "quay" && side !== lane.sign) || gap > 4.6 * scale) continue;
       const roadside = .66 * scale + bayWidth / 2 + .055, pavement = .34 + bayWidth / 2 + .055;
       if (!offStreet && gap < roadside + pavement) continue;
       const normal = offStreet
@@ -184,7 +184,7 @@ export function prepareStreetParking(network: ParkingNetwork, { scale = 1, build
     for (const lane of lanes) for (const sidewalk of sidewalks) {
       if (sidewalk.axis !== lane.axis) continue;
       const side = Math.sign(sidewalk.c - lane.c), gap = Math.abs(sidewalk.c - lane.c);
-      if (side !== lane.sign || gap > 4.6 * scale) continue;
+      if ((lane.edge.surface !== "quay" && side !== lane.sign) || gap > 4.6 * scale) continue;
       const normal = sidewalk.c + side * (.34 + bikeLength / 2 + .17 * scale);
       const heading = Math.atan2(-side * lane.ux, side * lane.uz);
       const lo = Math.max(lane.lo, sidewalk.lo) + bikePull + 2.4 * scale;

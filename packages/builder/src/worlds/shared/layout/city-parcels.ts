@@ -9,6 +9,8 @@ export function parcelSeed(id: string): number {
   return n >>> 0;
 }
 
+export const canalHouseDepth = (id: string) => 4.8 + (parcelSeed(id) % 4) * .2;
+
 export function civicWidth(place: CityPlace): number {
   if (place.kind === "park") return 6.8;
   return civicStyles[place.use]?.width ??
@@ -25,10 +27,10 @@ export function placeParcel(place: CityPlace): void {
   const townhouse = seed % 6 < 2;
   const bedrooms = "bedrooms" in place.plan ? place.plan.bedrooms : 0;
   const width = house ? lotWidth ?? (townhouse ? 2.65 : 2.75 + Math.min(bedrooms, 5) * .18) : civicWidth(place);
-  const depth = house ? lotWidth ? 4.5 : townhouse ? 3.89 : 2.94 + (seed % 3) * .22
+  const depth = house ? lotWidth ? canalHouseDepth(place.id) : townhouse ? 3.89 : 2.94 + (seed % 3) * .22
     : park ? 4.7 : place.kind === "school" ? 3.59 : 3.92;
   const base = house ? lotWidth ? .55 : .51 : park ? .34 : .52;
-  const height = house ? lotWidth ? 3.15 + (seed % 4) * .24
+  const height = house ? lotWidth ? 3.4 + (seed % 4) * .3
     : 1.59 + Math.min(2, Math.floor(bedrooms / 3)) * .64 + (townhouse ? 1.06 : 0)
     : park ? 1.7 : 1.78 + (Math.max(1, place.plan.floors.length) - 1) * 1.43;
   const entrance: Point3 = [

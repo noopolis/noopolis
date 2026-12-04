@@ -3,7 +3,9 @@ import type { Point3, RoadLeg, TurnPose } from "./street-turns.ts";
 
 export type Point2 = [number, number];
 
-export interface StreetEdge { from: Point3; to: Point3; surface: string; length: number; section?: string | undefined }
+export interface StreetAccess { modes?: readonly string[]; bridgeClearance?: number }
+
+export interface StreetEdge extends StreetAccess { from: Point3; to: Point3; surface: string; length: number; section?: string | undefined }
 export interface StreetNode { at: Point3; out: Map<StreetNode, StreetEdge> }
 
 // An axis-aligned street segment: a vertical line runs along z at x = c, a horizontal one along x at z = c.
@@ -53,16 +55,18 @@ export class StreetGraph {
     }
     return node;
   }
-  link(a: Point3, b: Point3, surface: string, section?: string): void {
+  link(a: Point3, b: Point3, surface: string, section?: string, access?: StreetAccess): void {
     const start = this.node(a),
       end = this.node(b);
     if (start === end || start.out.has(end)) return;
-    const edge: StreetEdge = { from: start.at, to: end.at, surface, length: distance(start.at, end.at), ...(section && { section }) };
+    const edge: StreetEdge = { from: start.at, to: end.at, surface, ...(access?.modes && { modes: access.modes }),
+      ...(access?.bridgeClearance !== undefined && { bridgeClearance: access.bridgeClearance }), length: distance(start.at, end.at), ...(section && { section }) };
     start.out.set(end, edge);
     if (!this.directed) end.out.set(start, { ...edge, from: end.at, to: start.at });
     this.edges.push(edge);
   }
-  paths(startPoint: Point3): StreetPaths {
+  paths(startPoint: Point3, mode?: string, vesselHeight = .78): StreetPaths {
+    const canonical = mode === "drive" ? "car" : mode === "cycle" ? "bicycle" : mode;
     const start = this.nodeAt(startPoint);
     const costs = new Map<StreetNode, number>(),
       via = new Map<StreetNode, { node: StreetNode; edge: StreetEdge }>(),
@@ -77,6 +81,11 @@ export class StreetGraph {
       for (let i = 1; i < queue.length; i++) if (costs.get(queue[i]!)! < costs.get(queue[best]!)!) best = i;
       const [node] = queue.splice(best, 1) as [StreetNode];
       for (const [to, edge] of node.out) {
+        if (canonical && edge.modes && !edge.modes.includes(canonical)) continue;
+        if (mode === "boat" && edge.bridgeClearance !== undefined) {
+          const reverse = this.directed ? undefined : to.out.get(node)?.bridgeClearance;
+          if (Math.min(edge.bridgeClearance, reverse ?? Infinity) < vesselHeight) continue;
+        }
         const cost = costs.get(node)! + edge.length;
         if (cost >= (costs.get(to) ?? Infinity)) continue;
         if (!costs.has(to)) queue.push(to);

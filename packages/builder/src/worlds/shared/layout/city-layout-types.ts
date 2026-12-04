@@ -21,6 +21,7 @@ export interface CityPlace {
   z: number;
   side: number;
   lotWidth?: number;
+  facadeVariant?: number;
   shell?: ParcelShell;
   entrance?: Point3;
   attachedLeft?: boolean;
@@ -70,6 +71,7 @@ export interface ParcelShell {
 }
 
 export interface CanalBand {
+  name: string;
   z: number;
   left: number;
   right: number;
@@ -93,5 +95,6 @@ export interface CanalBlock {
 
 export interface CanalBelt {
   canals: CanalBand[];
+  park?: { left: number; right: number; z: number };
   alleys: boolean;
 }

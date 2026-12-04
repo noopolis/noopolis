@@ -37,6 +37,7 @@ export interface StreetBuilding {
   z: number;
   side: number;
   lotWidth?: number;
+  facadeVariant?: number;
   attachedLeft?: boolean;
   attachedRight?: boolean;
   // Metropolis only: the seeded look and the office tower rank.
