@@ -331,7 +331,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   // Skins from before clocks read the hour off a sundial; the dial is looks only.
   const face = skins.resolve(project).artSet === "roman" ? "sundial" : "dial";
   async function save(next: Society): Promise<void> {
-    const { input: checked, error: invalid } = inputFor(next);
+    const { input: checked, error: invalid } = await inputFor(next);
     if (invalid) throw Error(invalid);
     if (!checked) throw Error("This design has nothing to simulate.");
     await checkWorldInput(checked);

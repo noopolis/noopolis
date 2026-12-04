@@ -5,7 +5,8 @@ import { installPedestrianNavigation as pedestrians } from "../engines/street/la
 import type { StreetScene } from "../engines/street/layout/street-scene.ts";
 import { metropolisScene as metropolis, neighborhoodScene as neighborhood } from "../engines/street/layout/street-models.ts";
 import { romanEmpireScene as romanEmpire } from "../engines/street/layout/roman-empire-scene.ts";
-import { streetContext as context, streetSceneModel as sceneModel } from "../engines/street/layout/street-paths-context.ts";
+import { loadStreetData as loadData, streetContext as context, streetDataReady as dataReady, streetSceneModel as sceneModel }
+  from "../engines/street/layout/street-paths-context.ts";
 import type { StreetContext, StreetContextReader, StreetRouter } from "../engines/street/layout/street-paths-context.ts";
 import { transitCapacity as capacity } from "../engines/street/layout/street-transit-capacity.ts";
 import type { TransitCapacity } from "../engines/street/layout/street-transit-capacity.ts";
@@ -23,6 +24,9 @@ export const neighborhoodScene: SceneBuilder = neighborhood;
 export const romanEmpireScene: (project: Society, furniture?: boolean) => StreetScene = romanEmpire;
 export const streetSceneModel: (skin: string) => SceneBuilder | undefined = sceneModel;
 export const streetContext: (project: Society) => StreetContextReader = context;
+// A real-map layout (Amsterdam) needs its map, a lazy chunk in browsers: await loadStreetData before laying it out.
+export const loadStreetData: (project: Society) => Promise<void> = loadData;
+export const streetDataReady: (project: Society) => boolean = dataReady;
 export const transitCapacity: (project: Society, streets?: StreetContext | null) => TransitCapacity = capacity;
 export const plottedLandGrounded: (city: PlottedCity) => boolean = landGrounded;
 export const installPedestrianNavigation: typeof pedestrians = pedestrians;

@@ -7,6 +7,7 @@ import { paintThumbnail, type ThumbnailPose, type ThumbnailScene } from "../../.
 import { house } from "../layout/city-blocks.ts";
 import { drawn } from "../layout/street-scene.ts";
 import { drawnStreetModel, streetLettering } from "../three/street-drawing.ts";
+import { streetDataReady } from "../layout/street-paths-context.ts";
 
 // One house on its lawn, framed alone.
 function houseScene(project: Society): ThumbnailScene | null {
@@ -26,7 +27,8 @@ export function streetThumbnail(project: Society, skin: SkinDefinition | undefin
   const own = sceneKind(project) === kind, layout = own ? sceneLayout(project) : kind;
   if (kind === "house") scene = houseScene(project);
   if (!scene) {
-    const build = drawnStreetModel(layout, skin) ?? drawnStreetModel("city", skin);
+    // A real-map city whose map has not arrived yet is sketched as a plain neighborhood.
+    const build = (streetDataReady(project) ? drawnStreetModel(layout, skin) : undefined) ?? drawnStreetModel("city", skin);
     const city = build?.(project);
     if (!city) throw new Error("The street engine draws neighborhoods.");
     scene = { mesh: city.mesh, bounds: city.bounds, height: city.height };

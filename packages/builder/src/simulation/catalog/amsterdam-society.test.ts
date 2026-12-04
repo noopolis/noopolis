@@ -86,7 +86,7 @@ test("residents commute, eat out and go out across districts, with family, colle
     });
   }
   const trips = s.people.flatMap((p) => p.trips ?? []);
-  assert.deepEqual([...new Set(trips.map((t) => t.mode))].sort(), ["Bicycle", "Bus", "Train", "Walk"]);
+  assert.deepEqual([...new Set(trips.map((t) => t.mode))].sort(), ["Bicycle", "Bus", "Tram", "Walk"]);
   assert.ok(crossings >= 60, crossings + " trips cross a district line");
   for (const id of ["lunch", "evening-out", "afternoon-out"]) assert.ok(trips.some((t) => t.id === id), id);
   const parties = trips.filter((t) => t.party);
@@ -126,8 +126,8 @@ test("every other world relocates the same districts, households, places and res
     const { simfile, warnings } = compiled(project);
     assert.notEqual(simfile, amsterdam, world + " compiles its own layout and routes");
     assert.ok(utf8ByteLength(simfile) <= MAX_WORLD_UTF8_BYTES, world);
-    // Roman Empire runs no buses or trains, so it leaves those commutes out; every other world runs them all.
-    if (world === "roman-empire") assert.ok(warnings.every((w) => /: no (bus|train) route joins /.test(w)), warnings.join("\n"));
+    // Roman Empire runs no buses, trains or trams, so it leaves those commutes out; every other world runs them all.
+    if (world === "roman-empire") assert.ok(warnings.every((w) => /: no (bus|train|tram) route joins /.test(w)), warnings.join("\n"));
     else assert.deepEqual(warnings, [], world);
   }
 });

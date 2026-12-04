@@ -1,7 +1,7 @@
 // What the live dock reads from the world worker: its replies, the session input of a design, the
 // activity log lines of a frame and the clock and sky captions.
 import { readPublicTransport, type RoadChange, type Society } from "@noopolis/model";
-import { prepareSession, type LiveFrame, type LiveWeather, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
+import { prepareLoadedSession, type LiveFrame, type LiveWeather, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
 
 export interface WorkerMessage { from: string; text: string; status: string; reason?: string }
 export interface ActResult { status: string; reason?: string; code?: string }
@@ -35,7 +35,7 @@ export const replyOf = (event: MessageEvent): WorkerReply => event.data as Worke
 export const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 export { hasSession, type PreparedInput } from "../../simulation/live/index.ts";
-export const inputFor = prepareSession;
+export const inputFor = prepareLoadedSession;
 
 export interface LogLine {
   tick: number;
