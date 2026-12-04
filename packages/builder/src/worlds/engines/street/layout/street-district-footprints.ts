@@ -13,6 +13,7 @@ export interface FootprintBlock {
   depth?: number;
   district?: string | { id: string };
   sites?: FootprintSite[];
+  parcels?: Rectangle[];
   homes?: FootprintSite[];
   civic?: FootprintSite[];
 }
@@ -110,7 +111,7 @@ export function districtFootprints(city: FootprintCity, blocks?: FootprintBlock[
     const sites = block.sites ?? [...(block.homes || []), ...(block.civic || [])];
     if (!parcels.has(id)) parcels.set(id, { name: district.name, rectangles: [], roofY: groundY });
     const group = parcels.get(id)!;
-    group.rectangles.push(parcelBounds(block, city, grid));
+    group.rectangles.push(...(block.parcels ?? [parcelBounds(block, city, grid)]));
     group.roofY = Math.max(group.roofY, parcelRoof(city, sites, groundY));
   }
   for (const [id, { name, rectangles, roofY }] of parcels) {

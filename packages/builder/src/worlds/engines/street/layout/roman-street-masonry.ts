@@ -1,5 +1,6 @@
 // Roman masonry geometry for neighborhood homes (domus / insulae), workplaces, arched stone bridges
 // and colonnaded park pavilions when the Roman Empire skin dresses a city-engine layout.
+import { parcelWalls } from "./parcel-walls.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import { colonnade, dome, drum, streetGable } from "./civic-parts.ts";
 import { arcade, roman, romanWindows, tiledRoof } from "./civic-roman-parts.ts";
@@ -19,25 +20,20 @@ const walls = [roman.wall, roman.warm, roman.stone, roman.pale];
 /** Draws a Roman domus (colonnaded villa with pediment) or taller insula (ground arcade + tiled roof). */
 export function romanHouse(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing): void {
   const k = seed(p.id), x = p.x, z = p.z, front = -p.side;
-  const n = p.plan.bedrooms ?? 0, insula = k % 5 < 2;
-  const w = insula ? 2.85 : 2.85 + Math.min(n, 4) * 0.16;
-  const d = insula ? 3.85 : 3.05 + (k % 3) * 0.2;
-  const h = 1.65 + Math.min(2, Math.floor(n / 3)) * 0.62 + (insula ? 0.95 : 0);
-  const y = 0.33, wall = walls[k % walls.length] ?? roman.wall;
-  const faceZ = z + front * (d / 2 + 0.02);
-
-  p.shell = { width: w, depth: d, base: y + 0.26, height: h, first: m.vertexCount, end: 0 };
+  const insula = k % 5 < 2;
+  const { width: w, depth: d, base, height: h } = p.shell;
+  const [doorX, doorY, faceZ] = p.entrance;
+  const y = .33, wall = walls[k % walls.length] ?? roman.wall;
+  p.shell.first = m.vertexCount;
   m.tag(p.id);
   // Stepped travertine plinth and stone entry path.
   m.ground(x, z + front * 2.05, 0.9, 1.35, y + 0.025, roman.trim);
   m.box(x, y, z, w + 0.3, 0.16, d + 0.3, roman.stone);
   m.box(x, y + 0.16, z, w + 0.14, 0.1, d + 0.14, roman.marble);
-  const base = y + 0.26;
   // Main masonry body + horizontal marble stringcourse.
-  m.box(x, base, z, w, h, d, wall);
+  parcelWalls(m, p, base, h, wall);
   m.box(x, base + h * 0.52, z, w + 0.12, 0.09, d + 0.12, roman.marble);
 
-  p.entrance = [x, base, faceZ];
   if (insula) {
     // Ground-floor stone arcade + upper Roman windows + tiled roof.
     arcade(m, x, faceZ, base, w - 0.22, 3, Math.min(1.15, h * 0.45), front, roman.stone, roman.dark);
@@ -50,13 +46,18 @@ export function romanHouse(m: CitySolids, p: StreetBuilding, dressing?: StreetDr
     colonnade(m, x - w * 0.36, x + w * 0.36, porchZ + front * 0.18, base, Math.min(1.42, h * 0.85), 4, roman.marble, roman.pale, 0.18);
     m.box(x, base + Math.min(1.42, h * 0.85), porchZ, w * 0.9, 0.16, 0.78, roman.marble);
     framedDoor(m, {
-      axis: "z", wallPos: z + front * (d / 2), out: front > 0 ? 1 : -1, along: x, y: base,
+      axis: "z", wallPos: z + front * (d / 2), out: front > 0 ? 1 : -1, along: doorX, y: doorY,
       width: 0.68, height: 1.08, style: "roman", leaf: roman.dark, frame: roman.marble,
       threshold: roman.stone, hardware: roman.bronze,
     });
     romanWindows(m, x, faceZ, front, base + 0.45, w - 0.6, 2, 0.48, k);
     streetGable(m, x, base + h, z + front * 0.22, w + 0.36, 0.85, d + 0.72, roman.tile, roman.marble);
   }
+  if (insula) framedDoor(m, {
+    axis: "z", wallPos: z + front * d / 2, out: front > 0 ? 1 : -1,
+    along: doorX, y: doorY, width: .68, height: 1.08, style: "roman",
+    leaf: roman.dark, frame: roman.marble, threshold: roman.stone,
+  });
 
   dressing?.roofName(m, p);
   p.shell.end = m.vertexCount;
@@ -66,12 +67,12 @@ export function romanHouse(m: CitySolids, p: StreetBuilding, dressing?: StreetDr
 /** Draws a Roman basilica-style workplace or academy with ground arcade, front colonnade and tiled roof. */
 export function romanWorkplace(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing): void {
   const k = seed(p.id), x = p.x, z = p.z, front = -p.side, school = p.kind === "school";
-  const w = school ? 6.2 : 5.6, d = 4.0, y = 0.31;
-  const floors = p.plan.floors.length, story = 1.42, h = 1.85 + (floors - 1) * story;
-  const base = y + 0.32, faceZ = z + front * (d / 2 + 0.03);
-
-  p.shell = { width: w, depth: d, base, height: h, first: m.vertexCount, end: 0 };
-  p.entrance = [x, base, z + front * (d / 2 + 0.45)];
+  const { width: w, depth: d, base, height: h } = p.shell;
+  const [doorX, doorY] = p.entrance;
+  const y = .31;
+  const floors = p.plan.floors.length, story = 1.43;
+  const faceZ = p.entrance[2];
+  p.shell.first = m.vertexCount;
   m.tag(p.id);
   // Two-step travertine podium.
   m.box(x, y, z, w + 0.6, 0.16, d + 0.6, roman.stone);
@@ -84,6 +85,11 @@ export function romanWorkplace(m: CitySolids, p: StreetBuilding, dressing?: Stre
     m.box(x, base + f * story, z, w + 0.18, 0.12, d + 0.18, roman.marble);
     romanWindows(m, x, faceZ, front, wy, w - 0.7, 5, 0.62, k + f);
   }
+  framedDoor(m, {
+    axis: "z", wallPos: z + front * d / 2, out: front > 0 ? 1 : -1,
+    along: doorX, y: doorY, width: 1.14, height: 1.08, style: "roman",
+    leaf: roman.dark, frame: roman.marble, threshold: roman.stone,
+  });
   // Projecting columned temple portico with pediment at the entrance.
   const porchZ = z + front * (d / 2 + 0.62), porchW = w * 0.54;
   m.box(x, y, porchZ, porchW + 0.3, 0.32, 0.95, roman.stone);

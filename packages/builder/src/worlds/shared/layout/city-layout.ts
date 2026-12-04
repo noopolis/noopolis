@@ -1,70 +1,17 @@
-import { buildingUse, sceneArchitecture, sceneLayout, isHousehold, knownSkin, nodeLayout, sceneSubtree } from "@noopolis/model";
+import { buildingUse, sceneArchitecture, sceneLayout, isHousehold, knownSkin, rendererRegistry, sceneSubtree } from "@noopolis/model";
 import type { Person, Relation, Society, Team } from "@noopolis/model";
 import { landmarkKind } from "@noopolis/model";
 import { buildingLayout } from "./building-layout.ts";
-import type { BuildingLayout } from "./building-layout.ts";
 import { venueRoomSpec } from "./city-venues.ts";
 import { orgSpecializedRooms } from "./org-interiors.ts";
-
-export interface FloorRoom { type: string; name: string; people: Person[]; child?: boolean }
-export interface FloorPlan { rooms: FloorRoom[]; floors: FloorRoom[][]; bedrooms: number; desks: number }
-export interface EmptyPlan { rooms: never[]; floors: never[][] }
-export type PlacePlan = FloorPlan | BuildingLayout | EmptyPlan;
-// What floorPlan reads from a place. Callers pass a city place or a hand-built hall.
-export interface FloorPlace { kind: string; members: Person[]; use?: string | undefined; name?: string | undefined; cityArchitecture?: string | undefined }
-
-export interface CityPlace {
-  id: string;
-  name: string;
-  kind: string;
-  use: string;
-  members: Person[];
-  district: string;
-  plan: PlacePlan;
-  x: number;
-  z: number;
-  side: number;
-  lotWidth?: number;
-  attachedLeft?: boolean;
-  attachedRight?: boolean;
-  group?: Team;
-  cityArchitecture?: string;
-  childSkin?: string | null;
-}
-export interface CityDistrict { id: string; name: string; places: CityPlace[]; bounds: [number, number, number, number] }
-export interface CityFrontage { side: number; plots: number[]; civicX: number }
-export interface CityBlock {
-  district: CityDistrict;
-  homes: CityPlace[];
-  civic: CityPlace[];
-  x: number;
-  z: number;
-  frontages: CityFrontage[];
-  alleys?: number[];
-}
-export interface CityLayout {
-  id: string;
-  layout?: string;
-  places: Map<string, CityPlace>;
-  districts: Map<string, CityDistrict>;
-  architecture: string;
-  blocks: CityBlock[];
-  xs: number[];
-  zs: number[];
-  width: number;
-  depth: number;
-  gap: number;
-  channelX: number;
-  channelWidth: number;
-  bounds: [number, number, number, number];
-  canal: boolean;
-}
+import { layOutCanalBelt } from "./amsterdam-layout.ts";
+import { placeParcel } from "./city-parcels.ts";
+import type { CityBlock, CityDistrict, CityLayout, CityPlace, FloorPlace, FloorPlan, FloorRoom } from "./city-layout-types.ts";
+export type { CityBlock, CityDistrict, CityFrontage, CityLayout, CityPlace, EmptyPlan, FloorPlace, FloorPlan, FloorRoom, PlacePlan } from "./city-layout-types.ts";
 
 const buildingKinds = new Set(["house", "office", "school"]);
-const townSkin = (group: { sceneRenderer?: string | undefined; worldLayout?: string | undefined }) => {
-  const layout = nodeLayout(group);
-  return layout === "city" || layout === "metropolis" || layout === "amsterdam";
-};
+const isStreetNode = (group: Team) =>
+  [group.worldLayout, group.sceneRenderer].some(id => rendererRegistry.get(id)?.engine === "street");
 const workroomNames = new Map([["archive", "Records room"], ["granary", "Grain store"], ["textiles", "Textile workshop"]]);
 export const householdRole = (p: Person | null | undefined, relations: Relation[]): string =>
   p?.householdRole ||
@@ -148,7 +95,7 @@ export function floorPlan(place: FloorPlace, relations: Relation[]): FloorPlan {
   };
 }
 
-export function cityLayout(s: Society): CityLayout {
+export function cityLayout(s: Society, { alleys = true } = {}): CityLayout {
   const groups = new Map<string | null | undefined, Team>(s.teams.map((g) => [g.id, g]));
   const places = new Map<string, CityPlace>(),
     districts = new Map<string, CityDistrict>();
@@ -162,7 +109,7 @@ export function cityLayout(s: Society): CityLayout {
   }
   function districtOf(t: Team): string | null {
     for (let g = groups.get(t.parentId); g; g = groups.get(g.parentId))
-      if (g.id !== s.rootGroupId && (townSkin(g) || landmarkKind(s, g) === "district")) return g.id;
+      if (g.id !== s.rootGroupId && (isStreetNode(g) || landmarkKind(s, g) === "district")) return g.id;
     return null;
   }
   function addPlace(t: Team, kind: string): void {
@@ -174,7 +121,7 @@ export function cityLayout(s: Society): CityLayout {
       cityArchitecture: sceneArchitecture(s, t, groups),
       use: t.sceneRenderer === "summit" ? "summit" : kind === "office" ? buildingUse(t) : kind,
       childSkin:
-        t.id !== s.rootGroupId && knownSkin(t.sceneRenderer) && !townSkin(t)
+        t.id !== s.rootGroupId && knownSkin(t.sceneRenderer) && !isStreetNode(t)
           ? (t.sceneRenderer as string)
           : null,
       members: [],
@@ -191,16 +138,16 @@ export function cityLayout(s: Society): CityLayout {
     let parent = groups.get(t.parentId);
     while (
       parent &&
-      !(parent.id !== s.rootGroupId && knownSkin(parent.sceneRenderer) && !townSkin(parent))
+      !(parent.id !== s.rootGroupId && knownSkin(parent.sceneRenderer) && !isStreetNode(parent))
     )
       parent = groups.get(parent.parentId);
     if (parent) continue;
     if (t.id === s.rootGroupId && !isHousehold(t) && s.teams.some((child) => child.parentId === t.id)) continue;
-    if (t.id !== s.rootGroupId && townSkin(t) && !isHousehold(t)) {
+    if (t.id !== s.rootGroupId && isStreetNode(t) && !isHousehold(t)) {
       district(t.id);
       continue;
     }
-    const venue = knownSkin(t.sceneRenderer) && !townSkin(t) && t.id !== s.rootGroupId;
+    const venue = knownSkin(t.sceneRenderer) && !isStreetNode(t) && t.id !== s.rootGroupId;
     const kind: string = venue
       ? "office"
       : !t.mapSymbol && !isHousehold(t) && t.buildingUse
@@ -250,7 +197,13 @@ export function cityLayout(s: Society): CityLayout {
 
   const blocks: CityBlock[] = [];
   for (const [id, d] of districts)
-    if (!d.places.length && !["city", "amsterdam"].includes(nodeLayout(groups.get(id) ?? {}) ?? "")) districts.delete(id);
+    if (!d.places.length && !groups.get(id)?.worldLayout && !groups.get(id)?.sceneRenderer) districts.delete(id);
+  const layoutKind = sceneLayout(s);
+  function districtLayout(id: string): string {
+    for (let group = groups.get(id); group; group = groups.get(group.parentId))
+      if (group.worldLayout) return group.worldLayout;
+    return layoutKind;
+  }
   for (const d of districts.values()) {
     const homes = d.places.filter((p) => p.kind === "house");
     const civic = d.places.filter((p) => p.kind !== "house");
@@ -258,51 +211,24 @@ export function cityLayout(s: Society): CityLayout {
     for (let i = 0; i < count; i++) {
       const from = Math.ceil((i * homes.length) / count),
         to = Math.ceil(((i + 1) * homes.length) / count);
-      blocks.push({ district: d, homes: homes.slice(from, to), civic: civic.slice(i * 2, i * 2 + 2), x: 0, z: 0, frontages: [] });
+      blocks.push({ district: d, homes: homes.slice(from, to), civic: civic.slice(i * 2, i * 2 + 2),
+        x: 0, z: 0, frontages: [], layout: districtLayout(d.id) });
     }
   }
-  const layoutKind = sceneLayout(s);
-  const amsterdam = layoutKind === "amsterdam";
-  const cols = Math.max(1, Math.round(Math.sqrt(blocks.length * 0.72)));
-  const rows = Math.max(1, Math.ceil(blocks.length / cols));
-  const width = amsterdam ? 27.6 : 35,
-    depth = amsterdam ? 16.6 : 18,
-    gap = amsterdam ? 3.8 : 4,
-    channelWidth = amsterdam ? 7.4 : 8;
-  const bank = Math.ceil(cols / 2);
-  const xs = Array.from({ length: cols }, (_, i) => i * (width + gap) + (i >= bank ? channelWidth + gap : 0));
-  const zs = Array.from({ length: rows }, (_, i) => i * (depth + gap));
+  const belt = blocks.some(block => block.layout === "amsterdam") ? layOutCanalBelt(blocks, alleys) : undefined;
+  const grid = belt ?? cityGrid(blocks.length);
+  const { width, depth, xs, zs } = grid;
   blocks.forEach((b, index) => {
-    b.x = xs[index % cols]!;
-    b.z = zs[Math.floor(index / cols)]!;
-    if (amsterdam) {
-      const lotWidth = 2.72;
-      b.alleys = [b.x - 3.62, b.x + 3.62];
-      b.frontages = [-1, 1].map((side, row) => {
-        const civicX = b.x + (row ? -8.6 : 8.6);
-        const fillOffsets = row ? [5.88, 8.6, 11.32, -1.36, 1.36] : [-11.32, -8.6, -5.88, -1.36, 1.36];
-        const plots = [...fillOffsets].sort((a, c) => a - c).map((dx) => b.x + dx);
-        const publicSite = b.civic[row];
-        if (publicSite) Object.assign(publicSite, { x: civicX, z: b.z + side * 4.25, side });
-        const half = Math.ceil(b.homes.length / 2);
-        const houses = row ? b.homes.slice(half) : b.homes.slice(0, half);
-        for (const [i, home] of houses.entries()) {
-          const offset = fillOffsets[i] ?? fillOffsets.at(-1)!;
-          Object.assign(home, { x: b.x + offset, z: b.z + side * 4.11, side, lotWidth });
-        }
-        for (const home of houses) {
-          home.attachedLeft = houses.some((other) => other !== home && Math.abs(home.x - other.x - lotWidth) < 0.01);
-          home.attachedRight = houses.some((other) => other !== home && Math.abs(other.x - home.x - lotWidth) < 0.01);
-        }
-        return { side, plots, civicX };
-      });
-      return;
+    if (b.layout === "amsterdam") return;
+    if (!belt) {
+      b.x = xs[index % xs.length]!;
+      b.z = zs[Math.floor(index / xs.length)]!;
     }
     b.frontages = [-1, 1].map((side, row) => {
       // Vary where the public building meets the street on each side of the block.
       const civicSlot = (5 + index * 2 + row * 3) % 6;
       const plots: number[] = [];
-      let edge = b.x - width / 2 + 0.3,
+      let edge = b.x - 35 / 2 + 0.3,
         civicX = 0;
       for (let slot = 0; slot < 6; slot++) {
         const civic = slot === civicSlot,
@@ -325,6 +251,14 @@ export function cityLayout(s: Society): CityLayout {
   });
   for (const d of districts.values()) {
     const local = blocks.filter((b) => b.district === d);
+    if (belt) {
+      d.bounds = [
+        Math.min(...local.map(b => b.canalBlock!.left)), Math.max(...local.map(b => b.canalBlock!.right)),
+        Math.min(...local.flatMap(b => b.canalBlock!.fronts.length ? b.canalBlock!.fronts.map(f => f.inland) : [b.z - depth / 2])),
+        Math.max(...local.flatMap(b => b.canalBlock!.fronts.length ? b.canalBlock!.fronts.map(f => f.inland) : [b.z + depth / 2])),
+      ];
+      continue;
+    }
     d.bounds = [
       Math.min(...local.map((b) => b.x)) - width / 2,
       Math.max(...local.map((b) => b.x)) + width / 2,
@@ -332,28 +266,31 @@ export function cityLayout(s: Society): CityLayout {
       Math.max(...local.map((b) => b.z)) + depth / 2,
     ];
   }
-  const channelX = xs[bank - 1]! + width / 2 + gap + channelWidth / 2;
-  const bounds: [number, number, number, number] = [
-    -width / 2 - gap,
-    Math.max(xs.at(-1)! + width / 2 + gap, channelX + channelWidth / 2 + 2),
-    -depth / 2 - gap,
-    zs.at(-1)! + depth / 2 + gap,
-  ];
+  for (const place of places.values()) placeParcel(place);
   return {
+    ...grid,
     id: s.id,
     layout: layoutKind,
     places,
     districts,
     architecture: sceneArchitecture(s, s, groups),
     blocks,
-    xs,
-    zs,
-    width,
-    depth,
-    gap,
-    channelX,
-    channelWidth,
-    bounds,
-    canal: s.cityLandscape !== "park",
+    canal: s.cityLandscape !== "park" || !!belt,
   };
+}
+
+function cityGrid(blocks: number): Pick<CityLayout, "xs" | "zs" | "width" | "depth" | "gap" | "channelX" | "channelWidth" | "bounds"> {
+  const cols = Math.max(1, Math.round(Math.sqrt(blocks * .72)));
+  const rows = Math.max(1, Math.ceil(blocks / cols));
+  const width = 35, depth = 18, gap = 4, channelWidth = 8;
+  const bank = Math.ceil(cols / 2);
+  const xs = Array.from({ length: cols }, (_, i) => i * (width + gap) + (i >= bank ? channelWidth + gap : 0));
+  const zs = Array.from({ length: rows }, (_, i) => i * (depth + gap));
+  const channelX = xs[bank - 1]! + width / 2 + gap + channelWidth / 2;
+  return { xs, zs, width, depth, gap, channelX, channelWidth, bounds: [
+    -width / 2 - gap,
+    Math.max(xs.at(-1)! + width / 2 + gap, channelX + channelWidth / 2 + 2),
+    -depth / 2 - gap,
+    zs.at(-1)! + depth / 2 + gap,
+  ] };
 }

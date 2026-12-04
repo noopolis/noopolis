@@ -1,3 +1,4 @@
+import { layOutPark } from "./city-parks.ts";
 import { paintStreetPaths } from "./street-paths-paint.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
@@ -93,6 +94,20 @@ export function metropolisMesh(city: MetropolisLayout, romanLayout: boolean, dre
   const railStreet = firstRow + (blockDepth + city.streetWidth) / 2;
   const railWay = metropolisRail(city, [...new Set(city.blocks.map(b => b.x))], city.blocks[0]?.width ?? 0, railStreet);
   const rail = railWay.dedicated;
+  for (const block of city.blocks) for (const place of block.sites) {
+    if (place.kind === "park") {
+      layOutPark(place, true);
+      continue;
+    }
+    // Reserve the outer rail corridor before fixing the lot's door.
+    if (rail && block.z === firstRow && place.side === 1) {
+      place.shell.depth = Math.min(place.shell.depth, block.depth * .306);
+      place.z = block.z + place.shell.depth / 2 + .67;
+    }
+    const front = place.z + place.side * (place.shell.depth / 2 + .06);
+    place.entrance = [place.x, .5, front + place.side * (romanLayout ? 1.14 : .05)];
+  }
+  city.streetPaths = metropolisPaths(city, romanLayout);
   canalMesh(mesh, city, roman, road.deck, rail ? { street: railStreet, railZ: railWay.z } : undefined);
   for (const block of city.blocks) {
     const { x, z, width: w, depth: d } = block;
@@ -101,12 +116,6 @@ export function metropolisMesh(city: MetropolisLayout, romanLayout: boolean, dre
     mesh.ground(x, z, w - .16, 1.15, .281, roman ? "#d0ac85" : "#dad2b6");
     mesh.ground(x, z, 1.2, d - .15, .282, roman ? "#d0ac85" : "#dad2b6");
     if (rail && z === firstRow) {
-      // The installed right of way sets the lots in every architectural style.
-      // The Roman skin uses the same space as a paved forecourt.
-      for (const b of block.sites) if (b.side === 1 && b.kind !== "park") {
-        b.shell.depth = Math.min(b.shell.depth, d * .306);
-        b.z = z + b.shell.depth / 2 + .67;
-      }
       mesh.ground(x, z + d / 2 - 1.91, w - .42, 3.62, .292, roman ? "#d3b893" : "#d8d1b9");
       if (!roman) mesh.ground(x, z + d / 2 - .18, w - .63, .09, .297, "#dbab60");
     }
@@ -134,7 +143,6 @@ export function metropolisMesh(city: MetropolisLayout, romanLayout: boolean, dre
     for (const flank of city.hub.flanks) flankBlock(mesh, flank.x, flank.z, flank.width, flank.depth, roman);
     transitHubMesh(mesh, city.hub, transitSize("bus", 1));
   }
-  city.streetPaths = metropolisPaths(city, romanLayout);
   paintStreetPaths(mesh, city.streetPaths, city, true, roman, dressing);
   return mesh;
 }

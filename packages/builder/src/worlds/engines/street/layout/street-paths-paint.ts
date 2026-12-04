@@ -214,7 +214,8 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
       if (len <= trimFrom + trimTo + 0.001) continue;
       const start = trimFrom > 0 ? between(from, to, trimFrom / len) : from;
       const end = trimTo > 0 ? between(from, to, 1 - trimTo / len) : to;
-      const stripColor = surface === "alley" ? "#a97e67" : foot.walk;
+      const stripColor = surface === "courtyard" ? "#d9cdb5"
+      : surface === "alley" && dressing?.architecture === "amsterdam" ? "#a97e67" : foot.walk;
       strip(mesh, start, end, walkwayHalfWidth(surface) * 2, 0.008, stripColor);
       continue;
     }

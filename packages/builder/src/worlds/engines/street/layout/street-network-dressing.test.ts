@@ -48,3 +48,13 @@ test("a skin lays a track as cart ruts in stone on the same faces, and lists wha
   assert.deepEqual(stops(roman), stops(rails));
   assert.deepEqual(roman.streetPaths.lamps.map((lamp) => lamp.base), rails.streetPaths.lamps.map((lamp) => lamp.base));
 });
+
+test("Roman artwork keeps every Metropolis entrance and route in its layout position", () => {
+  const project = canalMetropolis(3);
+  const modern = metropolisScene(project, false);
+  const roman = metropolisScene(project, false, false, { ...letters, architecture: "roman" });
+  const doors = (scene: typeof modern) => [...scene.buildings.values()].map(({ id, entrance }) => [id, entrance]);
+  assert.deepEqual(doors(roman), doors(modern));
+  assert.deepEqual(roman.streetPaths.walk.edges, modern.streetPaths.walk.edges);
+  assert.deepEqual(roman.streetPaths.road.edges, modern.streetPaths.road.edges);
+});

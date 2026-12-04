@@ -2,6 +2,7 @@
 // Every street file that reads a scene imports these names instead of declaring a private view.
 import type { authoredPublicServices, Person, Society, Team, TransportKindId, VehicleModel } from "@noopolis/model";
 import type { CityDistrict, CityLayout, CityPlace, PlacePlan } from "../../../shared/layout/city-layout.ts";
+import type { ParcelShell } from "../../../shared/layout/city-layout-types.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { Point2, Point3, StreetNetwork } from "./street-path-types.ts";
@@ -19,12 +20,11 @@ export interface StreetPlan { floors: StreetRoom[][]; rooms?: StreetRoom[]; bedr
 
 // The size of one building shell and the span (first to end vertex) of its solids in the drawn mesh, which the
 // cutaway renderer lifts as a unit.
-export interface StreetShell { width: number; depth: number; base: number; height: number; first: number; end: number }
+export interface StreetShell extends ParcelShell { depth: number }
 // A name the dressing letters into the solids: where it hangs, and the run of faces that draw it.
 export interface StreetSign { name: string; at: Point3; width: number; height: number; firstFace: number; faceCount: number }
 
-// A built building. The city layout creates it without shell, entrance and anchor; the solid builders
-// fill those in before any scene is returned, so a built scene always has them.
+// A built building. The layout fixes the shell and entrance. The mesh adds anchors and cutaway spans.
 export interface StreetBuilding {
   id: string;
   name: string;
@@ -73,7 +73,7 @@ export interface StreetSite extends Omit<CityPlace, "plan"> {
 export type PublicTransport = NonNullable<Society["liveSession"]>["publicTransport"];
 export type PublicServices = ReturnType<typeof authoredPublicServices>;
 
-// The unit of a layout before its mesh is drawn: the drawing fills in shell, entrance and anchor on these very objects.
+// The drawing adds cutaway spans and anchors to the laid-out parcels.
 export const drawn = (place: CityPlace): StreetBuilding => place as Omit<StreetBuilding, "plan"> & { plan: PlacePlan };
 
 // A block of the metropolis grid with the buildings on its four lots.

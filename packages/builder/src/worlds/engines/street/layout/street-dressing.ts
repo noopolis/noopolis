@@ -18,6 +18,7 @@ export interface StreetDressing {
   // The architecture the skin's art set paints when it dresses another skin's layout ("roman" for the Roman
   // Empire on a Metropolis). Paint only: lots, paths and stops keep the layout's own architecture.
   architecture?: string | undefined;
+  forPlace?(id: string, district: string): StreetDressing | undefined;
   // The street furniture's style by kind (lamps, stops, stations, crossings). Drawn scenes only: the session builds
   // without a dressing, so a style that changes a model's shape moves nothing the simulation reads.
   furniture?: Readonly<FurnitureDressing> | undefined;

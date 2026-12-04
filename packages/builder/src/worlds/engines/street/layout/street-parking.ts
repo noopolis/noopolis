@@ -43,6 +43,7 @@ export interface ParkingOptions {
   area?: string;
   bounds?: [number, number, number, number] | undefined;
   water?: [number, number] | undefined;
+  waterBands?: { left: number; right: number; z: number; halfWidth: number }[];
 }
 
 interface Segment {
@@ -105,7 +106,7 @@ function subdivide(graph: StreetGraph, pins: Map<StreetEdge, Point3[]>): StreetG
 }
 
 // A private car is 2.40 by 1.16 model metres. The bay leaves clearance around the entire body.
-export function prepareStreetParking(network: ParkingNetwork, { scale = 1, buildings = [], area = "", bounds, water }: ParkingOptions = {}): void {
+export function prepareStreetParking(network: ParkingNetwork, { scale = 1, buildings = [], area = "", bounds, water, waterBands = [] }: ParkingOptions = {}): void {
   if (network.parkingReady) return;
   network.parkingReady = true;
   network.parking ??= new Map();
@@ -126,6 +127,8 @@ export function prepareStreetParking(network: ParkingNetwork, { scale = 1, build
     occupied.add(rectangle(x, z, 1, 0, shell.width / 2 + .08, shell.depth / 2 + .08));
   if (water && bounds) occupied.add(rectangle((water[0] + water[1]) / 2, (bounds[2] + bounds[3]) / 2, 1, 0,
     (water[1] - water[0]) / 2, (bounds[3] - bounds[2]) / 2));
+  for (const { left, right, z, halfWidth } of waterBands)
+    occupied.add(rectangle((left + right) / 2, z, 1, 0, (right - left) / 2, halfWidth));
   const footPins = new Map<StreetEdge, Point3[]>(), roadPins = new Map<StreetEdge, Point3[]>();
   function placeBays(bayLength: number, bayWidth: number, pull: number, pitch: number, prefix: string, kind: "car" | "bicycle", offStreet: boolean, skipEvery = 0): void {
     let placed = 0;

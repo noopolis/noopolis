@@ -25,7 +25,6 @@ export function civicBuilding(m: CitySolids, p: StreetBuilding, model: PlaceMode
   p.shell.first = m.vertexCount;
   m.tag(p.id);
   const built = civicBuilders[model](m, lot);
-  p.shell.height = Math.max(.5, built.top - p.shell.base);
   p.anchor = built.anchor;
   dressing?.roofName(m, p);
   m.tag(null);

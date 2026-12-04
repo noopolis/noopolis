@@ -1,5 +1,5 @@
 // Street engine thumbnails: a neighborhood, a metropolis, the Roman provinces, or one house.
-import { cityHome, dressedArchitecture, sceneKind, sceneLayout, type SkinDefinition, type Society } from "@noopolis/model";
+import { cityHome, sceneKind, sceneLayout, type SkinDefinition, type Society } from "@noopolis/model";
 import { cityLayout } from "../../../shared/layout/city-layout.ts";
 import { cityMesh } from "../../../shared/three/city-mesh.ts";
 import { placeBounds } from "../../../shared/layout/city-floors.ts";
@@ -24,16 +24,12 @@ export function streetThumbnail(project: Society, skin: SkinDefinition | undefin
   let scene: ThumbnailScene | null = null;
   // A project drawn in its own skin keeps the layout it was laid out in, painted in that skin's art set.
   const own = sceneKind(project) === kind, layout = own ? sceneLayout(project) : kind;
-  const architecture = own && skin ? dressedArchitecture(project, skin.artSet) : undefined;
-  if (layout === "metropolis" || layout === "roman-empire") scene = drawnStreetModel(layout, own && skin ? skin : {}, architecture)?.(project) ?? null;
-  else if (layout === "amsterdam") scene = drawnStreetModel(layout, skin ?? {}, architecture ?? "amsterdam")?.(project) ?? null;
-  else if (layout === "berlin") scene = drawnStreetModel(layout, skin ?? {}, architecture ?? "berlin")?.(project) ?? null;
-  else if (kind === "house") scene = houseScene(project);
+  if (kind === "house") scene = houseScene(project);
   if (!scene) {
-    const art = skin && skin.artSet !== "modern" ? (architecture ?? skin.artSet) : undefined;
-    const city = drawnStreetModel("city", art && skin ? skin : {}, art)?.(project);
+    const build = drawnStreetModel(layout, skin) ?? drawnStreetModel("city", skin);
+    const city = build?.(project);
     if (!city) throw new Error("The street engine draws neighborhoods.");
-    scene = { mesh: city.mesh, bounds: city.bounds, height: 5.1 };
+    scene = { mesh: city.mesh, bounds: city.bounds, height: city.height };
   }
   return paintThumbnail(scene, pose);
 }
