@@ -3,7 +3,7 @@ import type { installStreetNavigation, installStreetService, installTransitServi
 import type { Person, SimWorld, Society, Trip } from "@noopolis/model";
 import type { ClearanceWorld } from "./street-clearance.ts";
 import type { PopulationWorld } from "./world-population-presence.ts";
-import type { LiveStreetsReader } from "./live-streets.ts";
+import type { LiveStreets, LiveStreetsReader, StreetSite } from "./live-streets.ts";
 import type { SessionSettings } from "./live-types.ts";
 
 // The session's Simfile as every installer that edits it reads it.
@@ -77,10 +77,18 @@ export function decisionChoices(action: Record<string, unknown>, chance: number)
 }
 
 type PlannedTrip = Trip & { from: string; to: string };
+// A route's street length between two sites by one mode, or nothing when no path joins them.
+type RouteLength = (from: string, to: string, mode: string) => { length?: number } | null | undefined;
+// What routines read from the streets: the resident scale, where a place stands and how long a route is.
+export interface RoutineStreets {
+  city: { residentScale?: number | undefined };
+  locate(place: string, actor: string): StreetSite;
+  router: RouteLength | LiveStreets["router"];
+}
 interface Departure { key: string; route: string; to: string; tick: number; riders: Person[] }
 
 export function addRoutines(project: Society, world: LiveWorld, decisions: LiveDecision[], warnings: string[],
-  behavior: BehaviorSettings = {}, getStreets?: LiveStreetsReader): { startMinute: number; ticks: number } {
+  behavior: BehaviorSettings = {}, getStreets?: () => RoutineStreets | undefined): { startMinute: number; ticks: number } {
   const places: NonNullable<LiveWorld["places"]> = {};
   const presence: Record<string, string> = {};
   const routes: NonNullable<LiveWorld["routes"]> = {};
@@ -124,12 +132,14 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
   }
   const streets = journeys.size ? getStreets?.() : undefined;
   const streetScale = streets?.city.residentScale ?? 1;
-  const routedLength = (fromPlace: string, toPlace: string, mode: string, actorId: string): number | undefined => {
+  // The street length of a trip; undefined when the trip is not on the streets (no street scene, or an end is
+  // offstage), so its authored minutes stand; "unreachable" when both ends are on the streets and no path joins them.
+  const routedLength = (fromPlace: string, toPlace: string, mode: string, actorId: string): number | "unreachable" | undefined => {
     if (!streets) return undefined;
     const from = streets.locate(fromPlace, actorId), to = streets.locate(toPlace, actorId);
     if (!from?.siteId || !to?.siteId || from.offstage || to.offstage) return undefined;
-    const routed = (streets.router as (a: string, b: string, m: string) => { length?: number } | null | undefined)(from.siteId, to.siteId, mode);
-    return typeof routed?.length === "number" && Number.isFinite(routed.length) && routed.length > 0 ? routed.length : undefined;
+    const routed = (streets.router as RouteLength)(from.siteId, to.siteId, mode);
+    return typeof routed?.length === "number" && Number.isFinite(routed.length) && routed.length > 0 ? routed.length : "unreachable";
   };
   const travel = new Map<string, string>();
   const departures = new Map<string, Departure>();
@@ -138,6 +148,12 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
     for (const trip of trips) {
       const mode = permittedTripMode(trip.mode, travelModes).trim().toLowerCase();
       const length = routedLength(trip.from, trip.to, mode, person.id);
+      // An unreachable trip is reported and left out, never compiled as a timetable from its authored minutes.
+      if (length === "unreachable") {
+        warnings.push(person.name + ": no " + mode + " route joins " + definition(trip.from).label + " and " + definition(trip.to).label +
+          "; this trip is left out.");
+        continue;
+      }
       const duration = length !== undefined
         ? physicalTravelTicks(length, mode, stepSec, streetScale)
         : Math.max(1, Math.ceil(trip.minutes / step));

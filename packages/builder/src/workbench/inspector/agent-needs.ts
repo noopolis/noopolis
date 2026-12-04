@@ -160,7 +160,15 @@ function resolvePlaceId(society: Society | undefined, placeId: string | undefine
   return { resolvedId: mapped, isCommonArea: false };
 }
 
-// Classifies a place solely from Society team/outdoor metadata and @noopolis/model placePurpose.
+// The needs a place serves. Explicit affordances (including []) are authoritative: nothing is inferred from the
+// household flag, building use or kind, and a shared room of a place that offers nothing is no social venue.
+function placeNeedsOf(place: PlaceKind, household: boolean, cafe: boolean, resolvedId: string, isCommonArea: boolean): PlaceClassification {
+  const needs = placePurpose(place).needs;
+  if (place.affordances !== undefined) return classifyFromNeeds(needs, resolvedId, isCommonArea && needs.length > 0, false, false);
+  return classifyFromNeeds(needs, resolvedId, isCommonArea, household, cafe);
+}
+
+// Classifies a place solely from the society's declared places, groups and outdoor places and @noopolis/model placePurpose.
 export function classifyPlace(
   society: Society | undefined,
   placeId: string | undefined,
@@ -172,14 +180,13 @@ export function classifyPlace(
     const team = society.teams.find((t) => t.id === resolvedId);
     if (team) {
       const household = isHousehold(team);
-      const purpose = placePurpose({ use: team.buildingUse, kind: household ? "house" : team.mapSymbol });
-      return classifyFromNeeds(purpose.needs, team.id, isCommonArea, household, team.buildingUse === "cafe");
+      return placeNeedsOf({ use: team.buildingUse, kind: household ? "house" : team.mapSymbol, affordances: team.affordances },
+        household, team.buildingUse === "cafe", team.id, isCommonArea);
     }
     const outdoor = society.outdoorPlaces?.find((p) => p.id === resolvedId);
-    if (outdoor) {
-      const purpose = placePurpose({ kind: outdoor.kind });
-      return classifyFromNeeds(purpose.needs, outdoor.id, isCommonArea, false, outdoor.kind === "cafe");
-    }
+    if (outdoor) return placeNeedsOf({ kind: outdoor.kind, affordances: outdoor.affordances }, false, outdoor.kind === "cafe", outdoor.id, isCommonArea);
+    const declared = society.places?.find((p) => p.id === resolvedId);
+    if (declared) return placeNeedsOf(declared, declared.kind === "house", declared.use === "cafe" || declared.kind === "cafe", declared.id, isCommonArea);
   }
   if (fallbackKind && (fallbackKind.use || fallbackKind.kind)) {
     const purpose = placePurpose(fallbackKind);
