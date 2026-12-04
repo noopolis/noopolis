@@ -1,4 +1,4 @@
-import { alleyWidth, cornerInset } from "./canal-frontage.ts";
+import { alleyWidth, cornerInset, ringPlotWidths } from "./canal-frontage.ts";
 import type { CanalBand, CanalFrontage, CityBlock, CityLayout } from "./city-layout-types.ts";
 import { canalHouseDepth, parcelSeed, civicWidth } from "./city-parcels.ts";
 
@@ -24,7 +24,8 @@ export function layOutCanalBelt(blocks: CityBlock[], alleys: boolean): Pick<
   const cols = Math.max(1, Math.ceil(canalBlocks.length / count));
   const width = Math.max(35 * Number(!!inlandBlocks.length), ...canalBlocks.map(block => {
     const homes = Math.ceil(block.homes.length / 2);
-    return 2 * crossStreetHalf + homes * 3.1 + alleyWidth + Math.max(0, ...block.civic.map(civicWidth)) + .7 + 5.6;
+    const occupied = homes * 3.1 + Math.max(0, ...block.civic.map(civicWidth));
+    return 2 * cornerInset + occupied + alleyWidth + 5.6;
   }));
   const rows: CityBlock[][] = [];
   for (let i = 0, cursor = 0; i < count; i++) {
@@ -39,7 +40,7 @@ export function layOutCanalBelt(blocks: CityBlock[], alleys: boolean): Pick<
   rows.forEach((row, i) => row.forEach((block, j) => {
     placeCanalBlock(block, j * width, (j + 1) * width, canals[i]!.z,
       j < (rows[i - 1]?.length ?? 0) ? canals[i - 1]!.z : undefined,
-      j < (rows[i + 1]?.length ?? 0) ? canals[i + 1]!.z : undefined, [2.4, 3.1, 2.15][i]!);
+      j < (rows[i + 1]?.length ?? 0) ? canals[i + 1]!.z : undefined, ringPlotWidths[i]!);
   }));
 
   const inlandZ = canals.at(-1)!.z + 33;
