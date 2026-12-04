@@ -1,0 +1,138 @@
+{
+  "kind": "skin",
+  "slug": "amsterdam",
+  "name": "Amsterdam",
+  "description": "Narrow gabled canal houses, brick-arched bridges, red clinker bike lanes, and moored houseboats along the grachten.",
+  "version": "0.1.0",
+  "order": 35,
+  "tags": [
+    "street",
+    "modern",
+    "european"
+  ],
+  "look": {
+    "engine": "street",
+    "artSet": "amsterdam"
+  },
+  "picker": {
+    "tab": "Amsterdam",
+    "icon": "home"
+  },
+  "preview": "society/canal-ward",
+  "vocabulary": {
+    "district": "wijk",
+    "neighborhood": "buurt",
+    "canal": "gracht",
+    "bicycle": "fiets",
+    "boat": "rondvaartboot",
+    "tram": "GVB tram"
+  },
+  "transport": {
+    "walk": {
+      "name": "Walk"
+    },
+    "bicycle": {
+      "name": "Fiets"
+    },
+    "car": {
+      "name": "Auto"
+    },
+    "boat": {
+      "name": "Canal boat"
+    },
+    "bus": {
+      "name": "GVB bus"
+    },
+    "train": {
+      "name": "NS train"
+    },
+    "tram": {
+      "name": "GVB tram"
+    }
+  },
+  "networks": {},
+  "places": {
+    "city-hall": {
+      "name": "Stadhuis",
+      "model": "clock-tower-hall"
+    },
+    "courthouse": {
+      "name": "Rechtbank",
+      "model": "columned-courthouse"
+    },
+    "police-station": {
+      "name": "Politiebureau",
+      "model": "police-station"
+    },
+    "fire-station": {
+      "name": "Brandweer",
+      "model": "bay-door-firehouse"
+    },
+    "hospital": {
+      "name": "Ziekenhuis",
+      "model": "glass-hospital"
+    },
+    "post-office": {
+      "name": "Postkantoor",
+      "model": "post-office"
+    },
+    "temple": {
+      "name": "Kerk",
+      "model": "spire-temple"
+    },
+    "theater": {
+      "name": "Schouwburg",
+      "model": "playhouse"
+    },
+    "stadium": {
+      "name": "Stadion",
+      "model": "stadium-bowl"
+    },
+    "baths": {
+      "name": "Badhuis",
+      "model": "bathhouse"
+    },
+    "bank": {
+      "name": "Bank",
+      "model": "bank-hall"
+    },
+    "museum": {
+      "name": "Rijksmuseum",
+      "model": "gallery-museum"
+    },
+    "library": {
+      "name": "Bibliotheek",
+      "model": "reading-library"
+    },
+    "archive": {
+      "name": "Stadsarchief",
+      "model": "records-hall"
+    },
+    "plaza": {
+      "name": "Plein",
+      "model": "town-square"
+    }
+  },
+  "characters": {
+    "roles": {
+      "civilian": {
+        "outfit": "plain"
+      },
+      "police": {
+        "outfit": "police-uniform"
+      },
+      "government": {
+        "outfit": "suit"
+      },
+      "judge": {
+        "outfit": "judge-robe"
+      }
+    },
+    "places": {
+      "police-station": "police-uniform",
+      "courthouse": "judge-robe",
+      "city-hall": "suit",
+      "bank": "suit"
+    }
+  }
+}
