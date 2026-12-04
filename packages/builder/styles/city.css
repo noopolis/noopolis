@@ -95,6 +95,7 @@
   background: var(--city-district-fill); border: 1px solid var(--city-district-line); opacity: .86; pointer-events: none;
   white-space: nowrap;
 }
+.city-pane .orbit-nodes > .city-landmark { max-width: none; }
 .city-building .icon { width: 12px; height: 12px; flex: none; color: var(--city-icon-ink-3); }
 .city-building.school .icon { color: var(--city-icon-ink-4); }
 .city-building span, .city-connections span { overflow: hidden; text-overflow: ellipsis; }

@@ -192,7 +192,10 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const frame = layer.frame;
       if (!frame) return null;
       if (frame.weather) weather ??= createCityWeather({ ...streetWeatherSurface(city), seed: project.id });
-      const sky = frame.weather && weather ? weather(frame, camera) : null;
+      const weathered = frame.weather && weather ? weather(frame, camera) : null;
+      // Cloud banks float over the whole world; close in, where a bank would fill the view, the street shows instead.
+      const [l = 0, r = 0, n = 0, f = 0] = city.bounds, near = camera.w / camera.scale < Math.min(r - l, f - n) * .35;
+      const sky = weathered && near && weathered.clouds ? { ...weathered, clouds: undefined } : weathered;
       const lamps = streetLamps(frame.daylight);
       return lamps.count ? { ...sky, lamps } : sky;
     },

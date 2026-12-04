@@ -228,7 +228,7 @@ test("attached Amsterdam canal houses share a 0m parcel boundary and open indepe
   const cut = cutawayBuilder(mesh);
 
   for (const yaw of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) {
-    const openLeft = cut(left, 0, 1, yaw);
+    const openLeft: ReturnType<typeof cut> = cut(left, 0, 1, yaw);
     assert.ok(openLeft, "left house opens cleanly");
     assert.equal(openLeft.first, left.shell.first);
     assert.equal(openLeft.end, left.shell.end);
@@ -240,7 +240,7 @@ test("attached Amsterdam canal houses share a 0m parcel boundary and open indepe
     assert.ok(openLeft.mesh.owners.has(left.id));
     assert.equal(openLeft.mesh.owners.has(right.id), false, "left cutaway mesh never claims neighbor faces");
 
-    const openRight = cut(right, 0, 1, yaw);
+    const openRight: ReturnType<typeof cut> = cut(right, 0, 1, yaw);
     assert.ok(openRight, "right house opens cleanly");
     assert.equal(openRight.first, right.shell.first);
     assert.equal(openRight.end, right.shell.end);

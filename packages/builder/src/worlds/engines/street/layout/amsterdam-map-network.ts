@@ -210,8 +210,7 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
     gate: at(gate.curb, WALK_Y), ...(track && { track }) });
   network.bike = cycles;
   // No parking bays: the compiled world cannot spell out every bicycle's course on real streets under 1 MB, so
-  // vehicles travel between doors without a parked body (the axis-aligned parking planner would add none anyway).
-  network.parkingReady = true;
+  // vehicles travel between doors without a parked body.
   network.walkways = walkways;
   void id;
   return network;
