@@ -1,0 +1,13 @@
+{
+  "kind": "layout",
+  "slug": "mind",
+  "name": "Mind",
+  "description": "One mind as a building of rooms, one per archetype, sharing one body.",
+  "version": "0.1.0",
+  "order": 70,
+  "tags": [
+    "building",
+    "interior"
+  ],
+  "engine": "building"
+}

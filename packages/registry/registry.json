@@ -35,6 +35,7 @@
         "transit"
       ],
       "skin": "skin/metropolis",
+      "layout": "layout/metropolis",
       "world": {
         "generator": "canal-metropolis",
         "params": {
@@ -56,6 +57,7 @@
       ],
       "skin": "skin/roman-empire",
       "behavior": "behavior/historical-rome",
+      "layout": "layout/roman-empire",
       "world": {
         "file": "project.json"
       }
@@ -581,6 +583,124 @@
       "world": {
         "file": "project.json"
       }
+    },
+    {
+      "kind": "layout",
+      "slug": "city",
+      "name": "City",
+      "description": "An open street grid of detached blocks, parks and a canal, with car lanes, bike lanes and sidewalks.",
+      "version": "0.1.0",
+      "order": 10,
+      "tags": [
+        "street",
+        "grid"
+      ],
+      "engine": "street"
+    },
+    {
+      "kind": "layout",
+      "slug": "amsterdam",
+      "name": "Amsterdam canal rows",
+      "description": "Attached zero-gap canal-house rows along grachten, with narrow pedestrian-only steegjes alleys and tight clinker streets.",
+      "version": "0.1.0",
+      "order": 20,
+      "tags": [
+        "street",
+        "canal",
+        "attached"
+      ],
+      "engine": "street"
+    },
+    {
+      "kind": "layout",
+      "slug": "metropolis",
+      "name": "Metropolis",
+      "description": "Dense towers on wide avenues, with transit hubs and several districts on one grid.",
+      "version": "0.1.0",
+      "order": 30,
+      "tags": [
+        "street",
+        "dense"
+      ],
+      "engine": "street"
+    },
+    {
+      "kind": "layout",
+      "slug": "roman-empire",
+      "name": "Roman Empire",
+      "description": "Walled settlements on a regional road network across provinces, coasts and terrain.",
+      "version": "0.1.0",
+      "order": 40,
+      "tags": [
+        "street",
+        "regional"
+      ],
+      "engine": "street"
+    },
+    {
+      "kind": "layout",
+      "slug": "building",
+      "name": "Building",
+      "description": "One cutaway building: floors, rooms and desks for an organization.",
+      "version": "0.1.0",
+      "order": 50,
+      "tags": [
+        "building",
+        "interior"
+      ],
+      "engine": "building"
+    },
+    {
+      "kind": "layout",
+      "slug": "summit",
+      "name": "Summit hall",
+      "description": "A summit venue: a plenary hall with delegation rooms around it.",
+      "version": "0.1.0",
+      "order": 60,
+      "tags": [
+        "building",
+        "interior"
+      ],
+      "engine": "building"
+    },
+    {
+      "kind": "layout",
+      "slug": "mind",
+      "name": "Mind",
+      "description": "One mind as a building of rooms, one per archetype, sharing one body.",
+      "version": "0.1.0",
+      "order": 70,
+      "tags": [
+        "building",
+        "interior"
+      ],
+      "engine": "building"
+    },
+    {
+      "kind": "layout",
+      "slug": "hierarchy",
+      "name": "Hierarchy",
+      "description": "Groups orbit their parents as landmarks: the chain of command as a tree.",
+      "version": "0.1.0",
+      "order": 80,
+      "tags": [
+        "hierarchy",
+        "tree"
+      ],
+      "engine": "hierarchy"
+    },
+    {
+      "kind": "layout",
+      "slug": "graph",
+      "name": "Graph",
+      "description": "Groups and agents as a relationship graph on the hierarchy engine.",
+      "version": "0.1.0",
+      "order": 90,
+      "tags": [
+        "hierarchy",
+        "graph"
+      ],
+      "engine": "hierarchy"
     },
     {
       "kind": "skin",
@@ -1595,6 +1715,92 @@
           }
         }
       }
+    },
+    {
+      "kind": "blueprint",
+      "slug": "city",
+      "name": "City",
+      "description": "Modern looks on the open City street grid.",
+      "version": "0.1.0",
+      "order": 10,
+      "tags": [
+        "street",
+        "modern"
+      ],
+      "layout": "layout/city",
+      "skin": "skin/city"
+    },
+    {
+      "kind": "blueprint",
+      "slug": "amsterdam",
+      "name": "Amsterdam",
+      "description": "Amsterdam looks on attached canal-house rows with pedestrian alleys.",
+      "version": "0.1.0",
+      "order": 20,
+      "tags": [
+        "street",
+        "canal",
+        "european"
+      ],
+      "layout": "layout/amsterdam",
+      "skin": "skin/amsterdam"
+    },
+    {
+      "kind": "blueprint",
+      "slug": "berlin",
+      "name": "Berlin",
+      "description": "Berlin looks on the City street grid.",
+      "version": "0.1.0",
+      "order": 30,
+      "tags": [
+        "street",
+        "european"
+      ],
+      "layout": "layout/city",
+      "skin": "skin/berlin"
+    },
+    {
+      "kind": "blueprint",
+      "slug": "tokyo",
+      "name": "Tokyo",
+      "description": "Tokyo looks on the City street grid.",
+      "version": "0.1.0",
+      "order": 40,
+      "tags": [
+        "street",
+        "asian"
+      ],
+      "layout": "layout/city",
+      "skin": "skin/tokyo"
+    },
+    {
+      "kind": "blueprint",
+      "slug": "metropolis",
+      "name": "Metropolis",
+      "description": "Modern looks on the dense Metropolis layout.",
+      "version": "0.1.0",
+      "order": 50,
+      "tags": [
+        "street",
+        "dense"
+      ],
+      "layout": "layout/metropolis",
+      "skin": "skin/metropolis"
+    },
+    {
+      "kind": "blueprint",
+      "slug": "roman-empire",
+      "name": "Roman Empire",
+      "description": "Roman looks on the regional Roman Empire layout, run by historical Roman travel.",
+      "version": "0.1.0",
+      "order": 60,
+      "tags": [
+        "street",
+        "historical"
+      ],
+      "layout": "layout/roman-empire",
+      "skin": "skin/roman-empire",
+      "behavior": "behavior/historical-rome"
     }
   ]
 }

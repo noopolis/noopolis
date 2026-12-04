@@ -1,0 +1,13 @@
+{
+  "kind": "layout",
+  "slug": "summit",
+  "name": "Summit hall",
+  "description": "A summit venue: a plenary hall with delegation rooms around it.",
+  "version": "0.1.0",
+  "order": 60,
+  "tags": [
+    "building",
+    "interior"
+  ],
+  "engine": "building"
+}

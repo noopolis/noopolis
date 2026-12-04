@@ -1,7 +1,7 @@
 // Joins the registry's skin entries with the model's skin rules into the catalog the editor shows.
 import { entryRef, parseRegistryIndex, type SkinEntry } from "../registry/entries.ts";
 import { createRendererRegistry, type RendererRegistry, type SkinRule } from "./registry.ts";
-import { detectSkin, fallbackSkin, skinRules } from "./renderers.ts";
+import { defaultSkin, fallbackSkin, skinRules } from "./renderers.ts";
 
 export interface SkinDefinition extends SkinRule {
   name: string;
@@ -10,7 +10,6 @@ export interface SkinDefinition extends SkinRule {
   icon: string;
   // kind/slug of the entry the Library shows as this skin's example.
   preview: string;
-  artSet: string;
   tags: readonly string[];
   vocabulary: Readonly<Record<string, string>>;
   transport: SkinEntry["transport"];
@@ -31,9 +30,10 @@ export function createSkinCatalog(entries: readonly SkinEntry[], rules: readonly
     const rule = byId.get(entry.slug);
     if (!rule) throw Error("No skin rule for " + entryRef(entry) + ".");
     if (rule.engine !== entry.look.engine) throw Error(entryRef(entry) + " is drawn by the " + rule.engine + " engine.");
+    if (rule.artSet !== entry.look.artSet) throw Error(entryRef(entry) + " is drawn in the " + rule.artSet + " art set.");
     return {
       ...rule, name: entry.name, description: entry.description, tab: entry.picker.tab, icon: entry.picker.icon,
-      preview: entry.preview, artSet: entry.look.artSet, tags: entry.tags, vocabulary: entry.vocabulary,
+      preview: entry.preview, tags: entry.tags, vocabulary: entry.vocabulary,
       transport: entry.transport, networks: entry.networks, furniture: entry.furniture ?? {},
       places: entry.places ?? {},
       ...(entry.characters && { characters: entry.characters }),
@@ -41,7 +41,7 @@ export function createSkinCatalog(entries: readonly SkinEntry[], rules: readonly
   });
   const missing = rules.filter((rule) => !entries.some((entry) => entry.slug === rule.id));
   if (missing.length) throw Error("No registry skin entry for " + missing.map((rule) => rule.id).join(", ") + ".");
-  const registry = createRendererRegistry(definitions, fallbackSkin, detectSkin);
+  const registry = createRendererRegistry(definitions, fallbackSkin, defaultSkin);
   const choices: [string, string][] = [
     ["", "Automatic (match the project)"],
     ...registry.all.map((skin): [string, string] => [skin.id, skin.name]),

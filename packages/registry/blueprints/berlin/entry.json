@@ -1,0 +1,14 @@
+{
+  "kind": "blueprint",
+  "slug": "berlin",
+  "name": "Berlin",
+  "description": "Berlin looks on the City street grid.",
+  "version": "0.1.0",
+  "order": 30,
+  "tags": [
+    "street",
+    "european"
+  ],
+  "layout": "layout/city",
+  "skin": "skin/berlin"
+}

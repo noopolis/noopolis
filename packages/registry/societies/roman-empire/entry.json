@@ -10,6 +10,7 @@
     "city"
   ],
   "skin": "skin/roman-empire",
+  "layout": "layout/roman-empire",
   "behavior": "behavior/historical-rome",
   "world": {
     "file": "project.json"

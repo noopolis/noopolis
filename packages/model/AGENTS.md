@@ -11,7 +11,8 @@ both consume it. Strict TypeScript; the tsconfig has no DOM library.
 | `src/project/simfile.ts` | The parts of a Simfile world the model reads and writes. |
 | `src/project/` | Graph queries, validation, the outline and its edits (`society-edits.ts`: removing an organization, renaming, undo snapshots, dangling-reference checks), access and tool wiring, world packages (weather, daylight, transport), routes, ids, the browser workspace merge and the Library file format. |
 | `src/canvas/` | The editor canvas layout (group frames, member tiles, ties and ports) and hierarchy scopes (`groupScope`, `orbitScope`, landmarks). |
-| `src/skins/` | Skin rules (engine, camera, kept root, group match) per skin id, the legacy detection for files saved without a skin, transport kinds, and `createSkinCatalog`, which joins the rules with registry skin entries. Engines live in the builder. |
+| `src/skins/` | Skin rules (engine, art set, camera, kept root, group match) per skin id, the default skin by project type, transport kinds, and `createSkinCatalog`, which joins the rules with registry skin entries. Engines live in the builder. |
+| `src/world/` | The three world axes: the layout and blueprint registries, axis resolution and one-axis edits (`setSkin`, `setLayout`, `applyBlueprint`), and the normalized districts, places and corridors. Its guide has the rules. |
 | `src/behavior/` | Behavior settings (travel modes, line tuning), merging a preset with a project's own settings, and `createBehaviorCatalog` over registry behavior entries. |
 | `src/registry/` | The zod schema of each registry entry kind, entry references (`kind/slug@version`) and the index check. |
 | `src/export/` | `compileProject`, the documents it writes, the scripted voice harness and the Simfile serializer. |

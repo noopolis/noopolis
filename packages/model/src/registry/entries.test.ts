@@ -2,13 +2,15 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { createSkinCatalog } from "../skins/catalog.ts";
 import { skinRules } from "../skins/renderers.ts";
+import { blueprintRules, createBlueprintCatalog } from "../world/blueprints.ts";
+import { createLayoutCatalog, layoutRules } from "../world/layouts.ts";
 import {
-  REGISTRY_FORMAT, behaviorEntrySchema, organizationEntrySchema, parseEntryRef, parseRegistryIndex, skinEntrySchema, type SkinEntry,
+  REGISTRY_FORMAT, behaviorEntrySchema, blueprintEntrySchema, layoutEntrySchema, organizationEntrySchema, parseEntryRef, parseRegistryIndex, skinEntrySchema, type SkinEntry,
 } from "./entries.ts";
 
 const common = { name: "Desk", description: "", version: "0.1.0", order: 1, tags: [] };
-const skin = (slug: string, engine: SkinEntry["look"]["engine"]): SkinEntry => skinEntrySchema.parse({
-  kind: "skin", slug, ...common, look: { engine, artSet: "modern" }, picker: { tab: slug, icon: "home" },
+const skin = (slug: string, engine: SkinEntry["look"]["engine"], artSet = "modern"): SkinEntry => skinEntrySchema.parse({
+  kind: "skin", slug, ...common, look: { engine, artSet }, picker: { tab: slug, icon: "home" },
   preview: "organization/desk", vocabulary: { bus: "chariot" }, transport: { bus: { name: "Chariot" } },
   networks: { rail: { drawAs: "water" } },
 });
@@ -57,11 +59,24 @@ test("an index resolves every reference and honours version pins", () => {
 });
 
 test("the skin catalog joins every rule with one entry drawn by the same engine", () => {
-  const entries = skinRules.map((rule) => skin(rule.id, rule.engine === "street" ? "street" : rule.engine === "building" ? "building" : "hierarchy"));
+  const entries = skinRules.map((rule) => skin(rule.id, rule.engine, rule.artSet));
   const catalog = createSkinCatalog(entries);
   assert.equal(catalog.get("city")?.vocabulary.bus, "chariot");
   assert.deepEqual(catalog.choices[0], ["", "Automatic (match the project)"]);
   assert.throws(() => createSkinCatalog(entries.slice(1)), /No registry skin entry for mind/);
   assert.throws(() => createSkinCatalog([...entries.slice(0, -1), skin("hierarchy", "street")]), /hierarchy engine/);
   assert.throws(() => createSkinCatalog([...entries, skin("atlantis", "street")]), /No skin rule/);
+  assert.throws(() => createSkinCatalog([...entries.slice(0, -1), skin("hierarchy", "hierarchy", "modern")]), /orbit art set/);
+});
+
+test("layout and blueprint catalogs join the model's rules with entries that agree with them", () => {
+  const layouts = layoutRules.map((rule) => layoutEntrySchema.parse({ kind: "layout", slug: rule.id, ...common, engine: rule.engine }));
+  assert.deepEqual(createLayoutCatalog(layouts).forEngine("street").map((layout) => layout.id), ["city", "amsterdam", "metropolis", "roman-empire"]);
+  assert.throws(() => createLayoutCatalog(layouts.slice(1)), /No registry layout entry for city/);
+  assert.throws(() => createLayoutCatalog([...layouts.slice(1), { ...layouts[0]!, engine: "building" }]), /street engine/);
+  const blueprints = blueprintRules.map((rule) => blueprintEntrySchema.parse({ kind: "blueprint", slug: rule.id, ...common,
+    layout: "layout/" + rule.layout, skin: "skin/" + rule.skin, ...(rule.behavior && { behavior: rule.behavior }) }));
+  assert.equal(createBlueprintCatalog(blueprints).get("berlin")?.layout, "city");
+  assert.throws(() => createBlueprintCatalog([...blueprints.slice(1), { ...blueprints[0]!, layout: "layout/amsterdam" }]), /must bundle/);
+  assert.equal(blueprintEntrySchema.safeParse({ ...blueprints[0], layout: "skin/city" }).success, false);
 });

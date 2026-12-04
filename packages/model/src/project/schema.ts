@@ -107,10 +107,11 @@ const nodeFields = {
   networks: z.array(networkSchema).optional(),
   position: positionSchema.optional(),
   overviewPosition: positionSchema.optional(),
-  cityArchitecture: z.string().optional(),
+  // The three independent world axes. A skin (registry skin id) is looks only; a layout (registry layout id) is the
+  // physical morphology; a blueprint (registry blueprint id) records the one-click preset that set both.
   sceneRenderer: z.string().optional(),
-  // The skin whose layout the world's geometry follows, kept when another skin on the same engine dresses it.
   worldLayout: z.string().optional(),
+  blueprint: z.string().optional(),
 };
 
 export const teamSchema = z.looseObject({
@@ -129,6 +130,8 @@ export const teamSchema = z.looseObject({
   cityDistrict: z.string().optional(),
   summitRole: z.string().optional(),
   localRoomServers: z.boolean().optional(),
+  // How this group's world runs when it is not the project's behavior.
+  behavior: behaviorRefSchema.optional(),
 });
 
 export const personSchema = z.looseObject({
@@ -220,6 +223,29 @@ export const polityStubSchema = z.looseObject({
   realmId: z.string().min(1).optional(),
 });
 
+// A district: a part of the world in one realm (default "primary") and optionally one polity, with optional
+// per-district overrides of the three axes. A district whose id is a group's id overrides that group's branch.
+export const districtSchema = z.looseObject({
+  id: z.string().min(1),
+  name: z.string().min(1).optional(),
+  realmId: z.string().min(1).optional(),
+  polityId: z.string().min(1).optional(),
+  layout: z.string().min(1).optional(),
+  skin: z.string().min(1).optional(),
+  behavior: behaviorRefSchema.optional(),
+});
+
+// A place: a stable id in one district, its kind and use, and explicit affordances. An explicit [] is
+// authoritative: the place offers nothing, and no default is inferred from its kind or use.
+export const placeSchema = z.looseObject({
+  id: z.string().min(1),
+  name: z.string().min(1).optional(),
+  districtId: z.string().min(1),
+  kind: z.string().min(1),
+  use: z.string().min(1).optional(),
+  affordances: z.array(placeAffordanceSchema).optional(),
+});
+
 export const corridorEdgeSchema = z.looseObject({
   id: z.string().min(1),
   fromPlaceId: z.string().min(1),
@@ -262,6 +288,8 @@ export const societySchema = z.looseObject({
   // Optional v0.1 world ontology seams: realms, polities (may be empty) and place-to-place corridors.
   realms: z.array(realmStubSchema).optional(),
   polities: z.array(polityStubSchema).optional(),
+  districts: z.array(districtSchema).optional(),
+  places: z.array(placeSchema).optional(),
   corridors: z.array(corridorEdgeSchema).optional(),
 });
 
@@ -285,6 +313,8 @@ export type OutdoorPlace = z.infer<typeof outdoorPlaceSchema>;
 export type RealmStub = z.infer<typeof realmStubSchema>;
 export type PolityStub = z.infer<typeof polityStubSchema>;
 export type CorridorEdge = z.infer<typeof corridorEdgeSchema>;
+export type District = z.infer<typeof districtSchema>;
+export type Place = z.infer<typeof placeSchema>;
 export type NewsReplay = z.infer<typeof newsReplaySchema>;
 export type Society = z.infer<typeof societySchema>;
 // Any node of the graph: the society itself, a team or a person.

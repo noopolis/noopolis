@@ -1,7 +1,6 @@
 import { CANVAS_LIMIT, COLORS, BUILDING_USES, GROUP_TYPES, children, entities, validTrip } from "./model-schema.ts";
 import { connection } from "./access.ts";
-import { architectureKits } from "./architecture-kits.ts";
-import { rendererRegistry } from "../skins/renderers.ts";
+import { checkWorldAxes } from "../world/districts.ts";
 import { readPublicTransport } from "./public-transport.ts";
 import { readLocalTravelModes } from "./world-transport-modes.ts";
 import { normalizeForecast } from "./weather-package.ts";
@@ -119,9 +118,7 @@ export function validateSociety(input: unknown): Society {
         fail();
   }
   const teamIds = new Set(s.teams.map((t) => t.id));
-  if ([s, ...s.teams].some(node => node.cityArchitecture !== undefined &&
-    (typeof node.cityArchitecture !== "string" || !Object.hasOwn(architectureKits, node.cityArchitecture)))) fail();
-  if ([s, ...s.teams].some(node => node.worldLayout !== undefined && !rendererRegistry.get(node.worldLayout))) fail();
+  checkWorldAxes(s, nodes);
   if (s.cityLandscape !== undefined && !["park", "canal"].includes(s.cityLandscape)) fail();
   for (const t of s.teams) {
     if (t.cityDistrict !== undefined && (!teamIds.has(t.cityDistrict) || t.cityDistrict === t.id)) fail();

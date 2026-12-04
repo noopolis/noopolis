@@ -1,0 +1,14 @@
+{
+  "kind": "blueprint",
+  "slug": "metropolis",
+  "name": "Metropolis",
+  "description": "Modern looks on the dense Metropolis layout.",
+  "version": "0.1.0",
+  "order": 50,
+  "tags": [
+    "street",
+    "dense"
+  ],
+  "layout": "layout/metropolis",
+  "skin": "skin/metropolis"
+}

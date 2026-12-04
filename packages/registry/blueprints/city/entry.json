@@ -1,0 +1,14 @@
+{
+  "kind": "blueprint",
+  "slug": "city",
+  "name": "City",
+  "description": "Modern looks on the open City street grid.",
+  "version": "0.1.0",
+  "order": 10,
+  "tags": [
+    "street",
+    "modern"
+  ],
+  "layout": "layout/city",
+  "skin": "skin/city"
+}

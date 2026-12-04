@@ -9,7 +9,7 @@ import {
   type PlaceAffordance,
 } from "./place-kinds.ts";
 import { canonicalPlaceId, commonAreaGroup, tripSites } from "./routine-places.ts";
-import type { OutdoorPlace, Society, Team } from "./schema.ts";
+import type { OutdoorPlace, Place, Society, Team } from "./schema.ts";
 import { isHousehold } from "../skins/renderers.ts";
 
 export { minuteOf };
@@ -186,7 +186,8 @@ export function serves(place: PlaceKind, need: string, minute?: number): boolean
 
 type ResolvedPlace =
   | { readonly type: "team"; readonly team: Team }
-  | { readonly type: "outdoor"; readonly place: OutdoorPlace };
+  | { readonly type: "outdoor"; readonly place: OutdoorPlace }
+  | { readonly type: "place"; readonly place: Place };
 
 function findPlace(society: Society, placeKey: string): ResolvedPlace | undefined {
   const trimmed = placeKey.trim();
@@ -194,7 +195,8 @@ function findPlace(society: Society, placeKey: string): ResolvedPlace | undefine
   const teamsById = new Map<string, Team>(society.teams.map((t) => [t.id, t]));
   const outdoor = society.outdoorPlaces ?? [];
   const outdoorById = new Map<string, OutdoorPlace>(outdoor.map((p) => [p.id, p]));
-  const knownIds = new Set<string>([...teamsById.keys(), ...outdoorById.keys()]);
+  const declared = new Map<string, Place>((society.places ?? []).map((p) => [p.id, p]));
+  const knownIds = new Set<string>([...teamsById.keys(), ...outdoorById.keys(), ...declared.keys()]);
 
   const lookup = (raw: string): ResolvedPlace | undefined => {
     const canonical = canonicalPlaceId(raw, knownIds);
@@ -203,6 +205,8 @@ function findPlace(society: Society, placeKey: string): ResolvedPlace | undefine
     if (team) return { type: "team", team };
     const spot = outdoorById.get(canonical);
     if (spot) return { type: "outdoor", place: spot };
+    const place = declared.get(canonical);
+    if (place) return { type: "place", place };
     const lower = canonical.toLowerCase();
     const matchedTeam = society.teams.find((t) => t.id.toLowerCase() === lower || t.name.toLowerCase() === lower);
     if (matchedTeam) return { type: "team", team: matchedTeam };
@@ -245,6 +249,7 @@ function findPlace(society: Society, placeKey: string): ResolvedPlace | undefine
 export function resolvePlaceAffordances(society: Society, placeKey: string): readonly PlaceAffordance[] {
   const found = findPlace(society, placeKey);
   if (!found) return [];
+  if (found.type === "place") return placeAffordances(found.place);
   if (found.type === "outdoor") {
     if (found.place.affordances !== undefined) return found.place.affordances;
     return placeAffordances({ kind: found.place.kind });
