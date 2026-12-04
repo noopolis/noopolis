@@ -51,6 +51,11 @@ test("nine bridges, a central tram and a bus collector serve three connected can
     assert.ok(stop.path.legs.length && stop.path.legs.every(e => e.surface === "ring-road"));
     assert.ok([...paths.road.nodeAt(stop.ride)!.out.values()].some(e => e.surface === "ring-road"));
   }
+  const tram = must(router("home-anvil", "home-copper", "tram"));
+  assert.ok(tram.legs.some(leg => leg.mode === "rail" && leg.surface === "tram-street"));
+  const radial = belt.canals[0]!.crossings[1]!;
+  assert.ok(paths.road.edges.every(e => e.from[0] !== radial || e.to[0] !== radial ||
+    e.to[2] <= -9.45 && e.from[2] <= -9.45 || e.to[2] >= belt.canals.at(-1)!.z + 9.45 && e.from[2] >= belt.canals.at(-1)!.z + 9.45));
   const origin = paths.stops.boat![0]!.ride, launch = paths.river.paths(origin, "boat");
   for (const stop of paths.stops.boat!) {
     assert.ok(Number.isFinite(launch.distance(stop.ride)));
@@ -63,7 +68,7 @@ test("nine bridges, a central tram and a bus collector serve three connected can
     assert.ok(paths.road.edges.every(e => e.surface !== "tram-street" && e.surface !== "bike-bridge"));
     if (!i) continue;
     for (const end of [canal.left, canal.right]) {
-      const along = must(paths.river.paths(waterPoint(belt.canals[i-1]!, end), "boat").to(waterPoint(canal, end)));
+      const along = must(paths.river.paths(waterPoint(belt.canals[i - 1]!, end), "boat").to(waterPoint(canal, end)));
       assert.equal(along.length, 1);
       assert.equal(along[0]!.surface, "waterway");
     }
@@ -72,14 +77,14 @@ test("nine bridges, a central tram and a bus collector serve three connected can
 
 test("regional composition preserves cycle access, one-way quays and bridge clearance", () => {
   const local = neighborhoodScene(ward(6), false).streetPaths;
-  const region = streetNetwork(), move = ([x,y,z]: Point3): Point3 => [10-z,y+1,x+20];
+  const region = streetNetwork(), move = ([x, y, z]: Point3): Point3 => [10 - z, y + 1, x + 20];
   composeStreetNetwork(region, local, "ward", move);
   for (const [i, edge] of local.river.edges.entries()) {
     assert.equal(region.river.edges[i]!.bridgeClearance, edge.bridgeClearance);
     assert.deepEqual(region.river.edges[i]!.from, move(edge.from));
   }
   const bridge = must(local.bike?.edges.find(e => e.surface === "bike-bridge"));
-  for (const [from,to] of [[bridge.from,bridge.to],[bridge.to,bridge.from]] as const) {
+  for (const [from, to] of [[bridge.from, bridge.to], [bridge.to, bridge.from]] as const) {
     assert.ok(region.bike?.paths(move(from), "bicycle").to(move(to)));
     assert.equal(region.road.paths(move(from), "car").to(move(to)), null);
   }

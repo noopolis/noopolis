@@ -133,6 +133,7 @@ export function amsterdamPaths(city: NeighborhoodLayout, belt: CanalBelt, roman:
   }
 
   const first = belt.canals[0]!, last = belt.canals.at(-1)!;
+  const tramX = first.crossings.length > 2 ? first.crossings[1]! : undefined;
   // Even where a shorter canal ends early, its cross streets are never
   // extended across the water without a deck.
   for (const [x, marks] of avenues) {
@@ -140,12 +141,15 @@ export function amsterdamPaths(city: NeighborhoodLayout, belt: CanalBelt, roman:
     for (let i = 1; i < ends.length; i++) {
       const a = ends[i - 1]!, b = ends[i]!;
       if (belt.canals.some(c => a < c.z && b > c.z && x <= c.crossings.at(-1)!)) continue;
-      street(x, a, x, b);
+      street(x, a, x, b, x === tramX && a < last.z ? "tram-street" : "shared-street");
       const wx = x + bridgeSidewalkOffset;
       walk(wx, a, wx, b);
     }
     if (first.crossings.includes(x)) {
-      street(x, collector, x, first.z - quayRoadOffset);
+      if (x === tramX) {
+        street(x, collector, x, first.z - 9.45);
+        street(x, first.z - 9.45, x, first.z - quayRoadOffset, "tram-street");
+      } else street(x, collector, x, first.z - quayRoadOffset);
       walk(x + bridgeSidewalkOffset, collector - 1.4, x + bridgeSidewalkOffset, first.z - bridgeHalfSpan);
     }
     if (last.crossings.includes(x) && inland.length) {
@@ -157,7 +161,12 @@ export function amsterdamPaths(city: NeighborhoodLayout, belt: CanalBelt, roman:
   const outer = first.crossings.at(-1)!;
   // A return street behind the southern gardens closes the one-way quay circuit.
   const back = last.z + 23.6;
-  for (const x of last.crossings) street(x, last.z + quayRoadOffset, x, back);
+  for (const x of last.crossings) {
+    if (x === tramX) {
+      street(x, last.z + quayRoadOffset, x, last.z + 9.45, "tram-street");
+      street(x, last.z + 9.45, x, back);
+    } else street(x, last.z + quayRoadOffset, x, back);
+  }
   if (belt.canals.length === 1) street(0, back, outer, back);
 
   // The park occupies the unbuilt cell and has a public walk from either cross street.
@@ -192,7 +201,6 @@ export function amsterdamPaths(city: NeighborhoodLayout, belt: CanalBelt, roman:
       stops.bus.push(transfer("bus/ring/" + z + "/" + fraction, outer * fraction, curb, z));
   }
 
-  const tramX = first.crossings.length > 2 ? first.crossings[1]! : undefined;
   if (tramX !== undefined) {
     const marks = belt.canals.flatMap(c => [c.z - 9.45, ...bridgeStations(c.z), c.z + 9.45]);
     for (let i = 1; i < marks.length; i++) {
