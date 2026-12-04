@@ -25,6 +25,8 @@ export interface LabelCity {
   places: ReadonlyMap<string, LabelPlace>;
   districts: ReadonlyMap<string, LabelDistrict>;
   footprints?: ReadonlyMap<string, unknown> | undefined;
+  // Named buildings that are not places, shown below every place name.
+  landmarks?: readonly { name: string; at: Point }[] | undefined;
 }
 // The opened building: its seats and beds, and the room names of its floor.
 export interface LabelInside {
@@ -141,6 +143,8 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
         label.place = p;
         label.sign = sign;
       }
+      if (!inside && whole) for (const landmark of city.landmarks ?? [])
+        add(undefined, landmark.at, "city-landmark", landmark.name, el => el.append(text("span", landmark.name)), "landmark", 0);
     }
     for (const n of labels) {
       const el = n.el;
@@ -188,7 +192,9 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
     for (const n of at) {
       const el = n.el;
       const sign = useSigns && n.sign;
-      const reveal = sign || mode !== "districts" || n.type === "district" || (n.type === "office" && w > 640 && places.length <= 90);
+      // A landmark name waits until the city is close enough to read it among the places.
+      const reveal = n.type === "landmark" ? mode !== "districts" && u.zoom >= 2.4
+        : sign || mode !== "districts" || n.type === "district" || (n.type === "office" && w > 640 && places.length <= 90);
       // Avoid duplicating resident name pills when overhead vitals badges are shown for that floor.
       const suppressedByVitals = Boolean(u.showVitals && n.type === "person" && inside);
       // A live agent away from this seat is drawn where it is now.
