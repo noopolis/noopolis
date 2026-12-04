@@ -13,7 +13,8 @@ const tiles: [number, number, number, number][] = [
 
 const query = (box: string): string => `[out:json][timeout:180];
 ( way(${box}); relation["type"="multipolygon"](${box}); node["natural"="tree"](${box}); node["railway"](${box});
-  node["public_transport"](${box}); node["highway"="bus_stop"](${box}); node["amenity"="ferry_terminal"](${box}); );
+  node["public_transport"](${box}); node["highway"~"^(bus_stop|street_lamp|crossing|traffic_signals)$"](${box});
+  node["amenity"~"^(ferry_terminal|bench|bicycle_parking|waste_basket)$"](${box}); node["barrier"="bollard"](${box}); );
 out geom qt;`;
 
 async function download(box: string): Promise<string> {

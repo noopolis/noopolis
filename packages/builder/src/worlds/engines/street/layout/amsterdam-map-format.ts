@@ -3,7 +3,7 @@
 // OpenStreetMap for anything. Coordinates are scene units (AMSTERDAM_UNIT metres each): x east, z south, origin at
 // the Dam, quantised to tenths and delta-coded per shape. Data © OpenStreetMap contributors, ODbL.
 
-export const AMSTERDAM_MAP_VERSION = 1;
+export const AMSTERDAM_MAP_VERSION = 2;
 // Metres per scene unit: a canal-house lot of 6 to 8 metres is 2.5 to 3.3 units, as in every street world.
 export const AMSTERDAM_UNIT = 2.4;
 // The Dam, the origin of the scene.
@@ -36,8 +36,15 @@ export type RailKind = typeof RAIL_KINDS[number];
 export const STOP_KINDS = ["station", "tram", "bus", "ferry", "metro"] as const;
 export type StopKind = typeof STOP_KINDS[number];
 
-// Bit flags of a way or rail line.
-export const WAY_BRIDGE = 1, WAY_TUNNEL = 2, WAY_ONEWAY = 4, WAY_AREA = 8, WAY_PASSAGE = 16, WAY_SIDING = 32;
+// Street furniture points and the lines that bound land (fences, walls, kerbs). Order is the file format.
+export const FURNITURE_KINDS = ["lamp", "bench", "bollard", "bike-rack", "bin", "crossing", "signals"] as const;
+export type FurnitureKind = typeof FURNITURE_KINDS[number];
+export const BARRIER_KINDS = ["fence", "wall", "kerb", "railing"] as const;
+export type BarrierKind = typeof BARRIER_KINDS[number];
+
+// Bit flags of a way or rail line. A way's sidewalks are mapped as tags on the street (left, right).
+export const WAY_BRIDGE = 1, WAY_TUNNEL = 2, WAY_ONEWAY = 4, WAY_AREA = 8, WAY_PASSAGE = 16, WAY_SIDING = 32,
+  WAY_SIDEWALK_LEFT = 64, WAY_SIDEWALK_RIGHT = 128, WAY_CYCLE_LANE = 256;
 
 /** The file. Every coordinate list is a delta-coded run of quantised x, z pairs; `rings` lists hold one run per
  *  ring with its point count first. */
@@ -69,11 +76,15 @@ export interface AmsterdamMapFile {
   cover: { kind: number[]; name: number[]; rings: number[] };
   // Canal and river centre lines, the boats' fairways.
   canals: { name: number[]; points: number[] };
-  ways: { kind: number[]; flags: number[]; layer: number[]; name: number[]; points: number[] };
+  // Width in decimetres of the mapped carriageway (0 when unmapped) and lanes (0 when unmapped).
+  ways: { kind: number[]; flags: number[]; layer: number[]; name: number[]; width: number[]; lanes: number[]; points: number[] };
   rails: { kind: number[]; flags: number[]; points: number[] };
   // Quantised x, z per tree, delta-coded as one run.
   trees: number[];
   stops: { kind: number[]; name: number[]; points: number[] };
+  // Quantised x, z per item, one run.
+  furniture: { kind: number[]; points: number[] };
+  barriers: { kind: number[]; points: number[] };
 }
 
 /** Delta-codes points (in units) into quantised integers, appending to `out`. */
