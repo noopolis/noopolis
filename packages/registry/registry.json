@@ -952,6 +952,39 @@
         }
       },
       "networks": {},
+      "corridorArt": {
+        "alley": {
+          "color": "#a97e67",
+          "surface": "stone-paving"
+        },
+        "quay": {
+          "color": "#8c7b6b",
+          "surface": "stone-paving"
+        },
+        "shared-street": {
+          "color": "#9a7f6c",
+          "surface": "stone-paving"
+        },
+        "bike-path": {
+          "color": "#b5523b"
+        },
+        "bike-bridge": {
+          "color": "#b5523b",
+          "surface": "stone-paving"
+        },
+        "tram-street": {
+          "color": "#6f6a64",
+          "surface": "asphalt"
+        },
+        "ring-road": {
+          "color": "#5f5b57",
+          "surface": "asphalt"
+        },
+        "waterway": {
+          "color": "#3f5f5a",
+          "surface": "canal"
+        }
+      },
       "places": {
         "city-hall": {
           "name": "Stadhuis",
@@ -1697,6 +1730,100 @@
     },
     {
       "kind": "behavior",
+      "slug": "amsterdam-cycle",
+      "name": "Amsterdam cycling",
+      "description": "A cycling city with modal filters: bikes lead on quays, bike paths and the ring, trams own the tram streets, cars keep to one-way quays and never enter the alleys.",
+      "version": "0.1.0",
+      "order": 15,
+      "tags": [
+        "modern",
+        "european"
+      ],
+      "settings": {
+        "travelModes": [
+          "walk",
+          "bicycle",
+          "car",
+          "boat"
+        ],
+        "modeShare": {
+          "bicycle": 0.45,
+          "walk": 0.3,
+          "tram": 0.14,
+          "car": 0.08,
+          "boat": 0.03
+        },
+        "speedKmh": {
+          "bicycle": 15,
+          "car": 20,
+          "boat": 6
+        },
+        "corridors": {
+          "alley": {
+            "walk": "priority",
+            "bicycle": "forbid"
+          },
+          "shared-street": {
+            "walk": "priority",
+            "bicycle": "allow",
+            "car": "oneway"
+          },
+          "quay": {
+            "walk": "allow",
+            "bicycle": "priority",
+            "car": "oneway"
+          },
+          "bike-path": {
+            "walk": "allow",
+            "bicycle": "priority"
+          },
+          "bike-bridge": {
+            "walk": "priority",
+            "bicycle": "priority"
+          },
+          "tram-street": {
+            "walk": "allow",
+            "bicycle": "allow",
+            "car": "forbid",
+            "tram": "priority",
+            "bus": "forbid"
+          },
+          "ring-road": {
+            "walk": "allow",
+            "bicycle": "priority",
+            "car": "allow",
+            "tram": "priority",
+            "bus": "priority"
+          },
+          "waterway": {
+            "boat": "allow"
+          },
+          "rail": {
+            "train": "priority"
+          }
+        },
+        "lines": {
+          "tram": {
+            "runsOn": [
+              "tram-street",
+              "ring-road"
+            ]
+          },
+          "bus": {
+            "runsOn": [
+              "ring-road"
+            ]
+          },
+          "boat": {
+            "runsOn": [
+              "waterway"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "behavior",
       "slug": "historical-rome",
       "name": "Historical Rome",
       "description": "Roman transport as it was: on foot, on horseback, by cart or by boat, and any line is slow, rare and long at rest.",
@@ -1747,7 +1874,7 @@
       "kind": "blueprint",
       "slug": "amsterdam",
       "name": "Amsterdam",
-      "description": "Amsterdam looks on attached canal-house rows with pedestrian alleys.",
+      "description": "Amsterdam looks on attached canal-house rows with pedestrian alleys, run by Amsterdam cycling.",
       "version": "0.1.0",
       "order": 20,
       "tags": [
@@ -1756,7 +1883,8 @@
         "european"
       ],
       "layout": "layout/amsterdam",
-      "skin": "skin/amsterdam"
+      "skin": "skin/amsterdam",
+      "behavior": "behavior/amsterdam-cycle"
     },
     {
       "kind": "blueprint",

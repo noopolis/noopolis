@@ -10,8 +10,8 @@ are the source of truth. The zod schemas that check them live in
 | `organizations/<slug>/` | organization | One chain of command: a Spawnfile `source/` folder (an exported `noopolis.json` or a team Spawnfile), or a default world it is usually shown in. |
 | `teams/<slug>/` | team | One group with no world: a `project.json`, or a subteam of an organization entry. |
 | `layouts/<slug>/` | layout | A world's physical morphology and the engine that draws it (`engine`). Never looks. Street: `city`, `amsterdam`, `metropolis`, `roman-empire`; others: `building`, `summit`, `mind`, `hierarchy`, `graph`. |
-| `skins/<slug>/` | skin | Looks only: engine and art set, vocabulary, vehicle dressing per transport kind (`transport`) and network dressing per network (`networks`, e.g. `{ "rail": { "drawAs": "water" } }`), a name and building model per civic place kind (`places`) and outfits for agents (`characters`). Never behavior. |
-| `behaviors/<slug>/` | behavior | How a world runs: `settings` with `travelModes` and line tuning per kind (`speed`, `dwell`, `fleet`). `modern-city` is today's defaults. |
+| `skins/<slug>/` | skin | Looks only: engine and art set, vocabulary, vehicle dressing per transport kind (`transport`) and network dressing per network (`networks`, e.g. `{ "rail": { "drawAs": "water" } }`), a name and building model per civic place kind (`places`), paint per corridor class (`corridorArt`) and outfits for agents (`characters`). Never behavior. |
+| `behaviors/<slug>/` | behavior | How a world runs: `settings` with `travelModes`, line tuning per kind (`speed`, `dwell`, `fleet`), and optionally `modeShare`, `speedKmh`, `corridors` (a rule per corridor class and mode, optionally within `hours`) and `lines` (the corridor classes each line runs on). `modern-city` is today's defaults. |
 | `blueprints/<slug>/` | blueprint | A one-click world preset: one `layout`, one `skin` and optionally one `behavior`. Applying it sets them together; each stays editable apart. Its bundle must match the model's blueprint rule. |
 
 Each entry folder holds `entry.json` (kind, slug, name, description, version,

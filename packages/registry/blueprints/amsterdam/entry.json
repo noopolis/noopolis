@@ -2,7 +2,7 @@
   "kind": "blueprint",
   "slug": "amsterdam",
   "name": "Amsterdam",
-  "description": "Amsterdam looks on attached canal-house rows with pedestrian alleys.",
+  "description": "Amsterdam looks on attached canal-house rows with pedestrian alleys, run by Amsterdam cycling.",
   "version": "0.1.0",
   "order": 20,
   "tags": [
@@ -11,5 +11,6 @@
     "european"
   ],
   "layout": "layout/amsterdam",
-  "skin": "skin/amsterdam"
+  "skin": "skin/amsterdam",
+  "behavior": "behavior/amsterdam-cycle"
 }

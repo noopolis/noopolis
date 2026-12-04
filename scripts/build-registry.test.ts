@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import {
-  chosenSkin, entryFolder, entryRef, kindFolders, parseEntryRef, registryBlueprintCatalog, registryKinds, registryLayoutCatalog, registrySkinCatalog,
+  blueprintRegistry, chosenSkin, entryFolder, entryRef, kindFolders, parseEntryRef, registryBlueprintCatalog, registryKinds, registryLayoutCatalog, registrySkinCatalog,
   sceneKind, sceneLayout, skinLayout, validateSociety,
 } from "@noopolis/model";
 import { readRegistryEntries } from "@noopolis/model/folder";
@@ -43,7 +43,9 @@ test("every entry creates a valid project drawn in the skin and laid out on the 
     assert.equal(chosenSkin(project), skin, ref + " names its skin instead of relying on a default");
     if (entry.kind !== "skin") assert.equal(sceneLayout(project), entry.layout ? parseEntryRef(entry.layout).slug : skinLayout(skin), ref);
     const named = entry.kind === "skin" ? entries.find((e) => entryRef(e) === entry.preview) : entry;
-    assert.equal(project.behavior, named && "behavior" in named ? named.behavior : undefined, ref);
+    // A skin's preview runs by its own behavior, else by the world preset of the skin's name (as the Library applies it).
+    const preset = entry.kind === "skin" ? blueprintRegistry.get(entry.slug)?.behavior : undefined;
+    assert.equal(project.behavior, (named && "behavior" in named ? named.behavior : undefined) ?? preset, ref);
   }
 });
 

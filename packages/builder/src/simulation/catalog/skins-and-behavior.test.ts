@@ -123,7 +123,7 @@ test("every transport kind and network a skin dresses is one the transport schem
       if (dressing.drawAs) assert.ok(transportNetworks.includes(dressing.drawAs), skin.id + " draws " + network + " as " + dressing.drawAs);
     }
   }
-  assert.deepEqual(behaviors.all.map((entry) => entry.slug), ["modern-city", "historical-rome"]);
+  assert.deepEqual(behaviors.all.map((entry) => entry.slug), ["modern-city", "amsterdam-cycle", "historical-rome"]);
   for (const entry of entries)
     if ((entry.kind === "society" || entry.kind === "organization" || entry.kind === "team" || entry.kind === "blueprint") && entry.behavior)
       assert.ok(behaviors.preset(parseEntryRef(entry.behavior).slug), entryRef(entry));
