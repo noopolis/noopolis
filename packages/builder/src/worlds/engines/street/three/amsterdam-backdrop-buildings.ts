@@ -1,0 +1,217 @@
+// The buildings of the Amsterdam backdrop: walls extruded from every footprint edge, party walls cut down to what
+// shows above the neighbour, flat roofs, and gables along the long axis of small houses so canal houses show their
+// gables to the street. Colours vary by use, year and a hash of the building's index.
+import { GROUND_Y, WATER_Y } from "../layout/amsterdam-map-levels.ts";
+import type { MapBuilding } from "../layout/amsterdam-map-data.ts";
+import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import { PartyWalls } from "./amsterdam-backdrop-party.ts";
+import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type Rgb } from "./amsterdam-backdrop-sink.ts";
+
+// A roof ridge: the long axis (ux, uz), the ridge's place vc along the short axis, the half width, eave and rise.
+interface Gable { ux: number; uz: number; vc: number; half: number; eave: number; rise: number }
+interface Shell { building: MapBuilding; floor: number; top: number; gable?: Gable; wall: Rgb; roof: Rgb; band: number }
+
+const palette = (...hexes: string[]): Rgb[] => hexes.map(rgb);
+const BRICKS = palette("#5e2622", "#7a3529", "#4b2d28", "#2a2726", "#6b3a2c", "#843f30", "#3a2c28", "#5a3226", "#4a3530");
+const PLASTER = palette("#ddd3bf", "#cfc3aa", "#e6dfd0", "#c9bca2");
+const STONE = palette("#b3a891", "#a39780");
+const CHURCH = palette("#4a3f37", "#3b342f", "#57493e");
+const WORKS = palette("#5c5450", "#6b5c52", "#4f4a47");
+const BOATS = palette("#2c4a3c", "#24384c", "#1f332c", "#3b4c5e", "#4b2a28");
+const STATION = palette("#8a3b2b");
+const RUIN = palette("#6e6862");
+const SLATES = palette("#363a40", "#4a3833", "#2f353b", "#7a3b2e", "#5a3a30");
+const FLATS = palette("#4a4744", "#55514c", "#3f3d3b");
+const BOAT_ROOF = palette("#2b2f30", "#3a3330");
+// The ground storey's height in units and how dark a wall's foot is; gables only on houses under GABLE_AREA square units.
+const STOREY = 1.25, FOOT_SHADE = 0.72, GABLE_AREA = 140;
+
+const pick = (colors: readonly Rgb[], seed: number): Rgb => colors[seed % colors.length]!;
+
+/** Whether the scene draws this building itself, or nothing does (an outline its parts draw). */
+export function skippedBuilding(building: MapBuilding, skip: ReadonlySet<number>): boolean {
+  return !!building.outline || skip.has(building.index) || (building.partOf !== undefined && skip.has(building.partOf));
+}
+
+function wallColor(building: MapBuilding, seed: number): Rgb {
+  const { use, year } = building;
+  if (use === "houseboat") return pick(BOATS, seed);
+  if (use === "church") return pick(CHURCH, seed);
+  if (use === "station") return pick(STATION, seed);
+  if (use === "ruin") return pick(RUIN, seed);
+  if (use === "works") return pick(WORKS, seed);
+  if (use === "civic") return year >= 1800 && year < 1930 ? pick(PLASTER, seed) : pick(seed % 2 ? STONE : PLASTER, seed >>> 1);
+  return year >= 1820 && year < 1920 && seed % 7 === 0 ? pick(PLASTER, seed >>> 3) : pick(BRICKS, seed >>> 3);
+}
+
+const area = (ring: readonly Point2[]): number => {
+  let sum = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i]!, q = ring[(i + 1) % ring.length]!;
+    sum += p[0] * q[1] - q[0] * p[1];
+  }
+  return sum / 2;
+};
+
+// The ridge of a gabled house along the long side of its smallest enclosing rectangle.
+function gableOf(outer: readonly Point2[], top: number, floor: number): Gable | undefined {
+  let best: { ux: number; uz: number; u: number; v: number; vc: number; size: number } | undefined;
+  for (let i = 0; i < outer.length; i++) {
+    const a = outer[i]!, b = outer[(i + 1) % outer.length]!, length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (length < 1e-6) continue;
+    const ux = (b[0] - a[0]) / length, uz = (b[1] - a[1]) / length;
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const [x, z] of outer) {
+      const u = x * ux + z * uz, v = -x * uz + z * ux;
+      u0 = Math.min(u0, u);
+      u1 = Math.max(u1, u);
+      v0 = Math.min(v0, v);
+      v1 = Math.max(v1, v);
+    }
+    const size = (u1 - u0) * (v1 - v0);
+    if (!best || size < best.size) best = { ux, uz, u: u1 - u0, v: v1 - v0, vc: (v0 + v1) / 2, size };
+  }
+  if (!best) return undefined;
+  // Turn the axes so u is the long side.
+  const along = best.u >= best.v;
+  const ux = along ? best.ux : -best.uz, uz = along ? best.uz : best.ux;
+  const half = (along ? best.v : best.u) / 2;
+  let vc = best.vc;
+  if (!along) {
+    let low = Infinity, high = -Infinity;
+    for (const [x, z] of outer) {
+      const v = -x * uz + z * ux;
+      low = Math.min(low, v);
+      high = Math.max(high, v);
+    }
+    vc = (low + high) / 2;
+  }
+  const rise = Math.min(1.15 * half, 1.8, (top - floor) * 0.4);
+  return rise > 0.2 && half > 0.3 ? { ux, uz, vc, half, eave: top - rise, rise } : undefined;
+}
+
+function shellOf(building: MapBuilding): Shell {
+  const seed = hashOf(building.index), boat = building.use === "houseboat";
+  const floor = (boat ? WATER_Y : GROUND_Y) + (boat ? 0 : building.base);
+  const top = boat ? WATER_Y + Math.min(1.3, Math.max(0.7, building.top - building.base)) : GROUND_Y + Math.max(building.top, building.base + 0.4);
+  const outer = building.rings[0] ?? [];
+  const pitched = building.use === "house" && building.rings.length === 1 && (building.roof === "unknown" || building.roof === "gabled")
+    && Math.abs(area(outer)) < GABLE_AREA;
+  const gable = pitched ? gableOf(outer, top, floor) : undefined;
+  const lower = !boat && building.base === 0 && ["house", "shop", "works"].includes(building.use);
+  return {
+    building, floor, top, ...(gable && { gable }), wall: wallColor(building, seed),
+    roof: boat ? pick(BOAT_ROOF, seed) : gable ? pick(SLATES, seed >>> 5) : pick(FLATS, seed >>> 5),
+    band: lower ? floor + STOREY : -Infinity,
+  };
+}
+
+// Height of a shell's wall top (its roof line) over a point of its footprint.
+function heightAt(shell: Shell, x: number, z: number): number {
+  const g = shell.gable;
+  if (!g) return shell.top;
+  const v = -x * g.uz + z * g.ux;
+  return g.eave + g.rise * Math.max(0, 1 - Math.abs(v - g.vc) / g.half);
+}
+
+export interface BuildingOptions {
+  // Draw every wall whole, without cutting party walls (for measuring what the cut saves).
+  keepPartyWalls?: boolean;
+}
+
+export function drawBuildings(sink: BackdropSink, buildings: readonly MapBuilding[], skip: ReadonlySet<number>, options: BuildingOptions = {}): void {
+  const shells = buildings.filter((b) => !skippedBuilding(b, skip) && (b.rings[0]?.length ?? 0) >= 3).map(shellOf);
+  const party = new PartyWalls<Shell>();
+  if (!options.keepPartyWalls) for (const shell of shells) party.add(shell, shell.building.rings);
+  for (const shell of shells) {
+    walls(sink, shell, party);
+    roof(sink, shell);
+  }
+}
+
+function walls(sink: BackdropSink, shell: Shell, party: PartyWalls<Shell>): void {
+  const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100;
+  const tallest = (neighbour: Shell, at: Point2): number => heightAt(neighbour, at[0], at[1]);
+  for (const ring of shell.building.rings)
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+      const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
+      if (length < 1e-6) continue;
+      const shade = light * wallLight(dz / length, -dx / length);
+      for (const { from, to, neighbour } of party.stretches(shell, a, b, tallest)) {
+        const points = splitAtRidge(shell, [a[0] + dx * from, a[1] + dz * from], [a[0] + dx * to, a[1] + dz * to]);
+        for (let j = 0; j + 1 < points.length; j++) {
+          const p = points[j]!, r = points[j + 1]!;
+          const hp = heightAt(shell, p[0], p[1]), hr = heightAt(shell, r[0], r[1]);
+          if (!neighbour) {
+            piece(sink, shell, p, r, shell.floor, shell.floor, hp, hr, shade);
+            continue;
+          }
+          // What the neighbour does not cover: under its raised floor, and above its roof line.
+          if (neighbour.floor > shell.floor)
+            piece(sink, shell, p, r, shell.floor, shell.floor, Math.min(hp, neighbour.floor), Math.min(hr, neighbour.floor), shade);
+          const np = Math.max(shell.floor, heightAt(neighbour, p[0], p[1])), nr = Math.max(shell.floor, heightAt(neighbour, r[0], r[1]));
+          if (hp > np + 1e-3 || hr > nr + 1e-3) piece(sink, shell, p, r, np, nr, Math.max(hp, np), Math.max(hr, nr), shade);
+        }
+      }
+    }
+}
+
+// An edge, split where it crosses the ridge so the wall top follows the gable's peak.
+function splitAtRidge(shell: Shell, a: Point2, b: Point2): Point2[] {
+  const g = shell.gable;
+  if (!g) return [a, b];
+  const sa = -a[0] * g.uz + a[1] * g.ux - g.vc, sb = -b[0] * g.uz + b[1] * g.ux - g.vc;
+  if (sa * sb >= 0) return [a, b];
+  const t = sa / (sa - sb);
+  return [a, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], b];
+}
+
+// A wall quad from (lo, hi) at p to (lo, hi) at r. Its foot darkens toward the ground storey, a shade that costs
+// no extra vertices.
+function piece(sink: BackdropSink, shell: Shell, p: Point2, r: Point2, loP: number, loR: number, hiP: number, hiR: number, shade: number): void {
+  if (hiP - loP < 1e-4 && hiR - loR < 1e-4) return;
+  const foot = (y: number): number => shade * (y < shell.band ? FOOT_SHADE : 1);
+  const color = shell.wall;
+  sink.vertex(p[0], loP, p[1], color, foot(loP));
+  sink.vertex(r[0], loR, r[1], color, foot(loR));
+  sink.vertex(r[0], hiR, r[1], color, shade);
+  sink.vertex(p[0], loP, p[1], color, foot(loP));
+  sink.vertex(r[0], hiR, r[1], color, shade);
+  sink.vertex(p[0], hiP, p[1], color, shade);
+}
+
+function roof(sink: BackdropSink, shell: Shell): void {
+  const g = shell.gable;
+  if (!g) {
+    sink.polygon(shell.building.rings, shell.top, shell.roof);
+    return;
+  }
+  // Each footprint triangle cut along the ridge, its corners lifted onto the two slopes.
+  for (const triangle of triangulate(shell.building.rings))
+    for (const side of [1, -1]) {
+      const part = clipSide(triangle, g, side);
+      // The slope on side +1 faces along (-uz, ux).
+      const light = 0.9 + side * (0.08 * g.ux - 0.06 * g.uz);
+      for (let i = 1; i + 1 < part.length; i++) {
+        const [a, b, c] = [part[0]!, part[i]!, part[i + 1]!];
+        sink.triangle([a[0], heightAt(shell, a[0], a[1]), a[1]], [b[0], heightAt(shell, b[0], b[1]), b[1]],
+          [c[0], heightAt(shell, c[0], c[1]), c[1]], shell.roof, light);
+      }
+    }
+}
+
+// The part of a triangle on one side of the ridge line.
+function clipSide(points: readonly Point2[], g: Gable, side: number): Point2[] {
+  const out: Point2[] = [];
+  const s = (p: Point2): number => side * (-p[0] * g.uz + p[1] * g.ux - g.vc);
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i]!, b = points[(i + 1) % points.length]!, sa = s(a), sb = s(b);
+    if (sa >= 0) out.push(a);
+    if ((sa >= 0) !== (sb >= 0)) {
+      const t = sa / (sa - sb);
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+  }
+  return out;
+}
