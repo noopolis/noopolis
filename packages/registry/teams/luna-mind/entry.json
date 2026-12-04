@@ -9,6 +9,7 @@
     "mind"
   ],
   "skin": "skin/mind",
+  "layout": "layout/mind",
   "world": {
     "file": "project.json"
   }

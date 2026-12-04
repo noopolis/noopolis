@@ -165,18 +165,26 @@ export function setDistrictOverride(s: Society, id: string, axis: WorldAxis, val
 
 // The street art sets: what a street skin can paint over any street layout.
 const streetArt = new Set(rendererRegistry.all.filter((skin) => skin.engine === "street").map((skin) => skin.artSet));
+export const layoutFamilies = ["modern", "amsterdam", "roman"] as const;
+export type LayoutFamily = (typeof layoutFamilies)[number];
+const isFamily = (value: unknown): value is LayoutFamily => layoutFamilies.some((family) => family === value);
 
 /**
- * @deprecated The art set is the skin's (resolvedArtSet). Kept for street engine callers: the art set of the
- * nearest street skin up the node's lineage, else "modern". A layout never chooses looks.
+ * The layout family a node's world is laid out and run by: "amsterdam" inside an Amsterdam layout, "roman" inside a
+ * Roman Empire layout, else "modern". A layout fact (streets, vehicles, names), never looks: a skin never changes it.
+ * A branch handed to an engine carries its owner's family as `layoutFamily`, which sceneSubtree derives.
  */
-export function sceneArchitecture(project: Society, node: GraphNode = project, _groups?: ReadonlyMap<string | null | undefined, GraphNode>): string {
-  for (const group of [...lineage(project, node), project]) {
-    const art = rendererRegistry.get(group === project ? resolvedSkin(project) : ownSkin(project, group))?.artSet;
-    if (art && streetArt.has(art)) return art;
-  }
-  return "modern";
+export function layoutFamily(project: Society, node: GraphNode = project): LayoutFamily {
+  const carried: unknown = project["layoutFamily"];
+  const layouts = [...lineage(project, node).map((group) => ownLayout(project, group)), resolvedLayout(project, project)];
+  if (layouts.includes("amsterdam")) return "amsterdam";
+  if (layouts.includes("roman-empire")) return "roman";
+  return isFamily(carried) ? carried : "modern";
 }
+
+/** @deprecated Read layoutFamily (how the world is laid out and runs) or resolvedArtSet (how it looks). */
+export const sceneArchitecture: (project: Society, node?: GraphNode, groups?: ReadonlyMap<string | null | undefined, GraphNode>) => string =
+  (project, node = project) => layoutFamily(project, node);
 
 /** @deprecated The skin's art set when it is a street art set; the layout never forces its own looks. */
 export function dressedArchitecture(_project: Society | null | undefined, artSet: string): string | undefined {

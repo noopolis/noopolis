@@ -10,5 +10,6 @@
     "assembly"
   ],
   "skin": "skin/building",
+  "layout": "layout/building",
   "source": "source"
 }

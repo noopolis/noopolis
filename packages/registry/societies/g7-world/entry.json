@@ -10,6 +10,7 @@
     "procedural"
   ],
   "skin": "skin/summit",
+  "layout": "layout/summit",
   "world": {
     "generator": "summit-world",
     "params": {

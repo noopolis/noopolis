@@ -5,6 +5,8 @@ import { resolvePlaceAffordances } from "../project/place-purposes.ts";
 import type { Society } from "../project/schema.ts";
 import { validateSociety } from "../project/validation.ts";
 import { blueprintRegistry, knownBlueprint } from "./blueprints.ts";
+import { resolvedLayout } from "./axes.ts";
+import { editDistrict } from "./districts.ts";
 import { isStreetLayout, knownLayout, layoutEngine, layoutRegistry } from "./layouts.ts";
 
 const town = (): Society => {
@@ -53,4 +55,20 @@ test("invalid corridor endpoints, districts and places fail validation", () => {
   rejects((s) => { s.worldLayout = "berlin"; });
   rejects((s) => { s.sceneRenderer = "atlantis"; });
   rejects((s) => { s.blueprint = "atlantis"; });
+});
+
+test("editing a district sets and clears its realm, polity and overrides", () => {
+  const s = town();
+  const north = s.teams[0]!;
+  editDistrict(s, "north", { polityId: "council", layout: "amsterdam", skin: "tokyo" });
+  assert.deepEqual(s.districts, [{ id: "north", polityId: "council", layout: "amsterdam", skin: "tokyo" }]);
+  assert.equal(resolvedLayout(s, north), "amsterdam");
+  editDistrict(s, "north", { polityId: "", layout: "", skin: "" });
+  assert.deepEqual(s.districts, [{ id: "north" }], "a district holding places keeps its record");
+  assert.equal(resolvedLayout(s, north), "city");
+  delete s.places;
+  delete s.corridors;
+  editDistrict(s, "north", {});
+  assert.equal(s.districts, undefined);
+  validateSociety(s);
 });
