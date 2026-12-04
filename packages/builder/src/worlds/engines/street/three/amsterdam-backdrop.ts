@@ -2,6 +2,7 @@
 // own mesh: ground, canals with their quay edges, land cover, streets and bridges, rails, every building the scene
 // does not draw itself as a place, and the elms. Six floats per vertex (x, y, z, r, g, b), three per triangle; the
 // walls go apart as facade vertices whose windows the shader draws, the red-light streets' ground floors glowing red.
+// Zoomed in, the view adds the street-level detail of the tiles near the camera (amsterdam-detail.ts).
 import { GROUND_Y, WATER_Y, coverY } from "../layout/amsterdam-map-levels.ts";
 import type { CoverKind } from "../layout/amsterdam-map-format.ts";
 import type { AmsterdamMap } from "../layout/amsterdam-map-data.ts";
@@ -10,6 +11,7 @@ import { drawBuildings, type BuildingOptions } from "./amsterdam-backdrop-buildi
 import { drawQuays, drawRails, drawTrees, drawWays } from "./amsterdam-backdrop-lines.ts";
 import { BackdropSink, FacadeSink, rgb, type Rgb } from "./amsterdam-backdrop-sink.ts";
 import { redLightFronts } from "../layout/amsterdam-red-light.ts";
+import { amsterdamDetail } from "./amsterdam-detail.ts";
 import type { Backdrop } from "../../../shared/three/city-mesh.ts";
 
 export { skippedBuilding } from "./amsterdam-backdrop-buildings.ts";
@@ -42,5 +44,5 @@ export function amsterdamBackdrop(map: AmsterdamMap, skip: ReadonlySet<number>, 
   drawRails(sink, map);
   drawBuildings(sink, { facades, red: redLightFronts(map) }, map.buildings, skip, options);
   drawTrees(sink, map.trees);
-  return { flats: sink.result(), facades: facades.result() };
+  return { flats: sink.result(), facades: facades.result(), detail: amsterdamDetail(map) };
 }

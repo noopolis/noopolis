@@ -4,6 +4,9 @@
 // meshes; the renderer only uploads and draws it.
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { Backdrop } from "./city-mesh.ts";
+import type { DetailDraw } from "./detail-tiles.ts";
+
+export type { DetailDraw } from "./detail-tiles.ts";
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
 // for the body's paint (sceneInkShader). The same array object means the same model on the GPU.
@@ -92,6 +95,8 @@ export interface SceneFrame {
   lighting: SceneLighting;
   // A static model drawn solid before everything else (a real map around the scene).
   backdrop: Backdrop | null;
+  // The backdrop's near-camera detail tiles, drawn solid after it, and the tile arrays whose buffers can go.
+  detail: DetailDraw | null;
   base: LayerDraw | null;
   districts: DistrictDraw | null;
   traffic: readonly BodyBatch[];

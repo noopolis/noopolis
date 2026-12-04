@@ -3,6 +3,7 @@
 import { citySolids, faceCorners } from "../layout/city-solids.ts";
 import type { CitySolids } from "../layout/city-solids.ts";
 import type { OutfitId } from "@noopolis/model";
+import type { DetailSource } from "./detail-tiles.ts";
 
 export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies } from "../layout/city-solids.ts";
 export type { CitySolids, Lamp, Material, MeshFace, MeshOwner, MeshSink, Paint, Posture, SeatedBody } from "../layout/city-solids.ts";
@@ -19,10 +20,12 @@ export interface CityMesh extends CitySolids {
 }
 
 // A real map around a scene: everything flat or plain in the six-float vertices, and the walls whose windows the
-// shader draws in ten-float facade vertices (facade-shader.ts).
+// shader draws in ten-float facade vertices (facade-shader.ts). `detail` builds the street-level detail of the
+// tiles near the camera once the view is zoomed in (detail-tiles.ts).
 export interface Backdrop {
   readonly flats: Float32Array;
   readonly facades: Float32Array;
+  readonly detail?: DetailSource;
 }
 
 // Extends solids in place with buffers that follow their faces. Faces are only ever appended, so each read

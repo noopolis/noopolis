@@ -1,6 +1,6 @@
-// Draws a SceneFrame with three.js, in the frame's order: the backdrop (its walls through the facade shader), the
-// base model, district outlines and titles, moving bodies, each cutaway section with the robots seated in it, then
-// the weather, all in the axis camera with one depth buffer.
+// Draws a SceneFrame with three.js, in the frame's order: the backdrop (its walls through the facade shader) and its
+// near-camera detail tiles, the base model, district outlines and titles, moving bodies, each cutaway section with
+// the robots seated in it, then the weather, all in the axis camera with one depth buffer.
 // A section below full opacity lays down its depth first and then blends its colour once over exactly
 // that depth, so a fading cover never shows its own trim through a wall.
 import { LineSegments, Matrix4, Mesh, Scene, type BufferGeometry, type Material, type Object3D } from "three";
@@ -78,6 +78,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     }
     return ranges;
   }
+  // Frees a model's buffers now, as when a detail tile leaves the cache.
+  function drop(vertices: Vertices): void {
+    models.get(vertices)?.release();
+    models.delete(vertices);
+    idle.delete(vertices);
+  }
   // A layer's spans and its bodies, at full opacity or as a depth pass followed by a blend over it.
   function layer(draw: LayerDraw): void {
     if (draw.alpha <= 0) return;
@@ -114,6 +120,10 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (frame.backdrop) {
         emit(whole(frame.backdrop.flats), materials.model(false, "solid"));
         if (frame.backdrop.facades.length) emit(whole(frame.backdrop.facades, facadeLayout, facadeFloats), materials.facade());
+      }
+      if (frame.detail) {
+        for (const vertices of frame.detail.released) drop(vertices);
+        for (const tile of frame.detail.tiles) emit(whole(tile), materials.model(false, "solid"));
       }
       if (frame.base) layer(frame.base);
       if (frame.districts) districts(frame.districts);

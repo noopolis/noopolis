@@ -24,8 +24,12 @@ export const wallLight = (nx: number, nz: number): number => 0.79 + 0.09 * nz + 
 
 // A float array that doubles when full.
 class Floats {
-  private data = new Float32Array(1 << 20);
+  private data: Float32Array;
   private size = 0;
+
+  constructor(capacity = 1 << 20) {
+    this.data = new Float32Array(capacity);
+  }
 
   get floats(): number {
     return this.size;

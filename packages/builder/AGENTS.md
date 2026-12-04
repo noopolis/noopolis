@@ -67,6 +67,9 @@ worlds/
   `loadStreetData(project)` before laying such a world out. Places take real buildings by address or landmark, the
   walk, road and tram networks are the mapped ways pruned to the trips between doors and stops (the compiled world
   stays under 1 MB), and the view draws every other building, the water, land cover and trees as one backdrop.
+  Zoomed in, the scene painter adds the backdrop's near-camera detail (`Backdrop.detail`, a tile source): a
+  `DetailTiles` (`shared/three/detail-tiles.ts`) builds the tiles in view a time slice per frame, keeps them under a
+  vertex budget and hands evicted ones to the renderer to free; `three/amsterdam-detail*.ts` builds Amsterdam's.
   A place's floors follow its real footprint: `shared/layout/footprint-plan.ts` fixes its plan frame (along the
   footprint's long side), storeys from its height and how its rooms spread over them; `footprint-floor.ts` cuts each
   floor into room pieces. Floors, seats, walks and guest places are worked out in that plan frame and turned into

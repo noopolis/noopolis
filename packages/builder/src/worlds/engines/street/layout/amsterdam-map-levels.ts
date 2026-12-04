@@ -14,6 +14,10 @@ export const RAIL_Y = 0.315;
 export const WALK_Y = 0.33;
 // Where vehicles ride: just over the drawn way.
 export const ROAD_Y = WAY_Y + 0.006;
+// The rail heads of the railway, on a raised ballast bed: where trains ride.
+export const TRACK_Y = GROUND_Y + 0.2;
+// A railway platform's top, 0.76 m over the rail heads as on Dutch lines.
+export const RAILWAY_PLATFORM_Y = TRACK_Y + 0.32;
 
 // A cover polygon's height: later kinds lie over earlier ones.
 export const coverY = (kind: CoverKind): number => COVER_Y + COVER_STEP * COVER_KINDS.indexOf(kind);

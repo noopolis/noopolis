@@ -10,10 +10,11 @@ import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/
 import { qualityProfile } from "../three/quality.ts";
 import { trafficVisible } from "../layout/traffic-render.ts";
 import type {
-  AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, LayerDraw, SceneFrame, SceneLighting, Span,
+  AirSlot, Atmosphere, BodyBatch, BodyInstance, DetailDraw, DistrictDraw, LayerDraw, SceneFrame, SceneLighting, Span,
 } from "../three/scene-frame.ts";
 import { sceneRenderer } from "../three/scene-renderer.ts";
 import { facadeFloats } from "../three/facade-shader.ts";
+import { DetailTiles, type DetailStats } from "../three/detail-tiles.ts";
 import type { DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/scene-input.ts";
 
 export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/scene-input.ts";
@@ -37,6 +38,8 @@ export interface ScenePainter {
   prepare(width: number, height: number, ratio: number): void;
   // Derives a model's vertex array ahead of the first paint that draws it; draws nothing.
   load(mesh: SceneMesh): void;
+  // The backdrop's near-camera detail: tiles held, and those in view still to build (draw again while any are).
+  detail(): DetailStats | null;
   memory(): GpuMemory | null;
   dispose(): void;
 }
@@ -75,6 +78,22 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   const order: { prepare(source: unknown, camera: SceneCamera): { slots: WeatherSlot[]; batches: Atmosphere["batches"] }; clear(): void } =
     atmosphereOrder();
   const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>();
+  // One detail cache, for the backdrop drawn last; a new backdrop releases the old one's tiles.
+  let tiles: DetailTiles | null = null, tilesDrawn = false;
+  const released: Float32Array[] = [];
+  const detailOf = (mesh: SceneMesh, c: SceneCamera, drawn: boolean): DetailDraw | null => {
+    const source = mesh.backdrop?.detail ?? null;
+    if (tiles?.source !== source) {
+      if (tiles) released.push(...tiles.clear());
+      tiles = source && new DetailTiles(source);
+    }
+    tilesDrawn = drawn;
+    const draw = tiles && drawn ? tiles.frame(c) : null;
+    if (!draw && !released.length) return null;
+    const out: DetailDraw = { tiles: draw?.tiles ?? [], released: [...released, ...draw?.released ?? []] };
+    released.length = 0;
+    return out;
+  };
   const vertices = (mesh: SceneMesh): Float32Array => {
     let array = floats.get(mesh);
     if (!array) floats.set(mesh, (array = new Float32Array(mesh.vertices)));
@@ -136,7 +155,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       } : null;
       const frame: SceneFrame = {
         view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lightingOf(lighting),
-        backdrop: overlay?.replaceAll ? null : mesh.backdrop ?? null, base, districts: titled,
+        backdrop: overlay?.replaceAll ? null : mesh.backdrop ?? null, detail: detailOf(mesh, c, !overlay?.replaceAll), base, districts: titled,
         traffic: moving, layers,
         atmosphere: weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
       };
@@ -148,8 +167,12 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       vertices(mesh);
       extent(mesh);
     },
+    // A frame that hid the backdrop leaves nothing to build.
+    detail: () => tiles && (tilesDrawn ? tiles.stats() : { ...tiles.stats(), pending: 0 }),
     memory: renderer.memory,
     dispose() {
+      tiles?.clear();
+      tiles = null;
       order.clear();
       renderer.dispose();
     },
@@ -189,6 +212,7 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
     },
     prepare: () => {},
     load: () => {},
+    detail: () => null,
     memory: () => null,
     dispose: () => painter?.dispose(),
   };
