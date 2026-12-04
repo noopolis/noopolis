@@ -209,6 +209,8 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   waterPolygons?: Point2[][];
   // A real-map world: the map buildings the scene draws itself as places; the view draws every other one.
   mapSkip?: ReadonlySet<number>;
+  // The credit a real map's data asks for, shown over the view.
+  attribution?: string;
   // Vehicles that only decorate the map (trains through a station), moved by the clock alone.
   scenery?: RouteService[];
   // Named buildings of a real map that are not places (a station, churches), labelled where they stand.
