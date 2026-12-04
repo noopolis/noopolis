@@ -6,15 +6,17 @@ import { floatParkName, mountRoofName } from "../../../shared/three/city-signs.t
 import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/model";
 import type { CharacterDressing, FurnitureDressing, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
 import { skins } from "../../../contract/skins.ts";
-import { amsterdamBackdrop } from "./amsterdam-backdrop.ts";
+import { amsterdamBackdrop, shellPaint } from "./amsterdam-backdrop.ts";
 import { amsterdamMap } from "../layout/amsterdam-map-data.ts";
+import { mapVisits, type MapVisits } from "../layout/amsterdam-map-visit.ts";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import type { StreetDressing } from "../layout/street-dressing.ts";
 import { streetSceneModel } from "../layout/street-paths-context.ts";
 import type { NeighborhoodLayout, StreetScene } from "../layout/street-scene.ts";
 
-export type DrawnStreetScene = StreetScene<CityMesh>;
+// A real-map scene also opens any map building for a look inside (`visits`).
+export type DrawnStreetScene = StreetScene<CityMesh> & { visits?: MapVisits };
 export type DrawnSceneBuilder = (project: Society, furniture?: boolean, includeDistricts?: boolean) => DrawnStreetScene;
 
 export const streetLettering: StreetDressing = {
@@ -25,8 +27,11 @@ export const streetLettering: StreetDressing = {
 
 // The same scene object, its solids now also a mesh; a real-map world gets the map around it as its backdrop.
 export function drawnScene(scene: StreetScene): DrawnStreetScene {
-  const drawn = Object.assign(scene, { mesh: asMesh(scene.mesh) });
-  if (drawn.mapSkip) drawn.mesh.backdrop = amsterdamBackdrop(amsterdamMap(), drawn.mapSkip);
+  const drawn: DrawnStreetScene = Object.assign(scene, { mesh: asMesh(scene.mesh) });
+  if (drawn.mapSkip) {
+    drawn.mesh.backdrop = amsterdamBackdrop(amsterdamMap(), drawn.mapSkip);
+    drawn.visits = mapVisits(amsterdamMap(), drawn.mapSkip, shellPaint);
+  }
   return drawn;
 }
 

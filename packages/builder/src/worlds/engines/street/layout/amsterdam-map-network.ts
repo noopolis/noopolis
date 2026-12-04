@@ -6,7 +6,7 @@ import type { MapWay } from "./amsterdam-map-data.ts";
 import { WAY_BRIDGE, WAY_ONEWAY, WAY_PASSAGE, WAY_TUNNEL } from "./amsterdam-map-format.ts";
 import { RAIL_Y, ROAD_Y, WALK_Y } from "./amsterdam-map-levels.ts";
 import { projectOnSegment } from "./amsterdam-map-plane.ts";
-import { keepJoiningEdges, prunedGraph } from "./amsterdam-map-prune.ts";
+import { keepCircuit, keepJoiningEdges, prunedGraph } from "./amsterdam-map-prune.ts";
 import { streetNetwork } from "./street-network.ts";
 import type { Point2, Point3, RoadSection, StreetNetwork, StreetPort, StreetStop } from "./street-path-types.ts";
 
@@ -93,6 +93,8 @@ export interface MapNetworkInput {
   id: string;
   // The ways the network runs on (the map's, simplified), indexed as the pins name them.
   ways: readonly MapWay[];
+  // The same ways simplified further for vehicles, whose courses the compiled world spells out pose by pose.
+  rideWays: readonly MapWay[];
   doors: MapAccess[];
   stops: MapStopPin[];
   gate: MapAccess;
@@ -102,7 +104,7 @@ export interface MapNetworkInput {
   track?: StreetGraph;
 }
 
-export function mapNetwork({ id, ways, doors, stops, gate, walkPins, roadPins, track }: MapNetworkInput): StreetNetwork {
+export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, roadPins, track }: MapNetworkInput): StreetNetwork {
   const walkAt = new Pins(), roadAt = new Pins();
   for (const [w, s, t, p] of walkPins) walkAt.add(w, s, t, p);
   for (const [w, s, t, p] of roadPins) roadAt.add(w, s, t, p);
@@ -162,7 +164,7 @@ export function mapNetwork({ id, ways, doors, stops, gate, walkPins, roadPins, t
 
   // Roads: directed, one way where the map says so; every road way is a section of its own.
   const road = new StreetGraph(true), bike = new StreetGraph(true), roads: RoadSection[] = [];
-  ways.forEach((way, w) => {
+  rideWays.forEach((way, w) => {
     const cycle = way.kind === "cycleway";
     if ((!roadKinds.has(way.kind) && !cycle) || way.flags & WAY_TUNNEL) return;
     const points = roadAt.points(w, way.points).map((p) => at(p, ROAD_Y));
@@ -192,7 +194,10 @@ export function mapNetwork({ id, ways, doors, stops, gate, walkPins, roadPins, t
   const rideOf = (stop: MapStopPin): Point3 => bays.get(stop.id) ?? at(stop.ride, stop.mode === "bus" ? ROAD_Y : RAIL_Y);
   const lines = [...stops.filter((stop) => stop.mode === "bus").map(rideOf), ...gate.ride ? [at(gate.ride, ROAD_Y)] : []];
   const rides = [...doors.flatMap((door) => door.ride ? [at(door.ride, ROAD_Y)] : []), ...lines];
-  const drives = prunedGraph(road, keepJoiningEdges(road, lines)), cycles = prunedGraph(bike, keepJoiningEdges(bike, rides));
+  const busRides = stops.filter((stop) => stop.mode === "bus").map(rideOf), gateRide = gate.ride ? [at(gate.ride, ROAD_Y)] : [];
+  const circuit = keepCircuit(road, busRides);
+  for (const edge of keepJoiningEdges(road, [...gateRide, ...busRides.slice(0, 1)])) circuit.add(edge);
+  const drives = prunedGraph(road, circuit), cycles = prunedGraph(bike, keepJoiningEdges(bike, rides));
   const admitted = new Set(drives.edges.map((edge) => edge.section));
 
   const stopRows: Record<"bus" | "rail" | "boat", StreetStop[]> = { bus: [], rail: [], boat: [] };
@@ -204,6 +209,9 @@ export function mapNetwork({ id, ways, doors, stops, gate, walkPins, roadPins, t
   const network = streetNetwork({ walk, road: drives, roads: roads.filter((section) => admitted.has(section.id)), ports, stops: stopRows,
     gate: at(gate.curb, WALK_Y), ...(track && { track }) });
   network.bike = cycles;
+  // No parking bays: the compiled world cannot spell out every bicycle's course on real streets under 1 MB, so
+  // vehicles travel between doors without a parked body (the axis-aligned parking planner would add none anyway).
+  network.parkingReady = true;
   network.walkways = walkways;
   void id;
   return network;

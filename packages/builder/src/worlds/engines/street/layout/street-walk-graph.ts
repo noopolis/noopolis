@@ -26,11 +26,13 @@ export interface WalkTarget {
 interface Step { to: WalkNode; edge: WalkEdge }
 
 const round = (value: number, scale: number) => Math.round(value * scale) / scale;
-const roundProgress = (n: number, min = -1): number => {
+// A gate's progress at the coarsest precision that stays after the gate written before it and before the true
+// progress of the next one, so a gate rounded up never overtakes the gate that follows it.
+const roundProgress = (n: number, min = -1, max = Infinity): number => {
   const r = (scale: number) => (n > 0.5 ? round(1 - round(1 - n, scale), scale) : round(n, scale));
   for (const scale of [1e3, 1e4, 1e5, 1e6]) {
     const p = r(scale);
-    if (p > min) return p;
+    if (p > min && p < max - 1e-7) return p;
   }
   return r(1e8);
 };
@@ -90,11 +92,11 @@ export function appendWalkGraph(graph: WalkTarget, streets: { walk: WalkNetwork 
     }
   }
   for (const { parts, bind } of routes) {
-    const via: [number, number][] = [];
+    const marks: [number, number][] = [], via: [number, number][] = [];
     function mark(at: number[], progress: number) {
       const id = ids.get(walk.nodeAt(at)!);
-      if (id === undefined || id === via.at(-1)?.[1]) return;
-      via.push([roundProgress(progress, via.at(-1)?.[0] ?? -1), id]);
+      if (id === undefined || id === marks.at(-1)?.[1]) return;
+      marks.push([progress, id]);
     }
     for (const { legs, range } of parts) {
       let travelled = 0;
@@ -105,6 +107,8 @@ export function appendWalkGraph(graph: WalkTarget, streets: { walk: WalkNetwork 
         mark(leg.to, range[0] + (range[1] - range[0]) * travelled / length);
       }
     }
+    for (const [i, [progress, id]] of marks.entries())
+      via.push([roundProgress(progress, via.at(-1)?.[0] ?? -1, marks[i + 1]?.[0] ?? Infinity), id]);
     if (via.length > 1 && via.every(([progress, id], i) => !i ||
       (progress > via[i - 1]![0] && linked.get(via[i - 1]![1])?.has(id)))) bind({ via });
   }

@@ -13,18 +13,18 @@ import { placeAt } from "../../../shared/view/scene-picking.ts";
 import { scenePainterInSteps } from "../../../shared/view/scene-painter.ts";
 import { roomLocator } from "../../../shared/view/street-rooms.ts";
 import { bindStreetDrop, streetToolbar, streetWorldLabels } from "../../../shared/view/street-world-navigation.ts";
-import { count } from "../../../../ui/index.ts";
 import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/street-scene.ts";
 import { drawnStreetModel } from "../three/street-drawing.ts";
-import { cityFloorView, type StreetOverlay } from "./city-floor-view.ts";
+import { cityFloorView, cutawayTarget, type StreetOverlay } from "./city-floor-view.ts";
+import { streetMapVisits } from "./street-map-visits.ts";
 import { cityTour, type CityTour } from "./city-tour.ts";
 import { createStreetPlaceFinder } from "./street-place-finder.ts";
 import { streetFollow } from "./street-follow.ts";
 import { pivotStreet, pivotStreetCenter } from "./street-pivot.ts";
 import { streetPlaybackView } from "./street-playback-view.ts";
-import { describeScope, renderBreadcrumb } from "./street-scope-view.ts";
+import { describeScope, showScope } from "./street-scope-view.ts";
 import { frameStreetLandmark, visitFoundPlace } from "./street-station-view.ts";
-import { streetTooltip } from "./street-tooltip.ts";
+import { placeTip, streetTooltip } from "./street-tooltip.ts";
 import { actorId, actorPose, floorCamera, labelInside, required, roomFocus, trackedVehicles } from "./street-view-adapters.ts";
 import type { ActorPose, FollowEntry, Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
 import { renderRatio } from "../../../shared/three/quality.ts";
@@ -78,17 +78,13 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       } else visitFoundPlace(entry, city, { open, go, inspect, showLandmark, agentPose });
       follow.select(entry);
     }});
-  const floors = cityFloorView(space, ui, mesh, draw, signal, visitUnit);
+  // Any map building opens for a look inside; it lives while the view points at it.
+  const visits = streetMapVisits(city, id => floors.forget(id)), floors = cityFloorView(space, ui, visits.owners(mesh), draw, signal, visitUnit);
   let camera: SceneCamera | undefined, worldFit = 1, overlay: StreetOverlay | null | undefined, target: StreetBuilding | undefined;
   let site: StreetSite | undefined, district: NavigatedDistrict<StreetDistrict> | null | undefined, room: NavRoom | undefined;
   let tour: CityTour | null | undefined, tourEvents: AbortController | undefined, reframing = false;
-  const tip = streetTooltip(space, signal, project, live.vehicleAt, (x, y) => {
-    if (live.editingStreet || live.districtAt(x, y)) return "";
-    const id = !target && camera ? placeAt(mesh, camera, x, y, overlay) : null, stop = id ? city.transit?.stations.get(id) : undefined;
-    if (stop) return stop.name;
-    const b = id ? buildings.get(id) : undefined;
-    return b ? b.name + " · " + (b.unitSites.length > 1 ? count(b.unitSites.length, "household") : count(b.members.length, "agent")) : "";
-  }, dressing);
+  const tip = streetTooltip(space, signal, project, live.vehicleAt, (x, y) => live.editingStreet || live.districtAt(x, y) || target || !camera
+    ? "" : placeTip(city, visits, camera, x, y, overlay), dressing);
   live.onPaint(tip.refresh);
   signal.addEventListener("abort", () => tourEvents?.abort(), { once: true });
   // The home view frames the neighborhoods; a transit hub widens the ground beyond them.
@@ -126,17 +122,9 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     const districtBuildings = [...buildings.values()].filter(p => !area || parents(p.district).some(d => d.id === area.id));
     const text = describeScope({ mark, room, site, target, district, projectName: project.name, districtBuildings, classic,
       districtWord: word(dressing, "district", "neighborhood") });
-    heading.textContent = text.name;
-    if (subtitle) subtitle.textContent = text.subtitle;
-    space.setAttribute("aria-label", text.label);
-    breadcrumb.hidden = !target && !district && !mark;
-    renderBreadcrumb(breadcrumb, [{ id: project.id, name: project.name },
+    showScope({ heading, subtitle, space, breadcrumb, planToggle }, text, !target && !district && !mark, [{ id: project.id, name: project.name },
       ...(district ? parents(district.id).filter(d => target || d.id !== district?.id) : []),
-      ...(room && site ? [site] : [])], text.name);
-    const planLabel = target && target.kind !== "park" ? "Floor plan" : "Street plan";
-    if (planToggle.lastChild) planToggle.lastChild.textContent = planLabel;
-    planToggle.setAttribute("aria-label", planLabel);
-    planToggle.title = "Show the " + planLabel.toLowerCase() + " from above";
+      ...(room && site ? [site] : [])], target && target.kind !== "park" ? "Floor plan" : "Street plan");
     updateSelection();
     tourEvents?.abort();
     tour = null;
@@ -183,24 +171,15 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       canvas.width = width;
       canvas.height = height;
     }
-    const pointed = ui.cityTarget ? buildings.get(ui.cityTarget) : undefined;
+    const pointed = ui.cityTarget ? buildings.get(ui.cityTarget) ?? visits.get(ui.cityTarget) : undefined;
     floors.cameraFloor(pointed, floorIndex(pointed));
     const view = makeCamera(ui, scopeBounds, scopeHeight);
     camera = view;
     pane.dataset["camera"] = cameraKey(view); // the projection, as the layout preview stamped it (contract/preview.ts)
     worldFit = scopeBounds === homeBounds && !target ? view.fit
       : cityCamera(homeBounds, city.height, ui, w, h, ui.cityPlan).fit;
-    const distance = (b: StreetBuilding): number => {
-      const p = view.project([b.x, b.shell.base, b.z]);
-      return Math.hypot(p.x - w / 2, p.y - h / 2);
-    };
-    const previous = overlay?.id ? buildings.get(overlay.id) : undefined;
-    let near: StreetBuilding | null | undefined = pointed || target || previous;
-    if (flight.active && previous && near && distance(previous) + 8 < distance(near)) near = previous;
-    if (!near || distance(near) > Math.hypot(w, h) * .55)
-      near = [...buildings.values()].reduce<StreetBuilding | null>((best, b) => !best || distance(b) < distance(best) ? b : best, null);
-    if (near && distance(near) > Math.hypot(w, h) * .64) near = null;
-    if (follow.active) near = pointed;
+    const previous = overlay?.id ? buildings.get(overlay.id) ?? visits.get(overlay.id) : undefined;
+    let near = cutawayTarget(view, buildings.values(), { pointed, target, previous }, flight.active, follow.active);
     if (landmark) {
       const p = view.project(landmark.walk || landmark.at);
       if (flight.active || (Math.abs(p.x-w/2) < w*.4 && Math.abs(p.y-h/2) < h*.4)) near = null;
@@ -210,6 +189,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     const streetScale = street ? cityCamera(street.bounds, city.height, ui, w, h, ui.cityPlan).fit : 0;
     const leaving = flight.active && near === previous && near !== pointed && overlay?.amount ? overlay : null;
     overlay = floors.drawFloor(near, leaving ? leaving.inside.index : floorIndex(near), view, streetScale, follow.active && !!pointed);
+    visits.keep(overlay?.id, target?.id, ui.cityTarget);
     const inside = overlay && overlay.amount > .72 ? overlay.inside : null;
     if (pane.dataset["cutaway"] !== (overlay?.id || "")) pane.dataset["cutaway"] = overlay?.id || "";
     if (pane.dataset["cutDepth"] !== String(overlay?.amount || 0)) pane.dataset["cutDepth"] = String(overlay?.amount || 0);
@@ -293,6 +273,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       return inspect(unit?.id || id, false, true, true);
     }
     if (floors.open(id)) return;
+    const visit = visits.get(id);
+    if (visit) { go(project.id, null, visit, false); return; }
     if (roomKey) ui.buildingRoom = roomKey;
     if (id.startsWith("@region/")) id = id.slice(8);
     if (project.people.some(p => p.id === id)) return inspect(id, true);
@@ -323,8 +305,9 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (!camera) return;
     flight.cancel();
     const at = !follow.active && pivot || { x: camera.w / 2, y: camera.h / 2 };
-    const hit = !follow.active && delta > 0 && (id || live.districtAt(at.x, at.y) || placeAt(mesh, camera, at.x, at.y, overlay));
-    const building = hit ? buildings.get(hit) || places.get(hit)?.building : undefined;
+    const hit = !follow.active && delta > 0 && (id || live.districtAt(at.x, at.y) || placeAt(mesh, camera, at.x, at.y, overlay)
+      || (!target?.visit && visits.pick(camera, at.x, at.y)));
+    const building = hit ? buildings.get(hit) || places.get(hit)?.building || visits.get(hit) : undefined;
     if (delta > 0 && building && (ui.cityTarget !== building.id || !ui.cityAnchor)) {
       if (landmark) setScope(project.id);
       ui.cityTarget = building.id;
@@ -370,7 +353,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     const neighborhood = live.districtAt(x, y);
     if (neighborhood) return open(neighborhood);
     if (follow.pick(live.actorAt(x, y), inspectDriver, () => tip.showAt(x, y))) return;
-    const id = placeAt(mesh, camera, x, y, overlay);
+    const id = placeAt(mesh, camera, x, y, overlay) ?? visits.pick(camera, x, y);
     if (id && id !== target?.id) open(id);
   }, { signal });
   bindStreetDrop(space, project, city, actions, classic, event => {

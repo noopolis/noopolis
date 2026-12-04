@@ -36,11 +36,28 @@ export function describeScope({ mark, room, site, target, district, projectName,
         stack.unitSites.length > 1 ? "Floor " + (site.floor + 1) : count(stack.plan.floors.length, "floor")]
     : [count(new Set(districtBuildings.flatMap(p => p.members.map(person => person.id))).size, "agent"),
         count(districtBuildings.length, "building")];
-  const subtitle = mark ? (mark.detail || (mark.mode ? "Public transport" : "Agent location")) : target?.kind === "park" ? "Public park" : classic
+  const subtitle = mark ? (mark.detail || (mark.mode ? "Public transport" : "Agent location")) : target?.kind === "park" ? "Public park"
+    : target?.visit ? [target.visit, count(target.plan.floors.length, "floor"), "No agents here"].join(" · ") : classic
     ? cityDescription({ place: target, room, sectionPlaces: districtBuildings }) : summary.join(" · ");
   const label = mark ? name : target?.kind === "park" ? name + " paths and benches" : target ? name + " floor plan" :
     name + " city map. Choose a " + districtWord + " to explore or a building to look inside.";
   return { name, subtitle, label };
+}
+
+// Where the view says what it shows: its heading and the line under it, the map, the breadcrumb and the plan toggle.
+export interface ScopeChrome { heading: HTMLElement; subtitle: Element | null; space: HTMLElement; breadcrumb: HTMLElement; planToggle: HTMLElement }
+
+/** Shows a scope's text, the trail back up (hidden at the top) and what the plan toggle shows from above. */
+export function showScope(chrome: ScopeChrome, text: ScopeText, top: boolean, trail: readonly ScopeCrumb[], planLabel: string): void {
+  const { heading, subtitle, space, breadcrumb, planToggle } = chrome;
+  heading.textContent = text.name;
+  if (subtitle) subtitle.textContent = text.subtitle;
+  space.setAttribute("aria-label", text.label);
+  breadcrumb.hidden = top;
+  renderBreadcrumb(breadcrumb, trail, text.name);
+  if (planToggle.lastChild) planToggle.lastChild.textContent = planLabel;
+  planToggle.setAttribute("aria-label", planLabel);
+  planToggle.title = "Show the " + planLabel.toLowerCase() + " from above";
 }
 
 // The way back up, one button per step, and the current place last.

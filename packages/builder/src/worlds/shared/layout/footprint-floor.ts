@@ -4,6 +4,7 @@
 // coordinates; place-frame.ts turns them into the world.
 import { projectBeds } from "./city-beds.ts";
 import { furnishRobot, furnishRoom, hasBodies, roomFloorColor } from "./city-interiors.ts";
+import { isHallRoom } from "./hall-interiors.ts";
 import { anchorsOnly, citySolids, projectRobotBodies } from "./city-solids.ts";
 import type { MeshFace, MeshSink, SeatedBody } from "./city-solids.ts";
 import { staircase, walkable } from "./floor-architecture.ts";
@@ -35,7 +36,9 @@ export interface FootprintFloor extends WalkFloor {
 export interface RoomPiece { room: PlanRoom; strip: Rect; piece: Point2[][]; rect: Rect; doorX: number; door: number }
 
 const WALL = "#e4d8bd", SLAB = "#dfcfab", HALL = "#d7bd93", STUB = "#d9cbb0";
-const weight = (room: PlanRoom): number => 1 + room.people.length / 4;
+const weight = (room: PlanRoom): number => room.share ?? 1 + room.people.length / 4;
+// Units per interior metre at most for a hall room, which spreads its furniture over its whole piece.
+const HALL_SCALE = .55;
 
 // The footprint as triangles, and the convex parts of it inside a rectangle.
 const triangleCache = new WeakMap<PlaceFrame, Point2[][]>();
@@ -168,7 +171,10 @@ export function footprintFloor(place: FramedPlace, index: number, mesh?: MeshSin
 
   shell.tag(place.id);
   for (const triangle of triangles(frame)) shell.face(flat(triangle, .1 * k), SLAB);
-  for (const part of partsIn(frame, [-Infinity, Infinity, layout.hall[0], layout.hall[1]])) shell.face(flat(part, .125 * k), HALL);
+  const fixtures = frame.fixtures?.[index];
+  // A floor of fixtures alone (a station's platforms) has no hall to its rooms.
+  if (rooms.length || !fixtures)
+    for (const part of partsIn(frame, [-Infinity, Infinity, layout.hall[0], layout.hall[1]])) shell.face(flat(part, .125 * k), HALL);
   // Low stubs just inside the outer walls show the building's outline when the cut lifts its facades.
   if (full) for (const [a, b] of wallEdges(ring)) {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -184,9 +190,11 @@ export function footprintFloor(place: FramedPlace, index: number, mesh?: MeshSin
   const fit = ([l, r, n, f]: Rect): number => Math.min(k, (r - l) / rw, (f - n) / rd);
   const sy = Math.min(k, ...pieces.map(({ rect }) => fit(rect)));
   pieces.forEach(({ room, strip, piece, rect, doorX, door }, i) => {
-    const [l, r, n, f] = rect, edge = door > 0 ? f : n;
-    const scale = fit(rect);
-    const cx = (l + r) / 2, cz = edge - door * rd * scale / 2;
+    const [l, r, n, f] = rect, edge = door > 0 ? f : n, hall = isHallRoom(room.type);
+    // A hall room's furniture fills its whole clear rectangle; any other room's is one nominal room, scaled to fit.
+    const scale = hall ? Math.min(k, HALL_SCALE) : fit(rect);
+    const [width, depth] = hall ? [(r - l) / scale, (f - n) / scale] : [rw, rd];
+    const cx = (l + r) / 2, cz = edge - door * depth * scale / 2;
     shell.tag(place.id);
     for (const part of piece) shell.face(flat(part, .13 * k), roomFloorColor(place.kind, room.type));
     // Its wall to the next room, and its wall on the hall with a door in it.
@@ -203,7 +211,7 @@ export function footprintFloor(place: FramedPlace, index: number, mesh?: MeshSin
       if (b > Math.max(a, doorX + opening)) wall([Math.max(a, doorX + opening), hallEdge], [b, hallEdge], .45 * k);
     }
     const local = full ? citySolids() : anchorsOnly;
-    const furnished = furnishRoom(local, place, room, { index, i, x: 0, z: 0, rw, far: -rd / 2, outerRight: rw / 2,
+    const furnished = furnishRoom(local, place, room, { index, i, x: 0, z: 0, rw: width, far: -depth / 2, outerRight: width / 2,
       roman: place.cityArchitecture === "roman" });
     for (const seat of furnished.seats) furnishRobot(local, seat);
     const into = ([x, y, z]: readonly number[]): Point3 => plan([cx + (x ?? 0) * scale, (y ?? 0) * scale, cz + (z ?? 0) * scale]);
@@ -214,10 +222,12 @@ export function footprintFloor(place: FramedPlace, index: number, mesh?: MeshSin
       seats.push({ ...seat, x, z, at, aisleX: frame.x + cx + seat.aisleX * scale });
     }
     beds.push(...projectBeds(furnished.beds, into, scale, scale, scale));
-    labels.push({ name: furnished.label, at: into([0, .15, rd / 2 - .4]) });
-    passages.push({ door: [doorX, 0, edge], bounds: [cx - rw * scale / 2, cx + rw * scale / 2,
-      Math.min(edge, cz - door * rd * scale / 2), Math.max(edge, cz - door * rd * scale / 2)] });
+    labels.push({ name: furnished.label, at: into([0, .15, depth / 2 - .4]) });
+    passages.push({ door: [doorX, 0, edge], bounds: [cx - width * scale / 2, cx + width * scale / 2,
+      Math.min(edge, cz - door * depth * scale / 2), Math.max(edge, cz - door * depth * scale / 2)] });
   });
+  if (full && fixtures) furniture.push(...fixtures.faces.map((face) => ({ ...face, owner: place.id, points: face.points.map(plan) })));
+  for (const label of fixtures?.labels ?? []) labels.push({ name: label.name, at: plan(label.at) });
   const faces = [...shell.faces.map((face) => ({ ...face, points: face.points.map(plan) })), ...furniture];
   const walk = projectWalkFloor(walkable({ hallZ, passages, stairs }), index, base, sy, plan);
   return {

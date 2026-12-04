@@ -3,7 +3,7 @@
 // (each at an opacity, with the robots seated in it) and the weather. The view builds it from the scene
 // meshes; the renderer only uploads and draws it.
 import type { AxisView, Vec3 } from "./axis-camera.ts";
-import type { Backdrop } from "./city-mesh.ts";
+import type { Backdrop, BackdropHole } from "./city-mesh.ts";
 import type { DetailDraw } from "./detail-tiles.ts";
 
 export type { DetailDraw } from "./detail-tiles.ts";
@@ -95,6 +95,8 @@ export interface SceneFrame {
   lighting: SceneLighting;
   // A static model drawn solid before everything else (a real map around the scene).
   backdrop: Backdrop | null;
+  // The backdrop's vertices left undrawn: a building opened in the cutaway, which draws it instead.
+  backdropHole?: BackdropHole | null;
   // The backdrop's near-camera detail tiles, drawn solid after it, and the tile arrays whose buffers can go.
   detail: DetailDraw | null;
   base: LayerDraw | null;

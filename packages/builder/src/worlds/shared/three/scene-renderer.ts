@@ -8,7 +8,7 @@ import { AxisCamera } from "./axis-camera.ts";
 import { createSurface, type GpuMemory } from "./surface.ts";
 import { AtmosphereDraws } from "./atmosphere-draws.ts";
 import { BodyDraws } from "./body-draws.ts";
-import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Vertices } from "./scene-frame.ts";
+import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Span, Vertices } from "./scene-frame.ts";
 import { SceneMaterials, type ModelPass } from "./scene-material.ts";
 import { VertexRanges, type VertexLayout } from "./vertex-ranges.ts";
 import { facadeFloats, facadeLayout } from "./facade-shader.ts";
@@ -50,6 +50,18 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   }
   function whole(vertices: Vertices, layout: VertexLayout = modelLayout, stride = 6): BufferGeometry {
     return model(vertices, layout).range(0, vertices.length / stride);
+  }
+  // A model drawn whole, or around the vertex spans (in order, apart) left out of it.
+  function around(vertices: Vertices, layout: VertexLayout, stride: number, holes: readonly Span[] = []): BufferGeometry[] {
+    if (!holes.length) return [whole(vertices, layout, stride)];
+    const ranges = model(vertices, layout), parts: BufferGeometry[] = [];
+    let at = 0;
+    for (const [from, to] of [...holes].sort((a, b) => a[0] - b[0])) {
+      if (from > at) parts.push(ranges.range(at, from - at));
+      at = Math.max(at, to);
+    }
+    if (at < vertices.length / stride) parts.push(ranges.range(at, vertices.length / stride - at));
+    return parts;
   }
   // The hovered district's wash blends over the ground, its line and every title draw solid; each title
   // in its own frame.
@@ -118,8 +130,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       drawn.clear();
       list.length = usedMeshes = usedLines = 0;
       if (frame.backdrop) {
-        emit(whole(frame.backdrop.flats), materials.model(false, "solid"));
-        if (frame.backdrop.facades.length) emit(whole(frame.backdrop.facades, facadeLayout, facadeFloats), materials.facade());
+        const { flats, facades } = frame.backdrop, hole = frame.backdropHole;
+        for (const part of around(flats, modelLayout, 6, hole?.flats)) emit(part, materials.model(false, "solid"));
+        if (facades.length) for (const part of around(facades, facadeLayout, facadeFloats, hole?.facades)) emit(part, materials.facade());
       }
       if (frame.detail) {
         for (const vertices of frame.detail.released) drop(vertices);

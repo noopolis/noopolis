@@ -1,8 +1,13 @@
 // A building that stands at an angle on a real map lays its floors out in its own frame: the plan axes run along
 // and across its footprint. Floors, walks and guest places are computed in that plan frame, axis-aligned like any
 // grid building, and turned into the world only where they leave it. A place with no frame is its own plan.
+import type { MeshFace } from "./city-solids.ts";
 import type { Point2 } from "./footprint-geometry.ts";
 import type { Point3 } from "./street-turns.ts";
+
+// What a floor holds besides its rooms (a station's platforms and tracks, the stairs up to them): faces and labels
+// about the plan origin, heights above the floor.
+export interface FloorFixtures { faces: MeshFace[]; labels: { name: string; at: Point3 }[] }
 
 // How a footprint's floors are laid out, fixed for the whole stack so stairs and halls line up.
 export interface FootprintLayout {
@@ -30,6 +35,8 @@ export interface PlaceFrame {
   // The base of each floor above the ground, then the eave the top floor ends at.
   levels: number[];
   layout: FootprintLayout;
+  // Fixtures by floor.
+  fixtures?: FloorFixtures[];
 }
 
 /** A plan point (the frame's origin plus an offset along its axes) in the world. */

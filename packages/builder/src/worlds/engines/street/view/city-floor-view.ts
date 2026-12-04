@@ -1,9 +1,8 @@
-import { cutawayAmount, cutawayBuilder } from "../../../shared/three/city-cutaway.ts";
+import { cutawayAmount, cutawayBuilder, type CutawayOwners } from "../../../shared/three/city-cutaway.ts";
 import { floorNavigation } from "../../../shared/view/floor-navigation.ts";
 import { floorSection } from "../../../shared/layout/floor-architecture.ts";
 import { cityWallContours } from "../../../shared/view/city-wall-contours.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import type { LocalStairs } from "../../../shared/layout/indoor-walk.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import type { StreetUi } from "./street-view-types.ts";
@@ -11,6 +10,23 @@ import type { StreetUi } from "./street-view-types.ts";
 // The mesh builder numbers a floor's stairs, though the walking layout does not name the index.
 const hasIndex = (stairs: LocalStairs): stairs is LocalStairs & { index: number } => "index" in stairs && typeof stairs.index === "number";
 const numbered = (stairs: LocalStairs | undefined): (LocalStairs & { index: number }) | null => stairs && hasIndex(stairs) ? stairs : null;
+
+// The building the cutaway opens: the one pointed at, the view's own or the one open last, else the nearest to the
+// middle of the view; none when even that stands far off. Flying away keeps the last one while it stays nearer.
+export function cutawayTarget(view: SceneCamera, buildings: Iterable<StreetBuilding>,
+  { pointed, target, previous }: Record<"pointed" | "target" | "previous", StreetBuilding | undefined>, flying: boolean,
+  following: boolean): StreetBuilding | null | undefined {
+  if (following) return pointed;
+  const distance = (b: StreetBuilding): number => {
+    const p = view.project([b.x, b.shell.base, b.z]);
+    return Math.hypot(p.x - view.w / 2, p.y - view.h / 2);
+  };
+  let near: StreetBuilding | null | undefined = pointed || target || previous;
+  if (flying && previous && near && distance(previous) + 8 < distance(near)) near = previous;
+  if (!near || distance(near) > Math.hypot(view.w, view.h) * .55)
+    near = [...buildings].reduce<StreetBuilding | null>((best, b) => !best || distance(b) < distance(best) ? b : best, null);
+  return near && distance(near) > Math.hypot(view.w, view.h) * .64 ? null : near;
+}
 
 // One floor of the cutaway as the blend reads it: its layers and its numbered stairs.
 type Cut = NonNullable<ReturnType<ReturnType<typeof cutawayBuilder>>>;
@@ -20,7 +36,7 @@ type ReadFloor = Omit<Cut, "stairs"> & { stairs: (LocalStairs & { index: number 
 // The open floor of a building: the cutaway layers, the stairs and the share of the building it covers.
 export type StreetOverlay = NonNullable<ReturnType<ReturnType<typeof cityFloorView>["drawFloor"]>> & { hidden?: ReadonlySet<string> };
 
-export function cityFloorView(space: HTMLElement, state: StreetUi, street: CityMesh, draw: () => void, signal: AbortSignal,
+export function cityFloorView(space: HTMLElement, state: StreetUi, street: CutawayOwners, draw: () => void, signal: AbortSignal,
   onChange?: (place: StreetBuilding, index: number) => void) {
   const cut = cutawayBuilder(street),
     outlines = cityWallContours(space);
@@ -73,5 +89,5 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: CityM
     if (labels) labels.style.opacity = String(nav.labelOpacity);
     return { ...closest, layers: blend.layers, stairs: blend.stairs };
   }
-  return { cameraFloor, drawFloor, landings: nav.landings, open: nav.open };
+  return { cameraFloor, drawFloor, landings: nav.landings, open: nav.open, forget: cut.forget };
 }

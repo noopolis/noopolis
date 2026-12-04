@@ -13,7 +13,8 @@ import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./amsterd
 import { drawDoor, drawOpenGround, drawPlaceBuilding, eaveOf } from "./amsterdam-map-places.ts";
 import { hull, innerBox, insidePoint, nearestOnRing, ringArea, ringCentre } from "./amsterdam-map-plane.ts";
 import { mainNetwork, simplifiedWays } from "./amsterdam-map-simplify.ts";
-import { mapSites, type MapSite } from "./amsterdam-map-sites.ts";
+import { mapSites, stopGroups, type MapSite } from "./amsterdam-map-sites.ts";
+import { STATIONSPLEIN } from "./amsterdam-map-station.ts";
 import { passingTrains } from "./amsterdam-map-trains.ts";
 import { tramLine } from "./amsterdam-map-trams.ts";
 import type { DistrictFootprint } from "./street-district-footprints.ts";
@@ -24,29 +25,40 @@ import { furnishTransit } from "./street-transit-world.ts";
 
 const walkable = new Set(["main", "street", "service", "pedestrian", "footway", "steps"]);
 const drivable = new Set(["main", "street", "service"]);
-// Where visitors arrive: the Stationsplein in front of Centraal Station.
-const arrival: Point2 = [214, -222];
+// Where visitors arrive.
+const arrival = STATIONSPLEIN;
 
 export function amsterdamMapScene(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing): StreetScene {
   const map = amsterdamMap();
   const { places, districts } = cityPlaces(project);
   const sites = mapSites(map, places.values(), (place) => place.group?.description ?? "");
-  const ways = simplifiedWays(map);
+  const ways = simplifiedWays(map), rideWays = simplifiedWays(map, .9);
   // Doors and stops open only on the connected network, never on a stray courtyard path or driveway.
   const walkNet = mainNetwork(ways, (way) => walkable.has(way.kind) && !(way.flags & WAY_TUNNEL));
-  const driveNet = mainNetwork(ways, (way) => drivable.has(way.kind) && !(way.flags & WAY_TUNNEL));
+  const driveNet = mainNetwork(rideWays, (way) => drivable.has(way.kind) && !(way.flags & WAY_TUNNEL));
   const walks = new WayIndex(ways, (_, i) => walkNet.has(i));
-  const drives = new WayIndex(ways, (_, i) => driveNet.has(i));
+  const drives = new WayIndex(rideWays, (_, i) => driveNet.has(i));
   const walkPins: [number, number, number, Point2][] = [], roadPins: [number, number, number, Point2][] = [];
   const pinWalk = (p: Point2, from: readonly Point2[] = [p]) => {
     const hit = walks.nearest(p, from);
     if (hit) walkPins.push([hit.way, hit.segment, hit.t, hit.at]);
     return hit;
   };
+  // Each door gets a curb of its own on the street, so two neighbours never share one (a trip of no length).
+  const rideKeys = new Set<string>();
   const pinRoad = (p: Point2): Point2 | undefined => {
     const hit = drives.nearest(p);
-    if (hit) roadPins.push([hit.way, hit.segment, hit.t, hit.at]);
-    return hit?.at;
+    if (!hit) return undefined;
+    const [a, b] = [rideWays[hit.way]!.points[hit.segment]!, rideWays[hit.way]!.points[hit.segment + 1]!];
+    const step = .6 / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1);
+    let t = hit.t, at = hit.at;
+    for (let i = 1; rideKeys.has(at.join()) && i < 12; i++) {
+      t = Math.min(.98, Math.max(.02, hit.t + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step));
+      at = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    }
+    rideKeys.add(at.join());
+    roadPins.push([hit.way, hit.segment, t, at]);
+    return at;
   };
 
   const mesh = citySolids(), buildings = new Map<string, StreetBuilding>(), siteOf = new Map<string, StreetSite>();
@@ -75,11 +87,15 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
     } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4");
     const [width, depth] = innerBox(ring, stay ?? centre);
     const at = stay ?? centre;
-    // A building's floors follow its footprint and fill its height.
+    // A building's floors follow its footprint and fill its height; a church whose rooms fit one floor is one tall
+    // nave with them alongside.
     const plan = place.plan as StreetBuilding["plan"];
+    const nave = (place.use === "temple" || place.use === "church" || site.building?.use === "church") && plan.floors.length === 1
+      && (plan.floors[0]?.length ?? 0) <= 6;
     const footprint = site.building && !open && !isBuildingLayout(place.plan) ? planFootprint({
-      rings: site.building.rings, door: face.at, base: .34, eave: eaveOf(site.building), kind: place.kind, floors: plan.floors,
-      spare: (floor, slot) => spareRoom(place.kind, floor, slot),
+      rings: site.building.rings, door: face.at, base: .34, eave: eaveOf(site.building), kind: place.kind,
+      floors: nave ? [[{ type: "nave", name: "Nave", people: [], share: 6 }, ...plan.floors[0] ?? []]] : plan.floors,
+      spare: (floor, slot) => spareRoom(place.kind, floor, slot), ...(nave && { storeys: 1, rows: 1 as const }),
     }) : undefined;
     const building: StreetBuilding = {
       id: place.id, name: place.name, kind: place.kind, use: place.use, members: place.members,
@@ -101,10 +117,10 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
   }
 
   const trams = tramLine(map, [...sites.values()], walks, walkPins);
-  const stops = [...busStops(map, ways, [...sites.values()], walks, drives, walkPins, roadPins), ...trams?.stops ?? []];
+  const stops = [...busStops(map, rideWays, [...sites.values()], walks, drives, walkPins, roadPins), ...trams?.stops ?? []];
   const gateCurb = pinWalk(arrival)!, gateRide = pinRoad(arrival);
   const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], WALK_Y, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };
-  const streetPaths = mapNetwork({ id: project.id, ways, doors, stops, gate, walkPins, roadPins, ...(trams && { track: trams.track }) });
+  const streetPaths = mapNetwork({ id: project.id, ways, rideWays, doors, stops, gate, walkPins, roadPins, ...(trams && { track: trams.track }) });
 
   const streetDistricts = new Map<string, StreetDistrict>(), footprints = new Map<string, DistrictFootprint>();
   for (const [id, district] of districts) {
@@ -138,10 +154,7 @@ function spareRoom(kind: string, floor: number, slot: number): StreetRoom {
 function busStops(map: AmsterdamMap, ways: readonly MapWay[], sites: MapSite[], walks: WayIndex, drives: WayIndex,
   walkPins: [number, number, number, Point2][], roadPins: [number, number, number, Point2][]): MapStopPin[] {
   const pins: MapStopPin[] = [], used = new Set<string>();
-  const byDistrict = new Map<string, Point2[]>();
-  for (const site of sites) byDistrict.set(site.place.district, [...byDistrict.get(site.place.district) ?? [], ringCentre(site.ring)]);
-  for (const [district, centres] of byDistrict) {
-    const [x, z] = ringCentre(centres);
+  for (const [district, [x, z]] of stopGroups(sites)) {
     const candidates = map.stops.filter((stop) => (stop.kind === "bus" || stop.kind === "tram") && !used.has(stop.name))
       .map((stop) => ({ stop, road: drives.nearest(stop.at) }))
       .filter(({ road }) => road && road.distance < 6)

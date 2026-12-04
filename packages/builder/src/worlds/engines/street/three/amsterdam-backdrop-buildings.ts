@@ -126,8 +126,9 @@ export interface BuildingOptions {
   keepPartyWalls?: boolean;
 }
 
-// Where the walls go, and the outline edges (by building index) whose ground floor glows red.
-export interface WallSinks { facades: FacadeSink; red: ReadonlyMap<number, ReadonlySet<number>> }
+// Where the walls go, and the outline edges (by building index) whose ground floor glows red. `spans`, when given,
+// records each drawn building's vertices by its index: roof from, roof to, walls from, walls to.
+export interface WallSinks { facades: FacadeSink; red: ReadonlyMap<number, ReadonlySet<number>>; spans?: Uint32Array }
 
 export function drawBuildings(sink: BackdropSink, walled: WallSinks, buildings: readonly MapBuilding[], skip: ReadonlySet<number>,
   options: BuildingOptions = {}): void {
@@ -135,9 +136,19 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, buildings: 
   const party = new PartyWalls<Shell>();
   if (!options.keepPartyWalls) for (const shell of shells) party.add(shell, shell.building.rings);
   for (const shell of shells) {
+    const flats = sink.floats / 6, facades = walled.facades.floats / 10;
     walls(walled, shell, party);
     roof(sink, shell);
+    walled.spans?.set([flats, sink.floats / 6, facades, walled.facades.floats / 10], shell.building.index * 4);
   }
+}
+
+const hex = (color: Rgb): string => "#" + color.map((c) => Math.round(c * 255).toString(16).padStart(2, "0")).join("");
+
+/** The colours the backdrop gives a building's walls and roof, as hex. */
+export function shellPaint(building: MapBuilding): [wall: string, roof: string] {
+  const { wall, roof } = shellOf(building);
+  return [hex(wall), hex(roof)];
 }
 
 function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>): void {

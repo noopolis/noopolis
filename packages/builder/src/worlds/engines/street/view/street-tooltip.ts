@@ -1,11 +1,26 @@
 import type { Society } from "@noopolis/model";
+import { count } from "../../../../ui/index.ts";
 import type { WorldDressing } from "../../../contract/world-engine.ts";
+import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
+import { placeAt, type PickOverlay } from "../../../shared/view/scene-picking.ts";
+import type { DrawnStreetScene } from "../three/street-drawing.ts";
+import type { StreetMapVisits } from "./street-map-visits.ts";
 import { vehicleDescription, type VehicleState } from "../layout/vehicle-inspection.ts";
 import type { StreetActor } from "../three/street-vehicle-picking.ts";
 import { streetVehicleNames } from "./street-names.ts";
 
 // A body the picker hit that is a vehicle: it has a travel mode.
 const isVehicle = (actor: StreetActor): actor is StreetActor & VehicleState => typeof actor.mode === "string";
+
+/** What the tooltip says over a point of the street: a stop, a place and who is in it, or a map building. */
+export function placeTip(city: DrawnStreetScene, visits: StreetMapVisits, camera: SceneCamera, x: number, y: number,
+  overlay: PickOverlay | null | undefined): string {
+  const id = placeAt(city.mesh, camera, x, y, overlay), stop = id ? city.transit?.stations.get(id) : undefined;
+  if (stop) return stop.name;
+  const b = id ? city.buildings.get(id) : undefined;
+  if (!b) return id ? "" : visits.title(camera, x, y) ?? "";
+  return b.name + " · " + (b.unitSites.length > 1 ? count(b.unitSites.length, "household") : count(b.members.length, "agent"));
+}
 
 export interface StreetTooltip {
   hide(): void;

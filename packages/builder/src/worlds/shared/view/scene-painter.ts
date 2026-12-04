@@ -155,7 +155,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       } : null;
       const frame: SceneFrame = {
         view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lightingOf(lighting),
-        backdrop: overlay?.replaceAll ? null : mesh.backdrop ?? null, detail: detailOf(mesh, c, !overlay?.replaceAll), base, districts: titled,
+        backdrop: overlay?.replaceAll ? null : mesh.backdrop ?? null,
+        backdropHole: overlay?.id && mesh.backdrop?.holeOf?.(overlay.id) || null, detail: detailOf(mesh, c, !overlay?.replaceAll), base, districts: titled,
         traffic: moving, layers,
         atmosphere: weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
       };
