@@ -99,19 +99,19 @@ export function romanWorkplace(m: CitySolids, p: StreetBuilding, dressing?: Stre
 
 /** Draws a Roman stone arched bridge across the canal with masonry piers, arch vaults and stone parapets. */
 export function romanCanalBridge(m: CitySolids, ch: number, z: number, channelWidth: number, road: string): void {
-  const span = channelWidth + 2.8, half = channelWidth / 2;
+  const span = channelWidth + 1.4, half = channelWidth / 2;
   // Masonry abutments and mid-stream stone piers.
-  for (const px of [ch - half - 0.4, ch, ch + half + 0.4]) {
-    m.box(px, -0.35, z, 0.75, 0.85, 3.25, roman.stone);
-    m.box(px, 0.48, z, 0.9, 0.12, 3.4, roman.marble);
+  for (const px of [ch - half - 0.35, ch, ch + half + 0.35]) {
+    m.box(px, -0.35, z, 0.7, 0.85, 3.6, roman.stone);
+    m.box(px, 0.48, z, 0.84, 0.1, 3.74, roman.marble);
   }
   // Bridge deck and cobbled Roman roadway.
-  m.box(ch, 0.16, z, span, 0.32, 3.1, roman.stone);
-  m.ground(ch, z, span + 0.04, 2.05, 0.49, road);
+  m.box(ch, 0.16, z, span, 0.32, 3.55, roman.stone);
+  m.ground(ch, z, span + 0.04, 2.16, 0.49, road);
   // Semicircular dark arch vaults visible on both canal-facing sides.
   const bayW = channelWidth / 2, r = bayW * 0.38;
   for (const side of [-1, 1]) {
-    const fz = z + side * 1.57;
+    const fz = z + side * 1.79;
     for (const cx of [ch - bayW / 2, ch + bayW / 2]) {
       m.face(Array.from({ length: 8 }, (_, i): Point3 => {
         const a = Math.PI * i / 7;
@@ -119,10 +119,10 @@ export function romanCanalBridge(m: CitySolids, ch: number, z: number, channelWi
       }), roman.shade, 0.85);
     }
     // Dressed stone parapets, coping and end marble bollards.
-    m.box(ch, 0.48, z + side * 1.38, span - 0.2, 0.42, 0.24, roman.stone);
-    m.box(ch, 0.9, z + side * 1.38, span, 0.1, 0.32, roman.marble);
-    for (const ex of [ch - span / 2 + 0.2, ch, ch + span / 2 - 0.2]) {
-      m.box(ex, 0.48, z + side * 1.38, 0.34, 0.62, 0.34, roman.marble);
+    m.box(ch, 0.48, z + side * 1.66, span - 0.16, 0.34, 0.14, roman.stone);
+    m.box(ch, 0.82, z + side * 1.66, span, 0.07, 0.18, roman.marble);
+    for (const ex of [ch - span / 2 + 0.16, ch, ch + span / 2 - 0.16]) {
+      m.box(ex, 0.48, z + side * 1.66, 0.22, 0.48, 0.22, roman.marble);
     }
   }
 }

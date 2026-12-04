@@ -105,16 +105,17 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
   const channel = metro ? city.canalX : city.channelX,
     water = !!(metro ? channel !== null : city.canal);
   const halfCanal = (metro ? city.canalWidth : city.channelWidth) / 2;
+  const quayMargin = metro ? 0.325 : 0.555;
   const curb = metro ? 0.47 : 0.36;
   const laneOffset = metro ? 0.79 : 0.47;
   const northRoad = (z: number) => (!metro && z === zs[0] ? city.bounds[2] + 1.65 : z - (d + gap) / 2);
   const southRoad = (z: number) => z + (d + gap) / 2;
-  // Each bank has its own narrow carriageway beside the water.
+  // Each bank gets a full carriageway centered between the block edge and the canal quay.
   const sideRoad = (x: number, side: number) => {
     const edge = x + (side * w) / 2,
       normal = edge + (side * gap) / 2;
-    return channel !== null && Math.abs(normal - channel) <= halfCanal + 0.01
-      ? (edge + channel - side * (halfCanal + 0.35)) / 2
+    return channel !== null && Math.abs(normal - channel) <= halfCanal + gap / 2 + 0.01
+      ? (edge + channel - side * (halfCanal + quayMargin)) / 2
       : normal;
   };
   const roadX = unique(xs.flatMap((x) => [sideRoad(x, -1), sideRoad(x, 1)]));
@@ -172,10 +173,11 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
     const { x, z } = tile;
     const col = xs.indexOf(x),
       row = zs.indexOf(z);
+    const railRow = !metro && managedRail && row === 0;
     const left = x - w / 2 + curb,
       right = x + w / 2 - curb,
       near = z - d / 2 + curb,
-      far = z + d / 2 - curb;
+      far = z + d / 2 - (railRow ? 0.85 : curb);
     const hasBlock = metro || !!tile.homes;
     h(left, near, right, "sidewalk");
     h(left, far, right, "sidewalk");
@@ -212,12 +214,14 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
       const next = xs[col + 1]! - w / 2 + curb;
       if (channel !== null && channel > right && channel < next) {
         // Join both sidewalks to the walkable edge of the actual bridge deck.
-        const bridge = northRoad(z) + (metro ? gap * 0.29 : 1.1);
+        const bridge = northRoad(z) + (metro ? gap * 0.29 : 1.3);
+        const deckWest = channel - halfCanal - quayMargin;
+        const deckEast = channel + halfCanal + quayMargin;
         v(right, bridge, near, "sidewalk");
         v(next, bridge, near, "sidewalk");
-        h(right, bridge, sideRoad(x, 1) + 0.65, "crossing");
-        h(sideRoad(x, 1) + 0.65, bridge, sideRoad(xs[col + 1]!, -1) - 0.65, "bridge");
-        h(sideRoad(xs[col + 1]!, -1) - 0.65, bridge, next, "crossing");
+        h(right, bridge, deckWest, "crossing");
+        h(deckWest, bridge, deckEast, "bridge");
+        h(deckEast, bridge, next, "crossing");
       } else h(right, near + 1.05, next, "crossing");
     }
     const buildings = metro ? tile.sites! : [...(tile.homes || []), ...(tile.civic || [])];
@@ -250,7 +254,9 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
       for (const delta of [-0.26, 0.26]) {
         const xx = x + w * delta,
           footZ = far;
-        const platform = point(xx, railZ + (managedRail ? -1 : 1) * (metro ? 0.63 : 0.46), roadHeight(xx, railZ) + 0.09);
+        const platformZ = railZ + (managedRail ? -(metro ? 0.63 : 0.66) : (metro ? 0.63 : 0.46));
+        const platformY = managedRail ? (metro ? 0.305 : 0.335) : roadHeight(xx, railZ) + 0.09;
+        const platform = point(xx, platformZ, platformY);
         direct(point(xx, footZ), platform, "crossing");
         const ride = railPoint(xx);
         direct(platform, ride, "boarding");
@@ -260,7 +266,7 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
     // A dock is reachable from its bank sidewalk at a signed, marked crossing.
     if (water)
       for (const side of [-1, 1]) {
-        if (Math.abs(channel! - (x + (side * (w + gap)) / 2)) > halfCanal + 0.01) continue;
+        if (Math.abs(channel! - (x + (side * (w + gap)) / 2)) > halfCanal + gap / 2 + 0.01) continue;
         const bank = channel! - side * (halfCanal + 0.35);
         const dockZ = z + (row % 2 ? 1 : -1) * d * 0.12;
         const dock = point(bank, dockZ, 0.35),
@@ -285,12 +291,13 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
     gateLanes;
   if (channel !== null && channel > gx) {
     const bridge = northRoad(gateTile.z);
-    gz = bridge + (metro ? gap * 0.29 : 1.1);
+    gz = bridge + (metro ? gap * 0.29 : 1.3);
     const near = gateTile.z - d / 2 + curb,
-      bank = sideRoad(gateTile.x, 1);
+      bank = sideRoad(gateTile.x, 1),
+      deckWest = channel - halfCanal - quayMargin;
     v(gx, gz, near, "sidewalk");
-    h(gx, gz, bank + 0.6, "crossing");
-    h(bank + 0.6, gz, city.bounds[1], "bridge");
+    h(gx, gz, deckWest, "crossing");
+    h(deckWest, gz, city.bounds[1], "bridge");
     rh(bank, bridge, city.bounds[1]);
     gate = point(city.bounds[1], gz);
     gateLanes = [-1, 1].map((dir) => shifted(atRoad(city.bounds[1], bridge), dir, 0, laneOffset));
@@ -305,10 +312,10 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
     !vertical && channel !== null && points[0]![0] < channel && points.at(-1)![0] > channel;
   const inHub = (points: Point3[]) => !!hub && points.every(p => p[0] <= hub.streetX + 1e-6) && points.some(p => p[0] < hub.streetX - 1e-6);
   const sections = gridRoadSections(center, (points: Point3[], vertical: boolean) => {
-    if (bridge(points, vertical)) return metro ? gap * .39 : 1.93 / 2;
+    if (bridge(points, vertical)) return metro ? gap * .39 : 2.16 / 2;
     if (!metro && !vertical && zs.includes(points[0]![2])) return 1.65 / 2;
     if (vertical && channel !== null && Math.abs(points[0]![0] - channel) < halfCanal + gap)
-      return Math.max(laneOffset * 1.2, Math.abs(points[0]![0] - channel) - halfCanal - .35);
+      return Math.min(gap * .43, Math.max(laneOffset * 1.2, Math.abs(points[0]![0] - channel) - halfCanal - quayMargin));
     return gap * .43;
   }, (points: Point3[], vertical: boolean) => bridge(points, vertical) && (water ? "Canal bridge" : "Park bridge"),
   points => inHub(points) && { prefix: "terminal", label: hub!.name + " driveway" });
