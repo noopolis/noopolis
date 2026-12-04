@@ -43,48 +43,42 @@ export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressin
     z = p.z,
     front = -p.side;
   const townhouse = k % 6 < 2,
-    gabled = k % 4 === 2,
-    rowHouse = p.lotWidth !== undefined,
-    attL = !!p.attachedLeft,
-    attR = !!p.attachedRight,
-    eps = 0;
+    gabled = k % 4 === 2;
   const { width: w, depth: d, base, height: h } = p.shell;
   const [doorX, doorY, faceZ] = p.entrance;
   const col = plaster[k % plaster.length] ?? "",
     roof = roofs[(k >>> 5) % roofs.length] ?? "",
     y = 0.33;
-  const leftX = x - w / 2 + (attL ? eps : 0),
-    rightX = x + w / 2 - (attR ? eps : 0),
+  const leftX = x - w / 2,
+    rightX = x + w / 2,
     bodyW = rightX - leftX,
     bodyX = (leftX + rightX) / 2;
-  const trimL = attL ? leftX : x - w / 2 - 0.065,
-    trimR = attR ? rightX : x + w / 2 + 0.065;
-  const corniceL = attL ? leftX : x - w / 2 - 0.09,
-    corniceR = attR ? rightX : x + w / 2 + 0.09;
+  const trimL = x - w / 2 - 0.065,
+    trimR = x + w / 2 + 0.065;
+  const corniceL = x - w / 2 - 0.09,
+    corniceR = x + w / 2 + 0.09;
   p.shell.first = m.vertexCount;
   m.tag(p.id);
-  if (!rowHouse) {
-    m.face(
-      [
-        [x - w / 2, y + 0.005, z - d / 2],
-        [x + w / 2, y + 0.005, z - d / 2],
-        [x + w / 2 + 1.04, y + 0.005, z - d / 2 + 0.74],
-        [x + w / 2 + 1.04, y + 0.005, z + d / 2 + 0.74],
-        [x - w / 2 + 0.65, y + 0.005, z + d / 2 + 0.74],
-      ],
-      "#8e8b81",
-    );
-  }
-  m.ground(x, z + front * (rowHouse ? 1.94 : 2.07), 0.86, rowHouse ? 0.92 : 1.42, y + 0.022, "#c6b9a2");
-  m.ground(x, z + front * (rowHouse ? 1.94 : 2.07), 0.68, rowHouse ? 0.84 : 1.32, y + 0.026, "#b88e76");
+  m.face(
+    [
+      [x - w / 2, y + 0.005, z - d / 2],
+      [x + w / 2, y + 0.005, z - d / 2],
+      [x + w / 2 + 1.04, y + 0.005, z - d / 2 + 0.74],
+      [x + w / 2 + 1.04, y + 0.005, z + d / 2 + 0.74],
+      [x - w / 2 + 0.65, y + 0.005, z + d / 2 + 0.74],
+    ],
+    "#8e8b81",
+  );
+  m.ground(x, z + front * 2.07, 0.86, 1.42, y + 0.022, "#c6b9a2");
+  m.ground(x, z + front * 2.07, 0.68, 1.32, y + 0.026, "#b88e76");
   m.box((trimL + trimR) / 2, y, z, trimR - trimL, 0.18, d + 0.13, "#bdac90");
   parcelWalls(m, p, base, h, col);
   m.box((corniceL + corniceR) / 2, y + h + 0.15, z, corniceR - corniceL, 0.12, d + 0.18, "#916f56");
   const eave = y + h + 0.27,
     rise = 1.03 + (k % 4) * 0.1;
-  if (gabled && !rowHouse) {
-    const left = attL ? leftX : x - w / 2 - 0.17,
-      right = attR ? rightX : x + w / 2 + 0.17,
+  if (gabled) {
+    const left = x - w / 2 - 0.17,
+      right = x + w / 2 + 0.17,
       far = z - d / 2 - 0.2,
       near = z + d / 2 + 0.2;
     m.face(
@@ -121,9 +115,6 @@ export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressin
       axis: "z", wallPos: z + front * (d / 2 + 0.2), out: front > 0 ? 1 : -1, along: bodyX,
       y: eave + 0.22, width: 0.44, height: 0.34, frame: "#f1dfb4", sill: "#dbc89d", glass: "#68898a",
     });
-  } else if (rowHouse) {
-    m.box(x, base + h, z, w, .12, d, "#5d6564");
-    m.ground(x, z, w - .2, d - .2, base + h + .13, "#777e7b");
   } else {
     m.roof(x, eave, z, bodyW + 0.37, rise, d + 0.43, roof, col, k % 3 === 0 ? 0.43 : 0);
     m.box(x, eave + rise - 0.025, z, w * 0.79, 0.07, 0.12, roof);
@@ -147,22 +138,20 @@ export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressin
         axis: "z", wallPos: wallZ, out, along: x + dx, y: y + h - 0.62, width: 0.48, height: 0.6,
         frame: "#f3dfba", sill: "#d9c69b", glass: "#647f83", lit: dx > 0, mullion: "#e2d0a6",
       });
-  for (const side of [-1, 1] as const) {
-    if ((side === -1 && attL) || (side === 1 && attR)) continue;
+  for (const side of [-1, 1] as const)
     for (const wz of [-0.68, 0.63])
       framedWindow(m, {
         axis: "x", wallPos: x + side * (w / 2), out: side, along: z + wz, y: y + 0.64, width: 0.54, height: 0.62,
         frame: "#f1dfb4", sill: "#d9c69b", glass: "#749396", lit: wz * side > 0, mullion: "#e2d0a6",
       });
-  }
-  if (!rowHouse && k % 3 !== 1) {
+  if (k % 3 !== 1) {
     m.box(x - w * 0.23, y + h + 0.8, z - 0.26, 0.43, 0.89, 0.46, "#b77f65");
     m.box(x - w * 0.23, y + h + 1.66, z - 0.26, 0.53, 0.12, 0.55, "#dbc3a0");
-  } else if (!rowHouse) {
+  } else {
     m.roof(x + w * 0.22, y + h + 0.63, z + front * 0.64, 0.92, 0.38, 0.9, roof, col);
     m.box(x + w * 0.22, y + h + 0.27, z + front * 0.7, 0.78, 0.43, 0.63, col);
   }
-  if (!rowHouse && k % 3 === 0) {
+  if (k % 3 === 0) {
     m.box(x - 0.12, y + 0.03, z - front * 2.15, w + 0.43, 0.36, 0.23, "#496d4d");
     m.box(x + w * 0.56, y + 0.03, z - front * 1.04, 0.18, 0.32, 1.98, "#587c59");
   }

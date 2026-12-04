@@ -118,7 +118,6 @@ test("every other world relocates the same districts, households, places and res
     assert.deepEqual(graph(project), before, world + " keeps the society byte for byte");
     assert.notEqual(sceneLayout(project), "amsterdam", world);
     const layout = cityLayout(project);
-    assert.equal(layout.canalBelt, undefined, world + " has no canal belt");
     for (const id of Object.keys(districtNames)) assert.equal(layout.districts.get(id)?.name, districtNames[id as keyof typeof districtNames], world);
     for (const site of [...base.teams.filter((t) => t.cityDistrict), ...(base.outdoorPlaces ?? [])])
       assert.equal(layout.places.get(site.id)?.district, "cityDistrict" in site ? site.cityDistrict : site.district, world + " " + site.id);

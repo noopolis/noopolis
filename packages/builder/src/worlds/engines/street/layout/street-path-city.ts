@@ -1,6 +1,5 @@
 // Views of a laid-out city in the shape the street path builder reads. The builder wants every field of
 // both skins; the ones a skin does not have are only read by the other skin's branch.
-import { amsterdamPaths } from "./amsterdam-paths.ts";
 import { buildStreetPaths, railRightOfWay } from "./street-paths-layout.ts";
 import type { PathCity, PathSite, PathTile } from "./street-paths-layout.ts";
 import type { StreetNetwork } from "./street-path-types.ts";
@@ -48,6 +47,6 @@ export function neighborhoodPathCity(city: NeighborhoodLayout): PathCity {
 export const metropolisPaths = (city: MetropolisLayout, roman: boolean): StreetNetwork =>
   buildStreetPaths(metropolisPathCity(city), true, roman);
 export const neighborhoodPaths = (city: NeighborhoodLayout, roman: boolean): StreetNetwork =>
-  city.canalBelt ? amsterdamPaths(city, city.canalBelt, roman) : buildStreetPaths(neighborhoodPathCity(city), false, roman);
+  buildStreetPaths(neighborhoodPathCity(city), false, roman);
 export const metropolisRail = (city: MetropolisLayout, xs: number[], width: number, road: number): ReturnType<typeof railRightOfWay> =>
   railRightOfWay(metropolisPathCity(city), xs, width, road, true);

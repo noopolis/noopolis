@@ -6,7 +6,7 @@ import { citySolids } from "../../../shared/layout/city-solids.ts";
 import type { MapFurniture } from "../layout/amsterdam-map-data.ts";
 import { WALK_Y, WATER_Y, WAY_Y } from "../layout/amsterdam-map-levels.ts";
 import { amsterdamLantern } from "../layout/skin-amsterdam.ts";
-import { parkedFiets } from "../layout/amsterdam-canal-life.ts";
+import { parkedFiets } from "../layout/amsterdam-fiets.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { ribbonEdges } from "./amsterdam-backdrop-lines.ts";
 import { rgb, type BackdropSink } from "./amsterdam-backdrop-sink.ts";

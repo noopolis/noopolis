@@ -8,7 +8,6 @@ import { citySolids } from "../../../shared/layout/city-solids.ts";
 import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
 import { house, workplace } from "./city-buildings.ts";
 export { house } from "./city-buildings.ts";
-import { canalBeltMesh } from "./amsterdam-blocks.ts";
 import { neighborhoodPaths } from "./street-path-city.ts";
 import { installTransitHub } from "./street-transit-hub.ts";
 import { transitHubMesh } from "./street-transit-hub-mesh.ts";
@@ -103,10 +102,9 @@ function flankPark(m: CitySolids, x: number, z: number, w: number, d: number, ro
 }
 export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing): CitySolids {
   const romanLayout = city.architecture === "roman";
-  if (!city.canalBelt) installTransitHub(city, false, romanLayout);
+  installTransitHub(city, false, romanLayout);
   for (const place of city.places.values()) if (place.kind === "park") layOutPark(drawn(place), false);
   const paths = city.streetPaths = neighborhoodPaths(city, romanLayout);
-  if (city.canalBelt) return canalBeltMesh(city, city.canalBelt, paths, dressing);
   const m = citySolids(),
     roman = isRomanArt(dressing, city.architecture === "roman"),
     amsterdam = isAmsterdamArt(dressing),
