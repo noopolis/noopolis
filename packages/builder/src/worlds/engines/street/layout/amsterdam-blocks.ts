@@ -84,6 +84,7 @@ function plotGarden(m: CitySolids, block: CityBlock, front: CanalFrontage, dutch
 // Span the water with an open vault, using the very same deck stations as the route graph.
 function drawBridge(m: CitySolids, x: number, z: number, road: string, dutch: boolean, kind: string): void {
   const triple = kind === "access-bridge";
+  const parapet = dutch ? .22 : .095;
   const stones = dutch ? "#683e34" : "#8e9997";
   const arch = (at: number) => {
     const offset = Math.abs(at-z);
@@ -110,13 +111,13 @@ function drawBridge(m: CitySolids, x: number, z: number, road: string, dutch: bo
         const px = fx+side*relief;
         m.face([[px, bottomA, a], [px, bottomB, b], [px, topB, b], [px, topA, a]], color, side < 0 ? .9 : 1);
       };
-      panel(arch(a), arch(b), ya + .095, yb + .095, stones);
+      panel(arch(a), arch(b), ya + parapet, yb + parapet, stones);
       panel(arch(a) - archTrim, arch(b) - archTrim, arch(a) + .075, arch(b) + .075, dutch ? i % 2 ? "#cebea6" : "#bba992" : "#b3b9b6", .018);
-      panel(ya + .29, yb + .29, ya + .325, yb + .325, dutch ? iron : "#485858");
-      if (!dutch || i % 3 === 0) m.box(fx, yb + .045, b, .077, .29, .077, dutch ? iron : "#485858");
+      panel(ya + parapet+.27, yb + parapet+.27, ya + parapet+.305, yb + parapet+.305, dutch ? iron : "#485858");
+      if (!dutch || i % 3 === 0) m.box(fx, yb + parapet, b, .059, .3, .077, dutch ? iron : "#485858");
       if (dutch) {
-        panel(ya+.065,yb+.065,ya+.106,yb+.106,"#aea598", .021);
-        panel(ya+.192,yb+.192,ya+.215,yb+.215,iron);
+        panel(ya+parapet-.03,yb+parapet-.03,ya+parapet+.021,yb+parapet+.021,"#aea598", .021);
+        panel(ya+parapet+.13,yb+parapet+.13,ya+parapet+.155,yb+parapet+.155,iron);
         if (Math.abs(b-z) < .001 || triple && Math.abs(Math.abs(b-z)-3.9) < .001)
           m.box(fx,arch(b)-archTrim,b,.092,.22,.16,"#dfd2b9");
         const edge = side * .86;

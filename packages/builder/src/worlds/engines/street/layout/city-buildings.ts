@@ -184,8 +184,9 @@ export function workplace(m: CitySolids, p: StreetBuilding, dressing?: StreetDre
   p.shell.first = m.vertexCount;
   const model = placeModel(dressing, p.use);
   if (isAmsterdamArt(dressing)) {
-    if (model === "spire-temple" || model === "clock-tower-hall") {
-      amsterdamLandmark(m,p,model === "spire-temple",dressing);
+    const church = model === "spire-temple" || (!model && p.use === "temple");
+    if (church || model === "clock-tower-hall" || (!model && p.use === "city-hall")) {
+      amsterdamLandmark(m, p, church, dressing);
       return;
     }
     if (!model || model === "reading-library" || model === "gallery-museum") {

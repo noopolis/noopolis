@@ -1,8 +1,8 @@
 import type { CanalFrontage, CityBlock } from "./city-layout-types.ts";
-import { civicWidth } from "./city-parcels.ts";
 
 export const cornerInset = 1.95;
 export const alleyWidth = 1.35;
+export const ringPlotWidths = [2.4, 3.1, 2.15] as const;
 export interface FacadeRow {
   x: number; z: number; yaw: number; length: number; depth: number;
   side: number; pitch: number; height: number; seed: number;
@@ -17,7 +17,7 @@ export function infillIntervals(block: CityBlock, front: CanalFrontage): Interva
   const occupied: Interval[] = [[front.alleyX - alleyWidth / 2, front.alleyX + alleyWidth / 2]];
   for (const p of [...block.homes, ...block.civic]) {
     if (p.side !== front.side) continue;
-    const half = (p.lotWidth ?? civicWidth(p)) / 2;
+    const half = p.shell!.width / 2;
     occupied.push([p.x - half, p.x + half]);
   }
   let edge = left + cornerInset;

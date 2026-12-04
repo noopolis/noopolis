@@ -2,6 +2,7 @@
 // (stepped trapgevel and bell klokgevel with hoisting beams), brick-arched bridges,
 // moored houseboats (woonboten) and canal sloops, and red clinker bike-lane accents.
 import { academicRoof, fanlight, shopAwning, warehouseShutter } from "./amsterdam-civic-art.ts";
+import { parcelSeed as seed } from "../../../shared/layout/city-parcels.ts";
 import { parkedFiets } from "./amsterdam-canal-life.ts";
 import { parcelWalls } from "./parcel-walls.ts";
 import { illuminated } from "../../../shared/layout/city-solids.ts";
@@ -32,12 +33,6 @@ const SANDSTONE = "#e8e0cf";
 const BLUESTONE = "#888b86";
 const BLUESTONE_DARK = "#626561";
 const IRON_BLACK = "#262a2d";
-
-function seed(id: string): number {
-  let n = 2166136261;
-  for (const ch of id) n = Math.imul(n ^ ch.charCodeAt(0), 16777619);
-  return n >>> 0;
-}
 
 export const isAmsterdamArt = (dressing?: StreetDressing): boolean =>
   dressing?.architecture === "amsterdam";
@@ -229,7 +224,11 @@ export function amsterdamHouse(m: CitySolids, p: StreetBuilding, dressing?: Stre
   // Raised bluestone stoop (stoep) with slim iron handrail and tall canal-house door.
   m.box(doorX, y, wallZ + front * 0.28, 0.88, doorY - y, 0.56, BLUESTONE);
   m.box(doorX, y, wallZ + front * 0.62, 0.88, 0.11, 0.24, BLUESTONE_DARK);
-  m.box(doorX - 0.4, y + 0.22, wallZ + front * 0.34, 0.035, 0.42, 0.56, IRON_BLACK);
+  for (const side of [-1,1]) {
+    const railX = doorX + side*.41;
+    for (const reach of [.17,.54]) m.box(railX,y+.11,wallZ+front*reach,.035,.43,.035,IRON_BLACK);
+    m.box(railX,y+.54,wallZ+front*.35,.045,.045,.46,IRON_BLACK);
+  }
   framedDoor(m, {
     axis: "z", wallPos: wallZ, out, along: doorX, y: doorY, width: 0.58, height: 1.06,
     style: "residential", leaf: doorCol, frame: TRIM_WHITE, threshold: BLUESTONE, glass: "#7fa4aa", lit: k % 2 === 0,
@@ -259,6 +258,12 @@ export function amsterdamHouse(m: CitySolids, p: StreetBuilding, dressing?: Stre
     }
   }
 
+  // The garden elevation faces the opposite quay on double-sided islands.
+  const rear = z-front*d/2;
+  for (const wx of [-.24,.24]) for (const wy of [base+.35,base+1.6]) {
+    framedWindow(m, { axis: "z", wallPos: rear, out: out === 1 ? -1 : 1, along: x+wx*w, y: wy,
+      width: .56, height: .83, frame: TRIM_WHITE, sill: BLUESTONE, glass: "#4b6469" });
+  }
   // Side windows only on exposed end-of-row or alley flanks (never on attached party walls).
   for (const side of [-1, 1] as const) {
     if ((side === -1 && attL) || (side === 1 && attR)) continue;
@@ -288,8 +293,9 @@ export function amsterdamWorkplace(m: CitySolids, p: StreetBuilding, dressing?: 
   const { width: w, depth: d, base, height: h } = p.shell;
   const [doorX, doorY] = p.entrance;
   const y = .31;
-  const eave = base + h;
-  const floors = Math.max(1, Math.floor(h / 1.35)), story = h/floors;
+  const bodyHeight = h > 4 ? h - (school ? 1.64 : 1.14) : h;
+  const eave = base + bodyHeight;
+  const floors = Math.max(1,Math.floor(bodyHeight / 1.27)), story = bodyHeight/floors;
   const retail = ["cafe","restaurant","market"].includes(p.use);
   const wallZ = z + front * (d / 2);
   const out: 1 | -1 = front > 0 ? 1 : -1;
@@ -301,7 +307,7 @@ export function amsterdamWorkplace(m: CitySolids, p: StreetBuilding, dressing?: 
 
   // Bluestone base plinth + brick main body.
   m.box(x, y, z, w + 0.26, 0.21, d + 0.26, BLUESTONE_DARK);
-  m.box(x, base, z, w, h, d, brick);
+  m.box(x, base, z, w, bodyHeight, d, brick);
 
   // White sandstone stringcourses and tall white-mullioned windows on each floor.
   for (let f = 0; f < floors; f++) {
@@ -336,6 +342,13 @@ export function amsterdamWorkplace(m: CitySolids, p: StreetBuilding, dressing?: 
   for (const side of [-1,1] as const) for (const dz of [-.26,0,.26]) for (let f=0; f<floors; f++)
     framedWindow(m, { axis: "x", wallPos: x+side*w/2, out: side, along: z+dz*d,
       y: base+.35+f*story, width: .56, height: .79, frame: TRIM_WHITE, glass: "#4b6469", lit: f===0 });
+  const rearZ = z-front*d/2;
+  for (let f=0; f<floors; f++) for (const dx of [-.36,-.18,0,.18,.36]) {
+    const wx = x+dx*w, wy = base+.35+f*story;
+    framedWindow(m,{ axis:"z",wallPos:rearZ,out:out === 1 ? -1 : 1,along:wx,y:wy,width:.62,height:.83,
+      frame:TRIM_WHITE,glass:"#506a70",sill:SANDSTONE });
+    if (school) fanlight(m,wx,wy+.83,rearZ,-front,.62);
+  }
   if (retail) shopAwning(m,p,wallZ,front);
 
   // Stately Dutch commercial entrance with white surround and dark green double doors.
