@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { parse } from "yaml";
 import {
-  MAX_WORLD_UTF8_BYTES, applyBlueprint, sceneLayout, setLayout, setSkin, streetWorldSource, teamFields, utf8ByteLength,
+  MAX_WORLD_UTF8_BYTES, applyBlueprint, sceneLayout, setSkin, streetWorldSource, teamFields, utf8ByteLength,
   type SimWorld, type Society,
 } from "@noopolis/model";
 import { canalWard, registryDocument } from "../../../../simulation/catalog/index.ts";
@@ -26,7 +26,7 @@ interface CompiledRoute {
   mode?: string;
   travel_ticks: number;
   walk?: { via?: [number, number][]; blocked?: boolean };
-  ride?: { line: string };
+  ride?: { line: string; blocked?: boolean };
   clearance?: Record<string, unknown>;
 }
 
@@ -191,6 +191,7 @@ test("Ward 6 fronts both sides of its canal and every bridge serves both banks",
   assert.ok(route(north!.id, south!.id, "boat")?.legs.some(e => e.mode === "boat"));
   const arch = boat.find(e => e.bridgeClearance !== undefined)!;
   arch.bridgeClearance = .5;
+  assert.throws(() => createStreetRouter(scene), /bridge clearance/);
   assert.equal(network.river.paths(arch.from, "boat").to(arch.to), null);
   const reach = boat.find(e => e.surface === "waterway" && e.to[0] !== e.from[0] && e.to[2] !== e.from[2])!;
   assert.ok(Math.abs(Math.atan2(reach.to[2]-reach.from[2],reach.to[0]-reach.from[0])*180/Math.PI-15.5) < .001);
@@ -222,6 +223,12 @@ test("attached Amsterdam canal houses share a 0m parcel boundary and open indepe
   // Locate two attached adjacent row houses on the same frontage.
   const left = houses.find((h) => h.attachedRight && h.lotWidth !== undefined);
   assert.ok(left, "expected at least one row house with an attached right neighbor");
+  assert.deepEqual(new Set(houses.map(h => h.facadeVariant)), new Set([0, 1, 2, 3, 4]));
+  for (const side of [-1, 1]) {
+    const row = houses.filter(h => h.side === side).sort((a, b) => a.x - b.x);
+    assert.ok(row.every((h, i) => !i || row[i-1]!.facadeVariant !== h.facadeVariant));
+    assert.deepEqual(new Set(row.map(h => h.lotWidth)), new Set([2.3, 2.7, 3.1]));
+  }
   const lotWidth = must(left.lotWidth);
   const right = houses.find(
     (h) => h.id !== left.id && h.side === left.side && Math.abs(h.x - left.x - (lotWidth + must(h.lotWidth))/2) < 1e-6,
@@ -254,6 +261,10 @@ test("attached Amsterdam canal houses share a 0m parcel boundary and open indepe
     assert.equal(openLeft.first, left.shell.first);
     assert.equal(openLeft.end, left.shell.end);
     assert.equal(must(mesh.owners.get(right.id)).faces.length, rightFacesBefore, "opening left house leaves right neighbor intact");
+    for (const face of openLeft.inside.faces) for (const p of face.points) {
+      assert.ok(Math.abs(p[0]! - left.x) <= lotWidth / 2 + 1e-6);
+      assert.ok(Math.abs(p[2]! - left.z) <= left.shell.depth / 2 + 1e-6);
+    }
     assert.ok(openLeft.mesh.owners.has(left.id));
     assert.equal(openLeft.mesh.owners.has(right.id), false, "left cutaway mesh never claims neighbor faces");
 
@@ -291,8 +302,12 @@ test("Ward 50 has double-sided garden islands and every compiled trip resolves o
     const title = route.mode + " " + route.from + " to " + route.to;
     assert.ok(router(route.from, route.to, route.mode), title);
     if (route.mode === "walk") assert.ok(!route.walk?.blocked && (route.walk?.via?.length ?? 0) > 1, title);
-    else if (route.mode === "bicycle") assert.ok(Object.keys(route.clearance ?? {}).length, title);
-    else assert.ok(route.ride?.line, title);
+    else if (route.mode === "bicycle") {
+      const clearances = Object.values(route.clearance ?? {});
+      assert.ok(clearances.length && clearances.every(c => c && typeof c === "object" &&
+        !("blocked" in c && c.blocked) && "via" in c && Array.isArray(c.via) && c.via.length > 1), title);
+    }
+    else assert.ok(route.ride?.line && !route.ride.blocked, title);
   }
 });
 

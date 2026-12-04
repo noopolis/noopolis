@@ -4,8 +4,8 @@ import type { CityBlock } from "../../../shared/layout/city-layout.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import { cycleOffset } from "./amsterdam-lanes.ts";
-import { canalFrame, canalTerrain, plantagePark } from "./amsterdam-landscape.ts";
-import { bridgeClass, crossCanalHalf, dockSites, soffitHeight, waterLevel } from "./amsterdam-water.ts";
+import { canalFrame, canalTerrain, continuationFronts, plantagePark } from "./amsterdam-landscape.ts";
+import { archSoffit, archTrim, bridgeClass, crossCanalHalf, dockSites, waterLevel } from "./amsterdam-water.ts";
 import { bridgeGrade, bridgeHalfSpan, bridgeStations, quayRoadOffset } from "./amsterdam-paths.ts";
 import { drawCanalParcel } from "./canal-parcel-art.ts";
 import { house, workplace } from "./city-buildings.ts";
@@ -55,9 +55,12 @@ function plotGarden(m: CitySolids, block: CityBlock, front: CanalFrontage, dutch
     m.box(x, land, mid, .12, .64, long, dutch ? brick : "#8a8b7b");
   m.box((lo + alleyX - .58) / 2, land, inland, alleyX - .58 - lo, .62, .14, dutch ? brick : "#8a8b7b");
   m.ground((alleyX + hi)/2, gardenZ, hi-alleyX, 1.35, land+.015, "#ac9e88");
-  if (inland !== gardenZ) {
-    m.box((lo + hi) / 2, land, inland, hi - lo, .63, .15, dutch ? brick : "#8a8b7b");
-    m.box((lo + hi) / 2, land + .63, inland, hi - lo + .04, .045, .18, dutch ? blueStone : "#a2a192");
+  // Each attached home has its own hedge and fruit tree behind the rear wall.
+  for (const house of block.homes.filter(h => h.side === side)) {
+    const x = house.x - house.lotWidth! / 2;
+    m.box(x, land, mid, .12, .49, long, "#4e7045");
+    m.box(house.x, land, mid, .11, .83, .11, "#745a48");
+    m.crown(house.x, land + .73, mid, .53, .69, "#63814f");
   }
   for (let x = lo + 1.8; x < hi - 1.3; x += 2.45) {
     if (Math.abs(x - alleyX) < 1.45) continue;
@@ -69,14 +72,10 @@ function plotGarden(m: CitySolids, block: CityBlock, front: CanalFrontage, dutch
 }
 
 // Span the water with an open vault, using the very same deck stations as the route graph.
-function drawBridge(m: CitySolids, x: number, z: number, road: string, dutch: boolean, triple: boolean): void {
+function drawBridge(m: CitySolids, x: number, z: number, road: string, dutch: boolean, kind: string): void {
+  const triple = kind === "access-bridge";
   const stones = dutch ? brick : "#8e9997";
-  const arch = (at: number) => {
-    const offset = Math.abs(at-z);
-    if (triple && offset >= 2.65)
-      return .03 + .49 * Math.sqrt(Math.max(0, 1-((offset-3.9)/1.25)**2));
-    return .03 + (soffitHeight-.03) * Math.sqrt(Math.max(0, 1-(offset/(triple ? 2.65 : half))**2));
-  };
+  const arch = (at: number) => archSoffit(at - z, triple);
   function surface(lo: number, hi: number, a: number, b: number, low: number, high: number, color: string) {
     m.face([[x + lo, low, a], [x + lo, high, b], [x + hi, high, b], [x + hi, low, a]], color);
   }
@@ -87,7 +86,7 @@ function drawBridge(m: CitySolids, x: number, z: number, road: string, dutch: bo
   }
   for (let i = 1; i < zs.length; i++) {
     const a = zs[i - 1]!, b = zs[i]!, ya = bridgeGrade(a, z), yb = bridgeGrade(b, z);
-    surface(-crossStreetHalf, crossStreetHalf, a, b, ya + .004, yb + .004, road);
+    surface(-crossStreetHalf, crossStreetHalf, a, b, ya + .004, yb + .004, dutch && kind === "bike-bridge" ? cycleRed : road);
     surface(-crossStreetHalf, crossStreetHalf, a, b, arch(a), arch(b), stones);
     for (const side of [-1, 1]) {
       const fx = x + side * crossStreetHalf;
@@ -95,7 +94,7 @@ function drawBridge(m: CitySolids, x: number, z: number, road: string, dutch: bo
         m.face([[fx, bottomA, a], [fx, bottomB, b], [fx, topB, b], [fx, topA, a]], color, side < 0 ? .9 : 1);
       };
       panel(arch(a), arch(b), ya + .09, yb + .09, stones);
-      panel(arch(a) - .08, arch(b) - .08, arch(a) + .075, arch(b) + .075, dutch ? "#a96649" : "#b3b9b6");
+      panel(arch(a) - archTrim, arch(b) - archTrim, arch(a) + .075, arch(b) + .075, dutch ? "#a96649" : "#b3b9b6");
       panel(ya + .29, yb + .29, ya + .325, yb + .325, dutch ? iron : "#485858");
       m.box(fx, yb + .045, b, .077, .29, .077, dutch ? iron : "#485858");
       if (dutch) {
@@ -151,7 +150,7 @@ function drawCanal(m: CitySolids, canal: CanalBand, road: string, waterColor: st
       }
     });
   }
-  for (const x of crossings) drawBridge(m, x, z, road, dutch, bridgeClass(canal, x) === "access-bridge");
+  for (const x of crossings) drawBridge(m, x, z, road, dutch, bridgeClass(canal, x));
 }
 
 function paintRoad(m: CitySolids, section: RoadSection, color: string, canals: CanalBand[]): void {
@@ -170,7 +169,8 @@ export function canalBeltMesh(city: NeighborhoodLayout, belt: CanalBelt, paths: 
   const road = dutch ? AMSTERDAM_ROAD : architecture === "berlin" ? BERLIN_ROAD : architecture === "tokyo" ? TOKYO_ROAD : "#818a88";
   const waterColor = dutch ? AMSTERDAM_WATER : architecture === "berlin" ? BERLIN_SPREE_WATER : "#6ba9a8";
   canalTerrain(m, belt, city.bounds, waterColor);
-  canalFrame(m, belt, city.bounds, dutch);
+  canalFrame(m, city.bounds, dutch);
+  continuationFronts(m, belt, dutch);
   if (belt.park) plantagePark(m, belt.park);
   for (const block of city.blocks) {
     for (const front of block.canalBlock!.fronts) plotGarden(m, block, front, dutch);

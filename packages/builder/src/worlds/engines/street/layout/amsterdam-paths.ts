@@ -5,7 +5,7 @@ import type { StreetLine } from "../../../shared/layout/street-paths-graph.ts";
 import { connectStreetGate, streetNetwork } from "./street-network.ts";
 import { prepareStreetParking } from "./street-parking.ts";
 import type { Point2, Point3, StreetNetwork, StreetPort, StreetStop } from "./street-path-types.ts";
-import { canalRoads, canalCycleways, collectorZ as collector } from "./amsterdam-lanes.ts";
+import { canalRoads, canalCycleways, collectorBounds, collectorZ as collector } from "./amsterdam-lanes.ts";
 import { bridgeClass, canalWaterways } from "./amsterdam-water.ts";
 import { gridRoadSections } from "./street-road-sections.ts";
 import { drawn } from "./street-scene.ts";
@@ -35,7 +35,7 @@ export function amsterdamPaths(city: NeighborhoodLayout, belt: CanalBelt, roman:
   const links: { from: Point3; to: Point3; surface: string }[] = [];
   const ports = new Map<string, StreetPort>();
   const stops: Record<"bus" | "rail" | "boat", StreetStop[]> = { bus: [], rail: [], boat: [] };
-  const track = new StreetGraph();
+  const track = new StreetGraph(false, ["rail", "tram", "train"]);
   const street = (x: number, z: number, xx: number, zz: number, surface = "shared-street") => addLine(streets, x, z, xx, zz, surface);
   const walk = (x: number, z: number, xx: number, zz: number, surface = "sidewalk") => addLine(footways, x, z, xx, zz, surface);
   function link(from: Point3, to: Point3, surface: string) {
@@ -158,7 +158,7 @@ export function amsterdamPaths(city: NeighborhoodLayout, belt: CanalBelt, roman:
   // A return street behind the southern gardens closes the one-way quay circuit.
   const back = last.z + 23.6;
   for (const x of last.crossings) street(x, last.z + quayRoadOffset, x, back);
-  street(0, back, outer, back);
+  if (belt.canals.length === 1) street(0, back, outer, back);
 
   // The park occupies the unbuilt cell and has a public walk from either cross street.
   if (belt.park) {
@@ -173,18 +173,23 @@ export function amsterdamPaths(city: NeighborhoodLayout, belt: CanalBelt, roman:
       walk(left + 3, pathZ, right - 3, pathZ, "park-path");
       walk(right - 3, pathZ, right - 3, quay, "park-path");
     }
+    ports.set("plantage-park", { walk: point(left + 3, z - 13.3) });
     const before = belt.canals.at(-2)!;
     street(right, before.z + quayRoadOffset, right, z - quayRoadOffset);
     walk(right + bridgeSidewalkOffset, before.z + 9.45, right + bridgeSidewalkOffset, z - 9.45);
   }
 
-  const outside = collector - 3.6;
-  for (const z of [collector, outside]) street(0, z, outer, z, "ring-road");
-  for (const x of [0, outer]) street(x, outside, x, collector, "ring-road");
-  walk(0, collector - 1.4, outer + bridgeSidewalkOffset, collector - 1.4);
-  for (const fraction of [.18, .82]) {
-    const x = fraction * outer;
-    stops.bus.push(transfer("bus/ring/" + fraction, x, collector - 1.4, collector));
+  const ring = collectorBounds(belt);
+  for (const z of [collector, ring.returnZ]) street(ring.left, z, ring.right, z, "ring-road");
+  for (const x of [ring.left, ring.right]) street(x, collector, x, ring.returnZ, "ring-road");
+  const stopRows = belt.canals.length === 1 ? [collector] : [collector, ring.returnZ];
+  for (const z of stopRows) {
+    const curb = z + (z === collector ? -1.4 : 1.4);
+    walk(0, curb, outer + bridgeSidewalkOffset, curb);
+    if (z !== collector) for (const x of last.crossings)
+      walk(x + bridgeSidewalkOffset, last.z + 9.45, x + bridgeSidewalkOffset, curb);
+    for (const fraction of [.18, .82])
+      stops.bus.push(transfer("bus/ring/" + z + "/" + fraction, outer * fraction, curb, z));
   }
 
   const tramX = first.crossings.length > 2 ? first.crossings[1]! : undefined;
@@ -219,15 +224,29 @@ export function amsterdamPaths(city: NeighborhoodLayout, belt: CanalBelt, roman:
     points[0]![2] < c.z && points.at(-1)![2] > c.z && c.crossings.includes(points[0]![0]));
   const roads = gridRoadSections(center, (_points, vertical) => vertical ? crossStreetHalf : 1.15,
     (points, vertical) => isBridge(points, vertical) && "Canal bridge");
-  const feet = axisNetwork(footways, walkPins, (x, z) => span(z) ? roadHeight(x, z) + .035 : walkY);
-  for (const { from, to, surface } of links) feet.link(from, to, surface);
+  const feet = axisNetwork(footways, walkPins, (x, z) => span(z) ? roadHeight(x, z) + .035 : walkY, false, ["walk"]);
+  for (const { from, to, surface } of links) {
+    if (surface === "boarding") feet.link(from, to, "crossing", undefined, { transfer: "boarding" });
+    else feet.link(from, to, surface);
+  }
   const road = canalRoads(center, belt);
   const network = streetNetwork({ walk: feet, road, roads, track, river, ports, stops,
     gate, gateLanes, roman, roadHeight });
-  for (const section of roads) if (section.label.startsWith("Canal bridge")) section.surface = "bridge";
+  for (const section of roads) {
+    const [a, b] = section.points;
+    const edge = center.nodeAt(a!)!.out.get(center.nodeAt(b!)!)!;
+    const canal = belt.canals.find(c => Math.abs(a![2] - c.z) <= quayRoadOffset + .001);
+    if (section.label.startsWith("Canal bridge") && canal) {
+      section.surface = "bridge";
+      const names: Record<string, string> = { "bike-bridge": "Fietsbrug", "access-bridge": "Boogbrug", "tram-street": "Tram Radiaal" };
+      section.label = (names[edge.surface] ?? "Brug") + " · " + canal.name;
+    } else if (edge.surface === "quay" && canal) {
+      section.label = canal.name + " · " + (a![2] < canal.z ? "Noordkade" : "Zuidkade");
+    } else if (edge.surface === "ring-road") section.label = "GVB Ring · " + section.label;
+  }
   prepareWalkways(network, city.places.values());
-  connectStreetGate(network, city.id, gate, gateLanes);
-  prepareStreetParking(network, { scale: .7, area: city.id, bounds: city.bounds, buildings: city.places.values(),
+  connectStreetGate(network, city.id, gate, gateLanes, "road");
+  prepareStreetParking(network, { accessSurface: "entrance", scale: .7, area: city.id, bounds: city.bounds, buildings: city.places.values(),
     waterBands: belt.canals.map(({ left, right, z }) => ({ left, right, z, halfWidth: halfCanal })) });
   network.bike = canalCycleways(center, network.road, belt);
   return network;

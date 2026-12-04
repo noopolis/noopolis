@@ -1,10 +1,25 @@
-import { bendOffset, bendX, crossStreetHalf } from "../../../shared/layout/amsterdam-layout.ts";
+import { bendOffset, bendX, canalWidth, crossStreetHalf } from "../../../shared/layout/amsterdam-layout.ts";
 import type { CanalBand, CanalBelt } from "../../../shared/layout/city-layout-types.ts";
 import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
 import type { Point2, Point3, StreetStop } from "./street-path-types.ts";
 
 export const waterLevel = .043;
-export const soffitHeight = 1.12;
+const crownHeight = 1.12;
+export const archTrim = .08;
+
+export function archSoffit(offset: number, triple: boolean): number {
+  const z = Math.abs(offset);
+  if (triple && z >= 2.65) return .03 + .49 * Math.sqrt(Math.max(0, 1 - ((z - 3.9) / 1.25) ** 2));
+  const radius = triple ? 2.65 : canalWidth / 2;
+  return .03 + (crownHeight - .03) * Math.sqrt(Math.max(0, 1 - (z / radius) ** 2));
+}
+
+// The first flat mesh panel spans 1.35m from the crown. Measure the soffit
+// over the full 1.20m beam of the canal launch, including the arch trim.
+function bridgeClearance(triple: boolean): number {
+  const crown = archSoffit(0, triple), shoulder = archSoffit(1.35, triple);
+  return crown + (shoulder - crown) * (.60 / 1.35) - archTrim - waterLevel;
+}
 export const waterPoint = (canal: CanalBand, x: number, offset = 0): Point3 =>
   [x, waterLevel, canal.z + bendOffset(x) + offset];
 
@@ -34,11 +49,6 @@ export function waterPolygons(belt: CanalBelt): Point2[][] {
   return polygons;
 }
 
-export function validateBoatClearance(river: StreetGraph, vesselHeight = .78): void {
-  for (const edge of river.edges) if (edge.bridgeClearance !== undefined && edge.bridgeClearance < vesselHeight)
-    throw Error("Insufficient bridge clearance for canal boat at " + edge.from.join(", "));
-}
-
 export function dockSites(canal: CanalBand) {
   return [
     { x: canal.left + 3, side: -1 }, { x: canal.crossings[1]! * .48, side: 1 },
@@ -48,16 +58,16 @@ export function dockSites(canal: CanalBand) {
 
 export function canalWaterways(belt: CanalBelt, board: (from: Point3, to: Point3, surface: string) => void,
   stops: StreetStop[], quayOffset: number): StreetGraph {
-  const river = new StreetGraph();
+  const river = new StreetGraph(false, ["boat"]);
   for (const [i, canal] of belt.canals.entries()) {
     const docks = dockSites(canal);
     const marks = [...new Set([canal.left, canal.right, bendX, ...docks.map(d => d.x),
       ...canal.crossings.flatMap(x => [x - crossStreetHalf, x + crossStreetHalf])])].sort((a, b) => a - b);
     for (let j = 1; j < marks.length; j++) {
       const a = marks[j-1]!, b = marks[j]!;
-      const bridge = canal.crossings.some(x => Math.abs((a+b)/2-x) < crossStreetHalf);
+      const bridge = canal.crossings.find(x => Math.abs((a+b)/2-x) < crossStreetHalf);
       river.link(waterPoint(canal, a), waterPoint(canal, b), "waterway", undefined,
-        bridge ? { bridgeClearance: soffitHeight - waterLevel - .15 } : undefined);
+        bridge === undefined ? undefined : { bridgeClearance: bridgeClearance(bridgeClass(canal, bridge) === "access-bridge") });
     }
     for (const { x, side } of docks) {
       const ride = waterPoint(canal, x, side * 4);
@@ -75,6 +85,5 @@ export function canalWaterways(belt: CanalBelt, board: (from: Point3, to: Point3
     if (i) for (const x of [canal.left, canal.right])
       river.link(waterPoint(belt.canals[i-1]!, x), waterPoint(canal, x), "waterway");
   }
-  validateBoatClearance(river);
   return river;
 }

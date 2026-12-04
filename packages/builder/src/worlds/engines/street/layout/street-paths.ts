@@ -1,4 +1,4 @@
-import { sampledPath } from "../../../shared/layout/street-paths-graph.ts";
+import { sampledPath, validateBoatClearance } from "../../../shared/layout/street-paths-graph.ts";
 import type { SampledPath, StreetEdge, StreetGraph, StreetPaths } from "../../../shared/layout/street-paths-graph.ts";
 import type { RoadLeg } from "../../../shared/layout/street-turns.ts";
 import type { StreetParkingBay } from "./street-parking.ts";
@@ -55,6 +55,7 @@ function servicePath(points: Point3[], graph: StreetGraph, mode: string): Sample
 // Resolves physical building IDs and regional gates. All distances are in scene metres.
 export function createStreetRouter(city: RouterCity): StreetRoute {
   const network = city.streetPaths;
+  if (network) validateBoatClearance(network.river);
   if (network) prepareStreetParking(network, {
     scale: city.residentScale ?? 1, area: city.id ?? "", bounds: city.bounds, buildings: city.buildings?.values() ?? [],
   });
