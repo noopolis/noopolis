@@ -6,7 +6,6 @@ import { libraryKind, skinExample, type LibraryItem } from "../../simulation/cat
 import { transportAction } from "../../simulation/world/index.ts";
 import { Action, Icon } from "../../ui/components.ts";
 import { count, iconPaths, type IconName } from "../../ui/index.ts";
-import { layouts } from "../../worlds/contract/index.ts";
 import { AppLink, Portrait, SkinPreview, bulletinUrl } from "../shared/index.ts";
 import { LibraryCover } from "./LibraryCover.tsx";
 
@@ -88,7 +87,6 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
       </div>
       {description && <p>{description}</p>}
       {meta && <div className="preset-counts">{meta}</div>}
-      {preset && <div className="preset-counts">World preset · {layouts.get(preset.layout)?.name} layout</div>}
       {item.id === "preset-local-newsroom" && <AppLink className="preset-bulletin" href={bulletinUrl()}>
         Explore bulletin distribution <Icon name="arrow" /></AppLink>}
       <div className="card-actions">
@@ -99,15 +97,15 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
             className={canUseOnCanvas ? "button outline preset-add" : "button ink preset-add"} />}
         {canApplySimOrSkin && preset &&
           <Action action="apply-blueprint" id={preset.id} label="Apply world" icon="plus" className="button ink preset-add" />}
-        {canApplySimOrSkin &&
+        {canApplySimOrSkin && !preset &&
           <Action action={skin ? "apply-skin" : install?.action || "world-package"}
-            id={ref} label={skin ? (preset ? "Skin only" : "Apply skin") : install?.label || "Add to simulation"}
-            icon={install?.icon || "plus"} className={preset ? "button outline preset-add" : "button ink preset-add"} />}
+            id={ref} label={skin ? "Apply world" : install?.label || "Add to simulation"}
+            icon={install?.icon || "plus"} className="button ink preset-add" />}
         {asset && !item.shared && <Action action="configure-asset" id={ref}
           label={personal ? "Edit" : "Customize"} icon="settings" className="button outline card-customize" />}
         {skin ? (
-          <button type="button" className={canApplySimOrSkin ? "button outline card-open skin-preview-hit" : "button ink skin-preview-hit"} aria-label={"Preview skin, " + item.name} onClick={() => onOpen(item)}>
-            <Icon name="orbit" />Preview skin
+          <button type="button" className={canApplySimOrSkin ? "button outline card-open skin-preview-hit" : "button ink skin-preview-hit"} aria-label={"Preview " + item.name} onClick={() => onOpen(item)}>
+            <Icon name="orbit" />Preview
           </button>
         ) : (
           <button type="button" className="button subtle card-open" onClick={() => onOpen(item)}>
