@@ -1,9 +1,14 @@
-// The new-, edit- and apply-skin actions: they open the forms and save what they return.
-import { chosenSkin, civicPlaces, dropNode, entity, isCivicPlaceKind, kind, nodeLayout, repairLeads, sceneHash, setBehavior, setLayout, setSkin, teamFields, uid, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
-import { skins } from "../../worlds/contract/index.ts";
+// The new- and edit- actions, which open the forms and save what they return, and the world actions: apply a world
+// preset (layout and skin together), a skin (looks only) or a layout, each to the chosen group or the project.
+import {
+  applyBlueprint, chosenSkin, civicPlaces, dropNode, entity, isCivicPlaceKind, kind, ownLayout, repairLeads, sceneHash, setLayout, setSkin, teamFields,
+  uid, type GraphNode, type Person, type Relation, type Society, type Team,
+} from "@noopolis/model";
+import { blueprints, layouts, skins } from "../../worlds/contract/index.ts";
 import { confirmChange, pageUrl, personForm, sceneUrl, type ViewState } from "../shared/index.ts";
-import { relationForm, societyForm, teamForm, type TeamEdit } from "./forms.tsx";
+import { relationForm, societyForm, teamForm } from "./forms.tsx";
 import { tripForm } from "./Routine.tsx";
+import { applyWorldEdit, saveGroup } from "./world-edit.ts";
 
 export interface EditingContext {
   society: () => Society;
@@ -15,19 +20,6 @@ export interface EditingContext {
 }
 
 const isPerson = (n: GraphNode | undefined): n is Person => !!n && "teamIds" in n;
-
-// A group edit leaves out the optional fields it clears.
-function teamOf(edit: TeamEdit, previous: Team | null): Team {
-  const { groupType, mapSymbol, buildingUse, cityDistrict, cityArchitecture, prompt, sceneRenderer, ...base } = edit;
-  const team: Team = previous ? { ...previous, ...base } : base;
-  const fields = { groupType, mapSymbol, buildingUse, cityDistrict, cityArchitecture, prompt, sceneRenderer };
-  for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
-    const value = fields[key];
-    if (value === undefined) delete team[key];
-    else team[key] = value;
-  }
-  return team;
-}
 
 export function createEditing({ society, ui, persist, toast, open }: EditingContext) {
   function focusAfterWorldChange(s: Society, node: GraphNode): void {
@@ -43,17 +35,11 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
     });
     history.replaceState(null, "", sceneUrl(ui.focus === s.id ? null : ui.focus, sceneHash(s, ui.focus)));
   }
-  function changeSkin(s: Society, node: GraphNode, skin: string): void {
-    if ((chosenSkin(s, node) || "") === skin) return;
-    setSkin(s, node, skin);
-    focusAfterWorldChange(s, node);
-  }
-  function changeLayout(s: Society, node: GraphNode, layout: string): void {
-    const target = node === s || node.id === s.rootGroupId ? s : node;
-    const before = nodeLayout(target) || "";
-    if (!layout || before === layout) return;
-    setLayout(s, node, layout);
-    focusAfterWorldChange(s, node);
+  // Each world change edits one axis (or applies a preset), then refocuses the scene it changed.
+  function changeWorld(s: Society, node: GraphNode, change: () => void): void {
+    const before = [chosenSkin(s, node), ownLayout(s, node)].join("/");
+    change();
+    if ([chosenSkin(s, node), ownLayout(s, node)].join("/") !== before) focusAfterWorldChange(s, node);
   }
   function selectedParent(): string | null {
     const s = society(),
@@ -80,12 +66,7 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
     persist();
     toast(previous ? "Changes saved." : node.name + " added.");
   }
-  function saveTeam(edit: TeamEdit, previous: Team | null): void {
-    const s = society(), team = teamOf(edit, previous);
-    if (previous) s.teams[s.teams.indexOf(previous)] = team;
-    else s.teams.push(team);
-    saved(team, previous);
-  }
+
   function savePerson(edit: Person, previous: Person | null): void {
     const s = society(), person: Person = { ...previous, ...edit };
     if (previous) s.people[s.people.indexOf(previous)] = person;
@@ -123,23 +104,19 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
     const s = society(),
       n = entity(s, id);
     switch (action) {
-      case "apply-skin": {
-        const group = entity(s, target ?? ui.presetParent ?? ui.focus) || s;
-        if (isPerson(group)) throw Error("Choose a group to apply a visual skin.");
-        changeSkin(s, group, id);
-        ui.shelf = false;
-        persist();
-        toast(skins.all.find((skin) => skin.id === id)?.name + " applied to " + group.name + ".");
-        if (ui.page === "library") open(sceneUrl(group.id, sceneHash(s, group.id), pageUrl("map")));
-        break;
-      }
+      case "apply-blueprint":
+      case "apply-skin":
       case "set-layout": {
         const group = entity(s, target ?? ui.presetParent ?? ui.focus) || s;
-        if (isPerson(group)) throw Error("Choose a group to change world layout.");
-        changeLayout(s, group, id);
+        if (isPerson(group)) throw Error("Choose a group to change its world.");
+        const change = { "apply-blueprint": applyBlueprint, "apply-skin": setSkin, "set-layout": setLayout }[action];
+        changeWorld(s, group, () => change(s, group, id));
         ui.shelf = false;
         persist();
-        toast((skins.all.find((skin) => skin.id === id)?.name ?? id) + " layout applied to " + group.name + ".");
+        const named = action === "apply-blueprint" ? blueprints.get(id)?.name + " world"
+          : action === "apply-skin" ? skins.get(id)?.name + " skin" : layouts.get(id)?.name + " layout";
+        toast(named + " applied to " + group.name + ".");
+        if (action !== "set-layout" && ui.page === "library") open(sceneUrl(group.id, sceneHash(s, group.id), pageUrl("map")));
         break;
       }
       case "add-place": {
@@ -157,11 +134,9 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
       }
       case "edit-society": {
         if (s.rootGroupId) return edit("edit-team", s.rootGroupId);
-        societyForm(s, (name, description, prompt, cityLandscape, skin, cityArchitecture, behavior, worldLayout) => {
-          changeSkin(s, s, skin);
-          if (worldLayout) changeLayout(s, s, worldLayout);
-          setBehavior(s, behavior);
-          Object.assign(s, { name, description, prompt, cityLandscape, cityArchitecture });
+        societyForm(s, (name, description, prompt, cityLandscape, world) => {
+          changeWorld(s, s, () => applyWorldEdit(s, s, world));
+          Object.assign(s, { name, description, prompt, cityLandscape });
           persist();
         });
         break;
@@ -173,18 +148,10 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
           s,
           t,
           n && kind(s, n) === "team" ? n.id : ui.focus === s.id ? s.rootGroupId || null : ui.focus,
-          (v, skin, behavior, worldLayout) => {
-            if (t) {
-              changeSkin(s, t, skin);
-              if (worldLayout) changeLayout(s, t, worldLayout);
-              if (behavior !== undefined) setBehavior(s, behavior);
-              v.sceneRenderer = t.sceneRenderer;
-              if (t.id === s.rootGroupId) {
-                Object.assign(s, { cityArchitecture: v.cityArchitecture });
-                v.cityArchitecture = undefined;
-              }
-            } else if (skin) v.sceneRenderer = skin;
-            saveTeam(v, t);
+          (v, world) => {
+            let team: Team | undefined;
+            changeWorld(s, t ?? s, () => { team = saveGroup(s, v, t, world); });
+            if (team) saved(team, t);
           },
           () => t && removeNode(t),
         );

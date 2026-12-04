@@ -100,12 +100,13 @@ export function bulletinUrl(): string {
   return pageUrl("bulletin");
 }
 
-export function skinPreviewUrl(id: string, from: string = location.href, architecture?: string | null): string {
+// The Library's full-screen preview of a skin, optionally on a chosen layout.
+export function skinPreviewUrl(id: string, from: string = location.href, layout?: string | null): string {
   const here = new URL(from);
   const url = documentPage(here) === "library" ? here : new URL(pageUrl("library", from, null));
   url.searchParams.set("skin", id);
-  if (architecture) url.searchParams.set("architecture", architecture);
-  else url.searchParams.delete("architecture");
+  if (layout) url.searchParams.set("layout", layout);
+  else url.searchParams.delete("layout");
   return url.href;
 }
 

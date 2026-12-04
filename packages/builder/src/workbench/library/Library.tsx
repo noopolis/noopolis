@@ -37,7 +37,7 @@ export interface LibraryBrowser {
   choose: (id: string, keepQuery?: boolean) => void;
   chooseSource: (id: string, category?: string) => void;
   preview: SkinDefinition | undefined;
-  architecture: string | null;
+  layout: string | null;
 }
 
 function matchesSearch(item: LibraryItem, search: string): boolean {
@@ -88,7 +88,7 @@ export function useLibraryBrowser(data: LibraryWorkspace, ui: ViewState, onActio
     setChosen(id);
     choose(next);
   }
-  return { source, groups, types, tab, label, items, otherMatches, query, setQuery, choose, chooseSource, preview, architecture: params.get("architecture") };
+  return { source, groups, types, tab, label, items, otherMatches, query, setQuery, choose, chooseSource, preview, layout: params.get("layout") };
 }
 
 export function LibraryHeader({ library }: { library: LibraryBrowser }): React.JSX.Element {
@@ -249,7 +249,7 @@ export function LibraryResults({ library, project, data, libraries, world, onAct
     ) : (
       <p className="library-empty" role="status">This library has no entries yet.</p>
     )}
-    {library.preview && <SkinWorldPreview key={library.preview.id} skin={library.preview} architecture={library.architecture} world={world} onClose={closeSkinPreview} />}
+    {library.preview && <SkinWorldPreview key={library.preview.id} skin={library.preview} layout={library.layout} world={world} onClose={closeSkinPreview} />}
     {entry && <LibraryEntryDialog item={entry} tab={tab} data={source === "official" ? {} : data} personal={source === "personal"}
       libraries={libraries} onClose={() => setEntry(null)} onAgent={editor} onAction={onAction} />}
   </>;

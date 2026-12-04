@@ -1,19 +1,20 @@
-// A skin's example world in a full-screen dialog: the editor's world pane on a copy of the example project.
+// A skin's example world in a full-screen dialog: the editor's world pane on a copy of the example project,
+// dressed by the same model edits applying the skin (and an optional layout) makes.
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { entity, setSkin, type GraphNode, type Person, type SkinDefinition } from "@noopolis/model";
+import { entity, type GraphNode, type Person, type SkinDefinition } from "@noopolis/model";
 import { skinExample } from "../../simulation/catalog/index.ts";
 import { Portrait, initialView, type WorldCamera, type WorldSlot } from "../shared/index.ts";
 
 export interface SkinWorldPreviewProps {
   skin: SkinDefinition;
-  architecture: string | null;
+  layout: string | null;
   // The world view the app hands the Library.
   world: WorldSlot;
   onClose: () => void;
 }
 
-export function SkinWorldPreview({ skin, architecture, world, onClose }: SkinWorldPreviewProps): React.ReactPortal {
+export function SkinWorldPreview({ skin, layout, world, onClose }: SkinWorldPreviewProps): React.ReactPortal {
   const dialog = React.useRef<HTMLDialogElement>(null);
   const camera = React.useRef<WorldCamera | null>(null);
   const [selection, setSelection] = React.useState<GraphNode | null>(null);
@@ -22,12 +23,11 @@ export function SkinWorldPreview({ skin, architecture, world, onClose }: SkinWor
   // The world mounts once the dialog is open, so it measures its real size.
   const [open, setOpen] = React.useState(false);
   const preview = React.useMemo(() => {
-    const example = skinExample(skin.id, architecture);
+    const example = skinExample(skin.id, layout);
     if (!example) return null;
     const project = structuredClone(example.project);
-    setSkin(project, project, skin.id, { keepLayout: false });
     return { project, ui: initialView(project) };
-  }, [skin, architecture]);
+  }, [skin, layout]);
   const inspect = React.useCallback((id: string, reveal?: boolean, _showInspector?: boolean, keepWorld?: boolean): void => {
     if (!preview) return;
     const { project, ui } = preview;

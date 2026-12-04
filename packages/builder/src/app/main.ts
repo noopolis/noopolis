@@ -111,7 +111,7 @@ const libraries = createLibraryStore(() => session.data, (next) => projects.writ
 const shell: Shell = { session, ui, app, dialog, libraries, society, render, navigate, toast, select };
 const projects = createProjectActions(shell);
 const action = createDispatcher(shell, projects);
-const createBlank = (name: string, type: string, skin: string, kit: string): void => projects.openNew(blankProject(name, type, skin, kit));
+const createBlank = (name: string, type: string, world: string): void => projects.openNew(blankProject(name, type, world));
 const report = (error: unknown): void => toast(message(error));
 const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
   persist: projects.persist,

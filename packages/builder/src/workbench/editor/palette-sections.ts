@@ -1,9 +1,10 @@
-// The Add palette's entries: nodes, Library templates, tools, simulation packages and skins, grouped in tabs.
+// The Add palette's entries: nodes, Library templates, tools, simulation packages and worlds (world presets first,
+// then layouts and skins on their own), grouped in tabs.
 import { assetKinds, civicPlaceKindIds, civicPlaces, isAssetKind, type PlaceDressings, type Society } from "@noopolis/model";
 import { catalog, libraryKind, portableItems, projectKinds, projectTemplates, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { transportAction, worldPackages } from "../../simulation/world/index.ts";
 import { count, iconPaths, type IconName } from "../../ui/index.ts";
-import { skins } from "../../worlds/contract/index.ts";
+import { blueprints, layouts, skins } from "../../worlds/contract/index.ts";
 import type { ModelArt } from "../../worlds/manifest.ts";
 import type { ViewState } from "../shared/index.ts";
 
@@ -12,7 +13,8 @@ export type EntryArt =
   | { kind: "model"; model: ModelArt }
   | { kind: "sky"; sky: "weather" | "daylight" }
   | { kind: "world"; society: Society; skin: string }
-  | { kind: "skin" }
+  // A skin's example; a world preset shows its skin on its layout.
+  | { kind: "skin"; skin?: string; layout?: string }
   | { kind: "icon" };
 
 export interface PaletteEntry {
@@ -49,7 +51,7 @@ export const paletteTabs: { id: string; name: string; icon: IconName; sections: 
   { id: "mine", name: "Mine", icon: "star", sections: ["My projects", "My library"] },
   { id: "tools", name: "Tools", icon: "code", sections: ["Infrastructure", "Profiles"] },
   { id: "simulation", name: "Simulation", icon: "clock", sections: ["Simulation packages"] },
-  { id: "skins", name: "Skins", icon: "map", sections: ["Visual skins"] },
+  { id: "skins", name: "Worlds", icon: "map", sections: ["World presets", "Layouts", "Visual skins"] },
 ];
 
 // The civic places, named and pictured in the project's skin; a skin that dresses none shows the city's.
@@ -96,8 +98,13 @@ export function paletteSections(data: LibraryWorkspace, s: Society, target: stri
         item.description, iconOr("icon" in item ? item.icon : undefined, "globe"), "", "", art)];
     }),
     Profiles: [],
-    "Visual skins": skins.all.map((each) => entry("apply-skin", each.id, each.name, each.description, iconOr(each.icon, "layers"), "skin-item", "",
-      { kind: "skin" })),
+    // A world preset sets layout and skin in one click; layouts and skins change one axis each.
+    "World presets": blueprints.all.map((each) => entry("apply-blueprint", each.id, each.name,
+      (layouts.get(each.layout)?.name ?? each.layout) + " layout · " + (skins.get(each.skin)?.name ?? each.skin) + " skin", "globe", "",
+      each.description, { kind: "skin", skin: each.skin, layout: each.layout })),
+    Layouts: layouts.forEngine(skin.engine).map((each) => entry("set-layout", each.id, each.name, each.description, "map", "", "layout")),
+    "Visual skins": skins.all.map((each) => entry("apply-skin", each.id, each.name, "Looks only · " + each.description, iconOr(each.icon, "layers"),
+      "skin-item", "", { kind: "skin" })),
   };
   const add = (section: string | undefined, item: PaletteEntry): void => {
     if (section) sections[section]?.push(item);

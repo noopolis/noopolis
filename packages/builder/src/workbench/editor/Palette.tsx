@@ -9,7 +9,7 @@ import { paletteSections, paletteTabs, type PaletteEntry, type PaletteSection } 
 function EntryPicture({ item }: { item: PaletteEntry }): React.JSX.Element {
   const { art } = item;
   const icon = <Icon name={item.symbol} />;
-  if (art.kind === "skin") return <SkinPreview id={item.id} findExample={skinExample} decorative />;
+  if (art.kind === "skin") return <SkinPreview id={art.skin ?? item.id} layout={art.layout} findExample={skinExample} decorative />;
   if (art.kind === "world") return <WorldCover project={art.society} kind={art.skin} label="" />;
   if (art.kind === "sky") return <SkyArt kind={art.sky} />;
   if (art.kind === "model") return <ModelPortrait art={art.model} fallback={icon} />;
@@ -24,7 +24,9 @@ function PaletteButton({ item }: { item: PaletteEntry }): React.JSX.Element {
   const button = <DockCard className={"palette-entry" + (item.art.kind === "icon" ? " icon-art" : "")} {...drag} data={data}
     art={<EntryPicture item={item} />} wide={wide} title={item.name} detail={item.detail}
     mark={item.action === "remove-world-package" ? "minus" : "plus"} />;
-  return item.art.kind === "skin" ? <div className="palette-skin-entry">{button}<SkinPreviewLink id={item.id} name={item.name} /></div> : button;
+  const art = item.art;
+  return art.kind === "skin"
+    ? <div className="palette-skin-entry">{button}<SkinPreviewLink id={art.skin ?? item.id} name={item.name} layout={art.layout} /></div> : button;
 }
 
 interface Tab { id: string; name: string; icon: (typeof paletteTabs)[number]["icon"]; sections: string[]; found: PaletteSection[] }
@@ -140,7 +142,7 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
       <footer className="palette-footer">
         <label>
           <span data-palette-target>
-            {tab?.id === "skins" ? "Apply skin to" : "Add groups inside"}
+            {tab?.id === "skins" ? "Apply world to" : "Add groups inside"}
           </span>
           <select
             id="preset-parent"

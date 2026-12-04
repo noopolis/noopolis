@@ -15,5 +15,6 @@ export { skins } from "./skins.ts";
 export { qualityChoice, qualityChoices, qualityProfiles, setQualityChoice, type QualityChoice, type QualityProfile, type QualityTier } from "./quality.ts";
 export { worldPreview, type PreviewPose, type PreviewShape, type PreviewTone, type WorldPreviewDrawing } from "./preview.ts";
 export { behaviors } from "./behaviors.ts";
+export { blueprints, layouts } from "./layouts.ts";
 export * from "./live-frame.ts";
 export { finishSteps, inOneStep } from "./steps.ts";

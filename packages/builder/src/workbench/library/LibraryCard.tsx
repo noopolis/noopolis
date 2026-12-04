@@ -1,11 +1,12 @@
 // One Library card: unified anatomy across all 12 categories with compact headers, technical meta
 // pills, consistent footer buttons, and visible labels on every action.
 import * as React from "react";
-import { isAssetKind, type Person, type Society } from "@noopolis/model";
+import { blueprintRegistry, isAssetKind, type Person, type Society } from "@noopolis/model";
 import { libraryKind, skinExample, type LibraryItem } from "../../simulation/catalog/index.ts";
 import { transportAction } from "../../simulation/world/index.ts";
 import { Action, Icon } from "../../ui/components.ts";
 import { count, iconPaths, type IconName } from "../../ui/index.ts";
+import { layouts } from "../../worlds/contract/index.ts";
 import { AppLink, Portrait, SkinPreview, bulletinUrl } from "../shared/index.ts";
 import { LibraryCover } from "./LibraryCover.tsx";
 
@@ -70,8 +71,10 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
   const canUseOnCanvas = Boolean(project && (asset || ((group || agent) && kind !== "society")));
   const canStartTemplate = Boolean((group || agent) && (!project || kind === "society" || item.marketplaceSlug || (item.shared && !agent)));
   const canApplySimOrSkin = Boolean(project && (skin || tab === "simulation") && !note);
+  // A skin with a world preset of its name applies the preset (layout and skin) first; the skin alone is second.
+  const preset = skin ? blueprintRegistry.get(item.id) : undefined;
   return <article className={"preset-card " + color + (skin ? " skin-card" : "")} aria-label={item.name} {...drag}>
-    {group ? <LibraryCover tab={tab} item={item} /> : skin ? <SkinPreview id={item.id} findExample={skinExample} /> : null}
+    {group ? <LibraryCover tab={tab} item={item} /> : skin ? <SkinPreview id={item.id} layout={preset?.layout} findExample={skinExample} /> : null}
     <div className="preset-info">
       <div className="preset-name">
         <div className="preset-title-row">
@@ -85,6 +88,7 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
       </div>
       {description && <p>{description}</p>}
       {meta && <div className="preset-counts">{meta}</div>}
+      {preset && <div className="preset-counts">World preset · {layouts.get(preset.layout)?.name} layout</div>}
       {item.id === "preset-local-newsroom" && <AppLink className="preset-bulletin" href={bulletinUrl()}>
         Explore bulletin distribution <Icon name="arrow" /></AppLink>}
       <div className="card-actions">
@@ -93,10 +97,12 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
         {canStartTemplate &&
           <Action action="start-template" id={ref} label={agent ? "Create team with agent" : "Create " + noun} icon="plus"
             className={canUseOnCanvas ? "button outline preset-add" : "button ink preset-add"} />}
+        {canApplySimOrSkin && preset &&
+          <Action action="apply-blueprint" id={preset.id} label="Apply world" icon="plus" className="button ink preset-add" />}
         {canApplySimOrSkin &&
           <Action action={skin ? "apply-skin" : install?.action || "world-package"}
-            id={ref} label={skin ? "Apply skin" : install?.label || "Add to simulation"}
-            icon={install?.icon || "plus"} className="button ink preset-add" />}
+            id={ref} label={skin ? (preset ? "Skin only" : "Apply skin") : install?.label || "Add to simulation"}
+            icon={install?.icon || "plus"} className={preset ? "button outline preset-add" : "button ink preset-add"} />}
         {asset && !item.shared && <Action action="configure-asset" id={ref}
           label={personal ? "Edit" : "Customize"} icon="settings" className="button outline card-customize" />}
         {skin ? (

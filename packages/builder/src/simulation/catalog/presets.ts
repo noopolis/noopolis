@@ -1,6 +1,6 @@
 // The Library's built-in templates, read from the registry (packages/registry) through #registry.
 import { organizationExamples, registryEntries, registryProjects } from "#registry";
-import { demo, entryRef, parseEntryRef, setSkin } from "@noopolis/model";
+import { demo, entryRef, parseEntryRef, setLayout, setSkin } from "@noopolis/model";
 import type {
   AuthoredWorld, Include, OrganizationEntry, RegistryEntry, Relation, Society, SocietyEntry, Team, TeamEntry, World,
 } from "@noopolis/model";
@@ -45,6 +45,7 @@ type WorldEntry = SocietyEntry | (OrganizationEntry & { world: World });
 const hasWorld = (entry: RegistryEntry): entry is WorldEntry =>
   entry.kind === "society" || (entry.kind === "organization" && !!entry.world);
 const skinId = (entry: SocietyEntry | OrganizationEntry | TeamEntry): string => parseEntryRef(entry.skin).slug;
+const layoutId = (entry: SocietyEntry | OrganizationEntry | TeamEntry): string | undefined => entry.layout && parseEntryRef(entry.layout).slug;
 function teamIn(design: Society | undefined, id: string | undefined, label: string): [Society, Team] {
   const team = design?.teams.find((t) => t.id === id);
   if (!design || !team) throw Error(label + " has no group " + id + ".");
@@ -76,13 +77,17 @@ export const presets: Template[] = registry.registryEntries
     const template = groupTemplate(entry);
     // A project created from this template names its skin; placing the template elsewhere does not.
     template.skin = skinId(entry);
+    const layout = layoutId(entry);
+    if (layout) template.layout = layout;
     if (entry.behavior) template.behavior = entry.behavior;
     pristine.set(entryRef(entry), structuredClone(template));
     return template;
   })
   .map((template) => {
+    // Routines are laid out in the world the template names: its skin and layout, never a guess.
     const project: Society = { description: "", ...template.projectSettings, ...template, rootGroupId: template.root,
-      projectType: template.marketplaceSlug ? "organization" : "team" };
+      projectType: template.marketplaceSlug ? "organization" : "team", sceneRenderer: template.skin,
+      ...(template.layout && { worldLayout: template.layout }) };
     applyDailyRoutines(project);
     return template;
   });
@@ -146,7 +151,9 @@ let builtSocietyPresets: Template[] | undefined;
 /** The Library template of every registry entry that carries a world. */
 export const societyPresets = (): Template[] => builtSocietyPresets ??= registry.registryEntries.filter(hasWorld).map((entry) => {
   const s = registryWorld(entryRef(entry));
-  setSkin(s, s, skinId(entry), { keepLayout: false });
+  setSkin(s, s, skinId(entry));
+  const layout = layoutId(entry);
+  if (layout) setLayout(s, s, layout);
   if (entry.behavior) s.behavior = entry.behavior;
   s.projectType ??= "society";
   applyDailyRoutines(s);
