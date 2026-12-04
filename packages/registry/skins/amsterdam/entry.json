@@ -51,6 +51,39 @@
     }
   },
   "networks": {},
+  "corridorArt": {
+    "alley": {
+      "color": "#a97e67",
+      "surface": "stone-paving"
+    },
+    "quay": {
+      "color": "#8c7b6b",
+      "surface": "stone-paving"
+    },
+    "shared-street": {
+      "color": "#9a7f6c",
+      "surface": "stone-paving"
+    },
+    "bike-path": {
+      "color": "#b5523b"
+    },
+    "bike-bridge": {
+      "color": "#b5523b",
+      "surface": "stone-paving"
+    },
+    "tram-street": {
+      "color": "#6f6a64",
+      "surface": "asphalt"
+    },
+    "ring-road": {
+      "color": "#5f5b57",
+      "surface": "asphalt"
+    },
+    "waterway": {
+      "color": "#3f5f5a",
+      "surface": "canal"
+    }
+  },
   "places": {
     "city-hall": {
       "name": "Stadhuis",

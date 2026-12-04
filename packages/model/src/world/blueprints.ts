@@ -8,13 +8,13 @@ export interface BlueprintRule {
   id: string;
   layout: string;
   skin: string;
-  // A behavior reference (behavior/<slug>), applied only where the node runs by no behavior of its own.
+  // A behavior reference (behavior/<slug>), applied unless the node runs by a behavior the user chose.
   behavior?: string;
 }
 
 export const blueprintRules: readonly BlueprintRule[] = Object.freeze([
   { id: "city", layout: "city", skin: "city" },
-  { id: "amsterdam", layout: "amsterdam", skin: "amsterdam" },
+  { id: "amsterdam", layout: "amsterdam", skin: "amsterdam", behavior: "behavior/amsterdam-cycle" },
   { id: "berlin", layout: "city", skin: "berlin" },
   { id: "tokyo", layout: "city", skin: "tokyo" },
   { id: "metropolis", layout: "metropolis", skin: "metropolis" },

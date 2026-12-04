@@ -1,0 +1,94 @@
+{
+  "kind": "behavior",
+  "slug": "amsterdam-cycle",
+  "name": "Amsterdam cycling",
+  "description": "A cycling city with modal filters: bikes lead on quays, bike paths and the ring, trams own the tram streets, cars keep to one-way quays and never enter the alleys.",
+  "version": "0.1.0",
+  "order": 15,
+  "tags": [
+    "modern",
+    "european"
+  ],
+  "settings": {
+    "travelModes": [
+      "walk",
+      "bicycle",
+      "car",
+      "boat"
+    ],
+    "modeShare": {
+      "bicycle": 0.45,
+      "walk": 0.3,
+      "tram": 0.14,
+      "car": 0.08,
+      "boat": 0.03
+    },
+    "speedKmh": {
+      "bicycle": 15,
+      "car": 20,
+      "boat": 6
+    },
+    "corridors": {
+      "alley": {
+        "walk": "priority",
+        "bicycle": "forbid"
+      },
+      "shared-street": {
+        "walk": "priority",
+        "bicycle": "allow",
+        "car": "oneway"
+      },
+      "quay": {
+        "walk": "allow",
+        "bicycle": "priority",
+        "car": "oneway"
+      },
+      "bike-path": {
+        "walk": "allow",
+        "bicycle": "priority"
+      },
+      "bike-bridge": {
+        "walk": "priority",
+        "bicycle": "priority"
+      },
+      "tram-street": {
+        "walk": "allow",
+        "bicycle": "allow",
+        "car": "forbid",
+        "tram": "priority",
+        "bus": "forbid"
+      },
+      "ring-road": {
+        "walk": "allow",
+        "bicycle": "priority",
+        "car": "allow",
+        "tram": "priority",
+        "bus": "priority"
+      },
+      "waterway": {
+        "boat": "allow"
+      },
+      "rail": {
+        "train": "priority"
+      }
+    },
+    "lines": {
+      "tram": {
+        "runsOn": [
+          "tram-street",
+          "ring-road"
+        ]
+      },
+      "bus": {
+        "runsOn": [
+          "ring-road"
+        ]
+      },
+      "boat": {
+        "runsOn": [
+          "waterway"
+        ]
+      }
+    }
+  }
+}

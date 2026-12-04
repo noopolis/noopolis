@@ -8,6 +8,7 @@ The three independent world axes and the normalized world graph. DOM-free, like 
 | `blueprints.ts` | The blueprint registry (`blueprintRegistry`, `knownBlueprint`): one-click presets bundling a layout, a skin and optionally a behavior, joined with registry `blueprint` entries by `createBlueprintCatalog`. |
 | `axes.ts` | Resolution (`resolvedLayout`, `resolvedSkin`, `resolvedArtSet`, `resolvedBehavior`, `sceneLayout`, `chosenSkin`) and one-axis edits (`setSkin`, `setLayout`, `applyBlueprint`, `setDistrictOverride`). |
 | `districts.ts` | Districts, places and corridors: realm defaults, place ids and `checkWorldAxes`, which `validateSociety` runs. |
+| `corridors.ts` | The open corridor class registry (`corridorRegistry`, `createCorridorRegistry`): each class's network, width and the modes that physically fit (`fits`), and `navigationCorridorClasses`, which reads the classes a navigation graph's sections name. |
 
 ## Rules
 
@@ -16,4 +17,7 @@ The three independent world axes and the normalized world graph. DOM-free, like 
   and `applyBlueprint` is the one edit that sets both.
 - `sceneArchitecture` and `dressedArchitecture` are deprecated pass-throughs to the skin's art set for street
   engine callers; new code reads `resolvedArtSet`.
+- A corridor class id is the edge surface string the layout already writes. `fits` is physical: a behavior's
+  corridor rules (`effectiveCorridorRule` in `../behavior/`) narrow it and never widen it; a skin only paints it.
+- `applyBlueprint` swaps a behavior only while the node runs by none or by the previous preset's; a chosen one stays.
 - Rules here and registry entries must agree: the catalogs throw when an entry's engine or bundle differs.

@@ -134,19 +134,23 @@ export function setLayout(s: Society, node: GraphNode, layout: string | null | u
 }
 
 /**
- * Applies a blueprint to a node in one edit: its layout, its skin and the blueprint tag. The blueprint's behavior
- * is set only where the node runs by no behavior of its own. People, groups, place ids and every other field stay.
+ * Applies a blueprint to a node in one edit: its layout, its skin and the blueprint tag. The behavior follows the
+ * blueprint (its bundled one, or none for today's defaults) while the node runs by none of its own or by the one the
+ * previous blueprint bundled; a behavior the user chose stays. People, groups, place ids and every other field stay.
  */
 export function applyBlueprint(s: Society, node: GraphNode, id: string): void {
   const blueprint = blueprintRegistry.get(id);
   if (!blueprint) throw Error("Choose a world preset from the Library.");
   const at = holder(s, node);
+  const previous = blueprintRegistry.get(at.blueprint ?? (at === s ? rootOf(s)?.blueprint : undefined));
   Object.assign(at, { worldLayout: blueprint.layout, sceneRenderer: blueprint.skin, blueprint: blueprint.id });
   if (at === s) {
     const root = rootOf(s);
     if (root) for (const key of ["sceneRenderer", "worldLayout", "blueprint"] as const) delete root[key];
   }
-  if (blueprint.behavior && !at.behavior) at.behavior = blueprint.behavior;
+  if (at.behavior !== undefined && at.behavior !== previous?.behavior) return;
+  if (blueprint.behavior) at.behavior = blueprint.behavior;
+  else delete at.behavior;
 }
 
 /** Sets or clears (empty or undefined) one axis override on a district record, creating the record when needed. */
