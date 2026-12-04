@@ -5,7 +5,6 @@ import type { AmsterdamMap, MapWay } from "./amsterdam-map-data.ts";
 import { WAY_TUNNEL } from "./amsterdam-map-format.ts";
 import { RAIL_Y } from "./amsterdam-map-levels.ts";
 import { Pins, WayIndex, type MapStopPin } from "./amsterdam-map-network.ts";
-import { ringCentre } from "./amsterdam-map-plane.ts";
 import { keepJoiningEdges, prunedGraph } from "./amsterdam-map-prune.ts";
 import { simplifyRuns } from "./amsterdam-map-simplify.ts";
 import { stopGroups, type MapSite } from "./amsterdam-map-sites.ts";
