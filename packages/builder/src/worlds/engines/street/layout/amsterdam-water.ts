@@ -36,14 +36,14 @@ export function waterPolygons(belt: CanalBelt): Point2[][] {
   const polygons: Point2[][] = [];
   for (const [i, canal] of belt.canals.entries()) {
     const l = canal.left - crossCanalHalf, r = canal.right + crossCanalHalf;
-    for (const [a,b] of [[l,bendX],[bendX,r]] as const) {
+    for (const [a, b] of [[l, bendX], [bendX, r]] as const) {
       const za = canal.z + bendOffset(a), zb = canal.z + bendOffset(b);
-      polygons.push([[a,za-5],[b,zb-5],[b,zb+5],[a,za+5]]);
+      polygons.push([[a, za - 5], [b, zb - 5], [b, zb + 5], [a, za + 5]]);
     }
     if (i) for (const x of [canal.left, canal.right]) {
-      const a = x-crossCanalHalf, b = x+crossCanalHalf;
-      const near = belt.canals[i-1]!.z+5, far = canal.z-5;
-      polygons.push([[a,near+bendOffset(a)],[b,near+bendOffset(b)],[b,far+bendOffset(b)],[a,far+bendOffset(a)]]);
+      const a = x - crossCanalHalf, b = x + crossCanalHalf;
+      const near = belt.canals[i - 1]!.z + 5, far = canal.z - 5;
+      polygons.push([[a, near + bendOffset(a)], [b, near + bendOffset(b)], [b, far + bendOffset(b)], [a, far + bendOffset(a)]]);
     }
   }
   return polygons;
@@ -62,10 +62,10 @@ export function canalWaterways(belt: CanalBelt, board: (from: Point3, to: Point3
   for (const [i, canal] of belt.canals.entries()) {
     const docks = dockSites(canal);
     const marks = [...new Set([canal.left, canal.right, bendX, ...docks.map(d => d.x),
-      ...canal.crossings.flatMap(x => [x - crossStreetHalf, x + crossStreetHalf])])].sort((a, b) => a - b);
+    ...canal.crossings.flatMap(x => [x - crossStreetHalf, x + crossStreetHalf])])].sort((a, b) => a - b);
     for (let j = 1; j < marks.length; j++) {
-      const a = marks[j-1]!, b = marks[j]!;
-      const bridge = canal.crossings.find(x => Math.abs((a+b)/2-x) < crossStreetHalf);
+      const a = marks[j - 1]!, b = marks[j]!;
+      const bridge = canal.crossings.find(x => Math.abs((a + b) / 2 - x) < crossStreetHalf);
       river.link(waterPoint(canal, a), waterPoint(canal, b), "waterway", undefined,
         bridge === undefined ? undefined : { bridgeClearance: bridgeClearance(bridgeClass(canal, bridge) === "access-bridge") });
     }
@@ -83,7 +83,7 @@ export function canalWaterways(belt: CanalBelt, board: (from: Point3, to: Point3
       stops.push({ id: "boat/" + canal.name + "/" + x, walk: pier, ride });
     }
     if (i) for (const x of [canal.left, canal.right])
-      river.link(waterPoint(belt.canals[i-1]!, x), waterPoint(canal, x), "waterway");
+      river.link(waterPoint(belt.canals[i - 1]!, x), waterPoint(canal, x), "waterway");
   }
   return river;
 }
