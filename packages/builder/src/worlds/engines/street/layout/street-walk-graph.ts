@@ -4,7 +4,7 @@ import type { NavigationLink, WalkwayProfile } from "./street-navigation-graph.t
 
 export interface WalkLegShape { from: number[]; to: number[]; length: number }
 
-export interface WalkEdge extends WalkLegShape { section?: string; surface?: string }
+export interface WalkEdge extends WalkLegShape { section?: string; surface?: string; transfer?: string }
 
 export interface WalkNode { at: number[] }
 
@@ -56,7 +56,7 @@ export function appendWalkGraph(graph: WalkTarget, streets: { walk: WalkNetwork 
   }
   for (const edge of walk.edges) {
     const from = walk.nodeAt(edge.from)!, to = walk.nodeAt(edge.to)!;
-    const bay = edge.surface === "parking-access" && (endpoints.has(from) || endpoints.has(to));
+    const bay = (edge.transfer ?? edge.surface) === "parking-access" && (endpoints.has(from) || endpoints.has(to));
     if (!edge.section?.startsWith("walk/") && !bay) continue;
     connect(from, to, edge);
     connect(to, from, edge);

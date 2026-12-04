@@ -58,6 +58,7 @@ export interface Shell { width: number; depth: number; height: number; base: num
 
 // What the interior builders read from a street building.
 export interface InteriorPlace {
+  lotWidth?: number;
   id: string;
   kind: string;
   use: string;

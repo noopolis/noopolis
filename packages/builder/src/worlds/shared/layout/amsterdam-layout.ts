@@ -50,7 +50,7 @@ export function layOutCanalBelt(blocks: CityBlock[], alleys: boolean): Pick<
   });
   const zs = [...new Set(blocks.map(block => block.z))];
   return { xs: Array.from({ length: maxCols }, (_, i) => (i + .5) * width), zs, width, depth: 18, gap: 4,
-    bounds: [-15, maxCols * width + 9, -29, Math.max((canals.at(-1)?.z ?? 0) + 27, (zs.at(-1) ?? 0) + 12)],
+    bounds: [count === 1 ? -15 : -19, maxCols * width + (count === 1 ? 9 : 13), -29, Math.max((canals.at(-1)?.z ?? 0) + 27, (zs.at(-1) ?? 0) + 12)],
     channelX: 0, channelWidth: canalWidth, canalBelt: { canals, alleys, ...(rows.at(-1)!.length < cols && { park: { left: (cols - 1) * width, right: cols * width, z: canals.at(-1)!.z } }) } };
 }
 
@@ -67,11 +67,11 @@ function placeCanalBlock(block: CityBlock, left: number, right: number, z: numbe
     const gardenZ = island ? z + side * canalPitch / 2 : facade + side * (5.4 + gardenDepth / 2);
     const inland = island ? gardenZ : facade + side * (5.4 + gardenDepth);
     const houses = row ? block.homes.slice(half) : block.homes.slice(0, half);
-    const seed = parcelSeed(block.district.id) + row;
+    const seed = parcelSeed(block.district.id);
     let edge = left + crossInset;
-    let gable = (seed - row + row * 2) % 4;
+    let gable = (seed + row * 2) % 4;
     houses.forEach((house, i) => {
-      const lotWidth = lotWidths[(seed + i) % lotWidths.length]!;
+      const lotWidth = lotWidths[(seed + row + i) % lotWidths.length]!;
       const facadeVariant = lotWidth === 3.1 ? 4 : gable++ % 4;
       Object.assign(house, { x: edge + lotWidth / 2, z: facade + side * canalHouseDepth(house.id) / 2, side,
         lotWidth, facadeVariant, attachedLeft: i > 0, attachedRight: i < houses.length - 1 });

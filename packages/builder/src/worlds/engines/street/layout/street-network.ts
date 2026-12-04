@@ -59,14 +59,14 @@ export function streetNetwork({
     stops: { bus: [], rail: [], boat: [], ...stops }, ...geometry };
 }
 
-export function connectStreetGate(network: StreetNetwork, id: string, walk: Point3, lanes: Point3[] = []): void {
+export function connectStreetGate(network: StreetNetwork, id: string, walk: Point3, lanes: Point3[] = [], surface = "junction"): void {
   const gate = network.walk.node(walk).at;
   network.ports.set(id, { walk: gate, ...(lanes.length > 0 && { drive: gate }) });
   for (const lane of lanes) {
-    network.road.link(lane, gate, "junction");
-    network.road.link(gate, lane, "junction");
-    network.bike?.link(lane, gate, "junction");
-    network.bike?.link(gate, lane, "junction");
+    network.road.link(lane, gate, surface);
+    network.road.link(gate, lane, surface);
+    network.bike?.link(lane, gate, surface);
+    network.bike?.link(gate, lane, surface);
   }
 }
 

@@ -10,8 +10,17 @@ const cycling = { modes: ["bicycle"] };
 const quaySide = (z: number, belt: CanalBelt) => Math.sign(z - belt.canals.reduce((nearest, canal) =>
   Math.abs(z - nearest.z) < Math.abs(z - canal.z) ? nearest : canal).z);
 
+export function collectorBounds(belt: CanalBelt) {
+  const first = belt.canals[0]!, last = belt.canals.at(-1)!;
+  // A single reach has a terminal loop. The full belt circles both canal mouths.
+  return belt.canals.length === 1
+    ? { left: 0, right: first.crossings.at(-1)!, returnZ: collectorZ - 3.6 }
+    : { left: first.left - 4.3, right: first.right + 4.3, returnZ: last.z + 23.6 };
+}
+
 export function canalRoads(center: StreetGraph, belt: CanalBelt): StreetGraph {
-  const road = new StreetGraph(true);
+  const road = new StreetGraph(true, privateVehicles);
+  const ring = collectorBounds(belt);
   for (const { from, to, surface, section } of center.edges) {
     if (surface === "bike-bridge" || surface === "tram-street") continue;
     if (surface === "quay") {
@@ -19,7 +28,8 @@ export function canalRoads(center: StreetGraph, belt: CanalBelt): StreetGraph {
       road.link(north ? from : to, north ? to : from, surface, section, { modes: privateVehicles });
     } else if (surface === "ring-road") {
       // The rectangular collector circulates clockwise around the bus station.
-      const forward = from[2] === to[2] ? from[2] === collectorZ : from[0] === 0;
+      const forward = from[2] === to[2] ? from[2] === collectorZ :
+        (from[0] === ring.right) === (ring.returnZ > collectorZ);
       road.link(forward ? from : to, forward ? to : from, surface, section, { modes: collectorVehicles });
     } else {
       road.link(from, to, surface, section, { modes: privateVehicles });

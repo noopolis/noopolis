@@ -57,7 +57,7 @@ export function prepareWalkways(network: StreetNetwork, buildings: Iterable<Walk
     let previous = start, at = edge.to === start ? edge.from : edge.to;
     while (true) {
       points.push(at);
-      const choices = [...graph.nodeAt(at)!.out.values()].filter(other => surfaces.has(other.surface) && other.to !== previous);
+      const choices = [...graph.nodeAt(at)!.out.values()].filter(other => !other.transfer && surfaces.has(other.surface) && other.to !== previous);
       const continuations = choices.filter(other => other.surface === edge.surface);
       if (continuations.length !== 1 || choices.some(other => other.surface !== edge.surface && !entrance(other))) break;
       const next = continuations[0]!;
@@ -71,7 +71,7 @@ export function prepareWalkways(network: StreetNetwork, buildings: Iterable<Walk
     }
   }
   for (const edge of graph.edges) {
-    if (marked.has(edge) || !surfaces.has(edge.surface)) continue;
+    if (marked.has(edge) || edge.transfer || !surfaces.has(edge.surface)) continue;
     const back = graph.nodeAt(edge.to)!.out.get(graph.nodeAt(edge.from)!);
     const members: (PathEdge | undefined)[] = [edge, back], before: Point3[] = [], after: Point3[] = [];
     marked.add(edge);
