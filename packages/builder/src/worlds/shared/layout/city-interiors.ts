@@ -245,8 +245,7 @@ export function interiorMesh(place: InteriorPlace, index: number, embedded = fal
     left = -w / 2,
     right = w / 2;
   m.tag(place.id);
-  const plinthTrim = embedded && place.lotWidth !== undefined ? .31 : .61;
-  m.box(0, -0.42, 0, w + plinthTrim, 0.48, d + plinthTrim, "#837c6a");
+  m.box(0, -0.42, 0, w + 0.61, 0.48, d + 0.61, "#837c6a");
   m.box(0, 0.035, 0, w + 0.31, 0.1, d + 0.31, "#dfcfab");
   const hallZ = back + rd + hall / 2;
   const passages: LocalPassage[] = [];

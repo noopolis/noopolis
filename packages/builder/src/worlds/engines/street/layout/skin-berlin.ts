@@ -198,7 +198,6 @@ export function berlinHouse(m: CitySolids, p: StreetBuilding, dressing?: StreetD
     }
   }
   for (const side of [-1, 1] as const) {
-    if (side < 0 ? p.attachedLeft : p.attachedRight) continue;
     for (const wz of [-0.66, 0.66]) {
       framedWindow(m, {
         axis: "x", wallPos: x + side * (w / 2), out: side, along: z + wz, y: upperY, width: 0.48, height: 0.7,

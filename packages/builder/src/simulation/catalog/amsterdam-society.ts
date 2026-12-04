@@ -1,6 +1,6 @@
 // Amsterdam as a world-agnostic society: five real districts, their places, twenty households and the routines that
 // carry residents across bridges and neighborhoods all day. The graph names districts, places and people, never
-// coordinates: the Amsterdam world preset lays it out on canal rows, and any other street world relocates it intact.
+// coordinates: the Amsterdam world preset lays it out on the real map, and any other street world relocates it intact.
 import { applyBlueprint, minuteOf, teamFields } from "@noopolis/model";
 import type { OutdoorPlace, Person, Relation, Society, Team, Trip } from "@noopolis/model";
 import { amsterdamDistricts, amsterdamPlace, amsterdamPlaces, type AmsterdamPlace } from "./amsterdam-places.ts";

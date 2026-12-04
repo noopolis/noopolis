@@ -1,14 +1,14 @@
 {
   "kind": "layout",
   "slug": "amsterdam",
-  "name": "Amsterdam canal rows",
-  "description": "Attached zero-gap canal-house rows along grachten, with narrow pedestrian-only steegjes alleys and tight clinker streets.",
+  "name": "Amsterdam",
+  "description": "The real map of Amsterdam's old centre from OpenStreetMap: places take real buildings, and people walk, cycle, drive and ride trams on the mapped streets and canals.",
   "version": "0.1.0",
   "order": 20,
   "tags": [
     "street",
     "canal",
-    "attached"
+    "map"
   ],
   "engine": "street"
 }

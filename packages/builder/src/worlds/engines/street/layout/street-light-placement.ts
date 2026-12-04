@@ -43,7 +43,7 @@ function clearance(mesh: CitySolids, paths: StreetNetwork, scale: number): Parki
   return blocked;
 }
 
-export function drawStreetLamp(mesh: CitySolids, lamp: StreetLamp, scale: number, nx: number, nz: number, style: FurnitureStyle<"lamp">, architecture?: string): void {
+function drawStreetLamp(mesh: CitySolids, lamp: StreetLamp, scale: number, nx: number, nz: number, style: FurnitureStyle<"lamp">, architecture?: string): void {
   if (architecture === "amsterdam" && style !== "torch") {
     amsterdamLantern(mesh, lamp, scale, nx, nz);
     return;

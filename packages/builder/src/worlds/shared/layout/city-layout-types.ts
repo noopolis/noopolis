@@ -20,12 +20,8 @@ export interface CityPlace {
   x: number;
   z: number;
   side: number;
-  lotWidth?: number;
-  facadeVariant?: number;
   shell?: ParcelShell;
   entrance?: Point3;
-  attachedLeft?: boolean;
-  attachedRight?: boolean;
   group?: Team;
   cityArchitecture?: string;
   childSkin?: string | null;
@@ -39,8 +35,6 @@ export interface CityBlock {
   x: number;
   z: number;
   frontages: CityFrontage[];
-  layout: string;
-  canalBlock?: CanalBlock;
 }
 export interface CityLayout {
   id: string;
@@ -58,7 +52,6 @@ export interface CityLayout {
   channelWidth: number;
   bounds: [number, number, number, number];
   canal: boolean;
-  canalBelt?: CanalBelt;
 }
 
 export interface ParcelShell {
@@ -68,33 +61,4 @@ export interface ParcelShell {
   readonly height: number;
   first: number;
   end: number;
-}
-
-export interface CanalBand {
-  name: string;
-  z: number;
-  left: number;
-  right: number;
-  crossings: number[];
-}
-
-export interface CanalFrontage {
-  side: number;
-  quay: number;
-  facade: number;
-  alleyX: number;
-  gardenZ: number;
-  inland: number;
-}
-
-export interface CanalBlock {
-  left: number;
-  right: number;
-  fronts: CanalFrontage[];
-}
-
-export interface CanalBelt {
-  canals: CanalBand[];
-  park?: { left: number; right: number; z: number };
-  alleys: boolean;
 }

@@ -4,7 +4,6 @@ import { landmarkKind } from "@noopolis/model";
 import { buildingLayout } from "./building-layout.ts";
 import { venueRoomSpec } from "./city-venues.ts";
 import { orgSpecializedRooms } from "./org-interiors.ts";
-import { layOutCanalBelt } from "./amsterdam-layout.ts";
 import { placeParcel } from "./city-parcels.ts";
 import type { CityBlock, CityDistrict, CityLayout, CityPlace, FloorPlace, FloorPlan, FloorRoom } from "./city-layout-types.ts";
 export type { CityBlock, CityDistrict, CityFrontage, CityLayout, CityPlace, EmptyPlan, FloorPlace, FloorPlan, FloorRoom, PlacePlan } from "./city-layout-types.ts";
@@ -203,15 +202,9 @@ export function cityPlaces(s: Society): CityPlaces {
   return { places, districts, groups };
 }
 
-export function cityLayout(s: Society, { alleys = true } = {}): CityLayout {
+export function cityLayout(s: Society): CityLayout {
   const { places, districts, groups } = cityPlaces(s);
   const blocks: CityBlock[] = [];
-  const layoutKind = sceneLayout(s);
-  function districtLayout(id: string): string {
-    for (let group = groups.get(id); group; group = groups.get(group.parentId))
-      if (group.worldLayout) return group.worldLayout;
-    return layoutKind;
-  }
   for (const d of districts.values()) {
     const homes = d.places.filter((p) => p.kind === "house");
     const civic = d.places.filter((p) => p.kind !== "house");
@@ -220,18 +213,14 @@ export function cityLayout(s: Society, { alleys = true } = {}): CityLayout {
       const from = Math.ceil((i * homes.length) / count),
         to = Math.ceil(((i + 1) * homes.length) / count);
       blocks.push({ district: d, homes: homes.slice(from, to), civic: civic.slice(i * 2, i * 2 + 2),
-        x: 0, z: 0, frontages: [], layout: districtLayout(d.id) });
+        x: 0, z: 0, frontages: [] });
     }
   }
-  const belt = blocks.some(block => block.layout === "amsterdam") ? layOutCanalBelt(blocks, alleys) : undefined;
-  const grid = belt ?? cityGrid(blocks.length);
+  const grid = cityGrid(blocks.length);
   const { width, depth, xs, zs } = grid;
   blocks.forEach((b, index) => {
-    if (b.layout === "amsterdam") return;
-    if (!belt) {
-      b.x = xs[index % xs.length]!;
-      b.z = zs[Math.floor(index / xs.length)]!;
-    }
+    b.x = xs[index % xs.length]!;
+    b.z = zs[Math.floor(index / xs.length)]!;
     b.frontages = [-1, 1].map((side, row) => {
       // Vary where the public building meets the street on each side of the block.
       const civicSlot = (5 + index * 2 + row * 3) % 6;
@@ -259,14 +248,6 @@ export function cityLayout(s: Society, { alleys = true } = {}): CityLayout {
   });
   for (const d of districts.values()) {
     const local = blocks.filter((b) => b.district === d);
-    if (belt) {
-      d.bounds = [
-        Math.min(...local.map(b => b.canalBlock!.left)), Math.max(...local.map(b => b.canalBlock!.right)),
-        Math.min(...local.flatMap(b => b.canalBlock!.fronts.length ? b.canalBlock!.fronts.map(f => f.inland) : [b.z - depth / 2])),
-        Math.max(...local.flatMap(b => b.canalBlock!.fronts.length ? b.canalBlock!.fronts.map(f => f.inland) : [b.z + depth / 2])),
-      ];
-      continue;
-    }
     d.bounds = [
       Math.min(...local.map((b) => b.x)) - width / 2,
       Math.max(...local.map((b) => b.x)) + width / 2,
@@ -274,17 +255,16 @@ export function cityLayout(s: Society, { alleys = true } = {}): CityLayout {
       Math.max(...local.map((b) => b.z)) + depth / 2,
     ];
   }
-  for (const block of blocks) for (const place of [...block.homes, ...block.civic])
-    placeParcel(place, block.layout === "amsterdam");
+  for (const block of blocks) for (const place of [...block.homes, ...block.civic]) placeParcel(place);
   return {
     ...grid,
     id: s.id,
-    layout: layoutKind,
+    layout: sceneLayout(s),
     places,
     districts,
     architecture: sceneArchitecture(s, s, groups),
     blocks,
-    canal: s.cityLandscape !== "park" || !!belt,
+    canal: s.cityLandscape !== "park",
   };
 }
 

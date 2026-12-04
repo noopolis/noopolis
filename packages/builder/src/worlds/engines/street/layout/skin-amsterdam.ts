@@ -3,7 +3,7 @@
 // moored houseboats (woonboten) and canal sloops, and red clinker bike-lane accents.
 import { academicRoof, fanlight, shopAwning, warehouseShutter } from "./amsterdam-civic-art.ts";
 import { parcelSeed as seed } from "../../../shared/layout/city-parcels.ts";
-import { parkedFiets } from "./amsterdam-canal-life.ts";
+import { parkedFiets } from "./amsterdam-fiets.ts";
 import { parcelWalls } from "./parcel-walls.ts";
 import { illuminated } from "../../../shared/layout/city-solids.ts";
 import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
@@ -168,15 +168,13 @@ function canalRoof(
 /** Draws a grachtenpand with a parcel-specific gable, tall mullioned windows and a hoisting beam. */
 export function amsterdamHouse(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing): void {
   const k = seed(p.id), x = p.x, z = p.z, front = -p.side;
-  const rowHouse = p.lotWidth !== undefined;
-  const attL = !!p.attachedLeft, attR = !!p.attachedRight;
   const { width: w, depth: d, base, height: h } = p.shell;
   const [doorX, doorY] = p.entrance;
   const y = .33;
   const brick = brickWalls[k % brickWalls.length] ?? brickWalls[0];
   const doorCol = doorColors[(k >>> 3) % doorColors.length] ?? doorColors[0];
   const roof = roofSlates[(k >>> 5) % roofSlates.length] ?? roofSlates[0];
-  const gable = [steppedGable, bellGable, neckGable, spoutGable, corniceGable][p.facadeVariant ?? k % 3]!;
+  const gable = [steppedGable, bellGable, neckGable, spoutGable, corniceGable][k % 3]!;
   const out: 1 | -1 = front > 0 ? 1 : -1;
   const wallZ = z + front * (d / 2);
 
@@ -184,34 +182,33 @@ export function amsterdamHouse(m: CitySolids, p: StreetBuilding, dressing?: Stre
   const rightX = x + w / 2;
   const bodyW = rightX - leftX;
   const bodyX = (leftX + rightX) / 2;
-  const plinthL = attL ? leftX : x - w / 2 - 0.06;
-  const plinthR = attR ? rightX : x + w / 2 + 0.06;
+  const plinthL = x - w / 2 - 0.06;
+  const plinthR = x + w / 2 + 0.06;
   const plinthW = plinthR - plinthL;
   const plinthX = (plinthL + plinthR) / 2;
-  const capL = attL ? leftX : x - w / 2 - 0.075;
-  const capR = attR ? rightX : x + w / 2 + 0.075;
+  const capL = x - w / 2 - 0.075;
+  const capR = x + w / 2 + 0.075;
 
   p.shell.first = m.vertexCount;
   m.tag(p.id);
 
   // Subtle shadow and clinker entry apron.
-  m.ground(x, z + front * (rowHouse ? 1.94 : 2.04), Math.min(0.92, bodyW), rowHouse ? 0.92 : 1.38, y + 0.022, "#b58b73");
-  // Belgian bluestone plinth (plint), flush on attached party-wall sides.
+  m.ground(x, z + front * 2.04, Math.min(0.92, bodyW), 1.38, y + 0.022, "#b58b73");
+  // Belgian bluestone plinth (plint).
   m.box(plinthX, y, z, plinthW, 0.18, d + 0.12, BLUESTONE_DARK);
   m.box((capL + capR) / 2, y + 0.16, z, capR - capL, 0.04, d + 0.15, BLUESTONE);
-  // Main tall brick canal-house body with independent inner half-walls strictly inside this parcel's span.
+  // Main tall brick canal-house body.
   parcelWalls(m, p, base, h, brick);
-  // Crisp white wooden cornice band below the gable, clamped on attached sides.
+  // Crisp white wooden cornice band below the gable.
   const eave = base + h;
   m.box(plinthX, eave - 0.06, z, plinthW, 0.1, d + 0.12, TRIM_WHITE);
 
   // Front and rear gables screen the pitched roof inside the parcel bounds.
   const gableRise = 1.18 + (k % 3) * 0.12;
-  const gableW = attL || attR ? bodyW - 0.08 : w;
   const frontGableZ = wallZ - front * 0.06;
   const rearGableZ = z - front * (d / 2 - 0.06);
-  gable(m, bodyX, eave, frontGableZ, gableW, gableRise, brick);
-  gable(m, bodyX, eave, rearGableZ, gableW, gableRise, brick);
+  gable(m, bodyX, eave, frontGableZ, w, gableRise, brick);
+  gable(m, bodyX, eave, rearGableZ, w, gableRise, brick);
   canalRoof(m, bodyX, eave, z, bodyW, d, gableRise, roof, plinthL, plinthR);
   hoistingBeam(m, bodyX, eave + gableRise * 0.78, wallZ, front);
 
@@ -258,15 +255,14 @@ export function amsterdamHouse(m: CitySolids, p: StreetBuilding, dressing?: Stre
     }
   }
 
-  // The garden elevation faces the opposite quay on double-sided islands.
+  // The garden elevation.
   const rear = z-front*d/2;
   for (const wx of [-.24,.24]) for (const wy of [base+.35,base+1.6]) {
     framedWindow(m, { axis: "z", wallPos: rear, out: out === 1 ? -1 : 1, along: x+wx*w, y: wy,
       width: .56, height: .83, frame: TRIM_WHITE, sill: BLUESTONE, glass: "#4b6469" });
   }
-  // Side windows only on exposed end-of-row or alley flanks (never on attached party walls).
+  // Side windows on both flanks.
   for (const side of [-1, 1] as const) {
-    if ((side === -1 && attL) || (side === 1 && attR)) continue;
     for (const wz of [-0.82, 0.78]) {
       framedWindow(m, {
         axis: "x", wallPos: x + side * (w / 2), out: side, along: z + wz, y: base + 0.48,

@@ -1,4 +1,3 @@
-import { waterPolygons } from "./amsterdam-water.ts";
 import { districtFootprints, placeDistrictFootprints } from "./street-district-footprints.ts";
 import type { FootprintCity } from "./street-district-footprints.ts";
 import { composeStreetNetwork, streetNetwork } from "./street-network.ts";
@@ -37,8 +36,8 @@ export function metropolisScene(project: Society, furniture = true, includeDistr
   return furniture ? furnishTransit(city, project, dressing) : city;
 }
 
-export function neighborhoodScene(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing, options?: { alleys?: boolean }): StreetScene {
-  const layout: NeighborhoodLayout = cityLayout(project, options);
+export function neighborhoodScene(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing): StreetScene {
+  const layout: NeighborhoodLayout = cityLayout(project);
   layout.publicTransport = project.liveSession?.publicTransport;
   layout.authoredServices = authoredPublicServices(project);
   const mesh = streetMesh(layout, dressing);
@@ -59,22 +58,8 @@ export function neighborhoodScene(project: Society, furniture = true, includeDis
       sites.push(site);
     }
   }
-  const city: StreetScene = { ...layout, streetPaths, blocks: [], height: layout.canalBelt ? 6.4 : 5.1,
-    residentScale: .7, mesh, buildings, places, memberships };
-  if (layout.canalBelt) {
-    city.waterPolygons = waterPolygons(layout.canalBelt);
-    delete city.channelX;
-  }
-  if (includeDistricts) {
-    const footprintBlocks = layout.blocks.map(block => {
-      const belt = block.canalBlock;
-      if (!belt?.fronts.length) return block;
-      const parcels: StreetBounds[] = belt.fronts.map(({ facade, inland }) =>
-        [belt.left, belt.right, Math.min(facade, inland), Math.max(facade, inland)]);
-      return { ...block, parcels };
-    });
-    city.districtFootprints = districtFootprints(footprintCity(city), footprintBlocks);
-  }
+  const city: StreetScene = { ...layout, streetPaths, blocks: [], height: 5.1, residentScale: .7, mesh, buildings, places, memberships };
+  if (includeDistricts) city.districtFootprints = districtFootprints(footprintCity(city), layout.blocks);
   return furniture ? furnishTransit(city, project, dressing) : city;
 }
 

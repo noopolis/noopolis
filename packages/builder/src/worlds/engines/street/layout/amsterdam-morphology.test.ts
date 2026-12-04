@@ -8,17 +8,13 @@ import {
 import { canalWard, registryDocument } from "../../../../simulation/catalog/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { skins } from "../../../contract/skins.ts";
-import { canalWidth } from "../../../shared/layout/amsterdam-layout.ts";
 import * as cityLayoutModule from "../../../shared/layout/city-layout.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
-import { asMesh } from "../../../shared/three/city-mesh.ts";
-import { cutawayBuilder } from "../../../shared/three/city-cutaway.ts";
 import { drawnStreetModel } from "../three/street-drawing.ts";
-import { bridgeHalfSpan, bridgeSidewalkOffset, quayRoadOffset } from "./amsterdam-paths.ts";
 import { amsterdamMapScene } from "./amsterdam-map-scene.ts";
 import { neighborhoodScene } from "./street-models.ts";
 import { createStreetRouter } from "./street-paths.ts";
-import type { Point3, StreetNetwork } from "./street-path-types.ts";
+import type { StreetNetwork } from "./street-path-types.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 
 interface CompiledRoute {
@@ -57,9 +53,8 @@ function compileWorld(project: Society): { source: string; world: CompiledWorld 
   return { source, world: parse(source) as CompiledWorld };
 }
 
-function parcel({ id, x, z, side, entrance, lotWidth, attachedLeft, attachedRight,
-  shell: { width, depth, base, height } }: StreetBuilding) {
-  return { id, x, z, side, width, depth, base, height, lotWidth, entrance, attachedLeft, attachedRight };
+function parcel({ id, x, z, side, entrance, shell: { width, depth, base, height } }: StreetBuilding) {
+  return { id, x, z, side, width, depth, base, height, entrance };
 }
 
 function streetGeometry(network: StreetNetwork) {
@@ -88,7 +83,7 @@ test.each([6, 50])("Ward %i keeps byte-identical parcel geometry, networks and S
   }
 });
 
-test("Tokyo and Berlin skins retain districts, and explicit district layouts can differ", () => {
+test("Tokyo and Berlin skins retain districts, and a district asking for the Amsterdam layout in a grid world is a grid district", () => {
   const project = asAmsterdam(canalWard(20));
   const district = must(project.teams.find(t => t.id === "lockside"));
   const other = must(project.teams.find(t => t.id === "reedbank"));
@@ -100,154 +95,24 @@ test("Tokyo and Berlin skins retain districts, and explicit district layouts can
     assert.ok(layout.districts.has(id));
     assert.equal(layout.places.has(id), false);
   }
-  assert.ok(layout.blocks.filter(b => b.homes.length).every(b => b.homes.length === 10 && b.layout === "amsterdam"));
-  district.worldLayout = "city";
-  const mixed = cityLayout(project);
-  const plain = must(mixed.blocks.find(b => b.district.id === district.id));
-  const canal = must(mixed.blocks.find(b => b.district.id === other.id));
-  assert.equal(plain.layout, "city");
-  assert.ok(plain.homes.every(p => p.lotWidth === undefined));
-  assert.equal(canal.layout, "amsterdam");
-  assert.deepEqual(new Set(canal.homes.map(p => p.lotWidth)), new Set([2.3, 2.7, 3.1]));
-  const scene = neighborhoodScene(project, false);
-  const route = createStreetRouter(scene);
-  for (const mode of ["walk", "drive", "cycle"]) assert.ok(route(plain.homes[0]!.id, canal.homes[0]!.id, mode), mode);
+  assert.ok(layout.blocks.filter(b => b.homes.length).every(b => b.homes.length === 10));
 
+  // Only a whole world runs on the real map; inside a grid world the district keeps the grid (and may dress it).
   applyBlueprint(project, project, "city");
+  const lots = (city: ReturnType<typeof cityLayout>) => [...city.places.values()].map(({ id, x, z, side, shell, entrance }) =>
+    ({ id, x, z, side, shell, entrance }));
+  const grid = cityLayout(project), drawnGrid = neighborhoodScene(project, false);
   other.worldLayout = "amsterdam";
-  assert.ok(cityLayout(project).canalBelt, "a district can bring the canal belt into a City layout");
-});
-
-test("Ward 6 fronts both sides of its canal and every bridge serves both banks", () => {
-  const project = asAmsterdam(canalWard(6));
-  const layout = cityLayout(project), belt = must(layout.canalBelt);
-  assert.equal(belt.canals.length, 1);
-  assert.ok(canalWidth >= 9.5 && canalWidth <= 10.5);
-  const { z, crossings } = belt.canals[0]!;
-  assert.ok(crossings.length >= 2);
-  const scene = neighborhoodScene(project, true), network = scene.streetPaths;
-  const houses = [...scene.buildings.values()].filter(b => b.kind === "house");
-  for (const side of [-1, 1]) {
-    const bank = houses.filter(h => h.side === side);
-    assert.equal(bank.length, 3);
-    const frontage = must(layout.blocks[0]!.canalBlock?.fronts.find(f => f.side === side));
-    for (const house of bank) {
-      assert.ok((house.entrance[2] - z) * side > canalWidth / 2);
-      assert.ok((house.entrance[2] - house.z) * side < 0);
-      assert.ok((frontage.quay - z) * side < (house.entrance[2] - z) * side);
-      assert.ok(house.shell.depth >= 4.8 && house.shell.depth <= 5.4);
-      assert.ok(house.shell.height >= 3.4 && house.shell.height <= 4.3);
-    }
-    const civic = [...scene.buildings.values()].filter(b => b.kind !== "house" && b.side === side);
-    assert.equal(civic.length, 1);
-    assert.ok((civic[0]!.entrance[2] - civic[0]!.z) * side < 0);
-    const garden = frontage.gardenZ;
-    assert.ok(network.walk.edges.some(e => e.surface === "courtyard" && e.from[2] === garden));
-    assert.ok(network.roads.every(r => !r.points.every(p => p[2] === garden)));
-  }
-  const route = createStreetRouter(scene);
-  const [north, south] = [-1, 1].map(side => houses.find(h => h.side === side)!);
-  const direct = must(route(north!.id, south!.id, "bicycle"));
-  assert.ok(direct.legs.some(e => e.mode === "cycle" && e.surface === "bike-bridge"));
-  const drive = must(route(north!.id, south!.id, "car"));
-  assert.ok(drive.legs.some(e => e.surface === "access-bridge"));
-  assert.ok(network.road.edges.every(e => e.surface !== "bike-bridge"));
-  const other = houses.filter(h => h.side === -1)[1]!;
-  const cycle = must(route(other.id, north!.id, "bicycle"));
-  assert.ok(cycle.legs.some(e => e.surface === "bike-path" && e.from[0] > e.to[0]));
-  assert.ok(cycle.length < must(route(other.id, north!.id, "car")).length);
-  assert.ok(network.road.edges.filter(e => e.surface === "quay").every(e =>
-    (e.to[0]-e.from[0]) * Math.sign(z-e.from[2]) > 0));
-  const boat = must(network.river.paths(network.stops.boat![0]!.ride, "boat").to(network.stops.boat!.at(-1)!.ride));
-  assert.equal(boat.filter(e => e.bridgeClearance !== undefined).length, 2);
-  assert.ok(route(north!.id, south!.id, "boat")?.legs.some(e => e.mode === "boat"));
-  const arch = boat.find(e => e.bridgeClearance !== undefined)!;
-  arch.bridgeClearance = .5;
-  assert.throws(() => createStreetRouter(scene), /bridge clearance/);
-  assert.equal(network.river.paths(arch.from, "boat").to(arch.to), null);
-  const reach = boat.find(e => e.surface === "waterway" && e.to[0] !== e.from[0] && e.to[2] !== e.from[2])!;
-  assert.ok(Math.abs(Math.atan2(reach.to[2]-reach.from[2],reach.to[0]-reach.from[0])*180/Math.PI-15.5) < .001);
-  const commutes = Object.values(compileWorld(project).world.routes);
-  assert.ok(commutes.some(trip => trip.mode === "walk" && route(trip.from, trip.to, "walk")?.legs.some(leg => leg.surface?.endsWith("-bridge"))));
-  for (const x of crossings) {
-    const wx = x + bridgeSidewalkOffset, sample = (side: number): Point3 => [wx, 0, z + side * bridgeHalfSpan];
-    const bridge = must(network.walk.paths(sample(-1)).to(sample(1)));
-    assert.ok(bridge.some(edge => edge.surface.endsWith("-bridge")));
-    assert.ok(Number.isFinite(network.walk.paths(sample(-1)).distance(north!.entrance)));
-    assert.ok(Number.isFinite(network.walk.paths(sample(1)).distance(south!.entrance)));
-    const road = must(network.roads.find(r => r.surface === "bridge" && r.points[0]?.[0] === x));
-    assert.ok(road.points[0]![2] < z - canalWidth / 2 && road.points.at(-1)![2] > z + canalWidth / 2);
-    for (const [side, house] of [[-1, north!], [1, south!]] as const) {
-      const end: Point3 = [x, 0, z + side * quayRoadOffset];
-      assert.ok(Number.isFinite(network.road.paths(end).distance(must(network.ports.get(house.id)?.drive))));
-    }
-  }
-});
-
-test("attached Amsterdam canal houses share a 0m parcel boundary and open independent inner half-wall cutaways", () => {
-  const project = asAmsterdam(canalWard(6));
-  const scene = neighborhoodScene(project, false, false, { ...letters, architecture: "amsterdam" });
-  const mesh = asMesh(scene.mesh);
-
-  const houses = [...scene.buildings.values()].filter((b) => b.kind === "house");
-  assert.equal(houses.length, 6);
-
-  // Locate two attached adjacent row houses on the same frontage.
-  const left = houses.find((h) => h.attachedRight && h.lotWidth !== undefined);
-  assert.ok(left, "expected at least one row house with an attached right neighbor");
-  assert.deepEqual(new Set(houses.map(h => h.facadeVariant)), new Set([0, 1, 2, 3, 4]));
-  for (const side of [-1, 1]) {
-    const row = houses.filter(h => h.side === side).sort((a, b) => a.x - b.x);
-    assert.ok(row.every((h, i) => !i || row[i-1]!.facadeVariant !== h.facadeVariant));
-    assert.deepEqual(new Set(row.map(h => h.lotWidth)), new Set([2.3, 2.7, 3.1]));
-  }
-  const lotWidth = must(left.lotWidth);
-  const right = houses.find(
-    (h) => h.id !== left.id && h.side === left.side && Math.abs(h.x - left.x - (lotWidth + must(h.lotWidth))/2) < 1e-6,
-  );
-  assert.ok(right, "expected matching adjacent attached neighbor at exact 0m side gap");
-  assert.equal(right.attachedLeft, true);
-  assert.notEqual(left.lotWidth, right.lotWidth);
-
-  const boundaryX = left.x + lotWidth / 2;
-  assert.ok(Math.abs(boundaryX - (right.x - must(right.lotWidth) / 2)) < 1e-9, "0m shared parcel boundary");
-
-  // Every face of each house stays strictly inside its own half of the party boundary.
-  const leftOwner = must(mesh.owners.get(left.id));
-  const rightOwner = must(mesh.owners.get(right.id));
-  assert.ok(leftOwner.max[0]! <= boundaryX + 1e-9, "left house geometry never bleeds across boundary");
-  assert.ok(rightOwner.min[0]! >= boundaryX - 1e-9, "right house geometry never bleeds across boundary");
-  assert.ok(
-    left.shell.end <= right.shell.first || right.shell.end <= left.shell.first,
-    "attached houses own disjoint mesh vertex spans",
-  );
-
-  // Snapshot neighbor faces before opening cutaways.
-  const rightFacesBefore = rightOwner.faces.length;
-  const leftFacesBefore = leftOwner.faces.length;
-  const cut = cutawayBuilder(mesh);
-
-  for (const yaw of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) {
-    const openLeft: ReturnType<typeof cut> = cut(left, 0, 1, yaw);
-    assert.ok(openLeft, "left house opens cleanly");
-    assert.equal(openLeft.first, left.shell.first);
-    assert.equal(openLeft.end, left.shell.end);
-    assert.equal(must(mesh.owners.get(right.id)).faces.length, rightFacesBefore, "opening left house leaves right neighbor intact");
-    for (const face of openLeft.inside.faces) for (const p of face.points) {
-      assert.ok(Math.abs(p[0]! - left.x) <= lotWidth / 2 + 1e-6);
-      assert.ok(Math.abs(p[2]! - left.z) <= left.shell.depth / 2 + 1e-6);
-    }
-    assert.ok(openLeft.mesh.owners.has(left.id));
-    assert.equal(openLeft.mesh.owners.has(right.id), false, "left cutaway mesh never claims neighbor faces");
-
-    const openRight: ReturnType<typeof cut> = cut(right, 0, 1, yaw);
-    assert.ok(openRight, "right house opens cleanly");
-    assert.equal(openRight.first, right.shell.first);
-    assert.equal(openRight.end, right.shell.end);
-    assert.equal(must(mesh.owners.get(left.id)).faces.length, leftFacesBefore, "opening right house leaves left neighbor intact");
-    assert.ok(openRight.mesh.owners.has(right.id));
-    assert.equal(openRight.mesh.owners.has(left.id), false, "right cutaway mesh never claims neighbor faces");
-  }
+  assert.equal(sceneLayout(project), "city");
+  const asked = cityLayout(project);
+  assert.deepEqual(lots(asked), lots(grid));
+  assert.deepEqual(asked.blocks.map(b => [b.district.id, b.x, b.z, b.frontages]), grid.blocks.map(b => [b.district.id, b.x, b.z, b.frontages]));
+  const asking = neighborhoodScene(project, false);
+  assert.deepEqual([...asking.buildings.values()].map(parcel), [...drawnGrid.buildings.values()].map(parcel));
+  const ways = ({ walk, road, roads, walkways }: StreetNetwork) => JSON.stringify([walk.edges, road.edges, roads, walkways]);
+  assert.equal(ways(asking.streetPaths), ways(drawnGrid.streetPaths));
+  const route = createStreetRouter(asking), home = (id: string) => must(grid.blocks.find(b => b.district.id === id)?.homes[0]).id;
+  for (const mode of ["walk", "drive", "cycle"]) assert.ok(route(home(district.id), home(other.id), mode), mode);
 });
 
 test("Ward 50 on the real map resolves every compiled trip on its network", () => {

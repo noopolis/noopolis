@@ -197,7 +197,6 @@ export function tokyoHouse(m: CitySolids, p: StreetBuilding, dressing?: StreetDr
   }
 
   for (const side of [-1, 1] as const) {
-    if (side < 0 ? p.attachedLeft : p.attachedRight) continue;
     for (const wz of [-0.66, 0.62]) {
       framedWindow(m, {
         axis: "x", wallPos: x + side * (w / 2), out: side, along: z + wz, y: base + 0.46, width: 0.54, height: 0.58,
