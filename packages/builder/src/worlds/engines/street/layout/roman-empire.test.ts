@@ -20,11 +20,11 @@ test("Roman Empire is a valid editable society with real nested cities, families
   validateSociety(project);
   assert.deepEqual(project, registryWorld("society/roman-empire"));
   assert.equal(project.sceneRenderer, "roman-empire");
-  assert.equal(project.cityArchitecture, "roman");
+  assert.equal(project.worldLayout, "roman-empire");
   for (const id of ["rome", "ostia", "pompeii"]) {
     const city = must(project.teams.find(group => group.id === id));
-    assert.equal(city.sceneRenderer, "metropolis");
-    assert.equal(city.cityArchitecture, undefined);
+    assert.equal(city.sceneRenderer, "roman-empire");
+    assert.equal(city.worldLayout, "metropolis");
     const children = project.teams.filter(group => group.parentId === city.id);
     assert.deepEqual([...new Set(children.map(group => group.groupType))], ["Household", "Organization"]);
     const has = (person: { teamIds: string[] }, type: string) => children.some(group => group.groupType === type && person.teamIds.includes(group.id));

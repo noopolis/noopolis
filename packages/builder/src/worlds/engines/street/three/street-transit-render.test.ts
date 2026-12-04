@@ -84,7 +84,7 @@ test("stations, tracks and waiting riders occupy the actual signed terminal, inc
     project.worldFiles={Simfile:stringify(world)};
     const restored=need([...need(metropolisScene(project).transit).stations.values()].find(s=>s.terminal));
     assert.equal(restored.name,terminal.name); assert.ok(close(restored.ride,terminal.ride));
-    project.cityArchitecture="roman"; delete project.worldFiles; need(project.liveSession).publicTransport=options(mode);
+    project.layoutFamily="roman"; delete project.worldFiles; need(project.liveSession).publicTransport=options(mode);
     assert.equal(metropolisScene(project).transit?.stations.size,0);
   }
 });

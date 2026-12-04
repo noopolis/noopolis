@@ -42,7 +42,7 @@ test("Metropolis stacks the Ward households without changing a resident's real d
 
 test("Roman architecture shares the layout and switches the exterior mesh", () => {
   const project = canalWard(3);
-  const modern = metropolisScene(project), roman = metropolisScene({ ...project, cityArchitecture: "roman" });
+  const modern = metropolisScene(project), roman = metropolisScene({ ...project, layoutFamily: "roman" });
   assert.deepEqual(roman.bounds, modern.bounds);
   assert.deepEqual([...roman.places].map(([id, p]) => [id, p.floor, p.building.x, p.building.z]),
     [...modern.places].map(([id, p]) => [id, p.floor, p.building.x, p.building.z]));
@@ -53,7 +53,7 @@ test("Roman architecture shares the layout and switches the exterior mesh", () =
 
 test("The busiest modern workplaces shape the skyline without losing any seats", () => {
   const project = canalWard();
-  const modern = metropolisScene(project), roman = metropolisScene({ ...project, cityArchitecture: "roman" });
+  const modern = metropolisScene(project), roman = metropolisScene({ ...project, layoutFamily: "roman" });
   const towers = [...modern.buildings.values()].filter(p => p.tower);
   const homes = [...modern.buildings.values()].filter(p => p.kind === "house");
   const height = (scene: StreetScene, building: StreetBuilding): number =>

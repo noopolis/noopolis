@@ -23,7 +23,7 @@ function separation(p: Point3, e: { from: Point3; to: Point3 }): number {
 test("modern posts and Roman oil lamps stand beside sidewalk crossings, outside all walking and bus paths", () => {
   for (const scene of [metropolisScene, neighborhoodScene]) for (const era of ["modern", "roman"]) {
     const project = canalMetropolis(2);
-    project.cityArchitecture = era;
+    project.worldLayout = era === "roman" ? "roman-empire" : "city";
     const city = scene(project), paths = city.streetPaths, lamps = paths.lamps;
     assert.ok(lamps.length >= 2);
     assert.ok(lamps.some((l: StreetLamp) => paths.walk.edges.some((e: PathEdge) => e.surface === "crossing" && separation(l.center, e) < l.radius)));

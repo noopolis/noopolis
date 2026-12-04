@@ -69,7 +69,7 @@ test("custom roles use the workplace's tools across names and architectural over
   person.role = "Storekeeper";
   assert.equal(need(interior(project, "ostia", "ostia-workplace").seats.find(s => s.p === person), "seat").station, "Grain measure");
   const home = need(project.teams.find(t => t.id === "ostia-household"), "ostia-household");
-  project.teams.push({ ...home, id: "another-home", cityArchitecture: "modern" });
+  project.teams.push({ ...home, id: "another-home", worldLayout: "city" });
   const neighbor = { ...person, id: "another-resident", teamIds: ["another-home"] };
   project.people.push(neighbor);
   const oldFloor = interior(project, "ostia", home.id);
@@ -94,7 +94,7 @@ test("a nested building uses the same furnishings as its city, and reads the loc
     assert.equal(hasMonitor(floor), false);
   }
   work.buildingUse = "office";
-  work.cityArchitecture = "modern";
+  work.worldLayout = "building";
   assert.ok(hasMonitor(floorFor()));
   assert.ok(hasMonitor(interior(project, "ostia", work.id)));
 });

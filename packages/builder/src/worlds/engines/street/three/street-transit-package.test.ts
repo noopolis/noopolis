@@ -162,7 +162,7 @@ test("a region allocates the total bus fleet across its towns and one consist to
   const paths = streetNetwork();
   for (const [i, type] of ["modern", "modern", "roman"].entries()) {
     const project = smallCity({ rail: { mode: "tram" } });
-    project.cityArchitecture = type;
+    project.layoutFamily = type;
     const city = metropolisScene(project, false);
     composeStreetNetwork(paths, city.streetPaths, "town-" + i, ([x, y, z]) => [x + i * 160, y, z]);
   }
