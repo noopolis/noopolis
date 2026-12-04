@@ -1,0 +1,138 @@
+{
+  "kind": "skin",
+  "slug": "tokyo",
+  "name": "Tokyo",
+  "description": "Crisp ceramic mid-rises, steel balconies, glowing vertical kanban signs, paper lanterns and charcoal urban streets.",
+  "version": "0.1.0",
+  "order": 36,
+  "tags": [
+    "street",
+    "modern",
+    "tokyo"
+  ],
+  "look": {
+    "engine": "street",
+    "artSet": "tokyo"
+  },
+  "picker": {
+    "tab": "Tokyo",
+    "icon": "home"
+  },
+  "preview": "society/canal-ward",
+  "vocabulary": {
+    "district": "ward",
+    "neighborhood": "chome",
+    "street": "dori",
+    "park": "koen",
+    "shop": "shoten",
+    "cafe": "kissaten"
+  },
+  "transport": {
+    "walk": {
+      "name": "Walk"
+    },
+    "bicycle": {
+      "name": "Mamachari"
+    },
+    "car": {
+      "name": "Kei car"
+    },
+    "boat": {
+      "name": "Water bus"
+    },
+    "bus": {
+      "name": "Toei bus"
+    },
+    "train": {
+      "name": "Yamanote train"
+    },
+    "tram": {
+      "name": "Toden tram"
+    }
+  },
+  "networks": {},
+  "places": {
+    "city-hall": {
+      "name": "Ward office",
+      "model": "clock-tower-hall"
+    },
+    "courthouse": {
+      "name": "District court",
+      "model": "columned-courthouse"
+    },
+    "police-station": {
+      "name": "Koban",
+      "model": "police-station"
+    },
+    "fire-station": {
+      "name": "Fire station",
+      "model": "bay-door-firehouse"
+    },
+    "hospital": {
+      "name": "Hospital",
+      "model": "glass-hospital"
+    },
+    "post-office": {
+      "name": "Post office",
+      "model": "post-office"
+    },
+    "temple": {
+      "name": "Shrine",
+      "model": "spire-temple"
+    },
+    "theater": {
+      "name": "Kabuki theater",
+      "model": "playhouse"
+    },
+    "stadium": {
+      "name": "Dome stadium",
+      "model": "stadium-bowl"
+    },
+    "baths": {
+      "name": "Sento",
+      "model": "bathhouse"
+    },
+    "bank": {
+      "name": "Bank",
+      "model": "bank-hall"
+    },
+    "museum": {
+      "name": "Museum",
+      "model": "gallery-museum"
+    },
+    "library": {
+      "name": "Library",
+      "model": "reading-library"
+    },
+    "archive": {
+      "name": "Records hall",
+      "model": "records-hall"
+    },
+    "plaza": {
+      "name": "Station plaza",
+      "model": "town-square"
+    }
+  },
+  "characters": {
+    "roles": {
+      "civilian": {
+        "outfit": "plain"
+      },
+      "police": {
+        "outfit": "police-uniform"
+      },
+      "government": {
+        "outfit": "suit"
+      },
+      "judge": {
+        "outfit": "judge-robe"
+      }
+    },
+    "places": {
+      "police-station": "police-uniform",
+      "courthouse": "judge-robe",
+      "city-hall": "suit",
+      "bank": "suit"
+    }
+  }
+}

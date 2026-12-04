@@ -34,7 +34,9 @@ const still = { x: 0, y: 0 };
 // In steps: the drawn scene, the WebGL context and its buffer, then the controls with the first frame (nothing shows before it).
 export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions: shared, dressing }: WorldMount): MountSteps {
   const ui = world as StreetUi, actions = shared as StreetActions; // open records: this engine reads the fields it keeps in them
-  const skin = sceneLayout(project), build = drawnStreetModel(skin, dressing, dressedArchitecture(project, dressing.artSet));
+  const skin = sceneLayout(project);
+  const art = dressedArchitecture(project, dressing.artSet) ?? (dressing.artSet !== "modern" && dressing.artSet !== "roman" ? dressing.artSet : undefined);
+  const build = drawnStreetModel(skin, dressing, art);
   if (!build) throw new Error("No street scene for " + skin);
   const city = build(project);
   const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
