@@ -90,6 +90,11 @@
 .city-pane .orbit-space.over-district:not(.dragging) { cursor: pointer; }
 .city-district:hover, .city-building:hover { outline: 2px solid var(--city-district-ring-2); outline-offset: 1px; }
 .city-building { color: var(--city-building-ink); background: var(--city-building-fill); border: 1px solid var(--city-building-line); }
+.city-landmark {
+  padding: 2px 6px; border-radius: 3px; font: 600 var(--text-label) var(--sans, sans-serif); color: var(--city-district-ink-2);
+  background: var(--city-district-fill); border: 1px solid var(--city-district-line); opacity: .86; pointer-events: none;
+  white-space: nowrap;
+}
 .city-building .icon { width: 12px; height: 12px; flex: none; color: var(--city-icon-ink-3); }
 .city-building.school .icon { color: var(--city-icon-ink-4); }
 .city-building span, .city-connections span { overflow: hidden; text-overflow: ellipsis; }

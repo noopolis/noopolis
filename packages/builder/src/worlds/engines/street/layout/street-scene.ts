@@ -6,7 +6,7 @@ import type { ParcelShell } from "../../../shared/layout/city-layout-types.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { Point2, Point3, StreetNetwork } from "./street-path-types.ts";
-import type { StreetRoute } from "./street-router-types.ts";
+import type { RouteService, StreetRoute } from "./street-router-types.ts";
 import type { TransitHub } from "./street-transit-hub.ts";
 import type { MetropolisLayout as LaidOutMetropolis } from "../../../shared/layout/metropolis-types.ts";
 
@@ -209,6 +209,10 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   waterPolygons?: Point2[][];
   // A real-map world: the map buildings the scene draws itself as places; the view draws every other one.
   mapSkip?: ReadonlySet<number>;
+  // Vehicles that only decorate the map (trains through a station), moved by the clock alone.
+  scenery?: RouteService[];
+  // Named buildings of a real map that are not places (a station, churches), labelled where they stand.
+  landmarks?: { name: string; at: Point3 }[];
 };
 
 // The metropolis layout hands its buildings over before any is built. The solid builders fill in each shell span,

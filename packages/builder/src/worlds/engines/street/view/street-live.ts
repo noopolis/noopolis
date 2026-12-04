@@ -156,7 +156,13 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           nextStopName: body.nextStop === undefined ? undefined : stops?.get(body.nextStop), at: body.at.slice(0, 3), heading: body.at[3], scale };
       });
       const ambient = !nativeRail && city.transit?.odometer !== false ? streetServices(router, layer.frame?.trafficDistance, scale) : [];
-      traffic = [...visible, ...fleet.poses(cars, residents), ...serviceBodies, ...ambient];
+      // Scenery trains run back and forth on the clock: about twenty units a tick.
+      const scenery = (city.scenery ?? []).map(({ id, mode, path }, i) => {
+        const lap = ((layer.frame?.renderTick ?? 0) * 20 / path.length + i * .37) % 2, back = lap > 1;
+        const pose = path.at(back ? 2 - lap : lap);
+        return { ...pose, heading: pose.heading + (back ? Math.PI : 0), id, mode, scale };
+      });
+      traffic = [...visible, ...fleet.poses(cars, residents), ...serviceBodies, ...ambient, ...scenery];
       vehiclePoses.clear();
       for (const item of traffic) if (typeof item.vehicleId === "string" && (item.driver || item.service)) vehiclePoses.set(item.vehicleId, item);
       const gap = poses.find(p => p["unrouted"]);

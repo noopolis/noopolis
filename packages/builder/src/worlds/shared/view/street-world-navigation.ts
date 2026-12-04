@@ -118,6 +118,7 @@ export interface LabelledScene {
   regions?: ReadonlyMap<string, WorldRegion> | undefined;
   buildings: ReadonlyMap<string, LabelPlace & { cityId?: string | undefined; district: string }>;
   districtFootprints?: ReadonlyMap<string, unknown> | undefined;
+  landmarks?: readonly { name: string; at: [number, number, number] }[] | undefined;
 }
 export type WorldLabels = (camera: SceneCamera, inside: LabelInside | null | undefined, district: { id: string } | null | undefined,
   away?: ReadonlySet<string> | null, reserved?: readonly Occupied[] | null, vitalsOnly?: boolean) => Occupied[];
@@ -152,7 +153,7 @@ export function streetWorldLabels(layer: HTMLElement, project: Society, ui: City
     if (previous !== key || !position) {
       previous = key;
       const sites = [...city.buildings.values()].filter(b => !local || (city.regions ? b.cityId === key : b.district === key));
-      position = cityLabels(cityLayer, project, ui, { places: city.buildings, districts, footprints: city.districtFootprints },
+      position = cityLabels(cityLayer, project, ui, { places: city.buildings, districts, footprints: city.districtFootprints, landmarks: city.landmarks },
         !city.regions && !local, sites, agentPose);
     }
     cityLayer.hidden = !!city.regions && !local && !inside;

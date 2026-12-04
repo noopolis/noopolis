@@ -4,14 +4,15 @@ import { authoredPublicServices } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 import { cityPlaces } from "../../../shared/layout/city-layout.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { amsterdamMap, type AmsterdamMap, type MapWay } from "./amsterdam-map-data.ts";
+import { amsterdamMap, type AmsterdamMap, type MapBuilding, type MapWay } from "./amsterdam-map-data.ts";
 import { WAY_TUNNEL } from "./amsterdam-map-format.ts";
 import { WALK_Y } from "./amsterdam-map-levels.ts";
 import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./amsterdam-map-network.ts";
 import { drawDoor, drawOpenGround, drawPlaceBuilding } from "./amsterdam-map-places.ts";
-import { hull, innerBox, insidePoint, nearestOnRing, ringCentre } from "./amsterdam-map-plane.ts";
+import { hull, innerBox, insidePoint, nearestOnRing, ringArea, ringCentre } from "./amsterdam-map-plane.ts";
 import { mainNetwork, simplifiedWays } from "./amsterdam-map-simplify.ts";
 import { mapSites, type MapSite } from "./amsterdam-map-sites.ts";
+import { passingTrains } from "./amsterdam-map-trains.ts";
 import { tramLine } from "./amsterdam-map-trams.ts";
 import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { StreetDressing } from "./street-dressing.ts";
@@ -110,7 +111,7 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
   }
 
   const city: StreetScene = {
-    id: project.id, mesh, bounds: map.bounds, height: 12, residentScale: .7, buildings, places: siteOf, memberships,
+    id: project.id, mesh, bounds: map.bounds, height: 12, scenery: passingTrains(map), landmarks: landmarks(map, skip, new Set([...places.values()].map((place) => place.name))), residentScale: .7, buildings, places: siteOf, memberships,
     districts: streetDistricts, streetPaths, mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),
     publicTransport: project.liveSession?.publicTransport, authoredServices: authoredPublicServices(project),
   };
@@ -148,5 +149,25 @@ function grown(loop: Point2[], distance: number): Point2[] {
   return loop.map(([x, z]) => {
     const d = Math.hypot(x - cx, z - cz) || 1;
     return [x + (x - cx) / d * distance, z + (z - cz) / d * distance];
+  });
+}
+
+// Names a visitor would look for, not a building number, a car park or a chain hotel.
+const notable = (name: string): boolean => name.length > 3 && !/^(gebouw|parking|uva)\b|\d{3}|hilton|hotel/i.test(name);
+
+// The named landmarks of the map that are not places: the station, churches, civic halls and other buildings
+// mapped in parts. One label per name, on its largest building.
+function landmarks(map: AmsterdamMap, skip: ReadonlySet<number>, placeNames: ReadonlySet<string>): { name: string; at: Point3 }[] {
+  const best = new Map<string, MapBuilding>();
+  for (const b of map.buildings) {
+    if (!b.name || skip.has(b.index) || placeNames.has(b.name) || b.partOf !== undefined || !notable(b.name)) continue;
+    if (!(b.outline || b.use === "church" || b.use === "station" || b.use === "civic")) continue;
+    const area = ringArea(b.rings[0] ?? []), known = best.get(b.name);
+    if (area < 60 || (known && ringArea(known.rings[0] ?? []) >= area)) continue;
+    best.set(b.name, b);
+  }
+  return [...best.values()].sort((a, b) => a.index - b.index).map((b) => {
+    const top = Math.max(b.top, ...(b.parts ?? []).map((part) => map.buildings[part]?.top ?? 0));
+    return { name: b.name!, at: [b.centre[0], top + .5, b.centre[1]] };
   });
 }
