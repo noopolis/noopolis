@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { transportNetworks } from "./transport-kinds.ts";
 import { civicPlaceKindIds } from "../project/place-kinds.ts";
+import { corridorClassIds } from "../world/corridors.ts";
 
 // The vehicle models an engine can draw. A transport kind names one; without one it draws its own.
 export const vehicleModels = [
@@ -35,6 +36,14 @@ export const networkDressingSchema = z.strictObject({
   surface: z.enum(networkSurfaces).optional(),
 });
 export type NetworkDressing = z.infer<typeof networkDressingSchema>;
+
+// How a skin paints one corridor class: a paving colour and optionally a network surface. Looks only: routing and
+// behavior never read it, so the same quay is cobbles in one skin and asphalt in another with identical trips.
+export const corridorArtSchema = z.partialRecord(z.enum(corridorClassIds), z.strictObject({
+  color: z.string().regex(/^#[0-9a-f]{6}$/, "Write a corridor colour as #rrggbb.").optional(),
+  surface: z.enum(networkSurfaces).optional(),
+}));
+export type CorridorArt = z.infer<typeof corridorArtSchema>;
 
 // The street furniture an engine can draw, by kind. A skin picks one style per kind.
 export const furnitureStyles = {
