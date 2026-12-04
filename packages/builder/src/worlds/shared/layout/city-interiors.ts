@@ -122,11 +122,86 @@ function bathroom(m: MeshSink, x: number, z: number): void {
   m.oval(x + 1.48, 0.535, z - 0.93, 0.22, 0.26, "#bcc7ba");
   rug(m, x + 0.25, z + 0.49, 1.42, 0.85, "#8aa99b");
 }
+// An upper floor kept for storage: shelving along the back wall and stacked crates.
+function storage(m: MeshSink, x: number, z: number): void {
+  for (const dx of [-1.9, 0, 1.9]) {
+    m.box(x + dx, 0.14, z - 1.9, 1.6, 1.7, 0.5, "#9c8466");
+    for (const y of [0.55, 1.05, 1.5]) m.box(x + dx, y, z - 1.82, 1.5, 0.3, 0.36, textile(Math.round(dx + y * 3)));
+  }
+  for (const [dx, dz, size] of [[-1.4, 0.6, 0.7], [-0.6, 0.9, 0.6], [1.2, 0.4, 0.8], [1.3, 1.4, 0.55]] as const) {
+    m.box(x + dx, 0.14, z + dz, size, size * 0.8, size, "#b8935f");
+  }
+}
 function windowPane(m: MeshSink, x: number, z: number): void {
   m.box(x, 1.02, z, 1.5, 0.85, 0.08, "#e8d9b8");
   m.box(x, 1.085, z + 0.047, 1.36, 0.7, 0.045, "#91b6b2");
   m.box(x, 1.09, z + 0.073, 0.07, 0.7, 0.04, "#e8d9b8");
 }
+// The size of one furnished room of a place's plan, in the interior's own metres: width, then depth.
+export const nominalRoom = (kind: string): [number, number] =>
+  kind === "school" ? [9.4, 6.85] : kind === "house" ? [5.45, 4.9] : [6.8, 6.3];
+
+export const roomFloorColor = (kind: string, type: string | undefined): string => venueFloorColor(type) ?? orgFloorColor(type) ??
+  (kind === "house" ? (type === "kitchen" ? "#c2cbb9" : "#e0c093") : kind === "school" ? "#d6c799" : "#b4c6b6");
+
+// Where a room's furnishing stands: its floor and room index, centre, width, back wall and right wall.
+export interface RoomSlot { index: number; i: number; x: number; z: number; rw: number; far: number; outerRight: number; roman: boolean }
+export interface FurnishedRoom { label: string; seats: InteriorSeat[]; beds: Bed[] }
+
+/** One room's furniture and the seats and beds of its people, around its centre. Robots are drawn by the caller. */
+export function furnishRoom(m: MeshSink, place: InteriorPlace, room: PlanRoom, slot: RoomSlot): FurnishedRoom {
+  const { index, i, x, z, rw, far, outerRight, roman } = slot;
+  const house = place.kind === "house", school = place.kind === "school";
+  const seats: InteriorSeat[] = [], beds: Bed[] = [];
+  let label = room.name;
+  if (roman && house) {
+    const furnishing = romanHouseRoom(m, room, x, z);
+    label = furnishing.label;
+    if (furnishing.beds) beds.push(...furnishing.beds);
+    room.people.forEach((p, k) => {
+      const sx = x + (furnishing.x ?? 0) + k * .74, sz = z + (furnishing.z ?? 0);
+      seats.push({ p, x: sx, z: sz, at: [sx, 0, sz], aisleX: room.people.length > 1 ? sx : x + rw * .3,
+        station: furnishing.station, child: room.child });
+    });
+  } else if (room.type === "bedroom") {
+    rug(m, x + 0.77, z + 0.38, 2.07, 2.52, textile(index + i + 2));
+    beds.push(...bed(m, x - 0.59, z - 0.24, room, textile(index + i)));
+    m.box(outerRight - 0.54, 0.14, far + 0.85, 0.67, 1.17, 1.18, "#b18c68");
+    m.box(outerRight - 0.54, 1.29, far + 0.85, 0.75, 0.1, 1.27, "#cfac80");
+    // Each resident leaves their own side of the bed before joining the common aisle.
+    room.people.forEach((p, k) => {
+      const sx = x + .94 + k * 1.04;
+      seats.push({ p, x: sx, z: z + 1.12 - k * .22, at: [sx, 0, z + 1.12 - k * .22], child: room.child, aisleX: sx });
+    });
+  } else if (room.type === "living" || room.type === "apartment") living(m, x, z);
+  else if (room.type === "kitchen") kitchen(m, x, z);
+  else if (room.type === "bath") bathroom(m, x, z);
+  else if (room.type === "storage") storage(m, x, z);
+  else if (room.type === "spare-office") for (const dx of [-1.2, 1.2]) for (const dz of [-.9, 1.3]) desk(m, x + dx, z + dz, false, false);
+  else if (furnishVenueRoom(m, room.type, x, z, far)) {
+    room.people.forEach((p, k) => {
+      const sx = x + ((k % 2) - 0.5) * 0.9, sz = z - 0.65 + Math.floor(k / 2) * 0.95;
+      seats.push({ p, x: sx, z: sz, at: [sx, 0, sz], aisleX: x, station: room.type });
+    });
+  } else if (furnishOrgRoom(m, room.type, x, z, far)) {
+    // Specialized organization room furnished by org-interiors.
+  } else {
+    const across = school ? 4 : 2,
+      stride = school ? 1.65 : 2.35;
+    room.people.forEach((p, k) => {
+      const dx = x + ((k % across) - (across - 1) / 2) * stride,
+        dz = z + (Math.floor(k / across) - 0.5) * 2.25 + 0.41;
+      m.tag(p.id);
+      const pose = furnishWorkstation(m, dx, dz, place, p);
+      seats.push({ p, x: dx, z: dz - 0.74, at: [dx, 0, dz - 0.74], aisleX: dx + (Math.sign(x - dx) || 1) * stride / 2, ...pose });
+    });
+    m.tag(place.id);
+    if (school && !roman) m.box(x + 1.14, 1.05, far + 0.15, 2.95, 0.81, 0.085, "#527a70");
+    plant(m, outerRight - 0.57, far + 0.68, 0, 0.98);
+  }
+  return { label, seats, beds };
+}
+
 export interface InteriorFloor<M> {
   mesh: M;
   seats: InteriorSeat[];
@@ -155,8 +230,7 @@ export function interiorMesh(place: InteriorPlace, index: number, embedded = fal
   const hasOrgRooms = !house && !school && rooms.some((r) => isOrgRoomType(r.type));
   const cols = house || hasOrgRooms ? Math.min(3, Math.ceil(rooms.length / 2) || 1) : Math.min(rooms.length, 3);
   const rows = Math.ceil(rooms.length / cols),
-    rw = school ? 9.4 : house ? 5.45 : 6.8,
-    rd = school ? 6.85 : house ? 4.9 : 6.3,
+    [rw, rd] = nominalRoom(place.kind),
     hall = place.plan.floors.length > 1 ? 2.55 : 1.22;
   const w = cols * rw,
     d = rows * rd + hall,
@@ -183,7 +257,7 @@ export function interiorMesh(place: InteriorPlace, index: number, embedded = fal
       outerRight = x + rw / 2,
       far = z - rd / 2,
       near = z + rd / 2;
-    const floor = venueFloorColor(room.type) ?? orgFloorColor(room.type) ?? (house ? (room.type === "kitchen" ? "#c2cbb9" : "#e0c093") : school ? "#d6c799" : "#b4c6b6");
+    const floor = roomFloorColor(place.kind, room.type);
     m.tag(place.id);
     m.ground(x, z, rw - 0.09, rd - 0.09, 0.14, floor);
     if (house && room.type !== "kitchen") {
@@ -216,50 +290,10 @@ export function interiorMesh(place: InteriorPlace, index: number, embedded = fal
       ]);
     }
     if (row && !embedded) m.box(x, 0.14, near, rw, 0.32, 0.14, "#e4d8be");
-    let label = room.name;
-    if (roman && house) {
-      const furnishing = romanHouseRoom(m, room, x, z);
-      label = furnishing.label;
-      if (furnishing.beds) beds.push(...furnishing.beds);
-      room.people.forEach((p, k) => {
-        const sx = x + (furnishing.x ?? 0) + k * .74, sz = z + (furnishing.z ?? 0);
-        seats.push({ p, x: sx, z: sz, at: [sx, 0, sz], aisleX: room.people.length > 1 ? sx : x + rw * .3,
-          station: furnishing.station, child: room.child });
-      });
-    } else if (room.type === "bedroom") {
-      rug(m, x + 0.77, z + 0.38, 2.07, 2.52, textile(index + i + 2));
-      beds.push(...bed(m, x - 0.59, z - 0.24, room, textile(index + i)));
-      m.box(outerRight - 0.54, 0.14, far + 0.85, 0.67, 1.17, 1.18, "#b18c68");
-      m.box(outerRight - 0.54, 1.29, far + 0.85, 0.75, 0.1, 1.27, "#cfac80");
-      // Each resident leaves their own side of the bed before joining the common aisle.
-      room.people.forEach((p, k) => {
-        const sx = x + .94 + k * 1.04;
-        seats.push({ p, x: sx, z: z + 1.12 - k * .22, at: [sx, 0, z + 1.12 - k * .22], child: room.child, aisleX: sx });
-      });
-    } else if (room.type === "living") living(m, x, z);
-    else if (room.type === "kitchen") kitchen(m, x, z);
-    else if (room.type === "bath") bathroom(m, x, z);
-    else if (furnishVenueRoom(m, room.type, x, z, far)) {
-      room.people.forEach((p, k) => {
-        const sx = x + ((k % 2) - 0.5) * 0.9, sz = z - 0.65 + Math.floor(k / 2) * 0.95;
-        seats.push({ p, x: sx, z: sz, at: [sx, 0, sz], aisleX: x, station: room.type });
-      });
-    } else if (furnishOrgRoom(m, room.type, x, z, far)) {
-      // Specialized organization room furnished by org-interiors.
-    } else {
-      const across = school ? 4 : 2,
-        stride = school ? 1.65 : 2.35;
-      room.people.forEach((p, k) => {
-        const dx = x + ((k % across) - (across - 1) / 2) * stride,
-          dz = z + (Math.floor(k / across) - 0.5) * 2.25 + 0.41;
-        m.tag(p.id);
-        const pose = furnishWorkstation(m, dx, dz, place, p);
-        seats.push({ p, x: dx, z: dz - 0.74, at: [dx, 0, dz - 0.74], aisleX: dx + (Math.sign(x - dx) || 1) * stride / 2, ...pose });
-      });
-      m.tag(place.id);
-      if (school && !roman) m.box(x + 1.14, 1.05, far + 0.15, 2.95, 0.81, 0.085, "#527a70");
-      plant(m, outerRight - 0.57, far + 0.68, 0, 0.98);
-    }
+    const furnished = furnishRoom(m, place, room, { index, i, x, z, rw, far, outerRight, roman });
+    seats.push(...furnished.seats);
+    beds.push(...furnished.beds);
+    const label = furnished.label;
     labels.push({ name: label, at: [x, 0.15, near - 0.4] });
   }
   if (house && rooms.length < cols * rows) {

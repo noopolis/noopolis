@@ -67,6 +67,11 @@ worlds/
   `loadStreetData(project)` before laying such a world out. Places take real buildings by address or landmark, the
   walk, road and tram networks are the mapped ways pruned to the trips between doors and stops (the compiled world
   stays under 1 MB), and the view draws every other building, the water, land cover and trees as one backdrop.
+  A place's floors follow its real footprint: `shared/layout/footprint-plan.ts` fixes its plan frame (along the
+  footprint's long side), storeys from its height and how its rooms spread over them; `footprint-floor.ts` cuts each
+  floor into room pieces. Floors, seats, walks and guest places are worked out in that plan frame and turned into
+  the world where they leave it (`place-frame.ts`); a place without a frame is its own plan, so grid worlds are
+  unchanged.
 - Street layout builds a scene as solids (`shared/layout/city-solids.ts`: faces, owners, no vertex buffers),
   which the session reads for clearance. `three/street-drawing.ts` builds the view's scenes from the same
   builders with names lettered through a `StreetDressing` and derives the vertex buffers (`asMesh`).

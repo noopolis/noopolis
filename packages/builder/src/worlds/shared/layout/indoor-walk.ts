@@ -1,4 +1,6 @@
 import type { Point3 } from "./street-turns.ts";
+import { headingToWorld, toPlan, toWorld } from "./place-frame.ts";
+import type { PlaceFrame } from "./place-frame.ts";
 
 // Clearance between two adult robot bodies, scaled with the drawn world.
 export const pedestrianDiameter = .65;
@@ -27,6 +29,8 @@ export interface WalkFloor {
   aisle: Bounds4 | undefined;
   passages: WalkPassage[];
   stairs: LocalStairs | undefined;
+  // A floor laid out in its building's plan frame rather than in the world.
+  frame?: PlaceFrame | undefined;
 }
 export interface SeatSpot { at: Point3; aisleX?: number | undefined }
 export interface SeatedFloor extends WalkFloor { seats: SeatSpot[] }
@@ -175,8 +179,50 @@ function aroundStairs(from: WalkNode, to: WalkNode, floor: WalkFloor): WalkNode[
   return entering ? approach : approach.reverse();
 }
 
+// A router over plan floors, seen from the world: points come in turned into the plan, walks go out turned back.
+// The points a walk starts and ends on (the street door, a seat) go out exactly as they came in, so walks join the
+// street network and each other. Aisles and guest paths are the plan's own, read back unchanged.
+function framed(inner: (entrance: Point3) => IndoorRouter, entrance: Point3, frame: PlaceFrame): IndoorRouter {
+  const pinned = new WeakMap<Point3, Point3>(), points = new WeakMap<WalkPoint, WalkPoint>(), routes = new WeakMap<IndoorRoute, IndoorRoute>();
+  const pin = (at: Point3): Point3 => { const planned = toPlan(frame, at); pinned.set(planned, at); return planned; };
+  const router = inner(pin(entrance));
+  const inPlan = (point: WalkPoint | undefined): WalkPoint | undefined => {
+    if (!point) return point;
+    let planned = points.get(point);
+    if (!planned) points.set(point, planned = { ...point, at: pin(point.at) });
+    return planned;
+  };
+  const world = (at: Point3): Point3 => pinned.get(at) ?? toWorld(frame, at);
+  const node = (n: WalkNode): WalkNode => ({ ...n, at: world(n.at),
+    ...(n.facadeOpening && { facadeOpening: world(n.facadeOpening) }), ...(n.opening && { opening: world(n.opening) }) });
+  function inWorld(route: IndoorRoute): IndoorRoute {
+    const along = (progress: number, streetScale?: number): WalkPose => {
+      const pose = route(progress, streetScale);
+      return { ...pose, at: toWorld(frame, pose.at), heading: headingToWorld(frame, pose.heading) };
+    };
+    along.legs = route.legs.map((leg) => ({ ...leg, a: node(leg.a), b: node(leg.b), heading: headingToWorld(frame, leg.heading) }));
+    along.observed = (at: Pose4, streetScale?: number, insideTrip?: boolean): WalkPose | undefined => {
+      const [x, y, z] = toPlan(frame, at), pose = route.observed([x, y, z, at[3]], streetScale, insideTrip);
+      return pose && { ...pose, at: [at[0], at[1], at[2]], heading: at[3] };
+    };
+    return along;
+  }
+  return (from, to) => {
+    const route = router(inPlan(from), inPlan(to));
+    let seen = routes.get(route);
+    if (!seen) routes.set(route, seen = inWorld(route));
+    return seen;
+  };
+}
+
 // One router per building. Every room opening, corridor and stair is read from its drawn floor.
 export function indoorWalk(building: { id: string; entrance: Point3 }, readFloor: (index: number) => WalkFloor): IndoorRouter {
+  const frame = readFloor(0).frame;
+  if (frame) return framed((entrance) => planWalk({ ...building, entrance }, readFloor), building.entrance, frame);
+  return planWalk(building, readFloor);
+}
+
+function planWalk(building: { id: string; entrance: Point3 }, readFloor: (index: number) => WalkFloor): IndoorRouter {
   const street: WalkPoint = { at: building.entrance }, paths = new WeakMap<WalkPoint, WeakMap<WalkPoint, IndoorRoute>>();
   function plan(start: WalkPoint, end: WalkPoint): IndoorRoute {
     const first = start.inside?.floor || 0, last = end.inside?.floor || 0;

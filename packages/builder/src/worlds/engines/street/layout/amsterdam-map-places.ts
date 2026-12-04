@@ -2,45 +2,31 @@
 // mapped height, with a door where it meets the street. The view's backdrop draws every other building.
 import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
 import { parcelSeed } from "../../../shared/layout/city-parcels.ts";
+import { earClip, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import type { AmsterdamMap, MapBuilding } from "./amsterdam-map-data.ts";
 import { coverY } from "./amsterdam-map-levels.ts";
-import { earClip } from "./amsterdam-map-triangles.ts";
 import { amsterdamBrick } from "./skin-amsterdam.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 const stone = "#d6cbb6", slate = "#3b3f45", door = "#2a3a30";
 
-// The long axis of a footprint: the direction of its longest edge, and the extent across and along it.
-function orientedBox(ring: readonly Point2[]): { u: Point2; v: Point2; lo: Point2; hi: Point2 } {
-  let u: Point2 = [1, 0], longest = 0;
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i]!, b = ring[(i + 1) % ring.length]!, length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (length > longest) [longest, u] = [length, [(b[0] - a[0]) / length, (b[1] - a[1]) / length]];
-  }
-  const v: Point2 = [-u[1], u[0]];
-  const lo: Point2 = [Infinity, Infinity], hi: Point2 = [-Infinity, -Infinity];
-  for (const [x, z] of ring) {
-    const a = x * u[0] + z * u[1], b = x * v[0] + z * v[1];
-    lo[0] = Math.min(lo[0], a);
-    hi[0] = Math.max(hi[0], a);
-    lo[1] = Math.min(lo[1], b);
-    hi[1] = Math.max(hi[1], b);
-  }
-  // The ridge runs along the longer side.
-  return hi[0] - lo[0] >= hi[1] - lo[1] ? { u, v, lo, hi } : { u: v, v: [-u[0], -u[1]], lo: [lo[1], -hi[0]], hi: [hi[1], -lo[0]] };
+// Small houses with no flat roof mapped get a gable along their long side, rising from the eave.
+function gable(b: MapBuilding): { box: ReturnType<typeof orientedBox>; rise: number } | null {
+  const outer = b.rings[0] ?? [];
+  if (!((b.use === "house" || b.use === "shop") && b.roof !== "flat" && ringArea(outer) < 140 && b.top > 2)) return null;
+  const box = orientedBox(outer);
+  return { box, rise: Math.min(2.2, (box.hi[1] - box.lo[1]) * .55) };
 }
 
-const ringArea = (ring: readonly Point2[]): number =>
-  Math.abs(ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]!; return sum + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
+/** The height of a map building's walls: its top, less the gable a small house wears. */
+export const eaveOf = (b: MapBuilding): number => b.top - (gable(b)?.rise ?? 0);
 
-/** One map building's walls and roof. Small houses with no flat roof mapped get a gable along their long side. */
+/** One map building's walls and roof. */
 export function drawMapBuilding(m: CitySolids, b: MapBuilding, wall: Material, roof: Material = slate): void {
   const outer = b.rings[0] ?? [];
   if (outer.length < 3) return;
-  const gabled = (b.use === "house" || b.use === "shop") && b.roof !== "flat" && ringArea(outer) < 140 && b.top > 2;
-  const box = gabled ? orientedBox(outer) : null;
-  const rise = box ? Math.min(2.2, (box.hi[1] - box.lo[1]) * .55) : 0;
-  const eave = b.top - rise;
+  const roofed = gable(b), box = roofed?.box ?? null;
+  const eave = b.top - (roofed?.rise ?? 0);
   for (const ring of b.rings) for (let i = 0; i < ring.length; i++) {
     const [ax, az] = ring[i]!, [bx, bz] = ring[(i + 1) % ring.length]!;
     m.face([[ax, b.base, az], [bx, b.base, bz], [bx, eave, bz], [ax, eave, az]], wall);
