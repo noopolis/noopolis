@@ -126,7 +126,7 @@ export function metropolisLayout(project: Society, architecture: string = sceneA
   const hasCanal = canal && columns > 1;
   const stepX = blockWidth + streetWidth;
   const stepZ = blockDepth + streetWidth;
-  const tileCenterX = (col: number): number => col * stepX + (hasCanal && col >= canalAfter ? canalWidth : 0);
+  const tileCenterX = (col: number): number => col * stepX + (hasCanal && col >= canalAfter ? canalWidth + streetWidth : 0);
   for (let i = 0; i < rows * columns; i++) {
     const block = blocks[i] ?? blockOf(project.id, []);
     blocks[i] = block;
@@ -159,7 +159,7 @@ export function metropolisLayout(project: Society, architecture: string = sceneA
   const left = -stepX / 2 - 1.65, near = -stepZ / 2 - 1.65;
   return {
     id: project.id, places, buildings, memberships, districts, blocks,
-    canalX: hasCanal ? tileCenterX(canalAfter - 1) + (stepX + canalWidth) / 2 : null,
+    canalX: hasCanal ? tileCenterX(canalAfter - 1) + blockWidth / 2 + streetWidth + canalWidth / 2 : null,
     canalWidth,
     streetWidth,
     bounds: [left, tileCenterX(columns - 1) - left, near, (rows - 1) * stepZ - near],

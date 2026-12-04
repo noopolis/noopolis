@@ -335,11 +335,18 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
     if (roman) {
       romanCanalBridge(m, ch, z, city.channelWidth, road);
     } else {
-      m.box(ch, 0.085, z, city.channelWidth + 2.6, 0.25, 2.9, "#d6c7a8");
-      pavingGround(m, ch, z, city.channelWidth + 2.62, 1.93, 0.345, road);
-      for (const side of [-1, 1]) {
-        m.box(ch, 0.41, z + side * 1.34, city.channelWidth + 1.9, 0.19, 0.12, "#aeae96");
-        for (let x = ch - half; x <= ch + half; x += 2) m.box(x, 0.31, z + side * 1.34, 0.17, 0.51, 0.17, "#ded1af");
+      const span = city.channelWidth + 1.32, northHalf = Math.min(1.8, z - b - 0.03), southHalf = 1.8;
+      m.box(ch, 0.085, z + (southHalf - northHalf) / 2, span, 0.25, northHalf + southHalf, "#d6c7a8");
+      pavingGround(m, ch, z, span + 0.04, 2.16, 0.345, road);
+      const railSpan = span - 0.14, posts = Math.max(4, Math.round(railSpan / 1.35));
+      for (const rz of [z - northHalf + 0.06, z + southHalf - 0.06]) {
+        m.box(ch, 0.335, rz, railSpan, 0.065, 0.1, "#c8ba9c");
+        m.box(ch, 0.76, rz, railSpan, 0.042, 0.045, "#526268");
+        m.box(ch, 0.57, rz, railSpan, 0.026, 0.026, "#6a7b82");
+        for (let i = 0; i <= posts; i++) {
+          const px = ch - railSpan / 2 + (i * railSpan) / posts, end = i === 0 || i === posts;
+          m.box(px, end ? 0.335 : 0.39, rz, end ? 0.075 : 0.042, end ? 0.48 : 0.39, end ? 0.075 : 0.042, end ? "#d6c7a8" : "#526268");
+        }
       }
     }
   }

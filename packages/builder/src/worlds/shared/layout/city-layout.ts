@@ -254,7 +254,7 @@ export function cityLayout(s: Society): CityLayout {
     gap = 4,
     channelWidth = 8;
   const bank = Math.ceil(cols / 2);
-  const xs = Array.from({ length: cols }, (_, i) => i * (width + gap) + (i >= bank ? channelWidth : 0));
+  const xs = Array.from({ length: cols }, (_, i) => i * (width + gap) + (i >= bank ? channelWidth + gap : 0));
   const zs = Array.from({ length: rows }, (_, i) => i * (depth + gap));
   blocks.forEach((b, index) => {
     b.x = xs[index % cols]!;
@@ -293,7 +293,7 @@ export function cityLayout(s: Society): CityLayout {
       Math.max(...local.map((b) => b.z)) + depth / 2,
     ];
   }
-  const channelX = xs[bank - 1]! + width / 2 + gap / 2 + channelWidth / 2;
+  const channelX = xs[bank - 1]! + width / 2 + gap + channelWidth / 2;
   const bounds: [number, number, number, number] = [
     -width / 2 - gap,
     Math.max(xs.at(-1)! + width / 2 + gap, channelX + channelWidth / 2 + 2),
