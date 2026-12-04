@@ -1,6 +1,6 @@
-// Draws a SceneFrame with three.js, in the frame's order: the backdrop, the base model, district outlines and titles,
-// moving bodies, each cutaway section with the robots seated in it, then the weather, all in the axis
-// camera with one depth buffer.
+// Draws a SceneFrame with three.js, in the frame's order: the backdrop (its walls through the facade shader), the
+// base model, district outlines and titles, moving bodies, each cutaway section with the robots seated in it, then
+// the weather, all in the axis camera with one depth buffer.
 // A section below full opacity lays down its depth first and then blends its colour once over exactly
 // that depth, so a fading cover never shows its own trim through a wall.
 import { LineSegments, Matrix4, Mesh, Scene, type BufferGeometry, type Material, type Object3D } from "three";
@@ -10,7 +10,8 @@ import { AtmosphereDraws } from "./atmosphere-draws.ts";
 import { BodyDraws } from "./body-draws.ts";
 import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Vertices } from "./scene-frame.ts";
 import { SceneMaterials, type ModelPass } from "./scene-material.ts";
-import { VertexRanges } from "./vertex-ranges.ts";
+import { VertexRanges, type VertexLayout } from "./vertex-ranges.ts";
+import { facadeFloats, facadeLayout } from "./facade-shader.ts";
 import { noteFrame } from "./quality.ts";
 
 export interface SceneRenderer {
@@ -47,8 +48,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     object.matrix.copy(place);
     list.push(object);
   }
-  function whole(vertices: Vertices): BufferGeometry {
-    return model(vertices).range(0, vertices.length / 6);
+  function whole(vertices: Vertices, layout: VertexLayout = modelLayout, stride = 6): BufferGeometry {
+    return model(vertices, layout).range(0, vertices.length / stride);
   }
   // The hovered district's wash blends over the ground, its line and every title draw solid; each title
   // in its own frame.
@@ -64,10 +65,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (title.accent) emit(whole(title.accent), materials.model(false, "solid"), false, place);
     });
   }
-  function model(vertices: Vertices): VertexRanges {
+  // A model's ranges; an array keeps the layout it was first drawn with.
+  function model(vertices: Vertices, layout: VertexLayout = modelLayout): VertexRanges {
     let ranges = models.get(vertices);
     if (!ranges) {
-      models.set(vertices, (ranges = new VertexRanges(modelLayout)));
+      models.set(vertices, (ranges = new VertexRanges(layout)));
       ranges.load(vertices);
     }
     if (!drawn.has(vertices)) {
@@ -109,7 +111,10 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       bodies.begin();
       drawn.clear();
       list.length = usedMeshes = usedLines = 0;
-      if (frame.backdrop) emit(whole(frame.backdrop), materials.model(false, "solid"));
+      if (frame.backdrop) {
+        emit(whole(frame.backdrop.flats), materials.model(false, "solid"));
+        if (frame.backdrop.facades.length) emit(whole(frame.backdrop.facades, facadeLayout, facadeFloats), materials.facade());
+      }
       if (frame.base) layer(frame.base);
       if (frame.districts) districts(frame.districts);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);

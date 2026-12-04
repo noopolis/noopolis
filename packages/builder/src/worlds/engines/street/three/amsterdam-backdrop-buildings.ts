@@ -1,15 +1,21 @@
 // The buildings of the Amsterdam backdrop: walls extruded from every footprint edge, party walls cut down to what
 // shows above the neighbour, flat roofs, and gables along the long axis of small houses so canal houses show their
-// gables to the street. Colours vary by use, year and a hash of the building's index.
+// gables to the street. Colours vary by use, year and a hash of the building's index. Walls go to the facade sink,
+// whose shader draws their windows; party walls that show above a neighbour stay blank.
 import { GROUND_Y, WATER_Y } from "../layout/amsterdam-map-levels.ts";
 import type { MapBuilding } from "../layout/amsterdam-map-data.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { PartyWalls } from "./amsterdam-backdrop-party.ts";
-import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type Rgb } from "./amsterdam-backdrop-sink.ts";
+import { blankWall, facadeStyle, facadeWall, type FacadeWall } from "./amsterdam-backdrop-facades.ts";
+import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./amsterdam-backdrop-sink.ts";
+import type { FacadeStyleId } from "../../../shared/three/facade-shader.ts";
 
 // A roof ridge: the long axis (ux, uz), the ridge's place vc along the short axis, the half width, eave and rise.
 interface Gable { ux: number; uz: number; vc: number; half: number; eave: number; rise: number }
-interface Shell { building: MapBuilding; floor: number; top: number; gable?: Gable; wall: Rgb; roof: Rgb; band: number }
+interface Shell {
+  building: MapBuilding; floor: number; top: number; gable?: Gable; wall: Rgb; roof: Rgb; band: number;
+  style: FacadeStyleId; seed: number; area: number;
+}
 
 const palette = (...hexes: string[]): Rgb[] => hexes.map(rgb);
 const BRICKS = palette("#5e2622", "#7a3529", "#4b2d28", "#2a2726", "#6b3a2c", "#843f30", "#3a2c28", "#5a3226", "#4a3530");
@@ -100,7 +106,8 @@ function shellOf(building: MapBuilding): Shell {
   const gable = pitched ? gableOf(outer, top, floor) : undefined;
   const lower = !boat && building.base === 0 && ["house", "shop", "works"].includes(building.use);
   return {
-    building, floor, top, ...(gable && { gable }), wall: wallColor(building, seed),
+    building, floor, top, ...(gable && { gable }), wall: wallColor(building, seed), style: facadeStyle(building), seed,
+    area: Math.abs(area(outer)),
     roof: boat ? pick(BOAT_ROOF, seed) : gable ? pick(SLATES, seed >>> 5) : pick(FLATS, seed >>> 5),
     band: lower ? floor + STOREY : -Infinity,
   };
@@ -119,43 +126,54 @@ export interface BuildingOptions {
   keepPartyWalls?: boolean;
 }
 
-export function drawBuildings(sink: BackdropSink, buildings: readonly MapBuilding[], skip: ReadonlySet<number>, options: BuildingOptions = {}): void {
+// Where the walls go, and the outline edges (by building index) whose ground floor glows red.
+export interface WallSinks { facades: FacadeSink; red: ReadonlyMap<number, ReadonlySet<number>> }
+
+export function drawBuildings(sink: BackdropSink, walled: WallSinks, buildings: readonly MapBuilding[], skip: ReadonlySet<number>,
+  options: BuildingOptions = {}): void {
   const shells = buildings.filter((b) => !skippedBuilding(b, skip) && (b.rings[0]?.length ?? 0) >= 3).map(shellOf);
   const party = new PartyWalls<Shell>();
   if (!options.keepPartyWalls) for (const shell of shells) party.add(shell, shell.building.rings);
   for (const shell of shells) {
-    walls(sink, shell, party);
+    walls(walled, shell, party);
     roof(sink, shell);
   }
 }
 
-function walls(sink: BackdropSink, shell: Shell, party: PartyWalls<Shell>): void {
-  const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100;
+function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>): void {
+  const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100, reds = red.get(shell.building.index);
   const tallest = (neighbour: Shell, at: Point2): number => heightAt(neighbour, at[0], at[1]);
-  for (const ring of shell.building.rings)
+  shell.building.rings.forEach((ring, ri) => {
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
       const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
       if (length < 1e-6) continue;
       const shade = light * wallLight(dz / length, -dx / length);
+      const open = facadeWall(shell.style, shell.seed, length, shell.area, shade, ri === 0 && !!reds?.has(i));
+      const blank = blankWall(shell.seed, shade);
+      const at = (wall: FacadeWall): Face => ({ a, wall, shade });
       for (const { from, to, neighbour } of party.stretches(shell, a, b, tallest)) {
         const points = splitAtRidge(shell, [a[0] + dx * from, a[1] + dz * from], [a[0] + dx * to, a[1] + dz * to]);
         for (let j = 0; j + 1 < points.length; j++) {
           const p = points[j]!, r = points[j + 1]!;
           const hp = heightAt(shell, p[0], p[1]), hr = heightAt(shell, r[0], r[1]);
           if (!neighbour) {
-            piece(sink, shell, p, r, shell.floor, shell.floor, hp, hr, shade);
+            piece(sink, shell, at(open), p, r, shell.floor, shell.floor, hp, hr);
             continue;
           }
           // What the neighbour does not cover: under its raised floor, and above its roof line.
           if (neighbour.floor > shell.floor)
-            piece(sink, shell, p, r, shell.floor, shell.floor, Math.min(hp, neighbour.floor), Math.min(hr, neighbour.floor), shade);
+            piece(sink, shell, at(open), p, r, shell.floor, shell.floor, Math.min(hp, neighbour.floor), Math.min(hr, neighbour.floor));
           const np = Math.max(shell.floor, heightAt(neighbour, p[0], p[1])), nr = Math.max(shell.floor, heightAt(neighbour, r[0], r[1]));
-          if (hp > np + 1e-3 || hr > nr + 1e-3) piece(sink, shell, p, r, np, nr, Math.max(hp, np), Math.max(hr, nr), shade);
+          if (hp > np + 1e-3 || hr > nr + 1e-3) piece(sink, shell, at(blank), p, r, np, nr, Math.max(hp, np), Math.max(hr, nr));
         }
       }
     }
+  });
 }
+
+// The footprint edge a wall piece lies on (from its corner `a`), its window layout and its light.
+interface Face { a: Point2; wall: FacadeWall; shade: number }
 
 // An edge, split where it crosses the ridge so the wall top follows the gable's peak.
 function splitAtRidge(shell: Shell, a: Point2, b: Point2): Point2[] {
@@ -167,18 +185,23 @@ function splitAtRidge(shell: Shell, a: Point2, b: Point2): Point2[] {
   return [a, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], b];
 }
 
-// A wall quad from (lo, hi) at p to (lo, hi) at r. Its foot darkens toward the ground storey, a shade that costs
+// A wall quad from (lo, hi) at p to (lo, hi) at r, with its facade coordinates: along the edge in bays, height
+// above the floor, and the roof line over the spot. Its foot darkens toward the ground storey, a shade that costs
 // no extra vertices.
-function piece(sink: BackdropSink, shell: Shell, p: Point2, r: Point2, loP: number, loR: number, hiP: number, hiR: number, shade: number): void {
+function piece(sink: FacadeSink, shell: Shell, { a, wall, shade }: Face, p: Point2, r: Point2, loP: number, loR: number, hiP: number,
+  hiR: number): void {
   if (hiP - loP < 1e-4 && hiR - loR < 1e-4) return;
   const foot = (y: number): number => shade * (y < shell.band ? FOOT_SHADE : 1);
-  const color = shell.wall;
-  sink.vertex(p[0], loP, p[1], color, foot(loP));
-  sink.vertex(r[0], loR, r[1], color, foot(loR));
-  sink.vertex(r[0], hiR, r[1], color, shade);
-  sink.vertex(p[0], loP, p[1], color, foot(loP));
-  sink.vertex(r[0], hiR, r[1], color, shade);
-  sink.vertex(p[0], hiP, p[1], color, shade);
+  const vertex = (q: Point2, y: number, light: number, roof: number): void =>
+    sink.vertex(q[0], y, q[1], shell.wall, light, Math.hypot(q[0] - a[0], q[1] - a[1]) / wall.bay, y - shell.floor,
+      roof - shell.floor, wall.code);
+  const roofP = heightAt(shell, p[0], p[1]), roofR = heightAt(shell, r[0], r[1]);
+  vertex(p, loP, foot(loP), roofP);
+  vertex(r, loR, foot(loR), roofR);
+  vertex(r, hiR, shade, roofR);
+  vertex(p, loP, foot(loP), roofP);
+  vertex(r, hiR, shade, roofR);
+  vertex(p, hiP, shade, roofP);
 }
 
 function roof(sink: BackdropSink, shell: Shell): void {

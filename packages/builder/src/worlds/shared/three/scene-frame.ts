@@ -3,6 +3,7 @@
 // (each at an opacity, with the robots seated in it) and the weather. The view builds it from the scene
 // meshes; the renderer only uploads and draws it.
 import type { AxisView, Vec3 } from "./axis-camera.ts";
+import type { Backdrop } from "./city-mesh.ts";
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
 // for the body's paint (sceneInkShader). The same array object means the same model on the GPU.
@@ -90,7 +91,7 @@ export interface SceneFrame {
   ratio: number;
   lighting: SceneLighting;
   // A static model drawn solid before everything else (a real map around the scene).
-  backdrop: Vertices | null;
+  backdrop: Backdrop | null;
   base: LayerDraw | null;
   districts: DistrictDraw | null;
   traffic: readonly BodyBatch[];
