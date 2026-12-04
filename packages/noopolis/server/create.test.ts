@@ -35,13 +35,16 @@ test("every registry entry creates a project", async (t) => {
   const index = await registryIndex();
   for (const kind of ["society", "organization", "team", "skin", "behavior"])
     assert.ok(index.entries.some((e) => e.kind === kind), kind);
-  for (const entry of index.entries.filter((e) => e.kind !== "behavior"))
+  for (const entry of index.entries.filter((e) => e.kind !== "behavior" && e.kind !== "layout"))
     assert.equal((await registryProject(entry)).name.length > 0, true, entry.slug);
   const dir = await scratch(t);
   const org = await createProject({ kind: "organization", name: "local-newsroom", dir: path.join(dir, "org") });
   assert.equal((await opened(org.dir)).projectType, "organization");
   const skin = await createProject({ kind: "skin", name: "roman-empire", dir: path.join(dir, "skin") });
   assert.equal((await opened(skin.dir)).sceneRenderer, "roman-empire");
+  const amsterdam = await opened((await createProject({ kind: "blueprint", name: "amsterdam", dir: path.join(dir, "amsterdam") })).dir);
+  assert.deepEqual([amsterdam.sceneRenderer, amsterdam.worldLayout, amsterdam.blueprint], ["amsterdam", "amsterdam", "amsterdam"]);
+  await assert.rejects(createProject({ kind: "layout", name: "amsterdam", dir: path.join(dir, "layout") }), /Choose a kind/);
 });
 
 test("create runs a project by the behavior preset it is given, in its own skin", async (t) => {

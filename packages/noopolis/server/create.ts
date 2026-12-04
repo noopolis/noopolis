@@ -9,8 +9,9 @@ import {
 import { BoundaryError, cleanRelative } from "@noopolis/model/folder";
 import { liveSessionFiles } from "@noopolis/builder/live";
 
-// Every kind but a behavior preset makes a project; a preset only says how one runs.
-export const projectKinds: readonly string[] = registryKinds.filter((kind) => kind !== "behavior");
+// Every kind but a behavior preset or a layout makes a project; those only say how one runs or is laid out.
+// A world preset (blueprint) makes its skin's preview project with the preset applied.
+export const projectKinds: readonly string[] = registryKinds.filter((kind) => kind !== "behavior" && kind !== "layout");
 // Package names from when every preset was its own npm package.
 const oldPrefixes: Record<string, string> = { society: "society", organization: "org", team: "team", skin: "skin" };
 
@@ -31,7 +32,7 @@ export function findEntry(index: RegistryIndex, kindName: string, name: string):
   throw new BoundaryError(`No ${kind} named ${name}. Available: ${known.join(", ")}.`);
 }
 
-/** The project an entry creates, with a fresh identity. A skin creates its preview project in that skin. */
+/** The project an entry creates, with a fresh identity. A skin or world preset creates its preview project in it. */
 export async function registryProject(entry: RegistryEntry): Promise<Society> {
   const { registryDocument } = await import("@noopolis/builder/presets");
   const society = validateSociety(registryDocument(entryRef(entry)));
