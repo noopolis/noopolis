@@ -1,10 +1,12 @@
 // The materials of the building renderer. They share one program (the city shader: vertex colours,
-// daylight, lamps, instanced bodies and weather) and differ in uniforms and GPU state. Draw order is
+// daylight, lamps, instanced bodies and weather) and differ in uniforms and GPU state; backdrop facades
+// use a variant that draws windows (facade-shader.ts). Draw order is
 // the frame's order, so every material is opaque to three.js and blends through CustomBlending.
 import {
-  CustomBlending, DoubleSide, EqualDepth, FrontSide, LessEqualDepth, NoBlending, OneFactor, OneMinusSrcAlphaFactor,
+  CustomBlending, DoubleSide, EqualDepth, FrontSide, GLSL3, LessEqualDepth, NoBlending, OneFactor, OneMinusSrcAlphaFactor,
   RawShaderMaterial, SrcAlphaFactor,
 } from "three";
+import { facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import { sceneFragmentShader, sceneInkShader, trafficAttributes } from "./shader-chunks.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 
@@ -68,6 +70,15 @@ export class SceneMaterials {
       this.set(material, { atmospherePass: pass });
       return material;
     });
+  }
+
+  // Backdrop walls with their windows drawn by the shader, solid, under the same daylight and night glow.
+  facade(): RawShaderMaterial {
+    return this.cached("facade", () => new RawShaderMaterial({
+      vertexShader: facadeVertexShader, fragmentShader: facadeFragmentShader, glslVersion: GLSL3,
+      uniforms: { daylightGain: this.gain, nightGlow: this.glow },
+      side: DoubleSide, blending: NoBlending, depthFunc: LessEqualDepth, transparent: false,
+    }));
   }
 
   dispose(): void {

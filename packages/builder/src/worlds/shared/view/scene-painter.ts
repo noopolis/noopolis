@@ -13,6 +13,7 @@ import type {
   AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, LayerDraw, SceneFrame, SceneLighting, Span,
 } from "../three/scene-frame.ts";
 import { sceneRenderer } from "../three/scene-renderer.ts";
+import { facadeFloats } from "../three/facade-shader.ts";
 import type { DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/scene-input.ts";
 
 export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/scene-input.ts";
@@ -60,10 +61,10 @@ function lightingOf(value: unknown): SceneLighting {
   return Array.isArray(gain) && typeof glow === "number" ? { gain: [Number(gain[0]), Number(gain[1]), Number(gain[2])], glow } : neutral;
 }
 
-// The L1 radius around the origin that holds every vertex of a six-float array.
-function reachOf(vertices: Float32Array): number {
+// The L1 radius around the origin that holds every vertex of an array of `stride` floats per vertex.
+function reachOf(vertices: Float32Array, stride = 6): number {
   let size = 0;
-  for (let i = 0; i + 2 < vertices.length; i += 6)
+  for (let i = 0; i + 2 < vertices.length; i += stride)
     size = Math.max(size, Math.abs(vertices[i]!) + Math.abs(vertices[i + 1]!) + Math.abs(vertices[i + 2]!));
   return size;
 }
@@ -84,7 +85,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     if (size === undefined) {
       size = 1;
       for (const face of mesh.faces) for (const point of face.points) size = Math.max(size, point.reduce((sum, n) => sum + Math.abs(n), 0));
-      if (mesh.backdrop) size = Math.max(size, reachOf(mesh.backdrop));
+      if (mesh.backdrop) size = Math.max(size, reachOf(mesh.backdrop.flats), reachOf(mesh.backdrop.facades, facadeFloats));
       extents.set(mesh, size);
     }
     return size;

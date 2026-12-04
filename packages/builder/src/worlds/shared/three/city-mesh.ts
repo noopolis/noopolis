@@ -14,8 +14,15 @@ export interface CityMesh extends CitySolids {
   radius?: number;
   // The outfit a skin dresses each agent in, by person id, for the detailed bodies drawn over this scene.
   outfits?: ReadonlyMap<string, OutfitId>;
-  // A static model drawn solid before the scene's own (a real map around it), in the same six-float vertices.
-  backdrop?: Float32Array;
+  // A static model drawn solid before the scene's own (a real map around it).
+  backdrop?: Backdrop;
+}
+
+// A real map around a scene: everything flat or plain in the six-float vertices, and the walls whose windows the
+// shader draws in ten-float facade vertices (facade-shader.ts).
+export interface Backdrop {
+  readonly flats: Float32Array;
+  readonly facades: Float32Array;
 }
 
 // Extends solids in place with buffers that follow their faces. Faces are only ever appended, so each read

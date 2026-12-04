@@ -1,5 +1,6 @@
-// A growing six-float vertex buffer (x, y, z, r, g, b) for the Amsterdam backdrop, with flat polygons cut by
-// earcut. Colours are 0 to 1, multiplied by a light factor the way city solids shade their faces.
+// Growing vertex buffers for the Amsterdam backdrop: six floats (x, y, z, r, g, b) with flat polygons cut by
+// earcut, and the ten-float facade vertices of its walls. Colours are 0 to 1, multiplied by a light factor the way
+// city solids shade their faces.
 import { ShapeUtils, Vector2 } from "three";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 
@@ -21,7 +22,8 @@ export const hashOf = (n: number): number => {
 // Light of a vertical face by its outward normal in x/z, close to the city solids' box shading.
 export const wallLight = (nx: number, nz: number): number => 0.79 + 0.09 * nz + 0.07 * nx;
 
-export class BackdropSink {
+// A float array that doubles when full.
+class Floats {
   private data = new Float32Array(1 << 20);
   private size = 0;
 
@@ -29,20 +31,50 @@ export class BackdropSink {
     return this.size;
   }
 
-  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number): void {
-    if (this.size + 6 > this.data.length) {
+  // Room for n more floats: the array to write and where to start.
+  protected room(n: number): [Float32Array, number] {
+    if (this.size + n > this.data.length) {
       const grown = new Float32Array(this.data.length * 2);
       grown.set(this.data);
       this.data = grown;
     }
-    const d = this.data, i = this.size;
+    const at = this.size;
+    this.size += n;
+    return [this.data, at];
+  }
+
+  // The floats written so far, as their own array.
+  result(): Float32Array {
+    return this.data.slice(0, this.size);
+  }
+}
+
+// Ten-float facade vertices (facade-shader.ts): position, shaded colour, then along (bays), up, roof line and code.
+export class FacadeSink extends Floats {
+  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, along: number, up: number, roof: number, code: number): void {
+    const [d, i] = this.room(10);
     d[i] = x;
     d[i + 1] = y;
     d[i + 2] = z;
     d[i + 3] = Math.min(1, r * light);
     d[i + 4] = Math.min(1, g * light);
     d[i + 5] = Math.min(1, b * light);
-    this.size = i + 6;
+    d[i + 6] = along;
+    d[i + 7] = up;
+    d[i + 8] = roof;
+    d[i + 9] = code;
+  }
+}
+
+export class BackdropSink extends Floats {
+  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number): void {
+    const [d, i] = this.room(6);
+    d[i] = x;
+    d[i + 1] = y;
+    d[i + 2] = z;
+    d[i + 3] = Math.min(1, r * light);
+    d[i + 4] = Math.min(1, g * light);
+    d[i + 5] = Math.min(1, b * light);
   }
 
   triangle(a: Point3, b: Point3, c: Point3, color: Rgb, light = 1): void {
@@ -60,11 +92,6 @@ export class BackdropSink {
   // A flat polygon at height y: the first ring is the outline, the others its holes.
   polygon(rings: readonly (readonly Point2[])[], y: number, color: Rgb, light = 1): void {
     for (const [a, b, c] of triangulate(rings)) this.triangle([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], color, light);
-  }
-
-  // The vertices written so far, as their own array.
-  result(): Float32Array {
-    return this.data.slice(0, this.size);
   }
 }
 
