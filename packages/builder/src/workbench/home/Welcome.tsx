@@ -1,17 +1,17 @@
 // The Projects page canvas: the welcome choices, the blank project form and the preset chooser.
 import * as React from "react";
-import { architectureKits, type Society } from "@noopolis/model";
+import { blueprintRegistry, type Society } from "@noopolis/model";
 import {
   isProjectKind, libraryKind, projectFromTemplate, projectKinds, projectTemplates, sharedItems, skinExample, type LibraryWorkspace, type ProjectKind,
 } from "../../simulation/catalog/index.ts";
 import { count } from "../../ui/index.ts";
 import { Action, Icon } from "../../ui/components.ts";
-import { skins } from "../../worlds/contract/index.ts";
+import { blueprints, skins } from "../../worlds/contract/index.ts";
 import { SkinPreview, type ViewState } from "../shared/index.ts";
 import { StarterOption } from "./StarterOption.tsx";
 
-// Creates a blank project: its name, kind, skin and city architecture.
-export type CreateProject = (name: string, type: string, skin: string, kit: string) => void;
+// Creates a blank project: its name, kind and world (a world preset, which sets layout and skin, or a skin alone).
+export type CreateProject = (name: string, type: string, world: string) => void;
 
 const starts = [
   ["society", "New society", "Build a city of households and organizations."],
@@ -116,15 +116,14 @@ const fieldValue = (form: HTMLFormElement, name: string): string => {
 };
 
 function BlankForm({ kind, onCreate }: { kind: ProjectKind; onCreate: CreateProject }): React.JSX.Element {
-  const [skin, setSkin] = React.useState("");
-  const [kit, setKit] = React.useState("");
-  const hasArchitecture = skins.get(skin)?.architecture;
+  const [world, setWorld] = React.useState("");
+  const preset = blueprintRegistry.get(world);
   function submit(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     const form = event.currentTarget;
     const name = form.elements.namedItem("name");
     const placeholder = name instanceof HTMLInputElement ? name.placeholder : "";
-    onCreate(fieldValue(form, "name").trim() || placeholder, kind, fieldValue(form, "sceneRenderer"), hasArchitecture ? kit : "");
+    onCreate(fieldValue(form, "name").trim() || placeholder, kind, fieldValue(form, "world"));
   }
   return (
     <form id="blank-project" data-kind={kind} onSubmit={submit}>
@@ -134,23 +133,18 @@ function BlankForm({ kind, onCreate }: { kind: ProjectKind; onCreate: CreateProj
         <input name="name" autoComplete="off" placeholder={"Untitled " + kind} maxLength={120} />
       </label>
       <label className="field">
-        <span>Visual skin</span>
-        <select name="sceneRenderer" value={skin} onChange={e => setSkin(e.target.value)}>
-          {skins.choices.map(([id, label]) => (
-            <option key={id} value={id}>
-              {!id && kind === "society" ? "Default for this society" : label}
-            </option>
-          ))}
+        <span>World</span>
+        <select name="world" value={world} onChange={e => setWorld(e.target.value)}>
+          <option value="">{kind === "society" ? "Default for this society" : "Automatic (match the project)"}</option>
+          <optgroup label="World presets (layout and skin)">
+            {blueprints.all.map((each) => <option key={"preset:" + each.id} value={each.id}>{each.name}</option>)}
+          </optgroup>
+          <optgroup label="Skins (looks only)">
+            {skins.all.filter((each) => !blueprintRegistry.get(each.id)).map((each) => <option key={each.id} value={each.id}>{each.name}</option>)}
+          </optgroup>
         </select>
       </label>
-      {hasArchitecture && <label className="field">
-        <span>City architecture</span>
-        <select name="cityArchitecture" value={kit} onChange={e => setKit(e.target.value)}>
-          <option value="">Skin default</option>
-          {Object.entries(architectureKits).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-        </select>
-      </label>}
-      <SkinPreview id={skin} findExample={skinExample} architecture={hasArchitecture ? kit : undefined} caption />
+      <SkinPreview id={preset?.skin ?? world} layout={preset?.layout} findExample={skinExample} caption />
       <div className="create-actions">
         <button type="submit" className="button coral-action">
           <Icon name="plus" />

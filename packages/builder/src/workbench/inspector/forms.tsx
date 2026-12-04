@@ -1,59 +1,48 @@
 // The society, group and relationship forms.
 import * as React from "react";
 import {
-  BUILDING_USES, COLORS, GROUP_TYPES, RELATIONS, architectureKits, children, chosenSkin, descendants, entities,
-  mapSymbols, nodeLayout, promptPreview, sceneArchitecture, sceneLayout, uid, type GraphNode, type Relation, type Society, type Team,
+  BUILDING_USES, COLORS, GROUP_TYPES, RELATIONS, children, chosenSkin, defaultSkin, descendants, skinLayout, entities, mapSymbols, ownLayout, placeAffordanceSchema,
+  promptPreview, resolvedLayout, resolvedSkin, uid, type GraphNode, type PlaceAffordance, type Relation, type Society, type Team,
 } from "@noopolis/model";
 import { Field, SelectField, type Choices } from "../../ui/components.ts";
-import { behaviors, skins } from "../../worlds/contract/index.ts";
-import { SkinSample } from "./SkinSample.tsx";
 import { PromptField, modal, promptValue, requiredName, textValue } from "../shared/index.ts";
+import { isDistrictGroup, type TeamEdit, type WorldEdit } from "./world-edit.ts";
+export type { TeamEdit } from "./world-edit.ts";
+import { AffordanceFields, DistrictFields, WorldFields } from "./world-fields.tsx";
 
 const option = (n: { id: string; name: string }): [string, string] => [n.id, n.name];
 const colourNames = ["Lavender", "Apricot", "Mint", "Gold"];
 
-const streetLayoutChoices: readonly [string, string][] = [
-  ["city", "City"],
-  ["amsterdam", "Amsterdam (canal rows)"],
-  ["metropolis", "Metropolis"],
-  ["roman-empire", "Roman Empire"],
-];
-
-// The skin choice with its example picture, street layout selector, and city architecture when supported.
-function SkinChoice({ skin, layout, architecture, inherited, nested }: {
-  skin: string; layout?: string | undefined; architecture: string | undefined; inherited?: string | undefined; nested: boolean;
-}): React.JSX.Element {
-  const [chosen, setChosen] = React.useState(skin);
-  const [kit, setKit] = React.useState(architecture || "");
-  const choices: Choices = [["", nested ? "Inherit from parent" : "Skin default"], ...Object.entries(architectureKits)];
-  const street = skins.get(chosen || layout)?.engine === "street";
-  const layoutChoices: Choices = [
-    ...(nested ? ([["", "Follow visual skin"]] as const) : []),
-    ...streetLayoutChoices,
-    ...(layout && !streetLayoutChoices.some(([id]) => id === layout) ? ([[layout, skins.get(layout)?.name ?? layout]] as const) : []),
-  ];
-  return (
-    <>
-      <SelectField title="Visual skin" name="sceneRenderer" choices={skins.choices} value={skin}
-        onChange={(event) => setChosen(event.currentTarget.value)} />
-      <SkinSample skin={chosen} architecture={kit || inherited} />
-      <SelectField title="World layout" name="worldLayout" choices={layoutChoices} value={layout || ""}
-        hidden={!street} />
-      <SelectField title="City architecture" name="cityArchitecture" choices={choices} value={architecture || ""}
-        hidden={!skins.get(chosen)?.architecture} onChange={(event) => setKit(event.currentTarget.value)} />
-    </>
-  );
+// The world a form saves: the preset, layout, skin and behavior fields, and a district group's district fields.
+function worldOf(f: FormData, behavior: boolean, district: boolean): WorldEdit {
+  return {
+    blueprint: textValue(f, "blueprint"), layout: textValue(f, "worldLayout"), skin: textValue(f, "sceneRenderer"),
+    ...(behavior && { behavior: textValue(f, "behavior") }),
+    ...(district && { district: { realmId: textValue(f, "districtRealm"), polityId: textValue(f, "districtPolity"),
+      layout: textValue(f, "districtLayout"), skin: textValue(f, "districtSkin"), behavior: textValue(f, "districtBehavior") } }),
+  };
+}
+// Explicit affordances from the hidden JSON field; empty means the place kind and building use decide.
+function affordancesOf(f: FormData): PlaceAffordance[] | undefined {
+  const text = textValue(f, "affordances");
+  if (!text) return undefined;
+  const parsed = placeAffordanceSchema.array().safeParse(JSON.parse(text));
+  if (!parsed.success) throw new Error("Give every affordance a kind and at least one need it satisfies.");
+  return parsed.data;
 }
 
-// How the project runs, chosen apart from its skin: any preset can run in any costume.
-function BehaviorChoice({ behavior }: { behavior: string | undefined }): React.JSX.Element {
-  return <SelectField title="Behavior" name="behavior" choices={behaviors.choices} value={behavior || ""} />;
+// The layout and skin a node shows when it names none: its parent's, or the project type's default.
+function inheritedWorld(s: Society, parent: Society | Team | null): { layout: string; skin: string } {
+  if (!parent) {
+    const skin = defaultSkin(s);
+    return { layout: skinLayout(skin), skin };
+  }
+  return { layout: resolvedLayout(s, parent), skin: resolvedSkin(s, parent) };
 }
 
 export function societyForm(
   s: Society,
-  onSave: (name: string, description: string, prompt: string | undefined, landscape: string, skin: string, architecture: string | undefined,
-    behavior: string, worldLayout: string) => void,
+  onSave: (name: string, description: string, prompt: string | undefined, landscape: string, world: WorldEdit) => void,
 ): void {
   const generated = promptPreview(s, s.id);
   const landscapes: Choices = [["canal", "Canal and bridges"], ["park", "Park and promenade"]];
@@ -62,24 +51,16 @@ export function societyForm(
     <>
       <Field title="Society name" name="name" value={s.name} required />
       <Field title="Description" name="description" value={s.description} area />
-      <SkinChoice skin={chosenSkin(s) || ""} layout={sceneLayout(s)} architecture={s.cityArchitecture} nested={false} />
-      <BehaviorChoice behavior={s.behavior} />
+      <WorldFields blueprint={s.blueprint} layout={ownLayout(s, s)} skin={chosenSkin(s)} behavior={s.behavior}
+        inherited={inheritedWorld(s, null)} nested={false} />
       <SelectField title="City landscape" name="cityLandscape" choices={landscapes} value={s.cityLandscape || "canal"} />
       <PromptField file="TEAM.md" name="prompt" value={s.prompt} generated={generated} />
     </>,
     "Save changes",
     (f) => onSave(requiredName(f), textValue(f, "description"), promptValue(f, "prompt", s.prompt, generated),
-      textValue(f, "cityLandscape"), textValue(f, "sceneRenderer"), textValue(f, "cityArchitecture") || undefined, textValue(f, "behavior"),
-      textValue(f, "worldLayout")),
+      textValue(f, "cityLandscape"), worldOf(f, true, false)),
   );
 }
-
-// Fields a group edit may clear: undefined removes the saved value.
-type Clearable = "groupType" | "mapSymbol" | "buildingUse" | "cityDistrict" | "cityArchitecture" | "prompt" | "sceneRenderer";
-interface TeamFields extends Pick<Team, "id" | "name" | "description" | "parentId" | "color" | "mode" | "dynamics"> {
-  leadId: string | null;
-}
-export type TeamEdit = TeamFields & { [K in Clearable]?: string | undefined };
 
 interface TeamFieldsProps { s: Society; t: Team | null; parent: string | null; projectRoot: boolean; generated: string }
 
@@ -100,10 +81,12 @@ function TeamFields({ s, t, parent, projectRoot, generated }: TeamFieldsProps): 
           onChange={(event) => setType(event.currentTarget.value)} />
       )}
       <Field title="Purpose" name="description" value={t?.description} area />
-      <SkinChoice skin={t ? chosenSkin(s, t) || "" : ""} layout={projectRoot ? sceneLayout(s) : t ? nodeLayout(t) : undefined} nested={!projectRoot}
-        architecture={projectRoot ? s.cityArchitecture ?? t?.cityArchitecture : t?.cityArchitecture}
-        inherited={projectRoot ? undefined : sceneArchitecture(s, parentGroup || s)} />
-      {projectRoot && <BehaviorChoice behavior={s.behavior} />}
+      <WorldFields nested={!projectRoot} blueprint={projectRoot ? s.blueprint : t?.blueprint}
+        layout={t ? ownLayout(s, t) : undefined} skin={t ? chosenSkin(s, t) : undefined} behavior={projectRoot ? s.behavior : t?.behavior}
+        inherited={inheritedWorld(s, projectRoot ? null : parentGroup || s)} />
+      {t && !projectRoot && isDistrictGroup(t) && <DistrictFields s={s} team={t} />}
+      {!projectRoot && !isDistrictGroup({ mapSymbol: landmark, groupType: group }) &&
+        <AffordanceFields affordances={t?.affordances} />}
       <SelectField title="3D landmark" name="mapSymbol" choices={[["", "Automatic"], ...Object.entries(mapSymbols)]}
         value={t?.mapSymbol || ""} onChange={(event) => setLandmark(event.currentTarget.value)} />
       <SelectField title="Workplace building" name="buildingUse" choices={[["", "Automatic"], ...Object.entries(BUILDING_USES)]}
@@ -124,7 +107,7 @@ export function teamForm(
   s: Society,
   t: Team | null,
   parent: string | null,
-  onSave: (team: TeamEdit, skin: string, behavior: string | undefined, worldLayout: string) => void,
+  onSave: (team: TeamEdit, world: WorldEdit) => void,
   remove: () => void,
 ): void {
   const projectRoot = !!t && t.id === s.rootGroupId;
@@ -143,14 +126,14 @@ export function teamForm(
         mapSymbol: textValue(f, "mapSymbol") || undefined,
         buildingUse: textValue(f, "buildingUse") || undefined,
         cityDistrict: textValue(f, "cityDistrict") || undefined,
-        cityArchitecture: textValue(f, "cityArchitecture") || undefined,
+        affordances: projectRoot ? t?.affordances : affordancesOf(f),
         parentId: projectRoot ? null : textValue(f, "parent") || s.rootGroupId || null,
         color: textValue(f, "color"),
         mode: lead ? "hierarchical" : "swarm",
         leadId: lead || null,
         dynamics: textValue(f, "dynamics"),
         prompt: promptValue(f, "prompt", t?.prompt, generated),
-      }, textValue(f, "sceneRenderer"), projectRoot ? textValue(f, "behavior") : undefined, textValue(f, "worldLayout"));
+      }, worldOf(f, true, !!t && !projectRoot && isDistrictGroup(t)));
     },
     t && !projectRoot ? remove : null,
   );

@@ -16,7 +16,7 @@ export function createSceneThumbnail(engines: Readonly<Record<EngineId, WorldEng
       views = new Map();
       pictures.set(project.teams, views);
     }
-    const key = kind + "/" + (project.cityArchitecture || "") + "/" + (project.worldLayout || "");
+    const key = kind + "/" + (project.sceneRenderer || "") + "/" + (project.worldLayout || "");
     let picture = views.get(key);
     if (picture === undefined) {
       const skin = skins.get(kind);

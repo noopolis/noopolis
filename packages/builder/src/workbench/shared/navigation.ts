@@ -19,7 +19,7 @@ export function openUrl(href: string, replace = false): void {
 function libraryAddress(): string {
   const url = new URL(location.href);
   url.searchParams.delete("skin");
-  url.searchParams.delete("architecture");
+  url.searchParams.delete("layout");
   return url.href;
 }
 

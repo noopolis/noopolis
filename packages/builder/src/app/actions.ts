@@ -57,7 +57,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         getData: () => session.data, getProject: society, libraries, ui, openNew, navigate, persist, render, toast, select,
       });
     }
-    if (name === "apply-skin" || name === "set-layout" || name === "add-place") return edit(name, id, options.target);
+    if (["apply-blueprint", "apply-skin", "set-layout", "add-place"].includes(name)) return edit(name, id, options.target);
     if (name === "choose-asset" && session.page === "map")
       return action("group-palette", n && isPerson(n) ? n.teamIds[0] || current().id : id, { assetTarget: id });
     if (["assign-asset", "choose-asset", "detach-asset", "create-asset", "configure-asset"].includes(name))

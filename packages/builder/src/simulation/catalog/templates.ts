@@ -1,7 +1,6 @@
-import { CANVAS_LIMIT, teamFields, teamSnapshot, useSnapshot, validateSociety, chosenSkin, sceneKind, sceneLandscape, sceneArchitecture } from "@noopolis/model";
+import { CANVAS_LIMIT, teamFields, teamSnapshot, useSnapshot, validateSociety, chosenSkin, ownLayout, sceneKind, sceneLandscape } from "@noopolis/model";
 import { absolute, bounds, buildScene, fitCivicRoles, isTile, savedPosition } from "@noopolis/model";
 import type { CanvasFrame, CanvasScene, Point, Position, Society, Team, TeamSnapshot } from "@noopolis/model";
-import { skins } from "../../worlds/contract/index.ts";
 import type { LibraryItem, Template } from "./catalog-types.ts";
 
 // The frame a team occupies in a scene.
@@ -60,8 +59,11 @@ export function captureTemplate(s: Society, node: Society | Team, templateId?: s
     const landscape = sceneLandscape(s, node);
     if (landscape) savedRoot.cityLandscape = landscape;
   }
-  if ((savedRoot.sceneRenderer && skins.get(savedRoot.sceneRenderer)?.architecture) || node.cityArchitecture)
-    savedRoot.cityArchitecture = sceneArchitecture(s, node);
+  if (node.id === s.id || node.id === s.rootGroupId) {
+    const layout = ownLayout(s, s);
+    if (layout) savedRoot.worldLayout = layout;
+    if (s.blueprint) savedRoot.blueprint = s.blueprint;
+  }
   if (node.id === s.id) snapshot.societyPreset = structuredClone(s);
   if (node.id === s.rootGroupId) snapshot.projectSettings = structuredClone(settingsOf(s));
   if (node.id === s.rootGroupId && s.worldFiles) {
@@ -139,10 +141,11 @@ export function libraryDesign(item: LibraryItem): Society | undefined {
   };
   const sceneRenderer = root.sceneRenderer || settings?.sceneRenderer;
   const cityLandscape = (typeof root.cityLandscape === "string" && root.cityLandscape) || settings?.cityLandscape;
-  const cityArchitecture = root.cityArchitecture || settings?.cityArchitecture;
+  const worldLayout = root.worldLayout || settings?.worldLayout, blueprint = root.blueprint || settings?.blueprint;
   if (sceneRenderer) design.sceneRenderer = sceneRenderer;
+  if (worldLayout) design.worldLayout = worldLayout;
+  if (blueprint) design.blueprint = blueprint;
   if (cityLandscape) design.cityLandscape = cityLandscape;
-  if (cityArchitecture) design.cityArchitecture = cityArchitecture;
   return design;
 }
 
