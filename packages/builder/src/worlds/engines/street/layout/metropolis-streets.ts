@@ -41,7 +41,8 @@ function flankBlock(mesh: CitySolids, x: number, z: number, w: number, d: number
   mesh.oval(x, .94, z, .49, .41, "#eddbb4");
 }
 
-function canalMesh(m: CitySolids, city: MetropolisLayout, roman: boolean, roadDeck: string): void {
+function canalMesh(m: CitySolids, city: MetropolisLayout, roman: boolean, roadDeck: string,
+  railBridge?: { street: number; railZ: number }): void {
   const { canalX: x, canalWidth: width, blocks, streetWidth, bounds: [,, near, far] } = city;
   if (x === null) return;
   const z = (near + far) / 2;
@@ -57,10 +58,12 @@ function canalMesh(m: CitySolids, city: MetropolisLayout, roman: boolean, roadDe
   const posts = Math.max(4, Math.round(railSpan / 1.5));
   for (const zz of new Set(blocks.flatMap(b => [-1, 1].map(side => b.z + side * (b.depth + streetWidth) / 2)))) {
     const deckW = streetWidth * (zz === near || zz === far ? .47 : .9);
-    pavingBox(m, x, .084, zz, span, .2, deckW, "#c1b59a");
+    const isRail = !!railBridge && Math.abs(zz - railBridge.street) < .01;
+    const northEdge = isRail ? Math.min(zz - deckW / 2, railBridge.railZ - .8) : zz - deckW / 2;
+    const southEdge = zz + deckW / 2;
+    pavingBox(m, x, .084, (northEdge + southEdge) / 2, span, .2, southEdge - northEdge, "#c1b59a");
     if (zz !== near && zz !== far) pavingGround(m, x, zz, span + .04, 3.2, .292, roadDeck);
-    for (const side of [-1, 1]) {
-      const edge = zz + side * (deckW / 2 - .07);
+    for (const edge of [northEdge + .07, southEdge - .07]) {
       if (edge <= near || edge >= far) continue;
       m.box(x, .284, edge, railSpan, .075, .11, "#d7c6a9");
       m.box(x, .88, edge, railSpan, .048, .052, "#526268");
@@ -86,10 +89,11 @@ export function metropolisMesh(city: MetropolisLayout, romanLayout: boolean, dre
   mesh.box(x, -1.12, z, width, 1.05, depth, roman ? "#b59573" : "#a69985");
   const road = roadPaint[networkSurface(dressing, "road", roman)];
   pavingBox(mesh, x, -.07, z, width, .12, depth, road.deck);
-  canalMesh(mesh, city, roman, road.deck);
   const firstRow = Math.min(...city.blocks.map(b => b.z)), blockDepth = city.blocks[0]?.depth ?? 0;
-  const rail = metropolisRail(city, [...new Set(city.blocks.map(b => b.x))], city.blocks[0]?.width ?? 0,
-    firstRow + (blockDepth + city.streetWidth) / 2).dedicated;
+  const railStreet = firstRow + (blockDepth + city.streetWidth) / 2;
+  const railWay = metropolisRail(city, [...new Set(city.blocks.map(b => b.x))], city.blocks[0]?.width ?? 0, railStreet);
+  const rail = railWay.dedicated;
+  canalMesh(mesh, city, roman, road.deck, rail ? { street: railStreet, railZ: railWay.z } : undefined);
   for (const block of city.blocks) {
     const { x, z, width: w, depth: d } = block;
     pavingBox(mesh, x, .043, z, w, .23, d, roman ? "#e3c89e" : "#c9c7ad");

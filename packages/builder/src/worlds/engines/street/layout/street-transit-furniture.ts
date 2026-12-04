@@ -38,24 +38,27 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
   else if (style === "portico") portico(m, width, rail, name, dressing);
   else if (!station) {
     if (rail) {
-      m.box(0,-.16,0,2.36,.17,.68,"#b2a992");
-      m.ground(0,.27,2.29,.08,.014,"#efbe6c");
+      const pw = 3.6, pd = .96;
+      m.box(0,-.19,0,pw,.19,pd,"#a69e87");
+      m.box(0,-.006,0,pw+.04,.034,pd+.04,"#d5ccb4");
+      m.ground(0,pd*.41,pw-.14,.08,.032,"#efbe6c");
       for (const leg of [-.52,.52]) {
-        m.box(leg,.012,-.16,.045,.25,.20,steel);
-        m.box(leg,.30,-.27,.035,.24,.035,steel);
+        m.box(leg,.028,-.22,.045,.25,.20,steel);
+        m.box(leg,.31,-.33,.035,.24,.035,steel);
       }
-      m.box(0,.262,-.16,1.38,.042,.25,"#c8a37b");
-      m.box(0,.42,-.27,1.38,.11,.035,"#d2b086");
+      m.box(0,.278,-.22,1.38,.042,.25,"#c8a37b");
+      m.box(0,.435,-.33,1.38,.11,.035,"#d2b086");
     }
-    m.box(0,-.02,0,.18,.05,.18,"#a4b1a6");
-    m.box(0,0,0,.042,1.78,.042,steel);
-    m.box(0,1.44,0,.34,.30,.045,accent);
+    const px = rail ? -1.25 : 0, pz = rail ? -.24 : 0;
+    m.box(px,-.02,pz,.18,.05,.18,"#a4b1a6");
+    m.box(px,0,pz,.042,1.78,.042,steel);
+    m.box(px,1.44,pz,.34,.30,.045,accent);
     for (const side of [-1,1]) {
-      m.box(0,1.56,side*.026,.24,.095,.012,ivory);
-      for (const x of [-.075,.075]) m.box(x,1.495,side*.026,.042,.038,.012,illuminated(ivory));
+      m.box(px,1.56,pz+side*.026,.24,.095,.012,ivory);
+      for (const x of [-.075,.075]) m.box(px+x,1.495,pz+side*.026,.042,.038,.012,illuminated(ivory));
     }
-    m.box(0,.78,0,.20,.26,.036,steel);
-    for (const side of [-1,1]) m.box(0,.81,side*.02,.16,.20,.008,ivory);
+    m.box(px,.78,pz,.20,.26,.036,steel);
+    for (const side of [-1,1]) m.box(px,.81,pz+side*.02,.16,.20,.008,ivory);
   } else {
     // A level boarding edge, visible surface markings and slender supports under
     // the canopy let the same structure sit beside a curb or a rail bed.
@@ -127,13 +130,13 @@ export function furnishStop(mesh: CitySolids, stop: Pick<StreetStop, "walk" | "r
   const [x,y,z]=stop.walk, dx=stop.ride[0]-x, dz=stop.ride[2]-z, gap=Math.hypot(dx,dz);
   if (!gap) return;
   const nx=dx/gap, nz=dz/gap, rail=mode!=="bus";
-  // Use the buffer between road and curb on broad streets. Narrow streets and
-  // rail platforms have their shelters behind the walking and boarding line.
-  const inset = (stop.forecourt ? -2.93 : rail || gap < 2.03*scale ? -.86 : .93)*scale;
+  // Use the buffer between road and curb on broad streets. Rail platforms sit
+  // flush beside the track edge; narrow bus streets keep their shelter behind the curb.
+  const inset = (stop.forecourt ? -2.93 : rail ? -.20 : gap < 2.03*scale ? -.86 : .93)*scale;
   let along = 0;
   const at = ([u,h,v]: Point3): Point3 => [x+nx*(inset+v*scale)+nz*(u+along)*scale, y+h*scale, z+nz*(inset+v*scale)-nx*(u+along)*scale];
   if (station || rail) {
-    const half = station ? (mode==="train" ? 2.86 : rail ? 2.19 : 1.46) : 1.18;
+    const half = station ? (mode==="train" ? 2.86 : rail ? 2.19 : 1.46) : 1.82;
     let best=0, least=Infinity;
     for (const offset of [0,-.9,.9,-1.8,1.8,-2.7,2.7,-3.6,3.6,-4.5,4.5,-5.4,5.4]) {
       along=offset;
@@ -160,6 +163,7 @@ export function furnishStop(mesh: CitySolids, stop: Pick<StreetStop, "walk" | "r
 export function furnishTrack(mesh: CitySolids, edges: { from: Point3; to: Point3 }[], mode: string, scale: number,
   surface: NetworkSurface = "ballast"): void {
   const [bed, sides, sleepers, rails] = trackPaint(surface, mode === "train");
+  const railWeb = surface === "canal" ? sides : "#4f5957";
   mesh.tag("@track/" + mode);
   for (const {from,to} of edges) {
     const dx=to[0]-from[0], dz=to[2]-from[2], size=Math.hypot(dx,dz);
@@ -167,15 +171,34 @@ export function furnishTrack(mesh: CitySolids, edges: { from: Point3; to: Point3
     const at=(t: number,side: number,rise: number): Point3 =>[from[0]+dx*t-dz/size*side*scale,from[1]+(to[1]-from[1])*t+rise*scale,
       from[2]+dz*t+dx/size*side*scale];
     const strip=(a: number,b: number,lo: number,hi: number,h: number,color: string)=>mesh.face([at(a,lo,h),at(b,lo,h),at(b,hi,h),at(a,hi,h)],color);
+    const quad=(lo: number,hi: number,h0: number,h1: number,color: string)=>mesh.face([at(0,lo,h0),at(1,lo,h0),at(1,hi,h1),at(0,hi,h1)],color);
     const train=mode==="train";
-    strip(0,1,-.54,.54,-.012,bed);
-    for (const side of [-.54,.54])
-      mesh.face([at(0,side,-.24),at(1,side,-.24),at(1,side,-.012),at(0,side,-.012)],sides);
-    if (train) {
-      const count=Math.max(1,Math.round(size/(.62*scale)));
-      for (let i=0;i<count;i++) strip((i+.38)/count,(i+.61)/count,-.49,.49,-.005,sleepers);
+    const elevated = Math.min(from[1], to[1]) > 0.25;
+    if (elevated) {
+      // Dedicated bridge deck and steel side girders carry elevated canal-crossing spans.
+      strip(0, 1, -.66, .66, -.02, "#c9bc9f");
+      for (const side of [-1, 1]) {
+        quad(side * .66, side * .66, -.24, -.02, "#b4a689");
+        quad(side * .67, side * .67, -.22, .02, "#5d6d72");
+        strip(0, 1, side * .64, side * .68, .02, "#75878c");
+      }
     }
-    for (const side of [-.345,.345]) strip(0,1,side-.034,side+.034,.004,rails);
+    // Trapezoidal ballast crown with sloped gravel shoulders, wider than the railcar body.
+    strip(0,1,-.60,.60,-.008,bed);
+    for (const side of [-1, 1]) {
+      quad(side * .60, side * .68, -.008, -.055, sides);
+      quad(side * .68, side * .68, -.24, -.055, sides);
+    }
+    if (train) {
+      const count=Math.max(1,Math.round(size/(.48*scale)));
+      for (let i=0;i<count;i++) strip((i+.30)/count,(i+.66)/count,-.52,.52,.002,sleepers);
+    }
+    // Raised 3D parallel rails aligned to the +-0.342 wheel centers of trains and trams.
+    for (const side of [-.345,.345]) {
+      strip(0,1,side-.028,side+.028,.022,rails);
+      quad(side-.028,side-.028,.002,.022,railWeb);
+      quad(side+.028,side+.028,.002,.022,railWeb);
+    }
   }
   mesh.tag(null);
 }
