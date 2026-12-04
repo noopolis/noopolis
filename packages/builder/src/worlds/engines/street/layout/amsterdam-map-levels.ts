@@ -21,3 +21,7 @@ export const RAILWAY_PLATFORM_Y = TRACK_Y + 0.32;
 
 // A cover polygon's height: later kinds lie over earlier ones.
 export const coverY = (kind: CoverKind): number => COVER_Y + COVER_STEP * COVER_KINDS.indexOf(kind);
+
+// Units per robot metre: people at their size on the map, inside a building as in the street. Rooms are furnished at
+// the same scale, so people, furniture and storeys keep one proportion.
+export const RESIDENT_SCALE = .7;

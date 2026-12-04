@@ -9,10 +9,11 @@ import { earClip, inFootprint, ringArea } from "../../../shared/layout/footprint
 import { planFootprint, storeysOf } from "../../../shared/layout/footprint-plan.ts";
 import { frameBox } from "../../../shared/layout/place-frame.ts";
 import type { AmsterdamMap, MapBuilding } from "./amsterdam-map-data.ts";
-import { WALK_Y } from "./amsterdam-map-levels.ts";
+import { RESIDENT_SCALE, WALK_Y } from "./amsterdam-map-levels.ts";
 import { pickMapBuilding, prismOf, type Vec3 } from "./amsterdam-map-pick.ts";
 import { drawMapBuilding, eaveOf } from "./amsterdam-map-places.ts";
 import { nearestOnRing } from "./amsterdam-map-plane.ts";
+import { room, spareRoom } from "./amsterdam-map-rooms.ts";
 import { grandStation, STATIONSPLEIN, stationFixtures } from "./amsterdam-map-station.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetBuilding, StreetRoom } from "./street-scene.ts";
@@ -81,31 +82,26 @@ function nameOf(map: AmsterdamMap, b: MapBuilding): string {
   }
 }
 
-const room = (type: string, name: string, share?: number): StreetRoom => ({ type, name, people: [], ...(share && { share }) });
+// One flat a floor, or the start of one on a small floor: living room, kitchen, bedroom and bathroom in turn. The
+// footprint fills the rest of each floor with more (amsterdam-map-rooms.ts).
+const flats = (count: number): StreetRoom[] => Array.from({ length: count }, (_, i) => spareRoom("house", "house", 0, i));
 
-// One flat a floor, or more on a large floor: living room, kitchen, bedroom and bathroom in turn.
-function flats(count: number): StreetRoom[] {
-  const kinds: [string, string][] = [["living", "Living room"], ["kitchen", "Kitchen"], ["bedroom", "Bedroom"], ["bath", "Bathroom"]];
-  return Array.from({ length: count }, (_, i) => room(...kinds[i % kinds.length]!));
-}
+interface Plan { floors: StreetRoom[][]; storeys?: number; rows?: 1 | 2; eave?: number; fill?: boolean; what: string }
 
-interface Plan { floors: StreetRoom[][]; storeys?: number; rows?: 1 | 2; eave?: number; what: string }
-
-// The floors a building gets for what it is, with how many rooms a floor holds from its area.
+// The floors a building gets for what it is: the rooms it must have, in order; the footprint fills each floor out.
 function planOf(b: MapBuilding, storeys: number, area: number): Plan {
-  const perFloor = area < 10 ? 2 : area < 25 ? 3 : area < 60 ? 4 : Math.min(8, Math.round(area / 15));
+  const perFloor = area < 10 ? 2 : area < 25 ? 3 : 4;
   const each = (make: (floor: number) => StreetRoom[]): StreetRoom[][] => Array.from({ length: storeys }, (_, floor) => make(floor));
   switch (b.use) {
     case "house": return { floors: each(() => flats(perFloor)), what: "Flats" };
     case "shop": return {
       floors: each((floor) => floor === 0 ? [room("shop-floor", "Shop", 3), room("storage", "Stock room")]
-        : floor === 1 ? [room("storage", "Stock room"), room("storage", "Stock room")] : flats(perFloor)),
+        : floor === 1 ? [room("storage", "Stock room")] : flats(perFloor)),
       what: "A shop with stock rooms above",
     };
     case "civic": return {
-      floors: each((floor) => floor === 0 ? [room("reception", "Reception"), room("spare-office", "Offices", 2), room("meeting", "Meeting room")]
-        : [...Array.from({ length: Math.max(1, perFloor - 1) }, () => room("spare-office", "Offices")), room(floor % 2 ? "meeting" : "breakroom",
-          floor % 2 ? "Meeting room" : "Break room")]),
+      floors: each((floor) => floor === 0 ? [room("reception", "Reception"), room("spare-office", "Offices"), room("meeting", "Meeting room")]
+        : [room("spare-office", "Offices"), room(floor % 2 ? "meeting" : "breakroom", floor % 2 ? "Meeting room" : "Break room")]),
       what: "Offices",
     };
     case "church": return { floors: [area < 20 ? [room("nave", "Nave")] : [room("nave", "Nave", 6), room("storage", "Sacristy")]], storeys: 1, rows: 1,
@@ -118,7 +114,7 @@ function planOf(b: MapBuilding, storeys: number, area: number): Plan {
     case "station": return grandStation(b) ? {
       floors: [[room("ticket-hall", "Ticket hall", 3), room("shop-floor", "Shops", 2), room("cafe", "Café"), room("waiting", "Waiting area", 2),
         room("passage", "West passage", 2), room("passage", "Middle passage", 2), room("passage", "East passage", 2), room("passage", "IJ passage", 2)], []],
-      storeys: 2, rows: 1, eave: BASE + 5, what: "The station concourse and platforms",
+      storeys: 2, rows: 1, eave: BASE + 5, fill: false, what: "The station concourse and platforms",
     } : {
       floors: [area < 30 ? [room("ticket-hall", "Ticket hall"), room("waiting", "Waiting area")]
         : [room("ticket-hall", "Ticket hall", 2), room("waiting", "Waiting area"), room("cafe", "Kiosk")],
@@ -156,8 +152,9 @@ function visit(map: AmsterdamMap, b: MapBuilding, paint: ShellPaint): MapVisit |
   const plan = planOf(b, storeysOf(floor, eave), area);
   const door = grandStation(b) ? nearestOnRing(STATIONSPLEIN, outer).at : streetDoor(map, b, pieces), kind = b.use === "house" || b.use === "houseboat" ? "house" : "office";
   const footprint = planFootprint({
-    rings: b.rings, door, base: floor, eave: plan.eave ?? eave, kind,
-    floors: plan.floors, spare: () => room("storage", "Storage"), ...(plan.storeys && { storeys: plan.storeys }), ...(plan.rows && { rows: plan.rows }),
+    rings: b.rings, door, base: floor, eave: plan.eave ?? eave, kind, scale: RESIDENT_SCALE, floors: plan.floors,
+    spare: (level, slot) => spareRoom(b.use, kind, level, slot), ...(plan.storeys && { storeys: plan.storeys }),
+    ...(plan.rows && { rows: plan.rows }), ...(plan.fill === false && { fill: false }),
   });
   const { frame } = footprint;
   if (b.use === "station" && grandStation(b)) frame.fixtures = stationFixtures(map, b, frame, footprint.floors[0] ?? []);
