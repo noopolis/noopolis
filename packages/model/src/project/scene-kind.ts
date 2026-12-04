@@ -31,6 +31,23 @@ export function setSkin(s: Society, node: GraphNode, id: string | null | undefin
   if (keepLayout && layout !== skin && sameEngine(layout, skin)) at.worldLayout = layout;
   else delete at.worldLayout;
 }
+// Choose a node's physical world layout independently of its visual skin.
+// Matching the current skin clears the pin; another same-engine layout pins worldLayout;
+// a layout on another engine replaces the skin and lays the world out afresh.
+export function setLayout(s: Society, node: GraphNode, layout: string | null | undefined): void {
+  if (layout && !knownSkin(layout)) throw Error("Choose a layout from the Library.");
+  const at = node === s || node.id === s.rootGroupId ? s : node;
+  const skin = drawnIn(s, at);
+  if (!layout || layout === skin) {
+    delete at.worldLayout;
+    return;
+  }
+  if (sameEngine(layout, skin)) {
+    at.worldLayout = layout;
+    return;
+  }
+  setSkin(s, at, layout, { keepLayout: false });
+}
 export function sceneKind(s: Society | null | undefined): string {
   return rendererRegistry.resolve(s).id;
 }

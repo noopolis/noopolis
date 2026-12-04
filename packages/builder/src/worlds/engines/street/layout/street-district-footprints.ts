@@ -45,7 +45,7 @@ interface Parcel {
 type Axes = [[number, number, number][], [number, number, number][]];
 
 const sourceParcels = new WeakMap<Map<string, DistrictFootprint>, Map<string, Parcel>>();
-const paved = new Set(["sidewalk", "footpath", "pavement", "crossing", "bridge", "courtyard"]);
+const paved = new Set(["sidewalk", "footpath", "alley", "pavement", "crossing", "bridge", "courtyard"]);
 
 function pavementHeight(city: FootprintCity) {
   let height = 0;

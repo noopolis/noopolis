@@ -124,3 +124,68 @@ export function amsterdamResidentialPlot(
     mesh.box(xx, 0.43, gardenZ, 0.24, 0.18, 0.24, "#d4cbb6");
   }
 }
+
+// Compact stone-bordered civic forecourt sized for Amsterdam canal-belt blocks,
+// staying clear of adjacent steegje alleys and outer rail sidewalks.
+export function amsterdamCompactCivicPlot(mesh: CitySolids, civicX: number, z: number, side: number): void {
+  const plotZ = z + side * 4.13;
+  mesh.ground(civicX, plotZ, 7.82, 5.18, 0.302, "#9f998d");
+  pavingGround(mesh, civicX, plotZ, 7.64, 5.0, 0.305, "#cbc2ad");
+  pavingGround(mesh, civicX, z + side * 1.98, 3.4, 0.96, 0.308, "#b68c74");
+  mesh.ground(civicX, z + side * 1.62, 7.2, 0.26, 0.307, "#b68c74");
+}
+
+// Attached canal-house parcel pad: flush clinker stoop apron in front and walled
+// Dutch backyard garden (binnentuin) behind, cleanly abutting neighbor lots at 0m.
+export function amsterdamRowBase(
+  mesh: CitySolids,
+  xx: number,
+  z: number,
+  side: number,
+  lotWidth: number,
+  hasHouse: boolean,
+  index: number,
+): void {
+  const plotZ = z + side * 4.1;
+  pavingGround(mesh, xx, plotZ, lotWidth, 5.12, 0.303, "#ccc3ae");
+  if (hasHouse) {
+    pavingGround(mesh, xx, z + side * 1.96, lotWidth, 0.86, 0.306, "#b68b73");
+    const backZ = z + side * 6.24;
+    mesh.ground(xx, backZ, lotWidth - 0.12, 0.84, 0.306, "#9c978b");
+    mesh.ground(xx, backZ, lotWidth - 0.24, 0.72, 0.309, "#6c915e");
+    mesh.box(xx, 0.31, z + side * 6.58, lotWidth - 0.36, 0.2, 0.14, "#486c4c");
+    return;
+  }
+  pavingGround(mesh, xx, plotZ, lotWidth - 0.16, 4.86, 0.305, "#b78d75");
+  const gardenZ = z + side * 4.1;
+  mesh.ground(xx, gardenZ, lotWidth - 0.42, 2.36, 0.308, "#9b968a");
+  mesh.ground(xx, gardenZ, lotWidth - 0.58, 2.2, 0.311, "#6e9361");
+  if (index % 2 === 0) {
+    mesh.box(xx, 0.314, gardenZ, 0.34, 0.12, 0.34, "#b8b1a0");
+    mesh.box(xx, 0.43, gardenZ, 0.22, 0.16, 0.22, "#d4cbb6");
+  }
+}
+
+// Narrow (~1.8m) clinker-paved Dutch pedestrian alley (steegje) cutting straight
+// through canal-house rows with bluestone edging and pedestrian-only mouth bollards.
+export function amsterdamSteegje(mesh: CitySolids, alleyX: number, z: number, depth: number): void {
+  const outerZ = depth / 2 - 0.36;
+  const innerZ = 1.46;
+  const span = outerZ - innerZ;
+  for (const side of [-1, 1] as const) {
+    const midZ = z + side * ((innerZ + outerZ) / 2);
+    pavingGround(mesh, alleyX, midZ, 1.8, span, 0.304, "#a67a62");
+    for (const flank of [-1, 1] as const) {
+      mesh.ground(alleyX + flank * 0.85, midZ, 0.1, span, 0.306, "#8c8a83");
+    }
+    // Pair of slim cast-iron Amsterdammertjes flanking the alley mouth (clear of the central walk strip).
+    for (const mouthZ of [z + side * 1.66, z + side * (depth / 2 - 1.04)]) {
+      for (const flank of [-1, 1] as const) {
+        const bx = alleyX + flank * 0.72;
+        mesh.box(bx, 0.305, mouthZ, 0.09, 0.03, 0.09, "#2c2625");
+        mesh.box(bx, 0.335, mouthZ, 0.06, 0.38, 0.06, "#3d2e2c");
+        mesh.box(bx, 0.68, mouthZ, 0.072, 0.032, 0.072, "#564643");
+      }
+    }
+  }
+}

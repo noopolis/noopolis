@@ -1,4 +1,4 @@
-import { buildingUse, sceneArchitecture, isHousehold, knownSkin, nodeLayout, sceneSubtree } from "@noopolis/model";
+import { buildingUse, sceneArchitecture, sceneLayout, isHousehold, knownSkin, nodeLayout, sceneSubtree } from "@noopolis/model";
 import type { Person, Relation, Society, Team } from "@noopolis/model";
 import { landmarkKind } from "@noopolis/model";
 import { buildingLayout } from "./building-layout.ts";
@@ -24,15 +24,27 @@ export interface CityPlace {
   x: number;
   z: number;
   side: number;
+  lotWidth?: number;
+  attachedLeft?: boolean;
+  attachedRight?: boolean;
   group?: Team;
   cityArchitecture?: string;
   childSkin?: string | null;
 }
 export interface CityDistrict { id: string; name: string; places: CityPlace[]; bounds: [number, number, number, number] }
 export interface CityFrontage { side: number; plots: number[]; civicX: number }
-export interface CityBlock { district: CityDistrict; homes: CityPlace[]; civic: CityPlace[]; x: number; z: number; frontages: CityFrontage[] }
+export interface CityBlock {
+  district: CityDistrict;
+  homes: CityPlace[];
+  civic: CityPlace[];
+  x: number;
+  z: number;
+  frontages: CityFrontage[];
+  alleys?: number[];
+}
 export interface CityLayout {
   id: string;
+  layout?: string;
   places: Map<string, CityPlace>;
   districts: Map<string, CityDistrict>;
   architecture: string;
@@ -49,8 +61,10 @@ export interface CityLayout {
 }
 
 const buildingKinds = new Set(["house", "office", "school"]);
-const townSkin = (group: { sceneRenderer?: string | undefined; worldLayout?: string | undefined }) =>
-  nodeLayout(group) === "city" || nodeLayout(group) === "metropolis";
+const townSkin = (group: { sceneRenderer?: string | undefined; worldLayout?: string | undefined }) => {
+  const layout = nodeLayout(group);
+  return layout === "city" || layout === "metropolis" || layout === "amsterdam";
+};
 const workroomNames = new Map([["archive", "Records room"], ["granary", "Grain store"], ["textiles", "Textile workshop"]]);
 export const householdRole = (p: Person | null | undefined, relations: Relation[]): string =>
   p?.householdRole ||
@@ -236,7 +250,7 @@ export function cityLayout(s: Society): CityLayout {
 
   const blocks: CityBlock[] = [];
   for (const [id, d] of districts)
-    if (!d.places.length && nodeLayout(groups.get(id) ?? {}) !== "city") districts.delete(id);
+    if (!d.places.length && !["city", "amsterdam"].includes(nodeLayout(groups.get(id) ?? {}) ?? "")) districts.delete(id);
   for (const d of districts.values()) {
     const homes = d.places.filter((p) => p.kind === "house");
     const civic = d.places.filter((p) => p.kind !== "house");
@@ -247,18 +261,43 @@ export function cityLayout(s: Society): CityLayout {
       blocks.push({ district: d, homes: homes.slice(from, to), civic: civic.slice(i * 2, i * 2 + 2), x: 0, z: 0, frontages: [] });
     }
   }
+  const layoutKind = sceneLayout(s);
+  const amsterdam = layoutKind === "amsterdam";
   const cols = Math.max(1, Math.round(Math.sqrt(blocks.length * 0.72)));
   const rows = Math.max(1, Math.ceil(blocks.length / cols));
-  const width = 35,
-    depth = 18,
-    gap = 4,
-    channelWidth = 8;
+  const width = amsterdam ? 27.6 : 35,
+    depth = amsterdam ? 16.6 : 18,
+    gap = amsterdam ? 3.8 : 4,
+    channelWidth = amsterdam ? 7.4 : 8;
   const bank = Math.ceil(cols / 2);
   const xs = Array.from({ length: cols }, (_, i) => i * (width + gap) + (i >= bank ? channelWidth + gap : 0));
   const zs = Array.from({ length: rows }, (_, i) => i * (depth + gap));
   blocks.forEach((b, index) => {
     b.x = xs[index % cols]!;
     b.z = zs[Math.floor(index / cols)]!;
+    if (amsterdam) {
+      const lotWidth = 2.72;
+      b.alleys = [b.x - 3.62, b.x + 3.62];
+      b.frontages = [-1, 1].map((side, row) => {
+        const civicX = b.x + (row ? -8.6 : 8.6);
+        const fillOffsets = row ? [5.88, 8.6, 11.32, -1.36, 1.36] : [-11.32, -8.6, -5.88, -1.36, 1.36];
+        const plots = [...fillOffsets].sort((a, c) => a - c).map((dx) => b.x + dx);
+        const publicSite = b.civic[row];
+        if (publicSite) Object.assign(publicSite, { x: civicX, z: b.z + side * 4.25, side });
+        const half = Math.ceil(b.homes.length / 2);
+        const houses = row ? b.homes.slice(half) : b.homes.slice(0, half);
+        for (const [i, home] of houses.entries()) {
+          const offset = fillOffsets[i] ?? fillOffsets.at(-1)!;
+          Object.assign(home, { x: b.x + offset, z: b.z + side * 4.11, side, lotWidth });
+        }
+        for (const home of houses) {
+          home.attachedLeft = houses.some((other) => other !== home && Math.abs(home.x - other.x - lotWidth) < 0.01);
+          home.attachedRight = houses.some((other) => other !== home && Math.abs(other.x - home.x - lotWidth) < 0.01);
+        }
+        return { side, plots, civicX };
+      });
+      return;
+    }
     b.frontages = [-1, 1].map((side, row) => {
       // Vary where the public building meets the street on each side of the block.
       const civicSlot = (5 + index * 2 + row * 3) % 6;
@@ -302,6 +341,7 @@ export function cityLayout(s: Society): CityLayout {
   ];
   return {
     id: s.id,
+    layout: layoutKind,
     places,
     districts,
     architecture: sceneArchitecture(s, s, groups),

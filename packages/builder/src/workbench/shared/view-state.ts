@@ -45,6 +45,7 @@ export interface ProjectView extends WorldUi, Partial<SkinCamera> {
   orbitPan?: { x: number; y: number };
   orbitPage?: number;
   orbitMembers?: boolean;
+  showVitals?: boolean;
   inspectorOpen?: boolean;
   // The right-hand Session Activity sidebar.
   sessionActivityOpen?: boolean;

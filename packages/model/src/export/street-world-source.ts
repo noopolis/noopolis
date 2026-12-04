@@ -1,10 +1,11 @@
 import { Document, isMap, isPair, isScalar, isSeq, stringify, visit } from "yaml";
 import type { SimGate, SimRoute, SimRule, SimWalk, SimWorld } from "../project/simfile.ts";
 
-const browserWorldLimit = 1024 * 1024;
+export const MAX_WORLD_UTF8_BYTES = 1024 * 1024;
 const options: { lineWidth: number; flowCollectionPadding: boolean } = { lineWidth: 0, flowCollectionPadding: false };
 const encoder = new TextEncoder();
-const fitsBrowser = (source: string): boolean => encoder.encode(source).byteLength <= browserWorldLimit;
+export const utf8ByteLength = (source: string): number => encoder.encode(source).byteLength;
+const fitsBrowser = (source: string): boolean => utf8ByteLength(source) <= MAX_WORLD_UTF8_BYTES;
 
 // Several short tuples fit on a readable line in a large navigation graph.
 function compactRows(label: string, values: unknown[] | Record<string, unknown>): string {
@@ -68,16 +69,26 @@ export function shareMirroredWalks(world: SimWorld): SimWorld {
 
 // Too large a city first tries the readable compact layouts, then shares mirrored
 // walks and tries them again, and only then writes one flow value per entry.
+// Every returned source is checked against MAX_WORLD_UTF8_BYTES (1,048,576 UTF-8 bytes),
+// which also bounds UTF-16 code units and folder re-open reads for multi-byte scripts.
 export function streetWorldSource(world: SimWorld): string {
   const readable = blockSource(world);
   if (readable) return readable;
   const shared = shareMirroredWalks(world);
-  return (shared !== world && blockSource(shared)) || flowSource(shared);
+  const output = (shared !== world && blockSource(shared)) || flowSource(shared);
+  const bytes = utf8ByteLength(output);
+  if (bytes > MAX_WORLD_UTF8_BYTES) {
+    throw new RangeError(
+      `Compiled Simfile exceeds the ${MAX_WORLD_UTF8_BYTES}-byte UTF-8 cap (${bytes} bytes).`,
+    );
+  }
+  return output;
 }
 
 function blockSource(world: SimWorld): string | undefined {
   const readable = stringify(world, { lineWidth: 0 });
-  if (!world.navigation || fitsBrowser(readable)) return readable;
+  if (fitsBrowser(readable)) return readable;
+  if (!world.navigation) return undefined;
   const document = new Document(world);
   for (const field of ["routes", "services", "navigation"]) {
     const root = document.get(field, true);
@@ -111,6 +122,25 @@ function blockSource(world: SimWorld): string | undefined {
 }
 
 // Dense worlds can also require flow values on their services and rules.
+const PLAIN_YAML_SCALAR = /^[A-Za-z_][A-Za-z0-9_./-]*$/;
+const YAML_KEYWORDS = new Set(["true", "false", "null", "yes", "no", "on", "off", "y", "n", "inf", "nan"]);
+const isPlainYaml = (value: string): boolean => PLAIN_YAML_SCALAR.test(value) && !YAML_KEYWORDS.has(value.toLowerCase());
+
+function compactYamlFlow(value: unknown): string {
+  if (typeof value === "string") return isPlainYaml(value) ? value : JSON.stringify(value);
+  if (typeof value === "number" || typeof value === "boolean" || value === null) return JSON.stringify(value);
+  if (Array.isArray(value)) return "[" + value.map(compactYamlFlow).join(",") + "]";
+  if (value && typeof value === "object") {
+    const parts: string[] = [];
+    for (const [key, entry] of Object.entries(value)) {
+      if (entry === undefined) continue;
+      parts.push((isPlainYaml(key) ? key + ": " : JSON.stringify(key) + ":") + compactYamlFlow(entry));
+    }
+    return "{" + parts.join(",") + "}";
+  }
+  return "null";
+}
+
 function flowSource(world: SimWorld): string {
   const sections: string[] = [];
   for (const [key, value] of Object.entries(world)) {
@@ -120,5 +150,10 @@ function flowSource(world: SimWorld): string {
     } else sections.push(stringify({ [key]: value }, options).trimEnd());
   }
   const namedRows = sections.join("\n") + "\n";
-  return fitsBrowser(namedRows) ? namedRows : JSON.stringify(world) + "\n";
+  if (fitsBrowser(namedRows)) return namedRows;
+  const compact = JSON.stringify(world);
+  if (fitsBrowser(compact + "\n")) return compact + "\n";
+  if (fitsBrowser(compact)) return compact;
+  const yamlFlow = compactYamlFlow(world);
+  return fitsBrowser(yamlFlow + "\n") ? yamlFlow + "\n" : yamlFlow;
 }

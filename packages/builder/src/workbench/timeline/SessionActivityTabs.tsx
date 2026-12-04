@@ -9,6 +9,7 @@ import { Portrait } from "../shared/index.ts";
 import { timeText, weatherText, type FrameReply, type LogLine } from "./live-log.ts";
 import { formatSpeedOption } from "./live-speed.ts";
 import { LiveTransit, LiveVehicles } from "./LiveVehicles.tsx";
+import { SessionEconomyStrip } from "./SessionEconomyStrip.tsx";
 
 const placeLabel = (input: SessionInput, project: Society, id: string | undefined): string => {
   if (!id) return "Unknown";
@@ -105,20 +106,12 @@ export function SessionFeedTab({ entries, warnings }: SessionFeedTabProps): Reac
   );
 }
 
-export interface SessionPeopleTabProps {
-  project: Society;
-  input: SessionInput;
-  output: FrameReply;
-}
+export interface SessionPeopleTabProps { project: Society; input: SessionInput; output: FrameReply }
 
 export function SessionPeopleTab({ project, input, output }: SessionPeopleTabProps): React.JSX.Element {
   const byId = new Map<string, FrameAgent>();
   for (const agent of output.frame.agents) byId.set(agent.id, agent);
-
-  const rows = project.people.map((person: Person) => {
-    const state = agentStatus(byId.get(person.id), input, project);
-    return { person, ...state };
-  });
+  const rows = project.people.map((person: Person) => ({ person, ...agentStatus(byId.get(person.id), input, project) }));
   const travelling = rows.filter((r) => r.travelling).length;
   const inPlace = rows.length - travelling;
 
@@ -139,6 +132,8 @@ export function SessionPeopleTab({ project, input, output }: SessionPeopleTabPro
         </div>
       </dl>
 
+      <SessionEconomyStrip economy={output.frame.economy} />
+
       <section className="activity-section" aria-label="Agents">
         <div className="activity-section-head">
           <h3 className="t-caption activity-section-title">Agents</h3>
@@ -146,27 +141,29 @@ export function SessionPeopleTab({ project, input, output }: SessionPeopleTabPro
         </div>
         {rows.length > 0 ? (
           <ul className="activity-flat-list">
-            {rows.map(({ person, text, travelling: moving }) => (
-              <li key={person.id}>
-                <button
-                  type="button"
-                  className="activity-person-row"
-                  data-action="select"
-                  data-id={person.id}
-                  aria-label={`Inspect ${person.name}`}
-                >
-                  <span className="activity-person-avatar"><Portrait agent={person} /></span>
-                  <span className="activity-person-meta">
-                    <strong className="t-clip">{person.name}</strong>
-                    <small className="t-clip">
-                      <span className={"activity-state-dot" + (moving ? " is-moving" : "")} aria-hidden="true" />
-                      {text}
-                    </small>
-                  </span>
-                  <Icon name="right" />
-                </button>
-              </li>
-            ))}
+            {rows.map(({ person, text, travelling: moving }) => {
+              const vital = output.frame.vitals?.[person.id];
+              const vitalText = vital ? (vital.budget !== undefined ? `${Math.round(vital.budget)} cr` : `${Math.round(vital.mood)}%`) : null;
+              const vitalTitle = vital
+                ? `Energy ${Math.round(vital.energy)}% · Hunger ${Math.round(vital.hunger)}% · Social ${Math.round(vital.social)}% · Mood ${Math.round(vital.mood)}%`
+                : undefined;
+              return (
+                <li key={person.id}>
+                  <button type="button" className="activity-person-row" data-action="select" data-id={person.id} aria-label={`Inspect ${person.name}`}>
+                    <span className="activity-person-avatar"><Portrait agent={person} /></span>
+                    <span className="activity-person-meta">
+                      <strong className="t-clip">{person.name}</strong>
+                      <small className="t-clip">
+                        <span className={"activity-state-dot" + (moving ? " is-moving" : "")} aria-hidden="true" />
+                        {text}
+                      </small>
+                    </span>
+                    {vitalText && <span className="activity-person-vital" title={vitalTitle}>{vitalText}</span>}
+                    <Icon name="right" />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p className="pov-empty" role="status">No agents in this society yet.</p>

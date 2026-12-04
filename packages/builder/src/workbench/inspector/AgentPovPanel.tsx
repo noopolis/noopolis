@@ -49,7 +49,8 @@ export function AgentPovPanel({ society, person }: AgentPovPanelProps): React.JS
   const pov = getAgentPov(society, person);
   const visible = pov.feed.filter((entry) => matchesFilter(entry, filter));
   const needs = pov.needs;
-  const budgetCr = Math.round(needs.budget);
+  const hasBudget = needs.budget !== undefined;
+  const budgetCr = hasBudget ? Math.round(needs.budget ?? 0) : 0;
   const meters: readonly { key: "energy" | "hunger" | "social" | "mood"; label: string; value: number; hint: string }[] = [
     { key: "energy", label: "Energy", value: Math.round(needs.energy), hint: "Drains while working or commuting; recharges at home" },
     { key: "hunger", label: "Hunger", value: Math.round(needs.hunger), hint: "Rises over time; satisfied at home, cafes or restaurants" },
@@ -92,13 +93,15 @@ export function AgentPovPanel({ society, person }: AgentPovPanelProps): React.JS
                 );
               })}
             </div>
-            <span
-              className="pov-budget-badge"
-              data-tone-level={budgetTone(budgetCr)}
-              title={`Budget: ${budgetCr} cr (earned +${Math.round(needs.earnedToday)}, spent -${Math.round(needs.spentToday)} today)`}
-            >
-              {budgetCr} cr
-            </span>
+            {hasBudget && (
+              <span
+                className="pov-budget-badge"
+                data-tone-level={budgetTone(budgetCr)}
+                title={`Budget: ${budgetCr} cr (earned +${Math.round(needs.earnedToday ?? 0)}, spent -${Math.round(needs.spentToday ?? 0)} today)`}
+              >
+                {budgetCr} cr
+              </span>
+            )}
           </div>
           {(pov.nearby.length > 0 || pov.tools.length > 0 || pov.repos.length > 0) && (
             <div className="pov-attention">

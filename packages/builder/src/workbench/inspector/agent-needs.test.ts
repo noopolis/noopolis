@@ -1,231 +1,260 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { Person, Society } from "@noopolis/model";
+import { teamFields, type Person, type Society } from "@noopolis/model";
 import {
-  createAgentNeedsState,
+  bodyIdFor,
+  classifyPlace,
+  computeBodyNeeds,
+  declaredNeeds,
   evaluateAgentUtility,
-  stepAgentNeeds,
-  type AgentNeedsContext,
+  getAllAgentVitals,
+  getSocietyEconomySummary,
+  hasMonetaryBudget,
+  type BodyNeedsInput,
 } from "./agent-needs.ts";
 import { getAgentPov, recordLiveFrame, resetAgentPov, type PovInput } from "./agent-pov.ts";
 
-const baseCtx = (overrides: Partial<AgentNeedsContext> = {}): AgentNeedsContext => ({
+const makePerson = (id: string, name: string, teamIds: string[], goal = ""): Person => ({
+  id, name, role: "Agent", story: "", goal, instructions: "", teamIds, tools: [],
+});
+
+const baseInput = (overrides: Partial<BodyNeedsInput> = {}): BodyNeedsInput => ({
+  bodyId: "pica-4",
+  tick: 10,
   minute: 600,
   weather: { rain: 0, sun: 0.7, wet: 0, wind: 0.1, cloud: 0.1, direction: 0 },
-  placeId: "newsroom",
-  placeLabel: "Newsroom",
   nearbyCount: 0,
-  waitTicks: 0,
   waitingTransit: false,
   inTransit: false,
   mode: "At place",
   ...overrides,
 });
 
-test("createAgentNeedsState is deterministic and stays within bounds", () => {
-  const a = createAgentNeedsState("pica-4", 540);
-  const b = createAgentNeedsState("pica-4", 540);
+test("computeBodyNeeds is deterministic, bounded, and omits budget when non-monetary", () => {
+  const a = computeBodyNeeds(baseInput({ bodyId: "pica-4", tick: 5, minute: 540 }));
+  const b = computeBodyNeeds(baseInput({ bodyId: "pica-4", tick: 5, minute: 540 }));
   assert.deepEqual(a, b);
-  assert.ok(a.energy >= 0 && a.energy <= 100);
-  assert.ok(a.hunger >= 0 && a.hunger <= 100);
-  assert.ok(a.social >= 0 && a.social <= 100);
-  assert.ok(a.mood >= 0 && a.mood <= 100);
-  assert.ok(a.budget >= 0);
+  assert.equal(a.bodyId, "pica-4");
+  assert.equal(a.entries.length, 4);
+  for (const entry of a.entries) assert.ok(entry.value >= 0 && entry.value <= 100);
+  assert.ok(typeof a.budget === "number" && a.budget >= 0);
+
+  const nonMonetary = computeBodyNeeds(baseInput({ bodyId: "pica-4", tick: 5, minute: 540, monetary: false }));
+  assert.equal(nonMonetary.budget, undefined);
+  assert.equal(nonMonetary.wallet, undefined);
+  assert.equal(nonMonetary.dailyAllowance, undefined);
 });
 
-test("energy drains during work and commuting, then recharges faster at home while sleeping", () => {
-  let state = createAgentNeedsState("worker-1", 540, { energy: 60, hunger: 20, social: 60, mood: 70, budget: 50 });
+test("seek determinism: jumping forward or backward to 18:30 produces identical vitals and budget", () => {
+  resetAgentPov();
+  const home = { ...teamFields("h-1", "Canal House"), groupType: "Household", mapSymbol: "house" };
+  const work = { ...teamFields("w-1", "Press Works"), groupType: "Organization", mapSymbol: "office", buildingUse: "press" };
+  const mara = makePerson("mara", "Pica-4", ["h-1", "w-1"], "Ship the evening paper");
+  const kit = makePerson("kit", "Spool-8", ["h-1", "w-1"], "Run the press");
+  const society: Society = { id: "seek-city", name: "Seek City", description: "", teams: [home, work], people: [mara, kit], relations: [] };
+  const input: PovInput = { places: { "h-1": { label: "Canal House" }, "w-1": { label: "Press Works" } }, settings: { roadLabels: {} } };
 
-  // Commuting on foot drains energy faster than desk work.
-  const walkStep = stepAgentNeeds(state, baseCtx({ inTransit: true, mode: "Walk", placeLabel: "Street" }));
-  assert.ok(walkStep.state.energy < state.energy);
-  const walkDrain = state.energy - walkStep.state.energy;
-
-  const workStep = stepAgentNeeds(state, baseCtx({ placeLabel: "Newsroom" }));
-  const workDrain = state.energy - workStep.state.energy;
-  assert.ok(walkDrain > workDrain);
-
-  // Recharging at home during daytime vs night sleeping.
-  state = { ...walkStep.state, energy: 40 };
-  const dayHome = stepAgentNeeds(state, baseCtx({ minute: 900, placeId: "home", placeLabel: "Home Apartment" }));
-  const nightHome = stepAgentNeeds(state, baseCtx({ minute: 1380, placeId: "home", placeLabel: "Home Apartment" }));
-  assert.ok(dayHome.state.energy > state.energy);
-  assert.ok(nightHome.state.energy > dayHome.state.energy);
-});
-
-test("hunger rises over time and is satisfied at a cafe with credit spend or at home for free", () => {
-  const state = createAgentNeedsState("eater-1", 720, { energy: 70, hunger: 65, social: 60, mood: 65, budget: 40 });
-
-  // Working raises hunger.
-  const working = stepAgentNeeds(state, baseCtx({ minute: 720, placeLabel: "Newsroom" }));
-  assert.ok(working.state.hunger > state.hunger);
-
-  // Visiting a cafe satisfies hunger, spends 6 cr, and boosts mood.
-  const cafe = stepAgentNeeds(working.state, baseCtx({ minute: 730, placeId: "cafe-1", placeLabel: "Corner Cafe" }));
-  assert.equal(cafe.mealSatisfied, true);
-  assert.ok(cafe.state.hunger < working.state.hunger);
-  assert.equal(cafe.budgetDelta, -6);
-  assert.equal(cafe.state.budget, working.state.budget - 6);
-  assert.ok(cafe.state.mood > working.state.mood);
-
-  // Eating at home satisfies hunger without spending credits.
-  const hungryAtHome = createAgentNeedsState("eater-2", 1140, { hunger: 70, budget: 20 });
-  const homeMeal = stepAgentNeeds(hungryAtHome, baseCtx({ minute: 1140, placeId: "home-1", placeLabel: "Home Kitchen" }));
-  assert.equal(homeMeal.mealSatisfied, true);
-  assert.ok(homeMeal.state.hunger < hungryAtHome.hunger);
-  assert.equal(homeMeal.budgetDelta, 0);
-  assert.equal(homeMeal.state.budget, 20);
-});
-
-test("rain exposure drops mood and Utility AI prioritizes indoor shelter", () => {
-  const initial = createAgentNeedsState("walker-1", 560, { energy: 75, hunger: 30, social: 65, mood: 74, budget: 50 });
-
-  const rainyStep = stepAgentNeeds(
-    initial,
-    baseCtx({
-      minute: 560,
-      weather: { weather_rain: 0.75, weather_sun: 0.1, temperature: 11 },
-      inTransit: true,
-      mode: "Walk",
-      placeLabel: "Harbor Ave",
-    }),
-  );
-
-  assert.equal(rainyStep.exposedToRain, true);
-  assert.ok(rainyStep.state.mood < initial.mood - 4);
-
-  const evalResult = evaluateAgentUtility(rainyStep.state, {
-    minute: 560,
-    exposedToRain: true,
-    rain: 0.75,
-    waitingTransit: false,
-    nearbyCount: 0,
-    goal: "File the morning edition",
+  const makeReply = (tick: number, localMinute: number, place: string, sought = false) => ({
+    type: "frame" as const,
+    simTime: tick * 60,
+    localMinute,
+    sought,
+    frame: {
+      tick,
+      loop: 0,
+      weather: { cloud: 0.2, rain: 0, wet: 0, sun: 0.8, wind: 0.1, direction: 90 },
+      agents: [
+        { id: "mara", place, mode: "At place" },
+        { id: "kit", place: "w-1", mode: "At place" },
+      ],
+    },
+    events: [],
+    messages: [],
+    actResults: [],
+    done: false,
+    warnings: [],
   });
-  assert.equal(evalResult.top.id, "seek_shelter");
-  assert.match(evalResult.top.desire, /indoor shelter/i);
+
+  // Path 1: start at 07:00, then seek forward to 18:30 (minute 1110).
+  recordLiveFrame(makeReply(0, 420, "h-1"), society, input);
+  recordLiveFrame(makeReply(690, 1110, "w-1", true), society, input);
+  const forwardPov = getAgentPov(society, mara).needs;
+  const forwardSummary = getSocietyEconomySummary(society);
+
+  // Path 2: jump ahead to 23:00 (minute 1380), then seek backward to 18:30 (minute 1110).
+  recordLiveFrame(makeReply(960, 1380, "h-1", true), society, input);
+  recordLiveFrame(makeReply(690, 1110, "w-1", true), society, input);
+  const backwardPov = getAgentPov(society, mara).needs;
+  const backwardSummary = getSocietyEconomySummary(society);
+
+  // Path 3: reset completely and seek directly to 18:30.
+  resetAgentPov();
+  recordLiveFrame(makeReply(690, 1110, "w-1", true), society, input);
+  const directPov = getAgentPov(society, mara).needs;
+  const directSummary = getSocietyEconomySummary(society);
+
+  assert.deepEqual(forwardPov, backwardPov);
+  assert.deepEqual(forwardPov, directPov);
+  assert.deepEqual(forwardSummary, backwardSummary);
+  assert.deepEqual(forwardSummary, directSummary);
 });
 
-test("budget earns during work shifts and spends on transit fares and shopping", () => {
-  let state = createAgentNeedsState("earner-1", 600, { energy: 80, hunger: 20, social: 60, mood: 70, budget: 40 });
+test("place classification uses Society metadata and routine-places stripping with zero English regexes", () => {
+  const ziggurat = { ...teamFields("ziggurat-1", "Ziggurat 1"), groupType: "Organization", buildingUse: "cafe" };
+  const decoyCafe = { ...teamFields("corner-cafe", "Corner Cafe"), groupType: "Organization", mapSymbol: "office", buildingUse: "office" };
+  const obsidian = { ...teamFields("obsidian-spire", "Obsidian Spire"), groupType: "Household", mapSymbol: "house" };
+  const society: Society = {
+    id: "meta-city",
+    name: "Meta City",
+    description: "",
+    teams: [ziggurat, decoyCafe, obsidian],
+    people: [makePerson("a1", "Ada", ["obsidian-spire", "corner-cafe"])],
+    relations: [],
+  };
 
-  // Boarding a bus spends 3 cr once per trip.
-  const bus1 = stepAgentNeeds(
-    state,
-    baseCtx({
-      inTransit: true,
-      mode: "Bus",
-      agent: { id: "earner-1", from: "home", to: "newsroom", mode: "Bus", progress: 0.2 },
-    }),
-  );
-  assert.equal(bus1.budgetDelta, -3);
-  assert.equal(bus1.state.budget, 37);
+  // "Ziggurat 1" has no English food words, yet buildingUse: "cafe" satisfies hunger & social!
+  const zigClass = classifyPlace(society, "ziggurat-1");
+  assert.equal(zigClass.isFood, true);
+  assert.equal(zigClass.isCafe, true);
+  assert.equal(zigClass.isSocialVenue, true);
+  assert.equal(zigClass.isHome, false);
 
-  // Staying on the same bus trip does not double-charge.
-  const bus2 = stepAgentNeeds(
-    bus1.state,
-    baseCtx({
-      inTransit: true,
-      mode: "Bus",
-      agent: { id: "earner-1", from: "home", to: "newsroom", mode: "Bus", progress: 0.6 },
-    }),
-  );
-  assert.equal(bus2.budgetDelta, 0);
-  assert.equal(bus2.state.budget, 37);
+  const atOffice = computeBodyNeeds(baseInput({ society, bodyId: "a1", minute: 740, placeId: "corner-cafe" }));
+  const atZiggurat = computeBodyNeeds(baseInput({ society, bodyId: "a1", minute: 740, placeId: "ziggurat-1" }));
+  assert.ok(atZiggurat.hunger < atOffice.hunger, "buildingUse: cafe satisfies hunger regardless of name");
+  assert.ok(atZiggurat.social > atOffice.social, "buildingUse: cafe boosts social regardless of name");
 
-  // Three ticks at work earn +4 cr.
-  state = bus2.state;
-  let earned = 0;
-  for (let i = 0; i < 3; i++) {
-    const step = stepAgentNeeds(state, baseCtx({ minute: 620 + i, placeId: "office", placeLabel: "Newsroom" }));
-    state = step.state;
-    earned += step.budgetDelta;
-  }
-  assert.equal(earned, 4);
-  assert.equal(state.budget, 41);
-  assert.equal(state.earnedToday, 4);
-  assert.equal(state.spentToday, 3);
+  // "Corner Cafe" has buildingUse: "office", so English name must NOT trick it into being food/cafe!
+  const decoyClass = classifyPlace(society, "corner-cafe");
+  assert.equal(decoyClass.isWork, true);
+  assert.equal(decoyClass.isFood, false);
+  assert.equal(decoyClass.isCafe, false);
+
+  // shared_room_ and /common wrappers resolve to the underlying Household metadata.
+  const sharedRoom = classifyPlace(society, "shared_room_obsidian-spire");
+  assert.equal(sharedRoom.resolvedId, "obsidian-spire");
+  assert.equal(sharedRoom.isHome, true);
+  assert.equal(sharedRoom.isCommonArea, true);
+  assert.equal(sharedRoom.isSocialVenue, true);
+
+  const commonAnchor = classifyPlace(society, "obsidian-spire/common");
+  assert.equal(commonAnchor.resolvedId, "obsidian-spire");
+  assert.equal(commonAnchor.isHome, true);
+  assert.equal(commonAnchor.isCommonArea, true);
 });
 
-test("evaluateAgentUtility picks hunger, rest, social and goal appropriately", () => {
-  const hungry = evaluateAgentUtility(
-    createAgentNeedsState("u1", 750, { energy: 70, hunger: 86, social: 65, mood: 60, budget: 42 }),
-    { minute: 750, exposedToRain: false, rain: 0, waitingTransit: false, nearbyCount: 0, goal: "Edit copy" },
-  );
+test("body-id keying collapses nested Mind archetypes onto one shared body and omits budget", () => {
+  resetAgentPov();
+  const mindRoot = { ...teamFields("luna-mind", "Luna"), groupType: "Mind", sceneRenderer: "mind", leadId: "luna-persona" };
+  const shadowTeam = { ...teamFields("luna-shadow", "Shadow", "luna-mind") };
+  const animaTeam = { ...teamFields("luna-anima", "Anima", "luna-mind") };
+  const personaTeam = { ...teamFields("luna-persona", "Persona", "luna-mind") };
+  const shadow = makePerson("luna-shadow-agent", "Shadow", ["luna-shadow"]);
+  const anima = makePerson("luna-anima-agent", "Anima", ["luna-anima"]);
+  const persona = makePerson("luna-representative", "Luna", ["luna-persona"]);
+  const mindSociety: Society = {
+    id: "luna-realm",
+    name: "Luna",
+    description: "Jungian mind",
+    sceneRenderer: "mind",
+    teams: [mindRoot, shadowTeam, animaTeam, personaTeam],
+    people: [shadow, anima, persona],
+    relations: [],
+  };
+
+  assert.equal(bodyIdFor(mindSociety, shadow), "luna-mind");
+  assert.equal(bodyIdFor(mindSociety, anima), "luna-mind");
+  assert.equal(bodyIdFor(mindSociety, persona), "luna-mind");
+  assert.equal(hasMonetaryBudget(mindSociety), false);
+  assert.deepEqual(declaredNeeds(mindSociety), ["energy", "hunger", "social", "mood"]);
+
+  const allVitals = getAllAgentVitals(mindSociety);
+  assert.equal(allVitals.size, 1);
+  assert.deepEqual(allVitals.get("luna-mind")?.personIds, ["luna-shadow-agent", "luna-anima-agent", "luna-representative"]);
+  assert.equal(allVitals.get("luna-mind")?.needs.budget, undefined);
+
+  const shadowPov = getAgentPov(mindSociety, shadow);
+  const personaPov = getAgentPov(mindSociety, persona);
+  assert.deepEqual(shadowPov.needs, personaPov.needs);
+
+  const summary = getSocietyEconomySummary(mindSociety);
+  assert.equal(summary.bodyCount, 1);
+  assert.equal(summary.monetary, false);
+  assert.equal(summary.totalCredits, undefined);
+
+  const evalNonMonetary = evaluateAgentUtility(shadowPov.needs, {
+    minute: 750, exposedToRain: false, rain: 0, waitingTransit: false, nearbyCount: 0, goal: "Reflect",
+  });
+  assert.equal(evalNonMonetary.candidates.some((c) => c.id === "earn_credits"), false);
+});
+
+test("rain exposure drops mood and Utility AI prioritizes shelter, hunger, rest, social and goal", () => {
+  const dry = computeBodyNeeds(baseInput({ bodyId: "walker-1", minute: 560, inTransit: true, mode: "Walk" }));
+  const rainy = computeBodyNeeds(baseInput({
+    bodyId: "walker-1",
+    minute: 560,
+    weather: { weather_rain: 0.75, weather_sun: 0.1, temperature: 11 },
+    inTransit: true,
+    mode: "Walk",
+  }));
+  assert.ok(rainy.mood < dry.mood - 10);
+
+  const shelter = evaluateAgentUtility(rainy, {
+    minute: 560, exposedToRain: true, rain: 0.75, waitingTransit: false, nearbyCount: 0, goal: "File edition",
+  });
+  assert.equal(shelter.top.id, "seek_shelter");
+
+  const hungry = evaluateAgentUtility({ energy: 70, hunger: 86, social: 65, mood: 60, budget: 42 }, {
+    minute: 750, exposedToRain: false, rain: 0, waitingTransit: false, nearbyCount: 0, goal: "Edit copy",
+  });
   assert.equal(hungry.top.id, "eat_meal");
   assert.match(hungry.top.desire, /lunch.*42 cr/i);
 
-  const tired = evaluateAgentUtility(
-    createAgentNeedsState("u2", 1020, { energy: 18, hunger: 30, social: 65, mood: 55, budget: 40 }),
-    { minute: 1020, exposedToRain: false, rain: 0, waitingTransit: false, nearbyCount: 0, goal: "Edit copy" },
-  );
+  const tired = evaluateAgentUtility({ energy: 18, hunger: 30, social: 65, mood: 55, budget: 40 }, {
+    minute: 1020, exposedToRain: false, rain: 0, waitingTransit: false, nearbyCount: 0, goal: "Edit copy",
+  });
   assert.equal(tired.top.id, "rest_home");
-  assert.match(tired.top.desire, /rest.*18%/i);
 
-  const lonely = evaluateAgentUtility(
-    createAgentNeedsState("u3", 660, { energy: 75, hunger: 25, social: 14, mood: 58, budget: 40 }),
-    { minute: 660, exposedToRain: false, rain: 0, waitingTransit: false, nearbyCount: 0, goal: "Edit copy" },
-  );
+  const lonely = evaluateAgentUtility({ energy: 75, hunger: 25, social: 14, mood: 58, budget: 40 }, {
+    minute: 660, exposedToRain: false, rain: 0, waitingTransit: false, nearbyCount: 0, goal: "Edit copy",
+  });
   assert.equal(lonely.top.id, "socialize");
-  assert.match(lonely.top.desire, /colleague/i);
 
-  const steady = evaluateAgentUtility(
-    createAgentNeedsState("u4", 600, { energy: 82, hunger: 20, social: 74, mood: 80, budget: 55 }),
-    { minute: 600, exposedToRain: false, rain: 0, waitingTransit: false, nearbyCount: 1, goal: "File the front page" },
-  );
+  const steady = evaluateAgentUtility({ energy: 82, hunger: 20, social: 74, mood: 80, budget: 55 }, {
+    minute: 600, exposedToRain: false, rain: 0, waitingTransit: false, nearbyCount: 1, goal: "File the front page",
+  });
   assert.equal(steady.top.id, "pursue_goal");
   assert.equal(steady.top.desire, "File the front page");
 });
 
-test("agent-pov integrates needs, utility desire and budget events from live frames", () => {
-  resetAgentPov();
-  const pica: Person = {
-    id: "pica-4",
-    name: "Pica-4",
-    role: "Editor",
-    story: "",
-    goal: "Ship the evening paper",
-    instructions: "",
-    teamIds: [],
-    tools: [],
-  };
-  const society: Society = {
-    id: "newsroom-live",
-    name: "Newsroom",
-    description: "",
-    teams: [],
-    people: [pica],
-    relations: [],
-  };
-  const input: PovInput = {
-    places: { street: { label: "Harbor Walk" }, desk: { label: "Newsroom" } },
-    settings: { roadLabels: {} },
-  };
+test("getSocietyEconomySummary aggregates circulating credits, avg mood and avg energy across bodies", () => {
+  const work = { ...teamFields("desk", "Copy desk"), groupType: "Organization", mapSymbol: "office", buildingUse: "press" };
+  const a = makePerson("mara", "Pica-4", ["desk"]);
+  const b = makePerson("kit", "Spool-8", ["desk"]);
+  const society: Society = { id: "press-shift", name: "Press shift", description: "", teams: [work], people: [a, b], relations: [] };
 
-  recordLiveFrame(
-    {
-      type: "frame",
-      simTime: 60,
-      localMinute: 600,
-      frame: {
-        tick: 1,
-        loop: 0,
-        weather: { cloud: 0.9, rain: 0.7, wet: 0.8, sun: 0.1, wind: 0.4, direction: 0 },
-        agents: [{ id: "pica-4", place: "street", from: "street", to: "desk", mode: "Walk", progress: 0.3 }],
-      },
-      events: [],
-      messages: [],
-      actResults: [],
-      done: false,
-      warnings: [],
-    },
-    society,
-    input,
-  );
+  const all = getAllAgentVitals(society, {
+    tick: 12,
+    localMinute: 660,
+    agents: [
+      { id: "mara", place: "desk", mode: "At place" },
+      { id: "kit", place: "desk", mode: "At place" },
+    ],
+  });
+  const summary = getSocietyEconomySummary(society, {
+    tick: 12,
+    localMinute: 660,
+    agents: [
+      { id: "mara", place: "desk", mode: "At place" },
+      { id: "kit", place: "desk", mode: "At place" },
+    ],
+  });
 
-  const pov = getAgentPov(society, pica);
-  assert.equal(pov.utility.id, "seek_shelter");
-  assert.match(pov.desire, /indoor shelter/i);
-  assert.ok(pov.feed.some((e) => e.kind === "thought" && /rain/i.test(e.text)));
-  assert.ok(pov.needs.budget >= 0);
+  const maraNeeds = all.get("mara")!.needs;
+  const kitNeeds = all.get("kit")!.needs;
+  assert.equal(summary.bodyCount, 2);
+  assert.equal(summary.monetary, true);
+  assert.equal(summary.totalCredits, Math.round(((maraNeeds.budget ?? 0) + (kitNeeds.budget ?? 0)) * 10) / 10);
+  assert.equal(summary.averageMood, Math.round(((maraNeeds.mood + kitNeeds.mood) / 2) * 10) / 10);
+  assert.equal(summary.averageEnergy, Math.round(((maraNeeds.energy + kitNeeds.energy) / 2) * 10) / 10);
 });

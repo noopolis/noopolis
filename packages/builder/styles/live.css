@@ -426,6 +426,17 @@
   height: 14px;
   color: var(--text-faint);
 }
+.activity-person-vital {
+  flex: none;
+  padding: 2px 6px;
+  border: var(--border-width) solid var(--line-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font: var(--weight-strong) var(--text-xs) / 1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .activity-state-dot {
   width: 6px;
   height: 6px;

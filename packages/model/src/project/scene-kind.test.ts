@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { dressedArchitecture, sceneLayout, setSkin } from "./scene-kind.ts";
+import { dressedArchitecture, sceneLayout, setLayout, setSkin } from "./scene-kind.ts";
 import type { Society } from "./schema.ts";
 
 const world = (sceneRenderer: string): Society =>
@@ -32,4 +32,24 @@ test("a skin dressing another skin's layout draws in its own art set; the skin t
   assert.equal(dressedArchitecture(s, "orbit"), undefined, "an art set that is no architecture kit draws as the layout does");
   setSkin(s, s, "metropolis");
   assert.equal(dressedArchitecture(s, "modern"), undefined);
+});
+
+test("setLayout switches the physical layout independently of the visual skin", () => {
+  const s = world("city");
+  setSkin(s, s, "amsterdam");
+  assert.equal(s.sceneRenderer, "amsterdam");
+  assert.equal(sceneLayout(s), "city", "switching skin keeps the existing layout by default");
+
+  setLayout(s, s, "amsterdam");
+  assert.equal(s.worldLayout, undefined, "matching the current skin clears the layout pin");
+  assert.equal(sceneLayout(s), "amsterdam");
+
+  setSkin(s, s, "berlin");
+  assert.equal(s.sceneRenderer, "berlin");
+  assert.equal(sceneLayout(s), "amsterdam", "subsequent skin change preserves the Amsterdam layout");
+
+  setLayout(s, s, "city");
+  assert.equal(s.sceneRenderer, "berlin");
+  assert.equal(s.worldLayout, "city");
+  assert.equal(sceneLayout(s), "city");
 });

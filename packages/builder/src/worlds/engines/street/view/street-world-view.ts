@@ -54,7 +54,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   if (city.regions) pane.classList.add("roman-empire-pane");
   const agentPose = (id: string): ActorPose | undefined => actorPose(live.agentPose(id));
   const trackingPose = (entry: FollowEntry): ActorPose | undefined => actorPose(live.trackingPose(entry));
-  const positionLabels = streetWorldLabels(layer, project, ui, city, districtViews, agentPose);
+  const positionLabels = streetWorldLabels(layer, project, ui, city, districtViews, agentPose, () => live.vitals, () => live.hoveredAgent);
   const { toolbar, finderButton, planToggle } = streetToolbar(pane, ui.cityPlan, ui);
   const abort = new AbortController(), { signal } = abort;
   const showRooms = roomLocator(toolbar, ui, go, signal);
@@ -211,9 +211,9 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     const inside = overlay && overlay.amount > .72 ? overlay.inside : null;
     if (pane.dataset["cutaway"] !== (overlay?.id || "")) pane.dataset["cutaway"] = overlay?.id || "";
     if (pane.dataset["cutDepth"] !== String(overlay?.amount || 0)) pane.dataset["cutDepth"] = String(overlay?.amount || 0);
-    live.draw(view, ratio, overlay ?? undefined, reserved => {
-      const occupied = positionLabels(view, labelInside(inside), district, overlay?.hidden, reserved);
-      floors.landings(view, [overlay?.stairs], occupied);
+    live.draw(view, ratio, overlay ?? undefined, (reserved, vitalsOnly) => {
+      const occupied = positionLabels(view, labelInside(inside), district, overlay?.hidden, reserved, vitalsOnly);
+      if (!vitalsOnly) floors.landings(view, [overlay?.stairs], occupied);
     }, !!target || !!landmark || follow.active);
     const zoomText = Math.round(view.scale / worldFit * 100) + "%";
     if (badge.textContent !== zoomText) badge.textContent = zoomText;

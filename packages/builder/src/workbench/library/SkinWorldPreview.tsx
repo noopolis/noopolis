@@ -1,7 +1,7 @@
 // A skin's example world in a full-screen dialog: the editor's world pane on a copy of the example project.
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { entity, type GraphNode, type Person, type SkinDefinition } from "@noopolis/model";
+import { entity, setSkin, type GraphNode, type Person, type SkinDefinition } from "@noopolis/model";
 import { skinExample } from "../../simulation/catalog/index.ts";
 import { Portrait, initialView, type WorldCamera, type WorldSlot } from "../shared/index.ts";
 
@@ -25,7 +25,7 @@ export function SkinWorldPreview({ skin, architecture, world, onClose }: SkinWor
     const example = skinExample(skin.id, architecture);
     if (!example) return null;
     const project = structuredClone(example.project);
-    project.sceneRenderer = skin.id;
+    setSkin(project, project, skin.id, { keepLayout: false });
     return { project, ui: initialView(project) };
   }, [skin, architecture]);
   const inspect = React.useCallback((id: string, reveal?: boolean, _showInspector?: boolean, keepWorld?: boolean): void => {

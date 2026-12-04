@@ -1,427 +1,388 @@
-// Deterministic, simulation-synced needs, budget and Utility AI decision engine for live agents.
-// Tracks energy, hunger, social fulfillment, mood and daily credits from frames, time of day,
-// weather, transit waits and venue visits, then scores candidate autonomous desires.
+// Seek-deterministic, body-keyed needs, optional budget and society vitals aggregates.
+// Computes energy, hunger, social, mood and optional credits directly from (bodyId, tick, minute,
+// place metadata, weather, transit state) with zero imperative accumulator drift and zero English regexes.
+import { commonAreaGroup, isHousehold, placePurpose, tripSites, type Person, type PlaceKind, type Society, type Team } from "@noopolis/model";
 import type { FrameAgent, LiveWeather } from "../../simulation/live/index.ts";
+import type { LiveAgentVitals, LiveEconomySummary } from "../../worlds/contract/index.ts";
+export { evaluateAgentUtility, type UtilityActionId, type UtilityContext, type UtilityDecision, type UtilityEvaluation } from "./agent-needs-utility.ts";
 
 export interface NeedsWeatherInput {
-  rain?: number | undefined;
-  sun?: number | undefined;
-  wet?: number | undefined;
-  wind?: number | undefined;
-  weather_rain?: number | undefined;
-  weather_sun?: number | undefined;
-  temperature?: number | undefined;
+  rain?: number | undefined; sun?: number | undefined; wet?: number | undefined; wind?: number | undefined;
+  weather_rain?: number | undefined; weather_sun?: number | undefined; temperature?: number | undefined;
 }
-
+export type CoreNeedKey = "energy" | "hunger" | "social" | "mood";
+export type NeedKey = CoreNeedKey | "budget";
+export interface NeedEntry { key: CoreNeedKey; label: string; value: number; unit: "%"; inverted?: boolean | undefined }
+export interface AgentBudgetSnapshot { balance: number; dailyAllowance: number; earnedToday: number; spentToday: number; currency: string }
 export interface AgentNeedsSnapshot {
-  energy: number;
-  hunger: number;
-  social: number;
-  mood: number;
-  budget: number;
-  dailyAllowance: number;
-  earnedToday: number;
-  spentToday: number;
+  bodyId: string; entries: readonly NeedEntry[];
+  energy: number; hunger: number; social: number; mood: number;
+  budget?: number | undefined; dailyAllowance?: number | undefined;
+  earnedToday?: number | undefined; spentToday?: number | undefined;
+  wallet?: AgentBudgetSnapshot | undefined;
+}
+export interface PlaceClassification {
+  resolvedId?: string | undefined; isCommonArea: boolean;
+  isHome: boolean; isFood: boolean; isCafe: boolean; isShop: boolean; isCare: boolean;
+  isSocialVenue: boolean; isWork: boolean; needs: readonly string[];
+}
+export interface BodyNeedsInput {
+  society?: Society | undefined; bodyId: string; tick: number; minute: number;
+  weather?: LiveWeather | NeedsWeatherInput | undefined; agent?: FrameAgent | undefined;
+  placeId?: string | undefined; placeKind?: PlaceKind | undefined;
+  anchors?: Record<string, string> | undefined;
+  nearbyCount: number; waitingTransit: boolean; inTransit: boolean; mode: string;
+  monetary?: boolean | undefined; hasWorkplace?: boolean | undefined;
+}
+export interface LiveNeedsFrameInput {
+  tick: number; localMinute?: number | undefined; daylight?: { minute: number } | undefined;
+  weather?: LiveWeather | NeedsWeatherInput | undefined; agents: readonly FrameAgent[];
+}
+export interface BodyVitalsRecord {
+  bodyId: string; personIds: string[]; needs: AgentNeedsSnapshot;
+  exposedToRain: boolean; placeId?: string | undefined; moving: boolean;
+}
+export interface SocietyEconomySummary {
+  bodyCount: number; monetary: boolean;
+  totalCredits?: number | undefined; averageCredits?: number | undefined;
+  earnedToday?: number | undefined; spentToday?: number | undefined;
+  averageEnergy: number; averageHunger: number; averageSocial: number; averageMood: number;
 }
 
-export interface AgentNeedsState extends AgentNeedsSnapshot {
-  workTicks: number;
-  mealCooldown: number;
-  shopCooldown: number;
-  lastTransitKey: string;
-  lastDayIndex: number;
-}
-
-export type UtilityActionId =
-  | "seek_shelter"
-  | "eat_meal"
-  | "rest_home"
-  | "socialize"
-  | "earn_credits"
-  | "pursue_goal";
-
-export interface UtilityDecision {
-  id: UtilityActionId;
-  score: number;
-  label: string;
-  desire: string;
-  thought: string;
-  urgency: "low" | "medium" | "high";
-}
-
-export interface UtilityEvaluation {
-  top: UtilityDecision;
-  candidates: UtilityDecision[];
-}
-
-export interface AgentNeedsContext {
-  minute: number;
-  weather?: LiveWeather | NeedsWeatherInput | undefined;
-  agent?: FrameAgent | undefined;
-  placeId?: string | undefined;
-  placeLabel?: string | undefined;
-  nearbyCount: number;
-  waitTicks: number;
-  waitingTransit: boolean;
-  inTransit: boolean;
-  mode: string;
-}
-
-export interface NeedsStepResult {
-  state: AgentNeedsState;
-  exposedToRain: boolean;
-  budgetDelta: number;
-  budgetReason?: string | undefined;
-  mealSatisfied: boolean;
-}
-
-const HOME_RE = /\b(home|house|apt|apartment|flat|dorm|residence|cottage|villa|quarter|bedroom|loft)\b/i;
-const FOOD_RE = /\b(cafe|coffee|restaurant|diner|bistro|bakery|canteen|lunch|kitchen|food|bar|pub|deli|tea|eatery)\b/i;
-const CAFE_RE = /\b(cafe|coffee|bakery|tea|deli)\b/i;
-const SHOP_RE = /\b(mall|shop|store|market|boutique|plaza)\b/i;
-const SOCIAL_VENUE_RE = /\b(cafe|coffee|restaurant|diner|bistro|bar|pub|mall|plaza|park|lounge|club|square)\b/i;
-const WORK_RE = /\b(newsroom|office|studio|desk|lab|hq|headquarters|clinic|station|editorial|press|bureau|workshop|factory|tower|agency|hall|bank|court)\b/i;
-const SHELTERED_MODE_RE = /\b(car|bus|train|subway|tram|van|taxi)\b/i;
+const SHELTERED_MODES = new Set(["car", "bus", "train", "subway", "tram", "van", "taxi", "carriage", "drive", "rail"]);
+const ACTIVE_MODES = new Set(["walk", "bicycle", "cycle", "foot"]);
+const PAID_TRANSIT_MODES = new Set(["bus", "train", "subway", "tram", "rail"]);
+const WAITING_STAGES = new Set(["waiting", "wait", "boarding", "board", "stop"]);
 
 const clamp = (value: number, min = 0, max = 100): number => Math.max(min, Math.min(max, value));
 const round1 = (value: number): number => Math.round(value * 10) / 10;
+const normMode = (mode: string | undefined): string => (mode ?? "").trim().toLowerCase();
+const readProp = (target: object, key: string): unknown => (key in target ? Reflect.get(target, key) : undefined);
 
 function seedHash(id: string): number {
   let h = 2166136261;
-  for (let i = 0; i < id.length; i++) {
-    h ^= id.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
+  for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
   return h >>> 0;
 }
+const hashOffset = (hash: number, shift: number, span: number): number => ((hash >>> shift) % span) - Math.floor(span / 2);
 
-export function createAgentNeedsState(
-  personId: string,
-  minute = 540,
-  overrides?: Partial<AgentNeedsSnapshot>,
-): AgentNeedsState {
-  const hash = seedHash(personId);
-  const offset = (shift: number, span: number): number => ((hash >>> shift) % span) - Math.floor(span / 2);
-  const hour = ((minute % 1440) + 1440) % 1440 / 60;
-  const morningEnergy = hour >= 6 && hour <= 11 ? 82 : hour > 11 && hour <= 18 ? 68 : 54;
-  const timeHunger = hour >= 11.5 && hour <= 14 ? 52 : hour >= 17.5 && hour <= 20.5 ? 58 : 28;
-  const dailyAllowance = 50;
-
-  return {
-    energy: clamp(overrides?.energy ?? morningEnergy + offset(0, 14)),
-    hunger: clamp(overrides?.hunger ?? timeHunger + offset(5, 16)),
-    social: clamp(overrides?.social ?? 64 + offset(10, 18)),
-    mood: clamp(overrides?.mood ?? 72 + offset(15, 14)),
-    budget: Math.max(0, overrides?.budget ?? dailyAllowance + offset(20, 24)),
-    dailyAllowance: overrides?.dailyAllowance ?? dailyAllowance,
-    earnedToday: overrides?.earnedToday ?? 0,
-    spentToday: overrides?.spentToday ?? 0,
-    workTicks: 0,
-    mealCooldown: 0,
-    shopCooldown: 0,
-    lastTransitKey: "",
-    lastDayIndex: Math.floor(minute / 1440),
-  };
+// Collapses nested groupType: "Mind" archetypes onto one shared physical body id.
+export function bodyIdFor(society: Society, person: Person | string): string {
+  const personObj = typeof person === "string" ? society.people.find((p) => p.id === person) : person;
+  if (!personObj) return typeof person === "string" ? person : "";
+  if (!personObj.teamIds.length || !society.teams.length) return personObj.id;
+  const byId = new Map<string, Team>(society.teams.map((t) => [t.id, t]));
+  let outermostMind: string | undefined;
+  for (const teamId of personObj.teamIds) {
+    const seen = new Set<string>();
+    let cur = byId.get(teamId);
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      if (cur.groupType === "Mind") outermostMind = cur.id;
+      cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+    }
+    if (outermostMind) return outermostMind;
+  }
+  return personObj.id;
 }
 
-export function resolveWeatherSignals(weather?: LiveWeather | NeedsWeatherInput): {
-  rain: number;
-  sun: number;
-  temperature: number;
-} {
+export function hasMonetaryBudget(society: Society): boolean {
+  if (readProp(society, "monetary") === false || readProp(society, "budget") === false) return false;
+  if (society.liveSession && readProp(society.liveSession, "budget") === false) return false;
+  const realm = readProp(society, "realm");
+  if (realm && typeof realm === "object") {
+    if (readProp(realm, "monetary") === false) return false;
+    const realmKind = readProp(realm, "kind");
+    if (realmKind === "non-monetary" || realmKind === "mind") return false;
+  }
+  if (society.sceneRenderer === "mind") return false;
+  const roots = society.teams.filter((t) => t.parentId === null);
+  return !(roots.length > 0 && roots.every((t) => t.groupType === "Mind" || t.sceneRenderer === "mind"));
+}
+
+export function declaredNeeds(society: Society): readonly NeedKey[] {
+  return hasMonetaryBudget(society) ? ["energy", "hunger", "social", "mood", "budget"] : ["energy", "hunger", "social", "mood"];
+}
+
+export function resolveWeatherSignals(weather?: LiveWeather | NeedsWeatherInput): { rain: number; sun: number; temperature: number } {
   if (!weather) return { rain: 0, sun: 0.6, temperature: 20 };
   const input = weather as NeedsWeatherInput;
   const rain = clamp(input.weather_rain ?? input.rain ?? 0, 0, 1);
   const sun = clamp(input.weather_sun ?? input.sun ?? Math.max(0, 1 - rain), 0, 1);
-  const temperature = typeof input.temperature === "number" && Number.isFinite(input.temperature)
-    ? input.temperature
-    : 20 - rain * 6 + sun * 4;
+  const temperature = typeof input.temperature === "number" && Number.isFinite(input.temperature) ? input.temperature : 20 - rain * 6 + sun * 4;
   return { rain, sun, temperature };
 }
 
-export function isExposedToRain(ctx: AgentNeedsContext): boolean {
+export function isExposedToRain(ctx: Pick<BodyNeedsInput, "weather" | "waitingTransit" | "inTransit" | "mode">): boolean {
   const { rain } = resolveWeatherSignals(ctx.weather);
   if (rain < 0.25) return false;
-  if (ctx.waitingTransit) return true;
-  if (ctx.inTransit && !SHELTERED_MODE_RE.test(ctx.mode)) return true;
-  return false;
+  return ctx.waitingTransit || (ctx.inTransit && !SHELTERED_MODES.has(normMode(ctx.mode)));
 }
 
-function classifyPlace(placeId?: string, placeLabel?: string): {
-  isHome: boolean;
-  isFood: boolean;
-  isCafe: boolean;
-  isShop: boolean;
-  isSocialVenue: boolean;
-  isWork: boolean;
+function classifyFromNeeds(
+  needs: readonly string[],
+  resolvedId: string | undefined,
+  isCommonArea: boolean,
+  isHomeFlag: boolean,
+  isCafeFlag: boolean,
+): PlaceClassification {
+  const isHome = isHomeFlag || needs.includes("home");
+  const isFood = needs.includes("eating");
+  const isShop = needs.includes("shopping");
+  const isCare = needs.includes("care");
+  const isSocialVenue = needs.includes("leisure") || isFood || needs.includes("worship") || isCommonArea;
+  const isWork = !isHome && (needs.includes("work") || needs.includes("school"));
+  return { resolvedId, isCommonArea, isHome, isFood, isCafe: isCafeFlag, isShop, isCare, isSocialVenue, isWork, needs };
+}
+
+function resolvePlaceId(society: Society | undefined, placeId: string | undefined, anchors?: Record<string, string>): {
+  resolvedId?: string | undefined;
+  isCommonArea: boolean;
 } {
-  const text = `${placeId ?? ""} ${placeLabel ?? ""}`;
-  const isHome = HOME_RE.test(text);
-  const isFood = FOOD_RE.test(text);
-  const isCafe = CAFE_RE.test(text);
-  const isShop = SHOP_RE.test(text);
-  const isSocialVenue = SOCIAL_VENUE_RE.test(text);
-  const isWork = !isHome && !isFood && !isShop && (WORK_RE.test(text) || text.trim().length > 0);
-  return { isHome, isFood, isCafe, isShop, isSocialVenue, isWork };
-}
-
-export function stepAgentNeeds(prev: AgentNeedsState, ctx: AgentNeedsContext): NeedsStepResult {
-  const next: AgentNeedsState = { ...prev };
-  const dayIndex = Math.floor(ctx.minute / 1440);
-  if (dayIndex > next.lastDayIndex) {
-    next.lastDayIndex = dayIndex;
-    next.budget = round1(next.budget + next.dailyAllowance);
-    next.earnedToday = 0;
-    next.spentToday = 0;
-  }
-
-  if (next.mealCooldown > 0) next.mealCooldown -= 1;
-  if (next.shopCooldown > 0) next.shopCooldown -= 1;
-
-  const { rain, sun, temperature } = resolveWeatherSignals(ctx.weather);
-  const exposed = isExposedToRain(ctx);
-  const place = classifyPlace(ctx.placeId, ctx.placeLabel);
-  const minuteOfDay = ((ctx.minute % 1440) + 1440) % 1440;
-  const isNight = minuteOfDay < 420 || minuteOfDay >= 1320;
-  const isMealWindow =
-    (minuteOfDay >= 420 && minuteOfDay <= 540) ||
-    (minuteOfDay >= 690 && minuteOfDay <= 840) ||
-    (minuteOfDay >= 1080 && minuteOfDay <= 1230);
-  const commuting = ctx.inTransit || ctx.waitingTransit;
-
-  let budgetDelta = 0;
-  let budgetReason: string | undefined;
-  let mealSatisfied = false;
-
-  // 1. Energy: drains while working/commuting, recharges at home/sleeping.
-  if (!commuting && place.isHome) {
-    next.energy = clamp(round1(next.energy + (isNight ? 4.5 : 2.5)));
-  } else if (!commuting && place.isCafe) {
-    next.energy = clamp(round1(next.energy + 0.8));
-  } else if (commuting) {
-    const activeWalk = /walk|cycle|bicycle/i.test(ctx.mode);
-    const drain = activeWalk ? 2.0 : exposed ? 2.2 : 1.5;
-    next.energy = clamp(round1(next.energy - drain));
-  } else {
-    next.energy = clamp(round1(next.energy - 0.9));
-  }
-
-  // 2. Hunger: rises over time, satisfied at home kitchen / restaurant / cafe / mall.
-  const hungerRise = isMealWindow ? 1.5 : commuting ? 1.3 : 1.0;
-  next.hunger = clamp(round1(next.hunger + hungerRise));
-
-  if (!commuting && place.isHome && next.hunger >= 30) {
-    next.hunger = clamp(round1(next.hunger - 18));
-    if (next.mealCooldown === 0) {
-      next.mealCooldown = 5;
-      mealSatisfied = true;
-    }
-  } else if (!commuting && !place.isHome && (place.isFood || place.isShop) && next.hunger >= 25) {
-    const cost = place.isCafe ? 6 : 12;
-    if (next.mealCooldown === 0 && next.budget >= cost) {
-      next.budget = round1(next.budget - cost);
-      next.spentToday = round1(next.spentToday + cost);
-      budgetDelta -= cost;
-      budgetReason = place.isCafe ? "Coffee & snack" : "Meal";
-      next.mealCooldown = 6;
-      next.hunger = clamp(round1(next.hunger - 26));
-      mealSatisfied = true;
-    } else if (next.mealCooldown > 0) {
-      next.hunger = clamp(round1(next.hunger - 10));
-    }
-  }
-
-  // 3. Social: rises around colleagues/family/venues, drops when alone.
-  if (ctx.nearbyCount > 0 || (!commuting && place.isSocialVenue)) {
-    const gain = 1.6 + Math.min(ctx.nearbyCount, 3) * 0.9;
-    next.social = clamp(round1(next.social + gain));
-  } else {
-    const drop = !commuting && place.isHome && isNight ? 0.3 : 0.9;
-    next.social = clamp(round1(next.social - drop));
-  }
-
-  // 4. Budget: transit fare on paid transit boarding, shopping at mall, work shift earnings.
-  const paidTransit = /^(bus|train|subway|tram)$/i.test(ctx.mode) && ctx.inTransit && Boolean(ctx.agent?.to);
-  if (paidTransit) {
-    const tripKey = `${ctx.agent?.from ?? ""}>${ctx.agent?.to ?? ""}:${ctx.mode}`;
-    if (tripKey !== next.lastTransitKey) {
-      next.lastTransitKey = tripKey;
-      const fare = 3;
-      if (next.budget >= fare) {
-        next.budget = round1(next.budget - fare);
-        next.spentToday = round1(next.spentToday + fare);
-        budgetDelta -= fare;
-        budgetReason = budgetReason ? `${budgetReason}, transit fare` : "Transit fare";
+  if (!placeId) return { resolvedId: undefined, isCommonArea: false };
+  const mapped = anchors?.[placeId] ?? society?.liveSession?.anchors?.[placeId] ?? placeId;
+  const directGroup = commonAreaGroup(mapped);
+  if (directGroup !== null) return { resolvedId: directGroup, isCommonArea: true };
+  if (placeId.startsWith("shared_room_")) {
+    if (society) {
+      const site = tripSites(society).find((s) => s.id === placeId);
+      if (site?.anchor) {
+        const fromAnchor = commonAreaGroup(site.anchor);
+        if (fromAnchor !== null) return { resolvedId: fromAnchor, isCommonArea: true };
       }
+      let candidate = placeId.slice("shared_room_".length);
+      const teamIds = new Set(society.teams.map((t) => t.id));
+      while (candidate.endsWith("_area") && !teamIds.has(candidate)) candidate = candidate.slice(0, -"_area".length);
+      return { resolvedId: candidate, isCommonArea: true };
     }
-  } else if (!commuting) {
-    next.lastTransitKey = "";
+    return { resolvedId: placeId.slice("shared_room_".length), isCommonArea: true };
   }
-
-  if (!commuting && place.isShop && !mealSatisfied && next.shopCooldown === 0 && next.budget >= 20) {
-    const spend = 10;
-    next.budget = round1(next.budget - spend);
-    next.spentToday = round1(next.spentToday + spend);
-    budgetDelta -= spend;
-    budgetReason = budgetReason ? `${budgetReason}, shopping` : "Shopping";
-    next.shopCooldown = 10;
-  }
-
-  if (!commuting && place.isWork && !isNight) {
-    next.workTicks += 1;
-    if (next.workTicks % 3 === 0) {
-      const wage = 4;
-      next.budget = round1(next.budget + wage);
-      next.earnedToday = round1(next.earnedToday + wage);
-      budgetDelta += wage;
-      budgetReason = "Work shift";
-    }
-  }
-
-  // 5. Mood: reacts to rain exposure, sun/temperature, fatigue, hunger, social and transit delays.
-  let moodDelta = 0;
-  if (exposed) moodDelta -= 5.5 + rain * 3.0;
-  else if (sun >= 0.5 && rain < 0.1) moodDelta += 1.2;
-
-  if (temperature < 4 || temperature > 33) moodDelta -= 0.9;
-  if (ctx.waitTicks >= 3) moodDelta -= 2.0;
-  if (next.energy < 30) moodDelta -= 2.2;
-  else if (next.energy > 70) moodDelta += 0.6;
-
-  if (next.hunger > 70) moodDelta -= 2.0;
-  else if (next.hunger < 30) moodDelta += 0.5;
-
-  if (next.social < 30) moodDelta -= 1.4;
-  else if (next.social > 65) moodDelta += 0.7;
-
-  if (mealSatisfied) moodDelta += 4.5;
-  if (moodDelta === 0) moodDelta = next.mood < 68 ? 0.4 : -0.2;
-
-  next.mood = clamp(round1(next.mood + moodDelta));
-
-  return {
-    state: next,
-    exposedToRain: exposed,
-    budgetDelta: round1(budgetDelta),
-    budgetReason,
-    mealSatisfied,
-  };
+  return { resolvedId: mapped, isCommonArea: false };
 }
 
-function mealName(minute: number): string {
-  const m = ((minute % 1440) + 1440) % 1440;
-  if (m < 660) return "breakfast";
-  if (m < 960) return "lunch";
-  return "dinner";
+// Classifies a place solely from Society team/outdoor metadata and @noopolis/model placePurpose.
+export function classifyPlace(
+  society: Society | undefined,
+  placeId: string | undefined,
+  anchors?: Record<string, string>,
+  fallbackKind?: PlaceKind,
+): PlaceClassification {
+  const { resolvedId, isCommonArea } = resolvePlaceId(society, placeId, anchors);
+  if (society && resolvedId) {
+    const team = society.teams.find((t) => t.id === resolvedId);
+    if (team) {
+      const household = isHousehold(team);
+      const purpose = placePurpose({ use: team.buildingUse, kind: household ? "house" : team.mapSymbol });
+      return classifyFromNeeds(purpose.needs, team.id, isCommonArea, household, team.buildingUse === "cafe");
+    }
+    const outdoor = society.outdoorPlaces?.find((p) => p.id === resolvedId);
+    if (outdoor) {
+      const purpose = placePurpose({ kind: outdoor.kind });
+      return classifyFromNeeds(purpose.needs, outdoor.id, isCommonArea, false, outdoor.kind === "cafe");
+    }
+  }
+  if (fallbackKind && (fallbackKind.use || fallbackKind.kind)) {
+    const purpose = placePurpose(fallbackKind);
+    const isCafe = fallbackKind.use === "cafe" || fallbackKind.kind === "cafe";
+    return classifyFromNeeds(purpose.needs, resolvedId, isCommonArea, fallbackKind.kind === "house", isCafe);
+  }
+  return { resolvedId, isCommonArea, isHome: false, isFood: false, isCafe: false, isShop: false, isCare: false, isSocialVenue: isCommonArea, isWork: false, needs: [] };
 }
 
-export function evaluateAgentUtility(
-  needs: AgentNeedsSnapshot,
-  ctx: {
-    minute: number;
-    exposedToRain: boolean;
-    rain: number;
-    waitingTransit: boolean;
-    nearbyCount: number;
-    goal?: string | undefined;
-    role?: string | undefined;
-  },
-): UtilityEvaluation {
-  const energyPct = Math.round(needs.energy);
-  const hungerPct = Math.round(needs.hunger);
-  const socialPct = Math.round(needs.social);
-  const budgetCr = Math.round(needs.budget);
+function circadianEnergy(m: number): number {
+  if (m < 420) return 56 + (m / 420) * 30;
+  if (m < 1320) return 86 - ((m - 420) / 900) * 48;
+  return 38 + ((m - 1320) / 120) * 18;
+}
+
+function mealCycleHunger(m: number): number {
+  if (m < 450) return 18 + (m / 450) * 40;
+  if (m < 510) return 58 - ((m - 450) / 60) * 38;
+  if (m < 750) return 20 + ((m - 510) / 240) * 52;
+  if (m < 825) return 72 - ((m - 750) / 75) * 48;
+  if (m < 1125) return 24 + ((m - 825) / 300) * 52;
+  if (m < 1200) return 76 - ((m - 1125) / 75) * 54;
+  return 22 + ((m - 1200) / 240) * 10;
+}
+
+export function computeBodyNeeds(ctx: BodyNeedsInput): AgentNeedsSnapshot {
+  const hash = seedHash(ctx.bodyId);
   const minuteOfDay = ((ctx.minute % 1440) + 1440) % 1440;
-  const lateEvening = minuteOfDay >= 1260 || minuteOfDay < 360;
-  const meal = mealName(ctx.minute);
+  const dayIndex = Math.max(0, Math.floor(ctx.minute / 1440));
+  const isNight = minuteOfDay < 420 || minuteOfDay >= 1320;
+  const commuting = ctx.inTransit || ctx.waitingTransit;
+  const modeKey = normMode(ctx.mode);
+  const exposed = isExposedToRain(ctx);
+  const { rain, sun, temperature } = resolveWeatherSignals(ctx.weather);
+  const place = classifyPlace(ctx.society, ctx.placeId, ctx.anchors, ctx.placeKind);
 
-  const candidates: UtilityDecision[] = [];
+  let energy = circadianEnergy(minuteOfDay) + hashOffset(hash, 0, 10);
+  if (!commuting && place.isHome) energy += isNight ? 14 : 7;
+  else if (!commuting && place.isCafe) energy += 5;
+  else if (!commuting && place.isCare) energy += 6;
+  else if (commuting) energy -= ACTIVE_MODES.has(modeKey) ? 10 : exposed ? 11 : 5;
+  else if (place.isWork) energy -= 4;
+  energy = clamp(round1(energy));
 
-  // Seek indoor shelter when caught in rain.
-  const shelterScore = ctx.exposedToRain
-    ? clamp(round1(62 + ctx.rain * 32 + (ctx.waitingTransit ? 8 : 0)))
-    : 0;
-  candidates.push({
-    id: "seek_shelter",
-    score: shelterScore,
-    label: "Shelter",
-    desire: "Seeking indoor shelter (caught in rain)",
-    thought: "Caught out in the rain. Getting indoors before this drains my mood.",
-    urgency: shelterScore >= 75 ? "high" : shelterScore >= 50 ? "medium" : "low",
-  });
+  const hungerPhase = ((minuteOfDay + hashOffset(hash, 5, 24)) % 1440 + 1440) % 1440;
+  let hunger = mealCycleHunger(hungerPhase);
+  if (!commuting && place.isFood) hunger -= 28;
+  else if (!commuting && place.isHome) hunger -= 18;
+  else if (commuting) hunger += 6;
+  else if (place.isWork) hunger += 3;
+  hunger = clamp(round1(hunger));
 
-  // Eat meal when hunger rises.
-  const hungerScore = hungerPct >= 45
-    ? clamp(round1((hungerPct - 35) * 1.45))
-    : round1(hungerPct * 0.4);
-  const canBuyMeal = budgetCr >= 12;
-  candidates.push({
-    id: "eat_meal",
-    score: hungerScore,
-    label: "Meal",
-    desire: canBuyMeal
-      ? `Grabbing ${meal} (hunger ${hungerPct}%, ${budgetCr} cr)`
-      : `Heading home to eat (hunger ${hungerPct}%, ${budgetCr} cr)`,
-    thought: canBuyMeal
-      ? `Hunger is at ${hungerPct}% and I have ${budgetCr} cr. Time to grab ${meal}.`
-      : `Hunger is at ${hungerPct}%, but with ${budgetCr} cr left I should eat at home.`,
-    urgency: hungerScore >= 70 ? "high" : hungerScore >= 45 ? "medium" : "low",
-  });
+  let social = 58 + Math.sin(((minuteOfDay - 360) / 1440) * Math.PI * 2) * 5 + hashOffset(hash, 10, 14);
+  if (ctx.nearbyCount > 0) social += Math.min(ctx.nearbyCount, 5) * 6;
+  if (!commuting && place.isSocialVenue) social += 14;
+  if (ctx.nearbyCount === 0 && (commuting || !place.isSocialVenue)) social -= commuting ? 8 : place.isHome && isNight ? 1 : 4;
+  social = clamp(round1(social));
 
-  // Rest at home when energy drops.
-  const restBase = energyPct <= 50 ? (55 - energyPct) * 1.75 : (100 - energyPct) * 0.25;
-  const restScore = clamp(round1(restBase + (lateEvening && energyPct < 65 ? 18 : 0)));
-  candidates.push({
-    id: "rest_home",
-    score: restScore,
-    label: "Rest",
-    desire: `Heading home to rest (energy ${energyPct}%)`,
-    thought: `Energy is down to ${energyPct}%. I need to head home and recharge.`,
-    urgency: restScore >= 70 ? "high" : restScore >= 45 ? "medium" : "low",
-  });
+  let mood = 68 + hashOffset(hash, 15, 10) + (energy - 55) * 0.25 - Math.max(0, hunger - 45) * 0.3 + (social - 50) * 0.22;
+  if (hunger < 30) mood += 4;
+  if (exposed) mood -= 14 + rain * 12;
+  else if (sun >= 0.5 && rain < 0.1) mood += 4;
+  if (temperature < 4 || temperature > 33) mood -= 5;
+  if (ctx.waitingTransit) mood -= 8;
+  if (!commuting && (place.isFood || place.isSocialVenue || place.isCare)) mood += 5;
+  mood = clamp(round1(mood));
 
-  // Socialize when social fulfillment is low.
-  const socialScore = socialPct <= 48 && ctx.nearbyCount === 0
-    ? clamp(round1((55 - socialPct) * 1.45))
-    : round1(Math.max(0, 40 - socialPct) * 0.6);
-  candidates.push({
-    id: "socialize",
-    score: socialScore,
-    label: "Social",
-    desire: `Meeting a colleague (social ${socialPct}%)`,
-    thought: `Social battery is at ${socialPct}%. Catching up with someone would help.`,
-    urgency: socialScore >= 65 ? "high" : socialScore >= 45 ? "medium" : "low",
-  });
+  const entries: NeedEntry[] = [
+    { key: "energy", label: "Energy", value: energy, unit: "%" },
+    { key: "hunger", label: "Hunger", value: hunger, unit: "%", inverted: true },
+    { key: "social", label: "Social", value: social, unit: "%" },
+    { key: "mood", label: "Mood", value: mood, unit: "%" },
+  ];
 
-  // Earn credits when daily budget runs low during work hours.
-  const daytime = minuteOfDay >= 480 && minuteOfDay <= 1140;
-  const budgetScore = budgetCr <= 15 && daytime
-    ? clamp(round1(52 + (15 - budgetCr) * 2.1))
-    : 12;
-  candidates.push({
-    id: "earn_credits",
-    score: budgetScore,
-    label: "Budget",
-    desire: `Picking up shift work (budget ${budgetCr} cr)`,
-    thought: `Down to ${budgetCr} cr. Putting in shift time to rebuild my daily allowance.`,
-    urgency: budgetScore >= 68 ? "high" : budgetScore >= 48 ? "medium" : "low",
-  });
+  const monetary = ctx.monetary ?? (ctx.society ? hasMonetaryBudget(ctx.society) : true);
+  if (!monetary) return { bodyId: ctx.bodyId, entries, energy, hunger, social, mood };
 
-  // Pursue assigned role/goal when core needs are stable.
-  const goalText = ctx.goal || ctx.role || "Carry out assigned role";
-  const goalScore = clamp(round1(54 + (needs.mood - 50) * 0.14 + (needs.energy - 50) * 0.1));
-  candidates.push({
-    id: "pursue_goal",
-    score: goalScore,
-    label: "Goal",
-    desire: goalText,
-    thought: ctx.goal ? `Needs are steady. Staying focused on: ${ctx.goal}` : "Steady pace, staying on top of the shift.",
-    urgency: "low",
-  });
+  const dailyAllowance = 50;
+  const base = dailyAllowance + hashOffset(hash, 20, 16);
+  const earns = ctx.hasWorkplace ?? place.isWork;
+  const workProgress = clamp((minuteOfDay - 480) / 570, 0, 1);
+  const earnedToday = earns ? round1(Math.floor(workProgress * 9) * 4 + (!commuting && place.isWork && !isNight ? 4 : 0)) : 0;
+  const routineSpend = (minuteOfDay >= 750 ? 8 : 0) + (minuteOfDay >= 1110 ? 6 : 0);
+  let liveSpend = PAID_TRANSIT_MODES.has(modeKey) && ctx.inTransit ? 3 : 0;
+  if (!commuting && place.isCafe) liveSpend += 6;
+  else if (!commuting && place.isFood) liveSpend += 12;
+  else if (!commuting && place.isShop) liveSpend += 10;
+  const spentToday = round1(routineSpend + liveSpend);
+  const budget = Math.max(0, round1(base + dayIndex * 10 + earnedToday - spentToday));
 
-  candidates.sort((a, b) => b.score - a.score);
   return {
-    top: candidates[0]!,
-    candidates,
+    bodyId: ctx.bodyId, entries, energy, hunger, social, mood,
+    budget, dailyAllowance, earnedToday, spentToday,
+    wallet: { balance: budget, dailyAllowance, earnedToday, spentToday, currency: "cr" },
   };
+}
+
+// Holds ONLY the latest observed live frame pointer (zero accumulated vitals state).
+let cachedLive: { projectId: string; frame: LiveNeedsFrameInput; anchors?: Record<string, string> | undefined } | null = null;
+export function setLiveNeedsFrame(projectId: string, frame: LiveNeedsFrameInput | null, anchors?: Record<string, string>): void {
+  cachedLive = frame ? { projectId, frame, anchors } : null;
+}
+
+const isWaiting = (fa: FrameAgent | undefined): boolean =>
+  Boolean(fa?.awaitingEntry || (fa?.stage && WAITING_STAGES.has(fa.stage.toLowerCase())));
+
+function bodyHasWorkplace(byId: ReadonlyMap<string, Team>, members: readonly Person[]): boolean {
+  return members.some((p) => p.teamIds.some((tid) => {
+    const team = byId.get(tid);
+    return Boolean(team && !isHousehold(team) && team.groupType !== "Mind" && placePurpose({ use: team.buildingUse, kind: team.mapSymbol }).needs.includes("work"));
+  }));
+}
+
+export function getAllAgentVitals(society: Society, frame?: LiveNeedsFrameInput | null, anchors?: Record<string, string>): Map<string, BodyVitalsRecord> {
+  const active = frame !== undefined ? frame : cachedLive?.projectId === society.id ? cachedLive.frame : null;
+  const activeAnchors = anchors ?? (cachedLive?.projectId === society.id ? cachedLive.anchors : undefined) ?? society.liveSession?.anchors;
+  const tick = active?.tick ?? 0;
+  const minute = active?.daylight?.minute ?? active?.localMinute ?? society.liveSession?.startMinute ?? 540;
+  const monetary = hasMonetaryBudget(society);
+  const teamById = new Map<string, Team>(society.teams.map((t) => [t.id, t]));
+  const bodies = new Map<string, Person[]>();
+  for (const person of society.people) {
+    const bodyId = bodyIdFor(society, person);
+    const list = bodies.get(bodyId);
+    if (list) list.push(person);
+    else bodies.set(bodyId, [person]);
+  }
+  const byAgentId = new Map<string, FrameAgent>(active ? active.agents.map((a) => [a.id, a]) : []);
+  const bodyFrames = new Map<string, { members: Person[]; fa?: FrameAgent | undefined; placeId?: string | undefined; inTransit: boolean; waitingTransit: boolean }>();
+  const placeOccupancy = new Map<string, number>();
+  for (const [bodyId, members] of bodies) {
+    const mindTeam = teamById.get(bodyId);
+    const fa = byAgentId.get(bodyId)
+      ?? (mindTeam?.leadId ? byAgentId.get(mindTeam.leadId) : undefined)
+      ?? members.map((m) => byAgentId.get(m.id)).find((found): found is FrameAgent => Boolean(found));
+    const inTransit = Boolean(fa?.to && (fa.progress ?? 1) < 0.99);
+    const waitingTransit = isWaiting(fa);
+    const placeId = fa?.place || fa?.from;
+    bodyFrames.set(bodyId, { members, fa, placeId, inTransit, waitingTransit });
+    if (placeId && !inTransit) placeOccupancy.set(placeId, (placeOccupancy.get(placeId) ?? 0) + 1);
+  }
+  const result = new Map<string, BodyVitalsRecord>();
+  for (const [bodyId, { members, fa, placeId, inTransit, waitingTransit }] of bodyFrames) {
+    const mode = fa?.mode || (fa?.footMoving ? "Walk" : inTransit ? "Walk" : "At place");
+    const nearbyCount = placeId && !inTransit ? Math.max(0, (placeOccupancy.get(placeId) ?? 1) - 1) : 0;
+    const exposedToRain = isExposedToRain({ weather: active?.weather, waitingTransit, inTransit, mode });
+    const needs = computeBodyNeeds({
+      society, bodyId, tick, minute, weather: active?.weather, agent: fa, placeId, anchors: activeAnchors,
+      nearbyCount, waitingTransit, inTransit, mode, monetary, hasWorkplace: bodyHasWorkplace(teamById, members),
+    });
+    result.set(bodyId, { bodyId, personIds: members.map((m) => m.id), needs, exposedToRain, placeId, moving: inTransit || waitingTransit });
+  }
+  return result;
+}
+
+function summarizeVitals(all: ReadonlyMap<string, BodyVitalsRecord>, monetary: boolean): SocietyEconomySummary {
+  const bodyCount = all.size;
+  if (bodyCount === 0) {
+    return {
+      bodyCount: 0, monetary,
+      ...(monetary ? { totalCredits: 0, averageCredits: 0, earnedToday: 0, spentToday: 0 } : {}),
+      averageEnergy: 0, averageHunger: 0, averageSocial: 0, averageMood: 0,
+    };
+  }
+  let energySum = 0, hungerSum = 0, socialSum = 0, moodSum = 0, creditsSum = 0, earnedSum = 0, spentSum = 0;
+  for (const { needs } of all.values()) {
+    energySum += needs.energy; hungerSum += needs.hunger; socialSum += needs.social; moodSum += needs.mood;
+    if (monetary) { creditsSum += needs.budget ?? 0; earnedSum += needs.earnedToday ?? 0; spentSum += needs.spentToday ?? 0; }
+  }
+  return {
+    bodyCount, monetary,
+    ...(monetary ? { totalCredits: round1(creditsSum), averageCredits: round1(creditsSum / bodyCount), earnedToday: round1(earnedSum), spentToday: round1(spentSum) } : {}),
+    averageEnergy: round1(energySum / bodyCount), averageHunger: round1(hungerSum / bodyCount),
+    averageSocial: round1(socialSum / bodyCount), averageMood: round1(moodSum / bodyCount),
+  };
+}
+
+export function getSocietyEconomySummary(society: Society, frame?: LiveNeedsFrameInput | null, anchors?: Record<string, string>): SocietyEconomySummary {
+  return summarizeVitals(getAllAgentVitals(society, frame, anchors), hasMonetaryBudget(society));
+}
+
+export function toLiveVitalsPayload(
+  society: Society,
+  frame: LiveNeedsFrameInput,
+  anchors?: Record<string, string>,
+): { vitals: Record<string, LiveAgentVitals>; economy: LiveEconomySummary } {
+  const all = getAllAgentVitals(society, frame, anchors);
+  const vitals: Record<string, LiveAgentVitals> = {};
+  for (const record of all.values()) {
+    const item: LiveAgentVitals = {
+      bodyId: record.bodyId, energy: record.needs.energy, hunger: record.needs.hunger,
+      social: record.needs.social, mood: record.needs.mood,
+      ...(record.needs.budget !== undefined ? { budget: record.needs.budget } : {}),
+    };
+    vitals[record.bodyId] = item;
+    for (const pid of record.personIds) vitals[pid] = item;
+  }
+  const summary = summarizeVitals(all, hasMonetaryBudget(society));
+  const economy: LiveEconomySummary = {
+    bodyCount: summary.bodyCount, monetary: summary.monetary,
+    ...(summary.totalCredits !== undefined ? { totalCredits: summary.totalCredits } : {}),
+    ...(summary.averageCredits !== undefined ? { averageCredits: summary.averageCredits } : {}),
+    averageEnergy: summary.averageEnergy, averageMood: summary.averageMood,
+  };
+  return { vitals, economy };
 }

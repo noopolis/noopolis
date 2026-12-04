@@ -1,5 +1,5 @@
 // The new-, edit- and apply-skin actions: they open the forms and save what they return.
-import { chosenSkin, civicPlaces, dropNode, entity, isCivicPlaceKind, kind, repairLeads, sceneHash, setBehavior, setSkin, teamFields, uid, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
+import { chosenSkin, civicPlaces, dropNode, entity, isCivicPlaceKind, kind, nodeLayout, repairLeads, sceneHash, setBehavior, setLayout, setSkin, teamFields, uid, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
 import { skins } from "../../worlds/contract/index.ts";
 import { confirmChange, pageUrl, personForm, sceneUrl, type ViewState } from "../shared/index.ts";
 import { relationForm, societyForm, teamForm, type TeamEdit } from "./forms.tsx";
@@ -30,9 +30,7 @@ function teamOf(edit: TeamEdit, previous: Team | null): Team {
 }
 
 export function createEditing({ society, ui, persist, toast, open }: EditingContext) {
-  function changeSkin(s: Society, node: GraphNode, skin: string): void {
-    if ((chosenSkin(s, node) || "") === skin) return;
-    setSkin(s, node, skin);
+  function focusAfterWorldChange(s: Society, node: GraphNode): void {
     if (ui.page !== "map") return;
     ui.focus = node.id === s.rootGroupId ? s.id : node.id;
     Object.assign(ui, {
@@ -44,6 +42,18 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
       buildingRoom: null,
     });
     history.replaceState(null, "", sceneUrl(ui.focus === s.id ? null : ui.focus, sceneHash(s, ui.focus)));
+  }
+  function changeSkin(s: Society, node: GraphNode, skin: string): void {
+    if ((chosenSkin(s, node) || "") === skin) return;
+    setSkin(s, node, skin);
+    focusAfterWorldChange(s, node);
+  }
+  function changeLayout(s: Society, node: GraphNode, layout: string): void {
+    const target = node === s || node.id === s.rootGroupId ? s : node;
+    const before = nodeLayout(target) || "";
+    if (!layout || before === layout) return;
+    setLayout(s, node, layout);
+    focusAfterWorldChange(s, node);
   }
   function selectedParent(): string | null {
     const s = society(),
@@ -123,6 +133,15 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
         if (ui.page === "library") open(sceneUrl(group.id, sceneHash(s, group.id), pageUrl("map")));
         break;
       }
+      case "set-layout": {
+        const group = entity(s, target ?? ui.presetParent ?? ui.focus) || s;
+        if (isPerson(group)) throw Error("Choose a group to change world layout.");
+        changeLayout(s, group, id);
+        ui.shelf = false;
+        persist();
+        toast((skins.all.find((skin) => skin.id === id)?.name ?? id) + " layout applied to " + group.name + ".");
+        break;
+      }
       case "add-place": {
         // A civic place from the Add dock: a workplace of that kind, named in the project's skin.
         if (!isCivicPlaceKind(id)) return;
@@ -138,8 +157,9 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
       }
       case "edit-society": {
         if (s.rootGroupId) return edit("edit-team", s.rootGroupId);
-        societyForm(s, (name, description, prompt, cityLandscape, skin, cityArchitecture, behavior) => {
+        societyForm(s, (name, description, prompt, cityLandscape, skin, cityArchitecture, behavior, worldLayout) => {
           changeSkin(s, s, skin);
+          if (worldLayout) changeLayout(s, s, worldLayout);
           setBehavior(s, behavior);
           Object.assign(s, { name, description, prompt, cityLandscape, cityArchitecture });
           persist();
@@ -153,9 +173,10 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
           s,
           t,
           n && kind(s, n) === "team" ? n.id : ui.focus === s.id ? s.rootGroupId || null : ui.focus,
-          (v, skin, behavior) => {
+          (v, skin, behavior, worldLayout) => {
             if (t) {
               changeSkin(s, t, skin);
+              if (worldLayout) changeLayout(s, t, worldLayout);
               if (behavior !== undefined) setBehavior(s, behavior);
               v.sceneRenderer = t.sceneRenderer;
               if (t.id === s.rootGroupId) {

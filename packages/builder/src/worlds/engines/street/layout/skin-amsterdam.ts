@@ -118,9 +118,20 @@ function hoistingBeam(m: CitySolids, x: number, y: number, gz: number, front: nu
 }
 
 // Steep pitched canal-house roof tucked behind the front and rear gable walls.
-function canalRoof(m: CitySolids, x: number, eave: number, z: number, w: number, d: number, rise: number, roof: string): void {
-  const left = x - w / 2 - 0.06;
-  const right = x + w / 2 + 0.06;
+function canalRoof(
+  m: CitySolids,
+  x: number,
+  eave: number,
+  z: number,
+  w: number,
+  d: number,
+  rise: number,
+  roof: string,
+  leftBound?: number,
+  rightBound?: number,
+): void {
+  const left = leftBound ?? x - w / 2 - 0.06;
+  const right = rightBound ?? x + w / 2 + 0.06;
   const far = z - d / 2 + 0.08;
   const near = z + d / 2 - 0.08;
   m.face(
@@ -139,8 +150,11 @@ function canalRoof(m: CitySolids, x: number, eave: number, z: number, w: number,
 export function amsterdamHouse(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing): void {
   const k = seed(p.id), x = p.x, z = p.z, front = -p.side;
   const n = p.plan.bedrooms ?? 0, townhouse = k % 6 < 2;
-  const w = townhouse ? 2.65 : 2.75 + Math.min(n, 5) * 0.18;
-  const d = townhouse ? 3.89 : 2.94 + (k % 3) * 0.22;
+  const rowHouse = p.lotWidth !== undefined;
+  const attL = !!p.attachedLeft, attR = !!p.attachedRight;
+  const eps = 0.002;
+  const w = p.lotWidth ?? (townhouse ? 2.65 : 2.75 + Math.min(n, 5) * 0.18);
+  const d = rowHouse ? 3.46 : (townhouse ? 3.89 : 2.94 + (k % 3) * 0.22);
   const h = 2.55 + Math.min(2, Math.floor(n / 2)) * 0.62 + (townhouse ? 0.55 : (k % 2) * 0.3);
   const y = 0.33;
   const base = y + 0.18;
@@ -152,33 +166,50 @@ export function amsterdamHouse(m: CitySolids, p: StreetBuilding, dressing?: Stre
   const wallZ = z + front * (d / 2);
   const faceZ = z + front * (d / 2 + 0.018);
 
+  const leftX = x - w / 2 + (attL ? eps : 0);
+  const rightX = x + w / 2 - (attR ? eps : 0);
+  const bodyW = rightX - leftX;
+  const bodyX = (leftX + rightX) / 2;
+  const plinthL = attL ? leftX : x - w / 2 - 0.06;
+  const plinthR = attR ? rightX : x + w / 2 + 0.06;
+  const plinthW = plinthR - plinthL;
+  const plinthX = (plinthL + plinthR) / 2;
+  const capL = attL ? leftX : x - w / 2 - 0.075;
+  const capR = attR ? rightX : x + w / 2 + 0.075;
+
   p.shell = { width: w, depth: d, base, height: h, first: m.vertexCount, end: 0 };
   m.tag(p.id);
 
   // Subtle shadow and clinker entry apron.
-  m.ground(x, z + front * 2.04, 0.92, 1.38, y + 0.022, "#b58b73");
-  // Belgian bluestone plinth (plint).
-  m.box(x, y, z, w + 0.12, 0.18, d + 0.12, BLUESTONE_DARK);
-  m.box(x, y + 0.16, z, w + 0.15, 0.04, d + 0.15, BLUESTONE);
-  // Main tall brick canal-house body.
-  m.box(x, base, z, w, h, d, brick);
-  // Crisp white wooden cornice band below the gable.
+  m.ground(x, z + front * (rowHouse ? 1.94 : 2.04), Math.min(0.92, bodyW), rowHouse ? 0.92 : 1.38, y + 0.022, "#b58b73");
+  // Belgian bluestone plinth (plint), flush on attached party-wall sides.
+  m.box(plinthX, y, z, plinthW, 0.18, d + 0.12, BLUESTONE_DARK);
+  m.box((capL + capR) / 2, y + 0.16, z, capR - capL, 0.04, d + 0.15, BLUESTONE);
+  // Main tall brick canal-house body with independent inner half-walls strictly inside this parcel's span.
+  const halfWallT = 0.06;
+  if (attL) m.box(leftX + halfWallT / 2, base, z, halfWallT, h, d, brick);
+  if (attR) m.box(rightX - halfWallT / 2, base, z, halfWallT, h, d, brick);
+  const coreL = leftX + (attL ? halfWallT : 0);
+  const coreR = rightX - (attR ? halfWallT : 0);
+  m.box((coreL + coreR) / 2, base, z, coreR - coreL, h, d, brick);
+  // Crisp white wooden cornice band below the gable, clamped on attached sides.
   const eave = base + h;
-  m.box(x, eave - 0.06, z, w + 0.12, 0.1, d + 0.12, TRIM_WHITE);
+  m.box(plinthX, eave - 0.06, z, plinthW, 0.1, d + 0.12, TRIM_WHITE);
 
-  // Front and rear gables (trapgevel or klokgevel) + pitched roof behind them.
+  // Front and rear gables (trapgevel or klokgevel) + pitched roof behind them, clamped inside parcel bounds.
   const gableRise = 1.18 + (k % 3) * 0.12;
+  const gableW = attL || attR ? bodyW - 0.08 : w;
   const frontGableZ = wallZ - front * 0.06;
   const rearGableZ = z - front * (d / 2 - 0.06);
   if (useBellGable) {
-    bellGable(m, x, eave, frontGableZ, w, gableRise, brick);
-    bellGable(m, x, eave, rearGableZ, w, gableRise, brick);
+    bellGable(m, bodyX, eave, frontGableZ, gableW, gableRise, brick);
+    bellGable(m, bodyX, eave, rearGableZ, gableW, gableRise, brick);
   } else {
-    steppedGable(m, x, eave, frontGableZ, w, gableRise, brick);
-    steppedGable(m, x, eave, rearGableZ, w, gableRise, brick);
+    steppedGable(m, bodyX, eave, frontGableZ, gableW, gableRise, brick);
+    steppedGable(m, bodyX, eave, rearGableZ, gableW, gableRise, brick);
   }
-  canalRoof(m, x, eave, z, w, d, gableRise, roof);
-  hoistingBeam(m, x, eave + gableRise * 0.78, wallZ, front);
+  canalRoof(m, bodyX, eave, z, bodyW, d, gableRise, roof, plinthL, plinthR);
+  hoistingBeam(m, bodyX, eave + gableRise * 0.78, wallZ, front);
 
   // Attic loading shutter window centered in the gable beneath the hoisting beam.
   framedWindow(m, {
@@ -221,8 +252,9 @@ export function amsterdamHouse(m: CitySolids, p: StreetBuilding, dressing?: Stre
     }
   }
 
-  // Subtle side windows so end-of-row houses look finished from isometric angles.
+  // Side windows only on exposed end-of-row or alley flanks (never on attached party walls).
   for (const side of [-1, 1] as const) {
+    if ((side === -1 && attL) || (side === 1 && attR)) continue;
     for (const wz of [-0.82, 0.78]) {
       framedWindow(m, {
         axis: "x", wallPos: x + side * (w / 2), out: side, along: z + wz, y: base + 0.48,
