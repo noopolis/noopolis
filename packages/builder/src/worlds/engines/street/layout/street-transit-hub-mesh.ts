@@ -1,6 +1,7 @@
 import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
 import type { Point } from "../../../shared/layout/scene-camera.ts";
 import type { HubPose, TransitHub } from "./street-transit-hub.ts";
+import { BERLIN_BVG_YELLOW, BERLIN_FLAGSTONE, BERLIN_IRON } from "./skin-berlin.ts";
 
 // The modern skins draw a transit hub as a bus terminal: a paved apron with a
 // painted stall for every parked bus, a raised boarding island beside the
@@ -19,7 +20,9 @@ function stallMarking(mesh: CitySolids, [x, y, z, heading]: HubPose, length: num
   strip(-hl - line, -hw - line, -hl, hw + line);
 }
 
-export function transitHubMesh(mesh: CitySolids, hub: TransitHub, busSize: number[]): void {
+export function transitHubMesh(mesh: CitySolids, hub: TransitHub, busSize: number[], architecture?: string): void {
+  const berlin = architecture === "berlin";
+  const accent = berlin ? BERLIN_BVG_YELLOW : teal, frame = berlin ? BERLIN_IRON : steel, deck = berlin ? BERLIN_FLAGSTONE : "#dad2b6";
   const s = hub.scale, top = hub.height + 0.006, [length = 0, width = 0] = busSize;
   const north = Math.min(hub.zA, hub.zB) + hub.roadHalf, south = Math.max(hub.zA, hub.zB) - hub.roadHalf;
   mesh.tag(hub.id);
@@ -44,14 +47,14 @@ export function transitHubMesh(mesh: CitySolids, hub: TransitHub, busSize: numbe
   // The raised island holds the boarding edge and the hall.
   const [west, east] = hub.island, cx = (west + east) / 2, cz = (north + south) / 2;
   mesh.box(cx, 0.043, cz, east - west - 0.3 * s, 0.23, south - north - 0.6 * s, "#c9c7ad");
-  mesh.ground(cx, cz, east - west - 0.9 * s, south - north - 1.2 * s, 0.279, "#dad2b6");
+  mesh.ground(cx, cz, east - west - 0.9 * s, south - north - 1.2 * s, 0.279, deck);
   mesh.ground(west + 0.32 * s, hub.z, 0.1 * s, 7 * s, 0.283, "#efbe6c");
   // An open hall over the walk from the bay to the crossing.
   const { hall } = hub, hx = (hall.from + hall.to) / 2, long = hall.to - hall.from, wide = 2.4 * s;
   for (const x of [hall.from + 0.12 * s, hx, hall.to - 0.12 * s])
-    for (const z of [hall.z - wide / 2, hall.z + wide / 2]) mesh.box(x, 0.27, z, 0.12 * s, 1.5 * s, 0.12 * s, steel);
+    for (const z of [hall.z - wide / 2, hall.z + wide / 2]) mesh.box(x, 0.27, z, 0.12 * s, 1.5 * s, 0.12 * s, frame);
   mesh.box(hx, 0.27 + 1.5 * s, hall.z, long + 0.5 * s, 0.14 * s, wide + 0.5 * s, ivory);
-  mesh.box(hx, 0.27 + 1.64 * s, hall.z, long + 0.58 * s, 0.16 * s, wide + 0.58 * s, teal);
+  mesh.box(hx, 0.27 + 1.64 * s, hall.z, long + 0.58 * s, 0.16 * s, wide + 0.58 * s, accent);
   const lamp = illuminated("#f5dfad");
   for (const x of [hall.from + long * 0.3, hall.from + long * 0.7]) mesh.box(x, 0.27 + 1.43 * s, hall.z, 0.12 * s, 0.03 * s, wide * 0.7, lamp);
   // A bench and a departures board inside the hall, clear of the walk.
@@ -59,8 +62,8 @@ export function transitHubMesh(mesh: CitySolids, hub: TransitHub, busSize: numbe
   mesh.box(hx, 0.27 + 0.62 * s, hall.z - wide / 2 + 0.2 * s, long * 0.5, 0.4 * s, 0.08 * s, "#445657");
   // A pylon at the driveway entrance marks the station from the street.
   const pylonZ = south - 0.6 * s, pylonX = east - 0.6 * s;
-  mesh.box(pylonX, 0.27, pylonZ, 0.14 * s, 1.9 * s, 0.14 * s, steel);
-  mesh.box(pylonX, 0.27 + 1.9 * s, pylonZ, 0.62 * s, 0.62 * s, 0.16 * s, teal);
+  mesh.box(pylonX, 0.27, pylonZ, 0.14 * s, 1.9 * s, 0.14 * s, frame);
+  mesh.box(pylonX, 0.27 + 1.9 * s, pylonZ, 0.62 * s, 0.62 * s, 0.16 * s, accent);
   mesh.box(pylonX, 0.27 + 2.05 * s, pylonZ, 0.36 * s, 0.32 * s, 0.18 * s, illuminated(ivory));
   mesh.tag(null);
 }

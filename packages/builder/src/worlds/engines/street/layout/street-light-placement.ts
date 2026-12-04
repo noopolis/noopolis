@@ -5,6 +5,9 @@ import type { ParkingObstacles } from "../../../shared/layout/street-parking-geo
 import type { Point3, StreetLamp, StreetNetwork } from "./street-path-types.ts";
 import { upperGround } from "./street-light-surfaces.ts";
 import { lampSurfaces } from "./street-paving.ts";
+import { amsterdamLantern } from "./skin-amsterdam.ts";
+import { drawBerlinLamp } from "./skin-berlin.ts";
+import { tokyoLampPost } from "./skin-tokyo.ts";
 import type { FurnitureStyle } from "@noopolis/model";
 
 // The blocks and lot grid the lights follow. A metropolis lists sized blocks; a neighborhood lists its grid columns and rows.
@@ -40,7 +43,19 @@ function clearance(mesh: CitySolids, paths: StreetNetwork, scale: number): Parki
   return blocked;
 }
 
-function drawLamp(mesh: CitySolids, lamp: StreetLamp, scale: number, nx: number, nz: number, style: FurnitureStyle<"lamp">): void {
+function drawLamp(mesh: CitySolids, lamp: StreetLamp, scale: number, nx: number, nz: number, style: FurnitureStyle<"lamp">, architecture?: string): void {
+  if (architecture === "amsterdam" && style !== "torch") {
+    amsterdamLantern(mesh, lamp, scale, nx, nz);
+    return;
+  }
+  if (architecture === "berlin" && style !== "torch") {
+    drawBerlinLamp(mesh, lamp.base, scale, nx, nz);
+    return;
+  }
+  if (architecture === "tokyo" && style !== "torch") {
+    tokyoLampPost(mesh, lamp.base, scale, nx, nz);
+    return;
+  }
   const [x, y, z] = lamp.base, torch = style === "torch";
   const box = (height: number, offset: number, w: number, h: number, d: number, ink: Material) =>
     mesh.box(x + offset * scale * nx, y + height * scale, z + offset * scale * nz,
@@ -64,7 +79,7 @@ function drawLamp(mesh: CitySolids, lamp: StreetLamp, scale: number, nx: number,
 // move it along the same frontage, but never onto a road or pedestrian path.
 // `style` is the lamp drawn: placement follows the layout, so a dressed scene keeps its lamps where the layout put them.
 export function placeStreetLights(mesh: CitySolids, paths: StreetNetwork, city: LightCity, metro?: boolean,
-  style: FurnitureStyle<"lamp"> = paths.roman ? "torch" : "lamp-post"): void {
+  style: FurnitureStyle<"lamp"> = paths.roman ? "torch" : "lamp-post", architecture?: string): void {
   const scale = metro ? 1 : .7, roman = paths.roman, torch = style === "torch";
   const blocked = clearance(mesh, paths, scale), ground = lampSurfaces(mesh);
   const lamps = paths.lamps;
@@ -89,7 +104,7 @@ export function placeStreetLights(mesh: CitySolids, paths: StreetNetwork, city: 
         center: [beamX, y, beamZ], falloff: 2, surfaces
       };
       lamps.push(lamp);
-      drawLamp(mesh, lamp, scale, nx, nz, style);
+      drawLamp(mesh, lamp, scale, nx, nz, style, architecture);
       return true;
     }
     return false;

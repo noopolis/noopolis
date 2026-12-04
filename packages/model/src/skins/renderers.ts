@@ -41,6 +41,18 @@ export const skinRules: readonly SkinRule[] = [
     keepsRoot: isHousehold, matchesGroup: isHousehold,
   },
   {
+    id: "amsterdam", engine: "street", embeds: streetModels, camera: () => ({ ...cityHome, orthographic: false }),
+    keepsRoot: isHousehold,
+  },
+  {
+    id: "berlin", engine: "street", embeds: streetModels, camera: () => ({ ...cityHome, orthographic: false }),
+    keepsRoot: isHousehold,
+  },
+  {
+    id: "tokyo", engine: "street", embeds: streetModels, camera: () => ({ ...cityHome, orthographic: false }),
+    keepsRoot: isHousehold,
+  },
+  {
     id: "metropolis", engine: "street", embeds: streetModels, camera: () => ({ ...cityHome, orthographic: false }),
     keepsRoot: isHousehold, architecture: true,
   },

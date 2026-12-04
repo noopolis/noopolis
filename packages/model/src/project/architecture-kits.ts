@@ -3,6 +3,8 @@ import type { GraphNode, Society } from "./schema.ts";
 export const architectureKits: Record<string, string> = {
   modern: "Contemporary",
   roman: "Roman",
+  amsterdam: "Amsterdam",
+  berlin: "Berlin",
 };
 
 export function sceneArchitecture(
@@ -16,5 +18,6 @@ export function sceneArchitecture(
   if (root) lineage.push(root);
   const chosen = lineage.find(group => group.cityArchitecture);
   if (chosen?.cityArchitecture) return chosen.cityArchitecture;
+  if (lineage.some(group => (group.worldLayout ?? group.sceneRenderer) === "amsterdam")) return "amsterdam";
   return lineage.some(group => (group.worldLayout ?? group.sceneRenderer) === "roman-empire") ? "roman" : "modern";
 }

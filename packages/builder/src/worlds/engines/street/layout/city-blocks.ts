@@ -17,6 +17,20 @@ import { VENUE_EXTERIOR_STYLES } from "../../../shared/layout/city-venues.ts";
 import { workplaceDetails } from "./workplace-details.ts";
 import { civicBuilding, placeModel } from "./civic-models.ts";
 import { romanCanalBridge, romanHouse, romanParkPavilion, romanWorkplace } from "./roman-street-masonry.ts";
+import {
+  AMSTERDAM_CURB, AMSTERDAM_ROAD, AMSTERDAM_WATER, AMSTERDAM_WATER_DEEP, AMSTERDAM_WATER_LIGHT,
+  amsterdamArchedBridge, amsterdamBikeLanes, amsterdamCanalBoats, amsterdamElmColor, amsterdamHouse,
+  amsterdamQuayBikeStrips, amsterdamWorkplace, isAmsterdamArt,
+} from "./skin-amsterdam.ts";
+import {
+  BERLIN_LINDEN_FOLIAGE, BERLIN_ROAD, BERLIN_SIDE_LANE, BERLIN_SPREE_WATER,
+  berlinBlockSurface, berlinCanalBridge, berlinCanalQuay, berlinCivicPlot, berlinHouse,
+  berlinParkPavilion, berlinResidentialPlot, berlinTreePit, berlinWorkplace,
+} from "./skin-berlin.ts";
+import {
+  TOKYO_FOLIAGE, TOKYO_MARK, TOKYO_ROAD, tokyoBlockBase, tokyoCanalBridge, tokyoCanalQuay,
+  tokyoCivicPlot, tokyoHouse, tokyoResidentialPlot, tokyoTreePit, tokyoWorkplace,
+} from "./skin-tokyo.ts";
 import { neighborhoodBlockTrees } from "./street-trees.ts";
 import type { StreetTree } from "./street-trees.ts";
 
@@ -27,18 +41,28 @@ const romanPlaster = ["#ecd8b6", "#e7cfa8", "#e2c69c", "#f0dfc0", "#e5caa0"];
 const foliage = ["#83a96d", "#9db571", "#63947d", "#aec67e", "#75a889"];
 const isRomanArt = (dressing?: StreetDressing, fallback = false): boolean =>
   dressing?.architecture ? dressing.architecture === "roman" : fallback;
+const isBerlinArt = (dressing?: StreetDressing): boolean => dressing?.architecture === "berlin";
+const isTokyoArt = (dressing?: StreetDressing): boolean => dressing?.architecture === "tokyo";
 function seed(id: string): number {
   let n = 2166136261;
   for (const ch of id) n = Math.imul(n ^ ch.charCodeAt(0), 16777619);
   return n >>> 0;
 }
 
-function tree(m: CitySolids, { x, z, base, size, variant: k }: StreetTree, roman = false): void {
-  const col = foliage[k % foliage.length] ?? "";
-  if (!roman && base >= 0.25) amsterdamTreePit(m, x, base, z, size);
+function tree(m: CitySolids, { x, z, base, size, variant: k }: StreetTree, roman = false, tokyo = false, berlin = false, amsterdam = false): void {
+  const col = amsterdam
+    ? amsterdamElmColor(k)
+    : tokyo
+      ? (TOKYO_FOLIAGE[k % TOKYO_FOLIAGE.length] ?? "")
+      : berlin
+        ? (BERLIN_LINDEN_FOLIAGE[k % BERLIN_LINDEN_FOLIAGE.length] ?? "")
+        : (foliage[k % foliage.length] ?? "");
+  if (tokyo && base >= 0.25) tokyoTreePit(m, x, base, z, size);
+  else if (berlin && base >= 0.25) berlinTreePit(m, x, base, z, size);
+  else if (!roman && base >= 0.25) amsterdamTreePit(m, x, base, z, size);
   else m.oval(x + 0.32 * size, base + 0.015, z + 0.2 * size, 0.92 * size, 0.59 * size, "#97a581");
-  m.box(x, base, z, 0.22 * size, 1.05 * size, 0.21 * size, "#8f7759");
-  m.crown(x, base + 0.66 * size, z, 0.97 * size, 1.78 * size, col);
+  m.box(x, base, z, 0.22 * size, 1.05 * size, 0.21 * size, amsterdam ? "#62503e" : berlin ? "#6b5844" : "#8f7759");
+  m.crown(x, base + 0.66 * size, z, (berlin ? 1.12 : 0.97) * size, (berlin ? 1.88 : 1.78) * size, col);
 }
 function bench(m: CitySolids, x: number, z: number): void {
   for (const side of [-0.52, 0.52]) {
@@ -58,8 +82,20 @@ function boat(m: CitySolids, x: number, z: number, col: Material): void {
       m.box(x + 0.47 * side, 0.38, z + offset, 0.024, 0.18, 0.38, "#a7d2cb");
 }
 export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing): void {
+  if (isAmsterdamArt(dressing)) {
+    amsterdamHouse(m, p, dressing);
+    return;
+  }
+  if (isTokyoArt(dressing)) {
+    tokyoHouse(m, p, dressing);
+    return;
+  }
   if (isRomanArt(dressing)) {
     romanHouse(m, p, dressing);
+    return;
+  }
+  if (isBerlinArt(dressing)) {
+    berlinHouse(m, p, dressing);
     return;
   }
   const k = seed(p.id),
@@ -202,8 +238,20 @@ function workplace(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing):
     civicBuilding(m, p, model, { x, z, front, width: Math.max(w, 6.6), depth: 4.6, y, floors, seed: k }, dressing);
     return;
   }
+  if (isAmsterdamArt(dressing)) {
+    amsterdamWorkplace(m, p, dressing);
+    return;
+  }
+  if (isTokyoArt(dressing)) {
+    tokyoWorkplace(m, p, dressing);
+    return;
+  }
   if (isRomanArt(dressing)) {
     romanWorkplace(m, p, dressing);
+    return;
+  }
+  if (isBerlinArt(dressing)) {
+    berlinWorkplace(m, p, dressing);
     return;
   }
   const roman = isRomanArt(dressing);
@@ -276,7 +324,7 @@ function workplace(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing):
   p.shell.end = m.vertexCount;
   p.anchor = [x, roofY + (school ? 1.35 : 0.8), z];
 }
-function park(m: CitySolids, x: number, z: number, w: number, d: number, roman = false): void {
+function park(m: CitySolids, x: number, z: number, w: number, d: number, roman = false, berlin = false): void {
   m.box(x, 0.07, z, w, 0.22, d, roman ? "#d8c7a6" : "#719763");
   m.ground(x, z, w - 0.55, 0.93, 0.315, "#ddcfaf");
   m.ground(x, z, 1.1, d - 0.55, 0.32, "#ddcfaf");
@@ -287,6 +335,8 @@ function park(m: CitySolids, x: number, z: number, w: number, d: number, roman =
     gz = z + d * 0.2;
   if (roman) {
     romanParkPavilion(m, gx, gz);
+  } else if (berlin) {
+    berlinParkPavilion(m, gx, gz);
   } else {
     m.box(gx, 0.32, gz, 3.32, 0.19, 2.76, "#d3b78c");
     for (const a of [-1, 1])
@@ -308,10 +358,14 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
   installTransitHub(city, false, city.architecture === "roman");
   const m = citySolids(),
     roman = isRomanArt(dressing, city.architecture === "roman"),
+    amsterdam = isAmsterdamArt(dressing, city.architecture === "amsterdam"),
+    berlin = isBerlinArt(dressing),
+    tokyo = isTokyoArt(dressing),
+    artDressing = amsterdam && !dressing?.architecture ? { roofName() {}, parkName() {}, boardName() {}, ...dressing, architecture: "amsterdam" } : dressing,
     [l, r, b, t] = city.bounds,
     cx = (l + r) / 2,
     cz = (b + t) / 2;
-  const road = roman ? "#b8a382" : "#818a88",
+  const road = roman ? "#b8a382" : amsterdam ? AMSTERDAM_ROAD : tokyo ? TOKYO_ROAD : berlin ? BERLIN_ROAD : "#818a88",
     half = city.channelWidth / 2,
     ch = city.channelX;
   m.box(cx, -1.42, cz, r - l, 1.23, t - b, "#b4a58a");
@@ -319,9 +373,12 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
   // The recessed canal has its own bed, quays and crossings.
   const crossZ = [b + 1.65, ...city.zs.map((z) => z + city.depth / 2 + city.gap / 2)];
   const dockZs = city.zs.map((z, row) => z + (row % 2 ? 1 : -1) * city.depth * 0.12);
-  m.ground(ch, cz, 2 * half, t - b, 0.044, city.canal ? "#6ba9a8" : "#789b6b");
+  m.ground(ch, cz, 2 * half, t - b, 0.044, city.canal ? (amsterdam ? AMSTERDAM_WATER : berlin ? BERLIN_SPREE_WATER : "#6ba9a8") : "#789b6b");
   if (city.canal && !roman) {
-    amsterdamCanalQuay(m, ch, half, b, t, crossZ, dockZs);
+    if (berlin) berlinCanalQuay(m, ch, half, b, t, crossZ, dockZs);
+    else if (tokyo) tokyoCanalQuay(m, ch, half, b, t, crossZ, dockZs);
+    else amsterdamCanalQuay(m, ch, half, b, t, crossZ, dockZs);
+    if (amsterdam) amsterdamQuayBikeStrips(m, ch, half, b, t);
   } else {
     for (const side of [-1, 1]) {
       m.box(ch + side * (half + 0.08), 0.05, cz, 0.95, 0.25, t - b, "#ded0b0");
@@ -332,15 +389,25 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
     for (let i = 0; i < Math.floor((t - b) * 1.4); i++) {
       const z = b + 1 + ((i * 0.71) % (t - b - 2)),
         x = ch - 2.83 + (((i * 137) % 110) / 110) * 5.66;
-      m.ground(x, z, 0.15 + (i % 4) * 0.18, 0.045, 0.065, i % 3 === 0 ? "#a4cfbf" : "#82bab1");
+      const ripple = amsterdam
+        ? (i % 3 === 0 ? AMSTERDAM_WATER_LIGHT : AMSTERDAM_WATER_DEEP)
+        : (i % 3 === 0 ? "#a4cfbf" : "#82bab1");
+      m.ground(x, z, 0.15 + (i % 4) * 0.18, 0.045, 0.065, ripple);
     }
-    for (let row = 0; row < city.zs.length; row++)
-      boat(m, ch + (row % 2 ? 1.9 : -1.9), (city.zs[row] ?? 0) + 2, row % 2 ? "#9d684f" : "#447e83");
+    if (amsterdam) {
+      amsterdamCanalBoats(m, ch, half, b, t, crossZ, dockZs);
+    } else {
+      for (let row = 0; row < city.zs.length; row++)
+        boat(m, ch + (row % 2 ? 1.9 : -1.9), (city.zs[row] ?? 0) + 2, row % 2 ? "#9d684f" : "#447e83");
+    }
   } else {
     m.ground(ch, cz, 1.2, t - b, 0.065, "#dcccb0");
   }
   for (const z of crossZ) {
     if (roman) romanCanalBridge(m, ch, z, city.channelWidth, road);
+    else if (amsterdam) amsterdamArchedBridge(m, ch, z, b, city.channelWidth, road);
+    else if (berlin) berlinCanalBridge(m, ch, z, b, city.channelWidth, road);
+    else if (tokyo) tokyoCanalBridge(m, ch, z, b, city.channelWidth, road);
     else amsterdamCanalBridge(m, ch, z, b, city.channelWidth, road);
   }
   for (let row = 0; row < city.zs.length; row++)
@@ -352,17 +419,25 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
         w = city.width,
         d = city.depth;
       if (!block) {
-        park(m, x, z, w, d, roman);
+        park(m, x, z, w, d, roman, berlin);
         continue;
       }
       m.tag(block.district.id);
-      pavingBox(m, x, 0.04, z, w, 0.22, d, roman ? "#e5d5b5" : "#d6cdbc");
-      if (roman) m.ground(x, z, w - 0.55, d - 0.56, 0.274, "#d8c7a6");
-      else pavingGround(m, x, z, w - 0.55, d - 0.56, 0.274, "#b68d76");
-      pavingGround(m, x, z, w - 0.1, 2.52, 0.283, roman ? "#dfcfa9" : "#d9ccb0");
-      pavingGround(m, x, z, w + 0.12, 1.65, 0.29, road);
+      if (tokyo) {
+        tokyoBlockBase(m, x, z, w, d, road);
+      } else {
+        pavingBox(m, x, 0.04, z, w, 0.22, d, roman ? "#e5d5b5" : amsterdam ? AMSTERDAM_CURB : berlin ? "#d8d2c5" : "#d6cdbc");
+        if (roman) m.ground(x, z, w - 0.55, d - 0.56, 0.274, "#d8c7a6");
+        else if (berlin) berlinBlockSurface(m, x, z, w, d);
+        else pavingGround(m, x, z, w - 0.55, d - 0.56, 0.274, "#b68d76");
+        pavingGround(m, x, z, w - 0.1, 2.52, 0.283, roman ? "#dfcfa9" : berlin ? "#d8d2c5" : "#d9ccb0");
+        pavingGround(m, x, z, w + 0.12, 1.65, 0.29, berlin ? BERLIN_SIDE_LANE : road);
+      }
+      if (amsterdam) amsterdamBikeLanes(m, x, z, w, d);
       for (const { side, plots, civicX } of block.frontages) {
         if (roman) m.ground(civicX, z + side * 4.7, 8.58, 6.47, 0.305, "#d5c29e");
+        else if (berlin) berlinCivicPlot(m, civicX, z, side);
+        else if (tokyo) tokyoCivicPlot(m, civicX, z, side);
         else amsterdamCivicPlot(m, civicX, z, side);
         bench(m, civicX + 2.78, z + side * 1.39);
         for (const [i, xx] of plots.entries()) {
@@ -370,26 +445,28 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
             m.ground(xx, z + side * 4.65, 4.71, 6.54, 0.303, i % 3 === 0 ? "#dac9a8" : "#d2c09d");
           } else {
             const hasHouse = block.homes.some((h) => Math.abs(h.x - xx) < 1.5 && h.side === side);
-            amsterdamResidentialPlot(m, xx, z, side, hasHouse, i + index);
+            if (berlin) berlinResidentialPlot(m, xx, z, side, hasHouse, i + index);
+            else if (tokyo) tokyoResidentialPlot(m, xx, z, side, hasHouse, i + index);
+            else amsterdamResidentialPlot(m, xx, z, side, hasHouse, i + index);
           }
         }
       }
-      for (let i = 0; i < 4; i++) m.ground(x - 11 + i * 6.7, z + d / 2 + 2, 0.96, 0.075, 0.085, "#d7cfaf");
-      block.homes.forEach((p) => house(m, drawn(p), dressing));
+      for (let i = 0; i < 4; i++) m.ground(x - 11 + i * 6.7, z + d / 2 + 2, 0.96, 0.075, 0.085, tokyo ? TOKYO_MARK : "#d7cfaf");
+      block.homes.forEach((p) => house(m, drawn(p), artDressing));
       m.tag(null);
-      block.civic.forEach((p) => p.kind === "park" ? drawCityPark(m, drawn(p), roman, dressing) : workplace(m, drawn(p), dressing));
+      block.civic.forEach((p) => p.kind === "park" ? drawCityPark(m, drawn(p), roman, artDressing) : workplace(m, drawn(p), artDressing));
       m.tag(null);
     }
   for (const placed of neighborhoodBlockTrees(city)) {
     m.tag(placed.tag ?? null);
-    tree(m, placed, roman);
+    tree(m, placed, roman, tokyo, berlin, amsterdam);
   }
   m.tag(null);
   if (city.hub) {
     for (const flank of city.hub.flanks) flankPark(m, flank.x, flank.z, flank.width, flank.depth, roman);
-    transitHubMesh(m, city.hub, transitSize("bus", city.hub.scale));
+    transitHubMesh(m, city.hub, transitSize("bus", city.hub.scale), dressing?.architecture);
   }
   city.streetPaths = neighborhoodPaths(city, city.architecture === "roman");
-  paintStreetPaths(m, city.streetPaths, city, false, roman, dressing);
+  paintStreetPaths(m, city.streetPaths, city, false, roman, artDressing);
   return m;
 }

@@ -1,0 +1,137 @@
+{
+  "kind": "skin",
+  "slug": "berlin",
+  "name": "Berlin",
+  "description": "Altbau stucco blocks, terracotta mansard roofs, Hinterhof courtyards and wide tree-lined boulevards.",
+  "version": "0.1.0",
+  "order": 36,
+  "tags": [
+    "street",
+    "european",
+    "berlin"
+  ],
+  "look": {
+    "engine": "street",
+    "artSet": "berlin"
+  },
+  "picker": {
+    "tab": "Berlin",
+    "icon": "home"
+  },
+  "preview": "society/canal-ward",
+  "vocabulary": {
+    "district": "Kiez",
+    "neighborhood": "Kiez",
+    "plaza": "Platz",
+    "shop": "Späti",
+    "courtyard": "Hinterhof"
+  },
+  "transport": {
+    "walk": {
+      "name": "Fußweg"
+    },
+    "bicycle": {
+      "name": "Fahrrad"
+    },
+    "car": {
+      "name": "Auto"
+    },
+    "boat": {
+      "name": "Spree-Boot"
+    },
+    "bus": {
+      "name": "BVG-Bus"
+    },
+    "train": {
+      "name": "S-Bahn"
+    },
+    "tram": {
+      "name": "Straßenbahn"
+    }
+  },
+  "networks": {},
+  "places": {
+    "city-hall": {
+      "name": "Rathaus",
+      "model": "clock-tower-hall"
+    },
+    "courthouse": {
+      "name": "Amtsgericht",
+      "model": "columned-courthouse"
+    },
+    "police-station": {
+      "name": "Polizeiwache",
+      "model": "police-station"
+    },
+    "fire-station": {
+      "name": "Feuerwache",
+      "model": "bay-door-firehouse"
+    },
+    "hospital": {
+      "name": "Krankenhaus",
+      "model": "glass-hospital"
+    },
+    "post-office": {
+      "name": "Postamt",
+      "model": "post-office"
+    },
+    "temple": {
+      "name": "Kirche",
+      "model": "spire-temple"
+    },
+    "theater": {
+      "name": "Schauspielhaus",
+      "model": "playhouse"
+    },
+    "stadium": {
+      "name": "Stadion",
+      "model": "stadium-bowl"
+    },
+    "baths": {
+      "name": "Stadtbad",
+      "model": "bathhouse"
+    },
+    "bank": {
+      "name": "Sparkasse",
+      "model": "bank-hall"
+    },
+    "museum": {
+      "name": "Museum",
+      "model": "gallery-museum"
+    },
+    "library": {
+      "name": "Bibliothek",
+      "model": "reading-library"
+    },
+    "archive": {
+      "name": "Stadtarchiv",
+      "model": "records-hall"
+    },
+    "plaza": {
+      "name": "Kiezplatz",
+      "model": "town-square"
+    }
+  },
+  "characters": {
+    "roles": {
+      "civilian": {
+        "outfit": "plain"
+      },
+      "police": {
+        "outfit": "police-uniform"
+      },
+      "government": {
+        "outfit": "suit"
+      },
+      "judge": {
+        "outfit": "judge-robe"
+      }
+    },
+    "places": {
+      "police-station": "police-uniform",
+      "courthouse": "judge-robe",
+      "city-hall": "suit",
+      "bank": "suit"
+    }
+  }
+}
