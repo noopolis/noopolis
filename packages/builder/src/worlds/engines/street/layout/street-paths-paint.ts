@@ -79,12 +79,25 @@ function drawBikeRack(mesh: CitySolids, bays: StreetParkingBay[]): void {
   }
 }
 
+// Flush timber-and-concrete pedestrian level crossing where a crosswalk meets an active rail corridor.
+function drawLevelCrossing(mesh: CitySolids, x: number, y: number, z: number, width: number, scale: number): void {
+  const halfTrack = .62 * scale;
+  mesh.box(x, y - .006 * scale, z, width + .16, .022 * scale, halfTrack * 2, "#cfc6b0");
+  // Inner flangeway deck between the parallel rails at +-0.345 * scale.
+  mesh.box(x, y + .008 * scale, z, width, .012 * scale, .54 * scale, "#c5bba4");
+  for (const side of [-1, 1]) {
+    mesh.box(x, y + .008 * scale, z + side * .50 * scale, width, .012 * scale, .22 * scale, "#c5bba4");
+  }
+}
+
 // Paint the public foot network. Installed transit lines add their own track and stops.
 // `roman` is the art set painting the scene; a dressing may choose the surfaces and crossings outright.
 export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: Parameters<typeof placeStreetLights>[2] | null, metro?: boolean,
   roman = !!paths.roman, dressing?: StreetDressing): void {
   mesh.tag(null);
   const foot = footPaint[networkSurface(dressing, "foot", roman)];
+  const trackScale = metro ? 1 : .7;
+  const levelCrossings = new Set<string>();
   let crossingStyle: FurnitureStyle<"crossing"> | undefined;
   for (const edge of paths.walk.edges) {
     const { from, to, surface, length } = edge;
@@ -104,6 +117,20 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
       const stripes = Math.max(2, Math.round(length / 0.62));
       for (let i = 0; i < stripes; i++)
         strip(mesh, at((i + 0.2) / stripes), at((i + 0.58) / stripes), walkwayHalfWidth("crossing") * 2, 0, foot.crossing);
+      // Add a flush level-crossing apron wherever a north-south crosswalk crosses the rail track.
+      if (Math.abs(from[0] - to[0]) < 0.01 && paths.track.edges.length) {
+        const cx = from[0], loZ = Math.min(from[2], to[2]), hiZ = Math.max(from[2], to[2]);
+        for (const railEdge of paths.track.edges) {
+          const rz = railEdge.from[2];
+          if (Math.abs(railEdge.to[2] - rz) > 0.01 || rz <= loZ || rz >= hiZ) continue;
+          const loX = Math.min(railEdge.from[0], railEdge.to[0]), hiX = Math.max(railEdge.from[0], railEdge.to[0]);
+          if (cx < loX - 0.01 || cx > hiX + 0.01) continue;
+          const key = `${Math.round(cx * 100)}:${Math.round(rz * 100)}`;
+          if (levelCrossings.has(key)) continue;
+          levelCrossings.add(key);
+          drawLevelCrossing(mesh, cx, railEdge.from[1], rz, walkwayHalfWidth("crossing") * 2, trackScale);
+        }
+      }
       continue;
     }
     if (surface === "bridge" && steppedBridge(from, to)) {
