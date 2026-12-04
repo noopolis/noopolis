@@ -26,7 +26,11 @@ export interface Backdrop {
   readonly flats: Float32Array;
   readonly facades: Float32Array;
   readonly detail?: DetailSource;
+  // The vertices a building the view opens takes in the two arrays, left out while it is open.
+  holeOf?(id: string): BackdropHole | null;
 }
+// Vertex ranges [from, to) of the flat and facade arrays.
+export interface BackdropHole { flats: (readonly [number, number])[]; facades: (readonly [number, number])[] }
 
 // Extends solids in place with buffers that follow their faces. Faces are only ever appended, so each read
 // converts the faces added since the last one; the solids keep their identity, owners and shell spans.

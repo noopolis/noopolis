@@ -8,7 +8,7 @@ import { Pins, WayIndex, type MapStopPin } from "./amsterdam-map-network.ts";
 import { ringCentre } from "./amsterdam-map-plane.ts";
 import { keepJoiningEdges, prunedGraph } from "./amsterdam-map-prune.ts";
 import { simplifyRuns } from "./amsterdam-map-simplify.ts";
-import type { MapSite } from "./amsterdam-map-sites.ts";
+import { stopGroups, type MapSite } from "./amsterdam-map-sites.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 export interface TramLine { track: StreetGraph; stops: MapStopPin[] }
@@ -18,11 +18,8 @@ export function tramLine(map: AmsterdamMap, sites: readonly MapSite[], walks: Wa
   const runs = simplifyRuns(map.rails.filter((rail) => rail.kind === "tram" && !(rail.flags & WAY_TUNNEL)).map((rail) => rail.points));
   const rails = runs.map((points): MapWay => ({ kind: "service", flags: 0, layer: 0, points }));
   const index = new WayIndex(rails, () => true);
-  const centres = new Map<string, Point2[]>();
-  for (const site of sites) centres.set(site.place.district, [...centres.get(site.place.district) ?? [], ringCentre(site.ring)]);
   const used = new Set<string>(), chosen: { id: string; walk: Point2; ride: Point2; way: number; segment: number; t: number }[] = [];
-  for (const [district, points] of centres) {
-    const [x, z] = ringCentre(points);
+  for (const [district, [x, z]] of stopGroups(sites)) {
     const stop = map.stops.filter((candidate) => candidate.kind === "tram" && !used.has(candidate.name))
       .map((candidate) => ({ candidate, track: index.nearest(candidate.at) }))
       .filter(({ track }) => track && track.distance < 6)

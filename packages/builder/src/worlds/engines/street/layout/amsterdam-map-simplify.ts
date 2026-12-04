@@ -5,7 +5,7 @@ import { projectOnSegment } from "./amsterdam-map-plane.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 const key = ([x, z]: Point2): string => x + "/" + z;
-const cache = new WeakMap<AmsterdamMap, MapWay[]>();
+const cache = new WeakMap<AmsterdamMap, Map<number, MapWay[]>>();
 
 function douglasPeucker(points: readonly Point2[], from: number, to: number, tolerance: number, keep: boolean[]): void {
   let worst = -1, distance = tolerance;
@@ -35,12 +35,14 @@ export function simplifyRuns(runs: readonly (readonly Point2[])[], tolerance = .
 }
 
 /** The map's ways, simplified between the points they share. */
-export function simplifiedWays(map: AmsterdamMap): MapWay[] {
-  const cached = cache.get(map);
+export function simplifiedWays(map: AmsterdamMap, tolerance = .35): MapWay[] {
+  const byTolerance = cache.get(map) ?? new Map<number, MapWay[]>();
+  cache.set(map, byTolerance);
+  const cached = byTolerance.get(tolerance);
   if (cached) return cached;
-  const runs = simplifyRuns(map.ways.map((way) => way.points));
+  const runs = simplifyRuns(map.ways.map((way) => way.points), tolerance);
   const ways = map.ways.map((way, i): MapWay => ({ ...way, points: runs[i]! }));
-  cache.set(map, ways);
+  byTolerance.set(tolerance, ways);
   return ways;
 }
 

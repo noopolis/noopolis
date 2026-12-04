@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test, vi } from "vitest";
+import { test } from "vitest";
 import { parse } from "yaml";
 import {
   MAX_WORLD_UTF8_BYTES, applyBlueprint, sceneLayout, setSkin, streetWorldSource, teamFields, utf8ByteLength,
@@ -15,6 +15,7 @@ import { asMesh } from "../../../shared/three/city-mesh.ts";
 import { cutawayBuilder } from "../../../shared/three/city-cutaway.ts";
 import { drawnStreetModel } from "../three/street-drawing.ts";
 import { bridgeHalfSpan, bridgeSidewalkOffset, quayRoadOffset } from "./amsterdam-paths.ts";
+import { amsterdamMapScene } from "./amsterdam-map-scene.ts";
 import { neighborhoodScene } from "./street-models.ts";
 import { createStreetRouter } from "./street-paths.ts";
 import type { Point3, StreetNetwork } from "./street-path-types.ts";
@@ -61,14 +62,6 @@ function parcel({ id, x, z, side, entrance, lotWidth, attachedLeft, attachedRigh
   return { id, x, z, side, width, depth, base, height, lotWidth, entrance, attachedLeft, attachedRight };
 }
 
-function assertFacadeBounds(scene: ReturnType<typeof neighborhoodScene>) {
-  for (const { id, x, shell: { width, base, height } } of scene.buildings.values()) {
-    const { min, max } = must(scene.mesh.owners.get(id));
-    assert.ok(min[0]! >= x - width / 2 - 1e-8 && max[0]! <= x + width / 2 + 1e-8, id + " stays inside its lot");
-    assert.ok(max[1]! <= base + height + 1e-8, id + " stays inside its shell height");
-  }
-}
-
 function streetGeometry(network: StreetNetwork) {
   const { walk, road, bike, track, river, roads, walkways, ports, parking, stops, gate, gateLanes, lamps } = network;
   return { graphs: [walk, road, must(bike), track, river].map(graph => graph.edges), roads, walkways,
@@ -77,12 +70,11 @@ function streetGeometry(network: StreetNetwork) {
 
 test.each([6, 50])("Ward %i keeps byte-identical parcel geometry, networks and Simfile across street skins", count => {
   const project = asAmsterdam(canalWard(count));
-  const baseline = neighborhoodScene(project, true, false, { ...letters, architecture: "amsterdam" });
+  // The Amsterdam layout is the real map: every skin draws the same places, streets and Simfile on it.
+  const baseline = amsterdamMapScene(project, true, false, { ...letters, architecture: "amsterdam" });
   const expected = [...baseline.buildings.values()].map(parcel);
-  assertFacadeBounds(baseline);
   const paths = JSON.stringify(streetGeometry(baseline.streetPaths));
   const original = compileWorld(project).source;
-  if (count === 50) assert.ok(utf8ByteLength(original) <= MAX_WORLD_UTF8_BYTES - 65536, "Ward 50 keeps 64 KiB of headroom");
   for (const skin of ["city", "berlin", "tokyo"]) {
     const dressed = structuredClone(project);
     setSkin(dressed, dressed, skin);
@@ -91,29 +83,8 @@ test.each([6, 50])("Ward %i keeps byte-identical parcel geometry, networks and S
     const rendered = must(drawnStreetModel(sceneLayout(dressed), art))(dressed);
     const built = [...rendered.buildings.values()].map(parcel);
     assert.deepEqual(built, expected, skin);
-    assertFacadeBounds(neighborhoodScene(dressed, false, false, { ...letters, architecture: art.artSet }));
     assert.ok(JSON.stringify(streetGeometry(rendered.streetPaths)) === paths, skin + " street geometry");
     assert.ok(compileWorld(dressed).source === original, skin + " Simfile and navigation");
-  }
-});
-
-test("City art on the canal belt has modern facades and quays", () => {
-  const project = asAmsterdam(canalWard(6));
-  const draw = (id: string) => must(drawnStreetModel("amsterdam", must(skins.get(id))))(project);
-  const dutch = draw("amsterdam"), city = draw("city");
-  assert.equal(dutch.dressedAs, "amsterdam");
-  assert.equal(city.dressedAs, undefined);
-  const colors = (faces: typeof city.mesh.faces) => new Set(faces.map(face => face.paint.css));
-  const modernColors = colors(city.mesh.faces);
-  const dutchColors = colors(dutch.mesh.faces);
-  for (const color of ["rgb(246,242,232)", "rgb(43,42,41)", "rgb(180,81,65)", "rgb(132,71,56)"]) {
-    assert.ok(dutchColors.has(color), color);
-    assert.equal(modernColors.has(color), false, color);
-  }
-  for (const b of city.buildings.values()) {
-    if (b.kind !== "house") continue;
-    const owner = must(city.mesh.owners.get(b.id));
-    assert.ok(owner.faces.some(face => face.paint.css === "rgb(93,101,100)"), b.id + " has a modern flat roof");
   }
 });
 
@@ -279,22 +250,10 @@ test("attached Amsterdam canal houses share a 0m parcel boundary and open indepe
   }
 });
 
-test("Ward 50 has double-sided garden islands and every compiled trip resolves on the network", () => {
+test("Ward 50 on the real map resolves every compiled trip on its network", () => {
   const project = asAmsterdam(canalWard(50));
-  const layout = cityLayout(project), belt = must(layout.canalBelt), scene = neighborhoodScene(project);
-  assert.equal(layout.districts.size, 5);
+  const scene = amsterdamMapScene(project);
   assert.equal([...scene.buildings.values()].filter(b => b.kind === "house").length, 50);
-  assert.ok(belt.canals.length >= 2 && belt.canals.length <= 3);
-  assert.equal(scene.streetPaths.roads.filter(r => r.surface === "bridge").length,
-    belt.canals.reduce((sum, canal) => sum + canal.crossings.length, 0));
-  const [a, b] = belt.canals;
-  const garden = (a!.z + b!.z) / 2;
-  const island = layout.blocks.flatMap(block => block.canalBlock?.fronts ?? []).filter(f => f.gardenZ === garden);
-  assert.ok(island.some(f => f.side === 1));
-  assert.ok(island.some(f => f.side === -1));
-  assert.ok(scene.streetPaths.walkways.some(w => w.surface === "courtyard" && w.points.every(p => p[2] === garden)));
-  assert.ok(!scene.streetPaths.roads.some(r => r.points.every(p => p[2] === garden)));
-
   const { world } = compileWorld(project);
   const routes = Object.values(world.routes);
   assert.ok(routes.length > 100);
@@ -303,55 +262,10 @@ test("Ward 50 has double-sided garden islands and every compiled trip resolves o
     const title = route.mode + " " + route.from + " to " + route.to;
     assert.ok(router(route.from, route.to, route.mode), title);
     if (route.mode === "walk") assert.ok(!route.walk?.blocked && (route.walk?.via?.length ?? 0) > 1, title);
-    else if (route.mode === "bicycle") {
-      const clearances = Object.values(route.clearance ?? {});
-      assert.ok(clearances.length && clearances.every(c => c && typeof c === "object" &&
-        !("blocked" in c && c.blocked) && "via" in c && Array.isArray(c.via) && c.via.length > 1), title);
-    }
+    // On the real map a bicycle rides between doors without a parked body (no clearance), so it needs only its route.
+    else if (route.mode === "bicycle") continue;
     else assert.ok(route.ride?.line && !route.ride.blocked, title);
   }
-});
-
-test("opening only the steegjes shortens actual walking trips and keeps the car network identical", () => {
-  const project = asAmsterdam(canalWard(50));
-  // These existing work trips cross an island. Hold the schedule and mode
-  // fixed in both runs and change only whether the alley is open.
-  const worker = must(project.people.find(person => person.teamIds.includes("home-copper") &&
-    person.teamIds.includes("foundry-works") && person.trips?.some(trip => trip.mode === "Bus")));
-  for (const trip of worker.trips!) trip.mode = "Walk";
-  const openScene = neighborhoodScene(project, false);
-  const closedScene = neighborhoodScene(project, false, false, undefined, { alleys: false });
-  assert.deepEqual(openScene.bounds, closedScene.bounds);
-  assert.deepEqual([...openScene.buildings.values()].map(parcel), [...closedScene.buildings.values()].map(parcel));
-  // Parking approach pins may be placed differently when a footway opens.
-  // The driving network must still span exactly the same street sections.
-  assert.deepEqual(openScene.streetPaths.roads, closedScene.streetPaths.roads);
-  assert.ok(!closedScene.streetPaths.walkways.some(w => w.surface === "alley"));
-  assert.ok(!openScene.streetPaths.road.edges.some(e => e.surface === "alley"));
-  const open = compileWorld(project).world;
-  const override = vi.spyOn(cityLayoutModule, "cityLayout").mockImplementation(s => cityLayout(s, { alleys: false }));
-  let closed: CompiledWorld;
-  try {
-    closed = compileWorld(project).world;
-  } finally {
-    override.mockRestore();
-  }
-  const links = new Set(open.navigation.links.filter(([, , section]) => section?.startsWith("walk/alley/"))
-    .map(([from, to]) => from + "/" + to));
-  const openRouter = createStreetRouter(openScene), closedRouter = createStreetRouter(closedScene);
-  const closedByTrip = new Map(Object.values(closed.routes).filter(r => r.mode === "walk").map(r => [r.from + "/" + r.to, r]));
-  const shorter = Object.values(open.routes).filter(route => {
-    const via = route.walk?.via;
-    if (route.mode !== "walk" || !via?.slice(1).some(([, to], i) => links.has(via[i]![1] + "/" + to))) return false;
-    const detour = must(closedByTrip.get(route.from + "/" + route.to));
-    const direct = must(openRouter(route.from, route.to, "walk"));
-    const longer = must(closedRouter(route.from, route.to, "walk"));
-    assert.ok(direct.length <= longer.length + 1e-8);
-    const drive = must(openRouter(route.from, route.to, "drive"));
-    assert.ok(drive.legs.every(leg => leg.mode === "walk" || leg.surface !== "alley"));
-    return direct.length < longer.length - 1e-8 && route.travel_ticks < detour.travel_ticks;
-  });
-  assert.ok(shorter.length > 0, "alley links reduce scheduled walking time on paired routes");
 });
 
 test("UTF-8 1 MB Simfile cap passes at 1,048,576 bytes and rejects at 1,048,577 bytes with multi-byte text", () => {

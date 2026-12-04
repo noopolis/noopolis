@@ -51,6 +51,8 @@ export interface PlanRoom {
   people: Person[];
   child?: boolean | undefined;
   sleepers?: Person[] | undefined;
+  // Its share of a footprint floor's area: by default one, and a quarter more for each person.
+  share?: number | undefined;
 }
 
 export interface PlanLabel { name: string; at: Point3 }

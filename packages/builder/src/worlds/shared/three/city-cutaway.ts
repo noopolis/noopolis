@@ -147,11 +147,21 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
 
 export interface CutLayer { mesh: CityMesh; alpha: number; floor?: number }
 
-export function cutawayBuilder(street: { owners: ReadonlyMap<string, MeshOwner> }) {
+// The solids of the buildings a cutaway can open, by id.
+export interface CutawayOwners { owners: { get(id: string): MeshOwner | undefined } }
+
+export function cutawayBuilder(street: CutawayOwners) {
   let building: CutawayPlace | undefined, sides: string | undefined;
   const floors = new Map<number, FullWorldFloor>(),
     models = new Map<number, Section>();
-  return (place: CutawayPlace | null | undefined, index: number, amount: number, yaw: number, plan = false) => {
+  // Lets go of the floors kept for a building that has closed for good.
+  const forget = (id: string): void => {
+    if (building?.id !== id) return;
+    building = sides = undefined;
+    floors.clear();
+    models.clear();
+  };
+  return Object.assign((place: CutawayPlace | null | undefined, index: number, amount: number, yaw: number, plan = false) => {
     if (!place || amount <= 0) return null;
     const facing = facingOf(place, yaw, plan), key = facing.key;
     if (building !== place) {
@@ -180,7 +190,7 @@ export function cutawayBuilder(street: { owners: ReadonlyMap<string, MeshOwner> 
       { mesh: model.roof, alpha: roofAlpha },
     ];
     return { ...model, amount, outlineOpacity: 1 - frontAlpha, layers };
-  };
+  }, { forget });
 }
 
 // Pivoting on a new landmark must leave its current screen position unchanged.

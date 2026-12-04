@@ -12,9 +12,10 @@ import { drawQuays, drawRails, drawTrees, drawWays } from "./amsterdam-backdrop-
 import { BackdropSink, FacadeSink, rgb, type Rgb } from "./amsterdam-backdrop-sink.ts";
 import { redLightFronts } from "../layout/amsterdam-red-light.ts";
 import { amsterdamDetail } from "./amsterdam-detail.ts";
-import type { Backdrop } from "../../../shared/three/city-mesh.ts";
+import type { Backdrop, BackdropHole } from "../../../shared/three/city-mesh.ts";
+import { mapBuildingIndex } from "../layout/amsterdam-map-visit.ts";
 
-export { skippedBuilding } from "./amsterdam-backdrop-buildings.ts";
+export { shellPaint, skippedBuilding } from "./amsterdam-backdrop-buildings.ts";
 
 const GROUND = rgb("#776a60");
 const WATER = rgb(AMSTERDAM_WATER);
@@ -42,7 +43,23 @@ export function amsterdamBackdrop(map: AmsterdamMap, skip: ReadonlySet<number>, 
   for (const cover of map.cover) sink.polygon(cover.rings, coverY(cover.kind), COVER[cover.kind]);
   drawWays(sink, map);
   drawRails(sink, map);
-  drawBuildings(sink, { facades, red: redLightFronts(map) }, map.buildings, skip, options);
+  const spans = new Uint32Array((map.buildings.reduce((top, b) => Math.max(top, b.index), -1) + 1) * 4);
+  drawBuildings(sink, { facades, red: redLightFronts(map), spans }, map.buildings, skip, options);
   drawTrees(sink, map.trees);
-  return { flats: sink.result(), facades: facades.result(), detail: amsterdamDetail(map) };
+  return { flats: sink.result(), facades: facades.result(), detail: amsterdamDetail(map), holeOf: (id) => holeOf(map, spans, id) };
+}
+
+// The vertices a map building (or the parts it is mapped in) takes in the backdrop, by its view id.
+function holeOf(map: AmsterdamMap, spans: Uint32Array, id: string): BackdropHole | null {
+  const index = mapBuildingIndex(id) ?? -1, at = map.buildings[index];
+  // The whole map lists buildings by index; a map cut down for a test finds them.
+  const building = at?.index === index ? at : map.buildings.find((b) => b.index === index);
+  if (!building) return null;
+  const hole: BackdropHole = { flats: [], facades: [] };
+  for (const index of building.parts?.length ? building.parts : [building.index]) {
+    const [a = 0, b = 0, c = 0, d = 0] = spans.subarray(index * 4, index * 4 + 4);
+    if (b > a) hole.flats.push([a, b]);
+    if (d > c) hole.facades.push([c, d]);
+  }
+  return hole.flats.length || hole.facades.length ? hole : null;
 }

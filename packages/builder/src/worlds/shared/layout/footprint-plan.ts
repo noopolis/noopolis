@@ -8,7 +8,7 @@ import type { FootprintLayout, PlaceFrame } from "./place-frame.ts";
 
 // About 1.3 units a storey, the ground floor a fifth taller; a hall wide enough for the stairs and a passer-by.
 export const STOREY = 1.3;
-const GROUND = 1.2, HALL = 1.8, STAIR_SCALE = .88, DOOR_CLEAR = .3;
+const GROUND = 1.2, HALL = 1.8, STAIR_SCALE = .88, DOOR_CLEAR = .3, HALL_STOREY = 1.6 * STOREY;
 
 export interface FootprintInput<R> {
   // The footprint in the world (outer ring counter-clockwise, then courtyards) and where its street door is.
@@ -21,7 +21,15 @@ export interface FootprintInput<R> {
   floors: readonly (readonly R[])[];
   // A room of an upper floor the place leaves free: its floor and its place on that floor.
   spare(floor: number, slot: number): R;
+  // How many storeys to stack instead of as many as the height holds (one for a church's tall nave), and one row
+  // of rooms or two instead of what fits the furniture best.
+  storeys?: number;
+  rows?: 1 | 2;
 }
+
+/** How many storeys a building holds from its floor to its eave. */
+export const storeysOf = (base: number, eave: number): number =>
+  Math.max(1, Math.round(Math.max(STOREY, eave - base) / STOREY - (GROUND - 1)));
 
 // The longest run of a line across the plan (z constant) inside the footprint.
 function run(ring: readonly Point2[], z: number): [number, number] {
@@ -48,7 +56,7 @@ export function planFootprint<R extends { people: readonly unknown[] }>(input: F
   const length = hi[0] - lo[0], width = hi[1] - lo[1];
 
   const height = Math.max(STOREY, input.eave - input.base);
-  const storeys = Math.max(1, Math.round(height / STOREY - (GROUND - 1)));
+  const storeys = input.storeys ?? storeysOf(input.base, input.eave);
   const [rw, rd] = nominalRoom(input.kind);
   const fill = Math.sqrt(Math.min(1, ringArea(ring) / Math.max(1e-6, length * width)));
   const fit = (count: number, rows: number): number =>
@@ -73,8 +81,9 @@ export function planFootprint<R extends { people: readonly unknown[] }>(input: F
   const levels = [input.base];
   for (let i = 0; i < floors.length; i++) levels.push(input.base + story * (i ? GROUND + i : GROUND));
   const busiest = Math.max(1, ...floors.map((rooms) => rooms.length));
-  const rows: 1 | 2 = busiest >= 2 && fit(busiest, 2) > fit(busiest, 1) * 1.05 ? 2 : 1;
-  const scale = Math.min(story / 2.3, fit(busiest, rows));
+  const rows: 1 | 2 = input.rows ?? (busiest >= 2 && fit(busiest, 2) > fit(busiest, 1) * 1.05 ? 2 : 1);
+  // A floor of set storeys may stand far taller than a storey (a nave); its furniture keeps about a storey's size.
+  const scale = Math.min(Math.min(story, input.storeys ? HALL_STOREY : Infinity) / 2.3, fit(busiest, rows));
   const hallWidth = HALL * scale, side = door[1] < 0 ? -1 : 1;
   // The hall line: along the middle for two rows, else along the door's side, moved in until it runs the length.
   const start = rows === 2 ? 0 : side * (width / 2 - hallWidth / 2);

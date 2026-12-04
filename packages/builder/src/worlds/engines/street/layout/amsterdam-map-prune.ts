@@ -30,3 +30,19 @@ export function prunedGraph(graph: StreetGraph, kept: ReadonlySet<string>): Stre
   for (const edge of graph.edges) if (kept.has(edgeKey(edge.from, edge.to))) out.link(edge.from, edge.to, edge.surface, edge.section, edge);
   return out;
 }
+
+/** The edges of one round trip through the terminals in nearest-next order: the course a bus circuit drives, and
+ *  nothing more, so the compiled world carries no street a bus never takes. */
+export function keepCircuit(graph: StreetGraph, terminals: readonly Point3[]): Set<string> {
+  const kept = new Set<string>(), left = terminals.filter((t) => graph.nodeAt(t));
+  const order = left.splice(0, 1);
+  while (left.length) {
+    const from = graph.paths(order.at(-1)!);
+    let best = 0;
+    left.forEach((t, i) => { if (from.distance(t) < from.distance(left[best]!)) best = i; });
+    order.push(...left.splice(best, 1));
+  }
+  for (const [i, from] of order.entries())
+    for (const edge of graph.paths(from).to(order[(i + 1) % order.length]!) ?? []) kept.add(edgeKey(edge.from, edge.to));
+  return kept;
+}

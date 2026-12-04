@@ -7,6 +7,7 @@ import { bedPillows, modernBedding } from "./city-beds.ts";
 import { romanHouseRoom, romanHouseRooms, romanWorkstation } from "./roman-interiors.ts";
 import { furnishVenueRoom, venueFloorColor } from "./city-venues.ts";
 import { furnishOrgRoom, isOrgRoomType, orgFloorColor } from "./org-interiors.ts";
+import { furnishHallRoom, hallFloorColor } from "./hall-interiors.ts";
 import type { Bed, InteriorPlace, InteriorSeat, LocalPassage, PlanLabel, PlanRoom, Pose, Edge } from "./interior-types.ts";
 import type { FloorStairs } from "./interior-types.ts";
 import type { Person } from "@noopolis/model";
@@ -141,7 +142,7 @@ function windowPane(m: MeshSink, x: number, z: number): void {
 export const nominalRoom = (kind: string): [number, number] =>
   kind === "school" ? [9.4, 6.85] : kind === "house" ? [5.45, 4.9] : [6.8, 6.3];
 
-export const roomFloorColor = (kind: string, type: string | undefined): string => venueFloorColor(type) ?? orgFloorColor(type) ??
+export const roomFloorColor = (kind: string, type: string | undefined): string => venueFloorColor(type) ?? orgFloorColor(type) ?? hallFloorColor(type) ??
   (kind === "house" ? (type === "kitchen" ? "#c2cbb9" : "#e0c093") : kind === "school" ? "#d6c799" : "#b4c6b6");
 
 // Where a room's furnishing stands: its floor and room index, centre, width, back wall and right wall.
@@ -178,6 +179,9 @@ export function furnishRoom(m: MeshSink, place: InteriorPlace, room: PlanRoom, s
   else if (room.type === "bath") bathroom(m, x, z);
   else if (room.type === "storage") storage(m, x, z);
   else if (room.type === "spare-office") for (const dx of [-1.2, 1.2]) for (const dz of [-.9, 1.3]) desk(m, x + dx, z + dz, false, false);
+  else if (furnishHallRoom(m, room.type, x, z, rw, far)) {
+    // A hall room filling the floor area it was given, furnished by hall-interiors.
+  }
   else if (furnishVenueRoom(m, room.type, x, z, far)) {
     room.people.forEach((p, k) => {
       const sx = x + ((k % 2) - 0.5) * 0.9, sz = z - 0.65 + Math.floor(k / 2) * 0.95;

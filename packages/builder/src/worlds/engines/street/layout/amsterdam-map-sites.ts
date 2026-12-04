@@ -153,6 +153,21 @@ export function mapSites(map: AmsterdamMap, places: Iterable<CityPlace>, descrip
   return sites;
 }
 
+/** The groups a transit line serves, by their centres: one per district, or, in a one-district world, up to four
+ *  stretches of it along its longer side, so even a small world gets a line between two stops. */
+export function stopGroups(sites: readonly MapSite[]): Map<string, Point2> {
+  const byDistrict = new Map<string, Point2[]>();
+  for (const site of sites) byDistrict.set(site.place.district, [...byDistrict.get(site.place.district) ?? [], ringCentre(site.ring)]);
+  if (byDistrict.size > 1) return new Map([...byDistrict].map(([id, points]) => [id, ringCentre(points)]));
+  const centres = sites.map((site) => ringCentre(site.ring));
+  const spread = (axis: 0 | 1): number => Math.max(...centres.map((p) => p[axis])) - Math.min(...centres.map((p) => p[axis]));
+  const axis = spread(0) >= spread(1) ? 0 : 1, sorted = [...centres].sort((a, b) => a[axis] - b[axis]);
+  const parts = Math.min(4, sorted.length), groups = new Map<string, Point2>();
+  for (let i = 0; i < parts; i++)
+    groups.set("part-" + (i + 1), ringCentre(sorted.slice(Math.floor(i * sorted.length / parts), Math.floor((i + 1) * sorted.length / parts))));
+  return groups;
+}
+
 // Where house numbers start: Amsterdam numbers its streets from the end nearest the IJ.
 const numbering: Point2 = [0, -400];
 const fromStart = (p: Point2): number => Math.hypot(p[0] - numbering[0], p[1] - numbering[1]);

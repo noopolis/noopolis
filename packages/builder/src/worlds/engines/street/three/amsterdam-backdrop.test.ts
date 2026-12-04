@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { amsterdamMap, type AmsterdamMap } from "../layout/amsterdam-map-data.ts";
 import { facadeFloats, FacadeStyle, packFacade, unpackFacade } from "../../../shared/three/facade-shader.ts";
 import type { Backdrop } from "../../../shared/three/city-mesh.ts";
+import { mapBuildingId } from "../layout/amsterdam-map-visit.ts";
 import { amsterdamBackdrop, skippedBuilding } from "./amsterdam-backdrop.ts";
 
 const none = new Set<number>();
@@ -89,5 +90,17 @@ describe("amsterdamBackdrop", () => {
     expect(count({ ...only, buildings: [outline] }, none)).toBe(0);
     expect(count({ ...only, buildings: parts }, none)).toBeGreaterThan(0);
     expect(count({ ...only, buildings: parts }, new Set([outline.index]))).toBe(0);
+  });
+
+  it("knows the vertices each building takes, so an opened one can be left out, and an outline by its parts", () => {
+    const only = buildingsOnly(map), size = (spans: readonly (readonly [number, number])[]): number => spans.reduce((sum, [a, b]) => sum + b - a, 0);
+    const house = map.buildings.find((b) => b.use === "house" && b.rings.length === 1 && !skippedBuilding(b, none))!;
+    const alone = amsterdamBackdrop({ ...only, buildings: [house] }, none), hole = alone.holeOf?.(mapBuildingId(house.index));
+    expect(hole && size(hole.flats) + size(hole.facades)).toBe(vertexCount(alone));
+    const outline = map.buildings.find((b) => b.outline && (b.parts?.length ?? 0) > 1)!;
+    const parts = amsterdamBackdrop({ ...only, buildings: map.buildings.filter((b) => b === outline || outline.parts?.includes(b.index)) }, none);
+    const whole = parts.holeOf?.(mapBuildingId(outline.index));
+    expect(whole && size(whole.flats) + size(whole.facades)).toBe(vertexCount(parts));
+    expect(full.holeOf?.("oude-kerk")).toBeNull();
   });
 });
