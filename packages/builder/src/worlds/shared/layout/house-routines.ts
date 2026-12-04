@@ -1,6 +1,7 @@
 import type { Posture } from "./city-solids.ts";
 import type { WalkFloor } from "./indoor-walk.ts";
 import type { Point3 } from "./interior-types.ts";
+import { headingToWorld, toWorld } from "./place-frame.ts";
 import type { LocatedBuilding, LocatedSite, PlacedBedSite } from "./live-anchor-types.ts";
 import { robotSeatHeight } from "./robot-measures.ts";
 
@@ -128,9 +129,11 @@ export function houseRoomSpot(
     : FLOOR_SLAB_TOP;
   const wy = floor.base + localY * floor.sy;
 
+  // A floor laid out in its building's plan turns the spot into the world.
+  const { frame } = floor;
   return {
-    at: [wx, wy, wz],
-    heading: slot.heading,
+    at: frame ? toWorld(frame, [wx, wy, wz]) : [wx, wy, wz],
+    heading: frame ? headingToWorld(frame, slot.heading) : slot.heading,
     scale: floor.sy,
     inside: { id: site.building.id, floor: target.floor },
     posture: slot.posture,

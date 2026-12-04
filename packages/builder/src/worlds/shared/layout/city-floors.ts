@@ -11,10 +11,18 @@ import { projectBeds } from "./city-beds.ts";
 import { hasBodies, interiorMesh } from "./city-interiors.ts";
 import { buildingFloor } from "./building-floor.ts";
 import { projectWalkFloor } from "./indoor-walk.ts";
+import { footprintFloor, isFramed } from "./footprint-floor.ts";
+import { frameBox, headingToWorld, toWorld } from "./place-frame.ts";
+import type { PlaceFrame } from "./place-frame.ts";
 
 const coord = (p: Point, axis: number): number => p[axis] ?? 0;
 
-export function placeBounds(p: { x: number; z: number; shell: { width: number; depth: number } }): Bounds4 {
+export function placeBounds(p: { x: number; z: number; shell: { width: number; depth: number }; frame?: PlaceFrame | undefined }): Bounds4 {
+  if (p.frame) {
+    // A footprint at an angle frames the box it stands in, with the same margin.
+    const [l, r, n, f] = frameBox(p.frame), x = (l + r) / 2, z = (n + f) / 2, w = (r - l) * .77, d = (f - n) * .77;
+    return [x - w, x + w, z - d, z + d];
+  }
   const { width, depth } = p.shell;
   return [p.x - width * 0.77, p.x + width * 0.77, p.z - depth * 0.77, p.z + depth * 0.77];
 }
@@ -58,6 +66,7 @@ function localFloor(place: CutawayPlace, index: number, mesh: MeshSink | undefin
 
 export interface WorldFloor extends WalkFloor {
   id: string;
+  frame?: PlaceFrame | undefined;
   ceiling: number;
   faces: MeshFace[];
   robotBodies?: SeatedBody[];
@@ -68,9 +77,12 @@ export interface WorldFloor extends WalkFloor {
 }
 export type FullWorldFloor = WorldFloor & { robotBodies: SeatedBody[] };
 
-export function floorInWorld(place: CutawayPlace, index: number): FullWorldFloor;
-export function floorInWorld(place: CutawayPlace, index: number, mesh: MeshSink | undefined): WorldFloor;
-export function floorInWorld(place: CutawayPlace, index: number, mesh?: MeshSink): WorldFloor {
+// A floor in its building's plan: the world itself for a grid building, the footprint's frame for one at an angle.
+// Walking, seating and guest places are worked out here.
+export function floorInPlan(place: CutawayPlace, index: number): FullWorldFloor;
+export function floorInPlan(place: CutawayPlace, index: number, mesh: MeshSink | undefined): WorldFloor;
+export function floorInPlan(place: CutawayPlace, index: number, mesh?: MeshSink): WorldFloor {
+  if (isFramed(place)) return footprintFloor(place, index, mesh);
   const { shell, x, z } = place,
     local = localFloor(place, index, mesh);
   const sx = shell.width / (local.width + 0.32),
@@ -91,4 +103,29 @@ export function floorInWorld(place: CutawayPlace, index: number, mesh?: MeshSink
     beds: projectBeds(local.beds || [], project, sx, sy, sz),
     labels: local.labels.map(move),
   };
+}
+
+// A plan floor turned into the world for drawing: its faces, robots, walls, seats, beds, labels and stairs. Its
+// walk fields stay in the plan, which `frame` places.
+function turned(floor: WorldFloor, frame: PlaceFrame): WorldFloor {
+  const at = (p: readonly number[]): Point3 => toWorld(frame, p);
+  const posed = <T extends { at: Point; heading: number }>(item: T): T & { at: Point3 } =>
+    ({ ...item, at: at(item.at), heading: headingToWorld(frame, item.heading) });
+  return {
+    ...floor,
+    faces: floor.faces.map((face) => ({ ...face, points: face.points.map(at) })),
+    ...(floor.robotBodies && { robotBodies: floor.robotBodies.map(posed) }),
+    partitions: floor.partitions.map(([a, b]): Edge => [at(a), at(b)]),
+    seats: floor.seats.map((seat) => ({ ...seat, at: at(seat.at) })),
+    beds: floor.beds.map(posed),
+    labels: floor.labels.map((label) => ({ ...label, at: at(label.at) })),
+    stairs: floor.stairs && { ...floor.stairs, at: at(floor.stairs.at), foot: at(floor.stairs.foot), top: at(floor.stairs.top) },
+  };
+}
+
+export function floorInWorld(place: CutawayPlace, index: number): FullWorldFloor;
+export function floorInWorld(place: CutawayPlace, index: number, mesh: MeshSink | undefined): WorldFloor;
+export function floorInWorld(place: CutawayPlace, index: number, mesh?: MeshSink): WorldFloor {
+  const floor = floorInPlan(place, index, mesh);
+  return floor.frame ? turned(floor, floor.frame) : floor;
 }

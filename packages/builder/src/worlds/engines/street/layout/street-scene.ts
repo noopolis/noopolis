@@ -4,6 +4,7 @@ import type { authoredPublicServices, Person, Society, Team, TransportKindId, Ve
 import type { CityDistrict, CityLayout, CityPlace, PlacePlan } from "../../../shared/layout/city-layout.ts";
 import type { ParcelShell } from "../../../shared/layout/city-layout-types.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { PlaceFrame } from "../../../shared/layout/place-frame.ts";
 import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { Point2, Point3, StreetNetwork } from "./street-path-types.ts";
 import type { RouteService, StreetRoute } from "./street-router-types.ts";
@@ -47,6 +48,8 @@ export interface StreetBuilding {
   cityArchitecture?: string;
   childSkin?: string | null;
   shell: StreetShell;
+  // Real-map buildings at an angle: the plan frame their floors are laid out in.
+  frame?: PlaceFrame;
   entrance: Point3;
   anchor: Point3;
   // Parks only: the standing place, the gravel branches and their tips.

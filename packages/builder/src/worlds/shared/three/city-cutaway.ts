@@ -2,15 +2,21 @@ import { cityMesh } from "./city-mesh.ts";
 import type { CityMesh, MeshOwner } from "./city-mesh.ts";
 import type { AxisView, Point, ScreenPoint } from "../layout/scene-camera.ts";
 import type { WalkFloor } from "../layout/indoor-walk.ts";
-import type { CutawayPlace, Point3 } from "../layout/interior-types.ts";
+import type { CutawayPlace, Edge, Point3 } from "../layout/interior-types.ts";
 import { floorFacing, floorWalls } from "../layout/floor-architecture.ts";
 import { floorInWorld } from "../layout/city-floors.ts";
 import type { FullWorldFloor } from "../layout/city-floors.ts";
+import { inFootprint, wallEdges } from "../layout/footprint-geometry.ts";
+import type { Point2 } from "../layout/footprint-geometry.ts";
+import { frameBox, fromOrigin, toPlan, toWorld } from "../layout/place-frame.ts";
+import type { PlaceFrame } from "../layout/place-frame.ts";
 
-export function cutawayAmount(place: { kind: string; shell: { width: number; depth: number } } | null | undefined,
+export function cutawayAmount(place: { kind: string; shell: { width: number; depth: number }; frame?: PlaceFrame | undefined } | null | undefined,
   camera: AxisView, streetScale = 0): number {
   if (!place || place.kind === "park") return 0;
-  const width = Math.abs(camera.right[0]) * place.shell.width + Math.abs(camera.right[2]) * place.shell.depth;
+  const box = place.frame && frameBox(place.frame);
+  const [spanX, spanZ] = box ? [box[1] - box[0], box[3] - box[2]] : [place.shell.width, place.shell.depth];
+  const width = Math.abs(camera.right[0]) * spanX + Math.abs(camera.right[2]) * spanZ;
   const span = camera.scale * width;
   const start = Math.max(streetScale * width, Math.min(105, camera.w * 0.24, camera.h * 0.27));
   const full = Math.max(start * 1.65, Math.min(235, camera.w * 0.53, camera.h * 0.6));
@@ -54,21 +60,68 @@ interface Section {
   inside: FullWorldFloor;
 }
 
-function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, frontX: number, frontZ: number): Section {
-  const { shell, x, z } = place,
-    { base, ceiling } = floor;
+// The facing a cut opens toward: the quarter of the compass for a grid building, an eighth of it for one at an
+// angle, nothing from straight above.
+function facingOf(place: CutawayPlace, yaw: number, plan: boolean): { key: string; frontX: number; frontZ: number; toward: Point2 | null } {
+  const { frontX, frontZ } = floorFacing(yaw, plan);
+  if (!place.frame) return { key: frontX + "/" + frontZ, frontX, frontZ, toward: null };
+  if (plan) return { key: "plan", frontX, frontZ, toward: null };
+  const sector = Math.round(yaw / (Math.PI / 8)), heading = sector * Math.PI / 8;
+  return { key: "s" + sector, frontX, frontZ, toward: [Math.sin(heading), Math.cos(heading)] };
+}
+
+// The walls of a footprint floor: its outline at the sill and the outline of the facades that face the camera.
+function footprintWalls(frame: PlaceFrame, sill: number, ceiling: number, partitions: readonly Edge[], toward: Point2 | null) {
+  const ring = frame.rings[0] ?? [], at = (p: Point2, y: number): Point3 => toWorld(frame, fromOrigin(frame, p, y));
+  const contours = partitions.map(([a, b]) => ({ exterior: false, corners: [a, [a[0], ceiling, a[2]], [b[0], ceiling, b[2]], b] as Point3[] }));
+  for (const [a, b] of wallEdges(ring)) {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (toward && length && facesToward(frame, [(b[1] - a[1]) / length, -(b[0] - a[0]) / length], toward))
+      contours.push({ exterior: true, corners: [at(a, sill), at(a, ceiling), at(b, ceiling), at(b, sill)] });
+  }
+  return { perimeter: ring.map((p) => at(p, sill)), contours };
+}
+
+// Whether an outward normal in the plan faces a world direction.
+function facesToward(frame: PlaceFrame, [nx, nz]: Point2, [tx, tz]: Point2): boolean {
+  const c = Math.cos(frame.yaw), s = Math.sin(frame.yaw);
+  return (c * nx - s * nz) * tx + (s * nx + c * nz) * tz > .2;
+}
+
+// A wall of the building's own solids that faces the camera: upright, its outside turned toward it.
+function nearFace(frame: PlaceFrame, points: readonly Point[], toward: Point2): boolean {
+  const plan = points.map((p) => { const [x, y, z] = toPlan(frame, p); return [x - frame.x, y, z - frame.z]; });
+  let nx = 0, ny = 0, nz = 0;
+  plan.forEach((a, i) => {
+    const b = plan[(i + 1) % plan.length]!;
+    nx += (a[1]! - b[1]!) * (a[2]! + b[2]!);
+    ny += (a[2]! - b[2]!) * (a[0]! + b[0]!);
+    nz += (a[0]! - b[0]!) * (a[1]! + b[1]!);
+  });
+  const flat = Math.hypot(nx, nz);
+  if (flat < 1e-9 || Math.abs(ny) > flat) return false;
+  const cx = plan.reduce((sum, p) => sum + p[0]!, 0) / plan.length, cz = plan.reduce((sum, p) => sum + p[2]!, 0) / plan.length;
+  const out = inFootprint([cx + nx / flat * .05, cz + nz / flat * .05], frame.rings) ? -1 : 1;
+  return facesToward(frame, [out * nx / flat, out * nz / flat], toward);
+}
+
+function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, facing: ReturnType<typeof facingOf>): Section {
+  const { shell, x, z, frame } = place,
+    { base, ceiling } = floor,
+    { frontX, frontZ, toward } = facing;
   const open = cityMesh(),
     front = cityMesh(),
     roof = cityMesh();
   const halfW = shell.width / 2,
     halfD = shell.depth / 2,
     sill = base + 0.12 * floor.sy;
-  const walls = floorWalls(x, z, shell.width, shell.depth, sill, ceiling, floor.partitions, frontX, frontZ);
+  const walls = frame ? footprintWalls(frame, sill, ceiling, floor.partitions, toward)
+    : floorWalls(x, z, shell.width, shell.depth, sill, ceiling, floor.partitions, frontX, frontZ);
   for (const face of owner.faces) {
     const [wall, above] = splitAt(face.points, ceiling);
     if (above.length >= 3) roof.surface(above, face.paint, place.id);
     if (wall.length < 3) continue;
-    const near =
+    const near = frame ? !!toward && nearFace(frame, wall, toward) :
       (frontX && wall.every((p) => frontX * (coord(p, 0) - x) >= halfW - 0.16)) ||
       (frontZ && wall.every((p) => frontZ * (coord(p, 2) - z) >= halfD - 0.16));
     if (near) {
@@ -100,8 +153,7 @@ export function cutawayBuilder(street: { owners: ReadonlyMap<string, MeshOwner> 
     models = new Map<number, Section>();
   return (place: CutawayPlace | null | undefined, index: number, amount: number, yaw: number, plan = false) => {
     if (!place || amount <= 0) return null;
-    const { frontX, frontZ } = floorFacing(yaw, plan);
-    const key = frontX + "/" + frontZ;
+    const facing = facingOf(place, yaw, plan), key = facing.key;
     if (building !== place) {
       floors.clear();
       models.clear();
@@ -117,7 +169,7 @@ export function cutawayBuilder(street: { owners: ReadonlyMap<string, MeshOwner> 
     if (!model) {
       const owner = street.owners.get(place.id);
       if (!owner) throw new Error("No street model for " + place.id);
-      models.set(index, (model = section(place, floor, owner, frontX, frontZ)));
+      models.set(index, (model = section(place, floor, owner, facing)));
     }
     // First remove the ceiling, then let the near facades give way to their outline.
     const roofAlpha = Math.max(0, 1 - amount / 0.5),

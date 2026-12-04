@@ -1,5 +1,8 @@
 // Plane helpers for the real-map world, in the x/z ground plane.
+import { pointInRing } from "../../../shared/layout/footprint-geometry.ts";
 import type { Point2 } from "./street-path-types.ts";
+
+export { pointInRing, ringArea } from "../../../shared/layout/footprint-geometry.ts";
 
 export interface Projection { at: Point2; t: number; distance: number; segment: number }
 
@@ -33,18 +36,6 @@ export function nearestOnRing(p: Point2, ring: readonly Point2[]): { at: Point2;
   }
   return best;
 }
-
-export function pointInRing(p: Point2, ring: readonly Point2[]): boolean {
-  let hit = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i]!, b = ring[j]!;
-    if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) hit = !hit;
-  }
-  return hit;
-}
-
-export const ringArea = (ring: readonly Point2[]): number =>
-  Math.abs(ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]!; return sum + p[0] * q[1] - q[0] * p[1]; }, 0) / 2);
 
 export function ringCentre(ring: readonly Point2[]): Point2 {
   let x = 0, z = 0;

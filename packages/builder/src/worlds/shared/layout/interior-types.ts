@@ -3,6 +3,7 @@
 import type { Person } from "@noopolis/model";
 import type { BuildingLayout } from "./building-layout.ts";
 import type { Bounds4, LocalPassage, LocalStairs } from "./indoor-walk.ts";
+import type { PlaceFrame } from "./place-frame.ts";
 import type { Point3 } from "./street-turns.ts";
 
 export type { Bounds4, LocalPassage, Point3 };
@@ -72,5 +73,7 @@ export interface CutawayPlace extends InteriorPlace {
   z: number;
   shell: Shell;
   childSkin?: string | null | undefined;
+  // A building at an angle on a real footprint lays its floors out in this frame.
+  frame?: PlaceFrame | undefined;
 }
 export const isBuildingLayout = (plan: CutawayPlace["plan"]): plan is BuildingLayout => "hall" in plan && "rw" in plan;

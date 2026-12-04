@@ -1,11 +1,12 @@
 import { buildingFloor } from "./building-floor.ts";
-import { floorInWorld } from "./city-floors.ts";
+import { floorInPlan } from "./city-floors.ts";
 import type { WorldFloor } from "./city-floors.ts";
 import { indoorWalk, projectWalkFloor } from "./indoor-walk.ts";
 import type { WalkFloor, WalkPoint } from "./indoor-walk.ts";
 import type { BuildingLayout, BuildingRoom } from "./building-layout.ts";
 import { anchorsOnly } from "./city-solids.ts";
 import { walkable } from "./floor-architecture.ts";
+import { headingToWorld, toWorld } from "./place-frame.ts";
 import { commonAreaGroup } from "@noopolis/model";
 import type { Society, Team } from "@noopolis/model";
 import { liveNoise } from "../../contract/live-frame.ts";
@@ -55,8 +56,9 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
     const key = building.id + "/" + floor;
     let scene = interiors.get(key);
     if (!scene) {
-      const drawn = floorInWorld(building, floor, anchorsOnly);
-      scene = { ...drawn, guestArea: floorVisitorSpaces(drawn, () => floorInWorld(building, floor).faces) };
+      // Floors, seats and guest places are worked out in the building's plan; anchors leave it turned into the world.
+      const drawn = floorInPlan(building, floor, anchorsOnly);
+      scene = { ...drawn, guestArea: floorVisitorSpaces(drawn, () => floorInPlan(building, floor).faces) };
       interiors.set(key, scene);
     }
     return scene;
@@ -124,8 +126,9 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
     const visit = area ? reserve(area, agentId) : undefined;
     if (!seat && !visit) return { siteId: building.id, offstage: true };
     if (visit && isStanding(visit)) return { ...visit, siteId: building.id, door: building.entrance };
-    const at: Point3 | undefined = seat ? [seat.at[0], inside.base, seat.at[2]] : visit?.at;
-    if (!at) return { siteId: building.id, offstage: true };
+    const spot: Point3 | undefined = seat ? [seat.at[0], inside.base, seat.at[2]] : visit?.at;
+    if (!spot) return { siteId: building.id, offstage: true };
+    const at = inside.frame ? toWorld(inside.frame, spot) : spot;
     let walk = walks.get(building);
     if (!walk) walks.set(building, (walk = indoorWalk(building, index => interior(building, index))));
     return {
@@ -163,8 +166,9 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
       residents = new Map();
       for (let floor = 0; floor < building.plan.floors.length; floor++) {
         if (building.unitSites.length > 1 && floor !== site.floor) continue;
-        for (const bed of interior(building, floor).beds || [])
-          residents.set(bed.id, { ...bed, inside: { id: building.id, floor } });
+        const { beds: placed = [], frame } = interior(building, floor);
+        for (const bed of placed) residents.set(bed.id, { ...bed, inside: { id: building.id, floor },
+          ...(frame && { at: toWorld(frame, bed.at), heading: headingToWorld(frame, bed.heading) }) });
       }
       beds.set(site, residents);
     }

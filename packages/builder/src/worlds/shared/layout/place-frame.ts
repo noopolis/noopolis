@@ -1,0 +1,64 @@
+// A building that stands at an angle on a real map lays its floors out in its own frame: the plan axes run along
+// and across its footprint. Floors, walks and guest places are computed in that plan frame, axis-aligned like any
+// grid building, and turned into the world only where they leave it. A place with no frame is its own plan.
+import type { Point2 } from "./footprint-geometry.ts";
+import type { Point3 } from "./street-turns.ts";
+
+// How a footprint's floors are laid out, fixed for the whole stack so stairs and halls line up.
+export interface FootprintLayout {
+  // World units per interior metre: the size of furniture and people inside, at most.
+  scale: number;
+  // The width and depth of one furnished room, in interior metres.
+  room: [number, number];
+  // One row of rooms beside the hall, or two rows either side of it.
+  rows: 1 | 2;
+  // The hall's band across the plan (back and front z) and the run of its centre line inside the footprint.
+  hall: [number, number];
+  hallRun: [number, number];
+  // The centre of the stairs on the hall line.
+  stairX: number;
+}
+
+export interface PlaceFrame {
+  // The plan origin in the world, and the world heading of the plan's +x axis.
+  x: number;
+  z: number;
+  yaw: number;
+  // The footprint about the origin, its long side along +x and its door toward -x: one ring counter-clockwise,
+  // its courtyards joined in by bridges (keyhole in footprint-geometry.ts).
+  rings: Point2[][];
+  // The base of each floor above the ground, then the eave the top floor ends at.
+  levels: number[];
+  layout: FootprintLayout;
+}
+
+/** A plan point (the frame's origin plus an offset along its axes) in the world. */
+export function toWorld(frame: PlaceFrame, [x, y, z]: readonly number[]): Point3 {
+  const c = Math.cos(frame.yaw), s = Math.sin(frame.yaw), dx = (x ?? 0) - frame.x, dz = (z ?? 0) - frame.z;
+  return [frame.x + c * dx - s * dz, y ?? 0, frame.z + s * dx + c * dz];
+}
+
+/** A world point in the plan. */
+export function toPlan(frame: PlaceFrame, [x, y, z]: readonly number[]): Point3 {
+  const c = Math.cos(frame.yaw), s = Math.sin(frame.yaw), dx = (x ?? 0) - frame.x, dz = (z ?? 0) - frame.z;
+  return [frame.x + c * dx + s * dz, y ?? 0, frame.z - s * dx + c * dz];
+}
+
+// Headings are atan2(z, x) angles, so the plan turns them by its yaw.
+export const headingToWorld = (frame: PlaceFrame, heading: number): number => heading + frame.yaw;
+
+/** A plan footprint point (about the origin) in plan coordinates. */
+export const fromOrigin = (frame: PlaceFrame, [x, z]: Point2, y = 0): Point3 => [frame.x + x, y, frame.z + z];
+
+/** The world box the footprint stands in: left, right, back and front. */
+export function frameBox(frame: PlaceFrame): [number, number, number, number] {
+  const box: [number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const p of frame.rings[0] ?? []) {
+    const [x, , z] = toWorld(frame, fromOrigin(frame, p));
+    box[0] = Math.min(box[0], x);
+    box[1] = Math.max(box[1], x);
+    box[2] = Math.min(box[2], z);
+    box[3] = Math.max(box[3], z);
+  }
+  return box;
+}
