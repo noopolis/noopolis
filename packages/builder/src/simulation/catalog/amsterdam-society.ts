@@ -138,7 +138,8 @@ function householdTies(days: Day[], surname: string, address: string): Relation[
 export function amsterdamSociety(): Society {
   const s: Society = {
     id: "amsterdam", name: "Amsterdam", projectType: "society", description: "",
-    liveSession: { publicTransport: { buses: {}, rail: { mode: "tram" } } },
+    // A minute a second: the real map is kilometres across, and in real time nothing moves before seven.
+    liveSession: { speed: 60, publicTransport: { buses: {}, rail: { mode: "tram" } } },
     teams: [], people: [], relations: [], outdoorPlaces: [],
     polities: [{ id: polityId, name: "Gemeente Amsterdam" }],
     districts: amsterdamDistricts.map(({ id, name }) => ({ id, name, polityId })),
