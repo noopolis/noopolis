@@ -1,3 +1,4 @@
+import { amsterdamCanalBridge, amsterdamCanalQuay, amsterdamCivicPlot, amsterdamResidentialPlot, amsterdamTreePit } from "./amsterdam-streetscape.ts";
 import { drawCityPark } from "./city-parks.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
@@ -32,9 +33,10 @@ function seed(id: string): number {
   return n >>> 0;
 }
 
-function tree(m: CitySolids, { x, z, base, size, variant: k }: StreetTree): void {
+function tree(m: CitySolids, { x, z, base, size, variant: k }: StreetTree, roman = false): void {
   const col = foliage[k % foliage.length] ?? "";
-  m.oval(x + 0.32 * size, base + 0.015, z + 0.2 * size, 0.92 * size, 0.59 * size, "#97a581");
+  if (!roman && base >= 0.25) amsterdamTreePit(m, x, base, z, size);
+  else m.oval(x + 0.32 * size, base + 0.015, z + 0.2 * size, 0.92 * size, 0.59 * size, "#97a581");
   m.box(x, base, z, 0.22 * size, 1.05 * size, 0.21 * size, "#8f7759");
   m.crown(x, base + 0.66 * size, z, 0.97 * size, 1.78 * size, col);
 }
@@ -85,9 +87,10 @@ export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressin
       [x + w / 2 + 1.04, y + 0.005, z + d / 2 + 0.74],
       [x - w / 2 + 0.65, y + 0.005, z + d / 2 + 0.74],
     ],
-    "#929c80",
+    "#8e8b81",
   );
-  m.ground(x, z + front * 2.07, 0.73, 1.35, y + 0.025, "#d7c9af");
+  m.ground(x, z + front * 2.07, 0.86, 1.42, y + 0.022, "#c6b9a2");
+  m.ground(x, z + front * 2.07, 0.68, 1.32, y + 0.026, "#b88e76");
   m.box(x, y, z, w + 0.13, 0.18, d + 0.13, "#bdac90");
   m.box(x, y + 0.18, z, w, h, d, col);
   m.box(x, y + h + 0.15, z, w + 0.18, 0.12, d + 0.18, "#916f56");
@@ -171,8 +174,8 @@ export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressin
     m.box(x + w * 0.22, y + h + 0.27, z + front * 0.7, 0.78, 0.43, 0.63, col);
   }
   if (k % 3 === 0) {
-    m.box(x - 0.12, y + 0.03, z - front * 2.15, w + 0.43, 0.39, 0.23, "#86a46f");
-    m.box(x + w * 0.56, y + 0.03, z - front * 1.04, 0.18, 0.35, 1.98, "#a6b589");
+    m.box(x - 0.12, y + 0.03, z - front * 2.15, w + 0.43, 0.36, 0.23, "#496d4d");
+    m.box(x + w * 0.56, y + 0.03, z - front * 1.04, 0.18, 0.32, 1.98, "#587c59");
   }
   dressing?.roofName(m, p);
   p.shell.end = m.vertexCount;
@@ -207,8 +210,8 @@ function workplace(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing):
   const trim = roman ? "#b85c3e" : (civic?.trim ?? (school ? "#dfb761" : "#c97d61")),
     wall = roman ? (romanPlaster[k % romanPlaster.length] ?? "#e7cfa8") : (civic?.wall ?? (school ? "#ebcea1" : k % 2 ? "#c99379" : "#b88069"));
   m.tag(p.id);
-  m.ground(x + 0.58, z + 0.65, w + 1.46, d + 1.2, y + 0.009, "#979b85");
-  m.ground(x + 0.21, z + 0.32, w + 1.02, d + 0.9, y + 0.018, "#a4a48d");
+  m.ground(x + 0.58, z + 0.65, w + 1.46, d + 1.2, y + 0.009, "#918e84");
+  m.ground(x + 0.21, z + 0.32, w + 1.02, d + 0.9, y + 0.018, "#a29d91");
   m.box(x, y, z, w + 0.29, 0.21, d + 0.28, "#c4bba8");
   m.box(x, y + 0.21, z, w, h, d, wall);
   for (let f = 0; f < floors; f++) {
@@ -274,7 +277,7 @@ function workplace(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing):
   p.anchor = [x, roofY + (school ? 1.35 : 0.8), z];
 }
 function park(m: CitySolids, x: number, z: number, w: number, d: number, roman = false): void {
-  m.box(x, 0.07, z, w, 0.22, d, roman ? "#d8c7a6" : "#aabc8c");
+  m.box(x, 0.07, z, w, 0.22, d, roman ? "#d8c7a6" : "#719763");
   m.ground(x, z, w - 0.55, 0.93, 0.315, "#ddcfaf");
   m.ground(x, z, 1.1, d - 0.55, 0.32, "#ddcfaf");
   for (const side of [-1, 1]) bench(m, x + side * 2.3, z + 0.79);
@@ -292,8 +295,8 @@ function park(m: CitySolids, x: number, z: number, w: number, d: number, roman =
   }
 }
 function flankPark(m: CitySolids, x: number, z: number, w: number, d: number, roman = false): void {
-  pavingBox(m, x, 0.04, z, w, 0.22, d, roman ? "#e5d5b5" : "#e0d2b6");
-  m.ground(x, z, w - 0.55, d - 0.56, 0.274, roman ? "#d8c7a6" : "#aabc8c");
+  pavingBox(m, x, 0.04, z, w, 0.22, d, roman ? "#e5d5b5" : "#d6cdbc");
+  m.ground(x, z, w - 0.55, d - 0.56, 0.274, roman ? "#d8c7a6" : "#719763");
   m.ground(x, z, w - 0.55, 0.93, 0.285, "#ddcfaf");
   m.ground(x, z, 1.0, d - 0.56, 0.287, "#ddcfaf");
   const rx = Math.min(1.85, w * 0.16), rz = Math.min(1.4, d * 0.09);
@@ -314,10 +317,16 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
   m.box(cx, -1.42, cz, r - l, 1.23, t - b, "#b4a58a");
   pavingBox(m, cx, -0.25, cz, r - l + 0.08, 0.27, t - b + 0.08, road);
   // The recessed canal has its own bed, quays and crossings.
-  m.ground(ch, cz, 2 * half, t - b, 0.044, city.canal ? "#6ba9a8" : "#a8be90");
-  for (const side of [-1, 1]) {
-    m.box(ch + side * (half + 0.08), 0.05, cz, 0.95, 0.25, t - b, "#ded0b0");
-    m.box(ch + side * (half - 0.45), 0.065, cz, 0.17, 0.24, t - b, "#c5b995");
+  const crossZ = [b + 1.65, ...city.zs.map((z) => z + city.depth / 2 + city.gap / 2)];
+  const dockZs = city.zs.map((z, row) => z + (row % 2 ? 1 : -1) * city.depth * 0.12);
+  m.ground(ch, cz, 2 * half, t - b, 0.044, city.canal ? "#6ba9a8" : "#789b6b");
+  if (city.canal && !roman) {
+    amsterdamCanalQuay(m, ch, half, b, t, crossZ, dockZs);
+  } else {
+    for (const side of [-1, 1]) {
+      m.box(ch + side * (half + 0.08), 0.05, cz, 0.95, 0.25, t - b, "#ded0b0");
+      m.box(ch + side * (half - 0.45), 0.065, cz, 0.17, 0.24, t - b, "#c5b995");
+    }
   }
   if (city.canal) {
     for (let i = 0; i < Math.floor((t - b) * 1.4); i++) {
@@ -330,25 +339,9 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
   } else {
     m.ground(ch, cz, 1.2, t - b, 0.065, "#dcccb0");
   }
-  const crossZ = [b + 1.65, ...city.zs.map((z) => z + city.depth / 2 + city.gap / 2)];
   for (const z of crossZ) {
-    if (roman) {
-      romanCanalBridge(m, ch, z, city.channelWidth, road);
-    } else {
-      const span = city.channelWidth + 1.32, northHalf = Math.min(1.8, z - b - 0.03), southHalf = 1.8;
-      m.box(ch, 0.085, z + (southHalf - northHalf) / 2, span, 0.25, northHalf + southHalf, "#d6c7a8");
-      pavingGround(m, ch, z, span + 0.04, 2.16, 0.345, road);
-      const railSpan = span - 0.14, posts = Math.max(4, Math.round(railSpan / 1.35));
-      for (const rz of [z - northHalf + 0.06, z + southHalf - 0.06]) {
-        m.box(ch, 0.335, rz, railSpan, 0.065, 0.1, "#c8ba9c");
-        m.box(ch, 0.76, rz, railSpan, 0.042, 0.045, "#526268");
-        m.box(ch, 0.57, rz, railSpan, 0.026, 0.026, "#6a7b82");
-        for (let i = 0; i <= posts; i++) {
-          const px = ch - railSpan / 2 + (i * railSpan) / posts, end = i === 0 || i === posts;
-          m.box(px, end ? 0.335 : 0.39, rz, end ? 0.075 : 0.042, end ? 0.48 : 0.39, end ? 0.075 : 0.042, end ? "#d6c7a8" : "#526268");
-        }
-      }
-    }
+    if (roman) romanCanalBridge(m, ch, z, city.channelWidth, road);
+    else amsterdamCanalBridge(m, ch, z, b, city.channelWidth, road);
   }
   for (let row = 0; row < city.zs.length; row++)
     for (let col = 0; col < city.xs.length; col++) {
@@ -363,15 +356,22 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
         continue;
       }
       m.tag(block.district.id);
-      pavingBox(m, x, 0.04, z, w, 0.22, d, roman ? "#e5d5b5" : "#e0d2b6");
-      m.ground(x, z, w - 0.55, d - 0.56, 0.274, roman ? "#d8c7a6" : "#b9c69c");
+      pavingBox(m, x, 0.04, z, w, 0.22, d, roman ? "#e5d5b5" : "#d6cdbc");
+      if (roman) m.ground(x, z, w - 0.55, d - 0.56, 0.274, "#d8c7a6");
+      else pavingGround(m, x, z, w - 0.55, d - 0.56, 0.274, "#b68d76");
       pavingGround(m, x, z, w - 0.1, 2.52, 0.283, roman ? "#dfcfa9" : "#d9ccb0");
       pavingGround(m, x, z, w + 0.12, 1.65, 0.29, road);
       for (const { side, plots, civicX } of block.frontages) {
-        m.ground(civicX, z + side * 4.7, 8.58, 6.47, 0.305, roman ? "#d5c29e" : "#c7bfaa");
+        if (roman) m.ground(civicX, z + side * 4.7, 8.58, 6.47, 0.305, "#d5c29e");
+        else amsterdamCivicPlot(m, civicX, z, side);
         bench(m, civicX + 2.78, z + side * 1.39);
         for (const [i, xx] of plots.entries()) {
-          m.ground(xx, z + side * 4.65, 4.71, 6.54, 0.303, roman ? (i % 3 === 0 ? "#dac9a8" : "#d2c09d") : (i % 3 === 0 ? "#becb9f" : "#b4c195"));
+          if (roman) {
+            m.ground(xx, z + side * 4.65, 4.71, 6.54, 0.303, i % 3 === 0 ? "#dac9a8" : "#d2c09d");
+          } else {
+            const hasHouse = block.homes.some((h) => Math.abs(h.x - xx) < 1.5 && h.side === side);
+            amsterdamResidentialPlot(m, xx, z, side, hasHouse, i + index);
+          }
         }
       }
       for (let i = 0; i < 4; i++) m.ground(x - 11 + i * 6.7, z + d / 2 + 2, 0.96, 0.075, 0.085, "#d7cfaf");
@@ -382,7 +382,7 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
     }
   for (const placed of neighborhoodBlockTrees(city)) {
     m.tag(placed.tag ?? null);
-    tree(m, placed);
+    tree(m, placed, roman);
   }
   m.tag(null);
   if (city.hub) {

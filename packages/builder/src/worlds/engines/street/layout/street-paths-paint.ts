@@ -4,9 +4,25 @@ import type { Point3, StreetNetwork } from "./street-path-types.ts";
 import type { StreetParkingBay } from "./street-parking.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import { furnitureStyle, networkSurface, type StreetDressing } from "./street-dressing.ts";
+import { pavingGround } from "./street-paving.ts";
 import { footPaint } from "./street-surfaces.ts";
 import { walkwayHalfWidth } from "./street-walkways.ts";
 import type { FurnitureStyle } from "@noopolis/model";
+
+const isFlatFoot = (surface: string): boolean =>
+  surface !== "boarding" &&
+  surface !== "parking-access" &&
+  surface !== "crossing" &&
+  surface !== "bridge" &&
+  surface !== "pier";
+
+const nodeKey = (p: Point3): string => `${Math.round(p[0] * 10000)}/${Math.round(p[2] * 10000)}`;
+
+interface FlatIncident {
+  dx: number;
+  dz: number;
+  halfWidth: number;
+}
 
 function strip(mesh: CitySolids, from: Point3, to: Point3, width: number, lift: number, color: string): void {
   const dx = to[0] - from[0],
@@ -99,6 +115,47 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
   const trackScale = metro ? 1 : .7;
   const levelCrossings = new Set<string>();
   let crossingStyle: FurnitureStyle<"crossing"> | undefined;
+  // Collect flat walkway junctions so perpendicular corners, T-junctions and
+  // crossroads get flush caps with trimmed strips (zero corner notches or overlap).
+  const flatNodes = new Map<string, { at: Point3; incidents: FlatIncident[] }>();
+  const recordNode = (at: Point3, dx: number, dz: number, halfWidth: number) => {
+    const key = nodeKey(at);
+    let entry = flatNodes.get(key);
+    if (!entry) {
+      entry = { at, incidents: [] };
+      flatNodes.set(key, entry);
+    }
+    entry.incidents.push({ dx, dz, halfWidth });
+  };
+  for (const edge of paths.walk.edges) {
+    if (!isFlatFoot(edge.surface)) continue;
+    const dx = edge.to[0] - edge.from[0];
+    const dz = edge.to[2] - edge.from[2];
+    const len = Math.hypot(dx, dz);
+    if (len < 0.001) continue;
+    const ux = dx / len, uz = dz / len;
+    const hw = walkwayHalfWidth(edge.surface);
+    recordNode(edge.from, ux, uz, hw);
+    recordNode(edge.to, -ux, -uz, hw);
+  }
+  const squareCaps = new Map<string, number>();
+  for (const [key, { at, incidents }] of flatNodes) {
+    if (incidents.length < 2) continue;
+    const first = incidents[0]!;
+    const allCollinear = incidents.every((inc) => Math.abs(inc.dx * first.dz - inc.dz * first.dx) < 1e-3);
+    const sameWidth = incidents.every((inc) => Math.abs(inc.halfWidth - first.halfWidth) < 1e-4);
+    if (allCollinear && sameWidth) continue;
+    const maxHw = Math.max(...incidents.map((inc) => inc.halfWidth));
+    const allAxis = incidents.every((inc) => Math.abs(inc.dx) < 1e-3 || Math.abs(inc.dz) < 1e-3);
+    if (allAxis) {
+      squareCaps.set(key, maxHw);
+      pavingGround(mesh, at[0], at[2], maxHw * 2, maxHw * 2, at[1] + 0.008, foot.walk);
+    } else {
+      mesh.oval(at[0], at[1] + 0.0076, at[2], maxHw, maxHw, foot.walk, 8);
+      const capFace = mesh.faces.at(-1);
+      if (capFace) capFace.pavement = true;
+    }
+  }
   for (const edge of paths.walk.edges) {
     const { from, to, surface, length } = edge;
     if (surface === "boarding" || surface === "parking-access") continue;
@@ -138,7 +195,18 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
       continue;
     }
     const bridge = surface === "bridge" || surface === "pier";
-    strip(mesh, from, to, walkwayHalfWidth(surface) * 2, 0.008, bridge ? "#d4bd96" : foot.walk);
+    if (!bridge) {
+      const dx = to[0] - from[0], dz = to[2] - from[2], len = Math.hypot(dx, dz);
+      const isAxis = Math.abs(dx) < 1e-3 || Math.abs(dz) < 1e-3;
+      const trimFrom = isAxis ? (squareCaps.get(nodeKey(from)) ?? 0) : 0;
+      const trimTo = isAxis ? (squareCaps.get(nodeKey(to)) ?? 0) : 0;
+      if (len <= trimFrom + trimTo + 0.001) continue;
+      const start = trimFrom > 0 ? between(from, to, trimFrom / len) : from;
+      const end = trimTo > 0 ? between(from, to, 1 - trimTo / len) : to;
+      strip(mesh, start, end, walkwayHalfWidth(surface) * 2, 0.008, foot.walk);
+      continue;
+    }
+    strip(mesh, from, to, walkwayHalfWidth(surface) * 2, 0.008, "#d4bd96");
   }
   const bikeRacks = new Map<string, StreetParkingBay[]>();
   for (const bay of paths.parking.values()) {
