@@ -67,6 +67,7 @@ test("the outline shows the skin, behavior and contents, and selects, renames, s
   await outline.getByText("Roman Empire art over the Metropolis layout.").waitFor();
   await outline.getByLabel("Behavior", { exact: true }).selectOption("behavior/historical-rome");
   await page.locator('.project-outline[data-behavior="behavior/historical-rome"]').waitFor();
+  await outline.locator(".outline-rules").getByText("Travel by walk, horse, cart and boat.").waitFor();
   const dressed = await saved(page);
   assert.equal(dressed.sceneRenderer, "roman-empire");
   assert.equal(dressed.worldLayout, "metropolis");
