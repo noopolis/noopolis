@@ -104,11 +104,15 @@ export function projectTemplates(data: ProjectLibrary, exclude?: string): Templa
 /**
  * The project document a registry entry creates, with a stable id: <kind>-<slug>. A skin shows its preview, on the
  * layout of the world preset of its name when there is one (as the Library card applies it), else as looks only.
+ * A world preset shows its skin's preview with the preset applied. A layout or behavior entry makes no project.
  */
 export function registryDocument(ref: string): Society {
   const entry = registryEntry(ref);
-  const project = projectFromTemplate(registryTemplate(entry.kind === "skin" ? entry.preview : ref));
-  if (entry.kind === "skin" && knownBlueprint(entry.slug)) applyBlueprint(project, project, entry.slug);
+  if (entry.kind === "layout" || entry.kind === "behavior") throw Error(ref + " makes no project; apply it to one.");
+  const preview = entry.kind === "blueprint" ? registryEntry(entry.skin) : entry;
+  const project = projectFromTemplate(registryTemplate(preview.kind === "skin" ? preview.preview : ref));
+  if (entry.kind === "blueprint") applyBlueprint(project, project, entry.slug);
+  else if (entry.kind === "skin" && knownBlueprint(entry.slug)) applyBlueprint(project, project, entry.slug);
   else if (entry.kind === "skin") setSkin(project, project, entry.slug);
   return reidProject(project, entry.kind + "-" + entry.slug);
 }
