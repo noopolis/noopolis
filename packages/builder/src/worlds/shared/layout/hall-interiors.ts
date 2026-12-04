@@ -28,7 +28,7 @@ export function furnishHallRoom(m: MeshSink, type: string | undefined, x: number
 interface Room { m: MeshSink; x: number; z: number; w: number; d: number; far: number; near: number }
 
 // Positions from `from` to `to` (inclusive where it lands) every `step`, centred in the run.
-function along(from: number, to: number, step: number): number[] {
+export function along(from: number, to: number, step: number): number[] {
   const count = Math.max(0, Math.floor((to - from) / step) + 1), start = (from + to - (count - 1) * step) / 2;
   return Array.from({ length: count }, (_, i) => start + i * step);
 }

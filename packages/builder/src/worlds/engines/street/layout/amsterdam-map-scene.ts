@@ -8,10 +8,11 @@ import { planFootprint } from "../../../shared/layout/footprint-plan.ts";
 import { isBuildingLayout } from "../../../shared/layout/interior-types.ts";
 import { amsterdamMap, type AmsterdamMap, type MapBuilding, type MapWay } from "./amsterdam-map-data.ts";
 import { WAY_TUNNEL } from "./amsterdam-map-format.ts";
-import { WALK_Y } from "./amsterdam-map-levels.ts";
+import { RESIDENT_SCALE, WALK_Y } from "./amsterdam-map-levels.ts";
 import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./amsterdam-map-network.ts";
 import { drawDoor, drawOpenGround, drawPlaceBuilding, eaveOf } from "./amsterdam-map-places.ts";
 import { hull, innerBox, insidePoint, nearestOnRing, ringArea, ringCentre } from "./amsterdam-map-plane.ts";
+import { spareRoom } from "./amsterdam-map-rooms.ts";
 import { mainNetwork, simplifiedWays } from "./amsterdam-map-simplify.ts";
 import { mapSites, stopGroups, type MapSite } from "./amsterdam-map-sites.ts";
 import { STATIONSPLEIN } from "./amsterdam-map-station.ts";
@@ -77,6 +78,17 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
     const open = place.kind === "park" || !!site.cover;
     const stay = open ? insidePoint(courtyard ?? ring) : undefined;
     const ride = pinRoad(curb.at);
+    // A building's floors follow its footprint and fill its height; a church whose rooms fit one floor is one tall
+    // nave with them alongside, and a city hall seats its clerks in its great hall.
+    const plan = place.plan as StreetBuilding["plan"];
+    const nave = (place.use === "temple" || place.use === "church" || site.building?.use === "church") && plan.floors.length === 1
+      && (plan.floors[0]?.length ?? 0) <= 6;
+    const floors = nave ? [[{ type: "nave", name: "Nave", people: [], share: 6 }, ...plan.floors[0] ?? []]]
+      : place.use === "city-hall" ? plan.floors.map((rooms) => rooms.map(greatHall)) : plan.floors;
+    const footprint = site.building && !open && !isBuildingLayout(place.plan) ? planFootprint({
+      rings: site.building.rings, door: face.at, base: .34, eave: eaveOf(site.building), kind: place.kind, scale: RESIDENT_SCALE, floors,
+      spare: (floor, slot) => spareRoom(place.use, place.kind, floor, slot), ...(nave && { storeys: 1, rows: 1 as const }),
+    }) : undefined;
     const first = mesh.vertexCount;
     let top = 1.2;
     if (site.building) {
@@ -87,16 +99,6 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
     } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4");
     const [width, depth] = innerBox(ring, stay ?? centre);
     const at = stay ?? centre;
-    // A building's floors follow its footprint and fill its height; a church whose rooms fit one floor is one tall
-    // nave with them alongside.
-    const plan = place.plan as StreetBuilding["plan"];
-    const nave = (place.use === "temple" || place.use === "church" || site.building?.use === "church") && plan.floors.length === 1
-      && (plan.floors[0]?.length ?? 0) <= 6;
-    const footprint = site.building && !open && !isBuildingLayout(place.plan) ? planFootprint({
-      rings: site.building.rings, door: face.at, base: .34, eave: eaveOf(site.building), kind: place.kind,
-      floors: nave ? [[{ type: "nave", name: "Nave", people: [], share: 6 }, ...plan.floors[0] ?? []]] : plan.floors,
-      spare: (floor, slot) => spareRoom(place.kind, floor, slot), ...(nave && { storeys: 1, rows: 1 as const }),
-    }) : undefined;
     const building: StreetBuilding = {
       id: place.id, name: place.name, kind: place.kind, use: place.use, members: place.members,
       plan: footprint ? { ...plan, floors: footprint.floors } : plan, ...(footprint && { frame: footprint.frame }),
@@ -136,7 +138,7 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
   }
 
   const city: StreetScene = {
-    id: project.id, mesh, bounds: map.bounds, height: 12, attribution: map.attribution, scenery: passingTrains(map), landmarks: landmarks(map, skip, new Set([...places.values()].map((place) => place.name))), residentScale: .7, buildings, places: siteOf, memberships,
+    id: project.id, mesh, bounds: map.bounds, height: 12, attribution: map.attribution, scenery: passingTrains(map), landmarks: landmarks(map, skip, new Set([...places.values()].map((place) => place.name))), residentScale: RESIDENT_SCALE, buildings, places: siteOf, memberships,
     districts: streetDistricts, streetPaths, mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),
     publicTransport: project.liveSession?.publicTransport, authoredServices: authoredPublicServices(project),
   };
@@ -144,11 +146,9 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
   return furniture ? furnishTransit(city, project, dressing) : city;
 }
 
-// The rooms of the storeys a place leaves free: flats above a home, offices and storage above anything else.
-function spareRoom(kind: string, floor: number, slot: number): StreetRoom {
-  if (kind === "house") return { type: "apartment", name: slot ? "Flat " + (floor + 1) + "B" : "Flat " + (floor + 1), people: [] };
-  return floor % 2 ? { type: "storage", name: "Storage", people: [] } : { type: "spare-office", name: "Offices", people: [] };
-}
+// A city hall's clerks work in its great hall, the Burgerzaal, which runs from the hall to the outer wall.
+const greatHall = (room: StreetRoom): StreetRoom =>
+  room.people.length && (room.type === undefined || room.type === "office") ? { ...room, type: "council", name: "Burgerzaal", share: 3 } : room;
 
 // One bus stop per district: the mapped bus or tram stop nearest its places that stands by a drivable street.
 function busStops(map: AmsterdamMap, ways: readonly MapWay[], sites: MapSite[], walks: WayIndex, drives: WayIndex,
