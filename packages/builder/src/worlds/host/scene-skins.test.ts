@@ -2,7 +2,9 @@ import { skins } from "../contract/skins.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { blankProject, projectFromTemplate, reusableProjects, captureTemplate, placeTemplate, registryWorld } from "../../simulation/catalog/index.ts";
-import { sceneKind, sceneBranch, validTrip, teamFields, validateSociety, type Society, type Team } from "@noopolis/model";
+import {
+  resolvedArtSet, resolvedSkin, sceneBranch, sceneKind, sceneLayout, setSkin, teamFields, validTrip, validateSociety, type Society, type Team,
+} from "@noopolis/model";
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
 import { cityLayout } from "../shared/layout/city-layout.ts";
 import { buildingLayout } from "../shared/layout/building-layout.ts";
@@ -15,25 +17,27 @@ function found<T>(item: T | null | undefined): T {
   return item;
 }
 
-test("each city inherits architecture and keeps its own override through ZIP export and reuse", async () => {
+test("each city's skin and layout survive ZIP export and reuse; its looks come from its skin alone", async () => {
   const world = registryWorld("society/roman-empire");
   const rome = found(world.teams.find(t => t.id === "rome"));
   const ostia = found(world.teams.find(t => t.id === "ostia"));
-  assert.equal(sceneBranch(world, rome.id).cityArchitecture, "roman");
-  ostia.cityArchitecture = "modern";
+  const axes = (s: Society, id: string): string[] => {
+    const branch = sceneBranch(s, id);
+    return [resolvedSkin(branch), sceneLayout(branch), resolvedArtSet(branch)];
+  };
+  assert.deepEqual(axes(world, rome.id), ["roman-empire", "metropolis", "roman"]);
+  setSkin(world, ostia, "city");
   const files = designFiles(world);
   const bytes = zipSync(Object.fromEntries(Object.entries(files).map(([path, contents]) => [path, typeof contents === "string" ? strToU8(contents) : contents])));
   const reopened = await openDesign(new File([bytes], "roman-empire.zip"));
-  assert.equal(sceneBranch(reopened, ostia.id).cityArchitecture, "modern");
-  assert.equal(sceneBranch(reopened, rome.id).cityArchitecture, "roman");
-  const outer = blankProject("Another world", "society", "metropolis", "modern");
+  assert.deepEqual(axes(reopened, ostia.id), ["city", "metropolis", "modern"], "a City skin on the Metropolis layout draws modern art");
+  assert.deepEqual(axes(reopened, rome.id), ["roman-empire", "metropolis", "roman"]);
+  const outer = blankProject("Another world", "society", "metropolis");
   const id = placeTemplate(outer, captureTemplate(world, rome));
-  assert.equal(sceneBranch(outer, id).cityArchitecture, "roman");
+  assert.deepEqual(axes(outer, id), ["roman-empire", "metropolis", "roman"]);
   assert.equal(sceneBranch(outer, id).people.length, sceneBranch(world, rome.id).people.length);
-  delete world.cityArchitecture;
-  assert.equal(sceneBranch(world, rome.id).cityArchitecture, "roman");
-  ostia.cityArchitecture = "unknown";
-  assert.throws(() => validateSociety(world), /invalid society design/);
+  ostia.worldLayout = "tokyo";
+  assert.throws(() => validateSociety(world), /invalid society design/, "a skin is no layout");
 });
 
 test("project defaults and explicit skins survive reuse inside a larger world", () => {
@@ -146,6 +150,6 @@ test("team types select their registered engine while an explicit parent skin ke
   found(team.teams[1]).sceneRenderer = "summit";
   assert.equal(resolve(sceneBranch(team, "studio")).id, "summit");
   assert.throws(() => skins.bind({}), /Missing drawing engine/);
-  const repeated = { id: "house", engine: "street" as const, camera: () => ({ yaw: 0, tilt: 0 }), keepsRoot: () => false };
-  assert.throws(() => createRendererRegistry([repeated, repeated], "house", () => undefined), /duplicate/);
+  const repeated = { id: "house", engine: "street" as const, artSet: "modern", camera: () => ({ yaw: 0, tilt: 0 }), keepsRoot: () => false };
+  assert.throws(() => createRendererRegistry([repeated, repeated], "house", () => "house"), /duplicate/);
 });

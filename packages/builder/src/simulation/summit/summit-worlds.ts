@@ -104,6 +104,7 @@ export function summitWorld(
   const description = coverage + ". Officeholders on " + date + ".";
   const project: Society = {
     sceneRenderer: "summit",
+    worldLayout: "summit",
     id: forum.toLowerCase() + "-world",
     name: forum + " world",
     description,

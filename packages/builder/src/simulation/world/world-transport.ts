@@ -1,4 +1,4 @@
-import { sceneArchitecture, authoredTransportModes, configurePublicTransport, effectivePublicTransport, modernTransitCity, nativeWorld,
+import { layoutFamily, authoredTransportModes, configurePublicTransport, effectivePublicTransport, modernTransitCity, nativeWorld,
   transportCity, transportPackages, localTravelModes, permittedTripMode, projectBehavior, readLocalTravelModes, travelModeId,
   type PublicTransport, type Society } from "@noopolis/model";
 import { behaviors, transitCapacity, streetContext, type StreetContext, type TransitCapacity } from "../../worlds/contract/index.ts";
@@ -46,9 +46,16 @@ function editableTrips(project: Society): boolean {
   return !world?.places && !world?.presence && !world?.routes;
 }
 
+// A world runs in a historical period when its behavior travels by horse or cart, or it is laid out as the empire.
+// The period is behavior and layout, never looks: a skin alone never changes it.
+export function historicalWorld(project: Society): boolean {
+  const modes = projectBehavior(project, behaviors.preset).travelModes;
+  return layoutFamily(project) === "roman" || !!modes?.some((mode) => mode === "horse" || mode === "cart");
+}
+
 function localOptions(project: Society): string[] {
   if (!transportCity(project)) return ["walk"];
-  return sceneArchitecture(project) === "roman" ? ["walk", "horse", "cart", "boat"] : ["walk", "bicycle", "car", "boat"];
+  return historicalWorld(project) ? ["walk", "horse", "cart", "boat"] : ["walk", "bicycle", "car", "boat"];
 }
 
 function localState(project: Society) {

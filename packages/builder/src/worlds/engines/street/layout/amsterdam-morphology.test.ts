@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
 import {
-  MAX_WORLD_UTF8_BYTES, sceneLayout, setLayout, setSkin, streetWorldSource, teamFields, utf8ByteLength,
+  MAX_WORLD_UTF8_BYTES, applyBlueprint, sceneLayout, setLayout, setSkin, streetWorldSource, teamFields, utf8ByteLength,
   type SimWorld, type Society,
 } from "@noopolis/model";
 import { canalWard, registryDocument } from "../../../../simulation/catalog/index.ts";
@@ -36,7 +36,7 @@ interface CompiledWorld {
 
 function asAmsterdam(project: Society): Society {
   const copy = structuredClone(project);
-  setSkin(copy, copy, "amsterdam", { keepLayout: false });
+  applyBlueprint(copy, copy, "amsterdam");
   return copy;
 }
 

@@ -15,7 +15,7 @@ import { launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
 const legacyCity = (): Society => {
-  const project: Society = { ...canalWard(2), id: "my-saved-city", sceneRenderer: "metropolis" };
+  const project: Society = { ...canalWard(2), id: "my-saved-city", sceneRenderer: "metropolis", worldLayout: "metropolis" };
   delete must(project.liveSession).publicTransport;
   return project;
 };
@@ -63,9 +63,12 @@ test("automated rail requires an enabled session or an authored world odometer",
   project.sceneRenderer = "city";
   session.streetTraffic = true;
   assert.equal(streetTrafficSetting(project, world, inputFor(project)), "on");
-  project.cityArchitecture = "roman";
+  project.sceneRenderer = "roman-empire";
+  assert.equal(streetTrafficSetting(project, world, inputFor(project)), "on", "Roman looks alone change nothing that runs");
+  project.behavior = "behavior/historical-rome";
   assert.equal(streetTrafficSetting(project, world, inputFor(project)), null);
-  delete project.cityArchitecture;
+  delete project.behavior;
+  project.sceneRenderer = "city";
   world.variables = { street_traffic_distance: { initial: 27, scope: "global" } };
   const files = { Simfile: stringify(world) };
   project.worldFiles = files;

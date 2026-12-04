@@ -54,7 +54,7 @@ test("societies, parent companies, schools, workplaces, families and people have
   assert.equal(must(orbitScope(s).nodes[0]).type, "society");
   assert.equal(landmarkKind(s, get("lockside")), "district");
   assert.equal(landmarkKind(s, get("lockside-school")), "school");
-  assert.equal(landmarkKind(s, { ...get("lockside-school"), mapSymbol: undefined }), "school");
+  assert.equal(landmarkKind(s, { ...get("lockside-school"), mapSymbol: undefined }), "office", "a name never makes a school");
   assert.equal(landmarkKind(s, get("lockside-works")), "office");
   assert.equal(landmarkKind(s, get("home-alder")), "house");
   assert.equal(landmarkKind(s, must(s.people[0])), "person");

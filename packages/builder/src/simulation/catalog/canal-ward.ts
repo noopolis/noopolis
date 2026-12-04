@@ -209,6 +209,8 @@ export function canalMetropolis(households = 50, civic = false): Society {
     name: "Canal Metropolis",
     description: "Follow " + base.people.length + " residents on school runs, bus journeys and park breaks in Canal Ward.",
     sceneRenderer: "metropolis",
+    worldLayout: "metropolis",
+    blueprint: "metropolis",
   };
   addCanalRoutines(project, base);
   openVenues(project);
