@@ -1,5 +1,5 @@
 // What the scene renderer draws in one frame for the street and building engines, in draw order: the
-// base model with its seated bodies, district outlines and titles, moving bodies, the cutaway sections
+// backdrop, the base model with its seated bodies, district outlines and titles, moving bodies, the cutaway sections
 // (each at an opacity, with the robots seated in it) and the weather. The view builds it from the scene
 // meshes; the renderer only uploads and draws it.
 import type { AxisView, Vec3 } from "./axis-camera.ts";
@@ -89,6 +89,8 @@ export interface SceneFrame {
   // Device pixels per CSS pixel.
   ratio: number;
   lighting: SceneLighting;
+  // A static model drawn solid before everything else (a real map around the scene).
+  backdrop: Vertices | null;
   base: LayerDraw | null;
   districts: DistrictDraw | null;
   traffic: readonly BodyBatch[];

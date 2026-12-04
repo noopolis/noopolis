@@ -6,6 +6,8 @@ import { floatParkName, mountRoofName } from "../../../shared/three/city-signs.t
 import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/model";
 import type { CharacterDressing, FurnitureDressing, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
 import { skins } from "../../../contract/skins.ts";
+import { amsterdamBackdrop } from "./amsterdam-backdrop.ts";
+import { amsterdamMap } from "../layout/amsterdam-map-data.ts";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import type { StreetDressing } from "../layout/street-dressing.ts";
@@ -21,8 +23,12 @@ export const streetLettering: StreetDressing = {
   boardName: (sink, name, line) => { drawSignLine(sink, name, line); },
 };
 
-// The same scene object, its solids now also a mesh.
-export const drawnScene = (scene: StreetScene): DrawnStreetScene => Object.assign(scene, { mesh: asMesh(scene.mesh) });
+// The same scene object, its solids now also a mesh; a real-map world gets the map around it as its backdrop.
+export function drawnScene(scene: StreetScene): DrawnStreetScene {
+  const drawn = Object.assign(scene, { mesh: asMesh(scene.mesh) });
+  if (drawn.mapSkip) drawn.mesh.backdrop = amsterdamBackdrop(amsterdamMap(), drawn.mapSkip);
+  return drawn;
+}
 
 export const drawnMetropolisScene: DrawnSceneBuilder = (project, furniture, includeDistricts) =>
   drawnScene(metropolisScene(project, furniture, includeDistricts, streetLettering));

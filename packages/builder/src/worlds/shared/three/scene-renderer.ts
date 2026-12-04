@@ -1,4 +1,4 @@
-// Draws a SceneFrame with three.js, in the frame's order: the base model, district outlines and titles,
+// Draws a SceneFrame with three.js, in the frame's order: the backdrop, the base model, district outlines and titles,
 // moving bodies, each cutaway section with the robots seated in it, then the weather, all in the axis
 // camera with one depth buffer.
 // A section below full opacity lays down its depth first and then blends its colour once over exactly
@@ -109,6 +109,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       bodies.begin();
       drawn.clear();
       list.length = usedMeshes = usedLines = 0;
+      if (frame.backdrop) emit(whole(frame.backdrop), materials.model(false, "solid"));
       if (frame.base) layer(frame.base);
       if (frame.districts) districts(frame.districts);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);

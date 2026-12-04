@@ -60,6 +60,14 @@ function lightingOf(value: unknown): SceneLighting {
   return Array.isArray(gain) && typeof glow === "number" ? { gain: [Number(gain[0]), Number(gain[1]), Number(gain[2])], glow } : neutral;
 }
 
+// The L1 radius around the origin that holds every vertex of a six-float array.
+function reachOf(vertices: Float32Array): number {
+  let size = 0;
+  for (let i = 0; i + 2 < vertices.length; i += 6)
+    size = Math.max(size, Math.abs(vertices[i]!) + Math.abs(vertices[i + 1]!) + Math.abs(vertices[i + 2]!));
+  return size;
+}
+
 export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   const renderer = sceneRenderer(canvas);
   if (!renderer) return softwarePainter(canvas);
@@ -76,6 +84,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     if (size === undefined) {
       size = 1;
       for (const face of mesh.faces) for (const point of face.points) size = Math.max(size, point.reduce((sum, n) => sum + Math.abs(n), 0));
+      if (mesh.backdrop) size = Math.max(size, reachOf(mesh.backdrop));
       extents.set(mesh, size);
     }
     return size;
@@ -125,7 +134,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
           accent: title === districts.highlight?.title ? vertices(title.accent) : null })),
       } : null;
       const frame: SceneFrame = {
-        view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lightingOf(lighting), base, districts: titled,
+        view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lightingOf(lighting),
+        backdrop: overlay?.replaceAll ? null : mesh.backdrop ?? null, base, districts: titled,
         traffic: moving, layers,
         atmosphere: weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
       };
@@ -133,7 +143,10 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       return bodies.idleVisible;
     },
     prepare: renderer.prepare,
-    load: (mesh) => { vertices(mesh); },
+    load: (mesh) => {
+      vertices(mesh);
+      extent(mesh);
+    },
     memory: renderer.memory,
     dispose() {
       order.clear();
