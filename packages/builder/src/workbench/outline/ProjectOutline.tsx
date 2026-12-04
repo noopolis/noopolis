@@ -26,6 +26,13 @@ export interface ProjectOutlineProps {
 const titles: Readonly<Record<OutlineKind, string>> = {
   organization: "organization", team: "team", household: "household", agent: "agent", place: "place", transport: "transport",
 };
+const streetLayouts: readonly [string, string][] = [
+  ["city", "City"],
+  ["amsterdam", "Amsterdam (canal rows)"],
+  ["metropolis", "Metropolis"],
+  ["roman-empire", "Roman Empire"],
+];
+const streetLayoutIds = new Set(streetLayouts.map(([id]) => id));
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -43,6 +50,9 @@ export function ProjectOutline({ project, ui, onAction, persist, sections: slots
     kind === "transport" ? "Transport systems" : capital(word(dressing, titles[kind])) + "s";
   const sameEngine = skins.all.filter((candidate) => candidate.engine === engine);
   const otherEngines = skins.all.filter((candidate) => candidate.engine !== engine);
+  const layoutChoices: readonly [string, string][] = streetLayoutIds.has(layout)
+    ? streetLayouts
+    : [...streetLayouts, [layout, skins.get(layout)?.name ?? layout]];
 
   function rename(id: string, name: string): boolean {
     try {
@@ -85,14 +95,14 @@ export function ProjectOutline({ project, ui, onAction, persist, sections: slots
     persist();
   }
 
-  return <aside className="project-outline" aria-label="Project outline" data-skin={skin} data-behavior={project.behavior ?? ""}>
+  return <aside className="project-outline" aria-label="Project outline" data-skin={skin} data-layout={layout} data-behavior={project.behavior ?? ""}>
     <header className="outline-bar">
       <b>Outline</b>
       <Action action="outline" label="Close outline" icon="x" only />
     </header>
     <div className="outline-scroll">
       <section className="outline-look" aria-label="Look and behavior">
-        <div className="outline-cover"><WorldCover key={skin + "/" + project.teams.length + "/" + project.people.length} project={project} kind={skin}
+        <div className="outline-cover"><WorldCover key={skin + "/" + layout + "/" + project.teams.length + "/" + project.people.length} project={project} kind={skin}
           label={project.name + " in the " + (definition?.name ?? skin) + " skin"} /></div>
         <label className="outline-choice">
           <span>Skin</span>
@@ -105,7 +115,21 @@ export function ProjectOutline({ project, ui, onAction, persist, sections: slots
             </optgroup>
           </select>
         </label>
+        {engine === "street" && (
+          <label className="outline-choice">
+            <span>Layout</span>
+            <select aria-label="Layout" value={layout} onChange={(event) => onAction("set-layout", event.currentTarget.value, { target: project.id })}>
+              {layoutChoices.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+        )}
         {layout !== skin && <p className="outline-note">{definition?.name} art over the {skins.get(layout)?.name} layout.</p>}
+        {engine === "street" && layout !== skin && streetLayoutIds.has(skin) && (
+          <button type="button" className="button outline outline-layout-apply"
+            onClick={() => onAction("set-layout", skin, { target: project.id })}>
+            {skin === "amsterdam" ? "Use Amsterdam canal-row layout" : "Use " + (definition?.name ?? skin) + " layout"}
+          </button>
+        )}
         <label className="outline-choice">
           <span>Behavior</span>
           <select aria-label="Behavior" value={project.behavior ?? ""} onChange={(event) => onAction("set-behavior", event.currentTarget.value)}>

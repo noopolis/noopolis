@@ -89,7 +89,7 @@ function footways(walk: StreetGraph): StreetGraph {
   if (!paths) {
     paths = new StreetGraph();
     for (const e of walk.edges)
-      if (standing.has(e.surface) || ["crossing", "bridge", "stairs", "pier"].includes(e.surface))
+      if (standing.has(e.surface) || ["crossing", "bridge", "stairs", "pier", "alley"].includes(e.surface))
         paths.link(e.from, e.to, e.surface, e.section);
     publicPaths.set(walk, paths);
   }

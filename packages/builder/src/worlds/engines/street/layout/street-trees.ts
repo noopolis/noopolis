@@ -72,6 +72,16 @@ export function neighborhoodBlockTrees(city: NeighborhoodLayout): StreetTree[] {
         continue;
       }
       const tag = block.district.id;
+      if (city.layout === "amsterdam") {
+        // Inner-block Amsterdam keurtuin elms placed strictly behind canal-house rows,
+        // keeping every steegje alley, outer sidewalk, and building clear.
+        for (const [rowIdx, { side }] of block.frontages.entries()) {
+          const rowCenterX = x + (rowIdx ? 8.6 : -8.6);
+          trees.push(neighborhoodTree(rowCenterX, z + side * 6.28, index + rowIdx, 0.31, 0.8, tag));
+          trees.push(neighborhoodTree(x, z + side * 6.28, index + rowIdx + 2, 0.31, 0.78, tag));
+        }
+        continue;
+      }
       for (const { side, plots, civicX } of block.frontages) {
         const backDir = civicX + 3.55 > x + edgeInset ? -1 : 1;
         const frontDir = civicX - 3.61 < x - edgeInset ? 1 : -1;

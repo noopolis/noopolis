@@ -42,7 +42,23 @@ export interface LiveAgent {
   toParking?: string | undefined;
 }
 export interface LiveWeather { cloud: number; rain: number; wet: number; sun: number; wind: number; direction: number }
-export interface LiveDaylight { minute: number; light: number; phase: unknown }
+export interface LiveDaylight { minute: number; light: number; phase: string | unknown }
+export interface LiveAgentVitals {
+  bodyId: string;
+  energy: number;
+  hunger: number;
+  social: number;
+  mood: number;
+  budget?: number | undefined;
+}
+export interface LiveEconomySummary {
+  bodyCount: number;
+  monetary: boolean;
+  totalCredits?: number | undefined;
+  averageCredits?: number | undefined;
+  averageEnergy: number;
+  averageMood: number;
+}
 export interface NormalizedLiveFrame {
   tick: number;
   physicalWalk?: true;
@@ -55,6 +71,8 @@ export interface NormalizedLiveFrame {
   vehicles?: unknown[];
   daylight?: LiveDaylight;
   weather: LiveWeather | null;
+  vitals?: Readonly<Record<string, LiveAgentVitals>> | undefined;
+  economy?: LiveEconomySummary | undefined;
 }
 
 function liveAgent(a: Fields, id: string, physicalWalk: boolean): LiveAgent {
@@ -82,6 +100,40 @@ function liveAgent(a: Fields, id: string, physicalWalk: boolean): LiveAgent {
       toParking: text(a.toParking) } : {}) };
 }
 
+function normalizeVitals(raw: unknown): Readonly<Record<string, LiveAgentVitals>> | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const out: Record<string, LiveAgentVitals> = {};
+  let any = false;
+  for (const [key, value] of Object.entries(raw)) {
+    const v = fields(value);
+    if (!num(v.energy) || !num(v.hunger) || !num(v.social) || !num(v.mood)) continue;
+    out[key] = {
+      bodyId: text(v.bodyId) ?? key,
+      energy: v.energy,
+      hunger: v.hunger,
+      social: v.social,
+      mood: v.mood,
+      ...(num(v.budget) ? { budget: v.budget } : {}),
+    };
+    any = true;
+  }
+  return any ? out : undefined;
+}
+
+function normalizeEconomy(raw: unknown): LiveEconomySummary | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const e = fields(raw);
+  if (!num(e.bodyCount) || typeof e.monetary !== "boolean" || !num(e.averageEnergy) || !num(e.averageMood)) return undefined;
+  return {
+    bodyCount: e.bodyCount,
+    monetary: e.monetary,
+    ...(num(e.totalCredits) ? { totalCredits: e.totalCredits } : {}),
+    ...(num(e.averageCredits) ? { averageCredits: e.averageCredits } : {}),
+    averageEnergy: e.averageEnergy,
+    averageMood: e.averageMood,
+  };
+}
+
 export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
   if (!input || typeof input !== "object") return null;
   const frame = fields(input);
@@ -95,6 +147,8 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
   }
   const w = frame.weather && typeof frame.weather === "object" ? fields(frame.weather) : null;
   const daylight = fields(frame.daylight);
+  const vitals = normalizeVitals(frame.vitals);
+  const economy = normalizeEconomy(frame.economy);
   return {
     tick: num(frame.tick) ? frame.tick : 0,
     ...(frame.physicalWalk ? { physicalWalk: true } : {}),
@@ -114,6 +168,8 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
       wind: unit(w.wind),
       direction: num(w.direction) ? wrap(w.direction, 360) : 0,
     },
+    ...(vitals ? { vitals } : {}),
+    ...(economy ? { economy } : {}),
   };
 }
 

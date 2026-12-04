@@ -10,7 +10,7 @@ import { atSeat } from "../../../shared/layout/live-pose.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { CityLight } from "../../../shared/layout/city-lighting.ts";
 import type { CityMesh } from "../../../shared/three/city-mesh.ts";
-import type { LiveAgent } from "../../../contract/live-frame.ts";
+import type { LiveAgent, LiveAgentVitals } from "../../../contract/live-frame.ts";
 import { createStreetRouter } from "../layout/street-paths.ts";
 import { streetPose, streetServices, walkwayMesh, type PoseFields, type RecordedPlaces, type StreetPose } from "../three/street-movement.ts";
 import { streetFleet, type FleetCar } from "../layout/street-vehicles.ts";
@@ -58,6 +58,7 @@ export interface StreetLive {
   readonly housePhase: HousePhase;
   readonly lighting: CityLight;
   readonly motion: LiveLayer["motion"];
+  readonly vitals: Readonly<Record<string, LiveAgentVitals>> | undefined;
   atmosphere(camera: SceneCamera): Atmosphere;
   network(overlay: StreetCut | undefined, show: boolean | undefined): StreetCut | undefined;
   traffic(overlay: StreetCut | undefined): TrafficInstance[];
@@ -180,6 +181,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     get housePhase() { return currentPhase; },
     get lighting() { return layer.lighting; },
     get motion() { return layer.motion; },
+    get vitals() { return layer.frame?.vitals; },
     atmosphere(camera) {
       const frame = layer.frame;
       if (!frame) return null;

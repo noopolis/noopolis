@@ -2,7 +2,7 @@
 import * as React from "react";
 import {
   BUILDING_USES, COLORS, GROUP_TYPES, RELATIONS, architectureKits, children, chosenSkin, descendants, entities,
-  mapSymbols, promptPreview, sceneArchitecture, uid, type GraphNode, type Relation, type Society, type Team,
+  mapSymbols, nodeLayout, promptPreview, sceneArchitecture, sceneLayout, uid, type GraphNode, type Relation, type Society, type Team,
 } from "@noopolis/model";
 import { Field, SelectField, type Choices } from "../../ui/components.ts";
 import { behaviors, skins } from "../../worlds/contract/index.ts";
@@ -12,18 +12,33 @@ import { PromptField, modal, promptValue, requiredName, textValue } from "../sha
 const option = (n: { id: string; name: string }): [string, string] => [n.id, n.name];
 const colourNames = ["Lavender", "Apricot", "Mint", "Gold"];
 
-// The skin choice with its example picture, and the city architecture for skins that have one.
-function SkinChoice({ skin, architecture, inherited, nested }: {
-  skin: string; architecture: string | undefined; inherited?: string | undefined; nested: boolean;
+const streetLayoutChoices: readonly [string, string][] = [
+  ["city", "City"],
+  ["amsterdam", "Amsterdam (canal rows)"],
+  ["metropolis", "Metropolis"],
+  ["roman-empire", "Roman Empire"],
+];
+
+// The skin choice with its example picture, street layout selector, and city architecture when supported.
+function SkinChoice({ skin, layout, architecture, inherited, nested }: {
+  skin: string; layout?: string | undefined; architecture: string | undefined; inherited?: string | undefined; nested: boolean;
 }): React.JSX.Element {
   const [chosen, setChosen] = React.useState(skin);
   const [kit, setKit] = React.useState(architecture || "");
   const choices: Choices = [["", nested ? "Inherit from parent" : "Skin default"], ...Object.entries(architectureKits)];
+  const street = skins.get(chosen || layout)?.engine === "street";
+  const layoutChoices: Choices = [
+    ...(nested ? ([["", "Follow visual skin"]] as const) : []),
+    ...streetLayoutChoices,
+    ...(layout && !streetLayoutChoices.some(([id]) => id === layout) ? ([[layout, skins.get(layout)?.name ?? layout]] as const) : []),
+  ];
   return (
     <>
       <SelectField title="Visual skin" name="sceneRenderer" choices={skins.choices} value={skin}
         onChange={(event) => setChosen(event.currentTarget.value)} />
       <SkinSample skin={chosen} architecture={kit || inherited} />
+      <SelectField title="World layout" name="worldLayout" choices={layoutChoices} value={layout || ""}
+        hidden={!street} />
       <SelectField title="City architecture" name="cityArchitecture" choices={choices} value={architecture || ""}
         hidden={!skins.get(chosen)?.architecture} onChange={(event) => setKit(event.currentTarget.value)} />
     </>
@@ -38,7 +53,7 @@ function BehaviorChoice({ behavior }: { behavior: string | undefined }): React.J
 export function societyForm(
   s: Society,
   onSave: (name: string, description: string, prompt: string | undefined, landscape: string, skin: string, architecture: string | undefined,
-    behavior: string) => void,
+    behavior: string, worldLayout: string) => void,
 ): void {
   const generated = promptPreview(s, s.id);
   const landscapes: Choices = [["canal", "Canal and bridges"], ["park", "Park and promenade"]];
@@ -47,14 +62,15 @@ export function societyForm(
     <>
       <Field title="Society name" name="name" value={s.name} required />
       <Field title="Description" name="description" value={s.description} area />
-      <SkinChoice skin={chosenSkin(s) || ""} architecture={s.cityArchitecture} nested={false} />
+      <SkinChoice skin={chosenSkin(s) || ""} layout={sceneLayout(s)} architecture={s.cityArchitecture} nested={false} />
       <BehaviorChoice behavior={s.behavior} />
       <SelectField title="City landscape" name="cityLandscape" choices={landscapes} value={s.cityLandscape || "canal"} />
       <PromptField file="TEAM.md" name="prompt" value={s.prompt} generated={generated} />
     </>,
     "Save changes",
     (f) => onSave(requiredName(f), textValue(f, "description"), promptValue(f, "prompt", s.prompt, generated),
-      textValue(f, "cityLandscape"), textValue(f, "sceneRenderer"), textValue(f, "cityArchitecture") || undefined, textValue(f, "behavior")),
+      textValue(f, "cityLandscape"), textValue(f, "sceneRenderer"), textValue(f, "cityArchitecture") || undefined, textValue(f, "behavior"),
+      textValue(f, "worldLayout")),
   );
 }
 
@@ -84,7 +100,7 @@ function TeamFields({ s, t, parent, projectRoot, generated }: TeamFieldsProps): 
           onChange={(event) => setType(event.currentTarget.value)} />
       )}
       <Field title="Purpose" name="description" value={t?.description} area />
-      <SkinChoice skin={t ? chosenSkin(s, t) || "" : ""} nested={!projectRoot}
+      <SkinChoice skin={t ? chosenSkin(s, t) || "" : ""} layout={projectRoot ? sceneLayout(s) : t ? nodeLayout(t) : undefined} nested={!projectRoot}
         architecture={projectRoot ? s.cityArchitecture ?? t?.cityArchitecture : t?.cityArchitecture}
         inherited={projectRoot ? undefined : sceneArchitecture(s, parentGroup || s)} />
       {projectRoot && <BehaviorChoice behavior={s.behavior} />}
@@ -108,7 +124,7 @@ export function teamForm(
   s: Society,
   t: Team | null,
   parent: string | null,
-  onSave: (team: TeamEdit, skin: string, behavior: string | undefined) => void,
+  onSave: (team: TeamEdit, skin: string, behavior: string | undefined, worldLayout: string) => void,
   remove: () => void,
 ): void {
   const projectRoot = !!t && t.id === s.rootGroupId;
@@ -134,7 +150,7 @@ export function teamForm(
         leadId: lead || null,
         dynamics: textValue(f, "dynamics"),
         prompt: promptValue(f, "prompt", t?.prompt, generated),
-      }, textValue(f, "sceneRenderer"), projectRoot ? textValue(f, "behavior") : undefined);
+      }, textValue(f, "sceneRenderer"), projectRoot ? textValue(f, "behavior") : undefined, textValue(f, "worldLayout"));
     },
     t && !projectRoot ? remove : null,
   );

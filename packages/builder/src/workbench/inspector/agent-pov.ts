@@ -1,17 +1,21 @@
 // Live Agent POV (BDI cognitive stream) store: turns each tick's live world frame, room messages,
 // weather, transit waits, road closures and tool bindings into a per-agent stream of perceptions,
 // feelings/desires, inner monologue, outer speech, physical actions and tool calls.
+// Vitals and budget are NEVER accumulated imperatively; they are computed seek-deterministically via agent-needs.ts.
 import { availableConnections, scopes, type GitResource, type Person, type Society } from "@noopolis/model";
-import type { FrameAgent } from "../../simulation/live/index.ts";
+import type { FrameAgent, LiveFrame } from "../../simulation/live/index.ts";
 import { timeText, weatherText, type FrameReply } from "../timeline/live-log.ts";
 import {
-  createAgentNeedsState,
+  bodyIdFor,
+  computeBodyNeeds,
   evaluateAgentUtility,
+  getAllAgentVitals,
   isExposedToRain,
   resolveWeatherSignals,
-  stepAgentNeeds,
+  setLiveNeedsFrame,
+  toLiveVitalsPayload,
   type AgentNeedsSnapshot,
-  type AgentNeedsState,
+  type LiveNeedsFrameInput,
   type UtilityDecision,
 } from "./agent-needs.ts";
 
@@ -52,26 +56,30 @@ interface AgentMemoryState {
   lastUtilityId: string;
   lowEnergyNoted: boolean;
   highHungerNoted: boolean;
-  earnNotes: number;
-  needs: AgentNeedsState;
+  lastBudget?: number | undefined;
   entries: PovEntry[];
 }
 
 export interface PovInput {
   places: Record<string, unknown>;
-  settings: { roadLabels?: Record<string, string> | undefined };
+  settings: {
+    roadLabels?: Record<string, string> | undefined;
+    anchors?: Record<string, string> | undefined;
+  };
 }
 
 interface LiveStoreState {
   projectId: string;
+  lastTick: number;
   frame: FrameReply | null;
   input: PovInput | null;
   agents: Map<string, AgentMemoryState>;
 }
 
-const store: LiveStoreState = { projectId: "", frame: null, input: null, agents: new Map() };
+const store: LiveStoreState = { projectId: "", lastTick: -1, frame: null, input: null, agents: new Map() };
 const listeners = new Set<() => void>();
 let seq = 0;
+let enrichCache: { key: string; vitals: LiveFrame["vitals"]; economy: LiveFrame["economy"] } | null = null;
 
 export function subscribeAgentPov(listener: () => void): () => void {
   listeners.add(listener);
@@ -80,9 +88,12 @@ export function subscribeAgentPov(listener: () => void): () => void {
 
 export function resetAgentPov(): void {
   store.projectId = "";
+  store.lastTick = -1;
   store.frame = null;
   store.input = null;
   store.agents.clear();
+  enrichCache = null;
+  setLiveNeedsFrame("", null);
   for (const fn of listeners) fn();
 }
 
@@ -119,15 +130,49 @@ const pushEntry = (state: AgentMemoryState, entry: Omit<PovEntry, "id">): void =
   if (state.entries.length > 60) state.entries.length = 60;
 };
 
+const toNeedsFrame = (data: FrameReply): LiveNeedsFrameInput => ({
+  tick: data.frame.tick,
+  localMinute: data.localMinute,
+  daylight: data.frame.daylight,
+  weather: data.frame.weather,
+  agents: data.frame.agents,
+});
+
+// Attaches seek-deterministic body vitals and society economy onto a LiveFrame for 3D rendering and HUDs.
+export function enrichLiveFrame<T extends LiveFrame & { localMinute?: number | undefined }>(
+  project: Society,
+  frame: T,
+  anchors?: Record<string, string>,
+): T {
+  const minute = frame.daylight?.minute ?? frame.localMinute ?? project.liveSession?.startMinute ?? 540;
+  const key = `${project.id}|${frame.tick}|${frame.loop}|${Math.round(minute * 10)}`;
+  if (!enrichCache || enrichCache.key !== key) {
+    const payload = toLiveVitalsPayload(project, {
+      tick: frame.tick,
+      localMinute: frame.localMinute,
+      daylight: frame.daylight,
+      weather: frame.weather,
+      agents: frame.agents,
+    }, anchors);
+    enrichCache = { key, vitals: payload.vitals, economy: payload.economy };
+  }
+  return { ...frame, vitals: enrichCache.vitals, economy: enrichCache.economy };
+}
+
 export function recordLiveFrame(data: FrameReply, project: Society, input: PovInput): void {
-  if (store.projectId !== project.id || data.frame.tick === 0) {
+  const tick = data.frame.tick;
+  if (store.projectId !== project.id || tick === 0 || data.sought || tick < store.lastTick) {
     store.projectId = project.id;
     store.agents.clear();
   }
+  store.lastTick = tick;
   store.frame = data;
   store.input = input;
 
-  const tick = data.frame.tick;
+  const needsFrame = toNeedsFrame(data);
+  setLiveNeedsFrame(project.id, needsFrame, input.settings.anchors);
+  const vitalsByBody = getAllAgentVitals(project, needsFrame, input.settings.anchors);
+
   const minute = data.frame.daylight?.minute ?? data.localMinute ?? 540;
   const clock = timeText(minute);
   const weather = data.frame.weather;
@@ -145,8 +190,6 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
         lastUtilityId: "",
         lowEnergyNoted: false,
         highHungerNoted: false,
-        earnNotes: 0,
-        needs: createAgentNeedsState(person.id, minute),
         entries: [],
       };
       store.agents.set(person.id, mem);
@@ -154,7 +197,6 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
     const fa = data.frame.agents.find((a) => a.id === person.id);
     const { activity, mode, place } = describeActivity(fa, input);
     const waitingTransit = Boolean(fa && isWaitingTransit(fa));
-    const inTransit = Boolean(fa?.to && (fa.progress ?? 1) < 0.99);
     const nearbyCount = fa?.place
       ? data.frame.agents.filter((a) => a.id !== person.id && a.place && a.place === fa.place).length
       : 0;
@@ -170,28 +212,18 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
       mem.waitTicks = 0;
     }
 
-    const step = stepAgentNeeds(mem.needs, {
-      minute,
-      weather,
-      agent: fa,
-      placeId: fa?.place || fa?.from,
-      placeLabel: place,
-      nearbyCount,
-      waitTicks: mem.waitTicks,
-      waitingTransit,
-      inTransit,
-      mode,
+    const bodyRecord = vitalsByBody.get(bodyIdFor(project, person));
+    const needs = bodyRecord?.needs ?? computeBodyNeeds({
+      society: project, bodyId: bodyIdFor(project, person), tick, minute, weather, agent: fa,
+      placeId: fa?.place || fa?.from, anchors: input.settings.anchors, nearbyCount, waitingTransit,
+      inTransit: Boolean(fa?.to && (fa.progress ?? 1) < 0.99), mode,
     });
-    mem.needs = step.state;
+    const exposedToRain = bodyRecord?.exposedToRain ?? isExposedToRain({
+      weather, waitingTransit, inTransit: Boolean(fa?.to && (fa.progress ?? 1) < 0.99), mode,
+    });
 
-    const utility = evaluateAgentUtility(mem.needs, {
-      minute,
-      exposedToRain: step.exposedToRain,
-      rain,
-      waitingTransit,
-      nearbyCount,
-      goal: person.goal,
-      role: person.role,
+    const utility = evaluateAgentUtility(needs, {
+      minute, exposedToRain, rain, waitingTransit, nearbyCount, goal: person.goal, role: person.role,
     });
 
     const stageKey = `${activity}|${mode}`;
@@ -219,61 +251,38 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
       }
     }
 
-    if (step.budgetDelta < 0 && step.budgetReason) {
-      pushEntry(mem, {
-        tick,
-        time: clock,
-        kind: "action",
-        label: "Spent",
-        text: `Spent ${Math.abs(step.budgetDelta)} cr on ${step.budgetReason.toLowerCase()} (${Math.round(mem.needs.budget)} cr left).`,
-      });
-    } else if (step.budgetDelta > 0 && step.budgetReason) {
-      mem.earnNotes += 1;
-      if (mem.earnNotes === 1 || mem.earnNotes % 3 === 0) {
-        pushEntry(mem, {
-          tick,
-          time: clock,
-          kind: "perception",
-          label: "Earned",
-          text: `Earned +${step.budgetDelta} cr from ${step.budgetReason.toLowerCase()} (${Math.round(mem.needs.budget)} cr balance).`,
-        });
+    if (!data.sought && needs.budget !== undefined) {
+      if (mem.lastBudget !== undefined) {
+        const delta = Math.round(needs.budget - mem.lastBudget);
+        if (delta < 0) {
+          pushEntry(mem, { tick, time: clock, kind: "action", label: "Spent", text: `Spent ${Math.abs(delta)} cr (${Math.round(needs.budget)} cr left).` });
+        } else if (delta > 0) {
+          pushEntry(mem, { tick, time: clock, kind: "perception", label: "Earned", text: `Earned +${delta} cr (${Math.round(needs.budget)} cr balance).` });
+        }
       }
+      mem.lastBudget = needs.budget;
+    } else {
+      mem.lastBudget = needs.budget;
     }
 
-    if (step.mealSatisfied) {
-      pushEntry(mem, {
-        tick,
-        time: clock,
-        kind: "feeling",
-        label: "Felt",
-        text: `Hunger eased at ${place || "home"}; energy and mood steadying.`,
-      });
-    }
-
-    if (mem.needs.energy <= 25 && !mem.lowEnergyNoted) {
+    if (needs.energy <= 25 && !mem.lowEnergyNoted) {
       mem.lowEnergyNoted = true;
-      pushEntry(mem, { tick, time: clock, kind: "feeling", label: "Felt", text: `Fatigue setting in (${Math.round(mem.needs.energy)}% energy).` });
-    } else if (mem.needs.energy >= 45) {
+      pushEntry(mem, { tick, time: clock, kind: "feeling", label: "Felt", text: `Fatigue setting in (${Math.round(needs.energy)}% energy).` });
+    } else if (needs.energy >= 45) {
       mem.lowEnergyNoted = false;
     }
 
-    if (mem.needs.hunger >= 75 && !mem.highHungerNoted) {
+    if (needs.hunger >= 75 && !mem.highHungerNoted) {
       mem.highHungerNoted = true;
-      pushEntry(mem, { tick, time: clock, kind: "feeling", label: "Felt", text: `Getting hungry (${Math.round(mem.needs.hunger)}% hunger).` });
-    } else if (mem.needs.hunger <= 45) {
+      pushEntry(mem, { tick, time: clock, kind: "feeling", label: "Felt", text: `Getting hungry (${Math.round(needs.hunger)}% hunger).` });
+    } else if (needs.hunger <= 45) {
       mem.highHungerNoted = false;
     }
 
     for (const ev of data.events) {
       if (ev.actor === person.id && (ev.kind === "presence.arrived" || ev.kind === "presence.left")) {
         const target = placeName(input, ev.target);
-        pushEntry(mem, {
-          tick,
-          time: clock,
-          kind: "action",
-          label: "Did",
-          text: ev.kind === "presence.arrived" ? `Arrived at ${target}.` : `Left ${target}.`,
-        });
+        pushEntry(mem, { tick, time: clock, kind: "action", label: "Did", text: ev.kind === "presence.arrived" ? `Arrived at ${target}.` : `Left ${target}.` });
       } else if (ev.kind === "navigation.closed" && fa?.to) {
         const road = input.settings.roadLabels?.[ev.target ?? ""] || ev.target || "a road ahead";
         pushEntry(mem, { tick, time: clock, kind: "perception", label: "Saw", text: `${road} is closed; recalculating route.` });
@@ -282,14 +291,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
 
     for (const msg of data.messages) {
       if (msg.from === person.id) {
-        pushEntry(mem, {
-          tick,
-          time: clock,
-          kind: "speech",
-          label: "Said",
-          text: msg.text,
-          detail: msg.status !== "delivered" ? `Blocked: ${msg.reason || msg.status}` : undefined,
-        });
+        pushEntry(mem, { tick, time: clock, kind: "speech", label: "Said", text: msg.text, detail: msg.status !== "delivered" ? `Blocked: ${msg.reason || msg.status}` : undefined });
       } else if (msg.status === "delivered") {
         const other = data.frame.agents.find((a) => a.id === msg.from);
         if (!fa || !other || other.place === fa.place) {
@@ -318,40 +320,19 @@ export function getAgentPov(society: Society, person: Person): AgentPovSnapshot 
       .map((a) => society.people.find((p) => p.id === a.id)?.name || a.id)
     : [];
 
-  const needsState = mem?.needs ?? createAgentNeedsState(person.id, minute);
-  const needs: AgentNeedsSnapshot = {
-    energy: needsState.energy,
-    hunger: needsState.hunger,
-    social: needsState.social,
-    mood: needsState.mood,
-    budget: needsState.budget,
-    dailyAllowance: needsState.dailyAllowance,
-    earnedToday: needsState.earnedToday,
-    spentToday: needsState.spentToday,
-  };
+  const bodyId = bodyIdFor(society, person);
+  const vitalsRecord = getAllAgentVitals(society, frame ? toNeedsFrame(frame) : null, input?.settings.anchors).get(bodyId);
   const waitingTransit = Boolean(fa && isWaitingTransit(fa));
   const inTransit = Boolean(fa?.to && (fa.progress ?? 1) < 0.99);
-  const { rain } = resolveWeatherSignals(frame?.frame.weather);
-  const exposedToRain = isExposedToRain({
-    minute,
-    weather: frame?.frame.weather,
-    agent: fa,
-    placeId: fa?.place || fa?.from,
-    placeLabel: place,
-    nearbyCount: nearby.length,
-    waitTicks: mem?.waitTicks ?? 0,
-    waitingTransit,
-    inTransit,
-    mode,
+  const needs = vitalsRecord?.needs ?? computeBodyNeeds({
+    society, bodyId, tick: frame?.frame.tick ?? 0, minute, weather: frame?.frame.weather, agent: fa,
+    placeId: fa?.place || fa?.from, anchors: input?.settings.anchors, nearbyCount: nearby.length,
+    waitingTransit, inTransit, mode,
   });
+  const { rain } = resolveWeatherSignals(frame?.frame.weather);
+  const exposedToRain = vitalsRecord?.exposedToRain ?? isExposedToRain({ weather: frame?.frame.weather, waitingTransit, inTransit, mode });
   const utility = evaluateAgentUtility(needs, {
-    minute,
-    exposedToRain,
-    rain,
-    waitingTransit,
-    nearbyCount: nearby.length,
-    goal: person.goal,
-    role: person.role,
+    minute, exposedToRain, rain, waitingTransit, nearbyCount: nearby.length, goal: person.goal, role: person.role,
   }).top;
 
   let mood = "Focused";
@@ -368,43 +349,16 @@ export function getAgentPov(society: Society, person: Person): AgentPovSnapshot 
     : person.goal || person.role || "Carry out assigned role";
 
   const connections = availableConnections(society, person);
-  const tools = connections.map((c) => ({
-    name: c.name,
-    summary: c.tools?.join(" · ") || "All server tools",
-  }));
+  const tools = connections.map((c) => ({ name: c.name, summary: c.tools?.join(" · ") || "All server tools" }));
   const repos = scopes(society, person).flatMap((g) => g.resources || []);
 
   const feed: PovEntry[] = [...(mem?.entries || [])];
   if (!feed.length) {
-    if (person.goal) {
-      feed.push({ id: "init-desire", tick: 0, time: clock, kind: "feeling", label: "Wants", text: person.goal });
-    }
-    if (person.instructions) {
-      feed.push({ id: "init-thought", tick: 0, time: clock, kind: "thought", label: "Mindset", text: person.instructions });
-    }
-    for (const t of tools) {
-      feed.push({ id: "init-tool-" + t.name, tick: 0, time: clock, kind: "tool", label: "Tool", text: `${t.name} connected`, detail: t.summary });
-    }
-    for (const r of repos) {
-      feed.push({ id: "init-repo-" + r.id, tick: 0, time: clock, kind: "tool", label: "Repo", text: `${r.name} mounted at ${r.mount}`, detail: r.harness?.test ? `Test: ${r.harness.test}` : r.url });
-    }
+    if (person.goal) feed.push({ id: "init-desire", tick: 0, time: clock, kind: "feeling", label: "Wants", text: person.goal });
+    if (person.instructions) feed.push({ id: "init-thought", tick: 0, time: clock, kind: "thought", label: "Mindset", text: person.instructions });
+    for (const t of tools) feed.push({ id: "init-tool-" + t.name, tick: 0, time: clock, kind: "tool", label: "Tool", text: `${t.name} connected`, detail: t.summary });
+    for (const r of repos) feed.push({ id: "init-repo-" + r.id, tick: 0, time: clock, kind: "tool", label: "Repo", text: `${r.name} mounted at ${r.mount}`, detail: r.harness?.test ? `Test: ${r.harness.test}` : r.url });
   }
 
-  return {
-    live: Boolean(frame),
-    tick: frame?.frame.tick ?? 0,
-    time: clock,
-    weather,
-    place,
-    activity,
-    mode,
-    mood,
-    desire,
-    needs,
-    utility,
-    nearby,
-    tools,
-    repos,
-    feed,
-  };
+  return { live: Boolean(frame), tick: frame?.frame.tick ?? 0, time: clock, weather, place, activity, mode, mood, desire, needs, utility, nearby, tools, repos, feed };
 }

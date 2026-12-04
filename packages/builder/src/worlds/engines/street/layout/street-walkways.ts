@@ -8,7 +8,7 @@ export interface WalkBuilding {
 // A curb, door or bus stop may pin a long sidewalk without creating a new
 // street. Corners, crossings and intersections with other paths divide it.
 const surfaces = new Map(Object.entries({
-  sidewalk: "Sidewalk", footpath: "Footpath", pavement: "Sidewalk", crossing: "Crossing",
+  sidewalk: "Sidewalk", footpath: "Footpath", alley: "Alley", pavement: "Sidewalk", crossing: "Crossing",
   bridge: "Footbridge", "park-path": "Park path", entrance: "Entrance", doorway: "Doorway",
   pier: "Pier", courtyard: "Courtyard", "regional-road": "Footway",
 }));
@@ -19,7 +19,7 @@ const entrance = (edge: PathEdge) => edge.surface === "entrance" || edge.surface
 export function walkwayHalfWidth(surface: string): number {
   if (surface === "crossing") return 0.7;
   if (surface === "sidewalk" || surface === "pavement" || surface === "courtyard" || surface === "regional-road") return 0.46;
-  if (surface === "park-path" || surface === "footpath") return 0.42;
+  if (surface === "park-path" || surface === "footpath" || surface === "alley") return 0.42;
   if (surface === "bridge" || surface === "pier") return 0.36;
   return 0.34;
 }

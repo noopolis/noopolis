@@ -24,6 +24,7 @@ export interface PathTile {
   homes?: PathSite[];
   civic?: PathSite[];
   sites?: PathSite[];
+  alleys?: number[];
   district?: string | { id: string };
 }
 interface RailService {
@@ -206,10 +207,24 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
     }
     if (!metro && hasBlock) {
       for (const side of [-1, 1]) h(left, z + side * 1.08, right, "sidewalk");
-      v(x - 2, z - 1.08, z + 1.08, "crossing");
+      if (tile.alleys?.length) {
+        // Walkable pedestrian-only steegjes cut through canal-house rows, never car carriageways.
+        for (const alleyX of tile.alleys) {
+          v(alleyX, near, z - 1.08, "alley");
+          v(alleyX, z - 1.08, z + 1.08, "crossing");
+          v(alleyX, z + 1.08, far, "alley");
+        }
+      } else {
+        v(x - 2, z - 1.08, z + 1.08, "crossing");
+      }
       rh(sideRoad(x, -1), z, sideRoad(x, 1));
     }
-    if (row + 1 < zs.length) v(x - w / 2 + 1.45, far, zs[row + 1]! - d / 2 + curb, "crossing");
+    if (row + 1 < zs.length) {
+      v(x - w / 2 + 1.45, far, zs[row + 1]! - d / 2 + curb, "crossing");
+      if (tile.alleys?.length) {
+        for (const alleyX of tile.alleys) v(alleyX, far, zs[row + 1]! - d / 2 + curb, "crossing");
+      }
+    }
     if (col + 1 < xs.length) {
       const next = xs[col + 1]! - w / 2 + curb;
       if (channel !== null && channel > right && channel < next) {
@@ -241,7 +256,7 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
     }
     if (hasBlock)
       for (const side of [-1, 1]) {
-        const xx = x + side * w * 0.14;
+        const xx = tile.alleys?.length ? x - side * 6.4 : x + side * w * 0.14;
         const footZ = metro ? z + side * (d / 2 - curb) : z + side * 1.08;
         const street = metro ? (side < 0 ? northRoad(z) : southRoad(z)) : z;
         const ride = transfer(xx, footZ, street, metro ? -side : side);

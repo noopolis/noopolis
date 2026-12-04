@@ -12,7 +12,7 @@ import { LiveSettings } from "./LiveSettings.tsx";
 import { SessionActivitySidebar } from "./SessionActivitySidebar.tsx";
 import { defaultPlaybackSpeed, rainSecondsPerTick, stepIntervalMs, targetTickForTime } from "./live-speed.ts";
 import { afterLayers, LoadProgress, trackLayer, worldsSettled } from "../shared/index.ts";
-import { recordLiveFrame } from "../inspector/agent-pov.ts";
+import { enrichLiveFrame, recordLiveFrame } from "../inspector/agent-pov.ts";
 import { applySessionEdits, eventLines, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 
 // The world the dock draws into.
@@ -143,12 +143,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     return () => { panel.removeEventListener("noopolis-road-change", changeRoad); panelRef.current = null; };
   }, [target]);
   function show(frame: LiveFrame | null | undefined, animate?: boolean): void {
-    const preview = roads.current.preview;
-    if (!frame) {
-      handle.current?.setLiveFrame(null, animate);
-      return;
-    }
-    const rainTime = (frame.renderTick ?? frame.tick) * rainSecPerTick;
+    if (!frame) { handle.current?.setLiveFrame(null, animate); return; }
+    const preview = roads.current.preview, rainTime = (frame.renderTick ?? frame.tick) * rainSecPerTick;
     handle.current?.setLiveFrame(preview ? { ...frame, ...preview, rainTime } : { ...frame, rainTime }, animate);
   }
   React.useEffect(() => {
@@ -193,10 +189,11 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         if (data.type !== "frame") return;
         roads.current.preview = null;
         if (!data.frame.daylight && Number.isFinite(data.localMinute)) data.frame = { ...data.frame, localMinute: data.localMinute ?? 0 };
+        const design = projectRef.current, tick = data.frame.tick;
+        data.frame = enrichLiveFrame(design, data.frame, input.settings.anchors);
         const prevTick = frameRef.current?.tick ?? -1;
         previousFrame.current = data.sought ? null : frameRef.current;
         frameRef.current = data.frame;
-        const design = projectRef.current, tick = data.frame.tick;
         const resetLog = tick === 0 || (!!data.sought && tick < prevTick);
         // Law changes are world.act events in the ledger; the history keeps every one, the log its line.
         const passed = data.events.flatMap((e): LawEntry[] => { const law = civicEventOf(design, e); return law ? [{ tick, event: law }] : []; });

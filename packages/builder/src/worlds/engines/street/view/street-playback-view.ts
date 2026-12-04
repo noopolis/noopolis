@@ -2,6 +2,7 @@ import { streetLive, type TrackedPose, type TrackEntry } from "./street-live.ts"
 import type { Society } from "@noopolis/model";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { LiveFrame } from "../../../contract/world-engine.ts";
+import type { LiveAgentVitals } from "../../../contract/live-frame.ts";
 import type { ResolveSite } from "../../../shared/layout/live-anchor-types.ts";
 import type { ScenePainter } from "../../../shared/view/scene-painter.ts";
 import type { Occupied } from "../../../shared/view/scene-labels.ts";
@@ -17,15 +18,22 @@ import { streetActorAt, streetVehicleAt } from "../three/street-vehicle-picking.
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, walkingLayerButton } from "../../../shared/view/street-foot-flow.ts";
+import { vitalsLayerButton } from "../../../shared/view/street-world-navigation.ts";
 
-// The view state the playback reads and the walkway toggle writes.
-export interface PlaybackUi extends DistrictUi { showWalkways?: boolean | undefined; selected?: string | null | undefined }
+// The view state the playback reads and the walkway/vitals toggles write.
+export interface PlaybackUi extends DistrictUi {
+  showWalkways?: boolean | undefined;
+  showVitals?: boolean | undefined;
+  selected?: string | null | undefined;
+}
 
 // What the street world drives: poses and picking for the live frame, and the paint that follows a camera.
 export interface StreetPlayback {
   agentPose(id: string): StreetPose | undefined;
   trackingPose(entry: TrackEntry): TrackedPose | undefined;
   vehicles(): ReadonlyMap<string, TrafficPose>;
+  readonly vitals: Readonly<Record<string, LiveAgentVitals>> | undefined;
+  readonly hoveredAgent: string | null;
   onPaint(listener: (changedCamera: boolean) => void): void;
   vehicleAt(x: number, y: number): StreetActor | null;
   actorAt(x: number, y: number): StreetActor | null;
@@ -33,7 +41,7 @@ export interface StreetPlayback {
   readonly editingStreet: boolean;
   roadTap(x: number, y: number): boolean;
   moveCamera(): void;
-  draw(view: SceneCamera, pixelRatio: number, overlay: StreetCut | undefined, position: (reserved: Occupied[]) => void, detailFocus?: boolean): void;
+  draw(view: SceneCamera, pixelRatio: number, overlay: StreetCut | undefined, position: (reserved: Occupied[], vitalsOnly?: boolean) => void, detailFocus?: boolean): void;
   set(frame: LiveFrame | null | undefined, animate: boolean | undefined, track?: () => boolean | undefined): void;
   dispose(): void;
 }
@@ -62,6 +70,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   const pane: HTMLElement = canvas.closest<HTMLElement>(".orbit-pane") ?? wrongPlace();
   const panel: HTMLElement = pane.closest<HTMLElement>(".map-panel") ?? wrongPlace();
   walkingLayerButton(pane, ui, () => paint(), "Show walkways", "Walkways");
+  vitalsLayerButton(pane, ui, () => paint(true));
+  pane.dataset["showVitals"] = String(!!ui.showVitals);
   const warning = document.createElement("output");
   warning.className = "city-route-warning";
   warning.hidden = true;
@@ -75,8 +85,36 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   const fleet = vehicleDisplay(panel);
   fleet.inspect = inspectDriver;
   let traffic: TrafficInstance[] = [], actors: StreetActor[] = [], overlay: StreetCut | undefined, notify: ((changedCamera: boolean) => void) | undefined, canInspect = false;
-  let camera: SceneCamera | undefined, ratio = 1, cut: StreetCut | undefined, labels: ((reserved: Occupied[]) => void) | undefined, detail: boolean | undefined;
+  let camera: SceneCamera | undefined, ratio = 1, cut: StreetCut | undefined, labels: ((reserved: Occupied[], vitalsOnly?: boolean) => void) | undefined, detail: boolean | undefined;
   let lastHidden: ReadonlySet<string> | null | undefined, lastPhase: string | undefined, scheduled = 0, cameraDirty = false;
+  let hoveredAgent: string | null = null, hoverRaf = 0;
+  const space = canvas.parentElement;
+  const hoverAbort = new AbortController();
+  const bodyIdOf = (actor: StreetActor | null): string | null => {
+    if (!actor || actor.service || actor.driver) return null;
+    const body = actor.body;
+    return typeof body === "object" && body !== null && "id" in body && typeof body.id === "string" ? body.id : null;
+  };
+  space?.addEventListener("pointermove", (event) => {
+    if (!ui.showVitals || event.buttons || event.pointerType === "touch") return;
+    if (hoverRaf) return;
+    const hitBadge = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-vital-agent]")?.dataset["vitalAgent"] ?? null : null;
+    hoverRaf = requestAnimationFrame(() => {
+      hoverRaf = 0;
+      let next = hitBadge;
+      if (!next && !roads.editing && camera) {
+        const rect = space.getBoundingClientRect();
+        next = bodyIdOf(streetActorAt(city.mesh, camera, event.clientX - rect.left, event.clientY - rect.top, overlay, actors));
+      }
+      if (next !== hoveredAgent) {
+        hoveredAgent = next;
+        if (ui.showVitals) labels?.(districts.reserved, true);
+      }
+    });
+  }, { signal: hoverAbort.signal });
+  space?.addEventListener("pointerleave", () => {
+    if (hoveredAgent) { hoveredAgent = null; if (ui.showVitals) labels?.(districts.reserved, true); }
+  }, { signal: hoverAbort.signal });
 
   function paint(changedCamera = false): void {
     if (!camera) return;
@@ -112,7 +150,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       warning.textContent = live.warning;
       warning.hidden = !live.warning;
     }
-    if (changedCamera || ((cut?.amount ?? 0) > .72 && (cut?.hidden !== lastHidden || live.housePhase !== lastPhase))) labels?.(districts.reserved);
+    if (changedCamera || ((cut?.amount ?? 0) > .72 && (cut?.hidden !== lastHidden || live.housePhase !== lastPhase))) labels?.(districts.reserved, false);
+    else if (ui.showVitals) labels?.(districts.reserved, true);
     lastHidden = cut?.hidden; lastPhase = live.housePhase;
     notify?.(changedCamera);
   }
@@ -128,6 +167,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     agentPose: live.agentPose,
     trackingPose: entry => live.trackingPose(entry),
     vehicles: () => live.vehicles,
+    get vitals() { return live.vitals; },
+    get hoveredAgent() { return hoveredAgent; },
     onPaint: listener => { notify = listener; },
     vehicleAt: (x, y) => !roads.editing && camera && canInspect && !districts.hit(x, y)
       ? streetVehicleAt(city.mesh, camera, x, y, overlay, actors) : null,
@@ -157,6 +198,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     },
     dispose() {
       cancelAnimationFrame(scheduled);
+      cancelAnimationFrame(hoverRaf);
+      hoverAbort.abort();
       roads.dispose();
       districts.dispose();
       warning.remove();

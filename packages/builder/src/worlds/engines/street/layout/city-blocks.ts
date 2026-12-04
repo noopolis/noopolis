@@ -1,4 +1,7 @@
-import { amsterdamCanalBridge, amsterdamCanalQuay, amsterdamCivicPlot, amsterdamResidentialPlot, amsterdamTreePit } from "./amsterdam-streetscape.ts";
+import {
+  amsterdamCanalBridge, amsterdamCanalQuay, amsterdamCivicPlot, amsterdamCompactCivicPlot,
+  amsterdamResidentialPlot, amsterdamRowBase, amsterdamSteegje, amsterdamTreePit,
+} from "./amsterdam-streetscape.ts";
 import { drawCityPark } from "./city-parks.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
@@ -104,44 +107,63 @@ export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressin
     front = -p.side;
   const n = p.plan.bedrooms ?? 0,
     townhouse = k % 6 < 2,
-    gabled = k % 4 === 2;
-  const w = townhouse ? 2.65 : 2.75 + Math.min(n, 5) * 0.18,
-    d = townhouse ? 3.89 : 2.94 + (k % 3) * 0.22;
+    gabled = k % 4 === 2,
+    rowHouse = p.lotWidth !== undefined,
+    attL = !!p.attachedLeft,
+    attR = !!p.attachedRight,
+    eps = 0.002;
+  const w = p.lotWidth ?? (townhouse ? 2.65 : 2.75 + Math.min(n, 5) * 0.18),
+    d = rowHouse ? 3.46 : (townhouse ? 3.89 : 2.94 + (k % 3) * 0.22);
   const h = 1.59 + Math.min(2, Math.floor(n / 3)) * 0.64 + (townhouse ? 1.06 : 0);
   const roman = isRomanArt(dressing);
   const col = (roman ? romanPlaster : plaster)[k % plaster.length] ?? "",
     roof = (roman ? romanRoofs : roofs)[(k >>> 5) % (roman ? romanRoofs : roofs).length] ?? "",
     y = 0.33;
+  const leftX = x - w / 2 + (attL ? eps : 0),
+    rightX = x + w / 2 - (attR ? eps : 0),
+    bodyW = rightX - leftX,
+    bodyX = (leftX + rightX) / 2;
+  const trimL = attL ? leftX : x - w / 2 - 0.065,
+    trimR = attR ? rightX : x + w / 2 + 0.065;
+  const corniceL = attL ? leftX : x - w / 2 - 0.09,
+    corniceR = attR ? rightX : x + w / 2 + 0.09;
   p.shell = { width: w, depth: d, base: y + 0.18, height: h, first: m.vertexCount, end: 0 };
   const faceZ = z + front * (d / 2 + 0.018);
   m.tag(p.id);
-  m.face(
-    [
-      [x - w / 2, y + 0.005, z - d / 2],
-      [x + w / 2, y + 0.005, z - d / 2],
-      [x + w / 2 + 1.04, y + 0.005, z - d / 2 + 0.74],
-      [x + w / 2 + 1.04, y + 0.005, z + d / 2 + 0.74],
-      [x - w / 2 + 0.65, y + 0.005, z + d / 2 + 0.74],
-    ],
-    "#8e8b81",
-  );
-  m.ground(x, z + front * 2.07, 0.86, 1.42, y + 0.022, "#c6b9a2");
-  m.ground(x, z + front * 2.07, 0.68, 1.32, y + 0.026, "#b88e76");
-  m.box(x, y, z, w + 0.13, 0.18, d + 0.13, "#bdac90");
-  m.box(x, y + 0.18, z, w, h, d, col);
-  m.box(x, y + h + 0.15, z, w + 0.18, 0.12, d + 0.18, "#916f56");
+  if (!rowHouse) {
+    m.face(
+      [
+        [x - w / 2, y + 0.005, z - d / 2],
+        [x + w / 2, y + 0.005, z - d / 2],
+        [x + w / 2 + 1.04, y + 0.005, z - d / 2 + 0.74],
+        [x + w / 2 + 1.04, y + 0.005, z + d / 2 + 0.74],
+        [x - w / 2 + 0.65, y + 0.005, z + d / 2 + 0.74],
+      ],
+      "#8e8b81",
+    );
+  }
+  m.ground(x, z + front * (rowHouse ? 1.94 : 2.07), 0.86, rowHouse ? 0.92 : 1.42, y + 0.022, "#c6b9a2");
+  m.ground(x, z + front * (rowHouse ? 1.94 : 2.07), 0.68, rowHouse ? 0.84 : 1.32, y + 0.026, "#b88e76");
+  m.box((trimL + trimR) / 2, y, z, trimR - trimL, 0.18, d + 0.13, "#bdac90");
+  const halfWallT = 0.06;
+  if (attL) m.box(leftX + halfWallT / 2, y + 0.18, z, halfWallT, h, d, col);
+  if (attR) m.box(rightX - halfWallT / 2, y + 0.18, z, halfWallT, h, d, col);
+  const coreL = leftX + (attL ? halfWallT : 0),
+    coreR = rightX - (attR ? halfWallT : 0);
+  m.box((coreL + coreR) / 2, y + 0.18, z, coreR - coreL, h, d, col);
+  m.box((corniceL + corniceR) / 2, y + h + 0.15, z, corniceR - corniceL, 0.12, d + 0.18, "#916f56");
   const eave = y + h + 0.27,
     rise = 1.03 + (k % 4) * 0.1;
-  if (gabled) {
-    const left = x - w / 2 - 0.17,
-      right = x + w / 2 + 0.17,
+  if (gabled || rowHouse) {
+    const left = attL ? leftX : x - w / 2 - 0.17,
+      right = attR ? rightX : x + w / 2 + 0.17,
       far = z - d / 2 - 0.2,
       near = z + d / 2 + 0.2;
     m.face(
       [
         [left, eave, far],
-        [x, eave + rise, far],
-        [x, eave + rise, near],
+        [bodyX, eave + rise, far],
+        [bodyX, eave + rise, near],
         [left, eave, near],
       ],
       roof,
@@ -150,8 +172,8 @@ export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressin
     m.face(
       [
         [right, eave, far],
-        [x, eave + rise, far],
-        [x, eave + rise, near],
+        [bodyX, eave + rise, far],
+        [bodyX, eave + rise, near],
         [right, eave, near],
       ],
       roof,
@@ -160,19 +182,19 @@ export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressin
       m.face(
         [
           [left, eave, zz],
-          [x, eave + rise, zz],
+          [bodyX, eave + rise, zz],
           [right, eave, zz],
         ],
         col,
         0.86,
       );
-    m.box(x, eave + rise - 0.025, z, 0.12, 0.08, d + 0.44, roof);
+    m.box(bodyX, eave + rise - 0.025, z, 0.12, 0.08, d + 0.44, roof);
     framedWindow(m, {
-      axis: "z", wallPos: z + front * (d / 2 + 0.2), out: front > 0 ? 1 : -1, along: x,
+      axis: "z", wallPos: z + front * (d / 2 + 0.2), out: front > 0 ? 1 : -1, along: bodyX,
       y: eave + 0.22, width: 0.44, height: 0.34, frame: "#f1dfb4", sill: "#dbc89d", glass: "#68898a",
     });
   } else {
-    m.roof(x, eave, z, w + 0.37, rise, d + 0.43, roof, col, k % 3 === 0 ? 0.43 : 0);
+    m.roof(x, eave, z, bodyW + 0.37, rise, d + 0.43, roof, col, k % 3 === 0 ? 0.43 : 0);
     m.box(x, eave + rise - 0.025, z, w * 0.79, 0.07, 0.12, roof);
     if (townhouse) m.box(x - w * 0.24, y + h + 0.52, z + front * d * 0.33, 0.77, 0.35, 0.55, col);
   }
@@ -196,12 +218,14 @@ export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressin
         axis: "z", wallPos: wallZ, out, along: x + dx, y: y + h - 0.62, width: 0.48, height: 0.6,
         frame: "#f3dfba", sill: "#d9c69b", glass: "#647f83", lit: dx > 0, mullion: "#e2d0a6",
       });
-  for (const side of [-1, 1] as const)
+  for (const side of [-1, 1] as const) {
+    if ((side === -1 && attL) || (side === 1 && attR)) continue;
     for (const wz of [-0.68, 0.63])
       framedWindow(m, {
         axis: "x", wallPos: x + side * (w / 2), out: side, along: z + wz, y: y + 0.64, width: 0.54, height: 0.62,
         frame: "#f1dfb4", sill: "#d9c69b", glass: "#749396", lit: wz * side > 0, mullion: "#e2d0a6",
       });
+  }
   if (k % 3 !== 1) {
     m.box(x - w * 0.23, y + h + 0.8, z - 0.26, 0.43, 0.89, 0.46, "#b77f65");
     m.box(x - w * 0.23, y + h + 1.66, z - 0.26, 0.53, 0.12, 0.55, "#dbc3a0");
@@ -209,7 +233,7 @@ export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressin
     m.roof(x + w * 0.22, y + h + 0.63, z + front * 0.64, 0.92, 0.38, 0.9, roof, col);
     m.box(x + w * 0.22, y + h + 0.27, z + front * 0.7, 0.78, 0.43, 0.63, col);
   }
-  if (k % 3 === 0) {
+  if (!rowHouse && k % 3 === 0) {
     m.box(x - 0.12, y + 0.03, z - front * 2.15, w + 0.43, 0.36, 0.23, "#496d4d");
     m.box(x + w * 0.56, y + 0.03, z - front * 1.04, 0.18, 0.32, 1.98, "#587c59");
   }
@@ -357,6 +381,7 @@ function flankPark(m: CitySolids, x: number, z: number, w: number, d: number, ro
 export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing): CitySolids {
   installTransitHub(city, false, city.architecture === "roman");
   const m = citySolids(),
+    amsterdamLayout = city.layout === "amsterdam",
     roman = isRomanArt(dressing, city.architecture === "roman"),
     amsterdam = isAmsterdamArt(dressing, city.architecture === "amsterdam"),
     berlin = isBerlinArt(dressing),
@@ -434,7 +459,19 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
         pavingGround(m, x, z, w + 0.12, 1.65, 0.29, berlin ? BERLIN_SIDE_LANE : road);
       }
       if (amsterdam) amsterdamBikeLanes(m, x, z, w, d);
+      if (amsterdamLayout && block.alleys?.length) {
+        for (const alleyX of block.alleys) amsterdamSteegje(m, alleyX, z, d);
+      }
       for (const { side, plots, civicX } of block.frontages) {
+        if (amsterdamLayout) {
+          amsterdamCompactCivicPlot(m, civicX, z, side);
+          bench(m, civicX - side * 2.78, z + side * 1.39);
+          for (const [i, xx] of plots.entries()) {
+            const hasHouse = block.homes.some((h) => Math.abs(h.x - xx) < 1.2 && h.side === side);
+            amsterdamRowBase(m, xx, z, side, 2.72, hasHouse, i + index);
+          }
+          continue;
+        }
         if (roman) m.ground(civicX, z + side * 4.7, 8.58, 6.47, 0.305, "#d5c29e");
         else if (berlin) berlinCivicPlot(m, civicX, z, side);
         else if (tokyo) tokyoCivicPlot(m, civicX, z, side);
@@ -451,7 +488,11 @@ export function streetMesh(city: NeighborhoodLayout, dressing?: StreetDressing):
           }
         }
       }
-      for (let i = 0; i < 4; i++) m.ground(x - 11 + i * 6.7, z + d / 2 + 2, 0.96, 0.075, 0.085, tokyo ? TOKYO_MARK : "#d7cfaf");
+      if (amsterdamLayout) {
+        for (let i = 0; i < 3; i++) m.ground(x - 7.5 + i * 7.5, z + d / 2 + city.gap / 2, 0.96, 0.075, 0.085, tokyo ? TOKYO_MARK : "#d7cfaf");
+      } else {
+        for (let i = 0; i < 4; i++) m.ground(x - 11 + i * 6.7, z + d / 2 + 2, 0.96, 0.075, 0.085, tokyo ? TOKYO_MARK : "#d7cfaf");
+      }
       block.homes.forEach((p) => house(m, drawn(p), artDressing));
       m.tag(null);
       block.civic.forEach((p) => p.kind === "park" ? drawCityPark(m, drawn(p), roman, artDressing) : workplace(m, drawn(p), artDressing));

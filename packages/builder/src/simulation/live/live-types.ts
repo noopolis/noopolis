@@ -1,6 +1,7 @@
 // The shapes a live session exchanges: what the Simfile and Spawnfile browser engines report each tick,
 // the session input the builder prepares, and the frames the scene draws.
 import type { RoadChange } from "@noopolis/model";
+import type { LiveAgentVitals, LiveEconomySummary } from "../../worlds/contract/index.ts";
 
 // x, y, z and heading.
 export type Pose = number[];
@@ -85,6 +86,8 @@ export interface LiveFrame {
   trafficDistance?: number | undefined;
   renderTick?: number;
   rainTime?: number;
+  vitals?: Readonly<Record<string, LiveAgentVitals>> | undefined;
+  economy?: LiveEconomySummary | undefined;
 }
 
 // One Simfile observation.

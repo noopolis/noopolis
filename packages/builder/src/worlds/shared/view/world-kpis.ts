@@ -1,4 +1,4 @@
-import { liveCounts, type NormalizedLiveFrame } from "../../contract/live-frame.ts";
+import { liveCounts, type LiveEconomySummary, type NormalizedLiveFrame } from "../../contract/live-frame.ts";
 
 // Live indicators for the world toolbox: what the run looks like now, how much each
 // figure changed over the last simulated hour, and, expanded, each figure over the run.
@@ -14,7 +14,7 @@ const svgNs = "http://www.w3.org/2000/svg";
 
 // What the indicators read of a live frame.
 export type KpiFrame = Pick<NormalizedLiveFrame, "tick" | "loop" | "agents"> &
-  Partial<Pick<NormalizedLiveFrame, "vehicles" | "localMinute" | "daylight">>;
+  Partial<Pick<NormalizedLiveFrame, "vehicles" | "localMinute" | "daylight" | "economy">>;
 export interface KpiSample { tick: number; loop: number; minute: number; elapsed: number; values: KpiValues }
 export interface TimelinePoint { elapsed: number; minute: number; values: KpiValues }
 export interface KpiTrend { change: number; minutes: number }
@@ -102,16 +102,28 @@ function path(className: string): SVGPathElement {
   return el;
 }
 
+function economyCaption(economy: LiveEconomySummary | undefined): { text: string; title: string } | null {
+  if (!economy?.monetary || economy.totalCredits === undefined || economy.bodyCount === 0) return null;
+  const total = Math.round(economy.totalCredits).toLocaleString();
+  const mood = Math.round(economy.averageMood), energy = Math.round(economy.averageEnergy);
+  return {
+    text: `${total} cr`,
+    title: `Circulating budget: ${total} cr across ${economy.bodyCount} ${economy.bodyCount === 1 ? "body" : "bodies"} · Avg mood ${mood}% · Avg energy ${energy}%`,
+  };
+}
+
 // The expanded choice outlives a remount of the world view.
 let trendsOpen = false;
 export function worldKpiPanel(): { element: HTMLElement; update(frame: KpiFrame): void } {
   const element = node("div", "world-kpis-block");
   const list = node("dl", "world-kpis"), caption = node("span");
+  const economyBadge = node("span", "world-kpis-economy");
+  economyBadge.hidden = true;
   const toggle = node("button", "world-kpis-expand hud-chip", "Trends");
   toggle.type = "button";
   toggle.setAttribute("aria-expanded", "false");
   const foot = node("div", "world-kpis-foot");
-  foot.append(caption, toggle);
+  foot.append(caption, economyBadge, toggle);
   element.append(list, foot);
   const cells = new Map(WORLD_KPIS.map(([key, label]) => {
     const cell = node("div", "stat-tile");
@@ -168,6 +180,14 @@ export function worldKpiPanel(): { element: HTMLElement; update(frame: KpiFrame)
       }
       const text = windowText(overall);
       if (caption.textContent !== text) caption.textContent = text;
+      const econ = economyCaption(frame.economy);
+      if (econ) {
+        if (economyBadge.hidden) economyBadge.hidden = false;
+        if (economyBadge.textContent !== econ.text) economyBadge.textContent = econ.text;
+        if (economyBadge.title !== econ.title) economyBadge.title = econ.title;
+      } else if (!economyBadge.hidden) {
+        economyBadge.hidden = true;
+      }
       if (expanded) charts();
     },
   };
