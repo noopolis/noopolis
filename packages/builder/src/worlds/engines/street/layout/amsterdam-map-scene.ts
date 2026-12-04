@@ -4,7 +4,7 @@ import { authoredPublicServices } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 import { cityPlaces } from "../../../shared/layout/city-layout.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { amsterdamMap, type AmsterdamMap } from "./amsterdam-map-data.ts";
+import { amsterdamMap, type AmsterdamMap, type MapWay } from "./amsterdam-map-data.ts";
 import { WAY_TUNNEL } from "./amsterdam-map-format.ts";
 import { WALK_Y } from "./amsterdam-map-levels.ts";
 import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./amsterdam-map-network.ts";
@@ -91,7 +91,7 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
   }
 
   const trams = tramLine(map, [...sites.values()], walks, walkPins);
-  const stops = [...busStops(map, [...sites.values()], walks, drives, walkPins, roadPins), ...trams?.stops ?? []];
+  const stops = [...busStops(map, ways, [...sites.values()], walks, drives, walkPins, roadPins), ...trams?.stops ?? []];
   const gateCurb = pinWalk(arrival)!, gateRide = pinRoad(arrival);
   const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], WALK_Y, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };
   const streetPaths = mapNetwork({ id: project.id, ways, doors, stops, gate, walkPins, roadPins, ...(trams && { track: trams.track }) });
@@ -119,7 +119,7 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
 }
 
 // One bus stop per district: the mapped bus or tram stop nearest its places that stands by a drivable street.
-function busStops(map: AmsterdamMap, sites: MapSite[], walks: WayIndex, drives: WayIndex,
+function busStops(map: AmsterdamMap, ways: readonly MapWay[], sites: MapSite[], walks: WayIndex, drives: WayIndex,
   walkPins: [number, number, number, Point2][], roadPins: [number, number, number, Point2][]): MapStopPin[] {
   const pins: MapStopPin[] = [], used = new Set<string>();
   const byDistrict = new Map<string, Point2[]>();
@@ -136,7 +136,8 @@ function busStops(map: AmsterdamMap, sites: MapSite[], walks: WayIndex, drives: 
     used.add(chosen.stop.name);
     walkPins.push([walk.way, walk.segment, walk.t, walk.at]);
     roadPins.push([chosen.road.way, chosen.road.segment, chosen.road.t, chosen.road.at]);
-    pins.push({ id: "bus/" + district, mode: "bus", walk: walk.at, ride: chosen.road.at });
+    const way = ways[chosen.road.way]!, a = way.points[chosen.road.segment]!, b = way.points[chosen.road.segment + 1] ?? a;
+    pins.push({ id: "bus/" + district, mode: "bus", walk: walk.at, ride: chosen.road.at, heading: [b[0] - a[0], b[1] - a[1]] });
   }
   return pins;
 }
