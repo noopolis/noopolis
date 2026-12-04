@@ -9,14 +9,18 @@ are the source of truth. The zod schemas that check them live in
 | `societies/<slug>/` | society | A world with several organizations living in it. |
 | `organizations/<slug>/` | organization | One chain of command: a Spawnfile `source/` folder (an exported `noopolis.json` or a team Spawnfile), or a default world it is usually shown in. |
 | `teams/<slug>/` | team | One group with no world: a `project.json`, or a subteam of an organization entry. |
+| `layouts/<slug>/` | layout | A world's physical morphology and the engine that draws it (`engine`). Never looks. Street: `city`, `amsterdam`, `metropolis`, `roman-empire`; others: `building`, `summit`, `mind`, `hierarchy`, `graph`. |
 | `skins/<slug>/` | skin | Looks only: engine and art set, vocabulary, vehicle dressing per transport kind (`transport`) and network dressing per network (`networks`, e.g. `{ "rail": { "drawAs": "water" } }`), a name and building model per civic place kind (`places`) and outfits for agents (`characters`). Never behavior. |
 | `behaviors/<slug>/` | behavior | How a world runs: `settings` with `travelModes` and line tuning per kind (`speed`, `dwell`, `fleet`). `modern-city` is today's defaults. |
+| `blueprints/<slug>/` | blueprint | A one-click world preset: one `layout`, one `skin` and optionally one `behavior`. Applying it sets them together; each stays editable apart. Its bundle must match the model's blueprint rule. |
 
 Each entry folder holds `entry.json` (kind, slug, name, description, version,
-Library `order`, `tags`, the `skin` it is drawn in, optionally the `behavior` it
-runs by, and how its world is made)
+Library `order`, `tags`, the `skin` it is drawn in, optionally the `layout` it is
+laid out on (else the skin engine's default) and the `behavior` it runs by, and how
+its world is made)
 and, for an authored world, `project.json` (a `noopolis.design.v1` document).
-Folders inside a kind are flat; categories are `tags`.
+Folders inside a kind are flat; categories are `tags`. Kind folders hold only entry
+folders, so this guide documents them instead of a nested `AGENTS.md`.
 
 - Entries reference each other as `kind/slug`, optionally pinned
   `kind/slug@version`. A composed world lists `includes` (another entry's teams,

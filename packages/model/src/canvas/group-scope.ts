@@ -62,7 +62,7 @@ export function landmarkKind(s: Society, node: GraphNode): LandmarkKind {
   if (node.groupType === "Circle") return "district";
   if (node.groupType === "Organization") {
     if (s.teams.some((t) => t.parentId === node.id && t.groupType === "Organization")) return "campus";
-    return /\bschool\b/i.test(node.name) ? "school" : "office";
+    return "office";
   }
   return "team";
 }

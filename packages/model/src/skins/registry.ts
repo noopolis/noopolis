@@ -13,8 +13,9 @@ export interface SkinRule {
   matchesGroup?: (group: Team) => boolean;
   camera: (project: Society) => SkinCamera;
   keepsRoot: (group: Team) => boolean;
+  // The skin's art set, the only look axis; its registry entry repeats it.
+  artSet: string;
   embeds?: readonly string[];
-  architecture?: boolean;
 }
 
 export interface RendererRegistry<Definition extends SkinRule = SkinRule> {
@@ -25,12 +26,12 @@ export interface RendererRegistry<Definition extends SkinRule = SkinRule> {
   bind: <Mount>(engines: Record<string, Mount>) => (project: Society | null | undefined) => (Definition & { mount: Mount }) | undefined;
 }
 
-// Picks a skin for a project that names none. Only files saved before skins were explicit need it.
-export type SkinDetector = (project: Society, root: Team | undefined) => string | undefined;
+// The skin a project that names none is drawn in, from its declared project type.
+export type SkinDefault = (project: Society) => string;
 
 // The editor, exporter and Node tests can select a skin without loading a drawing engine.
 export function createRendererRegistry<Definition extends SkinRule>(
-  definitions: readonly Definition[], fallbackId: string, detect: SkinDetector,
+  definitions: readonly Definition[], fallbackId: string, byDefault: SkinDefault,
 ): RendererRegistry<Definition> {
   const byId = new Map<string | null | undefined, Definition>();
   for (const definition of definitions) {
@@ -44,7 +45,7 @@ export function createRendererRegistry<Definition extends SkinRule>(
   const resolve = (project: Society | null | undefined): Definition => {
     if (!project) return fallback;
     const root = project.teams.find((team) => team.id === project.rootGroupId);
-    return byId.get(project.sceneRenderer) || byId.get(root?.sceneRenderer) || byId.get(detect(project, root)) || fallback;
+    return byId.get(project.sceneRenderer) || byId.get(root?.sceneRenderer) || byId.get(byDefault(project)) || fallback;
   };
   return Object.freeze({
     all,

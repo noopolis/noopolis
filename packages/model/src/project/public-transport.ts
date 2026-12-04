@@ -1,5 +1,5 @@
 import { parse } from "yaml";
-import { sceneArchitecture } from "./architecture-kits.ts";
+import { resolvedArtSet } from "../world/axes.ts";
 import { rendererRegistry } from "../skins/renderers.ts";
 import type { PublicTransport, Society } from "./schema.ts";
 import type { SimWorld } from "./simfile.ts";
@@ -46,7 +46,7 @@ export function transportCity(project: Society | null | undefined): boolean {
 }
 
 export function modernTransitCity(project: Society): boolean {
-  return transportCity(project) && sceneArchitecture(project) === "modern";
+  return transportCity(project) && resolvedArtSet(project) !== "roman";
 }
 
 export function nativeWorld(project: Partial<Society> | null | undefined): TransportWorld | undefined {

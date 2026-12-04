@@ -1,0 +1,13 @@
+{
+  "kind": "layout",
+  "slug": "metropolis",
+  "name": "Metropolis",
+  "description": "Dense towers on wide avenues, with transit hubs and several districts on one grid.",
+  "version": "0.1.0",
+  "order": 30,
+  "tags": [
+    "street",
+    "dense"
+  ],
+  "engine": "street"
+}

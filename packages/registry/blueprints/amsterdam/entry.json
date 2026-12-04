@@ -1,0 +1,15 @@
+{
+  "kind": "blueprint",
+  "slug": "amsterdam",
+  "name": "Amsterdam",
+  "description": "Amsterdam looks on attached canal-house rows with pedestrian alleys.",
+  "version": "0.1.0",
+  "order": 20,
+  "tags": [
+    "street",
+    "canal",
+    "european"
+  ],
+  "layout": "layout/amsterdam",
+  "skin": "skin/amsterdam"
+}

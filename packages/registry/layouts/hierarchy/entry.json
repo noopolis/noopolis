@@ -1,0 +1,13 @@
+{
+  "kind": "layout",
+  "slug": "hierarchy",
+  "name": "Hierarchy",
+  "description": "Groups orbit their parents as landmarks: the chain of command as a tree.",
+  "version": "0.1.0",
+  "order": 80,
+  "tags": [
+    "hierarchy",
+    "tree"
+  ],
+  "engine": "hierarchy"
+}

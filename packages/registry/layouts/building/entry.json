@@ -1,0 +1,13 @@
+{
+  "kind": "layout",
+  "slug": "building",
+  "name": "Building",
+  "description": "One cutaway building: floors, rooms and desks for an organization.",
+  "version": "0.1.0",
+  "order": 50,
+  "tags": [
+    "building",
+    "interior"
+  ],
+  "engine": "building"
+}

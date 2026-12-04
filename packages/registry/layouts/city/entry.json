@@ -1,0 +1,13 @@
+{
+  "kind": "layout",
+  "slug": "city",
+  "name": "City",
+  "description": "An open street grid of detached blocks, parks and a canal, with car lanes, bike lanes and sidewalks.",
+  "version": "0.1.0",
+  "order": 10,
+  "tags": [
+    "street",
+    "grid"
+  ],
+  "engine": "street"
+}

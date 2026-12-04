@@ -1,0 +1,13 @@
+{
+  "kind": "layout",
+  "slug": "graph",
+  "name": "Graph",
+  "description": "Groups and agents as a relationship graph on the hierarchy engine.",
+  "version": "0.1.0",
+  "order": 90,
+  "tags": [
+    "hierarchy",
+    "graph"
+  ],
+  "engine": "hierarchy"
+}

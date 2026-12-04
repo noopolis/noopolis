@@ -19,50 +19,30 @@ export const isDelegation = (g: Team): boolean =>
   /(?:member country|regional union(?: member)?) at the G(?:7|20) table\./i.test(g.description);
 
 const streetModels = Object.freeze(["city", "metropolis", "building", "summit"]);
+const street = { engine: "street", embeds: streetModels, camera: () => ({ ...cityHome, orthographic: false }), keepsRoot: isHousehold } as const;
 
-// The skin a project without an explicit skin gets. Files saved before every registry project named
-// its skin rely on this; the checks run in this order and the first match wins.
-export function detectSkin(s: Society, root: Team | undefined): string | undefined {
-  if (root?.groupType === "Mind") return "mind";
-  if (s.teams.some((t) => (!t.parentId || t.parentId === root?.id) && isDelegation(t))) return "summit";
-  if (isHousehold(root) || (!root && s.projectType !== "organization" &&
-      (hasCity(s) || (s.projectType === "society" && (s.teams.length || !s.people.length))))) return "city";
-  if (s.projectType === "organization" || root?.groupType === "Organization" || (s.projectType === "team" && s.people.length > 0))
-    return "building";
-  return undefined;
-}
-
-// One rule per skin id. Each registry skin entry names one of these.
+// One rule per skin id. Each registry skin entry names one of these and repeats its engine and art set.
+// A skin is looks only: its art set is the one look axis; the layout a world is laid out on is chosen apart.
 export const skinRules: readonly SkinRule[] = [
-  { id: "mind", engine: "building", camera: () => mindHome, keepsRoot: () => true, matchesGroup: (t) => t.groupType === "Mind" },
-  { id: "summit", engine: "building", camera: () => isometric, keepsRoot: () => true },
-  {
-    id: "city", engine: "street", embeds: streetModels, camera: () => ({ ...cityHome, orthographic: false }),
-    keepsRoot: isHousehold, matchesGroup: isHousehold,
-  },
-  {
-    id: "amsterdam", engine: "street", embeds: streetModels, camera: () => ({ ...cityHome, orthographic: false }),
-    keepsRoot: isHousehold,
-  },
-  {
-    id: "berlin", engine: "street", embeds: streetModels, camera: () => ({ ...cityHome, orthographic: false }),
-    keepsRoot: isHousehold,
-  },
-  {
-    id: "tokyo", engine: "street", embeds: streetModels, camera: () => ({ ...cityHome, orthographic: false }),
-    keepsRoot: isHousehold,
-  },
-  {
-    id: "metropolis", engine: "street", embeds: streetModels, camera: () => ({ ...cityHome, orthographic: false }),
-    keepsRoot: isHousehold, architecture: true,
-  },
-  { id: "roman-empire", engine: "street", embeds: streetModels, camera: () => romanEmpireHome, keepsRoot: () => false, architecture: true },
-  { id: "building", engine: "building", camera: () => isometric, keepsRoot: () => true, matchesGroup: (t) => t.groupType === "Organization" },
-  { id: "hierarchy", engine: "hierarchy", camera: (s) => ({ orthographic: false, ...projectCamera(s) }), keepsRoot: () => false },
+  { id: "mind", engine: "building", artSet: "robot-head", camera: () => mindHome, keepsRoot: () => true, matchesGroup: (t) => t.groupType === "Mind" },
+  { id: "summit", engine: "building", artSet: "summit-hall", camera: () => isometric, keepsRoot: () => true },
+  { id: "city", ...street, artSet: "modern", matchesGroup: isHousehold },
+  { id: "amsterdam", ...street, artSet: "amsterdam" },
+  { id: "berlin", ...street, artSet: "berlin" },
+  { id: "tokyo", ...street, artSet: "tokyo" },
+  { id: "metropolis", ...street, artSet: "modern" },
+  { id: "roman-empire", ...street, artSet: "roman", camera: () => romanEmpireHome, keepsRoot: () => false },
+  { id: "building", engine: "building", artSet: "office", camera: () => isometric, keepsRoot: () => true, matchesGroup: (t) => t.groupType === "Organization" },
+  { id: "hierarchy", engine: "hierarchy", artSet: "orbit", camera: (s) => ({ orthographic: false, ...projectCamera(s) }), keepsRoot: () => false },
 ];
 
+// The skin a project that names none is drawn in, by its declared project type only. Never guessed from names
+// or contents: every bundled project and every project the editor creates names its skin.
+const typeSkins: Readonly<Record<string, string>> = Object.freeze({ society: "city", organization: "building", team: "building" });
+export const defaultSkin = (project: Society): string => typeSkins[project.projectType ?? "society"] ?? fallbackSkin;
+
 export const fallbackSkin = "hierarchy";
-export const rendererRegistry = createRendererRegistry(skinRules, fallbackSkin, detectSkin);
+export const rendererRegistry = createRendererRegistry(skinRules, fallbackSkin, defaultSkin);
 
 // Skins drawn by the cutaway building engine: offices, summit halls and minds.
 export const isBuildingSkin = (id: string | null | undefined): boolean => rendererRegistry.get(id)?.engine === "building";

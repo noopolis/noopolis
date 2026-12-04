@@ -1,0 +1,14 @@
+{
+  "kind": "layout",
+  "slug": "amsterdam",
+  "name": "Amsterdam canal rows",
+  "description": "Attached zero-gap canal-house rows along grachten, with narrow pedestrian-only steegjes alleys and tight clinker streets.",
+  "version": "0.1.0",
+  "order": 20,
+  "tags": [
+    "street",
+    "canal",
+    "attached"
+  ],
+  "engine": "street"
+}

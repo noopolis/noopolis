@@ -5,7 +5,6 @@
     "name": "Roman Empire",
     "projectType": "society",
     "sceneRenderer": "roman-empire",
-    "cityArchitecture": "roman",
     "description": "Follow families and workplaces from Rome to Ostia and Pompeii. This fictional society uses a schematic map inspired by Roman Italy.",
     "prompt": "# Roman Empire\n\nA fictional society inspired by Roman Italy. Neighbors, families and colleagues share news and coordinate their work in the cities they call home.\n",
     "teams": [
@@ -32,7 +31,8 @@
         "dynamics": "",
         "groupType": "Circle",
         "mapSymbol": "district",
-        "sceneRenderer": "metropolis"
+        "sceneRenderer": "roman-empire",
+        "worldLayout": "metropolis"
       },
       {
         "id": "rome-household",
@@ -160,7 +160,8 @@
         "dynamics": "",
         "groupType": "Circle",
         "mapSymbol": "district",
-        "sceneRenderer": "metropolis"
+        "sceneRenderer": "roman-empire",
+        "worldLayout": "metropolis"
       },
       {
         "id": "ostia-household",
@@ -210,7 +211,8 @@
         "dynamics": "",
         "groupType": "Circle",
         "mapSymbol": "district",
-        "sceneRenderer": "metropolis"
+        "sceneRenderer": "roman-empire",
+        "worldLayout": "metropolis"
       },
       {
         "id": "pompeii-household",

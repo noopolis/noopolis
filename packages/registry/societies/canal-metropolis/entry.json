@@ -11,6 +11,7 @@
     "transit"
   ],
   "skin": "skin/metropolis",
+  "layout": "layout/metropolis",
   "world": {
     "generator": "canal-metropolis",
     "params": {

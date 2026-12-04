@@ -1,0 +1,15 @@
+{
+  "kind": "blueprint",
+  "slug": "roman-empire",
+  "name": "Roman Empire",
+  "description": "Roman looks on the regional Roman Empire layout, run by historical Roman travel.",
+  "version": "0.1.0",
+  "order": 60,
+  "tags": [
+    "street",
+    "historical"
+  ],
+  "layout": "layout/roman-empire",
+  "skin": "skin/roman-empire",
+  "behavior": "behavior/historical-rome"
+}

@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { emptySociety, teamFields } from "../project/model.ts";
 import type { Society, Team } from "../project/schema.ts";
 import { sceneKind } from "../project/scene-kind.ts";
-import { detectSkin, rendererRegistry } from "./renderers.ts";
+import { defaultSkin, rendererRegistry } from "./renderers.ts";
 
 const project = (type: string | undefined, root?: Team, ...teams: Team[]): Society => {
-  const s = emptySociety("Old file");
+  const s = emptySociety("Unnamed skin");
   if (type) s.projectType = type;
   if (root) {
     s.teams.push(root);
@@ -16,29 +16,33 @@ const project = (type: string | undefined, root?: Team, ...teams: Team[]): Socie
   return s;
 };
 
-test("files saved without a skin keep today's detection, in its order", () => {
+test("a project that names no skin is drawn by its declared type, never guessed from its contents", () => {
   const mind = { ...teamFields("self", "Self"), groupType: "Mind" };
   const delegation = { ...teamFields("france", "France"), summitRole: "delegation" };
-  const office = { ...teamFields("desk", "Desk"), groupType: "Organization" };
   const home = { ...teamFields("home", "Home"), groupType: "Household" };
-  assert.equal(sceneKind(project("team", mind)), "mind");
-  assert.equal(sceneKind(project(undefined, undefined, delegation, home)), "summit");
+  assert.equal(sceneKind(project(undefined, undefined, delegation, home)), "city");
   assert.equal(sceneKind(project("society")), "city");
-  assert.equal(sceneKind(project("team", home)), "city");
-  assert.equal(sceneKind(project("organization", office)), "building");
-  assert.equal(sceneKind(project("team", teamFields("crew", "Crew"))), "hierarchy");
-  assert.equal(detectSkin(project("team", teamFields("crew", "Crew")), undefined), undefined);
+  assert.equal(sceneKind(project("organization", { ...teamFields("desk", "Desk"), groupType: "Organization" })), "building");
+  assert.equal(sceneKind(project("team", mind)), "building", "a mind names its skin; nothing reads the group type");
+  assert.equal(defaultSkin(project("team", home)), "building");
 });
 
-test("an explicit skin on the project or its root wins over detection", () => {
+test("an explicit skin on the project or its root wins over the type default", () => {
   const home = { ...teamFields("home", "Home"), groupType: "Household" };
   const s = project("team", home);
-  s.sceneRenderer = "building";
-  assert.equal(sceneKind(s), "building");
+  s.sceneRenderer = "city";
+  assert.equal(sceneKind(s), "city");
   delete s.sceneRenderer;
   home.sceneRenderer = "metropolis";
   assert.equal(sceneKind(s), "metropolis");
   home.sceneRenderer = "atlantis";
-  assert.equal(sceneKind(s), "city", "an unknown name falls back to detection");
+  assert.equal(sceneKind(s), "building", "an unknown name falls back to the type default");
   assert.equal(rendererRegistry.resolve(null).id, "hierarchy");
+});
+
+test("each skin rule carries its art set, the only look axis", () => {
+  const art = Object.fromEntries(rendererRegistry.all.map((skin) => [skin.id, skin.artSet]));
+  assert.equal(art["city"], "modern");
+  assert.equal(art["amsterdam"], "amsterdam");
+  assert.equal(art["roman-empire"], "roman");
 });

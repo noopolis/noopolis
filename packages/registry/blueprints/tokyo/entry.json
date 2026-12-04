@@ -1,0 +1,14 @@
+{
+  "kind": "blueprint",
+  "slug": "tokyo",
+  "name": "Tokyo",
+  "description": "Tokyo looks on the City street grid.",
+  "version": "0.1.0",
+  "order": 40,
+  "tags": [
+    "street",
+    "asian"
+  ],
+  "layout": "layout/city",
+  "skin": "skin/tokyo"
+}

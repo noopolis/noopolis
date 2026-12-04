@@ -1,7 +1,8 @@
 // Registry entries: one manifest per folder packages/registry/<kinds>/<slug>/entry.json.
 // Kinds: a society is a world with several organizations in it, an organization is one chain of
-// command (it may carry a default world), a team is one group with no world, a skin is a costume and a
-// behavior is how a world runs.
+// command (it may carry a default world), a team is one group with no world, a layout is a world's physical
+// morphology, a skin is a costume (looks only), a behavior is how a world runs and a blueprint bundles one
+// layout, one skin and optionally one behavior into a one-click world preset.
 import { z } from "zod";
 import { behaviorSettingsSchema } from "../behavior/behavior.ts";
 import { transportKindIds, transportNetworks } from "../skins/transport-kinds.ts";
@@ -13,21 +14,22 @@ export const engineIds = ["street", "building", "hierarchy"] as const;
 export type EngineId = (typeof engineIds)[number];
 
 export const REGISTRY_FORMAT = "noopolis.registry.v2";
-export const registryKinds = ["society", "organization", "team", "skin", "behavior"] as const;
+export const registryKinds = ["society", "organization", "team", "layout", "skin", "behavior", "blueprint"] as const;
 export type RegistryKind = (typeof registryKinds)[number];
 export const kindFolders: Readonly<Record<RegistryKind, string>> = Object.freeze({
-  society: "societies", organization: "organizations", team: "teams", skin: "skins", behavior: "behaviors",
+  society: "societies", organization: "organizations", team: "teams", layout: "layouts", skin: "skins", behavior: "behaviors",
+  blueprint: "blueprints",
 });
 // Older CLI spellings of the kinds.
 export const kindAliases: Readonly<Record<string, RegistryKind>> = Object.freeze({
   societies: "society", org: "organization", organisation: "organization", organizations: "organization",
-  teams: "team", skins: "skin", behaviors: "behavior",
+  teams: "team", layouts: "layout", skins: "skin", behaviors: "behavior", blueprints: "blueprint",
 });
 
 const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use a lowercase, hyphenated slug.");
 const semver = /^\d+\.\d+\.\d+$/;
 // kind/slug, optionally pinned: organization/local-newsroom@0.1.0
-const refPattern = /^(society|organization|team|skin|behavior)\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:@(\d+\.\d+\.\d+))?$/;
+const refPattern = /^(society|organization|team|layout|skin|behavior|blueprint)\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:@(\d+\.\d+\.\d+))?$/;
 export const entryRefSchema = z.string().regex(refPattern, "Reference an entry as kind/slug or kind/slug@version.");
 const refTo = (kind: RegistryKind) => entryRefSchema.refine((ref) => ref.startsWith(kind + "/"), "Reference a " + kind + ".");
 
@@ -78,8 +80,9 @@ const common = {
   tags: z.array(slug),
 };
 
-// How projects created from an entry run, when not today's defaults.
-const runs = { behavior: refTo("behavior").optional() };
+// How projects created from an entry run, when not today's defaults, and the layout their world is laid out
+// on when it is not the skin engine's default layout.
+const runs = { behavior: refTo("behavior").optional(), layout: refTo("layout").optional() };
 
 export const societyEntrySchema = z.strictObject({
   kind: z.literal("society"), ...common, skin: refTo("skin"), ...runs, world: worldSchema,
@@ -122,17 +125,31 @@ export const skinEntrySchema = z.strictObject({
   characters: characterDressingSchema.optional(),
 });
 
+// A layout: a world's physical morphology (parcels, streets, canals), drawn by one engine. Never looks.
+export const layoutEntrySchema = z.strictObject({
+  kind: z.literal("layout"), ...common, engine: z.enum(engineIds),
+});
+
+// A blueprint: a one-click world preset bundling one layout, one skin and optionally one behavior.
+export const blueprintEntrySchema = z.strictObject({
+  kind: z.literal("blueprint"), ...common, layout: refTo("layout"), skin: refTo("skin"), behavior: refTo("behavior").optional(),
+});
+
 // A behavior preset: reusable settings for how a world runs. A skin never carries any.
 export const behaviorEntrySchema = z.strictObject({
   kind: z.literal("behavior"), ...common, settings: behaviorSettingsSchema,
 });
 
-export const registryEntrySchema = z.union([societyEntrySchema, organizationEntrySchema, teamEntrySchema, skinEntrySchema, behaviorEntrySchema]);
+export const registryEntrySchema = z.union([
+  societyEntrySchema, organizationEntrySchema, teamEntrySchema, layoutEntrySchema, skinEntrySchema, behaviorEntrySchema, blueprintEntrySchema,
+]);
 export type SocietyEntry = z.infer<typeof societyEntrySchema>;
 export type OrganizationEntry = z.infer<typeof organizationEntrySchema>;
 export type TeamEntry = z.infer<typeof teamEntrySchema>;
 export type SkinEntry = z.infer<typeof skinEntrySchema>;
 export type BehaviorEntry = z.infer<typeof behaviorEntrySchema>;
+export type LayoutEntry = z.infer<typeof layoutEntrySchema>;
+export type BlueprintEntry = z.infer<typeof blueprintEntrySchema>;
 export type RegistryEntry = z.infer<typeof registryEntrySchema>;
 export type World = z.infer<typeof worldSchema>;
 export type AuthoredWorld = z.infer<typeof authoredWorldSchema>;
@@ -159,8 +176,9 @@ export function parseRegistryIndex(input: unknown): RegistryIndex {
 /** Every reference an entry makes to another entry. */
 export function entryRefs(entry: RegistryEntry): string[] {
   if (entry.kind === "skin") return [entry.preview];
-  if (entry.kind === "behavior") return [];
-  const refs = [entry.skin, ...(entry.behavior ? [entry.behavior] : [])];
+  if (entry.kind === "behavior" || entry.kind === "layout") return [];
+  if (entry.kind === "blueprint") return [entry.layout, entry.skin, ...(entry.behavior ? [entry.behavior] : [])];
+  const refs = [entry.skin, ...(entry.behavior ? [entry.behavior] : []), ...(entry.layout ? [entry.layout] : [])];
   if (entry.kind === "team" && entry.subteam) refs.push(entry.subteam.of);
   const world = entry.world;
   if (world && "file" in world) refs.push(...(world.includes ?? []).map((include) => include.ref));
