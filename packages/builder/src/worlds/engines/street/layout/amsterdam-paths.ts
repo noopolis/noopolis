@@ -1,10 +1,12 @@
 import { canalWidth, crossStreetHalf } from "../../../shared/layout/amsterdam-layout.ts";
 import type { CanalBelt } from "../../../shared/layout/city-layout-types.ts";
-import { addLine, axisNetwork, shifted, StreetGraph, trafficLanes } from "../../../shared/layout/street-paths-graph.ts";
+import { addLine, axisNetwork, StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
 import type { StreetLine } from "../../../shared/layout/street-paths-graph.ts";
 import { connectStreetGate, streetNetwork } from "./street-network.ts";
 import { prepareStreetParking } from "./street-parking.ts";
 import type { Point2, Point3, StreetNetwork, StreetPort, StreetStop } from "./street-path-types.ts";
+import { canalRoads, canalCycleways, collectorZ as collector } from "./amsterdam-lanes.ts";
+import { bridgeClass, canalWaterways } from "./amsterdam-water.ts";
 import { gridRoadSections } from "./street-road-sections.ts";
 import { drawn } from "./street-scene.ts";
 import type { NeighborhoodLayout, StreetBuilding } from "./street-scene.ts";
@@ -13,9 +15,7 @@ import { prepareWalkways } from "./street-walkways.ts";
 export const bridgeHalfSpan = canalWidth / 2 + .55;
 export const quayRoadOffset = canalWidth / 2 + 1.94;
 export const bridgeSidewalkOffset = 1.17;
-const railZ = -23.15;
 const halfCanal = canalWidth / 2;
-const laneOffset = .47;
 const roadY = .28;
 const walkY = .33;
 const point = (x: number, z: number, y = walkY): Point3 => [x, y, z];
@@ -27,16 +27,16 @@ export function bridgeStations(z: number): number[] {
 // Bridge crown and ramp are shared by the rendered deck and the route graph.
 export function bridgeGrade(z: number, canalZ: number): number {
   const ratio = (z - canalZ) / bridgeHalfSpan;
-  return roadY + .61 * Math.max(0, 1 - ratio * ratio);
+  return roadY + 1.16 * Math.max(0, 1 - ratio * ratio);
 }
 
 export function amsterdamPaths(city: NeighborhoodLayout, belt: CanalBelt, roman: boolean): StreetNetwork {
   const streets: StreetLine[] = [], footways: StreetLine[] = [], roadPins: Point2[] = [], walkPins: Point2[] = [];
   const links: { from: Point3; to: Point3; surface: string }[] = [];
   const ports = new Map<string, StreetPort>();
-  const stops: Record<"bus" | "rail", StreetStop[]> = { bus: [], rail: [] };
+  const stops: Record<"bus" | "rail" | "boat", StreetStop[]> = { bus: [], rail: [], boat: [] };
   const track = new StreetGraph();
-  const street = (x: number, z: number, xx: number, zz: number) => addLine(streets, x, z, xx, zz, "road");
+  const street = (x: number, z: number, xx: number, zz: number, surface = "shared-street") => addLine(streets, x, z, xx, zz, surface);
   const walk = (x: number, z: number, xx: number, zz: number, surface = "sidewalk") => addLine(footways, x, z, xx, zz, surface);
   function link(from: Point3, to: Point3, surface: string) {
     links.push({ from, to, surface });
@@ -48,16 +48,16 @@ export function amsterdamPaths(city: NeighborhoodLayout, belt: CanalBelt, roman:
     return canal?.crossings.some(cross => Math.abs(x - cross) <= crossStreetHalf + .01) ? bridgeGrade(z, canal.z) : roadY;
   };
 
-  function transfer(id: string, x: number, quay: number, road: number, side: number) {
-    const curb = point(x, quay), ride = shifted(point(x, road, roadY), side, 0, laneOffset);
+  function transfer(id: string, x: number, quay: number, road: number) {
+    const curb = point(x, quay), ride = point(x, road, roadY);
     roadPins.push([x, road]);
     link(curb, ride, "boarding");
     return { id, walk: curb, ride };
   }
 
-  function connectPlace(p: StreetBuilding, quay: number, road: number, side: number) {
+  function connectPlace(p: StreetBuilding, quay: number, road: number) {
     const [x, , z] = p.entrance;
-    const { ride } = transfer(p.id, x, quay, road, side);
+    const { ride } = transfer(p.id, x, quay, road);
     const curb = point(x, quay);
     const approach = point(x, z + (quay - z) * .68);
     link(curb, approach, "entrance");
@@ -68,12 +68,14 @@ export function amsterdamPaths(city: NeighborhoodLayout, belt: CanalBelt, roman:
   }
 
   // Register each bridge between its two occupied quays first.
-  for (const { z, crossings } of belt.canals) {
+  for (const canal of belt.canals) {
+    const { z, crossings } = canal;
     const low = z - quayRoadOffset, high = z + quayRoadOffset;
     for (const x of crossings) {
-      street(x, low, x, high);
+      const surface = bridgeClass(canal, x);
+      street(x, low, x, high, surface);
       const wx = x + bridgeSidewalkOffset;
-      walk(wx, z - bridgeHalfSpan, wx, z + bridgeHalfSpan, "bridge");
+      walk(wx, z - bridgeHalfSpan, wx, z + bridgeHalfSpan, surface);
       for (const bridgeZ of bridgeStations(z)) {
         roadPins.push([x, bridgeZ]);
         walkPins.push([wx, bridgeZ]);
@@ -105,29 +107,28 @@ export function amsterdamPaths(city: NeighborhoodLayout, belt: CanalBelt, roman:
       for (const side of [-1, 1]) {
         const quay = block.z + side * 1.5;
         walk(left + bridgeSidewalkOffset, quay, right + bridgeSidewalkOffset, quay);
-        for (const p of [...block.homes, ...block.civic]) if (p.side === side) connectPlace(drawn(p), quay, block.z, side);
+        for (const p of [...block.homes, ...block.civic]) if (p.side === side) connectPlace(drawn(p), quay, block.z);
       }
       continue;
     }
     for (const { side, quay, alleyX, gardenZ, inland } of fronts) {
       const canal = block.z, road = canal + side * quayRoadOffset, end = canal + side * bridgeHalfSpan;
       const wl = left + bridgeSidewalkOffset, wr = right + bridgeSidewalkOffset;
-      street(left, road, right, road);
+      street(left, road, right, road, "quay");
       walk(wl, quay, wr, quay);
       for (const x of [left, right]) {
         const wx = x + bridgeSidewalkOffset;
         walk(wx, end, wx, inland);
         extend(x, road);
       }
-      // The gardens have a walk of their own. Alley links make it useful
-      // between the two quays of an island as well as from its cross streets.
-      walk(wl, gardenZ, wr, gardenZ, "courtyard");
+      // The public court starts at the alley. Private gardens lie to its west.
+      walk(alleyX, gardenZ, wr, gardenZ, "courtyard");
       if (belt.alleys) walk(alleyX, quay, alleyX, gardenZ, "alley");
-      for (const p of [...block.homes, ...block.civic]) if (p.side === side) connectPlace(drawn(p), quay, road, side);
-      const stopX = right - (right - left) * .17;
-      const stop = transfer("bus/" + block.x + "/" + canal + "/" + side, stopX, quay, road, side);
-      stops.bus.push(stop);
-      if (!ports.has(block.district.id)) ports.set(block.district.id, { walk: stop.walk, drive: stop.ride });
+      for (const p of [...block.homes, ...block.civic]) if (p.side === side) connectPlace(drawn(p), quay, road);
+      if (!ports.has(block.district.id)) {
+        const entry = transfer(block.district.id, right - (right-left)*.17, quay, road);
+        ports.set(block.district.id, { walk: entry.walk, drive: entry.ride });
+      }
     }
   }
 
@@ -144,8 +145,8 @@ export function amsterdamPaths(city: NeighborhoodLayout, belt: CanalBelt, roman:
       walk(wx, a, wx, b);
     }
     if (first.crossings.includes(x)) {
-      street(x, -19.2, x, first.z - quayRoadOffset);
-      walk(x + bridgeSidewalkOffset, -21.2, x + bridgeSidewalkOffset, first.z - bridgeHalfSpan);
+      street(x, collector, x, first.z - quayRoadOffset);
+      walk(x + bridgeSidewalkOffset, collector - 1.4, x + bridgeSidewalkOffset, first.z - bridgeHalfSpan);
     }
     if (last.crossings.includes(x) && inland.length) {
       const far = Math.min(...inland.map(block => block.z - 7.9));
@@ -154,24 +155,65 @@ export function amsterdamPaths(city: NeighborhoodLayout, belt: CanalBelt, roman:
   }
 
   const outer = first.crossings.at(-1)!;
-  street(0, -19.2, outer, -19.2);
-  walk(bridgeSidewalkOffset, -21.2, outer + bridgeSidewalkOffset, -21.2);
-  const railEnds = [bridgeSidewalkOffset, outer + bridgeSidewalkOffset];
-  const railMarks = [railEnds[0]!, ...first.crossings.slice(0, -1).flatMap((x, i) => {
-    const width = first.crossings[i + 1]! - x;
-    return [.23, .77].map(fraction => x + width * fraction);
-  }), railEnds[1]!];
-  for (let i = 1; i < railMarks.length; i++) track.link(point(railMarks[i - 1]!, railZ, .31), point(railMarks[i]!, railZ, .31), "track");
-  for (const [i, x] of railMarks.slice(1, -1).entries()) {
-    const platform = point(x, railZ + .66, .39), ride = point(x, railZ, .31);
-    link(point(x, -21.2), platform, "footpath");
-    link(platform, ride, "boarding");
-    stops.rail.push({ id: "rail/" + i, walk: platform, ride });
+  // A return street behind the southern gardens closes the one-way quay circuit.
+  const back = last.z + 23.6;
+  for (const x of last.crossings) street(x, last.z + quayRoadOffset, x, back);
+  street(0, back, outer, back);
+
+  // The park occupies the unbuilt cell and has a public walk from either cross street.
+  if (belt.park) {
+    const { left, right, z } = belt.park;
+    for (const side of [-1, 1]) {
+      const quay = z + side * 9.45;
+      street(left, z + side * quayRoadOffset, right, z + side * quayRoadOffset, "quay");
+      walk(left + bridgeSidewalkOffset, quay, right + bridgeSidewalkOffset, quay);
+      for (const x of [left, right]) walk(x + bridgeSidewalkOffset, z + side * bridgeHalfSpan, x + bridgeSidewalkOffset, quay);
+      const pathZ = z + side * 13.3;
+      walk(left + 3, quay, left + 3, pathZ, "park-path");
+      walk(left + 3, pathZ, right - 3, pathZ, "park-path");
+      walk(right - 3, pathZ, right - 3, quay, "park-path");
+    }
+    const before = belt.canals.at(-2)!;
+    street(right, before.z + quayRoadOffset, right, z - quayRoadOffset);
+    walk(right + bridgeSidewalkOffset, before.z + 9.45, right + bridgeSidewalkOffset, z - 9.45);
   }
 
-  const gate = point(city.bounds[1], -21.2);
-  link(point(outer + bridgeSidewalkOffset, -21.2), gate, "sidewalk");
-  const gateLanes = [-1, 1].map(side => shifted(point(outer, -19.2, roadY), side, 0, laneOffset));
+  const outside = collector - 3.6;
+  for (const z of [collector, outside]) street(0, z, outer, z, "ring-road");
+  for (const x of [0, outer]) street(x, outside, x, collector, "ring-road");
+  walk(0, collector - 1.4, outer + bridgeSidewalkOffset, collector - 1.4);
+  for (const fraction of [.18, .82]) {
+    const x = fraction * outer;
+    stops.bus.push(transfer("bus/ring/" + fraction, x, collector - 1.4, collector));
+  }
+
+  const tramX = first.crossings.length > 2 ? first.crossings[1]! : undefined;
+  if (tramX !== undefined) {
+    const marks = belt.canals.flatMap(c => [c.z - 9.45, ...bridgeStations(c.z), c.z + 9.45]);
+    for (let i = 1; i < marks.length; i++) {
+      const a = marks[i-1]!, b = marks[i]!;
+      track.link(point(tramX, a, roadHeight(tramX, a)), point(tramX, b, roadHeight(tramX, b)), "tram-street");
+    }
+    for (const canal of belt.canals) for (const side of [-1, 1]) {
+      const z = canal.z + side * 9.45, ride = point(tramX, z, roadY), platform = point(tramX + bridgeSidewalkOffset, z);
+      link(platform, ride, "boarding");
+      stops.rail.push({ id: "rail/" + canal.name + "/" + side, walk: platform, ride });
+    }
+  } else {
+    // The pilot has only two bridges. Its local tram serves the collector frontage.
+    const z = collector + 1.8;
+    const marks = [.2 * outer, .8 * outer];
+    track.link(point(marks[0]!, z, .31), point(marks[1]!, z, .31), "tram-street");
+    for (const x of marks) {
+      const platform = point(x, collector - 1.4), ride = point(x, z, .31);
+      link(platform, ride, "crossing");
+      stops.rail.push({ id: "rail/" + x, walk: platform, ride });
+    }
+  }
+  const river = canalWaterways(belt, link, stops.boat, 9.45);
+  const gate = point(city.bounds[1], collector - 1.4);
+  link(point(outer + bridgeSidewalkOffset, collector - 1.4), gate, "sidewalk");
+  const gateLanes = [point(outer, collector, roadY)];
   const center = axisNetwork(streets, roadPins, roadHeight);
   const isBridge = (points: Point3[], vertical: boolean) => vertical && belt.canals.some(c =>
     points[0]![2] < c.z && points.at(-1)![2] > c.z && c.crossings.includes(points[0]![0]));
@@ -179,12 +221,14 @@ export function amsterdamPaths(city: NeighborhoodLayout, belt: CanalBelt, roman:
     (points, vertical) => isBridge(points, vertical) && "Canal bridge");
   const feet = axisNetwork(footways, walkPins, (x, z) => span(z) ? roadHeight(x, z) + .035 : walkY);
   for (const { from, to, surface } of links) feet.link(from, to, surface);
-  const network = streetNetwork({ walk: feet, road: trafficLanes(center, laneOffset), roads, track, ports, stops,
+  const road = canalRoads(center, belt);
+  const network = streetNetwork({ walk: feet, road, roads, track, river, ports, stops,
     gate, gateLanes, roman, roadHeight });
   for (const section of roads) if (section.label.startsWith("Canal bridge")) section.surface = "bridge";
   prepareWalkways(network, city.places.values());
   connectStreetGate(network, city.id, gate, gateLanes);
   prepareStreetParking(network, { scale: .7, area: city.id, bounds: city.bounds, buildings: city.places.values(),
     waterBands: belt.canals.map(({ left, right, z }) => ({ left, right, z, halfWidth: halfCanal })) });
+  network.bike = canalCycleways(center, network.road, belt);
   return network;
 }

@@ -13,6 +13,7 @@ const composedClearance = new WeakMap<StreetNetwork, ParkingClearance>();
 export interface StreetNetworkParts {
   walk?: StreetNetwork["walk"];
   road?: StreetNetwork["road"];
+  bike?: StreetNetwork["road"];
   track?: StreetNetwork["track"];
   river?: StreetNetwork["river"];
   ports?: Map<string, StreetPort>;
@@ -64,6 +65,8 @@ export function connectStreetGate(network: StreetNetwork, id: string, walk: Poin
   for (const lane of lanes) {
     network.road.link(lane, gate, "junction");
     network.road.link(gate, lane, "junction");
+    network.bike?.link(lane, gate, "junction");
+    network.bike?.link(gate, lane, "junction");
   }
 }
 
@@ -71,9 +74,18 @@ export function composeStreetNetwork(target: StreetNetwork, source: StreetNetwor
   prepareStreetParking(target);
   prepareStreetParking(source);
   prepareWalkways(source);
+  if (source.bike || target.bike) {
+    if (!target.bike) {
+      target.bike = new StreetGraph(true);
+      for (const edge of target.road.edges) target.bike.link(edge.from, edge.to, edge.surface, edge.section, edge);
+    }
+    const graph = source.bike ?? source.road;
+    for (const node of graph.nodes.values()) for (const edge of node.out.values())
+      target.bike.link(transform(edge.from), transform(edge.to), edge.surface, edge.section && scopedSection(edge.section, scope), edge);
+  }
   for (const name of ["walk", "road", "track", "river"] as const)
     for (const edge of source[name].edges)
-      target[name].link(transform(edge.from), transform(edge.to), edge.surface, edge.section && scopedSection(edge.section, scope));
+      target[name].link(transform(edge.from), transform(edge.to), edge.surface, edge.section && scopedSection(edge.section, scope), edge);
   for (const kind of ["roads", "walkways"] as const)
     for (const section of source[kind] || []) target[kind].push(placeRoad(section, scope, transform, name));
   for (const [id, port] of source.ports) {
@@ -119,6 +131,8 @@ export function joinRegionalPaths(
     for (let i = 1; i < road.length; i++) {
       const a = road[i - 1]!, b = road[i]!;
       network.walk.link(a, b, "regional-road", "walk/" + id);
+      network.bike?.link(a, b, "regional-road", id);
+      network.bike?.link(b, a, "regional-road", id);
       network.road.link(a, b, "regional-road", id);
       network.road.link(b, a, "regional-road", id);
     }

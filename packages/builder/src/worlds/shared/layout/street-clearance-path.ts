@@ -46,7 +46,8 @@ function stations(path: SampledPath, fromDoor: boolean | undefined, toDoor: bool
     const begin = metres;
     metres += leg.length;
     if (begin >= range.end || metres <= range.start) continue;
-    if (["lane", "road", "junction", "regional-road"].includes(leg.surface ?? "")) {
+    if (["lane", "road", "junction", "regional-road", "quay", "shared-street", "ring-road",
+      "access-bridge", "bike-path", "bike-bridge", "tram-street"].includes(leg.surface ?? "")) {
       start ??= round(progress(begin), pScale);
       end = round(progress(metres), pScale);
     }

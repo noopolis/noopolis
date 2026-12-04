@@ -31,11 +31,13 @@ function direction({ from, to }: RoadLeg): Point3 | null {
 
 // Pins for doors and bus stops split an otherwise straight lane. A corner can
 // use the whole approach, while a change in bridge elevation stays a real vertex.
+const linearSurfaces = new Set(["lane", "bike-path", "quay", "ring-road", "shared-street", "access-bridge", "tram-street", "bike-bridge"]);
+
 function collectLanes(legs: RoadLeg[]): RoadLeg[] {
   const run: RoadLeg[] = [];
   for (const leg of legs) {
     const previous = run.at(-1);
-    if (leg.surface === "lane" && previous?.surface === "lane" && sameRide(previous, leg)) {
+    if (leg.surface && linearSurfaces.has(leg.surface) && previous?.surface === leg.surface && sameRide(previous, leg)) {
       const chord = span(previous.from, leg.to);
       if (Math.abs(chord - previous.length - leg.length) < .000001) {
         run[run.length - 1] = { ...previous, to: leg.to, length: chord };

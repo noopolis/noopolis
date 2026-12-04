@@ -62,15 +62,15 @@ export function createStreetRouter(city: RouterCity): StreetRoute {
   const trips = new Map<string, SampledPath | null>(),
     searches = new Map<StreetGraph, Map<string, StreetPaths>>(), bySite = new Map<string, StreetParkingBay[]>();
   const physicalSite = (id: string): string => network?.ports.has(id) ? id : city.places?.get(id)?.building?.id ?? id;
-  function from(graph: StreetGraph, at: Point3): StreetPaths {
+  function from(graph: StreetGraph, at: Point3, mode?: string): StreetPaths {
     let sources = searches.get(graph);
     if (!sources) {
       sources = new Map();
       searches.set(graph, sources);
     }
-    const id = coord(at);
+    const id = (mode ?? "") + coord(at);
     let found = sources.get(id);
-    if (!found) sources.set(id, found = graph.paths(at));
+    if (!found) sources.set(id, found = graph.paths(at, mode));
     return found;
   }
   function parkingSpaces(siteId: string): StreetParkingBay[] {
@@ -136,7 +136,7 @@ export function createStreetRouter(city: RouterCity): StreetRoute {
     if (spaces) {
       const [aBay, bBay] = spaces;
       if (!aBay || !bBay || aBay === bBay) return null;
-      const access = leave.to(aBay.at), street = from(network.road, aBay.leave).to(bBay.enter);
+      const access = leave.to(aBay.at), street = from(mode === "cycle" && network.bike ? network.bike : network.road, aBay.leave, mode).to(bBay.enter);
       const exit = from(network.walk, bBay.at).to(b.walk);
       if (!access || !street || !exit) return null;
       return sampledPath([...feet(access), ...maneuver(aBay.departure, mode),
@@ -144,7 +144,7 @@ export function createStreetRouter(city: RouterCity): StreetRoute {
     }
     const arrive = from(network.walk, b.walk);
     const transit = network.stops[mode];
-    const graph = mode === "rail" ? network.track : mode === "boat" ? network.river : network.road;
+    const graph = mode === "rail" ? network.track : mode === "boat" ? network.river : mode === "cycle" && network.bike ? network.bike : network.road;
     const nearest = (routes: StreetPaths, choices: StreetStop[]): Candidate[] =>
       choices
         .map((s) => ({ ...s, access: routes.distance(s.ride) }))
@@ -165,7 +165,7 @@ export function createStreetRouter(city: RouterCity): StreetRoute {
       best = Infinity;
     for (const origin of origins)
       for (const dest of destinations) {
-        const journey = from(graph, origin.ride);
+        const journey = from(graph, origin.ride, mode);
         const length = journey.distance(dest.ride);
         if (!length) continue;
         const cost = origin.access + dest.access + length * 0.36;
@@ -203,7 +203,7 @@ export function createStreetRouter(city: RouterCity): StreetRoute {
   route.residentScale = city.residentScale ?? 1;
   route.parkingSpaces = parkingSpaces;
   let bus: TransitSchedule | undefined, rail: TransitSchedule | undefined;
-  const schedule = (): TransitSchedule => bus ??= busCircuitNetwork(city, from, physicalSite);
+  const schedule = (): TransitSchedule => bus ??= busCircuitNetwork(city, (g, p) => from(g, p, g === network?.road ? "bus" : undefined), physicalSite);
   const railSchedule = (): TransitSchedule => rail ??= railCircuitNetwork(city, from, physicalSite);
   const transit = (mode: string | undefined): TransitSchedule | null =>
     mode === "bus" ? schedule() : mode && ["rail", "train", "tram"].includes(mode) ? railSchedule() : null;
