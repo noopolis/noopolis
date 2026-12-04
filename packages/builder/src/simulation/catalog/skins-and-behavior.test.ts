@@ -2,6 +2,7 @@
 // changes the compiled world in exactly the ways it declares.
 import { test } from "vitest";
 import assert from "node:assert/strict";
+import { setImmediate as yieldToWorker } from "node:timers/promises";
 import { parse } from "yaml";
 import {
   compileProject, entryRef, lineTuning, parseEntryRef, parseRegistryIndex, registryBehaviorCatalog, registrySkinCatalog, setSkin,
@@ -27,8 +28,11 @@ interface World {
 const world = (files: ProjectFiles): World => parse(String(files["preview/Simfile"] ?? files.Simfile)) as World;
 const withBehavior = (project: Society, settings: BehaviorSettings): Society => ({ ...structuredClone(project), behaviorSettings: settings });
 
-test("every registry project compiles byte-identical in every other skin on the same engine", () => {
+// The loops below compile every registry project several times. Each project yields to the event loop once, so the
+// worker answers the runner's progress calls instead of starving them past vitest's 60 second RPC timeout.
+test("every registry project compiles byte-identical in every other skin on the same engine", async () => {
   for (const ref of projects) {
+    await yieldToWorker();
     const project = validateSociety(registryDocument(ref));
     const own = skins.get(chosenSkin(project));
     assert.ok(own, ref + " names its skin");
@@ -42,8 +46,9 @@ test("every registry project compiles byte-identical in every other skin on the 
   }
 });
 
-test("modern-city is today's default behavior: every registry project compiles byte-identical under it", () => {
+test("modern-city is today's default behavior: every registry project compiles byte-identical under it", async () => {
   for (const ref of projects) {
+    await yieldToWorker();
     const project = validateSociety(registryDocument(ref));
     if (project.behavior) continue;
     assert.deepEqual(text(compile({ ...project, behavior: "behavior/modern-city" })), text(compile(project)), ref);
