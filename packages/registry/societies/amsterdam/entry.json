@@ -1,0 +1,19 @@
+{
+  "kind": "society",
+  "slug": "amsterdam",
+  "name": "Amsterdam",
+  "description": "63 residents in 20 households across De Wallen, Centrum, De Negen Straatjes, the Jordaan and the Plantage. Follow commutes, school runs and evenings out across the canals.",
+  "version": "0.1.0",
+  "order": 5,
+  "tags": [
+    "city",
+    "canal",
+    "european"
+  ],
+  "skin": "skin/amsterdam",
+  "layout": "layout/amsterdam",
+  "behavior": "behavior/amsterdam-cycle",
+  "world": {
+    "generator": "amsterdam"
+  }
+}

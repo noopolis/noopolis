@@ -3,6 +3,25 @@
   "entries": [
     {
       "kind": "society",
+      "slug": "amsterdam",
+      "name": "Amsterdam",
+      "description": "63 residents in 20 households across De Wallen, Centrum, De Negen Straatjes, the Jordaan and the Plantage. Follow commutes, school runs and evenings out across the canals.",
+      "version": "0.1.0",
+      "order": 5,
+      "tags": [
+        "city",
+        "canal",
+        "european"
+      ],
+      "skin": "skin/amsterdam",
+      "behavior": "behavior/amsterdam-cycle",
+      "layout": "layout/amsterdam",
+      "world": {
+        "generator": "amsterdam"
+      }
+    },
+    {
+      "kind": "society",
       "slug": "canal-ward",
       "name": "Canal Ward",
       "description": "200 residents in 50 families. Follow family ties, commutes, schools and workplaces in a canal town.",
@@ -919,7 +938,7 @@
         "tab": "Amsterdam",
         "icon": "home"
       },
-      "preview": "society/canal-ward",
+      "preview": "society/amsterdam",
       "vocabulary": {
         "district": "wijk",
         "neighborhood": "buurt",
