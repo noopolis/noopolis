@@ -1,6 +1,8 @@
 // Amsterdam canal-belt (Grachtengordel) visual skin: narrow gabled canal houses
 // (stepped trapgevel and bell klokgevel with hoisting beams), brick-arched bridges,
 // moored houseboats (woonboten) and canal sloops, and red clinker bike-lane accents.
+import { academicRoof, fanlight, shopAwning, warehouseShutter } from "./amsterdam-civic-art.ts";
+import { parkedFiets } from "./amsterdam-canal-life.ts";
 import { parcelWalls } from "./parcel-walls.ts";
 import { illuminated } from "../../../shared/layout/city-solids.ts";
 import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
@@ -10,9 +12,9 @@ import type { StreetLamp } from "./street-path-types.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 
 export const AMSTERDAM_ROAD = "#8a7568";
-export const AMSTERDAM_WATER = "#3b6e6b";
-export const AMSTERDAM_WATER_LIGHT = "#508682";
-export const AMSTERDAM_WATER_DEEP = "#325f5c";
+export const AMSTERDAM_WATER = "#284c4b";
+export const AMSTERDAM_WATER_LIGHT = "#3b6e6b";
+export const AMSTERDAM_WATER_DEEP = "#335e5c";
 export const AMSTERDAM_WALK = "#b89681";
 export const AMSTERDAM_CROSSING = "#f5f1e6";
 export const AMSTERDAM_CURB = "#9b978e";
@@ -20,7 +22,8 @@ export const AMSTERDAM_GVB_BLUE = "#005ca9";
 export const AMSTERDAM_GVB_WHITE = "#f4f6f9";
 
 const elmFoliage = ["#4a714c", "#587f53", "#3e6448", "#618655", "#476d50"] as const;
-const brickWalls = ["#8e3d32", "#6b2c2b", "#2b4739", "#3d3837", "#7c4935"] as const;
+const brickWalls = ["#222426", "#6b2927", "#873c30", "#243d32", "#4e302c"] as const;
+export const amsterdamBrick = (variant: number): string => brickWalls[variant % brickWalls.length]!;
 const doorColors = ["#234235", "#5a2224", "#24384c", "#1f332c"] as const;
 const roofSlates = ["#363a40", "#4a3833", "#2f353b", "#7a3b2e"] as const;
 
@@ -268,6 +271,8 @@ export function amsterdamHouse(m: CitySolids, p: StreetBuilding, dressing?: Stre
     }
   }
 
+  parkedFiets(m, x-w*.24, .35, wallZ+front*.35, 0);
+
   // Classic brick chimney stack near the ridge.
   m.box(x - w * 0.26, eave + gableRise * 0.55, z - front * 0.55, 0.34, 0.72, 0.36, brick);
   m.box(x - w * 0.26, eave + gableRise * 0.55 + 0.7, z - front * 0.55, 0.42, 0.08, 0.44, SANDSTONE);
@@ -279,11 +284,13 @@ export function amsterdamHouse(m: CitySolids, p: StreetBuilding, dressing?: Stre
 
 /** Draws a Dutch canal-belt merchant warehouse (pakhuis) or brick office with twin stepped gables and hoisting beam. */
 export function amsterdamWorkplace(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing): void {
-  const k = seed(p.id), x = p.x, z = p.z, front = -p.side, school = p.kind === "school";
+  const k = seed(p.id), x = p.x, z = p.z, front = -p.side, school = p.kind === "school" || p.use === "museum" || p.use === "library";
   const { width: w, depth: d, base, height: h } = p.shell;
   const [doorX, doorY] = p.entrance;
   const y = .31;
-  const floors = p.plan.floors.length, story = 1.43;
+  const eave = base + h;
+  const floors = Math.max(1, Math.floor(h / 1.35)), story = h/floors;
+  const retail = ["cafe","restaurant","market"].includes(p.use);
   const wallZ = z + front * (d / 2);
   const out: 1 | -1 = front > 0 ? 1 : -1;
   const brick = school ? "#7e4434" : (brickWalls[k % brickWalls.length] ?? "#6b2c2b");
@@ -300,27 +307,36 @@ export function amsterdamWorkplace(m: CitySolids, p: StreetBuilding, dressing?: 
   for (let f = 0; f < floors; f++) {
     const wy = base + 0.42 + f * story;
     for (let col = 0; col < 5; col++) {
-      if (f === 0 && col === 2) continue;
+      if (col === 2 && (f === 0 || !school)) {
+        if (f > 0) warehouseShutter(m,x,wy-.12,wallZ,front);
+        continue;
+      }
+      const wx = x + ((col - 2) * (w - 0.9)) / 4;
+      if (school) fanlight(m,wx,wy+.78,wallZ,front,.62);
       framedWindow(m, {
-        axis: "z", wallPos: wallZ, out, along: x + ((col - 2) * (w - 0.9)) / 4, y: wy,
-        width: 0.62, height: 0.78, frame: TRIM_WHITE, sill: SANDSTONE, glass: "#4c6a73",
-        lit: (col + f + k) % 3 === 0, mullion: TRIM_WHITE,
+        axis: "z", wallPos: wallZ, out, along: wx, y: wy,
+        width: !school && f === 0 ? .85 : .62, height: 0.78, frame: TRIM_WHITE, sill: SANDSTONE, glass: "#4c6a73",
+        lit: f === 0 || (col + f + k) % 3 === 0, mullion: TRIM_WHITE,
       });
     }
     const band = base + (f + 1) * story - 0.06;
     m.box(x, band, z, w + 0.14, 0.09, d + 0.14, SANDSTONE);
   }
 
-  // Twin stepped gables facing the street, pitched roof behind, and central hoisting beam.
-  const eave = base + h;
-  const gableRise = 1.12;
-  const halfW = w * 0.48;
-  for (const gx of [x - w * 0.25, x + w * 0.25]) {
-    steppedGable(m, gx, eave, wallZ - front * 0.06, halfW, gableRise, brick);
-    steppedGable(m, gx, eave, z - front * (d / 2 - 0.06), halfW, gableRise, brick);
-    canalRoof(m, gx, eave, z, halfW, d, gableRise, roof);
-    hoistingBeam(m, gx, eave + gableRise * 0.76, wallZ, front);
+  const gableRise = 1.3;
+  if (school) academicRoof(m,p,eave,front);
+  else {
+    const gable = k % 2 ? steppedGable : bellGable;
+    for (const end of [-1,1]) gable(m,x,eave,z+end*(d/2-.08),w-.12,gableRise,brick);
+    canalRoof(m,x,eave,z,w,d,gableRise,roof);
+    hoistingBeam(m,x,eave+gableRise*.78,wallZ,front);
+    warehouseShutter(m,x,eave-.15,wallZ,front);
   }
+  // Canal corners have windows on the return street as well as on the quay.
+  for (const side of [-1,1] as const) for (const dz of [-.26,0,.26]) for (let f=0; f<floors; f++)
+    framedWindow(m, { axis: "x", wallPos: x+side*w/2, out: side, along: z+dz*d,
+      y: base+.35+f*story, width: .56, height: .79, frame: TRIM_WHITE, glass: "#4b6469", lit: f===0 });
+  if (retail) shopAwning(m,p,wallZ,front);
 
   // Stately Dutch commercial entrance with white surround and dark green double doors.
   framedDoor(m, {

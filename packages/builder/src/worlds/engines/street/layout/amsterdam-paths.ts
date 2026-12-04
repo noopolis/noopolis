@@ -1,3 +1,4 @@
+import { canalFabric, frontageFootprint } from "../../../shared/layout/canal-fabric.ts";
 import { canalWidth, crossStreetHalf } from "../../../shared/layout/amsterdam-layout.ts";
 import type { CanalBelt } from "../../../shared/layout/city-layout-types.ts";
 import { addLine, axisNetwork, StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
@@ -254,7 +255,7 @@ export function amsterdamPaths(city: NeighborhoodLayout, belt: CanalBelt, roman:
   }
   prepareWalkways(network, city.places.values());
   connectStreetGate(network, city.id, gate, gateLanes, "road");
-  prepareStreetParking(network, { accessSurface: "entrance", scale: .7, area: city.id, bounds: city.bounds, buildings: city.places.values(),
+  prepareStreetParking(network, { accessSurface: "entrance", scale: .7, area: city.id, bounds: city.bounds, buildings: [...city.places.values(), ...canalFabric(city,belt).map(frontageFootprint)],
     waterBands: belt.canals.map(({ left, right, z }) => ({ left, right, z, halfWidth: halfCanal })) });
   network.bike = canalCycleways(center, network.road, belt);
   return network;
