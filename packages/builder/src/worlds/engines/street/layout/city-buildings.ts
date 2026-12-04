@@ -6,6 +6,7 @@ import { civicBuilding, placeModel } from "./civic-models.ts";
 import { framedDoor, framedWindow } from "./facade-openings.ts";
 import { parcelWalls } from "./parcel-walls.ts";
 import { romanHouse, romanWorkplace } from "./roman-street-masonry.ts";
+import { amsterdamLandmark } from "./amsterdam-landmarks.ts";
 import { amsterdamHouse, amsterdamWorkplace, isAmsterdamArt } from "./skin-amsterdam.ts";
 import { berlinHouse, berlinWorkplace } from "./skin-berlin.ts";
 import { tokyoHouse, tokyoWorkplace } from "./skin-tokyo.ts";
@@ -182,12 +183,18 @@ export function workplace(m: CitySolids, p: StreetBuilding, dressing?: StreetDre
   const floors = p.plan.floors.length, story = 1.43;
   p.shell.first = m.vertexCount;
   const model = placeModel(dressing, p.use);
+  if (isAmsterdamArt(dressing)) {
+    if (model === "spire-temple" || model === "clock-tower-hall") {
+      amsterdamLandmark(m,p,model === "spire-temple",dressing);
+      return;
+    }
+    if (!model || model === "reading-library" || model === "gallery-museum") {
+      amsterdamWorkplace(m,p,dressing);
+      return;
+    }
+  }
   if (model) {
     civicBuilding(m, p, model, { x, z, front, width: w, depth: d, y, floors, seed: k }, dressing);
-    return;
-  }
-  if (isAmsterdamArt(dressing)) {
-    amsterdamWorkplace(m, p, dressing);
     return;
   }
   if (isTokyoArt(dressing)) {

@@ -34,7 +34,7 @@ export function layOutCanalBelt(blocks: CityBlock[], alleys: boolean): Pick<
   }
   const canals: CanalBand[] = rows.map((_, i) => ({
     name: ["Herengracht", "Keizersgracht", "Prinsengracht"][i]!,
-    z: ringCenters[i]!, left: -12, right: cols * width + 6, crossings: Array.from({ length: cols + 1 }, (_, j) => j * width),
+    z: ringCenters[i]!, left: -12, right: cols * width + 10, crossings: Array.from({ length: cols + 1 }, (_, j) => j * width),
   }));
   rows.forEach((row, i) => row.forEach((block, j) => {
     placeCanalBlock(block, j * width, (j + 1) * width, canals[i]!.z,
@@ -52,7 +52,7 @@ export function layOutCanalBelt(blocks: CityBlock[], alleys: boolean): Pick<
   });
   const zs = [...new Set(blocks.map(block => block.z))];
   return { xs: Array.from({ length: maxCols }, (_, i) => (i + .5) * width), zs, width, depth: 18, gap: 4,
-    bounds: [count === 1 ? -18 : -21, maxCols * width + (count === 1 ? 12 : 15), -32, Math.max((canals.at(-1)?.z ?? 0) + 30, (zs.at(-1) ?? 0) + 12)],
+    bounds: [count === 1 ? -18 : -21, maxCols * width + (count === 1 ? 16 : 19), -32, Math.max((canals.at(-1)?.z ?? 0) + 30, (zs.at(-1) ?? 0) + 12)],
     channelX: 0, channelWidth: canalWidth, canalBelt: { canals, alleys, ...(rows.at(-1)!.length < cols && { park: { left: (cols - 1) * width, right: cols * width, z: canals.at(-1)!.z } }) } };
 }
 

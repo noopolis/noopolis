@@ -1,5 +1,6 @@
 import { bendOffset, bendX, canalWidth, crossStreetHalf } from "../../../shared/layout/amsterdam-layout.ts";
 import type { CanalBand, CanalBelt } from "../../../shared/layout/city-layout-types.ts";
+import { crossCanalHalf } from "../../../shared/layout/canal-fabric.ts";
 import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
 import type { Point2, Point3, StreetStop } from "./street-path-types.ts";
 
@@ -29,7 +30,7 @@ export function bridgeClass(canal: CanalBand, x: number): string {
   return "tram-street";
 }
 
-export const crossCanalHalf = 1.65;
+export { crossCanalHalf } from "../../../shared/layout/canal-fabric.ts";
 
 // The same polygons define the water in the 3D terrain and the street finder.
 export function waterPolygons(belt: CanalBelt): Point2[][] {

@@ -3,6 +3,11 @@ import { civicWidth } from "./city-parcels.ts";
 
 export const cornerInset = 1.95;
 export const alleyWidth = 1.35;
+export interface FacadeRow {
+  x: number; z: number; yaw: number; length: number; depth: number;
+  side: number; pitch: number; height: number; seed: number;
+}
+
 type Interval = [number, number];
 
 // The quay belongs to the layout. Occupied lots and the public alley are
