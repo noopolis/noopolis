@@ -258,3 +258,28 @@ test("getSocietyEconomySummary aggregates circulating credits, avg mood and avg 
   assert.equal(summary.averageMood, Math.round(((maraNeeds.mood + kitNeeds.mood) / 2) * 10) / 10);
   assert.equal(summary.averageEnergy, Math.round(((maraNeeds.energy + kitNeeds.energy) / 2) * 10) / 10);
 });
+
+test("explicit affordances: [] infer nothing: no home, food, cafe, social or work, and vitals as at no place", () => {
+  const society: Society = {
+    id: "s", name: "S", description: "", people: [], relations: [], projectType: "society",
+    teams: [
+      { ...teamFields("bare-home", "Bare home"), groupType: "Household", mapSymbol: "house", affordances: [] },
+      { ...teamFields("bare-cafe", "Bare cafe"), groupType: "Organization", buildingUse: "cafe", affordances: [] },
+      { ...teamFields("school", "School"), groupType: "Organization", mapSymbol: "school", affordances: [] },
+    ],
+    outdoorPlaces: [{ id: "bare-park", kind: "park", name: "Bare park", district: "s", affordances: [] }],
+    districts: [{ id: "old-town" }],
+    places: [{ id: "bare-market", districtId: "old-town", kind: "market", use: "market", affordances: [] }],
+  };
+  const nowhere = computeBodyNeeds(baseInput({ society, placeId: "missing", nearbyCount: 0 }));
+  for (const placeId of ["bare-home", "bare-cafe", "school", "bare-park", "bare-market", "bare-home/common", "shared_room_bare-home"]) {
+    const place = classifyPlace(society, placeId);
+    assert.deepEqual(place.needs, [], placeId);
+    assert.deepEqual([place.isHome, place.isFood, place.isCafe, place.isShop, place.isCare, place.isSocialVenue, place.isWork],
+      [false, false, false, false, false, false, false], placeId);
+    const needs = computeBodyNeeds(baseInput({ society, placeId }));
+    assert.deepEqual([needs.energy, needs.hunger, needs.social, needs.mood], [nowhere.energy, nowhere.hunger, nowhere.social, nowhere.mood], placeId);
+  }
+  const defaults = classifyPlace({ ...society, teams: society.teams.map((team) => ({ ...team, affordances: undefined })) }, "bare-home");
+  assert.equal(defaults.isHome, true, "without explicit affordances the household serves home");
+});
