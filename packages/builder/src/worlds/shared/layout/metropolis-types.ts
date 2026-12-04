@@ -13,7 +13,7 @@ export type MetropolisPlan = PlacePlan | ApartmentPlan;
 export interface MetropolisShell { width: number; depth: number; base: number; height: number }
 
 // What a city place keeps in the metropolis: its layout fields, plan and the tower rank of a busy workplace.
-export interface MetropolisPlace extends Omit<CityPlace, "plan"> {
+export interface MetropolisPlace extends Omit<CityPlace, "plan" | "shell"> {
   plan: MetropolisPlan;
   tower?: number | undefined;
 }

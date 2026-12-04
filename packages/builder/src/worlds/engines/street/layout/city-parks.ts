@@ -42,16 +42,24 @@ function parkPaths(place: StreetBuilding, stay: Point3, width: number, depth: nu
 }
 
 // The gate, central path and bench path are also the route anchors for visitors.
-export function drawCityPark(mesh: CitySolids, place: StreetBuilding, metropolis: boolean, dressing?: StreetDressing): void {
+export function layOutPark(place: StreetBuilding, metropolis: boolean): void {
   const { x, z } = place, side = metropolis ? place.side : -place.side;
-  const width = metropolis ? 10.8 : 6.8, depth = metropolis ? 7.4 : 4.7;
-  const base = .34, gate = z + side * depth / 2;
-  const pathZ = z - side * depth * .08, reach = width * .31;
-  place.shell = { width, depth, base, height: 1.7, first: mesh.vertexCount, end: 0 };
-  place.entrance = [x, base, gate];
-  const stay: Point3 = [x, base, pathZ];
-  place.stay = stay;
-  parkPaths(place, stay, width, depth, side, reach, metropolis ? .88 : .59, metropolis ? 1 : .7);
+  if (metropolis || !place.shell?.width) {
+    place.shell = { width: metropolis ? 10.8 : 6.8, depth: metropolis ? 7.4 : 4.7,
+      base: .34, height: 1.7, first: 0, end: 0 };
+    place.entrance = [x, .34, z + side * place.shell.depth / 2];
+  }
+  const { width, depth, base } = place.shell;
+  place.stay = [x, base, z - side * depth * .08];
+  parkPaths(place, place.stay, width, depth, side, width * .31, metropolis ? .88 : .59, metropolis ? 1 : .7);
+}
+
+export function drawCityPark(mesh: CitySolids, place: StreetBuilding, metropolis: boolean, dressing?: StreetDressing): void {
+  if (!place.stay) layOutPark(place, metropolis);
+  const { x, z, shell: { width, depth, base } } = place;
+  const side = metropolis ? place.side : -place.side;
+  const gate = place.entrance[2], pathZ = place.stay![2], reach = width * .31;
+  place.shell.first = mesh.vertexCount;
   mesh.tag(place.id);
   mesh.ground(x, z, width, depth, base - .026, "#91ab81");
   mesh.ground(x, (gate + pathZ) / 2, .78, Math.abs(gate - pathZ) + .55, base, "#d9ccaf");

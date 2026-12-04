@@ -43,7 +43,7 @@ function clearance(mesh: CitySolids, paths: StreetNetwork, scale: number): Parki
   return blocked;
 }
 
-function drawLamp(mesh: CitySolids, lamp: StreetLamp, scale: number, nx: number, nz: number, style: FurnitureStyle<"lamp">, architecture?: string): void {
+export function drawStreetLamp(mesh: CitySolids, lamp: StreetLamp, scale: number, nx: number, nz: number, style: FurnitureStyle<"lamp">, architecture?: string): void {
   if (architecture === "amsterdam" && style !== "torch") {
     amsterdamLantern(mesh, lamp, scale, nx, nz);
     return;
@@ -104,7 +104,7 @@ export function placeStreetLights(mesh: CitySolids, paths: StreetNetwork, city: 
         center: [beamX, y, beamZ], falloff: 2, surfaces
       };
       lamps.push(lamp);
-      drawLamp(mesh, lamp, scale, nx, nz, style, architecture);
+      drawStreetLamp(mesh, lamp, scale, nx, nz, style, architecture);
       return true;
     }
     return false;

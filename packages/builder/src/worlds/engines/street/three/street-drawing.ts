@@ -5,6 +5,7 @@ import { drawSignLine } from "../../../shared/three/city-sign-type.ts";
 import { floatParkName, mountRoofName } from "../../../shared/three/city-signs.ts";
 import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/model";
 import type { CharacterDressing, FurnitureDressing, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
+import { skins } from "../../../contract/skins.ts";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import type { StreetDressing } from "../layout/street-dressing.ts";
@@ -33,6 +34,7 @@ export const drawnNeighborhoodMesh = (city: NeighborhoodLayout): CityMesh => asM
 
 // What a skin dresses a street layout with: network surfaces, street furniture and each transport kind's vehicles.
 export interface StreetSkin {
+  artSet?: string;
   networks?: Readonly<Partial<Record<TransportNetwork, NetworkDressing>>>;
   furniture?: Readonly<FurnitureDressing>;
   places?: Readonly<PlaceDressings>;
@@ -42,7 +44,7 @@ export interface StreetSkin {
 
 // The scenes of a layout, drawn in a skin's dressing and, when the skin dresses another skin's layout, in its own
 // architecture: roofs, walls, roads, signs and vehicles, over the same lots and paths. Each scene lists what it dressed.
-export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architecture?: string): DrawnSceneBuilder | undefined {
+export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architecture = skin.artSet === "modern" ? undefined : skin.artSet): DrawnSceneBuilder | undefined {
   const build = streetSceneModel(kind), transport = skin.transport ?? {};
   const vehicleModels: Partial<Record<TransportKindId, VehicleModel>> = {};
   for (const id of transportKindIds) {
@@ -57,6 +59,27 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
     const inventory = new Set<string>();
     const dressing: StreetDressing = { ...streetLettering, networks: skin.networks ?? {}, furniture: skin.furniture, places: skin.places, architecture,
       inventory, lineName, roofName: (solids, place) => { mountRoofName(solids, place, architecture); } };
+    const teams = new Map(project.teams.map(team => [team.id, team]));
+    const districtArt = new Map<string, StreetDressing>();
+    const localSkin = (id: string) => {
+      for (let group = teams.get(id); group && group.id !== project.rootGroupId; group = teams.get(group.parentId ?? "")) {
+        const part = skins.get(group.sceneRenderer ?? "");
+        if (part?.engine === "street") return part;
+      }
+    };
+    dressing.forPlace = (id, district) => {
+      const part = localSkin(id) ?? localSkin(district);
+      if (!part) return;
+      const existing = districtArt.get(part.id);
+      if (existing) return existing;
+      const art = part.artSet;
+      const local: StreetDressing = {
+        ...dressing, architecture: art, places: part.places, furniture: part.furniture, networks: part.networks ?? {},
+        roofName: (solids, place) => { mountRoofName(solids, place, art); },
+      };
+      districtArt.set(part.id, local);
+      return local;
+    };
     const scene = drawnScene(build(project, furniture, includeDistricts, dressing));
     if (architecture) scene.dressedAs = architecture;
     scene.vehicleModels = vehicleModels;

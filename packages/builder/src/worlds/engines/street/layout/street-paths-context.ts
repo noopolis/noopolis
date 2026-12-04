@@ -22,12 +22,7 @@ export type StreetContextReader = () => StreetContext | null;
 
 // The empire outlines its settlements' districts whenever it is furnished.
 const cities: Record<string, StreetSceneBuilder | undefined> = { city: neighborhoodScene,
-  amsterdam: (project, furniture, districts, dressing) =>
-    neighborhoodScene(project, furniture, districts, dressing ? { ...dressing, architecture: dressing.architecture ?? "amsterdam" } : undefined),
-  berlin: (project, furniture, districts, dressing) =>
-    neighborhoodScene(project, furniture, districts, dressing ? { ...dressing, architecture: dressing.architecture ?? "berlin" } : undefined),
-  tokyo: (project, furniture, districts, dressing) =>
-    neighborhoodScene(project, furniture, districts, dressing ? { ...dressing, architecture: dressing.architecture ?? "tokyo" } : undefined),
+  amsterdam: neighborhoodScene, berlin: neighborhoodScene, tokyo: neighborhoodScene,
   metropolis: metropolisScene,
   "roman-empire": (project, furniture, _districts, dressing) => romanEmpireScene(project, furniture, dressing) };
 export const streetSceneModel = (kind: string): StreetSceneBuilder | undefined => cities[kind];

@@ -55,12 +55,8 @@ test("amsterdam skin paints gabled canal houses, houseboats, and red bike lanes 
   assert.ok(amsterdamColors.has("rgb(59,110,107)"), "amsterdam paints deep moody canal water");
   // #f8e2ad -> rgb(248,226,173) warm Dutch lantern globe
   assert.ok(amsterdamColors.has("rgb(248,226,173)"), "amsterdam places dark-iron Dutch lantern globes");
-  // Stepped and bell gables push house owners taller than default city cottages.
-  const maxHomeY = (scene: typeof plain) =>
-    Math.max(
-      ...[...scene.buildings.values()]
-        .filter((b) => b.kind === "house")
-        .map((b) => scene.mesh.owners.get(b.id)?.max[1] ?? 0),
-    );
-  assert.ok(maxHomeY(amsterdam) > maxHomeY(plain), "amsterdam canal houses rise taller with stepped/bell gables");
+  const geometry = (scene: typeof plain) => [...scene.buildings.values()].map(b => ({
+    entrance: b.entrance, width: b.shell.width, depth: b.shell.depth, base: b.shell.base, height: b.shell.height,
+  }));
+  assert.deepEqual(geometry(amsterdam), geometry(plain));
 });
