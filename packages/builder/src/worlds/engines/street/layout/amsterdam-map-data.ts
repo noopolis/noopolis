@@ -1,0 +1,144 @@
+// The baked Amsterdam map, decoded once into shapes in scene units. Browsers fetch the file as a lazy chunk:
+// await loadAmsterdamMap() before laying out an Amsterdam world; in Node it is there at once.
+import { amsterdamMapFile, loadAmsterdamMapFile } from "#amsterdam-map";
+import {
+  AMSTERDAM_UNIT, BUILDING_USES, COVER_KINDS, RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_KINDS, decodeRingGroups, decodeRuns,
+  type AmsterdamMapFile, type BuildingUse, type CoverKind, type RailKind, type RoofShape, type StopKind, type WayKind,
+} from "./amsterdam-map-format.ts";
+import type { Point2 } from "./street-path-types.ts";
+
+export type MapRings = Point2[][];
+export type MapBox = [left: number, right: number, near: number, far: number];
+export interface MapBuilding {
+  index: number;
+  // The outer ring counter-clockwise in x/z, then its courtyards.
+  rings: MapRings;
+  use: BuildingUse;
+  roof: RoofShape;
+  // Roof top and underside, in units above the ground.
+  top: number;
+  base: number;
+  year: number;
+  name?: string;
+  centre: Point2;
+  box: MapBox;
+  // An outline its parts draw instead (never drawn itself), with those parts; or the outline a part belongs to.
+  outline?: true;
+  parts?: number[];
+  partOf?: number;
+}
+export interface MapCover { kind: CoverKind; name?: string; rings: MapRings; box: MapBox }
+export interface MapWay { kind: WayKind; flags: number; layer: number; name?: string; points: Point2[] }
+export interface MapRail { kind: RailKind; flags: number; points: Point2[] }
+export interface MapCanal { name?: string; points: Point2[] }
+export interface MapStop { kind: StopKind; name: string; at: Point2 }
+export interface AmsterdamMap {
+  attribution: string;
+  bounds: MapBox;
+  outline: Point2[];
+  buildings: MapBuilding[];
+  water: MapRings[];
+  cover: MapCover[];
+  ways: MapWay[];
+  rails: MapRail[];
+  canals: MapCanal[];
+  trees: Point2[];
+  stops: MapStop[];
+  // The buildings whose box holds a point.
+  buildingsNear(x: number, z: number, reach?: number): MapBuilding[];
+}
+
+export const loadAmsterdamMap = async (): Promise<void> => { await loadAmsterdamMapFile(); };
+export const amsterdamMapLoaded = (): boolean => !!amsterdamMapFile();
+
+let decoded: { file: AmsterdamMapFile; map: AmsterdamMap } | undefined;
+
+/** The decoded map. Throws in a browser that has not awaited loadAmsterdamMap(). */
+export function amsterdamMap(): AmsterdamMap {
+  const file = amsterdamMapFile();
+  if (!file) throw new Error("The Amsterdam map is still loading: await loadAmsterdamMap() first.");
+  if (decoded?.file !== file) decoded = { file, map: decode(file) };
+  return decoded.map;
+}
+
+export function boxOf(points: readonly Point2[]): MapBox {
+  let l = Infinity, r = -Infinity, n = Infinity, f = -Infinity;
+  for (const [x, z] of points) {
+    l = Math.min(l, x);
+    r = Math.max(r, x);
+    n = Math.min(n, z);
+    f = Math.max(f, z);
+  }
+  return [l, r, n, f];
+}
+
+const CELL = 24;
+
+function decode(file: AmsterdamMapFile): AmsterdamMap {
+  const name = (index: number | undefined): string | undefined => index === undefined || index < 0 ? undefined : file.names[index];
+  const metres = (decimetres: number): number => decimetres / 10 / AMSTERDAM_UNIT;
+  const named = new Map<number, string>();
+  for (let i = 0; i + 1 < file.buildings.named.length; i += 2) named.set(file.buildings.named[i]!, file.names[file.buildings.named[i + 1]!]!);
+  const buildings = decodeRingGroups(file.buildings.rings).map((rings, index): MapBuilding => {
+    const outer = rings[0] ?? [], box = boxOf(outer);
+    let x = 0, z = 0;
+    for (const p of outer) {
+      x += p[0];
+      z += p[1];
+    }
+    const label = named.get(index);
+    return {
+      index, rings, use: BUILDING_USES[file.buildings.use[index] ?? 0] ?? "house", roof: ROOF_SHAPES[file.buildings.roof[index] ?? 0] ?? "unknown",
+      top: metres(file.buildings.height[index] ?? 0), base: metres(file.buildings.base[index] ?? 0), year: file.buildings.year[index] ?? 0,
+      ...(label && { name: label }), centre: [x / Math.max(1, outer.length), z / Math.max(1, outer.length)], box,
+    };
+  });
+  for (const index of file.buildings.outline) {
+    const outline = buildings[index];
+    if (outline) Object.assign(outline, { outline: true, parts: [] });
+  }
+  for (let i = 0; i + 1 < file.buildings.partOf.length; i += 2) {
+    const part = buildings[file.buildings.partOf[i]!], outline = buildings[file.buildings.partOf[i + 1]!];
+    if (!part || !outline) continue;
+    part.partOf = outline.index;
+    outline.parts?.push(part.index);
+  }
+  const grid = new Map<string, MapBuilding[]>();
+  for (const building of buildings) {
+    const [l, r, n, f] = building.box;
+    for (let i = Math.floor(l / CELL); i <= Math.floor(r / CELL); i++)
+      for (let j = Math.floor(n / CELL); j <= Math.floor(f / CELL); j++) {
+        const key = i + "/" + j;
+        const list = grid.get(key);
+        if (list) list.push(building);
+        else grid.set(key, [building]);
+      }
+  }
+  const runs = decodeRuns;
+  return {
+    attribution: file.attribution,
+    bounds: [file.bounds[0] ?? 0, file.bounds[1] ?? 0, file.bounds[2] ?? 0, file.bounds[3] ?? 0],
+    outline: runs(file.outline)[0] ?? [],
+    buildings,
+    water: decodeRingGroups(file.water.rings),
+    cover: decodeRingGroups(file.cover.rings).map((rings, i) => ({ kind: COVER_KINDS[file.cover.kind[i] ?? 0] ?? "square",
+      ...(name(file.cover.name[i]) && { name: name(file.cover.name[i])! }), rings, box: boxOf(rings[0] ?? []) })),
+    ways: runs(file.ways.points).map((points, i) => ({ kind: WAY_KINDS[file.ways.kind[i] ?? 0] ?? "footway", flags: file.ways.flags[i] ?? 0,
+      layer: file.ways.layer[i] ?? 0, ...(name(file.ways.name[i]) && { name: name(file.ways.name[i])! }), points })),
+    rails: runs(file.rails.points).map((points, i) => ({ kind: RAIL_KINDS[file.rails.kind[i] ?? 0] ?? "rail", flags: file.rails.flags[i] ?? 0, points })),
+    canals: runs(file.canals.points).map((points, i) => ({ ...(name(file.canals.name[i]) && { name: name(file.canals.name[i])! }), points })),
+    trees: runs(file.trees)[0] ?? [],
+    stops: runs(file.stops.points).map((points, i) => ({ kind: STOP_KINDS[file.stops.kind[i] ?? 0] ?? "bus", name: name(file.stops.name[i]) ?? "",
+      at: points[0] ?? [0, 0] })),
+    buildingsNear(x, z, reach = 0) {
+      const found = new Set<MapBuilding>();
+      for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++)
+        for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++)
+          for (const building of grid.get(i + "/" + j) ?? []) {
+            const [l, r, n, f] = building.box;
+            if (x >= l - reach && x <= r + reach && z >= n - reach && z <= f + reach) found.add(building);
+          }
+      return [...found];
+    },
+  };
+}
