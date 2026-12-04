@@ -5,7 +5,10 @@ import type { StreetParkingBay } from "./street-parking.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import { furnitureStyle, networkSurface, type StreetDressing } from "./street-dressing.ts";
 import { pavingGround } from "./street-paving.ts";
+import { AMSTERDAM_CROSSING, AMSTERDAM_WALK } from "./skin-amsterdam.ts";
 import { footPaint } from "./street-surfaces.ts";
+import { BERLIN_FLAGSTONE } from "./skin-berlin.ts";
+import { TOKYO_BAY, TOKYO_CROSSING, TOKYO_SIDEWALK, tokyoCrossingMarkings } from "./skin-tokyo.ts";
 import { walkwayHalfWidth } from "./street-walkways.ts";
 import type { FurnitureStyle } from "@noopolis/model";
 
@@ -111,7 +114,14 @@ function drawLevelCrossing(mesh: CitySolids, x: number, y: number, z: number, wi
 export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: Parameters<typeof placeStreetLights>[2] | null, metro?: boolean,
   roman = !!paths.roman, dressing?: StreetDressing): void {
   mesh.tag(null);
-  const foot = footPaint[networkSurface(dressing, "foot", roman)];
+  const baseFoot = footPaint[networkSurface(dressing, "foot", roman)];
+  const foot = dressing?.architecture === "amsterdam"
+    ? { walk: AMSTERDAM_WALK, crossing: AMSTERDAM_CROSSING, bay: "#c7beb0" }
+    : dressing?.architecture === "berlin"
+      ? { walk: BERLIN_FLAGSTONE, crossing: "#e4e0d5", bay: "#c9c3b6" }
+      : dressing?.architecture === "tokyo"
+        ? { walk: TOKYO_SIDEWALK, crossing: TOKYO_CROSSING, bay: TOKYO_BAY }
+        : baseFoot;
   const trackScale = metro ? 1 : .7;
   const levelCrossings = new Set<string>();
   let crossingStyle: FurnitureStyle<"crossing"> | undefined;
@@ -174,6 +184,7 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
       const stripes = Math.max(2, Math.round(length / 0.62));
       for (let i = 0; i < stripes; i++)
         strip(mesh, at((i + 0.2) / stripes), at((i + 0.58) / stripes), walkwayHalfWidth("crossing") * 2, 0, foot.crossing);
+      if (dressing?.architecture === "tokyo") tokyoCrossingMarkings(mesh, from, to, paths.roadHeight);
       // Add a flush level-crossing apron wherever a north-south crosswalk crosses the rail track.
       if (Math.abs(from[0] - to[0]) < 0.01 && paths.track.edges.length) {
         const cx = from[0], loZ = Math.min(from[2], to[2]), hiZ = Math.max(from[2], to[2]);
@@ -227,5 +238,5 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
     }
   }
   for (const rack of bikeRacks.values()) drawBikeRack(mesh, rack);
-  if (city) placeStreetLights(mesh, paths, city, metro, furnitureStyle(dressing, "lamp", roman));
+  if (city) placeStreetLights(mesh, paths, city, metro, furnitureStyle(dressing, "lamp", roman), dressing?.architecture);
 }

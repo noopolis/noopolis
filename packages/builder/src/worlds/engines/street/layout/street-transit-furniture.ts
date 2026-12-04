@@ -3,6 +3,9 @@ import type { NetworkSurface } from "@noopolis/model";
 import { furnitureStyle, type StreetDressing } from "./street-dressing.ts";
 import { milestone, portico } from "./street-stone-furniture.ts";
 import { trackPaint } from "./street-surfaces.ts";
+import { AMSTERDAM_GVB_BLUE, AMSTERDAM_GVB_WHITE } from "./skin-amsterdam.ts";
+import { BERLIN_BVG_YELLOW, BERLIN_IRON, drawBerlinHaltestelle } from "./skin-berlin.ts";
+import { TOKYO_YAMANOTE_GREEN, TOKYO_YAMANOTE_SILVER } from "./skin-tokyo.ts";
 import { citySurfaceIndex } from "../../../shared/layout/city-surfaces.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import type { Point3, StreetStop } from "./street-path-types.ts";
@@ -31,7 +34,12 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
   }
   const known = cache.get(key);
   if (known) return known;
-  const m = citySolids(), accent = colors[mode] ?? "", steel = "#4c6267", ivory = "#f1deb3";
+  const tokyo = dressing?.architecture === "tokyo";
+  const amsterdam = dressing?.architecture === "amsterdam";
+  const berlin = dressing?.architecture === "berlin";
+  const m = citySolids(), accent = (berlin ? BERLIN_BVG_YELLOW : amsterdam ? AMSTERDAM_GVB_BLUE : tokyo && mode !== "bus" ? TOKYO_YAMANOTE_GREEN : colors[mode]) ?? "",
+    steel = berlin ? BERLIN_IRON : amsterdam ? "#2c3640" : tokyo ? "#47525c" : "#4c6267",
+    ivory = amsterdam ? AMSTERDAM_GVB_WHITE : tokyo ? TOKYO_YAMANOTE_SILVER : "#f1deb3";
   const rail = mode !== "bus", width = rail ? (mode === "train" ? 5.4 : 4.05) : 2.6;
   const name = (dressing?.lineName?.(mode) ?? mode).toUpperCase() + " STATION";
   if (style === "milestone") milestone(m, rail);
@@ -50,15 +58,19 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
       m.box(0,.435,-.33,1.38,.11,.035,"#d2b086");
     }
     const px = rail ? -1.25 : 0, pz = rail ? -.24 : 0;
-    m.box(px,-.02,pz,.18,.05,.18,"#a4b1a6");
-    m.box(px,0,pz,.042,1.78,.042,steel);
-    m.box(px,1.44,pz,.34,.30,.045,accent);
-    for (const side of [-1,1]) {
-      m.box(px,1.56,pz+side*.026,.24,.095,.012,ivory);
-      for (const x of [-.075,.075]) m.box(px+x,1.495,pz+side*.026,.042,.038,.012,illuminated(ivory));
+    if (berlin) {
+      drawBerlinHaltestelle(m, px, pz);
+    } else {
+      m.box(px,-.02,pz,.18,.05,.18,"#a4b1a6");
+      m.box(px,0,pz,.042,1.78,.042,steel);
+      m.box(px,1.44,pz,.34,.30,.045,accent);
+      for (const side of [-1,1]) {
+        m.box(px,1.56,pz+side*.026,.24,.095,.012,ivory);
+        for (const x of [-.075,.075]) m.box(px+x,1.495,pz+side*.026,.042,.038,.012,illuminated(ivory));
+      }
+      m.box(px,.78,pz,.20,.26,.036,steel);
+      for (const side of [-1,1]) m.box(px,.81,pz+side*.02,.16,.20,.008,ivory);
     }
-    m.box(px,.78,pz,.20,.26,.036,steel);
-    for (const side of [-1,1]) m.box(px,.81,pz+side*.02,.16,.20,.008,ivory);
   } else {
     // A level boarding edge, visible surface markings and slender supports under
     // the canopy let the same structure sit beside a curb or a rail bed.

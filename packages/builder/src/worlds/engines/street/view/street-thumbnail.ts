@@ -26,9 +26,11 @@ export function streetThumbnail(project: Society, skin: SkinDefinition | undefin
   const own = sceneKind(project) === kind, layout = own ? sceneLayout(project) : kind;
   const architecture = own && skin ? dressedArchitecture(project, skin.artSet) : undefined;
   if (layout === "metropolis" || layout === "roman-empire") scene = drawnStreetModel(layout, own && skin ? skin : {}, architecture)?.(project) ?? null;
+  else if (layout === "berlin") scene = drawnStreetModel(layout, skin ?? {}, architecture ?? "berlin")?.(project) ?? null;
   else if (kind === "house") scene = houseScene(project);
   if (!scene) {
-    const city = drawnStreetModel("city")?.(project);
+    const art = skin && skin.artSet !== "modern" ? (architecture ?? skin.artSet) : undefined;
+    const city = drawnStreetModel("city", art && skin ? skin : {}, art)?.(project);
     if (!city) throw new Error("The street engine draws neighborhoods.");
     scene = { mesh: city.mesh, bounds: city.bounds, height: 5.1 };
   }
