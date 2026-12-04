@@ -1,10 +1,9 @@
 // Tokyo visual skin buildings: Japanese ceramic/concrete mid-rises, machiya-accented homes,
 // external steel balconies, rooftop AC/water tanks, vertical kanban signs, chochin lanterns,
 // and vending machines tucked cleanly against building walls.
-import { civicStyles } from "@noopolis/model";
+import { parcelWalls } from "./parcel-walls.ts";
 import { illuminated } from "../../../shared/layout/city-solids.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
-import { VENUE_EXTERIOR_STYLES } from "../../../shared/layout/city-venues.ts";
 import { framedDoor, framedWindow } from "./facade-openings.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import type { StreetBuilding } from "./street-scene.ts";
@@ -138,34 +137,30 @@ export function tokyoHouse(m: CitySolids, p: StreetBuilding, dressing?: StreetDr
   const x = p.x;
   const z = p.z;
   const front = -p.side;
-  const n = p.plan.bedrooms ?? 0;
   const townhouse = k % 6 < 2;
   const machiya = k % 3 === 0;
-  const w = townhouse ? 2.65 : 2.75 + Math.min(n, 5) * 0.18;
-  const d = townhouse ? 3.89 : 2.94 + (k % 3) * 0.22;
-  const h = 1.59 + Math.min(2, Math.floor(n / 3)) * 0.64 + (townhouse ? 1.06 : 0);
-  const y = 0.33;
-  const base = y + 0.18;
+  const { width: w, depth: d, base, height: h } = p.shell;
+  const [doorX, doorY, faceZ] = p.entrance;
+  const y = .33;
   const wall = WALLS[k % WALLS.length] ?? "#dfe3e7";
   const band = CERAMIC_BANDS[(k >>> 3) % CERAMIC_BANDS.length] ?? "#c3cad2";
   const out: 1 | -1 = front > 0 ? 1 : -1;
   const wallZ = z + front * (d / 2);
-  const faceZ = z + front * (d / 2 + 0.018);
 
-  p.shell = { width: w, depth: d, base, height: h, first: m.vertexCount, end: 0 };
+  p.shell.first = m.vertexCount;
   m.tag(p.id);
   m.ground(x, z + front * 2.04, 0.88, 1.32, y + 0.022, "#bcc2c9");
   m.box(x, y, z, w + 0.12, 0.18, d + 0.12, CONCRETE_DARK);
 
   if (machiya) {
     const split = Math.min(1.25, h * 0.52);
-    m.box(x, base, z, w, split, d, CEDAR_DARK);
-    m.box(x, base + split, z, w, h - split, d, "#ede9df");
+    parcelWalls(m, p, base, split, CEDAR_DARK);
+    parcelWalls(m, p, base + split, h - split, "#ede9df");
     m.box(x, base + split - 0.04, wallZ + front * 0.16, w + 0.14, 0.08, 0.32, SLATE_ROOF);
     m.roof(x, base + h, z, w + 0.32, 0.68, d + 0.36, SLATE_ROOF, "#ede9df", 0.35);
     m.box(x, base + h + 0.66, z, w * 0.72, 0.07, 0.12, "#2f353b");
   } else {
-    m.box(x, base, z, w, h, d, wall);
+    parcelWalls(m, p, base, h, wall);
     m.box(x, base + h * 0.5, z, w + 0.06, 0.08, d + 0.06, band);
     const roofY = base + h;
     m.box(x, roofY, z, w + 0.12, 0.16, d + 0.12, PARAPET);
@@ -174,10 +169,8 @@ export function tokyoHouse(m: CitySolids, p: StreetBuilding, dressing?: StreetDr
     m.box(x + w * 0.2, roofY + 0.16, z - d * 0.16, 0.56, 0.42, 0.52, "#d4dae0");
   }
 
-  const doorX = x + w * 0.2;
-  p.entrance = [doorX, base, faceZ];
   framedDoor(m, {
-    axis: "z", wallPos: wallZ, out, along: doorX, y: base, width: 0.6, height: 1.02, style: "residential",
+    axis: "z", wallPos: wallZ, out, along: doorX, y: doorY, width: 0.6, height: 1.02, style: "residential",
     leaf: machiya ? "#6e533c" : "#444d56", frame: machiya ? "#352e29" : SASH_SILVER,
     threshold: "#b7bec6", glass: "#658596", lit: k % 2 === 0,
   });
@@ -204,6 +197,7 @@ export function tokyoHouse(m: CitySolids, p: StreetBuilding, dressing?: StreetDr
   }
 
   for (const side of [-1, 1] as const) {
+    if (side < 0 ? p.attachedLeft : p.attachedRight) continue;
     for (const wz of [-0.66, 0.62]) {
       framedWindow(m, {
         axis: "x", wallPos: x + side * (w / 2), out: side, along: z + wz, y: base + 0.46, width: 0.54, height: 0.58,
@@ -230,14 +224,10 @@ export function tokyoWorkplace(m: CitySolids, p: StreetBuilding, dressing?: Stre
   const x = p.x;
   const z = p.z;
   const front = -p.side;
-  const civic = civicStyles[p.use] ?? (p.use in VENUE_EXTERIOR_STYLES ? VENUE_EXTERIOR_STYLES[p.use as keyof typeof VENUE_EXTERIOR_STYLES] : undefined);
-  const w = civic?.width ?? (school ? 6.15 : p.use === "depot" ? 6.3 : 5.3);
-  const d = school ? 3.59 : 3.92;
-  const y = 0.31;
-  const base = y + 0.21;
-  const floors = p.plan.floors.length;
-  const story = 1.43;
-  const h = 1.78 + (floors - 1) * story;
+  const { width: w, depth: d, base, height: h } = p.shell;
+  const [doorX, doorY] = p.entrance;
+  const y = .31;
+  const floors = p.plan.floors.length, story = 1.43;
   const wall = school ? "#ebeae4" : (WALLS[k % WALLS.length] ?? "#dfe3e7");
   const band = CERAMIC_BANDS[(k >>> 2) % CERAMIC_BANDS.length] ?? "#c3cad2";
   const accent = KANBAN_COLORS[k % KANBAN_COLORS.length] ?? "#d93829";
@@ -245,7 +235,7 @@ export function tokyoWorkplace(m: CitySolids, p: StreetBuilding, dressing?: Stre
   const out: 1 | -1 = front > 0 ? 1 : -1;
   const wallZ = z + front * (d / 2);
 
-  p.shell = { width: w, depth: d, base, height: h, first: m.vertexCount, end: 0 };
+  p.shell.first = m.vertexCount;
   m.tag(p.id);
   m.ground(x + 0.32, z + 0.36, w + 1.0, d + 0.88, y + 0.012, "#9ca3ac");
   m.box(x, y, z, w + 0.26, 0.21, d + 0.26, CONCRETE_DARK);
@@ -290,9 +280,8 @@ export function tokyoWorkplace(m: CitySolids, p: StreetBuilding, dressing?: Stre
   m.ground(x, z, w - 0.26, d - 0.24, roofY + 0.225, "#8a929b");
   rooftopMechanical(m, x, z, w, d, roofY + 0.22, k);
 
-  p.entrance = [x, y + 0.22, z + front * (d / 2 + 0.063)];
   framedDoor(m, {
-    axis: "z", wallPos: wallZ, out, along: x, y: base,
+    axis: "z", wallPos: wallZ, out, along: doorX, y: doorY,
     width: 1.18, height: 1.05, style: "commercial", leaf: "#3d4a54", frame: SASH_SILVER,
     threshold: "#bcc3cb", glass: "#658c9c", lit: true,
   });
