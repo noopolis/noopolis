@@ -33,6 +33,7 @@ export * from "./canvas/group-scope.ts";
 export * from "./world/layouts.ts";
 export * from "./world/blueprints.ts";
 export * from "./world/districts.ts";
+export * from "./world/corridors.ts";
 export * from "./skins/registry.ts";
 export * from "./skins/renderers.ts";
 export * from "./skins/catalog.ts";
