@@ -1,6 +1,6 @@
 // The shapes a live session exchanges: what the Simfile and Spawnfile browser engines report each tick,
 // the session input the builder prepares, and the frames the scene draws.
-import type { RoadChange } from "@noopolis/model";
+import type { ResolvedCorridorTable, RoadChange } from "@noopolis/model";
 import type { LiveAgentVitals, LiveEconomySummary } from "../../worlds/contract/index.ts";
 
 // x, y, z and heading.
@@ -195,6 +195,8 @@ export interface SessionSettings {
   checks?: unknown[];
   parking?: Record<string, Record<string, string>>;
   roadLabels?: Record<string, string>;
+  // Each corridor class of the navigation graph: the modes that fit it and their rule (navigationCorridorClasses).
+  corridors?: ResolvedCorridorTable;
   transitStopLabels?: Record<string, Record<string, string>>;
   [key: string]: unknown;
 }

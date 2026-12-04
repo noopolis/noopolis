@@ -1,11 +1,12 @@
 // The project outline: the world the open project runs in (a world preset first, which sets layout and skin in one
-// click, then layout, skin and behavior on their own, all from the registries), and everything its
+// click, then layout, skin and behavior on their own, all from the registries, with one line on what the behavior
+// changes: travel modes and corridor rules), and everything its
 // simulation contains (organizations, teams, households, agents, places, transport) with counts. Rows focus their
 // node; groups and agents rename in place; an organization is removed after an in-panel confirmation, with undo.
 import * as React from "react";
 import {
-  organizationRemoval, projectOutline, removeOrganization, renameNode, resolvedSkin, restoreSociety, sceneLayout, validateSociety,
-  type OrganizationRemoval, type OutlineItem, type OutlineKind, type Society,
+  behaviorSummary, corridorRuleLines, organizationRemoval, projectBehavior, projectOutline, removeOrganization, renameNode, resolvedSkin,
+  restoreSociety, sceneLayout, validateSociety, type BehaviorSettings, type OrganizationRemoval, type OutlineItem, type OutlineKind, type Society,
 } from "@noopolis/model";
 import { Action, Icon } from "../../ui/components.ts";
 import { behaviors, blueprints, dressingOf, layouts, skins, word } from "../../worlds/contract/index.ts";
@@ -32,6 +33,15 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 
 interface Undo { snapshot: Society; name: string }
 
+// The project's effective behavior, or none while it names a preset the Library lacks (validation reports that).
+function effectiveBehavior(project: Society): BehaviorSettings | undefined {
+  try {
+    return projectBehavior(project, behaviors.preset);
+  } catch {
+    return undefined;
+  }
+}
+
 export function ProjectOutline({ project, ui, onAction, persist, sections: slots }: ProjectOutlineProps): React.JSX.Element {
   const [pending, setPending] = React.useState<OrganizationRemoval | null>(null);
   const [undo, setUndo] = React.useState<Undo | null>(null);
@@ -45,6 +55,7 @@ export function ProjectOutline({ project, ui, onAction, persist, sections: slots
   const sameEngine = skins.all.filter((candidate) => candidate.engine === engine);
   const otherEngines = skins.all.filter((candidate) => candidate.engine !== engine);
   const sameLayouts = layouts.forEngine(engine), otherLayouts = layouts.all.filter((candidate) => candidate.engine !== engine);
+  const behavior = effectiveBehavior(project), rules = behavior && behaviorSummary(behavior);
 
   function rename(id: string, name: string): boolean {
     try {
@@ -133,6 +144,7 @@ export function ProjectOutline({ project, ui, onAction, persist, sections: slots
             {behaviors.choices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
+        {behavior && rules && <p className="outline-note outline-rules" title={corridorRuleLines(behavior).join("\n")}>{rules}</p>}
       </section>
       {slots}
       {error && <p className="outline-error" role="alert">{error}</p>}

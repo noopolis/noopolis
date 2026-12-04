@@ -1,5 +1,5 @@
 import { civicDecisions, installCivicVariables, projectBehavior, readPublicTransport, tripSites, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock,
-  installRoadChanges, roadSections, streetWorldSource } from "@noopolis/model";
+  installRoadChanges, navigationCorridorClasses, resolvedCorridorTable, roadSections, streetWorldSource } from "@noopolis/model";
 import type { ProjectFiles, PublicTransport, Society } from "@noopolis/model";
 import { parse } from "yaml";
 import { behaviors, installStreetService, installTransitServices, installStreetNavigation, installPedestrianNavigation } from "../../worlds/contract/index.ts";
@@ -117,6 +117,10 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
     const admitted = new Set(roadSections(world.navigation));
     const sections = [...(paths?.roads || []), ...(paths?.walkways || [])].filter(section => admitted.has(section.id));
     if (sections.length) session.roadLabels = Object.fromEntries(sections.map(section => [section.id, section.label]));
+    // Who may use each corridor class the graph has. Simfile's navigation schema has no field for it yet, so it
+    // rides in the session file; it depends on the layout and the behavior, never on the skin.
+    const classes = navigationCorridorClasses(world.navigation);
+    if (classes.length) session.corridors = resolvedCorridorTable(classes, behavior);
   }
   const roadsChanged = installRoadChanges(world, session, settings.roadChanges);
   const rebuildSource = path !== "Simfile" || worldOnly || civicChanged || installedStreetService || hasClearance || hasService || hasNavigation || roadsChanged;
