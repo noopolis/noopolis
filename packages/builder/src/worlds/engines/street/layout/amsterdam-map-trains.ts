@@ -3,7 +3,7 @@
 import { sampledPath, StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
 import type { AmsterdamMap } from "./amsterdam-map-data.ts";
 import { WAY_SIDING, WAY_TUNNEL } from "./amsterdam-map-format.ts";
-import { RAIL_Y } from "./amsterdam-map-levels.ts";
+import { TRACK_Y } from "./amsterdam-map-levels.ts";
 import { simplifyRuns } from "./amsterdam-map-simplify.ts";
 import type { Point3 } from "./street-path-types.ts";
 import type { RouteService } from "./street-router-types.ts";
@@ -13,7 +13,7 @@ export function passingTrains(map: AmsterdamMap, count = 3): RouteService[] {
   const runs = simplifyRuns(map.rails.filter((rail) => rail.kind === "rail" && !(rail.flags & (WAY_TUNNEL | WAY_SIDING))).map((rail) => rail.points), .2);
   const track = new StreetGraph(false, ["train"]);
   for (const run of runs) for (let i = 1; i < run.length; i++)
-    track.link([run[i - 1]![0], RAIL_Y, run[i - 1]![1]], [run[i]![0], RAIL_Y, run[i]![1]], "rail");
+    track.link([run[i - 1]![0], TRACK_Y, run[i - 1]![1]], [run[i]![0], TRACK_Y, run[i]![1]], "rail");
   const ends = [...track.nodes.values()].filter((node) => node.out.size === 1).map((node) => node.at);
   const west = ends.filter((p) => p[0] < -60).sort((a, b) => a[0] - b[0]), east = ends.filter((p) => p[0] > 420).sort((a, b) => b[0] - a[0]);
   const trains: RouteService[] = [], used = new Set<Point3>();

@@ -1,0 +1,193 @@
+// Which parts of the Amsterdam map each detail tile draws. Lines are cut into pieces no longer than STEP and each
+// piece belongs to the tile holding its middle, so a tile draws a line only near itself and no piece twice; points
+// belong to the tile they stand in, and a platform to the tile of its middle (the tile's box grows to hold it).
+import { WAY_TUNNEL } from "../layout/amsterdam-map-format.ts";
+import type { AmsterdamMap, MapBarrier, MapBox, MapCover, MapFurniture, MapRail, MapWay } from "../layout/amsterdam-map-data.ts";
+import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+
+export const TILE = 48;
+const STEP = 6;
+// How far a tile's own pieces can reach past its square: half a piece and a portal across eight tracks.
+const OVERHANG = 20;
+
+// A line with its cumulative length at each point.
+export interface Line { points: Point2[]; at: number[] }
+// The segments of one line a tile draws.
+export interface Owned { line: number; segments: number[] }
+export interface TileItems {
+  ways: Owned[];
+  rails: Owned[];
+  barriers: Owned[];
+  quays: Owned[];
+  furniture: MapFurniture[];
+  platforms: MapCover[];
+  box: MapBox;
+}
+export interface NearestSegment { line: number; segment: number; distance: number; foot: Point2; along: Point2 }
+
+const emptyItems = (box: MapBox): TileItems => ({ ways: [], rails: [], barriers: [], quays: [], furniture: [], platforms: [], box });
+
+// A line with no repeated points and no piece longer than STEP.
+export function lineOf(points: readonly Point2[]): Line {
+  const out: Point2[] = [], at: number[] = [];
+  let total = 0;
+  for (const p of points) {
+    const last = out.at(-1);
+    if (last && last[0] === p[0] && last[1] === p[1]) continue;
+    if (last) {
+      const length = Math.hypot(p[0] - last[0], p[1] - last[1]), cuts = Math.ceil(length / STEP);
+      for (let k = 1; k <= cuts; k++) {
+        out.push(k === cuts ? p : [last[0] + (p[0] - last[0]) * k / cuts, last[1] + (p[1] - last[1]) * k / cuts]);
+        at.push(total + length * k / cuts);
+      }
+      total += length;
+    } else {
+      out.push(p);
+      at.push(0);
+    }
+  }
+  return { points: out, at };
+}
+
+// The tile grid over a map's bounds.
+export function tileGrid([l, r, n, f]: MapBox): { left: number; near: number; columns: number; rows: number } {
+  return { left: l, near: n, columns: Math.max(1, Math.ceil((r - l) / TILE)), rows: Math.max(1, Math.ceil((f - n) / TILE)) };
+}
+
+const signedArea = (ring: readonly Point2[]): number => {
+  let area = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i]!, q = ring[(i + 1) % ring.length]!;
+    area += p[0] * q[1] - q[0] * p[1];
+  }
+  return area / 2;
+};
+
+export class DetailIndex {
+  readonly map: AmsterdamMap;
+  readonly left: number;
+  readonly near: number;
+  readonly columns: number;
+  readonly rows: number;
+  readonly ways: MapWay[];
+  readonly wayLines: Line[];
+  readonly rails: MapRail[];
+  readonly railLines: Line[];
+  readonly barriers: MapBarrier[];
+  readonly barrierLines: Line[];
+  readonly quayLines: Line[] = [];
+  // Which side of each quay line the water lies on: 1 left, -1 right.
+  readonly quayWater: number[] = [];
+  private readonly tiles = new Map<number, TileItems>();
+
+  constructor(map: AmsterdamMap) {
+    this.map = map;
+    ({ left: this.left, near: this.near, columns: this.columns, rows: this.rows } = tileGrid(map.bounds));
+    this.ways = map.ways.filter((way) => !(way.flags & WAY_TUNNEL) && way.points.length > 1);
+    this.wayLines = this.ways.map((way) => lineOf(way.points));
+    this.rails = map.rails.filter((rail) => rail.kind !== "metro" && !(rail.flags & WAY_TUNNEL) && rail.points.length > 1);
+    this.railLines = this.rails.map((rail) => lineOf(rail.points));
+    this.barriers = map.barriers.filter((barrier) => barrier.points.length > 1);
+    this.barrierLines = this.barriers.map((barrier) => lineOf(barrier.points));
+    for (const rings of map.water)
+      rings.forEach((ring, i) => {
+        if (ring.length < 3) return;
+        this.quayLines.push(lineOf([...ring, ring[0]!]));
+        this.quayWater.push((signedArea(ring) > 0) === (i === 0) ? 1 : -1);
+      });
+    const own = (lines: readonly Line[], pick: (items: TileItems) => Owned[]): void =>
+      lines.forEach(({ points }, line) => {
+        for (let i = 0; i + 1 < points.length; i++) {
+          const a = points[i]!, b = points[i + 1]!, items = this.itemsAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+          if (!items) continue;
+          const list = pick(items), last = list.at(-1);
+          if (last?.line === line) last.segments.push(i);
+          else list.push({ line, segments: [i] });
+        }
+      });
+    own(this.wayLines, (items) => items.ways);
+    own(this.railLines, (items) => items.rails);
+    own(this.barrierLines, (items) => items.barriers);
+    own(this.quayLines, (items) => items.quays);
+    for (const item of map.furniture) this.itemsAt(item.at[0], item.at[1])?.furniture.push(item);
+    for (const cover of map.cover) {
+      if (cover.kind !== "platform") continue;
+      const [cl, cr, cn, cf] = cover.box, items = this.itemsAt((cl + cr) / 2, (cn + cf) / 2);
+      if (!items) continue;
+      items.platforms.push(cover);
+      // A unit more for the edge lines' mitred corners.
+      items.box = [Math.min(items.box[0], cl - 1), Math.max(items.box[1], cr + 1), Math.min(items.box[2], cn - 1), Math.max(items.box[3], cf + 1)];
+    }
+  }
+
+  // The tile's parts; an empty set outside the map.
+  items(column: number, row: number): TileItems {
+    return this.tiles.get(row * this.columns + column) ?? emptyItems(this.square(column, row));
+  }
+
+  // The ground the tile's drawing covers.
+  box(column: number, row: number): MapBox {
+    return this.items(column, row).box;
+  }
+
+  // The square of a tile pushed out by the overhang.
+  square(column: number, row: number): MapBox {
+    const x = this.left + column * TILE, z = this.near + row * TILE;
+    return [x - OVERHANG, x + TILE + OVERHANG, z - OVERHANG, z + TILE + OVERHANG];
+  }
+
+  // The tiles around a point's tile (its own and the eight next to it).
+  *around(x: number, z: number): Generator<TileItems> {
+    const column = Math.floor((x - this.left) / TILE), row = Math.floor((z - this.near) / TILE);
+    for (let j = row - 1; j <= row + 1; j++)
+      for (let i = column - 1; i <= column + 1; i++) {
+        const items = this.tiles.get(j * this.columns + i);
+        if (items && i >= 0 && i < this.columns) yield items;
+      }
+  }
+
+  // The nearest segment within `reach` of a point among the lines a tile lists in `pick`, for lines `keep` accepts.
+  nearest(x: number, z: number, reach: number, pick: (items: TileItems) => readonly Owned[], lines: readonly Line[],
+    keep: (line: number) => boolean = () => true): NearestSegment | null {
+    let best: NearestSegment | null = null;
+    for (const items of this.around(x, z))
+      for (const { line, segments } of pick(items)) {
+        if (!keep(line)) continue;
+        const points = lines[line]!.points;
+        for (const i of segments) {
+          const a = points[i]!, b = points[i + 1]!, dx = b[0] - a[0], dz = b[1] - a[1], length2 = dx * dx + dz * dz || 1;
+          const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / length2));
+          const foot: Point2 = [a[0] + dx * t, a[1] + dz * t], distance = Math.hypot(x - foot[0], z - foot[1]);
+          if (distance <= reach && (!best || distance < best.distance)) {
+            const length = Math.sqrt(length2);
+            best = { line, segment: i, distance, foot, along: [dx / length, dz / length] };
+          }
+        }
+      }
+    return best;
+  }
+
+  // Whether a point stands inside a mapped building.
+  inBuilding(x: number, z: number): boolean {
+    return this.map.buildingsNear(x, z).some((building) => !building.outline && inside(building.rings[0] ?? [], x, z));
+  }
+
+  private itemsAt(x: number, z: number): TileItems | undefined {
+    const column = Math.floor((x - this.left) / TILE), row = Math.floor((z - this.near) / TILE);
+    if (column < 0 || row < 0 || column >= this.columns || row >= this.rows) return undefined;
+    const key = row * this.columns + column;
+    let items = this.tiles.get(key);
+    if (!items) this.tiles.set(key, (items = emptyItems(this.square(column, row))));
+    return items;
+  }
+}
+
+// Whether a point lies inside a ring (even-odd rule).
+export function inside(ring: readonly Point2[], x: number, z: number): boolean {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]!, b = ring[j]!;
+    if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit;
+  }
+  return hit;
+}

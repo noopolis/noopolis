@@ -145,6 +145,13 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }), traffic: figures, lighting: live.lighting,
       atmosphere: live.atmosphere(camera), districts: names, selected: ui.selected, motion: live.motion });
     pane.toggleAttribute("data-idle-actors", idle);
+    // Near-camera detail builds a few tiles a frame: draw again until the tiles in view are in.
+    const detailTiles = painter.detail();
+    if (detailTiles) {
+      const held = String(detailTiles.resident);
+      if (pane.dataset.detailTiles !== held) pane.dataset.detailTiles = held;
+      if (detailTiles.pending) queue();
+    }
     live.paint(cut);
     if (warning.textContent !== live.warning) {
       warning.textContent = live.warning;

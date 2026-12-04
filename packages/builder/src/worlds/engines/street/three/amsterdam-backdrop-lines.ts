@@ -21,6 +21,8 @@ const WAY_LOOKS: Record<WayKind, WayLook> = {
   steps: { width: 0.9, color: rgb("#8f8a82"), lift: 7 },
 };
 const LIFT = 0.0006;
+// How wide the backdrop draws a kind of way, in units.
+export const backdropWayWidth = (kind: WayKind): number => WAY_LOOKS[kind].width;
 const PARAPET = rgb("#3a3230"), PARAPET_HEIGHT = 0.35, PARAPET_THICK = 0.12;
 const QUAY = rgb("#2f3331"), QUAY_WIDTH = 0.4;
 const RAIL_BED = rgb("#45403c"), RAIL_STEEL = rgb("#9fa3a6"), GAUGE = 0.3, STEEL = 0.07;
