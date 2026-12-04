@@ -74,14 +74,19 @@ function modernRoof(m: CitySolids, p: StreetBuilding, top: number): void {
 function civicFront(m: CitySolids, p: StreetBuilding, roman: boolean): void {
   const { x, z, side, use, kind, shell: { width, depth } } = p;
   const front = z + side * (depth / 2 + .06);
+  const [doorX, doorY] = p.entrance;
   if (roman) {
     const span = kind === "house" ? 4.35 : width - .55;
-    p.entrance = [x, .5, front + side * 1.14];
-    arches(m, x, p.entrance[2], span);
+    arches(m, doorX, front + side * 1.14, span);
     m.box(x, .29, front + side * .58, span + .47, .21, 1.27, "#d1b38c");
     m.box(x, 2.6, front + side * .62, span + .67, .18, 1.59, "#f2d9ab");
     if (kind !== "house")
       m.roof(x, 2.78, front + side * .62, span + .79, .83, 1.73, "#bc6e50", "#f1dab5");
+    framedDoor(m, {
+      axis: "z", wallPos: z + side * depth / 2, out: side > 0 ? 1 : -1,
+      along: doorX, y: doorY, width: kind === "house" ? 1.2 : 1.65, height: 1.46,
+      style: "roman", leaf: "#745747", frame: "#ecd0a5", threshold: "#e8d5b0",
+    });
     return;
   }
   const trim = use === "hospital" ? "#70a99a"
@@ -89,9 +94,8 @@ function civicFront(m: CitySolids, p: StreetBuilding, roman: boolean): void {
       : kind === "school" ? "#e1b75e" : "#87ada1";
   const span = kind === "house" ? 3.3 : width * .67;
   m.box(x, 2.04, front + side * .46, span, .19, 1.23, trim);
-  p.entrance = [x, .5, front + side * .05];
   framedDoor(m, {
-    axis: "z", wallPos: z + side * (depth / 2), out: side > 0 ? 1 : -1, along: x, y: .5,
+    axis: "z", wallPos: z + side * (depth / 2), out: side > 0 ? 1 : -1, along: doorX, y: doorY,
     width: kind === "house" ? 1.2 : 2.18, height: 1.46,
     style: kind === "house" ? "residential" : "commercial",
     leaf: "#436e74", frame: "#d9d4bc", threshold: "#c9bfa6", glass: "#79a3aa", lit: true,
@@ -162,9 +166,6 @@ export function metropolisBuilding(m: CitySolids, p: StreetBuilding, roman: bool
     const plain = citySolids();
     metropolisBuilding(plain, p, roman, dressing && { ...dressing, places: undefined, inventory: undefined });
     p.plainTop = plain.owners.get(p.id)?.max[1];
-    // The plain building's door (civicFront), so a drawn civic building keeps the entrance the session walks to.
-    const front = z + side * (shell.depth / 2 + .06);
-    p.entrance = [x, .5, front + side * (roman ? 1.14 : .05)];
     civicBuilding(m, p, model, { x, z, front: side, width: shell.width, depth: shell.depth, y: .27,
       floors: p.plan.floors.length, seed: variant }, dressing);
     return;

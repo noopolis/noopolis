@@ -1,3 +1,4 @@
+import { canalWidth, crossStreetHalf } from "../../../shared/layout/amsterdam-layout.ts";
 import type { MetropolisLayout, NeighborhoodLayout } from "./street-scene.ts";
 
 export interface StreetTree {
@@ -47,8 +48,33 @@ function parkBlockTrees(x: number, z: number, w: number, d: number): StreetTree[
   return trees;
 }
 
+function canalBeltTrees(city: NeighborhoodLayout): StreetTree[] {
+  const belt = city.canalBelt!, trees: StreetTree[] = [];
+  for (const { z, crossings } of belt.canals) {
+    for (const side of [-1, 1]) crossings.slice(1).forEach((right, i) => {
+      const lo = crossings[i]! + crossStreetHalf + .18, hi = right - crossStreetHalf - .18;
+      for (let x = lo + 1.25, j = 0; x < hi - 1; x += 3.6, j++) {
+        trees.push(neighborhoodTree(x, z + side * (canalWidth / 2 + .5), i + j, .275));
+      }
+    });
+  }
+  for (const block of city.blocks) {
+    const { left, right, fronts } = block.canalBlock!;
+    for (const { side, facade, gardenZ, alleyX } of fronts) {
+      const z = facade + side * (4.5 + .94);
+      if (Math.abs(z - gardenZ) < .8) continue;
+      for (let x = left + 3.56, i = 0; x < right - 3.06; x += 4.9, i++) {
+        if (Math.abs(x - alleyX) < 1.45) continue;
+        trees.push(neighborhoodTree(x, z, i, .275, .72, block.district.id));
+      }
+    }
+  }
+  return trees;
+}
+
 /** Places neighborhood block, park-block, and greenway trees inset clear of sidewalks and crossings. */
 export function neighborhoodBlockTrees(city: NeighborhoodLayout): StreetTree[] {
+  if (city.canalBelt) return canalBeltTrees(city);
   const trees: StreetTree[] = [];
   const [, , b, t] = city.bounds;
   const crossZ = [b + 1.65, ...city.zs.map((z) => z + city.depth / 2 + city.gap / 2)];
@@ -72,16 +98,6 @@ export function neighborhoodBlockTrees(city: NeighborhoodLayout): StreetTree[] {
         continue;
       }
       const tag = block.district.id;
-      if (city.layout === "amsterdam") {
-        // Inner-block Amsterdam keurtuin elms placed strictly behind canal-house rows,
-        // keeping every steegje alley, outer sidewalk, and building clear.
-        for (const [rowIdx, { side }] of block.frontages.entries()) {
-          const rowCenterX = x + (rowIdx ? 8.6 : -8.6);
-          trees.push(neighborhoodTree(rowCenterX, z + side * 6.28, index + rowIdx, 0.31, 0.8, tag));
-          trees.push(neighborhoodTree(x, z + side * 6.28, index + rowIdx + 2, 0.31, 0.78, tag));
-        }
-        continue;
-      }
       for (const { side, plots, civicX } of block.frontages) {
         const backDir = civicX + 3.55 > x + edgeInset ? -1 : 1;
         const frontDir = civicX - 3.61 < x - edgeInset ? 1 : -1;
