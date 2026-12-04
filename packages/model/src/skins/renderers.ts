@@ -38,8 +38,8 @@ export const skinRules: readonly SkinRule[] = [
 
 // The skin a project that names none is drawn in, by its declared project type only. Never guessed from names
 // or contents: every bundled project and every project the editor creates names its skin.
-const typeSkins: Readonly<Record<string, string>> = Object.freeze({ society: "city", organization: "building", team: "building" });
-export const defaultSkin = (project: Society): string => typeSkins[project.projectType ?? "society"] ?? fallbackSkin;
+const typeSkins: Readonly<Record<string, string>> = Object.freeze({ society: "city", organization: "building", team: "hierarchy" });
+export const defaultSkin = (project: Society): string => (project.projectType && typeSkins[project.projectType]) || fallbackSkin;
 
 export const fallbackSkin = "hierarchy";
 export const rendererRegistry = createRendererRegistry(skinRules, fallbackSkin, defaultSkin);

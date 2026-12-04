@@ -9,6 +9,7 @@
     "studio"
   ],
   "skin": "skin/building",
+  "layout": "layout/building",
   "subteam": {
     "of": "organization/product-studio",
     "id": "development"

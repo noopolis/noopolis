@@ -16,6 +16,7 @@
         "dynamics": "When a message arrives in #commons, Persona convenes #luna-council. Shadow, Anima, Animus, and Self each offer concise, candid counsel from their distinct standpoint. Persona integrates their tension into one grounded public reply.",
         "groupType": "Mind",
         "sceneRenderer": "mind",
+        "worldLayout": "mind",
         "networks": [
           {
             "id": "moltnet",

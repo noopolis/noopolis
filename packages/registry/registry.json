@@ -74,6 +74,7 @@
         "procedural"
       ],
       "skin": "skin/summit",
+      "layout": "layout/summit",
       "world": {
         "generator": "summit-world",
         "params": {
@@ -93,6 +94,7 @@
         "procedural"
       ],
       "skin": "skin/summit",
+      "layout": "layout/summit",
       "world": {
         "generator": "summit-world",
         "params": {
@@ -370,6 +372,7 @@
         "newsroom"
       ],
       "skin": "skin/building",
+      "layout": "layout/building",
       "source": "source"
     },
     {
@@ -383,6 +386,7 @@
         "newsroom"
       ],
       "skin": "skin/building",
+      "layout": "layout/building",
       "source": "source"
     },
     {
@@ -396,6 +400,7 @@
         "studio"
       ],
       "skin": "skin/building",
+      "layout": "layout/building",
       "source": "source"
     },
     {
@@ -410,6 +415,7 @@
         "assembly"
       ],
       "skin": "skin/building",
+      "layout": "layout/building",
       "source": "source"
     },
     {
@@ -441,6 +447,7 @@
         "replay"
       ],
       "skin": "skin/summit",
+      "layout": "layout/summit",
       "world": {
         "generator": "evian-replay"
       }
@@ -456,6 +463,7 @@
         "newsroom"
       ],
       "skin": "skin/building",
+      "layout": "layout/building",
       "subteam": {
         "of": "organization/local-newsroom",
         "id": "news-desk"
@@ -472,6 +480,7 @@
         "newsroom"
       ],
       "skin": "skin/building",
+      "layout": "layout/building",
       "subteam": {
         "of": "organization/local-newsroom",
         "id": "field-reporting"
@@ -488,6 +497,7 @@
         "studio"
       ],
       "skin": "skin/building",
+      "layout": "layout/building",
       "subteam": {
         "of": "organization/product-studio",
         "id": "development"
@@ -504,6 +514,7 @@
         "studio"
       ],
       "skin": "skin/building",
+      "layout": "layout/building",
       "subteam": {
         "of": "organization/product-studio",
         "id": "design-research"
@@ -565,6 +576,7 @@
         "mind"
       ],
       "skin": "skin/mind",
+      "layout": "layout/mind",
       "world": {
         "file": "project.json"
       }
@@ -580,6 +592,7 @@
         "mind"
       ],
       "skin": "skin/mind",
+      "layout": "layout/mind",
       "world": {
         "file": "project.json"
       }

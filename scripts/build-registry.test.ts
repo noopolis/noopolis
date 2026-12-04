@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import {
-  chosenSkin, entryFolder, entryRef, kindFolders, parseEntryRef, registryKinds, registrySkinCatalog, sceneKind, validateSociety,
+  chosenSkin, entryFolder, entryRef, kindFolders, parseEntryRef, registryBlueprintCatalog, registryKinds, registryLayoutCatalog, registrySkinCatalog,
+  sceneKind, sceneLayout, skinLayout, validateSociety,
 } from "@noopolis/model";
 import { readRegistryEntries } from "@noopolis/model/folder";
 import { registryDocument } from "@noopolis/builder/presets";
@@ -31,15 +32,16 @@ test("the registry is one package and each folder holds only its manifest and da
   }
 });
 
-test("every entry creates a valid project drawn in the skin it names and run by the behavior it names", () => {
+test("every entry creates a valid project drawn in the skin and laid out on the layout it names, run by the behavior it names", () => {
   for (const entry of entries) {
-    if (entry.kind === "behavior") continue;
+    if (entry.kind === "behavior" || entry.kind === "layout" || entry.kind === "blueprint") continue;
     const ref = entryRef(entry);
     const project = validateSociety(registryDocument(ref));
     assert.equal(project.id, entry.kind + "-" + entry.slug, ref);
     const skin = entry.kind === "skin" ? entry.slug : parseEntryRef(entry.skin).slug;
     assert.equal(sceneKind(project), skin, ref);
-    assert.equal(chosenSkin(project), skin, ref + " names its skin instead of relying on detection");
+    assert.equal(chosenSkin(project), skin, ref + " names its skin instead of relying on a default");
+    if (entry.kind !== "skin") assert.equal(sceneLayout(project), entry.layout ? parseEntryRef(entry.layout).slug : skinLayout(skin), ref);
     const named = entry.kind === "skin" ? entries.find((e) => entryRef(e) === entry.preview) : entry;
     assert.equal(project.behavior, named && "behavior" in named ? named.behavior : undefined, ref);
   }
@@ -47,7 +49,16 @@ test("every entry creates a valid project drawn in the skin it names and run by 
 
 test("skin entries join the model's skin rules in registry order", async () => {
   const catalog = registrySkinCatalog(JSON.parse(await registryJson()));
-  assert.deepEqual(catalog.all.map((skin) => skin.id), ["mind", "summit", "city", "metropolis", "roman-empire", "building", "hierarchy"]);
+  assert.deepEqual(catalog.all.map((skin) => skin.id),
+    ["mind", "summit", "city", "amsterdam", "berlin", "tokyo", "metropolis", "roman-empire", "building", "hierarchy"]);
   assert.equal(catalog.get("roman-empire")?.vocabulary.car, "cart");
   assert.equal(catalog.get("city")?.transport.bus?.name, "Bus");
+});
+
+test("layout and blueprint entries join the model's rules: every street layout, every world preset", async () => {
+  const index: unknown = JSON.parse(await registryJson());
+  assert.deepEqual(registryLayoutCatalog(index).forEngine("street").map((layout) => layout.id), ["city", "amsterdam", "metropolis", "roman-empire"]);
+  const blueprints = registryBlueprintCatalog(index);
+  assert.deepEqual(blueprints.all.map((blueprint) => blueprint.id), ["city", "amsterdam", "berlin", "tokyo", "metropolis", "roman-empire"]);
+  assert.deepEqual([blueprints.get("amsterdam")?.layout, blueprints.get("amsterdam")?.skin], ["amsterdam", "amsterdam"]);
 });

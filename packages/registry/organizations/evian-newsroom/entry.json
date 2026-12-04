@@ -11,6 +11,7 @@
     "replay"
   ],
   "skin": "skin/summit",
+  "layout": "layout/summit",
   "world": {
     "generator": "evian-replay"
   }

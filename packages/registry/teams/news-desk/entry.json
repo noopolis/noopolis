@@ -9,6 +9,7 @@
     "newsroom"
   ],
   "skin": "skin/building",
+  "layout": "layout/building",
   "subteam": {
     "of": "organization/local-newsroom",
     "id": "news-desk"

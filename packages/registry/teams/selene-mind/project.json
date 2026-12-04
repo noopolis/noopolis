@@ -15,7 +15,8 @@
         "leadId": "selene-persona",
         "dynamics": "",
         "groupType": "Mind",
-        "sceneRenderer": "mind"
+        "sceneRenderer": "mind",
+        "worldLayout": "mind"
       },
       {
         "id": "selene-shadow",

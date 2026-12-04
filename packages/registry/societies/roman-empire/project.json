@@ -5,6 +5,8 @@
     "name": "Roman Empire",
     "projectType": "society",
     "sceneRenderer": "roman-empire",
+    "worldLayout": "roman-empire",
+    "blueprint": "roman-empire",
     "description": "Follow families and workplaces from Rome to Ostia and Pompeii. This fictional society uses a schematic map inspired by Roman Italy.",
     "prompt": "# Roman Empire\n\nA fictional society inspired by Roman Italy. Neighbors, families and colleagues share news and coordinate their work in the cities they call home.\n",
     "teams": [

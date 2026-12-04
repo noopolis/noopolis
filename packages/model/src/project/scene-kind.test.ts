@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { teamFields } from "./model.ts";
 import {
-  applyBlueprint, dressedArchitecture, focusSkin, resolvedArtSet, resolvedLayout, resolvedSkin, sceneArchitecture, sceneBranch,
+  applyBlueprint, dressedArchitecture, focusSkin, layoutFamily, resolvedArtSet, resolvedLayout, resolvedSkin, sceneArchitecture, sceneBranch,
   sceneLayout, setDistrictOverride, setLayout, setSkin,
 } from "./scene-kind.ts";
 import type { Society } from "./schema.ts";
@@ -47,13 +47,15 @@ test("City skin on the Amsterdam layout draws modern art: a layout never forces 
   const s = world("city");
   setLayout(s, s, "amsterdam");
   assert.equal(resolvedArtSet(s), "modern");
-  assert.equal(sceneArchitecture(s), "modern");
-  assert.equal(dressedArchitecture(s, "modern"), "modern");
+  assert.equal(dressedArchitecture(s, resolvedArtSet(s)), "modern", "the street engine paints the skin's art set");
+  assert.equal(layoutFamily(s), "amsterdam", "the layout family is how it is laid out, not how it looks");
   setSkin(s, s, "amsterdam");
   assert.equal(resolvedArtSet(s), "amsterdam");
   setSkin(s, s, "roman-empire");
+  assert.equal(layoutFamily(s), "amsterdam", "a skin never changes the layout family");
   setLayout(s, s, "metropolis");
-  assert.equal(sceneArchitecture(s), "roman");
+  assert.equal(resolvedArtSet(s), "roman");
+  assert.equal(sceneArchitecture(s), "modern");
   assert.equal(dressedArchitecture(s, "orbit"), undefined, "an art set that is no street art set draws as the engine does");
 });
 
@@ -98,5 +100,6 @@ test("a settlement laid out as a Metropolis inside the empire keeps the empire's
   s.teams.push(rome);
   assert.equal(focusSkin(s, "rome"), "roman-empire", "the empire embeds a Metropolis layout");
   const branch = sceneBranch(s, "rome");
-  assert.deepEqual([branch.sceneRenderer, sceneLayout(branch), sceneArchitecture(branch)], ["roman-empire", "metropolis", "roman"]);
+  assert.deepEqual([branch.sceneRenderer, sceneLayout(branch), resolvedArtSet(branch), layoutFamily(branch)],
+    ["roman-empire", "metropolis", "roman", "roman"], "a settlement in the empire is laid out and runs as Roman");
 });

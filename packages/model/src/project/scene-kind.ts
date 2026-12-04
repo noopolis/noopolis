@@ -3,14 +3,14 @@
 import { descendants } from "./model-schema.ts";
 import { rendererRegistry } from "../skins/renderers.ts";
 import type { SkinRule } from "../skins/registry.ts";
-import { ownSkin, resolvedLayout, resolvedSkin } from "../world/axes.ts";
+import { layoutFamily, ownSkin, resolvedLayout, resolvedSkin } from "../world/axes.ts";
 import { layoutEngine } from "../world/layouts.ts";
 import type { Society, Team } from "./schema.ts";
 export { hasCity, isDelegation, isHousehold } from "../skins/renderers.ts";
 export {
-  applyBlueprint, chosenSkin, districtRecord, dressedArchitecture, knownSkin, nodeLayout, ownLayout, ownSkin, resolvedArtSet,
+  applyBlueprint, chosenSkin, districtRecord, dressedArchitecture, knownSkin, layoutFamilies, layoutFamily, nodeLayout, ownLayout, ownSkin, resolvedArtSet,
   resolvedBehavior, resolvedLayout, resolvedSkin, sceneArchitecture, sceneKind, sceneLayout, setDistrictOverride, setLayout,
-  setSkin, skinLayout, type WorldAxis,
+  setSkin, skinLayout, type LayoutFamily, type WorldAxis,
 } from "../world/axes.ts";
 
 interface RendererScope { owner: Society | Team; renderer: SkinRule }
@@ -82,6 +82,7 @@ export function sceneSubtree(s: Society, owner: Society | Team, skin: string, ke
     name: owner.name,
     description: owner.description,
     ...branchAxes(s, group, skin),
+    layoutFamily: layoutFamily(s, group),
     cityLandscape: sceneLandscape(s, owner),
     buildingUse: owner.buildingUse,
     rootGroupId: keepRoot ? owner.id : undefined,

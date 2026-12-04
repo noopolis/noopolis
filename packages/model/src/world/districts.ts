@@ -3,7 +3,7 @@
 import { behaviorRefSchema } from "../behavior/behavior.ts";
 import type { District, Society } from "../project/schema.ts";
 import { knownBlueprint } from "./blueprints.ts";
-import { knownSkin } from "./axes.ts";
+import { districtRecord, knownSkin, setDistrictOverride } from "./axes.ts";
 import { knownLayout } from "./layouts.ts";
 
 // Every district is in a realm; one that names none is in the primary realm.
@@ -13,6 +13,36 @@ export const districtRealm = (district: District): string => district.realmId ??
 /** Every id a corridor may connect: declared places, outdoor places and groups laid out as places. */
 export function placeIds(s: Society): Set<string> {
   return new Set([...(s.places ?? []), ...(s.outdoorPlaces ?? []), ...s.teams].map((place) => place.id));
+}
+
+export interface DistrictEdit {
+  realmId?: string | undefined;
+  polityId?: string | undefined;
+  layout?: string | undefined;
+  skin?: string | undefined;
+  behavior?: string | undefined;
+}
+
+/**
+ * Sets a district's realm, polity and axis overrides; an empty value clears that field. A record left with only
+ * its id is removed unless a place lies in it.
+ */
+export function editDistrict(s: Society, id: string, edit: DistrictEdit): void {
+  for (const axis of ["layout", "skin", "behavior"] as const) setDistrictOverride(s, id, axis, edit[axis]);
+  const placement = { realmId: edit.realmId === primaryRealm ? undefined : edit.realmId, polityId: edit.polityId };
+  let record = districtRecord(s, id);
+  if (!record && (placement.realmId || placement.polityId)) (s.districts ??= []).push(record = { id });
+  if (!record) return;
+  for (const key of ["realmId", "polityId"] as const) {
+    const value = placement[key];
+    if (value) record[key] = value;
+    else delete record[key];
+  }
+  const kept = record;
+  if (Object.keys(kept).length === 1 && !(s.places ?? []).some((place) => place.districtId === id)) {
+    s.districts = (s.districts ?? []).filter((district) => district !== kept);
+    if (!s.districts.length) delete s.districts;
+  }
 }
 
 const fail = (reason: string): never => {
