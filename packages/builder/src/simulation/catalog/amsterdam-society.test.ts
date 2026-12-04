@@ -6,7 +6,7 @@ import {
   MAX_WORLD_UTF8_BYTES, applyBlueprint, compileProject, isHousehold, sceneLayout, utf8ByteLength, validTrip, validateSociety,
   type ProjectFiles, type Society,
 } from "@noopolis/model";
-import { cityLayout } from "../../worlds/contract/index.ts";
+import { cityLayout, streetContext } from "../../worlds/contract/index.ts";
 import { liveSessionFiles } from "../live/index.ts";
 import { amsterdamSociety } from "./amsterdam-society.ts";
 import { registryDocument } from "./projects.ts";
@@ -103,7 +103,7 @@ test("residents commute, eat out and go out across districts, with family, colle
 test("Amsterdam compiles in its own world under the 1 MB UTF-8 cap with no warnings or unreachable trips", () => {
   const s = validateSociety(amsterdamSociety());
   assert.equal(sceneLayout(s), "amsterdam");
-  assert.ok(cityLayout(s).canalBelt, "the Amsterdam layout lays the districts on canal rows");
+  assert.ok(streetContext(s)()?.city.mapSkip?.size, "the Amsterdam layout lays the places on the real map");
   const { simfile, warnings } = compiled(s);
   assert.deepEqual(warnings, []);
   assert.ok(utf8ByteLength(simfile) <= MAX_WORLD_UTF8_BYTES, utf8ByteLength(simfile) + " bytes");
