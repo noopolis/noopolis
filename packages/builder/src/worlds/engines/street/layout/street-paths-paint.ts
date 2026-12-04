@@ -138,7 +138,7 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
     entry.incidents.push({ dx, dz, halfWidth });
   };
   for (const edge of paths.walk.edges) {
-    if (!isFlatFoot(edge.surface)) continue;
+    if (edge.transfer || !isFlatFoot(edge.surface)) continue;
     const dx = edge.to[0] - edge.from[0];
     const dz = edge.to[2] - edge.from[2];
     const len = Math.hypot(dx, dz);
@@ -168,7 +168,7 @@ export function paintStreetPaths(mesh: CitySolids, paths: StreetNetwork, city?: 
   }
   for (const edge of paths.walk.edges) {
     const { from, to, surface, length } = edge;
-    if (surface === "boarding" || surface === "parking-access") continue;
+    if (edge.transfer || surface === "boarding" || surface === "parking-access") continue;
     if (surface === "crossing") {
       if (length < 0.6) continue;
       const at = (t: number): Point3 => {

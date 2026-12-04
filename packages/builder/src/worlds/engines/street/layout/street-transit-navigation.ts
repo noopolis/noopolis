@@ -30,6 +30,7 @@ export interface NavigationWorld extends WalkWorld {
 
 export interface StreetNetwork {
   road: RoadGraph;
+  bike?: RoadGraph;
   walk: WalkNetwork;
   walkways?: unknown[];
   roads?: unknown[];
@@ -73,7 +74,8 @@ export function appendTransitNavigation(world: NavigationWorld, session: WalkSes
     ...binding, bind: ({ via }: { via: Via }) => changes.push({ via, apply: gates => binding.bind({ via: gates }) }),
   }));
   if (!walks.length && !bindings.length) return false;
-  const network = streets.city.streetPaths, graph = navigationGraph(network, bindings);
+  const network = streets.city.streetPaths;
+  const graph = navigationGraph(network, bindings, !network.bike);
   const driveCount = graph.nodes.length;
   if (walks.length) appendWalkGraph(graph, network, walks);
   if (!changes.length) return false;
@@ -81,6 +83,11 @@ export function appendTransitNavigation(world: NavigationWorld, session: WalkSes
   const walking = walkingNodes(target);
   const ids = new Map(target.nodes.map((pose, i) => [key(pose, walking.has(i)), i]));
   const remap = graph.nodes.map((pose, i) => {
+    if (network.bike && i < driveCount) {
+      // The added bus service owns its collector poses, even at a shared car stop.
+      target.nodes.push(pose);
+      return target.nodes.length - 1;
+    }
     const id = key(pose, i >= driveCount);
     if (!ids.has(id)) { ids.set(id, target.nodes.length); target.nodes.push(pose); }
     return ids.get(id);

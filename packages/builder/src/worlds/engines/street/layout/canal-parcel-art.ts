@@ -21,7 +21,16 @@ export function drawCanalParcel(mesh: CitySolids, place: StreetBuilding, dressin
   const lintel = place.entrance[1] + 1.08;
   const draftTop = draft.owners.get(place.id)?.max[1] ?? top;
   const roofScale = Math.min(1, (top - lintel) / Math.max(top - lintel, draftTop - lintel));
-  const elevation = (y: number) => y <= lintel ? y : lintel + (y - lintel) * roofScale;
+  // Reserve a visible gable above the canal house cornice. Fitting the
+  // entire facade with one scale would squeeze its upper storeys down.
+  const canalHouse = place.kind === "house" && dressing?.architecture === "amsterdam";
+  const eave = top - .67;
+  function elevation(y: number): number {
+    if (y <= lintel) return y;
+    if (!canalHouse) return lintel + (y - lintel) * roofScale;
+    if (y <= top) return lintel + (y - lintel) * (eave - lintel) / (top - lintel);
+    return eave + (y - top) * (top - eave) / (draftTop - top);
+  }
 
   mesh.ground(x, (near + far) / 2, width, far - near, .329, dressing?.architecture === "amsterdam" ? "#ad8a74" : "#c2b9a7");
   place.shell.first = mesh.vertexCount;

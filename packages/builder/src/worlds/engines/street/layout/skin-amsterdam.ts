@@ -127,6 +127,18 @@ function neckGable(m: CitySolids, x: number, y: number, z: number, w: number, h:
   m.box(x, y + h * .96, z, w * .42, .05, .15, SANDSTONE);
 }
 
+function spoutGable(m: CitySolids, x: number, y: number, z: number, w: number, h: number, brick: string): void {
+  m.face([[x-w/2,y,z], [x+w/2,y,z], [x+w*.1,y+h*.8,z], [x-w*.1,y+h*.8,z]], brick);
+  m.box(x, y+h*.78, z, w*.2, h*.22, .17, brick);
+  m.box(x, y+h, z, w*.26, .07, .21, SANDSTONE);
+}
+
+function corniceGable(m: CitySolids, x: number, y: number, z: number, w: number, h: number, brick: string): void {
+  m.box(x, y, z, w, h*.86, .18, brick);
+  m.box(x, y+h*.86, z, w, h*.08, .27, SANDSTONE);
+  m.box(x, y+h*.94, z, w, h*.06, .34, TRIM_WHITE);
+}
+
 function canalRoof(
   m: CitySolids,
   x: number,
@@ -155,7 +167,7 @@ function canalRoof(
   m.box(x, eave + rise * 0.9, z, 0.12, 0.08, d - 0.14, roof);
 }
 
-/** Draws a narrow tall Amsterdam canal house (grachtenpand) with stepped or bell gable, white mullions, and hoisting beam. */
+/** Draws a grachtenpand with a parcel-specific gable, tall mullioned windows and a hoisting beam. */
 export function amsterdamHouse(m: CitySolids, p: StreetBuilding, dressing?: StreetDressing): void {
   const k = seed(p.id), x = p.x, z = p.z, front = -p.side;
   const rowHouse = p.lotWidth !== undefined;
@@ -166,7 +178,7 @@ export function amsterdamHouse(m: CitySolids, p: StreetBuilding, dressing?: Stre
   const brick = brickWalls[k % brickWalls.length] ?? brickWalls[0];
   const doorCol = doorColors[(k >>> 3) % doorColors.length] ?? doorColors[0];
   const roof = roofSlates[(k >>> 5) % roofSlates.length] ?? roofSlates[0];
-  const gable = [steppedGable, bellGable, neckGable][k % 3]!;
+  const gable = [steppedGable, bellGable, neckGable, spoutGable, corniceGable][p.facadeVariant ?? k % 3]!;
   const out: 1 | -1 = front > 0 ? 1 : -1;
   const wallZ = z + front * (d / 2);
 
@@ -195,7 +207,7 @@ export function amsterdamHouse(m: CitySolids, p: StreetBuilding, dressing?: Stre
   const eave = base + h;
   m.box(plinthX, eave - 0.06, z, plinthW, 0.1, d + 0.12, TRIM_WHITE);
 
-  // Front and rear gables (trapgevel or klokgevel) + pitched roof behind them, clamped inside parcel bounds.
+  // Front and rear gables screen the pitched roof inside the parcel bounds.
   const gableRise = 1.18 + (k % 3) * 0.12;
   const gableW = attL || attR ? bodyW - 0.08 : w;
   const frontGableZ = wallZ - front * 0.06;
@@ -232,7 +244,7 @@ export function amsterdamHouse(m: CitySolids, p: StreetBuilding, dressing?: Stre
   }
 
   // Upper-story rows of tall narrow Dutch windows across three bays.
-  const upperRows = h > 3.1 ? [base + 1.44, base + 2.32] : [base + 1.46];
+  const upperRows = h >= 4 ? [base + 1.36, base + 2.21, base + 3.06] : h > 3.1 ? [base + 1.44, base + 2.32] : [base + 1.46];
   for (const [rowIdx, wy] of upperRows.entries()) {
     if (wy + 0.72 > eave - 0.1) continue;
     for (const [bayIdx, bx] of [-w * 0.31, 0, w * 0.31].entries()) {

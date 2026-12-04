@@ -69,6 +69,7 @@ export interface StreetLamp {
 export interface StreetNetwork {
   walk: PathGraph;
   road: PathGraph;
+  bike?: PathGraph;
   track: PathGraph;
   river: PathGraph;
   ports: Map<string, StreetPort>;

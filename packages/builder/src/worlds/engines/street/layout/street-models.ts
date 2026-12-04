@@ -1,3 +1,4 @@
+import { waterPolygons } from "./amsterdam-water.ts";
 import { districtFootprints, placeDistrictFootprints } from "./street-district-footprints.ts";
 import type { FootprintCity } from "./street-district-footprints.ts";
 import { composeStreetNetwork, streetNetwork } from "./street-network.ts";
@@ -61,10 +62,7 @@ export function neighborhoodScene(project: Society, furniture = true, includeDis
   const city: StreetScene = { ...layout, streetPaths, blocks: [], height: layout.canalBelt ? 6.4 : 5.1,
     residentScale: .7, mesh, buildings, places, memberships };
   if (layout.canalBelt) {
-    const half = layout.channelWidth / 2;
-    city.waterPolygons = layout.canalBelt.canals.map(({ left, right, z }) => [
-      [left, z - half], [right, z - half], [right, z + half], [left, z + half],
-    ]);
+    city.waterPolygons = waterPolygons(layout.canalBelt);
     delete city.channelX;
   }
   if (includeDistricts) {
