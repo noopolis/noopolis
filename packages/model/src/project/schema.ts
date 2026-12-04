@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { behaviorRefSchema, behaviorSettingsSchema } from "../behavior/behavior.ts";
 import { civicsSchema } from "../civics/civics-schema.ts";
+import { placeAffordanceSchema } from "./place-kinds.ts";
 
 const record = z.record(z.string(), z.unknown());
 
@@ -123,6 +124,8 @@ export const teamSchema = z.looseObject({
   groupType: z.string().optional(),
   mapSymbol: z.string().optional(),
   buildingUse: z.string().optional(),
+  // Explicit multi-function place affordances; an explicit [] is authoritative and suppresses defaults.
+  affordances: z.array(placeAffordanceSchema).optional(),
   cityDistrict: z.string().optional(),
   summitRole: z.string().optional(),
   localRoomServers: z.boolean().optional(),
@@ -196,7 +199,34 @@ export const liveSessionSchema = z.looseObject({
   checks: z.array(z.unknown()).optional(),
 });
 
-export const outdoorPlaceSchema = z.looseObject({ id: z.string(), kind: z.string(), name: z.string(), district: z.string() });
+export const outdoorPlaceSchema = z.looseObject({
+  id: z.string(),
+  kind: z.string(),
+  name: z.string(),
+  district: z.string(),
+  affordances: z.array(placeAffordanceSchema).optional(),
+});
+
+// Minimal v0.1 ontology seams: realms, polities and top-level place-to-place corridors.
+export const realmStubSchema = z.looseObject({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  kind: z.string().min(1),
+});
+
+export const polityStubSchema = z.looseObject({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  realmId: z.string().min(1).optional(),
+});
+
+export const corridorEdgeSchema = z.looseObject({
+  id: z.string().min(1),
+  fromPlaceId: z.string().min(1),
+  toPlaceId: z.string().min(1),
+  kind: z.string().min(1),
+  allowedModes: z.array(z.string().min(1)).readonly().optional(),
+});
 
 export const newsReplaySchema = z.looseObject({
   edition: z.string(),
@@ -229,6 +259,10 @@ export const societySchema = z.looseObject({
   behaviorSettings: behaviorSettingsSchema.optional(),
   // Roles, government and the versioned rulebook. checkCivics gives the friendly messages.
   civics: civicsSchema.optional(),
+  // Optional v0.1 world ontology seams: realms, polities (may be empty) and place-to-place corridors.
+  realms: z.array(realmStubSchema).optional(),
+  polities: z.array(polityStubSchema).optional(),
+  corridors: z.array(corridorEdgeSchema).optional(),
 });
 
 export type Position = z.infer<typeof positionSchema>;
@@ -248,6 +282,9 @@ export type Forecast = z.infer<typeof forecastSchema>;
 export type PublicTransport = z.infer<typeof publicTransportSchema>;
 export type LiveSession = z.infer<typeof liveSessionSchema>;
 export type OutdoorPlace = z.infer<typeof outdoorPlaceSchema>;
+export type RealmStub = z.infer<typeof realmStubSchema>;
+export type PolityStub = z.infer<typeof polityStubSchema>;
+export type CorridorEdge = z.infer<typeof corridorEdgeSchema>;
 export type NewsReplay = z.infer<typeof newsReplaySchema>;
 export type Society = z.infer<typeof societySchema>;
 // Any node of the graph: the society itself, a team or a person.
