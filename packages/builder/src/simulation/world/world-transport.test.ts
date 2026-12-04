@@ -65,7 +65,7 @@ test("the historical period, actual waterways, and connected parking determine w
   assert.equal(find(read.modes, m => m.id === "boat").available, true);
   assert.deepEqual(tripModes(rome, traveler), ["Walk", "Horse", "Cart", "Boat"]);
   assert.throws(() => applyWorldTransport(rome, { buses: { enabled: true } }), /contemporary/);
-  const port: Society = canalMetropolis(9); port.cityArchitecture = "roman"; delete must(port.liveSession).publicTransport;
+  const port: Society = canalMetropolis(9); port.behavior = "behavior/historical-rome"; delete must(port.liveSession).publicTransport;
   const rider = at(port.people, 0), options = tripModes(port, rider);
   assert.ok(options.includes("Boat"));
   port.cityLandscape = "park";
@@ -91,7 +91,7 @@ test("reading, applying unchanged values and rejecting edits preserve authored t
 test("applying a historical world's travel choices maps a bicycle to a horse and a car to a parked cart", () => {
   const city = smallCity(), cyclist = at(city.people, 3);
   cyclist.trips = [{ ...tripsOf(at(city.people, 0))[0], mode: "Bicycle" }];
-  city.cityArchitecture = "roman";
+  city.behavior = "behavior/historical-rome";
   const converted = applyWorldTransport(city, { modes: ["walk", "horse", "cart", "boat"],
     buses: { enabled: false }, rail: { mode: null } });
   const modes = converted.people.slice(0, 4).map(p => tripsOf(p)[0].mode);

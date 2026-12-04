@@ -1,5 +1,5 @@
 import { cityLayout } from "../../worlds/contract/index.ts";
-import { teamFields, isHousehold, nodeLayout, type Person, type Society, type Team } from "@noopolis/model";
+import { teamFields, isHousehold, layoutFamily, type Person, type Society, type Team } from "@noopolis/model";
 import type { CityLayout, CityPlace, IdentityIssuer, PopulationSeats } from "./world-types.ts";
 
 type Names = readonly [string, ...string[]];
@@ -90,7 +90,7 @@ export interface PopulationFill {
 // Called with a private copy containing the fixed authors' cast. Add ordinary
 // groups and memberships so every downstream editor and compiler sees the same world.
 export function fillPopulation(project: Society, { houses, agents, city, previous, seats }: PopulationFill): { addedPeople: Person[]; addedTeams: Team[] } {
-  const named = identities(project), latin = project.cityArchitecture === "roman" || nodeLayout(project) === "roman-empire";
+  const named = identities(project), latin = layoutFamily(project) === "roman";
   const members = groupLoads(project), load = (node: { id: string }) => members.get(node.id) || 0;
   const grow = (id: string) => members.set(id, (members.get(id) || 0) + 1);
   const homes = project.teams.filter(isHousehold), addedTeams: Team[] = [], addedPeople: Person[] = [];
