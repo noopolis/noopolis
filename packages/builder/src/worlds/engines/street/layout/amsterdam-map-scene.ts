@@ -111,7 +111,7 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
   }
 
   const city: StreetScene = {
-    id: project.id, mesh, bounds: map.bounds, height: 12, scenery: passingTrains(map), landmarks: landmarks(map, skip, new Set([...places.values()].map((place) => place.name))), residentScale: .7, buildings, places: siteOf, memberships,
+    id: project.id, mesh, bounds: map.bounds, height: 12, attribution: map.attribution, scenery: passingTrains(map), landmarks: landmarks(map, skip, new Set([...places.values()].map((place) => place.name))), residentScale: .7, buildings, places: siteOf, memberships,
     districts: streetDistricts, streetPaths, mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),
     publicTransport: project.liveSession?.publicTransport, authoredServices: authoredPublicServices(project),
   };
@@ -152,6 +152,9 @@ function grown(loop: Point2[], distance: number): Point2[] {
   });
 }
 
+// The names Amsterdammers use where the map's differ: the Stopera holds the city hall beside the opera.
+const aliases: Readonly<Record<string, string>> = { "Nationale Opera en Ballet": "Stopera · Stadhuis en Opera" };
+
 // Names a visitor would look for, not a building number, a car park or a chain hotel.
 const notable = (name: string): boolean => name.length > 3 && !/^(gebouw|parking|uva)\b|\d{3}|hilton|hotel/i.test(name);
 
@@ -168,6 +171,6 @@ function landmarks(map: AmsterdamMap, skip: ReadonlySet<number>, placeNames: Rea
   }
   return [...best.values()].sort((a, b) => a.index - b.index).map((b) => {
     const top = Math.max(b.top, ...(b.parts ?? []).map((part) => map.buildings[part]?.top ?? 0));
-    return { name: b.name!, at: [b.centre[0], top + .5, b.centre[1]] };
+    return { name: aliases[b.name!] ?? b.name!, at: [b.centre[0], top + .5, b.centre[1]] };
   });
 }

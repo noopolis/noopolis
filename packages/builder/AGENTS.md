@@ -60,6 +60,13 @@ worlds/
   three.js inside the `three/` folders, and everything `simulation/` and the CLI reach free of `three/`, `view/`,
   the host, the manifest and three.js (`session-reads-layout`). ESLint bans DOM globals in `layout/`. `three/` code that needs the DOM
   reaches it only through `globalThis` at call time (native sign glyphs), so plain Node still loads it.
+- The Amsterdam layout is the real map of the old centre (`engines/street/layout/amsterdam-map-*.ts`). Its data,
+  `amsterdam-map.json`, is baked once from OpenStreetMap: `node scripts/amsterdam-map-fetch.ts` downloads into
+  `.local/osm/`, `node scripts/amsterdam-map-bake.ts` writes the file; never edit it by hand, and keep the
+  OpenStreetMap credit (ODbL) shown over the view. Browsers load it as a lazy chunk (`#amsterdam-map`): await
+  `loadStreetData(project)` before laying such a world out. Places take real buildings by address or landmark, the
+  walk, road and tram networks are the mapped ways pruned to the trips between doors and stops (the compiled world
+  stays under 1 MB), and the view draws every other building, the water, land cover and trees as one backdrop.
 - Street layout builds a scene as solids (`shared/layout/city-solids.ts`: faces, owners, no vertex buffers),
   which the session reads for clearance. `three/street-drawing.ts` builds the view's scenes from the same
   builders with names lettered through a `StreetDressing` and derives the vertex buffers (`asMesh`).

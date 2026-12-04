@@ -14,6 +14,10 @@
   outline-offset: -3px;
 }
 .orbit-space #orbit { background: transparent; pointer-events: none; }
+.orbit-space .map-credit {
+  position: absolute; right: 14px; bottom: 74px; font: 500 11px var(--sans, sans-serif); color: var(--text-faint);
+  pointer-events: none; text-shadow: 0 1px 3px var(--city-district-shadow);
+}
 .orbit-space[data-mode="pan"], .orbit-space[data-mode="pan"] .orbit-hit { cursor: move; }
 .orbit-space.dragging, .orbit-space.dragging * { cursor: grabbing; }
 /* The layout layer drawn while the engine loads: it breathes slowly until the meshes replace it. */
