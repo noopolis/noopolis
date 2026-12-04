@@ -1,193 +1,101 @@
-# Noopolis World & Polity Ontology Spec
+# Noopolis World & Polity Ontology Spec (v2, Council-Revised)
 
-This spec defines the four-layer cybernetic architecture for composing, compiling, rendering, and simulating societies across any geography, historical era, or multi-plane cosmology, from Neolithic sanctuaries like Gobekli Tepe and river kingdoms like Babylon and Egypt to Amsterdam, Tokyo, Berlin, and multi-realm worlds (Earth, Heaven, Hell, or Inner Mind planes).
+This spec defines the evolutionary architecture for composing, compiling, rendering, and simulating societies across geographies and historical eras, cleanly partitioned into **Release v1 (ship now, zero throwaway code)** and **v2+ Extensions (zero-refactor add-ons snapped onto the same seams)**.
 
-## 1. Core Design Principle
+## 1. Ecosystem Ownership Table (Strict Repo Boundaries)
 
-A world separates **abstract social, institutional, and topological intent** from **geometric and visual realization**, while ensuring that the compiled 3D geometry feeds directly back into simulation physics (commutes, crowding, collisions, encounters, trade, and microclimate).
+Every concept has exactly one authoring owner and one runtime owner. No repo imports another repo's internals.
 
-```
-WORLD (Clock, Tick, History Ledger [stele], Global Events)
- ├── REALMS (1..N decoupled spatial topologies: e.g. Earth, Heaven, Hell, Inner Mind)
- │    ├── Urban / Era Typology (Morphology + Terrain + Ecology + Allowed Mobility + Art Set)
- │    └── Place & Corridor Graph (Districts -> Addresses/Places + Corridors/Borders)
- ├── POLITIES (0..N states/wards/countries sharing or dividing realms)
- │    ├── Rulebook (Laws & Votes) <---enforces--- ARE (Police, Courts, Jails, Borders)
- │    ├── Currency (0..N)         <---requires--- Economic (Banks, Payroll, Markets, Resources)
- │    └── AIE (Ideological: Schools, Press/Media, Sanctuaries/Culture, Households)
- └── ACTORS (Physically grounded via Address bindings inside a Realm)
-      ├── Organizations (Teams, Rooms, Repos, Services -> occupies Place)
-      ├── Households (Family, Ties -> occupies Place)
-      └── Agent Body (Position, Needs, Wallet -> occupies Place, citizen of Polity)
-           └── Mind (Swappable Cognitive LOD: Mechanical OS | LLM-Voiced | Agentic LLM | Nested Mind)
-                └── Mind Channels (Cross-realm observation, dreams, thoughts, nudges)
-```
+| Concept | Authoring Owner | Lowered Artifact | Runtime Owner | Status |
+|---|---|---|---|---|
+| 3-axis blueprint (`Layout`, `Skin`, `Behavior`), Districts, Multi-function Places | **Noopolis** (`@noopolis/model`) | `NavigationSpec`, variables, Spawnfile manifest | Compiled deterministically without DOM | **v1** |
+| Clock, tick, weather, movement physics, body needs/wallet variables, mechanical 0-token OS | **Noopolis** declares | `Simfile` YAML + `NavigationSpec` (UTF-16 <= 1,048,576 units) | **Simfile** | **v1** (atomic multi-writer wallet transfers in **v2+**) |
+| LLM-Voiced, Agentic LLM, Nested Mind teams (`groupType: "Mind"`), org workspaces & Git harnesses | **Noopolis** declares | `Spawnfile` project + `AGENTS.md` / `TEAM.md` | **Spawnfile** + **Daimon** + **Mneme** | **v1** (LOD handoff & exchange bridge in **v2+**) |
+| Org rooms, household chat, typed speech acts, cross-realm directional channels | **Noopolis** declares | Moltnet room config (transport only) | **Moltnet** | **v1** |
+| Causal history replay & verification | Emitted by **Simfile** & **Spawnfile** | `noopolis.causal-event.v1` JSONL | **Stele** (read/verify only) | **v1** |
+| Agent behavior evaluation & prompt optimization | Declared criteria & datasets | Captured run traces | **Paideia** (never city layout sweeps) | **v2+** |
+| Headless layout sweeps & urban optimization | **Noopolis** scoring + **Simfile** headless replay | Deterministic seed + pinned parcel hash | **Simfile** + **Noopolis** | **v2+** |
 
-## 2. Layer 1: Realms, Ecology & Timeless Place Graph
+## 2. Three Independent Axes (Never Conflated)
 
-A **World** hosts **1..N Realms**. Each Realm is an independent spatial topology with its own Terrain/Ecology, Urban/Era Typology, and Place & Corridor Graph. Bodies cannot walk between disconnected Realms unless a portal corridor links them, whereas Minds can communicate across Realms via **Mind Channels**.
+To preserve the standing rule that **skins are looks only, never behavior**, we keep three orthogonal axes attachable per **District** (so Amsterdam and Tokyo districts can share one Earth):
 
-### Core Primitives
+1. **Layout (`worldLayout` / `DistrictLayout`, DOM-free in `@noopolis/model`):**
+   - Terrain, physical morphology, parceling rules, street/alley/canal widths in meters, shared-wall ownership, reserved *steegjes* / *roji* alleys, and stable pinned parcels (adding one resident never re-plots the whole city).
+   - **v1 scope:** Opt-in `worldLayout: "amsterdam"` (attached zero-gap canal rows + walkable *steegjes* + shared cutaway wall ownership + mode-specific door-to-lane routing with zero car lanes on alleys), alongside existing `city`, `metropolis`, and `roman-empire` layouts.
+   - **v2+ scope:** Non-urban/historical era layouts (Gobekli Tepe limestone hills, Babylon/Egypt river floodplains, Berlin *Blockrand* courtyards, Tokyo *roji*).
+2. **Skin (`artSet`, looks only):**
+   - Facades, roof profiles, street furniture, foliage, lighting, water tint, and vocabulary (`city`, `amsterdam`, `tokyo`, `berlin`, `roman-empire`).
+3. **Behavior (`behaviorSettings`):**
+   - Existing `travelModes`, schedules, dwell times, speed limits, and transit services. Era presets are registry bundles combining `(Layout, Skin, Behavior)` with no closed era enums in core unions.
+
+## 3. Normalized Place & Corridor Graph (One-Way References)
+
+All spatial references point **one way** to eliminate dual-source-of-truth bugs:
+
+- `Actor (Agent / Org / Household)` -> `placeId` (optional: only physically embodied entities bind to an address; seasonal or nomadic actors may omit it)
+- `PlaceNode` -> `districtId`
+- `District` -> `realmId` (defaults to `"primary"` in v1) and optional `polityId`
+- `CorridorEdge` lives at the **top level** of the world graph (`fromPlaceId` / `toPlaceId` or district endpoints), so cross-realm portals (e.g. Earth <-> Heaven/Hell) work with zero schema change in v2+.
+
+### Multi-Function Places & Affordances (Replacing English Regexes)
+
+Instead of a single closed `PlaceRole` enum (which breaks a Babylonian temple acting as sanctuary + granary + court + school + employer simultaneously) and instead of regex matching place names (`cafe`, `office`) in the UI:
 
 ```ts
-export type CorridorKind =
-  | "footpath"
-  | "alley"
-  | "street"
-  | "avenue"
-  | "canal"
-  | "river"
-  | "caravan_track"
-  | "rail"
-  | "border_crossing"
-  | "portal";
-
-export type PlaceRole =
-  | "dwelling"
-  | "workplace"
-  | "market"
-  | "sanctuary"
-  | "assembly"
-  | "granary_or_bank"
-  | "enforcement"
-  | "court"
-  | "detention"
-  | "school"
-  | "media"
-  | "clinic"
-  | "leisure"
-  | "transit_hub";
-
-export type ApparatusKind = "economic" | "governance" | "are" | "aie" | "civic";
-
-export interface Realm {
-  id: string;
-  name: string;
-  kind: "physical" | "metaphysical" | "mental" | "digital";
-  typologyId: string;
-  ecology?: {
-    climate: "temperate" | "arid" | "riverine" | "alpine" | "ethereal";
-    weatherEnabled: boolean;
-  };
-  places: PlaceNode[];
-  corridors: CorridorEdge[];
+export interface PlaceAffordance {
+  kind: string;           // registry-extensible: "eat", "sleep", "work", "heal", "worship", "store_goods", "bank", "teach", "enforce", "adjudicate"
+  satisfies?: string;     // optional body need key (e.g. "hunger", "energy", "social")
+  apparatus?: "ideological" | "repressive" | "economic" | "governance"; // derived default from kind, overridable for dissident press/temples
+  doctrine?: string;      // optional institutional doctrine id (independent of polity doctrine)
 }
 
 export interface PlaceNode {
   id: string;
-  realmId: string;
   name: string;
   address?: string;
   districtId: string;
-  polityId?: string;
-  role: PlaceRole;
-  apparatus?: ApparatusKind;
   capacity: number;
-  occupantIds?: string[]; // Org, Household, or Institution ids bound to this address
-}
-
-export interface CorridorEdge {
-  id: string;
-  realmId: string;
-  from: string;
-  to: string;
-  kind: CorridorKind;
-  polityBoundary?: boolean;
-  allowedModes?: readonly string[];
+  affordances: PlaceAffordance[];
+  parcel?: { x: number; z: number; width: number; depth: number; sharedWalls?: ("N" | "S" | "E" | "W")[] };
 }
 ```
 
-### Physical Grounding Rule
+Separating `store_goods` (granary/warehouse) from `bank` (currency accounts) keeps Resources distinct from Currencies.
 
-Anything that occupies physical space (**Government Assembly**, **Bank**, **Police Station**, **Court**, **Jail**, **School**, **Press**, **Organization**, **Household**, **Agent Body**) binds to a real **Address (`PlaceNode`)** inside a Realm. Abstract objects (**Currencies**, **Rulebooks**, **Mind Channels**) do not require an address.
+## 4. Spatial Compiler Contracts (Fixing Physics & 1 MB Budget)
 
-## 3. Layer 2: Urban & Era Typologies (Geometry + Style Together)
+1. **Parcels & Shared Cutaway Walls:** Replace hardcoded 35x18 two-row assumptions with explicit parcel footprints and wall ownership so adjoining attached houses cut away independently without deleting a neighbor's wall.
+2. **Mode-Specific Corridor Links:** Never attach automatic car lanes to pedestrian-only alleys (*steegjes* / *roji*). Reject unreachable trips loudly during compilation before silent timetable fallback.
+3. **UTF-16 Budget Parity:** Validate exported Simfile world size against Simfile's exact `1,048,576` UTF-16 code-unit browser cap (not UTF-8 bytes), indexing intersections and sharing route geometry to stay compact.
+4. **Deterministic Layout Sweeps (v2+):** Fix demand, seeds, units, and tie-breaks; pin layout hash in Simfile receipts; score blocked trips alongside commute times with identical headless replay.
 
-Skins are upgraded from **paint-only costumes** into full **Urban & Era Typologies**. A typology declares BOTH physical morphology (which genuinely alters simulation distances, density, mobility, and encounters) AND visual art direction.
+## 5. Multi-Polity, Economy & AIE/ARE Legitimacy (v1 Seam -> v2+ Runtime)
 
-```ts
-export interface UrbanTypology {
-  id: string;
-  name: string;
-  era: "neolithic" | "ancient" | "early_modern" | "modern" | "speculative";
-  terrain: "limestone_hills" | "river_floodplain" | "canal_belt" | "dense_grid" | "perimeter_blocks" | "astral";
-  morphology: {
-    blockGrain: "clustered_huts" | "courtyard_compounds" | "attached_rows" | "fine_roji" | "perimeter_block" | "detached_plots";
-    lotGapMeters: number;       // 0 for Amsterdam rows / Berlin Blockrand; >0 for detached plots
-    streetWidthMeters: number;  // real carriageway width
-    alleyWidthMeters: number;   // steegjes, roji, or footpaths
-    sidewalkWidthMeters: number;
-    canalWidthMeters?: number;
-    maxFloors: number;
-  };
-  mobility: {
-    allowedModes: readonly ("walk" | "boat" | "barge" | "cart" | "bicycle" | "tram" | "bus" | "train" | "car")[];
-    bikePriority?: boolean;
-  };
-  artSet: string;
-}
-```
+- **v1 (Now):** Keep existing `civicsSchema` wrapped under a default Polity with fixed governance (no elections yet) and zero breaking changes to v1 saves, preset ID remapping, or strict registry manifests. Surface AIE (ISA) / ARE (RSA) as a derived analytical lens in the builder UI.
+- **v2+ Upstream Simfile Prerequisites (Must Land in Simfile First):**
+  1. **Atomic Multi-Writer Wallet Transfers:** Simfile currently enforces one writer per fed variable; payroll and trade require atomic debit/credit conservation across writers. Once available, `Currency` (fiat or commodity resource-backed) and `Bank` (`bank.currencyId`, compile-time validation error if unbound) enable real salaries, taxes, and cross-polity exchange rates.
+  2. **Per-Polity Law Namespacing:** Namespace `law_<polity>_<rule>` variables so multiple polities in one world never collide.
+  3. **Real AIE/ARE Legitimacy Dynamics (Epstein Civil Violence Loop):** Move needs/legitimacy state into Simfile variables (`legitimacy[polity]`, `ideology`, `grievance`, `detectionOdds`, `sanction`, `polity.treasury`, `enforcementCoverage`). Time at ideological places shifts `ideology` toward institutional `doctrine`; repressive coverage detects violations and applies sanctions; compliance follows `grievance * (1 - legitimacy) - riskAversion * detectionOdds`; low legitimacy reduces tax -> treasury -> coverage (true homeostatic feedback, recorded as ledger events).
 
-### Comparative Typology Matrix
+## 6. Body vs Mind Contract & Cognitive LOD
 
-| Typology | Terrain | Block Grain | Lot Gap | Street / Alley Width | Mobility | Signature Elements |
-|---|---|---|---|---|---|---|
-| **Gobekli Tepe** | Limestone hills | Clustered huts + hilltop enclosures | Organic | 1.8m footpaths | Walk only | Circular T-pillar sanctuaries, stone walls, valley huts |
-| **Babylon / Egypt** | River floodplain | Courtyard compounds | 0 to 1m | 3m lanes, 14m river | Walk, barge, cart | Ziggurats/temples, reed boats, grain ledgers |
-| **Amsterdam** | Canal belt | Zero-gap attached rows | 0m | 3.2m clinker, 1.8m *steegjes* | Walk, bike, tram, boat | *Grachtenpanden* gables, arched brick bridges, houseboats |
-| **Tokyo** | Dense urban grid | Fine *roji* + mid-rise avenues | 0.4m | 6m avenues, 2.2m *roji* | Walk, bike, train, bus, car | Concrete balconies, *kanban* signs, *tenji* strips, *sakura* |
-| **Berlin** | Perimeter blocks | Closed *Blockrand* + *Hinterhof* | 0m | 7.5m boulevards, wide granite walks | Walk, bike, tram, bus, car | Pastel *Altbau* cornices, mansard roofs, BVG yellow stops |
+- **Body (Simfile) is authoritative; Mind (Mechanical OS or Spawnfile/Daimon) is a pure policy:**
+  - **Input (`Percept`):** Current body needs (declared per realm, wallet optional so Gobekli Tepe and Mental realms work cleanly), calendar/season, current place affordances, nearby actors, inbox, active rules, and legal actions this tick.
+  - **Output (`Intent`):** One action from the legal set, plus optional **typed speech act** (FIPA-ACL performative + optional natural text so mechanical and LLM agents interoperate) and optional inner thought.
+- **Lossless LOD Swaps & Fallback:** Persistent memory lives in **Mneme** (mechanical minds write structured events too so promoted agents have no amnesia). If an LLM turn times out or fails, the body falls back cleanly to the Mechanical OS intent. All chosen intents are recorded in the causal ledger for deterministic replay.
+- **Nested Minds & Cross-Realm Channels (Using Existing Primitives):**
+  - A nested mind (such as 5-archetype Jungian `luna-mind`) stays a `groupType: "Mind"` team behind a single resident membrane (`Persona` on `#commons`).
+  - Cross-realm influence (e.g. Heaven/Hell -> Earth) uses **directional Moltnet rooms** (wired by Spawnfile) for LLM reception + **Simfile rules on body variables** for mechanical reception, avoiding a duplicate `MindChannel` transport primitive and avoiding naming collision with Daimon's `dream` memory consolidation mode.
 
-## 4. The Four-Step Spatial Compiler Pipeline
+## 7. Release v1 Plan (Ship Soon, Zero Throwaway Refactor)
 
-Compiling a declarative Place Graph + Typology into a runnable 3D city and `simfile` world follows four deterministic steps:
+1. **Slice 1 (Amsterdam Morphology):** Opt-in `worldLayout: "amsterdam"` with attached zero-gap canal rows, walkable *steegjes* alleys, shared-wall cutaway isolation, mode-specific corridor links, UTF-16 budget parity check, and tests proving real changed Simfile commute ticks + 100% legacy save/export parity.
+2. **Slice 2 (Multi-Function Place Affordances):** Replace English regex place classification in `agent-needs.ts` with declarative `PlaceAffordance` metadata on places (supporting multi-function venues and temples cleanly).
+3. **Slice 3 (Toggleable Overhead Agent Vitals & Economy Summary):** Crisp toggleable overhead bars (`Energy`, `Hunger`, `Social`, `Mood`, optional `Budget`) above 3D agents plus aggregate totals in the HUD, backed by the same needs schema that later lowers into Simfile variables.
 
-1. **Sizing:** Each embodied entity's `(role, capacity)` plus the Realm's `UrbanTypology` computes its real 3D footprint (`width x depth x floors`). Four residents become a narrow 3-story Amsterdam row house, a Berlin perimeter wing, or a circular Gobekli Tepe hut.
-2. **Plotting:** The layout compiler assigns every `PlaceNode` (address) to a parcel inside its `District` according to `morphology` rules (zero-gap canal rows along canals, perimeter *Blockrand* walls around *Hinterhof* courtyards, civic seats on central squares), generating exact 3D doorway coordinates.
-3. **Corridor & NavGraph Generation:** Corridors connect every doorway into sidewalks, alleys, crossings, road lanes, bike racks, canals, and rail tracks, measuring exact physical path lengths in meters from Address A to Address B.
-4. **Live Physics & Travel Time (`simfile`):** Base travel time is `distance / modeSpeedLimit`, and `simfile` simulates live dynamic delays on top (congestion, signals, bike-rack clearance, transit dwell, and weather).
-
-Because this compilation is purely declarative and deterministic, one enabled capability is **generative urban design**: generating candidate street/zoning/transit layouts for the same society, running parallel headless `simfile` evaluations, scoring commutes, congestion, encounters, and mood, and optimizing plans automatically (for example through `paideia`).
-
-## 5. Layer 3: Multi-Polity, Resources & Dependency-Wired Systems (VSM + AIE/ARE)
-
-A World hosts **0, 1, or N Polities** (countries, city-states, wards, tribes). Systems are installable modules declaring `provides` and `requires` so they auto-wire cleanly:
-
-- **Polity (Policy / System 5):** Owns citizenship (`agent.polityId`), territory (`district.polityId`), **Currencies** (0..N), and a **Rulebook** (enacted laws & votes). Two polities can share one Realm separated by `border_crossing` corridors.
-- **Resources & Goods:** Physical or digital goods (food, grain, energy, code, services) produced by workplaces, stored in granaries/warehouses/repos, and exchanged in markets.
-- **Economic Layer:**
-  - `currency` (`provides: ["currency"]`): Unit of account (grain, shekels, guilders, credits).
-  - `banking` (`requires: ["currency"]`, `provides: ["accounts", "payroll", "exchange"]`): Auto-wires to its polity's currency (or prompts when multiple currencies exist), enabling org payroll, agent wallets, and cross-polity exchange.
-- **ARE, Repressive State Apparatus (`requires: ["rulebook"]`):** Police/Watch, Courts/Tribunals, Jails/Detention, Border Control, Fire/Emergency.
-- **AIE, Ideological State Apparatus:** Schools, Press/Media, Sanctuaries/Culture, Guilds/Unions, Households.
-- **Events & History (`stele`):** Exogenous shocks (storms, elections, treaties, strikes) and the causal event ledger recording what happened.
-
-## 6. Layer 4: Holonic Agents, Swappable Minds & Cross-Realm Mind Channels
-
-Every resident body runs on the same physical/needs contract (`Energy`, `Hunger`, `Social`, `Mood`, `Budget`) and binds to a swappable Mind:
-
-1. **Mechanical Behavioral OS (0 tokens):** Utility AI driven by personality/mood ranges, needs, weather, and social proximity.
-2. **LLM-Voiced:** Mechanical body paired with an LLM generating inner thoughts, speech, and social reactions.
-3. **Agentic LLM:** LLM actively decides goals, initiates need-to-provider social exchanges, calls tools/repos, and votes on laws.
-4. **Nested / Holonic Mind:** A composite multi-agent mind (such as a 5-archetype Jungian mind in its own `mental` Realm) deliberating internally inside one resident's body.
-5. **Cross-Realm Mind Channels (`MindChannel`):** Decoupled Realms connect cognitively without physical travel:
-   ```ts
-   export interface MindChannel {
-     id: string;
-     fromRealmId: string;
-     toRealmId: string;
-     sourceIds: string[];   // e.g. celestial entities, daemons, or inner archetypes
-     targetIds: string[];   // e.g. mortal residents on Earth
-     mode: "observe" | "inject_thought" | "dream" | "nudge_mood";
-     intensity: number;     // 0..1 influence weight
-   }
-   ```
-   This enables cosmological setups (Heaven / Earth / Hell) and psychological setups (Jungian council inside one resident) using the exact same primitive.
-
-## 7. Phased Refactor Plan
-
-1. **Phase 1, Core Ontology & Typology Model (`@noopolis/model`):** Add `Realm`, `PlaceNode`, `CorridorEdge`, `UrbanTypology`, `Polity`, `CurrencyDef`, `ApparatusKind`, `MindChannel`, and `resolveSystemDependencies` as backwards-compatible first-class types in `packages/model/src/ontology/`.
-2. **Phase 2, Morphology-Driven Street Compiler (`@noopolis/builder`):** Upgrade the street layout compiler so `amsterdam`, `tokyo`, and `berlin` drive real geometry (Amsterdam zero-gap canal rows + *steegjes* alleys, Berlin closed *Blockrand* perimeter courtyards + wide boulevards, Tokyo dense *roji* alleys + wide avenues) while preserving default `city` / `metropolis` / `roman-empire`.
-3. **Phase 3, Overhead Agent Vitals & Economy HUD:** Add toggleable overhead Energy/Hunger/Social/Mood/Budget bars above agents in 3D plus society-wide budget aggregates.
-4. **Phase 4, Polity / AIE / ARE System Graph UI & Live LLM Exchange:** Add an interactive Cybernetic System view and wire real LLM social exchange onto the shared needs and Moltnet rooms.
-5. **Phase 5, Historical & Multi-Realm Era Kits:** Add terrain-driven typologies (Gobekli Tepe, Babylon/Egypt) and multi-realm Heaven/Earth/Inner-Mind worlds on the same Place Graph compiler.
+### Acceptance Gate Fixtures (For v2+ Full Universality)
+Before declaring v2+ multi-era/multi-realm complete, the exact same schema must compile and run without escape hatches on three stress fixtures:
+1. **Gobekli Tepe:** Zero polity, zero currency/wallet, seasonal hilltop sanctuary + valley huts, walk-only footpaths.
+2. **Babylonian Temple:** Single multi-function place acting simultaneously as sanctuary, grain store (`store_goods`), school, court, and employer.
+3. **Jungian Resident (`luna-mind`):** 5-archetype nested `Mind` team driving one embodied resident inside a Canal Ward / Amsterdam city.
