@@ -28,7 +28,7 @@ void main(){
 }`;
 
 // How strongly a ghost's faces and its contour show, and how they blend: over what is drawn, writing no depth.
-const GHOST_FILL = 0.12, GHOST_LINES = 0.55;
+const GHOST_FILL = 0.07, GHOST_LINES = 0.8;
 const GHOST_BLEND = {
   blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor,
   blendDstAlpha: OneMinusSrcAlphaFactor, depthWrite: false,

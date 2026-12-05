@@ -32,6 +32,8 @@ export function cutawayTarget(view: SceneCamera, buildings: Iterable<StreetBuild
 
 // A building on the real map opens its floor to the backdrop too: the map's buildings in front of that floor (taller
 // along a canal) draw as ghosts so it shows.
+// How far the cut must be open before the buildings in front of it turn to ghosts.
+const GHOSTS_FROM = .5;
 function focusOf(target: StreetBuilding, floor: number): BackdropFocus | null {
   const frame = target.frame;
   return frame ? { ring: (frame.rings[0] ?? []).map((p) => { const [x, , z] = toWorld(frame, fromOrigin(frame, p)); return [x, z] as const; }), floor } : null;
@@ -96,7 +98,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
       closest = read(Math.round(nav.position));
     outlines(camera, blend.walls);
     if (labels) labels.style.opacity = String(nav.labelOpacity);
-    return { ...closest, layers: blend.layers, stairs: blend.stairs, focus: focusOf(target, closest.inside.base) };
+    return { ...closest, layers: blend.layers, stairs: blend.stairs, focus: amount > GHOSTS_FROM ? focusOf(target, closest.inside.base) : null };
   }
   return { cameraFloor, drawFloor, landings: nav.landings, open: nav.open, forget: cut.forget };
 }
