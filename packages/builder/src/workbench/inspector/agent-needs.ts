@@ -71,7 +71,10 @@ export function bodyIdFor(society: Society, person: Person | string): string {
   const personObj = typeof person === "string" ? society.people.find((p) => p.id === person) : person;
   if (!personObj) return typeof person === "string" ? person : "";
   if (!personObj.teamIds.length || !society.teams.length) return personObj.id;
-  const byId = new Map<string, Team>(society.teams.map((t) => [t.id, t]));
+  return bodyIdIn(new Map<string, Team>(society.teams.map((t) => [t.id, t])), personObj);
+}
+
+function bodyIdIn(byId: ReadonlyMap<string, Team>, personObj: Person): string {
   let outermostMind: string | undefined;
   for (const teamId of personObj.teamIds) {
     const seen = new Set<string>();
@@ -309,7 +312,7 @@ export function getAllAgentVitals(society: Society, frame?: LiveNeedsFrameInput 
   const teamById = new Map<string, Team>(society.teams.map((t) => [t.id, t]));
   const bodies = new Map<string, Person[]>();
   for (const person of society.people) {
-    const bodyId = bodyIdFor(society, person);
+    const bodyId = person.teamIds.length && society.teams.length ? bodyIdIn(teamById, person) : person.id;
     const list = bodies.get(bodyId);
     if (list) list.push(person);
     else bodies.set(bodyId, [person]);
@@ -373,7 +376,11 @@ export function toLiveVitalsPayload(
   frame: LiveNeedsFrameInput,
   anchors?: Record<string, string>,
 ): { vitals: Record<string, LiveAgentVitals>; economy: LiveEconomySummary } {
-  const all = getAllAgentVitals(society, frame, anchors);
+  return vitalsPayload(society, getAllAgentVitals(society, frame, anchors));
+}
+
+/** The frame's vitals by body and person, and the economy, from vitals already worked out. */
+export function vitalsPayload(society: Society, all: ReadonlyMap<string, BodyVitalsRecord>): { vitals: Record<string, LiveAgentVitals>; economy: LiveEconomySummary } {
   const vitals: Record<string, LiveAgentVitals> = {};
   for (const record of all.values()) {
     const item: LiveAgentVitals = {

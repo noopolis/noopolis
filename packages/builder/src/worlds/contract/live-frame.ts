@@ -100,8 +100,12 @@ function liveAgent(a: Fields, id: string, physicalWalk: boolean): LiveAgent {
       toParking: text(a.toParking) } : {}) };
 }
 
+// A tick's vitals ride on every drawn frame between it and the next: each record is read once. The result is
+// read-only, so frames may share it.
+const normalizedVitals = new WeakMap<object, Readonly<Record<string, LiveAgentVitals>> | undefined>();
 function normalizeVitals(raw: unknown): Readonly<Record<string, LiveAgentVitals>> | undefined {
   if (!raw || typeof raw !== "object") return undefined;
+  if (normalizedVitals.has(raw)) return normalizedVitals.get(raw);
   const out: Record<string, LiveAgentVitals> = {};
   let any = false;
   for (const [key, value] of Object.entries(raw)) {
@@ -117,6 +121,7 @@ function normalizeVitals(raw: unknown): Readonly<Record<string, LiveAgentVitals>
     };
     any = true;
   }
+  normalizedVitals.set(raw, any ? out : undefined);
   return any ? out : undefined;
 }
 
