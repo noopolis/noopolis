@@ -172,7 +172,8 @@ export function createSky(scene: WeatherScene, random: Random, unit: number): Sk
         if (alpha > .01) put(x, ground + altitude * (.72 + .08 * jx), z, Math.max(cellX, cellZ) * .95, alpha, .72, -2, .42, jx);
       }
     }
-    shadows.begin(w.light * (1 - .8 * smooth(.6, .95, w.cover)) * (1 - .6 * w.rain));
+    // Sharp cloud shadows need a sun between the clouds; an overcast or rainy sky lights the ground evenly.
+    shadows.begin(w.light * (1 - smooth(.75, .95, w.cover)) * (1 - smooth(.05, .4, w.rain)));
     // Heavy cover thins each cumulus, so an overcast or rainy map still reads through its clouds.
     const scale = (.55 + .5 * w.cover) * (1 + .12 * w.rain), flat = 1 - .25 * w.rain, thin = 1 - .45 * smooth(.55, 1, w.cover);
     for (let i = 0; i < clouds.length; i++) {
