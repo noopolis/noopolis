@@ -43,7 +43,7 @@ const PRODUCTION = ["^packages/model/src/", "^packages/builder/src/", "^packages
 // and draws them, view/ is the DOM side, engines never reach each other and shared/ serves every engine.
 const WORLDS = `${SRC}worlds/`;
 // The one-time OpenStreetMap bake reads and writes the Amsterdam map format (scripts/amsterdam-map-bake.ts).
-const MAP_BAKE = "^packages/builder/scripts/amsterdam-map-bake\\.ts$";
+const MAP_BAKE = "^packages/builder/scripts/amsterdam-map-(bake|settle)\\.ts$";
 const WORLD_ENTRIES = `${WORLDS}(contract/index\\.ts|manifest\\.ts)$`;
 const LAYOUT = `${WORLDS}(engines/[^/]+|shared)/layout/`;
 // Meshes and three.js renderers: an engine's three/ folder and the pieces two engines share in shared/three/.
