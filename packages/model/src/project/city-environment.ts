@@ -3,7 +3,8 @@
 import { daylightDeclarations } from "./daylight-package.ts";
 import { rendererRegistry } from "../skins/renderers.ts";
 import { DEFAULT_STREET_LEAD_MINUTES, DEFAULT_STREET_TICK } from "../skins/travel-speeds.ts";
-import { cityForecast, weatherDeclarations } from "./weather-package.ts";
+import { cityForecast, weatherDeclarations, type WeatherClock } from "./weather-package.ts";
+import { tickSeconds } from "./sim-time.ts";
 import type { Forecast, Society } from "./schema.ts";
 import type { SimDeclarations, SimVariable, SimWorld } from "./simfile.ts";
 
@@ -22,11 +23,19 @@ export function generatedCityWorld(project: Society, world: SimWorld): SimWorld 
     derive: { eq: "mod(" + start + " + t / 60, 1440)" } } };
   if (project.liveSession?.daylight !== false) Object.assign(world.variables as object, daylightDeclarations(world, start).variables);
   if (project.liveSession?.weather !== false) {
-    const forecast = weatherDeclarations(project.liveWeather || cityForecast, !!world.variables.daylight_light);
+    const forecast = weatherDeclarations(project.liveWeather || cityForecast, !!world.variables.daylight_light, weatherClock(world));
     Object.assign(world.variables as object, forecast.variables);
     world.generators = forecast.generators;
   }
   return world;
+}
+
+// The climate generator's calendar in a world: seconds per tick and the local minute at tick 0.
+export function weatherClock(world: Partial<SimWorld>): WeatherClock {
+  let tick = 300;
+  try { if (world.clock) tick = tickSeconds(world.clock); } catch { /* an unreadable clock keeps the default */ }
+  const minute = (world.variables?.local_minute as SimVariable | undefined)?.initial;
+  return { tick, minute: Number.isFinite(minute) ? Number(minute) : 420 };
 }
 
 export function hasCityClock(world: Partial<SimWorld>): boolean {
@@ -43,7 +52,7 @@ export const containsPackage = (world: Partial<SimWorld>, spec: SimDeclarations)
 
 export function forecastState(project: Pick<Society, "liveWeather">, world: Partial<SimWorld>): { mode: string | undefined; forecast?: Forecast; linked?: boolean } {
   const forecast = project.liveWeather || cityForecast;
-  const linked = !!world.variables?.weather_sun?.derive, spec = weatherDeclarations(forecast, linked);
+  const linked = !!world.variables?.weather_sun?.derive, spec = weatherDeclarations(forecast, linked, weatherClock(world));
   if (containsPackage(world, spec) && !Object.entries(world.generators || {}).some(([id, g]) =>
     Object.hasOwn(spec.variables, g.variable) && !Object.hasOwn(spec.generators, id))) return { mode: forecast.mode, forecast, linked };
   const native = Object.keys(world.variables || {}).some(k => k.startsWith("weather_")) ||

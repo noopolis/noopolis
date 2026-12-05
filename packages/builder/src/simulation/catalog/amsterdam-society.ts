@@ -140,6 +140,8 @@ export function amsterdamSociety(): Society {
     id: "amsterdam", name: "Amsterdam", projectType: "society", description: "",
     // A minute a second: the real map is kilometres across, and in real time nothing moves before seven.
     liveSession: { speed: 60, publicTransport: { buses: {}, rail: { mode: "tram" } } },
+    // Weather drawn from the climate calibrated to KNMI's Schiphol normals.
+    liveWeather: { mode: "climate", preset: "amsterdam" },
     teams: [], people: [], relations: [], outdoorPlaces: [],
     polities: [{ id: polityId, name: "Gemeente Amsterdam" }],
     districts: amsterdamDistricts.map(({ id, name }) => ({ id, name, polityId })),

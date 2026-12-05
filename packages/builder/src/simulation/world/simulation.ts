@@ -1,6 +1,6 @@
 import { isMap, parseDocument, type Document } from "yaml";
 import { DEFAULT_STREET_TICK, simulationSource, yamlText, defaultForecast, normalizeForecast, weatherDeclarations, daylightDeclarations, daylightState,
-  forecastState, authoredTransportModes, effectivePublicTransport, modernTransitCity, transportPackageKind, transportPackages,
+  forecastState, weatherClock, authoredTransportModes, effectivePublicTransport, modernTransitCity, transportPackageKind, transportPackages,
   type Forecast, type SimWorld, type Society } from "@noopolis/model";
 import type { IconName } from "../../ui/index.ts";
 import { transitCapacity, type TransitCapacity } from "../../worlds/contract/index.ts";
@@ -119,10 +119,13 @@ export function configureDaylight(s: Society, enabled: boolean): void {
   }
   const sky = forecastState(s, config);
   if (sky.forecast && sky.linked !== enabled) {
-    const spec = weatherDeclarations(sky.forecast, enabled);
+    // Daylight drives sunshine through a derived variable; without it a generator writes weather_sun.
+    const spec = weatherDeclarations(sky.forecast, enabled, weatherClock(config));
+    const writer = (forecast: typeof spec) => Object.keys(forecast.generators).find(id => forecast.generators[id]?.variable === "weather_sun");
+    const sun = writer(enabled ? weatherDeclarations(sky.forecast, false, weatherClock(config)) : spec);
     doc.setIn(["variables", "weather_sun"], doc.createNode(spec.variables.weather_sun));
-    if (enabled) doc.deleteIn(["generators", "weather_05_sun"]);
-    else doc.setIn(["generators", "weather_05_sun"], doc.createNode(spec.generators.weather_05_sun));
+    if (sun && enabled) doc.deleteIn(["generators", sun]);
+    else if (sun) doc.setIn(["generators", sun], doc.createNode(spec.generators[sun]));
   }
   s.liveSession = { ...s.liveSession, daylight: enabled };
   s.worldFiles = { ...s.worldFiles, Simfile: doc.toString() };
@@ -133,9 +136,9 @@ export function configureWeather(s: Society, input: Forecast | null | undefined)
   const { doc, config } = simulationSettings(s);
   const state = forecastState(s, config);
   if (state.mode === "native") throw Error("Edit the custom weather variables in your Simfile.");
-  const previous = state.forecast && weatherDeclarations(state.forecast, state.linked);
-  const added = next && weatherDeclarations(next, config.variables?.daylight_light?.scope === "global");
+  const previous = state.forecast && weatherDeclarations(state.forecast, state.linked, weatherClock(config));
   if (!s.worldFiles?.Simfile && s.people.some(person => person.trips?.length)) doc.setIn(["clock", "sim_per_tick"], DEFAULT_STREET_TICK);
+  const added = next && weatherDeclarations(next, config.variables?.daylight_light?.scope === "global", weatherClock(doc.toJS() as SimWorld));
   for (const section of ["variables", "generators"] as const) {
     const declared: Record<string, unknown> = added?.[section] ?? {};
     const prior: Record<string, unknown> = previous?.[section] ?? {};
