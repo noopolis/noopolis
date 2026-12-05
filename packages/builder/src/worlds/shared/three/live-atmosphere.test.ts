@@ -27,6 +27,17 @@ test("the local clock and wind cross midnight and north without jumping", () => 
   assert.equal(rewind(.5).daylight?.minute, 62.5, "a custom clock can turn back without advancing through a whole day");
 });
 
+test("a front sweeps and showers drift between ticks, but a wrapped or respawned cell and a new front step", () => {
+  const front = { heading: 60, edge: 4, width: 80, rate: 2 }, cell = { x: 1, z: 1, radius: 2, rate: 5 };
+  const a = tick(1, 600, 1, { ...sky, front, cells: [cell, { ...cell, x: 19.5 }] });
+  const b = tick(2, 605, 1, { ...sky, front: { ...front, edge: 6 }, cells: [{ ...cell, x: 3 }, { ...cell, x: -19.5 }] });
+  const half = need(frameTransition(a, b))(.5).weather;
+  assert.equal(half?.front?.edge, 5);
+  assert.deepEqual(half?.cells?.map(c => c.x), [2, -19.5]);
+  const fresh = need(frameTransition(a, tick(2, 605, 1, { ...sky, front: { ...front, edge: -70 } })))(.5).weather;
+  assert.equal(fresh?.front?.edge, -70);
+});
+
 test("cloud cover cools the daylight without switching on lamps in the afternoon", () => {
   const sun = { ...sky, sun: 1, cloud: 0 }, rain = { ...sky, sun: 0, cloud: 1 };
   const day = { light: 1 }, night = { light: 0 };

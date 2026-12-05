@@ -23,13 +23,15 @@ export function blendAtmosphere(before: Atmosphere, after: Atmosphere, amount: n
       else if (to !== undefined) weather[key] = to;
     }
     // A front sweeps and showers drift between ticks; a front that turned or cells that came and went step.
-    if (b.front) weather.front = a.front && Math.abs(a.front.heading - b.front.heading) < 1e-6
+    // A jump of more than 10 km is a new front, a respawned cell or a cell wrapping round the shower domain.
+    if (b.front) weather.front = a.front && Math.abs(a.front.heading - b.front.heading) < 1e-6 && Math.abs(a.front.edge - b.front.edge) < 10
       ? { heading: b.front.heading, edge: blend(a.front.edge, b.front.edge, amount), width: blend(a.front.width, b.front.width, amount),
         rate: blend(a.front.rate, b.front.rate, amount) }
       : b.front;
     if (b.cells) weather.cells = a.cells?.length === b.cells.length
       ? b.cells.map((cell, i) => {
         const from = a.cells?.[i] ?? cell;
+        if (Math.abs(from.x - cell.x) > 10 || Math.abs(from.z - cell.z) > 10) return cell;
         return { x: blend(from.x, cell.x, amount), z: blend(from.z, cell.z, amount), radius: blend(from.radius, cell.radius, amount),
           rate: blend(from.rate, cell.rate, amount) };
       })
