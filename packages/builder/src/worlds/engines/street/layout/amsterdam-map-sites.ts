@@ -2,7 +2,7 @@
 // or, for a place the map cannot place by name, a free building of the right kind in its district's quarter.
 import type { CityPlace } from "../../../shared/layout/city-layout-types.ts";
 import type { AmsterdamMap, MapBuilding, MapCover } from "./amsterdam-map-data.ts";
-import { projectOnLine, ringArea, ringCentre } from "./amsterdam-map-plane.ts";
+import { lineIndex, ringArea, ringCentre } from "./amsterdam-map-plane.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 // A place on the map: the building it occupies, or the open ground (a square, a garden) it is.
@@ -73,15 +73,14 @@ export function mapSites(map: AmsterdamMap, places: Iterable<CityPlace>, descrip
     const sides: [{ b: MapBuilding; at: number }[], { b: MapBuilding; at: number }[]] = [[], []];
     const [l, r, n, f] = line.reduce(([a, b, c, d], [x, z]) => [Math.min(a, x), Math.max(b, x), Math.min(c, z), Math.max(d, z)],
       [Infinity, -Infinity, Infinity, -Infinity]);
-    const seen = new Set<MapBuilding>();
+    const seen = new Set<MapBuilding>(), along = lineIndex([line]), quay = lineIndex(pieces);
     for (const b of map.buildingsNear((l + r) / 2, (n + f) / 2, Math.max(r - l, f - n) / 2 + 12)) {
       if (seen.has(b) || !homely(b)) continue;
       seen.add(b);
-      const hit = projectOnLine(b.centre, line);
-      if (hit.distance > (water ? 40 : 30)) continue;
+      const hit = along.near(b.centre, water ? 40 : 30);
+      if (!hit) continue;
       // The facade, not the centre, meets the street: a canal house is deep but stands on the quay.
-      const ring = b.rings[0] ?? [];
-      if (!pieces.some((piece) => ring.some((p) => projectOnLine(p, piece).distance <= 7.5))) continue;
+      if (!(b.rings[0] ?? []).some((p) => quay.near(p, 7.5))) continue;
       const a = line[hit.segment]!, c = line[hit.segment + 1] ?? a;
       const side = (c[0] - a[0]) * (b.centre[1] - a[1]) - (c[1] - a[1]) * (b.centre[0] - a[0]) > 0 ? 1 : 0;
       sides[side].push({ b, at: hit.segment + hit.t });
