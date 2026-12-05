@@ -29,8 +29,29 @@ const drivable = new Set(["main", "street", "service"]);
 // Where visitors arrive.
 const arrival = STATIONSPLEIN;
 
-export function amsterdamMapScene(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing): StreetScene {
-  const map = amsterdamMap();
+// A place's spot on the map: its site, door, curb and ride, and its floors, planned on first read.
+interface PlacedSite {
+  site: MapSite;
+  centre: Point2;
+  face: { at: Point2; normal: Point2 };
+  entrance: Point3;
+  curb: Point2;
+  ride?: Point2 | undefined;
+  stay?: Point2 | undefined;
+  plan: StreetBuilding["plan"];
+  footprint?: ReturnType<typeof lazyFootprint<StreetRoom>> | undefined;
+}
+
+// Everything a design's map layout works out that no drawing changes: the sites, doors, networks and floors.
+interface MapLayout { map: AmsterdamMap; districts: ReturnType<typeof cityPlaces>["districts"]; sites: Map<string, MapSite>;
+  placed: PlacedSite[]; streetPaths: StreetScene["streetPaths"]; skip: Set<number>; landmarks: NonNullable<StreetScene["landmarks"]> }
+
+// One layout per design on each thread: the layout preview, the drawn view and anything else on the page share it,
+// and with it each building's floors, planned once.
+let kept: { key: string; layout: MapLayout } | undefined;
+function mapLayout(project: Society): MapLayout {
+  const key = JSON.stringify(project), map = amsterdamMap();
+  if (kept?.key === key && kept.layout.map === map) return kept.layout;
   const { places, districts } = cityPlaces(project);
   const sites = mapSites(map, places.values(), (place) => place.group?.description ?? "");
   const ways = simplifiedWays(map), rideWays = simplifiedWays(map, .9);
@@ -62,8 +83,7 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
     return at;
   };
 
-  const mesh = citySolids(), buildings = new Map<string, StreetBuilding>(), siteOf = new Map<string, StreetSite>();
-  const memberships = new Map<string, StreetSite[]>(), doors: MapAccess[] = [], skip = new Set<number>();
+  const placed: PlacedSite[] = [], doors: MapAccess[] = [], skip = new Set<number>();
   for (const site of sites.values()) {
     const { place, ring } = site;
     if (ring.length < 3) continue;
@@ -90,11 +110,34 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
       rings: site.building.rings, door: face.at, base: .34, eave: eaveOf(site.building), kind: place.kind, scale: RESIDENT_SCALE, floors,
       spare: (floor, slot) => spareRoom(place.use, place.kind, floor, slot), ...(nave && { storeys: 1, rows: 1 as const }),
     }) : undefined;
-    const first = mesh.vertexCount;
-    let top = 1.2;
     if (site.building) {
       skip.add(site.building.index);
       for (const part of site.building.parts ?? []) skip.add(part);
+    }
+    placed.push({ site, centre, face, entrance, curb: curb.at, ride, stay, plan, footprint });
+    doors.push({ id: place.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(stay && { stay: [stay[0], WALK_Y, stay[1]] as Point3 }) });
+  }
+
+  const trams = tramLine(map, [...sites.values()], walks, walkPins);
+  const stops = [...busStops(map, rideWays, [...sites.values()], walks, drives, walkPins, roadPins), ...trams?.stops ?? []];
+  const gateCurb = pinWalk(arrival)!, gateRide = pinRoad(arrival);
+  const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], WALK_Y, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };
+  const streetPaths = mapNetwork({ id: project.id, ways, rideWays, doors, stops, gate, walkPins, roadPins, ...(trams && { track: trams.track }) });
+  const layout: MapLayout = { map, districts, sites, placed, streetPaths, skip,
+    landmarks: landmarks(map, skip, new Set([...places.values()].map((place) => place.name))) };
+  kept = { key, layout };
+  return layout;
+}
+
+export function amsterdamMapScene(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing): StreetScene {
+  const { map, districts, sites, placed, streetPaths, skip, landmarks } = mapLayout(project);
+  const mesh = citySolids(), buildings = new Map<string, StreetBuilding>(), siteOf = new Map<string, StreetSite>();
+  const memberships = new Map<string, StreetSite[]>();
+  for (const { site, centre, face, entrance, stay, plan, footprint } of placed) {
+    const { place, ring } = site;
+    const first = mesh.vertexCount;
+    let top = 1.2;
+    if (site.building) {
       top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at);
       drawDoor(mesh, face.at, face.normal, .31);
     } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4");
@@ -116,14 +159,7 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
     buildings.set(place.id, building);
     siteOf.set(place.id, streetSite);
     for (const person of place.members) memberships.set(person.id, [...memberships.get(person.id) ?? [], streetSite]);
-    doors.push({ id: place.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(building.stay && { stay: building.stay }) });
   }
-
-  const trams = tramLine(map, [...sites.values()], walks, walkPins);
-  const stops = [...busStops(map, rideWays, [...sites.values()], walks, drives, walkPins, roadPins), ...trams?.stops ?? []];
-  const gateCurb = pinWalk(arrival)!, gateRide = pinRoad(arrival);
-  const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], WALK_Y, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };
-  const streetPaths = mapNetwork({ id: project.id, ways, rideWays, doors, stops, gate, walkPins, roadPins, ...(trams && { track: trams.track }) });
 
   const streetDistricts = new Map<string, StreetDistrict>(), footprints = new Map<string, DistrictFootprint>();
   for (const [id, district] of districts) {
@@ -139,7 +175,7 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
   }
 
   const city: StreetScene = {
-    id: project.id, mesh, bounds: map.bounds, height: 12, attribution: map.attribution, scenery: passingTrains(map), landmarks: landmarks(map, skip, new Set([...places.values()].map((place) => place.name))), residentScale: RESIDENT_SCALE, buildings, places: siteOf, memberships,
+    id: project.id, mesh, bounds: map.bounds, height: 12, attribution: map.attribution, scenery: passingTrains(map), landmarks, residentScale: RESIDENT_SCALE, buildings, places: siteOf, memberships,
     districts: streetDistricts, streetPaths, mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),
     publicTransport: project.liveSession?.publicTransport, authoredServices: authoredPublicServices(project),
   };
