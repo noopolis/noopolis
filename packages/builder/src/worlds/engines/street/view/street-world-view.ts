@@ -42,6 +42,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const city = build(project);
   const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
   yield;
+  // The vertex buffer, a few thousand faces a step.
+  while (!city.mesh.deriveVertices(3000)) yield;
   const painter = yield* scenePainterInSteps(canvas, () => [space.clientWidth, space.clientHeight, renderRatio()], city.mesh);
   const { buildings, places, memberships, mesh } = city;
   const classic = skin === "city", home = city.regions ? romanEmpireHome : cityHome;
