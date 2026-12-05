@@ -18,7 +18,7 @@ export interface ClimateOptions {
   daylight?: boolean;
 }
 
-export const SHOWER_CELLS = 6;
+export const SHOWER_CELLS = 4;
 // Side of the square around the centre in which shower cells live and wrap, km.
 export const SHOWER_DOMAIN = 40;
 // Hours a new front's leading edge takes to reach the centre, so the sky thickens first.
@@ -26,11 +26,15 @@ const FRONT_LEAD = 2;
 
 const n = (value: number): string => String(Number(value.toFixed(6)));
 const v = (name: string): string => "weather_" + name;
-const scalar = (initial: number, range: string): SimVariable => ({ scope: "global", initial: Number(initial.toFixed(6)), range });
+const scalar = (initial: number, range: string): SimVariable =>
+  initial ? { scope: "global", initial: Number(initial.toFixed(6)), range } : { scope: "global", range };
+// Four significant digits for the seasonal curves' coefficients.
+const coefficient = (value: number): string => String(Number(value.toPrecision(4)));
 const set = (variable: string, set_eq: string, when?: string): SimGenerator =>
   ({ kind: "deterministic", variable, set_eq, ...(when && { when: { variable: when, above: 0.5 } }) });
-// The regime test: 1 in regime k, else 0.
-const is = (k: number): string => "(1 - step(0.5, abs(weather_regime - " + k + ")))";
+// The regimes, each a 0/1 variable written right after the chain steps.
+export const REGIMES = ["fair", "overcast", "frontal", "showery"] as const;
+const is = (k: number): string => "weather_" + REGIMES[k];
 
 export function climateDeclarations(preset: ClimatePreset, { tick, day, hour, daylight = false }: ClimateOptions): Required<SimDeclarations> {
   const h = tick / 3600, days = "(" + n(day) + " + t / 86400)";
@@ -49,7 +53,7 @@ export function climateDeclarations(preset: ClimatePreset, { tick, day, hour, da
   const seasonal = (name: string, table: Monthly): string => {
     const curve = seasonalCurve(table), [a0, a1, b1, a2, b2] = curve;
     variables[v("k_" + name)] = { scope: "global", initial: Number(seasonalValue(curve, day).toFixed(6)), range: "-100..1000",
-      derive: { eq: n(a0) + " + " + n(a1) + " * weather_season_c1 + " + n(b1) + " * weather_season_s1 + " + n(a2) + " * weather_season_c2 + " + n(b2) + " * weather_season_s2" } };
+      derive: { eq: [a0, a1, b1, a2, b2].map(coefficient).map((c, i) => i ? c + " * weather_season_" + ["c1", "s1", "c2", "s2"][i - 1] : c).join(" + ") } };
     return "max(0, " + v("k_" + name) + ")";
   };
   const [tmean, range, humid, wind, fronts, frontHours, frontRate, cells, cellRate, convection, drizzle, fog] =
@@ -76,8 +80,7 @@ export function climateDeclarations(preset: ClimatePreset, { tick, day, hour, da
     weather_spawn: scalar(0, "0..1"), weather_spawn_x: scalar(0, "-100..100"), weather_spawn_z: scalar(0, "-100..100"),
     weather_spawn_size: scalar(0, "0..1"), weather_slot: scalar(SHOWER_CELLS, "0.." + SHOWER_CELLS),
     weather_murk: scalar(0, "-10..10"), weather_drizzle: scalar(0, "0..5"), weather_cover: scalar(0.5, "0..1"),
-    weather_deck: scalar(0.5, "0..1"), weather_precip: scalar(0, "0..200"), weather_cloud: scalar(0.5, "0..1"),
-    weather_rain: scalar(0, "0..1"), weather_wet: scalar(0, "0..1"), weather_sun: scalar(1, "0..1"),
+    weather_deck: scalar(0.5, "0..1"), weather_wet: scalar(0, "0..1"), weather_sun: scalar(1, "0..1"),
     weather_speed: scalar(preset.wind[0], "0..60"), weather_wind: scalar(0.3, "0..1"), weather_gust: scalar(0.4, "0..1"),
     weather_direction: scalar((preset.prevailing + 180) % 360, "-180..540"), weather_steer: scalar(preset.prevailing, "-180..540"),
     temperature: scalar(preset.temperature[0], "-40..50"), weather_anomaly: scalar(0, "-30..30"), weather_humidity: scalar(0.8, "0..1"),
@@ -95,7 +98,11 @@ export function climateDeclarations(preset: ClimatePreset, { tick, day, hour, da
     ["0.15 * " + passed, "0.3 * " + passed, 0, "0.55 * " + passed],
     [perHour(1 / 10), perHour(1 / 30), front, 0],
   ] });
-  add("02_front_new", set("weather_front_new", is(2) + " * step(0.5, abs(weather_previous - 2))"));
+  REGIMES.forEach((name, k) => {
+    variables[v(name)] = scalar(k ? 0 : 1, "0..1");
+    add("01_regime_" + k, set(v(name), "1 - step(0.5, abs(weather_regime - " + k + "))"));
+  });
+  add("02_front_new", set("weather_front_new", "weather_frontal * step(0.5, abs(weather_previous - 2))"));
   // 1. A new front draws its speed, duration, core rate and heading, then starts FRONT_LEAD hours away.
   const fresh = (name: string): string => v(name) + " * (1 - weather_front_new)";
   add("03_front_speed", set("weather_front_speed", fresh("front_speed")));
@@ -117,18 +124,19 @@ export function climateDeclarations(preset: ClimatePreset, { tick, day, hour, da
     add(id + "_" + variable, set(v(variable), "0"));
     add(id + "_" + variable + "_draw", { kind: "stochastic", variable: v(variable), uniform: [low, high] });
   }
-  const free = (i: number): string => "step(weather_cell" + i + "_life, weather_cell" + i + "_age)";
-  const slot = Array.from({ length: SHOWER_CELLS }, (_, i) =>
-    [free(i), ...Array.from({ length: i }, (_, j) => "(1 - " + free(j) + ")")].join(" * ") + " * " + i);
-  add("24_slot", set("weather_slot", slot.join(" + ") + " + " + n(SHOWER_CELLS) + " * " +
-    Array.from({ length: SHOWER_CELLS }, (_, i) => "(1 - " + free(i) + ")").join(" * ")));
-  const spawning = "(1 - step(1 - exp(-" + spawnRate + " * " + n(h) + "), weather_spawn))";
+  const free = (i: number): string => "step(weather_c" + i + "_life, weather_c" + i + "_age)";
+  // The first free slot, or SHOWER_CELLS when every cell is alive.
+  add("24_slot", set("weather_slot", Array.from({ length: SHOWER_CELLS }, (_, i) => i + " + " + SHOWER_CELLS + " * (1 - " + free(i) + ")")
+    .reduce((acc, term) => "min(" + acc + ", " + term + ")")));
+  add("25_spawning", set("weather_spawning", "1 - step(1 - exp(-" + spawnRate + " * " + n(h) + "), weather_spawn)"));
+  variables.weather_spawning = scalar(0, "0..1");
+  const spawning = "weather_spawning";
   // Cells drift with the steering wind, faster than the surface wind.
   const angle = "(weather_direction * pi / 180)";
   const drift = "(" + n(3.6 * 1.6 * h) + " * weather_speed + " + n(8 * h) + ")";
   const wrap = (coordinate: string): string => "mod(" + coordinate + " + " + n(half + 100 * SHOWER_DOMAIN) + ", " + n(SHOWER_DOMAIN) + ") - " + n(half);
   for (let i = 0; i < SHOWER_CELLS; i++) {
-    const c = (name: string): string => "weather_cell" + i + "_" + name, born = c("new");
+    const c = (name: string): string => "weather_c" + i + "_" + name, born = c("new");
     Object.assign(variables, {
       [born]: scalar(0, "0..1"), [c("x")]: scalar(0, "-100..100"), [c("z")]: scalar(0, "-100..100"), [c("age")]: scalar(1, "0..100"),
       [c("life")]: scalar(0, "0..10"), [c("peak")]: scalar(0, "0..200"), [c("size")]: scalar(0, "0..20"),
@@ -157,23 +165,22 @@ export function climateDeclarations(preset: ClimatePreset, { tick, day, hour, da
   const deckTarget = "(" + is(1) + " + " + is(2) + " * 0.95 + " + is(3) + " * 0.15 + " + is(0) + " * 0.05)";
   add("44_deck", set("weather_deck", "weather_deck + (" + deckTarget + " - weather_deck) * " + relax(1.5)));
 
-  // 4. Rain and cloud at the centre: drizzle, the band at its depth behind the leading edge, and each cell.
-  const width = "max(weather_front_width, 0.1)", u = "(weather_front_edge / " + width + ")";
+  // 4. Rain and cloud at the centre, derived from this tick's state: drizzle, the band at its depth behind the
+  // leading edge (u, in band widths), and each cell at its distance (d, in radii).
+  const derived = (name: string, range: string, eq: string): void => { variables[v(name)] = { scope: "global", range, derive: { eq } }; };
+  derived("front_u", "-1000000..1000000", "weather_front_edge / max(weather_front_width, 0.1)");
+  const u = "weather_front_u";
   const band = "weather_front_rate * smoothstep(0, " + n(BAND_RISE) + ", " + u + ") * (1 - smoothstep(" + n(BAND_FADE) + ", 1, " + u + "))";
-  const cellAt = (i: number): string => {
-    const c = (name: string): string => "weather_cell" + i + "_" + name;
-    return c("rate") + " * max(0, 1 - (" + c("x") + " ** 2 + " + c("z") + " ** 2) / max(" + c("radius") + ", 0.01) ** 2) ** 2";
-  };
-  add("50_precip", set("weather_precip", ["weather_drizzle", band, ...Array.from({ length: SHOWER_CELLS }, (_, i) => cellAt(i))].join(" + ")));
-  add("51_rain", set("weather_rain", "1 - exp(-weather_precip / " + n(RAIN_SCALE) + ")"));
-  const edge = "weather_front_edge";
-  const shield = "step(0, " + edge + ") * (1 - smoothstep(" + width + ", 1.25 * " + width + ", " + edge + ")) + (1 - step(0, " + edge + ")) * (1 - smoothstep(0, " + n(BAND_SHIELD) + " * " + width + ", -" + edge + "))";
-  const tower = (i: number): string => {
-    const c = (name: string): string => "weather_cell" + i + "_" + name, r = "max(" + c("radius") + ", 0.01)";
-    return "(1 - smoothstep(" + r + ", " + n(CELL_CLOUD) + " * " + r + ", sqrt(" + c("x") + " ** 2 + " + c("z") + " ** 2))) * smoothstep(0, 0.5, " + c("rate") + ")";
-  };
-  add("52_cloud", set("weather_cloud", ["weather_cover", shield, ...Array.from({ length: SHOWER_CELLS }, (_, i) => tower(i))]
-    .reduce((acc, term) => "max(" + acc + ", " + term + ")")));
+  const shield = "step(0, " + u + ") * (1 - smoothstep(1, 1.25, " + u + ")) + (1 - step(0, " + u + ")) * (1 - smoothstep(0, " + n(BAND_SHIELD) + ", -" + u + "))";
+  const cellTerms = Array.from({ length: SHOWER_CELLS }, (_, i) => {
+    const c = (name: string): string => "weather_c" + i + "_" + name;
+    derived("c" + i + "_d", "0..1000000", "sqrt(" + c("x") + " ** 2 + " + c("z") + " ** 2) / max(" + c("radius") + ", 0.01)");
+    return { rain: c("rate") + " * max(0, 1 - " + c("d") + " ** 2) ** 2",
+      tower: "(1 - smoothstep(1, " + n(CELL_CLOUD) + ", " + c("d") + ")) * smoothstep(0, 0.5, " + c("rate") + ")" };
+  });
+  derived("precip", "0..200", ["weather_drizzle", band, ...cellTerms.map(term => term.rain)].join(" + "));
+  derived("rain", "0..1", "1 - exp(-weather_precip / " + n(RAIN_SCALE) + ")");
+  derived("cloud", "0..1", ["weather_cover", shield, ...cellTerms.map(term => term.tower)].reduce((acc, term) => "max(" + acc + ", " + term + ")"));
 
   // 5. Wind: speed relaxes toward a regime and diurnal target with noise; gusts; the direction it blows toward
   // relaxes toward the regime's prevailing direction, wrapping at 360.
@@ -184,7 +191,7 @@ export function climateDeclarations(preset: ClimatePreset, { tick, day, hour, da
   add("63_gust", set("weather_gust", "clamp((weather_speed * 1.55 + 3 * " + is(3) + " + 0.6 * weather_precip) / 30, 0, 1)"));
   // The large-scale flow wanders slowly around the prevailing direction; each regime backs or veers from it.
   add("64_steer", set("weather_steer", "mod(weather_steer + (mod(" + n(preset.prevailing) + " - weather_steer + 540, 360) - 180) * " + relax(72) + " + 360, 360)"));
-  add("64_steer_draw", { kind: "stochastic", variable: "weather_steer", normal: [0, n(14 * Math.sqrt(h))] });
+  add("64_steer_draw", { kind: "stochastic", variable: "weather_steer", normal: [0, n(20 * Math.sqrt(h))] });
   add("64_steer_wrap", set("weather_steer", "mod(weather_steer + 360, 360)"));
   const offset = preset.veer.map((deg, k) => is(k) + " * " + n(deg)).join(" + ");
   const target = "(weather_steer + 180 + " + offset + ")";
