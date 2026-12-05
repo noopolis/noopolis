@@ -37,6 +37,8 @@ export interface ScenePainter {
   prepare(width: number, height: number, ratio: number): void;
   // Compiles the programs the paints draw with; settles once they are linked (nothing to wait for without WebGL).
   warm(): Promise<void> | void;
+  // First uses the warmed programs, drawing nothing.
+  use(): void;
   // Derives a model's vertex array and puts it on the GPU ahead of the first paint that draws it; draws nothing.
   load(mesh: SceneMesh): void;
   // The backdrop's tiles: those held, and those in view still to build (draw again while any are).
@@ -143,6 +145,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     },
     prepare: renderer.prepare,
     warm: renderer.warm,
+    use: renderer.use,
     load: (mesh) => {
       renderer.upload(vertices(mesh));
       extent(mesh);
@@ -158,8 +161,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
 }
 
 // The painter in steps for a mount that yields between them: the WebGL context, its drawing buffer at the size
-// `size` gives then (CSS pixels and ratio), its shader programs (waiting while the browser links them), then the
-// vertex array of `mesh` on the GPU. Abandoned steps dispose of the painter.
+// `size` gives then (CSS pixels and ratio), its shader programs (waiting while the browser links them, then reading
+// their uniforms), then the vertex array of `mesh` on the GPU. Abandoned steps dispose of the painter.
 export function* scenePainterInSteps(canvas: HTMLCanvasElement, size: () => [width: number, height: number, ratio: number],
   mesh: SceneMesh): Steps<ScenePainter> {
   const painter = scenePainter(canvas);
@@ -168,6 +171,8 @@ export function* scenePainterInSteps(canvas: HTMLCanvasElement, size: () => [wid
     yield;
     painter.prepare(...size());
     yield painter.warm();
+    painter.use();
+    yield;
     painter.load(mesh);
     yield;
     kept = true;
@@ -191,6 +196,7 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
     },
     prepare: () => {},
     warm: () => {},
+    use: () => {},
     load: () => {},
     tiles: () => null,
     memory: () => null,
