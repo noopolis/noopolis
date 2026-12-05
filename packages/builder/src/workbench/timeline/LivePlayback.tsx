@@ -36,8 +36,8 @@ interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | null | 
 const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange, selectedId }: LivePlaybackProps): React.JSX.Element | null {
-  // The session input compiles on a worker once the world's layout and meshes are in: the main thread stays free,
-  // and the compile never competes with the meshes for a busy machine's cores.
+  // The session input compiles on a worker once the world's layout is in, while the meshes mount: the main thread
+  // stays free, and a large city's compile (a second or more) no longer waits for the mount to start.
   // The dock reads as busy while an input compiles, so a test or a script knows a restart may still come.
   const [prepared, setPrepared] = React.useState<PreparedInput | null>(null), [compiling, setCompiling] = React.useState(true);
   React.useEffect(() => {
@@ -45,7 +45,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     let open = true;
     const done = trackLayer("session");
     setCompiling(true);
-    void afterLayers(["layout", "world"]).then(() => compileSession(project)).then((input) => {
+    void afterLayers(["layout"]).then(() => compileSession(project)).then((input) => {
       if (!open) return;
       setPrepared(input);
       setCompiling(false);

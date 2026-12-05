@@ -18,7 +18,7 @@ sits in front of the shell, and no full-screen loading state exists.
    scene, the WebGL context, its drawing buffer, the vertex array, then the controls with the first frame), so no
    step of the mount is a long task of its own; nothing on screen changes before the last step.
 5. **Agents and vehicles.** Drawn from the first observed live frame (`data-live-tick`).
-6. **Simulation.** The session input compiles on a worker after the world is in (the same function the page
+6. **Simulation.** The session input compiles on a worker once the layout is in, while the meshes mount (the same function the page
    would run, byte-identical for every registry entry); a built worker keeps compiled inputs in IndexedDB, so a
    second visit skips the compile. The Simfile and Spawnfile engines download meanwhile and a worker starts
    reading them.
