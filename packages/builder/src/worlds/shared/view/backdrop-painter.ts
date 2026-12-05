@@ -29,7 +29,7 @@ function spansIn(tile: MapTile, buildings: ReadonlySet<number>): { flats: Span[]
 
 export function backdropPainter(): BackdropPainter {
   let source: Backdrop | null = null, tiles: MapTiles | null = null, shown = false;
-  let ghostKey = "", lines: Float32Array | null = null;
+  let ghostKey = "", lines: Float32Array | null = null, askedKey = "", asked: readonly number[] = [];
   const released: MapTile[] = [];
   return {
     frame(backdrop, view, show, opened, focus) {
@@ -37,7 +37,7 @@ export function backdropPainter(): BackdropPainter {
         if (tiles) released.push(...tiles.clear());
         source = backdrop;
         tiles = backdrop && new MapTiles(backdrop.tiles);
-        ghostKey = "";
+        ghostKey = askedKey = "";
         lines = null;
       }
       shown = show;
@@ -45,7 +45,13 @@ export function backdropPainter(): BackdropPainter {
       released.length = 0;
       if (!drawn || !backdrop) return gone.length ? { tiles: [], released: gone, ghosts: null } : null;
       const inside = opened ? backdrop.buildingsOf(opened) : [];
-      const ghosts = new Set(focus && backdrop.ghosts ? backdrop.ghosts(focus, view, inside) : []);
+      // Panning moves no building in front of another: ask again only when the turn, zoom or open floor change.
+      const ask = focus && backdrop.ghosts ? [...view.right, ...view.down, view.scale, focus.floor, ...focus.ring.flat(), ...inside].join(",") : "";
+      if (ask !== askedKey) {
+        askedKey = ask;
+        asked = focus && backdrop.ghosts ? backdrop.ghosts(focus, view, inside) : [];
+      }
+      const ghosts = new Set(asked);
       const hidden = new Set([...inside, ...ghosts]), draws: TileDraw[] = [], faint: TileDraw[] = [];
       for (const tile of drawn.tiles) {
         if (!hidden.size || !tile.spans) {

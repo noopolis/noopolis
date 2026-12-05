@@ -50,7 +50,7 @@ const COVER: Record<CoverKind, Rgb> = {
 /** The map's backdrop, leaving out the buildings in `skip` (and any outline's parts when the outline is in it). */
 export function amsterdamBackdrop(map: AmsterdamMap, skip: ReadonlySet<number>, options: BuildingOptions = {}): Backdrop {
   const index = new BackdropIndex(map, skip);
-  const top = map.buildings.reduce((high, b) => Math.max(high, b.top), 0);
+  const top = index.top;
   const [l, r, n, f] = map.bounds;
   const tiles: TileSource = {
     left: index.left, near: index.near, width: index.width, depth: index.depth,
