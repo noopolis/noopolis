@@ -25,8 +25,11 @@ async function open(files: ProjectFiles): Promise<Society> {
 
 test("reopening the 200-agent pedestrian city preserves its compact source and route comments", async () => {
   const files = projectFiles(city()), generated = text(files, "preview/Simfile");
-  const original = generated.replace("spawnfile: ../Spawnfile", "spawnfile: '../Spawnfile' # local cast");
-  assert.notEqual(original.length, generated.length);
+  // A city this large may only fit the cap as flow YAML, one line per entry, where a comment would end the entry.
+  const flow = generated.startsWith("{");
+  const original = flow ? generated.replace('spawnfile: "../Spawnfile"', "spawnfile: '../Spawnfile'")
+    : generated.replace("spawnfile: ../Spawnfile", "spawnfile: '../Spawnfile' # local cast");
+  assert.notEqual(original, generated);
   const saved = await open({ ...files, "preview/Simfile": original }), moved = saved.worldFiles?.Simfile ?? "";
   assert.ok(Buffer.byteLength(moved) <= 1024 * 1024, "the opened city fits the browser engine");
   assert.ok(moved === original.replace("'../Spawnfile'", "'./Spawnfile'"), "only the relative path changes");

@@ -24,7 +24,11 @@ export const SHOWER_DOMAIN = 40;
 // Hours a new front's leading edge takes to reach the centre, so the sky thickens first.
 const FRONT_LEAD = 2;
 
-const n = (value: number): string => String(Number(value.toFixed(6)));
+// Seven significant digits, written without an exponent: the eq grammar reads plain decimals.
+const n = (value: number): string => {
+  const rounded = Number(value.toPrecision(7));
+  return Math.abs(rounded) >= 1e-6 || rounded === 0 ? String(rounded) : rounded.toFixed(15).replace(/0+$/, "");
+};
 const v = (name: string): string => "weather_" + name;
 const scalar = (initial: number, range: string): SimVariable =>
   initial ? { scope: "global", initial: Number(initial.toFixed(6)), range } : { scope: "global", range };

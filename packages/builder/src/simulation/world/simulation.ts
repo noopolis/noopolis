@@ -9,7 +9,7 @@ import { applyWorldTransport } from "./world-transport.ts";
 export const simulationSections = ["variables", "generators", "rules"] as const;
 export type SimulationSection = (typeof simulationSections)[number];
 export const worldPackages = [{
-  id: "weather", name: "Local weather", description: "Script a passing storm or draw a forecast. Rain soaks the ground, then sun and wind dry it.",
+  id: "weather", name: "Local weather", description: "Draw weather from a climate, script a passing storm or draw a forecast. Rain soaks the ground, then sun and wind dry it.",
   ...weatherDeclarations(defaultForecast),
 }, {
   id: "daylight", name: "Day and night", description: "Follow dawn, daylight, dusk and night on the simulation clock.",
