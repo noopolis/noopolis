@@ -4,7 +4,9 @@ import { applyTheme, readTheme } from "../ui/index.ts";
 import { blankProject } from "../simulation/catalog/index.ts";
 import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
-import { bindNavigation, loadWorlds, openUrl, pageUrl, projectForUrl, syncPlace, visitScene, type BuilderPage, type ViewState } from "../workbench/shared/index.ts";
+import {
+  bindNavigation, loadWorlds, openUrl, pageUrl, projectForUrl, syncPlace, visitScene, yieldToPage, type BuilderPage, type ViewState,
+} from "../workbench/shared/index.ts";
 import { createDispatcher } from "./actions.ts";
 import { mountBuilder } from "./App.tsx";
 import type { EditorHandle, EditorTools } from "./EditorSurface.tsx";
@@ -23,6 +25,9 @@ const app = pageElement("#app", HTMLElement),
   dialog = pageElement("#dialog", HTMLDialogElement);
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
+// The modules evaluate in one task and the workspace is read and painted in the next, so neither is a long task;
+// the static shell is on screen meanwhile.
+await yieldToPage();
 const opened = openWorkspaceData();
 applyTheme(readTheme(), false);
 // The page is set by the first reset, once navigation has read the address.

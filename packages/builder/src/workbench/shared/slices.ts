@@ -7,7 +7,7 @@ interface Scheduler { yield?(): Promise<void> }
 
 // The next task: scheduler.yield() where the browser has it (it resumes ahead of other queued tasks), else a
 // message, which unlike a timer is not clamped.
-function yieldToPage(): Promise<void> {
+export function yieldToPage(): Promise<void> {
   const { scheduler } = globalThis as typeof globalThis & { scheduler?: Scheduler };
   if (scheduler?.yield) return scheduler.yield();
   return new Promise((done) => {
