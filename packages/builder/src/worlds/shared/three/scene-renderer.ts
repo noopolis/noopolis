@@ -6,7 +6,7 @@
 // A section below full opacity lays down its depth first and then blends its colour once over exactly
 // that depth, so a fading cover never shows its own trim through a wall.
 import {
-  BufferGeometry, ClampToEdgeWrapping, DataTexture, LinearFilter, LineSegments, Matrix4, Mesh, RGFormat, Scene, UnsignedByteType,
+  BufferGeometry, ClampToEdgeWrapping, DataTexture, LinearFilter, LineSegments, Matrix4, Mesh, RGBAFormat, Scene, UnsignedByteType,
   type Material, type Object3D,
 } from "three";
 import { AxisCamera, towardViewer } from "./axis-camera.ts";
@@ -131,7 +131,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       light?.texture.dispose();
       light = map ? { map, texture: lightTexture(map) } : null;
     }
-    materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor });
+    materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources });
   }
   // Backdrop tiles around their holes, solid, or (`ghost`) only the spans given, faint.
   function backdropTiles(draws: readonly TileDraw[], ghost = false): void {
@@ -202,8 +202,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (!surface.resize(frame.view.w, frame.view.h, frame.ratio)) return;
       noteFrame();
       camera.set(frame.view, frame.reach);
-      const [fx, , fz] = frame.view.front, flat = Math.hypot(fx, fz) || 1;
-      materials.begin(frame.lighting, [-fx / flat, -fz / flat]);
+      const [fx, fy, fz] = frame.view.front, flat = Math.hypot(fx, fz) || 1;
+      materials.begin(frame.lighting, [-fx / flat, -fz / flat], Math.atan2(fy, Math.hypot(fx, fz)));
       sky.prepare(frame.atmosphere?.sky, frame.view);
       bodies.begin();
       drawn.clear();
@@ -297,11 +297,11 @@ function topFirst(ground: Float32Array, layers: readonly number[]): Float32Array
 }
 
 function lightTexture({ data, width, height }: LightMap): DataTexture {
-  const texture = new DataTexture(data, width, height, RGFormat, UnsignedByteType);
+  const texture = new DataTexture(data, width, height, RGBAFormat, UnsignedByteType);
   texture.magFilter = texture.minFilter = LinearFilter;
   texture.wrapS = texture.wrapT = ClampToEdgeWrapping;
   texture.generateMipmaps = false;
-  texture.unpackAlignment = 2;
+  texture.unpackAlignment = 4;
   texture.needsUpdate = true;
   return texture;
 }

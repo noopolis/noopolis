@@ -1,6 +1,8 @@
-// The baked night light of a real map, shared by the ground, facade and scene shaders: a two-channel texture over
-// the map (street lamps in red, red-light windows in green) that each surface samples by its world x and z, fading
-// with its height over the ground. With lightOn at zero nothing is sampled. Plain strings: no three.js import.
+// The baked night light of a real map, shared by the ground, facade and scene shaders: a texture over the map (the
+// light of the street lamps in red, of the red-light windows in green) that each surface samples by its world x and
+// z, fading with its height over the ground. Its blue and alpha mark where the lamp heads and red windows stand, at
+// the heights lightSources gives, for the water to mirror. With lightOn at zero nothing is sampled. Plain strings:
+// no three.js import.
 
 import { lamplight } from "../layout/scene-light.ts";
 
@@ -14,6 +16,7 @@ export function lightChunk(glsl3: boolean): string {
 uniform highp vec4 lightFrame;
 uniform highp float lightOn;
 uniform highp float lightFloor;
+uniform highp vec2 lightSources;
 const vec3 LIGHT_LAMP=vec3(${lamplight.map(glsl).join(",")});
 const vec3 LIGHT_RED=vec3(1.,.07,.16);
 // The lamp and red light at a point: x, z place it on the map, y over the ground fades it.
@@ -22,6 +25,12 @@ vec2 lightAt(highp vec3 p){
   highp vec2 uv=(p.xz-lightFrame.xy)*lightFrame.zw;
   if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return vec2(0.);
   return ${glsl3 ? "texture" : "texture2D"}(lightMap,uv).rg*exp(-max(p.y-lightFloor,0.)*${glsl(FADE)});
+}
+// The lamp heads and red windows standing at a point of the map, each at its own height (lightSources).
+vec2 sourcesAt(highp vec2 p){
+  highp vec2 uv=(p-lightFrame.xy)*lightFrame.zw;
+  if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return vec2(0.);
+  return ${glsl3 ? "texture" : "texture2D"}(lightMap,uv).ba;
 }
 // The light a surface of albedo 1 takes from a sample.
 vec3 lampLight(vec2 l){return LIGHT_LAMP*l.x*1.3+LIGHT_RED*l.y*.85;}`;

@@ -43,8 +43,11 @@ export type ModelPass = "solid" | "depth" | "blend";
 interface Uniform<T> { value: T }
 // The sky's uniforms (sky-draws.ts), shared by every material that draws a lit surface.
 export type SkyUniforms = Readonly<Record<string, Uniform<unknown>>>;
-// A map's baked night light: the texture and the ground it spans (left, near, width, depth), and the ground's height.
-export interface LightTexture { texture: Texture; frame: readonly [number, number, number, number]; floor: number }
+// A map's baked night light: the texture and the ground it spans (left, near, width, depth), the ground's height and
+// how high over it the lights the water mirrors shine (map-tiles.ts LightMap).
+export interface LightTexture {
+  texture: Texture; frame: readonly [number, number, number, number]; floor: number; sources: readonly [number, number];
+}
 
 export class SceneMaterials {
   private readonly gain: Uniform<number[]> = { value: [1, 1, 1] };
@@ -55,7 +58,7 @@ export class SceneMaterials {
   private readonly sky: SkyUniforms;
   private readonly light = {
     lightMap: { value: null as Texture | null }, lightFrame: { value: [0, 0, 0, 0] }, lightOn: { value: 0 }, lightFloor: { value: 0 },
-    viewAway: { value: [0, -1] },
+    lightSources: { value: [0, 0] }, viewAway: { value: [0, -1] }, viewTilt: { value: Math.PI / 4 },
   };
 
   constructor(sky: SkyUniforms = {}) {
@@ -63,23 +66,25 @@ export class SceneMaterials {
   }
 
   // Starts a frame: pooled blend materials are handed out again from the first. `away` is the way the view looks,
-  // flat on the ground.
-  begin(lighting: SceneLighting, away: readonly [number, number] = [0, -1]): void {
+  // flat on the ground, and `tilt` how far it looks down (radians over the horizon).
+  begin(lighting: SceneLighting, away: readonly [number, number] = [0, -1], tilt = Math.PI / 4): void {
     this.gain.value = [...lighting.gain];
     this.glow.value = lighting.glow;
     this.light.viewAway.value = [...away];
+    this.light.viewTilt.value = tilt;
     this.usedBlends = 0;
   }
 
   // The night light every lit surface reads after dusk, or none (by day no surface samples it).
   lightWith(light: LightTexture | null): void {
-    const { lightMap, lightFrame, lightOn, lightFloor } = this.light;
+    const { lightMap, lightFrame, lightOn, lightFloor, lightSources } = this.light;
     lightMap.value = light?.texture ?? null;
     lightOn.value = light && this.glow.value > 0 ? 1 : 0;
     if (!light) return;
     const [left, near, width, depth] = light.frame;
     lightFrame.value = [left, near, 1 / width, 1 / depth];
     lightFloor.value = light.floor;
+    lightSources.value = [...light.sources];
   }
 
   // A map's ground: drawn first, the top layer first, each pixel taken by the first surface that reaches it
