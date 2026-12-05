@@ -5,9 +5,12 @@ import type { MeshSink } from "./city-solids.ts";
 import { bedPillows, modernBedding } from "./city-beds.ts";
 import { chair, furnishRoom, kitchen, living, plant, rug } from "./city-interiors.ts";
 import type { Bed, InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts";
+import { standingSpots } from "./plan-standing.ts";
+import type { Block, RoomWalk, Spot } from "./plan-standing.ts";
 
 export const FLOOR = .14;
-export interface PlanSlot { index: number; i: number; width: number; depth: number; front: number }
+// `walk`: the room's door and the walk in from it, in the room's own metres (plan-standing.ts).
+export interface PlanSlot { index: number; i: number; width: number; depth: number; front: number; walk?: RoomWalk }
 export interface PlanFurnished { label: string; seats: InteriorSeat[]; beds: Bed[] }
 export interface Area { m: MeshSink; w: number; d: number; back: number; front: number }
 
@@ -20,7 +23,7 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
   if (roman && place.kind !== "house") return undefined;
   const { m, w, back, front } = area, deep = front - back;
   if (roman) return furnishRoom(m, place, room, { index: slot.index, i: slot.i, x: 0, z: back + deep / 2, rw: w, far: back, outerRight: w / 2, roman });
-  if (room.type === "bedroom") return bedroom(area, room, slot.index + slot.i);
+  if (room.type === "bedroom") return bedroom(area, room, slot.index + slot.i, slot.walk);
   switch (room.type) {
     case "living": case "apartment":
       if (w >= 4.7 && deep >= 3.3) living(m, -.22, back + 1.5);
@@ -40,28 +43,36 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
 
 const TEXTILES = ["#cc846f", "#80a4ad", "#b5aa72", "#82ad93", "#bf91a0", "#c69769"];
 
-// The bed against the back wall (and the left one where there is room for a night stand), a wardrobe and a rug where
-// they fit; its people stand at its foot.
-function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number): PlanFurnished {
+// The bed against the back wall, on the side away from the door where there is room for a night stand, a wardrobe and
+// a rug where they fit; its people stand at its foot, or where the room lets each of them walk out past the others.
+function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: RoomWalk): PlanFurnished {
   const bw = room.people.length > 1 ? 2.08 : 1.35, frame = bw + .13, z = back + 1.27;
-  const x = w >= frame + 1.5 ? -w / 2 + frame / 2 + .15 : 0, quilt = TEXTILES[n % TEXTILES.length]!;
+  const s = walk && walk.door[0] < 0 ? -1 : 1, x = w >= frame + 1.5 ? s * (-w / 2 + frame / 2 + .15) : 0, quilt = TEXTILES[n % TEXTILES.length]!;
+  const blocks: Block[] = [[x - frame / 2, x + frame / 2, z - 1.145, z + 1.145]];
   m.box(x, .14, z, frame, .29, 2.29, "#9a7258");
   m.box(x, .4, z, bw, modernBedding.mattress - .4, modernBedding.depth, "#f1dfbc");
   m.box(x, .625, z + .32, bw + .03, modernBedding.quilt - .625, 1.35, quilt);
   const beds = bedPillows(m, room, x, z, bw, modernBedding);
   m.box(x, .29, z - 1.13, frame + .04, .68, .14, "#ac835e");
-  const right = x + frame / 2;
-  if (w / 2 - right >= .8) {
-    m.box(right + .4, .14, back + .45, .6, .49, .55, "#b98f64");
-    m.box(right + .4, .63, back + .45, .34, .27, .3, "#f1cf85");
+  // Toward the door: the bed's open side.
+  const open = s * x + frame / 2;
+  if (w / 2 - open >= .8) {
+    m.box(s * (open + .4), .14, back + .45, .6, .49, .55, "#b98f64");
+    m.box(s * (open + .4), .63, back + .45, .34, .27, .3, "#f1cf85");
+    blocks.push([s * (open + .4) - .3, s * (open + .4) + .3, back + .17, back + .73]);
   }
-  if (w / 2 - right >= 1.9) m.box(w / 2 - .45, .14, back + .75, .67, 1.17, 1.18, "#b18c68");
+  if (w / 2 - open >= 1.9) {
+    m.box(s * (w / 2 - .45), .14, back + .75, .67, 1.17, 1.18, "#b18c68");
+    blocks.push([s * (w / 2 - .45) - .34, s * (w / 2 - .45) + .34, back + .16, back + 1.34]);
+  }
   if (front - (z + 1.15) > 1.2) rug(m, x, z + 1.75, Math.min(frame, w - .6), 1, TEXTILES[(n + 2) % TEXTILES.length]!);
+  const ideal = room.people.map((_, k): Spot => [Math.max(-w / 2 + .35, Math.min(w / 2 - .35, x - bw / 2 + .45 + k * 1.04)), z + 1.4 - k * .2]);
+  const spots = walk ? standingSpots(ideal, w, back, walk, blocks) : ideal;
   const seats = room.people.map((p, k): InteriorSeat => {
-    const sx = Math.max(-w / 2 + .35, Math.min(w / 2 - .35, x - bw / 2 + .45 + k * 1.04)), sz = z + 1.4 - k * .2;
+    const [sx, sz] = spots[k]!;
     return { p, x: sx, z: sz, at: [sx, 0, sz], child: room.child, aisleX: sx };
   });
-  if (w >= 6) plant(m, w / 2 - .45, front - .2, 0, 1);
+  if (w >= 6) plant(m, s * (w / 2 - .45), front - .2, 0, 1);
   return { label: room.name, seats, beds };
 }
 

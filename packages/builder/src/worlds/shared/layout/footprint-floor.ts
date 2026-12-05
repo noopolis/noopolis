@@ -87,7 +87,8 @@ export function footprintFloor(place: FramedPlace, index: number, mesh?: MeshSin
     const local = full ? citySolids() : anchorsOnly;
     const furnished = hall
       ? furnishRoom(local, place, room, { index, i, x: 0, z: 0, rw: width, far: -depth / 2, outerRight: width / 2, roman: false })
-      : furnishPlanRoom(local, place, room, { index, i, width, depth, front: FRONT });
+      : furnishPlanRoom(local, place, room, { index, i, width, depth, front: FRONT,
+        walk: { door: [turn * (doorX - cx) / k, turn * (doorZ - cz) / k], apron: APRON } });
     for (const seat of furnished.seats) furnishRobot(local, seat);
     const into = ([x, y, z]: readonly number[]): Point3 => plan([cx + turn * (x ?? 0) * k, (y ?? 0) * k, cz + turn * (z ?? 0) * k]);
     for (const face of local.faces) furniture.push({ ...face, points: face.points.map(into) });
