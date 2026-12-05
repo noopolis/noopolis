@@ -1,6 +1,7 @@
 // Turns the OpenStreetMap download in .local/osm/ (scripts/amsterdam-map-fetch.ts) into the shipped map of
-// Amsterdam's old centre, src/worlds/engines/street/layout/amsterdam-map.json. Run it once after a fetch:
-//   node packages/builder/scripts/amsterdam-map-bake.ts
+// Amsterdam's old centre, src/worlds/engines/street/layout/amsterdam-map.json, then keeps what settling its buildings
+// changes beside it (amsterdam-map-settle.ts). Run it once after a fetch:
+//   node --conditions=noopolis-source packages/builder/scripts/amsterdam-map-bake.ts
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import {
   AMSTERDAM_ATTRIBUTION, AMSTERDAM_MAP_VERSION, AMSTERDAM_ORIGIN, AMSTERDAM_UNIT, BUILDING_USES, COVER_KINDS, MAP_QUANTUM,
@@ -329,3 +330,4 @@ const json = JSON.stringify(file);
 await writeFile(target, json + "\n");
 console.log(`buildings ${buildingCount}, water ${file.water.rings.length}, cover ${file.cover.kind.length}, ways ${file.ways.kind.length}, ` +
   `rails ${file.rails.kind.length}, trees ${trees.length}, stops ${stops.size}, furniture ${furniture.length}, barriers ${file.barriers.kind.length}, ${(json.length / 1e6).toFixed(2)} MB, quantum 1/${MAP_QUANTUM}`);
+await import("./amsterdam-map-settle.ts");

@@ -8,6 +8,7 @@ import {
 } from "./amsterdam-map-format.ts";
 import type { MapBox, MapBuilding, MapRings } from "./amsterdam-map-buildings.ts";
 import { settleBuildings } from "./amsterdam-map-settle.ts";
+import { applySettled, keptSettlement } from "./amsterdam-map-settled.ts";
 import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -76,12 +77,7 @@ let decoded: { file: AmsterdamMapFile; map: AmsterdamMap } | undefined;
 export function amsterdamMap(): AmsterdamMap {
   const file = amsterdamMapFile();
   if (!file) throw new Error("The Amsterdam map is still loading: await loadAmsterdamMap() first.");
-  if (decoded?.file !== file) {
-    const steps = decodeInSteps(file);
-    let next = steps.next();
-    while (!next.done) next = steps.next();
-    decoded = { file, map: next.value };
-  }
+  if (decoded?.file !== file) decoded = { file, map: decodeAmsterdamMap(file, "kept") };
   return decoded.map;
 }
 
@@ -128,8 +124,21 @@ function* paced<T, U>(items: Iterable<T>, map: (item: T, index: number) => U): G
   return out;
 }
 
+/** How decoding settles the buildings: by the changes kept beside the map (settling them where it was not worked out
+ *  from this map), by settling them here, or not at all (to work out what settling changes). */
+export type Settling = "kept" | "here" | "none";
+
+/** A map file decoded at once, settled as `settling` says (scripts/amsterdam-map-settle.ts). */
+export function decodeAmsterdamMap(file: AmsterdamMapFile, settling: Settling): AmsterdamMap {
+  const steps = decodeInSteps(file, settling);
+  for (;;) {
+    const next = steps.next();
+    if (next.done) return next.value;
+  }
+}
+
 // The map decoded in steps a few hundred shapes long.
-function* decodeInSteps(file: AmsterdamMapFile): Generator<void, AmsterdamMap, void> {
+function* decodeInSteps(file: AmsterdamMapFile, settling: Settling = "kept"): Generator<void, AmsterdamMap, void> {
   const name = (index: number | undefined): string | undefined => index === undefined || index < 0 ? undefined : file.names[index];
   const metres = (decimetres: number): number => decimetres / 10 / AMSTERDAM_UNIT;
   const named = new Map<number, string>();
@@ -186,7 +195,8 @@ function* decodeInSteps(file: AmsterdamMapFile): Generator<void, AmsterdamMap, v
         }
     return found;
   };
-  yield* settleBuildings(buildings, inBox);
+  if (settling === "here" || (settling === "kept" && !applySettled(buildings, keptSettlement, file.buildings.rings.length)))
+    yield* settleBuildings(buildings, inBox);
   // Nothing finds a hidden building by where it stands.
   for (const [key, list] of grid) grid.set(key, list.filter((building) => !building.hidden));
   const water = yield* paced(eachRingGroup(file.water.rings), (rings) => rings);

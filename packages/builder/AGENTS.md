@@ -66,7 +66,9 @@ worlds/
   OpenStreetMap credit (ODbL) shown over the view. Browsers load it as a lazy chunk (`#amsterdam-map`): await
   `loadStreetData(project)` before laying such a world out. Decoding settles the buildings OpenStreetMap maps twice
   over (`amsterdam-map-settle.ts`: misfiled parts, a building inside or laid across others, crossing walls), so no two
-  drawn buildings share more than a sliver of ground; a building it hides is `hidden` and found by nothing that looks
+  drawn buildings share more than a sliver of ground; what that changes is worked out once and kept beside the map
+  (`amsterdam-map-settled.json`, written by the bake or `scripts/amsterdam-map-settle.ts`, checked by
+  `amsterdam-map-settled.test.ts`), and decoding applies it; a building it hides is `hidden` and found by nothing that looks
   by place, and drawing code skips it as it skips outlines. Only a whole world runs on the map: a district that sets
   `worldLayout: "amsterdam"` inside a grid world is laid out as any grid district. Places take real buildings by
   address or landmark, the walk, road and tram networks are the mapped ways pruned to the trips between doors and stops
