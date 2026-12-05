@@ -12,6 +12,13 @@ export interface OpeningDaylight { minute: number; light: number; phase: ReturnT
 /** The daylight package's light at the session's first tick, or undefined when the world has no daylight package
  *  (none, or variables of its own whose values only the engine knows). */
 export function openingDaylight(project: Society): OpeningDaylight | undefined {
+  // Reading it writes and parses the design's Simfile, so each design reads it once.
+  if (!read.has(project)) read.set(project, readOpening(project));
+  return read.get(project);
+}
+const read = new WeakMap<Society, OpeningDaylight | undefined>();
+
+function readOpening(project: Society): OpeningDaylight | undefined {
   const source = simulationSource(project);
   // Most worlds carry no daylight at all: no need to read them.
   if (!source.includes("daylight_light")) return undefined;
