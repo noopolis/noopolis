@@ -5,6 +5,7 @@ import type { authoredPublicServices, Person, Society, Team, TransportKindId, Ve
 import type { CityDistrict, CityLayout, CityPlace, PlacePlan } from "../../../shared/layout/city-layout.ts";
 import type { ParcelShell } from "../../../shared/layout/city-layout-types.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
+import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
 import type { PlaceFrame } from "../../../shared/layout/place-frame.ts";
 import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { Point2, Point3, StreetNetwork } from "./street-path-types.ts";
@@ -16,7 +17,8 @@ import type { MetropolisLayout as LaidOutMetropolis } from "../../../shared/layo
 export type StreetBounds = [number, number, number, number];
 
 // One room of a floor plan. Household and venue plans name a type; embedded building plans do not.
-export interface StreetRoom { type?: string; name: string; people: Person[]; child?: boolean; share?: number }
+// A room; `closet`, `suite` and `set` as on a plan room (interior-types.ts PlanRoom).
+export interface StreetRoom { type?: string; name: string; people: Person[]; child?: boolean; share?: number; closet?: boolean; suite?: boolean; set?: string }
 // The floors of a place, bottom first. An apartment stack has floors only.
 export interface StreetPlan { floors: StreetRoom[][]; rooms?: StreetRoom[]; bedrooms?: number }
 
@@ -64,6 +66,8 @@ export interface StreetBuilding {
   unitSites: StreetSite[];
   // A map building opened only to look inside, where no one lives or works: what it is.
   visit?: string;
+  // What a home's interior is dressed in (skin-amsterdam-interiors.ts).
+  finish?: InteriorFinish;
 }
 
 // A place a person can be sent to: a layout place with the building that holds it and its floor.

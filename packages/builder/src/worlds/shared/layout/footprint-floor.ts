@@ -14,6 +14,7 @@ import type { RoomPiece } from "./footprint-cells.ts";
 import { wallEdges } from "./footprint-geometry.ts";
 import type { Point2 } from "./footprint-geometry.ts";
 import { partsIn, triangles } from "./footprint-parts.ts";
+import { boardedHall, chequerHall, hoist, plankSeams, suiteDoors } from "./footprint-finish.ts";
 import { FloorWalls } from "./footprint-walls.ts";
 import { projectWalkFloor } from "./indoor-walk.ts";
 import type { LocalPassage, WalkFloor } from "./indoor-walk.ts";
@@ -66,9 +67,13 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   const fixtures = frame.fixtures?.[index];
   const { pieces, lanes } = floorCut(frame, rooms);
   yield;
-  // A floor of fixtures alone (a station's platforms) has no hall to its rooms.
+  // A floor of fixtures alone (a station's platforms) has no hall to its rooms. A finish paves the ground floor's hall
+  // in stone and boards the halls above.
+  const finish = place.finish;
   if (rooms.length || !fixtures)
     for (const part of partsIn(frame, [-Infinity, Infinity, layout.hall[0], layout.hall[1]])) shell.face(flat(part, .125 * k), HALL);
+  if (rooms.length && finish?.hall && !index) chequerHall(shell, frame, finish.hall, .127 * k);
+  else if (rooms.length && finish) boardedHall(shell, frame, .127 * k, finish);
   for (const lane of lanes) {
     for (const part of partsIn(frame, lane)) shell.face(flat(part, .125 * k), HALL);
     for (const x of [lane[0], lane[1]]) walls.add(0, x, lane[2], lane[3], .45 * k);
@@ -86,7 +91,8 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     if (i) yield;
     const { room, rect, door, doorX, doorZ } = piece, [l, r, n, f] = rect;
     shell.tag(place.id);
-    for (const part of piece.piece) shell.face(flat(part, .13 * k), planFloorColor(place.kind, room.type));
+    for (const part of piece.piece) shell.face(flat(part, .13 * k), finish?.floors?.[room.type ?? ""] ?? planFloorColor(place.kind, room.type));
+    plankSeams(shell, room, rect, k, .132 * k, finish);
     wallsOf(walls, piece, k);
     // The room's own frame: x across it about the middle of its clear rectangle, +z toward its door side. A room whose
     // hall lies toward -z is turned half round; a hall room keeps the plan's axes (a nave's altar at the far end).
@@ -115,6 +121,8 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   }
   // A street door opens into the room on the facade first, so deeper rooms come first.
   passages.sort((a, b) => Math.abs(b.door[2] - hallZ) - Math.abs(a.door[2] - hallZ));
+  suiteDoors(shell, walls, pieces, k, .62 * k);
+  if (rooms.some((room) => room.type === "attic")) hoist(shell, frame, k, ceiling - base, finish);
   walls.draw(shell);
   if (full && fixtures) furniture.push(...fixtures.faces.map((face) => ({ ...face, owner: place.id, points: face.points.map(plan) })));
   for (const label of fixtures?.labels ?? []) labels.push({ name: label.name, at: plan(label.at) });
