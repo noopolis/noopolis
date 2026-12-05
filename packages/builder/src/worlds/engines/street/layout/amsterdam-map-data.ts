@@ -4,30 +4,13 @@ import { amsterdamMapFile, loadAmsterdamMapFile } from "#amsterdam-map";
 import {
   AMSTERDAM_UNIT, BARRIER_KINDS, BUILDING_USES, COVER_KINDS, FURNITURE_KINDS, type BarrierKind, type FurnitureKind, RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_KINDS, decodeRuns,
   eachRingGroup, eachRun,
-  type AmsterdamMapFile, type BuildingUse, type CoverKind, type RailKind, type RoofShape, type StopKind, type WayKind,
+  type AmsterdamMapFile, type CoverKind, type RailKind, type StopKind, type WayKind,
 } from "./amsterdam-map-format.ts";
+import type { MapBox, MapBuilding, MapRings } from "./amsterdam-map-buildings.ts";
+import { settleBuildings } from "./amsterdam-map-settle.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-export type MapRings = Point2[][];
-export type MapBox = [left: number, right: number, near: number, far: number];
-export interface MapBuilding {
-  index: number;
-  // The outer ring counter-clockwise in x/z, then its courtyards.
-  rings: MapRings;
-  use: BuildingUse;
-  roof: RoofShape;
-  // Roof top and underside, in units above the ground.
-  top: number;
-  base: number;
-  year: number;
-  name?: string;
-  centre: Point2;
-  box: MapBox;
-  // An outline its parts draw instead (never drawn itself), with those parts; or the outline a part belongs to.
-  outline?: true;
-  parts?: number[];
-  partOf?: number;
-}
+export type { MapBox, MapBuilding, MapRings } from "./amsterdam-map-buildings.ts";
 export interface MapCover { kind: CoverKind; name?: string; rings: MapRings; box: MapBox }
 // A mapped way; width (units, 0 when unmapped) and lanes (0 when unmapped) where the map gives them.
 export interface MapWay { kind: WayKind; flags: number; layer: number; name?: string; width?: number; lanes?: number; points: Point2[] }
@@ -105,6 +88,8 @@ export function boxOf(points: readonly Point2[]): MapBox {
 }
 
 const CELL = 24;
+// A grid cell's key (the map spans a few hundred cells each way).
+const cellKey = (i: number, j: number): number => (i + 4096) * 8192 + j + 4096;
 
 // Shapes decoded between pauses.
 const PACE = 800;
@@ -149,17 +134,36 @@ function* decodeInSteps(file: AmsterdamMapFile): Generator<void, AmsterdamMap, v
     part.partOf = outline.index;
     outline.parts?.push(part.index);
   }
-  const grid = new Map<string, MapBuilding[]>();
+  const grid = new Map<number, MapBuilding[]>();
   yield* paced(buildings, (building) => {
     const [l, r, n, f] = building.box;
     for (let i = Math.floor(l / CELL); i <= Math.floor(r / CELL); i++)
       for (let j = Math.floor(n / CELL); j <= Math.floor(f / CELL); j++) {
-        const key = i + "/" + j;
+        const key = cellKey(i, j);
         const list = grid.get(key);
         if (list) list.push(building);
         else grid.set(key, [building]);
       }
   });
+  // The buildings whose box meets a box, each once (stamped as found).
+  const stamps = new Uint32Array(buildings.length);
+  let stamp = 0;
+  const inBox = ([l, r, n, f]: MapBox): MapBuilding[] => {
+    const found: MapBuilding[] = [];
+    stamp++;
+    for (let i = Math.floor(l / CELL); i <= Math.floor(r / CELL); i++)
+      for (let j = Math.floor(n / CELL); j <= Math.floor(f / CELL); j++)
+        for (const building of grid.get(cellKey(i, j)) ?? []) {
+          const box = building.box;
+          if (stamps[building.index] === stamp || box[0] > r || box[1] < l || box[2] > f || box[3] < n) continue;
+          stamps[building.index] = stamp;
+          found.push(building);
+        }
+    return found;
+  };
+  yield* settleBuildings(buildings, inBox);
+  // Nothing finds a hidden building by where it stands.
+  for (const [key, list] of grid) grid.set(key, list.filter((building) => !building.hidden));
   const water = yield* paced(eachRingGroup(file.water.rings), (rings) => rings);
   const cover = yield* paced(eachRingGroup(file.cover.rings), (rings, i): MapCover => ({ kind: COVER_KINDS[file.cover.kind[i] ?? 0] ?? "square",
     ...(name(file.cover.name[i]) && { name: name(file.cover.name[i])! }), rings, box: boxOf(rings[0] ?? []) }));
@@ -183,15 +187,6 @@ function* decodeInSteps(file: AmsterdamMapFile): Generator<void, AmsterdamMap, v
       at: points[0] ?? [0, 0] })),
     furniture: (runs(file.furniture.points)[0] ?? []).map((at, i) => ({ kind: FURNITURE_KINDS[file.furniture.kind[i] ?? 0] ?? "lamp", at })),
     barriers: runs(file.barriers.points).map((points, i) => ({ kind: BARRIER_KINDS[file.barriers.kind[i] ?? 0] ?? "fence", points })),
-    buildingsNear(x, z, reach = 0) {
-      const found = new Set<MapBuilding>();
-      for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++)
-        for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++)
-          for (const building of grid.get(i + "/" + j) ?? []) {
-            const [l, r, n, f] = building.box;
-            if (x >= l - reach && x <= r + reach && z >= n - reach && z <= f + reach) found.add(building);
-          }
-      return [...found];
-    },
+    buildingsNear: (x, z, reach = 0) => inBox([x - reach, x + reach, z - reach, z + reach]),
   };
 }

@@ -109,7 +109,7 @@ export class BackdropIndex {
   }
 
   drawsBlock(building: MapBuilding): boolean {
-    return building.partOf === undefined && !this.skip.has(building.index) && (building.rings[0]?.length ?? 0) >= 3;
+    return building.partOf === undefined && !building.hidden && !this.skip.has(building.index) && (building.rings[0]?.length ?? 0) >= 3;
   }
 
   // The buildings the house tiles draw whose box meets `box`.

@@ -91,7 +91,7 @@ export function* redLightFrontsInSteps(map: AmsterdamMap): WorkSteps<Map<number,
   yield;
   for (const [index, building] of map.buildings.entries()) {
     if (index % 3000 === 2999) yield;
-    if (!RED_USES.has(building.use) || building.outline || !near(building)) continue;
+    if (!RED_USES.has(building.use) || building.outline || building.hidden || !near(building)) continue;
     const ring = building.rings[0] ?? [];
     const [bl, br, bn, bf] = building.box;
     const close = segments.filter(([p, q]) => Math.min(p[0], q[0]) <= br + reach && Math.max(p[0], q[0]) >= bl - reach
