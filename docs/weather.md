@@ -25,7 +25,8 @@ Every draw comes from the run seed, so the same seed replays the same weather.
 
 `weather-field.ts` gives the rain and cloud cover at any point from the front and the cells, so the view draws rain
 where it falls. The Simfile variables give the same values at the world's centre for agents. Agents still read the
-six levels through the weather tool; reacting to temperature, fog or the coming front is left for a later pass.
+six levels through the weather tool; reacting to temperature, fog or the coming front is left for a later pass. [weather-addon.md](weather-addon.md) designs that
+pass: agents sense and measure the weather instead of reading it, and react to what they know.
 
 ## Amsterdam calibration
 
