@@ -55,6 +55,7 @@ flat in vec2 grain;
 uniform vec3 daylightGain;
 uniform float nightGlow;
 uniform vec2 viewAway;
+uniform float viewTilt;
 out vec4 fragColor;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
@@ -91,6 +92,28 @@ vec3 herring(vec2 p,float w){
 }
 // How a pattern of cells this big fades into its average as the pixel grows.
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
+// What the water at p mirrors of the lamp heads and red windows on its banks. Still water would show each light at
+// one spot, nearer the viewer than its foot by its height times the cotangent of the view's tilt; ripples tip the
+// water up to RIPPLE either way, so the light runs out into a streak along the view, dimmer toward its ends, and the
+// bands of ripples across the view break it into glints. The samples lie evenly along the streak, so its pieces
+// meet; ripples finer than a pixel average out into a fainter, whole streak.
+const float RIPPLE=.38;
+vec2 mirrored(vec2 p,float px){
+  vec2 side=vec2(-viewAway.y,viewAway.x);
+  float along=dot(p,viewAway),across=dot(p,side),fine=sharp(.14,px);
+  float nearest=1./tan(min(viewTilt+RIPPLE,1.5)),farthest=1./tan(max(viewTilt-RIPPLE,.08));
+  vec2 glint=vec2(0.);
+  for(int i=0;i<7;i++){
+    // A run (horizontal distance per unit of height) along the streak, jittered by the waves.
+    float t=(float(i)+mix(.5,noise(vec2(along*4.+float(i)*7.31,across*2.)),fine))/7.;
+    float run=mix(nearest,farthest,t),slope=(atan(1.,run)-viewTilt)/RIPPLE;
+    vec2 at=p+side*(noise(vec2(along*2.5+float(i),across*.6))-.5)*.25*fine;
+    vec2 s=vec2(sourcesAt(at+viewAway*run*lightSources.x).x,sourcesAt(at+viewAway*run*lightSources.y).y);
+    glint=max(glint,s*(1.-.6*slope*slope));
+  }
+  float bands=mix(.55,smoothstep(.35,.7,noise(vec2(along*5.,across*3.))),fine);
+  return smoothstep(.3,.9,glint)*bands*.38;
+}
 void main(){
   vec2 p=world.xz,u=vec2(dot(p,grain),dot(p,vec2(-grain.y,grain.x)));
   float px=max(length(fwidth(p)),1e-4);
@@ -157,17 +180,9 @@ void main(){
   vec3 lit=c*daylightGain;
   vec2 lamp=lightAt(world);
   if(code>.5&&code<1.5&&lightOn>0.){
-    // Water mirrors the lights on its banks: glints stretched away from the viewer, broken by ripples.
-    vec2 r=vec2(0.);
-    for(int i=1;i<=3;i++){
-      float s=float(i)*.8;
-      vec2 at=p+viewAway*s+vec2(noise(p*vec2(2.,9.)+float(i))-.5)*.4;
-      r+=lightAt(vec3(at.x,world.y,at.y))*(1.-.2*float(i));
-    }
-    vec2 side=vec2(-viewAway.y,viewAway.x);
-    float ripple=smoothstep(.5,.85,noise(vec2(dot(p,viewAway)*1.5,dot(p,side)*16.)));
-    lit+=lampLight(r)*.22*ripple*nightGlow;
-    lamp*=.25;
+    // Water takes none of the light the lamps throw on the ground: it stays dark and mirrors the lights themselves.
+    lit+=lampLight(mirrored(p,px))*nightGlow;
+    lamp=vec2(0.);
   }
   lit+=c*lampLight(lamp)*nightGlow;
   fragColor=vec4(skyTint(lit),1.);

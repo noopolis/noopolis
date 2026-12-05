@@ -23,16 +23,19 @@ export interface TileData {
   spans?: ReadonlyMap<number, TileSpan>;
 }
 
-// The night light of a map baked once into a two-channel texture over its ground (lamps in the first channel, red
-// windows in the second), sampled by every lit surface by its x and z.
+// The night light of a map baked once into a four-channel texture over its ground: the light the lamps and the red
+// windows throw on the ground round them (first and second), sampled by every lit surface by its x and z, and where
+// those lights themselves are (third and fourth), which the water mirrors.
 export interface LightMap {
   readonly width: number;
   readonly height: number;
-  // Row by row from the near left corner, two bytes a texel.
+  // Row by row from the near left corner, four bytes a texel.
   readonly data: Uint8Array;
   // The ground it spans: left, near, width and depth in units, and the ground's height.
   readonly frame: readonly [number, number, number, number];
   readonly floor: number;
+  // How high over the ground the lamp heads and the red windows of the last two channels shine.
+  readonly sources: readonly [lamps: number, red: number];
 }
 
 export interface TileLevel {
