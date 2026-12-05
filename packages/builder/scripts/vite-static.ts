@@ -32,6 +32,20 @@ function offlineCss(file: BundleFile, bundle: Bundle, base: string): string {
   });
 }
 
+// The offline file is plain ASCII: a browser decodes and tokenizes such a page as 8-bit text, where one character past
+// ASCII in its 10 MB makes all of it 16-bit (slower to decode and parse, a long task as the file opens). Script text
+// takes \u escapes, styles CSS escapes and markup character references, each meaning the same characters.
+const beyondAscii = /[^\0-\x7f]/gu;
+export function asciiScript(code: string): string {
+  return code.replace(/[^\0-\x7f]/g, (unit, at: number) => {
+    // After a backslash the escape would be read as an escaped "u"; nothing the bundler writes does that.
+    if (code[at - 1] === "\\") throw Error("A character past ASCII follows a backslash in the offline script at " + at);
+    return "\\u" + unit.charCodeAt(0).toString(16).padStart(4, "0");
+  });
+}
+export const asciiCss = (css: string): string => css.replace(beyondAscii, (char) => "\\" + char.codePointAt(0)!.toString(16) + " ");
+export const asciiHtml = (html: string): string => html.replace(beyondAscii, (char) => "&#x" + char.codePointAt(0)!.toString(16) + ";");
+
 // The offline file opens any page from its ?page= parameter, so it carries the browsing and the editor shells
 // and a one-line head script shows the right one before the body paints (the browsing shell without scripts).
 const offlineShells = (html: string): string => {
@@ -107,15 +121,16 @@ export function staticPages(): Plugin {
       // The shell and its styles come first; the app's code follows as text, which a one-line module hands the browser
       // as a blob after the body has painted: a module it fetches compiles off the main thread, where one written
       // inline would compile on it (about 50 ms of the page frozen).
-      const offline = offlineShells(html)
+      const offline = asciiHtml(offlineShells(html))
         .replace(/<script\b[^>]*\bsrc="[^"]+"[^>]*><\/script>\s*/, "")
         // The font is inlined in the styles below; there is no file to preload.
         .replace(/<link\b[^>]*\brel="preload"[^>]*>\s*/g, "")
         .replace("</body>", () =>
-          '<script type="text/plain" id="' + APP_CODE + '">' + entry.replace(/<\/script/gi, "<\\/script") + "</script>\n" +
+          '<script type="text/plain" id="' + APP_CODE + '">' + asciiScript(entry).replace(/<\/script/gi, "<\\/script") + "</script>\n" +
           '<script type="module">' + appLoader + "</script>\n</body>")
-        .replace(/<link\b[^>]*\brel="stylesheet"[^>]*>/, () => "<style>" + offlineCss(style, bundle, base) + "</style>")
-        .replace("</head>", () => "<!--\n" + license.replaceAll("--", "  ") + "\n-->\n</head>");
+        .replace(/<link\b[^>]*\brel="stylesheet"[^>]*>/, () => "<style>" + asciiCss(offlineCss(style, bundle, base)) + "</style>")
+        .replace("</head>", () => "<!--\n" + asciiHtml(license.replaceAll("--", "  ")) + "\n-->\n</head>");
+      if (/[^\0-\x7f]/u.test(offline)) throw Error("The offline file carries a character past ASCII.");
       // This output only makes the offline file; the split output writes everything else.
       for (const name of Object.keys(output)) Reflect.deleteProperty(output, name);
       emit("offline.html", offline);
