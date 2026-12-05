@@ -1,9 +1,9 @@
 // Measures how the builder loads, headless: first paint, first contentful paint, the full chrome, the world's
 // first draw, the meshes and the live simulation, the longest main-thread task after the chrome and the layout
 // shift after it, for the home page and three heavy projects, in the static build, the offline file or a running
-// `pnpm start` server. With --frames <folder> it also saves a frame strip (one PNG per --every ms, 100 by
+// `pnpm start` server or a Vite dev server (any registry society with --only <slug>). With --frames <folder> it also saves a frame strip (one PNG per --every ms, 100 by
 // default). --second measures a second visit in the same browser profile. NOOPOLIS_CPU_THROTTLE=4 slows the CPU.
-//   node --conditions=noopolis-source scripts/measure-loading.ts static|offline|<pnpm start url --project id>
+//   node --conditions=noopolis-source scripts/measure-loading.ts static|offline|<dev url>|<pnpm start url --project id>
 //     [--frames dir] [--every ms] [--runs n] [--network] [--second] [--only slug]
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -151,13 +151,13 @@ async function main(): Promise<void> {
     url.hash = "world";
     return url.href;
   };
-  const folderMode = target !== "static" && target !== "offline";
+  // A served URL with --project is a `pnpm start` folder; without it (a Vite dev server) the projects are seeded.
+  const folderMode = target !== "static" && target !== "offline" && option("--project") !== undefined;
   const browser = await launchChrome();
   try {
     const cases: [string, Society | null, string][] = [["home", null, ""]];
     if (folderMode) cases.push(["folder-project", null, "page=canvas&project=" + (option("--project") ?? "")]);
-    else for (const slug of ["canal-metropolis", "g20-world", "roman-empire"]) {
-      if (only && only !== slug) continue;
+    else for (const slug of only && only !== "home" ? [only] : ["canal-metropolis", "g20-world", "roman-empire"]) {
       const society = await project(slug);
       cases.push([slug, society, "page=canvas&project=" + society.id]);
     }
