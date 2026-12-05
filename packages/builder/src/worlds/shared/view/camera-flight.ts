@@ -55,7 +55,9 @@ export function cameraFlight(signal: AbortSignal): CameraFlight {
       frame = requestAnimationFrame(tick);
       pose(ease(t));
     }
-    tick(began);
+    // The first pose draws in the next frame, not in the input that started the flight: drawing it here (a map tile
+    // or two built, a cutaway planned) would add to that task.
+    frame = requestAnimationFrame(tick);
   }
   motion.addEventListener("change", () => { if (motion.matches) arrive?.(); }, { signal });
   signal.addEventListener("abort", cancel, { once: true });

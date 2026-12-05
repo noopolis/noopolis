@@ -6,7 +6,7 @@ import { skinOwner, validateSociety, type Society } from "@noopolis/model";
 import { layOutWorld } from "../../simulation/live/index.ts";
 import { DIRECT_BUILDING_KINDS, placeCityBuilding, type DirectBuildingKind } from "../../simulation/world/index.ts";
 import { streetLayoutHeavy } from "../../worlds/contract/index.ts";
-import { loadedWorlds, loadWorlds, runInSlices, trackLayer, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
+import { loadedWorlds, loadWorlds, runInSlices, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
 import { previewPose, showWorldPreview, type WorldPreview } from "./world-preview.ts";
 import { WorldMarkup } from "./WorldMarkup.tsx";
@@ -128,7 +128,8 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
         if (!graph) layer("layout");
       });
       // The engine mounts in slices that yield to the page; its first frame draws in the last one.
-      const laying = layOutWorld(project);
+      // In a task of its own: starting the worker copies its few megabytes of code into a blob.
+      const laying = yieldToPage().then(() => layOutWorld(project));
       laying.catch(() => {}); // awaited below, once the engines are in
       loadWorlds().then(async (worlds) => {
         await laying;
