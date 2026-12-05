@@ -5,7 +5,7 @@ import { WAY_BRIDGE, WAY_TUNNEL, type WayKind } from "../layout/amsterdam-map-fo
 import type { MapWay } from "../layout/amsterdam-map-data.ts";
 import { amsterdamElmColor } from "../layout/skin-amsterdam.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import { hashOf, rgb, wallLight, type BackdropSink, type Rgb } from "./amsterdam-backdrop-sink.ts";
+import { hashOf, rgb, wallLight, type BackdropSink } from "./amsterdam-backdrop-sink.ts";
 
 // How wide a bridge deck of each kind of way is, between its parapets, in units.
 const DECK_WIDTHS: Record<WayKind, number> = {
