@@ -71,11 +71,11 @@ export class SceneMaterials {
     this.usedBlends = 0;
   }
 
-  // The night light every lit surface reads, or none.
+  // The night light every lit surface reads after dusk, or none (by day no surface samples it).
   lightWith(light: LightTexture | null): void {
     const { lightMap, lightFrame, lightOn, lightFloor } = this.light;
     lightMap.value = light?.texture ?? null;
-    lightOn.value = light ? 1 : 0;
+    lightOn.value = light && this.glow.value > 0 ? 1 : 0;
     if (!light) return;
     const [left, near, width, depth] = light.frame;
     lightFrame.value = [left, near, 1 / width, 1 / depth];
