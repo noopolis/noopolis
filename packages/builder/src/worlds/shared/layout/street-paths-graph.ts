@@ -11,7 +11,8 @@ export interface StreetAccess {
 }
 
 export interface StreetEdge extends StreetAccess { from: Point3; to: Point3; surface: string; length: number; section?: string | undefined }
-export interface StreetNode { at: Point3; out: Map<StreetNode, StreetEdge> }
+// `index` numbers the graph's nodes in the order they were made, so a search keeps its costs in flat arrays.
+export interface StreetNode { at: Point3; out: Map<StreetNode, StreetEdge>; index: number }
 
 // An axis-aligned street segment: a vertical line runs along z at x = c, a horizontal one along x at z = c.
 export interface StreetLine { vertical: boolean; c: number; lo: number; hi: number; surface: string }
@@ -57,7 +58,7 @@ export class StreetGraph {
     const key = keyOf(point);
     let node = this.nodes.get(key);
     if (!node) {
-      node = { at: point, out: new Map() };
+      node = { at: point, out: new Map(), index: this.nodes.size };
       this.nodes.set(key, node);
     }
     return node;
@@ -78,25 +79,25 @@ export class StreetGraph {
   paths(startPoint: Point3, mode?: string, vesselHeight = boatHeight): StreetPaths {
     const canonical = mode === "drive" ? "car" : mode === "cycle" ? "bicycle" : mode;
     const start = this.nodeAt(startPoint);
-    const costs = new Map<StreetNode, number>(),
-      via = new Map<StreetNode, { node: StreetNode; edge: StreetEdge }>(),
-      queue: StreetNode[] = [];
+    const size = this.nodes.size, costs = new Float64Array(size).fill(Infinity), via: { node: StreetNode; edge: StreetEdge }[] = [];
+    const cost = (node: StreetNode | undefined): number => node ? costs[node.index] ?? Infinity : Infinity;
+    const queue: StreetNode[] = [];
     if (start) {
-      costs.set(start, 0);
+      costs[start.index] = 0;
       queue.push(start);
     }
     // Small city graphs scan their queue in insertion order; a real-map city keeps a heap. Both settle every
     // node at its least cost, so only ties between equal routes may break differently.
-    const heap = this.nodes.size > 4000 ? new NodeHeap() : null;
+    const heap = size > 4000 ? new NodeHeap() : null;
     if (heap && start) heap.push(start, 0);
     const next = (): StreetNode | undefined => {
       if (heap) {
-        for (let item = heap.pop(); item; item = heap.pop()) if (item.cost === costs.get(item.node)) return item.node;
+        for (let item = heap.pop(); item; item = heap.pop()) if (item.cost === costs[item.node.index]) return item.node;
         return undefined;
       }
       if (!queue.length) return undefined;
       let best = 0;
-      for (let i = 1; i < queue.length; i++) if (costs.get(queue[i]!)! < costs.get(queue[best]!)!) best = i;
+      for (let i = 1; i < queue.length; i++) if (costs[queue[i]!.index]! < costs[queue[best]!.index]!) best = i;
       return queue.splice(best, 1)[0];
     };
     for (let node = next(); node; node = next()) {
@@ -106,22 +107,22 @@ export class StreetGraph {
           const reverse = this.directed ? undefined : to.out.get(node)?.bridgeClearance;
           if (Math.min(edge.bridgeClearance, reverse ?? Infinity) < vesselHeight) continue;
         }
-        const cost = costs.get(node)! + edge.length;
-        if (cost >= (costs.get(to) ?? Infinity)) continue;
-        if (heap) heap.push(to, cost);
-        else if (!costs.has(to)) queue.push(to);
-        costs.set(to, cost);
-        via.set(to, { node, edge });
+        const reached = costs[node.index]! + edge.length, known = costs[to.index]!;
+        if (reached >= known) continue;
+        if (heap) heap.push(to, reached);
+        else if (known === Infinity) queue.push(to);
+        costs[to.index] = reached;
+        via[to.index] = { node, edge };
       }
     }
     return {
-      distance: (end) => costs.get(this.nodeAt(end)!) ?? Infinity,
+      distance: (end) => cost(this.nodeAt(end)),
       to: (end) => {
         let node = this.nodeAt(end)!;
-        if (!costs.has(node)) return null;
+        if (cost(node) === Infinity) return null;
         const legs: StreetEdge[] = [];
         while (node !== start) {
-          const step = via.get(node)!;
+          const step = via[node.index]!;
           legs.push(step.edge);
           node = step.node;
         }
