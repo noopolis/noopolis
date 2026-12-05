@@ -45,9 +45,9 @@ const RIDGED = new Set(["gabled", "hipped", "gambrel", "mansard"]), POINTED = ne
 
 const pick = (colors: readonly Rgb[], seed: number): Rgb => colors[seed % colors.length]!;
 
-/** Whether the scene draws this building itself, or nothing does (an outline its parts draw). */
+/** Whether the scene draws this building itself, or nothing does (an outline its parts draw, a hidden one). */
 export function skippedBuilding(building: MapBuilding, skip: ReadonlySet<number>): boolean {
-  return !!building.outline || skip.has(building.index) || (building.partOf !== undefined && skip.has(building.partOf));
+  return !!building.outline || !!building.hidden || skip.has(building.index) || (building.partOf !== undefined && skip.has(building.partOf));
 }
 
 function wallColor(building: MapBuilding, seed: number): Rgb {

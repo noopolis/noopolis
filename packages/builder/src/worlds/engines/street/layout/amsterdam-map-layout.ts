@@ -238,7 +238,7 @@ const notable = (name: string): boolean => name.length > 3 && !/^(gebouw|parking
 function landmarks(map: AmsterdamMap, skip: ReadonlySet<number>, placeNames: ReadonlySet<string>): { name: string; at: Point3 }[] {
   const best = new Map<string, MapBuilding>();
   for (const b of map.buildings) {
-    if (!b.name || skip.has(b.index) || placeNames.has(b.name) || b.partOf !== undefined || !notable(b.name)) continue;
+    if (!b.name || b.hidden || skip.has(b.index) || placeNames.has(b.name) || b.partOf !== undefined || !notable(b.name)) continue;
     if (!(b.outline || b.use === "church" || b.use === "station" || b.use === "civic")) continue;
     const area = ringArea(b.rings[0] ?? []), known = best.get(b.name);
     if (area < 60 || (known && ringArea(known.rings[0] ?? []) >= area)) continue;

@@ -52,7 +52,7 @@ export function mapSites(map: AmsterdamMap, places: Iterable<CityPlace>, descrip
   const canals = new Map<string, Point2[][]>();
   for (const canal of map.canals) if (canal.name) canals.set(canal.name, [...canals.get(canal.name) ?? [], canal.points]);
   const named = new Map<string, MapBuilding>(), covers = new Map<string, MapCover>();
-  for (const b of map.buildings) if (b.name && !named.has(b.name)) named.set(b.name, b);
+  for (const b of map.buildings) if (b.name && !b.hidden && !named.has(b.name)) named.set(b.name, b);
   for (const c of map.cover) if (c.name && (!covers.has(c.name) || ringArea(c.rings[0] ?? []) > ringArea(covers.get(c.name)!.rings[0] ?? []))) covers.set(c.name, c);
 
   const claim = (place: CityPlace, building: MapBuilding): void => {

@@ -1,0 +1,26 @@
+// A building of the decoded Amsterdam map (amsterdam-map-data.ts), in scene units.
+import type { BuildingUse, RoofShape } from "./amsterdam-map-format.ts";
+import type { Point2 } from "./street-path-types.ts";
+
+export type MapRings = Point2[][];
+export type MapBox = [left: number, right: number, near: number, far: number];
+export interface MapBuilding {
+  index: number;
+  // The outer ring counter-clockwise in x/z, then its courtyards.
+  rings: MapRings;
+  use: BuildingUse;
+  roof: RoofShape;
+  // Roof top and underside, in units above the ground.
+  top: number;
+  base: number;
+  year: number;
+  name?: string;
+  centre: Point2;
+  box: MapBox;
+  // An outline its parts draw instead (never drawn itself), with those parts; or the outline a part belongs to.
+  outline?: true;
+  parts?: number[];
+  partOf?: number;
+  // Drawn nowhere: it lies across or inside buildings the map draws (amsterdam-map-settle.ts).
+  hidden?: true;
+}
