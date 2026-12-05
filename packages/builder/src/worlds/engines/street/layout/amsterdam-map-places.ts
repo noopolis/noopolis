@@ -5,6 +5,7 @@ import { parcelSeed } from "../../../shared/layout/city-parcels.ts";
 import { earClip, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import type { AmsterdamMap, MapBuilding } from "./amsterdam-map-data.ts";
 import { coverY } from "./amsterdam-map-levels.ts";
+import { drawWindows } from "./amsterdam-map-windows.ts";
 import { amsterdamBrick } from "./skin-amsterdam.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
@@ -46,16 +47,19 @@ export function drawMapBuilding(m: CitySolids, b: MapBuilding, wall: Material, r
   m.face([p(lo[0], mid, b.top + .06), p(hi[0], mid, b.top + .06), p(hi[0], mid, b.top - .02), p(lo[0], mid, b.top - .02)], stone);
 }
 
-/** A place's building, or its parts, tagged with the place id. Returns the top of its roof. */
-export function drawPlaceBuilding(m: CitySolids, map: AmsterdamMap, b: MapBuilding, id: string): number {
+/** A place's building, or its parts, tagged with the place id, with windows on the storeys at `levels` (its floors)
+ * but by its street `door`. Returns the top of its roof. */
+export function drawPlaceBuilding(m: CitySolids, map: AmsterdamMap, b: MapBuilding, id: string, levels?: readonly number[], door?: Point2): number {
   const seed = parcelSeed(id);
   const wall = b.use === "church" ? "#5b3a32" : b.use === "civic" ? "#c9bca3" : amsterdamBrick(seed);
   let top = b.top;
   m.tag(id);
-  for (const piece of b.parts?.length ? b.parts.map((index) => map.buildings[index]!) : [b]) {
+  const pieces = b.parts?.length ? b.parts.map((index) => map.buildings[index]!) : [b];
+  for (const piece of pieces) {
     drawMapBuilding(m, piece, wall, b.use === "church" ? "#3f4a4c" : slate);
     top = Math.max(top, piece.top);
   }
+  drawWindows(m, map, b, pieces.map((piece) => ({ piece, eave: eaveOf(piece) })), levels, seed, door);
   return top;
 }
 

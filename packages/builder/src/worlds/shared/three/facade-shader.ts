@@ -46,6 +46,15 @@ export function unpackFacade(code: number): FacadeCode {
 
 const glsl = (n: number): string => n.toFixed(3);
 
+// The neighbourhood of a building opened in the cutaway, lowered so it shows its floor: within `lowered.z` of
+// (lowered.x, lowered.y) nothing stands above height `lowered.w`, and the cap rises again beyond. A zero radius
+// lowers nothing.
+export const loweredChunk = `uniform vec4 lowered;
+float loweredCap(vec2 p){
+  if(lowered.z<=0.)return 1e9;
+  return lowered.w+max(0.,length(p-lowered.xy)-lowered.z)*1.5;
+}`;
+
 export const facadeVertexShader = `precision highp float;
 in vec3 position;
 in vec3 color;
@@ -57,6 +66,7 @@ out vec3 wall;
 out vec3 face;
 flat out vec4 kind;
 flat out float shade;
+${loweredChunk}
 void main(){
   float code=facade.w;
   float bay=${glsl(BAY_MIN)}+${glsl(BAY_STEP)}*mod(code,64.);code=floor(code/64.);
@@ -65,8 +75,10 @@ void main(){
   shade=${glsl(SHADE_MIN)}+${glsl(SHADE_STEP)}*mod(code,16.);
   kind=vec4(floor(code/16.),style,red,bay);
   wall=color*daylightGain;
-  face=facade.xyz;
-  gl_Position=projectionMatrix*modelMatrix*vec4(position,1.);
+  // A lowered wall keeps its storeys from its foot and its roof line at the cap.
+  float cap=loweredCap(position.xz),foot=position.y-facade.y,top=min(position.y,cap);
+  face=vec3(facade.x,top-foot,min(facade.z,cap-foot));
+  gl_Position=projectionMatrix*modelMatrix*vec4(position.x,top,position.z,1.);
 }`;
 
 // Storeys are 1.3 units, the ground floor taller. Each style sets a window's half width and its bottom and top in

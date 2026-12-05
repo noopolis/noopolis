@@ -97,6 +97,8 @@ export interface SceneFrame {
   backdrop: Backdrop | null;
   // The backdrop's vertices left undrawn: a building opened in the cutaway, which draws it instead.
   backdropHole?: BackdropHole | null;
+  // Around a building opened in the cutaway, the city lowered to its open floor: x, z, radius and height.
+  lowered?: readonly number[] | null;
   // The backdrop's near-camera detail tiles, drawn solid after it, and the tile arrays whose buffers can go.
   detail: DetailDraw | null;
   base: LayerDraw | null;

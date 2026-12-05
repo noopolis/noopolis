@@ -64,12 +64,12 @@ export function orgSpecializedRooms(place: OrgPlaceInput): OrgRoomSpec[] {
   return rooms;
 }
 
-function pottedPlant(m: MeshSink, x: number, z: number, size = 0.92): void {
+export function pottedPlant(m: MeshSink, x: number, z: number, size = 0.92): void {
   m.box(x, 0.14, z, 0.42 * size, 0.4 * size, 0.42 * size, "#c48c6e");
   m.crown(x, 0.46 * size, z, 0.37 * size, 0.66 * size, "#74a080");
 }
 
-function conferenceChair(m: MeshSink, x: number, z: number, facingZ: number, color: string): void {
+export function conferenceChair(m: MeshSink, x: number, z: number, facingZ: number, color: string): void {
   m.box(x, 0.14, z, 0.36, 0.38, 0.36, "#6f685c");
   m.box(x, 0.5, z, 0.54, 0.12, 0.52, color);
   m.box(x, 0.6, z - facingZ * 0.22, 0.54, 0.42, 0.1, color);
