@@ -9,7 +9,7 @@ import { lineInside, rectInside } from "./footprint-geometry.ts";
 import type { Point2, Rect } from "./footprint-geometry.ts";
 import { areaOf, clearRect, cut, partsIn, walksTo } from "./footprint-parts.ts";
 import type { PlanRoom } from "./interior-types.ts";
-import type { PlaceFrame } from "./place-frame.ts";
+import type { FootprintLayout, PlaceFrame } from "./place-frame.ts";
 import { seatCapacity } from "./plan-furnish.ts";
 
 /** In interior metres: a lane's width, the narrowest room, where a seat's aisle meets the walk to the door, and the
@@ -56,16 +56,18 @@ const occupied = (room: PlanRoom): boolean => room.people.length > 0 || !!room.s
 /** How many columns a hall room (or a council hall) takes: about one for each one and a half shares. */
 const spanOf = (room: PlanRoom): number => isHallRoom(room.type) || room.type === "council" ? Math.max(1, Math.round((room.share ?? 2) / 1.5)) : 0;
 
-const grids = new WeakMap<PlaceFrame, Grid>();
+// Kept by layout, which belongs to one frame's footprint: a lazily planned place reads its floors through a frame of
+// its own (footprint-plan.ts lazyFootprint) that shares the planned layout, and finds the grid its planning made.
+const grids = new WeakMap<FootprintLayout, Grid>();
 function gridOf(frame: PlaceFrame): Grid {
-  let grid = grids.get(frame);
+  let grid = grids.get(frame.layout);
   if (grid) return grid;
   const bands = bandsOf(frame), doors = hallDoors(frame), columns: Column[] = [];
   bands.forEach((band, b) => {
     const count = frame.layout.columns?.[b] ?? 0;
     if (count > 0) for (const x of columnsOf(frame, band, count, doors)) columns.push(columnOf(frame, band, x));
   });
-  grids.set(frame, grid = { bands, columns, doors });
+  grids.set(frame.layout, grid = { bands, columns, doors });
   return grid;
 }
 
@@ -253,11 +255,11 @@ function strips(frame: PlaceFrame, rooms: readonly PlanRoom[]): FloorCut {
   return { pieces, lanes: [] };
 }
 
-const cuts = new WeakMap<PlaceFrame, WeakMap<readonly PlanRoom[], FloorCut>>();
+const cuts = new WeakMap<FootprintLayout, WeakMap<readonly PlanRoom[], FloorCut>>();
 /** The rooms of one floor as pieces of the footprint, about the plan origin, with the lanes they open on. */
 export function floorCut(frame: PlaceFrame, rooms: readonly PlanRoom[]): FloorCut {
-  let byFloor = cuts.get(frame);
-  if (!byFloor) cuts.set(frame, byFloor = new WeakMap());
+  let byFloor = cuts.get(frame.layout);
+  if (!byFloor) cuts.set(frame.layout, byFloor = new WeakMap());
   let found = byFloor.get(rooms);
   if (!found) {
     const { pieces, lanes } = fitFloor(frame, rooms);
