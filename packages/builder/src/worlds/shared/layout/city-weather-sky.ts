@@ -66,16 +66,16 @@ function cumulus(random: Random): Float32Array {
   const puff = (x: number, y: number, z: number, r: number, tone: number, cut: number, aspect = 1): void => {
     out.push(x, y, z, r, tone, cut, aspect, .78 + .2 * random(), random());
   };
-  const row = 4 + Math.floor(random() * 3);
+  // Few, wide puffs: each costs fill on the GPU, so a cloud holds six to eight.
+  const row = 3 + Math.floor(random() * 2);
   for (let i = 0; i < row; i++) {
-    const along = row === 1 ? 0 : -.78 + 1.56 * i / (row - 1);
-    puff(along + (random() - .5) * .16, .22, (random() - .5) * .6, .34 + .14 * random(), .18, -.25, .92);
+    const along = -.7 + 1.4 * i / (row - 1);
+    puff(along + (random() - .5) * .16, .24, (random() - .5) * .6, .42 + .14 * random(), .18, -.25, .92);
   }
-  const middle = 2 + Math.floor(random() * 3);
+  const middle = 2 + Math.floor(random() * 2);
   for (let i = 0; i < middle; i++)
-    puff((random() - .5) * 1.0, .5 + .14 * random(), (random() - .5) * .45, .32 + .12 * random(), .56, -2);
-  const crown = 1 + Math.floor(random() * 2);
-  for (let i = 0; i < crown; i++) puff((random() - .5) * .55, .8 + .14 * random(), (random() - .5) * .3, .24 + .1 * random(), .9, -2);
+    puff((random() - .5) * 1.0, .52 + .14 * random(), (random() - .5) * .45, .38 + .12 * random(), .56, -2);
+  puff((random() - .5) * .5, .84 + .12 * random(), (random() - .5) * .3, .3 + .1 * random(), .9, -2);
   return new Float32Array(out);
 }
 
@@ -169,7 +169,7 @@ export function createSky(scene: WeatherScene, random: Random, unit: number): Sk
         x = domain[0] + x - Math.floor(x / domain[2]) * domain[2];
         z = domain[1] + z - Math.floor(z / domain[3]) * domain[3];
         const alpha = sheet * mask.at(x, z) * (.75 + .25 * hash(seed + 9, j, 0));
-        if (alpha > .01) put(x, ground + altitude * (.72 + .08 * jx), z, Math.max(cellX, cellZ) * .95, alpha, .72, -2, .42, jx);
+        if (alpha > .01) put(x, ground + altitude * (.72 + .08 * jx), z, Math.max(cellX, cellZ) * .8, alpha, .72, -2, .42, jx);
       }
     }
     // Sharp cloud shadows need a sun between the clouds; an overcast or rainy sky lights the ground evenly.
