@@ -1,5 +1,4 @@
 import { clamp, type WeatherScene } from "./city-weather-geometry.ts";
-import type { SkyFrame } from "./city-weather-sky.ts";
 
 // Where the world has land under the sky, softened, over [x, z, width, depth]: clouds thin out past the map's edge.
 export interface LandMask { at(x: number, z: number): number }
@@ -40,7 +39,10 @@ export interface SkyShadow {
   end(): number;
 }
 
-export function skyShadow(frame: SkyFrame): SkyShadow {
+// The part of a sky frame the shadows are written into (city-weather-sky.ts).
+export interface ShadowGrid { shadow: Uint8Array; shadowSize: number; shadowFrame: Float32Array; shadowSlope: Float32Array; ground: number }
+
+export function skyShadow(frame: ShadowGrid): SkyShadow {
   const { shadow, shadowSize: size, shadowFrame: rect, shadowSlope: slope } = frame;
   let strength = 0, any = false;
   return {
