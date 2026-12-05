@@ -95,7 +95,8 @@ void main(){
   vec2 p=world.xz,u=vec2(dot(p,grain),dot(p,vec2(-grain.y,grain.x)));
   float px=max(length(fwidth(p)),1e-4);
   vec3 c=albedo;
-  float n=noise(p*1.7),fine=noise(p*23.);
+  // Grain finer than a pixel is left out: it would only shimmer.
+  float n=noise(p*1.7),fine=px<.06?mix(noise(p*23.),.5,smoothstep(.02,.06,px)):.5;
   if(code<.5){
     c*=.94+.08*n+.04*fine;
   }else if(code<1.5){
