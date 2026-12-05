@@ -189,8 +189,8 @@ function counter({ m, w, back }: PeriodArea, plan: Floorplan, side: number, tile
   plan.place(fx, back + .4, .7, .7, () => m.box(fx, FLOOR, back + .4, .7, 1.7, .7, "#dfe3dc"));
   const length = Math.max(.9, Math.min(run, w - 1.9)), cx = side * (w / 2 - .85 - length / 2);
   plan.place(cx, back + .35, length, .64, () => {
-    m.box(cx, FLOOR, back + .33, length, .76, .62, "#5f7d76");
-    m.box(cx, .9, back + .33, length + .04, .06, .66, "#e9dfc9");
+    m.box(cx, FLOOR, back + .33, length, .76, .62, "#3f5a66");
+    m.box(cx, .9, back + .33, length + .04, .06, .66, "#c49a66");
     m.box(cx - side * length * .25, .96, back + .3, .56, .02, .5, "#3b3b3b");
     m.box(cx + side * length * .2, .94, back + .3, .45, .03, .38, STEEL);
     tileWall(m, cx - length / 2, cx + length / 2, back, .96, .62, tiles);
@@ -212,10 +212,11 @@ function range({ m, w, back }: PeriodArea, plan: Floorplan, side: number, tiles:
 
 // A table toward the room's end `s` (-1 or +1) with chairs round it: in the middle of the room where it is deep
 // enough, else against the back wall with chairs on its other three sides.
-function table({ m, w, back, front: limit }: PeriodArea, plan: Floorplan, s: number, length: number): void {
-  const deep = limit - back, size = Math.min(length, w / 2 - 1.6);
-  if (size < .7) return;
+function table(area: PeriodArea, plan: Floorplan, s: number, length: number): void {
+  const { m, w, back, front: limit } = area, deep = limit - back, size = Math.min(length, w / 2 - 1.6);
+  if (size < .7) { bistro(area, plan, s); return; }
   const x = s * (w / 2 - .1 - (size + 1.1) / 2), z = deep >= 2.5 ? back + deep / 2 + .2 : back + .55, against = deep < 2.5;
+  if (!plan.fits(x, against ? z + .25 : z, size + 1.1, against ? 1.5 : 2.1)) { bistro(area, plan, s); return; }
   plan.place(x, against ? z + .25 : z, size + 1.1, against ? 1.5 : 2.1, () => {
     m.box(x, .74, z, size, .07, .85, "#c69d6d");
     for (const dx of [-1, 1]) m.box(x + dx * (size / 2 - .1), FLOOR, z, .08, .6, .6, "#8a6a48");
@@ -225,6 +226,21 @@ function table({ m, w, back, front: limit }: PeriodArea, plan: Floorplan, s: num
     }
     for (const dx of [-1, 1]) m.box(x + dx * (size / 2 + .3), FLOOR, z, .44, .78, .44, "#b5875b");
   });
+}
+
+// A small round table with a chair either side, where a room has no space for a long one: toward its end `s`, else
+// in its middle, just short of the door's strip.
+function bistro({ m, w, front: limit }: PeriodArea, plan: Floorplan, s: number): void {
+  const z = limit - .5;
+  for (const x of [s * (w / 4), 0]) if (plan.place(x, z, 2, .9, () => {
+    m.box(x, FLOOR, z, .12, .62, .12, "#8a6a48");
+    m.oval(x, .74, z, .42, .42, "#c69d6d", 14);
+    for (const dx of [-1, 1]) {
+      m.box(x + dx * .72, FLOOR, z, .44, .32, .44, "#7a5236");
+      m.box(x + dx * .72, .46, z, .44, .06, .44, "#b5875b");
+      m.box(x + dx * .91, .52, z, .06, .48, .44, "#7a5236");
+    }
+  })) return;
 }
 
 // A writing desk under the window at the far end, its chair, bookcases along the back wall.

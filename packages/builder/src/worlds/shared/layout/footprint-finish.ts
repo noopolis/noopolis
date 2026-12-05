@@ -1,10 +1,11 @@
-// What a footprint floor wears besides its rooms' furniture: a chequered stone hall and wide plank floors where the
-// skin's finish asks for them, sliding doors between rooms en suite and, in an attic, the hatch and the hoist beam at
+// What a footprint floor wears besides its rooms' furniture: a chequered stone hall on the ground floor, boarded halls
+// above and wide plank floors where the skin's finish asks for them, sliding doors between rooms en suite and, in an attic, the hatch and the hoist beam at
 // the street gable. Plan coordinates about the frame's origin, heights above the floor; looks only, but for the opening
 // en suite, which is a gap in a partition.
 import type { MeshSink } from "./city-solids.ts";
 import { inFootprint, lineInside } from "./footprint-geometry.ts";
 import type { Rect } from "./footprint-geometry.ts";
+import { partsIn } from "./footprint-parts.ts";
 import type { FloorWalls } from "./footprint-walls.ts";
 import type { InteriorFinish, PlanRoom } from "./interior-types.ts";
 import type { PlaceFrame } from "./place-frame.ts";
@@ -25,11 +26,25 @@ export function chequerHall(m: MeshSink, frame: PlaceFrame, [light, dark]: reado
 }
 
 /** Seams of wide planks running along the plan's length across a room's clear rectangle, for a planked room. */
-export function plankSeams(m: MeshSink, room: PlanRoom, [l, r, n, f]: Rect, k: number, y: number, finish: InteriorFinish | undefined): void {
-  const seam = finish?.planks;
-  if (!seam || !PLANKED.has(room.type ?? "")) return;
+export function plankSeams(m: MeshSink, room: PlanRoom, rect: Rect, k: number, y: number, finish: InteriorFinish | undefined): void {
+  if (finish?.planks && PLANKED.has(room.type ?? "")) seams(m, rect, k, y, finish.planks);
+}
+
+/** The hall of an upper floor in boards: its floor and their seams, inside the footprint. */
+export function boardedHall(m: MeshSink, frame: PlaceFrame, y: number, finish: InteriorFinish): void {
+  const { layout } = frame, k = layout.scale, [x0, x1] = layout.hallRun, [z0, z1] = layout.hall, wood = finish.floors?.["hall"];
+  if (!wood || !finish.planks) return;
+  for (const part of partsIn(frame, [x0, x1, z0, z1])) m.face(part.map(([x, z]): [number, number, number] => [x, y, z]), wood);
+  seams(m, [x0, x1, z0, z1], k, y + .002 * k, finish.planks, frame);
+}
+
+function seams(m: MeshSink, [l, r, n, f]: Rect, k: number, y: number, seam: string, frame?: PlaceFrame): void {
   const step = PLANK * k, half = SEAM * k / 2;
-  for (let z = n + step; z < f - step / 2; z += step) m.face([[l, y, z - half], [r, y, z - half], [r, y, z + half], [l, y, z + half]], seam);
+  for (let z = n + step; z < f - step / 2; z += step) {
+    // Along a hall, only its runs inside the footprint.
+    const runs = frame ? lineInside(frame.rings[0] ?? [], 1, z).map(([a, b]): [number, number] => [Math.max(a, l), Math.min(b, r)]) : [[l, r]];
+    for (const [a, b] of runs) if (b! > a!) m.face([[a!, y, z - half], [b!, y, z - half], [b!, y, z + half], [a!, y, z + half]], seam);
+  }
 }
 
 // The parts of a room piece the opening en suite needs: its cell and which side its hall lies on.
