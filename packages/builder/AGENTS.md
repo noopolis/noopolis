@@ -83,6 +83,12 @@ worlds/
   floor into room pieces. Floors, seats, walks and guest places are worked out in that plan frame and turned into
   the world where they leave it (`place-frame.ts`); a place without a frame is its own plan, so grid worlds are
   unchanged.
+  The great landmarks (the Oude Kerk, the Paleis op de Dam, the Westerkerk and its tower) are found by their mapped
+  names (`amsterdam-map-landmarks.ts`) and drawn as themselves (`amsterdam-landmark-*.ts`) wherever they appear: as a
+  place, opened for a visit, or in the backdrop's tiles. Inside, each lays its floors out by its own program: the plan
+  frame takes the landmark's axis and its great hall (a nave, the Burgerzaal) as the spine its rooms open from, and
+  floor fixtures furnish what is not a room (pews, pillars, vault, organ, the marble maps). Their colours are the
+  skin's (`skin-amsterdam-landmarks.ts`).
 - Street layout builds a scene as solids (`shared/layout/city-solids.ts`: faces, owners, no vertex buffers),
   which the session reads for clearance. `three/street-drawing.ts` builds the view's scenes from the same
   builders with names lettered through a `StreetDressing` and derives the vertex buffers (`asMesh`).

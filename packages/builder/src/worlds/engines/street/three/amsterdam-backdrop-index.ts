@@ -11,6 +11,8 @@ import { redLightFrontsInSteps } from "../layout/amsterdam-red-light.ts";
 import { DetailIndex } from "./amsterdam-detail-index.ts";
 import { skippedBuilding } from "./amsterdam-backdrop-buildings.ts";
 import { blockRing } from "./amsterdam-backdrop-blocks.ts";
+import { drawsLandmark, landmarkOwner } from "./amsterdam-backdrop-landmarks.ts";
+import { LANDMARK_TOP } from "../layout/amsterdam-map-landmarks.ts";
 import { bakeLight } from "./amsterdam-backdrop-light.ts";
 import type { GroundParts } from "./amsterdam-ground.ts";
 import { coverLookup, junctionsInSteps, type CoverAt } from "./amsterdam-ground-ways.ts";
@@ -72,7 +74,8 @@ export class BackdropIndex {
     this.skip = skip;
     const [l, r, n, f] = map.bounds;
     [this.left, this.near, this.width, this.depth] = [l, n, r - l, f - n];
-    this.top = map.buildings.reduce((high, b) => Math.max(high, b.top), 0);
+    // A landmark's model may rise over its mapped parts (a spire's vane).
+    this.top = Math.max(LANDMARK_TOP, map.buildings.reduce((high, b) => Math.max(high, b.top), 0));
     this.steps = this.work();
   }
 
@@ -131,7 +134,10 @@ export class BackdropIndex {
         if (house) {
           const key = this.key(HOUSE_TILE, building.centre);
           push(this.houses, key, building);
-          grow(this.houseBoxes, key, building.box);
+          // The part that draws a landmark's whole model makes room in its tile for all of it.
+          const whole = landmarkOwner(building, this.outlineOf(building));
+          const [l, r, n, f] = whole && drawsLandmark(building, whole) ? whole.box : building.box;
+          grow(this.houseBoxes, key, whole && drawsLandmark(building, whole) ? [l - 1.5, r + 1.5, n - 1.5, f + 1.5] : [l, r, n, f]);
         }
         if (block) {
           const key = this.key(GROUND_TILE, building.centre), ring = blockRing(building);
