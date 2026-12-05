@@ -40,28 +40,42 @@ export function ribStations(frame: ShedFrame): number[] {
   return Array.from({ length: count + 1 }, (_, k) => frame.from + (frame.to - frame.from) * k / count);
 }
 
-// The distance from a point to the nearest railway track of the map near it.
-function trackGap(map: AmsterdamMap, [x, z]: Point2): number {
-  let gap = Infinity;
+// The railway track segments of the map that pass within a track's clearance of a shed (ax, az, bx, bz each).
+function tracksNear(map: AmsterdamMap, frame: ShedFrame): number[] {
+  const corners = [frame.from, frame.to].flatMap((a) => [vaultPoint(frame, a, -1), vaultPoint(frame, a, 1)]);
+  const l = Math.min(...corners.map((p) => p[0])) - TRACK_CLEAR, r = Math.max(...corners.map((p) => p[0])) + TRACK_CLEAR;
+  const n = Math.min(...corners.map((p) => p[2])) - TRACK_CLEAR, f = Math.max(...corners.map((p) => p[2])) + TRACK_CLEAR;
+  const near: number[] = [];
   for (const rail of map.rails) {
     if (rail.kind !== "rail") continue;
     for (let i = 0; i + 1 < rail.points.length; i++) {
-      const [ax, az] = rail.points[i]!, [bx, bz] = rail.points[i + 1]!, dx = bx - ax, dz = bz - az;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-      gap = Math.min(gap, Math.hypot(x - ax - t * dx, z - az - t * dz));
+      const [ax, az] = rail.points[i]!, [bx, bz] = rail.points[i + 1]!;
+      if (Math.max(ax, bx) >= l && Math.min(ax, bx) <= r && Math.max(az, bz) >= n && Math.min(az, bz) <= f) near.push(ax, az, bx, bz);
     }
+  }
+  return near;
+}
+
+// The distance from a point to the nearest of some track segments.
+function trackGap(tracks: readonly number[], [x, z]: Point2): number {
+  let gap = Infinity;
+  for (let i = 0; i + 3 < tracks.length; i += 4) {
+    const ax = tracks[i]!, az = tracks[i + 1]!, dx = tracks[i + 2]! - ax, dz = tracks[i + 3]! - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    gap = Math.min(gap, Math.hypot(x - ax - t * dx, z - az - t * dz));
   }
   return gap;
 }
 
 /** The feet of a shed's columns: under every other rib's ends, wherever no track runs. */
 export function shedColumns(map: AmsterdamMap, frame: ShedFrame): Point2[] {
-  const feet: Point2[] = [];
+  // A track farther than the clearance from the whole shed is no nearer any of its feet.
+  const feet: Point2[] = [], tracks = tracksNear(map, frame);
   ribStations(frame).forEach((a, k) => {
     if (k % 2) return;
     for (const s of [-1, 1]) {
       const [x, , z] = vaultPoint(frame, a, s);
-      if (trackGap(map, [x, z]) > TRACK_CLEAR) feet.push([x, z]);
+      if (trackGap(tracks, [x, z]) > TRACK_CLEAR) feet.push([x, z]);
     }
   });
   return feet;

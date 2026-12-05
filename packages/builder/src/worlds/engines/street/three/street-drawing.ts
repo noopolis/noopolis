@@ -32,11 +32,16 @@ export const streetLettering: StreetDressing = {
 };
 
 // The same scene object, its solids now also a mesh; a real-map world gets the map around it as its backdrop.
-export function drawnScene(scene: StreetScene): DrawnStreetScene {
+export const drawnScene = (scene: StreetScene): DrawnStreetScene => finishSteps(drawnSceneSteps(scene));
+
+// The same in steps: the mesh, the map around it, then its train sheds.
+function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
   const drawn: DrawnStreetScene = Object.assign(scene, { mesh: asMesh(scene.mesh) });
   if (drawn.mapSkip) {
+    yield;
     drawn.mesh.backdrop = amsterdamBackdrop(amsterdamMap(), drawn.mapSkip);
     drawn.visits = mapVisits(amsterdamMap(), drawn.mapSkip, shellPaint);
+    yield;
     drawn.sheds = trainShedBodies(amsterdamMap());
   }
   return drawn;
@@ -100,7 +105,9 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
       districtArt.set(part.id, local);
       return local;
     };
-    const scene = drawnScene(yield* sceneSteps(project, furniture, includeDistricts, dressing));
+    const built = yield* sceneSteps(project, furniture, includeDistricts, dressing);
+    yield;
+    const scene = yield* drawnSceneSteps(built);
     if (architecture) scene.dressedAs = architecture;
     scene.vehicleModels = vehicleModels;
     if (transport.train?.trains) scene.trainSets = transport.train.trains;

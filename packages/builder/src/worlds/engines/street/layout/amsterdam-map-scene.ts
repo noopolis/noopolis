@@ -14,6 +14,7 @@ import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import type { StreetBounds, StreetBuilding, StreetDistrict, StreetScene, StreetSite } from "./street-scene.ts";
+import { indexFrontage } from "./street-transit-furniture.ts";
 import { furnishTransit } from "./street-transit-world.ts";
 
 export function amsterdamMapScene(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing): StreetScene {
@@ -76,6 +77,8 @@ export function* amsterdamMapSceneInSteps(project: Society, furniture = true, in
   };
   if (includeDistricts) city.districtFootprints = footprints;
   if (!furniture) return city;
+  yield;
+  indexFrontage(city);
   yield;
   return furnishTransit(city, project, dressing);
 }
