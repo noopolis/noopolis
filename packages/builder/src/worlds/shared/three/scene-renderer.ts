@@ -37,7 +37,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const { renderer } = surface;
   // The frame's order is the draw order.
   renderer.sortObjects = false;
-  const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(), materials = new SceneMaterials(sky.uniforms);
+  const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), materials = new SceneMaterials(sky.uniforms);
   const bodies = new BodyDraws(), weather = new AtmosphereDraws();
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
   const tiles = new Map<MapTile, [VertexRanges, VertexRanges | null] | null>(), tilesDrawn = new Set<MapTile>();
