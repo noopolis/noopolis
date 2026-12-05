@@ -4,6 +4,7 @@ import type { LiveDaylight, LiveFrame, LiveWeather } from "./live-types.ts";
 const wrap = (value: number, period: number): number => ((value % period) + period) % period;
 const blend = (a: number, b: number, amount: number): number => a + (b - a) * amount;
 const blendedKeys = ["cloud", "rain", "wet", "sun", "wind"] as const;
+const optionalKeys = ["fog", "gust", "cover", "deck", "humidity", "temperature", "precip", "drizzle"] as const;
 
 type Atmosphere = Pick<LiveFrame, "weather" | "daylight" | "simTime">;
 
@@ -16,6 +17,23 @@ export function blendAtmosphere(before: Atmosphere, after: Atmosphere, amount: n
     for (const key of blendedKeys) weather[key] = blend(a[key], b[key], amount);
     const turn = wrap(b.direction - a.direction + 180, 360) - 180;
     weather.direction = wrap(a.direction + turn * amount, 360);
+    for (const key of optionalKeys) {
+      const from = a[key], to = b[key];
+      if (from !== undefined && to !== undefined) weather[key] = blend(from, to, amount);
+      else if (to !== undefined) weather[key] = to;
+    }
+    // A front sweeps and showers drift between ticks; a front that turned or cells that came and went step.
+    if (b.front) weather.front = a.front && Math.abs(a.front.heading - b.front.heading) < 1e-6
+      ? { heading: b.front.heading, edge: blend(a.front.edge, b.front.edge, amount), width: blend(a.front.width, b.front.width, amount),
+        rate: blend(a.front.rate, b.front.rate, amount) }
+      : b.front;
+    if (b.cells) weather.cells = a.cells?.length === b.cells.length
+      ? b.cells.map((cell, i) => {
+        const from = a.cells?.[i] ?? cell;
+        return { x: blend(from.x, cell.x, amount), z: blend(from.z, cell.z, amount), radius: blend(from.radius, cell.radius, amount),
+          rate: blend(from.rate, cell.rate, amount) };
+      })
+      : b.cells;
     fields.weather = weather;
   }
   if (before.daylight && after.daylight) {

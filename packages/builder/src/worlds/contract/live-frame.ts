@@ -1,5 +1,6 @@
 // A live frame is the whole input of a preview picture. Nothing here keeps time or draws chance.
 import type { WeatherReading } from "@noopolis/model";
+import { liveWeather } from "./live-weather.ts";
 import type { Pose4, WalkPose } from "../shared/layout/indoor-walk.ts";
 import type { Point3 } from "../shared/layout/street-turns.ts";
 import type { Located, Placed, Anchor } from "../shared/layout/live-anchor-types.ts";
@@ -167,14 +168,7 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
     agents, ...(Array.isArray(frame.vehicles) ? { vehicles: frame.vehicles } : {}),
     ...(num(daylight.minute) && num(daylight.light)
       ? { daylight: { minute: wrap(daylight.minute, 1440), light: unit(daylight.light), phase: daylight.phase } } : {}),
-    weather: w && {
-      cloud: unit(w.cloud),
-      rain: unit(w.rain),
-      wet: unit(w.wet),
-      sun: unit(w.sun),
-      wind: unit(w.wind),
-      direction: num(w.direction) ? wrap(w.direction, 360) : 0,
-    },
+    weather: w && liveWeather(w),
     ...(vitals ? { vitals } : {}),
     ...(economy ? { economy } : {}),
   };
