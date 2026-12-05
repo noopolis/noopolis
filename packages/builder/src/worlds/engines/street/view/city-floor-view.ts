@@ -4,7 +4,8 @@ import { floorSection } from "../../../shared/layout/floor-architecture.ts";
 import { cityWallContours } from "../../../shared/view/city-wall-contours.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { LocalStairs } from "../../../shared/layout/indoor-walk.ts";
-import { frameBox } from "../../../shared/layout/place-frame.ts";
+import { fromOrigin, toWorld } from "../../../shared/layout/place-frame.ts";
+import type { BackdropFocus } from "../../../shared/three/city-mesh.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import type { StreetUi } from "./street-view-types.ts";
 
@@ -29,12 +30,11 @@ export function cutawayTarget(view: SceneCamera, buildings: Iterable<StreetBuild
   return near && distance(near) > Math.hypot(view.w, view.h) * .64 ? null : near;
 }
 
-// A building on the real map opens with its neighbours lowered to its open floor, so the buildings around it (taller
-// along a canal) never hide that floor; the city sinks as the cut opens.
-function lowered(target: StreetBuilding, base: number, amount: number): number[] | null {
-  if (!target.frame) return null;
-  const [l, r, n, f] = frameBox(target.frame);
-  return [(l + r) / 2, (n + f) / 2, Math.hypot(r - l, f - n) / 2 + 2, base - .02 + (1 - amount) * 30];
+// A building on the real map opens its floor to the backdrop too: the map's buildings in front of that floor (taller
+// along a canal) draw as ghosts so it shows.
+function focusOf(target: StreetBuilding, floor: number): BackdropFocus | null {
+  const frame = target.frame;
+  return frame ? { ring: (frame.rings[0] ?? []).map((p) => { const [x, , z] = toWorld(frame, fromOrigin(frame, p)); return [x, z] as const; }), floor } : null;
 }
 
 // One floor of the cutaway as the blend reads it: its layers and its numbered stairs.
@@ -96,7 +96,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
       closest = read(Math.round(nav.position));
     outlines(camera, blend.walls);
     if (labels) labels.style.opacity = String(nav.labelOpacity);
-    return { ...closest, layers: blend.layers, stairs: blend.stairs, lowered: lowered(target, closest.inside.base, amount) };
+    return { ...closest, layers: blend.layers, stairs: blend.stairs, focus: focusOf(target, closest.inside.base) };
   }
   return { cameraFloor, drawFloor, landings: nav.landings, open: nav.open, forget: cut.forget };
 }

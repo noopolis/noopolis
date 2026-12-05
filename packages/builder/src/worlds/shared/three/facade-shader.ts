@@ -47,15 +47,6 @@ export function unpackFacade(code: number): FacadeCode {
 
 const glsl = (n: number): string => n.toFixed(3);
 
-// The neighbourhood of a building opened in the cutaway, lowered so it shows its floor: within `lowered.z` of
-// (lowered.x, lowered.y) nothing stands above height `lowered.w`, and the cap rises again beyond. A zero radius
-// lowers nothing.
-export const loweredChunk = `uniform vec4 lowered;
-float loweredCap(vec2 p){
-  if(lowered.z<=0.)return 1e9;
-  return lowered.w+max(0.,length(p-lowered.xy)-lowered.z)*1.5;
-}`;
-
 export const facadeVertexShader = `precision highp float;
 in vec3 position;
 in vec3 color;
@@ -67,7 +58,6 @@ out vec3 wall;
 out vec3 face;
 flat out vec4 kind;
 flat out float shade;
-${loweredChunk}
 ${skyVertexChunk(true)}
 void main(){
   float code=facade.w;
@@ -77,11 +67,9 @@ void main(){
   shade=${glsl(SHADE_MIN)}+${glsl(SHADE_STEP)}*mod(code,16.);
   kind=vec4(floor(code/16.),style,red,bay);
   wall=color*daylightGain;
-  // A lowered wall keeps its storeys from its foot and its roof line at the cap.
-  float cap=loweredCap(position.xz),foot=position.y-facade.y,top=min(position.y,cap);
-  face=vec3(facade.x,top-foot,min(facade.z,cap-foot));
-  skyVertex(vec3(position.x,top,position.z));
-  gl_Position=projectionMatrix*modelMatrix*vec4(position.x,top,position.z,1.);
+  face=facade.xyz;
+  skyVertex(position);
+  gl_Position=projectionMatrix*modelMatrix*vec4(position,1.);
 }`;
 
 // Storeys are 1.3 units, the ground floor taller. Each style sets a window's half width and its bottom and top in
@@ -93,6 +81,7 @@ flat in vec4 kind;
 flat in float shade;
 uniform vec3 daylightGain;
 uniform float nightGlow;
+uniform float opacity;
 out vec4 fragColor;
 ${skyFragmentChunk(true)}
 const vec3 LAMP=vec3(${lamplight.map(glsl).join(",")});
@@ -109,7 +98,7 @@ void main(){
   bool red=kind.z>.5;
   float along=max(face.x,0.),up=face.y,roof=face.z;
   vec3 color=wall;
-  if(style<.5){fragColor=vec4(skyTint(color),1.);return;}
+  if(style<.5){fragColor=vec4(skyTint(color),opacity);return;}
   bool house=style<3.5;
   float ground=style>5.5?1.6:1.65,storey=style>5.5?1.6:1.3;
   float k=0.,y0=0.,h=roof;
@@ -182,5 +171,5 @@ void main(){
   float cover=shows?2.*hw*(hi-lo)/(bay*h):0.;
   vec3 mean=mix(day*daylightGain,redLit?glow:vec3(1.,.8,.5)*share*1.3,nightGlow);
   vec3 far=mix(base,mean,clamp(cover,0.,.6));
-  fragColor=vec4(skyTint(mix(far,detail,cell)),1.);
+  fragColor=vec4(skyTint(mix(far,detail,cell)),opacity);
 }`;

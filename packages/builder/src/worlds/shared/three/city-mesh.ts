@@ -3,7 +3,8 @@
 import { citySolids, faceCorners } from "../layout/city-solids.ts";
 import type { CitySolids } from "../layout/city-solids.ts";
 import type { OutfitId } from "@noopolis/model";
-import type { DetailSource } from "./detail-tiles.ts";
+import type { AxisView } from "../layout/scene-camera.ts";
+import type { TileSource } from "./map-tiles.ts";
 
 export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies } from "../layout/city-solids.ts";
 export type { CitySolids, Lamp, Material, MeshFace, MeshOwner, MeshSink, Paint, Posture, SeatedBody } from "../layout/city-solids.ts";
@@ -19,18 +20,23 @@ export interface CityMesh extends CitySolids {
   backdrop?: Backdrop;
 }
 
-// A real map around a scene: everything flat or plain in the six-float vertices, and the walls whose windows the
-// shader draws in ten-float facade vertices (facade-shader.ts). `detail` builds the street-level detail of the
-// tiles near the camera once the view is zoomed in (detail-tiles.ts).
+// A real map around a scene, as tiles in levels of detail the painter streams in (map-tiles.ts): flat and plain parts
+// in six-float vertices, walls in ten-float facade vertices whose windows the shader draws.
 export interface Backdrop {
-  readonly flats: Float32Array;
-  readonly facades: Float32Array;
-  readonly detail?: DetailSource;
-  // The vertices a building the view opens takes in the two arrays, left out while it is open.
-  holeOf?(id: string): BackdropHole | null;
+  readonly tiles: TileSource;
+  // The L1 radius around the origin that holds all of it.
+  readonly reach: number;
+  // The ground it covers, as six-float triangles (where the weather falls).
+  readonly land: Float32Array;
+  // The map buildings (by index) a view building takes, left out of the tiles while the view opens it.
+  buildingsOf(id: string): readonly number[];
+  // The buildings standing between the camera and an open floor, other than the `opened` ones.
+  ghosts?(focus: BackdropFocus, view: AxisView, opened: readonly number[]): readonly number[];
+  // Their contours as line segments in six-float vertices.
+  ghostLines?(buildings: readonly number[]): Float32Array;
 }
-// Vertex ranges [from, to) of the flat and facade arrays.
-export interface BackdropHole { flats: (readonly [number, number])[]; facades: (readonly [number, number])[] }
+// The open floor of a building in the cutaway: its footprint (x, z) and the floor's height.
+export interface BackdropFocus { ring: readonly (readonly [number, number])[]; floor: number }
 
 // Extends solids in place with buffers that follow their faces. Faces are only ever appended, so each read
 // converts the faces added since the last one; the solids keep their identity, owners and shell spans.

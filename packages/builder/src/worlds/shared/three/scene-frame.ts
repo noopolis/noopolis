@@ -3,11 +3,8 @@
 // (each at an opacity, with the robots seated in it) and the weather. The view builds it from the scene
 // meshes; the renderer only uploads and draws it.
 import type { AxisView, Vec3 } from "./axis-camera.ts";
-import type { Backdrop, BackdropHole } from "./city-mesh.ts";
-import type { DetailDraw } from "./detail-tiles.ts";
+import type { MapTile } from "./map-tiles.ts";
 import type { SkyFrame } from "../layout/city-weather-sky.ts";
-
-export type { DetailDraw } from "./detail-tiles.ts";
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
 // for the body's paint (sceneInkShader). The same array object means the same model on the GPU.
@@ -89,6 +86,21 @@ export interface DistrictDraw {
   titles: readonly TitleDraw[];
 }
 
+// A backdrop tile drawn around the vertex spans (in order, apart) left out of its flats and facades.
+export interface TileDraw {
+  tile: MapTile;
+  flats: readonly Span[];
+  facades: readonly Span[];
+}
+
+// The backdrop's tiles in view, those dropped since the last frame, and the buildings drawn as ghosts after the
+// scene: their spans of their tiles, faint, and their contours as line segments.
+export interface BackdropDraw {
+  tiles: readonly TileDraw[];
+  released: readonly MapTile[];
+  ghosts: { tiles: readonly TileDraw[]; lines: Vertices | null } | null;
+}
+
 export interface SceneFrame {
   view: AxisView;
   // The L1 radius around the origin that holds everything drawn; it sets the depth range.
@@ -96,14 +108,8 @@ export interface SceneFrame {
   // Device pixels per CSS pixel.
   ratio: number;
   lighting: SceneLighting;
-  // A static model drawn solid before everything else (a real map around the scene).
-  backdrop: Backdrop | null;
-  // The backdrop's vertices left undrawn: a building opened in the cutaway, which draws it instead.
-  backdropHole?: BackdropHole | null;
-  // Around a building opened in the cutaway, the city lowered to its open floor: x, z, radius and height.
-  lowered?: readonly number[] | null;
-  // The backdrop's near-camera detail tiles, drawn solid after it, and the tile arrays whose buffers can go.
-  detail: DetailDraw | null;
+  // The real map around the scene, drawn solid before everything else, and its tiles whose buffers can go.
+  backdrop: BackdropDraw | null;
   base: LayerDraw | null;
   districts: DistrictDraw | null;
   traffic: readonly BodyBatch[];

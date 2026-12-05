@@ -1,0 +1,160 @@
+// Which parts of the Amsterdam map each backdrop tile draws, worked out a step at a time so no frame waits on the
+// whole map. Everything flat (the ground, water and quays, land cover, ways and rails) belongs to the 192-unit
+// ground tile holding the middle of its box; a building to the 192-unit block tile and the 96-unit house tile
+// holding its middle, a tree to the house tile it stands in. A tile's box grows to hold what overhangs it. The
+// near-camera detail keeps its own index over 48-unit tiles (amsterdam-detail-index.ts), built as the last step.
+import type { AmsterdamMap, MapBuilding } from "../layout/amsterdam-map-data.ts";
+import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import type { TileBox } from "../../../shared/three/map-tiles.ts";
+import { redLightFronts } from "../layout/amsterdam-red-light.ts";
+import { DetailIndex } from "./amsterdam-detail-index.ts";
+import { skippedBuilding } from "./amsterdam-backdrop-buildings.ts";
+import { blockRing } from "./amsterdam-backdrop-blocks.ts";
+
+export const GROUND_TILE = 192, HOUSE_TILE = 96;
+// Buildings indexed per step.
+const CHUNK = 3000;
+
+export interface GroundItems { outline: boolean; water: number[]; cover: number[]; ways: number[]; rails: number[] }
+type Box = [number, number, number, number];
+
+const grow = (boxes: Map<number, Box>, key: number, [l, r, n, f]: readonly number[]): void => {
+  const box = boxes.get(key);
+  if (!box) boxes.set(key, [l!, r!, n!, f!]);
+  else [box[0], box[1], box[2], box[3]] = [Math.min(box[0], l!), Math.max(box[1], r!), Math.min(box[2], n!), Math.max(box[3], f!)];
+};
+const boxOf = (points: readonly Point2[], pad = 0): Box => {
+  const box: Box = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const [x, z] of points) [box[0], box[1], box[2], box[3]] = [Math.min(box[0], x), Math.max(box[1], x), Math.min(box[2], z), Math.max(box[3], z)];
+  return [box[0] - pad, box[1] + pad, box[2] - pad, box[3] + pad];
+};
+const push = <T>(lists: Map<number, T[]>, key: number, item: T): void => {
+  const list = lists.get(key);
+  if (list) list.push(item);
+  else lists.set(key, [item]);
+};
+
+export class BackdropIndex {
+  readonly map: AmsterdamMap;
+  readonly skip: ReadonlySet<number>;
+  readonly left: number;
+  readonly near: number;
+  readonly width: number;
+  readonly depth: number;
+  readonly ground = new Map<number, GroundItems>();
+  readonly blocks = new Map<number, MapBuilding[]>();
+  readonly houses = new Map<number, MapBuilding[]>();
+  readonly trees = new Map<number, number[]>();
+  readonly groundBoxes = new Map<number, Box>();
+  readonly blockBoxes = new Map<number, Box>();
+  readonly houseBoxes = new Map<number, Box>();
+  // Each block's ring, by building index (it may reach past the building's box).
+  readonly blockRings = new Map<number, Point2[]>();
+  red: ReadonlyMap<number, ReadonlySet<number>> = new Map();
+  detail: DetailIndex | null = null;
+  // The highest roof.
+  top = 0;
+  private readonly steps: Generator<void, void>;
+  private done = false;
+
+  constructor(map: AmsterdamMap, skip: ReadonlySet<number>) {
+    this.map = map;
+    this.skip = skip;
+    const [l, r, n, f] = map.bounds;
+    [this.left, this.near, this.width, this.depth] = [l, n, r - l, f - n];
+    this.steps = this.work();
+  }
+
+  // One step of indexing; true once the index is whole.
+  prepare(): boolean {
+    if (!this.done) this.done = !!this.steps.next().done;
+    return this.done;
+  }
+
+  // The key of the tile of edge `size` holding a point.
+  key(size: number, [x, z]: Point2): number {
+    const columns = Math.max(1, Math.ceil(this.width / size)), rows = Math.max(1, Math.ceil(this.depth / size));
+    const column = Math.min(columns - 1, Math.max(0, Math.floor((x - this.left) / size)));
+    const row = Math.min(rows - 1, Math.max(0, Math.floor((z - this.near) / size)));
+    return row * columns + column;
+  }
+
+  keyAt(size: number, column: number, row: number): number {
+    return row * Math.max(1, Math.ceil(this.width / size)) + column;
+  }
+
+  building(index: number): MapBuilding | undefined {
+    const at = this.map.buildings[index];
+    // The whole map lists buildings by index; a map cut down for a test finds them.
+    return at?.index === index ? at : this.map.buildings.find((b) => b.index === index);
+  }
+
+  // The outline a part belongs to.
+  readonly outlineOf = (part: MapBuilding): MapBuilding | undefined => part.partOf === undefined ? undefined : this.building(part.partOf);
+
+  // Whether the house tiles draw a building, and the block tiles.
+  drawsHouse(building: MapBuilding): boolean {
+    return !skippedBuilding(building, this.skip) && (building.rings[0]?.length ?? 0) >= 3;
+  }
+
+  drawsBlock(building: MapBuilding): boolean {
+    return building.partOf === undefined && !this.skip.has(building.index) && (building.rings[0]?.length ?? 0) >= 3;
+  }
+
+  // The buildings the house tiles draw whose box meets `box`.
+  housesIn([l, r, n, f]: TileBox): MapBuilding[] {
+    const reach = Math.max(r - l, f - n) / 2;
+    return this.map.buildingsNear((l + r) / 2, (n + f) / 2, reach).filter((b) => this.drawsHouse(b) &&
+      b.box[0] <= r && b.box[1] >= l && b.box[2] <= f && b.box[3] >= n);
+  }
+
+  private *work(): Generator<void, void> {
+    const { map } = this;
+    for (let at = 0; at < map.buildings.length; at += CHUNK) {
+      for (const building of map.buildings.slice(at, at + CHUNK)) {
+        const house = this.drawsHouse(building), block = this.drawsBlock(building);
+        if (!house && !block) continue;
+        this.top = Math.max(this.top, building.top);
+        if (house) {
+          const key = this.key(HOUSE_TILE, building.centre);
+          push(this.houses, key, building);
+          grow(this.houseBoxes, key, building.box);
+        }
+        if (block) {
+          const key = this.key(GROUND_TILE, building.centre), ring = blockRing(building);
+          push(this.blocks, key, building);
+          this.blockRings.set(building.index, ring);
+          grow(this.blockBoxes, key, boxOf(ring));
+        }
+      }
+      yield;
+    }
+    const ground = (box: Box): GroundItems => {
+      const key = this.key(GROUND_TILE, [(box[0] + box[1]) / 2, (box[2] + box[3]) / 2]);
+      grow(this.groundBoxes, key, box);
+      let items = this.ground.get(key);
+      if (!items) this.ground.set(key, (items = { outline: false, water: [], cover: [], ways: [], rails: [] }));
+      return items;
+    };
+    if (map.outline.length >= 3) ground(boxOf(map.outline)).outline = true;
+    // Quays reach a little past the water's edge.
+    map.water.forEach((rings, i) => ground(boxOf(rings[0] ?? [], 0.5)).water.push(i));
+    map.cover.forEach((cover, i) => ground([...cover.box] as Box).cover.push(i));
+    yield;
+    // Ways and rails reach past their middle line by half their width and their end caps.
+    map.ways.forEach((way, i) => { if (way.points.length >= 2) ground(boxOf(way.points, 3)).ways.push(i); });
+    map.rails.forEach((rail, i) => { if (rail.points.length >= 2) ground(boxOf(rail.points, 1)).rails.push(i); });
+    yield;
+    // A crown reaches 1.7 units round its trunk.
+    map.trees.forEach((tree, i) => {
+      const key = this.key(HOUSE_TILE, tree);
+      push(this.trees, key, i);
+      grow(this.houseBoxes, key, boxOf([tree], 2));
+    });
+    yield;
+    this.red = redLightFronts(map);
+    yield;
+    this.detail = new DetailIndex(map);
+  }
+}
+

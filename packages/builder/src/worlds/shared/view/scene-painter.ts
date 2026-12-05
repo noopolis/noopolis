@@ -9,12 +9,10 @@ import { citySoftwarePainter } from "./city-software-painter.ts";
 import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/robot-body-render.ts";
 import { qualityProfile } from "../three/quality.ts";
 import { trafficVisible } from "../layout/traffic-render.ts";
-import type {
-  AirSlot, Atmosphere, BodyBatch, BodyInstance, DetailDraw, DistrictDraw, LayerDraw, SceneFrame, SceneLighting, Span,
-} from "../three/scene-frame.ts";
+import type { AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, LayerDraw, SceneFrame, SceneLighting, Span } from "../three/scene-frame.ts";
 import { sceneRenderer } from "../three/scene-renderer.ts";
-import { facadeFloats } from "../three/facade-shader.ts";
-import { DetailTiles, type DetailStats } from "../three/detail-tiles.ts";
+import type { TileStats } from "../three/map-tiles.ts";
+import { backdropPainter } from "./backdrop-painter.ts";
 import type { DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/scene-input.ts";
 
 export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/scene-input.ts";
@@ -38,8 +36,8 @@ export interface ScenePainter {
   prepare(width: number, height: number, ratio: number): void;
   // Derives a model's vertex array ahead of the first paint that draws it; draws nothing.
   load(mesh: SceneMesh): void;
-  // The backdrop's near-camera detail: tiles held, and those in view still to build (draw again while any are).
-  detail(): DetailStats | null;
+  // The backdrop's tiles: those held, and those in view still to build (draw again while any are).
+  tiles(): TileStats | null;
   memory(): GpuMemory | null;
   dispose(): void;
 }
@@ -64,14 +62,6 @@ function lightingOf(value: unknown): SceneLighting {
   return Array.isArray(gain) && typeof glow === "number" ? { gain: [Number(gain[0]), Number(gain[1]), Number(gain[2])], glow } : neutral;
 }
 
-// The L1 radius around the origin that holds every vertex of an array of `stride` floats per vertex.
-function reachOf(vertices: Float32Array, stride = 6): number {
-  let size = 0;
-  for (let i = 0; i + 2 < vertices.length; i += stride)
-    size = Math.max(size, Math.abs(vertices[i]!) + Math.abs(vertices[i + 1]!) + Math.abs(vertices[i + 2]!));
-  return size;
-}
-
 export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   const renderer = sceneRenderer(canvas);
   if (!renderer) return softwarePainter(canvas);
@@ -79,22 +69,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     clear(): void } =
     atmosphereOrder();
   const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>();
-  // One detail cache, for the backdrop drawn last; a new backdrop releases the old one's tiles.
-  let tiles: DetailTiles | null = null, tilesDrawn = false;
-  const released: Float32Array[] = [];
-  const detailOf = (mesh: SceneMesh, c: SceneCamera, drawn: boolean): DetailDraw | null => {
-    const source = mesh.backdrop?.detail ?? null;
-    if (tiles?.source !== source) {
-      if (tiles) released.push(...tiles.clear());
-      tiles = source && new DetailTiles(source);
-    }
-    tilesDrawn = drawn;
-    const draw = tiles && drawn ? tiles.frame(c) : null;
-    if (!draw && !released.length) return null;
-    const out: DetailDraw = { tiles: draw?.tiles ?? [], released: [...released, ...draw?.released ?? []] };
-    released.length = 0;
-    return out;
-  };
+  const backdrop = backdropPainter();
   const vertices = (mesh: SceneMesh): Float32Array => {
     let array = floats.get(mesh);
     if (!array) floats.set(mesh, (array = new Float32Array(mesh.vertices)));
@@ -105,7 +80,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     if (size === undefined) {
       size = 1;
       for (const face of mesh.faces) for (const point of face.points) size = Math.max(size, point.reduce((sum, n) => sum + Math.abs(n), 0));
-      if (mesh.backdrop) size = Math.max(size, reachOf(mesh.backdrop.flats), reachOf(mesh.backdrop.facades, facadeFloats));
+      if (mesh.backdrop) size = Math.max(size, mesh.backdrop.reach);
       extents.set(mesh, size);
     }
     return size;
@@ -156,8 +131,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       } : null;
       const frame: SceneFrame = {
         view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lightingOf(lighting),
-        backdrop: overlay?.replaceAll ? null : mesh.backdrop ?? null,
-        backdropHole: overlay?.id && mesh.backdrop?.holeOf?.(overlay.id) || null, lowered: overlay?.lowered ?? null, detail: detailOf(mesh, c, !overlay?.replaceAll), base, districts: titled,
+        backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id, overlay?.focus), base, districts: titled,
         traffic: moving, layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
       };
@@ -169,12 +143,10 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       vertices(mesh);
       extent(mesh);
     },
-    // A frame that hid the backdrop leaves nothing to build.
-    detail: () => tiles && (tilesDrawn ? tiles.stats() : { ...tiles.stats(), pending: 0 }),
+    tiles: backdrop.stats,
     memory: renderer.memory,
     dispose() {
-      tiles?.clear();
-      tiles = null;
+      backdrop.clear();
       order.clear();
       renderer.dispose();
     },
@@ -214,7 +186,7 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
     },
     prepare: () => {},
     load: () => {},
-    detail: () => null,
+    tiles: () => null,
     memory: () => null,
     dispose: () => painter?.dispose(),
   };

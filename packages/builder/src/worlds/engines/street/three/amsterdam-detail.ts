@@ -1,10 +1,10 @@
-// The near-camera detail of the Amsterdam map: a DetailSource (shared/three/detail-tiles.ts) over 48-unit tiles,
-// each built on demand from the map parts it owns: platforms and rails, streets, then furniture, barriers and quays.
-import type { AmsterdamMap } from "../layout/amsterdam-map-data.ts";
+// The near-camera detail of the Amsterdam map: the finest level of the backdrop's tiles (amsterdam-backdrop.ts), over
+// 48-unit tiles, each built on demand from the map parts it owns: platforms and rails, streets, then furniture,
+// barriers and quays.
 import { GROUND_Y, WATER_Y } from "../layout/amsterdam-map-levels.ts";
-import type { DetailSource, TileBox } from "../../../shared/three/detail-tiles.ts";
+import type { TileLevel } from "../../../shared/three/map-tiles.ts";
 import { BackdropSink } from "./amsterdam-backdrop-sink.ts";
-import { DetailIndex, tileGrid } from "./amsterdam-detail-index.ts";
+import { TILE, type DetailIndex } from "./amsterdam-detail-index.ts";
 import { drawDetailRails } from "./amsterdam-detail-rails.ts";
 import { drawDetailWays } from "./amsterdam-detail-streets.ts";
 import { drawDetailFurniture } from "./amsterdam-detail-furniture.ts";
@@ -14,24 +14,23 @@ export const DETAIL_FROM = 6;
 // The highest anything reaches: the railway's catenary masts.
 const CEILING = GROUND_Y + 3.6;
 
-/** The detail tiles of the map. The index over the map is built on the first call that needs it. */
-export function amsterdamDetail(map: AmsterdamMap): DetailSource {
-  let built: DetailIndex | undefined;
-  const index = (): DetailIndex => (built ??= new DetailIndex(map));
-  const grid = tileGrid(map.bounds);
+/** The detail level over an index of the map, which `index` hands over once built. */
+export function amsterdamDetail(index: () => DetailIndex): TileLevel {
   return {
+    size: TILE,
     from: DETAIL_FROM,
-    columns: grid.columns,
-    rows: grid.rows,
     floor: Math.min(GROUND_Y, WATER_Y),
     ceiling: CEILING,
-    box: (column, row): TileBox => index().box(column, row),
+    box(column, row) {
+      const { ways, rails, barriers, quays, furniture, platforms, box } = index().items(column, row);
+      return ways.length + rails.length + barriers.length + quays.length + furniture.length + platforms.length ? box : null;
+    },
     build(column, row) {
-      const items = index().items(column, row), sink = new BackdropSink(1 << 16);
-      drawDetailRails(sink, index(), items);
-      drawDetailWays(sink, index(), items);
-      drawDetailFurniture(sink, index(), items);
-      return sink.result();
+      const detail = index(), items = detail.items(column, row), sink = new BackdropSink(1 << 16);
+      drawDetailRails(sink, detail, items);
+      drawDetailWays(sink, detail, items);
+      drawDetailFurniture(sink, detail, items);
+      return { flats: sink.result() };
     },
   };
 }

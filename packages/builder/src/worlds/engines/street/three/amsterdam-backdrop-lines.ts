@@ -2,7 +2,7 @@
 // rails on their bed, the dark quay edge along every canal, and the elms.
 import { BRIDGE_Y, GROUND_Y, RAIL_Y, WATER_Y, WAY_Y } from "../layout/amsterdam-map-levels.ts";
 import { WAY_BRIDGE, WAY_TUNNEL, type WayKind } from "../layout/amsterdam-map-format.ts";
-import type { AmsterdamMap, MapRings } from "../layout/amsterdam-map-data.ts";
+import type { MapRail, MapRings, MapWay } from "../layout/amsterdam-map-data.ts";
 import { amsterdamElmColor } from "../layout/skin-amsterdam.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { hashOf, rgb, wallLight, type BackdropSink, type Rgb } from "./amsterdam-backdrop-sink.ts";
@@ -76,8 +76,8 @@ function strip(sink: BackdropSink, left: readonly Point2[], right: readonly Poin
 }
 
 // Streets, paths and cycleways, skipping tunnels; bridges lie just over the street between low parapets.
-export function drawWays(sink: BackdropSink, map: AmsterdamMap): void {
-  const order = [...map.ways].sort((a, b) => WAY_LOOKS[a.kind].lift - WAY_LOOKS[b.kind].lift);
+export function drawWays(sink: BackdropSink, ways: readonly MapWay[]): void {
+  const order = [...ways].sort((a, b) => WAY_LOOKS[a.kind].lift - WAY_LOOKS[b.kind].lift);
   for (const way of order) {
     if (way.flags & WAY_TUNNEL || way.points.length < 2) continue;
     const look = WAY_LOOKS[way.kind], y = WAY_Y + look.lift * LIFT, half = look.width / 2;
@@ -105,8 +105,8 @@ function parapet(sink: BackdropSink, line: readonly Point2[], offset: number): v
 }
 
 // Rail and tram lines as two steel rails on a dark bed; metro and tunnels stay underground.
-export function drawRails(sink: BackdropSink, map: AmsterdamMap): void {
-  for (const rail of map.rails) {
+export function drawRails(sink: BackdropSink, rails: readonly MapRail[]): void {
+  for (const rail of rails) {
     if (rail.kind === "metro" || rail.flags & WAY_TUNNEL || rail.points.length < 2) continue;
     const points = rail.points, heights = [(rail.flags & WAY_BRIDGE ? BRIDGE_Y + 0.0045 : RAIL_Y)];
     const [left, right] = ribbonEdges(points, GAUGE + 0.25, 0, false, 0.2);
@@ -142,9 +142,10 @@ export function drawQuays(sink: BackdropSink, water: readonly MapRings[]): void 
 
 const CROWN_SIDES = 6;
 
-// An elm: a short trunk and a low faceted crown, sized and tinted by its index.
-export function drawTrees(sink: BackdropSink, trees: readonly Point2[]): void {
-  trees.forEach(([x, z], index) => {
+// An elm: a short trunk and a low faceted crown, sized and tinted by its index in `trees`; `which` picks the ones drawn.
+export function drawTrees(sink: BackdropSink, trees: readonly Point2[], which: readonly number[]): void {
+  for (const index of which) {
+    const [x, z] = trees[index]!;
     const seed = hashOf(index + 7919), size = 0.85 + (seed % 31) / 100, turn = (seed >>> 8) % 360 * Math.PI / 180;
     const crown = rgb(amsterdamElmColor(seed >>> 4)), r = 1.7 * size, t = 0.14;
     const trunkTop = GROUND_Y + 2.2 * size;
@@ -172,5 +173,5 @@ export function drawTrees(sink: BackdropSink, trees: readonly Point2[]): void {
       sink.triangle(wide[j]!, narrow[i]!, narrow[j]!, crown, light * 1.04);
       sink.triangle(narrow[i]!, narrow[j]!, [x, top, z], crown, 1.12);
     }
-  });
+  }
 }
