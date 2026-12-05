@@ -1,7 +1,7 @@
 // Runs work split into steps (a generator that yields between them) on the main thread without one long task:
 // each slice runs in a task of its own, the first too (so it never adds to the task that asked for it), its steps
-// back to back until it has taken `budget` ms, then the page gets the thread (input, paint, other tasks) before the
-// next slice. A step itself always runs whole. A step that yields a promise ends its slice: the next starts once it
+// back to back while the next (expected to take as long as the last) still fits in `budget` ms, then the page gets
+// the thread (input, paint, other tasks) before the next slice. A step itself always runs whole. A step that yields a promise ends its slice: the next starts once it
 // settles (work the browser does off the main thread, such as linking shader programs).
 
 interface Scheduler { yield?(): Promise<void> }
@@ -32,10 +32,13 @@ export async function runInSlices<T>(steps: Generator<PromiseLike<unknown> | voi
       return undefined;
     }
     const started = performance.now();
+    let last = 0, now = started;
     do {
-      const next = steps.next();
+      const next = steps.next(), before = now;
       if (next.done) return next.value;
       waiting = next.value;
-    } while (!waiting && performance.now() - started < budget);
+      now = performance.now();
+      last = now - before;
+    } while (!waiting && now - started + last < budget);
   }
 }

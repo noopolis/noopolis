@@ -63,3 +63,19 @@ test("a step that yields a promise ends its slice, and the next waits for it to 
   assert.equal(await result, "done");
   assert.deepEqual(log, ["start", "after"]);
 });
+
+test("a step that took over half the budget ends its slice, since the next may take as long", async () => {
+  const log: string[] = [];
+  const port = new MessageChannel();
+  port.port1.onmessage = () => { log.push("page"); port.port1.close(); };
+  function* slow(): Generator<void, void, void> {
+    const end = performance.now() + 6;
+    while (performance.now() < end) { /* a step of 6 ms */ }
+    log.push("slow");
+    port.port2.postMessage(null); // the page's next task, queued before the runner gives the thread back
+    yield;
+    log.push("next");
+  }
+  await runInSlices(slow(), () => true, 10);
+  assert.deepEqual(log, ["slow", "page", "next"]);
+});
