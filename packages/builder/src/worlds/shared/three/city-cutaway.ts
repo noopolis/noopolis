@@ -88,8 +88,10 @@ function facesToward(frame: PlaceFrame, [nx, nz]: Point2, [tx, tz]: Point2): boo
   return (c * nx - s * nz) * tx + (s * nx + c * nz) * tz > .2;
 }
 
-// A wall of the building's own solids that faces the camera: upright, its outside turned toward it.
-function nearFace(frame: PlaceFrame, points: readonly Point[], toward: Point2): boolean {
+// Where a face of the building's own solids stands: a roof or other flat face, a wall inside the footprint (between
+// the parts of a building mapped in parts), or an outer wall and the way its outside faces in the plan.
+type Placing = { kind: "flat" | "inner" } | { kind: "outer"; normal: Point2 };
+function placing(frame: PlaceFrame, points: readonly Point[]): Placing {
   const plan = points.map((p) => { const [x, y, z] = toPlan(frame, p); return [x - frame.x, y, z - frame.z]; });
   let nx = 0, ny = 0, nz = 0;
   plan.forEach((a, i) => {
@@ -99,11 +101,17 @@ function nearFace(frame: PlaceFrame, points: readonly Point[], toward: Point2): 
     nz += (a[0]! - b[0]!) * (a[1]! + b[1]!);
   });
   const flat = Math.hypot(nx, nz);
-  if (flat < 1e-9 || Math.abs(ny) > flat) return false;
+  if (flat < 1e-9 || Math.abs(ny) > flat) return { kind: "flat" };
   const cx = plan.reduce((sum, p) => sum + p[0]!, 0) / plan.length, cz = plan.reduce((sum, p) => sum + p[2]!, 0) / plan.length;
-  const out = inFootprint([cx + nx / flat * .05, cz + nz / flat * .05], frame.rings) ? -1 : 1;
-  return facesToward(frame, [out * nx / flat, out * nz / flat], toward);
+  const ahead = inFootprint([cx + nx / flat * .1, cz + nz / flat * .1], frame.rings), behind = inFootprint([cx - nx / flat * .1, cz - nz / flat * .1], frame.rings);
+  if (ahead && behind) return { kind: "inner" };
+  const out = ahead ? -1 : 1;
+  return { kind: "outer", normal: [out * nx / flat, out * nz / flat] };
 }
+
+// How high the walls of an opened floor stand at most: a storey and a half, so a tall floor (a church's nave) shows
+// its floor and furniture over the walls behind it.
+const WALL_CAP = 2.2;
 
 function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, facing: ReturnType<typeof facingOf>): Section {
   const { shell, x, z, frame } = place,
@@ -115,14 +123,28 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
   const halfW = shell.width / 2,
     halfD = shell.depth / 2,
     sill = base + 0.12 * floor.sy;
-  const walls = frame ? footprintWalls(frame, sill, ceiling, floor.partitions, toward)
+  const walls = frame ? footprintWalls(frame, sill, Math.min(ceiling, base + WALL_CAP), floor.partitions, toward)
     : floorWalls(x, z, shell.width, shell.depth, sill, ceiling, floor.partitions, frontX, frontZ);
   for (const face of owner.faces) {
     const [wall, above] = splitAt(face.points, ceiling);
     if (above.length >= 3) roof.surface(above, face.paint, place.id);
     if (wall.length < 3) continue;
-    const near = frame ? !!toward && nearFace(frame, wall, toward) :
-      (frontX && wall.every((p) => frontX * (coord(p, 0) - x) >= halfW - 0.16)) ||
+    if (frame) {
+      // The roofs of lower parts, the walls between parts and every wall above the cap lift away with the ceiling.
+      const at = placing(frame, wall), cap = Math.min(ceiling, base + WALL_CAP);
+      if (at.kind !== "outer") {
+        const [low, high] = splitAt(wall, sill);
+        if (low.length >= 3) open.surface(low, face.paint, place.id);
+        if (high.length >= 3) roof.surface(high, face.paint, place.id);
+        continue;
+      }
+      const near = !!toward && facesToward(frame, at.normal, toward);
+      const [lower, upper] = splitAt(wall, near ? sill : cap);
+      if (lower.length >= 3) open.surface(lower, face.paint, place.id);
+      if (upper.length >= 3) (near ? front : roof).surface(upper, face.paint, place.id);
+      continue;
+    }
+    const near = (frontX && wall.every((p) => frontX * (coord(p, 0) - x) >= halfW - 0.16)) ||
       (frontZ && wall.every((p) => frontZ * (coord(p, 2) - z) >= halfD - 0.16));
     if (near) {
       const [lower, upper] = splitAt(wall, sill);

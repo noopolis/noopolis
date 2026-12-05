@@ -6,7 +6,7 @@ import {
   CustomBlending, DoubleSide, EqualDepth, FrontSide, GLSL3, LessEqualDepth, NoBlending, OneFactor, OneMinusSrcAlphaFactor,
   RawShaderMaterial, SrcAlphaFactor,
 } from "three";
-import { facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
+import { facadeFragmentShader, facadeVertexShader, loweredChunk } from "./facade-shader.ts";
 import { sceneFragmentShader, sceneInkShader, trafficAttributes } from "./shader-chunks.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 
@@ -18,8 +18,10 @@ uniform mat4 modelMatrix;
 varying float coverage;
 ${trafficAttributes}
 ${sceneInkShader}
+${loweredChunk}
 void main(){
   vec3 world=trafficPass?worldPoint(position):position;
+  world.y=min(world.y,loweredCap(world.xz));
   coverage=particleAlpha;
   gl_Position=projectionMatrix*modelMatrix*vec4(world,1.0);
   sceneInk(color);
@@ -32,14 +34,17 @@ interface Uniform<T> { value: T }
 export class SceneMaterials {
   private readonly gain: Uniform<number[]> = { value: [1, 1, 1] };
   private readonly glow: Uniform<number> = { value: 0 };
+  // The lowered neighbourhood of an opened building, for the materials that draw the city around it.
+  private readonly lowered: Uniform<number[]> = { value: [0, 0, 0, 0] };
   private readonly fixed = new Map<string, RawShaderMaterial>();
   private readonly blends: RawShaderMaterial[] = [];
   private usedBlends = 0;
 
   // Starts a frame: pooled blend materials are handed out again from the first.
-  begin(lighting: SceneLighting): void {
+  begin(lighting: SceneLighting, lowered?: readonly number[] | null): void {
     this.gain.value = [...lighting.gain];
     this.glow.value = lighting.glow;
+    this.lowered.value = lowered ? [...lowered] : [0, 0, 0, 0];
     this.usedBlends = 0;
   }
 
@@ -49,6 +54,15 @@ export class SceneMaterials {
     return this.cached(traffic + "/" + pass, () => {
       const material = this.create(pass === "depth" ? { colorWrite: false } : {});
       this.set(material, { trafficPass: traffic });
+      return material;
+    });
+  }
+
+  // The city around an opened building, solid, lowered around it.
+  low(): RawShaderMaterial {
+    return this.cached("low", () => {
+      const material = this.create({});
+      material.uniforms.lowered = this.lowered;
       return material;
     });
   }
@@ -72,11 +86,12 @@ export class SceneMaterials {
     });
   }
 
-  // Backdrop walls with their windows drawn by the shader, solid, under the same daylight and night glow.
+  // Backdrop walls with their windows drawn by the shader, solid, under the same daylight and night glow, lowered
+  // around an opened building.
   facade(): RawShaderMaterial {
     return this.cached("facade", () => new RawShaderMaterial({
       vertexShader: facadeVertexShader, fragmentShader: facadeFragmentShader, glslVersion: GLSL3,
-      uniforms: { daylightGain: this.gain, nightGlow: this.glow },
+      uniforms: { daylightGain: this.gain, nightGlow: this.glow, lowered: this.lowered },
       side: DoubleSide, blending: NoBlending, depthFunc: LessEqualDepth, transparent: false,
     }));
   }
@@ -116,7 +131,7 @@ export class SceneMaterials {
     const material = new RawShaderMaterial({
       vertexShader, fragmentShader: sceneFragmentShader,
       uniforms: {
-        daylightGain: this.gain, nightGlow: this.glow,
+        daylightGain: this.gain, nightGlow: this.glow, lowered: { value: [0, 0, 0, 0] },
         opacity: { value: 1 }, trafficPass: { value: false }, atmospherePass: { value: 0 },
       },
       side: DoubleSide, blending: NoBlending, depthFunc: LessEqualDepth, transparent: false,

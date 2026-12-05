@@ -5,7 +5,7 @@ import { floorInWorld } from "../../../shared/layout/city-floors.ts";
 import { inFootprint, rectInside } from "../../../shared/layout/footprint-geometry.ts";
 import type { Point2 } from "../../../shared/layout/footprint-geometry.ts";
 import { roomPieces } from "../../../shared/layout/footprint-floor.ts";
-import { STOREY } from "../../../shared/layout/footprint-plan.ts";
+import { GROUND, STOREY, storeysOf } from "../../../shared/layout/footprint-plan.ts";
 import { streetLocator } from "../../../shared/layout/live-anchors.ts";
 import { toPlan } from "../../../shared/layout/place-frame.ts";
 import type { PlaceFrame } from "../../../shared/layout/place-frame.ts";
@@ -86,11 +86,10 @@ test("a building has as many floors as its height holds, the ground floor a litt
     const { frame } = building, levels = frame.levels, count = building.plan.floors.length;
     assert.ok(levels.at(-1)! <= building.shell.base + building.shell.height + 1e-9, building.id + " floors end under its roof");
     assert.equal(levels.length, count + 1);
-    const height = levels.at(-1)! - levels[0]!;
     const nave = building.plan.floors[0]?.some((room) => room.type === "nave");
-    assert.ok(nave ? count === 1 : count >= Math.max(1, Math.round(height / STOREY - .2)), building.id + " fills its height");
-    const ground = levels[1]! - levels[0]!, upper = count > 1 ? levels[2]! - levels[1]! : ground / 1.2;
-    assert.ok(Math.abs(ground / upper - 1.2) < 1e-9, building.id + " ground floor");
+    assert.ok(nave ? count === 1 : count >= storeysOf(levels[0]!, levels.at(-1)!), building.id + " fills its height");
+    const ground = levels[1]! - levels[0]!, upper = count > 1 ? levels[2]! - levels[1]! : ground / GROUND;
+    assert.ok(Math.abs(ground / upper - GROUND) < 1e-9, building.id + " ground floor");
     if (count > 1) for (let floor = 0; floor < count; floor++) assert.ok(floorInWorld(building, floor, undefined).stairs, building.id + " stairs " + floor);
   }
   const tall = framed.find((b) => b.id === "home-van-dijk")!;

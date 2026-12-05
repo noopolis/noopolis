@@ -29,10 +29,11 @@ export interface TrafficItem {
   alpha?: number | undefined;
 }
 
-// The cutaway over a scene: its layers, the figures hidden in them, the building it opens (`id`) and that building's
-// vertex span of the base model.
+// The cutaway over a scene: its layers, the figures hidden in them, the building it opens (`id`), that building's
+// vertex span of the base model, and the city around it lowered to its open floor (x, z, radius, height).
 export interface Overlay {
   replaceAll?: boolean; layers: MeshLayer[]; hidden?: ReadonlySet<string> | null; id?: string | null | undefined; first?: number; end?: number;
+  lowered?: readonly number[] | null | undefined;
 }
 
 // Street district names and the hovered district's outline, as the street's district view prepares them.

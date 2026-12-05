@@ -11,10 +11,13 @@ export interface FloorFixtures { faces: MeshFace[]; labels: { name: string; at: 
 
 // How a footprint's floors are laid out, fixed for the whole stack so stairs and halls line up.
 export interface FootprintLayout {
-  // World units per interior metre: the size of furniture and people inside, at most.
+  // World units per interior metre: the size of furniture and people inside, the same in every room.
   scale: number;
-  // The width and depth of one furnished room, in interior metres.
+  // The width and depth a room is cut to, in interior metres.
   room: [number, number];
+  // How many columns of rooms each band (behind the hall, then before it) is cut into; without them each room is one
+  // strip of its band (footprint-cells.ts).
+  columns?: number[];
   // One row of rooms beside the hall, or two rows either side of it.
   rows: 1 | 2;
   // The hall's band across the plan (back and front z) and the run of its centre line inside the footprint.

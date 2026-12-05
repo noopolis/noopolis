@@ -97,11 +97,15 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     idle.delete(vertices);
   }
   // A layer's spans and its bodies, at full opacity or as a depth pass followed by a blend over it.
-  function layer(draw: LayerDraw): void {
+  // The base model (`low`) is lowered around an opened building with the backdrop.
+  function layer(draw: LayerDraw, low = false): void {
     if (draw.alpha <= 0) return;
     const ranges = model(draw.vertices);
     const parts = draw.spans.filter(([from, to]) => to > from).map(([from, to]) => ranges.range(from, to - from));
-    opacity(draw.alpha, parts, bodies.draw(draw.bodies));
+    if (low && draw.alpha >= 1) {
+      for (const part of parts) emit(part, materials.low());
+      opacity(1, [], bodies.draw(draw.bodies));
+    } else opacity(draw.alpha, parts, bodies.draw(draw.bodies));
   }
   function moving(alpha: number, items: readonly BodyInstance[]): void {
     if (alpha > 0 && items.length) opacity(alpha, [], bodies.draw(items));
@@ -125,20 +129,20 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (!surface.resize(frame.view.w, frame.view.h, frame.ratio)) return;
       noteFrame();
       camera.set(frame.view, frame.reach);
-      materials.begin(frame.lighting);
+      materials.begin(frame.lighting, frame.lowered);
       bodies.begin();
       drawn.clear();
       list.length = usedMeshes = usedLines = 0;
       if (frame.backdrop) {
         const { flats, facades } = frame.backdrop, hole = frame.backdropHole;
-        for (const part of around(flats, modelLayout, 6, hole?.flats)) emit(part, materials.model(false, "solid"));
+        for (const part of around(flats, modelLayout, 6, hole?.flats)) emit(part, materials.low());
         if (facades.length) for (const part of around(facades, facadeLayout, facadeFloats, hole?.facades)) emit(part, materials.facade());
       }
       if (frame.detail) {
         for (const vertices of frame.detail.released) drop(vertices);
-        for (const tile of frame.detail.tiles) emit(whole(tile), materials.model(false, "solid"));
+        for (const tile of frame.detail.tiles) emit(whole(tile), materials.low());
       }
-      if (frame.base) layer(frame.base);
+      if (frame.base) layer(frame.base, true);
       if (frame.districts) districts(frame.districts);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       for (const section of frame.layers) layer(section);

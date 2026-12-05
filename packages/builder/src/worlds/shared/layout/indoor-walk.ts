@@ -9,8 +9,9 @@ export const pedestrianDiameter = .65;
 export type Bounds4 = [number, number, number, number];
 export type Pose4 = [number, number, number, number];
 
-// A door out of a room, the room's floor area, and the spot where guests gather: x, z and a depth.
-export interface LocalPassage { door: Point3; bounds: Bounds4; gather?: [number, number, number] | undefined }
+// A door out of a room, the room's floor area, the spot where guests gather (x, z and a depth), and how far in from
+// the door the clear strip runs that a seat's aisle meets (by default 15% of the room's depth).
+export interface LocalPassage { door: Point3; bounds: Bounds4; gather?: [number, number, number] | undefined; apron?: number | undefined }
 export interface LocalStairs { at: Point3; foot: Point3; top: Point3 }
 export interface LocalFloor {
   hallZ: number;
@@ -18,7 +19,7 @@ export interface LocalFloor {
   passages: LocalPassage[];
   stairs?: LocalStairs | undefined;
 }
-export interface WalkPassage { door: Point3; bounds: Bounds4; gather?: [number, number, number] }
+export interface WalkPassage { door: Point3; bounds: Bounds4; gather?: [number, number, number]; apron?: number }
 export interface StairAisle { left: number; right: number; z: number }
 export interface WalkFloor {
   index: number;
@@ -84,9 +85,10 @@ export function projectWalkFloor(local: LocalFloor, index: number, base: number,
   return {
     index, base, sy, stairAisle, hallZ: project([0, 0, local.hallZ])[2],
     aisle: local.aisle && bounds(local.aisle),
-    passages: local.passages.map(({ door, bounds: localBounds, gather }): WalkPassage => {
+    passages: local.passages.map(({ door, bounds: localBounds, gather, apron }): WalkPassage => {
       const [x, , z] = project(door), center = gather && project([gather[0], 0, gather[1]]);
-      return { door: [x, base, z], bounds: bounds(localBounds), ...(gather && center && { gather: [center[0], center[2], gather[2]] as [number, number, number] }) };
+      return { door: [x, base, z], bounds: bounds(localBounds), ...(gather && center && { gather: [center[0], center[2], gather[2]] as [number, number, number] }),
+        ...(apron !== undefined && { apron }) };
     }),
     stairs: local.stairs && { ...local.stairs, at: project(local.stairs.at),
       foot: project(local.stairs.foot), top: project(local.stairs.top) },
@@ -120,7 +122,7 @@ function toHall(point: WalkPoint, floor: WalkFloor, outside: boolean): { nodes: 
       // Leave the chair sideways, then follow its furniture aisle to the room opening.
       add([aisleX, floor.base, z], "aisle");
     }
-    const apron = room.door[2] + side * Math.min((f - n) * .15, Math.abs(z - room.door[2]));
+    const apron = room.door[2] + side * Math.min(room.apron ?? (f - n) * .15, Math.abs(z - room.door[2]));
     if (!outside && aisleX !== undefined && Number.isFinite(aisleX))
       add([aisleX, floor.base, apron], "aisle");
     // A seat reaches the street door of its own room along its aisle and the strip in front.

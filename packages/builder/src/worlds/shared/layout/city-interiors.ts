@@ -35,7 +35,7 @@ export function plant(m: MeshSink, x: number, z: number, y = 0, size = 1): void 
   m.box(x, y, z, 0.43 * size, 0.42 * size, 0.43 * size, "#c48c6e");
   m.crown(x, y + 0.34 * size, z, 0.39 * size, 0.7 * size, "#74a080");
 }
-function rug(m: MeshSink, x: number, z: number, w: number, d: number, col: string): void {
+export function rug(m: MeshSink, x: number, z: number, w: number, d: number, col: string): void {
   m.ground(x, z, w, d, 0.145, col);
   m.ground(x, z, w - 0.16, d - 0.16, 0.151, "#ead5ab");
   m.ground(x, z, w - 0.25, d - 0.25, 0.16, col);
@@ -60,7 +60,7 @@ function bed(m: MeshSink, x: number, z: number, room: PlanRoom, col: string): Be
   m.box(side, 0.85, z - 0.79, 0.37, 0.27, 0.32, "#f1cf85");
   return beds;
 }
-function living(m: MeshSink, x: number, z: number): void {
+export function living(m: MeshSink, x: number, z: number): void {
   rug(m, x, z + 0.28, 3.65, 2.81, "#91aaa0");
   m.box(x, 0.19, z - 0.94, 2.86, 0.38, 1.07, "#a26c59");
   m.box(x, 0.52, z - 1.27, 2.93, 0.61, 0.32, "#ce8c70");
@@ -73,7 +73,7 @@ function living(m: MeshSink, x: number, z: number): void {
   m.box(x - 0.31, 0.74, z + 0.57, 0.42, 0.065, 0.33, "#79a59e");
   plant(m, x + 2.07, z - 1.32, 0, 1.13);
 }
-function kitchen(m: MeshSink, x: number, z: number): void {
+export function kitchen(m: MeshSink, x: number, z: number): void {
   m.box(x - 0.65, 0.14, z - 1.47, 3.07, 0.85, 0.96, "#85a39a");
   m.box(x - 0.65, 0.95, z - 1.47, 3.2, 0.11, 1.05, "#eddfc5");
   m.box(x - 0.09, 1.066, z - 1.48, 0.83, 0.025, 0.65, "#8d9f9d");
@@ -86,7 +86,7 @@ function kitchen(m: MeshSink, x: number, z: number): void {
   m.box(x, 0.75, z + 0.48, 1.88, 0.13, 1.12, "#d7b47f");
   m.oval(x, 0.9, z + 0.49, 0.24, 0.18, "#a16e55");
 }
-function desk(m: MeshSink, x: number, z: number, school: boolean, child: boolean): void {
+export function desk(m: MeshSink, x: number, z: number, school: boolean, child: boolean): void {
   const w = school ? 1.08 : 1.61,
     top = school && child ? 0.82 : 0.91;
   for (const side of [-1, 1]) m.box(x + side * (w / 2 - 0.13), 0.14, z, 0.12, top - 0.14, 0.67, "#847b69");
