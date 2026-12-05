@@ -5,6 +5,7 @@ import type { MeshSink } from "./city-solids.ts";
 import { bedPillows, modernBedding } from "./city-beds.ts";
 import { chair, furnishRoom, kitchen, living, plant, rug } from "./city-interiors.ts";
 import type { Bed, InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts";
+import { furnishPeriod, isPeriodRoom } from "./plan-furnish-period.ts";
 import { standingSpots } from "./plan-standing.ts";
 import type { Block, RoomWalk, Spot } from "./plan-standing.ts";
 
@@ -14,7 +15,7 @@ export interface PlanSlot { index: number; i: number; width: number; depth: numb
 export interface PlanFurnished { label: string; seats: InteriorSeat[]; beds: Bed[] }
 export interface Area { m: MeshSink; w: number; d: number; back: number; front: number }
 
-const HOME = new Set(["living", "apartment", "kitchen", "bath", "bedroom"]);
+const HOME = new Set(["living", "apartment", "kitchen", "bath", "bedroom", "wc", "attic"]);
 
 /** A home room's furniture, or undefined for any other room. */
 export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, slot: PlanSlot): PlanFurnished | undefined {
@@ -23,6 +24,11 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
   if (roman && place.kind !== "house") return undefined;
   const { m, w, back, front } = area, deep = front - back;
   if (roman) return furnishRoom(m, place, room, { index: slot.index, i: slot.i, x: 0, z: back + deep / 2, rw: w, far: back, outerRight: w / 2, roman });
+  if (isPeriodRoom(room)) {
+    // A closet has no strip to keep clear: its door opens straight onto the hall.
+    const closet = !!room.closet || room.type === "wc";
+    return { label: furnishPeriod({ ...area, front: closet ? area.d / 2 - .15 : front, walk: slot.walk }, room, place.finish).label, seats: [], beds: [] };
+  }
   if (room.type === "bedroom") return bedroom(area, room, slot.index + slot.i, slot.walk);
   switch (room.type) {
     case "living": case "apartment":

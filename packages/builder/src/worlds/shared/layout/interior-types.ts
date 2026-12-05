@@ -54,6 +54,27 @@ export interface PlanRoom {
   sleepers?: Person[] | undefined;
   // Its share of a footprint floor's area: by default one, and a quarter more for each person.
   share?: number | undefined;
+  // A small room (a WC, a shower room) carved from the hall-side corner of the next room on its floor, with a door of
+  // its own onto the hall, instead of a cell of its own.
+  closet?: boolean | undefined;
+  // Opens onto the room beside it toward the street through wide sliding doors: rooms en suite.
+  suite?: boolean | undefined;
+  // Which of its type's furniture sets the room takes ("front": a hearth, "dining": a long table), where its type has
+  // more than one.
+  set?: string | undefined;
+}
+
+// What a skin dresses a building's interior in: looks only, nothing anyone stands on or walks around.
+export interface InteriorFinish {
+  // Floor colour by room type.
+  floors?: Readonly<Record<string, string>> | undefined;
+  // The seams of wide plank floors, in rooms with wooden floors.
+  planks?: string | undefined;
+  // A hall paved in two colours of stone, as a chequerboard.
+  hall?: readonly [string, string] | undefined;
+  // Wall tiles behind a kitchen's counter and in wet rooms, and the timber of beams and trusses.
+  tiles?: string | undefined;
+  beams?: string | undefined;
 }
 
 export interface PlanLabel { name: string; at: Point3 }
@@ -68,6 +89,7 @@ export interface InteriorPlace {
   cityArchitecture?: string | undefined;
   unitSites: readonly { cityArchitecture?: string | undefined }[];
   plan: { floors: readonly (readonly PlanRoom[])[] };
+  finish?: InteriorFinish | undefined;
 }
 // A building placed in the street: a household or venue plan, or (with a child skin) a nested building layout.
 export interface CutawayPlace extends InteriorPlace {

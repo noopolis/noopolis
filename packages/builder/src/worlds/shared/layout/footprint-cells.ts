@@ -4,6 +4,7 @@
 // hall, a council hall) takes whole columns from the hall to the outer wall. Rooms take cells in order, nearest the
 // hall and the street door first; a room with people only takes a cell its walk can reach. Without columns (a
 // station's concourse) each room is one strip of the band, its width by its share. Pure geometry in the plan frame.
+import { carveCloset, closetHosts } from "./footprint-closets.ts";
 import { isHallRoom } from "./hall-interiors.ts";
 import { lineInside, rectInside } from "./footprint-geometry.ts";
 import type { Point2, Rect } from "./footprint-geometry.ts";
@@ -214,12 +215,26 @@ export function fitFloor(frame: PlaceFrame, rooms: readonly PlanRoom[]): FloorFi
   const used = new Set<Slot>();
   let placed = 0;
   for (const [i, room] of rooms.entries()) {
-    if (slots[i]) { placed = i + 1; continue; }
+    if (slots[i] || room.closet) { placed = i + 1; continue; }
     const cell = cells.find((c) => !used.has(c) && (c.served || !occupied(room)) && seats(room, c) >= room.people.length);
     if (!cell) break;
     used.add(cell);
     slots[i] = cell;
     placed = i + 1;
+  }
+  // Closets are carved from the room after them, or take a cell of their own where none holds them.
+  for (const [i, room] of rooms.entries()) {
+    if (i >= placed || !room.closet) continue;
+    let carved = false;
+    for (const [host, far] of closetHosts(rooms, i, placed, (j) => !!slots[j])) {
+      const cut = carveCloset(frame, slots[host]!, room, grid.doors, far);
+      if (!cut) continue;
+      [slots[host], slots[i], carved] = [cut.host, { ...cut.closet, served: true, usable: true }, true];
+      break;
+    }
+    const cell = carved ? undefined : cells.find((c) => !used.has(c));
+    if (cell) used.add(slots[i] = cell);
+    else if (!carved) placed = i;
   }
   if (placed < rooms.length) return { ...strips(frame, rooms), placed, free: 0 };
   const lanes: Rect[] = [];

@@ -36,6 +36,9 @@ export interface FootprintInput<R> {
   fill?: boolean;
 }
 
+// What fixes a footprint's grid: its outline, door, height, kind and scale.
+export type FootprintShape = Pick<FootprintInput<unknown>, "rings" | "door" | "base" | "eave" | "kind" | "scale" | "storeys" | "rows">;
+
 /** How many storeys a building holds from its floor to its eave. */
 export const storeysOf = (base: number, eave: number): number =>
   Math.max(1, Math.round(Math.max(STOREY, eave - base) / STOREY - (GROUND - 1)));
@@ -57,7 +60,7 @@ interface Footing { origin: Point2; yaw: number; ring: Point2[]; door: Point2; w
 
 // The plan frame of a footprint: its origin, its heading along the long side with the street door at -x, and the
 // footprint about the origin.
-function footingOf(input: FootprintInput<unknown>): Footing {
+function footingOf(input: FootprintShape): Footing {
   const outer = input.rings[0] ?? [];
   const { u, v, lo, hi } = orientedBox(outer);
   const mid: Point2 = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
@@ -157,9 +160,8 @@ export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>, arri
 const spares = <R>(input: FootprintInput<R>, floor: number, count: number): R[] =>
   Array.from({ length: count }, (_, slot) => input.spare(floor, slot));
 
-// The hall, columns and the place's own floors at one interior scale.
-function* build<R extends PlanRoom>(input: FootprintInput<R>, { origin, yaw, ring, door, width }: Footing, scale: number):
-  WorkSteps<{ frame: PlaceFrame; floors: R[][]; cramped: boolean }> {
+// The hall line and the interior scale of a footprint at one scale: one row of rooms beside the hall or two either side.
+function layoutOf(input: FootprintShape, { ring, door, width }: Footing, scale: number): FootprintLayout {
   const [rw, rd] = nominalRoom(input.kind);
   const hallWidth = HALL * scale, side = door[1] < 0 ? -1 : 1;
   const rows: 1 | 2 = input.rows ?? (width >= 1.6 * rd * scale + hallWidth ? 2 : 1);
@@ -176,10 +178,24 @@ function* build<R extends PlanRoom>(input: FootprintInput<R>, { origin, yaw, rin
   // The hall may stand in from the side; the rooms beside it must still be a room deep.
   const zs = ring.map((p) => p[1]), deepest = Math.max(hallZ - hallWidth / 2 - Math.min(...zs), Math.max(...zs) - hallZ - hallWidth / 2);
   const k = Math.min(scale, deepest / (NARROW + .05));
-  const layout: FootprintLayout = {
-    scale: k, room: [rw, rd], rows, hall: [hallZ - hallWidth / 2, hallZ + hallWidth / 2], hallRun,
-    stairX: hallRun[1] - 1.1 * STAIR_SCALE * k,
-  };
+  return { scale: k, room: [rw, rd], rows, hall: [hallZ - hallWidth / 2, hallZ + hallWidth / 2], hallRun, stairX: hallRun[1] - 1.1 * STAIR_SCALE * k };
+}
+
+export interface FootprintGrid { storeys: number; rows: 1 | 2; cells: number }
+
+/** The grid a footprint's floors start from before any room asks for more: its storeys, rows and how many cells a
+ * floor has (columns about a room wide), so a place can fit its rooms to it. */
+export function footprintGrid(input: FootprintShape): FootprintGrid {
+  const footing = footingOf(input), layout = layoutOf(input, footing, Math.min(input.scale, footing.width / (HALL + NARROW + .1)));
+  const bare: PlaceFrame = { x: 0, z: 0, yaw: 0, rings: [footing.ring], levels: [], layout };
+  const frame: PlaceFrame = { ...bare, layout: { ...layout, columns: baseColumns(bare) } };
+  return { storeys: input.storeys ?? storeysOf(input.base, input.eave), rows: layout.rows, cells: fitFloor(frame, []).free };
+}
+
+// The hall, columns and the place's own floors at one interior scale.
+function* build<R extends PlanRoom>(input: FootprintInput<R>, footing: Footing, scale: number):
+  WorkSteps<{ frame: PlaceFrame; floors: R[][]; cramped: boolean }> {
+  const layout = layoutOf(input, footing, scale), { origin, yaw, ring } = footing;
   let frame: PlaceFrame = { x: origin[0], z: origin[1], yaw, rings: [ring], levels: [], layout };
   if (input.fill !== false) frame = yield* columned(frame, input.floors);
   const floors: R[][] = [];
@@ -198,14 +214,20 @@ function* build<R extends PlanRoom>(input: FootprintInput<R>, { origin, yaw, rin
   return { frame, floors, cramped };
 }
 
-// The columns each band is cut into: about a room wide, narrower where the busiest floor needs more rooms on it.
-function* columned(frame: PlaceFrame, floors: readonly (readonly PlanRoom[])[]): WorkSteps<PlaceFrame> {
-  const { layout } = frame, k = layout.scale;
-  const extents = bandsOf(frame).map((band) => {
+// How far each band runs along the hall, where it is a room deep.
+function bandExtents(frame: PlaceFrame): number[] {
+  const k = frame.layout.scale;
+  return bandsOf(frame).map((band) => {
     const xs = partsIn(frame, [-Infinity, Infinity, band.z[0], band.z[1]]).flat().map((p) => p[0]);
     return Math.abs(band.z[1] - band.z[0]) >= NARROW * k && xs.length ? Math.max(...xs) - Math.min(...xs) : 0;
   });
-  const columns = extents.map((length) => length ? Math.max(1, Math.round(length / (layout.room[0] * k))) : 0);
+}
+const baseColumns = (frame: PlaceFrame): number[] =>
+  bandExtents(frame).map((length) => length ? Math.max(1, Math.round(length / (frame.layout.room[0] * frame.layout.scale))) : 0);
+
+// The columns each band is cut into: about a room wide, narrower where the busiest floor needs more rooms on it.
+function* columned(frame: PlaceFrame, floors: readonly (readonly PlanRoom[])[]): WorkSteps<PlaceFrame> {
+  const { layout } = frame, k = layout.scale, extents = bandExtents(frame), columns = baseColumns(frame);
   const busiest = floors.reduce<readonly PlanRoom[]>((most, rooms) => rooms.length > most.length ? rooms : most, []);
   let next: PlaceFrame = { ...frame, layout: { ...layout, columns } };
   for (let tries = 0; tries < 24; tries++) {
