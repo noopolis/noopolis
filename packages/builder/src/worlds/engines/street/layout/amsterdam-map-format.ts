@@ -101,31 +101,44 @@ export function encodeRun(points: readonly (readonly [number, number])[], out: n
 
 /** Reads the runs `encodeRun` wrote, one point list each. */
 export function decodeRuns(data: readonly number[]): [number, number][][] {
-  const runs: [number, number][][] = [];
+  return [...eachRun(data)];
+}
+
+/** The runs one at a time, for a reader that pauses between them. */
+export function* eachRun(data: readonly number[]): Generator<[number, number][], void, void> {
   for (let i = 0; i < data.length;) {
-    const count = data[i++] ?? 0, run: [number, number][] = [];
-    let x = 0, z = 0;
-    for (let j = 0; j < count; j++) {
-      x += data[i++] ?? 0;
-      z += data[i++] ?? 0;
-      run.push([x / MAP_QUANTUM, z / MAP_QUANTUM]);
-    }
-    runs.push(run);
+    const [run, next] = readRun(data, i);
+    yield run;
+    i = next;
   }
-  return runs;
 }
 
 /** Reads ring groups: a ring count, then that many runs. */
 export function decodeRingGroups(data: readonly number[]): [number, number][][][] {
-  const groups: [number, number][][][] = [];
+  return [...eachRingGroup(data)];
+}
+
+/** The ring groups one at a time. */
+export function* eachRingGroup(data: readonly number[]): Generator<[number, number][][], void, void> {
   for (let i = 0; i < data.length;) {
     const rings = data[i++] ?? 0, group: [number, number][][] = [];
     for (let r = 0; r < rings; r++) {
-      const count = data[i] ?? 0;
-      group.push(decodeRuns(data.slice(i, i + 1 + count * 2))[0] ?? []);
-      i += 1 + count * 2;
+      const [run, next] = readRun(data, i);
+      group.push(run);
+      i = next;
     }
-    groups.push(group);
+    yield group;
   }
-  return groups;
+}
+
+// The run starting at `at` and where the next starts.
+function readRun(data: readonly number[], at: number): [run: [number, number][], next: number] {
+  const count = data[at] ?? 0, run: [number, number][] = [];
+  let x = 0, z = 0, i = at + 1;
+  for (let j = 0; j < count; j++) {
+    x += data[i++] ?? 0;
+    z += data[i++] ?? 0;
+    run.push([x / MAP_QUANTUM, z / MAP_QUANTUM]);
+  }
+  return [run, i];
 }
