@@ -24,8 +24,9 @@ export function rainImpact(x: number, z: number, ground: number, ceiling: number
   return ground;
 }
 
+// `rainfall` is the most rain anywhere; `rainAt` the rain level at a world point (where a front or shower is).
 export type RainField = (t: number, rainfall: number, wind: number, windX: number, windZ: number, light: number,
-  view: ViewWindow) => WeatherStream | undefined;
+  view: ViewWindow, rainAt?: (x: number, z: number) => number) => WeatherStream | undefined;
 
 const capacity = 1600;
 
@@ -42,7 +43,7 @@ export function rainField(scene: WeatherScene, random: Random, unit: number): Ra
   let slant = 0;
   const metre = 1 / unit, base = groundAt((bounds[0] + bounds[1]) / 2, (bounds[2] + bounds[3]) / 2);
   let lastX = NaN, lastZ = NaN;
-  return (t, rainfall, wind, windX, windZ, light, view) => {
+  return (t, rainfall, wind, windX, windZ, light, view, rainAt) => {
     out.count = 0;
     // Fine angular increments share the physical roof queries across redraws.
     // Positions and collision use exactly the same slant.
@@ -57,12 +58,16 @@ export function rainField(scene: WeatherScene, random: Random, unit: number): Ra
     const across = view.across, far = clamp((across * unit - 120) / 1400);
     // Drops start high enough to cross the view and never below the roofs.
     const column = Math.max(ceiling - base + 1.5, Math.min(across * (.3 - .2 * far), 900 * metre));
-    const active = rainfall ** .8, r = .57 + .20 * light, g = .68 + .19 * light, b = .81 + .16 * light;
-    const length = Math.max(.1, across / 40) * (.6 + .55 * rainfall), strength = (.34 + .43 * rainfall) * (1 - .65 * far);
+    const r = .57 + .20 * light, g = .68 + .19 * light, b = .81 + .16 * light, reach = Math.max(.1, across / 40);
     for (let j = j0; j < j0 + rows; j++) for (let i = i0; i < i0 + cols; i++) {
-      if (cellHash(seed, i, j, level, 1) > active) continue;
+      const pick = cellHash(seed, i, j, level, 1);
+      if (pick > rainfall ** .8) continue;
       const x = (i + cellHash(seed, i, j, level, 2)) * cell, z = (j + cellHash(seed, i, j, level, 3)) * cell;
       if (x < view.x0 || x > view.x1 || z < view.z0 || z > view.z1) continue;
+      // A drop falls only where the band or a shower is raining.
+      const here = rainAt ? Math.min(rainfall, rainAt(x, z)) : rainfall;
+      if (here < .015 || pick > here ** .8) continue;
+      const length = reach * (.6 + .55 * here), strength = (.34 + .43 * here) * (1 - .65 * far);
       const key = cellKey(level, i, j);
       let floor = floors.get(key);
       if (floor === undefined) floors.set(key, (floor = land(x, z) ? groundAt(x, z) : NaN));

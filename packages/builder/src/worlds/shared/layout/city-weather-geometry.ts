@@ -1,7 +1,10 @@
+import type { WeatherReading } from "@noopolis/model";
+
 export { at } from "./array-at.ts";
 
-// The weather state a frame carries: values run 0 to 1, the wind direction in degrees.
-export interface WeatherState { cloud: number; rain: number; sun: number; wet: number; wind: number; direction: number }
+// The weather a frame carries: six levels 0 to 1 and the wind direction in degrees, and what a climate adds (fog,
+// gusts, the deck's share, a front and shower cells; see weatherAt in @noopolis/model).
+export type WeatherState = WeatherReading;
 
 // A stream of seven floats per vertex (x, y, z, r, g, b, alpha); the first `count` are active.
 export interface WeatherStream { data: Float32Array; count: number; revision: number; closed?: boolean }
@@ -25,6 +28,10 @@ export type Random = () => number;
 export const clamp = (v: number, lo = 0, hi = 1): number => Math.max(lo, Math.min(hi, v));
 export const fract = (value: number): number => value - Math.floor(value);
 export const tau = Math.PI * 2;
+export const smooth = (lo: number, hi: number, v: number): number => {
+  const x = clamp((v - lo) / (hi - lo));
+  return x * x * (3 - 2 * x);
+};
 
 export function stream(capacity: number): WeatherStream {
   return { data: new Float32Array(capacity * 7), count: 0, revision: 0 };

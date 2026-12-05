@@ -69,8 +69,9 @@ void main(){
   gl_FragColor=vec4(skyTint(ink),atmospherePass==2 ? coverage : opacity);
 }`;
 
-// The sky over a lit surface: moving cloud shadows (a coverage texture on the ground, cast along the sun), wet
-// darkening near the ground and haze that thickens with distance from the camera. `glsl3` picks in/out and texture().
+// The sky over a lit surface: moving cloud shadows (red of a texture on the ground, cast along the sun), wet darkening
+// near the ground where it is wet (green) and haze that thickens with distance from the camera. `glsl3` picks in/out
+// and texture().
 // With the uniforms at zero the colour passes through unchanged.
 export function skyVertexChunk(glsl3: boolean): string {
   return `uniform vec4 skyShadowFrame;
@@ -89,12 +90,13 @@ uniform vec4 skyHaze;
 uniform vec2 skyShade;
 ${glsl3 ? "in" : "varying"} vec4 skyCoord;
 vec3 skyTint(vec3 c){
-  if(skyShade.x>0.){
+  if(skyShade.x+skyShade.y>0.){
     vec2 uv=skyCoord.xy;
     float inside=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
-    c*=1.-skyShade.x*inside*${glsl3 ? "texture" : "texture2D"}(skyShadow,uv).r;
+    vec2 s=${glsl3 ? "texture" : "texture2D"}(skyShadow,clamp(uv,0.,1.)).rg;
+    c*=1.-skyShade.x*inside*s.r;
+    c*=1.-skyShade.y*s.g*(.45+.55*clamp(1.-skyCoord.w*.35,0.,1.));
   }
-  c*=1.-skyShade.y*(.45+.55*clamp(1.-skyCoord.w*.35,0.,1.));
   return mix(c,skyHaze.rgb,skyHaze.a*(1.-exp(-max(skyCoord.z,0.))));
 }`;
 }
