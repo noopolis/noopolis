@@ -108,8 +108,8 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   as it was (the contract kit checks it); abandoned steps release what they took in a `finally`. Heavy work does not
   belong at module scope in the entry chunk: build it on first use.
 - The live session input compiles on a worker (`simulation/live/session-compiler.ts`, the same `prepareSession`
-  the page would run; `session-compile.test.ts` checks byte-identical input for every registry entry), after the
-  world's layers. A built worker keeps compiled inputs in IndexedDB, keyed by its own code and the design. The
+  the page would run; `session-compile.test.ts` checks byte-identical input for every registry entry), once the
+  layout layer is in, while the meshes mount. A built worker keeps compiled inputs in IndexedDB, keyed by its own code and the design. The
   offline file carries the worker as a blob (`scripts/vite-static.ts`).
 - The Simfile and Spawnfile engine payload is `#engine-payload`: the JSON at once in Node, a lazy chunk in
   browsers. Call `loadEngine()` before any synchronous engine function in browser code.

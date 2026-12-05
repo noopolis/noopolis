@@ -1,6 +1,5 @@
-// The page's side of the session compile worker: one worker for the page, started by the first request (starting
-// it while the world loads slowed the meshes on a busy machine and won nothing on the live layer), and a request
-// per design. Where workers are missing (plain Node) or the worker fails,
+// The page's side of the session compile worker: one worker for the page, started by the first request (once the
+// layout is in), and a request per design. Where workers are missing (plain Node) or the worker fails,
 // the design compiles in place with the same function.
 import type { Society } from "@noopolis/model";
 import { prepareLoadedSession, type CompileReply, type CompileRequest, type PreparedInput } from "./session-compile.ts";
