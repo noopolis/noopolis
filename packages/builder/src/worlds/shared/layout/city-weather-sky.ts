@@ -133,7 +133,8 @@ export function createSky(scene: WeatherScene, random: Random, unit: number): Sk
     frame.hazeDensity = 3 * unit / metres;
     const day = w.light, h = frame.haze;
     h[0] = .06 + day * (.62 - .16 * storm); h[1] = .08 + day * (.64 - .15 * storm); h[2] = .13 + day * (.66 - .13 * storm);
-    h[3] = Math.min(.66, .12 + .3 * w.rain + .3 * mist);
+    // At night the haze is dark and veils less, so lit windows still carry through it.
+    h[3] = Math.min(.66, .12 + .3 * w.rain + .3 * mist) * (.6 + .4 * w.light);
     frame.wet = .22 * clamp(w.wet);
   }
 
