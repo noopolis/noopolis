@@ -33,7 +33,9 @@ const STONE = palette("#b3a891", "#a39780");
 const CHURCH = palette("#4a3f37", "#3b342f", "#57493e");
 const WORKS = palette("#5c5450", "#6b5c52", "#4f4a47");
 const BOATS = palette("#2c4a3c", "#24384c", "#1f332c", "#3b4c5e", "#4b2a28");
-const STATION = palette("#8a3b2b");
+// Centraal's Cuypers brick, and its train sheds' steel and glass (from photographs of the station).
+const STATION = palette("#86463a");
+const SHED_STEEL = rgb("#4f585f"), SHED_GLASS = rgb("#b7c1c9");
 const RUIN = palette("#6e6862");
 const SLATES = palette("#363a40", "#4a3833", "#2f353b", "#7a3b2e", "#5a3a30");
 const FLATS = palette("#4a4744", "#55514c", "#3f3d3b");
@@ -126,10 +128,12 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building):
     && size < GABLE_AREA;
   const gable = ridged && building.rings.length === 1 ? gableOf(outer, top, floor, part) : undefined;
   const lower = !boat && building.base === 0 && ["house", "shop", "works"].includes(outline.use);
+  // A train shed wears its own steel and glass, not its station's brick and slate.
+  const shed = !!building.shed;
   return {
-    building, floor, top, ...(gable && { gable }), ...(spire && { spire }), wall: wallColor(outline, seed), style: facadeStyle(outline),
-    seed, area: size, group: part ? outline.index : -1,
-    roof: boat ? pick(BOAT_ROOF, seed) : gable || spire ? pick(SLATES, seed >>> 5) : pick(FLATS, seed >>> 5),
+    building, floor, top, ...(gable && { gable }), ...(spire && { spire }), wall: shed ? SHED_STEEL : wallColor(outline, seed),
+    style: facadeStyle(shed ? building : outline), seed, area: size, group: part ? outline.index : -1,
+    roof: shed ? SHED_GLASS : boat ? pick(BOAT_ROOF, seed) : gable || spire ? pick(SLATES, seed >>> 5) : pick(FLATS, seed >>> 5),
     band: lower ? floor + STOREY : -Infinity,
   };
 }

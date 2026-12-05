@@ -10,6 +10,7 @@ const NARROWEST = 0.7;
 const SMALL_HOUSE = 140, LARGE_BAY = 1.25;
 
 export function facadeStyle(building: MapBuilding): FacadeStyleId {
+  if (building.shed) return FacadeStyle.blank;
   switch (building.use) {
     case "houseboat": return FacadeStyle.boat;
     case "church": return FacadeStyle.church;

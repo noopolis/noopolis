@@ -23,4 +23,6 @@ export interface MapBuilding {
   partOf?: number;
   // Drawn nowhere: it lies across or inside buildings the map draws (amsterdam-map-settle.ts).
   hidden?: true;
+  // A train shed: a roof of steel and glass high over the tracks, with no walls or windows (amsterdam-map-data.ts).
+  shed?: true;
 }
