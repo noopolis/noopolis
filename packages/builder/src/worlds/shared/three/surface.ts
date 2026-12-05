@@ -20,7 +20,7 @@ export interface Surface {
 export function createSurface(canvas: HTMLCanvasElement): Surface | null {
   let renderer: WebGLRenderer;
   try {
-    renderer = new WebGLRenderer({ canvas, antialias: qualityProfile().antialias, alpha: true });
+    renderer = new WebGLRenderer({ canvas, antialias: qualityProfile().antialias, alpha: true, stencil: true });
   } catch {
     return null;
   }
