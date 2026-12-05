@@ -13,7 +13,7 @@ import { blockRing } from "./amsterdam-backdrop-blocks.ts";
 
 export const GROUND_TILE = 192, HOUSE_TILE = 96;
 // Buildings indexed per step.
-const CHUNK = 3000;
+const CHUNK = 1500;
 
 export interface GroundItems { outline: boolean; water: number[]; cover: number[]; ways: number[]; rails: number[] }
 type Box = [number, number, number, number];

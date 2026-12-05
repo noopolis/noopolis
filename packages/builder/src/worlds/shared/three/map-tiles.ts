@@ -100,6 +100,8 @@ export interface TileOptions {
   budget?: number;
   // Milliseconds of building per frame; one tile is always built when any is missing.
   slice?: number;
+  // Frames a tile may go undrawn before it is dropped even under the budget.
+  idle?: number;
   now?: () => number;
 }
 
@@ -112,6 +114,7 @@ export class MapTiles {
   readonly source: TileSource;
   private readonly budget: number;
   private readonly slice: number;
+  private readonly idle: number;
   private readonly now: () => number;
   private readonly resident = new Map<number, Resident>();
   private readonly boxes = new Map<number, TileBox | null>();
@@ -125,10 +128,11 @@ export class MapTiles {
   private builds = 0;
   private worst = 0;
 
-  constructor(source: TileSource, { budget = 3_500_000, slice = 6, now = () => globalThis.performance.now() }: TileOptions = {}) {
+  constructor(source: TileSource, { budget = 3_500_000, slice = 6, idle = 300, now = () => globalThis.performance.now() }: TileOptions = {}) {
     this.source = source;
     this.budget = budget;
     this.slice = slice;
+    this.idle = idle;
     this.now = now;
     this.ready = !source.prepare;
     this.grids = source.levels.map(({ size }) => ({
@@ -234,14 +238,15 @@ export class MapTiles {
     return this.ready;
   }
 
-  // Drops the least recently drawn tiles not in this frame until the set fits; true when it still does not, and
-  // then the frame builds no more (the tiles in view overrun the budget by at most the last one built).
+  // Drops the tiles left undrawn too long, then the least recently drawn ones not in this frame until the set fits;
+  // true when it still does not, and then the frame builds no more (the tiles in view overrun the budget by at most
+  // the last one built). Tiles of a level that stands in for another are kept.
   private evict(frame: number, released: MapTile[]): boolean {
-    if (this.total <= this.budget) return false;
+    if (this.total <= this.budget && frame % 30) return false;
     const old = [...this.resident].filter(([key, held]) => held.used < frame && !this.pinned.has(Math.floor(key / LEVEL)))
       .sort((a, b) => a[1].used - b[1].used);
     for (const [key, held] of old) {
-      if (this.total <= this.budget) break;
+      if (this.total <= this.budget && frame - held.used <= this.idle) break;
       this.resident.delete(key);
       this.total -= held.tile.vertices;
       released.push(held.tile);
