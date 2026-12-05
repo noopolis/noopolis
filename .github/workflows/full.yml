@@ -1,11 +1,7 @@
-name: Verify
-# Minutes are scarce on a private repository: pushes to main do not run CI; pull requests do, main runs once a night,
-# and a newer push to the same branch cancels the run it replaces.
+name: Full verify
+# The whole suite (build, dependency rules, lint, types, unit and browser tests, golden renders) costs about 45
+# runner minutes, so it runs only when started by hand. Every push runs compile.yml instead.
 on:
-  pull_request:
-    paths-ignore: ['**/*.md', 'docs/**']
-  schedule:
-    - cron: '0 3 * * *'
   workflow_dispatch:
     inputs:
       update_snapshots:
