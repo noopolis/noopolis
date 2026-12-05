@@ -1,6 +1,6 @@
 // Growing vertex buffers for the Amsterdam backdrop: six floats (x, y, z, r, g, b) with flat polygons cut by
-// earcut, and the ten-float facade vertices of its walls. Colours are 0 to 1, multiplied by a light factor the way
-// city solids shade their faces.
+// earcut, the ten-float facade vertices of its walls and the seven-float ground vertices (ground-shader.ts) in
+// layers. Colours are 0 to 1, multiplied by a light factor the way city solids shade their faces.
 import { ShapeUtils, Vector2 } from "three";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 
@@ -36,7 +36,7 @@ class Floats {
   }
 
   // Room for n more floats: the array to write and where to start.
-  protected room(n: number): [Float32Array, number] {
+  room(n: number): [Float32Array, number] {
     if (this.size + n > this.data.length) {
       const grown = new Float32Array(this.data.length * 2);
       grown.set(this.data);
@@ -67,6 +67,54 @@ export class FacadeSink extends Floats {
     d[i + 7] = up;
     d[i + 8] = roof;
     d[i + 9] = code;
+  }
+}
+
+// Flat ground in layers drawn one after another (amsterdam-ground.ts): each piece names its layer, surface and the
+// angle its bricks run along; the result holds the layers in order and where each starts.
+export class GroundSink {
+  private readonly layers: Floats[];
+
+  constructor(layers: number, capacity = 1 << 14) {
+    this.layers = Array.from({ length: layers }, () => new Floats(capacity));
+  }
+
+  vertex(layer: number, x: number, y: number, z: number, [r, g, b]: Rgb, surface: number): void {
+    const [d, i] = this.layers[layer]!.room(7);
+    d[i] = x;
+    d[i + 1] = y;
+    d[i + 2] = z;
+    d[i + 3] = r;
+    d[i + 4] = g;
+    d[i + 5] = b;
+    d[i + 6] = surface;
+  }
+
+  triangle(layer: number, a: Point3, b: Point3, c: Point3, color: Rgb, surface: number): void {
+    for (const p of [a, b, c]) this.vertex(layer, p[0], p[1], p[2], color, surface);
+  }
+
+  // Four corners in order around the quad.
+  quad(layer: number, a: Point3, b: Point3, c: Point3, d: Point3, color: Rgb, surface: number): void {
+    this.triangle(layer, a, b, c, color, surface);
+    this.triangle(layer, a, c, d, color, surface);
+  }
+
+  // A flat polygon at height y: the first ring is the outline, the others its holes.
+  polygon(layer: number, rings: readonly (readonly Point2[])[], y: number, color: Rgb, surface: number): void {
+    for (const [a, b, c] of triangulate(rings)) this.triangle(layer, [a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], color, surface);
+  }
+
+  // The layers one after another, and the vertex each starts at, then the end.
+  result(): { ground: Float32Array; layers: number[] } {
+    const ground = new Float32Array(this.layers.reduce((sum, layer) => sum + layer.floats, 0)), layers = [0];
+    let at = 0;
+    for (const layer of this.layers) {
+      ground.set(layer.result(), at);
+      at += layer.floats;
+      layers.push(at / 7);
+    }
+    return { ground, layers };
   }
 }
 

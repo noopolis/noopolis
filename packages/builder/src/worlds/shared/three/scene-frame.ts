@@ -3,7 +3,7 @@
 // (each at an opacity, with the robots seated in it) and the weather. The view builds it from the scene
 // meshes; the renderer only uploads and draws it.
 import type { AxisView, Vec3 } from "./axis-camera.ts";
-import type { MapTile } from "./map-tiles.ts";
+import type { LightMap, MapTile } from "./map-tiles.ts";
 import type { SkyFrame } from "../layout/city-weather-sky.ts";
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
@@ -97,6 +97,8 @@ export interface TileDraw {
 // scene: their spans of their tiles, faint, and their contours as line segments.
 export interface BackdropDraw {
   tiles: readonly TileDraw[];
+  // The map's baked night light, once there is one.
+  light?: LightMap | null;
   released: readonly MapTile[];
   ghosts: { tiles: readonly TileDraw[]; lines: Vertices | null } | null;
 }

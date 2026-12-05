@@ -1,20 +1,24 @@
-// Draws a SceneFrame with three.js, in the frame's order: the backdrop's tiles (their walls through the facade
-// shader), the base model, district outlines and titles, moving bodies, each cutaway section with the robots seated
+// Draws a SceneFrame with three.js, in the frame's order: the backdrop's ground, layer by layer across all its tiles
+// (each layer over the last whatever its depth), the backdrop's tiles (their walls through the facade shader), the base model, district outlines and titles, moving bodies, each cutaway section with the robots seated
 // in it, the backdrop's ghosts (a hair toward the viewer, so they never fight the walls and ground they lie on), then the weather, all in the axis camera with one depth buffer. A backdrop tile is
 // uploaded once and its arrays dropped; its buffers go when the frame hands the tile back, or on dispose.
 // A section below full opacity lays down its depth first and then blends its colour once over exactly
 // that depth, so a fading cover never shows its own trim through a wall.
-import { LineSegments, Matrix4, Mesh, Scene, type BufferGeometry, type Material, type Object3D } from "three";
+import {
+  ClampToEdgeWrapping, DataTexture, LinearFilter, LineSegments, Matrix4, Mesh, RGFormat, Scene, UnsignedByteType, type BufferGeometry,
+  type Material, type Object3D,
+} from "three";
 import { AxisCamera, towardViewer } from "./axis-camera.ts";
 import { createSurface, type GpuMemory } from "./surface.ts";
 import { AtmosphereDraws } from "./atmosphere-draws.ts";
 import { SkyDraws } from "./sky-draws.ts";
 import { BodyDraws } from "./body-draws.ts";
 import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Span, TileDraw, Vertices } from "./scene-frame.ts";
-import type { MapTile } from "./map-tiles.ts";
+import type { LightMap, MapTile } from "./map-tiles.ts";
 import { SceneMaterials, type ModelPass } from "./scene-material.ts";
 import { VertexRanges, type VertexLayout } from "./vertex-ranges.ts";
 import { facadeLayout } from "./facade-shader.ts";
+import { groundLayout } from "./ground-shader.ts";
 import { noteFrame } from "./quality.ts";
 
 export interface SceneRenderer {
@@ -43,7 +47,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), materials = new SceneMaterials(sky.uniforms);
   const bodies = new BodyDraws(), weather = new AtmosphereDraws();
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
-  const tiles = new Map<MapTile, [VertexRanges, VertexRanges | null] | null>(), tilesDrawn = new Set<MapTile>();
+  type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null];
+  const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
+  let light: { map: LightMap; texture: DataTexture } | null = null;
   const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [];
   let usedMeshes = 0, usedLines = 0;
 
@@ -70,7 +76,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     return parts;
   }
   // A backdrop tile's flat and facade ranges, uploaded on first sight; null once its arrays are gone.
-  function tileRanges(tile: MapTile): [VertexRanges, VertexRanges | null] | null {
+  function tileRanges(tile: MapTile): TileRanges | null {
     let held = tiles.get(tile);
     if (held === undefined) {
       const data = tile.take(), load = (array: Float32Array, layout: VertexLayout): VertexRanges => {
@@ -79,7 +85,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         ranges.dropAfterUpload();
         return ranges;
       };
-      tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout)]));
+      tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout),
+        data.ground && load(data.ground, groundLayout)]));
     }
     if (held && !tilesDrawn.has(tile)) {
       tilesDrawn.add(tile);
@@ -90,6 +97,23 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   function dropTile(tile: MapTile): void {
     for (const ranges of tiles.get(tile) ?? []) ranges?.release();
     tiles.delete(tile);
+  }
+  // The ground of every tile in view, a layer at a time: a later layer covers an earlier one where they meet.
+  function backdropGround(draws: readonly TileDraw[]): void {
+    const material = materials.ground(), layers = Math.max(0, ...draws.map(({ tile }) => tile.layers.length - 1));
+    for (let layer = 0; layer < layers; layer++)
+      for (const { tile } of draws) {
+        const ground = tileRanges(tile)?.[2], from = tile.layers[layer] ?? 0, to = tile.layers[layer + 1] ?? from;
+        if (ground && to > from) emit(ground.range(from, to - from), material);
+      }
+  }
+  // The baked night light, uploaded once per map.
+  function nightLight(map: LightMap | null | undefined): void {
+    if (light?.map !== map) {
+      light?.texture.dispose();
+      light = map ? { map, texture: lightTexture(map) } : null;
+    }
+    materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor });
   }
   // Backdrop tiles around their holes, solid, or (`ghost`) only the spans given, faint.
   function backdropTiles(draws: readonly TileDraw[], ghost = false): void {
@@ -160,14 +184,17 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (!surface.resize(frame.view.w, frame.view.h, frame.ratio)) return;
       noteFrame();
       camera.set(frame.view, frame.reach);
-      materials.begin(frame.lighting);
+      const [fx, , fz] = frame.view.front, flat = Math.hypot(fx, fz) || 1;
+      materials.begin(frame.lighting, [-fx / flat, -fz / flat]);
       sky.prepare(frame.atmosphere?.sky, frame.view);
       bodies.begin();
       drawn.clear();
       tilesDrawn.clear();
       list.length = usedMeshes = usedLines = 0;
+      nightLight(frame.backdrop?.light);
       if (frame.backdrop) {
         for (const tile of frame.backdrop.released) dropTile(tile);
+        backdropGround(frame.backdrop.tiles);
         backdropTiles(frame.backdrop.tiles);
       }
       if (frame.base) layer(frame.base);
@@ -208,6 +235,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const ranges of models.values()) ranges.release();
       models.clear();
       for (const tile of [...tiles.keys()]) dropTile(tile);
+      light?.texture.dispose();
+      light = null;
       idle.clear();
       bodies.dispose();
       weather.dispose();
@@ -216,6 +245,16 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       surface.dispose(scene);
     },
   };
+}
+
+function lightTexture({ data, width, height }: LightMap): DataTexture {
+  const texture = new DataTexture(data, width, height, RGFormat, UnsignedByteType);
+  texture.magFilter = texture.minFilter = LinearFilter;
+  texture.wrapS = texture.wrapT = ClampToEdgeWrapping;
+  texture.generateMipmaps = false;
+  texture.unpackAlignment = 2;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function fresh<T extends Object3D>(object: T): T {

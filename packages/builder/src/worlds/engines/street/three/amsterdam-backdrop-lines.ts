@@ -1,31 +1,18 @@
-// The linear parts of the Amsterdam backdrop: streets and paths as flat ribbons, bridges with their parapets,
-// rails on their bed, the dark quay edge along every canal, and the elms.
-import { BRIDGE_Y, GROUND_Y, RAIL_Y, WATER_Y, WAY_Y } from "../layout/amsterdam-map-levels.ts";
+// The linear solids of the Amsterdam backdrop: the low parapets along every bridge and the elms, and the ribbon edges
+// the ground (amsterdam-ground*.ts) and the street detail lay their strips along.
+import { BRIDGE_Y, GROUND_Y } from "../layout/amsterdam-map-levels.ts";
 import { WAY_BRIDGE, WAY_TUNNEL, type WayKind } from "../layout/amsterdam-map-format.ts";
-import type { MapRail, MapRings, MapWay } from "../layout/amsterdam-map-data.ts";
+import type { MapWay } from "../layout/amsterdam-map-data.ts";
 import { amsterdamElmColor } from "../layout/skin-amsterdam.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { hashOf, rgb, wallLight, type BackdropSink, type Rgb } from "./amsterdam-backdrop-sink.ts";
 
-interface WayLook { width: number; color: Rgb; lift: number }
-// Widths in units, and a small lift per kind so crossing kinds never fight for the same depth: the lowest sits at
-// WAY_Y, the highest stays under RAIL_Y.
-const WAY_LOOKS: Record<WayKind, WayLook> = {
-  main: { width: 3.2, color: rgb("#57524e"), lift: 0 },
-  busway: { width: 2.2, color: rgb("#5d5754"), lift: 1 },
-  street: { width: 2.2, color: rgb("#8d6c5d"), lift: 2 },
-  service: { width: 1.4, color: rgb("#83695c"), lift: 3 },
-  pedestrian: { width: 2.4, color: rgb("#a08878"), lift: 4 },
-  cycleway: { width: 0.9, color: rgb("#9a3f33"), lift: 5 },
-  footway: { width: 0.9, color: rgb("#a7a096"), lift: 6 },
-  steps: { width: 0.9, color: rgb("#8f8a82"), lift: 7 },
+// How wide a bridge deck of each kind of way is, between its parapets, in units.
+const DECK_WIDTHS: Record<WayKind, number> = {
+  main: 3.2, busway: 2.2, street: 2.2, service: 1.4, pedestrian: 2.4, cycleway: 0.9, footway: 0.9, steps: 0.9,
 };
-const LIFT = 0.0006;
-// How wide the backdrop draws a kind of way, in units.
-export const backdropWayWidth = (kind: WayKind): number => WAY_LOOKS[kind].width;
+export const backdropWayWidth = (kind: WayKind): number => DECK_WIDTHS[kind];
 const PARAPET = rgb("#3a3230"), PARAPET_HEIGHT = 0.35, PARAPET_THICK = 0.12;
-const QUAY = rgb("#2f3331"), QUAY_WIDTH = 0.4;
-const RAIL_BED = rgb("#45403c"), RAIL_STEEL = rgb("#9fa3a6"), GAUGE = 0.3, STEEL = 0.07;
 const TRUNK = rgb("#3b3029");
 
 // Left and right edges of a ribbon of half width `half` around a line, shifted `offset` to the left, with mitred
@@ -66,29 +53,12 @@ export function ribbonEdges(line: readonly Point2[], half: number, offset = 0, c
   return [left, right];
 }
 
-// A flat strip between two edges, at a height per point.
-function strip(sink: BackdropSink, left: readonly Point2[], right: readonly Point2[], heights: readonly number[], color: Rgb): void {
-  for (let i = 0; i + 1 < left.length; i++) {
-    const a = left[i]!, b = left[i + 1]!, c = right[i + 1]!, d = right[i]!;
-    const ya = heights[i] ?? heights[0]!, yb = heights[i + 1] ?? ya;
-    sink.quad([a[0], ya, a[1]], [b[0], yb, b[1]], [c[0], yb, c[1]], [d[0], ya, d[1]], color);
-  }
-}
-
-// Streets, paths and cycleways, skipping tunnels; bridges lie just over the street between low parapets.
-export function drawWays(sink: BackdropSink, ways: readonly MapWay[]): void {
-  const order = [...ways].sort((a, b) => WAY_LOOKS[a.kind].lift - WAY_LOOKS[b.kind].lift);
-  for (const way of order) {
-    if (way.flags & WAY_TUNNEL || way.points.length < 2) continue;
-    const look = WAY_LOOKS[way.kind], y = WAY_Y + look.lift * LIFT, half = look.width / 2;
-    if (way.flags & WAY_BRIDGE) {
-      const [left, right] = ribbonEdges(way.points, half, 0, false, half);
-      strip(sink, left, right, [BRIDGE_Y + look.lift * LIFT], look.color);
-      for (const side of [1, -1]) parapet(sink, way.points, side * (half - PARAPET_THICK / 2));
-    } else {
-      const [left, right] = ribbonEdges(way.points, half, 0, false, half);
-      strip(sink, left, right, [y], look.color);
-    }
+// The parapets of every bridge among the ways.
+export function drawParapets(sink: BackdropSink, ways: readonly MapWay[]): void {
+  for (const way of ways) {
+    if (!(way.flags & WAY_BRIDGE) || way.flags & WAY_TUNNEL || way.points.length < 2) continue;
+    const half = backdropWayWidth(way.kind) / 2;
+    for (const side of [1, -1]) parapet(sink, way.points, side * (half - PARAPET_THICK / 2));
   }
 }
 
@@ -101,43 +71,10 @@ function parapet(sink: BackdropSink, line: readonly Point2[], offset: number): v
       sink.quad([a[0], BRIDGE_Y, a[1]], [b[0], BRIDGE_Y, b[1]], [b[0], top, b[1]], [a[0], top, a[1]], PARAPET,
         wallLight(Math.abs(dz) / length, Math.abs(dx) / length));
     }
-  strip(sink, left, right, [top], PARAPET);
-}
-
-// Rail and tram lines as two steel rails on a dark bed; metro and tunnels stay underground.
-export function drawRails(sink: BackdropSink, rails: readonly MapRail[]): void {
-  for (const rail of rails) {
-    if (rail.kind === "metro" || rail.flags & WAY_TUNNEL || rail.points.length < 2) continue;
-    const points = rail.points, heights = [(rail.flags & WAY_BRIDGE ? BRIDGE_Y + 0.0045 : RAIL_Y)];
-    const [left, right] = ribbonEdges(points, GAUGE + 0.25, 0, false, 0.2);
-    strip(sink, left, right, heights, RAIL_BED);
-    const steel = heights.map((h) => h + 0.003);
-    for (const side of [GAUGE, -GAUGE]) {
-      const [l, r] = ribbonEdges(points, STEEL / 2, side);
-      strip(sink, l, r, steel, RAIL_STEEL);
-    }
+  for (let i = 0; i + 1 < left.length; i++) {
+    const a = left[i]!, b = left[i + 1]!, c = right[i + 1]!, d = right[i]!;
+    sink.quad([a[0], top, a[1]], [b[0], top, b[1]], [c[0], top, c[1]], [d[0], top, d[1]], PARAPET);
   }
-}
-
-const signedArea = (ring: readonly Point2[]): number => {
-  let area = 0;
-  for (let i = 0; i < ring.length; i++) {
-    const p = ring[i]!, q = ring[(i + 1) % ring.length]!;
-    area += p[0] * q[1] - q[0] * p[1];
-  }
-  return area / 2;
-};
-
-// A dark band on the water side of every bank, the shadow of the quay wall the canal sits under.
-export function drawQuays(sink: BackdropSink, water: readonly MapRings[]): void {
-  for (const rings of water)
-    rings.forEach((ring, i) => {
-      if (ring.length < 3) return;
-      // The left of a ring with positive area is its inside; water is inside the outline and outside its islands.
-      const inward = (signedArea(ring) > 0) === (i === 0) ? 1 : -1;
-      const [left, right] = ribbonEdges(ring, QUAY_WIDTH / 2, inward * QUAY_WIDTH / 2, true);
-      strip(sink, left, right, [WATER_Y + 0.001], QUAY);
-    });
 }
 
 const CROWN_SIDES = 6;

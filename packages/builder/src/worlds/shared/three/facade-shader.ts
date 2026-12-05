@@ -4,6 +4,7 @@
 // roof line's height over that spot, and a packed code). Plain strings and numbers: no three.js import.
 
 import { lamplight } from "../layout/scene-light.ts";
+import { lightChunk } from "./light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 
 export const facadeFloats = 10;
@@ -55,6 +56,8 @@ uniform mat4 projectionMatrix;
 uniform mat4 modelMatrix;
 uniform vec3 daylightGain;
 out vec3 wall;
+out vec3 albedo;
+out vec3 point;
 out vec3 face;
 flat out vec4 kind;
 flat out float shade;
@@ -67,6 +70,8 @@ void main(){
   shade=${glsl(SHADE_MIN)}+${glsl(SHADE_STEP)}*mod(code,16.);
   kind=vec4(floor(code/16.),style,red,bay);
   wall=color*daylightGain;
+  albedo=color;
+  point=position;
   face=facade.xyz;
   skyVertex(position);
   gl_Position=projectionMatrix*modelMatrix*vec4(position,1.);
@@ -76,6 +81,8 @@ void main(){
 // the storey; a window shows only where it fits under the roof line with room for the cornice.
 export const facadeFragmentShader = `precision highp float;
 in vec3 wall;
+in vec3 albedo;
+in vec3 point;
 in vec3 face;
 flat in vec4 kind;
 flat in float shade;
@@ -84,6 +91,7 @@ uniform float nightGlow;
 uniform float opacity;
 out vec4 fragColor;
 ${skyFragmentChunk(true)}
+${lightChunk(true)}
 const vec3 LAMP=vec3(${lamplight.map(glsl).join(",")});
 float rand(float a,float b,float c){
   uvec3 q=uvec3(max(vec3(a,b+64.,c+16.),0.));
@@ -98,7 +106,7 @@ void main(){
   bool red=kind.z>.5;
   float along=max(face.x,0.),up=face.y,roof=face.z;
   vec3 color=wall;
-  if(style<.5){fragColor=vec4(skyTint(color),opacity);return;}
+  if(style<.5){fragColor=vec4(skyTint(color+albedo*lampLight(lightAt(point))*nightGlow),opacity);return;}
   bool house=style<3.5;
   float ground=style>5.5?1.6:1.65,storey=style>5.5?1.6:1.3;
   float k=0.,y0=0.,h=roof;
@@ -162,7 +170,8 @@ void main(){
   // Foreshortened walls keep their windows longer: the box filter averages a storey's height, not its width.
   float fine=(1.-smoothstep(.25,.6,wx))*(1.-smoothstep(.4,.9,wy)),cell=(1.-smoothstep(.4,.8,wx))*(1.-smoothstep(.9,1.4,wy));
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
-  vec3 base=wall;
+  // The street lamps and red windows below light the wall's foot.
+  vec3 base=wall+albedo*lampLight(lightAt(point))*nightGlow;
   if(redLit)base+=vec3(.7,.04,.12)*nightGlow*.45*(1.-smoothstep(0.,ground,y));
   vec3 detail=base;
   if(house)detail=mix(detail,trim,span(up,roof-.14,roof+1.,wy)*fine);

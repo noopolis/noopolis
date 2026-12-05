@@ -1,12 +1,14 @@
 // The materials of the building renderer. They share one program (the city shader: vertex colours,
 // daylight, lamps, instanced bodies and weather) and differ in uniforms and GPU state; backdrop facades
-// use a variant that draws windows (facade-shader.ts). Draw order is
+// use a variant that draws windows (facade-shader.ts) and a map's ground one that draws its paving
+// (ground-shader.ts). Every lit surface reads the map's baked night light (light-chunks.ts). Draw order is
 // the frame's order, so every material is opaque to three.js and blends through CustomBlending.
 import {
-  CustomBlending, DoubleSide, EqualDepth, FrontSide, GLSL3, LessEqualDepth, NoBlending, OneFactor, OneMinusSrcAlphaFactor,
-  RawShaderMaterial, SrcAlphaFactor,
+  AlwaysDepth, CustomBlending, DoubleSide, EqualDepth, FrontSide, GLSL3, LessEqualDepth, NoBlending, OneFactor,
+  OneMinusSrcAlphaFactor, RawShaderMaterial, SrcAlphaFactor, type Texture,
 } from "three";
 import { facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
+import { groundFragmentShader, groundVertexShader } from "./ground-shader.ts";
 import { sceneFragmentShader, sceneInkShader, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 
@@ -16,12 +18,14 @@ attribute float particleAlpha;
 uniform mat4 projectionMatrix;
 uniform mat4 modelMatrix;
 varying float coverage;
+varying vec3 lightPoint;
 ${trafficAttributes}
 ${sceneInkShader}
 ${skyVertexChunk(false)}
 void main(){
   vec3 world=trafficPass?worldPoint(position):position;
   skyVertex(world);
+  lightPoint=world;
   coverage=particleAlpha;
   gl_Position=projectionMatrix*modelMatrix*vec4(world,1.0);
   sceneInk(color);
@@ -39,6 +43,8 @@ export type ModelPass = "solid" | "depth" | "blend";
 interface Uniform<T> { value: T }
 // The sky's uniforms (sky-draws.ts), shared by every material that draws a lit surface.
 export type SkyUniforms = Readonly<Record<string, Uniform<unknown>>>;
+// A map's baked night light: the texture and the ground it spans (left, near, width, depth), and the ground's height.
+export interface LightTexture { texture: Texture; frame: readonly [number, number, number, number]; floor: number }
 
 export class SceneMaterials {
   private readonly gain: Uniform<number[]> = { value: [1, 1, 1] };
@@ -47,16 +53,43 @@ export class SceneMaterials {
   private readonly blends: RawShaderMaterial[] = [];
   private usedBlends = 0;
   private readonly sky: SkyUniforms;
+  private readonly light = {
+    lightMap: { value: null as Texture | null }, lightFrame: { value: [0, 0, 0, 0] }, lightOn: { value: 0 }, lightFloor: { value: 0 },
+    viewAway: { value: [0, -1] },
+  };
 
   constructor(sky: SkyUniforms = {}) {
-    this.sky = sky;
+    this.sky = { ...sky, ...this.light };
   }
 
-  // Starts a frame: pooled blend materials are handed out again from the first.
-  begin(lighting: SceneLighting): void {
+  // Starts a frame: pooled blend materials are handed out again from the first. `away` is the way the view looks,
+  // flat on the ground.
+  begin(lighting: SceneLighting, away: readonly [number, number] = [0, -1]): void {
     this.gain.value = [...lighting.gain];
     this.glow.value = lighting.glow;
+    this.light.viewAway.value = [...away];
     this.usedBlends = 0;
+  }
+
+  // The night light every lit surface reads, or none.
+  lightWith(light: LightTexture | null): void {
+    const { lightMap, lightFrame, lightOn, lightFloor } = this.light;
+    lightMap.value = light?.texture ?? null;
+    lightOn.value = light ? 1 : 0;
+    if (!light) return;
+    const [left, near, width, depth] = light.frame;
+    lightFrame.value = [left, near, 1 / width, 1 / depth];
+    lightFloor.value = light.floor;
+  }
+
+  // A map's ground: drawn first, each layer over the last whatever its depth, writing the depth everything after
+  // tests against.
+  ground(): RawShaderMaterial {
+    return this.cached("ground", () => new RawShaderMaterial({
+      vertexShader: groundVertexShader, fragmentShader: groundFragmentShader, glslVersion: GLSL3,
+      uniforms: { daylightGain: this.gain, nightGlow: this.glow, ...this.sky },
+      side: DoubleSide, depthFunc: AlwaysDepth, transparent: false, blending: NoBlending,
+    }));
   }
 
   // Models (traffic false) or instanced bodies (traffic true) in one pass; alpha is the blend opacity.

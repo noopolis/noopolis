@@ -13,11 +13,26 @@ export type TileBox = readonly [left: number, right: number, near: number, far: 
 export type TileSpan = readonly [number, number, number, number];
 
 // A tile's drawing: six-float vertices (x, y, z, r, g, b; a negative blue marks a lamp), ten-float facade vertices
-// (facade-shader.ts) and, by building, the vertices it takes.
+// (facade-shader.ts), seven-float ground vertices (ground-shader.ts) in layers drawn one after another across every
+// tile (`layers` holds where each starts, then the end) and, by building, the vertices it takes.
 export interface TileData {
   flats: Float32Array;
   facades?: Float32Array;
+  ground?: Float32Array;
+  layers?: readonly number[];
   spans?: ReadonlyMap<number, TileSpan>;
+}
+
+// The night light of a map baked once into a two-channel texture over its ground (lamps in the first channel, red
+// windows in the second), sampled by every lit surface by its x and z.
+export interface LightMap {
+  readonly width: number;
+  readonly height: number;
+  // Row by row from the near left corner, two bytes a texel.
+  readonly data: Uint8Array;
+  // The ground it spans: left, near, width and depth in units, and the ground's height.
+  readonly frame: readonly [number, number, number, number];
+  readonly floor: number;
 }
 
 export interface TileLevel {
@@ -56,26 +71,31 @@ export class MapTile {
   readonly row: number;
   readonly flats: number;
   readonly facades: number;
+  readonly ground: number;
+  // Where each ground layer starts, in vertices, then where the last ends.
+  readonly layers: readonly number[];
   readonly spans: ReadonlyMap<number, TileSpan> | null;
   private data: TileData | null;
 
-  constructor(level: number, column: number, row: number, data: TileData, facadeFloats = 10) {
+  constructor(level: number, column: number, row: number, data: TileData, facadeFloats = 10, groundFloats = 7) {
     [this.level, this.column, this.row] = [level, column, row];
     this.data = data;
     this.flats = data.flats.length / 6;
     this.facades = (data.facades?.length ?? 0) / facadeFloats;
+    this.ground = (data.ground?.length ?? 0) / groundFloats;
+    this.layers = this.ground ? data.layers ?? [0, this.ground] : [];
     this.spans = data.spans?.size ? data.spans : null;
   }
 
   get vertices(): number {
-    return this.flats + this.facades;
+    return this.flats + this.facades + this.ground;
   }
 
   // The vertex arrays, handed over once; null after.
-  take(): { flats: Float32Array; facades: Float32Array | null } | null {
+  take(): { flats: Float32Array; facades: Float32Array | null; ground: Float32Array | null } | null {
     const data = this.data;
     this.data = null;
-    return data && { flats: data.flats, facades: data.facades?.length ? data.facades : null };
+    return data && { flats: data.flats, facades: data.facades?.length ? data.facades : null, ground: data.ground?.length ? data.ground : null };
   }
 }
 
