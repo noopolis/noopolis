@@ -23,6 +23,11 @@
       "car": 0.08,
       "boat": 0.03
     },
+    "transport": {
+      "bus": {
+        "fleet": 2
+      }
+    },
     "speedKmh": {
       "bicycle": 15,
       "car": 20,
