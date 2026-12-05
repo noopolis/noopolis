@@ -93,9 +93,30 @@ export type PlaceDressing = z.infer<typeof placeDressingSchema>;
 export const placeDressingsSchema = z.partialRecord(z.enum(civicPlaceKindIds), placeDressingSchema);
 export type PlaceDressings = z.infer<typeof placeDressingsSchema>;
 
-// How one transport kind is dressed: its display name and, optionally, the model its vehicles are drawn as.
+// The classes of railway service a world runs. Which class a train runs is behavior; how it looks is the skin's.
+export const railServices = ["intercity", "sprinter", "high-speed"] as const;
+export type RailService = (typeof railServices)[number];
+
+// The train sets an engine can draw a railway service as, each after a real fleet: its cars, decks, nose and livery.
+export const trainModels = [
+  // A yellow double-deck intercity with blue doors and a blunt yellow cab (NS VIRM).
+  "ns-virm",
+  // A yellow single-deck intercity with a blue window band rising into a black cab mask (NS ICNG).
+  "ns-icng",
+  // A short articulated low-floor yellow sprinter on shared bogies (NS SNG).
+  "ns-sng",
+  // A white high-speed set with a red stripe and a long pointed nose (DB ICE 3neo).
+  "db-ice-3neo",
+  // A sixteen-car dark blue high-speed set with yellow accents (Eurostar e320).
+  "eurostar-e320",
+] as const;
+export type TrainModel = (typeof trainModels)[number];
+
+// How one transport kind is dressed: its display name and, optionally, the model its vehicles are drawn as. A
+// railway kind may also name the train sets drawn for each service class, taken in turn by the trains of that class.
 export const transportDressingSchema = z.strictObject({
   name: z.string().min(1),
   model: z.enum(vehicleModels).optional(),
+  trains: z.partialRecord(z.enum(railServices), z.array(z.enum(trainModels)).min(1)).optional(),
 });
 export type TransportDressing = z.infer<typeof transportDressingSchema>;

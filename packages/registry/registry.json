@@ -964,7 +964,20 @@
           "name": "GVB bus"
         },
         "train": {
-          "name": "NS train"
+          "name": "NS train",
+          "trains": {
+            "intercity": [
+              "ns-virm",
+              "ns-icng"
+            ],
+            "sprinter": [
+              "ns-sng"
+            ],
+            "high-speed": [
+              "db-ice-3neo",
+              "eurostar-e320"
+            ]
+          }
         },
         "tram": {
           "name": "GVB tram"
