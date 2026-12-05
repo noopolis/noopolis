@@ -41,7 +41,8 @@ export interface ScenePainter {
   use(): void;
   // Derives a model's vertex array and puts it on the GPU ahead of the first paint that draws it; draws nothing.
   load(mesh: SceneMesh): void;
-  // The backdrop's tiles: those held, and those in view still to build (draw again while any are).
+  // The backdrop's tiles: those held, and those in view still to build or its night light still to upload (draw again
+  // while any are).
   tiles(): TileStats | null;
   memory(): GpuMemory | null;
   dispose(): void;
@@ -150,7 +151,11 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       renderer.upload(vertices(mesh));
       extent(mesh);
     },
-    tiles: backdrop.stats,
+    // A night light still going up counts as backdrop work in view.
+    tiles: () => {
+      const stats = backdrop.stats();
+      return stats && renderer.uploading() ? { ...stats, pending: stats.pending + 1 } : stats;
+    },
     memory: renderer.memory,
     dispose() {
       backdrop.clear();

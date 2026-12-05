@@ -33,6 +33,8 @@ export interface SceneRenderer {
   use(): void;
   // Puts a model's vertices on the GPU ahead of the first frame that draws it, drawing nothing on the canvas.
   upload(vertices: Vertices): void;
+  // Whether the backdrop's night light is still going up to the GPU, a band of rows a frame: draw again while it is.
+  uploading(): boolean;
   // GPU geometries and textures still held; zero after dispose.
   memory(): GpuMemory;
   dispose(): void;
@@ -57,7 +59,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
   type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null];
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
-  let light: { map: LightMap; texture: DataTexture } | null = null;
+  let light: { map: LightMap; texture: DataTexture; rows: number } | null = null;
   const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [];
   // Empty meshes, one per program, from warm() until use().
   const programs = new Scene(), empty = new BufferGeometry();
@@ -125,11 +127,19 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (ground && to > from) emit(ground.range(from, to - from), material);
       }
   }
-  // The baked night light, uploaded once per map.
+  // The baked night light, uploaded once per map, a band of rows a frame: the whole map (some 16 MB) in one upload is
+  // a long task. A band goes up once the one before it has (the texture is only uploaded in frames that sample it).
   function nightLight(map: LightMap | null | undefined): void {
     if (light?.map !== map) {
       light?.texture.dispose();
-      light = map ? { map, texture: lightTexture(map) } : null;
+      light = map ? { map, texture: lightTexture(map), rows: 0 } : null;
+    }
+    if (light && light.rows < light.map.height && !light.texture.updateRanges.length) {
+      const { width, height } = light.map, end = Math.min(height, light.rows + Math.max(1, Math.floor(LIGHT_BAND / width)));
+      // One range a row: an update range never spans rows.
+      for (let row = light.rows; row < end; row++) light.texture.addUpdateRange(row * width * 4, width * 4);
+      light.rows = end;
+      light.texture.needsUpdate = true;
     }
     materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources });
   }
@@ -264,6 +274,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       probe.add(fresh(new Mesh(whole(vertices), materials.model(false, "solid"))));
       scissored(probe);
     },
+    // A band the last frame did not take up (it sampled no night light) waits for a frame that does.
+    uploading: () => !!light && light.rows < light.map.height && !light.texture.updateRanges.length,
     memory: () => surface.memory(),
     dispose() {
       scene.clear();
@@ -296,13 +308,15 @@ function topFirst(ground: Float32Array, layers: readonly number[]): Float32Array
   return out;
 }
 
+// Texels of the night light uploaded a frame (about 1 MB).
+const LIGHT_BAND = 1 << 18;
+
 function lightTexture({ data, width, height }: LightMap): DataTexture {
   const texture = new DataTexture(data, width, height, RGBAFormat, UnsignedByteType);
   texture.magFilter = texture.minFilter = LinearFilter;
   texture.wrapS = texture.wrapT = ClampToEdgeWrapping;
   texture.generateMipmaps = false;
   texture.unpackAlignment = 4;
-  texture.needsUpdate = true;
   return texture;
 }
 
