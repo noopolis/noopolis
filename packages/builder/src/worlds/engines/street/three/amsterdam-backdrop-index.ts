@@ -178,6 +178,10 @@ export class BackdropIndex {
     yield;
     this.detail = new DetailIndex(map);
     yield;
+    this.detail.indexRoads();
+    yield;
+    this.detail.indexQuays();
+    yield;
     this.light = bakeLight(map, this.red);
   }
 }

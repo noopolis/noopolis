@@ -6,6 +6,10 @@ import type { AmsterdamMap, MapBarrier, MapBox, MapCover, MapFurniture, MapRail,
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 
 export const TILE = 48;
+// The ways cars use.
+export const DRIVABLE: ReadonlySet<string> = new Set(["main", "street", "service", "busway"]);
+// Edge of the cells the carriageways' segments are found by.
+const ROAD_CELL = 4;
 const STEP = 6;
 // How far a tile's own pieces can reach past its square: half a piece and a portal across eight tracks.
 const OVERHANG = 20;
@@ -76,6 +80,12 @@ export class DetailIndex {
   readonly barriers: MapBarrier[];
   readonly barrierLines: Line[];
   readonly quayLines: Line[] = [];
+  // The points where two or more ways meet, by 6-unit cell, and the carriageways' and quays' segments by 4-unit cell.
+  private readonly meetings = new Map<number, Point2[]>();
+  private readonly roads = new Map<number, [line: number, segment: number][]>();
+  private readonly quaySegments = new Map<number, [line: number, segment: number][]>();
+  private roadsIndexed = false;
+  private quaysIndexed = false;
   // Which side of each quay line the water lies on: 1 left, -1 right.
   readonly quayWater: number[] = [];
   private readonly tiles = new Map<number, TileItems>();
@@ -167,6 +177,71 @@ export class DetailIndex {
     return best;
   }
 
+  // Indexes where ways meet and the carriageways' segments, on first use or as a step of its own.
+  indexRoads(): void {
+    if (this.roadsIndexed) return;
+    this.roadsIndexed = true;
+    const seen = new Map<number, number>();
+    this.ways.forEach((way, n) => {
+      for (const [x, z] of way.points) {
+        const key = cellKey(Math.round(x * 10), Math.round(z * 10)), first = seen.get(key);
+        if (first === undefined) seen.set(key, n);
+        else if (first !== n && first >= 0) {
+          seen.set(key, -1);
+          file(this.meetings, cellKey(Math.floor(x / STEP), Math.floor(z / STEP)), [x, z]);
+        }
+      }
+    });
+    fileSegments(this.roads, this.wayLines, (n) => DRIVABLE.has(this.ways[n]!.kind));
+  }
+
+  // Indexes the quays' segments, on first use or as a step of its own.
+  indexQuays(): void {
+    if (this.quaysIndexed) return;
+    this.quaysIndexed = true;
+    fileSegments(this.quaySegments, this.quayLines, () => true);
+  }
+
+  // The nearest carriageway segment within `reach` of a point but on line `skip`.
+  nearestRoad(x: number, z: number, reach: number, skip = -1): NearestSegment | null {
+    this.indexRoads();
+    return this.nearestIn(this.roads, this.wayLines, x, z, reach, skip);
+  }
+
+  // Whether a canal's edge runs within `reach` of a point.
+  nearQuay(x: number, z: number, reach: number): boolean {
+    this.indexQuays();
+    return !!this.nearestIn(this.quaySegments, this.quayLines, x, z, reach);
+  }
+
+  private nearestIn(cells: ReadonlyMap<number, readonly [number, number][]>, lines: readonly Line[], x: number, z: number, reach: number,
+    skip = -1): NearestSegment | null {
+    let best: NearestSegment | null = null;
+    for (let i = Math.floor((x - reach) / ROAD_CELL); i <= Math.floor((x + reach) / ROAD_CELL); i++)
+      for (let j = Math.floor((z - reach) / ROAD_CELL); j <= Math.floor((z + reach) / ROAD_CELL); j++)
+        for (const [line, segment] of cells.get(cellKey(i, j)) ?? []) {
+          if (line === skip) continue;
+          const points = lines[line]!.points, a = points[segment]!, b = points[segment + 1]!;
+          const dx = b[0] - a[0], dz = b[1] - a[1], length2 = dx * dx + dz * dz || 1;
+          const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / length2));
+          const foot: Point2 = [a[0] + dx * t, a[1] + dz * t], distance = Math.hypot(x - foot[0], z - foot[1]);
+          if (distance <= reach && (!best || distance < best.distance)) {
+            const length = Math.sqrt(length2);
+            best = { line, segment, distance, foot, along: [dx / length, dz / length] };
+          }
+        }
+    return best;
+  }
+
+  // Whether two ways meet within `reach` of a point.
+  meetsNear(x: number, z: number, reach: number): boolean {
+    this.indexRoads();
+    for (let i = Math.floor((x - reach) / STEP); i <= Math.floor((x + reach) / STEP); i++)
+      for (let j = Math.floor((z - reach) / STEP); j <= Math.floor((z + reach) / STEP); j++)
+        if (this.meetings.get(cellKey(i, j))?.some(([px, pz]) => Math.hypot(px - x, pz - z) <= reach)) return true;
+    return false;
+  }
+
   // Whether a point stands inside a mapped building.
   inBuilding(x: number, z: number): boolean {
     return this.map.buildingsNear(x, z).some((building) => !building.outline && inside(building.rings[0] ?? [], x, z));
@@ -180,6 +255,27 @@ export class DetailIndex {
     if (!items) this.tiles.set(key, (items = emptyItems(this.square(column, row))));
     return items;
   }
+}
+
+// A number naming a cell (or a quantised point) of the map.
+const cellKey = (i: number, j: number): number => (i + 50_000) * 100_003 + j + 50_000;
+
+function file<T>(cells: Map<number, T[]>, key: number, item: T): void {
+  const list = cells.get(key);
+  if (list) list.push(item);
+  else cells.set(key, [item]);
+}
+
+// Each segment of the lines `keep` accepts, filed under every cell its box meets.
+function fileSegments(cells: Map<number, [number, number][]>, lines: readonly Line[], keep: (n: number) => boolean): void {
+  lines.forEach(({ points }, n) => {
+    if (!keep(n)) return;
+    for (let i = 0; i + 1 < points.length; i++) {
+      const [ax, az] = points[i]!, [bx, bz] = points[i + 1]!;
+      for (let x = Math.floor(Math.min(ax, bx) / ROAD_CELL); x <= Math.floor(Math.max(ax, bx) / ROAD_CELL); x++)
+        for (let z = Math.floor(Math.min(az, bz) / ROAD_CELL); z <= Math.floor(Math.max(az, bz) / ROAD_CELL); z++) file(cells, cellKey(x, z), [n, i]);
+    }
+  });
 }
 
 // Whether a point lies inside a ring (even-odd rule).
