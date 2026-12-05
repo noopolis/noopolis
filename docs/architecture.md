@@ -304,3 +304,4 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   names and the street view's district word use it.
 - Paint the neighborhood (city) layout and the building engine in a dressing
   skin's art set too; today only the Metropolis layout repaints.
+- Describe the population by rules: groups, traits, visitors and players ([population.md](population.md)).
