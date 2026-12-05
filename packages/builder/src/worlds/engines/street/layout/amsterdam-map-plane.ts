@@ -14,14 +14,40 @@ export function projectOnSegment(p: Point2, a: Point2, b: Point2): { at: Point2;
   return { at, t, distance: Math.hypot(p[0] - at[0], p[1] - at[1]) };
 }
 
-/** The point of a polyline nearest p: which segment, its fraction and the distance. */
-export function projectOnLine(p: Point2, line: readonly Point2[]): Projection {
-  let best: Projection = { at: line[0] ?? p, t: 0, distance: Infinity, segment: 0 };
-  for (let i = 0; i + 1 < line.length; i++) {
-    const hit = projectOnSegment(p, line[i]!, line[i + 1]!);
-    if (hit.distance < best.distance) best = { ...hit, segment: i };
-  }
-  return best;
+/** Polylines bucketed by segment on a grid, for many nearest-point questions that only care within a reach. */
+export function lineIndex(lines: readonly (readonly Point2[])[], cell = 24): {
+  // projectOnLine on line `line` when that line passes within `reach` of p (the same projection), else undefined.
+  near(p: Point2, reach: number, line?: number): Projection | undefined;
+} {
+  const cells = new Map<string, number[]>(), segments: [line: number, segment: number][] = [];
+  lines.forEach((points, line) => {
+    for (let s = 0; s + 1 < points.length; s++) {
+      const a = points[s]!, b = points[s + 1]!, id = segments.push([line, s]) - 1;
+      for (let i = Math.floor(Math.min(a[0], b[0]) / cell); i <= Math.floor(Math.max(a[0], b[0]) / cell); i++)
+        for (let j = Math.floor(Math.min(a[1], b[1]) / cell); j <= Math.floor(Math.max(a[1], b[1]) / cell); j++) {
+          const list = cells.get(i + "/" + j);
+          if (list) list.push(id);
+          else cells.set(i + "/" + j, [id]);
+        }
+    }
+  });
+  return {
+    near(p, reach, only) {
+      // Every segment within reach crosses a cell of the square around p; in segment order, the first nearest wins
+      // as it does along the whole line.
+      const found = new Set<number>();
+      for (let i = Math.floor((p[0] - reach) / cell); i <= Math.floor((p[0] + reach) / cell); i++)
+        for (let j = Math.floor((p[1] - reach) / cell); j <= Math.floor((p[1] + reach) / cell); j++)
+          for (const id of cells.get(i + "/" + j) ?? []) if (only === undefined || segments[id]![0] === only) found.add(id);
+      let best: Projection | undefined;
+      for (const id of [...found].sort((a, b) => a - b)) {
+        const [line, segment] = segments[id]!, points = lines[line]!;
+        const hit = projectOnSegment(p, points[segment]!, points[segment + 1]!);
+        if (!best || hit.distance < best.distance) best = { ...hit, segment };
+      }
+      return best && best.distance <= reach ? best : undefined;
+    },
+  };
 }
 
 /** The point of a closed ring's boundary nearest p, and the outward normal of that edge (rings counter-clockwise). */
