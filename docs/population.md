@@ -28,6 +28,23 @@ passes through, so a society can hold 5,000 inhabitants around a handful of char
 5. **Settings stay simple.** As with weather: each installed add-on contributes a section to entity pages, groups
    set defaults, authors override a few people, presets come first and details are one click away.
 
+6. **One behavior contract for every kind of mind** (decided 2026-12-05). Everything built here must work for
+   three kinds of actor through the same senses, schedules and actions: a deterministic mechanical policy (the same
+   sensed situation always gives the same action), a stochastic mechanical policy (seeded randomness), and an LLM
+   or other reasoning agent (not repeatable; its decisions are recorded). Determinism is judged from the actor's own
+   point of view: a deterministic actor may sense a world that is not (live weather) and still react the same way to
+   the same situation. Known practice: a *policy* in reinforcement learning, deterministic or stochastic, mapping
+   observations to actions; Assembly's Observerfile (sense, store, compute, act) is one way to write such a policy.
+7. **Traits stay in Noopolis** (decided 2026-12-05, open question 1 below resolved). Noopolis turns traits into
+   plain groups with counts before compiling; Simfile sees only groups, schedules and numbers and stays genre-neutral.
+8. **Trips are goals, not scripts** (decided 2026-12-05). An actor needs to be somewhere by a time ("at work by
+   09:00"); it decides when to leave from its own estimate of the travel time, the way people check a journey
+   planner, and the trip can run late because of what happens on the way. An actor may prefer intermediate places
+   ("through the park"), so a trip from A to B can carry required waypoints. The estimate comes from whatever the
+   actor can sense or query (its own habit, a journey-planner service wired as an instrument), never from the
+   simulation's truth. Known practice: *departure time choice* with arrival time windows in activity-based models
+   (MATSim plans with activity end times), and journey planners.
+
 ## What exists today
 
 - **Exists.** Amsterdam is 63 hand-written residents in 20 households across five districts
@@ -314,7 +331,7 @@ Each slice lands with tests beside the code. Slice 1 is Simfile's, after the map
 
 ## Open questions
 
-1. **Where do trait draws run?** Simfile is genre-neutral and holds numbers. Either Simfile cohorts gain categorical
+1. **Resolved (decision 7): traits stay in Noopolis.** Was: where do trait draws run? Simfile is genre-neutral and holds numbers. Either Simfile cohorts gain categorical
    attributes (codes, labels kept in Noopolis) and a documented pure `member(cohort, index)` the inspector can call,
    or Noopolis splits groups into sub-cohorts per routine-changing trait and Simfile never sees traits. The second
    multiplies cohorts; the first widens Simfile's schema.
