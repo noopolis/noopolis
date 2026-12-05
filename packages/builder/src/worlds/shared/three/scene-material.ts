@@ -4,8 +4,8 @@
 // (ground-shader.ts). Every lit surface reads the map's baked night light (light-chunks.ts). Draw order is
 // the frame's order, so every material is opaque to three.js and blends through CustomBlending.
 import {
-  AlwaysDepth, CustomBlending, DoubleSide, EqualDepth, FrontSide, GLSL3, LessEqualDepth, NoBlending, OneFactor,
-  OneMinusSrcAlphaFactor, RawShaderMaterial, SrcAlphaFactor, type Texture,
+  AlwaysDepth, CustomBlending, DoubleSide, EqualDepth, FrontSide, GLSL3, LessEqualDepth, NoBlending, NotEqualStencilFunc, OneFactor,
+  OneMinusSrcAlphaFactor, RawShaderMaterial, ReplaceStencilOp, SrcAlphaFactor, type Texture,
 } from "three";
 import { facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import { groundFragmentShader, groundVertexShader } from "./ground-shader.ts";
@@ -82,13 +82,14 @@ export class SceneMaterials {
     lightFloor.value = light.floor;
   }
 
-  // A map's ground: drawn first, each layer over the last whatever its depth, writing the depth everything after
-  // tests against.
+  // A map's ground: drawn first, the top layer first, each pixel taken by the first surface that reaches it
+  // (stencil), whatever its depth, and writing the depth everything after tests against.
   ground(): RawShaderMaterial {
     return this.cached("ground", () => new RawShaderMaterial({
       vertexShader: groundVertexShader, fragmentShader: groundFragmentShader, glslVersion: GLSL3,
       uniforms: { daylightGain: this.gain, nightGlow: this.glow, ...this.sky },
       side: DoubleSide, depthFunc: AlwaysDepth, transparent: false, blending: NoBlending,
+      stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilRef: 1, stencilZPass: ReplaceStencilOp,
     }));
   }
 

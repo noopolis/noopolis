@@ -1,5 +1,6 @@
 // Draws a SceneFrame with three.js, in the frame's order: the backdrop's ground, layer by layer across all its tiles
-// (each layer over the last whatever its depth), the backdrop's tiles (their walls through the facade shader), the base model, district outlines and titles, moving bodies, each cutaway section with the robots seated
+// (each layer over the last whatever its depth: drawn top layer first, each pixel shaded once by the first surface
+// that takes it), the backdrop's tiles (their walls through the facade shader), the base model, district outlines and titles, moving bodies, each cutaway section with the robots seated
 // in it, the backdrop's ghosts (a hair toward the viewer, so they never fight the walls and ground they lie on), then the weather, all in the axis camera with one depth buffer. A backdrop tile is
 // uploaded once and its arrays dropped; its buffers go when the frame hands the tile back, or on dispose.
 // A section below full opacity lays down its depth first and then blends its colour once over exactly
@@ -18,7 +19,7 @@ import type { LightMap, MapTile } from "./map-tiles.ts";
 import { SceneMaterials, type ModelPass } from "./scene-material.ts";
 import { VertexRanges, type VertexLayout } from "./vertex-ranges.ts";
 import { facadeLayout } from "./facade-shader.ts";
-import { groundLayout } from "./ground-shader.ts";
+import { groundFloats, groundLayout } from "./ground-shader.ts";
 import { noteFrame } from "./quality.ts";
 
 export interface SceneRenderer {
@@ -86,7 +87,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         return ranges;
       };
       tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout),
-        data.ground && load(data.ground, groundLayout)]));
+        data.ground && load(topFirst(data.ground, tile.layers), groundLayout)]));
     }
     if (held && !tilesDrawn.has(tile)) {
       tilesDrawn.add(tile);
@@ -98,10 +99,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     for (const ranges of tiles.get(tile) ?? []) ranges?.release();
     tiles.delete(tile);
   }
-  // The ground of every tile in view, a layer at a time: a later layer covers an earlier one where they meet.
+  // The ground of every tile in view, a layer at a time: a later layer covers an earlier one where they meet, so the
+  // layers go down from the top and each pixel keeps the first.
   function backdropGround(draws: readonly TileDraw[]): void {
     const material = materials.ground(), layers = Math.max(0, ...draws.map(({ tile }) => tile.layers.length - 1));
-    for (let layer = 0; layer < layers; layer++)
+    for (let layer = layers - 1; layer >= 0; layer--)
       for (const { tile } of draws) {
         const ground = tileRanges(tile)?.[2], from = tile.layers[layer] ?? 0, to = tile.layers[layer + 1] ?? from;
         if (ground && to > from) emit(ground.range(from, to - from), material);
@@ -245,6 +247,16 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       surface.dispose(scene);
     },
   };
+}
+
+// Ground vertices with each layer's triangles in reverse, so the first to take a pixel is the one painted last.
+function topFirst(ground: Float32Array, layers: readonly number[]): Float32Array {
+  const out = new Float32Array(ground.length), triangle = 3 * groundFloats;
+  for (let i = 0; i + 1 < layers.length; i++) {
+    const from = layers[i]! * groundFloats, to = layers[i + 1]! * groundFloats;
+    for (let at = from, back = to - triangle; at < to; at += triangle, back -= triangle) out.set(ground.subarray(at, at + triangle), back);
+  }
+  return out;
 }
 
 function lightTexture({ data, width, height }: LightMap): DataTexture {
