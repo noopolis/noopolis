@@ -173,7 +173,8 @@ export class MapTiles {
   frame(view: AxisView): TileFrame {
     const frame = ++this.frameNumber, start = this.now(), released: MapTile[] = [];
     this.waiting = 0;
-    if (!this.ready && !this.prepare(start)) {
+    // The first frame is a view's first paint, which has enough to do: the work every tile needs starts with the next.
+    if (!this.ready && (frame === 1 || !this.prepare(start))) {
       this.waiting = 1;
       return { tiles: [], released };
     }

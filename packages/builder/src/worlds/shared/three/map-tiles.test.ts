@@ -107,12 +107,14 @@ describe("MapTiles", () => {
     expect(tiles.pending).toBe(0);
   });
 
-  it("prepares its source in slices before building any tile, and skips tiles with nothing to draw", () => {
+  it("leaves the first frame alone, prepares its source in slices before building any tile, and skips tiles with nothing to draw", () => {
     const log: string[] = [], clock = { now: 0, cost: 0 };
     let steps = 0;
     const empty = { ...level("near", 10, 4, log), box: (column: number, row: number) => column === 5 ? null : [column * 10, column * 10 + 10, row * 10, row * 10 + 10] as const };
     const tiles = new MapTiles(square([empty], () => { clock.now += 5; return ++steps >= 4; }), { slice: 8, now: () => clock.now });
     const view = plan(10, 55, 55);
+    tiles.frame(view);
+    expect([steps, log.length, tiles.pending]).toEqual([0, 0, 1]);
     tiles.frame(view);
     expect([steps, log.length]).toEqual([2, 0]);
     settle(tiles, view);
