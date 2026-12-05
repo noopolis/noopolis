@@ -39,7 +39,7 @@ export interface PlaceFrame {
   levels: number[];
   layout: FootprintLayout;
   // Fixtures by floor.
-  fixtures?: FloorFixtures[];
+  fixtures?: FloorFixtures[] | undefined;
 }
 
 /** A plan point (the frame's origin plus an offset along its axes) in the world. */
