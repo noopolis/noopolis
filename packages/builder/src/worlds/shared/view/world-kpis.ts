@@ -102,9 +102,11 @@ function path(className: string): SVGPathElement {
   return el;
 }
 
+// toLocaleString() makes a number format on every call; the caption formats every drawn frame.
+let credits: Intl.NumberFormat | undefined;
 function economyCaption(economy: LiveEconomySummary | undefined): { text: string; title: string } | null {
   if (!economy?.monetary || economy.totalCredits === undefined || economy.bodyCount === 0) return null;
-  const total = Math.round(economy.totalCredits).toLocaleString();
+  const total = (credits ??= new Intl.NumberFormat()).format(Math.round(economy.totalCredits));
   const mood = Math.round(economy.averageMood), energy = Math.round(economy.averageEnergy);
   return {
     text: `${total} cr`,

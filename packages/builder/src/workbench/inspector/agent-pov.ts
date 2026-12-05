@@ -13,8 +13,9 @@ import {
   isExposedToRain,
   resolveWeatherSignals,
   setLiveNeedsFrame,
-  toLiveVitalsPayload,
+  vitalsPayload,
   type AgentNeedsSnapshot,
+  type BodyVitalsRecord,
   type LiveNeedsFrameInput,
   type UtilityDecision,
 } from "./agent-needs.ts";
@@ -79,7 +80,10 @@ interface LiveStoreState {
 const store: LiveStoreState = { projectId: "", lastTick: -1, frame: null, input: null, agents: new Map() };
 const listeners = new Set<() => void>();
 let seq = 0;
-let enrichCache: { key: string; vitals: LiveFrame["vitals"]; economy: LiveFrame["economy"] } | null = null;
+// One tick's vitals, worked out once: the frame carries them to the view, the points of view read them.
+let enrichCache: { key: string; records: Map<string, BodyVitalsRecord>; vitals: LiveFrame["vitals"]; economy: LiveFrame["economy"] } | null = null;
+const vitalsKey = (project: Society, frame: Pick<LiveFrame, "tick" | "loop" | "daylight"> & { localMinute?: number | undefined }): string =>
+  `${project.id}|${frame.tick}|${frame.loop}|${Math.round((frame.daylight?.minute ?? frame.localMinute ?? project.liveSession?.startMinute ?? 540) * 10)}`;
 
 export function subscribeAgentPov(listener: () => void): () => void {
   listeners.add(listener);
@@ -144,17 +148,16 @@ export function enrichLiveFrame<T extends LiveFrame & { localMinute?: number | u
   frame: T,
   anchors?: Record<string, string>,
 ): T {
-  const minute = frame.daylight?.minute ?? frame.localMinute ?? project.liveSession?.startMinute ?? 540;
-  const key = `${project.id}|${frame.tick}|${frame.loop}|${Math.round(minute * 10)}`;
+  const key = vitalsKey(project, frame);
   if (!enrichCache || enrichCache.key !== key) {
-    const payload = toLiveVitalsPayload(project, {
+    const records = getAllAgentVitals(project, {
       tick: frame.tick,
       localMinute: frame.localMinute,
       daylight: frame.daylight,
       weather: frame.weather,
       agents: frame.agents,
     }, anchors);
-    enrichCache = { key, vitals: payload.vitals, economy: payload.economy };
+    enrichCache = { key, records, ...vitalsPayload(project, records) };
   }
   return { ...frame, vitals: enrichCache.vitals, economy: enrichCache.economy };
 }
@@ -171,7 +174,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
 
   const needsFrame = toNeedsFrame(data);
   setLiveNeedsFrame(project.id, needsFrame, input.settings.anchors);
-  const vitalsByBody = getAllAgentVitals(project, needsFrame, input.settings.anchors);
+  const vitalsByBody = enrichCache?.key === vitalsKey(project, data.frame) ? enrichCache.records : getAllAgentVitals(project, needsFrame, input.settings.anchors);
 
   const minute = data.frame.daylight?.minute ?? data.localMinute ?? 540;
   const clock = timeText(minute);
@@ -180,6 +183,8 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
   const raining = rain >= 0.25;
   const nameOf = (id: string | undefined): string => project.people.find((p) => p.id === id)?.name || String(id || "Someone");
 
+  const agentsById = new Map<string, FrameAgent>();
+  for (const agent of data.frame.agents) if (!agentsById.has(agent.id)) agentsById.set(agent.id, agent);
   for (const person of project.people) {
     let mem = store.agents.get(person.id);
     if (!mem) {
@@ -194,7 +199,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
       };
       store.agents.set(person.id, mem);
     }
-    const fa = data.frame.agents.find((a) => a.id === person.id);
+    const fa = agentsById.get(person.id);
     const { activity, mode, place } = describeActivity(fa, input);
     const waitingTransit = Boolean(fa && isWaitingTransit(fa));
     const nearbyCount = fa?.place
@@ -293,7 +298,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
       if (msg.from === person.id) {
         pushEntry(mem, { tick, time: clock, kind: "speech", label: "Said", text: msg.text, detail: msg.status !== "delivered" ? `Blocked: ${msg.reason || msg.status}` : undefined });
       } else if (msg.status === "delivered") {
-        const other = data.frame.agents.find((a) => a.id === msg.from);
+        const other = msg.from === undefined ? undefined : agentsById.get(msg.from);
         if (!fa || !other || other.place === fa.place) {
           pushEntry(mem, { tick, time: clock, kind: "perception", label: "Heard", text: `${nameOf(msg.from)}: “${msg.text}”` });
         }
