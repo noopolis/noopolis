@@ -4,7 +4,7 @@
 // canvas. Nothing is allocated per frame: targets resize only when the canvas or level changes.
 import {
   BufferAttribute, BufferGeometry, Camera, ClampToEdgeWrapping, CustomBlending, DataTexture, LinearFilter, Mesh, NoBlending,
-  OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, RedFormat, RepeatWrapping, RGBAFormat, Scene, UnsignedByteType, Vector2,
+  OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, RGFormat, RepeatWrapping, RGBAFormat, Scene, UnsignedByteType, Vector2,
   WebGLRenderTarget, type IUniform, type WebGLRenderer, type Wrapping,
 } from "three";
 import { sunDirection, type SkyFrame } from "../layout/city-weather-sky.ts";
@@ -18,7 +18,7 @@ const target = (size: number, wrap: Wrapping = ClampToEdgeWrapping): WebGLRender
   depthBuffer: false, generateMipmaps: false, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: wrap, wrapT: wrap,
 });
 const mapTexture = (data: Uint8Array, size: number, rgba: boolean): DataTexture => {
-  const texture = new DataTexture(data, size, size, rgba ? RGBAFormat : RedFormat, UnsignedByteType);
+  const texture = new DataTexture(data, size, size, rgba ? RGBAFormat : RGFormat, UnsignedByteType);
   Object.assign(texture, { magFilter: LinearFilter, minFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping });
   return texture;
 };
@@ -42,7 +42,7 @@ export class CloudPasses {
   private readonly quad: Mesh;
   private readonly size = new Vector2();
   private readonly column: Record<string, IUniform> = {
-    cloudNoise: { value: this.noise.texture }, cloudAir: { value: null }, cloudTile: { value: vec(4) },
+    cloudNoise: { value: this.noise.texture }, cloudAir: { value: null }, cloudGround: { value: null }, cloudTile: { value: vec(4) },
     cloudDomain: { value: vec(4) }, cloudLayer: { value: vec(4) },
   };
   private readonly noiseUniforms = { noiseShape: { value: vec(4) }, noiseTime: { value: vec(2) } };
@@ -51,7 +51,7 @@ export class CloudPasses {
     viewSize: { value: vec(2) }, skyLit: { value: vec(3) }, skyShade: { value: vec(3) }, sunSlope: { value: vec(3) },
     cloudLook: { value: vec(4) },
   };
-  private readonly cast = { cloudWet: { value: null as DataTexture | null }, shadowRect: { value: vec(4) }, shadowLift: { value: vec(3) } };
+  private readonly cast = { shadowRect: { value: vec(4) }, shadowLift: { value: vec(3) } };
   private readonly materials: RawShaderMaterial[];
   private readonly noiseMaterial: RawShaderMaterial;
   private readonly cloudMaterial: RawShaderMaterial;
@@ -68,7 +68,8 @@ export class CloudPasses {
   private readonly castFrom = new Float64Array(9).fill(NaN);
 
   constructor() {
-    this.triangle.setAttribute("corner", new BufferAttribute(new Float32Array([-1, -1, 3, -1, -1, 3]), 2));
+    // Three counts vertices by the position attribute: the triangle's are clip-space corners.
+    this.triangle.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     const pass = (fragmentShader: string, uniforms: Record<string, IUniform>): RawShaderMaterial => new RawShaderMaterial({
       vertexShader: passVertex, fragmentShader, uniforms, blending: NoBlending, depthTest: false, depthWrite: false,
     });
@@ -76,7 +77,7 @@ export class CloudPasses {
     this.cloudMaterial = pass(cloudFragment, { ...this.column, ...this.view });
     this.shadowMaterial = pass(shadowFragment, { ...this.column, ...this.cast });
     this.composite = new RawShaderMaterial({
-      vertexShader: passVertex, fragmentShader: compositeFragment, uniforms: { clouds: { value: null } },
+      vertexShader: passVertex, fragmentShader: compositeFragment, uniforms: { clouds: { value: null }, texel: { value: [0, 0] } },
       blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor,
       blendDstAlpha: OneMinusSrcAlphaFactor, depthTest: false, depthWrite: false, transparent: false,
     });
@@ -122,6 +123,8 @@ export class CloudPasses {
         this.clouds = new WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: false, minFilter: LinearFilter, magFilter: LinearFilter });
         (this.composite.uniforms["clouds"] as IUniform).value = this.clouds.texture;
       } else if (this.clouds.width !== w || this.clouds.height !== h) this.clouds.setSize(w, h);
+      const texel = (this.composite.uniforms["texel"] as IUniform<number[]>).value;
+      texel[0] = 1 / w; texel[1] = 1 / h;
       this.draw(renderer, this.cloudMaterial, this.clouds);
       this.counts.clouds++;
       drawn = true;
@@ -148,7 +151,7 @@ export class CloudPasses {
       this.airTexture = mapTexture(map.air, map.size, true);
       this.wetTexture = mapTexture(map.wet, map.size, false);
       (this.column["cloudAir"] as IUniform).value = this.airTexture;
-      this.cast.cloudWet.value = this.wetTexture;
+      (this.column["cloudGround"] as IUniform).value = this.wetTexture;
       this.texels = map;
       this.mapRevision = -1;
     }

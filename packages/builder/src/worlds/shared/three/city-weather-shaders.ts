@@ -5,11 +5,11 @@
 // composite stretches the clouds over the canvas.
 
 export const passVertex = `precision highp float;
-attribute vec2 corner;
+attribute vec3 position;
 varying vec2 uv;
 void main(){
-  uv=corner*.5+.5;
-  gl_Position=vec4(corner,0.,1.);
+  uv=position.xy*.5+.5;
+  gl_Position=vec4(position.xy,0.,1.);
 }`;
 
 // Gradient noise on a lattice that wraps every `per` cells in x and y, so the texture tiles; z is time.
@@ -59,16 +59,20 @@ void main(){
 // with thinner and thicker patches; a shower's tower rises through either.
 export const cloudColumn = `uniform sampler2D cloudNoise;
 uniform sampler2D cloudAir;
+uniform sampler2D cloudGround;
 uniform vec4 cloudTile;
 uniform vec4 cloudDomain;
 uniform vec4 cloudLayer;
-vec4 cloudAirAt(vec2 xz){
-  vec2 a=(xz-cloudDomain.xy)*cloudDomain.zw;
-  float inside=step(0.,a.x)*step(a.x,1.)*step(0.,a.y)*step(a.y,1.);
-  return texture2D(cloudAir,a)*inside;
+vec2 cloudMapAt(vec2 xz){ return (xz-cloudDomain.xy)*cloudDomain.zw; }
+vec4 cloudAirAt(vec2 xz){ return texture2D(cloudAir,cloudMapAt(xz)); }
+// Wet ground and land under the sky; nothing past the domain.
+vec2 cloudGroundAt(vec2 xz){
+  vec2 a=cloudMapAt(xz);
+  return texture2D(cloudGround,a).rg*step(0.,a.x)*step(a.x,1.)*step(0.,a.y)*step(a.y,1.);
 }
 vec4 cloudColumn(vec2 xz){
   vec4 air=cloudAirAt(xz);
+  float land=cloudGroundAt(xz).g;
   vec2 q=(xz-cloudTile.xy)*cloudTile.z;
   vec4 n=texture2D(cloudNoise,q);
   float base=mix(n.r,n.g,cloudTile.w),meso=mix(n.b,n.a,cloudTile.w),detail=.5;
@@ -77,18 +81,24 @@ vec4 cloudColumn(vec2 xz){
     detail=mix(d.r,d.g,cloudTile.w);
   }
   float c=air.r,s=air.b,tower=air.a;
-  float f=base*.8+(detail-.5)*.28+(meso-.5)*.3;
-  float th=mix(.72,.3,c);
-  float cu=smoothstep(th,th+.07,f);
-  float dome=smoothstep(th-.02,th+.22,f);
-  float g=meso*.62+base*.38+(detail-.5)*.16;
-  float dth=1.-c*.95;
-  float dk=smoothstep(dth-.06,dth+.1,g)*smoothstep(.02,.2,c);
-  float thick=.5+.5*smoothstep(.3,.72,g);
+  // Cumulus: a threshold that falls as cover rises. The fine noise frays their edges; their tops follow the smooth
+  // field, so a cloud domes up from its edges instead of standing in curtains.
+  // In standard deviations of the noise (about .34 +- .15): the threshold leaves a share c of the sky above it.
+  float soft=(base*.8+(meso-.5)*.3-.34)/.15,f=soft+(detail-.5)*1.5;
+  float cc=clamp(c,.01,.99),th=log((1.-cc)/cc)/1.7;
+  float cu=smoothstep(th,th+.4,f);
+  float dome=smoothstep(th,th+1.7,soft);
+  // The deck: lumps of stratocumulus (the cumulus-scale noise) gathered into thicker and thinner sheets (mesoscale),
+  // opening into gaps as cover falls. Lumps rise higher and catch more light than the lanes between them.
+  float g=meso*.55+base*.45+(detail-.5)*.2;
+  float dth=1.02-c*.92;
+  float dk=smoothstep(dth-.05,dth+.12,g);
+  float lump=smoothstep(.32,.72,base*.7+detail*.3),sheet=smoothstep(.25,.75,meso);
+  float thick=.25+.75*(.55*sheet+.45*lump);
   float density=mix(cu,dk*thick,s);
-  float top=mix(.2+.8*dome,.28+.3*smoothstep(.3,.8,g),s);
-  float storm=tower*smoothstep(.2,.5,f+.25*tower);
-  return vec4(max(density,storm),max(top*step(.001,density),storm*(.75+.25*f)),air.g,s*(1.-storm));
+  float top=mix(.06+.94*dome,.18+.5*lump*(.5+.5*sheet),s);
+  float storm=tower*smoothstep(-1.,1.,f+1.5*tower);
+  return vec4(max(density,storm)*land,max(top*step(.001,density),storm*(.8+.1*clamp(f,-1.,2.))),air.g*land,s*(1.-storm)*(1.-.5*lump));
 }`;
 
 export const cloudFragment = `precision highp float;
@@ -103,7 +113,7 @@ uniform vec3 skyShade;
 uniform vec3 sunSlope;
 uniform vec4 cloudLook;
 varying vec2 uv;
-float rainAt(vec2 xz){ return cloudAirAt(xz).g; }
+float rainAt(vec2 xz){ return cloudAirAt(xz).g*cloudGroundAt(xz).g; }
 void main(){
   vec2 px=vec2(uv.x*viewSize.x,(1.-uv.y)*viewSize.y);
   vec3 o=(px.x-viewPlace.x)*viewPlace.z*viewRight+(px.y-viewPlace.y)*viewPlace.z*viewDown;
@@ -111,7 +121,7 @@ void main(){
   if(fy<.05){ gl_FragColor=vec4(0.); return; }
   float base=cloudLayer.x,depth=cloudLayer.y;
   float sTop=(base+depth-o.y)/fy,sBase=(base-o.y)/fy,sGround=(viewPlace.w-o.y)/fy;
-  float steps=cloudLook.y,jitter=fract(sin(dot(px,vec2(12.9898,78.233)))*43758.5453);
+  float steps=cloudLook.y,jitter=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
   // Light crosses each step's share of the layer's depth; an oblique ray crosses more of it.
   float along=1./(steps*fy);
   float T=1.;
@@ -123,10 +133,12 @@ void main(){
     vec4 c=cloudColumn(p.xz);
     float occ=c.x*smoothstep(c.y,c.y-.12,h);
     if(occ<.002)continue;
-    float a=1.-exp(-occ*(5.+4.*c.z)*along);
+    // A deck lets the city show through its thinner patches; cumulus and towers are dense.
+    float a=1.-exp(-occ*(5.+4.*c.z)*mix(1.,.34+.3*c.z,c.w)*along);
     float lift=clamp(h/max(c.y,.08),0.,1.),shade=0.;
     if(cloudLook.w>0.)shade=cloudColumn(p.xz+sunSlope.xy*depth*max(c.y-h,.05)).x*(1.-lift);
-    float light=clamp((.18+.82*lift)*(1.-.4*shade)*(1.-.5*c.z)*(1.-.25*c.w*(1.-lift)),0.,1.);
+    // Bases are shaded, tops sunlit; a deck is greyer than cumulus, its lanes most of all, and rain darkens both.
+    float light=clamp((.18+.82*lift)*(1.-.4*shade)*(1.-.5*c.z)*(1.-.7*c.w),0.,1.);
     col+=T*a*mix(skyShade,skyLit,light);
     T*=1.-a;
   }
@@ -145,7 +157,6 @@ void main(){
 
 export const shadowFragment = `precision highp float;
 ${cloudColumn}
-uniform sampler2D cloudWet;
 uniform vec4 shadowRect;
 uniform vec3 shadowLift;
 varying vec2 uv;
@@ -153,13 +164,16 @@ void main(){
   vec2 q=shadowRect.xy+uv*shadowRect.zw;
   vec4 c=cloudColumn(q+shadowLift.xy*(cloudLayer.x+cloudLayer.y*.3-shadowLift.z));
   float shadow=1.-exp(-c.x*(1.2+3.*c.y)*(1.+c.z));
-  vec2 a=(q-cloudDomain.xy)*cloudDomain.zw;
-  gl_FragColor=vec4(shadow,texture2D(cloudWet,a).r,0.,1.);
+  gl_FragColor=vec4(shadow,cloudGroundAt(q).r,0.,1.);
 }`;
 
+// Four bilinear taps half a texel apart smooth the march's dither as the buffer stretches.
 export const compositeFragment = `precision mediump float;
 uniform sampler2D clouds;
+uniform vec2 texel;
 varying vec2 uv;
 void main(){
-  gl_FragColor=texture2D(clouds,uv);
+  vec2 d=texel*.5;
+  gl_FragColor=.25*(texture2D(clouds,uv+vec2(-d.x,-d.y))+texture2D(clouds,uv+vec2(d.x,-d.y))+texture2D(clouds,uv+vec2(-d.x,d.y))
+    +texture2D(clouds,uv+d));
 }`;
