@@ -13,6 +13,7 @@ import type { AmsterdamMap, MapBuilding } from "./amsterdam-map-data.ts";
 import { RESIDENT_SCALE, WALK_Y } from "./amsterdam-map-levels.ts";
 import { pickMapBuilding, prismOf, type Vec3 } from "./amsterdam-map-pick.ts";
 import { drawMapBuilding, eaveOf } from "./amsterdam-map-places.ts";
+import { mapLandmark, type MapLandmark } from "./amsterdam-map-landmarks.ts";
 import { drawParts, partEave, standsOn } from "./amsterdam-map-parts.ts";
 import { nearestOnRing } from "./amsterdam-map-plane.ts";
 import { room, spareRoom } from "./amsterdam-map-rooms.ts";
@@ -145,6 +146,22 @@ function streetDoor(map: AmsterdamMap, b: MapBuilding, pieces: readonly MapBuild
   return best;
 }
 
+// A great landmark opened: its own exterior as the shell, its own program inside.
+function landmarkVisit(map: AmsterdamMap, b: MapBuilding, landmark: MapLandmark, door: Point2, floor: number, name: string): MapVisit {
+  const id = mapBuildingId(b.index), own = landmark.plan(map, b, []), kind = b.use === "house" ? "house" : "office";
+  const footprint = planFootprint({ rings: b.rings, door, base: floor, eave: own.eave, kind, scale: RESIDENT_SCALE, floors: own.floors,
+    spare: own.spare, storeys: own.storeys, rows: 2, axis: own.axis, hall: own.hall, fixtures: own.fixtures });
+  const shell = citySolids();
+  shell.tag(id);
+  const top = landmark.draw(shell, map, b), { frame } = footprint, [l, r, n, f] = frameBox(frame), x = (l + r) / 2, z = (n + f) / 2;
+  const building: StreetBuilding = {
+    id, name, kind, use: b.use, members: [], plan: { floors: footprint.floors }, frame, district: "", x, z, side: 1, childSkin: null,
+    shell: { width: r - l, depth: f - n, base: floor, height: Math.max(1, top - floor), first: 0, end: 0 },
+    entrance: [door[0], WALK_Y, door[1]], anchor: [x, top + .4, z], unitSites: [], visit: own.what, finish: own.finish,
+  };
+  return { building, shell };
+}
+
 function visit(map: AmsterdamMap, b: MapBuilding, paint: ShellPaint): MapVisit | undefined {
   const outer = b.rings[0] ?? [];
   if (outer.length < 3) return undefined;
@@ -155,6 +172,8 @@ function visit(map: AmsterdamMap, b: MapBuilding, paint: ShellPaint): MapVisit |
   const grounded = pieces.filter((piece) => !standsOn(piece, pieces));
   const eave = b.use === "houseboat" ? top : b.parts?.length ? Math.max(...grounded.map(partEave)) : Math.max(...pieces.map(eaveOf));
   const door = grandStation(b) ? nearestOnRing(STATIONSPLEIN, outer).at : streetDoor(map, b, pieces), kind = b.use === "house" || b.use === "houseboat" ? "house" : "office";
+  const landmark = mapLandmark(b);
+  if (landmark) return landmarkVisit(map, b, landmark, door, floor, nameOf(map, b));
   // A home is laid out as the kind of house it is (amsterdam-homes.ts), any other building by its use.
   const home = b.use === "house" ? homePlan(b, footprintGrid({ rings: b.rings, door, base: floor, eave, kind, scale: RESIDENT_SCALE })) : undefined;
   const plan = home ? { floors: home.floors, what: home.what } : planOf(b, storeysOf(floor, eave), area);

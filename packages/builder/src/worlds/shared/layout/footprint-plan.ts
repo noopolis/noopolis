@@ -8,7 +8,7 @@ import { nominalRoom } from "./city-interiors.ts";
 import { bandsOf, fitFloor, NARROW } from "./footprint-cells.ts";
 import { partsIn } from "./footprint-parts.ts";
 import type { PlanRoom } from "./interior-types.ts";
-import type { FootprintLayout, PlaceFrame } from "./place-frame.ts";
+import type { FloorFixtures, FootprintLayout, PlaceFrame } from "./place-frame.ts";
 
 // About 1.45 units a storey (3.5 m), the ground floor a quarter taller: room over the heads of people at the street's
 // scale and over the tallest furniture. A hall wide enough for the stairs and a passer-by, in interior metres.
@@ -34,10 +34,18 @@ export interface FootprintInput<R> {
   storeys?: number;
   rows?: 1 | 2;
   fill?: boolean;
+  // The plan's x axis in the world instead of the footprint's long side, and a hall of its own width (in units) along
+  // the line through a world point instead of a corridor: a landmark whose great hall (a nave, a Burgerzaal) is the
+  // spine its rooms open from.
+  axis?: Point2;
+  hall?: { width: number; through: Point2 };
+  // What its floors hold besides their rooms (a station's platforms, a church's pews and organ), once they are planned.
+  fixtures?: (frame: PlaceFrame, floors: R[][]) => FloorFixtures[];
 }
 
-// What fixes a footprint's grid: its outline, door, height, kind and scale.
-export type FootprintShape = Pick<FootprintInput<unknown>, "rings" | "door" | "base" | "eave" | "kind" | "scale" | "storeys" | "rows">;
+// What fixes a footprint's grid: its outline, door, height, kind and scale, and a landmark's axis and hall.
+export type FootprintShape = Pick<FootprintInput<unknown>, "rings" | "door" | "base" | "eave" | "kind" | "scale" | "storeys" | "rows" | "axis"
+  | "hall">;
 
 /** How many storeys a building holds from its floor to its eave. */
 export const storeysOf = (base: number, eave: number): number =>
@@ -56,13 +64,24 @@ export function storeyLevels(base: number, eave: number, count: number): number[
   return Array.from({ length: count + 1 }, (_, i) => base + story * (i ? GROUND + i - 1 : 0));
 }
 
-interface Footing { origin: Point2; yaw: number; ring: Point2[]; door: Point2; width: number }
+interface Footing { origin: Point2; yaw: number; ring: Point2[]; door: Point2; width: number; hallZ?: number }
+
+// The box of a ring along a given axis, as orientedBox gives it along the long side.
+function boxAlong(ring: readonly Point2[], [ax, az]: Point2): { u: Point2; v: Point2; lo: Point2; hi: Point2 } {
+  const length = Math.hypot(ax, az) || 1, u: Point2 = [ax / length, az / length], v: Point2 = [-u[1], u[0]];
+  const lo: Point2 = [Infinity, Infinity], hi: Point2 = [-Infinity, -Infinity];
+  for (const [x, z] of ring) {
+    const a = x * u[0] + z * u[1], b = x * v[0] + z * v[1];
+    [lo[0], lo[1], hi[0], hi[1]] = [Math.min(lo[0], a), Math.min(lo[1], b), Math.max(hi[0], a), Math.max(hi[1], b)];
+  }
+  return { u, v, lo, hi };
+}
 
 // The plan frame of a footprint: its origin, its heading along the long side with the street door at -x, and the
 // footprint about the origin.
 function footingOf(input: FootprintShape): Footing {
   const outer = input.rings[0] ?? [];
-  const { u, v, lo, hi } = orientedBox(outer);
+  const { u, v, lo, hi } = input.axis ? boxAlong(outer, input.axis) : orientedBox(outer);
   const mid: Point2 = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
   const origin: Point2 = [u[0] * mid[0] + v[0] * mid[1], u[1] * mid[0] + v[1] * mid[1]];
   let yaw = Math.atan2(u[1], u[0]);
@@ -72,7 +91,8 @@ function footingOf(input: FootprintShape): Footing {
   };
   // The street door stands at the -x end, so the stairs climb at the far end of the hall.
   if (local(input.door)[0] > 0) yaw += Math.PI;
-  return { origin, yaw, ring: keyhole(input.rings.map((r) => r.map(local))), door: local(input.door), width: hi[1] - lo[1] };
+  return { origin, yaw, ring: keyhole(input.rings.map((r) => r.map(local))), door: local(input.door), width: hi[1] - lo[1],
+    ...(input.hall && { hallZ: local(input.hall.through)[1] }) };
 }
 
 /** The frame, storeys and rooms of a footprint. Rooms keep their order; a floor too small for its rooms passes the
@@ -91,6 +111,7 @@ function* planOn<R extends PlanRoom>(input: FootprintInput<R>, footing: Footing)
   for (let floor = floors.length; floor < storeys; floor++)
     floors.push(input.fill === false ? spares(input, floor, 2) : spares(input, floor, fitFloor(frame, []).free));
   frame.levels.push(...storeyLevels(input.base, input.eave, floors.length));
+  if (input.fixtures) frame.fixtures = input.fixtures(frame, floors);
   return { frame, floors };
 }
 
@@ -136,7 +157,8 @@ export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>, arri
   }
   const plan = (): { frame: PlaceFrame; floors: R[][] } => planned ?? finishSteps(planSteps());
   const frame: PlaceFrame = { x: footing.origin[0], z: footing.origin[1], yaw: footing.yaw, rings: [footing.ring],
-    get levels() { return plan().frame.levels; }, get layout() { return plan().frame.layout; } };
+    get levels() { return plan().frame.levels; }, get layout() { return plan().frame.layout; },
+    get fixtures() { return plan().frame.fixtures; } };
   return {
     frame, floors: () => plan().floors, *planning() {
       const coming = planned ? undefined : arriving?.();
@@ -151,8 +173,11 @@ export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>, arri
     },
     adopt({ layout, levels, rooms }) {
       const room = (floor: number, slot: number): R => floor >= 0 ? input.floors[floor]![slot]! : input.spare(-1 - floor, slot);
-      planned ??= { frame: { x: frame.x, z: frame.z, yaw: frame.yaw, rings: frame.rings, levels, layout },
-        floors: rooms.map((pairs) => Array.from({ length: pairs.length / 2 }, (_, i) => room(pairs[2 * i]!, pairs[2 * i + 1]!))) };
+      if (planned) return;
+      const floors = rooms.map((pairs) => Array.from({ length: pairs.length / 2 }, (_, i) => room(pairs[2 * i]!, pairs[2 * i + 1]!)));
+      const made: PlaceFrame = { x: frame.x, z: frame.z, yaw: frame.yaw, rings: frame.rings, levels, layout };
+      if (input.fixtures) made.fixtures = input.fixtures(made, floors);
+      planned = { frame: made, floors };
     },
   };
 }
@@ -161,10 +186,10 @@ const spares = <R>(input: FootprintInput<R>, floor: number, count: number): R[] 
   Array.from({ length: count }, (_, slot) => input.spare(floor, slot));
 
 // The hall line and the interior scale of a footprint at one scale: one row of rooms beside the hall or two either side.
-function layoutOf(input: FootprintShape, { ring, door, width }: Footing, scale: number): FootprintLayout {
+function layoutOf(input: FootprintShape, { ring, door, width, hallZ: spine }: Footing, scale: number): FootprintLayout {
   const [rw, rd] = nominalRoom(input.kind);
-  const hallWidth = HALL * scale, side = door[1] < 0 ? -1 : 1;
-  const rows: 1 | 2 = input.rows ?? (width >= 1.6 * rd * scale + hallWidth ? 2 : 1);
+  const hallWidth = input.hall?.width ?? HALL * scale, side = door[1] < 0 ? -1 : 1;
+  const rows: 1 | 2 = input.rows ?? (spine !== undefined || width >= 1.6 * rd * scale + hallWidth ? 2 : 1);
   // The hall line: along the middle for two rows, else along the door's side, moved in until it runs the length.
   const start = rows === 2 ? 0 : side * (width / 2 - hallWidth / 2);
   const offsets = Array.from({ length: 13 }, (_, i) => rows === 2 ? (i % 2 ? 1 : -1) * Math.ceil(i / 2) * width * .03 : -side * i * width * .03);
@@ -174,7 +199,7 @@ function layoutOf(input: FootprintShape, { ring, door, width }: Footing, scale: 
   // for the walk network to keep, so the line stands a little off it.
   const lined = start + offset, moved = door[1] + (door[1] > 0 ? -DOOR_CLEAR : DOOR_CLEAR);
   const runLength = (z: number): number => { const [a, b] = run(ring, z); return b - a; };
-  const hallZ = Math.abs(lined - door[1]) < DOOR_CLEAR && runLength(moved) >= runLength(lined) * .8 ? moved : lined, hallRun = run(ring, hallZ);
+  const hallZ = spine ?? (Math.abs(lined - door[1]) < DOOR_CLEAR && runLength(moved) >= runLength(lined) * .8 ? moved : lined), hallRun = run(ring, hallZ);
   // The hall may stand in from the side; the rooms beside it must still be a room deep.
   const zs = ring.map((p) => p[1]), deepest = Math.max(hallZ - hallWidth / 2 - Math.min(...zs), Math.max(...zs) - hallZ - hallWidth / 2);
   const k = Math.min(scale, deepest / (NARROW + .05));

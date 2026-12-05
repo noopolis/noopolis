@@ -97,7 +97,7 @@ function houseTile(map: AmsterdamMap, index: BackdropIndex, key: number, options
     let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
     for (const { box } of owned) [x0, x1, z0, z1] = [Math.min(x0, box[0]), Math.max(x1, box[1]), Math.min(z0, box[2]), Math.max(z1, box[3])];
     const around = index.housesIn([x0 - 0.1, x1 + 0.1, z0 - 0.1, z1 + 0.1]);
-    drawBuildings(sink, { facades, red: index.red, spans }, owned, around, index.outlineOf, options);
+    drawBuildings(sink, { facades, red: index.red, spans }, owned, around, index.outlineOf, options, map);
   }
   drawTrees(sink, map.trees, index.trees.get(key) ?? []);
   return { flats: sink.result(), facades: facades.result(), spans };

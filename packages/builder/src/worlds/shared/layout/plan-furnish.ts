@@ -13,7 +13,7 @@ import { clearSeats } from "./plan-standing.ts";
 
 export type { PlanFurnished, PlanSlot };
 
-const PLAN_FLOORS: Readonly<Record<string, string>> = { council: "#e3dccb", chapel: "#cfc2a8", archive: "#c9bba0" };
+const PLAN_FLOORS: Readonly<Record<string, string>> = { council: "#e3dccb", chapel: "#cfc2a8", archive: "#c9bba0", tribunal: "#e6e0d2" };
 export const planFloorColor = (kind: string, type: string | undefined): string => (type && PLAN_FLOORS[type]) ?? roomFloorColor(kind, type);
 
 /** Furnishes one room of a footprint floor; robots are drawn by the caller. */
@@ -25,6 +25,7 @@ export function furnishPlanRoom(m: MeshSink, place: InteriorPlace, room: PlanRoo
   switch (room.type) {
     case "council": seats.push(...council(area, place, room)); break;
     case "chapel": chapel(area); break;
+    case "tribunal": tribunal(area); break;
     case "meeting": meeting(area); break;
     case "breakroom": breakroom(area); break;
     case "reception": reception(area); break;
@@ -189,6 +190,17 @@ function council({ m, w, d, back, front }: Area, place: InteriorPlace, room: Pla
 // The clerks' desks either side of the centre aisle, nearest it first.
 const councilDesks = (w: number): number[] => along(-Math.min(3.6, w / 2 - 1.8), Math.min(3.6, w / 2 - 1.8), 2.3)
   .filter((x) => Math.abs(x) > .9).sort((a, b) => Math.abs(a) - Math.abs(b));
+
+// A tribunal (the Vierschaar): the judges' marble bench along the back wall between figures carved in relief, the
+// accused's stool before it and a balustrade across the front the public watches from.
+function tribunal({ m, w, back, front }: Area): void {
+  const bench = Math.min(w - 1, 6);
+  m.box(0, FLOOR, back + .45, bench, .5, .7, "#e9e4d8");
+  m.box(0, FLOOR, back + .12, bench + .6, 2.4, .2, "#ece7dc");
+  for (const x of along(-bench / 2, bench / 2, 1.2)) m.box(x, FLOOR, back + .3, .3, 2.1, .25, "#d9d1c0");
+  m.box(0, FLOOR, (back + front) / 2, .5, .45, .5, "#8a6a48");
+  for (const side of [-1, 1]) m.box(side * (w / 4 + .3), FLOOR, front - .2, w / 2 - 1.2, .9, .12, "#d9d1c0");
+}
 
 // A side chapel: an altar against the back wall, candles, and a few short pews either side of an aisle.
 function chapel({ m, w, back, front }: Area): void {

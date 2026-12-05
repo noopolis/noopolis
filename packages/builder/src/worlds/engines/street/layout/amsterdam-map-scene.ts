@@ -6,6 +6,7 @@ import type { Society } from "@noopolis/model";
 import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
 import { amsterdamMapLayout } from "./amsterdam-map-layout.ts";
+import { mapLandmark } from "./amsterdam-map-landmarks.ts";
 import { RESIDENT_SCALE, WALK_Y } from "./amsterdam-map-levels.ts";
 import { drawDoor, drawOpenGround, drawPlaceBuilding } from "./amsterdam-map-places.ts";
 import { hull, innerBox, ringCentre } from "./amsterdam-map-plane.ts";
@@ -33,7 +34,11 @@ export function* amsterdamMapSceneInSteps(project: Society, furniture = true, in
     const first = mesh.vertexCount;
     let top = 1.2;
     if (site.building) {
-      top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at);
+      const landmark = mapLandmark(site.building);
+      if (landmark) {
+        mesh.tag(place.id);
+        top = landmark.draw(mesh, map, site.building);
+      } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at);
       drawDoor(mesh, face.at, face.normal, .31);
     } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4");
     const [width, depth] = innerBox(ring, stay ?? centre);
