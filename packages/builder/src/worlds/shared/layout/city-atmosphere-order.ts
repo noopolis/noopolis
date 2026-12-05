@@ -23,6 +23,7 @@ export function atmosphereOrder(): AtmosphereOrder {
     extent: 0, transparent: false, solid: false, indices: new Uint16Array(0), centers: [], centerCount: 0, used: 0,
   }));
   let previous: AxisView | null | undefined, batches: AtmosphereBatch[] = [];
+  const frame: AtmosphereFrame = { slots, batches, sky: null };
   const ordered: AirCenter[] = [];
   let bin = airBatches();
 
@@ -92,11 +93,13 @@ export function atmosphereOrder(): AtmosphereOrder {
         batch.count += slot.step;
       }
     }
-    return { slots, batches };
+    frame.batches = batches;
+    frame.sky = source?.sky ?? null;
+    return frame;
   }
 
   return { prepare, clear() {
     for (const slot of slots) { update(slot); slot.centers.length = 0; slot.indices = new Uint16Array(0); }
-    ordered.length = batches.length = 0; bin = airBatches(); previous = null;
+    ordered.length = batches.length = 0; bin = airBatches(); previous = null; frame.sky = null;
   } };
 }

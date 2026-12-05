@@ -7,7 +7,7 @@ import {
   RawShaderMaterial, SrcAlphaFactor,
 } from "three";
 import { facadeFragmentShader, facadeVertexShader, loweredChunk } from "./facade-shader.ts";
-import { sceneFragmentShader, sceneInkShader, trafficAttributes } from "./shader-chunks.ts";
+import { sceneFragmentShader, sceneInkShader, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 
 const vertexShader = `attribute vec3 position;
@@ -19,9 +19,11 @@ varying float coverage;
 ${trafficAttributes}
 ${sceneInkShader}
 ${loweredChunk}
+${skyVertexChunk(false)}
 void main(){
   vec3 world=trafficPass?worldPoint(position):position;
   world.y=min(world.y,loweredCap(world.xz));
+  skyVertex(world);
   coverage=particleAlpha;
   gl_Position=projectionMatrix*modelMatrix*vec4(world,1.0);
   sceneInk(color);
@@ -30,6 +32,8 @@ void main(){
 // A model at full opacity, its depth alone, or its colour blended over the depth it laid down.
 export type ModelPass = "solid" | "depth" | "blend";
 interface Uniform<T> { value: T }
+// The sky's uniforms (sky-draws.ts), shared by every material that draws a lit surface.
+export type SkyUniforms = Readonly<Record<string, Uniform<unknown>>>;
 
 export class SceneMaterials {
   private readonly gain: Uniform<number[]> = { value: [1, 1, 1] };
@@ -39,6 +43,11 @@ export class SceneMaterials {
   private readonly fixed = new Map<string, RawShaderMaterial>();
   private readonly blends: RawShaderMaterial[] = [];
   private usedBlends = 0;
+  private readonly sky: SkyUniforms;
+
+  constructor(sky: SkyUniforms = {}) {
+    this.sky = sky;
+  }
 
   // Starts a frame: pooled blend materials are handed out again from the first.
   begin(lighting: SceneLighting, lowered?: readonly number[] | null): void {
@@ -91,7 +100,7 @@ export class SceneMaterials {
   facade(): RawShaderMaterial {
     return this.cached("facade", () => new RawShaderMaterial({
       vertexShader: facadeVertexShader, fragmentShader: facadeFragmentShader, glslVersion: GLSL3,
-      uniforms: { daylightGain: this.gain, nightGlow: this.glow, lowered: this.lowered },
+      uniforms: { daylightGain: this.gain, nightGlow: this.glow, lowered: this.lowered, ...this.sky },
       side: DoubleSide, blending: NoBlending, depthFunc: LessEqualDepth, transparent: false,
     }));
   }
@@ -132,7 +141,7 @@ export class SceneMaterials {
       vertexShader, fragmentShader: sceneFragmentShader,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, lowered: { value: [0, 0, 0, 0] },
-        opacity: { value: 1 }, trafficPass: { value: false }, atmospherePass: { value: 0 },
+        opacity: { value: 1 }, trafficPass: { value: false }, atmospherePass: { value: 0 }, ...this.sky,
       },
       side: DoubleSide, blending: NoBlending, depthFunc: LessEqualDepth, transparent: false,
     });

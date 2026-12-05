@@ -7,6 +7,7 @@ import { LineSegments, Matrix4, Mesh, Scene, type BufferGeometry, type Material,
 import { AxisCamera } from "./axis-camera.ts";
 import { createSurface, type GpuMemory } from "./surface.ts";
 import { AtmosphereDraws } from "./atmosphere-draws.ts";
+import { SkyDraws } from "./sky-draws.ts";
 import { BodyDraws } from "./body-draws.ts";
 import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Span, Vertices } from "./scene-frame.ts";
 import { SceneMaterials, type ModelPass } from "./scene-material.ts";
@@ -34,7 +35,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const { renderer } = surface;
   // The frame's order is the draw order.
   renderer.sortObjects = false;
-  const scene = new Scene(), camera = new AxisCamera(), materials = new SceneMaterials();
+  const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(), materials = new SceneMaterials(sky.uniforms);
   const bodies = new BodyDraws(), weather = new AtmosphereDraws();
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
   const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [];
@@ -130,6 +131,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       noteFrame();
       camera.set(frame.view, frame.reach);
       materials.begin(frame.lighting, frame.lowered);
+      sky.prepare(frame.atmosphere?.sky, frame.view);
       bodies.begin();
       drawn.clear();
       list.length = usedMeshes = usedLines = 0;
@@ -147,6 +149,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       for (const section of frame.layers) layer(section);
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
+      sky.emit(emit);
       scene.clear();
       if (list.length) scene.add(...list);
       renderer.clear();
@@ -175,6 +178,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       idle.clear();
       bodies.dispose();
       weather.dispose();
+      sky.dispose();
       materials.dispose();
       surface.dispose(scene);
     },

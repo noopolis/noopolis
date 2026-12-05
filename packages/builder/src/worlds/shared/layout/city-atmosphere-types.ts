@@ -1,8 +1,9 @@
 import type { WeatherStream } from "./city-weather-geometry.ts";
+import type { SkyFrame } from "./city-weather-sky.ts";
 
 export type SlotName = "ground" | "lamps" | "clouds" | "rain";
-// The streams a frame hands over, by name.
-export type AtmosphereSource = Partial<Record<SlotName, WeatherStream | undefined>>;
+// The streams a frame hands over, by name, and the sky over them.
+export type AtmosphereSource = Partial<Record<SlotName, WeatherStream | undefined>> & { sky?: SkyFrame | undefined };
 
 // One primitive of an air stream with its centre and, for closed skins, its normal.
 export interface AirCenter {
@@ -40,4 +41,4 @@ export interface AtmosphereSlot {
 // A run of indices into one slot, drawn together.
 export interface AtmosphereBatch { slot: AtmosphereSlot; base: number; index: number; count: number }
 
-export interface AtmosphereFrame { slots: AtmosphereSlot[]; batches: AtmosphereBatch[] }
+export interface AtmosphereFrame { slots: AtmosphereSlot[]; batches: AtmosphereBatch[]; sky: SkyFrame | null }

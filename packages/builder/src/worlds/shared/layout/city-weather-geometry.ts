@@ -14,6 +14,8 @@ export interface WeatherScene {
   span: number;
   ceiling: number;
   inside(x: number, z: number): boolean;
+  // Where the world has ground at all (rain and the clouds' reach); the scene's own mesh (inside) may cover less.
+  land(x: number, z: number): boolean;
   groundAt(x: number, z: number): number;
   surfaceAt(x: number, z: number): number;
 }

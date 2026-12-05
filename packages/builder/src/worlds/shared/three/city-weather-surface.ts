@@ -10,11 +10,13 @@ export interface WeatherSurface {
   inside(x: number, z: number): boolean;
   groundAt(x: number, z: number): number;
   roofAt(x: number, z: number): number;
+  // Where the world has ground at all, when it reaches past the scene's own mesh (a real map's backdrop).
+  land?: ((x: number, z: number) => boolean) | undefined;
 }
 // A city as far as weather needs: its bounds, mesh and the base of each building.
 export interface WeatherCity {
   bounds: Bounds;
-  mesh: { faces: readonly MeshFace[] };
+  mesh: { faces: readonly MeshFace[]; backdrop?: { flats: Float32Array } | undefined };
   buildings: ReadonlyMap<string, { shell?: { base: number } | undefined }>;
 }
 // One displayed floor: its walls as outlines and corner lists.
@@ -45,12 +47,41 @@ export function streetWeatherSurface(city: WeatherCity): WeatherSurface {
     const y = sample(x, z, groundOnly);
     return Number.isFinite(y) ? y : base;
   }
+  const flats = city.mesh.backdrop?.flats;
   return {
     bounds: city.bounds, ground: base, height,
     inside: (x, z) => Number.isFinite(sample(x, z, true)),
     groundAt: (x, z) => at(x, z, true),
     roofAt: (x, z) => at(x, z, false),
+    land: flats?.length ? landOf(city.bounds, flats) : undefined,
   };
+}
+
+// The cells of a coarse grid over the bounds that a backdrop's flat triangles (six floats a vertex) touch, grown by one.
+function landOf(bounds: Bounds, flats: Float32Array, size = 128): (x: number, z: number) => boolean {
+  const [left = 0, right = 0, back = 0, front = 0] = bounds;
+  const sx = size / Math.max(1e-6, right - left), sz = size / Math.max(1e-6, front - back);
+  const cells = new Uint8Array(size * size), grown = new Uint8Array(size * size);
+  const cell = (v: number, scale: number, origin: number): number => Math.max(0, Math.min(size - 1, Math.floor((v - origin) * scale)));
+  for (let t = 0; t + 17 < flats.length; t += 18) {
+    const ax = flats[t] ?? 0, az = flats[t + 2] ?? 0, bx = flats[t + 6] ?? 0, bz = flats[t + 8] ?? 0, cx = flats[t + 12] ?? 0, cz = flats[t + 14] ?? 0;
+    const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    const i0 = cell(Math.min(ax, bx, cx), sx, left), i1 = cell(Math.max(ax, bx, cx), sx, left);
+    const j0 = cell(Math.min(az, bz, cz), sz, back), j1 = cell(Math.max(az, bz, cz), sz, back);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      if (i0 === i1 || j0 === j1 || Math.abs(det) < 1e-9) { cells[j * size + i] = 1; continue; }
+      const x = left + (i + .5) / sx, z = back + (j + .5) / sz;
+      const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / det, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / det;
+      if (u >= -.5 && v >= -.5 && u + v <= 1.5) cells[j * size + i] = 1;
+    }
+  }
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    let any = 0;
+    for (let b = Math.max(0, j - 1); b <= Math.min(size - 1, j + 1) && !any; b++)
+      for (let a = Math.max(0, i - 1); a <= Math.min(size - 1, i + 1) && !any; a++) any = cells[b * size + a] ?? 0;
+    grown[j * size + i] = any;
+  }
+  return (x, z) => x >= left && x <= right && z >= back && z <= front && grown[cell(z, sz, back) * size + cell(x, sx, left)] === 1;
 }
 
 export function buildingWeatherSurface(building: WeatherBuilding, scene: WeatherScene): WeatherSurface {

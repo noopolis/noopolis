@@ -46,7 +46,7 @@ function insideOf(pose: PoseFields): { id?: string; floor?: number } {
 // What follows an agent or a vehicle: its pose, or an anchor when the live frame has not placed it.
 export type TrackedPose = StreetPose | TrafficPose | Anchor;
 export interface TrackEntry { type?: string | undefined; vehicleId?: string | undefined; id: string }
-export type Atmosphere = (Partial<WeatherStreams> & { lamps?: LampStream }) | null;
+export type Atmosphere = (Partial<WeatherStreams> & { lamps?: LampStream | undefined }) | null;
 
 export interface StreetLive {
   set(frame: unknown): void;
@@ -80,6 +80,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const architecture = city.dressedAs ?? sceneArchitecture(project);
   const streetLamps = streetLampPools(city);
   let weather: ReturnType<typeof createCityWeather> | undefined;
+  // The streams handed to the painter, rewritten in place each frame.
+  const air: Partial<WeatherStreams> & { lamps?: LampStream | undefined } = {};
+  const clear = (): void => { air.clouds = air.rain = air.ground = air.sky = undefined; };
   // The fleet asks only where a site is and whether the driver has left the stage.
   const fleet = streetFleet(router, (place, actor) => {
     const { siteId, offstage } = locate(place, actor);
@@ -191,14 +194,21 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     atmosphere(camera) {
       const frame = layer.frame;
       // Before the first frame the lamps burn as the session will open.
-      if (!frame) return streetLamps(layer.opening).count ? { lamps: streetLamps(layer.opening) } : null;
-      if (frame.weather) weather ??= createCityWeather({ ...streetWeatherSurface(city), seed: project.id });
+      if (!frame) {
+        const opening = streetLamps(layer.opening);
+        if (!opening.count) return null;
+        clear();
+        air.lamps = opening;
+        return air;
+      }
+      // A resident stands about 1.75 m tall, so the scene's resident scale gives metres per unit.
+      if (frame.weather) weather ??= createCityWeather({ ...streetWeatherSurface(city), seed: project.id, unit: 1.75 / scale });
       const weathered = frame.weather && weather ? weather(frame, camera) : null;
-      // Cloud banks float over the whole world; close in, where a bank would fill the view, the street shows instead.
-      const [l = 0, r = 0, n = 0, f = 0] = city.bounds, near = camera.w / camera.scale < Math.min(r - l, f - n) * .35;
-      const sky = weathered && near && weathered.clouds ? { ...weathered, clouds: undefined } : weathered;
       const lamps = streetLamps(frame.daylight);
-      return lamps.count ? { ...sky, lamps } : sky;
+      if (!weathered && !lamps.count) return null;
+      air.clouds = weathered?.clouds; air.rain = weathered?.rain; air.ground = weathered?.ground; air.sky = weathered?.sky;
+      air.lamps = lamps.count ? lamps : undefined;
+      return air;
     },
     network(overlay, show) {
       if (!show) return overlay;
