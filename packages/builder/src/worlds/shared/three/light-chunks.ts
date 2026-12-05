@@ -1,0 +1,28 @@
+// The baked night light of a real map, shared by the ground, facade and scene shaders: a two-channel texture over
+// the map (street lamps in red, red-light windows in green) that each surface samples by its world x and z, fading
+// with its height over the ground. With lightOn at zero nothing is sampled. Plain strings: no three.js import.
+
+import { lamplight } from "../layout/scene-light.ts";
+
+const glsl = (n: number): string => n.toFixed(3);
+
+// How far up a wall the light of the street below reaches, per unit of height (2.4 m).
+const FADE = 0.75;
+
+export function lightChunk(glsl3: boolean): string {
+  return `uniform sampler2D lightMap;
+uniform highp vec4 lightFrame;
+uniform highp float lightOn;
+uniform highp float lightFloor;
+const vec3 LIGHT_LAMP=vec3(${lamplight.map(glsl).join(",")});
+const vec3 LIGHT_RED=vec3(1.,.07,.16);
+// The lamp and red light at a point: x, z place it on the map, y over the ground fades it.
+vec2 lightAt(highp vec3 p){
+  if(lightOn<=0.)return vec2(0.);
+  highp vec2 uv=(p.xz-lightFrame.xy)*lightFrame.zw;
+  if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return vec2(0.);
+  return ${glsl3 ? "texture" : "texture2D"}(lightMap,uv).rg*exp(-max(p.y-lightFloor,0.)*${glsl(FADE)});
+}
+// The light a surface of albedo 1 takes from a sample.
+vec3 lampLight(vec2 l){return LIGHT_LAMP*l.x*1.6+LIGHT_RED*l.y*2.2;}`;
+}

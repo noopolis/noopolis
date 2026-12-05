@@ -1,21 +1,29 @@
 // Which parts of the Amsterdam map each backdrop tile draws, worked out a step at a time so no frame waits on the
-// whole map. Everything flat (the ground, water and quays, land cover, ways and rails) belongs to the 192-unit
-// ground tile holding the middle of its box; a building to the 192-unit block tile and the 96-unit house tile
-// holding its middle, a tree to the house tile it stands in. A tile's box grows to hold what overhangs it. The
-// near-camera detail keeps its own index over 48-unit tiles (amsterdam-detail-index.ts), built as the last step.
-import type { AmsterdamMap, MapBuilding } from "../layout/amsterdam-map-data.ts";
+// whole map. Everything flat (the ground, water and quays, land cover, ways, their junctions and rails, the street
+// trees' pits) belongs to the 192-unit ground tile holding the middle of its box; a building to the 192-unit block
+// tile and the 96-unit house tile holding its middle, a tree to the house tile it stands in. A tile's box grows to
+// hold what overhangs it. The near-camera detail keeps its own index over 48-unit tiles (amsterdam-detail-index.ts),
+// and the night light is baked once (amsterdam-backdrop-light.ts), as the last steps.
+import type { AmsterdamMap, MapBuilding, MapCover } from "../layout/amsterdam-map-data.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import type { TileBox } from "../../../shared/three/map-tiles.ts";
+import type { LightMap, TileBox } from "../../../shared/three/map-tiles.ts";
 import { redLightFronts } from "../layout/amsterdam-red-light.ts";
 import { DetailIndex } from "./amsterdam-detail-index.ts";
 import { skippedBuilding } from "./amsterdam-backdrop-buildings.ts";
 import { blockRing } from "./amsterdam-backdrop-blocks.ts";
+import { bakeLight } from "./amsterdam-backdrop-light.ts";
+import type { GroundParts } from "./amsterdam-ground.ts";
+import { coverLookup, junctionsOf, type CoverAt } from "./amsterdam-ground-ways.ts";
 
 export const GROUND_TILE = 192, HOUSE_TILE = 96;
 // Buildings indexed per step.
 const CHUNK = 1500;
 
-export interface GroundItems { outline: boolean; water: number[]; cover: number[]; ways: number[]; rails: number[] }
+export interface GroundItems extends GroundParts {
+  water: number[]; cover: number[]; ways: number[]; rails: number[]; junctions: GroundParts["junctions"][number][]; trees: number[];
+}
+// Edge of the cells covers are found by.
+const COVER_CELL = 24;
 type Box = [number, number, number, number];
 
 const grow = (boxes: Map<number, Box>, key: number, [l, r, n, f]: readonly number[]): void => {
@@ -28,7 +36,7 @@ const boxOf = (points: readonly Point2[], pad = 0): Box => {
   for (const [x, z] of points) [box[0], box[1], box[2], box[3]] = [Math.min(box[0], x), Math.max(box[1], x), Math.min(box[2], z), Math.max(box[3], z)];
   return [box[0] - pad, box[1] + pad, box[2] - pad, box[3] + pad];
 };
-const push = <T>(lists: Map<number, T[]>, key: number, item: T): void => {
+const push = <K, T>(lists: Map<K, T[]>, key: K, item: T): void => {
   const list = lists.get(key);
   if (list) list.push(item);
   else lists.set(key, [item]);
@@ -52,6 +60,8 @@ export class BackdropIndex {
   readonly blockRings = new Map<number, Point2[]>();
   red: ReadonlyMap<number, ReadonlySet<number>> = new Map();
   detail: DetailIndex | null = null;
+  light: LightMap | null = null;
+  private readonly covers = new Map<string, MapCover[]>();
   // The highest roof.
   readonly top: number;
   private readonly steps: Generator<void, void>;
@@ -109,6 +119,9 @@ export class BackdropIndex {
       b.box[0] <= r && b.box[1] >= l && b.box[2] <= f && b.box[3] >= n);
   }
 
+  // The land cover lying under a point.
+  readonly coverAt: CoverAt = (x, z) => coverLookup(this.covers.get(Math.floor(x / COVER_CELL) + "/" + Math.floor(z / COVER_CELL)) ?? [])(x, z);
+
   private *work(): Generator<void, void> {
     const { map } = this;
     for (let at = 0; at < map.buildings.length; at += CHUNK) {
@@ -133,28 +146,39 @@ export class BackdropIndex {
       const key = this.key(GROUND_TILE, [(box[0] + box[1]) / 2, (box[2] + box[3]) / 2]);
       grow(this.groundBoxes, key, box);
       let items = this.ground.get(key);
-      if (!items) this.ground.set(key, (items = { outline: false, water: [], cover: [], ways: [], rails: [] }));
+      if (!items) this.ground.set(key, (items = { outline: false, water: [], cover: [], ways: [], rails: [], junctions: [], trees: [] }));
       return items;
     };
     if (map.outline.length >= 3) ground(boxOf(map.outline)).outline = true;
     // Quays reach a little past the water's edge.
     map.water.forEach((rings, i) => ground(boxOf(rings[0] ?? [], 0.5)).water.push(i));
-    map.cover.forEach((cover, i) => ground([...cover.box] as Box).cover.push(i));
+    map.cover.forEach((cover, i) => {
+      ground([...cover.box] as Box).cover.push(i);
+      const [l, r, n, f] = cover.box;
+      for (let x = Math.floor(l / COVER_CELL); x <= Math.floor(r / COVER_CELL); x++)
+        for (let z = Math.floor(n / COVER_CELL); z <= Math.floor(f / COVER_CELL); z++) push(this.covers, x + "/" + z, cover);
+    });
     yield;
-    // Ways and rails reach past their middle line by half their width and their end caps.
-    map.ways.forEach((way, i) => { if (way.points.length >= 2) ground(boxOf(way.points, 3)).ways.push(i); });
-    map.rails.forEach((rail, i) => { if (rail.points.length >= 2) ground(boxOf(rail.points, 1)).rails.push(i); });
+    // Ways and rails reach past their middle line by half their width and their sidewalks.
+    map.ways.forEach((way, i) => { if (way.points.length >= 2) ground(boxOf(way.points, 5)).ways.push(i); });
+    map.rails.forEach((rail, i) => { if (rail.points.length >= 2) ground(boxOf(rail.points, 1.5)).rails.push(i); });
+    yield;
+    // A junction's corners reach a carriageway and its sidewalk past the point.
+    for (const junction of junctionsOf(map.ways)) ground(boxOf([junction.at], 6)).junctions.push(junction);
     yield;
     // A crown reaches 1.7 units round its trunk.
     map.trees.forEach((tree, i) => {
       const key = this.key(HOUSE_TILE, tree);
       push(this.trees, key, i);
       grow(this.houseBoxes, key, boxOf([tree], 2));
+      ground(boxOf([tree], 0.5)).trees.push(i);
     });
     yield;
     this.red = redLightFronts(map);
     yield;
     this.detail = new DetailIndex(map);
+    yield;
+    this.light = bakeLight(map, this.red);
   }
 }
 

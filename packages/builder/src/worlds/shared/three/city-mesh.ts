@@ -4,7 +4,7 @@ import { citySolids, faceCorners } from "../layout/city-solids.ts";
 import type { CitySolids } from "../layout/city-solids.ts";
 import type { OutfitId } from "@noopolis/model";
 import type { AxisView } from "../layout/scene-camera.ts";
-import type { TileSource } from "./map-tiles.ts";
+import type { LightMap, TileSource } from "./map-tiles.ts";
 
 export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies } from "../layout/city-solids.ts";
 export type { CitySolids, Lamp, Material, MeshFace, MeshOwner, MeshSink, Paint, Posture, SeatedBody } from "../layout/city-solids.ts";
@@ -37,6 +37,8 @@ export interface Backdrop {
   ghosts?(focus: BackdropFocus, view: AxisView, opened: readonly number[]): readonly number[];
   // Their contours as line segments in six-float vertices.
   ghostLines?(buildings: readonly number[]): Float32Array;
+  // The night light of its lamps and windows, once baked.
+  light?(): LightMap | null;
 }
 // The open floor of a building in the cutaway: its footprint (x, z) and the floor's height.
 export interface BackdropFocus { ring: readonly (readonly [number, number])[]; floor: number }

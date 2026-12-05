@@ -4,7 +4,7 @@ import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts
 import { parcelSeed } from "../../../shared/layout/city-parcels.ts";
 import { earClip, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import type { AmsterdamMap, MapBuilding } from "./amsterdam-map-data.ts";
-import { coverY } from "./amsterdam-map-levels.ts";
+import { GROUND_Y } from "./amsterdam-map-levels.ts";
 import { drawWindows } from "./amsterdam-map-windows.ts";
 import { amsterdamBrick } from "./skin-amsterdam.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
@@ -73,9 +73,10 @@ export function drawDoor(m: CitySolids, at: Point2, normal: Point2, base: number
     [x + along[0] * (half + .08), base + 1.17, z + along[1] * (half + .08)], [x - along[0] * (half + .08), base + 1.17, z - along[1] * (half + .08)]], stone);
 }
 
-/** An open place (a square or garden): its ground, tagged so it can be picked, a hair over the drawn map. */
+/** An open place (a square or garden): its ground, tagged so it can be picked, a hair under the map's ground, which
+ *  draws its paving or grass over it. */
 export function drawOpenGround(m: CitySolids, ring: readonly Point2[], id: string, paint: Material): void {
   m.tag(id);
-  const y = coverY("construction") + .002;
+  const y = GROUND_Y - .004;
   for (const [a, b, c] of earClip(ring)) m.face([[a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]]], paint);
 }

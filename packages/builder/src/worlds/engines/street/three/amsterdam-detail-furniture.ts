@@ -9,13 +9,15 @@ import { amsterdamLantern } from "../layout/skin-amsterdam.ts";
 import { parkedFiets } from "../layout/amsterdam-fiets.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { ribbonEdges } from "./amsterdam-backdrop-lines.ts";
-import { rgb, type BackdropSink } from "./amsterdam-backdrop-sink.ts";
+import { rgb, type BackdropSink, type GroundSink } from "./amsterdam-backdrop-sink.ts";
+import { Layer, PAINT } from "./amsterdam-ground-layers.ts";
+import { surfaceOf } from "../../../shared/three/ground-shader.ts";
 import { appendFaces, beam, block, edgeFace, jitter, post, seedAt, spots, stripPiece } from "./amsterdam-detail-parts.ts";
 import { SIDEWALK_Y, wayFrame, wayProfile } from "./amsterdam-detail-streets.ts";
 import type { DetailIndex, Line, NearestSegment, TileItems } from "./amsterdam-detail-index.ts";
 
 const BOLLARD = rgb("#5e211b"), BOLLARD_CAP = rgb("#6f2a22"), WOOD = rgb("#8c6a48"), IRON = rgb("#2b2f2d");
-const BIN = rgb("#34493c"), BIN_LID = rgb("#25302a"), HOOP = rgb("#a3a7a6"), WHITE = rgb("#e9e5da");
+const BIN = rgb("#34493c"), BIN_LID = rgb("#25302a"), HOOP = rgb("#a3a7a6");
 const SIGNAL_POLE = rgb("#2d302f"), SIGNAL_HEAD = rgb("#1b1d1c"), RED = rgb("#e0392c"), AMBER = rgb("#6a5120"), GREEN = rgb("#2a5a3a");
 const FENCE = rgb("#2b302d"), RAILING = rgb("#3e4542"), WALL = rgb("#7c4c3b"), WALL_CAP = rgb("#9e988e"), KERB = rgb("#a7a39a");
 const COPING = rgb("#8f8a81"), QUAY_WALL = rgb("#4b3930");
@@ -69,23 +71,24 @@ function bikeRack(sink: BackdropSink, [x, z]: Point2, yaw: number, seed: number)
 }
 
 // Zebra stripes across the nearest road at a crossing point.
-function zebra(sink: BackdropSink, index: DetailIndex, at: Point2): void {
+function zebra(ground: GroundSink, index: DetailIndex, at: Point2): void {
   const road = nearestWay(index, at, 2.2, true);
   if (!road) return;
-  const profile = wayProfile(index.ways[road.line]!), [dx, dz] = road.along, [cx, cz] = road.foot;
+  const profile = wayProfile(index.ways[road.line]!), [dx, dz] = road.along, [cx, cz] = road.foot, paint = surfaceOf(PAINT.surface);
   for (let v = -profile.half + 0.16; v <= profile.half - 0.12; v += 0.4) {
     const corner = (u: number, w: number): [number, number, number] => [cx + dx * u - dz * w, profile.paint, cz + dz * u + dx * w];
-    sink.quad(corner(-0.55, v), corner(0.55, v), corner(0.55, v + 0.2), corner(-0.55, v + 0.2), WHITE);
+    ground.quad(Layer.paint, corner(-0.55, v), corner(0.55, v), corner(0.55, v + 0.2), corner(-0.55, v + 0.2), PAINT.color, paint);
   }
 }
 
 // Traffic lights on both sides of the nearest road, and the stop line across it.
-function signals(sink: BackdropSink, index: DetailIndex, at: Point2, seed: number): void {
+function signals(sink: BackdropSink, ground: GroundSink, index: DetailIndex, at: Point2, seed: number): void {
   const road = nearestWay(index, at, 3, true);
   if (!road) return;
   const profile = wayProfile(index.ways[road.line]!), [dx, dz] = road.along, [cx, cz] = road.foot;
   const line = (u: number, w: number): [number, number, number] => [cx + dx * u - dz * w, profile.paint, cz + dz * u + dx * w];
-  sink.quad(line(-0.04, -profile.half), line(0.04, -profile.half), line(0.04, profile.half), line(-0.04, profile.half), WHITE);
+  ground.quad(Layer.paint, line(-0.04, -profile.half), line(0.04, -profile.half), line(0.04, profile.half), line(-0.04, profile.half),
+    PAINT.color, surfaceOf(PAINT.surface));
   const red = seed % 2 === 0;
   for (const side of [1, -1]) {
     const w = side * (profile.half + 0.22), x = cx - dz * w, z = cz + dx * w, top = WALK_Y + 1.15;
@@ -98,7 +101,7 @@ function signals(sink: BackdropSink, index: DetailIndex, at: Point2, seed: numbe
   }
 }
 
-function furniture(sink: BackdropSink, index: DetailIndex, item: MapFurniture): void {
+function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, item: MapFurniture): void {
   const seed = seedAt(item.at[0], item.at[1], 17);
   switch (item.kind) {
     case "lamp":
@@ -108,10 +111,10 @@ function furniture(sink: BackdropSink, index: DetailIndex, item: MapFurniture): 
       amsterdammertje(sink, item.at[0], item.at[1]);
       return;
     case "crossing":
-      zebra(sink, index, item.at);
+      zebra(ground, index, item.at);
       return;
     case "signals":
-      signals(sink, index, item.at, seed);
+      signals(sink, ground, index, item.at, seed);
       return;
     default: {
       const road = nearestWay(index, item.at, 6, false), yaw = road?.yaw ?? (seed % 628) / 100;
@@ -160,8 +163,8 @@ function quay(sink: BackdropSink, index: DetailIndex, n: number, segments: reado
 }
 
 /** The furniture, barriers and quays of one tile. */
-export function drawDetailFurniture(sink: BackdropSink, index: DetailIndex, items: TileItems): void {
+export function drawDetailFurniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, items: TileItems): void {
   for (const { line, segments } of items.quays) quay(sink, index, line, segments);
   for (const { line, segments } of items.barriers) barrier(sink, index, line, segments);
-  for (const item of items.furniture) furniture(sink, index, item);
+  for (const item of items.furniture) furniture(sink, ground, index, item);
 }

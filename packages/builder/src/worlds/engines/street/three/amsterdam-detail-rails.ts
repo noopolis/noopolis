@@ -1,5 +1,5 @@
-// The rails of an Amsterdam detail tile. Tram track: grooved rail pairs laid flush in a concrete strip in the street,
-// under a contact wire held by span wires from poles every 12 units. Railway: a raised ballast bed (a steel deck on
+// The rails of an Amsterdam detail tile. Tram track (its grooved rails lie flush in the ground's concrete strip):
+// a contact wire held by span wires from poles every 12 units. Railway: a raised ballast bed (a steel deck on
 // bridges), concrete sleepers every 60 cm, two rails at standard gauge, and catenary masts every 25 units with
 // cantilever arms holding the contact and messenger wires. Platforms stand raised with a white edge line.
 import { AMSTERDAM_UNIT, WAY_BRIDGE, WAY_SIDING } from "../layout/amsterdam-map-format.ts";
@@ -16,7 +16,6 @@ import type { DetailIndex, Line, TileItems } from "./amsterdam-detail-index.ts";
 export const HALF_GAUGE = 1.435 / 2 / AMSTERDAM_UNIT;
 const metres = (m: number): number => m / AMSTERDAM_UNIT;
 
-const TRAM_BED = rgb("#635f5b"), TRAM_STEEL = rgb("#b2b4b3"), GROOVE = rgb("#262423");
 const POLE = rgb("#33403a"), WIRE = rgb("#262626");
 const BALLAST = rgb("#776f66"), SLEEPER = rgb("#9a958c"), TIMBER = rgb("#5b4738"), RAIL_TOP = rgb("#c3c7c9"), RAIL_SIDE = rgb("#5e4c41");
 const DECK = rgb("#45413e"), MAST = rgb("#767a78"), MAST_FOOT = rgb("#8a857d");
@@ -53,15 +52,8 @@ function freeSides(index: DetailIndex, self: number, at: Point2, normal: Point2,
 
 function tram(sink: BackdropSink, index: DetailIndex, n: number, segments: readonly number[]): void {
   const rail = index.rails[n]!, line = index.railLines[n]!, base = rail.flags & WAY_BRIDGE ? BRIDGE_Y - WAY_Y : 0;
-  const y = TRAM_Y + base, bed = ribbonEdges(line.points, metres(1.4));
-  for (const i of segments) stripPiece(sink, bed[0], bed[1], i, 0, 1, y - 0.001, TRAM_BED);
-  for (const side of [1, -1]) {
-    const head = ribbonEdges(line.points, metres(0.035), side * HALF_GAUGE), groove = ribbonEdges(line.points, metres(0.022), side * (HALF_GAUGE - metres(0.055)));
-    for (const i of segments) {
-      stripPiece(sink, head[0], head[1], i, 0, 1, y + 0.0004, TRAM_STEEL);
-      stripPiece(sink, groove[0], groove[1], i, 0, 1, y + 0.0004, GROOVE);
-    }
-  }
+  // The rails lie in the ground (amsterdam-ground.ts); the detail hangs the wire over them.
+  const y = TRAM_Y + base;
   const wireY = y + TRAM_WIRE;
   wire(sink, line, segments, 0, wireY);
   for (const i of segments)

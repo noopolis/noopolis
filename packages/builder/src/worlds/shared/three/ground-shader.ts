@@ -1,0 +1,172 @@
+// The ground of a real map drawn by the shader: each flat ground vertex carries its surface (clinker, asphalt, tiles,
+// grass, water...) and the direction it is laid in, and the fragment shader draws the bricks, joints, grain and
+// ripples from the world position, so no texture is needed and the pattern runs on across tiles and pieces. Ground
+// draws first, layer by layer (scene-renderer.ts), so surfaces meet without fighting for depth. A ground vertex has
+// seven floats: position, colour, and surface (its code plus the laying angle over pi as the fraction). Plain
+// strings and numbers: no three.js import.
+
+import { lightChunk } from "./light-chunks.ts";
+import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
+
+export const groundFloats = 7;
+export const groundLayout = [["position", 3], ["color", 3], ["surface", 1]] as const;
+
+// What a surface is made of. The order is the shader's.
+export const Surface = {
+  plain: 0, water: 1, grass: 2, bed: 3, woods: 4, gravel: 5, setts: 6, clinker: 7, asphalt: 8, cycle: 9, tiles: 10,
+  kerb: 11, coping: 12, planks: 13, slabs: 14, pit: 15, paint: 16, steel: 17,
+} as const;
+export type SurfaceId = (typeof Surface)[keyof typeof Surface];
+
+/** The surface float of a ground vertex: its code, and the angle (radians) its bricks or planks run along. */
+export function surfaceOf(surface: SurfaceId, angle = 0): number {
+  const turn = ((angle % Math.PI) + Math.PI) % Math.PI / Math.PI;
+  return surface + Math.min(0.999, turn);
+}
+
+export const groundVertexShader = `precision highp float;
+in vec3 position;
+in vec3 color;
+in float surface;
+uniform mat4 projectionMatrix;
+uniform mat4 modelMatrix;
+out vec3 albedo;
+out vec3 world;
+flat out float code;
+flat out vec2 grain;
+${skyVertexChunk(true)}
+void main(){
+  code=floor(surface);
+  float angle=fract(surface)*3.14159265;
+  grain=vec2(cos(angle),sin(angle));
+  albedo=color;
+  world=position;
+  skyVertex(position);
+  gl_Position=projectionMatrix*modelMatrix*vec4(position,1.);
+}`;
+
+// Sizes in units (2.4 m), drawn somewhat over life size so they read from the street view: clinker 40 x 20 cm,
+// sidewalk tiles 43 cm, setts 26 cm, kerb stones a metre.
+export const groundFragmentShader = `precision highp float;
+in vec3 albedo;
+in vec3 world;
+flat in float code;
+flat in vec2 grain;
+uniform vec3 daylightGain;
+uniform float nightGlow;
+uniform vec2 viewAway;
+out vec4 fragColor;
+${skyFragmentChunk(true)}
+${lightChunk(true)}
+float hash(vec2 p){
+  uvec2 q=uvec2(ivec2(floor(p))+ivec2(1<<20));
+  uint h=q.x*1597334677u^q.y*3812015801u;
+  h*=747796405u;h^=h>>16u;h*=2246822519u;h^=h>>13u;
+  return float(h&65535u)/65535.;
+}
+float noise(vec2 p){
+  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
+}
+// A joint of half width j around the edges of a cell, d being the distance to the nearest edge, a pixel wide w.
+float joint(float d,float j,float w){return 1.-smoothstep(j-.5*w,j+.5*w,d);}
+// Bricks (cells s wide, s*r long) in stretcher bond along x: the brick's id and the distance to its edge.
+vec3 bond(vec2 p,float s,float r){
+  vec2 q=p/vec2(s*r,s);
+  q.x+=.5*mod(floor(q.y),2.);
+  vec2 f=fract(q),id=floor(q);
+  return vec3(id,min(min(f.x,1.-f.x)*s*r,min(f.y,1.-f.y)*s));
+}
+// Herringbone of 2:1 bricks w wide, square to the axes: the brick's id and the distance to its edge.
+vec3 herring(vec2 p,float w){
+  vec2 q=p/w,c=floor(q),f=q-c;
+  float m=mod(c.x-c.y,4.);
+  vec2 l,size,id;
+  if(m<.5){l=f;size=vec2(2,1);id=c;}
+  else if(m<1.5){l=f+vec2(1,0);size=vec2(2,1);id=c-vec2(1,0);}
+  else if(m<2.5){l=f+vec2(0,1);size=vec2(1,2);id=c-vec2(0,1)+.5;}
+  else{l=f;size=vec2(1,2);id=c+.5;}
+  vec2 e=min(l,size-l);
+  return vec3(id,min(e.x,e.y)*w);
+}
+// How a pattern of cells this big fades into its average as the pixel grows.
+float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
+void main(){
+  vec2 p=world.xz,u=vec2(dot(p,grain),dot(p,vec2(-grain.y,grain.x)));
+  float px=max(length(fwidth(p)),1e-4);
+  vec3 c=albedo;
+  float n=noise(p*1.7),fine=noise(p*23.);
+  if(code<.5){
+    c*=.94+.08*n+.04*fine;
+  }else if(code<1.5){
+    float wave=noise(vec2(p.x*1.3+p.y*.4,p.y*3.2))*.6+noise(p*7.)*.4;
+    c*=.9+.16*wave;
+  }else if(code<2.5){
+    float blades=noise(vec2(u.x*40.,u.y*6.));
+    c*=.84+.22*n+.1*(fine-.5)+.08*(blades-.5)*sharp(.05,px);
+  }else if(code<3.5){
+    float plants=smoothstep(.45,.62,noise(p*5.)+.25*fine);
+    c=mix(c*(.8+.25*fine),vec3(.28,.4,.19)*(.75+.45*noise(p*11.)),plants);
+  }else if(code<4.5){
+    float litter=noise(p*9.);
+    c*=.78+.25*n+.12*litter;
+  }else if(code<5.5){
+    float speck=hash(p*34.);
+    c*=.88+.12*n+(.22*speck-.11)*sharp(.03,px);
+  }else if(code<6.5){
+    vec3 b=bond(u,.11,1.2);
+    float tone=hash(b.xy+7.);
+    c*=.84+.26*tone*sharp(.11,px)+.06*n;
+    c*=1.-.45*joint(b.z,.008,px)*sharp(.09,px);
+  }else if(code<7.5){
+    vec3 b=herring(vec2(u.x+u.y,u.y-u.x)*.7071,.085);
+    float tone=hash(b.xy*1.7+3.);
+    c*=.86+.24*tone*sharp(.085,px)+.05*n;
+    c*=1.-.5*joint(b.z,.007,px)*sharp(.07,px);
+  }else if(code<9.5){
+    float repair=smoothstep(.55,.75,noise(p*.6));
+    c*=.95+.05*n+.07*(fine-.5)-.05*repair;
+    c*=1.+(.12*hash(p*60.)-.06)*sharp(.02,px);
+  }else if(code<10.5){
+    vec2 q=u/.18,f=fract(q);
+    float tone=hash(floor(q)+19.);
+    c*=.91+.12*tone*sharp(.18,px)+.04*n;
+    vec2 e=min(f,1.-f)*.18;
+    c*=1.-.4*joint(min(e.x,e.y),.006,px)*sharp(.14,px);
+  }else if(code<11.5){
+    float q=u.x/.42,e=min(fract(q),1.-fract(q))*.42;
+    c*=.95+.08*hash(vec2(floor(q),3.))+.04*fine;
+    c*=1.-.4*joint(e,.005,px)*sharp(.2,px);
+  }else if(code<12.5){
+    float q=u.x/.36,e=min(fract(q),1.-fract(q))*.36;
+    c*=.9+.12*hash(vec2(floor(q),5.))+.05*fine;
+    c*=1.-.45*joint(e,.006,px)*sharp(.15,px);
+  }else if(code<13.5){
+    float q=u.y/.09,e=min(fract(q),1.-fract(q))*.09;
+    c*=.86+.18*hash(vec2(floor(q),floor(u.x/1.3+hash(vec2(floor(q),1.)))))+.08*noise(vec2(u.x*3.,u.y*30.));
+    c*=1.-.5*joint(e,.004,px)*sharp(.06,px);
+  }else if(code<14.5){
+    vec2 q=u/.25,f=fract(q);
+    c*=.93+.08*hash(floor(q))*sharp(.25,px)+.04*n;
+    vec2 e=min(f,1.-f)*.25;
+    c*=1.-.3*joint(min(e.x,e.y),.005,px)*sharp(.15,px);
+  }else if(code<15.5){
+    c*=.85+.3*fine;
+  }
+  vec3 lit=c*daylightGain;
+  vec2 lamp=lightAt(world);
+  if(code>.5&&code<1.5&&lightOn>0.){
+    // Water mirrors the lights on its banks: streaks stretched away from the viewer, broken by ripples.
+    vec2 r=vec2(0.);
+    for(int i=1;i<=4;i++){
+      float s=float(i)*.7;
+      vec2 at=p+viewAway*s+vec2(noise(p*vec2(2.,9.)+float(i))-.5)*.5;
+      r+=lightAt(vec3(at.x,world.y,at.y))*(1.-.18*float(i));
+    }
+    float ripple=.45+.9*noise(vec2(dot(p,viewAway)*2.,dot(p,vec2(-viewAway.y,viewAway.x))*14.));
+    lit+=lampLight(r)*.4*ripple*nightGlow;
+    lamp*=.25;
+  }
+  lit+=c*lampLight(lamp)*nightGlow;
+  fragColor=vec4(skyTint(lit),1.);
+}`;
