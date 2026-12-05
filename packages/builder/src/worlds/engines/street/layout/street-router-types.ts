@@ -1,4 +1,5 @@
 // Shapes of the street router and its transit schedules. Coordinates are [x, y, z] scene metres.
+import type { RailService } from "@noopolis/model";
 import type { SampledPath, StreetEdge, StreetGraph, StreetPaths } from "../../../shared/layout/street-paths-graph.ts";
 import type { StreetParkingBay } from "./street-parking.ts";
 import type { Point3, StreetStop } from "./street-path-types.ts";
@@ -55,6 +56,19 @@ export interface TransitSchedule {
 export type RouteBay = { [Field in keyof StreetParkingBay]: StreetParkingBay[Field] };
 export interface RouteOptions { vehicleId?: unknown; fromParking?: unknown; toParking?: unknown }
 export interface RouteService { id: string; mode: string; path: SampledPath }
+
+/** A through-track that scenery trains cross a map on, one at a time, stopping at its station (amsterdam-map-trains.ts). */
+export interface SceneryTrain extends RouteService {
+  // The services departing on this track in turn, and whether they run from the path's end back to its start.
+  services: readonly RailService[];
+  reverse: boolean;
+  // Where a stopping train's middle halts along the path (the station's platforms), in units from the path's start.
+  stop: number;
+  // Metres per unit, so a train is drawn at its real length on this map.
+  unit: number;
+  // Ticks between departures on this track; a run with its stop takes less.
+  headway: number;
+}
 
 // Routes a traveller between two physical sites. `null` means no route exists.
 export interface StreetRoute {

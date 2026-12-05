@@ -1,7 +1,7 @@
 // The shapes of a built street scene, as metropolisScene, neighborhoodScene and romanEmpireScene return it.
 // Every street file that reads a scene imports these names instead of declaring a private view.
 import type { Steps } from "../../../contract/steps.ts";
-import type { authoredPublicServices, Person, Society, Team, TransportKindId, VehicleModel } from "@noopolis/model";
+import type { authoredPublicServices, Person, RailService, Society, Team, TrainModel, TransportKindId, VehicleModel } from "@noopolis/model";
 import type { CityDistrict, CityLayout, CityPlace, PlacePlan } from "../../../shared/layout/city-layout.ts";
 import type { ParcelShell } from "../../../shared/layout/city-layout-types.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
@@ -9,7 +9,7 @@ import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
 import type { PlaceFrame } from "../../../shared/layout/place-frame.ts";
 import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { Point2, Point3, StreetNetwork } from "./street-path-types.ts";
-import type { RouteService, StreetRoute } from "./street-router-types.ts";
+import type { SceneryTrain, StreetRoute } from "./street-router-types.ts";
 import type { TransitHub } from "./street-transit-hub.ts";
 import type { MetropolisLayout as LaidOutMetropolis } from "../../../shared/layout/metropolis-types.ts";
 
@@ -199,6 +199,8 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   dressedAs?: string;
   // The vehicle model the dressing skin draws each transport kind as, and what the drawn scene dressed ("lamp:torch").
   vehicleModels?: Readonly<Partial<Record<TransportKindId, VehicleModel>>>;
+  // The train sets the dressing skin draws each rail service as.
+  trainSets?: Readonly<Partial<Record<RailService, readonly TrainModel[]>>>;
   dressed?: ReadonlySet<string>;
   // Neighborhood: the grid of lots and its channel.
   architecture?: string;
@@ -219,7 +221,7 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   // The credit a real map's data asks for, shown over the view.
   attribution?: string;
   // Vehicles that only decorate the map (trains through a station), moved by the clock alone.
-  scenery?: RouteService[];
+  scenery?: SceneryTrain[];
   // Named buildings of a real map that are not places (a station, churches), labelled where they stand.
   landmarks?: { name: string; at: Point3 }[];
 };
