@@ -51,7 +51,7 @@ describe("passingTrains", () => {
   });
 
   it("lifts Centraal's train sheds over the trains, their pantographs and the wire", () => {
-    const sheds = (station.parts ?? []).map((part) => map.buildings[part]!).filter((b) => b.roof === "round");
+    const sheds = (station.parts ?? []).map((part) => map.buildings[part]!).filter((b) => b.shed);
     expect(sheds.length).toBeGreaterThanOrEqual(3);
     for (const shed of sheds) expect(shed.base).toBe(SHED_EAVE);
     expect((SHED_EAVE + GROUND_Y - TRACK_Y) * AMSTERDAM_UNIT).toBeGreaterThan(5.5 + 1);
