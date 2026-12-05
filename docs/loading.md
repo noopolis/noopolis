@@ -155,7 +155,32 @@ median of three to five fresh visits (`.local/` scripts, not committed):
   follow the storeys its height holds. Footprint grids are kept by layout and ring, rectangle tests run on flat
   edges, street frontage uses a segment grid and shortest paths keep their costs in flat arrays.
 - One layout per design and thread (`amsterdamMapLayout`): the preview, the view and any other scene on the page
-  share it, and the mount lays it out in a step of its own.
+  share it (the fifth pass moved it to the worker).
 - The session compiles once the layout is in, while the meshes mount; the worker no longer parses back the world
   it just wrote. Canal Metropolis plays sooner too (515 to 366 ms).
 - Each live tick works out its vitals once for the frame and the points of view.
+
+### Amsterdam on the worker (fifth pass)
+
+The layout still ran on the main thread in one task of about 400 ms, and the offline file never played Amsterdam: its
+compile worker, a blob, could not import the map chunk. Headless Chrome on an M-series Mac shared with other builds
+(load 12 to 20), offline file, a fresh browser per visit, median of five to eight:
+
+| Amsterdam | First map | First live tick | Long tasks (count, longest) |
+|---|---|---|---|
+| Before | 748 to 788 | never (session issue) | 2 to 6, 452 |
+| After | 790 (604 to 1003) | 1610 (1241 to 1825) | 1 to 3, 57 to 69 |
+
+- The session worker lays the world out (`layOutWorld`): the layout as numbers and typed arrays first, then each
+  building's planned floors; the page assembles the same layout from them (`amsterdam-map-layout.ts`) in about 7 ms.
+  Node and workers build through the same parts, so every Node test covers the hand-over.
+- The networks are pruned with flat path searches that stop once their terminals settle, and map lines are looked up
+  by numeric cells: the layout takes 220 instead of 370 ms, with the same output.
+- The app reads the workspace and paints in the task after the modules evaluate; the registry index is parsed once;
+  the engine source is unpacked by the platform's streams; the map decodes in a task of its own; the mount derives
+  its vertices a few thousand faces a step and reads the opening light in a step of its own; the floors people stay on
+  and the weather's ground are worked out while the page is idle before the first live frame.
+- Left over a 50 ms task: the mount's last step (first frame, labels, icons, the first floor plan, shader set-up,
+  about 55 to 70 ms here) and at times the scene step (about 45 to 55 ms). Under a 4x CPU throttle most steps pass
+  50 ms (`scripts/amsterdam-long-tasks-browser.test.ts` measures 14 tasks, the longest 248 ms).
+

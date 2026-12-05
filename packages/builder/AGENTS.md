@@ -113,7 +113,10 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
 - The live session input compiles on a worker (`simulation/live/session-compiler.ts`, the same `prepareSession`
   the page would run; `session-compile.test.ts` checks byte-identical input for every registry entry), once the
   layout layer is in, while the meshes mount. A built worker keeps compiled inputs in IndexedDB, keyed by its own code and the design. The
-  offline file carries the worker as a blob (`scripts/vite-static.ts`).
+  offline file carries the worker as a blob (`scripts/vite-static.ts`). The same worker lays a real-map world out
+  as the pane opens it (`layOutWorld`): it posts the layout's parts (numbers and typed arrays, then the planned
+  floors) and the page adopts them, so the page never lays Amsterdam out itself; the preview waits for it
+  (`streetLayoutHeavy`).
 - The Simfile and Spawnfile engine payload is `#engine-payload`: the JSON at once in Node, a lazy chunk in
   browsers. Call `loadEngine()` before any synchronous engine function in browser code.
 - Work after the first paint reports itself with `trackLayer` (`workbench/shared/loading.ts`); the dock's
