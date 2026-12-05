@@ -1765,6 +1765,11 @@
           "car",
           "boat"
         ],
+        "transport": {
+          "bus": {
+            "fleet": 2
+          }
+        },
         "modeShare": {
           "bicycle": 0.45,
           "walk": 0.3,
