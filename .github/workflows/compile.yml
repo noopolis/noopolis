@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
+# Jobs run on the self-hosted runner on the 4090 box (label ledeluge), which costs no GitHub minutes.
 permissions:
   contents: read
 concurrency:
@@ -12,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   compile:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, ledeluge]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5

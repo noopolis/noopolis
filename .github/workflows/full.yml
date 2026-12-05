@@ -8,6 +8,7 @@ on:
         description: Render fresh Linux baselines and upload them as an artifact
         type: boolean
         default: false
+# Jobs run on the self-hosted runner on the 4090 box (label ledeluge), which costs no GitHub minutes.
 permissions:
   contents: read
 concurrency:
@@ -15,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, ledeluge]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
@@ -29,7 +30,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
   browser:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, ledeluge]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
@@ -41,7 +42,7 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      # The runner image ships Google Chrome, which the browser tests launch headless.
+      # The self-hosted runner (the 4090 box) has Google Chrome, which the browser tests launch headless.
       - run: pnpm test:browser
         env:
           NOOPOLIS_UPDATE_SNAPSHOTS: ${{ inputs.update_snapshots && '1' || '' }}
