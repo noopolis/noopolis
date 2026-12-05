@@ -122,13 +122,26 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
 
 // A painted curb can run beside an apartment awning. Fit the shelter along
 // the platform without moving the signed boarding point or its passengers.
-export function frontageObstacles(city: { bounds: [number, number, number, number]; mesh: CitySolids }): Occupancy {
+type FrontageCity = { bounds: [number, number, number, number]; mesh: CitySolids };
+const sceneryIndex = (city: FrontageCity): ReturnType<typeof citySurfaceIndex> =>
+  citySurfaceIndex(city.bounds,city.mesh.faces.filter(f => !/^@(station|stop|track)\//.test(f.owner ?? "")));
+// Scenery indexed ahead, by mesh, with the faces it had then: a mesh only gains faces, so the same count is the same faces.
+const indexedAhead = new WeakMap<CitySolids, { faces: number; index: ReturnType<typeof citySurfaceIndex> }>();
+
+/** Indexes a scene's scenery for its stop shelters ahead of furnishing it, so a scene built in steps does it in a step
+ *  of its own. */
+export function indexFrontage(city: FrontageCity): void {
+  indexedAhead.set(city.mesh, { faces: city.mesh.faces.length, index: sceneryIndex(city) });
+}
+
+export function frontageObstacles(city: FrontageCity): Occupancy {
   let surfaces: ReturnType<typeof citySurfaceIndex> | undefined;
   const platforms: ReturnType<typeof citySurfaceIndex>[] = [];
   const occupied = (x: number, y: number, z: number): boolean => {
     // Street trees, lamps and unsigned awnings occupy space as well as houses.
     // Index the unchanged scenery once, only when a shelter actually needs it.
-    surfaces ??= citySurfaceIndex(city.bounds,city.mesh.faces.filter(f => !/^@(station|stop|track)\//.test(f.owner ?? "")));
+    const ahead = indexedAhead.get(city.mesh);
+    surfaces ??= ahead?.faces === city.mesh.faces.length ? ahead.index : sceneryIndex(city);
     return surfaces.sample(x,z)>y || platforms.some(s => s.sample(x,z)>y);
   };
   return Object.assign(occupied, { reserve: (id: string): void => {
