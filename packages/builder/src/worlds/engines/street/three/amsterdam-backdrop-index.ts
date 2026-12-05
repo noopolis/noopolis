@@ -17,7 +17,7 @@ import { coverLookup, junctionsInSteps, type CoverAt } from "./amsterdam-ground-
 
 export const GROUND_TILE = 192, HOUSE_TILE = 96;
 // Buildings indexed per step.
-const CHUNK = 400;
+const CHUNK = 200;
 
 export interface GroundItems extends GroundParts {
   water: number[]; cover: number[]; ways: number[]; rails: number[]; junctions: GroundParts["junctions"][number][]; trees: number[];

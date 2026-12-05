@@ -29,6 +29,8 @@ export interface SceneRenderer {
   // Compiles every program a frame may draw with; settles once they are linked. Where the browser links off the main
   // thread (KHR_parallel_shader_compile) no frame then waits on a link. Draws nothing.
   warm(): Promise<void>;
+  // Reads the warmed programs' uniforms (each program's first use), drawing nothing.
+  use(): void;
   // Puts a model's vertices on the GPU ahead of the first frame that draws it, drawing nothing on the canvas.
   upload(vertices: Vertices): void;
   // GPU geometries and textures still held; zero after dispose.
@@ -57,6 +59,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
   let light: { map: LightMap; texture: DataTexture } | null = null;
   const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [];
+  // Empty meshes, one per program, from warm() until use().
+  const programs = new Scene(), empty = new BufferGeometry();
   let usedMeshes = 0, usedLines = 0;
 
   const identity = new Matrix4(), lifted = new Matrix4();
@@ -99,6 +103,13 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const ranges of held) ranges?.begin();
     }
     return held;
+  }
+  function scissored(probe: Scene): void {
+    const scissor = renderer.getScissorTest();
+    renderer.setScissorTest(true);
+    renderer.setScissor(0, 0, 0, 0);
+    renderer.render(probe, camera);
+    renderer.setScissorTest(scissor);
   }
   function dropTile(tile: MapTile): void {
     for (const ranges of tiles.get(tile) ?? []) ranges?.release();
@@ -237,19 +248,21 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       surface.resize(width, height, ratio);
     },
     warm() {
-      const shapes = new BufferGeometry(), programs = new Scene();
       for (const material of [materials.model(false, "solid"), materials.ground(), materials.facade(), ...sky.materials()])
-        programs.add(fresh(new Mesh(shapes, material)));
-      return renderer.compileAsync(programs, camera).then(() => shapes.dispose());
+        programs.add(fresh(new Mesh(empty, material)));
+      return renderer.compileAsync(programs, camera).then(() => {});
+    },
+    use() {
+      // The warmed programs drawn empty through an empty scissor box: each reads its uniforms on first use, a round trip
+      // to the GPU process that waits behind whatever it is busy with, better in a step of its own than in a frame.
+      scissored(programs);
+      programs.clear();
     },
     upload(vertices) {
       // Drawn once through an empty scissor box, which colours no pixel: three uploads a buffer the first time it draws it.
-      const probe = new Scene(), scissor = renderer.getScissorTest();
+      const probe = new Scene();
       probe.add(fresh(new Mesh(whole(vertices), materials.model(false, "solid"))));
-      renderer.setScissorTest(true);
-      renderer.setScissor(0, 0, 0, 0);
-      renderer.render(probe, camera);
-      renderer.setScissorTest(scissor);
+      scissored(probe);
     },
     memory: () => surface.memory(),
     dispose() {
@@ -264,6 +277,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       weather.dispose();
       sky.dispose();
       materials.dispose();
+      programs.clear();
+      empty.dispose();
       surface.dispose(scene);
     },
   };
