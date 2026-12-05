@@ -3,7 +3,7 @@
 // the input back; the main thread only clones the design out and the input in. Both paths call `prepareSession`,
 // so a worker's input is byte-identical to one compiled in the page.
 import { cityEnvironment, compileProject, type Society } from "@noopolis/model";
-import { loadStreetData } from "../../worlds/contract/index.ts";
+import { loadStreetData, streetLayoutParts, type StreetLayoutPart } from "../../worlds/contract/index.ts";
 import { liveSessionFiles } from "./live-design.ts";
 import { sessionInput } from "./live-input.ts";
 import type { SessionInput } from "./live-types.ts";
@@ -27,9 +27,10 @@ export function prepareSession(project: Society): PreparedInput {
 export const prepareLoadedSession = (project: Society): Promise<PreparedInput> =>
   loadStreetData(project).then(() => prepareSession(project), (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }));
 
-// The compile worker's messages: the page asks with a design and an id, the worker answers with that id.
-export interface CompileRequest { type: "compile"; id: number; project: Society }
-export interface CompileReply { type: "compiled"; id: number; prepared: PreparedInput }
+// The compile worker's messages: the page asks with a design and an id, the worker answers with that id. It also
+// lays a design's world out: each part of the layout as it is done, then a reply with no part.
+export type CompileRequest = { type: "compile"; id: number; project: Society } | { type: "lay-out"; id: number; project: Society };
+export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
 
 export interface CompilePort {
   onmessage: ((event: { data: CompileRequest }) => void) | null;
@@ -43,11 +44,16 @@ export interface CompileCache {
   put(key: string, prepared: PreparedInput): Promise<void>;
 }
 
-/** Answers compile requests on `port` (the worker's global scope, or a MessagePort in tests), from `cache` when
+/** Answers compile and layout requests on `port` (the worker's global scope, or a MessagePort in tests), from `cache` when
  *  it holds the design. */
 export function attachCompileWorker(port: CompilePort, cache?: CompileCache): void {
   port.onmessage = ({ data }) => {
-    if (data.type !== "compile") return;
+    if (data.type === "lay-out") {
+      const { id, project } = data;
+      void loadStreetData(project).then(() => { for (const part of streetLayoutParts(project)) port.postMessage({ type: "laid-out", id, part }); })
+        .catch(() => {}).finally(() => port.postMessage({ type: "laid-out", id }));
+      return;
+    }
     const reply = (prepared: PreparedInput): void => port.postMessage({ type: "compiled", id: data.id, prepared });
     if (!cache) return void prepareLoadedSession(data.project).then(reply);
     void (async () => {

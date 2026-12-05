@@ -1,3 +1,4 @@
+import { packGraph, unpackGraph, type PackedGraph } from "../../../shared/layout/street-graph-pack.ts";
 import { StreetGraph } from "../../../shared/layout/street-paths-graph.ts";
 import type { ParkingClearance } from "../../../shared/layout/street-parking-geometry.ts";
 import type { Point3, RoadSection, StreetNetwork, StreetPort, StreetStop, StreetStops, Transform } from "./street-path-types.ts";
@@ -24,6 +25,20 @@ export interface StreetNetworkParts {
   gateLanes?: Point3[];
   roman?: boolean;
   roadHeight?: (x: number, z: number) => number;
+}
+
+// A network as a worker hands it to the page: its graphs packed (street-graph-pack.ts), everything else as it is.
+export type PackedNetwork = Omit<StreetNetwork, "walk" | "road" | "bike" | "track" | "river" | "roadHeight">
+  & { walk: PackedGraph; road: PackedGraph; bike?: PackedGraph; track: PackedGraph; river: PackedGraph };
+
+export function packNetwork({ walk, road, bike, track, river, roadHeight, ...rest }: StreetNetwork): PackedNetwork {
+  if (roadHeight) throw new Error("A network with road heights cannot be packed.");
+  return { ...rest, walk: packGraph(walk), road: packGraph(road), ...(bike && { bike: packGraph(bike) }), track: packGraph(track), river: packGraph(river) };
+}
+
+export function unpackNetwork({ walk, road, bike, track, river, ...rest }: PackedNetwork): StreetNetwork {
+  return { ...rest, walk: unpackGraph(walk), road: unpackGraph(road), ...(bike && { bike: unpackGraph(bike) }), track: unpackGraph(track),
+    river: unpackGraph(river) };
 }
 
 export interface RegionalRoute {
