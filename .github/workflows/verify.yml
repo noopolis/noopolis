@@ -1,8 +1,11 @@
 name: Verify
+# Minutes are scarce on a private repository: pushes to main do not run CI; pull requests do, main runs once a night,
+# and a newer push to the same branch cancels the run it replaces.
 on:
-  push:
-    branches: [main]
   pull_request:
+    paths-ignore: ['**/*.md', 'docs/**']
+  schedule:
+    - cron: '0 3 * * *'
   workflow_dispatch:
     inputs:
       update_snapshots:
@@ -11,9 +14,13 @@ on:
         default: false
 permissions:
   contents: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -27,6 +34,7 @@ jobs:
       - run: pnpm verify
   browser:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
