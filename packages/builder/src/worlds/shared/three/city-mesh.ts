@@ -63,8 +63,13 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
       const blue = face.paint.emissive ? -1 - b : b;
       const first = points[0];
       if (!first) continue;
-      for (let i = 1; i + 1 < points.length; i++)
-        for (const p of [first, points[i], points[i + 1]]) if (p) vertices.push(...p, r, g, blue);
+      // A fan of triangles from the first corner, written straight in: this runs over every face of a city.
+      const corner = ([x, y, z]: readonly number[]): number => vertices.push(x ?? 0, y ?? 0, z ?? 0, r, g, blue);
+      for (let i = 1; i + 1 < points.length; i++) {
+        corner(first);
+        corner(points[i]!);
+        corner(points[i + 1]!);
+      }
     }
   };
   return Object.defineProperties(solids, {
