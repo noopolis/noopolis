@@ -1,4 +1,4 @@
-import type { Society } from "@noopolis/model";
+import { openingDaylight, type Society } from "@noopolis/model";
 import { agentPose, liveSummary, normalizeLiveFrame } from "../../contract/live-frame.ts";
 import type { AgentPose, Located, LiveDaylight, LiveWeather, NormalizedLiveFrame } from "../../contract/live-frame.ts";
 import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
@@ -39,6 +39,8 @@ export interface LiveLayer {
   paint(view: LiveView, sprites: readonly LiveSprite[]): void;
   readonly frame: NormalizedLiveFrame | null;
   readonly lighting: CityLight;
+  // The daylight the session opens with, which lights the world until its first frame.
+  readonly opening: LiveDaylight | undefined;
   readonly motion: { tick: number; minute: number | undefined; reducedMotion: boolean } | null;
   dispose(): void;
 }
@@ -106,6 +108,8 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society): LiveLaye
   const stage = pane.closest<HTMLElement>(".map-stage");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let lighting = neutralLight;
+  // Before the first live frame the world is lit as the session will open: its frame then changes nothing.
+  const opening = openingDaylight(project);
   function updateLighting(daylight: LiveDaylight | null | undefined, weather?: LiveWeather | null): void {
     const next = cityLighting(daylight, weather);
     if (lighting !== next && stage) {
@@ -126,7 +130,7 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society): LiveLaye
     kpis: ReturnType<typeof worldKpiPanel> | null = null,
     font = "", hasInk = false;
   function clear(): void {
-    updateLighting(null);
+    updateLighting(opening);
     surface?.remove();
     status?.remove();
     kpis?.element.remove();
@@ -224,11 +228,16 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society): LiveLaye
     const visible = String((view.worldAgents || 0) + drawn.length);
     if (pane.dataset["liveAgents"] !== visible) pane.dataset["liveAgents"] = visible;
   }
+  updateLighting(opening);
   return {
     set, poses, paint,
     get frame() { return frame; },
     get lighting() { return lighting; },
+    opening,
     get motion() { return frame && { tick: frame.renderTick, minute: frame.daylight?.minute ?? frame.localMinute, reducedMotion: reduced.matches }; },
-    dispose: clear,
+    dispose() {
+      clear();
+      updateLighting(null);
+    },
   };
 }

@@ -9,9 +9,19 @@ export function daylightDeclarations(world: Partial<SimWorld> | null | undefined
   const clock = world?.variables?.local_minute?.scope === "global" ? "local_minute" : startMinute + " + t / 60";
   return { variables: {
     daylight_minute: derived("0..1440", "mod(" + clock + ", 1440)"),
-    daylight_light: derived("0..1", "smoothstep(300, 420, daylight_minute) * (1 - smoothstep(1020, 1140, daylight_minute))"),
+    daylight_light: derived("0..1", "smoothstep(" + dawn.join(", ") + ", daylight_minute) * (1 - smoothstep(" + dusk.join(", ") + ", daylight_minute))"),
   } };
 }
+
+// Sunrise from 05:00 to 07:00 and sunset from 17:00 to 19:00, in local minutes.
+const dawn = [300, 420] as const, dusk = [1020, 1140] as const;
+const smoothstep = ([from, to]: readonly [number, number], x: number): number => {
+  const t = Math.max(0, Math.min(1, (x - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+
+/** The package's light at a local minute, as the engine derives daylight_light. */
+export const daylightLight = (minute: number): number => smoothstep(dawn, wrap(minute)) * (1 - smoothstep(dusk, wrap(minute)));
 
 export function daylightPhase(minute: number, light: number): "night" | "day" | "dawn" | "dusk" {
   if (light <= .00001) return "night";

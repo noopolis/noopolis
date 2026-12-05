@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { parse, stringify } from "yaml";
 import { canalMetropolis, canalWard } from "../catalog/index.ts";
 import { daylightState, forecastState, type SimWorld, type Society } from "@noopolis/model";
-import { sampleDaylight } from "@noopolis/model";
+import { openingDaylight, sampleDaylight } from "@noopolis/model";
 import { engineModule, sessionInput, type SessionInput } from "../live/index.ts";
 import { emptySociety } from "@noopolis/model";
 import { configureDaylight, configureWeather, installWorldPackage } from "./index.ts";
@@ -111,4 +111,16 @@ test("a city without agents exports a working standalone Simfile and determinist
   assert.equal(files.Spawnfile, undefined);
   assert.equal(input.settings.startMinute, 420);
   assert.equal(daylight(must(observations(input, 1)[0]).variables).minute, 420);
+});
+
+test("a design's opening daylight, known before its session compiles, is its first frame's", () => {
+  for (const startMinute of [60, 330, 400, 720, 1100, undefined]) {
+    const town: Society = canalMetropolis(1);
+    if (startMinute !== undefined) town.liveSession = { ...town.liveSession, startMinute };
+    const [first] = observations(inputFor(town), 1);
+    assert.deepEqual(openingDaylight(town), daylight(must(first, "first sample").variables), "start " + startMinute);
+  }
+  const dark: Society = canalMetropolis(1);
+  configureDaylight(dark, false);
+  assert.equal(openingDaylight(dark), undefined, "no daylight package, nothing to light by");
 });
