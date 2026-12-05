@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import type { WeatherReading } from "@noopolis/model";
 import { frameTransition } from "../../../simulation/live/index.ts";
 import { cityLighting } from "../layout/city-lighting.ts";
 import { cityMesh } from "./city-mesh.ts";
@@ -10,7 +11,7 @@ const need = <T>(value: T | null | undefined): T => {
   assert.ok(value);
   return value;
 };
-const tick = (n: number, minute: number, light: number, weather: typeof sky) => ({ tick: n, loop: 0, simTime: n * 300, agents: [],
+const tick = (n: number, minute: number, light: number, weather: WeatherReading) => ({ tick: n, loop: 0, simTime: n * 300, agents: [],
   daylight: { minute, light, phase: light ? "day" : "night" }, weather });
 
 test("the local clock and wind cross midnight and north without jumping", () => {
