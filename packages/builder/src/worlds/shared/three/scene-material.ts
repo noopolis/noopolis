@@ -6,7 +6,7 @@ import {
   CustomBlending, DoubleSide, EqualDepth, FrontSide, GLSL3, LessEqualDepth, NoBlending, OneFactor, OneMinusSrcAlphaFactor,
   RawShaderMaterial, SrcAlphaFactor,
 } from "three";
-import { facadeFragmentShader, facadeVertexShader, loweredChunk } from "./facade-shader.ts";
+import { facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import { sceneFragmentShader, sceneInkShader, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 
@@ -18,16 +18,21 @@ uniform mat4 modelMatrix;
 varying float coverage;
 ${trafficAttributes}
 ${sceneInkShader}
-${loweredChunk}
 ${skyVertexChunk(false)}
 void main(){
   vec3 world=trafficPass?worldPoint(position):position;
-  world.y=min(world.y,loweredCap(world.xz));
   skyVertex(world);
   coverage=particleAlpha;
   gl_Position=projectionMatrix*modelMatrix*vec4(world,1.0);
   sceneInk(color);
 }`;
+
+// How strongly a ghost's faces and its contour show, and how they blend: over what is drawn, writing no depth.
+const GHOST_FILL = 0.12, GHOST_LINES = 0.55;
+const GHOST_BLEND = {
+  blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor,
+  blendDstAlpha: OneMinusSrcAlphaFactor, depthWrite: false,
+} as const;
 
 // A model at full opacity, its depth alone, or its colour blended over the depth it laid down.
 export type ModelPass = "solid" | "depth" | "blend";
@@ -38,8 +43,6 @@ export type SkyUniforms = Readonly<Record<string, Uniform<unknown>>>;
 export class SceneMaterials {
   private readonly gain: Uniform<number[]> = { value: [1, 1, 1] };
   private readonly glow: Uniform<number> = { value: 0 };
-  // The lowered neighbourhood of an opened building, for the materials that draw the city around it.
-  private readonly lowered: Uniform<number[]> = { value: [0, 0, 0, 0] };
   private readonly fixed = new Map<string, RawShaderMaterial>();
   private readonly blends: RawShaderMaterial[] = [];
   private usedBlends = 0;
@@ -50,10 +53,9 @@ export class SceneMaterials {
   }
 
   // Starts a frame: pooled blend materials are handed out again from the first.
-  begin(lighting: SceneLighting, lowered?: readonly number[] | null): void {
+  begin(lighting: SceneLighting): void {
     this.gain.value = [...lighting.gain];
     this.glow.value = lighting.glow;
-    this.lowered.value = lowered ? [...lowered] : [0, 0, 0, 0];
     this.usedBlends = 0;
   }
 
@@ -67,11 +69,12 @@ export class SceneMaterials {
     });
   }
 
-  // The city around an opened building, solid, lowered around it.
-  low(): RawShaderMaterial {
-    return this.cached("low", () => {
-      const material = this.create({});
-      material.uniforms.lowered = this.lowered;
+  // The buildings in front of an opened one: faint volumes over everything drawn, writing no depth so each face
+  // shows, and (`lines`) their contours a little stronger.
+  ghost(lines = false): RawShaderMaterial {
+    return this.cached("ghost/" + lines, () => {
+      const material = this.create({ ...GHOST_BLEND });
+      this.set(material, { opacity: lines ? GHOST_LINES : GHOST_FILL });
       return material;
     });
   }
@@ -95,13 +98,13 @@ export class SceneMaterials {
     });
   }
 
-  // Backdrop walls with their windows drawn by the shader, solid, under the same daylight and night glow, lowered
-  // around an opened building.
-  facade(): RawShaderMaterial {
-    return this.cached("facade", () => new RawShaderMaterial({
+  // Backdrop walls with their windows drawn by the shader, under the same daylight and night glow: solid, or faint
+  // as a ghost.
+  facade(ghost = false): RawShaderMaterial {
+    return this.cached("facade/" + ghost, () => new RawShaderMaterial({
       vertexShader: facadeVertexShader, fragmentShader: facadeFragmentShader, glslVersion: GLSL3,
-      uniforms: { daylightGain: this.gain, nightGlow: this.glow, lowered: this.lowered, ...this.sky },
-      side: DoubleSide, blending: NoBlending, depthFunc: LessEqualDepth, transparent: false,
+      uniforms: { daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, ...this.sky },
+      side: DoubleSide, depthFunc: LessEqualDepth, transparent: false, ...ghost ? GHOST_BLEND : { blending: NoBlending },
     }));
   }
 
@@ -140,7 +143,7 @@ export class SceneMaterials {
     const material = new RawShaderMaterial({
       vertexShader, fragmentShader: sceneFragmentShader,
       uniforms: {
-        daylightGain: this.gain, nightGlow: this.glow, lowered: { value: [0, 0, 0, 0] },
+        daylightGain: this.gain, nightGlow: this.glow,
         opacity: { value: 1 }, trafficPass: { value: false }, atmospherePass: { value: 0 }, ...this.sky,
       },
       side: DoubleSide, blending: NoBlending, depthFunc: LessEqualDepth, transparent: false,

@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import type { AxisView } from "../layout/scene-camera.ts";
+import { MapTiles, type TileLevel, type TileSource } from "./map-tiles.ts";
+
+// A level over a 100-unit square from the origin in tiles of `size`, each `vertices` vertices, logging its builds.
+function level(name: string, size: number, from: number, log: string[], vertices = 100, extra: Partial<TileLevel> = {},
+  clock?: { now: number; cost: number }): TileLevel {
+  return {
+    size, from, floor: 0, ceiling: 1, ...extra,
+    box: (column, row) => [column * size, column * size + size, row * size, row * size + size],
+    build(column, row) {
+      log.push(name + ":" + column + "," + row);
+      if (clock) clock.now += clock.cost;
+      return { flats: new Float32Array(vertices * 6).fill(column + row) };
+    },
+  };
+}
+const square = (levels: TileLevel[], prepare?: () => boolean): TileSource => ({ left: 0, near: 0, width: 100, depth: 100, levels, ...prepare && { prepare } });
+
+// Looking straight down: x to the right, z down the screen, `scale` pixels per unit, the point (cx, cz) in the middle.
+const plan = (scale: number, cx: number, cz: number, w = 200, h = 200): AxisView => ({
+  right: [1, 0, 0], down: [0, 0, 1], front: [0, 1, 0], scale, ox: w / 2 - cx * scale, oy: h / 2 - cz * scale, w, h,
+});
+
+// Runs frames until nothing is pending, naming each tile by its build.
+function settle(tiles: MapTiles, view: AxisView, frames = 50): number {
+  let count = 0;
+  do tiles.frame(view);
+  while (tiles.pending && ++count < frames);
+  return count;
+}
+
+describe("MapTiles", () => {
+  it("draws a level only between its zooms", () => {
+    const log: string[] = [], tiles = new MapTiles(square([level("far", 50, 0, log, 10, { until: 4 }), level("near", 10, 4, log)]), { slice: 1e9 });
+    settle(tiles, plan(2, 50, 50));
+    expect(tiles.frame(plan(2, 50, 50)).tiles.every((tile) => tile.level === 0)).toBe(true);
+    settle(tiles, plan(10, 55, 55));
+    expect(tiles.frame(plan(10, 55, 55)).tiles.every((tile) => tile.level === 1)).toBe(true);
+  });
+
+  it("builds the tiles in view nearest the middle first, a time slice a frame, and draws them from the next frame", () => {
+    const log: string[] = [], clock = { now: 0, cost: 5 };
+    const tiles = new MapTiles(square([level("near", 10, 4, log, 100, {}, clock)]), { slice: 12, now: () => clock.now });
+    // 200 pixels at 10 per unit: 20 units across, the tiles around (55, 55): four whole and their edges.
+    const view = plan(10, 55, 55);
+    expect(tiles.frame(view).tiles).toEqual([]);
+    expect(log[0]).toBe("near:5,5");
+    expect(log.length).toBe(3);
+    expect(tiles.pending).toBeGreaterThan(0);
+    expect(tiles.frame(view).tiles.length).toBe(3);
+    settle(tiles, view);
+    expect(tiles.frame(view).tiles.length).toBe(9);
+    expect(new Set(log).size).toBe(log.length);
+  });
+
+  it("draws a coarse tile in place of its children until every child in view is built, never both", () => {
+    const log: string[] = [], clock = { now: 0, cost: 5 };
+    const source = square([level("block", 20, 0, log, 10, { until: 4 }, clock), level("house", 10, 4, log, 100, { standIn: 0 }, clock)]);
+    const tiles = new MapTiles(source, { slice: 6, now: () => clock.now }), view = plan(10, 55, 55);
+    // The first frame builds the four coarse tiles round the middle before any child.
+    tiles.frame(view);
+    expect(log.every((name) => name.startsWith("block:"))).toBe(true);
+    for (let frame = 0; frame < 40; frame++) {
+      const drawn = tiles.frame(view).tiles, parents = new Set(drawn.filter((tile) => tile.level === 0).map((tile) => tile.column + "," + tile.row));
+      // The 3 by 3 children in view lie under 2 by 2 parents: each is covered by itself or its parent, once.
+      const children = drawn.filter((tile) => tile.level === 1);
+      for (const child of children) expect(parents.has((child.column >> 1) + "," + (child.row >> 1))).toBe(false);
+      // Once the coarse tiles are in (two a frame), nothing in view is left uncovered.
+      if (frame > 1) expect(parents.size * 4 + children.length).toBeGreaterThanOrEqual(9);
+      if (!tiles.pending) break;
+    }
+    expect(tiles.frame(view).tiles.every((tile) => tile.level === 1)).toBe(true);
+  });
+
+  it("keeps the vertex budget by dropping the tiles drawn longest ago, never one in view, and hands them back", () => {
+    const log: string[] = [], tiles = new MapTiles(square([level("near", 10, 4, log)]), { budget: 1000, slice: 1e9 });
+    const west = plan(10, 15, 55), east = plan(10, 85, 55);
+    settle(tiles, west);
+    const seen = tiles.frame(west).tiles;
+    expect(seen.length).toBe(9);
+    const after = tiles.frame(east);
+    settle(tiles, east);
+    expect(tiles.stats().vertices).toBeLessThanOrEqual(1000);
+    expect(after.released.length).toBe(8);
+    for (const tile of after.released) expect(seen).toContain(tile);
+    expect(tiles.frame(east).tiles.some((tile) => after.released.includes(tile))).toBe(false);
+  });
+
+  it("stops building once the tiles in view fill the budget, and reports nothing pending", () => {
+    const log: string[] = [], tiles = new MapTiles(square([level("near", 10, 4, log, 400)]), { budget: 1000, slice: 1e9 });
+    settle(tiles, plan(10, 55, 55));
+    expect(tiles.frame(plan(10, 55, 55)).tiles.length).toBe(3);
+    expect(tiles.pending).toBe(0);
+  });
+
+  it("prepares its source in slices before building any tile, and skips tiles with nothing to draw", () => {
+    const log: string[] = [], clock = { now: 0, cost: 0 };
+    let steps = 0;
+    const empty = { ...level("near", 10, 4, log), box: (column: number, row: number) => column === 5 ? null : [column * 10, column * 10 + 10, row * 10, row * 10 + 10] as const };
+    const tiles = new MapTiles(square([empty], () => { clock.now += 5; return ++steps >= 4; }), { slice: 8, now: () => clock.now });
+    const view = plan(10, 55, 55);
+    tiles.frame(view);
+    expect([steps, log.length]).toEqual([2, 0]);
+    settle(tiles, view);
+    expect(log.some((name) => name.startsWith("near:5,"))).toBe(false);
+    expect(log.length).toBe(6);
+  });
+
+  it("hands a tile's arrays over once, and gives back every tile on clear", () => {
+    const log: string[] = [], tiles = new MapTiles(square([level("near", 10, 4, log, 10)]), { slice: 1e9 });
+    settle(tiles, plan(10, 55, 55));
+    const drawn = tiles.frame(plan(10, 55, 55)).tiles;
+    expect(drawn[0]?.take()?.flats.length).toBe(60);
+    expect(drawn[0]?.take()).toBeNull();
+    expect(drawn[0]?.vertices).toBe(10);
+    expect(tiles.clear()).toEqual(expect.arrayContaining([...drawn]));
+    expect(tiles.stats()).toMatchObject({ resident: 0, vertices: 0 });
+  });
+});

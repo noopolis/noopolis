@@ -1,0 +1,73 @@
+// The real map around a scene, frame by frame: the backdrop's tiles in view (map-tiles.ts), each drawn around the
+// buildings left out of it, which are the one the cutaway opens and those standing in front of its open floor. Those
+// in front come back as ghosts, drawn faint after the scene with their contours. A new backdrop hands every tile of
+// the old one back so the renderer frees it.
+import type { AxisView } from "../layout/scene-camera.ts";
+import type { Backdrop, BackdropFocus } from "../three/city-mesh.ts";
+import { MapTiles, type MapTile, type TileStats } from "../three/map-tiles.ts";
+import type { BackdropDraw, Span, TileDraw } from "../three/scene-frame.ts";
+
+export interface BackdropPainter {
+  // What a frame draws of `backdrop` (`shown` false when the cutaway covers the whole view).
+  frame(backdrop: Backdrop | null, view: AxisView, shown: boolean, opened?: string | null, focus?: BackdropFocus | null): BackdropDraw | null;
+  stats(): TileStats | null;
+  clear(): void;
+}
+
+// A tile's spans of some buildings, in order.
+function spansIn(tile: MapTile, buildings: ReadonlySet<number>): { flats: Span[]; facades: Span[] } {
+  const flats: Span[] = [], facades: Span[] = [];
+  for (const building of buildings) {
+    const span = tile.spans?.get(building);
+    if (!span) continue;
+    if (span[1] > span[0]) flats.push([span[0], span[1]]);
+    if (span[3] > span[2]) facades.push([span[2], span[3]]);
+  }
+  const order = (a: Span, b: Span): number => a[0] - b[0];
+  return { flats: flats.sort(order), facades: facades.sort(order) };
+}
+
+export function backdropPainter(): BackdropPainter {
+  let source: Backdrop | null = null, tiles: MapTiles | null = null, shown = false;
+  let ghostKey = "", lines: Float32Array | null = null;
+  const released: MapTile[] = [];
+  return {
+    frame(backdrop, view, show, opened, focus) {
+      if (source !== backdrop) {
+        if (tiles) released.push(...tiles.clear());
+        source = backdrop;
+        tiles = backdrop && new MapTiles(backdrop.tiles);
+        ghostKey = "";
+        lines = null;
+      }
+      shown = show;
+      const drawn = tiles && show ? tiles.frame(view) : null, gone = [...released, ...drawn?.released ?? []];
+      released.length = 0;
+      if (!drawn || !backdrop) return gone.length ? { tiles: [], released: gone, ghosts: null } : null;
+      const inside = opened ? backdrop.buildingsOf(opened) : [];
+      const ghosts = new Set(focus && backdrop.ghosts ? backdrop.ghosts(focus, view, inside) : []);
+      const hidden = new Set([...inside, ...ghosts]), draws: TileDraw[] = [], faint: TileDraw[] = [];
+      for (const tile of drawn.tiles) {
+        if (!hidden.size || !tile.spans) {
+          draws.push({ tile, flats: [], facades: [] });
+          continue;
+        }
+        draws.push({ tile, ...spansIn(tile, hidden) });
+        const ghost = spansIn(tile, ghosts);
+        if (ghost.flats.length || ghost.facades.length) faint.push({ tile, ...ghost });
+      }
+      const key = [...ghosts].join(",");
+      if (key !== ghostKey) {
+        ghostKey = key;
+        lines = ghosts.size && backdrop.ghostLines ? backdrop.ghostLines([...ghosts]) : null;
+      }
+      return { tiles: draws, released: gone, ghosts: faint.length || lines ? { tiles: faint, lines } : null };
+    },
+    // A frame that hid the backdrop leaves nothing to build.
+    stats: () => tiles && (shown ? tiles.stats() : { ...tiles.stats(), pending: 0 }),
+    clear() {
+      tiles?.clear();
+      tiles = source = null;
+    },
+  };
+}

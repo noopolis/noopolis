@@ -7,6 +7,8 @@ import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAt
 // Attribute name and its float count, in the order they sit in each vertex.
 export type VertexLayout = readonly (readonly [name: string, size: number])[];
 
+const EMPTY = new Float32Array(0);
+
 export class VertexRanges {
   private buffer: InterleavedBuffer | null = null;
   private index: BufferAttribute | null = null;
@@ -33,6 +35,14 @@ export class VertexRanges {
       this.buffer.addUpdateRange(0, floats);
       this.buffer.needsUpdate = true;
     }
+  }
+
+  // Lets go of the loaded array once it is on the GPU; the ranges keep drawing, and nothing may load or upload it again.
+  dropAfterUpload(): void {
+    const buffer = this.buffer;
+    buffer?.onUpload(() => {
+      buffer.array = EMPTY;
+    });
   }
 
   // An element index for indexed ranges, with the same replace or upload rule as load.

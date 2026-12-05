@@ -16,7 +16,7 @@ export interface WeatherSurface {
 // A city as far as weather needs: its bounds, mesh and the base of each building.
 export interface WeatherCity {
   bounds: Bounds;
-  mesh: { faces: readonly MeshFace[]; backdrop?: { flats: Float32Array } | undefined };
+  mesh: { faces: readonly MeshFace[]; backdrop?: { land: Float32Array } | undefined };
   buildings: ReadonlyMap<string, { shell?: { base: number } | undefined }>;
 }
 // One displayed floor: its walls as outlines and corner lists.
@@ -47,7 +47,7 @@ export function streetWeatherSurface(city: WeatherCity): WeatherSurface {
     const y = sample(x, z, groundOnly);
     return Number.isFinite(y) ? y : base;
   }
-  const flats = city.mesh.backdrop?.flats;
+  const flats = city.mesh.backdrop?.land;
   return {
     bounds: city.bounds, ground: base, height,
     inside: (x, z) => Number.isFinite(sample(x, z, true)),

@@ -1,0 +1,290 @@
+// A real map around a scene, drawn as a quadtree of square tiles in levels of detail. Each level splits the map into
+// tiles of its own size (each a half or a quarter of the coarser one's, from the same corner) and draws between two
+// zooms; a level that stands in for a finer one draws its tile while any of that tile's children in view is still
+// missing, so the map never shows a hole. The painter keeps one MapTiles per source and asks it each frame for the
+// tiles in view: it culls tiles whose box leaves the canvas, builds the missing ones nearest the middle of the screen
+// first within a time slice, and keeps the built ones in a least-recently-drawn set under a vertex budget. Each
+// tile's vertex arrays go to the renderer once; the tiles it drops are handed back so the renderer frees their GPU
+// buffers at once. No DOM and no three.js.
+import type { AxisView } from "../layout/scene-camera.ts";
+
+export type TileBox = readonly [left: number, right: number, near: number, far: number];
+// The vertices a building takes in a tile: flats from, flats to, facades from, facades to.
+export type TileSpan = readonly [number, number, number, number];
+
+// A tile's drawing: six-float vertices (x, y, z, r, g, b; a negative blue marks a lamp), ten-float facade vertices
+// (facade-shader.ts) and, by building, the vertices it takes.
+export interface TileData {
+  flats: Float32Array;
+  facades?: Float32Array;
+  spans?: ReadonlyMap<number, TileSpan>;
+}
+
+export interface TileLevel {
+  // A tile's edge in units.
+  readonly size: number;
+  // Canvas pixels per unit from which, and up to which, the level draws.
+  readonly from: number;
+  readonly until?: number;
+  // The coarser level whose tile draws in place of its children here until all of them in view are built.
+  readonly standIn?: number;
+  // The lowest and highest y anything in a tile reaches, for culling.
+  readonly floor: number;
+  readonly ceiling: number;
+  // The ground a tile's drawing covers (its square and whatever overhangs it), or null when it draws nothing.
+  box(column: number, row: number): TileBox | null;
+  // The same drawing for the same tile every time.
+  build(column: number, row: number): TileData;
+}
+
+export interface TileSource {
+  // The corner every level's tiles count from, and the size of the ground they cover.
+  readonly left: number;
+  readonly near: number;
+  readonly width: number;
+  readonly depth: number;
+  readonly levels: readonly TileLevel[];
+  // One step of the work every tile needs (indexing the map), true once there is none left. Steps run in the
+  // frame's time slice before any tile is built.
+  prepare?(): boolean;
+}
+
+// One built tile. Its arrays go to the renderer once (`take`); it keeps their sizes and the building spans.
+export class MapTile {
+  readonly level: number;
+  readonly column: number;
+  readonly row: number;
+  readonly flats: number;
+  readonly facades: number;
+  readonly spans: ReadonlyMap<number, TileSpan> | null;
+  private data: TileData | null;
+
+  constructor(level: number, column: number, row: number, data: TileData, facadeFloats = 10) {
+    [this.level, this.column, this.row] = [level, column, row];
+    this.data = data;
+    this.flats = data.flats.length / 6;
+    this.facades = (data.facades?.length ?? 0) / facadeFloats;
+    this.spans = data.spans?.size ? data.spans : null;
+  }
+
+  get vertices(): number {
+    return this.flats + this.facades;
+  }
+
+  // The vertex arrays, handed over once; null after.
+  take(): { flats: Float32Array; facades: Float32Array | null } | null {
+    const data = this.data;
+    this.data = null;
+    return data && { flats: data.flats, facades: data.facades?.length ? data.facades : null };
+  }
+}
+
+// What a frame draws, in level order, and the tiles dropped since the last frame, whose GPU buffers can go.
+export interface TileFrame {
+  tiles: readonly MapTile[];
+  released: readonly MapTile[];
+}
+
+export interface TileStats {
+  resident: number;
+  vertices: number;
+  // Tiles in view still to build or not yet drawn: draw again while any are.
+  pending: number;
+  built: number;
+  // The longest single tile build or preparation step so far, in milliseconds.
+  slowest: number;
+}
+
+export interface TileOptions {
+  // Most vertices kept at once.
+  budget?: number;
+  // Milliseconds of building per frame; one tile is always built when any is missing.
+  slice?: number;
+  now?: () => number;
+}
+
+interface Resident { tile: MapTile; used: number }
+
+// Keys pack the level over the tile's place in it.
+const LEVEL = 1 << 22;
+
+export class MapTiles {
+  readonly source: TileSource;
+  private readonly budget: number;
+  private readonly slice: number;
+  private readonly now: () => number;
+  private readonly resident = new Map<number, Resident>();
+  private readonly boxes = new Map<number, TileBox | null>();
+  private readonly grids: { columns: number; rows: number }[];
+  // Levels another stands in for are never dropped: they are what the map falls back on.
+  private readonly pinned: Set<number>;
+  private ready: boolean;
+  private frameNumber = 0;
+  private total = 0;
+  private waiting = 0;
+  private builds = 0;
+  private worst = 0;
+
+  constructor(source: TileSource, { budget = 3_500_000, slice = 6, now = () => globalThis.performance.now() }: TileOptions = {}) {
+    this.source = source;
+    this.budget = budget;
+    this.slice = slice;
+    this.now = now;
+    this.ready = !source.prepare;
+    this.grids = source.levels.map(({ size }) => ({
+      columns: Math.max(1, Math.ceil(source.width / size)), rows: Math.max(1, Math.ceil(source.depth / size)),
+    }));
+    this.pinned = new Set(source.levels.flatMap((level) => level.standIn === undefined ? [] : [level.standIn]));
+  }
+
+  get pending(): number {
+    return this.waiting;
+  }
+
+  stats(): TileStats {
+    return { resident: this.resident.size, vertices: this.total, pending: this.waiting, built: this.builds, slowest: this.worst };
+  }
+
+  // The tiles to draw in a view, building a few more.
+  frame(view: AxisView): TileFrame {
+    const frame = ++this.frameNumber, start = this.now(), released: MapTile[] = [];
+    this.waiting = 0;
+    if (!this.ready && !this.prepare(start)) {
+      this.waiting = 1;
+      return { tiles: [], released };
+    }
+    const tiles: MapTile[] = [], first: number[] = [], later: number[] = [];
+    const use = (key: number): MapTile | undefined => {
+      const held = this.resident.get(key);
+      if (held) held.used = frame;
+      return held?.tile;
+    };
+    this.source.levels.forEach((level, index) => {
+      if (view.scale < level.from || view.scale >= (level.until ?? Infinity)) return;
+      const visible = this.visible(index, view);
+      if (level.standIn === undefined) {
+        for (const key of visible) {
+          const tile = use(key);
+          if (tile) tiles.push(tile);
+          else later.push(key);
+        }
+        return;
+      }
+      // Children grouped by the parent tile that stands in for them, nearest first.
+      const families = new Map<number, number[]>();
+      for (const key of visible) {
+        const parent = this.parent(key, level.standIn);
+        const family = families.get(parent);
+        if (family) family.push(key);
+        else families.set(parent, [key]);
+      }
+      for (const [parent, children] of families) {
+        const built = children.map(use);
+        if (built.every(Boolean)) {
+          for (const tile of built) if (tile) tiles.push(tile);
+          continue;
+        }
+        const stand = this.boxOf(parent) ? use(parent) : undefined;
+        if (stand) tiles.push(stand);
+        else {
+          for (const tile of built) if (tile) tiles.push(tile);
+          if (this.boxOf(parent)) first.push(parent);
+        }
+        children.forEach((key, i) => { if (!built[i]) later.push(key); });
+      }
+    });
+    let full = this.evict(frame, released), made = 0;
+    for (const key of new Set([...first, ...later])) {
+      if (this.resident.has(key)) continue;
+      if (full || (made && this.now() - start >= this.slice)) {
+        this.waiting += full ? 0 : 1;
+        continue;
+      }
+      const level = Math.floor(key / LEVEL), place = key % LEVEL, { columns } = this.grids[level]!;
+      const column = place % columns, row = Math.floor(place / columns);
+      const began = this.now(), tile = new MapTile(level, column, row, this.source.levels[level]!.build(column, row));
+      this.worst = Math.max(this.worst, this.now() - began);
+      this.builds++;
+      made++;
+      this.resident.set(key, { tile, used: frame });
+      this.total += tile.vertices;
+      full = this.evict(frame, released);
+    }
+    // Tiles built this frame draw from the next, when the tiles they stand with are known.
+    this.waiting += made;
+    return { tiles, released };
+  }
+
+  // Every tile still held, now dropped.
+  clear(): MapTile[] {
+    const tiles = [...this.resident.values()].map((held) => held.tile);
+    this.resident.clear();
+    this.total = this.waiting = 0;
+    return tiles;
+  }
+
+  private prepare(start: number): boolean {
+    const prepare = this.source.prepare;
+    if (!prepare) return (this.ready = true);
+    do {
+      const began = this.now();
+      this.ready = prepare.call(this.source);
+      this.worst = Math.max(this.worst, this.now() - began);
+    } while (!this.ready && this.now() - start < this.slice);
+    return this.ready;
+  }
+
+  // Drops the least recently drawn tiles not in this frame until the set fits; true when it still does not, and
+  // then the frame builds no more (the tiles in view overrun the budget by at most the last one built).
+  private evict(frame: number, released: MapTile[]): boolean {
+    if (this.total <= this.budget) return false;
+    const old = [...this.resident].filter(([key, held]) => held.used < frame && !this.pinned.has(Math.floor(key / LEVEL)))
+      .sort((a, b) => a[1].used - b[1].used);
+    for (const [key, held] of old) {
+      if (this.total <= this.budget) break;
+      this.resident.delete(key);
+      this.total -= held.tile.vertices;
+      released.push(held.tile);
+    }
+    return this.total > this.budget;
+  }
+
+  // The key of the tile of level `to` holding a tile's middle.
+  private parent(key: number, to: number): number {
+    const from = Math.floor(key / LEVEL), place = key % LEVEL, { columns } = this.grids[from]!;
+    const size = this.source.levels[from]!.size, parent = this.source.levels[to]!.size;
+    const column = Math.floor((place % columns + 0.5) * size / parent), row = Math.floor((Math.floor(place / columns) + 0.5) * size / parent);
+    return to * LEVEL + row * this.grids[to]!.columns + column;
+  }
+
+  private boxOf(key: number): TileBox | null {
+    let box = this.boxes.get(key);
+    if (box === undefined) {
+      const level = Math.floor(key / LEVEL), place = key % LEVEL, { columns } = this.grids[level]!;
+      this.boxes.set(key, (box = this.source.levels[level]!.box(place % columns, Math.floor(place / columns))));
+    }
+    return box;
+  }
+
+  // Keys of a level's tiles whose box lands on the canvas, nearest the middle first.
+  private visible(level: number, view: AxisView): number[] {
+    const { floor, ceiling } = this.source.levels[level]!, { columns, rows } = this.grids[level]!;
+    const { right, down, scale, ox, oy, w, h } = view, found: [number, number][] = [];
+    for (let row = 0; row < rows; row++)
+      for (let column = 0; column < columns; column++) {
+        const key = level * LEVEL + row * columns + column, box = this.boxOf(key);
+        if (!box) continue;
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (const x of [box[0], box[1]]) for (const z of [box[2], box[3]]) for (const y of [floor, ceiling]) {
+          const sx = ox + (x * right[0] + y * right[1] + z * right[2]) * scale, sy = oy + (x * down[0] + y * down[1] + z * down[2]) * scale;
+          x0 = Math.min(x0, sx);
+          x1 = Math.max(x1, sx);
+          y0 = Math.min(y0, sy);
+          y1 = Math.max(y1, sy);
+        }
+        if (x1 < 0 || x0 > w || y1 < 0 || y0 > h) continue;
+        found.push([key, Math.hypot((x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - h / 2)]);
+      }
+    return found.sort((a, b) => a[1] - b[1]).map(([key]) => key);
+  }
+}

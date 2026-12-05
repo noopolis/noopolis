@@ -1,6 +1,7 @@
-// Draws a SceneFrame with three.js, in the frame's order: the backdrop (its walls through the facade shader) and its
-// near-camera detail tiles, the base model, district outlines and titles, moving bodies, each cutaway section with
-// the robots seated in it, then the weather, all in the axis camera with one depth buffer.
+// Draws a SceneFrame with three.js, in the frame's order: the backdrop's tiles (their walls through the facade
+// shader), the base model, district outlines and titles, moving bodies, each cutaway section with the robots seated
+// in it, the backdrop's ghosts, then the weather, all in the axis camera with one depth buffer. A backdrop tile is
+// uploaded once and its arrays dropped; its buffers go when the frame hands the tile back, or on dispose.
 // A section below full opacity lays down its depth first and then blends its colour once over exactly
 // that depth, so a fading cover never shows its own trim through a wall.
 import { LineSegments, Matrix4, Mesh, Scene, type BufferGeometry, type Material, type Object3D } from "three";
@@ -9,10 +10,11 @@ import { createSurface, type GpuMemory } from "./surface.ts";
 import { AtmosphereDraws } from "./atmosphere-draws.ts";
 import { SkyDraws } from "./sky-draws.ts";
 import { BodyDraws } from "./body-draws.ts";
-import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Span, Vertices } from "./scene-frame.ts";
+import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Span, TileDraw, Vertices } from "./scene-frame.ts";
+import type { MapTile } from "./map-tiles.ts";
 import { SceneMaterials, type ModelPass } from "./scene-material.ts";
 import { VertexRanges, type VertexLayout } from "./vertex-ranges.ts";
-import { facadeFloats, facadeLayout } from "./facade-shader.ts";
+import { facadeLayout } from "./facade-shader.ts";
 import { noteFrame } from "./quality.ts";
 
 export interface SceneRenderer {
@@ -38,6 +40,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(), materials = new SceneMaterials(sky.uniforms);
   const bodies = new BodyDraws(), weather = new AtmosphereDraws();
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
+  const tiles = new Map<MapTile, [VertexRanges, VertexRanges | null] | null>(), tilesDrawn = new Set<MapTile>();
   const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [];
   let usedMeshes = 0, usedLines = 0;
 
@@ -49,20 +52,53 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     object.matrix.copy(place);
     list.push(object);
   }
-  function whole(vertices: Vertices, layout: VertexLayout = modelLayout, stride = 6): BufferGeometry {
-    return model(vertices, layout).range(0, vertices.length / stride);
+  function whole(vertices: Vertices): BufferGeometry {
+    return model(vertices).range(0, vertices.length / 6);
   }
-  // A model drawn whole, or around the vertex spans (in order, apart) left out of it.
-  function around(vertices: Vertices, layout: VertexLayout, stride: number, holes: readonly Span[] = []): BufferGeometry[] {
-    if (!holes.length) return [whole(vertices, layout, stride)];
-    const ranges = model(vertices, layout), parts: BufferGeometry[] = [];
+  // Ranges drawn whole, or around the vertex spans (in order, apart) left out of them.
+  function around(ranges: VertexRanges, count: number, holes: readonly Span[]): BufferGeometry[] {
+    const parts: BufferGeometry[] = [];
     let at = 0;
-    for (const [from, to] of [...holes].sort((a, b) => a[0] - b[0])) {
+    for (const [from, to] of holes) {
       if (from > at) parts.push(ranges.range(at, from - at));
       at = Math.max(at, to);
     }
-    if (at < vertices.length / stride) parts.push(ranges.range(at, vertices.length / stride - at));
+    if (at < count) parts.push(ranges.range(at, count - at));
     return parts;
+  }
+  // A backdrop tile's flat and facade ranges, uploaded on first sight; null once its arrays are gone.
+  function tileRanges(tile: MapTile): [VertexRanges, VertexRanges | null] | null {
+    let held = tiles.get(tile);
+    if (held === undefined) {
+      const data = tile.take(), load = (array: Float32Array, layout: VertexLayout): VertexRanges => {
+        const ranges = new VertexRanges(layout);
+        ranges.load(array);
+        ranges.dropAfterUpload();
+        return ranges;
+      };
+      tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout)]));
+    }
+    if (held && !tilesDrawn.has(tile)) {
+      tilesDrawn.add(tile);
+      for (const ranges of held) ranges?.begin();
+    }
+    return held;
+  }
+  function dropTile(tile: MapTile): void {
+    for (const ranges of tiles.get(tile) ?? []) ranges?.release();
+    tiles.delete(tile);
+  }
+  // Backdrop tiles around their holes, solid, or (`ghost`) only the spans given, faint.
+  function backdropTiles(draws: readonly TileDraw[], ghost = false): void {
+    const flat = ghost ? materials.ghost() : materials.model(false, "solid"), wall = materials.facade(ghost);
+    for (const { tile, flats, facades } of draws) {
+      const held = tileRanges(tile);
+      if (!held) continue;
+      const [plain, walls] = held, pick = (ranges: VertexRanges, count: number, spans: readonly Span[]): BufferGeometry[] =>
+        ghost ? spans.map(([from, to]) => ranges.range(from, to - from)) : around(ranges, count, spans);
+      for (const part of pick(plain, tile.flats, flats)) emit(part, flat);
+      if (walls) for (const part of pick(walls, tile.facades, facades)) emit(part, wall);
+    }
   }
   // The hovered district's wash blends over the ground, its line and every title draw solid; each title
   // in its own frame.
@@ -91,22 +127,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     }
     return ranges;
   }
-  // Frees a model's buffers now, as when a detail tile leaves the cache.
-  function drop(vertices: Vertices): void {
-    models.get(vertices)?.release();
-    models.delete(vertices);
-    idle.delete(vertices);
-  }
   // A layer's spans and its bodies, at full opacity or as a depth pass followed by a blend over it.
-  // The base model (`low`) is lowered around an opened building with the backdrop.
-  function layer(draw: LayerDraw, low = false): void {
+  function layer(draw: LayerDraw): void {
     if (draw.alpha <= 0) return;
     const ranges = model(draw.vertices);
     const parts = draw.spans.filter(([from, to]) => to > from).map(([from, to]) => ranges.range(from, to - from));
-    if (low && draw.alpha >= 1) {
-      for (const part of parts) emit(part, materials.low());
-      opacity(1, [], bodies.draw(draw.bodies));
-    } else opacity(draw.alpha, parts, bodies.draw(draw.bodies));
+    opacity(draw.alpha, parts, bodies.draw(draw.bodies));
   }
   function moving(alpha: number, items: readonly BodyInstance[]): void {
     if (alpha > 0 && items.length) opacity(alpha, [], bodies.draw(items));
@@ -130,24 +156,25 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (!surface.resize(frame.view.w, frame.view.h, frame.ratio)) return;
       noteFrame();
       camera.set(frame.view, frame.reach);
-      materials.begin(frame.lighting, frame.lowered);
+      materials.begin(frame.lighting);
       sky.prepare(frame.atmosphere?.sky, frame.view);
       bodies.begin();
       drawn.clear();
+      tilesDrawn.clear();
       list.length = usedMeshes = usedLines = 0;
       if (frame.backdrop) {
-        const { flats, facades } = frame.backdrop, hole = frame.backdropHole;
-        for (const part of around(flats, modelLayout, 6, hole?.flats)) emit(part, materials.low());
-        if (facades.length) for (const part of around(facades, facadeLayout, facadeFloats, hole?.facades)) emit(part, materials.facade());
+        for (const tile of frame.backdrop.released) dropTile(tile);
+        backdropTiles(frame.backdrop.tiles);
       }
-      if (frame.detail) {
-        for (const vertices of frame.detail.released) drop(vertices);
-        for (const tile of frame.detail.tiles) emit(whole(tile), materials.low());
-      }
-      if (frame.base) layer(frame.base, true);
+      if (frame.base) layer(frame.base);
       if (frame.districts) districts(frame.districts);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       for (const section of frame.layers) layer(section);
+      const ghosts = frame.backdrop?.ghosts;
+      if (ghosts) {
+        backdropTiles(ghosts.tiles, true);
+        if (ghosts.lines?.length) emit(whole(ghosts.lines), materials.ghost(true), true);
+      }
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
       scene.clear();
@@ -175,6 +202,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       scene.clear();
       for (const ranges of models.values()) ranges.release();
       models.clear();
+      for (const tile of [...tiles.keys()]) dropTile(tile);
       idle.clear();
       bodies.dispose();
       weather.dispose();
