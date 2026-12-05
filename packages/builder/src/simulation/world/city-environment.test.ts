@@ -12,7 +12,7 @@ import { engineModule, sessionInput, type SessionInput } from "../live/index.ts"
 import { emptySociety } from "@noopolis/model";
 import { configureDaylight, configureWeather, installWorldPackage } from "./index.ts";
 import { projectFiles } from "../export/index.ts";
-import { sampleWeather, type WeatherReading } from "@noopolis/model";
+import { sampleWeather } from "@noopolis/model";
 import { must, type Engine } from "./world-test-support.ts";
 
 const dir = await mkdtemp(join(tmpdir(), "noopolis-day-"));
@@ -26,15 +26,12 @@ const observations = (input: SessionInput, count = input.settings.ticks) => {
   return Array.from({ length: count }, () => session.step().sample);
 };
 const daylight = (variables: Record<string, number>) => must(sampleDaylight(variables), "daylight");
-// One weather level of a sample: rain, wet, cloud, wind or sun.
-const level = (sky: WeatherReading | undefined, key: "cloud" | "rain" | "wet" | "sun" | "wind") => must(sky, "weather")[key];
 
 test("a generated city's first complete day uses the native clock, all lighting phases and evolving weather", () => {
   const town: Society = canalMetropolis(1), input = inputFor(town), samples = observations(input);
   assert.equal(samples.length, 288);
   assert.deepEqual(input.settings.capabilities, ["weather", "daylight"]);
   assert.deepEqual([...new Set(samples.map(s => daylight(s.variables).phase))], ["day", "dusk", "night", "dawn"]);
-  assert.deepEqual(new Set(samples.map(s => s.variables.weather_front)), new Set([0, 1, 2, 3]));
   for (const [index, sample] of samples.entries()) {
     const day = daylight(sample.variables);
     assert.equal(sample.sim_time, 300 * index);
@@ -42,11 +39,11 @@ test("a generated city's first complete day uses the native clock, all lighting 
     assert.equal(day.minute, sample.variables.local_minute);
     if (day.phase === "night") assert.equal(sample.variables.weather_sun, 0);
   }
-  const skies = samples.map(s => sampleWeather(s.variables));
-  assert.ok(skies.some(s => level(s, "rain") > .95 && level(s, "wet") > .95 && level(s, "cloud") > .95));
-  assert.ok(skies.some(s => level(s, "rain") < .05 && level(s, "wet") > .5), "pavement stays wet after the shower");
-  assert.ok(skies.some(s => level(s, "wind") > .8));
-  assert.ok(skies.some(s => level(s, "sun") > .85 && level(s, "wet") < .1));
+  // Cities draw their weather from the temperate climate: a front, shower cells, air and fog in every sample.
+  const skies = samples.map(s => must(sampleWeather(s.variables), "weather"));
+  assert.ok(skies.every(s => s.cells?.length === 4 && s.front && Number.isFinite(s.temperature) && Number.isFinite(s.fog)));
+  assert.ok(new Set(skies.map(s => s.cloud)).size > 10 && new Set(skies.map(s => s.temperature)).size > 10, "the sky and the air change through the day");
+  assert.ok(skies.every(s => s.rain >= 0 && s.rain <= 1 && s.wet >= 0 && s.wet <= 1 && s.direction >= 0 && s.direction < 360));
   assert.deepEqual(observations(input).map(s => s.variables), samples.map(s => s.variables));
   const neighborhood = inputFor(canalWard(1));
   assert.deepEqual(neighborhood.settings.environment, input.settings.environment);

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { parseDocument } from "yaml";
 import {
-  DEFAULT_STREET_TICK, TRAVEL_MODES, daylightState, defaultForecast, forecastState, simulationSource, tickMinutes, type Forecast, type SimWorld, type Society,
+  DEFAULT_STREET_TICK, DEFAULT_CLIMATE_DAY, TRAVEL_MODES, climatePresets, daylightState, defaultForecast, forecastState, simulationSource, tickMinutes, type Forecast, type SimWorld, type Society,
 } from "@noopolis/model";
 import { adoptSavedCanalRoutines, canAddCanalRoutines, streetTrafficSetting } from "../../simulation/catalog/index.ts";
 import type { SessionInput } from "../../simulation/live/index.ts";
@@ -77,9 +77,10 @@ export function LiveSettings({ project, input, onSave, close }: LiveSettingsProp
       next = applyWorldTransport(next, serviceChanges);
       if ((traffic === "on" || traffic === "off") && val("streetTraffic") !== traffic)
         (next.liveSession ??= {}).streetTraffic = val("streetTraffic") === "on";
-      const forecast: Forecast | null = weather === "off" || weather === "native" ? null : { mode: weather,
-        pattern: weather === "scripted" ? val("pattern").split(",").map(s => s.trim().toLowerCase()) : config.pattern,
-        interval: Number(val("interval")), chance: weather === "weighted" ? Number(val("rain")) : config.chance };
+      const forecast: Forecast | null = weather === "off" || weather === "native" ? null :
+        weather === "climate" ? { mode: weather, preset: val("climate"), day: Number(val("climateDay")) } : { mode: weather,
+          pattern: weather === "scripted" ? val("pattern").split(",").map(s => s.trim().toLowerCase()) : config.pattern,
+          interval: Number(val("interval")), chance: weather === "weighted" ? Number(val("rain")) : config.chance };
       if (lighting !== "native" && val("daylight") !== lighting) configureDaylight(next, val("daylight") === "on");
       if (weather !== "native" && JSON.stringify(forecast) !== JSON.stringify(sky.forecast || null)) configureWeather(next, forecast);
       const decisions: unknown = JSON.parse(val("decisions"));
@@ -130,7 +131,11 @@ export function LiveSettings({ project, input, onSave, close }: LiveSettingsProp
     {lighting === "native" ? <p>Daylight follows the custom variables in your Simfile.</p> : <label>Day and night
       <select name="daylight" aria-label="Day and night" defaultValue={lighting}><option value="on">Follow the local clock</option><option value="off">Off</option></select>
       {lighting === "on" && <small>Dawn starts at 05:00 and dusk at 17:00 local time.</small>}</label>}
-    {sky.mode === "native" ? <p>Weather follows the custom forecast in your Simfile.</p> : <label>Weather<select aria-label="Weather" value={weather} onChange={e => setWeather(e.target.value)}><option value="off">No forecast package</option><option value="scripted">Scripted forecast</option><option value="weighted">Weighted forecast</option></select></label>}
+    {sky.mode === "native" ? <p>Weather follows the custom forecast in your Simfile.</p> : <label>Weather<select aria-label="Weather" value={weather} onChange={e => setWeather(e.target.value)}><option value="off">No forecast package</option><option value="climate">Climate</option><option value="scripted">Scripted forecast</option><option value="weighted">Weighted forecast</option></select></label>}
+    {weather === "climate" && <><label>Climate<select name="climate" aria-label="Climate" defaultValue={String(config.preset ?? "temperate")}>
+      {climatePresets.map(preset => <option key={preset.id} value={preset.id}>{preset.name}</option>)}</select>
+      <small>Fronts, showers, fog and wind drawn from the run seed and the season.</small></label>
+      <label>Starting day of the year<input name="climateDay" type="number" min="0" max="364" defaultValue={Number(config.day ?? DEFAULT_CLIMATE_DAY)} required /><small>0 is 1 January.</small></label></>}
     {(weather === "scripted" || weather === "weighted") && <><label>Ticks between forecasts<input name="interval" type="number" min="1" max="1440" defaultValue={config.interval} required /></label>
       {weather === "scripted" ? <label>Forecast sequence<input name="pattern" defaultValue={(config.pattern ?? []).join(", ")} required /><small>Use sun, cloud, wind or rain, separated by commas.</small></label> :
         <label>Chance of rain per forecast (%)<input name="rain" type="number" min="0" max="100" defaultValue={config.chance} required /></label>}</>}
