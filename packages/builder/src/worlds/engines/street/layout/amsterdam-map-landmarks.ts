@@ -101,7 +101,8 @@ const PALEIS: MapLandmark = {
     const middle: Point2 = [(c1[0] + c2[0]) / 2, (c1[1] + c2[1]) / 2];
     const gap = b.rings.length > 2 ? Math.max(3, Math.min(reach(b.rings[1] ?? [], middle), reach(b.rings[2] ?? [], middle)) * 2 - .2) : 6;
     return {
-      floors: [[room("tribunal", "Vierschaar", 2)], renamed(own, { office: "Secretarie", "spare-office": "Secretarie" }), []],
+      floors: [[room("tribunal", "Vierschaar", 2)], renamed(own, { office: "Secretarie", "spare-office": "Secretarie",
+        reception: "Mayors' anteroom", breakroom: "Messengers' room", meeting: "Magistrates' Chamber" }), []],
       spare: (floor, slot) => cycle(PALEIS_ROOMS[Math.min(floor, 2)]!)(floor, slot),
       storeys: 3, eave: PALEIS_CORNICE, axis, hall: { width: gap, through: middle }, finish: PALEIS_LOOK.finish,
       what: "The town hall of the Golden Age, now the Royal Palace",
