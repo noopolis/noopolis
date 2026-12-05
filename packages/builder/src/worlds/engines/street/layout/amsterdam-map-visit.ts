@@ -6,8 +6,9 @@
 import { citySolids } from "../../../shared/layout/city-solids.ts";
 import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
 import { inFootprint, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import { planFootprint, storeysOf } from "../../../shared/layout/footprint-plan.ts";
+import { footprintGrid, planFootprint, storeysOf } from "../../../shared/layout/footprint-plan.ts";
 import { frameBox } from "../../../shared/layout/place-frame.ts";
+import { homePlan } from "./amsterdam-homes.ts";
 import type { AmsterdamMap, MapBuilding } from "./amsterdam-map-data.ts";
 import { RESIDENT_SCALE, WALK_Y } from "./amsterdam-map-levels.ts";
 import { pickMapBuilding, prismOf, type Vec3 } from "./amsterdam-map-pick.ts";
@@ -16,6 +17,7 @@ import { drawParts, partEave, standsOn } from "./amsterdam-map-parts.ts";
 import { nearestOnRing } from "./amsterdam-map-plane.ts";
 import { room, spareRoom } from "./amsterdam-map-rooms.ts";
 import { grandStation, STATIONSPLEIN, stationFixtures } from "./amsterdam-map-station.ts";
+import { amsterdamInteriorFinish } from "./skin-amsterdam-interiors.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetBuilding, StreetRoom } from "./street-scene.ts";
 
@@ -152,11 +154,13 @@ function visit(map: AmsterdamMap, b: MapBuilding, paint: ShellPaint): MapVisit |
   // Storeys fill the parts on the ground up to their eaves; a lantern or spire on the roof adds none.
   const grounded = pieces.filter((piece) => !standsOn(piece, pieces));
   const eave = b.use === "houseboat" ? top : b.parts?.length ? Math.max(...grounded.map(partEave)) : Math.max(...pieces.map(eaveOf));
-  const plan = planOf(b, storeysOf(floor, eave), area);
   const door = grandStation(b) ? nearestOnRing(STATIONSPLEIN, outer).at : streetDoor(map, b, pieces), kind = b.use === "house" || b.use === "houseboat" ? "house" : "office";
+  // A home is laid out as the kind of house it is (amsterdam-homes.ts), any other building by its use.
+  const home = b.use === "house" ? homePlan(b, footprintGrid({ rings: b.rings, door, base: floor, eave, kind, scale: RESIDENT_SCALE })) : undefined;
+  const plan = home ? { floors: home.floors, what: home.what } : planOf(b, storeysOf(floor, eave), area);
   const footprint = planFootprint({
     rings: b.rings, door, base: floor, eave: plan.eave ?? eave, kind, scale: RESIDENT_SCALE, floors: plan.floors,
-    spare: (level, slot) => spareRoom(b.use, kind, level, slot), ...(plan.storeys && { storeys: plan.storeys }),
+    spare: home?.spare ?? ((level, slot) => spareRoom(b.use, kind, level, slot)), ...(plan.storeys && { storeys: plan.storeys }),
     ...(plan.rows && { rows: plan.rows }), ...(plan.fill === false && { fill: false }),
   });
   const { frame } = footprint;
@@ -173,6 +177,7 @@ function visit(map: AmsterdamMap, b: MapBuilding, paint: ShellPaint): MapVisit |
     id, name, kind, use: b.use, members: [], plan: { floors: footprint.floors }, frame, district: "", x, z, side: 1, childSkin: null,
     shell: { width: r - l, depth: f - n, base: floor, height: Math.max(1, top - floor), first: 0, end: 0 },
     entrance: [door[0], WALK_Y, door[1]], anchor: [x, top + .4, z], unitSites: [], visit: plan.what,
+    ...(home && { finish: amsterdamInteriorFinish(home.type) }),
   };
   return { building, shell };
 }
