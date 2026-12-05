@@ -13,7 +13,7 @@ export { AppLink, type AppLinkProps } from "./AppLink.tsx";
 export { initialView } from "./initial-view.ts";
 export { SkinPreview, SkinPreviewLink, WorldCover, type FindSkinExample, type SkinPreviewExample } from "./WorldCover.tsx";
 export { ModelPortrait } from "./ModelPortrait.tsx";
-export { runInSlices } from "./slices.ts";
+export { runInSlices, yieldToPage } from "./slices.ts";
 export { afterLayers, trackLayer, useLoading, type LoadLayer, type LoadState } from "./loading.ts";
 export { LoadProgress } from "./LoadProgress.tsx";
 export { loadWorlds, loadedWorlds, worldsSettled, useWorlds, withWorlds, type Worlds } from "./worlds.ts";
