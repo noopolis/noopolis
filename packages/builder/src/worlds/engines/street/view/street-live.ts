@@ -80,12 +80,23 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     yield* lookup.prepare();
     weatherSurface();
   })();
-  // A page busy drawing still gets a step every 100 ms; each runs a few milliseconds (a room of a floor).
+  // A page busy drawing still gets a step every 100 ms; each runs a few milliseconds (a room of a floor). A step that
+  // waits (for floors a worker plans) resumes once they are in.
   const waitIdle = { timeout: 100 };
-  let idle = globalThis.requestIdleCallback?.(function prepare(deadline) {
-    do if (preparing.next().done) return; while (deadline.timeRemaining() > 8);
+  let idle: number | undefined, stopped = false;
+  const prepare = (deadline: IdleDeadline): void => {
+    idle = undefined;
+    do {
+      const next = preparing.next();
+      if (next.done || stopped) return;
+      if (next.value) {
+        void next.value.then(() => { if (!stopped) idle = requestIdleCallback(prepare, waitIdle); });
+        return;
+      }
+    } while (deadline.timeRemaining() > 8);
     idle = requestIdleCallback(prepare, waitIdle);
-  }, waitIdle);
+  };
+  if ("requestIdleCallback" in globalThis) idle = requestIdleCallback(prepare, waitIdle);
   const router = city.streetRouter || createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
   const locations = new Map<string, Map<string | undefined, Anchor>>(), stationary = new Map<string, { place: string | undefined; phase: HousePhase; pose: StreetPose }>();
   const byId = new Map<string, StreetPose>(), vehiclePoses = new Map<string, TrafficPose>(), seats = new WeakMap<CityMesh, Set<string>>();
@@ -268,6 +279,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           (open && overlay ? poses.filter(p => !atSeat(p) && insideOf(p).id === overlay.id && insideOf(p).floor === overlay.inside?.index).length : 0) }, []);
     },
     dispose() {
+      stopped = true;
       if (idle !== undefined) cancelIdleCallback(idle);
       walkGait.reset();
       layer.dispose();

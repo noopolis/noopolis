@@ -1,6 +1,7 @@
 // The floors of a building on a real footprint: how many storeys its height holds, how the place's rooms spread
 // over them, and the stack's shared hall, stairs and interior scale. Pure geometry; floors are drawn by
 // footprint-floor.ts from what this fixes.
+import { finishSteps, type Steps, type WorkSteps } from "../../contract/steps.ts";
 import { keyhole, lineInside, orientedBox } from "./footprint-geometry.ts";
 import type { Point2 } from "./footprint-geometry.ts";
 import { nominalRoom } from "./city-interiors.ts";
@@ -74,14 +75,15 @@ function footingOf(input: FootprintInput<unknown>): Footing {
 /** The frame, storeys and rooms of a footprint. Rooms keep their order; a floor too small for its rooms passes the
  * rest up, the cells a floor's rooms leave and the storeys the place leaves free get spare rooms. */
 export const planFootprint = <R extends PlanRoom>(input: FootprintInput<R>): { frame: PlaceFrame; floors: R[][] } =>
-  planOn(input, footingOf(input));
+  finishSteps(planOn(input, footingOf(input)));
 
-function planOn<R extends PlanRoom>(input: FootprintInput<R>, footing: Footing): { frame: PlaceFrame; floors: R[][] } {
+// Planned in steps, each fitting the rooms to a floor once.
+function* planOn<R extends PlanRoom>(input: FootprintInput<R>, footing: Footing): WorkSteps<{ frame: PlaceFrame; floors: R[][] }> {
   const storeys = input.storeys ?? storeysOf(input.base, input.eave);
   // A footprint too small for a hall and its rooms at the street's scale is furnished smaller, all of it alike.
-  let plan = build(input, footing, Math.min(input.scale, footing.width / (HALL + NARROW + .1)));
+  let plan = yield* build(input, footing, Math.min(input.scale, footing.width / (HALL + NARROW + .1)));
   for (let shrink = .85; (plan.floors.length > storeys || plan.cramped) && shrink > .3; shrink -= .15)
-    plan = build(input, footing, plan.frame.layout.scale * shrink);
+    plan = yield* build(input, footing, plan.frame.layout.scale * shrink);
   const { frame, floors } = plan;
   for (let floor = floors.length; floor < storeys; floor++)
     floors.push(input.fill === false ? spares(input, floor, 2) : spares(input, floor, fitFloor(frame, []).free));
@@ -97,6 +99,9 @@ export interface FootprintPlan { layout: FootprintLayout; levels: number[]; room
 export interface LazyFootprint<R> {
   frame: PlaceFrame;
   floors(): R[][];
+  // Plans the floors in steps where nothing has yet, first waiting (a yielded promise) for a plan on its way from a
+  // worker.
+  planning(): Steps<void>;
   levels: number[];
   // The plan as numbers (planning it now if nothing has), and taking such a plan instead of planning.
   plan(): FootprintPlan;
@@ -107,19 +112,34 @@ export interface LazyFootprint<R> {
  * when something asks for them (the building is opened, or the session seats its people) or a plan made elsewhere
  * arrives. `levels` are those of the storeys the height holds, which the planned floors fill unless the rooms need
  * more of them. */
-export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>): LazyFootprint<R> {
+export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>, arriving?: () => Promise<void> | undefined): LazyFootprint<R> {
   const footing = footingOf(input), spareAt = new Map<R, [number, number]>();
   const named: FootprintInput<R> = { ...input, spare(floor, slot) {
     const room = input.spare(floor, slot);
     spareAt.set(room, [-1 - floor, slot]);
     return room;
   } };
-  let planned: { frame: PlaceFrame; floors: R[][] } | undefined;
-  const plan = (): { frame: PlaceFrame; floors: R[][] } => planned ??= planOn(named, footing);
+  let planned: { frame: PlaceFrame; floors: R[][] } | undefined, planning: WorkSteps<{ frame: PlaceFrame; floors: R[][] }> | undefined;
+  // Planning goes on where it stopped, whether it runs in steps or at once.
+  function* planSteps(): WorkSteps<{ frame: PlaceFrame; floors: R[][] }> {
+    const steps = (planning ??= planOn(named, footing));
+    // A plan adopted meanwhile ends it.
+    while (!planned) {
+      const next = steps.next();
+      if (next.done) return planned ??= next.value;
+      yield;
+    }
+    return planned;
+  }
+  const plan = (): { frame: PlaceFrame; floors: R[][] } => planned ?? finishSteps(planSteps());
   const frame: PlaceFrame = { x: footing.origin[0], z: footing.origin[1], yaw: footing.yaw, rings: [footing.ring],
     get levels() { return plan().frame.levels; }, get layout() { return plan().frame.layout; } };
   return {
-    frame, floors: () => plan().floors, levels: storeyLevels(input.base, input.eave, input.storeys ?? storeysOf(input.base, input.eave)),
+    frame, floors: () => plan().floors, *planning() {
+      const coming = planned ? undefined : arriving?.();
+      if (coming) yield coming;
+      yield* planSteps();
+    }, levels: storeyLevels(input.base, input.eave, input.storeys ?? storeysOf(input.base, input.eave)),
     plan() {
       const own = new Map<R, [number, number]>();
       input.floors.forEach((rooms, floor) => rooms.forEach((room, slot) => own.set(room, [floor, slot])));
@@ -138,8 +158,8 @@ const spares = <R>(input: FootprintInput<R>, floor: number, count: number): R[] 
   Array.from({ length: count }, (_, slot) => input.spare(floor, slot));
 
 // The hall, columns and the place's own floors at one interior scale.
-function build<R extends PlanRoom>(input: FootprintInput<R>, { origin, yaw, ring, door, width }: Footing, scale: number):
-  { frame: PlaceFrame; floors: R[][]; cramped: boolean } {
+function* build<R extends PlanRoom>(input: FootprintInput<R>, { origin, yaw, ring, door, width }: Footing, scale: number):
+  WorkSteps<{ frame: PlaceFrame; floors: R[][]; cramped: boolean }> {
   const [rw, rd] = nominalRoom(input.kind);
   const hallWidth = HALL * scale, side = door[1] < 0 ? -1 : 1;
   const rows: 1 | 2 = input.rows ?? (width >= 1.6 * rd * scale + hallWidth ? 2 : 1);
@@ -161,13 +181,14 @@ function build<R extends PlanRoom>(input: FootprintInput<R>, { origin, yaw, ring
     stairX: hallRun[1] - 1.1 * STAIR_SCALE * k,
   };
   let frame: PlaceFrame = { x: origin[0], z: origin[1], yaw, rings: [ring], levels: [], layout };
-  if (input.fill !== false) frame = columned(frame, input.floors);
+  if (input.fill !== false) frame = yield* columned(frame, input.floors);
   const floors: R[][] = [];
   // A room no floor holds with seats for all its people.
   let cramped = false;
   for (const rooms of input.floors) {
     if (!rooms.length) floors.push([]);
     for (let rest = [...rooms]; rest.length;) {
+      yield;
       const fit = fitFloor(frame, rest), placed = Math.max(1, fit.placed);
       cramped ||= !fit.placed;
       floors.push([...rest.slice(0, placed), ...spares(input, floors.length, placed === rest.length ? fit.free : 0)]);
@@ -178,7 +199,7 @@ function build<R extends PlanRoom>(input: FootprintInput<R>, { origin, yaw, ring
 }
 
 // The columns each band is cut into: about a room wide, narrower where the busiest floor needs more rooms on it.
-function columned(frame: PlaceFrame, floors: readonly (readonly PlanRoom[])[]): PlaceFrame {
+function* columned(frame: PlaceFrame, floors: readonly (readonly PlanRoom[])[]): WorkSteps<PlaceFrame> {
   const { layout } = frame, k = layout.scale;
   const extents = bandsOf(frame).map((band) => {
     const xs = partsIn(frame, [-Infinity, Infinity, band.z[0], band.z[1]]).flat().map((p) => p[0]);
@@ -187,7 +208,9 @@ function columned(frame: PlaceFrame, floors: readonly (readonly PlanRoom[])[]): 
   const columns = extents.map((length) => length ? Math.max(1, Math.round(length / (layout.room[0] * k))) : 0);
   const busiest = floors.reduce<readonly PlanRoom[]>((most, rooms) => rooms.length > most.length ? rooms : most, []);
   let next: PlaceFrame = { ...frame, layout: { ...layout, columns } };
-  for (let tries = 0; tries < 24 && fitFloor(next, busiest).placed < busiest.length; tries++) {
+  for (let tries = 0; tries < 24; tries++) {
+    yield;
+    if (fitFloor(next, busiest).placed >= busiest.length) break;
     // Narrow the band whose columns are widest, while they stay wide enough for a room.
     const widths = extents.map((length, b) => length / Math.max(1, columns[b] ?? 1));
     const b = widths.indexOf(Math.max(...widths));

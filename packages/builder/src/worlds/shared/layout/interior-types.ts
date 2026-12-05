@@ -1,6 +1,7 @@
 // The shapes the interior builders produce and read. Street scene objects (places, districts, sites) are
 // untyped where they are made, so only the fields these files use are named here.
 import type { Person } from "@noopolis/model";
+import type { Steps } from "../../contract/steps.ts";
 import type { BuildingLayout } from "./building-layout.ts";
 import type { Bounds4, LocalPassage, LocalStairs } from "./indoor-walk.ts";
 import type { PlaceFrame } from "./place-frame.ts";
@@ -76,5 +77,7 @@ export interface CutawayPlace extends InteriorPlace {
   childSkin?: string | null | undefined;
   // A building at an angle on a real footprint lays its floors out in this frame.
   frame?: PlaceFrame | undefined;
+  // Plans its floors in steps where they are planned on first read (a real footprint) and nothing has yet.
+  planning?: (() => Steps<void>) | undefined;
 }
 export const isBuildingLayout = (plan: CutawayPlace["plan"]): plan is BuildingLayout => "hall" in plan && "rw" in plan;

@@ -1,6 +1,6 @@
 import { buildingFloor } from "./building-floor.ts";
 import { floorInPlan, floorInPlanInSteps } from "./city-floors.ts";
-import { finishSteps, type WorkSteps } from "../../contract/steps.ts";
+import { finishSteps, type Steps, type WorkSteps } from "../../contract/steps.ts";
 import type { WorldFloor } from "./city-floors.ts";
 import { indoorWalk, projectWalkFloor } from "./indoor-walk.ts";
 import type { WalkFloor, WalkPoint } from "./indoor-walk.ts";
@@ -45,8 +45,9 @@ const noShift: readonly number[] = [0, 0];
 type StreetLocator = Located & {
   bed(household: string, personId: string): PlacedBedSite | undefined;
   houseSpot(household: string, personId: string, minute: number | undefined): HouseRoutineSpot | undefined;
-  // Works out, one floor a step, each floor where a place's people stay: what the first frames place them on.
-  prepare(): Generator<void, void, void>;
+  // Works out, a room a step, each floor where a place's people stay: what the first frames place them on. A step may
+  // yield a promise to wait for (floors a worker is planning).
+  prepare(): Steps<void>;
 };
 type BuildingScene = WalkFloor & { seats: (DrawnSeat & { room: string })[] };
 
@@ -186,6 +187,7 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
   locate.prepare = function* () {
     for (const building of new Set([...city.places.values()].map((site) => site.building))) {
       if (building.kind === "park") continue;
+      if (building.planning) yield* building.planning();
       for (let floor = 0; floor < building.plan.floors.length; floor++) {
         if (!planRooms(building, floor).some((room) => room.people.length)) continue;
         yield* interiorSteps(building, floor);

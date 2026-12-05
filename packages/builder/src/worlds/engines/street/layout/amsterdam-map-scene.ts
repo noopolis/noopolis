@@ -39,7 +39,7 @@ export function* amsterdamMapSceneInSteps(project: Society, furniture = true, in
     const at = stay ?? centre;
     const building: StreetBuilding = {
       id: place.id, name: place.name, kind: place.kind, use: place.use, members: place.members,
-      plan: footprint ? { ...plan, get floors() { return footprint.floors(); } } : plan, ...(footprint && { frame: footprint.frame }),
+      plan: footprint ? { ...plan, get floors() { return footprint.floors(); } } : plan, ...(footprint && { frame: footprint.frame, planning: footprint.planning }),
       district: place.district, x: at[0], z: at[1], side: 1, ...(place.group && { group: place.group }),
       ...(place.cityArchitecture && { cityArchitecture: place.cityArchitecture }), childSkin: place.childSkin ?? null,
       shell: { width, depth, base: .34, height: Math.max(1, top - .34), first, end: mesh.vertexCount },

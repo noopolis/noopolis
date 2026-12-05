@@ -85,14 +85,28 @@ export function* amsterdamMapLayoutParts(project: Society): Generator<MapLayoutP
 /** Keeps a part a worker worked out for a design: the layout, or its floors where nothing has planned them yet. */
 export function adoptMapLayoutPart(project: Society, part: MapLayoutPart): void {
   if ("layout" in part) {
-    if (!keptFor(project)) kept = { key: keyOf(project), data: part.layout, layout: assemble(project, amsterdamMap(), part.layout) };
+    if (keptFor(project)) return;
+    // Its floors follow from the same worker: nothing plans them here meanwhile unless it must (opening a building),
+    // or they are long in coming.
+    let arrived = (): void => {};
+    const coming = new Promise<void>((done) => { arrived = done; setTimeout(done, FLOORS_WAIT); });
+    floorsComing = { key: keyOf(project), coming, arrived };
+    kept = { key: keyOf(project), data: part.layout, layout: assemble(project, amsterdamMap(), part.layout) };
     return;
   }
   for (const { site, footprint } of keptFor(project)?.layout.placed ?? []) {
     const plan = part.floors[site.place.id];
     if (plan) footprint?.adopt(plan);
   }
+  if (floorsComing?.key === keyOf(project)) {
+    floorsComing.arrived();
+    floorsComing = undefined;
+  }
 }
+// How long a page waits for a worker's floors before planning them itself, in ms.
+const FLOORS_WAIT = 3000;
+let floorsComing: { key: string; coming: Promise<void>; arrived(): void } | undefined;
+const floorsOnTheWay = (): Promise<void> | undefined => floorsComing?.coming;
 
 // The layout from its data: the places, their sites and floors (planned on first read) and the networks.
 function assemble(project: Society, map: AmsterdamMap, data: MapLayoutData): MapLayout {
@@ -118,7 +132,7 @@ function assemble(project: Society, map: AmsterdamMap, data: MapLayoutData): Map
     const footprint = site.building && !open && !isBuildingLayout(place.plan) ? lazyFootprint({
       rings: site.building.rings, door: door.face.at, base: .34, eave: eaveOf(site.building), kind: place.kind, scale: RESIDENT_SCALE, floors,
       spare: (floor, slot) => spareRoom(place.use, place.kind, floor, slot), ...(nave && { storeys: 1, rows: 1 as const }),
-    }) : undefined;
+    }, floorsOnTheWay) : undefined;
     return [{ site, ...door, plan, footprint }];
   });
   return { map, districts, sites, placed, streetPaths: unpackNetwork(data.network), skip: new Set(data.skip), landmarks: data.landmarks };
