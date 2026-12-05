@@ -94,7 +94,7 @@ vec3 skyTint(vec3 c){
     float inside=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
     c*=1.-skyShade.x*inside*${glsl3 ? "texture" : "texture2D"}(skyShadow,uv).r;
   }
-  c*=1.-skyShade.y*(.55+.45*clamp(1.-skyCoord.w*.35,0.,1.));
+  c*=1.-skyShade.y*(.45+.55*clamp(1.-skyCoord.w*.35,0.,1.));
   return mix(c,skyHaze.rgb,skyHaze.a*(1.-exp(-max(skyCoord.z,0.))));
 }`;
 }
