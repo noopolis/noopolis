@@ -5,11 +5,12 @@
 // stand, a point each, which the water mirrors (ground-shader.ts).
 import { GROUND_Y } from "../layout/amsterdam-map-levels.ts";
 import type { AmsterdamMap } from "../layout/amsterdam-map-data.ts";
+import { shedFrames, shedLamps } from "../layout/amsterdam-map-sheds.ts";
 import type { LightMap } from "../../../shared/three/map-tiles.ts";
 
 // Units per texel, and each light's reach and strength (255 is full).
 export const LIGHT_TEXEL = 0.7;
-const LAMP_REACH = 3.4, LAMP_PEAK = 150;
+const LAMP_REACH = 3.4, LAMP_PEAK = 150, SHED_REACH = 4.2;
 const RED_REACH = 1.5, RED_PEAK = 90, RED_OUT = 0.45, RED_STEP = 0.6;
 // The lamp heads (the lantern's globe, amsterdam-detail-furniture.ts) and the ground-floor red windows
 // (facade-shader.ts) over the ground, a red source every so often along a red front, and each source's strength and
@@ -38,6 +39,8 @@ export function bakeLight(map: AmsterdamMap, red: ReadonlyMap<number, ReadonlySe
     splat(item.at[0], item.at[1], LAMP_REACH, LAMP_PEAK, 0);
     splat(item.at[0], item.at[1], SOURCE_REACH, LAMP_SOURCE, 2);
   }
+  // The lamps hung under the train sheds light their platforms and the trains alongside, wider than a street lamp.
+  for (const frame of shedFrames(map)) for (const { at: [x, z] } of shedLamps(map, frame)) splat(x, z, SHED_REACH, LAMP_PEAK, 0);
   for (const [index, edges] of red) {
     const ring = map.buildings[index]?.rings[0];
     if (!ring) continue;

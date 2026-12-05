@@ -8,6 +8,7 @@ import {
 } from "./amsterdam-map-format.ts";
 import type { MapBox, MapBuilding, MapRings } from "./amsterdam-map-buildings.ts";
 import { settleBuildings } from "./amsterdam-map-settle.ts";
+import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export type { MapBox, MapBuilding, MapRings } from "./amsterdam-map-buildings.ts";
@@ -91,16 +92,19 @@ const CELL = 24;
 // A grid cell's key (the map spans a few hundred cells each way).
 const cellKey = (i: number, j: number): number => (i + 4096) * 8192 + j + 4096;
 
-// A station's arched train sheds (Centraal's Zuidkap, Middenkap and Noordkap) come without a height and would stand as
-// solid blocks the trains run into. They are roofs over the tracks: drawn as the map draws a roof, a slab under its
-// top, high over the trains, their pantographs and the contact wire 5.5 m over the rails. The arch draws as a shallow
-// ridge along the hall, in the steel and glass of a shed rather than the station's brick.
-export const SHED_TOP = 15 / AMSTERDAM_UNIT, SHED_EAVE = 13.5 / AMSTERDAM_UNIT;
+// A station's arched train sheds (Centraal's Zuidkap, Middenkap, Noordkap and IJ hall) come without a height and would
+// stand as solid blocks the trains run into. They are glass vaults over the tracks (amsterdam-map-sheds.ts): springing
+// from columns 7.5 m up, clear of the trains, their pantographs and the contact wire 5.5 m over the rails, and rising
+// a third of their span, as Centraal's do. The backdrop leaves them out; the view draws them in glass.
+export const SHED_EAVE = 7.5 / AMSTERDAM_UNIT;
+const SHED_RISE = .34, SHED_RISE_MAX = 15 / AMSTERDAM_UNIT;
 
 function liftTrainSheds(buildings: MapBuilding[]): void {
   for (const b of buildings)
-    if (b.partOf !== undefined && b.roof === "round" && b.base === 0 && b.use === "works" && buildings[b.partOf]?.use === "station")
-      Object.assign(b, { top: SHED_TOP, base: SHED_EAVE, roof: "gabled", shed: true });
+    if (b.partOf !== undefined && b.roof === "round" && b.base === 0 && b.use === "works" && buildings[b.partOf]?.use === "station") {
+      const { lo, hi } = orientedBox(b.rings[0] ?? []), span = hi[1] - lo[1];
+      Object.assign(b, { base: SHED_EAVE, top: SHED_EAVE + Math.min(SHED_RISE * span, SHED_RISE_MAX), shed: true });
+    }
 }
 
 // Shapes decoded between pauses.

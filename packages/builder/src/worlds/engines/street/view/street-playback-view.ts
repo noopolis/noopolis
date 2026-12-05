@@ -142,7 +142,10 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     canInspect = parked + driving + waiting + counts.liveBuses + counts.liveTrams + counts.liveTrains > 0;
     const names = districts.prepare(camera, cut, !!detail || (cut?.amount ?? 0) > .72, roads.editing);
     const figures = ui.showWalkways ? pedestrianFlow(traffic) : traffic;
-    const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }), traffic: figures, lighting: live.lighting,
+    // The train sheds' glass goes over the trains and platforms under it: drawn with the traffic, after the solid bodies.
+    // While a building stands open its floors draw after the traffic, so the glass, which keeps its depth, steps aside.
+    const sheds = city.sheds && !(cut?.amount ?? 0) ? city.sheds : undefined;
+    const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }), traffic: sheds ? [...figures, ...sheds] : figures, lighting: live.lighting,
       atmosphere: live.atmosphere(camera), districts: names, selected: ui.selected, motion: live.motion });
     pane.toggleAttribute("data-idle-actors", idle);
     // The map's tiles build a few a frame: draw again until the tiles in view are in.
