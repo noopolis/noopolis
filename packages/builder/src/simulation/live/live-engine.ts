@@ -25,6 +25,15 @@ if (now) accept(now);
 // Resolves once the engines are here; every function in this file then works synchronously.
 export async function loadEngine(): Promise<void> {
   accept(await loadEnginePayload());
+  source ??= await unpacked(payload().gzip);
+}
+// The engine source from its gzip in base64, decoded and unpacked by the platform's own streams where it has them,
+// so a page opening a session never spends a long task on it (about 50 ms in script), else in script.
+async function unpacked(base64: string): Promise<string> {
+  if (typeof DecompressionStream === "undefined" || typeof fetch === "undefined") return engineSource();
+  const packed = await fetch("data:application/gzip;base64," + base64);
+  if (!packed.body) return engineSource();
+  return new Response(packed.body.pipeThrough(new DecompressionStream("gzip"))).text();
 }
 export const engineModule = (): string => engineSource() + payload().moduleFooter;
 
