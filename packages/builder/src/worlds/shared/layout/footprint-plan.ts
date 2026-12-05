@@ -46,9 +46,17 @@ function run(ring: readonly Point2[], z: number): [number, number] {
   return best;
 }
 
-/** The frame, storeys and rooms of a footprint. Rooms keep their order; a floor too small for its rooms passes the
- * rest up, the cells a floor's rooms leave and the storeys the place leaves free get spare rooms. */
-export function planFootprint<R extends PlanRoom>(input: FootprintInput<R>): { frame: PlaceFrame; floors: R[][] } {
+/** The base of each of `count` storeys from `base` to `eave`, the ground floor a quarter taller, then the eave. */
+export function storeyLevels(base: number, eave: number, count: number): number[] {
+  const story = Math.max(STOREY, eave - base) / (count + GROUND - 1);
+  return Array.from({ length: count + 1 }, (_, i) => base + story * (i ? GROUND + i - 1 : 0));
+}
+
+interface Footing { origin: Point2; yaw: number; ring: Point2[]; door: Point2; width: number }
+
+// The plan frame of a footprint: its origin, its heading along the long side with the street door at -x, and the
+// footprint about the origin.
+function footingOf(input: FootprintInput<unknown>): Footing {
   const outer = input.rings[0] ?? [];
   const { u, v, lo, hi } = orientedBox(outer);
   const mid: Point2 = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
@@ -60,25 +68,41 @@ export function planFootprint<R extends PlanRoom>(input: FootprintInput<R>): { f
   };
   // The street door stands at the -x end, so the stairs climb at the far end of the hall.
   if (local(input.door)[0] > 0) yaw += Math.PI;
-  const ring = keyhole(input.rings.map((r) => r.map(local))), door = local(input.door);
-  const width = hi[1] - lo[1], height = Math.max(STOREY, input.eave - input.base);
+  return { origin, yaw, ring: keyhole(input.rings.map((r) => r.map(local))), door: local(input.door), width: hi[1] - lo[1] };
+}
+
+/** The frame, storeys and rooms of a footprint. Rooms keep their order; a floor too small for its rooms passes the
+ * rest up, the cells a floor's rooms leave and the storeys the place leaves free get spare rooms. */
+export const planFootprint = <R extends PlanRoom>(input: FootprintInput<R>): { frame: PlaceFrame; floors: R[][] } =>
+  planOn(input, footingOf(input));
+
+function planOn<R extends PlanRoom>(input: FootprintInput<R>, footing: Footing): { frame: PlaceFrame; floors: R[][] } {
   const storeys = input.storeys ?? storeysOf(input.base, input.eave);
   // A footprint too small for a hall and its rooms at the street's scale is furnished smaller, all of it alike.
-  let plan = build(input, { origin, yaw, ring, door, width }, Math.min(input.scale, width / (HALL + NARROW + .1)));
+  let plan = build(input, footing, Math.min(input.scale, footing.width / (HALL + NARROW + .1)));
   for (let shrink = .85; (plan.floors.length > storeys || plan.cramped) && shrink > .3; shrink -= .15)
-    plan = build(input, { origin, yaw, ring, door, width }, plan.frame.layout.scale * shrink);
+    plan = build(input, footing, plan.frame.layout.scale * shrink);
   const { frame, floors } = plan;
   for (let floor = floors.length; floor < storeys; floor++)
     floors.push(input.fill === false ? spares(input, floor, 2) : spares(input, floor, fitFloor(frame, []).free));
-  const story = height / (floors.length + GROUND - 1);
-  for (let i = 0; i <= floors.length; i++) frame.levels.push(input.base + story * (i ? GROUND + i - 1 : 0));
+  frame.levels.push(...storeyLevels(input.base, input.eave, floors.length));
   return { frame, floors };
+}
+
+/** A footprint planned on first read: its frame's origin, heading and outline at once, its layout, levels and floors
+ * when something asks for them (the building is opened, or the session seats its people). `levels` are those of
+ * the storeys the height holds, which the planned floors fill unless the rooms need more of them. */
+export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>): { frame: PlaceFrame; floors(): R[][]; levels: number[] } {
+  const footing = footingOf(input);
+  let planned: { frame: PlaceFrame; floors: R[][] } | undefined;
+  const plan = (): { frame: PlaceFrame; floors: R[][] } => planned ??= planOn(input, footing);
+  const frame: PlaceFrame = { x: footing.origin[0], z: footing.origin[1], yaw: footing.yaw, rings: [footing.ring],
+    get levels() { return plan().frame.levels; }, get layout() { return plan().frame.layout; } };
+  return { frame, floors: () => plan().floors, levels: storeyLevels(input.base, input.eave, input.storeys ?? storeysOf(input.base, input.eave)) };
 }
 
 const spares = <R>(input: FootprintInput<R>, floor: number, count: number): R[] =>
   Array.from({ length: count }, (_, slot) => input.spare(floor, slot));
-
-interface Footing { origin: Point2; yaw: number; ring: Point2[]; door: Point2; width: number }
 
 // The hall, columns and the place's own floors at one interior scale.
 function build<R extends PlanRoom>(input: FootprintInput<R>, { origin, yaw, ring, door, width }: Footing, scale: number):
