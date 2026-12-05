@@ -1,4 +1,4 @@
-import { cityHome, dressedArchitecture, romanEmpireHome, sceneLayout } from "@noopolis/model";
+import { cityHome, dressedArchitecture, openingDaylight, romanEmpireHome, sceneLayout } from "@noopolis/model";
 import type { MountSteps, WorldMount, WorldPoint, WorldView } from "../../../contract/world-engine.ts";
 import { word } from "../../../contract/dressing.ts";
 import { cameraKey, sceneCamera as cityCamera, type Point, type SceneCamera } from "../../../shared/layout/scene-camera.ts";
@@ -41,6 +41,9 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   if (!build) throw new Error("No street scene for " + skin);
   const city = build(project);
   const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
+  yield;
+  // The light the session opens with (a Simfile written and read) for the first frame, in a step of its own.
+  openingDaylight(project);
   yield;
   // The vertex buffer, a few thousand faces a step.
   while (!city.mesh.deriveVertices(3000)) yield;
