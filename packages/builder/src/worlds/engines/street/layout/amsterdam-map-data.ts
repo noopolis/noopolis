@@ -39,8 +39,16 @@ export interface AmsterdamMap {
 }
 
 // Loads the map, then decodes it a few milliseconds a task, so none is a long task and laying out finds it decoded.
-export async function loadAmsterdamMap(): Promise<void> {
-  if (decoded) return;
+// Callers share one decoding: a page or worker that asks twice (the preview and the layout, the layout and the
+// session) decodes once.
+export function loadAmsterdamMap(): Promise<void> {
+  if (decoded) return Promise.resolve();
+  decoding ??= decodeSliced().finally(() => { decoding = undefined; });
+  return decoding;
+}
+let decoding: Promise<void> | undefined;
+
+async function decodeSliced(): Promise<void> {
   await loadAmsterdamMapFile();
   const file = amsterdamMapFile();
   if (!file) return;

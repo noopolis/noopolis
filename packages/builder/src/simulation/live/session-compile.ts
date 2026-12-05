@@ -47,20 +47,28 @@ export interface CompileCache {
 /** Answers compile and layout requests on `port` (the worker's global scope, or a MessagePort in tests), from `cache` when
  *  it holds the design. */
 export function attachCompileWorker(port: CompilePort, cache?: CompileCache): void {
+  // The layouts being worked out. A compile lays the world out too, but the page draws the world from the layout and
+  // only plays it from the session: once the map is in, a compile lets the layouts asked for meanwhile go out first,
+  // even when it was asked first. (A compile that ran first would lay the world out itself, in the same task, and
+  // the layout's parts would wait for the whole compile.)
+  let laying: Promise<unknown> = Promise.resolve();
+  const compile = (project: Society): Promise<PreparedInput> => loadStreetData(project).catch(() => {})
+    .then(() => new Promise((next) => setTimeout(next))).then(() => laying).then(() => prepareLoadedSession(project));
   port.onmessage = ({ data }) => {
     if (data.type === "lay-out") {
       const { id, project } = data;
-      void loadStreetData(project).then(() => { for (const part of streetLayoutParts(project)) port.postMessage({ type: "laid-out", id, part }); })
+      const laid = loadStreetData(project).then(() => { for (const part of streetLayoutParts(project)) port.postMessage({ type: "laid-out", id, part }); })
         .catch(() => {}).finally(() => port.postMessage({ type: "laid-out", id }));
+      laying = Promise.all([laying, laid]);
       return;
     }
     const reply = (prepared: PreparedInput): void => port.postMessage({ type: "compiled", id: data.id, prepared });
-    if (!cache) return void prepareLoadedSession(data.project).then(reply);
+    if (!cache) return void compile(data.project).then(reply);
     void (async () => {
       const key = await cache.key(data.project).catch(() => null);
       const kept = key && await cache.get(key).catch(() => null);
       if (kept) return reply(kept);
-      const prepared = await prepareLoadedSession(data.project);
+      const prepared = await compile(data.project);
       reply(prepared);
       if (key) await cache.put(key, prepared).catch(() => {});
     })();
