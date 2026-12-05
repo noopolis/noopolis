@@ -23,6 +23,7 @@ import { publicMode } from "../layout/street-transit-world.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { crowdPlaces } from "./street-crowd-places.ts";
+import { sceneryTraffic } from "./street-scenery-trains.ts";
 
 // A vehicle body of the live frame: a car with its driver, or a bus, tram or train on its service.
 interface LiveVehicle { id: string; mode: string; service?: string; offstage?: boolean; at?: number[]; stop?: string; nextStop?: string; [field: string]: unknown }
@@ -120,6 +121,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     return { ...(siteId !== undefined && { siteId }), offstage: !!offstage };
   }, scale);
   const residents: Parameters<typeof fleet.poses>[1] = new Map();
+  let trains: TrafficInstance[] = [];
   let poses: StreetPose[] = [], outside: StreetPose[] = [], traffic: TrafficPose[] = [], missing = "", paths: CityMesh | null = null, bedtime = false, currentPhase: HousePhase = "day";
   let recordedPlaces: RecordedPlaces | undefined;
   function locate(key: string | undefined, id: string): Anchor {
@@ -190,13 +192,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           nextStopName: body.nextStop === undefined ? undefined : stops?.get(body.nextStop), at: body.at.slice(0, 3), heading: body.at[3], scale };
       });
       const ambient = !nativeRail && city.transit?.odometer !== false ? streetServices(router, layer.frame?.trafficDistance, scale) : [];
-      // Scenery trains run back and forth on the clock: about twenty units a tick.
-      const scenery = (city.scenery ?? []).map(({ id, mode, path }, i) => {
-        const lap = ((layer.frame?.renderTick ?? 0) * 20 / path.length + i * .37) % 2, back = lap > 1;
-        const pose = path.at(back ? 2 - lap : lap);
-        return { ...pose, heading: pose.heading + (back ? Math.PI : 0), id, mode, scale };
-      });
-      traffic = [...visible, ...fleet.poses(cars, residents), ...serviceBodies, ...ambient, ...scenery];
+      // Scenery trains keep their tracks' timetables by the clock alone.
+      const scenery = sceneryTraffic(city.scenery ?? [], layer.frame?.renderTick ?? 0, city.trainSets, scale);
+      trains = scenery.cars;      traffic = [...visible, ...fleet.poses(cars, residents), ...serviceBodies, ...ambient, ...scenery.poses];
       vehiclePoses.clear();
       for (const item of traffic) if (typeof item.vehicleId === "string" && (item.driver || item.service)) vehiclePoses.set(item.vehicleId, item);
       const gap = poses.find(p => p["unrouted"]);
@@ -251,7 +249,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const floor = overlay?.inside?.index;
       const interior = overlay && (overlay.amount ?? 0) > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
         insideOf(p).id === overlay.id && insideOf(p).floor === floor) : [];
-      return trafficInstances(interior.length ? traffic.concat(interior) : traffic, architecture, city.vehicleModels);
+      return trafficInstances(interior.length ? traffic.concat(interior) : traffic, architecture, city.vehicleModels).concat(trains);
     },
     // An agent who left this floor must also disappear from its furnished seats.
     prepare(overlay) {

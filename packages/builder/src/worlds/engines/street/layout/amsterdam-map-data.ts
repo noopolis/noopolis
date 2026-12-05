@@ -91,6 +91,17 @@ const CELL = 24;
 // A grid cell's key (the map spans a few hundred cells each way).
 const cellKey = (i: number, j: number): number => (i + 4096) * 8192 + j + 4096;
 
+// A station's arched train sheds (Centraal's Zuidkap, Middenkap and Noordkap) come without a height and would stand as
+// solid blocks the trains run into. They are roofs over the tracks: drawn as the map draws a roof, a slab under its
+// top, high over the trains, their pantographs and the contact wire 5.5 m over the rails.
+export const SHED_TOP = 15 / AMSTERDAM_UNIT, SHED_EAVE = 13.5 / AMSTERDAM_UNIT;
+
+function liftTrainSheds(buildings: MapBuilding[]): void {
+  for (const b of buildings)
+    if (b.partOf !== undefined && b.roof === "round" && b.base === 0 && b.use === "works" && buildings[b.partOf]?.use === "station")
+      Object.assign(b, { top: SHED_TOP, base: SHED_EAVE });
+}
+
 // Shapes decoded between pauses.
 const PACE = 800;
 
@@ -134,6 +145,7 @@ function* decodeInSteps(file: AmsterdamMapFile): Generator<void, AmsterdamMap, v
     part.partOf = outline.index;
     outline.parts?.push(part.index);
   }
+  liftTrainSheds(buildings);
   const grid = new Map<number, MapBuilding[]>();
   yield* paced(buildings, (building) => {
     const [l, r, n, f] = building.box;
