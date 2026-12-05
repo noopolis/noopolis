@@ -52,7 +52,8 @@ export class CloudPasses {
     cloudLook: { value: vec(4) },
   };
   private readonly cast = { shadowRect: { value: vec(4) }, shadowLift: { value: vec(3) } };
-  private readonly materials: RawShaderMaterial[];
+  // Every pass's material, for compiling their programs ahead of the first sky.
+  readonly materials: readonly RawShaderMaterial[];
   private readonly noiseMaterial: RawShaderMaterial;
   private readonly cloudMaterial: RawShaderMaterial;
   private readonly shadowMaterial: RawShaderMaterial;

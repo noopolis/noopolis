@@ -1,7 +1,7 @@
 import { skins } from "../contract/skins.ts";
 import { sceneLayout, sceneHash, skinOwner, worldBranch, isBuildingSkin, type Society } from "@noopolis/model";
 import type { EngineId, MountSteps, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldPoint, WorldUi, WorldView } from "../contract/world-engine.ts";
-import { finishSteps, inOneStep } from "../contract/steps.ts";
+import { finishSteps, inOneStep, type Steps } from "../contract/steps.ts";
 import { dressingOf } from "../contract/dressing.ts";
 
 // The editor state this host reads and writes on top of what every engine sees.
@@ -21,7 +21,7 @@ export interface MountedScene extends WorldView { owner: string }
 
 export type MountScene = (canvas: HTMLCanvasElement, project: Society, ui: SceneUi, inspect: WorldInspect, actions: SceneActions) => MountedScene;
 // The same mount in steps that may yield to the page between them (see MountSteps).
-export type MountSceneInSteps = (...args: Parameters<MountScene>) => Generator<void, MountedScene, void>;
+export type MountSceneInSteps = (...args: Parameters<MountScene>) => Steps<MountedScene>;
 
 type EngineMount = (canvas: HTMLCanvasElement, project: Society, ui: WorldUi, inspect: WorldInspect, actions: WorldActions,
   dressing: WorldDressing) => MountSteps;
@@ -38,7 +38,7 @@ export function createMountScene(engines: Readonly<Record<EngineId, WorldEngine>
 }
 
 function* mountScene(worldRenderer: ReturnType<typeof skins.bind<EngineMount>>, canvas: HTMLCanvasElement, project: Society, u: SceneUi,
-  inspect: WorldInspect, actions: SceneActions): Generator<void, MountedScene, void> {
+  inspect: WorldInspect, actions: SceneActions): Steps<MountedScene> {
   const branch = worldBranch(project, u.focus),
     renderer = worldRenderer(branch);
   if (!renderer) throw Error("No world renderer for " + branch.id);

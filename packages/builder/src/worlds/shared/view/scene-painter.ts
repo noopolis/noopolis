@@ -2,6 +2,7 @@
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
 import type { Point, SceneCamera, Vec3 } from "../layout/scene-camera.ts";
+import type { Steps } from "../../contract/steps.ts";
 import type { GpuMemory } from "../three/surface.ts";
 import { visibleSpans } from "../three/city-mesh.ts";
 import { atmosphereOrder } from "../layout/city-atmosphere-order.ts";
@@ -34,7 +35,9 @@ export interface ScenePainter {
   paint(input: PaintInput): boolean;
   // Sizes the drawing buffer ahead of the first paint (CSS pixels and the pixel ratio); draws nothing.
   prepare(width: number, height: number, ratio: number): void;
-  // Derives a model's vertex array ahead of the first paint that draws it; draws nothing.
+  // Compiles the programs the paints draw with; settles once they are linked (nothing to wait for without WebGL).
+  warm(): Promise<void> | void;
+  // Derives a model's vertex array and puts it on the GPU ahead of the first paint that draws it; draws nothing.
   load(mesh: SceneMesh): void;
   // The backdrop's tiles: those held, and those in view still to build (draw again while any are).
   tiles(): TileStats | null;
@@ -139,8 +142,9 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       return bodies.idleVisible;
     },
     prepare: renderer.prepare,
+    warm: renderer.warm,
     load: (mesh) => {
-      vertices(mesh);
+      renderer.upload(vertices(mesh));
       extent(mesh);
     },
     tiles: backdrop.stats,
@@ -154,15 +158,16 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
 }
 
 // The painter in steps for a mount that yields between them: the WebGL context, its drawing buffer at the size
-// `size` gives then (CSS pixels and ratio), then the vertex array of `mesh`. Abandoned steps dispose of the painter.
+// `size` gives then (CSS pixels and ratio), its shader programs (waiting while the browser links them), then the
+// vertex array of `mesh` on the GPU. Abandoned steps dispose of the painter.
 export function* scenePainterInSteps(canvas: HTMLCanvasElement, size: () => [width: number, height: number, ratio: number],
-  mesh: SceneMesh): Generator<void, ScenePainter, void> {
+  mesh: SceneMesh): Steps<ScenePainter> {
   const painter = scenePainter(canvas);
   let kept = false;
   try {
     yield;
     painter.prepare(...size());
-    yield;
+    yield painter.warm();
     painter.load(mesh);
     yield;
     kept = true;
@@ -185,6 +190,7 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
       return painter.draw(camera, ratio, overlay, traffic, lighting, atmosphere, districts, selected, motion);
     },
     prepare: () => {},
+    warm: () => {},
     load: () => {},
     tiles: () => null,
     memory: () => null,
