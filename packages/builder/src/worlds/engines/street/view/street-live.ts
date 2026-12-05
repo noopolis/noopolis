@@ -72,6 +72,12 @@ export interface StreetLive {
 
 export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite): StreetLive {
   const layer = liveLayer(canvas, project), lookup = streetLocator(city, project, resolve);
+  // The floors people stay on are worked out while the page is idle, so the first frame finds them ready.
+  const preparing = lookup.prepare();
+  let idle = globalThis.requestIdleCallback?.(function prepare(deadline) {
+    do if (preparing.next().done) return; while (deadline.timeRemaining() > 8);
+    idle = requestIdleCallback(prepare);
+  });
   const router = city.streetRouter || createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
   const locations = new Map<string, Map<string | undefined, Anchor>>(), stationary = new Map<string, { place: string | undefined; phase: HousePhase; pose: StreetPose }>();
   const byId = new Map<string, StreetPose>(), vehiclePoses = new Map<string, TrafficPose>(), seats = new WeakMap<CityMesh, Set<string>>();
@@ -254,6 +260,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           (open && overlay ? poses.filter(p => !atSeat(p) && insideOf(p).id === overlay.id && insideOf(p).floor === overlay.inside?.index).length : 0) }, []);
     },
     dispose() {
+      if (idle !== undefined) cancelIdleCallback(idle);
       walkGait.reset();
       layer.dispose();
     },

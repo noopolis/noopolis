@@ -44,6 +44,8 @@ const noShift: readonly number[] = [0, 0];
 type StreetLocator = Located & {
   bed(household: string, personId: string): PlacedBedSite | undefined;
   houseSpot(household: string, personId: string, minute: number | undefined): HouseRoutineSpot | undefined;
+  // Works out, one floor a step, each floor where a place's people stay: what the first frames place them on.
+  prepare(): Generator<void, void, void>;
 };
 type BuildingScene = WalkFloor & { seats: (DrawnSeat & { room: string })[] };
 
@@ -176,6 +178,16 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
   };
   locate.houseSpot = (household: string, personId: string, minute: number | undefined): HouseRoutineSpot | undefined =>
     houseRoutineSpot(city.places.get(household), personId, minute, interior, locate.bed);
+  locate.prepare = function* () {
+    for (const building of new Set([...city.places.values()].map((site) => site.building))) {
+      if (building.kind === "park") continue;
+      for (let floor = 0; floor < building.plan.floors.length; floor++) {
+        if (!planRooms(building, floor).some((room) => room.people.length)) continue;
+        interior(building, floor);
+        yield;
+      }
+    }
+  };
   return locate;
 }
 
