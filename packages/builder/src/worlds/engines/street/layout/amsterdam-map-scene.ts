@@ -4,7 +4,7 @@ import { authoredPublicServices } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 import { cityPlaces } from "../../../shared/layout/city-layout.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { planFootprint } from "../../../shared/layout/footprint-plan.ts";
+import { lazyFootprint } from "../../../shared/layout/footprint-plan.ts";
 import { isBuildingLayout } from "../../../shared/layout/interior-types.ts";
 import { amsterdamMap, type AmsterdamMap, type MapBuilding, type MapWay } from "./amsterdam-map-data.ts";
 import { WAY_TUNNEL } from "./amsterdam-map-format.ts";
@@ -85,7 +85,8 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
       && (plan.floors[0]?.length ?? 0) <= 6;
     const floors = nave ? [[{ type: "nave", name: "Nave", people: [], share: 6 }, ...plan.floors[0] ?? []]]
       : place.use === "city-hall" ? plan.floors.map((rooms) => rooms.map(greatHall)) : plan.floors;
-    const footprint = site.building && !open && !isBuildingLayout(place.plan) ? planFootprint({
+    // Its floors are planned when the building is opened or the session seats its people, not as the world lays out.
+    const footprint = site.building && !open && !isBuildingLayout(place.plan) ? lazyFootprint({
       rings: site.building.rings, door: face.at, base: .34, eave: eaveOf(site.building), kind: place.kind, scale: RESIDENT_SCALE, floors,
       spare: (floor, slot) => spareRoom(place.use, place.kind, floor, slot), ...(nave && { storeys: 1, rows: 1 as const }),
     }) : undefined;
@@ -94,14 +95,14 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
     if (site.building) {
       skip.add(site.building.index);
       for (const part of site.building.parts ?? []) skip.add(part);
-      top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.frame.levels, face.at);
+      top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at);
       drawDoor(mesh, face.at, face.normal, .31);
     } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4");
     const [width, depth] = innerBox(ring, stay ?? centre);
     const at = stay ?? centre;
     const building: StreetBuilding = {
       id: place.id, name: place.name, kind: place.kind, use: place.use, members: place.members,
-      plan: footprint ? { ...plan, floors: footprint.floors } : plan, ...(footprint && { frame: footprint.frame }),
+      plan: footprint ? { ...plan, get floors() { return footprint.floors(); } } : plan, ...(footprint && { frame: footprint.frame }),
       district: place.district, x: at[0], z: at[1], side: 1, ...(place.group && { group: place.group }),
       ...(place.cityArchitecture && { cityArchitecture: place.cityArchitecture }), childSkin: place.childSkin ?? null,
       shell: { width, depth, base: .34, height: Math.max(1, top - .34), first, end: mesh.vertexCount },
