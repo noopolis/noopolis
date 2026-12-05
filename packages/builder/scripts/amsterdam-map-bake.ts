@@ -100,13 +100,18 @@ encodeRun(outline, file.outline);
 
 // Buildings. An outline with parts (Simple 3D Buildings) is kept as an undrawn outline that carries the name, and
 // its parts draw it, so a church shows its tower and the station its halls.
-const parts = all.filter((e) => e.tags?.["building:part"] && e.tags["building:part"] !== "no" && closed(e));
-const shells = all.filter((e) => e.tags?.["building"] && e.tags["building"] !== "no" && !e.tags["building:part"]);
+// A building under the street (a metro station's hall) is left out: drawn, it would stand over the houses above it.
+const underground = (t: Tags): boolean => t["location"] === "underground" || (Number.parseInt(t["layer"] ?? "0", 10) || 0) < 0;
+const parts = all.filter((e) => e.tags?.["building:part"] && e.tags["building:part"] !== "no" && closed(e) && !underground(e.tags));
+const shells = all.filter((e) => e.tags?.["building"] && e.tags["building"] !== "no" && !e.tags["building:part"] && !underground(e.tags));
 const partShell = new Map<Element, Element>();
 const shellRings = new Map(shells.map((e) => [e, areaRings(e).outer[0]] as const));
 for (const part of parts) {
   const c = centroid(ring(part.geometry));
-  const shell = shells.find((e) => { const main = shellRings.get(e); return !!main && pointInPolygon(c, main); });
+  // The smallest shell holding it: a large outline may hold the building the part belongs to as well.
+  const size = (e: Element): number => Math.abs(signedArea(shellRings.get(e) ?? []));
+  const shell = shells.filter((e) => { const main = shellRings.get(e); return !!main && pointInPolygon(c, main); })
+    .reduce<Element | undefined>((best, e) => !best || size(e) < size(best) ? e : best, undefined);
   if (shell) partShell.set(part, shell);
 }
 const outlined = new Set(partShell.values()), shellIndex = new Map<Element, number>();

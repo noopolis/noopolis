@@ -5,13 +5,14 @@
 import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
 import { earClip, inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import type { MapBuilding } from "./amsterdam-map-data.ts";
+import { drawRidgeRoof, ridgeOver } from "./amsterdam-map-roofs.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 const POINTED = new Set(["pyramidal", "dome", "round"]), RIDGED = new Set(["gabled", "hipped", "gambrel", "mansard"]);
 // How far over the lowest part's foot a part must start to stand on the others.
 const RAISED = 0.3;
 
-type Roof = { kind: "flat" } | { kind: "pointed"; apex: Point2 } | { kind: "ridged"; box: ReturnType<typeof orientedBox> };
+type Roof = { kind: "flat" } | { kind: "pointed"; apex: Point2 } | { kind: "ridged" };
 interface PartShape { roof: Roof; rise: number }
 
 function shapeOf(piece: MapBuilding): PartShape {
@@ -23,7 +24,7 @@ function shapeOf(piece: MapBuilding): PartShape {
   }
   if (RIDGED.has(piece.roof) && outer.length >= 3) {
     const box = orientedBox(outer);
-    return { roof: { kind: "ridged", box }, rise: Math.min(1.15 * (box.hi[1] - box.lo[1]) / 2, 1.8, height * 0.4) };
+    return { roof: { kind: "ridged" }, rise: Math.min(1.15 * (box.hi[1] - box.lo[1]) / 2, 1.8, height * 0.4) };
   }
   return { roof: { kind: "flat" }, rise: 0 };
 }
@@ -66,11 +67,7 @@ function drawRoof(m: CitySolids, outer: readonly Point2[], shape: Roof, eave: nu
     for (const [a, c, d] of earClip(outer)) m.face([[a[0], top, a[1]], [c[0], top, c[1]], [d[0], top, d[1]]], roof);
     return;
   }
-  const { u, v, lo, hi } = shape.box, mid = (lo[1] + hi[1]) / 2;
-  const p = (a: number, c: number, y: number): Point3 => [u[0] * a + v[0] * c, y, u[1] * a + v[1] * c];
-  // The eave plate closes the footprint; the roof planes and gable ends stand on the oriented box.
+  // The eave plate closes the footprint; the roof stands on the footprint alone.
   for (const [a, c, d] of earClip(outer)) m.face([[a[0], eave, a[1]], [c[0], eave, c[1]], [d[0], eave, d[1]]], wall);
-  m.face([p(lo[0], lo[1], eave), p(hi[0], lo[1], eave), p(hi[0], mid, top), p(lo[0], mid, top)], roof);
-  m.face([p(lo[0], hi[1], eave), p(lo[0], mid, top), p(hi[0], mid, top), p(hi[0], hi[1], eave)], roof);
-  for (const end of [lo[0], hi[0]]) m.face([p(end, lo[1], eave), p(end, hi[1], eave), p(end, mid, top)], wall);
+  drawRidgeRoof(m, [outer], ridgeOver(outer, eave, top - eave), wall, roof);
 }
