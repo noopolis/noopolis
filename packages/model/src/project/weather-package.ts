@@ -3,6 +3,7 @@ import type { Forecast } from "./schema.ts";
 // A forecast with every field set, as normalizeForecast returns it.
 export interface FullForecast { mode: string; pattern: string[]; interval: number; chance: number; [key: string]: unknown }
 import type { SimDeclarations, SimGenerator, SimVariable } from "./simfile.ts";
+import type { WeatherCell, WeatherReading } from "./weather-field.ts";
 
 export const skyStates = ["sun", "cloud", "wind", "rain"];
 export const defaultForecast: FullForecast = { mode: "scripted", pattern: ["sun", "cloud", "rain", "rain", "wind", "sun"], interval: 3, chance: 35 };
@@ -57,8 +58,33 @@ export function weatherDeclarations(input: Forecast, daylight = false): Required
   return { variables, generators };
 }
 
-export function sampleWeather(variables: Record<string, unknown>): Record<string, unknown> | undefined {
-  const fields = ["cloud", "rain", "wet", "sun", "wind", "direction"];
-  if (!fields.every((field) => Number.isFinite(variables["weather_" + field]))) return undefined;
-  return Object.fromEntries(fields.map((field) => [field, variables["weather_" + field]]));
+const levels = ["cloud", "rain", "wet", "sun", "wind", "direction"] as const;
+const extras = ["fog", "gust", "deck", "cover", "humidity", "precip", "drizzle"] as const;
+const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
+// The weather a sample carries: the six levels every forecast writes, and what the climate generator adds
+// (fog, gusts, the cloud deck, air, the rain rate, the front and the shower cells). Undefined without the six levels.
+export function sampleWeather(variables: Record<string, unknown>): WeatherReading | undefined {
+  const value = (name: string): number | undefined => {
+    const v = variables["weather_" + name];
+    return finite(v) ? v : undefined;
+  };
+  const [cloud, rain, wet, sun, wind, direction] = levels.map(value);
+  if (cloud === undefined || rain === undefined || wet === undefined || sun === undefined || wind === undefined || direction === undefined) return undefined;
+  const reading: WeatherReading = { cloud, rain, wet, sun, wind, direction };
+  for (const key of extras) {
+    const v = value(key);
+    if (v !== undefined) reading[key] = v;
+  }
+  if (finite(variables.temperature) && reading.precip !== undefined) reading.temperature = variables.temperature;
+  const [heading, edge, width, rate] = ["heading", "edge", "width", "rate"].map(key => value("front_" + key));
+  if (heading !== undefined && edge !== undefined && width !== undefined && rate !== undefined) reading.front = { heading, edge, width, rate };
+  const cells: WeatherCell[] = [];
+  for (let i = 0; ; i++) {
+    const [x, z, radius, cellRate] = ["x", "z", "radius", "rate"].map(key => value("cell" + i + "_" + key));
+    if (x === undefined || z === undefined || radius === undefined || cellRate === undefined) break;
+    cells.push({ x, z, radius, rate: cellRate });
+  }
+  if (cells.length) reading.cells = cells;
+  return reading;
 }

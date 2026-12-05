@@ -15,15 +15,8 @@ function footObservation({ at, footPlacement, awaitingEntry, awaitingPlace, trai
   };
 }
 
-const weatherKeys = ["cloud", "rain", "wet", "sun", "wind", "direction"] as const;
-// sampleWeather returns all six readings as finite numbers, or nothing.
-function frameWeather(variables: Record<string, number>): LiveWeather | undefined {
-  const reading = sampleWeather(variables);
-  if (!reading) return undefined;
-  const weather: LiveWeather = { cloud: 0, rain: 0, wet: 0, sun: 0, wind: 0, direction: 0 };
-  for (const key of weatherKeys) weather[key] = Number(reading[key]);
-  return weather;
-}
+// sampleWeather returns the six levels as finite numbers and whatever the climate adds, or nothing.
+const frameWeather = (variables: Record<string, number>): LiveWeather | undefined => sampleWeather(variables);
 
 export interface LiveStep {
   frame: LiveFrame;

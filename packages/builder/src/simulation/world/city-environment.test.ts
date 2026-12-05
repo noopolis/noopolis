@@ -12,7 +12,7 @@ import { engineModule, sessionInput, type SessionInput } from "../live/index.ts"
 import { emptySociety } from "@noopolis/model";
 import { configureDaylight, configureWeather, installWorldPackage } from "./index.ts";
 import { projectFiles } from "../export/index.ts";
-import { sampleWeather } from "@noopolis/model";
+import { sampleWeather, type WeatherReading } from "@noopolis/model";
 import { must, type Engine } from "./world-test-support.ts";
 
 const dir = await mkdtemp(join(tmpdir(), "noopolis-day-"));
@@ -27,7 +27,7 @@ const observations = (input: SessionInput, count = input.settings.ticks) => {
 };
 const daylight = (variables: Record<string, number>) => must(sampleDaylight(variables), "daylight");
 // One weather level of a sample: rain, wet, cloud, wind or sun.
-const level = (sky: Record<string, unknown> | undefined, key: string) => Number(must(sky, "weather")[key]);
+const level = (sky: WeatherReading | undefined, key: "cloud" | "rain" | "wet" | "sun" | "wind") => must(sky, "weather")[key];
 
 test("a generated city's first complete day uses the native clock, all lighting phases and evolving weather", () => {
   const town: Society = canalMetropolis(1), input = inputFor(town), samples = observations(input);

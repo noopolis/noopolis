@@ -1,4 +1,5 @@
 // A live frame is the whole input of a preview picture. Nothing here keeps time or draws chance.
+import type { WeatherReading } from "@noopolis/model";
 import type { Pose4, WalkPose } from "../shared/layout/indoor-walk.ts";
 import type { Point3 } from "../shared/layout/street-turns.ts";
 import type { Located, Placed, Anchor } from "../shared/layout/live-anchor-types.ts";
@@ -41,7 +42,8 @@ export interface LiveAgent {
   fromParking?: string | undefined;
   toParking?: string | undefined;
 }
-export interface LiveWeather { cloud: number; rain: number; wet: number; sun: number; wind: number; direction: number }
+// The six levels every forecast writes, and the climate generator's fog, gusts, deck, front and shower cells.
+export type LiveWeather = WeatherReading;
 export interface LiveDaylight { minute: number; light: number; phase: string | unknown }
 export interface LiveAgentVitals {
   bodyId: string;

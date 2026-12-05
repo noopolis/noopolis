@@ -27,6 +27,7 @@ export * from "./project/society-edits.ts";
 export * from "./project/project-outline.ts";
 export * from "./project/tool-wiring.ts";
 export * from "./project/weather-package.ts";
+export * from "./project/weather-field.ts";
 export * from "./project/world-transport-modes.ts";
 export * from "./project/workspace-merge.ts";
 export * from "./canvas/canvas-layout.ts";

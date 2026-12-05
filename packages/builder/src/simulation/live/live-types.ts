@@ -1,12 +1,14 @@
 // The shapes a live session exchanges: what the Simfile and Spawnfile browser engines report each tick,
 // the session input the builder prepares, and the frames the scene draws.
+import type { WeatherReading } from "@noopolis/model";
 import type { ResolvedCorridorTable, RoadChange } from "@noopolis/model";
 import type { LiveAgentVitals, LiveEconomySummary } from "../../worlds/contract/index.ts";
 
 // x, y, z and heading.
 export type Pose = number[];
 
-export interface LiveWeather { cloud: number; rain: number; wet: number; sun: number; wind: number; direction: number }
+// The six levels every forecast writes, and the climate generator's fog, gusts, deck, front and shower cells.
+export type LiveWeather = WeatherReading;
 export interface LiveDaylight { minute: number; light: number; phase: string }
 
 // How a walker is placed during one interval: corners reached at recorded times, or a queue at a door.
