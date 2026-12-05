@@ -88,7 +88,7 @@ function pits(sink: GroundSink, trees: readonly Point2[], which: readonly number
     const [x, z] = trees[index]!, cover = coverAt(x, z);
     if (cover && PARK.has(cover.kind)) continue;
     if (detail.inBuilding(x, z)) continue;
-    const road = detail.nearest(x, z, 4, (items) => items.ways, detail.wayLines);
+    const road = detail.nearestRoad(x, z, 4);
     const angle = road ? Math.atan2(road.along[1], road.along[0]) : 0, c = Math.cos(angle) * PIT_HALF, s = Math.sin(angle) * PIT_HALF;
     const y = GROUND_Y + 0.03;
     sink.quad(Layer.pit, [x - c + s, y, z - s - c], [x + c + s, y, z + s - c], [x + c - s, y, z + s + c], [x - c - s, y, z - s + c],

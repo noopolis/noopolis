@@ -11,7 +11,7 @@ import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { backdropWayWidth, ribbonEdges } from "./amsterdam-backdrop-lines.ts";
 import { rgb, type BackdropSink, type GroundSink } from "./amsterdam-backdrop-sink.ts";
 import { edgeFace, lerp2, pieces } from "./amsterdam-detail-parts.ts";
-import type { DetailIndex, Line, TileItems } from "./amsterdam-detail-index.ts";
+import { DRIVABLE, type DetailIndex, type Line, type TileItems } from "./amsterdam-detail-index.ts";
 import { Layer, PAINT, type Look } from "./amsterdam-ground-layers.ts";
 import { surfaceOf } from "../../../shared/three/ground-shader.ts";
 
@@ -41,7 +41,6 @@ const SURFACE = 0.006, SURFACE_STEP = 0.0003, PAINT_Y = 0.0105;
 const KERB_PIECE = 0.4;
 export const SIDEWALK_Y = WALK_Y - 0.001;
 
-const DRIVABLE = new Set<WayKind>(["main", "street", "service", "busway"]);
 
 /** How the detail draws a way: width, height, sidewalks, cycle lanes and lanes. */
 export function wayProfile(way: MapWay): WayProfile {
@@ -97,7 +96,7 @@ function markings(sink: GroundSink, way: MapWay, profile: WayProfile, line: Line
 function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: WayProfile, line: Line, segments: readonly number[]): void {
   const { half, y } = profile;
   const across = (x: number, z: number): boolean => {
-    const road = index.nearest(x, z, 4, (items) => items.ways, index.wayLines, (other) => other !== n && DRIVABLE.has(index.ways[other]!.kind));
+    const road = index.nearestRoad(x, z, 4, n);
     return !!road && road.distance < wayProfile(index.ways[road.line]!).half - 0.02;
   };
   [1, -1].forEach((side, k) => {
@@ -106,11 +105,13 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
     for (const i of segments) {
       const a = edge[i], b = edge[i + 1], o = outer[i] && outer[i + 1] && lerp2(outer[i]!, outer[i + 1]!, 0.5);
       if (!a || !b || !o) continue;
-      if (!profile.mapped && index.nearest(o[0], o[1], 0.9, (items) => items.quays, index.quayLines)) continue;
-      const length = Math.hypot(b[0] - a[0], b[1] - a[1]), count = Math.max(1, Math.ceil(length / KERB_PIECE));
+      if (!profile.mapped && index.nearQuay(o[0], o[1], 0.9)) continue;
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]), mid = lerp2(a, b, 0.5);
+      // A kerb crosses another carriageway only where ways meet.
+      const count = index.meetsNear(mid[0], mid[1], length / 2 + half + 4) ? Math.max(1, Math.ceil(length / KERB_PIECE)) : 1;
       let from = -1;
       for (let j = 0; j <= count; j++) {
-        const mid = j < count ? lerp2(a, b, (j + 0.5) / count) : null, open = !!mid && !across(mid[0], mid[1]);
+        const at = j < count ? lerp2(a, b, (j + 0.5) / count) : null, open = !!at && (count === 1 || !across(at[0], at[1]));
         if (open && from < 0) from = j;
         if (!open && from >= 0) {
           edgeFace(sink, [lerp2(a, b, from / count), lerp2(a, b, j / count)], 0, y, SIDEWALK_Y, KERB_FACE);

@@ -21,14 +21,12 @@ const BIN = rgb("#34493c"), BIN_LID = rgb("#25302a"), HOOP = rgb("#a3a7a6");
 const SIGNAL_POLE = rgb("#2d302f"), SIGNAL_HEAD = rgb("#1b1d1c"), RED = rgb("#e0392c"), AMBER = rgb("#6a5120"), GREEN = rgb("#2a5a3a");
 const FENCE = rgb("#2b302d"), RAILING = rgb("#3e4542"), WALL = rgb("#7c4c3b"), WALL_CAP = rgb("#9e988e"), KERB = rgb("#a7a39a");
 const COPING = rgb("#8f8a81"), QUAY_WALL = rgb("#4b3930");
-const DRIVABLE = new Set(["main", "street", "service", "busway"]);
 const COPING_Y = WALK_Y + 0.004;
 const LANTERN_SCALE = 0.56;
 
 // The nearest way of a kind to a point, and its heading.
 function nearestWay(index: DetailIndex, at: Point2, reach: number, drivable: boolean): (NearestSegment & { yaw: number }) | null {
-  const found = index.nearest(at[0], at[1], reach, (items) => items.ways, index.wayLines,
-    (line) => !drivable || DRIVABLE.has(index.ways[line]!.kind));
+  const found = drivable ? index.nearestRoad(at[0], at[1], reach) : index.nearest(at[0], at[1], reach, (items) => items.ways, index.wayLines);
   return found && { ...found, yaw: Math.atan2(found.along[1], found.along[0]) };
 }
 

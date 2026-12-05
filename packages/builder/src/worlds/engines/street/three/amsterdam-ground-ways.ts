@@ -97,7 +97,7 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
       if (profile.mapped) return true;
       const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1, reach = side * (half + SIDEWALK_WIDTH);
       const x = (a[0] + b[0]) / 2 - (dz / length) * reach, z = (a[1] + b[1]) / 2 + (dx / length) * reach;
-      return !detail.nearest(x, z, 0.9, (items) => items.quays, detail.quayLines);
+      return !detail.nearQuay(x, z, 0.9);
     };
     ribbon(sink, Layer.sidewalk, line, SIDEWALK_WIDTH / 2, side * (half + SIDEWALK_WIDTH / 2), SIDEWALK_Y, SIDEWALK, keep);
     ribbon(sink, Layer.kerb, line, KERB_WIDTH / 2, side * (half + KERB_WIDTH / 2), SIDEWALK_Y, KERB, keep);
@@ -156,7 +156,7 @@ export function drawJunctions(sink: GroundSink, detail: DetailIndex, junctions: 
       if (a.ccw && b.cw) {
         const { tip } = mitre(at, a, b, SIDEWALK_WIDTH);
         const probe = tip ?? at;
-        if (a.mapped || b.mapped || !detail.nearest(probe[0], probe[1], 0.9, (items) => items.quays, detail.quayLines)) {
+        if (a.mapped || b.mapped || !detail.nearQuay(probe[0], probe[1], 0.9)) {
           corner(Layer.sidewalk, SIDEWALK_WIDTH, SIDEWALK_Y, SIDEWALK);
           corner(Layer.kerb, KERB_WIDTH, SIDEWALK_Y, KERB);
         }
