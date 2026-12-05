@@ -53,7 +53,13 @@ export interface AmsterdamMap {
   buildingsNear(x: number, z: number, reach?: number): MapBuilding[];
 }
 
-export const loadAmsterdamMap = async (): Promise<void> => { await loadAmsterdamMapFile(); };
+// Loads the map, then decodes it in a task of its own, so neither is a long task and laying out finds it decoded.
+export async function loadAmsterdamMap(): Promise<void> {
+  if (decoded) return;
+  await loadAmsterdamMapFile();
+  await new Promise((done) => setTimeout(done));
+  amsterdamMap();
+}
 export const amsterdamMapLoaded = (): boolean => !!amsterdamMapFile();
 
 let decoded: { file: AmsterdamMapFile; map: AmsterdamMap } | undefined;
