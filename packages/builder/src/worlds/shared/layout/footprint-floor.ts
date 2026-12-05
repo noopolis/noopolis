@@ -2,6 +2,7 @@
 // it (footprint-cells.ts) walled along their edges with doors onto the hall or their lane, each furnished at the
 // building's one interior scale with its back to the wall away from its door, and the stairs stand at the far end of
 // the hall. Seats, beds and walks come out in plan coordinates; place-frame.ts turns them into the world.
+import { finishSteps, type WorkSteps } from "../../contract/steps.ts";
 import { projectBeds } from "./city-beds.ts";
 import { furnishRobot, furnishRoom, hasBodies } from "./city-interiors.ts";
 import { isHallRoom } from "./hall-interiors.ts";
@@ -42,6 +43,11 @@ const SLAB = "#dfcfab", HALL = "#d7bd93", STUB = "#d9cbb0";
 
 /** One floor laid out on its footprint, in plan coordinates. Without a mesh to draw into, it only places people. */
 export function footprintFloor(place: FramedPlace, index: number, mesh?: MeshSink): FootprintFloor {
+  return finishSteps(footprintFloorInSteps(place, index, mesh));
+}
+
+/** The same floor in steps: its cut into rooms, then a room a step. */
+export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?: MeshSink): WorkSteps<FootprintFloor> {
   const { frame } = place, { layout } = frame, k = layout.scale;
   const full = !mesh || hasBodies(mesh), shell = full ? citySolids() : anchorsOnly;
   const base = (frame.levels[index] ?? 0) + .014, ceiling = (frame.levels[index + 1] ?? base + 1) - .05;
@@ -59,6 +65,7 @@ export function footprintFloor(place: FramedPlace, index: number, mesh?: MeshSin
   for (const triangle of triangles(frame)) shell.face(flat(triangle, .1 * k), SLAB);
   const fixtures = frame.fixtures?.[index];
   const { pieces, lanes } = floorCut(frame, rooms);
+  yield;
   // A floor of fixtures alone (a station's platforms) has no hall to its rooms.
   if (rooms.length || !fixtures)
     for (const part of partsIn(frame, [-Infinity, Infinity, layout.hall[0], layout.hall[1]])) shell.face(flat(part, .125 * k), HALL);
@@ -75,7 +82,8 @@ export function footprintFloor(place: FramedPlace, index: number, mesh?: MeshSin
   }
   const stairs = staircase(shell, place.id, layout.stairX, .145 * k, hallZ, index, count, .88 * k);
 
-  pieces.forEach((piece, i) => {
+  for (const [i, piece] of pieces.entries()) {
+    if (i) yield;
     const { room, rect, door, doorX, doorZ } = piece, [l, r, n, f] = rect;
     shell.tag(place.id);
     for (const part of piece.piece) shell.face(flat(part, .13 * k), planFloorColor(place.kind, room.type));
@@ -104,7 +112,7 @@ export function footprintFloor(place: FramedPlace, index: number, mesh?: MeshSin
     labels.push({ name: furnished.label, at: into([0, .15, depth / 2 - .4]) });
     // The walk leaves by the door: onto the hall, or along the lane from the room's near edge.
     passages.push({ door: [doorX, 0, doorZ], bounds: [l, r, Math.min(n, doorZ), Math.max(f, doorZ)], apron: APRON * k });
-  });
+  }
   // A street door opens into the room on the facade first, so deeper rooms come first.
   passages.sort((a, b) => Math.abs(b.door[2] - hallZ) - Math.abs(a.door[2] - hallZ));
   walls.draw(shell);

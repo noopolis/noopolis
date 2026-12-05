@@ -80,10 +80,12 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     yield* lookup.prepare();
     weatherSurface();
   })();
+  // A page busy drawing still gets a step every 100 ms; each runs a few milliseconds (a room of a floor).
+  const waitIdle = { timeout: 100 };
   let idle = globalThis.requestIdleCallback?.(function prepare(deadline) {
     do if (preparing.next().done) return; while (deadline.timeRemaining() > 8);
-    idle = requestIdleCallback(prepare);
-  });
+    idle = requestIdleCallback(prepare, waitIdle);
+  }, waitIdle);
   const router = city.streetRouter || createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
   const locations = new Map<string, Map<string | undefined, Anchor>>(), stationary = new Map<string, { place: string | undefined; phase: HousePhase; pose: StreetPose }>();
   const byId = new Map<string, StreetPose>(), vehiclePoses = new Map<string, TrafficPose>(), seats = new WeakMap<CityMesh, Set<string>>();

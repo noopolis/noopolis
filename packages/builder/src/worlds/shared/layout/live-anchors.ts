@@ -1,5 +1,6 @@
 import { buildingFloor } from "./building-floor.ts";
-import { floorInPlan } from "./city-floors.ts";
+import { floorInPlan, floorInPlanInSteps } from "./city-floors.ts";
+import { finishSteps, type WorkSteps } from "../../contract/steps.ts";
 import type { WorldFloor } from "./city-floors.ts";
 import { indoorWalk, projectWalkFloor } from "./indoor-walk.ts";
 import type { WalkFloor, WalkPoint } from "./indoor-walk.ts";
@@ -55,12 +56,16 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
   const beds = new WeakMap<LocatedSite, Map<string, PlacedBedSite>>(), parks = new WeakMap<LocatedBuilding, GuestArea>();
   const outdoors = outsideVisitorSpaces(city);
   function interior(building: LocatedBuilding, floor: number): GuestFloor<WorldFloor> {
+    return finishSteps(interiorSteps(building, floor));
+  }
+  function* interiorSteps(building: LocatedBuilding, floor: number): WorkSteps<GuestFloor<WorldFloor>> {
     const key = building.id + "/" + floor;
     let scene = interiors.get(key);
     if (!scene) {
       // Floors, seats and guest places are worked out in the building's plan; anchors leave it turned into the world.
-      const drawn = floorInPlan(building, floor, anchorsOnly);
-      scene = { ...drawn, guestArea: floorVisitorSpaces(drawn, () => floorInPlan(building, floor).faces) };
+      const drawn = yield* floorInPlanInSteps(building, floor, anchorsOnly);
+      // A floor asked for at once meanwhile keeps the one it got.
+      scene = interiors.get(key) ?? { ...drawn, guestArea: floorVisitorSpaces(drawn, () => floorInPlan(building, floor).faces) };
       interiors.set(key, scene);
     }
     return scene;
@@ -183,7 +188,7 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
       if (building.kind === "park") continue;
       for (let floor = 0; floor < building.plan.floors.length; floor++) {
         if (!planRooms(building, floor).some((room) => room.people.length)) continue;
-        interior(building, floor);
+        yield* interiorSteps(building, floor);
         yield;
       }
     }
