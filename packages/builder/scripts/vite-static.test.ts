@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Plugin } from "vite";
-import { staticPages } from "./vite-static.ts";
+import { asciiCss, asciiHtml, asciiScript, staticPages } from "./vite-static.ts";
 
 type Hook = (this: unknown, ...args: unknown[]) => unknown;
 const hook = (plugin: Plugin, name: "configResolved" | "generateBundle"): Hook => plugin[name] as Hook;
@@ -22,4 +22,14 @@ test("offline CSS preserves quoted SVG data URLs and embeds adjacent assets", as
   });
   const offline = outputs.get("offline.html");
   assert.ok(offline?.includes(`<style>.mark{background:${svg},${otherSvg},url(data:image/webp;base64,AQID)}</style>`));
+});
+
+test("the offline file's script, styles and markup come out as ASCII meaning the same characters", () => {
+  const text = '"Caf\u00e9 \u00b7 \u{1F6B2}"', ascii = asciiScript(text);
+  assert.match(ascii, /^[\0-\x7f]*$/);
+  assert.equal(JSON.parse(ascii), JSON.parse(text), "a string literal keeps its characters");
+  assert.ok(new RegExp(asciiScript("^[\u2013\u2014]$")).test("\u2014"), "a character class keeps its characters");
+  assert.equal(asciiCss('.x:before{content:"\u2605" / ""}'), '.x:before{content:"\\2605 " / ""}');
+  assert.equal(asciiHtml("<span>\u00a0</span>"), "<span>&#xa0;</span>");
+  assert.throws(() => asciiScript('"\\\u00e9"'), /follows a backslash/);
 });
