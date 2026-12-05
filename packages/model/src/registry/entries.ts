@@ -163,8 +163,13 @@ export type RegistryIndex = z.infer<typeof registryIndexSchema>;
 export const entryRef = (entry: Pick<RegistryEntry, "kind" | "slug">): string => entry.kind + "/" + entry.slug;
 export const entryFolder = (entry: Pick<RegistryEntry, "kind" | "slug">): string => kindFolders[entry.kind] + "/" + entry.slug;
 
+// The skin, layout, blueprint and behavior catalogs each read the same registry.json; it is parsed once.
+const parsed = new WeakMap<object, RegistryIndex>();
+
 /** Parses registry.json (read as unknown) and checks every reference resolves and is unique. */
 export function parseRegistryIndex(input: unknown): RegistryIndex {
+  const known = input && typeof input === "object" ? parsed.get(input) : undefined;
+  if (known) return known;
   const index = registryIndexSchema.parse(input);
   const byRef = new Map<string, RegistryEntry>();
   for (const entry of index.entries) {
@@ -172,6 +177,7 @@ export function parseRegistryIndex(input: unknown): RegistryIndex {
     byRef.set(entryRef(entry), entry);
   }
   for (const entry of index.entries) for (const ref of entryRefs(entry)) resolveRef(byRef, ref, entryRef(entry));
+  if (input && typeof input === "object") parsed.set(input, index);
   return index;
 }
 
