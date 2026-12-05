@@ -29,7 +29,7 @@ export function wetGround(scene: WeatherScene, random: Random, unit: number): We
     if (known !== undefined) return known;
     let slot = -1;
     const x = (i + cellHash(seed, i, j, level, 2)) * cell, z = (j + cellHash(seed, i, j, level, 3)) * cell, y = groundAt(x, z);
-    if (cellHash(seed, i, j, level, 1) < .55 && free(x, z, y)) {
+    if (cellHash(seed, i, j, level, 1) < .4 && free(x, z, y)) {
       const size = Math.min(cell * .4, (.6 + 2 * cellHash(seed, i, j, level, 4)) * metre), angle = tau * cellHash(seed, i, j, level, 5);
       const cos = Math.cos(angle), sin = Math.sin(angle), k = used * stride;
       let ok = true;
@@ -59,7 +59,7 @@ export function wetGround(scene: WeatherScene, random: Random, unit: number): We
     const leaves = wind > .38;
     // Puddles under a pixel or two are left to the darkened wet ground.
     if (wet >= .035 || leaves) {
-      const { cell, level, i0, j0, cols, rows } = lattice(view, 12, cells, Math.log2(.5 * metre), grid);
+      const { cell, level, i0, j0, cols, rows } = lattice(view, 12, cells, Math.log2(4 * metre), grid);
       if (shown.length < cols * rows) shown = new Int32Array(cols * rows);
       if (leaves || 1.6 * metre * pixels >= 1.5) for (let j = j0; j < j0 + rows; j++) for (let i = i0; i < i0 + cols; i++) {
         const slot = puddle(level, i, j, cell);
