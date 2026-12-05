@@ -17,7 +17,7 @@ function workerPair(cache?: CompileCache): { compile(project: Society): Promise<
   worker.on("message", (data: CompileRequest) => port.onmessage?.({ data }));
   attachCompileWorker(port, cache);
   const waiting = new Map<number, (prepared: PreparedInput) => void>();
-  page.on("message", (data: CompileReply) => waiting.get(data.id)?.(data.prepared));
+  page.on("message", (data: CompileReply) => { if (data.type === "compiled") waiting.get(data.id)?.(data.prepared); });
   let next = 0;
   return {
     compile: (project) => new Promise((done) => {

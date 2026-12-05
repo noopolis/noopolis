@@ -5,16 +5,18 @@ import { installPedestrianNavigation as pedestrians } from "../engines/street/la
 import type { StreetScene } from "../engines/street/layout/street-scene.ts";
 import { metropolisScene as metropolis, neighborhoodScene as neighborhood } from "../engines/street/layout/street-models.ts";
 import { romanEmpireScene as romanEmpire } from "../engines/street/layout/roman-empire-scene.ts";
-import { loadStreetData as loadData, streetContext as context, streetDataReady as dataReady, streetSceneModel as sceneModel }
-  from "../engines/street/layout/street-paths-context.ts";
-import type { StreetContext, StreetContextReader, StreetRouter } from "../engines/street/layout/street-paths-context.ts";
+import {
+  adoptStreetLayoutPart as adoptPart, loadStreetData as loadData, streetContext as context, streetDataReady as dataReady,
+  streetLayoutHeavy as layoutHeavy, streetLayoutParts as layoutParts, streetSceneModel as sceneModel,
+} from "../engines/street/layout/street-paths-context.ts";
+import type { StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter } from "../engines/street/layout/street-paths-context.ts";
 import { transitCapacity as capacity } from "../engines/street/layout/street-transit-capacity.ts";
 import type { TransitCapacity } from "../engines/street/layout/street-transit-capacity.ts";
 import { plottedLandGrounded as landGrounded, type PlottedCity } from "../engines/street/layout/street-transit-hub.ts";
 import { robotHardware as hardware, type RobotHardware } from "../shared/layout/robot-hardware.ts";
 import { wheelZoomStep as zoomStep } from "../shared/layout/zoom.ts";
 
-export type { StreetScene, StreetContext, StreetContextReader, StreetRouter, TransitCapacity };
+export type { StreetScene, StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter, TransitCapacity };
 
 type SceneBuilder = (project: Society, furniture?: boolean, includeDistricts?: boolean) => StreetScene;
 
@@ -27,6 +29,10 @@ export const streetContext: (project: Society) => StreetContextReader = context;
 // A real-map layout (Amsterdam) needs its map, a lazy chunk in browsers: await loadStreetData before laying it out.
 export const loadStreetData: (project: Society) => Promise<void> = loadData;
 export const streetDataReady: (project: Society) => boolean = dataReady;
+// A real-map layout is worked out on a worker in parts the page keeps (after loadStreetData on both sides).
+export const streetLayoutHeavy: (project: Society) => boolean = layoutHeavy;
+export const streetLayoutParts: (project: Society) => Iterable<StreetLayoutPart> = layoutParts;
+export const adoptStreetLayoutPart: (project: Society, part: StreetLayoutPart) => void = adoptPart;
 export const transitCapacity: (project: Society, streets?: StreetContext | null) => TransitCapacity = capacity;
 export const plottedLandGrounded: (city: PlottedCity) => boolean = landGrounded;
 export const installPedestrianNavigation: typeof pedestrians = pedestrians;

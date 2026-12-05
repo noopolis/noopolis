@@ -2,7 +2,7 @@
 // skin's own camera, that the page draws while three.js and the engine are still loading. DOM-free and cheap:
 // the street layout without furniture, projected through the same axis camera the engines use.
 import { sceneLayout, type Society } from "@noopolis/model";
-import { loadStreetData, streetDataReady, streetSceneModel } from "../engines/street/layout/street-paths-context.ts";
+import { loadStreetData, streetDataReady, streetLayoutHeavy, streetSceneModel } from "../engines/street/layout/street-paths-context.ts";
 import { cameraKey, sceneCamera, type CameraPose, type Point } from "../shared/layout/scene-camera.ts";
 
 export type PreviewTone = "ground" | "footprint" | "mass" | "roof";
@@ -47,8 +47,9 @@ export function worldPreview(project: Society, pose: PreviewPose, width: number,
   drawnHeight?: (layoutHeight: number) => number | undefined): WorldPreviewDrawing | null {
   const build = streetSceneModel(sceneLayout(project));
   if (!build || width < 1 || height < 1) return null;
-  // A real-map city lays out once its map arrives; until then the page shows the ground alone.
-  if (!streetDataReady(project)) {
+  // A real-map city lays out once its map arrives and a worker has worked its layout out (never here, which would
+  // block the page); until then the page shows the ground alone.
+  if (!streetDataReady(project) || streetLayoutHeavy(project)) {
     void loadStreetData(project).catch(() => {});
     return null;
   }

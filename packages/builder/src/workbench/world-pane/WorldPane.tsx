@@ -3,7 +3,9 @@
 // world follows the focus and selection in place.
 import * as React from "react";
 import { skinOwner, validateSociety, type Society } from "@noopolis/model";
+import { layOutWorld } from "../../simulation/live/index.ts";
 import { DIRECT_BUILDING_KINDS, placeCityBuilding, type DirectBuildingKind } from "../../simulation/world/index.ts";
+import { streetLayoutHeavy } from "../../worlds/contract/index.ts";
 import { loadedWorlds, loadWorlds, runInSlices, trackLayer, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
 import { previewPose, showWorldPreview, type WorldPreview } from "./world-preview.ts";
@@ -109,8 +111,8 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
         selected: before ? before.selected : ui.selected, resize });
     }
     const loaded = loadedWorlds();
-    // A real-map world (Amsterdam) also waits for its map, a chunk of its own.
-    const ready = loaded?.streetDataReady(project) ? loaded : null;
+    // A real-map world (Amsterdam) also waits for its map, a chunk of its own, and its layout, which a worker works out.
+    const ready = loaded?.streetDataReady(project) && !streetLayoutHeavy(project) ? loaded : null;
     const waiting = !ready;
     if (ready) mount(ready);
     else {
@@ -126,8 +128,10 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
         if (!graph) layer("layout");
       });
       // The engine mounts in slices that yield to the page; its first frame draws in the last one.
+      const laying = layOutWorld(project);
+      laying.catch(() => {}); // awaited below, once the engines are in
       loadWorlds().then(async (worlds) => {
-        await worlds.loadStreetData(project);
+        await laying;
         laidOut();
         const scene = await runInSlices(worlds.mountSceneInSteps(canvas, project, ui, inspect, sceneActions), () => open);
         if (scene) mount(worlds, scene);

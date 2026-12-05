@@ -89,16 +89,49 @@ function planOn<R extends PlanRoom>(input: FootprintInput<R>, footing: Footing):
   return { frame, floors };
 }
 
+// A planned footprint as plain numbers, so a worker can plan it and the page take the plan as it is: its layout, its
+// levels and, floor by floor, each room as a pair: one of the place's own rooms (its floor and slot) or a spare room
+// (-1 - floor, slot).
+export interface FootprintPlan { layout: FootprintLayout; levels: number[]; rooms: number[][] }
+
+export interface LazyFootprint<R> {
+  frame: PlaceFrame;
+  floors(): R[][];
+  levels: number[];
+  // The plan as numbers (planning it now if nothing has), and taking such a plan instead of planning.
+  plan(): FootprintPlan;
+  adopt(plan: FootprintPlan): void;
+}
+
 /** A footprint planned on first read: its frame's origin, heading and outline at once, its layout, levels and floors
- * when something asks for them (the building is opened, or the session seats its people). `levels` are those of
- * the storeys the height holds, which the planned floors fill unless the rooms need more of them. */
-export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>): { frame: PlaceFrame; floors(): R[][]; levels: number[] } {
-  const footing = footingOf(input);
+ * when something asks for them (the building is opened, or the session seats its people) or a plan made elsewhere
+ * arrives. `levels` are those of the storeys the height holds, which the planned floors fill unless the rooms need
+ * more of them. */
+export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>): LazyFootprint<R> {
+  const footing = footingOf(input), spareAt = new Map<R, [number, number]>();
+  const named: FootprintInput<R> = { ...input, spare(floor, slot) {
+    const room = input.spare(floor, slot);
+    spareAt.set(room, [-1 - floor, slot]);
+    return room;
+  } };
   let planned: { frame: PlaceFrame; floors: R[][] } | undefined;
-  const plan = (): { frame: PlaceFrame; floors: R[][] } => planned ??= planOn(input, footing);
+  const plan = (): { frame: PlaceFrame; floors: R[][] } => planned ??= planOn(named, footing);
   const frame: PlaceFrame = { x: footing.origin[0], z: footing.origin[1], yaw: footing.yaw, rings: [footing.ring],
     get levels() { return plan().frame.levels; }, get layout() { return plan().frame.layout; } };
-  return { frame, floors: () => plan().floors, levels: storeyLevels(input.base, input.eave, input.storeys ?? storeysOf(input.base, input.eave)) };
+  return {
+    frame, floors: () => plan().floors, levels: storeyLevels(input.base, input.eave, input.storeys ?? storeysOf(input.base, input.eave)),
+    plan() {
+      const own = new Map<R, [number, number]>();
+      input.floors.forEach((rooms, floor) => rooms.forEach((room, slot) => own.set(room, [floor, slot])));
+      const { frame: { layout, levels }, floors } = plan();
+      return { layout, levels, rooms: floors.map((rooms) => rooms.flatMap((room) => own.get(room) ?? spareAt.get(room) ?? [])) };
+    },
+    adopt({ layout, levels, rooms }) {
+      const room = (floor: number, slot: number): R => floor >= 0 ? input.floors[floor]![slot]! : input.spare(-1 - floor, slot);
+      planned ??= { frame: { x: frame.x, z: frame.z, yaw: frame.yaw, rings: frame.rings, levels, layout },
+        floors: rooms.map((pairs) => Array.from({ length: pairs.length / 2 }, (_, i) => room(pairs[2 * i]!, pairs[2 * i + 1]!))) };
+    },
+  };
 }
 
 const spares = <R>(input: FootprintInput<R>, floor: number, count: number): R[] =>

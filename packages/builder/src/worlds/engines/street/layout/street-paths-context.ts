@@ -3,7 +3,8 @@ import type { Society } from "@noopolis/model";
 import { streetLocator } from "../../../shared/layout/live-anchors.ts";
 import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
 import { amsterdamMapLoaded, loadAmsterdamMap } from "./amsterdam-map-data.ts";
-import { amsterdamMapLayout, amsterdamMapScene } from "./amsterdam-map-scene.ts";
+import { adoptMapLayoutPart, amsterdamMapLaidOut, amsterdamMapLayoutParts, type MapLayoutPart } from "./amsterdam-map-layout.ts";
+import { amsterdamMapScene } from "./amsterdam-map-scene.ts";
 import { romanEmpireScene } from "./roman-empire-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import type { StreetSceneBuilder } from "./street-models.ts";
@@ -33,8 +34,14 @@ export const streetSceneModel = (kind: string): StreetSceneBuilder | undefined =
 const mapped = (kind: string): boolean => kind === "amsterdam";
 export const streetDataReady = (project: Society): boolean => !mapped(sceneLayout(project)) || amsterdamMapLoaded();
 export const loadStreetData = (project: Society): Promise<void> => mapped(sceneLayout(project)) ? loadAmsterdamMap() : Promise.resolve();
-/** Lays a real-map world out ahead of its scene (kept for the page), so a view can build in two shorter steps. */
-export const layOutStreets = (project: Society): void => { if (mapped(sceneLayout(project))) amsterdamMapLayout(project); };
+
+// A real-map layout takes a few hundred milliseconds to work out, so a page has a worker work it out in parts and
+// keeps them: `streetLayoutParts` on the worker (after loadStreetData), `adoptStreetLayoutPart` on the page with each.
+export type StreetLayoutPart = MapLayoutPart;
+/** Whether the design's layout is worth working out on a worker: a real-map world this thread has not laid out. */
+export const streetLayoutHeavy = (project: Society): boolean => mapped(sceneLayout(project)) && !(amsterdamMapLoaded() && amsterdamMapLaidOut(project));
+export const streetLayoutParts = (project: Society): Iterable<StreetLayoutPart> => mapped(sceneLayout(project)) ? amsterdamMapLayoutParts(project) : [];
+export const adoptStreetLayoutPart = (project: Society, part: StreetLayoutPart): void => adoptMapLayoutPart(project, part);
 
 // One compilation sees one immutable placement of doors, curbs, bays and roads.
 export function streetContext(project: Society): StreetContextReader {
