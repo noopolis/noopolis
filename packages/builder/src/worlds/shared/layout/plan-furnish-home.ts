@@ -67,7 +67,7 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
   }
   if (front - (z + 1.15) > 1.2) rug(m, x, z + 1.75, Math.min(frame, w - .6), 1, TEXTILES[(n + 2) % TEXTILES.length]!);
   const ideal = room.people.map((_, k): Spot => [Math.max(-w / 2 + .35, Math.min(w / 2 - .35, x - bw / 2 + .45 + k * 1.04)), z + 1.4 - k * .2]);
-  const spots = walk ? standingSpots(ideal, w, back, walk, blocks) : ideal;
+  const spots = (walk && room.people.length > 1 && standingSpots(ideal, w, back, walk, blocks)) || ideal;
   const seats = room.people.map((p, k): InteriorSeat => {
     const [sx, sz] = spots[k]!;
     return { p, x: sx, z: sz, at: [sx, 0, sz], child: room.child, aisleX: sx };

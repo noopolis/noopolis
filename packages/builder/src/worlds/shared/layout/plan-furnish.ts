@@ -9,6 +9,7 @@ import { conferenceChair, pottedPlant } from "./org-interiors.ts";
 import { FLOOR, furnishHome } from "./plan-furnish-home.ts";
 import type { Area, PlanFurnished, PlanSlot } from "./plan-furnish-home.ts";
 import type { InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts";
+import { clearSeats } from "./plan-standing.ts";
 
 export type { PlanFurnished, PlanSlot };
 
@@ -33,7 +34,7 @@ export function furnishPlanRoom(m: MeshSink, place: InteriorPlace, room: PlanRoo
       // A venue's own set stands against the back wall; its people take the seats it lays out.
       const furnished = furnishRoom(m, place, room, { index: slot.index, i: slot.i, x: 0, z: area.back + 3.15, rw: Math.min(w, 6.8),
         far: area.back, outerRight: w / 2, roman: false });
-      return { label: furnished.label, seats: furnished.seats, beds: furnished.beds };
+      return { label: furnished.label, seats: clearSeats(furnished.seats, w, area.back, slot.walk), beds: furnished.beds };
     }
     default: seats.push(...desks(area, place, room.people, place.kind === "school" || room.type === "classroom"));
   }
