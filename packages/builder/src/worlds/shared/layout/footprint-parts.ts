@@ -5,11 +5,12 @@ import { clipRing, earClip, inFootprint, rectInside, ringArea } from "./footprin
 import type { Point2, Rect } from "./footprint-geometry.ts";
 import type { PlaceFrame } from "./place-frame.ts";
 
-const triangleCache = new WeakMap<PlaceFrame, Point2[][]>();
+const triangleCache = new WeakMap<readonly Point2[], Point2[][]>();
 /** The footprint as triangles. */
 export function triangles(frame: PlaceFrame): Point2[][] {
-  let cached = triangleCache.get(frame);
-  if (!cached) triangleCache.set(frame, cached = earClip(frame.rings[0] ?? []).filter((t) => ringArea(t) > 1e-9));
+  const ring = frame.rings[0] ?? [];
+  let cached = triangleCache.get(ring);
+  if (!cached) triangleCache.set(ring, cached = earClip(ring).filter((t) => ringArea(t) > 1e-9));
   return cached;
 }
 /** The convex parts of the footprint inside a rectangle. */

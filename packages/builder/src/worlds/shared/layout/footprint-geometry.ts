@@ -106,11 +106,12 @@ export function lineInside(ring: readonly Point2[], axis: 0 | 1, at: number): [n
   return out;
 }
 
-// The footprint's edges as flat [ax, az, bx, bz] runs, kept per rings array: a room search tests thousands of
-// rectangles against the same footprint.
-const edgeRuns = new WeakMap<readonly (readonly Point2[])[], Float64Array>();
+// The footprint's edges as flat [ax, az, bx, bz] runs, kept per footprint (its one ring, as a plan's keyhole is, or
+// its rings): a room search tests thousands of rectangles against the same footprint.
+const edgeRuns = new WeakMap<object, Float64Array>();
 function edgesOf(rings: readonly (readonly Point2[])[]): Float64Array {
-  let edges = edgeRuns.get(rings);
+  const key = rings.length === 1 ? rings[0]! : rings;
+  let edges = edgeRuns.get(key);
   if (edges) return edges;
   edges = new Float64Array(rings.reduce((sum, ring) => sum + ring.length, 0) * 4);
   let at = 0;
@@ -118,7 +119,7 @@ function edgesOf(rings: readonly (readonly Point2[])[]): Float64Array {
     const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
     edges[at++] = a[0]; edges[at++] = a[1]; edges[at++] = b[0]; edges[at++] = b[1];
   }
-  edgeRuns.set(rings, edges);
+  edgeRuns.set(key, edges);
   return edges;
 }
 
