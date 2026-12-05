@@ -8,7 +8,7 @@ forecast it, news about it travels and arrives late or wrong, and they change wh
 
 ## Approved decisions
 
-1. **Truth vs observation.** Simfile holds the true weather, present and future, drawn by the KNMI-calibrated
+1. **Truth vs observation.** Simfile holds the true weather as it unfolds, drawn by the KNMI-calibrated
    generator. Agents never read truth; they read senses and instruments. Known practice: an *observing system
    simulation experiment* (OSSE) in meteorology, a "nature run" plus synthetic observations made from it, used to
    test observing networks before building them; for the agents it is *partial observability* (POMDP).
@@ -52,14 +52,15 @@ forecast it, news about it travels and arrives late or wrong, and they change wh
   The world server exposes `world_status`, `world_capabilities`, `world_observe`, `world_affordances`,
   `world_act` and `world_ledger` over JSON and over MCP at `/mcp`, bearer-authenticated per principal. Each
   stochastic generator draws from its own stream, `SHA-256(seed:generator:tick:draw)`.
-- **Gap in Simfile.** Variable scopes are `global`, `agent:`, `team:`, `room:` and `pair:`. There is no hidden
-  scope, so the mounted observe snapshot shows global weather to everyone. Truth must leave that snapshot.
+- **Exists in Simfile, and already enforces decision 1.** `world_observe` refuses any sense that is not in the
+  holder's grant (`src/world/observe.ts`), so an agent sees only what it was wired to. The only truth leak today is
+  Noopolis's own `weather_current` shortcut above.
 
 ## Ownership
 
 | Concern | Declares | Runs | Reaches agents through |
 |---|---|---|---|
-| True weather, present and future | Noopolis (climate preset) | Simfile generators | Nobody reads it directly |
+| True weather as it unfolds | Noopolis (climate preset) | Simfile generators | Nobody reads it directly |
 | Bodily senses | Noopolis (sense set, bands) | Simfile world-surface senses, granted per body | `world_observe` (LLM); the mechanical controller reads its own grant |
 | Instruments and their readings | Noopolis (instrument entries) | Simfile: readings are generators with their own noise streams, served as senses | World server MCP, attached as a Spawnfile MCP connection |
 | Wiring | Noopolis | Simfile grants plus Spawnfile tool grants and Moltnet room membership | Whatever was wired, nothing else |
@@ -236,8 +237,13 @@ own clock; Simfile never waits for them, and a silent agent keeps its current pl
 - A column message carries the event id of the reading it used in its metadata, so the chain station, column,
   resident, trip is traceable in replay.
 - Mechanical choices replay byte-identical; LLM choices replay from the recorded agentic stream, as today.
-- The forecast's "truth in the future" is the same seeded nature run the clock will later reach, so forecasts can
-  be verified against what happened (forecast verification, a probe per instrument).
+- **No forecast peeks at the future.** Once agents can change the atmosphere (pollution, heat, fires) the future
+  does not exist until they act, so nobody can precompute it. A forecast service runs its own copy of the weather
+  model forward from its own past readings, many times with its own seeds (ensemble forecasting after data
+  assimilation, an "imperfect model" setup in OSSE terms), and reports probabilities (7 of 10 runs rain: 70%).
+  Skill is not configured: it emerges from instrument density and model quality, so a crude era forecasts a day
+  and a modern network a week. Forecasts use only past readings and their own seeds, so replays repeat them, and
+  a probe can score each forecast against what later happened (forecast verification).
 
 ## Settings UI
 
@@ -282,10 +288,10 @@ World: Weather   Climate: Amsterdam (KNMI 1991 to 2020), from mid-April
 
 Each slice lands as its own PR with its tests beside the code.
 
-1. **Truth in Simfile, hidden.** Weather variables leave the agents' observe view (a Simfile hidden or world scope,
-   or senses-only observation); `weather_current` is retired or becomes a perfect-station instrument; a lookahead
-   nature run exists for forecasts. Tests: an agent's observe snapshot holds no `weather_` value; same seed gives
-   identical truth with and without instruments; lookahead at lead L equals the value the clock reaches L later.
+1. **Truth in Simfile, reachable only through grants.** `weather_current` is retired or becomes a
+   perfect-station instrument, so no agent tool returns truth; agents reach weather only through granted senses.
+   Tests: an agent without a weather grant is refused; same seed gives identical truth with and without
+   instruments; no forecast code path reads a truth value later than the current tick.
    *Done when* no agent tool returns truth and the climate test (`climate-weather.test.ts`) still passes.
 2. **Bodily senses.** `sense:body-weather` and `sense:window`, granted to every body, local via the field. Tests:
    band thresholds and hysteresis; indoors with and without windows; two bodies under and outside a shower cell
@@ -306,11 +312,9 @@ Each slice lands as its own PR with its tests beside the code.
 
 ## Open questions
 
-1. **How does Simfile hold future truth?** A lookahead run of only the weather generators (they read nothing agents
-   change, so they are exogenous), a new Simfile feature; or forecasts built only from present state (fronts
-   upstream), which cannot reach 7 to 14 days.
-2. **How is truth hidden?** A new Simfile scope that observe never shows, or a rule that agents get senses only and
-   no mounted snapshot. Either needs a Simfile change.
+1. **Resolved: no future truth.** Forecasts run the model forward from past readings (see Determinism and
+   replay); Simfile needs no lookahead.
+2. **Resolved: truth is already hidden.** Simfile grants gate every sense; only Noopolis's shortcut tool leaked.
 3. **Do senses read YAML variables?** World-surface senses project from the dynamics provider; the weather lives in
    YAML generators. Either the provider reads them, or the weather moves into a dynamics module.
 4. Does the mechanical controller support choosing among compiled route alternatives at departure, or must Noopolis
