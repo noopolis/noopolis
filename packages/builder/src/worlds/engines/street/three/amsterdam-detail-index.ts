@@ -1,7 +1,7 @@
 // Which parts of the Amsterdam map each detail tile draws. Lines are cut into pieces no longer than STEP and each
 // piece belongs to the tile holding its middle, so a tile draws a line only near itself and no piece twice; points
 // belong to the tile they stand in, and a platform to the tile of its middle (the tile's box grows to hold it).
-import { finishSteps, type Steps } from "../../../contract/steps.ts";
+import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import { WAY_TUNNEL } from "../layout/amsterdam-map-format.ts";
 import type { AmsterdamMap, MapBarrier, MapBox, MapCover, MapFurniture, MapRail, MapWay } from "../layout/amsterdam-map-data.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
@@ -85,9 +85,9 @@ export class DetailIndex {
   private readonly meetings = new Map<number, Point2[]>();
   private readonly roads = new Map<number, [line: number, segment: number][]>();
   private readonly quaySegments = new Map<number, [line: number, segment: number][]>();
-  private readonly filed: Steps<void>;
-  private roading: Steps<void> | null = null;
-  private quaying: Steps<void> | null = null;
+  private readonly filed: WorkSteps<void>;
+  private roading: WorkSteps<void> | null = null;
+  private quaying: WorkSteps<void> | null = null;
   // Which side of each quay line the water lies on: 1 left, -1 right.
   readonly quayWater: number[] = [];
   private readonly tiles = new Map<number, TileItems>();
@@ -107,11 +107,11 @@ export class DetailIndex {
   }
 
   // The steps that file the lines and items; each runs a few milliseconds.
-  *filing(): Steps<void> {
+  *filing(): WorkSteps<void> {
     while (!this.filed.next().done) yield;
   }
 
-  private *file(): Steps<void> {
+  private *file(): WorkSteps<void> {
     const { map } = this, lines = (from: readonly { points: Point2[] }[], into: Line[]) => paced(from, (item) => into.push(lineOf(item.points)));
     yield* lines(this.ways, this.wayLines);
     yield* lines(this.rails, this.railLines);
@@ -123,7 +123,7 @@ export class DetailIndex {
         this.quayWater.push((signedArea(ring) > 0) === (i === 0) ? 1 : -1);
       });
     yield;
-    const own = (lines: readonly Line[], pick: (items: TileItems) => Owned[]): Steps<void> =>
+    const own = (lines: readonly Line[], pick: (items: TileItems) => Owned[]): WorkSteps<void> =>
       paced(lines, ({ points }, line) => {
         for (let i = 0; i + 1 < points.length; i++) {
           const a = points[i]!, b = points[i + 1]!, items = this.itemsAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
@@ -200,7 +200,7 @@ export class DetailIndex {
     finishSteps(this.roadSteps());
   }
 
-  *roadSteps(): Steps<void> {
+  *roadSteps(): WorkSteps<void> {
     const steps = (this.roading ??= this.indexingRoads());
     while (!steps.next().done) yield;
   }
@@ -210,12 +210,12 @@ export class DetailIndex {
     finishSteps(this.quaySteps());
   }
 
-  *quaySteps(): Steps<void> {
+  *quaySteps(): WorkSteps<void> {
     const steps = (this.quaying ??= fileSegments(this.quaySegments, this.quayLines, () => true));
     while (!steps.next().done) yield;
   }
 
-  private *indexingRoads(): Steps<void> {
+  private *indexingRoads(): WorkSteps<void> {
     const seen = new Map<number, number>();
     yield* paced(this.ways, (way, n) => {
       for (const [x, z] of way.points) {
@@ -295,7 +295,7 @@ function file<T>(cells: Map<number, T[]>, key: number, item: T): void {
 }
 
 // Each segment of the lines `keep` accepts, filed under every cell its box meets.
-function* fileSegments(cells: Map<number, [number, number][]>, lines: readonly Line[], keep: (n: number) => boolean): Steps<void> {
+function* fileSegments(cells: Map<number, [number, number][]>, lines: readonly Line[], keep: (n: number) => boolean): WorkSteps<void> {
   yield* paced(lines, ({ points }, n) => {
     if (!keep(n)) return;
     for (let i = 0; i + 1 < points.length; i++) {
@@ -308,7 +308,7 @@ function* fileSegments(cells: Map<number, [number, number][]>, lines: readonly L
 
 // Visits each item, pausing every PACE items.
 const PACE = 600;
-function* paced<T>(items: readonly T[], visit: (item: T, index: number) => void): Steps<void> {
+function* paced<T>(items: readonly T[], visit: (item: T, index: number) => void): WorkSteps<void> {
   for (let i = 0; i < items.length; i++) {
     visit(items[i]!, i);
     if (i % PACE === PACE - 1) yield;

@@ -12,12 +12,15 @@ import { mapVisits, type MapVisits } from "../layout/amsterdam-map-visit.ts";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import type { StreetDressing } from "../layout/street-dressing.ts";
-import { streetSceneModel } from "../layout/street-paths-context.ts";
+import { streetSceneModelInSteps } from "../layout/street-paths-context.ts";
+import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import type { NeighborhoodLayout, StreetScene } from "../layout/street-scene.ts";
 
 // A real-map scene also opens any map building for a look inside (`visits`).
 export type DrawnStreetScene = StreetScene<CityMesh> & { visits?: MapVisits };
 export type DrawnSceneBuilder = (project: Society, furniture?: boolean, includeDistricts?: boolean) => DrawnStreetScene;
+// A builder that also builds in steps pausing between parts of the scene.
+export type DrawnSceneModel = DrawnSceneBuilder & { inSteps(...args: Parameters<DrawnSceneBuilder>): WorkSteps<DrawnStreetScene> };
 
 export const streetLettering: StreetDressing = {
   roofName: mountRoofName,
@@ -55,8 +58,8 @@ export interface StreetSkin {
 
 // The scenes of a layout, drawn in a skin's dressing and, when the skin dresses another skin's layout, in its own
 // architecture: roofs, walls, roads, signs and vehicles, over the same lots and paths. Each scene lists what it dressed.
-export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architecture = skin.artSet === "modern" ? undefined : skin.artSet): DrawnSceneBuilder | undefined {
-  const build = streetSceneModel(kind), transport = skin.transport ?? {};
+export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architecture = skin.artSet === "modern" ? undefined : skin.artSet): DrawnSceneModel | undefined {
+  const build = streetSceneModelInSteps(kind), transport = skin.transport ?? {};
   const vehicleModels: Partial<Record<TransportKindId, VehicleModel>> = {};
   for (const id of transportKindIds) {
     const model = transport[id]?.model;
@@ -66,7 +69,9 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
     const id = transportKindOf(mode);
     return (id && transport[id]?.name) || mode;
   };
-  return build && ((project, furniture, includeDistricts) => {
+  if (!build) return undefined;
+  const sceneSteps = build;
+  function* inSteps(project: Society, furniture?: boolean, includeDistricts?: boolean): WorkSteps<DrawnStreetScene> {
     const inventory = new Set<string>();
     const dressing: StreetDressing = { ...streetLettering, networks: skin.networks ?? {}, furniture: skin.furniture, places: skin.places, architecture,
       inventory, lineName, roofName: (solids, place) => { mountRoofName(solids, place, architecture); } };
@@ -91,12 +96,14 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
       districtArt.set(part.id, local);
       return local;
     };
-    const scene = drawnScene(build(project, furniture, includeDistricts, dressing));
+    const scene = drawnScene(yield* sceneSteps(project, furniture, includeDistricts, dressing));
     if (architecture) scene.dressedAs = architecture;
     scene.vehicleModels = vehicleModels;
     scene.dressed = inventory;
     // The agents' clothes are looks only: the session never builds with them.
     scene.mesh.outfits = societyOutfits(project, skin.characters);
     return scene;
-  });
+  }
+  const model: DrawnSceneBuilder = (project, furniture, includeDistricts) => finishSteps(inSteps(project, furniture, includeDistricts));
+  return Object.assign(model, { inSteps });
 }

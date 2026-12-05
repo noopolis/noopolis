@@ -63,7 +63,7 @@ export async function loadAmsterdamMap(): Promise<void> {
   const steps = decodeInSteps(file);
   for (;;) {
     await new Promise((done) => setTimeout(done));
-    if (decoded?.file === file) return; // decoded at once meanwhile
+    if (decodedFrom(file)) return; // decoded at once meanwhile
     const started = performance.now();
     let next = steps.next();
     while (!next.done && performance.now() - started < SLICE_MS) next = steps.next();
@@ -73,6 +73,7 @@ export async function loadAmsterdamMap(): Promise<void> {
     }
   }
 }
+const decodedFrom = (file: AmsterdamMapFile): boolean => decoded?.file === file;
 // How long a decoding task runs before the page gets the thread back.
 const SLICE_MS = 8;
 export const amsterdamMapLoaded = (): boolean => !!amsterdamMapFile();

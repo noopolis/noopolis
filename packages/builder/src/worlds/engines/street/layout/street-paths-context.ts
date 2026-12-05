@@ -4,7 +4,8 @@ import { streetLocator } from "../../../shared/layout/live-anchors.ts";
 import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
 import { amsterdamMapLoaded, loadAmsterdamMap } from "./amsterdam-map-data.ts";
 import { adoptMapLayoutPart, amsterdamMapLaidOut, amsterdamMapLayoutParts, type MapLayoutPart } from "./amsterdam-map-layout.ts";
-import { amsterdamMapScene } from "./amsterdam-map-scene.ts";
+import { inOneStep, type WorkSteps } from "../../../contract/steps.ts";
+import { amsterdamMapScene, amsterdamMapSceneInSteps } from "./amsterdam-map-scene.ts";
 import { romanEmpireScene } from "./roman-empire-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import type { StreetSceneBuilder } from "./street-models.ts";
@@ -29,6 +30,13 @@ const cities: Record<string, StreetSceneBuilder | undefined> = { city: neighborh
   metropolis: metropolisScene,
   "roman-empire": (project, furniture, _districts, dressing) => romanEmpireScene(project, furniture, dressing) };
 export const streetSceneModel = (kind: string): StreetSceneBuilder | undefined => cities[kind];
+// The same builders in steps that pause between parts of the scene (a real map's places); others build in one.
+export type StreetSceneSteps = (...args: Parameters<StreetSceneBuilder>) => WorkSteps<StreetScene>;
+export function streetSceneModelInSteps(kind: string): StreetSceneSteps | undefined {
+  if (kind === "amsterdam") return amsterdamMapSceneInSteps;
+  const build = cities[kind];
+  return build && ((...args) => inOneStep(() => build(...args)));
+}
 
 // Layouts drawn on a real map need its data, a lazy chunk in browsers. Await this before building such a scene.
 const mapped = (kind: string): boolean => kind === "amsterdam";

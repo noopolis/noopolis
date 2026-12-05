@@ -3,6 +3,7 @@
 // layout (amsterdam-map-layout.ts) works out where; this draws it.
 import { authoredPublicServices } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
+import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
 import { amsterdamMapLayout } from "./amsterdam-map-layout.ts";
 import { RESIDENT_SCALE, WALK_Y } from "./amsterdam-map-levels.ts";
@@ -16,10 +17,17 @@ import type { StreetBounds, StreetBuilding, StreetDistrict, StreetScene, StreetS
 import { furnishTransit } from "./street-transit-world.ts";
 
 export function amsterdamMapScene(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing): StreetScene {
+  return finishSteps(amsterdamMapSceneInSteps(project, furniture, includeDistricts, dressing));
+}
+
+// The same scene in steps of a few places each, then the districts, then the transit furniture.
+export function* amsterdamMapSceneInSteps(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing):
+  WorkSteps<StreetScene> {
   const { map, districts, sites, placed, streetPaths, skip, landmarks } = amsterdamMapLayout(project);
   const mesh = citySolids(), buildings = new Map<string, StreetBuilding>(), siteOf = new Map<string, StreetSite>();
   const memberships = new Map<string, StreetSite[]>();
-  for (const { site, centre, face, entrance, stay, plan, footprint } of placed) {
+  for (const [index, { site, centre, face, entrance, stay, plan, footprint }] of placed.entries()) {
+    if (index % PLACES_PER_STEP === PLACES_PER_STEP - 1) yield;
     const { place, ring } = site;
     const first = mesh.vertexCount;
     let top = 1.2;
@@ -47,6 +55,7 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
     for (const person of place.members) memberships.set(person.id, [...memberships.get(person.id) ?? [], streetSite]);
   }
 
+  yield;
   const streetDistricts = new Map<string, StreetDistrict>(), footprints = new Map<string, DistrictFootprint>();
   for (const [id, district] of districts) {
     const own = [...sites.values()].filter((site) => site.place.district === id);
@@ -66,8 +75,13 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
     publicTransport: project.liveSession?.publicTransport, authoredServices: authoredPublicServices(project),
   };
   if (includeDistricts) city.districtFootprints = footprints;
-  return furniture ? furnishTransit(city, project, dressing) : city;
+  if (!furniture) return city;
+  yield;
+  return furnishTransit(city, project, dressing);
 }
+
+// Places drawn between pauses (each a building with its windows and roof sign).
+const PLACES_PER_STEP = 6;
 
 // A convex loop pushed out from its centre by `distance`.
 function grown(loop: Point2[], distance: number): Point2[] {
