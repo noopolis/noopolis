@@ -68,10 +68,13 @@ worlds/
   `worldLayout: "amsterdam"` inside a grid world is laid out as any grid district. Places take real buildings by
   address or landmark, the walk, road and tram networks are the mapped ways pruned to the trips between doors and stops
   (the compiled world stays under 1 MB), and the view draws every other building, the water, land cover and trees as
-  one backdrop.
-  Zoomed in, the scene painter adds the backdrop's near-camera detail (`Backdrop.detail`, a tile source): a
-  `DetailTiles` (`shared/three/detail-tiles.ts`) builds the tiles in view a time slice per frame, keeps them under a
-  vertex budget and hands evicted ones to the renderer to free; `three/amsterdam-detail*.ts` builds Amsterdam's.
+  a backdrop of tiles (`three/amsterdam-backdrop*.ts`): a quadtree in levels of detail (ground at every zoom, plain
+  blocks from afar, the 96-unit house tiles nearer with each block tile standing in for its children until they are
+  built, street detail zoomed in, `three/amsterdam-detail*.ts`). A `MapTiles` (`shared/three/map-tiles.ts`) culls the
+  tiles off the canvas, builds those in view nearest the middle first a time slice per frame, keeps them under a vertex
+  budget and hands dropped ones back; the renderer uploads a tile once, drops its arrays and frees its buffers when it
+  comes back. The building a cutaway opens is left out of its tiles, and the map buildings in front of its open floor
+  draw as faint ghosts with their contours (`backdrop-painter.ts`, `amsterdam-backdrop-ghosts.ts`).
   A place's floors follow its real footprint: `shared/layout/footprint-plan.ts` fixes its plan frame (along the
   footprint's long side), storeys from its height and how its rooms spread over them; `footprint-floor.ts` cuts each
   floor into room pieces. Floors, seats, walks and guest places are worked out in that plan frame and turned into
