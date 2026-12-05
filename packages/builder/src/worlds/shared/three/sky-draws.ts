@@ -41,6 +41,11 @@ export class SkyDraws {
   get level(): number { return this.shown; }
   get counts(): Readonly<CloudPasses["counts"]> | null { return this.passes?.counts ?? null; }
 
+  // The materials of the cloud passes, so their programs can compile before the first sky draws.
+  materials(): readonly Material[] {
+    return (this.passes ??= new CloudPasses()).materials;
+  }
+
   // Sets the uniforms for this frame's sky and view, and runs the cloud passes.
   prepare(sky: SkyFrame | null | undefined, view: AxisView, now = globalThis.performance?.now() ?? 0): void {
     const u = this.uniforms;

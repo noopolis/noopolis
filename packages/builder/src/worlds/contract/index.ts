@@ -17,4 +17,4 @@ export { worldPreview, type PreviewPose, type PreviewShape, type PreviewTone, ty
 export { behaviors } from "./behaviors.ts";
 export { blueprints, layouts } from "./layouts.ts";
 export * from "./live-frame.ts";
-export { finishSteps, inOneStep } from "./steps.ts";
+export { finishSteps, inOneStep, type Steps } from "./steps.ts";

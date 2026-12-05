@@ -1,5 +1,6 @@
 // The seam between the editor and a drawing engine. Every engine in ../manifest.ts satisfies
 // WorldEngine; a later engine (React panes, three.js scenes) replaces one entry at a time.
+import type { Steps } from "./steps.ts";
 import type { CharacterDressing, EngineId, FurnitureDressing, NetworkDressing, PlaceDressings, SkinDefinition, Society, TransportDressing, TransportKindId, TransportNetwork } from "@noopolis/model";
 
 export type { EngineId };
@@ -63,10 +64,10 @@ export interface WorldView {
   memory?(): { geometries: number; textures: number } | null;
 }
 
-// A mount split into steps: each `yield` is a point where the page may run other work before the next step.
-// Nothing on screen changes before the last step, which draws the first frame; abandoning the steps
+// A mount split into steps: each `yield` is a point where the page may run other work before the next step, and a
+// yielded promise is work the next step waits for (Steps). Nothing on screen changes before the last step, which draws the first frame; abandoning the steps
 // (`return()`) releases what the earlier ones took.
-export type MountSteps = Generator<void, WorldView, void>;
+export type MountSteps = Steps<WorldView>;
 
 export interface WorldEngine {
   readonly id: EngineId;

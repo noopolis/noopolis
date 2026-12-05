@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { runInSlices } from "./slices.ts";
+import { runInSlices, yieldToPage } from "./slices.ts";
 
 function* counted(log: string[]): Generator<void, string, void> {
   try {
@@ -44,4 +44,22 @@ test("closing between slices abandons the steps and releases what they held", as
   const log: string[] = [];
   assert.equal(await runInSlices(counted(log), () => !log.length, 0), undefined);
   assert.deepEqual(log, ["one", "released"]);
+});
+
+test("a step that yields a promise ends its slice, and the next waits for it to settle", async () => {
+  const log: string[] = [];
+  let settle = (): void => {};
+  const linked = new Promise<void>((done) => { settle = done; });
+  function* waiting(): Generator<Promise<void> | void, string, void> {
+    log.push("start");
+    yield linked;
+    log.push("after");
+    return "done";
+  }
+  const result = runInSlices(waiting(), () => true, 60_000);
+  for (let task = 0; task < 5; task++) await yieldToPage();
+  assert.deepEqual(log, ["start"], "the step after the promise waits for it");
+  settle();
+  assert.equal(await result, "done");
+  assert.deepEqual(log, ["start", "after"]);
 });

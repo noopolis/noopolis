@@ -6,8 +6,8 @@
 // A section below full opacity lays down its depth first and then blends its colour once over exactly
 // that depth, so a fading cover never shows its own trim through a wall.
 import {
-  ClampToEdgeWrapping, DataTexture, LinearFilter, LineSegments, Matrix4, Mesh, RGFormat, Scene, UnsignedByteType, type BufferGeometry,
-  type Material, type Object3D,
+  BufferGeometry, ClampToEdgeWrapping, DataTexture, LinearFilter, LineSegments, Matrix4, Mesh, RGFormat, Scene, UnsignedByteType,
+  WebGLRenderTarget, type Material, type Object3D,
 } from "three";
 import { AxisCamera, towardViewer } from "./axis-camera.ts";
 import { createSurface, type GpuMemory } from "./surface.ts";
@@ -26,6 +26,11 @@ export interface SceneRenderer {
   paint(frame: SceneFrame): void;
   // Sizes the drawing buffer (CSS pixels and the pixel ratio) without drawing.
   prepare(width: number, height: number, ratio: number): void;
+  // Compiles every program a frame may draw with; settles once they are linked. Where the browser links off the main
+  // thread (KHR_parallel_shader_compile) no frame then waits on a link. Draws nothing.
+  warm(): Promise<void>;
+  // Puts a model's vertices on the GPU ahead of the first frame that draws it, drawing nothing on the canvas.
+  upload(vertices: Vertices): void;
   // GPU geometries and textures still held; zero after dispose.
   memory(): GpuMemory;
   dispose(): void;
@@ -230,6 +235,21 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     },
     prepare(width, height, ratio) {
       surface.resize(width, height, ratio);
+    },
+    warm() {
+      const shapes = new BufferGeometry(), programs = new Scene();
+      for (const material of [materials.model(false, "solid"), materials.ground(), materials.facade(), ...sky.materials()])
+        programs.add(fresh(new Mesh(shapes, material)));
+      return renderer.compileAsync(programs, camera).then(() => shapes.dispose());
+    },
+    upload(vertices) {
+      // Drawn once into a one-pixel target: three uploads a buffer the first time it draws it.
+      const target = new WebGLRenderTarget(1, 1, { depthBuffer: false }), previous = renderer.getRenderTarget(), probe = new Scene();
+      probe.add(fresh(new Mesh(whole(vertices), materials.model(false, "solid"))));
+      renderer.setRenderTarget(target);
+      renderer.render(probe, camera);
+      renderer.setRenderTarget(previous);
+      target.dispose();
     },
     memory: () => surface.memory(),
     dispose() {
