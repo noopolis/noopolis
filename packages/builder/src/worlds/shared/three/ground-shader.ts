@@ -156,15 +156,16 @@ void main(){
   vec3 lit=c*daylightGain;
   vec2 lamp=lightAt(world);
   if(code>.5&&code<1.5&&lightOn>0.){
-    // Water mirrors the lights on its banks: streaks stretched away from the viewer, broken by ripples.
+    // Water mirrors the lights on its banks: glints stretched away from the viewer, broken by ripples.
     vec2 r=vec2(0.);
-    for(int i=1;i<=4;i++){
-      float s=float(i)*.7;
-      vec2 at=p+viewAway*s+vec2(noise(p*vec2(2.,9.)+float(i))-.5)*.5;
-      r+=lightAt(vec3(at.x,world.y,at.y))*(1.-.18*float(i));
+    for(int i=1;i<=3;i++){
+      float s=float(i)*.8;
+      vec2 at=p+viewAway*s+vec2(noise(p*vec2(2.,9.)+float(i))-.5)*.4;
+      r+=lightAt(vec3(at.x,world.y,at.y))*(1.-.2*float(i));
     }
-    float ripple=.45+.9*noise(vec2(dot(p,viewAway)*2.,dot(p,vec2(-viewAway.y,viewAway.x))*14.));
-    lit+=lampLight(r)*.4*ripple*nightGlow;
+    vec2 side=vec2(-viewAway.y,viewAway.x);
+    float ripple=smoothstep(.5,.85,noise(vec2(dot(p,viewAway)*1.5,dot(p,side)*16.)));
+    lit+=lampLight(r)*.22*ripple*nightGlow;
     lamp*=.25;
   }
   lit+=c*lampLight(lamp)*nightGlow;

@@ -9,7 +9,7 @@ import type { LightMap } from "../../../shared/three/map-tiles.ts";
 // Units per texel, and each light's reach and strength (255 is full).
 export const LIGHT_TEXEL = 0.7;
 const LAMP_REACH = 3.4, LAMP_PEAK = 150;
-const RED_REACH = 1.7, RED_PEAK = 120, RED_OUT = 0.55, RED_STEP = 0.6;
+const RED_REACH = 1.5, RED_PEAK = 90, RED_OUT = 0.45, RED_STEP = 0.6;
 
 /** The baked light of the map's lamps and of the red-light fronts (building index to outline edge indices). */
 export function bakeLight(map: AmsterdamMap, red: ReadonlyMap<number, ReadonlySet<number>>): LightMap {
