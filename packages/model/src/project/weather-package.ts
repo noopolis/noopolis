@@ -1,18 +1,34 @@
 import type { Forecast } from "./schema.ts";
-
-// A forecast with every field set, as normalizeForecast returns it.
-export interface FullForecast { mode: string; pattern: string[]; interval: number; chance: number; [key: string]: unknown }
 import type { SimDeclarations, SimGenerator, SimVariable } from "./simfile.ts";
+import { climatePreset, climatePresets } from "./weather-climate.ts";
+import { climateDeclarations } from "./weather-generator.ts";
 import type { WeatherCell, WeatherReading } from "./weather-field.ts";
 
+// A forecast with every field set, as normalizeForecast returns it. A climate forecast also names its preset and
+// the day of the year (0 = 1 January) the run starts on.
+export interface FullForecast { mode: string; pattern: string[]; interval: number; chance: number; preset?: string; day?: number; [key: string]: unknown }
+
 export const skyStates = ["sun", "cloud", "wind", "rain"];
+export const forecastModes = ["climate", "scripted", "weighted"];
 export const defaultForecast: FullForecast = { mode: "scripted", pattern: ["sun", "cloud", "rain", "rain", "wind", "sun"], interval: 3, chance: 35 };
-// Each front lasts three simulated hours at the city's five-minute tick.
-export const cityForecast: FullForecast = { mode: "scripted", pattern: ["sun", "cloud", "rain", "wind", "sun", "cloud", "wind", "cloud"], interval: 36, chance: 35 };
+// Mid-April: a mixed spring day of fronts, showers and sunny spells.
+export const DEFAULT_CLIMATE_DAY = 105;
+// Cities run the stochastic climate generator.
+export const cityForecast: FullForecast = { ...defaultForecast, mode: "climate", preset: "temperate", day: DEFAULT_CLIMATE_DAY };
+
+// Seconds per tick and the local minute at tick 0: the climate generator's calendar.
+export interface WeatherClock { tick: number; minute: number }
+const defaultClock: WeatherClock = { tick: 300, minute: 420 };
 
 export function normalizeForecast(input: Forecast = defaultForecast): FullForecast {
-  const { mode, pattern, interval, chance } = { ...defaultForecast, ...input } as FullForecast;
-  if (!["scripted", "weighted"].includes(mode)) throw Error("Choose a scripted or weighted forecast.");
+  const { mode, pattern, interval, chance, preset, day } = { ...defaultForecast, ...input } as FullForecast;
+  if (!forecastModes.includes(mode)) throw Error("Choose a climate, scripted or weighted forecast.");
+  if (mode === "climate") {
+    const id = preset ?? "temperate", start = day ?? DEFAULT_CLIMATE_DAY;
+    if (!climatePreset(id)) throw Error("Choose a climate: " + climatePresets.map(p => p.id).join(" or ") + ".");
+    if (!Number.isInteger(start) || start < 0 || start > 364) throw Error("Choose a starting day of the year from 0 to 364.");
+    return { ...defaultForecast, mode, preset: id, day: start };
+  }
   if (!Array.isArray(pattern) || !pattern.length || pattern.length > 32 || pattern.some((sky) => !skyStates.includes(sky)))
     throw Error("Use 1 to 32 forecast steps with sun, cloud, wind or rain.");
   if (!Number.isInteger(interval) || interval < 1 || interval > 1440) throw Error("Choose 1 to 1440 ticks per forecast step.");
@@ -25,8 +41,11 @@ const set = (variable: string, set_eq: string): SimGenerator => ({ kind: "determ
 const temperature = scalar(18, "-10..38");
 const drift: SimGenerator = { kind: "stochastic", variable: "temperature", uniform: [-0.5, 0.5] };
 
-export function weatherDeclarations(input: Forecast, daylight = false): Required<SimDeclarations> {
-  const { mode, pattern, interval, chance } = normalizeForecast(input);
+export function weatherDeclarations(input: Forecast, daylight = false, clock: WeatherClock = defaultClock): Required<SimDeclarations> {
+  const full = normalizeForecast(input), { mode, pattern, interval, chance } = full;
+  const preset = climatePreset(full.preset);
+  if (mode === "climate" && preset)
+    return climateDeclarations(preset, { tick: clock.tick, day: full.day ?? DEFAULT_CLIMATE_DAY, hour: clock.minute / 60, daylight });
   const variables: Record<string, SimVariable> & { weather_sun: SimVariable } = {
     temperature, weather_front: scalar(skyStates.indexOf(pattern[0] as string), "0..3"), weather_roll: scalar(),
     weather_chance: scalar(chance / 100), weather_cloud: scalar(), weather_rain: scalar(),
