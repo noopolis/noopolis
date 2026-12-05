@@ -2,7 +2,8 @@
 // await loadAmsterdamMap() before laying out an Amsterdam world; in Node it is there at once.
 import { amsterdamMapFile, loadAmsterdamMapFile } from "#amsterdam-map";
 import {
-  AMSTERDAM_UNIT, BARRIER_KINDS, BUILDING_USES, COVER_KINDS, FURNITURE_KINDS, type BarrierKind, type FurnitureKind, RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_KINDS, decodeRingGroups, decodeRuns,
+  AMSTERDAM_UNIT, BARRIER_KINDS, BUILDING_USES, COVER_KINDS, FURNITURE_KINDS, type BarrierKind, type FurnitureKind, RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_KINDS, decodeRuns,
+  eachRingGroup, eachRun,
   type AmsterdamMapFile, type BuildingUse, type CoverKind, type RailKind, type RoofShape, type StopKind, type WayKind,
 } from "./amsterdam-map-format.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -53,13 +54,27 @@ export interface AmsterdamMap {
   buildingsNear(x: number, z: number, reach?: number): MapBuilding[];
 }
 
-// Loads the map, then decodes it in a task of its own, so neither is a long task and laying out finds it decoded.
+// Loads the map, then decodes it a few milliseconds a task, so none is a long task and laying out finds it decoded.
 export async function loadAmsterdamMap(): Promise<void> {
   if (decoded) return;
   await loadAmsterdamMapFile();
-  await new Promise((done) => setTimeout(done));
-  amsterdamMap();
+  const file = amsterdamMapFile();
+  if (!file) return;
+  const steps = decodeInSteps(file);
+  for (;;) {
+    await new Promise((done) => setTimeout(done));
+    if (decoded?.file === file) return; // decoded at once meanwhile
+    const started = performance.now();
+    let next = steps.next();
+    while (!next.done && performance.now() - started < SLICE_MS) next = steps.next();
+    if (next.done) {
+      decoded = { file, map: next.value };
+      return;
+    }
+  }
 }
+// How long a decoding task runs before the page gets the thread back.
+const SLICE_MS = 8;
 export const amsterdamMapLoaded = (): boolean => !!amsterdamMapFile();
 
 let decoded: { file: AmsterdamMapFile; map: AmsterdamMap } | undefined;
@@ -68,7 +83,12 @@ let decoded: { file: AmsterdamMapFile; map: AmsterdamMap } | undefined;
 export function amsterdamMap(): AmsterdamMap {
   const file = amsterdamMapFile();
   if (!file) throw new Error("The Amsterdam map is still loading: await loadAmsterdamMap() first.");
-  if (decoded?.file !== file) decoded = { file, map: decode(file) };
+  if (decoded?.file !== file) {
+    const steps = decodeInSteps(file);
+    let next = steps.next();
+    while (!next.done) next = steps.next();
+    decoded = { file, map: next.value };
+  }
   return decoded.map;
 }
 
@@ -85,12 +105,26 @@ export function boxOf(points: readonly Point2[]): MapBox {
 
 const CELL = 24;
 
-function decode(file: AmsterdamMapFile): AmsterdamMap {
+// Shapes decoded between pauses.
+const PACE = 800;
+
+// Maps each item, pausing every PACE items.
+function* paced<T, U>(items: Iterable<T>, map: (item: T, index: number) => U): Generator<void, U[], void> {
+  const out: U[] = [];
+  for (const item of items) {
+    out.push(map(item, out.length));
+    if (out.length % PACE === 0) yield;
+  }
+  return out;
+}
+
+// The map decoded in steps a few hundred shapes long.
+function* decodeInSteps(file: AmsterdamMapFile): Generator<void, AmsterdamMap, void> {
   const name = (index: number | undefined): string | undefined => index === undefined || index < 0 ? undefined : file.names[index];
   const metres = (decimetres: number): number => decimetres / 10 / AMSTERDAM_UNIT;
   const named = new Map<number, string>();
   for (let i = 0; i + 1 < file.buildings.named.length; i += 2) named.set(file.buildings.named[i]!, file.names[file.buildings.named[i + 1]!]!);
-  const buildings = decodeRingGroups(file.buildings.rings).map((rings, index): MapBuilding => {
+  const buildings = yield* paced(eachRingGroup(file.buildings.rings), (rings, index): MapBuilding => {
     const outer = rings[0] ?? [], box = boxOf(outer);
     let x = 0, z = 0;
     for (const p of outer) {
@@ -115,7 +149,7 @@ function decode(file: AmsterdamMapFile): AmsterdamMap {
     outline.parts?.push(part.index);
   }
   const grid = new Map<string, MapBuilding[]>();
-  for (const building of buildings) {
+  yield* paced(buildings, (building) => {
     const [l, r, n, f] = building.box;
     for (let i = Math.floor(l / CELL); i <= Math.floor(r / CELL); i++)
       for (let j = Math.floor(n / CELL); j <= Math.floor(f / CELL); j++) {
@@ -124,19 +158,23 @@ function decode(file: AmsterdamMapFile): AmsterdamMap {
         if (list) list.push(building);
         else grid.set(key, [building]);
       }
-  }
+  });
+  const water = yield* paced(eachRingGroup(file.water.rings), (rings) => rings);
+  const cover = yield* paced(eachRingGroup(file.cover.rings), (rings, i): MapCover => ({ kind: COVER_KINDS[file.cover.kind[i] ?? 0] ?? "square",
+    ...(name(file.cover.name[i]) && { name: name(file.cover.name[i])! }), rings, box: boxOf(rings[0] ?? []) }));
+  const ways = yield* paced(eachRun(file.ways.points), (points, i): MapWay => ({ kind: WAY_KINDS[file.ways.kind[i] ?? 0] ?? "footway",
+    flags: file.ways.flags[i] ?? 0, layer: file.ways.layer[i] ?? 0, ...(name(file.ways.name[i]) && { name: name(file.ways.name[i])! }),
+    ...(file.ways.width[i] && { width: metres(file.ways.width[i]!) }), ...(file.ways.lanes[i] && { lanes: file.ways.lanes[i] }), points }));
+  yield;
   const runs = decodeRuns;
   return {
     attribution: file.attribution,
     bounds: [file.bounds[0] ?? 0, file.bounds[1] ?? 0, file.bounds[2] ?? 0, file.bounds[3] ?? 0],
     outline: runs(file.outline)[0] ?? [],
     buildings,
-    water: decodeRingGroups(file.water.rings),
-    cover: decodeRingGroups(file.cover.rings).map((rings, i) => ({ kind: COVER_KINDS[file.cover.kind[i] ?? 0] ?? "square",
-      ...(name(file.cover.name[i]) && { name: name(file.cover.name[i])! }), rings, box: boxOf(rings[0] ?? []) })),
-    ways: runs(file.ways.points).map((points, i) => ({ kind: WAY_KINDS[file.ways.kind[i] ?? 0] ?? "footway", flags: file.ways.flags[i] ?? 0,
-      layer: file.ways.layer[i] ?? 0, ...(name(file.ways.name[i]) && { name: name(file.ways.name[i])! }),
-      ...(file.ways.width[i] && { width: metres(file.ways.width[i]!) }), ...(file.ways.lanes[i] && { lanes: file.ways.lanes[i] }), points })),
+    water,
+    cover,
+    ways,
     rails: runs(file.rails.points).map((points, i) => ({ kind: RAIL_KINDS[file.rails.kind[i] ?? 0] ?? "rail", flags: file.rails.flags[i] ?? 0, points })),
     canals: runs(file.canals.points).map((points, i) => ({ ...(name(file.canals.name[i]) && { name: name(file.canals.name[i])! }), points })),
     trees: runs(file.trees)[0] ?? [],
