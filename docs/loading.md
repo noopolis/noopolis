@@ -184,3 +184,32 @@ compile worker, a blob, could not import the map chunk. Headless Chrome on an M-
   about 55 to 70 ms here) and at times the scene step (about 45 to 55 ms). Under a 4x CPU throttle most steps pass
   50 ms (`scripts/amsterdam-long-tasks-browser.test.ts` measures 14 tasks, the longest 248 ms).
 
+
+### No long task (sixth pass)
+
+The owner's bar is no freeze at all: `scripts/amsterdam-long-tasks-browser.test.ts` fails on any main-thread task over
+50 ms from navigation through the first live tick, opening a building and a pan. Each task was read from a CPU profile
+laid over a trace's task list (`.local/` scripts, not committed). Offline file, headless Chrome on an M-series Mac
+shared with other builds (load 8 to 12):
+
+| Amsterdam | Long tasks (count, longest) | Test passes | 4x CPU (count, longest) | First map | First live tick |
+|---|---|---|---|---|---|
+| Before | 0 to 2, 51 to 78 | 1 of 3 | 13 to 15, 225 to 259 | 692 (599 to 737) | 1416 (1281 to 1628) |
+| After | 0 | 6 of 6 in a row | 11 to 12, 200 to 220 | 614 (590 to 678) | 1309 (1210 to 1356) |
+
+- Shader programs link off the main thread (`compileAsync`, KHR_parallel_shader_compile) in a mount step that waits
+  for them (a step may yield a promise), read their uniforms in a step of their own, and the base model uploads
+  through an empty scissor box before the first frame; the first frame links nothing (it took 40 to 70 ms).
+- A slice ends when its next step, taken to last as long as the one before, would overrun the budget.
+- The map decodes a few hundred shapes a task; the scene builds a few places a step; the backdrop index (junctions,
+  red-light fronts, detail lines, roads) pauses every few hundred items; a map's tile work skips a view's first paint.
+- The floors people stay on are planned and furnished a room a step, in idle slices of at most 10 ms with a 100 ms
+  timeout, after the worker's planned floors arrive (the page planned them again meanwhile, 20 to 40 ms a building).
+- The offline file runs its code from a blob module, which the browser compiles off the main thread (an inline module
+  compiled on it: 45 to 80 ms), and is plain ASCII, so it decodes and tokenizes as 8-bit text (one decode took 56 ms).
+- A camera flight draws its first pose in the next frame, not in the click; the layout worker starts in a task of its
+  own; the behavior presets are read on first use; ground triangles copy without a view each.
+
+Left: at 4x CPU the boot (module evaluation, first render), the mount's last step, the first live frame and the place
+finder still pass 100 ms; at 1x the busiest tasks are 30 to 45 ms (first render, the mount's last step, opening the
+place finder, choosing a place).

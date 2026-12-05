@@ -107,7 +107,8 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   (`loading`, `layout`, `meshes`) on `.orbit-pane`. The preview frames the world with the pane's own view state,
   and both it and the street view stamp the projection on the pane (`data-camera`, `cameraKey`).
 - A heavy engine also offers `mountInSteps` (a generator; `mount` runs it at once): the pane runs it with
-  `runInSlices` (`workbench/shared/slices.ts`) so no long task blocks the page. Steps before the last leave the pane
+  `runInSlices` (`workbench/shared/slices.ts`) so no long task blocks the page; a step may yield a promise the next
+  waits for (shader programs linking off the main thread). Steps before the last leave the pane
   as it was (the contract kit checks it); abandoned steps release what they took in a `finally`. Heavy work does not
   belong at module scope in the entry chunk: build it on first use.
 - The live session input compiles on a worker (`simulation/live/session-compiler.ts`, the same `prepareSession`
@@ -121,7 +122,8 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   browsers. Call `loadEngine()` before any synchronous engine function in browser code.
 - Work after the first paint reports itself with `trackLayer` (`workbench/shared/loading.ts`); the dock's
   loading line reads it. The build makes two outputs: the split site and, with dynamic imports inlined, the
-  offline file, whose shell sits before its one deferred script.
+  offline file, whose shell sits before its code (plain ASCII text) and the one deferred script that runs it from a
+  blob, so the browser compiles it off the main thread.
 - Display tiers (`worlds/contract/quality.ts`, `shared/three/quality.ts`) are looks only. `?quality=low|medium|high`
   pins one; automated browsers default to high, and golden renders pin it. The tier is chosen once per page;
   dynamic resolution steps one size at a time, at most once per 4 s, and back up only after 8 s.
