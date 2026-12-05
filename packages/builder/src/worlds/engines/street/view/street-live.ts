@@ -190,7 +190,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     get vitals() { return layer.frame?.vitals; },
     atmosphere(camera) {
       const frame = layer.frame;
-      if (!frame) return null;
+      // Before the first frame the lamps burn as the session will open.
+      if (!frame) return streetLamps(layer.opening).count ? { lamps: streetLamps(layer.opening) } : null;
       if (frame.weather) weather ??= createCityWeather({ ...streetWeatherSurface(city), seed: project.id });
       const weathered = frame.weather && weather ? weather(frame, camera) : null;
       // Cloud banks float over the whole world; close in, where a bank would fill the view, the street shows instead.

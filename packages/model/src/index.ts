@@ -11,6 +11,7 @@ export * from "./project/callsigns.ts";
 export * from "./project/city-architecture.ts";
 export * from "./project/city-environment.ts";
 export * from "./project/daylight-package.ts";
+export * from "./project/opening-daylight.ts";
 export * from "./project/orbit-camera.ts";
 export * from "./project/place-kinds.ts";
 export * from "./project/place-purposes.ts";
