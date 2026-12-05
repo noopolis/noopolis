@@ -1,5 +1,6 @@
 // The shapes of a built street scene, as metropolisScene, neighborhoodScene and romanEmpireScene return it.
 // Every street file that reads a scene imports these names instead of declaring a private view.
+import type { Steps } from "../../../contract/steps.ts";
 import type { authoredPublicServices, Person, Society, Team, TransportKindId, VehicleModel } from "@noopolis/model";
 import type { CityDistrict, CityLayout, CityPlace, PlacePlan } from "../../../shared/layout/city-layout.ts";
 import type { ParcelShell } from "../../../shared/layout/city-layout-types.ts";
@@ -44,8 +45,9 @@ export interface StreetBuilding {
   cityArchitecture?: string;
   childSkin?: string | null;
   shell: StreetShell;
-  // Real-map buildings at an angle: the plan frame their floors are laid out in.
+  // Real-map buildings at an angle: the plan frame their floors are laid out in, and planning those floors in steps.
   frame?: PlaceFrame;
+  planning?: () => Steps<void>;
   entrance: Point3;
   anchor: Point3;
   // Parks only: the standing place, the gravel branches and their tips.
