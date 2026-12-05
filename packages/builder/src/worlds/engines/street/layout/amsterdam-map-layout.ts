@@ -13,6 +13,7 @@ import { WAY_TUNNEL } from "./amsterdam-map-format.ts";
 import { RESIDENT_SCALE, WALK_Y } from "./amsterdam-map-levels.ts";
 import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./amsterdam-map-network.ts";
 import { eaveOf } from "./amsterdam-map-places.ts";
+import { mapLandmark } from "./amsterdam-map-landmarks.ts";
 import { insidePoint, nearestOnRing, ringArea, ringCentre } from "./amsterdam-map-plane.ts";
 import { spareRoom } from "./amsterdam-map-rooms.ts";
 import { mainNetwork, simplifiedWays } from "./amsterdam-map-simplify.ts";
@@ -128,6 +129,15 @@ function assemble(project: Society, map: AmsterdamMap, data: MapLayoutData): Map
     // A building's floors follow its footprint and fill its height; a church whose rooms fit one floor is one tall
     // nave with them alongside, and a city hall seats its clerks in its great hall.
     const plan = place.plan as StreetBuilding["plan"];
+    const landmark = site.building && !open && !isBuildingLayout(place.plan) ? mapLandmark(site.building) : undefined;
+    if (landmark && site.building) {
+      // A great landmark lays its floors out by its own program: its nave or great hall as the plan's spine.
+      const own = landmark.plan(map, site.building, plan.floors);
+      const footprint = lazyFootprint({ rings: site.building.rings, door: door.face.at, base: .34, eave: own.eave, kind: place.kind,
+        scale: RESIDENT_SCALE, floors: own.floors, spare: own.spare, storeys: own.storeys, rows: 2, axis: own.axis, hall: own.hall,
+        fixtures: own.fixtures }, floorsOnTheWay);
+      return [{ site, ...door, plan, footprint, finish: own.finish }];
+    }
     const nave = (place.use === "temple" || place.use === "church" || site.building?.use === "church") && plan.floors.length === 1
       && (plan.floors[0]?.length ?? 0) <= 6;
     const floors = nave ? [[{ type: "nave", name: "Nave", people: [], share: 6 }, ...plan.floors[0] ?? []]]
