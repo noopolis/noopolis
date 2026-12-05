@@ -67,12 +67,14 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       }
     });
 
-  test("the offline file carries the shell ahead of its one deferred script", async () => {
+  test("the offline file carries the shell ahead of its code and the one deferred script that runs it", async () => {
     const html = await readFile(new URL("../dist/offline.html", import.meta.url), "utf8");
     const body = html.slice(html.indexOf("<body"));
     assert.ok(body.indexOf('data-shell="static"') >= 0, "the offline body has no static shell");
-    assert.ok(body.indexOf('data-shell="static"') < body.indexOf('<script type="module">'), "the shell must come before the script");
+    assert.ok(body.indexOf('data-shell="static"') < body.indexOf('<script type="text/plain" id="noopolis-app">'), "the shell must come before the code");
+    assert.ok(body.indexOf('<script type="text/plain" id="noopolis-app">') < body.indexOf('<script type="module">'), "the code must come before its loader");
     assert.equal(html.match(/<script type="module">/g)?.length, 1);
+    assert.equal(html.match(/<script type="text\/plain" id="noopolis-app">/g)?.length, 1);
   });
 
   test("the home page paints within budget and loads no world or simulation chunk", async () => {
