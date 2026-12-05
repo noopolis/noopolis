@@ -16,10 +16,12 @@ import type { DetailIndex, Line, TileItems } from "./amsterdam-detail-index.ts";
 export const HALF_GAUGE = 1.435 / 2 / AMSTERDAM_UNIT;
 const metres = (m: number): number => m / AMSTERDAM_UNIT;
 
+// The railway's colours as photographed at Amsterdam Centraal: brown-grey ballast and rusted rail sides under bright
+// heads, grey steel masts, and light concrete platforms with a pale edge wall, so the trains' paint reads against them.
 const POLE = rgb("#33403a"), WIRE = rgb("#262626");
-const BALLAST = rgb("#776f66"), SLEEPER = rgb("#9a958c"), TIMBER = rgb("#5b4738"), RAIL_TOP = rgb("#c3c7c9"), RAIL_SIDE = rgb("#5e4c41");
-const DECK = rgb("#45413e"), MAST = rgb("#767a78"), MAST_FOOT = rgb("#8a857d");
-const PLATFORM = rgb("#a19c94"), PLATFORM_SIDE = rgb("#6d6861"), EDGE_WHITE = rgb("#ecebe4"), TACTILE = rgb("#c9b56a");
+const BALLAST = rgb("#6f6254"), SLEEPER = rgb("#8f8a83"), TIMBER = rgb("#5b4738"), RAIL_TOP = rgb("#c3c7c9"), RAIL_SIDE = rgb("#5a3424");
+const DECK = rgb("#45413e"), MAST = rgb("#4f5559"), MAST_FOOT = rgb("#8a857d");
+const PLATFORM = rgb("#aea9a1"), PLATFORM_SIDE = rgb("#bcb5ac"), EDGE_WHITE = rgb("#ecebe4"), TACTILE = rgb("#c9b56a");
 
 // Tram heights: the rails a little over the carriageway, the wire 5.5 m up.
 const TRAM_Y = WAY_Y + 0.0085, TRAM_WIRE = metres(5.6), TRAM_POLE = metres(7.4);

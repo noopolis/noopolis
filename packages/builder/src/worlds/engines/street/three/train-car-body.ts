@@ -93,7 +93,7 @@ export function nose(m: MeshSink, set: TrainSet, x0: number, x1: number, lit: bo
     // The front: the nose colour below the windscreen, the windscreen and its mask above it.
     m.face([tip[0]!, tip[1]!, tip[2]!, tip[n - 3]!, tip[n - 2]!, tip[n - 1]!], livery.nose, .9);
     m.face([tip[2]!, tip[3]!, tip[n - 4]!, tip[n - 3]!], glass, .9);
-    m.face([tip[3]!, tip[4]!, tip[5]!, tip[6]!, tip[n - 6]!, tip[n - 5]!, tip[n - 4]!], livery.nose, .95);
+    m.face([tip[3]!, tip[4]!, tip[5]!, tip[6]!, tip[n - 6]!, tip[n - 5]!, tip[n - 4]!], livery.brow ?? livery.nose, .95);
     const y = set.underside + .5, front = x1 + .01;
     for (const side of [-1, 1]) {
       m.box(front, y, side * (set.width / 2 - .42), .06, .2, .34, lamp);

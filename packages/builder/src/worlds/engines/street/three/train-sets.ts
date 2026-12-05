@@ -11,8 +11,10 @@ export interface TrainLivery {
   // The glazing; it glows at night.
   glass: string;
   door: string;
-  // A band the windows sit in (ICNG), or none: the body colour shows between them.
-  band?: string;
+  // A band the windows sit in (ICNG, VIRM), one colour or one per window row, or none: the body shows between them.
+  // `pad` is how far it reaches below and above the windows.
+  band?: string | readonly string[];
+  pad?: readonly [below: number, above: number];
   // A stripe along the side under the windows (ICE red, Eurostar yellow), its bottom and height.
   stripe?: { color: string; y: number; h: number };
   // A low band along the body's foot (NS blue).
@@ -20,6 +22,8 @@ export interface TrainLivery {
   // The cab front: the mask round the windscreen and the nose's lower face.
   mask: string;
   nose: string;
+  // The cab front over the windscreen, when it is painted apart from the nose (NS's dark brow).
+  brow?: string;
   // The very tip of a pointed nose, when it is painted apart.
   tip?: string;
 }
@@ -61,7 +65,11 @@ export interface TrainSet {
   livery: TrainLivery;
 }
 
-const NS_YELLOW = "#f7c51e", NS_BLUE = "#173f8a", UNDERFRAME = "#33373a", NS_ROOF = "#8d9396", NS_GLASS = "#1e2a31";
+// Colours measured from photographs of the trains at Amsterdam Centraal (reference sources in the commit), set a
+// little deeper than the sunlit samples so the shaded sides keep them: NS yellow and blue, the pale blue round the
+// VIRM's upper deck and the dark brow over NS cab windscreens.
+const NS_YELLOW = "#ffc917", NS_BLUE = "#1f449e", NS_PALE_BLUE = "#8fa3d6", NS_BROW = "#1c2638";
+const UNDERFRAME = "#33373a", NS_ROOF = "#8d9396", NS_GLASS = "#1e2a31";
 
 export const TRAIN_SETS: Readonly<Record<TrainModel, TrainSet>> = {
   // VIRM-VI: 161.9 m in six cars, 4.64 m tall, 3.02 m wide, lower and upper deck between the doors, Flow livery.
@@ -70,7 +78,8 @@ export const TRAIN_SETS: Readonly<Record<TrainModel, TrainSet>> = {
     underside: .58, floor: .8, rows: [[1.05, 1.85], [3.0, 3.85]], endRow: [1.95, 2.8], pitch: 2.1, pillar: .32,
     doors: 2, doorInset: 4.3, doorWidth: 1.3, doorHeight: 2.05, nose: 2.2, form: "blunt", articulated: false, pivot: 2.6, wheelbase: 2.5, wheel: .46,
     pantographs: [3],
-    livery: { body: NS_YELLOW, skirt: UNDERFRAME, roof: NS_ROOF, glass: NS_GLASS, door: NS_BLUE, foot: NS_BLUE, mask: "#16191c", nose: NS_YELLOW },
+    livery: { body: NS_YELLOW, skirt: UNDERFRAME, roof: NS_ROOF, glass: NS_GLASS, door: NS_BLUE, foot: NS_BLUE, band: [NS_BLUE, NS_PALE_BLUE], pad: [.32, .26],
+      mask: "#16191c", nose: NS_YELLOW, brow: NS_BROW },
   },
   // ICNG-8: 164.9 m in eight cars, single deck, yellow with a blue band over the windows that rises into the black cab.
   "ns-icng": {
@@ -78,7 +87,7 @@ export const TRAIN_SETS: Readonly<Record<TrainModel, TrainSet>> = {
     underside: .62, floor: .81, rows: [[1.45, 2.45]], pitch: 1.75, pillar: .26,
     doors: 1, doorInset: 3.2, doorWidth: 1.6, doorHeight: 2.0, nose: 3.0, form: "blunt", articulated: false, pivot: 2.4, wheelbase: 2.6, wheel: .43,
     pantographs: [2, 5],
-    livery: { body: NS_YELLOW, skirt: UNDERFRAME, roof: NS_ROOF, glass: NS_GLASS, door: NS_YELLOW, band: NS_BLUE, mask: "#121416", nose: NS_YELLOW },
+    livery: { body: NS_YELLOW, skirt: UNDERFRAME, roof: NS_ROOF, glass: NS_GLASS, door: NS_YELLOW, band: NS_BLUE, mask: "#121416", nose: NS_YELLOW, brow: NS_BROW },
   },
   // SNG-IV: 75.76 m in four cars on shared bogies, 2.88 m wide, a low floor level with the 76 cm platforms.
   "ns-sng": {
@@ -86,7 +95,8 @@ export const TRAIN_SETS: Readonly<Record<TrainModel, TrainSet>> = {
     underside: .42, floor: .76, rows: [[1.3, 2.45]], pitch: 1.6, pillar: .2,
     doors: 2, doorInset: 3.7, doorWidth: 1.3, doorHeight: 2.0, nose: 2.0, form: "blunt", articulated: true, pivot: 2.2, wheelbase: 2.2, wheel: .38,
     pantographs: [1],
-    livery: { body: NS_YELLOW, skirt: UNDERFRAME, roof: NS_ROOF, glass: NS_GLASS, door: NS_BLUE, foot: NS_BLUE, mask: "#16191c", nose: NS_YELLOW },
+    livery: { body: NS_YELLOW, skirt: UNDERFRAME, roof: NS_ROOF, glass: NS_GLASS, door: NS_BLUE, foot: NS_BLUE, mask: "#16191c", nose: NS_YELLOW,
+      brow: NS_BROW },
   },
   // ICE 3neo (class 408): 200.7 m in eight cars, 2.92 m wide, white with the red stripe and a long pointed nose.
   "db-ice-3neo": {
@@ -97,14 +107,15 @@ export const TRAIN_SETS: Readonly<Record<TrainModel, TrainSet>> = {
     livery: { body: "#f1f2ee", skirt: "#9da3a8", roof: "#d6d9d8", glass: "#1a1d21", door: "#e3e5e2", band: "#1a1d21",
       stripe: { color: "#e2001a", y: 1.12, h: .2 }, mask: "#1a1d21", nose: "#f1f2ee" },
   },
-  // Eurostar e320 (class 374): 16 cars, 2.95 m wide, a Velaro body in dark blue with yellow along the side and nose.
+  // Eurostar e320 (class 374): 16 cars, 2.95 m wide, a silver Velaro body with a tall blue band over the windows, a
+  // yellow line under it and a yellow nose.
   "eurostar-e320": {
     model: "eurostar-e320", name: "Eurostar e320", cars: 16, cab: 25.7, middle: 24.2, width: 2.95, height: 3.89,
     underside: .45, floor: 1.25, rows: [[1.55, 2.4]], pitch: 1.9, pillar: .22,
     doors: 1, doorInset: 1.5, doorWidth: .9, doorHeight: 1.95, nose: 6.2, form: "pointed", articulated: false, pivot: 3.7, wheelbase: 2.5, wheel: .46,
     pantographs: [3, 12],
-    livery: { body: "#1d2b4f", skirt: "#3a4150", roof: "#b9bec6", glass: "#10141c", door: "#24345d", band: "#10141c",
-      stripe: { color: "#f5c400", y: 1.05, h: .16 }, mask: "#10141c", nose: "#1d2b4f", tip: "#f5c400" },
+    livery: { body: "#b8babd", skirt: "#4f545b", roof: "#a6abb2", glass: "#10141c", door: "#2c4590", band: "#2c4590", pad: [.5, .62],
+      stripe: { color: "#f7e01c", y: .9, h: .14 }, mask: "#10141c", nose: "#b8babd", tip: "#f7e01c" },
   },
 };
 
