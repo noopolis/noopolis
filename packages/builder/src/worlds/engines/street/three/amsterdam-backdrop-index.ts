@@ -53,7 +53,7 @@ export class BackdropIndex {
   red: ReadonlyMap<number, ReadonlySet<number>> = new Map();
   detail: DetailIndex | null = null;
   // The highest roof.
-  top = 0;
+  readonly top: number;
   private readonly steps: Generator<void, void>;
   private done = false;
 
@@ -62,6 +62,7 @@ export class BackdropIndex {
     this.skip = skip;
     const [l, r, n, f] = map.bounds;
     [this.left, this.near, this.width, this.depth] = [l, n, r - l, f - n];
+    this.top = map.buildings.reduce((high, b) => Math.max(high, b.top), 0);
     this.steps = this.work();
   }
 
@@ -114,7 +115,6 @@ export class BackdropIndex {
       for (const building of map.buildings.slice(at, at + CHUNK)) {
         const house = this.drawsHouse(building), block = this.drawsBlock(building);
         if (!house && !block) continue;
-        this.top = Math.max(this.top, building.top);
         if (house) {
           const key = this.key(HOUSE_TILE, building.centre);
           push(this.houses, key, building);
