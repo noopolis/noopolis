@@ -371,14 +371,6 @@ export function getSocietyEconomySummary(society: Society, frame?: LiveNeedsFram
   return summarizeVitals(getAllAgentVitals(society, frame, anchors), hasMonetaryBudget(society));
 }
 
-export function toLiveVitalsPayload(
-  society: Society,
-  frame: LiveNeedsFrameInput,
-  anchors?: Record<string, string>,
-): { vitals: Record<string, LiveAgentVitals>; economy: LiveEconomySummary } {
-  return vitalsPayload(society, getAllAgentVitals(society, frame, anchors));
-}
-
 /** The frame's vitals by body and person, and the economy, from vitals already worked out. */
 export function vitalsPayload(society: Society, all: ReadonlyMap<string, BodyVitalsRecord>): { vitals: Record<string, LiveAgentVitals>; economy: LiveEconomySummary } {
   const vitals: Record<string, LiveAgentVitals> = {};
