@@ -64,7 +64,12 @@ test("picking stays cheap enough for every hover", () => {
 test("any building opens with floors on its own footprint, furnished by what it is", () => {
   const byUse = (use: string): MapBuilding[] => sample(6, (b) => b.use === use && b.partOf === undefined);
   const rooms = (b: MapBuilding): string[][] => visits.open(mapBuildingId(b.index))!.building.plan.floors.map((floor) => floor.map((room) => room.type ?? ""));
-  for (const house of byUse("house")) for (const floor of rooms(house)) assert.ok(floor.includes("living"), "a flat on every floor of " + house.index);
+  // A home has its living room and kitchen, and every floor is part of it (a flat, its bedrooms or its attic).
+  const home = new Set(["living", "kitchen", "bedroom", "bath", "wc", "attic", "storage"]);
+  for (const house of byUse("house")) {
+    assert.ok(["living", "kitchen"].every((type) => rooms(house).flat().includes(type)), "a home in " + house.index);
+    for (const floor of rooms(house)) assert.ok(floor.length && floor.every((type) => home.has(type)), "home rooms on every floor of " + house.index);
+  }
   for (const shop of byUse("shop")) assert.ok(rooms(shop)[0]!.includes("shop-floor"));
   for (const office of byUse("civic")) assert.ok(rooms(office).flat().includes("spare-office"));
   for (const church of byUse("church")) assert.deepEqual(rooms(church).map((floor) => floor[0]), ["nave"]);

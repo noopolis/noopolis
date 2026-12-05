@@ -26,7 +26,7 @@ export function* amsterdamMapSceneInSteps(project: Society, furniture = true, in
   const { map, districts, sites, placed, streetPaths, skip, landmarks } = amsterdamMapLayout(project);
   const mesh = citySolids(), buildings = new Map<string, StreetBuilding>(), siteOf = new Map<string, StreetSite>();
   const memberships = new Map<string, StreetSite[]>();
-  for (const [index, { site, centre, face, entrance, stay, plan, footprint }] of placed.entries()) {
+  for (const [index, { site, centre, face, entrance, stay, plan, footprint, finish }] of placed.entries()) {
     if (index % PLACES_PER_STEP === PLACES_PER_STEP - 1) yield;
     const { place, ring } = site;
     const first = mesh.vertexCount;
@@ -43,7 +43,7 @@ export function* amsterdamMapSceneInSteps(project: Society, furniture = true, in
       district: place.district, x: at[0], z: at[1], side: 1, ...(place.group && { group: place.group }),
       ...(place.cityArchitecture && { cityArchitecture: place.cityArchitecture }), childSkin: place.childSkin ?? null,
       shell: { width, depth, base: .34, height: Math.max(1, top - .34), first, end: mesh.vertexCount },
-      entrance, anchor: [at[0], top + .4, at[1]], unitSites: [],
+      entrance, anchor: [at[0], top + .4, at[1]], unitSites: [], ...(finish && { finish }),
       ...(stay && { stay: [stay[0], WALK_Y, stay[1]] as Point3, rest: [], parkPaths: [] }),
     };
     if (site.building) dressing?.roofName(mesh, building);

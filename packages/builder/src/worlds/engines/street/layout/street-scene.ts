@@ -16,7 +16,8 @@ import type { MetropolisLayout as LaidOutMetropolis } from "../../../shared/layo
 export type StreetBounds = [number, number, number, number];
 
 // One room of a floor plan. Household and venue plans name a type; embedded building plans do not.
-export interface StreetRoom { type?: string; name: string; people: Person[]; child?: boolean; share?: number }
+// A room; `closet`, `suite` and `set` as on a plan room (interior-types.ts PlanRoom).
+export interface StreetRoom { type?: string; name: string; people: Person[]; child?: boolean; share?: number; closet?: boolean; suite?: boolean; set?: string }
 // The floors of a place, bottom first. An apartment stack has floors only.
 export interface StreetPlan { floors: StreetRoom[][]; rooms?: StreetRoom[]; bedrooms?: number }
 
