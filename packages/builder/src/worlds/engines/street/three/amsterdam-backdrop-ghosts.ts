@@ -8,6 +8,7 @@ import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import type { AxisView } from "../../../shared/layout/scene-camera.ts";
 import type { BackdropFocus } from "../../../shared/three/city-mesh.ts";
 import type { BackdropIndex } from "./amsterdam-backdrop-index.ts";
+import { heightAt, shellOf, splitAtRidge } from "./amsterdam-backdrop-buildings.ts";
 
 type Screen = readonly [number, number];
 // A storey over the open floor is what must show; how far round it to look for buildings, past their height.
@@ -78,28 +79,30 @@ export function backdropGhosts(index: BackdropIndex, focus: BackdropFocus, view:
   return [...found].sort((a, b) => a - b);
 }
 
-/** The contour of buildings as line segments in six-float vertices: their outer ring at the foot and the top, and an
- * upright at every corner that turns. */
+/** The contour of buildings as line segments in six-float vertices, true to their shape: the outer ring at the foot,
+ * the wall tops along the eaves and up each gable, an upright at every corner that turns, and the ridge or the
+ * spire's edges. */
 export function ghostLines(index: BackdropIndex, buildings: readonly number[]): Float32Array {
   const out: number[] = [];
-  const vertex = (p: Point2, y: number): void => { out.push(p[0], y, p[1], ...EDGE); };
+  const segment = (a: Point2, ya: number, b: Point2, yb: number): void => { out.push(a[0], ya, a[1], ...EDGE, b[0], yb, b[1], ...EDGE); };
   for (const i of buildings) {
     const building = index.building(i);
     if (!building || !index.drawsHouse(building)) continue;
-    const ring = building.rings[0] ?? [], [low, high] = heights(building);
+    const shell = shellOf(building, index.outlineOf(building)), ring = building.rings[0] ?? [], { floor } = shell;
+    const top = (p: Point2): number => heightAt(shell, p[0], p[1]), ridge: [Point2, number][] = [];
     for (let k = 0; k < ring.length; k++) {
       const before = ring[(k + ring.length - 1) % ring.length]!, p = ring[k]!, after = ring[(k + 1) % ring.length]!;
-      for (const y of [low, high]) {
-        vertex(p, y);
-        vertex(after, y);
-      }
+      segment(p, floor, after, floor);
+      const tops = splitAtRidge(shell, p, after);
+      for (let j = 0; j + 1 < tops.length; j++) segment(tops[j]!, top(tops[j]!), tops[j + 1]!, top(tops[j + 1]!));
+      if (tops.length > 2) ridge.push([tops[1]!, top(tops[1]!)]);
       const ax = p[0] - before[0], az = p[1] - before[1], bx = after[0] - p[0], bz = after[1] - p[1];
       const turn = Math.abs(ax * bz - az * bx) / ((Math.hypot(ax, az) * Math.hypot(bx, bz)) || 1);
-      if (turn > 0.25) {
-        vertex(p, low);
-        vertex(p, high);
-      }
+      if (turn > 0.25) segment(p, floor, p, top(p));
+      if (shell.spire && turn > 0.25) segment(p, top(p), [shell.spire.x, shell.spire.z], shell.spire.eave + shell.spire.rise);
     }
+    // The ridge runs between where the gable ends cross it.
+    if (ridge.length === 2) segment(ridge[0]![0], ridge[0]![1], ridge[1]![0], ridge[1]![1]);
   }
   return new Float32Array(out);
 }

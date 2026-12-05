@@ -135,7 +135,7 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building):
 }
 
 // Height of a shell's wall top (its roof line) over a point of its footprint.
-function heightAt(shell: Shell, x: number, z: number): number {
+export function heightAt(shell: Shell, x: number, z: number): number {
   if (shell.spire) return shell.spire.eave;
   const g = shell.gable;
   if (!g) return shell.top;
@@ -229,7 +229,7 @@ function covers(twin: Shell, shell: Shell, p: Point2, r: Point2): boolean {
 interface Face { a: Point2; wall: FacadeWall; shade: number }
 
 // An edge, split where it crosses the ridge so the wall top follows the gable's peak.
-function splitAtRidge(shell: Shell, a: Point2, b: Point2): Point2[] {
+export function splitAtRidge(shell: Shell, a: Point2, b: Point2): Point2[] {
   const g = shell.gable;
   if (!g) return [a, b];
   const sa = -a[0] * g.uz + a[1] * g.ux - g.vc, sb = -b[0] * g.uz + b[1] * g.ux - g.vc;
