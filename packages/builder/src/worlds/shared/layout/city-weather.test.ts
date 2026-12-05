@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { createCityWeather, type CityWeatherSurface, type SkyFrame, type WeatherFrame, type WeatherStreams } from "./city-weather.ts";
 import { rainImpact } from "./city-weather-rain.ts";
 import { puffFloats, skyFade } from "./city-weather-sky.ts";
+import { sceneCamera } from "./scene-camera.ts";
 import type { WeatherState, WeatherStream } from "./city-weather-geometry.ts";
 
 const scene: CityWeatherSurface & { seed: string } = { bounds: [-16, 16, -14, 14], ground: .2, height: 4.2, seed: "test-quay" };
@@ -175,4 +176,24 @@ test("rain falls at realistic real-time terminal velocity (7-12 m/s) at 1x regar
   speedsMps.sort((a, b) => a - b);
   const medianMps = speedsMps[Math.floor(speedsMps.length / 2)] ?? 0;
   assert.ok(medianMps >= 6.5 && medianMps <= 12.5, `expected realistic rain fall speed 6.5-12.5 m/s, got ${medianMps.toFixed(2)} m/s`);
+});
+
+test("rain reads at every zoom: about as many streaks of about the same screen length from the whole city to one street", () => {
+  const forecast = createCityWeather(city), storm = frame({ cloud: .98, rain: .9, wind: .3 }, 20);
+  const seen = [1, 4, 16].map((zoom) => {
+    const camera = sceneCamera(city.bounds, 30, { yaw: .6, tilt: .7, zoom, orbitPan: { x: 0, y: 0 } }, 1200, 800);
+    const p = points(need(need(forecast(storm, camera)).rain));
+    let length = 0, streaks = 0;
+    for (let i = 0; i + 1 < p.length; i += 2) {
+      const a = camera.project(p[i] ?? []), b = camera.project(p[i + 1] ?? []);
+      if (a.x < 0 || a.x > 1200 || a.y < 0 || a.y > 800) continue;
+      streaks++;
+      length += Math.hypot(a.x - b.x, a.y - b.y);
+    }
+    return { streaks, length: length / streaks };
+  });
+  for (const { streaks, length } of seen) {
+    assert.ok(streaks > 250 && streaks < 1600, "streaks on screen: " + streaks);
+    assert.ok(length > 4 && length < 40, "streak length in pixels: " + length);
+  }
 });
