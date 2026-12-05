@@ -213,3 +213,68 @@ shared with other builds (load 8 to 12):
 Left: at 4x CPU the boot (module evaluation, first render), the mount's last step, the first live frame and the place
 finder still pass 100 ms; at 1x the busiest tasks are 30 to 45 ms (first render, the mount's last step, opening the
 place finder, choosing a place).
+
+### Amsterdam again (seventh pass)
+
+Amsterdam took long to open again after the building overlaps, the interiors, the trains and sheds, the canal
+reflections and the dependency upgrade landed. Static site, headless Chrome on an M-series Mac shared with other builds
+(load 12 to 37), nine fresh visits each, alternating the builds; median (range). "Sixth pass" is its commit (c5ef760),
+"before" is main with the landmarks (8f45e83). A long task is one over 50 ms from navigation to the first live tick.
+
+| Amsterdam, static site | First map | First live tick | Visits with a long task (longest) |
+|---|---|---|---|
+| Cold, sixth pass | 551 (461 to 872) | 1509 (1157 to 1847) | 2 of 9 (85) |
+| Cold, before | 1100 (684 to 1427) | 1740 (1410 to 1974) | 6 of 9 (129) |
+| Cold, after | 621 (510 to 780) | 1502 (1358 to 1677) | 1 of 9 (63) |
+| Second visit, sixth pass | 549 (439 to 721) | 658 (547 to 882) | 9 of 9 (157) |
+| Second visit, before | 747 (568 to 784) | 872 (660 to 904) | 9 of 9 (128) |
+| Second visit, after | 519 (443 to 602) | 763 (736 to 944) | 1 of 9 (96) |
+
+| Amsterdam, Vite dev server (two restarts each) | First map | First live tick | Longest task |
+|---|---|---|---|
+| Cold after `--force`, before | 1728, 1903 | 2536, 2238 | 102, 64 |
+| Cold after `--force`, after | 1255, 1144 | 2233, 2025 | 87, 0 |
+| Warm, before (six visits) | 913 to 1617 | 1670 to 2385 | 0 to 117 |
+| Warm, after (six visits) | 705 to 1064 | 1488 to 1919 | 0 |
+
+The dev server re-optimized no dependency during these loads; the upgrade (Vite 6.4.6, esbuild overrides) was not the
+cause. `measure-loading.ts` printed nothing for `--only amsterdam`: it only knew three registry slugs. It now measures
+any registry society and a Vite dev server with seeded projects (`<url> --only <slug>`).
+
+What regressed, bisected over the merges with fresh builds of each: the building overlaps (8faa2c6) settle the map's
+17,000 buildings as it decodes, about 100 ms more on the worker, done twice there and twice on the page (the preview and
+the layout each decoded the map). That exposed a race on the worker: the page asks for the session as soon as the
+layout layer is marked in, which for Amsterdam is the preview (it draws nothing until the worker's layout arrives), so
+the compile request could win the decoded map, lay the world out inside the compile and hold the layout's parts back
+until the whole compile was done (0.6 to 0.9 s). From the trains merge (7e5d376) on it lost every time (first map about
+200 ms before the first live tick), and the trains, sheds, interiors and reflections added main-thread tasks of 60 to
+100 ms. Each fix, read from CPU profiles laid over trace task lists (scratch scripts, not committed):
+
+- The map decodes once per thread (callers share one decoding), and a compile lets the layouts asked for meanwhile go
+  out first (`attachCompileWorker`); `session-compile.test.ts` asks for the session first and requires the layout back
+  first.
+- What settling changes (90 of 17,292 buildings) is worked out once and kept beside the map
+  (`amsterdam-map-settled.json`, written by the bake or `scripts/amsterdam-map-settle.ts`, held to the map by
+  `amsterdam-map-settled.test.ts`); decoding applies it. Settling itself, where it still runs, pauses every 200
+  buildings (a step of 1,500 took 40 to 50 ms).
+- The homes' footprint grids (canal house, portiek, Amsterdam School) are worked out with the layout on the worker; the
+  page adopting the layout built them all again in one task (42 ms).
+- The scene's last mount step built the stop scenery's surface index, the backdrop and the train sheds together (about
+  100 ms): each is a step of its own now, and the shed columns test only the tracks near their shed (`trackGap` scanned
+  every rail of the map for every column, 20 ms).
+- The night light (2193 by 1853 texels, four bytes each since the reflections) went up in one 16 MB upload in a paint
+  (40 to 56 ms under a trace); it goes up a band of about 1 MB a frame, and the view draws on until it is in.
+- The first frame planned the floors of whatever building stood mid-view, open or not, to count its floors; a building
+  that is not opening counts none.
+- A second visit's session comes from the worker's cache before the worker has sent the floors, and the first live
+  frame planned and furnished every occupied floor in one task (100 to 160 ms, already so in the sixth pass). On a real
+  map the first frame now waits for that preparation, hurried into tasks of 10 ms; the tick shows about 100 ms later
+  than in the sixth pass, with no freeze.
+
+`amsterdam-load-budget-browser.test.ts` guards it in the static site: the first map within 55 and the first live tick
+within 110 runs of the reference workload (`workload-driver.ts`, shared with `app-shell-browser.test.ts`; measured 25 to
+50 and 55 to 75 after, up to 67 for the map before), and no long task on a second visit.
+`amsterdam-long-tasks-browser.test.ts` still covers the cold offline file through opening the Oude Kerk and a pan;
+no profile of a load showed the landmarks' work in a long task. On this machine under load
+it passes most runs; what it still catches, at 51 to 98 ms, are the boot (module evaluation, first render), a mount
+step stretched by load and opening the place finder, all under 30 ms when the machine is quiet.
