@@ -1,6 +1,7 @@
 // Runs work split into steps (a generator that yields between them) on the main thread without one long task:
-// steps run back to back until a slice has taken `budget` ms, then the page gets the thread (input, paint, other
-// tasks) before the next slice. A step itself always runs whole.
+// each slice runs in a task of its own, the first too (so it never adds to the task that asked for it), its steps
+// back to back until it has taken `budget` ms, then the page gets the thread (input, paint, other tasks) before the
+// next slice. A step itself always runs whole.
 
 interface Scheduler { yield?(): Promise<void> }
 
@@ -19,16 +20,16 @@ function yieldToPage(): Promise<void> {
 /** The steps' result, or undefined when `open()` turned false between slices; abandoned steps are returned, so
  *  their `finally` blocks release what they held. */
 export async function runInSlices<T>(steps: Generator<void, T, void>, open: () => boolean, budget = 12): Promise<T | undefined> {
-  let started = performance.now();
   for (;;) {
-    const next = steps.next();
-    if (next.done) return next.value;
-    if (performance.now() - started < budget) continue;
     await yieldToPage();
     if (!open()) {
       steps.return(undefined as T);
       return undefined;
     }
-    started = performance.now();
+    const started = performance.now();
+    do {
+      const next = steps.next();
+      if (next.done) return next.value;
+    } while (performance.now() - started < budget);
   }
 }
