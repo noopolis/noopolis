@@ -100,7 +100,7 @@ export function sampleWeather(variables: Record<string, unknown>): WeatherReadin
   if (heading !== undefined && edge !== undefined && width !== undefined && rate !== undefined) reading.front = { heading, edge, width, rate };
   const cells: WeatherCell[] = [];
   for (let i = 0; ; i++) {
-    const [x, z, radius, cellRate] = ["x", "z", "radius", "rate"].map(key => value("cell" + i + "_" + key));
+    const [x, z, radius, cellRate] = ["x", "z", "radius", "rate"].map(key => value("c" + i + "_" + key));
     if (x === undefined || z === undefined || radius === undefined || cellRate === undefined) break;
     cells.push({ x, z, radius, rate: cellRate });
   }
