@@ -19,8 +19,8 @@ const INSIDE = 0.9;
 const ACROSS = 0.25;
 // How much of a building cut back to a neighbour's wall must stand for the cut to be taken over hiding it.
 const KEEP = 0.75;
-// Buildings worked through between pauses.
-const PACE = 1500;
+// Buildings worked through between pauses: a few milliseconds' work, since a page decodes the map a slice a task.
+const PACE = 200;
 
 export type BuildingsIn = (box: MapBox) => readonly MapBuilding[];
 
