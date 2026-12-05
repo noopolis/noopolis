@@ -75,7 +75,8 @@ function reachOf(vertices: Float32Array, stride = 6): number {
 export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   const renderer = sceneRenderer(canvas);
   if (!renderer) return softwarePainter(canvas);
-  const order: { prepare(source: unknown, camera: SceneCamera): { slots: WeatherSlot[]; batches: Atmosphere["batches"] }; clear(): void } =
+  const order: { prepare(source: unknown, camera: SceneCamera): { slots: WeatherSlot[]; batches: Atmosphere["batches"]; sky: Atmosphere["sky"] };
+    clear(): void } =
     atmosphereOrder();
   const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>();
   // One detail cache, for the backdrop drawn last; a new backdrop releases the old one's tiles.
@@ -158,7 +159,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         backdrop: overlay?.replaceAll ? null : mesh.backdrop ?? null,
         backdropHole: overlay?.id && mesh.backdrop?.holeOf?.(overlay.id) || null, lowered: overlay?.lowered ?? null, detail: detailOf(mesh, c, !overlay?.replaceAll), base, districts: titled,
         traffic: moving, layers,
-        atmosphere: weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
+        atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
       };
       renderer.paint(frame);
       return bodies.idleVisible;

@@ -59,11 +59,42 @@ void sceneInk(vec3 color) {
 // Pass 0 draws models at an opacity, pass 1 the solid weather and pass 2 its blended particles.
 export const sceneFragmentShader = `precision mediump float;
 varying vec3 ink;
+${skyFragmentChunk(false)}
 uniform float opacity;
 uniform int atmospherePass;
 varying float coverage;
 void main(){
   if(atmospherePass==1 && coverage<${solidAlpha}) discard;
   if(atmospherePass==2 && (coverage<=0. || coverage>=${solidAlpha})) discard;
-  gl_FragColor=vec4(ink,atmospherePass==2 ? coverage : opacity);
+  gl_FragColor=vec4(skyTint(ink),atmospherePass==2 ? coverage : opacity);
 }`;
+
+// The sky over a lit surface: moving cloud shadows (a coverage texture on the ground, cast along the sun), wet
+// darkening near the ground and haze that thickens with distance from the camera. `glsl3` picks in/out and texture().
+// With the uniforms at zero the colour passes through unchanged.
+export function skyVertexChunk(glsl3: boolean): string {
+  return `uniform vec4 skyShadowFrame;
+uniform vec3 skyShadowSlope;
+uniform vec4 skyHazeAxis;
+${glsl3 ? "out" : "varying"} vec4 skyCoord;
+void skyVertex(vec3 p){
+  vec2 q=p.xz-skyShadowSlope.xy*(p.y-skyShadowSlope.z);
+  skyCoord=vec4((q-skyShadowFrame.xy)*skyShadowFrame.zw,dot(skyHazeAxis.xyz,p)+skyHazeAxis.w,p.y-skyShadowSlope.z);
+}`;
+}
+
+export function skyFragmentChunk(glsl3: boolean): string {
+  return `uniform sampler2D skyShadow;
+uniform vec4 skyHaze;
+uniform vec2 skyShade;
+${glsl3 ? "in" : "varying"} vec4 skyCoord;
+vec3 skyTint(vec3 c){
+  if(skyShade.x>0.){
+    vec2 uv=skyCoord.xy;
+    float inside=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
+    c*=1.-skyShade.x*inside*${glsl3 ? "texture" : "texture2D"}(skyShadow,uv).r;
+  }
+  c*=1.-skyShade.y*(.55+.45*clamp(1.-skyCoord.w*.35,0.,1.));
+  return mix(c,skyHaze.rgb,skyHaze.a*(1.-exp(-max(skyCoord.z,0.))));
+}`;
+}

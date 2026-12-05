@@ -4,6 +4,7 @@
 // roof line's height over that spot, and a packed code). Plain strings and numbers: no three.js import.
 
 import { lamplight } from "../layout/scene-light.ts";
+import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 
 export const facadeFloats = 10;
 export const facadeLayout = [["position", 3], ["color", 3], ["facade", 4]] as const;
@@ -67,6 +68,7 @@ out vec3 face;
 flat out vec4 kind;
 flat out float shade;
 ${loweredChunk}
+${skyVertexChunk(true)}
 void main(){
   float code=facade.w;
   float bay=${glsl(BAY_MIN)}+${glsl(BAY_STEP)}*mod(code,64.);code=floor(code/64.);
@@ -78,6 +80,7 @@ void main(){
   // A lowered wall keeps its storeys from its foot and its roof line at the cap.
   float cap=loweredCap(position.xz),foot=position.y-facade.y,top=min(position.y,cap);
   face=vec3(facade.x,top-foot,min(facade.z,cap-foot));
+  skyVertex(vec3(position.x,top,position.z));
   gl_Position=projectionMatrix*modelMatrix*vec4(position.x,top,position.z,1.);
 }`;
 
@@ -91,6 +94,7 @@ flat in float shade;
 uniform vec3 daylightGain;
 uniform float nightGlow;
 out vec4 fragColor;
+${skyFragmentChunk(true)}
 const vec3 LAMP=vec3(${lamplight.map(glsl).join(",")});
 float rand(float a,float b,float c){
   uvec3 q=uvec3(max(vec3(a,b+64.,c+16.),0.));
@@ -105,7 +109,7 @@ void main(){
   bool red=kind.z>.5;
   float along=max(face.x,0.),up=face.y,roof=face.z;
   vec3 color=wall;
-  if(style<.5){fragColor=vec4(color,1.);return;}
+  if(style<.5){fragColor=vec4(skyTint(color),1.);return;}
   bool house=style<3.5;
   float ground=style>5.5?1.6:1.65,storey=style>5.5?1.6:1.3;
   float k=0.,y0=0.,h=roof;
@@ -178,5 +182,5 @@ void main(){
   float cover=shows?2.*hw*(hi-lo)/(bay*h):0.;
   vec3 mean=mix(day*daylightGain,redLit?glow:vec3(1.,.8,.5)*share*1.3,nightGlow);
   vec3 far=mix(base,mean,clamp(cover,0.,.6));
-  fragColor=vec4(mix(far,detail,cell),1.);
+  fragColor=vec4(skyTint(mix(far,detail,cell)),1.);
 }`;

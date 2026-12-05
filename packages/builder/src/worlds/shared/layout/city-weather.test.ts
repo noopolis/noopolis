@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { createCityWeather, type CityWeatherSurface, type WeatherFrame, type WeatherStreams } from "./city-weather.ts";
+import { createCityWeather, type CityWeatherSurface, type SkyFrame, type WeatherFrame, type WeatherStreams } from "./city-weather.ts";
 import { rainImpact } from "./city-weather-rain.ts";
+import { puffFloats, skyFade } from "./city-weather-sky.ts";
 import type { WeatherState, WeatherStream } from "./city-weather-geometry.ts";
 
 const scene: CityWeatherSurface & { seed: string } = { bounds: [-16, 16, -14, 14], ground: .2, height: 4.2, seed: "test-quay" };
@@ -30,67 +31,74 @@ function points(stream: WeatherStream): Vertex[] {
   });
 }
 
-test("a cumulus bank is one closed mesh with a flat base, lobed silver crown and thinning edges", () => {
-  const forecast = createCityWeather({ ...scene, height: 72 });
-  const one = frame({ cloud: .35 }), cloud = need(forecast(one)?.clouds), p = points(cloud);
-  assert.ok(cloud.closed && cloud.count % 3 === 0);
-  const low = Math.min(...p.map(v => v[1])), high = Math.max(...p.map(v => v[1]));
-  assert.ok(low > 72, "a regional tower stays below the same cloud deck");
-  const x = p.map(v => v[0]), z = p.map(v => v[2]);
-  assert.ok(Math.max(Math.max(...x)-Math.min(...x), Math.max(...z)-Math.min(...z)) > (high-low)*3);
-  const neighbors = new Map<string, Set<string>>(), edges = new Map<string, number>(), byKey = new Map<string, Vertex>();
-  const add = (a: string, b: string): void => {
-    const near = neighbors.get(a) ?? new Set<string>();
-    neighbors.set(a, near);
-    near.add(b);
-    const key = a < b ? a + "/" + b : b + "/" + a;
-    edges.set(key, (edges.get(key) || 0) + (a < b ? 1 : -1));
-  };
-  for (let i = 0; i < p.length; i += 3) {
-    const [a = "", b = "", c = ""] = p.slice(i, i+3).map(v => {
-      const key = v.slice(0, 3).join(",");
-      byKey.set(key, v);
-      return key;
-    });
-    add(a,b); add(b,c); add(c,a);
+// x, y, z, radius, alpha, tone, cut, aspect, seed.
+type Puff = [number, number, number, number, number, number, number, number, number];
+function puffs(sky: SkyFrame): Puff[] {
+  return Array.from({ length: sky.count }, (_, i): Puff => {
+    const k = i * puffFloats, d = sky.puffs;
+    return [d[k] ?? 0, d[k + 1] ?? 0, d[k + 2] ?? 0, d[k + 3] ?? 0, d[k + 4] ?? 0, d[k + 5] ?? 0, d[k + 6] ?? 0, d[k + 7] ?? 0, d[k + 8] ?? 0];
+  });
+}
+// Amsterdam's old centre: 1,700 units across at 2.4 m a unit.
+const city: CityWeatherSurface & { seed: string } = { bounds: [-850, 850, -700, 700], ground: 0, height: 30, seed: "amsterdam", unit: 2.4 };
+
+test("cumulus sit hundreds of metres up over a city, many of them, with dark flat bases under sunlit crowns", () => {
+  const sky = need(createCityWeather(city)(frame({ cloud: .72 }, 40))?.sky), p = puffs(sky).filter((v) => v[7] > .5);
+  assert.ok(p.length > 120, "a city-wide sky holds many clouds, not a few blobs");
+  const base = Math.min(...p.map((v) => v[1])) * 2.4, top = Math.max(...p.map((v) => v[1] + v[3])) * 2.4;
+  assert.ok(base > 450 && base < 900 && top < 1600, "cloud bases sit at a fair-weather cumulus height");
+  assert.ok(Math.max(...p.map((v) => v[3])) * 2.4 < 450, "each puff is a few hundred metres at most");
+  const flat = p.filter((v) => v[6] > -1.5), crowns = p.filter((v) => v[5] > .8);
+  assert.ok(flat.length && crowns.length && flat.every((v) => v[5] < .3), "the flat-cut puffs are the shaded base");
+  assert.ok((sky.top[1] ?? 0) > (sky.base[1] ?? 0) + .2, "crowns are lighter than bases");
+  assert.ok(p.every((v) => v[4] > 0 && v[4] <= 1 && v.every(Number.isFinite)));
+  // A small grid world keeps its clouds in frame: just above the roofs, inside its span.
+  const small = puffs(need(createCityWeather({ ...scene, height: 4.2 })(frame({ cloud: .72 }, 40))?.sky));
+  assert.ok(small.length && small.every((v) => v[1] > 4.2 && v[1] < 4.2 + 14));
+  // Fair weather keeps a few small clouds; rain brings a low, grey deck and darker cloud.
+  const fair = need(createCityWeather(city)(frame({ cloud: .08 }, 40))?.sky);
+  const rain = need(createCityWeather(city)(frame({ cloud: .98, rain: 1, sun: .1 }, 40))?.sky);
+  assert.ok(fair.count < sky.count / 2 && rain.count > sky.count / 2);
+  const deck = (frame: SkyFrame): number => puffs(frame).filter((v) => v[7] < .5).reduce((sum, v) => sum + v[4], 0);
+  assert.ok(deck(rain) > 3 * deck(sky) && deck(fair) === 0, "heavy cover lays a flat grey deck");
+  assert.ok((rain.top[0] ?? 0) < (sky.top[0] ?? 0) && rain.haze[3]! > sky.haze[3]! && rain.hazeDensity > sky.hazeDensity);
+});
+
+test("clouds fade in and out and follow a step in the weather without popping, and thin out as the camera drops under them", () => {
+  const forecast = createCityWeather(city);
+  let previous: Uint8Array | null = null, worst = 0;
+  // About a frame apart at a fast playback speed.
+  for (let t = 40; t < 70; t += .02) {
+    // The simulation steps once a tick: cover jumps from fair to cloudy at tick 50.
+    const sky = need(forecast(frame({ cloud: t < 50 ? .08 : .72, wind: .4 }, t))?.sky);
+    if (previous) for (let i = 0; i < sky.shadow.length; i++) worst = Math.max(worst, Math.abs((sky.shadow[i] ?? 0) - (previous[i] ?? 0)));
+    previous = sky.shadow.slice();
   }
-  assert.ok([...edges.values()].every(balance => balance === 0), "every surface edge has an oppositely wound neighbor");
-  const seen = new Set<string>(), pending = [...byKey.keys()].slice(0, 1);
-  while (pending.length) {
-    const k = pending.pop();
-    if (k === undefined || seen.has(k)) continue;
-    seen.add(k);
-    for (const n of neighbors.get(k) ?? []) pending.push(n);
-  }
-  assert.equal(seen.size, byKey.size, "all lobes belong to the same volume");
-  const crowns = [...byKey].filter(([k,v]) => v[1] > low+.35*(high-low) &&
-    [...(neighbors.get(k) ?? [])].every(n => (byKey.get(n)?.[1] ?? 0) <= v[1]));
-  assert.ok(crowns.length >= 2);
-  const base = p.filter(v => v[1] === low);
-  assert.ok(base.length > cloud.count * .06);
-  const green = (arr: Vertex[]): number => arr.reduce((sum,v) => sum + v[4], 0) / arr.length;
-  assert.ok(green(p.filter(v => v[1] > high-.15*(high-low))) > green(base) + .12);
-  assert.ok(Math.max(...p.map(v => v[6])) - Math.min(...p.map(v => v[6])) > .22);
-  assert.ok(p.every(v => v.slice(3).every(n => n >= 0 && n <= 1)));
-  const full = points(need(forecast(frame({ cloud: 1,rain: .9 }, 3.45, 0))?.clouds));
-  assert.ok(full.length > p.length && full.length < 8000);
-  assert.ok(full.some(v => v[3] > .43 && v[4] > .52 && v[5] > .64), "rainy night crowns still pick up a silver-blue sky");
+  assert.ok(worst < 30, "no frame darkens or clears a patch of ground at once: " + worst);
+  const sky = need(forecast(frame({ cloud: .72 }, 90))?.sky);
+  assert.equal(skyFade(sky, sky.fadeNear * .9), 0, "close in, the camera is under the clouds");
+  assert.equal(skyFade(sky, sky.fadeFar * 1.1), 1);
+  for (let a = sky.fadeNear; a < sky.fadeFar; a += 5) assert.ok(skyFade(sky, a + 5) - skyFade(sky, a) < .05, "zooming fades them smoothly");
+  assert.ok(sky.fadeNear * 2.4 > 400, "a street-level view of the city is clear of cloud");
 });
 
 test("weather moves in world space, reuses scratch on orbit and returns exactly to a previous observation", () => {
   const forecasts = createCityWeather(scene), storm = frame({ cloud: .91, rain: 1, wind: .83, wet: .77 });
-  const held = need(forecasts(storm)), saved = snapshot(held);
-  const revisions = [held.clouds, held.rain, held.ground].map(s => s?.revision);
+  const held = need(forecasts(storm));
+  const saved: Record<string, Float32Array> = { ...snapshot(held), sky: need(held.sky).puffs.slice(0, need(held.sky).count * puffFloats) };
+  const revisions = [held.sky, held.rain, held.ground].map(s => s?.revision);
   const orbited = forecasts(structuredClone(storm), { yaw: 2.2, zoom: 14, w: 390, h: 780 });
   assert.equal(orbited, held);
-  assert.deepEqual([orbited?.clouds, orbited?.rain, orbited?.ground].map(s => s?.revision), revisions);
+  assert.deepEqual([orbited?.sky, orbited?.rain, orbited?.ground].map(s => s?.revision), revisions);
   const moving = need(forecasts({ ...storm, renderTick: storm.renderTick+.2 }));
-  assert.equal(moving.clouds?.data, held.clouds?.data);
+  assert.equal(moving, held, "one result, its streams rewritten in place");
   assert.notDeepEqual(snapshot(moving).rain, saved.rain);
-  assert.notDeepEqual(snapshot(moving).clouds, saved.clouds);
+  assert.notDeepEqual(need(moving.sky).puffs.slice(0, saved["sky"]?.length), saved["sky"]);
   assert.deepEqual(snapshot(forecasts(frame({}, 77))), {});
-  assert.deepEqual(snapshot(forecasts(storm)), saved);
-  assert.deepEqual(snapshot(createCityWeather(scene)(storm)), saved);
+  const back = need(forecasts(storm));
+  assert.deepEqual({ ...snapshot(back), sky: need(back.sky).puffs.slice(0, need(back.sky).count * puffFloats) }, saved);
+  const fresh = need(createCityWeather(scene)(storm));
+  assert.deepEqual({ ...snapshot(fresh), sky: need(fresh.sky).puffs.slice(0, need(fresh.sky).count * puffFloats) }, saved);
   assert.notDeepEqual(snapshot(createCityWeather({ ...scene,seed: "inlet" })(storm)).rain, saved.rain);
 });
 
@@ -123,15 +131,16 @@ test("wet patches follow the actual terrain, dry up and leave a clear sky with o
   const groundAt = (x: number, z: number): number => { reads++; return .02*x + .009*z; };
   const roofAt = (x: number, z: number): number => Math.abs(x)<3 && Math.abs(z)<3 ? 4.2 : groundAt(x,z);
   const picture = createCityWeather({ ...scene,groundAt,roofAt });
-  assert.equal(picture(frame({})), null);
-  assert.equal(reads,0);
+  const clear = need(picture(frame({})));
+  assert.equal(clear.ground, undefined); assert.equal(clear.rain, undefined);
+  assert.ok(reads < 3, "a dry, calm sky reads no ground");
   const wet = points(need(need(picture(frame({wet: .9}))).ground)), dry = points(need(need(picture(frame({wet: .25}))).ground));
   assert.ok(wet.length > dry.length);
   for (const [x,y,z] of wet) {
     assert.ok(Math.abs(y-groundAt(x,z)-.029) < 1e-5);
     assert.ok(y > roofAt(x,z));
   }
-  assert.equal(picture(frame({wet: 0})), null);
+  assert.equal(picture(frame({wet: 0}))?.ground, undefined);
   const gust = need(picture(frame({wind: .9})));
   assert.equal(gust.clouds, undefined); assert.equal(gust.rain,undefined);
   const leaves = snapshot(gust).ground;

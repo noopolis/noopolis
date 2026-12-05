@@ -5,6 +5,7 @@
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { Backdrop, BackdropHole } from "./city-mesh.ts";
 import type { DetailDraw } from "./detail-tiles.ts";
+import type { SkyFrame } from "../layout/city-weather-sky.ts";
 
 export type { DetailDraw } from "./detail-tiles.ts";
 
@@ -64,6 +65,8 @@ export interface AirBatch {
 export interface Atmosphere {
   slots: readonly AirSlot[];
   batches: readonly AirBatch[];
+  // Clouds, their shadows, haze and wet ground (sky-draws.ts).
+  sky?: SkyFrame | null | undefined;
 }
 
 export interface SceneLighting {
