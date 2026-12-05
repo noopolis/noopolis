@@ -6,8 +6,9 @@ const circle: (readonly [number, number])[] = Array.from({ length: sides }, (_, 
 // Puddles held at once, and lattice cells looked at per frame.
 const pool = 1600, cells = 900;
 
+// `weather.wet` is the wettest ground anywhere; `wetAt` how wet the ground is at a world point.
 export type WetGround = (t: number, weather: WeatherState, daylight: number, windX: number, windZ: number,
-  view: ViewWindow, pixels: number) => WeatherStream | undefined;
+  view: ViewWindow, pixels: number, wetAt?: (x: number, z: number) => number) => WeatherStream | undefined;
 
 // Puddles half a metre to a few metres wide (`unit` metres per world unit) on open ground, one cell in a few of a
 // lattice sized to the view; those smaller than a pixel are left out. Leaves blow over the same open spots.
@@ -50,7 +51,7 @@ export function wetGround(scene: WeatherScene, random: Random, unit: number): We
     return slot;
   }
   let shown = new Int32Array(cells), count = 0;
-  return (t, weather, daylight, windX, windZ, view, pixels) => {
+  return (t, weather, daylight, windX, windZ, view, pixels, wetAt) => {
     const { wet, sun, wind, rain } = weather;
     out.count = 0;
     count = 0;
@@ -68,9 +69,9 @@ export function wetGround(scene: WeatherScene, random: Random, unit: number): We
     }
     if (wet >= .035 && 1.6 * metre * pixels >= 1.5) for (let n = 0; n < count; n++) {
       const k = (shown[n] ?? 0) * stride, threshold = puddles[k + 3] ?? 0;
-      const amount = clamp((wet - threshold) / (1 - threshold));
-      if (amount < .035) continue;
       const x = puddles[k] ?? 0, y = puddles[k + 1] ?? 0, z = puddles[k + 2] ?? 0;
+      const amount = clamp(((wetAt ? Math.min(wet, wetAt(x, z)) : wet) - threshold) / (1 - threshold));
+      if (amount < .035) continue;
       const size = Math.sqrt(amount), alpha = (.19 + .18 * daylight) * Math.min(1, amount * 3);
       for (let e = 0; e < sides; e++) {
         vertex(out, x, y + .029, z, .47 + .20 * sun, .67 + .14 * sun, .78 + .12 * sun, alpha);
