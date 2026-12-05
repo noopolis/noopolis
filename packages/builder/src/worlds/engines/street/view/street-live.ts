@@ -82,18 +82,24 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   })();
   // A page busy drawing still gets a step every 100 ms; each runs a few milliseconds (a room of a floor). A step that
   // waits (for floors a worker plans) resumes once they are in.
-  const waitIdle = { timeout: 100 };
+  const waitIdle = { timeout: 100 }, SLICE = 10;
   let idle: number | undefined, stopped = false;
+  // Each callback runs steps while the next, taken to last as long as the one before, still fits in the idle time
+  // left and in SLICE ms.
   const prepare = (deadline: IdleDeadline): void => {
     idle = undefined;
+    const started = performance.now();
+    let last = 0, now = started;
     do {
-      const next = preparing.next();
+      const next = preparing.next(), before = now;
       if (next.done || stopped) return;
       if (next.value) {
         void next.value.then(() => { if (!stopped) idle = requestIdleCallback(prepare, waitIdle); });
         return;
       }
-    } while (deadline.timeRemaining() > 8);
+      now = performance.now();
+      last = now - before;
+    } while (now - started + last < Math.min(SLICE, deadline.timeRemaining()));
     idle = requestIdleCallback(prepare, waitIdle);
   };
   if ("requestIdleCallback" in globalThis) idle = requestIdleCallback(prepare, waitIdle);

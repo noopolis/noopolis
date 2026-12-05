@@ -7,7 +7,7 @@
 // that depth, so a fading cover never shows its own trim through a wall.
 import {
   BufferGeometry, ClampToEdgeWrapping, DataTexture, LinearFilter, LineSegments, Matrix4, Mesh, RGFormat, Scene, UnsignedByteType,
-  WebGLRenderTarget, type Material, type Object3D,
+  type Material, type Object3D,
 } from "three";
 import { AxisCamera, towardViewer } from "./axis-camera.ts";
 import { createSurface, type GpuMemory } from "./surface.ts";
@@ -243,13 +243,13 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       return renderer.compileAsync(programs, camera).then(() => shapes.dispose());
     },
     upload(vertices) {
-      // Drawn once into a one-pixel target: three uploads a buffer the first time it draws it.
-      const target = new WebGLRenderTarget(1, 1, { depthBuffer: false }), previous = renderer.getRenderTarget(), probe = new Scene();
+      // Drawn once through an empty scissor box, which colours no pixel: three uploads a buffer the first time it draws it.
+      const probe = new Scene(), scissor = renderer.getScissorTest();
       probe.add(fresh(new Mesh(whole(vertices), materials.model(false, "solid"))));
-      renderer.setRenderTarget(target);
+      renderer.setScissorTest(true);
+      renderer.setScissor(0, 0, 0, 0);
       renderer.render(probe, camera);
-      renderer.setRenderTarget(previous);
-      target.dispose();
+      renderer.setScissorTest(scissor);
     },
     memory: () => surface.memory(),
     dispose() {
