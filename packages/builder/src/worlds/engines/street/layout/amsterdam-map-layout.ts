@@ -5,7 +5,7 @@
 // and adopts them (`adoptMapLayoutPart`); Node and workers work them out in place. Either way one path builds it.
 import type { Society } from "@noopolis/model";
 import { cityPlaces } from "../../../shared/layout/city-layout.ts";
-import { footprintGrid, lazyFootprint, type FootprintPlan, type LazyFootprint } from "../../../shared/layout/footprint-plan.ts";
+import { footprintGrid, lazyFootprint, type FootprintGrid, type FootprintPlan, type FootprintShape, type LazyFootprint } from "../../../shared/layout/footprint-plan.ts";
 import { isBuildingLayout, type InteriorFinish } from "../../../shared/layout/interior-types.ts";
 import { homePlan } from "./amsterdam-homes.ts";
 import { amsterdamMap, type AmsterdamMap, type MapBuilding, type MapWay } from "./amsterdam-map-data.ts";
@@ -48,11 +48,12 @@ export interface PlacedSite {
 export interface MapLayout { map: AmsterdamMap; districts: ReturnType<typeof cityPlaces>["districts"]; sites: Map<string, MapSite>;
   placed: PlacedSite[]; streetPaths: StreetScene["streetPaths"]; skip: Set<number>; landmarks: NonNullable<StreetScene["landmarks"]> }
 
-// The layout as data: each site by its place and map building or cover (-1: none), in order; each placed site's door;
-// the buildings the places take, the landmarks and the networks.
+// The layout as data: each site by its place and map building or cover (-1: none), in order; each placed site's door
+// and, for a home, the grid its floors start from (the kind of house it is follows from it); the buildings the places
+// take, the landmarks and the networks.
 export interface MapLayoutData {
   sites: { place: string; building: number; cover: number }[];
-  placed: (Pick<PlacedSite, "centre" | "face" | "entrance" | "curb" | "ride" | "stay"> & { place: string })[];
+  placed: (Pick<PlacedSite, "centre" | "face" | "entrance" | "curb" | "ride" | "stay"> & { place: string; grid?: FootprintGrid | undefined })[];
   skip: number[];
   landmarks: MapLayout["landmarks"];
   network: PackedNetwork;
@@ -121,7 +122,7 @@ function assemble(project: Society, map: AmsterdamMap, data: MapLayoutData): Map
     if (!place) continue;
     sites.set(id, { place, ...(building && { building }), ...(cover && { cover }), ring: (building ?? cover)?.rings[0] ?? [] });
   }
-  const placed = data.placed.flatMap(({ place: id, ...door }): PlacedSite[] => {
+  const placed = data.placed.flatMap(({ place: id, grid, ...door }): PlacedSite[] => {
     const site = sites.get(id);
     if (!site) return [];
     const { place } = site, open = place.kind === "park" || !!site.cover;
@@ -133,9 +134,9 @@ function assemble(project: Society, map: AmsterdamMap, data: MapLayoutData): Map
     const floors = nave ? [[{ type: "nave", name: "Nave", people: [], share: 6 }, ...plan.floors[0] ?? []]]
       : place.use === "city-hall" ? plan.floors.map((rooms) => rooms.map(greatHall)) : plan.floors;
     // Its floors are planned when the building is opened or the session seats its people, not as the world lays out.
-    const shape = site.building && { rings: site.building.rings, door: door.face.at, base: .34, eave: eaveOf(site.building), kind: place.kind, scale: RESIDENT_SCALE };
+    const shape = site.building && shapeOf(site.building, place.kind, door.face.at);
     // A household's home is laid out as the kind of house it stands in, its bedrooms where that house keeps them.
-    const home = shape && place.kind === "house" && !nave && !isBuildingLayout(place.plan) ? homePlan(site.building!, footprintGrid(shape), floors.flat()) : undefined;
+    const home = shape && homeSite(place) && !nave ? homePlan(site.building!, grid ?? footprintGrid(shape), floors.flat()) : undefined;
     const footprint = shape && !open && !isBuildingLayout(place.plan) ? lazyFootprint({
       ...shape, floors: home?.floors ?? floors,
       spare: home?.spare ?? ((floor, slot) => spareRoom(place.use, place.kind, floor, slot)), ...(nave && { storeys: 1, rows: 1 as const }),
@@ -144,6 +145,12 @@ function assemble(project: Society, map: AmsterdamMap, data: MapLayoutData): Map
   });
   return { map, districts, sites, placed, streetPaths: unpackNetwork(data.network), skip: new Set(data.skip), landmarks: data.landmarks };
 }
+
+// A map building's footprint as a place's floors are planned in it, its door where the layout opens it.
+const shapeOf = (building: MapBuilding, kind: string, door: Point2): FootprintShape =>
+  ({ rings: building.rings, door, base: .34, eave: eaveOf(building), kind, scale: RESIDENT_SCALE });
+// A household's place, laid out as the kind of house it stands in.
+const homeSite = (place: MapSite["place"]): boolean => place.kind === "house" && !isBuildingLayout(place.plan);
 
 // A city hall's clerks work in its great hall, the Burgerzaal, which runs from the hall to the outer wall.
 const greatHall = (room: StreetRoom): StreetRoom =>
@@ -197,7 +204,9 @@ function layOutMap(project: Society, map: AmsterdamMap): MapLayoutData {
     const stay = place.kind === "park" || site.cover ? insidePoint(courtyard ?? ring) : undefined;
     const ride = pinRoad(curb.at);
     if (site.building) skip.push(site.building.index, ...site.building.parts ?? []);
-    placed.push({ place: place.id, centre, face, entrance, curb: curb.at, ride, stay });
+    // A home's grid is worked out with the heavy part, so a page adopting the layout does not.
+    const grid = site.building && homeSite(place) ? footprintGrid(shapeOf(site.building, place.kind, face.at)) : undefined;
+    placed.push({ place: place.id, centre, face, entrance, curb: curb.at, ride, stay, ...(grid && { grid }) });
     doors.push({ id: place.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(stay && { stay: [stay[0], WALK_Y, stay[1]] as Point3 }) });
   }
 
