@@ -1,7 +1,7 @@
 import { parse } from "yaml";
 import { vehicleDeclarations } from "./live-fleet.ts";
 import type { FleetWorld } from "./live-fleet.ts";
-import { roadSections, tickMinutes } from "@noopolis/model";
+import { roadSections, tickMinutes, writtenWorld } from "@noopolis/model";
 import type { ProjectFiles, SimClock, SimNavigation } from "@noopolis/model";
 import type { SessionInput, SessionSettings } from "./live-types.ts";
 
@@ -25,7 +25,8 @@ export function sessionInput(files: Readonly<ProjectFiles>): SessionInput {
     const [path, text] = entry;
     return typeof text === "string" && (path === "browser-agents.json" || path === "Spawnfile" || path.endsWith("/Spawnfile"));
   }));
-  const parsed = parse(world) as InputWorld;
+  // A world just compiled on this thread is the object its text was written from: no need to read it back.
+  const parsed = (writtenWorld(world) ?? parse(world)) as InputWorld;
   if (settings.worldOnly && (parsed.spawnfile || manifests.Spawnfile || Object.keys(parsed.presence || {}).length))
     throw Error("This world declares an organization. Include its Spawnfile in the session.");
   const segments = settings.world.split("/").slice(0, -1);

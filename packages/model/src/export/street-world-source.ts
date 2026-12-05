@@ -73,7 +73,7 @@ export function shareMirroredWalks(world: SimWorld): SimWorld {
 // which also bounds UTF-16 code units and folder re-open reads for multi-byte scripts.
 export function streetWorldSource(world: SimWorld): string {
   const readable = blockSource(world);
-  if (readable) return readable;
+  if (readable) return written(readable, world);
   const shared = shareMirroredWalks(world);
   const output = (shared !== world && blockSource(shared)) || flowSource(shared);
   const bytes = utf8ByteLength(output);
@@ -82,8 +82,16 @@ export function streetWorldSource(world: SimWorld): string {
       `Compiled Simfile exceeds the ${MAX_WORLD_UTF8_BYTES}-byte UTF-8 cap (${bytes} bytes).`,
     );
   }
-  return output;
+  return written(output, shared);
 }
+
+// The source streetWorldSource wrote last and the world it wrote it from. Reading a large city's source back costs
+// a third of its compile; a reader handed that same text takes the world instead.
+let last: { source: string; world: SimWorld } | undefined;
+const written = (source: string, world: SimWorld): string => ((last = { source, world }), source);
+
+/** The world streetWorldSource just wrote as `source`, or undefined for any other text. Read-only. */
+export const writtenWorld = (source: string): SimWorld | undefined => last?.source === source ? last.world : undefined;
 
 function blockSource(world: SimWorld): string | undefined {
   const readable = stringify(world, { lineWidth: 0 });
