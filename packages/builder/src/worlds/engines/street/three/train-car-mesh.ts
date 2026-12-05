@@ -52,16 +52,21 @@ function sides(m: MeshSink, set: TrainSet, length: number, x0: number, x1: numbe
     ? [...set.rows.map((row) => ({ row, from: inner[0]!, to: inner[1]! })),
       { row: set.endRow!, from: x0 + .5, to: inner[0]! }, { row: set.endRow!, from: inner[1]!, to: x1 - .5 }]
     : set.rows.map((row) => ({ row, from: x0 + .6, to: x1 - .6 }));
+  const [below, above] = livery.pad ?? [.14, .16];
+  // The band of a row: its own colour, or the first one round the single row over a double-deck car's bogies.
+  const bandOf = (row: readonly [number, number]): string | undefined =>
+    typeof livery.band === "string" ? livery.band : livery.band?.[Math.max(0, set.rows.indexOf(row))];
   for (const side of [-1, 1]) {
     const z = (offset: number): number => side * (half + offset);
     if (livery.stripe) m.box((x0 + x1) / 2, livery.stripe.y, z(.008), x1 - x0 - .05, livery.stripe.h, .012, livery.stripe.color);
-    for (const { row: [bottom, top], from, to } of runs)
+    for (const { row, from, to } of runs)
       for (const [a, b] of spans(from, to, around)) {
-        if (livery.band) m.box((a + b) / 2, bottom - .14, z(.006), b - a + .2, top - bottom + .3, .012, livery.band);
+        const [bottom, top] = row, band = bandOf(row);
+        if (band) m.box((a + b) / 2, bottom - below, z(.006), b - a + .2, top - bottom + below + above, .012, band);
         m.box((a + b) / 2, bottom, z(.012), b - a, top - bottom, .012, glass);
         const count = Math.max(1, Math.round((b - a) / set.pitch));
         for (let k = 1; k < count; k++)
-          m.box(a + (b - a) * k / count, bottom - .01, z(.018), set.pillar, top - bottom + .02, .012, livery.band ?? livery.body);
+          m.box(a + (b - a) * k / count, bottom - .01, z(.018), set.pillar, top - bottom + .02, .012, band ?? livery.body);
       }
     for (const x of doors) {
       m.box(x, set.floor, z(.016), set.doorWidth, set.doorHeight, .014, livery.door);
