@@ -45,14 +45,19 @@ const offlineShells = (html: string): string => {
 };
 
 // Vite fills in each dynamic import's preload list per chunk; in the inlined output nothing is left to preload.
-// A module worker's file becomes a blob made from its code, since the offline file has no files beside it. The split
-// output, built first, wrote the worker to assets/.
+// A module worker's file becomes a blob made from its code, since the offline file has no files beside it, and so
+// does each chunk the worker imports (the Amsterdam map). The split output, built first, wrote them to assets/.
 const workerUrl = /new URL\(""\+new URL\("[^"]*?([^/"]+-worker-[^"/]+\.js)",import\.meta\.url\)\.href,import\.meta\.url\)/g;
+const chunkImport = /import\("\.\/([^"/]+\.js)"\)/g;
+const blobUrl = (code: string): string => "URL.createObjectURL(new Blob([" + JSON.stringify(code) + "],{type:\"text/javascript\"}))";
 async function inlined(code: string, assets: () => string): Promise<string> {
-  const workers = new Map<string, string>();
-  for (const [, name = ""] of code.matchAll(workerUrl)) workers.set(name, await readFile(path.join(assets(), name), "utf8"));
-  return code.replaceAll("__VITE_PRELOAD__", "void 0").replace(workerUrl, (_, name: string) =>
-    "URL.createObjectURL(new Blob([" + JSON.stringify(workers.get(name)) + "],{type:\"text/javascript\"}))");
+  const workers = new Map<string, string>(), read = (name: string): Promise<string> => readFile(path.join(assets(), name), "utf8");
+  for (const [, name = ""] of code.matchAll(workerUrl)) {
+    const worker = await read(name), chunks = new Map<string, string>();
+    for (const [, chunk = ""] of worker.matchAll(chunkImport)) chunks.set(chunk, await read(chunk));
+    workers.set(name, worker.replace(chunkImport, (_, chunk: string) => "import(" + blobUrl(chunks.get(chunk) ?? "") + ")"));
+  }
+  return code.replaceAll("__VITE_PRELOAD__", "void 0").replace(workerUrl, (_, name: string) => blobUrl(workers.get(name) ?? ""));
 }
 
 // Two outputs build the app: the split one the site serves (three.js, the world engines and the simulation
