@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { AxisCamera, type AxisView, type Vec3 } from "./axis-camera.ts";
+import { Vector3 } from "three";
+import { AxisCamera, towardViewer, type AxisView, type Vec3 } from "./axis-camera.ts";
 
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 function view(yaw: number, tilt: number): AxisView {
@@ -26,4 +27,21 @@ test("nearer points get smaller depth and stay inside the clip volume", () => {
   const near: Vec3 = [v.front[0] * 20, v.front[1] * 20, v.front[2] * 20], far: Vec3 = [-near[0], -near[1], -near[2]];
   assert.ok(camera.depth(...near) < camera.depth(...far));
   assert.ok(Math.abs(camera.depth(...near)) < 1 && Math.abs(camera.depth(...far)) < 1);
+});
+
+test("a drawing shifted toward the viewer lands on the same pixel and wins the depth test over what it lies on", () => {
+  // The whole Amsterdam map's reach, the widest depth range a street scene draws with.
+  const reach = 1760, lift = 0.02, steps = 2 ** 24;
+  for (const [yaw, tilt] of [[0.78, 0.62], [-1.3, 0.14], [2.4, 1]] as const) {
+    const v = view(yaw, tilt), camera = new AxisCamera(), shift = towardViewer(v, lift);
+    camera.set(v, reach);
+    // A contour on a wall or the ground far out on the map, where float rounding is coarsest.
+    for (const p of [[812.4, 0.3, -640.2], [-15.5, 12.8, 9.1], [-830, 31, 705]] satisfies Vec3[]) {
+      const moved = new Vector3(...p).applyMatrix4(shift), at = camera.toScreen(...p), to = camera.toScreen(moved.x, moved.y, moved.z);
+      assert.ok(Math.abs(at.x - to.x) < 1e-6 && Math.abs(at.y - to.y) < 1e-6, JSON.stringify({ p, at, to }));
+      // Nearer by many steps of a 24-bit depth buffer (clip depth spans 2 over the buffer's range).
+      const gained = (camera.depth(...p) - camera.depth(moved.x, moved.y, moved.z)) / (2 / steps);
+      assert.ok(gained > 50, JSON.stringify({ p, gained }));
+    }
+  }
 });

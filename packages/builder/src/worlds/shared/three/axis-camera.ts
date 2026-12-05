@@ -19,6 +19,14 @@ export function axisMatrix(view: AxisView, reach: number, target = new Matrix4()
   );
 }
 
+// A shift of `distance` units toward the viewer. The view is parallel, so every point draws on the same pixel, only
+// nearer: a drawing laid exactly over another (a contour on the wall or ground it outlines) wins the depth test there
+// instead of fighting it pixel by pixel.
+export function towardViewer(view: AxisView, distance: number, target = new Matrix4()): Matrix4 {
+  const [x, y, z] = view.front;
+  return target.makeTranslation(x * distance, y * distance, z * distance);
+}
+
 export class AxisCamera extends Camera {
   private size = { width: 1, height: 1 };
   private readonly point = new Vector3();
