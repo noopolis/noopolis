@@ -11,7 +11,8 @@ import { projectBeds } from "./city-beds.ts";
 import { hasBodies, interiorMesh } from "./city-interiors.ts";
 import { buildingFloor } from "./building-floor.ts";
 import { projectWalkFloor } from "./indoor-walk.ts";
-import { footprintFloor, isFramed } from "./footprint-floor.ts";
+import { footprintFloor, footprintFloorInSteps, isFramed } from "./footprint-floor.ts";
+import { inOneStep, type WorkSteps } from "../../contract/steps.ts";
 import { frameBox, headingToWorld, toWorld } from "./place-frame.ts";
 import type { PlaceFrame } from "./place-frame.ts";
 
@@ -76,6 +77,11 @@ export interface WorldFloor extends WalkFloor {
   labels: WorldLabel[];
 }
 export type FullWorldFloor = WorldFloor & { robotBodies: SeatedBody[] };
+
+// The same floor in steps: a footprint's room a step, any other at once.
+export function floorInPlanInSteps(place: CutawayPlace, index: number, mesh: MeshSink | undefined): WorkSteps<WorldFloor> {
+  return isFramed(place) ? footprintFloorInSteps(place, index, mesh) : inOneStep(() => floorInPlan(place, index, mesh));
+}
 
 // A floor in its building's plan: the world itself for a grid building, the footprint's frame for one at an angle.
 // Walking, seating and guest places are worked out here.

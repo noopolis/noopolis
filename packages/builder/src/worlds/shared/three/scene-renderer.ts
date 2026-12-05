@@ -274,7 +274,9 @@ function topFirst(ground: Float32Array, layers: readonly number[]): Float32Array
   const out = new Float32Array(ground.length), triangle = 3 * groundFloats;
   for (let i = 0; i + 1 < layers.length; i++) {
     const from = layers[i]! * groundFloats, to = layers[i + 1]! * groundFloats;
-    for (let at = from, back = to - triangle; at < to; at += triangle, back -= triangle) out.set(ground.subarray(at, at + triangle), back);
+    // Float by float: a view per triangle would allocate hundreds of thousands of them on a big tile.
+    for (let at = from, back = to - triangle; at < to; at += triangle, back -= triangle)
+      for (let k = 0; k < triangle; k++) out[back + k] = ground[at + k]!;
   }
   return out;
 }
