@@ -66,7 +66,7 @@ export interface PlanRoom {
 
 // What a skin dresses a building's interior in: looks only, nothing anyone stands on or walks around.
 export interface InteriorFinish {
-  // Floor colour by room type.
+  // Floor colour by room type, and of the halls above the ground floor ("hall").
   floors?: Readonly<Record<string, string>> | undefined;
   // The seams of wide plank floors, in rooms with wooden floors.
   planks?: string | undefined;

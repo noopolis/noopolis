@@ -9,15 +9,15 @@ import type { HomeType } from "./amsterdam-homes.ts";
 
 const FINISHES: Readonly<Record<HomeType, InteriorFinish>> = {
   canal: {
-    floors: { living: "#b3875c", bedroom: "#b99064", attic: "#a5825c", kitchen: "#c5beb0", wc: "#d9dcd6", bath: "#cfd6d2" },
+    floors: { living: "#b3875c", bedroom: "#b99064", attic: "#a5825c", kitchen: "#c5beb0", wc: "#d9dcd6", bath: "#cfd6d2", hall: "#a77d55" },
     planks: "#7d5a3c", hall: ["#eeeae1", "#2e2c2b"], tiles: "#e9eef2", beams: "#5a4030",
   },
   portiek: {
-    floors: { living: "#c39566", bedroom: "#c89c70", kitchen: "#c9c3a6", wc: "#d9d9d0", bath: "#d3d8d2" },
+    floors: { living: "#c39566", bedroom: "#c89c70", kitchen: "#c9c3a6", wc: "#d9d9d0", bath: "#d3d8d2", hall: "#b88c60" },
     planks: "#946d4a", hall: ["#e6dcc8", "#b0583f"], tiles: "#f1ede2", beams: "#6a4c36",
   },
   "amsterdam-school": {
-    floors: { living: "#94603e", bedroom: "#a06d48", kitchen: "#c4b9a0", wc: "#d5dbd4", bath: "#cddbd2" },
+    floors: { living: "#94603e", bedroom: "#a06d48", kitchen: "#c4b9a0", wc: "#d5dbd4", bath: "#cddbd2", hall: "#8a5a3a" },
     planks: "#6e4429", hall: ["#c98f5b", "#3e5a4c"], tiles: "#cfe0d6", beams: "#4a3426",
   },
 };
