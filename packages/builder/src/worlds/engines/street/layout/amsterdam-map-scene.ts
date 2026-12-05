@@ -94,7 +94,7 @@ export function amsterdamMapScene(project: Society, furniture = true, includeDis
     if (site.building) {
       skip.add(site.building.index);
       for (const part of site.building.parts ?? []) skip.add(part);
-      top = drawPlaceBuilding(mesh, map, site.building, place.id);
+      top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.frame.levels, face.at);
       drawDoor(mesh, face.at, face.normal, .31);
     } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4");
     const [width, depth] = innerBox(ring, stay ?? centre);
