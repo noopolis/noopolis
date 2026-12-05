@@ -53,12 +53,12 @@ export function rainField(scene: WeatherScene, random: Random, unit: number): Ra
     let budget = 240;
     lastX = sx; lastZ = sz;
     if (rainfall < .015) return undefined;
-    const { cell, level, i0, j0, cols, rows } = lattice(view, 34, capacity, Math.log2(.25), grid);
+    const { cell, level, i0, j0, cols, rows } = lattice(view, 30, capacity, Math.log2(.25), grid);
     const across = view.across, far = clamp((across * unit - 120) / 1400);
     // Drops start high enough to cross the view and never below the roofs.
     const column = Math.max(ceiling - base + 1.5, Math.min(across * (.3 - .2 * far), 900 * metre));
     const active = rainfall ** .8, r = .57 + .20 * light, g = .68 + .19 * light, b = .81 + .16 * light;
-    const length = Math.max(.45, across / 45) * (.6 + .55 * rainfall), strength = (.34 + .43 * rainfall) * (1 - .65 * far);
+    const length = Math.max(.1, across / 40) * (.6 + .55 * rainfall), strength = (.34 + .43 * rainfall) * (1 - .65 * far);
     for (let j = j0; j < j0 + rows; j++) for (let i = i0; i < i0 + cols; i++) {
       if (cellHash(seed, i, j, level, 1) > active) continue;
       const x = (i + cellHash(seed, i, j, level, 2)) * cell, z = (j + cellHash(seed, i, j, level, 3)) * cell;
