@@ -60,6 +60,11 @@ async function inlined(code: string, assets: () => string): Promise<string> {
   return code.replaceAll("__VITE_PRELOAD__", "void 0").replace(workerUrl, (_, name: string) => blobUrl(workers.get(name) ?? ""));
 }
 
+// The element that holds the offline file's code, and the module that runs it from a blob (then drops the text).
+const APP_CODE = "noopolis-app";
+const appLoader = `const code=document.getElementById("${APP_CODE}");import(URL.createObjectURL(new Blob([code.textContent],` +
+  `{type:"text/javascript"})));code.remove()`;
+
 // Two outputs build the app: the split one the site serves (three.js, the world engines and the simulation
 // engines in lazy chunks), and one with every dynamic import inlined, which becomes the single offline file.
 export const offlineOutput = { inlineDynamicImports: true, entryFileNames: "offline/[name].js" };
@@ -99,13 +104,16 @@ export function staticPages(): Plugin {
       const style = files.find((file) => file.fileName.endsWith(".css"));
       if (!style) throw Error("Missing the stylesheet in the build.");
       const entry = await inlined(text(script, "the entry script"), assets);
-      // The shell and its styles come first; the one inlined module runs after the body has painted.
+      // The shell and its styles come first; the app's code follows as text, which a one-line module hands the browser
+      // as a blob after the body has painted: a module it fetches compiles off the main thread, where one written
+      // inline would compile on it (about 50 ms of the page frozen).
       const offline = offlineShells(html)
         .replace(/<script\b[^>]*\bsrc="[^"]+"[^>]*><\/script>\s*/, "")
         // The font is inlined in the styles below; there is no file to preload.
         .replace(/<link\b[^>]*\brel="preload"[^>]*>\s*/g, "")
         .replace("</body>", () =>
-          '<script type="module">' + entry.replace(/<\/script/gi, "<\\/script") + "</script>\n</body>")
+          '<script type="text/plain" id="' + APP_CODE + '">' + entry.replace(/<\/script/gi, "<\\/script") + "</script>\n" +
+          '<script type="module">' + appLoader + "</script>\n</body>")
         .replace(/<link\b[^>]*\brel="stylesheet"[^>]*>/, () => "<style>" + offlineCss(style, bundle, base) + "</style>")
         .replace("</head>", () => "<!--\n" + license.replaceAll("--", "  ") + "\n-->\n</head>");
       // This output only makes the offline file; the split output writes everything else.
