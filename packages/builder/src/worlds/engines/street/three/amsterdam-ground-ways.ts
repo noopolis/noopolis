@@ -4,6 +4,7 @@
 // later layer covers the earlier: a crossing street's carriageway cuts through the sidewalks, and the kerbs run on
 // round the corner. The outer corner where two ways meet at an angle is filled with a mitre, its sidewalk and kerb
 // with it.
+import { finishSteps, type Steps } from "../../../contract/steps.ts";
 import { BRIDGE_Y } from "../layout/amsterdam-map-levels.ts";
 import { COVER_KINDS, WAY_BRIDGE, WAY_TUNNEL, type CoverKind } from "../layout/amsterdam-map-format.ts";
 import type { MapCover, MapWay } from "../layout/amsterdam-map-data.ts";
@@ -40,8 +41,14 @@ const carriageLayer = (way: MapWay): number => way.kind === "main" || way.kind =
 
 /** Every point where two or more carriageways meet, with their arms in order of angle. */
 export function junctionsOf(ways: readonly MapWay[]): Junction[] {
+  return finishSteps(junctionsInSteps(ways));
+}
+
+// The same, pausing every few hundred ways.
+export function* junctionsInSteps(ways: readonly MapWay[]): Steps<Junction[]> {
   const nodes = new Map<string, { at: Point2; ways: Set<MapWay>; arms: Arm[] }>();
-  for (const way of ways) {
+  for (const [index, way] of ways.entries()) {
+    if (index % 800 === 799) yield;
     if (!carriage(way)) continue;
     const profile = wayProfile(way), points = way.points, layer = carriageLayer(way), look = CARRIAGE[way.kind]!;
     points.forEach((at, i) => {
@@ -59,6 +66,7 @@ export function junctionsOf(ways: readonly MapWay[]): Junction[] {
       }
     });
   }
+  yield;
   return [...nodes.values()].filter((node) => node.ways.size > 1 && node.arms.length > 1)
     .map(({ at, arms }) => ({ at, arms: arms.sort((a, b) => a.angle - b.angle) }));
 }
