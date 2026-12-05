@@ -106,29 +106,49 @@ export function lineInside(ring: readonly Point2[], axis: 0 | 1, at: number): [n
   return out;
 }
 
-// Whether segment a-b crosses the open rectangle (Liang-Barsky).
-function crossesRect(a: Point2, b: Point2, [l, r, n, f]: Rect): boolean {
-  let t0 = 0, t1 = 1;
-  const dx = b[0] - a[0], dz = b[1] - a[1];
-  for (const [p, q] of [[-dx, a[0] - l], [dx, r - a[0]], [-dz, a[1] - n], [dz, f - a[1]]] as const) {
-    if (p === 0) {
-      if (q <= 0) return false;
-      continue;
-    }
-    const t = q / p;
-    if (p < 0) t0 = Math.max(t0, t);
-    else t1 = Math.min(t1, t);
-    if (t0 >= t1) return false;
+// The footprint's edges as flat [ax, az, bx, bz] runs, kept per rings array: a room search tests thousands of
+// rectangles against the same footprint.
+const edgeRuns = new WeakMap<readonly (readonly Point2[])[], Float64Array>();
+function edgesOf(rings: readonly (readonly Point2[])[]): Float64Array {
+  let edges = edgeRuns.get(rings);
+  if (edges) return edges;
+  edges = new Float64Array(rings.reduce((sum, ring) => sum + ring.length, 0) * 4);
+  let at = 0;
+  for (const ring of rings) for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+    edges[at++] = a[0]; edges[at++] = a[1]; edges[at++] = b[0]; edges[at++] = b[1];
   }
-  return true;
+  edgeRuns.set(rings, edges);
+  return edges;
+}
+
+// Liang-Barsky's clip of the segment's parameter range [t0, t1] by one side: false once it is empty.
+let t0 = 0, t1 = 1;
+function clipSide(p: number, q: number): boolean {
+  if (p === 0) return q > 0;
+  const t = q / p;
+  if (p < 0) t0 = Math.max(t0, t);
+  else t1 = Math.min(t1, t);
+  return t0 < t1;
+}
+
+// Whether segment a-b crosses the open rectangle (Liang-Barsky). A segment wholly on one side of it never does.
+function crossesRect(ax: number, az: number, bx: number, bz: number, l: number, r: number, n: number, f: number): boolean {
+  if ((ax <= l && bx <= l) || (ax >= r && bx >= r) || (az <= n && bz <= n) || (az >= f && bz >= f)) return false;
+  const dx = bx - ax, dz = bz - az;
+  t0 = 0;
+  t1 = 1;
+  return clipSide(-dx, ax - l) && clipSide(dx, r - ax) && clipSide(-dz, az - n) && clipSide(dz, f - az);
 }
 
 /** Whether a rectangle lies wholly inside a footprint: its centre inside, and no ring edge crossing it. */
 export function rectInside(rect: Rect, rings: readonly (readonly Point2[])[]): boolean {
   const [l, r, n, f] = rect;
   if (r <= l || f <= n || !inFootprint([(l + r) / 2, (n + f) / 2], rings)) return false;
-  const inner: Rect = [l + 1e-6, r - 1e-6, n + 1e-6, f - 1e-6];
-  return rings.every((ring) => ring.every((a, i) => !crossesRect(a, ring[(i + 1) % ring.length]!, inner)));
+  const edges = edgesOf(rings), il = l + 1e-6, ir = r - 1e-6, inear = n + 1e-6, ifar = f - 1e-6;
+  for (let i = 0; i < edges.length; i += 4)
+    if (crossesRect(edges[i]!, edges[i + 1]!, edges[i + 2]!, edges[i + 3]!, il, ir, inear, ifar)) return false;
+  return true;
 }
 
 const signedArea = (ring: readonly Point2[]): number =>
