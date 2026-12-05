@@ -99,6 +99,7 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
     const scene = drawnScene(yield* sceneSteps(project, furniture, includeDistricts, dressing));
     if (architecture) scene.dressedAs = architecture;
     scene.vehicleModels = vehicleModels;
+    if (transport.train?.trains) scene.trainSets = transport.train.trains;
     scene.dressed = inventory;
     // The agents' clothes are looks only: the session never builds with them.
     scene.mesh.outfits = societyOutfits(project, skin.characters);
