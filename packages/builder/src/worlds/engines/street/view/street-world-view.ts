@@ -15,6 +15,7 @@ import { roomLocator } from "../../../shared/view/street-rooms.ts";
 import { bindStreetDrop, streetToolbar, streetWorldLabels } from "../../../shared/view/street-world-navigation.ts";
 import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/street-scene.ts";
 import { drawnStreetModel } from "../three/street-drawing.ts";
+import { layOutStreets } from "../layout/street-paths-context.ts";
 import { cityFloorView, cutawayTarget, type StreetOverlay } from "./city-floor-view.ts";
 import { streetMapVisits } from "./street-map-visits.ts";
 import { cityTour, type CityTour } from "./city-tour.ts";
@@ -39,6 +40,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const art = dressedArchitecture(project, dressing.artSet) ?? (dressing.artSet !== "modern" && dressing.artSet !== "roman" ? dressing.artSet : undefined);
   const build = drawnStreetModel(skin, dressing, art);
   if (!build) throw new Error("No street scene for " + skin);
+  layOutStreets(project);
+  yield;
   const city = build(project);
   const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
   yield;

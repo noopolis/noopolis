@@ -3,7 +3,7 @@ import type { Society } from "@noopolis/model";
 import { streetLocator } from "../../../shared/layout/live-anchors.ts";
 import { streetNavigation } from "../../../shared/layout/street-site-navigation.ts";
 import { amsterdamMapLoaded, loadAmsterdamMap } from "./amsterdam-map-data.ts";
-import { amsterdamMapScene } from "./amsterdam-map-scene.ts";
+import { amsterdamMapLayout, amsterdamMapScene } from "./amsterdam-map-scene.ts";
 import { romanEmpireScene } from "./roman-empire-scene.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import type { StreetSceneBuilder } from "./street-models.ts";
@@ -33,6 +33,8 @@ export const streetSceneModel = (kind: string): StreetSceneBuilder | undefined =
 const mapped = (kind: string): boolean => kind === "amsterdam";
 export const streetDataReady = (project: Society): boolean => !mapped(sceneLayout(project)) || amsterdamMapLoaded();
 export const loadStreetData = (project: Society): Promise<void> => mapped(sceneLayout(project)) ? loadAmsterdamMap() : Promise.resolve();
+/** Lays a real-map world out ahead of its scene (kept for the page), so a view can build in two shorter steps. */
+export const layOutStreets = (project: Society): void => { if (mapped(sceneLayout(project))) amsterdamMapLayout(project); };
 
 // One compilation sees one immutable placement of doors, curbs, bays and roads.
 export function streetContext(project: Society): StreetContextReader {
