@@ -7,6 +7,8 @@ import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/mod
 import type { CharacterDressing, FurnitureDressing, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
 import { skins } from "../../../contract/skins.ts";
 import { amsterdamBackdrop, shellPaint } from "./amsterdam-backdrop.ts";
+import { trainShedBodies } from "./amsterdam-train-sheds.ts";
+import type { TrafficItem } from "../../../shared/three/scene-input.ts";
 import { amsterdamMap } from "../layout/amsterdam-map-data.ts";
 import { mapVisits, type MapVisits } from "../layout/amsterdam-map-visit.ts";
 import { streetMesh } from "../layout/city-blocks.ts";
@@ -17,7 +19,8 @@ import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import type { NeighborhoodLayout, StreetScene } from "../layout/street-scene.ts";
 
 // A real-map scene also opens any map building for a look inside (`visits`).
-export type DrawnStreetScene = StreetScene<CityMesh> & { visits?: MapVisits };
+// A real-map scene also carries the map buildings one may look into and its train sheds' steel and glass bodies.
+export type DrawnStreetScene = StreetScene<CityMesh> & { visits?: MapVisits; sheds?: TrafficItem[] };
 export type DrawnSceneBuilder = (project: Society, furniture?: boolean, includeDistricts?: boolean) => DrawnStreetScene;
 // A builder that also builds in steps pausing between parts of the scene.
 export type DrawnSceneModel = DrawnSceneBuilder & { inSteps(...args: Parameters<DrawnSceneBuilder>): WorkSteps<DrawnStreetScene> };
@@ -34,6 +37,7 @@ export function drawnScene(scene: StreetScene): DrawnStreetScene {
   if (drawn.mapSkip) {
     drawn.mesh.backdrop = amsterdamBackdrop(amsterdamMap(), drawn.mapSkip);
     drawn.visits = mapVisits(amsterdamMap(), drawn.mapSkip, shellPaint);
+    drawn.sheds = trainShedBodies(amsterdamMap());
   }
   return drawn;
 }

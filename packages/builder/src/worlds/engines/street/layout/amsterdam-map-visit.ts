@@ -169,7 +169,8 @@ function visit(map: AmsterdamMap, b: MapBuilding, paint: ShellPaint): MapVisit |
   shell.tag(id);
   // Walls reach at least the top floor's ceiling, so no roof lies across a floor (a train shed under the platforms).
   const roofline = frame.levels.at(-1) ?? top, raised = (piece: MapBuilding): number => Math.max(piece.top, roofline + .1);
-  if (b.parts?.length) drawParts(shell, b, pieces, roofline + .1, paint);
+  // A train shed is glass the view draws over the tracks (three/amsterdam-train-sheds.ts), not a part of the shell.
+  if (b.parts?.length) drawParts(shell, b, pieces.filter((piece) => !piece.shed), roofline + .1, paint);
   else drawMapBuilding(shell, { ...b, top: b.use === "houseboat" ? top : raised(b) }, ...paint(b));
   const [l, r, n, f] = frameBox(frame), x = (l + r) / 2, z = (n + f) / 2;
   const name = nameOf(map, b);
