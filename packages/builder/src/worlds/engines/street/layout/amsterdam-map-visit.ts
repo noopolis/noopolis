@@ -5,13 +5,14 @@
 // also its platform level). No one lives there: a visit is a view only and never reaches the simulation.
 import { citySolids } from "../../../shared/layout/city-solids.ts";
 import type { CitySolids, Material } from "../../../shared/layout/city-solids.ts";
-import { earClip, inFootprint, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { inFootprint, ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import { planFootprint, storeysOf } from "../../../shared/layout/footprint-plan.ts";
 import { frameBox } from "../../../shared/layout/place-frame.ts";
 import type { AmsterdamMap, MapBuilding } from "./amsterdam-map-data.ts";
 import { RESIDENT_SCALE, WALK_Y } from "./amsterdam-map-levels.ts";
 import { pickMapBuilding, prismOf, type Vec3 } from "./amsterdam-map-pick.ts";
 import { drawMapBuilding, eaveOf } from "./amsterdam-map-places.ts";
+import { drawParts, partEave, standsOn } from "./amsterdam-map-parts.ts";
 import { nearestOnRing } from "./amsterdam-map-plane.ts";
 import { room, spareRoom } from "./amsterdam-map-rooms.ts";
 import { grandStation, STATIONSPLEIN, stationFixtures } from "./amsterdam-map-station.ts";
@@ -148,7 +149,9 @@ function visit(map: AmsterdamMap, b: MapBuilding, paint: ShellPaint): MapVisit |
   const id = mapBuildingId(b.index), pieces = piecesOf(map, b), area = ringArea(outer);
   const top = b.use === "houseboat" ? prismOf(b)[1] : Math.max(...pieces.map((piece) => piece.top));
   const floor = b.use === "houseboat" ? prismOf(b)[0] + .04 : BASE + Math.min(...pieces.map((piece) => piece.base));
-  const eave = b.use === "houseboat" ? top : Math.max(...pieces.map(eaveOf));
+  // Storeys fill the parts on the ground up to their eaves; a lantern or spire on the roof adds none.
+  const grounded = pieces.filter((piece) => !standsOn(piece, pieces));
+  const eave = b.use === "houseboat" ? top : b.parts?.length ? Math.max(...grounded.map(partEave)) : Math.max(...pieces.map(eaveOf));
   const plan = planOf(b, storeysOf(floor, eave), area);
   const door = grandStation(b) ? nearestOnRing(STATIONSPLEIN, outer).at : streetDoor(map, b, pieces), kind = b.use === "house" || b.use === "houseboat" ? "house" : "office";
   const footprint = planFootprint({
@@ -162,7 +165,7 @@ function visit(map: AmsterdamMap, b: MapBuilding, paint: ShellPaint): MapVisit |
   shell.tag(id);
   // Walls reach at least the top floor's ceiling, so no roof lies across a floor (a train shed under the platforms).
   const roofline = frame.levels.at(-1) ?? top, raised = (piece: MapBuilding): number => Math.max(piece.top, roofline + .1);
-  if (b.parts?.length) drawParts(shell, b, pieces, raised, paint);
+  if (b.parts?.length) drawParts(shell, b, pieces, roofline + .1, paint);
   else drawMapBuilding(shell, { ...b, top: b.use === "houseboat" ? top : raised(b) }, ...paint(b));
   const [l, r, n, f] = frameBox(frame), x = (l + r) / 2, z = (n + f) / 2;
   const name = nameOf(map, b);
@@ -172,20 +175,4 @@ function visit(map: AmsterdamMap, b: MapBuilding, paint: ShellPaint): MapVisit |
     entrance: [door[0], WALK_Y, door[1]], anchor: [x, top + .4, z], unitSites: [], visit: plan.what,
   };
   return { building, shell };
-}
-
-// A building mapped in parts: each part's walls where they face out of the whole (not the walls between parts,
-// which would stand across its floors), up to `top`, and its roof.
-function drawParts(m: CitySolids, b: MapBuilding, pieces: readonly MapBuilding[], top: (piece: MapBuilding) => number, paint: ShellPaint): void {
-  for (const piece of pieces) {
-    const [wall, roof] = paint(piece), height = top(piece);
-    for (const ring of piece.rings) ring.forEach((a, i) => {
-      const c = ring[(i + 1) % ring.length]!, length = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      if (length < 1e-6) return;
-      const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, nx = (c[1] - a[1]) / length * .15, nz = -(c[0] - a[0]) / length * .15;
-      if (inFootprint([mx + nx, mz + nz], b.rings) && inFootprint([mx - nx, mz - nz], b.rings)) return;
-      m.face([[a[0], piece.base, a[1]], [c[0], piece.base, c[1]], [c[0], height, c[1]], [a[0], height, a[1]]], wall);
-    });
-    for (const [p, q, r] of earClip(piece.rings[0] ?? [])) m.face([[p[0], height, p[1]], [q[0], height, q[1]], [r[0], height, r[1]]], roof);
-  }
 }

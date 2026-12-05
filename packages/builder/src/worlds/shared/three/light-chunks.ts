@@ -24,5 +24,5 @@ vec2 lightAt(highp vec3 p){
   return ${glsl3 ? "texture" : "texture2D"}(lightMap,uv).rg*exp(-max(p.y-lightFloor,0.)*${glsl(FADE)});
 }
 // The light a surface of albedo 1 takes from a sample.
-vec3 lampLight(vec2 l){return LIGHT_LAMP*l.x*1.6+LIGHT_RED*l.y*2.2;}`;
+vec3 lampLight(vec2 l){return LIGHT_LAMP*l.x*1.3+LIGHT_RED*l.y*.85;}`;
 }
