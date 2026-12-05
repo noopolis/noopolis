@@ -19,33 +19,39 @@ export function lineIndex(lines: readonly (readonly Point2[])[], cell = 24): {
   // projectOnLine on line `line` when that line passes within `reach` of p (the same projection), else undefined.
   near(p: Point2, reach: number, line?: number): Projection | undefined;
 } {
-  const cells = new Map<string, number[]>(), segments: [line: number, segment: number][] = [];
+  // Cells by a number (the map spans far fewer than 2^13 cells a side), segments as line and segment index.
+  const cellKey = (i: number, j: number): number => (i + 4096) * 8192 + j + 4096;
+  const cells = new Map<number, number[]>(), segments: [line: number, segment: number][] = [];
   lines.forEach((points, line) => {
     for (let s = 0; s + 1 < points.length; s++) {
       const a = points[s]!, b = points[s + 1]!, id = segments.push([line, s]) - 1;
       for (let i = Math.floor(Math.min(a[0], b[0]) / cell); i <= Math.floor(Math.max(a[0], b[0]) / cell); i++)
         for (let j = Math.floor(Math.min(a[1], b[1]) / cell); j <= Math.floor(Math.max(a[1], b[1]) / cell); j++) {
-          const list = cells.get(i + "/" + j);
+          const list = cells.get(cellKey(i, j));
           if (list) list.push(id);
-          else cells.set(i + "/" + j, [id]);
+          else cells.set(cellKey(i, j), [id]);
         }
     }
   });
+  // The question each segment was last looked at for, so one crossing several cells is measured once.
+  const seen = new Uint32Array(segments.length);
+  let question = 0;
   return {
     near(p, reach, only) {
-      // Every segment within reach crosses a cell of the square around p; in segment order, the first nearest wins
-      // as it does along the whole line.
-      const found = new Set<number>();
+      // Every segment within reach crosses a cell of the square around p; as along the whole line, the nearest wins
+      // and, of equally near ones, the first in segment order.
+      question++;
+      let best: { at: Point2; t: number; distance: number } | undefined, bestId = -1;
       for (let i = Math.floor((p[0] - reach) / cell); i <= Math.floor((p[0] + reach) / cell); i++)
         for (let j = Math.floor((p[1] - reach) / cell); j <= Math.floor((p[1] + reach) / cell); j++)
-          for (const id of cells.get(i + "/" + j) ?? []) if (only === undefined || segments[id]![0] === only) found.add(id);
-      let best: Projection | undefined;
-      for (const id of [...found].sort((a, b) => a - b)) {
-        const [line, segment] = segments[id]!, points = lines[line]!;
-        const hit = projectOnSegment(p, points[segment]!, points[segment + 1]!);
-        if (!best || hit.distance < best.distance) best = { ...hit, segment };
-      }
-      return best && best.distance <= reach ? best : undefined;
+          for (const id of cells.get(cellKey(i, j)) ?? []) {
+            if (seen[id] === question || (only !== undefined && segments[id]![0] !== only)) continue;
+            seen[id] = question;
+            const [line, segment] = segments[id]!, points = lines[line]!;
+            const hit = projectOnSegment(p, points[segment]!, points[segment + 1]!);
+            if (!best || hit.distance < best.distance || (hit.distance === best.distance && id < bestId)) [best, bestId] = [hit, id];
+          }
+      return best && best.distance <= reach ? { ...best, segment: segments[bestId]![1] } : undefined;
     },
   };
 }
