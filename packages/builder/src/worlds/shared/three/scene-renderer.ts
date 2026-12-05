@@ -1,11 +1,11 @@
 // Draws a SceneFrame with three.js, in the frame's order: the backdrop's tiles (their walls through the facade
 // shader), the base model, district outlines and titles, moving bodies, each cutaway section with the robots seated
-// in it, the backdrop's ghosts, then the weather, all in the axis camera with one depth buffer. A backdrop tile is
+// in it, the backdrop's ghosts (a hair toward the viewer, so they never fight the walls and ground they lie on), then the weather, all in the axis camera with one depth buffer. A backdrop tile is
 // uploaded once and its arrays dropped; its buffers go when the frame hands the tile back, or on dispose.
 // A section below full opacity lays down its depth first and then blends its colour once over exactly
 // that depth, so a fading cover never shows its own trim through a wall.
 import { LineSegments, Matrix4, Mesh, Scene, type BufferGeometry, type Material, type Object3D } from "three";
-import { AxisCamera } from "./axis-camera.ts";
+import { AxisCamera, towardViewer } from "./axis-camera.ts";
 import { createSurface, type GpuMemory } from "./surface.ts";
 import { AtmosphereDraws } from "./atmosphere-draws.ts";
 import { SkyDraws } from "./sky-draws.ts";
@@ -27,6 +27,9 @@ export interface SceneRenderer {
 }
 
 const modelLayout = [["position", 3], ["color", 3]] as const;
+// How far toward the viewer the ghosts draw, in units: their faces and contours lie exactly on the walls and ground
+// of the solid city around them and would otherwise fight those for every pixel.
+const GHOST_LIFT = 0.02;
 // Frames a model may go undrawn before its buffers are released.
 const keptFrames = 30;
 
@@ -44,7 +47,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [];
   let usedMeshes = 0, usedLines = 0;
 
-  const identity = new Matrix4();
+  const identity = new Matrix4(), lifted = new Matrix4();
   function emit(geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
     const object = line ? (lines[usedLines++] ??= fresh(new LineSegments())) : (meshes[usedMeshes++] ??= fresh(new Mesh()));
     object.geometry = geometry;
@@ -96,8 +99,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (!held) continue;
       const [plain, walls] = held, pick = (ranges: VertexRanges, count: number, spans: readonly Span[]): BufferGeometry[] =>
         ghost ? spans.map(([from, to]) => ranges.range(from, to - from)) : around(ranges, count, spans);
-      for (const part of pick(plain, tile.flats, flats)) emit(part, flat);
-      if (walls) for (const part of pick(walls, tile.facades, facades)) emit(part, wall);
+      const place = ghost ? lifted : identity;
+      for (const part of pick(plain, tile.flats, flats)) emit(part, flat, false, place);
+      if (walls) for (const part of pick(walls, tile.facades, facades)) emit(part, wall, false, place);
     }
   }
   // The hovered district's wash blends over the ground, its line and every title draw solid; each title
@@ -172,8 +176,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const section of frame.layers) layer(section);
       const ghosts = frame.backdrop?.ghosts;
       if (ghosts) {
+        towardViewer(frame.view, GHOST_LIFT, lifted);
         backdropTiles(ghosts.tiles, true);
-        if (ghosts.lines?.length) emit(whole(ghosts.lines), materials.ghost(true), true);
+        if (ghosts.lines?.length) emit(whole(ghosts.lines), materials.ghost(true), true, lifted);
       }
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
