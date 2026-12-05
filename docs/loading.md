@@ -17,9 +17,11 @@ sits in front of the shell, and no full-screen loading state exists.
    (`data-world-layer="meshes"`). The street engine mounts in steps that yield to the page between them (the drawn
    scene, the WebGL context, its drawing buffer, the vertex array, then the controls with the first frame), so no
    step of the mount is a long task of its own; nothing on screen changes before the last step.
-5. **Agents and vehicles.** Drawn from the first observed live frame (`data-live-tick`).
-6. **Simulation.** The session input compiles on a worker once the layout is in, while the meshes mount (the same function the page
-   would run, byte-identical for every registry entry); a built worker keeps compiled inputs in IndexedDB, so a
+5. **Agents and vehicles.** Drawn from the first observed live frame (`data-live-tick`). Until then the world is
+   lit as the session opens (`openingDaylight` in the model: night, dawn, day or dusk, lamps on or off), so that
+   frame changes no lighting.
+6. **Simulation.** The session input compiles on a worker once the layout is in, while the meshes mount (the same
+   function the page would run, byte-identical for every registry entry); a built worker keeps compiled inputs in IndexedDB, so a
    second visit skips the compile. The Simfile and Spawnfile engines download meanwhile and a worker starts
    reading them.
 
@@ -136,3 +138,24 @@ Worst main-thread task over five Canal Metropolis loads (`.local/` script), medi
 The first WebGL context in a fresh browser on SwiftShader takes about 2 s in one call, before and after; it is
 the browser's and cannot be split. `app-shell-browser.test.ts` holds the longest task under 16 runs of a reference
 workload timed in the same page: now 3.5 to 7.6 runs, and 35 to 51 with the session compiled on the main thread.
+
+### Amsterdam (fourth pass)
+
+The real-map city opened slowly: its layout was built on the main thread and again on the worker (about 1.3 s
+each, half of it planning 40 buildings' floors), the session compiled only after the mount, and the first live
+frame switched the city from neutral light to night. Static site, headless Chrome on an M-series Mac under load,
+median of three to five fresh visits (`.local/` scripts, not committed):
+
+| Amsterdam | First map | First live tick | Longest task |
+|---|---|---|---|
+| Before | 2029 | 4232 | 1656 |
+| After | 1273 | 1706 | 415 |
+
+- A building's floors are planned when it is opened or the session seats its people (`lazyFootprint`); its windows
+  follow the storeys its height holds. Footprint grids are kept by layout and ring, rectangle tests run on flat
+  edges, street frontage uses a segment grid and shortest paths keep their costs in flat arrays.
+- One layout per design and thread (`amsterdamMapLayout`): the preview, the view and any other scene on the page
+  share it, and the mount lays it out in a step of its own.
+- The session compiles once the layout is in, while the meshes mount; the worker no longer parses back the world
+  it just wrote. Canal Metropolis plays sooner too (515 to 366 ms).
+- Each live tick works out its vitals once for the frame and the points of view.
