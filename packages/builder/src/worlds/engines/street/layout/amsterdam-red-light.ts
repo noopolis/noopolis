@@ -1,5 +1,6 @@
 // The red-light windows of De Wallen and the Singel: the footprint edges of houses and shops that front one of the
 // red-light streets. The view's backdrop lights their ground floors red after dusk.
+import { finishSteps, type Steps } from "../../../contract/steps.ts";
 import type { AmsterdamMap, MapBuilding, MapWay } from "./amsterdam-map-data.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -75,6 +76,11 @@ export function frontsSegment(a: Point2, b: Point2, segments: readonly Segment[]
 
 /** Building index to the outline edges (index i is the edge from point i to i + 1) that front a red-light street. */
 export function redLightFronts(map: AmsterdamMap): Map<number, Set<number>> {
+  return finishSteps(redLightFrontsInSteps(map));
+}
+
+// The same, pausing every few thousand buildings.
+export function* redLightFrontsInSteps(map: AmsterdamMap): Steps<Map<number, Set<number>>> {
   const segments = redLightSegments(map), fronts = new Map<number, Set<number>>();
   if (!segments.length) return fronts;
   const reach = FRONT_REACH + 1;
@@ -82,7 +88,9 @@ export function redLightFronts(map: AmsterdamMap): Map<number, Set<number>> {
   for (const s of segments)
     for (const [x, z] of s) [l, r, n, f] = [Math.min(l, x), Math.max(r, x), Math.min(n, z), Math.max(f, z)];
   const near = (b: MapBuilding): boolean => b.box[0] <= r + reach && b.box[1] >= l - reach && b.box[2] <= f + reach && b.box[3] >= n - reach;
-  for (const building of map.buildings) {
+  yield;
+  for (const [index, building] of map.buildings.entries()) {
+    if (index % 3000 === 2999) yield;
     if (!RED_USES.has(building.use) || building.outline || !near(building)) continue;
     const ring = building.rings[0] ?? [];
     const [bl, br, bn, bf] = building.box;

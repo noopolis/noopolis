@@ -7,17 +7,17 @@
 import type { AmsterdamMap, MapBuilding, MapCover } from "../layout/amsterdam-map-data.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import type { LightMap, TileBox } from "../../../shared/three/map-tiles.ts";
-import { redLightFronts } from "../layout/amsterdam-red-light.ts";
+import { redLightFrontsInSteps } from "../layout/amsterdam-red-light.ts";
 import { DetailIndex } from "./amsterdam-detail-index.ts";
 import { skippedBuilding } from "./amsterdam-backdrop-buildings.ts";
 import { blockRing } from "./amsterdam-backdrop-blocks.ts";
 import { bakeLight } from "./amsterdam-backdrop-light.ts";
 import type { GroundParts } from "./amsterdam-ground.ts";
-import { coverLookup, junctionsOf, type CoverAt } from "./amsterdam-ground-ways.ts";
+import { coverLookup, junctionsInSteps, type CoverAt } from "./amsterdam-ground-ways.ts";
 
 export const GROUND_TILE = 192, HOUSE_TILE = 96;
 // Buildings indexed per step.
-const CHUNK = 1500;
+const CHUNK = 400;
 
 export interface GroundItems extends GroundParts {
   water: number[]; cover: number[]; ways: number[]; rails: number[]; junctions: GroundParts["junctions"][number][]; trees: number[];
@@ -164,7 +164,7 @@ export class BackdropIndex {
     map.rails.forEach((rail, i) => { if (rail.points.length >= 2) ground(boxOf(rail.points, 1.5)).rails.push(i); });
     yield;
     // A junction's corners reach a carriageway and its sidewalk past the point.
-    for (const junction of junctionsOf(map.ways)) ground(boxOf([junction.at], 6)).junctions.push(junction);
+    for (const junction of yield* junctionsInSteps(map.ways)) ground(boxOf([junction.at], 6)).junctions.push(junction);
     yield;
     // A crown reaches 1.7 units round its trunk.
     map.trees.forEach((tree, i) => {
@@ -174,13 +174,15 @@ export class BackdropIndex {
       ground(boxOf([tree], 0.5)).trees.push(i);
     });
     yield;
-    this.red = redLightFronts(map);
+    this.red = yield* redLightFrontsInSteps(map);
     yield;
-    this.detail = new DetailIndex(map);
+    const detail = new DetailIndex(map, true);
+    yield* detail.filing();
+    this.detail = detail;
     yield;
-    this.detail.indexRoads();
+    yield* detail.roadSteps();
     yield;
-    this.detail.indexQuays();
+    yield* detail.quaySteps();
     yield;
     this.light = bakeLight(map, this.red);
   }

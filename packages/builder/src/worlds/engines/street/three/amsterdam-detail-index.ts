@@ -1,6 +1,7 @@
 // Which parts of the Amsterdam map each detail tile draws. Lines are cut into pieces no longer than STEP and each
 // piece belongs to the tile holding its middle, so a tile draws a line only near itself and no piece twice; points
 // belong to the tile they stand in, and a platform to the tile of its middle (the tile's box grows to hold it).
+import { finishSteps, type Steps } from "../../../contract/steps.ts";
 import { WAY_TUNNEL } from "../layout/amsterdam-map-format.ts";
 import type { AmsterdamMap, MapBarrier, MapBox, MapCover, MapFurniture, MapRail, MapWay } from "../layout/amsterdam-map-data.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
@@ -84,29 +85,46 @@ export class DetailIndex {
   private readonly meetings = new Map<number, Point2[]>();
   private readonly roads = new Map<number, [line: number, segment: number][]>();
   private readonly quaySegments = new Map<number, [line: number, segment: number][]>();
-  private roadsIndexed = false;
-  private quaysIndexed = false;
+  private readonly filed: Steps<void>;
+  private roading: Steps<void> | null = null;
+  private quaying: Steps<void> | null = null;
   // Which side of each quay line the water lies on: 1 left, -1 right.
   readonly quayWater: number[] = [];
   private readonly tiles = new Map<number, TileItems>();
 
-  constructor(map: AmsterdamMap) {
+  // Files every line and item into its tile at once, or (`inSteps`) in the steps `filing()` hands out.
+  constructor(map: AmsterdamMap, inSteps = false) {
     this.map = map;
     ({ left: this.left, near: this.near, columns: this.columns, rows: this.rows } = tileGrid(map.bounds));
     this.ways = map.ways.filter((way) => !(way.flags & WAY_TUNNEL) && way.points.length > 1);
-    this.wayLines = this.ways.map((way) => lineOf(way.points));
+    this.wayLines = [];
     this.rails = map.rails.filter((rail) => rail.kind !== "metro" && !(rail.flags & WAY_TUNNEL) && rail.points.length > 1);
-    this.railLines = this.rails.map((rail) => lineOf(rail.points));
+    this.railLines = [];
     this.barriers = map.barriers.filter((barrier) => barrier.points.length > 1);
-    this.barrierLines = this.barriers.map((barrier) => lineOf(barrier.points));
+    this.barrierLines = [];
+    this.filed = this.file();
+    if (!inSteps) finishSteps(this.filed);
+  }
+
+  // The steps that file the lines and items; each runs a few milliseconds.
+  *filing(): Steps<void> {
+    while (!this.filed.next().done) yield;
+  }
+
+  private *file(): Steps<void> {
+    const { map } = this, lines = (from: readonly { points: Point2[] }[], into: Line[]) => paced(from, (item) => into.push(lineOf(item.points)));
+    yield* lines(this.ways, this.wayLines);
+    yield* lines(this.rails, this.railLines);
+    yield* lines(this.barriers, this.barrierLines);
     for (const rings of map.water)
       rings.forEach((ring, i) => {
         if (ring.length < 3) return;
         this.quayLines.push(lineOf([...ring, ring[0]!]));
         this.quayWater.push((signedArea(ring) > 0) === (i === 0) ? 1 : -1);
       });
-    const own = (lines: readonly Line[], pick: (items: TileItems) => Owned[]): void =>
-      lines.forEach(({ points }, line) => {
+    yield;
+    const own = (lines: readonly Line[], pick: (items: TileItems) => Owned[]): Steps<void> =>
+      paced(lines, ({ points }, line) => {
         for (let i = 0; i + 1 < points.length; i++) {
           const a = points[i]!, b = points[i + 1]!, items = this.itemsAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
           if (!items) continue;
@@ -115,10 +133,10 @@ export class DetailIndex {
           else list.push({ line, segments: [i] });
         }
       });
-    own(this.wayLines, (items) => items.ways);
-    own(this.railLines, (items) => items.rails);
-    own(this.barrierLines, (items) => items.barriers);
-    own(this.quayLines, (items) => items.quays);
+    yield* own(this.wayLines, (items) => items.ways);
+    yield* own(this.railLines, (items) => items.rails);
+    yield* own(this.barrierLines, (items) => items.barriers);
+    yield* own(this.quayLines, (items) => items.quays);
     for (const item of map.furniture) this.itemsAt(item.at[0], item.at[1])?.furniture.push(item);
     for (const cover of map.cover) {
       if (cover.kind !== "platform") continue;
@@ -177,12 +195,29 @@ export class DetailIndex {
     return best;
   }
 
-  // Indexes where ways meet and the carriageways' segments, on first use or as a step of its own.
+  // Indexes where ways meet and the carriageways' segments, on first use (finishing what steps began) or in steps.
   indexRoads(): void {
-    if (this.roadsIndexed) return;
-    this.roadsIndexed = true;
+    finishSteps(this.roadSteps());
+  }
+
+  *roadSteps(): Steps<void> {
+    const steps = (this.roading ??= this.indexingRoads());
+    while (!steps.next().done) yield;
+  }
+
+  // Indexes the quays' segments, on first use or in steps.
+  indexQuays(): void {
+    finishSteps(this.quaySteps());
+  }
+
+  *quaySteps(): Steps<void> {
+    const steps = (this.quaying ??= fileSegments(this.quaySegments, this.quayLines, () => true));
+    while (!steps.next().done) yield;
+  }
+
+  private *indexingRoads(): Steps<void> {
     const seen = new Map<number, number>();
-    this.ways.forEach((way, n) => {
+    yield* paced(this.ways, (way, n) => {
       for (const [x, z] of way.points) {
         const key = cellKey(Math.round(x * 10), Math.round(z * 10)), first = seen.get(key);
         if (first === undefined) seen.set(key, n);
@@ -192,14 +227,7 @@ export class DetailIndex {
         }
       }
     });
-    fileSegments(this.roads, this.wayLines, (n) => DRIVABLE.has(this.ways[n]!.kind));
-  }
-
-  // Indexes the quays' segments, on first use or as a step of its own.
-  indexQuays(): void {
-    if (this.quaysIndexed) return;
-    this.quaysIndexed = true;
-    fileSegments(this.quaySegments, this.quayLines, () => true);
+    yield* fileSegments(this.roads, this.wayLines, (n) => DRIVABLE.has(this.ways[n]!.kind));
   }
 
   // The nearest carriageway segment within `reach` of a point but on line `skip`.
@@ -267,8 +295,8 @@ function file<T>(cells: Map<number, T[]>, key: number, item: T): void {
 }
 
 // Each segment of the lines `keep` accepts, filed under every cell its box meets.
-function fileSegments(cells: Map<number, [number, number][]>, lines: readonly Line[], keep: (n: number) => boolean): void {
-  lines.forEach(({ points }, n) => {
+function* fileSegments(cells: Map<number, [number, number][]>, lines: readonly Line[], keep: (n: number) => boolean): Steps<void> {
+  yield* paced(lines, ({ points }, n) => {
     if (!keep(n)) return;
     for (let i = 0; i + 1 < points.length; i++) {
       const [ax, az] = points[i]!, [bx, bz] = points[i + 1]!;
@@ -276,6 +304,15 @@ function fileSegments(cells: Map<number, [number, number][]>, lines: readonly Li
         for (let z = Math.floor(Math.min(az, bz) / ROAD_CELL); z <= Math.floor(Math.max(az, bz) / ROAD_CELL); z++) file(cells, cellKey(x, z), [n, i]);
     }
   });
+}
+
+// Visits each item, pausing every PACE items.
+const PACE = 600;
+function* paced<T>(items: readonly T[], visit: (item: T, index: number) => void): Steps<void> {
+  for (let i = 0; i < items.length; i++) {
+    visit(items[i]!, i);
+    if (i % PACE === PACE - 1) yield;
+  }
 }
 
 // Whether a point lies inside a ring (even-odd rule).
