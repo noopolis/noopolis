@@ -72,8 +72,14 @@ export interface StreetLive {
 
 export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite): StreetLive {
   const layer = liveLayer(canvas, project), lookup = streetLocator(city, project, resolve);
-  // The floors people stay on are worked out while the page is idle, so the first frame finds them ready.
-  const preparing = lookup.prepare();
+  // The floors people stay on and the ground the weather falls on are worked out while the page is idle, so the first
+  // frame finds them ready.
+  let surface: ReturnType<typeof streetWeatherSurface> | undefined;
+  const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
+  const preparing = (function* () {
+    yield* lookup.prepare();
+    weatherSurface();
+  })();
   let idle = globalThis.requestIdleCallback?.(function prepare(deadline) {
     do if (preparing.next().done) return; while (deadline.timeRemaining() > 8);
     idle = requestIdleCallback(prepare);
@@ -208,7 +214,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         return air;
       }
       // A resident stands about 1.75 m tall, so the scene's resident scale gives metres per unit.
-      if (frame.weather) weather ??= createCityWeather({ ...streetWeatherSurface(city), seed: project.id, unit: 1.75 / scale });
+      if (frame.weather) weather ??= createCityWeather({ ...weatherSurface(), seed: project.id, unit: 1.75 / scale });
       const weathered = frame.weather && weather ? weather(frame, camera) : null;
       const lamps = streetLamps(frame.daylight);
       if (!weathered && !lamps.count) return null;
