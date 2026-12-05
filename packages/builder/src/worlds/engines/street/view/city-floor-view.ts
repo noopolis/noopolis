@@ -83,7 +83,8 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
     place = target;
     const baseAmount = cutawayAmount(target, camera, streetScale);
     const amount = forceOpen && target && target.kind !== "park" ? Math.max(baseAmount, 1) : baseAmount;
-    nav.sync(target?.id ?? "", level, target?.plan.floors.length || 0, amount > 0.72);
+    // A building that is not opening has no floors to step through yet: its floors are planned once it opens.
+    nav.sync(target?.id ?? "", level, amount ? target?.plan.floors.length || 0 : 0, amount > 0.72);
     if (!target || !amount) {
       outlines(camera, []);
       if (labels) labels.style.opacity = "1";
