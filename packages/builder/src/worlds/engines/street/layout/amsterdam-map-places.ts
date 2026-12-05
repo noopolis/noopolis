@@ -5,46 +5,40 @@ import { parcelSeed } from "../../../shared/layout/city-parcels.ts";
 import { earClip, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import type { AmsterdamMap, MapBuilding } from "./amsterdam-map-data.ts";
 import { GROUND_Y } from "./amsterdam-map-levels.ts";
+import { drawRidgeRoof, ridgeOver } from "./amsterdam-map-roofs.ts";
 import { drawWindows } from "./amsterdam-map-windows.ts";
 import { amsterdamBrick } from "./skin-amsterdam.ts";
-import type { Point2, Point3 } from "./street-path-types.ts";
+import type { Point2 } from "./street-path-types.ts";
 
 const stone = "#d6cbb6", slate = "#3b3f45", door = "#2a3a30";
 
-// Small houses with no flat roof mapped get a gable along their long side, rising from the eave.
-function gable(b: MapBuilding): { box: ReturnType<typeof orientedBox>; rise: number } | null {
+// Small houses with no flat roof mapped get a gable along their long side, rising this far from the eave.
+function gable(b: MapBuilding): number | null {
   const outer = b.rings[0] ?? [];
   if (!((b.use === "house" || b.use === "shop") && b.roof !== "flat" && ringArea(outer) < 140 && b.top > 2)) return null;
-  const box = orientedBox(outer);
-  return { box, rise: Math.min(2.2, (box.hi[1] - box.lo[1]) * .55) };
+  const { lo, hi } = orientedBox(outer);
+  return Math.min(2.2, (hi[1] - lo[1]) * .55);
 }
 
 /** The height of a map building's walls: its top, less the gable a small house wears. */
-export const eaveOf = (b: MapBuilding): number => b.top - (gable(b)?.rise ?? 0);
+export const eaveOf = (b: MapBuilding): number => b.top - (gable(b) ?? 0);
 
 /** One map building's walls and roof. */
 export function drawMapBuilding(m: CitySolids, b: MapBuilding, wall: Material, roof: Material = slate): void {
   const outer = b.rings[0] ?? [];
   if (outer.length < 3) return;
-  const roofed = gable(b), box = roofed?.box ?? null;
-  const eave = b.top - (roofed?.rise ?? 0);
+  const rise = gable(b), eave = b.top - (rise ?? 0);
   for (const ring of b.rings) for (let i = 0; i < ring.length; i++) {
     const [ax, az] = ring[i]!, [bx, bz] = ring[(i + 1) % ring.length]!;
     m.face([[ax, b.base, az], [bx, b.base, bz], [bx, eave, bz], [ax, eave, az]], wall);
   }
-  if (!box) {
+  if (rise === null) {
     for (const [a, c, d] of earClip(outer)) m.face([[a[0], b.top, a[1]], [c[0], b.top, c[1]], [d[0], b.top, d[1]]], roof);
     return;
   }
-  const { u, v, lo, hi } = box;
-  const p = (a: number, c: number, y: number): Point3 => [u[0] * a + v[0] * c, y, u[1] * a + v[1] * c];
-  const mid = (lo[1] + hi[1]) / 2;
-  // The eave plate covers the footprint; the roof planes and gables stand on the oriented box.
+  // The eave plate closes the footprint under the roof, which stands on the footprint alone.
   for (const [a, c, d] of earClip(outer)) m.face([[a[0], eave, a[1]], [c[0], eave, c[1]], [d[0], eave, d[1]]], wall);
-  m.face([p(lo[0], lo[1], eave), p(hi[0], lo[1], eave), p(hi[0], mid, b.top), p(lo[0], mid, b.top)], roof);
-  m.face([p(lo[0], hi[1], eave), p(lo[0], mid, b.top), p(hi[0], mid, b.top), p(hi[0], hi[1], eave)], roof);
-  for (const end of [lo[0], hi[0]]) m.face([p(end, lo[1], eave), p(end, hi[1], eave), p(end, mid, b.top)], wall);
-  m.face([p(lo[0], mid, b.top + .06), p(hi[0], mid, b.top + .06), p(hi[0], mid, b.top - .02), p(lo[0], mid, b.top - .02)], stone);
+  drawRidgeRoof(m, b.rings, ridgeOver(outer, eave, rise), wall, roof, stone);
 }
 
 /** A place's building, or its parts, tagged with the place id, with windows on the storeys at `levels` (its floors)
