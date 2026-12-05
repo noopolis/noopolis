@@ -5,8 +5,9 @@
 // and adopts them (`adoptMapLayoutPart`); Node and workers work them out in place. Either way one path builds it.
 import type { Society } from "@noopolis/model";
 import { cityPlaces } from "../../../shared/layout/city-layout.ts";
-import { lazyFootprint, type FootprintPlan, type LazyFootprint } from "../../../shared/layout/footprint-plan.ts";
-import { isBuildingLayout } from "../../../shared/layout/interior-types.ts";
+import { footprintGrid, lazyFootprint, type FootprintPlan, type LazyFootprint } from "../../../shared/layout/footprint-plan.ts";
+import { isBuildingLayout, type InteriorFinish } from "../../../shared/layout/interior-types.ts";
+import { homePlan } from "./amsterdam-homes.ts";
 import { amsterdamMap, type AmsterdamMap, type MapBuilding, type MapWay } from "./amsterdam-map-data.ts";
 import { WAY_TUNNEL } from "./amsterdam-map-format.ts";
 import { RESIDENT_SCALE, WALK_Y } from "./amsterdam-map-levels.ts";
@@ -18,6 +19,7 @@ import { mainNetwork, simplifiedWays } from "./amsterdam-map-simplify.ts";
 import { mapSites, stopGroups, type MapSite } from "./amsterdam-map-sites.ts";
 import { STATIONSPLEIN } from "./amsterdam-map-station.ts";
 import { tramLine } from "./amsterdam-map-trams.ts";
+import { amsterdamInteriorFinish } from "./skin-amsterdam-interiors.ts";
 import { packNetwork, unpackNetwork, type PackedNetwork } from "./street-network.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import type { StreetBuilding, StreetRoom, StreetScene } from "./street-scene.ts";
@@ -38,6 +40,8 @@ export interface PlacedSite {
   stay?: Point2 | undefined;
   plan: StreetBuilding["plan"];
   footprint?: LazyFootprint<StreetRoom> | undefined;
+  // What a home's interior is dressed in.
+  finish?: InteriorFinish | undefined;
 }
 
 // Everything a design's map layout works out that no drawing changes: the sites, doors, networks and floors.
@@ -129,11 +133,14 @@ function assemble(project: Society, map: AmsterdamMap, data: MapLayoutData): Map
     const floors = nave ? [[{ type: "nave", name: "Nave", people: [], share: 6 }, ...plan.floors[0] ?? []]]
       : place.use === "city-hall" ? plan.floors.map((rooms) => rooms.map(greatHall)) : plan.floors;
     // Its floors are planned when the building is opened or the session seats its people, not as the world lays out.
-    const footprint = site.building && !open && !isBuildingLayout(place.plan) ? lazyFootprint({
-      rings: site.building.rings, door: door.face.at, base: .34, eave: eaveOf(site.building), kind: place.kind, scale: RESIDENT_SCALE, floors,
-      spare: (floor, slot) => spareRoom(place.use, place.kind, floor, slot), ...(nave && { storeys: 1, rows: 1 as const }),
+    const shape = site.building && { rings: site.building.rings, door: door.face.at, base: .34, eave: eaveOf(site.building), kind: place.kind, scale: RESIDENT_SCALE };
+    // A household's home is laid out as the kind of house it stands in, its bedrooms where that house keeps them.
+    const home = shape && place.kind === "house" && !nave && !isBuildingLayout(place.plan) ? homePlan(site.building!, footprintGrid(shape), floors.flat()) : undefined;
+    const footprint = shape && !open && !isBuildingLayout(place.plan) ? lazyFootprint({
+      ...shape, floors: home?.floors ?? floors,
+      spare: home?.spare ?? ((floor, slot) => spareRoom(place.use, place.kind, floor, slot)), ...(nave && { storeys: 1, rows: 1 as const }),
     }, floorsOnTheWay) : undefined;
-    return [{ site, ...door, plan, footprint }];
+    return [{ site, ...door, plan, footprint, ...(home && { finish: amsterdamInteriorFinish(home.type) }) }];
   });
   return { map, districts, sites, placed, streetPaths: unpackNetwork(data.network), skip: new Set(data.skip), landmarks: data.landmarks };
 }
