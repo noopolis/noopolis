@@ -12,6 +12,9 @@ export type { CitySolids, Lamp, Material, MeshFace, MeshOwner, MeshSink, Paint, 
 export interface CityMesh extends CitySolids {
   readonly vertices: number[];
   readonly figures: Map<string, [number, number][]>;
+  // Derives the buffers of up to `faces` more faces ahead of a read, for a caller that spreads the work over steps;
+  // true once every face is in.
+  deriveVertices(faces: number): boolean;
   // A body model's reach from its origin, set by the robot and vehicle builders for culling.
   radius?: number;
   // The outfit a skin dresses each agent in, by person id, for the detailed bodies drawn over this scene.
@@ -44,9 +47,9 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
   if ("vertices" in solids) return solids as T & CityMesh;
   const vertices: number[] = [], figures = new Map<string, [number, number][]>();
   let done = 0;
-  const update = (): void => {
-    const { faces } = solids;
-    for (; done < faces.length; done++) {
+  const update = (limit = Infinity): boolean => {
+    const { faces } = solids, end = Math.min(faces.length, done + limit);
+    for (; done < end; done++) {
       const face = faces[done];
       if (!face) continue;
       const { points, figure } = face;
@@ -71,10 +74,12 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
         corner(points[i + 1]!);
       }
     }
+    return done >= faces.length;
   };
   return Object.defineProperties(solids, {
     vertices: { get: (): number[] => (update(), vertices) },
     figures: { get: (): Map<string, [number, number][]> => (update(), figures) },
+    deriveVertices: { value: update },
   }) as T & CityMesh;
 }
 
