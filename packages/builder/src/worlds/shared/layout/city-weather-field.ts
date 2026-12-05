@@ -68,21 +68,23 @@ export function weatherMap(domain: readonly number[], centre: readonly number[],
   const seen = new Float64Array(64);
   let known = 0, fresh = true;
 
+  // A front or shower that moved less than a quarter texel keeps the map: they sweep a little every frame.
+  const nudge = .25 * Math.min(dx, dz) * km;
   function signature(r: WeatherReading): boolean {
     let k = 0, same = !fresh;
-    const put = (v: number | undefined): void => {
+    const put = (v: number | undefined, tolerance = 0): void => {
       const value = v ?? -1;
-      if (seen[k] !== value) { same = false; seen[k] = value; }
+      if (!(Math.abs((seen[k] ?? NaN) - value) <= tolerance)) { same = false; seen[k] = value; }
       k++;
     };
     put(r.cloud); put(r.rain); put(r.wet); put(r.cover); put(r.deck); put(r.drizzle);
     const f = r.front;
-    put(f ? 1 : 0); put(f?.heading); put(f?.edge); put(f?.width); put(f?.rate);
+    put(f ? 1 : 0); put(f?.heading); put(f?.edge, nudge); put(f?.width, nudge); put(f?.rate, .02);
     const cells = r.cells;
     put(cells?.length ?? 0);
     if (cells) for (let i = 0; i < cells.length && k + 4 <= seen.length; i++) {
       const c = cells[i];
-      put(c?.x); put(c?.z); put(c?.radius); put(c?.rate);
+      put(c?.x, nudge); put(c?.z, nudge); put(c?.radius, nudge); put(c?.rate, .02);
     }
     if (k !== known) same = false;
     known = k; fresh = false;
@@ -145,7 +147,8 @@ export function weatherMap(domain: readonly number[], centre: readonly number[],
     rainAt: (x, z) => sample(1, x, z),
     wetAt: (x, z) => sample(4, x, z),
     update(reading, k) {
-      if (!signature(reading)) fill(reading);
+      // A jump in time lays the reading exactly, so the same frame always draws the same map.
+      if (!signature(reading) || k >= 1) fill(reading);
       let moved = false;
       for (let i = 0; i < shown.length; i++) {
         const from = shown[i] ?? 0, to = target[i] ?? 0;
