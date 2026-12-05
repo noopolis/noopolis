@@ -53,7 +53,7 @@ test("puddles and wet darkening lie where the band has passed, not ahead of it",
   const forecast = createCityWeather({ ...city, inside: () => true }), streams = need(forecast(frame({ ...front, wet: 0 })));
   const sky = need(streams.sky), size = sky.map.size, [x0 = 0, , width = 1] = sky.domain;
   // Wet bytes by column across the map, from west to east, along the middle row.
-  const row = Array.from({ length: size }, (_, i) => [km(x0 + (i + .5) * width / size), (sky.map.wet[(size >> 1) * size + i] ?? 0) / 255]);
+  const row = Array.from({ length: size }, (_, i) => [km(x0 + (i + .5) * width / size), (sky.map.wet[((size >> 1) * size + i) * 2] ?? 0) / 255]);
   assert.ok(row.filter(([x]) => (x ?? 0) > .3).every(([, w]) => w === 0), "ahead of the band the ground is dry");
   assert.ok(row.some(([x, w]) => (x ?? 0) < -.3 && (w ?? 0) > .6), "under the band it is soaked");
   assert.ok(sky.wet > 0);

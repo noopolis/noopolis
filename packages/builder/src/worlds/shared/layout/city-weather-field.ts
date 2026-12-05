@@ -10,7 +10,7 @@ export interface WeatherTexels {
   size: number;
   // Four bytes a texel, row by row from the domain's back left corner: cover, rain, deck share, tower.
   air: Uint8Array;
-  // One byte a texel: wet ground.
+  // Two bytes a texel: wet ground, and land under the sky (clouds thin out past the map's edge).
   wet: Uint8Array;
   revision: number;
 }
@@ -107,7 +107,7 @@ export function weatherMap(domain: readonly number[], centre: readonly number[],
         part.front = undefined; part.cells = cells;
         tower = clamp((weatherAt(part, x, z, spot).cover - background) / room);
       }
-      target[o] = cover * (land[k] ?? 0);
+      target[o] = cover;
       target[o + 1] = rain;
       target[o + 2] = deck * (1 - tower);
       target[o + 3] = tower;
@@ -123,7 +123,7 @@ export function weatherMap(domain: readonly number[], centre: readonly number[],
       const cover = shown[o] ?? 0, rain = shown[o + 1] ?? 0, wet = shown[o + 4] ?? 0;
       map.air[a] = Math.round(clamp(cover) * 255); map.air[a + 1] = Math.round(clamp(rain) * 255);
       map.air[a + 2] = Math.round(clamp(shown[o + 2] ?? 0) * 255); map.air[a + 3] = Math.round(clamp(shown[o + 3] ?? 0) * 255);
-      map.wet[k] = Math.round(clamp(wet) * 255);
+      map.wet[k * 2] = Math.round(clamp(wet) * 255); map.wet[k * 2 + 1] = Math.round(clamp(land[k] ?? 0) * 255);
       maxRain = Math.max(maxRain, rain); maxWet = Math.max(maxWet, wet); sumRain += rain; sumCover += cover * (land[k] ?? 0);
     }
     let landed = 0;
@@ -140,7 +140,7 @@ export function weatherMap(domain: readonly number[], centre: readonly number[],
   }
 
   const map: WeatherMap = {
-    size, air: new Uint8Array(n * 4), wet: new Uint8Array(n), revision: 0,
+    size, air: new Uint8Array(n * 4), wet: new Uint8Array(n * 2), revision: 0,
     maxRain: 0, meanRain: 0, maxWet: 0, meanCover: 0,
     rainAt: (x, z) => sample(1, x, z),
     wetAt: (x, z) => sample(4, x, z),

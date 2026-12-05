@@ -44,8 +44,10 @@ test("the cloud layer sits hundreds of metres up over a city, with sunlit tops o
   assert.ok(sky.cloudDepth * 2.4 > 200 && sky.cloudDepth * 2.4 < 800, "a few hundred metres of cloud");
   assert.ok((sky.lit[1] ?? 0) > (sky.shade[1] ?? 0) + .2, "tops are lighter than bases");
   assert.ok(sky.tile >= sky.domain[2]! && sky.tileCells >= 3, "the noise tiles no closer than the map");
-  // Cover over land is the reading's, thinning past the map's edge.
-  assert.ok(Math.max(...channel(sky, 0)) > .7 && Math.max(...channel(sky, 0)) < .74 && Math.min(...channel(sky, 0)) < .1);
+  // Cover is the reading's everywhere; the clouds thin out past the map's edge, where there is no land.
+  assert.ok(channel(sky, 0).every((c) => c > .7 && c < .74));
+  const land = Array.from({ length: sky.map.size ** 2 }, (_, k) => sky.map.wet[k * 2 + 1] ?? 0);
+  assert.ok(Math.min(...land) < 25 && Math.max(...land) > 230);
   // A small grid world keeps its clouds in frame: just above the roofs.
   const small = need(createCityWeather({ ...scene, height: 4.2 })(frame({ cloud: .72 }, 40))?.sky);
   assert.ok(small.cloudBase > 4.2 && small.cloudBase + small.cloudDepth < 4.2 + 16);
