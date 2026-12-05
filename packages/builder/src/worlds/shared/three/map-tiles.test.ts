@@ -87,6 +87,19 @@ describe("MapTiles", () => {
     expect(tiles.frame(east).tiles.some((tile) => after.released.includes(tile))).toBe(false);
   });
 
+  it("drops tiles left out of view for a while even under the budget, but never the coarse ones others fall back on", () => {
+    const log: string[] = [], source = square([level("block", 20, 0, log, 10, { until: 4 }), level("house", 10, 4, log, 10, { standIn: 0 })]);
+    const tiles = new MapTiles(source, { slice: 1e9, idle: 60 }), west = plan(10, 15, 55), east = plan(10, 85, 55);
+    settle(tiles, west);
+    const seen = tiles.frame(west).tiles;
+    let released = 0;
+    for (let frame = 0; frame < 120; frame++) released += tiles.frame(east).released.length;
+    expect(released).toBeGreaterThanOrEqual(seen.length);
+    const kept = tiles.clear();
+    expect(kept.filter((tile) => tile.level === 0).length).toBe(log.filter((name) => name.startsWith("block:")).length);
+    expect(kept.filter((tile) => tile.level === 1).every((tile) => tile.column >= 6)).toBe(true);
+  });
+
   it("stops building once the tiles in view fill the budget, and reports nothing pending", () => {
     const log: string[] = [], tiles = new MapTiles(square([level("near", 10, 4, log, 400)]), { budget: 1000, slice: 1e9 });
     settle(tiles, plan(10, 55, 55));
