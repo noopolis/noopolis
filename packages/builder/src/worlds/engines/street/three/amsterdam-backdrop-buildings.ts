@@ -5,7 +5,8 @@
 // building (a church's nave, aisles and towers) share its colours and windows, take their mapped roof shapes
 // (gables, spires) and, where two overlap along one wall, only the taller draws it.
 import { GROUND_Y, WATER_Y } from "../layout/amsterdam-map-levels.ts";
-import type { MapBuilding } from "../layout/amsterdam-map-data.ts";
+import type { AmsterdamMap, MapBuilding } from "../layout/amsterdam-map-data.ts";
+import { drawLandmark, drawsLandmark, landmarkOwner } from "./amsterdam-backdrop-landmarks.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { PartyWalls } from "./amsterdam-backdrop-party.ts";
 import { blankWall, facadeStyle, facadeWall, type FacadeWall } from "./amsterdam-backdrop-facades.ts";
@@ -153,14 +154,25 @@ export interface BuildingOptions {
 // records each drawn building's vertices by its index: roof from, roof to, walls from, walls to.
 export interface WallSinks { facades: FacadeSink; red: ReadonlyMap<number, ReadonlySet<number>>; spans?: Map<number, TileSpan> }
 
-/** Draws `owned`, cutting party walls against them and the `around` buildings next to them (drawn elsewhere). */
+/** Draws `owned`, cutting party walls against them and the `around` buildings next to them (drawn elsewhere). A great
+ *  landmark of the `map` draws as its own model in the tile of its first part. */
 export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: readonly MapBuilding[], around: readonly MapBuilding[],
-  outlineOf: OutlineOf, options: BuildingOptions = {}): void {
+  outlineOf: OutlineOf, options: BuildingOptions = {}, map?: AmsterdamMap): void {
   const shell = (b: MapBuilding): Shell => shellOf(b, outlineOf(b));
-  const drawn = owned.filter((b) => (b.rings[0]?.length ?? 0) >= 3).map(shell);
+  const plain = owned.filter((b) => {
+    const whole = map && landmarkOwner(b, outlineOf(b));
+    if (!whole || !map) return true;
+    if (drawsLandmark(b, whole)) {
+      const flats = sink.floats / 6, facades = walled.facades.floats / 10;
+      drawLandmark(sink, map, whole);
+      walled.spans?.set(b.index, [flats, sink.floats / 6, facades, facades]);
+    }
+    return false;
+  });
+  const drawn = plain.filter((b) => (b.rings[0]?.length ?? 0) >= 3).map(shell);
   const party = new PartyWalls<Shell>();
   if (!options.keepPartyWalls) {
-    const mine = new Set(owned);
+    const mine = new Set(plain);
     for (const s of [...drawn, ...around.filter((b) => !mine.has(b) && (b.rings[0]?.length ?? 0) >= 3).map(shell)])
       party.add(s, s.building.rings, s.group);
   }

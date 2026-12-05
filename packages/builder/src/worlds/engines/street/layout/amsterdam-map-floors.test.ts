@@ -81,13 +81,17 @@ test("residents walk in from the street to their seats and beds without leaving 
   assert.ok(walks > 40, walks + " walks");
 });
 
+// The landmarks that lay their floors out by a program of their own (amsterdam-map-landmarks.ts), and its storeys.
+const programs: Readonly<Record<string, number>> = { "oude-kerk": 1, stadhuis: 3 };
+
 test("a building has as many floors as its height holds, the ground floor a little taller, and stairs on each", () => {
   for (const building of framed) {
     const { frame } = building, levels = frame.levels, count = building.plan.floors.length;
     assert.ok(levels.at(-1)! <= building.shell.base + building.shell.height + 1e-9, building.id + " floors end under its roof");
     assert.equal(levels.length, count + 1);
     const nave = building.plan.floors[0]?.some((room) => room.type === "nave");
-    assert.ok(nave ? count === 1 : count >= storeysOf(levels[0]!, levels.at(-1)!), building.id + " fills its height");
+    const program = programs[building.id];
+    assert.ok(program ? count === program : nave ? count === 1 : count >= storeysOf(levels[0]!, levels.at(-1)!), building.id + " fills its height");
     const ground = levels[1]! - levels[0]!, upper = count > 1 ? levels[2]! - levels[1]! : ground / GROUND;
     assert.ok(Math.abs(ground / upper - GROUND) < 1e-9, building.id + " ground floor");
     if (count > 1) for (let floor = 0; floor < count; floor++) assert.ok(floorInWorld(building, floor, undefined).stairs, building.id + " stairs " + floor);
@@ -96,15 +100,18 @@ test("a building has as many floors as its height holds, the ground floor a litt
   assert.ok(tall.plan.floors.length >= 3, "a canal house stacks its floors");
 });
 
-test("a church whose rooms fit one floor is one tall nave, its rooms alongside", () => {
-  const church = framed.find((b) => b.id === "oude-kerk")!;
+test("the Oude Kerk's nave is its plan's hall, from the organ to the choir, its rooms and chapels either side", () => {
+  const church = framed.find((b) => b.id === "oude-kerk")!, { frame } = church;
   assert.equal(church.plan.floors.length, 1);
-  const [rooms = []] = church.plan.floors;
-  assert.equal(rooms[0]?.type, "nave");
+  const [rooms = []] = church.plan.floors, { hall, hallRun } = frame.layout;
   assert.ok(rooms.some((room) => room.people.length), "its people keep their rooms beside the nave");
-  const { levels } = church.frame;
-  assert.ok(levels[1]! - levels[0]! > 4 * STOREY, "the nave rises through the church");
-  const pieces = roomPieces(church.frame, rooms);
-  const area = (rect: readonly number[]): number => (rect[1]! - rect[0]!) * (rect[3]! - rect[2]!);
-  assert.ok(pieces.every((piece) => piece.room === rooms[0] || area(piece.strip) < area(pieces[0]!.strip)), "the nave is the largest room");
+  assert.ok(rooms.some((room) => room.type === "chapel"), "chapels line the nave");
+  // The three aisles under the long roofs: about 35 metres across and 60 long, a storey's height many times over.
+  assert.ok(hall[1] - hall[0] > 12 && hall[1] - hall[0] < 17, "nave and aisles " + (hall[1] - hall[0]) * 2.4 + " m wide");
+  assert.ok(hallRun[1] - hallRun[0] > 25, "the nave runs the church's length");
+  assert.ok(frame.levels[1]! - frame.levels[0]! > 4 * STOREY, "the nave rises through the church");
+  for (const { strip, room } of roomPieces(frame, rooms))
+    assert.ok(strip[3] <= hall[0] + 1e-6 || strip[2] >= hall[1] - 1e-6, room.name + " stands beside the nave, not in it");
+  const names = (frame.fixtures?.[0]?.labels ?? []).map((label) => label.name);
+  for (const name of ["Nave", "Organ", "Choir", "Pulpit"]) assert.ok(names.includes(name), name);
 });
