@@ -39,7 +39,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const art = dressedArchitecture(project, dressing.artSet) ?? (dressing.artSet !== "modern" && dressing.artSet !== "roman" ? dressing.artSet : undefined);
   const build = drawnStreetModel(skin, dressing, art);
   if (!build) throw new Error("No street scene for " + skin);
-  const city = build(project);
+  const city = yield* build.inSteps(project);
   const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
   yield;
   // The light the session opens with (a Simfile written and read) for the first frame, in a step of its own.

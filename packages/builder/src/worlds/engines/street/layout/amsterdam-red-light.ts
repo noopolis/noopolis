@@ -1,6 +1,6 @@
 // The red-light windows of De Wallen and the Singel: the footprint edges of houses and shops that front one of the
 // red-light streets. The view's backdrop lights their ground floors red after dusk.
-import { finishSteps, type Steps } from "../../../contract/steps.ts";
+import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import type { AmsterdamMap, MapBuilding, MapWay } from "./amsterdam-map-data.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -80,7 +80,7 @@ export function redLightFronts(map: AmsterdamMap): Map<number, Set<number>> {
 }
 
 // The same, pausing every few thousand buildings.
-export function* redLightFrontsInSteps(map: AmsterdamMap): Steps<Map<number, Set<number>>> {
+export function* redLightFrontsInSteps(map: AmsterdamMap): WorkSteps<Map<number, Set<number>>> {
   const segments = redLightSegments(map), fronts = new Map<number, Set<number>>();
   if (!segments.length) return fronts;
   const reach = FRONT_REACH + 1;
