@@ -43,13 +43,13 @@ interface PlacedSite {
 }
 
 // Everything a design's map layout works out that no drawing changes: the sites, doors, networks and floors.
-interface MapLayout { map: AmsterdamMap; districts: ReturnType<typeof cityPlaces>["districts"]; sites: Map<string, MapSite>;
+export interface MapLayout { map: AmsterdamMap; districts: ReturnType<typeof cityPlaces>["districts"]; sites: Map<string, MapSite>;
   placed: PlacedSite[]; streetPaths: StreetScene["streetPaths"]; skip: Set<number>; landmarks: NonNullable<StreetScene["landmarks"]> }
 
 // One layout per design on each thread: the layout preview, the drawn view and anything else on the page share it,
 // and with it each building's floors, planned once.
 let kept: { key: string; layout: MapLayout } | undefined;
-function mapLayout(project: Society): MapLayout {
+export function amsterdamMapLayout(project: Society): MapLayout {
   const key = JSON.stringify(project), map = amsterdamMap();
   if (kept?.key === key && kept.layout.map === map) return kept.layout;
   const { places, districts } = cityPlaces(project);
@@ -130,7 +130,7 @@ function mapLayout(project: Society): MapLayout {
 }
 
 export function amsterdamMapScene(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing): StreetScene {
-  const { map, districts, sites, placed, streetPaths, skip, landmarks } = mapLayout(project);
+  const { map, districts, sites, placed, streetPaths, skip, landmarks } = amsterdamMapLayout(project);
   const mesh = citySolids(), buildings = new Map<string, StreetBuilding>(), siteOf = new Map<string, StreetSite>();
   const memberships = new Map<string, StreetSite[]>();
   for (const { site, centre, face, entrance, stay, plan, footprint } of placed) {
