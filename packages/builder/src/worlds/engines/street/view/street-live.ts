@@ -51,6 +51,10 @@ export type Atmosphere = (Partial<WeatherStreams> & { lamps?: LampStream | undef
 
 export interface StreetLive {
   set(frame: unknown): void;
+  // Null once the floors people stay on are worked out, or where a first frame may work them out itself; until then on
+  // a real map, a promise for them that also hurries their working out (the first frame waits for it rather than
+  // planning and furnishing them in one long task).
+  whenPrepared(): Promise<void> | null;
   agentPose(id: string): StreetPose | undefined;
   readonly vehicles: ReadonlyMap<string, TrafficPose>;
   trackingPose(entry: TrackEntry): TrackedPose | undefined;
@@ -82,28 +86,40 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     weatherSurface();
   })();
   // A page busy drawing still gets a step every 100 ms; each runs a few milliseconds (a room of a floor). A step that
-  // waits (for floors a worker plans) resumes once they are in.
-  const waitIdle = { timeout: 100 }, SLICE = 10;
-  let idle: number | undefined, stopped = false;
+  // waits (for floors a worker plans) resumes once they are in. Hurried (a first frame waits), a step runs in every
+  // task the page leaves free.
+  const waitIdle = { timeout: 100 }, SLICE = 10, idling = "requestIdleCallback" in globalThis;
+  let idle: number | undefined, timer: ReturnType<typeof setTimeout> | undefined, stopped = false, prepared = false, hurry = false;
+  const onPrepared: (() => void)[] = [];
+  const schedule = (): void => {
+    if (stopped) return;
+    if (hurry) timer = setTimeout(() => { timer = undefined; prepare(); });
+    else idle = requestIdleCallback(prepare, waitIdle);
+  };
   // Each callback runs steps while the next, taken to last as long as the one before, still fits in the idle time
   // left and in SLICE ms.
-  const prepare = (deadline: IdleDeadline): void => {
+  const prepare = (deadline?: IdleDeadline): void => {
     idle = undefined;
     const started = performance.now();
     let last = 0, now = started;
     do {
       const next = preparing.next(), before = now;
-      if (next.done || stopped) return;
+      if (stopped) return;
+      if (next.done) {
+        prepared = true;
+        for (const done of onPrepared.splice(0)) done();
+        return;
+      }
       if (next.value) {
-        void next.value.then(() => { if (!stopped) idle = requestIdleCallback(prepare, waitIdle); });
+        void next.value.then(schedule);
         return;
       }
       now = performance.now();
       last = now - before;
-    } while (now - started + last < Math.min(SLICE, deadline.timeRemaining()));
-    idle = requestIdleCallback(prepare, waitIdle);
+    } while (now - started + last < Math.min(SLICE, deadline ? deadline.timeRemaining() : SLICE));
+    schedule();
   };
-  if ("requestIdleCallback" in globalThis) idle = requestIdleCallback(prepare, waitIdle);
+  if (idling) schedule();
   const router = city.streetRouter || createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
   const locations = new Map<string, Map<string | undefined, Anchor>>(), stationary = new Map<string, { place: string | undefined; phase: HousePhase; pose: StreetPose }>();
   const byId = new Map<string, StreetPose>(), vehiclePoses = new Map<string, TrafficPose>(), seats = new WeakMap<CityMesh, Set<string>>();
@@ -132,6 +148,17 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     return anchor;
   }
   return {
+    whenPrepared() {
+      if (prepared || !idling || !city.mapSkip) return null;
+      if (!hurry) {
+        hurry = true;
+        if (idle !== undefined) {
+          cancelIdleCallback(idle);
+          schedule();
+        }
+      }
+      return new Promise<void>((done) => onPrepared.push(done));
+    },
     set(frame) {
       layer.set(frame);
       const bodies = (layer.frame?.vehicles || []).filter(isVehicle);
@@ -285,6 +312,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     dispose() {
       stopped = true;
       if (idle !== undefined) cancelIdleCallback(idle);
+      clearTimeout(timer);
       walkGait.reset();
       layer.dispose();
     },

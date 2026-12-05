@@ -66,6 +66,7 @@ function* vehicleStates(traffic: readonly TrafficInstance[]): Generator<VehicleS
 export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetScene, project: Society, resolve: ResolveSite, painter: ScenePainter,
   toolbar: HTMLElement, ui: PlaybackUi, redrawCamera: () => void, inspectDriver: (driver: string) => void): StreetPlayback {
   const live = streetLive(canvas, city, project, resolve);
+  let early: Parameters<StreetPlayback["set"]> | null = null, disposed = false;
   const wrongPlace = (): never => { throw Error("The street playback needs its world pane"); };
   const pane: HTMLElement = canvas.closest<HTMLElement>(".orbit-pane") ?? wrongPlace();
   const panel: HTMLElement = pane.closest<HTMLElement>(".map-panel") ?? wrongPlace();
@@ -173,7 +174,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       else paint();
     });
   }
-  return {
+  const view: StreetPlayback = {
     agentPose: live.agentPose,
     trackingPose: entry => live.trackingPose(entry),
     vehicles: () => live.vehicles,
@@ -195,6 +196,17 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       paint(true);
     },
     set(frame, animate, track) {
+      // A real map's first frame waits for the floors its people stay on; a later frame takes its place meanwhile.
+      const waiting = frame ? live.whenPrepared() : null;
+      if (waiting || early) {
+        early = [frame, animate, track];
+        if (waiting) void waiting.then(() => {
+          const pending = early;
+          early = null;
+          if (pending && !disposed) view.set(...pending);
+        });
+        return;
+      }
       roads.observe(frame);
       live.set(frame);
       const tracked = track?.();
@@ -207,6 +219,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       }
     },
     dispose() {
+      disposed = true;
       cancelAnimationFrame(scheduled);
       cancelAnimationFrame(hoverRaf);
       hoverAbort.abort();
@@ -218,4 +231,5 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       live.dispose();
     },
   };
+  return view;
 }
