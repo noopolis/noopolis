@@ -64,7 +64,8 @@ const spotFarEnough = (x: number, z: number, existing: readonly [number, number]
 };
 
 function sampleWayAt(pts: readonly Point2[], seg: number, t: number, delta: number): { at: Point2; heading: number } | null {
-  let s = seg, p0 = pts[s]!, p1 = pts[s + 1];
+  let s = seg;
+  const p0 = pts[s]!, p1 = pts[s + 1];
   if (!p1) return null;
   let cx = p0[0] + (p1[0] - p0[0]) * t, cz = p0[1] + (p1[1] - p0[1]) * t;
   let rem = Math.abs(delta);
@@ -99,10 +100,12 @@ function makeCurbSpots(
   const pts = ways[snapped.way]!.points;
   const out: [number, number, number, number][] = [];
   const visible = Math.min(count, 8);
-  const half = (visible - 1) / 2;
   const halfLen = round3(1.25 * scale), halfWidth = round3(0.55 * scale);
-  for (let i = 0; i < visible; i++) {
-    const sample = sampleWayAt(pts, snapped.segment, snapped.t, (i - half) * spread);
+  const deltas: number[] = [0];
+  for (let k = 1; k <= visible; k++) deltas.push(k * spread, -k * spread);
+  for (const delta of deltas) {
+    if (out.length >= visible) break;
+    const sample = sampleWayAt(pts, snapped.segment, snapped.t, delta);
     if (!sample) continue;
     const road = clearance.nearestRoad(sample.at[0], sample.at[1]);
     if (!road) continue;
@@ -288,12 +291,17 @@ export function extractTrafficPlaces(
       gridSeeds.push([minX + (maxX - minX) * fx, minZ + (maxZ - minZ) * fz]);
     }
   }
-  const clearFallbackSeeds: Point2[] = [];
-  const stride = Math.max(1, Math.floor(ways.length / 40));
-  for (let w = 0; w < ways.length; w += stride) {
+  const clearCarWays: number[] = [];
+  for (let w = 0; w < ways.length; w++) {
     const way = ways[w]!;
     if ((way.kind !== "main" && way.kind !== "street") || way.points.length < 2) continue;
-    const mid = Math.floor((way.points.length - 1) / 2);
+    if (segmentAllowed && !segmentAllowed(w, Math.floor((way.points.length - 1) / 2))) continue;
+    clearCarWays.push(w);
+  }
+  const clearFallbackSeeds: Point2[] = [];
+  const stride = Math.max(1, Math.floor(clearCarWays.length / 60));
+  for (let k = 0; k < clearCarWays.length; k += stride) {
+    const way = ways[clearCarWays[k]!]!, mid = Math.floor((way.points.length - 1) / 2);
     const a = way.points[mid]!, b = way.points[mid + 1]!;
     clearFallbackSeeds.push([(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5]);
   }

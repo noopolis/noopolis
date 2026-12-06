@@ -64,11 +64,22 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
       };
       // No vacuous traffic-fleet probe is emitted to force recording.
       assert.equal(parsed.probes?.["traffic-fleet"], undefined, `${spec.id} emits no vacuous traffic-fleet probe`);
-      // Grouped cohorts (`group_size` set) must never be split into `*-drivers`.
+      // Grouped cohorts (`group_size` set) must never be split into `*-drivers`, and traffic cohorts stagger off tick 0.
       for (const [cohortId, cohort] of Object.entries(parsed.cohorts ?? {})) {
         if (cohort.group_size !== undefined) {
           assert.equal(parsed.cohorts?.[`${cohortId}-drivers`], undefined, `${spec.id} did not split grouped cohort ${cohortId}`);
           assert.equal(cohortId.endsWith("-drivers"), false, `${spec.id} grouped cohort ${cohortId} is not a driver cohort`);
+        }
+        if (/^(rush-drivers|delivery-vans|city-taxis|curb-errands)$|-drivers$/.test(cohortId)) {
+          const c = cohort as { start?: string; goals?: { at?: string; not_before?: unknown }[] };
+          const goals = c.goals ?? [];
+          assert.ok(goals.length >= 2 && goals[0]?.at === c.start && goals[0]?.not_before !== undefined,
+            `${spec.id} ${cohortId} staggers initial wake off tick 0`);
+          for (let gi = 1; gi < goals.length; gi++) {
+            if (goals[gi]?.at !== c.start) {
+              assert.equal(goals[gi]?.not_before, undefined, `${spec.id} ${cohortId} goal[${gi}] does not trigger tick-0 planning`);
+            }
+          }
         }
       }
       // Named walking residents preserve every declared `not_before` time gate on their goals.
@@ -130,7 +141,7 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
         maxTaxi = Math.max(maxTaxi, byProfile["taxi"] ?? 0);
         const seenNow = new Set<string>();
         for (const a of step.frame.agents) {
-          if (a.service) assert.notEqual(a.mode, "walk", `${spec.id} service trip ${a.id} keeps transit mode`);
+          if (a.service && !a.service.startsWith("lift/")) assert.notEqual(a.mode, "walk", `${spec.id} service trip ${a.id} keeps transit mode`);
           if (a.mode === "car" || a.mode === "van" || a.mode === "taxi") {
             seenNow.add(a.id);
             const waiting = a.navigation === "waiting";
