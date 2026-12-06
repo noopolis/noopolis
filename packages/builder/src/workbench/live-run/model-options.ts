@@ -22,37 +22,37 @@ const DEFAULT_OLLAMA_ENDPOINT = {
 export const CURATED_MODELS: readonly ModelOption[] = [
   {
     key: "anthropic::claude-sonnet-4-5::claude-code",
-    label: "Claude Sonnet 4.5 (Claude Code)",
+    label: "Sonnet 4.5",
     target: { provider: "anthropic", name: "claude-sonnet-4-5", auth: { method: "claude-code" } },
   },
   {
     key: "anthropic::claude-opus-4-1::claude-code",
-    label: "Claude Opus 4.1 (Claude Code)",
+    label: "Opus 4.1",
     target: { provider: "anthropic", name: "claude-opus-4-1", auth: { method: "claude-code" } },
   },
   {
     key: "anthropic::claude-haiku-4-5::claude-code",
-    label: "Claude Haiku 4.5 (Claude Code)",
+    label: "Haiku 4.5",
     target: { provider: "anthropic", name: "claude-haiku-4-5", auth: { method: "claude-code" } },
   },
   {
     key: "openai::gpt-5.4::codex",
-    label: "GPT-5.4 (Codex)",
+    label: "GPT-5.4",
     target: { provider: "openai", name: "gpt-5.4", auth: { method: "codex" } },
   },
   {
     key: "openai::gpt-5.4-mini::codex",
-    label: "GPT-5.4 Mini (Codex)",
+    label: "GPT-5.4 Mini",
     target: { provider: "openai", name: "gpt-5.4-mini", auth: { method: "codex" } },
   },
   {
     key: "local::qwen3:32b::none",
-    label: "qwen3:32b (Ollama)",
+    label: "qwen3:32b",
     target: { provider: "local", name: "qwen3:32b", auth: { method: "none" }, endpoint: DEFAULT_OLLAMA_ENDPOINT },
   },
   {
     key: "local::llama3.2:latest::none",
-    label: "llama3.2:latest (Ollama)",
+    label: "llama3.2:latest",
     target: { provider: "local", name: "llama3.2:latest", auth: { method: "none" }, endpoint: DEFAULT_OLLAMA_ENDPOINT },
   },
 ];

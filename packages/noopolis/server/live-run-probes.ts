@@ -107,10 +107,8 @@ function osLabel(platform: string): string {
 
 function createCpuSampler(): () => number {
   let prev = os.cpus().map((c) => c.times);
-  let calls = 0;
   return () => {
     const next = os.cpus().map((c) => c.times);
-    calls += 1;
     let idleDelta = 0;
     let totalDelta = 0;
     for (let i = 0; i < next.length; i++) {
@@ -123,7 +121,7 @@ function createCpuSampler(): () => number {
       totalDelta += Math.max(0, bTotal - aTotal);
     }
     prev = next;
-    if (calls === 1 || totalDelta <= 0) {
+    if (totalDelta <= 0) {
       const cores = Math.max(1, next.length);
       const load = os.loadavg()[0] ?? 0;
       return Math.min(100, Math.max(0, Math.round((load / cores) * 100)));
