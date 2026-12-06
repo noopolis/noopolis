@@ -4,13 +4,17 @@
 //   node --conditions=noopolis-source packages/builder/scripts/city-transit-bake.ts <id>
 import { readFile, writeFile } from "node:fs/promises";
 import { cityProjection, parseCityDefinition } from "@noopolis/model";
-import { decodeRuns, RAIL_KINDS, type CityMapFile } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { decodeRuns, RAIL_KINDS, WAY_KINDS, type CityMapFile } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { lineIndex } from "../src/worlds/engines/street/layout/city-map-plane.ts";
 import {
   CITY_TRANSIT_VERSION, CITY_UNIT, MAP_ATTRIBUTION, MAP_QUANTUM, encodeRun,
   type BakedTransitLine, type BakedTransitStop, type CityTransitFile,
 } from "../src/worlds/engines/street/layout/city-transit-format.ts";
 import { pointInPolygon, type P } from "./city-map-geometry.ts";
+import {
+  DRIVABLE_WAY_KINDS, farOutsideOutline, segmentAllowed as checkSegmentAllowed, splitTracedRun,
+  type TransitBakeContext,
+} from "./city-transit-split.ts";
 import { CITY_TIMETABLES, type CityLineTimetable } from "./city-transit-timetables.ts";
 
 interface LatLon { lat: number; lon: number }
@@ -33,9 +37,14 @@ const outline: P[] = decodeRuns(mapFile.outline)[0] ?? [];
 if (outline.length < 3) throw Error(`cities/${id}/map.json has no outline polygon.`);
 const within = (p: P): boolean => pointInPolygon(p, outline);
 const railRuns = decodeRuns(mapFile.rails.points);
-const railIdx = lineIndex(railRuns.filter((_, i) => RAIL_KINDS[mapFile.rails.kind[i]!] === "rail"));
-const tramIdx = lineIndex(railRuns.filter((_, i) => RAIL_KINDS[mapFile.rails.kind[i]!] === "tram"));
-const wayIdx = lineIndex(decodeRuns(mapFile.ways.points));
+const wayRuns = decodeRuns(mapFile.ways.points);
+const bakeCtx: TransitBakeContext = {
+  outline,
+  railIdx: lineIndex(railRuns.filter((_, i) => RAIL_KINDS[mapFile.rails.kind[i]!] === "rail")),
+  tramIdx: lineIndex(railRuns.filter((_, i) => RAIL_KINDS[mapFile.rails.kind[i]!] === "tram")),
+  // Buses may drive only on drivable road kinds (excludes cycleways, footways and steps).
+  wayIdx: lineIndex(wayRuns.filter((_, i) => DRIVABLE_WAY_KINDS.has(WAY_KINDS[mapFile.ways.kind[i]!]!))),
+};
 
 const raw = JSON.parse(await readFile(new URL(`../../../.local/osm/${id}/transit.json`, import.meta.url), "utf8")) as { elements: RawElement[] };
 const nodes = new Map<number, RawElement>();
@@ -83,26 +92,16 @@ function stopPoint(el: RawElement): P | null {
 
 interface RawStop { name: string; at: P; isStopPos: boolean }
 
-function stopAllowed(at: P, spec: CityLineTimetable): boolean {
-  if (!within(at)) return false;
-  if (spec.underground) return true;
-  if (spec.mode === "train") return !!railIdx.near(at, 3);
-  if (spec.mode === "tram") return !!tramIdx.near(at, 3);
-  return spec.mode === "bus" ? !!wayIdx.near(at, 5) : true;
-}
+// Stable split interface shared by city bakes (Amsterdam, Berlin, Florence, Tokyo, Paris):
+// splits only on genuine off-map runs (> MAX_OFF_MAP_LENGTH or > MAX_OFF_MAP_DEPTH outside
+// map.outline) and on in-extent surface segments that leave mapped tracks or drivable ways.
+// Brief outline grazes stay intact so other cities remain byte-identical to main.
+const segmentAllowed = (pts: readonly P[], spec: CityLineTimetable): boolean =>
+  checkSegmentAllowed(pts, spec, bakeCtx);
 
-function segmentAllowed(pts: readonly P[], spec: CityLineTimetable): boolean {
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1]!, b = pts[i]!, mid: P = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    if (!within(mid)) return false;
-    if (!spec.underground && spec.mode === "train" && !railIdx.near(mid, 3)) return false;
-    if (!spec.underground && spec.mode === "tram" && !tramIdx.near(mid, 3)) return false;
-  }
-  return true;
-}
-
-// Extracts contiguous in-extent stop runs so a line leaving and re-entering the map never stitches across void.
-function extractStopRuns(rel: RawElement, spec: CityLineTimetable): RawStop[][] {
+// Extracts contiguous in-extent stop runs, splitting only when a route genuinely leaves the map
+// (past the brief-graze margin) and never before deduplicating stop/platform member pairs.
+function extractStopRuns(rel: RawElement): RawStop[][] {
   const runs: RawStop[][] = [];
   let current: RawStop[] = [];
   const flush = (): void => { if (current.length >= 2) runs.push(current); current = []; };
@@ -113,9 +112,15 @@ function extractStopRuns(rel: RawElement, spec: CityLineTimetable): RawStop[][] 
     const name = el?.tags?.["name"];
     if (!el || !name) continue;
     const at = stopPoint(el);
-    if (!at || !stopAllowed(at, spec)) { flush(); continue; }
+    if (!at) continue;
     const cleaned = cleanStopName(name);
     if (!cleaned || /^spoor\s+\d|^\d+[ab]?$/i.test(cleaned)) continue;
+    if (!within(at)) {
+      const prev = current.at(-1);
+      const sameAsPrev = !!prev && (slug(prev.name) === slug(cleaned) || baseStopKey(prev.name) === baseStopKey(cleaned));
+      if (!sameAsPrev && farOutsideOutline(at, outline)) flush();
+      continue;
+    }
     const prev = current.at(-1);
     if (prev && (slug(prev.name) === slug(cleaned) || baseStopKey(prev.name) === baseStopKey(cleaned) || dist(prev.at, at) < 12)) {
       if (isStopPos && !prev.isStopPos) current[current.length - 1] = { name: cleaned, at, isStopPos };
@@ -285,28 +290,20 @@ function traceRelationPath(
   return { path: fullPath.length >= 2 ? fullPath : snappedStops, snappedStops, segments };
 }
 
-const stitchSegments = (segments: readonly (readonly P[])[]): P[] =>
-  segments.reduce<P[]>((out, seg) => (out.push(...(out.length ? seg.slice(1) : seg)), out), []);
-
 function bakeLine(spec: CityLineTimetable): BakedTransitLine | null {
   const candidates = relations.filter((r) => spec.osmRoutes.includes(r.tags?.["route"] ?? "") && r.tags?.["ref"] === spec.ref);
   let best: { rel: RawElement; stops: RawStop[]; path: P[]; snappedStops: P[] } | undefined;
   for (const rel of candidates) {
-    for (const run of extractStopRuns(rel, spec)) {
+    for (const run of extractStopRuns(rel)) {
       const traced = traceRelationPath(rel, run);
-      let start = 0;
-      for (let i = 0; i <= traced.segments.length; i++) {
-        if (i < traced.segments.length && segmentAllowed(traced.segments[i]!, spec)) continue;
-        const count = i - start + 1;
-        if (count >= 2 && (!best || count > best.stops.length)) {
-          const subSnapped = traced.snappedStops.slice(start, i + 1);
-          const subPath = stitchSegments(traced.segments.slice(start, i));
-          best = { rel, stops: run.slice(start, i + 1), snappedStops: subSnapped, path: subPath.length >= 2 ? subPath : subSnapped };
+      for (const split of splitTracedRun(run, traced, spec, bakeCtx)) {
+        if (!best || split.stops.length > best.stops.length) {
+          best = { rel, ...split };
         }
-        start = i + 1;
       }
     }
   }
+  void segmentAllowed;
   if (!best) {
     console.warn(`${id}: skipping ${spec.id} (ref=${spec.ref}): fewer than 2 stops inside extent`);
     return null;
