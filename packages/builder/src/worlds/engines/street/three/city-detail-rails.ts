@@ -1,13 +1,15 @@
-// The rails of an Amsterdam detail tile. Tram track (its grooved rails lie flush in the ground's concrete strip):
+// The rails of a real-city detail tile. Tram track (its grooved rails lie flush in the ground's concrete strip):
 // a contact wire held by span wires from poles every 12 units. Railway: a raised ballast bed (a steel deck on
-// bridges), concrete sleepers every 60 cm, two rails at standard gauge, and catenary masts every 25 units with
-// cantilever arms holding the contact and messenger wires. Platforms stand raised with a white edge line.
-import { CITY_UNIT, WAY_BRIDGE, WAY_SIDING } from "../layout/city-map-format.ts";
+// bridges, or an elevated viaduct deck from city-transit-elevation.ts), concrete sleepers every 60 cm, two rails
+// at standard gauge, and catenary masts every 25 units with cantilever arms holding the contact and messenger
+// wires. Platforms stand raised with a white edge line, matching ground or elevated track height.
+import { CITY_UNIT, WAY_BRIDGE, WAY_SIDING, WAY_TUNNEL } from "../layout/city-map-format.ts";
 import { BRIDGE_Y, GROUND_Y, RAILWAY_PLATFORM_Y, TRACK_Y, WAY_Y } from "../layout/city-map-levels.ts";
-import type { MapCover } from "../layout/city-map-data.ts";
+import type { CityMap, MapCover } from "../layout/city-map-data.ts";
+import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
-import { hashOf, rgb, triangulate, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
+import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { SIDEWALK_Y } from "./city-detail-streets.ts";
 import { beam, block, edgeFace, jitter, lerp2, pieces, spots, stripPiece } from "./city-detail-parts.ts";
 import type { DetailIndex, Line, TileItems } from "./city-detail-index.ts";
@@ -23,12 +25,15 @@ const POLE = rgb("#33403a"), WIRE = rgb("#262626");
 const BALLAST = rgb("#6f6254"), SLEEPER = rgb("#8f8a83"), TIMBER = rgb("#5b4738"), RAIL_TOP = rgb("#c3c7c9"), RAIL_SIDE = rgb("#5a3424");
 const DECK = rgb("#45413e"), MAST = rgb("#4f5559"), MAST_FOOT = rgb("#8a857d");
 const EDGE_WHITE = rgb("#ecebe4");
+const PORTAL_STONE = rgb("#7c7770"), PORTAL_MOUTH = rgb("#16181c");
 
 // Tram heights: the rails a little over the carriageway, the wire 5.5 m up.
 const TRAM_Y = WAY_Y + 0.0085, TRAM_WIRE = metres(5.6), TRAM_POLE = metres(7.4);
-// Railway heights from the rail heads down: sleeper tops and the ballast shoulder.
-const SLEEPER_TOP = TRACK_Y - metres(0.17), BALLAST_TOP = SLEEPER_TOP - metres(0.03);
-const CONTACT = TRACK_Y + metres(5.5), MESSENGER = TRACK_Y + metres(6.6), MAST_TOP = TRACK_Y + metres(7.4);
+// Railway offsets relative to rail head height.
+const SLEEPER_DROP = metres(0.17), BALLAST_DROP = metres(0.20);
+const CONTACT_RISE = metres(5.5), MESSENGER_RISE = metres(6.6), MAST_RISE = metres(7.4);
+const SLEEPER_TOP = TRACK_Y - SLEEPER_DROP, BALLAST_TOP = TRACK_Y - BALLAST_DROP;
+const CONTACT = TRACK_Y + CONTACT_RISE, MESSENGER = TRACK_Y + MESSENGER_RISE;
 
 // The point and unit direction at a fraction of segment i, and the left normal.
 function frame(line: Line, i: number, t: number): [Point2, Point2, Point2] {
@@ -37,13 +42,37 @@ function frame(line: Line, i: number, t: number): [Point2, Point2, Point2] {
   return [lerp2(a, b, t), along, [-along[1], along[0]]];
 }
 
-// A wire hung along a line's segments at a height.
+// A wire hung along a line's segments at a constant height.
 function wire(sink: BackdropSink, line: Line, segments: readonly number[], offset: number, y: number, size = 0.02): void {
   const [edge] = ribbonEdges(line.points, 0, offset);
   for (const i of segments) {
     const a = edge[i], b = edge[i + 1];
     if (a && b) beam(sink, [a[0], y, a[1]], [b[0], y, b[1]], size, WIRE);
   }
+}
+
+// Sloped ribbon strip between two heights ya (at t=0) and yb (at t=1).
+function slopedStrip(
+  sink: BackdropSink, left: readonly Point2[], right: readonly Point2[], i: number,
+  t0: number, t1: number, ya: number, yb: number, color: Rgb,
+): void {
+  const l0 = left[i], l1 = left[i + 1], r0 = right[i], r1 = right[i + 1];
+  if (!l0 || !l1 || !r0 || !r1) return;
+  const a = lerp2(l0, l1, t0), b = lerp2(l0, l1, t1), c = lerp2(r0, r1, t1), d = lerp2(r0, r1, t0);
+  const y0 = ya + (yb - ya) * t0, y1 = ya + (yb - ya) * t1;
+  sink.quad([a[0], y0, a[1]], [b[0], y1, b[1]], [c[0], y1, c[1]], [d[0], y0, d[1]], color);
+}
+
+// Sloped edge face along segment i from (y0a..y1a) at start to (y0b..y1b) at end.
+function slopedEdge(
+  sink: BackdropSink, edge: readonly Point2[], i: number,
+  y0a: number, y1a: number, y0b: number, y1b: number, color: Rgb,
+): void {
+  const a = edge[i], b = edge[i + 1];
+  if (!a || !b) return;
+  const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1;
+  sink.quad([a[0], y0a, a[1]], [b[0], y0b, b[1]], [b[0], y1b, b[1]], [a[0], y1a, a[1]], color,
+    wallLight(Math.abs(dz) / length, Math.abs(dx) / length));
 }
 
 // Which sides of a track at a point are free of other tracks of `kind` within `reach`: left, right.
@@ -77,7 +106,59 @@ function tram(sink: BackdropSink, index: DetailIndex, n: number, segments: reado
     }
 }
 
+function elevatedRailway(sink: BackdropSink, index: DetailIndex, n: number, segments: readonly number[]): void {
+  const elev = cityRailElevation(index.map);
+  const rail = index.rails[n]!, line = index.railLines[n]!;
+  const kept = segments.filter((i) => {
+    const a = line.points[i]!, b = line.points[i + 1]!;
+    return !elev.inLandmarkDeck((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+  });
+  if (!kept.length) return;
+  const ys = line.points.map(([x, z]) => elev.elevatedYAt(x, z));
+  const top = ribbonEdges(line.points, metres(1.7));
+  for (const i of kept) {
+    const ya = ys[i]!, yb = ys[i + 1]!;
+    for (const [t0, t1, k] of pieces(line.at, i, 2)) {
+      slopedStrip(sink, top[0], top[1], i, t0, t1, ya - BALLAST_DROP, yb - BALLAST_DROP, jitter(BALLAST, hashOf(n * 31 + k), 0.05));
+    }
+  }
+  const sleeper = rail.flags & WAY_SIDING ? TIMBER : SLEEPER, across = metres(1.3), thick = metres(0.13);
+  for (const i of kept) {
+    const ya = ys[i]!, yb = ys[i + 1]!;
+    for (const [t, k] of spots(line.at, i, metres(0.6))) {
+      const [at, along, normal] = frame(line, i, t), color = jitter(sleeper, hashOf(n * 131 + k), 0.04);
+      const sy = ya + (yb - ya) * t - SLEEPER_DROP;
+      const corner = (u: number, v: number): Point3 => [at[0] + along[0] * u + normal[0] * v, sy, at[1] + along[1] * u + normal[1] * v];
+      sink.quad(corner(-thick, -across), corner(thick, -across), corner(thick, across), corner(-thick, across), color);
+    }
+  }
+  for (const side of [1, -1]) {
+    const head = ribbonEdges(line.points, metres(0.036), side * HALF_GAUGE);
+    for (const i of kept) {
+      const ya = ys[i]!, yb = ys[i + 1]!;
+      slopedStrip(sink, head[0], head[1], i, 0, 1, ya, yb, RAIL_TOP);
+      for (const edge of head) slopedEdge(sink, edge, i, ya - SLEEPER_DROP, ya, yb - SLEEPER_DROP, yb, RAIL_SIDE);
+    }
+  }
+  for (const i of kept) {
+    const a = line.points[i]!, b = line.points[i + 1]!, ya = ys[i]!, yb = ys[i + 1]!;
+    beam(sink, [a[0], ya + CONTACT_RISE, a[1]], [b[0], yb + CONTACT_RISE, b[1]], 0.03, WIRE);
+    beam(sink, [a[0], ya + MESSENGER_RISE, a[1]], [b[0], yb + MESSENGER_RISE, b[1]], 0.022, WIRE);
+  }
+  for (const i of kept) {
+    const ya = ys[i]!, yb = ys[i + 1]!;
+    for (const [t] of spots(line.at, i, 25, 12.5)) {
+      catenaryAt(sink, index, n, line, i, t, ya + (yb - ya) * t, true);
+    }
+  }
+}
+
 function railway(sink: BackdropSink, index: DetailIndex, n: number, segments: readonly number[]): void {
+  const elev = cityRailElevation(index.map);
+  if (elev.isElevatedRail(index.railMapIndices[n]!)) {
+    elevatedRailway(sink, index, n, segments);
+    return;
+  }
   const rail = index.rails[n]!, line = index.railLines[n]!, bridge = !!(rail.flags & WAY_BRIDGE);
   const top = ribbonEdges(line.points, metres(1.7)), foot = ribbonEdges(line.points, metres(2.8));
   for (const i of segments) {
@@ -108,30 +189,34 @@ function railway(sink: BackdropSink, index: DetailIndex, n: number, segments: re
   wire(sink, line, segments, 0, CONTACT, 0.03);
   wire(sink, line, segments, 0, MESSENGER, 0.022);
   for (const i of segments)
-    for (const [t] of spots(line.at, i, 25, 12.5)) catenary(sink, index, n, line, i, t);
+    for (const [t] of spots(line.at, i, 25, 12.5)) catenaryAt(sink, index, n, line, i, t, TRACK_Y, false);
 }
 
 // A mast on concrete footing, its H-section turned along the track.
-function mast(sink: BackdropSink, [x, z]: Point2, yaw: number): void {
-  block(sink, x, GROUND_Y, z, 0.12, BALLAST_TOP - GROUND_Y + 0.05, 0.16, MAST_FOOT, yaw);
-  block(sink, x, BALLAST_TOP + 0.05, z, 0.07, MAST_TOP - BALLAST_TOP, 0.1, MAST, yaw);
+function mast(sink: BackdropSink, [x, z]: Point2, yaw: number, trackY: number, elevated: boolean): void {
+  const footY = elevated ? trackY - BALLAST_DROP : GROUND_Y;
+  const ballastTop = trackY - BALLAST_DROP;
+  const mastTop = trackY + MAST_RISE;
+  block(sink, x, footY, z, 0.12, ballastTop - footY + 0.05, 0.16, MAST_FOOT, yaw);
+  block(sink, x, ballastTop + 0.05, z, 0.07, mastTop - ballastTop, 0.1, MAST, yaw);
 }
 
 // The catenary at a spot: a cantilever mast beside a lone track, or across a yard a portal from its right-hand
 // track over every track to its left, with droppers to each contact wire.
-function catenary(sink: BackdropSink, index: DetailIndex, n: number, line: Line, i: number, t: number): void {
+function catenaryAt(sink: BackdropSink, index: DetailIndex, n: number, line: Line, i: number, t: number, trackY: number, elevated: boolean): void {
   const [at, along, normal] = frame(line, i, t), [left, right] = freeSides(index, n, at, normal, 2.2, "rail");
   if (!right && left) return;
+  const contact = trackY + CONTACT_RISE, messenger = trackY + MESSENGER_RISE, mastTop = trackY + MAST_RISE;
   const yaw = Math.atan2(along[1], along[0]), offset = (d: number): Point2 => [at[0] + normal[0] * d, at[1] + normal[1] * d];
   const near = mastOffset(right ? -1 : 1), foot = offset(near);
-  mast(sink, foot, yaw);
+  mast(sink, foot, yaw, trackY, elevated);
   if (!right) return;
   if (left) {
     const over = (y: number): Point3 => [at[0], y, at[1]], from = (y: number): Point3 => [foot[0], y, foot[1]];
-    beam(sink, from(CONTACT + 0.12), over(CONTACT + 0.06), 0.035, MAST);
-    beam(sink, from(MAST_TOP - 0.08), over(MESSENGER), 0.035, MAST);
-    beam(sink, from(CONTACT + 0.12), over(MESSENGER), 0.025, MAST);
-    beam(sink, over(MESSENGER), over(CONTACT), 0.018, WIRE);
+    beam(sink, from(contact + 0.12), over(contact + 0.06), 0.035, MAST);
+    beam(sink, from(mastTop - 0.08), over(messenger), 0.035, MAST);
+    beam(sink, from(contact + 0.12), over(messenger), 0.025, MAST);
+    beam(sink, over(messenger), over(contact), 0.018, WIRE);
     return;
   }
   // Walk across the yard to its last track.
@@ -142,12 +227,12 @@ function catenary(sink: BackdropSink, index: DetailIndex, n: number, line: Line,
     else if (k > last + 1) break;
   }
   const far = offset(last * YARD_STEP + mastOffset(1));
-  mast(sink, far, yaw);
-  const top = MAST_TOP - 0.1;
+  mast(sink, far, yaw, trackY, elevated);
+  const top = mastTop - 0.1;
   beam(sink, [foot[0], top, foot[1]], [far[0], top, far[1]], 0.07, MAST);
   for (let k = 0; k <= last; k++) {
     const [x, z] = offset(k * YARD_STEP);
-    beam(sink, [x, top, z], [x, CONTACT, z], 0.018, WIRE);
+    beam(sink, [x, top, z], [x, contact, z], 0.018, WIRE);
   }
 }
 
@@ -175,11 +260,21 @@ const signedArea = (ring: readonly Point2[]): number => {
 function platform(sink: BackdropSink, index: DetailIndex, cover: MapCover): void {
   const ring = cover.rings[0];
   if (!ring || ring.length < 3) return;
+  const elev = cityRailElevation(index.map);
+  const elevPlatY = elev.platformYAt(cover);
+  if (elevPlatY !== undefined) {
+    const cx = (cover.box[0] + cover.box[1]) / 2, cz = (cover.box[2] + cover.box[3]) / 2;
+    if (elev.inLandmarkDeck(cx, cz)) return;
+  }
   const d = cityPalette(index.map.city).detail;
-  const railway = railwayPlatform(index, cover), y = railway ? RAILWAY_PLATFORM_Y : SIDEWALK_Y + 0.0015;
-  for (const [a, b, c] of triangulate(cover.rings)) sink.triangle([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], d.platform);
+  const railway = elevPlatY !== undefined || railwayPlatform(index, cover);
+  const y = elevPlatY !== undefined ? elevPlatY + 0.001 : railway ? RAILWAY_PLATFORM_Y : SIDEWALK_Y + 0.0015;
+  if (elevPlatY === undefined) {
+    for (const [a, b, c] of triangulate(cover.rings)) sink.triangle([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], d.platform);
+    const closed = [...ring, ring[0]!];
+    for (let i = 0; i + 1 < closed.length; i++) edgeFace(sink, closed, i, GROUND_Y, y, d.platformSide);
+  }
   const closed = [...ring, ring[0]!];
-  for (let i = 0; i + 1 < closed.length; i++) edgeFace(sink, closed, i, GROUND_Y, y, d.platformSide);
   const inward = signedArea(ring) > 0 ? 1 : -1, stripes: [Rgb, number, number][] = [[EDGE_WHITE, 0.06, 0.04]];
   // The tactile line only on platforms wide enough for one: twice the area over the perimeter is about the width.
   let perimeter = 0;
@@ -191,10 +286,64 @@ function platform(sink: BackdropSink, index: DetailIndex, cover: MapCover): void
   }
 }
 
+interface TunnelPortal {
+  at: Point2;
+  yaw: number;
+  y: number;
+}
+
+const portalCache = new WeakMap<CityMap, readonly TunnelPortal[]>();
+
+function tunnelPortals(map: CityMap): readonly TunnelPortal[] {
+  const cached = portalCache.get(map);
+  if (cached) return cached;
+  const tunEnds: { kind: string; at: Point2 }[] = [];
+  for (const r of map.rails) {
+    if (!(r.flags & WAY_TUNNEL) || r.points.length < 2) continue;
+    tunEnds.push({ kind: r.kind, at: r.points[0]! }, { kind: r.kind, at: r.points[r.points.length - 1]! });
+  }
+  if (!tunEnds.length) {
+    portalCache.set(map, []);
+    return [];
+  }
+  const elev = cityRailElevation(map);
+  const portals: TunnelPortal[] = [];
+  for (let ri = 0; ri < map.rails.length; ri++) {
+    const r = map.rails[ri]!;
+    if ((r.flags & WAY_TUNNEL) || r.kind === "metro" || r.points.length < 2) continue;
+    const ends: [Point2, Point2][] = [[r.points[0]!, r.points[1]!], [r.points[r.points.length - 1]!, r.points[r.points.length - 2]!]];
+    for (const [end, prev] of ends) {
+      if (!tunEnds.some((t) => t.kind === r.kind && Math.hypot(t.at[0] - end[0], t.at[1] - end[1]) < 1.5)) continue;
+      if (portals.some((p) => Math.hypot(p.at[0] - end[0], p.at[1] - end[1]) < 2.2)) continue;
+      const yaw = Math.atan2(end[1] - prev[1], end[0] - prev[0]);
+      const y = r.kind === "rail" ? elev.railYAt(ri, end[0], end[1]) : WAY_Y;
+      portals.push({ at: end, yaw, y });
+    }
+  }
+  portalCache.set(map, portals);
+  return portals;
+}
+
+function drawTilePortals(sink: BackdropSink, index: DetailIndex, items: TileItems): void {
+  const portals = tunnelPortals(index.map);
+  if (!portals.length) return;
+  const [l, r, n, f] = items.box;
+  for (const p of portals) {
+    const [x, z] = p.at;
+    if (x < l || x > r || z < n || z > f) continue;
+    // Masonry tunnel headwall framing a dark tunnel mouth aligned with the incoming track.
+    const h = metres(5.6), w = metres(4.8);
+    block(sink, x, p.y - BALLAST_DROP, z, 0.9, h, w, PORTAL_STONE, p.yaw);
+    const ux = Math.cos(p.yaw), uz = Math.sin(p.yaw);
+    block(sink, x - ux * 0.42, p.y - BALLAST_DROP, z - uz * 0.42, 0.14, h * 0.78, w * 0.72, PORTAL_MOUTH, p.yaw);
+  }
+}
+
 /** The tram and railway tracks and platforms of one tile. */
 export function drawDetailRails(sink: BackdropSink, index: DetailIndex, items: TileItems): void {
   for (const cover of items.platforms) platform(sink, index, cover);
   for (const { line, segments } of items.rails)
     if (index.rails[line]!.kind === "tram") tram(sink, index, line, segments);
     else railway(sink, index, line, segments);
+  drawTilePortals(sink, index, items);
 }

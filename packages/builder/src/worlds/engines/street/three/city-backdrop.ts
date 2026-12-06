@@ -13,6 +13,7 @@
 // standing in front of it, can be left out of the solid city.
 import { BRIDGE_Y, GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
+import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { mapBuildingIndex } from "../layout/city-map-visit.ts";
 import type { Backdrop } from "../../../shared/three/city-mesh.ts";
 import type { TileData, TileSpan, TileSource } from "../../../shared/three/map-tiles.ts";
@@ -25,6 +26,7 @@ import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import { cityDetail } from "./city-detail.ts";
 import { drawGround } from "./city-ground.ts";
 import { groundPalette } from "./city-ground-layers.ts";
+import { drawRailViaducts } from "./city-rail-viaduct.ts";
 
 export { shellPaint, skippedBuilding } from "./city-backdrop-buildings.ts";
 
@@ -35,14 +37,17 @@ const CROWN = 6.5;
 /** The map's backdrop, leaving out the buildings in `skip` (and any outline's parts when the outline is in it). */
 export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: BuildingOptions = {}): Backdrop {
   const index = new BackdropIndex(map, skip);
+  const elev = cityRailElevation(map);
   const top = index.top;
   const [l, r, n, f] = map.bounds;
+  const groundCeiling = elev.hasElevated ? Math.max(BRIDGE_Y + 0.4, elev.maxTrackY + 0.8) : BRIDGE_Y + 0.4;
+  const detailCeiling = elev.hasElevated ? Math.max(GROUND_Y + 3.6, elev.maxTrackY + 3.6) : undefined;
   const tiles: TileSource = {
     left: index.left, near: index.near, width: index.width, depth: index.depth,
     prepare: () => index.prepare(),
     levels: [
       {
-        size: GROUND_TILE, from: 0, floor: GROUND_Y, ceiling: BRIDGE_Y + 0.4,
+        size: GROUND_TILE, from: 0, floor: GROUND_Y, ceiling: groundCeiling,
         box: (column, row) => index.groundBoxes.get(index.keyAt(GROUND_TILE, column, row)) ?? null,
         build: (column, row) => groundTile(map, index, index.keyAt(GROUND_TILE, column, row)),
       },
@@ -52,7 +57,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         build(column, row) {
           const sink = new BackdropSink(1 << 16), facades = new FacadeSink(1 << 16), spans = new Map<number, TileSpan>();
           drawBlocks(sink, facades, index.blocks.get(index.keyAt(GROUND_TILE, column, row)) ?? [], spans,
-            (b) => index.blockRings.get(b.index) ?? [], map.city, index.outlineOf);
+            (b) => index.blockRings.get(b.index) ?? [], map.city, index.outlineOf, map);
           return { flats: sink.result(), facades: facades.result(), spans };
         },
       },
@@ -64,7 +69,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       cityDetail(() => {
         if (!index.detail) throw new Error("The backdrop's index is still being built");
         return index.detail;
-      }),
+      }, detailCeiling),
     ],
   };
   const land = new BackdropSink(1 << 10);
@@ -87,6 +92,7 @@ function groundTile(map: CityMap, index: BackdropIndex, key: number): TileData {
   const items = index.ground.get(key), sink = new BackdropSink(1 << 12);
   if (!items || !index.detail) return { flats: sink.result() };
   drawParapets(sink, items.ways.map((i) => map.ways[i]!), map.city);
+  drawRailViaducts(sink, map, items.rails, items.cover, index.detail);
   return { flats: sink.result(), ...drawGround(map, index.detail, items, index.coverAt) };
 }
 

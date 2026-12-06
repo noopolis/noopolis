@@ -8,9 +8,10 @@ import type { TrafficItem } from "../../../shared/three/scene-input.ts";
 import type { Point } from "../../../shared/layout/scene-camera.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
-import { GROUND_Y } from "../layout/city-map-levels.ts";
+import { GROUND_Y, PLATFORM_OVER_TRACK, TRACK_Y } from "../layout/city-map-levels.ts";
 import { landmarkSheds } from "../layout/city-map-landmarks.ts";
 import { ribStations, shedColumns, shedFrames, shedLamps, vaultPoint, type ShedFrame } from "../layout/city-map-sheds.ts";
+import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 // Steps across the arch, how much light the glass lets through (its opacity), and the steel's and glass's colours
@@ -80,9 +81,11 @@ const radiusOf = (mesh: CityMesh): number => mesh.faces.reduce((r, f) => Math.ma
 const CANOPY_ROOF = "#4c545e", CANOPY_TRIM = "#cfd6dc";
 function tokyoCanopy(m: MeshSink, map: CityMap, frame: ShedFrame, origin: Corner): void {
   const yaw = Math.atan2(frame.u[1], frame.u[0]), length = frame.to - frame.from;
-  const half = Math.min(frame.half * 0.46, metres(5.4)), eave = GROUND_Y + metres(5.6);
   const mid = (frame.from + frame.to) / 2;
   const [mx, , mz] = vaultPoint(frame, mid, 0);
+  const trackY = cityRailElevation(map).trackYAt(mx, mz, TRACK_Y);
+  const deckBase = trackY > TRACK_Y + 0.5 ? trackY + PLATFORM_OVER_TRACK : GROUND_Y;
+  const half = Math.min(frame.half * 0.46, metres(5.4)), eave = deckBase + metres(5.6);
   const cx = mx - origin[0], cz = mz - origin[2];
   // Slender dark-slate roof deck and pale steel fascia trim strictly over the island platform.
   m.box(cx, eave, cz, length, metres(0.28), half * 2, CANOPY_ROOF, yaw);
@@ -95,7 +98,7 @@ function tokyoCanopy(m: MeshSink, map: CityMap, frame: ShedFrame, origin: Corner
   for (let i = 0; i <= cols; i++) {
     const a = frame.from + (length * (i + 0.5)) / (cols + 1);
     const [vx, , vz] = vaultPoint(frame, a, 0);
-    m.box(vx - origin[0], GROUND_Y, vz - origin[2], metres(0.38), eave - GROUND_Y, metres(0.38), COLUMN, yaw);
+    m.box(vx - origin[0], deckBase, vz - origin[2], metres(0.38), eave - deckBase, metres(0.38), COLUMN, yaw);
   }
   for (const { at: [x, z] } of shedLamps(map, frame)) {
     m.box(x - origin[0], eave - metres(0.22), z - origin[2], metres(1.8), metres(0.14), metres(0.36), illuminated(LAMP), yaw);

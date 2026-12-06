@@ -4,6 +4,7 @@
 import { CITY_UNIT, WAY_BRIDGE, WAY_TUNNEL } from "../layout/city-map-format.ts";
 import { BRIDGE_Y, GROUND_Y, WATER_Y, WAY_Y, coverY } from "../layout/city-map-levels.ts";
 import type { CityMap, MapRail, MapRings } from "../layout/city-map-data.ts";
+import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { surfaceOf } from "../../../shared/three/ground-shader.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
@@ -65,11 +66,14 @@ function canals(sink: GroundSink, water: readonly MapRings[], palette: GroundPal
   }
 }
 
-// Tram track: a concrete strip with two grooved rails; the railway: its ballast footprint.
-function rails(sink: GroundSink, list: readonly MapRail[], palette: GroundPalette): void {
-  for (const rail of list) {
+// Tram track: a concrete strip with two grooved rails; the railway: its ballast footprint (ground rails only).
+function rails(sink: GroundSink, map: CityMap, railIndices: readonly number[], palette: GroundPalette): void {
+  const elev = cityRailElevation(map);
+  for (const idx of railIndices) {
+    const rail: MapRail = map.rails[idx]!;
     if (rail.kind === "metro" || rail.flags & WAY_TUNNEL || rail.points.length < 2) continue;
     if (rail.kind !== "tram") {
+      if (elev.isElevatedRail(idx)) continue;
       band(sink, Layer.track, rail.points, metres(2.8), 0, GROUND_Y + 0.006, palette.ballast);
       continue;
     }
@@ -99,16 +103,17 @@ function pits(sink: GroundSink, trees: readonly Point2[], which: readonly number
 
 /** The ground of one tile. */
 export function drawGround(map: CityMap, detail: DetailIndex, parts: GroundParts, coverAt: CoverAt): { ground: Float32Array; layers: number[] } {
-  const sink = new GroundSink(LAYERS), palette = groundPalette(map.city);
+  const sink = new GroundSink(LAYERS), palette = groundPalette(map.city), elev = cityRailElevation(map);
   if (parts.outline) sink.polygon(Layer.land, [map.outline], GROUND_Y, palette.land.color, surfaceOf(palette.land.surface));
   canals(sink, parts.water.map((i) => map.water[i]!), palette);
   for (const i of parts.cover) {
     const cover = map.cover[i]!, look = palette.cover[cover.kind];
+    if (cover.kind === "platform" && elev.platformYAt(cover) !== undefined) continue;
     sink.polygon(Layer.cover, cover.rings, coverY(cover.kind), look.color, surfaceOf(look.surface, Math.PI / 4));
   }
   drawGroundWays(sink, detail, parts.ways.map((i) => map.ways[i]!), coverAt, palette);
   drawJunctions(sink, detail, parts.junctions, palette);
-  rails(sink, parts.rails.map((i) => map.rails[i]!), palette);
+  rails(sink, map, parts.rails, palette);
   pits(sink, map.trees, parts.trees, coverAt, detail, palette);
   return sink.result();
 }
