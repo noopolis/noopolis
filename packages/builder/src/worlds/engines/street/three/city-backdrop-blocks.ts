@@ -1,17 +1,18 @@
-// The far level of the Amsterdam backdrop: every building as one plain block with a flat roof at its top, a mapped
-// building with parts as its outline alone. A footprint that nearly fills its smallest enclosing rectangle becomes
-// that rectangle; any other keeps its outer ring with the corners that change it by less than a few decimetres
-// dropped. Walls still go through the facade shader, which draws a far wall as its windows' average colour, so the
-// whole city keeps its look and its lights after dusk when the nearer levels take over.
+// The far level of a real-city backdrop: every settled building as one plain block with a flat roof at its top,
+// keeping its courtyard holes. Each ring is simplified inward only (convex corners within STRAY of the chord between
+// their neighbours are cut off), so no simplified block ever reaches outside its settled footprint into a neighbour.
+// Walls still go through the facade shader, which draws a far wall as its windows' average colour, so the whole city
+// keeps its look and its lights after dusk when the nearer levels take over.
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import type { TileSpan } from "../../../shared/three/map-tiles.ts";
 import { facadeWall } from "./city-backdrop-facades.ts";
 import { hashOf, triangulate, wallLight, type BackdropSink, type FacadeSink } from "./city-backdrop-sink.ts";
-import { shellOf } from "./city-backdrop-buildings.ts";
+import { shellOf, type OutlineOf } from "./city-backdrop-buildings.ts";
 
-// How full of its rectangle a footprint must be to be drawn as it, and how far a dropped corner may stray, in units.
-const SQUARE = 0.8, STRAY = 0.15;
+// How far an inward-cut corner may stray from the chord between its neighbours, in units (~1 px at HOUSES_FROM),
+// and the most of an outer ring's area inward cuts may trim away.
+const STRAY = 0.7, MAX_SHRINK = 0.2;
 
 const area = (ring: readonly Point2[]): number => {
   let sum = 0;
@@ -21,80 +22,106 @@ const area = (ring: readonly Point2[]): number => {
   }
   return sum / 2;
 };
-
-// The smallest rectangle around a ring with a side along one of its edges, counter-clockwise like the ring.
-function rectangle(ring: readonly Point2[]): { corners: Point2[]; size: number } | null {
-  let best: { corners: Point2[]; size: number } | null = null;
-  const n = ring.length;
-  for (let i = 0; i < n; i++) {
-    const a = ring[i]!, b = ring[(i + 1) % n]!, dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
-    if (length < 1e-6) continue;
-    const ux = dx / length, uz = dz / length;
-    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-    for (let j = 0; j < n; j++) {
-      const p = ring[j]!, x = p[0], z = p[1];
-      const u = x * ux + z * uz, v = -x * uz + z * ux;
-      if (u < u0) u0 = u;
-      if (u > u1) u1 = u;
-      if (v < v0) v0 = v;
-      if (v > v1) v1 = v;
-    }
-    const size = (u1 - u0) * (v1 - v0);
-    if (best && size >= best.size) continue;
-    const at = (u: number, v: number): Point2 => [u * ux - v * uz, u * uz + v * ux];
-    best = { corners: [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)], size };
+const turn = (a: Point2, b: Point2, p: Point2): number => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+const inTri = (p: Point2, a: Point2, b: Point2, c: Point2): boolean => {
+  if (p[0] < Math.min(a[0], b[0], c[0]) - 1e-9 || p[0] > Math.max(a[0], b[0], c[0]) + 1e-9) return false;
+  if (p[1] < Math.min(a[1], b[1], c[1]) - 1e-9 || p[1] > Math.max(a[1], b[1], c[1]) + 1e-9) return false;
+  const s = turn(a, b, c) >= 0 ? 1 : -1;
+  return s * turn(a, b, p) >= -1e-9 && s * turn(b, c, p) >= -1e-9 && s * turn(c, a, p) >= -1e-9;
+};
+const segCross = (a: Point2, b: Point2, c: Point2, d: Point2): boolean => {
+  const d1 = turn(a, b, c), d2 = turn(a, b, d), d3 = turn(c, d, a), d4 = turn(c, d, b);
+  return ((d1 > 1e-6 && d2 < -1e-6) || (d1 < -1e-6 && d2 > 1e-6)) && ((d3 > 1e-6 && d4 < -1e-6) || (d3 < -1e-6 && d4 > 1e-6));
+};
+const dedupe = (ring: readonly Point2[]): Point2[] =>
+  ring.filter((p, i) => {
+    const prev = ring[(i + ring.length - 1) % ring.length]!;
+    return p[0] !== prev[0] || p[1] !== prev[1];
+  });
+const hasPinch = (ring: readonly Point2[]): boolean => {
+  const seen = new Set<string>();
+  for (const [x, z] of ring) {
+    const key = x + "," + z;
+    if (seen.has(key)) return true;
+    seen.add(key);
   }
-  return best;
-}
+  return false;
+};
 
-// A ring without the corners that lie within STRAY of the line between their neighbours.
-function simplified(ring: readonly Point2[]): Point2[] {
-  const out = [...ring];
-  for (let changed = true; changed && out.length > 4;) {
+// Cuts corners inward from the solid (to the left of directed edges for both CCW outer rings and CW courtyard holes),
+// never expanding outward across a concave notch or into another building.
+function shrinkRing(ring: readonly Point2[], otherRings: readonly (readonly Point2[])[], minLen: number, maxCut: number): Point2[] {
+  const out = dedupe(ring);
+  if (out.length <= minLen || hasPinch(out)) return [...ring];
+  let lost = 0;
+  for (let changed = true; changed && out.length > minLen;) {
     changed = false;
-    for (let i = 0; i < out.length && out.length > 4; i++) {
-      const a = out[(i + out.length - 1) % out.length]!, p = out[i]!, b = out[(i + 1) % out.length]!;
-      const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
+    for (let i = 0; i < out.length && out.length > minLen; i++) {
+      const a = out[(i + out.length - 1) % out.length]!, p = out[i]!, c = out[(i + 1) % out.length]!;
+      const dx = c[0] - a[0], dz = c[1] - a[1], length = Math.hypot(dx, dz);
       const off = length < 1e-6 ? Math.hypot(p[0] - a[0], p[1] - a[1]) : Math.abs((p[0] - a[0]) * dz - (p[1] - a[1]) * dx) / length;
-      if (off < STRAY) {
-        out.splice(i--, 1);
-        changed = true;
-      }
+      if (off >= STRAY) continue;
+      const cr = turn(a, p, c);
+      if (cr < -1e-9) continue;
+      const cut = cr / 2;
+      if (maxCut > 0 && lost + cut > maxCut) continue;
+      if (off > 1e-4 && cr > 1e-6 && cutsAcross(a, p, c, out, otherRings)) continue;
+      out.splice(i--, 1);
+      lost += cut;
+      changed = true;
     }
   }
   return out;
 }
 
-/** The block a building is drawn as from afar: its simplified outer ring, counter-clockwise. */
-export function blockRing(building: MapBuilding): Point2[] {
-  const outer = building.rings[0] ?? [];
-  if (outer.length <= 4) return [...outer];
-  const size = Math.abs(area(outer)), box = rectangle(outer);
-  return box && size >= SQUARE * box.size ? box.corners : simplified(outer);
+function cutsAcross(a: Point2, p: Point2, c: Point2, current: readonly Point2[], otherRings: readonly (readonly Point2[])[]): boolean {
+  for (const r of [current, ...otherRings]) {
+    for (let j = 0; j < r.length; j++) {
+      const q = r[j]!, s = r[(j + 1) % r.length]!;
+      if (q !== a && q !== p && q !== c && inTri(q, a, p, c)) return true;
+      if (q !== a && q !== c && s !== a && s !== c && segCross(a, c, q, s)) return true;
+    }
+  }
+  return false;
 }
 
-/** Draws each building as its block (`ringOf`); `spans` records each one's vertices by its index. */
+/** The rings a building is drawn as from afar: its outer ring and courtyard holes, simplified inward only. */
+export function blockRings(building: MapBuilding): Point2[][] {
+  const outer = building.rings[0] ?? [];
+  if (outer.length < 3) return [];
+  const outerArea = area(outer);
+  if (outerArea <= 0.01) return building.rings.map((ring) => [...ring]);
+  return building.rings.map((ring, i) =>
+    shrinkRing(ring, building.rings.filter((_, j) => j !== i), i === 0 ? 4 : 3, i === 0 ? outerArea * MAX_SHRINK : 0));
+}
+
+/** The simplified outer ring a building is drawn as from afar, counter-clockwise. */
+export const blockRing = (building: MapBuilding): Point2[] => blockRings(building)[0] ?? [];
+
+/** Draws each building as its block (`ringsOf`); `spans` records each one's vertices by its index. */
 export function drawBlocks(sink: BackdropSink, facades: FacadeSink, buildings: readonly MapBuilding[], spans: Map<number, TileSpan>,
-  ringOf: (building: MapBuilding) => readonly Point2[] = blockRing, city = "amsterdam"): void {
+  ringsOf: (building: MapBuilding) => readonly (readonly Point2[])[] = blockRings, city = "amsterdam", outlineOf?: OutlineOf): void {
   for (const building of buildings) {
-    const ring = ringOf(building);
-    if (ring.length < 3) continue;
-    const shell = shellOf(building, building, city), { floor, top, seed } = shell, size = Math.abs(area(ring));
+    const rings = ringsOf(building), outer = rings[0] ?? [];
+    if (outer.length < 3) continue;
+    const shell = shellOf(building, outlineOf?.(building) ?? building, city), { floor, top, seed } = shell, size = Math.abs(area(outer));
     const flats = sink.floats / 6, walls = facades.floats / 10, light = 0.96 + (hashOf(building.index + 1) % 9) / 100;
-    for (let i = 0; i < ring.length; i++) {
-      const a = ring[i]!, b = ring[(i + 1) % ring.length]!, dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
-      if (length < 1e-6) continue;
-      const shade = light * wallLight(dz / length, -dx / length), { bay, code } = facadeWall(shell.style, seed, length, size, shade, false);
-      const vertex = (p: Point2, y: number): void =>
-        facades.vertex(p[0], y, p[1], shell.wall, shade, Math.hypot(p[0] - a[0], p[1] - a[1]) / bay, y - floor, top - floor, code);
-      vertex(a, floor);
-      vertex(b, floor);
-      vertex(b, top);
-      vertex(a, floor);
-      vertex(b, top);
-      vertex(a, top);
+    for (const ring of rings) {
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i]!, b = ring[(i + 1) % ring.length]!, dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
+        if (length < 1e-6) continue;
+        const shade = light * wallLight(dz / length, -dx / length), { bay, code } = facadeWall(shell.style, seed, length, size, shade, false);
+        const vertex = (p: Point2, y: number): void =>
+          facades.vertex(p[0], y, p[1], shell.wall, shade, Math.hypot(p[0] - a[0], p[1] - a[1]) / bay, y - floor, top - floor, code);
+        vertex(a, floor);
+        vertex(b, floor);
+        vertex(b, top);
+        vertex(a, floor);
+        vertex(b, top);
+        vertex(a, top);
+      }
     }
-    for (const [a, b, c] of triangulate([ring])) sink.triangle([a[0], top, a[1]], [b[0], top, b[1]], [c[0], top, c[1]], shell.roof);
+    for (const [a, b, c] of triangulate(rings)) sink.triangle([a[0], top, a[1]], [b[0], top, b[1]], [c[0], top, c[1]], shell.roof);
     spans.set(building.index, [flats, sink.floats / 6, walls, facades.floats / 10]);
   }
 }

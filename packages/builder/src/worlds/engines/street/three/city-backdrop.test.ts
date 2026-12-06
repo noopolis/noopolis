@@ -117,11 +117,12 @@ describe("cityBackdrop", () => {
       expect(count({ ...only, buildings: [house] }, new Set([house.index]), level)).toBe(0);
     }
     const parts = map.buildings.filter((b) => outline.parts?.includes(b.index));
-    // The houses draw an outline's parts, the blocks the outline alone.
-    expect(count({ ...only, buildings: [outline] }, none)).toBe(0);
-    expect(count({ ...only, buildings: [outline] }, none, BLOCKS)).toBeGreaterThan(0);
-    expect(count({ ...only, buildings: parts }, none)).toBeGreaterThan(0);
-    expect(count({ ...only, buildings: [outline, ...parts] }, new Set([outline.index]))).toBe(0);
+    // Both levels draw an outline's settled parts, never the unsettled outline itself.
+    for (const level of [BLOCKS, HOUSES]) {
+      expect(count({ ...only, buildings: [outline] }, none, level)).toBe(0);
+      expect(count({ ...only, buildings: parts }, none, level)).toBeGreaterThan(0);
+      expect(count({ ...only, buildings: [outline, ...parts] }, new Set([outline.index]), level)).toBe(0);
+    }
   });
 
   it("knows the vertices each building takes in its tile, so an opened one can be left out, and an outline by its parts", () => {
