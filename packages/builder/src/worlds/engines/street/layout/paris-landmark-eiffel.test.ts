@@ -73,9 +73,11 @@ test("Tour Eiffel lays out 4 visitable levels (0, 57.6, 115.7, 276.1 m) with mul
   const { resolve } = streetNavigation(scene, project);
   const locate = streetLocator(scene, project, resolve);
   const guide = locate("tour-eiffel", "valentin-duval");
+  assert.ok(!guide.offstage);
   assert.equal(guide.inside?.id, "tour-eiffel");
   assert.equal(guide.inside?.floor, 1);
   const host = locate("tour-eiffel", "amelie-duval");
+  assert.ok(!host.offstage);
   assert.equal(host.inside?.id, "tour-eiffel");
   assert.equal(host.inside?.floor, 3);
   const guest = locate("tour-eiffel", "romain-fabre");

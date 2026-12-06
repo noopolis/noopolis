@@ -59,11 +59,14 @@ export function activeLandmarkNightEffects(
     if (effect.sparklePhases.length && minInHour < effect.sparkleMinutes) {
       const phaseIdx = Math.abs(Math.floor(renderTick * 2.5)) % effect.sparklePhases.length;
       const mesh = effect.sparklePhases[phaseIdx]!;
-      items.push({ model: mesh, at: effect.at, heading: 0, scale: 1 });
+      items.push({ mesh, at: effect.at, scale: 1, turn: [1, 0], step: 0, ink: [1, 1, 1] });
     }
     if (effect.beacon) {
       const heading = ((renderTick * effect.beacon.rpm * 0.25) % 1) * TAU;
-      items.push({ model: effect.beacon.mesh, at: effect.at, heading, scale: 1, alpha: BEACON_ALPHA });
+      items.push({
+        mesh: effect.beacon.mesh, at: effect.at, scale: 1,
+        turn: [Math.cos(heading), Math.sin(heading)], step: 0, ink: [1, 1, 1], alpha: BEACON_ALPHA,
+      });
     }
   }
   return items;

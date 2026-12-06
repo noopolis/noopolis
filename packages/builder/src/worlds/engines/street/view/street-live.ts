@@ -75,7 +75,6 @@ export interface StreetLive {
   readonly bedtime: boolean;
   readonly housePhase: HousePhase;
   readonly lighting: CityLight;
-  readonly clock: { readonly minute: number; readonly renderTick: number };
   readonly motion: LiveLayer["motion"];
   readonly vitals: Readonly<Record<string, LiveAgentVitals>> | undefined;
   atmosphere(camera: SceneCamera): Atmosphere;
@@ -299,7 +298,6 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     get bedtime() { return bedtime; },
     get housePhase() { return currentPhase; },
     get lighting() { return layer.lighting; },
-    get clock() { return { minute: layer.frame?.minute ?? 0, renderTick: layer.frame?.renderTick ?? 0 }; },
     get motion() { return layer.motion; },
     get vitals() { return layer.frame?.vitals; },
     atmosphere(camera) {
