@@ -47,6 +47,36 @@ export function frameStreetLandmark(place: FrameTarget, city: DrawnStreetScene, 
   flight.flyTo(ui, from, end, normal.fit, draw, { minScale: normal.fit });
 }
 
+/** Moves the street camera to a ground point from the minimap (immediate on drag, shared transition on click). */
+export function navigateStreetMinimap(
+  x: number,
+  z: number,
+  immediate: boolean,
+  city: DrawnStreetScene,
+  space: HTMLElement,
+  ui: StreetUi,
+  from: SceneCamera | undefined,
+  flight: CameraFlight,
+  draw: () => void,
+): void {
+  if (!from) return;
+  const homeBounds = city.frame || city.bounds;
+  const normal = cityCamera(homeBounds, city.height, { ...ui, zoom: 1, orbitPan: { x: 0, y: 0 } }, space.clientWidth, space.clientHeight, ui.cityPlan);
+  const targetZoom = Math.max(0.5, from.scale / Math.max(1e-6, normal.fit));
+  const anchor: Point = [x, 0.4, z];
+  ui.cityAnchor = [...anchor];
+  ui.cityTarget = null;
+  if (immediate) {
+    flight.cancel();
+    ui.zoom = targetZoom;
+    ui.orbitPan = { x: 0, y: 0 };
+    draw();
+    return;
+  }
+  const end = cityCamera(homeBounds, city.height, { ...ui, zoom: targetZoom, orbitPan: { x: 0, y: 0 } }, space.clientWidth, space.clientHeight, ui.cityPlan, anchor);
+  flight.flyTo(ui, from, end, normal.fit, draw, { minScale: normal.fit });
+}
+
 // The editor and view steps a found place can lead to.
 export interface FoundPlaceSteps {
   open(id: string): unknown;

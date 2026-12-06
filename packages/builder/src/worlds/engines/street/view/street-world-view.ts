@@ -20,7 +20,8 @@ import { createStreetPlaceFinder } from "./street-place-finder.ts";
 import { streetFollow } from "./street-follow.ts";
 import { streetPlaybackView } from "./street-playback-view.ts";
 import { describeScope, showScope } from "./street-scope-view.ts";
-import { frameStreetLandmark, openStreetPlace, splitPlaceAnchor, visitFoundPlace } from "./street-station-view.ts";
+import { frameStreetLandmark, navigateStreetMinimap, openStreetPlace, splitPlaceAnchor, visitFoundPlace } from "./street-station-view.ts";
+import { mountStreetMinimap } from "./street-minimap.ts";
 import { placeTip, streetTooltip } from "./street-tooltip.ts";
 import { actorId, actorPose, floorCamera, labelInside, required, roomFocus, trackedVehicles } from "./street-view-adapters.ts";
 import type { ActorPose, FollowEntry, Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
@@ -32,7 +33,8 @@ const still = { x: 0, y: 0 };
 
 // In steps: the drawn scene, the WebGL context and its buffer, then the controls with the first frame (nothing shows before it).
 export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions: shared, dressing }: WorldMount): MountSteps {
-  const ui = world as StreetUi, actions = shared as StreetActions; // open records: this engine reads the fields it keeps in them
+  // In steps: drawn scene, opening light, vertex buffer, WebGL context, then controls and first frame.
+  const ui = world as StreetUi, actions = shared as StreetActions;
   const skin = sceneLayout(project);
   const art = dressedArchitecture(project, dressing.artSet) ?? (dressing.artSet !== "modern" && dressing.artSet !== "roman" ? dressing.artSet : undefined);
   const build = drawnStreetModel(skin, dressing, art);
@@ -40,10 +42,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const city = yield* build.inSteps(project);
   const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
   yield;
-  // The light the session opens with (a Simfile written and read) for the first frame, in a step of its own.
   openingDaylight(project);
   yield;
-  // The vertex buffer, a few thousand faces a step.
   while (!city.mesh.deriveVertices(3000)) yield;
   const painter = yield* scenePainterInSteps(canvas, () => [space.clientWidth, space.clientHeight, renderRatio()], city.mesh);
   const { buildings, places, memberships, mesh } = city;
@@ -69,6 +69,12 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const follow = streetFollow(pane, finderButton, project, ui, { trackingPose }, { signal, dressing, cancel: flight.cancel, inspect: inspectDriver,
     begin: () => { tour?.stop(); flight.cancel(); tip.hide(); setScope(project.id); },
     start: mark => frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
+  const minimap = mountStreetMinimap(pane, city, { signal, onNavigate: (x, z, immediate) => {
+    tour?.stop(); follow.stop(); tip.hide();
+    const from = camera;
+    if (target || district || landmark) setScope(project.id);
+    navigateStreetMinimap(x, z, immediate, city, space, ui, from, flight, draw);
+  } });
   const finder = createStreetPlaceFinder({pane, button:finderButton, city, project, dressing, getAgentPosition:agentPose, getVehicles:() => trackedVehicles(live.vehicles()),
     getVehiclePosition:id => actorPose(live.vehicles().get(id)),
     onOpen:() => { tour?.stop(); flight.cancel(); tip.hide(); },
@@ -164,12 +170,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   function draw(): void {
     const w = space.clientWidth, h = space.clientHeight;
     if (reframing || !w || !h) return;
-    const ratio = renderRatio();
-    const width = Math.round(w * ratio), height = Math.round(h * ratio);
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
+    const ratio = renderRatio(), width = Math.round(w * ratio), height = Math.round(h * ratio);
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     const pointed = ui.cityTarget ? buildings.get(ui.cityTarget) ?? visits.get(ui.cityTarget) : undefined;
     floors.cameraFloor(pointed, floorIndex(pointed));
     const view = makeCamera(ui, scopeBounds, scopeHeight);
@@ -198,6 +200,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     }, !!target || !!landmark || follow.active);
     const zoomText = Math.round(view.scale / worldFit * 100) + "%";
     if (badge.textContent !== zoomText) badge.textContent = zoomText;
+    minimap?.update(view, follow.position());
     tour?.ready();
   }
 
@@ -243,11 +246,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
         setScope(id, building);
         enter();
       } else inspect(personId || id, false, true, true);
-    } finally {
-      reframing = false;
-    }
-    const after = space.getBoundingClientRect();
-    const state: StreetUi = { ...ui, zoom: 1, orbitPan: { ...still }, cityAnchor: null };
+    } finally { reframing = false; }
+    const after = space.getBoundingClientRect(), state: StreetUi = { ...ui, zoom: 1, orbitPan: { ...still }, cityAnchor: null };
     let end: SceneCamera, fit: number | undefined;
     if (local) end = makeCamera(state, scopeBounds, scopeHeight);
     else {
@@ -257,12 +257,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       ui.cityAnchor = [...end.center];
       fit = cityCamera(scopeBounds, scopeHeight, state, from.w, from.h).fit;
     }
-    flight.flyTo(ui, from, end, fit || end.fit, draw, {
-      offsetX: before.left - after.left,
-      offsetY: before.top - after.top,
-      minScale: worldFit,
-      ...(local ? {} : { done: enter }),
-    });
+    flight.flyTo(ui, from, end, fit || end.fit, draw, { offsetX: before.left - after.left, offsetY: before.top - after.top, minScale: worldFit, ...(local ? {} : { done: enter }) });
     if (focusOnMap && document.activeElement === document.body) space.focus({ preventScroll: true });
     return true;
   }
@@ -333,6 +328,6 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     },
     memory: painter.memory,
     setLiveFrame(frame: Parameters<WorldView["setLiveFrame"]>[0], animate?: boolean): void { live.set(frame, animate, follow.sync); finder.refresh(); },
-    dispose(): void { abort.abort(); finder.dispose(); live.dispose(); painter.dispose(); },
+    dispose(): void { abort.abort(); minimap?.dispose(); finder.dispose(); live.dispose(); painter.dispose(); },
   };
 }
