@@ -215,7 +215,7 @@ export function mergeCompanion(design: Society, native: Society | null | undefin
   if (native.follows && !design.follows) design.follows = native.follows;
   const targets = new Map([design, ...design.teams, ...design.people].map((n) => [n.id, n]));
   for (const source of [...native.teams, ...native.people]) {
-    const node = targets.get(source.name);
+    const node = targets.get(source.name) ?? targets.get(source.id);
     if (!node) continue;
     for (const key of ["networks", "surfaces", "memory", "schedule", "soul", "seed"])
       if (source[key] !== undefined && node[key] === undefined && (key !== "networks" || source[key].length))

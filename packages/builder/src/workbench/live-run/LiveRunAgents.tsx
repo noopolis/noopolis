@@ -9,12 +9,13 @@ export interface LiveRunAgentsProps {
   people: readonly Person[];
   auth: readonly LiveRunAuthProbe[];
   savingAgentId: string | null;
+  ready?: boolean;
   onChangeAgent(personId: string, patch: { runtime?: string; model?: ExecutionModelTarget }): void;
 }
 
 const INITIAL_VISIBLE = 12;
 
-export function LiveRunAgents({ people, auth, savingAgentId, onChangeAgent }: LiveRunAgentsProps): React.JSX.Element {
+export function LiveRunAgents({ people, auth, savingAgentId, ready = true, onChangeAgent }: LiveRunAgentsProps): React.JSX.Element {
   const [query, setQuery] = React.useState("");
   const [limit, setLimit] = React.useState(INITIAL_VISIBLE);
   const trimmed = query.trim().toLowerCase();
@@ -82,6 +83,7 @@ export function LiveRunAgents({ people, auth, savingAgentId, onChangeAgent }: Li
                   <select
                     className="lr-select"
                     value={currentRuntime}
+                    disabled={!ready || busy}
                     aria-label={`Runtime for ${person.name}`}
                     onChange={(e) => onChangeAgent(person.id, { runtime: e.target.value })}
                   >
@@ -92,6 +94,7 @@ export function LiveRunAgents({ people, auth, savingAgentId, onChangeAgent }: Li
                   <select
                     className="lr-select lr-model-select"
                     value={currentKey}
+                    disabled={!ready || busy}
                     aria-label={`Model for ${person.name}`}
                     onChange={(e) => {
                       const chosen = options.find((o) => o.key === e.target.value);

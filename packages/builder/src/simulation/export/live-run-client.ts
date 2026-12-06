@@ -63,6 +63,11 @@ export interface LiveRunMoltnetProbe {
   detail: string;
 }
 
+export interface LiveRunAgentFileInfo {
+  file: string;
+  hash: string;
+}
+
 export interface LiveRunStatus {
   machine: LiveRunMachineInfo;
   clis: { spawnfile: LiveRunCliInfo; simfile: LiveRunCliInfo };
@@ -71,6 +76,7 @@ export interface LiveRunStatus {
   run: LiveRunProcessState;
   moltnet: LiveRunMoltnetProbe;
   rooms: RoomSummary[];
+  agentFiles: Record<string, LiveRunAgentFileInfo>;
 }
 
 export interface LiveRunMachineStats {
@@ -153,6 +159,7 @@ export async function saveLiveRunTargets(targets: RunTargetsFile): Promise<RunTa
 
 export interface LiveRunAgentPatchRequest {
   agentId: string;
+  expectedHash: string;
   runtime?: string | undefined;
   model?: ExecutionModelTarget | undefined;
 }
@@ -161,9 +168,9 @@ export interface LiveRunAgentPatchResult {
   ok: boolean;
   file: string;
   agentId: string;
+  hash: string;
   runtime?: Runtime | undefined;
   execution?: Record<string, unknown> | undefined;
-  revision?: string | undefined;
 }
 
 export async function saveLiveRunAgent(patch: LiveRunAgentPatchRequest): Promise<LiveRunAgentPatchResult> {

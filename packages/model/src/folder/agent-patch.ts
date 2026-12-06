@@ -6,7 +6,7 @@ import path from "node:path";
 import { isMap, isNode, isScalar, isSeq, parseDocument, Scalar, YAMLMap, type Document } from "yaml";
 import type { ExecutionModelAuth, ExecutionModelEndpoint, ExecutionModelTarget } from "../project/agent-execution.ts";
 import type { Runtime } from "../project/schema.ts";
-import { BoundaryError, ensureDirContained, inspectContained, readContained, withFolderLock } from "./fsafe.ts";
+import { BoundaryError, ensureDirContained, inspectContained, readContained, sha256, withFolderLock } from "./fsafe.ts";
 import { resolveAgentManifests } from "./import.ts";
 
 export interface AgentSpawnfilePatch {
@@ -17,11 +17,13 @@ export interface AgentSpawnfilePatch {
 export interface PatchedAgentSpawnfile {
   file: string;
   agentId: string;
+  hash: string;
   runtime?: Runtime | undefined;
   execution?: Record<string, unknown> | undefined;
 }
 
 const RUNTIME_PATTERN = /^[a-zA-Z0-9._-]{1,64}$/;
+const HASH_PATTERN = /^[a-f0-9]{64}$/;
 const AUTH_METHODS = new Set(["api_key", "claude-code", "codex", "grok", "subscription", "none"]);
 
 function validateModelTarget(raw: unknown): ExecutionModelTarget {
@@ -132,10 +134,14 @@ function locateTargetMap(doc: Document, inlineMemberId: string | undefined, file
 export async function patchAgentSpawnfile(
   root: string,
   agentIdInput: unknown,
-  patchInput: { runtime?: unknown; model?: unknown },
+  patchInput: { runtime?: unknown; model?: unknown; expectedHash?: unknown },
 ): Promise<PatchedAgentSpawnfile> {
   const agentId = typeof agentIdInput === "string" ? agentIdInput.trim() : "";
   if (!agentId) throw new BoundaryError("Agent id is required.", 400);
+  const expectedHash = typeof patchInput.expectedHash === "string" ? patchInput.expectedHash.trim() : "";
+  if (!HASH_PATTERN.test(expectedHash)) {
+    throw new BoundaryError("The current agent Spawnfile hash is required.", 400);
+  }
   let runtime: string | undefined;
   if (patchInput.runtime !== undefined) {
     const trimmed = typeof patchInput.runtime === "string" ? patchInput.runtime.trim() : "";
@@ -161,6 +167,9 @@ export async function patchAgentSpawnfile(
     }
     const rawBuf = await readContained(root, match.file);
     if (!rawBuf) throw new BoundaryError(`Agent Spawnfile is missing: ${match.file}`, 409);
+    if (sha256(rawBuf) !== expectedHash) {
+      throw new BoundaryError("The agent Spawnfile changed on disk. Reload before saving.", 409);
+    }
     const raw = rawBuf.toString("utf8");
     const useCrlf = raw.includes("\r\n");
     const doc = parseDocument(raw);
@@ -188,6 +197,7 @@ export async function patchAgentSpawnfile(
     return {
       file: match.file,
       agentId,
+      hash: sha256(nextText),
       ...(updatedJs.runtime !== undefined ? { runtime: updatedJs.runtime } : {}),
       ...(updatedJs.execution !== undefined ? { execution: updatedJs.execution } : {}),
     };

@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { demo, readAgentModel, setAgentModel, setAgentRuntime } from "@noopolis/model";
+import { sha256 } from "@noopolis/model/folder";
 import { resolveProjectSpawnfileDir } from "./live-run-probes.ts";
 import { stubProbes, tempFolder } from "./live-run-test-support.ts";
 import { startNoopolis } from "./server.ts";
@@ -129,10 +130,11 @@ test("POST /api/live-run/agent edits only model and runtime in the real root age
   assert.equal(noToken.status, 401);
 
   // Unknown agent -> 409 and untouched file.
+  const originalHash = sha256(originalAgentYaml);
   const missingAgent = await fetch(new URL("api/live-run/agent", url), {
     method: "POST",
     headers: { "X-Noopolis-Token": token, Origin: origin, "Content-Type": "application/json" },
-    body: JSON.stringify({ agentId: "nobody", runtime: "picoclaw" }),
+    body: JSON.stringify({ agentId: "nobody", runtime: "picoclaw", expectedHash: originalHash }),
   });
   assert.equal(missingAgent.status, 409);
   assert.equal(await readFile(path.join(root, "agents", "Chief_Folder_99", "Spawnfile"), "utf8"), originalAgentYaml);
@@ -145,6 +147,7 @@ test("POST /api/live-run/agent edits only model and runtime in the real root age
       agentId: "chief-editor",
       runtime: "picoclaw",
       model: { provider: "anthropic", name: "claude-sonnet-4-5", auth: { method: "claude-code" } },
+      expectedHash: originalHash,
     }),
   });
   assert.equal(editRes.status, 200);
@@ -184,4 +187,113 @@ test("POST /api/live-run/agent edits only model and runtime in the real root age
 
   // resolveProjectSpawnfileDir prefers the real root Spawnfile over .noopolis/current.json.
   assert.equal(await resolveProjectSpawnfileDir(root), root);
+});
+
+test("POST /api/live-run/agent requires current file hash and returns 409 on disk conflict without overwriting", async (t) => {
+  const root = await tempFolder(t);
+  await writeFile(
+    path.join(root, "Spawnfile"),
+    [
+      'spawnfile_version: "0.1"',
+      "kind: team",
+      "name: newsroom",
+      "members:",
+      "  - id: chief_editor",
+      "    ref: ./agents/chief/Spawnfile",
+      "",
+    ].join("\n"),
+  );
+  await mkdir(path.join(root, "agents", "chief"), { recursive: true });
+  const agentFile = path.join(root, "agents", "chief", "Spawnfile");
+  const initialYaml = [
+    'spawnfile_version: "0.1"',
+    "kind: agent",
+    "name: chief_editor",
+    "runtime: openclaw",
+    "execution:",
+    "  model:",
+    "    primary:",
+    "      provider: openai",
+    "      name: gpt-4o",
+    "",
+  ].join("\n");
+  await writeFile(agentFile, initialYaml);
+
+  const { server, url, token } = await startNoopolis({ folder: root, port: 0, liveRunProbes: stubProbes() });
+  t.onTestFinished(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const origin = url.replace(/\/$/, "");
+
+  // Missing expectedHash -> 400 and file untouched.
+  const noHash = await fetch(new URL("api/live-run/agent", url), {
+    method: "POST",
+    headers: { "X-Noopolis-Token": token, Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ agentId: "chief-editor", runtime: "picoclaw" }),
+  });
+  assert.equal(noHash.status, 400);
+  assert.equal(await readFile(agentFile, "utf8"), initialYaml);
+
+  // Read current agent manifest hash from /api/live-run/status.
+  const statusRes = await fetch(new URL("api/live-run/status", url), {
+    headers: { "X-Noopolis-Token": token },
+  });
+  const status = (await statusRes.json()) as {
+    agentFiles?: Record<string, { file: string; hash: string }>;
+  };
+  const initialHash = status.agentFiles?.["chief-editor"]?.hash;
+  assert.ok(initialHash && /^[a-f0-9]{64}$/.test(initialHash), "status must expose agent Spawnfile sha256 hash");
+
+  // External disk edit changes runtime and model between load and save.
+  const externalYaml = initialYaml.replace("runtime: openclaw", "runtime: claude-code").replace("name: gpt-4o", "name: claude-opus-4-6");
+  await writeFile(agentFile, externalYaml);
+
+  // Save using stale expectedHash -> 409 Conflict and external disk edit survives untouched.
+  const staleRes = await fetch(new URL("api/live-run/agent", url), {
+    method: "POST",
+    headers: { "X-Noopolis-Token": token, Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ agentId: "chief-editor", runtime: "picoclaw", expectedHash: initialHash }),
+  });
+  assert.equal(staleRes.status, 409);
+  assert.equal(await readFile(agentFile, "utf8"), externalYaml);
+
+  // Reloading status gets the new hash; saving with it succeeds and returns the updated hash.
+  const freshStatus = (await (await fetch(new URL("api/live-run/status", url), {
+    headers: { "X-Noopolis-Token": token },
+  })).json()) as { agentFiles?: Record<string, { file: string; hash: string }> };
+  const freshHash = freshStatus.agentFiles?.["chief-editor"]?.hash;
+  assert.ok(freshHash && freshHash !== initialHash);
+
+  const okRes = await fetch(new URL("api/live-run/agent", url), {
+    method: "POST",
+    headers: { "X-Noopolis-Token": token, Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ agentId: "chief-editor", runtime: "picoclaw", expectedHash: freshHash }),
+  });
+  assert.equal(okRes.status, 200);
+  const okBody = (await okRes.json()) as { ok: boolean; hash?: string };
+  assert.equal(okBody.ok, true);
+  assert.ok(okBody.hash && okBody.hash !== freshHash);
+
+  // Even after saveWorkspace creates .noopolis/current.json, loadWorkspace reflects root Spawnfile runtime/model on reload.
+  const ws = (await loadWorkspace(root)).view;
+  assert.ok(ws.society);
+  await saveWorkspace(root, { revision: ws.revision, society: ws.society });
+  const okRes2 = await fetch(new URL("api/live-run/agent", url), {
+    method: "POST",
+    headers: { "X-Noopolis-Token": token, Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      agentId: "chief-editor",
+      runtime: "openclaw",
+      model: { provider: "anthropic", name: "claude-sonnet-4-5", auth: { method: "claude-code" } },
+      expectedHash: okBody.hash,
+    }),
+  });
+  assert.equal(okRes2.status, 200);
+  const reloadedWs = (await loadWorkspace(root)).view;
+  const reloadedChief = reloadedWs.society?.people.find((p) => p.id === "chief-editor");
+  assert.ok(reloadedChief);
+  assert.equal(reloadedChief.runtime, "openclaw");
+  assert.deepEqual(readAgentModel(reloadedChief), {
+    provider: "anthropic",
+    name: "claude-sonnet-4-5",
+    auth: { method: "claude-code" },
+  });
 });

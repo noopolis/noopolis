@@ -2,7 +2,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { RoomSummary, RunTargetsFile } from "@noopolis/model";
-import { BoundaryError, patchAgentSpawnfile } from "@noopolis/model/folder";
+import { BoundaryError, patchAgentSpawnfile, resolveAgentManifests } from "@noopolis/model/folder";
 import { loadRunTargets, saveRunTargets } from "./live-run-targets.ts";
 import {
   createDefaultProbes,
@@ -17,6 +17,11 @@ import {
 } from "./live-run-probes.ts";
 import { loadWorkspace } from "./workspace.ts";
 
+export interface LiveRunAgentFileInfo {
+  file: string;
+  hash: string;
+}
+
 export interface LiveRunStatusResponse {
   machine: MachineInfo;
   clis: { spawnfile: CliInfo; simfile: CliInfo };
@@ -25,6 +30,7 @@ export interface LiveRunStatusResponse {
   run: SpawnfileRunState;
   moltnet: MoltnetProbe;
   rooms: RoomSummary[];
+  agentFiles: Record<string, LiveRunAgentFileInfo>;
 }
 
 export interface LiveRunStatsResponse extends MachineStats {
@@ -137,11 +143,19 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
           deps.send(res, 405, { error: "Method not allowed" });
           return true;
         }
-        const [env, targets, workspace] = await Promise.all([
+        const [env, targets, workspace, manifests] = await Promise.all([
           readEnvironment(),
           loadRunTargets(root),
           loadWorkspace(root).catch(() => null),
+          resolveAgentManifests(root).catch(() => []),
         ]);
+        const agentFiles: Record<string, LiveRunAgentFileInfo> = {};
+        for (const ref of manifests) {
+          const entry = { file: ref.file, hash: ref.hash };
+          agentFiles[ref.id] = entry;
+          if (ref.docName && !agentFiles[ref.docName]) agentFiles[ref.docName] = entry;
+          if (ref.slot && !agentFiles[ref.slot]) agentFiles[ref.slot] = entry;
+        }
         const run = await resolveRunState(env.clis.spawnfile.installed);
         const moltnet = await resolveMoltnetState(run);
         const payload: LiveRunStatusResponse = {
@@ -152,6 +166,7 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
           run,
           moltnet,
           rooms: workspace?.view.outlets ?? [],
+          agentFiles,
         };
         deps.send(res, 200, payload);
         return true;
@@ -196,16 +211,16 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
           agentId?: unknown;
           runtime?: unknown;
           model?: unknown;
+          expectedHash?: unknown;
         };
         const patched = await patchAgentSpawnfile(root, body.agentId, {
           runtime: body.runtime,
           model: body.model,
+          expectedHash: body.expectedHash,
         });
-        const refreshed = await loadWorkspace(root).catch(() => null);
         deps.send(res, 200, {
           ok: true,
           ...patched,
-          ...(refreshed?.view.revision ? { revision: refreshed.view.revision } : {}),
         });
         return true;
       }

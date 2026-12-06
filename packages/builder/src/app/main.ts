@@ -13,6 +13,7 @@ import { mountBuilder } from "./App.tsx";
 import type { EditorHandle, EditorTools } from "./EditorSurface.tsx";
 import { bindWorkspaceSession, canvasViews, forgetProjectView, memoryPackets, newState, saveView } from "./page-state.ts";
 import { createProjectActions } from "./project-actions.ts";
+import { syncLiveRunAgentFolder } from "./live-run-sync.ts";
 import type { Session, Shell } from "./shell.ts";
 import { bindWorkspace } from "./workspace-events.ts";
 import { browserPreferenceStorage, openWorkspaceData, workspaceStorage } from "./workspace-storage.ts";
@@ -185,14 +186,15 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
     }
     render(true);
   },
-  syncLiveRunAgent: (project: Society, nextRevision?: string) => {
-    projects.writeChanges(project, false, false, true);
-    if (!ui.dirty && session.folderState && nextRevision) {
-      session.folderState = { ...session.folderState, revision: nextRevision };
-      ui.folder = session.folderState;
-    }
-    render(true);
-  },
+  syncLiveRunAgent: (project: Society) =>
+    syncLiveRunAgentFolder(project, {
+      session,
+      ui,
+      readFolder: folderRead,
+      writeChanges: projects.writeChanges,
+      render,
+      toast,
+    }),
   toast,
   focusChanged: () => {
     const s = society();
