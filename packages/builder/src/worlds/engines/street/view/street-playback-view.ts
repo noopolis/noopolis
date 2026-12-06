@@ -120,8 +120,12 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   function paint(changedCamera = false): void {
     if (!camera) return;
     live.prepare(cut);
-    traffic = live.traffic(cut);
+    const drawn = live.traffic(cut, camera, ui.selected);
+    traffic = drawn.items;
     actors = traffic.filter(isActor);
+    if (pane.dataset.drawnWalkers !== String(drawn.drawnWalkers)) pane.dataset.drawnWalkers = String(drawn.drawnWalkers);
+    if (pane.dataset.drawnWalkerDots !== String(drawn.drawnDots)) pane.dataset.drawnWalkerDots = String(drawn.drawnDots);
+    if (pane.dataset.drawnWalkerRobots !== String(drawn.drawnRobots)) pane.dataset.drawnWalkerRobots = String(drawn.drawnRobots);
     const { vehicles, parked, driving, waiting } = fleet.update(vehicleStates(traffic)) ?? noVehicles;
     if (pane.dataset.liveVehicles !== String(vehicles)) pane.dataset.liveVehicles = String(vehicles);
     if (pane.dataset.liveCarsParked !== String(parked)) pane.dataset.liveCarsParked = String(parked);
@@ -146,7 +150,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     // The train sheds' glass goes over the trains and platforms under it: drawn with the traffic, after the solid bodies.
     // While a building stands open its floors draw after the traffic, so the glass, which keeps its depth, steps aside.
     const sheds = city.sheds && !(cut?.amount ?? 0) ? city.sheds : undefined;
-    const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }), traffic: sheds ? [...figures, ...sheds] : figures, lighting: live.lighting,
+    const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }), traffic: sheds ? [...figures, ...sheds] : figures,
+      ...(drawn.dots && { dots: drawn.dots }), lighting: live.lighting,
       atmosphere: live.atmosphere(camera), districts: names, selected: ui.selected, motion: live.motion });
     pane.toggleAttribute("data-idle-actors", idle);
     // The map's tiles build a few a frame: draw again until the tiles in view are in.

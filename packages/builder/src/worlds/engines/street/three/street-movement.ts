@@ -20,6 +20,8 @@ export type StreetLocate = Located;
 const spot = (locate: StreetLocate, key: string | undefined, id: string): StreetPlace => locate(key, id) as StreetPlace;
 // The reserved standing place of a rider at a stop, when the world file records one.
 export type RecordedPlaces = (mode: string, stop: TransitVisit, actor: string) => TransitSeat | null | undefined;
+// Fast outdoor site lookup for cohort members so coarse crowd posing never plans building interiors.
+export type CohortDoor = (placeId: string | undefined) => { siteId: string; at: Point3 } | undefined;
 
 // One agent's pose for a frame. The fields a renderer reads are named; a pose may carry more.
 // The pose before an agent's id and trip flags are added.
@@ -127,9 +129,54 @@ function observedPose(at: number[] | undefined): [number, number, number, number
   return [x, y, z, heading];
 }
 
+function cohortPose(agent: StreetAgent, router: StreetRoute, scale: number, door: CohortDoor | undefined,
+  stops?: Map<string, string>, recordedPlaces?: RecordedPlaces): StreetPose | null {
+  if (!agent.moving) return { id: agent.id, offstage: true };
+  if (agent.awaitingEntry && !agent.at && agent.stage !== "riding") {
+    if (agent.stage === "egress" || agent.footStage === "egress")
+      return { id: agent.id, offstage: true, onboard: true, vehicleId: agent.vehicleId };
+    const start = door?.(agent.from);
+    return start ? { id: agent.id, mode: "walk", at: start.at, heading: 0, scale, child: false, moving: false } : { id: agent.id, offstage: true };
+  }
+  if (agent.service && agent.stage) {
+    if (agent.stage === "riding") {
+      const mode = agent.vehicleMode || String(agent.mode || "bus").toLowerCase();
+      return { id: agent.id, moving: true, child: false, scale, stage: agent.stage, mode, onboard: true, vehicleId: agent.vehicleId,
+        rideId: typeof agent.vehicleId === "string" ? agent.vehicleId : undefined,
+        ...(agent.vehicleAt ? { at: agent.vehicleAt.slice(0, 3), heading: agent.vehicleAt[3] } : { offstage: true }) };
+    }
+    if (agent.at) return observe({ id: agent.id, moving: agent.stage !== "waiting", scale, child: false, stage: agent.stage, stride: 0 }, agent.at);
+    const a = door?.(agent.from), b = door?.(agent.to);
+    if (!a || !b) return null;
+    return transitPassenger(agent, { at: a.at, door: a.at, siteId: a.siteId }, { at: b.at, door: b.at, siteId: b.siteId },
+      router, false, scale, stops, recordedPlaces);
+  }
+  if (agent.physicalWalk && agent.at && !agent.vehicleId) {
+    return observe({ id: agent.id, moving: true, scale, child: false, stride: 0 }, agent.at);
+  }
+  const a = door?.(agent.from), b = door?.(agent.to);
+  if (!a || !b) return agent.at ? observe({ id: agent.id, moving: true, scale, child: false, stride: 0 }, agent.at) : null;
+  const path = router(a.siteId, b.siteId, agent.mode || "walk");
+  const progress = Math.max(0, Math.min(1, agent.progress ?? 0));
+  if (!path) {
+    const heading = Math.atan2(b.at[2] - a.at[2], b.at[0] - a.at[0]);
+    const dist = Math.hypot(b.at[0] - a.at[0], b.at[2] - a.at[2]);
+    return { id: agent.id, moving: true, mode: "walk", scale, child: false, at: mix(a.at, b.at, progress), heading, stride: dist * progress };
+  }
+  const step = path.at(progress);
+  const lateral = (liveNoise(agent.id, "lane") - 0.5) * 0.9 * scale;
+  const heading = step.heading ?? 0;
+  const at = [step.at[0] - Math.sin(heading) * lateral, step.at[1], step.at[2] + Math.cos(heading) * lateral];
+  return { ...step, at, id: agent.id, moving: true, mode: "walk", scale, child: false, stride: progress * path.length };
+}
+
 export function streetPose(agent: StreetAgent, locate: StreetLocate, router: StreetRoute, person?: { householdRole?: string | undefined } | null,
-  scale = 1, stops?: Map<string, string>, recordedPlaces?: RecordedPlaces): StreetPose {
+  scale = 1, stops?: Map<string, string>, recordedPlaces?: RecordedPlaces, cohortDoor?: CohortDoor): StreetPose {
   if (agent.offstage) return { id: agent.id, offstage: true };
+  if (agent.id.includes(".")) {
+    const fast = cohortPose(agent, router, scale, cohortDoor, stops, recordedPlaces);
+    if (fast) return fast;
+  }
   if (!agent.moving) {
     const place = spot(locate, agent.place, agent.id);
     return { ...place, id: agent.id, mode: "walk", child: person?.householdRole === "child",
@@ -145,10 +192,6 @@ export function streetPose(agent: StreetAgent, locate: StreetLocate, router: Str
     return { ...a, id: agent.id, child, mode: "walk", scale: Math.min(scale, a.interiorScale ?? scale), moving: false };
   }
   if (agent.service && agent.stage) return transitPassenger(agent, a, b, router, child, scale, stops, recordedPlaces);
-  // Cohort members walk outdoors along Simfile's observed street pose without indoor desk routing.
-  if (agent.physicalWalk && agent.at && !agent.vehicleId && agent.id.includes(".")) {
-    return observe({ id: agent.id, moving: true, scale, child: false, stride: 0 }, agent.at);
-  }
   if (a.inside && a.inside.id === b.inside?.id) {
     const course = a.indoor?.(a, b);
     const observed = agent.physicalWalk && agent.at && course?.observed?.(agent.at, scale, true);
