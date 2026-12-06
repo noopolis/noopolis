@@ -196,5 +196,6 @@ export function florenceSociety(): Society {
   s.description = s.people.length + " residents in " + florenceHouseholds.length + " households across San Giovanni, " +
     "Santa Maria Novella, Santa Croce and Santo Spirito. Follow artisan workshops, museum staff, students and evenings across the Arno.";
   applyBlueprint(s, s, "florence");
+  s.population = "population/florence-centro";
   return s;
 }

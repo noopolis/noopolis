@@ -325,5 +325,6 @@ export function tokyoSociety(): Society {
   s.description = s.people.length + " residents in " + households.length + " households across Marunouchi, Nihonbashi, Ginza, " +
     "Kanda, Ningyocho and Kokyo. Follow commutes, school runs, konbini stops and yokocho evenings.";
   applyBlueprint(s, s, "tokyo");
+  s.population = "population/tokyo-chiyoda-chuo";
   return s;
 }

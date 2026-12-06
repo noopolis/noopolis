@@ -202,5 +202,6 @@ export function berlinSociety(): Society {
   s.description = s.people.length + " residents in " + berlinHouseholds.length + " households across Regierungsviertel, " +
     "Dorotheenstadt, Friedrichstadt, Museumsinsel, Alt-Berlin and Spandauer Vorstadt. Follow BVG commutes, school runs " +
     "and evenings out along the Spree.";
+  s.population = "population/berlin-mitte";
   return s;
 }

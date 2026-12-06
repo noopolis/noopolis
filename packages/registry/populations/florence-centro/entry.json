@@ -1,0 +1,225 @@
+{
+  "kind": "population",
+  "slug": "florence-centro",
+  "name": "Florence Centro Storico",
+  "description": "5,000 statistical inhabitants across Florence's four historic quartieri: Oltrarno artisans and shops keeping afternoon riposo, civic and museum staff, SMN commuters, Accademia students and cultural visitors (1 in 7 inside the walls).",
+  "version": "0.1.0",
+  "order": 2,
+  "tags": ["city", "florence", "modern"],
+  "settings": {
+    "seed": "florence-centro",
+    "scale": 7,
+    "footDetail": "adaptive",
+    "planner": { "id": "planner", "latencyMinutes": 5, "refreshMinutes": 30, "errorMinutes": 0 },
+    "categories": [
+      {
+        "id": "planning",
+        "label": "Trip planning",
+        "pick": "one",
+        "values": [
+          { "id": "route-planner", "label": "Uses route planner", "share": 0.78, "usePlanner": true },
+          { "id": "local-habit", "label": "Goes by local habit", "share": 0.22, "usePlanner": false }
+        ]
+      },
+      {
+        "id": "pace",
+        "label": "Walking pace",
+        "pick": "one",
+        "values": [
+          { "id": "brisk", "label": "Brisk walker", "share": 0.2, "walkSpeedMultiplier": 1.12 },
+          { "id": "steady", "label": "Steady walker", "share": 0.55, "walkSpeedMultiplier": 1 },
+          { "id": "unhurried", "label": "Unhurried passeggiata pace", "share": 0.25, "walkSpeedMultiplier": 0.86 }
+        ]
+      },
+      {
+        "id": "craft",
+        "label": "Interests",
+        "pick": "some",
+        "values": [
+          { "id": "bottega", "label": "Artisan workshops", "share": 0.28, "likes": { "shopping": 0.8, "errands": 0.5 } },
+          { "id": "galleries", "label": "Museums and art", "share": 0.34, "likes": { "leisure": 0.9, "teach": 0.7 } },
+          { "id": "mercato", "label": "Food markets", "share": 0.32, "likes": { "eating": 0.9, "store_goods": 0.8 } }
+        ]
+      },
+      {
+        "id": "likes",
+        "label": "Preferences",
+        "pick": "some",
+        "values": [
+          { "id": "piazzas", "label": "Likes piazzas", "share": 0.45, "likes": { "social": 0.9, "leisure": 0.6 } },
+          { "id": "trattorias", "label": "Likes food halls and cafes", "share": 0.4, "likes": { "eating": 1.0, "social": 0.5 } },
+          { "id": "quiet-cloisters", "label": "Avoids crowded squares", "share": 0.2, "crowdAversion": 1 }
+        ]
+      },
+      {
+        "id": "faith",
+        "label": "Faith",
+        "pick": "one",
+        "values": [
+          { "id": "practising", "label": "Practising", "share": 0.24, "likes": { "worship": 1.4 } },
+          { "id": "none", "label": "None", "share": 0.76 }
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "residents",
+        "label": "Centro Storico residents",
+        "size": { "count": 2700 },
+        "home": { "affordance": "home", "weightBy": "even" },
+        "walkSpeed": { "mean": 1.28, "sd": 0.14 },
+        "marginMinutes": { "from": 3, "to": 8 },
+        "learn": 0.5,
+        "replan": true,
+        "modes": { "walk": 1, "tram": 2.0, "bus": 1.5, "train": 2.0 }
+      },
+      {
+        "id": "oltrarno-artisans",
+        "label": "Oltrarno artisans (siesta hours)",
+        "parent": "residents",
+        "size": { "share": 0.24 },
+        "home": { "affordance": "home", "districts": ["santo-spirito", "santa-croce"] },
+        "work": { "affordance": "work", "kinds": ["workshop", "market"] },
+        "routine": {
+          "activities": [
+            { "id": "morning-bottega", "need": "work", "at": "work", "start": { "from": "08:15", "to": "09:15" }, "stay": { "from": 225, "to": 255 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 16, "error": 4 } },
+            { "id": "riposo", "need": "home", "at": "home", "start": { "from": "13:05", "to": "13:45" }, "stay": { "from": 120, "to": 150 }, "lateMinutes": 15 },
+            { "id": "afternoon-bottega", "need": "work", "at": "work", "start": { "from": "15:30", "to": "16:15" }, "stay": { "from": 210, "to": 240 }, "earlyMinutes": 10, "lateMinutes": 10 },
+            { "id": "home", "need": "home", "at": "home", "start": "20:15", "notBefore": { "from": "19:30", "to": "20:30" }, "stay": 0 }
+          ]
+        }
+      },
+      {
+        "id": "civic-and-museum",
+        "label": "Civic, church and museum staff",
+        "parent": "residents",
+        "size": { "share": 0.28 },
+        "work": { "affordance": "work", "kinds": ["city-hall", "museum", "temple", "depot"] },
+        "routine": {
+          "activities": [
+            { "id": "work", "need": "work", "at": "work", "start": { "from": "07:45", "to": "09:15" }, "stay": { "from": 450, "to": 510 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 18, "error": 5 } },
+            { "id": "home", "need": "home", "at": "home", "start": "18:30", "notBefore": { "from": "17:00", "to": "18:30" }, "stay": 0 }
+          ]
+        }
+      },
+      {
+        "id": "shop-and-market",
+        "label": "San Lorenzo and Ponte Vecchio shops",
+        "parent": "residents",
+        "size": { "share": 0.18 },
+        "home": { "affordance": "home", "districts": ["san-giovanni", "santa-maria-novella", "santa-croce"] },
+        "work": { "affordance": "work", "kinds": ["market", "workshop"] },
+        "routine": {
+          "activities": [
+            { "id": "morning-shop", "need": "work", "at": "work", "start": { "from": "07:30", "to": "08:45" }, "stay": { "from": 240, "to": 270 }, "earlyMinutes": 12, "lateMinutes": 10, "takes": { "about": 16, "error": 4 } },
+            { "id": "siesta", "need": "home", "at": "home", "start": { "from": "13:00", "to": "13:30" }, "stay": { "from": 120, "to": 150 }, "lateMinutes": 15 },
+            { "id": "afternoon-shop", "need": "work", "at": "work", "start": { "from": "15:30", "to": "16:15" }, "stay": { "from": 210, "to": 240 }, "earlyMinutes": 10, "lateMinutes": 10 },
+            { "id": "home", "need": "home", "at": "home", "start": "20:00", "notBefore": { "from": "19:30", "to": "20:30" }, "stay": 0 }
+          ]
+        }
+      },
+      {
+        "id": "students",
+        "label": "Accademia and school students",
+        "parent": "residents",
+        "size": { "share": 0.16 },
+        "work": { "affordance": "school" },
+        "routine": {
+          "activities": [
+            { "id": "classes", "need": "school", "at": "work", "start": { "from": "08:00", "to": "09:00" }, "stay": { "from": 300, "to": 390 }, "earlyMinutes": 10, "lateMinutes": 10, "takes": { "about": 15, "error": 4 } },
+            { "id": "home", "need": "home", "at": "home", "start": "16:00", "notBefore": { "from": "14:30", "to": "16:00" }, "stay": 0 }
+          ]
+        }
+      },
+      {
+        "id": "quartiere-regulars",
+        "label": "Quartiere regulars and passeggiata",
+        "parent": "residents",
+        "size": { "share": 0.14 },
+        "routine": {
+          "activities": [
+            { "id": "morning-market", "need": "shopping", "at": { "affordance": ["shopping", "eating", "worship", "social"] }, "start": { "from": "08:00", "to": "10:30" }, "stay": { "from": 60, "to": 120 }, "lateMinutes": 15 },
+            { "id": "passeggiata", "need": "social", "at": { "affordance": ["social", "leisure", "eating"] }, "start": { "from": "17:30", "to": "19:30" }, "stay": { "from": 60, "to": 105 }, "lateMinutes": 15 },
+            { "id": "home", "need": "home", "at": "home", "start": "21:00", "notBefore": { "from": "20:00", "to": "21:15" }, "stay": 0 }
+          ]
+        }
+      },
+      {
+        "id": "commuters",
+        "label": "Firenze SMN commuters",
+        "size": { "count": 1100 },
+        "home": { "affordance": "work", "kinds": ["depot"] },
+        "walkSpeed": { "mean": 1.36, "sd": 0.12 },
+        "marginMinutes": { "from": 3, "to": 7 },
+        "learn": 0.6,
+        "replan": true,
+        "modes": { "walk": 1, "tram": 2.3, "bus": 1.9, "train": 2.4 }
+      },
+      {
+        "id": "smn-day-commuters",
+        "label": "Morning SMN commuters",
+        "parent": "commuters",
+        "size": { "share": 0.72 },
+        "work": { "affordance": "work", "kinds": ["city-hall", "museum", "temple", "school", "workshop"] },
+        "routine": {
+          "activities": [
+            { "id": "work", "need": "work", "at": "work", "start": { "from": "07:45", "to": "09:15" }, "stay": { "from": 450, "to": 510 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 20, "error": 5 } },
+            { "id": "depart", "need": "home", "at": "home", "start": "18:45", "notBefore": { "from": "17:15", "to": "18:45" }, "stay": 0 }
+          ]
+        }
+      },
+      {
+        "id": "smn-evening-commuters",
+        "label": "Afternoon and evening staff",
+        "parent": "commuters",
+        "size": { "share": 0.28 },
+        "work": { "affordance": "work", "kinds": ["market", "museum"] },
+        "routine": {
+          "activities": [
+            { "id": "work", "need": "work", "at": "work", "start": { "from": "11:30", "to": "14:30" }, "stay": { "from": 390, "to": 450 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 18, "error": 4 } },
+            { "id": "depart", "need": "home", "at": "home", "start": "22:00", "notBefore": { "from": "20:00", "to": "22:00" }, "stay": 0 }
+          ]
+        }
+      },
+      {
+        "id": "tourists",
+        "label": "Cultural day visitors",
+        "size": { "count": 1200 },
+        "home": { "affordance": "work", "kinds": ["depot"] },
+        "walkSpeed": { "mean": 1.15, "sd": 0.12 },
+        "marginMinutes": { "from": 2, "to": 6 },
+        "learn": 0.3,
+        "replan": true,
+        "modes": { "walk": 1, "tram": 2.0, "bus": 1.6, "train": 2.0 }
+      },
+      {
+        "id": "cultural-visitors",
+        "label": "Museum and basilica visitors",
+        "parent": "tourists",
+        "size": { "share": 0.85 },
+        "routine": {
+          "activities": [
+            { "id": "morning-gallery", "need": "leisure", "at": { "affordance": ["leisure", "worship", "social"] }, "start": { "from": "08:30", "to": "11:15" }, "stay": { "from": 90, "to": 150 }, "lateMinutes": 20 },
+            { "id": "afternoon-arno", "need": "shopping", "at": { "affordance": ["shopping", "eating", "social"] }, "start": { "from": "13:30", "to": "15:45" }, "stay": { "from": 75, "to": 120 }, "lateMinutes": 20 },
+            { "id": "depart", "need": "home", "at": "home", "start": "19:30", "notBefore": { "from": "17:30", "to": "19:15" }, "stay": 0 }
+          ]
+        }
+      },
+      {
+        "id": "guided-art-group",
+        "label": "Guided art-tour groups",
+        "parent": "tourists",
+        "size": { "share": 0.15 },
+        "marginMinutes": 1,
+        "work": { "affordance": "leisure", "kinds": ["museum", "temple"] },
+        "routine": {
+          "activities": [
+            { "id": "morning-tour", "need": "leisure", "at": "work", "start": { "mean": "09:15", "sd": 1 }, "stay": 150, "earlyMinutes": 5, "lateMinutes": 10 },
+            { "id": "afternoon-piazza", "need": "social", "at": { "affordance": ["social", "shopping"], "candidates": 3 }, "start": { "mean": "13:45", "sd": 1 }, "stay": 120, "earlyMinutes": 5, "lateMinutes": 10 },
+            { "id": "depart", "need": "home", "at": "home", "start": "17:45", "notBefore": "17:30", "stay": 0 }
+          ]
+        }
+      }
+    ]
+  }
+}
