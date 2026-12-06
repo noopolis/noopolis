@@ -7,6 +7,7 @@ import type { FrameAgent, LiveFrame } from "../../simulation/live/index.ts";
 import { createMentionResolver, feedText, type FeedPart, type MentionResolver } from "../shared/index.ts";
 import { timeText, weatherText, type FrameReply } from "../timeline/live-log.ts";
 import { recordRoutineFrame, resetRoutineSession } from "./routine-session.ts";
+import { recordAgentSentiments, resetAgentSentiments, type SentimentMemoryLike } from "./agent-sentiment.ts";
 import {
   bodyIdFor,
   computeBodyNeeds,
@@ -107,6 +108,7 @@ export function resetAgentPov(): void {
   enrichCache = null;
   setLiveNeedsFrame("", null);
   resetRoutineSession();
+  resetAgentSentiments();
   for (const fn of listeners) fn();
 }
 
@@ -207,6 +209,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
     places: input.places, anchors: input.settings.anchors, unmapped: input.settings.unmapped,
     cohortIds: input.cohortIds, liveAgentIds: new Set(agentsById.keys()),
   });
+  const sentimentMemory = new Map<string, SentimentMemoryLike>();
   for (const person of project.people) {
     let mem = store.agents.get(person.id);
     if (!mem) {
@@ -228,6 +231,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
       ? data.frame.agents.filter((a) => a.id !== person.id && a.place && a.place === fa.place).length
       : 0;
 
+    const prevWaitTicks = mem.waitTicks;
     if (waitingTransit) {
       mem.waitTicks += 1;
       if (mem.waitTicks === 3) {
@@ -279,9 +283,11 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
       }
     }
 
+    let budgetDelta = 0;
     if (!data.sought && needs.budget !== undefined) {
       if (mem.lastBudget !== undefined) {
         const delta = Math.round(needs.budget - mem.lastBudget);
+        budgetDelta = delta;
         if (delta < 0) {
           pushEntry(mem, { tick, time: clock, kind: "action", label: "Spent", text: `Spent ${Math.abs(delta)} cr (${Math.round(needs.budget)} cr left).` });
         } else if (delta > 0) {
@@ -292,6 +298,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
     } else {
       mem.lastBudget = needs.budget;
     }
+    sentimentMemory.set(person.id, { waitTicks: mem.waitTicks, budgetDelta, hadLongWait: prevWaitTicks >= 3 && !waitingTransit });
 
     if (needs.energy <= 25 && !mem.lowEnergyNoted) {
       mem.lowEnergyNoted = true;
@@ -331,6 +338,22 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
       }
     }
   }
+
+  data.frame.sentiments = recordAgentSentiments(
+    project,
+    {
+      tick,
+      minute,
+      sought: data.sought,
+      weather,
+      agents: data.frame.agents,
+      events: data.events,
+      messages: data.messages,
+      anchors: input.settings.anchors,
+    },
+    vitalsByBody,
+    sentimentMemory,
+  );
 
   for (const fn of listeners) fn();
 }
