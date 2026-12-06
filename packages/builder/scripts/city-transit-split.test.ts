@@ -1,20 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { lineIndex } from "../src/worlds/engines/street/layout/city-map-plane.ts";
 import {
   DRIVABLE_WAY_KINDS, farOutsideOutline, segmentAllowed, splitTracedRun,
-  type TransitBakeContext,
+  type SpatialLineIndex, type TransitBakeContext,
 } from "./city-transit-split.ts";
 import type { P } from "./city-map-geometry.ts";
 
 // Square map outline: [0, 200] x [0, 200].
 const outline: P[] = [[0, 0], [200, 0], [200, 200], [0, 200]];
 
+function simpleIndex(lines: readonly (readonly P[])[]): SpatialLineIndex {
+  return {
+    near(p: P, limit = Infinity) {
+      let best = Infinity;
+      for (const pts of lines) {
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1]!, b = pts[i]!;
+          const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
+          const t = l2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) : 0;
+          const d = Math.hypot(p[0] - (a[0] + dx * t), p[1] - (a[1] + dz * t));
+          if (d < best) best = d;
+        }
+      }
+      return best <= limit ? { distance: best } : null;
+    },
+  };
+}
+
 function makeContext(opts: { rails?: P[][]; trams?: P[][]; ways?: P[][] } = {}): TransitBakeContext {
   return {
     outline,
-    railIdx: lineIndex(opts.rails ?? []),
-    tramIdx: lineIndex(opts.trams ?? []),
-    wayIdx: lineIndex(opts.ways ?? []),
+    railIdx: simpleIndex(opts.rails ?? []),
+    tramIdx: simpleIndex(opts.trams ?? []),
+    wayIdx: simpleIndex(opts.ways ?? []),
   };
 }
 
