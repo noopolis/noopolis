@@ -129,30 +129,30 @@ function drawBalconiesWithLaundry(
   sink: BackdropSink,
   a: Point2, b: Point2, floor: number, top: number, len: number, seed: number, showLaundry: boolean,
 ): void {
-  if (len < 2.1 || top - floor < 3.1) return;
+  if (len < 2.0 || top - floor < 3.0) return;
   const dx = b[0] - a[0], dz = b[1] - a[1], ux = dx / len, uz = dz / len, nx = uz, nz = -ux;
-  const h = hashOf(seed), balW = Math.min(len - 0.5, Math.max(1.4, len * 0.7));
-  const cx = (a[0] + b[0]) / 2, cz = (a[1] + b[1]) / 2, depth = 0.28, light = wallLight(nx, nz);
+  const h = hashOf(seed), balW = Math.min(len - 0.36, Math.max(1.4, len * 0.78));
+  const cx = (a[0] + b[0]) / 2, cz = (a[1] + b[1]) / 2, depth = 0.36, light = wallLight(nx, nz);
   const hw = balW / 2;
   const x0 = cx - ux * hw, z0 = cz - uz * hw, x1 = cx + ux * hw, z1 = cz + uz * hw;
   const fx0 = x0 + nx * depth, fz0 = z0 + nz * depth, fx1 = x1 + nx * depth, fz1 = z1 + nz * depth;
 
-  for (let y = floor + 1.65, f = 0; y < top - 0.6 && f < 4; y += 1.3, f++) {
+  for (let y = floor + 1.62, f = 0; y < top - 0.55 && f < 4; y += 1.3, f++) {
     // Slab top + front face.
-    sink.quad([x0, y + 0.06, z0], [x1, y + 0.06, z1], [fx1, y + 0.06, fz1], [fx0, y + 0.06, fz0], BALCONY_SLAB, 1);
-    sink.quad([fx0, y, fz0], [fx1, y, fz1], [fx1, y + 0.06, fz1], [fx0, y + 0.06, fz0], BALCONY_SLAB, light);
-    // Steel balustrade bar.
-    sink.quad([fx0, y + 0.28, fz0], [fx1, y + 0.28, fz1], [fx1, y + 0.36, fz1], [fx0, y + 0.36, fz0], STEEL_DARK, light);
-    // Hanging laundry (crisp coloured shirts/towels on residential balconies).
-    if (showLaundry && ((h >>> (f + 2)) & 1) === 0) {
-      const lx0 = cx - ux * 0.22 + nx * (depth - 0.03), lz0 = cz - uz * 0.22 + nz * (depth - 0.03);
+    sink.quad([x0, y + 0.08, z0], [x1, y + 0.08, z1], [fx1, y + 0.08, fz1], [fx0, y + 0.08, fz0], BALCONY_SLAB, 1);
+    sink.quad([fx0, y, fz0], [fx1, y, fz1], [fx1, y + 0.08, fz1], [fx0, y + 0.08, fz0], BALCONY_SLAB, light);
+    // Steel balustrade bar and lower grille panel.
+    sink.quad([fx0, y + 0.30, fz0], [fx1, y + 0.30, fz1], [fx1, y + 0.39, fz1], [fx0, y + 0.39, fz0], STEEL_DARK, light);
+    // Hanging laundry (crisp coloured shirts/towels draped clearly over balcony rails).
+    if (showLaundry && ((h >>> (f + 1)) & 1) === 0) {
+      const lx0 = cx - ux * 0.30 + nx * (depth + 0.02), lz0 = cz - uz * 0.30 + nz * (depth + 0.02);
       const col1 = LAUNDRY_COLORS[(h + f * 3) % LAUNDRY_COLORS.length]!;
       const col2 = LAUNDRY_COLORS[(h + f * 3 + 2) % LAUNDRY_COLORS.length]!;
-      sink.quad([lx0, y + 0.14, lz0], [lx0 + ux * 0.22, y + 0.14, lz0 + uz * 0.22],
-        [lx0 + ux * 0.22, y + 0.35, lz0 + uz * 0.22], [lx0, y + 0.35, lz0], col1, light);
-      const lx1 = cx + ux * 0.10 + nx * (depth - 0.03), lz1 = cz + uz * 0.10 + nz * (depth - 0.03);
-      sink.quad([lx1, y + 0.15, lz1], [lx1 + ux * 0.20, y + 0.15, lz1 + uz * 0.20],
-        [lx1 + ux * 0.20, y + 0.34, lz1 + uz * 0.20], [lx1, y + 0.34, lz1], col2, light);
+      sink.quad([lx0, y + 0.10, lz0], [lx0 + ux * 0.28, y + 0.10, lz0 + uz * 0.28],
+        [lx0 + ux * 0.28, y + 0.38, lz0 + uz * 0.28], [lx0, y + 0.38, lz0], col1, light);
+      const lx1 = cx + ux * 0.08 + nx * (depth + 0.02), lz1 = cz + uz * 0.08 + nz * (depth + 0.02);
+      sink.quad([lx1, y + 0.12, lz1], [lx1 + ux * 0.26, y + 0.12, lz1 + uz * 0.26],
+        [lx1 + ux * 0.26, y + 0.37, lz1 + uz * 0.26], [lx1, y + 0.37, lz1], col2, light);
     }
   }
 }
@@ -207,23 +207,24 @@ function drawRooftopClutter(sink: BackdropSink, shell: TokyoShellView, profile: 
 
   if (profile.kind === "office-tower") {
     if (!fits(cx, cz)) return;
-    const mw = Math.min(wU * 0.32, 3.8), md = Math.min(wV * 0.32, 3.2), mh = Math.min(1.1, 0.55 + (h % 3) * 0.22);
-    box(sink, cx, cz, ux, uz, vx, vz, mw / 2, md / 2, roofY, roofY + mh, rgb("#656c73"));
+    const mw = Math.min(wU * 0.44, 6.2), md = Math.min(wV * 0.44, 5.2), mh = Math.min(1.35, 0.72 + (h % 3) * 0.24);
+    box(sink, cx, cz, ux, uz, vx, vz, mw / 2, md / 2, roofY, roofY + mh, rgb("#5d656d"));
+    box(sink, cx + ux * (mw * 0.18), cz + uz * (mw * 0.18), ux, uz, vx, vz, mw * 0.18, md * 0.22, roofY + mh, roofY + mh + 0.36, rgb("#858d94"));
     return;
   }
 
-  // 2. Stair/elevator penthouse bulkhead (toya).
-  if (wU >= 2.8 && wV >= 2.4 && (h & 3) !== 0) {
-    const pw = Math.min(1.45, wU * 0.26), pd = Math.min(1.15, wV * 0.26), ph = 0.60 + ((h >>> 2) % 3) * 0.18;
-    const px = cx - ux * (wU * 0.16) - vx * (wV * 0.12), pz = cz - uz * (wU * 0.16) - vz * (wV * 0.12);
+  // 2. Stair/elevator penthouse bulkhead (toya), scaled generously on large commercial roofs.
+  if (wU >= 2.6 && wV >= 2.2) {
+    const pw = Math.min(4.2, wU * 0.30), pd = Math.min(3.2, wV * 0.28), ph = 0.72 + ((h >>> 2) % 3) * 0.22;
+    const px = cx - ux * (wU * 0.18) - vx * (wV * 0.14), pz = cz - uz * (wU * 0.18) - vz * (wV * 0.14);
     if (fits(px, pz)) box(sink, px, pz, ux, uz, vx, vz, pw / 2, pd / 2, roofY, roofY + ph, PENTHOUSE);
   }
 
-  // 3. Elevated FRP rooftop water tank (koka-suiso) on crossed trestle frame (~55% of mid-rises).
-  if ((h >>> 4) % 5 < 3 && wU >= 2.2 && wV >= 2.0) {
-    const tx = cx + ux * (wU * 0.18) - vx * (wV * 0.12), tz = cz + uz * (wU * 0.18) - vz * (wV * 0.12);
+  // 3. Elevated FRP rooftop water tank (koka-suiso) on crossed trestle frame (~65% of mid-rises).
+  if ((h >>> 4) % 3 !== 0 && wU >= 2.1 && wV >= 1.9) {
+    const tx = cx + ux * (wU * 0.20) - vx * (wV * 0.14), tz = cz + uz * (wU * 0.20) - vz * (wV * 0.14);
     if (fits(tx, tz)) {
-      const ts = Math.min(0.40, wV * 0.17), legH = 0.26;
+      const ts = Math.min(0.62, Math.max(0.32, wV * 0.14)), legH = 0.32;
       sink.quad([tx - ux * ts * 0.7, roofY, tz - uz * ts * 0.7], [tx + ux * ts * 0.7, roofY, tz + uz * ts * 0.7],
         [tx + ux * ts * 0.7, roofY + legH, tz + uz * ts * 0.7], [tx - ux * ts * 0.7, roofY + legH, tz - uz * ts * 0.7], STEEL_DARK, 0.75);
       sink.quad([tx - vx * ts * 0.7, roofY, tz - vz * ts * 0.7], [tx + vx * ts * 0.7, roofY, tz + vz * ts * 0.7],
@@ -232,14 +233,17 @@ function drawRooftopClutter(sink: BackdropSink, shell: TokyoShellView, profile: 
     }
   }
 
-  // 4. Rooftop AC outdoor compressor bank (1-2 crisp boxes per roof).
+  // 4. Rooftop AC outdoor compressor banks / chillers (scaled to large commercial roofs too).
   if ((h >>> 7) % 5 !== 0) {
-    const count = wU > 4.5 ? 2 : 1;
-    const baseU = cx + vx * (wV * 0.18), baseV = cz + vz * (wV * 0.18);
+    const large = wU > 8.0 && wV > 6.0;
+    const count = large ? 3 : wU > 4.2 ? 2 : 1;
+    const step = large ? 1.15 : 0.56;
+    const halfU = large ? 0.38 : 0.20, halfV = large ? 0.28 : 0.14, hAC = large ? 0.44 : 0.28;
+    const baseU = cx + vx * (wV * 0.20), baseV = cz + vz * (wV * 0.20);
     for (let i = 0; i < count; i++) {
-      const off = count === 2 ? (i === 0 ? -0.26 : 0.26) : 0;
+      const off = (i - (count - 1) / 2) * step;
       const ax = baseU + ux * off, az = baseV + uz * off;
-      if (fits(ax, az)) box(sink, ax, az, ux, uz, vx, vz, 0.17, 0.12, roofY, roofY + 0.26, AC_BODY);
+      if (fits(ax, az)) box(sink, ax, az, ux, uz, vx, vz, halfU, halfV, roofY, roofY + hAC, AC_BODY);
     }
   }
 }

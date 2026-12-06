@@ -9,34 +9,17 @@ import type { TokyoBuildingProfile } from "../layout/tokyo-building-kind.ts";
 import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 
 const NEON_COLORS: readonly Rgb[] = [
-  rgb("#f6fbff"), // bright white LED lightbox
-  rgb("#ff3b3b"), // vermilion red neon
-  rgb("#ffe047"), // lemon yellow signboard
-  rgb("#2ce6ff"), // Ginza electric cyan
-  rgb("#3688ff"), // cobalt neon blue
-  rgb("#2ee88a"), // mint / emerald LED
-  rgb("#ff4ca0"), // sakura magenta neon
-  rgb("#ff8c2e"), // warm amber izakaya sign
+  rgb("#f6f9fc"), rgb("#e62e2e"), rgb("#f6f9fc"), rgb("#1e68d8"), rgb("#f5bd28"),
+  rgb("#14a866"), rgb("#1ebce8"), rgb("#f6f9fc"), rgb("#ea7622"), rgb("#de387c"),
 ];
-
+const GRAPHIC_DARK: readonly Rgb[] = [rgb("#c82222"), rgb("#174799"), rgb("#1e2329"), rgb("#117a48")];
+const WHITE_INK = rgb("#f8fbff");
 const AWNING_COLORS: readonly Rgb[] = [
-  rgb("#8c2828"), // deep burgundy shop awning
-  rgb("#1f3554"), // navy canvas
-  rgb("#1f4d36"), // dark forest green
-  rgb("#b57628"), // warm ochre
-  rgb("#34393f"), // charcoal metal canopy
-  rgb("#a04632"), // terracotta canvas
-  rgb("#dfd7c6"), // warm cream awning
+  rgb("#8c2828"), rgb("#1f3554"), rgb("#1f4d36"), rgb("#b57628"), rgb("#34393f"), rgb("#a04632"), rgb("#dfd7c6"),
 ];
-
 const NOREN_COLORS: readonly Rgb[] = [
-  rgb("#1c2d4a"), // aizome indigo noren
-  rgb("#b53226"), // vermilion izakaya noren
-  rgb("#e8e1ce"), // unbleached linen noren
-  rgb("#3b2d22"), // dark brown soba noren
-  rgb("#254a36"), // matcha green noren
+  rgb("#1c2d4a"), rgb("#b53226"), rgb("#e8e1ce"), rgb("#3b2d22"), rgb("#254a36"),
 ];
-
 const KONBINI_SCHEMES: readonly (readonly [Rgb, Rgb, Rgb])[] = [
   [rgb("#f07820"), rgb("#1d8a46"), rgb("#e02b2b")],
   [rgb("#00a859"), rgb("#f4f8fa"), rgb("#009fe3")],
@@ -275,10 +258,24 @@ export function drawTokyoKanban(
         }
         const yEnd = Math.min(maxY, y + 1.12);
         const col = NEON_COLORS[(h + colIdx * 5 + tier * 3 + 1) % NEON_COLORS.length]!;
+        const isLight = col[0] > 0.85 && col[1] > 0.72;
+        const barCol = isLight ? GRAPHIC_DARK[(h + tier) % GRAPHIC_DARK.length]! : WHITE_INK;
         const ax = px + nx * outNear, az = pz + nz * outNear;
         const bx = px + nx * outFar, bz = pz + nz * outFar;
-        signQuad(facades, ax, az, bx, bz, y, yEnd, col);
-        signQuad(facades, bx, bz, ax, az, y, yEnd, col);
+        const mx0 = px + nx * (outNear + (outFar - outNear) * 0.28);
+        const mz0 = pz + nz * (outNear + (outFar - outNear) * 0.28);
+        const mx1 = px + nx * (outNear + (outFar - outNear) * 0.72);
+        const mz1 = pz + nz * (outNear + (outFar - outNear) * 0.72);
+        // Non-overlapping 3-part vertical signboard (outer glow + vertical kanji accent strip + inner glow) with dark rim.
+        const rim0 = y + 0.07, rim1 = yEnd - 0.07;
+        sink.quad([ax, y, az], [bx, y, bz], [bx, rim0, bz], [ax, rim0, az], STEEL_DARK, 0.75);
+        sink.quad([ax, rim1, az], [bx, rim1, bz], [bx, yEnd, bz], [ax, yEnd, az], STEEL_DARK, 0.75);
+        signQuad(facades, ax, az, mx0, mz0, rim0, rim1, col);
+        signQuad(facades, mx0, mz0, ax, az, rim0, rim1, col);
+        signQuad(facades, mx0, mz0, mx1, mz1, rim0, rim1, barCol);
+        signQuad(facades, mx1, mz1, mx0, mz0, rim0, rim1, barCol);
+        signQuad(facades, mx1, mz1, bx, bz, rim0, rim1, col);
+        signQuad(facades, bx, bz, mx1, mz1, rim0, rim1, col);
         y += tierStep;
         tier++;
       }
@@ -324,27 +321,33 @@ export function drawTokyoRooftopBillboard(
   const base = roofY + 0.18;
   const top = base + bh;
 
-  // Steel support struts.
-  for (const s of [-w * 0.36, w * 0.36]) {
+  // Steel truss frame and dark backing board.
+  for (const s of [-w * 0.42, 0, w * 0.42]) {
     const px = cx + ux * s, pz = cz + uz * s;
     sink.quad([px - ux * 0.05, roofY, pz - uz * 0.05], [px + ux * 0.05, roofY, pz + uz * 0.05],
-      [px + ux * 0.05, top + 0.06, pz + uz * 0.05], [px - ux * 0.05, top + 0.06, pz - uz * 0.05], STEEL_DARK, 0.8);
+      [px + ux * 0.05, top + 0.08, pz + uz * 0.05], [px - ux * 0.05, top + 0.08, pz - uz * 0.05], STEEL_DARK, 0.8);
   }
-  // Double-sided glowing billboard face with contrasting top strip.
+  sink.quad(
+    [cx - ux * (w / 2 + 0.06), base - 0.05, cz - uz * (w / 2 + 0.06)],
+    [cx + ux * (w / 2 + 0.06), base - 0.05, cz + uz * (w / 2 + 0.06)],
+    [cx + ux * (w / 2 + 0.06), top + 0.05, cz + uz * (w / 2 + 0.06)],
+    [cx - ux * (w / 2 + 0.06), top + 0.05, cz - uz * (w / 2 + 0.06)],
+    STEEL_DARK, 0.72,
+  );
+  // Double-sided glowing billboard face with non-overlapping framed bands (zero Z-fighting at any zoom).
   const mainCol = NEON_COLORS[h % NEON_COLORS.length]!;
-  const stripCol = NEON_COLORS[(h + 3) % NEON_COLORS.length]!;
-  const splitY = base + bh * 0.72;
+  const isLight = mainCol[0] > 0.85 && mainCol[1] > 0.72;
+  const accentCol = isLight ? GRAPHIC_DARK[(h >>> 2) % GRAPHIC_DARK.length]! : WHITE_INK;
+  const yA = base + bh * 0.26, yB = base + bh * 0.56, yC = base + bh * 0.76;
   for (const side of [1, -1] as const) {
-    const off = side * 0.04;
+    const off = side * 0.07;
     const x0 = cx - ux * (w / 2) + nx * off, z0 = cz - uz * (w / 2) + nz * off;
     const x1 = cx + ux * (w / 2) + nx * off, z1 = cz + uz * (w / 2) + nz * off;
-    if (side > 0) {
-      signQuad(facades, x0, z0, x1, z1, base, splitY, mainCol);
-      signQuad(facades, x0, z0, x1, z1, splitY, top, stripCol);
-    } else {
-      signQuad(facades, x1, z1, x0, z0, base, splitY, mainCol);
-      signQuad(facades, x1, z1, x0, z0, splitY, top, stripCol);
-    }
+    const [p0x, p0z, p1x, p1z] = side > 0 ? [x0, z0, x1, z1] : [x1, z1, x0, z0];
+    signQuad(facades, p0x, p0z, p1x, p1z, base, yA, mainCol);
+    signQuad(facades, p0x, p0z, p1x, p1z, yA, yB, accentCol);
+    signQuad(facades, p0x, p0z, p1x, p1z, yB, yC, mainCol);
+    signQuad(facades, p0x, p0z, p1x, p1z, yC, top, accentCol);
   }
 }
 
