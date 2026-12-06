@@ -210,12 +210,57 @@ export const TRAIN_SETS: Readonly<Record<TrainModel, TrainSet>> = {
     livery: { body: "#c91f28", skirt: "#383c40", roof: "#787d82", glass: "#1a2026", door: "#ebedea", foot: "#474c52",
       band: ["#1d2228", "#1d2228"], pad: [.18, .18], mask: "#1a1e22", nose: "#c91f28", brow: "#1a1e22" },
   },
+  // Tokaido Shinkansen N700S: 16 cars (404.7 m), 3.36 m wide, 3.60 m tall, glossy white with dual cobalt blue stripes.
+  "jr-n700s": {
+    model: "jr-n700s", name: "Tokaido Shinkansen N700S", cars: 16, cab: 27.35, middle: 25.0, width: 3.36, height: 3.60,
+    underside: .45, floor: .96, rows: [[1.62, 2.24]], pitch: 1.04, pillar: .34,
+    doors: 1, doorInset: 1.6, doorWidth: .9, doorHeight: 1.9, nose: 7.2, form: "pointed", articulated: false, pivot: 3.75, wheelbase: 2.5, wheel: .43,
+    pantographs: [4, 11],
+    livery: { body: "#f2f4f7", skirt: "#cfd4da", roof: "#dde2e8", glass: "#16202a", door: "#e6eaef", band: "#16202a", pad: [.05, .05],
+      stripe: { color: "#004b93", y: 1.22, h: .28 }, mask: "#16202a", nose: "#f2f4f7", tip: "#f2f4f7" },
+  },
+  // Tohoku Shinkansen E5: 10 cars (253.0 m), 3.35 m wide, 3.65 m tall, Tokiwa teal-green upper, Hayate pink stripe, Hiu white hull.
+  "jr-e5": {
+    model: "jr-e5", name: "Tohoku Shinkansen E5", cars: 10, cab: 26.5, middle: 25.0, width: 3.35, height: 3.65,
+    underside: .45, floor: .96, rows: [[1.62, 2.24]], pitch: 1.04, pillar: .34,
+    doors: 1, doorInset: 1.6, doorWidth: .9, doorHeight: 1.9, nose: 8.4, form: "pointed", articulated: false, pivot: 3.75, wheelbase: 2.5, wheel: .43,
+    pantographs: [2, 6],
+    livery: { body: "#008c8d", skirt: "#d8dee3", roof: "#008c8d", glass: "#162228", door: "#eef2f5", foot: "#eef2f5",
+      band: "#162228", pad: [.05, .05], stripe: { color: "#e05a97", y: 1.24, h: .24 }, mask: "#162228", nose: "#008c8d", tip: "#008c8d" },
+  },
+  // JR East E235-0 Yamanote Line: 11 cars (220 m), 2.95 m wide, 3.62 m tall, stainless steel with uguisu yellow-green doors and mask.
+  "jr-e235": {
+    model: "jr-e235", name: "JR Yamanote E235-0", cars: 11, cab: 20.0, middle: 20.0, width: 2.95, height: 3.62,
+    underside: .5, floor: 1.13, rows: [[1.58, 2.52]], pitch: 2.0, pillar: .3,
+    doors: 2, doorInset: 2.8, doorWidth: 1.3, doorHeight: 1.95, nose: 1.4, form: "blunt", articulated: false, pivot: 2.8, wheelbase: 2.1, wheel: .43,
+    pantographs: [2, 5, 8],
+    livery: { body: "#cfd3d6", skirt: "#4c5156", roof: "#adb3b8", glass: "#1c252d", door: "#80c241",
+      stripe: { color: "#80c241", y: 2.7, h: .24 }, mask: "#181d22", nose: "#80c241", brow: "#181d22" },
+  },
+  // JR East E233-0 Chuo Rapid: 10 cars (200 m), 2.95 m wide, 3.62 m tall, stainless steel with vermilion orange stripe.
+  "jr-e233": {
+    model: "jr-e233", name: "JR Chuo Rapid E233-0", cars: 10, cab: 20.0, middle: 20.0, width: 2.95, height: 3.62,
+    underside: .5, floor: 1.13, rows: [[1.58, 2.52]], pitch: 2.0, pillar: .3,
+    doors: 2, doorInset: 2.8, doorWidth: 1.3, doorHeight: 1.95, nose: 1.5, form: "blunt", articulated: false, pivot: 2.8, wheelbase: 2.1, wheel: .43,
+    pantographs: [2, 5, 8],
+    livery: { body: "#cfd3d6", skirt: "#4c5156", roof: "#adb3b8", glass: "#1c252d", door: "#cfd3d6",
+      stripe: { color: "#eb5c01", y: 1.18, h: .32 }, mask: "#181d22", nose: "#eb5c01", brow: "#eb5c01" },
+  },
+  // JR East E233-1000 Keihin-Tohoku: 10 cars (200 m), 2.95 m wide, 3.62 m tall, stainless steel with sky blue stripe.
+  "jr-e233-kt": {
+    model: "jr-e233-kt", name: "JR Keihin-Tohoku E233-1000", cars: 10, cab: 20.0, middle: 20.0, width: 2.95, height: 3.62,
+    underside: .5, floor: 1.13, rows: [[1.58, 2.52]], pitch: 2.0, pillar: .3,
+    doors: 2, doorInset: 2.8, doorWidth: 1.3, doorHeight: 1.95, nose: 1.5, form: "blunt", articulated: false, pivot: 2.8, wheelbase: 2.1, wheel: .43,
+    pantographs: [2, 5, 8],
+    livery: { body: "#cfd3d6", skirt: "#4c5156", roof: "#adb3b8", glass: "#1c252d", door: "#cfd3d6",
+      stripe: { color: "#00b2e5", y: 1.18, h: .32 }, mask: "#181d22", nose: "#00b2e5", brow: "#00b2e5" },
+  },
 };
 
-// Where the raised pantograph meets the contact wire, and the widest and tallest a body may be: the Dutch loading
-// gauge for double-deck stock (4.70 m high, 3.15 m wide; pantographs lowered).
+// Where the raised pantograph meets the contact wire, and the widest and tallest a body may be: Shinkansen width
+// (3.40 m) and Dutch double-deck height (4.70 m, pantographs lowered).
 export const CONTACT_WIRE = 5.5;
-export const LOADING_GAUGE = { height: 4.7, width: 3.15 } as const;
+export const LOADING_GAUGE = { height: 4.7, width: 3.45 } as const;
 
 /** A car's length over the couplers: the driving cars at the ends, the rest between. */
 export const carLength = (set: TrainSet, index: number): number => index === 0 || index === set.cars - 1 ? set.cab : set.middle;

@@ -2,13 +2,14 @@
   "kind": "blueprint",
   "slug": "tokyo",
   "name": "Tokyo",
-  "description": "Tokyo looks on the City street grid.",
+  "description": "Central Tokyo on its real map: Imperial Palace moats, Tokyo Station, Marunouchi, Nihonbashi, Ginza and Kanda with Tokyo transit.",
   "version": "0.1.0",
   "order": 40,
   "tags": [
     "street",
     "asian"
   ],
-  "layout": "layout/city",
-  "skin": "skin/tokyo"
+  "layout": "layout/tokyo",
+  "skin": "skin/tokyo",
+  "behavior": "behavior/tokyo-transit"
 }

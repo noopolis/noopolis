@@ -1,0 +1,88 @@
+{
+  "format": "noopolis.city.v1",
+  "id": "tokyo",
+  "name": "Tokyo",
+  "layout": "tokyo",
+  "skin": "tokyo",
+  "behavior": "tokyo-transit",
+  "climate": "tokyo",
+  "map": {
+    "origin": [35.68124, 139.76712],
+    "fetch": [
+      [35.668, 139.746, 35.6788, 139.7577],
+      [35.668, 139.7577, 35.6788, 139.7694],
+      [35.668, 139.7694, 35.6788, 139.781],
+      [35.6788, 139.746, 35.6897, 139.7577],
+      [35.6788, 139.7577, 35.6897, 139.7694],
+      [35.6788, 139.7694, 35.6897, 139.781],
+      [35.6897, 139.746, 35.7005, 139.7577],
+      [35.6897, 139.7577, 35.7005, 139.7694],
+      [35.6897, 139.7694, 35.7005, 139.781]
+    ],
+    "clip": "extent",
+    "maxBytes": 3000000
+  },
+  "arrival": [35.68124, 139.7654],
+  "numbering": [35.68124, 139.76712],
+  "quarters": [
+    [35.6812, 139.764],
+    [35.6838, 139.773],
+    [35.6725, 139.766],
+    [35.6915, 139.766],
+    [35.685, 139.779],
+    [35.6835, 139.756]
+  ],
+  "labels": {
+    "aliases": {},
+    "skip": "^(parking|elevator|toilets|exit)\\b|駐車場|出口|トイレ|エレベーター"
+  },
+  "anchors": {},
+  "typologies": [
+    {
+      "id": "machiya",
+      "program": "narrow-house",
+      "when": { "maxWidth": 8.0, "minDepthRatio": 1.65 },
+      "what": "A narrow Edo-core machiya or kanban-kenchiku townhouse with shopfront, doma passage and upstairs tatami rooms"
+    },
+    {
+      "id": "nagaya",
+      "program": "narrow-house",
+      "when": { "maxWidth": 10.5, "minDepthRatio": 1.3 },
+      "what": "A back-alley nagaya rowhouse with compact doma entry and stepped-up washitsu room"
+    },
+    {
+      "id": "manshon-compact",
+      "program": "flats",
+      "shower": true,
+      "when": { "maxWidth": 18.0 },
+      "what": "A Tokyo 1K or 1LDK manshon with sunken genkan, unit bath and external corridor"
+    },
+    {
+      "id": "manshon-family",
+      "program": "flats",
+      "shower": true,
+      "when": { "uses": ["house"] },
+      "what": "A family 2LDK or 3LDK Tokyo manshon with genkan, soaking bath, open LDK and wide balcony"
+    }
+  ],
+  "landmarks": {},
+  "transport": {
+    "tram": false,
+    "bus": true,
+    "trains": {
+      "from": [35.694, 139.768],
+      "to": [35.671, 139.765],
+      "count": 4,
+      "headway": 110,
+      "rotations": [
+        ["high-speed", "intercity", "high-speed", "sprinter"],
+        ["sprinter", "intercity", "sprinter", "intercity"],
+        ["intercity", "sprinter", "high-speed", "sprinter"],
+        ["high-speed", "sprinter", "intercity", "high-speed"]
+      ]
+    }
+  },
+  "night": {
+    "windows": []
+  }
+}

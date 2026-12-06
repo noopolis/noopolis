@@ -18,16 +18,22 @@ import type { SceneryTrain } from "./street-router-types.ts";
 export function passingTrains(map: CityMap): SceneryTrain[] {
   const config = cityById(map.city).definition.transport.trains, projection = cityById(map.city).projection;
   if (!config) return [];
-  const { count, rotations } = config;
+  const fromPt = projection.point(config.from), toPt = projection.point(config.to), { count, rotations } = config;
+  const dx = toPt[0] - fromPt[0], dz = toPt[1] - fromPt[1], span = Math.hypot(dx, dz) || 1;
+  const northSouth = Math.abs(dz) > Math.abs(dx) * 2;
+  const ux = dx / span, uz = dz / span;
+  const along = (p: Point3): number => (northSouth ? p[0] * ux + p[2] * uz : p[0]);
+  const fromD = northSouth ? fromPt[0] * ux + fromPt[1] * uz : fromPt[0];
+  const toD = northSouth ? toPt[0] * ux + toPt[1] * uz : toPt[0];
   const runs = simplifyRuns(map.rails.filter((rail) => rail.kind === "rail" && !(rail.flags & (WAY_TUNNEL | WAY_SIDING))).map((rail) => rail.points), .2);
   const track = new StreetGraph(false, ["train"]);
   for (const run of runs) for (let i = 1; i < run.length; i++)
     track.link([run[i - 1]![0], TRACK_Y, run[i - 1]![1]], [run[i]![0], TRACK_Y, run[i]![1]], "rail");
   const ends = [...track.nodes.values()].filter((node) => node.out.size === 1).map((node) => node.at);
   const station = map.buildings.find(grandStation)?.centre;
-  if (config.terminus) return terminusTrains(track, ends, projection.point(config.from), projection.point(config.to), count, config.headway, rotations);
-  const [westOf] = projection.point(config.from), [eastOf] = projection.point(config.to);
-  const west = ends.filter((p) => p[0] < westOf).sort((a, b) => a[0] - b[0]), east = ends.filter((p) => p[0] > eastOf).sort((a, b) => b[0] - a[0]);
+  if (config.terminus) return terminusTrains(track, ends, fromPt, toPt, count, config.headway, rotations);
+  const west = ends.filter((p) => along(p) < fromD).sort((a, b) => along(a) - along(b));
+  const east = ends.filter((p) => along(p) > toD).sort((a, b) => along(b) - along(a));
   const trains: SceneryTrain[] = [], used = new Set<Point3>();
   for (const from of west) for (const to of east) {
     if (trains.length >= count || used.has(from) || used.has(to)) continue;

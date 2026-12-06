@@ -120,7 +120,28 @@ export const berlinClimate: ClimatePreset = {
   anomaly: 3.1,
 };
 
-export const climatePresets: readonly ClimatePreset[] = [temperateClimate, amsterdamClimate, florenceClimate, parisClimate, berlinClimate];
+// Tokyo: JMA Tokyo Station (WMO 47662, Kitanomaru Park, Chiyoda-ku) 1991-2020 normals.
+// Twice Amsterdam's annual rainfall (1598 mm) in fewer days (116): dry sunny winters, June-July Tsuyu rains,
+// intense August convection, September-October Akisame/typhoon peaks, and rare fog (1-3 days/year).
+export const tokyoClimate: ClimatePreset = {
+  id: "tokyo", name: "Tokyo",
+  temperature: [5.4, 6.1, 9.4, 14.3, 18.8, 21.9, 25.7, 26.9, 23.3, 18.0, 12.5, 7.7],
+  range: [6.2, 6.1, 6.2, 6.3, 6.1, 5.4, 5.4, 5.5, 5.2, 5.0, 5.4, 5.6],
+  humidity: [51.0, 52.0, 57.0, 62.0, 68.0, 75.0, 76.0, 74.0, 75.0, 71.0, 64.0, 56.0],
+  wind: [3.0, 3.2, 3.3, 3.3, 3.1, 2.8, 2.6, 2.6, 2.7, 2.7, 2.7, 2.8],
+  fronts: [0.065, 0.075, 0.145, 0.155, 0.16, 0.195, 0.165, 0.115, 0.185, 0.175, 0.115, 0.07],
+  frontHours: [5.4, 5.5, 6.2, 6.4, 6.4, 7.0, 6.6, 5.8, 7.2, 7.4, 6.0, 5.4],
+  frontRate: [2.8, 2.9, 3.8, 4.1, 4.2, 5.1, 5.4, 5.8, 6.8, 7.2, 3.9, 2.9],
+  cells: [0.45, 0.5, 0.72, 0.78, 0.85, 1.05, 1.15, 1.25, 1.18, 1.02, 0.65, 0.45],
+  cellRate: [6.0, 6.5, 9.5, 11.5, 13.5, 18.0, 22.0, 26.0, 24.0, 20.0, 10.5, 6.5],
+  convection: [0.0, 0.0, 0.004, 0.008, 0.015, 0.024, 0.036, 0.044, 0.028, 0.014, 0.005, 0.0],
+  drizzle: [0.04, 0.045, 0.09, 0.11, 0.12, 0.18, 0.14, 0.09, 0.15, 0.14, 0.08, 0.045],
+  fog: [0.008, 0.008, 0.008, 0.006, 0.005, 0.008, 0.006, 0.005, 0.006, 0.007, 0.008, 0.008],
+  prevailing: 340, veer: [0, -15, -35, 165],
+  anomaly: 2.8,
+};
+
+export const climatePresets: readonly ClimatePreset[] = [temperateClimate, amsterdamClimate, florenceClimate, parisClimate, berlinClimate, tokyoClimate];
 export const climatePreset = (id: string | undefined): ClimatePreset | undefined => climatePresets.find(p => p.id === id);
 
 // Mid-month day of year (0 = 1 January) for each month.

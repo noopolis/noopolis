@@ -137,6 +137,16 @@ export const trainModels = [
   "odeg-desiro-hc",
   // A four-car traffic-red DB Regio double-deck regional train with light grey doors (Twindexx).
   "db-twindexx",
+  // Tokaido Shinkansen N700S: 16-car pure white high-speed set with dual cobalt blue stripes.
+  "jr-n700s",
+  // Tohoku Shinkansen E5: 10-car Tokiwa teal-green and white high-speed set with Hayate pink stripe.
+  "jr-e5",
+  // JR East E235-0 Yamanote Line: 11-car stainless commuter set with uguisu yellow-green doors and mask.
+  "jr-e235",
+  // JR East E233-0 Chuo Rapid: 10-car stainless commuter set with vermilion orange stripe.
+  "jr-e233",
+  // JR East E233-1000 Keihin-Tohoku: 10-car stainless commuter set with sky blue stripe.
+  "jr-e233-kt",
 ] as const;
 export type TrainModel = (typeof trainModels)[number];
 

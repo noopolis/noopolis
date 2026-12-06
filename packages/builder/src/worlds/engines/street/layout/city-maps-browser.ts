@@ -7,6 +7,7 @@ const loaders: Readonly<Record<string, () => Promise<CityMapFiles>>> = {
   florence: () => import("./city-map-files-florence.ts").then((module) => module.files),
   paris: () => import("./city-map-files-paris.ts").then((module) => module.files),
   berlin: () => import("./city-map-files-berlin.ts").then((module) => module.files),
+  tokyo: () => import("./city-map-files-tokyo.ts").then((module) => module.files),
 };
 
 const loaded = new Map<string, CityMapFiles>(), pending = new Map<string, Promise<CityMapFiles>>();

@@ -1,0 +1,14 @@
+{
+  "kind": "layout",
+  "slug": "tokyo",
+  "name": "Tokyo",
+  "description": "The real map of central Tokyo from OpenStreetMap: Imperial Palace moats, Tokyo Station, Marunouchi, Nihonbashi, Ginza and Kanda.",
+  "version": "0.1.0",
+  "order": 21,
+  "tags": [
+    "street",
+    "asian",
+    "map"
+  ],
+  "engine": "street"
+}

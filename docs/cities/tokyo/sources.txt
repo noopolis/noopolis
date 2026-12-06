@@ -1,0 +1,116 @@
+Tokyo Reference Photos - Sources and Licences
+All 19 images were downloaded via curl from Wikimedia Commons (1280 px wide JPEG thumbnails) for the Noopolis Tokyo research pack.
+
+01-tokyo-station-marunouchi.jpg
+  Subject: Tokyo Station Marunouchi red-brick building facade, octagonal domes, and station plaza
+  Source: https://commons.wikimedia.org/wiki/File:Tokyo_Station_._(42455223202).jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Tokyo_Station_._%2842455223202%29.jpg/1280px-Tokyo_Station_._%2842455223202%29.jpg
+  Licence: Public domain
+
+02-imperial-palace-nijubashi.jpg
+  Subject: Imperial Palace Nijubashi (Seimon Ishibashi) double stone arch bridge, five-globe lamps, moat, and Fushimi Yagura
+  Source: https://commons.wikimedia.org/wiki/File:Nijubashi_bridge_at_the_imperial_palace_in_tokyo,_japan_-_panoramio.jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Nijubashi_bridge_at_the_imperial_palace_in_tokyo%2C_japan_-_panoramio.jpg/1280px-Nijubashi_bridge_at_the_imperial_palace_in_tokyo%2C_japan_-_panoramio.jpg
+  Licence: CC BY 3.0
+
+03-imperial-palace-fushimi-yagura.jpg
+  Subject: Imperial Palace Fushimi Yagura keep (white shikkui plaster, kawara roof tiles) above dry-stone ishigaki rampart
+  Source: https://commons.wikimedia.org/wiki/File:Imperial_Palace_Tokyo_Fushimi_Yagura_Keep_1.JPG
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Imperial_Palace_Tokyo_Fushimi_Yagura_Keep_1.JPG/1280px-Imperial_Palace_Tokyo_Fushimi_Yagura_Keep_1.JPG
+  Licence: CC BY-SA 3.0
+
+04-imperial-palace-otemon.jpg
+  Subject: Otemon Watari-yagura gatehouse of Edo Castle / Imperial Palace East Gardens
+  Source: https://commons.wikimedia.org/wiki/File:%C5%8Cte-mon_Watari-yagura,_Edo_Castle.jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/%C5%8Cte-mon_Watari-yagura%2C_Edo_Castle.jpg/1280px-%C5%8Cte-mon_Watari-yagura%2C_Edo_Castle.jpg
+  Licence: Public domain
+
+05-imperial-palace-sakuradamon.jpg
+  Subject: Sakuradamon gate and granite ramparts along Sakuradabori outer moat
+  Source: https://commons.wikimedia.org/wiki/File:Sakurada-mon_2024.jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Sakurada-mon_2024.jpg/1280px-Sakurada-mon_2024.jpg
+  Licence: CC BY-SA 4.0
+
+06-ginza-wako-clocktower.jpg
+  Subject: Ginza Wako (Seiko House) 1932 Neo-Renaissance curved granite facade and clock tower
+  Source: https://commons.wikimedia.org/wiki/File:Ginza_Wako_20241021.jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Ginza_Wako_20241021.jpg/1280px-Ginza_Wako_20241021.jpg
+  Licence: CC BY 4.0
+
+07-bank-of-japan-nihonbashi.jpg
+  Subject: Bank of Japan Main Building (Honkan, 1896) by Tatsuno Kingo, Nihonbashi, with streetscape and crosswalk
+  Source: https://commons.wikimedia.org/wiki/File:Bank_of_Japan_2010.jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Bank_of_Japan_2010.jpg/1280px-Bank_of_Japan_2010.jpg
+  Licence: CC BY-SA 3.0
+
+08-meiji-seimei-kan.jpg
+  Subject: Meiji Seimei Kan (1934) classical limestone colonnade facing Imperial Palace moat, Marunouchi
+  Source: https://commons.wikimedia.org/wiki/File:Meiji_Yasuda_Life_Insurance_Company_Head_Office_2009.jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Meiji_Yasuda_Life_Insurance_Company_Head_Office_2009.jpg/1280px-Meiji_Yasuda_Life_Insurance_Company_Head_Office_2009.jpg
+  Licence: CC BY-SA 3.0
+
+09-tokyo-international-forum.jpg
+  Subject: Tokyo International Forum Glass Hall boat-shaped steel truss and glass atrium
+  Source: https://commons.wikimedia.org/wiki/File:Interior_of_the_Tokyo_International_Forum_glass_building_with_roller_shades_in_Japan.jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Interior_of_the_Tokyo_International_Forum_glass_building_with_roller_shades_in_Japan.jpg/1280px-Interior_of_the_Tokyo_International_Forum_glass_building_with_roller_shades_in_Japan.jpg
+  Licence: CC BY-SA 4.0
+
+10-nihonbashi-bridge.jpg
+  Subject: Nihonbashi 1911 double stone arch bridge and bronze kirin lamp post
+  Source: https://commons.wikimedia.org/wiki/File:Nihonbashi_12.jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Nihonbashi_12.jpg/1280px-Nihonbashi_12.jpg
+  Licence: CC BY-SA 3.0
+
+11-ginza-kabukiza.jpg
+  Subject: Kabuki-za Theatre facade (Momoyama revival gables, ivory plaster, tiled roof), Higashi-Ginza
+  Source: https://commons.wikimedia.org/wiki/File:Ginza_Kabukiza_2013_0428.jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/Ginza_Kabukiza_2013_0428.jpg/1280px-Ginza_Kabukiza_2013_0428.jpg
+  Licence: Public domain
+
+12-shinkansen-n700s.jpg
+  Subject: Tokaido Shinkansen N700S series (J1 set) pure white body and dual cobalt blue stripes
+  Source: https://commons.wikimedia.org/wiki/File:N700S_J1_leaving_Shinagawa_(20230801164859).jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/N700S_J1_leaving_Shinagawa_%2820230801164859%29.jpg/1280px-N700S_J1_leaving_Shinagawa_%2820230801164859%29.jpg
+  Licence: CC BY-SA 4.0
+
+13-shinkansen-e5.jpg
+  Subject: Tohoku Shinkansen E5 series (U15 set) Tokiwa green upper body, Hayate pink stripe, Hiu white lower body
+  Source: https://commons.wikimedia.org/wiki/File:Series-E5-U15_Yamabiko-50.jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Series-E5-U15_Yamabiko-50.jpg/1280px-Series-E5-U15_Yamabiko-50.jpg
+  Licence: CC BY-SA 4.0
+
+14-jr-e235-yamanote.jpg
+  Subject: JR East E235-0 series Yamanote Line train with uguisu green mask, stainless sides, and platform screen doors
+  Source: https://commons.wikimedia.org/wiki/File:JR_EAST_YAMANOTE_LINE_E235.jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/JR_EAST_YAMANOTE_LINE_E235.jpg/1280px-JR_EAST_YAMANOTE_LINE_E235.jpg
+  Licence: CC BY-SA 4.0
+
+15-jr-e233-chuo-metro.jpg
+  Subject: JR East E233-0 Chuo Rapid (vermilion orange) above Tokyo Metro Marunouchi Line (crimson red) crossing Kanda River at Ochanomizu
+  Source: https://commons.wikimedia.org/wiki/File:Tokyo_Metro_and_JR_East_at_Ochanomizu,_Tokyo.jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Tokyo_Metro_and_JR_East_at_Ochanomizu%2C_Tokyo.jpg/1280px-Tokyo_Metro_and_JR_East_at_Ochanomizu%2C_Tokyo.jpg
+  Licence: CC BY-SA 4.0
+
+16-marunouchi-nakadori-street.jpg
+  Subject: Marunouchi Naka-dori streetscape showing dark porphyry paving, granite curbs, street lamps, and zelkova/ginkgo canopy
+  Source: https://commons.wikimedia.org/wiki/File:Empty_street_during_the_coronavirus_pandemic_in_Marunouchi_Nakad%C5%8Dri_Street_Chiyoda_Tokyo_Japan_20200405_121643.jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Empty_street_during_the_coronavirus_pandemic_in_Marunouchi_Nakad%C5%8Dri_Street_Chiyoda_Tokyo_Japan_20200405_121643.jpg
+  Licence: Public domain
+
+17-utility-poles-tokyo.jpg
+  Subject: Tokyo concrete utility poles (denchu), pole-mounted transformers, and bundled overhead wires in a dense urban corridor
+  Source: https://commons.wikimedia.org/wiki/File:Utility_poles_Takadanobaba.jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Utility_poles_Takadanobaba.jpg/1280px-Utility_poles_Takadanobaba.jpg
+  Licence: CC BY-SA 4.0
+
+18-night-vending-machines.jpg
+  Subject: Row of Tokyo beverage vending machines (jidohanbaiki) glowing cool-white against dark wet asphalt at night
+  Source: https://commons.wikimedia.org/wiki/File:Vending_machines_at_night_in_Tokyo.jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Vending_machines_at_night_in_Tokyo.jpg/1280px-Vending_machines_at_night_in_Tokyo.jpg
+  Licence: CC BY-SA 2.0
+
+19-night-izakaya-lanterns.jpg
+  Subject: Tokyo yokocho drinking alley at night with warm amber chochin paper lanterns, illuminated kanban signs, and neon header
+  Source: https://commons.wikimedia.org/wiki/File:Omoide_Yokocho_(53136554988).jpg
+  Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Omoide_Yokocho_%2853136554988%29.jpg/1280px-Omoide_Yokocho_%2853136554988%29.jpg
+  Licence: CC BY 2.0

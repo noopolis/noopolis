@@ -1,0 +1,19 @@
+{
+  "kind": "society",
+  "slug": "tokyo",
+  "name": "Tokyo",
+  "description": "54 residents in 18 households across Marunouchi, Nihonbashi, Ginza, Kanda, Ningyocho and Kokyo. Follow commutes, school runs, konbini stops and yokocho evenings.",
+  "version": "0.1.0",
+  "order": 6,
+  "tags": [
+    "city",
+    "asian",
+    "modern"
+  ],
+  "skin": "skin/tokyo",
+  "layout": "layout/tokyo",
+  "behavior": "behavior/tokyo-transit",
+  "world": {
+    "generator": "tokyo"
+  }
+}

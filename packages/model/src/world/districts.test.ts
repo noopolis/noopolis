@@ -31,11 +31,12 @@ const rejects = (edit: (s: Society) => void): void => {
 
 test("layouts are their own registry: street and non-street layouts with their engines", () => {
   assert.deepEqual(layoutRegistry.all.filter((layout) => isStreetLayout(layout.id)).map((layout) => layout.id),
-    ["city", "amsterdam", "florence", "paris", "berlin", "metropolis", "roman-empire"]);
+    ["city", "amsterdam", "florence", "paris", "berlin", "tokyo", "metropolis", "roman-empire"]);
   assert.deepEqual(["building", "hierarchy", "graph"].map(layoutEngine), ["building", "hierarchy", "hierarchy"]);
-  assert.equal(knownLayout("tokyo"), false, "a skin is no layout");
+  assert.equal(knownLayout("tokyo"), true);
+  assert.equal(knownLayout("atlantis"), false);
   assert.equal(knownBlueprint("berlin"), true);
-  assert.deepEqual(blueprintRegistry.get("tokyo"), { id: "tokyo", layout: "city", skin: "tokyo" });
+  assert.deepEqual(blueprintRegistry.get("tokyo"), { id: "tokyo", layout: "tokyo", skin: "tokyo", behavior: "behavior/tokyo-transit" });
 });
 
 test("districts, places and corridors validate as one normalized graph", () => {
@@ -51,8 +52,8 @@ test("invalid corridor endpoints, districts and places fail validation", () => {
   rejects((s) => { s.places?.push({ id: "north", districtId: "north", kind: "inn" }); });
   rejects((s) => { s.districts = [{ id: "north", realmId: "underworld" }]; });
   rejects((s) => { s.districts = [{ id: "north", polityId: "senate" }]; });
-  rejects((s) => { s.districts = [{ id: "north", layout: "tokyo" }]; });
-  rejects((s) => { s.worldLayout = "tokyo"; });
+  rejects((s) => { s.districts = [{ id: "north", layout: "atlantis" }]; });
+  rejects((s) => { s.worldLayout = "atlantis"; });
   rejects((s) => { s.sceneRenderer = "atlantis"; });
   rejects((s) => { s.blueprint = "atlantis"; });
 });
