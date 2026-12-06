@@ -71,4 +71,19 @@ describe("tokyo-backdrop", () => {
     expect(a.facades?.length).toBe(b.facades?.length);
     for (let i = 0; i < a.flats.length; i += 97) expect(a.flats[i]).toBe(b.flats[i]);
   });
+
+  it("gives Marunouchi office towers modern curtain-wall facades instead of 4-pane mullions", () => {
+    const col = Math.floor((-120 - backdrop.tiles.left) / level.size);
+    const row = Math.floor((40 - backdrop.tiles.near) / level.size);
+    const tile = level.build(col, row);
+    const facades = tile.facades ?? new Float32Array();
+    let curtainVerts = 0, dutchHouseVerts = 0;
+    for (let i = 0; i < facades.length; i += facadeFloats) {
+      const style = unpackFacade(facades[i + 9]!).style;
+      if (style === FacadeStyle.curtain) curtainVerts++;
+      else if (style === FacadeStyle.house || style === FacadeStyle.block) dutchHouseVerts++;
+    }
+    expect(curtainVerts).toBeGreaterThan(200);
+    expect(dutchHouseVerts).toBe(0);
+  });
 });

@@ -85,58 +85,85 @@ export function nightWindowFronts(map: CityMap): Map<number, Set<number>> {
 // The same, pausing every few thousand buildings.
 export function* nightWindowFrontsInSteps(map: CityMap): WorkSteps<Map<number, Set<number>>> {
   const fronts = new Map<number, Set<number>>(), groups = cityById(map.city).definition.night.windows;
-  for (let group = 0; group < groups.length; group++) yield* frontsOf(map, nightWindowSegments(map, group), new Set(groups[group]!.uses), fronts);
+  for (let group = 0; group < groups.length; group++) {
+    const win = groups[group]!;
+    yield* frontsOf(map, nightWindowSegments(map, group), new Set(win.uses), fronts, win.frontReach ?? FRONT_REACH);
+  }
   return fronts;
 }
 
 // Spatial grid cell edge for segment lookup (units).
-const SEG_CELL = 16;
+const SEG_CELL = 10;
 const segKey = (cx: number, cz: number): number => (cx + 4096) * 8192 + cz + 4096;
 
 // The edges of buildings of `uses` that front `segments`, added to `fronts`.
-function* frontsOf(map: CityMap, segments: readonly Segment[], uses: ReadonlySet<string>, fronts: Map<number, Set<number>>): WorkSteps<void> {
+function* frontsOf(
+  map: CityMap,
+  segments: readonly Segment[],
+  uses: ReadonlySet<string>,
+  fronts: Map<number, Set<number>>,
+  frontReach = FRONT_REACH,
+): WorkSteps<void> {
   if (!segments.length) return;
-  // Wide multi-lane Tokyo boulevards (Chuo-dori, Harumi-dori) set building fronts further from road centrelines.
-  const frontReach = map.city === "tokyo" ? 6.8 : FRONT_REACH;
-  const reach = frontReach + 1;
+  const reach = frontReach + 1, reach2 = frontReach * frontReach;
   let l = Infinity, r = -Infinity, n = Infinity, f = -Infinity;
-  const grid = new Map<number, Segment[]>();
+  const grid = new Map<number, number[]>();
+  const sBox = new Float32Array(segments.length * 4);
   for (let si = 0; si < segments.length; si++) {
-    const s = segments[si]!;
-    const [p, q] = s;
+    const [p, q] = segments[si]!;
     const sl = Math.min(p[0], q[0]), sr = Math.max(p[0], q[0]), sn = Math.min(p[1], q[1]), sf = Math.max(p[1], q[1]);
-    [l, r, n, f] = [Math.min(l, sl), Math.max(r, sr), Math.min(n, sn), Math.max(f, sf)];
+    sBox[si * 4] = sl; sBox[si * 4 + 1] = sr; sBox[si * 4 + 2] = sn; sBox[si * 4 + 3] = sf;
+    if (sl < l) l = sl; if (sr > r) r = sr; if (sn < n) n = sn; if (sf > f) f = sf;
     for (let cx = Math.floor(sl / SEG_CELL); cx <= Math.floor(sr / SEG_CELL); cx++)
       for (let cz = Math.floor(sn / SEG_CELL); cz <= Math.floor(sf / SEG_CELL); cz++) {
         const key = segKey(cx, cz), list = grid.get(key);
-        if (list) list.push(s);
-        else grid.set(key, [s]);
+        if (list) list.push(si);
+        else grid.set(key, [si]);
       }
-    if (si % 400 === 399) yield;
+    if (si % 600 === 599) yield;
   }
   const near = (b: MapBuilding): boolean => b.box[0] <= r + reach && b.box[1] >= l - reach && b.box[2] <= f + reach && b.box[3] >= n - reach;
+  const seen = new Uint32Array(segments.length);
+  const close: Segment[] = [];
+  let stamp = 0;
   yield;
   for (const [index, building] of map.buildings.entries()) {
-    if (index % 400 === 399) yield;
+    if (index % 500 === 499) yield;
     if (!uses.has(building.use) || building.outline || building.hidden || !near(building)) continue;
     const ring = building.rings[0] ?? [];
     const [bl, br, bn, bf] = building.box;
-    const close: Segment[] = [];
+    close.length = 0;
+    stamp++;
     for (let cx = Math.floor((bl - reach) / SEG_CELL); cx <= Math.floor((br + reach) / SEG_CELL); cx++)
       for (let cz = Math.floor((bn - reach) / SEG_CELL); cz <= Math.floor((bf + reach) / SEG_CELL); cz++) {
         const list = grid.get(segKey(cx, cz));
         if (!list) continue;
-        for (const s of list) {
-          const [p, q] = s;
-          if (Math.min(p[0], q[0]) <= br + reach && Math.max(p[0], q[0]) >= bl - reach
-            && Math.min(p[1], q[1]) <= bf + reach && Math.max(p[1], q[1]) >= bn - reach) close.push(s);
+        for (const si of list) {
+          if (seen[si] === stamp) continue;
+          seen[si] = stamp;
+          const off = si * 4;
+          if (sBox[off]! <= br + reach && sBox[off + 1]! >= bl - reach
+            && sBox[off + 2]! <= bf + reach && sBox[off + 3]! >= bn - reach) close.push(segments[si]!);
         }
       }
     if (!close.length) continue;
-    for (let i = 0; i < ring.length; i++)
-      if (frontsSegment(ring[i]!, ring[(i + 1) % ring.length]!, close, frontReach)) {
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+      const dx = b[0] - a[0], dz = b[1] - a[1], len2 = dx * dx + dz * dz;
+      if (len2 < 0.25) continue;
+      const len = Math.sqrt(len2), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, nx = dz / len, nz = -dx / len;
+      let hit = false;
+      for (let k = 0; k < close.length; k++) {
+        const [p, q] = close[k]!;
+        const sdx = q[0] - p[0], sdz = q[1] - p[1], slen2 = sdx * sdx + sdz * sdz;
+        const t = slen2 > 0 ? Math.max(0, Math.min(1, ((mx - p[0]) * sdx + (mz - p[1]) * sdz) / slen2)) : 0;
+        const ox = p[0] + sdx * t - mx, oz = p[1] + sdz * t - mz, d2 = ox * ox + oz * oz;
+        if (d2 <= reach2 && (d2 < 0.0025 || (ox * nx + oz * nz) > 0.5 * Math.sqrt(d2))) { hit = true; break; }
+      }
+      if (hit) {
         const edges = fronts.get(building.index) ?? new Set<number>();
         fronts.set(building.index, edges.add(i));
       }
+    }
   }
 }

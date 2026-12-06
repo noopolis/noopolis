@@ -6,7 +6,7 @@ import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
 import { FacadeStyle, type FacadeStyleId } from "../../../shared/three/facade-shader.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
-import { classifyTokyoBuilding, type TokyoBuildingProfile } from "../layout/tokyo-building-kind.ts";
+import { cityStreetscape, classifyCityBuilding, type CityBuildingProfile } from "../layout/city-streetscape.ts";
 import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { drawTokyoKanban, drawTokyoRooftopBillboard, drawTokyoShopfront } from "./city-backdrop-neon.ts";
 
@@ -54,16 +54,17 @@ const LAUNDRY_COLORS: readonly Rgb[] = [
   rgb("#f4f6f8"), rgb("#8fc4e8"), rgb("#eb9484"), rgb("#f2dc7e"), rgb("#c8d6e0"),
 ];
 
-/** Zone- and archetype-aware wall colour for a Tokyo building. */
-export function tokyoWallColor(building: MapBuilding, seed: number): Rgb {
-  const p = classifyTokyoBuilding(building);
+/** District- and archetype-aware wall colour for a zakkyo-dressed city building. */
+export function zakkyoWallColor(cityId: string, building: MapBuilding, seed: number): Rgb {
+  const p = classifyCityBuilding(cityId, building);
+  const corporate = cityStreetscape(cityId)?.corporateDistricts?.includes(p.district) ?? false;
   switch (p.kind) {
     case "station": return pick(TYO_STATION, seed);
     case "shrine": return pick(TYO_SHRINE, seed);
     case "works": return pick(TYO_WORKS, seed);
     case "civic": return pick(TYO_CIVIC, seed);
     case "office-tower":
-      return p.zone === "marunouchi" && seed % 3 === 0 ? pick(TYO_OFFICE_STONE, seed >>> 2) : pick(TYO_OFFICE_GLASS, seed >>> 2);
+      return corporate && seed % 3 === 0 ? pick(TYO_OFFICE_STONE, seed >>> 2) : pick(TYO_OFFICE_GLASS, seed >>> 2);
     case "wooden-house": return pick(TYO_WOOD_WALL, seed >>> 3);
     case "manshon": return pick(TYO_MANSHON_TILE, seed >>> 3);
     case "commercial":
@@ -72,27 +73,25 @@ export function tokyoWallColor(building: MapBuilding, seed: number): Rgb {
   }
 }
 
-/** Zone-aware roof colour for a Tokyo building. */
-export function tokyoRoofColor(_building: MapBuilding, seed: number, pitched: boolean): Rgb {
+/** Roof colour for a zakkyo-dressed city building (dark kawara tile when pitched, concrete grey when flat). */
+export function zakkyoRoofColor(_building: MapBuilding, seed: number, pitched: boolean): Rgb {
   return pitched ? pick(TYO_KAWARA, seed >>> 5) : pick(TYO_FLAT_ROOF, seed >>> 5);
 }
 
-/** Whether a Tokyo building gets a pitched kawara tiled roof. */
-export function tokyoPitchedRoof(building: MapBuilding): boolean {
+/** Whether a building gets a pitched tiled roof according to its streetscape profile. */
+export function zakkyoPitchedRoof(cityId: string, building: MapBuilding): boolean {
   if (building.roof === "gabled" || building.roof === "hipped") return true;
-  return classifyTokyoBuilding(building).pitchedKawara;
+  return classifyCityBuilding(cityId, building).pitchedRoof;
 }
 
-/** Modern Japanese facade window style by building archetype (avoids Dutch mullions on concrete mid-rises). */
-export function tokyoFacadeStyle(building: MapBuilding): FacadeStyleId {
-  const p = classifyTokyoBuilding(building);
+/** Modern curtain-wall / punched facade style by building archetype (zero 4-pane mullions on modern blocks). */
+export function modernFacadeStyle(cityId: string, building: MapBuilding): FacadeStyleId {
+  const p = classifyCityBuilding(cityId, building);
   switch (p.kind) {
     case "wooden-house": return FacadeStyle.house;
     case "shrine": return FacadeStyle.church;
     case "works": return FacadeStyle.works;
-    case "pencil-zakkyo":
-    case "commercial": return FacadeStyle.shop;
-    default: return FacadeStyle.block;
+    default: return FacadeStyle.curtain;
   }
 }
 
@@ -202,7 +201,7 @@ function roofFrame(outer: readonly Point2[]): { ux: number; uz: number; vx: numb
 }
 
 /** Draws rooftop parapets, penthouse bulkhead, elevated water tank (koka-suiso) and AC compressor units. */
-function drawRooftopClutter(sink: BackdropSink, shell: TokyoShellView, profile: TokyoBuildingProfile): void {
+function drawRooftopClutter(sink: BackdropSink, shell: TokyoShellView, profile: CityBuildingProfile): void {
   const outer = shell.building.rings[0] ?? [];
   if (outer.length < 3) return;
   const roofY = shell.top, h = hashOf(shell.seed + 71);
@@ -286,15 +285,16 @@ function drawKawaraRidge(sink: BackdropSink, shell: TokyoShellView): void {
   box(sink, rx, rz, g.ux, g.uz, -g.uz, g.ux, Math.max(0.2, len / 2 - 0.12), 0.06, top - 0.02, top + 0.08, RIDGE_MORTAR);
 }
 
-/** Dresses one Tokyo backdrop building with its authentic facade relief, signs, shopfronts and rooftops. */
-export function drawTokyoBuildingDetails(
+/** Dresses one building with zakkyo facade relief, stacked signs, shopfronts, balconies and rooftop equipment. */
+export function drawZakkyoBuildingDetails(
   sink: BackdropSink,
   facades: FacadeSink,
+  cityId: string,
   shell: TokyoShellView,
   exposed: readonly ExposedEdge[],
   redEdges: ReadonlySet<number> | undefined,
 ): void {
-  const profile = classifyTokyoBuilding(shell.building);
+  const profile = classifyCityBuilding(cityId, shell.building);
   const h = hashOf(shell.seed + 19);
 
   if (shell.gable) drawKawaraRidge(sink, shell);
@@ -308,13 +308,13 @@ export function drawTokyoBuildingDetails(
   });
   const primary = sorted[0]!, secondary = sorted[1];
 
-  // Rooftop neon billboard on prominent Ginza, Yurakucho, Kanda and Nihonbashi commercial/zakkyo buildings.
+  // Rooftop neon billboard on prominent commercial/zakkyo buildings.
   if (!shell.gable && (profile.kind === "pencil-zakkyo" || profile.kind === "commercial") &&
       shell.top - shell.floor >= 4.0 && primary.length >= 2.2) {
     const onNight = !!redEdges?.has(primary.index);
-    const chance = profile.zone === "ginza" || onNight ? 3 : profile.zone === "kanda" || profile.zone === "nihonbashi" ? 6 : 0;
+    const chance = onNight ? 3 : profile.commercialZone ? 5 : 0;
     if (chance > 0 && h % chance === 0) {
-      drawTokyoRooftopBillboard(sink, facades, primary.a, primary.b, shell.top, shell.seed + 303, profile.zone === "ginza" || onNight);
+      drawTokyoRooftopBillboard(sink, facades, primary.a, primary.b, shell.top, shell.seed + 303, onNight);
     }
   }
 
@@ -328,7 +328,7 @@ export function drawTokyoBuildingDetails(
       (profile.kind === "office-tower" && pRed)) {
     drawTokyoShopfront(sink, facades, primary.a, primary.b, shell.floor, shell.top, profile, pSeed, pRed);
   }
-  if ((profile.kind === "pencil-zakkyo" || profile.kind === "commercial") && (pRed || profile.zone === "ginza" || pSeed % 3 !== 0)) {
+  if ((profile.kind === "pencil-zakkyo" || profile.kind === "commercial") && (pRed || profile.commercialZone || pSeed % 3 !== 0)) {
     drawTokyoKanban(sink, facades, primary.a, primary.b, shell.floor, shell.top, profile, pSeed, pRed);
   }
   if (profile.kind === "manshon") {
@@ -343,7 +343,7 @@ export function drawTokyoBuildingDetails(
       drawTokyoShopfront(sink, facades, secondary.a, secondary.b, shell.floor, shell.top, profile, sSeed, true);
       drawTokyoKanban(sink, facades, secondary.a, secondary.b, shell.floor, shell.top, profile, sSeed, true);
     } else if (profile.kind === "pencil-zakkyo" && !pRed && (h >>> 4) % 3 === 0) {
-      drawBalconiesWithLaundry(sink, secondary.a, secondary.b, shell.floor, shell.top, secondary.length, sSeed, profile.zone !== "ginza");
+      drawBalconiesWithLaundry(sink, secondary.a, secondary.b, shell.floor, shell.top, secondary.length, sSeed, !profile.commercialZone);
     } else if ((profile.kind === "pencil-zakkyo" || profile.kind === "manshon") && (h >>> 5) % 5 === 0) {
       drawExteriorStairs(sink, secondary.a, secondary.b, shell.floor, shell.top, secondary.length);
     }
