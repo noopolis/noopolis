@@ -14,7 +14,7 @@ export interface GroupWalkerPose {
   stage?: string | undefined;
 }
 
-const MAX_COHESION_RADIUS = 20;
+const MAX_COHESION_RADIUS = 32;
 
 function memberRank(pose: GroupWalkerPose): number {
   const dot = pose.id.indexOf(".");
