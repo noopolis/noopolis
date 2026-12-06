@@ -49,6 +49,7 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     drawn.visits = mapVisits(map, drawn.mapSkip, (b) => shellPaint(b, map.city));
     yield;
     drawn.sheds = yield* trainShedBodiesInSteps(map);
+    yield;
     const effects = collectLandmarkNightEffects(map);
     if (effects.length) drawn.landmarkEffects = effects;
   }
