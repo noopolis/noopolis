@@ -13,7 +13,11 @@ import { blankWall, facadeStyle, facadeWall, type FacadeWall } from "./city-back
 import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { drawNeonSigns } from "./city-backdrop-neon.ts";
+<<<<<<< HEAD
 import { drawPlatformRoof, resolveDataDrivenRoof, type PlatformRoof } from "./city-backdrop-roofs.ts";
+=======
+import { drawTokyoBuildingDetails, tokyoFacadeStyle, tokyoPitchedRoof, type ExposedEdge } from "./tokyo-backdrop.ts";
+>>>>>>> 9b7f7277 (feat(tokyo): add zakkyo signage, shopfronts, balconies, rooftops and kawara houses)
 import type { FacadeStyleId } from "../../../shared/three/facade-shader.ts";
 import type { TileSpan } from "../../../shared/three/map-tiles.ts";
 
@@ -190,11 +194,12 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
       : paris
         ? building.use === "house" && building.roof === "gabled" && size < GABLE_AREA
         : tokyo
-          ? building.use === "house" && RIDGED.has(building.roof) && size < GABLE_AREA
+          ? tokyoPitchedRoof(building) && size < GABLE_AREA
           : building.use === "house" && (building.roof === "unknown" || building.roof === "gabled") && size < GABLE_AREA;
-  const gable = ridged && building.rings.length === 1 ? gableOf(outer, top, floor, part, florence && !part) : undefined;
+  const gable = ridged && building.rings.length === 1 ? gableOf(outer, top, floor, part, (florence || tokyo) && !part) : undefined;
   return {
-    building, floor, top, ...(gable && { gable }), ...(spire && { spire }), wall: wallColor(outline, seed, city, size), style: facadeStyle(outline),
+    building, floor, top, ...(gable && { gable }), ...(spire && { spire }), wall: wallColor(outline, seed, city, size),
+    style: tokyo ? tokyoFacadeStyle(outline) : facadeStyle(outline),
     seed, area: size, group: part ? outline.index : -1,
     roof: boat ? pick(BOAT_ROOF, seed)
       : tokyo ? cityPalette("tokyo").roofColor(building, seed, !!(gable || spire))
@@ -248,11 +253,12 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
     for (const s of [...drawn, ...around.filter((b) => !mine.has(b) && (b.rings[0]?.length ?? 0) >= 3).map(shell)])
       party.add(s, s.building.rings, s.group);
   }
-  const signatureRed = cityPalette(map?.city).signatureRedWindows;
+  const signatureRed = cityPalette(map?.city).signatureRedWindows, isTokyo = city === "tokyo";
   for (const s of drawn) {
-    const flats = sink.floats / 6, facades = walled.facades.floats / 10;
-    const covered = walls(walled, s, party, signatureRed);
+    const flats = sink.floats / 6, facades = walled.facades.floats / 10, exposed = isTokyo ? [] as ExposedEdge[] : undefined;
+    const covered = walls(walled, s, party, signatureRed, exposed);
     roof(sink, s, covered);
+    if (exposed) drawTokyoBuildingDetails(sink, walled.facades, s, exposed, walled.red.get(s.building.index));
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);
   }
 }
@@ -265,7 +271,8 @@ export function shellPaint(building: MapBuilding, city = "amsterdam"): [wall: st
   return [hex(wall), hex(roof)];
 }
 
-function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, signatureRed: boolean): Uint8Array | undefined {
+function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, signatureRed: boolean,
+  exposedEdges?: ExposedEdge[]): Uint8Array | undefined {
   const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100;
   const fronts = red.get(shell.building.index), reds = signatureRed ? fronts : undefined;
   const tallest = (neighbour: Shell, at: Point2): number => heightAt(neighbour, at[0], at[1]);
@@ -309,8 +316,10 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
         }
       }
       if (coveredOuter && ri === 0 && covered >= 0.5) coveredOuter[i] = 1;
-      if (!signatureRed && exposed && ri === 0 && fronts?.has(i))
-        drawNeonSigns(sink, a, b, shell.floor, shell.top, shell.building.index * 31 + i);
+      if (exposed && ri === 0) {
+        if (exposedEdges) exposedEdges.push({ index: i, a, b, length });
+        else if (!signatureRed && fronts?.has(i)) drawNeonSigns(sink, a, b, shell.floor, shell.top, shell.building.index * 31 + i);
+      }
     }
   });
   return coveredOuter;

@@ -75,8 +75,8 @@ export class BackdropIndex {
     this.skip = skip;
     const [l, r, n, f] = map.bounds;
     [this.left, this.near, this.width, this.depth] = [l, n, r - l, f - n];
-    // A landmark's model may rise over its mapped parts (a spire's vane).
-    this.top = Math.max(cityLandmarkTop(map.city), map.buildings.reduce((high, b) => Math.max(high, b.top), 0));
+    // A landmark's model may rise over its mapped parts (a spire's vane), and Tokyo rooftops carry tanks and billboards.
+    this.top = Math.max(cityLandmarkTop(map.city), map.buildings.reduce((high, b) => Math.max(high, b.top), 0)) + (map.city === "tokyo" ? 3 : 0);
     this.steps = this.work();
   }
 
@@ -138,7 +138,8 @@ export class BackdropIndex {
           // The part that draws a landmark's whole model makes room in its tile for all of it.
           const whole = landmarkOwner(this.map, building, this.outlineOf(building));
           const [l, r, n, f] = whole && drawsLandmark(building, whole) ? whole.box : building.box;
-          grow(this.houseBoxes, key, whole && drawsLandmark(building, whole) ? [l - 1.5, r + 1.5, n - 1.5, f + 1.5] : [l, r, n, f]);
+          const pad = whole && drawsLandmark(building, whole) ? 1.5 : map.city === "tokyo" ? 1.2 : 0;
+          grow(this.houseBoxes, key, pad ? [l - pad, r + pad, n - pad, f + pad] : [l, r, n, f]);
         }
         if (block) {
           const key = this.key(GROUND_TILE, building.centre), rings = blockRings(building);

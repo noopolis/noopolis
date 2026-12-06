@@ -5,6 +5,7 @@ import type { MapBuilding } from "../layout/city-map-data.ts";
 import { amsterdamElmColor } from "../layout/skin-amsterdam.ts";
 import { rgb, type Rgb } from "./city-backdrop-sink.ts";
 import { AMSTERDAM_GROUND, TOKYO_GROUND, type GroundPalette, type Look } from "./city-ground-layers.ts";
+import { tokyoRoofColor, tokyoWallColor } from "./tokyo-backdrop.ts";
 
 export type GroundLook = Look;
 export type { GroundPalette };
@@ -94,16 +95,7 @@ const AMSTERDAM_PALETTE: CityBackdropPalette = {
   },
 };
 
-// Tokyo palette from docs/cities/tokyo/colours.md (measured from Wikimedia Commons reference photographs).
-const TYO_CERAMIC = palette("#dcd7cc", "#cfc7b8", "#9e9c96", "#a7a8a4", "#996b59", "#7f807d", "#c7c2b7", "#8d8a84");
-const TYO_TOWER_GLASS = palette("#4d606e", "#5d7280", "#6c808e", "#556878", "#748692");
-const TYO_CIVIC = palette("#b6afa3", "#bdb09d", "#8f918d", "#e4e0d5", "#a9a399");
-const TYO_WOOD = palette("#433930", "#5c4f42", "#6a5949");
-const TYO_SHRINE = palette("#5c4f42", "#433930", "#9c3b30");
-const TYO_WORKS = palette("#84898c", "#666b6e", "#7c8083");
-const TYO_STATION = palette("#a44633");
-const TYO_KAWARA = palette("#3d4043", "#484c50", "#34373a", "#545958");
-const TYO_FLAT_ROOF = palette("#7a7e83", "#6b6f74", "#888c90", "#5f6469");
+// Tokyo tree palette from docs/cities/tokyo/colours.md; building wall/roof palettes live in tokyo-backdrop.ts.
 const TYO_TREES = palette("#364b36", "#465c3a", "#3f5538", "#4e663e", "#384e35", "#607343", "#c89f36");
 
 const TOKYO_PALETTE: CityBackdropPalette = {
@@ -111,21 +103,8 @@ const TOKYO_PALETTE: CityBackdropPalette = {
   parapet: rgb("#7d7a76"),
   trunk: rgb("#3c352e"),
   treeColor: (seed) => pick(TYO_TREES, seed),
-  wallColor(building, seed) {
-    const { use, top } = building;
-    if (use === "station") return pick(TYO_STATION, seed);
-    if (use === "church") return pick(TYO_SHRINE, seed);
-    if (use === "works") return pick(TYO_WORKS, seed);
-    if (use === "ruin") return pick(TYO_WORKS, seed);
-    if (use === "civic") return pick(TYO_CIVIC, seed);
-    if (top > 18) return pick(TYO_TOWER_GLASS, seed >>> 2);
-    if (use === "shop") return top > 11 && seed % 3 === 0 ? pick(TYO_TOWER_GLASS, seed >>> 2) : pick(TYO_CERAMIC, seed >>> 3);
-    if (top <= 3.6 && seed % 4 === 0) return pick(TYO_WOOD, seed >>> 3);
-    return pick(TYO_CERAMIC, seed >>> 3);
-  },
-  roofColor(_building, seed, pitched) {
-    return pitched ? pick(TYO_KAWARA, seed >>> 5) : pick(TYO_FLAT_ROOF, seed >>> 5);
-  },
+  wallColor: tokyoWallColor,
+  roofColor: tokyoRoofColor,
   gableUnknownHouses: false,
   signatureRedWindows: false,
   detail: {
