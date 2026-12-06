@@ -121,6 +121,12 @@ export const trainModels = [
   "fs-rock",
   // A four-car single-deck regional train in slate, cobalt blue and yellow-gold (Trenitalia Pop / ETR 104).
   "fs-pop",
+  // A ten-car double-deck high-speed set in Carmillon white, charcoal and carmine (SNCF TGV Duplex).
+  "sncf-tgv-duplex",
+  // An eight-car double-deck regional EMU in IDFM white, silver and sky blue (SNCF Regio 2N).
+  "sncf-regio2n",
+  // A five-car double-deck RER express set in IDFM/RATP white, carmine and sky blue (RATP MI 09).
+  "ratp-mi09",
 ] as const;
 export type TrainModel = (typeof trainModels)[number];
 

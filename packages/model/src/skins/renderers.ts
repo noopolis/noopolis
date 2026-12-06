@@ -29,6 +29,7 @@ export const skinRules: readonly SkinRule[] = [
   { id: "city", ...street, artSet: "modern", matchesGroup: isHousehold },
   { id: "amsterdam", ...street, artSet: "amsterdam" },
   { id: "florence", ...street, artSet: "florence" },
+  { id: "paris", ...street, artSet: "paris" },
   { id: "berlin", ...street, artSet: "berlin" },
   { id: "tokyo", ...street, artSet: "tokyo" },
   { id: "metropolis", ...street, artSet: "modern" },
