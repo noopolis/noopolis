@@ -18,6 +18,7 @@ import { streetMapVisits } from "./street-map-visits.ts";
 import { cityTour, type CityTour } from "./city-tour.ts";
 import { createStreetPlaceFinder } from "./street-place-finder.ts";
 import { streetFollow } from "./street-follow.ts";
+import { occludingBuildings } from "./street-occluders.ts";
 import { streetPlaybackView } from "./street-playback-view.ts";
 import { describeScope, showScope } from "./street-scope-view.ts";
 import { frameStreetLandmark, navigateStreetMinimap, openStreetPlace, splitPlaceAnchor, visitFoundPlace } from "./street-station-view.ts";
@@ -190,7 +191,13 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     const streetScale = street ? cityCamera(street.bounds, city.height, ui, w, h, ui.cityPlan).fit : 0;
     const leaving = flight.active && near === previous && near !== pointed && near !== target && overlay?.amount ? overlay : null;
     const forceOpen = !!near && !leaving && !flight.active && !tour?.active;
-    overlay = floors.drawFloor(near, leaving ? leaving.inside.index : floorIndex(near), view, streetScale, forceOpen);
+    const agentPt = follow.agentPoint();
+    const drawnFloor = floors.drawFloor(near, leaving ? leaving.inside.index : floorIndex(near), view, streetScale, forceOpen, agentPt);
+    const activeFocus = drawnFloor?.focus ?? (agentPt ? { ring: [], floor: agentPt[1], agent: agentPt } : null);
+    const occluders = occludingBuildings(buildings, view, activeFocus, drawnFloor?.id);
+    overlay = drawnFloor && occluders.spans.length
+      ? { ...drawnFloor, ghostSpans: occluders.spans, ghostIds: occluders.ids }
+      : drawnFloor;
     visits.keep(overlay?.id, target?.id, ui.cityTarget);
     const inside = overlay && overlay.amount > .72 ? overlay.inside : null;
     if (pane.dataset["cutaway"] !== (overlay?.id || "")) pane.dataset["cutaway"] = overlay?.id || "";
@@ -198,7 +205,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     live.draw(view, ratio, overlay ?? undefined, (reserved, vitalsOnly) => {
       const occupied = positionLabels(view, labelInside(inside), district, overlay?.hidden, reserved, vitalsOnly);
       if (!vitalsOnly) floors.landings(view, [overlay?.stairs], occupied);
-    }, !!target || !!landmark || follow.active);
+    }, !!target || !!landmark || follow.active, activeFocus, occluders.spans);
     const zoomText = Math.round(view.scale / worldFit * 100) + "%";
     if (badge.textContent !== zoomText) badge.textContent = zoomText;
     minimap?.update(view, follow.position());
@@ -210,7 +217,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     frameStreetLandmark(mark,city,space,ui,camera,flight,draw);
     return true;
   }
-  function go(id: string, personId?: string | null, building?: StreetBuilding | null, notify = true): boolean {
+  function go(id: string, personId?: string | null, building?: StreetBuilding | null, notify = true, floor?: number): boolean {
     follow.stop();
     tour?.stop();
     const stop = city.transit?.stations.get(id);
@@ -227,7 +234,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     planToggle.setAttribute("aria-pressed", "false");
     tools.hidden = false;
     syncTools();
-    const level = nextRoom?.floor ?? (next && overlay?.id === next.id && overlay.amount > .72 && !personId && next.unitSites.length === 1
+    const level = floor ?? nextRoom?.floor ?? (next && overlay?.id === next.id && overlay.amount > .72 && !personId && next.unitSites.length === 1
       ? floorIndex(next) : destination ? metropolisFloor(destination, personId) : 0);
     const park = next?.kind === "park";
     const local = park || !!building || actions.sameSkin(id);
@@ -313,6 +320,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       }
     } else {
       ui.cityTarget = null;
+      follow.dismissInterior();
     }
     follow.sync();
     draw();

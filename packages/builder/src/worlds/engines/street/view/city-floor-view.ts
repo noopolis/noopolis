@@ -8,6 +8,7 @@ import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
 import { fromOrigin, toPlan, toWorld } from "../../../shared/layout/place-frame.ts";
 import { levelHeightAt } from "../../../shared/layout/vertical-links.ts";
 import type { BackdropFocus } from "../../../shared/three/city-mesh.ts";
+import type { Span } from "../../../shared/three/scene-frame.ts";
 import { iconNode } from "../../../shared/view/icon-node.ts";
 import { drawIcons } from "../../../../ui/index.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
@@ -50,9 +51,17 @@ export function insideCutaway(
 // along a canal) draw as ghosts so it shows.
 // How far the cut must be open before the buildings in front of it turn to ghosts.
 const GHOSTS_FROM = .5;
-function focusOf(target: StreetBuilding, floor: number): BackdropFocus | null {
+function focusOf(target: StreetBuilding, floor: number, agent?: readonly [number, number, number]): BackdropFocus | null {
   const frame = target.frame;
-  return frame ? { ring: (frame.rings[0] ?? []).map((p) => { const [x, , z] = toWorld(frame, fromOrigin(frame, p)); return [x, z] as const; }), floor } : null;
+  const ring = frame
+    ? (frame.rings[0] ?? []).map((p) => { const [x, , z] = toWorld(frame, fromOrigin(frame, p)); return [x, z] as const; })
+    : [
+      [target.x - target.shell.width / 2, target.z - target.shell.depth / 2] as const,
+      [target.x + target.shell.width / 2, target.z - target.shell.depth / 2] as const,
+      [target.x + target.shell.width / 2, target.z + target.shell.depth / 2] as const,
+      [target.x - target.shell.width / 2, target.z + target.shell.depth / 2] as const,
+    ];
+  return { ring, floor, ...(agent ? { agent } : {}) };
 }
 
 // One floor of the cutaway as the blend reads it: its layers and its numbered stairs.
@@ -61,7 +70,11 @@ type CutLayer = Cut["layers"][number];
 type ReadFloor = Omit<Cut, "stairs"> & { stairs: (LocalStairs & { index: number }) | null };
 
 // The open floor of a building: the cutaway layers, the stairs and the share of the building it covers.
-export type StreetOverlay = NonNullable<ReturnType<ReturnType<typeof cityFloorView>["drawFloor"]>> & { hidden?: ReadonlySet<string> };
+export type StreetOverlay = NonNullable<ReturnType<ReturnType<typeof cityFloorView>["drawFloor"]>> & {
+  hidden?: ReadonlySet<string>;
+  ghostSpans?: readonly Span[];
+  ghostIds?: ReadonlySet<string>;
+};
 
 export function cityFloorView(space: HTMLElement, state: StreetUi, street: CutawayOwners, draw: () => void, signal: AbortSignal,
   onChange?: (place: StreetBuilding, index: number) => void, onClose?: () => void) {
@@ -113,7 +126,14 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
     }
     return p && place?.id === p.id ? nav.position : fallback;
   }
-  function drawFloor(target: StreetBuilding | null | undefined, level: number, camera: SceneCamera, streetScale: number, forceOpen = false) {
+  function drawFloor(
+    target: StreetBuilding | null | undefined,
+    level: number,
+    camera: SceneCamera,
+    streetScale: number,
+    forceOpen = false,
+    agent?: readonly [number, number, number],
+  ) {
     if (place !== target) lift = null;
     place = target;
     const baseAmount = cutawayAmount(target, camera, streetScale);
@@ -137,7 +157,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
       closest = read(Math.round(nav.position));
     outlines(camera, blend.walls);
     if (labels) labels.style.opacity = String(nav.labelOpacity);
-    return { ...closest, layers: blend.layers, stairs: blend.stairs, focus: amount > GHOSTS_FROM ? focusOf(target, closest.inside.base) : null };
+    return { ...closest, layers: blend.layers, stairs: blend.stairs, focus: amount > GHOSTS_FROM ? focusOf(target, closest.inside.base, agent) : null };
   }
   return { cameraFloor, drawFloor, landings: nav.landings, open: nav.open, forget: cut.forget };
 }

@@ -40,8 +40,12 @@ export interface Backdrop {
   // The night light of its lamps and windows, once baked.
   light?(): LightMap | null;
 }
-// The open floor of a building in the cutaway: its footprint (x, z) and the floor's height.
-export interface BackdropFocus { ring: readonly (readonly [number, number])[]; floor: number }
+// The open floor of a building in the cutaway: its footprint (x, z), the floor's height, and optionally a focused agent point.
+export interface BackdropFocus {
+  ring: readonly (readonly [number, number])[];
+  floor: number;
+  agent?: readonly [number, number, number] | undefined;
+}
 
 // Extends solids in place with buffers that follow their faces. Faces are only ever appended, so each read
 // converts the faces added since the last one; the solids keep their identity, owners and shell spans.

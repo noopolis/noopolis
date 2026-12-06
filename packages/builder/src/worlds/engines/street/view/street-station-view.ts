@@ -80,7 +80,7 @@ export function navigateStreetMinimap(
 // The editor and view steps a found place can lead to.
 export interface FoundPlaceSteps {
   open(id: string): unknown;
-  go(id: string, personId?: string | null, building?: null, notify?: boolean): unknown;
+  go(id: string, personId?: string | null, building?: null, notify?: boolean, floor?: number): unknown;
   inspect(id: string, scroll?: boolean, person?: boolean, keepScene?: boolean): void;
   showLandmark(mark: Landmark): unknown;
   agentPose(id: string): ActorPose | null | undefined;
@@ -96,7 +96,7 @@ export function visitFoundPlace(entry: FoundPlace, city: DrawnStreetScene, { ope
   const unit = (inside && building?.unitSites.find(site => site.floor === inside.floor && site.members.some(p => p.id === entry.id)))
     || building?.unitSites[0];
   const siteId = pose ? unit?.id : entry.siteId;
-  if (siteId) go(siteId, entry.id, undefined, false);
+  if (siteId) go(siteId, entry.id, undefined, false, inside?.floor);
   else if (pose?.at && !pose.offstage) showLandmark({ id: entry.id, name: entry.name, at: pose.at });
   inspect(entry.id, true, true, true);
 }

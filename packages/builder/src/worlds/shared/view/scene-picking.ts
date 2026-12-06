@@ -6,7 +6,12 @@ export interface OwnedFace { points: Point[]; owner: string | null; figure?: str
 export interface Owner { min: Point; max: Point; faces: OwnedFace[] }
 export interface PickMesh { owners: Map<string, Owner> }
 export interface PickLayer { mesh: PickMesh; alpha: number; hidden?: ReadonlySet<string> | null | undefined }
-export interface PickOverlay { id?: string | null | undefined; layers: readonly PickLayer[]; hidden?: ReadonlySet<string> | null | undefined }
+export interface PickOverlay {
+  id?: string | null | undefined;
+  ghostIds?: ReadonlySet<string> | undefined;
+  layers: readonly PickLayer[];
+  hidden?: ReadonlySet<string> | null | undefined;
+}
 
 export function placeAt(mesh: PickMesh, camera: SceneCamera, x: number, y: number, overlay?: PickOverlay | null): string | null {
   let best = -Infinity, owner: string | null = null;
@@ -14,7 +19,7 @@ export function placeAt(mesh: PickMesh, camera: SceneCamera, x: number, y: numbe
     [{ mesh }, ...(overlay?.layers.filter((layer) => layer.alpha >= 0.5) ?? [])];
   for (const { mesh: source, hidden = overlay?.hidden } of sources)
     for (const [id, item] of source.owners) {
-      if (source === mesh && id === overlay?.id) continue;
+      if (source === mesh && (id === overlay?.id || overlay?.ghostIds?.has(id))) continue;
       const corners = [];
       for (const xx of [item.min[0] ?? 0, item.max[0] ?? 0])
         for (const yy of [item.min[1] ?? 0, item.max[1] ?? 0])

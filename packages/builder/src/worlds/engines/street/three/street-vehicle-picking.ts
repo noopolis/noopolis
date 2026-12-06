@@ -92,8 +92,18 @@ function covers(mesh: CityMesh, camera: SceneCamera, x: number, y: number, depth
 
 export function streetOccludes(mesh: CityMesh, camera: SceneCamera, x: number, y: number, depth: number, overlay?: Overlay | null): boolean {
   if (!overlay) return covers(mesh, camera, x, y, depth, 0, Infinity);
-  if (!overlay.replaceAll && (covers(mesh, camera, x, y, depth, 0, overlay.first ?? 0) ||
-      covers(mesh, camera, x, y, depth, overlay.end ?? Infinity, Infinity))) return true;
+  if (!overlay.replaceAll) {
+    const holes: (readonly [number, number])[] = [];
+    if ((overlay.end ?? Infinity) > (overlay.first ?? 0)) holes.push([overlay.first ?? 0, overlay.end ?? Infinity]);
+    if (overlay.ghostSpans?.length) holes.push(...overlay.ghostSpans);
+    holes.sort((a, b) => a[0] - b[0]);
+    let at = 0;
+    for (const [from, to] of holes) {
+      if (from > at && covers(mesh, camera, x, y, depth, at, from)) return true;
+      at = Math.max(at, to);
+    }
+    if (at < Infinity && covers(mesh, camera, x, y, depth, at, Infinity)) return true;
+  }
   return overlay.layers.some(layer => layer.alpha >= .5 &&
     covers(layer.mesh, camera, x, y, depth, layer.first ?? 0, layer.end ?? Infinity, layer.hidden ?? overlay.hidden));
 }

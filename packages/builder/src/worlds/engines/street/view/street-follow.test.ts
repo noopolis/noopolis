@@ -123,23 +123,31 @@ function setupFollow(poses: Map<string, ActorPose>) {
   return { pane, followRoot, hintButton, mainButton, stopButton, label, ui, follow, framed, inspected, getDraws: () => draws, win, CustomEvent: StubCustomEvent, cleanup };
 }
 
-test("streetFollow stays continuous from home indoors through walking and riding to a multi-floor destination", () => {
+test("streetFollow opens cutaway indoors, tracks floor changes, closes outside and restores on stop", () => {
   const poses = new Map<string, ActorPose>();
   const { hintButton, label, ui, follow, framed, getDraws, cleanup } = setupFollow(poses);
   try {
-    // 1. Inside home on floor 0: stays outside until the user clicks the interior hint
+    // 1. Inside home on floor 0: automatically opens the home cutaway on floor 0
     poses.set("alice", { at: [2, 0, 3], scale: .8, inside: { id: "home-bldg", floor: 0 } });
     follow.follow({ id: "alice", name: "Alice", type: "agent" });
     assert.equal(follow.active, true);
     assert.equal(framed.length, 1);
-    assert.equal(ui.cityTarget, null);
-    assert.equal(hintButton.hidden, false);
-    assert.equal(hintButton.textContent, "Alice is inside: show interior");
+    assert.equal(ui.cityTarget, "home-bldg");
+    assert.equal(hintButton.hidden, true);
     assert.equal(ui.cityFloorPlace, "home-bldg");
     assert.equal(ui.cityFloor, 0);
     assert.deepEqual(ui.cityAnchor, [2, .55 * .8, 3]);
+    assert.deepEqual(follow.agentPoint(), [2, .55 * .8, 3]);
 
-    // Clicking the hint opens the interior and hides the hint
+    // Explicitly dismissing the interior while following closes it and exposes the reopen hint
+    ui.cityTarget = null;
+    follow.dismissInterior();
+    follow.sync();
+    assert.equal(ui.cityTarget, null);
+    assert.equal(hintButton.hidden, false);
+    assert.equal(hintButton.textContent, "Alice is inside: show interior");
+
+    // Clicking the hint reopens the interior and hides the hint
     hintButton.click();
     assert.equal(ui.cityTarget, "home-bldg");
     assert.equal(hintButton.hidden, true);
@@ -161,25 +169,29 @@ test("streetFollow stays continuous from home indoors through walking and riding
     assert.deepEqual(ui.cityAnchor, [24, .55, 11]);
     assert.equal(label.textContent, "Following Alice");
 
-    // 4. Entering workplace on floor 2 keeps outside view with a show-interior hint
+    // 4. Entering workplace on floor 2 automatically opens the workplace cutaway on floor 2
     poses.set("alice", { at: [40, 5.2, 18], scale: .8, inside: { id: "work-bldg", floor: 2 } });
     assert.equal(follow.sync(), true);
-    assert.equal(ui.cityTarget, null);
-    assert.equal(hintButton.hidden, false);
-    assert.equal(hintButton.textContent, "Alice is inside: show interior");
+    assert.equal(ui.cityTarget, "work-bldg");
+    assert.equal(hintButton.hidden, true);
     assert.equal(ui.cityFloorPlace, "work-bldg");
     assert.equal(ui.cityFloor, 2);
     assert.deepEqual(ui.cityAnchor, [40, 5.2 + .55 * .8, 18]);
 
-    // Opening the workplace interior and following stairs down to floor 1
-    hintButton.click();
-    assert.equal(ui.cityTarget, "work-bldg");
-    assert.equal(hintButton.hidden, true);
+    // Following stairs/lift down to floor 1 updates the open cutaway floor live
     poses.set("alice", { at: [40, 2.6, 18], scale: .8, inside: { id: "work-bldg", floor: 1 } });
     assert.equal(follow.sync(), true);
     assert.equal(ui.cityTarget, "work-bldg");
     assert.equal(ui.cityFloorPlace, "work-bldg");
     assert.equal(ui.cityFloor, 1);
+
+    // 5. Stopping follow restores the building cleanly and clears agentPoint
+    const drawsBeforeStop = getDraws();
+    follow.stop();
+    assert.equal(follow.active, false);
+    assert.equal(ui.cityTarget, null);
+    assert.equal(follow.agentPoint(), undefined);
+    assert.equal(getDraws(), drawsBeforeStop + 1);
   } finally {
     cleanup();
   }
