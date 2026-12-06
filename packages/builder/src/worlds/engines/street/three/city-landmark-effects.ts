@@ -4,7 +4,7 @@ import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import { asMesh, type CityMesh } from "../../../shared/three/city-mesh.ts";
 import type { TrafficItem } from "../../../shared/three/scene-input.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
-import { mapLandmark } from "../layout/city-map-landmarks.ts";
+import { hasLandmarkNightEffects, mapLandmark } from "../layout/city-map-landmarks.ts";
 import type { Point3 } from "../layout/street-path-types.ts";
 
 const TAU = Math.PI * 2;
@@ -23,6 +23,7 @@ const radiusOf = (mesh: CityMesh): number =>
 
 /** Collects and pre-meshes every landmark night effect declared on a city map, yielding between meshes. */
 export function* collectLandmarkNightEffectsInSteps(map: CityMap): WorkSteps<DrawnLandmarkEffect[]> {
+  if (!hasLandmarkNightEffects(map.city)) return [];
   const effects: DrawnLandmarkEffect[] = [];
   for (const b of map.buildings) {
     const landmark = mapLandmark(map, b);
