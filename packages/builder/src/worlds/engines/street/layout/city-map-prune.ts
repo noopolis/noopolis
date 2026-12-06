@@ -69,20 +69,22 @@ function flatGraph(graph: StreetGraph) {
   const cost = new Float64Array(size).fill(Infinity), via = new Int32Array(size).fill(-1), from = new Int32Array(size).fill(-1);
   const touched = new Int32Array(size), targetMask = new Uint8Array(size);
   let touchedCount = 0;
-  const heap = size > 500 ? new IndexHeap() : null;
+  const heap = size > 500 ? new IndexHeap(size <= 4000) : null;
+  const order = heap && size <= 4000 ? new Int32Array(size) : null;
   return {
     search(start: number, targets: readonly number[]): ((to: number) => StreetEdge[] | null) & { distance(to: number): number } {
       for (let i = 0; i < touchedCount; i++) cost[touched[i]!] = Infinity;
       touchedCount = 0;
       heap?.reset();
       const queue: number[] = heap ? [] : [start];
-      let leftCount = 0;
+      let leftCount = 0, nextOrder = 0;
       for (const t of targets) {
         if (!targetMask[t]) { targetMask[t] = 1; leftCount++; }
       }
       cost[start] = 0;
       touched[touchedCount++] = start;
-      heap?.push(start, 0);
+      if (order) order[start] = nextOrder++;
+      heap?.push(start, 0, 0);
       const next = (): number => {
         if (heap) {
           for (let item = heap.pop(); item >= 0; item = heap.pop()) if (heap.cost === cost[item]) return item;
@@ -103,9 +105,10 @@ function flatGraph(graph: StreetGraph) {
           if (reached >= known) continue;
           if (known === Infinity) {
             touched[touchedCount++] = to;
+            if (order) order[to] = nextOrder++;
             if (!heap) queue.push(to);
           }
-          if (heap) heap.push(to, reached);
+          if (heap) heap.push(to, reached, order ? order[to]! : 0);
           cost[to] = reached;
           via[to] = e;
           from[to] = node;
@@ -123,27 +126,40 @@ function flatGraph(graph: StreetGraph) {
   };
 }
 
-// StreetGraph's binary min-heap of nodes by cost, in typed arrays: the same comparisons, so the same order.
+// StreetGraph's binary min-heap of nodes by cost (and optional first-insertion order), in typed arrays:
+// the same comparisons, so the same order.
 class IndexHeap {
   private nodes = new Int32Array(1024);
   private costs = new Float64Array(1024);
+  private orders: Int32Array | null;
   private size = 0;
   // The cost of the node the last pop returned.
   cost = 0;
+  constructor(ordered = false) { this.orders = ordered ? new Int32Array(1024) : null; }
   reset(): void { this.size = 0; }
-  push(node: number, cost: number): void {
+  private less(a: number, b: number): boolean {
+    const ca = this.costs[a]!, cb = this.costs[b]!;
+    return ca < cb || (this.orders !== null && ca === cb && this.orders[a]! < this.orders[b]!);
+  }
+  push(node: number, cost: number, order = 0): void {
     if (this.size === this.nodes.length) {
       const nodes = new Int32Array(this.size * 2), costs = new Float64Array(this.size * 2);
       nodes.set(this.nodes);
       costs.set(this.costs);
       [this.nodes, this.costs] = [nodes, costs];
+      if (this.orders) {
+        const orders = new Int32Array(this.size * 2);
+        orders.set(this.orders);
+        this.orders = orders;
+      }
     }
     let i = this.size++;
     this.nodes[i] = node;
     this.costs[i] = cost;
+    if (this.orders) this.orders[i] = order;
     while (i > 0) {
       const parent = (i - 1) >> 1;
-      if (this.costs[parent]! <= this.costs[i]!) break;
+      if (!this.less(i, parent)) break;
       this.swap(parent, i);
       i = parent;
     }
@@ -157,11 +173,12 @@ class IndexHeap {
     if (!last) return top;
     this.nodes[0] = this.nodes[last]!;
     this.costs[0] = this.costs[last]!;
+    if (this.orders) this.orders[0] = this.orders[last]!;
     for (let i = 0; ;) {
       const l = 2 * i + 1, r = l + 1;
       let least = i;
-      if (l < this.size && this.costs[l]! < this.costs[least]!) least = l;
-      if (r < this.size && this.costs[r]! < this.costs[least]!) least = r;
+      if (l < this.size && this.less(l, least)) least = l;
+      if (r < this.size && this.less(r, least)) least = r;
       if (least === i) break;
       this.swap(least, i);
       i = least;
@@ -169,10 +186,15 @@ class IndexHeap {
     return top;
   }
   private swap(a: number, b: number): void {
-    const { nodes, costs } = this, node = nodes[a]!, cost = costs[a]!;
+    const { nodes, costs, orders } = this, node = nodes[a]!, cost = costs[a]!;
     nodes[a] = nodes[b]!;
     costs[a] = costs[b]!;
     nodes[b] = node;
     costs[b] = cost;
+    if (orders) {
+      const ord = orders[a]!;
+      orders[a] = orders[b]!;
+      orders[b] = ord;
+    }
   }
 }
