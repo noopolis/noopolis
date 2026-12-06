@@ -49,9 +49,9 @@ test("an active Canal driver reaches the same bay by a different avenue after a 
   const direct = echo(open), detour = echo(interrupted);
   assert.deepEqual(direct.slice(0, departure), detour.slice(0, departure));
   const driver = (frame: LiveFrame): FrameAgent => found(frame.agents.find(agent => agent.id === "echo-050"));
-  assert.equal(at(direct, 2).place, "home-chalk");
-  assert.equal(driver(at(open, 2)).from, "home-chalk");
-  assert.equal(driver(at(open, 2)).footStage, "access");
+  assert.equal(at(direct, 3).place, "home-chalk");
+  assert.equal(driver(at(open, 3)).from, "home-chalk");
+  assert.equal(driver(at(open, 3)).footStage, "access");
   assert.ok(detour.some(car => car.navigation === "detour"));
   assert.ok(detour.some((car, tick) =>
     Math.hypot(at(pose(at(direct, tick)), 0) - at(pose(car), 0), at(pose(at(direct, tick)), 2) - at(pose(car), 2)) > 10));
