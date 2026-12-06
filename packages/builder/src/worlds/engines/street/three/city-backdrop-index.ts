@@ -10,7 +10,7 @@ import type { LightMap, TileBox } from "../../../shared/three/map-tiles.ts";
 import { nightWindowFrontsInSteps } from "../layout/city-map-night-windows.ts";
 import { DetailIndex } from "./city-detail-index.ts";
 import { skippedBuilding } from "./city-backdrop-buildings.ts";
-import { blockRing } from "./city-backdrop-blocks.ts";
+import { blockRings } from "./city-backdrop-blocks.ts";
 import { drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
 import { cityLandmarkTop } from "../layout/city-map-landmarks.ts";
 import { bakeLightInSteps } from "./city-backdrop-light.ts";
@@ -59,8 +59,8 @@ export class BackdropIndex {
   readonly groundBoxes = new Map<number, Box>();
   readonly blockBoxes = new Map<number, Box>();
   readonly houseBoxes = new Map<number, Box>();
-  // Each block's ring, by building index (it may reach past the building's box).
-  readonly blockRings = new Map<number, Point2[]>();
+  // Each block's rings (outer and courtyard holes), by building index.
+  readonly blockRings = new Map<number, Point2[][]>();
   red: ReadonlyMap<number, ReadonlySet<number>> = new Map();
   detail: DetailIndex | null = null;
   light: LightMap | null = null;
@@ -113,7 +113,7 @@ export class BackdropIndex {
   }
 
   drawsBlock(building: MapBuilding): boolean {
-    return building.partOf === undefined && !building.hidden && !this.skip.has(building.index) && (building.rings[0]?.length ?? 0) >= 3;
+    return this.drawsHouse(building);
   }
 
   // The buildings the house tiles draw whose box meets `box`.
@@ -141,10 +141,10 @@ export class BackdropIndex {
           grow(this.houseBoxes, key, whole && drawsLandmark(building, whole) ? [l - 1.5, r + 1.5, n - 1.5, f + 1.5] : [l, r, n, f]);
         }
         if (block) {
-          const key = this.key(GROUND_TILE, building.centre), ring = blockRing(building);
+          const key = this.key(GROUND_TILE, building.centre), rings = blockRings(building);
           push(this.blocks, key, building);
-          this.blockRings.set(building.index, ring);
-          grow(this.blockBoxes, key, boxOf(ring));
+          this.blockRings.set(building.index, rings);
+          grow(this.blockBoxes, key, boxOf(rings[0] ?? []));
         }
       }
       yield;
