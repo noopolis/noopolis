@@ -19,7 +19,7 @@ import type { StreetRoom } from "./street-scene.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 const CORNICE = metres(19), WING_TOP = metres(29), PAVILION_TOP = metres(34), CAMPANILE_TOP = metres(50);
-const BAY = metres(3.6), FLOOR_Y = 0.136;
+const BAY = metres(6.2), FLOOR_Y = 0.136;
 
 const ROWS: readonly [sill: number, head: number, tall: boolean][] = [
   [metres(1.8), metres(5.3), true],
@@ -59,18 +59,16 @@ function dressFacade(m: CitySolids, e: Edge, from: number, to: number, seed: num
     pilaster(m, e, i * step, from, to - from - 0.28, 0.24, 0.08, LOOK.trim);
   }
   for (let i = 0; i < bays; i++) {
-    ROWS.forEach(([sill, head, tall], row) => {
+    ROWS.forEach(([sill, head], row) => {
       if (sill < from + 0.15 || head > to - 0.35) return;
       opening(m, e, {
         at: (i + 0.5) * step,
         y: sill,
-        width: Math.min(step * 0.46, 0.72),
+        width: Math.min(step * 0.44, 0.84),
         height: head - sill,
         head: "round",
         glass: illuminated(LOOK.glass, (i * 5 + row * 3 + seed) % 4 === 0),
         frame: LOOK.trim,
-        mullions: tall ? 1 : 0,
-        transoms: tall ? 1 : 0,
       });
     });
   }
@@ -243,9 +241,9 @@ function hotelDeVilleFixtures(frame: PlaceFrame): FloorFixtures[] {
 
   // Floor 0: Grand Vestibule checkerboard marble floor & entrance podium.
   const f0 = citySolids();
-  for (let x = x0 + 0.4, ix = 0; x < x1 - 0.6; x += 1.4, ix++) {
-    for (let z = z0 + 0.2, iz = 0; z < z1 - 0.2; z += 1.4, iz++) {
-      const xb = Math.min(x1 - 0.4, x + 1.36), zb = Math.min(z1 - 0.2, z + 1.36);
+  for (let x = x0 + 0.4, ix = 0; x < x1 - 0.6; x += 2.4, ix++) {
+    for (let z = z0 + 0.2, iz = 0; z < z1 - 0.2; z += 2.4, iz++) {
+      const xb = Math.min(x1 - 0.4, x + 2.34), zb = Math.min(z1 - 0.2, z + 2.34);
       if (inside((x + xb) / 2, (z + zb) / 2)) {
         f0.face([[x, FLOOR_Y, z], [xb, FLOOR_Y, z], [xb, FLOOR_Y, zb], [x, FLOOR_Y, zb]], LOOK.slabs[(ix + iz) % 2]!);
       }
@@ -255,9 +253,9 @@ function hotelDeVilleFixtures(frame: PlaceFrame): FloorFixtures[] {
   // Floor 1 (Etage de Reception): Salle des Fetes with parquet, colonnade and gilded chandeliers.
   const f1 = citySolids();
   const h1 = (frame.levels[2] ?? 4) - (frame.levels[1] ?? 2);
-  for (let x = x0 + 0.4; x < x1 - 0.6; x += 1.6) {
-    for (let z = z0 + 0.2, k = 0; z < z1 - 0.2; z += 1.1, k++) {
-      const xb = Math.min(x1 - 0.4, x + 1.56), zb = Math.min(z1 - 0.2, z + 1.06);
+  for (let x = x0 + 0.4; x < x1 - 0.6; x += 2.6) {
+    for (let z = z0 + 0.2, k = 0; z < z1 - 0.2; z += 2.0, k++) {
+      const xb = Math.min(x1 - 0.4, x + 2.54), zb = Math.min(z1 - 0.2, z + 1.94);
       if (inside((x + xb) / 2, (z + zb) / 2)) {
         f1.face([[x, FLOOR_Y, z], [xb, FLOOR_Y, z], [xb, FLOOR_Y, zb], [x, FLOOR_Y, zb]], k % 2 ? LOOK.oak : "#a8784a");
       }
@@ -323,10 +321,9 @@ export const HOTEL_DE_VILLE: MapLandmark = {
       floors: [
         f0,
         [room("council", "Salle des Fêtes", 5), room("council", "Salle du Conseil de Paris", 4), room("spare-office", "Cabinet du Maire", 2)],
-        [room("archive", "Archives municipales", 3), room("meeting", "Salle des Commissions", 3)],
       ],
-      spare: (floor, slot) => cycle(HDV_SPARE[Math.min(floor, 2)]!)(floor, slot),
-      storeys: 3,
+      spare: (floor, slot) => cycle(HDV_SPARE[Math.min(floor, 1)]!)(floor, slot),
+      storeys: 2,
       eave: 19 / CITY_UNIT,
       axis,
       hall: { width: gap, through: middle },

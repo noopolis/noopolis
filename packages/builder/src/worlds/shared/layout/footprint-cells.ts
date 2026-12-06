@@ -4,6 +4,7 @@
 // hall, a council hall) takes whole columns from the hall to the outer wall. Rooms take cells in order, nearest the
 // hall and the street door first; a room with people only takes a cell its walk can reach. Without columns (a
 // station's concourse) each room is one strip of the band, its width by its share. Pure geometry in the plan frame.
+import { type WorkSteps } from "../../contract/steps.ts";
 import { carveCloset, closetHosts } from "./footprint-closets.ts";
 import { isHallRoom } from "./hall-interiors.ts";
 import { lineInside, rectInside } from "./footprint-geometry.ts";
@@ -170,6 +171,15 @@ function spanSlot(frame: PlaceFrame, grid: Grid, run: Column[]): Slot {
 }
 
 export interface FloorFit extends FloorCut { placed: number; free: number }
+
+/** Builds a frame's grid and column cells in steps so huge footprints never block a frame. */
+export function* prepareFloorGrid(frame: PlaceFrame): WorkSteps<void> {
+  const grid = gridOf(frame);
+  for (let i = 0; i < grid.columns.length; i++) {
+    if (i > 0 && i % 3 === 0) yield;
+    cellsOf(frame, grid, grid.columns[i]!);
+  }
+}
 
 /** The floor's rooms on the grid: how many of them fit in order, and how many cells are left for spare rooms. */
 export function fitFloor(frame: PlaceFrame, rooms: readonly PlanRoom[]): FloorFit {

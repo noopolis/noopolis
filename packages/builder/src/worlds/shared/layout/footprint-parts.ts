@@ -5,17 +5,36 @@ import { clipRing, earClip, inFootprint, rectInside, ringArea } from "./footprin
 import type { Point2, Rect } from "./footprint-geometry.ts";
 import type { PlaceFrame } from "./place-frame.ts";
 
-const triangleCache = new WeakMap<readonly Point2[], Point2[][]>();
-/** The footprint as triangles. */
-export function triangles(frame: PlaceFrame): Point2[][] {
+interface BoxedTriangle { t: Point2[]; l: number; r: number; n: number; f: number }
+const triangleCache = new WeakMap<readonly Point2[], BoxedTriangle[]>();
+function boxedTriangles(frame: PlaceFrame): BoxedTriangle[] {
   const ring = frame.rings[0] ?? [];
   let cached = triangleCache.get(ring);
-  if (!cached) triangleCache.set(ring, cached = earClip(ring).filter((t) => ringArea(t) > 1e-9));
+  if (!cached) {
+    cached = earClip(ring).filter((t) => ringArea(t) > 1e-9).map((t) => ({
+      t,
+      l: Math.min(t[0][0], t[1][0], t[2][0]),
+      r: Math.max(t[0][0], t[1][0], t[2][0]),
+      n: Math.min(t[0][1], t[1][1], t[2][1]),
+      f: Math.max(t[0][1], t[1][1], t[2][1]),
+    }));
+    triangleCache.set(ring, cached);
+  }
   return cached;
 }
+/** The footprint as triangles. */
+export const triangles = (frame: PlaceFrame): Point2[][] => boxedTriangles(frame).map((b) => b.t);
 /** The convex parts of the footprint inside a rectangle. */
-export const partsIn = (frame: PlaceFrame, rect: Rect): Point2[][] =>
-  triangles(frame).map((t) => clipRing(t, rect)).filter((part) => part.length >= 3 && ringArea(part) > 1e-6);
+export function partsIn(frame: PlaceFrame, rect: Rect): Point2[][] {
+  const [rl, rr, rn, rf] = rect, out: Point2[][] = [];
+  for (const b of boxedTriangles(frame)) {
+    if (b.r <= rl || b.l >= rr || b.f <= rn || b.n >= rf) continue;
+    if (b.l >= rl && b.r <= rr && b.n >= rn && b.f <= rf) { out.push(b.t); continue; }
+    const part = clipRing(b.t, rect);
+    if (part.length >= 3 && ringArea(part) > 1e-6) out.push(part);
+  }
+  return out;
+}
 export const areaOf = (parts: readonly Point2[][]): number => parts.reduce((sum, part) => sum + ringArea(part), 0);
 
 /** Cut a band of the footprint across its long side into strips whose areas follow `weights`, each reaching along
@@ -70,15 +89,18 @@ export function clearRect(rings: readonly (readonly Point2[])[], [xa, xb]: [numb
     for (const a of margins) for (const b of margins) {
       const l = xa + gap + width * a, r = xb - gap - width * b;
       if (a + b > .8 || r <= l) continue;
+      const hi0 = reach * (1 - back), w = r - l, factor = 1 - back * .3;
+      const maxArea = hi0 * w * Math.min(1, Math.min(hi0, w) / Math.max(hi0, w) * 3) * factor;
+      if (maxArea <= score && maxArea <= largest) continue;
       const rect = (d: number): Rect => dir > 0 ? [l, r, near - d, near] : [l, r, near, near + d];
-      let lo = 0, hi = reach * (1 - back);
+      let lo = 0, hi = hi0;
       for (let i = 0; i < 22; i++) {
         const mid = (lo + hi) / 2;
         if (rectInside(rect(mid), rings)) lo = mid;
         else hi = mid;
       }
       // The roomiest rectangle wins, a little less when it stands back from its door edge or is a sliver.
-      const short = Math.min(lo, r - l), area = lo * (r - l) * Math.min(1, short / Math.max(lo, r - l) * 3) * (1 - back * .3);
+      const short = Math.min(lo, w), area = lo * w * Math.min(1, short / Math.max(lo, w) * 3) * factor;
       if (area > largest) [fallback, largest] = [rect(lo * .97), area];
       if (area <= score) continue;
       const doorX = doorOf(l, r, near);

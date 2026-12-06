@@ -24,7 +24,9 @@ export function earClip(ring: readonly Point2[]): [Point2, Point2, Point2][] {
     for (let i = 0; i < open.length; i++) {
       const a = open[(i + open.length - 1) % open.length]!, b = open[i]!, c = open[(i + 1) % open.length]!;
       if (cross(a, b, c) <= 1e-9) continue;
-      if (open.some((p) => p !== a && p !== b && p !== c && inTriangle(p, a, b, c))) continue;
+      const l = Math.min(a[0], b[0], c[0]), r = Math.max(a[0], b[0], c[0]);
+      const n = Math.min(a[1], b[1], c[1]), f = Math.max(a[1], b[1], c[1]);
+      if (open.some((p) => p !== a && p !== b && p !== c && p[0] >= l && p[0] <= r && p[1] >= n && p[1] <= f && inTriangle(p, a, b, c))) continue;
       out.push([a, b, c]);
       open.splice(i, 1);
       clipped = true;
@@ -57,7 +59,48 @@ export function orientedBox(ring: readonly Point2[]): { u: Point2; v: Point2; lo
   return hi[0] - lo[0] >= hi[1] - lo[1] ? { u, v, lo, hi } : { u: v, v: [-u[0], -u[1]], lo: [lo[1], -hi[0]], hi: [hi[1], -lo[0]] };
 }
 
+interface RingBands { minX: number; maxX: number; minZ: number; maxZ: number; inv: number; bands: Float64Array[] }
+const BANDS = 24;
+const ringBandsCache = new WeakMap<readonly Point2[], RingBands>();
+
+function bandsOfRing(ring: readonly Point2[]): RingBands {
+  const cached = ringBandsCache.get(ring);
+  if (cached) return cached;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const [x, z] of ring) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  const span = maxZ - minZ, inv = span > 0 ? BANDS / span : 0;
+  const lists: number[][] = Array.from({ length: BANDS }, () => []);
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]!, b = ring[j]!;
+    if (a[1] === b[1]) continue;
+    const lo = Math.min(a[1], b[1]), hi = Math.max(a[1], b[1]);
+    const k0 = Math.max(0, Math.min(BANDS - 1, Math.floor((lo - minZ) * inv)));
+    const k1 = Math.max(0, Math.min(BANDS - 1, Math.floor((hi - minZ) * inv)));
+    for (let k = k0; k <= k1; k++) lists[k]!.push(a[0], a[1], b[0], b[1]);
+  }
+  const built: RingBands = { minX, maxX, minZ, maxZ, inv, bands: lists.map((l) => new Float64Array(l)) };
+  ringBandsCache.set(ring, built);
+  return built;
+}
+
 export function pointInRing(p: Point2, ring: readonly Point2[]): boolean {
+  if (ring.length >= 48) {
+    const idx = bandsOfRing(ring), px = p[0], pz = p[1];
+    if (px < idx.minX || px > idx.maxX || pz < idx.minZ || pz > idx.maxZ) return false;
+    const k = Math.max(0, Math.min(BANDS - 1, Math.floor((pz - idx.minZ) * idx.inv)));
+    const edges = idx.bands[k]!;
+    let hit = false;
+    for (let i = 0; i < edges.length; i += 4) {
+      const ax = edges[i]!, az = edges[i + 1]!, bx = edges[i + 2]!, bz = edges[i + 3]!;
+      if ((az > pz) !== (bz > pz) && px < (bx - ax) * (pz - az) / (bz - az) + ax) hit = !hit;
+    }
+    return hit;
+  }
   let hit = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const a = ring[i]!, b = ring[j]!;
@@ -142,11 +185,50 @@ function crossesRect(ax: number, az: number, bx: number, bz: number, l: number, 
   return clipSide(-dx, ax - l) && clipSide(dx, r - ax) && clipSide(-dz, az - n) && clipSide(dz, f - az);
 }
 
+interface EdgeBands { minZ: number; maxZ: number; inv: number; bands: Float64Array[] }
+const edgeBandsCache = new WeakMap<object, EdgeBands>();
+function edgeBandsOf(rings: readonly (readonly Point2[])[]): EdgeBands {
+  const key = rings.length === 1 ? rings[0]! : rings;
+  const cached = edgeBandsCache.get(key);
+  if (cached) return cached;
+  let minZ = Infinity, maxZ = -Infinity;
+  for (const ring of rings) for (const [, z] of ring) {
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  const span = maxZ - minZ, inv = span > 0 ? BANDS / span : 0;
+  const lists: number[][] = Array.from({ length: BANDS }, () => []);
+  for (const ring of rings) for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+    const lo = Math.min(a[1], b[1]), hi = Math.max(a[1], b[1]);
+    const k0 = Math.max(0, Math.min(BANDS - 1, Math.floor((lo - minZ) * inv)));
+    const k1 = Math.max(0, Math.min(BANDS - 1, Math.floor((hi - minZ) * inv)));
+    for (let k = k0; k <= k1; k++) lists[k]!.push(a[0], a[1], b[0], b[1]);
+  }
+  const built: EdgeBands = { minZ, maxZ, inv, bands: lists.map((l) => new Float64Array(l)) };
+  edgeBandsCache.set(key, built);
+  return built;
+}
+
 /** Whether a rectangle lies wholly inside a footprint: its centre inside, and no ring edge crossing it. */
 export function rectInside(rect: Rect, rings: readonly (readonly Point2[])[]): boolean {
   const [l, r, n, f] = rect;
   if (r <= l || f <= n || !inFootprint([(l + r) / 2, (n + f) / 2], rings)) return false;
-  const edges = edgesOf(rings), il = l + 1e-6, ir = r - 1e-6, inear = n + 1e-6, ifar = f - 1e-6;
+  const il = l + 1e-6, ir = r - 1e-6, inear = n + 1e-6, ifar = f - 1e-6;
+  const total = rings.reduce((sum, ring) => sum + ring.length, 0);
+  if (total >= 48) {
+    const idx = edgeBandsOf(rings);
+    if (ifar <= idx.minZ || inear >= idx.maxZ) return true;
+    const k0 = Math.max(0, Math.min(BANDS - 1, Math.floor((inear - idx.minZ) * idx.inv)));
+    const k1 = Math.max(0, Math.min(BANDS - 1, Math.floor((ifar - idx.minZ) * idx.inv)));
+    for (let k = k0; k <= k1; k++) {
+      const edges = idx.bands[k]!;
+      for (let i = 0; i < edges.length; i += 4)
+        if (crossesRect(edges[i]!, edges[i + 1]!, edges[i + 2]!, edges[i + 3]!, il, ir, inear, ifar)) return false;
+    }
+    return true;
+  }
+  const edges = edgesOf(rings);
   for (let i = 0; i < edges.length; i += 4)
     if (crossesRect(edges[i]!, edges[i + 1]!, edges[i + 2]!, edges[i + 3]!, il, ir, inear, ifar)) return false;
   return true;

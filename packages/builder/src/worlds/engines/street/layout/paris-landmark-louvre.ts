@@ -44,28 +44,27 @@ function footprintEdges(ring: readonly Point2[], rings: readonly (readonly Point
 
 // Classical Louvre facade dress: plinth, intermediate string course, cornice, pilasters, Renaissance windows.
 function dressLouvreFacade(m: CitySolids, e: Edge, from: number, to: number, seed: number): void {
-  if (e.length < 1.1) return;
+  if (e.length < 2.2) return;
   if (from < .5) band(m, e, 0, metres(1.1), .1, LOOK.trim);
   if (from < metres(10) && to > metres(11)) band(m, e, metres(9.6), metres(.32), .12, LOOK.trim);
   band(m, e, to - .24, .24, .2, LOOK.trim);
-  if (e.length < 2.2) return;
-  const bays = Math.max(1, Math.round(e.length / metres(6.8)));
+  if (e.length < 3.6) return;
+  const bays = Math.max(1, Math.round(e.length / metres(11)));
   const step = e.length / bays;
   for (let i = 0; i <= bays; i++) {
     pilaster(m, e, i * step, Math.max(from, metres(1.1)), to - Math.max(from, metres(1.1)) - .24, .22, .08, LOOK.trim);
   }
   const rows: readonly [number, number, "round" | "square"][] = [
-    [metres(1.8), metres(5.8), "round"],
-    [metres(11.2), metres(15.2), "square"],
-    [metres(16.4), metres(19.6), "square"],
-    [metres(21.6), metres(24.4), "round"],
+    [metres(2.2), metres(6.8), "round"],
+    [metres(11.6), metres(16.8), "square"],
+    [metres(21.4), metres(24.4), "round"],
   ];
   for (let i = 0; i < bays; i++) {
     for (const [row, [sill, head, kind]] of rows.entries()) {
       if (sill < from + .15 || head > to - .3) continue;
       opening(m, e, {
-        at: (i + .5) * step, y: sill, width: Math.min(step * .46, .78), height: head - sill, head: kind,
-        glass: illuminated(LOOK.glass, (i * 5 + row * 3 + seed) % 6 === 0), frame: LOOK.trim, mullions: 1, transoms: 1,
+        at: (i + .5) * step, y: sill, width: Math.min(step * .44, .95), height: head - sill, head: kind,
+        glass: illuminated(LOOK.glass, (i * 5 + row * 3 + seed) % 6 === 0), frame: LOOK.trim,
       });
     }
   }
@@ -104,12 +103,12 @@ const louvrePartStyle: MassStyle = {
 function drawLouvre(m: CitySolids, map: CityMap, b: MapBuilding): number {
   // 1. Draw the full U-shaped and Cour Carree wing shell across all 7 rings (outer + 6 courtyards).
   for (const [ringIdx, ring] of b.rings.entries()) {
-    for (const [edgeIdx, e] of footprintEdges(ring, b.rings).entries()) {
+    for (const [edgeIdx, e] of footprintEdges(ring, b.rings, .4).entries()) {
       m.face([[e.a[0], 0, e.a[1]], [e.b[0], 0, e.b[1]], [e.b[0], WING_CORNICE, e.b[1]], [e.a[0], WING_CORNICE, e.a[1]]],
         LOOK.stone, facing(e.n));
       dressLouvreFacade(m, e, 0, WING_CORNICE, ringIdx * 17 + edgeIdx);
       // Steep dark Angers slate mansard roof skirt sloping inward where wing thickness permits.
-      if (e.length >= 2.2) {
+      if (e.length >= 3.2) {
         const inset = inFootprint(onEdge(e, e.length / 2, -1.5), b.rings) ? 1.4
           : inFootprint(onEdge(e, e.length / 2, -.9), b.rings) ? .75 : 0;
         if (inset > 0) {
@@ -127,7 +126,7 @@ function drawLouvre(m: CitySolids, map: CityMap, b: MapBuilding): number {
     m.face([[a[0], WING_CORNICE, a[1]], [c[0], WING_CORNICE, c[1]], [d[0], WING_CORNICE, d[1]]], LOOK.slate, .92);
   }
   // 2. Draw the 26 mapped parts lifted to Louvre wing/pavilion heights.
-  const parts = piecesOf(map, b).filter((p) => p !== b && ringArea(p.rings[0] ?? []) >= .5).map(liftedLouvrePart);
+  const parts = piecesOf(map, b).filter((p) => p !== b && ringArea(p.rings[0] ?? []) >= 2).map(liftedLouvrePart);
   if (parts.length) {
     drawMass(m, parts.filter((p) => p.roof !== "dome"), louvrePartStyle);
     for (const dome of parts.filter((p) => p.roof === "dome")) {
@@ -218,11 +217,9 @@ const LOUVRE_ROOMS: readonly (readonly (readonly [string, string])[])[] = [
 function louvreFixtures(frame: PlaceFrame): FloorFixtures[] {
   const inside = (x: number, z: number): boolean => inFootprint([x, z], frame.rings);
   const [x0, x1] = frame.layout.hallRun, [z0, z1] = frame.layout.hall, mid = (z0 + z1) / 2;
-  const f0 = citySolids(), f1 = citySolids(), f2 = citySolids();
-  const l0: FloorFixtures["labels"] = [], l1: FloorFixtures["labels"] = [], l2: FloorFixtures["labels"] = [];
+  const f0 = citySolids(), l0: FloorFixtures["labels"] = [];
   const cx = (x0 + x1) / 2;
 
-  // Floor 0: Sculpture courts (Cour Marly, Cour Puget, Antiquities) along valid interior spots.
   for (let i = 0; i < 6; i++) {
     const sx = x0 + (i + 1) * (x1 - x0) / 7;
     for (const sz of [mid - 1.5, mid + 1.5]) {
@@ -231,42 +228,21 @@ function louvreFixtures(frame: PlaceFrame): FloorFixtures[] {
       lathe(f0, sx, sz, [[.18, .69], [.2, 1.15], [.1, 1.35], [0, 1.45]], 6, LOOK.trim);
     }
   }
-  for (const [name, atX] of [["Cour Marly", x0 + (x1 - x0) * .25], ["Cour Puget", cx], ["Antiquities", x0 + (x1 - x0) * .75]] as const) {
-    if (inside(atX, mid)) l0.push({ name, at: [atX, 1.6, mid] });
-  }
-
-  // Floor 1: Grande Galerie, Salle des Etats with gold-framed Mona Lisa portrait, Galerie d'Apollon.
-  for (let x = x0 + 2; x < x1 - 2; x += 4.5) {
-    if (inside(x, mid)) f1.box(x, .14, mid, 2.8, .02, 2.2, LOOK.oak);
-  }
   const monaX = cx + 1.2, monaZ = mid - 1.2;
   if (inside(monaX, monaZ)) {
-    f1.box(monaX, .14, monaZ, 1.8, 2.1, .28, LOOK.paint[0]!);
-    f1.box(monaX, .85, monaZ + .16, .62, .8, .06, LOOK.gold);
-    f1.box(monaX, .95, monaZ + .2, .44, .6, .03, "#3a4838");
-    l1.push({ name: "Salle des Etats", at: [monaX, 2.4, monaZ + .6] });
-    l1.push({ name: "Mona Lisa", at: [monaX, 1.8, monaZ + .3] });
+    f0.box(monaX, .14, monaZ, 1.8, 2.1, .28, LOOK.paint[0]!);
+    f0.box(monaX, .85, monaZ + .16, .62, .8, .06, LOOK.gold);
+    f0.box(monaX, .95, monaZ + .2, .44, .6, .03, "#3a4838");
+    l0.push({ name: "Salle des Etats", at: [monaX, 2.4, monaZ + .6] });
+    l0.push({ name: "Mona Lisa", at: [monaX, 1.8, monaZ + .3] });
   }
-  if (inside(x0 + (x1 - x0) * .25, mid)) l1.push({ name: "Grande Galerie", at: [x0 + (x1 - x0) * .25, 1.5, mid] });
+  if (inside(x0 + (x1 - x0) * .25, mid)) l0.push({ name: "Grande Galerie", at: [x0 + (x1 - x0) * .25, 1.5, mid] });
   if (inside(x0 + (x1 - x0) * .75, mid)) {
-    f1.box(x0 + (x1 - x0) * .75, .14, mid, 1.4, .65, .7, LOOK.gold);
-    l1.push({ name: "Galerie d'Apollon", at: [x0 + (x1 - x0) * .75, 1.5, mid] });
+    f0.box(x0 + (x1 - x0) * .75, .14, mid, 1.4, .65, .7, LOOK.gold);
+    l0.push({ name: "Galerie d'Apollon", at: [x0 + (x1 - x0) * .75, 1.5, mid] });
   }
-
-  // Floor 2: Upper galleries & Curatorial archives.
-  if (inside(cx, mid)) {
-    f2.box(cx, .14, mid, 1.8, .55, .9, LOOK.oak);
-    l2.push({ name: "Upper galleries", at: [cx, 1.4, mid] });
-  }
-  if (inside(x0 + (x1 - x0) * .75, mid)) l2.push({ name: "Curatorial archives", at: [x0 + (x1 - x0) * .75, 1.4, mid] });
-
-  const filterIn = (faces: FloorFixtures["faces"]): FloorFixtures["faces"] =>
-    faces.filter((f) => f.points.every(([x = 0, , z = 0]) => inside(x, z)));
-  return [
-    { faces: filterIn(f0.faces), labels: l0 },
-    { faces: filterIn(f1.faces), labels: l1 },
-    { faces: filterIn(f2.faces), labels: l2 },
-  ];
+  const faces = f0.faces.filter((f) => f.points.every(([x = 0, , z = 0]) => inside(x, z)));
+  return [{ faces, labels: l0 }];
 }
 
 function pyramideFixtures(frame: PlaceFrame): FloorFixtures[] {
@@ -296,13 +272,14 @@ export const LOUVRE: MapLandmark = {
     const outer = b.rings[0] ?? [];
     const { u } = orientedBox(outer);
     return {
-      floors: [
-        renamed(own, { reception: "Cour Marly", "spare-office": "Antiquities" }),
-        [room("hall", "Grande Galerie", 3), room("meeting", "Salle des Etats", 2), room("hall", "Galerie d'Apollon", 2)],
-        [room("meeting", "Upper galleries", 2), room("archive", "Curatorial archives", 2)],
-      ],
+      floors: [[
+        ...renamed(own, { reception: "Cour Marly", "spare-office": "Antiquities" }),
+        room("hall", "Grande Galerie", 3),
+        room("meeting", "Salle des Etats", 2),
+        room("hall", "Galerie d'Apollon", 2),
+      ]],
       spare: (floor, slot) => cycle(LOUVRE_ROOMS[Math.min(floor, 2)]!)(floor, slot),
-      storeys: 3,
+      storeys: 1,
       eave: WING_CORNICE,
       axis: u,
       hall: { width: 8, through: b.centre },

@@ -5,7 +5,7 @@ import { finishSteps, type Steps, type WorkSteps } from "../../contract/steps.ts
 import { keyhole, lineInside, orientedBox } from "./footprint-geometry.ts";
 import type { Point2 } from "./footprint-geometry.ts";
 import { nominalRoom } from "./city-interiors.ts";
-import { bandsOf, fitFloor, NARROW } from "./footprint-cells.ts";
+import { bandsOf, fitFloor, NARROW, prepareFloorGrid } from "./footprint-cells.ts";
 import { partsIn } from "./footprint-parts.ts";
 import type { PlanRoom } from "./interior-types.ts";
 import type { FloorFixtures, FootprintLayout, PlaceFrame } from "./place-frame.ts";
@@ -257,6 +257,7 @@ function* columned(frame: PlaceFrame, floors: readonly (readonly PlanRoom[])[]):
   let next: PlaceFrame = { ...frame, layout: { ...layout, columns } };
   for (let tries = 0; tries < 24; tries++) {
     yield;
+    yield* prepareFloorGrid(next);
     if (fitFloor(next, busiest).placed >= busiest.length) break;
     // Narrow the band whose columns are widest, while they stay wide enough for a room.
     const widths = extents.map((length, b) => length / Math.max(1, columns[b] ?? 1));

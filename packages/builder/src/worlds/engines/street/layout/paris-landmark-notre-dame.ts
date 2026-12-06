@@ -4,7 +4,7 @@
 import { citySolids, illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
 import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
-import { churchFixtures } from "./amsterdam-landmark-church-interior.ts";
+import { toPlan } from "../../../shared/layout/place-frame.ts";
 import {
   band, centreOf, COCKEREL, colonnade, facing, lathe, onEdge, opening, pilaster, polygon, prism, vane, type Edge,
 } from "./amsterdam-landmark-kit.ts";
@@ -13,6 +13,7 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { room } from "./city-map-rooms.ts";
+import type { LandmarkLook } from "./skin-amsterdam-landmarks.ts";
 import { NOTRE_DAME_LOOK as LOOK } from "./skin-paris-landmarks.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
@@ -193,27 +194,98 @@ const cycle = (names: readonly (readonly [string, string])[]) => (_floor: number
 const renamed = (rooms: readonly (readonly StreetRoom[])[], names: Readonly<Record<string, string>>): StreetRoom[] =>
   rooms.flat().map((r) => names[r.type ?? ""] && !r.name.startsWith(names[r.type ?? ""]!) ? { ...r, name: names[r.type ?? ""]! } : r);
 
-function notreDameFixtures(frame: PlaceFrame, organWorld: Point2): FloorFixtures[] {
+// Lean Gothic/Renaissance Parisian church interior: limestone flagstones, nave arcade piers + stone vault ribs,
+// bench banks either side of the central aisle, west organ gallery, choir stalls, and east High Altar.
+export function parisCathedralFixtures(frame: PlaceFrame, spec: {
+  look: LandmarkLook;
+  organ: Point2;
+  organLabel: string;
+  eastLabel: string;
+  bay: number;
+  round: boolean;
+  choir: number;
+}): FloorFixtures[] {
+  const FLOOR = .135, m = citySolids(), { layout } = frame;
+  const [z0, z1] = layout.hall, mid = (z0 + z1) / 2, [r0, r1] = layout.hallRun;
+  const height = (frame.levels[1] ?? 6) - (frame.levels[0] ?? 0);
   const inside = (x: number, z: number): boolean => inFootprint([x, z], frame.rings);
-  const base = churchFixtures(frame, {
-    look: NOTRE_DAME_LOOK_SAFE, organ: organWorld, pillars: (frame.layout.hall[1] - frame.layout.hall[0]) * .25,
-    bay: 2.6, round: true, choir: 8.5, shutters: false, benches: false,
-  });
   const east = Math.cos(frame.yaw) >= 0 ? 1 : -1;
-  const [r0, r1] = frame.layout.hallRun, mid = (frame.layout.hall[0] + frame.layout.hall[1]) / 2;
-  const altarX = (east > 0 ? r1 - 2.2 : r0 + 2.2);
-  const faces = (base[0]?.faces ?? []).filter((f) => f.points.every(([x = 0, , z = 0]) => inside(x, z)));
-  const m = citySolids();
-  if (inside(altarX, mid)) {
-    m.box(altarX, .14, mid, .8, .55, 1.8, LOOK.gold);
-    m.box(altarX + east * .3, .14, mid, .25, 1.2, .25, LOOK.trim);
+  const [organX, , organZ] = toPlan(frame, [spec.organ[0], 0, spec.organ[1]]), organ: Point2 = [organX - frame.x, organZ - frame.z];
+  const westEnd = organ[0], eastEnd = east > 0 ? r1 : r0, pillars = (z1 - z0) * .25;
+  const along = (from: number, to: number, step: number): number[] => {
+    const span = Math.abs(to - from), count = Math.max(0, Math.floor(span / step)), lo = Math.min(from, to);
+    return Array.from({ length: count }, (_, i) => lo + (i + .5) * span / count);
+  };
+  const { look } = spec, labels: FloorFixtures["labels"] = [];
+
+  for (let x = r0, row = 0; x < r1; x += 2.4, row++) {
+    for (let z = z0 + .1, k = 0; z + 2.2 < z1; z += 2.4, k++) {
+      if (!inside(x + 1.2, z + 1.1)) continue;
+      m.face([[x + .05, FLOOR, z], [x + 2.35, FLOOR, z], [x + 2.35, FLOOR, z + 2.3], [x + .05, FLOOR, z + 2.3]],
+        look.slabs[(row * 3 + k * 5) % look.slabs.length]!);
+    }
   }
-  const labels = (base[0]?.labels ?? []).filter((l) => inside(l.at[0] ?? 0, l.at[2] ?? 0));
-  if (inside(altarX, mid)) labels.push({ name: "High Altar", at: [altarX, 1.5, mid] });
-  return [{ faces: [...faces, ...m.faces], labels }];
+  const spring = Math.min(height * .58, 6.5), crown = Math.min(height - .25, spring + pillars * .95);
+  const xs = along(Math.min(westEnd, eastEnd) + 1.6, Math.max(westEnd, eastEnd) - 1.0, spec.bay);
+  for (const x of xs) {
+    for (const side of [-1, 1]) {
+      const z = mid + side * pillars;
+      if (!inside(x, z)) continue;
+      if (spec.round) lathe(m, x, z, [[.42, FLOOR], [.42, .35], [.3, .45], [.3, spring - .4], [.42, spring]], 6, look.marble);
+      else m.box(x, FLOOR, z, .75, spring, .75, look.plaster);
+    }
+    if (inside(x, mid - pillars) && inside(x, mid + pillars)) {
+      for (let i = 0; i < 6; i++) {
+        const a0 = i * Math.PI / 6, a1 = (i + 1) * Math.PI / 6, w = .08;
+        const za = mid - Math.cos(a0) * pillars, ya = spring + Math.sin(a0) * (crown - spring);
+        const zb = mid - Math.cos(a1) * pillars, yb = spring + Math.sin(a1) * (crown - spring);
+        m.face([[x - w, ya, za], [x + w, ya, za], [x + w, yb, zb], [x - w, yb, zb]], look.vault, .9);
+      }
+    }
+  }
+  const choirStart = eastEnd - east * spec.choir, seatsFrom = westEnd + east * 2.8, seatsTo = choirStart - east * 1.4;
+  const reach = Math.min(pillars - .6, 3.2), bankLen = Math.max(.6, reach - .6);
+  for (const x of along(seatsFrom, seatsTo, 1.35)) {
+    for (const side of [-1, 1]) {
+      const zz = mid + side * (.6 + bankLen / 2);
+      if (!inside(x, zz)) continue;
+      m.box(x, FLOOR, zz, .32, .24, bankLen, look.bench);
+      m.box(x - east * .15, FLOOR + .24, zz, .06, .26, bankLen, look.bench);
+    }
+  }
+  // West Great Organ gallery and pipe towers.
+  const orgW = (z1 - z0) * .3, orgTop = Math.min(height - .4, spring + 2.4), gal = Math.min(2.4, orgTop * .35);
+  if (inside(organ[0] + east * .5, organ[1])) {
+    m.box(organ[0] + east * .5, gal, organ[1], 1.1, .24, orgW + .5, look.oak);
+    for (const [off, w, h] of [[0, orgW * .24, orgTop], [-.32, orgW * .18, orgTop * .84], [.32, orgW * .18, orgTop * .84]] as const) {
+      const tz = organ[1] + off * orgW;
+      m.box(organ[0] + east * .3, gal + .24, tz, .55, h - gal - .24, w, look.oak);
+      m.box(organ[0] + east * .6, gal + .45, tz, .06, (h - gal) * .62, w * .72, look.pipes);
+      m.box(organ[0] + east * .3, h, tz, .62, .12, w + .08, look.gold);
+    }
+    labels.push({ name: spec.organLabel, at: [organ[0] + east * .6, orgTop + .3, organ[1]] });
+  }
+  const naveMid = (seatsFrom + seatsTo) / 2;
+  if (inside(naveMid, mid)) labels.push({ name: "Nave", at: [naveMid, .6, mid] });
+  if (inside(choirStart, mid)) {
+    m.box(choirStart, FLOOR + 1.4, mid, .16, .18, Math.min(z1 - z0 - .4, pillars * 2), look.gold);
+    labels.push({ name: "Choir", at: [(choirStart + eastEnd) / 2, .8, mid] });
+  }
+  const altarX = eastEnd - east * 2.2;
+  if (inside(altarX, mid)) {
+    m.box(altarX, FLOOR, mid, .8, .55, 1.8, look.gold);
+    m.box(altarX + east * .3, FLOOR, mid, .25, 1.2, .25, look.trim);
+    labels.push({ name: spec.eastLabel, at: [altarX, 1.5, mid] });
+  }
+  const faces = m.faces.filter((f) => f.points.every(([x = 0, , z = 0]) => inside(x, z)));
+  return [{ faces, labels }];
 }
 
-const NOTRE_DAME_LOOK_SAFE = LOOK;
+function notreDameFixtures(frame: PlaceFrame, organWorld: Point2): FloorFixtures[] {
+  return parisCathedralFixtures(frame, {
+    look: LOOK, organ: organWorld, organLabel: "Great Organ", eastLabel: "High Altar", bay: 3.4, round: true, choir: 8.5,
+  });
+}
 
 export const NOTRE_DAME: MapLandmark = {
   top: FLECHE_TOP + 1,
