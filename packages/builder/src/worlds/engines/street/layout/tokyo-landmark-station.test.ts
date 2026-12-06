@@ -4,7 +4,8 @@ import { compileProject, MAX_WORLD_UTF8_BYTES, utf8ByteLength, validateSociety }
 import { tokyoSociety } from "../../../../simulation/catalog/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { citySolids } from "../../../shared/layout/city-solids.ts";
-import { inFootprint } from "../../../shared/layout/footprint-geometry.ts";
+import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { floorCut } from "../../../shared/layout/footprint-cells.ts";
 import { planFootprint } from "../../../shared/layout/footprint-plan.ts";
 import { BackdropIndex } from "../three/city-backdrop-index.ts";
 import { drawBuildings } from "../three/city-backdrop-buildings.ts";
@@ -274,5 +275,75 @@ describe("Tokyo Station landmark", () => {
         assert.ok(y <= VIADUCT_TRACK_Y + 0.05, tr.id + " never spikes above VIADUCT_TRACK_Y (got " + y.toFixed(2) + ")");
       }
     }
+  });
+
+  it("keeps yellow tenji stripes strictly inside tapered and curved platform polygons without overhanging trackbeds", () => {
+    const f = tokyoStationFrame(station);
+    const platforms = map.cover.filter((cover) => {
+      if (cover.kind !== "platform") return false;
+      const ring = cover.rings[0] ?? [];
+      if (ring.length < 3 || ringArea(ring) < 120) return false;
+      const [pcx, pcz] = ringCentre(ring);
+      const [ps, pt] = f.fromWorld(pcx, pcz);
+      if (ps < TS_VIADUCT_S0 - 6 || ps > TS_VIADUCT_S1 + 6 || pt < TS_VIADUCT_T0 - 2 || pt > TS_VIADUCT_T1 + 2) return false;
+      const pob = orientedBox(ring);
+      return Math.abs(pob.u[0] * f.u[0] + pob.u[1] * f.u[1]) >= 0.92;
+    });
+    assert.equal(platforms.length, 10, "10 elevated Tokyo Station platforms");
+
+    const s = citySolids();
+    drawTokyoStation(s, map, station);
+    // Match any tenji-coloured face (whether box-shaded or face-shaded).
+    const probe = citySolids();
+    probe.face([[0, 0, 0], [1, 0, 0], [1, 0, 1]], TOKYO_STATION_LOOK.tenji, 1);
+    const [tr, tg, tb] = probe.faces[0]!.paint.rgb;
+    const isTenji = (rgb: readonly [number, number, number]): boolean => {
+      const k = rgb[0] / (tr || 1);
+      return k > 0.5 && Math.abs(rgb[1] - tg * k) < 0.02 && Math.abs(rgb[2] - tb * k) < 0.02;
+    };
+    const tenjiFaces = s.faces.filter((face) => isTenji(face.paint.rgb));
+    assert.ok(tenjiFaces.length >= 20, "emits tenji stripes along platform edges (" + tenjiFaces.length + ")");
+
+    const coveredPlatforms = new Set<number>();
+    let outsideCorners = 0;
+    for (const face of tenjiFaces) {
+      for (const p of face.points) {
+        const pt: [number, number] = [p[0] ?? 0, p[2] ?? 0];
+        const hit = platforms.findIndex((pl) => inFootprint(pt, [pl.rings[0]!]));
+        if (hit < 0) outsideCorners++;
+        else coveredPlatforms.add(hit);
+      }
+    }
+    assert.equal(outsideCorners, 0, "no yellow tenji stripe corner overhangs the trackbed (" + outsideCorners + " outside)");
+    assert.equal(coveredPlatforms.size, platforms.length, "all 10 platforms carry yellow tenji stripes");
+  });
+
+  it("places 3F North Platform Concourse beside 1-4 Chuo/Yamanote and South beside the Shinkansen transfer", () => {
+    const own = TOKYO_STATION.plan(map, station, []);
+    const { frame, floors } = planFootprint({
+      rings: station.rings, door: station.rings[0]?.[0] ?? station.centre, base: 0.34, eave: own.eave, kind: "office",
+      scale: RESIDENT_SCALE, floors: own.floors, spare: own.spare, storeys: own.storeys, rows: 2,
+      ...(own.fill !== undefined && { fill: own.fill }), ...(own.levels && { levels: own.levels }),
+      ...(own.ceilings && { ceilings: own.ceilings }), ...(own.lifts && { lifts: own.lifts }),
+      axis: own.axis, hall: own.hall, fixtures: own.fixtures,
+    });
+    const labels = frame.fixtures?.[2]?.labels ?? [];
+    const chuoLabel = labels.find((l) => l.name.includes("1-4 Chuo"))!;
+    const shinkansenLabel = labels.find((l) => l.name.includes("Shinkansen"))!;
+    assert.ok(chuoLabel && shinkansenLabel, "3F has Chuo/Yamanote and Shinkansen fixture labels");
+
+    const { pieces } = floorCut(frame, floors[2]!);
+    const northRoom = pieces.find((p) => p.room.name === "North Platform Concourse");
+    const southRoom = pieces.find((p) => p.room.name === "South Platform Concourse");
+    assert.ok(northRoom && southRoom, "3F has North and South Platform Concourse rooms");
+
+    const northCx = (northRoom.rect[0] + northRoom.rect[1]) / 2;
+    const southCx = (southRoom.rect[0] + southRoom.rect[1]) / 2;
+    const chuoX = chuoLabel.at[0]!;
+    const shinkansenX = shinkansenLabel.at[0]!;
+    assert.ok(Math.abs(northCx - chuoX) < Math.abs(northCx - shinkansenX),
+      `North Platform Concourse (x=${northCx.toFixed(1)}) sits beside 1-4 Chuo/Yamanote (x=${chuoX.toFixed(1)})`);
+    assert.ok(Math.abs(southCx - shinkansenX) < Math.abs(southCx - chuoX),
+      `South Platform Concourse (x=${southCx.toFixed(1)}) sits beside Shinkansen transfer (x=${shinkansenX.toFixed(1)})`);
   });
 });

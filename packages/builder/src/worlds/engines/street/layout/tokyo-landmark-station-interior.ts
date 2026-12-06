@@ -278,8 +278,8 @@ export function tokyoStationPlan(_map: CityMap, b: MapBuilding, own: readonly (r
   ];
   const platformFloor: StreetRoom[] = [
     room("ops", "Platform Supervisor", 1.3),
-    room("reception", "North Platform Concourse", 1.6),
     room("reception", "South Platform Concourse", 1.6),
+    room("reception", "North Platform Concourse", 1.6),
     room("waiting", "Shinkansen Waiting Room", 1.6),
   ];
   return {

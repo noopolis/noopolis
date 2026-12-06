@@ -1,14 +1,14 @@
 // Elevated +7.2 m JR viaduct deck, mapped island platforms, steel rails, missing butterfly canopies,
 // docked Shinkansen sets, Yaesu GranRoof white tensile membrane sail canopy and GranTokyo North Tower twin.
 import { illuminated, type CitySolids, type Material } from "../../../shared/layout/city-solids.ts";
-import { earClip, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { earClip, inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import { edgesOf } from "./amsterdam-landmark-kit.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { ringCentre } from "./city-map-plane.ts";
 import { TOKYO_STATION_LOOK } from "./skin-tokyo-landmarks.ts";
-import type { Point3 } from "./street-path-types.ts";
+import type { Point2, Point3 } from "./street-path-types.ts";
 import {
   GRANROOF_NAME, GRANTOKYO_NORTH_NAME, TS_CANOPY_EAVE, TS_GRANROOF_DECK_Y, TS_GRANROOF_SAIL_HI,
   TS_GRANROOF_SAIL_LO, TS_PLAT_TOP_Y, TS_TOWER_TOP, TS_VIADUCT_S0, TS_VIADUCT_S1, TS_VIADUCT_T0,
@@ -30,6 +30,56 @@ function stBox(
 ): void {
   const [x, z] = f.toWorld(uPos, tPos);
   s.box(x, y, z, lenU, h, lenT, color, f.yaw);
+}
+
+// Yellow tenji tactile stripes following the tapered/curved track-facing edges of a platform ring, strictly inside it.
+function drawPlatformTenji(s: CitySolids, ring: readonly Point2[], f: TokyoStationFrame): void {
+  const n = ring.length;
+  if (n < 3) return;
+  let area2 = 0;
+  for (let i = 0; i < n; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % n]!;
+    area2 += a[0] * b[1] - b[0] * a[1];
+  }
+  const inward = area2 >= 0 ? 1 : -1;
+  const edges = ring.map((a, i) => {
+    const b = ring[(i + 1) % n]!;
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+    const ux = len > 1e-6 ? dx / len : 0, uz = len > 1e-6 ? dz / len : 0;
+    const nx = -uz * inward, nz = ux * inward;
+    const trackFacing = len > 1.2 && Math.abs(ux * f.u[0] + uz * f.u[1]) > 0.55;
+    return { a, b, ux, uz, nx, nz, len, trackFacing };
+  });
+  const dOut = 0.24, dIn = 0.40, endPad = 0.45, y = PLAT_TOP_Y + 0.012;
+  const miter = (pNx: number, pNz: number, cNx: number, cNz: number): readonly [number, number] => {
+    const bx = pNx + cNx, bz = pNz + cNz;
+    const dot = 1 + pNx * cNx + pNz * cNz;
+    if (dot < 0.25) return [cNx, cNz];
+    const k = Math.min(1.5, 1 / dot);
+    return [bx * k, bz * k];
+  };
+  const ptAt = (i: number, isEnd: boolean): readonly [Point2, Point2] => {
+    const e = edges[i]!;
+    const other = edges[(i + (isEnd ? 1 : n - 1)) % n]!;
+    const base = isEnd ? e.b : e.a;
+    if (other.trackFacing) {
+      const [mx, mz] = isEnd ? miter(e.nx, e.nz, other.nx, other.nz) : miter(other.nx, other.nz, e.nx, e.nz);
+      return [[base[0] + mx * dOut, base[1] + mz * dOut], [base[0] + mx * dIn, base[1] + mz * dIn]];
+    }
+    const trim = Math.min(endPad, e.len * 0.25) * (isEnd ? -1 : 1);
+    const px = base[0] + e.ux * trim, pz = base[1] + e.uz * trim;
+    return [[px + e.nx * dOut, pz + e.nz * dOut], [px + e.nx * dIn, pz + e.nz * dIn]];
+  };
+  for (let i = 0; i < n; i++) {
+    if (!edges[i]!.trackFacing) continue;
+    const [aOut, aIn] = ptAt(i, false);
+    const [bOut, bIn] = ptAt(i, true);
+    if (![aOut, bOut, bIn, aIn].every((p) => inFootprint(p, [ring]))) continue;
+    const quad: Point3[] = inward > 0
+      ? [[aOut[0], y, aOut[1]], [aIn[0], y, aIn[1]], [bIn[0], y, bIn[1]], [bOut[0], y, bOut[1]]]
+      : [[aOut[0], y, aOut[1]], [bOut[0], y, bOut[1]], [bIn[0], y, bIn[1]], [aIn[0], y, aIn[1]]];
+    s.face(quad, TOKYO_STATION_LOOK.tenji, 0.98);
+  }
 }
 
 // Butterfly island-platform canopy matching city-train-sheds.ts at TS_CANOPY_EAVE (for un-shedded platform bays).
@@ -117,11 +167,8 @@ export function drawElevatedViaduct(s: CitySolids, map: CityMap, f: TokyoStation
       ], L.platformSide, 0.82);
     }
     const pLen = Math.min(pob.hi[0] - pob.lo[0] - 2.0, deckLenS - 4);
-    const pWid = Math.min(pob.hi[1] - pob.lo[1], 10.5);
     const signColor = pt < 2 ? L.jrBlue : L.jrGreen;
-    for (const side of [-1, 1] as const) {
-      stBox(s, f, ps, PLAT_TOP_Y + 0.01, pt + side * Math.max(0.9, pWid * 0.42), pLen, 0.02, 0.16, L.tenji);
-    }
+    drawPlatformTenji(s, ring, f);
     for (const frac of [-0.32, 0, 0.32]) {
       const ss = ps + pLen * frac;
       stBox(s, f, ss, PLAT_TOP_Y, pt, m(0.24), m(3.0), m(0.24), L.steelDark);
