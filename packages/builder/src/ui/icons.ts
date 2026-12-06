@@ -62,6 +62,9 @@ export const iconPaths = {
   sun: "M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12ZM12 2V4M12 20V22M4.9 4.9L6.3 6.3M17.7 17.7L19.1 19.1M2 12H4M20 12H22M4.9 19.1L6.3 17.7M17.7 6.3L19.1 4.9",
   moon: "M20 14.5A8 8 0 1 1 9.5 4A6.5 6.5 0 0 0 20 14.5Z",
   copy: "M9 9H20V20H9ZM5 15H4V4H15V5",
+  calendar: "M4 6H20V20H4ZM8 3V7M16 3V7M4 11H20",
+  alert: "M12 3L22 20H2ZM12 9V14M12 17V17.5",
+  meal: "M7 3V11M5 3V8Q5 11 7 11Q9 11 9 8V3M7 11V21M16 3V21M16 3Q19 5 19 11H16",
 } as const satisfies Record<string, string>;
 export type IconName = keyof typeof iconPaths;
 

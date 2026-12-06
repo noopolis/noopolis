@@ -22,7 +22,7 @@ function Content({ s, n, ui, type, relations }: ContentProps): React.JSX.Element
   if (ui.tab === "tools") return <ToolsPanel s={s} n={n} />;
   if (ui.tab === "relations") return <Relationships s={s} n={n} relations={relations} />;
   if (ui.tab === "memory" && person) return <Memory n={person} ui={ui} />;
-  if (ui.tab === "routine" && person) return <Routine person={person} />;
+  if (ui.tab === "routine" && person) return <Routine society={s} person={person} />;
   return <Overview s={s} n={n} folder={ui.folder} />;
 }
 

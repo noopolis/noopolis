@@ -100,7 +100,9 @@ function tripSpecialKind(trip: Trip): RoutineSpecialEventKind | undefined {
   return undefined;
 }
 
-function findPopulationLeaf(society: Society, person: Person): { leaf?: ResolvedLeafGroup; origin?: string; cohortHint?: string } {
+function findPopulationLeaf(society: Society, person: Person): {
+  leaf?: ResolvedLeafGroup | undefined; origin?: string | undefined; cohortHint?: string | undefined;
+} {
   const promotedFrom = strProp(person, "promotedFrom");
   const rawRef = promotedFrom ?? strProp(person, "group") ?? strProp(person, "cohort") ?? /^([a-z0-9-]+)[:.]\d+$/.exec(person.id)?.[1];
   const cohortHint = rawRef ? rawRef.split(/[:.]/)[0] : undefined;
@@ -170,7 +172,7 @@ function lawAffectsPerson(change: LawChange, rules: readonly CivicRule[], person
 }
 
 function extractSimfileGoals(
-  world: SimWorld | null,
+  world: SimWorld | null | undefined,
   person: Person,
   cohortHint: string | undefined,
   startMinute: number,
@@ -258,9 +260,11 @@ export function extractRoutineSources(
   baseDateOverride?: string,
 ): ExtractedRoutineSources {
   const world = nativeWorld(society);
-  const explicitStart = society.liveSession?.startMinute ?? world?.variables?.local_minute?.initial;
-  const startMinute = session?.startMinute ?? explicitStart ?? 360;
-  const goalOffset = explicitStart ?? 0;
+  const rawInitial = world?.variables?.local_minute?.initial;
+  const worldStart = typeof rawInitial === "number" && Number.isFinite(rawInitial) ? rawInitial : undefined;
+  const explicitStart: number | undefined = society.liveSession?.startMinute ?? worldStart;
+  const startMinute: number = session?.startMinute ?? explicitStart ?? 360;
+  const goalOffset: number = explicitStart ?? 0;
   let minutesPerTick = session?.minutesPerTick ?? 1;
   if (!session && world?.clock && (world.clock.sim_per_tick || world.clock.tick)) {
     try { minutesPerTick = tickMinutes(world.clock); } catch { minutesPerTick = 1; }
