@@ -269,6 +269,7 @@ export function LiveRunPanel({ project, onSaveProject, close }: LiveRunPanelProp
           machineStats={stats}
           sessionStats={sessionStats}
           runState={runState}
+          moltnet={stats?.moltnet ?? status?.moltnet ?? null}
         />
       </div>
     </aside>

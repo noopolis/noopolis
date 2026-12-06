@@ -3,75 +3,35 @@
 import { execFile } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
+import { parse } from "yaml";
 import { readContained } from "@noopolis/model/folder";
 
-export interface DockerInfo {
-  installed: boolean;
-  running: boolean;
-  version?: string | undefined;
-}
-
+export interface DockerInfo { installed: boolean; running: boolean; version?: string | undefined }
 export interface MachineInfo {
-  platform: string;
-  osLabel: string;
-  arch: string;
-  cpuModel: string;
-  cpuCores: number;
-  memoryTotalBytes: number;
-  docker: DockerInfo;
+  platform: string; osLabel: string; arch: string; cpuModel: string;
+  cpuCores: number; memoryTotalBytes: number; docker: DockerInfo;
 }
-
-export interface ContainerStats {
-  available: boolean;
-  running: number;
-  total: number;
-}
-
+export interface ContainerStats { available: boolean; running: number; total: number }
 export interface MachineStats {
-  cpuPercent: number;
-  memoryUsedBytes: number;
-  memoryTotalBytes: number;
-  containers: ContainerStats;
-  sampledAt: number;
+  cpuPercent: number; memoryUsedBytes: number; memoryTotalBytes: number;
+  containers: ContainerStats; sampledAt: number;
 }
-
 export interface AuthProbe {
-  id: "claude-code" | "codex" | "ollama";
-  label: string;
-  installed: boolean;
-  loggedIn: boolean;
-  running?: boolean | undefined;
-  models?: string[] | undefined;
-  detail: string;
+  id: "claude-code" | "codex" | "ollama"; label: string; installed: boolean;
+  loggedIn: boolean; running?: boolean | undefined; models?: string[] | undefined; detail: string;
 }
-
-export interface CliInfo {
-  installed: boolean;
-  version?: string | undefined;
-  installCommand?: string | undefined;
-}
-
+export interface CliInfo { installed: boolean; version?: string | undefined; installCommand?: string | undefined }
 export interface RunOperationStatus {
-  action: "start" | "stop";
-  state: "in_progress" | "succeeded" | "failed";
-  startedAt: number;
-  finishedAt?: number | undefined;
-  message: string;
+  action: "start" | "stop"; state: "in_progress" | "succeeded" | "failed";
+  startedAt: number; finishedAt?: number | undefined; message: string;
 }
-
+export interface MoltnetProbe { reachable: boolean; probed: boolean; address?: string | undefined; detail: string }
 export interface SpawnfileRunState {
   state: "running" | "stopped" | "starting" | "stopping" | "unavailable";
-  running: boolean;
-  detail: string;
-  projectDir?: string | undefined;
-  operation?: RunOperationStatus | undefined;
+  running: boolean; detail: string; projectDir?: string | undefined;
+  operation?: RunOperationStatus | undefined; moltnet?: MoltnetProbe | undefined;
 }
-
-export interface ControlRunResult {
-  ok: boolean;
-  running: boolean;
-  message: string;
-}
+export interface ControlRunResult { ok: boolean; running: boolean; message: string }
 
 export interface LiveRunProbes {
   detectMachine(): Promise<MachineInfo>;
@@ -79,6 +39,7 @@ export interface LiveRunProbes {
   detectAuth(): Promise<AuthProbe[]>;
   detectClis(): Promise<{ spawnfile: CliInfo; simfile: CliInfo }>;
   probeRun(root: string, spawnfileInstalled: boolean): Promise<SpawnfileRunState>;
+  probeMoltnet(root: string, projectDir?: string | null): Promise<MoltnetProbe>;
   controlRun(root: string, action: "start" | "stop", spawnfileInstalled: boolean): Promise<ControlRunResult>;
 }
 
@@ -250,18 +211,54 @@ async function resolveProjectSpawnfileDir(root: string): Promise<string | null> 
   return null;
 }
 
-function parseRunningStatus(raw: string): boolean {
+function parseSpawnfileStatus(raw: string): { running: boolean; moltnet?: MoltnetProbe } {
   try {
     const doc = JSON.parse(raw) as Record<string, unknown>;
     const status = typeof doc["status"] === "string" ? doc["status"].toLowerCase() : "";
-    if (status === "running" || status === "healthy" || status === "up") return true;
     const live = doc["live"] as Record<string, unknown> | undefined;
-    if (live && (live["running"] === true || live["state"] === "running" || live["status"] === "running")) return true;
     const deployment = doc["deployment"] as Record<string, unknown> | undefined;
-    if (deployment && (deployment["running"] === true || deployment["state"] === "running")) return true;
-    return false;
+    const running =
+      status === "running" || status === "healthy" || status === "up"
+      || Boolean(live && (live["running"] === true || live["state"] === "running" || live["status"] === "running"))
+      || Boolean(deployment && (deployment["running"] === true || deployment["state"] === "running"));
+    const obs = Array.isArray(doc["observations"]) ? doc["observations"] : [];
+    const netObs = obs.filter(
+      (o): o is { key?: unknown; severity?: unknown; message?: unknown } =>
+        typeof o === "object" && o !== null && (o as { key?: unknown }).key === "network.reachable",
+    );
+    if (netObs.length > 0) {
+      const reachable = netObs.some((o) => o.severity === "ok");
+      return { running, moltnet: { reachable, probed: true, detail: reachable ? "Running" : "Offline" } };
+    }
+    return { running };
   } catch {
-    return false;
+    return { running: false };
+  }
+}
+
+const LOOPBACK_LISTEN = /^(?:127\.0\.0\.1|localhost|\[::1\]):(\d{1,5})$/i;
+
+async function readLoopbackMoltnetAddr(dir: string): Promise<string | null> {
+  const buf = await readContained(dir, "Moltnet", 64_000).catch(() => null);
+  if (!buf) return null;
+  try {
+    const doc = parse(buf.toString("utf8")) as { server?: { listen_addr?: unknown } } | null;
+    const addr = typeof doc?.server?.listen_addr === "string" ? doc.server.listen_addr.trim() : "";
+    if (!LOOPBACK_LISTEN.test(addr)) return null;
+    return addr;
+  } catch {
+    return null;
+  }
+}
+
+async function probeLocalMoltnet(root: string, projectDir?: string | null): Promise<MoltnetProbe> {
+  const addr = (projectDir ? await readLoopbackMoltnetAddr(projectDir) : null) ?? (await readLoopbackMoltnetAddr(root));
+  if (!addr) return { reachable: false, probed: false, detail: "Offline" };
+  try {
+    const res = await fetch(`http://${addr}/healthz`, { signal: AbortSignal.timeout(800) });
+    return { reachable: res.ok, probed: true, address: addr, detail: res.ok ? "Running" : "Offline" };
+  } catch {
+    return { reachable: false, probed: true, address: addr, detail: "Offline" };
   }
 }
 
@@ -329,10 +326,20 @@ export function createDefaultProbes(): LiveRunProbes {
         return { state: "stopped", running: false, detail: "Save project to folder before starting" };
       }
       const res = await runExec("spawnfile", ["status", projectDir, "--live", "--json", "--timeout", "1500"], 3000, root);
-      if (res.ok && parseRunningStatus(res.stdout)) {
-        return { state: "running", running: true, detail: "Running", projectDir };
+      if (res.ok) {
+        const parsed = parseSpawnfileStatus(res.stdout);
+        return {
+          state: parsed.running ? "running" : "stopped",
+          running: parsed.running,
+          detail: parsed.running ? "Running" : "Stopped",
+          projectDir,
+          ...(parsed.moltnet ? { moltnet: parsed.moltnet } : {}),
+        };
       }
       return { state: "stopped", running: false, detail: "Stopped", projectDir };
+    },
+    async probeMoltnet(root, projectDir) {
+      return probeLocalMoltnet(root, projectDir);
     },
     async controlRun(root, action, spawnfileInstalled) {
       if (!spawnfileInstalled) {

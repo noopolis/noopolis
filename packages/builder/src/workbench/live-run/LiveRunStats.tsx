@@ -1,7 +1,7 @@
-// Moltnet room summary and live Machine + Simulation stats grid in the floating Live Run drawer.
+// Moltnet reachability summary plus clearly separated Host ("This Mac") and Browser preview stats.
 import * as React from "react";
 import type { RoomSummary } from "@noopolis/model";
-import type { LiveRunMachineStats, LiveRunProcessState } from "../../simulation/export/index.ts";
+import type { LiveRunMachineStats, LiveRunMoltnetProbe, LiveRunProcessState } from "../../simulation/export/index.ts";
 import type { BrowserSessionStats } from "../shared/index.ts";
 
 export interface LiveRunStatsProps {
@@ -11,11 +11,20 @@ export interface LiveRunStatsProps {
   machineStats: LiveRunMachineStats | null;
   sessionStats: BrowserSessionStats;
   runState: LiveRunProcessState | null;
+  moltnet: LiveRunMoltnetProbe | null;
 }
 
 function formatGigabytes(bytes: number): string {
   const gb = bytes / 1024 ** 3;
   return gb >= 100 ? `${Math.round(gb)}` : gb.toFixed(1);
+}
+
+function formatSpawnfileState(runState: LiveRunProcessState | null): string {
+  if (!runState) return "...";
+  if (runState.state === "unavailable") return "No CLI";
+  if (runState.state === "starting") return "Starting...";
+  if (runState.state === "stopping") return "Stopping...";
+  return runState.running ? "Running" : "Stopped";
 }
 
 export function LiveRunStats({
@@ -25,8 +34,9 @@ export function LiveRunStats({
   machineStats,
   sessionStats,
   runState,
+  moltnet,
 }: LiveRunStatsProps): React.JSX.Element {
-  const running = runState?.running === true && isLocalTarget;
+  const moltnetReachable = isLocalTarget && moltnet?.reachable === true;
   const cpuText = machineStats ? `${machineStats.cpuPercent}%` : "...";
   const memText = machineStats
     ? `${formatGigabytes(machineStats.memoryUsedBytes)} / ${formatGigabytes(machineStats.memoryTotalBytes)} GB`
@@ -36,29 +46,33 @@ export function LiveRunStats({
     : machineStats.containers.available
       ? `${machineStats.containers.running} / ${machineStats.containers.total} up`
       : "Docker off";
-  const tickRateText = sessionStats.active ? `${sessionStats.tickRate.toFixed(1)} / s` : "0.0 / s";
-  const awakeText = `${sessionStats.agentsAwake} / ${sessionStats.agentsTotal}`;
-  const simTimeText = sessionStats.active ? sessionStats.simTime : "--:--";
-  const runLabel = !isLocalTarget
-    ? "Later slice"
-    : runState?.state === "unavailable"
-      ? "No CLI"
-      : running
-        ? "Running"
-        : "Stopped";
 
-  const rows: readonly [string, string][] = [
+  const hostRows: readonly [string, string][] = [
     ["CPU", cpuText],
-    ["Tick rate", tickRateText],
     ["Memory", memText],
-    ["Agents awake", awakeText],
     ["Containers", containerText],
+    ["Spawnfile", formatSpawnfileState(runState)],
+  ];
+
+  const tickRateText = sessionStats.active ? `${sessionStats.tickRate.toFixed(1)} / s` : "0.0 / s";
+  const awakeText = sessionStats.active
+    ? `${sessionStats.agentsAwake} / ${sessionStats.agentsTotal}`
+    : `0 / ${sessionStats.agentsTotal}`;
+  const simTimeText = sessionStats.active ? sessionStats.simTime : "--:--";
+
+  const previewRows: readonly [string, string][] = [
+    ["Tick rate", tickRateText],
+    ["Agents awake", awakeText],
     ["Sim time", simTimeText],
-    ["Target", targetName],
-    ["Spawnfile", runLabel],
   ];
 
   const roomNames = rooms.map((r) => "#" + r.room).slice(0, 4).join(", ");
+  const moltnetAddress = isLocalTarget ? (moltnet?.address || "127.0.0.1 (local)") : targetName;
+  const moltnetStatus = !isLocalTarget
+    ? "Not connected (later slice)"
+    : moltnetReachable
+      ? "Running"
+      : "Offline";
 
   return (
     <>
@@ -68,9 +82,9 @@ export function LiveRunStats({
         </div>
         <div className="lr-moltnet-box">
           <div className="lr-moltnet-row">
-            <span className="lr-mono-strong">{isLocalTarget ? "127.0.0.1 (local)" : targetName}</span>
-            <span className={"lr-moltnet-status" + (running ? " live" : "")}>
-              {!isLocalTarget ? "Not connected (later slice)" : running ? "Running" : "Offline"}
+            <span className="lr-mono-strong">{moltnetAddress}</span>
+            <span className={"lr-moltnet-status" + (moltnetReachable ? " live" : "")}>
+              {moltnetStatus}
             </span>
           </div>
           <div className="lr-sec-hint">
@@ -79,12 +93,38 @@ export function LiveRunStats({
         </div>
       </section>
 
-      <section className="lr-section" aria-label="Machine and simulation stats">
+      <section className="lr-section" aria-label={`${targetName} stats`}>
         <div className="lr-sec-head">
-          <span className="lr-sec-label">Machine &amp; simulation stats</span>
+          <span className="lr-sec-label">{targetName}</span>
+          <span className="lr-sec-hint">{isLocalTarget ? "Local host" : "Remote target"}</span>
         </div>
-        <div className="lr-stats-table" data-testid="live-run-stats">
-          {rows.map(([label, value]) => (
+        {isLocalTarget ? (
+          <div className="lr-stats-table" data-testid="live-run-host-stats">
+            {hostRows.map(([label, value]) => (
+              <div key={label} className="lr-stat-row">
+                <span className="lr-stat-k">{label}</span>
+                <span className="lr-stat-v">{value}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="lr-moltnet-box" data-testid="live-run-host-stats">
+            <div className="lr-moltnet-row">
+              <span className="lr-mono-strong">{targetName}</span>
+              <span className="lr-moltnet-status">Not connected (later slice)</span>
+            </div>
+            <div className="lr-sec-hint">Remote host metrics are not available until connected.</div>
+          </div>
+        )}
+      </section>
+
+      <section className="lr-section" aria-label="Browser preview stats">
+        <div className="lr-sec-head">
+          <span className="lr-sec-label">Browser preview</span>
+          <span className="lr-sec-hint">Visual sim only</span>
+        </div>
+        <div className="lr-stats-table single" data-testid="live-run-preview-stats">
+          {previewRows.map(([label, value]) => (
             <div key={label} className="lr-stat-row">
               <span className="lr-stat-k">{label}</span>
               <span className="lr-stat-v">{value}</span>
