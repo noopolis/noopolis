@@ -45,10 +45,21 @@ function walkwayProfile(edge: WalkEdge): WalkwayProfile | undefined {
 
 export function appendWalkGraph(graph: WalkTarget, streets: { walk: WalkNetwork }, bindings: WalkBinding[]): void {
   const walk = streets.walk, routes: WalkBinding[] = [], endpoints = new Set<WalkNode | undefined>();
+  const traversed = new Map<WalkNode, Set<WalkNode>>();
+  const markUsed = (a: WalkNode, b: WalkNode) => {
+    let set = traversed.get(a);
+    if (!set) traversed.set(a, set = new Set());
+    set.add(b);
+  };
   for (const binding of bindings) {
     const stops = binding.parts.flatMap(({ legs }) => [walk.nodeAt(legs[0]!.from), walk.nodeAt(legs.at(-1)!.to)]);
     if (stops.some(stop => !stop)) continue;
     for (const stop of stops) endpoints.add(stop);
+    for (const { legs } of binding.parts)
+      for (const leg of legs) {
+        const a = walk.nodeAt(leg.from), b = walk.nodeAt(leg.to);
+        if (a && b) { markUsed(a, b); markUsed(b, a); }
+      }
     routes.push(binding);
   }
   const adjacency = new Map<WalkNode, Step[]>();
@@ -59,7 +70,8 @@ export function appendWalkGraph(graph: WalkTarget, streets: { walk: WalkNetwork 
   for (const edge of walk.edges) {
     const from = walk.nodeAt(edge.from)!, to = walk.nodeAt(edge.to)!;
     const bay = (edge.transfer ?? edge.surface) === "parking-access" && (endpoints.has(from) || endpoints.has(to));
-    if (!edge.section?.startsWith("walk/") && !bay) continue;
+    const park = edge.surface === "park-path" && !!traversed.get(from)?.has(to);
+    if (!edge.section?.startsWith("walk/") && !bay && !park) continue;
     connect(from, to, edge);
     connect(to, from, edge);
   }

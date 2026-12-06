@@ -34,6 +34,7 @@ interface IndoorPoint {
 interface IndoorLeg { a: IndoorPoint; b: IndoorPoint; span: number }
 
 export interface WalkAnchor {
+  siteId?: string;
   parkPath?: WalkLeg[];
   indoor?: (from: WalkAnchor | undefined, to: WalkAnchor | undefined) => { legs: IndoorLeg[] };
   inside: { id: string };
@@ -132,9 +133,13 @@ export function pedestrianGraph(navigation: WalkNavigation, streetScale: number)
 
 export function indoorEdges(from?: WalkAnchor, to?: WalkAnchor): WalkLeg[] {
   const anchor = from || to;
-  if (anchor?.parkPath) return from
-    ? [...anchor.parkPath].reverse().map(leg => ({ ...leg, from: leg.to, to: leg.from }))
-    : anchor.parkPath;
+  if (anchor?.parkPath) {
+    const section = anchor.siteId ? "walk/park-path/" + anchor.siteId : undefined;
+    const tag = (leg: WalkLeg): WalkLeg => leg.section || !section ? leg : { ...leg, section };
+    return from
+      ? [...anchor.parkPath].reverse().map(leg => tag({ ...leg, from: leg.to, to: leg.from }))
+      : anchor.parkPath.map(tag);
+  }
   if (!anchor?.indoor) return [];
   const building = anchor.inside.id;
   return anchor.indoor(from, to).legs.map(({ a, b, span }) => {

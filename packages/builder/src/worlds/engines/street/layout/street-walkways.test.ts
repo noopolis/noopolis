@@ -11,7 +11,7 @@ import type { LiveStreets, LiveStreetsReader } from "../../../../simulation/live
 import { transitWaitingPlaces } from "./street-platform-crowd.ts";
 import { moveAgents } from "../../../shared/layout/street-walk-routes.ts";
 import type { WalkWorld } from "../../../shared/layout/street-walk-routes.ts";
-import type { Society } from "@noopolis/model";
+import { MAX_WORLD_UTF8_BYTES, type Society } from "@noopolis/model";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { type Compiled, type NavRoute, type NavWorld, type Navigation, type Ride, type Waypoint } from "./navigation-test-support.ts";
 import type { NavigationWorld } from "./street-transit-navigation.ts";
@@ -227,4 +227,30 @@ test("a two-way train route boards from a waiting bay and alights at the train d
       streetGraph(world).sections(must(marks));
     }
   }
+});
+
+test("unvisited park standing spots stay out of the compiled world and grid walks mirror in both directions", () => {
+  const project = registryWorld("society/canal-metropolis");
+  const { city, router } = must(streetContext(project)());
+  const parks = [...city.buildings.values()].filter((b) => b.kind === "park");
+  assert.ok(parks.length >= 4);
+  const parkWalkways = city.streetPaths.walkways.filter((w) => w.surface === "park-path");
+  assert.equal(parkWalkways.length, parks.length, "only each park's entrance path is a public walkway, not every lawn spot");
+
+  const ports = [...city.streetPaths.ports.keys()].slice(0, 20);
+  for (let i = 0; i < ports.length; i++) {
+    for (let j = i + 1; j < ports.length; j++) {
+      const forward = router(ports[i]!, ports[j]!, "walk");
+      const backward = router(ports[j]!, ports[i]!, "walk");
+      if (!forward || !backward) continue;
+      assert.equal(forward.legs.length, backward.legs.length);
+      assert.ok(forward.legs.every((leg, k) => {
+        const rev = must(backward.legs[backward.legs.length - 1 - k]);
+        return leg.from[0] === rev.to[0] && leg.from[2] === rev.to[2] && leg.to[0] === rev.from[0] && leg.to[2] === rev.from[2];
+      }), `${ports[i]} <-> ${ports[j]} walks mirror`);
+    }
+  }
+
+  const { bytes } = exportWorld(project);
+  assert.ok(bytes <= MAX_WORLD_UTF8_BYTES, `society/canal-metropolis compiled to ${bytes} bytes`);
 });

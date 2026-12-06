@@ -130,6 +130,7 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
     roads: StreetLine[] = [],
     roadPins: Point2[] = [],
     links: Link[] = [],
+    parkSpots: [Point3, Point3][] = [],
     track = new StreetGraph(),
     river = new StreetGraph();
   const h = (x: number, z: number, xx: number, s: string) => addLine(walks, x, z, xx, z, s);
@@ -237,7 +238,7 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
       const lane = transfer(door[0], facingWalk, street, metro ? -side : side);
       if (b.stay) {
         direct(b.stay, door, "park-path");
-        for (const [from, to] of b.parkPaths) direct(from, to, "park-path");
+        parkSpots.push(...b.parkPaths);
       }
       ports.set(b.id, { walk: b.stay || door, drive: lane });
     }
@@ -356,6 +357,8 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
   const network = streetNetwork({ walk, road, roads: sections, track, river, ports, stops, gate, gateLanes, roman, roadHeight });
   if (hub) network.hub = hub;
   prepareWalkways(network, (metro ? city.buildings : city.places).values());
+  // Internal park standing spots stay on the walk graph for visitor routing, but only visited spots enter the compiled world.
+  for (const [from, to] of parkSpots) walk.link(from, to, "park-path");
   if (!ports.has(city.id)) connectStreetGate(network, city.id, gate, gateLanes);
   prepareStreetParking(network, {
     scale: metro ? 1 : .7, area: city.id, bounds: city.bounds,
