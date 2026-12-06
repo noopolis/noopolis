@@ -16,6 +16,7 @@ export interface RoadLeg {
   rideId?: string | undefined;
   section?: string | undefined;
   curve?: TurnCurve | undefined;
+  heading?: number | undefined;
 }
 export interface TurnPose { at: Point3; heading: number }
 

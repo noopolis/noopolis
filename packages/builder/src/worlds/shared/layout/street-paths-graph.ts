@@ -253,7 +253,7 @@ export function sampledPath(source: RoadLeg[]): SampledPath | null {
     const amount = Math.max(0, Math.min(leg.length, offset));
     const location: TurnPose = leg.curve ? sampleTurn(leg, amount) : {
       at: amount === leg.length ? [...to] : [0, 1, 2].map((i) => from[i]! + (to[i]! - from[i]!) * (amount / leg.length)) as Point3,
-      heading: Math.atan2(to[2] - from[2], to[0] - from[0]),
+      heading: leg.heading ?? Math.atan2(to[2] - from[2], to[0] - from[0]),
     };
     return { ...location, mode, surface, ...(rideId && { rideId }) };
   }
