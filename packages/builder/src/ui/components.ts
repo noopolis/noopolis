@@ -9,6 +9,7 @@ export { Dropdown, type DropdownAction, type DropdownOption, type DropdownProps 
 export { Modal, type ModalProps } from "./Modal.tsx";
 export { SegmentedTabs, type SegmentedTabsProps, type TabOption } from "./SegmentedTabs.tsx";
 export { CopyButton, type CopyButtonProps } from "./CopyButton.tsx";
+export { ToggleSwitch, type ToggleSwitchProps } from "./Switch.tsx";
 export { CodeEditor, type CodeEditorProps } from "./CodeEditor.tsx";
 export {
   countCodeEntries,
