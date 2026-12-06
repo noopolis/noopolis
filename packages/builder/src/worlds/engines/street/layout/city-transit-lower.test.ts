@@ -2,18 +2,19 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { CITY_UNIT, MAX_WORLD_UTF8_BYTES, compileProject, utf8ByteLength, validateSociety, type SimWorld } from "@noopolis/model";
-import { amsterdamSociety, berlinSociety, parisSociety } from "../../../../simulation/catalog/index.ts";
+import { amsterdamSociety, berlinSociety, parisSociety, tokyoSociety } from "../../../../simulation/catalog/index.ts";
 import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
 import { streetContext } from "./street-paths-context.ts";
 
 interface Engine { createSession(input: SessionInput): LiveSession }
 const { createSession } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
 
-test("Berlin, Amsterdam and Paris lower baked OSM transit networks to valid Simfile 0.2 services under 1 MB", () => {
+test("Berlin, Amsterdam, Paris and Tokyo lower baked OSM transit networks to valid Simfile 0.2 services under 1 MB", () => {
   for (const [city, society, minLines, expectedHubs] of [
     ["berlin", berlinSociety(), 15, ["hub-friedrichstrasse", "hub-hauptbahnhof", "hub-alexanderplatz", "hub-unter-den-linden"]],
     ["amsterdam", amsterdamSociety(), 12, ["hub-centraal-station", "hub-dam", "hub-waterlooplein"]],
     ["paris", parisSociety(), 20, ["hub-chatelet", "hub-chatelet-les-halles", "hub-gare-de-lyon", "hub-charles-de-gaulle-etoile"]],
+    ["tokyo", tokyoSociety(), 15, ["hub-tokyo", "hub-kanda", "hub-yurakucho", "hub-akihabara", "hub-ginza", "hub-otemachi", "hub-nihombashi"]],
   ] as const) {
     const files = compileProject(validateSociety(society), liveSessionFiles);
     const session = JSON.parse(String(files["live-session.json"])) as {
@@ -241,4 +242,87 @@ test("Paris crowd rides Metro, RER and RATP buses across multiple real lines at 
   assert.ok(linesRidden.size >= 8, `paris should have riders across >= 8 lines (saw ${[...linesRidden].join(", ")})`);
   assert.ok(at800CrowdRiders > 50, `paris crowd riders at 08:00 clearly above 33 (got ${at800CrowdRiders})`);
   assert.ok(at800Riders >= 50 && at800Lines.size >= 5, `paris at 08:00: ${at800Riders} riders across ${at800Lines.size} lines`);
+}, 120_000);
+
+test("named Tokyo residents ride real JR and subway lines via the route planner during morning rush", () => {
+  const society = validateSociety(tokyoSociety());
+  society.liveSession = { ...society.liveSession, startMinute: 420 };
+  delete society.population;
+  const files = compileProject(society, liveSessionFiles);
+  const session = JSON.parse(String(files["live-session.json"])) as {
+    transitLines?: Record<string, { ref: string; mode: string }>;
+  };
+  const input = sessionInput(files);
+  const run = createSession(input);
+  const totalTicks = Math.round(120 / (input.minutesPerTick ?? 1));
+
+  const actorRides = new Map<string, { lineId: string; ref: string; mode: string }[]>();
+  const prevVehicle = new Map<string, string>();
+  for (let tick = 1; tick <= totalTicks; tick++) {
+    const out = run.step();
+    for (const body of out.sample.bodies ?? []) {
+      const lineId = body.service ?? body.id.split("/")[0] ?? "";
+      const meta = session.transitLines?.[lineId];
+      if (!meta) continue;
+      for (const pax of body.passengers ?? []) {
+        if (prevVehicle.get(pax) === body.id) continue;
+        prevVehicle.set(pax, body.id);
+        const list = actorRides.get(pax) ?? [];
+        list.push({ lineId, ref: meta.ref, mode: meta.mode });
+        actorRides.set(pax, list);
+      }
+    }
+  }
+
+  const modes = new Set([...actorRides.values()].flatMap((r) => r.map((x) => x.mode)));
+  const lines = new Set([...actorRides.values()].flatMap((r) => r.map((x) => x.ref)));
+  const transfers = [...actorRides.values()].filter((r) => new Set(r.map((x) => x.lineId)).size >= 2);
+  assert.ok(actorRides.size >= 8, `expected >= 8 named Tokyo residents riding transit (got ${actorRides.size})`);
+  assert.ok(modes.has("train") && modes.has("subway"), `expected both train and subway rides (saw ${[...modes].join(", ")})`);
+  assert.ok(lines.size >= 5, `expected >= 5 real Tokyo lines ridden by named residents (got ${lines.size})`);
+  assert.ok(transfers.length >= 1, `expected at least one named Tokyo resident transferring between lines`);
+}, 120_000);
+
+test("Tokyo crowd and residents ride real JR and subway lines across 08:00 rush hour", () => {
+  const copy = structuredClone(tokyoSociety());
+  copy.liveSession = { ...copy.liveSession, startMinute: 450 };
+  const files = compileProject(validateSociety(copy), liveSessionFiles);
+  const session = JSON.parse(String(files["live-session.json"])) as {
+    transitLines?: Record<string, { ref: string; mode: string }>;
+  };
+  const input = sessionInput(files);
+  const run = createSession(input);
+  const ticksTo800 = Math.round(30 / (input.minutesPerTick ?? 1));
+
+  const modesRidden = new Set<string>();
+  const linesRidden = new Set<string>();
+  let crowdBoardings = 0;
+  let at800CrowdRiders = 0;
+  const at800Lines = new Set<string>();
+
+  for (let tick = 1; tick <= ticksTo800; tick++) {
+    const out = run.step();
+    for (const body of out.sample.bodies ?? []) {
+      const lineId = body.service ?? body.id.split("/")[0] ?? "";
+      const meta = session.transitLines?.[lineId];
+      if (!meta) continue;
+      const pax = body.passengers ?? [];
+      if (!pax.length) continue;
+      modesRidden.add(meta.mode);
+      linesRidden.add(meta.ref);
+      for (const p of pax) {
+        if (p.includes(".")) crowdBoardings++;
+      }
+      if (tick === ticksTo800) {
+        at800Lines.add(meta.ref);
+        for (const p of pax) {
+          if (p.includes(".")) at800CrowdRiders++;
+        }
+      }
+    }
+  }
+
+  assert.ok(modesRidden.has("train") && modesRidden.has("subway"), `Tokyo should have riders on train and subway (saw ${[...modesRidden].join(", ")})`);
+  assert.ok(linesRidden.size >= 7, `Tokyo should have riders across >= 7 lines (saw ${linesRidden.size}: ${[...linesRidden].join(", ")})`);
+  assert.ok(crowdBoardings > 0 && at800CrowdRiders >= 10 && at800Lines.size >= 4, `Tokyo crowd at 08:00: ${at800CrowdRiders} riders across ${at800Lines.size} lines`);
 }, 120_000);

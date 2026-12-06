@@ -28,7 +28,7 @@ const CITIES: readonly CityCase[] = [
   { id: "berlin", label: "Berlin (real transit)", make: berlinSociety, minStops: 70 },
   { id: "florence", label: "Florence (real transit)", make: florenceSociety, minStops: 60 },
   { id: "paris", label: "Paris (real transit)", make: parisSociety, minStops: 140 },
-  { id: "tokyo", label: "Tokyo", make: tokyoSociety, minStops: 6 },
+  { id: "tokyo", label: "Tokyo (real transit)", make: tokyoSociety, minStops: 25 },
 ];
 
 describe("real-city transit stop placement clearance", () => {

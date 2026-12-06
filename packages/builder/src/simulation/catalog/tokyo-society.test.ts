@@ -53,6 +53,10 @@ test("Tokyo declares six real districts, 18 places, 18 households and 54 residen
   for (const key of ["position", "overviewPosition", "x", "y", "z", "bounds", "coordinates"]) assert.equal(found.has(key), false, key);
   assert.equal(s.blueprint, "tokyo");
   assert.equal(s.behavior, "behavior/tokyo-transit");
+  const lines = s.liveSession?.publicTransport?.lines ?? [];
+  assert.ok(lines.length >= 15, lines.length + " real Tokyo lines");
+  for (const mode of ["train", "subway"])
+    assert.ok(lines.some((line) => line.mode === mode), "Tokyo runs " + mode);
 });
 
 test("residents have valid round-trip commutes and the Simfile compiles under 1 MB with zero warnings", () => {
