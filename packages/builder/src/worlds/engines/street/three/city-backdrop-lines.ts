@@ -4,6 +4,7 @@ import { BRIDGE_Y, GROUND_Y } from "../layout/city-map-levels.ts";
 import { WAY_BRIDGE, WAY_TUNNEL, type WayKind } from "../layout/city-map-format.ts";
 import type { MapWay } from "../layout/city-map-data.ts";
 import { amsterdamElmColor } from "../layout/skin-amsterdam.ts";
+import { parisPlaneTreeColor } from "../layout/skin-paris.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { hashOf, rgb, wallLight, type BackdropSink } from "./city-backdrop-sink.ts";
 
@@ -12,7 +13,7 @@ const DECK_WIDTHS: Record<WayKind, number> = {
   main: 3.2, busway: 2.2, street: 2.2, service: 1.4, pedestrian: 2.4, cycleway: 0.9, footway: 0.9, steps: 0.9,
 };
 export const backdropWayWidth = (kind: WayKind): number => DECK_WIDTHS[kind];
-const PARAPET = rgb("#3a3230"), FLORENCE_PARAPET = rgb("#8c7d6b"), PARAPET_HEIGHT = 0.35, PARAPET_THICK = 0.12;
+const PARAPET = rgb("#3a3230"), FLORENCE_PARAPET = rgb("#8c7d6b"), PARIS_PARAPET = rgb("#8f877b"), PARAPET_HEIGHT = 0.35, PARAPET_THICK = 0.12;
 const TRUNK = rgb("#3b3029");
 const FLORENCE_BROAD = ["#4f6e3f", "#5a7745", "#456238", "#637d4a"].map(rgb);
 const FLORENCE_CYPRESS = ["#2d4732", "#355038", "#263e2b"].map(rgb);
@@ -57,7 +58,7 @@ export function ribbonEdges(line: readonly Point2[], half: number, offset = 0, c
 
 // The parapets of every bridge among the ways.
 export function drawParapets(sink: BackdropSink, ways: readonly MapWay[], city = "amsterdam"): void {
-  const color = city === "florence" ? FLORENCE_PARAPET : PARAPET;
+  const color = city === "florence" ? FLORENCE_PARAPET : city === "paris" ? PARIS_PARAPET : PARAPET;
   for (const way of ways) {
     if (!(way.flags & WAY_BRIDGE) || way.flags & WAY_TUNNEL || way.points.length < 2) continue;
     const half = backdropWayWidth(way.kind) / 2;
@@ -91,7 +92,7 @@ export function drawTrees(sink: BackdropSink, trees: readonly Point2[], which: r
     const cypress = florence && (seed >>> 2) % 3 === 0;
     const crown = florence
       ? (cypress ? FLORENCE_CYPRESS[(seed >>> 4) % FLORENCE_CYPRESS.length]! : FLORENCE_BROAD[(seed >>> 4) % FLORENCE_BROAD.length]!)
-      : rgb(amsterdamElmColor(seed >>> 4));
+      : city === "paris" ? rgb(parisPlaneTreeColor(seed >>> 4)) : rgb(amsterdamElmColor(seed >>> 4));
     const r = (cypress ? 0.65 : 1.7) * size, t = cypress ? 0.1 : 0.14;
     const trunkTop = GROUND_Y + (cypress ? 1.0 : 2.2) * size;
     for (let i = 0; i < 3; i++) {

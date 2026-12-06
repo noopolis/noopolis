@@ -26,6 +26,9 @@ const REAL: Record<TrainModel, { cab: number; middle: number; cars: number; heig
   "italo-evo": { cab: 27.65, middle: 26.4, cars: 7, height: 3.85, width: 2.83 },
   "fs-rock": { cab: 28.1, middle: 26.87, cars: 5, height: 4.3, width: 2.8 },
   "fs-pop": { cab: 22.8, middle: 19.3, cars: 4, height: 4.28, width: 2.82 },
+  "sncf-tgv-duplex": { cab: 22.15, middle: 19.49, cars: 10, height: 4.3, width: 2.9 },
+  "sncf-regio2n": { cab: 15.8, middle: 13.07, cars: 8, height: 4.32, width: 2.99 },
+  "ratp-mi09": { cab: 22.4, middle: 22.4, cars: 5, height: 4.32, width: 2.9 },
 };
 
 describe("train sets", () => {
@@ -44,14 +47,17 @@ describe("train sets", () => {
     expect(setLength(TRAIN_SETS["db-ice-3neo"])).toBeCloseTo(200.7, 0);
     expect(setLength(TRAIN_SETS["ns-sng"])).toBeCloseTo(75.76, 1);
     expect(Math.abs(setLength(TRAIN_SETS["eurostar-e320"]) - 395)).toBeLessThan(10);
+    expect(Math.abs(setLength(TRAIN_SETS["sncf-tgv-duplex"]) - 200.2)).toBeLessThan(1);
+    expect(Math.abs(setLength(TRAIN_SETS["sncf-regio2n"]) - 110)).toBeLessThan(1);
+    expect(setLength(TRAIN_SETS["ratp-mi09"])).toBeCloseTo(112, 1);
   });
 
   it("are drawn on the map's scale, where a unit is 2.4 m and the platforms stand 76 cm over the rails", () => {
     expect(CITY_UNIT).toBe(2.4);
     expect((RAILWAY_PLATFORM_Y - TRACK_Y) * CITY_UNIT).toBeCloseTo(.76, 1);
-    // The sprinter's floor is level with the platform; the double-deck intercity has two window rows.
+    // The sprinter's floor is level with the platform; double-deck fleets have two window rows.
+    const doubleDeck = new Set<TrainModel>(["ns-virm", "fs-rock", "sncf-tgv-duplex", "sncf-regio2n", "ratp-mi09"]);
     expect(Math.abs(TRAIN_SETS["ns-sng"].floor - (RAILWAY_PLATFORM_Y - TRACK_Y) * CITY_UNIT)).toBeLessThan(.05);
-    const doubleDeck = new Set<TrainModel>(["ns-virm", "fs-rock"]);
     for (const model of trainModels) expect(TRAIN_SETS[model].rows, model).toHaveLength(doubleDeck.has(model) ? 2 : 1);
     expect(TRAIN_SETS["ns-sng"].articulated).toBe(true);
   });

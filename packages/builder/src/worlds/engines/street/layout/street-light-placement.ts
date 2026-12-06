@@ -8,6 +8,7 @@ import { lampSurfaces } from "./street-paving.ts";
 import { amsterdamLantern } from "./skin-amsterdam.ts";
 import { florenceLantern } from "./skin-florence.ts";
 import { drawBerlinLamp } from "./skin-berlin.ts";
+import { parisLantern } from "./skin-paris.ts";
 import { tokyoLampPost } from "./skin-tokyo.ts";
 import type { FurnitureStyle } from "@noopolis/model";
 
@@ -51,6 +52,10 @@ function drawStreetLamp(mesh: CitySolids, lamp: StreetLamp, scale: number, nx: n
   }
   if (architecture === "florence" && style !== "torch") {
     florenceLantern(mesh, lamp, scale, nx, nz);
+    return;
+  }
+  if (architecture === "paris" && style !== "torch") {
+    parisLantern(mesh, lamp, scale, nx, nz);
     return;
   }
   if (architecture === "berlin" && style !== "torch") {

@@ -10,6 +10,7 @@ import { amsterdamLandmark } from "./amsterdam-landmarks.ts";
 import { amsterdamHouse, amsterdamWorkplace, isAmsterdamArt } from "./skin-amsterdam.ts";
 import { florenceHouse, florenceWorkplace, isFlorenceArt } from "./skin-florence.ts";
 import { berlinHouse, berlinWorkplace } from "./skin-berlin.ts";
+import { isParisArt, parisHouse, parisWorkplace } from "./skin-paris.ts";
 import { tokyoHouse, tokyoWorkplace } from "./skin-tokyo.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import type { StreetBuilding } from "./street-scene.ts";
@@ -29,6 +30,10 @@ export function house(m: CitySolids, p: StreetBuilding, dressing?: StreetDressin
   }
   if (isFlorenceArt(dressing)) {
     florenceHouse(m, p, dressing);
+    return;
+  }
+  if (isParisArt(dressing)) {
+    parisHouse(m, p, dressing);
     return;
   }
   if (isTokyoArt(dressing)) {
@@ -206,6 +211,10 @@ export function workplace(m: CitySolids, p: StreetBuilding, dressing?: StreetDre
   }
   if (isBerlinArt(dressing)) {
     berlinWorkplace(m, p, dressing);
+    return;
+  }
+  if (isParisArt(dressing)) {
+    parisWorkplace(m, p, dressing);
     return;
   }
   const trim = civic?.trim ?? (school ? "#dfb761" : "#c97d61"),
