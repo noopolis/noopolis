@@ -24,7 +24,7 @@ export interface AgentNeedsSnapshot {
 export interface PlaceClassification {
   resolvedId?: string | undefined; isCommonArea: boolean;
   isHome: boolean; isFood: boolean; isCafe: boolean; isShop: boolean; isCare: boolean;
-  isSocialVenue: boolean; isWork: boolean; needs: readonly string[];
+  isSocialVenue: boolean; isWork: boolean; isSchool?: boolean | undefined; needs: readonly string[];
 }
 export interface BodyNeedsInput {
   society?: Society | undefined; bodyId: string; tick: number; minute: number;
@@ -51,7 +51,6 @@ export interface SocietyEconomySummary {
 
 const SHELTERED_MODES = new Set(["car", "bus", "train", "subway", "tram", "van", "taxi", "carriage", "drive", "rail"]);
 const ACTIVE_MODES = new Set(["walk", "bicycle", "cycle", "foot"]);
-const PAID_TRANSIT_MODES = new Set(["bus", "train", "subway", "tram", "rail"]);
 const WAITING_STAGES = new Set(["waiting", "wait", "boarding", "board", "stop"]);
 
 const clamp = (value: number, min = 0, max = 100): number => Math.max(min, Math.min(max, value));
@@ -134,8 +133,9 @@ function classifyFromNeeds(
   const isShop = needs.includes("shopping");
   const isCare = needs.includes("care");
   const isSocialVenue = needs.includes("leisure") || isFood || needs.includes("worship") || isCommonArea;
-  const isWork = !isHome && (needs.includes("work") || needs.includes("school"));
-  return { resolvedId, isCommonArea, isHome, isFood, isCafe: isCafeFlag, isShop, isCare, isSocialVenue, isWork, needs };
+  const isSchool = !isHome && needs.includes("school");
+  const isWork = !isHome && (needs.includes("work") || isSchool);
+  return { resolvedId, isCommonArea, isHome, isFood, isCafe: isCafeFlag, isShop, isCare, isSocialVenue, isWork, isSchool, needs };
 }
 
 function resolvePlaceId(society: Society | undefined, placeId: string | undefined, anchors?: Record<string, string>): {
@@ -196,7 +196,7 @@ export function classifyPlace(
     const isCafe = fallbackKind.use === "cafe" || fallbackKind.kind === "cafe";
     return classifyFromNeeds(purpose.needs, resolvedId, isCommonArea, fallbackKind.kind === "house", isCafe);
   }
-  return { resolvedId, isCommonArea, isHome: false, isFood: false, isCafe: false, isShop: false, isCare: false, isSocialVenue: isCommonArea, isWork: false, needs: [] };
+  return { resolvedId, isCommonArea, isHome: false, isFood: false, isCafe: false, isShop: false, isCare: false, isSocialVenue: isCommonArea, isWork: false, isSchool: false, needs: [] };
 }
 
 function circadianEnergy(m: number): number {
@@ -269,11 +269,11 @@ export function computeBodyNeeds(ctx: BodyNeedsInput): AgentNeedsSnapshot {
 
   const dailyAllowance = 50;
   const base = dailyAllowance + hashOffset(hash, 20, 16);
-  const earns = ctx.hasWorkplace ?? place.isWork;
+  const earns = ctx.hasWorkplace ?? (!place.isSchool && place.isWork);
   const workProgress = clamp((minuteOfDay - 480) / 570, 0, 1);
-  const earnedToday = earns ? round1(Math.floor(workProgress * 9) * 4 + (!commuting && place.isWork && !isNight ? 4 : 0)) : 0;
+  const earnedToday = earns ? round1(Math.floor(workProgress * 9) * 4) : 0;
   const routineSpend = (minuteOfDay >= 750 ? 8 : 0) + (minuteOfDay >= 1110 ? 6 : 0);
-  let liveSpend = PAID_TRANSIT_MODES.has(modeKey) && ctx.inTransit ? 3 : 0;
+  let liveSpend = 0;
   if (!commuting && place.isCafe) liveSpend += 6;
   else if (!commuting && place.isFood) liveSpend += 12;
   else if (!commuting && place.isShop) liveSpend += 10;
@@ -297,9 +297,10 @@ const isWaiting = (fa: FrameAgent | undefined): boolean =>
   Boolean(fa?.awaitingEntry || (fa?.stage && WAITING_STAGES.has(fa.stage.toLowerCase())));
 
 function bodyHasWorkplace(byId: ReadonlyMap<string, Team>, members: readonly Person[]): boolean {
-  return members.some((p) => p.teamIds.some((tid) => {
+  return members.some((p) => p.householdRole !== "child" && p.teamIds.some((tid) => {
     const team = byId.get(tid);
-    return Boolean(team && !isHousehold(team) && team.groupType !== "Mind" && placePurpose({ use: team.buildingUse, kind: team.mapSymbol }).needs.includes("work"));
+    return Boolean(team && !isHousehold(team) && team.groupType !== "Mind"
+      && placePurpose({ use: team.buildingUse, kind: team.mapSymbol, affordances: team.affordances }).needs.includes("work"));
   }));
 }
 

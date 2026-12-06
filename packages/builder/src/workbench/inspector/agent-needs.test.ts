@@ -283,3 +283,37 @@ test("explicit affordances: [] infer nothing: no home, food, cafe, social or wor
   const defaults = classifyPlace({ ...society, teams: society.teams.map((team) => ({ ...team, affordances: undefined })) }, "bare-home");
   assert.equal(defaults.isHome, true, "without explicit affordances the household serves home");
 });
+
+test("transit fares are not live purchases, pupils do not earn, and arriving at work adds no synthetic bonus", () => {
+  const home = { ...teamFields("home-1", "Home"), groupType: "Household", mapSymbol: "house" };
+  const office = { ...teamFields("work-1", "Office"), groupType: "Organization", mapSymbol: "office", buildingUse: "office" };
+  const school = { ...teamFields("school-1", "School"), groupType: "Organization", mapSymbol: "school" };
+  const adult: Person = { ...makePerson("adult-1", "Ada", ["home-1", "work-1"]), householdRole: "adult" };
+  const pupil: Person = { ...makePerson("pupil-1", "Bram", ["home-1", "school-1"]), role: "Pupil", householdRole: "child" };
+  const society: Society = { id: "money-city", name: "Money City", description: "", teams: [home, office, school], people: [adult, pupil], relations: [] };
+
+  const onBus = computeBodyNeeds(baseInput({ society, bodyId: "adult-1", minute: 500, inTransit: true, mode: "Bus", placeId: "home-1" }));
+  const walking = computeBodyNeeds(baseInput({ society, bodyId: "adult-1", minute: 500, inTransit: true, mode: "Walk", placeId: "home-1" }));
+  assert.equal(onBus.spentToday, walking.spentToday, "riding paid transit must not add synthetic liveSpend");
+
+  const arriving = getAllAgentVitals(society, {
+    tick: 20, localMinute: 560,
+    agents: [
+      { id: "adult-1", place: "work-1", mode: "At place" },
+      { id: "pupil-1", place: "school-1", mode: "At place" },
+    ],
+  });
+  const commuting = getAllAgentVitals(society, {
+    tick: 19, localMinute: 560,
+    agents: [
+      { id: "adult-1", from: "home-1", to: "work-1", progress: 0.5, mode: "Walk" },
+      { id: "pupil-1", from: "home-1", to: "school-1", progress: 0.5, mode: "Bus" },
+    ],
+  });
+  assert.equal(arriving.get("pupil-1")?.needs.earnedToday, 0, "pupils never earn credits at school");
+  assert.equal(
+    arriving.get("adult-1")?.needs.earnedToday,
+    commuting.get("adult-1")?.needs.earnedToday,
+    "arriving at a workplace must not add a synthetic +4 earning bump",
+  );
+});
