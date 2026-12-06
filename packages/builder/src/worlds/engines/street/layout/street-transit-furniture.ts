@@ -195,7 +195,7 @@ export function furnishStop(mesh: CitySolids, stop: Pick<StreetStop, "walk" | "r
 export function furnishTrack(mesh: CitySolids, edges: { from: Point3; to: Point3 }[], mode: string, scale: number,
   surface: NetworkSurface = "ballast"): void {
   const [bed, sides, sleepers, rails] = trackPaint(surface, mode === "train");
-  const railWeb = surface === "canal" ? sides : "#4f5957";
+  const railWeb = surface === "canal" ? rails : surface === "ballast" ? "#4f5957" : sides;
   mesh.tag("@track/" + mode);
   for (const {from,to} of edges) {
     const dx=to[0]-from[0], dz=to[2]-from[2], size=Math.hypot(dx,dz);
