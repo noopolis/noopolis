@@ -92,6 +92,52 @@ export const REICHSTAG_FINISH: InteriorFinish = {
   hall: ["#dad4c8", "#a49a89"],
 };
 
+export interface FernsehturmLook {
+  readonly steelFacets: readonly [string, string, string, string];
+  readonly steelBelt: string;
+  readonly roofLight: string;
+  readonly roofShade: string;
+  readonly roofSoffit: string;
+  readonly concreteSeam: string;
+  readonly uplight: string;
+  readonly windowGlass: string;
+  readonly mastRed: string;
+  readonly mastWhite: string;
+  readonly beaconRed: string;
+  readonly woodRing: string;
+  readonly railSteel: string;
+  readonly barDark: string;
+  readonly queueRope: string;
+  readonly terrazzo: string;
+  readonly terrazzoAccent: string;
+  readonly deckFloor: string;
+  readonly deckTrim: string;
+  readonly cafeCore: string;
+}
+
+export const FERNSEHTURM_LOOK: FernsehturmLook = {
+  steelFacets: ["#c8d3dd", "#b3c0cc", "#d4dde6", "#a4b2c0"],
+  steelBelt: "#c2ccd6",
+  roofLight: "#d6d3cb",
+  roofShade: "#9b9992",
+  roofSoffit: "#6d7176",
+  concreteSeam: "#a8a69f",
+  uplight: "#cfc9bb",
+  windowGlass: "#243340",
+  mastRed: "#cc2622",
+  mastWhite: "#ecebe6",
+  beaconRed: "#ff2929",
+  woodRing: "#9e734e",
+  railSteel: "#49545c",
+  barDark: "#353c42",
+  queueRope: "#a6302d",
+  terrazzo: "#cbc7be",
+  terrazzoAccent: "#b2aea4",
+  deckFloor: "#c4cacf",
+  deckTrim: "#aab3ba",
+  cafeCore: "#c9c4bc",
+};
+
 export const FERNSEHTURM_FINISH: InteriorFinish = {
   floors: { gallery: "#c6cbd0", dining: "#c2b6a6", lobby: "#b8b6af" },
   hall: ["#c8cdd2", "#8e949a"],
