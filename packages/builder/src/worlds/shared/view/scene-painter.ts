@@ -10,7 +10,7 @@ import { citySoftwarePainter } from "./city-software-painter.ts";
 import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/robot-body-render.ts";
 import { qualityProfile } from "../three/quality.ts";
 import { trafficVisible } from "../layout/traffic-render.ts";
-import type { AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, LayerDraw, SceneFrame, SceneLighting, Span } from "../three/scene-frame.ts";
+import type { AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span } from "../three/scene-frame.ts";
 import { sceneRenderer } from "../three/scene-renderer.ts";
 import type { TileStats } from "../three/map-tiles.ts";
 import { backdropPainter } from "./backdrop-painter.ts";
@@ -24,6 +24,7 @@ export interface PaintInput {
   mesh: SceneMesh;
   overlay?: Overlay;
   traffic?: readonly TrafficItem[];
+  dots?: DotDraw | null | undefined;
   lighting?: unknown;
   atmosphere?: unknown;
   selected?: string | null | undefined;
@@ -101,7 +102,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay, traffic, lighting, atmosphere, selected, motion, districts }) {
+    paint({ camera: c, ratio, mesh, overlay, traffic, dots, lighting, atmosphere, selected, motion, districts }) {
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
@@ -138,7 +139,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const frame: SceneFrame = {
         view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lightingOf(lighting),
         backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id, overlay?.focus), base, districts: titled,
-        traffic: moving, layers,
+        traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
       };
       renderer.paint(frame);
@@ -194,10 +195,10 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
       if (!painter) painter = citySoftwarePainter(canvas, input.mesh);
       else if (mesh !== input.mesh) painter.replace(input.mesh);
       mesh = input.mesh;
-      const { camera, ratio, overlay, traffic, lighting, atmosphere, selected, motion, districts } = input;
+      const { camera, ratio, overlay, traffic, dots, lighting, atmosphere, selected, motion, districts } = input;
       const width = Math.round(camera.w * ratio), height = Math.round(camera.h * ratio);
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
-      return painter.draw(camera, ratio, overlay, traffic, lighting, atmosphere, districts, selected, motion);
+      return painter.draw(camera, ratio, overlay, traffic, lighting, atmosphere, districts, selected, motion, dots);
     },
     prepare: () => {},
     warm: () => {},

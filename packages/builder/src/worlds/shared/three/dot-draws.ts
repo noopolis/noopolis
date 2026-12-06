@@ -1,0 +1,173 @@
+// Single-draw-call instanced far-walker dots with constant CSS pixel size, CVD-safe group colours
+// and non-colour shape/ring cues. Warmed asynchronously during mount so the first frame never stalls.
+import {
+  CustomBlending, DoubleSide, DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer,
+  InterleavedBufferAttribute, LessEqualDepth, Mesh, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial,
+  SrcAlphaFactor, Uint16BufferAttribute, Float32BufferAttribute,
+} from "three";
+import type { AxisView } from "./axis-camera.ts";
+import type { DotDraw, SceneLighting } from "./scene-frame.ts";
+import { DOT_INSTANCE_FLOATS } from "../layout/walker-markers.ts";
+
+const dotVertexShader = `attribute vec2 corner;
+attribute vec4 dotPosSize;
+attribute vec4 dotColorAlpha;
+attribute vec2 dotShapeRing;
+uniform mat4 projectionMatrix;
+uniform vec2 viewportCss;
+uniform float depthLift;
+varying vec2 vLocalPx;
+varying float vRadiusPx;
+varying vec3 vColor;
+varying float vAlpha;
+varying vec2 vShapeRing;
+void main(){
+  vec4 clip=projectionMatrix*vec4(dotPosSize.xyz,1.0);
+  clip.z-=depthLift;
+  float r=dotPosSize.w*0.5;
+  float pad=r+1.25;
+  vec2 offset=corner*pad*2.0/max(viewportCss,vec2(1.0));
+  gl_Position=vec4(clip.xy+offset*clip.w,clip.z,clip.w);
+  vLocalPx=corner*pad;
+  vRadiusPx=r;
+  vColor=dotColorAlpha.rgb;
+  vAlpha=dotColorAlpha.a;
+  vShapeRing=dotShapeRing;
+}`;
+
+const dotFragmentShader = `precision mediump float;
+uniform vec3 daylightGain;
+varying vec2 vLocalPx;
+varying float vRadiusPx;
+varying vec3 vColor;
+varying float vAlpha;
+varying vec2 vShapeRing;
+float markerDistance(vec2 p, float r, float shape){
+  if (shape < 0.5) {
+    return length(p) - r;
+  }
+  if (shape < 1.5) {
+    return (abs(p.x) + abs(p.y)) * 0.78 - r;
+  }
+  if (shape < 2.5) {
+    vec2 q = abs(p) - vec2(r * 0.68);
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r * 0.24;
+  }
+  vec2 t = vec2(abs(p.x), p.y + r * 0.22);
+  float s = r * 1.18;
+  return max(t.x * 0.8660254 + t.y * 0.5, -t.y) - s * 0.52;
+}
+void main(){
+  float d = markerDistance(vLocalPx, vRadiusPx, vShapeRing.x);
+  float outer = 1.0 - smoothstep(0.25, 0.95, d);
+  float alpha = outer * vAlpha;
+  if (alpha < 0.02) discard;
+  vec3 tint = mix(vec3(1.0), clamp(daylightGain, vec3(0.62), vec3(1.05)), 0.35);
+  vec3 fill = vColor * tint;
+  vec3 darkRim = vec3(0.08, 0.10, 0.14);
+  vec3 rgb;
+  if (vShapeRing.y > 0.5) {
+    vec3 ring = vec3(0.96, 0.95, 0.92);
+    float coreMix = 1.0 - smoothstep(-0.75, -0.35, d);
+    float ringMix = 1.0 - smoothstep(0.05, 0.45, d);
+    rgb = mix(darkRim, mix(ring, fill, coreMix), ringMix);
+  } else {
+    float fillMix = 1.0 - smoothstep(-0.20, 0.25, d);
+    rgb = mix(darkRim, fill, fillMix);
+  }
+  gl_FragColor = vec4(rgb, alpha);
+}`;
+
+const QUAD_CORNERS = new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]);
+const QUAD_INDICES = new Uint16Array([0, 1, 2, 0, 2, 3]);
+const INITIAL_CAPACITY = 64;
+
+export class DotDraws {
+  private geometry: InstancedBufferGeometry;
+  private stream: InstancedInterleavedBuffer;
+  private capacity: number;
+  private readonly material: RawShaderMaterial;
+  private readonly mesh: Mesh;
+
+  constructor() {
+    this.capacity = INITIAL_CAPACITY;
+    this.stream = makeStream(this.capacity);
+    this.geometry = makeGeometry(this.stream);
+    this.geometry.instanceCount = 0;
+    this.material = new RawShaderMaterial({
+      vertexShader: dotVertexShader,
+      fragmentShader: dotFragmentShader,
+      uniforms: {
+        viewportCss: { value: [1, 1] },
+        depthLift: { value: 0 },
+        daylightGain: { value: [1, 1, 1] },
+      },
+      side: DoubleSide,
+      depthTest: true,
+      depthWrite: false,
+      depthFunc: LessEqualDepth,
+      transparent: false,
+      blending: CustomBlending,
+      blendSrc: SrcAlphaFactor,
+      blendDst: OneMinusSrcAlphaFactor,
+      blendSrcAlpha: OneFactor,
+      blendDstAlpha: OneMinusSrcAlphaFactor,
+    });
+    this.mesh = new Mesh(this.geometry, this.material);
+    this.mesh.frustumCulled = false;
+    this.mesh.matrixAutoUpdate = false;
+  }
+
+  /** Mesh with zero instances for off-thread shader compilation in `warm()` and uniform priming in `use()`. */
+  warmMesh(): Mesh {
+    this.geometry.instanceCount = 0;
+    return this.mesh;
+  }
+
+  /** Uploads `dots` into the single instanced buffer and returns the mesh for rendering. */
+  prepare(dots: DotDraw, view: AxisView, reach: number, lighting: SceneLighting): Mesh | null {
+    const count = dots.count;
+    if (count <= 0) return null;
+    if (count > this.capacity) {
+      this.capacity = 2 ** Math.ceil(Math.log2(Math.max(INITIAL_CAPACITY, count)));
+      this.geometry.dispose();
+      this.stream = makeStream(this.capacity);
+      this.geometry = makeGeometry(this.stream);
+      this.mesh.geometry = this.geometry;
+    }
+    const floats = count * DOT_INSTANCE_FLOATS;
+    (this.stream.array as Float32Array).set(dots.data.subarray(0, floats), 0);
+    this.stream.clearUpdateRanges();
+    this.stream.addUpdateRange(0, floats);
+    this.stream.needsUpdate = true;
+    this.geometry.instanceCount = count;
+    const viewport = this.material.uniforms["viewportCss"];
+    if (viewport) viewport.value = [view.w, view.h];
+    const lift = this.material.uniforms["depthLift"];
+    if (lift) lift.value = reach > 0 ? 0.45 / reach : 0;
+    const gain = this.material.uniforms["daylightGain"];
+    if (gain) gain.value = [...lighting.gain];
+    return this.mesh;
+  }
+
+  dispose(): void {
+    this.geometry.dispose();
+    this.material.dispose();
+  }
+}
+
+function makeStream(capacity: number): InstancedInterleavedBuffer {
+  const stream = new InstancedInterleavedBuffer(new Float32Array(capacity * DOT_INSTANCE_FLOATS), DOT_INSTANCE_FLOATS, 1);
+  stream.setUsage(DynamicDrawUsage);
+  return stream;
+}
+
+function makeGeometry(stream: InstancedInterleavedBuffer): InstancedBufferGeometry {
+  const geometry = new InstancedBufferGeometry();
+  geometry.setAttribute("corner", new Float32BufferAttribute(QUAD_CORNERS, 2));
+  geometry.setIndex(new Uint16BufferAttribute(QUAD_INDICES, 1));
+  geometry.setAttribute("dotPosSize", new InterleavedBufferAttribute(stream, 4, 0));
+  geometry.setAttribute("dotColorAlpha", new InterleavedBufferAttribute(stream, 4, 4));
+  geometry.setAttribute("dotShapeRing", new InterleavedBufferAttribute(stream, 2, 8));
+  return geometry;
+}

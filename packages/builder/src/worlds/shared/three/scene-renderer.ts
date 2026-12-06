@@ -14,6 +14,7 @@ import { createSurface, type GpuMemory } from "./surface.ts";
 import { AtmosphereDraws } from "./atmosphere-draws.ts";
 import { SkyDraws } from "./sky-draws.ts";
 import { BodyDraws } from "./body-draws.ts";
+import { DotDraws } from "./dot-draws.ts";
 import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Span, TileDraw, Vertices } from "./scene-frame.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import { SceneMaterials, type ModelPass } from "./scene-material.ts";
@@ -55,7 +56,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   // The frame's order is the draw order.
   renderer.sortObjects = false;
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), materials = new SceneMaterials(sky.uniforms);
-  const bodies = new BodyDraws(), weather = new AtmosphereDraws();
+  const bodies = new BodyDraws(), dots = new DotDraws(), weather = new AtmosphereDraws();
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
   type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null];
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
@@ -229,6 +230,10 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (frame.base) layer(frame.base);
       if (frame.districts) districts(frame.districts);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
+      if (frame.dots && frame.dots.count > 0) {
+        const dotMesh = dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting);
+        if (dotMesh) list.push(dotMesh);
+      }
       for (const section of frame.layers) layer(section);
       const ghosts = frame.backdrop?.ghosts;
       if (ghosts) {
@@ -261,6 +266,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     warm() {
       for (const material of [materials.model(false, "solid"), materials.ground(), materials.facade(), ...sky.materials()])
         programs.add(fresh(new Mesh(empty, material)));
+      programs.add(dots.warmMesh());
       return renderer.compileAsync(programs, camera).then(() => {});
     },
     use() {
@@ -287,6 +293,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       light = null;
       idle.clear();
       bodies.dispose();
+      dots.dispose();
       weather.dispose();
       sky.dispose();
       materials.dispose();

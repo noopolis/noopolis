@@ -6,6 +6,8 @@ import { districtBackdrop, type Rect } from "../layout/city-district-backdrop.ts
 import { at } from "../layout/array-at.ts";
 import type { SceneCamera } from "../layout/scene-camera.ts";
 import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/robot-body-render.ts";
+import { DOT_INSTANCE_FLOATS } from "../layout/walker-markers.ts";
+import type { DotDraw } from "../three/scene-frame.ts";
 import type { MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/scene-input.ts";
 import {
   join, sameFigures, toneTables, type BodyFrame, type Buffers, type PaintDistricts, type PaintedFace, type PaintItem, type PaintMotion,
@@ -22,7 +24,8 @@ const byOpacity: (traffic: readonly TrafficItem[] | undefined, draw: (items: Tra
 
 export interface SoftwarePainter {
   draw(cam: SceneCamera, ratio: number, overlay?: PaintOverlay | null, traffic?: readonly TrafficItem[] | null, lighting?: CityLight,
-    atmosphere?: AtmosphereSource | null, districts?: PaintDistricts | null, selectedId?: string | null, motion?: PaintMotion | null): boolean;
+    atmosphere?: AtmosphereSource | null, districts?: PaintDistricts | null, selectedId?: string | null, motion?: PaintMotion | null,
+    dots?: DotDraw | null): boolean;
   replace(next: SceneMesh): void;
   dispose(): void;
 }
@@ -52,7 +55,7 @@ export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): So
   }
   function draw(cam: SceneCamera, ratio: number, overlay?: PaintOverlay | null, traffic?: readonly TrafficItem[] | null,
     lighting: CityLight = neutralLight, atmosphere?: AtmosphereSource | null, districts?: PaintDistricts | null,
-    selectedId?: string | null, motion?: PaintMotion | null): boolean {
+    selectedId?: string | null, motion?: PaintMotion | null, dots?: DotDraw | null): boolean {
     const w = canvas.width, h = canvas.height;
     if (!w || !h) return false;
     if (!ctx) throw new Error("The software painter needs a 2D canvas.");
@@ -132,7 +135,8 @@ export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): So
     const priorPreview = previousOverlay?.streetScenery ? previousOverlay.preview : null;
     const full = !sameStreet || (overlay && !overlay.streetScenery) || (previousOverlay && !previousOverlay.streetScenery);
     const sky = weather.prepare(atmosphere, cam, ratio, w, h, sameStreet);
-    if (!full && !traffic?.length && !previousTraffic && !sky.changed && lighting === previousLight &&
+    const hasDots = Boolean(dots && dots.count > 0);
+    if (!full && !traffic?.length && !hasDots && !previousTraffic && !sky.changed && lighting === previousLight &&
       preview === priorPreview && boundary === districtBase.current && previousTick === baseTick) return bodies.idleVisible;
     if (!sameStreet) {
       image.data.fill(0);
@@ -180,6 +184,30 @@ export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): So
     }
     if (bodies.base) drawBodies(bodies.base.parts, 1);
     byOpacity(bodies.traffic, drawBodies);
+    if (dots && dots.count > 0) {
+      const d = dots.data;
+      for (let i = 0; i < dots.count; i++) {
+        const o = i * DOT_INSTANCE_FLOATS;
+        const p = cam.project([d[o] ?? 0, d[o + 1] ?? 0, d[o + 2] ?? 0]);
+        const cx = p.x * ratio, cy = p.y * ratio, rad = Math.max(1, ((d[o + 3] ?? 3) * 0.5) * ratio);
+        const l = Math.max(0, Math.floor(cx - rad)), r = Math.min(w - 1, Math.ceil(cx + rad));
+        const top = Math.max(0, Math.floor(cy - rad)), bottom = Math.min(h - 1, Math.ceil(cy + rad));
+        if (l > r || top > bottom) continue;
+        painted = join(painted, { left: l, top, right: r + 1, bottom: bottom + 1 });
+        const alpha = d[o + 7] ?? 1;
+        const cr = Math.round((d[o + 4] ?? 1) * 255), cg = Math.round((d[o + 5] ?? 1) * 255), cb = Math.round((d[o + 6] ?? 1) * 255);
+        for (let y = top; y <= bottom; y++)
+          for (let x = l; x <= r; x++) {
+            const j = y * w + x;
+            if (p.depth + 0.45 < at(depth, j)) continue;
+            const k = j * 4;
+            image.data[k] = Math.round(cr * alpha + at(image.data, k) * (1 - alpha));
+            image.data[k + 1] = Math.round(cg * alpha + at(image.data, k + 1) * (1 - alpha));
+            image.data[k + 2] = Math.round(cb * alpha + at(image.data, k + 2) * (1 - alpha));
+            image.data[k + 3] = 255;
+          }
+      }
+    }
     if (preview) {
       const p = cam.project(preview.center), e = preview.extent;
       const reach = (axis: readonly number[]) => (Math.abs(at(axis, 0))*at(e, 0) + Math.abs(at(axis, 1))*at(e, 1) + Math.abs(at(axis, 2))*at(e, 2)) * cam.scale;
@@ -228,7 +256,7 @@ export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): So
       if (sky.rect) weather.draw(output.data, depth, w, h);
       ctx.putImageData(output, 0, 0, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
     }
-    previousTraffic = Boolean(traffic?.length);
+    previousTraffic = Boolean(traffic?.length) || hasDots;
     previousLight = lighting;
     previous = cam;
     previousOverlay = overlay;
