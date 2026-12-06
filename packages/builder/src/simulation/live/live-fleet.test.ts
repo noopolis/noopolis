@@ -44,7 +44,7 @@ function privateCarDay(missed = false) {
     do: [{ action: "move", agent, to, route, ...(withRiders && { with: withRiders }) }],
   });
   const simfile = stringify({
-    simfile_version: "0.1", name: "car-day", spawnfile: "./Spawnfile", clock: { tick: "1m", seed: "car-day" },
+    simfile_version: "0.2", name: "car-day", spawnfile: "./Spawnfile", clock: { tick: "1m", seed: "car-day" },
     places: { home: {}, school: {}, park: {} }, presence: { mara: "home", kit: "home" },
     routes: { outbound: route("home", "school", "car", 3), lunch: route("school", "park", "walk", 2),
       back: route("park", "school", "walk", 2), homeward: route("school", "home", "car", 2) },
@@ -126,7 +126,7 @@ test("a bicycle commuter parks at home before riding, parks at destination, and 
   const project: Society = registryWorld("organization/press-shift");
   const east = [0, 0, 4, 0], north = [4, 0, 0, Math.PI / 2];
   found(project.worldFiles).Simfile = stringify({
-    simfile_version: "0.1", name: "crossing-bike", spawnfile: "./Spawnfile", clock: { seed: "bike", tick: "1m" },
+    simfile_version: "0.2", name: "crossing-bike", spawnfile: "./Spawnfile", clock: { seed: "bike", tick: "1m" },
     places: { origin: {}, garage: {}, work: {}, station: {} }, presence: { mara: "origin", kit: "garage" },
     bodies: {
       "car:mara": { place: "origin", at: east, size: [2.44, 1.19, 0.96] },
@@ -188,7 +188,7 @@ function crossingFiles(blocked = false) {
   });
   const east = [0, 0, 4, 0], north = [4, 0, 0, 0];
   found(project.worldFiles).Simfile = stringify({
-    simfile_version: "0.1", name: "crossing-cars", spawnfile: "./Spawnfile", clock: { seed: "cars", tick: "1m" },
+    simfile_version: "0.2", name: "crossing-cars", spawnfile: "./Spawnfile", clock: { seed: "cars", tick: "1m" },
     places: { origin: {}, garage: {}, work: {}, station: {} }, presence: { mara: "origin", kit: "garage" },
     bodies: { "car:mara": { place: "origin", at: east, size: [1, 1, 1] },
       "car:kit": { place: "garage", at: north, size: [1, 1, 1] } },
@@ -263,7 +263,7 @@ function serviceFiles() {
     }),
   }));
   found(project.worldFiles).Simfile = stringify({
-    simfile_version: "0.1", name: "scheduled-commute", spawnfile: "./Spawnfile", clock: { seed: "scheduled", tick: "1m" },
+    simfile_version: "0.2", name: "scheduled-commute", spawnfile: "./Spawnfile", clock: { seed: "scheduled", tick: "1m" },
     places: { desk: {}, press: {} }, presence: { mara: "desk", kit: "desk" },
     services: { circle: { mode: "bus", stops } },
     bodies: { "bus:circle": { at: at(at(stops, 0).path, 0).slice(1), size: [2, 1, 1], service: { line: "circle", start: "north" } } },

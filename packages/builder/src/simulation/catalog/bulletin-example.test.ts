@@ -57,10 +57,13 @@ test("the bulletin example connects a declared publisher to a separate native su
   assert.deepEqual(follow.rooms, [room.id]);
   assert.equal(follow.visibility, "private");
   assert.equal(origin.server.follows, undefined);
-  assert.deepEqual(parse(textFile(bundle, "board/Simfile")).world.grants[reader.id], {
+  const boardWorld = parse(textFile(bundle, "board/Simfile"));
+  assert.equal(boardWorld.simfile_version, "0.2");
+  assert.equal(boardWorld.world.grants, undefined);
+  assert.deepEqual(boardWorld.actors[reader.id], {
+    policy: "agent",
     entity: "entity:dial",
     senses: ["sense:stop-board"],
-    affordances: [],
   });
   assert.ok(bundle["agents/" + reader.id + "/Spawnfile"]);
   const restored = projectFiles(JSON.parse(textFile(bundle, "noopolis.json")).society);

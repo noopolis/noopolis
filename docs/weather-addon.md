@@ -47,7 +47,7 @@ forecast it, news about it travels and arrives late or wrong, and they change wh
 - **Exists.** Trips carry a fixed mode, filtered by `behaviorSettings.travelModes` (`live-routines.ts`). The
   `amsterdam-cycle` preset declares `modeShare`, but nothing in the session reads it yet. People carry free-text
   `traits`. There are no population rules for traits, only population placement.
-- **Exists in Simfile.** `world.grants.<participant>` lists an entity, its senses and affordances. A world surface
+- **Exists in Simfile.** `actors.<participant>` (or a shared `access` set) lists an entity, its senses and affordances. A world surface
   declares senses that project numeric channels (`simfile.numeric-observation.v1`: components, frame, unit).
   The world server exposes `world_status`, `world_capabilities`, `world_observe`, `world_affordances`,
   `world_act` and `world_ledger` over JSON and over MCP at `/mcp`, bearer-authenticated per principal. Each
