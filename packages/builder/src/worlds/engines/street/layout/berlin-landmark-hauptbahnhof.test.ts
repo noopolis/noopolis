@@ -99,7 +99,7 @@ describe("Berlin Hauptbahnhof landmark", () => {
     const { frame } = planFootprint({
       rings: hbf.rings, door: hbf.rings[0]?.[0] ?? hbf.centre, base: .34, eave: own.eave, kind: "office",
       scale: RESIDENT_SCALE, floors: own.floors, spare: own.spare, storeys: own.storeys, rows: 2,
-      fill: own.fill, axis: own.axis, hall: own.hall, fixtures: own.fixtures,
+      ...(own.fill !== undefined && { fill: own.fill }), axis: own.axis, hall: own.hall, fixtures: own.fixtures,
     });
     assert.equal(frame.fixtures?.length, 4);
     for (const [idx, fx] of (frame.fixtures ?? []).entries()) {
