@@ -147,21 +147,28 @@ export function outsideVisitorSpaces(city: VisitorCity): (door: Point3, entrance
 
 // Trace clear lanes through the same furniture the cutaway draws. A standing
 // place is a leaf: another visitor can always pass between it and the door.
-// A council stands in a ring around its table: pick each next eligible place
-// as far around the ring from the already-placed members as it can be.
+// A council stands in a ring around its table: seed the first five spots at
+// regular pentagon angles from the back of the table toward the door so earlier
+// visitors never block deeper lanes and any 2..5 members stay over 60 deg apart.
+const councilArc = [0, -2, 2, -4, 4];
+
 function pickTableNext(pool: GridNode[], placed: readonly RoomSpot[], [gx, gz, r]: [number, number, number],
   sy: number, entry: Point3): GridNode | undefined {
   const angle = (at: Point3): number => Math.atan2(at[2] - gz, at[0] - gx);
   const apart = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
   const ringGap = (at: Point3): number => Math.abs(Math.hypot(at[0] - gx, at[2] - gz) - r * sy);
-  const reach = (at: Point3): number => Math.hypot(at[0] - entry[0], at[2] - entry[2]);
-  let best = -1, bestScore = -1, bestGap = Infinity;
+  const offset = councilArc[placed.length];
+  const target = offset !== undefined ? angle(entry) + Math.PI + offset * (Math.PI / 5) : undefined;
+  let best = -1, bestClear = -1, bestScore = -Infinity, bestGap = Infinity;
   for (let i = 0; i < pool.length; i++) {
     const node = pool[i]!;
-    const score = placed.length ? Math.min(...placed.map(s => apart(angle(node.at), angle(s.at)))) : reach(node.at);
+    const minApart = placed.length ? Math.min(...placed.map(s => apart(angle(node.at), angle(s.at)))) : Math.PI;
+    const clear = target !== undefined ? Math.min(minApart, Math.PI / 3 + .05) : minApart;
+    const score = target !== undefined ? -apart(angle(node.at), target) : minApart;
     const radial = ringGap(node.at);
-    if (score > bestScore + 1e-4 || (Math.abs(score - bestScore) <= 1e-4 && radial < bestGap)) {
-      best = i; bestScore = score; bestGap = radial;
+    if (clear > bestClear + 1e-4 || (Math.abs(clear - bestClear) <= 1e-4 &&
+      (score > bestScore + 1e-4 || (Math.abs(score - bestScore) <= 1e-4 && radial < bestGap)))) {
+      best = i; bestClear = clear; bestScore = score; bestGap = radial;
     }
   }
   return best < 0 ? undefined : pool.splice(best, 1)[0];

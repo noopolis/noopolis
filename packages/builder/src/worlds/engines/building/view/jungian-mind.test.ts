@@ -71,9 +71,8 @@ test("council members stand spread around the round table, not bunched in a corn
     assert.ok(distance > 1.4 && distance < 3.1, "a member stands at the table, not in a corner, " + distance.toFixed(2) + " away");
     return Math.atan2(z - table.z, x - table.x);
   });
-  // Five members placed greedily around the ring bisect a 90 deg quadrant (~53 deg min gap > 45 deg).
   for (const [i, a] of angles.entries()) for (const c of angles.slice(i + 1))
-    assert.ok(Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) > Math.PI / 4, "members spread around the ring");
+    assert.ok(Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) > Math.PI / 3, "members spread around the ring");
 });
 
 test("a live day sends every archetype and the persona to the inner council and back to their compartment", () => {
