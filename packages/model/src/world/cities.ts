@@ -97,6 +97,8 @@ const streetscapeSchema = z.strictObject({
   overhangPad: z.number().min(0).optional(),
   // Use modern curtain-wall / punched glazing on towers and commercial mid-rises instead of mullions.
   modernFacades: z.boolean().optional(),
+  // Station platform shed style: arched glass-and-steel vault (default) or narrow island-platform butterfly canopies.
+  shedStyle: z.enum(["vault", "butterfly"]).optional(),
   // Street-level detail features enabled on near-camera detail tiles.
   utilityPoles: z.boolean().optional(),
   vendingMachines: z.boolean().optional(),

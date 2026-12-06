@@ -49,6 +49,7 @@ const push = <K, T>(lists: Map<K, T[]>, key: K, item: T): void => {
 
 export class BackdropIndex {
   readonly map: CityMap;
+  readonly blockSkip: ReadonlySet<number>;
   skip: ReadonlySet<number>;
   readonly left: number;
   readonly near: number;
@@ -74,6 +75,7 @@ export class BackdropIndex {
 
   constructor(map: CityMap, skip: ReadonlySet<number>) {
     this.map = map;
+    this.blockSkip = skip;
     this.skip = skip;
     const [l, r, n, f] = map.bounds;
     [this.left, this.near, this.width, this.depth] = [l, n, r - l, f - n];
@@ -116,7 +118,7 @@ export class BackdropIndex {
   }
 
   drawsBlock(building: MapBuilding): boolean {
-    return this.drawsHouse(building);
+    return !skippedBuilding(building, this.blockSkip) && (building.rings[0]?.length ?? 0) >= 3;
   }
 
   // The buildings the house tiles draw whose box meets `box`.

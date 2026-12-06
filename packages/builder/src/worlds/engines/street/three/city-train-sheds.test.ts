@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cityMap } from "../layout/city-map-data.ts";
 import { shedFrames, shedLamps } from "../layout/city-map-sheds.ts";
+import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { skippedBuilding } from "./city-backdrop-buildings.ts";
 import { bakeLight, LIGHT_TEXEL } from "./city-backdrop-light.ts";
 import { GLASS_ALPHA, trainShedBodies } from "./city-train-sheds.ts";
@@ -36,5 +37,14 @@ describe("trainShedBodies", () => {
     const [lamp] = shedLamps(map, frames[0]!);
     const i = Math.round((lamp!.at[0] - l) / LIGHT_TEXEL - .5), j = Math.round((lamp!.at[1] - n) / LIGHT_TEXEL - .5);
     expect(light.data[(j * light.width + i) * 4]).toBeGreaterThan(100);
+  });
+
+  it("reads the platform canopy style from city streetscape config rather than hardcoding a city id", () => {
+    expect(cityStreetscape("tokyo")?.shedStyle).toBe("butterfly");
+    expect(cityStreetscape("amsterdam")?.shedStyle).toBeUndefined();
+    const tokyo = cityMap("tokyo");
+    const butterflyBodies = trainShedBodies(tokyo);
+    expect(butterflyBodies).toHaveLength(1);
+    expect(butterflyBodies[0]!.alpha ?? 1).toBe(1);
   });
 });
