@@ -163,6 +163,21 @@ function checkGroups(groups: readonly PopulationGroup[], categories: ReadonlyMap
       activityIds.add(change.id);
       checkActivity(change, group.id, categories);
     }
+    if (group.travelGroups?.length) {
+      const seenTravel = new Set<string>();
+      let shareTotal = 0;
+      for (const spec of group.travelGroups) {
+        if (seenTravel.has(spec.id)) throw new Error(`Group ${group.id} repeats travelGroup ${spec.id}.`);
+        seenTravel.add(spec.id);
+        shareTotal += spec.share;
+        if (typeof spec.size !== "number" && spec.size.from > spec.size.to) {
+          throw new Error(`Group ${group.id} travelGroup ${spec.id} size range runs backwards (${spec.size.from} to ${spec.size.to}).`);
+        }
+      }
+      if (shareTotal > 1 + SHARE_TOLERANCE) {
+        throw new Error(`Group ${group.id} travelGroup shares exceed 1 (got ${shareTotal.toFixed(6)}).`);
+      }
+    }
   }
   for (const [parentId, subs] of children) {
     const total = sum(subs.map((sub) => ("share" in sub.size ? sub.size.share : 0)));
