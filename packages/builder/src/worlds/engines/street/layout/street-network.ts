@@ -111,7 +111,7 @@ export function composeStreetNetwork(target: StreetNetwork, source: StreetNetwor
     const placed = target.stops[mode] ||= [] as StreetStop[];
     for (const stop of stops) placed.push({
       id: scope + "/" + stop.id, city: stop.city ? scope + "/" + stop.city : scope,
-      walk: transform(stop.walk), ride: transform(stop.ride), ...(stop.forecourt && { forecourt: true }),
+      walk: transform(stop.walk), ride: transform(stop.ride), ...(stop.forecourt && { forecourt: true }), ...(stop.station && { station: true }),
     });
   }
   reserveBays(target, source, scope, transform);

@@ -32,6 +32,7 @@ export interface StreetStop {
   walk: Point3;
   ride: Point3;
   forecourt?: boolean;
+  station?: boolean;
   hub?: string;
 }
 

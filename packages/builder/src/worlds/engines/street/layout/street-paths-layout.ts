@@ -264,7 +264,10 @@ export function buildStreetPaths(city: PathCity, metro: boolean, roman = false):
         direct(point(xx, footZ), platform, "crossing");
         const ride = railPoint(xx);
         direct(platform, ride, "boarding");
-        stops.rail.push({ id: "rail/" + col + "/" + delta, walk: platform, ride, ...(metro && managedRail && { forecourt: true }) });
+        stops.rail.push({
+          id: "rail/" + col + "/" + delta, walk: platform, ride,
+          ...(metro && managedRail && { forecourt: true, ...(col === 0 && delta < 0 && { station: true }) }),
+        });
         railStations.push(ride);
       }
     // A dock is reachable from its bank sidewalk at a signed, marked crossing.
