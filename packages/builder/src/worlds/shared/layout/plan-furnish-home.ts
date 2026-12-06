@@ -52,9 +52,31 @@ const TEXTILES = ["#cc846f", "#80a4ad", "#b5aa72", "#82ad93", "#bf91a0", "#c6976
 // The bed against the back wall, on the side away from the door where there is room for a night stand, a wardrobe and
 // a rug where they fit; its people stand at its foot, or where the room lets each of them walk out past the others.
 function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: RoomWalk): PlanFurnished {
-  const bw = room.people.length > 1 ? 2.08 : 1.35, frame = bw + .13, z = back + 1.27;
-  const s = walk && walk.door[0] < 0 ? -1 : 1, x = w >= frame + 1.5 ? s * (-w / 2 + frame / 2 + .15) : 0, quilt = TEXTILES[n % TEXTILES.length]!;
-  const blocks: Block[] = [[x - frame / 2, x + frame / 2, z - 1.145, z + 1.145]];
+  const s = walk && walk.door[0] < 0 ? -1 : 1, z = back + 1.27, quilt = TEXTILES[n % TEXTILES.length]!;
+  let bw = room.people.length > 1 ? 2.08 : 1.35, frame = bw + .13;
+  let x = w >= frame + 1.5 ? s * (-w / 2 + frame / 2 + .15) : 0;
+  const bedBlocks = (bx: number, bf: number): Block[] => {
+    const blocks: Block[] = [[bx - bf / 2, bx + bf / 2, z - 1.145, z + 1.145]];
+    const open = s * bx + bf / 2;
+    if (w / 2 - open >= .8) blocks.push([s * (open + .4) - .3, s * (open + .4) + .3, back + .17, back + .73]);
+    if (w / 2 - open >= 1.9) blocks.push([s * (w / 2 - .45) - .34, s * (w / 2 - .45) + .34, back + .16, back + 1.34]);
+    return blocks;
+  };
+  const idealAt = (bx: number, width: number): Spot[] => room.people.map((_, k): Spot =>
+    [Math.max(-w / 2 + .35, Math.min(w / 2 - .35, bx - width / 2 + .45 + k * Math.min(1.04, width - .9))), z + 1.4 - k * .2]);
+  let ideal = idealAt(x, bw);
+  let spots = walk && room.people.length > 1 ? standingSpots(ideal, w, back, walk, bedBlocks(x, frame)) : undefined;
+  // A narrow bedroom cannot hold a wide double bed and let both sleepers walk out past each other: fit a narrower
+  // double against the wall away from the door so the door side stays passable.
+  if (walk && room.people.length > 1 && !spots && w - .9 < bw) {
+    const narrow = Math.max(1.2, Math.min(bw, w - .9)), narrowFrame = narrow + .13;
+    const narrowX = s * (-w / 2 + narrowFrame / 2 + .06);
+    const narrowIdeal = idealAt(narrowX, narrow);
+    const narrowSpots = standingSpots(narrowIdeal, w, back, walk, bedBlocks(narrowX, narrowFrame));
+    if (narrowSpots) {
+      bw = narrow; frame = narrowFrame; x = narrowX; ideal = narrowIdeal; spots = narrowSpots;
+    }
+  }
   m.box(x, .14, z, frame, .29, 2.29, "#9a7258");
   m.box(x, .4, z, bw, modernBedding.mattress - .4, modernBedding.depth, "#f1dfbc");
   m.box(x, .625, z + .32, bw + .03, modernBedding.quilt - .625, 1.35, quilt);
@@ -65,17 +87,13 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
   if (w / 2 - open >= .8) {
     m.box(s * (open + .4), .14, back + .45, .6, .49, .55, "#b98f64");
     m.box(s * (open + .4), .63, back + .45, .34, .27, .3, "#f1cf85");
-    blocks.push([s * (open + .4) - .3, s * (open + .4) + .3, back + .17, back + .73]);
   }
-  if (w / 2 - open >= 1.9) {
+  if (w / 2 - open >= 1.9)
     m.box(s * (w / 2 - .45), .14, back + .75, .67, 1.17, 1.18, "#b18c68");
-    blocks.push([s * (w / 2 - .45) - .34, s * (w / 2 - .45) + .34, back + .16, back + 1.34]);
-  }
   if (front - (z + 1.15) > 1.2) rug(m, x, z + 1.75, Math.min(frame, w - .6), 1, TEXTILES[(n + 2) % TEXTILES.length]!);
-  const ideal = room.people.map((_, k): Spot => [Math.max(-w / 2 + .35, Math.min(w / 2 - .35, x - bw / 2 + .45 + k * 1.04)), z + 1.4 - k * .2]);
-  const spots = (walk && room.people.length > 1 && standingSpots(ideal, w, back, walk, blocks)) || ideal;
+  const chosen = spots || ideal;
   const seats = room.people.map((p, k): InteriorSeat => {
-    const [sx, sz] = spots[k]!;
+    const [sx, sz] = chosen[k]!;
     return { p, x: sx, z: sz, at: [sx, 0, sz], child: room.child, aisleX: sx };
   });
   if (w >= 6) plant(m, s * (w / 2 - .45), front - .2, 0, 1);

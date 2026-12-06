@@ -19,7 +19,7 @@ export function bedPillows(mesh: MeshSink, room: BedRoom, x: number, z: number, 
   for (let i = 0; i < count; i++) {
     const p = people[i], scale = room.child || p?.householdRole === "child" ? .77 : 1;
     const px = x + (i + .5 - count / 2) * lane;
-    mesh.box(px, mattress, pillowZ, count > 1 ? .74 : .86, quilt + robotPillowHeight * scale - mattress, pillowDepth, pillowColor);
+    mesh.box(px, mattress, pillowZ, count > 1 ? Math.min(.74, lane - .06) : .86, quilt + robotPillowHeight * scale - mattress, pillowDepth, pillowColor);
     if (p) beds.push({ id: p.id, at: [px, quilt, pillowZ + robotPillowOffset * scale],
       heading: -Math.PI / 2, scale, lane, headroom: pillowZ - (z - depth / 2), footroom: z + depth / 2 - pillowZ });
   }

@@ -35,10 +35,10 @@ const GOLDEN: Record<string, string | number> = {
   sceneFaces: 21142,
   scene: "f4425c4f07d4f572",
   trains: "57c84a2de0f0ab15",
-  // Updated for population/amsterdam-centre: adds 2,000 crowd members (8 Simfile 0.2 cohorts),
-  // route planner instrument, access sets, goal_seeker policies, place `at` nodes and adaptive foot_detail.
-  sessionBytes: 1067171,
-  session: "6a01d906b8571661",
+  // Updated for narrow double bedrooms (home-cohen, home-de-vries, home-van-dijk) fitting a narrower bed against the
+  // far wall so both residents can walk out past each other without deadlocking.
+  sessionBytes: 1067199,
+  session: "951020bafe95ee6e",
   tiles: 920,
   tileVertices: 4564023,
   tileHash: "71971c4b6360c4bd",
