@@ -505,7 +505,7 @@
 }
 .world-hud .view-layers {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -539,6 +539,23 @@
 .world-hud .view-layers button[aria-pressed="true"] {
   color: var(--ink-on-soft);
   background: var(--soft-on);
+}
+.world-hud .view-layers button[data-sentiment-toggle] {
+  flex: none;
+  width: 24px;
+  padding: 0;
+  margin-left: -2px;
+  margin-right: -10px;
+  justify-content: center;
+  background: transparent;
+}
+.world-hud .view-layers button[data-sentiment-toggle][aria-pressed="true"] {
+  color: var(--brand);
+  background: transparent;
+}
+.world-hud .view-layers button[data-sentiment-toggle]:hover {
+  color: var(--ink-strong);
+  background: var(--soft-hover);
 }
 .world-hud .view-layers .icon {
   width: 14px;
