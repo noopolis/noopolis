@@ -1,0 +1,154 @@
+# Real cities
+
+A real city is a folder of data. The street engine lays any of them out with the same general rules; what a city
+adds in code is a few bespoke landmark builders. Amsterdam was the first and is the reference: the checklist in
+[city-fidelity.md](city-fidelity.md) is the bar, and `pnpm city:verify <id>` checks what a machine can check.
+
+The three world axes stay apart ([WORLD_ONTOLOGY.md](WORLD_ONTOLOGY.md)). The city's map and its rules are the
+Layout axis: a city names the layout id whose worlds run on it. The skin it is drawn in and the behavior it runs by
+are named for the verifier and the Library's preset; neither lives in the city folder.
+
+## The folder
+
+```
+packages/registry/cities/<id>/
+  city.json         the configuration, hand-edited (schema: @noopolis/model cityDefinitionSchema)
+  areas.geo.json    GeoJSON areas, hand-edited: the extent, districts, neighbourhoods and landmarks
+  map.json          the baked OpenStreetMap extract, written by the bake; never edited by hand
+  settled.json      what settling the map's overlapping buildings changes, written by the bake
+```
+
+Cities sit beside the registry's entry kinds but are not Library entries: a city is reached through its layout.
+
+### city.json
+
+```json
+{
+  "format": "noopolis.city.v1",
+  "id": "amsterdam",
+  "name": "Amsterdam",
+  "layout": "amsterdam",
+  "skin": "amsterdam",
+  "behavior": "amsterdam-cycle",
+  "climate": "amsterdam",
+  "map": {
+    "origin": [52.3731, 4.8929],
+    "fetch": [[52.355, 4.872, 52.3625, 4.9]],
+    "clip": { "hull": { "waterways": ["Singelgracht", "Lijnbaansgracht"], "points": [[52.3812, 4.88], [52.3812, 4.915]], "grow": 18 } },
+    "maxBytes": 3000000
+  },
+  "arrival": [52.37829, 4.89938],
+  "numbering": [52.38173, 4.8929],
+  "labels": { "aliases": { "Nationale Opera en Ballet": "Stopera · Stadhuis en Opera" }, "skip": "^(gebouw|parking)\\b" },
+  "anchors": { "oude-kerk": { "building": "Oude Kerk" }, "dam-square": { "cover": "Dam" }, "cafe-t-mandje": { "street": "Zeedijk", "number": 63 } },
+  "typologies": [
+    { "id": "canal", "program": "narrow-house", "when": { "builtBefore": 1860 } },
+    { "id": "portiek", "program": "flats", "when": { "builtFrom": 1860, "builtBefore": 1915 } },
+    { "id": "amsterdam-school", "program": "flats", "shower": true, "when": { "builtFrom": 1915, "builtBefore": 1940 } },
+    { "id": "canal", "program": "narrow-house", "when": { "yearUnknown": true, "maxWidth": 10.08, "minDepthRatio": 1.4 } }
+  ],
+  "landmarks": { "oude-kerk": "amsterdam/oude-kerk", "paleis": "amsterdam/paleis" },
+  "transport": {
+    "tram": true,
+    "bus": true,
+    "trains": { "from": [52.3738, 4.8718], "to": [52.3709, 4.9363], "count": 3, "headway": 120,
+      "rotations": [["intercity", "high-speed", "intercity", "sprinter"]] }
+  },
+  "night": { "windows": [{ "streets": ["Oudezijds Achterburgwal"], "uses": ["house", "shop"] }] }
+}
+```
+
+- `format`, `id`, `name`: the id is the folder name.
+- `layout`, `skin`, `behavior`: registry slugs. Worlds laid out on `layout` run on this map. The skin and behavior
+  are what the city is checked against; a project may still choose any other.
+- `climate`: a climate preset id in `@noopolis/model` (`climatePresets`), calibrated to the city's records.
+- `map.origin`: latitude and longitude of the scene's origin. Every city shares the street engine's scale of 2.4 m a
+  unit (`CITY_UNIT`), so lots, rooms, vehicles and cameras compare across cities.
+- `map.fetch`: the Overpass boxes (south, west, north, east) the fetch downloads into `.local/osm/<id>/`.
+- `map.clip`: what the bake keeps. `"extent"` clips to the `extent` area of `areas.geo.json`; `{ "hull": ... }`
+  takes the convex hull of the named waterways and the extra points, grown by `grow` units (Amsterdam's
+  Singelgracht ring closed along the IJ).
+- `map.maxBytes`: the bake's size budget, checked by the verifier.
+- `arrival`: where visitors enter the world (Amsterdam: the Stationsplein). `numbering`: the end streets number
+  from (Amsterdam numbers from the IJ). Points in the configuration snap to the map's tenth-of-a-unit grid.
+- `labels`: the names people use where the map's differ (`aliases`) and the mapped names a visitor would not look
+  for (`skip`, a regular expression), for the map's landmark labels.
+- `anchors`: places of the city's reference society at their real addresses: a named building, a named open space
+  (`cover`) or a house number on a named street. Any other place with an address in its description
+  ("Singel 140") is found there; the rest take a free building of the right kind near their district.
+- `typologies`: the housing types in order; the first whose `when` holds lays a home out. Conditions: `builtFrom`,
+  `builtBefore` (the mapped year), `yearUnknown`, `maxWidth` (metres, the footprint's short side),
+  `minDepthRatio` (long side over short), `uses` (mapped building uses), `districts` (area ids). A program is a
+  room program in code (`narrow-house`, `flats`); `shower` adds the shower room to each flat. A building that
+  matches none keeps the plain flats. The finishes are the skin's, by typology id.
+- `landmarks`: landmark area ids to bespoke builders (`<city>/<name>`, registered in code). The landmark's name in
+  `areas.geo.json` is the mapped name the builder is found by.
+- `transport`: `tram` joins the mapped tram stops nearest each district along the real tracks; `bus` takes the
+  mapped bus or tram stop nearest each district on a drivable street; `trains` run through the main station on the
+  real tracks, from the track ends west of `from` to those east of `to`, `count` at a time, each `headway` seconds
+  apart, their services in `rotations`. Vehicle looks and liveries are the skin's (`transport`).
+- `night.windows`: the city's signature light: ground floors of buildings of `uses` fronting the `streets` (the
+  whole street) or `stretches` (`{ "street", "northOf": [cross streets] }` or
+  `{ "street", "between": [two cross streets], "side": units }`) glow after dusk. The colour is the skin's.
+
+### areas.geo.json
+
+A GeoJSON `FeatureCollection` in longitude, latitude order. Each feature has a string `id` and `properties.role`:
+
+| role | geometry | holds |
+|---|---|---|
+| `extent` | Polygon | the baked area (one) |
+| `district` | Polygon | a named district; `name` is shown, the id matches a society district id |
+| `neighbourhood` | Polygon | a named part of a district (`district`: its id) |
+| `landmark` | Point or Polygon | a landmark by its mapped `name`; `config.landmarks` names its builder |
+
+Every district and neighbourhood has a `name`. Areas are where things go: a society's district with no address
+settles in the area of its id, and a transplanted society is laid out inside one.
+
+## Commands
+
+```sh
+node packages/builder/scripts/city-map-fetch.ts <id>     # Overpass into .local/osm/<id>/ (once)
+node --conditions=noopolis-source packages/builder/scripts/city-map-bake.ts <id>     # writes map.json, settled.json
+node --conditions=noopolis-source packages/builder/scripts/city-map-settle.ts <id>   # settled.json alone
+pnpm city:verify <id>                                    # the fidelity checklist, pass or fail per line
+```
+
+The app never calls OpenStreetMap. Keep the ODbL credit (`attribution` in the baked file) shown over the view.
+
+## General rules
+
+What the street engine does for every city, from `layout/city-map-*.ts`:
+
+- Decoding settles the buildings OpenStreetMap maps twice over, so no two drawn buildings share more than a
+  sliver of ground; the changes are kept in `settled.json`.
+- Places take real buildings by anchor, address or kind; doors open on the nearest connected walkway; the walk,
+  road and tram networks are the mapped ways pruned to the trips between doors and stops, so the compiled
+  Simfile stays under 1 MB.
+- A home's floors follow its footprint and the first matching typology; other places plan their rooms over the
+  footprint's storeys; a landmark with a builder lays its floors out by its own program.
+- The backdrop draws every other building, water, land cover and trees in tiles with levels of detail.
+
+## Moving a society to another area
+
+A society is world-agnostic: districts, places, households and routines, no coordinates. `mapArea` on the society
+lays it onto a part of the city's map: `{ "area": "jordaan" }` (an area id of `areas.geo.json`) or
+`{ "polygon": [[lat, lon], ...] }` (a drawn area). Places then bind only inside the area: an anchor or address that
+falls inside keeps its building; everything else takes the nearest free building that fits its kind (homes in
+houses, worship in churches, schools and halls in civic buildings, shops in shops) and holds its rooms, around its
+district's share of the area. The result is deterministic: the same society, city and area give the same world.
+
+## Adding a city
+
+1. Make the folder: `city.json`, `areas.geo.json` (extent, districts, landmarks).
+2. Register it: one line each in `layout/city-registry.ts` (its configuration), `layout/city-maps-node.ts` and
+   `layout/city-maps-browser.ts` (its baked files; browsers fetch each city's map as its own chunk), a layout rule
+   in `@noopolis/model` (`layouts.ts`) and a `layouts/<id>` registry entry.
+3. Fetch and bake, then add the climate preset, the skin and the behavior it names.
+4. Write the bespoke landmark builders and register them (`layout/city-landmark-builders.ts`).
+5. Run `pnpm city:verify <id>` until every machine line passes, then take the screenshots it lists.
+
+Berlin plugs in this way: `cities/berlin/` with its origin at the Lustgarten, `"clip": "extent"` over Mitte, the
+Spree as its water, typologies for the Altbau (`builtBefore: 1918`), the Hinterhof block and the Plattenbau
+(`builtFrom: 1960`), landmarks (the Brandenburger Tor, the Dom, the Fernsehturm) with builders under
+`berlin/`, the S-Bahn through Friedrichstrasse as its `trains`, and the `berlin` skin's BVG liveries.
