@@ -11,7 +11,9 @@ import { prepareSession } from "../../../../simulation/live/index.ts";
 import type { Backdrop } from "../../../shared/three/city-mesh.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { cityMapLayout, cityMapLayoutParts } from "../layout/city-map-layout.ts";
+import { typologyOf } from "../layout/city-map-homes.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
+import { cityById } from "../layout/city-registry.ts";
 import { passingTrains } from "../layout/city-map-trains.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 import { trainShedBodies } from "./city-train-sheds.ts";
@@ -38,6 +40,8 @@ const GOLDEN: Record<string, string | number> = {
   tileVertices: 4511196,
   tileHash: "73bb372dcf766205",
   sheds: "8cb1c379efa199e8",
+  // Every map building's typology (homeType on main, the city's first matching typology now).
+  typologies: "9dfb441f85e6afc0",
 };
 
 // A value as one string: typed arrays by their bytes, maps and sets as lists, functions left out. Values here hold
@@ -102,6 +106,8 @@ describe("Amsterdam golden", () => {
     const { placed } = cityMapLayout(project);
     check("finishes", hash(placed.map(({ site, finish }) => [site.place.id, finish ?? null])));
     check("floors", hash(placed.map(({ site, footprint }) => [site.place.id, footprint?.floors() ?? null])));
+    const city = cityById("amsterdam");
+    check("typologies", hash(map.buildings.map((b) => typologyOf(city, b)?.id ?? "")));
   });
 
   it("draws the same scene", () => {
