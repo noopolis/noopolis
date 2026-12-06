@@ -201,7 +201,7 @@ const households: readonly Household[] = [
     pupil("Sakura", "ningyocho-school", "Walk", "Inventive", "Never drives"),
   ] },
   { id: "home-shimizu", surname: "Shimizu", district: "ningyocho", address: "Nihonbashi-Kayabacho 1-chome", members: [
-    ["Osamu", "A", "Station clerk", "tokyo-station", "Bus", "Sociable", ["07:30", "17:00"], "Transit commuter"],
+    ["Osamu", "A", "Bus driver", "tokyo-station", "Bus", "Sociable", ["07:30", "17:00"], "Transit commuter"],
     ["Noriko", "A", "Clinic receptionist", "nihonbashi-clinic", "Walk", "Patient", undefined, "Transit commuter"],
     ["Tetsuo", "E", "Bathhouse regular", "ningyocho-sento", "Walk", "Observant", undefined, "Never drives"],
   ] },
