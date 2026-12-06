@@ -192,20 +192,20 @@ export function drawYaesuGranRoofAndTower(s: CitySolids, map: CityMap, f: TokyoS
     const s0 = grS0 + grLen * i / bays, s1 = grS0 + grLen * (i + 1) / bays;
     for (let j = 0; j < curveSteps; j++) {
       const q0 = j / curveSteps, q1 = (j + 1) / curveSteps;
-      // Translucent backlit PTFE white membrane glows cleanly day and night between the structural steel ribs.
-      s.face([sailPt(s0, q0), sailPt(s1, q0), sailPt(s1, q1), sailPt(s0, q1)], illuminated(L.granRoof, true), 0.98);
+      // Crisp white PTFE membrane top (keeps sculpted shading day and night) with luminous backlit underside.
+      s.face([sailPt(s0, q0), sailPt(s1, q0), sailPt(s1, q1), sailPt(s0, q1)], L.granRoof, 1.0);
       s.face([sailPt(s0, q1, -0.14), sailPt(s1, q1, -0.14), sailPt(s1, q0, -0.14), sailPt(s0, q0, -0.14)],
         illuminated(L.granRoofGlow, true), 0.92);
     }
     stBox(s, f, s0, deckY, grT1 - 1.5, m(0.42), sailLo - deckY, m(0.42), L.steel);
     stBox(s, f, s0, deckY, deckMidT - 0.8, m(0.36), (sailLo + sailHi) * 0.48 - deckY, m(0.36), L.steel);
-    const ribHalf = m(0.28);
+    const ribHalf = m(0.26);
     for (let j = 0; j < curveSteps; j++) {
       const q0 = j / curveSteps, q1 = (j + 1) / curveSteps;
       s.face([
-        sailPt(s0 - ribHalf, q0, 0.12), sailPt(s0 + ribHalf, q0, 0.12),
-        sailPt(s0 + ribHalf, q1, 0.12), sailPt(s0 - ribHalf, q1, 0.12),
-      ], L.steelDark, 0.9);
+        sailPt(s0 - ribHalf, q0, 0.1), sailPt(s0 + ribHalf, q0, 0.1),
+        sailPt(s0 + ribHalf, q1, 0.1), sailPt(s0 - ribHalf, q1, 0.1),
+      ], L.steel, 0.95);
     }
   }
   const [px, pz] = f.toWorld(grMidS, sailOuterT);
@@ -240,17 +240,19 @@ export function drawYaesuGranRoofAndTower(s: CitySolids, map: CityMap, f: TokyoS
     for (let k = -2; k <= 2; k++) {
       stBox(s, f, nMidS, GROUND_Y + podiumH, nMidT + k * (shaftD / 5), shaftW + 0.32, TS_TOWER_TOP - podiumH, m(0.45), L.towerMullion);
     }
-    // Fine horizontal floor spandrels and staggered warm office window ribbons matching neighbouring Tokyo towers.
+    // Fine horizontal floor spandrels and staggered warm office window ribbons strictly flush with the glass shaft.
     for (let fl = 0; fl < 16; fl++) {
       const h = 24 + fl * 11;
       if (fl % 3 === 0) {
         stBox(s, f, nMidS, GROUND_Y + m(h), nMidT, shaftW + 0.34, m(0.9), shaftD + 0.34, L.steel);
       }
       const litW = shaftW * (0.28 + ((fl * 7) % 5) * 0.11);
-      const offS = ((fl * 13) % 7 - 3) * (shaftW * 0.08);
+      const maxOffS = Math.max(0, (shaftW - litW) / 2 - 0.15);
+      const offS = Math.max(-maxOffS, Math.min(maxOffS, (((fl * 13) % 7) - 3) * (shaftW * 0.08)));
       stBox(s, f, nMidS + offS, GROUND_Y + m(h + 3.2), nMidT, litW, m(1.6), shaftD + 0.24, illuminated(L.lit, true));
       const litD = shaftD * (0.3 + ((fl * 5) % 4) * 0.14);
-      const offT = ((fl * 11) % 5 - 2) * (shaftD * 0.09);
+      const maxOffT = Math.max(0, (shaftD - litD) / 2 - 0.15);
+      const offT = Math.max(-maxOffT, Math.min(maxOffT, (((fl * 11) % 5) - 2) * (shaftD * 0.09)));
       stBox(s, f, nMidS, GROUND_Y + m(h + 6.4), nMidT + offT, shaftW + 0.24, m(1.5), litD, illuminated(L.lit, true));
     }
     // Stepped glass-and-steel crown frame at 205 m matching GranTokyo South Tower.
