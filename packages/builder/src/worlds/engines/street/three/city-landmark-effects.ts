@@ -1,5 +1,6 @@
 // Generic dynamic night-time effects for landmarks (hourly facade sparkles and rotating summit beacons).
 // Any city landmark may declare `nightEffect`; no city-specific branches live here.
+import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import { asMesh, type CityMesh } from "../../../shared/three/city-mesh.ts";
 import type { TrafficItem } from "../../../shared/three/scene-input.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
@@ -20,30 +21,36 @@ export interface DrawnLandmarkEffect {
 const radiusOf = (mesh: CityMesh): number =>
   mesh.faces.reduce((r, f) => Math.max(r, ...f.points.map((p) => Math.hypot(p[0] ?? 0, p[2] ?? 0))), 1);
 
-/** Collects and pre-meshes every landmark night effect declared on a city map. */
-export function collectLandmarkNightEffects(map: CityMap): DrawnLandmarkEffect[] {
+/** Collects and pre-meshes every landmark night effect declared on a city map, yielding between meshes. */
+export function* collectLandmarkNightEffectsInSteps(map: CityMap): WorkSteps<DrawnLandmarkEffect[]> {
   const effects: DrawnLandmarkEffect[] = [];
   for (const b of map.buildings) {
     const landmark = mapLandmark(map, b);
     const raw = landmark?.nightEffect?.(map, b);
     if (!raw) continue;
-    const sparklePhases = (raw.sparklePhases ?? []).map((solids) => {
+    const sparklePhases: CityMesh[] = [];
+    for (const solids of raw.sparklePhases ?? []) {
       const mesh = asMesh(solids);
       mesh.radius = radiusOf(mesh);
-      return mesh;
-    });
-    const beacon = raw.beacon
-      ? (() => {
-        const mesh = asMesh(raw.beacon.solids);
-        mesh.radius = radiusOf(mesh);
-        return { mesh, rpm: raw.beacon.rpm };
-      })()
-      : undefined;
+      sparklePhases.push(mesh);
+      yield;
+    }
+    let beacon: DrawnLandmarkEffect["beacon"];
+    if (raw.beacon) {
+      const mesh = asMesh(raw.beacon.solids);
+      mesh.radius = radiusOf(mesh);
+      beacon = { mesh, rpm: raw.beacon.rpm };
+      yield;
+    }
     if (!sparklePhases.length && !beacon) continue;
     effects.push({ at: raw.at, sparklePhases, sparkleMinutes: raw.sparkleMinutes ?? 5, ...(beacon && { beacon }) });
   }
   return effects;
 }
+
+/** Collects and pre-meshes every landmark night effect declared on a city map. */
+export const collectLandmarkNightEffects = (map: CityMap): DrawnLandmarkEffect[] =>
+  finishSteps(collectLandmarkNightEffectsInSteps(map));
 
 /** Evaluates active landmark night-effect TrafficItems for the current glow, simulated minute, and render tick. */
 export function activeLandmarkNightEffects(
