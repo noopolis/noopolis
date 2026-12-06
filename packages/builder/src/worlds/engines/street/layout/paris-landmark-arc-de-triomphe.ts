@@ -30,7 +30,6 @@ const SHADOW = LOOK.inlay;
 const BRONZE = "#4a4035";
 const FLAME_OUTER = "#ff9830";
 const FLAME_CORE = "#ffe896";
-const VAULT_GLOW = LOOK.lamp;
 
 interface ArcFrame {
   cx: number;
@@ -68,7 +67,7 @@ function drawVaultSpandrel(
   uShift: number, vShift: number,
 ): void {
   const segs = 10;
-  const glow = selfLit(VAULT_GLOW, true);
+  const glow = illuminated(LOOK.vault, true);
   const p3 = (along: number, y: number, across: number): Point3 =>
     axis === "u" ? f.at(uShift + along, y, vShift + across) : f.at(uShift + across, y, vShift + along);
 
@@ -129,7 +128,8 @@ export function drawArcDeTriomphe(m: CitySolids, _map: CityMap, b: MapBuilding):
   for (const su of [-1, 1] as const) {
     for (const sv of [-1, 1] as const) {
       f.box(m, su * pierMidU, 0, sv * pierMidV, pierW + metres(0.8), metres(2.0), pierD + metres(0.8), TRIM);
-      f.box(m, su * pierMidU, metres(2.0), sv * pierMidV, pierW, sideSpring - metres(2.0), pierD, STONE);
+      // Corner piers rise continuously from plinth (2 m) to upper pier mass (19 m), closing the spandrel corners.
+      f.box(m, su * pierMidU, metres(2.0), sv * pierMidV, pierW, metres(19.0) - metres(2.0), pierD, STONE);
       f.box(m, su * pierMidU, sideSpring, sv * pierMidV, pierW + metres(0.5), metres(1.1), pierD + metres(0.5), TRIM);
     }
     // Upper pier mass above the transverse side arch up to the entablature (19.0 m to 33.5 m).
@@ -155,8 +155,8 @@ export function drawArcDeTriomphe(m: CitySolids, _map: CityMap, b: MapBuilding):
   // 5. Continuous entablature, sculpted battle frieze, dentil cornice (33.5 m to 41.0 m) + golden night uplight.
   f.box(m, 0, entabY, 0, halfW * 2 + metres(1.2), metres(1.1), halfD * 2 + metres(1.2), TRIM);
   f.box(m, 0, entabY + metres(1.1), 0, halfW * 2 + metres(0.4), metres(4.0), halfD * 2 + metres(0.4), RELIEF);
-  // Subtle warm floodlight strip tucking under the main cornice.
-  f.box(m, 0, entabY + metres(5.1), 0, halfW * 2 + metres(0.7), metres(0.6), halfD * 2 + metres(0.7), selfLit(VAULT_GLOW, true));
+  // Subtle warm floodlight strip tucking under the main cornice (limestone by day, warm gold after dusk).
+  f.box(m, 0, entabY + metres(5.1), 0, halfW * 2 + metres(0.7), metres(0.6), halfD * 2 + metres(0.7), illuminated(TRIM, true));
   f.box(m, 0, entabY + metres(5.7), 0, halfW * 2 + metres(2.2), metres(1.8), halfD * 2 + metres(2.2), TRIM);
 
   // 6. Attic storey (41.0 m to 48.6 m) with 30 engraved circular shields set between pilasters.
