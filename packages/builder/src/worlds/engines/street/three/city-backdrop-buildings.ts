@@ -25,7 +25,7 @@ interface Gable { ux: number; uz: number; vc: number; half: number; eave: number
 // A pyramid roof (a spire or a turret): its apex over (x, z), its eave and rise.
 interface Spire { x: number; z: number; eave: number; rise: number }
 export interface Shell {
-  building: MapBuilding; floor: number; top: number; gable?: Gable; spire?: Spire; platform?: PlatformRoof; wall: Rgb; roof: Rgb; band: number;
+  building: MapBuilding; floor: number; top: number; capped?: boolean; gable?: Gable; spire?: Spire; platform?: PlatformRoof; wall: Rgb; roof: Rgb; band: number;
   style: FacadeStyleId; seed: number; area: number;
   // The mapped building whose parts overlap this one, or -1.
   group: number;
@@ -165,7 +165,7 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
     : GROUND_Y + Math.max(capped ? maxTop : building.top, building.base + 0.4);
   const outer = building.rings[0] ?? [], size = Math.abs(area(outer));
   const lower = !boat && building.base === 0 && ["house", "shop", "works"].includes(outline.use);
-  if (capped) return { building, floor, top, wall: wallColor(outline, seed, city, size), style: facadeStyle(outline),
+  if (capped) return { building, floor, top, capped: true, wall: wallColor(outline, seed, city, size), style: facadeStyle(outline),
     seed, area: size, group: part ? outline.index : -1, roof: pick(FLATS, seed >>> 5), band: lower ? floor + STOREY : -Infinity };
   const driven = resolveDataDrivenRoof(city, building, outline, floor, top, size, seed);
   if (driven) {
