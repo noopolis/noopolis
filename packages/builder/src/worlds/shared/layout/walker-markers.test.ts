@@ -50,7 +50,7 @@ describe("walker far markers", () => {
     const out = new Float32Array(DOT_INSTANCE_FLOATS * 2);
     const next = writeDotInstance(out, 0, 10, 0.7, -20, "coral", 0.85, false, false);
     assert.equal(next, DOT_INSTANCE_FLOATS);
-    assert.equal(out[3], CROWD_DOT_PX);
+    assert.ok(Math.abs(out[3]! - CROWD_DOT_PX) < 1e-6);
     assert.ok(Math.abs(out[4]! - GROUP_MARKER_RGB.coral[0]) < 1e-6);
     assert.equal(out[8], GROUP_MARKER_SHAPE.coral);
     assert.equal(out[9], 0);

@@ -4,7 +4,7 @@
 import { type Society } from "@noopolis/model";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import {
-  DOT_INSTANCE_FLOATS, cohortGroupColor, projectWalkerGroups, visibleGroundBounds,
+  DOT_INSTANCE_FLOATS, projectWalkerGroups, visibleGroundBounds,
   walkerGroupColor, walkerLod, writeDotInstance, type GroupColorKey,
 } from "../../../shared/layout/walker-markers.ts";
 import type { DotDraw } from "../../../shared/three/scene-frame.ts";
@@ -44,18 +44,8 @@ const MAX_CROWD_DRAW = 5000;
 const INITIAL_DOT_CAPACITY = 128;
 
 function populationVisuals(project: Society): { seed: string; groupCycle: GroupColorKey[] } {
-  const pop = project.population;
-  if (pop && typeof pop === "object" && Array.isArray(pop.groups) && pop.groups.length > 0) {
-    const cycle: GroupColorKey[] = [];
-    for (const group of pop.groups) {
-      if (typeof group.id === "string") cycle.push(cohortGroupColor(group.id));
-    }
-    return {
-      seed: typeof pop.seed === "string" && pop.seed ? pop.seed : project.id,
-      groupCycle: cycle.length ? cycle : ["coral", "coral", "gold", "green", "blue"],
-    };
-  }
-  return { seed: project.id, groupCycle: ["coral", "coral", "gold", "green", "blue"] };
+  const seed = project.population ? `${project.id}:${project.population}` : project.id;
+  return { seed, groupCycle: ["coral", "coral", "gold", "green", "blue"] };
 }
 
 function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
