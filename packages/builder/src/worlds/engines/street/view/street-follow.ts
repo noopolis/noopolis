@@ -273,7 +273,7 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     follow,
     pick,
     position: () => (active && !waiting ? lastAt : undefined),
-    agentPoint: () => (active && !waiting ? lastAgentPoint : undefined),
+    agentPoint: () => (active && !waiting && (!insidePlace || ui.cityTarget === insidePlace.id) ? lastAgentPoint : undefined),
     get active() { return active; },
   };
 }
