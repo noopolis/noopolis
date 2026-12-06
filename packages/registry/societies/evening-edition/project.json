@@ -47,7 +47,7 @@
       }
     ],
     "worldFiles": {
-      "board/Simfile": "simfile_version: \"0.1\"\nname: bus-stop-bulletin\nspawnfile: ../Spawnfile\nclock:\n  seed: evening-edition\n  tick: 1s\nworld:\n  id: district\n  grants:\n    dial:\n      entity: entity:dial\n      senses:\n        - sense:stop-board\n      affordances: []\n",
+      "board/Simfile": "simfile_version: \"0.2\"\nname: bus-stop-bulletin\nspawnfile: ../Spawnfile\nclock:\n  seed: evening-edition\n  tick: 1s\nworld:\n  id: district\nactors:\n  dial:\n    policy: agent\n    entity: entity:dial\n    senses:\n      - sense:stop-board\n",
       "reader/follows.yaml": "follows:\n  - id: press\n    remote_base_url: http://127.0.0.1:48161\n    remote_network_id: press-wire\n    rooms:\n      - bulletin\n    visibility: private\n"
     }
   }

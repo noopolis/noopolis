@@ -13,7 +13,8 @@ export interface Follow {
 }
 // The bus-stop board's Simfile, as far as the Bulletin page reads it.
 export interface BoardWorld {
-  world: { id: string; grants: Record<string, { entity?: string; senses?: string[] }> };
+  world: { id: string };
+  actors: Record<string, { policy?: string; entity?: string; access?: string; senses?: string[]; affordances?: string[] }>;
   [field: string]: unknown;
 }
 
@@ -34,7 +35,7 @@ export const producer: Person = present(bulletinSociety.people.find((p) => p.id 
 export const follow: Follow = present(bulletinSociety.follows?.find(isFollow), "follow");
 export const mirror = follow.id + "." + room.id;
 export const board: BoardWorld = parse(present(bulletinSociety.worldFiles?.["board/Simfile"], "board/Simfile"));
-export const reader: Person = present(bulletinSociety.people.find((p) => Object.hasOwn(board.world.grants, p.id)), "reader");
+export const reader: Person = present(bulletinSociety.people.find((p) => Object.hasOwn(board.actors, p.id)), "reader");
 export const yamlText = (value: unknown): string => stringify(value, { lineWidth: 0 });
 
 export function bulletinFiles(): ProjectFiles {

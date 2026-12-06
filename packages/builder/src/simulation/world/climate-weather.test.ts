@@ -8,7 +8,7 @@ const { createSession } = await loadEngine();
 
 // Run the climate generator alone through the bundled Simfile engine.
 function run(preset: ClimatePreset, tick: number, ticks: number, seed: string, each: (sample: SimSample) => void, day = 0): void {
-  const world = { simfile_version: "0.1", name: "climate", clock: { seed, tick: "1s", sim_per_tick: tick + "s" },
+  const world = { simfile_version: "0.2", name: "climate", clock: { seed, tick: "1s", sim_per_tick: tick + "s" },
     ...climateDeclarations(preset, { tick, day, hour: 0 }) };
   const input: SessionInput = { settings: { version: 1, world: "Simfile", ticks, startMinute: 0, warnings: [], worldOnly: true },
     world: JSON.stringify(world), manifests: {}, seed, organizationRoot: "", publicVariables: [], places: {} };

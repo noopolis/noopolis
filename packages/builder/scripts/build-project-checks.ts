@@ -22,6 +22,7 @@ export async function buildProjectChecks(): Promise<void> {
       contents: [
         'export { parse, stringify } from "yaml";',
         'export { effectiveConnections } from "./src/project/access.ts";',
+        'export { simfileAgentIds, upgradeSimfileWorld } from "./src/project/simfile.ts";',
         'export { simulationSource, teamDirectory } from "./src/project/project-config.ts";',
       ].join("\n"),
       // The model's source, read as data: the checks carry the same functions the export used.

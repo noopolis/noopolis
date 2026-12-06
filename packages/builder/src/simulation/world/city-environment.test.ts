@@ -79,7 +79,7 @@ test("a supplied world keeps its own duration, clock and forecast, including an 
   const source: Society = canalWard(1);
   source.liveSession = { ticks: 4, startMinute: 510 };
   const actor = must(source.people[0]).id;
-  const native: SimWorld = { simfile_version: "0.1", name: "native", spawnfile: "./Spawnfile",
+  const native: SimWorld = { simfile_version: "0.2", name: "native", spawnfile: "./Spawnfile",
     clock: { seed: "handwritten", tick: "7s", sim_per_tick: "90s" },
     places: { yard: { label: "Courtyard" } }, presence: { [actor]: "yard" },
     variables: { weather_rain: { scope: "global", initial: .13, range: "0..1" } } };

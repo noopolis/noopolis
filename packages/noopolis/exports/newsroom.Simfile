@@ -1,4 +1,4 @@
-simfile_version: "0.1"
+simfile_version: "0.2"
 name: newsroom-press-check
 spawnfile: ../../Spawnfile
 clock: {seed: evening-edition, tick: 1m}

@@ -13,6 +13,8 @@ import * as nativeChecks from "./native.mjs";
 
 /**
  * @typedef {{ parse: typeof import("yaml").parse, effectiveConnections: typeof import("../src/core/access.js").effectiveConnections,
+ *   simfileAgentIds: (world: { actors?: Record<string, unknown>, world?: Record<string, unknown> }) => string[],
+ *   upgradeSimfileWorld: <T extends Record<string, unknown>>(world: T) => T,
  *   simulationSource: typeof import("../src/core/project-config.js").simulationSource,
  *   teamDirectory: typeof import("../src/core/project-config.js").teamDirectory }} Support
  * @typedef {{ id: string, mode?: string, leadId?: string, parentId?: string | null, networks?: unknown[] }} Group
@@ -22,7 +24,7 @@ const support = /** @type {Support} */ (bundled);
 const { native } = /** @type {typeof import("./native-checks.mjs")} */ (nativeChecks);
 
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
-const { parse, effectiveConnections, simulationSource, teamDirectory } = support;
+const { parse, effectiveConnections, simfileAgentIds, upgradeSimfileWorld, simulationSource, teamDirectory } = support;
 const { society } = JSON.parse(readFileSync(path.join(root, "noopolis.json"), "utf8"));
 const groups = society.rootGroupId ? society.teams : [society, ...society.teams];
 /** @param {Group} group */
@@ -194,9 +196,12 @@ function linkedAgents(base, ref) {
 
 for (const name of worldFiles) test(name + " binds its clock and world grants to the intended organization", () => {
   const world = readYaml(root, name);
-  const design = parse(society.worldFiles?.[name] ?? simulationSource(society));
+  const design = upgradeSimfileWorld(parse(society.worldFiles?.[name] ?? simulationSource(society)));
+  assert.equal(world.simfile_version, "0.2", "Simfile version");
+  assert.equal(world.world?.grants, undefined, "Legacy world.grants present");
   assert.deepEqual(world.clock, design.clock, "Simulation clock");
-  assert.deepEqual(world.world?.grants || {}, design.world?.grants || {}, "World grants changed");
+  assert.deepEqual(world.access || {}, design.access || {}, "World access sets changed");
+  assert.deepEqual(world.actors || {}, design.actors || {}, "World actors changed");
   for (const key of ["places", "presence", "routes"])
     assert.deepEqual(world[key] || {}, design[key] || {}, "World " + key + " changed");
   const places = new Set(Object.keys(world.places || {}));
@@ -208,7 +213,7 @@ for (const name of worldFiles) test(name + " binds its clock and world grants to
   assert.equal(world.spawnfile, design.spawnfile, "Linked organization changed");
   if (world.spawnfile !== undefined) {
     const agents = linkedAgents(path.dirname(inside(root, name)), world.spawnfile);
-    for (const id of Object.keys(world.world?.grants || {}))
+    for (const id of simfileAgentIds(world))
       assert.ok(agents.has(id), "World grant refers to an unknown agent: " + id);
   }
 });

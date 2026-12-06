@@ -286,3 +286,38 @@ test("idle close-ups interpolate the observed clock while a still overview stays
   assert.equal(sample(1), after);
   assert.equal(frameTransition(before, { ...after, loop: 1 }, true), null);
 });
+
+test("the bundled browser engine runs Simfile 0.2 actors and access sets and refuses agent actors without a cast", () => {
+  const project: Society = registryWorld("organization/press-shift");
+  found(project.worldFiles).Simfile = stringify({
+    simfile_version: "0.2",
+    name: "press-access",
+    spawnfile: "./Spawnfile",
+    clock: { seed: "press-02", tick: "15s" },
+    places: { desk: { label: "Copy desk" }, press: { label: "Print works" } },
+    presence: { mara: "desk", kit: "desk" },
+    access: { floor: { senses: ["sense:here"], affordances: ["affordance:go"] } },
+    actors: {
+      kit: { policy: "agent", access: "floor", entity: "entity:kit", senses: ["sense:press-lamp"] },
+      mara: { policy: "agent", entity: "entity:mara", senses: ["sense:edition-board"] },
+    },
+    world: { id: "newsroom" },
+  });
+  project.liveDecisions = [];
+  project.liveSession = { ticks: 3 };
+  const { ticks } = run(project);
+  assert.equal(ticks.length, 3);
+  assert.deepEqual(at(ticks, 0).sample.occupancy.desk?.sort(), ["kit", "mara"]);
+
+  const empty = blankProject("Seated mind");
+  empty.worldFiles = {
+    Simfile: stringify({
+      simfile_version: "0.2",
+      name: "seated-mind",
+      clock: { seed: "mind", tick: "1s" },
+      world: { id: "forum" },
+      actors: { dial: { policy: "agent", entity: "entity:dial", senses: ["sense:stop-board"] } },
+    }),
+  };
+  assert.throws(() => projectFiles(empty), /Add the agents named in this simulation/);
+});
