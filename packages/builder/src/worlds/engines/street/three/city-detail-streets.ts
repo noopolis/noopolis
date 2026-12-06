@@ -7,8 +7,9 @@ import {
   WAY_BRIDGE, WAY_CYCLE_LANE, WAY_ONEWAY, WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT, type WayKind,
 } from "../layout/city-map-format.ts";
 import type { MapWay } from "../layout/city-map-data.ts";
+import { CYCLE_LANE_WIDTH, SIDEWALK_WIDTH, wayHalfWidth } from "../layout/city-map-way-width.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
-import { backdropWayWidth, ribbonEdges } from "./city-backdrop-lines.ts";
+import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { type BackdropSink, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
 import { edgeFace, lerp2, pieces } from "./city-detail-parts.ts";
 import { DRIVABLE, type DetailIndex, type Line, type TileItems } from "./city-detail-index.ts";
@@ -34,8 +35,9 @@ export interface WayProfile {
 
 // Each kind's carriageway a hair over the last, so the raised parts stand on the highest.
 const LIFT: Record<WayKind, number> = { main: 0, busway: 1, street: 2, service: 3, pedestrian: 4, cycleway: 5, footway: 6, steps: 7 };
-export const SIDEWALK_WIDTH = 0.72, KERB_WIDTH = 0.07;
-const CYCLE_LANE = 0.62, LINE = 0.028;
+export { SIDEWALK_WIDTH };
+export const KERB_WIDTH = 0.07;
+const LINE = 0.028;
 const SURFACE = 0.006, SURFACE_STEP = 0.0003, PAINT_Y = 0.0105;
 // How finely a kerb's face is cut where it crosses another carriageway.
 const KERB_PIECE = 0.4;
@@ -46,19 +48,13 @@ export const SIDEWALK_Y = WALK_Y - 0.001;
 export function wayProfile(way: MapWay): WayProfile {
   const { kind, flags } = way, bridge = !!(flags & WAY_BRIDGE), oneway = !!(flags & WAY_ONEWAY), drivable = DRIVABLE.has(kind);
   const lanes = way.lanes ?? (kind === "main" ? 2 : kind === "busway" && !oneway ? 2 : 1);
-  const cycle = drivable && flags & WAY_CYCLE_LANE ? CYCLE_LANE : 0;
-  const usual: Record<WayKind, number> = {
-    main: lanes * 1.3, busway: lanes * 1.3, street: oneway ? 1.5 : 2.1, service: 1.3, pedestrian: 2.6,
-    cycleway: oneway ? 0.85 : 1.1, footway: 0.75, steps: 0.8,
-  };
-  let width = way.width ?? usual[kind] + 2 * cycle;
-  width = Math.max(0.6, Math.min(7, width));
-  if (bridge) width = Math.min(width, backdropWayWidth(kind) - 0.3);
+  const cycle = drivable && flags & WAY_CYCLE_LANE ? CYCLE_LANE_WIDTH : 0;
+  const half = wayHalfWidth(way), width = half * 2;
   const sides = flags & (WAY_SIDEWALK_LEFT | WAY_SIDEWALK_RIGHT), base = bridge ? BRIDGE_Y : WAY_Y;
   const kerbs: readonly [boolean, boolean] = !drivable || bridge ? [false, false]
     : sides ? [!!(flags & WAY_SIDEWALK_LEFT), !!(flags & WAY_SIDEWALK_RIGHT)]
     : kind === "main" || kind === "street" ? [true, true] : [false, false];
-  return { half: width / 2, y: base + SURFACE + SURFACE_STEP * LIFT[kind], paint: base + PAINT_Y, kerbs, mapped: !!sides,
+  return { half, y: base + SURFACE + SURFACE_STEP * LIFT[kind], paint: base + PAINT_Y, kerbs, mapped: !!sides,
     cycle: width > 2 * cycle + 0.8 ? cycle : 0, lanes, oneway, drivable };
 }
 

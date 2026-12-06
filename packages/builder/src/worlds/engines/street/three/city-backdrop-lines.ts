@@ -1,5 +1,6 @@
 // The linear solids of the Amsterdam backdrop: the low parapets along every bridge and the elms, and the ribbon edges
 // the ground (city-ground*.ts) and the street detail lay their strips along.
+import { DECK_WIDTHS } from "../layout/city-map-way-width.ts";
 import { BRIDGE_Y, GROUND_Y } from "../layout/city-map-levels.ts";
 import { WAY_BRIDGE, WAY_TUNNEL, type WayKind } from "../layout/city-map-format.ts";
 import type { MapWay } from "../layout/city-map-data.ts";
@@ -9,10 +10,6 @@ import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { hashOf, rgb, wallLight, type BackdropSink } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
 
-// How wide a bridge deck of each kind of way is, between its parapets, in units.
-const DECK_WIDTHS: Record<WayKind, number> = {
-  main: 3.2, busway: 2.2, street: 2.2, service: 1.4, pedestrian: 2.4, cycleway: 0.9, footway: 0.9, steps: 0.9,
-};
 export const backdropWayWidth = (kind: WayKind): number => DECK_WIDTHS[kind];
 const PARAPET = rgb("#3a3230"), FLORENCE_PARAPET = rgb("#8c7d6b"), PARIS_PARAPET = rgb("#8f877b"), PARAPET_HEIGHT = 0.35, PARAPET_THICK = 0.12;
 const TRUNK = rgb("#3b3029");
