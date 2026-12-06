@@ -91,6 +91,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   // Any map building opens for a look inside; it lives while the view points at it.
   const visits = streetMapVisits(city, id => floors.forget(id)), floors = cityFloorView(space, ui, visits.owners(mesh), draw, signal, visitUnit, () => { closeInterior(); });
   let camera: SceneCamera | undefined, worldFit = 1, overlay: StreetOverlay | null | undefined, target: StreetBuilding | undefined;
+  // Buildings faded in front of a followed agent; clicks pass through them even when no floor is open.
+  let fadedIds: ReadonlySet<string> | undefined;
   let site: StreetSite | undefined, district: NavigatedDistrict<StreetDistrict> | null | undefined, room: NavRoom | undefined;
   let tour: CityTour | null | undefined, tourEvents: AbortController | undefined, reframing = false;
   const tip = streetTooltip(space, signal, project, live.vehicleAt, (x, y) => live.editingStreet || live.districtAt(x, y) || target || !camera
@@ -195,6 +197,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     const drawnFloor = floors.drawFloor(near, leaving ? leaving.inside.index : floorIndex(near), view, streetScale, forceOpen, agentPt);
     const activeFocus = drawnFloor?.focus ?? (agentPt ? { ring: [], floor: agentPt[1], agent: agentPt } : null);
     const occluders = occludingBuildings(buildings, view, activeFocus, drawnFloor?.id);
+    fadedIds = occluders.spans.length ? occluders.ids : undefined;
     overlay = drawnFloor && occluders.spans.length
       ? { ...drawnFloor, ghostSpans: occluders.spans, ghostIds: occluders.ids }
       : drawnFloor;
@@ -361,7 +364,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   return {
     draw, resize: draw, select: updateSelection, fit, zoom,
     // The place, district or traveller under a point in canvas pixels.
-    pick: ({ x, y }: WorldPoint): string | null => { const actor = live.actorAt(x, y); return live.districtAt(x, y) || actorId(actor) || (camera && placeAt(mesh, camera, x, y, overlay)) || null; },
+    pick: ({ x, y }: WorldPoint): string | null => { const actor = live.actorAt(x, y); return live.districtAt(x, y) || actorId(actor) || (camera && placeAt(mesh, camera, x, y, overlay ?? (fadedIds ? { layers: [], ghostIds: fadedIds } : null))) || null; },
     focus: (id: string) => { go(id, null, null, false); },
     follow(id: string): boolean { return !follow.active && destinations.some(p => p.id === id) && go(id, ui.selected); },
     followAgent(id: string, name?: string): boolean {
