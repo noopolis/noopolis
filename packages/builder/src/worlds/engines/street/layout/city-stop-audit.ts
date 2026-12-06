@@ -1,0 +1,69 @@
+// Real-mesh clearance auditor for transit stop furniture and waiting poses on real-city maps.
+// Used by unit tests and `pnpm city:verify`. Pure layout geometry (no three.js, no DOM).
+import type { CityMap } from "./city-map-data.ts";
+import { stopClearanceIndex, STOP_MAX_BOARDING_REACH, type ClearanceKind } from "./city-stop-clearance.ts";
+import type { StreetScene } from "./street-scene.ts";
+
+export interface StopAuditViolation {
+  id: string;
+  reasons: ClearanceKind[];
+  reach?: number;
+  walkReasons?: ClearanceKind[];
+}
+
+export interface StopAuditReport {
+  total: number;
+  violations: StopAuditViolation[];
+}
+
+/** Audits every furnished `@station/*` and `@stop/*` mesh and waiting point in `scene` against the city map. */
+export function auditSceneStops(map: CityMap, scene: StreetScene): StopAuditReport {
+  const index = stopClearanceIndex(map);
+  const violations: StopAuditViolation[] = [];
+  const footprints: { id: string; minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
+  let total = 0;
+
+  for (const [id, owner] of scene.mesh.owners) {
+    if (!/^@(station|stop)\//.test(id)) continue;
+    total++;
+    const minX = owner.min[0] ?? 0, maxX = owner.max[0] ?? 0;
+    const minZ = owner.min[2] ?? 0, maxZ = owner.max[2] ?? 0;
+    const reasons = new Set<ClearanceKind>();
+
+    for (const face of owner.faces) {
+      const pts = face.points;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i]!, b = pts[(i + 1) % pts.length]!;
+        const ax = a[0] ?? 0, az = a[2] ?? 0, bx = b[0] ?? 0, bz = b[2] ?? 0;
+        const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.35));
+        for (let s = 0; s < steps; s++) {
+          const t = s / steps;
+          for (const kind of index.pointViolations(ax + (bx - ax) * t, az + (bz - az) * t, 0)) reasons.add(kind);
+        }
+      }
+    }
+
+    for (const other of footprints) {
+      if (minX < other.maxX && maxX > other.minX && minZ < other.maxZ && maxZ > other.minZ) {
+        reasons.add("stop");
+      }
+    }
+    footprints.push({ id, minX, maxX, minZ, maxZ });
+
+    const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+    const station = scene.transit?.stations.get(id);
+    const reach = station ? Math.hypot(cx - station.ride[0], cz - station.ride[2]) : undefined;
+    const reachFail = reach !== undefined && reach > STOP_MAX_BOARDING_REACH;
+    const walkReasons = station ? index.pointViolations(station.walk[0], station.walk[2], 0) : [];
+
+    if (reasons.size || reachFail || walkReasons.length) {
+      violations.push({
+        id,
+        reasons: [...reasons],
+        ...(reachFail && { reach }),
+        ...(walkReasons.length > 0 && { walkReasons }),
+      });
+    }
+  }
+  return { total, violations };
+}
