@@ -10,6 +10,7 @@ import { citySoftwarePainter } from "./city-software-painter.ts";
 import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/robot-body-render.ts";
 import { qualityProfile } from "../three/quality.ts";
 import { trafficVisible } from "../layout/traffic-render.ts";
+import type { SunLight } from "../layout/city-lighting.ts";
 import type { AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span } from "../three/scene-frame.ts";
 import { sceneRenderer } from "../three/scene-renderer.ts";
 import type { TileStats } from "../three/map-tiles.ts";
@@ -63,10 +64,16 @@ const neutral: SceneLighting = { gain: [1, 1, 1], glow: 0 };
 
 const vec3 = ([x = 0, y = 0, z = 0]: Point): Vec3 => [x, y, z];
 
+function isSunLight(value: unknown): value is SunLight {
+  return !!value && typeof value === "object" && "direction" in value && "shadowDirection" in value && "color" in value && "ambient" in value;
+}
+
 function lightingOf(value: unknown): SceneLighting {
   if (!value || typeof value !== "object" || !("gain" in value) || !("glow" in value)) return neutral;
   const { gain, glow } = value;
-  return Array.isArray(gain) && typeof glow === "number" ? { gain: [Number(gain[0]), Number(gain[1]), Number(gain[2])], glow } : neutral;
+  if (!Array.isArray(gain) || typeof glow !== "number") return neutral;
+  const sun = "sun" in value && isSunLight(value.sun) ? value.sun : undefined;
+  return { gain: [Number(gain[0]), Number(gain[1]), Number(gain[2])], glow, ...(sun ? { sun } : {}) };
 }
 
 export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {

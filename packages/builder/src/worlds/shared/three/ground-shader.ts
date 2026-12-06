@@ -7,6 +7,7 @@
 
 import { lightChunk } from "./light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
+import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 
 export const groundFloats = 7;
 export const groundLayout = [["position", 3], ["color", 3], ["surface", 1]] as const;
@@ -35,6 +36,7 @@ out vec3 world;
 flat out float code;
 flat out vec2 grain;
 ${skyVertexChunk(true)}
+${sunVertexChunk()}
 void main(){
   code=floor(surface);
   float angle=fract(surface)*3.14159265;
@@ -42,6 +44,7 @@ void main(){
   albedo=color;
   world=position;
   skyVertex(position);
+  sunVertex(position);
   gl_Position=projectionMatrix*modelMatrix*vec4(position,1.);
 }`;
 
@@ -59,6 +62,7 @@ uniform float viewTilt;
 out vec4 fragColor;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
+${sunFragmentChunk()}
 float hash(vec2 p){
   uvec2 q=uvec2(ivec2(floor(p))+ivec2(1<<20));
   uint h=q.x*1597334677u^q.y*3812015801u;
@@ -120,10 +124,17 @@ void main(){
   vec3 c=albedo;
   // Grain finer than a pixel is left out: it would only shimmer.
   float n=noise(p*1.7),fine=px<.06?mix(noise(p*23.),.5,smoothstep(.02,.06,px)):.5;
+  float waveDx=0.,waveDz=0.;
   if(code<.5){
     c*=.94+.08*n+.04*fine;
   }else if(code<1.5){
     float wave=noise(vec2(p.x*1.3+p.y*.4,p.y*3.2))*.6+noise(p*7.)*.4;
+    if(sunShadowParams.x>=-0.5){
+      float wx=noise(vec2((p.x+.08)*1.3+p.y*.4,p.y*3.2))*.6+noise((p+vec2(.08,0.))*7.)*.4;
+      float wz=noise(vec2(p.x*1.3+(p.y+.08)*.4,(p.y+.08)*3.2))*.6+noise((p+vec2(0.,.08))*7.)*.4;
+      waveDx=(wx-wave)*12.;
+      waveDz=(wz-wave)*12.;
+    }
     c*=.9+.16*wave;
   }else if(code<2.5){
     float blades=noise(vec2(u.x*40.,u.y*6.));
@@ -177,12 +188,16 @@ void main(){
   }else if(code<15.5){
     c*=.85+.3*fine;
   }
-  vec3 lit=c*daylightGain;
+  float shadowVis=1.;
+  vec3 lit=sunShade(c,vec3(0.,1.,0.),true,shadowVis);
   vec2 lamp=lightAt(world);
-  if(code>.5&&code<1.5&&lightOn>0.){
-    // Water takes none of the light the lamps throw on the ground: it stays dark and mirrors the lights themselves.
-    lit+=lampLight(mirrored(p,px))*nightGlow;
-    lamp=vec2(0.);
+  if(code>.5&&code<1.5){
+    lit=waterSunReflection(lit,waveDx,waveDz,viewAway,viewTilt,shadowVis);
+    if(lightOn>0.){
+      // Water takes none of the light the lamps throw on the ground: it stays dark and mirrors the lights themselves.
+      lit+=lampLight(mirrored(p,px))*nightGlow;
+      lamp=vec2(0.);
+    }
   }
   lit+=c*lampLight(lamp)*nightGlow;
   fragColor=vec4(skyTint(lit),1.);

@@ -10,24 +10,30 @@ import {
 import { facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import { groundFragmentShader, groundVertexShader } from "./ground-shader.ts";
 import { sceneFragmentShader, sceneInkShader, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
+import { sunVertexChunk } from "./sun-chunks.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 
-const vertexShader = `attribute vec3 position;
-attribute vec3 color;
-attribute float particleAlpha;
+const vertexShader = `precision highp float;
+in vec3 position;
+in vec3 color;
+in float particleAlpha;
 uniform mat4 projectionMatrix;
 uniform mat4 modelMatrix;
-varying float coverage;
-varying vec3 lightPoint;
+out float coverage;
+out vec3 lightPoint;
 ${trafficAttributes}
 ${sceneInkShader}
-${skyVertexChunk(false)}
+${skyVertexChunk(true)}
+${sunVertexChunk()}
 void main(){
-  vec3 world=trafficPass?worldPoint(position):position;
+  vec3 local=trafficPass?worldPoint(position):position;
+  vec4 world4=modelMatrix*vec4(local,1.0);
+  vec3 world=world4.xyz;
   skyVertex(world);
+  sunVertex(world);
   lightPoint=world;
   coverage=particleAlpha;
-  gl_Position=projectionMatrix*modelMatrix*vec4(world,1.0);
+  gl_Position=projectionMatrix*world4;
   sceneInk(color);
 }`;
 
@@ -115,7 +121,7 @@ export class SceneMaterials {
   ghost(lines = false): RawShaderMaterial {
     return this.cached("ghost/" + lines, () => {
       const material = this.create({ ...GHOST_BLEND });
-      this.set(material, { opacity: lines ? GHOST_LINES : GHOST_FILL });
+      this.set(material, { opacity: lines ? GHOST_LINES : GHOST_FILL, sunReceive: 0 });
       return material;
     });
   }
@@ -134,7 +140,7 @@ export class SceneMaterials {
         blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor, depthWrite: false,
       });
       material.uniforms.daylightGain = { value: [1, 1, 1] };
-      this.set(material, { atmospherePass: pass });
+      this.set(material, { atmospherePass: pass, sunReceive: 0 });
       return material;
     });
   }
@@ -182,9 +188,9 @@ export class SceneMaterials {
   private create(state: Partial<Pick<RawShaderMaterial, "depthFunc" | "blending" | "blendSrc" | "blendDst" | "blendSrcAlpha" |
     "blendDstAlpha" | "colorWrite" | "depthWrite" | "side">>): RawShaderMaterial {
     const material = new RawShaderMaterial({
-      vertexShader, fragmentShader: sceneFragmentShader,
+      vertexShader, fragmentShader: sceneFragmentShader, glslVersion: GLSL3,
       uniforms: {
-        daylightGain: this.gain, nightGlow: this.glow,
+        daylightGain: this.gain, nightGlow: this.glow, sunReceive: { value: 1 },
         opacity: { value: 1 }, trafficPass: { value: false }, atmospherePass: { value: 0 }, ...this.sky,
       },
       side: DoubleSide, blending: NoBlending, depthFunc: LessEqualDepth, transparent: false,
