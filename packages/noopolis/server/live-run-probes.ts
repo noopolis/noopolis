@@ -148,7 +148,7 @@ async function sampleMemoryUsedBytes(totalBytes: number): Promise<number> {
 }
 
 async function detectDocker(): Promise<DockerInfo> {
-  const res = await runExec("docker", ["info", "--format", "{{.ServerVersion}}"], 1500);
+  const res = await runExec("docker", ["info", "--format", "{{.ServerVersion}}"], 3500);
   if (res.ok) {
     const version = res.stdout.trim();
     return { installed: true, running: true, ...(version ? { version } : {}) };
@@ -166,7 +166,7 @@ async function sampleContainers(): Promise<ContainerStats> {
 }
 
 async function probeClaudeAuth(): Promise<AuthProbe> {
-  const res = await runExec("claude", ["auth", "status"], 1500);
+  const res = await runExec("claude", ["auth", "status"], 3500);
   if (res.notFound) {
     return { id: "claude-code", label: "Claude Code", installed: false, loggedIn: false, detail: "CLI not found" };
   }
@@ -186,7 +186,7 @@ async function probeClaudeAuth(): Promise<AuthProbe> {
 }
 
 async function probeCodexAuth(): Promise<AuthProbe> {
-  const res = await runExec("codex", ["login", "status"], 1500);
+  const res = await runExec("codex", ["login", "status"], 3500);
   if (res.notFound) {
     return { id: "codex", label: "Codex", installed: false, loggedIn: false, detail: "CLI not found" };
   }
@@ -292,8 +292,8 @@ export function createDefaultProbes(): LiveRunProbes {
     },
     async detectClis() {
       const [sf, sim] = await Promise.all([
-        runExec("spawnfile", ["--version"], 1500),
-        runExec("simfile", ["--version"], 1500),
+        runExec("spawnfile", ["--version"], 4000),
+        runExec("simfile", ["--version"], 4000),
       ]);
       const version = (res: ExecResult): string | undefined => {
         const line = res.stdout.trim().split(/\r?\n/u)[0]?.trim();
