@@ -100,7 +100,8 @@ for (const { label, visual, includeParking } of [
     const { createSession } = await import(pathToFileURL(module).href) as Engine;
     const run = createSession(opened), frames = Array.from({ length: 28 }, () => run.step().frame);
     assert.deepEqual(frames[0]?.vehicles.find(v => v.id === car)?.at, world.bodies[car]?.at);
-    const driver = frames[2]?.agents.find(a => a.id === "spindle-003");
+    // Departure fires at tick 3 under the 5s/tick 15s lead time (DEFAULT_STREET_LEAD_MINUTES = 0.25).
+    const driver = frames[3]?.agents.find(a => a.id === "spindle-003");
     assert.equal(driver?.mode, "car");
     assert.deepEqual([driver?.fromParking, driver?.toParking], [parking?.[car]?.[home], parking?.[car]?.[work]]);
     const parkedAtWork = frames.flatMap(f => f.vehicles).find(v => v.id === car && v.place === work);
