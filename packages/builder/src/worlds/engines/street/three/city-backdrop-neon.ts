@@ -5,7 +5,7 @@
 // neon and LED colours after dusk without touching shared GLSL shaders.
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { FacadeStyle, packFacade } from "../../../shared/three/facade-shader.ts";
-import type { TokyoBuildingProfile } from "../layout/tokyo-building-kind.ts";
+import type { CityBuildingProfile } from "../layout/city-streetscape.ts";
 import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 
 const NEON_COLORS: readonly Rgb[] = [
@@ -97,7 +97,7 @@ export function drawTokyoShopfront(
   b: Point2,
   floor: number,
   top: number,
-  profile: TokyoBuildingProfile,
+  profile: CityBuildingProfile,
   seed: number,
   isNightFront: boolean,
 ): void {
@@ -195,7 +195,7 @@ export function drawTokyoKanban(
   b: Point2,
   floor: number,
   top: number,
-  profile: TokyoBuildingProfile,
+  profile: CityBuildingProfile,
   seed: number,
   isNightFront: boolean,
 ): void {
@@ -205,7 +205,7 @@ export function drawTokyoKanban(
   const h = hashOf(seed);
 
   // 1. Segmented horizontal shopfront neon fascia panels above ground level.
-  if (isNightFront || profile.zone === "ginza" || (h & 1) === 0) {
+  if (isNightFront || profile.commercialZone || (h & 1) === 0) {
     const panels = Math.max(1, Math.min(3, Math.floor(len / 2.6)));
     const inset = 0.16, span = len - inset * 2;
     if (span > 0.8) {
@@ -227,7 +227,7 @@ export function drawTokyoKanban(
 
   // 2. Stacked vertical projecting tate-kanban / sode-kanban lightboxes on every floor.
   if (top - floor >= 3.0 && len >= 1.6) {
-    const dense = isNightFront || profile.zone === "ginza";
+    const dense = isNightFront || profile.commercialZone;
     const columns = dense && len >= 4.2 ? 2 : 1;
     const maxY = Math.min(top - 0.16, floor + 12.5);
     const outNear = 0.10;
@@ -279,8 +279,8 @@ export function drawTokyoKanban(
     }
   }
 
-  // 3. Upper-floor horizontal tenant banner on taller Ginza / Yurakucho / Kanda zakkyo blocks.
-  if ((isNightFront || profile.zone === "ginza") && top - floor >= 5.2 && len >= 3.2 && (h & 3) !== 0) {
+  // 3. Upper-floor horizontal tenant banner on taller commercial/zakkyo blocks.
+  if ((isNightFront || profile.commercialZone) && top - floor >= 5.2 && len >= 3.2 && (h & 3) !== 0) {
     const out = 0.10, s0 = len * 0.14, s1 = len * 0.86;
     const y0 = Math.min(top - 1.3, floor + 4.1);
     const y1 = Math.min(top - 0.3, y0 + 0.92);

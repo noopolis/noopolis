@@ -7,6 +7,7 @@
 import type { CityMap, MapBuilding, MapCover } from "../layout/city-map-data.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import type { LightMap, TileBox } from "../../../shared/three/map-tiles.ts";
+import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { nightWindowFrontsInSteps } from "../layout/city-map-night-windows.ts";
 import { DetailIndex } from "./city-detail-index.ts";
 import { skippedBuilding } from "./city-backdrop-buildings.ts";
@@ -75,8 +76,9 @@ export class BackdropIndex {
     this.skip = skip;
     const [l, r, n, f] = map.bounds;
     [this.left, this.near, this.width, this.depth] = [l, n, r - l, f - n];
-    // A landmark's model may rise over its mapped parts (a spire's vane), and Tokyo rooftops carry tanks and billboards.
-    this.top = Math.max(cityLandmarkTop(map.city), map.buildings.reduce((high, b) => Math.max(high, b.top), 0)) + (map.city === "tokyo" ? 3 : 0);
+    const streetscape = cityStreetscape(map.city);
+    // A landmark's model may rise over its mapped parts (a spire's vane), and dressed rooftops carry tanks/billboards.
+    this.top = Math.max(cityLandmarkTop(map.city), map.buildings.reduce((high, b) => Math.max(high, b.top), 0)) + (streetscape?.rooftopHeadroom ?? 0);
     this.steps = this.work();
   }
 
@@ -127,7 +129,7 @@ export class BackdropIndex {
   readonly coverAt: CoverAt = (x, z) => coverLookup(this.covers.get(Math.floor(x / COVER_CELL) + "/" + Math.floor(z / COVER_CELL)) ?? [])(x, z);
 
   private *work(): Generator<void, void> {
-    const { map } = this;
+    const { map } = this, overhangPad = cityStreetscape(map.city)?.overhangPad ?? 0;
     for (let at = 0; at < map.buildings.length; at += CHUNK) {
       for (const building of map.buildings.slice(at, at + CHUNK)) {
         const house = this.drawsHouse(building), block = this.drawsBlock(building);
@@ -138,7 +140,7 @@ export class BackdropIndex {
           // The part that draws a landmark's whole model makes room in its tile for all of it.
           const whole = landmarkOwner(this.map, building, this.outlineOf(building));
           const [l, r, n, f] = whole && drawsLandmark(building, whole) ? whole.box : building.box;
-          const pad = whole && drawsLandmark(building, whole) ? 1.5 : map.city === "tokyo" ? 1.2 : 0;
+          const pad = whole && drawsLandmark(building, whole) ? 1.5 : overhangPad;
           grow(this.houseBoxes, key, pad ? [l - pad, r + pad, n - pad, f + pad] : [l, r, n, f]);
         }
         if (block) {

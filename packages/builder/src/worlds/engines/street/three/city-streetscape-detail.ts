@@ -4,14 +4,14 @@
 // parked mamachari bicycle clusters, and Yurakucho/Kanda gado-shita brick viaduct shops.
 import { WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
-import { isBuriedCableZone, tokyoZoneAt } from "../layout/tokyo-building-kind.ts";
+import { cityDistrictAt, cityStreetscape, isBuriedCablePoint } from "../layout/city-streetscape.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { drawChochinQuad, signQuad } from "./city-backdrop-neon.ts";
 import { beam, block, post, seedAt, spots } from "./city-detail-parts.ts";
 import { wayFrame, wayProfile } from "./city-detail-streets.ts";
 import type { DetailIndex, Line, TileItems } from "./city-detail-index.ts";
-import { drawTokyoViaducts } from "./tokyo-viaduct.ts";
+import { drawTokyoViaducts } from "./city-viaduct.ts";
 
 const POLE_CONCRETE = rgb("#8f8e8b");
 const POLE_STEEL = rgb("#3a3f45");
@@ -194,10 +194,24 @@ function drawBicycleCluster(
   }
 }
 
-/** Narrow yokocho back-alley overhead strings of glowing amber and red chochin paper lanterns. */
+/** Finds distance from alley centreline to enclosing building walls on both sides, or null if open. */
+function alleyWallSpans(index: DetailIndex, at: Point2, normal: Point2, half: number): readonly [number, number] | null {
+  const probe = (sign: 1 | -1): number => {
+    for (const step of [0.45, 1.0, 1.6, 2.2]) {
+      const d = half + step;
+      if (index.inBuilding(at[0] + normal[0] * sign * d, at[1] + normal[1] * sign * d)) return d;
+    }
+    return 0;
+  };
+  const left = probe(-1), right = probe(1);
+  return left > 0 && right > 0 ? [left, right] : null;
+}
+
+/** Narrow walled yokocho alley strings of glowing chochin paper lanterns anchored to building facades on both sides. */
 function drawYokochoLanterns(
   sink: BackdropSink,
   facades: FacadeSink,
+  index: DetailIndex,
   line: Line,
   i: number,
   half: number,
@@ -210,13 +224,18 @@ function drawYokochoLanterns(
   const normal: Point2 = [-along[1], along[0]];
   const wireY = WALK_Y + 1.58;
 
-  // Overhead wire string running down the narrow alley (lean quad).
-  sink.quad([a[0], wireY - 0.014, a[1]], [b[0], wireY - 0.014, b[1]], [b[0], wireY + 0.014, b[1]], [a[0], wireY + 0.014, a[1]], WIRE_BLACK, 0.85);
-
   for (const [t, k] of spots(line.at, i, 2.2, 1.1)) {
     const [at] = wayFrame(line, i, t);
+    const spans = alleyWallSpans(index, at, normal, half);
+    if (!spans) continue;
+    const [left, right] = spans;
+    // Transverse span wire anchored directly between the left and right building walls.
+    const lx = at[0] - normal[0] * left, lz = at[1] - normal[1] * left;
+    const rx = at[0] + normal[0] * right, rz = at[1] + normal[1] * right;
+    sink.quad([lx, wireY - 0.014, lz], [rx, wireY - 0.014, rz], [rx, wireY + 0.014, rz], [lx, wireY + 0.014, lz], WIRE_BLACK, 0.85);
+    // Hang 1-2 glowing lanterns from the anchored cross-wire.
     const col = ((seed + k) & 1) === 0 ? LANTERN_AMBER : LANTERN_RED;
-    const sway = (k % 2 === 0 ? 1 : -1) * Math.min(0.28, half * 0.35);
+    const sway = (k % 2 === 0 ? 1 : -1) * Math.min(0.24, half * 0.32);
     drawChochinQuad(
       facades,
       at[0] + normal[0] * sway, at[1] + normal[1] * sway,
@@ -225,33 +244,37 @@ function drawYokochoLanterns(
     );
   }
 
-  // Glowing yokocho entrance gate banner on select alley mouths.
+  // Glowing alley entrance banner only when anchored between building facades at the alley mouth.
   if (i === 0 && seed % 3 === 0) {
-    const w = Math.min(1.15, Math.max(0.75, half * 1.1));
-    const col = YOKOCHO_SIGN[seed % YOKOCHO_SIGN.length]!;
-    signQuad(
-      facades,
-      a[0] - normal[0] * w, a[1] - normal[1] * w,
-      a[0] + normal[0] * w, a[1] + normal[1] * w,
-      wireY + 0.04, wireY + 0.44, col,
-    );
-    signQuad(
-      facades,
-      a[0] + normal[0] * w, a[1] + normal[1] * w,
-      a[0] - normal[0] * w, a[1] - normal[1] * w,
-      wireY + 0.04, wireY + 0.44, col,
-    );
+    const spans = alleyWallSpans(index, a, normal, half);
+    if (spans) {
+      const [left, right] = spans;
+      const wL = Math.min(left - 0.06, 1.05), wR = Math.min(right - 0.06, 1.05);
+      const col = YOKOCHO_SIGN[seed % YOKOCHO_SIGN.length]!;
+      signQuad(facades, a[0] - normal[0] * wL, a[1] - normal[1] * wL, a[0] + normal[0] * wR, a[1] + normal[1] * wR,
+        wireY + 0.04, wireY + 0.42, col);
+      signQuad(facades, a[0] + normal[0] * wR, a[1] + normal[1] * wR, a[0] - normal[0] * wL, a[1] - normal[1] * wL,
+        wireY + 0.04, wireY + 0.42, col);
+    }
   }
 }
 
-/** Draws all Tokyo-specific street-level details for one 48-unit detail tile. */
-export function drawTokyoDetail(
+/** Draws all data-driven city streetscape details for one 48-unit detail tile. */
+export function drawStreetscapeDetail(
   sink: BackdropSink,
   facades: FacadeSink,
   index: DetailIndex,
   items: TileItems,
 ): void {
-  drawTokyoViaducts(sink, facades, index, items.rails);
+  const cityId = index.map.city;
+  const cfg = cityStreetscape(cityId);
+  if (!cfg) return;
+  if (cfg.viaductShops?.length) drawTokyoViaducts(sink, facades, index, items.rails);
+
+  const quiet = new Set(cfg.quietDistricts ?? []);
+  const corporate = new Set(cfg.corporateDistricts ?? []);
+  const commercial = new Set(cfg.commercialDistricts ?? []);
+  const backstreet = new Set(cfg.backstreetDistricts ?? []);
 
   for (const { line: n, segments } of items.ways) {
     const way = index.ways[n]!;
@@ -259,23 +282,24 @@ export function drawTokyoDetail(
     const line = index.wayLines[n]!;
     const profile = wayProfile(way);
     const isBackstreet = way.kind === "street" || way.kind === "service";
-    const isAlley = way.kind === "pedestrian" || (way.kind === "service" && profile.half <= 1.25) ||
-      (way.kind === "footway" && profile.half <= 0.65) || (way.kind === "street" && profile.half <= 0.95);
+    // Never treat OSM footway sidewalks or crosswalks as overhead-lantern alleys.
+    const isNarrowAlley = way.kind === "pedestrian" || (way.kind === "service" && profile.half <= 1.2) ||
+      (way.kind === "street" && profile.half <= 1.0);
     const poleSide: 1 | -1 = n % 2 === 0 ? 1 : -1;
 
     for (const i of segments) {
       const a = line.points[i]!, b = line.points[i + 1]!;
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-      const zone = tokyoZoneAt(mx, mz);
-      if (zone === "kokyo") continue;
+      const district = cityDistrictAt(cityId, mx, mz);
+      if (quiet.has(district)) continue;
       const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
       if (len < 0.4) continue;
       const along: Point2 = [dx / len, dz / len];
       const normal: Point2 = [-along[1], along[0]];
       const segSeed = seedAt(mx, mz, n);
 
-      // 1. Concrete utility poles (denchu) + dense overhead wires on non-buried back streets.
-      if (isBackstreet && !isBuriedCableZone(mx, mz)) {
+      // 1. Concrete utility poles (denchu) + dense overhead wires outside buried-cable zones.
+      if (cfg.utilityPoles && isBackstreet && !isBuriedCablePoint(cityId, mx, mz)) {
         const poleOff = profile.half + 0.24;
         const midProbeX = mx + normal[0] * poleSide * poleOff, midProbeZ = mz + normal[1] * poleSide * poleOff;
         if (!index.inBuilding(midProbeX, midProbeZ) && !index.nearQuay(midProbeX, midProbeZ, 0.7)) {
@@ -290,7 +314,7 @@ export function drawTokyoDetail(
       }
 
       // 2. White-silver tubular pedestrian guardrails along main and busy streets (clear of junctions).
-      if ((way.kind === "main" || (way.kind === "street" && profile.half >= 1.15)) && len >= 2.2) {
+      if (cfg.guardrails && (way.kind === "main" || (way.kind === "street" && profile.half >= 1.15)) && len >= 2.2) {
         if (!index.meetsNear(mx, mz, profile.half + 2.4)) {
           const railOff = profile.half + 0.14;
           for (const side of [1, -1] as const) {
@@ -302,15 +326,18 @@ export function drawTokyoDetail(
         }
       }
 
-      // 3. Narrow yokocho alleys with overhead strings of glowing amber & red chochin paper lanterns.
-      if (isAlley && (zone === "ginza" || zone === "kanda" || zone === "nihonbashi" || zone === "ningyocho")) {
-        if (hashOf(n) % 3 !== 0) {
-          drawYokochoLanterns(sink, facades, line, i, profile.half, hashOf(n * 19 + i));
+      // 3. Narrow walled alleys with building-anchored overhead strings of chochin lanterns (never over roads or rails).
+      if (cfg.lanternAlleys && isNarrowAlley && (commercial.has(district) || backstreet.has(district))) {
+        if (hashOf(n) % 3 !== 0 &&
+            !index.meetsNear(mx, mz, 2.2) &&
+            !(way.kind === "pedestrian" && index.nearestRoad(mx, mz, 2.4)) &&
+            !index.nearest(mx, mz, 3.5, (it) => it.rails, index.railLines)) {
+          drawYokochoLanterns(sink, facades, index, line, i, profile.half, hashOf(n * 19 + i));
         }
       }
 
-      // 4. Roadside glowing vending machines (jidohanbaiki) tucked on sidewalk edges.
-      if ((isBackstreet || way.kind === "pedestrian") && zone !== "marunouchi") {
+      // 4. Roadside glowing vending machines tucked on sidewalk edges outside corporate/quiet districts.
+      if (cfg.vendingMachines && (isBackstreet || way.kind === "pedestrian") && !corporate.has(district)) {
         const vSide: 1 | -1 = -poleSide as 1 | -1;
         const vOff = profile.half + 0.42;
         for (const [t, k] of spots(line.at, i, 17, 7)) {
@@ -321,8 +348,8 @@ export function drawTokyoDetail(
         }
       }
 
-      // 5. Parked mamachari bicycle clusters along backstreets and station approaches.
-      if (isBackstreet && segSeed % 4 === 0) {
+      // 5. Parked bicycle clusters along backstreets.
+      if (cfg.bicycleClusters && isBackstreet && segSeed % 4 === 0) {
         const bSide: 1 | -1 = segSeed % 8 < 4 ? 1 : -1;
         const bOff = profile.half + 0.38;
         const bx = mx + normal[0] * bSide * bOff, bz = mz + normal[1] * bSide * bOff;

@@ -4,7 +4,7 @@
 // signboards and strings of glowing amber and red chochin paper lanterns along the outer corridor flanks.
 import { WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { GROUND_Y, TRACK_Y, WALK_Y } from "../layout/city-map-levels.ts";
-import { isViaductCorridor } from "../layout/tokyo-building-kind.ts";
+import { viaductShopCorridorAt } from "../layout/city-streetscape.ts";
 import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
 import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { drawChochinQuad, signQuad } from "./city-backdrop-neon.ts";
@@ -161,7 +161,7 @@ export function drawTokyoViaducts(
     for (const i of segments) {
       const a = line.points[i]!, b = line.points[i + 1]!;
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-      const corridor = isViaductCorridor(mx, mz);
+      const corridor = viaductShopCorridorAt(index.map.city, mx, mz);
       if (!corridor) continue;
 
       const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);

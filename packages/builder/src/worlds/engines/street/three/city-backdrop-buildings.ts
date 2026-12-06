@@ -13,11 +13,9 @@ import { blankWall, facadeStyle, facadeWall, type FacadeWall } from "./city-back
 import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { drawNeonSigns } from "./city-backdrop-neon.ts";
-<<<<<<< HEAD
+import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { drawPlatformRoof, resolveDataDrivenRoof, type PlatformRoof } from "./city-backdrop-roofs.ts";
-=======
-import { drawTokyoBuildingDetails, tokyoFacadeStyle, tokyoPitchedRoof, type ExposedEdge } from "./tokyo-backdrop.ts";
->>>>>>> 9b7f7277 (feat(tokyo): add zakkyo signage, shopfronts, balconies, rooftops and kawara houses)
+import { drawZakkyoBuildingDetails, modernFacadeStyle, zakkyoPitchedRoof, type ExposedEdge } from "./city-backdrop-zakkyo.ts";
 import type { FacadeStyleId } from "../../../shared/three/facade-shader.ts";
 import type { TileSpan } from "../../../shared/three/map-tiles.ts";
 
@@ -36,33 +34,21 @@ export type OutlineOf = (part: MapBuilding) => MapBuilding | undefined;
 
 const palette = (...hexes: string[]): Rgb[] => hexes.map(rgb);
 const BRICKS = palette("#5e2622", "#7a3529", "#4b2d28", "#2a2726", "#6b3a2c", "#843f30", "#3a2c28", "#5a3226", "#4a3530");
-const PLASTER = palette("#ddd3bf", "#cfc3aa", "#e6dfd0", "#c9bca2");
-const STONE = palette("#b3a891", "#a39780");
-const CHURCH = palette("#4a3f37", "#3b342f", "#57493e");
-const WORKS = palette("#5c5450", "#6b5c52", "#4f4a47");
+const PLASTER = palette("#ddd3bf", "#cfc3aa", "#e6dfd0", "#c9bca2"), STONE = palette("#b3a891", "#a39780");
+const CHURCH = palette("#4a3f37", "#3b342f", "#57493e"), WORKS = palette("#5c5450", "#6b5c52", "#4f4a47");
 const BOATS = palette("#2c4a3c", "#24384c", "#1f332c", "#3b4c5e", "#4b2a28");
-// Centraal's Cuypers brick, from photographs of the station.
-const STATION = palette("#86463a");
-const RUIN = palette("#6e6862");
+const STATION = palette("#86463a"), RUIN = palette("#6e6862");
 const SLATES = palette("#363a40", "#4a3833", "#2f353b", "#7a3b2e", "#5a3a30");
-const FLATS = palette("#4a4744", "#55514c", "#3f3d3b");
-const BOAT_ROOF = palette("#2b2f30", "#3a3330");
-// Florence facade and terracotta roof palettes measured from references/colours.md.
+const FLATS = palette("#4a4744", "#55514c", "#3f3d3b"), BOAT_ROOF = palette("#2b2f30", "#3a3330");
 const FLORENCE_INTONACO = palette("#e1ceae", "#d4be92", "#c8a45c", "#b88f6a", "#c9b99c", "#d9c6a3", "#c4a87d", "#b59d7a");
-const FLORENCE_STONE = palette("#bf8e5f", "#a87e55", "#967251", "#85674c");
-const FLORENCE_CHURCH = palette("#cfc9b8", "#c2bca9", "#b5ae9a");
-const FLORENCE_STATION = palette("#c49664");
-const FLORENCE_WORKS = palette("#9a8b78", "#8d7e6c", "#a69885");
-const FLORENCE_TERRACOTTA = palette("#a06e3d", "#935e40", "#885a43", "#7d5544", "#9a6640");
-const FLORENCE_ROOF_FLAT = palette("#8c5e42", "#966545", "#82563e");
-// Paris Lutetian limestone, Marais brick-and-stone, and blue-grey zinc / Angers slate palettes.
-const PARIS_STONE = palette("#cfc3a5", "#dac8b4", "#c8beaa", "#d4c5ab", "#a69684");
-const PARIS_PLASTER = palette("#c8beaa", "#cfc3a5", "#d4c5ab", "#bdb39f");
+const FLORENCE_STONE = palette("#bf8e5f", "#a87e55", "#967251", "#85674c"), FLORENCE_CHURCH = palette("#cfc9b8", "#c2bca9", "#b5ae9a");
+const FLORENCE_STATION = palette("#c49664"), FLORENCE_WORKS = palette("#9a8b78", "#8d7e6c", "#a69885");
+const FLORENCE_TERRACOTTA = palette("#a06e3d", "#935e40", "#885a43", "#7d5544", "#9a6640"), FLORENCE_ROOF_FLAT = palette("#8c5e42", "#966545", "#82563e");
+const PARIS_STONE = palette("#cfc3a5", "#dac8b4", "#c8beaa", "#d4c5ab", "#a69684"), PARIS_PLASTER = palette("#c8beaa", "#cfc3a5", "#d4c5ab", "#bdb39f");
 const PARIS_BRICKS = palette("#b56b4e", "#a45d42", "#c18e5f", "#9c563b");
 const PARIS_CHURCH = palette("#cfc3a5", "#dac8b4", "#a69684"), PARIS_STATION = palette("#cfc3a5", "#d4c5ab");
 const PARIS_WORKS = palette("#a69684", "#8f877b", "#7d8794"), PARIS_BOATS = palette("#203a32", "#4a2528", "#262b30", "#24384c", "#1f332c");
 const PARIS_SLATES = palette("#4c5259", "#4b5159", "#5d6878", "#4f7d73"), PARIS_ZINC = palette("#7d8794", "#5d6878", "#6e747c", "#4c5259");
-// Berlin facade and roof palettes measured from docs/cities/berlin/colours.md.
 const BERLIN_ALTBAU = palette("#e3d8c3", "#d4bf96", "#c69e74", "#d9c6b0", "#b87a68", "#c2c7b8", "#e8e3d8");
 const BERLIN_PLATTEN = palette("#d2d0c8", "#c2c2bc", "#b6b8b5", "#cac6bc"), BERLIN_STONE = palette("#cfc7b4", "#beb5a0", "#d8d1c0", "#b3aa96");
 const BERLIN_CHURCH = palette("#8e4c3b", "#9e5c46", "#c7beaa"), BERLIN_WORKS = palette("#8a857e", "#76726c", "#9c968c"), BERLIN_STATION = palette("#8a959c");
@@ -79,7 +65,7 @@ export function skippedBuilding(building: MapBuilding, skip: ReadonlySet<number>
 }
 
 function wallColor(building: MapBuilding, seed: number, city = "amsterdam", size = 0): Rgb {
-  if (city === "tokyo") return cityPalette("tokyo").wallColor(building, seed);
+  if (cityStreetscape(city)?.buildingDressing) return cityPalette(city).wallColor(building, seed);
   const { use, year } = building;
   if (city === "florence") {
     if (use === "church") return pick(FLORENCE_CHURCH, seed);
@@ -187,22 +173,23 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
     };
   }
   const spire = part && POINTED.has(building.roof) ? spireOf(outer, top, floor, size) : undefined;
-  const florence = city === "florence", paris = city === "paris", tokyo = city === "tokyo";
+  const streetscape = cityStreetscape(city), dressed = !!streetscape?.buildingDressing;
+  const florence = city === "florence", paris = city === "paris";
   const ridged = part ? RIDGED.has(building.roof)
     : florence
       ? (building.use === "house" || building.use === "shop" || building.use === "civic") && building.roof !== "flat" && size < 400
       : paris
         ? building.use === "house" && building.roof === "gabled" && size < GABLE_AREA
-        : tokyo
-          ? tokyoPitchedRoof(building) && size < GABLE_AREA
+        : dressed
+          ? zakkyoPitchedRoof(city, building) && size < GABLE_AREA
           : building.use === "house" && (building.roof === "unknown" || building.roof === "gabled") && size < GABLE_AREA;
-  const gable = ridged && building.rings.length === 1 ? gableOf(outer, top, floor, part, (florence || tokyo) && !part) : undefined;
+  const gable = ridged && building.rings.length === 1 ? gableOf(outer, top, floor, part, (florence || dressed) && !part) : undefined;
   return {
     building, floor, top, ...(gable && { gable }), ...(spire && { spire }), wall: wallColor(outline, seed, city, size),
-    style: tokyo ? tokyoFacadeStyle(outline) : facadeStyle(outline),
+    style: streetscape?.modernFacades ? modernFacadeStyle(city, outline) : facadeStyle(outline),
     seed, area: size, group: part ? outline.index : -1,
     roof: boat ? pick(BOAT_ROOF, seed)
-      : tokyo ? cityPalette("tokyo").roofColor(building, seed, !!(gable || spire))
+      : dressed ? cityPalette(city).roofColor(building, seed, !!(gable || spire))
         : florence ? (gable || spire ? pick(FLORENCE_TERRACOTTA, seed >>> 5) : pick(FLORENCE_ROOF_FLAT, seed >>> 5))
           : paris ? (spire || building.use === "church" || building.use === "civic" || (gable && building.roof === "gabled")
             ? pick(PARIS_SLATES, seed >>> 5) : pick(PARIS_ZINC, seed >>> 5))
@@ -253,12 +240,13 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
     for (const s of [...drawn, ...around.filter((b) => !mine.has(b) && (b.rings[0]?.length ?? 0) >= 3).map(shell)])
       party.add(s, s.building.rings, s.group);
   }
-  const signatureRed = cityPalette(map?.city).signatureRedWindows, isTokyo = city === "tokyo";
+  const signatureRed = cityPalette(map?.city).signatureRedWindows;
+  const dressing = cityStreetscape(city)?.buildingDressing;
   for (const s of drawn) {
-    const flats = sink.floats / 6, facades = walled.facades.floats / 10, exposed = isTokyo ? [] as ExposedEdge[] : undefined;
+    const flats = sink.floats / 6, facades = walled.facades.floats / 10, exposed = dressing === "zakkyo" ? [] as ExposedEdge[] : undefined;
     const covered = walls(walled, s, party, signatureRed, exposed);
     roof(sink, s, covered);
-    if (exposed) drawTokyoBuildingDetails(sink, walled.facades, s, exposed, walled.red.get(s.building.index));
+    if (exposed) drawZakkyoBuildingDetails(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);
   }
 }

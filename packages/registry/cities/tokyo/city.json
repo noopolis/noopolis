@@ -108,7 +108,7 @@
     "bicycleClusters": true,
     "viaductShops": [
       { "id": "yurakucho", "bounds": [35.66902, 139.75824, 35.67843, 139.76619] },
-      { "id": "kanda", "bounds": [35.68329, 139.7646, 35.69973, 139.77017] }
+      { "id": "kanda", "bounds": [35.68329, 139.7646, 35.69973, 139.7725] }
     ]
   },
   "landmarks": {

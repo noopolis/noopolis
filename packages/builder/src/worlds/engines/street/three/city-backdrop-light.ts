@@ -5,10 +5,11 @@
 // stand, a point each, which the water mirrors (ground-shader.ts).
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
+import { cityById } from "../layout/city-registry.ts";
 import { shedFrames, shedLamps } from "../layout/city-map-sheds.ts";
 import type { LightMap } from "../../../shared/three/map-tiles.ts";
 import { cityPalette } from "./city-palettes.ts";
-import { splatTokyoNightLight } from "./tokyo-light.ts";
+import { splatCityStreetLight } from "./city-street-light.ts";
 
 // Units per texel, and each light's reach and strength (255 is full).
 export const LIGHT_TEXEL = 0.7;
@@ -56,6 +57,7 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
   const redMode = cityPalette(map.city).signatureRedWindows;
   const spillChannel = redMode ? 1 : 0, sourceChannel = redMode ? 3 : 2;
   const spillPeak = redMode ? RED_PEAK : 75, spillReach = redMode ? RED_REACH : 1.9;
+  const spillStep = redMode ? RED_STEP : 1.6, sourceStep = redMode ? RED_SOURCE_STEP : 2.4;
   for (const [index, edges] of red) {
     const ring = map.buildings[index]?.rings[0];
     if (!ring) continue;
@@ -64,18 +66,18 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
       if (!a || !b) continue;
       // The outline runs counter-clockwise, so the street lies to the right of each edge.
       const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1, nx = dz / length, nz = -dx / length;
-      const steps = Math.max(1, Math.round(length / RED_STEP));
+      const steps = Math.max(1, Math.round(length / spillStep));
       for (let k = 0; k < steps; k++) {
         const t = (k + 0.5) / steps;
         splat(a[0] + dx * t + nx * RED_OUT, a[1] + dz * t + nz * RED_OUT, spillReach, spillPeak, spillChannel);
       }
-      const windows = Math.max(1, Math.round(length / RED_SOURCE_STEP));
+      const windows = Math.max(1, Math.round(length / sourceStep));
       for (let k = 0; k < windows; k++) {
         const t = (k + 0.5) / windows;
         splat(a[0] + dx * t, a[1] + dz * t, SOURCE_REACH, RED_SOURCE, sourceChannel);
       }
     }
-    if (++redCount % 40 === 0) yield;
+    if (++redCount % 60 === 0) yield;
   }
   // Florence's signature night light: warm golden-amber monumental grazing and Arno embankment reflections.
   const florence = map.city === "florence";
@@ -111,14 +113,16 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
       }
     }
   }
-  if (map.city === "tokyo") yield* splatTokyoNightLight(map, splat);
+  const nightCfg = (() => {
+    try { return cityById(map.city).definition.night; } catch { return undefined; }
+  })();
+  if (nightCfg?.streetLight) yield* splatCityStreetLight(map, nightCfg.streetLight, splat);
   // Texel i holds the light at l + i texels, so the texture's edge lies half a texel further out.
   const half = LIGHT_TEXEL / 2;
-  const accent: readonly [number, number, number] | undefined = florence
-    ? [0.95, 0.68, 0.22]
-    : map.city === "paris" ? [0.95, 0.68, 0.30]
-    : map.city === "berlin" ? [1.0, 0.80, 0.44]
-    : map.city === "tokyo" ? [1.0, 0.76, 0.42] : undefined;
+  const accent: readonly [number, number, number] | undefined = nightCfg?.accent
+    ?? (florence ? [0.95, 0.68, 0.22]
+      : map.city === "paris" ? [0.95, 0.68, 0.30]
+      : map.city === "berlin" ? [1.0, 0.80, 0.44] : undefined);
   return {
     width, height, data, frame: [l - half, n - half, width * LIGHT_TEXEL, height * LIGHT_TEXEL], floor: GROUND_Y,
     sources: [LAMP_HEAD, RED_WINDOW],

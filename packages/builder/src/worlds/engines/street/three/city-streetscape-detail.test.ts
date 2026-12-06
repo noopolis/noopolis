@@ -69,7 +69,7 @@ describe("tokyo-detail, viaducts and night light", () => {
     expect((kanda.facades?.length ?? 0) / facadeFloats).toBeGreaterThan(20);
   });
 
-  it("bakes Tokyo night light pools in Ginza and Yurakucho while leaving the Palace moat dark", () => {
+  it("bakes Tokyo night light pools in Ginza while leaving Palace moats and elevated rail ballast dark", () => {
     const light = bakeLight(map, nightWindowFronts(map));
     const [fl, fn, fw, fd] = light.frame;
     const sample = (x: number, z: number): [number, number] => {
@@ -80,8 +80,22 @@ describe("tokyo-detail, viaducts and night light", () => {
     };
     const [ginzaLamp, ginzaNeon] = sample(-78, 463);
     const [moatLamp, moatNeon] = sample(-450, 20);
+    const [ballastLamp, ballastNeon] = sample(-185, 340);
     expect(ginzaLamp + ginzaNeon).toBeGreaterThan(40);
     expect(moatLamp + moatNeon).toBe(0);
+    expect(ballastLamp + ballastNeon).toBe(0);
     expect(light.accent).toBeDefined();
+  });
+
+  it("never hangs floating chochin lanterns over Yurakucho railway tracks", () => {
+    const { data } = tileFor(-185, 340);
+    const facades = data.facades ?? new Float32Array();
+    for (let i = 0; i < facades.length; i += facadeFloats) {
+      const x = facades[i]!, y = facades[i + 1]!, z = facades[i + 2]!;
+      // Overhead alley lanterns sit above y = 1.48; verify none lie directly over the central rail corridor.
+      if (y > 1.48 && x > -192 && x < -178 && z > 325 && z < 355) {
+        throw new Error(`floating lantern vertex over rail tracks at (${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)})`);
+      }
+    }
   });
 });

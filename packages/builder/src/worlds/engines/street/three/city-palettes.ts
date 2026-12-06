@@ -5,7 +5,7 @@ import type { MapBuilding } from "../layout/city-map-data.ts";
 import { amsterdamElmColor } from "../layout/skin-amsterdam.ts";
 import { rgb, type Rgb } from "./city-backdrop-sink.ts";
 import { AMSTERDAM_GROUND, TOKYO_GROUND, type GroundPalette, type Look } from "./city-ground-layers.ts";
-import { tokyoRoofColor, tokyoWallColor } from "./tokyo-backdrop.ts";
+import { zakkyoRoofColor, zakkyoWallColor } from "./city-backdrop-zakkyo.ts";
 
 export type GroundLook = Look;
 export type { GroundPalette };
@@ -103,8 +103,8 @@ const TOKYO_PALETTE: CityBackdropPalette = {
   parapet: rgb("#7d7a76"),
   trunk: rgb("#3c352e"),
   treeColor: (seed) => pick(TYO_TREES, seed),
-  wallColor: tokyoWallColor,
-  roofColor: tokyoRoofColor,
+  wallColor: (building, seed) => zakkyoWallColor("tokyo", building, seed),
+  roofColor: zakkyoRoofColor,
   gableUnknownHouses: false,
   signatureRedWindows: false,
   detail: {
