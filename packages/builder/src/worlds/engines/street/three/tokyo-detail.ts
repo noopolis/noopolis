@@ -66,7 +66,7 @@ function drawDenchu(
   beam(sink, [px, WALK_Y + POLE_HEIGHT - 0.66, pz], [dropX, WALK_Y + 2.24, dropZ], 0.022, WIRE_BLACK);
 }
 
-/** Draws dense multi-strand overhead black cables running along a street segment at pole height. */
+/** Draws dense multi-strand overhead black cables running along a street segment (lean quad ribbons). */
 function drawOverheadWires(
   sink: BackdropSink,
   a: Point2,
@@ -78,17 +78,20 @@ function drawOverheadWires(
   const nx = normal[0] * side, nz = normal[1] * side;
   const ax = a[0] + nx * offset, az = a[1] + nz * offset;
   const bx = b[0] + nx * offset, bz = b[1] + nz * offset;
-  // High-voltage twin lines on upper crossarm + bundled telecom cables below (crisp readability from above).
+  // Two high-voltage lines on upper crossarm + lower crossarm lines + thick bundled telecom cable (1 quad each).
   const strands: readonly [lat: number, h: number, size: number][] = [
-    [-0.32, POLE_HEIGHT - 0.10, 0.025],
-    [0.32, POLE_HEIGHT - 0.10, 0.025],
-    [-0.22, POLE_HEIGHT - 0.34, 0.028],
-    [0.22, POLE_HEIGHT - 0.34, 0.028],
-    [0.0, POLE_HEIGHT - 0.58, 0.042], // thick bundled black telecom cable
+    [-0.32, POLE_HEIGHT - 0.10, 0.032],
+    [0.32, POLE_HEIGHT - 0.10, 0.032],
+    [-0.22, POLE_HEIGHT - 0.34, 0.034],
+    [0.22, POLE_HEIGHT - 0.34, 0.034],
+    [0.0, POLE_HEIGHT - 0.58, 0.052],
   ];
   for (const [lat, h, size] of strands) {
-    const ox = nx * lat, oz = nz * lat;
-    beam(sink, [ax + ox, WALK_Y + h, az + oz], [bx + ox, WALK_Y + h, bz + oz], size, WIRE_BLACK);
+    const ox = nx * lat, oz = nz * lat, y = WALK_Y + h, r = size * 0.5;
+    sink.quad([ax + ox - nx * r, y, az + oz - nz * r], [bx + ox - nx * r, y, bz + oz - nz * r],
+      [bx + ox + nx * r, y, bz + oz + nz * r], [ax + ox + nx * r, y, az + oz + nz * r], WIRE_BLACK, 1);
+    sink.quad([ax + ox, y - r, az + oz], [bx + ox, y - r, bz + oz],
+      [bx + ox, y + r, bz + oz], [ax + ox, y + r, az + oz], WIRE_BLACK, 0.8);
   }
 }
 
@@ -122,7 +125,7 @@ function drawVendingCluster(
   }
 }
 
-/** White-silver tubular Tokyo pedestrian guardrail (gadoraeru) along a sidewalk edge. */
+/** White-silver tubular Tokyo pedestrian guardrail (gadoraeru) along a sidewalk edge (lean quad ribbons). */
 function drawGuardrail(
   sink: BackdropSink,
   a: Point2,
@@ -136,14 +139,15 @@ function drawGuardrail(
   const bx = b[0] + nx * offset, bz = b[1] + nz * offset;
   const len = Math.hypot(bx - ax, bz - az);
   if (len < 1.2) return;
-  // Twin horizontal white-silver rails.
-  beam(sink, [ax, WALK_Y + 0.34, az], [bx, WALK_Y + 0.34, bz], 0.032, GUARDRAIL);
-  beam(sink, [ax, WALK_Y + 0.20, az], [bx, WALK_Y + 0.20, bz], 0.024, GUARDRAIL);
-  // Upright posts every ~1.4 units.
-  const posts = Math.max(2, Math.round(len / 1.4));
+  const light = wallLight(nx, nz), ux = (bx - ax) / len, uz = (bz - az) / len;
+  // Twin horizontal white-silver rails (2 quads instead of 48-vert beams).
+  sink.quad([ax, WALK_Y + 0.32, az], [bx, WALK_Y + 0.32, bz], [bx, WALK_Y + 0.36, bz], [ax, WALK_Y + 0.36, az], GUARDRAIL, light);
+  sink.quad([ax, WALK_Y + 0.18, az], [bx, WALK_Y + 0.18, bz], [bx, WALK_Y + 0.22, bz], [ax, WALK_Y + 0.22, az], GUARDRAIL, light);
+  const posts = Math.max(2, Math.round(len / 1.6));
   for (let k = 0; k <= posts; k++) {
-    const t = k / posts;
-    post(sink, ax + (bx - ax) * t, WALK_Y, az + (bz - az) * t, 0.036, 0.36, GUARDRAIL_POST);
+    const t = k / posts, px = ax + (bx - ax) * t, pz = az + (bz - az) * t;
+    sink.quad([px - ux * 0.02, WALK_Y, pz - uz * 0.02], [px + ux * 0.02, WALK_Y, pz + uz * 0.02],
+      [px + ux * 0.02, WALK_Y + 0.36, pz + uz * 0.02], [px - ux * 0.02, WALK_Y + 0.36, pz - uz * 0.02], GUARDRAIL_POST, light);
   }
 }
 

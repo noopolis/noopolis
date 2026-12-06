@@ -42,10 +42,15 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
     if (item.kind !== "lamp") continue;
     splat(item.at[0], item.at[1], LAMP_REACH, LAMP_PEAK, 0);
     splat(item.at[0], item.at[1], SOURCE_REACH, LAMP_SOURCE, 2);
-    if (++ops % 1200 === 0) yield;
+    if (++ops % 80 === 0) yield;
   }
   // The lamps hung under the train sheds light their platforms and the trains alongside, wider than a street lamp.
-  for (const frame of shedFrames(map)) for (const { at: [x, z] } of shedLamps(map, frame)) splat(x, z, SHED_REACH, LAMP_PEAK, 0);
+  for (const frame of shedFrames(map)) {
+    for (const { at: [x, z] } of shedLamps(map, frame)) {
+      splat(x, z, SHED_REACH, LAMP_PEAK, 0);
+      if (++ops % 80 === 0) yield;
+    }
+  }
   if (red.size) yield;
   let redCount = 0;
   const redMode = cityPalette(map.city).signatureRedWindows;
