@@ -53,18 +53,33 @@ const mapStops: { name: string; kind: string; at: P }[] = decodeRuns(mapFile.sto
 }).filter((s) => s.name.length > 0);
 
 const raw = JSON.parse(await readFile(new URL(`../../../.local/osm/${id}/transit.json`, import.meta.url), "utf8")) as { elements: RawElement[] };
+const { project: projectLatLon } = cityProjection(city.map.origin);
 const nodes = new Map<number, RawElement>();
 const ways = new Map<number, RawElement>();
 const relations: RawElement[] = [];
+const subwayEntrances: { at: P; name: string }[] = [];
+const nativeToEn = new Map<string, string>();
 for (const el of raw.elements) {
-  if (el.type === "node") nodes.set(el.id, el);
-  else if (el.type === "way") ways.set(el.id, el);
+  if (el.tags?.["name"] && el.tags?.["name:en"] && !/[a-zA-Z]/.test(el.tags["name"])) nativeToEn.set(el.tags["name"], el.tags["name:en"]);
+  if (el.type === "node") {
+    nodes.set(el.id, el);
+    if (el.tags?.["railway"] === "subway_entrance" && el.lat !== undefined && el.lon !== undefined) {
+      const p = projectLatLon(el.lat, el.lon);
+      if (within(p)) subwayEntrances.push({ at: p, name: el.tags["name:en"] || el.tags["name"] || el.tags["ref"] || "" });
+    }
+  } else if (el.type === "way") ways.set(el.id, el);
   else if (el.type === "relation") relations.push(el);
 }
 
-const { project: projectLatLon } = cityProjection(city.map.origin);
 const snap = (v: number): number => Math.round(v * MAP_QUANTUM) / MAP_QUANTUM;
 const quant = (p: P): [number, number] => [snap(p[0]), snap(p[1])];
+
+function rawStopName(tags: Record<string, string> | undefined): string | undefined {
+  if (!tags) return undefined;
+  const native = tags["name"];
+  if (native && /[a-zA-Z]/.test(native)) return native;
+  return tags["name:en"] || (native ? nativeToEn.get(native) : undefined) || tags["int_name"] || tags["name:ja-Latn"] || native;
+}
 
 function stopPoint(el: RawElement): P | null {
   if (el.lat !== undefined && el.lon !== undefined) return projectLatLon(el.lat, el.lon);
@@ -107,18 +122,22 @@ function extractStopRuns(rel: RawElement, spec: CityLineTimetable): RawStop[][] 
     if (!el) continue;
     const at = stopPoint(el);
     if (!at) continue;
-    const rawName = el.tags?.["name"] ?? (within(at) ? fallbackStopName(at, spec.mode) : undefined);
+    const rawName = rawStopName(el.tags) ?? (within(at) ? fallbackStopName(at, spec.mode) : undefined);
     if (!rawName) continue;
     const cleaned = cleanStopName(rawName);
-    if (!cleaned || /^spoor\s+\d|^\d+[ab]?$/i.test(cleaned)) continue;
+    if (!cleaned || /^spoor\s+\d|^\d+[ab]?$|\bplatform\b|番線/i.test(cleaned)) continue;
+    const prev = current.at(-1);
+    const prevSlug = prev ? slug(prev.name) : "";
+    const curSlug = slug(cleaned);
+    const prevBase = prev ? baseStopKey(prev.name) : "";
+    const curBase = baseStopKey(cleaned);
+    const sameAsPrev = !!prev && ((!!prevSlug && prevSlug === curSlug) || (!!prevBase && prevBase === curBase));
     if (!within(at)) {
-      const prev = current.at(-1);
-      const sameAsPrev = !!prev && (slug(prev.name) === slug(cleaned) || baseStopKey(prev.name) === baseStopKey(cleaned));
       if (!sameAsPrev && farOutsideOutline(at, outline)) flush();
       continue;
     }
-    const prev = current.at(-1);
-    if (prev && (slug(prev.name) === slug(cleaned) || baseStopKey(prev.name) === baseStopKey(cleaned) || dist(prev.at, at) < 12)) {
+    if (prev && (sameAsPrev || dist(prev.at, at) < 12)) {
+      // Prefer stop_position (on the track/street) over platform node when both appear consecutively.
       if (isStopPos && !prev.isStopPos) current[current.length - 1] = { name: cleaned, at, isStopPos };
       continue;
     }
@@ -128,6 +147,17 @@ function extractStopRuns(rel: RawElement, spec: CityLineTimetable): RawStop[][] 
   return runs;
 }
 
+function nearestSubwayEntrance(stopAt: P, stopName: string): P | undefined {
+  const key = slug(stopName);
+  let bestNamed: { at: P; d: number } | undefined, bestAny: { at: P; d: number } | undefined;
+  for (const ent of subwayEntrances) {
+    const d = dist(stopAt, ent.at);
+    if (d > 110) continue;
+    if (!bestAny || d < bestAny.d) bestAny = { at: ent.at, d };
+    if (key && slug(ent.name).includes(key) && (!bestNamed || d < bestNamed.d)) bestNamed = { at: ent.at, d };
+  }
+  return bestNamed?.at ?? bestAny?.at;
+}
 function bakeLine(spec: CityLineTimetable): BakedTransitLine | null {
   const candidates = relations.filter((r) => spec.osmRoutes.includes(r.tags?.["route"] ?? "") && r.tags?.["ref"] === spec.ref);
   const allowMixedLayers = !spec.underground && (spec.mode === "subway" || spec.mode === "train");
@@ -155,7 +185,9 @@ function bakeLine(spec: CityLineTimetable): BakedTransitLine | null {
     let stopId = slug(stop.name) || `stop-${i + 1}`;
     if (usedIds.has(stopId)) stopId = `${stopId}-${i + 1}`;
     usedIds.add(stopId);
-    return { id: stopId, name: stop.name, at: quant(snappedStops[i] ?? stop.at) };
+    const at = quant(snappedStops[i] ?? stop.at);
+    const entrance = spec.underground && spec.mode === "subway" ? nearestSubwayEntrance(snappedStops[i] ?? stop.at, stop.name) : undefined;
+    return { id: stopId, name: stop.name, at, ...(entrance ? { entrance: quant(entrance) } : {}) };
   });
   const encodedPath: number[] = [];
   encodeRun(path.map(quant), encodedPath);
