@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { compileProject, validateSociety, type SimWorld } from "@noopolis/model";
-import { berlinSociety } from "../catalog/index.ts";
+import { amsterdamSociety, berlinSociety } from "../catalog/index.ts";
 import { liveSessionFiles } from "./live-design.ts";
 
 test("real-transit societies compile named residents into Simfile 0.2 goal actors with trait-driven mode preferences", () => {
@@ -38,5 +38,31 @@ test("real-transit societies compile named residents into Simfile 0.2 goal actor
     if (typeof place.at !== "number") continue;
     assert.equal(usedNodes.has(place.at), false, `${placeId} shares walk node ${place.at} with ${usedNodes.get(place.at)}`);
     usedNodes.set(place.at, placeId);
+  }
+});
+
+test("named goal residents rest at distinct indoor/park spots off shared street doorways while cohorts stay out of private interiors", () => {
+  for (const society of [amsterdamSociety(), berlinSociety()]) {
+    const project = validateSociety(society);
+    const files = compileProject(project, liveSessionFiles);
+    const world = parse(String(files["preview/Simfile"])) as SimWorld & {
+      navigation?: { foot_starts?: Record<string, number>; foot_places?: Record<string, Record<string, number>> };
+    };
+    const starts = world.navigation?.foot_starts ?? {};
+    const places = world.navigation?.foot_places ?? {};
+    const streetNodes = new Set(Object.values(world.places ?? {}).map((p) => p.at).filter((n): n is number => typeof n === "number"));
+
+    // Every named resident has a personal starting spot off the public street doorway nodes.
+    assert.equal(Object.keys(starts).length, project.people.length);
+    for (const [actorId, node] of Object.entries(starts)) {
+      assert.equal(streetNodes.has(node), false, `${actorId} starts on public street node ${node}`);
+    }
+    // Every visited destination for named residents has a distinct per-visitor resting spot off public doorways.
+    for (const [actorId, byPlace] of Object.entries(places)) {
+      assert.ok(project.people.some((p) => p.id === actorId), `cohort member ${actorId} must not be in foot_places`);
+      for (const [placeId, node] of Object.entries(byPlace)) {
+        assert.equal(streetNodes.has(node), false, `${actorId} rests at ${placeId} on public street node ${node}`);
+      }
+    }
   }
 });

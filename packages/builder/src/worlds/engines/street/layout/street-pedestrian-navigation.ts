@@ -30,10 +30,13 @@ export interface PedestrianWorld extends WalkWorld {
   clock?: { sim_per_tick?: string };
   bodies?: LiftServiceWorld["bodies"];
   navigation?: PedestrianNavigation;
+  places?: Record<string, { at?: number | undefined }>;
   presence?: Record<string, string>;
+  actors?: Record<string, { goals?: readonly { at?: string | undefined }[] | undefined }>;
+  cohorts?: Record<string, unknown>;
 }
 export interface PedestrianStreets {
-  city: { residentScale?: number };
+  city: { residentScale?: number; buildings?: ReadonlyMap<string, { stay?: number[] | undefined }> | undefined };
   router: StreetRoute & CrowdRouter;
   locate: PedestrianLocate;
 }
@@ -69,9 +72,21 @@ function participants(world: WalkWorld): Map<string, Map<string, Set<string>>> {
 
 // A departure rule is shared by an escort and its companions. Each actor
 // keeps their own walk from their seat, including when the rule is shared.
-function individualCourse(target: BindRecord, key: "walk" | "access" | "exit", riders: Iterable<string>, course: Course): void {
+// When `sharedBase` is provided (e.g. for cohort-enabled worlds), the default `via`
+// stays on the public street/waiting-bay path so cohorts never route through private interiors.
+function individualCourse(
+  target: BindRecord,
+  key: "walk" | "access" | "exit",
+  riders: Iterable<string>,
+  course: Course,
+  sharedBase?: Binding,
+): void {
   const original = target[key];
   let primary: Binding | undefined, signature: string | undefined;
+  if (sharedBase?.via?.length) {
+    target[key] = primary = sharedBase;
+    signature = JSON.stringify(sharedBase);
+  }
   for (const id of riders) {
     const result = course(id, gatesOf(original?.via), gatesOf(original?.reverse_via));
     const binding = Array.isArray(result) ? { via: result } : result;
@@ -83,10 +98,18 @@ function individualCourse(target: BindRecord, key: "walk" | "access" | "exit", r
   }
 }
 
+function publicBaseOf(original: BindRecord[keyof BindRecord]): Binding | undefined {
+  const via = gatesOf(original?.via);
+  if (!via?.length) return undefined;
+  const rev = gatesOf(original?.reverse_via);
+  return { via, ...(rev?.length ? { reverse_via: rev } : {}) };
+}
+
 export function installPedestrianNavigation(project: Society, world: PedestrianWorld, session: WalkSession,
   getStreets: () => PedestrianStreets | null | undefined): boolean {
   const actors = participants(world);
-  if (!actors.size) return false;
+  const goalActors = Object.entries(world.actors ?? {});
+  if (!actors.size && !goalActors.length) return false;
   const streets = getStreets(), kind = sceneLayout(project);
   let locate: PedestrianLocate | undefined = streets?.locate;
   if (!locate) {
@@ -96,11 +119,13 @@ export function installPedestrianNavigation(project: Society, world: PedestrianW
   const navigation: PedestrianNavigation = world.navigation || { nodes: [], links: [] };
   const streetScale = streets?.city.residentScale ?? 1;
   const graph = pedestrianGraph(navigation, streetScale);
-  const waiting = streets && transitWaitingPlaces(world, streets.router);
+  const keepPublic = Boolean(project.population || (world.cohorts && Object.keys(world.cohorts).length));
+  const waiting = streets && transitWaitingPlaces(world, streets.router, keepPublic);
   const unmapped = new Set(session.unmapped);
   const cached = new Map<string, Map<string, PedestrianSpot | undefined>>(), resting: Record<string, Record<string, number>> = Object.create(null);
   const tickSeconds = world.clock ? tickMinutes(world.clock) * 60 : 5;
   const lobbySlots = new Map<string, number>();
+  const outdoorSlots = new Map<string, number>();
   function place(key: string, id: string): PedestrianSpot | undefined {
     if (unmapped.has(key)) return;
     let people = cached.get(key);
@@ -113,6 +138,46 @@ export function installPedestrianNavigation(project: Society, world: PedestrianW
     const point = place(key, id);
     if ((point?.inside || point?.parkPath) && Array.isArray(point.at)) return graph.index(point.at, point.interiorScale);
   }
+  function connectIndoorSpot(key: string, id: string): number | undefined {
+    const point = place(key, id);
+    const streetNode = world.places?.[key]?.at;
+    if (point && (point.inside || point.parkPath) && Array.isArray(point.at)) {
+      const legs = indoorEdges(undefined, point);
+      if (legs.length) {
+        const doorNode = graph.index(legs[0]!.from, legs[0]!.fromScale);
+        if (typeof streetNode === "number" && streetNode !== doorNode) {
+          const section = `walk/entry/${key}`;
+          const hasEdge = navigation.links.some(([a, b]) => a === streetNode && b === doorNode);
+          if (!hasEdge) navigation.links.push([streetNode, doorNode, section], [doorNode, streetNode, section]);
+        }
+        graph.gates(legs, 0, 1);
+        return graph.index(point.at, point.interiorScale);
+      }
+    }
+    // Outdoor parks or offstage venues without an indoor plan still need distinct per-visitor resting
+    // spots off the shared street entrance node so named visitors never block each other or cohorts.
+    if (typeof streetNode !== "number") return;
+    const base = navigation.nodes[streetNode];
+    if (!base) return;
+    const stay = streets?.city.buildings?.get(session.anchors?.[key] || key)?.stay;
+    const center = Array.isArray(stay) && stay.length >= 3 ? stay : base;
+    const slot = outdoorSlots.get(key) ?? 0;
+    outdoorSlots.set(key, slot + 1);
+    const pitch = 1.25 * streetScale;
+    const ring = Math.floor(slot / 6) + 1;
+    const angle = ((slot % 6) / 6) * Math.PI * 2;
+    const spot: [number, number, number] = [
+      center[0]! + Math.cos(angle) * pitch * ring,
+      center[1] ?? base[1] ?? 0,
+      center[2]! + Math.sin(angle) * pitch * ring,
+    ];
+    const spotNode = graph.index(spot);
+    const section = `walk/entry/${key}`;
+    if (spotNode !== streetNode && !navigation.links.some(([a, b]) => a === streetNode && b === spotNode)) {
+      navigation.links.push([streetNode, spotNode, section], [spotNode, streetNode, section]);
+    }
+    return spotNode;
+  }
   for (const [id, byDriver] of actors) {
     const route = world.routes?.[id];
     if (!route) continue;
@@ -124,17 +189,39 @@ export function installPedestrianNavigation(project: Society, world: PedestrianW
         if (c.access) individualCourse(c, "access", party, (id, via, back) => ({
           via: extendWalk(graph, via, indoorEdges(place(route.from, id)), []),
           ...(back && { reverse_via: extendWalk(graph, back, [], indoorEdges(undefined, place(route.from, id))) }),
-        }));
+        }), keepPublic ? publicBaseOf(c.access) : undefined);
         if (c.exit) individualCourse(c, "exit", party, (id, via, back) => ({
           via: extendWalk(graph, via, [], indoorEdges(undefined, place(route.to, id))),
           ...(back && { reverse_via: extendWalk(graph, back, indoorEdges(place(route.to, id)), []) }),
-        }));
+        }), keepPublic ? publicBaseOf(c.exit) : undefined);
       }
     } else if (route.ride?.line && streets) {
       const ride = route.ride, line = route.ride.line, mode = world.services?.[line]?.mode;
       for (const entering of [true, false]) {
         const field = entering ? "access" : "exit";
         if (!ride[field]) continue;
+        // On crowd-enabled worlds, keep the shared ride.access off the vehicle door node by routing
+        // public boarders to an off-aisle waiting bay while keeping ride.exit starting at the door.
+        let sharedRideBase: Binding | undefined;
+        if (keepPublic) {
+          const base = publicBaseOf(ride[field]);
+          if (base) {
+            const sampleFrom = place(route.from, ""), sampleTo = place(route.to, "");
+            const sampleTrip = streets.router.transitJourney(mode, sampleFrom?.siteId, sampleTo?.siteId, ride);
+            const both = route.direction === "bidirectional";
+            if (sampleTrip && (entering || both)) {
+              const publicSlot = waiting?.(mode === "bus" ? "bus" : "rail", entering ? sampleTrip.board : sampleTrip.alight, "__public__");
+              const anchor = entering ? sampleFrom : sampleTo;
+              const foot = busFootDistance(anchor ?? { at: [0, 0, 0] }, entering ? sampleTrip.access : sampleTrip.egress, entering);
+              const platform = platformWalk(graph, base.via, waitingWalk(publicSlot), foot, entering);
+              sharedRideBase = both
+                ? { via: entering ? platform : base.via, reverse_via: reverseWalkingGates(entering ? base.via : platform) }
+                : { via: entering ? platform : base.via };
+            } else {
+              sharedRideBase = base;
+            }
+          }
+        }
         individualCourse(ride, field, riders, (id, via) => {
           const from = place(route.from, id), to = place(route.to, id);
           const trip = streets.router.transitJourney(mode, from?.siteId, to?.siteId, ride);
@@ -149,7 +236,7 @@ export function installPedestrianNavigation(project: Society, world: PedestrianW
           if (!both) return platform;
           // Every boarding starts at its own bay. Every alighting starts at the vehicle door.
           return { via: entering ? platform : course, reverse_via: reverseWalkingGates(entering ? course : platform) };
-        });
+        }, sharedRideBase);
       }
     } else if (!route.ride && !route.walk?.blocked && ["walk", "walking"].includes(route.mode?.toLowerCase() || "walk")) {
       const boundLift = bindLiftRoute({
@@ -160,7 +247,7 @@ export function installPedestrianNavigation(project: Society, world: PedestrianW
           const from = place(route.from, id), to = place(route.to, id);
           if (from?.inside && from.inside.id === to?.inside?.id) return graph.gates(indoorEdges(from, to), 0, 1);
           return extendWalk(graph, via, indoorEdges(from), indoorEdges(undefined, to));
-        });
+        }, keepPublic ? publicBaseOf(route.walk) : undefined);
       }
     }
     // A timed ride without spatial gates can still end at a real, occupied desk.
@@ -172,11 +259,23 @@ export function installPedestrianNavigation(project: Society, world: PedestrianW
       }
     }
   }
+  // Named Simfile 0.2 goal actors walk inside buildings to their personal desks/beds instead of
+  // resting on the shared public street doorway node (which would block arriving population cohorts).
+  for (const [actorId, actor] of goalActors) {
+    const placeIds = new Set<string>();
+    const startPlace = world.presence?.[actorId];
+    if (startPlace) placeIds.add(startPlace);
+    for (const goal of actor.goals ?? []) if (goal.at) placeIds.add(goal.at);
+    for (const placeId of placeIds) {
+      const node = connectIndoorSpot(placeId, actorId);
+      if (node !== undefined) (resting[actorId] ??= Object.create(null))[placeId] = node;
+    }
+  }
   if (!navigation.links.length) return false;
   navigation.foot_spacing = pedestrianDiameter * streetScale;
   const starts: Record<string, number> = {};
   for (const [id, origin] of Object.entries(world.presence || {})) {
-    const node = standingNode(origin, id);
+    const node = resting[id]?.[origin] ?? standingNode(origin, id);
     if (node !== undefined) starts[id] = node;
   }
   if (Object.keys(starts).length) navigation.foot_starts = starts;

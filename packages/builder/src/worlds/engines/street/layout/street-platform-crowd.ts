@@ -40,7 +40,7 @@ function add(groups: Groups, key: string, actors: Iterable<string>) {
   for (const id of actors) groups.get(key)!.actors.add(id);
 }
 
-function fromWorld(groups: Groups, world: WalkWorld) {
+function fromWorld(groups: Groups, world: WalkWorld, includePublic = false) {
   for (const [route, actors] of moveAgents(world) as Map<string, Set<string>>) {
     const ride = world.routes?.[route]?.ride, service = ride?.line === undefined ? undefined : world.services?.[ride.line];
     if (!service) continue;
@@ -48,7 +48,9 @@ function fromWorld(groups: Groups, world: WalkWorld) {
     for (const visit of visits) {
       const at = service.stops.find(s => s.id === visit)?.path?.[0];
       if (!at) continue;
-      add(groups, positionKey(at.slice(1), service.mode), actors);
+      const key = positionKey(at.slice(1), service.mode);
+      add(groups, key, actors);
+      if (includePublic) add(groups, key, ["__public__"]);
     }
   }
 }
@@ -73,9 +75,9 @@ function reservations(groups: Groups, router: CrowdRouter): WaitingPlaceFinder {
   return (mode, stop, actor) => groups.get(positionKey(stop.ride, mode))?.places.get(actor);
 }
 
-export function transitWaitingPlaces(world: WalkWorld, router: CrowdRouter): WaitingPlaceFinder {
+export function transitWaitingPlaces(world: WalkWorld, router: CrowdRouter, includePublic = false): WaitingPlaceFinder {
   const groups: Groups = new Map();
-  fromWorld(groups, world);
+  fromWorld(groups, world, includePublic);
   return reservations(groups, router);
 }
 
