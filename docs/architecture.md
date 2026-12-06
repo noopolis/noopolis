@@ -202,10 +202,14 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   `view/` or three.js module (`session-reads-layout`). The view builds the
   same scenes with names lettered through a dressing from `three/`, and
   derives the vertex buffers there.
-- The Amsterdam layout is the real OpenStreetMap map of the old centre, and
-  only a whole world runs on it. A district that asks for it inside a grid
-  world is laid out as any grid district; the generated canal belt it once
-  got is gone.
+- A real city is a folder of data in the registry (`cities/<id>/`, see
+  [cities.md](cities.md)): its configuration, GeoJSON areas and the baked
+  OpenStreetMap map. The street engine lays every city out by the same
+  general rules; a city adds only bespoke landmark builders in code.
+  Amsterdam's old centre is the first. Only a whole world runs on a city's
+  map. A district that asks for it inside a grid world is laid out as any
+  grid district. A society can be laid onto any area of a city (`mapArea`)
+  without code that knows the city.
 - The skin's vocabulary and transport names reach engines through the
   contract. The street engine names vehicles and transit with them, so the
   Roman Empire's cars are carts and its boats are Roman boats.

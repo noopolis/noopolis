@@ -154,7 +154,7 @@ median of three to five fresh visits (`.local/` scripts, not committed):
 - A building's floors are planned when it is opened or the session seats its people (`lazyFootprint`); its windows
   follow the storeys its height holds. Footprint grids are kept by layout and ring, rectangle tests run on flat
   edges, street frontage uses a segment grid and shortest paths keep their costs in flat arrays.
-- One layout per design and thread (`amsterdamMapLayout`): the preview, the view and any other scene on the page
+- One layout per design and thread (`cityMapLayout`): the preview, the view and any other scene on the page
   share it (the fifth pass moved it to the worker).
 - The session compiles once the layout is in, while the meshes mount; the worker no longer parses back the world
   it just wrote. Canal Metropolis plays sooner too (515 to 366 ms).
@@ -254,7 +254,7 @@ until the whole compile was done (0.6 to 0.9 s). From the trains merge (7e5d376)
   out first (`attachCompileWorker`); `session-compile.test.ts` asks for the session first and requires the layout back
   first.
 - What settling changes (90 of 17,292 buildings) is worked out once and kept beside the map
-  (`amsterdam-map-settled.json`, written by the bake or `scripts/city-map-settle.ts`, held to the map by
+  (the city's `settled.json`, written by the bake or `scripts/city-map-settle.ts`, held to the map by
   `city-map-settled.test.ts`); decoding applies it. Settling itself, where it still runs, pauses every 200
   buildings (a step of 1,500 took 40 to 50 ms).
 - The homes' footprint grids (canal house, portiek, Amsterdam School) are worked out with the layout on the worker; the
