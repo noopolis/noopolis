@@ -21,3 +21,17 @@ export { personForm, type PersonFormOptions, type ProfileExtras } from "./Person
 export type * from "./view-state.ts";
 export type * from "./world-slot.ts";
 export { PublicTransportFields, type PublicTransportFieldsProps, type ServicePatch } from "./PublicTransportFields.tsx";
+export {
+  createMentionResolver,
+  feedText,
+  isMentionPart,
+  mentionAriaLabel,
+  placeLabelOf,
+  type FeedPart,
+  type MentionAction,
+  type MentionContext,
+  type MentionKind,
+  type MentionPart,
+  type MentionResolver,
+} from "./feed-mentions.ts";
+export { FeedText, type FeedTextProps } from "./FeedText.tsx";

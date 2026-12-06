@@ -368,6 +368,32 @@
 .activity-actor-link:hover {
   text-decoration: underline;
 }
+.feed-mention {
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--brand);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.feed-mention-place,
+.feed-mention-group {
+  color: var(--group-green);
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1.5px;
+}
+.feed-mention:hover,
+.feed-mention:focus-visible {
+  text-decoration-style: solid;
+  text-decoration-thickness: 2px;
+}
 .activity-flat-list {
   list-style: none;
   margin: 0;
