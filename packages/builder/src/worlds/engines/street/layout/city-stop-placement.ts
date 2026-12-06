@@ -15,7 +15,7 @@ import type { Point2 } from "./street-path-types.ts";
 
 export interface StopPlacementRequest {
   id: string;
-  mode: "bus" | "tram" | "train";
+  mode: "bus" | "tram" | "train" | "subway";
   ride: Point2;
   /** Optional unit or unnormalized tangent along the lane/track the vehicle travels on. */
   tangent?: Point2 | undefined;
@@ -25,6 +25,8 @@ export interface StopPlacementRequest {
   preferredWalk?: Point2 | undefined;
   /** Optional predicate requiring the stop's waiting spot to connect to the walk graph without crossing buildings. */
   canConnect?: ((walkAt: Point2) => boolean) | undefined;
+  /** Optional explicit form preference (e.g. "entrance" for underground Metro/RER portals). */
+  preferredForm?: StopForm | undefined;
   preferShelter: boolean;
   scale: number;
   y?: number | undefined;
@@ -32,7 +34,7 @@ export interface StopPlacementRequest {
 
 export interface PlacedStop {
   id: string;
-  mode: "bus" | "tram" | "train";
+  mode: "bus" | "tram" | "train" | "subway";
   center: Point2;
   /** Unit vector pointing from the stop toward the vehicle lane (local +Z). */
   facing: Point2;
@@ -83,11 +85,19 @@ function chooseWaitingSpot(
         [cx - nx * 0.28 * scale, cz - nz * 0.28 * scale],
         center,
       ]
-    : [
-        [cx + nx * 0.20 * scale, cz + nz * 0.20 * scale],
-        [cx + nx * 0.05 * scale, cz + nz * 0.05 * scale],
-        center,
-      ];
+    : form === "entrance"
+      ? [
+          [cx + nx * 0.65 * scale, cz + nz * 0.65 * scale],
+          [cx + tx * 1.15 * scale, cz + tz * 1.15 * scale],
+          [cx - tx * 1.15 * scale, cz - tz * 1.15 * scale],
+          [cx + nx * 0.45 * scale, cz + nz * 0.45 * scale],
+          center,
+        ]
+      : [
+          [cx + nx * 0.20 * scale, cz + nz * 0.20 * scale],
+          [cx + nx * 0.05 * scale, cz + nz * 0.05 * scale],
+          center,
+        ];
   for (const p of candidates) {
     if (!localPointBlocked(local, p[0], p[1], 0) && (!canConnect || canConnect(p))) return p;
   }
@@ -118,10 +128,12 @@ function searchForm(
     const dot = req.preferredSide[0] * sideX + req.preferredSide[1] * sideZ;
     if (dot < -1e-4) { sideX = -sideX; sideZ = -sideZ; }
   }
-  const baseMin = req.mode === "bus"
-    ? Math.max(0.75, roadHalf + STOP_ROAD_CLEARANCE) + fp.frontV
-    : TRAM_BED_HALF + STOP_TRAM_CLEARANCE + fp.frontV;
-  const startD = Math.max(0.65 + fp.frontV, baseMin - 0.45);
+  const baseMin = form === "entrance"
+    ? 0
+    : req.mode === "bus"
+      ? Math.max(0.75, roadHalf + STOP_ROAD_CLEARANCE) + fp.frontV
+      : TRAM_BED_HALF + STOP_TRAM_CLEARANCE + fp.frontV;
+  const startD = form === "entrance" ? 0 : Math.max(0.65 + fp.frontV, baseMin - 0.45);
   const maxReach = STOP_MAX_BOARDING_REACH - 0.35;
 
   let best: Candidate | undefined;
@@ -201,7 +213,16 @@ export function placeStopOnMap(
     Math.hypot(b.center[0] - req.ride[0], b.center[1] - req.ride[1]) <= STOP_MAX_BOARDING_REACH + 6);
 
   let chosen: { form: StopForm; cand: Candidate } | undefined;
-  if (req.preferShelter) {
+  if (req.preferredForm === "entrance") {
+    const entrance = searchForm(local, req, tangent, roadHalf, "entrance", nearPlaced);
+    if (entrance && entrance.dist <= 8.5) {
+      chosen = { form: "entrance", cand: entrance };
+    } else {
+      const pole = searchForm(local, req, tangent, roadHalf, "pole", nearPlaced);
+      if (pole) chosen = { form: "pole", cand: pole };
+      else if (entrance) chosen = { form: "entrance", cand: entrance };
+    }
+  } else if (req.preferShelter) {
     const shelter = searchForm(local, req, tangent, roadHalf, "shelter", nearPlaced);
     if (shelter && shelter.dist <= 8.0) {
       chosen = { form: "shelter", cand: shelter };

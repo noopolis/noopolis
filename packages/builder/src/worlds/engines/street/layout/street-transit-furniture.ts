@@ -7,6 +7,7 @@ import { AMSTERDAM_GVB_BLUE, AMSTERDAM_GVB_WHITE } from "./skin-amsterdam.ts";
 import { FLORENCE_BUS_BLUE, FLORENCE_BUS_WHITE, FLORENCE_TRAM_RED } from "./skin-florence.ts";
 import { BERLIN_BVG_YELLOW, BERLIN_IRON, drawBerlinHaltestelle } from "./skin-berlin.ts";
 import { PARIS_IDFM_BLUE, PARIS_VERT_WAGON } from "./skin-paris.ts";
+import { drawParisBusPole, drawParisMetroEntrance } from "./skin-paris-transit.ts";
 import { TOKYO_YAMANOTE_GREEN, TOKYO_YAMANOTE_SILVER } from "./skin-tokyo.ts";
 import { citySurfaceIndex } from "../../../shared/layout/city-surfaces.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
@@ -26,9 +27,9 @@ const models = new Map<string, CitySolids>(), boards = new WeakMap<StreetDressin
 
 // Local +Z faces the stopped vehicle. The pavement at Z=0 in the city
 // stays clear for the queue; the posts stand beside that path.
-function stopModel(mode: string, station: boolean, dressing: StreetDressing | undefined, poleOnly = false): CitySolids {
+function stopModel(mode: string, station: boolean, dressing: StreetDressing | undefined, poleOnly = false, entrance = false): CitySolids {
   const style = station ? furnitureStyle(dressing, "station", false) : furnitureStyle(dressing, "stop", false);
-  const key = mode + (station ? "/station/" : poleOnly ? "/pole/" : "/stop/") + style;
+  const key = mode + (entrance ? "/entrance/" : station ? "/station/" : poleOnly ? "/pole/" : "/stop/") + style;
   let cache = models;
   if (dressing) {
     let lettered = boards.get(dressing);
@@ -50,7 +51,18 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
     ivory = amsterdam ? AMSTERDAM_GVB_WHITE : florence ? FLORENCE_BUS_WHITE : paris ? "#eef0f2" : tokyo ? TOKYO_YAMANOTE_SILVER : "#f1deb3";
   const rail = mode !== "bus", width = rail ? (mode === "train" ? 5.4 : 4.05) : 2.6;
   const name = (dressing?.lineName?.(mode) ?? mode).toUpperCase() + " STATION";
-  if (style === "milestone") milestone(m, rail);
+  if (entrance) {
+    if (paris) {
+      drawParisMetroEntrance(m, mode, dressing);
+    } else {
+      m.box(0, -0.02, 0, 1.72, 0.08, 0.78, "#9c9688");
+      m.ground(0, 0, 1.48, 0.56, 0.024, "#1a1f24");
+      m.box(0, 0.06, -0.36, 1.68, 0.68, 0.05, steel);
+      for (const sx of [-0.82, 0.82]) m.box(sx, 0.06, 0, 0.05, 0.68, 0.74, steel);
+      for (const sx of [-0.78, 0.78]) m.box(sx, 0.06, -0.34, 0.06, 1.76, 0.06, steel);
+      m.box(0, 1.68, -0.34, 1.62, 0.30, 0.08, accent);
+    }
+  } else if (style === "milestone") milestone(m, rail);
   else if (style === "portico") portico(m, width, rail, name, dressing);
   else if (!station) {
     const withPlatform = rail && !poleOnly;
@@ -69,6 +81,8 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
     const px = withPlatform ? -1.25 : 0, pz = withPlatform ? -.24 : 0;
     if (berlin) {
       drawBerlinHaltestelle(m, px, pz);
+    } else if (paris) {
+      drawParisBusPole(m, px, pz);
     } else {
       m.box(px,-.02,pz,.18,.05,.18,"#a4b1a6");
       m.box(px,0,pz,.042,1.78,.042,steel);
@@ -207,12 +221,12 @@ export function furnishPlacedStop(
   dressing?: StreetDressing,
 ): StopAnchors {
   const [cx, cz] = center, [nx, nz] = facing, y = walk[1];
-  const station = form === "shelter", poleOnly = form === "pole";
+  const station = form === "shelter", poleOnly = form === "pole", entrance = form === "entrance";
   const at = ([u, h, v]: Point3): Point3 => [cx + nx * v * scale + nz * u * scale, y + h * scale, cz + nz * v * scale - nx * u * scale];
-  for (const face of stopModel(mode, station, dressing, poleOnly).faces) {
+  for (const face of stopModel(mode, station, dressing, poleOnly, entrance).faces) {
     mesh.surface(face.points.map((p) => at([p[0] ?? 0, p[1] ?? 0, p[2] ?? 0])), face.paint, id);
   }
-  return { at: at([0, station ? 2.02 : 1.44, 0]), walk, ride };
+  return { at: at([0, station || entrance ? 2.02 : 1.44, 0]), walk, ride };
 }
 
 // A track keeps every face whatever its surface: ballast and rails, a canal, or a stone bed with worn cart ruts.

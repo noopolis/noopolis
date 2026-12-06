@@ -5,7 +5,7 @@ import type { CityMap } from "./city-map-data.ts";
 import { WALK_Y } from "./city-map-levels.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
 import type { ResolvedTransitLine, ResolvedTransitNetwork } from "./city-transit-hubs.ts";
-import { stopClearanceIndexInSteps, type PlacedStopBox } from "./city-stop-clearance.ts";
+import { stopClearanceIndex, stopClearanceIndexInSteps, type PlacedStopBox } from "./city-stop-clearance.ts";
 import { normalize2, placeStopOnMap, type PlacedStop } from "./city-stop-placement.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
@@ -13,7 +13,7 @@ export interface RealStopCluster {
   key: string;
   hubId: string;
   name: string;
-  mode: "bus" | "tram";
+  mode: "bus" | "tram" | "subway" | "train";
   terminal: boolean;
   lineId: string;
   stopId: string;
@@ -193,6 +193,78 @@ export function* resolveRealTransitStopsInSteps(
       if (!lineMap) stopPoses.set(member.serviceId, (lineMap = new Map()));
       lineMap.set(member.stopId, pose);
       if (member.reverseId) lineMap.set(member.reverseId, pose);
+    }
+  }
+
+  // Place real OSM underground Metro/RER station entrances on clear sidewalks and bind underground
+  // stop waiting poses to the placed entrance walk spot so riders gather at the street-level portal.
+  const entrances = network.entrances ?? [];
+  if (entrances.length) {
+    const clearance = stopClearanceIndex(map);
+    const hubByName = new Map<string, string>();
+    for (const hub of network.hubs) hubByName.set(hub.name.toLowerCase(), hub.id);
+    const entrancePoseByHub = new Map<string, Point3>();
+
+    for (let i = 0; i < entrances.length; i++) {
+      if (i > 0 && i % 6 === 0) yield;
+      const entrance = entrances[i]!;
+      const nearRoad = clearance.nearestRoad(entrance.at[0], entrance.at[1]);
+      const id = `@station/${entrance.mode}/${entrance.id}`;
+      const placed = placeStopOnMap(map, {
+        id,
+        mode: entrance.mode,
+        ride: entrance.at,
+        ...(nearRoad && { tangent: nearRoad.tangent, preferredSide: [entrance.at[0] - nearRoad.foot[0], entrance.at[1] - nearRoad.foot[1]] }),
+        preferredForm: "entrance",
+        preferShelter: false,
+        scale,
+        y: WALK_Y,
+      }, placedBoxes);
+      if (!placed) continue;
+
+      const finalId = `${placed.form === "entrance" ? "@station/" : "@stop/"}${entrance.mode}/${entrance.id}`;
+      placed.id = finalId;
+      placed.box.id = finalId;
+      placedBoxes.push(placed.box);
+      const hubId = hubByName.get(entrance.name.toLowerCase()) ?? `hub-${entrance.id}`;
+      stops.push({
+        key: finalId,
+        hubId,
+        name: entrance.label ? `${entrance.name} (${entrance.label})` : entrance.name,
+        mode: entrance.mode,
+        terminal: placed.form === "entrance",
+        lineId: `entrance-${entrance.mode}`,
+        stopId: entrance.id,
+        placement: placed,
+      });
+      if (!entrancePoseByHub.has(hubId)) {
+        entrancePoseByHub.set(hubId, [placed.walkAt[0], WALK_Y, placed.walkAt[1]]);
+      }
+    }
+
+    // Bind every underground stop on subway/train lines to its station's placed sidewalk entrance.
+    for (const line of network.lines) {
+      if (line.mode !== "subway" && line.mode !== "train") continue;
+      const serviceId = `line-${line.id}`;
+      for (let i = 0; i < line.stops.length; i++) {
+        const stop = line.stops[i]!;
+        const hubId = line.hubIds[i]!;
+        const pose = entrancePoseByHub.get(hubId);
+        if (!pose) continue;
+        // Skip stops on elevated viaducts of mixed lines (e.g. Bir-Hakeim on Metro 6).
+        if (!line.underground && line.layers?.length) {
+          let bestD = Infinity, bestL = 0;
+          for (let p = 0; p < line.points.length; p++) {
+            const d = Math.hypot(line.points[p]![0] - stop.at[0], line.points[p]![1] - stop.at[1]);
+            if (d < bestD) { bestD = d; bestL = line.layers[p] ?? 0; }
+          }
+          if (bestL >= 0) continue;
+        }
+        let lineMap = stopPoses.get(serviceId);
+        if (!lineMap) stopPoses.set(serviceId, (lineMap = new Map()));
+        lineMap.set(stop.id, pose);
+        if (i > 0 && i < line.stops.length - 1) lineMap.set(`${stop.id}-r`, pose);
+      }
     }
   }
 
