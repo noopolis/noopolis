@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import http from "node:http";
-import type { AddressInfo } from "node:net";
-import { writeFile } from "node:fs/promises";
+import net, { type AddressInfo } from "node:net";
+import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "vitest";
 import { createDefaultProbes } from "./live-run-probes.ts";
 import { stubProbes, tempFolder } from "./live-run-test-support.ts";
 import { startNoopolis } from "./server.ts";
+
+const CLI_ENTRY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "bin", "noopolis.ts");
 
 test("moltnet reports reachable only when its /healthz endpoint actually responds ok", async (t) => {
   const root = await tempFolder(t);
@@ -129,4 +133,241 @@ test("Moltnet /healthz probe rejects redirects without following, rejects invali
     new Promise<void>((resolve) => setTimeout(resolve, 300)),
   ]);
   assert.equal(streamClosed, true, "probe must cancel response body promptly");
+});
+
+test("probeRun parses real spawnfile.status.v1 deployments array including exit code 1 with live units", async (t) => {
+  const root = await tempFolder(t);
+  const binDir = await tempFolder(t);
+  await writeFile(path.join(root, "Spawnfile"), 'spawnfile_version: "0.1"\nkind: agent\nname: desk\nruntime: openclaw\n');
+
+  const statusPayloadPath = path.join(binDir, "status.json");
+  const statusExitPath = path.join(binDir, "exit.txt");
+  const fakeSpawnfile = path.join(binDir, "spawnfile");
+  await writeFile(
+    fakeSpawnfile,
+    [
+      "#!/bin/sh",
+      `cat "${statusPayloadPath}"`,
+      `exit "$(cat "${statusExitPath}")"`,
+      "",
+    ].join("\n"),
+  );
+  await chmod(fakeSpawnfile, 0o755);
+
+  const origPath = process.env["PATH"] ?? "";
+  process.env["PATH"] = `${binDir}${path.delimiter}${origPath}`;
+  t.onTestFinished(() => {
+    process.env["PATH"] = origPath;
+  });
+
+  const probeRun = createDefaultProbes().probeRun;
+
+  // Running deployment in spawnfile.status.v1 schema -> Running.
+  await writeFile(
+    statusPayloadPath,
+    JSON.stringify({
+      version: "spawnfile.status.v1",
+      live: { requested: true, context: null, deploymentName: null, logs: false, recover: false },
+      deployments: [
+        {
+          name: "local",
+          target: "docker host",
+          units: [
+            {
+              id: "desk",
+              kind: "container",
+              live: { checked: true, exists: true, running: true, status: "running", severity: "ok", message: "running" },
+            },
+          ],
+        },
+      ],
+      observations: [{ key: "network.reachable", severity: "ok", source: "network", subject: "network:main", message: "ok" }],
+    }),
+  );
+  await writeFile(statusExitPath, "0");
+  const runningState = await probeRun(root, true);
+  assert.equal(runningState.running, true);
+  assert.equal(runningState.state, "running");
+  assert.equal(runningState.detail, "Running");
+  assert.equal(runningState.moltnet?.reachable, true);
+
+  // Exit code 1 (e.g. Moltnet unreachable error) while container unit is still running -> still Running, Moltnet Offline.
+  await writeFile(
+    statusPayloadPath,
+    JSON.stringify({
+      version: "spawnfile.status.v1",
+      live: { requested: true, context: null, deploymentName: null, logs: false, recover: false },
+      deployments: [
+        {
+          name: "local",
+          target: "docker host",
+          units: [
+            {
+              id: "desk",
+              kind: "container",
+              live: { checked: true, exists: true, running: true, status: "running", severity: "ok", message: "running" },
+            },
+          ],
+        },
+      ],
+      observations: [{ key: "network.reachable", severity: "error", source: "network", subject: "network:main", message: "offline" }],
+    }),
+  );
+  await writeFile(statusExitPath, "1");
+  const degradedState = await probeRun(root, true);
+  assert.equal(degradedState.running, true);
+  assert.equal(degradedState.state, "running");
+  assert.equal(degradedState.moltnet?.reachable, false);
+
+  // Stopped deployment (unit running: false) -> Stopped.
+  await writeFile(
+    statusPayloadPath,
+    JSON.stringify({
+      version: "spawnfile.status.v1",
+      live: { requested: true, context: null, deploymentName: null, logs: false, recover: false },
+      deployments: [
+        {
+          name: "local",
+          target: "docker host",
+          units: [
+            {
+              id: "desk",
+              kind: "container",
+              live: { checked: true, exists: true, running: false, status: "exited", severity: "error", message: "exited" },
+            },
+          ],
+        },
+      ],
+      observations: [],
+    }),
+  );
+  await writeFile(statusExitPath, "1");
+  const stoppedState = await probeRun(root, true);
+  assert.equal(stoppedState.running, false);
+  assert.equal(stoppedState.state, "stopped");
+});
+
+function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+test("SIGTERM kills in-flight spawnfile child processes and closes keep-alive sockets promptly", async (t) => {
+  const root = await tempFolder(t);
+  const binDir = await tempFolder(t);
+  await mkdir(path.join(root, "agents"), { recursive: true });
+  await writeFile(path.join(root, "Spawnfile"), 'spawnfile_version: "0.1"\nkind: agent\nname: desk\nruntime: openclaw\n');
+
+  const pidFile = path.join(binDir, "spawnfile-up.pid");
+  const fakeSpawnfile = path.join(binDir, "spawnfile");
+  await writeFile(
+    fakeSpawnfile,
+    [
+      "#!/bin/sh",
+      'if [ "$1" = "--version" ]; then echo "0.2.0"; exit 0; fi',
+      'if [ "$1" = "up" ]; then',
+      `  echo $$ > "${pidFile}"`,
+      "  exec sleep 30",
+      "fi",
+      'echo "{}"',
+      "exit 0",
+      "",
+    ].join("\n"),
+  );
+  await chmod(fakeSpawnfile, 0o755);
+
+  const cli = spawn(
+    process.execPath,
+    ["--conditions=noopolis-source", CLI_ENTRY, root, "--port", "55778"],
+    {
+      env: { ...process.env, PATH: `${binDir}${path.delimiter}${process.env["PATH"] ?? ""}` },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  let childPid: number | null = null;
+  t.onTestFinished(() => {
+    try { cli.kill("SIGKILL"); } catch { /* already gone */ }
+    if (childPid && pidAlive(childPid)) {
+      try { process.kill(childPid, "SIGKILL"); } catch { /* already gone */ }
+    }
+  });
+
+  // Wait for launcher URL on stdout.
+  let stdout = "";
+  const url = await new Promise<string>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`CLI failed to start. stdout=${stdout}`)), 8000);
+    cli.stdout.on("data", (chunk: Buffer) => {
+      stdout += chunk.toString("utf8");
+      const match = /Noopolis URL:\s+(http:\/\/127\.0\.0\.1:\d+\/)/.exec(stdout);
+      if (match?.[1]) {
+        clearTimeout(timer);
+        resolve(match[1]);
+      }
+    });
+    cli.once("exit", (code) => {
+      clearTimeout(timer);
+      reject(new Error(`CLI exited early with code ${code}`));
+    });
+  });
+
+  // Read session token from the served HTML.
+  const html = await (await fetch(url)).text();
+  const tokenMatch = /<meta name="noopolis-token" content="([^"]+)">/.exec(html);
+  assert.ok(tokenMatch?.[1], "served page includes session token");
+  const token = tokenMatch[1];
+
+  // Hold an idle HTTP/1.1 keep-alive TCP socket open against the server.
+  const port = Number(new URL(url).port);
+  const keepAliveSocket = net.createConnection({ host: "127.0.0.1", port });
+  t.onTestFinished(() => keepAliveSocket.destroy());
+  await new Promise<void>((resolve, reject) => {
+    keepAliveSocket.once("connect", () => {
+      keepAliveSocket.write(`GET /api/workspace HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nX-Noopolis-Token: ${token}\r\nConnection: keep-alive\r\n\r\n`);
+    });
+    keepAliveSocket.once("data", () => resolve());
+    keepAliveSocket.once("error", reject);
+  });
+
+  // Start an in-flight `spawnfile up` child process.
+  const startRes = await fetch(new URL("api/live-run/start", url), {
+    method: "POST",
+    headers: {
+      "X-Noopolis-Token": token,
+      Origin: url.replace(/\/$/, ""),
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  });
+  assert.equal(startRes.status, 202);
+
+  // Wait for the fake spawnfile up process to record its PID.
+  const deadline = Date.now() + 3000;
+  while (Date.now() < deadline) {
+    const raw = await readFile(pidFile, "utf8").catch(() => "");
+    if (raw.trim()) {
+      childPid = Number(raw.trim());
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  assert.ok(childPid && pidAlive(childPid), "spawnfile up child should be running");
+
+  // Send SIGTERM to the launcher: it must close keep-alive sockets and kill the child promptly.
+  const exitPromise = new Promise<number | null>((resolve) => cli.once("exit", (code) => resolve(code)));
+  cli.kill("SIGTERM");
+  const exitCode = await Promise.race([
+    exitPromise,
+    new Promise<"timeout">((resolve) => setTimeout(() => resolve("timeout"), 1500)),
+  ]);
+  assert.equal(exitCode, 0, "CLI must shut down cleanly despite open keep-alive socket");
+
+  const killDeadline = Date.now() + 1500;
+  while (Date.now() < killDeadline && pidAlive(childPid)) {
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  assert.equal(pidAlive(childPid), false, "in-flight spawnfile child must be killed on SIGTERM");
 });

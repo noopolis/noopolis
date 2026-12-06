@@ -1,10 +1,10 @@
 // Real local probes for machine hardware, live resource stats, CLI availability, local auth, and Spawnfile runs.
 // Uses execFile (never a shell) with strict timeouts and never invents Connected or Running states.
-import { execFile } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { parse } from "yaml";
 import { readContained } from "@noopolis/model/folder";
+import { parseSpawnfileStatus, runExec, type ExecResult } from "./live-run-exec.ts";
 
 export interface DockerInfo { installed: boolean; running: boolean; version?: string | undefined }
 export interface MachineInfo {
@@ -41,31 +41,6 @@ export interface LiveRunProbes {
   probeRun(root: string, spawnfileInstalled: boolean): Promise<SpawnfileRunState>;
   probeMoltnet(root: string, projectDir?: string | null): Promise<MoltnetProbe>;
   controlRun(root: string, action: "start" | "stop", spawnfileInstalled: boolean): Promise<ControlRunResult>;
-}
-
-interface ExecResult {
-  ok: boolean;
-  notFound: boolean;
-  stdout: string;
-  stderr: string;
-}
-
-function runExec(bin: string, args: string[], timeoutMs = 1500, cwd?: string): Promise<ExecResult> {
-  return new Promise((resolve) => {
-    execFile(bin, args, { timeout: timeoutMs, maxBuffer: 512 * 1024, cwd }, (error, stdout, stderr) => {
-      if (!error) {
-        resolve({ ok: true, notFound: false, stdout: String(stdout ?? ""), stderr: String(stderr ?? "") });
-        return;
-      }
-      const code = (error as NodeJS.ErrnoException).code;
-      resolve({
-        ok: false,
-        notFound: code === "ENOENT",
-        stdout: String(stdout ?? ""),
-        stderr: String(stderr ?? "") || error.message,
-      });
-    });
-  });
 }
 
 function osLabel(platform: string): string {
@@ -211,31 +186,6 @@ export async function resolveProjectSpawnfileDir(root: string): Promise<string |
   return null;
 }
 
-function parseSpawnfileStatus(raw: string): { running: boolean; moltnet?: MoltnetProbe } {
-  try {
-    const doc = JSON.parse(raw) as Record<string, unknown>;
-    const status = typeof doc["status"] === "string" ? doc["status"].toLowerCase() : "";
-    const live = doc["live"] as Record<string, unknown> | undefined;
-    const deployment = doc["deployment"] as Record<string, unknown> | undefined;
-    const running =
-      status === "running" || status === "healthy" || status === "up"
-      || Boolean(live && (live["running"] === true || live["state"] === "running" || live["status"] === "running"))
-      || Boolean(deployment && (deployment["running"] === true || deployment["state"] === "running"));
-    const obs = Array.isArray(doc["observations"]) ? doc["observations"] : [];
-    const netObs = obs.filter(
-      (o): o is { key?: unknown; severity?: unknown; message?: unknown } =>
-        typeof o === "object" && o !== null && (o as { key?: unknown }).key === "network.reachable",
-    );
-    if (netObs.length > 0) {
-      const reachable = netObs.some((o) => o.severity === "ok");
-      return { running, moltnet: { reachable, probed: true, detail: reachable ? "Running" : "Offline" } };
-    }
-    return { running };
-  } catch {
-    return { running: false };
-  }
-}
-
 const LOOPBACK_LISTEN = /^(?:127\.0\.0\.1|localhost|\[::1\]):(\d{1,5})$/i;
 
 async function readLoopbackMoltnetAddr(dir: string): Promise<string | null> {
@@ -334,8 +284,8 @@ export function createDefaultProbes(): LiveRunProbes {
         return { state: "stopped", running: false, detail: "Save project to folder before starting" };
       }
       const res = await runExec("spawnfile", ["status", projectDir, "--live", "--json", "--timeout", "1500"], 3000, root);
-      if (res.ok) {
-        const parsed = parseSpawnfileStatus(res.stdout);
+      const parsed = res.stdout.trim() ? parseSpawnfileStatus(res.stdout) : null;
+      if (parsed) {
         return {
           state: parsed.running ? "running" : "stopped",
           running: parsed.running,

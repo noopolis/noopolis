@@ -4,7 +4,9 @@
 // Opens the editor on a local folder via a 127.0.0.1-only server. Never opens
 // a browser and never writes to the folder until you save.
 import { realpathSync } from "node:fs";
+import type { Server } from "node:http";
 import { pathToFileURL } from "node:url";
+import { killActiveProbeProcesses } from "../server/live-run-exec.ts";
 import { startNoopolis } from "../server/server.ts";
 
 export interface CliArgs { folder: string | undefined; port: number; help?: boolean }
@@ -79,7 +81,12 @@ export async function main(argv = process.argv.slice(2)): Promise<number | null>
   try {
     const { url, root, server } = await startNoopolis({ folder: args.folder, port: args.port });
     process.stdout.write(`Noopolis folder: ${root}\nNoopolis URL: ${url}\n`);
-    const stop = () => server.close(() => process.exit(0));
+    let stopping = false;
+    const stop = () => {
+      if (stopping) return;
+      stopping = true;
+      shutdownServer(server, () => process.exit(0));
+    };
     process.once("SIGINT", stop);
     process.once("SIGTERM", stop);
     return null;
@@ -87,6 +94,13 @@ export async function main(argv = process.argv.slice(2)): Promise<number | null>
     process.stderr.write(`noopolis: ${message(err)}\n`);
     return 1;
   }
+}
+
+export function shutdownServer(server: Server, onClosed: () => void): void {
+  killActiveProbeProcesses();
+  server.close(() => onClosed());
+  server.closeIdleConnections();
+  server.closeAllConnections();
 }
 
 function invokedDirectly(): boolean {
