@@ -10,10 +10,12 @@ import registry from "@noopolis/registry/registry.json" with { type: "json" };
 import { liveSessionFiles } from "../src/simulation/live/index.ts";
 import { registryDocument } from "../src/simulation/catalog/index.ts";
 import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
+import { ringArea } from "../src/worlds/shared/layout/footprint-geometry.ts";
 import { skippedBuilding } from "../src/worlds/engines/street/three/city-backdrop-buildings.ts";
+import { BackdropIndex } from "../src/worlds/engines/street/three/city-backdrop-index.ts";
 import { homeFinish } from "../src/worlds/engines/street/layout/city-home-finishes.ts";
 import { landmarkBuilders } from "../src/worlds/engines/street/layout/city-landmark-builders.ts";
-import { cityMap, type CityMap } from "../src/worlds/engines/street/layout/city-map-data.ts";
+import { cityMap, type CityMap, type MapRings } from "../src/worlds/engines/street/layout/city-map-data.ts";
 import { CITY_MAP_VERSION } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { typologyOf } from "../src/worlds/engines/street/layout/city-map-homes.ts";
 import { mapLandmark } from "../src/worlds/engines/street/layout/city-map-landmarks.ts";
@@ -107,15 +109,46 @@ function mapChecks(id: string, city: City, check: Add): void {
     named.map((area) => area.name).join(", "));
 }
 
-// The buildings drawn over one another: places drawn by the reference layout and every backdrop building.
+// The buildings drawn over one another: every house-level building (including buried same-building parts) and every
+// block-level building using the actual rings the backdrop draws.
 function overlaps(map: CityMap): string[] {
   const drawn = new Set(map.buildings.filter((b) => !skippedBuilding(b, new Set()) && (b.rings[0]?.length ?? 0) >= 3)), found: string[] = [];
+  const solidArea = (rings: MapRings): number =>
+    ringArea(rings[0] ?? []) - rings.slice(1).reduce((sum, hole) => sum + ringArea(hole), 0);
   for (const a of drawn) {
     const [l, r, n, f] = a.box;
     for (const b of map.buildingsNear((l + r) / 2, (n + f) / 2, Math.max(r - l, f - n) / 2)) {
-      if (b.index <= a.index || !drawn.has(b) || (a.partOf !== undefined && a.partOf === b.partOf)) continue;
+      if (b.index <= a.index || !drawn.has(b)) continue;
       if (Math.min(a.top, b.top) <= Math.max(a.base, b.base)) continue;
-      if (footprintOverlap(a.rings, b.rings) > SLIVER) found.push(a.index + " and " + b.index);
+      const ground = footprintOverlap(a.rings, b.rings);
+      if (ground <= SLIVER) continue;
+      if (a.partOf !== undefined && a.partOf === b.partOf) {
+        const aInB = ground >= 0.9 * solidArea(a.rings) && a.base >= b.base - 1e-4 && a.top <= b.top + 1e-4;
+        const bInA = ground >= 0.9 * solidArea(b.rings) && b.base >= a.base - 1e-4 && b.top <= a.top + 1e-4;
+        if (aInB || bInA) found.push("buried part " + a.index + " and " + b.index);
+        continue;
+      }
+      found.push(a.index + " and " + b.index);
+    }
+  }
+  const index = new BackdropIndex(map, new Set());
+  while (!index.prepare());
+  const blocks = [...index.blocks.values()].flat();
+  const blockList = blocks.map((b) => {
+    const rings = index.blockRings.get(b.index) ?? [];
+    let l = Infinity, r = -Infinity, n = Infinity, f = -Infinity;
+    for (const [x, z] of rings[0] ?? []) [l, r, n, f] = [Math.min(l, x), Math.max(r, x), Math.min(n, z), Math.max(f, z)];
+    return { b, rings, box: [l, r, n, f] as const };
+  }).sort((x, y) => x.box[0] - y.box[0]);
+  for (let i = 0; i < blockList.length; i++) {
+    const a = blockList[i]!;
+    for (let j = i + 1; j < blockList.length; j++) {
+      const c = blockList[j]!;
+      if (c.box[0] >= a.box[1]) break;
+      if (c.box[2] >= a.box[3] || a.box[2] >= c.box[3]) continue;
+      if (a.b.partOf !== undefined && a.b.partOf === c.b.partOf) continue;
+      if (Math.min(a.b.top, c.b.top) <= Math.max(a.b.base, c.b.base)) continue;
+      if (footprintOverlap(a.rings, c.rings) > SLIVER) found.push("block " + a.b.index + " and " + c.b.index);
     }
   }
   return found;
