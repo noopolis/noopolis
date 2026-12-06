@@ -6,6 +6,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { parseCityDefinition } from "@noopolis/model";
+import { CITY_TIMETABLES } from "./city-transit-timetables.ts";
 
 const id = process.argv[2] ?? "";
 if (!id) throw Error("Usage: node packages/builder/scripts/city-transit-fetch.ts <city-id>");
@@ -30,8 +31,8 @@ const north = Math.max(...city.map.fetch.map((b) => b[2])) + 0.002;
 const east = Math.max(...city.map.fetch.map((b) => b[3])) + 0.003;
 const bbox = `${south.toFixed(5)},${west.toFixed(5)},${north.toFixed(5)},${east.toFixed(5)}`;
 
-const query = `[out:json][timeout:180];
-relation["type"="route"]["route"~"^(tram|bus|subway|light_rail|train|ferry)$"](${bbox})->.rels;
+const queryFor = (relFilter: string): string => `[out:json][timeout:180];
+${relFilter}->.rels;
 .rels out body;
 (
   node(r.rels:"stop")(${bbox});
@@ -51,6 +52,34 @@ out body qt;
 out center tags qt;
 way(r.rels)(${bbox});
 out geom qt;`;
+
+const specs = !process.argv.includes("--all") ? CITY_TIMETABLES[id] : undefined;
+const batchQueries: { label: string; query: string }[] = [];
+if (specs?.length) {
+  const byRoute = new Map<string, string[]>();
+  for (const s of specs) {
+    const key = [...s.osmRoutes].sort().join("|");
+    const list = byRoute.get(key) ?? [];
+    if (!list.includes(s.ref)) list.push(s.ref);
+    byRoute.set(key, list);
+  }
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  for (const [routeKey, refs] of byRoute) {
+    for (let i = 0; i < refs.length; i += 4) {
+      const slice = refs.slice(i, i + 4);
+      const filter = `relation["type"="route"]["route"~"^(${routeKey})$"]["ref"~"^(${slice.map(esc).join("|")})$"](${bbox})`;
+      batchQueries.push({ label: `${routeKey}:${slice.join(",")}`, query: queryFor(filter) });
+    }
+  }
+  if (specs.some((s) => s.underground && s.mode === "subway")) {
+    batchQueries.push({ label: "subway_entrances", query: `[out:json][timeout:60];node["railway"="subway_entrance"](${bbox});out body qt;` });
+  }
+} else {
+  batchQueries.push({
+    label: "all",
+    query: queryFor(`relation["type"="route"]["route"~"^(tram|bus|subway|light_rail|train|ferry)$"](${bbox})`),
+  });
+}
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -74,33 +103,39 @@ if (existsSync(outFile) && !process.argv.includes("--force")) {
   }
 }
 
-let saved = false;
-for (let attempt = 0; attempt < 3 && !saved; attempt++) {
-  if (attempt > 0) await sleep(4_000 * attempt);
-  for (const mirror of mirrors) {
-    console.log(`${id}: querying ${new URL(mirror).host} (attempt ${attempt + 1})...`);
-    const response = await fetch(mirror, {
-      method: "POST",
-      headers: { "User-Agent": "noopolis-transit-bake/1", Accept: "application/json" },
-      body: new URLSearchParams({ data: query }),
-      signal: AbortSignal.timeout(90_000),
-    }).catch(() => null);
-    const text = response?.ok ? await response.text().catch(() => "") : "";
-    if (validOverpassJson(text)) {
-      await writeFile(outFile, text);
-      const parsed = JSON.parse(text) as { elements: { type: string }[] };
-      const rels = parsed.elements.filter((e) => e.type === "relation").length;
-      const nodes = parsed.elements.filter((e) => e.type === "node").length;
-      const ways = parsed.elements.filter((e) => e.type === "way").length;
-      console.log(`${id}: saved ${rels} relations, ${nodes} stop nodes, ${ways} ways (${(text.length / 1e6).toFixed(2)} MB)`);
-      saved = true;
-      break;
+async function fetchQuery(label: string, query: string): Promise<{ type: string; id: number }[]> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await sleep(4_000 * attempt);
+    for (const mirror of mirrors) {
+      console.log(`${id} [${label}]: querying ${new URL(mirror).host} (attempt ${attempt + 1})...`);
+      const response = await fetch(mirror, {
+        method: "POST",
+        headers: { "User-Agent": "noopolis-transit-bake/1", Accept: "application/json" },
+        body: new URLSearchParams({ data: query }),
+        signal: AbortSignal.timeout(90_000),
+      }).catch(() => null);
+      const text = response?.ok ? await response.text().catch(() => "") : "";
+      if (validOverpassJson(text)) {
+        const parsed = JSON.parse(text) as { elements: { type: string; id: number }[] };
+        console.log(`${id} [${label}]: ${parsed.elements.length} elements`);
+        return parsed.elements;
+      }
+      console.warn(`${id} [${label}]: ${new URL(mirror).host} failed (${response?.status ?? "network"})`);
+      await sleep(2_000);
     }
-    console.warn(`${id}: ${new URL(mirror).host} failed (${response?.status ?? "network"})`);
-    await sleep(2_000);
   }
+  throw Error(`Failed to fetch Overpass transit relations for ${id} [${label}].`);
 }
 
-if (!saved) {
-  throw Error(`Failed to fetch Overpass transit relations for ${id}.`);
+const byKey = new Map<string, { type: string; id: number }>();
+for (const batch of batchQueries) {
+  for (const el of await fetchQuery(batch.label, batch.query)) byKey.set(`${el.type}/${el.id}`, el);
+  if (batchQueries.length > 1) await sleep(1_500);
 }
+const elements = [...byKey.values()];
+const outText = JSON.stringify({ elements });
+await writeFile(outFile, outText);
+const rels = elements.filter((e) => e.type === "relation").length;
+const nodes = elements.filter((e) => e.type === "node").length;
+const ways = elements.filter((e) => e.type === "way").length;
+console.log(`${id}: saved ${rels} relations, ${nodes} nodes, ${ways} ways (${(outText.length / 1e6).toFixed(2)} MB)`);
