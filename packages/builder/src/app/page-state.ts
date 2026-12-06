@@ -147,6 +147,7 @@ export function newState(s: Society | null | undefined, page: BuilderPage = docu
     shelf: openPalette,
     inspectorOpen: page === "library" || openWorldBuilder ? false : !!state.inspectorOpen,
     sessionActivityOpen: false,
+    returnSessionActivity: false,
     worldBuilderOpen: openWorldBuilder,
     mobileInspector: false,
     pendingPort: null,

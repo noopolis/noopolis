@@ -144,7 +144,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         const open = name === "world-mode" ? id === "edit" : !ui.worldBuilderOpen;
         if (open === !!ui.worldBuilderOpen) break;
         if (open) {
-          Object.assign(ui, { shelf: false, sessionActivityOpen: false, inspectorOpen: false, mobileInspector: false, worldBuilderOpen: true });
+          Object.assign(ui, { shelf: false, sessionActivityOpen: false, returnSessionActivity: false, inspectorOpen: false, mobileInspector: false, worldBuilderOpen: true });
         } else {
           ui.worldBuilderOpen = false;
         }
@@ -155,12 +155,19 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
       }
       case "close-inspector": {
         const wasEditing = !!ui.worldBuilderOpen;
-        Object.assign(ui, { inspectorOpen: false, mobileInspector: false, sessionActivityOpen: false, worldBuilderOpen: false });
+        const restoreActivity = !!ui.inspectorOpen && !!ui.returnSessionActivity;
+        Object.assign(ui, {
+          inspectorOpen: false,
+          mobileInspector: false,
+          sessionActivityOpen: restoreActivity,
+          returnSessionActivity: false,
+          worldBuilderOpen: false,
+        });
         if (wasEditing) {
           window.dispatchEvent(new CustomEvent("noopolis:world-mode", { detail: { mode: "live" } }));
           window.dispatchEvent(new CustomEvent("noopolis:live-playback", { detail: { action: "resume-from-edit" } }));
         }
-        render();
+        render(restoreActivity);
         break;
       }
       case "simulation-settings":
@@ -169,7 +176,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
       case "world-package": {
         const project = current();
         (name === "world-package" ? installWorldPackage : removeTransportPackage)(project, id);
-        Object.assign(ui, { selected: project.rootGroupId || project.id, tab: "simulation", inspectorOpen: true, mobileInspector: true, shelf: false, sessionActivityOpen: false, worldBuilderOpen: false });
+        Object.assign(ui, { selected: project.rootGroupId || project.id, tab: "simulation", inspectorOpen: true, mobileInspector: true, shelf: false, sessionActivityOpen: false, returnSessionActivity: false, worldBuilderOpen: false });
         persist();
         if (session.page === "library") navigate("map");
         break;
@@ -213,6 +220,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
       case "group-palette":
       case "shelf":
         ui.sessionActivityOpen = false;
+        ui.returnSessionActivity = false;
         ui.worldBuilderOpen = false;
         return togglePalette(name, id, options.assetTarget === undefined ? {} : { assetTarget: options.assetTarget }, ui, app, render);
       case "access": {

@@ -19,6 +19,13 @@ import {
 
 export type SessionActivityTab = "feed" | "people" | "transit" | "weather" | "systems";
 
+export interface SessionActivitySavedState {
+  tab: SessionActivityTab;
+  timeInput: string | null;
+  scrollByTab: Partial<Record<SessionActivityTab, number>>;
+  vehicleSearch: string;
+}
+
 const tabs: readonly [SessionActivityTab, string][] = [
   ["feed", "Feed"],
   ["people", "People"],
@@ -43,6 +50,7 @@ export interface SessionActivitySidebarProps {
   entries: readonly LogLine[];
   headingRef: React.RefObject<HTMLHeadingElement>;
   seekingLabel?: string;
+  savedState?: React.RefObject<SessionActivitySavedState>;
   onToggleRun(): void;
   onSpeedChange(next: number): void;
   onSeekToMinute(targetMinute: number): void;
@@ -68,6 +76,7 @@ export function SessionActivitySidebar({
   entries,
   headingRef,
   seekingLabel,
+  savedState,
   onToggleRun,
   onSpeedChange,
   onSeekToMinute,
@@ -76,15 +85,36 @@ export function SessionActivitySidebar({
   onDownload,
   close,
 }: SessionActivitySidebarProps): React.JSX.Element {
-  const [activeTab, setActiveTab] = React.useState<SessionActivityTab>("feed");
-  const [timeInput, setTimeInput] = React.useState(() => (minute !== undefined ? timeText(minute) : "12:00"));
-  const initializedTime = React.useRef(minute !== undefined);
+  const [activeTab, setActiveTabState] = React.useState<SessionActivityTab>(() => savedState?.current?.tab ?? "feed");
+  const [timeInput, setTimeInputState] = React.useState(() => savedState?.current?.timeInput ?? (minute !== undefined ? timeText(minute) : "12:00"));
+  const [vehicleSearch, setVehicleSearchState] = React.useState(() => savedState?.current?.vehicleSearch ?? "");
+  const initializedTime = React.useRef((savedState?.current?.timeInput ?? null) !== null || minute !== undefined);
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+  const setActiveTab = (next: SessionActivityTab): void => {
+    if (savedState?.current) {
+      if (scrollRef.current) savedState.current.scrollByTab[activeTab] = scrollRef.current.scrollTop;
+      savedState.current.tab = next;
+    }
+    setActiveTabState(next);
+  };
+  const setTimeInput = (next: string): void => {
+    if (savedState?.current) savedState.current.timeInput = next;
+    setTimeInputState(next);
+  };
+  const setVehicleSearch = (next: string): void => {
+    if (savedState?.current) savedState.current.vehicleSearch = next;
+    setVehicleSearchState(next);
+  };
   React.useEffect(() => {
     if (!initializedTime.current && minute !== undefined) {
       initializedTime.current = true;
       setTimeInput(timeText(minute));
     }
   }, [minute]);
+  React.useLayoutEffect(() => {
+    if (!scrollRef.current || !savedState?.current) return;
+    scrollRef.current.scrollTop = savedState.current.scrollByTab[activeTab] ?? 0;
+  }, [activeTab, savedState]);
   const segments = speedSegments(speed);
   const parsedTime = parseTimeInput(timeInput);
   const getStateJson = React.useCallback((): string => {
@@ -257,7 +287,13 @@ export function SessionActivitySidebar({
         </div>
       )}
 
-      <div className="activity-scroll">
+      <div
+        ref={scrollRef}
+        className="activity-scroll"
+        onScroll={(event) => {
+          if (savedState?.current) savedState.current.scrollByTab[activeTab] = event.currentTarget.scrollTop;
+        }}
+      >
         {failure && <p className="activity-alert" role="alert">{failure}</p>}
 
         {output && input && (
@@ -269,7 +305,7 @@ export function SessionActivitySidebar({
               <SessionPeopleTab project={project} input={input} output={output} />
             )}
             {activeTab === "transit" && (
-              <SessionTransitTab project={project} input={input} output={output} target={target} close={close} />
+              <SessionTransitTab project={project} input={input} output={output} target={target} search={vehicleSearch} onSearchChange={setVehicleSearch} />
             )}
             {activeTab === "weather" && (
               <SessionWeatherTab project={project} output={output} weather={weather} minute={minute} />
