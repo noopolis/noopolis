@@ -69,7 +69,7 @@ function flatGraph(graph: StreetGraph) {
   const cost = new Float64Array(size).fill(Infinity), via = new Int32Array(size).fill(-1), from = new Int32Array(size).fill(-1);
   const touched = new Int32Array(size), targetMask = new Uint8Array(size);
   let touchedCount = 0;
-  const heap = size > 4000 ? new IndexHeap() : null;
+  const heap = size > 500 ? new IndexHeap() : null;
   return {
     search(start: number, targets: readonly number[]): ((to: number) => StreetEdge[] | null) & { distance(to: number): number } {
       for (let i = 0; i < touchedCount; i++) cost[touched[i]!] = Infinity;

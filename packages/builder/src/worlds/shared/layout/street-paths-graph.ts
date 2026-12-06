@@ -86,9 +86,9 @@ export class StreetGraph {
       costs[start.index] = 0;
       queue.push(start);
     }
-    // Small city graphs scan their queue in insertion order; a real-map city keeps a heap. Both settle every
+    // Small city graphs scan their queue in insertion order; larger graphs keep a binary heap. Both settle every
     // node at its least cost, so only ties between equal routes may break differently.
-    const heap = size > 4000 ? new NodeHeap() : null;
+    const heap = size > 500 ? new NodeHeap() : null;
     if (heap && start) heap.push(start, 0);
     const next = (): StreetNode | undefined => {
       if (heap) {
