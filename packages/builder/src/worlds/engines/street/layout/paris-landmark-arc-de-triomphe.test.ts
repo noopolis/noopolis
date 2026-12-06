@@ -27,19 +27,25 @@ test("Arc de Triomphe exterior builds 50 m triumphal arch with reliefs, shields,
   const top = ARC_DE_TRIOMPHE.draw(m, map, arcBuilding);
   assert.ok(Math.abs(top * CITY_UNIT - 50) < 1, "top matches 50 m");
   assert.ok(Math.abs(ARC_TOP * CITY_UNIT - 50) < 1);
-  let maxY = 0, flameGlow = 0, vaultGlow = 0;
+  let maxY = 0, flameGlow = 0, nightLitStone = 0, highSelfLit = 0, cornerPierSpan = 0;
   for (const face of m.faces) {
-    let fMaxY = 0;
+    let fMinY = Infinity, fMaxY = 0;
     for (const p of face.points) {
-      maxY = Math.max(maxY, p[1] ?? 0);
-      fMaxY = Math.max(fMaxY, p[1] ?? 0);
+      const y = p[1] ?? 0;
+      maxY = Math.max(maxY, y);
+      fMinY = Math.min(fMinY, y);
+      fMaxY = Math.max(fMaxY, y);
     }
     if (face.paint.selfLit && fMaxY < 3 / CITY_UNIT && face.paint.rgb[0] > 0.6) flameGlow++;
-    if (face.paint.selfLit && fMaxY > 15 / CITY_UNIT && fMaxY < 40 / CITY_UNIT) vaultGlow++;
+    if (face.paint.selfLit && fMaxY >= 3 / CITY_UNIT) highSelfLit++;
+    if (face.paint.emissive && !face.paint.selfLit && fMaxY > 15 / CITY_UNIT && fMaxY < 41 / CITY_UNIT) nightLitStone++;
+    if (fMinY <= 3 / CITY_UNIT && fMaxY >= 18.8 / CITY_UNIT) cornerPierSpan++;
   }
   assert.ok(Math.abs(maxY * CITY_UNIT - 50) < 1.5, "drawn height near 50 m (" + (maxY * CITY_UNIT).toFixed(1) + " m)");
   assert.ok(flameGlow >= 10, "Eternal Flame self-lit under the vault (" + flameGlow + ")");
-  assert.ok(vaultGlow >= 10, "coffered arch vault and cornice night glow (" + vaultGlow + ")");
+  assert.equal(highSelfLit, 0, "cornice and vault stay limestone by day (no selfLit above Eternal Flame)");
+  assert.ok(nightLitStone >= 10, "coffered arch vault and cornice use dusk-only illuminated glow (" + nightLitStone + ")");
+  assert.ok(cornerPierSpan >= 16, "all four corner piers rise continuously from plinth to 19 m with no floating gap (" + cornerPierSpan + ")");
 });
 
 test("Arc de Triomphe lays out 3 walkable levels reachable by stairs up to the 50 m rooftop terrace", () => {
