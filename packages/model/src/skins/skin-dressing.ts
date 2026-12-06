@@ -19,6 +19,10 @@ export const vehicleModels = [
   "at-bus",
   // A Florence GEST AnsaldoBreda Sirio articulated tram (metallic silver body, Florentine crimson nose and roof stripe).
   "sirio-tram",
+  // A Berlin BVG yellow double-decker bus (Enviro500).
+  "double-decker-bus",
+  // A Berlin BVG yellow low-floor articulated tram (Flexity Berlin).
+  "yellow-tram",
 ] as const;
 export type VehicleModel = (typeof vehicleModels)[number];
 
@@ -127,6 +131,12 @@ export const trainModels = [
   "sncf-regio2n",
   // A five-car double-deck RER express set in IDFM/RATP white, carmine and sky blue (RATP MI 09).
   "ratp-mi09",
+  // A four-car ochre-and-ruby-red Berlin S-Bahn half-train on third rail (BR 481/482).
+  "sbahn-br481",
+  // A four-car slate, yellow and green ODEG Desiro HC regional express (RE1).
+  "odeg-desiro-hc",
+  // A four-car traffic-red DB Regio double-deck regional train with light grey doors (Twindexx).
+  "db-twindexx",
 ] as const;
 export type TrainModel = (typeof trainModels)[number];
 

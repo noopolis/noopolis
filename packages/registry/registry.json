@@ -22,6 +22,25 @@
     },
     {
       "kind": "society",
+      "slug": "berlin",
+      "name": "Berlin",
+      "description": "60 residents in 20 households across Regierungsviertel, Dorotheenstadt, Friedrichstadt, Museumsinsel, Alt-Berlin and Spandauer Vorstadt. Follow BVG commutes, school runs and evenings out along the Spree.",
+      "version": "0.1.0",
+      "order": 6,
+      "tags": [
+        "city",
+        "european",
+        "berlin"
+      ],
+      "skin": "skin/berlin",
+      "behavior": "behavior/modern-city",
+      "layout": "layout/berlin",
+      "world": {
+        "generator": "berlin"
+      }
+    },
+    {
+      "kind": "society",
       "slug": "florence",
       "name": "Florence",
       "description": "48 residents in 16 households across San Giovanni, Santa Maria Novella, Santa Croce and Santo Spirito. Follow artisan workshops, museum staff, students and evenings across the Arno.",
@@ -683,6 +702,20 @@
     },
     {
       "kind": "layout",
+      "slug": "berlin",
+      "name": "Berlin",
+      "description": "The real map of historic Berlin-Mitte from OpenStreetMap: places take real buildings, and people walk, cycle, drive and ride BVG trams and buses across the Spree and Stadtbahn.",
+      "version": "0.1.0",
+      "order": 21,
+      "tags": [
+        "street",
+        "european",
+        "map"
+      ],
+      "engine": "street"
+    },
+    {
+      "kind": "layout",
       "slug": "florence",
       "name": "Florence",
       "description": "The real map of Florence's historic centre from OpenStreetMap: Renaissance palazzi, medieval lanes, the Arno bridges, Oltrarno and the SMN terminus.",
@@ -1210,13 +1243,27 @@
           "name": "Spree-Boot"
         },
         "bus": {
-          "name": "BVG-Bus"
+          "name": "BVG-Bus",
+          "model": "double-decker-bus"
         },
         "train": {
-          "name": "S-Bahn"
+          "name": "S-Bahn",
+          "trains": {
+            "sprinter": [
+              "sbahn-br481"
+            ],
+            "intercity": [
+              "odeg-desiro-hc",
+              "db-twindexx"
+            ],
+            "high-speed": [
+              "db-ice-3neo"
+            ]
+          }
         },
         "tram": {
-          "name": "Straßenbahn"
+          "name": "Straßenbahn",
+          "model": "yellow-tram"
         }
       },
       "networks": {},
@@ -2572,15 +2619,16 @@
       "kind": "blueprint",
       "slug": "berlin",
       "name": "Berlin",
-      "description": "Berlin looks on the City street grid.",
+      "description": "Berlin looks on the real map of historic Berlin-Mitte with modern city transport.",
       "version": "0.1.0",
       "order": 30,
       "tags": [
         "street",
         "european"
       ],
-      "layout": "layout/city",
-      "skin": "skin/berlin"
+      "layout": "layout/berlin",
+      "skin": "skin/berlin",
+      "behavior": "behavior/modern-city"
     },
     {
       "kind": "blueprint",
