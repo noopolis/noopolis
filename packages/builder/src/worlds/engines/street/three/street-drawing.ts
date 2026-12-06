@@ -7,7 +7,7 @@ import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/mod
 import type { CharacterDressing, FurnitureDressing, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
 import { skins } from "../../../contract/skins.ts";
 import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
-import { collectLandmarkNightEffects, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
+import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
 import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
 import type { TrafficItem } from "../../../shared/three/scene-input.ts";
 import { cityMap } from "../layout/city-map-data.ts";
@@ -50,7 +50,7 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     yield;
     drawn.sheds = yield* trainShedBodiesInSteps(map);
     yield;
-    const effects = collectLandmarkNightEffects(map);
+    const effects = yield* collectLandmarkNightEffectsInSteps(map);
     if (effects.length) drawn.landmarkEffects = effects;
   }
   return drawn;

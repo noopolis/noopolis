@@ -54,7 +54,7 @@ function towerFrame(b: MapBuilding): TowerFrame {
   return { cx, cz, u, v, yaw, at };
 }
 
-// Draws a four-sided 3D lattice strut between two world points so ironwork reads crisp from every angle.
+// Draws a three-sided 3D lattice strut between two world points so ironwork reads crisp while keeping face count lean.
 function strut(m: CitySolids, a: Point3, b: Point3, half: number, color: Material): void {
   const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
   const len = Math.hypot(dx, dy, dz);
@@ -66,12 +66,11 @@ function strut(m: CitySolids, a: Point3, b: Point3, half: number, color: Materia
   const uy = horiz > 1e-4 ? (horiz / len) * half : 0;
   const uz = horiz > 1e-4 ? (-dy * dz) / (len * horiz) * half : half;
   const off = (p: Point3, s1: number, s2: number): Point3 => [p[0] + s1 * rx + s2 * ux, p[1] + s2 * uy, p[2] + s1 * rz + s2 * uz];
-  const a0 = off(a, 1, 1), a1 = off(a, -1, 1), a2 = off(a, -1, -1), a3 = off(a, 1, -1);
-  const b0 = off(b, 1, 1), b1 = off(b, -1, 1), b2 = off(b, -1, -1), b3 = off(b, 1, -1);
-  m.face([a0, b0, b1, a1], color, 0.96);
-  m.face([a1, b1, b2, a2], color, 0.84);
-  m.face([a2, b2, b3, a3], color, 0.72);
-  m.face([a3, b3, b0, a0], color, 0.88);
+  const a0 = off(a, 0, 1.1), a1 = off(a, -1, -0.65), a2 = off(a, 1, -0.65);
+  const b0 = off(b, 0, 1.1), b1 = off(b, -1, -0.65), b2 = off(b, 1, -0.65);
+  m.face([a0, b0, b1, a1], color, 0.94);
+  m.face([a1, b1, b2, a2], color, 0.74);
+  m.face([a2, b2, b0, a0], color, 0.88);
 }
 
 // Draws a square deck ring (outerHalf x outerHalf) with an optional central courtyard opening (innerHalf).
@@ -291,7 +290,10 @@ export function eiffelNightEffect(_map: CityMap, b: MapBuilding): LandmarkNightE
         if (h < 112 && h > 42 && Math.abs(s) < inner * 0.85) continue;
         const [x, py, z] = alongU ? localAt(s, y, sign * out) : localAt(sign * out, y, s);
         const phase = phases[(idx * 7 + side * 3 + k) % phases.length]!;
-        phase.box(x, py, z, 0.96, 0.96, 0.96, sparkMat);
+        const r = 0.56;
+        // Two crossed vertical quads (2 faces instead of 6-face cube) read bright from every 360-degree angle.
+        phase.face([[x - r, py - r, z], [x + r, py - r, z], [x + r, py + r, z], [x - r, py + r, z]], sparkMat, 1);
+        phase.face([[x, py - r, z - r], [x, py - r, z + r], [x, py + r, z + r], [x, py + r, z - r]], sparkMat, 1);
         idx++;
       }
     }
