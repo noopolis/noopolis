@@ -114,3 +114,27 @@ All 19 images were downloaded via curl from Wikimedia Commons (1280 px wide JPEG
   Source: https://commons.wikimedia.org/wiki/File:Omoide_Yokocho_(53136554988).jpg
   Direct: https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Omoide_Yokocho_%2853136554988%29.jpg/1280px-Omoide_Yokocho_%2853136554988%29.jpg
   Licence: CC BY 2.0
+
+20-yurakucho-gadoshita.jpg
+  Subject: Yurakucho Sanchoku Yokocho shops, illuminated kanji signboards, noren curtains and hanging chochin lanterns beneath the Tokaido Shinkansen railway viaduct
+  Source: https://commons.wikimedia.org/wiki/File:Yurakucho_Sanchoku_Yokocho_(under_Tokaido_Shinkansen_viaducts)_02.jpg
+  Direct: https://upload.wikimedia.org/wikipedia/commons/thumb/1/1f/Yurakucho_Sanchoku_Yokocho_%28under_Tokaido_Shinkansen_viaducts%29_02.jpg/1280px-Yurakucho_Sanchoku_Yokocho_%28under_Tokaido_Shinkansen_viaducts%29_02.jpg
+  Licence: CC BY-SA 4.0
+
+21-ginza-night.jpg
+  Subject: Ginza 4-chome crossing at night showing wide white zebra crosswalks, stacked vertical neon signs and rooftop billboards
+  Source: https://commons.wikimedia.org/wiki/File:Ginza_at_Night,_Tokyo.jpg
+  Direct: https://upload.wikimedia.org/wikipedia/commons/thumb/7/70/Ginza_at_Night%2C_Tokyo.jpg/1280px-Ginza_at_Night%2C_Tokyo.jpg
+  Licence: CC BY 2.0
+
+22-zakkyo-signs.jpg
+  Subject: Narrow Tokyo zakkyo commercial buildings with stacked vertical tate-kanban signs on every floor, rooftop steel-truss billboards, red shop awning and lit street-level vending machines
+  Source: https://commons.wikimedia.org/wiki/File:Buildings_with_colorful_neon_street_signs_at_blue_hour,_Shinjuku,_Tokyo.jpg
+  Direct: https://upload.wikimedia.org/wikipedia/commons/thumb/d/d8/Buildings_with_colorful_neon_street_signs_at_blue_hour%2C_Shinjuku%2C_Tokyo.jpg/1280px-Buildings_with_colorful_neon_street_signs_at_blue_hour%2C_Shinjuku%2C_Tokyo.jpg
+  Licence: CC BY-SA 4.0
+
+23-chiyoda-facade.jpg
+  Subject: Illuminated three-storey Chiyoda izakaya building with projecting floor signs, split noren curtains, eaves lanterns and bicycle parked at the kerb
+  Source: https://commons.wikimedia.org/wiki/File:Illuminated_facade_of_a_3-storey_restaurant_with_Japanese_signs_and_red_paper_lanterns,_Chiyoda,_Tokyo.jpg
+  Direct: https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Illuminated_facade_of_a_3-storey_restaurant_with_Japanese_signs_and_red_paper_lanterns%2C_Chiyoda%2C_Tokyo.jpg/1280px-Illuminated_facade_of_a_3-storey_restaurant_with_Japanese_signs_and_red_paper_lanterns%2C_Chiyoda%2C_Tokyo.jpg
+  Licence: CC BY-SA 4.0
