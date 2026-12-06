@@ -222,3 +222,61 @@ test("rain reads at every zoom: about as many streaks of about the same screen l
     assert.ok(length > 4 && length < 40, "streak length in pixels: " + length);
   }
 });
+
+test("clouds drift at physical wind speed independent of map span, morph over 10-20 min, cap at 5m speed, and stay deterministic on seek", () => {
+  const unit = 2.5;
+  const berlin: CityWeatherSurface & { seed: string } = { bounds: [-1192, 644, -784, 561], ground: 0, height: 12, seed: "berlin", unit };
+  const tokyo: CityWeatherSurface & { seed: string } = { bounds: [-766, 505, -877, 603], ground: 0, height: 12, seed: "tokyo", unit };
+  const paris: CityWeatherSurface & { seed: string } = { bounds: [-2071, 1051, -1163, 742], ground: 0, height: 12, seed: "paris", unit };
+  const measureDriftMps = (surface: CityWeatherSurface, wind: number, cloudSecPerTick?: number): { mps: number; evolvePerSec: number } => {
+    const forecast = createCityWeather(surface);
+    const weather: WeatherState = { cloud: .5, rain: 0, sun: .8, wet: 0, wind, direction: 90 };
+    const a = need(forecast({ renderTick: 10, tickSeconds: 5, cloudSecPerTick, weather, daylight: { light: 1 } })?.sky);
+    const x0 = a.drift[0]!, e0 = a.evolve, tile = a.tile;
+    const b = need(forecast({ renderTick: 11, tickSeconds: 5, cloudSecPerTick, weather, daylight: { light: 1 } })?.sky);
+    const dx = b.drift[0]! - x0 - Math.round((b.drift[0]! - x0) / tile) * tile;
+    return { mps: (dx * (surface.unit ?? 1.75)) / 5, evolvePerSec: (b.evolve - e0) / 5 };
+  };
+  // Same wind produces the same physical drift in m/s regardless of city span (Berlin vs Tokyo vs Paris).
+  const wBerlin = 3.84 / 14;
+  const b1 = measureDriftMps(berlin, wBerlin, 5);
+  const t1 = measureDriftMps(tokyo, wBerlin, 5);
+  const p1 = measureDriftMps(paris, wBerlin, 5);
+  assert.ok(Math.abs(b1.mps - t1.mps) < 1e-6 && Math.abs(b1.mps - p1.mps) < 1e-6, "drift m/s does not vary with map span");
+  assert.ok(b1.mps >= 4.0 && b1.mps <= 6.0, `Berlin typical wind drift should be 4-6 m/s, got ${b1.mps.toFixed(2)}`);
+  const morphPeriodSec = 1 / b1.evolvePerSec;
+  assert.ok(morphPeriodSec >= 600 && morphPeriodSec <= 1200, `cumulus morph period should be 10-20 min, got ${morphPeriodSec.toFixed(1)} s`);
+
+  // At 5-minute playback speed (300x, 60 ticks/real s, ~0.099 cloud-s/tick), real-second drift and morph stay calm.
+  const cloudSecAt300x = (5 / 300) * Math.min(6, 1 + Math.log2(300) * 0.6);
+  const b300 = measureDriftMps(berlin, wBerlin, cloudSecAt300x);
+  const mPerRealSec300x = b300.mps * 300;
+  assert.ok(mPerRealSec300x < 35, `300x real-second drift must stay calm, got ${mPerRealSec300x.toFixed(1)} m/real s`);
+  const morphRealSec300x = 1 / (b300.evolvePerSec * 300);
+  assert.ok(morphRealSec300x > 100, `300x base morph period must exceed 100 real s, got ${morphRealSec300x.toFixed(1)} s`);
+
+  // Switching speed mid-playback does not jump, and seeking to a sim time draws the exact same frame as a fresh sky.
+  const forecast = createCityWeather(berlin);
+  const weather: WeatherState = { cloud: .5, rain: 0, sun: .8, wet: 0, wind: wBerlin, direction: 90 };
+  const f10 = need(forecast({ renderTick: 10, tickSeconds: 5, cloudSecPerTick: 5, weather, daylight: { light: 1 } })?.sky);
+  const x10 = f10.drift[0]!, e10 = f10.evolve;
+  const f11 = need(forecast({ renderTick: 11, tickSeconds: 5, cloudSecPerTick: cloudSecAt300x, weather, daylight: { light: 1 } })?.sky);
+  const jumpDx = Math.abs(f11.drift[0]! - x10);
+  assert.ok(jumpDx < 1, `speed switch must not teleport clouds, moved ${jumpDx.toFixed(3)} units`);
+  assert.ok(f11.evolve - e10 > 0 && f11.evolve - e10 < 1e-3, "evolve advances gently across speed switch");
+  const sought = need(forecast({ renderTick: 250, tickSeconds: 5, cloudSecPerTick: cloudSecAt300x, weather, daylight: { light: 1 } })?.sky);
+  const fresh = need(createCityWeather(berlin)({ renderTick: 250, tickSeconds: 5, cloudSecPerTick: 5, weather, daylight: { light: 1 } })?.sky);
+  assert.deepEqual([...sought.drift, sought.evolve], [...fresh.drift, fresh.evolve], "seek reproduces exact sim-time frame");
+
+  // Dropped render frames at 300x (large forward step within the same skyEpoch) stay compressed and never snap to raw sim time.
+  const playback = createCityWeather(berlin);
+  const s0 = need(playback({ renderTick: 16, tickSeconds: 5, cloudSecPerTick: cloudSecAt300x, skyEpoch: 1, weather, daylight: { light: 1 } })?.sky);
+  const sx0 = s0.drift[0]!, se0 = s0.evolve;
+  const s1 = need(playback({ renderTick: 48, tickSeconds: 5, cloudSecPerTick: cloudSecAt300x, skyEpoch: 1, weather, daylight: { light: 1 } })?.sky);
+  const droppedMoveM = (s1.drift[0]! - sx0 - Math.round((s1.drift[0]! - sx0) / s0.tile) * s0.tile) * unit;
+  assert.ok(droppedMoveM > 5 && droppedMoveM < 25, `32 dropped ticks at 300x should drift ~15 m, got ${droppedMoveM.toFixed(1)} m`);
+  assert.ok(s1.evolve - se0 > 0 && s1.evolve - se0 < 0.01, "dropped ticks at 300x keep calm morphing");
+  // Incrementing skyEpoch (explicit seek) snaps deterministically to sim time.
+  const sSeek = need(playback({ renderTick: 250, tickSeconds: 5, cloudSecPerTick: cloudSecAt300x, skyEpoch: 2, weather, daylight: { light: 1 } })?.sky);
+  assert.deepEqual([...sSeek.drift, sSeek.evolve], [...fresh.drift, fresh.evolve], "epoch change snaps to exact sim-time frame");
+});

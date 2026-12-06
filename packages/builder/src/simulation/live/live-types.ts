@@ -98,6 +98,9 @@ export interface LiveFrame {
   trafficDistance?: number | undefined;
   renderTick?: number;
   rainTime?: number;
+  cloudSecPerTick?: number;
+  tickSeconds?: number;
+  skyEpoch?: number;
   vitals?: Readonly<Record<string, LiveAgentVitals>> | undefined;
   sentiments?: Readonly<Record<string, LiveAgentSentiment>> | undefined;
   economy?: LiveEconomySummary | undefined;

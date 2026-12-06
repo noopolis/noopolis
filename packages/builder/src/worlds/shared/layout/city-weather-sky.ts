@@ -58,10 +58,22 @@ export interface Sky {
   frame: SkyFrame;
   map: WeatherMap;
   // Rewrites the frame for render time t (in ticks); `k` is how far the map moves toward the reading (1: all the way).
-  update(t: number, weather: SkyWeather, reading: WeatherState, k: number): SkyFrame;
+  // `tickSeconds` is sim seconds per tick (default 5); `cloudSecPerTick` decouples continuous playback from high sim speeds;
+  // `skyEpoch` increments on seeks/restarts so dropped frames at high speed never trigger a deterministic seek snap.
+  update(t: number, weather: SkyWeather, reading: WeatherState, k: number, tickSeconds?: number, cloudSecPerTick?: number, skyEpoch?: number): SkyFrame;
 }
 
 const wrap = (v: number, period: number): number => v - Math.floor(v / period) * period;
+// Default simulation tick duration in seconds (5s street tick) when callers supply ticks alone.
+const DEFAULT_TICK_SECONDS = 5;
+// Climate generator surface wind scale (weather_wind = clamp(weather_speed / 14, 0, 1)) plus a light drift floor aloft.
+const WIND_SCALE_MPS = 14;
+const CALM_DRIFT_MPS = 1.0;
+// Fair-weather cumulus lifetime is 10 to 20 min (~900 s typical, ~1050 s calm, ~656 s in gale wind).
+const EVOLVE_BASE_RATE = 1 / 1050;
+const EVOLVE_WIND_FACTOR = 0.6;
+// Real cities draw clouds at full ~260 m radius; miniature dioramas scale drift down in step with their smaller clouds.
+const FULL_CITY_CLOUD_RADIUS_M = 220;
 
 // Cloud bases sit about half a kilometre to a kilometre up, cumulus a few hundred metres across; over a world too
 // small for that, they keep to a height and size the world can frame. `unit` is metres per world unit.
@@ -83,7 +95,8 @@ export function createSky(scene: WeatherScene, unit: number): Sky {
     haze: new Float32Array(4), hazeDensity: 0, wet: 0,
   };
   frame.fadeFar = frame.fadeNear * 2.2;
-  let driftX = 0, driftZ = 0, last = NaN;
+  const dioramaScale = Math.min(1, (radius * unit) / FULL_CITY_CLOUD_RADIUS_M);
+  let driftX = 0, driftZ = 0, evolve = 0, last = NaN, lastEpoch: number | undefined;
 
   // Visibility runs from tens of kilometres on a clear day to a kilometre or two in heavy rain, a few hundred
   // metres in fog. Rain hazes the air by the map's mean, so a band over one side of the map leaves the other clear.
@@ -106,16 +119,37 @@ export function createSky(scene: WeatherScene, unit: number): Sky {
     frame.wet = map.maxWet > .002 ? .22 : 0;
   }
 
-  function update(t: number, w: SkyWeather, reading: WeatherState, k: number): SkyFrame {
+  function update(t: number, w: SkyWeather, reading: WeatherState, k: number, tickSeconds?: number, cloudSecPerTick?: number, skyEpoch?: number): SkyFrame {
     map.update(reading, k);
-    // The noise rides the wind; a jump in time places it as if the wind had held since tick 0.
-    const speed = span * (.004 + .016 * w.wind), vx = w.windX * speed, vz = w.windZ * speed, step = t - last;
-    if (step >= 0 && step <= 3) { driftX += vx * step; driftZ += vz * step; } else { driftX = vx * t; driftZ = vz * t; }
+    const simTickSec = tickSeconds !== undefined && Number.isFinite(tickSeconds) && tickSeconds > 0
+      ? tickSeconds : DEFAULT_TICK_SECONDS;
+    const cloudTickSec = cloudSecPerTick !== undefined && Number.isFinite(cloudSecPerTick) && cloudSecPerTick > 0
+      ? cloudSecPerTick : simTickSec;
+    // Cloud drift tracks real wind speed in metres per second divided by `unit` (metres per world unit).
+    const speedMps = (CALM_DRIFT_MPS + WIND_SCALE_MPS * w.wind) * dioramaScale;
+    const speed = speedMps / unit, vx = w.windX * speed, vz = w.windZ * speed;
+    const evolveRate = EVOLVE_BASE_RATE * (1 + EVOLVE_WIND_FACTOR * w.wind);
+    const step = t - last;
+    const continuous = skyEpoch !== undefined
+      ? skyEpoch === lastEpoch && step >= 0
+      : step >= 0 && step <= 3;
+    if (continuous) {
+      const dt = step * cloudTickSec;
+      driftX += vx * dt;
+      driftZ += vz * dt;
+      evolve += evolveRate * dt;
+    } else {
+      // First frame, seek, or time jump: place clouds deterministically for this sim time.
+      const simSec = t * simTickSec;
+      driftX = vx * simSec;
+      driftZ = vz * simSec;
+      evolve = evolveRate * simSec;
+    }
     last = t;
+    lastEpoch = skyEpoch;
     driftX = wrap(driftX, tile); driftZ = wrap(driftZ, tile);
     frame.drift[0] = driftX; frame.drift[1] = driftZ;
-    // Cumulus live a quarter of an hour or so; stronger wind stirs them faster.
-    frame.evolve = t * (.12 + .1 * w.wind);
+    frame.evolve = evolve;
     const storm = clamp(w.rain * .72 + w.cover * .28), night = 1 - w.light, dusk = 4 * w.light * night;
     const solar = w.solar;
     const gold = solar ? solar.golden * (1 - .65 * storm) : 0;
