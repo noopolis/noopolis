@@ -6,13 +6,13 @@ import type { Point } from "../layout/scene-camera.ts";
 import { robotSeatHeight } from "../layout/robot-measures.ts";
 import { finishTintedMesh } from "./robot-body-geometry.ts";
 import { chrome, cream, glass, profile, tyres, wheel, type Pair } from "./vehicle-parts.ts";
-import { atBusCanopy, openAtBus, openSirioTram, sirioTramCanopy } from "./florence-vehicles.ts";
+import { atBusCanopy, atMinibusCanopy, openAtBus, openAtMinibus, openSirioTram, sirioTramCanopy } from "./florence-vehicles.ts";
 import {
   doubleDeckerBusCanopy, openDoubleDeckerBus, openSBahnCar, openYellowTram, sBahnCanopy, yellowTramCanopy,
 } from "./berlin-vehicles.ts";
 
 export type EnclosedVehicleModel =
-  | "car" | "bus" | "tram" | "train" | "at-bus" | "sirio-tram"
+  | "car" | "bus" | "tram" | "train" | "at-bus" | "at-minibus" | "sirio-tram"
   | "double-decker-bus" | "yellow-tram" | "sbahn-br481";
 
 export interface VehicleSeat {
@@ -43,6 +43,7 @@ const carSeats: readonly VehicleSeat[] = [
   { x: -.56, y: .34, z: .17, scale: .54, posture: "seated" },
 ];
 const busSeats = seatRows([1.20, .54, -.12, -.78, -1.44], .56, [-.25, .25], .66);
+const minibusSeats = seatRows([.68, .08, -.52], .50, [-.19, .19], .58);
 const doubleDeckerSeats = seatRows([1.20, .54, -.12, -.78, -1.44], 1.10, [-.25, .25], .56);
 const tramSeats = seatRows([1.18, .56, -.56, -1.18], .52, [-.21, .21], .60);
 const trainSeats = seatRows([1.65, 1.00, .35, -.35, -1.00, -1.65], .62, [-.23, .23], .66);
@@ -54,6 +55,7 @@ const seatsByModel: Readonly<Record<EnclosedVehicleModel, readonly VehicleSeat[]
   tram: tramSeats,
   train: trainSeats,
   "at-bus": busSeats,
+  "at-minibus": minibusSeats,
   "sirio-tram": tramSeats,
   "double-decker-bus": doubleDeckerSeats,
   "yellow-tram": tramSeats,
@@ -202,12 +204,13 @@ function railcarCanopy(m: MeshSink, train: boolean): void {
   }
 }
 
-export { openAtBus, openDoubleDeckerBus, openSBahnCar, openSirioTram, openYellowTram };
+export { openAtBus, openAtMinibus, openDoubleDeckerBus, openSBahnCar, openSirioTram, openYellowTram };
 
 export function buildOpenVehicle(model: EnclosedVehicleModel, m: MeshSink, mode: string, body: Material): void {
   if (model === "car") openCar(m, body);
   else if (model === "bus") openBus(m);
   else if (model === "at-bus") openAtBus(m);
+  else if (model === "at-minibus") openAtMinibus(m);
   else if (model === "sirio-tram") openSirioTram(m);
   else if (model === "double-decker-bus") openDoubleDeckerBus(m);
   else if (model === "yellow-tram") openYellowTram(m);
@@ -224,6 +227,7 @@ export function vehicleCanopyMesh(model: EnclosedVehicleModel, mode: string): Ci
     if (model === "car") carCanopy(sink);
     else if (model === "bus") busCanopy(sink);
     else if (model === "at-bus") atBusCanopy(sink);
+    else if (model === "at-minibus") atMinibusCanopy(sink);
     else if (model === "sirio-tram") sirioTramCanopy(sink);
     else if (model === "double-decker-bus") doubleDeckerBusCanopy(sink);
     else if (model === "yellow-tram") yellowTramCanopy(sink);

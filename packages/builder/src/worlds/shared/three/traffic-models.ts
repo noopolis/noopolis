@@ -11,7 +11,7 @@ import { robotEnamel, robotHardware } from "../layout/robot-hardware.ts";
 import type { TransportKindId, VehicleModel } from "@noopolis/model";
 import { chrome, cream, glass, horse, plank, profile, strip, timber, tyres, wheel, type Pair } from "./vehicle-parts.ts";
 import { carriage, oxWagon } from "./period-vehicles.ts";
-import { atBus, sirioTram } from "./florence-vehicles.ts";
+import { atBus, atMinibus, sirioTram } from "./florence-vehicles.ts";
 import { doubleDeckerBus, sbahnCar, yellowTram } from "./berlin-vehicles.ts";
 import {
   buildOpenVehicle, isEnclosedVehicle, isTransitModel, vehicleCanopyMesh, vehicleSeats, vehicleSeatWorld,
@@ -22,7 +22,7 @@ import {
 const carColors = ["#e5805e", "#79a899", "#d2a45b", "#80a6b4", "#bc7c80", "#72988b", "#d6b884", "#8694ad", "#9db8ad"];
 export type TrafficMode = "walk" | "drive" | "cycle" | "bus" | "rail" | "train" | "tram" | "subway" | "ferry" | "horse" | "cart" | "boat";
 // A walker is a robot; every other body is a vehicle model a skin or transit line may choose.
-export type DrawnModel = VehicleModel | "sbahn-br481" | "robot";
+export type DrawnModel = VehicleModel | "sbahn-br481" | "at-minibus" | "robot";
 // The vehicle model each transport kind is drawn as, from the skin's dressing.
 export type VehicleModels = Readonly<Partial<Record<TransportKindId, VehicleModel>>>;
 // What one traffic body is drawn from: the mode it serves, the model it is drawn as and the finish.
@@ -257,7 +257,7 @@ function boat(m: MeshSink, roman: boolean): void {
 
 const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> = { car, bus, tram: railcar, train: railcar, bicycle: cycle,
   robot, cart, boat: (m) => { boat(m, false); }, sailboat: (m) => { boat(m, true); }, carriage,
-  "at-bus": (m) => { atBus(m); }, "sirio-tram": (m) => { sirioTram(m); },
+  "at-bus": (m) => { atBus(m); }, "at-minibus": (m) => { atMinibus(m); }, "sirio-tram": (m) => { sirioTram(m); },
   "ox-wagon": (m, { mode }) => { oxWagon(m, mode === "train" || mode === "rail"); },
   "double-decker-bus": (m) => { doubleDeckerBus(m); },
   "yellow-tram": (m) => { yellowTram(m); },
