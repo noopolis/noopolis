@@ -11,6 +11,7 @@ import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { Point2, Point3, StreetNetwork } from "./street-path-types.ts";
 import type { SceneryTrain, StreetRoute } from "./street-router-types.ts";
 import type { TransitHub } from "./street-transit-hub.ts";
+import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-lower.ts";
 import type { MetropolisLayout as LaidOutMetropolis } from "../../../shared/layout/metropolis-types.ts";
 
 // [left, right, near, far] in the ground plane.
@@ -166,6 +167,12 @@ export interface StreetTransit {
   explicit: boolean;
   modes: Set<string>;
   odometer: boolean;
+  /** Baked real-city line metadata keyed by Simfile service id (e.g. "line-s5"). */
+  lines?: Map<string, SessionTransitLineMeta>;
+  /** Baked real-city transfer hub poses keyed by Simfile place id (e.g. "hub-friedrichstrasse"). */
+  hubs?: Map<string, SessionTransitHubMeta>;
+  /** Baked real-city stop poses keyed by service id -> stop id -> [x, y, z]. */
+  stopPoses?: Map<string, Map<string, Point3>>;
 }
 
 // What every street skin returns. Each skin fills the fields of its own layout. The view's scenes carry a

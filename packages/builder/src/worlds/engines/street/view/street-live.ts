@@ -175,6 +175,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   let liftBodies = new Map<string, ServiceBody>();
   let recordedPlaces: RecordedPlaces | undefined;
   function locate(key: string | undefined, id: string): Anchor {
+    const hub = key ? city.transit?.hubs?.get(key) : undefined;
+    if (hub) return { at: hub.at, heading: 0 };
     let byPlace = locations.get(id);
     if (!byPlace) locations.set(id, byPlace = new Map());
     let anchor = byPlace.get(key);
@@ -231,7 +233,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         const rider = aboard ? { ...agent, vehicleAt: aboard.at, vehicleMode: aboard.mode } : queued !== undefined ? { ...agent, queueIndex: queued }
           : legacy?.origin ? { ...agent, fromParking: legacy.fromParking, toParking: legacy.toParking } : agent;
         const physical = agent.service ? city.transit?.physicalStops.get(agent.service) : undefined;
-        let pose = streetPose(rider, locate, router, cohort ? undefined : people.get(agent.id), scale, physical, recordedPlaces, cohortDoor);
+        const stopPoses = agent.service ? city.transit?.stopPoses?.get(agent.service) : undefined;
+        let pose = streetPose(rider, locate, router, cohort ? undefined : people.get(agent.id), scale, physical, recordedPlaces, cohortDoor, stopPoses);
         if (pose.mode === "walk" && !pose.offstage) pose.footFlow = footFlowState(agent);
         if (!cohort && !agent.moving && !agent.offstage) {
           const household = pose["household"];
@@ -260,8 +263,12 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const visibleRides = visible.filter(p => p.mode && p.mode !== "walk");
       const serviceBodies = Array.from(vehicles.values(), (body): TrafficPose => {
         const stops = city.transit?.names.get(body.service);
+        const meta = city.transit?.lines?.get(body.service);
         return { ...body, vehicleId: body.id, stopName: body.stop === undefined ? undefined : stops?.get(body.stop),
-          nextStopName: body.nextStop === undefined ? undefined : stops?.get(body.nextStop), at: body.at.slice(0, 3), heading: body.at[3], scale };
+          nextStopName: body.nextStop === undefined ? undefined : stops?.get(body.nextStop),
+          ...(meta?.vehicleModel ? { vehicleModel: meta.vehicleModel } : {}),
+          ...(meta?.underground ? { underground: true } : {}),
+          at: body.at.slice(0, 3), heading: body.at[3], scale };
       });
       const ambient = !nativeRail && city.transit?.odometer !== false ? streetServices(router, layer.frame?.trafficDistance, scale) : [];
       // Scenery trains keep their tracks' timetables by the clock alone.

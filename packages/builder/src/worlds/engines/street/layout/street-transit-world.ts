@@ -12,14 +12,19 @@ import type { TransitLineRecord } from "./street-router-types.ts";
 import type { RouterCity } from "./street-scene.ts";
 import { networkSurface, type StreetDressing } from "./street-dressing.ts";
 import type { StreetScene, StreetTransit, TransitStation } from "./street-scene.ts";
+import { resolveCityTransit } from "./city-transit-hubs.ts";
+import { WALK_Y } from "./city-map-levels.ts";
+import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-lower.ts";
 
 // A physical stop a line serves, with the sign or platform the furniture stands at.
 type Physical = { id: string; walk: Point3; ride: Point3 };
 type Visit = { id: string; physical: Physical };
 export type TransitCity = RouterCity & Partial<Pick<StreetScene, "regions" | "streetRouter">>;
 
-const rail = (mode: string | undefined): boolean => mode === "train" || mode === "tram" || mode === "rail";
-export const publicMode = (mode: string | undefined): mode is string => mode === "bus" || rail(mode);
+const rail = (mode: string | undefined): boolean =>
+  mode === "train" || mode === "tram" || mode === "rail" || mode === "subway";
+export const publicMode = (mode: string | undefined): mode is string =>
+  mode === "bus" || mode === "ferry" || rail(mode);
 const nameOf = (mode: string): string => mode.charAt(0).toUpperCase() + mode.slice(1);
 const transitMode = (mode: string): TransitMode | undefined => mode === "bus" || mode === "train" || mode === "tram" ? mode : undefined;
 
@@ -40,6 +45,51 @@ export function furnishTransit<C extends TransitCity>(city: C, project: Society,
     physicalStops = new Map<string, Map<string, string>>(), managed = new Set<string>();
   const transit: StreetTransit = city.transit = { stations, names, physicalStops, managed, explicit: !!selected, modes: new Set<string>(),
     odometer: !selected || authoredStreetTraffic(project) };
+  // Real baked city transit lines replace synthetic district bus/rail circuits.
+  const realNetwork = source ? undefined : resolveCityTransit(project);
+  if (realNetwork?.lines.length) {
+    if (network) city.streetRouter = createStreetRouter(city);
+    const lines = new Map<string, SessionTransitLineMeta>();
+    const hubs = new Map<string, SessionTransitHubMeta>();
+    const stopPoses = new Map<string, Map<string, Point3>>();
+    transit.lines = lines;
+    transit.hubs = hubs;
+    transit.stopPoses = stopPoses;
+    transit.odometer = false;
+    for (const hub of realNetwork.hubs) {
+      hubs.set(hub.id, { name: hub.name, at: [hub.at[0], WALK_Y, hub.at[1]] });
+    }
+    for (const line of realNetwork.lines) {
+      const serviceId = `line-${line.id}`;
+      transit.modes.add(line.mode);
+      managed.add(line.mode);
+      lines.set(serviceId, {
+        id: line.id, ref: line.ref, name: line.name, mode: line.mode, colour: line.colour,
+        vehicleModel: line.vehicleModel, capacity: line.capacity, ...(line.underground ? { underground: true } : {}),
+      });
+      const labels = new Map<string, string>();
+      const poses = new Map<string, Point3>();
+      for (let i = 0; i < line.stops.length; i++) {
+        const stop = line.stops[i]!;
+        const pose: Point3 = [stop.at[0], WALK_Y, stop.at[1]];
+        labels.set(stop.id, stop.name);
+        poses.set(stop.id, pose);
+        if (i > 0 && i < line.stops.length - 1) {
+          labels.set(`${stop.id}-r`, stop.name);
+          poses.set(`${stop.id}-r`, pose);
+        }
+      }
+      names.set(serviceId, labels);
+      stopPoses.set(serviceId, poses);
+      const terminal = line.stops[0];
+      if (terminal && !line.underground) {
+        const at: Point3 = [terminal.at[0], WALK_Y, terminal.at[1]];
+        const key = `@station/${line.mode}/${serviceId}`;
+        stations.set(key, { at, walk: at, ride: at, name: terminal.name, mode: line.mode, terminal: true, id: key, stop: terminal.id, line: serviceId });
+      }
+    }
+    return city;
+  }
   if (!network || (!network.stops.bus?.length && !network.stops.rail?.length)) return city;
   const scale = city.residentScale ?? 1, railAreas = new Map<Point3, string>(), nativeBodies = authoredTransportBodies(project);
   const installed: PublicTransport = selected ? { ...(authoredStreetTraffic(project) && { rail:{ mode:"train" } }), ...selected }

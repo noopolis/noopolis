@@ -12,17 +12,17 @@ import type { TransportKindId, VehicleModel } from "@noopolis/model";
 import { chrome, cream, glass, horse, plank, profile, strip, timber, tyres, wheel, type Pair } from "./vehicle-parts.ts";
 import { carriage, oxWagon } from "./period-vehicles.ts";
 import { atBus, sirioTram } from "./florence-vehicles.ts";
-import { doubleDeckerBus, yellowTram } from "./berlin-vehicles.ts";
+import { doubleDeckerBus, sbahnCar, yellowTram } from "./berlin-vehicles.ts";
 import {
-  openAtBus, openBus, openCar, openRailcar, openSirioTram, vehicleCanopyMesh, vehicleSeats, vehicleSeatWorld,
+  buildOpenVehicle, isEnclosedVehicle, isTransitModel, vehicleCanopyMesh, vehicleSeats, vehicleSeatWorld,
   type EnclosedVehicleModel,
 } from "./vehicle-interiors.ts";
 
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
 const carColors = ["#e5805e", "#79a899", "#d2a45b", "#80a6b4", "#bc7c80", "#72988b", "#d6b884", "#8694ad", "#9db8ad"];
-export type TrafficMode = "walk" | "drive" | "cycle" | "bus" | "rail" | "train" | "tram" | "horse" | "cart" | "boat";
-// A walker is a robot; every other body is a vehicle model a skin may choose.
-export type DrawnModel = VehicleModel | "robot";
+export type TrafficMode = "walk" | "drive" | "cycle" | "bus" | "rail" | "train" | "tram" | "subway" | "ferry" | "horse" | "cart" | "boat";
+// A walker is a robot; every other body is a vehicle model a skin or transit line may choose.
+export type DrawnModel = VehicleModel | "sbahn-br481" | "robot";
 // The vehicle model each transport kind is drawn as, from the skin's dressing.
 export type VehicleModels = Readonly<Partial<Record<TransportKindId, VehicleModel>>>;
 // What one traffic body is drawn from: the mode it serves, the model it is drawn as and the finish.
@@ -71,6 +71,8 @@ export interface TrafficPose {
   layoverUntil?: unknown;
   stopName?: unknown;
   nextStopName?: unknown;
+  vehicleModel?: string | undefined;
+  underground?: boolean | undefined;
 }
 
 // The robot a traffic instance draws in detail: a walker, or the rider of a bicycle, cart or horse.
@@ -106,18 +108,19 @@ export interface TrafficInstance extends BodyTraffic {
   parkingPlace?: unknown;
   from?: unknown;
   to?: unknown;
+  underground?: boolean | undefined;
 }
 
 const names: Readonly<Record<string, TrafficMode>> = { walk: "walk", drive: "drive", car: "drive", bicycle: "cycle", cycle: "cycle",
-  bus: "bus", rail: "rail", train: "train", tram: "tram", horse: "horse", mount: "horse", cart: "cart", boat: "boat" };
+  bus: "bus", rail: "rail", train: "train", tram: "tram", subway: "subway", ferry: "ferry", horse: "horse", mount: "horse", cart: "cart", boat: "boat" };
 const templates = new Map<string, CityMesh>();
 // Local saddle/support coordinates. Their height is the support surface, in model metres.
 const saddles: Partial<Record<DrawnModel, Pair>> = { bicycle: [-.13, .658], cart: [-.36, .62], horse: [-.10, .99] };
 // The transport kind a mode is, and the model it draws without a dressing.
 const kinds: Readonly<Record<TrafficMode, TransportKindId>> = { walk: "walk", drive: "car", cycle: "bicycle", bus: "bus", rail: "train",
-  train: "train", tram: "tram", horse: "horse", cart: "cart", boat: "boat" };
+  train: "train", tram: "tram", subway: "subway", ferry: "ferry", horse: "horse", cart: "cart", boat: "boat" };
 const native: Readonly<Record<TrafficMode, DrawnModel>> = { walk: "robot", drive: "car", cycle: "bicycle", bus: "bus", rail: "train",
-  train: "train", tram: "tram", horse: "horse", cart: "cart", boat: "boat" };
+  train: "train", tram: "tram", subway: "train", ferry: "boat", horse: "horse", cart: "cart", boat: "boat" };
 
 /** The model a mode is drawn as: the skin's choice for its kind, else its own (a Roman layout's boats sail). */
 export function drawnModel(mode: TrafficMode, architecture: string, vehicles: VehicleModels = {}): DrawnModel {
@@ -257,21 +260,10 @@ const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> =
   "ox-wagon": (m, { mode }) => { oxWagon(m, mode === "train" || mode === "rail"); },
   "double-decker-bus": (m) => { doubleDeckerBus(m); },
   "yellow-tram": (m) => { yellowTram(m); },
+  "sbahn-br481": (m) => { sbahnCar(m); },
   horse(m: MeshSink, style: Style): void { horse(m, 0); if (!style.bare) robot(m, style, -.10, .93, true); } };
 
-const openBuild: Readonly<Record<EnclosedVehicleModel, (m: MeshSink, style: Style) => void>> = {
-  car: (m, { body }) => openCar(m, body),
-  bus: (m) => openBus(m),
-  tram: (m) => openRailcar(m, false),
-  train: (m, { mode }) => openRailcar(m, mode === "train" || mode === "rail"),
-  "at-bus": (m) => openAtBus(m),
-  "sirio-tram": (m) => openSirioTram(m),
-};
-
-const isEnclosed = (model: DrawnModel): model is EnclosedVehicleModel =>
-  model === "car" || model === "bus" || model === "tram" || model === "train" || model === "at-bus" || model === "sirio-tram";
-const isTransit = (model: DrawnModel): model is "bus" | "tram" | "train" | "at-bus" | "sirio-tram" =>
-  model === "bus" || model === "tram" || model === "train" || model === "at-bus" || model === "sirio-tram";
+const isDrawnModel = (name: string | undefined): name is DrawnModel => !!name && Object.hasOwn(build, name);
 
 function seatedRobotMesh(hardware: RobotHardware): CityMesh {
   const key = ["robot/seated", hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0].join("/");
@@ -304,7 +296,7 @@ function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware,
   const hasRider = model === "robot" || !!saddles[model];
   // A railcar and an ox wagon are as long as the line they serve.
   const length = model === "tram" || model === "train" || model === "ox-wagon" ? (mode === "tram" ? "/short" : "/long") : "";
-  const key = open && isEnclosed(model) ? model + length + "/open"
+  const key = open && isEnclosedVehicle(model) ? model + length + "/open"
     : bare ? model + "/carrier" : hasRider
       ? [model, hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0, (model === "cart" || model === "bicycle") && !!parked].join("/")
       : model + length;
@@ -312,7 +304,7 @@ function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware,
   if (!mesh) {
     const sink = cityMesh();
     const style = { mode, hardware, enamel: instanceEnamel, body: instanceEnamel, parked, bare };
-    if (open && isEnclosed(model)) openBuild[model](sink, style);
+    if (open && isEnclosedVehicle(model)) buildOpenVehicle(model, sink, mode, style.body);
     else build[model](sink, style);
     const radius = .22 + sink.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0);
     mesh = finishTintedMesh(sink, radius);
@@ -340,12 +332,12 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     const id = ride || poseId, hardware = robotHardware(String(pose.driver || poseId));
     const scale = (typeof pose.scale === "number" && pose.scale > 0 ? pose.scale : 1) *
       (pose.child && pose.posture !== "sleeping" && (mode === "walk" || mode === "cycle") ? .77 : 1);
-    const model = drawnModel(mode, pose.architecture || architecture, vehicles);
+    const model = isDrawnModel(pose.vehicleModel) ? pose.vehicleModel : drawnModel(mode, pose.architecture || architecture, vehicles);
     let body: TrafficBody | undefined;
     let riders: SeatedRider[] | undefined;
     const saddle = saddles[model];
-    const seats = isEnclosed(model) ? vehicleSeats(model) : undefined;
-    const occupants = isEnclosed(model) ? vehicleOccupants(model, pose, seats?.length || 16) : [];
+    const seats = isEnclosedVehicle(model) ? vehicleSeats(model) : undefined;
+    const occupants = isEnclosedVehicle(model) ? vehicleOccupants(model, pose, seats?.length || 16) : [];
     if (mode === "walk") {
       const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
         ? pose.posture : "standing";
@@ -367,7 +359,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
         };
       });
     }
-    const open = !!riders?.length || isTransit(model);
+    const open = !!riders?.length || isTransitModel(model);
     const stride = pose.stride;
     const gaitStep = typeof pose.step === "number" && Number.isFinite(pose.step)
       ? pose.step
@@ -381,10 +373,11 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
         : body?.posture === "seated" ? seatedRobotMesh(hardware)
           : template(model, mode, hardware, pose.parked, false, open) };
     if (body) instance.body = body;
-    if (open && isEnclosed(model)) {
+    if (open && isEnclosedVehicle(model)) {
       if (riders?.length) instance.riders = riders;
       instance.canopy = { mesh: vehicleCanopyMesh(model, mode), alpha: .20 };
     }
+    if (pose.underground) instance.underground = true;
     if (pose.footFlow) instance.footFlow = pose.footFlow;
     if (pose.alpha !== undefined) instance.alpha = pose.alpha;
     if (pose.navigation) instance.navigation = pose.navigation;

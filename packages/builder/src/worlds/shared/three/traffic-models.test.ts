@@ -143,6 +143,21 @@ test("occupied cars, buses, trams and trains emit visible interiors, seated ride
     const [length, height, width] = dimensions(occupied);
     assert.ok(length > 1 && height > .7 && width > .8);
   }
+  const [sbahn, bvgTram, bvgBus, subway] = trafficInstances([
+    pose("train", { id: "s5/1", service: "line-s5", vehicleModel: "sbahn-br481", passengers: ["bob", "cara"] }),
+    pose("tram", { id: "m1/1", service: "line-m1", vehicleModel: "yellow-tram", passengers: ["dan"] }),
+    pose("bus", { id: "100/1", service: "line-bus-100", vehicleModel: "double-decker-bus", passengers: ["eve", "fay"] }),
+    pose("subway", { id: "u5/1", service: "line-u5", vehicleModel: "yellow-tram", underground: true, passengers: ["gus"] }),
+  ]);
+  assert.equal(sbahn?.model, "sbahn-br481");
+  assert.deepEqual(sbahn?.riders?.map((r) => r.id), ["bob", "cara"]);
+  assert.ok(sbahn?.canopy && sbahn.canopy.alpha < 1);
+  assert.equal(bvgTram?.model, "yellow-tram");
+  assert.deepEqual(bvgTram?.riders?.map((r) => r.id), ["dan"]);
+  assert.equal(bvgBus?.model, "double-decker-bus");
+  assert.deepEqual(bvgBus?.riders?.map((r) => r.id), ["eve", "fay"]);
+  assert.equal(subway?.mode, "subway");
+  assert.equal(subway?.underground, true);
 });
 
 test("riding bicycles emit visible bicycle geometry plus a seated rider while parked bikes stay riderless", () => {
