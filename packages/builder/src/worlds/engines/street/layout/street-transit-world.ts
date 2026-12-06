@@ -3,7 +3,7 @@ import { authoredPublicServices, authoredStreetTraffic, authoredTransportBodies,
 import type { PublicTransport, Society } from "@noopolis/model";
 import type { StreetNode } from "../../../shared/layout/street-paths-graph.ts";
 import { createStreetRouter } from "./street-paths.ts";
-import type { Point3 } from "./street-path-types.ts";
+import type { Point2, Point3 } from "./street-path-types.ts";
 import { frontageObstacles, furnishPlacedStop, furnishStop, furnishTrack } from "./street-transit-furniture.ts";
 import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import { cityMap } from "./city-map-data.ts";
@@ -94,11 +94,13 @@ export function* furnishTransitInSteps<C extends TransitCity>(
       if (needsViaduct) yield;
       const viaduct = needsViaduct ? viaductProfile(realNetwork.cityId, line, TRACK_Y, -2.2) : undefined;
       if (viaduct) yield;
+      const stopYAt = (at: Point2): number => {
+        const trackY = viaduct?.heightAt(at);
+        return trackY !== undefined && trackY > TRACK_Y + 0.5 ? trackY + PLATFORM_OVER_TRACK : WALK_Y;
+      };
       for (let i = 0; i < line.stops.length; i++) {
         const stop = line.stops[i]!;
-        const rawY = viaduct ? viaduct.heightAt(stop.at) : WALK_Y;
-        const stopY = rawY > TRACK_Y + 0.5 ? rawY + PLATFORM_OVER_TRACK : WALK_Y;
-        const pose: Point3 = placedLinePoses?.get(stop.id) ?? [stop.at[0], stopY, stop.at[1]];
+        const pose: Point3 = placedLinePoses?.get(stop.id) ?? [stop.at[0], stopYAt(stop.at), stop.at[1]];
         labels.set(stop.id, stop.name);
         poses.set(stop.id, pose);
         if (i > 0 && i < line.stops.length - 1) {
@@ -112,9 +114,7 @@ export function* furnishTransitInSteps<C extends TransitCity>(
       // Heavy rail and ferry terminals have mapped platforms/quays rather than street shelters; keep their finder entry.
       const terminal = line.stops[0];
       if (terminal && !line.underground && (!placedReal || (line.mode !== "bus" && line.mode !== "tram"))) {
-        const termRawY = viaduct ? viaduct.heightAt(terminal.at) : WALK_Y;
-        const termY = termRawY > TRACK_Y + 0.5 ? termRawY + PLATFORM_OVER_TRACK : WALK_Y;
-        const at: Point3 = [terminal.at[0], termY, terminal.at[1]];
+        const at: Point3 = [terminal.at[0], stopYAt(terminal.at), terminal.at[1]];
         const key = `@station/${line.mode}/${serviceId}`;
         stations.set(key, { at, walk: at, ride: at, name: terminal.name, mode: line.mode, terminal: true, id: key, stop: terminal.id, line: serviceId });
       }

@@ -21,6 +21,7 @@ export interface TokyoShellView {
   building: MapBuilding;
   floor: number;
   top: number;
+  capped?: boolean;
   seed: number;
   area: number;
   gable?: { ux: number; uz: number; vc: number; half: number; eave: number; rise: number };
@@ -298,7 +299,7 @@ export function drawZakkyoBuildingDetails(
   const h = hashOf(shell.seed + 19);
 
   if (shell.gable) drawKawaraRidge(sink, shell);
-  else if (profile.kind !== "station" && profile.kind !== "shrine") drawRooftopClutter(sink, shell, profile);
+  else if (!shell.capped && profile.kind !== "station" && profile.kind !== "shrine") drawRooftopClutter(sink, shell, profile);
 
   if (!exposed.length || profile.kind === "station" || profile.kind === "shrine" || profile.kind === "works") return;
 
@@ -308,8 +309,8 @@ export function drawZakkyoBuildingDetails(
   });
   const primary = sorted[0]!, secondary = sorted[1];
 
-  // Rooftop neon billboard on prominent commercial/zakkyo buildings.
-  if (!shell.gable && (profile.kind === "pencil-zakkyo" || profile.kind === "commercial") &&
+  // Rooftop neon billboard on prominent commercial/zakkyo buildings (never on viaduct-capped arch shops).
+  if (!shell.gable && !shell.capped && (profile.kind === "pencil-zakkyo" || profile.kind === "commercial") &&
       shell.top - shell.floor >= 4.0 && primary.length >= 2.2) {
     const onNight = !!redEdges?.has(primary.index);
     const chance = onNight ? 3 : profile.commercialZone ? 5 : 0;
