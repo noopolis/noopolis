@@ -43,12 +43,12 @@ const close = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.sl
 function fixture(mode?: string) {
   const project = canalMetropolis(2), home = need(project.teams.find(t => t.id === "home-alder")).name;
   const office = need(project.teams.find(t => t.id === "lockside-works")).name;
-  project.liveSession = { ...project.liveSession, publicTransport:options(mode), startMinute:470, ticks:24, weather:false, daylight:false };
+  project.liveSession = { ...project.liveSession, publicTransport:options(mode), startMinute:479.5, ticks:48, weather:false, daylight:false };
   for (const actor of project.people) actor.trips = [];
   need(project.people[0]).trips = [{ id:"to-work", from:home, to:office, departure:"08:00", minutes:30, mode:mode || "bus", channels:[] }];
   const input = sessionInput(projectFiles(project)), run = createSession(input);
   const world: World = parse(input.world);
-  return { project, world, frames:Array.from({length:18},() => run.step().frame) };
+  return { project, world, frames:Array.from({length:48},() => run.step().frame) };
 }
 
 test("stations, tracks and waiting riders occupy the actual signed terminal, including after a source is reopened", () => {

@@ -37,8 +37,9 @@ test("Canal rush hour clears the junction and every driver's car reaches its ass
   const { createSession, sessionInput } = (await import("data:text/javascript;base64," + Buffer.from(module).toString("base64"))) as Engine;
   const input = sessionInput(files), { bodies, routes }: WorldFile = parse(input.world), session = createSession(input);
   assert.deepEqual(input.bodySizes, Object.fromEntries(Object.entries(bodies).map(([id, spec]) => [id, spec.size])));
-  const plan = found(input.privateVehicles), owners = plan.parked;
+  const plan = found(input.privateVehicles), owners = plan.parked.filter(v => v.mode === "car");
   assert.equal(owners.length, 10);
+  assert.ok(plan.parked.length > owners.length, "bicycles also join the private fleet");
   assert.equal(project.people.length, 200);
   const trips = new Map(owners.map(owner => [owner.id, plan.moves.find(m => m.id === owner.id && m.from === owner.place)]));
   const delayed = new Set<string>(), moved = new Set<string>();
@@ -57,7 +58,8 @@ test("Canal rush hour clears the junction and every driver's car reaches its ass
       }
     }
     for (const car of frame.vehicles ?? []) {
-      if (car.from) moved.add(car.id);
+      if (car.mode !== "car") continue;
+      if (car.from || car.arrivalMotion) moved.add(car.id);
       if (car.motion?.some((n, i, all) => i > 0 && n === all[i - 1])) delayed.add(car.id);
     }
     previous = frame;

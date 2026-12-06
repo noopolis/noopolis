@@ -108,7 +108,7 @@ test("an assembly speaker reaches the panel's meeting area past occupied rows, t
   const testimony = must(typeof runtime === "object" ? runtime.options?.lines : undefined, "scripted lines");
   assert.ok(at(testimony, 0).includes(tripsOf(speaker)[0].from));
   const input = sessionInput(projectFiles(project)), sim = createSession(input), arrivals: (string | undefined)[] = [];
-  for (let i = 0; i < 17; i++) arrivals.push(...sim.step().events
+  for (let i = 0; i < input.settings.ticks; i++) arrivals.push(...sim.step().events
     .filter(e => i > 0 && e.actor === speaker.id && e.kind === "presence.arrived").map(e => e.payload.place));
   assert.deepEqual(arrivals, ["shared_room_lockside", "lockside"]);
 });

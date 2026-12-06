@@ -12,8 +12,10 @@ const outings = (person: Person) => must(person.trips).filter(trip => ["lunch", 
 
 test("restaurant and mall plugs plan shared outings that end where they began, and switch off cleanly", () => {
   const project = canalMetropolis();
-  assert.deepEqual(readWorldActivities(project), { supported: true, schoolEscorts: false, parkBreaks: false,
-    homeLessons: false, restaurantMeals: true, mallVisits: true });
+  assert.deepEqual(readWorldActivities(project), {
+    supported: true, schoolEscorts: false, parkBreaks: false, homeLessons: false, restaurantMeals: true, mallVisits: true,
+    cafeVisits: false, cinemaEvenings: false, gymWorkouts: false, clinicCheckups: false, groceryErrands: false, orgVisits: false,
+  });
   const parties = new Map<string | undefined, number>();
   for (const person of project.people) for (const trip of outings(person)) {
     const trips = tripsOf(person), back = at(trips, trips.indexOf(trip) + 1);
@@ -31,9 +33,9 @@ test("restaurant and mall plugs plan shared outings that end where they began, a
 });
 
 test("in a full Canal Metropolis day the restaurants serve lunch and dinner groups and the mall fills in the afternoon", { timeout: 600000 }, () => {
-  const run = createSession(sessionInput(projectFiles(canalMetropolis())));
+  const input = sessionInput(projectFiles(canalMetropolis())), run = createSession(input);
   const busy = new Map<string, Set<number>>();
-  for (let tick = 0; tick < 288; tick++) {
+  for (let tick = 0; tick < input.settings.ticks; tick++) {
     const { frame, sample } = run.step();
     const hour = Math.floor(must(frame.daylight, "daylight").minute / 60);
     for (const [place, ids] of Object.entries(sample.occupancy))

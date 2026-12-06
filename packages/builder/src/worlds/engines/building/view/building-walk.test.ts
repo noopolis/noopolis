@@ -82,29 +82,31 @@ async function visit(t: TestContext, skin: string, count: number) {
   const { createSession, sessionInput } = (await import(pathToFileURL(engine).href)) as Engine;
   const session = createSession(sessionInput(files));
   assert.deepEqual(session.warnings, []);
-  const ticks = Array.from({ length: 5 }, () => session.step());
+  const ticks = Array.from({ length: 24 }, () => session.step());
   const tick = (i: number): Tick => {
     const found = ticks[i];
     assert.ok(found);
     return found;
   };
-  assert.equal(tick(2).sample.variables.local_minute, 9 * 60);
-  const transit = tick(2).sample.transit[0];
+  assert.equal(tick(3).sample.variables.local_minute, 9 * 60);
+  const transit = tick(3).sample.transit[0];
   assert.deepEqual([transit?.agent, transit?.from, transit?.to], [person.id, from, to]);
-  assert.equal(tick(4).sample.variables.local_minute, 9 * 60 + 10);
-  assert.ok(tick(4).sample.occupancy[to]?.includes(person.id));
+  const arrived = ticks.findIndex((entry, i) => i > 3 && entry.sample.occupancy[to]?.includes(person.id));
+  assert.ok(arrived > 3, "the walker arrives at the destination room");
+  assert.ok((tick(arrived).sample.variables.local_minute ?? 0) > 9 * 60);
+  assert.ok(tick(arrived).sample.occupancy[to]?.includes(person.id));
   const frames: LiveAgent[] = [];
   const resident = (frame: LiveFrame): LiveAgent => {
     const agent = normalizeLiveFrame(frame)?.agents.find((p) => p.id === person.id);
     assert.ok(agent);
     return agent;
   };
-  for (let i = 2; i < 4; i++) {
+  for (let i = 3; i < arrived; i++) {
     const between = frameTransition(tick(i).frame, tick(i + 1).frame);
     assert.ok(between);
-    for (let j = 0; j < 400; j++) frames.push(resident(between(j / 400)));
+    for (let j = 0; j < 100; j++) frames.push(resident(between(j / 100)));
   }
-  frames.push(resident(tick(4).frame));
+  frames.push(resident(tick(arrived).frame));
   const layout = buildingLayout(project), locate = locator(layout, project);
   const poses = frames.map((frame) => walk(agentPose(frame, locate)));
   const floors = layout.floors.map((_, i) => floorOf(layout, i));

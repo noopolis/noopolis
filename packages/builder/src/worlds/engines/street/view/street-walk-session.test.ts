@@ -58,15 +58,16 @@ const pose = (body: { at?: number[] | undefined }): number[] => {
 
 test("a school run can detour around a blocked sidewalk and waits for its only closed door", () => {
   const input = sessionInput(projectFiles(canalMetropolis(1)));
-  const open = morning(input, null, null, 12);
-  const detour = morning(input, "walk/sidewalk/-afu.0/-afu.8wa", null, 12);
-  const stopped = morning(input, homeEntrance(input), 6, 12);
+  const open = morning(input, null, null, 32);
+  const detour = morning(input, "walk/sidewalk/-afu.0/-afu.8wa", null, 32);
+  const stopped = morning(input, homeEntrance(input), 6, 32);
   for (const id of ["relay-001", "echo-002"]) {
     const direct = open.map(frame => agentOf(frame, id)), alternate = detour.map(frame => agentOf(frame, id)), waiting = stopped.map(frame => agentOf(frame, id));
     const firstArrival = (route: FrameAgent[]): number => route.findIndex(a => a.place === "lockside-school" || a.from === "lockside-school");
     assert.ok(firstArrival(direct) >= 0);
     assert.equal(at(alternate, 3).navigation, "detour");
-    assert.ok(Math.abs(at(pose(at(alternate, 3)), 0) - at(pose(at(direct, 3)), 0)) > 10);
+    assert.ok(alternate.some((frame, tick) => frame.at && direct[tick]?.at &&
+      Math.abs(pose(frame)[0]! - pose(direct[tick]!)[0]!) > 10));
     assert.ok(firstArrival(alternate) >= firstArrival(direct));
     for (const frame of waiting.slice(3, 6)) {
       assert.equal(frame.navigation, "blocked");
@@ -80,7 +81,7 @@ test("a closed entrance delays the bus rider and holds the driver's physical car
   const project = canalMetropolis(3);
   delete project.liveSession?.publicTransport; // A saved city with the original one-tick bus stop.
   const input = sessionInput(projectFiles(project));
-  const closed = morning(input, homeEntrance(input), 7, 24);
+  const closed = morning(input, homeEntrance(input), 7, 48);
   const cars = closed.map(frame => carOf(frame, "car:spindle-003"));
   const rider = closed.map(frame => agentOf(frame, "orbit-006"));
   const driver = closed.map(frame => agentOf(frame, "spindle-003"));

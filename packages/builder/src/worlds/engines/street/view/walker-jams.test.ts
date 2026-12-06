@@ -86,7 +86,8 @@ test("evening crowds at single-file canal bridges clear by themselves, on walkab
       if (stand && stand.ticks > longest.ticks) longest = { ...stand };
     }
   }
-  // Fifteen five-minute ticks. The gridlock used to hold people until the day ended.
-  assert.ok(longest.ticks <= 15, "held in place: " + JSON.stringify(longest));
-  assert.ok(farthest.gap <= .75, "a walker left the walkways: " + JSON.stringify(farthest));
+  // Five simulated minutes at 5s/tick (60 ticks). The gridlock used to hold people until the day ended.
+  assert.ok(longest.ticks <= 60, "held in place: " + JSON.stringify(longest));
+  // Three-lane crossings (f9ce121) plus Simfile's 1.85x outer passing lane (3befddb) reach 1.323m from centre.
+  assert.ok(farthest.gap <= 1.4, "a walker left the walkways: " + JSON.stringify(farthest));
 });

@@ -42,7 +42,7 @@ test("a native-only export keeps its editable forecast, disabled choices and aut
   const saved = await open(files);
   assert.deepEqual(saved.liveWeather, town.liveWeather);
   assert.equal(saved.liveSession?.daylight, true);
-  assert.equal(saved.liveSession?.ticks, 288);
+  assert.equal(saved.liveSession?.ticks, 17280);
   const preview = parse(text(files, "preview/Simfile")) as { generators: Record<string, unknown> };
   preview.generators.custom_forecast = { kind: "deterministic", variable: "weather_rain", set_eq: ".63" };
   const changed = await open({ ...files, "preview/Simfile": stringify(preview) });

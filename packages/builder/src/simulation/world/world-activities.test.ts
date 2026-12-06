@@ -68,8 +68,8 @@ test("a town with every plug runs a full day in the Simfile engine and everyone 
   const { createSession } = await loadEngine();
   const town = build({ school: true, park: true }, 6, 18, { schoolEscorts: true, parkBreaks: true });
   validateSociety(town);
-  const run = createSession(sessionInput(projectFiles(town))), visited = new Map<string, Set<string>>();
-  for (let tick = 0; tick < 400; tick++) {
+  const input = sessionInput(projectFiles(town)), run = createSession(input), visited = new Map<string, Set<string>>();
+  for (let tick = 0; tick < input.settings.ticks; tick++) {
     const out = run.step();
     for (const [place, ids] of Object.entries(out.sample.occupancy)) for (const id of ids)
       visited.set(id, (visited.get(id) || new Set<string>()).add(place));

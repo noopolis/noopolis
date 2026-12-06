@@ -29,15 +29,16 @@ const daylight = (variables: Record<string, number>) => must(sampleDaylight(vari
 
 test("a generated city's first complete day uses the native clock, all lighting phases and evolving weather", () => {
   const town: Society = canalMetropolis(1), input = inputFor(town), samples = observations(input);
-  assert.equal(samples.length, 288);
+  assert.equal(samples.length, 17280);
   assert.deepEqual(input.settings.capabilities, ["weather", "daylight"]);
   assert.deepEqual([...new Set(samples.map(s => daylight(s.variables).phase))], ["day", "dusk", "night", "dawn"]);
   for (const [index, sample] of samples.entries()) {
     const day = daylight(sample.variables);
-    assert.equal(sample.sim_time, 300 * index);
-    assert.equal(day.minute, (440 + index * 5) % 1440);
-    assert.equal(day.minute, sample.variables.local_minute);
-    if (day.phase === "night") assert.equal(sample.variables.weather_sun, 0);
+    assert.equal(sample.sim_time, 5 * index);
+    const expected = (input.settings.startMinute + index * (5 / 60)) % 1440;
+    assert.ok(Math.abs(day.minute - expected) < 1e-4, `tick ${index}: ${day.minute} vs ${expected}`);
+    assert.ok(Math.abs(day.minute - (sample.variables.local_minute ?? NaN)) < 1e-6);
+    if (day.phase === "night") assert.ok((sample.variables.weather_sun ?? 1) <= 0.00001);
   }
   // Cities draw their weather from the temperate climate: a front, shower cells, air and fog in every sample.
   const skies = samples.map(s => must(sampleWeather(s.variables), "weather"));
@@ -47,7 +48,7 @@ test("a generated city's first complete day uses the native clock, all lighting 
   assert.deepEqual(observations(input).map(s => s.variables), samples.map(s => s.variables));
   const neighborhood = inputFor(canalWard(1));
   assert.deepEqual(neighborhood.settings.environment, input.settings.environment);
-  assert.equal(neighborhood.settings.ticks, 288);
+  assert.equal(neighborhood.settings.ticks, 17280);
 });
 
 test("city lighting and a seeded forecast can be added or removed independently and survive reopening", () => {
