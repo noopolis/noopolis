@@ -114,7 +114,10 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     let size = extents.get(mesh);
     if (size === undefined) {
       size = 1;
-      for (const face of mesh.faces) for (const point of face.points) size = Math.max(size, point.reduce((sum, n) => sum + Math.abs(n), 0));
+      for (const face of mesh.faces) for (const point of face.points) {
+        const d = Math.abs(point[0] ?? 0) + Math.abs(point[1] ?? 0) + Math.abs(point[2] ?? 0);
+        if (d > size) size = d;
+      }
       if (mesh.backdrop) size = Math.max(size, mesh.backdrop.reach);
       extents.set(mesh, size);
     }

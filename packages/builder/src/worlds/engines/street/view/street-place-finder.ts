@@ -35,7 +35,7 @@ export function createStreetPlaceFinder({ pane, button, city, project, dressing,
   const prefix = "street-finder-" + ++serial, dialog = finderDialog(prefix, project.name);
   const abort = new AbortController(), { signal } = abort;
   if ("requestIdleCallback" in globalThis) {
-    const warm = requestIdleCallback(() => { finderGeometry(city); }, { timeout: 2000 });
+    const warm = requestIdleCallback(() => { finderGeometry(city); });
     signal.addEventListener("abort", () => { cancelIdleCallback(warm); }, { once: true });
   }
   button.setAttribute("aria-haspopup", "dialog");
