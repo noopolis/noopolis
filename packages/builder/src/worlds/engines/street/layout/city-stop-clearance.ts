@@ -20,7 +20,7 @@ export const STOP_MAX_BOARDING_REACH = 10.5;
 /** Elevated roof canopies/skybridges starting >= 2.0 units (4.8 m) above ground do not block street-level stops. */
 export const ELEVATED_CANOPY_BASE = 2.0;
 
-export type StopForm = "shelter" | "platform" | "pole";
+export type StopForm = "shelter" | "platform" | "pole" | "entrance";
 
 export interface StopFootprint { halfU: number; backV: number; frontV: number }
 export interface PlacedStopBox extends StopFootprint { id?: string; center: Point2; facing: Point2 }
@@ -96,6 +96,7 @@ function distToRing(x: number, z: number, ring: readonly Point2[]): number {
 /** Exact XZ footprint extents (in world units) of `stopModel(mode, form)` at `scale`. */
 export function stopFootprint(mode: string, form: StopForm, scale: number): StopFootprint {
   if (form === "pole") return { halfU: 0.20 * scale, backV: 0.14 * scale, frontV: 0.14 * scale };
+  if (form === "entrance") return { halfU: 0.96 * scale, backV: 0.45 * scale, frontV: 0.45 * scale };
   if (form === "platform") return { halfU: 1.84 * scale, backV: 0.52 * scale, frontV: 0.52 * scale };
   if (mode === "train") return { halfU: 2.91 * scale, backV: 0.55 * scale, frontV: 0.55 * scale };
   if (mode === "tram") return { halfU: 2.24 * scale, backV: 0.55 * scale, frontV: 0.55 * scale };
