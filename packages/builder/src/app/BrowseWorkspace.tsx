@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
-import { Icon } from "../ui/components.ts";
+import { Action, Icon } from "../ui/components.ts";
 import { About, SavedProjects, Welcome, type CreateProject } from "../workbench/home/index.ts";
 import {
   LibraryHeader, LibraryResults, LibrarySidebar, useLibraryBrowser, type LibraryAction, type LibraryStore,
@@ -45,6 +45,9 @@ export function BrowseWorkspace({ data, project, ui, libraries, onAction, onCrea
         ) : (
           <SavedProjects key={ui.start} data={data} ui={ui} />
         )}
+        <div className="sidebar-footer">
+          <Action action="app-settings" label="Settings" icon="cog" className="workspace-link sidebar-settings-btn" />
+        </div>
       </aside>
       <main className="work-area" key={library ? library.source + "/" + library.tab : ui.page}>
         {home && <Welcome data={data} ui={ui} onCreate={onCreate} />}

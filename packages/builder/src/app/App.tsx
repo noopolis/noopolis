@@ -14,6 +14,7 @@ import type { LibraryStore } from "../workbench/library/index.ts";
 import { ProjectOutline, type OutlineAction } from "../workbench/outline/index.ts";
 import type { ViewState } from "../workbench/shared/index.ts";
 import { WorldBuilderDrawer } from "../workbench/world-pane/index.ts";
+import { Action } from "../ui/components.ts";
 import { BrowseWorkspace } from "./BrowseWorkspace.tsx";
 import { EditorSurface, WorldPreview, type EditorSurfaceProps } from "./EditorSurface.tsx";
 import { TopBar, WorkspaceNav } from "./Navigation.tsx";
@@ -59,7 +60,12 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
     >
       <TopBar project={project} ui={ui} />
       <aside className="rail">
-        <WorkspaceNav page={ui.page} hasProject outline={ui.page === "map" ? outline : undefined} />
+        <div className="rail-top">
+          <WorkspaceNav page={ui.page} hasProject outline={ui.page === "map" ? outline : undefined} />
+        </div>
+        <div className="rail-bottom">
+          <Action action="app-settings" label="Settings" icon="cog" only className="rail-btn" />
+        </div>
       </aside>
       {outline && <ProjectOutline key={project.id} project={project} ui={ui} onAction={onAction} persist={() => editor.tools.persist()}
         sections={<LazyCivicsSection project={project} persist={() => editor.tools.persist()} />} />}
