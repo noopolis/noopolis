@@ -4,7 +4,7 @@ import { wireTools, type AgentManifest } from "./tool-wiring.ts";
 import { stringify } from "yaml";
 import { cityEnvironment, generatedCityWorld } from "./city-environment.ts";
 import type { Person, Society, Team } from "./schema.ts";
-import type { SimWorld } from "./simfile.ts";
+import { CURRENT_SIMFILE_VERSION, upgradeSimfileSource, type SimWorld } from "./simfile.ts";
 export { tickMinutes, tickSeconds } from "./sim-time.ts";
 
 // A place a journey can name: a group, an outdoor place or a shared room.
@@ -20,8 +20,8 @@ export function tripPlace(label: string | null | undefined, person: Person, site
 }
 export const yamlText = (value: unknown): string => stringify(value, { lineWidth: 0 });
 export function simulationSource(s: Society): string {
-  if (s.worldFiles?.Simfile !== undefined) return s.worldFiles.Simfile;
-  const source: SimWorld = { simfile_version: "0.1", name: s.id, spawnfile: "./Spawnfile", clock: { seed: s.id, tick: "1s" } };
+  if (s.worldFiles?.Simfile !== undefined) return upgradeSimfileSource(s.worldFiles.Simfile);
+  const source: SimWorld = { simfile_version: CURRENT_SIMFILE_VERSION, name: s.id, spawnfile: "./Spawnfile", clock: { seed: s.id, tick: "1s" } };
   return yamlText(cityEnvironment(s) ? generatedCityWorld(s, source) : source);
 }
 export function teamDirectory(s: Society, id: string): string {
@@ -57,7 +57,7 @@ export function worldFiles(s: Society): Record<string, string> {
   for (const [path, body] of Object.entries(native)) {
     if (!["Simfile", "board/Simfile", "reader/follows.yaml"].includes(path) || typeof body !== "string")
       throw Error("Unsupported world project file.");
-    files[path] = body;
+    files[path] = path === "Simfile" || path === "board/Simfile" ? upgradeSimfileSource(body) : body;
   }
   files.Simfile ??= simulationSource(s);
   const receiver: Record<string, unknown> = {

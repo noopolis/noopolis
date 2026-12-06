@@ -1,10 +1,10 @@
-// The civic order as Simfile world state and events. Simfile v0.1 holds numbers, not text, and records one
+// The civic order as Simfile world state and events. Simfile holds numbers, not text, and records one
 // generic agent act, `world.act` (variable:set on a variable fed by exactly one agent). So each rule is a global
 // variable holding the version in force (0 when not in force), each officer who reports violations has a counter,
 // and every agenda item is a browser agent decision that sets one of them. The ledger then records the change as
 // a `world.act` event whose act id ends in `civic.<agenda id>`, and the history reads the text from the agenda.
 import type { Society } from "../project/schema.ts";
-import type { SimVariable, SimWorld } from "../project/simfile.ts";
+import { upgradeSimfileWorld, type SimVariable, type SimWorld } from "../project/simfile.ts";
 import { yamlText } from "../project/project-config.ts";
 import { parse } from "yaml";
 import { civicRuleIds, holders, lawHistory, type LawEvent } from "./civics-rules.ts";
@@ -77,7 +77,7 @@ export function installCivicVariables(world: SimWorld, project: Society): boolea
 export function civicSimfile(source: string, project: Society): string {
   if (!project.civics) return source;
   const world = parse(source) as SimWorld;
-  return installCivicVariables(world, project) ? yamlText(world) : source;
+  return installCivicVariables(world, project) ? yamlText(upgradeSimfileWorld(world)) : source;
 }
 
 /** The browser agent decisions that play the agenda, one per change, in agenda order. */

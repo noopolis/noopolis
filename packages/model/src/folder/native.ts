@@ -5,7 +5,7 @@ import { daylightState, forecastState } from "../project/city-environment.ts";
 import { simulationSource } from "../project/project-config.ts";
 import { readPublicTransport } from "../project/public-transport.ts";
 import type { Connection, LiveSession, MemoryBinding, Network, Person, Runtime, Society, Toolset } from "../project/schema.ts";
-import type { SimWorld } from "../project/simfile.ts";
+import { isSimfileVersion, upgradeSimfileWorld, type SimWorld } from "../project/simfile.ts";
 import { normalizeForecast } from "../project/weather-package.ts";
 import type { LiveSessionFiles } from "../export/spawnfile.ts";
 import { streetWorldSource } from "../export/street-world-source.ts";
@@ -39,7 +39,7 @@ function promotePreview(source: string): string {
   const document = parseDocument(source);
   if (document.errors.length) throw document.errors[0];
   const world = document.toJS() as SimWorld | null;
-  if (world?.simfile_version !== "0.1" || typeof world.spawnfile !== "string" || !world.spawnfile.startsWith("../"))
+  if (!isSimfileVersion(world?.simfile_version) || typeof world.spawnfile !== "string" || !world.spawnfile.startsWith("../"))
     throw Error("Invalid preview world link.");
   const link = document.get("spawnfile", true);
   if (isScalar(link) && !link.anchor && link.range) {
@@ -121,7 +121,7 @@ export async function nativeWorldFiles(s: Society, read: ReadText, unmapped: Set
         )
           throw Error();
         s.follows = doc.follows;
-      } else if (doc?.simfile_version !== "0.1" || doc.dynamics || doc.world_sidecar) throw Error();
+      } else if (!isSimfileVersion(doc?.simfile_version) || doc.dynamics || doc.world_sidecar) throw Error();
       worldFiles[name] = body;
     } catch {
       unmapped.add(name + " references additional source in the original folder.");
@@ -177,7 +177,8 @@ function managedWorld(design: Society, native: Society, liveSession: LiveSession
   let expected: Record<string, string>;
   try { expected = liveSession(design, original.source ? { Simfile: source } : {}); }
   catch { return native.worldFiles; }
-  const same = (left: string | undefined, right: string | undefined) => left === right || (!!left && !!right && isDeepStrictEqual(parse(left), parse(right)));
+  const same = (left: string | undefined, right: string | undefined) =>
+    left === right || (!!left && !!right && isDeepStrictEqual(upgradeSimfileWorld(parse(left) as SimWorld), upgradeSimfileWorld(parse(right) as SimWorld)));
   original.editedCast = !!native.liveDecisions && !isDeepStrictEqual(native.liveDecisions, JSON.parse(expected["browser-agents.json"] ?? "{}").decisions);
   if (original.preview && !same(original.preview, expected["preview/Simfile"])) return native.worldFiles;
   if (original.source && !same(original.source, expected.Simfile || source))

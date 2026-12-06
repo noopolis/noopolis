@@ -33,7 +33,7 @@ test("the agenda becomes browser agent decisions that set the variables at their
 });
 
 test("a Simfile gains the variables once and keeps text without civics", () => {
-  const source = 'simfile_version: "0.1"\nname: ward\nclock:\n  seed: ward\n  tick: 1s\n';
+  const source = 'simfile_version: "0.2"\nname: ward\nclock:\n  seed: ward\n  tick: 1s\n';
   const s = ward();
   const once = civicSimfile(source, s);
   assert.match(once, /law_bike_lanes:\n {4}scope: global\n {4}range: 0..999\n {4}initial: 0\n {4}fed_by: ada/);

@@ -1,69 +1,10 @@
-simfile_version: "0.1"
+simfile_version: "0.2"
 name: ward
 spawnfile: ./Spawnfile
 clock:
   seed: ward
   tick: 1s
-  sim_per_tick: 5m
 variables:
-  local_minute:
-    scope: global
-    range: 0..1440
-    initial: 420
-    derive:
-      eq: mod(420 + t / 60, 1440)
-  daylight_minute:
-    scope: global
-    range: 0..1440
-    derive:
-      eq: mod(local_minute, 1440)
-  daylight_light:
-    scope: global
-    range: 0..1
-    derive:
-      eq: smoothstep(300, 420, daylight_minute) * (1 - smoothstep(1020, 1140, daylight_minute))
-  temperature:
-    scope: global
-    initial: 18
-    range: -10..38
-  weather_front:
-    scope: global
-    initial: 0
-    range: 0..3
-  weather_roll:
-    scope: global
-    initial: 0
-    range: 0..1
-  weather_chance:
-    scope: global
-    initial: 0.35
-    range: 0..1
-  weather_cloud:
-    scope: global
-    initial: 0
-    range: 0..1
-  weather_rain:
-    scope: global
-    initial: 0
-    range: 0..1
-  weather_wet:
-    scope: global
-    initial: 0
-    range: 0..1
-  weather_sun:
-    scope: global
-    initial: 1
-    range: 0..1
-    derive:
-      eq: daylight_light * clamp(1 - weather_cloud - 0.12 * weather_rain, 0, 1)
-  weather_wind:
-    scope: global
-    initial: 0.12
-    range: 0..1
-  weather_direction:
-    scope: global
-    initial: 50
-    range: 0..360
   law_quiet_hours:
     scope: global
     range: 0..999
@@ -79,34 +20,3 @@ variables:
     range: 0..100000
     initial: 0
     fed_by: bo
-generators:
-  temperature_drift:
-    kind: stochastic
-    variable: temperature
-    uniform:
-      - -0.5
-      - 0.5
-  weather_02_forecast:
-    kind: deterministic
-    variable: weather_front
-    set_eq: 0 * (1 - step(0.5, abs(mod(floor(tick / 36), 8) - 0))) + 1 * (1 - step(0.5, abs(mod(floor(tick / 36), 8) - 1))) + 3 * (1 - step(0.5, abs(mod(floor(tick / 36), 8) - 2))) + 2 * (1 - step(0.5, abs(mod(floor(tick / 36), 8) - 3))) + 0 * (1 - step(0.5, abs(mod(floor(tick / 36), 8) - 4))) + 1 * (1 - step(0.5, abs(mod(floor(tick / 36), 8) - 5))) + 2 * (1 - step(0.5, abs(mod(floor(tick / 36), 8) - 6))) + 1 * (1 - step(0.5, abs(mod(floor(tick / 36), 8) - 7)))
-  weather_03_clouds:
-    kind: deterministic
-    variable: weather_cloud
-    set_eq: lerp(weather_cloud, 0.08 + 0.64 * (1 - step(0.5, abs(weather_front - 1))) + 0.26 * (1 - step(0.5, abs(weather_front - 2))) + 0.9 * (1 - step(0.5, abs(weather_front - 3))), 0.55)
-  weather_04_rain:
-    kind: deterministic
-    variable: weather_rain
-    set_eq: lerp(weather_rain, (1 - step(0.5, abs(weather_front - 3))), 0.78)
-  weather_06_wind:
-    kind: deterministic
-    variable: weather_wind
-    set_eq: lerp(weather_wind, 0.12 + 0.12 * (1 - step(0.5, abs(weather_front - 1))) + 0.8 * (1 - step(0.5, abs(weather_front - 2))) + 0.48 * (1 - step(0.5, abs(weather_front - 3))), 0.45)
-  weather_07_direction:
-    kind: deterministic
-    variable: weather_direction
-    set_eq: mod(weather_direction + 1 + 9 * weather_wind, 360)
-  weather_08_ground:
-    kind: deterministic
-    variable: weather_wet
-    delta_eq: 0.32 * weather_rain - 0.035 - 0.1 * weather_sun - 0.035 * weather_wind
