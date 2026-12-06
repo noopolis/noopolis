@@ -83,7 +83,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   };
   const recorder = React.useRef<Worker | null>(null);
   const [recording, setRecording] = React.useState(false);
-  const frameRef = React.useRef<Frame | null>(null), previousFrame = React.useRef<Frame | null>(null);
+  const frameRef = React.useRef<Frame | null>(null), previousFrame = React.useRef<Frame | null>(null), stepSentAt = React.useRef(0);
   const playback = React.useRef<Playback>({});
   const roads = React.useRef<{ edits: FrameRoadEdits; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], preview: null });
   const panelRef = React.useRef<HTMLElement | null>(null);
@@ -269,6 +269,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   function command(type: "step" | "loop" | "restart"): void {
     if (busy.current || !worker.current) return;
     pending(true);
+    stepSentAt.current = type === "step" ? performance.now() : 0;
     worker.current.postMessage({ type });
   }
   function seekToMinute(targetMinute: number): void {
@@ -288,7 +289,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     // On opening or restart, step tick 1 right away so smooth tick 0 -> tick 1 interpolation begins immediately.
     const previous = previousFrame.current;
     const immediate = !reducedMotion() && (!previous || previous.loop !== output.frame.loop || previous.tick + 1 !== output.frame.tick);
-    const clock = setTimeout(() => command("step"), immediate ? 0 : stepMs);
+    const delay = immediate ? 0 : Math.max(0, stepMs - (stepSentAt.current ? performance.now() - stepSentAt.current : 0));
+    const clock = setTimeout(() => command("step"), delay);
     return () => clearTimeout(clock);
   }, [target, running, output, stepMs, error, visible]);
   const activeSurface = showActivity ? "activity" : panel;
