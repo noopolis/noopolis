@@ -14,6 +14,7 @@ import { skippedBuilding } from "./city-backdrop-buildings.ts";
 import { blockRings } from "./city-backdrop-blocks.ts";
 import { drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
 import { cityLandmarkTop } from "../layout/city-map-landmarks.ts";
+import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { bakeLightInSteps } from "./city-backdrop-light.ts";
 import type { GroundParts } from "./city-ground.ts";
 import { groundPalette } from "./city-ground-layers.ts";
@@ -178,6 +179,8 @@ export class BackdropIndex {
       if (i % 1500 === 1499) yield;
     }
     map.rails.forEach((rail, i) => { if (rail.points.length >= 2) ground(boxOf(rail.points, 1.5)).rails.push(i); });
+    yield;
+    cityRailElevation(map);
     yield;
     // A junction's corners reach a carriageway and its sidewalk past the point.
     for (const junction of yield* junctionsInSteps(map.ways, groundPalette(map.city))) ground(boxOf([junction.at], 6)).junctions.push(junction);

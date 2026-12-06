@@ -23,8 +23,8 @@ const DECK_CAP = -0.35;
 const DECK_DROP = 0.095;
 const PARAPET_TOP = 0.30;
 const COPING_H = 0.09;
-const SUBDIV_STEP = 10;
-const ARCH_BAY = 5.0;
+const SUBDIV_STEP = 12;
+const ARCH_BAY = 6.5;
 
 const DECK_BALLAST = rgb("#5d534a");
 const DECK_SOFFIT = rgb("#34383e");
@@ -65,8 +65,24 @@ function waterEntries(map: CityMap): readonly WaterEntry[] {
   return list;
 }
 
-function inWater(map: CityMap, x: number, z: number): boolean {
-  for (const w of waterEntries(map)) {
+function railWaterOverlap(entries: readonly WaterEntry[], pts: readonly Point2[]): WaterEntry[] {
+  let rl = Infinity, rr = -Infinity, rn = Infinity, rf = -Infinity;
+  for (const [x, z] of pts) {
+    if (x < rl) rl = x;
+    if (x > rr) rr = x;
+    if (z < rn) rn = z;
+    if (z > rf) rf = z;
+  }
+  const hit: WaterEntry[] = [];
+  for (const w of entries) {
+    const [l, r, n, f] = w.box;
+    if (rr >= l && rl <= r && rf >= n && rn <= f) hit.push(w);
+  }
+  return hit;
+}
+
+function inWater(entries: readonly WaterEntry[], x: number, z: number): boolean {
+  for (const w of entries) {
     const [l, r, n, f] = w.box;
     if (x < l || x > r || z < n || z > f) continue;
     if (!pointInRing([x, z], w.rings[0]!)) continue;
@@ -229,12 +245,14 @@ export function drawRailViaducts(
   const elev = cityRailElevation(map);
   if (!elev.hasElevated) return;
 
+  const waters = waterEntries(map);
   for (const ri of railIndices) {
     if (!elev.isElevatedRail(ri)) continue;
     const rail = map.rails[ri];
     if (!rail || rail.points.length < 2) continue;
     const pts = subdivide(rail.points);
     if (pts.length < 2) continue;
+    const nearWater = railWaterOverlap(waters, pts);
     const [left, right] = ribbonEdges(pts, DECK_HALF, 0, false, DECK_CAP);
     for (let i = 0; i + 1 < pts.length; i++) {
       const a = pts[i]!, b = pts[i + 1]!;
@@ -253,17 +271,16 @@ export function drawRailViaducts(
       const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
       if (len < 0.2) continue;
       const nx = -dz / len, nz = dx / len;
-      const overWater = inWater(map, mx, mz);
-      const crossesRoad = !overWater && !!detail.nearestRoad(mx, mz, 2.4);
+      let checkedBridge = false, overWater = false, crossesRoad = false;
 
       for (const side of [1, -1] as const) {
         const probeX = mx + nx * side * 2.5, probeZ = mz + nz * side * 2.5;
-        const adjacent = detail.nearest(
-          probeX, probeZ, 1.5,
-          (items) => items.rails, detail.railLines,
-          (line) => detail.railMapIndices[line] !== ri && elev.isElevatedRail(detail.railMapIndices[line]!),
-        );
-        if (adjacent) continue;
+        if (elev.hasOtherElevatedRail(probeX, probeZ, 1.5, ri)) continue;
+        if (!checkedBridge) {
+          checkedBridge = true;
+          overWater = nearWater.length > 0 && inWater(nearWater, mx, mz);
+          crossesRoad = !overWater && !!detail.nearestRoad(mx, mz, 2.4);
+        }
         const edgeA = side > 0 ? l0 : r0;
         const edgeB = side > 0 ? l1 : r1;
         const outNx = nx * side, outNz = nz * side;
