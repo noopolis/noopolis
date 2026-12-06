@@ -86,9 +86,12 @@ export function installStreetClearance(project: Society, world: ClearanceWorld, 
     if (!target) return null;
     let slot = owner.bays.get(target.site);
     if (!slot) {
-      const eligible = route
-        .parkingSpaces(target.site)
-        .filter((s) => s.length >= n(owner.size, 0) && s.width >= n(owner.size, 1));
+      const candidates = route.parkingSpaces(target.site);
+      const exact = candidates.filter((s) => s.length >= n(owner.size, 0) && s.width >= n(owner.size, 1));
+      // A historical behavior can run carts on a modern layout whose curbside car bays have room along the curb.
+      const eligible = exact.length || owner.mode !== "cart"
+        ? exact
+        : candidates.filter((s) => s.kind !== "bicycle" && s.width >= n(owner.size, 1));
       const spaces = owner.mode === "bicycle"
         ? [...eligible.filter((s) => s.kind === "bicycle"), ...eligible.filter((s) => s.kind !== "bicycle")]
         : eligible;
