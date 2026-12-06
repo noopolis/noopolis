@@ -136,8 +136,8 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
   const hasRealTransit = realTransit && installCityTransit(
     project, world, session, getStreets()?.city.residentScale ?? 1, tickMinutes(world.clock),
   );
-  const hasPedestrian = !authored && !worldOnly && !realTransit && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
   const hasResidentGoals = realTransit && !worldOnly && installResidentGoals(project, world, session, getStreets);
+  const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
   const hasPopulation = !authored && installPopulationCohorts(project, world, session, getStreets);
   if (world.navigation) {
     const paths = getStreets()?.city.streetPaths;

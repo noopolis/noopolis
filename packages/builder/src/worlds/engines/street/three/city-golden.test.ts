@@ -21,24 +21,22 @@ import { trainShedBodies } from "./city-train-sheds.ts";
 const MAP_FILE = new URL("../../../../../../registry/cities/amsterdam/map.json", import.meta.url);
 const SETTLED_FILE = new URL("../../../../../../registry/cities/amsterdam/settled.json", import.meta.url);
 
-// Measured on main at b6dff5f; updated for overlap-free block simplification (preserving courtyard holes and drawing
-// settled parts instead of unsettled outlines) and hiding same-building parts wholly buried inside a sibling.
+// Updated for real baked GVB transit lines (13 lines, 37 transfer hubs), resident travel traits,
+// goal actors with personal indoor standing spots, and removal of synthetic district stop/track furniture.
 const GOLDEN: Record<string, string | number> = {
   mapFile: "8a60d0478373efb3",
   settledFile: "cf454d9d2e92254f",
   buildings: 17292,
   hidden: 47,
   decoded: "6983dd8213171415",
-  layoutParts: "c5b1f571fc561ef8",
+  layoutParts: "9cf0a73731480ac4",
   finishes: "e9cc0c6ae6a375e1",
-  floors: "5bb919c707a714a6",
-  sceneFaces: 21142,
-  scene: "f4425c4f07d4f572",
+  floors: "48263163b13e6bc0",
+  sceneFaces: 17297,
+  scene: "2f1f5db4f3795046",
   trains: "57c84a2de0f0ab15",
-  // Updated for narrow double bedrooms (home-cohen, home-de-vries, home-van-dijk) fitting a narrower bed against the
-  // far wall so both residents can walk out past each other without deadlocking.
-  sessionBytes: 1067199,
-  session: "951020bafe95ee6e",
+  sessionBytes: 1063364,
+  session: "5d3afb5014100cd2",
   tiles: 920,
   tileVertices: 4564023,
   tileHash: "71971c4b6360c4bd",

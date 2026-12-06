@@ -18,8 +18,7 @@ function must<T>(value: T | null | undefined, label: string): T {
 
 interface Services { services: Record<string, { stops: { travel_ticks: number; dwell_ticks: number }[] }> }
 
-// crowd stalls at transit stops: stop waiting capacity
-test.fails("an Amsterdam day: every trip arrives, and none stands still for long but to wait for a vehicle on its way", async () => {
+test("an Amsterdam day: every trip arrives, and none stands still for long but to wait for a vehicle on its way", { timeout: 900_000 }, async () => {
   const input = must(prepareSession(amsterdamSociety()).input, "a session input");
   const { services }: Services = parse(input.world);
   // A rider waits at most a lap and a half of the line: the vehicle is always on its way round.
@@ -31,6 +30,8 @@ test.fails("an Amsterdam day: every trip arrives, and none stands still for long
   const open = new Map<string, { since: number; progress: number; stage: string }>(), stalls: string[] = [];
   let trips = 0;
   for (let tick = 0; tick < input.settings.ticks && !session.done; tick++) {
+    // Yield periodically so the worker answers Vitest progress pings during the 17,280-tick full-crowd day.
+    if (tick > 0 && tick % 500 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
     const { sample } = session.step(), now = new Set<string>();
     const running = new Set((sample.bodies ?? []).map((body) => body.service));
     for (const trip of sample.transit) {
