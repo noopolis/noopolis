@@ -12,8 +12,7 @@ import type { CityLight } from "../../../shared/layout/city-lighting.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { cityMap, cityMapLoaded } from "../layout/city-map-data.ts";
 import { GROUND_Y, ROAD_Y, WALK_Y } from "../layout/city-map-levels.ts";
-import { buildCityRoadTrafficPlan, type CityRoadTrafficPlan } from "../layout/city-map-traffic.ts";
-import { appendRoadTrafficPoses } from "../layout/street-traffic-placement.ts";
+import { appendRoadTrafficPoses, buildViewRoadTraffic, type ViewRoadTraffic } from "../layout/street-traffic-placement.ts";
 import { visibleGroundBounds } from "../../../shared/layout/walker-markers.ts";
 import type { CityMesh } from "../../../shared/three/city-mesh.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
@@ -84,9 +83,21 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity)), lookup = streetLocator(city, project, resolve);
   let surface: ReturnType<typeof streetWeatherSurface> | undefined;
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
+  const architecture = city.dressedAs ?? sceneArchitecture(project);
+  const canHaveRoadTraffic = Boolean(city.mapCity && architecture !== "roman" && project.behavior !== "behavior/historical-rome");
+  let roadView: ViewRoadTraffic | null | undefined;
+  const ensureRoadView = (): ViewRoadTraffic | null => {
+    if (roadView !== undefined) return roadView;
+    roadView = canHaveRoadTraffic && city.mapCity
+      ? buildViewRoadTraffic(city.mapCity, cityMap(city.mapCity))
+      : null;
+    return roadView;
+  };
   const preparer = createIdlePreparer((function* () {
     yield* lookup.prepare();
     if (!surface) surface = yield* streetWeatherSurfaceInSteps(city);
+    yield;
+    ensureRoadView();
   })());
   const router = city.streetRouter || createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
   const locations = new Map<string, Map<string | undefined, Anchor>>(), stationary = new Map<string, { place: string | undefined; phase: HousePhase; pose: StreetPose }>();
@@ -96,11 +107,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   let cachedSentimentFrame: unknown = null;
   let cachedSentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
   const scale = city.residentScale ?? 1;
-  const architecture = city.dressedAs ?? sceneArchitecture(project);
-  const roadPlan: CityRoadTrafficPlan | null = city.mapCity && architecture !== "roman" && project.behavior !== "behavior/historical-rome"
-    ? buildCityRoadTrafficPlan(cityMap(city.mapCity), cityById(city.mapCity), undefined)
-    : null;
-  const driveSide = roadPlan?.profile.driveSide ?? "right";
+  const driveSide: "left" | "right" = city.mapCity === "tokyo" ? "left" : "right";
   const streetLamps = streetLampPools(city);
   const walkers = createStreetWalkers(city, project);
   const cohortDoor: CohortDoor = (placeId) => {
@@ -293,8 +300,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const interior = overlay && (overlay.amount ?? 0) > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
         insideOf(p).id === overlay.id && (insideOf(p).floor === floor || p["surface"] === "lift")) : [];
       const renderTick = layer.frame?.renderTick ?? 0;
-      const frameVehicles = roadPlan && layer.frame
-        ? appendRoadTrafficPoses(roadPlan, vehicleTraffic, {
+      const activeRoad = canHaveRoadTraffic ? ensureRoadView() : null;
+      const frameVehicles = activeRoad && layer.frame
+        ? appendRoadTrafficPoses(activeRoad, vehicleTraffic, {
           flowsByProfile: layer.frame.flows?.byProfile, crowdByProfile: layer.frame.crowd?.byProfile,
           crowdAt: layer.frame.crowd?.at, parkedAt: layer.frame.parkedAt,
         }, visibleGroundBounds(camera, ROAD_Y, 16), renderTick, scale, architecture)

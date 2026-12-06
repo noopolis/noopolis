@@ -202,10 +202,12 @@ export function extractTrafficPlaces(
     [maxX - (maxX - minX) * 0.14, cz],
     [cx, minZ + (maxZ - minZ) * 0.14],
     [cx, maxZ - (maxZ - minZ) * 0.14],
+    [minX + (maxX - minX) * 0.25, minZ + (maxZ - minZ) * 0.25],
+    [maxX - (maxX - minX) * 0.25, maxZ - (maxZ - minZ) * 0.25],
   ];
   for (const seed of depotSeeds) {
     if (depots.length >= profile.maxDepots) break;
-    const snapped = pinOn(mainIndex, seed, 45) ?? pinOn(roadIndex, seed, 45);
+    const snapped = pinOn(mainIndex, seed, 45) ?? pinOn(roadIndex, seed, 80);
     if (!snapped || !farEnough(snapped.at, depots, 25)) continue;
     const streetName = ways[snapped.way]?.name;
     depots.push({

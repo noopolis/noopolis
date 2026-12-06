@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { cityMap } from "./city-map-data.ts";
-import { cityById } from "./city-registry.ts";
-import { buildCityRoadTrafficPlan } from "./city-map-traffic.ts";
 import {
-  appendRoadTrafficPoses, laneOffsetXZ, signalPhaseAt, visibleParkedPoses, visibleSignalPoses,
+  appendRoadTrafficPoses, buildViewRoadTraffic, laneOffsetXZ, signalPhaseAt, visibleParkedPoses, visibleSignalPoses,
 } from "./street-traffic-placement.ts";
 import { trafficInstances } from "../../../shared/three/traffic-models.ts";
 import { streetPose } from "../three/street-movement.ts";
@@ -20,8 +18,11 @@ describe("street traffic drawing & placement", () => {
     assert.equal(signalPhaseAt(sig, 13), "red");
     assert.equal(signalPhaseAt(sig, 14), "green");
 
-    const plan = buildCityRoadTrafficPlan(cityMap("amsterdam"), cityById("amsterdam"), undefined)!;
-    const signals = visibleSignalPoses(plan, [-500, 500, -500, 500], 10, 0.7);
+    const map = cityMap("amsterdam");
+    const t0 = performance.now();
+    const view = buildViewRoadTraffic("amsterdam", map)!;
+    assert.ok(performance.now() - t0 < 15, "view road traffic builds well under one frame");
+    const signals = visibleSignalPoses(view, [-500, 500, -500, 500], 10, 0.7);
     assert.ok(signals.length >= 20, "emits signal posts for visible OSM junctions");
     const instances = trafficInstances(signals, "amsterdam");
     assert.equal(instances.length, signals.length);
@@ -67,13 +68,13 @@ describe("street traffic drawing & placement", () => {
   });
 
   it("places visible parked vehicles at OSM parking lots and appends unrecorded cohort traffic", () => {
-    const plan = buildCityRoadTrafficPlan(cityMap("berlin"), cityById("berlin"), undefined)!;
-    const parked = visibleParkedPoses(plan, { parkedAt: { [plan.parking[0]!.id]: { car: 4 } } }, [-600, 600, -600, 600], 0.7, "berlin");
+    const view = buildViewRoadTraffic("berlin", cityMap("berlin"))!;
+    const parked = visibleParkedPoses(view, { parkedAt: { [view.places[0]!.id]: { car: 4 } } }, [-600, 600, -600, 600], 0.7, "berlin");
     assert.ok(parked.length >= 10, "visible parked cars/vans/taxis at lots, depots and ranks");
     assert.ok(parked.every((p) => p.parked === true));
 
     const combined = appendRoadTrafficPoses(
-      plan,
+      view,
       [],
       { flowsByProfile: { car: 8, van: 3, taxi: 4 } },
       [-600, 600, -600, 600],

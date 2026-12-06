@@ -26,9 +26,27 @@ const shiftRange = (fromMin: number, toMin: number, startMinute: number): { unif
   return a < b ? { uniform: [formatClock(a), formatClock(b)] } : { uniform: ["00:05", formatClock(Math.max(15, b))] };
 };
 
-function observedCommercialPlaces(world: DemandWorld): string[] {
+function commercialTargets(world: DemandWorld): string[] {
   const places = world.places ?? {};
   const homes = new Set(Object.values(world.presence ?? {}));
+  const mapWork = Object.keys(places).filter((id) => id.startsWith("map-work-") && typeof places[id]?.at === "number").sort();
+  const mapGate = Object.keys(places).filter((id) => id.startsWith("map-gate-") && typeof places[id]?.at === "number").sort();
+  if (mapWork.length >= 6) {
+    // Mix real named venues with baked commercial blocks and transit gateways so vans and taxis
+    // deliver to visible city venues without inflating observer-zone recorded agent counts.
+    const namedVenues = Object.keys(places)
+      .filter((id) =>
+        typeof places[id]?.at === "number"
+        && !homes.has(id)
+        && !id.startsWith("map-")
+        && !id.startsWith("park-")
+        && !id.startsWith("depot-")
+        && !id.startsWith("taxi-rank-"),
+      )
+      .sort()
+      .slice(0, 4);
+    return [...namedVenues, ...mapWork.slice(0, 10), ...mapGate.slice(0, 2)];
+  }
   const goalTargets = new Set<string>();
   for (const actor of Object.values(world.actors ?? {})) {
     if (!Array.isArray(actor.goals)) continue;
@@ -67,54 +85,104 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
   world.cohorts ??= {};
   world.places ??= {};
 
-  // Every existing named actor without a profile inherits `walk` so walkway classes remain traversable.
+  // Every existing named actor without a profile inherits `walk`, preserving personal walk_speed via `speed`.
   for (const actorId of Object.keys(world.presence ?? {})) {
     const existing = world.actors[actorId];
     if (!existing) {
       world.actors[actorId] = { profile: "walk" };
-    } else if (!existing.profile && !existing.access) {
-      existing.profile = "walk";
+    } else {
+      if (!existing.profile && !existing.access) existing.profile = "walk";
+      if (existing.walk_speed !== undefined && existing.speed === undefined) {
+        existing.speed = existing.walk_speed;
+        delete existing.walk_speed;
+      }
     }
   }
 
-  // 1. Select a research-calibrated share of goal-based named residents to drive by planner choice.
+  // 1. Select a research-calibrated share of goal-based named residents to drive by planner choice
+  //    (weighing trip length AND parking availability near the destination).
+  const parkingPoses = parkingIds
+    .map((pid) => {
+      const n = world.places?.[pid]?.at;
+      return typeof n === "number" ? nav.nodes?.[n] : undefined;
+    })
+    .filter((p): p is number[] => Array.isArray(p) && p.length >= 3);
+  const nearestParkDist = (dp: readonly number[]): number => {
+    let best = Infinity;
+    for (const pp of parkingPoses) {
+      const d = Math.hypot((dp[0] ?? 0) - (pp[0] ?? 0), (dp[2] ?? 0) - (pp[2] ?? 0));
+      if (d < best) best = d;
+    }
+    return best;
+  };
   const goalActors = Object.entries(world.actors)
     .filter(([, a]) => Array.isArray(a.goals) && a.goals.length > 0)
     .sort(([a], [b]) => a.localeCompare(b));
   if (goalActors.length > 0 && profile.carShare > 0) {
-    const candidates: { id: string; home: string; maxDist: number }[] = [];
+    const candidates: { id: string; home: string; maxDist: number; parkDist: number }[] = [];
     for (const [id, actor] of goalActors) {
       const home = world.presence?.[id];
       const homeNode = home ? world.places[home]?.at : undefined;
       if (!home || typeof homeNode !== "number") continue;
       const hp = nav.nodes[homeNode];
       if (!hp) continue;
-      let maxDist = 0;
-      for (const g of actor.goals as { at?: string }[]) {
-        const destNode = g.at ? world.places[g.at]?.at : undefined;
-        const dp = typeof destNode === "number" ? nav.nodes[destNode] : undefined;
-        if (dp) maxDist = Math.max(maxDist, Math.hypot(dp[0]! - hp[0]!, dp[2]! - hp[2]!));
+      const primary = (actor.goals as { at?: string }[]).find((g) => g.at && g.at !== home)?.at;
+      if (!primary || /bahnhof|centraal|station|gare/u.test(primary)) continue;
+      const destNode = world.places[primary]?.at;
+      const dp = typeof destNode === "number" ? nav.nodes[destNode] : undefined;
+      if (!dp) continue;
+      const maxDist = Math.hypot(dp[0]! - hp[0]!, dp[2]! - hp[2]!);
+      const parkDist = nearestParkDist(dp);
+      if (maxDist >= profile.minDriveDistanceUnits * 0.6 && parkDist <= 220) {
+        candidates.push({ id, home, maxDist, parkDist });
       }
-      if (maxDist >= profile.minDriveDistanceUnits * 0.6) candidates.push({ id, home, maxDist });
     }
-    candidates.sort((a, b) => b.maxDist - a.maxDist || a.id.localeCompare(b.id));
-    const driverTarget = Math.max(2, Math.min(candidates.length, Math.round(goalActors.length * profile.carShare)));
-    for (const cand of candidates.slice(0, driverTarget)) {
-      if (!ensureHomeCurb(cand.home)) continue;
+    const strict = candidates.filter((c) => c.parkDist <= 120);
+    const pool = strict.length >= 2 ? strict : candidates;
+    pool.sort((a, b) => b.maxDist - a.maxDist || a.parkDist - b.parkDist || a.id.localeCompare(b.id));
+    const driverTarget = Math.max(2, Math.min(pool.length, 4, Math.round(goalActors.length * profile.carShare)));
+    const usedHomes = new Set<string>();
+    let assigned = 0;
+    for (const cand of pool) {
+      if (assigned >= driverTarget) break;
+      if (usedHomes.has(cand.home) || !ensureHomeCurb(cand.home)) continue;
+      usedHomes.add(cand.home);
+      assigned++;
       const actor = world.actors[cand.id]!;
       actor.access = "driver-planner";
       actor.policy = "driver-policy";
       delete actor.walk_speed;
+      delete actor.speed;
       delete actor.profile;
       if (nav.foot_places?.[cand.id]) delete nav.foot_places[cand.id]![cand.home];
       if (nav.foot_starts && cand.id in nav.foot_starts) delete nav.foot_starts[cand.id];
     }
   }
 
-  // 2. Split commuter crowd cohorts into car drivers (park + walk via switch_to),
-  //    or add a compact commuter driver cohort for cities without population presets yet.
-  const commercial = observedCommercialPlaces(world);
-  const existingCohorts = Object.entries(world.cohorts).sort(([a], [b]) => a.localeCompare(b));
+  // 2. Split morning commuter crowd cohorts into car drivers (park + walk via switch_to),
+  //    or add a compact commuter driver cohort for cities without population presets.
+  const commercial = commercialTargets(world);
+  const existingCohorts = Object.entries(world.cohorts).sort(([aId, a], [bId, b]) => {
+    const aNight = /evening|night|tour-group/u.test(aId) ? 1 : 0;
+    const bNight = /evening|night|tour-group/u.test(bId) ? 1 : 0;
+    const aPlanner = aId.endsWith("-planner") ? 0 : 1;
+    const bPlanner = bId.endsWith("-planner") ? 0 : 1;
+    return aNight - bNight || aPlanner - bPlanner || (b.count ?? 0) - (a.count ?? 0) || aId.localeCompare(bId);
+  });
+  const carveFromCrowd = (wanted: number): void => {
+    if (!existingCohorts.length || wanted <= 0) return;
+    let remaining = wanted;
+    const donors = [...existingCohorts].sort(([, a], [, b]) => (b.count ?? 0) - (a.count ?? 0));
+    for (const [, cohort] of donors) {
+      if (remaining <= 0) break;
+      const available = Math.max(0, (cohort.count ?? 0) - 8);
+      const take = Math.min(available, remaining);
+      if (take > 0) {
+        cohort.count = (cohort.count ?? 0) - take;
+        remaining -= take;
+      }
+    }
+  };
   let splitDrivers = 0;
   if (existingCohorts.length > 0 && profile.carShare > 0) {
     for (const [cohortId, cohort] of existingCohorts) {
@@ -122,10 +190,11 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       const count = cohort.count ?? 0;
       const startKey = cohort.start;
       if (count < 12 || !startKey || !cohort.anchors?.[startKey] || !cohort.goals?.length) continue;
-      const driverCount = Math.max(4, Math.round(count * profile.carShare));
+      const driverCount = Math.max(4, Math.min(Math.floor(count * 0.45), Math.round(count * profile.carShare)));
       if (driverCount >= count) continue;
       const startRaw = cohort.anchors[startKey]!;
       const startPlaces = Array.isArray(startRaw) ? startRaw : Object.keys(startRaw);
+      if (startPlaces.length > 0 && startPlaces.every((pid) => pid.startsWith("map-gate-"))) continue;
       const curbHomes = startPlaces.filter((pid) => ensureHomeCurb(pid));
       if (!curbHomes.length) continue;
       cohort.count = count - driverCount;
@@ -139,6 +208,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       };
       if (driverCohort.params && typeof driverCohort.params === "object") {
         delete driverCohort.params.walk_speed;
+        delete (driverCohort.params as Record<string, unknown>).speed;
       }
       world.cohorts[`${cohortId}-drivers`] = driverCohort;
       splitDrivers++;
@@ -170,6 +240,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
 
   // 3. Delivery vans on morning commercial rounds (park at loading/parking bays, deliver on foot, reclaim van).
   if (depotIds.length && parkingIds.length && profile.vanCount > 0) {
+    carveFromCrowd(profile.vanCount);
     const stops = commercial.length ? commercial : [...parkingIds];
     world.cohorts["delivery-vans"] = {
       count: profile.vanCount,
@@ -189,7 +260,13 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
 
   // 4. Taxis starting at ranks and circulating to venues/drop-off zones and back to ranks.
   if (rankIds.length && profile.taxiCount > 0) {
-    const fareTargets = commercial.length ? [...new Set([...commercial.slice(0, 10), ...rankIds])] : [...new Set([...rankIds, ...parkingIds])];
+    carveFromCrowd(profile.taxiCount);
+    const pickupHomes = goalActors.length === 0
+      ? [...new Set(Object.values(world.presence ?? {}))].filter((id) => typeof world.places?.[id]?.at === "number").sort().slice(0, 2)
+      : [];
+    const fareTargets = commercial.length
+      ? [...new Set([...pickupHomes, ...commercial.slice(0, 10), ...rankIds])]
+      : [...new Set([...pickupHomes, ...rankIds, ...parkingIds])];
     world.cohorts["city-taxis"] = {
       count: profile.taxiCount,
       seed: `${cityId}-taxis`,

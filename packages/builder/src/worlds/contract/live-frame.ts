@@ -399,17 +399,9 @@ export function crowdCounts(frame: Pick<NormalizedLiveFrame, "crowd" | "flows" |
     ? crowd.groups
     : activeAgentGroups.size > 0 ? activeAgentGroups.size : undefined;
   const byProfile = frame.flows?.byProfile ?? crowd.byProfile;
-  const drivingCount = byProfile
-    ? (byProfile.car ?? 0) + (byProfile.van ?? 0) + (byProfile.taxi ?? 0)
-    : recordedDriving;
+  const driving = byProfile ? (byProfile.car ?? 0) + (byProfile.van ?? 0) + (byProfile.taxi ?? 0) : recordedDriving;
   const hasTraffic = frame.flows !== undefined || crowd.byProfile !== undefined || recordedDriving > 0;
-  return {
-    total,
-    moving,
-    riding: Math.min(total, riderIds.size + extraRiders),
-    ...(groups !== undefined ? { groups } : {}),
-    ...(hasTraffic ? { driving: drivingCount } : {}),
-  };
+  return { total, moving, riding: Math.min(total, riderIds.size + extraRiders), ...(groups !== undefined && { groups }), ...(hasTraffic && { driving }) };
 }
 
 export function liveSummary(frame: Pick<NormalizedLiveFrame, "agents" | "daylight" | "weather">): string {

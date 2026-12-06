@@ -249,11 +249,12 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           } else if (!vehicle.offstage && at && at.length >= 3 && Number.isFinite(at[0]) && Number.isFinite(at[1]) && Number.isFinite(at[2])) {
             const p = camera.project([at[0]!, at[1]!, at[2]!]);
             const inView = p.x >= -margin - 16 && p.x <= camera.w + margin + 16 && p.y >= -margin - 16 && p.y <= camera.h + margin + 16;
-            if (inView && vDotAlpha > 0) {
+            if (inView && vDotAlpha > 0 && !vehicle.parked) {
               ensureDotCapacity(dotCount + 1);
               const group = roadDotGroup(vehicle.mode, String(vehicle.id ?? ""));
-              writeDotInstance(dotBuffer, dotCount * DOT_INSTANCE_FLOATS, at[0]!, at[1]! + 0.6 * scale, at[2]!, group, vDotAlpha, !vehicle.parked, vehicle.id === selectedId);
+              writeDotInstance(dotBuffer, dotCount * DOT_INSTANCE_FLOATS, at[0]!, at[1]! + 0.6 * scale, at[2]!, group, vDotAlpha, true, vehicle.id === selectedId);
               dotCount++;
+              drawnWalkers++;
             }
             if (vMeshAlpha > 0) {
               const baseAlpha = typeof vehicle.alpha === "number" ? vehicle.alpha : 1;

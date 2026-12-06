@@ -10,6 +10,8 @@ export interface CityTrafficProfile {
   readonly carShare: number;
   /** Average urban car speed in km/h (used for the Simfile `car` movement profile). */
   readonly speedKmh: number;
+  /** Default pedestrian speed in m/s calibrated to the city's population preset. */
+  readonly walkSpeedMs: number;
   /** Which side of a two-way carriageway road vehicles keep to. */
   readonly driveSide: DriveSide;
   /** Number of delivery vans running morning commercial rounds. */
@@ -34,6 +36,7 @@ const CITY_TRAFFIC_DEFAULTS: Readonly<Record<string, Omit<CityTrafficProfile, "c
   amsterdam: {
     carShare: 0.08,
     speedKmh: 20,
+    walkSpeedMs: 1.34,
     driveSide: "right",
     vanCount: 10,
     taxiCount: 10,
@@ -47,6 +50,7 @@ const CITY_TRAFFIC_DEFAULTS: Readonly<Record<string, Omit<CityTrafficProfile, "c
   berlin: {
     carShare: 0.22,
     speedKmh: 30,
+    walkSpeedMs: 1.42,
     driveSide: "right",
     vanCount: 16,
     taxiCount: 16,
@@ -60,6 +64,7 @@ const CITY_TRAFFIC_DEFAULTS: Readonly<Record<string, Omit<CityTrafficProfile, "c
   paris: {
     carShare: 0.12,
     speedKmh: 22,
+    walkSpeedMs: 1.36,
     driveSide: "right",
     vanCount: 14,
     taxiCount: 18,
@@ -73,6 +78,7 @@ const CITY_TRAFFIC_DEFAULTS: Readonly<Record<string, Omit<CityTrafficProfile, "c
   tokyo: {
     carShare: 0.04,
     speedKmh: 24,
+    walkSpeedMs: 1.4,
     driveSide: "left",
     vanCount: 14,
     taxiCount: 28,
@@ -86,6 +92,7 @@ const CITY_TRAFFIC_DEFAULTS: Readonly<Record<string, Omit<CityTrafficProfile, "c
   florence: {
     carShare: 0.05,
     speedKmh: 20,
+    walkSpeedMs: 1.05,
     driveSide: "right",
     vanCount: 10,
     taxiCount: 10,
@@ -101,6 +108,7 @@ const CITY_TRAFFIC_DEFAULTS: Readonly<Record<string, Omit<CityTrafficProfile, "c
 const FALLBACK_TRAFFIC: Omit<CityTrafficProfile, "cityId"> = {
   carShare: 0.12,
   speedKmh: 24,
+  walkSpeedMs: 1.34,
   driveSide: "right",
   vanCount: 10,
   taxiCount: 10,
