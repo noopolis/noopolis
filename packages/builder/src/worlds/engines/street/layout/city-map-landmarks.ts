@@ -36,6 +36,12 @@ function cityLandmarks(id: string): ReadonlyMap<string, MapLandmark> {
 export const mapLandmark = (map: CityMap, b: MapBuilding | undefined): MapLandmark | undefined =>
   b?.name && !b.hidden && b.partOf === undefined ? cityLandmarks(map.city).get(b.name) : undefined;
 
+/** True when any landmark builder registered for `city` declares dynamic night effects. */
+export function hasLandmarkNightEffects(city: string): boolean {
+  for (const lm of cityLandmarks(city).values()) if (lm.nightEffect) return true;
+  return false;
+}
+
 /** Extra glass train-shed vaults declared by landmarks on this map (e.g. curved elevated station halls). */
 export function landmarkSheds(map: CityMap): ShedFrame[] {
   const named = cityLandmarks(map.city);

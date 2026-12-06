@@ -101,7 +101,7 @@ function installedTrack(city: FinderCity): string {
 // the scene. Large foundation slabs, vertical facades and raised text are
 // covered by their cartographic footprint or label instead.
 function mapDetails(city: FinderCity): Pick<FinderGeometry, "garden" | "roofs"> {
-  const garden = new Map<string, string>(), roofs = new Map<string, string>(), skip = new Map<number, number>();
+  const gardenParts = new Map<string, string[]>(), roofParts = new Map<string, string[]>(), skip = new Map<number, number>();
   for (const b of city.buildings?.values() || []) {
     const sign = b.roofSign || b.parkSign;
     if (sign) skip.set(sign.firstFace, sign.faceCount);
@@ -112,26 +112,41 @@ function mapDetails(city: FinderCity): Pick<FinderGeometry, "garden" | "roofs"> 
     if (skipped !== undefined) { i += skipped - 1; continue; }
     const face = faces[i];
     if (!face) continue;
-    const points = face.points, building = face.owner ? city.buildings?.get(face.owner) : undefined;
-    if (face.figure || face.pavement || (face.owner && !building && !city.districts?.has(face.owner) &&
+    const points = face.points, n = points.length;
+    if (n < 3) continue;
+    const owner = face.owner, building = owner ? city.buildings?.get(owner) : undefined;
+    if (face.figure || face.pavement || (owner && !building && !city.districts?.has(owner) &&
       !city.regions?.size)) continue;
-    if (face.owner?.startsWith("@station/") || face.owner?.startsWith("@stop/")) continue;
-    const roof = building && building.kind !== "park";
-    if (roof && !building.shell) continue;
-    let twiceArea = 0, minY = Infinity, maxY = -Infinity;
-    for (let j = 0; j < points.length; j++) {
-      const [ax = 0, ay = 0, az = 0] = points[j] ?? [], [bx = 0, , bz = 0] = points[(j+1)%points.length] ?? [];
-      twiceArea += ax*bz - bx*az;
-      minY = Math.min(minY,ay); maxY = Math.max(maxY,ay);
+    if (owner && (owner.startsWith("@station/") || owner.startsWith("@stop/"))) continue;
+    const roof = !!(building && building.kind !== "park");
+    if (roof && !building!.shell) continue;
+    const roofMinY = roof ? building!.shell!.base + building!.shell!.height - .01 : .1;
+    let twiceArea = 0, minY = Infinity, maxY = -Infinity, reject = false;
+    for (let j = 0; j < n; j++) {
+      const pa = points[j], pb = points[j + 1 < n ? j + 1 : 0];
+      const ay = pa?.[1] ?? 0;
+      if (ay < roofMinY) { reject = true; break; }
+      if (ay < minY) minY = ay;
+      if (ay > maxY) maxY = ay;
+      if (!roof && maxY - minY > .02) { reject = true; break; }
+      const ax = pa?.[0] ?? 0, az = pa?.[2] ?? 0;
+      const bx = pb?.[0] ?? 0, bz = pb?.[2] ?? 0;
+      twiceArea += ax * bz - bx * az;
     }
-    const size = Math.abs(twiceArea)*.5;
+    if (reject) continue;
+    const size = Math.abs(twiceArea) * .5;
     if (size < .44) continue;
-    if (roof && building?.shell) {
-      if (minY < building.shell.base + building.shell.height - .01 || size > building.shell.width*building.shell.depth*.71) continue;
-    } else if (maxY-minY > .02 || size > 125 || minY < .1) continue;
-    const layer = building ? roofs : garden, tone = face.paint.css;
-    layer.set(tone, (layer.get(tone) || "") + mapPath(points.map(([x = 0, , z = 0]): Point2 => [x, z]),true));
+    if (roof) {
+      if (size > building!.shell!.width * building!.shell!.depth * .71) continue;
+    } else if (size > 125) continue;
+    const layer = building ? roofParts : gardenParts, tone = face.paint.css;
+    let list = layer.get(tone);
+    if (!list) layer.set(tone, list = []);
+    list.push(mapPath(points.map((p): Point2 => [p[0] ?? 0, p[2] ?? 0]), true));
   }
+  const garden = new Map<string, string>(), roofs = new Map<string, string>();
+  for (const [k, v] of gardenParts) garden.set(k, v.join(""));
+  for (const [k, v] of roofParts) roofs.set(k, v.join(""));
   return { garden, roofs };
 }
 

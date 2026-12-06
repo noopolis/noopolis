@@ -11,6 +11,7 @@ import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./
 import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
 import type { TrafficItem } from "../../../shared/three/scene-input.ts";
 import { cityMap } from "../layout/city-map-data.ts";
+import { hasLandmarkNightEffects } from "../layout/city-map-landmarks.ts";
 import { mapVisits, type MapVisits } from "../layout/city-map-visit.ts";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
@@ -49,9 +50,11 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     drawn.visits = mapVisits(map, drawn.mapSkip, (b) => shellPaint(b, map.city));
     yield;
     drawn.sheds = yield* trainShedBodiesInSteps(map);
-    yield;
-    const effects = yield* collectLandmarkNightEffectsInSteps(map);
-    if (effects.length) drawn.landmarkEffects = effects;
+    if (hasLandmarkNightEffects(map.city)) {
+      yield;
+      const effects = yield* collectLandmarkNightEffectsInSteps(map);
+      if (effects.length) drawn.landmarkEffects = effects;
+    }
   }
   return drawn;
 }
