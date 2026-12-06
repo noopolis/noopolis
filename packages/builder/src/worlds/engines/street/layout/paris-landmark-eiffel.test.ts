@@ -100,7 +100,7 @@ test("a trip to the Tour Eiffel rides the multi-stop Simfile lift service up to 
   const input = sessionInput(files);
   const world = parse(input.world) as NavWorld & {
     clock: { sim_per_tick?: string };
-    services?: Record<string, { mode: string; capacity?: number; stops: { id: string; travel_ticks: number }[] }>;
+    services?: Record<string, { mode: string; capacity?: number; stops: { id: string; travel_ticks: number; path: number[][] }[] }>;
     routes: Record<string, { to: string; travel_ticks: number; ride?: { line: string; board: string; alight: string } }>;
   };
   const liftService = world.services?.["lift/tour-eiffel/tower-lift"];
@@ -108,6 +108,12 @@ test("a trip to the Tour Eiffel rides the multi-stop Simfile lift service up to 
   assert.equal(liftService.mode, "lift");
   assert.equal(liftService.capacity, EIFFEL_LIFT_CAPACITY);
   assert.deepEqual(liftService.stops.map((s) => s.id), ["floor-0", "floor-1", "floor-2", "floor-3"]);
+  // Every multi-stop lift pose must be transformed into world coordinates at Tour Eiffel (not frame-local [0, y, 0]).
+  for (const stop of liftService.stops) {
+    const [, sx, , sz] = stop.path[0]!;
+    assert.ok(Math.hypot((sx ?? 0) - towerBuilding.rings[0]![0]![0]!, (sz ?? 0) - towerBuilding.rings[0]![0]![1]!) < 80,
+      "lift stop " + stop.id + " is in world space at Tour Eiffel (" + sx + ", " + sz + ")");
+  }
 
   const route = Object.values(world.routes).find((r) => r.to === "tour-eiffel");
   assert.equal(route?.ride?.line, "lift/tour-eiffel/tower-lift");

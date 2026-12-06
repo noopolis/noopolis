@@ -19,6 +19,8 @@ export interface VerticalLink {
   rideSeconds: number;
   /** Maximum simultaneous passengers per ride. */
   capacity: number;
+  /** When true, emit every floor in `floors` as a scheduled lift service stop rather than a two-stop shuttle. */
+  allStops?: true | undefined;
 }
 
 /** A vertical link projected onto a single floor's plan coordinates for routing. */
@@ -29,6 +31,7 @@ export interface WalkLift {
   at: Point3;
   rideSeconds: number;
   capacity: number;
+  allStops?: true | undefined;
 }
 
 /** One lift step taken while routing from `fromFloor` toward `targetFloor`. */
