@@ -25,6 +25,8 @@ export interface LiveAgent {
   progress?: number;
   bend?: number;
   mode?: string;
+  group?: string;
+  guide?: true;
   physicalWalk?: true;
   footMoving?: boolean;
   at?: Pose4;
@@ -71,7 +73,7 @@ export interface NormalizedLiveFrame {
   loop: number;
   trafficDistance: number | undefined;
   agents: LiveAgent[];
-  crowd?: { at: Record<string, number>; travelling: number } | undefined;
+  crowd?: { at: Record<string, number>; travelling: number; groups?: number } | undefined;
   vehicles?: unknown[];
   daylight?: LiveDaylight;
   weather: LiveWeather | null;
@@ -92,7 +94,10 @@ function liveAgent(a: Fields, id: string, physicalWalk: boolean): LiveAgent {
   const moving = !!from && !!to && from !== to && (!!at || !!stage || !!a.awaitingEntry || (progress > 0 && progress < 1));
   if (!moving || !from || !to) return { id, place: text(a.place) || (progress >= 1 ? to || from : from || to), moving: false };
   const bend = num(a.bend) ? Math.max(-2, Math.min(2, a.bend)) : 0;
+  const group = text(a.group);
   return { id, from, to, progress, bend, moving, mode: text(a.mode) || "walk",
+    ...(group ? { group } : {}),
+    ...(a.guide === true ? { guide: true } : {}),
     ...(physicalWalk ? { physicalWalk: true } : {}),
     ...(typeof a.footMoving === "boolean" ? { footMoving: a.footMoving } : {}),
     ...(at ? { at } : {}), ...(a.awaitingEntry ? { awaitingEntry: true } : {}),
@@ -160,7 +165,11 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
   const economy = normalizeEconomy(frame.economy);
   const rawCrowd = frame.crowd && typeof frame.crowd === "object" ? fields(frame.crowd) : undefined;
   const crowd = rawCrowd && num(rawCrowd.travelling) && rawCrowd.at && typeof rawCrowd.at === "object"
-    ? { at: Object.fromEntries(Object.entries(rawCrowd.at).filter((entry): entry is [string, number] => num(entry[1]))), travelling: rawCrowd.travelling }
+    ? {
+      at: Object.fromEntries(Object.entries(rawCrowd.at).filter((entry): entry is [string, number] => num(entry[1]))),
+      travelling: rawCrowd.travelling,
+      ...(num(rawCrowd.groups) ? { groups: Math.max(0, Math.round(rawCrowd.groups)) } : {}),
+    }
     : undefined;
   return {
     tick: num(frame.tick) ? frame.tick : 0,
@@ -281,6 +290,7 @@ export interface CrowdCounts {
   readonly total: number;
   readonly moving: number;
   readonly riding: number;
+  readonly groups?: number | undefined;
 }
 
 const isCohortId = (id: string): boolean => id.includes(".");
@@ -304,7 +314,9 @@ export function crowdCounts(frame: Pick<NormalizedLiveFrame, "crowd" | "agents" 
   const moving = crowd.travelling;
   const total = resting + moving;
   const riderIds = new Set<string>();
+  const activeAgentGroups = new Set<string>();
   for (const agent of frame.agents) {
+    if (agent.moving && agent.group) activeAgentGroups.add(agent.group);
     if (!isCohortId(agent.id)) continue;
     if (agent.stage === "riding" || (agent.vehicleId !== undefined && agent.mode !== "walk")) riderIds.add(agent.id);
   }
@@ -327,7 +339,15 @@ export function crowdCounts(frame: Pick<NormalizedLiveFrame, "crowd" | "agents" 
     if (crowdRiders !== undefined && crowdRiders > listedCrowd) extraRiders += crowdRiders - listedCrowd;
     else if (riderCount !== undefined && riderCount > listedAll) extraRiders += riderCount - listedAll;
   }
-  return { total, moving, riding: Math.min(total, riderIds.size + extraRiders) };
+  const groups = crowd.groups !== undefined
+    ? crowd.groups
+    : activeAgentGroups.size > 0 ? activeAgentGroups.size : undefined;
+  return {
+    total,
+    moving,
+    riding: Math.min(total, riderIds.size + extraRiders),
+    ...(groups !== undefined ? { groups } : {}),
+  };
 }
 
 export function liveSummary(frame: Pick<NormalizedLiveFrame, "agents" | "daylight" | "weather">): string {

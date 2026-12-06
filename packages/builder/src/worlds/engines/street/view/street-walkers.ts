@@ -1,7 +1,8 @@
 // View-only walker LOD and on-demand crowd assembly for the street engine:
 // combines outdoor named walkers, recorded cohort walkers and unrecorded/park crowd into a
 // single zero-allocation instanced DotDraw when far and culled 3D robot poses when close.
-import { type Society } from "@noopolis/model";
+import { projectPopulation, resolvePopulationGroups, type Society } from "@noopolis/model";
+import { populations } from "../../../contract/populations.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import {
   DOT_INSTANCE_FLOATS, projectWalkerGroups, visibleGroundBounds,
@@ -11,7 +12,7 @@ import type { DotDraw } from "../../../shared/three/scene-frame.ts";
 import type { TrafficPose } from "../../../shared/three/traffic-models.ts";
 import {
   buildCrowdWalkIndex, placeVisibleCrowd,
-  type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
+  type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
 } from "../layout/street-crowd-placement.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 import type { StreetPose } from "../three/street-movement.ts";
@@ -43,9 +44,39 @@ export interface StreetWalkers {
 const MAX_CROWD_DRAW = 5000;
 const INITIAL_DOT_CAPACITY = 128;
 
-function populationVisuals(project: Society): { seed: string; groupCycle: GroupColorKey[] } {
+function populationVisuals(project: Society): { seed: string; groupCycle: GroupColorKey[]; groupBands?: CrowdGroupBand[] } {
   const seed = project.population ? `${project.id}:${project.population}` : project.id;
-  return { seed, groupCycle: ["coral", "coral", "gold", "green", "blue"] };
+  const groupCycle: GroupColorKey[] = ["coral", "coral", "gold", "green", "blue"];
+  try {
+    const settings = projectPopulation(project, populations.preset);
+    if (!settings) return { seed, groupCycle };
+    const leaves = resolvePopulationGroups(settings);
+    const total = leaves.reduce((sum, leaf) => sum + leaf.count, 0);
+    if (total <= 0) return { seed, groupCycle };
+    const byKind = new Map<CrowdGroupBand["kind"], { weight: number; minSize: number; maxSize: number; guide: boolean }>();
+    for (const leaf of leaves) {
+      for (const spec of leaf.travelGroups ?? []) {
+        const w = (leaf.count / total) * spec.share;
+        const minSize = typeof spec.size === "number" ? spec.size : spec.size.from;
+        const maxSize = typeof spec.size === "number" ? spec.size : spec.size.to;
+        const prev = byKind.get(spec.kind);
+        if (prev) {
+          prev.weight += w;
+          prev.minSize = Math.min(prev.minSize, minSize);
+          prev.maxSize = Math.max(prev.maxSize, maxSize);
+          prev.guide ||= Boolean(spec.guide || spec.kind === "tour");
+        } else {
+          byKind.set(spec.kind, { weight: w, minSize, maxSize, guide: Boolean(spec.guide || spec.kind === "tour") });
+        }
+      }
+    }
+    const groupBands: CrowdGroupBand[] = [...byKind.entries()].map(([kind, entry]) => ({
+      kind, weight: entry.weight, minSize: entry.minSize, maxSize: entry.maxSize, ...(entry.guide ? { guide: true } : {}),
+    }));
+    return { seed, groupCycle, ...(groupBands.length ? { groupBands } : {}) };
+  } catch {
+    return { seed, groupCycle };
+  }
 }
 
 function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
@@ -90,7 +121,7 @@ const MAX_VEHICLE_DOTS = 24;
 
 export function createStreetWalkers(city: StreetScene, project: Society): StreetWalkers {
   const namedGroups = projectWalkerGroups(project);
-  const { seed, groupCycle } = populationVisuals(project);
+  const { seed, groupCycle, groupBands } = populationVisuals(project);
   const scale = city.residentScale ?? 1;
   const outdoor = outdoorAreas(city);
   let crowdIndex: CrowdWalkIndex | null = null;
@@ -108,9 +139,9 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const getCrowdIndex = (needStreets: boolean): CrowdWalkIndex => {
     if (crowdIndex) return crowdIndex;
     if (!needStreets) {
-      return { polylines: [], totalLength: 0, outdoorPlaces: outdoor, groupCycle };
+      return { polylines: [], totalLength: 0, outdoorPlaces: outdoor, groupCycle, ...(groupBands ? { groupBands } : {}) };
     }
-    crowdIndex = buildCrowdWalkIndex(city.streetPaths?.walk.edges ?? [], outdoor, groupCycle);
+    crowdIndex = buildCrowdWalkIndex(city.streetPaths?.walk.edges ?? [], outdoor, groupCycle, groupBands);
     return crowdIndex;
   };
 
@@ -141,13 +172,16 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         named: boolean,
         moving: boolean,
         existing?: StreetPose,
+        groupSize = 1,
+        guide = false,
+        child = false,
       ): void => {
         const p = camera.project([x, y, z]);
         if (p.x < -margin || p.x > camera.w + margin || p.y < -margin || p.y > camera.h + margin) return;
         drawnWalkers++;
         if (dotAlpha > 0) {
           ensureDotCapacity(dotCount + 1);
-          writeDotInstance(dotBuffer, dotCount * DOT_INSTANCE_FLOATS, x, y + dotLift, z, group, dotAlpha, named, id === selectedId);
+          writeDotInstance(dotBuffer, dotCount * DOT_INSTANCE_FLOATS, x, y + dotLift, z, group, dotAlpha, named, id === selectedId, groupSize, guide);
           dotCount++;
         }
         if (robotAlpha > 0) {
@@ -163,6 +197,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
               scale,
               moving,
               stride,
+              ...(child && { child: true }),
+              ...(guide && { guide: true }),
               ...(robotAlpha < 1 && { alpha: robotAlpha }),
             });
           }
@@ -176,7 +212,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
         const named = !pose.id.includes(".");
         const group = walkerGroupColor(pose.id, namedGroups);
-        pushWalker(x, y, z, pose.heading ?? 0, pose.stride ?? 0, group, pose.id, named, Boolean(pose.moving), pose);
+        pushWalker(x, y, z, pose.heading ?? 0, pose.stride ?? 0, group, pose.id, named, Boolean(pose.moving), pose,
+          pose.groupSize ?? 1, Boolean(pose.guide), Boolean(pose.child));
       }
 
       // Draw far dots for riders inside vehicles (trains, trams, buses, moving cars) when zoomed out.
@@ -237,8 +274,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           residentScale: scale,
           openCutaway: openArea,
           maxTotal: Math.max(0, MAX_CROWD_DRAW - drawnWalkers),
-          emit: (x, y, z, heading, stride, group, id, moving) => {
-            pushWalker(x, y, z, heading, stride, group, id, false, moving);
+          emit: (x, y, z, heading, stride, group, id, moving, groupSize, guide, child) => {
+            pushWalker(x, y, z, heading, stride, group, id, false, moving, undefined, groupSize ?? 1, Boolean(guide), Boolean(child));
           },
         });
       }

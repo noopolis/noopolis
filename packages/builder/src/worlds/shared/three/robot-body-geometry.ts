@@ -1,4 +1,4 @@
-import type { CityMesh, Material, MeshSink } from "./city-mesh.ts";
+import { illuminated, type CityMesh, type Material, type MeshSink } from "./city-mesh.ts";
 import type { Point } from "../layout/scene-camera.ts";
 
 // One ring of a shell: centre x, y, z in metres, then its two radii.
@@ -85,4 +85,12 @@ export function capsule(mesh: MeshSink, x: number, y: number, z: number, width: 
     [x - depth * .56, y, z, width, height],
     [x, y, z, width * .91, height * .91],
   ], paint, sides, .7);
+}
+
+/** Raised tour-guide flag held on the robot's right side so tour leaders stand out above the group. */
+export function drawTourGuideFlag(mesh: MeshSink): void {
+  mesh.box(0.08, 0.44, 0.25, 0.032, 1.56, 0.032, graphite);
+  mesh.box(0.08, 1.99, 0.25, 0.064, 0.064, 0.064, "#f5c965");
+  mesh.box(-0.14, 1.56, 0.25, 0.44, 0.38, 0.032, illuminated("#e85d44"));
+  mesh.box(-0.14, 1.71, 0.25, 0.445, 0.09, 0.038, illuminated("#fff4d6"));
 }

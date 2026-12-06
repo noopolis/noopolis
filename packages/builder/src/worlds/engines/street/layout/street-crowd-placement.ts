@@ -3,10 +3,20 @@
 // so camera moves can never influence simulation outcomes or session digests.
 import type { StreetEdge } from "../../../shared/layout/street-paths-graph.ts";
 import type { GroupColorKey } from "../../../shared/layout/walker-markers.ts";
+import { groupFormationOffset } from "./street-group-formation.ts";
 
 export interface CrowdSnapshot {
   readonly at: Readonly<Record<string, number>>;
   readonly travelling: number;
+  readonly groups?: number | undefined;
+}
+
+export interface CrowdGroupBand {
+  readonly kind: "couple" | "family" | "friends" | "tour";
+  readonly weight: number;
+  readonly minSize: number;
+  readonly maxSize: number;
+  readonly guide?: boolean | undefined;
 }
 
 export interface WalkPolyline {
@@ -34,6 +44,7 @@ export interface CrowdWalkIndex {
   readonly totalLength: number;
   readonly outdoorPlaces: readonly CrowdPlaceArea[];
   readonly groupCycle: readonly GroupColorKey[];
+  readonly groupBands?: readonly CrowdGroupBand[] | undefined;
 }
 
 export interface VisibleCrowdInput {
@@ -58,12 +69,20 @@ export interface VisibleCrowdInput {
     group: GroupColorKey,
     id: string,
     moving: boolean,
+    groupSize?: number,
+    guide?: boolean,
+    child?: boolean,
   ) => void;
 }
 
 const DEFAULT_MAX_TOTAL = 5000;
 const DEFAULT_MAX_PER_PLACE = 240;
 const DEFAULT_GROUP_CYCLE: readonly GroupColorKey[] = ["coral", "coral", "gold", "green", "blue"];
+const DEFAULT_GROUP_BANDS: readonly CrowdGroupBand[] = [
+  { kind: "couple", weight: 0.14, minSize: 2, maxSize: 2 },
+  { kind: "family", weight: 0.12, minSize: 3, maxSize: 5 },
+  { kind: "friends", weight: 0.10, minSize: 2, maxSize: 4 },
+];
 
 function hashString(text: string): number {
   let h = 2166136261;
@@ -108,6 +127,7 @@ export function buildCrowdWalkIndex(
   edges: readonly StreetEdge[],
   outdoorPlaces: readonly CrowdPlaceArea[],
   groupCycle: readonly GroupColorKey[] = DEFAULT_GROUP_CYCLE,
+  groupBands?: readonly CrowdGroupBand[],
 ): CrowdWalkIndex {
   const seen = new Set<string>();
   const unique: ChainEdge[] = [];
@@ -199,6 +219,7 @@ export function buildCrowdWalkIndex(
     totalLength,
     outdoorPlaces,
     groupCycle: groupCycle.length ? groupCycle : DEFAULT_GROUP_CYCLE,
+    ...(groupBands?.length ? { groupBands } : {}),
   };
 }
 
@@ -250,9 +271,54 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
 
   const unrecorded = Math.max(0, crowd.travelling - recordedMoving);
   if (unrecorded > 0 && index.totalLength > 0) {
-    const density = unrecorded / index.totalLength;
+    const bands = index.groupBands?.length ? index.groupBands : DEFAULT_GROUP_BANDS;
+    const tourBands = bands.filter((b) => b.kind === "tour" && b.weight > 0);
+    const smallBands = bands.filter((b) => b.kind !== "tour" && b.weight > 0);
     const baseSpeed = 1.15 * residentScale;
-    const lateralRange = 0.9 * residentScale;
+    const lateralRange = 0.85 * residentScale;
+
+    let tourBudget = 0;
+    if (tourBands.length && unrecorded >= 60) {
+      const tourWeight = tourBands.reduce((acc, b) => acc + b.weight, 0);
+      const tourSpec = tourBands[0]!;
+      const desired = Math.round(unrecorded * tourWeight);
+      const targetTourPeople = Math.min(unrecorded, maxTotal - placed, desired >= tourSpec.minSize ? desired : (unrecorded >= 120 ? tourSpec.minSize + 4 : 0));
+      const longPolys = index.polylines.filter((poly) => poly.length >= 16 * residentScale);
+      if (targetTourPeople >= tourSpec.minSize && longPolys.length) {
+        const rand = seededRng(mixSeed(seedHash, longPolys.length, 7));
+        let remaining = targetTourPeople;
+        let tourIdx = 0;
+        while (remaining >= tourSpec.minSize && placed < maxTotal && tourIdx < 24) {
+          const span = Math.max(1, tourSpec.maxSize - tourSpec.minSize + 1);
+          const size = Math.min(remaining, maxTotal - placed, tourSpec.minSize + Math.floor(rand() * span));
+          const poly = longPolys[Math.floor(rand() * longPolys.length)]!;
+          const phase = rand();
+          const dir = rand() < 0.5 ? 1 : -1;
+          const speed = baseSpeed * 0.86;
+          const lateral = (rand() - 0.5) * 0.35 * residentScale;
+          const travel = renderTick * speed;
+          const inBounds = !(poly.maxX < minX || poly.minX > maxX || poly.maxZ < minZ || poly.minZ > maxZ);
+          if (inBounds) {
+            for (let m = 0; m < size; m++) {
+              const id = `crowd-tour.${tourIdx}.${m}`;
+              const [along, side] = groupFormationOffset(m, size, true, id);
+              const dist = ((phase * poly.length + dir * (travel + along * residentScale)) % poly.length + poly.length) % poly.length;
+              const [x, y, z, heading] = samplePolyline(poly, dist, dir, lateral + side * residentScale * dir);
+              if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
+                emit(x, y, z, heading, travel, "blue", id, true, size, m === 0, false);
+                placed++;
+              }
+            }
+          }
+          remaining -= size;
+          tourBudget += size;
+          tourIdx++;
+        }
+      }
+    }
+
+    const regularUnrecorded = Math.max(0, unrecorded - tourBudget);
+    const density = regularUnrecorded / index.totalLength;
     for (let p = 0; p < index.polylines.length && placed < maxTotal; p++) {
       const poly = index.polylines[p]!;
       if (poly.maxX < minX || poly.minX > maxX || poly.maxZ < minZ || poly.minZ > maxZ) continue;
@@ -269,16 +335,24 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
         const speed = baseSpeed * (0.85 + rand() * 0.30);
         const lateral = (rand() - 0.5) * lateralRange;
         const group = groups[Math.floor(rand() * groupCount)] ?? "coral";
-        // Roughly 40% of unrecorded street walkers travel in small organic clusters of 2 to 4.
-        const cluster = rand() < 0.4 ? Math.min(count - i, 2 + Math.floor(rand() * 3)) : 1;
+        let chosen: CrowdGroupBand | undefined;
+        let roll = rand();
+        for (const band of smallBands) {
+          if (roll < band.weight) { chosen = band; break; }
+          roll -= band.weight;
+        }
+        const span = chosen ? Math.max(1, chosen.maxSize - chosen.minSize + 1) : 1;
+        const drawn = chosen ? chosen.minSize + Math.floor(rand() * span) : 1;
+        const cluster = chosen && count - i >= 2 ? Math.min(count - i, drawn) : 1;
         const travel = renderTick * speed;
         for (let m = 0; m < cluster; m++) {
-          const offsetAlong = m === 0 ? 0 : (rand() - 0.5) * 1.8 * residentScale;
-          const offsetSide = m === 0 ? lateral : lateral + (rand() - 0.5) * 0.65 * residentScale;
-          const dist = ((phase * len + dir * travel + offsetAlong) % len + len) % len;
-          const [x, y, z, heading] = samplePolyline(poly, dist, dir, offsetSide);
+          const id = `crowd.${poly.index}.${i + m}`;
+          const [along, side] = cluster > 1 ? groupFormationOffset(m, cluster, false, id) : [0, 0];
+          const dist = ((phase * len + dir * (travel + along * residentScale)) % len + len) % len;
+          const [x, y, z, heading] = samplePolyline(poly, dist, dir, lateral + side * residentScale * dir);
           if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
-            emit(x, y, z, heading, travel, group, `crowd.${poly.index}.${i + m}`, true);
+            const isChild = chosen?.kind === "family" && cluster >= 3 && m >= 2;
+            emit(x, y, z, heading, travel, group, id, true, cluster, false, isChild);
             placed++;
           }
         }

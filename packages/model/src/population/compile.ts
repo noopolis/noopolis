@@ -338,7 +338,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
           access: accessId,
           ...(slice.groupSize !== undefined ? {
             group_size: slice.groupSize,
-            cohesion,
+            ...(cohesion !== undefined ? { cohesion } : {}),
             split: spec?.split ?? "on_capacity",
             rejoin: spec?.rejoin ?? "at_destination",
           } : {}),
