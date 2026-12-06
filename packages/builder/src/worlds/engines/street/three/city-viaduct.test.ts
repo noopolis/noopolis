@@ -4,7 +4,8 @@ import { facadeFloats } from "../../../shared/three/facade-shader.ts";
 import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import { DetailIndex, TILE } from "./city-detail-index.ts";
 import { SIGN_CODE } from "./city-backdrop-neon.ts";
-import { drawTokyoViaducts } from "./city-viaduct.ts";
+import { RAIL_VIADUCT_DECK_HALF } from "./city-rail-viaduct.ts";
+import { drawTokyoViaducts, TOKYO_VIADUCT_WALL_OFF } from "./city-viaduct.ts";
 
 describe("tokyo-viaduct", () => {
   const map = cityMap("tokyo");
@@ -37,5 +38,12 @@ describe("tokyo-viaduct", () => {
     const palace = buildAt(-400, 0);
     expect(palace.flats.length).toBe(0);
     expect(palace.facades.length).toBe(0);
+  });
+
+  it("aligns gado-shita viaduct walls with the elevated viaduct deck edge and skips ground tracks at Ochanomizu", () => {
+    expect(Math.abs(TOKYO_VIADUCT_WALL_OFF - RAIL_VIADUCT_DECK_HALF)).toBeLessThanOrEqual(0.05);
+    const ochanomizu = buildAt(-79, -848);
+    expect(ochanomizu.flats.length).toBe(0);
+    expect(ochanomizu.facades.length).toBe(0);
   });
 });

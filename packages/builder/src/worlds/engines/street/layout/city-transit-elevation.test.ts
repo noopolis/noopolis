@@ -98,3 +98,40 @@ test("Berlin ground trams at Invalidenstrasse and Amsterdam trams remain at RAIL
     }
   }
 });
+
+test("Tokyo Ochanomizu tunnel approaches stay at ground while viaduct bridges, Berlin Stadtbahn and Perleberger Bruecke rise", () => {
+  const tokyo = cityMap("tokyo");
+  const tokyoElev = cityRailElevation(tokyo);
+  for (const ri of [429, 439, 441, 454, 461, 463, 464]) {
+    const r = tokyo.rails[ri]!;
+    assert.equal(tokyoElev.isElevatedRail(ri), false, `Tokyo Ochanomizu ri=${ri} must not be lifted`);
+    for (const [x, z] of [r.points[0]!, r.points[r.points.length - 1]!]) {
+      assert.equal(tokyoElev.railYAt(ri, x, z), TRACK_Y, `Tokyo Ochanomizu ri=${ri} stays at ground TRACK_Y`);
+    }
+  }
+  // Akihabara and Yurakucho bridge viaducts stay elevated.
+  assert.ok(tokyoElev.trackYAt(-205, 340) >= VIADUCT_TRACK_Y - 0.05, "Yurakucho bridge viaduct stays elevated");
+  assert.ok(tokyoElev.trackYAt(149, -799) >= VIADUCT_TRACK_Y - 0.05, "Akihabara bridge viaduct stays elevated");
+
+  // Berlin Stadtbahn short non-bridge gaps stay elevated, Perleberger Bruecke bridges rise, and Nord-Sued-Tunnel approaches stay at ground.
+  const berlin = cityMap("berlin");
+  const berlinElev = cityRailElevation(berlin);
+  for (const ri of [610, 624, 640, 641]) {
+    const p = berlin.rails[ri]!.points[0]!;
+    assert.equal(berlinElev.isElevatedRail(ri), true, `Berlin Stadtbahn gap ri=${ri} stays lifted`);
+    assert.ok(berlinElev.railYAt(ri, p[0], p[1]) >= VIADUCT_TRACK_Y - 0.05, `Berlin Stadtbahn gap ri=${ri} stays at viaduct height`);
+  }
+  for (const ri of [729, 731, 770, 794, 795, 796]) {
+    const p = berlin.rails[ri]!.points[0]!;
+    assert.equal(berlinElev.isElevatedRail(ri), true, `Berlin Perleberger Bruecke ri=${ri} is lifted`);
+    assert.equal(berlinElev.railYAt(ri, p[0], p[1]), VIADUCT_TRACK_Y, `Berlin Perleberger Bruecke ri=${ri} sits at VIADUCT_TRACK_Y`);
+  }
+  for (const ri of [745, 779, 800, 801]) {
+    const p = berlin.rails[ri]!.points[0]!;
+    assert.equal(berlinElev.isElevatedRail(ri), false, `Berlin tunnel approach ri=${ri} stays at ground`);
+    assert.equal(berlinElev.railYAt(ri, p[0], p[1]), TRACK_Y, `Berlin tunnel approach ri=${ri} stays at TRACK_Y`);
+  }
+
+  // Amsterdam remains unlifted.
+  assert.equal(cityRailElevation(cityMap("amsterdam")).hasElevated, false, "Amsterdam stays ground-level");
+});

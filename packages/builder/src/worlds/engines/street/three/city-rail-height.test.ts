@@ -13,12 +13,13 @@ import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import type { TileData, TileLevel, TileSource } from "../../../shared/three/map-tiles.ts";
 import { cityMap } from "../layout/city-map-data.ts";
-import { GROUND_Y, PLATFORM_OVER_TRACK, TRACK_Y, WALK_Y } from "../layout/city-map-levels.ts";
+import { GROUND_Y, PLATFORM_OVER_TRACK, TRACK_Y, WALK_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { passingTrains } from "../layout/city-map-trains.ts";
 import { sceneryTraffic } from "../view/street-scenery-trains.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 import { GROUND_TILE } from "./city-backdrop-index.ts";
+import { tunnelPortals } from "./city-detail-rails.ts";
 
 interface ServiceDef {
   mode: string;
@@ -333,6 +334,14 @@ describe("All five cities: drawn rail vehicles rest on real surfaces and undergr
         0,
         `${cityId}: ${issues.length} rail height issues (of ${surfaceSamples} surface, ${undergroundSamples} underground samples):\n  ${issues.slice(0, 15).join("\n  ")}`,
       );
+
+      // 4. Every rail tunnel portal sits on the ground (never floating in mid-air on a viaduct).
+      for (const portal of tunnelPortals(map)) {
+        assert.ok(
+          portal.y === TRACK_Y || portal.y === WAY_Y,
+          `${cityId}: tunnel portal at [${portal.at[0].toFixed(1)}, ${portal.at[1].toFixed(1)}] must sit on ground (got y=${portal.y.toFixed(2)})`,
+        );
+      }
     }, 60_000);
   }
 });
