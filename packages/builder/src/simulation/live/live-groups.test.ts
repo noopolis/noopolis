@@ -384,6 +384,8 @@ test("all five cities lower every trip.party to a Simfile group with zero legacy
     const prep = prepareSession(society);
     assert.ok(prep.input, `${city} compiles a live session`);
     const world = parse(prep.input.world) as SimWorld;
+    // The browser engine accepts the guarded world: every member may rest where its own goals go.
+    assert.doesNotThrow(() => createSession(prep.input!).step(), `${city} starts a live session`);
     for (const [partyId, members] of partyMembers) {
       const group = world.groups?.[partyId];
       assert.ok(group, `${city} lowers party ${partyId} into world.groups`);

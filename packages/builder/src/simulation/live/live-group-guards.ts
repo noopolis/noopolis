@@ -68,7 +68,9 @@ export function installGroupRestGuards(
             const colocated = oSeg.fromMin <= seg.toMin && seg.toMin <= oSeg.toMin;
             if (!colocated) continue;
             const sameDeparture = oSeg.departTo === seg.departTo && Math.abs(oSeg.toMin - seg.toMin) <= 2;
-            if (sameDeparture) continue;
+            // A companion leaving for a place this member also plans to visit is no conflict: blocking it would
+            // forbid the member's own goal there.
+            if (sameDeparture || memberOwn.get(other)?.has(seg.departTo)) continue;
             let set = conflictsByMember.get(other);
             if (!set) {
               set = new Set<string>();
