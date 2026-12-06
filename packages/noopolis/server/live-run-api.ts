@@ -216,15 +216,6 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
           return true;
         }
         if (!checkWriteHeaders(req, res)) return true;
-        const targets = await loadRunTargets(root);
-        if (targets.selectedTargetId !== "local") {
-          deps.send(res, 409, {
-            ok: false,
-            running: false,
-            error: "Connecting to LAN and cloud targets is coming in a later slice. Select This Mac to run locally.",
-          });
-          return true;
-        }
         if (activeOperation) {
           deps.send(res, 409, {
             ok: false,
@@ -232,15 +223,6 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
             inProgress: true,
             action: activeOperation.action,
             error: `A ${activeOperation.action} operation is already in progress.`,
-          });
-          return true;
-        }
-        const env = await readEnvironment(true);
-        if (!env.clis.spawnfile.installed) {
-          deps.send(res, 409, {
-            ok: false,
-            running: false,
-            message: "Spawnfile CLI not found. Run: npm install -g spawnfile",
           });
           return true;
         }
@@ -252,38 +234,62 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
           message: action === "start" ? "Starting via Spawnfile CLI..." : "Stopping via Spawnfile CLI...",
         };
         activeOperation = op;
-        void Promise.resolve()
-          .then(() => probes.controlRun(root, action, true))
-          .then((result) => {
-            lastOperation = {
-              action,
-              state: result.ok ? "succeeded" : "failed",
-              startedAt: op.startedAt,
-              finishedAt: Date.now(),
-              message: result.message || (result.ok ? `Completed ${action}.` : `spawnfile ${action} failed.`),
-            };
-          })
-          .catch((err: unknown) => {
-            lastOperation = {
-              action,
-              state: "failed",
-              startedAt: op.startedAt,
-              finishedAt: Date.now(),
-              message: err instanceof Error ? err.message : `spawnfile ${action} failed.`,
-            };
-          })
-          .finally(() => {
-            if (activeOperation === op) activeOperation = null;
+        let handedOff = false;
+        try {
+          const targets = await loadRunTargets(root);
+          if (targets.selectedTargetId !== "local") {
+            deps.send(res, 409, {
+              ok: false,
+              running: false,
+              error: "Connecting to LAN and cloud targets is coming in a later slice. Select This Mac to run locally.",
+            });
+            return true;
+          }
+          const env = await readEnvironment(true);
+          if (!env.clis.spawnfile.installed) {
+            deps.send(res, 409, {
+              ok: false,
+              running: false,
+              message: "Spawnfile CLI not found. Run: npm install -g spawnfile",
+            });
+            return true;
+          }
+          handedOff = true;
+          void Promise.resolve()
+            .then(() => probes.controlRun(root, action, true))
+            .then((result) => {
+              lastOperation = {
+                action,
+                state: result.ok ? "succeeded" : "failed",
+                startedAt: op.startedAt,
+                finishedAt: Date.now(),
+                message: result.message || (result.ok ? `Completed ${action}.` : `spawnfile ${action} failed.`),
+              };
+            })
+            .catch((err: unknown) => {
+              lastOperation = {
+                action,
+                state: "failed",
+                startedAt: op.startedAt,
+                finishedAt: Date.now(),
+                message: err instanceof Error ? err.message : `spawnfile ${action} failed.`,
+              };
+            })
+            .finally(() => {
+              if (activeOperation === op) activeOperation = null;
+            });
+          deps.send(res, 202, {
+            ok: true,
+            accepted: true,
+            running: false,
+            inProgress: true,
+            action,
+            message: op.message,
           });
-        deps.send(res, 202, {
-          ok: true,
-          accepted: true,
-          running: false,
-          inProgress: true,
-          action,
-          message: op.message,
-        });
-        return true;
+          return true;
+        } finally {
+          if (!handedOff && activeOperation === op) activeOperation = null;
+        }
       }
 
       deps.send(res, 404, { error: "Not found" });
