@@ -81,6 +81,34 @@ export function* settleBuildings(buildings: readonly MapBuilding[], around: Buil
     const [lower, higher] = other.top < b.top ? [other, b] : [b, other];
     if (!trim(lower, higher) && !trim(higher, lower)) b.hidden = true;
   }
+  hideBuriedParts(buildings);
+}
+
+// Hides parts of one outline that lie wholly inside a sibling part in both footprint and height (duplicate or
+// same-height nested OSM parts that only z-fight); taller parts rising out of a lower part stay untouched.
+function hideBuriedParts(buildings: readonly MapBuilding[]): void {
+  const solid = (b: MapBuilding): number => ringArea(b.rings[0] ?? []) - b.rings.slice(1).reduce((s, h) => s + ringArea(h), 0);
+  for (const whole of buildings) {
+    if (!whole.outline || !whole.parts || whole.parts.length < 2) continue;
+    const parts = whole.parts.map((index) => buildings[index]).filter((p): p is MapBuilding => !!p && !p.hidden && !p.shed);
+    for (const a of parts) {
+      if (a.hidden) continue;
+      const areaA = solid(a);
+      if (areaA <= 0) continue;
+      for (const b of parts) {
+        if (b === a || b.hidden || !boxesMeet(a.box, b.box)) continue;
+        if (a.base < b.base - 1e-4 || a.top > b.top + 1e-4) continue;
+        const sameSpan = Math.abs(a.base - b.base) <= 1e-4 && Math.abs(a.top - b.top) <= 1e-4;
+        const areaB = solid(b);
+        if (sameSpan && (areaA > areaB + 1e-4 || (Math.abs(areaA - areaB) <= 1e-4 && a.index < b.index))) continue;
+        if (footprintOverlap(a.rings, b.rings) >= INSIDE * areaA) {
+          a.hidden = true;
+          break;
+        }
+      }
+    }
+    whole.parts = whole.parts.filter((index) => !buildings[index]?.hidden);
+  }
 }
 
 // Cuts a building back to the outer side of one of the other's walls, the one that keeps most of it, when that

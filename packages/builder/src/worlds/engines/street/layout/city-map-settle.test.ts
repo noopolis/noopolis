@@ -8,7 +8,7 @@ import { footprintOverlap } from "../../../shared/layout/footprint-overlap.ts";
 import { skippedBuilding } from "../three/city-backdrop.ts";
 import { cityMap, type MapBuilding } from "./city-map-data.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
-import { SLIVER } from "./city-map-settle.ts";
+import { SLIVER, settleBuildings } from "./city-map-settle.ts";
 
 const map = cityMap("amsterdam");
 const { sites, skip } = cityMapLayout(amsterdamSociety());
@@ -38,4 +38,34 @@ test("the Nieuwmarkt's metro station hall, under the houses round the square, is
   assert.ok(halls.length >= 1 && halls.every((hall) => hall.hidden && skippedBuilding(hall, new Set())));
   const waag = map.buildings.find((b) => b.name === "Waag" && b.parts?.length)!;
   assert.ok(!map.buildingsNear(waag.centre[0], waag.centre[1], 120).some((b) => b.hidden), "a hidden building is found by place");
+});
+
+test("hides same-building parts wholly buried inside a sibling while keeping taller towers", () => {
+  const box = (pts: [number, number][]): [number, number, number, number] => [
+    Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0])),
+    Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1])),
+  ];
+  const rect = (x0: number, x1: number, z0: number, z1: number): [number, number][] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  const whole: MapBuilding = {
+    index: 0, rings: [rect(0, 20, 0, 20)], use: "church", roof: "unknown", top: 9, base: 0, year: 0,
+    centre: [10, 10], box: [0, 20, 0, 20], outline: true, parts: [1, 2, 3],
+  };
+  const nave: MapBuilding = {
+    index: 1, rings: [rect(0, 20, 0, 20)], use: "church", roof: "unknown", top: 9, base: 0, year: 0,
+    centre: [10, 10], box: box(rect(0, 20, 0, 20)), partOf: 0,
+  };
+  const buried: MapBuilding = {
+    index: 2, rings: [rect(4, 16, 4, 16)], use: "church", roof: "unknown", top: 9, base: 0, year: 0,
+    centre: [10, 10], box: box(rect(4, 16, 4, 16)), partOf: 0,
+  };
+  const tower: MapBuilding = {
+    index: 3, rings: [rect(8, 12, 8, 12)], use: "church", roof: "pyramidal", top: 20, base: 0, year: 0,
+    centre: [10, 10], box: box(rect(8, 12, 8, 12)), partOf: 0,
+  };
+  const all = [whole, nave, buried, tower];
+  for (const _ of settleBuildings(all, () => all)) void _;
+  assert.equal(buried.hidden, true);
+  assert.equal(nave.hidden, undefined);
+  assert.equal(tower.hidden, undefined);
+  assert.deepEqual(whole.parts, [1, 3]);
 });
