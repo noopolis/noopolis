@@ -141,8 +141,33 @@ function observedPose(at: number[] | undefined): [number, number, number, number
   return [x, y, z, heading];
 }
 
+const ROAD_MODES = new Set(["car", "drive", "van", "taxi"]);
+
+function roadVehiclePose(agent: StreetAgent, scale: number, driveSide: "left" | "right"): StreetPose | null {
+  const mode = agent.mode;
+  if (!mode || !ROAD_MODES.has(mode) || !agent.at || agent.at.length < 3 || agent.service || agent.vehicleId) return null;
+  const [x = 0, y = 0, z = 0, heading = 0] = agent.at;
+  const side = driveSide === "left" ? -1 : 1;
+  const offset = 0.56 * scale * side;
+  const waiting = agent.navigation === "waiting" || agent.navigation === "crowded" || agent.navigation === "full";
+  return {
+    id: agent.id,
+    vehicleId: agent.id,
+    driver: agent.id,
+    mode,
+    at: [x - Math.sin(heading) * offset, y, z + Math.cos(heading) * offset],
+    heading,
+    scale,
+    moving: agent.navigation !== "waiting",
+    waiting,
+    ...(agent.navigation !== undefined && { navigation: agent.navigation }),
+    ...(agent.from !== undefined && { from: agent.from }),
+    ...(agent.to !== undefined && { to: agent.to }),
+  };
+}
+
 function cohortPose(agent: StreetAgent, router: StreetRoute, scale: number, door: CohortDoor | undefined,
-  stops?: Map<string, string>, recordedPlaces?: RecordedPlaces, stopPoses?: Map<string, Point3>): StreetPose | null {
+  stops?: Map<string, string>, recordedPlaces?: RecordedPlaces, stopPoses?: Map<string, Point3>, driveSide: "left" | "right" = "right"): StreetPose | null {
   if (!agent.moving) return { id: agent.id, offstage: true };
   if (agent.awaitingEntry && !agent.at && agent.stage !== "riding") {
     if (agent.stage === "egress" || agent.footStage === "egress")
@@ -150,6 +175,8 @@ function cohortPose(agent: StreetAgent, router: StreetRoute, scale: number, door
     const start = door?.(agent.from);
     return start ? { id: agent.id, mode: "walk", at: start.at, heading: 0, scale, child: false, moving: false } : { id: agent.id, offstage: true };
   }
+  const roadPose = roadVehiclePose(agent, scale, driveSide);
+  if (roadPose) return roadPose;
   if (agent.service && agent.stage) {
     if (agent.stage === "riding") {
       const mode = agent.vehicleMode || String(agent.mode || "bus").toLowerCase();
@@ -183,10 +210,11 @@ function cohortPose(agent: StreetAgent, router: StreetRoute, scale: number, door
 }
 
 export function streetPose(agent: StreetAgent, locate: StreetLocate, router: StreetRoute, person?: { householdRole?: string | undefined } | null,
-  scale = 1, stops?: Map<string, string>, recordedPlaces?: RecordedPlaces, cohortDoor?: CohortDoor, stopPoses?: Map<string, Point3>): StreetPose {
+  scale = 1, stops?: Map<string, string>, recordedPlaces?: RecordedPlaces, cohortDoor?: CohortDoor, stopPoses?: Map<string, Point3>,
+  driveSide: "left" | "right" = "right"): StreetPose {
   if (agent.offstage) return { id: agent.id, offstage: true };
   if (agent.id.includes(".")) {
-    const fast = cohortPose(agent, router, scale, cohortDoor, stops, recordedPlaces, stopPoses);
+    const fast = cohortPose(agent, router, scale, cohortDoor, stops, recordedPlaces, stopPoses, driveSide);
     if (fast) return { ...fast, ...(agent.group ? { group: agent.group } : {}), ...(agent.guide ? { guide: true } : {}) };
   }
   if (!agent.moving) {
@@ -194,6 +222,8 @@ export function streetPose(agent: StreetAgent, locate: StreetLocate, router: Str
     return { ...place, id: agent.id, mode: "walk", child: person?.householdRole === "child",
       scale: Math.min(scale, place.interiorScale ?? scale) };
   }
+  const roadPose = roadVehiclePose(agent, scale, driveSide);
+  if (roadPose) return roadPose;
   const a = spot(locate, agent.from, agent.id), b = spot(locate, agent.to, agent.id);
   const child = person?.householdRole === "child";
   if (agent.awaitingEntry && !agent.at && agent.stage !== "riding") {
