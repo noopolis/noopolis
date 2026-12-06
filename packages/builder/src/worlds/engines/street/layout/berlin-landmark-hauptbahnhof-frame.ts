@@ -114,8 +114,10 @@ export function hauptbahnhofSkip(map: CityMap, b: MapBuilding): number[] {
     return false;
   };
   const skipped = new Set<number>();
+  const boundX = ewHalf + hbfMetres(35), boundZ = nsHalf + hbfMetres(65);
   for (const m of map.buildings) {
     if (m.index === b.index || m.hidden || m.partOf !== undefined) continue;
+    if (Math.abs(m.centre[0] - f.centre[0]) > boundX || Math.abs(m.centre[1] - f.centre[1]) > boundZ) continue;
     if (m.name && m.name !== HBF_STATION_NAME) continue;
     if (m.use !== "works" && m.use !== "station" && ringArea(m.rings[0] ?? []) > 8) continue;
     const inside = inCross(m.centre[0], m.centre[1]) || inFootprint(m.centre, b.rings);

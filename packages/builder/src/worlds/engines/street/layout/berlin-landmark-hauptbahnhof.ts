@@ -42,7 +42,7 @@ function soffit(s: CitySolids, f: HbfFrame, u: number, y: number, v: number, w: 
 
 // Curved 321 m east-west tubular steel barrel-vault ribs & purlins following the real Stadtbahn curve.
 function drawCurvedEwVaultSteel(s: CitySolids, f: HbfFrame): void {
-  const ribCount = 26, archSteps = 12, halfDx = HBF_EW_LEN / 2, ribHalf = m(.34);
+  const ribCount = 18, archSteps = 8, halfDx = HBF_EW_LEN / 2, ribHalf = m(.38);
   const pt = (dx: number, q: number): Point3 => {
     const c = f.trackAt(dx), b = q * HBF_EW_HALF_W;
     const y = HBF_EW_EAVE + (HBF_EW_CROWN - HBF_EW_EAVE) * Math.sqrt(Math.max(0, 1 - q * q));
@@ -55,9 +55,9 @@ function drawCurvedEwVaultSteel(s: CitySolids, f: HbfFrame): void {
       s.face([pt(dx - ribHalf, q0), pt(dx + ribHalf, q0), pt(dx + ribHalf, q1), pt(dx - ribHalf, q1)], STEEL, .95);
     }
   }
-  const purlinSegs = 12;
-  for (const q of [-.94, -.72, -.5, -.26, 0, .26, .5, .72, .94]) {
-    const dq = .014;
+  const purlinSegs = 6;
+  for (const q of [-.92, -.62, -.3, 0, .3, .62, .92]) {
+    const dq = .015;
     for (let j = 0; j < purlinSegs; j++) {
       const dx0 = -halfDx + HBF_EW_LEN * j / purlinSegs, dx1 = -halfDx + HBF_EW_LEN * (j + 1) / purlinSegs;
       s.face([pt(dx0, q - dq), pt(dx1, q - dq), pt(dx1, q + dq), pt(dx0, q + dq)], STEEL_DARK, .86);
@@ -66,7 +66,7 @@ function drawCurvedEwVaultSteel(s: CitySolids, f: HbfFrame): void {
   // Subtle illuminated interior arch light spine along the barrel vault crown (warm greenish-white glow at night).
   for (let j = 0; j < purlinSegs; j++) {
     const dx0 = -halfDx + HBF_EW_LEN * j / purlinSegs, dx1 = -halfDx + HBF_EW_LEN * (j + 1) / purlinSegs;
-    const dq = .032;
+    const dq = .034;
     s.face([pt(dx0, -dq), pt(dx1, -dq), pt(dx1, dq), pt(dx0, dq)], illuminated(HALL_GLOW, true), .9);
   }
   for (const [q0, q1] of [[-1, -.86], [.86, 1]] as const) {
@@ -75,11 +75,11 @@ function drawCurvedEwVaultSteel(s: CitySolids, f: HbfFrame): void {
       s.face([pt(dx0, q0), pt(dx1, q0), pt(dx1, q1), pt(dx0, q1)], GLASS_LIGHT, .84);
     }
   }
-  for (let k = 0; k <= ribCount; k += 2) {
+  for (let k = 0; k <= ribCount; k += 3) {
     const dx = -halfDx + HBF_EW_LEN * k / ribCount, c = f.trackAt(dx);
     for (const side of [-1, 1]) {
       const ex = c.at[0] + c.across[0] * side * HBF_EW_HALF_W, ez = c.at[1] + c.across[1] * side * HBF_EW_HALF_W;
-      s.box(ex, HBF_STADTBAHN_Y, ez, m(.48), HBF_EW_EAVE - HBF_STADTBAHN_Y, m(.48), STEEL, c.yaw);
+      s.box(ex, HBF_STADTBAHN_Y, ez, m(.52), HBF_EW_EAVE - HBF_STADTBAHN_Y, m(.52), STEEL, c.yaw);
     }
   }
 }
@@ -87,7 +87,7 @@ function drawCurvedEwVaultSteel(s: CitySolids, f: HbfFrame): void {
 // Straight tubular steel barrel-vault ribs for the 160 m N-S hall + Washingtonplatz / Europaplatz cantilevered canopies.
 function drawNsVaultSteel(s: CitySolids, f: HbfFrame): void {
   const fromA = -HBF_NS_LEN / 2 - HBF_CANOPY_OUT, toA = HBF_NS_LEN / 2 + HBF_CANOPY_OUT;
-  const ribCount = 16, steps = 10, lenA = toA - fromA, ribHalf = m(.32);
+  const ribCount = 10, steps = 6, lenA = toA - fromA, ribHalf = m(.36);
   const yawNs = Math.atan2(f.ns[1], f.ns[0]);
   const pt = (a: number, q: number): Point3 => {
     const [x, z] = f.toWorld(q * HBF_NS_HALF_W, a);
@@ -174,6 +174,7 @@ function drawElevatedStadtbahn(s: CitySolids, map: CityMap, f: HbfFrame): void {
     }
   }
 
+  const railY = HBF_STADTBAHN_Y + m(.12), halfGauge = m(.72), railW = m(.12);
   for (const rail of map.rails) {
     if (rail.kind !== "rail" || (rail.flags & WAY_TUNNEL)) continue;
     for (let i = 0; i + 1 < rail.points.length; i++) {
@@ -181,10 +182,16 @@ function drawElevatedStadtbahn(s: CitySolids, map: CityMap, f: HbfFrame): void {
       const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, dx = mx - f.centre[0];
       if (Math.abs(dx) > deckHalf || Math.abs(mz - f.trackAt(dx).at[1]) > HBF_EW_HALF_W - m(1)) continue;
       const rdx = c[0] - a[0], rdz = c[1] - a[1], len = Math.hypot(rdx, rdz);
-      if (len < .15) continue;
-      const ryaw = Math.atan2(rdz, rdx), nx = -rdz / len, nz = rdx / len;
+      if (len < .4) continue;
+      const nx = -rdz / len, nz = rdx / len;
       for (const side of [-1, 1]) {
-        s.box(mx + nx * m(.72) * side, HBF_STADTBAHN_Y + m(.08), mz + nz * m(.72) * side, len, m(.14), m(.14), RAIL, ryaw);
+        const ox = nx * halfGauge * side, oz = nz * halfGauge * side;
+        s.face([
+          [a[0] + ox - nx * railW, railY, a[1] + oz - nz * railW],
+          [c[0] + ox - nx * railW, railY, c[1] + oz - nz * railW],
+          [c[0] + ox + nx * railW, railY, c[1] + oz + nz * railW],
+          [a[0] + ox + nx * railW, railY, a[1] + oz + nz * railW],
+        ], RAIL, .95);
       }
     }
   }
@@ -243,10 +250,10 @@ function drawBuegelbauten(s: CitySolids, f: HbfFrame): void {
     for (const h of [28.1, 45.7]) {
       localBox(s, f, u, m(h), 0, HBF_BUEGEL_THICK + m(.85), m(.35), HBF_BUEGEL_SPAN + m(.85), illuminated(NIGHT_FRAME, true));
     }
-    for (let t = -legHalfT; t <= legHalfT + .01; t += HBF_BUEGEL_SPAN / 12) {
+    for (let t = -legHalfT; t <= legHalfT + .01; t += HBF_BUEGEL_SPAN / 8) {
       const y0 = Math.abs(t) < legHalfT - HBF_BUEGEL_LEG - m(1) ? HBF_BUEGEL_BRIDGE_BASE : 0;
       for (const faceSide of [-1, 1]) {
-        localBox(s, f, u + faceSide * (HBF_BUEGEL_THICK / 2 + m(.22)), y0, t, m(.52), HBF_TOP - y0, m(.52), STEEL);
+        localBox(s, f, u + faceSide * (HBF_BUEGEL_THICK / 2 + m(.22)), y0, t, m(.54), HBF_TOP - y0, m(.54), STEEL);
       }
     }
     for (const end of [-1, 1]) {
@@ -298,7 +305,7 @@ function drawCrossingHallAndForecourts(s: CitySolids, map: CityMap, f: HbfFrame)
   // Slender 46 m DB ventilation & logo tower on SW Washingtonplatz corner.
   const twU = -HBF_BUEGEL_OFFSET - HBF_BUEGEL_THICK / 2 - m(9.5), twV = HBF_BUEGEL_SPAN / 2 - m(12);
   localBox(s, f, twU, 0, twV, m(8.2), HBF_TOP, m(8.2), "#a4aeb4");
-  for (let h = 4; h <= 44; h += 4) localBox(s, f, twU, m(h), twV, m(8.6), m(.3), m(8.6), STEEL_DARK);
+  for (let h = 8; h <= 40; h += 8) localBox(s, f, twU, m(h), twV, m(8.6), m(.36), m(8.6), STEEL_DARK);
   localBox(s, f, twU, m(38.2), twV, m(8.9), m(5.4), m(8.9), illuminated(WHITE, true));
   localBox(s, f, twU, m(38.8), twV, m(9.1), m(4.2), m(9.1), DB_RED);
   localBox(s, f, twU, m(39.4), twV, m(9.25), m(2.9), m(9.25), illuminated(WHITE, true));
