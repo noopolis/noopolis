@@ -59,9 +59,11 @@ test("Arc de Triomphe lays out 3 walkable levels reachable by stairs up to the 5
   const { resolve } = streetNavigation(scene, project);
   const locate = streetLocator(scene, project, resolve);
   const guide = locate("arc-de-triomphe", "romain-fabre");
+  assert.ok(!guide.offstage);
   assert.equal(guide.inside?.id, "arc-de-triomphe");
   assert.equal(guide.inside?.floor, 2);
   const volunteer = locate("arc-de-triomphe", "odette-fabre");
+  assert.ok(!volunteer.offstage);
   assert.equal(volunteer.inside?.id, "arc-de-triomphe");
   assert.equal(volunteer.inside?.floor, 1);
   const guest = locate("arc-de-triomphe", "valentin-duval");

@@ -27,12 +27,8 @@ export function drawLandmark(sink: BackdropSink, map: CityMap, whole: MapBuildin
   if (!triangles) {
     const m = citySolids(), out: number[] = [];
     mapLandmark(map, whole)?.draw(m, map, whole);
-    for (const { points, paint } of m.faces) {
-      const [r, g, b] = paint.rgb;
-      const blue = paint.emissive ? (paint.selfLit ? -3 - b : -1 - b) : b;
-      for (let i = 1; i + 1 < points.length; i++)
-        for (const p of [points[0]!, points[i]!, points[i + 1]!]) out.push(p[0] ?? 0, Math.max(GROUND_Y, p[1] ?? 0), p[2] ?? 0, r, g, blue);
-    }
+    for (const { points, paint } of m.faces) for (let i = 1; i + 1 < points.length; i++)
+      for (const p of [points[0]!, points[i]!, points[i + 1]!]) out.push(p[0] ?? 0, Math.max(GROUND_Y, p[1] ?? 0), p[2] ?? 0, ...paint.rgb);
     built.set(whole, triangles = new Float32Array(out));
   }
   for (let i = 0; i < triangles.length; i += 18) {

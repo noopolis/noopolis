@@ -168,7 +168,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     // While a building stands open its floors draw after the traffic, so the glass, which keeps its depth, steps aside.
     const sheds = city.sheds && !(cut?.amount ?? 0) ? city.sheds : undefined;
     const nightFx = !(cut?.amount ?? 0)
-      ? activeLandmarkNightEffects(city.landmarkEffects, live.lighting.glow, live.clock.minute, live.clock.renderTick)
+      ? activeLandmarkNightEffects(city.landmarkEffects, live.lighting.glow, live.motion?.minute ?? 0, live.motion?.tick ?? 0)
       : [];
     const extras = sheds || nightFx.length ? [...figures, ...(sheds ?? []), ...nightFx] : figures;
     const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }), traffic: extras,
