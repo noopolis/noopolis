@@ -30,7 +30,7 @@ export interface ParkingNetwork {
   river: StreetGraph;
   ports: Map<string, { parkingArea?: string | undefined }>;
   parking: Map<string, StreetParkingBay>;
-  stops?: { rail?: readonly { walk: Point3; ride: Point3; forecourt?: boolean }[] };
+  stops?: { rail?: readonly { walk: Point3; ride: Point3; forecourt?: boolean; station?: boolean }[] };
   parkingReady?: boolean;
   parkingArea?: string;
   roman?: boolean | undefined;
@@ -125,11 +125,13 @@ export function prepareStreetParking(network: ParkingNetwork, { scale = 1, build
     occupied.add(corridor(e.from, e.to, e.surface === "crossing" && !e.transfer ? .54 : .34));
     if (e.surface === "crossing" && !e.transfer) crossingBuffer.add(corridor(e.from, e.to, 2.2 * scale));
   }
-  for (const [index, stop] of (network.stops?.rail ?? []).entries()) {
+  // Reserve each rail forecourt across its shelter half-width (2.86m station pavilion or 1.82m stop shelter in
+  // furnishStop) plus flanking waiting-grid columns (0.88m pitch in street-waiting-space).
+  for (const stop of network.stops?.rail ?? []) {
     if (!stop.forecourt) continue;
     const dx = stop.walk[0] - stop.ride[0], dz = stop.walk[2] - stop.ride[2], d = Math.hypot(dx, dz);
     if (!d) continue;
-    const nx = dx / d, nz = dz / d, halfSpan = (index === 0 ? 6.5 : 2.5) * scale;
+    const nx = dx / d, nz = dz / d, halfSpan = (stop.station ? 2.86 + 4 * .88 : 1.82 + .88) * scale;
     crossingBuffer.add(rectangle(stop.walk[0] + nx * 1.8 * scale, stop.walk[2] + nz * 1.8 * scale, nx, nz, 1.9 * scale, halfSpan));
   }
   for (const { x, z, shell } of buildings) if (shell)
