@@ -1,6 +1,7 @@
 import { cityLayout, floorPlan } from "./city-layout.ts";
 import type { CityPlace, FloorRoom } from "./city-layout.ts";
 import { isVisitorVenueUse } from "./city-venues.ts";
+import { isOrgRoomType } from "./org-interiors.ts";
 import { sceneArchitecture } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 import { romanHouseRooms } from "./roman-interiors.ts";
@@ -85,11 +86,17 @@ export function metropolisLayout(project: Society, architecture: string = sceneA
           const rank = towers.indexOf(place);
           if (rank >= 0 && "bedrooms" in place.plan) {
             const { rooms } = place.plan;
-            const floorSize = Math.ceil(rooms.length / 8);
+            const work = rooms.filter((room) => !isOrgRoomType(room.type));
+            const shared = rooms.filter((room) => isOrgRoomType(room.type));
+            const primary = work.length ? work : rooms;
+            const floorSize = Math.ceil(primary.length / 8);
             const floors: FloorRoom[][] = [];
             place.tower = rank + 1;
-            for (let k = 0; k < rooms.length; k += floorSize)
-              floors.push(rooms.slice(k, k + floorSize));
+            for (let k = 0; k < primary.length; k += floorSize)
+              floors.push(primary.slice(k, k + floorSize));
+            // Place shared org rooms (meeting, breakroom, ops/reception) on lower tower floors without adding extra
+            // stories or widening the tower past a standard office block.
+            shared.forEach((room, k) => floors[k % floors.length]?.push(room));
             place.plan = { ...place.plan, floors };
           }
           const building = staged(place);
