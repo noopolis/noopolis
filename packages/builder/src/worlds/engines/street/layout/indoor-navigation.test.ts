@@ -13,6 +13,7 @@ import { agentPose, normalizeLiveFrame } from "../../../contract/live-frame.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import type { LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
+import { extendWalk, pedestrianGraph } from "./indoor-navigation.ts";
 import type { NavWorld, Session } from "./navigation-test-support.ts";
 
 const { createSession }: { createSession(input: SessionInput): Session<LiveFrame> } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
@@ -172,4 +173,19 @@ test("only scheduled unbound destinations get seats and an unbound rider occupie
   assert.equal(arrived.payload.footPlacement, true);
   const frame = must(steps.find(s => s.events.includes(arrived))).frame;
   assert.equal(must(frame.agents.find(a => a.id === rider)).arrivalFoot, undefined, "a fixed desk supplies no intermediate riding positions");
+});
+
+test("extendWalk keeps the final indoor leg when a penultimate gate would round onto the start mark", () => {
+  const nav = { nodes: [[10, 0, 0, 0], [20, 0, 0, 0]], links: [[0, 1, "walk/doorway/a"]] as [number, number, string?][] };
+  const graph = pedestrianGraph(nav, 1);
+  const before = [
+    { from: [0, 0, 0], to: [9.8, 0, 0], length: 9.8 },
+    { from: [9.8, 0, 0], to: [10, 0, 0], length: .2 },
+  ];
+  const via = extendWalk(graph, [[.014, 0], [1, 1]], before);
+  const pairs = new Set(nav.links.map(([a, b]) => a + ">" + b));
+  for (let i = 1; i < via.length; i++) {
+    assert.ok(via[i]![0] > via[i - 1]![0], "progress strictly increases");
+    assert.ok(pairs.has(via[i - 1]![1] + ">" + via[i]![1]), "every consecutive gate is linked");
+  }
 });

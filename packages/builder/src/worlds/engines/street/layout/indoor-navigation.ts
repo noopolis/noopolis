@@ -107,10 +107,10 @@ export function pedestrianGraph(navigation: WalkNavigation, streetScale: number)
     const length = legs.reduce((sum, leg) => sum + leg.length, 0);
     let previous = index(legs[0]!.from, legs[0]!.fromScale), distance = 0;
     const via: GateMark[] = [[roundProgress(from), previous]];
-    for (const leg of legs) {
+    for (const [i, leg] of legs.entries()) {
       distance += leg.length;
       const next = index(leg.to, leg.toScale);
-      const progress = roundProgress(from + distance / length * (to - from), via.at(-1)![0]);
+      const progress = roundProgress(from + distance / length * (to - from), via.at(-1)![0], i + 1 < legs.length && to < 1 ? to : Infinity);
       if (next === previous || progress <= via.at(-1)![0]) continue;
       join(previous, next, leg);
       via.push([progress, next]);

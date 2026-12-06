@@ -17,7 +17,7 @@ import { eaveOf } from "./city-map-places.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { insidePoint, nearestOnRing, ringArea, ringCentre } from "./city-map-plane.ts";
 import { spareRoom } from "./city-map-rooms.ts";
-import { mainNetwork, simplifiedWays } from "./city-map-simplify.ts";
+import { mainNetwork, simplifiedWays, strongNetwork } from "./city-map-simplify.ts";
 import { mapSites, stopGroups, type MapSite } from "./city-map-sites.ts";
 import { tramLine } from "./city-map-trams.ts";
 import { cityOfProject, type City } from "./city-registry.ts";
@@ -181,8 +181,10 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
   // Doors and stops open only on the connected network, never on a stray courtyard path or driveway.
   const walkNet = mainNetwork(ways, (way) => walkable.has(way.kind) && !(way.flags & WAY_TUNNEL));
   const driveNet = mainNetwork(rideWays, (way) => drivable.has(way.kind) && !(way.flags & WAY_TUNNEL));
+  const busNet = strongNetwork(rideWays, (way) => drivable.has(way.kind) && !(way.flags & WAY_TUNNEL));
   const walks = new WayIndex(ways, (_, i) => walkNet.has(i));
   const drives = new WayIndex(rideWays, (_, i) => driveNet.has(i));
+  const busDrives = busNet.size ? new WayIndex(rideWays, (_, i) => busNet.has(i)) : drives;
   const walkPins: [number, number, number, Point2][] = [], roadPins: [number, number, number, Point2][] = [];
   const pinWalk = (p: Point2, from: readonly Point2[] = [p]) => {
     const hit = walks.nearest(p, from);
@@ -229,7 +231,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
 
   const { transport } = city.definition, arrival = city.arrival;
   const trams = transport.tram ? tramLine(map, [...sites.values()], walks, walkPins) : null;
-  const buses = transport.bus ? busStops(map, rideWays, [...sites.values()], walks, drives, walkPins, roadPins) : [];
+  const buses = transport.bus ? busStops(map, rideWays, [...sites.values()], walks, busDrives, walkPins, roadPins) : [];
   const stops = [...buses, ...trams?.stops ?? []];
   const gateCurb = pinWalk(arrival)!, gateRide = pinRoad(arrival);
   const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], WALK_Y, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };

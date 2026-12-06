@@ -56,4 +56,21 @@ describe("passingTrains", () => {
     for (const shed of sheds) expect(shed.base).toBe(SHED_EAVE);
     expect((SHED_EAVE + GROUND_Y - TRACK_Y) * CITY_UNIT).toBeGreaterThan(5.5 + 1);
   });
+
+  it("arrives, dwells at the buffer stop and reverses back out at a dead-end terminus (Firenze SMN)", () => {
+    const flMap = cityMap("florence"), flTrains = passingTrains(flMap);
+    expect(flTrains.length).toBe(4);
+    for (const train of flTrains) {
+      expect(train.terminus, train.id).toBe(true);
+      const samples = [...Array(train.headway * 2).keys()].map((k) => runFront(train, 202 / CITY_UNIT, k / 2));
+      const peak = Math.max(...samples.filter((v): v is number => v !== null));
+      const peakIdx = samples.indexOf(peak), lastPeakIdx = samples.lastIndexOf(peak);
+      expect(lastPeakIdx - peakIdx, train.id).toBeGreaterThan(15);
+      // Reverses back down after dwelling and clears before the next departure.
+      const after = samples.slice(lastPeakIdx + 1).filter((v): v is number => v !== null);
+      expect(after.length, train.id).toBeGreaterThan(5);
+      expect(after.at(-1)!, train.id).toBeLessThan(peak * 0.2);
+      expect(runFront(train, 202 / CITY_UNIT, train.headway - 1), train.id).toBeNull();
+    }
+  });
 });

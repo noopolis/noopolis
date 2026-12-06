@@ -68,6 +68,8 @@ export interface SceneryTrain extends RouteService {
   unit: number;
   // Ticks between departures on this track; a run with its stop takes less.
   headway: number;
+  // Dead-end terminal station (e.g. Firenze SMN): train arrives from start, brakes to stop, dwells, and reverses back out.
+  terminus?: boolean;
 }
 
 // Routes a traveller between two physical sites. `null` means no route exists.

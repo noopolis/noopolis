@@ -22,6 +22,10 @@ const REAL: Record<TrainModel, { cab: number; middle: number; cars: number; heig
   "ns-sng": { cab: 21.68, middle: 16.2, cars: 4, height: 4.0, width: 2.88 },
   "db-ice-3neo": { cab: 25.8, middle: 24.8, cars: 8, height: 3.89, width: 2.92 },
   "eurostar-e320": { cab: 25.7, middle: 24.2, cars: 16, height: 3.89, width: 2.95 },
+  "fs-frecciarossa-1000": { cab: 26.2, middle: 24.93, cars: 8, height: 3.8, width: 2.92 },
+  "italo-evo": { cab: 27.65, middle: 26.4, cars: 7, height: 3.85, width: 2.83 },
+  "fs-rock": { cab: 28.1, middle: 26.87, cars: 5, height: 4.3, width: 2.8 },
+  "fs-pop": { cab: 22.8, middle: 19.3, cars: 4, height: 4.28, width: 2.82 },
 };
 
 describe("train sets", () => {
@@ -47,8 +51,8 @@ describe("train sets", () => {
     expect((RAILWAY_PLATFORM_Y - TRACK_Y) * CITY_UNIT).toBeCloseTo(.76, 1);
     // The sprinter's floor is level with the platform; the double-deck intercity has two window rows.
     expect(Math.abs(TRAIN_SETS["ns-sng"].floor - (RAILWAY_PLATFORM_Y - TRACK_Y) * CITY_UNIT)).toBeLessThan(.05);
-    expect(TRAIN_SETS["ns-virm"].rows).toHaveLength(2);
-    for (const model of trainModels) if (model !== "ns-virm") expect(TRAIN_SETS[model].rows, model).toHaveLength(1);
+    const doubleDeck = new Set<TrainModel>(["ns-virm", "fs-rock"]);
+    for (const model of trainModels) expect(TRAIN_SETS[model].rows, model).toHaveLength(doubleDeck.has(model) ? 2 : 1);
     expect(TRAIN_SETS["ns-sng"].articulated).toBe(true);
   });
 

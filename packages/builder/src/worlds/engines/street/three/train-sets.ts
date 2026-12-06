@@ -117,6 +117,42 @@ export const TRAIN_SETS: Readonly<Record<TrainModel, TrainSet>> = {
     livery: { body: "#b8babd", skirt: "#4f545b", roof: "#a6abb2", glass: "#10141c", door: "#2c4590", band: "#2c4590", pad: [.5, .62],
       stripe: { color: "#f7e01c", y: .9, h: .14 }, mask: "#10141c", nose: "#b8babd", tip: "#f7e01c" },
   },
+  // Frecciarossa 1000 (ETR 400): 202.0 m in eight cars, 2.92 m wide, coral red with silver skirt, dark window band and white stripe.
+  "fs-frecciarossa-1000": {
+    model: "fs-frecciarossa-1000", name: "Trenitalia Frecciarossa 1000", cars: 8, cab: 26.2, middle: 24.93, width: 2.92, height: 3.8,
+    underside: .45, floor: 1.2, rows: [[1.52, 2.36]], pitch: 1.9, pillar: .22,
+    doors: 1, doorInset: 1.5, doorWidth: .9, doorHeight: 1.95, nose: 5.8, form: "pointed", articulated: false, pivot: 3.7, wheelbase: 2.5, wheel: .46,
+    pantographs: [2, 5],
+    livery: { body: "#d40d05", skirt: "#a0c5c9", roof: "#7a7d80", glass: "#161a1f", door: "#d40d05", band: "#161a1f", pad: [.12, .14],
+      stripe: { color: "#eceee9", y: 1.16, h: .18 }, mask: "#161a1f", nose: "#d40d05" },
+  },
+  // Italo EVO (ETR 675): 187.3 m in seven cars, 2.83 m wide, deep metallic bordeaux with gold stripe and dark roof.
+  "italo-evo": {
+    model: "italo-evo", name: "Italo EVO", cars: 7, cab: 27.65, middle: 26.4, width: 2.83, height: 3.85,
+    underside: .45, floor: 1.22, rows: [[1.55, 2.4]], pitch: 1.9, pillar: .22,
+    doors: 1, doorInset: 1.5, doorWidth: .9, doorHeight: 1.95, nose: 5.4, form: "pointed", articulated: false, pivot: 3.7, wheelbase: 2.5, wheel: .46,
+    pantographs: [2, 5],
+    livery: { body: "#6b1224", skirt: "#2d2a2d", roof: "#4e3036", glass: "#15181d", door: "#6b1224", band: "#15181d",
+      stripe: { color: "#c8a04b", y: 1.15, h: .18 }, mask: "#15181d", nose: "#6b1224" },
+  },
+  // Trenitalia Regionale Rock (ETR 521): 136.8 m in five double-deck cars, slate upper, grey lower, cobalt band and yellow-gold doors.
+  "fs-rock": {
+    model: "fs-rock", name: "Trenitalia Regionale Rock", cars: 5, cab: 28.1, middle: 26.87, width: 2.8, height: 4.3,
+    underside: .48, floor: .76, rows: [[1.02, 1.82], [2.75, 3.55]], endRow: [1.85, 2.68], pitch: 2.0, pillar: .3,
+    doors: 2, doorInset: 4.4, doorWidth: 1.3, doorHeight: 2.0, nose: 2.4, form: "blunt", articulated: false, pivot: 2.6, wheelbase: 2.5, wheel: .46,
+    pantographs: [1, 3],
+    livery: { body: "#5d6771", skirt: UNDERFRAME, roof: "#3c4a5e", glass: "#191e24", door: "#f0a845", foot: "#092781", band: "#092781",
+      pad: [.2, .18], stripe: { color: "#f0a845", y: .72, h: .11 }, mask: "#191e24", nose: "#5d6771", brow: "#3c4a5e" },
+  },
+  // Trenitalia Regionale Pop (ETR 104): 84.2 m in four articulated single-deck cars; roof body at 4.19 m keeps folded pantograph inside 4.70 m gauge.
+  "fs-pop": {
+    model: "fs-pop", name: "Trenitalia Regionale Pop", cars: 4, cab: 22.8, middle: 19.3, width: 2.82, height: 4.19,
+    underside: .44, floor: .76, rows: [[1.32, 2.46]], pitch: 1.7, pillar: .22,
+    doors: 2, doorInset: 3.8, doorWidth: 1.3, doorHeight: 2.0, nose: 2.2, form: "blunt", articulated: true, pivot: 2.2, wheelbase: 2.2, wheel: .38,
+    pantographs: [1],
+    livery: { body: "#5d6771", skirt: UNDERFRAME, roof: "#3c4a5e", glass: "#191e24", door: "#f0a845", foot: "#092781", band: "#092781",
+      pad: [.14, .18], stripe: { color: "#f0a845", y: .98, h: .14 }, mask: "#191e24", nose: "#5d6771", brow: "#3c4a5e" },
+  },
 };
 
 // Where the raised pantograph meets the contact wire, and the widest and tallest a body may be: the Dutch loading
