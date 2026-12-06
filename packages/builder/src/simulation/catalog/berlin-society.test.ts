@@ -142,7 +142,9 @@ test("every other world relocates the same districts, households, places and res
     for (const home of base.teams.filter(isHousehold)) assert.equal(layout.places.get(home.id)?.district, home.parentId, world + " " + home.id);
     const { simfile, warnings } = compiled(project);
     assert.ok(utf8ByteLength(simfile) <= MAX_WORLD_UTF8_BYTES, world);
+    // Roman Empire runs no buses, trains or trams, and central Tokyo runs no street trams.
     if (world === "roman-empire") assert.ok(warnings.every((w) => /: no (bus|train|tram) route joins /.test(w)), warnings.join("\n"));
+    else if (world === "tokyo") assert.ok(warnings.every((w) => /: no tram route joins /.test(w)), warnings.join("\n"));
     else assert.deepEqual(warnings, [], world);
   }
 });
