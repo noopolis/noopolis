@@ -12,45 +12,45 @@ const K = new Uint32Array([
   0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ]);
 
-const H0: readonly [number, number, number, number, number, number, number, number] = [
-  0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
-];
+const H0_0 = 0x6a09e667, H0_1 = 0xbb67ae85, H0_2 = 0x3c6ef372, H0_3 = 0xa54ff53a;
+const H0_4 = 0x510e527f, H0_5 = 0x9b05688c, H0_6 = 0x1f83d9ab, H0_7 = 0x5be0cd19;
 const TWO_POW_53 = 2 ** 53;
 const encoder = new TextEncoder();
 const words = new Uint32Array(64);
-const digest = new Uint8Array(32);
-const digestView = new DataView(digest.buffer);
-let blockBuffer = new Uint8Array(128);
+const hashState = new Uint32Array(8);
+let blockBuffer = new Uint8Array(256);
+let blockView = new DataView(blockBuffer.buffer);
+let asciiBuffer = new Uint8Array(256);
 
 const rotr = (value: number, bits: number): number => (value >>> bits) | (value << (32 - bits));
 
-/** SHA-256 digest of `bytes` as a fresh 32-byte Uint8Array. */
-export function sha256Bytes(bytes: Uint8Array): Uint8Array {
-  const len = bytes.length;
+function sha256Core(bytes: Uint8Array, len: number): void {
   const padded = ((len + 9 + 63) >> 6) << 6;
-  if (padded > blockBuffer.length) blockBuffer = new Uint8Array(padded);
-  blockBuffer.set(bytes, 0);
+  if (padded > blockBuffer.length) {
+    blockBuffer = new Uint8Array(padded);
+    blockView = new DataView(blockBuffer.buffer);
+  }
+  blockBuffer.set(bytes.subarray(0, len), 0);
   blockBuffer[len] = 0x80;
   blockBuffer.fill(0, len + 1, padded);
-  const view = new DataView(blockBuffer.buffer, 0, padded);
   const bitLen = len * 8;
-  view.setUint32(padded - 8, Math.floor(bitLen / 0x100000000), false);
-  view.setUint32(padded - 4, bitLen >>> 0, false);
+  blockView.setUint32(padded - 8, Math.floor(bitLen / 0x100000000), false);
+  blockView.setUint32(padded - 4, bitLen >>> 0, false);
 
-  let [h0, h1, h2, h3, h4, h5, h6, h7] = H0;
+  let h0 = H0_0, h1 = H0_1, h2 = H0_2, h3 = H0_3, h4 = H0_4, h5 = H0_5, h6 = H0_6, h7 = H0_7;
   for (let offset = 0; offset < padded; offset += 64) {
-    for (let i = 0; i < 16; i++) words[i] = view.getUint32(offset + i * 4, false);
+    for (let i = 0; i < 16; i++) words[i] = blockView.getUint32(offset + i * 4, false);
     for (let i = 16; i < 64; i++) {
-      const w15 = words[i - 15] ?? 0, w2 = words[i - 2] ?? 0;
+      const w15 = words[i - 15]!, w2 = words[i - 2]!;
       const s0 = rotr(w15, 7) ^ rotr(w15, 18) ^ (w15 >>> 3);
       const s1 = rotr(w2, 17) ^ rotr(w2, 19) ^ (w2 >>> 10);
-      words[i] = ((words[i - 16] ?? 0) + s0 + (words[i - 7] ?? 0) + s1) >>> 0;
+      words[i] = (words[i - 16]! + s0 + words[i - 7]! + s1) >>> 0;
     }
     let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
     for (let i = 0; i < 64; i++) {
       const s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
       const ch = (e & f) ^ (~e & g);
-      const t1 = (h + s1 + ch + (K[i] ?? 0) + (words[i] ?? 0)) >>> 0;
+      const t1 = (h + s1 + ch + K[i]! + words[i]!) >>> 0;
       const s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
       const maj = (a & b) ^ (a & c) ^ (b & c);
       const t2 = (s0 + maj) >>> 0;
@@ -60,22 +60,45 @@ export function sha256Bytes(bytes: Uint8Array): Uint8Array {
     h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
     h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
   }
-  const out = [h0, h1, h2, h3, h4, h5, h6, h7];
-  for (let i = 0; i < 8; i++) digestView.setUint32(i * 4, out[i] ?? 0, false);
-  return digest.slice();
+  hashState[0] = h0; hashState[1] = h1; hashState[2] = h2; hashState[3] = h3;
+  hashState[4] = h4; hashState[5] = h5; hashState[6] = h6; hashState[7] = h7;
+}
+
+function encodeKey(key: string): { bytes: Uint8Array; len: number } {
+  const len = key.length;
+  if (len > asciiBuffer.length) asciiBuffer = new Uint8Array(Math.max(len, asciiBuffer.length * 2));
+  for (let i = 0; i < len; i++) {
+    const code = key.charCodeAt(i);
+    if (code >= 0x80) {
+      const encoded = encoder.encode(key);
+      return { bytes: encoded, len: encoded.length };
+    }
+    asciiBuffer[i] = code;
+  }
+  return { bytes: asciiBuffer, len };
+}
+
+/** SHA-256 digest of `bytes` as a fresh 32-byte Uint8Array. */
+export function sha256Bytes(bytes: Uint8Array): Uint8Array {
+  sha256Core(bytes, bytes.length);
+  const out = new Uint8Array(32);
+  const view = new DataView(out.buffer);
+  for (let i = 0; i < 8; i++) view.setUint32(i * 4, hashState[i]!, false);
+  return out;
 }
 
 /** Lowercase hex SHA-256 of UTF-8 text. */
 export function sha256Hex(text: string): string {
-  const bytes = sha256Bytes(encoder.encode(text));
+  const { bytes, len } = encodeKey(text);
+  sha256Core(bytes, len);
   let hex = "";
-  for (const byte of bytes) hex += byte.toString(16).padStart(2, "0");
+  for (let i = 0; i < 8; i++) hex += hashState[i]!.toString(16).padStart(8, "0");
   return hex;
 }
 
 /** One deterministic draw in [0, 1) from a stream key, matching Simfile's 53-bit SHA-256 draw. */
 export function drawUnitForStream(key: string): number {
-  const bytes = sha256Bytes(encoder.encode(key));
-  const leading = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getBigUint64(0, false);
-  return Number(leading >> 11n) / TWO_POW_53;
+  const { bytes, len } = encodeKey(key);
+  sha256Core(bytes, len);
+  return (hashState[0]! * 0x200000 + (hashState[1]! >>> 11)) / TWO_POW_53;
 }

@@ -2,7 +2,7 @@
 // Traits stay in Noopolis (decision 7): Simfile receives only genre-neutral instruments, access sets,
 // policies, cohorts, numeric parameters, anchors and goals (decisions 6 & 8).
 import type { SimAccessSet, SimCohort, SimInstrument, SimPolicy } from "../project/simfile.ts";
-import { drawMemberTraits, type DrawnMemberTraits } from "./draws.ts";
+import { drawMemberTraitsPrepared, prepareTraitCategories, type DrawnMemberTraits } from "./draws.ts";
 import {
   formatDurationMinutes,
   lowerDurationSpread,
@@ -134,17 +134,34 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
     }
   };
 
+  const preparedCategories = prepareTraitCategories(settings.categories ?? []);
   const compileLeaf = (leaf: ResolvedLeafGroup): void => {
-    const conditionalIds = leaf.activities.filter((a) => a.when !== undefined).map((a) => a.id);
+    const conditionalActivities = leaf.activities.filter((a) => a.when !== undefined);
+    const hasConditionals = conditionalActivities.length > 0;
+    const allActivityIds = leaf.activities.map((a) => a.id);
     const buckets = new Map<string, Bucket>();
     const modeVariants = new Map<string, number>();
 
     for (let i = 0; i < leaf.count; i++) {
-      const drawn = drawMemberTraits(settings, leaf, i, seed);
+      const drawn = drawMemberTraitsPrepared(preparedCategories, leaf, i, seed);
       const usePlanner = hasPlanner && drawn.usePlanner === true;
-      const activeIds = leaf.activities.filter((a) => matchesWhen(a, drawn)).map((a) => a.id);
-      const conditionalMatched = activeIds.filter((id) => conditionalIds.includes(id));
-      const modeKey = Object.entries(drawn.modes).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join(",");
+      let activeIds = allActivityIds;
+      const conditionalMatched: string[] = [];
+      if (hasConditionals) {
+        activeIds = [];
+        for (const activity of leaf.activities) {
+          if (matchesWhen(activity, drawn)) {
+            activeIds.push(activity.id);
+            if (activity.when !== undefined) conditionalMatched.push(activity.id);
+          }
+        }
+      }
+      const modeEntries = Object.entries(drawn.modes);
+      const modeKey = modeEntries.length === 0
+        ? ""
+        : modeEntries.length === 1
+          ? `${modeEntries[0]![0]}=${modeEntries[0]![1]}`
+          : modeEntries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join(",");
       if (modeKey && !modeVariants.has(modeKey)) modeVariants.set(modeKey, modeVariants.size + 1);
       const sig = `${usePlanner ? "1" : "0"}|${conditionalMatched.join(",")}|${modeKey}`;
       let bucket = buckets.get(sig);
