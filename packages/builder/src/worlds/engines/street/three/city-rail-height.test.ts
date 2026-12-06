@@ -330,7 +330,7 @@ describe("All five cities: drawn rail vehicles rest on real surfaces and undergr
       }
 
       assert.ok(surfaceSamples > 0, `${cityId}: sampled surface rail poses`);
-      if (cityId === "berlin" || cityId === "amsterdam" || cityId === "paris") {
+      if (cityId === "berlin" || cityId === "amsterdam" || cityId === "paris" || cityId === "tokyo") {
         assert.ok(undergroundSamples > 0, `${cityId}: sampled underground rail poses`);
       }
       assert.equal(
