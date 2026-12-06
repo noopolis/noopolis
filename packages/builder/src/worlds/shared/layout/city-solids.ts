@@ -5,9 +5,9 @@ import type { Point } from "./scene-camera.ts";
 import type { RobotHardware } from "./robot-hardware.ts";
 
 // A colour, or a luminaire that keeps its colour by day and emits light after dusk.
-export interface Lamp { hex: string; emissive: true }
+export interface Lamp { hex: string; emissive: true; selfLit?: true }
 export type Material = string | Lamp;
-export interface Paint { css: string; rgb: [number, number, number]; emissive: boolean }
+export interface Paint { css: string; rgb: [number, number, number]; emissive: boolean; selfLit?: true }
 // One polygon: its corners, paint, the design id it belongs to and the agent figure it draws.
 export interface MeshFace { points: Point[]; paint: Paint; owner: string | null; figure?: string; pavement?: boolean }
 // The faces of one owner and their box, for picking.
@@ -51,11 +51,19 @@ export interface CitySolids extends MeshSink {
 
 const colors = new Map<string, Paint>();
 const lamps = new Map<string, Lamp>();
-// A luminaire keeps its normal glass colour by day, and emits light after dusk.
+const selfLamps = new Map<string, Lamp>();
+// A luminaire keeps its normal glass colour by day, and emits warm lamplight after dusk.
 export function illuminated(hex: string, on = true): Material {
   if (!on) return hex;
   let lamp = lamps.get(hex);
   if (!lamp) lamps.set(hex, (lamp = { hex, emissive: true }));
+  return lamp;
+}
+// A self-coloured luminaire (aviation beacons, architectural uplights, cool-white observation windows) emits its own hue after dusk.
+export function selfLit(hex: string, on = true): Material {
+  if (!on) return hex;
+  let lamp = selfLamps.get(hex);
+  if (!lamp) selfLamps.set(hex, (lamp = { hex, emissive: true, selfLit: true }));
   return lamp;
 }
 // Seat lookup runs the same furnishing layout as the cutaway. A closed floor
@@ -66,13 +74,16 @@ export const anchorsOnly: MeshSink = Object.freeze({
 });
 function pigment(material: Material, light: number): Paint {
   const hex = typeof material === "string" ? material : material.hex, emissive = typeof material !== "string";
-  const key = hex + "/" + light + (emissive ? "/lamp" : "");
+  const own = typeof material !== "string" && !!material.selfLit;
+  const key = hex + "/" + light + (own ? "/self" : emissive ? "/lamp" : "");
   let paint = colors.get(key);
   if (!paint) {
     const n = parseInt(hex.slice(1), 16);
     const scaled = (v: number): number => Math.min(255, Math.round(v * light));
     const r = scaled(n >> 16), g = scaled((n >> 8) & 255), b = scaled(n & 255);
-    colors.set(key, (paint = { css: "rgb(" + [r, g, b].join(",") + ")", rgb: [r / 255, g / 255, b / 255], emissive }));
+    colors.set(key, (paint = own
+      ? { css: "rgb(" + [r, g, b].join(",") + ")", rgb: [r / 255, g / 255, b / 255], emissive, selfLit: true }
+      : { css: "rgb(" + [r, g, b].join(",") + ")", rgb: [r / 255, g / 255, b / 255], emissive }));
   }
   return paint;
 }
