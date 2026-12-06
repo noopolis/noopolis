@@ -142,6 +142,23 @@ export function drawBerlinLamp(
   box(2.08, 0.84, 0.18, 0.06, 0.18, IRON);
 }
 
+/** Berlin BAMAG U7 Gas-Aufsatzleuchte: sage-iron post, lyre fork, warm 4-mantle teardrop globe and green enamel hood. */
+export function drawBerlinGasLantern(
+  mesh: CitySolids,
+  base: readonly [number, number, number],
+  scale: number,
+): void {
+  const [x, y, z] = base;
+  const s = (v: number): number => v * scale;
+  const POST = "#68735e", HOOD = "#6e8c6b", IRON_BASE = "#3a4b46";
+  mesh.box(x, y, z, s(0.24), s(0.32), s(0.24), IRON_BASE);
+  mesh.box(x, y + s(0.32), z, s(0.11), s(1.72), s(0.11), POST);
+  mesh.box(x, y + s(2.04), z, s(0.24), s(0.08), s(0.08), POST);
+  mesh.box(x, y + s(2.12), z, s(0.22), s(0.28), s(0.22), illuminated("#ffd982"));
+  mesh.box(x, y + s(2.40), z, s(0.42), s(0.09), s(0.42), HOOD);
+  mesh.box(x, y + s(2.49), z, s(0.22), s(0.08), s(0.22), HOOD);
+}
+
 /** Iconic German BVG yellow round Haltestelle (H) stop pole with timetable box. */
 export function drawBerlinHaltestelle(m: CitySolids, px: number, pz: number): void {
   m.box(px, -0.02, pz, 0.22, 0.06, 0.22, BVG_DARK);

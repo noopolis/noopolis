@@ -180,6 +180,36 @@ export const TRAIN_SETS: Readonly<Record<TrainModel, TrainSet>> = {
     livery: { body: "#eef0f2", skirt: "#33373a", roof: "#8d949c", glass: "#1a1d21", door: "#c8102e", band: "#1b1f24",
       foot: "#00aa91", mask: "#1b1f24", nose: "#eef0f2", brow: "#6ec4e8" },
   },
+  // S-Bahn Berlin BR 481/482 Halbzug: 73.6 m in four cars, 3.00 m wide, 3.59 m tall, ochre upper body, ruby-red lower
+  // band, dark charcoal cab mask and third-rail pickup (no pantographs).
+  "sbahn-br481": {
+    model: "sbahn-br481", name: "S-Bahn Berlin BR 481", cars: 4, cab: 18.4, middle: 18.4, width: 3.0, height: 3.59,
+    underside: .46, floor: 1.0, rows: [[1.52, 2.58]], pitch: 1.85, pillar: .22,
+    doors: 2, doorInset: 3.2, doorWidth: 1.3, doorHeight: 1.95, nose: 1.4, form: "blunt", articulated: false, pivot: 2.4, wheelbase: 2.1, wheel: .41,
+    pantographs: [],
+    livery: { body: "#d9b566", skirt: "#2b2f33", roof: "#6b7075", glass: "#1d2228", door: "#b8252f", foot: "#b8252f",
+      stripe: { color: "#b8252f", y: .48, h: .92 }, mask: "#2b2f33", nose: "#b8252f", brow: "#2b2f33" },
+  },
+  // ODEG Siemens Desiro HC (RE1 Stadtbahn): 105.25 m in four cars, 2.82 m wide, 4.64 m tall double-deck regional
+  // express in slate grey with yellow and green accents.
+  "odeg-desiro-hc": {
+    model: "odeg-desiro-hc", name: "ODEG Desiro HC RE1", cars: 4, cab: 26.23, middle: 26.4, width: 2.82, height: 4.64,
+    underside: .52, floor: .78, rows: [[1.05, 1.85], [3.0, 3.85]], endRow: [1.95, 2.8], pitch: 2.0, pillar: .28,
+    doors: 2, doorInset: 4.2, doorWidth: 1.3, doorHeight: 2.0, nose: 2.4, form: "blunt", articulated: false, pivot: 2.6, wheelbase: 2.5, wheel: .45,
+    pantographs: [1],
+    livery: { body: "#3a3f45", skirt: "#262a2e", roof: "#6c7278", glass: "#182026", door: "#e8b923", foot: "#007a4d",
+      band: ["#1e2328", "#22272c"], pad: [.22, .22], stripe: { color: "#e8b923", y: 2.08, h: .24 }, mask: "#181c20", nose: "#e8b923", brow: "#007a4d" },
+  },
+  // DB Regio Twindexx Vario / KISS (RE2/RE7/RE8): 105.6 m in four double-deck cars, 2.82 m wide, 4.63 m tall,
+  // traffic-red body with light grey doors.
+  "db-twindexx": {
+    model: "db-twindexx", name: "DB Regio Twindexx", cars: 4, cab: 26.8, middle: 26.4, width: 2.82, height: 4.63,
+    underside: .54, floor: .78, rows: [[1.05, 1.85], [3.0, 3.85]], endRow: [1.95, 2.8], pitch: 2.05, pillar: .3,
+    doors: 2, doorInset: 4.3, doorWidth: 1.3, doorHeight: 2.0, nose: 2.2, form: "blunt", articulated: false, pivot: 2.6, wheelbase: 2.5, wheel: .45,
+    pantographs: [1],
+    livery: { body: "#c91f28", skirt: "#383c40", roof: "#787d82", glass: "#1a2026", door: "#ebedea", foot: "#474c52",
+      band: ["#1d2228", "#1d2228"], pad: [.18, .18], mask: "#1a1e22", nose: "#c91f28", brow: "#1a1e22" },
+  },
 };
 
 // Where the raised pantograph meets the contact wire, and the widest and tallest a body may be: the Dutch loading

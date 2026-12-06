@@ -159,10 +159,52 @@ export const PARIS_GROUND: GroundPalette = {
   groove: GROOVE,
 };
 
+// Berlin ground palette measured from docs/cities/berlin/colours.md: Berliner Gehwegplatten, grey asphalt,
+// granite cobble plazas, deeper Spree green-teal water, Tiergarten linden/chestnut greens and pale granite platforms.
+export const BERLIN_GROUND: GroundPalette = {
+  land: look("#a6a197", Surface.plain),
+  water: look("#34565a", Surface.water),
+  quayShadow: look("#1e3033", Surface.water),
+  coping: look("#9e998e", Surface.coping),
+  cover: {
+    square: look("#b8b3a8", Surface.setts),
+    parking: look("#5f6469", Surface.asphalt),
+    grass: look("#5d7f46", Surface.grass),
+    garden: look("#557842", Surface.grass),
+    trees: look("#48673a", Surface.woods),
+    flowerbed: look("#5e4b3a", Surface.bed),
+    playground: look("#c4b28e", Surface.gravel),
+    pitch: look("#4f8a43", Surface.grass),
+    platform: look("#c8c4bc", Surface.slabs),
+    pier: look("#7d6854", Surface.planks),
+    bridge: look("#9c9589", Surface.slabs),
+    construction: look("#9f9076", Surface.gravel),
+  },
+  sidewalk: look("#cfc9bc", Surface.slabs),
+  kerb: look("#b8b4aa", Surface.kerb),
+  footway: look("#c4beb2", Surface.slabs),
+  parkPath: look("#bfb299", Surface.gravel),
+  steps: look("#a8a399", Surface.slabs),
+  cycle: look("#a14c3e", Surface.cycle),
+  clinker: look("#787672", Surface.setts),
+  service: look("#72706d", Surface.setts),
+  pedestrian: look("#b5afa4", Surface.setts),
+  asphalt: look("#5e646a", Surface.asphalt),
+  busway: look("#666b70", Surface.asphalt),
+  deck: look("#948e84", Surface.slabs),
+  tramBed: look("#85817a", Surface.slabs),
+  ballast: look("#7a736b", Surface.gravel),
+  pit: look("#4c3e30", Surface.pit),
+  paint: PAINT,
+  steel: STEEL,
+  groove: GROOVE,
+};
+
 const PALETTES: Readonly<Record<string, GroundPalette>> = {
   amsterdam: AMSTERDAM_GROUND,
   florence: FLORENCE_GROUND,
   paris: PARIS_GROUND,
+  berlin: BERLIN_GROUND,
 };
 
 /** The ground palette for a real city, defaulting to Amsterdam's. */
