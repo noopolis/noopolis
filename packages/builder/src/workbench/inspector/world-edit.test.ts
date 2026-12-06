@@ -58,3 +58,15 @@ test("clearing a district override in the form clears it, and clearing the group
   assert.equal(resolvedLayout(s, saved), "city");
   validateSociety(s);
 });
+
+test("the society form lays a real-city world onto one of its areas, or back onto the whole map, and keeps a drawn one", () => {
+  const s = canalWard(6);
+  applyWorldEdit(s, s, custom({ blueprint: "amsterdam", mapArea: "jordaan" }));
+  assert.deepEqual(s.mapArea, { area: "jordaan" });
+  validateSociety(s);
+  s.mapArea = { polygon: [[52.37, 4.88], [52.38, 4.88], [52.38, 4.89]] };
+  applyWorldEdit(s, s, custom({ blueprint: "amsterdam", mapArea: "drawn" }));
+  assert.ok(s.mapArea && "polygon" in s.mapArea);
+  applyWorldEdit(s, s, custom({ blueprint: "amsterdam", mapArea: "" }));
+  assert.equal(s.mapArea, undefined);
+});

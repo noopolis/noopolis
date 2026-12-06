@@ -18,6 +18,7 @@ function worldOf(f: FormData, behavior: boolean, district: boolean): WorldEdit {
   return {
     blueprint: textValue(f, "blueprint"), layout: textValue(f, "worldLayout"), skin: textValue(f, "sceneRenderer"),
     ...(behavior && { behavior: textValue(f, "behavior") }),
+    ...(f.has("mapArea") && { mapArea: textValue(f, "mapArea") }),
     ...(district && { district: { realmId: textValue(f, "districtRealm"), polityId: textValue(f, "districtPolity"),
       layout: textValue(f, "districtLayout"), skin: textValue(f, "districtSkin"), behavior: textValue(f, "districtBehavior") } }),
   };
@@ -52,7 +53,7 @@ export function societyForm(
       <Field title="Society name" name="name" value={s.name} required />
       <Field title="Description" name="description" value={s.description} area />
       <WorldFields blueprint={s.blueprint} layout={ownLayout(s, s)} skin={chosenSkin(s)} behavior={s.behavior}
-        inherited={inheritedWorld(s, null)} nested={false} />
+        inherited={inheritedWorld(s, null)} nested={false} mapArea={s.mapArea} />
       <SelectField title="City landscape" name="cityLandscape" choices={landscapes} value={s.cityLandscape || "canal"} />
       <PromptField file="TEAM.md" name="prompt" value={s.prompt} generated={generated} />
     </>,

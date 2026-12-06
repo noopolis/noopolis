@@ -4,10 +4,10 @@
 import * as React from "react";
 import {
   blueprintRegistry, districtRecord, layoutEngine, minuteOf, placeAffordanceKinds, placeApparatusKinds, placeNeeds, rendererRegistry,
-  type PlaceAffordance, type Society, type Team,
+  type MapArea, type PlaceAffordance, type Society, type Team,
 } from "@noopolis/model";
 import type { Choices } from "../../ui/components.ts";
-import { behaviors, blueprints, layouts, skins } from "../../worlds/contract/index.ts";
+import { behaviors, blueprints, layouts, mapAreas, skins } from "../../worlds/contract/index.ts";
 import { SkinSample } from "./SkinSample.tsx";
 
 function Select({ title, name, value, choices, onChange }: {
@@ -21,6 +21,17 @@ function Select({ title, name, value, choices, onChange }: {
   </label>;
 }
 
+// Where on a real city's map the society is laid out: the whole map at its real addresses, or one of the city's
+// areas, its places then taking buildings there by kind and size (docs/cities.md).
+function MapAreaField({ layout, area }: { layout: string; area: MapArea | undefined }): React.JSX.Element | null {
+  const areas = mapAreas(layout);
+  if (!areas.length) return null;
+  const choices: Choices = [["", "Whole map (real addresses)"], ...areas.map((each): [string, string] => [each.id, each.name]),
+    ...area && "polygon" in area ? [["drawn", "Drawn area"] as [string, string]] : []];
+  const [value, setValue] = React.useState(area ? "area" in area ? area.area : "drawn" : "");
+  return <Select title="Map area" name="mapArea" value={value} choices={choices} onChange={setValue} />;
+}
+
 export interface WorldFieldsProps {
   blueprint: string | undefined;
   layout: string | undefined;
@@ -30,10 +41,12 @@ export interface WorldFieldsProps {
   // The layout and skin the node shows when it names none: its parent's, or the project's default.
   inherited: { layout: string; skin: string };
   nested: boolean;
+  // The project's area of its real city: shown when the layout is a real city's.
+  mapArea?: MapArea | undefined;
 }
 
 // A world preset sets the layout and skin selects to its bundle; changing either one makes the world custom.
-export function WorldFields({ blueprint, layout, skin, behavior, inherited, nested }: WorldFieldsProps): React.JSX.Element {
+export function WorldFields({ blueprint, layout, skin, behavior, inherited, nested, mapArea }: WorldFieldsProps): React.JSX.Element {
   const [state, setState] = React.useState({ blueprint: blueprint ?? "", layout: layout ?? "", skin: skin ?? "" });
   const shownSkin = state.skin || inherited.skin;
   const engine = rendererRegistry.get(shownSkin)?.engine;
@@ -56,6 +69,7 @@ export function WorldFields({ blueprint, layout, skin, behavior, inherited, nest
     <Select title="Skin (looks only)" name="sceneRenderer" value={state.skin} choices={skinChoices}
       onChange={(value) => setState({ ...state, skin: value, blueprint: "" })} />
     <SkinSample skin={shownSkin} layout={shownLayout} />
+    {!nested && <MapAreaField layout={shownLayout} area={mapArea} />}
     {behavior !== null && <Select title="Behavior" name="behavior" value={behavior ?? ""}
       choices={nested ? [["", "Inherit from parent"], ...behaviors.choices.slice(1)] : behaviors.choices} />}
   </fieldset>;

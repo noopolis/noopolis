@@ -10,6 +10,7 @@ import {
   streetLayoutHeavy as layoutHeavy, streetLayoutParts as layoutParts, streetSceneModel as sceneModel,
 } from "../engines/street/layout/street-paths-context.ts";
 import type { StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter } from "../engines/street/layout/street-paths-context.ts";
+import { cityOfLayout } from "../engines/street/layout/city-registry.ts";
 import { transitCapacity as capacity } from "../engines/street/layout/street-transit-capacity.ts";
 import type { TransitCapacity } from "../engines/street/layout/street-transit-capacity.ts";
 import { plottedLandGrounded as landGrounded, type PlottedCity } from "../engines/street/layout/street-transit-hub.ts";
@@ -26,6 +27,10 @@ export const neighborhoodScene: SceneBuilder = neighborhood;
 export const romanEmpireScene: (project: Society, furniture?: boolean) => StreetScene = romanEmpire;
 export const streetSceneModel: (skin: string) => SceneBuilder | undefined = sceneModel;
 export const streetContext: (project: Society) => StreetContextReader = context;
+/** The areas a society can be laid onto on a layout's real city (its districts and neighbourhoods), or none. */
+export const mapAreas = (layout: string | undefined): { id: string; name: string }[] =>
+  (cityOfLayout(layout)?.areas ?? []).filter((area) => area.role === "district" || area.role === "neighbourhood")
+    .map(({ id, name }) => ({ id, name }));
 // A real-map layout (Amsterdam) needs its map, a lazy chunk in browsers: await loadStreetData before laying it out.
 export const loadStreetData: (project: Society) => Promise<void> = loadData;
 export const streetDataReady: (project: Society) => boolean = dataReady;

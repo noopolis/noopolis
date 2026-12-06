@@ -12,6 +12,9 @@ export interface WorldEdit {
   skin: string;
   // A behavior reference, or empty for the parent's (the project's: today's defaults). Undefined leaves it.
   behavior?: string | undefined;
+  // The project's area of its real city (an area id), empty for the whole map, "drawn" to keep a drawn polygon.
+  // Undefined leaves it.
+  mapArea?: string | undefined;
   // The district record of a district group. Undefined leaves it.
   district?: DistrictEdit | undefined;
 }
@@ -31,6 +34,10 @@ export function applyWorldEdit(s: Society, node: Society | Team, edit: WorldEdit
     else delete (node as Team).behavior;
   }
   if (edit.district && !isProject(s, node)) editDistrict(s, node.id, edit.district);
+  if (edit.mapArea !== undefined && isProject(s, node) && edit.mapArea !== "drawn") {
+    if (edit.mapArea) s.mapArea = { area: edit.mapArea };
+    else delete s.mapArea;
+  }
 }
 
 /** Whether the form shows a group's district fields: a district landmark or a circle of places. */
