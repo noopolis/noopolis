@@ -3,6 +3,7 @@ import { isView, viewWindow, type ViewWindow } from "./city-weather-lattice.ts";
 import { rainField, type RainField } from "./city-weather-rain.ts";
 import { createSky, type Sky, type SkyFrame, type SkyWeather } from "./city-weather-sky.ts";
 import { clamp, seeded, type WeatherScene, type WeatherState, type WeatherStream } from "./city-weather-geometry.ts";
+import type { SunLight } from "./city-lighting.ts";
 import type { Bounds } from "./scene-camera.ts";
 
 export type { SkyFrame } from "./city-weather-sky.ts";
@@ -28,6 +29,7 @@ export interface WeatherFrame {
   rainTime?: number | undefined;
   tick?: number | undefined;
   daylight?: { light?: number | undefined } | null | undefined;
+  sun?: SunLight | undefined;
 }
 
 export interface WeatherStreams {
@@ -84,7 +86,7 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
   // The levels the puddles and leaves read: the wettest ground and rain on the map, the wind and sun.
   const levels: WeatherState = { cloud: 0, rain: 0, wet: 0, sun: 0, wind: 0, direction: 0 };
   const result: WeatherStreams = { clouds: undefined, rain: undefined, ground: undefined, sky: undefined };
-  const seen = new Float64Array(27);
+  const seen = new Float64Array(30);
   let last = NaN, known = false;
   // True when nothing the weather reads changed since the last call.
   function same(values: readonly number[]): boolean {
@@ -93,7 +95,7 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
     known = true;
     return same;
   }
-  const values: number[] = new Array<number>(27).fill(0);
+  const values: number[] = new Array<number>(30).fill(0);
   // Eases the levels toward a reading; the share of the way they moved (1 after a jump in time).
   function ease(t: number, w: WeatherState, light: number): number {
     const angle = w.direction * Math.PI / 180, wx = Math.sin(angle), wz = -Math.cos(angle), step = t - last;
@@ -117,8 +119,12 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
     values[7] = w.wind; values[8] = w.direction; values[9] = view.x0; values[10] = view.x1; values[11] = view.z0; values[12] = view.z1;
     values[13] = view.across; values[14] = cam?.scale ?? 0;
     readingValues(w, values, 15);
+    values[27] = frame.sun?.elevation ?? -999;
+    values[28] = frame.sun?.azimuth ?? -999;
+    values[29] = frame.sun?.golden ?? -1;
     if (same(values)) return result;
     const k = ease(t, w, light);
+    eased.solar = frame.sun;
     sky ??= createSky(scene, unit);
     result.sky = sky.update(t, eased, w, k);
     const map = sky.map, wind = gusting(w, rainT), angle = w.direction * Math.PI / 180, wx = Math.sin(angle), wz = -Math.cos(angle);

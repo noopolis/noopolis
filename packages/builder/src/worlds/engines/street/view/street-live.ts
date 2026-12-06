@@ -2,13 +2,15 @@ import { streetLocator } from "../../../shared/layout/live-anchors.ts";
 import { housePhase, type HousePhase } from "../../../shared/layout/house-routines.ts";
 import type { Anchor, ResolveSite } from "../../../shared/layout/live-anchor-types.ts";
 import { footFlowState } from "../../../shared/view/street-foot-flow.ts";
-import { sceneArchitecture, type Society } from "@noopolis/model";
+import { DEFAULT_CLIMATE_DAY, sceneArchitecture, sceneLayout, type Society } from "@noopolis/model";
 import { smooth } from "../../../contract/live-frame.ts";
 import { liveLayer, type LiveLayer } from "../../../shared/view/live-layer.ts";
 import { createWalkGaitTracker } from "../../../shared/layout/walk-gait.ts";
 import { atSeat } from "../../../shared/layout/live-pose.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
-import type { CityLight } from "../../../shared/layout/city-lighting.ts";
+import type { CityLight, SunContext } from "../../../shared/layout/city-lighting.ts";
+import { cityUtcOffsetMinutes } from "../../../shared/layout/sun-position.ts";
+import { cityById, cityOfProject } from "../layout/city-registry.ts";
 import { cityMesh, type CityMesh } from "../../../shared/three/city-mesh.ts";
 import { liftCabSolids } from "../../../shared/layout/vertical-links.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
@@ -84,11 +86,23 @@ export interface StreetLive {
   dispose(): void;
 }
 
+function streetSunContext(project: Society, mapCity?: string): SunContext {
+  const city = (mapCity ? cityById(mapCity) : undefined) ?? cityOfProject(project);
+  const rawDay = project.liveWeather?.day;
+  const day = (typeof rawDay === "number" && Number.isFinite(rawDay) ? rawDay : DEFAULT_CLIMATE_DAY) + 1;
+  if (city) {
+    const [lat, lon] = city.definition.map.origin;
+    return { lat, lon, dayOfYear: day, utcOffsetMinutes: cityUtcOffsetMinutes(city.id, lon) };
+  }
+  if (sceneLayout(project) === "roman-empire") return { lat: 41.9028, lon: 12.4964, dayOfYear: day, utcOffsetMinutes: 60 };
+  return { lat: 52.3731, lon: 4.8929, dayOfYear: day, utcOffsetMinutes: 60 };
+}
+
 // The street engine keeps its own camera and scene. This adapter says where its places are,
 // which seated figures a live agent replaces, and where the weather has to stay outside.
 
 export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite): StreetLive {
-  const layer = liveLayer(canvas, project), lookup = streetLocator(city, project, resolve);
+  const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity)), lookup = streetLocator(city, project, resolve);
   // The floors people stay on and the ground the weather falls on are worked out while the page is idle, so the first
   // frame finds them ready.
   let surface: ReturnType<typeof streetWeatherSurface> | undefined;
@@ -291,8 +305,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       }
       // A resident stands about 1.75 m tall, so the scene's resident scale gives metres per unit.
       if (frame.weather) weather ??= createCityWeather({ ...weatherSurface(), seed: project.id, unit: 1.75 / scale });
-      const weathered = frame.weather && weather ? weather(frame, camera) : null;
-      const lamps = streetLamps(frame.daylight);
+      const weathered = frame.weather && weather ? weather({ ...frame, sun: layer.lighting.sun }, camera) : null;
+      const lamps = streetLamps(layer.lighting.sun ? { light: 1 - layer.lighting.glow } : frame.daylight);
       if (!weathered && !lamps.count) return null;
       air.clouds = weathered?.clouds; air.rain = weathered?.rain; air.ground = weathered?.ground; air.sky = weathered?.sky;
       air.lamps = lamps.count ? lamps : undefined;
