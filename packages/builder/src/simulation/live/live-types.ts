@@ -82,6 +82,12 @@ export interface FrameVehicle extends Journey {
 
 export type CrowdSample = LiveCrowdSample;
 
+export interface SessionTrafficMeta {
+  readonly driveSide: "left" | "right";
+  readonly signals: readonly SessionTrafficSignalMeta[];
+  readonly places: Readonly<Record<string, SessionTrafficPlaceMeta>>;
+}
+
 export interface LiveFrame {
   tick: number;
   loop: number;
@@ -91,6 +97,7 @@ export interface LiveFrame {
   fidelity?: LiveFidelity | undefined;
   seeking?: LiveSeekState | undefined;
   parkedAt?: Record<string, Record<string, number>> | undefined;
+  traffic?: SessionTrafficMeta | undefined;
   weather?: LiveWeather | undefined;
   physicalWalk?: true;
   roadSections?: string[];
