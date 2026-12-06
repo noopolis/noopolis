@@ -22,6 +22,8 @@ Cities sit beside the registry's entry kinds but are not Library entries: a city
 
 ### city.json
 
+Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
+
 ```json
 {
   "format": "noopolis.city.v1",
@@ -37,8 +39,8 @@ Cities sit beside the registry's entry kinds but are not Library entries: a city
     "clip": { "hull": { "waterways": ["Singelgracht", "Lijnbaansgracht"], "points": [[52.3812, 4.88], [52.3812, 4.915]], "grow": 18 } },
     "maxBytes": 3000000
   },
-  "arrival": [52.37829, 4.89938],
-  "numbering": [52.38173, 4.8929],
+  "arrival": [52.377888, 4.900451],
+  "numbering": [52.381727, 4.8929],
   "quarters": [[52.3757, 4.8795]],
   "labels": { "aliases": { "Nationale Opera en Ballet": "Stopera · Stadhuis en Opera" }, "skip": "^(gebouw|parking)\\b" },
   "anchors": { "oude-kerk": { "building": "Oude Kerk" }, "dam-square": { "cover": "Dam" }, "cafe-t-mandje": { "street": "Zeedijk", "number": 63 } },
@@ -52,7 +54,7 @@ Cities sit beside the registry's entry kinds but are not Library entries: a city
   "transport": {
     "tram": true,
     "bus": true,
-    "trains": { "from": [52.3738, 4.8718], "to": [52.3709, 4.9363], "count": 3, "headway": 120,
+    "trains": { "from": [52.3731, 4.890783], "to": [52.3731, 4.907719], "count": 3, "headway": 120,
       "rotations": [["intercity", "high-speed", "intercity", "sprinter"]] }
   },
   "night": { "windows": [{ "streets": ["Oudezijds Achterburgwal"], "uses": ["house", "shop"] }] }
@@ -74,7 +76,7 @@ Cities sit beside the registry's entry kinds but are not Library entries: a city
   from (Amsterdam numbers from the IJ). `quarters`: where a society's districts settle, in the order they are met,
   when the city has no area of their id. Points in the configuration snap to the map's tenth-of-a-unit grid.
 - `labels`: the names people use where the map's differ (`aliases`) and the mapped names a visitor would not look
-  for (`skip`, a regular expression), for the map's landmark labels.
+  for (`skip`, a regular expression, case-insensitive), for the map's landmark labels.
 - `anchors`: places of the city's reference society at their real addresses: a named building, a named open space
   (`cover`) or a house number on a named street. Any other place with an address in its description
   ("Singel 140") is found there; the rest take a free building of the right kind near their district.
@@ -82,12 +84,12 @@ Cities sit beside the registry's entry kinds but are not Library entries: a city
   `builtBefore` (the mapped year), `yearUnknown`, `maxWidth` (metres, the footprint's short side),
   `minDepthRatio` (long side over short), `uses` (mapped building uses), `districts` (area ids). A program is a
   room program in code (`narrow-house`, `flats`); `shower` adds the shower room to each flat. A building that
-  matches none keeps the plain flats. The finishes are the skin's, by typology id.
+  matches none keeps the plain flats. The finishes are the skin's, by typology id (`layout/city-home-finishes.ts`).
 - `landmarks`: landmark area ids to bespoke builders (`<city>/<name>`, registered in code). The landmark's name in
   `areas.geo.json` is the mapped name the builder is found by.
 - `transport`: `tram` joins the mapped tram stops nearest each district along the real tracks; `bus` takes the
   mapped bus or tram stop nearest each district on a drivable street; `trains` run through the main station on the
-  real tracks, from the track ends west of `from` to those east of `to`, `count` at a time, each `headway` seconds
+  real tracks, from the track ends west of `from`'s longitude to those east of `to`'s, `count` at a time, each `headway` seconds
   apart, their services in `rotations`. Vehicle looks and liveries are the skin's (`transport`).
 - `night.windows`: the city's signature light: ground floors of buildings of `uses` fronting the `streets` (the
   whole street) or `stretches` (`{ "street", "northOf": [cross streets] }` or
@@ -113,8 +115,13 @@ settles in the area of its id, and a transplanted society is laid out inside one
 node packages/builder/scripts/city-map-fetch.ts <id>     # Overpass into .local/osm/<id>/ (once)
 node --conditions=noopolis-source packages/builder/scripts/city-map-bake.ts <id>     # writes map.json, settled.json
 node --conditions=noopolis-source packages/builder/scripts/city-map-settle.ts <id>   # settled.json alone
-pnpm city:verify <id>                                    # the fidelity checklist, pass or fail per line
+pnpm city:verify <id> [--browser]                        # the fidelity checklist, pass or fail per line
 ```
+
+The verifier marks each line `[pass]`, `[FAIL]` (with what it measured), `[look]` (a person compares a screenshot
+with references) or `[run]` (the city's `<id>-load-budget-browser.test.ts` and `<id>-long-tasks-browser.test.ts`,
+which `--browser` runs against the static build). It exits 1 on any failure; `city-verify.test.ts` holds Amsterdam
+to it.
 
 The app never calls OpenStreetMap. Keep the ODbL credit (`attribution` in the baked file) shown over the view.
 
@@ -143,9 +150,10 @@ district's share of the area. The result is deterministic: the same society, cit
 ## Adding a city
 
 1. Make the folder: `city.json`, `areas.geo.json` (extent, districts, landmarks).
-2. Register it: one line each in `layout/city-registry.ts` (its configuration), `layout/city-maps-node.ts` and
-   `layout/city-maps-browser.ts` (its baked files; browsers fetch each city's map as its own chunk), a layout rule
-   in `@noopolis/model` (`layouts.ts`) and a `layouts/<id>` registry entry.
+2. Register it: a line in `layout/city-registry.ts` (its configuration and areas), a three-line
+   `layout/city-map-files-<id>.ts` (its baked files) named in `layout/city-maps-node.ts` and
+   `layout/city-maps-browser.ts` (browsers fetch each city's map as a chunk of its own), a layout rule in
+   `@noopolis/model` (`layouts.ts`) and a `layouts/<id>` registry entry.
 3. Fetch and bake, then add the climate preset, the skin and the behavior it names.
 4. Write the bespoke landmark builders and register them (`layout/city-landmark-builders.ts`).
 5. Run `pnpm city:verify <id>` until every machine line passes, then take the screenshots it lists.
