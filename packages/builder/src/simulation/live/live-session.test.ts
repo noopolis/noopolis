@@ -13,7 +13,7 @@ import { configureWeather } from "../world/index.ts";
 import { frameTransition } from "./live-motion.ts";
 import { validateSociety } from "@noopolis/model";
 import type { Person, Society, Trip } from "@noopolis/model";
-import type { LiveSession, LiveStep } from "./live-runtime.ts";
+import { openLiveSession, type LiveSession, type LiveStep } from "./live-runtime.ts";
 import type { BrowserOrganization, FrameAgent, LiveFrame, SessionInput } from "./live-types.ts";
 
 interface RoomReader { read(agent: string, room: { network: string; room: string }): { messages: { from: string }[] } }
@@ -324,4 +324,53 @@ test("the bundled browser engine runs Simfile 0.2 actors and access sets and ref
     }),
   };
   assert.throws(() => projectFiles(empty), /Add the agents named in this simulation/);
+});
+
+test("service transit trips keep their transit mode instead of being overwritten by a walk movement profile", () => {
+  const input: SessionInput = {
+    world: stringify({
+      simfile_version: "0.2",
+      name: "paris-transit-mode",
+      world: { id: "paris-transit-mode" },
+      clock: { seed: "1", tick: "5s", sim_per_tick: "5s" },
+      places: { "champ-de-mars": { label: "Champ de Mars" }, "home-blanchard": { label: "Blanchard household" } },
+      presence: { "jacques-blanchard": "champ-de-mars" },
+    }),
+    manifests: {},
+    seed: "1",
+    organizationRoot: "",
+    publicVariables: [],
+    places: { "champ-de-mars": { label: "Champ de Mars" }, "home-blanchard": { label: "Blanchard household" } },
+    minutesPerTick: 5 / 60,
+    cohortIds: ["day-commuters-planner", "curb-errands"],
+    settings: { version: 1, warnings: [], world: "Simfile", ticks: 2, worldOnly: true, startMinute: 480 },
+  };
+  const session = openLiveSession(input, {
+    createBrowserWorld: () => ({
+      tick: 0, done: false, warnings: [], scheduleNavigation: () => {},
+      step: () => ({
+        tick: 1, sim_time: 5, events: [],
+        sample: {
+          tick: 1, sim_time: 5, variables: {}, occupancy: {},
+          transit: [
+            {
+              agent: "day-commuters-planner.127", from: "champ-de-mars", to: "home-blanchard", route: "c80",
+              mode: "bus", profile: "walk", service: "bus-line/society-paris", board: "bus/champs-elysees-eiffel",
+              alight: "bus/ile-de-la-cite", stage: "access", stageProgress: 0, ticksRemaining: 100, progress: 0,
+            },
+            {
+              agent: "curb-errands.1", from: "champ-de-mars", to: "home-blanchard",
+              mode: "walk", profile: "car", ticksRemaining: 50, progress: 0.2,
+            },
+          ],
+        },
+      }),
+    }),
+    createBrowserOrganization: () => { throw Error("unused"); },
+  });
+  const step = session.step();
+  const busRider = step.frame.agents.find((a) => a.id === "day-commuters-planner.127");
+  assert.equal(busRider?.mode, "bus");
+  const driver = step.frame.agents.find((a) => a.id === "curb-errands.1");
+  assert.equal(driver?.mode, "car");
 });
