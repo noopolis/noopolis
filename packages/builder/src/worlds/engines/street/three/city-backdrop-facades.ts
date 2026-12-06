@@ -4,7 +4,7 @@ import type { MapBuilding } from "../layout/city-map-data.ts";
 import { FacadeStyle, packFacade, type FacadeStyleId } from "../../../shared/three/facade-shader.ts";
 
 // The target bay width in units for each style, and the narrowest wall that gets windows at all.
-const BAY: Record<FacadeStyleId, number> = { 0: 1, 1: 1.05, 2: 1.05, 3: 1.25, 4: 2.3, 5: 0.75, 6: 2.6 };
+const BAY: Record<FacadeStyleId, number> = { 0: 1, 1: 1.05, 2: 1.05, 3: 1.25, 4: 2.3, 5: 0.75, 6: 2.6, 7: 1.35 };
 const NARROWEST = 0.7;
 // Small houses (canal houses) get their bays from the house target; larger ones space them a little wider.
 const SMALL_HOUSE = 140, LARGE_BAY = 1.25;

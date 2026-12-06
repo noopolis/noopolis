@@ -12,7 +12,7 @@ export const facadeFloats = 10;
 export const facadeLayout = [["position", 3], ["color", 3], ["facade", 4]] as const;
 
 // How a wall's windows are laid out. Blank walls (party walls, ruins) show the plain wall.
-export const FacadeStyle = { blank: 0, house: 1, shop: 2, block: 3, church: 4, boat: 5, works: 6 } as const;
+export const FacadeStyle = { blank: 0, house: 1, shop: 2, block: 3, church: 4, boat: 5, works: 6, curtain: 7 } as const;
 export type FacadeStyleId = (typeof FacadeStyle)[keyof typeof FacadeStyle];
 
 export interface FacadeCode {
@@ -119,7 +119,8 @@ void main(){
     fragColor=vec4(skyTint(outColor),opacity);return;
   }
   bool house=style<3.5;
-  float ground=style>5.5?1.6:1.65,storey=style>5.5?1.6:1.3;
+  bool curtain=style>6.5;
+  float ground=style>5.5&&!curtain?1.6:1.65,storey=style>5.5&&!curtain?1.6:1.3;
   float k=0.,y0=0.,h=roof;
   if(style<3.5||style>5.5){
     k=up<ground?0.:1.+floor((up-ground)/storey);
@@ -139,23 +140,26 @@ void main(){
     hw=min(.4,.28*bay);lo=1.;hi=min(roof-1.,8.);arch=true;
   }else if(style<5.5){
     hw=min(.17,.3*bay);lo=roof-.5;hi=roof-.22;
-  }else{
+  }else if(style<6.5){
     hw=min(.6,.36*bay);lo=.55;hi=1.15;
+  }else{
+    hw=.44*bay;lo=k<.5?.12:.22;hi=k<.5?1.46:1.06;
   }
   if(door){lo=0.;hi=1.3;hw=min(.24,.3*bay);}
   vec2 gu=vec2(dFdx(along),dFdy(along)),gr=vec2(dFdx(roof),dFdy(roof));
   float slope=dot(gu,gu)>1e-12?clamp(dot(gr,gu)/dot(gu,gu),-8.,8.):0.;
   float roofHere=roof+(col+.5-along)*slope-abs(slope)*hw/bay;
-  bool shows=hi>lo+.15&&y0+hi+(house?.22:.12)<=roofHere&&(style<5.5||rand(seed,col,k)<.55)&&(style!=5.||roof>.55);
+  bool shows=hi>lo+.15&&y0+hi+(house?.22:.12)<=roofHere&&(style<5.5||curtain||rand(seed,col,k)<.55)&&(style!=5.||roof>.55);
   float wx=fwidth(along)*bay+1e-4,wy=fwidth(up)+1e-4;
   float share=.35+.2*rand(seed,1.,1.)+.3*(rand(seed,k,7.)-.5);
   if(style>1.5&&style<2.5&&k<.5)share=.85;
-  if(style>3.5)share=style<4.5?.3:style<5.5?.55:.2;
+  if(style>3.5)share=style<4.5?.3:style<5.5?.55:curtain?(k<.5?.72:.42+.2*rand(seed,k,13.)):.2;
   bool lit=rand(seed,col,k)<share&&!door;
   bool redLit=red&&k<.5&&house&&!door;
   vec3 warm=mix(vec3(1.,.74,.4),vec3(1.,.9,.72),rand(seed,col,k+31.))*(.82+.18*rand(seed,col,k+57.));
   vec3 day=vec3(.11,.135,.17)+.08*clamp((y-lo)/max(hi-lo,.01),0.,1.);
   if(style>3.5&&style<4.5)day=vec3(.1,.09,.12);
+  if(curtain)day=vec3(.14,.19,.26)+.09*clamp((y-lo)/max(hi-lo,.01),0.,1.);
   vec3 glow=lit?warm:vec3(0.);
   if(style>3.5&&style<4.5)glow*=.55;
   // Accent windows keep Amsterdam's exact reds and tint them by the city's accent.
@@ -167,9 +171,9 @@ void main(){
     dayGlass+=sunColor*(.08+.18*sunGrade.y)*sunFace*shadowVis*(1.-nightGlow);
   }
   vec3 glass=mix(dayGlass,glow,lit||redLit?nightGlow:0.);
-  vec3 trim=sunShadeWith((house?vec3(.86,.84,.78):vec3(.32,.31,.3))*shade,sunFace,shadowVis);
+  vec3 trim=sunShadeWith((house?vec3(.86,.84,.78):curtain?vec3(.24,.27,.31):vec3(.32,.31,.3))*shade,sunFace,shadowVis);
   if(door)glass=sunShadeWith(vec3(.16,.2,.15)*shade,sunFace,shadowVis);
-  float f=.055;
+  float f=curtain?.032:.055;
   float outer=0.,pane=0.,sill=0.;
   if(shows){
     if(arch){
