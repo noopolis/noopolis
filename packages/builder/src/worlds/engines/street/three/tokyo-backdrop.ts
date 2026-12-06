@@ -1,0 +1,325 @@
+// Tokyo backdrop architectural dressing: tiled and panelled wall palettes by zone, pitched kawara roofs with
+// white ridge mortar on older wooden backstreet houses, rooftop parapets, water tanks (koka-suiso), AC banks,
+// penthouses, rooftop billboards, exterior slab ledges, steel balconies with hanging laundry, external stairs,
+// shopfronts (awnings, noren, konbini, lit windows) and stacked tate-kanban signs.
+import type { Point2 } from "../../../shared/layout/street-paths-graph.ts";
+import { inFootprint, orientedBox } from "../../../shared/layout/footprint-geometry.ts";
+import { FacadeStyle, type FacadeStyleId } from "../../../shared/three/facade-shader.ts";
+import type { MapBuilding } from "../layout/city-map-data.ts";
+import { classifyTokyoBuilding, type TokyoBuildingProfile } from "../layout/tokyo-building-kind.ts";
+import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
+import { drawTokyoKanban, drawTokyoRooftopBillboard, drawTokyoShopfront } from "./city-backdrop-neon.ts";
+
+export interface ExposedEdge {
+  index: number;
+  a: Point2;
+  b: Point2;
+  length: number;
+}
+
+export interface TokyoShellView {
+  building: MapBuilding;
+  floor: number;
+  top: number;
+  seed: number;
+  area: number;
+  gable?: { ux: number; uz: number; vc: number; half: number; eave: number; rise: number };
+}
+
+const palette = (...hexes: string[]): Rgb[] => hexes.map(rgb);
+const pick = (colors: readonly Rgb[], seed: number): Rgb => colors[seed % colors.length]!;
+
+const TYO_OFFICE_GLASS = palette("#475c6c", "#586f7f", "#687e8c", "#3f5362", "#708592");
+const TYO_OFFICE_STONE = palette("#cfc9be", "#c2bbb0", "#dad4c9", "#b3aca0");
+const TYO_ZAKKYO_TILE = palette("#e7e3da", "#dad5ca", "#cfc4b2", "#c3beb4", "#b4b6b4", "#a3a6a4", "#9d705c", "#53575d");
+const TYO_MANSHON_TILE = palette("#e3dfd5", "#d6cfc0", "#c7c5be", "#b6b8b5", "#cdc1ab", "#a8a59e");
+const TYO_WOOD_WALL = palette("#4a3e33", "#5c4d3f", "#3e352d", "#6a5948", "#d7ceb9");
+const TYO_CIVIC = palette("#bdb5a6", "#c8c0b1", "#9a9b97", "#e2ddd2");
+const TYO_SHRINE = palette("#5b4a3d", "#433930", "#a23c30");
+const TYO_WORKS = palette("#84898c", "#6c7175", "#7b8083");
+const TYO_STATION = palette("#a44633");
+const TYO_KAWARA = palette("#363a3e", "#43484d", "#2e3236", "#4d5256");
+const TYO_FLAT_ROOF = palette("#777c81", "#696e73", "#84888d", "#5e6368");
+
+const PARAPET_LIGHT = rgb("#c4c7ca");
+const PARAPET_MID = rgb("#9ba0a6");
+const CONCRETE_BAND = rgb("#b8bcc0");
+const BALCONY_SLAB = rgb("#c8ccd0");
+const STEEL_DARK = rgb("#32373d");
+const TANK_BODY = rgb("#dfe4e8");
+const AC_BODY = rgb("#e7eaed");
+const PENTHOUSE = rgb("#c9cdd1");
+const RIDGE_MORTAR = rgb("#cfd3d6");
+const LAUNDRY_COLORS: readonly Rgb[] = [
+  rgb("#f4f6f8"), rgb("#8fc4e8"), rgb("#eb9484"), rgb("#f2dc7e"), rgb("#c8d6e0"),
+];
+
+/** Zone- and archetype-aware wall colour for a Tokyo building. */
+export function tokyoWallColor(building: MapBuilding, seed: number): Rgb {
+  const p = classifyTokyoBuilding(building);
+  switch (p.kind) {
+    case "station": return pick(TYO_STATION, seed);
+    case "shrine": return pick(TYO_SHRINE, seed);
+    case "works": return pick(TYO_WORKS, seed);
+    case "civic": return pick(TYO_CIVIC, seed);
+    case "office-tower":
+      return p.zone === "marunouchi" && seed % 3 === 0 ? pick(TYO_OFFICE_STONE, seed >>> 2) : pick(TYO_OFFICE_GLASS, seed >>> 2);
+    case "wooden-house": return pick(TYO_WOOD_WALL, seed >>> 3);
+    case "manshon": return pick(TYO_MANSHON_TILE, seed >>> 3);
+    case "commercial":
+      return seed % 4 === 0 ? pick(TYO_OFFICE_STONE, seed >>> 2) : pick(TYO_ZAKKYO_TILE, seed >>> 3);
+    case "pencil-zakkyo": return pick(TYO_ZAKKYO_TILE, seed >>> 3);
+  }
+}
+
+/** Zone-aware roof colour for a Tokyo building. */
+export function tokyoRoofColor(_building: MapBuilding, seed: number, pitched: boolean): Rgb {
+  return pitched ? pick(TYO_KAWARA, seed >>> 5) : pick(TYO_FLAT_ROOF, seed >>> 5);
+}
+
+/** Whether a Tokyo building gets a pitched kawara tiled roof. */
+export function tokyoPitchedRoof(building: MapBuilding): boolean {
+  if (building.roof === "gabled" || building.roof === "hipped") return true;
+  return classifyTokyoBuilding(building).pitchedKawara;
+}
+
+/** Modern Japanese facade window style by building archetype (avoids Dutch mullions on concrete mid-rises). */
+export function tokyoFacadeStyle(building: MapBuilding): FacadeStyleId {
+  const p = classifyTokyoBuilding(building);
+  switch (p.kind) {
+    case "wooden-house": return FacadeStyle.house;
+    case "shrine": return FacadeStyle.church;
+    case "works": return FacadeStyle.works;
+    case "pencil-zakkyo":
+    case "commercial": return FacadeStyle.shop;
+    default: return FacadeStyle.block;
+  }
+}
+
+/** Five-face shaded box (top + 4 sides = 30 verts) for rooftop tanks, penthouses and AC units. */
+function box(
+  sink: BackdropSink,
+  cx: number, cz: number,
+  ux: number, uz: number, nx: number, nz: number,
+  halfW: number, halfD: number, y0: number, y1: number,
+  color: Rgb,
+): void {
+  const p = (u: number, n: number, y: number): [number, number, number] => [cx + ux * u + nx * n, y, cz + uz * u + nz * n];
+  sink.quad(p(-halfW, -halfD, y1), p(halfW, -halfD, y1), p(halfW, halfD, y1), p(-halfW, halfD, y1), color, 1);
+  sink.quad(p(-halfW, halfD, y0), p(halfW, halfD, y0), p(halfW, halfD, y1), p(-halfW, halfD, y1), color, wallLight(nx, nz));
+  sink.quad(p(halfW, -halfD, y0), p(-halfW, -halfD, y0), p(-halfW, -halfD, y1), p(halfW, -halfD, y1), color, wallLight(-nx, -nz));
+  sink.quad(p(halfW, halfD, y0), p(halfW, -halfD, y0), p(halfW, -halfD, y1), p(halfW, halfD, y1), color, wallLight(ux, uz));
+  sink.quad(p(-halfW, -halfD, y0), p(-halfW, halfD, y0), p(-halfW, halfD, y1), p(-halfW, -halfD, y1), color, wallLight(-ux, -uz));
+}
+
+/** Crisp projecting horizontal slab bands (2 quads per band = 12 verts) on panelled Japanese facades. */
+function drawFacadeBands(sink: BackdropSink, a: Point2, b: Point2, floor: number, top: number, len: number): void {
+  if (len < 2.0 || top - floor < 3.6) return;
+  const dx = b[0] - a[0], dz = b[1] - a[1], nx = dz / len, nz = -dx / len;
+  const out = 0.06, light = wallLight(nx, nz);
+  const ax = a[0] + nx * out, az = a[1] + nz * out, bx = b[0] + nx * out, bz = b[1] + nz * out;
+  const step = top - floor > 8 ? 2.6 : 1.3;
+  for (let y = floor + 1.64, n = 0; y < top - 0.5 && n < 3; y += step, n++) {
+    sink.quad([ax, y, az], [bx, y, bz], [bx, y + 0.09, bz], [ax, y + 0.09, az], CONCRETE_BAND, light);
+  }
+}
+
+/** Lean projecting Japanese balconies (beranda) with steel rails and hanging laundry (~24 verts/floor). */
+function drawBalconiesWithLaundry(
+  sink: BackdropSink,
+  a: Point2, b: Point2, floor: number, top: number, len: number, seed: number, showLaundry: boolean,
+): void {
+  if (len < 2.1 || top - floor < 3.1) return;
+  const dx = b[0] - a[0], dz = b[1] - a[1], ux = dx / len, uz = dz / len, nx = uz, nz = -ux;
+  const h = hashOf(seed), balW = Math.min(len - 0.5, Math.max(1.4, len * 0.7));
+  const cx = (a[0] + b[0]) / 2, cz = (a[1] + b[1]) / 2, depth = 0.28, light = wallLight(nx, nz);
+  const hw = balW / 2;
+  const x0 = cx - ux * hw, z0 = cz - uz * hw, x1 = cx + ux * hw, z1 = cz + uz * hw;
+  const fx0 = x0 + nx * depth, fz0 = z0 + nz * depth, fx1 = x1 + nx * depth, fz1 = z1 + nz * depth;
+
+  for (let y = floor + 1.65, f = 0; y < top - 0.6 && f < 4; y += 1.3, f++) {
+    // Slab top + front face.
+    sink.quad([x0, y + 0.06, z0], [x1, y + 0.06, z1], [fx1, y + 0.06, fz1], [fx0, y + 0.06, fz0], BALCONY_SLAB, 1);
+    sink.quad([fx0, y, fz0], [fx1, y, fz1], [fx1, y + 0.06, fz1], [fx0, y + 0.06, fz0], BALCONY_SLAB, light);
+    // Steel balustrade bar.
+    sink.quad([fx0, y + 0.28, fz0], [fx1, y + 0.28, fz1], [fx1, y + 0.36, fz1], [fx0, y + 0.36, fz0], STEEL_DARK, light);
+    // Hanging laundry (crisp coloured shirts/towels on residential balconies).
+    if (showLaundry && ((h >>> (f + 2)) & 1) === 0) {
+      const lx0 = cx - ux * 0.22 + nx * (depth - 0.03), lz0 = cz - uz * 0.22 + nz * (depth - 0.03);
+      const col1 = LAUNDRY_COLORS[(h + f * 3) % LAUNDRY_COLORS.length]!;
+      const col2 = LAUNDRY_COLORS[(h + f * 3 + 2) % LAUNDRY_COLORS.length]!;
+      sink.quad([lx0, y + 0.14, lz0], [lx0 + ux * 0.22, y + 0.14, lz0 + uz * 0.22],
+        [lx0 + ux * 0.22, y + 0.35, lz0 + uz * 0.22], [lx0, y + 0.35, lz0], col1, light);
+      const lx1 = cx + ux * 0.10 + nx * (depth - 0.03), lz1 = cz + uz * 0.10 + nz * (depth - 0.03);
+      sink.quad([lx1, y + 0.15, lz1], [lx1 + ux * 0.20, y + 0.15, lz1 + uz * 0.20],
+        [lx1 + ux * 0.20, y + 0.34, lz1 + uz * 0.20], [lx1, y + 0.34, lz1], col2, light);
+    }
+  }
+}
+
+/** Lean exterior open-air steel emergency staircase (soto-kaidan) along a side wall. */
+function drawExteriorStairs(sink: BackdropSink, a: Point2, b: Point2, floor: number, top: number, len: number): void {
+  if (len < 2.2 || top - floor < 3.6) return;
+  const dx = b[0] - a[0], dz = b[1] - a[1], ux = dx / len, uz = dz / len, nx = uz, nz = -ux;
+  const hw = Math.min(0.8, len * 0.26), cx = (a[0] + b[0]) / 2, cz = (a[1] + b[1]) / 2;
+  const depth = 0.34, topY = Math.min(top - 0.2, floor + 8.5), light = wallLight(nx, nz);
+
+  for (const side of [-1, 1] as const) {
+    const px = cx + ux * side * hw + nx * depth, pz = cz + uz * side * hw + nz * depth;
+    sink.quad([px - ux * 0.03, floor, pz - uz * 0.03], [px + ux * 0.03, floor, pz + uz * 0.03],
+      [px + ux * 0.03, topY, pz + uz * 0.03], [px - ux * 0.03, topY, pz - uz * 0.03], STEEL_DARK, light);
+  }
+  for (let y = floor + 1.3, f = 0; y < topY - 0.3 && f < 5; y += 1.3, f++) {
+    const dir = f % 2 === 0 ? 1 : -1;
+    const x0 = cx - ux * dir * hw + nx * (depth * 0.8), z0 = cz - uz * dir * hw + nz * (depth * 0.8);
+    const x1 = cx + ux * dir * hw + nx * (depth * 0.8), z1 = cz + uz * dir * hw + nz * (depth * 0.8);
+    sink.quad([x0, y - 1.24, z0], [x1, y, z1], [x1, y + 0.11, z1], [x0, y - 1.13, z0], STEEL_DARK, light);
+    sink.quad([cx - ux * hw + nx * depth, y, cz - uz * hw + nz * depth],
+      [cx + ux * hw + nx * depth, y, cz + uz * hw + nz * depth],
+      [cx + ux * hw + nx * depth, y + 0.10, cz + uz * hw + nz * depth],
+      [cx - ux * hw + nx * depth, y + 0.10, cz - uz * hw + nz * depth], BALCONY_SLAB, light);
+  }
+}
+
+/** Draws rooftop parapets, penthouse bulkhead, elevated water tank (koka-suiso) and AC compressor units. */
+function drawRooftopClutter(sink: BackdropSink, shell: TokyoShellView, profile: TokyoBuildingProfile): void {
+  const outer = shell.building.rings[0] ?? [];
+  if (outer.length < 3) return;
+  const roofY = shell.top, h = hashOf(shell.seed + 71);
+
+  // 1. Perimeter roof parapet rim (1 quad per outer edge).
+  const parapetH = profile.kind === "office-tower" ? 0.30 : 0.20;
+  const parapetCol = (h & 1) === 0 ? PARAPET_LIGHT : PARAPET_MID;
+  for (let i = 0; i < outer.length; i++) {
+    const a = outer[i]!, b = outer[(i + 1) % outer.length]!;
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+    if (len < 0.3) continue;
+    sink.quad([a[0], roofY, a[1]], [b[0], roofY, b[1]], [b[0], roofY + parapetH, b[1]], [a[0], roofY + parapetH, a[1]],
+      parapetCol, wallLight(dz / len, -dx / len));
+  }
+
+  if (shell.area < 4.5) return;
+  const { u, v, lo, hi } = orientedBox(outer);
+  const wU = hi[0] - lo[0], wV = hi[1] - lo[1];
+  if (wU < 1.6 || wV < 1.6) return;
+  const [cx, cz] = shell.building.centre, [ux, uz] = u, [vx, vz] = v;
+  const fits = (x: number, z: number): boolean => inFootprint([x, z], shell.building.rings);
+
+  if (profile.kind === "office-tower") {
+    if (!fits(cx, cz)) return;
+    const mw = Math.min(wU * 0.32, 3.8), md = Math.min(wV * 0.32, 3.2), mh = Math.min(1.1, 0.55 + (h % 3) * 0.22);
+    box(sink, cx, cz, ux, uz, vx, vz, mw / 2, md / 2, roofY, roofY + mh, rgb("#656c73"));
+    return;
+  }
+
+  // 2. Stair/elevator penthouse bulkhead (toya).
+  if (wU >= 2.8 && wV >= 2.4 && (h & 3) !== 0) {
+    const pw = Math.min(1.45, wU * 0.26), pd = Math.min(1.15, wV * 0.26), ph = 0.60 + ((h >>> 2) % 3) * 0.18;
+    const px = cx - ux * (wU * 0.16) - vx * (wV * 0.12), pz = cz - uz * (wU * 0.16) - vz * (wV * 0.12);
+    if (fits(px, pz)) box(sink, px, pz, ux, uz, vx, vz, pw / 2, pd / 2, roofY, roofY + ph, PENTHOUSE);
+  }
+
+  // 3. Elevated FRP rooftop water tank (koka-suiso) on crossed trestle frame (~55% of mid-rises).
+  if ((h >>> 4) % 5 < 3 && wU >= 2.2 && wV >= 2.0) {
+    const tx = cx + ux * (wU * 0.18) - vx * (wV * 0.12), tz = cz + uz * (wU * 0.18) - vz * (wV * 0.12);
+    if (fits(tx, tz)) {
+      const ts = Math.min(0.40, wV * 0.17), legH = 0.26;
+      sink.quad([tx - ux * ts * 0.7, roofY, tz - uz * ts * 0.7], [tx + ux * ts * 0.7, roofY, tz + uz * ts * 0.7],
+        [tx + ux * ts * 0.7, roofY + legH, tz + uz * ts * 0.7], [tx - ux * ts * 0.7, roofY + legH, tz - uz * ts * 0.7], STEEL_DARK, 0.75);
+      sink.quad([tx - vx * ts * 0.7, roofY, tz - vz * ts * 0.7], [tx + vx * ts * 0.7, roofY, tz + vz * ts * 0.7],
+        [tx + vx * ts * 0.7, roofY + legH, tz + vz * ts * 0.7], [tx - vx * ts * 0.7, roofY + legH, tz - vz * ts * 0.7], STEEL_DARK, 0.75);
+      box(sink, tx, tz, ux, uz, vx, vz, ts, ts, roofY + legH, roofY + legH + ts * 1.4, TANK_BODY);
+    }
+  }
+
+  // 4. Rooftop AC outdoor compressor bank (1-2 crisp boxes per roof).
+  if ((h >>> 7) % 5 !== 0) {
+    const count = wU > 4.5 ? 2 : 1;
+    const baseU = cx + vx * (wV * 0.18), baseV = cz + vz * (wV * 0.18);
+    for (let i = 0; i < count; i++) {
+      const off = count === 2 ? (i === 0 ? -0.26 : 0.26) : 0;
+      const ax = baseU + ux * off, az = baseV + uz * off;
+      if (fits(ax, az)) box(sink, ax, az, ux, uz, vx, vz, 0.17, 0.12, roofY, roofY + 0.26, AC_BODY);
+    }
+  }
+}
+
+/** Silver-white ceramic ridge mortar cap along the gable peak of a wooden kawara-roofed house. */
+function drawKawaraRidge(sink: BackdropSink, shell: TokyoShellView): void {
+  const g = shell.gable, outer = shell.building.rings[0] ?? [];
+  if (!g || outer.length < 3) return;
+  let u0 = Infinity, u1 = -Infinity;
+  for (const [x, z] of outer) {
+    const u = x * g.ux + z * g.uz;
+    if (u < u0) u0 = u;
+    if (u > u1) u1 = u;
+  }
+  const len = u1 - u0;
+  if (len < 0.5) return;
+  const um = (u0 + u1) / 2, rx = um * g.ux - g.vc * g.uz, rz = um * g.uz + g.vc * g.ux, top = g.eave + g.rise;
+  box(sink, rx, rz, g.ux, g.uz, -g.uz, g.ux, Math.max(0.2, len / 2 - 0.12), 0.06, top - 0.02, top + 0.08, RIDGE_MORTAR);
+}
+
+/** Dresses one Tokyo backdrop building with its authentic facade relief, signs, shopfronts and rooftops. */
+export function drawTokyoBuildingDetails(
+  sink: BackdropSink,
+  facades: FacadeSink,
+  shell: TokyoShellView,
+  exposed: readonly ExposedEdge[],
+  redEdges: ReadonlySet<number> | undefined,
+): void {
+  const profile = classifyTokyoBuilding(shell.building);
+  const h = hashOf(shell.seed + 19);
+
+  if (shell.gable) drawKawaraRidge(sink, shell);
+  else if (profile.kind !== "station" && profile.kind !== "shrine") drawRooftopClutter(sink, shell, profile);
+
+  if (!exposed.length || profile.kind === "station" || profile.kind === "shrine" || profile.kind === "works") return;
+
+  const sorted = [...exposed].sort((x, y) => {
+    const xr = redEdges?.has(x.index) ? 1 : 0, yr = redEdges?.has(y.index) ? 1 : 0;
+    return yr - xr || y.length - x.length;
+  });
+  const primary = sorted[0]!, secondary = sorted[1];
+
+  // Rooftop neon billboard on prominent Ginza, Yurakucho, Kanda and Nihonbashi commercial/zakkyo buildings.
+  if (!shell.gable && (profile.kind === "pencil-zakkyo" || profile.kind === "commercial") &&
+      shell.top - shell.floor >= 4.0 && primary.length >= 2.2) {
+    const onNight = !!redEdges?.has(primary.index);
+    const chance = profile.zone === "ginza" || onNight ? 3 : profile.zone === "kanda" || profile.zone === "nihonbashi" ? 6 : 0;
+    if (chance > 0 && h % chance === 0) {
+      drawTokyoRooftopBillboard(sink, facades, primary.a, primary.b, shell.top, shell.seed + 303, profile.zone === "ginza" || onNight);
+    }
+  }
+
+  // Primary street wall: slab ledges, shopfront, stacked tate-kanban signs or residential balconies.
+  const pRed = !!redEdges?.has(primary.index);
+  const pSeed = shell.building.index * 31 + primary.index;
+  if (profile.kind === "pencil-zakkyo" || profile.kind === "manshon" || profile.kind === "commercial") {
+    drawFacadeBands(sink, primary.a, primary.b, shell.floor, shell.top, primary.length);
+  }
+  if (profile.kind === "pencil-zakkyo" || profile.kind === "commercial" || profile.kind === "wooden-house" ||
+      (profile.kind === "office-tower" && pRed)) {
+    drawTokyoShopfront(sink, facades, primary.a, primary.b, shell.floor, shell.top, profile, pSeed, pRed);
+  }
+  if ((profile.kind === "pencil-zakkyo" || profile.kind === "commercial") && (pRed || profile.zone === "ginza" || pSeed % 3 !== 0)) {
+    drawTokyoKanban(sink, facades, primary.a, primary.b, shell.floor, shell.top, profile, pSeed, pRed);
+  }
+  if (profile.kind === "manshon") {
+    drawBalconiesWithLaundry(sink, primary.a, primary.b, shell.floor, shell.top, primary.length, pSeed, true);
+  }
+
+  // Secondary street wall: corner night signs, mixed-use balconies or exterior steel stairs.
+  if (secondary) {
+    const sRed = !!redEdges?.has(secondary.index);
+    const sSeed = shell.building.index * 31 + secondary.index;
+    if (sRed && (profile.kind === "pencil-zakkyo" || profile.kind === "commercial")) {
+      drawTokyoShopfront(sink, facades, secondary.a, secondary.b, shell.floor, shell.top, profile, sSeed, true);
+      drawTokyoKanban(sink, facades, secondary.a, secondary.b, shell.floor, shell.top, profile, sSeed, true);
+    } else if (profile.kind === "pencil-zakkyo" && !pRed && (h >>> 4) % 3 === 0) {
+      drawBalconiesWithLaundry(sink, secondary.a, secondary.b, shell.floor, shell.top, secondary.length, sSeed, profile.zone !== "ginza");
+    } else if ((profile.kind === "pencil-zakkyo" || profile.kind === "manshon") && (h >>> 5) % 5 === 0) {
+      drawExteriorStairs(sink, secondary.a, secondary.b, shell.floor, shell.top, secondary.length);
+    }
+  }
+}
