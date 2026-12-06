@@ -16,6 +16,7 @@ const districtNames = {
   marais: "Le Marais",
   "quartier-latin": "Quartier Latin & Saint-Germain",
   "bastille-lyon": "Bastille & Gare de Lyon",
+  "champs-elysees-eiffel": "Champs-Elysees & Tour Eiffel",
 };
 const worlds = ["city", "amsterdam", "berlin", "tokyo", "metropolis", "roman-empire"];
 
@@ -52,11 +53,12 @@ test("Paris declares five real districts, places with affordances, households an
     assert.equal(circle.parentId, null);
   }
   const homes = s.teams.filter(isHousehold), sites = s.teams.filter((t) => t.groupType === "Organization");
-  assert.equal(homes.length, 20);
-  assert.ok(s.people.length >= 60 && s.people.length <= 64, s.people.length + " residents");
+  assert.equal(homes.length, 22);
+  assert.ok(s.people.length >= 66 && s.people.length <= 70, s.people.length + " residents");
   assert.equal(new Set(s.people.map((p) => p.name)).size, s.people.length);
   for (const district of Object.keys(districtNames)) {
-    assert.equal(homes.filter((h) => h.parentId === district).length, 4, district + " homes");
+    const expectedHomes = district === "champs-elysees-eiffel" ? 2 : 4;
+    assert.equal(homes.filter((h) => h.parentId === district).length, expectedHomes, district + " homes");
     const places = [...sites.filter((t) => t.cityDistrict === district), ...(s.outdoorPlaces ?? []).filter((p) => p.district === district)];
     assert.equal(places.length, 4, district + " places");
   }
