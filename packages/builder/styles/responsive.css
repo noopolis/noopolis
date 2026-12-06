@@ -104,9 +104,18 @@
     border-top: 1px solid var(--line);
   }
   .rail nav,
+  .rail-top,
   .rail-bottom {
     display: flex;
+    align-items: center;
     gap: 6px;
+  }
+  .rail-bottom {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+    padding-left: 8px;
+    border-left: 1px solid var(--line);
   }
   .rail-btn {
     width: 34px;
