@@ -1,7 +1,7 @@
 import type { Society } from "@noopolis/model";
 import { vehicleDeclarations } from "./live-fleet.ts";
 import type { FleetClearance, FleetRoute, FleetWorld } from "./live-fleet.ts";
-import { streetClearancePath } from "../../worlds/contract/index.ts";
+import { streetClearancePath, tripIndoorFractions } from "../../worlds/contract/index.ts";
 import { liveStreets } from "./live-streets.ts";
 import type { LiveStreetsReader, ParkingSlot } from "./live-streets.ts";
 import type { ParkedVehicle, VehicleMode } from "./live-types.ts";
@@ -54,7 +54,7 @@ interface Owner extends ParkedVehicle {
   bays: Map<string, ParkingSlot>;
   mapping: Record<string, string>;
 }
-interface Target { site: string; door: boolean; key: string }
+interface Target { site: string; door: boolean; key: string; anchor?: Parameters<typeof tripIndoorFractions>[3] }
 
 // Compile from the same scene graph and native rule selection as the World view.
 // The native kernel owns admission, queueing, occupancy and the simulation clock.
@@ -80,7 +80,7 @@ export function installStreetClearance(project: Society, world: ClearanceWorld, 
     if (place === undefined || absent.has(place)) return null;
     const key = settings.anchors?.[place] || place;
     const where = locate(key, owner.driver);
-    return where.offstage || !where.siteId ? null : { site: where.siteId, door: !!where.door, key };
+    return where.offstage || !where.siteId ? null : { site: where.siteId, door: !!where.door, key, anchor: where };
   }
   function reserve(owner: Owner, target: Target | null, initial: boolean): ParkingSlot | null {
     if (!target) return null;
@@ -149,13 +149,13 @@ export function installStreetClearance(project: Society, world: ClearanceWorld, 
       to = owner ? destination(owner, spec.to) : null;
     const start = owner ? reserve(owner, from, false) : null,
       end = owner ? reserve(owner, to, false) : null;
-    const geometry = (a: Target, b: Target, first: ParkingSlot, last: ParkingSlot, body: Owner) =>
-      streetClearancePath(
-        route(a.site, b.site, body.mode, { vehicleId: body.id, fromParking: first, toParking: last }),
-        a.door,
-        b.door,
-        body.mode === "bicycle",
-      );
+    const geometry = (a: Target, b: Target, first: ParkingSlot, last: ParkingSlot, body: Owner) => {
+      const path = route(a.site, b.site, body.mode, { vehicleId: body.id, fromParking: first, toParking: last });
+      const { lead, tail, hasLift } = path
+        ? tripIndoorFractions(path.length, body.mode, city.residentScale ?? 1, a.anchor, b.anchor)
+        : { lead: 0, tail: 0, hasLift: false };
+      return streetClearancePath(path, hasLift ? lead : a.door, hasLift ? tail : b.door, body.mode === "bicycle");
+    };
     const path = owner && from && to && start && end ? geometry(from, to, start, end, owner) : null;
     const reverse = path && owner && from && to && start && end && spec.direction !== "one_way" ? geometry(to, from, end, start, owner) : null;
     clearance[move.driver] =

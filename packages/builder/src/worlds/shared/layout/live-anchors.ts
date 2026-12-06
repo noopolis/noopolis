@@ -37,7 +37,8 @@ function residentFloor(site: LocatedSite, personId: string | undefined): number 
   if (!personId || (building.use === "apartments" && building.unitSites.length > 1)) return site.floor;
   const floor = building.plan.floors.findIndex((_, i) => planRooms(building, i).some(room =>
     (room.people || []).some(person => person.id === personId)));
-  return floor < 0 ? site.floor : floor;
+  if (floor >= 0) return floor;
+  return building.frame?.guestFloor ?? site.floor;
 }
 
 const noShift: readonly number[] = [0, 0];

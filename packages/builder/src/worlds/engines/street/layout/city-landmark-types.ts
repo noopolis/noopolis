@@ -2,6 +2,7 @@
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
 import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-frame.ts";
+import type { VerticalLink } from "../../../shared/layout/vertical-links.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
@@ -13,6 +14,10 @@ export interface LandmarkPlan {
   spare(floor: number, slot: number): StreetRoom;
   storeys: number;
   eave: number;
+  levels?: readonly number[];
+  ceilings?: readonly number[];
+  lifts?: readonly VerticalLink[];
+  guestFloor?: number;
   axis: Point2;
   hall: { width: number; through: Point2 };
   finish: InteriorFinish;

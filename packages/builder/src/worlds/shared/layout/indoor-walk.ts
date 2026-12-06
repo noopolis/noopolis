@@ -1,6 +1,7 @@
 import type { Point3 } from "./street-turns.ts";
 import { headingToWorld, toPlan, toWorld } from "./place-frame.ts";
 import type { PlaceFrame } from "./place-frame.ts";
+import { liftStep, type WalkLift } from "./vertical-links.ts";
 
 // Clearance between two adult robot bodies, scaled with the drawn world.
 export const pedestrianDiameter = .65;
@@ -18,6 +19,7 @@ export interface LocalFloor {
   aisle?: Bounds4 | undefined;
   passages: LocalPassage[];
   stairs?: LocalStairs | undefined;
+  lifts?: WalkLift[] | undefined;
 }
 export interface WalkPassage { door: Point3; bounds: Bounds4; gather?: [number, number, number]; apron?: number }
 export interface StairAisle { left: number; right: number; z: number }
@@ -30,6 +32,7 @@ export interface WalkFloor {
   aisle: Bounds4 | undefined;
   passages: WalkPassage[];
   stairs: LocalStairs | undefined;
+  lifts?: WalkLift[] | undefined;
   // A floor laid out in its building's plan frame rather than in the world.
   frame?: PlaceFrame | undefined;
 }
@@ -44,7 +47,16 @@ export interface WalkPoint {
   guestPath?: Point3[] | undefined;
 }
 export interface WalkNode { at: Point3; floor: number; scale: number; surface: string; facadeOpening?: Point3; opening?: Point3 }
-export interface WalkLeg { a: WalkNode; b: WalkNode; span: number; heading: number; start: number }
+export interface WalkLeg {
+  a: WalkNode;
+  b: WalkNode;
+  span: number;
+  heading: number;
+  start: number;
+  rideSeconds?: number | undefined;
+  capacity?: number | undefined;
+  liftId?: string | undefined;
+}
 export interface WalkPose {
   at: Point3;
   mode: "walk";
@@ -72,7 +84,7 @@ export function projectWalkFloor(local: LocalFloor, index: number, base: number,
     return [left, right, back, front];
   };
   let stairAisle: StairAisle | undefined;
-  if (local.stairs && local.passages.length) {
+  if (local.stairs && local.passages.length && Math.abs(local.stairs.top[0] - local.stairs.foot[0]) > 1e-4) {
     const { foot, top } = local.stairs, unit = Math.abs(top[0] - foot[0]) / 1.96;
     const hall = Math.min(...local.passages.map(({ door }) => Math.abs(door[2] - local.hallZ)));
     const outer = .57 * unit;
@@ -92,6 +104,7 @@ export function projectWalkFloor(local: LocalFloor, index: number, base: number,
     }),
     stairs: local.stairs && { ...local.stairs, at: project(local.stairs.at),
       foot: project(local.stairs.foot), top: project(local.stairs.top) },
+    ...(local.lifts?.length && { lifts: local.lifts.map((lift) => ({ ...lift, at: project(lift.at) })) }),
   };
 }
 
@@ -231,6 +244,7 @@ function planWalk(building: { id: string; entrance: Point3 }, readFloor: (index:
     const depart = toHall(start, readFloor(first), start === street);
     const arrive = toHall(end, readFloor(last), end === street);
     let nodes = [...depart.nodes];
+    const liftLegs = new Map<number, { rideSeconds: number; capacity: number; liftId: string }>();
     if (first === last && distance(start.at, end.at) < .00001) nodes = [depart.nodes[0]!];
     else if (first === last && depart.room && depart.room === arrive.room) {
       if (start !== street && end !== street) {
@@ -250,7 +264,20 @@ function planWalk(building: { id: string; entrance: Point3 }, readFloor: (index:
           nodes.push(...aroundStairs(route[i - 1]!, route[i]!, floor), route[i]!);
       }
       const direction = Math.sign(last - first);
-      for (let f = first; f !== last; f += direction) {
+      for (let f = first; f !== last; ) {
+        const fromFloor = readFloor(f);
+        const riding = liftStep(fromFloor.lifts, f, last);
+        if (riding) {
+          const toFloor = readFloor(riding.toFloor);
+          const targetLift = toFloor.lifts?.find((l) => l.id === riding.lift.id) ?? riding.lift;
+          const enter: WalkNode = { at: [riding.lift.at[0], fromFloor.base, riding.lift.at[2]], floor: f, scale: fromFloor.sy, surface: "lift" };
+          const leave: WalkNode = { at: [targetLift.at[0], toFloor.base, targetLift.at[2]], floor: riding.toFloor, scale: toFloor.sy, surface: "lift" };
+          connect(enter);
+          liftLegs.set(nodes.length, { rideSeconds: riding.rideSeconds, capacity: riding.lift.capacity, liftId: riding.lift.id });
+          nodes.push(leave);
+          f = riding.toFloor;
+          continue;
+        }
         const lower = readFloor(Math.min(f, f + direction));
         const upper = readFloor(lower.index + 1);
         const base = (p: Point3, floor: WalkFloor): Point3 => [p[0], floor.base, p[2]];
@@ -262,6 +289,7 @@ function planWalk(building: { id: string; entrance: Point3 }, readFloor: (index:
         const [enter, leave] = (first < last ? up : up.reverse()) as [WalkNode, WalkNode];
         connect(enter);
         nodes.push(leave);
+        f += direction;
       }
       const [entrance, ...room] = arrive.nodes.reverse();
       connect(entrance!);
@@ -273,7 +301,8 @@ function planWalk(building: { id: string; entrance: Point3 }, readFloor: (index:
       const a = nodes[i - 1]!, b = nodes[i]!, span = distance(a.at, b.at);
       if (span < .00001) continue;
       const heading = Math.atan2(b.at[2] - a.at[2], b.at[0] - a.at[0]);
-      legs.push({ a, b, span, heading, start: length });
+      const lift = liftLegs.get(i);
+      legs.push({ a, b, span, heading, start: length, ...(lift && { rideSeconds: lift.rideSeconds, capacity: lift.capacity, liftId: lift.liftId }) });
       length += span;
     }
     const along = (progress: number, streetScale = 1): WalkPose => {

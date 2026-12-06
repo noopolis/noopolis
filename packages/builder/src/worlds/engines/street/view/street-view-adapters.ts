@@ -7,6 +7,7 @@ import type { LabelInside } from "../../../shared/view/city-labels.ts";
 import type { TrafficPose } from "../../../shared/three/traffic-models.ts";
 import type { Bounds4 } from "../../../shared/layout/indoor-walk.ts";
 import { roomBounds } from "../../../shared/layout/city-floors.ts";
+import { levelHeightAt } from "../../../shared/layout/vertical-links.ts";
 import type { TrackedVehicle } from "../layout/street-place-index.ts";
 import type { StreetBuilding, StreetPlan } from "../layout/street-scene.ts";
 import type { StreetActor } from "../three/street-vehicle-picking.ts";
@@ -81,8 +82,10 @@ export function roomFocus(target: StreetBuilding, room: NavRoom): Bounds4 | unde
 // A camera framing the floor of an open building: its box above and below the floor's height.
 export function floorCamera(target: StreetBuilding, level: number, bounds: Bounds4, height: number, state: StreetUi, w: number, h: number,
   anchor: Point | null | undefined): SceneCamera {
-  const { shell } = target;
-  const y = shell.base + shell.height / target.plan.floors.length * (level + .38);
+  const { shell, frame: placeFrame } = target;
+  const y = placeFrame?.customLevels
+    ? levelHeightAt(placeFrame.levels, level, placeFrame.ceilings)
+    : shell.base + shell.height / target.plan.floors.length * (level + .38);
   const [l, r, near, far] = bounds;
   const pivot = anchor || [(l + r) / 2, y, (near + far) / 2];
   const frame: Point[] = [];

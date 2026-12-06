@@ -15,7 +15,7 @@ export const nativeRoadRange = (rows: ClearanceRows): [number, number] | undefin
 
 // A native route advances linearly in progress. Only a turn needs extra samples.
 // Measure position and heading at three places so inflections are represented too.
-export function streetClearancePath(path: SampledPath | null | undefined, fromDoor?: boolean, toDoor?: boolean, coarse = false): ClearanceRows | null {
+export function streetClearancePath(path: SampledPath | null | undefined, fromDoor?: boolean | number, toDoor?: boolean | number, coarse = false): ClearanceRows | null {
   if (!path?.driveRange) return null;
   return stations(path, fromDoor, toDoor, path.driveRange, coarse);
 }
@@ -25,9 +25,10 @@ export function serviceStations(path: SampledPath, coarse = false): ClearanceRow
   return stations(path, false, false, { start: 0, end: path.length, entry: path.at(0), exit: path.at(1) }, coarse ? "detour" : false);
 }
 
-function stations(path: SampledPath, fromDoor: boolean | undefined, toDoor: boolean | undefined, range: DriveRange, coarse: boolean | "detour" = false): ClearanceRows {
-  const lead = fromDoor ? indoorTripFraction : 0;
-  const span = 1 - lead - (toDoor ? indoorTripFraction : 0);
+function stations(path: SampledPath, fromDoor: boolean | number | undefined, toDoor: boolean | number | undefined, range: DriveRange, coarse: boolean | "detour" = false): ClearanceRows {
+  const lead = typeof fromDoor === "number" ? fromDoor : (fromDoor ? indoorTripFraction : 0);
+  const tail = typeof toDoor === "number" ? toDoor : (toDoor ? indoorTripFraction : 0);
+  const span = 1 - lead - tail;
   const rows: ClearanceRows = [];
   const posTol = coarse === "detour" ? 0.5 : coarse ? 0.22 : 0.022;
   const yawTol = coarse === "detour" ? 0.9 : coarse ? 0.42 : 0.024;

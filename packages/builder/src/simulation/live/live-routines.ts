@@ -1,5 +1,5 @@
 import { DEFAULT_STREET_LEAD_MINUTES, DEFAULT_STREET_TICK, physicalTravelTicks, tripSites, permittedTripMode, readLocalTravelModes, tickMinutes, tripPlace, type BehaviorSettings } from "@noopolis/model";
-import type { installStreetNavigation, installStreetService, installTransitServices } from "../../worlds/contract/index.ts";
+import { tripIndoorFractions, type installStreetNavigation, type installStreetService, type installTransitServices } from "../../worlds/contract/index.ts";
 import type { Person, SimWorld, Society, Trip } from "@noopolis/model";
 import type { ClearanceWorld } from "./street-clearance.ts";
 import type { PopulationWorld } from "./world-population-presence.ts";
@@ -154,8 +154,11 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
           "; this trip is left out.");
         continue;
       }
+      const fromSite = streets?.locate(trip.from, person.id);
+      const toSite = streets?.locate(trip.to, person.id);
+      const timing = length !== undefined ? tripIndoorFractions(length, mode, streetScale, fromSite, toSite) : undefined;
       const duration = length !== undefined
-        ? physicalTravelTicks(length, mode, stepSec, streetScale)
+        ? (timing?.hasLift ? Math.max(1, Math.round(timing.totalSeconds / stepSec)) : physicalTravelTicks(length, mode, stepSec, streetScale))
         : Math.max(1, Math.ceil(trip.minutes / step));
       const tick = Math.round(((minutesOf(trip.departure) - startMinute + 1440) % 1440) / step);
       const key = "c" + ++sequence;

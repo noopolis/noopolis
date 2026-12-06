@@ -9,7 +9,8 @@ import { createWalkGaitTracker } from "../../../shared/layout/walk-gait.ts";
 import { atSeat } from "../../../shared/layout/live-pose.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { CityLight } from "../../../shared/layout/city-lighting.ts";
-import type { CityMesh } from "../../../shared/three/city-mesh.ts";
+import { cityMesh, type CityMesh } from "../../../shared/three/city-mesh.ts";
+import { liftCabSolids } from "../../../shared/layout/vertical-links.ts";
 import type { LiveAgent, LiveAgentVitals } from "../../../contract/live-frame.ts";
 import { createStreetRouter } from "../layout/street-paths.ts";
 import { streetPose, streetServices, walkwayMesh, type PoseFields, type RecordedPlaces, type StreetPose } from "../three/street-movement.ts";
@@ -197,7 +198,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           stationary.set(agent.id, { place: agent.place, phase: currentPhase, pose });
         }
         const step = walkGait.sample(agent.id, pose, tick);
-        if (pose.mode === "walk" && !pose.offstage && pose.moving) pose = { ...pose, step };
+        if (pose.mode === "walk" && !pose.offstage && pose.moving && pose["surface"] !== "lift") pose = { ...pose, step };
         return pose;
       });
       byId.clear();
@@ -267,15 +268,32 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       return air;
     },
     network(overlay, show) {
-      if (!show) return overlay;
+      let next = overlay;
+      if (next && (next.amount ?? 0) > .5 && next.id) {
+        const riders = poses.filter(p => !p.offstage && p["surface"] === "lift" && insideOf(p).id === next!.id && p.at?.length === 3);
+        if (riders.length) {
+          const cabs = cityMesh();
+          const building = city.buildings.get(next.id);
+          const yaw = building?.frame?.yaw ?? 0;
+          const seen: number[] = [];
+          for (const rider of riders) {
+            const at = rider.at!;
+            if (seen.some((y) => Math.abs(y - (at[1] ?? 0)) < 1.2)) continue;
+            seen.push(at[1] ?? 0);
+            liftCabSolids(cabs, [at[0] ?? 0, at[1] ?? 0, at[2] ?? 0], rider.scale ?? scale, yaw);
+          }
+          next = { ...next, layers: [...next.layers, { mesh: cabs, alpha: 1 }] };
+        }
+      }
+      if (!show) return next;
       paths ??= walkwayMesh(router);
-      const section: StreetCut = overlay || { id: "@walkways", first: 0, end: 0, layers: [] };
+      const section: StreetCut = next || { id: "@walkways", first: 0, end: 0, layers: [] };
       return { ...section, layers: [...section.layers, { mesh: paths, alpha: 1 }] };
     },
     traffic(overlay) {
       const floor = overlay?.inside?.index;
       const interior = overlay && (overlay.amount ?? 0) > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
-        insideOf(p).id === overlay.id && insideOf(p).floor === floor) : [];
+        insideOf(p).id === overlay.id && (insideOf(p).floor === floor || p["surface"] === "lift")) : [];
       return trafficInstances(interior.length ? traffic.concat(interior) : traffic, architecture, city.vehicleModels).concat(trains);
     },
     // An agent who left this floor must also disappear from its furnished seats.

@@ -4,6 +4,7 @@
 import type { MeshFace } from "./city-solids.ts";
 import type { Point2 } from "./footprint-geometry.ts";
 import type { Point3 } from "./street-turns.ts";
+import type { VerticalLink } from "./vertical-links.ts";
 
 // What a floor holds besides its rooms (a station's platforms and tracks, the stairs up to them): faces and labels
 // about the plan origin, heights above the floor.
@@ -37,6 +38,14 @@ export interface PlaceFrame {
   rings: Point2[][];
   // The base of each floor above the ground, then the eave the top floor ends at.
   levels: number[];
+  // Optional per-floor ceiling heights when a tall shaft separates floors (e.g. a tower's base pavilion and sphere).
+  ceilings?: readonly number[] | undefined;
+  // True when `levels` were authored explicitly rather than divided evenly under an eave.
+  customLevels?: boolean | undefined;
+  // Generic vertical links (lifts) serving subsets of floors in this building.
+  lifts?: readonly VerticalLink[] | undefined;
+  // Default destination floor for visitors/guests who are not assigned to a specific room (defaults to 0).
+  guestFloor?: number | undefined;
   layout: FootprintLayout;
   // Fixtures by floor.
   fixtures?: FloorFixtures[] | undefined;

@@ -2,6 +2,7 @@ import { busFootDistance } from "./street-bus-walk.ts";
 import type { BusPlace } from "./street-bus-walk.ts";
 import { indoorTripFraction, nativeRoadRange, streetClearancePath } from "./street-clearance-path.ts";
 import type { ClearanceRows } from "./street-clearance-path.ts";
+import { tripIndoorFractions } from "./vertical-links.ts";
 import type { SampledPath, StreetGraph, StreetNode, StreetPaths } from "./street-paths-graph.ts";
 import type { RoadLeg } from "./street-turns.ts";
 
@@ -41,7 +42,7 @@ export interface StreetRouter {
 export interface WalkStreets {
   router: StreetRouter;
   locate(place: string, actor: string | undefined): Location | null | undefined;
-  city: { streetPaths: { walk: StreetGraph } };
+  city: { residentScale?: number | undefined; streetPaths: { walk: StreetGraph } };
 }
 export interface WalkPart { legs: RoadLeg[]; range: [number, number] }
 export interface WalkBinding { parts: WalkPart[]; bind: (declaration: Declaration) => void }
@@ -70,11 +71,11 @@ export function moveAgents(world: WalkWorld): Map<string, Set<string>> {
 
 interface Approach { legs: RoadLeg[]; range: [number, number] }
 
-function privateApproaches(path: SampledPath, from: Location, to: Location): { access: Approach; exit: Approach } {
+function privateApproaches(path: SampledPath, from: Location, to: Location, mode: string | undefined, streetScale: number): { access: Approach; exit: Approach } {
   const drive = path.driveRange!;
   const first = path.legs.findIndex(leg => leg.mode !== "walk");
   const last = path.legs.findLastIndex(leg => leg.mode !== "walk");
-  const lead = from.door ? indoorTripFraction : 0, tail = to.door ? indoorTripFraction : 0;
+  const { lead, tail } = tripIndoorFractions(path.length, mode, streetScale, from, to);
   const portion = 1 - lead - tail;
   const departure = lead + portion * drive.start / path.length;
   const arrival = lead + portion * drive.end / path.length;
@@ -86,6 +87,7 @@ function privateApproaches(path: SampledPath, from: Location, to: Location): { a
 
 export function walkingBindings(world: WalkWorld, session: WalkSession, streets: WalkStreets, authored: boolean | undefined, sameCourse: SameCourse | undefined): WalkBinding[] {
   const { router, locate } = streets;
+  const streetScale = streets.city.residentScale ?? 1;
   const actors = moveAgents(world), locations = new Map<string, Located | null>(), unmapped = new Set<string>(session.unmapped);
   const bindings: WalkBinding[] = [], parkPaths = new WeakMap<StreetNode, StreetPaths>();
   function endpoint(place: string, actor: string | undefined): Located | null {
@@ -149,8 +151,9 @@ export function walkingBindings(world: WalkWorld, session: WalkSession, streets:
         const from = endpoint(fromId, driver), to = endpoint(toId, driver);
         if (!rows || !first || !last || !from || !to) return;
         const trip = router(from.siteId, to.siteId, route.mode, { vehicleId: bodyId, fromParking: first, toParking: last });
-        if (!trip?.driveRange || (!nativeRoadRange(rows) && !sameCourse?.(rows, streetClearancePath(trip, !!from.door, !!to.door, route.mode?.toLowerCase() === "bicycle")))) return;
-        return { ...privateApproaches(trip, from, to), from, to };
+        const { lead, tail, hasLift } = trip ? tripIndoorFractions(trip.length, route.mode, streetScale, from, to) : { lead: 0, tail: 0, hasLift: false };
+        if (!trip?.driveRange || (!nativeRoadRange(rows) && !sameCourse?.(rows, streetClearancePath(trip, hasLift ? lead : !!from.door, hasLift ? tail : !!to.door, route.mode?.toLowerCase() === "bicycle")))) return;
+        return { ...privateApproaches(trip, from, to, route.mode, streetScale), from, to };
       }
       const outward = parked(route.from, route.to, body.path);
       if (!outward) continue;
@@ -178,7 +181,10 @@ export function walkingBindings(world: WalkWorld, session: WalkSession, streets:
     if (mode === "walk" || mode === "walking") {
       if (route.clearance || route.ride) continue;
       const path = router(from.siteId, to.siteId, "walk");
-      if (path) bind(route, "walk", path.legs, [from.door ? indoorTripFraction : 0, to.door ? 1 - indoorTripFraction : 1], { before, after });
+      if (path) {
+        const { lead, tail } = tripIndoorFractions(path.length, "walk", streetScale, from, to);
+        bind(route, "walk", path.legs, [lead, 1 - tail], { before, after });
+      }
       else if (!authored) route.walk = { blocked: true };
       continue;
     }

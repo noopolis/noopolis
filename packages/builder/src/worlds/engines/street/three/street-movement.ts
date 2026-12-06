@@ -2,7 +2,7 @@ import { agentPose, liveNoise, mix } from "../../../contract/live-frame.ts";
 import type { LiveAgent, PlacePose } from "../../../contract/live-frame.ts";
 import { cityMesh } from "../../../shared/three/city-mesh.ts";
 import type { CityMesh } from "../../../shared/three/city-mesh.ts";
-import { indoorTripFraction } from "../../../shared/layout/street-clearance-path.ts";
+import { tripIndoorFractions } from "../../../shared/layout/vertical-links.ts";
 import { busFootPose, observedFoot } from "../../../shared/layout/street-bus-walk.ts";
 import type { FootQueue } from "../../../shared/layout/street-bus-walk.ts";
 import type { Location } from "../../../shared/layout/street-walk-routes.ts";
@@ -126,7 +126,8 @@ export function streetPose(agent: StreetAgent, locate: StreetLocate, router: Str
   if (!path) return agent.at ? observe({ id: agent.id, moving: true, scale, child }, agent.at)
     : { id: agent.id, offstage: true, unrouted: true, moving: true, from: agent.from, to: agent.to, mode: agent.mode,
       ...(agent.vehicleId ? { vehicleId: agent.vehicleId } : {}) };
-  const t = agent.progress ?? 0, lead = a.door ? indoorTripFraction : 0, tail = b.door ? indoorTripFraction : 0;
+  const t = agent.progress ?? 0;
+  const { lead, tail } = tripIndoorFractions(path.length, agent.mode, scale, a, b);
   let step: Step;
   if (agent.physicalWalk && agent.at) {
     const interior = a.indoor?.(a).observed?.(agent.at, scale, false) || b.indoor?.(undefined, b).observed?.(agent.at, scale, false);

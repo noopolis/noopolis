@@ -1,3 +1,4 @@
+import { modeSpeedUnitsPerSecond } from "@noopolis/model";
 import { pedestrianDiameter } from "../../../shared/layout/indoor-walk.ts";
 
 export type Point3 = [number, number, number];
@@ -20,6 +21,8 @@ export interface WalkLeg {
   toScale?: number | undefined;
   single?: string | undefined;
   section?: string;
+  rideSeconds?: number | undefined;
+  capacity?: number | undefined;
 }
 
 interface IndoorPoint {
@@ -31,7 +34,14 @@ interface IndoorPoint {
   facadeOpening?: number[];
 }
 
-interface IndoorLeg { a: IndoorPoint; b: IndoorPoint; span: number }
+interface IndoorLeg {
+  a: IndoorPoint;
+  b: IndoorPoint;
+  span: number;
+  rideSeconds?: number | undefined;
+  capacity?: number | undefined;
+  liftId?: string | undefined;
+}
 
 export interface WalkAnchor {
   siteId?: string;
@@ -105,11 +115,14 @@ export function pedestrianGraph(navigation: WalkNavigation, streetScale: number)
   }
   function gates(legs: WalkLeg[], from: number, to: number): GateMark[] {
     if (!legs.length || from >= to) return [];
-    const length = legs.reduce((sum, leg) => sum + leg.length, 0);
+    const hasLift = legs.some((leg) => leg.rideSeconds !== undefined && leg.rideSeconds > 0);
+    const walkSpeed = hasLift ? modeSpeedUnitsPerSecond("walk", streetScale) : 1;
+    const weightOf = (leg: WalkLeg): number => hasLift ? (leg.rideSeconds ?? leg.length / walkSpeed) : leg.length;
+    const length = legs.reduce((sum, leg) => sum + weightOf(leg), 0);
     let previous = index(legs[0]!.from, legs[0]!.fromScale), distance = 0;
     const via: GateMark[] = [[roundProgress(from), previous]];
     for (const [i, leg] of legs.entries()) {
-      distance += leg.length;
+      distance += weightOf(leg);
       const next = index(leg.to, leg.toScale);
       const progress = roundProgress(from + distance / length * (to - from), via.at(-1)![0], i + 1 < legs.length && to < 1 ? to : Infinity);
       if (next === previous || progress <= via.at(-1)![0]) continue;
@@ -142,15 +155,22 @@ export function indoorEdges(from?: WalkAnchor, to?: WalkAnchor): WalkLeg[] {
   }
   if (!anchor?.indoor) return [];
   const building = anchor.inside.id;
-  return anchor.indoor(from, to).legs.map(({ a, b, span }) => {
+  return anchor.indoor(from, to).legs.map(({ a, b, span, rideSeconds, capacity, liftId }) => {
     let single: string | undefined;
-    if (a.floor !== b.floor || a.surface === "stair-aisle" || b.surface === "stair-aisle")
+    if (a.surface === "lift" && b.surface === "lift")
+      single = "walk/lift/" + building + "/" + (liftId ?? "lift");
+    else if (a.floor !== b.floor || a.surface === "stair-aisle" || b.surface === "stair-aisle")
       single = "walk/stairs/" + building;
     else if ((a.opening && b.surface === "hall") || (b.opening && a.surface === "hall"))
       single = "walk/door/" + building + "/" + pointKey((a.opening || b.opening)!);
     else if (a.surface === "threshold" && b.surface === "threshold" && (a.facadeOpening || b.facadeOpening))
       single = "walk/threshold/" + building + "/" + pointKey((a.facadeOpening || b.facadeOpening)!);
-    return { from: a.at, to: b.at, fromScale: a.scale, toScale: b.scale, length: span, ...(single && { single }) };
+    return {
+      from: a.at, to: b.at, fromScale: a.scale, toScale: b.scale, length: span,
+      ...(single && { single }),
+      ...(rideSeconds !== undefined && { rideSeconds }),
+      ...(capacity !== undefined && { capacity }),
+    };
   });
 }
 

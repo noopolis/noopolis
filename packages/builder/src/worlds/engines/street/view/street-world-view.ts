@@ -7,6 +7,7 @@ import { cameraFlight, framingPose } from "../../../shared/view/camera-flight.ts
 import { bindOrbitInput } from "../../../shared/view/orbit-input.ts";
 import { zoomAt } from "../../../shared/three/city-cutaway.ts";
 import { placeBounds } from "../../../shared/layout/city-floors.ts";
+import { levelHeightAt } from "../../../shared/layout/vertical-links.ts";
 import { metropolisFloor } from "../../../shared/layout/metropolis-layout.ts";
 import { streetNavigation, type NavigatedDistrict, type NavRoom } from "../../../shared/layout/street-site-navigation.ts";
 import { placeAt } from "../../../shared/view/scene-picking.ts";
@@ -327,7 +328,11 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (!camera || follow.active) return;
     const planeY = overlay && overlay.amount > .5
       ? overlay.inside.base
-      : target ? target.shell.base + target.shell.height / target.plan.floors.length * floors.cameraFloor(target, floorIndex(target)) : 0;
+      : target
+        ? target.frame?.customLevels
+          ? levelHeightAt(target.frame.levels, floors.cameraFloor(target, floorIndex(target)), target.frame.ceilings)
+          : target.shell.base + target.shell.height / target.plan.floors.length * floors.cameraFloor(target, floorIndex(target))
+        : 0;
     pivotStreetCenter(camera, ui, planeY);
   }
   const syncTools = bindOrbitInput(space, ui, tools, {

@@ -1,6 +1,8 @@
+import { modeSpeedUnitsPerSecond } from "@noopolis/model";
 import type { Pose4 } from "./indoor-walk.ts";
 import type { SampledPath } from "./street-paths-graph.ts";
 import type { Point3 } from "./street-turns.ts";
+import { indoorLegsTiming } from "./vertical-links.ts";
 
 // One step of a walker. Routes through a building also carry the floor and the scale.
 export interface FootPose {
@@ -19,7 +21,8 @@ export interface BusPlace {
   at: Point3;
   door?: Point3 | undefined;
   inside?: unknown;
-  indoor?: ((from?: BusPlace, to?: BusPlace) => FootRoute) | undefined;
+  interiorScale?: number | undefined;
+  indoor?: ((from?: BusPlace, to?: BusPlace) => FootRoute & { legs?: readonly { span: number; rideSeconds?: number | undefined }[] }) | undefined;
 }
 export interface FootQueue { distance: number; path: Pick<SampledPath, "atDistance"> }
 
@@ -35,7 +38,11 @@ function indoorLeg(place: BusPlace, leaving: boolean): { at: FootRoute; length: 
   if (!leg) {
     const from = leaving ? place.at : door, to = leaving ? door : place.at;
     const route = place.indoor?.(leaving ? place : undefined, leaving ? undefined : place);
-    const length = route ? route(1).stride : Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    let length = route ? route(1).stride : Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    if (route?.legs?.some((l) => l.rideSeconds && l.rideSeconds > 0)) {
+      const walkSpeed = modeSpeedUnitsPerSecond("walk", place.interiorScale ?? 1);
+      length = indoorLegsTiming(route.legs, walkSpeed).totalSeconds * walkSpeed;
+    }
     const at: FootRoute = route || ((p) => ({ at: [from[0] + (to[0] - from[0]) * p, from[1] + (to[1] - from[1]) * p, from[2] + (to[2] - from[2]) * p],
       mode: "walk", heading: Math.atan2(to[2] - from[2], to[0] - from[0]), stride: length * p }));
     leg = { at, length };
