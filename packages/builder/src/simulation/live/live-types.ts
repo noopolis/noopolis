@@ -1,6 +1,6 @@
 // The shapes a live session exchanges: what the Simfile and Spawnfile browser engines report each tick,
 // the session input the builder prepares, and the frames the scene draws.
-import type { WeatherReading, ResolvedCorridorTable, RoadChange, TransitLineSpec } from "@noopolis/model";
+import type { CompiledCrowdGroup, WeatherReading, ResolvedCorridorTable, RoadChange, TransitLineSpec } from "@noopolis/model";
 import type {
   LiveAgentVitals, LiveEconomySummary, SessionTransitHubMeta, SessionTransitLineMeta,
 } from "../../worlds/contract/index.ts";
@@ -57,6 +57,8 @@ export interface Journey {
 
 export interface FrameAgent extends Journey, FootObservation {
   mode?: string | undefined;
+  group?: string | undefined;
+  guide?: true | undefined;
   board?: string | undefined;
   alight?: string | undefined;
   exitBody?: unknown;
@@ -78,6 +80,7 @@ export interface FrameVehicle extends Journey {
 export interface CrowdSample {
   at: Record<string, number>;
   travelling: number;
+  groups?: number | undefined;
 }
 
 export interface LiveFrame {
@@ -117,6 +120,7 @@ export interface SimTrip extends FootObservation {
   alight?: string;
   stage?: string;
   stageProgress?: number;
+  group?: string;
   exitBody?: unknown;
   footPlacement?: unknown;
 }
@@ -217,7 +221,14 @@ export interface SessionSettings {
   transitLines?: Record<string, SessionTransitLineMeta>;
   transitHubs?: Record<string, SessionTransitHubMeta>;
   transitStopPoses?: Record<string, Record<string, [number, number, number]>>;
+  crowdGroups?: CompiledCrowdGroup[];
   [key: string]: unknown;
+}
+
+export interface SessionGroupMeta {
+  namedLeaders: Record<string, string>;
+  tourCohorts: string[];
+  crowdGroupRate: number;
 }
 
 // What the worker needs to open one session.
@@ -238,5 +249,6 @@ export interface SessionInput {
   minutesPerTick?: number;
   terminals?: Record<string, { stop: string; dwell: unknown }>;
   cohortIds?: string[];
+  groupMeta?: SessionGroupMeta;
   privateVehicles?: VehiclePlan | null;
 }

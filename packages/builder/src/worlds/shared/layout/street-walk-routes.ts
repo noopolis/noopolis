@@ -23,6 +23,7 @@ export interface MoveAction { action?: string; route?: string; agent?: string; w
 export interface WalkWorld {
   rules?: Record<string, { do?: MoveAction[] }>;
   routes?: Record<string, WorldRoute>;
+  groups?: Record<string, { members: string[]; leader?: string }>;
   services?: Record<string, { mode: string; stops: { id: string; path: number[][] }[] }>;
 }
 export interface WalkSession {
@@ -51,9 +52,21 @@ type MovingAction = MoveAction & { route: string; agent: string };
 type Stop = Location | false | null | undefined;
 
 export function* moveParties(world: WalkWorld): Generator<MovingAction> {
+  const byMember = new Map<string, readonly string[]>();
+  for (const group of Object.values(world.groups || {})) {
+    for (const member of group.members || []) byMember.set(member, group.members);
+  }
   for (const rule of Object.values(world.rules || {})) {
     for (const action of rule.do || []) {
-      if (action.action === "move" && action.route && action.agent) yield action as MovingAction;
+      if (action.action !== "move" || !action.route || !action.agent) continue;
+      if (!action.with) {
+        const members = byMember.get(action.agent);
+        if (members && members.length > 1) {
+          yield { ...action, with: members.filter((id) => id !== action.agent) } as MovingAction;
+          continue;
+        }
+      }
+      yield action as MovingAction;
     }
   }
 }

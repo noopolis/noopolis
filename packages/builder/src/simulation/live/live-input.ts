@@ -2,15 +2,16 @@ import { parse } from "yaml";
 import { vehicleDeclarations } from "./live-fleet.ts";
 import type { FleetWorld } from "./live-fleet.ts";
 import { roadSections, simfileAgentIds, tickMinutes, writtenWorld } from "@noopolis/model";
-import type { ProjectFiles, SimActor, SimClock, SimNavigation } from "@noopolis/model";
-import type { SessionInput, SessionSettings } from "./live-types.ts";
+import type { ProjectFiles, SimActor, SimClock, SimCohort, SimGroup, SimNavigation } from "@noopolis/model";
+import type { SessionGroupMeta, SessionInput, SessionSettings } from "./live-types.ts";
 
 // The parts of the session's Simfile the input reads.
 interface InputWorld extends FleetWorld {
   spawnfile?: string;
   clock: SimClock;
   actors?: Record<string, SimActor>;
-  cohorts?: Record<string, unknown>;
+  groups?: Record<string, SimGroup>;
+  cohorts?: Record<string, SimCohort>;
   presence?: Record<string, string>;
   world?: { id?: string; [key: string]: unknown };
   variables?: Record<string, { scope?: string }>;
@@ -73,6 +74,35 @@ export function sessionInput(files: Readonly<ProjectFiles>): SessionInput {
     ? { ...settings, speed: clockSpeed }
     : settings;
   const cohortIds = Object.keys(parsed.cohorts ?? {}).sort();
+  const namedLeaders: Record<string, string> = {};
+  for (const [id, group] of Object.entries(parsed.groups ?? {})) {
+    const leader = group.leader ?? group.members?.[0];
+    if (leader) namedLeaders[id] = leader;
+  }
+  const tourSet = new Set<string>(
+    (settings.crowdGroups ?? []).filter((g) => g.guide || g.kind === "tour").map((g) => g.cohort),
+  );
+  let totalCrowd = 0;
+  let totalGroupedParties = 0;
+  for (const [id, cohort] of Object.entries(parsed.cohorts ?? {})) {
+    const count = typeof cohort.count === "number" ? cohort.count : 0;
+    totalCrowd += count;
+    const gs = cohort.group_size;
+    if (typeof gs === "number" && gs >= 2) {
+      totalGroupedParties += count / gs;
+      if (gs >= 10) tourSet.add(id);
+    } else if (gs && typeof gs === "object" && Array.isArray(gs.uniform) && gs.uniform.length === 2) {
+      const [lo, hi] = gs.uniform;
+      if (lo >= 2 && hi >= lo) {
+        totalGroupedParties += count / ((lo + hi) / 2);
+        if (lo >= 10) tourSet.add(id);
+      }
+    }
+  }
+  const tourCohorts = [...tourSet].sort();
+  const crowdGroupRate = totalCrowd > 0 ? totalGroupedParties / totalCrowd : 0;
+  const hasGroupMeta = Object.keys(namedLeaders).length > 0 || tourCohorts.length > 0 || crowdGroupRate > 0;
+  const groupMeta: SessionGroupMeta | undefined = hasGroupMeta ? { namedLeaders, tourCohorts, crowdGroupRate } : undefined;
   return { settings: effectiveSettings, world, manifests, seed: parsed.clock.seed, organizationRoot, publicVariables, places: parsed.places || {},
     minutesPerTick,
     ...(pedestrianClearance && { physicalWalk: true, pedestrianClearance }),
@@ -81,5 +111,6 @@ export function sessionInput(files: Readonly<ProjectFiles>): SessionInput {
     ...(Object.keys(transitStops).length > 0 && { transitStops }),
     ...(Object.keys(terminals).length > 0 && { terminals }),
     ...(cohortIds.length > 0 && { cohortIds }),
+    ...(groupMeta && { groupMeta }),
     privateVehicles: vehicleDeclarations(parsed) };
 }
