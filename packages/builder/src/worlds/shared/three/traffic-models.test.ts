@@ -88,6 +88,22 @@ test("a skin's vehicle models keep each mode's pose and fit the line's clearance
   assert.ok(dimensions(must(dressed[4]))[0] > dimensions(must(dressed[3]))[0] * 1.35, "a train's wagon is longer than a tram's");
 });
 
+test("Paris RATP bus and Metro models fit mode clearances and support occupied cabins", () => {
+  const [bus, metro] = trafficInstances([
+    pose("bus", { id: "ratp-b1", service: "line-bus-69", vehicleModel: "ratp-bus", passengers: ["alice", "bob"] }),
+    pose("train", { id: "ratp-m6", service: "line-m6", vehicleModel: "ratp-metro", passengers: ["cara", "dan"] }),
+  ]);
+  assert.ok(bus && metro);
+  assert.equal(bus.model, "ratp-bus");
+  assert.equal(metro.model, "ratp-metro");
+  assert.ok((bus.riders?.length ?? 0) === 2, "RATP bus seats its riders");
+  assert.ok((metro.riders?.length ?? 0) === 2, "RATP Metro seats its riders");
+  const [bLen, , bWid] = dimensions(bus), [bLimL = 0, bLimW = 0] = transitSize("bus", 1);
+  assert.ok(bLen <= bLimL && bWid <= bLimW, `ratp-bus fits bus clearance (${bLen}x${bWid} <= ${bLimL}x${bLimW})`);
+  const [mLen, , mWid] = dimensions(metro), [mLimL = 0, mLimW = 0] = transitSize("train", 1);
+  assert.ok(mLen <= mLimL && mWid <= mLimW, `ratp-metro fits train clearance (${mLen}x${mWid} <= ${mLimL}x${mLimW})`);
+});
+
 test("colors share vehicle meshes, joined passengers share their ride, and the camera culls distant bodies", () => {
   const [first, other] = trafficInstances([pose("Car"), pose("drive", { id: "echo-002" })]);
   assert.ok(first && other);

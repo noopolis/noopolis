@@ -280,6 +280,10 @@ describe("All five cities: drawn rail vehicles rest on real surfaces and undergr
                 }
                 continue;
               }
+              if (svc.mode === "subway" && y < GROUND_Y - 0.5) {
+                undergroundSamples++;
+                continue;
+              }
               surfaceSamples++;
               if (y < GROUND_Y - 0.05) {
                 issues.push(`${serviceId}/${stop.id} [${x.toFixed(1)},${z.toFixed(1)}]: surface line below ground y=${y.toFixed(2)}`);
@@ -326,7 +330,7 @@ describe("All five cities: drawn rail vehicles rest on real surfaces and undergr
       }
 
       assert.ok(surfaceSamples > 0, `${cityId}: sampled surface rail poses`);
-      if (cityId === "berlin" || cityId === "amsterdam") {
+      if (cityId === "berlin" || cityId === "amsterdam" || cityId === "paris") {
         assert.ok(undergroundSamples > 0, `${cityId}: sampled underground rail poses`);
       }
       assert.equal(

@@ -11,6 +11,7 @@ describe("baked city transit networks", () => {
     ["berlin", ["S3", "S5", "S7", "S1", "S2", "U2", "U5", "U6", "U8", "M1", "M4", "M5", "M10", "100", "200", "147", "245"]],
     ["amsterdam", ["2", "4", "5", "12", "14", "17", "19", "52", "53", "54", "18", "22", "42"]],
     ["florence", ["T1", "T2", "C1", "C2", "C3", "C4", "6", "11", "14", "23"]],
+    ["paris", ["1", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "A", "B", "C", "38", "42", "63", "69", "72", "96"]],
   ] as const) {
     it(`${id} decodes its baked OSM transit lines cleanly`, () => {
       const raw = cityMapFiles(id)?.transit;
@@ -46,8 +47,45 @@ describe("baked city transit networks", () => {
     });
   }
 
+  it("Paris Metro, RER and bus lines satisfy per-line stop count, path sanity, viaduct layer and entrance checks", () => {
+    const transit = cityTransit("paris");
+    assert.ok(transit);
+    const byId = new Map(transit.lines.map((line) => [line.id, line]));
+    const minStops: Record<string, number> = {
+      m1: 14, m3: 4, m4: 9, m5: 6, m6: 7, m7: 8, m8: 5, m9: 5, m10: 8, m11: 4, m12: 5, m13: 5, m14: 4,
+      "rer-a": 2, "rer-b": 3, "rer-c": 6,
+      "bus-38": 7, "bus-42": 14, "bus-63": 25, "bus-69": 25, "bus-72": 20, "bus-96": 14,
+    };
+    for (const [lineId, min] of Object.entries(minStops)) {
+      const line = byId.get(lineId);
+      assert.ok(line, `missing Paris line ${lineId}`);
+      expect(line.stops.length, `${lineId} stop count`).toBeGreaterThanOrEqual(min);
+      // Consecutive stop spacing stays geographically sane (no cross-city extent teleports).
+      const maxGapM = line.mode === "train" ? 4500 : line.id === "m14" ? 3000 : 1200;
+      for (let i = 1; i < line.stops.length; i++) {
+        const a = line.stops[i - 1]!.at, b = line.stops[i]!.at;
+        const distM = Math.hypot(b[0] - a[0], b[1] - a[1]) * CITY_UNIT;
+        expect(distM, `${lineId} gap ${line.stops[i - 1]!.name} -> ${line.stops[i]!.name}`).toBeLessThanOrEqual(maxGapM);
+      }
+      // Traced path stays connected with no wild jump between adjacent vertices.
+      for (let i = 1; i < line.points.length; i++) {
+        const a = line.points[i - 1]!, b = line.points[i]!;
+        expect(Math.hypot(b[0] - a[0], b[1] - a[1]) * CITY_UNIT, `${lineId} vertex jump`).toBeLessThanOrEqual(4500);
+      }
+    }
+    // Metro 6 uses OSM bridge/layer tags: elevated Bir-Hakeim viaduct (+2) and underground Etoile-Passy tunnel (-1).
+    const m6 = byId.get("m6");
+    assert.ok(m6, "Metro 6 is present");
+    assert.ok(m6.layers && m6.layers.length === m6.points.length, "Metro 6 has per-vertex OSM layer tags");
+    expect(m6.layers.some((l) => l > 0), "Metro 6 has elevated viaduct section near Bir-Hakeim").toBe(true);
+    expect(m6.layers.some((l) => l < 0), "Metro 6 has underground tunnel section north of Passy").toBe(true);
+    expect(m6.stops.some((s) => /bir-hakeim/i.test(s.name)), "Metro 6 serves Bir-Hakeim").toBe(true);
+    // Real OSM Metro and RER station entrances are baked.
+    expect(transit.entrances?.length ?? 0, "Paris has real OSM Metro/RER entrances").toBeGreaterThanOrEqual(50);
+    expect(transit.entrances?.some((e) => /châtelet - les halles/i.test(e.name) && e.mode === "train")).toBe(true);
+  });
+
   it("unconverted cities have no transit.json yet", () => {
-    expect(cityTransit("paris")).toBeUndefined();
     expect(cityTransit("tokyo")).toBeUndefined();
   });
 });
