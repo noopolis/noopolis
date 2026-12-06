@@ -63,6 +63,7 @@ export function SkinWorldPreview({ skin, layout, world, onClose }: SkinWorldPrev
   }, [preview]);
   function escape(event: React.KeyboardEvent<HTMLDialogElement>): void {
     if (event.key !== "Escape" || !(event.target instanceof Element) || event.target.closest("dialog") !== event.currentTarget) return;
+    if (event.currentTarget.querySelector('.orbit-pane[data-cutaway]:not([data-cutaway=""])')) return;
     event.preventDefault();
     event.stopPropagation();
     dialog.current?.close();
