@@ -20,6 +20,8 @@ import { spareRoom } from "./city-map-rooms.ts";
 import { mainNetwork, simplifiedWays, strongNetwork } from "./city-map-simplify.ts";
 import { mapSites, stopGroups, type MapSite } from "./city-map-sites.ts";
 import { tramLine } from "./city-map-trams.ts";
+import type { PlacedStopBox } from "./city-stop-clearance.ts";
+import { placeStopOnMap } from "./city-stop-placement.ts";
 import { resolveCityTransit } from "./city-transit-hubs.ts";
 import { cityOfProject, type City } from "./city-registry.ts";
 import { packNetwork, unpackNetwork, type PackedNetwork } from "./street-network.ts";
@@ -249,7 +251,22 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
   } else {
     trams = transport.tram ? tramLine(map, [...sites.values()], walks, walkPins) : null;
     const buses = transport.bus ? busStops(map, rideWays, [...sites.values()], walks, busDrives, walkPins, roadPins) : [];
-    stops = [...buses, ...trams?.stops ?? []];
+    const placedBoxes: PlacedStopBox[] = [];
+    stops = [...buses, ...trams?.stops ?? []].map((stop) => {
+      const placed = placeStopOnMap(map, {
+        id: stop.id,
+        mode: stop.mode === "bus" ? "bus" : "tram",
+        ride: stop.ride,
+        tangent: stop.heading,
+        preferredSide: [stop.walk[0] - stop.ride[0], stop.walk[1] - stop.ride[1]],
+        preferShelter: true,
+        scale: RESIDENT_SCALE,
+        y: WALK_Y,
+      }, placedBoxes);
+      if (!placed) return stop;
+      placedBoxes.push(placed.box);
+      return { ...stop, curb: stop.walk, walk: placed.walkAt };
+    });
   }
   const gateCurb = pinWalk(arrival)!, gateRide = pinRoad(arrival);
   const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], WALK_Y, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };

@@ -15,8 +15,7 @@ import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import type { StreetBounds, StreetBuilding, StreetDistrict, StreetScene, StreetSite } from "./street-scene.ts";
-import { indexFrontage } from "./street-transit-furniture.ts";
-import { furnishTransit } from "./street-transit-world.ts";
+import { furnishTransitInSteps } from "./street-transit-world.ts";
 
 export function cityMapScene(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing): StreetScene {
   return finishSteps(cityMapSceneInSteps(project, furniture, includeDistricts, dressing));
@@ -85,9 +84,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
   if (includeDistricts) city.districtFootprints = footprints;
   if (!furniture) return city;
   yield;
-  indexFrontage(city);
-  yield;
-  return furnishTransit(city, project, dressing);
+  return yield* furnishTransitInSteps(city, project, dressing);
 }
 
 // Places drawn between pauses (each a building with its windows and roof sign).

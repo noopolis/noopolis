@@ -10,7 +10,8 @@ import { PARIS_IDFM_BLUE, PARIS_VERT_WAGON } from "./skin-paris.ts";
 import { TOKYO_YAMANOTE_GREEN, TOKYO_YAMANOTE_SILVER } from "./skin-tokyo.ts";
 import { citySurfaceIndex } from "../../../shared/layout/city-surfaces.ts";
 import type { CitySolids } from "../../../shared/layout/city-solids.ts";
-import type { Point3, StreetStop } from "./street-path-types.ts";
+import type { Point2, Point3, StreetStop } from "./street-path-types.ts";
+import type { StopForm } from "./city-stop-clearance.ts";
 
 // Answers whether a point is already built over, and reserves the footprint of a placed station.
 export interface Occupancy {
@@ -25,9 +26,9 @@ const models = new Map<string, CitySolids>(), boards = new WeakMap<StreetDressin
 
 // Local +Z faces the stopped vehicle. The pavement at Z=0 in the city
 // stays clear for the queue; the posts stand beside that path.
-function stopModel(mode: string, station: boolean, dressing: StreetDressing | undefined): CitySolids {
+function stopModel(mode: string, station: boolean, dressing: StreetDressing | undefined, poleOnly = false): CitySolids {
   const style = station ? furnitureStyle(dressing, "station", false) : furnitureStyle(dressing, "stop", false);
-  const key = mode + (station ? "/station/" : "/stop/") + style;
+  const key = mode + (station ? "/station/" : poleOnly ? "/pole/" : "/stop/") + style;
   let cache = models;
   if (dressing) {
     let lettered = boards.get(dressing);
@@ -52,7 +53,8 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
   if (style === "milestone") milestone(m, rail);
   else if (style === "portico") portico(m, width, rail, name, dressing);
   else if (!station) {
-    if (rail) {
+    const withPlatform = rail && !poleOnly;
+    if (withPlatform) {
       const pw = 3.6, pd = .96;
       m.box(0,-.19,0,pw,.19,pd,"#a69e87");
       m.box(0,-.006,0,pw+.04,.034,pd+.04,"#d5ccb4");
@@ -64,7 +66,7 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
       m.box(0,.278,-.22,1.38,.042,.25,"#c8a37b");
       m.box(0,.435,-.33,1.38,.11,.035,"#d2b086");
     }
-    const px = rail ? -1.25 : 0, pz = rail ? -.24 : 0;
+    const px = withPlatform ? -1.25 : 0, pz = withPlatform ? -.24 : 0;
     if (berlin) {
       drawBerlinHaltestelle(m, px, pz);
     } else {
@@ -189,6 +191,28 @@ export function furnishStop(mesh: CitySolids, stop: Pick<StreetStop, "walk" | "r
   }
   for (const face of stopModel(mode,station,dressing).faces) mesh.surface(face.points.map(p => at([p[0] ?? 0,p[1] ?? 0,p[2] ?? 0])),face.paint,id);
   return { at:at([0,station ? 2.02 : 1.44,0]), walk:stop.walk, ride:stop.ride };
+}
+
+/** Places a stop model directly at a map-cleared `(center, y)` facing `(nx, nz)` toward the vehicle lane. */
+export function furnishPlacedStop(
+  mesh: CitySolids,
+  center: Point2,
+  facing: Point2,
+  walk: Point3,
+  ride: Point3,
+  mode: string,
+  form: StopForm,
+  scale: number,
+  id: string,
+  dressing?: StreetDressing,
+): StopAnchors {
+  const [cx, cz] = center, [nx, nz] = facing, y = walk[1];
+  const station = form === "shelter", poleOnly = form === "pole";
+  const at = ([u, h, v]: Point3): Point3 => [cx + nx * v * scale + nz * u * scale, y + h * scale, cz + nz * v * scale - nx * u * scale];
+  for (const face of stopModel(mode, station, dressing, poleOnly).faces) {
+    mesh.surface(face.points.map((p) => at([p[0] ?? 0, p[1] ?? 0, p[2] ?? 0])), face.paint, id);
+  }
+  return { at: at([0, station ? 2.02 : 1.44, 0]), walk, ride };
 }
 
 // A track keeps every face whatever its surface: ballast and rails, a canal, or a stone bed with worn cart ruts.

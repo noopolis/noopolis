@@ -4,7 +4,11 @@ import type { PublicTransport, Society } from "@noopolis/model";
 import type { StreetNode } from "../../../shared/layout/street-paths-graph.ts";
 import { createStreetRouter } from "./street-paths.ts";
 import type { Point3 } from "./street-path-types.ts";
-import { frontageObstacles, furnishStop, furnishTrack } from "./street-transit-furniture.ts";
+import { frontageObstacles, furnishPlacedStop, furnishStop, furnishTrack } from "./street-transit-furniture.ts";
+import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
+import { cityMap } from "./city-map-data.ts";
+import { stopClearanceIndexInSteps, type PlacedStopBox } from "./city-stop-clearance.ts";
+import { placeStopOnMap, resolveRealTransitStopsInSteps } from "./city-stop-placement.ts";
 import { behaviors } from "../../../contract/behaviors.ts";
 import { busDispatches, busFleet, railDispatches } from "./street-transit-fleet.ts";
 import type { TransitLine, TransitMode } from "./street-transit-fleet.ts";
@@ -20,7 +24,7 @@ import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-trans
 // A physical stop a line serves, with the sign or platform the furniture stands at.
 type Physical = { id: string; walk: Point3; ride: Point3 };
 type Visit = { id: string; physical: Physical };
-export type TransitCity = RouterCity & Partial<Pick<StreetScene, "regions" | "streetRouter">>;
+export type TransitCity = RouterCity & Partial<Pick<StreetScene, "regions" | "streetRouter" | "mapCity">>;
 
 const rail = (mode: string | undefined): boolean =>
   mode === "train" || mode === "tram" || mode === "rail" || mode === "subway";
@@ -39,6 +43,11 @@ function firstPose(visit: unknown): unknown[] | undefined {
 // Place furniture in the final world coordinates, after regional cities have
 // been composed. Importing an authored timetable never creates another line.
 export function furnishTransit<C extends TransitCity>(city: C, project: Society, dressing?: StreetDressing): C {
+  return finishSteps(furnishTransitInSteps(city, project, dressing));
+}
+
+/** Stepped version of `furnishTransit` that yields between stop batches so real cities stay under the 50 ms task budget. */
+export function* furnishTransitInSteps<C extends TransitCity>(city: C, project: Society, dressing?: StreetDressing): WorkSteps<C> {
   const source = authoredPublicServices(project), selected = readPublicTransport(project);
   const scheme = effectivePublicTransport(project), network = city.streetPaths;
   const stops = new Map<string, { physical: Physical; id: string; mode: string; name: string; main: boolean; code: string }>();
@@ -50,6 +59,9 @@ export function furnishTransit<C extends TransitCity>(city: C, project: Society,
   const realNetwork = source ? undefined : resolveCityTransit(project);
   if (realNetwork?.lines.length) {
     if (network) city.streetRouter = createStreetRouter(city);
+    const scale = city.residentScale ?? 1;
+    const map = city.mapCity ? cityMap(city.mapCity) : undefined;
+    const placedReal = map ? yield* resolveRealTransitStopsInSteps(map, realNetwork, scale) : undefined;
     const lines = new Map<string, SessionTransitLineMeta>();
     const hubs = new Map<string, SessionTransitHubMeta>();
     const stopPoses = new Map<string, Map<string, Point3>>();
@@ -70,25 +82,39 @@ export function furnishTransit<C extends TransitCity>(city: C, project: Society,
       });
       const labels = new Map<string, string>();
       const poses = new Map<string, Point3>();
+      const placedLinePoses = placedReal?.stopPoses.get(serviceId);
       const viaduct = viaductProfile(realNetwork.cityId, line, line.mode === "tram" ? RAIL_Y : TRACK_Y);
       for (let i = 0; i < line.stops.length; i++) {
         const stop = line.stops[i]!;
-        const pose: Point3 = [stop.at[0], viaduct ? viaduct.heightAt(stop.at) : WALK_Y, stop.at[1]];
+        const pose: Point3 = placedLinePoses?.get(stop.id) ?? [stop.at[0], viaduct ? viaduct.heightAt(stop.at) : WALK_Y, stop.at[1]];
         labels.set(stop.id, stop.name);
         poses.set(stop.id, pose);
         if (i > 0 && i < line.stops.length - 1) {
-          labels.set(`${stop.id}-r`, stop.name);
-          poses.set(`${stop.id}-r`, pose);
+          const revId = `${stop.id}-r`;
+          labels.set(revId, stop.name);
+          poses.set(revId, placedLinePoses?.get(revId) ?? pose);
         }
       }
       names.set(serviceId, labels);
       stopPoses.set(serviceId, poses);
+      // Heavy rail and ferry terminals have mapped platforms/quays rather than street shelters; keep their finder entry.
       const terminal = line.stops[0];
-      if (terminal && !line.underground) {
+      if (terminal && !line.underground && (!placedReal || (line.mode !== "bus" && line.mode !== "tram"))) {
         const at: Point3 = [terminal.at[0], WALK_Y, terminal.at[1]];
         const key = `@station/${line.mode}/${serviceId}`;
         stations.set(key, { at, walk: at, ride: at, name: terminal.name, mode: line.mode, terminal: true, id: key, stop: terminal.id, line: serviceId });
       }
+    }
+    yield;
+    const clusters = placedReal?.stops ?? [];
+    for (let i = 0; i < clusters.length; i++) {
+      if (i > 0 && i % 16 === 0) yield;
+      const cluster = clusters[i]!;
+      const { placement } = cluster;
+      const walk: Point3 = [placement.walkAt[0], WALK_Y, placement.walkAt[1]];
+      const ride: Point3 = [placement.ride[0], cluster.mode === "tram" ? RAIL_Y : WALK_Y, placement.ride[1]];
+      const anchors = furnishPlacedStop(city.mesh, placement.center, placement.facing, walk, ride, cluster.mode, placement.form, scale, cluster.key, dressing);
+      stations.set(cluster.key, { ...anchors, name: cluster.name, mode: cluster.mode, terminal: cluster.terminal, id: cluster.key, stop: cluster.stopId, line: cluster.lineId });
     }
     return city;
   }
@@ -160,13 +186,37 @@ export function furnishTransit<C extends TransitCity>(city: C, project: Society,
       if (selected || mode === "bus") managed.add(mode);
     }
   }
-  const occupied = frontageObstacles(city);
+  const map = city.mapCity ? cityMap(city.mapCity) : undefined;
+  if (map) { yield; yield* stopClearanceIndexInSteps(map); yield; }
+  const occupied = map ? undefined : frontageObstacles(city);
+  const placedBoxes: PlacedStopBox[] = [];
   for (const {physical,id,mode,name,main,code} of [...stops.values()].sort((a,b) => Number(b.main)-Number(a.main))) {
     const key = (main ? "@station/" : "@stop/") + code;
-    const anchors = furnishStop(city.mesh,physical,mode,main,scale,key,occupied,dressing);
+    if (map) {
+      yield;
+      const stopMode = mode === "bus" ? "bus" : mode === "tram" ? "tram" : "train";
+      const placed = placeStopOnMap(map, {
+        id: key,
+        mode: stopMode,
+        ride: [physical.ride[0], physical.ride[2]],
+        preferredSide: [physical.walk[0] - physical.ride[0], physical.walk[2] - physical.ride[2]],
+        preferredWalk: [physical.walk[0], physical.walk[2]],
+        preferShelter: main,
+        scale,
+        y: physical.walk[1],
+      }, placedBoxes);
+      if (placed) {
+        placedBoxes.push(placed.box);
+        const walk: Point3 = [placed.walkAt[0], physical.walk[1], placed.walkAt[1]];
+        const anchors = furnishPlacedStop(city.mesh, placed.center, placed.facing, walk, physical.ride, mode, placed.form, scale, key, dressing);
+        stations.set(key, { ...anchors, name, mode, terminal: main, id: key, stop: physical.id, line: id });
+      }
+      continue;
+    }
+    const anchors = furnishStop(city.mesh,physical,mode,main,scale,key,occupied!,dressing);
     if (anchors) {
       stations.set(key,{ ...anchors, name, mode, terminal:main, id:key, stop:physical.id, line:id });
-      occupied.reserve(key);
+      occupied!.reserve(key);
     }
   }
   // A regional scene may have separate, disconnected track systems. Only a

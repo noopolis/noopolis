@@ -1,6 +1,7 @@
 import { sampledPath } from "../../../shared/layout/street-paths-graph.ts";
 import type { SampledPath, StreetGraph, StreetNode } from "../../../shared/layout/street-paths-graph.ts";
 import { curbQueue } from "./street-paths-curb.ts";
+import { realMapWaitingSpace } from "./city-stop-waiting.ts";
 import type { Point3, StreetStop } from "./street-path-types.ts";
 import { waitingSpace } from "../../../shared/layout/street-waiting-space.ts";
 import type { Search, TransitJourney, TransitLineRecord, TransitRequest, TransitSchedule, TransitSeat } from "./street-router-types.ts";
@@ -95,7 +96,11 @@ export function transitNetwork(city: RouterCity, search: Search, physicalSite: (
     if (!individual && !index) return { at: stop.walk, distance: 0 };
     let queue = queues.get(origin);
     if (!queue) {
-      const space = waitingSpace(city, stop, signs);
+      const shelter = [...(city.transit?.stations.values() ?? [])]
+        .find((s) => Math.hypot(s.walk[0] - stop.walk[0], s.walk[2] - stop.walk[2]) < 0.05)?.at;
+      const space = city.mapCity
+        ? realMapWaitingSpace(city.mapCity, stop, city.residentScale || 1, shelter)
+        : waitingSpace(city, stop, signs);
       // The curb queue walks along a sampled path, which carries a heading too.
       const curb = space ? null : curbQueue(stop, network.walk, signed, city.residentScale || 1) as TransitSeat[];
       queue = space || ((i: number) => curb?.[i + 1]);
