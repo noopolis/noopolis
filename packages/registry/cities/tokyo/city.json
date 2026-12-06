@@ -22,7 +22,7 @@
     "clip": "extent",
     "maxBytes": 3000000
   },
-  "arrival": [35.68124, 139.7654],
+  "arrival": [35.68124, 139.7646],
   "numbering": [35.68124, 139.76712],
   "quarters": [
     [35.6812, 139.764],
@@ -33,10 +33,32 @@
     [35.6835, 139.756]
   ],
   "labels": {
-    "aliases": {},
-    "skip": "^(parking|elevator|toilets|exit)\\b|駐車場|出口|トイレ|エレベーター"
+    "aliases": {
+      "東京駅丸の内駅舎": "Tokyo Station Marunouchi",
+      "伏見櫓": "Fushimi Yagura",
+      "富士見櫓": "Fujimi Yagura",
+      "大手門": "Otemon Gate",
+      "桜田門（渡櫓門）": "Sakuradamon Gate",
+      "明治生命館": "Meiji Seimei Kan",
+      "ガラス棟": "Tokyo International Forum",
+      "和光": "Ginza Wako",
+      "歌舞伎座": "Kabuki-za Theatre",
+      "三井本館": "Mitsui Main Building"
+    },
+    "skip": "^(parking|elevator|toilets|exit)\\b|駐車場|出口|トイレ|エレベーター|出入口"
   },
-  "anchors": {},
+  "anchors": {
+    "tokyo-station": { "building": "東京駅丸の内駅舎" },
+    "otemon-gate": { "building": "大手門" },
+    "sakuradamon": { "building": "桜田門（渡櫓門）" },
+    "meiji-seimei-kan": { "building": "明治生命館" },
+    "tokyo-international-forum": { "building": "ガラス棟" },
+    "ginza-wako": { "building": "和光" },
+    "kabukiza": { "building": "歌舞伎座" },
+    "mitsui-honkan": { "building": "三井本館" },
+    "kokyo-gaien": { "cover": "皇居外苑" },
+    "hibiya-park": { "cover": "日比谷公園" }
+  },
   "typologies": [
     {
       "id": "machiya",
@@ -65,7 +87,17 @@
       "what": "A family 2LDK or 3LDK Tokyo manshon with genkan, soaking bath, open LDK and wide balcony"
     }
   ],
-  "landmarks": {},
+  "landmarks": {
+    "tokyo-station": "tokyo/tokyo-station",
+    "fushimi-yagura": "tokyo/fushimi-yagura",
+    "fujimi-yagura": "tokyo/fujimi-yagura",
+    "otemon": "tokyo/otemon",
+    "sakuradamon": "tokyo/sakuradamon",
+    "meiji-seimei-kan": "tokyo/meiji-seimei-kan",
+    "tokyo-international-forum": "tokyo/tokyo-international-forum",
+    "ginza-wako": "tokyo/ginza-wako",
+    "kabukiza": "tokyo/kabukiza"
+  },
   "transport": {
     "tram": false,
     "bus": true,
@@ -83,6 +115,15 @@
     }
   },
   "night": {
-    "windows": []
+    "windows": [
+      {
+        "streets": [
+          "銀座コリドー通り", "並木通り", "銀座すずらん通り", "三原小路",
+          "丸の内仲通り", "内神田中央通り", "神田ふれあい通り", "人形町通り",
+          "あづま通り", "銀座マロニエ通り", "有楽町中央通り"
+        ],
+        "uses": ["house", "shop"]
+      }
+    ]
   }
 }

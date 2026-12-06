@@ -125,8 +125,9 @@ test("every other world relocates the same districts, households, places and res
     const { simfile, warnings } = compiled(project);
     assert.notEqual(simfile, amsterdam, world + " compiles its own layout and routes");
     assert.ok(utf8ByteLength(simfile) <= MAX_WORLD_UTF8_BYTES, world);
-    // Roman Empire runs no buses, trains or trams, so it leaves those commutes out; every other world runs them all.
-    if (world === "roman-empire") assert.ok(warnings.every((w) => /: no (bus|train|tram) route joins /.test(w)), warnings.join("\n"));
+    // Roman Empire runs no buses, trains or trams, and central Tokyo runs no street trams.
+    if (world === "roman-empire" || world === "tokyo")
+      assert.ok(warnings.every((w) => /: no (bus|train|tram) route joins /.test(w)), warnings.join("\n"));
     else assert.deepEqual(warnings, [], world);
   }
 });

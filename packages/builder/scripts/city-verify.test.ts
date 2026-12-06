@@ -31,6 +31,13 @@ test("Berlin passes every machine check and lists what needs a screenshot or a b
   assert.ok(checks.some((check) => check.status === "human") && checks.some((check) => check.status === "browser"));
 });
 
+test("Tokyo passes every machine check and lists what needs a screenshot or a browser", { timeout: 120000 }, () => {
+  const checks = verifyCity("tokyo");
+  assert.deepEqual(checks.filter((check) => check.status === "fail").map((check) => check.label + ": " + check.detail), []);
+  assert.ok(checks.filter((check) => check.status === "pass").length >= 30);
+  assert.ok(checks.some((check) => check.status === "human") && checks.some((check) => check.status === "browser"));
+});
+
 test("a city with no folder fails", () => {
   assert.equal(verifyCity("atlantis")[0]?.status, "fail");
 });

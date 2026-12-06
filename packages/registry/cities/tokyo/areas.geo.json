@@ -154,6 +154,60 @@
           ]
         ]
       }
+    },
+    {
+      "type": "Feature",
+      "id": "tokyo-station",
+      "properties": { "role": "landmark", "name": "東京駅丸の内駅舎" },
+      "geometry": { "type": "Point", "coordinates": [139.76598, 35.68117] }
+    },
+    {
+      "type": "Feature",
+      "id": "fushimi-yagura",
+      "properties": { "role": "landmark", "name": "伏見櫓" },
+      "geometry": { "type": "Point", "coordinates": [139.75294, 35.68059] }
+    },
+    {
+      "type": "Feature",
+      "id": "fujimi-yagura",
+      "properties": { "role": "landmark", "name": "富士見櫓" },
+      "geometry": { "type": "Point", "coordinates": [139.75660, 35.68419] }
+    },
+    {
+      "type": "Feature",
+      "id": "otemon",
+      "properties": { "role": "landmark", "name": "大手門" },
+      "geometry": { "type": "Point", "coordinates": [139.76024, 35.68610] }
+    },
+    {
+      "type": "Feature",
+      "id": "sakuradamon",
+      "properties": { "role": "landmark", "name": "桜田門（渡櫓門）" },
+      "geometry": { "type": "Point", "coordinates": [139.75393, 35.67852] }
+    },
+    {
+      "type": "Feature",
+      "id": "meiji-seimei-kan",
+      "properties": { "role": "landmark", "name": "明治生命館" },
+      "geometry": { "type": "Point", "coordinates": [139.76161, 35.67910] }
+    },
+    {
+      "type": "Feature",
+      "id": "tokyo-international-forum",
+      "properties": { "role": "landmark", "name": "ガラス棟" },
+      "geometry": { "type": "Point", "coordinates": [139.76440, 35.67671] }
+    },
+    {
+      "type": "Feature",
+      "id": "ginza-wako",
+      "properties": { "role": "landmark", "name": "和光" },
+      "geometry": { "type": "Point", "coordinates": [139.76504, 35.67156] }
+    },
+    {
+      "type": "Feature",
+      "id": "kabukiza",
+      "properties": { "role": "landmark", "name": "歌舞伎座" },
+      "geometry": { "type": "Point", "coordinates": [139.76792, 35.66966] }
     }
   ]
 }
