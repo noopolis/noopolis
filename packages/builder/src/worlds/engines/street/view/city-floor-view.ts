@@ -53,6 +53,7 @@ export function insideCutaway(
 const GHOSTS_FROM = .5;
 function focusOf(target: StreetBuilding, floor: number, agent?: readonly [number, number, number]): BackdropFocus | null {
   const frame = target.frame;
+  if (!frame && !agent) return null;
   const ring = frame
     ? (frame.rings[0] ?? []).map((p) => { const [x, , z] = toWorld(frame, fromOrigin(frame, p)); return [x, z] as const; })
     : [
