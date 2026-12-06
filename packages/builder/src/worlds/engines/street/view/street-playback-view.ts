@@ -15,6 +15,7 @@ import type { StreetCut } from "./street-playback-types.ts";
 import type { DistrictUi } from "./street-district-controls.ts";
 import { vehicleDisplay } from "../layout/vehicle-inspection.ts";
 import { streetActorAt, streetVehicleAt } from "../three/street-vehicle-picking.ts";
+import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, walkingLayerButton } from "../../../shared/view/street-foot-flow.ts";
@@ -166,7 +167,11 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     // The train sheds' glass goes over the trains and platforms under it: drawn with the traffic, after the solid bodies.
     // While a building stands open its floors draw after the traffic, so the glass, which keeps its depth, steps aside.
     const sheds = city.sheds && !(cut?.amount ?? 0) ? city.sheds : undefined;
-    const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }), traffic: sheds ? [...figures, ...sheds] : figures,
+    const nightFx = !(cut?.amount ?? 0)
+      ? activeLandmarkNightEffects(city.landmarkEffects, live.lighting.glow, live.clock.minute, live.clock.renderTick)
+      : [];
+    const extras = sheds || nightFx.length ? [...figures, ...(sheds ?? []), ...nightFx] : figures;
+    const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }), traffic: extras,
       ...(drawn.dots && { dots: drawn.dots }), lighting: live.lighting,
       atmosphere: live.atmosphere(camera), districts: names, selected: ui.selected, motion: live.motion });
     pane.toggleAttribute("data-idle-actors", idle);

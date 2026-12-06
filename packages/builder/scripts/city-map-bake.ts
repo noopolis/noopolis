@@ -12,7 +12,7 @@ import {
   encodeRun, type CityMapFile, type RailKind, type StopKind,
 } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { buildingUse, coverKind, furnitureKind, heights, isWater, layered, metres, roofShape, skipBuilding, stopKind, wayKind, type Tags } from "./city-map-tags.ts";
-import { centroid, clipLine, clipPolygon, convexHull, grow, pointInPolygon, signedArea, stitchRings, type P } from "./city-map-geometry.ts";
+import { centroid, clipLine, clipPolygonPieces, convexHull, grow, pointInPolygon, signedArea, stitchRings, type P } from "./city-map-geometry.ts";
 
 interface LatLon { lat: number; lon: number }
 interface Member { type: string; ref: number; role: string; geometry?: LatLon[] }
@@ -157,14 +157,16 @@ function pushArea(rings: number[], e: Element): boolean {
   const { outer, inner } = areaRings(e);
   let pushed = false;
   for (const shell of outer) {
-    const clipped = clipPolygon(ccw(shell, true), outline);
-    if (clipped.length < 3 || Math.abs(signedArea(clipped)) < .5) continue;
-    const holes = inner.filter((hole) => hole.length > 2 && pointInPolygon(hole[0]!, shell))
-      .map((hole) => clipPolygon(ccw(hole, true), outline)).filter((hole) => hole.length > 2);
-    rings.push(1 + holes.length);
-    encodeRun(clipped, rings);
-    for (const hole of holes) encodeRun(ccw(hole, false), rings);
-    pushed = true;
+    const shellHoles = inner.filter((hole) => hole.length > 2 && pointInPolygon(hole[0]!, shell))
+      .flatMap((hole) => clipPolygonPieces(ccw(hole, true), outline));
+    for (const clipped of clipPolygonPieces(ccw(shell, true), outline)) {
+      if (clipped.length < 3 || Math.abs(signedArea(clipped)) < .5) continue;
+      const holes = shellHoles.filter((hole) => hole.length > 2 && pointInPolygon(centroid(hole), clipped));
+      rings.push(1 + holes.length);
+      encodeRun(clipped, rings);
+      for (const hole of holes) encodeRun(ccw(hole, false), rings);
+      pushed = true;
+    }
   }
   return pushed;
 }
@@ -203,12 +205,13 @@ for (const e of all) {
     left.push([pts[i]![0] + nx * half, pts[i]![1] + nz * half]);
     right.push([pts[i]![0] - nx * half, pts[i]![1] - nz * half]);
   }
-  const poly = clipPolygon(ccw([...left, ...right.reverse()], true), outline);
-  if (poly.length < 3 || Math.abs(signedArea(poly)) < 1) continue;
-  file.cover.rings.push(1);
-  encodeRun(poly, file.cover.rings);
-  file.cover.kind.push(platformKind);
-  file.cover.name.push(nameOf(e.tags["ref"] ? "Binario " + e.tags["ref"] : e.tags["name"]));
+  for (const poly of clipPolygonPieces(ccw([...left, ...right.reverse()], true), outline)) {
+    if (poly.length < 3 || Math.abs(signedArea(poly)) < 1) continue;
+    file.cover.rings.push(1);
+    encodeRun(poly, file.cover.rings);
+    file.cover.kind.push(platformKind);
+    file.cover.name.push(nameOf(e.tags["ref"] ? "Binario " + e.tags["ref"] : e.tags["name"]));
+  }
 }
 for (const e of all) {
   const w = e.type === "way" ? e.tags?.["waterway"] : undefined;

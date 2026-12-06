@@ -56,6 +56,7 @@ export interface WalkLeg {
   rideSeconds?: number | undefined;
   capacity?: number | undefined;
   liftId?: string | undefined;
+  liftStops?: readonly { floor: number; at: Point3; rideSeconds: number }[] | undefined;
 }
 export interface WalkPose {
   at: Point3;
@@ -244,7 +245,10 @@ function planWalk(building: { id: string; entrance: Point3 }, readFloor: (index:
     const depart = toHall(start, readFloor(first), start === street);
     const arrive = toHall(end, readFloor(last), end === street);
     let nodes = [...depart.nodes];
-    const liftLegs = new Map<number, { rideSeconds: number; capacity: number; liftId: string }>();
+    const liftLegs = new Map<number, {
+      rideSeconds: number; capacity: number; liftId: string;
+      stops?: readonly { floor: number; at: Point3; rideSeconds: number }[] | undefined;
+    }>();
     if (first === last && distance(start.at, end.at) < .00001) nodes = [depart.nodes[0]!];
     else if (first === last && depart.room && depart.room === arrive.room) {
       if (start !== street && end !== street) {
@@ -273,7 +277,14 @@ function planWalk(building: { id: string; entrance: Point3 }, readFloor: (index:
           const enter: WalkNode = { at: [riding.lift.at[0], fromFloor.base, riding.lift.at[2]], floor: f, scale: fromFloor.sy, surface: "lift" };
           const leave: WalkNode = { at: [targetLift.at[0], toFloor.base, targetLift.at[2]], floor: riding.toFloor, scale: toFloor.sy, surface: "lift" };
           connect(enter);
-          liftLegs.set(nodes.length, { rideSeconds: riding.rideSeconds, capacity: riding.lift.capacity, liftId: riding.lift.id });
+          const stops = riding.lift.floors.length > 2
+            ? riding.lift.floors.map((sf) => {
+              const fl = readFloor(sf);
+              const lf = fl.lifts?.find((l) => l.id === riding.lift.id) ?? riding.lift;
+              return { floor: sf, at: [lf.at[0], fl.base, lf.at[2]] as Point3, rideSeconds: riding.lift.rideSeconds };
+            })
+            : undefined;
+          liftLegs.set(nodes.length, { rideSeconds: riding.rideSeconds, capacity: riding.lift.capacity, liftId: riding.lift.id, ...(stops && { stops }) });
           nodes.push(leave);
           f = riding.toFloor;
           continue;
@@ -302,7 +313,10 @@ function planWalk(building: { id: string; entrance: Point3 }, readFloor: (index:
       if (span < .00001) continue;
       const heading = Math.atan2(b.at[2] - a.at[2], b.at[0] - a.at[0]);
       const lift = liftLegs.get(i);
-      legs.push({ a, b, span, heading, start: length, ...(lift && { rideSeconds: lift.rideSeconds, capacity: lift.capacity, liftId: lift.liftId }) });
+      legs.push({
+        a, b, span, heading, start: length,
+        ...(lift && { rideSeconds: lift.rideSeconds, capacity: lift.capacity, liftId: lift.liftId, ...(lift.stops && { liftStops: lift.stops }) }),
+      });
       length += span;
     }
     const along = (progress: number, streetScale = 1): WalkPose => {

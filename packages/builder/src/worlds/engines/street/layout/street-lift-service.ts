@@ -104,28 +104,60 @@ function ensureLiftService(
 ): { serviceId: string; travelTicks: number } {
   const serviceId = liftServiceId(lift.building, lift.id);
   const bodyId = liftBodyId(lift.building, lift.id);
-  const travelTicks = Math.max(1, Math.round(lift.rideSeconds / tickSeconds));
-  const lowFloor = Math.min(lift.fromFloor, lift.toFloor);
-  const highFloor = Math.max(lift.fromFloor, lift.toFloor);
-  const lowAt = lift.fromFloor < lift.toFloor ? leg.from : leg.to;
-  const highAt = lift.fromFloor < lift.toFloor ? leg.to : leg.from;
-  const lowPose = [r4(lowAt[0] ?? 0), r4(lowAt[1] ?? 0), r4(lowAt[2] ?? 0), 0];
-  const highPose = [r4(highAt[0] ?? 0), r4(highAt[1] ?? 0), r4(highAt[2] ?? 0), 0];
+  const poseOf = (at: readonly number[]): number[] => [r4(at[0] ?? 0), r4(at[1] ?? 0), r4(at[2] ?? 0), 0];
   world.services ??= {};
-  world.services[serviceId] ??= {
-    mode: "lift",
-    ...(lift.capacity !== undefined && { capacity: lift.capacity }),
-    stops: [
-      { id: liftStopId(lowFloor), dwell_ticks: DEFAULT_DWELL_TICKS, travel_ticks: travelTicks, path: [[0, ...lowPose], [1, ...highPose]] },
-      { id: liftStopId(highFloor), dwell_ticks: DEFAULT_DWELL_TICKS, travel_ticks: travelTicks, path: [[0, ...highPose], [1, ...lowPose]] },
-    ],
-  };
+  if (!world.services[serviceId]) {
+    if (lift.stops && lift.stops.length > 2) {
+      const ordered = [...lift.stops].sort((a, b) => a.floor - b.floor);
+      const stops = ordered.map((stop, i) => {
+        const next = ordered[(i + 1) % ordered.length]!;
+        const spanSec = i + 1 < ordered.length ? stop.rideSeconds : stop.rideSeconds * (ordered.length - 1);
+        const spanTicks = Math.max(1, Math.round(spanSec / tickSeconds));
+        return {
+          id: liftStopId(stop.floor),
+          dwell_ticks: DEFAULT_DWELL_TICKS,
+          travel_ticks: spanTicks,
+          path: [[0, ...poseOf(stop.at)], [1, ...poseOf(next.at)]],
+        };
+      });
+      world.services[serviceId] = { mode: "lift", ...(lift.capacity !== undefined && { capacity: lift.capacity }), stops };
+    } else {
+      const travelTicks = Math.max(1, Math.round(lift.rideSeconds / tickSeconds));
+      const lowFloor = Math.min(lift.fromFloor, lift.toFloor);
+      const highFloor = Math.max(lift.fromFloor, lift.toFloor);
+      const lowPose = poseOf(lift.fromFloor < lift.toFloor ? leg.from : leg.to);
+      const highPose = poseOf(lift.fromFloor < lift.toFloor ? leg.to : leg.from);
+      world.services[serviceId] = {
+        mode: "lift",
+        ...(lift.capacity !== undefined && { capacity: lift.capacity }),
+        stops: [
+          { id: liftStopId(lowFloor), dwell_ticks: DEFAULT_DWELL_TICKS, travel_ticks: travelTicks, path: [[0, ...lowPose], [1, ...highPose]] },
+          { id: liftStopId(highFloor), dwell_ticks: DEFAULT_DWELL_TICKS, travel_ticks: travelTicks, path: [[0, ...highPose], [1, ...lowPose]] },
+        ],
+      };
+    }
+  }
+  const service = world.services[serviceId]!;
+  const firstStop = service.stops[0]!;
+  const lowPose = firstStop.path[0]!.slice(1);
   world.bodies ??= {};
   world.bodies[bodyId] ??= {
-    service: { line: serviceId, start: liftStopId(lowFloor) },
+    service: { line: serviceId, start: firstStop.id },
     at: lowPose,
     size: [r4(1.15 * streetScale), r4(1.15 * streetScale), r4(1.85 * streetScale)],
   };
+  const boardIdx = service.stops.findIndex((s) => s.id === liftStopId(lift.fromFloor));
+  const alightIdx = service.stops.findIndex((s) => s.id === liftStopId(lift.toFloor));
+  let travelTicks = Math.max(1, Math.round(lift.rideSeconds / tickSeconds));
+  if (boardIdx >= 0 && alightIdx >= 0 && boardIdx !== alightIdx) {
+    let sum = 0;
+    for (let i = boardIdx; i !== alightIdx; i = (i + 1) % service.stops.length) {
+      const st = service.stops[i]!;
+      sum += st.travel_ticks ?? 1;
+      if (i !== boardIdx) sum += st.dwell_ticks ?? 0;
+    }
+    travelTicks = Math.max(1, sum);
+  }
   return { serviceId, travelTicks };
 }
 

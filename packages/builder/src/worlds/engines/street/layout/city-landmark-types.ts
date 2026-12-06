@@ -5,8 +5,20 @@ import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/place-fra
 import type { VerticalLink } from "../../../shared/layout/vertical-links.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import type { ShedFrame } from "./city-map-sheds.ts";
-import type { Point2 } from "./street-path-types.ts";
+import type { Point2, Point3 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
+
+/** Dynamic night-time light animation declared by a landmark (pure geometry, drawn by the view after dusk). */
+export interface LandmarkNightEffect {
+  /** World-space anchor [x, y, z] for the effect meshes. */
+  at: Point3;
+  /** Local-space twinkle phase meshes cycled during the hourly sparkle window after dusk. */
+  sparklePhases?: readonly CitySolids[] | undefined;
+  /** Duration in simulated minutes at the top of each hour during which sparkles flash (default 5). */
+  sparkleMinutes?: number | undefined;
+  /** Optional rotating summit beacon beam mesh (rotated around Y after dusk). */
+  beacon?: { solids: CitySolids; rpm: number } | undefined;
+}
 
 /** A landmark's interior: its floors (the place's own rooms placed in its program), the rooms it leaves free, how
  *  many storeys under which eave, the plan's axis and great hall, and what its floors hold besides rooms. */
@@ -34,6 +46,8 @@ export interface MapLandmark {
   noRoofName?: boolean;
   // Draws the exterior (tagged by the caller); returns the top of its highest point.
   draw(m: CitySolids, map: CityMap, b: MapBuilding): number;
+  // Optional dynamic night lighting (hourly facade sparkles, rotating summit beacon) rendered after dusk.
+  nightEffect?(map: CityMap, b: MapBuilding): LandmarkNightEffect | undefined;
   // Additional backdrop building indices this landmark replaces (e.g. separate OSM platform roof polygons).
   skip?(map: CityMap, b: MapBuilding): number[];
   // Extra translucent glass train-shed vaults drawn by city-train-sheds.ts alongside mapped station sheds.
