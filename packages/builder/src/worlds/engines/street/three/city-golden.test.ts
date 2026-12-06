@@ -32,13 +32,13 @@ const GOLDEN: Record<string, string | number> = {
   layoutParts: "9cf0a73731480ac4",
   finishes: "e9cc0c6ae6a375e1",
   floors: "48263163b13e6bc0",
-  sceneFaces: 17297,
-  scene: "2f1f5db4f3795046",
+  // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
+  // and sidewalk-offset waiting poses.
+  sceneFaces: 23256,
+  scene: "87f7396f1c98c115",
   trains: "57c84a2de0f0ab15",
-  // Updated for Simfile 0.2 linked travel groups: all five evening couple parties plus household
-  // groups lowered to world.groups with rest_classes guards, zero legacy with:, and compact YAML.
-  sessionBytes: 1085469,
-  session: "57971e8602006684",
+  sessionBytes: 1086124,
+  session: "23f6613f2ae05245",
   tiles: 920,
   tileVertices: 4564023,
   tileHash: "71971c4b6360c4bd",
