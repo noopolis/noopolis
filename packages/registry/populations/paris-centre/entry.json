@@ -70,7 +70,7 @@
         "marginMinutes": { "from": 3, "to": 8 },
         "learn": 0.5,
         "replan": true,
-        "modes": { "walk": 1, "bus": 1.6, "metro": 2.1, "train": 2.1, "tram": 1.6 }
+        "modes": { "walk": 1, "bus": 1.6, "subway": 2.1, "train": 2.1, "tram": 1.6 }
       },
       {
         "id": "office-and-civic",
@@ -151,7 +151,7 @@
         "learn": 0.6,
         "replan": true,
         "traits": { "planning": { "route-planner": 0.5, "local-habit": 0.5 } },
-        "modes": { "walk": 1, "bus": 2.1, "metro": 2.3, "train": 2.3, "tram": 1.8 }
+        "modes": { "walk": 1, "bus": 2.1, "subway": 2.3, "train": 2.3, "tram": 1.8 }
       },
       {
         "id": "day-commuters",
@@ -189,7 +189,7 @@
         "learn": 0.3,
         "replan": true,
         "traits": { "planning": { "route-planner": 0.25, "local-habit": 0.75 } },
-        "modes": { "walk": 1, "bus": 1.35, "metro": 2.0, "train": 2.0 }
+        "modes": { "walk": 1, "bus": 1.35, "subway": 2.0, "train": 2.0 }
       },
       {
         "id": "seine-visitors",

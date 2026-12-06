@@ -166,8 +166,15 @@ function availableWorldModes(world: LiveWorld): string[] {
 }
 
 function transitHubPoints(world: LiveWorld, session: SessionSettings, streets: LiveStreets | undefined): [number, number][] {
-  if (!streets) return [];
   const out: [number, number][] = [];
+  const hubs = (session as { transitHubs?: Record<string, { at?: readonly number[] }> }).transitHubs;
+  if (hubs) {
+    for (const hub of Object.values(hubs)) {
+      if (Array.isArray(hub.at) && hub.at.length >= 3) out.push([Number(hub.at[0] ?? 0), Number(hub.at[2] ?? 0)]);
+    }
+    if (out.length) return out;
+  }
+  if (!streets) return out;
   for (const placeId of transitEndpointPlaces(world)) {
     const anchor = session.anchors?.[placeId] || placeId;
     const located = streets.locate(anchor, "");
