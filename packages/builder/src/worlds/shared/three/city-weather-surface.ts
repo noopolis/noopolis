@@ -1,5 +1,5 @@
 import type { Bounds, Point } from "../layout/scene-camera.ts";
-import { citySurfaceIndex } from "../layout/city-surfaces.ts";
+import { citySurfaceIndex, citySurfaceIndexInSteps } from "../layout/city-surfaces.ts";
 import type { MeshFace } from "./city-mesh.ts";
 
 // The ground and roofs the weather falls on, in city coordinates.
@@ -40,20 +40,34 @@ export interface WeatherBuilding { summit?: boolean | undefined; floors: readonl
 interface Roof { left: number; right: number; back: number; front: number; height: number }
 
 export function streetWeatherSurface(city: WeatherCity): WeatherSurface {
+  const steps = streetWeatherSurfaceInSteps(city);
+  for (;;) {
+    const next = steps.next();
+    if (next.done) return next.value;
+  }
+}
+
+/** Stepped weather surface builder so indexing real-city meshes with transit stops yields between face batches. */
+export function* streetWeatherSurfaceInSteps(city: WeatherCity): Generator<void, WeatherSurface, void> {
   const base = city.buildings.values().next().value?.shell?.base ?? 0;
-  const { height, sample } = citySurfaceIndex(city.bounds, city.mesh.faces, (face: MeshFace, top: number) =>
+  const { height, sample } = yield* citySurfaceIndexInSteps(city.bounds, city.mesh.faces, (face: MeshFace, top: number) =>
     face.pavement || top <= ((face.owner === null ? undefined : city.buildings.get(face.owner))?.shell?.base ?? base) + .65);
   function at(x: number, z: number, groundOnly: boolean): number {
     const y = sample(x, z, groundOnly);
     return Number.isFinite(y) ? y : base;
   }
   const flats = city.mesh.backdrop?.land;
+  let land: ((x: number, z: number) => boolean) | undefined;
+  if (flats?.length) {
+    yield;
+    land = landOf(city.bounds, flats);
+  }
   return {
     bounds: city.bounds, ground: base, height,
     inside: (x, z) => Number.isFinite(sample(x, z, true)),
     groundAt: (x, z) => at(x, z, true),
     roofAt: (x, z) => at(x, z, false),
-    land: flats?.length ? landOf(city.bounds, flats) : undefined,
+    land,
   };
 }
 

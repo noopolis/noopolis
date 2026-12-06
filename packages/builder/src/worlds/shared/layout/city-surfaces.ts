@@ -13,9 +13,21 @@ export interface SurfaceIndex {
   hasSurface(minX: number, maxX: number, minZ: number, maxZ: number, minY: number, maxY: number): boolean;
 }
 
+const FACES_PER_STEP = 4000;
+
 // Vertical intersections with the actual mesh, shared by weather and rooftop fixtures.
 export function citySurfaceIndex<F extends SurfaceFace>(bounds: Bounds, faces: readonly F[],
   isPavement: (face: F, top: number) => boolean = () => false): SurfaceIndex {
+  const steps = citySurfaceIndexInSteps(bounds, faces, isPavement);
+  for (;;) {
+    const next = steps.next();
+    if (next.done) return next.value;
+  }
+}
+
+/** Stepped version of `citySurfaceIndex` that yields every 4,000 faces so large real-city meshes never stall the main thread. */
+export function* citySurfaceIndexInSteps<F extends SurfaceFace>(bounds: Bounds, faces: readonly F[],
+  isPavement: (face: F, top: number) => boolean = () => false): Generator<void, SurfaceIndex, void> {
   const [left = 0, right = 0, back = 0, front = 0] = bounds;
   const cell = Math.max(2, (right - left) / 64, (front - back) / 64);
   const columns = 1 + Math.floor((right - left) / cell);
@@ -27,7 +39,9 @@ export function citySurfaceIndex<F extends SurfaceFace>(bounds: Bounds, faces: r
   const row = (z: number): number => Math.floor((z - back) / cell);
   let height = 0;
 
-  for (const face of faces) {
+  for (let f = 0; f < faces.length; f++) {
+    if (f > 0 && f % FACES_PER_STEP === 0) yield;
+    const face = faces[f]!;
     if (face.figure) continue;
     const pts = face.points, n = pts.length;
     if (n < 3) continue;
@@ -65,6 +79,7 @@ export function citySurfaceIndex<F extends SurfaceFace>(bounds: Bounds, faces: r
       if (top > height) height = top;
     }
   }
+  yield;
   for (const bin of bins) bin?.sort((a, b) => b.top - a.top);
 
   function sample(x: number, z: number, groundOnly?: boolean, ceiling = Infinity): number {

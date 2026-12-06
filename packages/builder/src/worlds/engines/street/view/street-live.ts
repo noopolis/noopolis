@@ -23,7 +23,7 @@ import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
 import { waitingRiders, type WaitingAgent } from "../layout/street-platform-crowd.ts";
 import { trafficInstances, type TrafficInstance, type TrafficPose } from "../../../shared/three/traffic-models.ts";
 import { createCityWeather, type WeatherStreams } from "../../../shared/layout/city-weather.ts";
-import { streetWeatherSurface } from "../../../shared/three/city-weather-surface.ts";
+import { streetWeatherSurface, streetWeatherSurfaceInSteps } from "../../../shared/three/city-weather-surface.ts";
 import { publicMode } from "../layout/street-transit-world.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -110,7 +110,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
   const preparing = (function* () {
     yield* lookup.prepare();
-    weatherSurface();
+    if (!surface) surface = yield* streetWeatherSurfaceInSteps(city);
   })();
   // A page busy drawing still gets a step every 100 ms; each runs a few milliseconds (a room of a floor). A step that
   // waits (for floors a worker plans) resumes once they are in. Hurried (a first frame waits), a step runs in every
