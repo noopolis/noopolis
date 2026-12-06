@@ -79,7 +79,7 @@ const settings: PopulationSettings = {
 };
 
 test("golden compile: lowers groups, route planner, access sets and goals into genre-neutral Simfile 0.2 cohorts", () => {
-  const compiled = compilePopulation({ settings, places, availableModes: ["walk", "tram", "bicycle"] });
+  const compiled = compilePopulation({ settings, places, availableModes: ["walk", "tram", "bicycle", "lift"] });
   assert.equal(compiled.memberCount, 200);
   assert.equal(compiled.footDetail, "adaptive");
   assert.deepEqual(compiled.instruments, {
@@ -90,8 +90,8 @@ test("golden compile: lowers groups, route planner, access sets and goals into g
     "crowd-planner": { senses: ["sense:agenda", "sense:here", "sense:instrument/planner"], affordances: ["affordance:go"] },
   });
   assert.deepEqual(compiled.policies, {
-    "crowd-habit": { kind: "goal_seeker", estimate: "habit", learn: 0.5, modes: { bicycle: 0, tram: 1.8, walk: 1 }, replan: true },
-    "crowd-planner": { kind: "goal_seeker", estimate: "planner", planner: "planner", learn: 0.5, modes: { bicycle: 0, tram: 1.8, walk: 1 }, replan: true },
+    "crowd-habit": { kind: "goal_seeker", estimate: "habit", learn: 0.5, modes: { bicycle: 0, lift: 0, tram: 1.8, walk: 1 }, replan: true },
+    "crowd-planner": { kind: "goal_seeker", estimate: "planner", planner: "planner", learn: 0.5, modes: { bicycle: 0, lift: 0, tram: 1.8, walk: 1 }, replan: true },
   });
   const totalCount = Object.values(compiled.cohorts).reduce((sum, c) => sum + (c.count ?? 0), 0);
   assert.equal(totalCount, 200);
