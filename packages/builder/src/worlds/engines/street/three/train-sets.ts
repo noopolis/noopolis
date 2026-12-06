@@ -153,6 +153,33 @@ export const TRAIN_SETS: Readonly<Record<TrainModel, TrainSet>> = {
     livery: { body: "#5d6771", skirt: UNDERFRAME, roof: "#3c4a5e", glass: "#191e24", door: "#f0a845", foot: "#092781", band: "#092781",
       pad: [.14, .18], stripe: { color: "#f0a845", y: .98, h: .14 }, mask: "#191e24", nose: "#5d6771", brow: "#3c4a5e" },
   },
+  // SNCF TGV Duplex Carmillon: 10 cars (2 end power cars + 8 articulated double-deck trailers), 200.2 m, 2.90 m wide, 4.30 m tall.
+  "sncf-tgv-duplex": {
+    model: "sncf-tgv-duplex", name: "SNCF TGV Duplex Carmillon", cars: 10, cab: 22.15, middle: 19.49, width: 2.9, height: 4.3,
+    underside: .52, floor: .85, rows: [[1.0, 1.75], [2.75, 3.55]], endRow: [1.85, 2.6], pitch: 1.85, pillar: .24,
+    doors: 2, doorInset: 3.5, doorWidth: .9, doorHeight: 1.95, nose: 5.8, form: "pointed", articulated: true, pivot: 2.5, wheelbase: 2.5, wheel: .42,
+    pantographs: [0, 9],
+    livery: { body: "#eef0f2", skirt: "#484e54", roof: "#484e54", glass: "#1a1d21", door: "#c8102e", band: "#1b1f24",
+      stripe: { color: "#c8102e", y: .7, h: .14 }, mask: "#1b1f24", nose: "#eef0f2" },
+  },
+  // SNCF Transilien R Regio 2N: 8 articulated double-deck cars, ~110 m, 2.99 m wide, 4.32 m tall, IDFM livery.
+  "sncf-regio2n": {
+    model: "sncf-regio2n", name: "SNCF Transilien R Regio 2N", cars: 8, cab: 15.8, middle: 13.07, width: 2.99, height: 4.32,
+    underside: .5, floor: .85, rows: [[.95, 1.75], [2.75, 3.55]], endRow: [1.85, 2.55], pitch: 1.65, pillar: .22,
+    doors: 2, doorInset: 3.1, doorWidth: 1.3, doorHeight: 2.0, nose: 2.1, form: "blunt", articulated: true, pivot: 2.1, wheelbase: 2.2, wheel: .42,
+    pantographs: [1, 6],
+    livery: { body: "#eef0f2", skirt: "#8d949c", roof: "#8d949c", glass: "#1a1d21", door: "#6ec4e8", band: "#171a1e", pad: [.12, .14],
+      stripe: { color: "#6ec4e8", y: .63, h: .18 }, mask: "#171a1e", nose: "#eef0f2", brow: "#6ec4e8" },
+  },
+  // RATP/SNCF RER A MI 09: 5 double-deck cars, 112 m, 2.90 m wide, 4.32 m tall, RATP jade-green foot and IDFM sky-blue brow.
+  "ratp-mi09": {
+    model: "ratp-mi09", name: "RATP/SNCF RER A MI 09", cars: 5, cab: 22.4, middle: 22.4, width: 2.9, height: 4.32,
+    underside: .5, floor: .85, rows: [[.95, 1.75], [2.75, 3.55]], endRow: [1.85, 2.55], pitch: 1.9, pillar: .26,
+    doors: 2, doorInset: 4.0, doorWidth: 1.5, doorHeight: 2.0, nose: 2.0, form: "blunt", articulated: false, pivot: 2.6, wheelbase: 2.5, wheel: .44,
+    pantographs: [1, 3],
+    livery: { body: "#eef0f2", skirt: "#33373a", roof: "#8d949c", glass: "#1a1d21", door: "#c8102e", band: "#1b1f24",
+      foot: "#00aa91", mask: "#1b1f24", nose: "#eef0f2", brow: "#6ec4e8" },
+  },
 };
 
 // Where the raised pantograph meets the contact wire, and the widest and tallest a body may be: the Dutch loading

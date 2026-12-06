@@ -48,6 +48,16 @@ const FLORENCE_STATION = palette("#c49664");
 const FLORENCE_WORKS = palette("#9a8b78", "#8d7e6c", "#a69885");
 const FLORENCE_TERRACOTTA = palette("#a06e3d", "#935e40", "#885a43", "#7d5544", "#9a6640");
 const FLORENCE_ROOF_FLAT = palette("#8c5e42", "#966545", "#82563e");
+// Paris Lutetian limestone, Marais brick-and-stone, and blue-grey zinc / Angers slate palettes.
+const PARIS_STONE = palette("#cfc3a5", "#dac8b4", "#c8beaa", "#d4c5ab", "#a69684");
+const PARIS_PLASTER = palette("#c8beaa", "#cfc3a5", "#d4c5ab", "#bdb39f");
+const PARIS_BRICKS = palette("#b56b4e", "#a45d42", "#c18e5f", "#9c563b");
+const PARIS_CHURCH = palette("#cfc3a5", "#dac8b4", "#a69684");
+const PARIS_STATION = palette("#cfc3a5", "#d4c5ab");
+const PARIS_WORKS = palette("#a69684", "#8f877b", "#7d8794");
+const PARIS_BOATS = palette("#203a32", "#4a2528", "#262b30", "#24384c", "#1f332c");
+const PARIS_SLATES = palette("#4c5259", "#4b5159", "#5d6878", "#4f7d73");
+const PARIS_ZINC = palette("#7d8794", "#5d6878", "#6e747c", "#4c5259");
 // The ground storey's height in units and how dark a wall's foot is; gables only on houses under GABLE_AREA square units.
 const STOREY = 1.25, FOOT_SHADE = 0.72, GABLE_AREA = 140;
 // Mapped roof shapes a part draws as a ridge, and as a pyramid.
@@ -70,6 +80,17 @@ function wallColor(building: MapBuilding, seed: number, city = "amsterdam", size
     if (use === "civic") return pick(FLORENCE_STONE, seed >>> 1);
     const palazzoOrTower = building.rings.length > 1 || size > 55 || (size < 14 && building.top > 6);
     return palazzoOrTower && seed % 2 === 0 ? pick(FLORENCE_STONE, seed >>> 2) : pick(FLORENCE_INTONACO, seed >>> 3);
+  }
+  if (city === "paris") {
+    if (use === "houseboat") return pick(PARIS_BOATS, seed);
+    if (use === "church") return pick(PARIS_CHURCH, seed);
+    if (use === "station") return pick(PARIS_STATION, seed);
+    if (use === "ruin") return pick(RUIN, seed);
+    if (use === "works") return pick(PARIS_WORKS, seed);
+    if (use === "civic") return pick(PARIS_STONE, seed >>> 1);
+    if (year >= 1600 && year < 1800 && seed % 5 === 0) return pick(PARIS_BRICKS, seed >>> 3);
+    if ((year > 0 && year < 1850) || seed % 4 === 0) return pick(PARIS_PLASTER, seed >>> 3);
+    return pick(PARIS_STONE, seed >>> 3);
   }
   if (use === "houseboat") return pick(BOATS, seed);
   if (use === "church") return pick(CHURCH, seed);
@@ -143,11 +164,13 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   const top = boat ? WATER_Y + Math.min(1.3, Math.max(0.7, building.top - building.base)) : GROUND_Y + Math.max(building.top, building.base + 0.4);
   const outer = building.rings[0] ?? [], size = Math.abs(area(outer));
   const spire = part && POINTED.has(building.roof) ? spireOf(outer, top, floor, size) : undefined;
-  const florence = city === "florence";
+  const florence = city === "florence", paris = city === "paris";
   const ridged = part ? RIDGED.has(building.roof)
     : florence
       ? (building.use === "house" || building.use === "shop" || building.use === "civic") && building.roof !== "flat" && size < 400
-      : building.use === "house" && (building.roof === "unknown" || building.roof === "gabled") && size < GABLE_AREA;
+      : paris
+        ? building.use === "house" && building.roof === "gabled" && size < GABLE_AREA
+        : building.use === "house" && (building.roof === "unknown" || building.roof === "gabled") && size < GABLE_AREA;
   const gable = ridged && building.rings.length === 1 ? gableOf(outer, top, floor, part, florence && !part) : undefined;
   const lower = !boat && building.base === 0 && ["house", "shop", "works"].includes(outline.use);
   return {
@@ -155,7 +178,9 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
     seed, area: size, group: part ? outline.index : -1,
     roof: boat ? pick(BOAT_ROOF, seed)
       : florence ? (gable || spire ? pick(FLORENCE_TERRACOTTA, seed >>> 5) : pick(FLORENCE_ROOF_FLAT, seed >>> 5))
-        : gable || spire ? pick(SLATES, seed >>> 5) : pick(FLATS, seed >>> 5),
+        : paris ? (spire || building.use === "church" || building.use === "civic" || (gable && building.roof === "gabled")
+          ? pick(PARIS_SLATES, seed >>> 5) : pick(PARIS_ZINC, seed >>> 5))
+          : gable || spire ? pick(SLATES, seed >>> 5) : pick(FLATS, seed >>> 5),
     band: lower ? floor + STOREY : -Infinity,
   };
 }

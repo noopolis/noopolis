@@ -4,6 +4,7 @@
 // of one surface overlapping at a junction look like one, the shader drawing their bricks from the world position.
 import type { CoverKind } from "../layout/city-map-format.ts";
 import { AMSTERDAM_WATER } from "../layout/skin-amsterdam.ts";
+import { PARIS_ROAD, PARIS_WALK, PARIS_WATER, PARIS_WATER_DEEP } from "../layout/skin-paris.ts";
 import { Surface, type SurfaceId } from "../../../shared/three/ground-shader.ts";
 import { rgb, type Rgb } from "./city-backdrop-sink.ts";
 
@@ -117,9 +118,51 @@ export const FLORENCE_GROUND: GroundPalette = {
   groove: GROOVE,
 };
 
+// Paris ground palette measured from docs/cities/paris/colours.md: asphalt boulevards, blue-green Seine,
+// limestone embankments, gravel park paths and granite setts.
+export const PARIS_GROUND: GroundPalette = {
+  land: look("#8c867c", Surface.plain),
+  water: look(PARIS_WATER, Surface.water),
+  quayShadow: look(PARIS_WATER_DEEP, Surface.water),
+  coping: look("#a69b8a", Surface.coping),
+  cover: {
+    square: look("#9b958b", Surface.setts),
+    parking: look("#5f6367", Surface.asphalt),
+    grass: look("#4e6934", Surface.grass),
+    garden: look("#4b6633", Surface.grass),
+    trees: look("#455e31", Surface.woods),
+    flowerbed: look("#5a4736", Surface.bed),
+    playground: look("#c5b699", Surface.gravel),
+    pitch: look("#4e7a3f", Surface.grass),
+    platform: look("#9d9890", Surface.slabs),
+    pier: look("#7a654f", Surface.planks),
+    bridge: look("#8f877b", Surface.setts),
+    construction: look("#a89a7e", Surface.gravel),
+  },
+  sidewalk: look(PARIS_WALK, Surface.asphalt),
+  kerb: look("#b8b2a6", Surface.kerb),
+  footway: look(PARIS_WALK, Surface.asphalt),
+  parkPath: look("#c5b699", Surface.gravel),
+  steps: look("#a69b8a", Surface.slabs),
+  cycle: look("#5d6d68", Surface.cycle),
+  clinker: look("#75736e", Surface.setts),
+  service: look("#6e6d69", Surface.setts),
+  pedestrian: look("#8c877f", Surface.setts),
+  asphalt: look(PARIS_ROAD, Surface.asphalt),
+  busway: look("#585d62", Surface.asphalt),
+  deck: look("#8f877b", Surface.setts),
+  tramBed: look("#7d7b76", Surface.slabs),
+  ballast: look("#77716a", Surface.gravel),
+  pit: look("#4b4036", Surface.pit),
+  paint: look("#edeae2", Surface.paint),
+  steel: STEEL,
+  groove: GROOVE,
+};
+
 const PALETTES: Readonly<Record<string, GroundPalette>> = {
   amsterdam: AMSTERDAM_GROUND,
   florence: FLORENCE_GROUND,
+  paris: PARIS_GROUND,
 };
 
 /** The ground palette for a real city, defaulting to Amsterdam's. */

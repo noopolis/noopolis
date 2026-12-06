@@ -96,10 +96,10 @@ export function bakeLight(map: CityMap, red: ReadonlyMap<number, ReadonlySet<num
     }
   }
   // Texel i holds the light at l + i texels, so the texture's edge lies half a texel further out.
-  const half = LIGHT_TEXEL / 2;
+  const half = LIGHT_TEXEL / 2, paris = map.city === "paris";
   return {
     width, height, data, frame: [l - half, n - half, width * LIGHT_TEXEL, height * LIGHT_TEXEL], floor: GROUND_Y,
     sources: [LAMP_HEAD, RED_WINDOW],
-    ...(florence && { accent: [0.95, 0.68, 0.22] as const }),
+    ...(florence ? { accent: [0.95, 0.68, 0.22] as const } : paris ? { accent: [0.95, 0.68, 0.30] as const } : {}),
   };
 }

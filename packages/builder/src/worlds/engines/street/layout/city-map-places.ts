@@ -9,6 +9,7 @@ import { drawRidgeRoof, ridgeOver } from "./city-map-roofs.ts";
 import { drawWindows } from "./city-map-windows.ts";
 import { amsterdamBrick } from "./skin-amsterdam.ts";
 import { florenceIntonaco, florenceTerracotta, FLORENCE_PIETRA_FORTE, FLORENCE_PIETRA_SERENA } from "./skin-florence.ts";
+import { parisLimestone } from "./skin-paris.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 const stone = "#d6cbb6", slate = "#3b3f45", door = "#2a3a30";
@@ -46,11 +47,15 @@ export function drawMapBuilding(m: CitySolids, b: MapBuilding, wall: Material, r
 /** A place's building, or its parts, tagged with the place id, with windows on the storeys at `levels` (its floors)
  * but by its street `door`. Returns the top of its roof. */
 export function drawPlaceBuilding(m: CitySolids, map: CityMap, b: MapBuilding, id: string, levels?: readonly number[], door?: Point2): number {
-  const seed = parcelSeed(id), florence = map.city === "florence";
+  const seed = parcelSeed(id), florence = map.city === "florence", paris = map.city === "paris";
   const wall = florence
     ? (b.use === "church" ? "#cfc9b8" : b.use === "civic" ? FLORENCE_PIETRA_FORTE[seed % FLORENCE_PIETRA_FORTE.length]! : florenceIntonaco(seed))
-    : (b.use === "church" ? "#5b3a32" : b.use === "civic" ? "#c9bca3" : amsterdamBrick(seed));
-  const roof = florence ? florenceTerracotta(seed) : (b.use === "church" ? "#3f4a4c" : slate);
+    : paris
+      ? (b.use === "church" ? "#dac8b4" : b.use === "civic" ? "#d4c5ab" : parisLimestone(seed))
+      : (b.use === "church" ? "#5b3a32" : b.use === "civic" ? "#c9bca3" : amsterdamBrick(seed));
+  const roof = florence ? florenceTerracotta(seed)
+    : paris ? (b.use === "church" || b.use === "civic" ? "#4c5259" : "#677280")
+      : (b.use === "church" ? "#3f4a4c" : slate);
   let top = b.top;
   m.tag(id);
   const pieces = b.parts?.length ? b.parts.map((index) => map.buildings[index]!) : [b];
