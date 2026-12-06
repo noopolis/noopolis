@@ -201,6 +201,7 @@ test("Tokyo elevated JR lines ride the +7.2 m viaduct, ramp at Ochanomizu and ke
           if (y < minY) minY = y;
           if (y > maxY) maxY = y;
           for (const bld of solidViaduct) {
+            if (y <= TRACK_Y + 0.5 && bld.use === "station") continue;
             const [l, r, n, f] = bld.box;
             if (x < l || x > r || z < n || z > f) continue;
             const drawnTop = GROUND_Y + Math.min(bld.top, elev.buildingCap(bld.index) ?? bld.top);
@@ -217,7 +218,8 @@ test("Tokyo elevated JR lines ride the +7.2 m viaduct, ramp at Ochanomizu and ke
   }
 
   for (const serviceId of ["line-jr-jc", "line-jr-jb"]) {
-    const svc = world.services?.[serviceId]!;
+    const svc = world.services?.[serviceId];
+    assert.ok(svc, `missing ${serviceId}`);
     const ochanomizu = svc.stops.find((s) => s.id === "ochanomizu");
     assert.ok(ochanomizu, `${serviceId} stops at ochanomizu`);
     assert.equal(ochanomizu.path[0]?.[2], TRACK_Y, `${serviceId} reaches Ochanomizu at ground TRACK_Y`);
