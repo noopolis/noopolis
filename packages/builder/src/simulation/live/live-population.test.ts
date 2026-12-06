@@ -31,7 +31,7 @@ interface CityCrowdCase {
 
 const CITIES: readonly CityCrowdCase[] = [
   { name: "Amsterdam", preset: "population/amsterdam-centre", make: amsterdamSociety, namedResidents: 63, expectedCrowd: 5000, tickAt0800: 2163, realLines: true },
-  { name: "Florence", preset: "population/florence-centro", make: florenceSociety, namedResidents: 48, expectedCrowd: 5000, tickAt0800: 1443 },
+  { name: "Florence", preset: "population/florence-centro", make: florenceSociety, namedResidents: 48, expectedCrowd: 5000, tickAt0800: 1443, realLines: true },
   { name: "Paris", preset: "population/paris-centre", make: parisSociety, namedResidents: 68, expectedCrowd: 5000, tickAt0800: 2163 },
   { name: "Berlin", preset: "population/berlin-mitte", make: berlinSociety, namedResidents: 60, expectedCrowd: 5000, tickAt0800: 1803, realLines: true },
   { name: "Tokyo", preset: "population/tokyo-chiyoda-chuo", make: tokyoSociety, namedResidents: 54, expectedCrowd: 5000, tickAt0800: 1443 },
