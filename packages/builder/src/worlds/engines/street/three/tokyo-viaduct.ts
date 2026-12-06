@@ -75,55 +75,56 @@ function drawGadoshitaBay(
   // Brick arch piers framing the shop niche.
   for (const s of [-bayHalf, bayHalf]) {
     const px = wx + ux * s, pz = wz + uz * s;
-    panel(sink, px + nx * 0.08, pz + nz * 0.08, ux, uz, nx, nz, 0.16, WALK_Y, WALK_Y + 1.22, BRICK_DARK);
+    panel(sink, px + nx * 0.09, pz + nz * 0.09, ux, uz, nx, nz, 0.22, WALK_Y, WALK_Y + 1.42, BRICK_DARK);
   }
   // Brick spandrel lintel above the arch opening.
-  panel(sink, wx + nx * 0.08, wz + nz * 0.08, ux, uz, nx, nz, bayHalf + 0.16, WALK_Y + 1.06, WALK_Y + 1.26, BRICK);
+  panel(sink, wx + nx * 0.09, wz + nz * 0.09, ux, uz, nx, nz, bayHalf + 0.22, WALK_Y + 1.18, WALK_Y + 1.44, BRICK);
 
   // Warm glowing izakaya/ramen shopfront window recessed inside the brick arch.
   const gOff = wallOff + 0.06;
   signQuad(
     facades,
-    at[0] + nx * gOff - ux * (bayHalf - 0.18), at[1] + nz * gOff - uz * (bayHalf - 0.18),
-    at[0] + nx * gOff + ux * (bayHalf - 0.18), at[1] + nz * gOff + uz * (bayHalf - 0.18),
-    WALK_Y + 0.14, WALK_Y + 0.96, SHOP_GLOW,
+    at[0] + nx * gOff - ux * (bayHalf - 0.20), at[1] + nz * gOff - uz * (bayHalf - 0.20),
+    at[0] + nx * gOff + ux * (bayHalf - 0.20), at[1] + nz * gOff + uz * (bayHalf - 0.20),
+    WALK_Y + 0.14, WALK_Y + 1.06, SHOP_GLOW,
   );
 
   // Projecting corrugated tin/timber eave canopy over the alley sidewalk.
-  const eaveDepth = 0.62;
+  const eaveDepth = 0.72;
   const ax = wx - ux * bayHalf, az = wz - uz * bayHalf;
   const bx = wx + ux * bayHalf, bz = wz + uz * bayHalf;
   sink.quad(
-    [ax, WALK_Y + 1.12, az], [bx, WALK_Y + 1.12, bz],
-    [bx + nx * eaveDepth, WALK_Y + 0.98, bz + nz * eaveDepth], [ax + nx * eaveDepth, WALK_Y + 0.98, az + nz * eaveDepth],
+    [ax, WALK_Y + 1.22, az], [bx, WALK_Y + 1.22, bz],
+    [bx + nx * eaveDepth, WALK_Y + 1.04, bz + nz * eaveDepth], [ax + nx * eaveDepth, WALK_Y + 1.04, az + nz * eaveDepth],
     CANOPY, 0.92,
   );
 
   // Split noren cloth curtains hanging across the shopfront.
   const norenCol = h % 3 === 0 ? NOREN_INDIGO : h % 3 === 1 ? NOREN_RED : NOREN_CREAM;
-  const nOff = wallOff + 0.32;
-  for (const u of [-0.52, 0, 0.52]) {
-    panel(sink, at[0] + nx * nOff + ux * u, at[1] + nz * nOff + uz * u, ux, uz, nx, nz, 0.20, WALK_Y + 0.62, WALK_Y + 0.98, norenCol);
+  const nOff = wallOff + 0.36;
+  for (const u of [-0.54, 0, 0.54]) {
+    panel(sink, at[0] + nx * nOff + ux * u, at[1] + nz * nOff + uz * u, ux, uz, nx, nz, 0.22, WALK_Y + 0.64, WALK_Y + 1.04, norenCol);
   }
 
-  // Glowing horizontal gado-shita fascia signboard (like Yurakucho Sanchoku Yokocho).
+  // Framed glowing horizontal gado-shita fascia signboard (like Yurakucho Sanchoku Yokocho).
   const signCol = SIGN_COLORS[h % SIGN_COLORS.length]!;
   const sOff = wallOff + eaveDepth + 0.02;
+  panel(sink, at[0] + nx * (sOff - 0.02), at[1] + nz * (sOff - 0.02), ux, uz, nx, nz, bayHalf - 0.04, WALK_Y + 1.02, WALK_Y + 1.44, CANOPY);
   signQuad(
     facades,
     at[0] + nx * sOff - ux * (bayHalf - 0.12), at[1] + nz * sOff - uz * (bayHalf - 0.12),
     at[0] + nx * sOff + ux * (bayHalf - 0.12), at[1] + nz * sOff + uz * (bayHalf - 0.12),
-    WALK_Y + 0.98, WALK_Y + 1.32, signCol,
+    WALK_Y + 1.06, WALK_Y + 1.40, signCol,
   );
 
-  // Two glowing paper lanterns (chochin) hung beneath the canopy edge.
-  const lOff = wallOff + eaveDepth * 0.85;
-  for (const s of [-0.72, 0.72]) {
-    const col = ((h + (s > 0 ? 1 : 0)) & 1) === 0 ? LANTERN_AMBER : LANTERN_RED;
+  // Three glowing paper lanterns (chochin) hung beneath the canopy edge.
+  const lOff = wallOff + eaveDepth * 0.88;
+  for (const s of [-0.82, 0, 0.82]) {
+    const col = ((h + Math.round(s)) & 1) === 0 ? LANTERN_AMBER : LANTERN_RED;
     drawChochinQuad(
       facades,
       at[0] + nx * lOff + ux * s, at[1] + nz * lOff + uz * s,
-      ux, uz, nx, nz, WALK_Y + 0.66, WALK_Y + 0.96, 0.105, col,
+      ux, uz, nx, nz, WALK_Y + 0.66, WALK_Y + 1.02, 0.125, col,
     );
   }
 
@@ -148,8 +149,8 @@ export function drawTokyoViaducts(
   index: DetailIndex,
   rails: readonly Owned[],
 ): void {
-  const wallTop = TRACK_Y + 0.56;
-  const copingTop = wallTop + 0.08;
+  const wallTop = TRACK_Y + 0.74;
+  const copingTop = wallTop + 0.10;
 
   for (const { line: n, segments } of rails) {
     const rail = index.rails[n]!;
@@ -192,11 +193,11 @@ export function drawTokyoViaducts(
 
         // Gado-shita brick-arch izakaya shopfronts tucked along the viaduct flank (skipping road crossings & buildings).
         if (!crossesRoad) {
-          for (const [t, k] of spots(line.at, i, 3.0, 1.5)) {
+          for (const [t, k] of spots(line.at, i, 2.8, 1.4)) {
             const [at] = railFrame(line, i, t);
             const probeX = at[0] + nx * 2.45, probeZ = at[1] + nz * 2.45;
             if (index.inBuilding(probeX, probeZ)) continue;
-            if (index.nearestRoad(probeX, probeZ, 1.4)) continue;
+            if (index.nearestRoad(probeX, probeZ, 0.85)) continue;
             drawGadoshitaBay(sink, facades, at, along, [nx, nz], n * 97 + k * 13 + (side > 0 ? 1 : 2));
           }
         }

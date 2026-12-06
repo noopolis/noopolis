@@ -46,24 +46,24 @@ function drawDenchu(
   const yaw = Math.atan2(uz, ux);
 
   // Tapered grey concrete pole shaft.
-  post(sink, px, WALK_Y, pz, 0.11, POLE_HEIGHT, POLE_CONCRETE);
+  post(sink, px, WALK_Y, pz, 0.14, POLE_HEIGHT, POLE_CONCRETE);
   // Two horizontal steel crossarms perpendicular to the street.
-  for (const h of [POLE_HEIGHT - 0.12, POLE_HEIGHT - 0.34]) {
-    block(sink, px, WALK_Y + h, pz, 0.055, 0.055, 0.78, POLE_STEEL, yaw);
+  for (const h of [POLE_HEIGHT - 0.12, POLE_HEIGHT - 0.36]) {
+    block(sink, px, WALK_Y + h, pz, 0.065, 0.065, 0.92, POLE_STEEL, yaw);
   }
   // Cylindrical pole-mounted transformer drum on every second pole.
   if (seed % 2 === 0) {
-    block(sink, px - nx * 0.18, WALK_Y + POLE_HEIGHT - 1.02, pz - nz * 0.18, 0.22, 0.34, 0.22, TRANSFORMER, yaw);
+    block(sink, px - nx * 0.20, WALK_Y + POLE_HEIGHT - 1.06, pz - nz * 0.20, 0.26, 0.38, 0.26, TRANSFORMER, yaw);
   }
   // Compact curved street-lamp arm mounted mid-pole toward the street.
-  const lx = px - nx * 0.34, lz = pz - nz * 0.34, ly = WALK_Y + 2.25;
-  beam(sink, [px, ly, pz], [lx, ly + 0.06, lz], 0.032, POLE_STEEL);
-  post(sink, lx, ly + 0.01, lz, 0.11, 0.05, LAMP_LED);
+  const lx = px - nx * 0.38, lz = pz - nz * 0.38, ly = WALK_Y + 2.25;
+  beam(sink, [px, ly, pz], [lx, ly + 0.06, lz], 0.036, POLE_STEEL);
+  post(sink, lx, ly + 0.01, lz, 0.13, 0.06, LAMP_LED);
 
   // Lateral service-drop wires angling from the pole toward the adjacent building eaves.
-  const dropX = px + nx * 1.45, dropZ = pz + nz * 1.45;
-  beam(sink, [px, WALK_Y + POLE_HEIGHT - 0.52, pz], [dropX, WALK_Y + 2.35, dropZ], 0.014, WIRE_BLACK);
-  beam(sink, [px, WALK_Y + POLE_HEIGHT - 0.64, pz], [dropX, WALK_Y + 2.22, dropZ], 0.014, WIRE_BLACK);
+  const dropX = px + nx * 1.55, dropZ = pz + nz * 1.55;
+  beam(sink, [px, WALK_Y + POLE_HEIGHT - 0.52, pz], [dropX, WALK_Y + 2.38, dropZ], 0.022, WIRE_BLACK);
+  beam(sink, [px, WALK_Y + POLE_HEIGHT - 0.66, pz], [dropX, WALK_Y + 2.24, dropZ], 0.022, WIRE_BLACK);
 }
 
 /** Draws dense multi-strand overhead black cables running along a street segment at pole height. */
@@ -78,13 +78,13 @@ function drawOverheadWires(
   const nx = normal[0] * side, nz = normal[1] * side;
   const ax = a[0] + nx * offset, az = a[1] + nz * offset;
   const bx = b[0] + nx * offset, bz = b[1] + nz * offset;
-  // High-voltage twin lines on upper crossarm + bundled telecom cables below.
+  // High-voltage twin lines on upper crossarm + bundled telecom cables below (crisp readability from above).
   const strands: readonly [lat: number, h: number, size: number][] = [
-    [-0.26, POLE_HEIGHT - 0.10, 0.016],
-    [0.26, POLE_HEIGHT - 0.10, 0.016],
-    [-0.18, POLE_HEIGHT - 0.32, 0.018],
-    [0.18, POLE_HEIGHT - 0.32, 0.018],
-    [0.0, POLE_HEIGHT - 0.56, 0.026], // thick bundled black telecom cable
+    [-0.32, POLE_HEIGHT - 0.10, 0.025],
+    [0.32, POLE_HEIGHT - 0.10, 0.025],
+    [-0.22, POLE_HEIGHT - 0.34, 0.028],
+    [0.22, POLE_HEIGHT - 0.34, 0.028],
+    [0.0, POLE_HEIGHT - 0.58, 0.042], // thick bundled black telecom cable
   ];
   for (const [lat, h, size] of strands) {
     const ox = nx * lat, oz = nz * lat;
@@ -250,7 +250,8 @@ export function drawTokyoDetail(
     const line = index.wayLines[n]!;
     const profile = wayProfile(way);
     const isBackstreet = way.kind === "street" || way.kind === "service";
-    const isAlley = way.kind === "pedestrian" || (way.kind === "service" && profile.half <= 1.25);
+    const isAlley = way.kind === "pedestrian" || (way.kind === "service" && profile.half <= 1.25) ||
+      (way.kind === "footway" && profile.half <= 0.65) || (way.kind === "street" && profile.half <= 0.95);
     const poleSide: 1 | -1 = n % 2 === 0 ? 1 : -1;
 
     for (const i of segments) {
