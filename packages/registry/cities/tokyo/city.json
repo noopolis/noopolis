@@ -139,7 +139,335 @@
         ["sprinter", "high-speed", "sprinter", "intercity"],
         ["intercity", "high-speed", "intercity", "sprinter"]
       ]
-    }
+    },
+    "lines": [
+      {
+        "id": "jr-jy",
+        "name": "JR Yamanote Line",
+        "ref": "JY",
+        "mode": "train",
+        "colour": "#B1CB39",
+        "operator": "JR East",
+        "headway": {
+          "peak": 3,
+          "offPeak": 4,
+          "night": 8
+        },
+        "dwellSeconds": 25,
+        "hours": {
+          "from": "04:30",
+          "to": "01:00"
+        },
+        "speedKmh": 38,
+        "vehicleModel": "jr-e235",
+        "capacity": 450
+      },
+      {
+        "id": "jr-jk",
+        "name": "JR Keihin-Tohoku Line",
+        "ref": "JK",
+        "mode": "train",
+        "colour": "#00BFFF",
+        "operator": "JR East",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 25,
+        "hours": {
+          "from": "04:30",
+          "to": "01:00"
+        },
+        "speedKmh": 40,
+        "vehicleModel": "jr-e233-kt",
+        "capacity": 450
+      },
+      {
+        "id": "jr-jc",
+        "name": "JR Chuo Rapid Line",
+        "ref": "JC",
+        "mode": "train",
+        "colour": "#EB5C01",
+        "operator": "JR East",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 25,
+        "hours": {
+          "from": "04:30",
+          "to": "00:45"
+        },
+        "speedKmh": 42,
+        "vehicleModel": "jr-e233",
+        "capacity": 450
+      },
+      {
+        "id": "jr-jb",
+        "name": "JR Chuo-Sobu Line",
+        "ref": "JB",
+        "mode": "train",
+        "colour": "#FFD700",
+        "operator": "JR East",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 25,
+        "hours": {
+          "from": "04:30",
+          "to": "00:45"
+        },
+        "speedKmh": 36,
+        "vehicleModel": "jr-e231-sobu",
+        "capacity": 450
+      },
+      {
+        "id": "jr-jo",
+        "name": "JR Sobu Rapid / Yokosuka Line",
+        "ref": "JO",
+        "mode": "train",
+        "colour": "#000080",
+        "operator": "JR East",
+        "headway": {
+          "peak": 5,
+          "offPeak": 8,
+          "night": 15
+        },
+        "dwellSeconds": 30,
+        "hours": {
+          "from": "04:45",
+          "to": "00:30"
+        },
+        "speedKmh": 45,
+        "vehicleModel": "train",
+        "capacity": 450,
+        "underground": true
+      },
+      {
+        "id": "metro-g",
+        "name": "Tokyo Metro Ginza Line",
+        "ref": "G",
+        "mode": "subway",
+        "colour": "#FF9500",
+        "operator": "Tokyo Metro",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 8
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:00",
+          "to": "00:30"
+        },
+        "speedKmh": 32,
+        "vehicleModel": "train",
+        "capacity": 360,
+        "underground": true
+      },
+      {
+        "id": "metro-m",
+        "name": "Tokyo Metro Marunouchi Line",
+        "ref": "M",
+        "mode": "subway",
+        "colour": "#F62E36",
+        "operator": "Tokyo Metro",
+        "headway": {
+          "peak": 3,
+          "offPeak": 4,
+          "night": 8
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:00",
+          "to": "00:30"
+        },
+        "speedKmh": 34,
+        "vehicleModel": "train",
+        "capacity": 360,
+        "underground": true
+      },
+      {
+        "id": "metro-h",
+        "name": "Tokyo Metro Hibiya Line",
+        "ref": "H",
+        "mode": "subway",
+        "colour": "#B5B5AC",
+        "operator": "Tokyo Metro",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:00",
+          "to": "00:30"
+        },
+        "speedKmh": 34,
+        "vehicleModel": "train",
+        "capacity": 380,
+        "underground": true
+      },
+      {
+        "id": "metro-t",
+        "name": "Tokyo Metro Tozai Line",
+        "ref": "T",
+        "mode": "subway",
+        "colour": "#009BBF",
+        "operator": "Tokyo Metro",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:00",
+          "to": "00:30"
+        },
+        "speedKmh": 38,
+        "vehicleModel": "train",
+        "capacity": 420,
+        "underground": true
+      },
+      {
+        "id": "metro-c",
+        "name": "Tokyo Metro Chiyoda Line",
+        "ref": "C",
+        "mode": "subway",
+        "colour": "#00A650",
+        "operator": "Tokyo Metro",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:00",
+          "to": "00:30"
+        },
+        "speedKmh": 36,
+        "vehicleModel": "train",
+        "capacity": 420,
+        "underground": true
+      },
+      {
+        "id": "metro-y",
+        "name": "Tokyo Metro Yurakucho Line",
+        "ref": "Y",
+        "mode": "subway",
+        "colour": "#C1A470",
+        "operator": "Tokyo Metro",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:00",
+          "to": "00:30"
+        },
+        "speedKmh": 36,
+        "vehicleModel": "train",
+        "capacity": 420,
+        "underground": true
+      },
+      {
+        "id": "metro-z",
+        "name": "Tokyo Metro Hanzomon Line",
+        "ref": "Z",
+        "mode": "subway",
+        "colour": "#8F76D6",
+        "operator": "Tokyo Metro",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:00",
+          "to": "00:30"
+        },
+        "speedKmh": 36,
+        "vehicleModel": "train",
+        "capacity": 420,
+        "underground": true
+      },
+      {
+        "id": "toei-a",
+        "name": "Toei Asakusa Line",
+        "ref": "A",
+        "mode": "subway",
+        "colour": "#E85298",
+        "operator": "Toei",
+        "headway": {
+          "peak": 4,
+          "offPeak": 6,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:00",
+          "to": "00:30"
+        },
+        "speedKmh": 36,
+        "vehicleModel": "train",
+        "capacity": 380,
+        "underground": true
+      },
+      {
+        "id": "toei-i",
+        "name": "Toei Mita Line",
+        "ref": "I",
+        "mode": "subway",
+        "colour": "#0079C2",
+        "operator": "Toei",
+        "headway": {
+          "peak": 4,
+          "offPeak": 6,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:00",
+          "to": "00:30"
+        },
+        "speedKmh": 36,
+        "vehicleModel": "train",
+        "capacity": 360,
+        "underground": true
+      },
+      {
+        "id": "toei-s",
+        "name": "Toei Shinjuku Line",
+        "ref": "S",
+        "mode": "subway",
+        "colour": "#6CBB5A",
+        "operator": "Toei",
+        "headway": {
+          "peak": 4,
+          "offPeak": 6,
+          "night": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:00",
+          "to": "00:30"
+        },
+        "speedKmh": 38,
+        "vehicleModel": "train",
+        "capacity": 400,
+        "underground": true
+      }
+    ]
   },
   "night": {
     "windows": [
