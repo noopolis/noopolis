@@ -42,7 +42,7 @@ const GOLDEN: Record<string, string | number> = {
   session: "0b1ddb122989a6e8",
   tiles: 920,
   tileVertices: 4564023,
-  tileHash: "71971c4b6360c4bd",
+  tileHash: "f02053f26783ec94",
   sheds: "8cb1c379efa199e8",
   // Every map building's typology (homeType on main, the city's first matching typology now).
   typologies: "9dfb441f85e6afc0",
