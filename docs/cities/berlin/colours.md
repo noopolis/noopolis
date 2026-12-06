@@ -18,6 +18,13 @@ All values below combine direct pixel sampling (median and interquartile crops) 
 | Fernsehturm red-and-white antenna bands | `#c42828` / `#e8e8e4` | Aviation obstacle painting (RAL 3020 / RAL 9010) | `#cc2622` / `#ecebe6` |
 | Hauptbahnhof structural steel and glass | `#28404c` (shaded glass), `#b8c1cd` (steel) | `10-hauptbahnhof-exterior.jpg`, `11-hauptbahnhof-interior.jpg` | `#5f7c8a` (glass), `#9ca4ab` (steel) |
 | Bahnhof Friedrichstrasse clinker brick | `#8d9188` (weathered arch/glass mix) | `12-bahnhof-friedrichstrasse.jpg` | `#7d4a3a` (brick), `#556268` (iron arch) |
+| Granitschale polished Markgrafenstein granite | `#7d695e` / `#5a4a41` | `21-granitschale-lustgarten.jpg` | `#7d695e` (bowl), `#5a4a41` (pedestal) |
+| Altes Museum Rotunde coffer panels | `#8c4a46` (terracotta red) | `22-altes-museum-rotunde.jpg` | `#8c4a46` |
+| Pergamonmuseum Muschelkalk limestone | `#c5bfb4` / `#dad4c8` | `27-pergamonmuseum.jpg` | `#c5bfb4` (ashlar), `#dad4c8` (cornice) |
+| Bode-Museum bronze-copper dome patina | `#4b5a52` / `#5a7768` | `28-bode-museum.jpg` | `#4b5a52` (bronze-copper), `#5a7768` (ribs) |
+| James-Simon-Galerie pale Kunststein | `#e5e0d5` | `30-james-simon-galerie.jpg` | `#e5e0d5` |
+| Neue Synagoge Moorish yellow brick & terracotta | `#cca86c` / `#9b4c33` / `#265a7e` | `31-neue-synagoge.jpg` | `#cca86c` (yellow brick), `#9b4c33` (terracotta), `#265a7e` (glazed blue), `#e4b94a` (gilded dome) |
+| Berliner Dach slate slope & bitumen deck | `#4e545b` / `#666c72` | `32-berliner-dach.jpg` | `#4e545b` to `#5c6268` (slate), `#9e4c38` to `#b05a40` (clay tile), `#666c72` (flat deck) |
 
 ## 2. Housing Typology Facades and Roofs
 

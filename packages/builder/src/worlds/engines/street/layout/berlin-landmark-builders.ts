@@ -24,6 +24,7 @@ import {
 } from "./skin-berlin-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
+import { BERLIN_MUSEUM_ISLAND_LANDMARKS } from "./berlin-landmark-museum-island.ts";
 
 const HAUPTBAHNHOF_FINISH: InteriorFinish = {
   floors: { "ticket-hall": "#d5d0c6", "shop-floor": "#cfc9bc", cafe: "#c7beb0", waiting: "#c9c4ba", passage: "#bdb8ae" },
@@ -186,4 +187,5 @@ export const berlinLandmarks: Readonly<Record<string, MapLandmark>> = {
   "berlin/altes-museum": ALTES_MUSEUM,
   "berlin/konzerthaus": KONZERTHAUS,
   "berlin/hauptbahnhof": HAUPTBAHNHOF,
+  ...BERLIN_MUSEUM_ISLAND_LANDMARKS,
 };

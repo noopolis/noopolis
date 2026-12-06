@@ -29,6 +29,17 @@ export interface BerlinLandmarkPalette {
   marble: string;
   crimson: string;
   oak: string;
+  granite: string;
+  graniteDark: string;
+  limestone: string;
+  limestoneLight: string;
+  kunststein: string;
+  ochreBrick: string;
+  terracotta: string;
+  glazeBlue: string;
+  goldBright: string;
+  bronze: string;
+  cofferRed: string;
 }
 
 export const BERLIN_PALETTE: BerlinLandmarkPalette = {
@@ -58,6 +69,17 @@ export const BERLIN_PALETTE: BerlinLandmarkPalette = {
   marble: "#e6e0d4",
   crimson: "#8f2c2a",
   oak: "#6e4e34",
+  granite: "#7d695e",
+  graniteDark: "#5a4a41",
+  limestone: "#c5bfb4",
+  limestoneLight: "#dad4c8",
+  kunststein: "#e5e0d5",
+  ochreBrick: "#cca86c",
+  terracotta: "#9b4c33",
+  glazeBlue: "#265a7e",
+  goldBright: "#e4b94a",
+  bronze: "#4b5a52",
+  cofferRed: "#8c4a46",
 };
 
 export const BRANDENBURGER_TOR_FINISH: InteriorFinish = {
@@ -93,4 +115,34 @@ export const ALTES_MUSEUM_FINISH: InteriorFinish = {
 export const KONZERTHAUS_FINISH: InteriorFinish = {
   floors: { theater: "#9b3b36", gallery: "#dfd5c2", lobby: "#d8ccb8" },
   hall: ["#ebe2d0", "#b89650"],
+};
+
+export const NEUES_MUSEUM_FINISH: InteriorFinish = {
+  floors: { gallery: "#dcd3c2", reception: "#d6cec0", storage: "#b8aa96", hall: "#dfd8ca" },
+  hall: ["#e3ddd0", "#b59674"],
+};
+
+export const ALTE_NATIONALGALERIE_FINISH: InteriorFinish = {
+  floors: { gallery: "#dfd2bd", reception: "#d6c8b0", storage: "#baa990", hall: "#e4d9c6" },
+  hall: ["#e8decb", "#b09672"],
+};
+
+export const PERGAMONMUSEUM_FINISH: InteriorFinish = {
+  floors: { gallery: "#d8d3c9", reception: "#cfcac0", storage: "#b8b2a7", hall: "#ded9cf" },
+  hall: ["#e4dfd5", "#9f998e"],
+};
+
+export const BODE_MUSEUM_FINISH: InteriorFinish = {
+  floors: { gallery: "#e0d7c7", reception: "#e6dfd2", storage: "#c2b6a2", hall: "#ebe4d6" },
+  hall: ["#ede7da", "#b3a38a"],
+};
+
+export const JAMES_SIMON_FINISH: InteriorFinish = {
+  floors: { gallery: "#e6e1d7", reception: "#eae5dc", cafe: "#ded8cc", theater: "#cfc9bd", hall: "#ebe7de" },
+  hall: ["#ece8df", "#c7c1b5"],
+};
+
+export const NEUE_SYNAGOGE_FINISH: InteriorFinish = {
+  floors: { gallery: "#dfd2b8", reception: "#d9c8a6", chapel: "#e2d4b8", hall: "#e5d9c0" },
+  hall: ["#e8dcc2", "#a87e4d"],
 };
