@@ -5,6 +5,7 @@ export { runWorldContractTests, type WorldContractFixture, type WorldContractRep
 export { buildingLayout } from "../shared/layout/building-layout.ts";
 export { cityLayout, householdRole } from "../shared/layout/city-layout.ts";
 export { indoorTripFraction, streetClearancePath } from "../shared/layout/street-clearance-path.ts";
+export { anchorLiftTiming, tripIndoorFractions } from "../shared/layout/vertical-links.ts";
 export { createPlaceIndex } from "../engines/street/layout/street-place-index.ts";
 export { installStreetNavigation } from "../engines/street/layout/street-navigation.ts";
 export { installStreetService } from "../engines/street/layout/street-service.ts";

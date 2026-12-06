@@ -90,7 +90,7 @@ function facesToward(frame: PlaceFrame, [nx, nz]: Point2, [tx, tz]: Point2): boo
 
 // Where a face of the building's own solids stands: a roof or other flat face, a wall inside the footprint (between
 // the parts of a building mapped in parts), or an outer wall and the way its outside faces in the plan.
-type Placing = { kind: "flat" | "inner" } | { kind: "outer"; normal: Point2 };
+type Placing = { kind: "flat" } | { kind: "inner" | "outer"; normal: Point2 };
 function placing(frame: PlaceFrame, points: readonly Point[]): Placing {
   const plan = points.map((p) => { const [x, y, z] = toPlan(frame, p); return [x - frame.x, y, z - frame.z]; });
   let nx = 0, ny = 0, nz = 0;
@@ -104,7 +104,11 @@ function placing(frame: PlaceFrame, points: readonly Point[]): Placing {
   if (flat < 1e-9 || Math.abs(ny) > flat) return { kind: "flat" };
   const cx = plan.reduce((sum, p) => sum + p[0]!, 0) / plan.length, cz = plan.reduce((sum, p) => sum + p[2]!, 0) / plan.length;
   const ahead = inFootprint([cx + nx / flat * .1, cz + nz / flat * .1], frame.rings), behind = inFootprint([cx - nx / flat * .1, cz - nz / flat * .1], frame.rings);
-  if (ahead && behind) return { kind: "inner" };
+  if (ahead && behind) {
+    // Orient inner-shaft normals outward from the plan centre so camera-facing shaft walls can peel open.
+    const out = cx * nx + cz * nz >= 0 ? 1 : -1;
+    return { kind: "inner", normal: [out * nx / flat, out * nz / flat] };
+  }
   const out = ahead ? -1 : 1;
   return { kind: "outer", normal: [out * nx / flat, out * nz / flat] };
 }
@@ -134,7 +138,12 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
       const at = placing(frame, wall), cap = Math.min(ceiling, base + WALL_CAP);
       if (at.kind !== "outer") {
         const [low, high] = splitAt(wall, sill);
-        if (low.length >= 3) open.surface(low, face.paint, place.id);
+        if (low.length >= 3) {
+          // For buildings with vertical lift shafts, peel open the camera-facing side of shaft walls so riders stay visible.
+          const peelShaft = at.kind === "inner" && !!frame.lifts?.length && !!toward && facesToward(frame, at.normal, toward);
+          if (peelShaft) front.surface(low, face.paint, place.id);
+          else open.surface(low, face.paint, place.id);
+        }
         if (high.length >= 3) roof.surface(high, face.paint, place.id);
         continue;
       }

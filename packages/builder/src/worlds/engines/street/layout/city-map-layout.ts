@@ -142,7 +142,8 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
       const own = landmark.plan(map, site.building, plan.floors);
       const footprint = lazyFootprint({ rings: site.building.rings, door: door.face.at, base: .34, eave: own.eave, kind: place.kind,
         scale: RESIDENT_SCALE, floors: own.floors, spare: own.spare, storeys: own.storeys, rows: 2, axis: own.axis, hall: own.hall,
-        fixtures: own.fixtures }, floorsOnTheWay);
+        fixtures: own.fixtures, ...(own.levels && { levels: own.levels }), ...(own.ceilings && { ceilings: own.ceilings }),
+        ...(own.lifts && { lifts: own.lifts }), ...(own.guestFloor !== undefined && { guestFloor: own.guestFloor }) }, floorsOnTheWay);
       return [{ site, ...door, plan, footprint, finish: own.finish }];
     }
     const nave = (place.use === "temple" || place.use === "church" || site.building?.use === "church") && plan.floors.length === 1

@@ -21,6 +21,7 @@ import type { LocalPassage, WalkFloor } from "./indoor-walk.ts";
 import type { CutawayPlace, Edge, InteriorSeat, PlacedBed, Point3 } from "./interior-types.ts";
 import type { PlaceFrame } from "./place-frame.ts";
 import { furnishPlanRoom, planFloorColor } from "./plan-furnish.ts";
+import { drawLiftDoors, isLiftLinked, type WalkLift } from "./vertical-links.ts";
 
 export { partsIn, roomPieces };
 export type { RoomPiece };
@@ -51,7 +52,7 @@ export function footprintFloor(place: FramedPlace, index: number, mesh?: MeshSin
 export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?: MeshSink): WorkSteps<FootprintFloor> {
   const { frame } = place, { layout } = frame, k = layout.scale;
   const full = !mesh || hasBodies(mesh), shell = full ? citySolids() : anchorsOnly;
-  const base = (frame.levels[index] ?? 0) + .014, ceiling = (frame.levels[index + 1] ?? base + 1) - .05;
+  const base = (frame.levels[index] ?? 0) + .014, ceiling = (frame.ceilings?.[index] ?? frame.levels[index + 1] ?? base + 1) - .05;
   const count = place.plan.floors.length, rooms = place.plan.floors[index] ?? [];
   const ring = frame.rings[0] ?? [];
   const plan = ([x, y, z]: readonly number[]): Point3 => [frame.x + (x ?? 0), base + (y ?? 0), frame.z + (z ?? 0)];
@@ -85,7 +86,20 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     const inX = -(b[1] - a[1]) / length * .04, inZ = (b[0] - a[0]) / length * .04;
     shell.box((a[0] + b[0]) / 2 + inX, .1 * k, (a[1] + b[1]) / 2 + inZ, length, .45 * k, .06, STUB, Math.atan2(b[1] - a[1], b[0] - a[0]));
   }
-  const stairs = staircase(shell, place.id, layout.stairX, .145 * k, hallZ, index, count, .88 * k);
+  const lifts: WalkLift[] = (frame.lifts ?? [])
+    .filter((lift) => lift.floors.includes(index))
+    .map((lift) => ({ ...lift, at: [lift.at[0], .145 * k, lift.at[1]] as Point3 }));
+  let liftLanding: ReturnType<typeof drawLiftDoors> = null;
+  for (const lift of frame.lifts ?? []) {
+    if (!lift.floors.includes(index)) continue;
+    const drawn = drawLiftDoors(shell, place.id, lift.at, .145 * k, index, lift.floors, k);
+    liftLanding ??= drawn;
+  }
+  const needUpStair = index + 1 < count && !isLiftLinked(frame.lifts, index, index + 1);
+  const needDownStair = index > 0 && !isLiftLinked(frame.lifts, index - 1, index);
+  const stairs = needUpStair || needDownStair
+    ? staircase(shell, place.id, layout.stairX, .145 * k, hallZ, index, count, .88 * k)
+    : liftLanding;
 
   for (const [i, piece] of pieces.entries()) {
     if (i) yield;
@@ -127,7 +141,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   if (full && fixtures) furniture.push(...fixtures.faces.map((face) => ({ ...face, owner: place.id, points: face.points.map(plan) })));
   for (const label of fixtures?.labels ?? []) labels.push({ name: label.name, at: plan(label.at) });
   const faces = [...shell.faces.map((face) => ({ ...face, points: face.points.map(plan) })), ...furniture];
-  const walk = projectWalkFloor(walkable({ hallZ, passages, stairs }), index, base, k, plan);
+  const walk = projectWalkFloor(walkable({ hallZ, passages, stairs, ...(lifts.length && { lifts }) }), index, base, k, plan);
   const partitions = walls.edges().map(([a, b]): Edge => [plan(a), plan(b)]);
   return {
     id: place.id, ...walk, frame, ceiling, faces, ...(full && { robotBodies }), partitions, seats, beds, labels,

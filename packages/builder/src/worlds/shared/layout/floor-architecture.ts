@@ -63,8 +63,9 @@ export function floorWalls(x: number, z: number, width: number, depth: number, s
 
 // A drawn floor as the walker routes read it. A floor without stairs or a hall aisle has none.
 export function walkable(floor: { hallZ: number; aisle?: LocalFloor["aisle"] | null; passages: LocalFloor["passages"];
-  stairs: LocalFloor["stairs"] | null }): LocalFloor {
-  return { hallZ: floor.hallZ, aisle: floor.aisle ?? undefined, passages: floor.passages, stairs: floor.stairs ?? undefined };
+  stairs: LocalFloor["stairs"] | null; lifts?: LocalFloor["lifts"] }): LocalFloor {
+  return { hallZ: floor.hallZ, aisle: floor.aisle ?? undefined, passages: floor.passages, stairs: floor.stairs ?? undefined,
+    ...(floor.lifts?.length && { lifts: floor.lifts }) };
 }
 
 export function moveWalls(walls: { perimeter: readonly Point[]; contours: readonly { exterior: boolean; corners: readonly Point[] }[] },

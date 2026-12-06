@@ -1,4 +1,5 @@
 import { nativeRoadRange, serviceStations, streetClearancePath } from "../../../shared/layout/street-clearance-path.ts";
+import { tripIndoorFractions } from "../../../shared/layout/vertical-links.ts";
 import { appendTransitNavigation } from "./street-transit-navigation.ts";
 import type { NavigationWorld, StreetsHandle } from "./street-transit-navigation.ts";
 import { navigationGraph } from "./street-navigation-graph.ts";
@@ -63,7 +64,10 @@ export function installStreetNavigation(world: NavigationWorld, session: Navigat
         const trip = router(leave.siteId, arrive.siteId, route.mode, {
           vehicleId: clearance.body!, fromParking: first, toParking: last,
         });
-        return streetClearancePath(trip, !!leave.door, !!arrive.door, route.mode?.toLowerCase() === "bicycle");
+        const { lead, tail, hasLift } = trip
+          ? tripIndoorFractions(trip.length, route.mode, streets.city.residentScale ?? 1, leave, arrive)
+          : { lead: 0, tail: 0, hasLift: false };
+        return streetClearancePath(trip, hasLift ? lead : !!leave.door, hasLift ? tail : !!arrive.door, route.mode?.toLowerCase() === "bicycle");
       }
       const target = network.bike && route.mode?.toLowerCase() === "bicycle" ? cycles : bindings;
       attach(clearance, "path", "via", () => parkedCourse(route.from, route.to), target);

@@ -5,6 +5,7 @@ import { cityWallContours } from "../../../shared/view/city-wall-contours.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { LocalStairs } from "../../../shared/layout/indoor-walk.ts";
 import { fromOrigin, toWorld } from "../../../shared/layout/place-frame.ts";
+import { levelHeightAt } from "../../../shared/layout/vertical-links.ts";
 import type { BackdropFocus } from "../../../shared/three/city-mesh.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import type { StreetUi } from "./street-view-types.ts";
@@ -52,7 +53,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
   const cut = cutawayBuilder(street),
     outlines = cityWallContours(space);
   const labels = space.querySelector<HTMLElement>(".orbit-nodes");
-  let place: StreetBuilding | null | undefined, lift: { anchor: number[]; y: number; from: number; height: number } | null | undefined;
+  let place: StreetBuilding | null | undefined, lift: { anchor: number[]; y: number; from: number; height: number; levels?: readonly number[]; ceilings?: readonly number[] } | null | undefined;
   const pane = space.parentElement;
   if (!pane) throw new Error("The street view sits outside a world pane");
   const nav = floorNavigation(pane, {
@@ -68,14 +69,18 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
         y: state.cityAnchor[1] ?? 0,
         from: nav.position,
         height: place.shell.height / place.plan.floors.length,
+        ...(place.frame?.customLevels && { levels: place.frame.levels, ...(place.frame.ceilings && { ceilings: place.frame.ceilings }) }),
       };
       onChange?.(place, index);
     },
   });
   function cameraFloor(p: StreetBuilding | null | undefined, fallback: number): number {
     const anchor = state.cityAnchor;
-    if (lift && anchor && anchor === lift.anchor)
-      anchor[1] = lift.y + (nav.position - lift.from) * lift.height;
+    if (lift && anchor && anchor === lift.anchor) {
+      anchor[1] = lift.levels
+        ? lift.y + levelHeightAt(lift.levels, nav.position, lift.ceilings) - levelHeightAt(lift.levels, lift.from, lift.ceilings)
+        : lift.y + (nav.position - lift.from) * lift.height;
+    }
     return p && place?.id === p.id ? nav.position : fallback;
   }
   function drawFloor(target: StreetBuilding | null | undefined, level: number, camera: SceneCamera, streetScale: number, forceOpen = false) {

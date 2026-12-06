@@ -9,6 +9,7 @@ import { bandsOf, fitFloor, NARROW, prepareFloorGrid } from "./footprint-cells.t
 import { partsIn } from "./footprint-parts.ts";
 import type { PlanRoom } from "./interior-types.ts";
 import type { FloorFixtures, FootprintLayout, PlaceFrame } from "./place-frame.ts";
+import type { VerticalLink } from "./vertical-links.ts";
 
 // About 1.45 units a storey (3.5 m), the ground floor a quarter taller: room over the heads of people at the street's
 // scale and over the tallest furniture. A hall wide enough for the stairs and a passer-by, in interior metres.
@@ -41,6 +42,11 @@ export interface FootprintInput<R> {
   hall?: { width: number; through: Point2 };
   // What its floors hold besides their rooms (a station's platforms, a church's pews and organ), once they are planned.
   fixtures?: (frame: PlaceFrame, floors: R[][]) => FloorFixtures[];
+  // Explicit floor elevations (base of each floor, plus top of top floor), per-floor ceilings, lifts and guest floor.
+  levels?: readonly number[] | undefined;
+  ceilings?: readonly number[] | undefined;
+  lifts?: readonly VerticalLink[] | undefined;
+  guestFloor?: number | undefined;
 }
 
 // What fixes a footprint's grid: its outline, door, height, kind and scale, and a landmark's axis and hall.
@@ -110,7 +116,11 @@ function* planOn<R extends PlanRoom>(input: FootprintInput<R>, footing: Footing)
   const { frame, floors } = plan;
   for (let floor = floors.length; floor < storeys; floor++)
     floors.push(input.fill === false ? spares(input, floor, 2) : spares(input, floor, fitFloor(frame, []).free));
-  frame.levels.push(...storeyLevels(input.base, input.eave, floors.length));
+  frame.levels.push(...(input.levels ?? storeyLevels(input.base, input.eave, floors.length)));
+  if (input.levels) frame.customLevels = true;
+  if (input.ceilings) frame.ceilings = input.ceilings;
+  if (input.lifts?.length) frame.lifts = input.lifts;
+  if (input.guestFloor !== undefined) frame.guestFloor = input.guestFloor;
   if (input.fixtures) frame.fixtures = input.fixtures(frame, floors);
   return { frame, floors };
 }
@@ -157,6 +167,10 @@ export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>, arri
   }
   const plan = (): { frame: PlaceFrame; floors: R[][] } => planned ?? finishSteps(planSteps());
   const frame: PlaceFrame = { x: footing.origin[0], z: footing.origin[1], yaw: footing.yaw, rings: [footing.ring],
+    ...(input.levels && { customLevels: true }),
+    ...(input.ceilings && { ceilings: input.ceilings }),
+    ...(input.lifts?.length && { lifts: input.lifts }),
+    ...(input.guestFloor !== undefined && { guestFloor: input.guestFloor }),
     get levels() { return plan().frame.levels; }, get layout() { return plan().frame.layout; },
     get fixtures() { return plan().frame.fixtures; } };
   return {
@@ -164,7 +178,7 @@ export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>, arri
       const coming = planned ? undefined : arriving?.();
       if (coming) yield coming;
       yield* planSteps();
-    }, levels: storeyLevels(input.base, input.eave, input.storeys ?? storeysOf(input.base, input.eave)),
+    }, levels: input.levels ? [...input.levels] : storeyLevels(input.base, input.eave, input.storeys ?? storeysOf(input.base, input.eave)),
     plan() {
       const own = new Map<R, [number, number]>();
       input.floors.forEach((rooms, floor) => rooms.forEach((room, slot) => own.set(room, [floor, slot])));
@@ -176,7 +190,13 @@ export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>, arri
       if (planned) return;
       const floors = rooms.map((pairs) => Array.from({ length: pairs.length / 2 }, (_, i) => room(pairs[2 * i]!, pairs[2 * i + 1]!)));
       let builtFixtures: FloorFixtures[] | undefined;
-      const made: PlaceFrame = { x: frame.x, z: frame.z, yaw: frame.yaw, rings: frame.rings, levels, layout };
+      const made: PlaceFrame = {
+        x: frame.x, z: frame.z, yaw: frame.yaw, rings: frame.rings, levels, layout,
+        ...(input.levels && { customLevels: true }),
+        ...(input.ceilings && { ceilings: input.ceilings }),
+        ...(input.lifts?.length && { lifts: input.lifts }),
+        ...(input.guestFloor !== undefined && { guestFloor: input.guestFloor }),
+      };
       if (input.fixtures) {
         const makeFixtures = input.fixtures;
         Object.defineProperty(made, "fixtures", {
