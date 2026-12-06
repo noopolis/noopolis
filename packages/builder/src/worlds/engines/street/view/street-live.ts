@@ -9,7 +9,6 @@ import { createWalkGaitTracker } from "../../../shared/layout/walk-gait.ts";
 import { atSeat } from "../../../shared/layout/live-pose.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { CityLight, SunContext } from "../../../shared/layout/city-lighting.ts";
-import { cityUtcOffsetMinutes } from "../../../shared/layout/sun-position.ts";
 import { cityById, cityOfProject } from "../layout/city-registry.ts";
 import { cityMesh, type CityMesh } from "../../../shared/three/city-mesh.ts";
 import { liftCabSolids } from "../../../shared/layout/vertical-links.ts";
@@ -92,10 +91,11 @@ function streetSunContext(project: Society, mapCity?: string): SunContext {
   const day = (typeof rawDay === "number" && Number.isFinite(rawDay) ? rawDay : DEFAULT_CLIMATE_DAY) + 1;
   if (city) {
     const [lat, lon] = city.definition.map.origin;
-    return { lat, lon, dayOfYear: day, utcOffsetMinutes: cityUtcOffsetMinutes(city.id, lon) };
+    const { timeZone } = city.definition;
+    return { lat, lon, dayOfYear: day, ...(timeZone ? { timeZone } : {}) };
   }
-  if (sceneLayout(project) === "roman-empire") return { lat: 41.9028, lon: 12.4964, dayOfYear: day, utcOffsetMinutes: 60 };
-  return { lat: 52.3731, lon: 4.8929, dayOfYear: day, utcOffsetMinutes: 60 };
+  if (sceneLayout(project) === "roman-empire") return { lat: 41.9028, lon: 12.4964, dayOfYear: day, timeZone: "Europe/Rome" };
+  return { lat: 52.3731, lon: 4.8929, dayOfYear: day, timeZone: "Europe/Amsterdam" };
 }
 
 // The street engine keeps its own camera and scene. This adapter says where its places are,

@@ -76,5 +76,6 @@ test("each city folder holds its configuration, areas and baked map, naming regi
     parseCityAreas(await read("areas.geo.json"));
     for (const ref of ["layout/" + city.layout, "skin/" + city.skin, "behavior/" + city.behavior]) assert.ok(refs.has(ref), id + " names " + ref);
     assert.ok(climatePreset(city.climate), id + " names climate " + city.climate);
+    assert.ok(city.timeZone, id + " declares a timeZone");
   }
 });

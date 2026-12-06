@@ -6,6 +6,7 @@
   "skin": "tokyo",
   "behavior": "tokyo-transit",
   "climate": "tokyo",
+  "timeZone": "Asia/Tokyo",
   "map": {
     "origin": [35.68124, 139.76712],
     "fetch": [

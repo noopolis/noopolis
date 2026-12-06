@@ -6,6 +6,7 @@
   "skin": "paris",
   "behavior": "paris-transit",
   "climate": "paris",
+  "timeZone": "Europe/Paris",
   "map": {
     "origin": [48.85341, 2.3488],
     "fetch": [

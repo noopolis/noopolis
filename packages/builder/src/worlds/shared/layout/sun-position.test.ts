@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { cityUtcOffsetMinutes, dayOfYear, solarPosition, solarPositionAtDate } from "./sun-position.ts";
+import { dayOfYear, solarPosition, solarPositionAtDate, timeZoneUtcOffsetMinutes } from "./sun-position.ts";
 
 const TOKYO = { lat: 35.68124, lon: 139.76712 };
 const AMSTERDAM = { lat: 52.3731, lon: 4.8929 };
@@ -63,12 +63,30 @@ describe("solarPosition", () => {
 
   test("distinguishes Tokyo, Florence and Berlin at the same local time and day", () => {
     const doy = dayOfYear(2026, 4, 15);
-    const tokyo = solarPosition({ ...TOKYO, dayOfYear: doy, minute: 720, utcOffsetMinutes: cityUtcOffsetMinutes("tokyo", TOKYO.lon) });
-    const florence = solarPosition({ ...FLORENCE, dayOfYear: doy, minute: 720, utcOffsetMinutes: cityUtcOffsetMinutes("florence", FLORENCE.lon) });
-    const berlin = solarPosition({ ...BERLIN, dayOfYear: doy, minute: 720, utcOffsetMinutes: cityUtcOffsetMinutes("berlin", BERLIN.lon) });
+    const tokyo = solarPosition({ ...TOKYO, dayOfYear: doy, minute: 720, timeZone: "Asia/Tokyo" });
+    const florence = solarPosition({ ...FLORENCE, dayOfYear: doy, minute: 720, timeZone: "Europe/Rome" });
+    const berlin = solarPosition({ ...BERLIN, dayOfYear: doy, minute: 720, timeZone: "Europe/Berlin" });
     // Lower latitude = higher midday sun: Tokyo (35.7N) > Florence (43.8N) > Berlin (52.5N).
     assert.ok(tokyo.elevation > florence.elevation + 6, "Tokyo noon sun is higher than Florence");
     assert.ok(florence.elevation > berlin.elevation + 6, "Florence noon sun is higher than Berlin");
+  });
+
+  test("resolves IANA time zones with daylight saving transitions", () => {
+    const winter = dayOfYear(2026, 12, 21);
+    const summer = dayOfYear(2026, 6, 21);
+    const dstDay = dayOfYear(2026, 3, 29); // Europe springs forward at 01:00 UTC (02:00 -> 03:00)
+    assert.equal(timeZoneUtcOffsetMinutes("Europe/Amsterdam", 2026, winter, 720), 60);
+    assert.equal(timeZoneUtcOffsetMinutes("Europe/Amsterdam", 2026, summer, 720), 120);
+    assert.equal(timeZoneUtcOffsetMinutes("Europe/Amsterdam", 2026, dstDay, 90), 60); // 01:30 CET
+    assert.equal(timeZoneUtcOffsetMinutes("Europe/Amsterdam", 2026, dstDay, 210), 120); // 03:30 CEST
+    assert.equal(timeZoneUtcOffsetMinutes("Asia/Tokyo", 2026, winter, 720), 540);
+    assert.equal(timeZoneUtcOffsetMinutes("Asia/Tokyo", 2026, summer, 720), 540);
+
+    // 2026-06-21 14:00 local CEST in Amsterdam equals 12:00 UTC.
+    const zonedSummer = solarPosition({ ...AMSTERDAM, dayOfYear: summer, minute: 840, timeZone: "Europe/Amsterdam" });
+    const utcSummer = solarPositionAtDate(AMSTERDAM.lat, AMSTERDAM.lon, new Date("2026-06-21T12:00:00Z"));
+    near(zonedSummer.elevation, utcSummer.elevation, 1e-4, "DST summer elevation matches UTC");
+    near(zonedSummer.azimuth, utcSummer.azimuth, 1e-4, "DST summer azimuth matches UTC");
   });
 
   test("maps azimuth and elevation to Noopolis world axes (+X east, +Y up, +Z south)", () => {

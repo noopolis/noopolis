@@ -6,6 +6,7 @@
   "skin": "berlin",
   "behavior": "modern-city",
   "climate": "berlin",
+  "timeZone": "Europe/Berlin",
   "map": {
     "origin": [52.5186, 13.3982],
     "fetch": [
