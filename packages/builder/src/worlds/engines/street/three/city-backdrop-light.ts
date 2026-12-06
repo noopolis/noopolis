@@ -11,8 +11,9 @@ import type { LightMap } from "../../../shared/three/map-tiles.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { splatCityStreetLight } from "./city-street-light.ts";
 
-// Units per texel, and each light's reach and strength (255 is full).
+// Units per texel, maximum texture side (safe across WebGL2 implementations), and each light's reach and strength (255 is full).
 export const LIGHT_TEXEL = 0.7;
+const MAX_LIGHT_DIM = 4096;
 const LAMP_REACH = 3.4, LAMP_PEAK = 150, SHED_REACH = 4.2;
 const RED_REACH = 1.5, RED_PEAK = 90, RED_OUT = 0.45, RED_STEP = 0.6;
 // The lamp heads (the lantern's globe, city-detail-furniture.ts) and the ground-floor red windows
@@ -24,12 +25,13 @@ const RED_SOURCE_STEP = 1.3, LAMP_SOURCE = 255, RED_SOURCE = 170, SOURCE_REACH =
 /** The baked light of the map's lamps and of the red-light fronts, yielded in small chunks so large maps never stall a frame. */
 export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, ReadonlySet<number>>): Generator<void, LightMap> {
   const [l, r, n, f] = map.bounds;
-  const width = Math.max(1, Math.ceil((r - l) / LIGHT_TEXEL) + 1), height = Math.max(1, Math.ceil((f - n) / LIGHT_TEXEL) + 1);
+  const texel = Math.max(LIGHT_TEXEL, (r - l) / (MAX_LIGHT_DIM - 1), (f - n) / (MAX_LIGHT_DIM - 1));
+  const width = Math.max(1, Math.ceil((r - l) / texel) + 1), height = Math.max(1, Math.ceil((f - n) / texel) + 1);
   const data = new Uint8Array(width * height * 4);
   yield;
   // A smooth round splat, added and held at full.
   const splat = (x: number, z: number, reach: number, peak: number, channel: number): void => {
-    const cx = (x - l) / LIGHT_TEXEL, cz = (z - n) / LIGHT_TEXEL, radius = reach / LIGHT_TEXEL;
+    const cx = (x - l) / texel, cz = (z - n) / texel, radius = reach / texel;
     for (let j = Math.max(0, Math.ceil(cz - radius)); j <= Math.min(height - 1, Math.floor(cz + radius)); j++)
       for (let i = Math.max(0, Math.ceil(cx - radius)); i <= Math.min(width - 1, Math.floor(cx + radius)); i++) {
         const d = ((i - cx) ** 2 + (j - cz) ** 2) / (radius * radius);
@@ -118,13 +120,13 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
   })();
   if (nightCfg?.streetLight) yield* splatCityStreetLight(map, nightCfg.streetLight, splat);
   // Texel i holds the light at l + i texels, so the texture's edge lies half a texel further out.
-  const half = LIGHT_TEXEL / 2;
+  const half = texel / 2;
   const accent: readonly [number, number, number] | undefined = nightCfg?.accent
     ?? (florence ? [0.95, 0.68, 0.22]
       : map.city === "paris" ? [0.95, 0.68, 0.30]
       : map.city === "berlin" ? [1.0, 0.80, 0.44] : undefined);
   return {
-    width, height, data, frame: [l - half, n - half, width * LIGHT_TEXEL, height * LIGHT_TEXEL], floor: GROUND_Y,
+    width, height, data, frame: [l - half, n - half, width * texel, height * texel], floor: GROUND_Y,
     sources: [LAMP_HEAD, RED_WINDOW],
     ...(accent && { accent }),
   };

@@ -41,3 +41,11 @@
 19-ratp-mp14.jpg | RATP/IDFM MP 14 automated metro train at Chatelet (Line 14 white, sky-blue, black cab livery) | Mohamed Sy | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:MP14_RATP_Ligne_14.jpg | https://upload.wikimedia.org/wikipedia/commons/e/e1/MP14_RATP_Ligne_14.jpg
 
 20-ratp-bus-idfm.jpg | IDFM Line 38 articulated buses (silver-grey, white, sky-blue livery, asphalt roadway) | Chabe01 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Bus_IDFM_Ligne_38_Arr%C3%AAt_Bus_Porte_Chapelle_Saint_Denis_Avenue_Porte_Chapelle_-_Paris_XVIII_(FR75)_-_2026-09-15_-_1.jpg | https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Bus_IDFM_Ligne_38_Arr%C3%AAt_Bus_Porte_Chapelle_Saint_Denis_Avenue_Porte_Chapelle_-_Paris_XVIII_%28FR75%29_-_2026-09-15_-_1.jpg/1280px-Bus_IDFM_Ligne_38_Arr%C3%AAt_Bus_Porte_Chapelle_Saint_Denis_Avenue_Porte_Chapelle_-_Paris_XVIII_%28FR75%29_-_2026-09-15_-_1.jpg
+
+21-tour-eiffel-day.jpg | Tour Eiffel (daytime lattice legs, arches, three platforms, brown-bronze paint, Champ de Mars) | Benh LIEU SONG | Public domain | https://commons.wikimedia.org/wiki/File:Tour_Eiffel_Wikimedia_Commons.jpg | https://upload.wikimedia.org/wikipedia/commons/a/a8/Tour_Eiffel_Wikimedia_Commons.jpg
+
+22-tour-eiffel-trocadero.jpg | Tour Eiffel viewed from Palais de Chaillot / Trocadero across Pont d'Iena and Seine | Eric Pouhier | CC BY 2.5 | https://commons.wikimedia.org/wiki/File:Eiffel_Tower_from_Trocadero.jpg | https://upload.wikimedia.org/wikipedia/commons/3/31/Eiffel_Tower_from_Trocadero.jpg
+
+23-arc-de-triomphe-day.jpg | Arc de Triomphe de l'Etoile (50 m triumphal arch, limestone piers, sculptural reliefs, attic shields) | Benh LIEU SONG | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Arc_Triomphe.jpg | https://upload.wikimedia.org/wikipedia/commons/c/c4/Arc_Triomphe.jpg
+
+24-arc-de-triomphe-night.jpg | Arc de Triomphe de l'Etoile illuminated at night on Place Charles de Gaulle | Wilfredo Rodriguez (Wilfredor) | CC0 | https://commons.wikimedia.org/wiki/File:Arc_de_Triomphe_de_l%27%C3%89toile_at_night.jpg | https://upload.wikimedia.org/wikipedia/commons/0/04/Arc_de_Triomphe_de_l%27%C3%89toile_at_night.jpg

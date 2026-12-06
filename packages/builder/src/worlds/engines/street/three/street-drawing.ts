@@ -7,6 +7,7 @@ import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/mod
 import type { CharacterDressing, FurnitureDressing, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
 import { skins } from "../../../contract/skins.ts";
 import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
+import { collectLandmarkNightEffects, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
 import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
 import type { TrafficItem } from "../../../shared/three/scene-input.ts";
 import { cityMap } from "../layout/city-map-data.ts";
@@ -19,8 +20,12 @@ import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import type { NeighborhoodLayout, StreetScene } from "../layout/street-scene.ts";
 
 // A real-map scene also opens any map building for a look inside (`visits`).
-// A real-map scene also carries the map buildings one may look into and its train sheds' steel and glass bodies.
-export type DrawnStreetScene = StreetScene<CityMesh> & { visits?: MapVisits; sheds?: TrafficItem[] };
+// A real-map scene also carries the map buildings one may look into, its train sheds, and landmark night effects.
+export type DrawnStreetScene = StreetScene<CityMesh> & {
+  visits?: MapVisits;
+  sheds?: TrafficItem[];
+  landmarkEffects?: DrawnLandmarkEffect[];
+};
 export type DrawnSceneBuilder = (project: Society, furniture?: boolean, includeDistricts?: boolean) => DrawnStreetScene;
 // A builder that also builds in steps pausing between parts of the scene.
 export type DrawnSceneModel = DrawnSceneBuilder & { inSteps(...args: Parameters<DrawnSceneBuilder>): WorkSteps<DrawnStreetScene> };
@@ -44,6 +49,8 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     drawn.visits = mapVisits(map, drawn.mapSkip, (b) => shellPaint(b, map.city));
     yield;
     drawn.sheds = yield* trainShedBodiesInSteps(map);
+    const effects = collectLandmarkNightEffects(map);
+    if (effects.length) drawn.landmarkEffects = effects;
   }
   return drawn;
 }

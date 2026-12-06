@@ -20,6 +20,7 @@ export interface LiftLegMeta {
   toFloor: number;
   rideSeconds: number;
   capacity?: number | undefined;
+  stops?: readonly { floor: number; at: number[]; rideSeconds: number }[] | undefined;
 }
 
 export interface WalkLeg {
@@ -51,6 +52,7 @@ interface IndoorLeg {
   rideSeconds?: number | undefined;
   capacity?: number | undefined;
   liftId?: string | undefined;
+  liftStops?: readonly { floor: number; at: number[]; rideSeconds: number }[] | undefined;
 }
 
 export interface WalkAnchor {
@@ -165,7 +167,7 @@ export function indoorEdges(from?: WalkAnchor, to?: WalkAnchor): WalkLeg[] {
   }
   if (!anchor?.indoor) return [];
   const building = anchor.inside.id;
-  return anchor.indoor(from, to).legs.map(({ a, b, span, rideSeconds, capacity, liftId }) => {
+  return anchor.indoor(from, to).legs.map(({ a, b, span, rideSeconds, capacity, liftId, liftStops }) => {
     let single: string | undefined;
     const isLift = a.surface === "lift" && b.surface === "lift" && rideSeconds !== undefined;
     if (!isLift && (a.floor !== b.floor || a.surface === "stair-aisle" || b.surface === "stair-aisle"))
@@ -175,7 +177,10 @@ export function indoorEdges(from?: WalkAnchor, to?: WalkAnchor): WalkLeg[] {
     else if (a.surface === "threshold" && b.surface === "threshold" && (a.facadeOpening || b.facadeOpening))
       single = "walk/threshold/" + building + "/" + pointKey((a.facadeOpening || b.facadeOpening)!);
     const lift: LiftLegMeta | undefined = isLift && typeof a.floor === "number" && typeof b.floor === "number"
-      ? { building, id: liftId ?? "lift", fromFloor: a.floor, toFloor: b.floor, rideSeconds, ...(capacity !== undefined && { capacity }) }
+      ? {
+        building, id: liftId ?? "lift", fromFloor: a.floor, toFloor: b.floor, rideSeconds,
+        ...(capacity !== undefined && { capacity }), ...(liftStops && { stops: liftStops }),
+      }
       : undefined;
     return {
       from: a.at, to: b.at, fromScale: a.scale, toScale: b.scale, length: span,
