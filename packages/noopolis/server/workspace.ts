@@ -60,15 +60,25 @@ export async function loadWorkspace(root: string): Promise<{ view: WorkspaceView
   if (!design || sha256(design) !== revision)
     throw new BoundaryError("The selected design revision is incomplete.", 409);
   const society = validateSociety(JSON.parse(design.toString("utf8")));
+  const companion = await originalRooms(root, society);
+  if (companion) {
+    const targets = new Map(society.people.map((p) => [p.id, p]));
+    for (const source of companion.society.people) {
+      const person = targets.get(source.name) ?? targets.get(source.id);
+      if (!person) continue;
+      if (source.runtime !== undefined) person.runtime = source.runtime;
+      if (source.execution !== undefined) person.execution = source.execution;
+    }
+  }
   return {
     view: {
       name: society.name,
       key: workspaceKey(root),
-      revision,
+      revision: companion ? sha256(revision + "/" + companion.revision) : revision,
       society,
       target,
       source: "design",
-      outlets: (await originalRooms(root, society))?.rooms,
+      outlets: companion?.rooms,
       draft: marker.draft === true,
     },
   };

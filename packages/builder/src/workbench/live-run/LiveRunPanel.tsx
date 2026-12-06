@@ -15,6 +15,7 @@ import {
   saveLiveRunAgent,
   saveLiveRunTargets,
   triggerLiveRun,
+  type LiveRunAgentFileInfo,
   type LiveRunAgentPatchRequest,
   type LiveRunAgentPatchResult,
   type LiveRunMachineStats,
@@ -28,31 +29,37 @@ import { LiveRunTargets } from "./LiveRunTargets.tsx";
 
 export interface LiveRunPanelProps {
   project: Society;
-  onAgentSaved(project: Society, nextRevision?: string): void;
+  onAgentSaved(project: Society): Promise<void> | void;
   close(): void;
 }
 
-/** Sends a targeted agent Spawnfile edit first; updates in-memory project state only after the write succeeds. */
+/** Sends a targeted agent Spawnfile edit with its current hash; updates in-memory state only after write succeeds. */
 export async function applyLiveRunAgentChange(
   project: Society,
   personId: string,
   patch: { runtime?: string; model?: ExecutionModelTarget },
+  agentFiles: Readonly<Record<string, LiveRunAgentFileInfo>>,
   saveAgent: (req: LiveRunAgentPatchRequest) => Promise<LiveRunAgentPatchResult>,
-  onAgentSaved: (project: Society, nextRevision?: string) => void,
-): Promise<{ file: string; personName: string } | null> {
+  onAgentSaved: (project: Society) => Promise<void> | void,
+): Promise<{ file: string; hash: string; personName: string } | null> {
   const person = project.people.find((p) => p.id === personId);
   if (!person) return null;
-  const result = await saveAgent({ agentId: person.id, ...patch });
+  const manifestInfo = agentFiles[person.id] ?? (person.mnemeId ? agentFiles[person.mnemeId] : undefined);
+  if (!manifestInfo?.hash) {
+    throw new Error(`No root Spawnfile found for agent "${person.name}". Export Spawnfile sources to this folder first.`);
+  }
+  const result = await saveAgent({ agentId: person.id, expectedHash: manifestInfo.hash, ...patch });
   if (result.runtime !== undefined) person.runtime = result.runtime;
   else if (patch.runtime) setAgentRuntime(person, patch.runtime);
   if (result.execution !== undefined) person.execution = result.execution;
   else if (patch.model) setAgentModel(person, patch.model);
-  onAgentSaved(project, result.revision);
-  return { file: result.file, personName: person.name };
+  await onAgentSaved(project);
+  return { file: result.file, hash: result.hash, personName: person.name };
 }
 
 export function LiveRunPanel({ project, onAgentSaved, close }: LiveRunPanelProps): React.JSX.Element {
   const [status, setStatus] = React.useState<LiveRunStatus | null>(null);
+  const [agentFiles, setAgentFiles] = React.useState<Record<string, LiveRunAgentFileInfo>>({});
   const [stats, setStats] = React.useState<LiveRunMachineStats | null>(null);
   const [targets, setTargets] = React.useState<RunTargetsFile>(() => defaultRunTargets());
   const [error, setError] = React.useState("");
@@ -75,6 +82,7 @@ export function LiveRunPanel({ project, onAgentSaved, close }: LiveRunPanelProps
       .then((data) => {
         if (!active) return;
         setStatus(data);
+        setAgentFiles(data.agentFiles ?? {});
         setTargets(data.targets);
         setError("");
       })
@@ -169,8 +177,26 @@ export function LiveRunPanel({ project, onAgentSaved, close }: LiveRunPanelProps
     setError("");
     setNotice("");
     try {
-      const saved = await applyLiveRunAgentChange(project, personId, patch, saveLiveRunAgent, onAgentSaved);
-      if (saved) setNotice(`Saved ${saved.personName} to ${saved.file}.`);
+      const saved = await applyLiveRunAgentChange(project, personId, patch, agentFiles, saveLiveRunAgent, onAgentSaved);
+      if (saved) {
+        setAgentFiles((prev) => {
+          const next = { ...prev };
+          for (const [id, info] of Object.entries(next)) {
+            if (info.file === saved.file) next[id] = { file: saved.file, hash: saved.hash };
+          }
+          next[personId] = { file: saved.file, hash: saved.hash };
+          return next;
+        });
+        setNotice(`Saved ${saved.personName} to ${saved.file}.`);
+        void fetchLiveRunStatus()
+          .then((fresh) => {
+            setStatus(fresh);
+            setAgentFiles(fresh.agentFiles ?? {});
+          })
+          .catch(() => {
+            // Keep locally updated hash if background refresh fails.
+          });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not write change to project folder.");
     } finally {
@@ -277,6 +303,7 @@ export function LiveRunPanel({ project, onAgentSaved, close }: LiveRunPanelProps
           people={project.people}
           auth={status?.auth ?? []}
           savingAgentId={savingAgentId}
+          ready={status !== null}
           onChangeAgent={(id, patch) => void handleAgentChange(id, patch)}
         />
 
