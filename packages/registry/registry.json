@@ -2760,13 +2760,13 @@
               {
                 "id": "route-planner",
                 "label": "Uses route planner",
-                "share": 0.82,
+                "share": 0.22,
                 "usePlanner": true
               },
               {
                 "id": "local-habit",
                 "label": "Goes by local habit",
-                "share": 0.18,
+                "share": 0.78,
                 "usePlanner": false
               }
             ]
@@ -2908,10 +2908,10 @@
             "learn": 0.5,
             "modes": {
               "walk": 1,
-              "tram": 1.9,
-              "bus": 1.5,
-              "metro": 2.1,
-              "train": 2.1
+              "tram": 1.6,
+              "bus": 1.25,
+              "metro": 2,
+              "train": 2
             },
             "replan": true
           },
@@ -3038,8 +3038,8 @@
             },
             "traits": {
               "planning": {
-                "route-planner": 0.75,
-                "local-habit": 0.25
+                "route-planner": 0.18,
+                "local-habit": 0.82
               }
             },
             "work": {
@@ -3206,6 +3206,12 @@
             "size": {
               "count": 850
             },
+            "traits": {
+              "planning": {
+                "route-planner": 0.55,
+                "local-habit": 0.45
+              }
+            },
             "home": {
               "affordance": "work",
               "kinds": [
@@ -3223,10 +3229,10 @@
             "learn": 0.6,
             "modes": {
               "walk": 1,
-              "tram": 2.3,
-              "bus": 1.8,
-              "metro": 2.4,
-              "train": 2.4
+              "tram": 1.8,
+              "bus": 1.4,
+              "metro": 2.1,
+              "train": 2.1
             },
             "replan": true
           },
@@ -3341,6 +3347,12 @@
             "size": {
               "count": 550
             },
+            "traits": {
+              "planning": {
+                "route-planner": 0.25,
+                "local-habit": 0.75
+              }
+            },
             "home": {
               "affordance": "work",
               "kinds": [
@@ -3358,9 +3370,9 @@
             "learn": 0.3,
             "modes": {
               "walk": 1,
-              "tram": 2,
-              "bus": 1.6,
-              "metro": 2.1,
+              "tram": 1.6,
+              "bus": 1.3,
+              "metro": 2,
               "train": 2
             },
             "replan": true
@@ -3520,13 +3532,13 @@
               {
                 "id": "route-planner",
                 "label": "Uses route planner",
-                "share": 0.78,
+                "share": 0.2,
                 "usePlanner": true
               },
               {
                 "id": "local-habit",
                 "label": "Goes by local habit",
-                "share": 0.22,
+                "share": 0.8,
                 "usePlanner": false
               }
             ]
@@ -3664,8 +3676,8 @@
             "learn": 0.5,
             "modes": {
               "walk": 1,
-              "tram": 2,
-              "bus": 1.5,
+              "tram": 1.6,
+              "bus": 1.6,
               "train": 2
             },
             "replan": true
@@ -4007,6 +4019,12 @@
             "size": {
               "count": 1100
             },
+            "traits": {
+              "planning": {
+                "route-planner": 0.5,
+                "local-habit": 0.5
+              }
+            },
             "home": {
               "affordance": "work",
               "kinds": [
@@ -4024,8 +4042,8 @@
             "learn": 0.6,
             "modes": {
               "walk": 1,
-              "tram": 2.3,
-              "bus": 1.9,
+              "tram": 2.4,
+              "bus": 2.6,
               "train": 2.4
             },
             "replan": true
@@ -4137,6 +4155,12 @@
             "size": {
               "count": 1200
             },
+            "traits": {
+              "planning": {
+                "route-planner": 0.25,
+                "local-habit": 0.75
+              }
+            },
             "home": {
               "affordance": "work",
               "kinds": [
@@ -4154,8 +4178,8 @@
             "learn": 0.3,
             "modes": {
               "walk": 1,
-              "tram": 2,
-              "bus": 1.6,
+              "tram": 1.6,
+              "bus": 1.3,
               "train": 2
             },
             "replan": true
@@ -4315,13 +4339,13 @@
               {
                 "id": "route-planner",
                 "label": "Uses route planner",
-                "share": 0.84,
+                "share": 0.2,
                 "usePlanner": true
               },
               {
                 "id": "local-habit",
                 "label": "Goes by local habit",
-                "share": 0.16,
+                "share": 0.8,
                 "usePlanner": false
               }
             ]
@@ -4450,10 +4474,10 @@
             "learn": 0.5,
             "modes": {
               "walk": 1,
-              "bus": 1.9,
-              "metro": 2.4,
-              "train": 2.3,
-              "tram": 1.8
+              "bus": 1.6,
+              "metro": 2.1,
+              "train": 2.1,
+              "tram": 1.6
             },
             "replan": true
           },
@@ -4618,8 +4642,8 @@
             },
             "traits": {
               "planning": {
-                "route-planner": 0.78,
-                "local-habit": 0.22
+                "route-planner": 0.18,
+                "local-habit": 0.82
               }
             },
             "work": {
@@ -4781,6 +4805,12 @@
             "size": {
               "count": 1100
             },
+            "traits": {
+              "planning": {
+                "route-planner": 0.5,
+                "local-habit": 0.5
+              }
+            },
             "home": {
               "affordance": "work",
               "kinds": [
@@ -4798,10 +4828,10 @@
             "learn": 0.6,
             "modes": {
               "walk": 1,
-              "bus": 2.2,
-              "metro": 2.5,
-              "train": 2.5,
-              "tram": 2
+              "bus": 2.1,
+              "metro": 2.3,
+              "train": 2.3,
+              "tram": 1.8
             },
             "replan": true
           },
@@ -4914,6 +4944,12 @@
             "size": {
               "count": 800
             },
+            "traits": {
+              "planning": {
+                "route-planner": 0.25,
+                "local-habit": 0.75
+              }
+            },
             "home": {
               "affordance": "work",
               "kinds": [
@@ -4931,9 +4967,9 @@
             "learn": 0.3,
             "modes": {
               "walk": 1,
-              "bus": 2,
-              "metro": 2.3,
-              "train": 2.2
+              "bus": 1.35,
+              "metro": 2,
+              "train": 2
             },
             "replan": true
           },
@@ -5092,13 +5128,13 @@
               {
                 "id": "route-planner",
                 "label": "Uses BVG planner",
-                "share": 0.82,
+                "share": 0.2,
                 "usePlanner": true
               },
               {
                 "id": "local-habit",
                 "label": "Goes by local habit",
-                "share": 0.18,
+                "share": 0.8,
                 "usePlanner": false
               }
             ]
@@ -5227,10 +5263,10 @@
             "learn": 0.5,
             "modes": {
               "walk": 1,
-              "tram": 2,
-              "bus": 1.7,
-              "train": 2.3,
-              "metro": 2.3
+              "tram": 1.5,
+              "bus": 1.2,
+              "train": 2,
+              "metro": 2
             },
             "replan": true
           },
@@ -5354,8 +5390,8 @@
             },
             "traits": {
               "planning": {
-                "route-planner": 0.76,
-                "local-habit": 0.24
+                "route-planner": 0.16,
+                "local-habit": 0.84
               }
             },
             "work": {
@@ -5517,6 +5553,12 @@
             "size": {
               "count": 1150
             },
+            "traits": {
+              "planning": {
+                "route-planner": 0.5,
+                "local-habit": 0.5
+              }
+            },
             "home": {
               "affordance": "work",
               "kinds": [
@@ -5534,10 +5576,10 @@
             "learn": 0.6,
             "modes": {
               "walk": 1,
-              "tram": 2.3,
-              "bus": 1.9,
-              "train": 2.5,
-              "metro": 2.5
+              "tram": 1.7,
+              "bus": 1.35,
+              "train": 2.2,
+              "metro": 2.2
             },
             "replan": true
           },
@@ -5650,6 +5692,12 @@
             "size": {
               "count": 650
             },
+            "traits": {
+              "planning": {
+                "route-planner": 0.25,
+                "local-habit": 0.75
+              }
+            },
             "home": {
               "affordance": "work",
               "kinds": [
@@ -5667,10 +5715,10 @@
             "learn": 0.3,
             "modes": {
               "walk": 1,
-              "tram": 2.1,
-              "bus": 1.8,
-              "train": 2.2,
-              "metro": 2.2
+              "tram": 1.6,
+              "bus": 1.25,
+              "train": 2,
+              "metro": 2
             },
             "replan": true
           },
@@ -5830,13 +5878,13 @@
               {
                 "id": "route-planner",
                 "label": "Uses transit planner",
-                "share": 0.92,
+                "share": 0.18,
                 "usePlanner": true
               },
               {
                 "id": "local-habit",
                 "label": "Goes by local habit",
-                "share": 0.08,
+                "share": 0.82,
                 "usePlanner": false
               }
             ]
@@ -5950,10 +5998,10 @@
             "learn": 0.6,
             "modes": {
               "walk": 1,
-              "bus": 2.1,
-              "train": 2.6,
-              "metro": 2.5,
-              "tram": 2
+              "bus": 1,
+              "train": 2.1,
+              "metro": 2.1,
+              "tram": 1.6
             },
             "replan": true
           },
@@ -6287,6 +6335,12 @@
             "size": {
               "count": 2150
             },
+            "traits": {
+              "planning": {
+                "route-planner": 0.24,
+                "local-habit": 0.76
+              }
+            },
             "home": {
               "affordance": "work",
               "kinds": [
@@ -6304,10 +6358,10 @@
             "learn": 0.65,
             "modes": {
               "walk": 1,
-              "bus": 2.2,
-              "train": 2.8,
-              "metro": 2.7,
-              "tram": 2
+              "bus": 0.65,
+              "train": 2.3,
+              "metro": 2.3,
+              "tram": 1.7
             },
             "replan": true
           },
@@ -6467,6 +6521,12 @@
             "size": {
               "count": 600
             },
+            "traits": {
+              "planning": {
+                "route-planner": 0.22,
+                "local-habit": 0.78
+              }
+            },
             "home": {
               "affordance": "work",
               "kinds": [
@@ -6484,9 +6544,9 @@
             "learn": 0.3,
             "modes": {
               "walk": 1,
-              "bus": 2,
-              "train": 2.4,
-              "metro": 2.4
+              "bus": 1.2,
+              "train": 2,
+              "metro": 2
             },
             "replan": true
           },

@@ -13,12 +13,12 @@ export interface DistrictBounds {
   name?: string | undefined;
 }
 
-const AVOID_RADIUS = 20;
-const MAX_HOMES = 12;
+const AVOID_RADIUS = 30;
+const MAX_HOMES = 6;
 const MAX_HOMES_PER_DISTRICT = 2;
-const MAX_WORKS = 8;
+const MAX_WORKS = 6;
 const MAX_WORKS_PER_DISTRICT = 2;
-const MAX_GATES = 4;
+const MAX_GATES = 3;
 
 const HOME_AFFORDANCES: readonly PlaceAffordance[] = [
   { kind: "home", satisfies: ["home", "rest"] },
@@ -235,13 +235,14 @@ export function bakedPopulationPlaces(
   }
 
   let workCount = 0;
+  const transitWorkDistrict = districtKeys[0];
   for (const district of districtKeys) {
     const raw = worksByDistrict.get(district) ?? [];
-    const candidates = workCount === 0 || workCount === 3 ? byTransit(raw) : raw;
+    const candidates = district === transitWorkDistrict ? byTransit(raw) : raw;
     const remaining = MAX_WORKS - workCount;
     if (remaining <= 0) break;
     const quota = Math.min(MAX_WORKS_PER_DISTRICT, Math.ceil(remaining / Math.max(1, districtKeys.length - districtKeys.indexOf(district))));
-    const picked = pickSpread(candidates, (b) => b.centre, quota, 65, 30, avoidPoints, taken);
+    const picked = pickSpread(candidates, (b) => b.centre, quota, 75, 35, avoidPoints, taken);
     const labelBase = districtsMap?.get(district)?.name ?? district;
     picked.forEach((b, idx) => {
       const profile = WORK_KINDS[workCount % WORK_KINDS.length] ?? WORK_KINDS[0];
@@ -269,7 +270,7 @@ export function bakedPopulationPlaces(
   const byKindStop = [...map.stops].sort((a, b) => (stopOrder[a.kind] ?? 9) - (stopOrder[b.kind] ?? 9));
   const pickedStops = [
     ...pickSpread(byTransitStop, (s) => s.at, transitPoints.length ? 1 : 0, 80, 32, avoidPoints, taken),
-    ...pickSpread(byKindStop, (s) => s.at, MAX_GATES - (transitPoints.length ? 1 : 0), 90, 40, avoidPoints, taken),
+    ...pickSpread(byKindStop, (s) => s.at, MAX_GATES - (transitPoints.length ? 1 : 0), 140, 50, avoidPoints, taken),
   ];
   pickedStops.forEach((stop, idx) => {
     const district = districtForPoint(stop.at[0], stop.at[1], districts);

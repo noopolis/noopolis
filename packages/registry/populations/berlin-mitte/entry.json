@@ -17,8 +17,8 @@
         "label": "Trip planning",
         "pick": "one",
         "values": [
-          { "id": "route-planner", "label": "Uses BVG planner", "share": 0.82, "usePlanner": true },
-          { "id": "local-habit", "label": "Goes by local habit", "share": 0.18, "usePlanner": false }
+          { "id": "route-planner", "label": "Uses BVG planner", "share": 0.2, "usePlanner": true },
+          { "id": "local-habit", "label": "Goes by local habit", "share": 0.8, "usePlanner": false }
         ]
       },
       {
@@ -70,7 +70,7 @@
         "marginMinutes": { "from": 3, "to": 8 },
         "learn": 0.5,
         "replan": true,
-        "modes": { "walk": 1, "tram": 2.0, "bus": 1.7, "train": 2.3, "metro": 2.3 }
+        "modes": { "walk": 1, "tram": 1.5, "bus": 1.2, "train": 2.0, "metro": 2.0 }
       },
       {
         "id": "ministries-and-offices",
@@ -105,7 +105,7 @@
         "parent": "residents",
         "size": { "share": 0.16 },
         "work": { "affordance": "work", "kinds": ["cafe", "theater", "market"] },
-        "traits": { "planning": { "route-planner": 0.76, "local-habit": 0.24 } },
+        "traits": { "planning": { "route-planner": 0.16, "local-habit": 0.84 } },
         "routine": {
           "activities": [
             { "id": "work", "need": "work", "at": "work", "start": { "from": "14:00", "to": "16:30" }, "stay": { "from": 390, "to": 450 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 18, "error": 4 } },
@@ -148,7 +148,8 @@
         "marginMinutes": { "from": 3, "to": 7 },
         "learn": 0.6,
         "replan": true,
-        "modes": { "walk": 1, "tram": 2.3, "bus": 1.9, "train": 2.5, "metro": 2.5 }
+        "traits": { "planning": { "route-planner": 0.5, "local-habit": 0.5 } },
+        "modes": { "walk": 1, "tram": 1.7, "bus": 1.35, "train": 2.2, "metro": 2.2 }
       },
       {
         "id": "stadtbahn-commuters",
@@ -185,7 +186,8 @@
         "marginMinutes": { "from": 2, "to": 6 },
         "learn": 0.3,
         "replan": true,
-        "modes": { "walk": 1, "tram": 2.1, "bus": 1.8, "train": 2.2, "metro": 2.2 }
+        "traits": { "planning": { "route-planner": 0.25, "local-habit": 0.75 } },
+        "modes": { "walk": 1, "tram": 1.6, "bus": 1.25, "train": 2.0, "metro": 2.0 }
       },
       {
         "id": "mitte-visitors",
