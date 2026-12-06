@@ -1,5 +1,5 @@
 import { Document, isMap, isPair, isScalar, isSeq, stringify, visit } from "yaml";
-import type { SimGate, SimRoute, SimRule, SimWalk, SimWorld } from "../project/simfile.ts";
+import { upgradeSimfileWorld, type SimGate, type SimRoute, type SimRule, type SimWalk, type SimWorld } from "../project/simfile.ts";
 
 export const MAX_WORLD_UTF8_BYTES = 1024 * 1024;
 const options: { lineWidth: number; flowCollectionPadding: boolean } = { lineWidth: 0, flowCollectionPadding: false };
@@ -71,7 +71,8 @@ export function shareMirroredWalks(world: SimWorld): SimWorld {
 // walks and tries them again, and only then writes one flow value per entry.
 // Every returned source is checked against MAX_WORLD_UTF8_BYTES (1,048,576 UTF-8 bytes),
 // which also bounds UTF-16 code units and folder re-open reads for multi-byte scripts.
-export function streetWorldSource(world: SimWorld): string {
+export function streetWorldSource(input: SimWorld): string {
+  const world = upgradeSimfileWorld(input);
   const readable = blockSource(world);
   if (readable) return written(readable, world);
   const shared = shareMirroredWalks(world);
