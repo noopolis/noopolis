@@ -4,10 +4,9 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { parse } from "yaml";
 import {
-  MAX_WORLD_UTF8_BYTES, compileProject, utf8ByteLength, validatePopulation, validateSociety,
-  type SimWorld, type Society,
+  MAX_WORLD_UTF8_BYTES, compileProject, parseProjectWorld, utf8ByteLength, validatePopulation, validateSociety,
+  type Society,
 } from "@noopolis/model";
 import { populations } from "../../worlds/contract/index.ts";
 import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety } from "../catalog/index.ts";
@@ -60,7 +59,7 @@ for (const city of CITIES) {
     // Same seed produces byte-identical compiled output.
     assert.equal(String(compileProject(validateSociety(city.make()), liveSessionFiles)["preview/Simfile"]), simfile);
 
-    const world = parse(simfile) as SimWorld;
+    const world = parseProjectWorld(files, "preview/Simfile").world;
     assert.equal(world.simfile_version, "0.2");
     assert.equal(Object.keys(world.presence ?? {}).length, city.namedResidents);
     assert.equal(world.navigation?.foot_detail, "adaptive");

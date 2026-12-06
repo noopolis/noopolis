@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parse } from "yaml";
-import { CITY_UNIT, MAX_WORLD_UTF8_BYTES, compileProject, utf8ByteLength, validateSociety, type SimWorld } from "@noopolis/model";
+import { CITY_UNIT, MAX_WORLD_UTF8_BYTES, compileProject, parseProjectWorld, utf8ByteLength, validateSociety } from "@noopolis/model";
 import { amsterdamSociety, berlinSociety, parisSociety, tokyoSociety } from "../../../../simulation/catalog/index.ts";
 import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
 import { streetContext } from "./street-paths-context.ts";
@@ -25,7 +24,7 @@ test("Berlin, Amsterdam, Paris and Tokyo lower baked OSM transit networks to val
     assert.deepEqual(session.warnings, [], city + " compiles with zero warnings");
     assert.ok(utf8ByteLength(simfile) <= MAX_WORLD_UTF8_BYTES, city + " under 1 MB");
 
-    const world = parse(simfile) as SimWorld;
+    const world = parseProjectWorld(files, "preview/Simfile").world;
     const services = Object.entries(world.services ?? {});
     assert.ok(services.length >= minLines, `${city} has ${services.length} services`);
     for (const [, svc] of services) {

@@ -3,9 +3,8 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { setImmediate as yieldToWorker } from "node:timers/promises";
-import { parse } from "yaml";
 import {
-  compileProject, entryRef, lineTuning, parseEntryRef, parseRegistryIndex, registryBehaviorCatalog, registrySkinCatalog, setSkin,
+  compileProject, entryRef, lineTuning, parseEntryRef, parseProjectWorld, parseRegistryIndex, registryBehaviorCatalog, registrySkinCatalog, setSkin,
   tickMinutes, transportKindIds, transportNetworks, validateSociety, chosenSkin, type BehaviorSettings, type ProjectFiles, type Society,
 } from "@noopolis/model";
 import registry from "@noopolis/registry/registry.json" with { type: "json" };
@@ -25,7 +24,8 @@ interface World {
   bodies?: Record<string, { service?: { line?: string } }>;
   routes?: Record<string, { mode?: string }>;
 }
-const world = (files: ProjectFiles): World => parse(String(files["preview/Simfile"] ?? files.Simfile)) as World;
+const world = (files: ProjectFiles): World =>
+  parseProjectWorld(files, files["preview/Simfile"] ? "preview/Simfile" : "Simfile").world as World;
 const withBehavior = (project: Society, settings: BehaviorSettings): Society => ({ ...structuredClone(project), behaviorSettings: settings });
 
 // The loops below compile every registry project several times. Each project yields to the event loop once, so the

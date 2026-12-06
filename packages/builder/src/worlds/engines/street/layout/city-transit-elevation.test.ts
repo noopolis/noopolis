@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parse } from "yaml";
-import { compileProject, validateSociety } from "@noopolis/model";
+import { compileProject, parseProjectWorld, validateSociety } from "@noopolis/model";
 import { amsterdamSociety, berlinSociety, parisSociety, tokyoSociety } from "../../../../simulation/catalog/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { findHauptbahnhof, HBF_STADTBAHN_Y } from "./berlin-landmark-hauptbahnhof-frame.ts";
@@ -19,7 +18,7 @@ interface ServiceDef {
 
 test("Berlin Stadtbahn S3/S5/S7/S9 run smoothly on the +7.2 m viaduct and match Hauptbahnhof +10 m deck with passingTrains", () => {
   const files = compileProject(validateSociety(berlinSociety()), liveSessionFiles);
-  const world = parse(String(files["preview/Simfile"])) as { services?: Record<string, ServiceDef> };
+  const world = parseProjectWorld(files, "preview/Simfile").world as { services?: Record<string, ServiceDef> };
   const map = cityMap("berlin");
   const elev = cityRailElevation(map);
   const hbf = findHauptbahnhof(map)!;
@@ -74,7 +73,7 @@ test("Berlin Stadtbahn S3/S5/S7/S9 run smoothly on the +7.2 m viaduct and match 
 });
 
 test("Berlin ground trams at Invalidenstrasse and Amsterdam trams remain at RAIL_Y", () => {
-  const berlin = parse(String(compileProject(validateSociety(berlinSociety()), liveSessionFiles)["preview/Simfile"])) as {
+  const berlin = parseProjectWorld(compileProject(validateSociety(berlinSociety()), liveSessionFiles), "preview/Simfile").world as {
     services?: Record<string, ServiceDef>;
   };
   for (const id of ["line-m5", "line-m8", "line-m10"]) {
@@ -87,7 +86,7 @@ test("Berlin ground trams at Invalidenstrasse and Amsterdam trams remain at RAIL
     }
   }
 
-  const amsterdam = parse(String(compileProject(validateSociety(amsterdamSociety()), liveSessionFiles)["preview/Simfile"])) as {
+  const amsterdam = parseProjectWorld(compileProject(validateSociety(amsterdamSociety()), liveSessionFiles), "preview/Simfile").world as {
     services?: Record<string, ServiceDef>;
   };
   const tram2 = amsterdam.services?.["line-tram-2"];
@@ -137,7 +136,7 @@ test("Tokyo Ochanomizu tunnel approaches stay at ground while viaduct bridges, B
 });
 
 test("Paris Metro 6 and Metro 5 ride unified metro viaducts with ramps while other Metro/RER lines stay underground", () => {
-  const paris = parse(String(compileProject(validateSociety(parisSociety()), liveSessionFiles)["preview/Simfile"])) as {
+  const paris = parseProjectWorld(compileProject(validateSociety(parisSociety()), liveSessionFiles), "preview/Simfile").world as {
     services?: Record<string, ServiceDef>;
   };
   const m6 = paris.services?.["line-m6"];
@@ -178,7 +177,7 @@ test("Paris Metro 6 and Metro 5 ride unified metro viaducts with ramps while oth
 
 test("Tokyo elevated JR lines ride the +7.2 m viaduct, ramp at Ochanomizu and keep underground lines hidden", () => {
   const files = compileProject(validateSociety(tokyoSociety()), liveSessionFiles);
-  const world = parse(String(files["preview/Simfile"])) as { services?: Record<string, ServiceDef> };
+  const world = parseProjectWorld(files, "preview/Simfile").world as { services?: Record<string, ServiceDef> };
   const map = cityMap("tokyo");
   const elev = cityRailElevation(map);
   const solidViaduct = map.buildings.filter((b) => !b.hidden && !b.outline && !grandStation(b) && (b.base ?? 0) <= 1.5);

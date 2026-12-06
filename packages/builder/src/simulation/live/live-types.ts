@@ -175,7 +175,7 @@ export interface BrowserOrganization {
 }
 // The public browser exports of Simfile and Spawnfile, bundled into the engine worker.
 export interface BrowserEngines {
-  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number }): BrowserWorld;
+  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number; files?: Readonly<Record<string, string>> }): BrowserWorld;
   createBrowserOrganization(manifests: Record<string, string>, options: { seed: string | undefined; root: string }): BrowserOrganization;
 }
 
@@ -239,6 +239,7 @@ export interface SessionGroupMeta {
 export interface SessionInput {
   settings: SessionSettings;
   world: string;
+  worldFiles?: Record<string, string>;
   manifests: Record<string, string>;
   seed: string | undefined;
   organizationRoot: string;
