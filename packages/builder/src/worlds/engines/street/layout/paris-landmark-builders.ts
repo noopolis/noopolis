@@ -1,6 +1,8 @@
 // Paris's bespoke landmark builders, by the name cities/paris/city.json gives them (paris/<name>).
 import type { MapLandmark } from "./city-landmark-types.ts";
+import { ARC_DE_TRIOMPHE } from "./paris-landmark-arc-de-triomphe.ts";
 import { CONCIERGERIE } from "./paris-landmark-conciergerie.ts";
+import { EIFFEL_TOWER } from "./paris-landmark-eiffel.ts";
 import { GARE_DE_LYON } from "./paris-landmark-gare-de-lyon.ts";
 import { HOTEL_DE_VILLE } from "./paris-landmark-hotel-de-ville.ts";
 import { LOUVRE, PYRAMIDE } from "./paris-landmark-louvre.ts";
@@ -20,4 +22,6 @@ export const parisLandmarks: Readonly<Record<string, MapLandmark>> = {
   "paris/conciergerie": CONCIERGERIE,
   "paris/saint-eustache": SAINT_EUSTACHE,
   "paris/gare-de-lyon": GARE_DE_LYON,
+  "paris/tour-eiffel": EIFFEL_TOWER,
+  "paris/arc-de-triomphe": ARC_DE_TRIOMPHE,
 };
