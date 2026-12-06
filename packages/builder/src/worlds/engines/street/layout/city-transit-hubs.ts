@@ -47,6 +47,8 @@ export function cityTransitSpecs(cityId: string): TransitLineSpec[] {
   return lines ? structuredClone(lines) : [];
 }
 
+const resolvedCache = new WeakMap<Society, { key: string; baked: unknown; result: ResolvedTransitNetwork }>();
+
 /**
  * Resolves a project's declared `publicTransport.lines` against the layout city's baked `transit.json`.
  * Returns undefined when the project uses legacy bus/rail or runs on a city without baked transit data.
@@ -58,6 +60,9 @@ export function resolveCityTransit(project: Society): ResolvedTransitNetwork | u
   if (!city) return undefined;
   const baked = cityTransit(city.id);
   if (!baked?.lines.length) return undefined;
+  const cacheKey = city.id + ":" + declared.map((line) => line.id).join(",");
+  const cached = resolvedCache.get(project);
+  if (cached && cached.key === cacheKey && cached.baked === baked) return cached.result;
 
   const byId = new Map(baked.lines.map((line) => [line.id, line]));
   const byRef = new Map(baked.lines.map((line) => [`${line.mode}:${line.ref}`, line]));
@@ -83,7 +88,9 @@ export function resolveCityTransit(project: Society): ResolvedTransitNetwork | u
   // When a society (e.g. Berlin) is relocated onto another city with baked transit (e.g. Amsterdam),
   // adopt the host city's real lines so transit continues to work on the new map.
   const active = matched.length ? matched : baked.lines;
-  return groupStationHubs(city.id, active);
+  const result = groupStationHubs(city.id, active);
+  resolvedCache.set(project, { key: cacheKey, baked, result });
+  return result;
 }
 
 // Maximum distance (in scene units, ~260 m) for two stops with the same station base name to share a transfer hub.

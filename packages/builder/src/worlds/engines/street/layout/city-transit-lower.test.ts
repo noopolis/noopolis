@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { CITY_UNIT, MAX_WORLD_UTF8_BYTES, compileProject, utf8ByteLength, validateSociety, type SimWorld } from "@noopolis/model";
-import { amsterdamSociety } from "../../../../simulation/catalog/amsterdam-society.ts";
-import { berlinSociety } from "../../../../simulation/catalog/berlin-society.ts";
+import { amsterdamSociety, berlinSociety } from "../../../../simulation/catalog/index.ts";
 import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
-import { streetContext } from "../../../contract/index.ts";
+import { streetContext } from "./street-paths-context.ts";
 
 interface Engine { createSession(input: SessionInput): LiveSession }
 const { createSession } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
@@ -51,7 +50,7 @@ test("a Berlin resident living far from work rides the S-Bahn or U-Bahn with a t
   };
   const input = sessionInput(files);
   const run = createSession(input);
-  const totalTicks = Math.round(120 / input.minutesPerTick);
+  const totalTicks = Math.round(120 / (input.minutesPerTick ?? 1));
 
   const actorRides = new Map<string, { lineId: string; ref: string; mode: string }[]>();
   const prevVehicle = new Map<string, string>();
@@ -82,8 +81,8 @@ test("a Berlin resident living far from work rides the S-Bahn or U-Bahn with a t
     if (!first) continue;
     const a = ctx.locate(first.from, person.id);
     const b = ctx.locate(first.to, person.id);
-    const pa = a?.door ?? a?.at;
-    const pb = b?.door ?? b?.at;
+    const pa = a && "door" in a && a.door ? a.door : a?.at;
+    const pb = b && "door" in b && b.door ? b.door : b?.at;
     if (!pa || !pb) continue;
     const distM = Math.hypot((pa[0] ?? 0) - (pb[0] ?? 0), (pa[2] ?? 0) - (pb[2] ?? 0)) * CITY_UNIT;
     const depH = Number(first.departure.split(":")[0]);
@@ -116,7 +115,7 @@ test("Berlin and Amsterdam crowds and residents ride multiple real lines at 08:0
     };
     const input = sessionInput(files);
     const run = createSession(input);
-    const ticksTo800 = Math.round(15 / input.minutesPerTick);
+    const ticksTo800 = Math.round(15 / (input.minutesPerTick ?? 1));
 
     const modesRidden = new Set<string>();
     const linesRidden = new Set<string>();
