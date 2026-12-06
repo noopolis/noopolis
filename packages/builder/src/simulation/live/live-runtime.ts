@@ -57,6 +57,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
   const missing = new Set(settings.unmapped || []);
   const plan = input.privateVehicles === undefined ? vehicleDeclarations(parse(source) as FleetWorld) : input.privateVehicles;
   const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking);
+  const parkedByPlace = new Map<string, Map<string, number>>();
   let observed: Record<string, number | undefined> = {};
   function buildStep(
     sample: SimSample,
@@ -72,6 +73,25 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
     for (const event of events) {
       if (event.kind === "presence.arrived") arrivals.set(event.actor, event.payload);
       else if (event.kind === "service.boarded") transfers.set(event.actor, event.payload);
+      else if (event.kind === "profile.switched") {
+        const p = event.payload as { place?: string; from?: string; to?: string; parked?: boolean; reclaimed?: boolean };
+        if (typeof p.place === "string") {
+          const adjust = (profileId: string | undefined, delta: number): void => {
+            if (!profileId) return;
+            let row = parkedByPlace.get(p.place!);
+            if (!row) {
+              if (delta <= 0) return;
+              parkedByPlace.set(p.place!, (row = new Map()));
+            }
+            const next = Math.max(0, (row.get(profileId) ?? 0) + delta);
+            if (next === 0) row.delete(profileId);
+            else row.set(profileId, next);
+            if (row.size === 0) parkedByPlace.delete(p.place!);
+          };
+          if (p.parked) adjust(p.from, 1);
+          if (p.reclaimed) adjust(p.to, -1);
+        }
+      }
     }
     function endOfLeg(id: string): Pick<FrameAgent, "arrivalMotion" | "arrivalFoot"> | undefined {
       const arrival = arrivals.get(id), transfer = transfers.get(id);
@@ -104,16 +124,17 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
       if (isCohortMember(trip.agent)) recordedCohortMoving++;
     }
     for (const trip of sample.transit) {
-      const { agent: id, from, to, route, mode, ticksRemaining, progress, departedAt, motion, body, driver,
+      const { agent: id, from, to, route, mode, profile, ticksRemaining, progress, departedAt, motion, body, driver,
         service, board, alight, stage, stageProgress, exitBody, group } = trip;
       if (!actors.has(id) && !isCohortMember(id)) throw Error("Simfile moves unknown Spawnfile agent " + id + ".");
       const duration = departing.has(id) ? ticksRemaining : transitTimes.get(id) ?? ticksRemaining;
       transitTimes.set(id, duration);
+      const activeMode = (profile ?? mode)?.toLowerCase();
       const isGuide = group !== undefined && tourLeaders.get(group)?.id === id;
       agents.push({ id, from: anchor(from), to: anchor(to), progress: progress ?? 1 - ticksRemaining / duration,
         ...(route ? { route, departedAt: departedAt ?? sample.tick - (duration - ticksRemaining) } : {}),
         ...(motion ? { motion } : {}), ...footObservation(trip), ...endOfLeg(id),
-        ...(mode ? { mode: mode.toLowerCase() } : {}),
+        ...(activeMode ? { mode: activeMode } : {}),
         ...(group ? { group } : {}),
         ...(isGuide ? { guide: true } : {}),
         ...(service && { service, board, alight, stage, stageProgress }),
@@ -133,9 +154,12 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
         }
         : { ...sample.crowd })
       : undefined;
+    const parkedAt = parkedByPlace.size
+      ? Object.fromEntries([...parkedByPlace].map(([place, row]) => [place, Object.fromEntries(row)]))
+      : undefined;
     const frame: LiveFrame = { tick: sample.tick, loop, agents, ...(crowd && { crowd }),
       ...(sample.flows && { flows: sample.flows }), ...(sample.fidelity && { fidelity: sample.fidelity }),
-      weather: frameWeather(sample.variables),
+      ...(parkedAt && { parkedAt }), weather: frameWeather(sample.variables),
       ...(input.physicalWalk && { physicalWalk: true }),
       ...(input.roadSections?.length && { roadSections: input.roadSections, closedRoads: sample.closedSections ?? [] }),
       ...(daylight && { daylight, simTime: sample.sim_time }),

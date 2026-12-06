@@ -3,7 +3,8 @@
 import type { CompiledCrowdGroup, WeatherReading, ResolvedCorridorTable, RoadChange, TransitLineSpec } from "@noopolis/model";
 import type {
   FlowSample, LinkLoadSample, LiveAgentSentiment, LiveAgentVitals, LiveCrowdSample, LiveEconomySummary,
-  LiveFidelity, LiveSeekState, SessionTransitHubMeta, SessionTransitLineMeta,
+  LiveFidelity, LiveSeekState, SessionTrafficPlaceMeta, SessionTrafficSignalMeta,
+  SessionTransitHubMeta, SessionTransitLineMeta,
 } from "../../worlds/contract/index.ts";
 export type { FlowSample, LinkLoadSample, LiveFidelity, LiveSeekState };
 
@@ -89,6 +90,7 @@ export interface LiveFrame {
   flows?: FlowSample | undefined;
   fidelity?: LiveFidelity | undefined;
   seeking?: LiveSeekState | undefined;
+  parkedAt?: Record<string, Record<string, number>> | undefined;
   weather?: LiveWeather | undefined;
   physicalWalk?: true;
   roadSections?: string[];
@@ -114,6 +116,7 @@ export interface SimTrip extends FootObservation {
   to: string;
   route?: string;
   mode?: string;
+  profile?: string;
   ticksRemaining: number;
   progress?: number;
   departedAt?: number;
@@ -239,6 +242,9 @@ export interface SessionSettings {
   transitHubs?: Record<string, SessionTransitHubMeta>;
   transitStopPoses?: Record<string, Record<string, [number, number, number]>>;
   crowdGroups?: CompiledCrowdGroup[];
+  trafficPlaces?: Record<string, SessionTrafficPlaceMeta>;
+  trafficSignals?: SessionTrafficSignalMeta[];
+  trafficDriveSide?: "left" | "right";
   [key: string]: unknown;
 }
 

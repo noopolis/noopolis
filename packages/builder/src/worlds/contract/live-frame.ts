@@ -66,6 +66,17 @@ export interface LiveEconomySummary {
   averageEnergy: number;
   averageMood: number;
 }
+export interface NormalizedCrowd {
+  at: Record<string, number>;
+  travelling: number;
+  groups?: number;
+  byProfile?: Record<string, number>;
+  byCorridor?: Record<string, number>;
+}
+export interface NormalizedFlows {
+  byProfile: Record<string, number>;
+  byCorridor: Record<string, number>;
+}
 export interface NormalizedLiveFrame {
   tick: number;
   physicalWalk?: true;
@@ -79,6 +90,7 @@ export interface NormalizedLiveFrame {
   flows?: FlowSample | undefined;
   fidelity?: LiveFidelity | undefined;
   seeking?: LiveSeekState | undefined;
+  parkedAt?: Record<string, Record<string, number>> | undefined;
   vehicles?: unknown[];
   daylight?: LiveDaylight;
   weather: LiveWeather | null;
@@ -198,6 +210,17 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
   const flows = normalizeFlows(frame.flows);
   const fidelity = normalizeFidelity(frame.fidelity);
   const seeking = normalizeSeekState(frame.seeking);
+  const rawParked = frame.parkedAt && typeof frame.parkedAt === "object" ? fields(frame.parkedAt) : undefined;
+  let parkedAt: Record<string, Record<string, number>> | undefined;
+  if (rawParked) {
+    const out: Record<string, Record<string, number>> = {};
+    for (const [place, row] of Object.entries(rawParked)) {
+      if (!row || typeof row !== "object") continue;
+      const entries = Object.entries(row as Fields).filter((e): e is [string, number] => num(e[1]));
+      if (entries.length) out[place] = Object.fromEntries(entries);
+    }
+    if (Object.keys(out).length) parkedAt = out;
+  }
   return {
     tick: num(frame.tick) ? frame.tick : 0,
     ...(frame.physicalWalk ? { physicalWalk: true } : {}),
@@ -207,7 +230,7 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
     loop: num(frame.loop) ? frame.loop : 0,
     trafficDistance: num(frame.trafficDistance) ? frame.trafficDistance : undefined,
     agents, ...(crowd ? { crowd } : {}), ...(flows ? { flows } : {}), ...(fidelity ? { fidelity } : {}), ...(seeking ? { seeking } : {}),
-    ...(Array.isArray(frame.vehicles) ? { vehicles: frame.vehicles } : {}),
+    ...(parkedAt ? { parkedAt } : {}), ...(Array.isArray(frame.vehicles) ? { vehicles: frame.vehicles } : {}),
     ...(num(daylight.minute) && num(daylight.light)
       ? { daylight: { minute: wrap(daylight.minute, 1440), light: unit(daylight.light), phase: daylight.phase } } : {}),
     weather: w && liveWeather(w),
@@ -320,9 +343,11 @@ export interface CrowdCounts {
   readonly moving: number;
   readonly riding: number;
   readonly groups?: number | undefined;
+  readonly driving?: number | undefined;
 }
 
 const isCohortId = (id: string): boolean => id.includes(".");
+const DRIVING_PROFILES = new Set(["car", "drive", "van", "taxi"]);
 
 export function liveCounts(frame: Pick<NormalizedLiveFrame, "agents">): { moving: number; staying: number } {
   let moving = 0, staying = 0;
@@ -334,8 +359,8 @@ export function liveCounts(frame: Pick<NormalizedLiveFrame, "agents">): { moving
   return { moving, staying };
 }
 
-/** Non-agent crowd totals from a live frame: total members, moving members, and members riding vehicles. */
-export function crowdCounts(frame: Pick<NormalizedLiveFrame, "crowd" | "agents" | "vehicles">): CrowdCounts | null {
+/** Non-agent crowd totals from a live frame: total members, moving members, riding and driving counts. */
+export function crowdCounts(frame: Pick<NormalizedLiveFrame, "crowd" | "flows" | "agents" | "vehicles">): CrowdCounts | null {
   const crowd = frame.crowd;
   if (!crowd) return null;
   let resting = 0;
@@ -344,9 +369,11 @@ export function crowdCounts(frame: Pick<NormalizedLiveFrame, "crowd" | "agents" 
   const total = resting + moving;
   const riderIds = new Set<string>();
   const activeAgentGroups = new Set<string>();
+  let recordedDriving = 0;
   for (const agent of frame.agents) {
     if (agent.moving && agent.group) activeAgentGroups.add(agent.group);
     if (!isCohortId(agent.id)) continue;
+    if (agent.moving && agent.mode && DRIVING_PROFILES.has(agent.mode)) recordedDriving++;
     if (agent.stage === "riding" || (agent.vehicleId !== undefined && agent.mode !== "walk")) riderIds.add(agent.id);
   }
   let extraRiders = 0;
@@ -371,11 +398,17 @@ export function crowdCounts(frame: Pick<NormalizedLiveFrame, "crowd" | "agents" 
   const groups = crowd.groups !== undefined
     ? crowd.groups
     : activeAgentGroups.size > 0 ? activeAgentGroups.size : undefined;
+  const byProfile = frame.flows?.byProfile ?? crowd.byProfile;
+  const drivingCount = byProfile
+    ? (byProfile.car ?? 0) + (byProfile.van ?? 0) + (byProfile.taxi ?? 0)
+    : recordedDriving;
+  const hasTraffic = frame.flows !== undefined || crowd.byProfile !== undefined || recordedDriving > 0;
   return {
     total,
     moving,
     riding: Math.min(total, riderIds.size + extraRiders),
     ...(groups !== undefined ? { groups } : {}),
+    ...(hasTraffic ? { driving: drivingCount } : {}),
   };
 }
 

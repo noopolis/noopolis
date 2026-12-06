@@ -18,6 +18,12 @@ import {
   type SessionTransitHubMeta,
   type SessionTransitLineMeta,
 } from "../engines/street/layout/city-transit-lower.ts";
+import {
+  installCityRoadTraffic,
+  type SessionTrafficPlaceMeta,
+  type SessionTrafficSignalMeta,
+} from "../engines/street/layout/city-traffic-lower.ts";
+import { cityDriveSide } from "../engines/street/layout/city-traffic-config.ts";
 import { transitCapacity as capacity } from "../engines/street/layout/street-transit-capacity.ts";
 import type { TransitCapacity } from "../engines/street/layout/street-transit-capacity.ts";
 import { plottedLandGrounded as landGrounded, type PlottedCity } from "../engines/street/layout/street-transit-hub.ts";
@@ -26,7 +32,7 @@ import { wheelZoomStep as zoomStep } from "../shared/layout/zoom.ts";
 
 export type {
   StreetScene, StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter, TransitCapacity,
-  SessionTransitLineMeta, SessionTransitHubMeta,
+  SessionTransitLineMeta, SessionTransitHubMeta, SessionTrafficPlaceMeta, SessionTrafficSignalMeta,
 };
 
 type SceneBuilder = (project: Society, furniture?: boolean, includeDistricts?: boolean) => StreetScene;
@@ -54,6 +60,8 @@ export const transitCapacity: (project: Society, streets?: StreetContext | null)
 export const cityTransitLineSpecs: typeof cityTransitSpecs = cityTransitSpecs;
 export const hasCityTransitLines = (project: Society): boolean => !!resolveCityTransit(project);
 export const installCityTransit: typeof installCityTransitLines = installCityTransitLines;
+export const installCityTraffic: typeof installCityRoadTraffic = installCityRoadTraffic;
+export const driveSideForCity: typeof cityDriveSide = cityDriveSide;
 export const plottedLandGrounded: (city: PlottedCity) => boolean = landGrounded;
 export const installPedestrianNavigation: typeof pedestrians = pedestrians;
 // The seeded robot hardware (colors, parts) of one person.
