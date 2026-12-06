@@ -71,22 +71,22 @@ function cutwaterPier(
 /** Draws Ponte Vecchio: 3 Arno stone arches, 4 timber-propped goldsmith quadrants, Cellini terrace, and Vasari Corridor. */
 export function drawPonteVecchio(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = PONTE_VECCHIO_LOOK, outer = b.rings[0] ?? [], { u, v, lo, hi } = orientedBox(outer);
-  const span = hi[0] - lo[0], midT = (lo[1] + hi[1]) / 2, deckY = WATER_Y + metres(3.8);
+  const sLo = lo[0] + .8, sHi = hi[0] - 2.8, span = sHi - sLo, midT = (lo[1] + hi[1]) / 2, deckY = WATER_Y + metres(3.8);
   const eastIsLo = v[0] < 0, eastT = eastIsLo ? lo[1] : hi[1], eastSign = eastIsLo ? -1 : 1;
   const t0 = midT - (hi[1] - lo[1]) * .34, t1 = midT + (hi[1] - lo[1]) * .34;
-  const s1 = lo[0] + span * .32, s2 = lo[0] + span * .68, pierHalf = 1.25;
+  const s1 = sLo + span * .32, s2 = sLo + span * .68, pierHalf = 1.25;
   const pt = (s: number, t: number, y: number): Point3 => [u[0] * s + v[0] * t, y, u[1] * s + v[1] * t];
   const yaw = Math.atan2(u[1], u[0]);
 
   // Abutment piers, two river cutwater piers, three open segmental stone arches, and central roadway deck.
-  for (const [a0, a1] of [[lo[0], lo[0] + 2.2], [hi[0] - 2.2, hi[0]]] as const) {
+  for (const [a0, a1] of [[sLo, sLo + 2.2], [sHi - 2.2, sHi]] as const) {
     m.box(u[0] * (a0 + a1) / 2 + v[0] * midT, WATER_Y, u[1] * (a0 + a1) / 2 + v[1] * midT, a1 - a0, deckY - WATER_Y, t1 - t0, L.stoneDark, yaw);
   }
   for (const sp of [s1, s2]) cutwaterPier(m, u, v, sp, pierHalf, t0, t1, 1.35, deckY);
-  for (const [a0, a1] of [[lo[0] + 2.2, s1 - pierHalf], [s1 + pierHalf, s2 - pierHalf], [s2 + pierHalf, hi[0] - 2.2]] as const) {
+  for (const [a0, a1] of [[sLo + 2.2, s1 - pierHalf], [s1 + pierHalf, s2 - pierHalf], [s2 + pierHalf, sHi - 2.2]] as const) {
     bridgeArch(m, u, v, a0, a1, t0, t1, WATER_Y + metres(.6), deckY - metres(.45), deckY);
   }
-  m.box(u[0] * (lo[0] + hi[0]) / 2 + v[0] * midT, deckY - .22, u[1] * (lo[0] + hi[0]) / 2 + v[1] * midT, span, .24, t1 - t0, L.slabs[0]!, yaw);
+  m.box(u[0] * (sLo + sHi) / 2 + v[0] * midT, deckY - .22, u[1] * (sLo + sHi) / 2 + v[1] * midT, span, .24, t1 - t0, L.slabs[0]!, yaw);
 
   // Overhanging 2-storey goldsmith shops (sporti) on the four quadrant parts.
   const shopParts = piecesOf(map, b).filter((p) => p !== b && p.base < .5);
@@ -113,13 +113,13 @@ export function drawPonteVecchio(m: CitySolids, map: CityMap, b: MapBuilding): n
   });
 
   // Central west Cellini viewing terrace: stone parapet and Cellini bust pedestal.
-  const westEdgeT = midT - eastSign * ((t1 - t0) / 2 - .12), midS = (lo[0] + hi[0]) / 2;
+  const westEdgeT = midT - eastSign * ((t1 - t0) / 2 - .12), midS = (sLo + sHi) / 2;
   m.box(u[0] * midS + v[0] * westEdgeT, deckY, u[1] * midS + v[1] * westEdgeT, s2 - s1 - pierHalf * 2, metres(1.05), .24, L.stone, yaw);
   m.box(u[0] * midS + v[0] * (westEdgeT + eastSign * .85), deckY, u[1] * midS + v[1] * (westEdgeT + eastSign * .85), .55, metres(1.5), .55, L.marble);
   m.box(u[0] * midS + v[0] * (westEdgeT + eastSign * .85), deckY + metres(1.5), u[1] * midS + v[1] * (westEdgeT + eastSign * .85), .32, .35, .32, L.gold);
 
   // Continuous elevated Vasari Corridor along the east flank on 3 central round arches.
-  const corrT = eastT - eastSign * 1.4, corrHalf = 1.2, corrFloor = metres(8.8), corrEave = metres(14.3), corrPeak = metres(15.6);
+  const corrHalf = 1.1, corrT = eastT - eastSign * 2.4, corrFloor = metres(8.8), corrEave = metres(14.3), corrPeak = metres(15.6);
   const gapS0 = s1 - .2, gapS1 = s2 + .2, gapSpan = gapS1 - gapS0;
   for (let k = 0; k <= 3; k++) {
     const ps = gapS0 + gapSpan * k / 3;
@@ -132,13 +132,13 @@ export function drawPonteVecchio(m: CitySolids, map: CityMap, b: MapBuilding): n
   m.box(u[0] * midS + v[0] * corrT, corrFloor, u[1] * midS + v[1] * corrT, span, corrEave - corrFloor, corrHalf * 2, L.marble, yaw);
   // Vasari Corridor pitched terracotta roof and signature tiny square windows along east and west sides.
   const c0 = corrT - corrHalf - .12, c1 = corrT + corrHalf + .12;
-  m.face([pt(lo[0], c0, corrEave), pt(hi[0], c0, corrEave), pt(hi[0], corrT, corrPeak), pt(lo[0], corrT, corrPeak)], L.roof, .9);
-  m.face([pt(hi[0], c1, corrEave), pt(lo[0], c1, corrEave), pt(lo[0], corrT, corrPeak), pt(hi[0], corrT, corrPeak)], L.roof, .8);
-  m.face([pt(lo[0], c0, corrEave), pt(lo[0], c1, corrEave), pt(lo[0], corrT, corrPeak)], L.marble, .78);
-  m.face([pt(hi[0], c1, corrEave), pt(hi[0], c0, corrEave), pt(hi[0], corrT, corrPeak)], L.marble, .84);
+  m.face([pt(sLo, c0, corrEave), pt(sHi, c0, corrEave), pt(sHi, corrT, corrPeak), pt(sLo, corrT, corrPeak)], L.roof, .9);
+  m.face([pt(sHi, c1, corrEave), pt(sLo, c1, corrEave), pt(sLo, corrT, corrPeak), pt(sHi, corrT, corrPeak)], L.roof, .8);
+  m.face([pt(sLo, c0, corrEave), pt(sLo, c1, corrEave), pt(sLo, corrT, corrPeak)], L.marble, .78);
+  m.face([pt(sHi, c1, corrEave), pt(sHi, c0, corrEave), pt(sHi, corrT, corrPeak)], L.marble, .84);
   const winCount = Math.max(8, Math.round(span / metres(3.6)));
   for (let i = 0; i < winCount; i++) {
-    const ws = lo[0] + (i + .5) * span / winCount;
+    const ws = sLo + (i + .5) * span / winCount;
     for (const side of [-1, 1]) {
       const wt = corrT + side * (corrHalf + .02);
       m.box(u[0] * ws + v[0] * wt, corrFloor + metres(2), u[1] * ws + v[1] * wt, .56, .56, .08,
