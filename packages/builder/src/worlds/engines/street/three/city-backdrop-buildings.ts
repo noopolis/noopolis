@@ -12,6 +12,7 @@ import { PartyWalls } from "./city-backdrop-party.ts";
 import { blankWall, facadeStyle, facadeWall, type FacadeWall } from "./city-backdrop-facades.ts";
 import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
+import { drawNeonSigns } from "./city-backdrop-neon.ts";
 import type { FacadeStyleId } from "../../../shared/three/facade-shader.ts";
 import type { TileSpan } from "../../../shared/three/map-tiles.ts";
 
@@ -260,7 +261,8 @@ export function shellPaint(building: MapBuilding, city = "amsterdam"): [wall: st
 }
 
 function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, signatureRed: boolean): void {
-  const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100, reds = signatureRed ? red.get(shell.building.index) : undefined;
+  const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100;
+  const fronts = red.get(shell.building.index), reds = signatureRed ? fronts : undefined;
   const tallest = (neighbour: Shell, at: Point2): number => heightAt(neighbour, at[0], at[1]);
   shell.building.rings.forEach((ring, ri) => {
     for (let i = 0; i < ring.length; i++) {
@@ -271,6 +273,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
       const open = facadeWall(shell.style, shell.seed, length, shell.area, shade, ri === 0 && !!reds?.has(i));
       const blank = blankWall(shell.seed, shade);
       const at = (wall: FacadeWall): Face => ({ a, wall, shade });
+      let exposed = false;
       for (const { from, to, neighbour, twin } of party.stretches(shell, a, b, tallest, shell.group)) {
         const points = splitAtRidge(shell, [a[0] + dx * from, a[1] + dz * from], [a[0] + dx * to, a[1] + dz * to]);
         for (let j = 0; j + 1 < points.length; j++) {
@@ -285,6 +288,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
             continue;
           }
           if (!neighbour) {
+            exposed = true;
             piece(sink, shell, at(open), p, r, shell.floor, shell.floor, hp, hr);
             continue;
           }
@@ -295,6 +299,8 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
           if (hp > np + 1e-3 || hr > nr + 1e-3) piece(sink, shell, at(blank), p, r, np, nr, Math.max(hp, np), Math.max(hr, nr));
         }
       }
+      if (!signatureRed && exposed && ri === 0 && fronts?.has(i))
+        drawNeonSigns(sink, a, b, shell.floor, shell.top, shell.building.index * 31 + i);
     }
   });
 }

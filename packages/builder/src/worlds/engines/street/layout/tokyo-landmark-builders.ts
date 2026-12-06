@@ -18,6 +18,7 @@ const m2u = (metres: number): number => metres / CITY_UNIT;
 const cycle = (names: readonly (readonly [string, string])[]) => (_floor: number, slot: number): StreetRoom => room(...names[slot % names.length]!);
 
 const TOKYO_STATION: MapLandmark = {
+  noRoofName: true,
   draw: drawTokyoStation,
   plan(_map, b, own) {
     const { u, lo, hi } = orientedBox(b.rings[0] ?? []);
@@ -32,6 +33,7 @@ const TOKYO_STATION: MapLandmark = {
 };
 
 const castleLandmark = (label: string, what: string, kind: "yagura2" | "yagura3" | "gate"): MapLandmark => ({
+  noRoofName: true,
   draw: (m, map, b) => kind === "gate" ? drawEdoGate(m, map, b) : drawEdoYagura(m, map, b, kind === "yagura3" ? 3 : 2),
   plan(_map, b, own) {
     const { u, lo, hi } = orientedBox(b.rings[0] ?? []);
@@ -46,6 +48,7 @@ const castleLandmark = (label: string, what: string, kind: "yagura2" | "yagura3"
 });
 
 const MEIJI_SEIMEI_KAN: MapLandmark = {
+  noRoofName: true,
   draw: drawMeijiSeimeiKan,
   plan(_map, b, own) {
     const { u, lo, hi } = orientedBox(b.rings[0] ?? []);
@@ -60,6 +63,7 @@ const MEIJI_SEIMEI_KAN: MapLandmark = {
 };
 
 const INTERNATIONAL_FORUM: MapLandmark = {
+  noRoofName: true,
   draw: drawInternationalForum,
   plan(_map, b, own) {
     const { u, lo, hi } = orientedBox(b.rings[0] ?? []);
@@ -74,6 +78,7 @@ const INTERNATIONAL_FORUM: MapLandmark = {
 };
 
 const GINZA_WAKO: MapLandmark = {
+  noRoofName: true,
   draw: drawGinzaWako,
   plan(_map, b, own) {
     const { u, lo, hi } = orientedBox(b.rings[0] ?? []);
@@ -88,6 +93,7 @@ const GINZA_WAKO: MapLandmark = {
 };
 
 const KABUKIZA: MapLandmark = {
+  noRoofName: true,
   draw: drawKabukiza,
   plan(_map, b, own) {
     const { u, lo, hi } = orientedBox(b.rings[0] ?? []);

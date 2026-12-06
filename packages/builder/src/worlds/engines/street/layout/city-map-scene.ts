@@ -32,13 +32,14 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     if (index % PLACES_PER_STEP === PLACES_PER_STEP - 1) yield;
     const { place, ring } = site;
     const first = mesh.vertexCount;
-    let top = 1.2;
+    let top = 1.2, noRoofName = false;
     if (site.building) {
       const landmark = mapLandmark(map, site.building);
       if (landmark) {
         yield;
         mesh.tag(place.id);
         top = landmark.draw(mesh, map, site.building);
+        noRoofName = !!landmark.noRoofName;
       } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at);
       drawDoor(mesh, face.at, face.normal, .31);
     } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4");
@@ -53,7 +54,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
       entrance, anchor: [at[0], top + .4, at[1]], unitSites: [], ...(finish && { finish }),
       ...(stay && { stay: [stay[0], WALK_Y, stay[1]] as Point3, rest: [], parkPaths: [] }),
     };
-    if (site.building) dressing?.roofName(mesh, building);
+    if (site.building && !noRoofName) dressing?.roofName(mesh, building);
     building.shell.end = mesh.vertexCount;
     const streetSite: StreetSite = { ...building, building, floor: 0 };
     building.unitSites = [streetSite];

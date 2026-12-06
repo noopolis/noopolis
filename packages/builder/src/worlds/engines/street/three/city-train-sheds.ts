@@ -74,6 +74,33 @@ function steel(m: MeshSink, map: CityMap, frame: ShedFrame, origin: Corner): voi
 
 const radiusOf = (mesh: CityMesh): number => mesh.faces.reduce((r, f) => Math.max(r, ...f.points.map((p) => Math.hypot(p[0]!, p[2]!))), 0);
 
+// Tokyo Station uses narrow individual island-platform butterfly canopies leaving open-sky track corridors so
+// Shinkansen and JR commuter trains read clearly between platforms.
+const CANOPY_ROOF = "#4c545e", CANOPY_TRIM = "#cfd6dc";
+function tokyoCanopy(m: MeshSink, map: CityMap, frame: ShedFrame, origin: Corner): void {
+  const yaw = Math.atan2(frame.u[1], frame.u[0]), length = frame.to - frame.from;
+  const half = Math.min(frame.half * 0.46, metres(5.4)), eave = GROUND_Y + metres(5.6);
+  const mid = (frame.from + frame.to) / 2;
+  const [mx, , mz] = vaultPoint(frame, mid, 0);
+  const cx = mx - origin[0], cz = mz - origin[2];
+  // Slender dark-slate roof deck and pale steel fascia trim strictly over the island platform.
+  m.box(cx, eave, cz, length, metres(0.28), half * 2, CANOPY_ROOF, yaw);
+  for (const side of [-1, 1] as const) {
+    const sx = cx + frame.v[0] * side * half, sz = cz + frame.v[1] * side * half;
+    m.box(sx, eave - metres(0.06), sz, length, metres(0.32), metres(0.22), CANOPY_TRIM, yaw);
+  }
+  // Central row of slim steel columns and warm under-canopy platform lighting.
+  const cols = Math.max(2, Math.floor(length / metres(18)));
+  for (let i = 0; i <= cols; i++) {
+    const a = frame.from + (length * (i + 0.5)) / (cols + 1);
+    const [vx, , vz] = vaultPoint(frame, a, 0);
+    m.box(vx - origin[0], GROUND_Y, vz - origin[2], metres(0.38), eave - GROUND_Y, metres(0.38), COLUMN, yaw);
+  }
+  for (const { at: [x, z] } of shedLamps(map, frame)) {
+    m.box(x - origin[0], eave - metres(0.22), z - origin[2], metres(1.8), metres(0.14), metres(0.36), illuminated(LAMP), yaw);
+  }
+}
+
 /** The map's train sheds built one shed per step so large multi-platform stations never create a long task. */
 export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> {
   const frames = shedFrames(map);
@@ -85,16 +112,21 @@ export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> 
     z += cz / frames.length;
   }
   const origin: Corner = [x, 0, z], frame = cityMesh(), pane = cityMesh();
+  const isTokyo = map.city === "tokyo";
   for (const shed of frames) {
-    steel(frame, map, shed, origin);
-    glass(pane, shed, origin);
+    if (isTokyo) {
+      tokyoCanopy(frame, map, shed, origin);
+    } else {
+      steel(frame, map, shed, origin);
+      glass(pane, shed, origin);
+    }
     yield;
   }
   const body = (mesh: CityMesh, alpha: number): TrafficItem => {
     mesh.radius = radiusOf(mesh);
     return { mesh, at: [x, 0, z], scale: 1, turn: [1, 0], step: 0, ink: [1, 1, 1], ...(alpha < 1 && { alpha }) };
   };
-  return [body(frame, 1), body(pane, GLASS_ALPHA)];
+  return isTokyo ? [body(frame, 1)] : [body(frame, 1), body(pane, GLASS_ALPHA)];
 }
 
 /** The map's train sheds as two bodies, steel and glass, about the middle of all of them; none when it has no sheds. */

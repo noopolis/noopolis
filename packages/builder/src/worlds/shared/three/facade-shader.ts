@@ -106,7 +106,10 @@ void main(){
   bool red=kind.z>.5;
   float along=max(face.x,0.),up=face.y,roof=face.z;
   vec3 color=wall;
-  if(style<.5){fragColor=vec4(skyTint(color+albedo*lampLight(lightAt(point))*nightGlow),opacity);return;}
+  if(style<.5){
+    vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),albedo*1.45,nightGlow):color+albedo*lampLight(lightAt(point))*nightGlow;
+    fragColor=vec4(skyTint(outColor),opacity);return;
+  }
   bool house=style<3.5;
   float ground=style>5.5?1.6:1.65,storey=style>5.5?1.6:1.3;
   float k=0.,y0=0.,h=roof;

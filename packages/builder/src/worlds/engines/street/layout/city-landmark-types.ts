@@ -23,6 +23,8 @@ export interface LandmarkPlan {
 export interface MapLandmark {
   // How high it reaches over the ground when that is above its mapped height (a spire's vane), in units.
   top?: number;
+  // When true, the landmark's roof carries no painted rooftop title (it uses its own facade architecture/signage).
+  noRoofName?: boolean;
   // Draws the exterior (tagged by the caller); returns the top of its highest point.
   draw(m: CitySolids, map: CityMap, b: MapBuilding): number;
   // Additional backdrop building indices this landmark replaces (e.g. separate OSM platform roof polygons).
