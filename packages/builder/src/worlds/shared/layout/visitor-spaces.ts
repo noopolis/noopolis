@@ -147,26 +147,24 @@ export function outsideVisitorSpaces(city: VisitorCity): (door: Point3, entrance
 
 // Trace clear lanes through the same furniture the cutaway draws. A standing
 // place is a leaf: another visitor can always pass between it and the door.
-// A council stands in a ring around its table: the place farthest from the door
-// first, then each next place as far around the ring from the others as it can be.
-function aroundTable(nodes: GridNode[], [gx, gz, r]: [number, number, number], sy: number, step: number,
-  entry: Point3): GridNode[] {
-  const angle = (n: GridNode): number => Math.atan2(n.at[2] - gz, n.at[0] - gx);
-  const onRing = (n: GridNode): boolean => Math.abs(Math.hypot(n.at[0] - gx, n.at[2] - gz) - r * sy) < step * 1.2;
-  const ring = nodes.filter(onRing), rest = nodes.filter(n => !onRing(n));
+// A council stands in a ring around its table: pick each next eligible place
+// as far around the ring from the already-placed members as it can be.
+function pickTableNext(pool: GridNode[], placed: readonly RoomSpot[], [gx, gz, r]: [number, number, number],
+  sy: number, entry: Point3): GridNode | undefined {
+  const angle = (at: Point3): number => Math.atan2(at[2] - gz, at[0] - gx);
   const apart = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-  const reach = (n: GridNode): number => Math.hypot(n.at[0] - entry[0], n.at[2] - entry[2]);
-  const order: GridNode[] = [];
-  ring.sort((a, b) => reach(b) - reach(a));
-  while (ring.length) {
-    let best = 0, score = -1;
-    ring.forEach((n, i) => {
-      const s = order.length ? Math.min(...order.map(o => apart(angle(n), angle(o)))) : reach(n);
-      if (s > score + 1e-9) { best = i; score = s; }
-    });
-    order.push(...ring.splice(best, 1));
+  const ringGap = (at: Point3): number => Math.abs(Math.hypot(at[0] - gx, at[2] - gz) - r * sy);
+  const reach = (at: Point3): number => Math.hypot(at[0] - entry[0], at[2] - entry[2]);
+  let best = -1, bestScore = -1, bestGap = Infinity;
+  for (let i = 0; i < pool.length; i++) {
+    const node = pool[i]!;
+    const score = placed.length ? Math.min(...placed.map(s => apart(angle(node.at), angle(s.at)))) : reach(node.at);
+    const radial = ringGap(node.at);
+    if (score > bestScore + 1e-4 || (Math.abs(score - bestScore) <= 1e-4 && radial < bestGap)) {
+      best = i; bestScore = score; bestGap = radial;
+    }
   }
-  return [...order, ...rest.sort((a, b) => a.branches - b.branches || b.depth - a.depth)];
+  return best < 0 ? undefined : pool.splice(best, 1)[0];
 }
 
 export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => readonly SurfaceFace[]):
@@ -215,20 +213,18 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => readonly 
     }
     const spots: RoomSpot[] = [], lanes: Point3[] = [];
     const clearance = .8 * sy;
-    if (passage.gather) queue.splice(0, queue.length, ...aroundTable(queue, passage.gather, sy, step, entry));
-    else queue.sort((a, b) => a.branches - b.branches || b.depth - a.depth);
-    for (const node of queue) {
+    const place = (node: GridNode): void => {
       if (gap(node.at, entry) < clearance || lanes.some(p => gap(p, node.at) < clearance) ||
-          spots.some(s => gap(s.at, node.at) < clearance)) continue;
+          spots.some(s => gap(s.at, node.at) < clearance)) return;
       const blocksChair = exits.some(([a, b]) => {
         const dx = b[0] - a[0], dz = b[2] - a[2];
         const t = Math.max(0, Math.min(1, ((node.at[0] - a[0]) * dx + (node.at[2] - a[2]) * dz) / (dx * dx + dz * dz || 1)));
         return Math.hypot(node.at[0] - a[0] - t * dx, node.at[2] - a[2] - t * dz) < clearance;
       });
-      if (blocksChair) continue;
+      if (blocksChair) return;
       const path: Point3[] = [];
       for (let n: GridNode | undefined = node; n; n = n.prev) path.push(n.at);
-      if (spots.some(s => path.some(p => gap(p, s.at) < clearance))) continue;
+      if (spots.some(s => path.some(p => gap(p, s.at) < clearance))) return;
       lanes.push(...path.slice(1));
       const waypoints: Point3[] = [passage.door];
       for (const p of path.reverse()) {
@@ -237,6 +233,18 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => readonly 
         waypoints.push(p);
       }
       spots.push({ at: node.at, guestPath: waypoints });
+    };
+    if (passage.gather) {
+      const [gx, gz, r] = passage.gather;
+      const ringGap = (n: GridNode): number => Math.abs(Math.hypot(n.at[0] - gx, n.at[2] - gz) - r * sy);
+      const ring = queue.filter((n) => ringGap(n) < step * 2.3);
+      const rest = queue.filter((n) => ringGap(n) >= step * 2.3).sort((a, b) => ringGap(a) - ringGap(b) || a.branches - b.branches);
+      for (let next = pickTableNext(ring, spots, passage.gather, sy, entry); next;
+        next = pickTableNext(ring, spots, passage.gather, sy, entry)) place(next);
+      for (const node of rest) place(node);
+    } else {
+      queue.sort((a, b) => a.branches - b.branches || b.depth - a.depth);
+      for (const node of queue) place(node);
     }
     return spots;
   }

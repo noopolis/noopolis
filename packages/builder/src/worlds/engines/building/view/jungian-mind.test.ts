@@ -28,23 +28,31 @@ const room = (b: BuildingLayout, groupId: string) => {
 };
 
 test("each Jungian self is a team drawn as a robot head with a compartment per archetype", () => {
-  for (const id of ["luna", "selene"]) {
+  const cases: [string, string[], number][] = [
+    ["luna", ["luna-anima", "luna-animus", "luna-council", "luna-persona", "luna-self", "luna-shadow"], 5],
+    ["selene", ["selene-animus", "selene-council", "selene-persona", "selene-shadow"], 3],
+  ];
+  for (const [id, expectedRooms, seats] of cases) {
     const project = mind(id);
     assert.equal(sceneKind(project), "mind");
     const b = buildingLayout(project);
     assert.ok(b.mind);
-    assert.deepEqual(b.rooms.map((r) => r.groupId).sort(), [id + "-animus", id + "-council", id + "-persona", id + "-shadow"]);
+    assert.deepEqual(b.rooms.map((r) => r.groupId).sort(), expectedRooms);
     // Each archetype sits in its own compartment, the persona at the face, and the council waits empty.
     assert.deepEqual(room(b, id + "-shadow").people.map((p) => p.id), [id + "-shadow-agent"]);
     assert.deepEqual(room(b, id + "-animus").people.map((p) => p.id), [id + "-animus-agent"]);
     assert.deepEqual(room(b, id + "-persona").people.map((p) => p.id), [id + "-representative"]);
+    if (id === "luna") {
+      assert.deepEqual(room(b, "luna-anima").people.map((p) => p.id), ["luna-anima-agent"]);
+      assert.deepEqual(room(b, "luna-self").people.map((p) => p.id), ["luna-self-agent"]);
+    }
     assert.equal(room(b, id + "-council").people.length, 0);
     assert.ok(room(b, id + "-council").chamber && !room(b, id + "-shadow").chamber, "only the empty council is a chamber");
     const face = room(b, id + "-persona"), council = room(b, id + "-council");
     assert.deepEqual([face.x, face.side, face.face], [0, 1, true], "the persona sits dead center behind the face");
     assert.equal(council.x, 0, "the council sits between the archetype compartments");
     const scene = floorScene(b, 0, mindHome.yaw);
-    assert.equal(scene.seats.length, 3);
+    assert.equal(scene.seats.length, seats);
     // The cranium stands tall at the back of the skull and low at the brow above the face.
     const top = (side: number): number => Math.max(...scene.mesh.faces.flatMap((f) => f.points)
       .filter((p) => side * (p[2] ?? 0) > b.depth / 2).map((p) => p[1] ?? 0));
@@ -57,14 +65,15 @@ test("council members stand spread around the round table, not bunched in a corn
   const table = b.rooms.find((r) => r.chamber);
   assert.ok(table);
   const spots = project.people.map((p) => locate("luna-council", p.id).at);
-  assert.equal(new Set(spots.map(String)).size, 3);
+  assert.equal(new Set(spots.map(String)).size, 5);
   const angles = spots.map(([x = 0, , z = 0]) => {
     const distance = Math.hypot(x - table.x, z - table.z);
     assert.ok(distance > 1.4 && distance < 3.1, "a member stands at the table, not in a corner, " + distance.toFixed(2) + " away");
     return Math.atan2(z - table.z, x - table.x);
   });
+  // Five members placed greedily around the ring bisect a 90 deg quadrant (~53 deg min gap > 45 deg).
   for (const [i, a] of angles.entries()) for (const c of angles.slice(i + 1))
-    assert.ok(Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) > Math.PI / 3, "members spread around the ring");
+    assert.ok(Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) > Math.PI / 4, "members spread around the ring");
 });
 
 test("a live day sends every archetype and the persona to the inner council and back to their compartment", () => {
