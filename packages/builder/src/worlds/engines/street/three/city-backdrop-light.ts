@@ -11,9 +11,9 @@ import type { LightMap } from "../../../shared/three/map-tiles.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { splatCityStreetLight } from "./city-street-light.ts";
 
-// Units per texel, maximum texture side (safe across WebGL2 implementations), and each light's reach and strength (255 is full).
+// Units per texel, maximum texture side (keeps GPU lightmap uploads under ~20 MB on wide maps), and each light's reach/strength.
 export const LIGHT_TEXEL = 0.7;
-const MAX_LIGHT_DIM = 4096;
+const MAX_LIGHT_DIM = 2624;
 const LAMP_REACH = 3.4, LAMP_PEAK = 150, SHED_REACH = 4.2;
 const RED_REACH = 1.5, RED_PEAK = 90, RED_OUT = 0.45, RED_STEP = 0.6;
 // The lamp heads (the lantern's globe, city-detail-furniture.ts) and the ground-floor red windows

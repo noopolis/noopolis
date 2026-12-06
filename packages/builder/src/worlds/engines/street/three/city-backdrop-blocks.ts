@@ -39,6 +39,17 @@ const dedupe = (ring: readonly Point2[]): Point2[] =>
     return p[0] !== prev[0] || p[1] !== prev[1];
   });
 const hasPinch = (ring: readonly Point2[]): boolean => {
+  const n = ring.length;
+  if (n <= 32) {
+    for (let i = 0; i < n; i++) {
+      const [x, z] = ring[i]!;
+      for (let j = i + 1; j < n; j++) {
+        const q = ring[j]!;
+        if (q[0] === x && q[1] === z) return true;
+      }
+    }
+    return false;
+  }
   const seen = new Set<string>();
   for (const [x, z] of ring) {
     const key = x + "," + z;
