@@ -178,7 +178,7 @@ export const BERLIN_GROUND: GroundPalette = {
     platform: look("#c8c4bc", Surface.slabs),
     pier: look("#7d6854", Surface.planks),
     bridge: look("#9c9589", Surface.slabs),
-    construction: look("#8a8883", Surface.gravel),
+    construction: look("#7e807d", Surface.gravel),
   },
   sidewalk: look("#cfc9bc", Surface.slabs),
   kerb: look("#b8b4aa", Surface.kerb),
