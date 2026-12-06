@@ -90,10 +90,10 @@ export const EIFFEL_LIFTS: readonly VerticalLink[] = [
 ];
 
 const SPARES: readonly (readonly (readonly [string, string])[])[] = [
-  [["waiting", "Parvis Pilier Est"], ["waiting", "File Ascenseurs"]],
-  [["waiting", "Plancher de Verre"], ["cafe", "Madame Brasserie"]],
-  [["waiting", "Galerie Panoramique"], ["cafe", "Le Jules Verne"]],
-  [["waiting", "Terrasse du Sommet"], ["cafe", "Bar a Champagne"]],
+  [["waiting", "Parvis Pilier Nord"], ["waiting", "Parvis Pilier Sud"], ["waiting", "File Ascenseurs"], ["reception", "Pilier Ouest"]],
+  [["waiting", "Plancher de Verre"], ["waiting", "Galerie Ferrie"], ["waiting", "Pavillon Gustave Eiffel"], ["cafe", "Brasserie"]],
+  [["waiting", "Galerie Panoramique"], ["waiting", "Vue Champ de Mars"], ["waiting", "Vue Trocadero"], ["cafe", "Bar Macarons"]],
+  [["waiting", "Galerie Nord"], ["waiting", "Galerie Sud"], ["waiting", "Bureau de Gustave Eiffel"], ["waiting", "Belvedere 276 m"]],
 ];
 
 export function eiffelSpareRoom(floor: number, slot: number): StreetRoom {

@@ -248,9 +248,9 @@ export function arcDeTriompheFixtures(frame: PlaceFrame): FloorFixtures[] {
 }
 
 const SPARES: readonly (readonly (readonly [string, string])[])[] = [
-  [["reception", "Vestibule du Pilier"], ["waiting", "Voute du Souvenir"]],
-  [["hall", "Salle des Palmes"], ["archive", "Galerie de l'Attique"]],
-  [["waiting", "Table d'Orientation Champs-Elysees"], ["waiting", "Table d'Orientation Etoile"]],
+  [["reception", "Vestibule du Pilier"], ["waiting", "Voute du Souvenir"], ["waiting", "Flamme Eternelle"]],
+  [["hall", "Salle des Palmes"], ["archive", "Galerie de l'Attique"], ["hall", "Salle des Boucliers"]],
+  [["waiting", "Vue Champs-Elysees"], ["waiting", "Vue Grande Armee"], ["waiting", "Vue Tour Eiffel"], ["waiting", "Vue Montmartre"]],
 ];
 
 /** Bespoke MapLandmark for Arc de Triomphe: 50 m triumphal arch, 3 floors, rooftop terrace reachable by stairs. */
