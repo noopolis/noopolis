@@ -47,6 +47,19 @@
   padding: 0 9px 3px;
   border: 0;
 }
+.sidebar-footer {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  flex: none;
+}
+.sidebar-settings-btn {
+  width: 100%;
+  justify-content: flex-start;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
 @media (max-width: 760px) {
   .browse-shell {
     grid-template: var(--header-height) auto minmax(0, 1fr) / minmax(0, 1fr);
@@ -61,6 +74,7 @@
   }
   .workspace-link { justify-content: center; min-height: 40px; gap: 5px; padding-inline: 3px; }
   .saved-projects { display: none; }
+  .sidebar-footer { display: none; }
   .workspace-sidebar.is-browsing { grid-row: 2 / -1; }
   .workspace-sidebar.is-browsing .saved-projects { display: flex; padding: 14px; }
   .workspace-sidebar.is-browsing + .work-area { display: none; }

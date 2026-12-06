@@ -13,7 +13,6 @@ import {
   type SimulationValues,
 } from "../../simulation/world/index.ts";
 import { Kicker, openDialog } from "../shared/index.ts";
-import { DisplayQuality } from "./DisplayQuality.tsx";
 
 const labels = { variables: "Variables", generators: "Generators", rules: "Rules" } as const;
 const singulars = { variables: "variable", generators: "generator", rules: "rule" } as const;
@@ -181,7 +180,13 @@ export function SimulationPanel({ s }: { s: Society }): React.JSX.Element {
         )}
       </section>
 
-      <DisplayQuality />
+      <section className="sim-card sim-quality-card">
+        <div className="sim-card-head">
+          <Kicker>App preferences</Kicker>
+          <Action action="app-settings" label="Settings" icon="cog" className="sim-pill-btn" />
+        </div>
+        <p className="sim-card-note">Display quality, camera transitions and the city minimap are configured in Settings.</p>
+      </section>
     </div>
   );
 }

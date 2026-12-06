@@ -27,7 +27,9 @@ function browse(page: ShellPage): ReactElement {
           key: id,
           className: "workspace-link" + (id === page ? " active" : ""),
           "aria-current": id === page ? "page" : undefined,
-        }, glyph(name), h("span", null, label))))),
+        }, glyph(name), h("span", null, label)))),
+      h("div", { className: "sidebar-footer" },
+        h("span", { className: "workspace-link sidebar-settings-btn" }, glyph("cog"), h("span", null, "Settings")))),
     h("main", { className: "work-area" }));
 }
 
@@ -49,8 +51,11 @@ function editor(page: ShellPage): ReactElement {
       h("div", { className: "view-picker header-picker", "aria-hidden": "true" }, ["World", "Canvas", "Split"].map((label, i) =>
         h("button", { key: label, type: "button", className: i ? "" : "chosen", disabled: true, tabIndex: -1 }, icon(), label))),
       actions()),
-    h("aside", { className: "rail" }, h("nav", { className: "rail-nav" }, blocks(3, "skeleton-icon rail-btn")),
-      h("nav", { className: "rail-nav" }, blocks(3, "skeleton-icon rail-btn"))),
+    h("aside", { className: "rail" },
+      h("div", { className: "rail-top" },
+        h("nav", { className: "rail-nav" }, blocks(3, "skeleton-icon rail-btn")),
+        h("nav", { className: "rail-nav" }, blocks(3, "skeleton-icon rail-btn"))),
+      h("div", { className: "rail-bottom" }, block("skeleton-icon rail-btn"))),
     h("main", { className: "work-area" },
       h("div", { className: "editor-deck", "data-view": "3d" },
         h("section", { className: "map-panel", "data-pane": "world", "aria-label": "World view" },

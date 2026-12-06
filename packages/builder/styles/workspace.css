@@ -162,6 +162,19 @@
   display: grid;
   gap: 9px;
 }
+.rail-top {
+  display: grid;
+  gap: 18px;
+  justify-items: center;
+}
+.rail-top > .rail-nav + .rail-nav {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.rail-bottom {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
 .rail-btn {
   position: relative;
   width: 37px;
