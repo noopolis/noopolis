@@ -15,6 +15,21 @@ export { vehicleDescription, vehicleDisplay, vehicleNames } from "../engines/str
 export * from "./services.ts";
 export { skins } from "./skins.ts";
 export { qualityChoice, qualityChoices, qualityProfiles, setQualityChoice, type QualityChoice, type QualityProfile, type QualityTier } from "./quality.ts";
+export {
+  DEFAULT_PREFERENCES,
+  effectiveCameraTransition,
+  onPreferencesChange,
+  PREFERENCES_EVENT,
+  PREFERENCES_STORAGE_KEY,
+  prefersReducedMotion,
+  readPreferences,
+  resetPreferences,
+  setPreferenceStorage,
+  updatePreferences,
+  type CameraTransition,
+  type PreferenceStorage,
+  type UserPreferences,
+} from "./preferences.ts";
 export { worldPreview, type PreviewPose, type PreviewShape, type PreviewTone, type WorldPreviewDrawing } from "./preview.ts";
 export { behaviors } from "./behaviors.ts";
 export { populations } from "./populations.ts";

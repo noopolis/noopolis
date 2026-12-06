@@ -1,6 +1,7 @@
 // Boot: reads the saved workspace and the open folder, binds navigation and input, and paints the shell.
 import { entity, isPerson, prepareExample, type Society } from "@noopolis/model";
 import { applyTheme, readTheme } from "../ui/index.ts";
+import { setPreferenceStorage } from "../worlds/contract/index.ts";
 import { blankProject } from "../simulation/catalog/index.ts";
 import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
@@ -14,7 +15,7 @@ import { bindWorkspaceSession, canvasViews, forgetProjectView, memoryPackets, ne
 import { createProjectActions } from "./project-actions.ts";
 import type { Session, Shell } from "./shell.ts";
 import { bindWorkspace } from "./workspace-events.ts";
-import { openWorkspaceData, workspaceStorage } from "./workspace-storage.ts";
+import { browserPreferenceStorage, openWorkspaceData, workspaceStorage } from "./workspace-storage.ts";
 
 const pageElement = <T extends Element>(selector: string, type: new () => T): T => {
   const el = document.querySelector(selector);
@@ -28,6 +29,7 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 // The modules evaluate in one task and the workspace is read and painted in the next, so neither is a long task;
 // the static shell is on screen meanwhile.
 await yieldToPage();
+setPreferenceStorage(browserPreferenceStorage);
 const opened = openWorkspaceData();
 applyTheme(readTheme(), false);
 // The page is set by the first reset, once navigation has read the address.

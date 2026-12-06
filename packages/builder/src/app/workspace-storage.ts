@@ -1,6 +1,40 @@
 // The workspace saved in this browser. Writes merge this tab's edits into whatever another tab saved last.
 import { emptyWorkspace, mergeWorkspace, STORAGE, validateSociety, type Workspace } from "@noopolis/model";
 import type { LibraryWorkspace, SavedAgent, SavedLibrary, Template } from "../simulation/catalog/index.ts";
+import type { PreferenceStorage } from "../worlds/contract/index.ts";
+
+// Safe wrappers around browser localStorage so callers work even when storage is blocked or unavailable.
+export function readStorageItem(key: string): string | null {
+  try {
+    return globalThis.localStorage?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeStorageItem(key: string, value: string): boolean {
+  try {
+    globalThis.localStorage?.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function removeStorageItem(key: string): boolean {
+  try {
+    globalThis.localStorage?.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const browserPreferenceStorage: PreferenceStorage = {
+  getItem(key) { return globalThis.localStorage.getItem(key); },
+  setItem(key, value) { globalThis.localStorage.setItem(key, value); },
+  removeItem(key) { globalThis.localStorage.removeItem(key); },
+};
 
 // The workspace with its Library fields typed. Only this app writes them, and readWorkspace checks they are lists.
 function libraryWorkspace(workspace: Workspace): LibraryWorkspace {
