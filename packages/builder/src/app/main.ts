@@ -99,8 +99,10 @@ function notifyWorldMode(open: boolean): void {
 function select(id: string, reveal = false, showInspector = true, keepScene = false): void {
   const s = society();
   if (!s || !entity(s, id)) return;
+  const hadActivity = !!ui.sessionActivityOpen || (!!ui.inspectorOpen && !!ui.returnSessionActivity);
   ui.shelf = false;
   ui.sessionActivityOpen = false;
+  if (showInspector) ui.returnSessionActivity = hadActivity;
   if (ui.worldBuilderOpen) {
     ui.worldBuilderOpen = false;
     syncBuilderUrl(false);
@@ -128,6 +130,7 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
     render(true);
   },
   setSessionActivity: (open: boolean) => {
+    ui.returnSessionActivity = false;
     if (open) {
       ui.inspectorOpen = false;
       ui.mobileInspector = false;
@@ -152,6 +155,7 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
       ui.mobileInspector = false;
       ui.shelf = false;
       ui.sessionActivityOpen = false;
+      ui.returnSessionActivity = false;
       ui.selected = null;
       ui.worldBuilderOpen = true;
     } else {

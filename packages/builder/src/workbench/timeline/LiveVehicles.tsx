@@ -8,13 +8,22 @@ import { dressingOf, skins, vehicleDescription, vehicleDisplay, vehicleNames } f
 // A vehicle body as the frame reports it, with the fields the lists read.
 interface FrameBody extends FrameVehicle { vehicleId?: string; nextStop?: string; layoverUntil?: number }
 
-export interface LiveVehiclesProps { project: Society; input: SessionInput; target: HTMLElement; frame: LiveFrame; close(): void }
+export interface LiveVehiclesProps {
+  project: Society;
+  input: SessionInput;
+  target: HTMLElement;
+  frame: LiveFrame;
+  search?: string | undefined;
+  onSearchChange?: ((value: string) => void) | undefined;
+}
 
-export function LiveVehicles({ project, input, target, frame, close }: LiveVehiclesProps): React.JSX.Element | null {
+export function LiveVehicles({ project, input, target, frame, search: controlledSearch, onSearchChange }: LiveVehiclesProps): React.JSX.Element | null {
   const display = React.useMemo(() => vehicleDisplay(target.closest(".map-panel") ?? target), [target]);
   const snapshot = React.useSyncExternalStore(display.subscribe, display.read);
   const names = React.useMemo(() => vehicleNames({ people: project.people, teams: project.teams, outdoorPlaces: project.outdoorPlaces ?? [] }, namingInput(input), dressingOf(skins.resolve(project))), [project, input]);
-  const [search, setSearch] = React.useState("");
+  const [localSearch, setLocalSearch] = React.useState("");
+  const search = controlledSearch ?? localSearch;
+  const setSearch = onSearchChange ?? setLocalSearch;
   const bodies: FrameBody[] = frame.vehicles ?? [];
   const cars = snapshot?.rows || bodies.filter(car => car.driver).map(car => ({ ...car, mode: car.mode ?? "" }));
   if (!cars.length) return null;
@@ -55,7 +64,7 @@ export function LiveVehicles({ project, input, target, frame, close }: LiveVehic
                       type="button"
                       className="activity-actor-link"
                       aria-label={"Inspect " + row.name}
-                      onClick={() => { close(); if (row.driver) display.inspect?.(row.driver); }}
+                      onClick={() => { if (row.driver) display.inspect?.(row.driver); }}
                     >
                       {row.name}
                     </button>

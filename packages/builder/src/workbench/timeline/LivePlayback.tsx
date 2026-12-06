@@ -9,7 +9,7 @@ import { SkyDial } from "../../ui/components.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { LawPanel, lawLogLine, type LawEntry } from "./LawPanel.tsx";
 import { LiveSettings } from "./LiveSettings.tsx";
-import { SessionActivitySidebar } from "./SessionActivitySidebar.tsx";
+import { SessionActivitySidebar, type SessionActivitySavedState } from "./SessionActivitySidebar.tsx";
 import { defaultPlaybackSpeed, rainSecondsPerTick, stepIntervalMs, targetTickForTime } from "./live-speed.ts";
 import { afterLayers, LoadProgress, trackLayer, worldsSettled } from "../shared/index.ts";
 import { enrichLiveFrame, recordLiveFrame } from "../inspector/agent-pov.ts";
@@ -119,6 +119,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   }, [project, prepared?.input]);
   const [panel, setPanel] = React.useState<"" | "settings" | "laws">("");
   const [localActivity, setLocalActivity] = React.useState(false);
+  const activityState = React.useRef<SessionActivitySavedState>({ tab: "feed", timeInput: null, scrollByTab: {}, vehicleSearch: "" });
   const showActivity = onActivityChange ? !!activityOpen : localActivity;
   const setActivity = (open: boolean): void => { if (open) setPanel(""); if (onActivityChange) onActivityChange(open); else setLocalActivity(open); };
   const togglePanel = (next: "settings" | "laws"): void => { if (showActivity) setActivity(false); setPanel(panel === next ? "" : next); };
@@ -379,7 +380,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     {showActivity && createPortal(
       <SessionActivitySidebar
         project={project} input={input} output={output} previousFrame={previousFrame.current} selectedId={selectedId} target={target} failure={failure}
-        running={running} speed={speed} recording={recording} weather={w} minute={minute}
+        running={running} speed={speed} recording={recording} weather={w} minute={minute} savedState={activityState}
         entries={entries} headingRef={heading} seekingLabel={seekingLabel}
         onToggleRun={() => { if (!running && output?.done) command("restart"); setRunning(!running); }}
         onSpeedChange={setSpeed}

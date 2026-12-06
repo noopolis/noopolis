@@ -135,7 +135,14 @@ export function SessionPeopleTab({ project, input, output }: SessionPeopleTabPro
                 : undefined;
               return (
                 <li key={person.id}>
-                  <button type="button" className="activity-person-row" data-action="select" data-id={person.id} aria-label={`Inspect ${person.name}`}>
+                  <button
+                    type="button"
+                    className="activity-person-row"
+                    data-action="follow-agent"
+                    data-id={person.id}
+                    data-mention-label={person.name}
+                    aria-label={`Inspect ${person.name}`}
+                  >
                     <span className="activity-person-avatar"><Portrait agent={person} /></span>
                     <span className="activity-person-meta">
                       <strong className="t-clip">{person.name}</strong>
@@ -164,10 +171,11 @@ export interface SessionTransitTabProps {
   input: SessionInput;
   output: FrameReply;
   target: HTMLElement;
-  close(): void;
+  search?: string;
+  onSearchChange?(value: string): void;
 }
 
-export function SessionTransitTab({ project, input, output, target, close }: SessionTransitTabProps): React.JSX.Element {
+export function SessionTransitTab({ project, input, output, target, search, onSearchChange }: SessionTransitTabProps): React.JSX.Element {
   const bodies = output.frame.vehicles ?? [];
   const serviceCount = bodies.filter((b) => b.service).length;
   const privateCount = bodies.filter((b) => b.driver && !b.service).length;
@@ -192,7 +200,7 @@ export function SessionTransitTab({ project, input, output, target, close }: Ses
       </dl>
 
       <LiveTransit frame={output.frame} stops={input.transitStops} lines={input.settings.transitLines} minutesPerTick={input.minutesPerTick} />
-      <LiveVehicles project={project} input={input} target={target} frame={output.frame} close={close} />
+      <LiveVehicles project={project} input={input} target={target} frame={output.frame} search={search} onSearchChange={onSearchChange} />
 
       {serviceCount === 0 && privateCount === 0 && (
         <p className="pov-empty" role="status">No active buses, trains, or vehicles in this world.</p>
