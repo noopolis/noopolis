@@ -31,7 +31,7 @@ const rejects = (edit: (s: Society) => void): void => {
 
 test("layouts are their own registry: street and non-street layouts with their engines", () => {
   assert.deepEqual(layoutRegistry.all.filter((layout) => isStreetLayout(layout.id)).map((layout) => layout.id),
-    ["city", "amsterdam", "paris", "metropolis", "roman-empire"]);
+    ["city", "amsterdam", "florence", "paris", "metropolis", "roman-empire"]);
   assert.deepEqual(["building", "hierarchy", "graph"].map(layoutEngine), ["building", "hierarchy", "hierarchy"]);
   assert.equal(knownLayout("berlin"), false, "a skin is no layout");
   assert.equal(knownBlueprint("berlin"), true);

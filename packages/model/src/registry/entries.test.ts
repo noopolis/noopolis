@@ -71,7 +71,7 @@ test("the skin catalog joins every rule with one entry drawn by the same engine"
 
 test("layout and blueprint catalogs join the model's rules with entries that agree with them", () => {
   const layouts = layoutRules.map((rule) => layoutEntrySchema.parse({ kind: "layout", slug: rule.id, ...common, engine: rule.engine }));
-  assert.deepEqual(createLayoutCatalog(layouts).forEngine("street").map((layout) => layout.id), ["city", "amsterdam", "paris", "metropolis", "roman-empire"]);
+  assert.deepEqual(createLayoutCatalog(layouts).forEngine("street").map((layout) => layout.id), ["city", "amsterdam", "florence", "paris", "metropolis", "roman-empire"]);
   assert.throws(() => createLayoutCatalog(layouts.slice(1)), /No registry layout entry for city/);
   assert.throws(() => createLayoutCatalog([...layouts.slice(1), { ...layouts[0]!, engine: "building" }]), /street engine/);
   const blueprints = blueprintRules.map((rule) => blueprintEntrySchema.parse({ kind: "blueprint", slug: rule.id, ...common,
