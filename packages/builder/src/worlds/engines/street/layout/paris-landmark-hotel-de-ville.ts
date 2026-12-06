@@ -229,9 +229,18 @@ const renamed = (rooms: readonly (readonly StreetRoom[])[], names: Readonly<Reco
   rooms.flat().map((r) => (names[r.type ?? ""] ? { ...r, name: names[r.type ?? ""]! } : r));
 
 const HDV_SPARE: readonly (readonly (readonly [string, string])[])[] = [
-  [["spare-office", "Bureaux municipaux"], ["meeting", "Salle Saint-Jean"], ["reception", "Galerie d'Accueil"], ["archive", "Greffe"]],
-  [["meeting", "Salon des Arcades"], ["council", "Salle du Conseil"], ["spare-office", "Cabinet du Maire"], ["meeting", "Salon des Sciences"]],
-  [["archive", "Archives municipales"], ["meeting", "Salle des Commissions"], ["spare-office", "Galerie de la Presse"], ["storage", "Réserves"]],
+  [
+    ["spare-office", "Bureaux municipaux"], ["meeting", "Salle Saint-Jean"], ["reception", "Galerie d'Accueil"],
+    ["archive", "Greffe"], ["meeting", "Salon Bertrand"], ["meeting", "Salon des Cariatides"],
+    ["spare-office", "État civil"], ["archive", "Bibliothèque du Conseil"], ["meeting", "Salon Lobau"],
+    ["reception", "Galerie des Tapisseries"], ["spare-office", "Secrétariat général"], ["meeting", "Salle Prévost"],
+  ],
+  [
+    ["meeting", "Salon des Arcades"], ["council", "Salle du Conseil"], ["spare-office", "Cabinet du Maire"],
+    ["meeting", "Salon des Sciences"], ["meeting", "Salon des Lettres"], ["meeting", "Salon des Arts"],
+    ["meeting", "Salon Jean-Paul Laurens"], ["meeting", "Salle des Commissions"], ["archive", "Archives municipales"],
+    ["spare-office", "Galerie de la Presse"], ["meeting", "Salon des Métiers"], ["storage", "Réserves"],
+  ],
 ];
 
 function hotelDeVilleFixtures(frame: PlaceFrame): FloorFixtures[] {

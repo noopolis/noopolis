@@ -308,8 +308,11 @@ export const NOTRE_DAME: MapLandmark = {
         breakroom: "Sacristy", reception: "Visitors' desk",
       })],
       spare: cycle([
-        ["chapel", "Lady Chapel"], ["archive", "Treasury"], ["storage", "Sacristy"],
-        ["chapel", "Baptistery"], ["meeting", "Chapter room"],
+        ["chapel", "Chapel of Saint-Anne"], ["chapel", "Chapel of Saint-Marcel"], ["chapel", "Chapel of Saint-Denis"],
+        ["chapel", "Chapel of Saint-Louis"], ["chapel", "Chapel of Sainte-Geneviève"], ["chapel", "Chapel of Saint-Charles"],
+        ["chapel", "Chapel of Saint-Ferdinand"], ["chapel", "Chapel of Saint-Georges"], ["chapel", "Chapel of Saint-Guillaume"],
+        ["chapel", "Chapel of Saint-Germain"], ["chapel", "Lady Chapel"], ["archive", "Treasury"],
+        ["storage", "Sacristy"], ["chapel", "Baptistery"], ["meeting", "Chapter room"],
       ]),
       storeys: 1,
       eave: NAVE_EAVE,

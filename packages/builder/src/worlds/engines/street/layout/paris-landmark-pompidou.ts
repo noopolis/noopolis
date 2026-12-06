@@ -186,10 +186,24 @@ const renamed = (rooms: readonly (readonly StreetRoom[])[], names: Readonly<Reco
   rooms.flat().map((r) => (names[r.type ?? ""] ? { ...r, name: names[r.type ?? ""]! } : r));
 
 const POMPIDOU_SPARE: readonly (readonly (readonly [string, string])[])[] = [
-  [["reception", "Forum"], ["shop-floor", "Librairie"], ["cinema", "Grande Salle"]],
-  [["meeting", "BPI Salle de Lecture"], ["archive", "BPI Rayonnages"], ["spare-office", "BPI Postes d'Étude"]],
-  [["meeting", "BPI Sciences & Arts"], ["archive", "BPI Périodiques"], ["spare-office", "BPI Médiathèque"]],
-  [["council", "Musée d'Art Moderne"], ["meeting", "Galerie Contemporaine"], ["reception", "Terrasse"]],
+  [
+    ["reception", "Forum"], ["shop-floor", "Librairie Flammarion"], ["cinema", "Grande Salle"],
+    ["cinema", "Cinéma 1"], ["cinema", "Cinéma 2"], ["meeting", "Galerie Sud"],
+    ["meeting", "Atelier des Enfants"], ["reception", "Billetterie"], ["shop-floor", "Boutique Design"],
+    ["meeting", "Mezzanine"], ["reception", "Foyer"], ["storage", "Vestiaire"],
+  ],
+  [
+    ["meeting", "BPI Salle de Lecture"], ["archive", "BPI Rayonnages"], ["spare-office", "BPI Postes d'Étude"],
+    ["meeting", "BPI Langues"], ["archive", "BPI Philosophie"], ["meeting", "BPI Histoire"],
+  ],
+  [
+    ["meeting", "BPI Sciences & Arts"], ["archive", "BPI Périodiques"], ["spare-office", "BPI Médiathèque"],
+    ["meeting", "BPI Musique"], ["archive", "BPI Presse"], ["meeting", "BPI Cinéma"],
+  ],
+  [
+    ["council", "Musée d'Art Moderne"], ["meeting", "Galerie Contemporaine"], ["reception", "Terrasse Panorama"],
+    ["meeting", "Salle Cubisme"], ["meeting", "Salle Surréalisme"], ["meeting", "Galerie Photographie"],
+  ],
 ];
 
 function pompidouFixtures(frame: PlaceFrame): FloorFixtures[] {
