@@ -226,13 +226,15 @@ export function neighborVisits(
   const scheduleVisit = (guestHome: Residents, hostHome: Residents, leadId: string | undefined, slot: number): boolean => {
     if (guestHome.home.id === hostHome.home.id || busy.has(guestHome.home.id) || busy.has(hostHome.home.id)) return false;
     const from = addressOf.get(guestHome.home.id) ?? guestHome.home.id;
-    const to = addressOf.get(hostHome.home.id) ?? hostHome.home.id;
+    const hostAddress = addressOf.get(hostHome.home.id) ?? hostHome.home.id;
+    // Guests are not members of the host household, so tripPlace resolves the host by its id rather than its street address.
+    const to = hostHome.home.id;
     if (from === to) return false;
     const afternoon = { leave: 900 + (slot % 4) * 15, stay: 60 };
     const evening = { leave: 1155 + (slot % 4) * 15, stay: 55 };
     const windows = slot % 2 === 0 ? [afternoon, evening] : [evening, afternoon];
     for (const { leave, stay } of windows) {
-      if (!hostHome.members.some(member => atHomeBy(member, to, leave))) continue;
+      if (!hostHome.members.some(member => atHomeBy(member, hostAddress, leave))) continue;
       const adults = guestHome.members.filter(member => member.householdRole !== "child" && atHomeBy(member, from, leave));
       if (!adults.length) continue;
       const lead = leadId ? adults.find(member => member.id === leadId) : undefined;
