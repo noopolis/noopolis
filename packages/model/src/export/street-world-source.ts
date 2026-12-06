@@ -31,15 +31,17 @@ function compactRows(label: string, values: unknown[] | Record<string, unknown>)
 // the services, routes, rules and all text an author edits.
 // The engine walks a bidirectional route backwards along its reversed gates. A
 // return walk that is exactly that mirror can share its outbound route.
+// Gate progress rounds to 1e-3 (or finer when two gates sit closer), so a
+// reversed pair of close gates can differ by up to half a thousandth.
 const mirrored = (a: SimGate[], b: SimGate[]): boolean => a.length === b.length && a.every(([p, node], i) => {
   const [q, other] = b[a.length - 1 - i] as SimGate;
-  return node === other && Math.abs(p - (1 - q)) < 2e-8;
+  return node === other && Math.abs(p - (1 - q)) <= 1e-3;
 });
 // Each walker of a shared outing may have their own gates; all of them must mirror.
 function mirroredWalk(out: SimWalk, back: SimWalk): boolean {
   if (out.reverse_via || back.reverse_via || !mirrored(out.via, back.via)) return false;
-  const people = Object.keys(out.by_agent || {});
-  if (people.join() !== Object.keys(back.by_agent || {}).join()) return false;
+  const people = Object.keys(out.by_agent || {}).sort();
+  if (people.join() !== Object.keys(back.by_agent || {}).sort().join()) return false;
   return people.every(id => {
     const a = out.by_agent?.[id], b = back.by_agent?.[id];
     return !!a && !!b && Object.keys(a).join() === "via" && Object.keys(b).join() === "via" && mirrored(a.via, b.via);
@@ -47,21 +49,32 @@ function mirroredWalk(out: SimWalk, back: SimWalk): boolean {
 }
 
 export function shareMirroredWalks(world: SimWorld): SimWorld {
-  const routes = Object.entries(world.routes || {}), byEnds = new Map<string, string>(), alias = new Map<string, string>();
+  const routes = Object.entries(world.routes || {}), byEnds = new Map<string, string[]>(), alias = new Map<string, string>(), kept = new Set<string>();
   const ends = (from: string, to: string, route: SimRoute) => JSON.stringify([from, to, route.mode, route.travel_ticks]);
-  for (const [id, route] of routes) if (!byEnds.has(ends(route.from, route.to, route))) byEnds.set(ends(route.from, route.to, route), id);
   for (const [id, route] of routes) {
-    if (route.mode !== "walk" || route.direction !== "one_way" || !route.walk?.via || alias.has(id)) continue;
-    const backId = byEnds.get(ends(route.to, route.from, route)), back = backId === undefined ? undefined : world.routes?.[backId];
-    if (!back || backId === undefined || backId === id || alias.has(backId) || [...alias.values()].includes(backId) || back.direction !== "one_way" ||
-        Object.keys(back).join() !== Object.keys(route).join() || !back.walk || !mirroredWalk(route.walk, back.walk)) continue;
+    const key = ends(route.from, route.to, route);
+    const list = byEnds.get(key);
+    if (list) list.push(id);
+    else byEnds.set(key, [id]);
+  }
+  for (const [id, route] of routes) {
+    const walk = route.walk;
+    if (route.mode !== "walk" || route.direction !== "one_way" || !walk?.via || alias.has(id)) continue;
+    const candidates = byEnds.get(ends(route.to, route.from, route));
+    const backId = candidates?.find((candidate) => {
+      const back = world.routes?.[candidate];
+      return !!back && candidate !== id && !alias.has(candidate) && !kept.has(candidate) && back.direction === "one_way" &&
+        Object.keys(back).join() === Object.keys(route).join() && !!back.walk && mirroredWalk(walk, back.walk);
+    });
+    if (backId === undefined) continue;
     alias.set(backId, id);
+    kept.add(id);
   }
   if (!alias.size) return world;
   const nextRoutes: Record<string, SimRoute> = {}, nextRules: Record<string, SimRule> = {};
   const next: SimWorld = { ...world, routes: nextRoutes, rules: nextRules };
   for (const [id, route] of routes) if (!alias.has(id))
-    nextRoutes[id] = [...alias.values()].includes(id) ? { ...route, direction: "bidirectional" } : route;
+    nextRoutes[id] = kept.has(id) ? { ...route, direction: "bidirectional" } : route;
   for (const [id, rule] of Object.entries(world.rules || {}))
     nextRules[id] = { ...rule, do: rule.do?.map(action => action.route !== undefined && alias.has(action.route) ? { ...action, route: alias.get(action.route) } : action) };
   return next;
