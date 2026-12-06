@@ -9,7 +9,7 @@ import {
   type LiveAgentSentiment,
   type SentimentEventSignals,
   type SentimentVitalsLike,
-} from "./live-sentiment-rules.js";
+} from "./live-sentiment-rules.ts";
 
 export {
   ALL_SENTIMENTS,
@@ -23,7 +23,7 @@ export {
   type SentimentEventSignals,
   type SentimentMeta,
   type SentimentVitalsLike,
-} from "./live-sentiment-rules.js";
+} from "./live-sentiment-rules.ts";
 
 export interface SentimentTrackerInput {
   readonly vitals: SentimentVitalsLike | undefined;
