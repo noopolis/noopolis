@@ -1,0 +1,43 @@
+# Wikimedia Commons Reference Sources (Paris Research Pack)
+# All 20 images downloaded via curl from Wikimedia Commons (1280px thumbnails or originals).
+# Format: filename | subject | author | licence | commons_page_url | download_url
+
+01-notre-dame.jpg | Cathedrale Notre-Dame de Paris (south facade, towers, spire, lead roof) | Ali Sabbagh | CC0 | https://commons.wikimedia.org/wiki/File:Notre-Dame_de_Paris,_4_October_2017.jpg | https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Notre-Dame_de_Paris%2C_4_October_2017.jpg/1280px-Notre-Dame_de_Paris%2C_4_October_2017.jpg
+
+02-sainte-chapelle.jpg | Sainte-Chapelle upper chapel interior (stained glass lancets, blue vault) | melvil | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Sainte-Chapelle_(Paris)20140102_143354_01.jpg | https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Sainte-Chapelle_%28Paris%2920140102_143354_01.jpg/1280px-Sainte-Chapelle_%28Paris%2920140102_143354_01.jpg
+
+03-louvre-courtyard-day.jpg | Palais du Louvre Cour Napoleon looking west (blue hour, pavilions, Pyramid) | Benh LIEU SONG (Flickr) | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Louvre_Courtyard,_Looking_West.jpg | https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Louvre_Courtyard%2C_Looking_West.jpg/1280px-Louvre_Courtyard%2C_Looking_West.jpg
+
+04-louvre-pyramid-night.jpg | Palais du Louvre and Pyramide du Louvre at night (floodlit limestone, glowing glass) | Benh LIEU SONG (Flickr) | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Louvre_Museum_Wikimedia_Commons.jpg | https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Louvre_Museum_Wikimedia_Commons.jpg/1280px-Louvre_Museum_Wikimedia_Commons.jpg
+
+05-hotel-de-ville.jpg | Hotel de Ville de Paris main facade at night (campanile, slate roofs, plaza) | Benh LIEU SONG | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Hotel_de_Ville_Paris_Wikimedia_Commons.jpg | https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Hotel_de_Ville_Paris_Wikimedia_Commons.jpg/1280px-Hotel_de_Ville_Paris_Wikimedia_Commons.jpg
+
+06-pont-neuf.jpg | Pont Neuf across the Seine (limestone arches, river water, quays) | Dietmar Rabich | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Paris,_Seine_--_2014_--_1321.jpg | https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Paris%2C_Seine_--_2014_--_1321.jpg/1280px-Paris%2C_Seine_--_2014_--_1321.jpg
+
+07-centre-pompidou-street.jpg | Rue du Temple and Rue Simon-le-Franc (Marais faubourg facade, blue enamel street plaque, Pompidou blue HVAC ducts in background) | Popolon | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Paris_IV-Rue_Simon-le-Franc.jpg | https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/Paris_IV-Rue_Simon-le-Franc.jpg/1280px-Paris_IV-Rue_Simon-le-Franc.jpg
+
+08-conciergerie.jpg | Conciergerie along Quai de l'Horloge (medieval limestone towers, conical slate roofs, Seine quay) | Dietmar Rabich | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Paris,_Conciergerie_--_2014_--_1320.jpg | https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Paris%2C_Conciergerie_--_2014_--_1320.jpg/1280px-Paris%2C_Conciergerie_--_2014_--_1320.jpg
+
+09-saint-eustache.jpg | Eglise Saint-Eustache (Gothic-Renaissance buff limestone, flying buttresses, slate roof) | Benh LIEU SONG | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Saint_Eustache.jpg | https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Saint_Eustache.jpg/1280px-Saint_Eustache.jpg
+
+10-gare-de-lyon.jpg | Gare de Lyon facade and 67 m Tour de l'Horloge clock tower at dusk | Metro Centric | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Fa%C3%A7ade_de_la_gare_de_Lyon_%C3%A0_Paris.jpg | https://upload.wikimedia.org/wikipedia/commons/a/af/Fa%C3%A7ade_de_la_gare_de_Lyon_%C3%A0_Paris.jpg
+
+11-haussmann-facade.jpg | Haussmannian corner rotunda (dressed Lutetian limestone, Angers slate dome, copper verdigris finial) | Tangopaso | Public domain | https://commons.wikimedia.org/wiki/File:Haussmann_Pasquier.jpg | https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Haussmann_Pasquier.jpg/1280px-Haussmann_Pasquier.jpg
+
+12-paris-zinc-roofs.jpg | Parisian standing-seam zinc rooftops and terracotta chimney pots (mitrons) | Bianco Dorian | Public domain | https://commons.wikimedia.org/wiki/File:Toits_Paris.JPG | https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Toits_Paris.JPG/1280px-Toits_Paris.JPG
+
+13-marais-place-des-vosges.jpg | Place des Vosges in the Marais (Louis XIII brick and limestone facades, slate mansards, formal garden) | Paul Peterson | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Place_des_Vosges,_Paris.jpg | https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Place_des_Vosges%2C_Paris.jpg/1280px-Place_des_Vosges%2C_Paris.jpg
+
+14-wallace-fountain.jpg | Fontaine Wallace on Place Louis-Lepine (Ile de la Cite, vert wagon dark green cast iron, radial base grille) | Mbzt | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:P1030927_Paris_IV_fontaines_Wallace_de_la_place_Louis-L%C3%A9pine_rwk.JPG | https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/P1030927_Paris_IV_fontaines_Wallace_de_la_place_Louis-L%C3%A9pine_rwk.JPG/1280px-P1030927_Paris_IV_fontaines_Wallace_de_la_place_Louis-L%C3%A9pine_rwk.JPG
+
+15-morris-column.jpg | Colonne Morris cupola and Paris coat of arms (gloss vert wagon dark green cast iron) | Ordifana75 | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Paris_-_Colonne_Morris_-_blason_de_Paris.JPG | https://upload.wikimedia.org/wikipedia/commons/a/ae/Paris_-_Colonne_Morris_-_blason_de_Paris.JPG
+
+16-guimard-metro.jpg | Hector Guimard Art Nouveau Paris Metro entrance (bronze-green cast iron, amber-red globe lamps, METROPOLITAIN plaque) | Unknown (Wikimedia Commons uploader) | CC BY-SA 2.0 | https://commons.wikimedia.org/wiki/File:Hector_Guimard_Entrance_Pasteur_Paris_Metro.jpg | https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Hector_Guimard_Entrance_Pasteur_Paris_Metro.jpg/1280px-Hector_Guimard_Entrance_Pasteur_Paris_Metro.jpg
+
+17-seine-bouquinistes.jpg | Bouquinistes bookstalls along Quai de Montebello (dark green metal boxes, stone parapet) | Benh LIEU SONG | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Paris_75005_Quai_de_Montebello_Bouquinistes_20071014.jpg | https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Paris_75005_Quai_de_Montebello_Bouquinistes_20071014.jpg/1280px-Paris_75005_Quai_de_Montebello_Bouquinistes_20071014.jpg
+
+18-seine-batobus.jpg | Batobus glass-canopied river shuttle on the Seine by Pont de Sully and Ile Saint-Louis | Lundeux | CC BY-SA 2.5 | https://commons.wikimedia.org/wiki/File:Batobus_on_Seine,_Paris_fr_01.jpg | https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Batobus_on_Seine%2C_Paris_fr_01.jpg/1280px-Batobus_on_Seine%2C_Paris_fr_01.jpg
+
+19-ratp-mp14.jpg | RATP/IDFM MP 14 automated metro train at Chatelet (Line 14 white, sky-blue, black cab livery) | Mohamed Sy | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:MP14_RATP_Ligne_14.jpg | https://upload.wikimedia.org/wikipedia/commons/e/e1/MP14_RATP_Ligne_14.jpg
+
+20-ratp-bus-idfm.jpg | IDFM Line 38 articulated buses (silver-grey, white, sky-blue livery, asphalt roadway) | Chabe01 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Bus_IDFM_Ligne_38_Arr%C3%AAt_Bus_Porte_Chapelle_Saint_Denis_Avenue_Porte_Chapelle_-_Paris_XVIII_(FR75)_-_2026-09-15_-_1.jpg | https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Bus_IDFM_Ligne_38_Arr%C3%AAt_Bus_Porte_Chapelle_Saint_Denis_Avenue_Porte_Chapelle_-_Paris_XVIII_%28FR75%29_-_2026-09-15_-_1.jpg/1280px-Bus_IDFM_Ligne_38_Arr%C3%AAt_Bus_Porte_Chapelle_Saint_Denis_Avenue_Porte_Chapelle_-_Paris_XVIII_%28FR75%29_-_2026-09-15_-_1.jpg
