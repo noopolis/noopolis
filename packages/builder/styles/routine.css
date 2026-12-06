@@ -152,21 +152,22 @@
 .routine-inline-mark[data-kind="incident"] { color: var(--warning); border-color: var(--warning); }
 .routine-inline-mark[data-incident="gave-up"] { color: var(--negative); border-color: var(--negative); }
 
-/* Live "Now" line positioned proportionally inside the active block */
-.routine-now-line { position: absolute; left: -10px; right: 0; height: 2px; background: var(--brand); pointer-events: none; z-index: 2; }
+/* Live "Now": a proportional line on the rail plus an in-flow pill in the active block, so nothing covers block content */
+.routine-now-line { position: absolute; left: 0; right: -9px; height: 2px; margin-top: -1px; background: var(--brand); pointer-events: none; z-index: 2; }
+.routine-now-line::after { content: ""; position: absolute; right: -3px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: inherit; }
+.routine-now-pill {
+  align-self: flex-start; padding: 1px 6px; border-radius: var(--radius-pill);
+  background: var(--surface-base); border: 1px solid var(--brand); color: var(--text-strong);
+  font-family: var(--mono); font-size: 10px; font-weight: var(--weight-strong); white-space: nowrap;
+}
 .routine-now-line[data-status="on-plan"] { background: var(--positive); }
 .routine-now-line[data-status="late"],
 .routine-now-line[data-status="off-plan"] { background: var(--warning); }
 .routine-now-line[data-status="gave-up"] { background: var(--negative); }
-.routine-now-pill {
-  position: absolute; right: 6px; top: -10px; padding: 1px 6px; border-radius: var(--radius-pill);
-  background: var(--surface-base); border: 1px solid var(--brand); color: var(--text-strong);
-  font-family: var(--mono); font-size: 10px; font-weight: var(--weight-strong); white-space: nowrap;
-}
-.routine-now-line[data-status="on-plan"] .routine-now-pill { border-color: var(--positive); color: var(--positive); }
-.routine-now-line[data-status="late"] .routine-now-pill,
-.routine-now-line[data-status="off-plan"] .routine-now-pill { border-color: var(--warning); color: var(--warning); }
-.routine-now-line[data-status="gave-up"] .routine-now-pill { border-color: var(--negative); color: var(--negative); }
+.routine-now-pill[data-status="on-plan"] { border-color: var(--positive); color: var(--positive); }
+.routine-now-pill[data-status="late"],
+.routine-now-pill[data-status="off-plan"] { border-color: var(--warning); color: var(--warning); }
+.routine-now-pill[data-status="gave-up"] { border-color: var(--negative); color: var(--negative); }
 
 /* Month grid */
 .routine-month { display: grid; gap: var(--space-3); }

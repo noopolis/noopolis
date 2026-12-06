@@ -207,7 +207,7 @@ export function RoutineDayView({ day, comparison, currentMinute, editableTrips }
             const isNow = index === nowIndex;
             const span = Math.max(1, block.endMinute - block.startMinute);
             const rawPct = isNow ? ((currentMinute - block.startMinute) / span) * 100 : 0;
-            const nowTopPct = Math.max(38, Math.min(68, Math.round(rawPct)));
+            const nowTopPct = Math.max(0, Math.min(100, Math.round(rawPct)));
             const inlineEvents = specialList.filter(
               (ev) => ev.startMinute !== undefined && ev.startMinute >= block.startMinute && ev.startMinute < block.endMinute,
             );
@@ -215,6 +215,8 @@ export function RoutineDayView({ day, comparison, currentMinute, editableTrips }
               <li key={block.id} className="routine-slot" data-kind={block.kind} data-current={isNow ? "true" : undefined}>
                 <div className="routine-rail" aria-hidden="true">
                   <span className="routine-rail-time">{formatClock(block.startMinute)}</span>
+                  {/* The now line lives on the rail so it never covers the block's title or place button. */}
+                  {isNow && <span className="routine-now-line" data-status={comparison.status} style={{ top: `${nowTopPct}%` }} />}
                 </div>
                 <div
                   className={"routine-block" + (isNow ? " is-now" : "")}
@@ -263,9 +265,9 @@ export function RoutineDayView({ day, comparison, currentMinute, editableTrips }
                   )}
 
                   {isNow && (
-                    <div className="routine-now-line" data-status={comparison.status} style={{ top: `${nowTopPct}%` }} aria-label={`Current time ${formatClock(currentMinute)}`}>
-                      <span className="routine-now-pill">Now · {formatClock(currentMinute)}</span>
-                    </div>
+                    <span className="routine-now-pill" data-status={comparison.status} aria-label={`Current time ${formatClock(currentMinute)}`}>
+                      Now · {formatClock(currentMinute)}
+                    </span>
                   )}
                 </div>
               </li>
