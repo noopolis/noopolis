@@ -301,3 +301,45 @@ boot.
   are decoded only when opened). Module evaluation in `offline.html` measures ~31 to 32 ms; `tokyo-long-tasks-browser.test.ts`
   (4.25 s, 0 long tasks), `amsterdam-long-tasks-browser.test.ts` (4.39 s, 0 long tasks), `tokyo-load-budget-browser.test.ts`
   (3.58 s), and `amsterdam-load-budget-browser.test.ts` (4.63 s) all pass when run alone.
+
+### Directional sun lighting and view-fitted shadow maps (ninth pass)
+
+Every city now draws directional sunlight from its real latitude, longitude, date and local time (`sun-position.ts`,
+`city-lighting.ts`) with golden-hour warmth, cool shadow tint, blue-hour twilight, matched sky/haze grading, water sun
+reflections, and building/body cast shadows (`sun-shadow-pass.ts`, `sun-chunks.ts`).
+
+- **Shadow technique:** Because `AxisCamera` is orthographic (uniform world scale across the viewport), a single
+  square, texel-snapped orthographic `DepthTexture` fitted tightly to the visible view gives uniform texel density at
+  every zoom without per-tile rebaking as the sun moves, and casts shadows from close-up robots and vehicles
+  (`across <= 320` world units). Quality tiers (`worlds/contract/quality.ts`): `high` uses 2048x2048 with 4-tap
+  rotated PCF plus close bodies, `medium` uses 1024x1024 single-tap buildings only, `low` disables the shadow pass.
+  Screen-space normals (`cross(dFdx(pos), dFdy(pos))` in GLSL3) leave all vertex buffers and `city-golden.test.ts`
+  session/mesh digests unchanged.
+- **Mount and frame-budget guardrails:** `sceneRenderer.use()` warms one shader program per yielded mount step and
+  pre-allocates the shadow FBO in its own final step; `SunShadowPass` reuses persistent pooled caster meshes and skips
+  detail furniture (`tile.level >= 3`); shadow map rendering defers by one animation frame (`uploading()`) on
+  empty-backdrop frame 1 and on frames that upload new backdrop tiles so buffer uploads and depth rendering never land
+  on the same task.
+- **High-tier panning FPS** (headless Chrome on an M-series Mac, 1280 by 800, `?quality=high`, median of 3 runs):
+
+| City (high tier, continuous pan) | Before (FPS, median / p95 ms) | After (FPS, median / p95 ms) | Delta |
+|---|---|---|---|
+| Amsterdam | 59.5 (16.7 / 16.8) | 59.0 (16.7 / 16.8) | -0.8% |
+| Tokyo | 59.5 (16.7 / 16.8) | 59.5 (16.7 / 16.8) | 0.0% |
+
+- **Loading and bundle size** (`measure-loading.ts static --runs 3` and `dist/offline.html`; before measured on a quiet
+  host, after measured on the same M-series Mac shared with other builds at load 22):
+
+| Static site / bundle | Before | After |
+|---|---|---|
+| Static JS payload | 5,318,832 B | 5,336,191 B (+17.4 KB) |
+| `dist/offline.html` (raw / gzip) | 15,743.97 kB / 5,757.56 kB | 15,761.49 kB / 5,763.00 kB (+5.4 KB gzip) |
+| Amsterdam (`world3d` / `live` / `longest` ms) | 631 / 1941 / 0 | 1218 / 2670 / 0 (load 22) |
+| Tokyo (`world3d` / `live` / `longest` ms) | 825 / 1869 / 57 | 1543 / 2460 / 96 (load 22) |
+
+- **Browser budget checks** (run alone, 3 runs each, host load 22 to 38): `amsterdam-load-budget-browser.test.ts`
+  passes 3 of 3 (6.1 to 7.2 s, 0 long tasks on second visit) and `tokyo-load-budget-browser.test.ts` passes 3 of 3
+  (5.3 to 8.4 s, 0 long tasks on second visit). CDP CPU profiles of `amsterdam-long-tasks-browser.test.ts` and
+  `tokyo-long-tasks-browser.test.ts` record 0 samples in sun/shadow code and 0 long tasks during cutaway paint and
+  the 20-step pan; the >50 ms spikes seen under shared load 22 to 38 come from pre-existing boot (`zod`), icon styling
+  (`drawIcons`), `WebGLRenderer.setSize`, and building sign/block indexing.
