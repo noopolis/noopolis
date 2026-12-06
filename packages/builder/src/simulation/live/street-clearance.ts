@@ -70,6 +70,7 @@ export function installStreetClearance(project: Society, world: ClearanceWorld, 
   const { city, router: route, locate } = streets;
   const absent = new Set(settings.unmapped || []),
     counts = new Map<string, number>(),
+    destCounts = new Map<string, number>(),
     occupied = new Set<string>();
   const known = Object.entries(world.bodies || {});
   for (const [id, slot] of city.streetPaths.parking || [])
@@ -110,7 +111,8 @@ export function installStreetClearance(project: Society, world: ClearanceWorld, 
           const otherSites = new Set([...owner.bays.values()].map((s) => s.id));
           const arrivals = spaces.filter((s) => !otherSites.has(s.id));
           for (const candidate of arrivals.length ? arrivals : spaces) {
-            if (!slot || (counts.get(candidate.id) || 0) < (counts.get(slot.id) || 0)) slot = candidate;
+            const cDest = destCounts.get(candidate.id) || 0, sDest = slot ? destCounts.get(slot.id) || 0 : Infinity;
+            if (!slot || cDest < sDest || (cDest === sDest && (counts.get(candidate.id) || 0) < (counts.get(slot.id) || 0))) slot = candidate;
           }
         }
       }
@@ -118,6 +120,7 @@ export function installStreetClearance(project: Society, world: ClearanceWorld, 
       owner.bays.set(target.site, slot);
       counts.set(slot.id, (counts.get(slot.id) || 0) + 1);
       if (initial) occupied.add(slot.id);
+      else destCounts.set(slot.id, (destCounts.get(slot.id) || 0) + 1);
     }
     owner.mapping[target.key] = slot.id;
     return slot;
