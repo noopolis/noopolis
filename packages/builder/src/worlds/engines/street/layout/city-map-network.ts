@@ -13,8 +13,9 @@ import type { Point2, Point3, RoadSection, StreetNetwork, StreetPort, StreetStop
 // A door or stop: where it meets the walk (and road) network.
 export interface MapPin { id: string; at: Point2; walk?: true; road?: true }
 export interface MapAccess { id: string; door: Point3; curb: Point2; ride?: Point2; stay?: Point3 }
-// A stop: where riders wait, where the vehicle stops and, for a bus, the heading of the street there.
-export interface MapStopPin { id: string; mode: "bus" | "rail"; walk: Point2; ride: Point2; heading?: Point2 }
+// A stop: where riders wait, the pinned curb on the walk graph (when `walk` is shifted onto a clear sidewalk),
+// where the vehicle stops and, for a bus, the heading of the street there.
+export interface MapStopPin { id: string; mode: "bus" | "rail"; walk: Point2; curb?: Point2; ride: Point2; heading?: Point2 }
 
 const walkKinds = new Set(["main", "street", "service", "pedestrian", "footway", "steps"]);
 const roadKinds = new Set(["main", "street", "service", "busway"]);
@@ -120,7 +121,7 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
       full.link(at(points[i - 1]!, WALK_Y), at(points[i]!, WALK_Y), walkSurface(way));
     }
   });
-  const terminals: Point3[] = [...doors.map((door) => at(door.curb, WALK_Y)), ...stops.map((stop) => at(stop.walk, WALK_Y)), at(gate.curb, WALK_Y)];
+  const terminals: Point3[] = [...doors.map((door) => at(door.curb, WALK_Y)), ...stops.map((stop) => at(stop.curb ?? stop.walk, WALK_Y)), at(gate.curb, WALK_Y)];
   const kept = keepJoiningEdges(full, terminals);
 
   // Walk sections: each run of kept edges along one way.
@@ -219,6 +220,12 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, gate, walkPins, r
   const stopRows: Record<"bus" | "rail" | "boat", StreetStop[]> = { bus: [], rail: [], boat: [] };
   for (const stop of stops) {
     const walkPoint = at(stop.walk, WALK_Y), ride = rideOf(stop);
+    if (stop.curb) {
+      const curbPoint = at(stop.curb, WALK_Y);
+      if (Math.hypot(walkPoint[0] - curbPoint[0], walkPoint[2] - curbPoint[2]) > 0.02) {
+        walk.link(curbPoint, walkPoint, "sidewalk", "walk/sidewalk/" + stop.id);
+      }
+    }
     walk.link(walkPoint, ride, "crossing", undefined, { transfer: "boarding" });
     stopRows[stop.mode].push({ id: stop.id, walk: walkPoint, ride });
   }

@@ -241,4 +241,4 @@ export const drawnMetropolis = (layout: LaidOutMetropolis): MetropolisLayout => 
 
 // The fields of a built street scene that routing reads. A scene fits.
 export type RouterCity = Pick<StreetScene, "bounds" | "mesh" | "streetPaths"> &
-  Partial<Pick<StreetScene, "id" | "residentScale" | "buildings" | "places" | "transit">>;
+  Partial<Pick<StreetScene, "id" | "residentScale" | "buildings" | "places" | "transit" | "mapCity">>;

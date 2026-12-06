@@ -1,7 +1,9 @@
 // Lowers baked real-city public transport lines into Simfile 0.2 services, bodies, station hub places
 // and directed ride routes so residents and population cohorts ride real lines through the route planner.
 import { CITY_UNIT, type Society } from "@noopolis/model";
+import { cityMap } from "./city-map-data.ts";
 import { RAIL_Y, ROAD_Y, TRACK_Y, WALK_Y, WATER_Y } from "./city-map-levels.ts";
+import { resolveRealTransitStops } from "./city-stop-placement.ts";
 import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-format.ts";
 import {
   buildCourse, offsetPolyline, resolveCityTransit, sliceLineSegments, stitchCircuitPaths, type ResolvedTransitLine,
@@ -180,6 +182,7 @@ export function installCityTransitLines(
   const corridorCount = new Map<string, number>();
   const built: BuiltLine[] = [];
   const laneOffset = 1.05 * residentScale;
+  const placedReal = resolveRealTransitStops(cityMap(network.cityId), network, residentScale);
   let undergroundIndex = 0;
 
   for (const line of network.lines) {
@@ -255,10 +258,16 @@ export function installCityTransitLines(
     };
     const labels: Record<string, string> = {};
     const poses: Record<string, [number, number, number]> = {};
+    const placedLinePoses = placedReal.stopPoses.get(serviceId);
     for (const entry of circuit) {
       labels[entry.stopId] = entry.name;
-      const stopY = viaduct ? viaduct.heightAt(entry.at) : WALK_Y;
-      poses[entry.stopId] = [round4(entry.at[0]), round4(stopY), round4(entry.at[1])];
+      const placedPose = placedLinePoses?.get(entry.stopId);
+      if (placedPose) {
+        poses[entry.stopId] = [round4(placedPose[0]), round4(placedPose[1]), round4(placedPose[2])];
+      } else {
+        const stopY = viaduct ? viaduct.heightAt(entry.at) : WALK_Y;
+        poses[entry.stopId] = [round4(entry.at[0]), round4(stopY), round4(entry.at[1])];
+      }
     }
     session.transitStopLabels[serviceId] = labels;
     session.transitStopPoses[serviceId] = poses;
