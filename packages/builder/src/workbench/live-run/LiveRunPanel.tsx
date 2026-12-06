@@ -39,6 +39,7 @@ export function LiveRunPanel({ project, onSaveProject, close }: LiveRunPanelProp
   const [savingTarget, setSavingTarget] = React.useState(false);
   const [savingAgentId, setSavingAgentId] = React.useState<string | null>(null);
   const [sessionStats, setSessionStats] = React.useState<BrowserSessionStats>(() => getSessionStats(project));
+  const seenOpFinishedRef = React.useRef<number>(0);
 
   React.useEffect(() => {
     setSessionStats(getSessionStats(project));
@@ -65,6 +66,24 @@ export function LiveRunPanel({ project, onSaveProject, close }: LiveRunPanelProp
     };
   }, [project.id]);
 
+  const runState = stats?.run ?? status?.run ?? null;
+  const opInFlight = runState?.state === "starting" || runState?.state === "stopping";
+
+  React.useEffect(() => {
+    const op = runState?.operation;
+    if (!op || op.state === "in_progress" || !op.finishedAt) return;
+    if (op.finishedAt <= seenOpFinishedRef.current) return;
+    seenOpFinishedRef.current = op.finishedAt;
+    setBusyAction("");
+    if (op.state === "succeeded") {
+      setError("");
+      setNotice(op.message);
+    } else {
+      setNotice("");
+      setError(op.message);
+    }
+  }, [runState?.operation]);
+
   React.useEffect(() => {
     let active = true;
     let controller = new AbortController();
@@ -80,13 +99,13 @@ export function LiveRunPanel({ project, onSaveProject, close }: LiveRunPanelProp
         });
     };
     poll();
-    const timer = window.setInterval(poll, 2000);
+    const timer = window.setInterval(poll, opInFlight || busyAction !== "" ? 600 : 2000);
     return () => {
       active = false;
       window.clearInterval(timer);
       controller.abort();
     };
-  }, []);
+  }, [opInFlight, busyAction]);
 
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -148,23 +167,34 @@ export function LiveRunPanel({ project, onSaveProject, close }: LiveRunPanelProp
     try {
       const res = await triggerLiveRun(action);
       if (res.ok) {
-        setNotice(res.message || (action === "start" ? "Started via Spawnfile CLI." : "Stopped."));
+        setNotice(res.message || (action === "start" ? "Starting via Spawnfile CLI..." : "Stopping via Spawnfile CLI..."));
+        if (!res.inProgress) setBusyAction("");
       } else {
         setError(res.message || res.error || `Could not ${action} run.`);
+        setBusyAction("");
       }
       const fresh = await fetchLiveRunStats().catch(() => null);
       if (fresh) setStats(fresh);
     } catch (err) {
       setError(err instanceof Error ? err.message : `Could not ${action} run.`);
-    } finally {
       setBusyAction("");
     }
   }
 
-  const runState = stats?.run ?? status?.run ?? null;
   const spawnfileInstalled = status?.clis.spawnfile.installed === true;
   const isLocalTarget = targets.selectedTargetId === "local";
   const isRunning = runState?.running === true && isLocalTarget;
+  const isBusy = opInFlight || busyAction !== "";
+  const activeAction = runState?.state === "starting" ? "start" : runState?.state === "stopping" ? "stop" : busyAction;
+  const statusText = isRunning
+    ? "Running"
+    : activeAction === "start"
+      ? "Starting..."
+      : activeAction === "stop"
+        ? "Stopping..."
+        : status && !spawnfileInstalled
+          ? "CLI missing"
+          : "Stopped";
   const targetName = isLocalTarget
     ? (status?.machine.platform === "darwin" ? "This Mac" : "This machine")
     : (targets.targets.find((t) => t.id === targets.selectedTargetId)?.name ?? "Remote");
@@ -176,7 +206,7 @@ export function LiveRunPanel({ project, onSaveProject, close }: LiveRunPanelProp
           <h2 className="lr-title">Live run</h2>
           <span className={"lr-status-badge" + (isRunning ? " running" : "")}>
             <span className={"lr-dot" + (isRunning ? " running" : "")} aria-hidden="true" />
-            {isRunning ? "Running" : status && !spawnfileInstalled ? "CLI missing" : "Stopped"}
+            {statusText}
           </span>
         </div>
         <div className="lr-head-actions">
@@ -185,18 +215,18 @@ export function LiveRunPanel({ project, onSaveProject, close }: LiveRunPanelProp
               <button
                 type="button"
                 className="lr-action-btn primary"
-                disabled={!isLocalTarget || isRunning || busyAction !== ""}
+                disabled={!isLocalTarget || isRunning || isBusy}
                 onClick={() => void handleRunControl("start")}
               >
-                {busyAction === "start" ? "Starting..." : "Start"}
+                {activeAction === "start" ? "Starting..." : "Start"}
               </button>
               <button
                 type="button"
                 className="lr-action-btn danger"
-                disabled={!isLocalTarget || !isRunning || busyAction !== ""}
+                disabled={!isLocalTarget || !isRunning || isBusy}
                 onClick={() => void handleRunControl("stop")}
               >
-                {busyAction === "stop" ? "Stopping..." : "Stop"}
+                {activeAction === "stop" ? "Stopping..." : "Stop"}
               </button>
             </>
           )}

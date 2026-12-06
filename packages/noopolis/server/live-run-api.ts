@@ -11,6 +11,7 @@ import {
   type LiveRunProbes,
   type MachineInfo,
   type MachineStats,
+  type RunOperationStatus,
   type SpawnfileRunState,
 } from "./live-run-probes.ts";
 import { loadWorkspace } from "./workspace.ts";
@@ -60,6 +61,21 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
   const defaults = createDefaultProbes();
   const probes: LiveRunProbes = { ...defaults, ...deps.probes };
   let envCache: { at: number; machine: MachineInfo; clis: { spawnfile: CliInfo; simfile: CliInfo }; auth: AuthProbe[] } | null = null;
+  let activeOperation: RunOperationStatus | null = null;
+  let lastOperation: RunOperationStatus | null = null;
+
+  async function resolveRunState(spawnfileInstalled: boolean): Promise<SpawnfileRunState> {
+    if (activeOperation) {
+      return {
+        state: activeOperation.action === "start" ? "starting" : "stopping",
+        running: false,
+        detail: activeOperation.message,
+        operation: activeOperation,
+      };
+    }
+    const probed = await probes.probeRun(root, spawnfileInstalled);
+    return lastOperation ? { ...probed, operation: lastOperation } : probed;
+  }
 
   async function readEnvironment(force = false) {
     if (!force && envCache && Date.now() - envCache.at < CACHE_TTL_MS) return envCache;
@@ -111,7 +127,7 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
           loadRunTargets(root),
           loadWorkspace(root).catch(() => null),
         ]);
-        const run = await probes.probeRun(root, env.clis.spawnfile.installed);
+        const run = await resolveRunState(env.clis.spawnfile.installed);
         const payload: LiveRunStatusResponse = {
           machine: env.machine,
           clis: env.clis,
@@ -132,7 +148,7 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
         const env = await readEnvironment();
         const [stats, run] = await Promise.all([
           probes.sampleStats(),
-          probes.probeRun(root, env.clis.spawnfile.installed),
+          resolveRunState(env.clis.spawnfile.installed),
         ]);
         const payload: LiveRunStatsResponse = { ...stats, run };
         deps.send(res, 200, payload);
@@ -166,10 +182,64 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
           });
           return true;
         }
+        if (activeOperation) {
+          deps.send(res, 409, {
+            ok: false,
+            running: false,
+            inProgress: true,
+            action: activeOperation.action,
+            error: `A ${activeOperation.action} operation is already in progress.`,
+          });
+          return true;
+        }
         const env = await readEnvironment(true);
+        if (!env.clis.spawnfile.installed) {
+          deps.send(res, 409, {
+            ok: false,
+            running: false,
+            message: "Spawnfile CLI not found. Run: npm install -g spawnfile",
+          });
+          return true;
+        }
         const action = pathname.endsWith("/start") ? "start" : "stop";
-        const result = await probes.controlRun(root, action, env.clis.spawnfile.installed);
-        deps.send(res, result.ok ? 200 : 409, result);
+        const op: RunOperationStatus = {
+          action,
+          state: "in_progress",
+          startedAt: Date.now(),
+          message: action === "start" ? "Starting via Spawnfile CLI..." : "Stopping via Spawnfile CLI...",
+        };
+        activeOperation = op;
+        void Promise.resolve()
+          .then(() => probes.controlRun(root, action, true))
+          .then((result) => {
+            lastOperation = {
+              action,
+              state: result.ok ? "succeeded" : "failed",
+              startedAt: op.startedAt,
+              finishedAt: Date.now(),
+              message: result.message || (result.ok ? `Completed ${action}.` : `spawnfile ${action} failed.`),
+            };
+          })
+          .catch((err: unknown) => {
+            lastOperation = {
+              action,
+              state: "failed",
+              startedAt: op.startedAt,
+              finishedAt: Date.now(),
+              message: err instanceof Error ? err.message : `spawnfile ${action} failed.`,
+            };
+          })
+          .finally(() => {
+            if (activeOperation === op) activeOperation = null;
+          });
+        deps.send(res, 202, {
+          ok: true,
+          accepted: true,
+          running: false,
+          inProgress: true,
+          action,
+          message: op.message,
+        });
         return true;
       }
 
