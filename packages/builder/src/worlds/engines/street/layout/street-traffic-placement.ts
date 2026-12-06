@@ -306,19 +306,23 @@ export function visibleUnrecordedTraffic(
     visible.push({ seg, idx: i });
   }
   if (!visible.length) return [];
+  visible.sort((a, b) => (b.seg.signalIdx >= 0 ? 1 : 0) - (a.seg.signalIdx >= 0 ? 1 : 0) || b.seg.len - a.seg.len);
 
   const out: RoadTrafficPose[] = [];
   const stepPerTick = Math.max(0.03, (view.profile.speedKmh / 3.6) * 0.015);
+  const queuedOnSeg = new Map<number, number>();
   for (const { mode, count } of needed) {
-    const salt = mode === "car" ? 17 : mode === "van" ? 53 : 97;
+    const salt = mode === "car" ? 0 : mode === "van" ? 3 : 5;
     for (let k = 0; k < count; k++) {
-      const { seg, idx } = visible[(k * 7 + salt) % visible.length]!;
+      const { seg, idx } = visible[(k * 3 + salt) % visible.length]!;
       const speed = mode === "van" ? stepPerTick * 0.85 : mode === "taxi" ? stepPerTick * 1.05 : stepPerTick;
       const rawT = ((k * 0.371 + renderTick * speed * (12 / Math.max(6, seg.len))) % 1 + 1) % 1;
       const sig = seg.signalIdx >= 0 ? view.signals[seg.signalIdx] : undefined;
       const red = sig !== undefined && signalPhaseAt(sig, renderTick) === "red";
-      const holdT = Math.max(0.15, 1 - (2.4 * scale) / seg.len);
-      const waiting = red && rawT >= holdT;
+      const slot = red ? (queuedOnSeg.get(idx) ?? 0) : 0;
+      const holdT = Math.max(0.12, 1 - ((2.2 + slot * 2.8) * scale) / seg.len);
+      const waiting = red && rawT >= Math.max(0.12, holdT - 0.35);
+      if (waiting) queuedOnSeg.set(idx, slot + 1);
       const t = waiting ? holdT : rawT;
       const [ox, oz] = laneOffsetXZ(seg.heading, view.profile.driveSide, scale);
       const id = `cohort-traffic/${mode}/${idx}/${k}`;
