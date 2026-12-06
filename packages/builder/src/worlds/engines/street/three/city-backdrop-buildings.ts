@@ -242,9 +242,10 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
     for (const s of [...drawn, ...around.filter((b) => !mine.has(b) && (b.rings[0]?.length ?? 0) >= 3).map(shell)])
       party.add(s, s.building.rings, s.group);
   }
+  const signatureRed = cityPalette(map?.city).signatureRedWindows;
   for (const s of drawn) {
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
-    walls(walled, s, party);
+    walls(walled, s, party, signatureRed);
     roof(sink, s);
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);
   }
@@ -258,8 +259,8 @@ export function shellPaint(building: MapBuilding, city = "amsterdam"): [wall: st
   return [hex(wall), hex(roof)];
 }
 
-function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>): void {
-  const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100, reds = red.get(shell.building.index);
+function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, signatureRed: boolean): void {
+  const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100, reds = signatureRed ? red.get(shell.building.index) : undefined;
   const tallest = (neighbour: Shell, at: Point2): number => heightAt(neighbour, at[0], at[1]);
   shell.building.rings.forEach((ring, ri) => {
     for (let i = 0; i < ring.length; i++) {

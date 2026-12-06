@@ -2,6 +2,7 @@
 // Centraal's are: one opaque mesh of light steel ribs, eave beams, columns and the warm lamps hung under the roof, and
 // one mesh of glass drawn translucent over them. Both are built once for every shed of the map and drawn as two
 // bodies in the traffic pass, whose translucent batch lays the glass over the trains, platforms and people under it.
+import { finishSteps, type WorkSteps } from "../../../contract/steps.ts";
 import { cityMesh, illuminated, type CityMesh, type MeshSink } from "../../../shared/three/city-mesh.ts";
 import type { TrafficItem } from "../../../shared/three/scene-input.ts";
 import type { Point } from "../../../shared/layout/scene-camera.ts";
@@ -73,8 +74,8 @@ function steel(m: MeshSink, map: CityMap, frame: ShedFrame, origin: Corner): voi
 
 const radiusOf = (mesh: CityMesh): number => mesh.faces.reduce((r, f) => Math.max(r, ...f.points.map((p) => Math.hypot(p[0]!, p[2]!))), 0);
 
-/** The map's train sheds as two bodies, steel and glass, about the middle of all of them; none when it has no sheds. */
-export function trainShedBodies(map: CityMap): TrafficItem[] {
+/** The map's train sheds built one shed per step so large multi-platform stations never create a long task. */
+export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> {
   const frames = shedFrames(map);
   if (!frames.length) return [];
   let x = 0, z = 0;
@@ -87,6 +88,7 @@ export function trainShedBodies(map: CityMap): TrafficItem[] {
   for (const shed of frames) {
     steel(frame, map, shed, origin);
     glass(pane, shed, origin);
+    yield;
   }
   const body = (mesh: CityMesh, alpha: number): TrafficItem => {
     mesh.radius = radiusOf(mesh);
@@ -94,3 +96,6 @@ export function trainShedBodies(map: CityMap): TrafficItem[] {
   };
   return [body(frame, 1), body(pane, GLASS_ALPHA)];
 }
+
+/** The map's train sheds as two bodies, steel and glass, about the middle of all of them; none when it has no sheds. */
+export const trainShedBodies = (map: CityMap): TrafficItem[] => finishSteps(trainShedBodiesInSteps(map));

@@ -7,6 +7,7 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { shedFrames, shedLamps } from "../layout/city-map-sheds.ts";
 import type { LightMap } from "../../../shared/three/map-tiles.ts";
+import { cityPalette } from "./city-palettes.ts";
 
 // Units per texel, and each light's reach and strength (255 is full).
 export const LIGHT_TEXEL = 0.7;
@@ -45,6 +46,9 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
   for (const frame of shedFrames(map)) for (const { at: [x, z] } of shedLamps(map, frame)) splat(x, z, SHED_REACH, LAMP_PEAK, 0);
   if (red.size) yield;
   let redCount = 0;
+  const redMode = cityPalette(map.city).signatureRedWindows;
+  const spillChannel = redMode ? 1 : 0, sourceChannel = redMode ? 3 : 2;
+  const spillPeak = redMode ? RED_PEAK : 75, spillReach = redMode ? RED_REACH : 1.9;
   for (const [index, edges] of red) {
     const ring = map.buildings[index]?.rings[0];
     if (!ring) continue;
@@ -56,12 +60,12 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
       const steps = Math.max(1, Math.round(length / RED_STEP));
       for (let k = 0; k < steps; k++) {
         const t = (k + 0.5) / steps;
-        splat(a[0] + dx * t + nx * RED_OUT, a[1] + dz * t + nz * RED_OUT, RED_REACH, RED_PEAK, 1);
+        splat(a[0] + dx * t + nx * RED_OUT, a[1] + dz * t + nz * RED_OUT, spillReach, spillPeak, spillChannel);
       }
       const windows = Math.max(1, Math.round(length / RED_SOURCE_STEP));
       for (let k = 0; k < windows; k++) {
         const t = (k + 0.5) / windows;
-        splat(a[0] + dx * t, a[1] + dz * t, SOURCE_REACH, RED_SOURCE, 3);
+        splat(a[0] + dx * t, a[1] + dz * t, SOURCE_REACH, RED_SOURCE, sourceChannel);
       }
     }
     if (++redCount % 100 === 0) yield;

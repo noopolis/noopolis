@@ -44,6 +44,7 @@ export interface CityBackdropPalette {
   wallColor: (building: MapBuilding, seed: number) => Rgb;
   roofColor: (building: MapBuilding, seed: number, pitched: boolean) => Rgb;
   gableUnknownHouses: boolean;
+  signatureRedWindows: boolean;
   detail: DetailPalette;
 }
 
@@ -80,6 +81,7 @@ const AMSTERDAM_PALETTE: CityBackdropPalette = {
     return pitched ? pick(AMS_SLATES, seed >>> 5) : pick(AMS_FLATS, seed >>> 5);
   },
   gableUnknownHouses: true,
+  signatureRedWindows: true,
   detail: {
     style: "amsterdam",
     bollard: rgb("#5e211b"), bollardCap: rgb("#6f2a22"), wood: rgb("#8c6a48"), iron: rgb("#2b2f2d"),
@@ -125,6 +127,7 @@ const TOKYO_PALETTE: CityBackdropPalette = {
     return pitched ? pick(TYO_KAWARA, seed >>> 5) : pick(TYO_FLAT_ROOF, seed >>> 5);
   },
   gableUnknownHouses: false,
+  signatureRedWindows: false,
   detail: {
     style: "tokyo",
     bollard: rgb("#cfd3d6"), bollardCap: rgb("#e8ecf0"), wood: rgb("#6e5c4c"), iron: rgb("#383d42"),

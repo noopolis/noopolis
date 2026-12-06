@@ -54,12 +54,13 @@ export function drawTokyoStation(m: CitySolids, _map: CityMap, b: MapBuilding): 
   const { u, v, lo, hi } = orientedBox(ring);
   const longLen = hi[0] - lo[0], shortLen = hi[1] - lo[1];
   const at = (s: number, t: number): Point2 => [u[0] * s + v[0] * t, u[1] * s + v[1] * t];
-  const midS = (lo[0] + hi[0]) / 2, midT = (lo[1] + hi[1]) / 2;
+  const rect = (s0: number, s1: number, t0: number, t1: number): Point2[] => [
+    at(s0, t0), at(s1, t0), at(s1, t1), at(s0, t1),
+  ];
 
   // Main 3-storey Tatsuno red-brick body with crisp horizontal white granite stringcourses and arched windows.
   walls(m, ring, GROUND_Y, EAVE, L.brick);
   cap(m, ring, EAVE, L.slate, 0.85);
-  hipRoof(m, ring, EAVE, RIDGE, L.slate);
   for (const e of edgesOf(ring)) {
     band(m, e, GROUND_Y, 0.55, 0.14, L.granite);
     for (const h of [1.9, 3.6, 5.3, 6.7]) band(m, e, GROUND_Y + h, 0.22, 0.12, L.granite);
@@ -74,35 +75,38 @@ export function drawTokyoStation(m: CitySolids, _map: CityMap, b: MapBuilding): 
     }
   }
 
-  // Twin octagonal North and South Domes at the ends of the 335 m facade.
-  const domeR = Math.min(shortLen * 0.42, m2u(11.5));
-  const domeInset = Math.min(longLen * 0.43, longLen / 2 - domeR * 0.9);
-  for (const side of [-1, 1] as const) {
-    const [dx, dz] = at(midS + side * domeInset, midT);
+  // Locate the real Marunouchi spine and the twin octagonal North/South Dome bulges inside the concave OSM footprint.
+  const northS = lo[0] + longLen * 0.115, southS = lo[0] + longLen * 0.765, midS = (northS + southS) / 2;
+  const spineT0 = lo[1] + shortLen * 0.44, spineT1 = lo[1] + shortLen * 0.72, spineT = (spineT0 + spineT1) / 2;
+  const domeT = lo[1] + shortLen * 0.665;
+
+  // Ogatsu slate mansard hip roof strictly over the Marunouchi brick spine (no overhang over the plaza).
+  hipRoof(m, rect(northS, southS, spineT0, spineT1), EAVE, RIDGE, L.slate);
+
+  // Twin octagonal North and South Domes rising directly over the mapped octagonal rotunda bulges.
+  const domeR = Math.min(shortLen * 0.34, m2u(11.8));
+  for (const ds of [northS, southS]) {
+    const [dx, dz] = at(ds, domeT);
     octagonalDome(m, dx, dz, domeR);
   }
 
-  // Central Imperial Entrance Pavilion with raised hipped roof, granite turrets and portico pediment.
-  const yaw = Math.atan2(u[1], u[0]), pavW = Math.min(longLen * 0.16, m2u(36)), pavD = shortLen * 0.85;
-  const [cx, cz] = at(midS, midT);
-  m.box(cx, EAVE - 0.2, cz, pavW, m2u(4.5), pavD, L.brick, yaw);
-  m.box(cx, EAVE + m2u(4.3), cz, pavW + 0.4, 0.35, pavD + 0.4, L.granite, yaw);
-  const pavRing: Point2[] = [
-    at(midS - pavW / 2, midT - pavD / 2), at(midS + pavW / 2, midT - pavD / 2),
-    at(midS + pavW / 2, midT + pavD / 2), at(midS - pavW / 2, midT + pavD / 2),
-  ];
-  hipRoof(m, pavRing, EAVE + m2u(4.65), m2u(6.5), L.slate);
+  // Central Imperial Entrance Pavilion with raised hipped roof, granite turrets and West-facing porte-cochere.
+  const yaw = Math.atan2(u[1], u[0]), pavW = Math.min(longLen * 0.15, m2u(34)), pavD = (spineT1 - spineT0) * 1.15;
+  const [cx, cz] = at(midS, spineT);
+  m.box(cx, EAVE - 0.2, cz, pavW, m2u(4.8), pavD, L.brick, yaw);
+  m.box(cx, EAVE + m2u(4.6), cz, pavW + 0.4, 0.35, pavD + 0.4, L.granite, yaw);
+  hipRoof(m, rect(midS - pavW / 2, midS + pavW / 2, spineT - pavD / 2, spineT + pavD / 2), EAVE + m2u(4.95), m2u(6.5), L.slate);
   for (const side of [-1, 1] as const) {
-    const [tx, tz] = at(midS + side * (pavW * 0.48), midT);
-    pavilionTurret(m, tx, tz, m2u(6.2), EAVE + m2u(14.5));
+    const [tx, tz] = at(midS + side * (pavW * 0.48), spineT);
+    pavilionTurret(m, tx, tz, m2u(6.0), EAVE + m2u(14.8));
     // Intermediate pavilions halfway between centre and each dome.
-    const [ix, iz] = at(midS + side * (domeInset * 0.56), midT);
-    pavilionTurret(m, ix, iz, m2u(7.5), EAVE + m2u(13.0));
+    const [ix, iz] = at((midS + (side < 0 ? northS : southS)) / 2, spineT);
+    pavilionTurret(m, ix, iz, m2u(7.2), EAVE + m2u(13.2));
   }
-  // West (Marunouchi) Imperial granite porte-cochere.
-  const [px, pz] = at(midS, midT - shortLen * 0.52);
-  m.box(px, GROUND_Y, pz, m2u(14), m2u(8.2), m2u(5.2), L.granite, yaw);
-  m.box(px, GROUND_Y + m2u(1.2), pz, m2u(9.2), m2u(5.6), m2u(5.35), illuminated(L.lit), yaw);
+  // West (Marunouchi) Imperial granite porte-cochere facing Station Square.
+  const [px, pz] = at(midS, spineT1 + m2u(2.2));
+  m.box(px, GROUND_Y, pz, m2u(14), m2u(8.2), m2u(4.8), L.granite, yaw);
+  m.box(px, GROUND_Y + m2u(1.2), pz, m2u(9.2), m2u(5.6), m2u(4.95), illuminated(L.lit), yaw);
 
   // Warm architectural night uplighting strips along the plaza base.
   for (const e of edgesOf(ring)) if (e.length > 12) {
