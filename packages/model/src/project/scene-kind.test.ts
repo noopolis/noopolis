@@ -89,7 +89,7 @@ test("district records override the axes of the group they name, and clearing on
   setDistrictOverride(s, "north", "skin", undefined);
   assert.deepEqual(s.districts, [{ id: "north" }]);
   assert.equal(resolvedLayout(s, district), "city");
-  assert.throws(() => setDistrictOverride(s, "north", "layout", "tokyo"), /layout/);
+  assert.throws(() => setDistrictOverride(s, "north", "layout", "atlantis"), /layout/);
 });
 
 test("a settlement laid out as a Metropolis inside the empire keeps the empire's looks", () => {

@@ -67,15 +67,16 @@ export type IconName = keyof typeof iconPaths;
 
 const isIconName = (name: string | undefined): name is IconName => !!name && Object.hasOwn(iconPaths, name);
 
-// Paints one canvas icon at twice its CSS size in the colour it inherits.
-export function paintIcon(canvas: HTMLCanvasElement): void {
+// Paints one canvas icon at twice its CSS size in the colour it inherits. Reading the computed colour before sizing
+// the canvas avoids interleaving DOM attribute writes with style queries.
+export function paintIcon(canvas: HTMLCanvasElement, color = getComputedStyle(canvas).color): void {
   const size = 48;
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.scale(2, 2);
-  ctx.strokeStyle = getComputedStyle(canvas).color;
+  ctx.strokeStyle = color;
   ctx.lineWidth = 1.65;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -83,9 +84,11 @@ export function paintIcon(canvas: HTMLCanvasElement): void {
   if (isIconName(name)) ctx.stroke(new Path2D(iconPaths[name]));
 }
 
-// Paints every canvas[data-icon] below a root.
+// Paints every canvas[data-icon] below a root, batching computed-style reads ahead of canvas attribute writes.
 export function drawIcons(root: ParentNode = document): void {
-  for (const c of root.querySelectorAll("[data-icon]")) if (c instanceof HTMLCanvasElement) paintIcon(c);
+  const icons: [HTMLCanvasElement, string][] = [];
+  for (const c of root.querySelectorAll("[data-icon]")) if (c instanceof HTMLCanvasElement) icons.push([c, getComputedStyle(c).color]);
+  for (const [c, color] of icons) paintIcon(c, color);
 }
 
 // Escapes text for markup built as a string (canvas2d overlays not yet ported to React).
