@@ -1,4 +1,4 @@
-import { Document, isMap, isPair, isScalar, isSeq, stringify, visit } from "yaml";
+import { stringify } from "yaml";
 import { upgradeSimfileWorld, type SimGate, type SimRoute, type SimRule, type SimWalk, type SimWorld } from "../project/simfile.ts";
 
 export const MAX_WORLD_UTF8_BYTES = 1024 * 1024;
@@ -107,38 +107,134 @@ const written = (source: string, world: SimWorld): string => ((last = { source, 
 /** The world streetWorldSource just wrote as `source`, or undefined for any other text. Read-only. */
 export const writtenWorld = (source: string): SimWorld | undefined => last?.source === source ? last.world : undefined;
 
-function blockSource(world: SimWorld): string | undefined {
-  const readable = stringify(world, { lineWidth: 0 });
-  if (fitsBrowser(readable)) return readable;
-  if (!world.navigation) return undefined;
-  const document = new Document(world);
-  for (const field of ["routes", "services", "navigation"]) {
-    const root = document.get(field, true);
-    if (!isMap(root)) continue;
-    visit(root, (_, node) => {
-      if (isPair(node) && isScalar(node.key) && ["via", "reverse_via"].includes(String(node.key.value)) && isSeq(node.value)) {
-        node.value.flow = true;
-      }
-      if (isSeq(node) && node.items.length >= 2 && node.items.length <= 5 &&
-          node.items.every((item, i) => isScalar(item) && (typeof item.value === "number" ||
-            (i === 2 && node.items.length === 3 && typeof item.value === "string")))) node.flow = true;
-    });
+// Strict lower bound on block-YAML byte size so dense city worlds skip a doomed full stringify pass.
+function minBlockYamlBytes(value: unknown, depth: number): number {
+  if (value === undefined) return 0;
+  if (typeof value === "string") return value.length + 1;
+  if (typeof value === "number" || typeof value === "boolean" || value === null) return String(value).length + 1;
+  if (Array.isArray(value)) {
+    let total = 0;
+    const prefix = depth * 2 + 2;
+    for (const item of value) total += prefix + minBlockYamlBytes(item, depth + 1);
+    return total;
   }
-  const compact = document.toString(options);
+  if (typeof value === "object") {
+    let total = 0;
+    const indent = depth * 2;
+    for (const [key, entry] of Object.entries(value)) {
+      if (entry === undefined) continue;
+      total += indent + key.length + 2 + minBlockYamlBytes(entry, depth + 1);
+    }
+    return total;
+  }
+  return 0;
+}
+
+const isShortTuple = (value: unknown): value is readonly (number | string)[] =>
+  Array.isArray(value) && value.length >= 2 && value.length <= 5 &&
+  value.every((item, i) => typeof item === "number" || (i === 2 && value.length === 3 && typeof item === "string"));
+
+function formatYamlScalar(value: unknown): string {
+  if (typeof value === "number") return Number.isFinite(value) ? (Object.is(value, -0) ? "0" : String(value)) : JSON.stringify(value);
+  if (typeof value === "boolean" || value === null) return String(value);
+  if (typeof value === "string") return isPlainYaml(value) ? value : JSON.stringify(value);
+  return JSON.stringify(value);
+}
+
+function formatFlowArray(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(formatFlowArray).join(", ") + "]";
+  if (value && typeof value === "object") return compactYamlFlow(value);
+  return formatYamlScalar(value);
+}
+
+function emitCompactEntry(key: string, value: unknown, prefix: string, childIndent: string, lines: string[]): void {
+  const label = formatYamlScalar(key);
+  if ((key === "via" || key === "reverse_via") && Array.isArray(value)) {
+    lines.push(prefix + label + ": " + formatFlowArray(value));
+  } else if (isShortTuple(value)) {
+    lines.push(prefix + label + ": " + formatFlowArray(value));
+  } else if (value && typeof value === "object") {
+    if (Array.isArray(value)) {
+      if (!value.length) lines.push(prefix + label + ": []");
+      else { lines.push(prefix + label + ":"); emitCompactBlock(value, childIndent, lines); }
+    } else {
+      const entries = Object.entries(value).filter(([, entry]) => entry !== undefined);
+      if (!entries.length) lines.push(prefix + label + ": {}");
+      else { lines.push(prefix + label + ":"); emitCompactBlock(value, childIndent, lines); }
+    }
+  } else {
+    lines.push(prefix + label + ": " + formatYamlScalar(value));
+  }
+}
+
+function emitCompactBlock(value: unknown, indent: string, lines: string[]): void {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (isShortTuple(item)) lines.push(indent + "- " + formatFlowArray(item));
+      else if (item && typeof item === "object" && !Array.isArray(item)) {
+        const entries = Object.entries(item).filter(([, entry]) => entry !== undefined);
+        if (!entries.length) { lines.push(indent + "- {}"); continue; }
+        let first = true;
+        for (const [k, v] of entries) {
+          emitCompactEntry(k, v, first ? indent + "- " : indent + "  ", indent + "    ", lines);
+          first = false;
+        }
+      } else lines.push(indent + "- " + formatFlowArray(item));
+    }
+    return;
+  }
+  if (value && typeof value === "object") {
+    for (const [k, v] of Object.entries(value)) {
+      if (v === undefined) continue;
+      emitCompactEntry(k, v, indent, indent + "  ", lines);
+    }
+  }
+}
+
+const COMPACT_SECTIONS = new Set(["routes", "services", "navigation"]);
+
+function emitCompactWorld(world: SimWorld, skip?: ReadonlySet<string>): string {
+  const parts: string[] = [];
+  let plain: Record<string, unknown> = {};
+  const flushPlain = (): void => {
+    if (!Object.keys(plain).length) return;
+    parts.push(stringify(plain, options).trimEnd());
+    plain = {};
+  };
+  for (const [key, value] of Object.entries(world)) {
+    if (value === undefined || skip?.has(key)) continue;
+    if (COMPACT_SECTIONS.has(key) && value && typeof value === "object" && !Array.isArray(value)) {
+      flushPlain();
+      const lines = [key + ":"];
+      emitCompactBlock(value, "  ", lines);
+      parts.push(lines.join("\n"));
+    } else {
+      plain[key] = value;
+    }
+  }
+  flushPlain();
+  return parts.join("\n") + "\n";
+}
+
+function blockSource(world: SimWorld): string | undefined {
+  if (!world.navigation || minBlockYamlBytes(world, 0) <= MAX_WORLD_UTF8_BYTES) {
+    const readable = stringify(world, { lineWidth: 0 });
+    if (fitsBrowser(readable)) return readable;
+  }
+  if (!world.navigation) return undefined;
+  const compact = emitCompactWorld(world);
   if (fitsBrowser(compact)) return compact;
   const { nodes, links, foot_clearance, foot_starts, foot_places, ...attributes } = world.navigation;
-  document.delete("navigation");
   const details = Object.keys(attributes).length
     ? stringify(attributes, options).trimEnd().split("\n").map(line => "  " + line).join("\n") + "\n" : "";
   const tables = Object.entries({ nodes, links, foot_clearance, foot_starts, foot_places })
     .filter(([, values]) => values).map(([key, values]) => compactRows(key, values as unknown[] | Record<string, unknown>)).join("\n");
   const navigation = "navigation:\n" + tables + "\n" + details;
-  const compactTables = document.toString(options) + navigation;
+  const compactTables = emitCompactWorld(world, new Set(["navigation"])) + navigation;
   if (fitsBrowser(compactTables)) return compactTables;
   if (Object.keys(world.routes || {}).length) {
-    document.delete("routes");
     const rows = Object.entries(world.routes || {}).map(([id, route]) => "  " + JSON.stringify(id) + ": " + JSON.stringify(route));
-    const compactRoutes = document.toString(options) + "routes:\n" + rows.join("\n") + "\n" + navigation;
+    const compactRoutes = emitCompactWorld(world, new Set(["navigation", "routes"])) + "routes:\n" + rows.join("\n") + "\n" + navigation;
     if (fitsBrowser(compactRoutes)) return compactRoutes;
   }
 }
