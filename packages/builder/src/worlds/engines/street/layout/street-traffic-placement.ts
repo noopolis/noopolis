@@ -100,13 +100,21 @@ function lineSpots(ax: number, az: number, bx: number, bz: number, count: number
   return spots;
 }
 
+const viewRoadCache = new WeakMap<CityMap, Map<string, ViewRoadTraffic | null>>();
+
 /**
  * Builds lightweight (< 2 ms) view-only signal, parking and road-segment tables directly from the
  * decoded city map. Runs in an idle slice with zero graph search or Dijkstra.
  */
 export function buildViewRoadTraffic(cityId: string, map: CityMap): ViewRoadTraffic | null {
+  let byCity = viewRoadCache.get(map);
+  if (byCity?.has(cityId)) return byCity.get(cityId) ?? null;
+  if (!byCity) viewRoadCache.set(map, (byCity = new Map()));
   const profile = resolveCityTrafficProfile(cityId, undefined);
-  if (!profile || !map.ways.length) return null;
+  if (!profile || !map.ways.length) {
+    byCity.set(cityId, null);
+    return null;
+  }
   const side = profile.driveSide === "left" ? -1 : 1;
 
   // 1. Collect drivable road segments directly from decoded OSM ways (zero graph construction).
@@ -201,7 +209,9 @@ export function buildViewRoadTraffic(cityId: string, map: CityMap): ViewRoadTraf
     }
   }
 
-  return { profile, signals, places, segments: taggedSegments };
+  const built: ViewRoadTraffic = { profile, signals, places, segments: taggedSegments };
+  byCity.set(cityId, built);
+  return built;
 }
 
 /** Emits live traffic signal lamp poses inside the visible ground bounds. */

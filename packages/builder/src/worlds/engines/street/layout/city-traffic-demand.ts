@@ -85,16 +85,39 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
   world.cohorts ??= {};
   world.places ??= {};
 
-  // Every existing named actor without a profile inherits `walk`, preserving personal walk_speed via `speed`.
-  for (const actorId of Object.keys(world.presence ?? {})) {
+  // Every existing named actor without a profile inherits `walk` and shares the city walk speed so
+  // Simfile's opening-aware route-planner graph cache builds once instead of per-speed. Also stagger
+  // named residents whose first goal is >= 20 min away over minutes 1..10 (matching main's cohort
+  // wake) so tick 0 stays well inside the first-live-tick load budget.
+  const clockMinutes = (v: unknown): number => {
+    if (typeof v !== "string") return -1;
+    const m = /^(\d{2}):(\d{2})$/u.exec(v);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
+  };
+  let wakeIdx = 0;
+  for (const actorId of Object.keys(world.presence ?? {}).sort()) {
     const existing = world.actors[actorId];
+    const home = world.presence?.[actorId];
     if (!existing) {
       world.actors[actorId] = { profile: "walk" };
     } else {
       if (!existing.profile && !existing.access) existing.profile = "walk";
-      if (existing.walk_speed !== undefined && existing.speed === undefined) {
-        existing.speed = existing.walk_speed;
-        delete existing.walk_speed;
+      delete existing.walk_speed;
+      delete existing.speed;
+      const goals = existing.goals as { at?: string; not_before?: unknown; by?: unknown; early?: unknown }[] | undefined;
+      if (home && Array.isArray(goals) && goals.length > 0 && goals[0]?.at !== home && goals.every((g) => g.by !== undefined)) {
+        const firstMin = Math.max(clockMinutes(goals[0]?.not_before), clockMinutes(goals[0]?.by) - 30);
+        const wakeMin = firstMin >= 20 ? 1 + (wakeIdx++ % 10) : 1;
+        const chained = goals.map((g) => {
+          const next = { ...g };
+          if (typeof next.not_before === "string" && typeof next.by === "string") {
+            const span = clockMinutes(next.by) - clockMinutes(next.not_before);
+            if (span > 0) next.early = `${span}m`;
+            delete next.not_before;
+          }
+          return next;
+        });
+        existing.goals = [{ at: home, not_before: formatClock(wakeMin) }, ...chained];
       }
     }
   }
@@ -231,7 +254,8 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
         start: "home",
         anchors: { home: homeIds, dest: fallbackDest },
         goals: [
-          { at: "dest", not_before: shiftRange(405, 455, startMinute), by: shiftRange(460, 515, startMinute), stay: { uniform: ["3h", "5h"] }, late: "30m", give_up: "2h" },
+          { at: "home", not_before: { uniform: ["00:01", "00:12"] } },
+          { at: "dest", by: shiftRange(460, 515, startMinute), early: "35m", stay: { uniform: ["3h", "5h"] }, late: "30m", give_up: "2h" },
           { at: "home", not_before: shiftRange(960, 1050, startMinute), by: shiftRange(1060, 1140, startMinute), late: "30m", give_up: "2h" },
         ],
       };
@@ -250,7 +274,8 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       start: "depot",
       anchors: { depot: [...depotIds], stop1: stops, stop2: stops, stop3: stops },
       goals: [
-        { at: "stop1", not_before: shiftRange(370, 405, startMinute), by: shiftRange(410, 445, startMinute), stay: { uniform: ["4m", "8m"] }, late: "25m", give_up: "2h" },
+        { at: "depot", not_before: { uniform: ["00:01", "00:12"] } },
+        { at: "stop1", by: shiftRange(410, 445, startMinute), early: "35m", stay: { uniform: ["4m", "8m"] }, late: "25m", give_up: "2h" },
         { at: "stop2", not_before: shiftRange(420, 465, startMinute), by: shiftRange(470, 510, startMinute), stay: { uniform: ["4m", "8m"] }, late: "25m", give_up: "2h" },
         { at: "stop3", not_before: shiftRange(495, 545, startMinute), by: shiftRange(550, 600, startMinute), stay: { uniform: ["4m", "8m"] }, late: "25m", give_up: "2h" },
         { at: "depot", not_before: shiftRange(580, 630, startMinute), by: shiftRange(650, 700, startMinute), late: "30m", give_up: "2h" },
@@ -275,7 +300,8 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       start: "rank",
       anchors: { rank: [...rankIds], fare1: fareTargets, fare2: fareTargets, fare3: fareTargets },
       goals: [
-        { at: "fare1", not_before: shiftRange(395, 440, startMinute), by: shiftRange(445, 490, startMinute), stay: { uniform: ["3m", "7m"] }, late: "25m", give_up: "2h" },
+        { at: "rank", not_before: { uniform: ["00:01", "00:12"] } },
+        { at: "fare1", by: shiftRange(445, 490, startMinute), early: "35m", stay: { uniform: ["3m", "7m"] }, late: "25m", give_up: "2h" },
         { at: "fare2", not_before: shiftRange(465, 525, startMinute), by: shiftRange(530, 585, startMinute), stay: { uniform: ["5m", "10m"] }, late: "25m", give_up: "2h" },
         { at: "fare3", not_before: shiftRange(960, 1050, startMinute), by: shiftRange(1055, 1140, startMinute), stay: { uniform: ["5m", "12m"] }, late: "25m", give_up: "2h" },
         { at: "rank", not_before: shiftRange(1120, 1180, startMinute), by: shiftRange(1190, 1260, startMinute), late: "30m", give_up: "2h" },
