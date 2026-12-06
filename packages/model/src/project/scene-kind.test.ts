@@ -34,7 +34,7 @@ test("setLayout changes only the layout, from the layout registry, never the ski
   setLayout(s, s, "amsterdam");
   assert.equal(s.sceneRenderer, "tokyo", "Tokyo looks on the Amsterdam layout");
   assert.equal(sceneLayout(s), "amsterdam");
-  assert.throws(() => setLayout(s, s, "tokyo"), /layout/, "tokyo is a skin, not a layout");
+  assert.throws(() => setLayout(s, s, "atlantis"), /layout/);
   assert.equal(s.worldLayout, "amsterdam");
   setLayout(s, s, "graph");
   assert.equal(s.sceneRenderer, "hierarchy", "only a layout its engine cannot draw changes the skin");

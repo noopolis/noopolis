@@ -17,7 +17,7 @@ const COLUMN = "#56656c", STEP = "#aa9478", GAUGE = .3, ISLAND = .36;
 
 /** Whether a station building is the great one: a top-level outline of many parts or named station over a large footprint. */
 export const grandStation = (b: MapBuilding): boolean =>
-  b.use === "station" && !b.partOf && ringArea(b.rings[0] ?? []) > 2000 && ((b.parts?.length ?? 0) > 10 || !!b.name);
+  b.use === "station" && b.partOf === undefined && ringArea(b.rings[0] ?? []) > 1200 && ((b.parts?.length ?? 0) > 10 || !!b.name);
 
 /** The concourse's stairs and the platform level's islands, tracks and shed columns. */
 export function stationFixtures(map: CityMap, b: MapBuilding, frame: PlaceFrame, concourse: readonly StreetRoom[]): FloorFixtures[] {

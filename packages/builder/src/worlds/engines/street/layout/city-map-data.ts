@@ -9,7 +9,7 @@ import {
 import type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
 import { settleBuildings } from "./city-map-settle.ts";
 import { applySettled, type CityMapFiles, type SettledMap } from "./city-map-settled.ts";
-import { orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
+import { inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
@@ -123,7 +123,23 @@ function liftTrainSheds(buildings: MapBuilding[]): void {
   }
 }
 
-// Shapes decoded between pauses.
+// Large open platform canopies mapped as floating roofs (`building=roof`, `use=works`, thin elevated slab) over
+// railway platforms (such as Tokyo Station's platform sheds) become translucent station sheds above the contact wire.
+function liftPlatformCanopies(buildings: MapBuilding[], cover: readonly MapCover[]): void {
+  const platforms = cover.filter((c) => c.kind === "platform");
+  if (!platforms.length) return;
+  for (const b of buildings) {
+    if (b.outline || b.hidden || b.shed || b.use !== "works" || b.base <= 0 || b.top - b.base > 0.6) continue;
+    const outer = b.rings[0] ?? [];
+    if (ringArea(outer) <= 200) continue;
+    const over = platforms.some((p) =>
+      b.box[0] <= p.box[1] && b.box[1] >= p.box[0] && b.box[2] <= p.box[3] && b.box[3] >= p.box[2]
+      && (inFootprint(b.centre, p.rings) || inFootprint([(p.box[0] + p.box[1]) / 2, (p.box[2] + p.box[3]) / 2], b.rings)));
+    if (!over) continue;
+    const { lo, hi } = orientedBox(outer), span = hi[1] - lo[1];
+    Object.assign(b, { base: SHED_EAVE, top: SHED_EAVE + Math.min(SHED_RISE * 0.28 * span, SHED_RISE_MAX), shed: true });
+  }
+}
 const PACE = 800;
 
 // Maps each item, pausing every PACE items.
@@ -214,6 +230,7 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
   const water = yield* paced(eachRingGroup(file.water.rings), (rings) => rings);
   const cover = yield* paced(eachRingGroup(file.cover.rings), (rings, i): MapCover => ({ kind: COVER_KINDS[file.cover.kind[i] ?? 0] ?? "square",
     ...(name(file.cover.name[i]) && { name: name(file.cover.name[i])! }), rings, box: boxOf(rings[0] ?? []) }));
+  liftPlatformCanopies(buildings, cover);
   const ways = yield* paced(eachRun(file.ways.points), (points, i): MapWay => ({ kind: WAY_KINDS[file.ways.kind[i] ?? 0] ?? "footway",
     flags: file.ways.flags[i] ?? 0, layer: file.ways.layer[i] ?? 0, ...(name(file.ways.name[i]) && { name: name(file.ways.name[i])! }),
     ...(file.ways.width[i] && { width: metres(file.ways.width[i]!) }), ...(file.ways.lanes[i] && { lanes: file.ways.lanes[i] }), points }));

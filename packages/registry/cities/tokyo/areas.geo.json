@@ -1,0 +1,159 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "centre",
+      "properties": {
+        "role": "extent",
+        "name": "Historic Edo core: Imperial Palace, Marunouchi, Tokyo Station, Nihonbashi, Ginza and Kanda"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [139.7475, 35.6750],
+            [139.7468, 35.6830],
+            [139.7485, 35.6955],
+            [139.7545, 35.6998],
+            [139.7655, 35.7002],
+            [139.7760, 35.6978],
+            [139.7805, 35.6940],
+            [139.7805, 35.6800],
+            [139.7745, 35.6685],
+            [139.7630, 35.6682],
+            [139.7540, 35.6705],
+            [139.7475, 35.6750]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kokyo",
+      "properties": {
+        "role": "district",
+        "name": "Kokyo & Uchibori"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [139.7475, 35.6750],
+            [139.7468, 35.6830],
+            [139.7485, 35.6945],
+            [139.7585, 35.6945],
+            [139.7610, 35.6895],
+            [139.7610, 35.6770],
+            [139.7555, 35.6730],
+            [139.7475, 35.6750]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "marunouchi",
+      "properties": {
+        "role": "district",
+        "name": "Marunouchi & Otemachi"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [139.7555, 35.6730],
+            [139.7610, 35.6770],
+            [139.7610, 35.6895],
+            [139.7685, 35.6895],
+            [139.7685, 35.6730],
+            [139.7630, 35.6705],
+            [139.7555, 35.6730]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "kanda",
+      "properties": {
+        "role": "district",
+        "name": "Kanda & Ochanomizu"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [139.7545, 35.6998],
+            [139.7655, 35.7002],
+            [139.7760, 35.6978],
+            [139.7775, 35.6900],
+            [139.7610, 35.6895],
+            [139.7585, 35.6945],
+            [139.7545, 35.6998]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "nihonbashi",
+      "properties": {
+        "role": "district",
+        "name": "Nihonbashi & Yaesu"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [139.7685, 35.6895],
+            [139.7765, 35.6895],
+            [139.7765, 35.6765],
+            [139.7685, 35.6765],
+            [139.7685, 35.6895]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "ginza",
+      "properties": {
+        "role": "district",
+        "name": "Ginza & Higashi-Ginza"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [139.7630, 35.6765],
+            [139.7745, 35.6765],
+            [139.7745, 35.6685],
+            [139.7630, 35.6682],
+            [139.7630, 35.6765]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "ningyocho",
+      "properties": {
+        "role": "district",
+        "name": "Ningyocho & Kabutocho"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [139.7765, 35.6900],
+            [139.7805, 35.6900],
+            [139.7805, 35.6780],
+            [139.7765, 35.6780],
+            [139.7765, 35.6900]
+          ]
+        ]
+      }
+    }
+  ]
+}

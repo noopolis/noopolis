@@ -12,6 +12,7 @@ export * from "./florence-society.ts";
 export * from "./paris-places.ts";
 export { parisHouseholds } from "./paris-residents.ts";
 export * from "./paris-society.ts";
+export * from "./tokyo-society.ts";
 export * from "./bulletin-example.ts";
 export * from "./canal-routines.ts";
 export * from "./canal-ward.ts";

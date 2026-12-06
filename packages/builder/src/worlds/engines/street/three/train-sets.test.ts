@@ -32,6 +32,11 @@ const REAL: Record<TrainModel, { cab: number; middle: number; cars: number; heig
   "sbahn-br481": { cab: 18.4, middle: 18.4, cars: 4, height: 3.59, width: 3.0 },
   "odeg-desiro-hc": { cab: 26.23, middle: 26.4, cars: 4, height: 4.64, width: 2.82 },
   "db-twindexx": { cab: 26.8, middle: 26.4, cars: 4, height: 4.63, width: 2.82 },
+  "jr-n700s": { cab: 27.35, middle: 25.0, cars: 16, height: 3.6, width: 3.36 },
+  "jr-e5": { cab: 26.5, middle: 25.0, cars: 10, height: 3.65, width: 3.35 },
+  "jr-e235": { cab: 20.0, middle: 20.0, cars: 11, height: 3.62, width: 2.95 },
+  "jr-e233": { cab: 20.0, middle: 20.0, cars: 10, height: 3.62, width: 2.95 },
+  "jr-e233-kt": { cab: 20.0, middle: 20.0, cars: 10, height: 3.62, width: 2.95 },
 };
 
 describe("train sets", () => {

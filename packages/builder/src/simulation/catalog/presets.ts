@@ -10,6 +10,7 @@ import { amsterdamSociety } from "./amsterdam-society.ts";
 import { berlinSociety } from "./berlin-society.ts";
 import { florenceSociety } from "./florence-society.ts";
 import { parisSociety } from "./paris-society.ts";
+import { tokyoSociety } from "./tokyo-society.ts";
 import type { PlacementFocus, RegistrySource, Template } from "./catalog-types.ts";
 import { applyDailyRoutines } from "../world/index.ts";
 import { summitWorld, evianReplay } from "../summit/index.ts";
@@ -36,6 +37,7 @@ const generators: Record<string, (params: GeneratorParams) => Society> = {
   berlin: () => berlinSociety(),
   florence: () => florenceSociety(),
   paris: () => parisSociety(),
+  tokyo: () => tokyoSociety(),
   "summit-world": (params) => summitWorld(forum(params)),
   "evian-replay": () => evianReplay(),
   "common-ground": () => demo(),

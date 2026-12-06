@@ -1,0 +1,92 @@
+{
+  "kind": "behavior",
+  "slug": "tokyo-transit",
+  "name": "Tokyo transit",
+  "description": "A rail-led metropolis: frequent JR commuter trains and Shinkansen through Tokyo Station, Toei buses on wide avenues, walking and mamachari cycling through chome side streets.",
+  "version": "0.1.0",
+  "order": 16,
+  "tags": [
+    "modern",
+    "asian"
+  ],
+  "settings": {
+    "travelModes": [
+      "walk",
+      "bicycle",
+      "car",
+      "boat"
+    ],
+    "modeShare": {
+      "walk": 0.42,
+      "bus": 0.28,
+      "bicycle": 0.16,
+      "car": 0.12,
+      "boat": 0.02
+    },
+    "transport": {
+      "bus": {
+        "fleet": 4
+      }
+    },
+    "speedKmh": {
+      "bicycle": 14,
+      "car": 24,
+      "boat": 7
+    },
+    "corridors": {
+      "alley": {
+        "walk": "priority",
+        "bicycle": "allow"
+      },
+      "shared-street": {
+        "walk": "priority",
+        "bicycle": "allow",
+        "car": "oneway"
+      },
+      "quay": {
+        "walk": "priority",
+        "bicycle": "allow",
+        "car": "oneway"
+      },
+      "bike-path": {
+        "walk": "allow",
+        "bicycle": "priority"
+      },
+      "bike-bridge": {
+        "walk": "priority",
+        "bicycle": "priority"
+      },
+      "tram-street": {
+        "walk": "allow",
+        "bicycle": "allow",
+        "car": "allow",
+        "bus": "priority"
+      },
+      "ring-road": {
+        "walk": "allow",
+        "bicycle": "allow",
+        "car": "allow",
+        "bus": "priority"
+      },
+      "waterway": {
+        "boat": "allow"
+      },
+      "rail": {
+        "train": "priority"
+      }
+    },
+    "lines": {
+      "bus": {
+        "runsOn": [
+          "ring-road",
+          "tram-street"
+        ]
+      },
+      "boat": {
+        "runsOn": [
+          "waterway"
+        ]
+      }
+    }
+  }
+}
