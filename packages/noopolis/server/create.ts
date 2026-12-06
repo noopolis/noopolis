@@ -9,9 +9,9 @@ import {
 import { BoundaryError, cleanRelative } from "@noopolis/model/folder";
 import { liveSessionFiles } from "@noopolis/builder/live";
 
-// Every kind but a behavior preset or a layout makes a project; those only say how one runs or is laid out.
+// Every kind but a behavior preset, population preset or a layout makes a project; those only configure a world.
 // A world preset (blueprint) makes its skin's preview project with the preset applied.
-export const projectKinds: readonly string[] = registryKinds.filter((kind) => kind !== "behavior" && kind !== "layout");
+export const projectKinds: readonly string[] = registryKinds.filter((kind) => kind !== "behavior" && kind !== "layout" && kind !== "population");
 // Package names from when every preset was its own npm package.
 const oldPrefixes: Record<string, string> = { society: "society", organization: "org", team: "team", skin: "skin" };
 

@@ -13,6 +13,7 @@
   "skin": "skin/amsterdam",
   "layout": "layout/amsterdam",
   "behavior": "behavior/amsterdam-cycle",
+  "population": "population/amsterdam-centre",
   "world": {
     "generator": "amsterdam"
   }
