@@ -174,5 +174,15 @@ test("Amsterdam shows vitals-backed sentiment bubbles at a known tick, keeps lab
   assert.equal(await pane.getAttribute("data-show-sentiments"), "true");
   assert.ok((await visibleBubbles.count()) >= 1, "toggling Sentiment back on restores visible bubbles");
 
+  // Stopping follow closes the interior while keeping the agent selected: indoor bubbles must NOT float over closed roofs.
+  await pane.getByRole("button", { name: "Stop following Pieter de Vries", exact: true }).click();
+  await page.locator('.orbit-pane[data-cutaway=""][data-cut-depth="0"]').waitFor();
+  await painted(page);
+  assert.equal(
+    await page.locator('.city-sentiment-bubble[data-sentiment-agent="pieter-de-vries"]:visible').count(),
+    0,
+    "indoor agent bubble hides once the building interior closes",
+  );
+
   assert.deepEqual(errors, []);
 });

@@ -1,6 +1,7 @@
 // Floating speech bubbles showing one built-in emoji glyph for an agent's current sentiment.
 // Follows the crowd LOD rule (hidden when far, full detail near the camera focus and followed agents),
-// scales with zoom, never covers labels or vitals badges, and renders identical vector glyphs on every OS.
+// anchors to the robot's head top with a fixed screen-pixel gap, never floats indoor bubbles over
+// closed roofs, never covers labels or vitals badges, and renders identical vector glyphs on every OS.
 import type { Person, Society } from "@noopolis/model";
 import { smooth } from "../../contract/live-frame.ts";
 import { SENTIMENT_META, type AgentSentiment, type LiveAgentSentiment } from "../../contract/live-sentiment.ts";
@@ -13,7 +14,15 @@ import { createSentimentGlyph } from "./sentiment-glyphs.ts";
 export type AgentSentimentsOf = () => Readonly<Record<string, LiveAgentSentiment>> | undefined;
 
 const BUBBLE_BASE_W = 26;
-const BUBBLE_BASE_H = 27; // 23px pill + 4px speech tail
+const PILL_BASE_H = 23;
+const TAIL_BASE_H = 4;
+const BUBBLE_BASE_H = PILL_BASE_H + TAIL_BASE_H;
+// Robot helmet crown is y = 0.933 + 0.184 = 1.117 and aerial tip ~1.22 (robot-body-head.ts:16,143).
+const ROBOT_HEAD_TOP = 1.18;
+const SLEEPING_HEAD_TOP = 0.65;
+const HEAD_GAP_PX = 4;
+// Caps how long an unchanged bubble stays on screen during slow 1x playback (never expires while paused).
+const MAX_PLAYING_WALL_MS = 5500;
 
 interface SentimentBubbleNode {
   el: HTMLButtonElement;
@@ -21,6 +30,12 @@ interface SentimentBubbleNode {
   lastTitle: string;
   lastTransform: string;
   lastOpacity: string;
+}
+
+interface WallDisplayTrack {
+  changedAtTick: number;
+  sentiment: AgentSentiment;
+  shownAtMs: number;
 }
 
 interface BubbleCandidate {
@@ -54,6 +69,7 @@ export function citySentimentOverlay(
   sentimentsOf?: AgentSentimentsOf,
 ): (camera: SceneCamera, inside: LabelInside | null | undefined, reserved?: readonly Occupied[] | null) => void {
   const pool = new Map<string, SentimentBubbleNode>();
+  const wallTrack = new Map<string, WallDisplayTrack>();
   const pane = layer.closest<HTMLElement>(".orbit-pane");
 
   const setCount = (n: number): void => {
@@ -75,21 +91,43 @@ export function citySentimentOverlay(
     const h = camera.h;
     const camScale = camera.scale;
     const followingId = pane?.dataset["following"] ?? null;
+    const currentTick = Number(pane?.dataset["liveTick"] ?? "0");
+    const nowMs = typeof performance !== "undefined" ? performance.now() : 0;
     const focusRadius = Math.min(w, h) * 0.44;
     const candidates: BubbleCandidate[] = [];
 
     for (const person of society.people) {
       const entry = sentimentsMap[person.id];
-      if (!entry) continue;
-      const focused = person.id === ui.selected || person.id === followingId;
-      if (!entry.visible && !focused) continue;
+      if (!entry) {
+        wallTrack.delete(person.id);
+        continue;
+      }
+      const focused = person.id === followingId || (person.id === ui.selected && !followingId);
+
+      // Wall-clock cap for slow 1x playback so unchanged bubbles hide after ~5.5 s while ticks advance,
+      // while paused/sought ticks (currentTick === changedAtTick) remain deterministic.
+      let visibleNow = entry.visible;
+      if (visibleNow) {
+        let track = wallTrack.get(person.id);
+        if (!track || track.changedAtTick !== entry.changedAtTick || track.sentiment !== entry.sentiment) {
+          track = { changedAtTick: entry.changedAtTick, sentiment: entry.sentiment, shownAtMs: nowMs };
+          wallTrack.set(person.id, track);
+        } else if (!focused && currentTick > entry.changedAtTick && nowMs - track.shownAtMs > MAX_PLAYING_WALL_MS) {
+          visibleNow = false;
+        }
+      } else {
+        wallTrack.delete(person.id);
+      }
+      if (!visibleNow && !focused) continue;
 
       const pose = agentPose?.(person.id);
       if (!pose?.at || pose.offstage) continue;
 
       const inOpenFloor = Boolean(inside && pose.inside && pose.inside.id === inside.id && pose.inside.floor === inside.index);
       const outdoors = !pose.inside;
-      if (!focused && !inOpenFloor && !outdoors) continue;
+      // Only show indoor bubbles when that floor is open; never float indoor bubbles over closed roofs.
+      if (!outdoors && !inOpenFloor) continue;
+      if (pose.posture === "sleeping" && entry.sentiment !== "tired") continue;
 
       const pScale = pose.scale ?? 1;
       const robotPx = 1.2 * pScale * camScale;
@@ -97,8 +135,8 @@ export function citySentimentOverlay(
       if (focused && !inOpenFloor && robotPx < WALKER_FAR_FULL_PX) continue;
 
       const [px = 0, py = 0, pz = 0] = pose.at;
-      const lift = pose.posture === "sleeping" ? 0.85 : 1.72;
-      const pt = camera.project([px, py + lift * pScale, pz]);
+      const headTop = pose.posture === "sleeping" ? SLEEPING_HEAD_TOP : ROBOT_HEAD_TOP;
+      const pt = camera.project([px, py + headTop * pScale, pz]);
       if (pt.x < 16 || pt.y < 28 || pt.x > w - 16 || pt.y > h - 12) continue;
 
       const centerDist = Math.hypot(pt.x - w / 2, pt.y - h / 2);
@@ -130,7 +168,7 @@ export function citySentimentOverlay(
       const fits = (tx: number, ty: number): boolean =>
         !taken.some((b) => tx < b.x + b.w + pad && tx + bw > b.x - pad && ty < b.y + b.h + pad && ty + bh > b.y - pad);
 
-      // Never cover the followed agent's label, resident pills or vitals badges: strictly require fits().
+      // Anchor tail tip HEAD_GAP_PX above head top; strictly require fits() so labels and vitals stay clear.
       const offsets: readonly [number, number][] = c.focused || c.inOpenFloor
         ? [
             [0, 0],
@@ -156,7 +194,7 @@ export function citySentimentOverlay(
       let placed = false;
       for (const [dx, dy] of offsets) {
         const tx = Math.max(4, Math.min(w - bw - 4, Math.round(c.x - bw / 2 + dx)));
-        const ty = Math.max(4, Math.min(h - bh - 4, Math.round(c.y - bh - 4 + dy)));
+        const ty = Math.max(4, Math.min(h - bh - 4, Math.round(c.y - bh - HEAD_GAP_PX + dy)));
         if (fits(tx, ty)) {
           x = tx;
           y = ty;
@@ -198,8 +236,9 @@ export function citySentimentOverlay(
         el.setAttribute("aria-label", title);
       }
 
+      // Align scaled tail tip (baseTop + PILL_BASE_H + TAIL_BASE_H * scale) to bottom of (x, y, bw, bh).
       const baseLeft = Math.round(x + (bw - BUBBLE_BASE_W) / 2);
-      const baseTop = Math.round(y + (bh - BUBBLE_BASE_H));
+      const baseTop = Math.round(y + bh - PILL_BASE_H - TAIL_BASE_H * c.scale);
       const transform = `translate3d(${baseLeft}px,${baseTop}px,0) scale(${c.scale.toFixed(2)})`;
       if (node.lastTransform !== transform) {
         node.lastTransform = transform;
