@@ -163,7 +163,7 @@ function mindLayout({ rooms, root, ...rest }: { rooms: BuildingRoom[]; root: Tea
   const back = rooms.filter((r) => r !== face);
   const council = back.findIndex((r) => r.chamber);
   if (council >= 0) back.splice(Math.floor((back.length - 1) / 2), 0, ...back.splice(council, 1));
-  const rw = 5.8, rd = 5.4, hall = 2.6, columns = Math.max(1, back.length);
+  const rw = 6.2, rd = 5.4, hall = 2.6, columns = Math.max(1, back.length);
   const width = columns * rw, depth = rd * 2 + hall;
   back.forEach((room, i) => Object.assign(room, { x: (i + 0.5) * rw - width / 2, side: -1, z: -(hall + rd) / 2 }));
   Object.assign(face, { x: 0, side: 1, z: (hall + rd) / 2, face: true });
