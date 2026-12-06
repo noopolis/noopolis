@@ -17,12 +17,12 @@ const lunchSpots: Record<string, string> = {
   dorotheenstadt: "pariser-platz",
   friedrichstadt: "franzoesische-cafe",
   museumsinsel: "lustgarten",
-  "alt-berlin": "marx-engels-forum",
+  "alt-berlin": "fernsehturm",
   "spandauer-vorstadt": "linienstrasse-baeckerei",
 };
 // Evening outings for working adults, and afternoon outings for elders, taken in turn.
-const evenings = ["oranienburger-spaeti", "franzoesische-cafe", "konzerthaus", "fernsehturm"];
-const afternoons = ["monbijoupark", "lustgarten", "gendarmenmarkt", "pariser-platz"];
+const evenings = ["fernsehturm", "franzoesische-cafe", "konzerthaus", "oranienburger-spaeti"];
+const afternoons = ["fernsehturm", "lustgarten", "fernsehturm", "pariser-platz"];
 
 const clock = (minute: number): string => {
   const m = ((minute % 1440) + 1440) % 1440;
@@ -85,7 +85,7 @@ function routine({ stage, home, place, mode, shift: [start, end] }: Day, index: 
   const same = (id: string) => berlinPlace(id).district === home.district;
   const trips = [trip("out", home.id, place, start, mode, travelMinutes(mode, same(place)))];
   const lunch = lunchSpots[berlinPlace(place).district];
-  if (stage === "A" && lunch && index % 3 === 0 && start <= 720 && end >= 840)
+  if (stage === "A" && lunch && lunch !== place && index % 3 === 0 && start <= 720 && end >= 840)
     trips.push(trip("lunch", place, lunch, 750, "Walk", 10), trip("back-from-lunch", lunch, place, 795, "Walk", 10));
   trips.push(trip("back", place, home.id, end, mode, travelMinutes(mode, same(place))));
   if (stage === "E" && end <= 900 && index % 2 === 0) {

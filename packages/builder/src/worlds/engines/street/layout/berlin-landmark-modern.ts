@@ -1,8 +1,7 @@
-// Two modern Berlin landmarks: Berliner Fernsehturm (Hermann Henselmann / Fritz Dieter, 1969) and
-// Berlin Hauptbahnhof (Meinhard von Gerkan / gmp, 2006).
+// Berlin Hauptbahnhof (Meinhard von Gerkan / gmp, 2006). Berliner Fernsehturm lives in berlin-landmark-fernsehturm.ts.
 import { illuminated, type CitySolids } from "../../../shared/layout/city-solids.ts";
 import { clipRing, earClip, inFootprint, orientedBox, ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import { centreOf, edgesOf, lathe, opening, polygon, prism } from "./amsterdam-landmark-kit.ts";
+import { edgesOf } from "./amsterdam-landmark-kit.ts";
 import { metres } from "./berlin-landmark-civic.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y, RAILWAY_PLATFORM_Y } from "./city-map-levels.ts";
@@ -10,67 +9,11 @@ import { ringCentre } from "./city-map-plane.ts";
 import { BERLIN_PALETTE as P } from "./skin-berlin-landmarks.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
-export const FERNSEHTURM_TOP = metres(368);
 export const HAUPTBAHNHOF_TOP = metres(46);
 
 const DB_BLUE = "#172957";
 const GRANITE = "#d5d0c6";
 const GRANITE_SIDE = "#968f83";
-
-/** Berliner Fernsehturm: octagonal base pavilion, 250m concrete shaft, 32m steel sphere at 207m and 368m mast. */
-export function drawFernsehturm(m: CitySolids, _map: CityMap, b: MapBuilding): number {
-  const [x, z] = centreOf(b.rings[0] ?? []);
-  const octR = metres(15);
-  const podium = polygon(x, z, octR, 8, Math.PI / 8);
-  const pavilion = polygon(x, z, octR * .92, 8, Math.PI / 8);
-  const roofOct = polygon(x, z, octR * 1.04, 8, Math.PI / 8);
-
-  // Octagonal concrete base pavilion (~10m) with glazed curtain wall and folded canopy.
-  prism(m, podium, 0, metres(1.6), P.plinth, P.concrete);
-  prism(m, pavilion, metres(1.6), metres(8.4), P.glass, P.concrete);
-  for (const e of edgesOf(pavilion)) {
-    opening(m, e, { at: e.length / 2, y: metres(2.0), width: e.length * .82, height: metres(5.8), head: "square",
-      glass: illuminated(P.lampWarm, true), frame: P.steelDark, mullions: 4, transoms: 1 });
-  }
-  prism(m, roofOct, metres(8.4), metres(10.2), P.concrete, P.steelDark);
-
-  // Tapered reinforced concrete shaft rising to 250m.
-  lathe(m, x, z, [
-    [metres(8.0), 0], [metres(7.2), metres(30)], [metres(5.6), metres(100)],
-    [metres(4.6), metres(190)], [metres(4.5), metres(225)], [metres(3.6), metres(250)],
-  ], 16, P.concrete);
-
-  // 32m faceted stainless-steel sphere centred at 207m with illuminated cool-white observation deck ring.
-  const r = metres(16), deckLo = metres(202.5), deckHi = metres(206.8);
-  lathe(m, x, z, [
-    [metres(4.6), metres(191)], [r * .58, metres(193.5)], [r * .86, metres(197.5)], [r * .99, deckLo],
-  ], 20, P.steel);
-  lathe(m, x, z, [[r * 1.01, deckLo], [r * 1.01, deckHi]], 20, illuminated(P.sphereGlow, true));
-  for (let i = 0; i < 20; i++) {
-    const a = i * Math.PI / 10;
-    m.box(x + r * 1.02 * Math.cos(a), deckLo, z + r * 1.02 * Math.sin(a), .12, deckHi - deckLo, .12, P.steelDark);
-  }
-  lathe(m, x, z, [
-    [r * .99, deckHi], [r * .94, metres(212)], [r * .74, metres(217.5)], [r * .45, metres(221.5)], [metres(4.5), metres(223)],
-  ], 20, P.steel);
-  lathe(m, x, z, [
-    [metres(4.5), metres(223)], [metres(5.0), metres(229)], [metres(4.2), metres(235)], [metres(3.8), metres(248)], [metres(3.6), metres(250)],
-  ], 16, P.steelDark);
-
-  // 118m red-and-white banded steel antenna mast reaching 368m with red aviation beacons.
-  const bands = 10, mastBase = metres(250);
-  for (let i = 0; i < bands; i++) {
-    const t0 = i / bands, t1 = (i + 1) / bands;
-    const y0 = mastBase + t0 * (FERNSEHTURM_TOP - mastBase), y1 = mastBase + t1 * (FERNSEHTURM_TOP - mastBase);
-    const r0 = metres(2.2 * (1 - t0 * .84)), r1 = metres(2.2 * (1 - (t1 === 1 ? .94 : t1 * .84)));
-    lathe(m, x, z, [[r0, y0], [r1, y1]], 10, i % 2 === 0 ? "#cc2622" : P.mastWhite);
-  }
-  for (const h of [265, 295, 325, 355, 367.5]) {
-    const t = (h - 250) / 118, br = metres(2.2 * (1 - t * .84)) + .16;
-    lathe(m, x, z, [[br, metres(h) - .14], [br, metres(h) + .14]], 8, illuminated(P.beaconRed, true));
-  }
-  return FERNSEHTURM_TOP;
-}
 
 // One arched steel rib and purlin frame for an open barrel vault along direction `u`, spanning across `v`.
 function openVault(

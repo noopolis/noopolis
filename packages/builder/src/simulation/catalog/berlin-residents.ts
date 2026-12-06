@@ -70,7 +70,7 @@ export const berlinHouseholds: readonly Household[] = [
     ["Felix", "S", "History student", "staatsbibliothek", "Walk", "Observant"],
   ] },
   { id: "home-kowalski", surname: "Kowalski", district: "museumsinsel", address: "Breite Straße 3", members: [
-    ["Marek", "A", "Tower host", "fernsehturm", "Walk", "Sociable", ["09:00", "17:30"]],
+    ["Marek", "A", "Sphere cafe host", "fernsehturm", "Walk", "Sociable", ["09:00", "17:30"]],
     ["Anna", "A", "Cathedral verger", "berliner-dom", "Walk", "Patient"],
     pupil("Maja", "torstrasse-schule", "Bus", "Inventive"),
   ] },
