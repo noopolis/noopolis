@@ -55,8 +55,11 @@ uniform float nightGlow;
 varying vec3 ink;
 varying vec3 inkBase;
 void sceneInk(vec3 color) {
-  vec3 base=trafficPass && color.r<0.?itemInk*(-color.r):vec3(color.rg,color.b<0.?-1.-color.b:color.b);
-  ink=mix(base*daylightGain,vec3(${lamplight.map((x) => x.toFixed(3)).join(",")}),color.b<0.?nightGlow:0.);
+  bool ownGlow=color.b<-2.5;
+  float blue=ownGlow?-3.-color.b:(color.b<0.?-1.-color.b:color.b);
+  vec3 base=trafficPass && color.r<0.?itemInk*(-color.r):vec3(color.rg,blue);
+  vec3 lamp=ownGlow?min(vec3(1.),base*1.15):vec3(${lamplight.map((x) => x.toFixed(3)).join(",")});
+  ink=mix(base*daylightGain,lamp,color.b<0.?nightGlow:0.);
   inkBase=color.b<0.?vec3(0.):base;
 }`;
 

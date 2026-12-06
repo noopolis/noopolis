@@ -6,7 +6,7 @@ import type { OutfitId } from "@noopolis/model";
 import type { AxisView } from "../layout/scene-camera.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
 
-export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies } from "../layout/city-solids.ts";
+export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies, selfLit } from "../layout/city-solids.ts";
 export type { CitySolids, Lamp, Material, MeshFace, MeshOwner, MeshSink, Paint, Posture, SeatedBody } from "../layout/city-solids.ts";
 
 export interface CityMesh extends CitySolids {
@@ -64,8 +64,8 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
       }
       if (!faceCorners(points)) continue;
       const [r, g, b] = face.paint.rgb;
-      // A negative blue carries the lamp flag in the existing six-float vertex.
-      const blue = face.paint.emissive ? -1 - b : b;
+      // A negative blue carries the lamp flag in the existing six-float vertex (-1 - b warm lamp, -3 - b self-coloured glow).
+      const blue = face.paint.emissive ? (face.paint.selfLit ? -3 - b : -1 - b) : b;
       const first = points[0];
       if (!first) continue;
       // A fan of triangles from the first corner, written straight in: this runs over every face of a city.
