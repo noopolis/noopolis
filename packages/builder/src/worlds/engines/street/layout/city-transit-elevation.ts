@@ -65,7 +65,7 @@ function segmentProjection(x: number, z: number, [ax, az, bx, bz]: Seg): readonl
 function buildRailElevation(map: CityMap): RailElevationModel {
   const landmarkElev = landmarkTrackElevation(map);
   const landmarkDeck = landmarkTrackDeck(map);
-  const graph = buildRailGraph(map, landmarkElev);
+  const graph = buildRailGraph(map, landmarkElev, landmarkDeck);
   const { hasElevated, railIndices, flatElevated, rampRails, elevatedRails } = graph;
 
   const elevatedYAt = (x: number, z: number): number => {

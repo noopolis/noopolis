@@ -186,17 +186,32 @@ const smoothstep = (edge0: number, edge1: number, x: number): number => {
 
 const cachedFrame = new WeakMap<CityMap, TokyoStationFrame | null>();
 
-/**
- * Elevated JR viaduct rail-head height through Tokyo Station: flat at +7.2 m (matching the general urban
- * viaduct model in fix/berlin-rail-height) across all elevated station tracks, ramping smoothly outside.
- */
-export function tokyoStationTrackElevation(map: CityMap, x: number, z: number, building?: MapBuilding): number | undefined {
+function cachedTokyoStationFrame(map: CityMap, building?: MapBuilding): TokyoStationFrame | null {
   let frame = cachedFrame.get(map);
   if (frame === undefined) {
     const b = building ?? findTokyoStation(map);
     frame = b ? tokyoStationFrame(b) : null;
     cachedFrame.set(map, frame);
   }
+  return frame;
+}
+
+/** True when (x, z) lies inside Tokyo Station's own drawn elevated JR viaduct deck. */
+export function tokyoStationInTrackDeck(map: CityMap, x: number, z: number, building?: MapBuilding): boolean {
+  const frame = cachedTokyoStationFrame(map, building);
+  if (!frame) return false;
+  const [s, t] = frame.fromWorld(x, z);
+  return s >= TS_VIADUCT_S0 + 1 && s <= TS_VIADUCT_S1 - 1 && t >= TS_VIADUCT_T0 + 0.5 && t <= TS_VIADUCT_T1 - 0.5;
+}
+
+/**
+ * Elevated JR viaduct rail-head height through Tokyo Station: flat at +7.2 m (matching the general urban
+ * viaduct model) across all elevated station tracks, ramping smoothly outside.
+ */
+export function tokyoStationTrackElevation(
+  map: CityMap, x: number, z: number, building?: MapBuilding, baseY = TRACK_Y,
+): number | undefined {
+  const frame = cachedTokyoStationFrame(map, building);
   if (!frame) return undefined;
   const [s, t] = frame.fromWorld(x, z);
   const rampS = 55;
@@ -214,5 +229,5 @@ export function tokyoStationTrackElevation(map: CityMap, x: number, z: number, b
       ? 1 - smoothstep(TS_VIADUCT_T1, tHi, t)
       : 1;
   const k = kS * kT;
-  return k > 0 ? TRACK_Y + (GROUND_Y + TS_VIADUCT_Y - TRACK_Y) * k : undefined;
+  return k > 0 ? baseY + Math.max(0, GROUND_Y + TS_VIADUCT_Y - baseY) * k : undefined;
 }

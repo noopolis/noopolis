@@ -11,7 +11,7 @@ import { GROUND_Y } from "./city-map-levels.ts";
 import { TOKYO_STATION_LOOK } from "./skin-tokyo-landmarks.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import {
-  TS_DOME_TOP, TS_EAVE, TS_RIDGE, tokyoStationBounds, tokyoStationFrame, tokyoStationSkip,
+  TS_DOME_TOP, TS_EAVE, TS_RIDGE, tokyoStationBounds, tokyoStationFrame, tokyoStationInTrackDeck, tokyoStationSkip,
   tokyoStationTrackElevation, tsMetres, type TokyoStationFrame,
 } from "./tokyo-landmark-station-frame.ts";
 import { tokyoStationPlan } from "./tokyo-landmark-station-interior.ts";
@@ -169,6 +169,7 @@ export const TOKYO_STATION: MapLandmark = {
   draw: drawTokyoStation,
   bounds: tokyoStationBounds,
   skip: tokyoStationSkip,
-  trackElevation: (map, b, x, z) => tokyoStationTrackElevation(map, x, z, b),
+  trackElevation: (map, b, x, z, baseY) => tokyoStationTrackElevation(map, x, z, b, baseY),
+  trackDeck: (map, b, x, z) => tokyoStationInTrackDeck(map, x, z, b),
   plan: tokyoStationPlan,
 };
