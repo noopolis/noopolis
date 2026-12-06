@@ -3,8 +3,14 @@
 import type { InteriorFinish } from "../../../shared/layout/interior-types.ts";
 
 export interface TokyoStationLook {
-  brick: string; granite: string; slate: string; copper: string; glass: string; lit: string;
-  bronze: string; gold: string; marble: string; finish: InteriorFinish;
+  brick: string; brickDark: string; granite: string; graniteDark: string; slate: string; copper: string;
+  glass: string; glassLight: string; lit: string; bronze: string; gold: string; marble: string;
+  plaza: string; plazaCurb: string; lawn: string; water: string;
+  viaduct: string; viaductArch: string; ballast: string; rail: string; platform: string; platformSide: string;
+  tenji: string; jrGreen: string; jrBlue: string; yamanoteGreen: string; yamanoteSilver: string;
+  shinkansenWhite: string; shinkansenTeal: string; shinkansenPink: string;
+  granRoof: string; granRoofGlow: string; steel: string; steelDark: string; towerGlass: string; towerMullion: string;
+  finish: InteriorFinish;
 }
 
 export interface EdoCastleLook {
@@ -18,10 +24,28 @@ export interface TokyoCivicLook {
 }
 
 export const TOKYO_STATION_LOOK: TokyoStationLook = {
-  brick: "#c44a32", granite: "#f2eee5", slate: "#424c59", copper: "#5ab3a0", glass: "#394854", lit: "#ffd99e",
+  brick: "#b84832", brickDark: "#8f3827", granite: "#ece8df", graniteDark: "#b4b0a6", slate: "#3d434c",
+  copper: "#528a7c", glass: "#2f3e4a", glassLight: "#6c808e", lit: "#ffd399",
   bronze: "#3b352d", gold: "#d4ae52", marble: "#ece7dc",
+  plaza: "#d8d7d2", plazaCurb: "#aba8a0", lawn: "#465c3a", water: "#3a4f52",
+  viaduct: "#a6a39c", viaductArch: "#8c4a3c", ballast: "#383735", rail: "#c6cbd0",
+  platform: "#d6d4ce", platformSide: "#8c8982", tenji: "#f2c900",
+  jrGreen: "#008c45", jrBlue: "#004b93", yamanoteGreen: "#80c241", yamanoteSilver: "#cfd3d6",
+  shinkansenWhite: "#f2f4f7", shinkansenTeal: "#008c8d", shinkansenPink: "#e05a97",
+  granRoof: "#f4f6f8", granRoofGlow: "#eaf3ff", steel: "#c4ccd4", steelDark: "#46505a",
+  towerGlass: "#4d606e", towerMullion: "#bcc4cc",
   finish: {
-    floors: { office: "#d4cec2", meeting: "#dfd9cc", reception: "#e6e1d6", breakroom: "#c8b393", hall: "#dcd6c8" },
+    floors: {
+      "ticket-hall": "#e6e1d6",
+      office: "#d4cec2",
+      ops: "#cdd4da",
+      meeting: "#dfd9cc",
+      reception: "#e4dfd4",
+      waiting: "#d9d4c8",
+      cafe: "#cfc4b2",
+      breakroom: "#c8b393",
+      hall: "#dcd6c8",
+    },
     planks: "#9b8a76", hall: ["#e8e3d8", "#9f4b38"], tiles: "#e4dfd4", beams: "#544940",
   },
 };

@@ -52,6 +52,8 @@ export interface MapLandmark {
   nightEffect?(map: CityMap, b: MapBuilding): LandmarkNightEffect | undefined;
   // Additional backdrop building indices this landmark replaces (e.g. separate OSM platform roof polygons).
   skip?(map: CityMap, b: MapBuilding): number[];
+  // Optional expanded 2D bounding box [minX, maxX, minZ, maxZ] when a landmark extends beyond its anchor footprint.
+  bounds?(map: CityMap, b: MapBuilding): readonly [number, number, number, number];
   // Optional preferred street-side entrance seed (for open-base monuments crossed by public footpaths).
   entry?(map: CityMap, b: MapBuilding): Point2 | undefined;
   // Extra translucent glass train-shed vaults drawn by city-train-sheds.ts alongside mapped station sheds.

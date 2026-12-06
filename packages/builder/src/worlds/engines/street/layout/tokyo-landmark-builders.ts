@@ -5,32 +5,17 @@ import { orientedBox } from "../../../shared/layout/footprint-geometry.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
-import { EDO_CASTLE_LOOK, FORUM_LOOK, KABUKIZA_LOOK, MEIJI_LOOK, TOKYO_STATION_LOOK, WAKO_LOOK } from "./skin-tokyo-landmarks.ts";
+import { EDO_CASTLE_LOOK, FORUM_LOOK, KABUKIZA_LOOK, MEIJI_LOOK, WAKO_LOOK } from "./skin-tokyo-landmarks.ts";
 import type { StreetRoom } from "./street-scene.ts";
 import { drawEdoGate, drawEdoYagura, edoCastleFixtures } from "./tokyo-landmark-castle.ts";
 import {
   drawGinzaWako, drawInternationalForum, drawKabukiza, drawMeijiSeimeiKan,
   forumFixtures, kabukizaFixtures, meijiFixtures, wakoFixtures,
 } from "./tokyo-landmark-civic.ts";
-import { drawTokyoStation, tokyoStationFixtures } from "./tokyo-landmark-station.ts";
+import { TOKYO_STATION } from "./tokyo-landmark-station.ts";
 
 const m2u = (metres: number): number => metres / CITY_UNIT;
 const cycle = (names: readonly (readonly [string, string])[]) => (_floor: number, slot: number): StreetRoom => room(...names[slot % names.length]!);
-
-const TOKYO_STATION: MapLandmark = {
-  noRoofName: true,
-  draw: drawTokyoStation,
-  plan(_map, b, own) {
-    const { u, lo, hi } = orientedBox(b.rings[0] ?? []);
-    return {
-      floors: [own.flat(), [room("meeting", "Tokyo Station Hotel Lobby"), room("office", "Tokyo Station Gallery")]],
-      spare: cycle([["office", "JR Ticket Office"], ["meeting", "Marunouchi Lounge"], ["storage", "Luggage Cloak"], ["office", "Station Master"]]),
-      storeys: 2, eave: m2u(17.5), axis: u, hall: { width: Math.min((hi[1] - lo[1]) * 0.72, 22), through: b.centre },
-      finish: TOKYO_STATION_LOOK.finish, what: "Tatsuno Kingo's 1914 red-brick Marunouchi station hall",
-      fixtures: tokyoStationFixtures,
-    };
-  },
-};
 
 const castleLandmark = (label: string, what: string, kind: "yagura2" | "yagura3" | "gate"): MapLandmark => ({
   noRoofName: true,
