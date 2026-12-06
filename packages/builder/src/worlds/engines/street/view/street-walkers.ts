@@ -14,6 +14,7 @@ import {
   buildCrowdWalkIndex, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
 } from "../layout/street-crowd-placement.ts";
+import { applyGroupFormations } from "../layout/street-group-formation.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -205,7 +206,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         }
       };
 
-      for (const pose of walkers) {
+      const formedWalkers = applyGroupFormations(walkers, scale);
+      for (const pose of formedWalkers) {
         const at = pose.at;
         if (!at || at.length < 3) continue;
         const x = at[0]!, y = at[1]!, z = at[2]!;

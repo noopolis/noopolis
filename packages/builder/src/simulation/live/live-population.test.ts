@@ -76,6 +76,12 @@ for (const city of CITIES) {
     assert.ok(cohorts.length >= 6, `${city.name} has ${cohorts.length} cohorts`);
     const totalCrowd = cohorts.reduce((sum, [, c]) => sum + (c.count ?? 0), 0);
     assert.equal(totalCrowd, city.expectedCrowd);
+    const groupedCohorts = cohorts.filter(([, c]) => c.group_size !== undefined);
+    assert.ok(groupedCohorts.length >= 4, `${city.name} lowers travelGroups to Simfile group_size cohorts (got ${groupedCohorts.length})`);
+    assert.ok(
+      groupedCohorts.some(([, c]) => typeof c.group_size === "object" && c.group_size !== null && "uniform" in c.group_size && c.group_size.uniform[0] >= 10),
+      `${city.name} lowers guided tours to 10..30 group_size cohorts`,
+    );
 
     const plannerUsers = cohorts
       .filter(([, c]) => c.policy && world.policies?.[c.policy]?.estimate === "planner")
@@ -105,6 +111,7 @@ for (const city of CITIES) {
     assert.ok(Math.abs(localMinute - 480) <= 2, `${city.name} reached 08:00 (got minute ${localMinute})`);
 
     const travelling = last.frame.crowd?.travelling ?? 0;
+    const activeGroups = last.frame.crowd?.groups ?? 0;
     const recordedAgents = last.frame.agents.length;
     const ridingEntries = last.sample.transit.filter((t) => t.agent.includes(".") && Boolean(t.service));
     const servicesUsed = [...new Set(ridingEntries.map((t) => t.service).filter(Boolean))].sort();
@@ -113,10 +120,11 @@ for (const city of CITIES) {
       `${city.name} (${totalCrowd}): bytes=${bytes}, cohorts=${cohorts.length}, planner=${plannerUsers}/${totalCrowd}, ` +
       `tick0=${tick0Ms.toFixed(0)}ms, mean=${(totalMs / (city.tickAt0800 + 1)).toFixed(2)}ms/t, ` +
       `rush=${(rushMs / (city.tickAt0800 - rushStart + 1)).toFixed(2)}ms/t, ` +
-      `@08:00 trav=${travelling}, recordedAgents=${recordedAgents}, riders=${ridingEntries.length} [${servicesUsed.join(", ")}]`,
+      `@08:00 trav=${travelling}, groups=${activeGroups}, recordedAgents=${recordedAgents}, riders=${ridingEntries.length} [${servicesUsed.join(", ")}]`,
     );
 
     assert.ok(travelling > 300, `${city.name} crowd travelling at 08:00 (got ${travelling})`);
+    assert.ok(activeGroups > 10, `${city.name} active travel groups at 08:00 (got ${activeGroups})`);
     assert.ok(recordedAgents < 250, `${city.name} keeps recorded frame agents lean under trip_detail=crowd (got ${recordedAgents})`);
     assert.ok(ridingEntries.length > 0, `${city.name} crowd riding city transit at 08:00 (got ${ridingEntries.length})`);
     if (city.realLines) {

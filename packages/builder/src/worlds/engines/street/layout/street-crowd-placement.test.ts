@@ -77,6 +77,36 @@ describe("view-only crowd placement", () => {
     }
   });
 
+  it("places guided tour herds of 10 to 30 behind a flagged guide and families with children", () => {
+    const index = buildCrowdWalkIndex(
+      [edge(0, 0, 120, 0)],
+      [],
+      ["coral", "blue", "green", "gold"],
+      [
+        { kind: "family", weight: 0.4, minSize: 3, maxSize: 5 },
+        { kind: "tour", weight: 0.15, minSize: 10, maxSize: 30, guide: true },
+      ],
+    );
+    const emitted: { id: string; groupSize: number; guide: boolean; child: boolean }[] = [];
+    placeVisibleCrowd({
+      index,
+      bounds: [-10, 130, -20, 20],
+      crowd: { at: {}, travelling: 180 },
+      recordedMoving: 0,
+      seed: "tour-herd",
+      renderTick: 25,
+      residentScale: 0.7,
+      emit: (_x, _y, _z, _h, _s, _g, id, _m, groupSize = 1, guide = false, child = false) => {
+        emitted.push({ id, groupSize, guide, child });
+      },
+    });
+    const guides = emitted.filter((e) => e.guide);
+    const tourMembers = emitted.filter((e) => e.id.startsWith("crowd-tour."));
+    assert.ok(guides.length >= 1, "at least one tour guide with flag is emitted");
+    assert.ok(tourMembers.length >= 10 && tourMembers.length <= 30 * guides.length, `tour herd sized 10..30 per guide (${tourMembers.length})`);
+    assert.ok(emitted.some((e) => e.child && e.groupSize >= 3), "family groups include child figures");
+  });
+
   it("imports neither simulation nor three.js nor DOM modules (structural isolation)", async () => {
     const source = await readFile(new URL("./street-crowd-placement.ts", import.meta.url), "utf8");
     const imports = [...source.matchAll(/from\s+["']([^"']+)["']/gu)].map((m) => m[1]!);

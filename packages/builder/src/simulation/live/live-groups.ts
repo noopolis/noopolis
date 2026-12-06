@@ -143,7 +143,9 @@ export function resolveNamedTravelGroups(
   const groupByActor = new Map<string, string>();
   const alignedTrips = new Map<string, Map<number, { departure: string; mode: string; party: string }>>();
   const usedIds = new Set<string>();
-  const cohesion = round2(Math.max(0.5, 4 * speedScale));
+  // Large enough to clear indoor multi-room and stair corridors at departure/arrival without
+  // deadlocking exclusive doorway gates, while still pacing street walks together.
+  const cohesion = Math.max(24, round2(30 * speedScale));
 
   const tryRegister = (
     preferredId: string,
@@ -236,33 +238,44 @@ export function resolveNamedTravelGroups(
   }
 
   // 3. Colleagues leaving the same non-household workplace together to the same destination.
-  const byWorkDeparture = new Map<string, { person: Person; tripIndex: number; trip: PlannedGroupTrip }[]>();
+  const byWorkRoute = new Map<string, { person: Person; tripIndex: number; trip: PlannedGroupTrip; depMin: number }[]>();
   for (const person of people) {
     if (groupByActor.has(person.id)) continue;
     const trips = plannedByPerson.get(person.id) ?? [];
     trips.forEach((trip, tripIndex) => {
       const originTeam = teamsById.get(trip.from);
       if (!originTeam || isHousehold(originTeam)) return;
-      const bucket = Math.floor(afterStart(trip.departure, startMinute) / 15);
-      const key = `${trip.from}|${trip.to}|${trip.mode.toLowerCase()}|${bucket}`;
-      const list = byWorkDeparture.get(key) ?? [];
-      list.push({ person, tripIndex, trip });
-      byWorkDeparture.set(key, list);
+      const key = `${trip.from}|${trip.to}|${trip.mode.toLowerCase()}`;
+      const list = byWorkRoute.get(key) ?? [];
+      list.push({ person, tripIndex, trip, depMin: afterStart(trip.departure, startMinute) });
+      byWorkRoute.set(key, list);
     });
   }
-  for (const key of [...byWorkDeparture.keys()].sort()) {
-    const entries = (byWorkDeparture.get(key) ?? []).filter((e) => !groupByActor.has(e.person.id));
-    const uniquePeople = [...new Map(entries.map((e) => [e.person.id, e])).values()];
-    if (uniquePeople.length < 2) continue;
-    const leaderEntry = uniquePeople.find((e) => e.person.householdRole === "adult") ?? uniquePeople[0]!;
-    const partyTag = sanitizeGroupId(`${leaderEntry.trip.from}-colleagues`);
-    const align = new Map<string, Map<number, { departure: string; mode: string; party: string }>>();
-    for (const entry of uniquePeople) {
-      const map = new Map<number, { departure: string; mode: string; party: string }>();
-      map.set(entry.tripIndex, { departure: leaderEntry.trip.departure, mode: leaderEntry.trip.mode, party: partyTag });
-      align.set(entry.person.id, map);
+  for (const key of [...byWorkRoute.keys()].sort()) {
+    const sorted = (byWorkRoute.get(key) ?? [])
+      .filter((e) => !groupByActor.has(e.person.id))
+      .sort((a, b) => a.depMin - b.depMin || a.person.id.localeCompare(b.person.id));
+    for (let i = 0; i < sorted.length; ) {
+      const anchor = sorted[i]!;
+      const cluster = [anchor];
+      let j = i + 1;
+      while (j < sorted.length && sorted[j]!.depMin - anchor.depMin <= 15) {
+        cluster.push(sorted[j]!);
+        j++;
+      }
+      i = j;
+      const uniquePeople = [...new Map(cluster.filter((e) => !groupByActor.has(e.person.id)).map((e) => [e.person.id, e])).values()];
+      if (uniquePeople.length < 2) continue;
+      const leaderEntry = uniquePeople.find((e) => e.person.householdRole === "adult") ?? uniquePeople[0]!;
+      const partyTag = sanitizeGroupId(`${leaderEntry.trip.from}-colleagues`);
+      const align = new Map<string, Map<number, { departure: string; mode: string; party: string }>>();
+      for (const entry of uniquePeople) {
+        const map = new Map<number, { departure: string; mode: string; party: string }>();
+        map.set(entry.tripIndex, { departure: leaderEntry.trip.departure, mode: leaderEntry.trip.mode, party: partyTag });
+        align.set(entry.person.id, map);
+      }
+      tryRegister(partyTag, uniquePeople.map((e) => byId.get(e.person.id)!).filter(Boolean), align);
     }
-    tryRegister(partyTag, uniquePeople.map((e) => byId.get(e.person.id)!).filter(Boolean), align);
   }
 
   return { groups, groupByActor, alignedTrips };
