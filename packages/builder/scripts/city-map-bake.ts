@@ -7,13 +7,13 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { cityProjection, parseCityAreas, parseCityDefinition } from "@noopolis/model";
 import {
   MAP_ATTRIBUTION, CITY_MAP_VERSION, CITY_UNIT, BUILDING_USES, COVER_KINDS, MAP_QUANTUM,
-  RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_AREA, WAY_BRIDGE, WAY_KINDS, WAY_ONEWAY, WAY_PASSAGE, WAY_SIDING, WAY_TUNNEL,
-  BARRIER_KINDS, FURNITURE_KINDS, WAY_CYCLE_LANE, WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT, type FurnitureKind,
-  encodeRun, type CityMapFile, type BuildingUse, type CoverKind, type RailKind, type StopKind, type WayKind,
+  RAIL_KINDS, STOP_KINDS, WAY_AREA, WAY_BRIDGE, WAY_KINDS, WAY_ONEWAY, WAY_PASSAGE, WAY_SIDING, WAY_TUNNEL,
+  BARRIER_KINDS, FURNITURE_KINDS, WAY_CYCLE_LANE, WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT,
+  encodeRun, type CityMapFile, type RailKind, type StopKind,
 } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { buildingUse, coverKind, furnitureKind, heights, isWater, layered, metres, roofShape, stopKind, underground, wayKind, type Tags } from "./city-map-tags.ts";
 import { centroid, clipLine, clipPolygon, convexHull, grow, pointInPolygon, signedArea, stitchRings, type P } from "./city-map-geometry.ts";
 
-type Tags = Record<string, string>;
 interface LatLon { lat: number; lon: number }
 interface Member { type: string; ref: number; role: string; geometry?: LatLon[] }
 interface Element { type: "node" | "way" | "relation"; id: number; tags?: Tags; lat?: number; lon?: number;
@@ -73,45 +73,6 @@ const nameOf = (name: string | undefined): number => {
   return index;
 };
 const ccw = (points: P[], outer: boolean): P[] => (signedArea(points) > 0) === outer ? points : [...points].reverse();
-const metres = (value: string | undefined): number | undefined => {
-  const parsed = Number.parseFloat((value ?? "").replace(",", "."));
-  return Number.isFinite(parsed) ? parsed : undefined;
-};
-
-function buildingUse(t: Tags): BuildingUse {
-  const b = t["building"] ?? t["building:part"] ?? "";
-  if (b === "houseboat" || b === "boat" || b === "ship") return "houseboat";
-  if (["church", "chapel", "cathedral", "synagogue", "mosque"].includes(b) || t["amenity"] === "place_of_worship") return "church";
-  if (b === "train_station" || b === "transportation") return "station";
-  if (["ruins", "construction"].includes(b)) return "ruin";
-  if (["public", "civic", "government", "school", "university", "college", "museum", "hospital", "kindergarten",
-    "fire_station", "library", "theatre"].includes(b) || t["historic"] === "castle") return "civic";
-  if (["commercial", "retail", "office", "hotel", "kiosk", "supermarket"].includes(b)) return "shop";
-  if (["industrial", "service", "shed", "garage", "garages", "roof", "warehouse", "greenhouse", "parking"].includes(b)) return "works";
-  return "house";
-}
-function roofShape(t: Tags): number {
-  const shape = (t["roof:shape"] ?? "").replace("half-hipped", "hipped").replace("quadruple_saltbox", "hipped");
-  const index = ROOF_SHAPES.indexOf(shape as never);
-  return index < 0 ? 0 : index;
-}
-function heights(t: Tags, use: BuildingUse, areaUnits = 0, hasCourtyard = false, aspect = 1, seed = 0): [top: number, base: number] {
-  const levels = metres(t["building:levels"]), roofLevels = metres(t["roof:levels"]) ?? 0;
-  let fallback = use === "houseboat" ? 3 : use === "works" ? 5 : use === "church" ? 22 : use === "station" ? 15 : 12;
-  if (metres(t["height"]) === undefined && levels === undefined && (use === "house" || use === "shop" || use === "civic")) {
-    const sqm = areaUnits * CITY_UNIT * CITY_UNIT;
-    const step = (seed % 5) * 0.9;
-    if (use === "civic") fallback = 16 + (seed % 4) * 1.2;
-    else if (sqm < 25) fallback = 4.5 + (seed % 3) * 0.8;
-    else if (hasCourtyard || sqm >= 340) fallback = 17 + (seed % 5) * 1.2;
-    else if (sqm <= 85 && aspect <= 1.6 && seed % 4 === 0) fallback = 16 + (seed % 5) * 1.4;
-    else fallback = 11 + step;
-  }
-  const top = metres(t["height"]) ?? (levels !== undefined ? (levels + roofLevels) * 3.1 + 1 : fallback);
-  const minLevel = metres(t["building:min_level"]);
-  const base = metres(t["min_height"]) ?? (minLevel !== undefined ? minLevel * 3.1 : t["building"] === "roof" ? Math.max(0, top - 1) : 0);
-  return [Math.round(top * 10), Math.round(Math.min(base, top - .5) * 10)];
-}
 
 const file: CityMapFile = {
   version: CITY_MAP_VERSION, attribution: MAP_ATTRIBUTION, unit: CITY_UNIT, origin: city.map.origin,
@@ -127,10 +88,6 @@ encodeRun(outline, file.outline);
 
 // Buildings. An outline with parts (Simple 3D Buildings) is kept as an undrawn outline that carries the name, and
 // its parts draw it, so a church shows its tower and the station its halls.
-// A building under the street (a metro station's hall) is left out: drawn, it would stand over the houses above it.
-// Above-ground buildings that also declare underground levels (like Firenze SMN) are kept.
-const underground = (t: Tags): boolean =>
-  (t["location"] === "underground" && !((metres(t["building:levels"]) ?? 0) > 0)) || (Number.parseInt(t["layer"] ?? "0", 10) || 0) < 0;
 const parts = all.filter((e) => e.tags?.["building:part"] && e.tags["building:part"] !== "no" && closed(e) && !underground(e.tags));
 const shells = all.filter((e) => e.tags?.["building"] && e.tags["building"] !== "no" && !e.tags["building:part"] && !underground(e.tags));
 // Named bridges that carry unnamed buildings (like Ponte Vecchio's shops) become the outline owning those buildings.
@@ -210,26 +167,8 @@ function pushArea(rings: number[], e: Element): boolean {
   }
   return pushed;
 }
-const isWater = (t: Tags): boolean => t["natural"] === "water" || t["waterway"] === "riverbank" || t["landuse"] === "basin";
 for (const e of all) if (e.tags && e.type !== "node" && isWater(e.tags)) pushArea(file.water.rings, e);
 
-function coverKind(t: Tags): CoverKind | null {
-  if (t["building"] || isWater(t)) return null;
-  if (t["man_made"] === "bridge") return "bridge";
-  if (t["man_made"] === "pier") return "pier";
-  if (t["railway"] === "platform" || t["public_transport"] === "platform") return "platform";
-  if (t["place"] === "square" || t["area:highway"] || (t["highway"] === "pedestrian" && t["area"] === "yes")) return "square";
-  if (t["amenity"] === "parking" && (t["parking"] ?? "surface") === "surface") return "parking";
-  if (t["leisure"] === "playground") return "playground";
-  if (t["leisure"] === "pitch") return "pitch";
-  if (t["landuse"] === "flowerbed" || t["man_made"] === "planter") return "flowerbed";
-  if (t["landuse"] === "forest" || ["wood", "scrub", "shrubbery"].includes(t["natural"] ?? "")) return "trees";
-  if (t["leisure"] === "garden") return "garden";
-  if (["park", "dog_park"].includes(t["leisure"] ?? "") || ["grass", "meadow", "village_green", "recreation_ground"].includes(t["landuse"] ?? "") ||
-    t["natural"] === "grassland") return "grass";
-  if (t["landuse"] === "construction") return "construction";
-  return null;
-}
 const covers = all.flatMap((e) => {
   const kind = e.tags && e.type !== "node" ? coverKind(e.tags) : null;
   return kind && (e.type === "relation" || closed(e)) ? [{ e, kind: COVER_KINDS.indexOf(kind) }] : [];
@@ -280,19 +219,6 @@ for (const e of all) {
 }
 
 // Ways and rails, cut to the outline.
-function wayKind(t: Tags): WayKind | null {
-  const h = t["highway"] ?? "";
-  if (/^(trunk|primary|secondary|tertiary)(_link)?$/.test(h)) return "main";
-  if (["residential", "unclassified", "living_street"].includes(h)) return "street";
-  if (h === "service") return "service";
-  if (h === "pedestrian") return "pedestrian";
-  if (["footway", "path", "track", "bridleway"].includes(h)) return "footway";
-  if (h === "steps") return "steps";
-  if (h === "cycleway") return "cycleway";
-  if (h === "busway") return "busway";
-  return null;
-}
-const layered = (t: Tags): number => Math.max(-3, Math.min(3, Number.parseInt(t["layer"] ?? "0", 10) || 0));
 for (const e of all) {
   const kind = e.type === "way" && e.tags && !e.tags["indoor"] && e.tags["area"] !== "yes" ? wayKind(e.tags) : null;
   if (!kind) continue;
@@ -346,14 +272,6 @@ for (const e of all) {
 encodeRun(trees.filter(within).sort((a, b) => a[1] - b[1] || a[0] - b[0]), file.trees);
 
 // Stops: one per name and kind, at the mean of its mapped positions.
-function stopKind(t: Tags): StopKind | null {
-  if (t["railway"] === "station" && t["station"] === "subway") return "metro";
-  if (t["railway"] === "station" || t["railway"] === "halt") return "station";
-  if (t["railway"] === "tram_stop") return "tram";
-  if (t["highway"] === "bus_stop") return "bus";
-  if (t["amenity"] === "ferry_terminal") return "ferry";
-  return null;
-}
 const stops = new Map<string, { kind: StopKind; name: string; points: P[] }>();
 for (const e of all) {
   const kind = e.type === "node" && e.tags?.["name"] ? stopKind(e.tags) : null;
@@ -371,12 +289,6 @@ for (const stop of [...stops.values()].sort((a, b) => a.name.localeCompare(b.nam
 }
 
 // Street furniture and land barriers.
-function furnitureKind(t: Tags): number {
-  const kind: FurnitureKind | null = t["highway"] === "street_lamp" ? "lamp" : t["amenity"] === "bench" ? "bench" :
-    t["barrier"] === "bollard" ? "bollard" : t["amenity"] === "bicycle_parking" ? "bike-rack" : t["amenity"] === "waste_basket" ? "bin" :
-    t["highway"] === "crossing" ? "crossing" : t["highway"] === "traffic_signals" ? "signals" : null;
-  return kind ? FURNITURE_KINDS.indexOf(kind) : -1;
-}
 const furniture: { kind: number; at: P }[] = [];
 for (const e of all) {
   const kind = e.type === "node" && e.tags ? furnitureKind(e.tags) : -1, at = kind >= 0 ? project(e as LatLon) : null;
