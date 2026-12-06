@@ -20,6 +20,7 @@ import { spareRoom } from "./city-map-rooms.ts";
 import { mainNetwork, simplifiedWays, strongNetwork } from "./city-map-simplify.ts";
 import { mapSites, stopGroups, type MapSite } from "./city-map-sites.ts";
 import { tramLine } from "./city-map-trams.ts";
+import { resolveCityTransit } from "./city-transit-hubs.ts";
 import { cityOfProject, type City } from "./city-registry.ts";
 import { packNetwork, unpackNetwork, type PackedNetwork } from "./street-network.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
@@ -236,9 +237,17 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
   }
 
   const { transport } = city.definition, arrival = city.arrival;
-  const trams = transport.tram ? tramLine(map, [...sites.values()], walks, walkPins) : null;
-  const buses = transport.bus ? busStops(map, rideWays, [...sites.values()], walks, busDrives, walkPins, roadPins) : [];
-  const stops = [...buses, ...trams?.stops ?? []];
+  const realTransit = resolveCityTransit(project);
+  let trams: ReturnType<typeof tramLine> = null;
+  let stops: MapStopPin[] = [];
+  if (realTransit) {
+    // Pin every real station hub onto the walk network so every door connects to every transit stop.
+    for (const hub of realTransit.hubs) pinWalk(hub.at);
+  } else {
+    trams = transport.tram ? tramLine(map, [...sites.values()], walks, walkPins) : null;
+    const buses = transport.bus ? busStops(map, rideWays, [...sites.values()], walks, busDrives, walkPins, roadPins) : [];
+    stops = [...buses, ...trams?.stops ?? []];
+  }
   const gateCurb = pinWalk(arrival)!, gateRide = pinRoad(arrival);
   const gate: MapAccess = { id: project.id, door: [gateCurb.at[0], WALK_Y, gateCurb.at[1]], curb: gateCurb.at, ...(gateRide && { ride: gateRide }) };
   const network = mapNetwork({ id: project.id, ways, rideWays, doors, stops, gate, walkPins, roadPins, ...(trams && { track: trams.track }) });

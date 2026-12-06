@@ -87,17 +87,23 @@ function bindPlaceWalkNodes(
   if (!nodes?.length || !links?.length || !streets) return;
   const component = largestWalkComponent(links);
   if (!component.length) return;
+  const used = new Set<number>();
+  for (const place of Object.values(world.places ?? {})) {
+    if (typeof place.at === "number") used.add(place.at);
+  }
   for (const placeId of usedPlaces) {
     const place = world.places?.[placeId];
     if (!place || place.at !== undefined) continue;
     const anchor = session.anchors?.[placeId] || placeId;
     const located = streets.locate(anchor, "");
-    const target = located.door ?? located.at;
+    const building = streets.city.buildings?.get(anchor);
+    const target = located.door ?? located.at ?? building?.entrance ?? building?.stay ?? building?.anchor;
     if (!Array.isArray(target) || target.length < 3) continue;
     const [tx = 0, ty = 0, tz = 0] = target;
-    let bestNode = component[0];
+    let bestNode: number | undefined;
     let bestDist = Infinity;
     for (const nodeIdx of component) {
+      if (used.has(nodeIdx)) continue;
       const pose = nodes[nodeIdx];
       if (!pose) continue;
       const dx = (pose[0] ?? 0) - tx, dy = (pose[1] ?? 0) - ty, dz = (pose[2] ?? 0) - tz;
@@ -107,7 +113,10 @@ function bindPlaceWalkNodes(
         bestNode = nodeIdx;
       }
     }
-    if (bestNode !== undefined) place.at = bestNode;
+    if (bestNode !== undefined) {
+      place.at = bestNode;
+      used.add(bestNode);
+    }
   }
 }
 

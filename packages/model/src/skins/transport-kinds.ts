@@ -55,7 +55,9 @@ export function transportKindOf(mode: unknown): TransportKindId | undefined {
 }
 
 /** The transport kinds a city's public transport setting runs: explicit lines, or legacy buses and rail. */
-export function serviceKinds(service: { lines?: readonly { mode?: string }[]; buses?: unknown; rail?: { mode?: string } } | undefined): TransportKindId[] {
+export function serviceKinds(
+  service: { lines?: readonly { mode?: string | undefined }[] | undefined; buses?: unknown; rail?: { mode?: string | undefined } | undefined } | undefined,
+): TransportKindId[] {
   const kinds: TransportKindId[] = [];
   const add = (kind: TransportKindId | undefined): void => {
     if (kind && !kinds.includes(kind)) kinds.push(kind);

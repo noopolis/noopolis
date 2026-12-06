@@ -12,13 +12,22 @@ import {
 } from "../engines/street/layout/street-paths-context.ts";
 import type { StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter } from "../engines/street/layout/street-paths-context.ts";
 import { cityOfLayout } from "../engines/street/layout/city-registry.ts";
+import { cityTransitSpecs, resolveCityTransit } from "../engines/street/layout/city-transit-hubs.ts";
+import {
+  installCityTransitLines,
+  type SessionTransitHubMeta,
+  type SessionTransitLineMeta,
+} from "../engines/street/layout/city-transit-lower.ts";
 import { transitCapacity as capacity } from "../engines/street/layout/street-transit-capacity.ts";
 import type { TransitCapacity } from "../engines/street/layout/street-transit-capacity.ts";
 import { plottedLandGrounded as landGrounded, type PlottedCity } from "../engines/street/layout/street-transit-hub.ts";
 import { robotHardware as hardware, type RobotHardware } from "../shared/layout/robot-hardware.ts";
 import { wheelZoomStep as zoomStep } from "../shared/layout/zoom.ts";
 
-export type { StreetScene, StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter, TransitCapacity };
+export type {
+  StreetScene, StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter, TransitCapacity,
+  SessionTransitLineMeta, SessionTransitHubMeta,
+};
 
 type SceneBuilder = (project: Society, furniture?: boolean, includeDistricts?: boolean) => StreetScene;
 
@@ -42,6 +51,9 @@ export const streetLayoutHeavy: (project: Society) => boolean = layoutHeavy;
 export const streetLayoutParts: (project: Society) => Iterable<StreetLayoutPart> = layoutParts;
 export const adoptStreetLayoutPart: (project: Society, part: StreetLayoutPart) => void = adoptPart;
 export const transitCapacity: (project: Society, streets?: StreetContext | null) => TransitCapacity = capacity;
+export const cityTransitLineSpecs: typeof cityTransitSpecs = cityTransitSpecs;
+export const hasCityTransitLines = (project: Society): boolean => !!resolveCityTransit(project);
+export const installCityTransit: typeof installCityTransitLines = installCityTransitLines;
 export const plottedLandGrounded: (city: PlottedCity) => boolean = landGrounded;
 export const installPedestrianNavigation: typeof pedestrians = pedestrians;
 // The seeded robot hardware (colors, parts) of one person.

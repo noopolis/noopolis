@@ -178,8 +178,10 @@
         "replan": true,
         "modes": {
           "walk": 1,
-          "tram": 1.8,
-          "bus": 1.4
+          "train": 2.2,
+          "subway": 2.2,
+          "tram": 2.1,
+          "bus": 1.7
         }
       },
       {

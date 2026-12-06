@@ -20,7 +20,7 @@ export interface BakedTransitStop {
   id: string;
   name: string;
   /** Scene coordinates [x, z] in CITY_UNIT, quantised to 1/MAP_QUANTUM. */
-  at: [number, number];
+  at: readonly number[];
   /** Optional platform/stop dwell override in seconds. */
   dwellSeconds?: number | undefined;
 }
@@ -29,7 +29,7 @@ export interface BakedTransitLine {
   id: string;
   ref: string;
   name: string;
-  mode: BakedTransitMode;
+  mode: string;
   colour: string;
   operator?: string | undefined;
   /** True when this alignment runs in tunnel inside the city extent. */
@@ -50,11 +50,20 @@ export interface CityTransitFile {
   attribution: string;
   city: string;
   unit: number;
-  origin: readonly [number, number];
+  origin: readonly number[];
   lines: BakedTransitLine[];
 }
 
-export interface DecodedTransitLine extends Omit<BakedTransitLine, "path"> {
+export interface DecodedTransitStop {
+  id: string;
+  name: string;
+  at: [number, number];
+  dwellSeconds?: number | undefined;
+}
+
+export interface DecodedTransitLine extends Omit<BakedTransitLine, "path" | "stops" | "mode"> {
+  mode: BakedTransitMode;
+  stops: DecodedTransitStop[];
   points: [number, number][];
 }
 
@@ -69,9 +78,22 @@ export function decodeCityTransit(file: CityTransitFile): CityTransit {
   return {
     city: file.city,
     attribution: file.attribution,
-    lines: file.lines.map((line) => ({
-      ...line,
-      points: decodeRuns(line.path)[0] ?? line.stops.map((s) => s.at),
-    })),
+    lines: file.lines.map((line) => {
+      const stops: DecodedTransitStop[] = line.stops.map((s) => ({
+        id: s.id,
+        name: s.name,
+        at: [s.at[0] ?? 0, s.at[1] ?? 0],
+        ...(s.dwellSeconds !== undefined ? { dwellSeconds: s.dwellSeconds } : {}),
+      }));
+      const mode: BakedTransitMode = (BAKED_TRANSIT_MODES as readonly string[]).includes(line.mode)
+        ? (line.mode as BakedTransitMode)
+        : "bus";
+      return {
+        ...line,
+        mode,
+        stops,
+        points: decodeRuns(line.path)[0] ?? stops.map((s) => s.at),
+      };
+    }),
   };
 }

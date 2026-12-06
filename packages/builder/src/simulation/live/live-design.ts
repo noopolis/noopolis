@@ -2,9 +2,13 @@ import { civicDecisions, installCivicVariables, projectBehavior, readPublicTrans
   installRoadChanges, navigationCorridorClasses, resolvedCorridorTable, roadSections, streetWorldSource, upgradeSimfileSource } from "@noopolis/model";
 import type { ProjectFiles, PublicTransport, Society } from "@noopolis/model";
 import { parse } from "yaml";
-import { behaviors, installStreetService, installTransitServices, installStreetNavigation, installPedestrianNavigation } from "../../worlds/contract/index.ts";
+import {
+  behaviors, hasCityTransitLines, installCityTransit, installStreetService, installTransitServices,
+  installStreetNavigation, installPedestrianNavigation,
+} from "../../worlds/contract/index.ts";
 import { installStreetClearance } from "./street-clearance.ts";
 import { addPopulationPresence, sourceWithPopulation } from "./world-population-presence.ts";
+import { installResidentGoals, prepareGoalWorld } from "./live-goals.ts";
 import { installPopulationCohorts } from "./live-population.ts";
 import { addRoutines, decisionChoices, restoreParking } from "./live-routines.ts";
 import type { LiveDecision, LiveWorld } from "./live-routines.ts";
@@ -14,8 +18,20 @@ import type { SessionSettings, SessionTransport } from "./live-types.ts";
 const pretty = (value: unknown): string => JSON.stringify(value, null, 2) + "\n";
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 
-// readPublicTransport admits only a bus count and a train or tram line.
-function sessionTransport({ buses, rail }: PublicTransport): SessionTransport {
+// Preserves explicit real lines, or legacy bus count and rail mode.
+// When a project with `lines` is relocated to a world without baked real lines, synthesize
+// legacy bus/rail flags from its modes so grid and unconverted worlds still run transit.
+function sessionTransport({ lines, buses, rail }: PublicTransport, realLines: boolean): SessionTransport {
+  if (lines?.length) {
+    if (realLines) return { lines };
+    const hasBus = lines.some((l) => l.mode === "bus");
+    const hasTram = lines.some((l) => l.mode === "tram");
+    const hasRail = hasTram || lines.some((l) => l.mode === "train" || l.mode === "subway");
+    return {
+      ...(hasBus && { buses: {} }),
+      ...(hasRail && { rail: { mode: hasTram ? "tram" : "train" } }),
+    };
+  }
   const mode = rail?.mode;
   return { ...(buses && { buses: buses.count === undefined ? {} : { count: buses.count } }),
     ...((mode === "train" || mode === "tram") && { rail: { mode } }) };
@@ -45,13 +61,16 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
   const decisions: LiveDecision[] = structuredClone(project.liveDecisions || []);
   const behavior = projectBehavior(project, behaviors.preset);
   const getStreets = liveStreets(project);
+  const realTransit = !authored && hasCityTransitLines(project);
   let timing = { startMinute: world.variables?.local_minute?.initial ?? 0, ticks: 30 };
   if (worldOnly) {
     if (Object.keys(world.presence || {}).length || simfileAgentIds(world).length || decisions.length)
       throw Error("Add the agents named in this simulation to start their session.");
     if (world.spawnfile && !["./Spawnfile", "Spawnfile", "."].includes(world.spawnfile)) throw Error("Open the linked Spawnfile to include its agents.");
     delete world.spawnfile;
-  } else if (!authored) timing = addRoutines(project, world, decisions, warnings, behavior, getStreets);
+  } else if (!authored) {
+    timing = realTransit ? prepareGoalWorld(project, world) : addRoutines(project, world, decisions, warnings, behavior, getStreets);
+  }
   const addedPopulation = authored && !worldOnly && addPopulationPresence(project, world);
   const installedStreetService = installStreetService(project.liveSession ? { liveSession: project.liveSession } : {}, world);
   if (path !== "Simfile") world.spawnfile = "../" + (world.spawnfile || "Spawnfile").replace(/^\.\//, "");
@@ -80,7 +99,7 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
     warnings,
   };
   const transport = readPublicTransport(project);
-  if (transport) session.publicTransport = sessionTransport(transport);
+  if (transport) session.publicTransport = sessionTransport(transport, realTransit);
   const forecast = forecastState(project, world).forecast;
   const lighting = daylightState(world, session.startMinute);
   const environment = {
@@ -109,10 +128,16 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
   if (settings.checks?.length) session.checks = settings.checks;
   if (authored && settings.parking) session.parking = structuredClone(settings.parking) as Record<string, Record<string, string>>;
   if (authored && !worldOnly) restoreParking(world, session, getStreets);
-  const hasClearance = !worldOnly && installStreetClearance(project, world, session, getStreets);
-  const hasService = installTransitServices(world, session, getStreets, () => tickMinutes(world.clock), authored, behavior);
+  const hasClearance = !worldOnly && !realTransit && installStreetClearance(project, world, session, getStreets);
+  const hasService = realTransit
+    ? false
+    : installTransitServices(world, session, getStreets, () => tickMinutes(world.clock), authored, behavior);
   const hasNavigation = installStreetNavigation(world, session, getStreets, authored, !!session.publicTransport && hasService);
-  const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
+  const hasRealTransit = realTransit && installCityTransit(
+    project, world, session, getStreets()?.city.residentScale ?? 1, tickMinutes(world.clock),
+  );
+  const hasPedestrian = !authored && !worldOnly && !realTransit && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
+  const hasResidentGoals = realTransit && !worldOnly && installResidentGoals(project, world, session, getStreets);
   const hasPopulation = !authored && installPopulationCohorts(project, world, session, getStreets);
   if (world.navigation) {
     const paths = getStreets()?.city.streetPaths;
@@ -125,7 +150,7 @@ export function liveSessionFiles(project: Society, projectFiles: Readonly<Projec
     if (classes.length) session.corridors = resolvedCorridorTable(classes, behavior);
   }
   const roadsChanged = installRoadChanges(world, session, settings.roadChanges);
-  const rebuildSource = path !== "Simfile" || worldOnly || civicChanged || installedStreetService || hasClearance || hasService || hasNavigation || hasPedestrian || hasPopulation || roadsChanged;
+  const rebuildSource = path !== "Simfile" || worldOnly || civicChanged || installedStreetService || hasClearance || hasService || hasNavigation || hasPedestrian || hasRealTransit || hasResidentGoals || hasPopulation || roadsChanged;
   const outputSource = rebuildSource ? streetWorldSource(world) : addedPopulation && sourceWithPopulation(source, addedPopulation);
   return {
     ...(outputSource && { [path]: outputSource }),

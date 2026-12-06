@@ -15,6 +15,7 @@ export type StreetSite = StreetAnchor | { siteId?: string | undefined; offstage?
 interface LiveStreetParts {
   city: {
     residentScale?: number;
+    buildings?: Map<string, { entrance?: number[] | undefined; stay?: number[] | undefined; anchor?: number[] | undefined }>;
     streetPaths: { parking?: Map<string, ParkingSlot>; roads?: StreetSection[]; walkways?: StreetSection[] };
   };
   router: {

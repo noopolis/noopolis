@@ -8,55 +8,225 @@
   "climate": "amsterdam",
   "timeZone": "Europe/Amsterdam",
   "map": {
-    "origin": [52.3731, 4.8929],
-    "fetch": [
-      [52.355, 4.872, 52.3625, 4.9], [52.3625, 4.872, 52.37, 4.9], [52.37, 4.872, 52.385, 4.9],
-      [52.355, 4.9, 52.37, 4.928], [52.37, 4.9, 52.385, 4.928]
+    "origin": [
+      52.3731,
+      4.8929
     ],
-    "clip": { "hull": { "waterways": ["Singelgracht", "Lijnbaansgracht"], "points": [[52.3812, 4.88], [52.3812, 4.915]], "grow": 18 } },
+    "fetch": [
+      [
+        52.355,
+        4.872,
+        52.3625,
+        4.9
+      ],
+      [
+        52.3625,
+        4.872,
+        52.37,
+        4.9
+      ],
+      [
+        52.37,
+        4.872,
+        52.385,
+        4.9
+      ],
+      [
+        52.355,
+        4.9,
+        52.37,
+        4.928
+      ],
+      [
+        52.37,
+        4.9,
+        52.385,
+        4.928
+      ]
+    ],
+    "clip": {
+      "hull": {
+        "waterways": [
+          "Singelgracht",
+          "Lijnbaansgracht"
+        ],
+        "points": [
+          [
+            52.3812,
+            4.88
+          ],
+          [
+            52.3812,
+            4.915
+          ]
+        ],
+        "grow": 18
+      }
+    },
     "maxBytes": 3000000
   },
-  "arrival": [52.377888, 4.900451],
-  "numbering": [52.381727, 4.8929],
+  "arrival": [
+    52.377888,
+    4.900451
+  ],
+  "numbering": [
+    52.381727,
+    4.8929
+  ],
   "quarters": [
-    [52.375688, 4.879492], [52.370512, 4.885843], [52.373531, 4.897487], [52.375688, 4.892194],
-    [52.36663, 4.911248], [52.369218, 4.90278], [52.364041, 4.888666], [52.363179, 4.898193]
+    [
+      52.375688,
+      4.879492
+    ],
+    [
+      52.370512,
+      4.885843
+    ],
+    [
+      52.373531,
+      4.897487
+    ],
+    [
+      52.375688,
+      4.892194
+    ],
+    [
+      52.36663,
+      4.911248
+    ],
+    [
+      52.369218,
+      4.90278
+    ],
+    [
+      52.364041,
+      4.888666
+    ],
+    [
+      52.363179,
+      4.898193
+    ]
   ],
   "labels": {
-    "aliases": { "Nationale Opera en Ballet": "Stopera · Stadhuis en Opera" },
+    "aliases": {
+      "Nationale Opera en Ballet": "Stopera · Stadhuis en Opera"
+    },
     "skip": "^(gebouw|parking|uva)\\b|\\d{3}|hilton|hotel"
   },
   "anchors": {
-    "oude-kerk": { "building": "Oude Kerk" },
-    "cafe-t-mandje": { "street": "Zeedijk", "number": 63 },
-    "zeedijk-press": { "street": "Zeedijk", "number": 40 },
-    "warmoesstraat-care": { "street": "Warmoesstraat", "number": 100 },
-    "stadhuis": { "building": "Koninklijk Paleis" },
-    "gvb-dispatch": { "street": "Prins Hendrikkade", "number": 20 },
-    "kalverstraat-market": { "street": "Kalverstraat", "number": 20 },
-    "dam-square": { "cover": "Dam" },
-    "herengracht-bank": { "street": "Herengracht", "number": 300 },
-    "keizersgracht-filmhuis": { "street": "Keizersgracht", "number": 320 },
-    "reestraat-bakery": { "street": "Reestraat", "number": 10 },
-    "prinsengracht-school": { "street": "Prinsengracht", "number": 300 },
-    "noordermarkt": { "street": "Noordermarkt", "number": 20 },
-    "brouwersgracht-fietsen": { "street": "Brouwersgracht", "number": 100 },
-    "jordaan-school": { "street": "Elandsstraat", "number": 40 },
-    "karthuizer-hofje": { "building": "Karthuizerhof" },
-    "hortus-botanicus": { "cover": "Hortus Botanicus" },
-    "plantage-library": { "street": "Plantage Middenlaan", "number": 30 },
-    "artis-hall": { "building": "oude hoofdgebouw Artis" },
-    "plantage-clinic": { "street": "Plantage Middenlaan", "number": 60 }
+    "oude-kerk": {
+      "building": "Oude Kerk"
+    },
+    "cafe-t-mandje": {
+      "street": "Zeedijk",
+      "number": 63
+    },
+    "zeedijk-press": {
+      "street": "Zeedijk",
+      "number": 40
+    },
+    "warmoesstraat-care": {
+      "street": "Warmoesstraat",
+      "number": 100
+    },
+    "stadhuis": {
+      "building": "Koninklijk Paleis"
+    },
+    "gvb-dispatch": {
+      "street": "Prins Hendrikkade",
+      "number": 20
+    },
+    "kalverstraat-market": {
+      "street": "Kalverstraat",
+      "number": 20
+    },
+    "dam-square": {
+      "cover": "Dam"
+    },
+    "herengracht-bank": {
+      "street": "Herengracht",
+      "number": 300
+    },
+    "keizersgracht-filmhuis": {
+      "street": "Keizersgracht",
+      "number": 320
+    },
+    "reestraat-bakery": {
+      "street": "Reestraat",
+      "number": 10
+    },
+    "prinsengracht-school": {
+      "street": "Prinsengracht",
+      "number": 300
+    },
+    "noordermarkt": {
+      "street": "Noordermarkt",
+      "number": 20
+    },
+    "brouwersgracht-fietsen": {
+      "street": "Brouwersgracht",
+      "number": 100
+    },
+    "jordaan-school": {
+      "street": "Elandsstraat",
+      "number": 40
+    },
+    "karthuizer-hofje": {
+      "building": "Karthuizerhof"
+    },
+    "hortus-botanicus": {
+      "cover": "Hortus Botanicus"
+    },
+    "plantage-library": {
+      "street": "Plantage Middenlaan",
+      "number": 30
+    },
+    "artis-hall": {
+      "building": "oude hoofdgebouw Artis"
+    },
+    "plantage-clinic": {
+      "street": "Plantage Middenlaan",
+      "number": 60
+    }
   },
   "typologies": [
-    { "id": "canal", "program": "narrow-house", "when": { "builtBefore": 1860 },
-      "what": "A canal house: front and back rooms en suite, bedrooms above and the attic under the roof" },
-    { "id": "portiek", "program": "flats", "when": { "builtFrom": 1860, "builtBefore": 1915 },
-      "what": "Portiek flats, one a floor off the common stair" },
-    { "id": "amsterdam-school", "program": "flats", "shower": true, "when": { "builtFrom": 1915, "builtBefore": 1940 },
-      "what": "Amsterdam School flats, one a floor" },
-    { "id": "canal", "program": "narrow-house", "when": { "yearUnknown": true, "maxWidth": 10.08, "minDepthRatio": 1.4 },
-      "what": "A canal house: front and back rooms en suite, bedrooms above and the attic under the roof" }
+    {
+      "id": "canal",
+      "program": "narrow-house",
+      "when": {
+        "builtBefore": 1860
+      },
+      "what": "A canal house: front and back rooms en suite, bedrooms above and the attic under the roof"
+    },
+    {
+      "id": "portiek",
+      "program": "flats",
+      "when": {
+        "builtFrom": 1860,
+        "builtBefore": 1915
+      },
+      "what": "Portiek flats, one a floor off the common stair"
+    },
+    {
+      "id": "amsterdam-school",
+      "program": "flats",
+      "shower": true,
+      "when": {
+        "builtFrom": 1915,
+        "builtBefore": 1940
+      },
+      "what": "Amsterdam School flats, one a floor"
+    },
+    {
+      "id": "canal",
+      "program": "narrow-house",
+      "when": {
+        "yearUnknown": true,
+        "maxWidth": 10.08,
+        "minDepthRatio": 1.4
+      },
+      "what": "A canal house: front and back rooms en suite, bedrooms above and the attic under the roof"
+    }
   ],
   "landmarks": {
     "oude-kerk": "amsterdam/oude-kerk",
@@ -68,30 +238,672 @@
     "tram": true,
     "bus": true,
     "trains": {
-      "from": [52.3731, 4.890783],
-      "to": [52.3731, 4.907719],
+      "from": [
+        52.3731,
+        4.890783
+      ],
+      "to": [
+        52.3731,
+        4.907719
+      ],
       "count": 3,
       "headway": 120,
       "rotations": [
-        ["intercity", "high-speed", "intercity", "sprinter"],
-        ["sprinter", "intercity", "high-speed", "intercity"],
-        ["intercity", "sprinter", "intercity", "high-speed"]
+        [
+          "intercity",
+          "high-speed",
+          "intercity",
+          "sprinter"
+        ],
+        [
+          "sprinter",
+          "intercity",
+          "high-speed",
+          "intercity"
+        ],
+        [
+          "intercity",
+          "sprinter",
+          "intercity",
+          "high-speed"
+        ]
       ]
-    }
+    },
+    "lines": [
+      {
+        "id": "tram-2",
+        "name": "GVB Tram 2",
+        "ref": "2",
+        "mode": "tram",
+        "colour": "#FFBF00",
+        "operator": "GVB",
+        "stops": [
+          {
+            "id": "centraal-station",
+            "name": "Centraal Station"
+          },
+          {
+            "id": "nieuwezijds-kolk",
+            "name": "Nieuwezijds Kolk"
+          },
+          {
+            "id": "dam",
+            "name": "Dam"
+          },
+          {
+            "id": "paleisstraat",
+            "name": "Paleisstraat"
+          },
+          {
+            "id": "koningsplein",
+            "name": "Koningsplein"
+          },
+          {
+            "id": "keizersgracht",
+            "name": "Keizersgracht"
+          },
+          {
+            "id": "prinsengracht",
+            "name": "Prinsengracht"
+          },
+          {
+            "id": "leidseplein",
+            "name": "Leidseplein"
+          }
+        ],
+        "headway": {
+          "peak": 8,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "tram",
+        "capacity": 160
+      },
+      {
+        "id": "tram-4",
+        "name": "GVB Tram 4",
+        "ref": "4",
+        "mode": "tram",
+        "colour": "#FF0000",
+        "operator": "GVB",
+        "stops": [
+          {
+            "id": "centraal-station",
+            "name": "Centraal Station"
+          },
+          {
+            "id": "dam",
+            "name": "Dam"
+          },
+          {
+            "id": "rokin",
+            "name": "Rokin"
+          },
+          {
+            "id": "rembrandtplein",
+            "name": "Rembrandtplein"
+          },
+          {
+            "id": "keizersgracht",
+            "name": "Keizersgracht"
+          },
+          {
+            "id": "prinsengracht",
+            "name": "Prinsengracht"
+          },
+          {
+            "id": "frederiksplein",
+            "name": "Frederiksplein"
+          }
+        ],
+        "headway": {
+          "peak": 8,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "tram",
+        "capacity": 160
+      },
+      {
+        "id": "tram-5",
+        "name": "GVB Tram 5",
+        "ref": "5",
+        "mode": "tram",
+        "colour": "#FF7F00",
+        "operator": "GVB",
+        "stops": [
+          {
+            "id": "leidseplein",
+            "name": "Leidseplein"
+          },
+          {
+            "id": "elandsgracht",
+            "name": "Elandsgracht"
+          },
+          {
+            "id": "rozengracht",
+            "name": "Rozengracht"
+          },
+          {
+            "id": "bloemgracht",
+            "name": "Bloemgracht"
+          },
+          {
+            "id": "marnixplein",
+            "name": "Marnixplein"
+          },
+          {
+            "id": "nassaukade",
+            "name": "Nassaukade"
+          }
+        ],
+        "headway": {
+          "peak": 8,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "tram",
+        "capacity": 160
+      },
+      {
+        "id": "tram-12",
+        "name": "GVB Tram 12",
+        "ref": "12",
+        "mode": "tram",
+        "colour": "#FF7F00",
+        "operator": "GVB",
+        "stops": [
+          {
+            "id": "marnixplein",
+            "name": "Marnixplein"
+          },
+          {
+            "id": "nieuwe-willemsstraat",
+            "name": "Nieuwe Willemsstraat"
+          },
+          {
+            "id": "haarlemmerplein",
+            "name": "Haarlemmerplein"
+          }
+        ],
+        "headway": {
+          "peak": 8,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "tram",
+        "capacity": 160
+      },
+      {
+        "id": "tram-14",
+        "name": "GVB Tram 14",
+        "ref": "14",
+        "mode": "tram",
+        "colour": "#FF7F00",
+        "operator": "GVB",
+        "stops": [
+          {
+            "id": "mauritskade",
+            "name": "Mauritskade"
+          },
+          {
+            "id": "plantage-lepellaan",
+            "name": "Plantage Lepellaan"
+          },
+          {
+            "id": "artis",
+            "name": "Artis"
+          },
+          {
+            "id": "meester-visserplein",
+            "name": "Meester Visserplein"
+          },
+          {
+            "id": "waterlooplein",
+            "name": "Waterlooplein"
+          },
+          {
+            "id": "rembrandtplein",
+            "name": "Rembrandtplein"
+          },
+          {
+            "id": "rokin",
+            "name": "Rokin"
+          },
+          {
+            "id": "dam",
+            "name": "Dam"
+          },
+          {
+            "id": "centraal-station",
+            "name": "Centraal Station"
+          }
+        ],
+        "headway": {
+          "peak": 8,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "tram",
+        "capacity": 160
+      },
+      {
+        "id": "tram-17",
+        "name": "GVB Tram 17",
+        "ref": "17",
+        "mode": "tram",
+        "colour": "#007FFF",
+        "operator": "GVB",
+        "stops": [
+          {
+            "id": "centraal-station",
+            "name": "Centraal Station"
+          },
+          {
+            "id": "nieuwezijds-kolk",
+            "name": "Nieuwezijds Kolk"
+          },
+          {
+            "id": "dam",
+            "name": "Dam"
+          },
+          {
+            "id": "paleisstraat",
+            "name": "Paleisstraat"
+          },
+          {
+            "id": "koningsplein",
+            "name": "Koningsplein"
+          },
+          {
+            "id": "keizersgracht",
+            "name": "Keizersgracht"
+          },
+          {
+            "id": "prinsengracht",
+            "name": "Prinsengracht"
+          },
+          {
+            "id": "leidseplein",
+            "name": "Leidseplein"
+          }
+        ],
+        "headway": {
+          "peak": 7.5,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "tram",
+        "capacity": 160
+      },
+      {
+        "id": "tram-19",
+        "name": "GVB Tram 19",
+        "ref": "19",
+        "mode": "tram",
+        "colour": "#FF7F00",
+        "operator": "GVB",
+        "stops": [
+          {
+            "id": "mauritskade",
+            "name": "Mauritskade"
+          },
+          {
+            "id": "korte-s-gravesandestraat",
+            "name": "Korte 's-Gravesandestraat"
+          },
+          {
+            "id": "weesperplein",
+            "name": "Weesperplein"
+          },
+          {
+            "id": "frederiksplein",
+            "name": "Frederiksplein"
+          },
+          {
+            "id": "vijzelgracht",
+            "name": "Vijzelgracht"
+          },
+          {
+            "id": "rijksmuseum",
+            "name": "Rijksmuseum"
+          },
+          {
+            "id": "leidseplein",
+            "name": "Leidseplein"
+          },
+          {
+            "id": "elandsgracht",
+            "name": "Elandsgracht"
+          }
+        ],
+        "headway": {
+          "peak": 10,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 16,
+        "vehicleModel": "tram",
+        "capacity": 160
+      },
+      {
+        "id": "m52",
+        "name": "Metro 52 Noord/Zuid",
+        "ref": "52",
+        "mode": "subway",
+        "colour": "#00ADEF",
+        "operator": "GVB",
+        "stops": [
+          {
+            "id": "centraal-station",
+            "name": "Centraal Station"
+          },
+          {
+            "id": "rokin",
+            "name": "Rokin"
+          },
+          {
+            "id": "vijzelgracht",
+            "name": "Vijzelgracht"
+          }
+        ],
+        "headway": {
+          "peak": 6,
+          "offPeak": 6
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 34,
+        "vehicleModel": "train",
+        "capacity": 320,
+        "underground": true
+      },
+      {
+        "id": "m53",
+        "name": "Metro 53 Oostlijn",
+        "ref": "53",
+        "mode": "subway",
+        "colour": "#FF0000",
+        "operator": "GVB",
+        "stops": [
+          {
+            "id": "centraal-station",
+            "name": "Centraal Station"
+          },
+          {
+            "id": "nieuwmarkt",
+            "name": "Nieuwmarkt"
+          },
+          {
+            "id": "waterlooplein",
+            "name": "Waterlooplein"
+          },
+          {
+            "id": "weesperplein",
+            "name": "Weesperplein"
+          }
+        ],
+        "headway": {
+          "peak": 7.5,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 32,
+        "vehicleModel": "train",
+        "capacity": 320,
+        "underground": true
+      },
+      {
+        "id": "m54",
+        "name": "Metro 54 Oostlijn",
+        "ref": "54",
+        "mode": "subway",
+        "colour": "#FCFB05",
+        "operator": "GVB",
+        "stops": [
+          {
+            "id": "centraal-station",
+            "name": "Centraal Station"
+          },
+          {
+            "id": "nieuwmarkt",
+            "name": "Nieuwmarkt"
+          },
+          {
+            "id": "waterlooplein",
+            "name": "Waterlooplein"
+          },
+          {
+            "id": "weesperplein",
+            "name": "Weesperplein"
+          }
+        ],
+        "headway": {
+          "peak": 7.5,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 32,
+        "vehicleModel": "train",
+        "capacity": 320,
+        "underground": true
+      },
+      {
+        "id": "bus-18",
+        "name": "GVB Bus 18",
+        "ref": "18",
+        "mode": "bus",
+        "colour": "#005CA9",
+        "operator": "GVB",
+        "stops": [
+          {
+            "id": "centraal-station",
+            "name": "Centraal Station"
+          },
+          {
+            "id": "buiten-brouwersstraat",
+            "name": "Buiten Brouwersstraat"
+          },
+          {
+            "id": "buiten-oranjestraat",
+            "name": "Buiten Oranjestraat"
+          },
+          {
+            "id": "haarlemmerplein",
+            "name": "Haarlemmerplein"
+          },
+          {
+            "id": "nieuwe-willemsstraat",
+            "name": "Nieuwe Willemsstraat"
+          },
+          {
+            "id": "marnixplein",
+            "name": "Marnixplein"
+          }
+        ],
+        "headway": {
+          "peak": 8,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 15,
+        "vehicleModel": "bus",
+        "capacity": 75
+      },
+      {
+        "id": "bus-22",
+        "name": "GVB Bus 22",
+        "ref": "22",
+        "mode": "bus",
+        "colour": "#005CA9",
+        "operator": "GVB",
+        "stops": [
+          {
+            "id": "centraal-station",
+            "name": "Centraal Station"
+          },
+          {
+            "id": "buiten-brouwersstraat",
+            "name": "Buiten Brouwersstraat"
+          },
+          {
+            "id": "buiten-oranjestraat",
+            "name": "Buiten Oranjestraat"
+          },
+          {
+            "id": "haarlemmerplein",
+            "name": "Haarlemmerplein"
+          }
+        ],
+        "headway": {
+          "peak": 10,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 15,
+        "vehicleModel": "bus",
+        "capacity": 75
+      },
+      {
+        "id": "bus-42",
+        "name": "GVB Bus 42",
+        "ref": "42",
+        "mode": "bus",
+        "colour": "#005CA9",
+        "operator": "GVB",
+        "stops": [
+          {
+            "id": "centraal-station",
+            "name": "Centraal Station"
+          },
+          {
+            "id": "prins-hendrikkade",
+            "name": "Prins Hendrikkade"
+          },
+          {
+            "id": "kadijksplein",
+            "name": "Kadijksplein"
+          },
+          {
+            "id": "kattenburgerplein",
+            "name": "Kattenburgerplein"
+          },
+          {
+            "id": "wittenburgergracht",
+            "name": "Wittenburgergracht"
+          },
+          {
+            "id": "oostenburgergracht",
+            "name": "Oostenburgergracht"
+          }
+        ],
+        "headway": {
+          "peak": 10,
+          "offPeak": 10
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "06:00",
+          "to": "00:30"
+        },
+        "speedKmh": 15,
+        "vehicleModel": "bus",
+        "capacity": 75
+      }
+    ]
   },
   "night": {
     "windows": [
       {
         "streets": [
-          "Oudezijds Achterburgwal", "Molensteeg", "Trompettersteeg", "Stoofsteeg", "Bloedstraat", "Barndesteeg",
-          "Sint Annenstraat", "Sint Annendwarsstraat", "Oudekennissteeg", "Dollebegijnensteeg", "Goldbergersteeg", "Korte Niezel",
+          "Oudezijds Achterburgwal",
+          "Molensteeg",
+          "Trompettersteeg",
+          "Stoofsteeg",
+          "Bloedstraat",
+          "Barndesteeg",
+          "Sint Annenstraat",
+          "Sint Annendwarsstraat",
+          "Oudekennissteeg",
+          "Dollebegijnensteeg",
+          "Goldbergersteeg",
+          "Korte Niezel",
           "Boomsloot"
         ],
         "stretches": [
-          { "street": "Oudezijds Voorburgwal", "northOf": ["Damstraat", "Oude Doelenstraat"] },
-          { "street": "Singel", "between": ["Oude Nieuwstraat", "Korte Korsjespoortsteeg"], "side": 6 }
+          {
+            "street": "Oudezijds Voorburgwal",
+            "northOf": [
+              "Damstraat",
+              "Oude Doelenstraat"
+            ]
+          },
+          {
+            "street": "Singel",
+            "between": [
+              "Oude Nieuwstraat",
+              "Korte Korsjespoortsteeg"
+            ],
+            "side": 6
+          }
         ],
-        "uses": ["house", "shop"]
+        "uses": [
+          "house",
+          "shop"
+        ]
       }
     ]
   }

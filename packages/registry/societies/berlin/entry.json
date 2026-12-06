@@ -13,6 +13,7 @@
   "skin": "skin/berlin",
   "layout": "layout/berlin",
   "behavior": "behavior/modern-city",
+  "population": "population/berlin-mitte",
   "world": {
     "generator": "berlin"
   }
