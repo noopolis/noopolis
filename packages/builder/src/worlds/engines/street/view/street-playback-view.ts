@@ -122,7 +122,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     live.prepare(cut);
     const drawn = live.traffic(cut, camera, ui.selected);
     traffic = drawn.items;
-    actors = traffic.filter(isActor);
+    const surfaceTraffic = traffic.filter(item => !item.underground);
+    actors = surfaceTraffic.filter(isActor);
     if (pane.dataset.drawnWalkers !== String(drawn.drawnWalkers)) pane.dataset.drawnWalkers = String(drawn.drawnWalkers);
     if (pane.dataset.drawnWalkerDots !== String(drawn.drawnDots)) pane.dataset.drawnWalkerDots = String(drawn.drawnDots);
     if (pane.dataset.drawnWalkerRobots !== String(drawn.drawnRobots)) pane.dataset.drawnWalkerRobots = String(drawn.drawnRobots);
@@ -133,20 +134,35 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     if (pane.dataset.liveCarsWaiting !== String(waiting)) pane.dataset.liveCarsWaiting = String(waiting);
     roads.hover(city.mesh, camera, cut, changedCamera);
     overlay = roads.decorate(live.network(cut, ui.showWalkways));
-    const counts = {liveBuses:0, liveTrains:0, liveTrams:0, liveBusRiders:0, liveRailRiders:0};
+    const counts = {
+      liveBuses: 0, liveTrains: 0, liveTrams: 0, liveSubways: 0, liveFerries: 0,
+      liveBusRiders: 0, liveTramRiders: 0, liveTrainRiders: 0, liveSubwayRiders: 0, liveFerryRiders: 0, liveRailRiders: 0,
+    };
+    const runningLines = new Set<string>();
+    const activeLines = new Set<string>();
     for (const item of traffic) if (item.service) {
-      if (item.mode === "bus") { counts.liveBuses++; counts.liveBusRiders += item.passengers?.length ?? 0; }
-      else { if (item.mode === "train") counts.liveTrains++; else if (item.mode === "tram") counts.liveTrams++;
-        counts.liveRailRiders += item.passengers?.length ?? 0; }
+      const pax = item.passengers?.length ?? 0;
+      const svc = typeof item.service === "string" ? item.service : "";
+      if (svc) {
+        runningLines.add(svc);
+        if (pax > 0) activeLines.add(svc);
+      }
+      if (item.mode === "bus") { counts.liveBuses++; counts.liveBusRiders += pax; }
+      else if (item.mode === "ferry") { counts.liveFerries++; counts.liveFerryRiders += pax; }
+      else if (item.mode === "subway") { counts.liveSubways++; counts.liveSubwayRiders += pax; counts.liveRailRiders += pax; }
+      else if (item.mode === "tram") { counts.liveTrams++; counts.liveTramRiders += pax; counts.liveRailRiders += pax; }
+      else { counts.liveTrains++; counts.liveTrainRiders += pax; counts.liveRailRiders += pax; }
     }
+    if (pane.dataset.liveTransitLines !== String(runningLines.size)) pane.dataset.liveTransitLines = String(runningLines.size);
+    if (pane.dataset.liveActiveLines !== String(activeLines.size)) pane.dataset.liveActiveLines = String(activeLines.size);
     // Each drawn vehicle as mode:model ("bus:carriage"); walkers are robots and not listed.
-    const models = [...new Set(traffic.filter(item => item.model !== "robot").map(item => item.mode + ":" + item.model))].sort().join(" ");
+    const models = [...new Set(surfaceTraffic.filter(item => item.model !== "robot").map(item => item.mode + ":" + item.model))].sort().join(" ");
     if (pane.dataset.liveVehicleModels !== models) pane.dataset.liveVehicleModels = models;
     for (const [key,count] of Object.entries(counts))
       if (pane.dataset[key] !== String(count)) pane.dataset[key] = String(count);
-    canInspect = parked + driving + waiting + counts.liveBuses + counts.liveTrams + counts.liveTrains > 0;
+    canInspect = parked + driving + waiting + counts.liveBuses + counts.liveTrams + counts.liveTrains + counts.liveFerries > 0;
     const names = districts.prepare(camera, cut, !!detail || (cut?.amount ?? 0) > .72, roads.editing);
-    const figures = ui.showWalkways ? pedestrianFlow(traffic) : traffic;
+    const figures = ui.showWalkways ? pedestrianFlow(surfaceTraffic) : surfaceTraffic;
     // The train sheds' glass goes over the trains and platforms under it: drawn with the traffic, after the solid bodies.
     // While a building stands open its floors draw after the traffic, so the glass, which keeps its depth, steps aside.
     const sheds = city.sheds && !(cut?.amount ?? 0) ? city.sheds : undefined;

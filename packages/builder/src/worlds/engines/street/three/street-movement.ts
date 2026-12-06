@@ -85,7 +85,7 @@ function liftPassenger(agent: StreetAgent, a: StreetPlace, b: StreetPlace, child
 }
 
 function transitPassenger(agent: StreetAgent, a: StreetPlace, b: StreetPlace, router: StreetRoute, child: boolean, scale: number,
-  stops?: Map<string, string>, recordedPlaces?: RecordedPlaces): StreetPose {
+  stops?: Map<string, string>, recordedPlaces?: RecordedPlaces, stopPoses?: Map<string, Point3>): StreetPose {
   const base = { id: agent.id, moving: true, child, scale, stage: agent.stage };
   const mode = agent.vehicleMode || String(agent.mode || "bus").toLowerCase();
   if (mode === "lift" || parseLiftService(agent.service)) return liftPassenger(agent, a, b, child, scale);
@@ -100,7 +100,16 @@ function transitPassenger(agent: StreetAgent, a: StreetPlace, b: StreetPlace, ro
   const trip = router.transitJourney(mode, a.siteId, b.siteId, requested) ||
     (board !== undefined && alight !== undefined &&
       router.transitJourney(mode, a.siteId, b.siteId, { ...requested, board, alight }));
-  if (!trip) return agent.at ? observe(base, agent.at) : { ...base, offstage: true, unrouted: true, from: agent.from, to: agent.to, mode };
+  if (!trip) {
+    if (agent.stage === "waiting") {
+      const stopAt = (agent.board !== undefined ? stopPoses?.get(agent.board) : undefined) ?? agent.at?.slice(0, 3) ?? a.at;
+      if (stopAt) {
+        return { ...base, mode: "walk", at: stopAt, heading: agent.at?.[3] ?? 0,
+          surface: mode === "bus" ? "bus-stop" : "platform", stride: 0 };
+      }
+    }
+    return agent.at ? observe(base, agent.at) : { ...base, offstage: true, unrouted: true, from: agent.from, to: agent.to, mode };
+  }
   const slot = agent.stage === "egress" || agent.physicalWalk ? null :
     recordedPlaces?.(mode, trip.board, agent.id) || router.transitQueue(mode, trip.board, agent.queueIndex);
   if (agent.stage === "waiting") {
@@ -130,7 +139,7 @@ function observedPose(at: number[] | undefined): [number, number, number, number
 }
 
 function cohortPose(agent: StreetAgent, router: StreetRoute, scale: number, door: CohortDoor | undefined,
-  stops?: Map<string, string>, recordedPlaces?: RecordedPlaces): StreetPose | null {
+  stops?: Map<string, string>, recordedPlaces?: RecordedPlaces, stopPoses?: Map<string, Point3>): StreetPose | null {
   if (!agent.moving) return { id: agent.id, offstage: true };
   if (agent.awaitingEntry && !agent.at && agent.stage !== "riding") {
     if (agent.stage === "egress" || agent.footStage === "egress")
@@ -149,7 +158,7 @@ function cohortPose(agent: StreetAgent, router: StreetRoute, scale: number, door
     const a = door?.(agent.from), b = door?.(agent.to);
     if (!a || !b) return null;
     return transitPassenger(agent, { at: a.at, door: a.at, siteId: a.siteId }, { at: b.at, door: b.at, siteId: b.siteId },
-      router, false, scale, stops, recordedPlaces);
+      router, false, scale, stops, recordedPlaces, stopPoses);
   }
   if (agent.physicalWalk && agent.at && !agent.vehicleId) {
     return observe({ id: agent.id, moving: true, scale, child: false, stride: 0 }, agent.at);
@@ -171,10 +180,10 @@ function cohortPose(agent: StreetAgent, router: StreetRoute, scale: number, door
 }
 
 export function streetPose(agent: StreetAgent, locate: StreetLocate, router: StreetRoute, person?: { householdRole?: string | undefined } | null,
-  scale = 1, stops?: Map<string, string>, recordedPlaces?: RecordedPlaces, cohortDoor?: CohortDoor): StreetPose {
+  scale = 1, stops?: Map<string, string>, recordedPlaces?: RecordedPlaces, cohortDoor?: CohortDoor, stopPoses?: Map<string, Point3>): StreetPose {
   if (agent.offstage) return { id: agent.id, offstage: true };
   if (agent.id.includes(".")) {
-    const fast = cohortPose(agent, router, scale, cohortDoor, stops, recordedPlaces);
+    const fast = cohortPose(agent, router, scale, cohortDoor, stops, recordedPlaces, stopPoses);
     if (fast) return fast;
   }
   if (!agent.moving) {
@@ -191,7 +200,11 @@ export function streetPose(agent: StreetAgent, locate: StreetLocate, router: Str
     }
     return { ...a, id: agent.id, child, mode: "walk", scale: Math.min(scale, a.interiorScale ?? scale), moving: false };
   }
-  if (agent.service && agent.stage) return transitPassenger(agent, a, b, router, child, scale, stops, recordedPlaces);
+  if (agent.service && agent.stage) return transitPassenger(agent, a, b, router, child, scale, stops, recordedPlaces, stopPoses);
+  // Cohort members walk outdoors along Simfile's observed street pose without indoor desk routing.
+  if (agent.physicalWalk && agent.at && !agent.vehicleId && (agent.id.includes(".") || !a.siteId || !b.siteId)) {
+    return observe({ id: agent.id, moving: true, scale, child, stride: 0 }, agent.at);
+  }
   if (a.inside && a.inside.id === b.inside?.id) {
     const course = a.indoor?.(a, b);
     const observed = agent.physicalWalk && agent.at && course?.observed?.(agent.at, scale, true);

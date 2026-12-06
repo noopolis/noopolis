@@ -7,8 +7,13 @@ import { robotSeatHeight } from "../layout/robot-measures.ts";
 import { finishTintedMesh } from "./robot-body-geometry.ts";
 import { chrome, cream, glass, profile, tyres, wheel, type Pair } from "./vehicle-parts.ts";
 import { atBusCanopy, openAtBus, openSirioTram, sirioTramCanopy } from "./florence-vehicles.ts";
+import {
+  doubleDeckerBusCanopy, openDoubleDeckerBus, openSBahnCar, openYellowTram, sBahnCanopy, yellowTramCanopy,
+} from "./berlin-vehicles.ts";
 
-export type EnclosedVehicleModel = "car" | "bus" | "tram" | "train" | "at-bus" | "sirio-tram";
+export type EnclosedVehicleModel =
+  | "car" | "bus" | "tram" | "train" | "at-bus" | "sirio-tram"
+  | "double-decker-bus" | "yellow-tram" | "sbahn-br481";
 
 export interface VehicleSeat {
   readonly x: number;
@@ -38,8 +43,10 @@ const carSeats: readonly VehicleSeat[] = [
   { x: -.56, y: .34, z: .17, scale: .54, posture: "seated" },
 ];
 const busSeats = seatRows([1.20, .54, -.12, -.78, -1.44], .56, [-.25, .25], .66);
+const doubleDeckerSeats = seatRows([1.20, .54, -.12, -.78, -1.44], 1.10, [-.25, .25], .56);
 const tramSeats = seatRows([1.18, .56, -.56, -1.18], .52, [-.21, .21], .60);
 const trainSeats = seatRows([1.65, 1.00, .35, -.35, -1.00, -1.65], .62, [-.23, .23], .66);
+const sbahnSeats = seatRows([1.95, 1.30, .65, 0, -.65, -1.30, -1.95], .60, [-.24, .24], .64);
 
 const seatsByModel: Readonly<Record<EnclosedVehicleModel, readonly VehicleSeat[]>> = {
   car: carSeats,
@@ -48,11 +55,21 @@ const seatsByModel: Readonly<Record<EnclosedVehicleModel, readonly VehicleSeat[]
   train: trainSeats,
   "at-bus": busSeats,
   "sirio-tram": tramSeats,
+  "double-decker-bus": doubleDeckerSeats,
+  "yellow-tram": tramSeats,
+  "sbahn-br481": sbahnSeats,
 };
 
+export function isEnclosedVehicle(model: string): model is EnclosedVehicleModel {
+  return Object.hasOwn(seatsByModel, model);
+}
+
+export function isTransitModel(model: string): boolean {
+  return model !== "car" && isEnclosedVehicle(model);
+}
+
 export function vehicleSeats(model: string): readonly VehicleSeat[] | undefined {
-  return model === "car" || model === "bus" || model === "tram" || model === "train"
-    || model === "at-bus" || model === "sirio-tram" ? seatsByModel[model] : undefined;
+  return isEnclosedVehicle(model) ? seatsByModel[model] : undefined;
 }
 
 // World position of a seated rider, matching trafficPoint's rotation convention.
@@ -185,10 +202,21 @@ function railcarCanopy(m: MeshSink, train: boolean): void {
   }
 }
 
-export { openAtBus, openSirioTram };
+export { openAtBus, openDoubleDeckerBus, openSBahnCar, openSirioTram, openYellowTram };
+
+export function buildOpenVehicle(model: EnclosedVehicleModel, m: MeshSink, mode: string, body: Material): void {
+  if (model === "car") openCar(m, body);
+  else if (model === "bus") openBus(m);
+  else if (model === "at-bus") openAtBus(m);
+  else if (model === "sirio-tram") openSirioTram(m);
+  else if (model === "double-decker-bus") openDoubleDeckerBus(m);
+  else if (model === "yellow-tram") openYellowTram(m);
+  else if (model === "sbahn-br481") openSBahnCar(m);
+  else openRailcar(m, model === "train" && (mode === "train" || mode === "rail" || mode === "subway"));
+}
 
 export function vehicleCanopyMesh(model: EnclosedVehicleModel, mode: string): CityMesh {
-  const train = mode === "train" || mode === "rail";
+  const train = mode === "train" || mode === "rail" || mode === "subway";
   const key = model === "tram" || model === "train" ? (train ? "train" : "tram") : model;
   let mesh = canopyCache.get(key);
   if (!mesh) {
@@ -197,6 +225,9 @@ export function vehicleCanopyMesh(model: EnclosedVehicleModel, mode: string): Ci
     else if (model === "bus") busCanopy(sink);
     else if (model === "at-bus") atBusCanopy(sink);
     else if (model === "sirio-tram") sirioTramCanopy(sink);
+    else if (model === "double-decker-bus") doubleDeckerBusCanopy(sink);
+    else if (model === "yellow-tram") yellowTramCanopy(sink);
+    else if (model === "sbahn-br481") sBahnCanopy(sink);
     else railcarCanopy(sink, train);
     const radius = .22 + sink.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0);
     mesh = finishTintedMesh(sink, radius);
