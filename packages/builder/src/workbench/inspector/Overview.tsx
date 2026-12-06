@@ -3,6 +3,7 @@ import * as React from "react";
 import { children, descendants, entity, roomSummaries, tone, traitsOf, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
 import { Action, CanvasIcon } from "../../ui/components.ts";
 import { Avatar, Kicker, bulletinUrl, groupIcon, memorySettings, runtimeLabel, runtimeName, type FolderState, type ViewState } from "../shared/index.ts";
+import { isDistrictGroup } from "./world-edit.ts";
 
 const isPerson = (n: GraphNode): n is Person => "teamIds" in n;
 const isTeam = (n: GraphNode): n is Team => "parentId" in n;
@@ -89,7 +90,7 @@ function AgentOverview({ s, n }: { s: Society; n: Person }): React.JSX.Element {
   );
 }
 
-export function Overview({ s, n, folder }: { s: Society; n: GraphNode; folder: FolderState | null | undefined }): React.JSX.Element {
+export function Overview({ s, n, folder, showInterior = false }: { s: Society; n: GraphNode; folder: FolderState | null | undefined; showInterior?: boolean }): React.JSX.Element {
   if (isPerson(n)) return <AgentOverview s={s} n={n} />;
   const team = isTeam(n) ? n : null;
   const members = children(s, n.id);
@@ -111,6 +112,9 @@ export function Overview({ s, n, folder }: { s: Society; n: GraphNode; folder: F
       </section>
       {team && (
         <>
+          {showInterior && !isDistrictGroup(team) && team.mapSymbol !== "park" && (
+            <Action action="visit-place" label="Show interior" icon="open" className="button outline" id={n.id} canvas />
+          )}
           <Action action="focus" label="Focus on group" icon="fit" className="button outline" id={n.id} canvas />
           <Action action="new-team" label="Add subgroup" icon="plus" className="button subtle" id={n.id} canvas />
         </>

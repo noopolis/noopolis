@@ -66,7 +66,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const flight = cameraFlight(signal, pane);
   const inspectDriver = (id: string): void => inspect(id, true, true, true);
   const live = streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, draw, inspectDriver);
-  const follow = streetFollow(pane, finderButton, project, ui, { trackingPose }, { signal, dressing, cancel: flight.cancel, inspect: inspectDriver,
+  const follow = streetFollow(pane, finderButton, project, ui, { trackingPose }, { signal, dressing, cancel: flight.cancel, draw, inspect: inspectDriver,
     begin: () => { tour?.stop(); flight.cancel(); tip.hide(); setScope(project.id); },
     start: mark => frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
   const minimap = mountStreetMinimap(pane, city, { signal, onNavigate: (x, z, immediate) => {
@@ -88,7 +88,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       follow.select(entry);
     }});
   // Any map building opens for a look inside; it lives while the view points at it.
-  const visits = streetMapVisits(city, id => floors.forget(id)), floors = cityFloorView(space, ui, visits.owners(mesh), draw, signal, visitUnit);
+  const visits = streetMapVisits(city, id => floors.forget(id)), floors = cityFloorView(space, ui, visits.owners(mesh), draw, signal, visitUnit, () => { closeInterior(); });
   let camera: SceneCamera | undefined, worldFit = 1, overlay: StreetOverlay | null | undefined, target: StreetBuilding | undefined;
   let site: StreetSite | undefined, district: NavigatedDistrict<StreetDistrict> | null | undefined, room: NavRoom | undefined;
   let tour: CityTour | null | undefined, tourEvents: AbortController | undefined, reframing = false;
@@ -180,7 +180,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     worldFit = scopeBounds === homeBounds && !target ? view.fit
       : cityCamera(homeBounds, city.height, ui, w, h, ui.cityPlan).fit;
     const previous = overlay?.id ? buildings.get(overlay.id) ?? visits.get(overlay.id) : undefined;
-    let near = cutawayTarget(view, buildings.values(), { pointed, target, previous }, flight.active, follow.active);
+    let near = cutawayTarget({ pointed, target, previous }, flight.active);
     if (landmark) {
       const p = view.project(landmark.walk || landmark.at);
       if (flight.active || (Math.abs(p.x-w/2) < w*.4 && Math.abs(p.y-h/2) < h*.4)) near = null;
@@ -188,8 +188,9 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     }
     const street = near && districtViews.get(near.district);
     const streetScale = street ? cityCamera(street.bounds, city.height, ui, w, h, ui.cityPlan).fit : 0;
-    const leaving = flight.active && near === previous && near !== pointed && overlay?.amount ? overlay : null;
-    overlay = floors.drawFloor(near, leaving ? leaving.inside.index : floorIndex(near), view, streetScale, follow.active && !!pointed);
+    const leaving = flight.active && near === previous && near !== pointed && near !== target && overlay?.amount ? overlay : null;
+    const forceOpen = !!near && !leaving && !flight.active && !tour?.active;
+    overlay = floors.drawFloor(near, leaving ? leaving.inside.index : floorIndex(near), view, streetScale, forceOpen);
     visits.keep(overlay?.id, target?.id, ui.cityTarget);
     const inside = overlay && overlay.amount > .72 ? overlay.inside : null;
     if (pane.dataset["cutaway"] !== (overlay?.id || "")) pane.dataset["cutaway"] = overlay?.id || "";
@@ -265,16 +266,57 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const openPlace = (id: string, roomKey?: string): boolean =>
     openStreetPlace(id, roomKey, { city, projectId: project.id, ui, visitBuilding: visits.get, floorIndex, go });
   function open(id: string, roomKey?: string): void {
+    if (floors.open(id)) return;
     const targetId = id.startsWith("@region/") ? id.slice(8) : id;
     if (follow.active) {
       if (project.people.some(p => p.id === targetId)) return inspect(targetId, true, true, true);
-      const building = buildings.get(targetId);
+      const building = buildings.get(targetId) ?? places.get(targetId)?.building;
+      if (building && building.kind !== "park") {
+        ui.cityTarget = building.id;
+        if (ui.cityFloorPlace !== building.id) {
+          ui.cityFloorPlace = building.id;
+          ui.cityFloor = 0;
+        }
+        follow.sync();
+        draw();
+      }
       const unit = building && !places.has(targetId) ? (building.unitSites[floorIndex(building)] || building.unitSites[0]) : undefined;
       return inspect(unit?.id || targetId, false, true, true);
     }
-    if (floors.open(id)) return;
     if (project.people.some(p => p.id === targetId)) inspect(targetId, true);
     else openPlace(id, roomKey);
+  }
+  function closeInterior(): boolean {
+    const openId = overlay?.id || (target && target.kind !== "park" ? target.id : null) || ui.cityTarget;
+    if (!openId) return false;
+    tour?.stop();
+    flight.cancel();
+    tip.hide();
+    const from = camera;
+    const before = space.getBoundingClientRect();
+    if (target) {
+      const back = district?.id || project.id;
+      ui.focus = back;
+      ui.buildingRoom = null;
+      ui.cityAnchor = null;
+      reframing = true;
+      try {
+        setScope(back);
+        actions.visitScene?.(back === project.id ? null : back, skin);
+      } finally {
+        reframing = false;
+      }
+      if (from) {
+        const after = space.getBoundingClientRect();
+        const next = makeCamera({ ...ui, zoom: 1, orbitPan: { ...still }, cityAnchor: null }, scopeBounds, scopeHeight);
+        framingPose(ui, from, next, next.fit, before.left - after.left, before.top - after.top)(0);
+      }
+    } else {
+      ui.cityTarget = null;
+    }
+    follow.sync();
+    draw();
+    return true;
   }
   function up(): boolean {
     if (landmark) return go(project.id);
@@ -292,7 +334,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     follow, flight, tip, live, floors,
     getCamera: () => camera, getWorldFit: () => worldFit, getOverlay: () => overlay, getTarget: () => target,
     getSite: () => site, getDistrict: () => district, getLandmark: () => landmark, getTour: () => tour,
-    floorIndex, setScope, go, open, up, fit, draw, inspectDriver,
+    floorIndex, setScope, go, open, closeInterior, up, fit, draw, inspectDriver,
   });
 
   const initial = resolve(ui.focus).site || (ui.focus === project.id && project.rootGroupId ? places.get(project.rootGroupId) : undefined);

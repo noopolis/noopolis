@@ -166,4 +166,6 @@ button.city-room:hover, button.city-room:focus-visible { outline: 2px solid var(
 
 
 .street-follow span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.street-follow :is(button):focus-visible { outline:2px solid var(--city-floor-stepper-ring); outline-offset:2px; }
+.street-follow :is(button):focus-visible,
+.street-follow-hint:focus-visible,
+.street-interior-close:focus-visible { outline:2px solid var(--city-floor-stepper-ring); outline-offset:2px; }

@@ -36,7 +36,7 @@ export interface CityTourOptions {
   autoplay: boolean;
   signal: AbortSignal;
 }
-export interface CityTour { ready(): void; stop(): void }
+export interface CityTour { ready(): void; stop(): void; readonly active: boolean }
 
 export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, autoplay, signal }: CityTourOptions): CityTour | undefined {
   const [l = 0, r = 0, b = 0, t = 0] = bounds,
@@ -108,6 +108,7 @@ export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, a
       state.zoom = fromZoom * Math.pow(toZoom() / fromZoom, k);
       state.tilt = fromTilt + (toTilt - fromTilt) * k;
       state.orbitPan = { x: dx * (1 - k), y: dy * (1 - k) };
+      if (t === 1 && name === "entering") active = false;
       draw();
       if (t === 1) done();
       else nextFrame = requestAnimationFrame(tick);
@@ -123,6 +124,7 @@ export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, a
       return cam ? interiorZoom(cam, place, tilt) : state.zoom;
     };
     if (motion.matches) {
+      active = false;
       Object.assign(state, { cityAnchor: home, zoom: zoom(), tilt, orbitPan: { x: 0, y: 0 } });
       draw();
       arrive();
@@ -181,5 +183,5 @@ export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, a
   );
   signal.addEventListener("abort", () => { stop(); button.remove(); }, { once: true });
   phase("idle");
-  return { ready, stop };
+  return { ready, stop, get active() { return active; } };
 }
