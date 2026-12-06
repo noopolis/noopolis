@@ -124,7 +124,7 @@ test("Amsterdam Oude Kerk stays outside at closest zoom, opens on click and clos
     assert.deepEqual(errors, []);
   });
 
-test("following an agent indoors keeps the outside view with a show-interior hint until opened",
+test("following an agent indoors opens their building cutaway automatically and restores cleanly",
   options, async (t) => {
     const browser = await launch();
     t.onTestFinished(() => browser.close());
@@ -145,26 +145,29 @@ test("following an agent indoors keeps the outside view with a show-interior hin
     await page.locator('.city-pane[data-following="pip-8"]').waitFor();
     await painted(page);
 
-    assert.equal(await pane.getAttribute("data-cutaway"), "", "following indoors stays outside by default");
-    const hint = pane.getByRole("button", { name: person.name + " is inside: show interior", exact: true });
-    await hint.waitFor({ state: "visible" });
-
-    await hint.click();
-    await painted(page);
-    assert.ok(await pane.getAttribute("data-cutaway"), "clicking the hint opens the interior");
+    assert.ok(await pane.getAttribute("data-cutaway"), "following indoors opens the cutaway automatically");
     assert.equal(await pane.getAttribute("data-cut-depth"), "1");
+    const hint = pane.getByRole("button", { name: person.name + " is inside: show interior", exact: true });
     assert.equal(await hint.isVisible(), false);
 
-    // First Escape closes the interior while keeping follow active.
+    // First Escape closes the interior while keeping follow active and showing the reopen hint.
     await page.keyboard.press("Escape");
     await painted(page);
     assert.equal(await pane.getAttribute("data-cutaway"), "");
     assert.equal(await pane.getAttribute("data-following"), "pip-8");
     await hint.waitFor({ state: "visible" });
 
-    // Second Escape stops following.
-    await page.keyboard.press("Escape");
+    // Clicking the hint reopens the interior.
+    await hint.click();
+    await painted(page);
+    assert.ok(await pane.getAttribute("data-cutaway"), "clicking the hint reopens the interior");
+    assert.equal(await pane.getAttribute("data-cut-depth"), "1");
+
+    // Stopping follow restores the building exterior cleanly.
+    await pane.getByRole("button", { name: "Stop following " + person.name, exact: true }).click();
     await painted(page);
     assert.equal(await pane.getAttribute("data-following"), null);
+    assert.equal(await pane.getAttribute("data-cutaway"), "");
+    assert.equal(await pane.getAttribute("data-cut-depth"), "0");
     assert.deepEqual(errors, []);
   });

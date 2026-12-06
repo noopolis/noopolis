@@ -4,7 +4,7 @@
 import type { Point, SceneCamera, Vec3 } from "../layout/scene-camera.ts";
 import type { Steps } from "../../contract/steps.ts";
 import type { GpuMemory } from "../three/surface.ts";
-import { visibleSpans } from "../three/city-mesh.ts";
+import { visibleSpans, type BackdropFocus } from "../three/city-mesh.ts";
 import { atmosphereOrder } from "../layout/city-atmosphere-order.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
 import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/robot-body-render.ts";
@@ -24,6 +24,8 @@ export interface PaintInput {
   ratio: number;
   mesh: SceneMesh;
   overlay?: Overlay;
+  focus?: BackdropFocus | null | undefined;
+  ghostSpans?: readonly Span[] | undefined;
   traffic?: readonly TrafficItem[];
   dots?: DotDraw | null | undefined;
   lighting?: unknown;
@@ -63,6 +65,25 @@ const onScreen: (item: TrafficItem, camera: SceneCamera) => boolean = trafficVis
 const neutral: SceneLighting = { gain: [1, 1, 1], glow: 0 };
 
 const vec3 = ([x = 0, y = 0, z = 0]: Point): Vec3 => [x, y, z];
+
+// Subtracts excluded vertex ranges (holes) from a list of visible spans.
+function subtractSpans(ranges: readonly Span[], holes: readonly Span[]): Span[] {
+  if (!holes.length || !ranges.length) return [...ranges];
+  const sorted = [...holes].filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
+  if (!sorted.length) return [...ranges];
+  const out: Span[] = [];
+  for (const [start, end] of ranges) {
+    let at = start;
+    for (const [from, to] of sorted) {
+      if (to <= at) continue;
+      if (from >= end) break;
+      if (from > at) out.push([at, from]);
+      at = Math.max(at, to);
+    }
+    if (at < end) out.push([at, end]);
+  }
+  return out;
+}
 
 function isSunLight(value: unknown): value is SunLight {
   return !!value && typeof value === "object" && "direction" in value && "shadowDirection" in value && "color" in value && "ambient" in value;
@@ -109,7 +130,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay, traffic, dots, lighting, atmosphere, selected, motion, districts }) {
+    paint({ camera: c, ratio, mesh, overlay, focus, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts }) {
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
@@ -121,10 +142,13 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       for (const body of bodies.traffic ?? [])
         far = Math.max(far, body.at.reduce((sum, n) => sum + Math.abs(n), 0) + 2 * (body.mesh.radius ?? 0) * body.scale);
       const count = mesh.vertices.length / 6, baseHidden = bodies.base?.hidden ?? overlay?.hidden;
+      const fadedSpans = ghostSpans ?? overlay?.ghostSpans;
       let base: LayerDraw | null = null;
       if (!overlay?.replaceAll) {
-        const kept = overlay ? [...spans(mesh, baseHidden, 0, overlay.first ?? 0), ...spans(mesh, baseHidden, overlay.end ?? count, count)]
-          : spans(mesh, baseHidden, 0, count);
+        const holes: Span[] = [];
+        if (overlay && (overlay.end ?? count) > (overlay.first ?? 0)) holes.push([overlay.first ?? 0, overlay.end ?? count]);
+        if (fadedSpans?.length) holes.push(...fadedSpans);
+        const kept = subtractSpans(spans(mesh, baseHidden, 0, count), holes);
         base = { vertices: vertices(mesh), spans: kept, alpha: 1, bodies: instances(bodies.base?.parts, c) };
       }
       const moving: BodyBatch[] = [];
@@ -137,6 +161,10 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         layers.push({ vertices: vertices(model), alpha, spans: spans(model, detail?.hidden ?? part.hidden ?? overlay?.hidden, first, end),
           bodies: instances(detail?.parts, c) });
       }
+      if (!overlay?.replaceAll && fadedSpans?.length) {
+        const valid = fadedSpans.filter(([a, b]) => b > a);
+        if (valid.length) layers.push({ vertices: vertices(mesh), alpha: 0.16, spans: valid, bodies: [] });
+      }
       const titled: DistrictDraw | null = districts && (districts.highlight || districts.titles.length) ? {
         highlight: districts.highlight && { wash: vertices(districts.highlight.wash), line: vertices(districts.highlight.line),
           alpha: districts.highlight.alpha },
@@ -145,7 +173,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       } : null;
       const frame: SceneFrame = {
         view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lightingOf(lighting),
-        backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id, overlay?.focus), base, districts: titled,
+        backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id, focus ?? overlay?.focus), base, districts: titled,
         traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
       };

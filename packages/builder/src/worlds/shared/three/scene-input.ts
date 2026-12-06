@@ -33,6 +33,8 @@ export interface TrafficItem {
 // vertex span of the base model, and its open floor, which the backdrop's buildings in front of it leave visible.
 export interface Overlay {
   replaceAll?: boolean; layers: MeshLayer[]; hidden?: ReadonlySet<string> | null; id?: string | null | undefined; first?: number; end?: number;
+  ghostSpans?: readonly (readonly [number, number])[] | undefined;
+  ghostIds?: ReadonlySet<string> | undefined;
   focus?: BackdropFocus | null | undefined;
 }
 

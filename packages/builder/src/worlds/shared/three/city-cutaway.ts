@@ -82,15 +82,19 @@ function footprintWalls(frame: PlaceFrame, sill: number, ceiling: number, partit
   return { perimeter: ring.map((p) => at(p, sill)), contours };
 }
 
-// Whether an outward normal in the plan faces a world direction.
-function facesToward(frame: PlaceFrame, [nx, nz]: Point2, [tx, tz]: Point2): boolean {
+// Whether an outward normal (or offset vector) in the plan faces a world direction.
+function facesToward(frame: PlaceFrame, [nx, nz]: Point2, [tx, tz]: Point2, minDot = .05): boolean {
   const c = Math.cos(frame.yaw), s = Math.sin(frame.yaw);
-  return (c * nx - s * nz) * tx + (s * nx + c * nz) * tz > .2;
+  return (c * nx - s * nz) * tx + (s * nx + c * nz) * tz > minDot;
 }
 
 // Where a face of the building's own solids stands: a roof or other flat face, a wall inside the footprint (between
-// the parts of a building mapped in parts), or an outer wall and the way its outside faces in the plan.
-type Placing = { kind: "flat" } | { kind: "inner" | "outer"; normal: Point2 };
+// the parts of a building mapped in parts), an exterior protrusion outside the footprint ring (such as a bridge leg
+// or portico), or an outer wall and the way its outside faces in the plan.
+type Placing =
+  | { kind: "flat" }
+  | { kind: "inner" | "outer"; normal: Point2 }
+  | { kind: "protruding"; normal: Point2; center: Point2 };
 function placing(frame: PlaceFrame, points: readonly Point[]): Placing {
   const plan = points.map((p) => { const [x, y, z] = toPlan(frame, p); return [x - frame.x, y, z - frame.z]; });
   let nx = 0, ny = 0, nz = 0;
@@ -108,6 +112,10 @@ function placing(frame: PlaceFrame, points: readonly Point[]): Placing {
     // Orient inner-shaft normals outward from the plan centre so camera-facing shaft walls can peel open.
     const out = cx * nx + cz * nz >= 0 ? 1 : -1;
     return { kind: "inner", normal: [out * nx / flat, out * nz / flat] };
+  }
+  if (!ahead && !behind) {
+    const out = cx * nx + cz * nz >= 0 ? 1 : -1;
+    return { kind: "protruding", normal: [out * nx / flat, out * nz / flat], center: [cx, cz] };
   }
   const out = ahead ? -1 : 1;
   return { kind: "outer", normal: [out * nx / flat, out * nz / flat] };
@@ -136,7 +144,7 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
     if (frame) {
       // The roofs of lower parts, the walls between parts and every wall above the cap lift away with the ceiling.
       const at = placing(frame, wall), cap = Math.min(ceiling, base + WALL_CAP);
-      if (at.kind !== "outer") {
+      if (at.kind === "flat" || at.kind === "inner") {
         const [low, high] = splitAt(wall, sill);
         if (low.length >= 3) {
           // For buildings with vertical lift shafts, peel open the camera-facing side of shaft walls so riders stay visible.
@@ -147,7 +155,10 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
         if (high.length >= 3) roof.surface(high, face.paint, place.id);
         continue;
       }
-      const near = !!toward && facesToward(frame, at.normal, toward);
+      const near = !!toward && (
+        facesToward(frame, at.normal, toward) ||
+        (at.kind === "protruding" && facesToward(frame, at.center, toward, 0))
+      );
       const [lower, upper] = splitAt(wall, near ? sill : cap);
       if (lower.length >= 3) open.surface(lower, face.paint, place.id);
       if (upper.length >= 3) (near ? front : roof).surface(upper, face.paint, place.id);

@@ -24,9 +24,11 @@ export interface StreetFollow {
   select(entry: FollowEntry | null | undefined): void;
   sync(): boolean;
   stop(): void;
+  dismissInterior(): void;
   follow(entry?: FollowEntry): void;
   pick(actor: StreetActor | null, inspect: (id: string) => void, show: () => void): boolean;
   position(): readonly number[] | undefined;
+  agentPoint(): readonly [number, number, number] | undefined;
   readonly active: boolean;
 }
 
@@ -70,7 +72,10 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
   let selected: FollowEntry | undefined, followed: FollowEntry | undefined;
   let active = false, waiting = false, framed = false;
   let lastAt: readonly number[] | undefined;
+  let lastAgentPoint: readonly [number, number, number] | undefined;
   let insidePlace: { id: string; floor: number } | undefined;
+  let autoTarget: string | null = null;
+  let dismissedTarget: string | null = null;
 
   function syncHint(): void {
     const show = active && !!followed && !!insidePlace && ui.cityTarget !== insidePlace.id;
@@ -112,13 +117,24 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
   }
   function stop(): void {
     if (!active) return;
+    const shouldClose = !!autoTarget && ui.cityTarget === autoTarget;
     active = waiting = framed = false;
     followed = undefined;
     lastAt = undefined;
+    lastAgentPoint = undefined;
     insidePlace = undefined;
+    autoTarget = null;
+    dismissedTarget = null;
+    if (shouldClose) ui.cityTarget = null;
     cancel();
     delete pane.dataset["following"];
     describe();
+    if (shouldClose) draw?.();
+  }
+  function dismissInterior(): void {
+    if (!active) return;
+    dismissedTarget = insidePlace?.id ?? null;
+    autoTarget = null;
   }
   function select(next: FollowEntry | null | undefined): void {
     const entry = next?.type === "agent" || next?.type === "vehicle" ? next : undefined;
@@ -133,41 +149,68 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     if (waiting !== absent) { waiting = absent; describe(); }
     if (absent) {
       lastAt = undefined;
+      lastAgentPoint = undefined;
       insidePlace = undefined;
+      const shouldClose = !!autoTarget && ui.cityTarget === autoTarget;
+      if (shouldClose) {
+        ui.cityTarget = null;
+        autoTarget = null;
+      }
       syncHint();
-      return false;
+      return shouldClose;
     }
     const scale = pose.scale ?? pose.interiorScale ?? 1;
-    const [x = 0, y = 0, z = 0] = pose.at ?? [], anchor = [x, y + .55 * scale, z];
+    const [x = 0, y = 0, z = 0] = pose.at ?? [], anchor: [number, number, number] = [x, y + .55 * scale, z];
     lastAt = pose.at ?? anchor;
+    lastAgentPoint = anchor;
     const inside = pose.inside;
     insidePlace = inside;
+    if (!inside || dismissedTarget !== inside.id) dismissedTarget = null;
+    const wantTarget = inside && dismissedTarget !== inside.id ? inside.id : null;
     const clearTarget = !!ui.cityTarget && ui.cityTarget !== inside?.id;
-    const changed = clearTarget ||
+    const openTarget = !!wantTarget && ui.cityTarget !== wantTarget;
+    const changed = clearTarget || openTarget ||
       (!!inside && (ui.cityFloorPlace !== inside.id || ui.cityFloor !== inside.floor)) ||
       !ui.cityAnchor?.every((v, i) => v === anchor[i]);
     if (changed) {
-      ui.cityAnchor = anchor;
-      if (clearTarget) ui.cityTarget = null;
+      ui.cityAnchor = [...anchor];
+      if (clearTarget) {
+        ui.cityTarget = null;
+        autoTarget = null;
+      }
+      if (openTarget) {
+        ui.cityTarget = wantTarget;
+        autoTarget = wantTarget;
+      }
       if (inside) { ui.cityFloorPlace = inside.id; ui.cityFloor = inside.floor; }
     }
     syncHint();
     if (!framed) {
       framed = true;
-      start({ at: pose.at ?? anchor, anchor, span: 5.6 * scale });
+      start({ at: pose.at ?? anchor, anchor: [...anchor], span: 5.6 * scale });
     }
     return changed;
   }
   function follow(entry?: FollowEntry): void {
     const target = entry ?? selected;
     if (!target) return;
-    if (active && followed?.id === target.id && followed?.type === target.type) return;
+    if (active && followed?.id === target.id && followed?.type === target.type) {
+      if (dismissedTarget && insidePlace && ui.cityTarget !== insidePlace.id) {
+        dismissedTarget = null;
+        sync();
+        draw?.();
+      }
+      return;
+    }
     if (active) {
       waiting = framed = false;
+      dismissedTarget = null;
+      autoTarget = null;
       cancel();
     }
     followed = target;
     active = true;
+    dismissedTarget = null;
     pane.dataset["following"] = target.vehicleId || target.id;
     describe();
     begin();
@@ -183,7 +226,9 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
   stopButton.addEventListener("click", () => stop(), { signal });
   hintButton.addEventListener("click", () => {
     if (!active || !insidePlace) return;
+    dismissedTarget = null;
     ui.cityTarget = insidePlace.id;
+    autoTarget = insidePlace.id;
     ui.cityFloorPlace = insidePlace.id;
     ui.cityFloor = insidePlace.floor;
     syncHint();
@@ -220,5 +265,15 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     }
     return true;
   }
-  return { select, sync, stop, follow, pick, position: () => (active && !waiting ? lastAt : undefined), get active() { return active; } };
+  return {
+    select,
+    sync,
+    stop,
+    dismissInterior,
+    follow,
+    pick,
+    position: () => (active && !waiting ? lastAt : undefined),
+    agentPoint: () => (active && !waiting ? lastAgentPoint : undefined),
+    get active() { return active; },
+  };
 }
