@@ -58,11 +58,12 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
   const plan = input.privateVehicles === undefined ? vehicleDeclarations(parse(source) as FleetWorld) : input.privateVehicles;
   const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking);
   const parkedByPlace = new Map<string, Map<string, number>>();
-  const sessionTraffic = settings.trafficSignals?.length || (settings.trafficPlaces && Object.keys(settings.trafficPlaces).length)
+  const sessionTraffic = settings.trafficSignals?.length || settings.trafficRoad || (settings.trafficPlaces && Object.keys(settings.trafficPlaces).length)
     ? {
       driveSide: settings.trafficDriveSide ?? "right" as const,
       signals: settings.trafficSignals ?? [],
       places: settings.trafficPlaces ?? {},
+      ...(settings.trafficRoad ? { road: settings.trafficRoad } : {}),
     }
     : undefined;
   let observed: Record<string, number | undefined> = {};
@@ -247,9 +248,18 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
   };
   const postSettledFrame = (live: LiveSession, res: LiveStep, extra?: { sought?: true; forceFull?: true }): void => {
     const { frame, sample, events, messages, actResults, done } = res;
+    const trafficMeta = extra?.sought && !frame.traffic && (input?.settings.trafficSignals?.length || input?.settings.trafficRoad || (input?.settings.trafficPlaces && Object.keys(input.settings.trafficPlaces).length))
+      ? {
+        driveSide: input.settings.trafficDriveSide ?? "right" as const,
+        signals: input.settings.trafficSignals ?? [],
+        places: input.settings.trafficPlaces ?? {},
+        ...(input.settings.trafficRoad ? { road: input.settings.trafficRoad } : {}),
+      }
+      : undefined;
+    const outFrame = { ...frame, ...(trafficMeta && { traffic: trafficMeta }), ...(extra?.forceFull && { fidelity: "full" as const }) };
     port.postMessage({
       type: "frame",
-      frame: extra?.forceFull ? { ...frame, fidelity: "full" } : frame,
+      frame: outFrame,
       simTime: sample.sim_time,
       localMinute: frame.daylight?.minute ?? sample.variables.local_minute,
       events: events.filter((event) => event.kind !== "clock.sync"),

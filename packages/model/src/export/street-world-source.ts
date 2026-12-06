@@ -86,10 +86,11 @@ export function shareMirroredWalks(world: SimWorld): SimWorld {
 // which also bounds UTF-16 code units and folder re-open reads for multi-byte scripts.
 export function streetWorldSource(input: SimWorld): string {
   const world = upgradeSimfileWorld(input);
-  const readable = blockSource(world);
+  const navTables = world.navigation ? buildNavigationTables(world.navigation) : undefined;
+  const readable = blockSource(world, navTables);
   if (readable) return written(readable, world);
   const shared = shareMirroredWalks(world);
-  const output = (shared !== world && blockSource(shared)) || flowSource(shared);
+  const output = (shared !== world && blockSource(shared, navTables)) || flowSource(shared);
   const bytes = utf8ByteLength(output);
   if (bytes > MAX_WORLD_UTF8_BYTES) {
     throw new RangeError(
@@ -247,25 +248,46 @@ function emitCompactWorld(world: SimWorld, skip?: ReadonlySet<string>): string {
   return parts.join("\n") + "\n";
 }
 
-function blockSource(world: SimWorld): string | undefined {
+function buildNavigationTables(nav: NonNullable<SimWorld["navigation"]>): string {
+  const { nodes, links, foot_clearance, foot_starts, foot_places, openings, ...attributes } = nav;
+  const details = Object.keys(attributes).length
+    ? stringify(attributes, options).trimEnd().split("\n").map(line => "  " + line).join("\n") + "\n" : "";
+  const tables = Object.entries({ nodes, links, foot_clearance, foot_starts, foot_places, openings })
+    .filter(([, values]) => values).map(([key, values]) => compactRows(key, values as unknown[] | Record<string, unknown>)).join("\n");
+  return "navigation:\n" + tables + "\n" + details;
+}
+
+function blockSource(world: SimWorld, prebuiltNav?: string): string | undefined {
   if (!world.navigation || minBlockYamlBytes(world, 0) <= MAX_WORLD_UTF8_BYTES) {
     const readable = stringify(world, { lineWidth: 0 });
     if (fitsBrowser(readable)) return readable;
   }
   if (!world.navigation) return undefined;
-  const compact = emitCompactWorld(world);
-  if (fitsBrowser(compact)) return compact;
-  const { nodes, links, foot_clearance, foot_starts, foot_places, openings, ...attributes } = world.navigation;
-  const details = Object.keys(attributes).length
-    ? stringify(attributes, options).trimEnd().split("\n").map(line => "  " + line).join("\n") + "\n" : "";
-  const tables = Object.entries({ nodes, links, foot_clearance, foot_starts, foot_places, openings })
-    .filter(([, values]) => values).map(([key, values]) => compactRows(key, values as unknown[] | Record<string, unknown>)).join("\n");
-  const navigation = "navigation:\n" + tables + "\n" + details;
-  const compactTables = emitCompactWorld(world, new Set(["navigation"])) + navigation;
+  const navigation = prebuiltNav ?? buildNavigationTables(world.navigation);
+  // Build the non-navigation, non-routes sections once and reuse across all compact layouts.
+  const rest = emitCompactWorld(world, new Set(["navigation", "routes"]));
+  const restBytes = utf8ByteLength(rest);
+  const navBytes = utf8ByteLength(navigation);
+  if (restBytes + navBytes > MAX_WORLD_UTF8_BYTES) return undefined;
+  const routesObj = world.routes;
+  const hasRoutes = !!routesObj && Object.keys(routesObj).length > 0;
+  const navMinCompactBytes =
+    (Array.isArray(world.navigation.nodes) ? world.navigation.nodes.length : 0) * 16 +
+    (Array.isArray(world.navigation.links) ? world.navigation.links.length : 0) * 14;
+  if (restBytes + navMinCompactBytes <= MAX_WORLD_UTF8_BYTES) {
+    const compact = emitCompactWorld(world);
+    if (fitsBrowser(compact)) return compact;
+  }
+  const routesBlock = hasRoutes ? (() => {
+    const lines = ["routes:"];
+    emitCompactBlock(routesObj, "  ", lines);
+    return lines.join("\n") + "\n";
+  })() : "";
+  const compactTables = rest + routesBlock + navigation;
   if (fitsBrowser(compactTables)) return compactTables;
-  if (Object.keys(world.routes || {}).length) {
-    const rows = Object.entries(world.routes || {}).map(([id, route]) => "  " + JSON.stringify(id) + ": " + JSON.stringify(route));
-    const compactRoutes = emitCompactWorld(world, new Set(["navigation", "routes"])) + "routes:\n" + rows.join("\n") + "\n" + navigation;
+  if (hasRoutes) {
+    const rows = Object.entries(routesObj).map(([id, route]) => "  " + JSON.stringify(id) + ": " + JSON.stringify(route));
+    const compactRoutes = rest + "routes:\n" + rows.join("\n") + "\n" + navigation;
     if (fitsBrowser(compactRoutes)) return compactRoutes;
   }
 }

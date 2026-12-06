@@ -11,6 +11,7 @@ import { afterAll, describe, it } from "vitest";
 import { parse, stringify } from "yaml";
 import { MAX_WORLD_UTF8_BYTES, utf8ByteLength, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../catalog/index.ts";
+import { appendRoadTrafficPoses, buildSessionRoadTraffic } from "../../worlds/contract/index.ts";
 import { engineModule } from "./live-engine.ts";
 import { prepareSession } from "./session-compile.ts";
 import type { LiveSession } from "./live-runtime.ts";
@@ -27,11 +28,11 @@ await writeFile(moduleFile, engineModule());
 const { createSession } = (await import(pathToFileURL(moduleFile).href)) as EngineModule;
 
 const CITIES = [
-  { ref: "society/amsterdam", id: "amsterdam", driveSide: "right", minTramVia: 1, ticks: 2100 },
-  { ref: "society/berlin", id: "berlin", driveSide: "right", minTramVia: 1, ticks: 1800 },
-  { ref: "society/paris", id: "paris", driveSide: "right", minTramVia: 0, ticks: 2100 },
-  { ref: "society/tokyo", id: "tokyo", driveSide: "left", minTramVia: 0, ticks: 1600 },
-  { ref: "society/florence", id: "florence", driveSide: "right", minTramVia: 1, ticks: 1600 },
+  { ref: "society/amsterdam", id: "amsterdam", driveSide: "right", minTramVia: 1, ticks: 2280, minDrawnAt0810: 35 },
+  { ref: "society/berlin", id: "berlin", driveSide: "right", minTramVia: 1, ticks: 1920, minDrawnAt0810: 55 },
+  { ref: "society/paris", id: "paris", driveSide: "right", minTramVia: 0, ticks: 2280, minDrawnAt0810: 45 },
+  { ref: "society/tokyo", id: "tokyo", driveSide: "left", minTramVia: 0, ticks: 1560, minDrawnAt0810: 30 },
+  { ref: "society/florence", id: "florence", driveSide: "right", minTramVia: 1, ticks: 1560, minDrawnAt0810: 25 },
 ] as const;
 
 describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
@@ -57,8 +58,11 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
         places?: Record<string, { rest_capacity?: Record<string, number> }>;
         cohorts?: Record<string, { count?: number; group_size?: unknown }>;
         actors?: Record<string, { walk_speed?: number; goals?: { not_before?: unknown }[] }>;
+        probes?: Record<string, unknown>;
         services?: Record<string, { mode?: string; stops?: { via?: unknown[] }[] }>;
       };
+      // No vacuous traffic-fleet probe is emitted to force recording.
+      assert.equal(parsed.probes?.["traffic-fleet"], undefined, `${spec.id} emits no vacuous traffic-fleet probe`);
       // Grouped cohorts (`group_size` set) must never be split into `*-drivers`.
       for (const [cohortId, cohort] of Object.entries(parsed.cohorts ?? {})) {
         if (cohort.group_size !== undefined) {
@@ -66,12 +70,16 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
           assert.equal(cohortId.endsWith("-drivers"), false, `${spec.id} grouped cohort ${cohortId} is not a driver cohort`);
         }
       }
-      // Named walking residents keep by/early schedule windows behind their tick-0 wake anchor.
+      // Named walking residents preserve every declared `not_before` time gate on their goals.
       if (spec.id === "amsterdam" || spec.id === "berlin") {
-        const anchored = Object.values(parsed.actors ?? {}).filter((a) =>
-          Array.isArray(a.goals) && a.goals.length >= 2 && a.goals[0]?.not_before !== undefined,
-        ).length;
-        assert.ok(anchored >= 20, `${spec.id} staggers named resident tick-0 anchors (${anchored})`);
+        const goalActors = Object.values(parsed.actors ?? {}).filter((a) => Array.isArray(a.goals) && a.goals.length > 0);
+        assert.ok(goalActors.length >= 20, `${spec.id} has named goal actors (${goalActors.length})`);
+        for (const actor of goalActors) {
+          assert.ok(
+            actor.goals!.every((g) => g.not_before !== undefined),
+            `${spec.id} preserves declared not_before time gates on every named resident goal`,
+          );
+        }
       }
       assert.ok(parsed.movement_profiles?.walk && parsed.movement_profiles?.car && parsed.movement_profiles?.van && parsed.movement_profiles?.taxi && parsed.movement_profiles?.tram);
       assert.ok((parsed.movement_profiles.tram.yield_priority ?? 0) > (parsed.movement_profiles.walk.yield_priority ?? 0));
@@ -107,11 +115,13 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
       let maxCar = 0, maxVan = 0, maxTaxi = 0;
       let signalWaitTicks = 0, parkedSwitches = 0, reclaimedSwitches = 0;
       let maxPostWaitStep = 0;
+      let lastFrame = runA.step().frame;
       const prevRoad = new Map<string, { x: number; z: number; waiting: boolean }>();
       const t0 = performance.now();
-      const remaining = spec.ticks - 40;
+      const remaining = spec.ticks - 41;
       for (let t = 0; t < remaining; t++) {
         const step = runA.step();
+        lastFrame = step.frame;
         maxParkedAt = Math.max(maxParkedAt, countParked(step.frame.parkedAt));
         const byProfile = step.frame.flows?.byProfile ?? step.frame.crowd?.byProfile ?? {};
         maxCar = Math.max(maxCar, byProfile["car"] ?? 0);
@@ -146,13 +156,35 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
       const msPerTick = (performance.now() - t0) / remaining;
       peakCarByCity.set(spec.id, maxCar);
 
+      // Verify rush-hour 08:10 moving vehicles drawn strictly from session flows.byProfile exceed per-city floor.
+      const view = buildSessionRoadTraffic({
+        driveSide: input.settings.trafficDriveSide,
+        signals: input.settings.trafficSignals,
+        places: input.settings.trafficPlaces,
+        road: input.settings.trafficRoad,
+      });
+      assert.ok(view, `${spec.id} builds session road traffic view`);
+      const bpEnd = lastFrame.flows?.byProfile ?? lastFrame.crowd?.byProfile ?? {};
+      const sessionMovingTotal = (bpEnd["car"] ?? 0) + (bpEnd["van"] ?? 0) + (bpEnd["taxi"] ?? 0);
+      const drawnEnd = appendRoadTrafficPoses(view, [], {
+        crowdAt: lastFrame.crowd?.at,
+        parkedAt: lastFrame.parkedAt,
+        flowsByProfile: bpEnd,
+        seed: spec.id,
+      }, [-10_000, 10_000, -10_000, 10_000], spec.ticks, 0.5, spec.id);
+      const movingDrawnEnd = drawnEnd.filter((p) => !p.parked && (p.mode === "car" || p.mode === "van" || p.mode === "taxi"));
+      assert.ok(
+        movingDrawnEnd.length >= spec.minDrawnAt0810 && movingDrawnEnd.length <= sessionMovingTotal,
+        `${spec.id} draws ${movingDrawnEnd.length} moving vehicles at 08:10 (floor ${spec.minDrawnAt0810}, session total ${sessionMovingTotal})`,
+      );
+
       assert.ok(maxCar >= 1, `${spec.id} drives cars (peak ${maxCar})`);
       assert.ok(maxVan >= 1, `${spec.id} runs morning delivery vans (peak ${maxVan})`);
       assert.ok(maxTaxi >= 1, `${spec.id} circulates taxis from ranks (peak ${maxTaxi})`);
       assert.ok(parkedSwitches >= 1, `${spec.id} parks vehicles and switches to walk (${parkedSwitches})`);
       assert.ok(maxParkedAt >= 1, `${spec.id} reports real parked counts in frame.parkedAt (peak ${maxParkedAt})`);
       assert.ok(reclaimedSwitches >= 1, `${spec.id} reclaims parked vehicles (${reclaimedSwitches})`);
-      assert.ok(signalWaitTicks >= 1, `${spec.id} queues vehicles at red signals (${signalWaitTicks} ticks)`);
+      assert.ok(signalWaitTicks >= 5, `${spec.id} queues vehicles at red signals (${signalWaitTicks} ticks)`);
       // Vehicles resume smoothly on green (never teleporting > 25 world units in one 5s tick).
       assert.ok(maxPostWaitStep <= 25, `${spec.id} resumes smoothly on green (max post-wait step ${maxPostWaitStep.toFixed(2)})`);
       // 60x playback at 5s/tick requires >= 12 ticks/s (<= 83.3 ms/tick).

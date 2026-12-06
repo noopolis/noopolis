@@ -1,11 +1,17 @@
-// Session-driven road traffic placement for the street view: builds signal and parking tables
-// directly from the live session's `trafficSignals` and `trafficPlaces` (1:1 IDs, positions,
-// and phases), emits real parked vehicles only when the session reports them, and enforces
-// lane vehicle spacing without synthetic single-segment fill cars.
+// Session-driven road traffic placement for the street view: builds signal, parking, and directed
+// road-route tables directly from the live session's metadata (1:1 IDs, positions, and phases),
+// draws unrecorded cohort drivers strictly from `flows.byProfile`, emits real parked vehicles only
+// when the session reports them, and enforces non-overlapping spacing on both moving and parked poses.
 import { ROAD_Y } from "./city-map-levels.ts";
-import type { SessionTrafficPlaceMeta, SessionTrafficSignalMeta } from "./city-traffic-lower.ts";
+import type { SessionTrafficPlaceMeta, SessionTrafficRoadMeta, SessionTrafficSignalMeta } from "./city-traffic-lower.ts";
+import {
+  buildRoadRoutes, laneOffsetXZ, signalControlledDistance, signalPhaseAt, visibleFlowVehicles,
+  type RoadSignalPhase, type ViewRoadRoute,
+} from "./street-traffic-routes.ts";
 
-export type SignalPhase = "green" | "amber" | "red";
+export { laneOffsetXZ, signalControlledDistance, signalPhaseAt };
+export type SignalPhase = RoadSignalPhase;
+export type { ViewRoadRoute };
 
 export interface RoadTrafficPose {
   id?: string | undefined;
@@ -27,12 +33,15 @@ export interface RoadTrafficPose {
 export interface RoadTrafficSnapshot {
   readonly crowdAt?: Readonly<Record<string, number>> | undefined;
   readonly parkedAt?: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined;
+  readonly flowsByProfile?: Readonly<Record<string, number>> | undefined;
+  readonly seed?: string | undefined;
 }
 
 export interface SessionTrafficInput {
   readonly driveSide?: "left" | "right" | undefined;
   readonly signals?: readonly SessionTrafficSignalMeta[] | undefined;
   readonly places?: Readonly<Record<string, SessionTrafficPlaceMeta>> | undefined;
+  readonly road?: SessionTrafficRoadMeta | undefined;
 }
 
 export interface ViewSignalSpec {
@@ -56,26 +65,11 @@ export interface ViewRoadTraffic {
   readonly driveSide: "left" | "right";
   readonly signals: readonly ViewSignalSpec[];
   readonly places: readonly ViewParkedPlace[];
+  readonly routes: readonly ViewRoadRoute[];
+  readonly totalRouteLength: number;
 }
 
-const AMBER_TICKS = 1;
 const ROAD_MODES = new Set(["car", "drive", "van", "taxi"]);
-
-/** Computes a cyclic signal's live green / amber / red phase from the current tick. */
-export function signalPhaseAt(signal: Pick<ViewSignalSpec, "cycleTicks" | "openTicks" | "offsetTicks">, tick: number): SignalPhase {
-  const cycle = Math.max(2, signal.cycleTicks);
-  const phase = ((Math.floor(tick) + signal.offsetTicks) % cycle + cycle) % cycle;
-  if (phase < Math.max(1, signal.openTicks - AMBER_TICKS)) return "green";
-  if (phase < signal.openTicks) return "amber";
-  return "red";
-}
-
-/** Right-hand (or Tokyo left-hand) lateral lane offset vector in world XZ for a heading. */
-export function laneOffsetXZ(heading: number, driveSide: "left" | "right", scale: number): readonly [number, number] {
-  const side = driveSide === "left" ? -1 : 1;
-  const offset = 0.56 * scale * side;
-  return [-Math.sin(heading) * offset, Math.cos(heading) * offset];
-}
 
 /** Nominal world length of a drawn road vehicle at unit scale. */
 export function roadVehicleLength(mode: string | undefined, scale = 1): number {
@@ -85,14 +79,15 @@ export function roadVehicleLength(mode: string | undefined, scale = 1): number {
 }
 
 /**
- * Builds the view's road-traffic table directly from the compiled session's `trafficSignals` and
- * `trafficPlaces` metadata (< 1 ms, exact 1:1 IDs, coordinates, curb poles, and signal phases).
+ * Builds the view's road-traffic table directly from the compiled session's `trafficSignals`,
+ * `trafficPlaces`, and `trafficRoad` metadata (< 5 ms, exact 1:1 IDs, curb poles, and phases).
  */
 export function buildSessionRoadTraffic(meta: SessionTrafficInput | null | undefined): ViewRoadTraffic | null {
   if (!meta) return null;
   const rawSignals = meta.signals ?? [];
   const rawPlaces = meta.places ? Object.values(meta.places) : [];
-  if (!rawSignals.length && !rawPlaces.length) return null;
+  const { routes, totalLength } = buildRoadRoutes(meta.road);
+  if (!rawSignals.length && !rawPlaces.length && !routes.length) return null;
   const driveSide: "left" | "right" = meta.driveSide === "left" ? "left" : "right";
   const side = driveSide === "left" ? -1 : 1;
   const signals: ViewSignalSpec[] = rawSignals.map((sig) => {
@@ -115,7 +110,7 @@ export function buildSessionRoadTraffic(meta: SessionTrafficInput | null | undef
     at: [place.at[0], place.at[2]],
     spots: place.spots.map((s) => [s[0], s[1] ?? ROAD_Y, s[2], s[3]] as const),
   }));
-  return { driveSide, signals, places };
+  return { driveSide, signals, places, routes, totalRouteLength: totalLength };
 }
 
 /** Emits live traffic signal lamp poses inside the visible ground bounds directly from session signals. */
@@ -144,7 +139,7 @@ export function visibleSignalPoses(
 
 /**
  * Emits visible parked cars, vans, and taxis strictly from session counts (`parkedAt` and resting
- * fleet counts at `depot` / `taxi_rank` places). Draws zero vehicles when the session reports none.
+ * fleet counts at `depot` / `taxi_rank` places), enforcing non-overlapping spacing across all places.
  */
 export function visibleParkedPoses(
   view: ViewRoadTraffic,
@@ -155,6 +150,15 @@ export function visibleParkedPoses(
 ): RoadTrafficPose[] {
   const [minX, maxX, minZ, maxZ] = bounds;
   const out: RoadTrafficPose[] = [];
+  const placed: [x: number, z: number, len: number][] = [];
+  const fitsParked = (x: number, z: number, len: number): boolean => {
+    for (const [px, pz, pLen] of placed) {
+      const minGap = Math.max(len, pLen) * 1.02;
+      const dx = x - px, dz = z - pz;
+      if (dx * dx + dz * dz < minGap * minGap) return false;
+    }
+    return true;
+  };
   for (const place of view.places) {
     if (!place.spots.length) continue;
     const [px, pz] = place.at;
@@ -180,13 +184,18 @@ export function visibleParkedPoses(
     }
     let slot = 0;
     for (const [mode, count] of counts) {
-      for (let k = 0; k < count && slot < place.spots.length; k++) {
+      const len = roadVehicleLength(mode, scale);
+      let emitted = 0;
+      while (emitted < count && slot < place.spots.length) {
         const spot = place.spots[slot++]!;
-        const id = `parked/${place.id}/${mode}/${k}`;
+        if (!fitsParked(spot[0], spot[2], len)) continue;
+        placed.push([spot[0], spot[2], len]);
+        const id = `parked/${place.id}/${mode}/${emitted}`;
         out.push({
           id, vehicleId: id, mode, at: [spot[0], spot[1], spot[2]], heading: spot[3],
           scale, parked: true, parkingPlace: place.id, architecture,
         });
+        emitted++;
       }
     }
   }
@@ -194,8 +203,8 @@ export function visibleParkedPoses(
 }
 
 /**
- * Prevents same-lane overlap between moving road vehicles during sub-tick interpolation by holding
- * trailing vehicles at least one full vehicle length behind the vehicle ahead on the same lane.
+ * Prevents same-lane and near-junction overlap between moving road vehicles by holding trailing
+ * vehicles at least one full vehicle length behind the vehicle ahead.
  */
 export function enforceRoadSpacing<T extends RoadTrafficPose>(poses: readonly T[], scale: number): T[] {
   const out = poses.map((p) => (p.at ? { ...p, at: [...p.at] } : p));
@@ -206,7 +215,7 @@ export function enforceRoadSpacing<T extends RoadTrafficPose>(poses: readonly T[
       roadIndices.push(i);
     }
   }
-  for (let pass = 0; pass < 3 && roadIndices.length > 1; pass++) {
+  for (let pass = 0; pass < 4 && roadIndices.length > 1; pass++) {
     let moved = false;
     for (let a = 0; a < roadIndices.length; a++) {
       const pa = out[roadIndices[a]!]!;
@@ -218,27 +227,41 @@ export function enforceRoadSpacing<T extends RoadTrafficPose>(poses: readonly T[
         const pb = out[roadIndices[b]!]!;
         const atB = pb.at as number[];
         const hb = pb.heading ?? 0;
-        if (Math.cos(ha - hb) < 0.7) continue;
+        const cosH = Math.cos(ha - hb);
         const dx = atB[0]! - atA[0]!, dz = atB[2]! - atA[2]!;
-        const along = dx * ca + dz * sa;
-        const across = Math.abs(-dx * sa + dz * ca);
-        if (across > 0.9 * scale) continue;
-        const minGap = Math.max(lenA, roadVehicleLength(pb.mode, pb.scale ?? scale)) * 1.1;
-        if (Math.abs(along) >= minGap) continue;
-        // Push the trailing vehicle backward along the lane heading so vehicles never clip.
-        const deficit = minGap - Math.abs(along) + 0.05 * scale;
-        if (along >= 0) {
-          atA[0] = atA[0]! - ca * deficit;
-          atA[2] = atA[2]! - sa * deficit;
-          pa.waiting = true;
-          pa.moving = false;
-        } else {
-          atB[0] = atB[0]! - ca * deficit;
-          atB[2] = atB[2]! - sa * deficit;
+        const maxLen = Math.max(lenA, roadVehicleLength(pb.mode, pb.scale ?? scale));
+        if (cosH >= 0.7) {
+          const along = dx * ca + dz * sa;
+          const across = Math.abs(-dx * sa + dz * ca);
+          if (across > 0.9 * scale) continue;
+          const minGap = maxLen * 1.1;
+          if (Math.abs(along) >= minGap) continue;
+          const deficit = minGap - Math.abs(along) + 0.06 * scale;
+          if (along >= 0) {
+            atA[0] = atA[0]! - ca * deficit;
+            atA[2] = atA[2]! - sa * deficit;
+            pa.waiting = true;
+            pa.moving = false;
+          } else {
+            atB[0] = atB[0]! - ca * deficit;
+            atB[2] = atB[2]! - sa * deficit;
+            pb.waiting = true;
+            pb.moving = false;
+          }
+          moved = true;
+        } else if (cosH > -0.7) {
+          // Cross-street junction clearance: hold the second vehicle back before the intersection box.
+          const dist = Math.hypot(dx, dz);
+          const minCross = maxLen * 0.95;
+          if (dist >= minCross) continue;
+          const cb = Math.cos(hb), sb = Math.sin(hb);
+          const push = minCross - dist + 0.08 * scale;
+          atB[0] = atB[0]! - cb * push;
+          atB[2] = atB[2]! - sb * push;
           pb.waiting = true;
           pb.moving = false;
+          moved = true;
         }
-        moved = true;
       }
     }
     if (!moved) break;
@@ -246,7 +269,10 @@ export function enforceRoadSpacing<T extends RoadTrafficPose>(poses: readonly T[
   return out;
 }
 
-/** Appends session-driven visible signals and real parked vehicles to `base` with lane spacing. */
+/**
+ * Appends session-driven unrecorded cohort vehicles (`flows.byProfile` minus recorded moving),
+ * visible signals, and non-overlapping parked vehicles to `base` with lane spacing.
+ */
 export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
   view: ViewRoadTraffic,
   base: readonly T[],
@@ -256,8 +282,32 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
   scale: number,
   architecture: string,
 ): (T | RoadTrafficPose)[] {
-  const spaced = enforceRoadSpacing(base, scale);
-  const signals = visibleSignalPoses(view, bounds, renderTick, scale);
+  const recordedByMode: Record<string, number> = { car: 0, van: 0, taxi: 0 };
+  for (const p of base) {
+    if (p.parked || p.offstage || !p.mode) continue;
+    const key = p.mode === "drive" ? "car" : p.mode;
+    if (key in recordedByMode) recordedByMode[key]!++;
+  }
+  const flows = visibleFlowVehicles(
+    view.routes, view.totalRouteLength, view.signals, view.driveSide,
+    snapshot.flowsByProfile, recordedByMode, bounds, renderTick, scale, architecture, snapshot.seed ?? "noopolis",
+  );
   const parked = visibleParkedPoses(view, snapshot, bounds, scale, architecture);
+  // Drop any unrecorded flow vehicle whose pose would overlap a parked vehicle.
+  const clearFlows = parked.length && flows.length
+    ? flows.filter((fv) => {
+      const lenF = roadVehicleLength(fv.mode, scale);
+      for (const pk of parked) {
+        if (!pk.at) continue;
+        const minGap = Math.max(lenF, roadVehicleLength(pk.mode, scale)) * 0.95;
+        const dx = fv.at[0] - pk.at[0]!, dz = fv.at[2] - pk.at[2]!;
+        if (dx * dx + dz * dz < minGap * minGap) return false;
+      }
+      return true;
+    })
+    : flows;
+  const combined: (T | RoadTrafficPose)[] = clearFlows.length ? [...base, ...clearFlows] : base as (T | RoadTrafficPose)[];
+  const spaced = enforceRoadSpacing(combined, scale);
+  const signals = visibleSignalPoses(view, bounds, renderTick, scale);
   return signals.length || parked.length ? [...spaced, ...parked, ...signals] : spaced;
 }

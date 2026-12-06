@@ -12,7 +12,9 @@ import { keepJoiningEdges, prunedGraph } from "./city-map-prune.ts";
 import { simplifiedWays, strongNetwork } from "./city-map-simplify.ts";
 import type { City } from "./city-registry.ts";
 import { resolveCityTrafficProfile, type CityTrafficProfile } from "./city-traffic-config.ts";
-import { extractTrafficPlaces, pointInBuilding, type TrafficPlace, type TrafficPlaceKind } from "./city-traffic-places.ts";
+import {
+  extractTrafficPlaces, pointInBuilding, segmentClearOfBuildings, type TrafficPlace, type TrafficPlaceKind,
+} from "./city-traffic-places.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 export type { TrafficPlace, TrafficPlaceKind };
@@ -62,7 +64,7 @@ export interface CityRoadTrafficPlan {
   readonly tramOnlyLinks: readonly [Point3, Point3][];
 }
 
-const CAR_ROAD_KINDS = new Set(["main", "street", "service"]);
+const CAR_ROAD_KINDS = new Set(["main", "street"]);
 
 const ptKey = (p: Point2 | Point3): string => {
   const x = p[0], z = p.length === 3 ? p[2]! : p[1]!;
@@ -73,11 +75,12 @@ const atRoad = ([x, z]: Point2): Point3 => [round3(x), ROAD_Y, round3(z)];
 const sameClasses = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((c, i) => c === b[i]);
 
-// Collapses straight degree-2 pass-through nodes (preserving terminals, turns, junctions and class boundaries).
+// Collapses non-adjacent straight degree-2 pass-through nodes only when the resulting chord clears all buildings.
 function simplifyRoadGraph(
   rawNodes: readonly TrafficRoadNode[],
   rawLinks: readonly TrafficRoadLink[],
   pinnedKeys: ReadonlySet<string>,
+  map: CityMap,
 ): { nodes: TrafficRoadNode[]; links: TrafficRoadLink[] } {
   const outAdj: TrafficRoadLink[][] = rawNodes.map(() => []);
   const inAdj: TrafficRoadLink[][] = rawNodes.map(() => []);
@@ -103,11 +106,14 @@ function simplifyRoadGraph(
       b = n1;
     } else continue;
 
+    // Keep drops non-adjacent in a single pass so every collapsed chord is exactly pa -> pb.
+    if (drop[a] || drop[b]) continue;
     const pa = rawNodes[a]!.at, pb = rawNodes[b]!.at;
     const dx = pb[0] - pa[0], dz = pb[2] - pa[2], len = Math.hypot(dx, dz);
-    if (len < 1e-4 || len > 36) continue;
+    if (len < 1e-4 || len > 84) continue;
     const perp = Math.abs((n.at[0] - pa[0]) * dz - (n.at[2] - pa[2]) * dx) / len;
-    if (perp > 1.2) continue;
+    if (perp > 2.0) continue;
+    if (!segmentClearOfBuildings(map, pa[0], pa[2], pb[0], pb[2])) continue;
     drop[i] = 1;
   }
 
@@ -159,12 +165,10 @@ export function buildCityRoadTrafficPlan(
   if (!byKey) planCache.set(map, (byKey = new Map()));
   if (byKey.has(cacheKey)) return byKey.get(cacheKey) ?? null;
 
-  const ways = simplifiedWays(map, 1.8);
+  // Reuse the 0.9 tolerance already cached by city-map-layout (`rideWays`) for a 0 ms cache hit.
+  const ways = simplifiedWays(map, 0.9);
   const strong = strongNetwork(ways, (way) => CAR_ROAD_KINDS.has(way.kind) && !(way.flags & WAY_TUNNEL));
-  if (!strong.size) {
-    byKey.set(cacheKey, null);
-    return null;
-  }
+  if (!strong.size) { byKey.set(cacheKey, null); return null; }
 
   const roadIndex = new WayIndex(ways, (_, i) => strong.has(i));
   const mainStrong = new Set([...strong].filter((i) => ways[i]!.kind === "main"));
@@ -204,12 +208,29 @@ export function buildCityRoadTrafficPlan(
     ...depots.map((d) => atRoad(d.at)),
     ...taxiRanks.map((r) => atRoad(r.at)),
   ];
-  const kept = keepJoiningEdges(fullRoad, terminals);
-  const pruned = prunedGraph(fullRoad, kept);
-  if (!pruned.edges.length) {
-    byKey.set(cacheKey, null);
-    return null;
+  const clearEdgeCache = new Map<string, boolean>();
+  const edgeClears = (a: Point3, b: Point3): boolean => {
+    const ka = ptKey(a), kb = ptKey(b), k = ka <= kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+    let ok = clearEdgeCache.get(k);
+    if (ok === undefined) clearEdgeCache.set(k, (ok = segmentClearOfBuildings(map, a[0], a[2], b[0], b[2])));
+    return ok;
+  };
+  let pruned = prunedGraph(fullRoad, keepJoiningEdges(fullRoad, terminals));
+  const blocked = new Set<string>();
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let foundBad = false;
+    for (const edge of pruned.edges) {
+      if (!edgeClears(edge.from, edge.to)) {
+        const ka = ptKey(edge.from), kb = ptKey(edge.to);
+        blocked.add(`${ka}|${kb}`); blocked.add(`${kb}|${ka}`); foundBad = true;
+      }
+    }
+    if (!foundBad) break;
+    const filtered = new StreetGraph(true);
+    for (const e of fullRoad.edges) if (!blocked.has(`${ptKey(e.from)}|${ptKey(e.to)}`)) filtered.link(e.from, e.to, e.surface, e.section);
+    pruned = prunedGraph(filtered, keepJoiningEdges(filtered, terminals));
   }
+  if (!pruned.edges.length) { byKey.set(cacheKey, null); return null; }
 
   const rawIndex = new Map<string, number>();
   const rawNodes: TrafficRoadNode[] = [];
@@ -231,20 +252,18 @@ export function buildCityRoadTrafficPlan(
     seenLink.add(lk);
     const meta = edgeMeta.get(ptKey(edge.from) + "|" + ptKey(edge.to));
     rawLinks.push({
-      from,
-      to,
-      section: edge.section ?? `r/${from}-${to}`,
-      classes: meta?.classes ?? ["r"],
-      lanes: meta?.lanes ?? 1,
-      oneway: meta?.oneway ?? false,
+      from, to, section: edge.section ?? `r/${from}-${to}`,
+      classes: meta?.classes ?? ["r"], lanes: meta?.lanes ?? 1, oneway: meta?.oneway ?? false,
     });
   }
 
   const terminalKeys = new Set(terminals.map(ptKey));
-  // Three passes of degree-2 simplification remove consecutive collinear vertices along avenues.
-  const pass1 = simplifyRoadGraph(rawNodes, rawLinks, terminalKeys);
-  const pass2 = simplifyRoadGraph(pass1.nodes, pass1.links, terminalKeys);
-  const { nodes, links } = simplifyRoadGraph(pass2.nodes, pass2.links, terminalKeys);
+  // Five safe non-adjacent simplification passes collapse collinear vertices while preserving building clearance.
+  let simplified = { nodes: rawNodes, links: rawLinks };
+  for (let pass = 0; pass < 5; pass++) {
+    simplified = simplifyRoadGraph(simplified.nodes, simplified.links, terminalKeys, map);
+  }
+  const { nodes, links } = simplified;
 
   const onMain = new Uint8Array(nodes.length);
   for (const link of links) {
@@ -328,14 +347,12 @@ export function buildCityRoadTrafficPlan(
     if (crossings.length >= 56) break;
   }
 
-  // Compact bike-only lanes and separate tram-only tracks from the baked map.
   const bikeLinks: [Point3, Point3][] = [];
   for (const way of ways) {
     if (way.kind !== "cycleway" || (way.flags & WAY_TUNNEL) || way.points.length < 2) continue;
     const a = atRoad(way.points[0]!), b = atRoad(way.points.at(-1)!);
-    if (Math.hypot(b[0] - a[0], b[2] - a[2]) < 3) continue;
-    bikeLinks.push([a, b]);
-    if (bikeLinks.length >= 20) break;
+    if (Math.hypot(b[0] - a[0], b[2] - a[2]) >= 3) bikeLinks.push([a, b]);
+    if (bikeLinks.length >= 16) break;
   }
   const tramOnlyLinks: [Point3, Point3][] = [];
   for (const rail of map.rails) {
@@ -344,23 +361,12 @@ export function buildCityRoadTrafficPlan(
     const nearRoad = roadIndex.nearest(mid);
     if (nearRoad && nearRoad.distance < 1.6) continue;
     const a = atRoad(rail.points[0]!), b = atRoad(rail.points.at(-1)!);
-    if (Math.hypot(b[0] - a[0], b[2] - a[2]) < 3) continue;
-    tramOnlyLinks.push([a, b]);
-    if (tramOnlyLinks.length >= 12) break;
+    if (Math.hypot(b[0] - a[0], b[2] - a[2]) >= 3) tramOnlyLinks.push([a, b]);
+    if (tramOnlyLinks.length >= 10) break;
   }
 
   const plan: CityRoadTrafficPlan = {
-    cityId: city.id,
-    profile,
-    nodes,
-    links,
-    parking,
-    depots,
-    taxiRanks,
-    signals,
-    crossings,
-    bikeLinks,
-    tramOnlyLinks,
+    cityId: city.id, profile, nodes, links, parking, depots, taxiRanks, signals, crossings, bikeLinks, tramOnlyLinks,
   };
   byKey.set(cacheKey, plan);
   return plan;

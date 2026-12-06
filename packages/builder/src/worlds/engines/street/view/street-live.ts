@@ -97,6 +97,11 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const preparer = createIdlePreparer((function* () {
     yield* lookup.prepare();
     if (!surface) surface = yield* streetWeatherSurfaceInSteps(city);
+    yield;
+    if (canHaveRoadTraffic) {
+      const z = [0, 0, 0];
+      trafficInstances([{ id: "w/c0", mode: "drive", at: z }, { id: "w/c1", mode: "drive", waiting: true, at: z }, { id: "w/v0", mode: "van", at: z }, { id: "w/v1", mode: "van", waiting: true, at: z }, { id: "w/t0", mode: "taxi", at: z }, { id: "w/t1", mode: "taxi", waiting: true, at: z }, { id: "w/sg", mode: "signal", vehicleModel: "signal-green", at: z }, { id: "w/sa", mode: "signal", vehicleModel: "signal-amber", at: z }, { id: "w/sr", mode: "signal", vehicleModel: "signal-red", at: z }], architecture, city.vehicleModels);
+    }
   })());
   const router = city.streetRouter || createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
   const locations = new Map<string, Map<string | undefined, Anchor>>(), stationary = new Map<string, { place: string | undefined; phase: HousePhase; pose: StreetPose }>();
@@ -304,7 +309,10 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       if (layer.frame?.traffic) syncRoadView(layer.frame.traffic);
       const frameVehicles = roadView && layer.frame
         ? appendRoadTrafficPoses(roadView, vehicleTraffic, {
-          crowdAt: layer.frame.crowd?.at, parkedAt: layer.frame.parkedAt,
+          crowdAt: layer.frame.crowd?.at,
+          parkedAt: layer.frame.parkedAt,
+          flowsByProfile: layer.frame.flows?.byProfile ?? layer.frame.crowd?.byProfile,
+          seed: project.id,
         }, visibleGroundBounds(camera, ROAD_Y, 16), renderTick, scale, architecture)
         : vehicleTraffic;
       const prepared = walkers.prepare({
