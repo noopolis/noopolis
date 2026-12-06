@@ -217,9 +217,12 @@ export function mergeCompanion(design: Society, native: Society | null | undefin
   for (const source of [...native.teams, ...native.people]) {
     const node = targets.get(source.name);
     if (!node) continue;
-    for (const key of ["networks", "surfaces", "runtime", "memory", "execution", "schedule", "soul", "seed"])
+    for (const key of ["networks", "surfaces", "memory", "schedule", "soul", "seed"])
       if (source[key] !== undefined && node[key] === undefined && (key !== "networks" || source[key].length))
         node[key] = source[key];
+    // Root Spawnfile runtime and execution intent are authoritative when present on disk.
+    if (source.runtime !== undefined) node.runtime = source.runtime;
+    if (source.execution !== undefined) node.execution = source.execution;
     if (node.teamIds && source.toolsets?.length) {
       const known = new Set(availableConnections(design, node).map((c) => c.name));
       const extra = source.toolsets.flatMap((a) => a.connections).filter((c) => !known.has(c.name));

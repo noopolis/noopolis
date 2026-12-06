@@ -3,7 +3,7 @@ import { entity, isPerson, prepareExample, type Society } from "@noopolis/model"
 import { applyTheme, readTheme } from "../ui/index.ts";
 import { setPreferenceStorage } from "../worlds/contract/index.ts";
 import { blankProject } from "../simulation/catalog/index.ts";
-import { draftKey, folderDismissed, folderRead, folderWrite, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
+import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
 import {
   bindNavigation, loadWorlds, openUrl, pageUrl, projectForUrl, syncPlace, visitScene, yieldToPage, type BuilderPage, type ViewState,
@@ -185,18 +185,12 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
     }
     render(true);
   },
-  saveLiveRunProject: async (project: Society) => {
-    projects.writeChanges(project, true, false, true);
-    const folder = session.folderState;
-    if (!folder) {
-      render(true);
-      return;
+  syncLiveRunAgent: (project: Society, nextRevision?: string) => {
+    projects.writeChanges(project, false, false, true);
+    if (!ui.dirty && session.folderState && nextRevision) {
+      session.folderState = { ...session.folderState, revision: nextRevision };
+      ui.folder = session.folderState;
     }
-    const result = await folderWrite(folder, project);
-    session.folderState = result;
-    ui.folder = result;
-    ui.dirty = false;
-    localStorage.removeItem(draftKey(result));
     render(true);
   },
   toast,

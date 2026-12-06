@@ -2,7 +2,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { RoomSummary, RunTargetsFile } from "@noopolis/model";
-import { BoundaryError } from "@noopolis/model/folder";
+import { BoundaryError, patchAgentSpawnfile } from "@noopolis/model/folder";
 import { loadRunTargets, saveRunTargets } from "./live-run-targets.ts";
 import {
   createDefaultProbes,
@@ -182,6 +182,31 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
         const body = await deps.readBody(req);
         const saved = await saveRunTargets(root, body);
         deps.send(res, 200, saved);
+        return true;
+      }
+
+      if (pathname === "/api/live-run/agent") {
+        if (req.method !== "POST") {
+          deps.send(res, 405, { error: "Method not allowed" });
+          return true;
+        }
+        if (!checkWriteHeaders(req, res)) return true;
+        const rawBody = await deps.readBody(req);
+        const body = (typeof rawBody === "object" && rawBody !== null ? rawBody : {}) as {
+          agentId?: unknown;
+          runtime?: unknown;
+          model?: unknown;
+        };
+        const patched = await patchAgentSpawnfile(root, body.agentId, {
+          runtime: body.runtime,
+          model: body.model,
+        });
+        const refreshed = await loadWorkspace(root).catch(() => null);
+        deps.send(res, 200, {
+          ok: true,
+          ...patched,
+          ...(refreshed?.view.revision ? { revision: refreshed.view.revision } : {}),
+        });
         return true;
       }
 

@@ -93,7 +93,7 @@ export function App({ data, project, ui, libraries, editor, onAction, onCreate }
         <LazyLiveRunPanel
           key={project.id}
           project={project}
-          onSaveProject={editor.tools.saveLiveRunProject}
+          onAgentSaved={editor.tools.syncLiveRunAgent}
           close={() => editor.tools.setLiveRun(false)}
         />
       ) : inspector ? (

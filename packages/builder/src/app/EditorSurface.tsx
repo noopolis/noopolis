@@ -33,7 +33,7 @@ export interface EditorTools extends CanvasActions {
   setSessionActivity(open: boolean): void;
   setWorldBuilder(open: boolean): void;
   setLiveRun(open: boolean): void;
-  saveLiveRunProject(project: Society): Promise<void>;
+  syncLiveRunAgent(project: Society, nextRevision?: string): void;
 }
 
 export interface EditorSurfaceProps {
