@@ -115,6 +115,11 @@ export function metropolisBlockTrees(city: MetropolisLayout, roman: boolean, ded
       }
       if (site.kind === "park") continue;
       if (dedicatedRail && z === firstRow && side === 1) {
+        const innerZ = Math.abs(site.z - z) - (site.shell.depth / 2 + 0.18);
+        if (innerZ >= 1.1) {
+          trees.push(metropolisTree(x + sx * (w / 2 - 1.9), z + side * (innerZ >= 2.1 ? 1.4 : 1.15), i + lot, roman));
+          continue;
+        }
         trees.push(metropolisTree(x + sx * (w / 2 - 2.4), z + d / 2 - 2.4, i + lot, roman));
         continue;
       }

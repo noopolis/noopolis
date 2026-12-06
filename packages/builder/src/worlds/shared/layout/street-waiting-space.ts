@@ -47,6 +47,14 @@ const publicPaths = new WeakMap<StreetGraph, StreetGraph>();
 const clearAisles = new WeakMap<WaitingCity, ParkingObstacles>();
 const gap = (a: Point3, b: Point3): number => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const span = (a: Point3, b: Point3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+function blocksPath(at: Point3, path: SampledPath | null, clearance: number): boolean {
+  if (!path) return false;
+  return path.legs.some(({ from: a, to: b }) => {
+    const dx = b[0] - a[0], dz = b[2] - a[2], lenSq = dx * dx + dz * dz;
+    const t = lenSq ? Math.max(0, Math.min(1, ((at[0] - a[0]) * dx + (at[2] - a[2]) * dz) / lenSq)) : 0;
+    return Math.hypot(at[0] - a[0] - t * dx, at[2] - a[2] - t * dz) < clearance;
+  });
+}
 
 function offThroughPath(city: WaitingCity, at: Point3): boolean {
   let lanes = clearAisles.get(city);
@@ -176,10 +184,12 @@ export function waitingSpace(city: WaitingCity, stop: WaitingStop, signed: reado
   const first: Cell = { i: 0, j: 0, at: floor(...base) || near, previous: null };
   pending.push(first);
   const approach = [root, near, first.at];
-  function insert(points: Point3[]): void {
+  function insert(points: Point3[], checkAisles = false): void {
     const at = points.at(-1);
     if (!at || !offThroughPath(city, at) || gap(at, root) < .76 * scale || slots.some(slot => gap(slot.at, at) < .79 * scale)) return;
-    slots.push(waitingPath(points, at, walk));
+    const added = waitingPath(points, at, walk);
+    if (checkAisles && slots.some(slot => blocksPath(at, slot.path, .65 * scale) || blocksPath(slot.at, added.path, .65 * scale))) return;
+    slots.push(added);
   }
   const steps: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   for (const node of pending) {
@@ -213,7 +223,7 @@ export function waitingSpace(city: WaitingCity, stop: WaitingStop, signed: reado
       if (next.done) return;
       const at = next.value.at(-1);
       if (at && (at[0] - root[0]) * nx + (at[2] - root[2]) * nz >= -.22 * scale)
-        insert([root, ...next.value]);
+        insert([root, ...next.value], true);
     }
     return slots[index];
   };
