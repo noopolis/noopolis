@@ -238,6 +238,7 @@ export function berlinerDomFixturesFull(frame: PlaceFrame): FloorFixtures[] {
 
 export const BERLINER_DOM_LANDMARK: MapLandmark = {
   top: 99 / CITY_UNIT,
+  noRoofName: true,
   draw: drawBerlinerDomFull,
   plan(_map, b) {
     const { v } = orientedBox(b.rings[0] ?? []);

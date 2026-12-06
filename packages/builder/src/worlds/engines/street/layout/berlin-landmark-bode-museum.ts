@@ -14,7 +14,7 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
 import { BERLIN_PALETTE as P, BODE_MUSEUM_FINISH } from "./skin-berlin-landmarks.ts";
-import type { Point2, Point3 } from "./street-path-types.ts";
+import type { Point3 } from "./street-path-types.ts";
 
 export const BODE_MUSEUM_HEIGHT = metres(39.5);
 

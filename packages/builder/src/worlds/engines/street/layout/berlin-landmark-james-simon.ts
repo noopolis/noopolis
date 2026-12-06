@@ -19,15 +19,7 @@ export const JAMES_SIMON_HEIGHT = metres(16.2);
 /** James-Simon-Galerie exterior: tall Kunststein plinth, monumental Kupfergraben stair and slender white colonnade. */
 export function drawJamesSimonGalerie(m: CitySolids, _map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [];
-  const { u, v, lo, hi } = orientedBox(outer);
-  const canalOut: Point2 = v[0] < 0 ? v : [-v[0], -v[1]];
-  const canalSign = v[0] < 0 ? 1 : -1;
-  const canalV = canalSign > 0 ? hi[1] : lo[1];
-  const midU = (lo[0] + hi[0]) / 2, spanU = hi[0] - lo[0], spanV = hi[1] - lo[1];
-  const midV = (lo[1] + hi[1]) / 2;
-  const toWorld = (s: number, t: number): Point2 => [u[0] * s + v[0] * t, u[1] * s + v[1] * t];
-  const yaw = Math.atan2(u[1], u[0]);
-
+  const { u, v } = orientedBox(outer);
   const plinthH = metres(6.6), colTop = metres(15.2), roofTop = JAMES_SIMON_HEIGHT;
 
   // Solid pale Kunststein waterfront plinth (0..6.6m) covering the real footprint.
@@ -35,7 +27,8 @@ export function drawJamesSimonGalerie(m: CitySolids, _map: CityMap, b: MapBuildi
   for (const tri of earClip(keyhole(b.rings))) m.face(tri.map(([x, z]): Point3 => [x, plinthH, z]), P.kunststein, 0.94);
 
   // Large crisp recessed openings cut into the plinth wall along the Kupfergraben.
-  for (const e of edgesOf(outer, 3.0)) {
+  const longEdges = edgesOf(outer, 3.0);
+  for (const e of longEdges) {
     const bays = Math.max(1, Math.floor(e.length / metres(18)));
     for (let i = 0; i < bays; i++) {
       opening(m, e, {
@@ -45,21 +38,38 @@ export function drawJamesSimonGalerie(m: CitySolids, _map: CityMap, b: MapBuildi
     }
   }
 
-  // Monumental wide outdoor stone staircase climbing the southern half of the Kupfergraben waterfront to the upper terrace.
-  const stairLen = spanU * 0.34, stairStartU = midU + spanU * 0.08, stairW = metres(5.5), steps = 10;
-  for (let i = 0; i < steps; i++) {
-    const t = (i + 1) / steps;
-    const s = stairStartU + (i / steps) * stairLen;
-    const [sx, sz] = toWorld(s, canalV + canalSign * (stairW * 0.32));
-    m.box(sx, 0, sz, stairLen / steps + 0.08, plinthH * (1 - t * 0.92), stairW, P.kunststein, yaw);
+  // Monumental wide outdoor stone staircase carved cleanly along the actual Kupfergraben waterfront edge of the plinth.
+  const canalEdge = longEdges
+    .filter((e) => e.n[0] < -0.45)
+    .sort((a, c) => c.length - a.length)[0];
+  if (canalEdge) {
+    const stairLen = Math.min(canalEdge.length * 0.52, metres(28));
+    const stairStart = canalEdge.length * 0.22;
+    const stairW = metres(2.0), steps = 10;
+    const edgeYaw = Math.atan2(canalEdge.u[1], canalEdge.u[0]);
+    for (let i = 0; i < steps; i++) {
+      const t = (i + 1) / steps;
+      const along = stairStart + ((i + 0.5) / steps) * stairLen;
+      const [sx, sz] = onEdge(canalEdge, along, -stairW * 0.42);
+      m.box(sx, 0, sz, stairLen / steps + 0.06, plinthH * (1 - t * 0.85), stairW, P.limestoneLight, edgeYaw);
+    }
   }
 
-  // Recessed floor-to-ceiling dark glass foyer pavilion sitting back behind the slender upper colonnade.
-  const glassW = spanU * 0.84, glassD = Math.max(metres(10), spanV - metres(6.5));
-  const [gx, gz] = toWorld(midU, midV - canalSign * metres(1.2));
-  m.box(gx, plinthH, gz, glassW, colTop - plinthH, glassD, illuminated(P.glass, true), yaw);
-  // Subtle interior glowing foyer core behind the glass facade for dusk/night warmth.
-  m.box(gx, plinthH + metres(0.4), gz, glassW - metres(1.2), metres(0.5), glassD - metres(1.2), illuminated(P.lampWarm, true), yaw);
+  // Recessed floor-to-ceiling dark glass foyer pavilion inset strictly inside the real tapered footprint so every
+  // slender white column stands cleanly in front of the glass along the entire Kupfergraben facade.
+  const [cx0, cz0] = b.centre;
+  const insetGlass: Point2[] = outer.map(([x, z]): Point2 => {
+    const dx = x - cx0, dz = z - cz0;
+    // Pull inward mainly along the short (canal) axis so the colonnade promenade wraps both long sides cleanly.
+    const s = dx * u[0] + dz * u[1], t = dx * v[0] + dz * v[1];
+    const insetS = Math.sign(s) * Math.max(0, Math.abs(s) - metres(2.8));
+    const insetT = Math.sign(t) * Math.max(0, Math.abs(t) - metres(2.6));
+    return [cx0 + u[0] * insetS + v[0] * insetT, cz0 + u[1] * insetS + v[1] * insetT];
+  });
+  walls(m, insetGlass, plinthH, colTop, illuminated(P.glass, true));
+  // Subtle warm interior foyer glow strip set behind the glazing.
+  const glowRing: Point2[] = outer.map(([x, z]): Point2 => [cx0 + (x - cx0) * 0.72, cz0 + (z - cz0) * 0.65]);
+  walls(m, glowRing, plinthH + metres(0.4), plinthH + metres(1.1), illuminated(P.lampWarm, true));
 
   // Chipperfield's signature continuous slender colonnade: crisp pale rectangular columns around the upper terrace.
   const colThick = metres(0.44);
@@ -78,7 +88,6 @@ export function drawJamesSimonGalerie(m: CitySolids, _map: CityMap, b: MapBuildi
   walls(m, outer, colTop, roofTop, P.kunststein);
   for (const tri of earClip(keyhole(b.rings))) m.face(tri.map(([x, z]): Point3 => [x, roofTop, z]), P.limestoneLight, 0.96);
 
-  void canalOut;
   return roofTop;
 }
 

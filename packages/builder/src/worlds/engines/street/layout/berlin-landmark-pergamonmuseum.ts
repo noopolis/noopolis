@@ -14,7 +14,6 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
 import { BERLIN_PALETTE as P, PERGAMONMUSEUM_FINISH } from "./skin-berlin-landmarks.ts";
-import type { Point2 } from "./street-path-types.ts";
 
 export const PERGAMONMUSEUM_HEIGHT = metres(30.2);
 
