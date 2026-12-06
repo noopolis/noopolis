@@ -1,5 +1,5 @@
 // Researched RATP/SNCF/IDFM weekday timetable metadata for central Paris (docs/cities/paris/transit.md).
-import type { CityLineTimetable } from "./city-transit-timetables.ts";
+import type { CityLineTimetable } from "./city-transit-timetable-types.ts";
 
 export const PARIS_TIMETABLES: readonly CityLineTimetable[] = [
   // RATP Metro (underground inside central Paris, except Line 6 Bir-Hakeim viaduct and Line 5 Austerlitz viaduct)
