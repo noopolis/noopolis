@@ -8,14 +8,15 @@ import { clipRing, earClip, orientedBox, ringArea } from "../../../shared/layout
 import { edgesOf } from "./amsterdam-landmark-kit.ts";
 import {
   HBF_BUEGEL_BRIDGE_BASE, HBF_BUEGEL_LEG, HBF_BUEGEL_OFFSET, HBF_BUEGEL_SPAN, HBF_BUEGEL_THICK, HBF_CANOPY_OUT,
-  HBF_EW_CROWN, HBF_EW_EAVE, HBF_EW_HALF_W, HBF_EW_LEN, HBF_NS_CROWN, HBF_NS_EAVE, HBF_NS_HALF_W, HBF_NS_LEN,
-  HBF_PLAT_TOP_Y, HBF_STADTBAHN_Y, HBF_TOP, hauptbahnhofFrame, hauptbahnhofSkip, hauptbahnhofTrackElevation,
-  hauptbahnhofVaultFrames, hbfMetres, type HbfFrame,
+  HBF_DECK_HALF, HBF_EW_CROWN, HBF_EW_EAVE, HBF_EW_HALF_W, HBF_EW_LEN, HBF_NS_CROWN, HBF_NS_EAVE, HBF_NS_HALF_W,
+  HBF_NS_LEN, HBF_PLAT_TOP_Y, HBF_STADTBAHN_Y, HBF_TOP, hauptbahnhofFrame, hauptbahnhofInTrackDeck, hauptbahnhofSkip,
+  hauptbahnhofTrackElevation, hauptbahnhofVaultFrames, hbfMetres, type HbfFrame,
 } from "./berlin-landmark-hauptbahnhof-frame.ts";
 import { hauptbahnhofPlan } from "./berlin-landmark-hauptbahnhof-interior.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT, WAY_TUNNEL } from "./city-map-format.ts";
+import { GROUND_Y } from "./city-map-levels.ts";
 import { ringCentre } from "./city-map-plane.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
@@ -44,9 +45,10 @@ function soffit(s: CitySolids, f: HbfFrame, u: number, y: number, v: number, w: 
 // Curved 321 m east-west tubular steel barrel-vault ribs & purlins following the real Stadtbahn curve.
 function drawCurvedEwVaultSteel(s: CitySolids, f: HbfFrame): void {
   const ribCount = 18, archSteps = 8, halfDx = HBF_EW_LEN / 2, ribHalf = m(.38);
+  const deckY = GROUND_Y + HBF_STADTBAHN_Y, eaveY = GROUND_Y + HBF_EW_EAVE, crownY = GROUND_Y + HBF_EW_CROWN;
   const pt = (dx: number, q: number): Point3 => {
     const c = f.trackAt(dx), b = q * HBF_EW_HALF_W;
-    const y = HBF_EW_EAVE + (HBF_EW_CROWN - HBF_EW_EAVE) * Math.sqrt(Math.max(0, 1 - q * q));
+    const y = eaveY + (crownY - eaveY) * Math.sqrt(Math.max(0, 1 - q * q));
     return [c.at[0] + c.across[0] * b, y, c.at[1] + c.across[1] * b];
   };
   for (let k = 0; k <= ribCount; k++) {
@@ -80,7 +82,7 @@ function drawCurvedEwVaultSteel(s: CitySolids, f: HbfFrame): void {
     const dx = -halfDx + HBF_EW_LEN * k / ribCount, c = f.trackAt(dx);
     for (const side of [-1, 1]) {
       const ex = c.at[0] + c.across[0] * side * HBF_EW_HALF_W, ez = c.at[1] + c.across[1] * side * HBF_EW_HALF_W;
-      s.box(ex, HBF_STADTBAHN_Y, ez, m(.52), HBF_EW_EAVE - HBF_STADTBAHN_Y, m(.52), STEEL, c.yaw);
+      s.box(ex, deckY, ez, m(.52), eaveY - deckY, m(.52), STEEL, c.yaw);
     }
   }
 }
@@ -114,18 +116,19 @@ function drawNsVaultSteel(s: CitySolids, f: HbfFrame): void {
 
 // Elevated +10 m curved Stadtbahn viaduct deck, Humboldthafen steel truss piers, mapped granite platforms and rails.
 function drawElevatedStadtbahn(s: CitySolids, map: CityMap, f: HbfFrame): void {
-  const deckHalf = HBF_EW_LEN / 2 + m(44), deckW = HBF_EW_HALF_W * 2;
-  const deckThick = m(1.35), deckBottom = HBF_STADTBAHN_Y - deckThick;
+  const deckHalf = HBF_DECK_HALF, deckW = HBF_EW_HALF_W * 2;
+  const deckY = GROUND_Y + HBF_STADTBAHN_Y, platY = GROUND_Y + HBF_PLAT_TOP_Y;
+  const deckThick = m(1.35), deckBottom = deckY - deckThick;
   const segs = 14;
   for (let j = 0; j < segs; j++) {
     const dx0 = -deckHalf + (deckHalf * 2) * j / segs, dx1 = -deckHalf + (deckHalf * 2) * (j + 1) / segs;
     const c0 = f.trackAt(dx0), c1 = f.trackAt(dx1), hw = HBF_EW_HALF_W;
     const p = (c: typeof c0, off: number, y: number): Point3 => [c.at[0] + c.across[0] * off, y, c.at[1] + c.across[1] * off];
-    s.face([p(c0, -hw, HBF_STADTBAHN_Y), p(c1, -hw, HBF_STADTBAHN_Y), p(c1, hw, HBF_STADTBAHN_Y), p(c0, hw, HBF_STADTBAHN_Y)], BALLAST, .95);
+    s.face([p(c0, -hw, deckY - m(.08)), p(c1, -hw, deckY - m(.08)), p(c1, hw, deckY - m(.08)), p(c0, hw, deckY - m(.08))], BALLAST, .95);
     s.face([p(c0, -hw, deckBottom), p(c0, hw, deckBottom), p(c1, hw, deckBottom), p(c1, -hw, deckBottom)], STEEL_DARK, .62);
     for (const side of [-1, 1]) {
       const a0 = p(c0, side * hw, deckBottom), a1 = p(c1, side * hw, deckBottom);
-      const b0 = p(c0, side * hw, HBF_STADTBAHN_Y + m(.95)), b1 = p(c1, side * hw, HBF_STADTBAHN_Y + m(.95));
+      const b0 = p(c0, side * hw, deckY + m(.95)), b1 = p(c1, side * hw, deckY + m(.95));
       s.face(side > 0 ? [a0, a1, b1, b0] : [a1, a0, b0, b1], CONCRETE, side > 0 ? .88 : .74);
     }
     const midDx = (dx0 + dx1) / 2;
@@ -158,24 +161,24 @@ function drawElevatedStadtbahn(s: CitySolids, map: CityMap, f: HbfFrame): void {
     if (clipped.length < 3 || ringArea(clipped) < 30) continue;
     const [pcx, pcz] = ringCentre(clipped);
     if (Math.abs(pcz - f.trackAt(pcx - f.centre[0]).at[1]) > HBF_EW_HALF_W + m(4)) continue;
-    for (const tri of earClip(clipped)) s.face(tri.map(([x, z]): Point3 => [x, HBF_PLAT_TOP_Y, z]), GRANITE, .98);
+    for (const tri of earClip(clipped)) s.face(tri.map(([x, z]): Point3 => [x, platY, z]), GRANITE, .98);
     for (const e of edgesOf(clipped, .5)) {
-      s.face([[e.a[0], HBF_STADTBAHN_Y, e.a[1]], [e.b[0], HBF_STADTBAHN_Y, e.b[1]],
-        [e.b[0], HBF_PLAT_TOP_Y, e.b[1]], [e.a[0], HBF_PLAT_TOP_Y, e.a[1]]], GRANITE_SIDE, .82);
+      s.face([[e.a[0], deckY - m(.08), e.a[1]], [e.b[0], deckY - m(.08), e.b[1]],
+        [e.b[0], platY, e.b[1]], [e.a[0], platY, e.a[1]]], GRANITE_SIDE, .82);
     }
     const pob = orientedBox(clipped), pyaw = Math.atan2(pob.u[1], pob.u[0]);
     const pLen = pob.hi[0] - pob.lo[0], pMidU = (pob.lo[0] + pob.hi[0]) / 2, pMidV = (pob.lo[1] + pob.hi[1]) / 2;
     const pAt = (su: number): Point2 => [pob.u[0] * su + pob.v[0] * pMidV, pob.u[1] * su + pob.v[1] * pMidV];
     for (const frac of [-.34, 0, .34]) {
       const [sx, sz] = pAt(pMidU + pLen * frac);
-      s.box(sx, HBF_PLAT_TOP_Y, sz, m(.22), m(3.3), m(.22), STEEL_DARK, pyaw);
-      s.box(sx, HBF_PLAT_TOP_Y + m(2.9), sz, m(6.4), m(.9), m(.36), DB_BLUE, pyaw);
-      s.box(sx, HBF_PLAT_TOP_Y + m(3.15), sz, m(4.6), m(.24), m(.42), illuminated(WHITE, true), pyaw);
-      s.box(sx, HBF_PLAT_TOP_Y + m(4.2), sz, m(14), m(.28), m(.7), illuminated(WARM, true), pyaw);
+      s.box(sx, platY, sz, m(.22), m(3.3), m(.22), STEEL_DARK, pyaw);
+      s.box(sx, platY + m(2.9), sz, m(6.4), m(.9), m(.36), DB_BLUE, pyaw);
+      s.box(sx, platY + m(3.15), sz, m(4.6), m(.24), m(.42), illuminated(WHITE, true), pyaw);
+      s.box(sx, platY + m(4.2), sz, m(14), m(.28), m(.7), illuminated(WARM, true), pyaw);
     }
   }
 
-  const railY = HBF_STADTBAHN_Y + m(.12), halfGauge = m(.72), railW = m(.12);
+  const railY = deckY, halfGauge = m(.72), railW = m(.12);
   for (const rail of map.rails) {
     if (rail.kind !== "rail" || (rail.flags & WAY_TUNNEL)) continue;
     for (let i = 0; i + 1 < rail.points.length; i++) {
@@ -345,6 +348,7 @@ export const HAUPTBAHNHOF: MapLandmark = {
   draw: drawHauptbahnhof,
   skip: hauptbahnhofSkip,
   sheds: hauptbahnhofVaultFrames,
-  trackElevation: (map, b, x, z) => hauptbahnhofTrackElevation(map, x, z, b),
+  trackElevation: (map, b, x, z, baseY) => hauptbahnhofTrackElevation(map, x, z, b, baseY),
+  trackDeck: (map, b, x, z) => hauptbahnhofInTrackDeck(map, x, z, b),
   plan: hauptbahnhofPlan,
 };

@@ -10,6 +10,7 @@ import { atSeat } from "../../../shared/layout/live-pose.ts";
 import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { CityLight, SunContext } from "../../../shared/layout/city-lighting.ts";
 import { cityById, cityOfProject } from "../layout/city-registry.ts";
+import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityMesh, type CityMesh } from "../../../shared/three/city-mesh.ts";
 import { liftCabSolids } from "../../../shared/layout/vertical-links.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
@@ -267,7 +268,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         return { ...body, vehicleId: body.id, stopName: body.stop === undefined ? undefined : stops?.get(body.stop),
           nextStopName: body.nextStop === undefined ? undefined : stops?.get(body.nextStop),
           ...(meta?.vehicleModel ? { vehicleModel: meta.vehicleModel } : {}),
-          ...(meta?.underground ? { underground: true } : {}),
+          ...(meta?.underground || (body.at[1] ?? GROUND_Y) < GROUND_Y - 0.5 ? { underground: true } : {}),
           at: body.at.slice(0, 3), heading: body.at[3], scale };
       });
       const ambient = !nativeRail && city.transit?.odometer !== false ? streetServices(router, layer.frame?.trafficDistance, scale) : [];

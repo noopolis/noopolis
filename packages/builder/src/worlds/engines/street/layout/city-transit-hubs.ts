@@ -168,7 +168,7 @@ function groupStationHubs(cityId: string, lines: readonly DecodedTransitLine[]):
 }
 
 /** Slices a line's polyline into consecutive segments between its ordered stops. */
-export function sliceLineSegments(points: readonly Point2[], stops: readonly DecodedTransitStop[]): Point2[][] {
+export function sliceLineSegments(points: readonly Point2[], stops: readonly DecodedTransitStop[], simplifyTol = 0.9): Point2[][] {
   if (points.length < 2 || stops.length < 2) {
     return stops.slice(0, -1).map((stop, i) => [stop.at, stops[i + 1]!.at]);
   }
@@ -221,7 +221,7 @@ export function sliceLineSegments(points: readonly Point2[], stops: readonly Dec
       if (cum[i]! > d0 + 0.05 && cum[i]! < d1 - 0.05) seg.push(points[i]!);
     }
     seg.push(pointAt(d1));
-    segments.push(simplifyPoints(seg, 0.9));
+    segments.push(simplifyPoints(seg, simplifyTol));
   }
   return segments;
 }

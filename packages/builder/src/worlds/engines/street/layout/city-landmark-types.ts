@@ -54,7 +54,9 @@ export interface MapLandmark {
   entry?(map: CityMap, b: MapBuilding): Point2 | undefined;
   // Extra translucent glass train-shed vaults drawn by city-train-sheds.ts alongside mapped station sheds.
   sheds?(map: CityMap, b: MapBuilding): ShedFrame[];
-  // Optional rail-head elevation override near an elevated station; undefined leaves the track at default TRACK_Y.
-  trackElevation?(map: CityMap, b: MapBuilding, x: number, z: number): number | undefined;
+  // Optional rail-head elevation override near an elevated station; `baseY` is the surrounding rail level (default TRACK_Y).
+  trackElevation?(map: CityMap, b: MapBuilding, x: number, z: number, baseY?: number): number | undefined;
+  // Returns true where this landmark draws its own elevated track deck, rails and platforms (avoiding duplicate generic viaducts).
+  trackDeck?(map: CityMap, b: MapBuilding, x: number, z: number): boolean;
   plan(map: CityMap, b: MapBuilding, own: readonly (readonly StreetRoom[])[]): LandmarkPlan;
 }
