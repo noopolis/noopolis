@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
 import { compileProject, validateSociety } from "@noopolis/model";
-import { liveSessionFiles } from "../../../../simulation/live/index.ts";
-import { canalMetropolis } from "../../../../simulation/catalog/index.ts";
+import { liveSessionFiles, prepareSession } from "../../../../simulation/live/index.ts";
+import { amsterdamSociety, canalMetropolis } from "../../../../simulation/catalog/index.ts";
 import type { NavWorld } from "./navigation-test-support.ts";
 
 test("crowd-enabled legacy worlds keep public walk and ride courses out of private interiors and off the vehicle door node", () => {
@@ -63,4 +63,44 @@ test("crowd-enabled legacy worlds keep public walk and ride courses out of priva
   assert.ok(checkedWalk > 0, "verified shared walk routes stay public");
   assert.ok(checkedRide > 0, "verified shared ride.access routes stay public");
   assert.ok(checkedDoorSeparation > 0, "verified shared ride.access ends off the vehicle door node");
+});
+
+test("outdoor park resting spots keep clear of every other visitor's walk/entry corridor", () => {
+  const input = prepareSession(amsterdamSociety()).input;
+  assert.ok(input);
+  const world = parse(input.world) as NavWorld & {
+    navigation: NavWorld["navigation"] & { foot_spacing?: number; foot_places?: Record<string, Record<string, number>> };
+  };
+  const nodes = world.navigation.nodes;
+  const spacing = world.navigation.foot_spacing ?? 0.455;
+  const outdoor = new Set((amsterdamSociety().outdoorPlaces ?? []).map((p) => p.id));
+  const spotsByPlace = new Map<string, number[]>();
+  for (const map of Object.values(world.navigation.foot_places ?? {})) {
+    for (const [place, node] of Object.entries(map)) {
+      if (!outdoor.has(place)) continue;
+      let list = spotsByPlace.get(place);
+      if (!list) spotsByPlace.set(place, list = []);
+      list.push(node);
+    }
+  }
+  let checked = 0;
+  for (const [place, spots] of spotsByPlace) {
+    const links = world.navigation.links.filter(([, , section]) => section === `walk/entry/${place}`);
+    for (const [a, b] of links) {
+      const pa = nodes[a], pb = nodes[b];
+      if (!pa || !pb) continue;
+      const vx = pb[0]! - pa[0]!, vz = pb[2]! - pa[2]!, len2 = vx * vx + vz * vz;
+      if (len2 < 1e-6) continue;
+      for (const spot of spots) {
+        if (spot === a || spot === b) continue;
+        const ps = nodes[spot];
+        if (!ps) continue;
+        const t = Math.max(0, Math.min(1, ((ps[0]! - pa[0]!) * vx + (ps[2]! - pa[2]!) * vz) / len2));
+        const d = Math.hypot(ps[0]! - (pa[0]! + t * vx), ps[2]! - (pa[2]! + t * vz));
+        checked++;
+        assert.ok(d > spacing, `${place}: spot ${spot} is ${d.toFixed(3)}m from link ${a}->${b} (<= ${spacing})`);
+      }
+    }
+  }
+  assert.ok(checked > 0, "checked outdoor entry links against visitor resting spots");
 });
