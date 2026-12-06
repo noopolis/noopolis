@@ -68,7 +68,7 @@ export interface WorldMarkupProps {
 const kpiLabels = ["Travelling", "In place", "Vehicles"];
 const PendingKpis = ({ hasCrowd }: { hasCrowd: boolean }): React.JSX.Element => <div className="world-kpis-block" data-pending-hud="kpis" aria-hidden="true">
   <dl className="world-kpis">{kpiLabels.map((label) => <div key={label} className="stat-tile"><dt>{label}</dt><dd><b>–</b><small>–</small></dd></div>)}</dl>
-  {hasCrowd && <p className="world-kpis-crowd">Crowd – · – on the move · – riding</p>}
+  {hasCrowd && <p className="world-kpis-crowd">Crowd – · – on the move · – riding · – groups</p>}
   <div className="world-kpis-foot"><span>Change appears after a few minutes</span>
     <button type="button" className="world-kpis-expand hud-chip" disabled tabIndex={-1}>Trends</button></div></div>;
 
