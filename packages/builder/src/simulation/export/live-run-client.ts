@@ -56,12 +56,20 @@ export interface LiveRunProcessState {
   operation?: LiveRunOperationStatus | undefined;
 }
 
+export interface LiveRunMoltnetProbe {
+  reachable: boolean;
+  probed: boolean;
+  address?: string | undefined;
+  detail: string;
+}
+
 export interface LiveRunStatus {
   machine: LiveRunMachineInfo;
   clis: { spawnfile: LiveRunCliInfo; simfile: LiveRunCliInfo };
   auth: LiveRunAuthProbe[];
   targets: RunTargetsFile;
   run: LiveRunProcessState;
+  moltnet: LiveRunMoltnetProbe;
   rooms: RoomSummary[];
 }
 
@@ -72,6 +80,7 @@ export interface LiveRunMachineStats {
   containers: LiveRunContainerStats;
   sampledAt: number;
   run: LiveRunProcessState;
+  moltnet: LiveRunMoltnetProbe;
 }
 
 export interface LiveRunActionResult {

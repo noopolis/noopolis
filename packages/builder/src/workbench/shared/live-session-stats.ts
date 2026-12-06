@@ -81,7 +81,8 @@ function countAwake(agents: unknown, fallbackTotal: number): { awake: number; to
   let awake = 0;
   for (const item of agents) {
     if (typeof item !== "object" || item === null) continue;
-    const rec = item as { stage?: unknown; mode?: unknown };
+    const rec = item as { stage?: unknown; offstage?: unknown };
+    if (rec.offstage === true) continue;
     const stage = typeof rec.stage === "string" ? rec.stage.toLowerCase() : "";
     if (stage !== "asleep" && stage !== "sleeping") awake += 1;
   }

@@ -11,6 +11,7 @@ import {
   type LiveRunProbes,
   type MachineInfo,
   type MachineStats,
+  type MoltnetProbe,
   type RunOperationStatus,
   type SpawnfileRunState,
 } from "./live-run-probes.ts";
@@ -22,11 +23,13 @@ export interface LiveRunStatusResponse {
   auth: AuthProbe[];
   targets: RunTargetsFile;
   run: SpawnfileRunState;
+  moltnet: MoltnetProbe;
   rooms: RoomSummary[];
 }
 
 export interface LiveRunStatsResponse extends MachineStats {
   run: SpawnfileRunState;
+  moltnet: MoltnetProbe;
 }
 
 export interface LiveRunApiDeps {
@@ -88,6 +91,18 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
     return envCache;
   }
 
+  async function resolveMoltnetState(run: SpawnfileRunState): Promise<MoltnetProbe> {
+    const local = await probes.probeMoltnet(root, run.projectDir);
+    if (local.reachable) return local;
+    if (run.moltnet?.probed) {
+      return {
+        ...run.moltnet,
+        ...(local.address && !run.moltnet.address ? { address: local.address } : {}),
+      };
+    }
+    return local;
+  }
+
   function checkWriteHeaders(req: IncomingMessage, res: ServerResponse): boolean {
     if (!deps.isAllowedOrigin(req.headers.origin, req.socket.localPort)) {
       deps.send(res, 403, { error: "Cross-origin or origin-less writes are rejected" });
@@ -128,12 +143,14 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
           loadWorkspace(root).catch(() => null),
         ]);
         const run = await resolveRunState(env.clis.spawnfile.installed);
+        const moltnet = await resolveMoltnetState(run);
         const payload: LiveRunStatusResponse = {
           machine: env.machine,
           clis: env.clis,
           auth: env.auth,
           targets,
           run,
+          moltnet,
           rooms: workspace?.view.outlets ?? [],
         };
         deps.send(res, 200, payload);
@@ -150,7 +167,8 @@ export function createLiveRunApi(root: string, deps: LiveRunApiDeps) {
           probes.sampleStats(),
           resolveRunState(env.clis.spawnfile.installed),
         ]);
-        const payload: LiveRunStatsResponse = { ...stats, run };
+        const moltnet = await resolveMoltnetState(run);
+        const payload: LiveRunStatsResponse = { ...stats, run, moltnet };
         deps.send(res, 200, payload);
         return true;
       }
