@@ -14,9 +14,16 @@ export type StreetSite = StreetAnchor | { siteId?: string | undefined; offstage?
 // What the live session reads from the street context besides what the street installers name.
 interface LiveStreetParts {
   city: {
+    mapCity?: string;
+    districts?: Map<string, { bounds: readonly number[]; name?: string }>;
     residentScale?: number;
     buildings?: Map<string, { entrance?: number[] | undefined; stay?: number[] | undefined; anchor?: number[] | undefined }>;
-    streetPaths: { parking?: Map<string, ParkingSlot>; roads?: StreetSection[]; walkways?: StreetSection[] };
+    streetPaths: {
+      parking?: Map<string, ParkingSlot>;
+      ports?: Map<string, { walk?: number[] }>;
+      roads?: StreetSection[];
+      walkways?: StreetSection[];
+    };
   };
   router: {
     (from: string, to: string, mode: string, options: { vehicleId: string; fromParking: ParkingSlot; toParking: ParkingSlot }): RoutedPath;

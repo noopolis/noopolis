@@ -4,7 +4,7 @@ import {
   compilePopulation, isHousehold, projectPopulation, resolvePlaceAffordances, worldUnitsPerMeter,
   type PopulationPlace, type Society,
 } from "@noopolis/model";
-import { populations } from "../../worlds/contract/index.ts";
+import { bakedPopulationPlaces, populations, type BakedPopulationPlace } from "../../worlds/contract/index.ts";
 import type { LiveWorld } from "./live-routines.ts";
 import type { LiveStreets, LiveStreetsReader } from "./live-streets.ts";
 import type { SessionSettings } from "./live-types.ts";
@@ -75,11 +75,25 @@ function largestWalkComponent(links: readonly unknown[][]): number[] {
   return best;
 }
 
+function observerPoints(world: LiveWorld): [number, number][] {
+  const nav = world.navigation as { nodes?: unknown[]; foot_starts?: Record<string, number> } | undefined;
+  const nodes = Array.isArray(nav?.nodes) ? (nav.nodes as number[][]) : undefined;
+  const starts = nav?.foot_starts;
+  if (!nodes?.length || !starts) return [];
+  const out: [number, number][] = [];
+  for (const nodeIdx of Object.values(starts)) {
+    const pose = nodes[nodeIdx];
+    if (pose && pose.length >= 3) out.push([pose[0] ?? 0, pose[2] ?? 0]);
+  }
+  return out;
+}
+
 function bindPlaceWalkNodes(
   world: LiveWorld,
   session: SessionSettings,
   streets: LiveStreets | undefined,
   usedPlaces: readonly string[],
+  bakedById: ReadonlyMap<string, BakedPopulationPlace>,
 ): void {
   const nav = world.navigation;
   const nodes = nav && Array.isArray(nav.nodes) ? (nav.nodes as number[][]) : undefined;
@@ -94,11 +108,17 @@ function bindPlaceWalkNodes(
   for (const placeId of usedPlaces) {
     const place = world.places?.[placeId];
     if (!place || place.at !== undefined) continue;
-    const anchor = session.anchors?.[placeId] || placeId;
-    const located = streets.locate(anchor, "");
-    const building = streets.city.buildings?.get(anchor);
-    const target = located.door ?? located.at ?? building?.entrance ?? building?.stay ?? building?.anchor;
-    if (!Array.isArray(target) || target.length < 3) continue;
+    const baked = bakedById.get(placeId);
+    let target: readonly number[] | undefined = baked?.at;
+    if (!target) {
+      const anchor = session.anchors?.[placeId] || placeId;
+      const located = streets.locate(anchor, "");
+      const building = streets.city.buildings?.get(anchor);
+      const raw = located.door ?? located.at ?? building?.entrance ?? building?.stay ?? building?.anchor ??
+        streets.city.streetPaths.ports?.get(anchor)?.walk;
+      if (Array.isArray(raw) && raw.length >= 3) target = raw as number[];
+    }
+    if (!target || target.length < 3) continue;
     const [tx = 0, ty = 0, tz = 0] = target;
     let bestNode: number | undefined;
     let bestDist = Infinity;
@@ -120,6 +140,17 @@ function bindPlaceWalkNodes(
   }
 }
 
+function transitEndpointPlaces(world: LiveWorld): string[] {
+  const out = new Set<string>();
+  for (const route of Object.values(world.routes ?? {})) {
+    const mode = typeof route.mode === "string" ? route.mode.toLowerCase() : "";
+    if (!mode || mode === "walk" || mode === "lift") continue;
+    if (route.from && world.places?.[route.from]) out.add(route.from);
+    if (route.to && world.places?.[route.to]) out.add(route.to);
+  }
+  return [...out].sort();
+}
+
 function availableWorldModes(world: LiveWorld): string[] {
   const modes = new Set<string>(["walk"]);
   for (const route of Object.values(world.routes ?? {})) {
@@ -131,6 +162,18 @@ function availableWorldModes(world: LiveWorld): string[] {
   return [...modes].sort();
 }
 
+function transitHubPoints(world: LiveWorld, session: SessionSettings, streets: LiveStreets | undefined): [number, number][] {
+  if (!streets) return [];
+  const out: [number, number][] = [];
+  for (const placeId of transitEndpointPlaces(world)) {
+    const anchor = session.anchors?.[placeId] || placeId;
+    const located = streets.locate(anchor, "");
+    const raw = located.door ?? located.at ?? streets.city.streetPaths.ports?.get(anchor)?.walk;
+    if (Array.isArray(raw) && raw.length >= 3) out.push([Number(raw[0] ?? 0), Number(raw[2] ?? 0)]);
+  }
+  return out;
+}
+
 /** Installs compiled population cohorts, policies, access sets and route planner onto `world`. */
 export function installPopulationCohorts(
   project: Society,
@@ -140,9 +183,19 @@ export function installPopulationCohorts(
 ): boolean {
   const settings = projectPopulation(project, populations.preset);
   if (!settings) return false;
-  const places = societyPlaces(project);
-  if (!places.length) return false;
   const streets = getStreets();
+  const baked = bakedPopulationPlaces(
+    streets?.city.mapCity,
+    streets?.city.districts,
+    observerPoints(world),
+    transitHubPoints(world, session, streets),
+  );
+  const bakedById = new Map(baked.map((p) => [p.id, p]));
+  const outdoorIds = new Set((project.outdoorPlaces ?? []).map((p) => p.id));
+  const places: PopulationPlace[] = baked.length
+    ? [...societyPlaces(project).filter((p) => outdoorIds.has(p.id)), ...baked]
+    : societyPlaces(project);
+  if (!places.length) return false;
   const streetScale = streets?.city.residentScale ?? 1;
   const speedScale = worldUnitsPerMeter(streetScale);
   const compiled = compilePopulation({
@@ -160,17 +213,29 @@ export function installPopulationCohorts(
   world.places ??= {};
   for (const placeId of compiled.usedPlaces) {
     if (!world.places[placeId]) {
+      const bakedPlace = bakedById.get(placeId);
       const outdoor = outdoorNames.get(placeId);
-      world.places[placeId] = { label: outdoor ?? teamNames.get(placeId) ?? placeId, ...(outdoor ? { kind: "square" } : {}) };
+      world.places[placeId] = {
+        label: bakedPlace?.label ?? outdoor ?? teamNames.get(placeId) ?? placeId,
+        ...(outdoor ? { kind: "square" } : {}),
+      };
     }
   }
-  bindPlaceWalkNodes(world, session, streets, compiled.usedPlaces);
+  const bindPlaces = [...new Set([...compiled.usedPlaces, ...transitEndpointPlaces(world)])].sort();
+  bindPlaceWalkNodes(world, session, streets, bindPlaces, bakedById);
 
   world.movement = { ...world.movement, walk_speed: Math.min(3, Math.max(0.3, round3(1.34 * speedScale))) };
   if (Object.keys(compiled.instruments).length) world.instruments = { ...world.instruments, ...compiled.instruments };
   if (Object.keys(compiled.access).length) world.access = { ...world.access, ...compiled.access };
   if (Object.keys(compiled.policies).length) world.policies = { ...world.policies, ...compiled.policies };
   world.cohorts = { ...world.cohorts, ...compiled.cohorts };
-  if (world.navigation) world.navigation.foot_detail = compiled.footDetail;
+  if (world.navigation) {
+    world.navigation.foot_detail = compiled.footDetail;
+    const spacing = typeof world.navigation["foot_spacing"] === "number" ? world.navigation["foot_spacing"] : 0;
+    if (compiled.footDetail === "adaptive" && spacing > 0 && world.navigation.detail_radius === undefined) {
+      world.navigation.detail_radius = round3(Math.max(1.5, spacing * 4));
+    }
+    world.navigation.trip_detail ??= "everyone";
+  }
   return true;
 }

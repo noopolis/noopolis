@@ -21,7 +21,7 @@ export interface PopulationPlace {
   affordances: readonly PlaceAffordance[];
 }
 
-const PRIVATE_MODES = new Set(["bicycle", "car", "cart", "horse", "boat"]);
+const EXCLUDED_CROWD_MODES = new Set(["bicycle", "car", "cart", "horse", "boat", "lift"]);
 const MIN_WALK_SPEED = 0.3;
 const MAX_WALK_SPEED = 3;
 const DEFAULT_WALK_MPS = 1.34;
@@ -156,7 +156,7 @@ export function normalizeModes(
   const merged: Record<string, number> = { ...groupModes, ...traitModes };
   const result: Record<string, number> = {};
   for (const mode of [...available].sort()) {
-    if (PRIVATE_MODES.has(mode)) {
+    if (EXCLUDED_CROWD_MODES.has(mode)) {
       result[mode] = 0;
       continue;
     }
