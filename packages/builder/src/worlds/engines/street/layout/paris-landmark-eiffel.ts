@@ -319,6 +319,11 @@ export const EIFFEL_TOWER: MapLandmark = {
   noRoofName: true,
   draw: drawEiffelTower,
   nightEffect: eiffelNightEffect,
+  entry(_map, b) {
+    // Anchor the public entrance on the Champ de Mars / East Pillar avenue outside the open-arch footpaths.
+    const f = towerFrame(b);
+    return [f.cx - f.v[0] * metres(75), f.cz - f.v[1] * metres(75)];
+  },
   skip(map, b) {
     // Exclude stray unparented OSM tower leg/kiosk parts standing inside the 125 m base footprint.
     const own = new Set([b.index, ...(b.parts ?? [])]);
