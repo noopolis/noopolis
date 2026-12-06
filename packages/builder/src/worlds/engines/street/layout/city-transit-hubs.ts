@@ -110,25 +110,26 @@ function groupStationHubs(
     for (const stop of line.stops) {
       const clean = baseStationName(stop.name) || stop.name;
       const key = slug(clean) || stop.id;
+      const accessAt = stop.entrance ?? stop.at;
       let match: (typeof groups)[number] | undefined;
       let bestDist = Infinity;
       for (const group of groups) {
         if (group.key !== key) continue;
         const cx = group.sumX / group.points.length;
         const cz = group.sumZ / group.points.length;
-        const d = Math.hypot(cx - stop.at[0], cz - stop.at[1]);
+        const d = Math.hypot(cx - accessAt[0], cz - accessAt[1]);
         if (d <= HUB_MERGE_DIST && d < bestDist) {
           bestDist = d;
           match = group;
         }
       }
       if (match) {
-        match.points.push(stop.at);
-        match.sumX += stop.at[0];
-        match.sumZ += stop.at[1];
+        match.points.push(accessAt);
+        match.sumX += accessAt[0];
+        match.sumZ += accessAt[1];
         ids.push("");
       } else {
-        groups.push({ key, name: clean, points: [stop.at], sumX: stop.at[0], sumZ: stop.at[1] });
+        groups.push({ key, name: clean, points: [accessAt], sumX: accessAt[0], sumZ: accessAt[1] });
         ids.push("");
       }
     }
@@ -153,12 +154,13 @@ function groupStationHubs(
     const hubIds = line.stops.map((stop) => {
       const clean = baseStationName(stop.name) || stop.name;
       const key = slug(clean) || stop.id;
+      const accessAt = stop.entrance ?? stop.at;
       let best: TransitHub | undefined;
       let bestDist = Infinity;
       for (let i = 0; i < groups.length; i++) {
         if (groups[i]!.key !== key) continue;
         const hub = hubs[i]!;
-        const d = Math.hypot(hub.at[0] - stop.at[0], hub.at[1] - stop.at[1]);
+        const d = Math.hypot(hub.at[0] - accessAt[0], hub.at[1] - accessAt[1]);
         if (d < bestDist) {
           bestDist = d;
           best = hub;

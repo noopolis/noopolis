@@ -55,7 +55,7 @@ export function normalize2(dx: number, dz: number): Point2 | undefined {
 function resolveTangent(index: StopClearanceIndex, req: StopPlacementRequest): { tangent: Point2; roadHalf: number } {
   const given = req.tangent ? normalize2(req.tangent[0], req.tangent[1]) : undefined;
   const road = index.nearestRoad(req.ride[0], req.ride[1]);
-  if (req.mode !== "bus") {
+  if (req.mode !== "bus" && req.mode !== "subway") {
     const rail = index.nearestRail(req.ride[0], req.ride[1], req.mode === "tram" ? "tram" : "rail");
     if (given) return { tangent: given, roadHalf: road?.half ?? 1.0 };
     if (rail) return { tangent: rail.tangent, roadHalf: road?.half ?? 1.0 };
@@ -130,10 +130,12 @@ function searchForm(
   }
   const baseMin = form === "entrance"
     ? 0
-    : req.mode === "bus"
-      ? Math.max(0.75, roadHalf + STOP_ROAD_CLEARANCE) + fp.frontV
-      : TRAM_BED_HALF + STOP_TRAM_CLEARANCE + fp.frontV;
-  const startD = form === "entrance" ? 0 : Math.max(0.65 + fp.frontV, baseMin - 0.45);
+    : req.mode === "subway"
+      ? 0.35
+      : req.mode === "bus"
+        ? Math.max(0.75, roadHalf + STOP_ROAD_CLEARANCE) + fp.frontV
+        : TRAM_BED_HALF + STOP_TRAM_CLEARANCE + fp.frontV;
+  const startD = form === "entrance" ? 0 : req.mode === "subway" ? 0.35 : Math.max(0.65 + fp.frontV, baseMin - 0.45);
   const maxReach = STOP_MAX_BOARDING_REACH - 0.35;
 
   let best: Candidate | undefined;
@@ -227,7 +229,7 @@ export function placeStopOnMap(
     if (shelter && shelter.dist <= 8.0) {
       chosen = { form: "shelter", cand: shelter };
     } else {
-      const fallbackForms: StopForm[] = req.mode === "bus" ? ["pole"] : ["platform", "pole"];
+      const fallbackForms: StopForm[] = req.mode === "bus" || req.mode === "subway" ? ["pole"] : ["platform", "pole"];
       for (const form of fallbackForms) {
         const cand = searchForm(local, req, tangent, roadHalf, form, nearPlaced);
         if (cand) { chosen = { form, cand }; break; }
@@ -235,7 +237,7 @@ export function placeStopOnMap(
       if (!chosen && shelter) chosen = { form: "shelter", cand: shelter };
     }
   } else {
-    const forms: StopForm[] = req.mode === "bus" ? ["pole"] : ["platform", "pole"];
+    const forms: StopForm[] = req.mode === "bus" || req.mode === "subway" ? ["pole"] : ["platform", "pole"];
     for (const form of forms) {
       const cand = searchForm(local, req, tangent, roadHalf, form, nearPlaced);
       if (cand && (form === "pole" || cand.dist <= 6.5)) {
