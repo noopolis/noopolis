@@ -144,12 +144,14 @@ test("streetFollow opens cutaway indoors, tracks floor changes, closes outside a
     follow.dismissInterior();
     follow.sync();
     assert.equal(ui.cityTarget, null);
+    assert.equal(follow.agentPoint(), undefined);
     assert.equal(hintButton.hidden, false);
     assert.equal(hintButton.textContent, "Alice is inside: show interior");
 
     // Clicking the hint reopens the interior and hides the hint
     hintButton.click();
     assert.equal(ui.cityTarget, "home-bldg");
+    assert.deepEqual(follow.agentPoint(), [2, .55 * .8, 3]);
     assert.equal(hintButton.hidden, true);
     assert.equal(getDraws(), 1);
 
