@@ -576,5 +576,15 @@
         ]
       }
     ]
+  },
+  "traffic": {
+    "driveSide": "right",
+    "preferArterial": false,
+    "vehicles": {
+      "carForm": "hatchback",
+      "carPalette": ["#4b5a68", "#8f9aa3", "#384654", "#6e7e86", "#9a6c5d", "#516b78", "#c2c7cc", "#41544d"],
+      "van": { "main": "#e8eae6", "stripe": "#e06d24", "trim": "#38414a" },
+      "taxi": { "body": "#2c3645", "sign": "#ffe074", "stripe": "#4f8ec9" }
+    }
   }
 }

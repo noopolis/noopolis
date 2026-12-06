@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "vitest";
 import { cityMap } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
 import { buildCityRoadTrafficPlan } from "./city-map-traffic.ts";
+import { cityDriveSide } from "./city-traffic-config.ts";
 
 describe("city-map-traffic", () => {
   for (const cityId of ["amsterdam", "berlin", "paris", "tokyo", "florence"] as const) {
@@ -21,6 +23,16 @@ describe("city-map-traffic", () => {
       else assert.equal(plan.profile.driveSide, "right");
     });
   }
+
+  it("reads drive side and arterial preference from city data without hardcoded city ids in shared modules", () => {
+    assert.equal(cityDriveSide("tokyo"), "left");
+    assert.equal(cityDriveSide("berlin"), "right");
+    assert.equal(cityById("amsterdam").definition.traffic?.preferArterial, false);
+    const trafficSource = readFileSync(new URL("./city-map-traffic.ts", import.meta.url), "utf8");
+    const streetLiveSource = readFileSync(new URL("../view/street-live.ts", import.meta.url), "utf8");
+    assert.doesNotMatch(trafficSource, /city\.id\s*[!=]==\s*["'](amsterdam|berlin|paris|tokyo|florence)["']/);
+    assert.doesNotMatch(streetLiveSource, /mapCity\s*[!=]==\s*["'](amsterdam|berlin|paris|tokyo|florence)["']/);
+  });
 
   it("omits road traffic when behavior forbids cars", () => {
     const plan = buildCityRoadTrafficPlan(cityMap("amsterdam"), cityById("amsterdam"), {

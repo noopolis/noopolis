@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "vitest";
 import { fileURLToPath } from "node:url";
+import { cityById } from "../../engines/street/layout/city-registry.ts";
 import { trafficInstances } from "./traffic-models.ts";
 import type { TrafficInstance, TrafficMode, TrafficPose } from "./traffic-models.ts";
 import { trafficPoint, trafficVisible } from "../layout/traffic-render.ts";
@@ -202,6 +204,19 @@ test("riding bicycles emit visible bicycle geometry plus a seated rider while pa
   assert.ok(ridingBike.mesh.faces.length > parkedBike.mesh.faces.length, "the distant riding bicycle includes both bike and seated rider");
   assert.notEqual(parkedBike.mesh, ridingBike.mesh, "parked and riding bicycles use distinct templates");
   assert.ok(dimensions(parkedBike)[1] < dimensions(ridingBike)[1], "a parked bicycle is shorter without a seated rider");
+});
+
+test("road vehicles read style data from city configuration without hardcoded city ids in shared code", () => {
+  const sharedSource = readFileSync(new URL("./city-road-vehicles.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(sharedSource, /\b(amsterdam|berlin|paris|tokyo|florence)\b/i);
+  const tokyoVehicles = cityById("tokyo").definition.traffic?.vehicles;
+  const berlinVehicles = cityById("berlin").definition.traffic?.vehicles;
+  assert.ok(tokyoVehicles && berlinVehicles);
+  const [tokyoCar] = trafficInstances([pose("drive", { id: "car-1" })], "modern", {}, tokyoVehicles);
+  const [berlinCar] = trafficInstances([pose("drive", { id: "car-1" })], "modern", {}, berlinVehicles);
+  assert.ok(tokyoCar && berlinCar);
+  assert.ok(dimensions(tokyoCar)[0] < dimensions(berlinCar)[0], "kei car is shorter than sedan");
+  assert.notDeepEqual(tokyoCar.ink, berlinCar.ink, "distinct city car palettes produce distinct ink");
 });
 
 // What the bundled scene exposes to the page, and the pixel counts it reports.

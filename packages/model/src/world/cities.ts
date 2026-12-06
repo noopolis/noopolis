@@ -169,6 +169,32 @@ const stretchSchema = z.union([
 ]);
 export type CityStretch = z.infer<typeof stretchSchema>;
 
+const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i, "Use a #rrggbb hex color.");
+const roadVehicleStyleSchema = z.strictObject({
+  carForm: z.enum(["kei", "hatchback", "compact-hatchback", "sedan"]),
+  carPalette: z.array(hexColor).min(1),
+  van: z.strictObject({
+    main: hexColor,
+    stripe: hexColor,
+    trim: hexColor,
+    cabOver: z.boolean().optional(),
+  }),
+  taxi: z.strictObject({
+    body: hexColor,
+    sign: hexColor,
+    stripe: hexColor.optional(),
+    tall: z.boolean().optional(),
+  }),
+});
+export type RoadVehicleStyle = z.infer<typeof roadVehicleStyleSchema>;
+
+const cityTrafficSchema = z.strictObject({
+  driveSide: z.enum(["left", "right"]).optional(),
+  preferArterial: z.boolean().optional(),
+  vehicles: roadVehicleStyleSchema.optional(),
+});
+export type CityTrafficConfig = z.infer<typeof cityTrafficSchema>;
+
 export const cityDefinitionSchema = z.strictObject({
   format: z.literal(CITY_FORMAT),
   id: slug,
@@ -220,6 +246,7 @@ export const cityDefinitionSchema = z.strictObject({
     accent: z.tuple([z.number(), z.number(), z.number()]).optional(),
     streetLight: streetLightSchema.optional(),
   }),
+  traffic: cityTrafficSchema.optional(),
 });
 export type CityDefinition = z.infer<typeof cityDefinitionSchema>;
 

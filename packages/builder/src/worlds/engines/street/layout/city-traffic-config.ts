@@ -1,6 +1,7 @@
 // City road traffic profiles: mode shares, urban speeds, lane side, fleet counts and signal timing
 // calibrated from each city's mobility research and behavior preset. Pure data, never skin-dependent.
 import type { BehaviorSettings } from "@noopolis/model";
+import { cityById, cityIds } from "./city-registry.ts";
 
 export type DriveSide = "left" | "right";
 
@@ -124,6 +125,7 @@ const FALLBACK_TRAFFIC: Omit<CityTrafficProfile, "cityId"> = {
 export function resolveCityTrafficProfile(cityId: string, behavior?: BehaviorSettings): CityTrafficProfile | null {
   if (behavior?.travelModes && !behavior.travelModes.includes("car")) return null;
   const base = CITY_TRAFFIC_DEFAULTS[cityId] ?? FALLBACK_TRAFFIC;
+  const driveSide = cityDriveSide(cityId);
   const carShare = behavior?.modeShare?.car !== undefined
     ? Math.max(0, Math.min(0.6, behavior.modeShare.car))
     : base.carShare;
@@ -133,12 +135,15 @@ export function resolveCityTrafficProfile(cityId: string, behavior?: BehaviorSet
   return {
     cityId,
     ...base,
+    driveSide,
     carShare,
     speedKmh,
   };
 }
 
-/** Lane driving side for a real city (`"left"` in Tokyo, `"right"` in European cities). */
+/** Lane driving side for a real city, read from its city.json configuration. */
 export function cityDriveSide(cityId: string | undefined): DriveSide {
-  return cityId ? (CITY_TRAFFIC_DEFAULTS[cityId]?.driveSide ?? "right") : "right";
+  if (!cityId) return "right";
+  const configured = cityIds().includes(cityId) ? cityById(cityId).definition.traffic?.driveSide : undefined;
+  return configured ?? CITY_TRAFFIC_DEFAULTS[cityId]?.driveSide ?? "right";
 }

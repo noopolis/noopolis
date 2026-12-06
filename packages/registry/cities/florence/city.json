@@ -348,5 +348,14 @@
         "uses": ["house", "shop", "civic", "church"]
       }
     ]
+  },
+  "traffic": {
+    "driveSide": "right",
+    "vehicles": {
+      "carForm": "compact-hatchback",
+      "carPalette": ["#c8c4bc", "#6f7780", "#8e4e4a", "#4a5662", "#b3a592", "#556873", "#d8d4cc", "#3e464f"],
+      "van": { "main": "#e9e6de", "stripe": "#5b7766", "trim": "#3e4246" },
+      "taxi": { "body": "#edeae2", "sign": "#ff5c42", "stripe": "#d99d3b" }
+    }
   }
 }

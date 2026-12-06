@@ -619,5 +619,14 @@
         "uses": ["house", "shop"]
       }
     ]
+  },
+  "traffic": {
+    "driveSide": "right",
+    "vehicles": {
+      "carForm": "sedan",
+      "carPalette": ["#3c434d", "#7c858f", "#27313d", "#b8bfc7", "#5c6773", "#8a4648", "#3d5669", "#9ba3ab"],
+      "van": { "main": "#efc622", "stripe": "#c42b28", "trim": "#2d3238" },
+      "taxi": { "body": "#e6d8a8", "sign": "#ffd538" }
+    }
   }
 }

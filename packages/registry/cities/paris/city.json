@@ -630,5 +630,14 @@
         "uses": ["house", "shop"]
       }
     ]
+  },
+  "traffic": {
+    "driveSide": "right",
+    "vehicles": {
+      "carForm": "hatchback",
+      "carPalette": ["#474f59", "#878e96", "#313a46", "#adb4bc", "#6d5860", "#4f6270", "#c4c2bd", "#5c646d"],
+      "van": { "main": "#e4e6e8", "stripe": "#4a637c", "trim": "#373e47" },
+      "taxi": { "body": "#353d47", "sign": "#50e392" }
+    }
   }
 }

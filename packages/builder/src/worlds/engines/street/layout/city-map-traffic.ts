@@ -225,7 +225,7 @@ export function buildCityRoadTrafficPlan(
     ...depots.map((d) => atRoad(d.at)),
     ...taxiRanks.map((r) => atRoad(r.at)),
   ];
-  const preferArterial = fullRoad.nodes.size > 1500 && city.id !== "amsterdam";
+  const preferArterial = city.definition.traffic?.preferArterial ?? fullRoad.nodes.size > 1500;
   const edgeWeight = preferArterial
     ? (edge: { readonly surface: string; readonly length: number }): number => (edge.surface === "main" ? edge.length : edge.length * 1.35)
     : undefined;

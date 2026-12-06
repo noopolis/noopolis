@@ -494,5 +494,14 @@
       "lampReach": 4.4,
       "neonReach": 3.8
     }
+  },
+  "traffic": {
+    "driveSide": "left",
+    "vehicles": {
+      "carForm": "kei",
+      "carPalette": ["#d4d8dd", "#9ea6b0", "#3a404a", "#c6ccd4", "#6d7885", "#e2e4e8", "#505a68", "#8e9aa6"],
+      "van": { "main": "#eaedf0", "stripe": "#2c7c6f", "trim": "#3a424c", "cabOver": true },
+      "taxi": { "body": "#1f2e4a", "sign": "#ffd668", "stripe": "#d4b464", "tall": true }
+    }
   }
 }
