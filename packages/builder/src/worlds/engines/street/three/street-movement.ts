@@ -7,6 +7,7 @@ import { busFootPose, observedFoot } from "../../../shared/layout/street-bus-wal
 import type { FootQueue } from "../../../shared/layout/street-bus-walk.ts";
 import type { Location } from "../../../shared/layout/street-walk-routes.ts";
 import type { Located } from "../../../shared/layout/live-anchor-types.ts";
+import { parseLiftService, parseLiftStopFloor } from "../layout/street-lift-service.ts";
 import type { Point3 } from "../layout/street-path-types.ts";
 import type { StreetRoute, TransitRequest, TransitSeat, TransitVisit } from "../layout/street-router-types.ts";
 
@@ -50,10 +51,42 @@ function observe<T extends object>(step: T, at: number[], spread = 0) {
   return { ...step, mode: foot.mode, at: foot.at, heading: foot.heading };
 }
 
+function liftPassenger(agent: StreetAgent, a: StreetPlace, b: StreetPlace, child: boolean, scale: number): StreetPose {
+  const base = { id: agent.id, moving: true, child, scale, stage: agent.stage };
+  const lift = parseLiftService(agent.service);
+  const boardFloor = parseLiftStopFloor(agent.board) ?? 0;
+  const alightFloor = parseLiftStopFloor(agent.alight) ?? boardFloor;
+  if (agent.stage === "riding") {
+    const at = agent.vehicleAt;
+    if (!at) return { ...base, offstage: true };
+    return {
+      ...base, mode: "walk", surface: "lift", at: at.slice(0, 3), heading: at[3] ?? 0, stride: 0,
+      ...(lift && { inside: { id: lift.building, floor: Math.max(boardFloor, alightFloor) } }),
+      vehicleId: agent.vehicleId,
+    };
+  }
+  if (agent.stage === "waiting" && agent.at) {
+    return {
+      ...base, mode: "walk", surface: "lift-lobby", at: agent.at.slice(0, 3), heading: agent.at[3] ?? 0,
+      stride: 0, moving: false, ...(lift && { inside: { id: lift.building, floor: boardFloor } }),
+    };
+  }
+  if (agent.at) {
+    const sameBuilding = a.inside && a.inside.id === b.inside?.id;
+    const inside = sameBuilding
+      ? a.indoor?.(a, b).observed?.(agent.at, scale, true)
+      : a.indoor?.(a).observed?.(agent.at, scale, false) || b.indoor?.(undefined, b).observed?.(agent.at, scale, false);
+    if (inside) return { ...base, ...inside };
+    return observe({ ...base, stride: (agent.stageProgress ?? 0) * 10 }, agent.at);
+  }
+  return { ...base, offstage: true };
+}
+
 function transitPassenger(agent: StreetAgent, a: StreetPlace, b: StreetPlace, router: StreetRoute, child: boolean, scale: number,
   stops?: Map<string, string>, recordedPlaces?: RecordedPlaces): StreetPose {
   const base = { id: agent.id, moving: true, child, scale, stage: agent.stage };
   const mode = agent.vehicleMode || String(agent.mode || "bus").toLowerCase();
+  if (mode === "lift" || parseLiftService(agent.service)) return liftPassenger(agent, a, b, child, scale);
   if (agent.stage === "riding") {
     const at = agent.vehicleAt;
     return { ...base, mode, onboard: true, vehicleId: agent.vehicleId, rideId: typeof agent.vehicleId === "string" ? agent.vehicleId : undefined,

@@ -13,6 +13,15 @@ export interface WalkNavigation {
   foot_clearance?: Record<number, number>;
 }
 
+export interface LiftLegMeta {
+  building: string;
+  id: string;
+  fromFloor: number;
+  toFloor: number;
+  rideSeconds: number;
+  capacity?: number | undefined;
+}
+
 export interface WalkLeg {
   from: number[];
   to: number[];
@@ -23,6 +32,7 @@ export interface WalkLeg {
   section?: string;
   rideSeconds?: number | undefined;
   capacity?: number | undefined;
+  lift?: LiftLegMeta | undefined;
 }
 
 interface IndoorPoint {
@@ -157,19 +167,22 @@ export function indoorEdges(from?: WalkAnchor, to?: WalkAnchor): WalkLeg[] {
   const building = anchor.inside.id;
   return anchor.indoor(from, to).legs.map(({ a, b, span, rideSeconds, capacity, liftId }) => {
     let single: string | undefined;
-    if (a.surface === "lift" && b.surface === "lift")
-      single = "walk/lift/" + building + "/" + (liftId ?? "lift");
-    else if (a.floor !== b.floor || a.surface === "stair-aisle" || b.surface === "stair-aisle")
+    const isLift = a.surface === "lift" && b.surface === "lift" && rideSeconds !== undefined;
+    if (!isLift && (a.floor !== b.floor || a.surface === "stair-aisle" || b.surface === "stair-aisle"))
       single = "walk/stairs/" + building;
     else if ((a.opening && b.surface === "hall") || (b.opening && a.surface === "hall"))
       single = "walk/door/" + building + "/" + pointKey((a.opening || b.opening)!);
     else if (a.surface === "threshold" && b.surface === "threshold" && (a.facadeOpening || b.facadeOpening))
       single = "walk/threshold/" + building + "/" + pointKey((a.facadeOpening || b.facadeOpening)!);
+    const lift: LiftLegMeta | undefined = isLift && typeof a.floor === "number" && typeof b.floor === "number"
+      ? { building, id: liftId ?? "lift", fromFloor: a.floor, toFloor: b.floor, rideSeconds, ...(capacity !== undefined && { capacity }) }
+      : undefined;
     return {
       from: a.at, to: b.at, fromScale: a.scale, toScale: b.scale, length: span,
       ...(single && { single }),
       ...(rideSeconds !== undefined && { rideSeconds }),
       ...(capacity !== undefined && { capacity }),
+      ...(lift && { lift }),
     };
   });
 }

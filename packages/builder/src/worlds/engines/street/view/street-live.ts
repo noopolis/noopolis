@@ -11,6 +11,7 @@ import type { SceneCamera } from "../../../shared/layout/scene-camera.ts";
 import type { CityLight } from "../../../shared/layout/city-lighting.ts";
 import { cityMesh, type CityMesh } from "../../../shared/three/city-mesh.ts";
 import { liftCabSolids } from "../../../shared/layout/vertical-links.ts";
+import { parseLiftService } from "../layout/street-lift-service.ts";
 import type { LiveAgent, LiveAgentVitals } from "../../../contract/live-frame.ts";
 import { createStreetRouter } from "../layout/street-paths.ts";
 import { streetPose, streetServices, walkwayMesh, type PoseFields, type RecordedPlaces, type StreetPose } from "../three/street-movement.ts";
@@ -140,6 +141,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const residents: Parameters<typeof fleet.poses>[1] = new Map();
   let trains: TrafficInstance[] = [];
   let poses: StreetPose[] = [], outside: StreetPose[] = [], traffic: TrafficPose[] = [], missing = "", paths: CityMesh | null = null, bedtime = false, currentPhase: HousePhase = "day";
+  let liftBodies = new Map<string, ServiceBody>();
   let recordedPlaces: RecordedPlaces | undefined;
   function locate(key: string | undefined, id: string): Anchor {
     let byPlace = locations.get(id);
@@ -165,9 +167,15 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const bodies = (layer.frame?.vehicles || []).filter(isVehicle);
       const cars = fleet.prepare(bodies.filter(isCar));
       const vehicles = new Map<string, ServiceBody>(), managed = city.transit?.managed || new Set<string>();
+      liftBodies = new Map<string, ServiceBody>();
       for (const body of bodies) {
         const { service, at } = body;
-        if (!publicMode(body.mode) || !service || body.offstage || at?.length !== 4) continue;
+        if (!service || body.offstage || at?.length !== 4) continue;
+        if (body.mode === "lift" || parseLiftService(service)) {
+          liftBodies.set(body.id, { ...body, service, at });
+          continue;
+        }
+        if (!publicMode(body.mode)) continue;
         if (city.transit?.explicit && !city.transit.modes.has(body.mode)) continue;
         vehicles.set(body.id, { ...body, service, at });
       }
@@ -184,7 +192,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           return previous.pose;
         }
         const legacy = typeof agent.vehicleId === "string" ? cars.get(agent.vehicleId) : undefined;
-        const aboard = typeof agent.vehicleId === "string" ? vehicles.get(agent.vehicleId) : undefined;
+        const aboard = typeof agent.vehicleId === "string" ? (vehicles.get(agent.vehicleId) ?? liftBodies.get(agent.vehicleId)) : undefined;
         const queued = queue.get(agent.id);
         const rider = aboard ? { ...agent, vehicleAt: aboard.at, vehicleMode: aboard.mode } : queued !== undefined ? { ...agent, queueIndex: queued }
           : legacy?.origin ? { ...agent, fromParking: legacy.fromParking, toParking: legacy.toParking } : agent;
@@ -270,12 +278,17 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     network(overlay, show) {
       let next = overlay;
       if (next && (next.amount ?? 0) > .5 && next.id) {
+        const cabsHere = [...liftBodies.values()].filter(b => parseLiftService(b.service)?.building === next!.id && b.at.length >= 3);
         const riders = poses.filter(p => !p.offstage && p["surface"] === "lift" && insideOf(p).id === next!.id && p.at?.length === 3);
-        if (riders.length) {
+        if (cabsHere.length || riders.length) {
           const cabs = cityMesh();
           const building = city.buildings.get(next.id);
           const yaw = building?.frame?.yaw ?? 0;
           const seen: number[] = [];
+          for (const cab of cabsHere) {
+            seen.push(cab.at[1] ?? 0);
+            liftCabSolids(cabs, [cab.at[0] ?? 0, cab.at[1] ?? 0, cab.at[2] ?? 0], scale, yaw);
+          }
           for (const rider of riders) {
             const at = rider.at!;
             if (seen.some((y) => Math.abs(y - (at[1] ?? 0)) < 1.2)) continue;

@@ -4,8 +4,10 @@ import { extendWalk, indoorEdges, pedestrianGraph, platformWalk, reverseWalkingG
 import type { GateMark, ParkingSlot, WalkAnchor, WalkLeg, WalkNavigation } from "./indoor-navigation.ts";
 import { buildingLocator } from "../../../shared/layout/live-anchors.ts";
 import type { Located } from "../../../shared/layout/live-anchor-types.ts";
-import { sceneLayout, isBuildingSkin } from "@noopolis/model";
+import { sceneLayout, isBuildingSkin, tickMinutes } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
+import { bindLiftRoute } from "./street-lift-service.ts";
+import type { LiftServiceWorld } from "./street-lift-service.ts";
 import { busFootDistance } from "../../../shared/layout/street-bus-walk.ts";
 import type { BusPlace } from "../../../shared/layout/street-bus-walk.ts";
 import { transitWaitingPlaces } from "./street-platform-crowd.ts";
@@ -25,6 +27,8 @@ interface PedestrianNavigation extends WalkNavigation {
 }
 // The world file the navigation is written into.
 export interface PedestrianWorld extends WalkWorld {
+  clock?: { sim_per_tick?: string };
+  bodies?: LiftServiceWorld["bodies"];
   navigation?: PedestrianNavigation;
   presence?: Record<string, string>;
 }
@@ -95,6 +99,8 @@ export function installPedestrianNavigation(project: Society, world: PedestrianW
   const waiting = streets && transitWaitingPlaces(world, streets.router);
   const unmapped = new Set(session.unmapped);
   const cached = new Map<string, Map<string, PedestrianSpot | undefined>>(), resting: Record<string, Record<string, number>> = Object.create(null);
+  const tickSeconds = world.clock ? tickMinutes(world.clock) * 60 : 5;
+  const lobbySlots = new Map<string, number>();
   function place(key: string, id: string): PedestrianSpot | undefined {
     if (unmapped.has(key)) return;
     let people = cached.get(key);
@@ -146,11 +152,16 @@ export function installPedestrianNavigation(project: Society, world: PedestrianW
         });
       }
     } else if (!route.ride && !route.walk?.blocked && ["walk", "walking"].includes(route.mode?.toLowerCase() || "walk")) {
-      individualCourse(route, "walk", riders, (id, via) => {
-        const from = place(route.from, id), to = place(route.to, id);
-        if (from?.inside && from.inside.id === to?.inside?.id) return graph.gates(indoorEdges(from, to), 0, 1);
-        return extendWalk(graph, via, indoorEdges(from), indoorEdges(undefined, to));
+      const boundLift = bindLiftRoute({
+        world, navigation, graph, route, riders, place, tickSeconds, streetScale, lobbySlots,
       });
+      if (!boundLift) {
+        individualCourse(route, "walk", riders, (id, via) => {
+          const from = place(route.from, id), to = place(route.to, id);
+          if (from?.inside && from.inside.id === to?.inside?.id) return graph.gates(indoorEdges(from, to), 0, 1);
+          return extendWalk(graph, via, indoorEdges(from), indoorEdges(undefined, to));
+        });
+      }
     }
     // A timed ride without spatial gates can still end at a real, occupied desk.
     if (!route.walk && !route.ride) for (const [driver, party] of byDriver) {

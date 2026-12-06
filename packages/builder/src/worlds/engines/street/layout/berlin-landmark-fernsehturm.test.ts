@@ -87,9 +87,8 @@ test("Fernsehturm lays out 3 walkable levels at real elevations with a 40 s lift
   assert.ok(Math.abs((guest.at?.[1] ?? 0) * CITY_UNIT - 207) < 1.5, "guest stands at 207 m Sphere cafe");
 });
 
-test("a trip to the Fernsehturm cafe rides the vertical lift and takes its ~40 s ride time in the live session", () => {
+test("a trip to the Fernsehturm cafe rides the vertical lift service and takes its ~40 s ride time in the live session", () => {
   const project = validateSociety(berlinSociety());
-  // Keep one guest's coffee trip (lunch at fernsehturm) for a fast deterministic live-session proof.
   const guest = project.people.find((p) => p.id === "christian-fischer")!;
   const coffeeTrip = guest.trips!.find((t) => t.to === "fernsehturm")!;
   assert.ok(coffeeTrip, "resident has a coffee trip to fernsehturm");
@@ -99,49 +98,125 @@ test("a trip to the Fernsehturm cafe rides the vertical lift and takes its ~40 s
   }
   const files = compileProject(project, liveSessionFiles);
   const input = sessionInput(files);
-  const world = parse(input.world) as NavWorld & { clock: { sim_per_tick?: string }; routes: Record<string, { to: string; travel_ticks: number; walk?: { via: [number, number][] } }> };
-  const liftSection = "walk/lift/fernsehturm/main-lift";
-  assert.ok(world.navigation.single_file?.includes(liftSection), "lift section is registered in navigation");
-  const liftEdges = world.navigation.links.filter(([, , section]) => section === liftSection);
-  assert.ok(liftEdges.length >= 2, "bidirectional vertical lift edges exist in navigation");
-  const route = Object.values(world.routes).find((r) => r.to === "fernsehturm");
-  assert.ok(route?.walk?.via, "route to fernsehturm has a compiled pedestrian via");
+  const world = parse(input.world) as NavWorld & {
+    clock: { sim_per_tick?: string };
+    services?: Record<string, { mode: string; capacity?: number; stops: { id: string; travel_ticks: number }[] }>;
+    routes: Record<string, { to: string; travel_ticks: number; ride?: { line: string; board: string; alight: string; access_ticks: number; exit_ticks: number } }>;
+  };
+  const liftService = world.services?.["lift/fernsehturm/main-lift"];
+  assert.ok(liftService, "Fernsehturm lift is compiled as a Simfile scheduled service");
+  assert.equal(liftService.mode, "lift");
+  assert.equal(liftService.capacity, FERNSEHTURM_LIFT_CAPACITY);
+  assert.ok(!world.navigation.single_file?.some((s) => s.startsWith("walk/lift/")), "lift uses service capacity, not single_file");
   const stepSec = tickMinutes(world.clock) * 60;
-  const via = route.walk.via;
-  let liftProgressSpan = 0;
-  for (let i = 1; i < via.length; i++) {
-    const [p0, n0] = via[i - 1]!, [p1, n1] = via[i]!;
-    const y0 = world.navigation.nodes[n0]![1]!, y1 = world.navigation.nodes[n1]![1]!;
-    if (y1 - y0 > 50) liftProgressSpan += p1 - p0;
-  }
-  assert.ok(liftProgressSpan > 0, "trip passes through the 203 m vertical lift segment");
-  const compiledLiftSeconds = liftProgressSpan * route.travel_ticks * stepSec;
-  assert.ok(
-    Math.abs(compiledLiftSeconds - FERNSEHTURM_LIFT_SECONDS) <= 6,
-    "compiled lift leg duration " + compiledLiftSeconds.toFixed(1) + " s is within 6 s of " + FERNSEHTURM_LIFT_SECONDS + " s",
-  );
+  assert.equal(liftService.stops[0]!.travel_ticks * stepSec, FERNSEHTURM_LIFT_SECONDS);
 
-  // Run the actual Simfile session and observe the resident rising smoothly through the shaft!
+  const route = Object.values(world.routes).find((r) => r.to === "fernsehturm");
+  assert.equal(route?.ride?.line, "lift/fernsehturm/main-lift");
+  assert.equal(route?.ride?.board, "floor-0");
+  assert.equal(route?.ride?.alight, "floor-1");
+
   const session = createSession(input);
   const shaftTicks: { tick: number; yM: number }[] = [];
-  let arrivedTick = -1;
-  for (let i = 0; i < route.travel_ticks + 12; i++) {
+  let boardedTick = -1, alightedTick = -1, arrivedTick = -1;
+  for (let i = 0; i < (route?.travel_ticks ?? 150) + 60; i++) {
     const step = session.step();
     const agent = step.frame.agents.find((a) => a.id === guest.id);
-    if (agent?.at) {
-      const yM = (agent.at[1] ?? 0) * CITY_UNIT;
+    if (agent?.stage === "riding" && typeof agent.vehicleId === "string") {
+      const cab = step.frame.vehicles?.find((v) => v.id === agent.vehicleId);
+      const yM = (cab?.at?.[1] ?? 0) * CITY_UNIT;
       if (yM > 5 && yM < 201) shaftTicks.push({ tick: step.frame.tick, yM });
     }
+    if (step.events.some((e) => e.kind === "service.boarded" && e.actor === guest.id)) boardedTick = step.frame.tick;
+    if (step.events.some((e) => e.kind === "service.alighted" && e.actor === guest.id)) alightedTick = step.frame.tick;
     if (step.events.some((e) => e.kind === "presence.arrived" && e.actor === guest.id && e.payload.place === "fernsehturm")) {
       arrivedTick = step.frame.tick;
       break;
     }
   }
-  assert.ok(arrivedTick > 0, "resident arrived at fernsehturm");
-  assert.ok(shaftTicks.length >= 6, "resident is observed rising inside the shaft across multiple ticks (" + shaftTicks.length + ")");
+  assert.ok(boardedTick > 0, "resident boarded the lift service");
+  assert.ok(alightedTick > boardedTick, "resident alighted at 203 m");
+  assert.ok(arrivedTick >= alightedTick, "resident arrived at fernsehturm Sphere cafe");
+  assert.ok(shaftTicks.length >= 6, "lift cab rises across multiple ticks (" + shaftTicks.length + ")");
   for (let i = 1; i < shaftTicks.length; i++) {
-    assert.ok(shaftTicks[i]!.yM > shaftTicks[i - 1]!.yM, "height strictly increases during lift ascent");
+    assert.ok(shaftTicks[i]!.yM > shaftTicks[i - 1]!.yM, "cab height strictly increases during ascent");
   }
-  const observedSpanSec = (shaftTicks.at(-1)!.tick - shaftTicks[0]!.tick + 1) * stepSec;
-  assert.ok(observedSpanSec >= 30 && observedSpanSec <= 50, "observed shaft ride time " + observedSpanSec + " s is ~40 s");
+  const rideSeconds = (alightedTick - boardedTick) * stepSec;
+  assert.ok(rideSeconds >= 35 && rideSeconds <= 55, "lift ride time " + rideSeconds + " s matches ~40 s");
+});
+
+test("lift capacity holds at 12 riders per ride so a 13th rider waits in the lobby for the next ride", () => {
+  const project = validateSociety(berlinSociety());
+  const templateTrip = project.people.find((p) => p.id === "christian-fischer")!.trips!.find((t) => t.to === "fernsehturm")!;
+  const candidates = project.people.filter((p) => p.teamIds[0] !== "fernsehturm");
+  for (const person of project.people) {
+    person.trips = person.teamIds[0] !== "fernsehturm"
+      ? [{ ...templateTrip, id: "probe-" + person.id, from: person.teamIds[0]!, to: "fernsehturm", mode: "Walk", departure: "09:00" }]
+      : [];
+  }
+  const probeWorld = parse(sessionInput(compileProject(project, liveSessionFiles)).world) as {
+    routes: Record<string, { from: string; to: string; ride?: { access_ticks: number } }>;
+  };
+  const accessByFrom = new Map<string, number>();
+  for (const r of Object.values(probeWorld.routes)) {
+    if (r.to === "fernsehturm" && r.ride) accessByFrom.set(r.from, r.ride.access_ticks);
+  }
+  const perHome = new Map<string, number>(), visitors: typeof candidates = [];
+  for (const person of candidates.filter((p) => accessByFrom.has(p.teamIds[0]!)).sort((a, b) => accessByFrom.get(a.teamIds[0]!)! - accessByFrom.get(b.teamIds[0]!)!)) {
+    const home = person.teamIds[0]!;
+    if ((perHome.get(home) ?? 0) >= 2) continue;
+    perHome.set(home, (perHome.get(home) ?? 0) + 1);
+    visitors.push(person);
+    if (visitors.length === FERNSEHTURM_LIFT_CAPACITY + 1) break;
+  }
+  assert.equal(visitors.length, 13, "13 visitors travel to Fernsehturm");
+  const visitorIds = new Set(visitors.map((p) => p.id));
+  const maxAccess = Math.max(...visitors.map((p) => accessByFrom.get(p.teamIds[0]!)!));
+  // Align all 13 departures so everyone reaches the lift lobby within the same 20-tick lift cycle.
+  const targetTick = Math.ceil((maxAccess + 10) / 20) * 20 + 12;
+  const fmt = (m: number) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+  project.liveSession = { ...project.liveSession, startMinute: 540 };
+  for (const person of project.people) {
+    if (!visitorIds.has(person.id)) {
+      person.trips = [];
+      continue;
+    }
+    const depMin = 540 + Math.round((targetTick - accessByFrom.get(person.teamIds[0]!)!) / 12);
+    person.trips = [{ ...templateTrip, id: "coffee-" + person.id, from: person.teamIds[0]!, to: "fernsehturm", mode: "Walk", departure: fmt(depMin) }];
+  }
+  const files = compileProject(project, liveSessionFiles);
+  const input = sessionInput(files);
+  const session = createSession(input);
+
+  const boardedAt = new Map<string, number>();
+  const arrivedAt = new Map<string, number>();
+  let maxPassengers = 0, maxWaiters = 0, sawWaitingWhileFull = false;
+
+  for (let i = 0; i < targetTick + 180; i++) {
+    const step = session.step();
+    const cab = step.frame.vehicles?.find((v) => v.service === "lift/fernsehturm/main-lift");
+    const aboard = cab?.passengers?.length ?? 0;
+    if (aboard > maxPassengers) maxPassengers = aboard;
+    const waitingNow = step.frame.agents.filter((a) => visitorIds.has(a.id) && a.service === "lift/fernsehturm/main-lift" && a.stage === "waiting");
+    if (waitingNow.length > maxWaiters) maxWaiters = waitingNow.length;
+    if (aboard === FERNSEHTURM_LIFT_CAPACITY && waitingNow.length > 0) sawWaitingWhileFull = true;
+    for (const e of step.events) {
+      if (e.kind === "service.boarded" && e.actor && visitorIds.has(e.actor) && !boardedAt.has(e.actor)) boardedAt.set(e.actor, step.frame.tick);
+      if (e.kind === "presence.arrived" && e.actor && visitorIds.has(e.actor) && e.payload.place === "fernsehturm") arrivedAt.set(e.actor, step.frame.tick);
+    }
+    if (arrivedAt.size === visitors.length) break;
+  }
+
+  assert.equal(maxWaiters, 13, "all 13 riders queue in the lobby before boarding");
+  assert.equal(maxPassengers, FERNSEHTURM_LIFT_CAPACITY, "lift cab never exceeds capacity of 12 riders");
+  assert.ok(sawWaitingWhileFull, "13th rider waits in the lobby while the 12-rider cab is full");
+  assert.equal(boardedAt.size, visitors.length, "all 13 riders eventually board the lift");
+  assert.equal(arrivedAt.size, visitors.length, "all 13 riders reach the Fernsehturm cafe");
+  const sortedBoardTicks = [...boardedAt.values()].sort((a, b) => a - b);
+  const twelfthBoard = sortedBoardTicks[FERNSEHTURM_LIFT_CAPACITY - 1]!;
+  const thirteenthBoard = sortedBoardTicks[FERNSEHTURM_LIFT_CAPACITY]!;
+  assert.ok(
+    thirteenthBoard - twelfthBoard >= 16,
+    "13th rider boards the next ride (" + thirteenthBoard + " vs " + twelfthBoard + ")",
+  );
 });
