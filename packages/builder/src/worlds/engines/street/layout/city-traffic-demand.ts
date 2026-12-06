@@ -74,7 +74,7 @@ export interface TrafficDemandInput {
   readonly parkingIds: readonly string[];
   readonly depotIds: readonly string[];
   readonly rankIds: readonly string[];
-  readonly ensureHomeCurb: (placeId: string, commit?: boolean) => boolean;
+  readonly ensureHomeCurb: (placeId: string, commit?: boolean, maxDist?: number) => boolean;
 }
 
 /** Installs driving residents, driving crowd cohorts, delivery vans, and taxis onto `world`. */
@@ -282,7 +282,9 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
     for (const a of Object.values(world.actors)) for (const g of (a.goals as { at?: string }[] | undefined) ?? []) if (g.at) actorPlaceSet.add(g.at);
     const nonStationNamed = (id: string): boolean => isNamedPlace(id) && !/bahnhof|centraal|station|gare/u.test(id);
     const clearPresenceOrigins = [...presenceHomes].filter(nonStationNamed).sort().filter((id) => ensureHomeCurb(id, false));
-    const clearActorOrigins = clearPresenceOrigins.length ? clearPresenceOrigins : [...actorPlaceSet].filter(nonStationNamed).sort().filter((id) => ensureHomeCurb(id, false));
+    const clearTight = clearPresenceOrigins.length ? clearPresenceOrigins : [...actorPlaceSet].filter(nonStationNamed).sort().filter((id) => ensureHomeCurb(id, false));
+    const curbRadius = clearTight.length ? 36 : 45;
+    const clearActorOrigins = clearTight.length ? clearTight : [...actorPlaceSet].filter(nonStationNamed).sort().filter((id) => ensureHomeCurb(id, false, 45));
     const presenceTargets = [...presenceHomes].filter(nonStationNamed).sort();
     const namedPlaces = presenceTargets.length >= 2 ? presenceTargets : Object.keys(world.places).filter(nonStationNamed).sort();
     const nearestParkDistOf = (pid: string): number => {
@@ -307,7 +309,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       }
     }
     if (bestErrand) {
-      if (clearActorOrigins.includes(bestErrand.origin)) ensureHomeCurb(bestErrand.origin, true);
+      if (clearActorOrigins.includes(bestErrand.origin)) ensureHomeCurb(bestErrand.origin, true, curbRadius);
       const errandCount = 6;
       carveFromCrowd(errandCount);
       world.cohorts["curb-errands"] = {
