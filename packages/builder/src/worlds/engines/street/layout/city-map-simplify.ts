@@ -5,7 +5,15 @@ import { WAY_ONEWAY } from "./city-map-format.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-const key = ([x, z]: Point2): string => x + "/" + z;
+// Safe integer key for quantized map points (0 string allocations); falls back to string for arbitrary floats.
+const HALF = 30_000_000, SPAN = 60_000_000;
+const key = ([x, z]: Point2): number | string => {
+  const rx = Math.round(x * 1000), rz = Math.round(z * 1000);
+  if (rx / 1000 === x && rz / 1000 === z && rx > -HALF && rx < HALF && rz > -HALF && rz < HALF) {
+    return (rx + HALF) * SPAN + (rz + HALF);
+  }
+  return x + "/" + z;
+};
 const cache = new WeakMap<CityMap, Map<number, MapWay[]>>();
 
 function douglasPeucker(points: readonly Point2[], from: number, to: number, tolerance: number, keep: boolean[]): void {
@@ -22,8 +30,15 @@ function douglasPeucker(points: readonly Point2[], from: number, to: number, tol
 
 /** Polylines simplified to `tolerance` units, keeping their ends and every point two of them share. */
 export function simplifyRuns(runs: readonly (readonly Point2[])[], tolerance = .35): Point2[][] {
-  const uses = new Map<string, number>();
-  for (const run of runs) for (const p of new Set(run.map(key))) uses.set(p, (uses.get(p) ?? 0) + 1);
+  const uses = new Map<number | string, number>(), seenRun = new Map<number | string, number>();
+  for (let r = 0; r < runs.length; r++) {
+    for (const p of runs[r]!) {
+      const k = key(p);
+      if (seenRun.get(k) === r) continue;
+      seenRun.set(k, r);
+      uses.set(k, (uses.get(k) ?? 0) + 1);
+    }
+  }
   return runs.map((points) => {
     const keep = points.map((p, i) => i === 0 || i === points.length - 1 || (uses.get(key(p)) ?? 0) > 1);
     let from = 0;
@@ -50,77 +65,109 @@ export function simplifiedWays(map: CityMap, tolerance = .35): MapWay[] {
 /** The ways (by index) of the largest connected network among those `accept` admits: a door or stop pinned to
  *  one of them reaches every other. */
 export function mainNetwork(ways: readonly MapWay[], accept: (way: MapWay) => boolean): Set<number> {
-  const parent = new Map<string, string>();
-  const find = (k: string): string => {
+  const admitted = ways.flatMap((way, i) => accept(way) ? [i] : []);
+  const ids = new Map<number | string, number>();
+  const idOf = (p: Point2): number => {
+    const k = key(p);
+    let id = ids.get(k);
+    if (id === undefined) ids.set(k, (id = ids.size));
+    return id;
+  };
+  const wayIds = admitted.map((i) => ways[i]!.points.map(idOf));
+  const parent = new Int32Array(ids.size);
+  for (let i = 0; i < parent.length; i++) parent[i] = i;
+  const find = (k: number): number => {
     let root = k;
-    while (parent.get(root) !== root) root = parent.get(root)!;
+    while (parent[root] !== root) root = parent[root]!;
     for (let at = k; at !== root;) {
-      const next = parent.get(at)!;
-      parent.set(at, root);
+      const next = parent[at]!;
+      parent[at] = root;
       at = next;
     }
     return root;
   };
-  const admitted = ways.flatMap((way, i) => accept(way) ? [i] : []);
-  for (const i of admitted) for (const p of ways[i]!.points) if (!parent.has(key(p))) parent.set(key(p), key(p));
-  for (const i of admitted) {
-    const points = ways[i]!.points;
-    for (let j = 1; j < points.length; j++) {
-      const a = find(key(points[j - 1]!)), b = find(key(points[j]!));
-      if (a !== b) parent.set(a, b);
+  for (const pts of wayIds) {
+    for (let j = 1; j < pts.length; j++) {
+      const a = find(pts[j - 1]!), b = find(pts[j]!);
+      if (a !== b) parent[a] = b;
     }
   }
-  const sizes = new Map<string, number>();
-  for (const i of admitted) {
-    const root = find(key(ways[i]!.points[0]!));
-    sizes.set(root, (sizes.get(root) ?? 0) + ways[i]!.points.length);
+  const sizes = new Int32Array(ids.size);
+  let bestRoot = -1, bestSize = -1;
+  for (const pts of wayIds) {
+    if (!pts.length) continue;
+    const root = find(pts[0]!);
+    const sz = (sizes[root] = sizes[root]! + pts.length);
+    if (sz > bestSize) { bestSize = sz; bestRoot = root; }
   }
-  const largest = [...sizes].sort((a, b) => b[1] - a[1])[0]?.[0];
-  return new Set(admitted.filter((i) => find(key(ways[i]!.points[0]!)) === largest));
+  const out = new Set<number>();
+  for (let idx = 0; idx < admitted.length; idx++) {
+    const first = wayIds[idx]![0];
+    if (first !== undefined && find(first) === bestRoot) out.add(admitted[idx]!);
+  }
+  return out;
 }
 
 /** The ways (by index) of the largest strongly connected directed network among those `accept` admits,
  *  respecting one-way restrictions so every point on them can both reach and return from every other. */
 export function strongNetwork(ways: readonly MapWay[], accept: (way: MapWay) => boolean): Set<number> {
   const admitted = ways.flatMap((way, i) => accept(way) ? [i] : []);
-  const out = new Map<string, string[]>(), rev = new Map<string, string[]>();
-  const link = (graph: Map<string, string[]>, a: string, b: string): void => {
-    const list = graph.get(a);
-    if (list) list.push(b);
-    else graph.set(a, [b]);
+  const ids = new Map<number | string, number>();
+  const idOf = (p: Point2): number => {
+    const k = key(p);
+    let id = ids.get(k);
+    if (id === undefined) ids.set(k, (id = ids.size));
+    return id;
   };
-  for (const i of admitted) {
-    const way = ways[i]!, oneway = !!(way.flags & WAY_ONEWAY);
-    for (let j = 1; j < way.points.length; j++) {
-      const a = key(way.points[j - 1]!), b = key(way.points[j]!);
-      link(out, a, b); link(rev, b, a);
-      if (!oneway) { link(out, b, a); link(rev, a, b); }
+  const wayIds = admitted.map((i) => ways[i]!.points.map(idOf));
+  const n = ids.size;
+  const out: number[][] = Array.from({ length: n }, () => []);
+  const rev: number[][] = Array.from({ length: n }, () => []);
+  for (let idx = 0; idx < admitted.length; idx++) {
+    const pts = wayIds[idx]!, oneway = !!(ways[admitted[idx]!]!.flags & WAY_ONEWAY);
+    for (let j = 1; j < pts.length; j++) {
+      const a = pts[j - 1]!, b = pts[j]!;
+      out[a]!.push(b); rev[b]!.push(a);
+      if (!oneway) { out[b]!.push(a); rev[a]!.push(b); }
     }
   }
-  const seen = new Set<string>(), order: string[] = [];
-  for (const start of out.keys()) {
-    if (seen.has(start)) continue;
-    seen.add(start);
-    const stack: [string, number][] = [[start, 0]];
-    while (stack.length) {
-      const top = stack.at(-1)!, nexts = out.get(top[0]);
-      if (nexts && top[1] < nexts.length) {
-        const next = nexts[top[1]++]!;
-        if (!seen.has(next)) { seen.add(next); stack.push([next, 0]); }
-      } else { order.push(top[0]); stack.pop(); }
+  const seen = new Uint8Array(n), order = new Int32Array(n);
+  let orderLen = 0;
+  const stackNode: number[] = [], stackEdge: number[] = [];
+  for (let start = 0; start < n; start++) {
+    if (seen[start] || !out[start]!.length) continue;
+    seen[start] = 1;
+    stackNode.push(start); stackEdge.push(0);
+    while (stackNode.length) {
+      const top = stackNode.length - 1, u = stackNode[top]!, nexts = out[u]!;
+      const edgeIdx = stackEdge[top]!;
+      if (edgeIdx < nexts.length) {
+        stackEdge[top] = edgeIdx + 1;
+        const next = nexts[edgeIdx]!;
+        if (!seen[next]) { seen[next] = 1; stackNode.push(next); stackEdge.push(0); }
+      } else { order[orderLen++] = u; stackNode.pop(); stackEdge.pop(); }
     }
   }
-  const visited = new Set<string>();
-  let largest = new Set<string>();
-  for (let k = order.length - 1; k >= 0; k--) {
+  const comp = new Int32Array(n).fill(-1);
+  let compId = 0, bestComp = -1, bestSize = 0;
+  const dfs: number[] = [];
+  for (let k = orderLen - 1; k >= 0; k--) {
     const root = order[k]!;
-    if (visited.has(root)) continue;
-    const component = new Set<string>([root]);
-    visited.add(root);
-    const stack = [root];
-    while (stack.length) for (const prev of rev.get(stack.pop()!) ?? [])
-      if (!visited.has(prev)) { visited.add(prev); component.add(prev); stack.push(prev); }
-    if (component.size > largest.size) largest = component;
+    if (comp[root] !== -1) continue;
+    const cid = compId++;
+    comp[root] = cid;
+    dfs.push(root);
+    let sz = 1;
+    while (dfs.length) {
+      for (const prev of rev[dfs.pop()!]!) {
+        if (comp[prev] === -1) { comp[prev] = cid; dfs.push(prev); sz++; }
+      }
+    }
+    if (sz > bestSize) { bestSize = sz; bestComp = cid; }
   }
-  return new Set(admitted.filter((i) => ways[i]!.points.every((p) => largest.has(key(p)))));
+  const kept = new Set<number>();
+  for (let idx = 0; idx < admitted.length; idx++) {
+    if (wayIds[idx]!.every((id) => comp[id] === bestComp)) kept.add(admitted[idx]!);
+  }
+  return kept;
 }
