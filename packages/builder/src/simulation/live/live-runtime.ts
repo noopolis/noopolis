@@ -138,7 +138,8 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines): L
       if (!actors.has(id) && !isCohortMember(id)) throw Error("Simfile moves unknown Spawnfile agent " + id + ".");
       const duration = departing.has(id) ? ticksRemaining : transitTimes.get(id) ?? ticksRemaining;
       transitTimes.set(id, duration);
-      const activeMode = (profile ?? mode)?.toLowerCase();
+      const rawMode = mode?.toLowerCase();
+      const activeMode = (service || (rawMode && rawMode !== "walk") ? rawMode : (profile ?? rawMode))?.toLowerCase();
       const isGuide = group !== undefined && tourLeaders.get(group)?.id === id;
       agents.push({ id, from: anchor(from), to: anchor(to), progress: progress ?? 1 - ticksRemaining / duration,
         ...(route ? { route, departedAt: departedAt ?? sample.tick - (duration - ticksRemaining) } : {}),

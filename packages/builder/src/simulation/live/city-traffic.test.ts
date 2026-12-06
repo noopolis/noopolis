@@ -130,6 +130,7 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
         maxTaxi = Math.max(maxTaxi, byProfile["taxi"] ?? 0);
         const seenNow = new Set<string>();
         for (const a of step.frame.agents) {
+          if (a.service) assert.notEqual(a.mode, "walk", `${spec.id} service trip ${a.id} keeps transit mode`);
           if (a.mode === "car" || a.mode === "van" || a.mode === "taxi") {
             seenNow.add(a.id);
             const waiting = a.navigation === "waiting";
