@@ -333,18 +333,21 @@ export function citySentimentOverlay(
       const offsets: readonly [number, number][] = c.focused || c.inOpenFloor
         ? [
             [0, 0],
-            [0, -(bh + 18)],
-            [bw + 10, -4],
-            [-(bw + 10), -4],
-            [bw + 14, -(bh + 14)],
-            [-(bw + 14), -(bh + 14)],
-            [0, -(bh * 2 + 26)],
+            [0, -14],
+            [0, -24],
+            [bw + 8, -4],
+            [-(bw + 8), -4],
+            [0, -(bh + 14)],
+            [bw + 12, -(bh + 8)],
+            [-(bw + 12), -(bh + 8)],
+            [0, -(bh * 2 + 16)],
           ]
         : [
             [0, 0],
+            [0, -14],
             [bw + 6, -2],
             [-(bw + 6), -2],
-            [0, -(bh + 12)],
+            [0, -(bh + 8)],
           ];
 
       let x = 0;
